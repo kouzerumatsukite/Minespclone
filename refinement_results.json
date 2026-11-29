@@ -1,0 +1,12 @@
+{
+  "nearMeanBoost": 60.24712430426716,
+  "farMeanBoost": 0,
+  "nearSamples": 2695,
+  "farSamples": 3654,
+  "classificationChanges": 887,
+  "desert": [
+    1051,
+    1237
+  ],
+  "caveVoxelsVerified": 5417
+}

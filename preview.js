@@ -3,7 +3,7 @@ const {createLab}=require('./lab.js'),fs=require('fs'),path=require('path');cons
 const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
 const palette=['172b45','43474e','81868b','976c45','71a54d','d7c38c','438cc2','966431','4e8b43','a2a2a2','bd9564','eeeef0','eef7ff','a3d8ee'].map(x=>parseInt(x,16));
 function ppm(name,w,h,buf){fs.writeFileSync(path.join(out,name+'.ppm'),Buffer.concat([Buffer.from(`P6\n${w} ${h}\n255\n`),buf]));}
-(async()=>{const lab=await createLab(fs.readFileSync(__dirname+'/engine.wasm'),storage),seed=123456789;lab.mapSeed(seed,6);lab.mapPreset(8);
+(async()=>{const lab=await createLab(fs.readFileSync(__dirname+'/engine.wasm'),storage),seed=123456789;lab.mapSeed(seed,7);lab.mapPreset(8);
  const n=512,span=4096,ox=-2048,oz=-2048,cls=Buffer.alloc(n*n),atlas=Buffer.alloc(n*n*3),counts=[0,0,0,0];const cols=[[100,160,77],[225,195,126],[235,245,255],[53,131,182]];for(let z=0;z<n;z++)for(let x=0;x<n;x++){let v=lab.field(5,ox+x*8,oz+z*8);cls[z*n+x]=v;counts[v]++;atlas.set(cols[v],(z*n+x)*3);}ppm('mixed_atlas',n,n,atlas);
  // Select three local areas based on actual class proportions, favoring mixed boundaries.
  const choices=[];for(const target of [0,1,2]){let best=null;for(let z=20;z<n-20;z+=8)for(let x=20;x<n-20;x+=8){let c=[0,0,0,0];for(let dz=-16;dz<16;dz+=2)for(let dx=-16;dx<16;dx+=2)c[cls[(z+dz)*n+x+dx]]++;const frac=c[target]/256,water=c[3]/256;const score=(frac>=.35?1:0)+Math.min(frac,.7)+Math.min(water,.30)*.7+(c.filter(v=>v>15).length)*.04;if(!best||score>best.score)best={x,z,score,c};}choices.push({target,x:ox+best.x*8-128,z:oz+best.z*8-128,atlasX:best.x,atlasZ:best.z,counts:best.c});}

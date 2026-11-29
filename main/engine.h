@@ -34,7 +34,7 @@ struct EngineConfig {
 };
 
 static EngineConfig cfg;
-static constexpr uint8_t CURRENT_GENERATOR=6;
+static constexpr uint8_t CURRENT_GENERATOR=7;
 static constexpr unsigned PRESET_COUNT=9;
 static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&(p<5||(v>=3&&p<7)||(v>=4&&p<8)||(v>=5&&p<9));}
 static uint32_t worldSeed=0;
@@ -593,12 +593,27 @@ static int temperature(int x,int z){return noise2(x,z,512,fieldSeed(3001));}
 static int moisture(int x,int z){return noise2(x,z,384,fieldSeed(3002));}
 static int ruggedness(int x,int z){return noise2(x,z,256,fieldSeed(3003));}
 static int continentalness(int x,int z){return noise2(x,z,1024,fieldSeed(3004));}
+// V59i: warped climate boundary, with continuous aridity and independent detail.
+static int coastInfluence(int x,int z){
+  int c=continentalness(x,z);
+  int t=(80-c)*256/104;
+  return noiseFade(t<0?0:t>256?256:t);
+}
+static int desertSuitability(int x,int z){
+  int wx=x+noise2(x,z,192,fieldSeed(3010))/2;
+  int wz=z+noise2(x,z,192,fieldSeed(3011))/2;
+  int t=temperature(wx,wz),m=moisture(wx,wz);
+  int hot=t-30,dry=-m-16;
+  int v=(hot<dry?hot:dry)+noise2(x,z,48,fieldSeed(3012))/4+noise2(x,z,12,fieldSeed(3013))/8;
+  return v-coastInfluence(x,z)/12;
+}
 static int climateAt(int x,int z,int h){
   if(cfg.world_preset==5)return 1;
   if(cfg.world_preset==6)return 2;
   if(cfg.world_preset==8){int t=temperature(x,z)-(h>12?(h-12)*5:0),m=moisture(x,z);
     if(t<-42)return 2;
-    if(t>30&&m<-16)return 1;
+    if(generatorVersion>=7){if(desertSuitability(x,z)>0 && h<=23)return 1;}
+    else if(t>30&&m<-16)return 1;
   }
   return 0;
 }
@@ -607,6 +622,8 @@ static int riverAvailability(int x,int z){
   int n=noise2(x,z,512,fieldSeed(1205));
   int m=moisture(x,z);
   int v=(n*3+m)/4;
+  // Coastal bias only in Mixed worlds, not the standalone Riverlands preset.
+  if(generatorVersion>=7&&cfg.world_preset==8)v+=coastInfluence(x,z)*32/256;
   int t=(v+35)*256/95;
   return noiseFade(t<0?0:t>256?256:t);
 }
@@ -673,7 +690,11 @@ static int terrainHeight(int x,int z){
 // distinguish beaches from inland lowlands. Cold shores retain snow/ice.
 static int shoreType(int x,int z,int h,int climate){
   if(climate==2)return 0;
-  if(climate==1)return 1;
+  if(climate==1){
+    // Narrow moist corridors along actual potential river channels.
+    if(generatorVersion>=7&&cfg.world_preset==8&&h>=cfg.water_level&&h<=cfg.water_level+2&&riverAvailability(x,z)>96&&riverDistance(x,z)<10)return 0;
+    return 1;
+  }
   if(cfg.world_preset==3)return 0;
   int sea=cfg.water_level;
   if(h<sea)return 1; // sandy submerged sediment
@@ -698,7 +719,7 @@ static bool terrainCave(int x,int y,int z,int height){
 }
 static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";case 5:return "Desert";case 6:return "Snowlands";case 7:return "Ocean";case 8:return "Mixed";default:return "Unknown";}}
 static int treeDensity(int x,int z){return noise2(x,z,64,fieldSeed(2002));}
-static bool treeAllowed(int x,int z,int h){return climateAt(x,z,h)==0&&h>cfg.water_level+1&&h<25&&(generatorVersion<6||shoreType(x,z,h,0)==0);}
+static bool treeAllowed(int x,int z,int h){return (climateAt(x,z,h)==0||(generatorVersion>=7&&cfg.world_preset==8&&climateAt(x,z,h)==1&&shoreType(x,z,h,1)==0))&&h>cfg.water_level+1&&h<25&&(generatorVersion<6||shoreType(x,z,h,0)==0);}
 template<class Put,class Get>
 static bool generateTrees(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
   // Each 8x8 candidate cell has one jittered origin. Neighbor origins are evaluated independently.

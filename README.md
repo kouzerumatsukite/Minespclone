@@ -1,3 +1,16 @@
+# Minespclone V59i — Geography and volumetric inspection
+
+Generator version 7. See the retained V59h notes below for earlier behavior.
+
+- Mixed desert boundaries use warped climate coordinates, two scales of detail and a coastal aridity penalty. River-adjacent low ground can become grass instead of sand. Biomes remain categorical; the desert suitability view displays the continuous underlying field.
+- Mixed river availability adds up to 32 signed-noise units using a continentalness-based coastal influence proxy, not physical distance or hydrology. Standalone Riverlands is unchanged.
+- Map modes: underground air at world Y, cavity projection across inclusive Y range, selected noise field at world Y. The local inspector supports X/Y/Z slices of a subchunk or a full 8×32×8 column. Drag the canvas preview to orbit; use zoom, cutaway and Highlight slice. The 3D canvas uses exposed voxel faces, not WebGL.
+- Fields are exported from C++ WASM; 2D fields repeat along Y. Raw suitability/diagnostic fields can be viewed for legacy versions, even when not used by those generators.
+- Tests: native and compact pool, WASM test.js, generation_test.js (9 presets × 1024 subchunks), map_stats_test.js (4096 chunks), cross_version_test.js (9408 exact previous-version subchunks and saved-world frames), refinement_test.js (5417 actual cave voxels and coastal availability checks). Results in refinement_results.json and generation_results.json. JavaScript syntax checked; Chromium timed out; physical firmware compilation not tested. Large underground maps may be slow.
+- The generator, renderer, codec and storage are not decoupled yet; V60 remains the refactoring milestone.
+
+## Previous release notes
+
 # Minespclone V59h — Coastlines and regional rivers
 
 Generator version 6. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
