@@ -521,6 +521,15 @@
       padding-right: 0;
     }
   }
+  #touchControls[hidden]{display:none!important}
+  #touchControls{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;touch-action:none;user-select:none}
+  #joystick{width: min(48%, 190px);height:150px;margin-left:12px;position:relative;touch-action:none;flex-shrink:0;background:var(--bg);border:1px solid var(--border-hi);border-radius:12px;overflow:visible} #joyBase{position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);border:1px solid var(--border-hi);border-radius:50%;pointer-events:none}
+  #stick{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);pointer-events:none}
+  .touchActions{display:flex;gap:8px;flex-wrap:wrap;max-width:220px;justify-content:center}
+  .touchActions button{min-width:72px;height:46px;touch-action:none}
+  #blockPalette{display:flex;flex-wrap:wrap;gap:5px;width:100%;} #blockPalette button{width:38px;height:38px;padding:3px;} #blockPalette canvas{width:28px;height:28px;image-rendering:pixelated;} #blockPalette button[aria-pressed=true]{outline:2px solid var(--accent)}
+  #heldBlock{color:var(--accent);font-size:13px}
+  @media(max-width:960px){#playLayout.solo{grid-template-columns:minmax(0,1fr)}.metrics-grid{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
 </style>
 </head>
 <body>
@@ -537,7 +546,10 @@
   <section class="panel" aria-label="World Controls">
     <div class="toolbar-groups">
       <div class="control-group">
-        <button id="reload" disabled>Load saved scene</button>
+        <select id="sceneList" aria-label="Saved scenes"><option value="">Working world</option></select>
+        <button id="saveScene" disabled>Save scene</button>
+        <button id="reload" disabled>Load scene</button>
+        <button id="deleteScene" disabled>Delete scene</button>
         <label class="field"><span class="lbl">Terrain</span>
           <select id="preset">
             <option value="0">Plains</option>
@@ -621,9 +633,15 @@
     <div class="panel viewport-card">
       <div class="card-header">
         <h2>Viewport (128 × 112 RGB565)</h2>
-        <span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="1">Hit distance heatmap</option><option value="2">Block ID</option><option value="3">1×1×1 occupancy</option><option value="4">2×2×2 occupancy</option><option value="5">4×4×4 occupancy</option><option value="6">8×8×8 occupancy</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
       <canvas id="view" width="128" height="112"></canvas>
+      <div id="heldBlock">Selected block: Cobblestone</div>
+      <div id="touchControls" hidden>
+        <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
+        <div class="touchActions"><button id="touchJump">Jump</button><button id="touchMine">Mine</button><button id="touchPlace">Place</button><button id="touchPick">Copy</button></div>
+        <div id="blockPalette" aria-label="Choose placement block"></div>
+      </div>
     </div>
 
     <section id="rayLab" class="panel">
@@ -731,6 +749,7 @@ function createRayInspector(lab) {
   const sub = (a, b) => a.map((x, i) => x - b[i] * dot(a, b));
 
   let rays = [], pixels = null, index = 56, chosen = -1, rayLocked = false;
+  let plotHover = null;
   let basis = [], origin = [], scale = 1, offset = 0, ends = [], regions = [];
 
   const axis = () => $('rayAxis').value;
@@ -876,6 +895,17 @@ function createRayInspector(lab) {
     }
 
     const start = xy([0, 0]);
+    // Extend the angular hover guide to the plot boundary, behind the true ray.
+    if (plotHover && !rayLocked && rays[chosen]) {
+      const r = rays[chosen];
+      const dx = dot(r.dir, basis[0]), dy = -dot(r.dir, basis[1]);
+      const tx = dx > 0 ? (plot.width-start[0])/dx : dx < 0 ? -start[0]/dx : Infinity;
+      const ty = dy > 0 ? (plot.height-start[1])/dy : dy < 0 ? -start[1]/dy : Infinity;
+      const t = Math.min(tx, ty);
+      if (Number.isFinite(t) && t > 0) {
+        line(start, [start[0]+dx*t, start[1]+dy*t], '#ffe08a40', 1.5);
+      }
+    }
     function drawRay(r, i, selected) {
       const end = xy(ends[i]);
       if (selected || $('rayLines').checked) {
@@ -994,9 +1024,12 @@ function createRayInspector(lab) {
   }
   plot.onpointermove = e => {
     if (rayLocked) return;
+    const wasHover = plotHover;
+    plotHover = true;
     const next = nearestRay(e);
-    if (next >= 0 && next !== chosen) { chosen = next; draw(); }
+    if (next >= 0 && (next !== chosen || !wasHover)) { chosen = next; draw(); }
   };
+  plot.onpointerleave = () => { plotHover = null; if (!rayLocked) draw(); };
   plot.onclick = e => {
     if (rayLocked) { rayLocked = false; }
     else { const next = nearestRay(e); if (next < 0) return; chosen = next; rayLocked = true; }
@@ -1029,13 +1062,49 @@ function createRayInspector(lab) {
       if (trace) rebuild();
       else screenDraw();
     },
+    selection: () => ({axis:axis(),index,chosen,rayLocked}),
+    restoreSelection(v) { $('rayAxis').value=v.axis; index=v.index; chosen=v.chosen; rayLocked=!!v.rayLocked; $('unlockRay').disabled=!rayLocked; },
     redraw: draw
   };
 }
 </script>
 <script>
 const $ = id => document.getElementById(id);
-let lab, rayInspector;
+let lab, rayInspector, wasmBytes;
+const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
+const snapshotIds=['outputMode','mode','screenSize','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
+function sceneKeys(){return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&k.startsWith(scenePrefix));}
+function refreshScenes(selected=''){
+  const list=$('sceneList'); list.replaceChildren();
+  for(const [key,name] of [['','Working world'],...sceneKeys().map(k=>[k,k.slice(scenePrefix.length)])]){
+    const opt=document.createElement('option');opt.value=key;opt.textContent=name;list.append(opt);
+  }
+  list.value=selected; $('deleteScene').disabled=!selected;
+}
+function worldFiles(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(worldPrefix))out[k.slice(worldPrefix.length)]=localStorage.getItem(k);}return out;}
+function replaceWorld(files){for(const k of Object.keys(worldFiles()))localStorage.removeItem(worldPrefix+k);for(const [k,v] of Object.entries(files))localStorage.setItem(worldPrefix+k,v);}
+function saveNamedScene(){
+  const name=prompt('Scene name:', $('sceneList').value.slice(scenePrefix.length)||'');if(name===null||!name.trim())return;
+  const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
+  try{if(resizeTimer!==null)applyLiveLimits(true);if(!lab.saveScene())throw Error('World save failed');
+    const ui={};for(const id of snapshotIds){const el=$(id);ui[id]=el.type==='checkbox'?el.checked:el.value;}
+    localStorage.setItem(key,JSON.stringify({version:1,files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui}));
+    refreshScenes(key);$('status').textContent='Saved scene: '+name.trim();
+  }catch(e){$('status').textContent='Save failed: '+e;}
+}
+async function loadNamedScene(){
+  const key=$('sceneList').value;if(!key){if(!lab.scene(false))throw Error('No saved laboratory world');return;}
+  const data=JSON.parse(localStorage.getItem(key));if(!data||data.version!==1||!data.files)throw Error('Invalid scene');
+  const before=worldFiles();const previous=lab;setPaused(true);
+  if(resizeTimer!==null){clearTimeout(resizeTimer);resizeTimer=null;}
+  try{replaceWorld(data.files);const next=await createLab(wasmBytes,localStorage);if(!next.scene(false))throw Error('Scene world could not be loaded');
+    if(!next.limits(...data.limits)||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
+    lab=next;if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
+    for(const id of snapshotIds){const el=$(id);if(el.type==='checkbox')el.checked=!!data.ui[id];else if(data.ui[id]!==undefined)el.value=data.ui[id];}
+    $('screenSize').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
+  }catch(e){replaceWorld(before);lab=previous;rayInspector=createRayInspector(lab);throw e;}
+}
+
 const names = ['HDDA', 'Vertical Sweep', 'Plane'];
 const fields = [
   'rows', 'rejectedRows', 'rays', 'visits', 'cacheHits', 'cacheMisses', 'emptyReuse',
@@ -1110,11 +1179,30 @@ function run(all) {
 }
 
 let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null;
+const blockNames=['Air','Bedrock','Stone','Dirt','Grass','Sand','Water','Wood','Leaves','Cobblestone','Planks','Cloud','Snow','Ice'];
+let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,jumpId=null,jumpPending=false;
+const blockButtons=[];for(let i=1;i<blockNames.length;i++){const b=document.createElement('button'),c=document.createElement('canvas');b.type='button';b.title=blockNames[i];b.setAttribute('aria-label',blockNames[i]);c.width=c.height=16;b.append(c);b.onclick=()=>{if(lab){lab.block(i);syncBlock();}};$('blockPalette').append(b);blockButtons.push({b,c,id:i});}
+function paintPalette(){for(const {c,id} of blockButtons){const ctx=c.getContext('2d'),im=ctx.createImageData(16,16);for(let i=0;i<256;i++){const v=lab.texture(id,i);im.data.set([Math.round((v>>11)*255/31),Math.round(((v>>5)&63)*255/63),Math.round((v&31)*255/31),255],i*4);}ctx.putImageData(im,0,0);}}
+function syncBlock(){if(!lab)return;const id=lab.block();$('heldBlock').textContent='Selected block: '+blockNames[id];for(const p of blockButtons)p.b.setAttribute('aria-pressed',String(p.id===id));}
+function touchPlaying(){return touchActive&&!selecting&&!paused&&!locked();}
+function resetJoy(){joyId=null;joyF=joyS=0;$('joyBase').style.left=$('joyBase').style.top='50%';$('stick').style.transform='translate(-50%,-50%)';}
+function resetTouch(){resetJoy();lookId=jumpId=null;jumpPending=false;}
+function revealTouch(e){if(e.pointerType==='touch'){touchActive=true;$('touchControls').hidden=false;syncControls();}}
+document.addEventListener('pointerdown',revealTouch,true);
+let joyX=0,joyY=0;
+function joystickMove(e){const radius=36;let x=(e.clientX-joyX)/radius,y=(e.clientY-joyY)/radius;const len=Math.max(1,Math.hypot(x,y));x/=len;y/=len;joyS=x;joyF=-y;$('stick').style.transform=`translate(calc(-50% + ${x*radius}px),calc(-50% + ${y*radius}px))`;}
+$('joystick').onpointerdown=e=>{if(!touchPlaying()||joyId!==null)return;e.preventDefault();joyId=e.pointerId;joyX=e.clientX;joyY=e.clientY;const r=$('joystick').getBoundingClientRect();$('joyBase').style.left=(joyX-r.left)+'px';$('joyBase').style.top=(joyY-r.top)+'px';$('joystick').setPointerCapture(joyId);joystickMove(e);};
+$('joystick').onpointermove=e=>{if(e.pointerId===joyId)joystickMove(e);};
+$('joystick').onpointerup=$('joystick').onpointercancel=$('joystick').onlostpointercapture=e=>{if(e.pointerId===joyId)resetJoy();};
+$('touchJump').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();jumpPending=true;jumpId=e.pointerId;$('touchJump').setPointerCapture(jumpId);};
+$('touchJump').onpointerup=$('touchJump').onpointercancel=$('touchJump').onlostpointercapture=e=>{if(e.pointerId===jumpId)jumpId=null;};
+for(const [id,bit] of [['touchMine',1],['touchPlace',2],['touchPick',4]])$(id).onpointerdown=e=>{if(touchPlaying()){e.preventDefault();actions|=bit;}};
 const locked = () => document.pointerLockElement === $('view');
 window.playgroundSelecting = () => selecting && !locked() && $('showPlot').checked;
 
 function clearInput() {
   keys.clear();
+  resetTouch();
   dx = dy = actions = 0;
 }
 
@@ -1127,10 +1215,10 @@ function syncControls() {
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
-    ? 'WASD · mouse look · Space jump · Shift sprint · left mine / right place · Esc releases mouse'
+    ? 'WASD · mouse look · Space jump · Shift sprint · left mine / right place / middle copy · wheel selects block · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
-      : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+      : touchActive ? 'Drag viewport to look · joystick to walk · Jump / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
 }
 
 function setPaused(v) {
@@ -1145,12 +1233,13 @@ function refreshLive() {
   const [m, w] = $('mode').value.split(',').map(Number);
   const trace = $('showPlot').checked;
   lastResult = lab.render(m, w, 1);
+  const output=+$('outputMode').value; if(output)lastResult={...lastResult,pixels:lab.diagnostic(output)};
   rayInspector.refresh(lastResult, trace);
   $('liveStatus').textContent = paused ? 'Paused' : 'Live';
   const [steps,requested,cols,capacity,used] = lab.limitInfo();
   $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
   $('renderStats').textContent =
-    (names[m] + (m === 2 ? ' ' + w : '')) +
+    (output?'HDDA diagnostic':names[m] + (m === 2 ? ' ' + w : '')) +
     ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms';
 }
 
@@ -1207,7 +1296,9 @@ function tick(t) {
     }
   }
   try {
-    lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
+    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,joyF,joyS); }
+    else lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
+    if(actions&4)syncBlock();
     dx = dy = actions = 0;
     refreshLive();
   } catch (e) {
@@ -1235,7 +1326,7 @@ $('screenSize').oninput = () => {
   $('playLayout').style.setProperty('--screen-width', $('screenSize').value + 'px');
   $('sizeLabel').textContent = $('screenSize').value + ' px';
 };
-$('mode').onchange = () => refreshLive();
+$('mode').onchange = $('outputMode').onchange = () => refreshLive();
 function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
   $('fov').value=f; $('fovValue').textContent=f;
@@ -1251,9 +1342,11 @@ for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptio
 
 $('view').addEventListener('pointerdown', e => {
   if (selecting || paused || !lab) return;
+  if(e.pointerType==='touch'){if(lookId===null){e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;$('view').setPointerCapture(lookId);}return;}
   if (locked()) {
     if (e.button === 0) actions |= 1;
     if (e.button === 2) actions |= 2;
+    if (e.button === 1) {e.preventDefault();actions |= 4;}
     return;
   }
   if (e.button === 0) {
@@ -1265,6 +1358,10 @@ $('view').addEventListener('pointerdown', e => {
     }
   }
 });
+$('view').addEventListener('pointermove',e=>{if(touchPlaying()&&e.pointerId===lookId){dx+=e.clientX-lookX;dy+=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;}});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])$('view').addEventListener(type,e=>{if(e.pointerId===lookId)lookId=null;});
+$('view').addEventListener('wheel',e=>{if(!locked()||paused||!lab||!e.deltaY)return;e.preventDefault();lab.block(1+(lab.block()-1+(e.deltaY>0?1:12))%13);syncBlock();},{passive:false});
+$('view').addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
 $('view').addEventListener('contextmenu', e => e.preventDefault());
 document.addEventListener('pointerlockchange', () => { clearInput(); syncControls(); });
 document.addEventListener('pointerlockerror', () => { $('status').textContent = 'Pointer lock failed; click viewport again.'; });
@@ -1282,25 +1379,31 @@ syncControls();
 
 (async () => {
   try {
-    lab = await createLab(await (await fetch('engine.wasm')).arrayBuffer(), localStorage);
+    wasmBytes = await (await fetch('engine.wasm')).arrayBuffer();
+    lab = await createLab(wasmBytes, localStorage);
     if (!lab.scene(false)) lab.scene(true);
     rayInspector = createRayInspector(lab);
+    paintPalette();
     $('seed').value = lab.worldSeed();
     $('generator').value = lab.generator();
     $('preset').value = lab.activePreset();
-    for (const id of ['reload', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
+    for (const id of ['reload', 'saveScene', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
 
     $('randomSeed').onclick = () => {
       $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
       $('generator').selectedIndex = 0;
     };
-    $('reload').onclick = () => {
+    refreshScenes();
+    $('sceneList').onchange=()=>{$('deleteScene').disabled=!$('sceneList').value;};
+    $('saveScene').onclick=saveNamedScene;
+    $('deleteScene').onclick=()=>{const key=$('sceneList').value;if(key&&confirm('Delete scene '+key.slice(scenePrefix.length)+'?')){localStorage.removeItem(key);refreshScenes();$('status').textContent='Scene deleted.';}};
+    $('reload').onclick = async () => {
       try {
-        if (!lab.scene(false)) throw Error('No saved laboratory world');
+        await loadNamedScene();
         $('seed').value = lab.worldSeed();
         $('generator').value = lab.generator();
         $('preset').value = lab.activePreset();
-        syncLimits(); syncRenderOptions(); refreshLive();
+        syncLimits(); syncRenderOptions(); syncBlock(); refreshLive();
       } catch (e) {
         $('status').textContent = String(e);
       }
@@ -1325,7 +1428,7 @@ syncControls();
     $('render').onclick = () => run(false);
     $('compare').onclick = () => run(true);
 
-    syncLimits(); syncRenderOptions(); refreshLive();
+    syncLimits(); syncRenderOptions(); syncBlock(); refreshLive();
     $('status').textContent = 'Playground ready.';
     requestAnimationFrame(tick);
   } catch (e) {

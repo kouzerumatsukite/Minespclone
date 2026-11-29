@@ -104,11 +104,12 @@ extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t 
 
 // Trace exactly the HDDA render path for a single screen pixel.
 static int rayInfo[8];
+static bool diagnosticBatch=false;
 extern "C" int* labRayInfo(){return rayInfo;}
 extern "C" LabRayEvent* labRayEvents(){return rayEvents;}
 extern "C" int labTraceRay(int px,int py){
  if(px<0||px>=SCREEN_W||py<0||py>=VIEW_H||!subchunk_pool)return 0;
- const auto prev=renderer_mode;renderer_mode=0;rebuildRenderYBounds();
+ const auto prev=renderer_mode;renderer_mode=0;if(!diagnosticBatch)rebuildRenderYBounds();
  const float cp=cosf(player.pitch),sp=sinf(player.pitch),cy=cosf(player.yaw),sy=sinf(player.yaw),f=cfg.fov_pct*.01f,aspect=(float)SCREEN_W/VIEW_H;
  const int32_t ox=(int32_t)(player.x*FP_ONE),oy=(int32_t)((player.y+1.62f)*FP_ONE),oz=(int32_t)(player.z*FP_ONE);
  const int nx=px-SCREEN_W/2,ny=VIEW_H/2-py;
@@ -126,15 +127,18 @@ extern "C" int labTraceRay(int px,int py){
 }
 
 // Browser playground: use the same collision, streaming and block-edit code as firmware.
-extern "C" void labStep(float dt, float yaw, float pitch, int keys, int actions){
+extern "C" void labStepAnalog(float dt, float yaw, float pitch, int keys, int actions, float forward, float strafe){
  if(!subchunk_pool)return;
  if(dt<0)dt=0;if(dt>0.1f)dt=0.1f;
  player.auto_demo=false;player.yaw+=yaw;player.pitch+=pitch;
  if(player.yaw>6.2831853f||player.yaw<-6.2831853f)player.yaw-=floorf(player.yaw/6.2831853f)*6.2831853f;
  vertical_sweep=false; // use the same true-pitch target as HDDA
  int n=dt>0.025f?4:1;
- for(int i=0;i<n;i++)engineStepPhysics(dt/n,hostMicros()/1000, float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)),keys&32,keys&16,i==0&&(actions&1),i==0&&(actions&2));
+ for(int i=0;i<n;i++)engineStepPhysics(dt/n,hostMicros()/1000, forward,strafe,keys&32,keys&16,i==0&&(actions&1),i==0&&(actions&2));
+ if((actions&4)&&player.target.hit&&player.target.block_id>0&&player.target.block_id<BLOCK_COUNT)player.selected_block=player.target.block_id;
 }
+extern "C" void labStep(float dt,float yaw,float pitch,int keys,int actions){labStepAnalog(dt,yaw,pitch,keys,actions,float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)));}
+extern "C" int labBlock(int id){if(id>0&&id<BLOCK_COUNT)player.selected_block=id;return player.selected_block;}
 
 // Resize without deleting the world or losing the global camera position.
 extern "C" int labLimits(int steps,int slots,int cols){
@@ -154,3 +158,23 @@ extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==
 
 extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(fov<56||fov>96)return 0;cfg.fov_pct=fov;cfg.fog_enabled=fog!=0;cfg.show_crosshair=crosshair!=0;cfg.interlaced_lcd=interlace!=0;return 1;}
 extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}
+extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash();}
+
+// Browser-only diagnostic output, independent of the selected gameplay renderer.
+extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][tex_atlas[id][i]]:0;}
+static uint16_t diagnosticPixels[128*112];
+extern "C" uint16_t* labDiagnostic(int mode){
+ const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;
+ for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
+  labTraceRay(x,y); uint16_t color=rgb565(12,20,28);
+  if(mode==1||mode==2){
+   if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];
+    if(mode==2){static const uint8_t colors[14][3]={{0,0,0},{55,60,70},{145,150,160},{132,81,40},{55,190,65},{238,205,80},{20,150,235},{105,60,25},{20,110,45},{100,105,120},{205,140,65},{215,220,230},{255,255,255},{155,220,250}};const auto &c=colors[e.value];color=rgb565(c[0],c[1],c[2]);}
+    else {float dx=rayInfo[3]/65536.f,dy=rayInfo[4]/65536.f,dz=rayInfo[5]/65536.f;float d=e.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);float u=d/cfg.max_ray_steps;if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}color=rgb565(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));}
+   }
+  }else if(mode>=3&&mode<=6){const int s=1<<(mode-3);for(int i=0;i<rayCount;++i){const auto &e=rayEvents[i];const auto &o=rayEvents[0];if((e.x/s==o.x/s)&&(e.y/s==o.y/s)&&(e.z/s==o.z/s))continue;if(e.kind==3||(e.kind==1&&e.value<s)){color=rgb565(220,235,225);break;}}}
+  if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffff;
+  diagnosticPixels[y*SCREEN_W+x]=color;
+ }
+ diagnosticBatch=false; return diagnosticPixels;
+}
