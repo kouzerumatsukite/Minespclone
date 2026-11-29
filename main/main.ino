@@ -245,12 +245,12 @@ function addPreset(name,mode,width=32,checked=true,jump=0,analytical=0) {
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
 addPreset('HDDA iterative',0);
-addPreset('HDDA analytical',0,32,true,0,1);
+addPreset('HDDA fast 8-cube',0,32,true,0,1);
 addPreset('V-Sweep hierarchy',1);
 for(const w of [4,8,16,32]) {
   addPreset('Plane '+w+' + retire',2,w,false,0);
   addPreset('Plane '+w+' iterative jump',2,w,true,1);
-  addPreset('Plane '+w+' analytical jump',2,w,true,1,1);
+  addPreset('Plane '+w+' fast 8-cube jump',2,w,true,1,1);
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
@@ -1320,44 +1320,37 @@ static inline int hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
   return 0;
 }
 
-// V39: exact batched exit, using the existing Y,Z,X event tie order.
-static bool analytical_cube = true;
+// V40: optional 8-cube-only fast path. All arithmetic is bounded 32-bit.
+static bool fast_cube8 = false;
 struct CubeExit { int count[3]; int axis; int32_t dist; };
-static inline int cubePriority(int a) { return a==1?0:a==2?1:2; }
-static inline int cubeCount(int32_t t,int32_t d,int32_t limit,int cap) {
+static inline int cubeCount8(int32_t t,int32_t d,int32_t limit) {
   if(t>limit) return 0;
-  // Binary search for the last eligible event; cap <= 8.
-  int lo=1,hi=cap;
-  while(lo<hi) {
-    int mid=(lo+hi+1)>>1;
-    if(uint64_t(uint32_t(t))+uint64_t(uint32_t(d))*(mid-1)<=uint32_t(limit)) lo=mid;
-    else hi=mid-1;
-  }
-  return lo;
+  int n=0;
+  if(t+(d<<2)<=limit) { t+=d<<2; n+=4; }
+  if(t+(d<<1)<=limit) { t+=d<<1; n+=2; }
+  if(t+d<=limit) ++n;
+  return n+1;
 }
-static inline bool cubeExit(int size,const int p[3],const int step[3],
+static inline bool cubeExit8(const int p[3],const int step[3],
     const int32_t t[3],const int32_t d[3],int budget,CubeExit &out) {
-  int cap[3]; int axis=-1; uint64_t end=INT32_MAX;
-  for(int a=0;a<3;++a) {
-    if(t[a]<0 || d[a]<=0) return false;
-    const int local=p[a]&(size-1);
-    cap[a]=step[a]>0?size-local:local+1;
-    const uint64_t e=uint64_t(uint32_t(t[a]))+uint64_t(uint32_t(d[a]))*(cap[a]-1);
-    if(e<end || (e==end && axis>=0 && cubePriority(a)<cubePriority(axis))) {end=e;axis=a;}
-  }
-  if(axis<0 || end>=INT32_MAX) return false;
-  int total=0;
-  for(int a=0;a<3;++a) {
-    const int32_t limit=int32_t(end)-(cubePriority(a)>cubePriority(axis)?1:0);
-    out.count[a]=cubeCount(t[a],d[a],limit,cap[a]);
-    total+=out.count[a];
-  }
-  if(total>budget) return false;
-  out.axis=axis;out.dist=int32_t(end);return true;
+  // Reject infinity and extreme values; guarantee t + 8*d fits int32.
+  for(int a=0;a<3;++a)
+    if(uint32_t(t[a])>0x3fffffffU || d[a]<=0 || d[a]>0x07ffffff) return false;
+  const int cx=step[0]>0?8-(p[0]&7):(p[0]&7)+1;
+  const int cy=step[1]>0?8-(p[1]&7):(p[1]&7)+1;
+  const int cz=step[2]>0?8-(p[2]&7):(p[2]&7)+1;
+  const int32_t ex=t[0]+d[0]*(cx-1), ey=t[1]+d[1]*(cy-1), ez=t[2]+d[2]*(cz-1);
+  const int axis=(ey<=ex && ey<=ez)?1:(ex<ez?0:2);
+  const int32_t end=axis==1?ey:axis==0?ex:ez;
+  // Y, Z, X tie priority. The exit axis count is known already.
+  out.count[0]=axis==0?cx:cubeCount8(t[0],d[0],end-1);
+  out.count[1]=axis==1?cy:cubeCount8(t[1],d[1],end);
+  out.count[2]=axis==2?cz:cubeCount8(t[2],d[2],end-(axis==1));
+  if(out.count[0]+out.count[1]+out.count[2]>budget) return false;
+  out.axis=axis;out.dist=end;return true;
 }
 static inline int32_t cubeAdvance(int32_t t,int32_t d,int n) {
-  const uint64_t v=uint64_t(uint32_t(t))+uint64_t(uint32_t(d))*n;
-  return v>=INT32_MAX?INT32_MAX:int32_t(v);
+  return t+d*n; // bounded by cubeExit8 guards
 }
 
 // Advance a proven-empty cube. No voxel/slot lookup inside this loop.
@@ -1367,10 +1360,10 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
     int32_t &tx, int32_t &ty, int32_t &tz,
     int32_t dx, int32_t dy, int32_t dz, int32_t sx, int32_t sy, int32_t sz,
     int &steps, int max_steps, int &axis, int32_t &dist) {
-  if(analytical_cube && size>1) {
+  if(fast_cube8 && size==8) {
     const int p[3]={vx,vy,vz}, sign[3]={sx,sy,sz};
     const int32_t t[3]={tx,ty,tz}, d[3]={dx,dy,dz}; CubeExit e;
-    if(cubeExit(size,p,sign,t,d,max_steps-steps,e)) {
+    if(cubeExit8(p,sign,t,d,max_steps-steps,e)) {
       vx+=sx*e.count[0]; vy+=sy*e.count[1]; vz+=sz*e.count[2];
       tx=cubeAdvance(tx,dx,e.count[0]); ty=cubeAdvance(ty,dy,e.count[1]); tz=cubeAdvance(tz,dz,e.count[2]);
       steps+=e.count[0]+e.count[1]+e.count[2]; axis=e.axis;dist=e.dist;return;
@@ -2040,11 +2033,11 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
-                if(analytical_cube) {
+                if(fast_cube8 && emptySize==8) {
                   const int p[3]={x,y,z}, sign[3]={xm?sm:a.sn,sy,xm?a.sn:sm};
                   const int32_t t[3]={xm?a.tm:a.tn,a.ty,xm?a.tn:a.tm};
                   const int32_t d[3]={xm?a.dm:a.dn,ddy,xm?a.dn:a.dm}; CubeExit e;
-                  if(cubeExit(emptySize,p,sign,t,d,budget-a.steps,e)) {
+                  if(cubeExit8(p,sign,t,d,budget-a.steps,e)) {
                     const int cm=e.count[xm?0:2],cn=e.count[xm?2:0],cy=e.count[1];
                     laneM+=sm*cm; a.n+=a.sn*cn; a.y+=sy*cy;
                     a.tm=cubeAdvance(a.tm,a.dm,cm); a.tn=cubeAdvance(a.tn,a.dn,cn); a.ty=cubeAdvance(a.ty,ddy,cy);
@@ -3220,7 +3213,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width; plane_jump=r.jump!=0; analytical_cube=r.analytical!=0;
+      plane_width=r.width; plane_jump=r.jump!=0; fast_cube8=r.analytical!=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
