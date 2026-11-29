@@ -65,6 +65,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 <body>
 <header>
   <div><strong>ESP8266 REMOTE</strong> <span style="color:#fbbf24;font-size:11px">ST7735 CONTROLLER</span></div>
+  <a href="/admin" style="color:#93c5fd">Admin</a>
   <div id="wsBadge" class="badge wait">CONNECTING...</div>
 </header>
 
@@ -87,7 +88,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V50 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V58 benchmark</strong> — camera frozen during each preset<br>
   <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL: 2=division-free Newton, 1=V47 exact 32-bit, 0=original 64-bit. PLANE_FAST_AXIS: 1=horizontal-first, 0=original.</small><br>
   <div style="margin:8px 0">
     <button onclick="cameraCmd('get')">Save camera</button>
@@ -342,7 +343,7 @@ static void applyWifiConfig() {
 #else
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
 #endif
-  WiFi.persistent(true);
+  WiFi.persistent(false);
 
   bool want_sta = (cfg.wifi_mode == 0 || cfg.wifi_mode == 2) && (cfg.sta_ssid[0] != '\0');
   bool want_ap  = (cfg.wifi_mode == 0 || cfg.wifi_mode == 1);
@@ -384,6 +385,9 @@ static void pollWifiStatusAsync() {
       menu_dirty = true;
       menu_sync_req = true;
     }
+  } else if(ws_ctrl.sta_connected){
+    ws_ctrl.sta_connected=false;ws_ctrl.sta_connecting=true;ws_ctrl.sta_start_ms=millis();
+    strncpy(ws_ctrl.sta_ip_str,"Reconnecting...",sizeof(ws_ctrl.sta_ip_str));
   } else if (ws_ctrl.sta_connecting && (millis() - ws_ctrl.sta_start_ms) > 8000) {
     ws_ctrl.sta_connecting = false;
     ws_ctrl.sta_connected  = false;
@@ -400,6 +404,59 @@ static void pollWifiStatusAsync() {
   }
 }
 
+// Admin HTTP callbacks only enqueue commands; flash and engine work run in loop().
+#ifndef ADMIN_PASSWORD
+#define ADMIN_PASSWORD "change-this-admin"
+#endif
+#if defined(ESP32)
+static portMUX_TYPE adminMux=portMUX_INITIALIZER_UNLOCKED;
+#define ADMIN_LOCK() portENTER_CRITICAL(&adminMux)
+#define ADMIN_UNLOCK() portEXIT_CRITICAL(&adminMux)
+#else
+// ESP8266 AsyncTCP callbacks and loop run cooperatively; no yield in mailbox operations.
+#define ADMIN_LOCK() do{}while(0)
+#define ADMIN_UNLOCK() do{}while(0)
+#endif
+struct AdminCommand {uint8_t action,slot,mode,cache,pool,wifi;char ssid[32],pass[32];};
+static AdminCommand adminPending={};
+static bool adminBusy=false;
+static char adminStatus[256]="Booting";
+static const char* adminResult="Ready";
+static bool queueAdmin(const AdminCommand& c){ADMIN_LOCK();bool ok=!adminBusy&&!adminPending.action;if(ok)adminPending=c;ADMIN_UNLOCK();return ok;}
+static void serviceAdmin(){
+ AdminCommand c={};ADMIN_LOCK();if(adminPending.action){c=adminPending;adminPending={};adminBusy=true;}ADMIN_UNLOCK();
+ if(c.action){
+  bool ok=false;bool idle=app_state!=STATE_PLAYING&&app_state!=STATE_SPLASH;
+  if(c.action==1&&idle){cfg.world_slot=c.slot;cfg.play_mode=c.mode;saveConfig();ok=startWorldFromMenu();}
+  else if(c.action==2&&app_state==STATE_PLAYING&&!bench_active)ok=saveFullWorldStateToFlash();
+  else if(c.action==3&&!bench_active)ok=stopWorldFromMenu();
+  else if(c.action==4&&idle){if(regionstore::resizeCache(c.cache)){cfg.max_pool_slots=c.pool;saveConfig();ok=true;}}
+  else if(c.action==5&&idle){cfg.wifi_mode=c.wifi;memcpy(cfg.sta_ssid,c.ssid,sizeof(c.ssid));memcpy(cfg.sta_pass,c.pass,sizeof(c.pass));saveConfig();applyWifiConfig();ok=true;}
+  else if(c.action==6&&!bench_active){ok=app_state==STATE_PLAYING?stopWorldFromMenu():startWorldFromMenu();}
+  adminResult=ok?"Completed":"Failed or unavailable in current state";menu_dirty=true;menu_sync_req=true;
+  ADMIN_LOCK();adminBusy=false;ADMIN_UNLOCK();
+ }
+ static uint32_t lastStatus=0;if(!c.action&&millis()-lastStatus<250)return;lastStatus=millis();
+ char buf[sizeof(adminStatus)];snprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,cfg.max_pool_slots,regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
+ ADMIN_LOCK();memcpy(adminStatus,buf,strlen(buf)+1);ADMIN_UNLOCK();
+}
+static const char ADMIN_HTML[] PROGMEM=R"ADMIN(<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minespclone V58 Administration</title><style>body{background:#101827;color:#e2e8f0;font:16px system-ui;max-width:680px;margin:auto;padding:16px}section{border:1px solid #475569;border-radius:8px;padding:12px;margin:12px 0}label{display:block;margin:10px 0}input,select,button{font:inherit;padding:7px;margin:4px;max-width:95%}pre{white-space:pre-wrap}a{color:#93c5fd}</style><h1>Minespclone V58</h1><a href="/">Remote controls</a><pre id="status">Loading...</pre><p id="result" role="status"></p><section><h2>World</h2><label>Slot <select id="slot"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label><label>Mode <select id="mode"><option value="0">LCD local</option><option value="1">Server (stats only for now)</option><option value="2">Server + LCD (sync pending)</option></select></label><button onclick="cmd('start',['slot','mode'])">Start / continue</button><button onclick="cmd('save',[])">Save</button><button onclick="cmd('stop',[])">Save &amp; stop</button></section><section><h2>Engine (world stopped)</h2><label>Pool slots (0 = Auto) <input id="pool" type="number" min="0" max="252" value="0"></label><label>Region cache (0 = no reuse, 1 scratch index) <input id="cache" type="number" min="0" max="16" value="2"></label><button onclick="cmd('engine',['pool','cache'])">Apply</button></section><section><h2>Wi-Fi (world stopped)</h2><label>Mode <select id="wifi"><option value="0">AP + STA</option><option value="1">AP</option><option value="2">STA (AP fallback)</option></select></label><label>Station SSID <input id="ssid" maxlength="31" autocomplete="off"></label><label>Station password <input id="pass" type="password" maxlength="31" autocomplete="new-password"></label><p>Existing credentials are never returned. Enter both values to replace them. Blank password means an open network. Changing Wi-Fi may disconnect this page.</p><button onclick="cmd('wifi',['wifi','ssid','pass'])">Apply network</button></section><script>const el=id=>document.getElementById(id);async function poll(){try{let r=await fetch('/admin/status',{cache:'no-store'});if(r.ok)el('status').textContent=await r.text()}catch(e){el('status').textContent='Disconnected; reconnect to ESP or its fallback AP.'}}async function cmd(action,fields){let b=new URLSearchParams({action});for(let f of fields)b.set(f,el(f).value);try{let r=await fetch('/admin/command',{method:'POST',headers:{'X-Minespclone-Admin':'1'},body:b});el('result').textContent=await r.text();if(action==='wifi'&&r.ok)el('pass').value='';}catch(e){el('result').textContent='Connection lost; check network and status.'}poll()}poll();setInterval(poll,1500);</script></html>)ADMIN";
+static bool adminAuth(AsyncWebServerRequest* r){if(r->authenticate("admin",ADMIN_PASSWORD))return true;r->requestAuthentication();return false;}
+static bool adminNumber(AsyncWebServerRequest* r,const char* key,unsigned max,uint8_t& out){if(!r->hasParam(key,true))return false;String v=r->getParam(key,true)->value();if(!v.length()||v.length()>3)return false;unsigned n=0;for(unsigned i=0;i<v.length();++i){if(v[i]<'0'||v[i]>'9')return false;n=n*10+v[i]-'0';}if(n>max)return false;out=n;return true;}
+static void adminRoutes(){
+ http_server.on("/admin",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",ADMIN_HTML);});
+ http_server.on("/admin/status",HTTP_GET,[](AsyncWebServerRequest*r){if(!adminAuth(r))return;char b[sizeof(adminStatus)];ADMIN_LOCK();memcpy(b,adminStatus,sizeof(b));ADMIN_UNLOCK();auto* response=r->beginResponse(200,"text/plain",b);response->addHeader("Cache-Control","no-store");r->send(response);});
+ http_server.on("/admin/command",HTTP_POST,[](AsyncWebServerRequest*r){
+  if(!adminAuth(r))return;if(!r->hasHeader("X-Minespclone-Admin")||!r->hasParam("action",true)){r->send(400,"text/plain","Invalid command");return;}
+  String a=r->getParam("action",true)->value();AdminCommand c={};bool ok=true;
+  if(a=="start"){c.action=1;ok=adminNumber(r,"slot",2,c.slot)&&adminNumber(r,"mode",2,c.mode);}
+  else if(a=="save")c.action=2;else if(a=="stop")c.action=3;
+  else if(a=="engine"){c.action=4;ok=adminNumber(r,"cache",16,c.cache)&&adminNumber(r,"pool",MAX_MANUAL_POOL,c.pool)&&(c.pool==0||c.pool>=24);}
+  else if(a=="wifi"){c.action=5;ok=adminNumber(r,"wifi",2,c.wifi)&&r->hasParam("ssid",true)&&r->hasParam("pass",true);if(ok){String ss=r->getParam("ssid",true)->value(),pw=r->getParam("pass",true)->value();ok=ss.length()<sizeof(c.ssid)&&pw.length()<sizeof(c.pass)&&(c.wifi==1||ss.length()>0);if(ok){memcpy(c.ssid,ss.c_str(),ss.length());memcpy(c.pass,pw.c_str(),pw.length());}}}
+  else ok=false;
+  if(!ok){r->send(400,"text/plain","Invalid settings");return;}if(!queueAdmin(c)){r->send(409,"text/plain","Busy; retry later");return;}r->send(202,"text/plain","Queued; check status for completion");
+ });
+}
 static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
                            AwsEventType type, void *arg, uint8_t *data, size_t len) {
   switch (type) {
@@ -471,16 +528,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         }
       } else if (msg[0] == 'A' && msg[1] == ':') {
         if (strcmp(msg + 2, "MENU") == 0) {
-          if (app_state == STATE_PLAYING) {
-            if(!saveFullWorldStateToFlash()) { platformLog("Save failed; staying in world\n"); return; }
-            app_state = STATE_MENU_MAIN;
-            menu_cursor = 0;
-            menu_dirty = true;
-          } else if (app_state != STATE_SPLASH) {
-            if (!continueSavedWorld()) { if(saved_world_exists) { platformLog("Cannot open saved world; preserved\n"); return; } initNewWorld(); }
-            lcd.fillScreen(TFT_BLACK);
-            app_state = STATE_PLAYING;
-          }
+          AdminCommand c={};c.action=6;queueAdmin(c);
         } else if (msg[2] == 'M') {
           ws_ctrl.mine_req = true;
         } else if (msg[2] == 'P') {
@@ -502,11 +550,13 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
 
 static void initWifiAndWebSocket() {
   applyWifiConfig();
+  ws_server.setAuthentication("admin",ADMIN_PASSWORD);
   ws_server.onEvent(onAsyncWsEvent);
   http_server.addHandler(&ws_server);
   http_server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send_P(200, "text/html", CONTROLLER_HTML);
+    if(adminAuth(request))request->send_P(200, "text/html", CONTROLLER_HTML);
   });
+  adminRoutes();
   http_server.begin();
 }
 
@@ -545,6 +595,6 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.pixel_tests, (unsigned)plane_width);
   const size_t storageUsed=strlen(buf);
   const auto& st=regionstore::cacheStats;
-  snprintf(buf+storageUsed,sizeof(buf)-storageUsed,"|%lu|%lu|%lu|%lu|%lu|%lu|%u",(unsigned long)st.hits,(unsigned long)st.misses,(unsigned long)st.negativeHits,(unsigned long)st.records,(unsigned long)(st.lookups?st.lookupUs/st.lookups:0),(unsigned long)st.maxLookupUs,(unsigned)sizeof(regionstore::cache));
+  snprintf(buf+storageUsed,sizeof(buf)-storageUsed,"|%lu|%lu|%lu|%lu|%lu|%lu|%u",(unsigned long)st.hits,(unsigned long)st.misses,(unsigned long)st.negativeHits,(unsigned long)st.records,(unsigned long)(st.lookups?st.lookupUs/st.lookups:0),(unsigned long)st.maxLookupUs,regionstore::cacheBytes());
   ws_server.textAll(buf);
 }

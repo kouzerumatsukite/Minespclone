@@ -19,21 +19,46 @@ static bool decode(const Record& r,uint8_t* raw){if(!r.n){memset(raw,0,256);retu
 #define REGION_CACHE_ENTRIES 4
 #endif
 #endif
-static_assert(REGION_CACHE_ENTRIES>0 && REGION_CACHE_ENTRIES<=32,"invalid region cache size");
+static_assert(REGION_CACHE_ENTRIES>0 && REGION_CACHE_ENTRIES<=16,"invalid region cache size");
 struct CacheEntry {char path[64];uint32_t offsets[64],age,end;bool valid,clean,torn;uint8_t baseState;};
 struct CacheStats {uint32_t hits,misses,records,negativeHits,lookups,lookupUs,maxLookupUs;};
-static CacheEntry cache[REGION_CACHE_ENTRIES];
+#ifdef ENGINE_FREESTANDING
+static CacheEntry cacheStorage[16];
+static CacheEntry* cache=cacheStorage;
+static unsigned cacheCapacity=REGION_CACHE_ENTRIES;
+#else
+static CacheEntry* cache=nullptr;
+static unsigned cacheCapacity=0;
+#endif
+static bool cacheReuse=true;
+static unsigned cacheBytes(){return cacheCapacity*sizeof(CacheEntry);}
+// Zero disables reuse but retains a single scratch index for safe append/scan.
+static bool resizeCache(unsigned n){
+ if(n>16)return false;unsigned count=n?n:1;
+#ifndef ENGINE_FREESTANDING
+ if(count!=cacheCapacity){
+  CacheEntry* next=(CacheEntry*)malloc(count*sizeof(CacheEntry));
+  if(!next)return false;
+  free(cache);cache=next;
+ }
+#endif
+ cacheCapacity=count;cacheReuse=n!=0;memset(cache,0,cacheBytes());return true;
+}
+static bool ensureCache(){return cacheCapacity||resizeCache(REGION_CACHE_ENTRIES);}
+static unsigned configuredCache(){return cacheReuse?(cacheCapacity?cacheCapacity:REGION_CACHE_ENTRIES):0;}
 static CacheStats cacheStats={};
 static uint32_t clockAge=0;
 static bool samePath(const char*a,const char*b){while(*a&&*a==*b){++a;++b;}return *a==*b;}
-static void invalidateCache(){for(auto& e:cache)e.valid=false;}
-static CacheEntry* findCache(const char*p){for(auto& e:cache)if(e.valid&&samePath(e.path,p))return &e;return nullptr;}
+static void invalidateCache(){for(unsigned i=0;i<cacheCapacity;++i)cache[i].valid=false;}
+static CacheEntry* findCache(const char*p){for(unsigned i=0;i<cacheCapacity;++i)if(cache[i].valid&&samePath(cache[i].path,p))return &cache[i];return nullptr;}
 static void invalidatePath(const char*p){if(auto e=findCache(p))e->valid=false;}
 // Rebuild is synchronous for now; each record is a future cooperative step.
 static CacheEntry* indexDirty(const char* p){
+ if(!ensureCache())return nullptr;
+ if(!cacheReuse)invalidateCache();
  if(++clockAge==0){invalidateCache();clockAge=1;}
  if(auto e=findCache(p)){e->age=clockAge;++cacheStats.hits;if(!e->end&&e->clean)++cacheStats.negativeHits;return e;}
- ++cacheStats.misses;CacheEntry* e=&cache[0];for(auto& c:cache){if(!c.valid){e=&c;break;}if(c.age<e->age)e=&c;}
+ ++cacheStats.misses;CacheEntry* e=&cache[0];for(unsigned i=0;i<cacheCapacity;++i){auto& c=cache[i];if(!c.valid){e=&c;break;}if(c.age<e->age)e=&c;}
  memset(e,0,sizeof(*e));strncpy(e->path,p,sizeof(e->path)-1);e->valid=true;e->clean=true;e->age=clockAge;
  if(!platformExists(p))return e;
  PlatformFile f=platformOpen(p,"r");if(!f){e->valid=false;e->clean=false;return e;}
@@ -52,7 +77,7 @@ static CacheEntry* indexDirty(const char* p){
  e->end=uint32_t(pos);f.close();return e;
 }
 static int dirtyLookup(const char*p,unsigned k,Record& out,bool* clean=nullptr,bool* torn=nullptr){
- if(k>=64)return -1;CacheEntry* e=indexDirty(p);if(clean)*clean=e->clean;if(torn)*torn=e->torn;
+ if(k>=64)return -1;CacheEntry* e=indexDirty(p);if(!e){if(clean)*clean=false;if(torn)*torn=false;return -1;}if(clean)*clean=e->clean;if(torn)*torn=e->torn;
  uint32_t off=e->offsets[k];if(!off)return e->valid?0:-1;
  PlatformFile f=platformOpen(p,"r");if(!f){e->valid=false;if(clean)*clean=false;if(torn)*torn=false;return -1;}
  bool ok=f.seek(off-1,PLATFORM_SEEK_CUR)&&readRecord(f,out)&&out.h[2]==k;f.close();
@@ -69,7 +94,7 @@ static int scanImpl(const char* p,unsigned k,uint8_t* raw){char d[64];variant(d,
 static int scan(const char*p,unsigned k,uint8_t*raw){uint32_t t=platformMicros();int s=scanImpl(p,k,raw);uint32_t dt=platformMicros()-t;++cacheStats.lookups;cacheStats.lookupUs+=dt;if(dt>cacheStats.maxLookupUs)cacheStats.maxLookupUs=dt;return s;}
 static bool compact(const char* p);
 static bool append(const char* p,unsigned k,const uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
- CacheEntry* e=indexDirty(d);if(!e->valid||!e->clean)return false;uint32_t pos=e->end;
+ CacheEntry* e=indexDirty(d);if(!e||!e->valid||!e->clean)return false;uint32_t pos=e->end;
  r.n=raw?voxelcodec::encode(raw,r.buf):0;r.h[0]='M';r.h[1]='R';r.h[2]=k;r.h[3]=1;r.h[4]=r.n;r.h[5]=r.n>>8;put32(r.h+6,checksum(k,r.buf,r.n));
  if(pos>0xfffffffeU-10-r.n)return false;
  PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;return false;}if(f.size()!=pos){f.close();e->valid=false;return false;}

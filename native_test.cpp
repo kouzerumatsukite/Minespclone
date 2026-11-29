@@ -99,7 +99,8 @@ static void testCache(){
  assert(append(p,1,nullptr));assert(scan(p,1,b)==1);for(auto v:b)assert(v==0);assert(cacheStats.records==64);
  for(unsigned k=0;k<REGION_CACHE_ENTRIES;++k){char q[64];snprintf(q,sizeof(q),"/w0/r_%u_1.r55",k);assert(scan(q,0,b)==0);}
  assert(scan(p,0,b)==1);assert(cacheStats.records==129);assert(compact(p));assert(scan(p,1,b)==1);for(auto v:b)assert(v==0);
- files.clear();invalidateCache();printf("Region cache: %zu bytes, negative hits, 64-record reuse, append update, eviction and compaction passed\n",sizeof(cache));
+ assert(resizeCache(8));assert(cacheBytes()==8*sizeof(CacheEntry));assert(scan(p,1,b)==1);assert(resizeCache(0));assert(configuredCache()==0);auto misses=cacheStats.misses;assert(scan(p,1,b)==1);assert(scan(p,1,b)==1);assert(cacheStats.misses==misses+2);assert(append(p,2,a));assert(scan(p,2,b)==1&&!memcmp(a,b,256));assert(compact(p));assert(resizeCache(REGION_CACHE_ENTRIES));
+ files.clear();invalidateCache();printf("Region cache: %zu bytes, negative hits, 64-record reuse, append update, eviction and compaction passed\n",size_t(cacheBytes()));
 }
 int main(){
   setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testFaults();testCache();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());

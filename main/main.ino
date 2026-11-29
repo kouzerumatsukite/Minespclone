@@ -149,6 +149,9 @@ static int8_t   menu_cursor = 0;
 static bool     menu_dirty = true;
 static volatile bool menu_sync_req = false;
 
+static void saveConfig();
+static bool startWorldFromMenu();
+static bool stopWorldFromMenu();
 #include "server.h"
 static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
@@ -160,6 +163,9 @@ static void loadConfig() {
   const uint8_t widthByte = EEPROM.read(sizeof(EngineConfig) + 2);
   saved_plane_width = (EEPROM.read(sizeof(EngineConfig) + 3) == 0xD5 && validPlaneWidth(widthByte)) ? widthByte : 32;
   plane_width = saved_plane_width;
+  unsigned cachePref=EEPROM.read(sizeof(EngineConfig)+4);
+  if(EEPROM.read(sizeof(EngineConfig)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
+  if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
@@ -184,8 +190,32 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
   EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
   EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
+  EEPROM.write(sizeof(EngineConfig)+4,regionstore::configuredCache());
+  EEPROM.write(sizeof(EngineConfig)+5,0x58);
   EEPROM.put(0, cfg);
   EEPROM.commit();
+}
+
+static bool startWorldFromMenu(){
+ if(app_state==STATE_PLAYING || app_state==STATE_SPLASH || !fs_ready)return false;
+ refreshSavedWorldFlag();
+ if(!continueSavedWorld()){
+  char dir[16];snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  // A missing metadata file is not proof that the region directory is empty.
+  if(saved_world_exists||platformExists(dir))return false;
+  resetPoolAndGrid();if(!active_pool_slots)return false;
+  initNewWorld();
+ }
+ if(!active_pool_slots)return false;
+ ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
+ lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;
+}
+static bool stopWorldFromMenu(){
+ if(app_state!=STATE_PLAYING||!saveFullWorldStateToFlash())return false;
+ bench_active=false;bench_hold=false;bench_requested=false;camera_hold=false;
+ releasePlaneLanes();free(subchunk_pool);subchunk_pool=nullptr;active_pool_slots=allocated_pool_capacity=0;poolResetFree();
+ ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
+ app_state=STATE_MENU_MAIN;menu_cursor=0;menu_dirty=true;menu_sync_req=true;return true;
 }
 
 // ============================================================================
@@ -316,7 +346,9 @@ static void renderMenuScreen() {
     if(cfg.max_pool_slots) snprintf(buf, sizeof(buf), "%d slots", cfg.max_pool_slots);
     else snprintf(buf,sizeof(buf),"Auto");
     drawMenuItem(0, 24, "Slab Pool", buf);
-    drawMenuItem(1, 40, "< Back to Main");
+    snprintf(buf,sizeof(buf),"%u",regionstore::configuredCache());
+    drawMenuItem(1, 40, "Region Cache",buf);
+    drawMenuItem(2, 53, "< Back to Main");
 
     uint32_t pool_kb = (cfg.max_pool_slots * sizeof(SubChunk)) / 1024;
     lcd.drawFastHLine(0, 62, SCREEN_W, TFT_DARKGREY);
@@ -406,7 +438,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   int max_items = 4;
   if (app_state == STATE_MENU_PLAY)      max_items = 5;
   if (app_state == STATE_MENU_NEW_WORLD) max_items = 7;
-  if (app_state == STATE_MENU_ENGINE)    max_items = 2;
+  if (app_state == STATE_MENU_ENGINE)    max_items = 3;
   if (app_state == STATE_MENU_RENDER)    max_items = 8;
   if (app_state == STATE_MENU_WIFI)      max_items = 3;
 
@@ -442,9 +474,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.play_mode = (cfg.play_mode + (delta > 0 ? 1 : 2)) % 3;
       saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 2 && select_pressed) {
-      if (!continueSavedWorld()) { if(saved_world_exists) { platformLog("Cannot open saved world; preserved\n"); return; } initNewWorld(); }
-      lcd.fillScreen(TFT_BLACK);
-      app_state = STATE_PLAYING; menu_sync_req = true;
+      if(!startWorldFromMenu())platformLog("Cannot start world\n");
     } else if (menu_cursor == 3 && select_pressed) {
       app_state = STATE_MENU_NEW_WORLD; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 4 && select_pressed) {
@@ -497,7 +527,10 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       else if (next_slots < 24 || next_slots > MAX_MANUAL_POOL) next_slots = 0;
       cfg.max_pool_slots = (uint8_t)next_slots;
       saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 1 && select_pressed) {
+    } else if(menu_cursor==1){
+      int n=(int)regionstore::configuredCache()+delta;if(n<0)n=16;if(n>16)n=0;
+      if(regionstore::resizeCache(n))saveConfig();menu_dirty=true;menu_sync_req=true;
+    } else if (menu_cursor == 2 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 1; menu_dirty = true; menu_sync_req = true;
     }
   }
@@ -643,11 +676,7 @@ static void updatePlayer(float dt) {
       case 'e': case 'E': mine_req = true; break;
       case 'q': case 'Q': place_req = true; break;
       case 'm': case 'M':
-        if(!saveFullWorldStateToFlash()) { platformLog("Save failed; staying in world\n"); return; }
-        app_state = STATE_MENU_MAIN;
-        menu_cursor = 0;
-        menu_dirty = true;
-        menu_sync_req = true;
+        if(!stopWorldFromMenu())platformLog("Save failed; staying in world\n");
         return;
       case '1': player.selected_block = BLOCK_COBBLESTONE; break;
       case '2': player.selected_block = BLOCK_PLANKS; break;
@@ -840,6 +869,7 @@ void loop() {
 
   ws_server.cleanupClients();
   pollWifiStatusAsync();
+  serviceAdmin();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
   if (wanted >= 0 && wanted <= 2) {
