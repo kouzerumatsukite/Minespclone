@@ -1514,7 +1514,15 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
     $('render').onclick = () => run(false);
     $('compare').onclick = () => run(true);
 
-    if(saved) restorePreferences(saved); else if(bootScene) applySceneSnapshot(bootScene);
+    // Android starts with tracing disabled, even when the featured scene or
+    // previous session had the inspector open. Users can enable it manually.
+    const androidStartup = /Android/i.test(navigator.userAgent || '') || navigator.userAgentData?.platform === 'Android';
+    const startupSnapshot = saved || bootScene;
+    if (androidStartup) {
+      $('showPlot').checked = false;
+      if (startupSnapshot) applySceneSnapshot({...startupSnapshot, ui: {...startupSnapshot.ui, showPlot: false}});
+      else $('showPlot').onchange();
+    } else if(saved) restorePreferences(saved); else if(bootScene) applySceneSnapshot(bootScene);
     syncLimits(); syncRenderOptions(); syncBlock(); refreshLive(); restoringPreferences=false; rememberPreferences();
     $('status').textContent = 'Playground ready.';
     requestAnimationFrame(tick);
