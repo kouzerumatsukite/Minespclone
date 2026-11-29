@@ -561,16 +561,35 @@ static int noise3(int x,int y,int z,int scale,uint32_t seed){
   int iy=noiseCell(y,scale),t=noiseFade((y-iy*scale)*256/scale);
   return noiseLerp(noise2(x,z,scale,seed+uint32_t(iy)*719U),noise2(x,z,scale,seed+uint32_t(iy+1)*719U),t);
 }
+// River field: warped, signed value noise. Near-zero contours form channels.
+// Returns distance in noise units, not geometric blocks.
+static int riverDistance(int x,int z){
+  int wx=x+noise2(x,z,64,1201)/4;
+  int wz=z+noise2(x,z,64,1202)/4;
+  return abs(noise2(wx,wz,96,1203));
+}
 static int terrainHeight(int x,int z){
   if(cfg.world_preset==3)return cfg.base_ground;
   int broad=noise2(x,z,96,101),detail=noise2(x,z,16,303),small=noise2(x,z,8,404);
   int h=cfg.base_ground;
   if(cfg.world_preset==0)h+= (broad*3+detail*2+small)/128;
-  else if(cfg.world_preset==1)h+=(broad*5+noise2(x,z,32,202)*5+detail*3+small)/128;
+  else if(cfg.world_preset==1||cfg.world_preset==4)h+=(broad*5+noise2(x,z,32,202)*5+detail*3+small)/128;
   else {
     int mask=noise2(x,z,128,505)+128;
     int ridge=128-abs(noise2(x+noise2(x,z,64,606)/8,z,32,707));
     h+=(broad*4+detail*3+small*2)/128 + mask*ridge*20/32768;
+  }
+  if(cfg.world_preset==4){
+    int d=riverDistance(x,z), water=cfg.water_level;
+    int bed=water-2-noise2(x,z,32,1204)/96;
+    if(bed<1)bed=1;
+    if(d<=7)h=h<bed?h:bed;
+    else if(d<24){
+      int t=noiseFade((d-7)*256/17);
+      int bank=noiseLerp(bed,h,t);
+      if(bank<h)h=bank;
+    }
+    return h<1?1:h>29?29:h;
   }
   return h<3?3:h>29?29:h;
 }
@@ -581,7 +600,7 @@ static bool terrainCave(int x,int y,int z,int height){
   int width=cfg.world_preset==2?35:25;
   return abs(a)<width && abs(b)<width && noise2(x,z,48,1003)>-55;
 }
-static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";default:return "Superflat";}}
+static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";default:return "Unknown";}}
 template<class Put,class Get>
 static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
@@ -875,7 +894,7 @@ static bool continueSavedWorld() {
   bool readOK=f.read((uint8_t *)&meta, sizeof(meta))==sizeof(meta);
   f.close();
   if (!readOK || meta.magic != WORLD_MAGIC || meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
-      meta.world_h!=32 || meta.terrain_preset>3 || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
+      meta.world_h!=32 || meta.terrain_preset>4 || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
 
   cfg.world_preset = meta.terrain_preset;
   cfg.world_h     = 32;
@@ -1919,8 +1938,8 @@ static const char* getBlockName(uint8_t id) {
 }
 
 static void applyWorldPreset(uint8_t preset_id) {
-  cfg.world_preset=preset_id%4;cfg.world_h=32;
-  const uint8_t ground[]={8,12,15,5},water[]={5,7,7,0};
+  cfg.world_preset=preset_id%5;cfg.world_h=32;
+  const uint8_t ground[]={8,12,15,5,13},water[]={5,7,7,0,7};
   cfg.base_ground=ground[cfg.world_preset];cfg.water_level=water[cfg.world_preset];
   if(cfg.cols_xz<4||cfg.cols_xz>MAX_COLS_XZ)cfg.cols_xz=5;
 }

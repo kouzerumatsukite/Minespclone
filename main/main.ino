@@ -170,7 +170,7 @@ static void loadConfig() {
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
-      cfg.world_preset > 3 || cfg.base_ground<3 || cfg.base_ground>26 || cfg.water_level>27 ||
+      cfg.world_preset > 4 || cfg.base_ground<3 || cfg.base_ground>26 || cfg.water_level>27 ||
       cfg.cols_xz < 4 || cfg.cols_xz > MAX_COLS_XZ ||
       (cfg.max_pool_slots != 0 && (cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_MANUAL_POOL))) {
     setDefaultConfig();
@@ -325,10 +325,10 @@ static void renderMenuScreen() {
   }
   else if (app_state == STATE_MENU_NEW_WORLD) {
     drawMenuHeader("NEW WORLD & PRESETS");
-    const char* p_names[4] = { "Plains", "Hills", "Mountains", "Superflat" };
+    const char* p_names[5] = { "Plains", "Hills", "Mountains", "Superflat", "Riverlands" };
     char buf[16];
 
-    drawMenuItem(0, 20, "Preset", p_names[cfg.world_preset % 4]);
+    drawMenuItem(0, 20, "Preset", p_names[cfg.world_preset % 5]);
     snprintf(buf, sizeof(buf), "%d blk", cfg.world_h);
     drawMenuItem(1, 33, "Height fixed", buf);
     snprintf(buf, sizeof(buf), "%dx%d", cfg.cols_xz * 8, cfg.cols_xz * 8);
@@ -487,7 +487,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   }
   else if (app_state == STATE_MENU_NEW_WORLD) {
     if (menu_cursor == 0) {
-      applyWorldPreset((cfg.world_preset + (delta > 0 ? 1 : 3)) % 4);
+      applyWorldPreset((cfg.world_preset + (delta > 0 ? 1 : 4)) % 5);
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 1) {
       cfg.world_h=32;

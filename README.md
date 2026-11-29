@@ -1,3 +1,11 @@
+# V59b — Riverlands
+
+Adds preset ID 4, Riverlands. Existing IDs and V59 save metadata and browser storage namespace are unchanged; V59 worlds are compatible with V59b. Do not downgrade a Riverlands save to V59. Riverlands uses Hills-like terrain with ground 13 and water 7 by default, warped 96-block value noise contours, a channel threshold of 7, and smooth banks up to 24 noise units. These thresholds are not physical widths. River water is static; channels do not guarantee downhill flow or ocean connections. Existing local water filling may also produce lakes. Caves remain active. Map River field mode shows the candidate channel/bank field even for non-Riverlands presets; only Riverlands applies it. Terrain and compression map remain procedural rather than saved-world views. Climate, oceans, Mixed, sparse residency, and flash persistence are deferred.
+
+Validation: WASM build, five-preset terrain regression including saved-world reload and renderer pixel equality, river channel water check, native test, histogram accounting, Node JS syntax check. Physical firmware compilation, browser GUI and hardware performance remain untested. The default Riverlands map sample is available separately as a 256x256-block top-down material map (nearest-neighbor enlarged).
+
+---
+
 # V59 — Fixed-height terrain presets
 
 New worlds are always 32 blocks high (four 8³ subchunks). Plains (default ground 8), Hills (12), Mountains (15), Superflat (5). Integer hashed value noise with smooth interpolation at multiple scales; mountain mask and warped ridges, and two intersecting 3D noise bands for caves in Hills and Mountains. Bedrock is preserved at Y=0; caves leave two surface layers intact. Trees are deterministic, confined to each column and absent in Superflat. The preset parameters are fixed defaults, not separate seeds; the LCD menu can still adjust base height and water level (water ignored in Superflat). Mountains cap at Y=29. The LCD height row is informational only.
