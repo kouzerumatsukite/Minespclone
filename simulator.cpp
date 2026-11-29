@@ -123,3 +123,14 @@ extern "C" int labTraceRay(int px,int py){
  #undef TRACE
  rayCapture=false;renderer_mode=prev;return rayCount;
 }
+
+// Browser playground: use the same collision, streaming and block-edit code as firmware.
+extern "C" void labStep(float dt, float yaw, float pitch, int keys, int actions){
+ if(!subchunk_pool)return;
+ if(dt<0)dt=0;if(dt>0.1f)dt=0.1f;
+ player.auto_demo=false;player.yaw+=yaw;player.pitch+=pitch;
+ if(player.yaw>6.2831853f||player.yaw<-6.2831853f)player.yaw-=floorf(player.yaw/6.2831853f)*6.2831853f;
+ vertical_sweep=false; // use the same true-pitch target as HDDA
+ int n=dt>0.025f?4:1;
+ for(int i=0;i<n;i++)engineStepPhysics(dt/n,hostMicros()/1000, float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)),keys&32,keys&16,i==0&&(actions&1),i==0&&(actions&2));
+}
