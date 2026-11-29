@@ -1209,6 +1209,9 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
            (vy & mask) == y0 && (vz & mask) == z0);
 }
 
+#ifndef LAB_RAY_RESULT
+#define LAB_RAY_RESULT(...) ((void)0)
+#endif
 #ifndef LAB_RAY_EVENT
 #define LAB_RAY_EVENT(...) ((void)0)
 #endif
@@ -1310,6 +1313,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
       if (block != BLOCK_AIR) {
         LAB_RAY_EVENT(3, vx, vy, vz, dist_fp, block);
+        LAB_RAY_RESULT(steps_used, hit_axis);
         PROF(if(!out_hit) ++prof.hits);
         if (out_hit) {
           out_hit->hit      = true;
@@ -1376,6 +1380,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
 ray_miss:
   LAB_RAY_EVENT(4, vx, vy, vz, dist_fp, 0);
+  LAB_RAY_RESULT(steps_used, hit_axis);
   if (out_hit) {
     out_hit->hit = false;
     out_hit->block_id = BLOCK_AIR;

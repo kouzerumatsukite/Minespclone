@@ -102,6 +102,8 @@
     padding: 12px 14px;
   }
 
+  .section-heading { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+
   /* Toolbar Grid */
   .toolbar-groups {
     display: flex;
@@ -416,8 +418,8 @@
 
   .limit-sliders { display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:12px 24px; margin:12px 0; }
   .limit-slider { display:grid; grid-template-columns: 1fr auto; gap:6px 12px; align-items:center; color:var(--muted); font-size:13px; }
-  .limit-slider input { grid-column:1; grid-row:2; width:100%; min-width:0; accent-color:var(--accent); cursor:pointer; margin:0; }
-  .limit-slider output { grid-column:2; grid-row:2; min-width:44px; text-align:right; font-variant-numeric:tabular-nums; color:var(--text); }
+  .limit-slider input[type="range"] { grid-column:1; grid-row:2; width:100%; min-width:0; accent-color:var(--accent); cursor:pointer; margin:0; }
+  .limit-slider input[type="number"] {width:78px; grid-column:2; grid-row:2; min-width:44px; text-align:right; font-variant-numeric:tabular-nums; color:var(--text); }
 
   /* Metrics & Profiling Grid */
   .metrics-grid {
@@ -543,13 +545,24 @@
     <a class="nav-link" href="map.html">Open compression map explorer →</a>
   </header>
 
-  <section class="panel" aria-label="World Controls">
+  <section class="panel" aria-labelledby="sceneHeading">
+    <h2 class="section-heading" id="sceneHeading">Scene management</h2>
     <div class="toolbar-groups">
       <div class="control-group">
         <select id="sceneList" aria-label="Saved scenes"><option value="">Working world</option></select>
         <button id="saveScene" disabled>Save scene</button>
+        <button id="copyScene" disabled>Copy scene</button>
+        <button id="importScene" disabled>Import scene</button>
         <button id="reload" disabled>Load scene</button>
         <button id="deleteScene" disabled>Delete scene</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="worldHeading">
+    <h2 class="section-heading" id="worldHeading">World generation</h2>
+    <div class="toolbar-groups">
+      <div class="control-group">
         <label class="field"><span class="lbl">Terrain</span>
           <select id="preset">
             <option value="0">Plains</option>
@@ -579,7 +592,7 @@
             <option value="0">V59b legacy</option>
           </select>
         </label>
-        <button id="reset" class="primary" disabled>Reset world</button>
+        <button id="reset" class="primary" disabled>Generate new world</button>
       </div>
 
     </div>
@@ -626,14 +639,14 @@
   <div class="play-slider-bar">
     <label class="slider-lbl" for="screenSize">Screen size</label>
     <input type="range" id="screenSize" min="256" max="960" step="16" value="512">
-    <span id="sizeLabel">512 px</span>
+    <input id="sizeLabel" aria-label="Screen size in pixels" type="number" min="256" max="960" step="16" value="512">
   </div>
 
   <div id="playLayout">
     <div class="panel viewport-card">
       <div class="card-header">
         <h2>Viewport (128 × 112 RGB565)</h2>
-        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="1">Hit distance heatmap</option><option value="2">Block ID</option><option value="3">1×1×1 occupancy</option><option value="4">2×2×2 occupancy</option><option value="5">4×4×4 occupancy</option><option value="6">8×8×8 occupancy</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="7">Shaded block ID</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
       <canvas id="view" width="128" height="112"></canvas>
       <div id="heldBlock">Selected block: Cobblestone</div>
@@ -672,19 +685,19 @@
   <section class="panel" aria-label="Browser engine limits">
     <div class="card-header"><h2>Live engine limits</h2><span id="limitInfo" class="legend"></span></div>
     <div class="limit-sliders">
-      <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="255" step="1" value="44" disabled><output id="maxStepsValue">44</output></label>
-      <label class="limit-slider" for="maxSlots"><span>Max pool slots</span><input id="maxSlots" type="range" min="16" max="3844" step="1" value="40" disabled><output id="maxSlotsValue">40</output></label>
-      <label class="limit-slider" for="worldCols"><span>World window (chunks/side)</span><input id="worldCols" type="range" min="4" max="31" step="1" value="5" disabled><output id="worldColsValue">5</output></label>
+      <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="255" step="1" value="255" disabled><input id="maxStepsValue" aria-label="Exact maxSteps value" type="number" min="1" max="255" step="1" value="255"></label>
+      <label class="limit-slider" for="maxSlots"><span>Max pool slots</span><input id="maxSlots" type="range" min="16" max="3844" step="1" value="2048" disabled><input id="maxSlotsValue" aria-label="Exact maxSlots value" type="number" min="16" max="3844" step="1" value="2048"></label>
+      <label class="limit-slider" for="worldCols"><span>World window (chunks/side; 31 = 3,844 subchunks)</span><input id="worldCols" type="range" min="4" max="31" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="31" step="1" value="31"></label>
     </div>
     <div class="limit-sliders">
-      <label class="limit-slider" for="fov"><span>FOV scale (%)</span><input id="fov" type="range" min="56" max="96" step="1" value="72"><output id="fovValue">72</output></label>
+      <label class="limit-slider" for="fov"><span>FOV scale (%)</span><input id="fov" type="range" min="56" max="96" step="1" value="72"><input id="fovValue" aria-label="Exact fov value" type="number" min="56" max="96" step="1" value="72"></label>
     </div>
     <div class="toolbar-groups" style="margin:10px 0">
       <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
       <label class="check"><input id="crosshair" type="checkbox" checked> Show crosshair</label>
       <label class="check"><input id="interlace" type="checkbox" checked> Interlaced rendering</label>
     </div>
-    <small id="limitPending" class="legend">Ray steps update instantly; pool and window resize automatically after a brief drag pause.</small>
+    <small id="limitPending" class="legend">Ray steps update instantly; pool and window resize automatically after a brief drag pause. Diagnostic output uses HDDA; ray steps count traversal budget events, not elapsed time.</small>
   </section>
   <section class="panel" aria-label="Renderer and benchmark controls">
     <div class="card-header"><h2>Renderer &amp; benchmark controls</h2></div>
@@ -936,7 +949,7 @@ function createRayInspector(lab) {
       axis() + ' = ' + index + ' · ' + rays.length + ' rays' + (rayLocked ? ' · LOCKED' : '') +
       (r
         ? ' · pixel (' + r.x + ', ' + r.y + ') · ' +
-          r.events.filter(e => e.kind === 2).length + ' cube exits · ' +
+          r.steps + ' traversal steps · ' + r.events.filter(e => e.kind === 2).length + ' cube exits · ' +
           (r.events.at(-1).kind === 3
             ? 'hit ' + r.events.at(-1).cell.join(', ') + ' / material ' + r.events.at(-1).value
             : 'miss')
@@ -1072,6 +1085,7 @@ function createRayInspector(lab) {
 const $ = id => document.getElementById(id);
 let lab, rayInspector, wasmBytes;
 const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
+const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
 const snapshotIds=['outputMode','mode','screenSize','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
 function sceneKeys(){return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&k.startsWith(scenePrefix));}
 function refreshScenes(selected=''){
@@ -1083,12 +1097,38 @@ function refreshScenes(selected=''){
 }
 function worldFiles(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(worldPrefix))out[k.slice(worldPrefix.length)]=localStorage.getItem(k);}return out;}
 function replaceWorld(files){for(const k of Object.keys(worldFiles()))localStorage.removeItem(worldPrefix+k);for(const [k,v] of Object.entries(files))localStorage.setItem(worldPrefix+k,v);}
+function bootstrapDefaultScene(){if(Object.keys(worldFiles()).length)return null;replaceWorld(embeddedDefaultScene.files);return embeddedDefaultScene;}
+function applySceneSnapshot(data){if(Array.isArray(data.render))lab.renderOptions(...data.render);
+  if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v;}
+  if(data.block)lab.block(data.block);if(data.ray)rayInspector.restoreSelection(data.ray);
+  $('screenSize').oninput();$('showPlot').onchange();}
+function captureScene(){
+  if(resizeTimer!==null)applyLiveLimits(true);
+  if(!lab.saveScene())throw Error('World save failed');
+  const ui={};for(const id of snapshotIds){const el=$(id);ui[id]=el.type==='checkbox'?el.checked:el.value;}
+  return {version:1,files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui};
+}
+async function copyScene(){
+  try{
+    const text=JSON.stringify(captureScene());
+    try{await navigator.clipboard.writeText(text);$('status').textContent='Scene copied — paste it into chat or Import scene.';}
+    catch(e){const dialog=document.createElement('dialog'), area=document.createElement('textarea'), close=document.createElement('button');area.value=text;area.style.cssText='width:min(75vw,700px);height:45vh';close.textContent='Close';close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.append(area,close);document.body.append(dialog);dialog.showModal();area.select();}
+  }catch(e){$('status').textContent='Copy failed: '+e;}
+}
+function importScene(){
+  const text=prompt('Paste a Minespclone scene JSON snapshot:');if(text===null)return;
+  try{
+    const d=JSON.parse(text);
+    if(!d||d.version!==1||!d.files||typeof d.files!=='object'||Array.isArray(d.files)||!Object.keys(d.files).length||!Object.entries(d.files).every(([k,v])=>k.startsWith('/')&&typeof v==='string'&&/^[A-Za-z0-9+/]*={0,2}$/.test(v))||!Array.isArray(d.limits)||d.limits.length!==3||!d.limits.every((v,i)=>Number.isInteger(v)&&v>=[1,16,4][i]&&v<=[255,3844,31][i])||!Array.isArray(d.render)||d.render.length!==4||!d.render.every(Number.isFinite)||!d.ray||!['X','Y'].includes(d.ray.axis)||!Number.isInteger(d.ray.index)||!Number.isInteger(d.ray.chosen)||!d.ui||typeof d.ui!=='object')throw Error('Invalid scene snapshot');
+    const name=prompt('Name for imported scene:','Imported scene');if(!name||!name.trim())return;
+    const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
+    localStorage.setItem(key,JSON.stringify(d));refreshScenes(key);$('status').textContent='Scene imported. Click Load scene to open it.';
+  }catch(e){$('status').textContent='Import failed: '+e;}
+}
 function saveNamedScene(){
   const name=prompt('Scene name:', $('sceneList').value.slice(scenePrefix.length)||'');if(name===null||!name.trim())return;
   const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
-  try{if(resizeTimer!==null)applyLiveLimits(true);if(!lab.saveScene())throw Error('World save failed');
-    const ui={};for(const id of snapshotIds){const el=$(id);ui[id]=el.type==='checkbox'?el.checked:el.value;}
-    localStorage.setItem(key,JSON.stringify({version:1,files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui}));
+  try{localStorage.setItem(key,JSON.stringify(captureScene()));
     refreshScenes(key);$('status').textContent='Saved scene: '+name.trim();
   }catch(e){$('status').textContent='Save failed: '+e;}
 }
@@ -1100,7 +1140,7 @@ async function loadNamedScene(){
   try{replaceWorld(data.files);const next=await createLab(wasmBytes,localStorage);if(!next.scene(false))throw Error('Scene world could not be loaded');
     if(!next.limits(...data.limits)||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
     lab=next;if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
-    for(const id of snapshotIds){const el=$(id);if(el.type==='checkbox')el.checked=!!data.ui[id];else if(data.ui[id]!==undefined)el.value=data.ui[id];}
+    for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
     $('screenSize').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
   }catch(e){replaceWorld(before);lab=previous;rayInspector=createRayInspector(lab);throw e;}
 }
@@ -1232,8 +1272,8 @@ function refreshLive() {
   if (!lab || !rayInspector) return;
   const [m, w] = $('mode').value.split(',').map(Number);
   const trace = $('showPlot').checked;
-  lastResult = lab.render(m, w, 1);
-  const output=+$('outputMode').value; if(output)lastResult={...lastResult,pixels:lab.diagnostic(output)};
+  const output=+$('outputMode').value;
+  if(output){const t=performance.now(),pixels=lab.diagnostic(output);lastResult={pixels,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   rayInspector.refresh(lastResult, trace);
   $('liveStatus').textContent = paused ? 'Paused' : 'Live';
   const [steps,requested,cols,capacity,used] = lab.limitInfo();
@@ -1246,7 +1286,7 @@ function refreshLive() {
 const limitIds = ['maxSteps','maxSlots','worldCols'];
 let resizeTimer = null;
 function labelLimits() {
-  for (const id of limitIds) $(id+'Value').textContent = $(id).value;
+  for (const id of limitIds) $(id+'Value').value = $(id).value;
 }
 function syncLimits() {
   const values = lab.limitInfo();
@@ -1262,7 +1302,7 @@ function applyLiveLimits(resize) {
     const values=resize ? wanted : [wanted[0],actual[1],actual[2]];
     if (!values.every(Number.isInteger) || !lab.limits(...values)) throw Error('Invalid limits or world save failed');
     if (resize) { syncLimits(); $('limitPending').textContent='Limits applied automatically.'; }
-    refreshLive();
+    refreshLive(); rememberPreferences();
   } catch(e) {
     if (resizeTimer !== null) { clearTimeout(resizeTimer); resizeTimer=null; }
     syncLimits(); $('limitPending').textContent='Limit change failed: '+String(e);
@@ -1324,18 +1364,18 @@ $('showPlot').onchange = () => {
 };
 $('screenSize').oninput = () => {
   $('playLayout').style.setProperty('--screen-width', $('screenSize').value + 'px');
-  $('sizeLabel').textContent = $('screenSize').value + ' px';
+  $('sizeLabel').value = $('screenSize').value; rememberPreferences();
 };
 $('mode').onchange = $('outputMode').onchange = () => refreshLive();
 function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
-  $('fov').value=f; $('fovValue').textContent=f;
+  $('fov').value=f; $('fovValue').value=f;
   $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
 }
 function applyRenderOptions(){
   if(!lab)return;
   lab.renderOptions(+$('fov').value,$('fog').checked,$('crosshair').checked,$('interlace').checked);
-  syncRenderOptions(); refreshLive();
+  syncRenderOptions(); refreshLive(); rememberPreferences();
 }
 $('fov').oninput=applyRenderOptions;
 for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptions;
@@ -1377,17 +1417,46 @@ window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', clearInput);
 syncControls();
 
+const preferencesKey='minespclone:lab-preferences:v1';
+let restoringPreferences=true;
+function rememberPreferences(){
+ if(!lab||!rayInspector||restoringPreferences)return;
+ try{const ui={};for(const id of snapshotIds){const e=$(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
+ localStorage.setItem(preferencesKey,JSON.stringify({limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
+}
+function readPreferences(){try{return JSON.parse(localStorage.getItem(preferencesKey)||'null');}catch(e){return null;}}
+function restorePreferences(data){
+ if(!data)return;
+ applySceneSnapshot(data);
+}
+function saveWorkingState(){if(!lab||restoringPreferences)return;try{if(resizeTimer!==null)applyLiveLimits(true);rememberPreferences();if(!lab.saveScene())throw Error('World save failed');}catch(e){$('status').textContent=String(e);}}
+window.addEventListener('pagehide',saveWorkingState);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorkingState();});
+document.addEventListener('change',rememberPreferences);
+// Numeric inputs share the same live handlers as their range controls.
+for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSlotsValue'],['worldCols','worldColsValue'],['fov','fovValue'],['screenSize','sizeLabel']]){
+ const r=$(rangeId),n=$(numberId);
+ n.oninput=()=>{if(n.value===''||!n.validity.valid)return;r.value=n.value;r.oninput();};
+ n.onchange=()=>{if(n.value!==''){r.value=Math.max(+r.min,Math.min(+r.max,Math.round(+n.value)));r.oninput();if(r.onchange)r.onchange();}n.value=r.value;rememberPreferences();};
+}
 (async () => {
   try {
     wasmBytes = await (await fetch('engine.wasm')).arrayBuffer();
     lab = await createLab(wasmBytes, localStorage);
-    if (!lab.scene(false)) lab.scene(true);
+    const saved=readPreferences();
+    const bootScene=!saved?bootstrapDefaultScene():null;
+    if (!lab.scene(false)) {
+      if(bootScene) throw Error('Embedded default scene failed to load');
+      lab.seed(0,7);lab.preset(4);if(!lab.scene(true))throw Error('Initial Riverlands generation failed');
+    }
+    const limits=saved&&Array.isArray(saved.limits)?saved.limits:(bootScene&&Array.isArray(bootScene.limits)?bootScene.limits:[255,2048,31]);
+    if(!lab.limits(...limits))throw Error('Could not apply startup limits');
     rayInspector = createRayInspector(lab);
     paintPalette();
     $('seed').value = lab.worldSeed();
     $('generator').value = lab.generator();
     $('preset').value = lab.activePreset();
-    for (const id of ['reload', 'saveScene', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
+    for (const id of ['reload', 'saveScene', 'copyScene', 'importScene', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
 
     $('randomSeed').onclick = () => {
       $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -1396,6 +1465,8 @@ syncControls();
     refreshScenes();
     $('sceneList').onchange=()=>{$('deleteScene').disabled=!$('sceneList').value;};
     $('saveScene').onclick=saveNamedScene;
+    $('copyScene').onclick=copyScene;
+    $('importScene').onclick=importScene;
     $('deleteScene').onclick=()=>{const key=$('sceneList').value;if(key&&confirm('Delete scene '+key.slice(scenePrefix.length)+'?')){localStorage.removeItem(key);refreshScenes();$('status').textContent='Scene deleted.';}};
     $('reload').onclick = async () => {
       try {
@@ -1403,13 +1474,13 @@ syncControls();
         $('seed').value = lab.worldSeed();
         $('generator').value = lab.generator();
         $('preset').value = lab.activePreset();
-        syncLimits(); syncRenderOptions(); syncBlock(); refreshLive();
+        syncLimits(); syncRenderOptions(); syncBlock(); refreshLive(); rememberPreferences();
       } catch (e) {
         $('status').textContent = String(e);
       }
     };
     $('reset').onclick = () => {
-      if (confirm('Reset the laboratory world in this browser?')) {
+      if (confirm('Generate a new world using the selected terrain, seed and generator? This replaces the working world. Named saved scenes will remain available.')) {
         try {
           const s = Number($('seed').value);
           if ($('seed').value === '' || !Number.isInteger(s) || s < 0 || s > 4294967295) {
@@ -1419,7 +1490,7 @@ syncControls();
           lab.seed(s, +$('generator').value);
           lab.preset(+$('preset').value);
           if (!lab.scene(true)) throw Error('Preset requires a newer generator');
-          refreshLive();
+          refreshLive(); rememberPreferences();
         } catch (e) {
           $('status').textContent = String(e);
         }
@@ -1428,7 +1499,8 @@ syncControls();
     $('render').onclick = () => run(false);
     $('compare').onclick = () => run(true);
 
-    syncLimits(); syncRenderOptions(); syncBlock(); refreshLive();
+    if(saved) restorePreferences(saved); else if(bootScene) applySceneSnapshot(bootScene);
+    syncLimits(); syncRenderOptions(); syncBlock(); refreshLive(); restoringPreferences=false; rememberPreferences();
     $('status').textContent = 'Playground ready.';
     requestAnimationFrame(tick);
   } catch (e) {

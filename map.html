@@ -1,5 +1,931 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minespclone V59n — Chunk explorer</title><style>
-*{box-sizing:border-box}body{margin:0;background:#14202b;color:#e8edf4;font:15px system-ui}header,main{padding:16px;max-width:1200px;margin:auto}header{border-bottom:1px solid #445365}h1{font-size:24px;margin:0 0 5px}h2{font-size:17px;margin:12px 0}a{color:#9dd9ff}p{color:#bac8d5}button,select,input{font:inherit;padding:7px;background:#233646;color:inherit;border:1px solid #506477;border-radius:5px}button{cursor:pointer}.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(240px,1fr);gap:16px;margin-top:12px}.panel{background:#1c2b38;border:1px solid #3e5262;border-radius:8px;padding:12px}#map{width:100%;height:440px;display:block;background:#0e1821;touch-action:none;cursor:grab}#slice{width:160px;height:160px;image-rendering:pixelated;border:1px solid #506477}.legend{height:12px;background:linear-gradient(to right,blue,cyan,lime,yellow,red);margin:8px 0}.labels{display:flex;justify-content:space-between;font-size:12px}.bar{background:#5fadd7;height:11px;border-radius:2px}.stat{display:flex;justify-content:space-between;gap:10px;margin:4px 0}.histrow{display:grid;grid-template-columns:75px 1fr 55px;gap:8px;align-items:center;margin:5px 0;cursor:pointer}.selected{outline:1px solid #ffd47a}small{color:#a8bac9}@media(max-width:720px){.layout{grid-template-columns:1fr}#map{height:340px}}
-#lruDist{display:flex;gap:2px;height:120px;padding-bottom:20px;background:#101010;margin-top:8px}.distcol{position:relative;flex:1;display:flex;align-items:flex-end;border:1px solid #28432d;min-width:0}.distbar{width:100%;background:#00e941}.distcol small{position:absolute;bottom:-19px;left:0;font-size:9px;color:#ffbd51}
-.maptools{margin-bottom:8px}.inspector{align-self:start;min-width:0}.previewPanel{position:static;background:#1c2b38;padding-bottom:8px}.previewPanel canvas{max-height:230px;object-fit:contain} #previewPanel:fullscreen{padding:20px;overflow:auto;background:#14202b} #previewPanel:fullscreen canvas{max-height:70vh;width:100%;height:70vh!important;object-fit:contain} #previewPanel:fullscreen #previewViews{max-width:none} #previewViews{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:start} #previewViews.noSlice{grid-template-columns:minmax(0,1fr)} [hidden]{display:none!important}.previewPanel h2{margin-top:0}@media(max-width:720px){.previewPanel{position:static}}
-</style><header><h1>Chunk explorer · V59n</h1><p>Procedural terrain · LRU16 / RAW / RLE · <a href="simulator.html">Rendering laboratory</a></p></header><main><div class="controls"><label>Terrain <select id="preset"><option value="0">Plains</option><option value="1">Hills</option><option value="2">Mountains</option><option value="3">Superflat</option><option value="4">Riverlands</option><option value="5">Desert</option><option value="6">Snowlands</option><option value="7">Ocean</option><option value="8">Mixed</option></select></label><label>Seed <input id="seed" type="number" min="0" max="4294967295" step="1" value="0"></label><button id="randomSeed">Random seed</button><label>Generator <select id="generator"><option value="7" selected>V59i</option><option value="6">V59h</option><option value="5">V59g</option><option value="4">V59f</option><option value="3">V59e</option><option value="2">V59d</option><option value="1">V59c</option><option value="0">V59b legacy</option></select></label><label>View <select id="mode"><option value="terrain">Shaded terrain</option><option value="river">River field</option><option value="height">Elevation</option><option value="caveSlice">Underground cavities at Y</option><option value="caveProjection">Cavity count in Y range</option><option value="noiseSlice">Noise field at Y</option><option value="ratio">Compression ratio</option><option value="bytes">Compressed bytes</option><option value="occupancy">Occupancy</option><option value="diversity">Material diversity</option><option value="genUs">Generation time</option><option value="encodeUs">Encoding time</option><option value="codec">Dominant codec</option></select></label><label>Chunk Y <select id="layer"><option>0</option><option>1</option><option>2</option><option>3</option></select></label><label>Shade <input id="shade" type="range" min="0" max="100" value="70"></label><label>Heatmap opacity <input id="overlay" type="range" min="0" max="100" value="70"></label><label>Map Y <input id="mapY" type="number" min="0" max="31" value="5" style="width:65px"></label><label>Projection end Y <input id="mapYEnd" type="number" min="0" max="31" value="20" style="width:65px"></label><label>Noise <select id="mapNoise"></select></label><button id="minus">−</button><button id="plus">+</button><button id="home">Reference location</button><button id="clear">Clear cache</button></div><p id="status" role="status">Loading WASM…</p><div class="layout"><section class="panel"><div class="controls maptools"><label>Left mouse <select id="interaction"><option value="pan">Scroll mode</option><option value="select">Select mode</option></select></label><button id="unselect">Clear selection</button><small id="selectionInfo"></small><small id="hoverInfo"></small></div><canvas id="map"></canvas><div class="legend"></div><div class="labels"><span id="lo">Low compression · 0.98×</span><span id="hi">High compression · 16×</span></div><p><small>Left click selects · left drag follows mode · right click or drag selects (max 16×16 chunks) · middle drag always pans · wheel zooms. Distant zoom uses a sampled atlas; exact compression and cave maps require close zoom.</small></p><h2>Regional fields</h2><label>Field <select id="field"><option value="0">Tree density</option><option value="1">Temperature</option><option value="2">Moisture</option><option value="3">Ruggedness</option><option value="4">Continentalness</option><option value="5">Climate / water classification</option><option value="6">River availability</option><option value="7">Beach suitability</option><option value="8">Shore material rule</option><option value="9">Desert suitability</option><option value="10">Coastal influence</option><option value="11">Ground elevation</option><option value="12">River distance</option><option value="13">Cave regional mask</option><option value="14">Broad terrain noise</option></select></label><label>Span (blocks) <select id="span"><option>256</option><option>1024</option><option selected>4096</option><option>8192</option></select></label><button id="atlasRefresh">Refresh at map center</button><canvas id="atlas" width="128" height="128" style="width:min(100%,384px);height:auto;image-rendering:pixelated;display:block"></canvas><small id="atlasLabel"></small><h2>Visible compression histogram</h2><div id="summary"></div><div id="hist"></div></section><aside class="panel inspector"><div class="previewPanel" id="previewPanel"><h2>Volumetric inspector</h2><div class="controls"><label><input id="highlight" type="checkbox" checked> Show slice &amp; highlight</label><button id="fullscreen">View fullscreen</button><label>Renderer <select id="volRenderer"><option value="gpu">WebGL</option><option value="cpu">Canvas (compatibility)</option></select></label><label><input id="grids" type="checkbox"> Grids</label></div><small id="renderStatus"></small><div id="previewViews"><canvas id="slice" width="8" height="8" style="width:100%;height:auto"></canvas><canvas id="volume3d" width="300" height="300" style="width:100%;height:auto;background:#101b26;touch-action:none;cursor:grab"></canvas><canvas id="volumeGL" hidden width="300" height="300" style="width:100%;height:auto;background:#101b26;touch-action:none;cursor:grab"></canvas></div><div class="controls"><label>Volume <select id="volume"><option value="chunk">8³ subchunk</option><option value="column">8×32×8 column</option></select></label><label>Axis <select id="axis"><option>Y</option><option>X</option><option>Z</option></select></label><label>Field <select id="sliceField"><option value="voxels">Voxel materials</option></select></label><label>Index <input id="sliceY" type="range" min="0" max="7" value="7"> <span id="sliceIndex"></span></label></div><div class="controls"><label>Cutaway <select id="cutaway"><option value="none">Off</option><option value="low">Keep lower side</option><option value="high">Keep upper side</option><option value="plane">Slice only</option></select></label><label>Zoom <input id="volZoom" type="range" min="25" max="180" step="1" value="100"></label></div><small id="sliceInfo"></small><p><small>Drag 3D view to orbit; wheel zooms up to 100×; slider remains 0.25×–1.8×. Wheel over the 2D slice changes its index. The 3D preview shows actual materials; selected noise appears in the 2D slice.</small></p></div><h2>Subchunk inspector</h2><div id="inspect">Hover over a cell.</div><h2>Material histogram</h2><div id="materials"></div><h2>Encoding distribution</h2><div id="codec"></div><h2>LRU index distribution</h2><small id="lruPeak"></small><div id="lruDist"></div><h2>Opcode / run distribution</h2><div id="opcodeStats"></div></aside></div></main><script src="lab.js"></script><script src="volume_gl.js"></script><script src="map.js"></script></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minespclone V59n · Chunk Explorer</title>
+<style>
+  :root {
+    --bg: #0f161e;
+    --surface: #16202a;
+    --surface-2: #1d2a37;
+    --border: #2b3c4e;
+    --border-hi: #3f5770;
+    --text: #e6edf3;
+    --muted: #8fa3b8;
+    --accent: #68b8b2;
+    --accent-hover: #7ecbc5;
+    --accent-bg: rgba(104, 184, 178, 0.14);
+    --warn: #e0a856;
+    --danger: #ff786b;
+    --radius: 8px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 20px 24px 48px;
+    font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .app {
+    max-width: 1640px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Header */
+  header.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .title-group h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid rgba(104, 184, 178, 0.35);
+  }
+  .title-group p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: #9dd9ff;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 13px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .nav-link:hover {
+    background: var(--surface-2);
+    border-color: var(--border-hi);
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+
+  /* Toolbar Grid */
+  .toolbar-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 10px;
+  }
+  .control-card {
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .control-card-title {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .control-card-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  label.field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  label.field span.lbl {
+    font-weight: 500;
+  }
+  label.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  button, input[type="number"], select {
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    height: 32px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  input[type="number"] {
+    width: 112px;
+    font-variant-numeric: tabular-nums;
+  }
+  input#mapY, input#mapYEnd {
+    width: 58px;
+  }
+  .y-slider-pair {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: 1;
+    min-width: 195px;
+  }
+  .y-slider-pair input[type="range"] {
+    flex: 1;
+    min-width: 72px;
+    width: auto;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 500;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  button:hover:not(:disabled) {
+    background: #243444;
+    border-color: var(--border-hi);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  button.primary {
+    background: var(--accent-bg);
+    border-color: rgba(104, 184, 178, 0.45);
+    color: #b7ece8;
+  }
+  button.primary:hover:not(:disabled) {
+    background: rgba(104, 184, 178, 0.24);
+    border-color: var(--accent);
+  }
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 15px;
+    height: 15px;
+    margin: 0;
+    cursor: pointer;
+  }
+  input[type="range"] {
+    accent-color: var(--accent);
+    width: 96px;
+    cursor: pointer;
+  }
+
+  /* Status Strip */
+  .status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 14px;
+    background: #121a23;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 13px;
+  }
+  #status {
+    margin: 0;
+    color: var(--accent);
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Main Two-Column Workspace */
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(360px, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  .col-left, .col-right {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 12px;
+    margin-bottom: 10px;
+  }
+  .card-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+
+  /* Map Canvas & Tools */
+  .maptools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 12px;
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .maptools-left, .maptools-right {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 10px;
+  }
+  .zoom-btns {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .zoom-btns button {
+    width: 32px;
+    padding: 0;
+    font-size: 16px;
+    font-weight: 600;
+  }
+  #selectionInfo {
+    color: var(--warn);
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  #hoverInfo {
+    color: var(--muted);
+    font-size: 12.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  #map {
+    width: 100%;
+    height: 500px;
+    display: block;
+    background: #0a0f14;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    touch-action: none;
+    cursor: grab;
+  }
+  .legend {
+    height: 10px;
+    border-radius: 999px;
+    background: linear-gradient(to right, #1d4ed8, #06b6d4, #22c55e, #eab308, #ef4444);
+    margin: 10px 0 6px;
+    border: 1px solid rgba(255,255,255,0.1);
+  }
+  .labels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .help-note {
+    margin: 8px 0 0;
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  /* Volumetric Inspector */
+  .previewPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .preview-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+    padding: 8px 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  #renderStatus {
+    color: var(--muted);
+    font-size: 12px;
+  }
+  #previewViews {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    gap: 10px;
+    align-items: stretch;
+  }
+  #previewViews.noSlice {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #slice, #volume3d, #volumeGL {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    background: #0a0f14;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+  }
+  #slice {
+    image-rendering: pixelated;
+  }
+  #volume3d, #volumeGL {
+    touch-action: none;
+    cursor: grab;
+  }
+  .vol-controls-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 8px 12px;
+    padding: 8px 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .vol-controls-grid label.field {
+    justify-content: space-between;
+  }
+  .vol-slider-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 6px 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .vol-slider-row label.field {
+    flex: 1;
+    min-width: 160px;
+  }
+  .vol-slider-row input[type="range"] {
+    flex: 1;
+    min-width: 80px;
+  }
+  #sliceIndex {
+    min-width: 22px;
+    text-align: right;
+    color: var(--text);
+    font-variant-numeric: tabular-nums;
+  }
+  #sliceInfo {
+    display: block;
+    padding: 6px 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    color: #d6e4f0;
+  }
+
+  #previewPanel:fullscreen {
+    padding: 20px;
+    overflow: auto;
+    background: var(--bg);
+  }
+  #previewPanel:fullscreen canvas {
+    max-height: 70vh;
+    width: 100%;
+    height: 70vh !important;
+    object-fit: contain;
+  }
+  #previewPanel:fullscreen #previewViews {
+    max-width: none;
+  }
+
+  /* Regional Fields & Sub-panels */
+  .sub-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .atlas-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .atlas-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  #atlas {
+    width: min(100%, 340px);
+    height: auto;
+    aspect-ratio: 1 / 1;
+    image-rendering: pixelated;
+    display: block;
+    background: #0a0f14;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+  }
+  #atlasLabel {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  /* Stats, Histograms, and Distributions */
+  .stat {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 4px 0;
+    border-bottom: 1px solid rgba(43, 60, 78, 0.5);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat:last-child {
+    border-bottom: none;
+  }
+  .histrow {
+    display: grid;
+    grid-template-columns: 84px 1fr 60px;
+    gap: 8px;
+    align-items: center;
+    margin: 5px 0;
+    padding: 2px 4px;
+    border-radius: 4px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+  }
+  .histrow:hover {
+    background: rgba(255, 255, 255, 0.04);
+  }
+  .bar {
+    background: var(--accent);
+    height: 10px;
+    border-radius: 3px;
+  }
+  .selected {
+    outline: 1px solid var(--warn);
+    background: rgba(224, 168, 86, 0.1);
+  }
+
+  #inspect {
+    font-size: 13px;
+    line-height: 1.5;
+    color: #d6e4f0;
+  }
+
+  #lruPeak {
+    display: block;
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 6px;
+  }
+  #lruDist {
+    display: flex;
+    gap: 3px;
+    height: 120px;
+    padding: 6px 6px 22px;
+    background: #0d141c;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .distcol {
+    position: relative;
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    background: rgba(104, 184, 178, 0.06);
+    border: 1px solid rgba(104, 184, 178, 0.2);
+    border-radius: 2px;
+    min-width: 0;
+  }
+  .distbar {
+    width: 100%;
+    background: var(--accent);
+    border-radius: 1px 1px 0 0;
+  }
+  .distcol small {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  [hidden] { display: none !important; }
+
+  @media (max-width: 1024px) {
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    #map {
+      height: 400px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="title-group">
+      <h1>Chunk explorer · V59n <span class="badge">Codec &amp; World Atlas</span></h1>
+      <p>Procedural terrain · LRU16 / RAW / RLE · Shared C++ WASM engine</p>
+    </div>
+    <a class="nav-link" href="simulator.html">Open rendering laboratory →</a>
+  </header>
+
+  <section class="panel" aria-label="World and Map Controls">
+    <div class="toolbar-grid">
+      <div class="control-card">
+        <div class="control-card-title">World &amp; Generator</div>
+        <div class="control-card-row">
+          <label class="field"><span class="lbl">Terrain</span>
+            <select id="preset">
+              <option value="0">Plains</option>
+              <option value="1">Hills</option>
+              <option value="2">Mountains</option>
+              <option value="3">Superflat</option>
+              <option value="4">Riverlands</option>
+              <option value="5">Desert</option>
+              <option value="6">Snowlands</option>
+              <option value="7">Ocean</option>
+              <option value="8">Mixed</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Generator</span>
+            <select id="generator">
+              <option value="7" selected>V59i</option>
+              <option value="6">V59h</option>
+              <option value="5">V59g</option>
+              <option value="4">V59f</option>
+              <option value="3">V59e</option>
+              <option value="2">V59d</option>
+              <option value="1">V59c</option>
+              <option value="0">V59b legacy</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Seed</span>
+            <input id="seed" type="number" min="0" max="4294967295" step="1" value="0">
+          </label>
+          <button id="randomSeed">Random seed</button>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-card-title">View &amp; Overlay</div>
+        <div class="control-card-row">
+          <label class="field"><span class="lbl">View</span>
+            <select id="mode">
+              <option value="terrain">Shaded terrain</option>
+              <option value="river">River field</option>
+              <option value="height">Elevation</option>
+              <option value="caveSlice">Underground cavities at Y</option>
+              <option value="caveProjection">Cavity count in Y range</option>
+              <option value="noiseSlice">Noise field at Y</option>
+              <option value="ratio">Compression ratio</option>
+              <option value="bytes">Compressed bytes</option>
+              <option value="occupancy">Occupancy</option>
+              <option value="diversity">Material diversity</option>
+              <option value="genUs">Generation time</option>
+              <option value="encodeUs">Encoding time</option>
+              <option value="codec">Dominant codec</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Chunk Y</span>
+            <select id="layer">
+              <option>0</option>
+              <option>1</option>
+              <option>2</option>
+              <option>3</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Shade</span>
+            <input id="shade" type="range" min="0" max="100" value="70">
+          </label>
+          <label class="field"><span class="lbl">Heatmap</span>
+            <input id="overlay" type="range" min="0" max="100" value="70">
+          </label>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-card-title">Slice &amp; Noise Sampling</div>
+        <div class="control-card-row">
+          <div class="y-slider-pair">
+            <label class="field" for="mapY"><span class="lbl">Map Y</span></label>
+            <input id="mapYRange" type="range" min="0" max="31" value="5" aria-label="Map Y slider">
+            <input id="mapY" type="number" min="0" max="31" value="5">
+          </div>
+          <div class="y-slider-pair">
+            <label class="field" for="mapYEnd"><span class="lbl">End Y</span></label>
+            <input id="mapYEndRange" type="range" min="0" max="31" value="20" aria-label="End Y slider">
+            <input id="mapYEnd" type="number" min="0" max="31" value="20">
+          </div>
+          <label class="field"><span class="lbl">Noise</span>
+            <select id="mapNoise"></select>
+          </label>
+        </div>
+      </div>
+
+      <div class="control-card">
+        <div class="control-card-title">Location &amp; Cache</div>
+        <div class="control-card-row">
+          <button id="home">Reference location</button>
+          <button id="clear">Clear cache</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="status-strip">
+    <p id="status" role="status">Loading WASM…</p>
+  </div>
+
+  <main class="workspace">
+    <!-- Left Column: World Map + Regional Atlas + Visible Compression Histogram -->
+    <div class="col-left">
+      <section class="panel">
+        <div class="maptools">
+          <div class="maptools-left">
+            <label class="field"><span class="lbl">Left mouse</span>
+              <select id="interaction">
+                <option value="pan">Scroll mode</option>
+                <option value="select">Select mode</option>
+              </select>
+            </label>
+            <button id="unselect">Clear selection</button>
+            <div class="zoom-btns" aria-label="Map zoom">
+              <button id="minus" title="Zoom out">−</button>
+              <button id="plus" title="Zoom in">+</button>
+            </div>
+          </div>
+          <div class="maptools-right">
+            <small id="selectionInfo"></small>
+            <small id="hoverInfo"></small>
+          </div>
+        </div>
+
+        <canvas id="map"></canvas>
+
+        <div class="legend"></div>
+        <div class="labels">
+          <span id="lo">Low compression · 0.98×</span>
+          <span id="hi">High compression · 16×</span>
+        </div>
+        <p class="help-note">Left click selects · left drag follows mode · right click or drag selects (max 16×16 chunks) · middle drag always pans · wheel zooms. Distant zoom uses a sampled atlas; exact compression and cave maps require close zoom.</p>
+      </section>
+
+      <div class="sub-grid">
+        <section class="panel atlas-wrap">
+          <div class="card-header">
+            <h2>Regional fields</h2>
+          </div>
+          <div class="atlas-controls">
+            <label class="field"><span class="lbl">Field</span>
+              <select id="field">
+                <option value="0">Tree density</option>
+                <option value="1">Temperature</option>
+                <option value="2">Moisture</option>
+                <option value="3">Ruggedness</option>
+                <option value="4">Continentalness</option>
+                <option value="5">Climate / water classification</option>
+                <option value="6">River availability</option>
+                <option value="7">Beach suitability</option>
+                <option value="8">Shore material rule</option>
+                <option value="9">Desert suitability</option>
+                <option value="10">Coastal influence</option>
+                <option value="11">Ground elevation</option>
+                <option value="12">River distance</option>
+                <option value="13">Cave regional mask</option>
+                <option value="14">Broad terrain noise</option>
+              </select>
+            </label>
+            <label class="field"><span class="lbl">Span</span>
+              <select id="span">
+                <option>256</option>
+                <option>1024</option>
+                <option selected>4096</option>
+                <option>8192</option>
+              </select>
+            </label>
+            <button id="atlasRefresh">Refresh at center</button>
+          </div>
+          <canvas id="atlas" width="128" height="128"></canvas>
+          <small id="atlasLabel"></small>
+        </section>
+
+        <section class="panel">
+          <div class="card-header">
+            <h2>Visible compression histogram</h2>
+          </div>
+          <div id="summary"></div>
+          <div id="hist"></div>
+        </section>
+      </div>
+    </div>
+
+    <!-- Right Column: Volumetric Inspector + Subchunk & Codec Breakdown -->
+    <aside class="col-right inspector">
+      <div class="panel previewPanel" id="previewPanel">
+        <div class="card-header">
+          <h2>Volumetric inspector</h2>
+          <button id="fullscreen">View fullscreen</button>
+        </div>
+
+        <div class="preview-toolbar">
+          <label class="check"><input id="highlight" type="checkbox"> Show slice &amp; highlight</label>
+          <label class="check"><input id="grids" type="checkbox"> Grids</label>
+          <label class="field"><span class="lbl">Renderer</span>
+            <select id="volRenderer">
+              <option value="gpu">WebGL</option>
+              <option value="cpu">Canvas (compatibility)</option>
+            </select>
+          </label>
+        </div>
+        <small id="renderStatus"></small>
+
+        <div id="previewViews" class="noSlice">
+          <canvas id="slice" hidden width="8" height="8"></canvas>
+          <canvas id="volume3d" width="300" height="300"></canvas>
+          <canvas id="volumeGL" hidden width="300" height="300"></canvas>
+        </div>
+
+        <div class="vol-controls-grid">
+          <label class="field"><span class="lbl">Volume</span>
+            <select id="volume">
+              <option value="chunk">8³ subchunk</option>
+              <option value="column" selected>8×32×8 column</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Axis</span>
+            <select id="axis">
+              <option>Y</option>
+              <option>X</option>
+              <option>Z</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Field</span>
+            <select id="sliceField">
+              <option value="voxels">Voxel materials</option>
+            </select>
+          </label>
+          <label class="field"><span class="lbl">Cutaway</span>
+            <select id="cutaway">
+              <option value="none">Off</option>
+              <option value="low">Keep lower side</option>
+              <option value="high">Keep upper side</option>
+              <option value="plane">Slice only</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="vol-slider-row">
+          <label class="field"><span class="lbl">Index</span>
+            <input id="sliceY" type="range" min="0" max="31" value="7">
+            <span id="sliceIndex"></span>
+          </label>
+          <label class="field"><span class="lbl">Zoom</span>
+            <input id="volZoom" type="range" min="25" max="180" step="1" value="100">
+          </label>
+        </div>
+
+        <small id="sliceInfo"></small>
+        <p class="help-note">Drag 3D view to orbit; wheel zooms up to 100×; slider remains 0.25×–1.8×. Wheel over the 2D slice changes its index. The 3D preview shows actual materials; selected noise appears in the 2D slice.</p>
+      </div>
+
+      <section class="panel">
+        <div class="card-header">
+          <h2>Subchunk inspector</h2>
+        </div>
+        <div id="inspect">Hover over a cell.</div>
+      </section>
+
+      <div class="sub-grid">
+        <section class="panel">
+          <div class="card-header">
+            <h2>Material histogram</h2>
+          </div>
+          <div id="materials"></div>
+        </section>
+
+        <section class="panel">
+          <div class="card-header">
+            <h2>Encoding distribution</h2>
+          </div>
+          <div id="codec"></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="card-header">
+          <h2>LRU index distribution</h2>
+        </div>
+        <small id="lruPeak"></small>
+        <div id="lruDist"></div>
+      </section>
+
+      <section class="panel">
+        <div class="card-header">
+          <h2>Opcode / run distribution</h2>
+        </div>
+        <div id="opcodeStats"></div>
+      </section>
+    </aside>
+  </main>
+
+</div>
+<script>
+/* Keep Map Y and End Y range sliders synchronized with their numeric inputs (and any map.js updates) */
+(() => {
+  const pairs = [
+    ['mapY', 'mapYRange'],
+    ['mapYEnd', 'mapYEndRange']
+  ];
+  for (const [numId, rangeId] of pairs) {
+    const num = document.getElementById(numId);
+    const rng = document.getElementById(rangeId);
+    if (!num || !rng) continue;
+
+    rng.addEventListener('input', () => {
+      num.value = rng.value;
+      num.dispatchEvent(new Event('input', { bubbles: true }));
+      num.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    num.addEventListener('input', () => { rng.value = num.value; });
+    num.addEventListener('change', () => { rng.value = num.value; });
+
+    const desc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+    if (desc && desc.set && desc.get) {
+      Object.defineProperty(num, 'value', {
+        get() { return desc.get.call(this); },
+        set(v) {
+          desc.set.call(this, v);
+          rng.value = v;
+        }
+      });
+    }
+  }
+})();
+</script>
+<script src="lab.js"></script>
+<script src="volume_gl.js"></script>
+<script src="map.js"></script>
+</body>
+</html>

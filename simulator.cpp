@@ -52,6 +52,8 @@ struct LabRayEvent {int kind,x,y,z,t,value;};
 static LabRayEvent rayEvents[1024];
 static int rayCount=0;static bool rayCapture=false;
 static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<1024)rayEvents[rayCount++]={k,x,y,z,t,v};}
+static int rayStepsUsed=0,rayHitAxis=0;
+#define LAB_RAY_RESULT(s,a) do { if(rayCapture){rayStepsUsed=(s);rayHitAxis=(a);} } while(0)
 #define LAB_RAY_EVENT(...) labRayEvent(__VA_ARGS__)
 #include "main/engine.h"
 static void saveConfig(){}
@@ -119,11 +121,11 @@ extern "C" int labTraceRay(int px,int py){
  rayInfo[0]=ox;rayInfo[1]=oy;rayInfo[2]=oz;rayInfo[3]=dx;rayInfo[4]=dy;rayInfo[5]=dz;
  const int step=dy>=0?1:-1;const unsigned ad=dy>=0?dy:-dy;
  const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
- rayCount=0;rayCapture=true;
+ rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
  #define TRACE(H) (cfg.fog_enabled?traceRaySpecialized<H,true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<H,false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr))
  rayInfo[6]=cfg.world_h==16?TRACE(16):cfg.world_h==24?TRACE(24):TRACE(32);
  #undef TRACE
- rayCapture=false;renderer_mode=prev;return rayCount;
+ rayCapture=false;rayInfo[7]=rayStepsUsed;renderer_mode=prev;return rayCount;
 }
 
 // Browser playground: use the same collision, streaming and block-edit code as firmware.
@@ -163,16 +165,42 @@ extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash(
 // Browser-only diagnostic output, independent of the selected gameplay renderer.
 extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][tex_atlas[id][i]]:0;}
 static uint16_t diagnosticPixels[128*112];
+static const uint8_t diagnosticColors[14][3]={{0,0,0},{55,60,70},{145,150,160},{132,81,40},{55,190,65},{238,205,80},{20,150,235},{105,60,25},{20,110,45},{100,105,120},{205,140,65},{215,220,230},{255,255,255},{155,220,250}};
+static uint16_t heatColor(float u){
+ if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}return rgb565(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));
+}
+static uint16_t diagnosticShade(int block,int axis,int dirY,int t,bool shaded){
+ const auto &c=diagnosticColors[block];int shade=axis==1?(dirY<0?0:3):axis==0?1:2;
+ if(cfg.fog_enabled){if(t/FP_ONE>20&&shade<3)++shade;if(t/FP_ONE>28&&shade<3)++shade;}
+ const int mul[4]={255,210,174,134};int m=shaded?mul[shade]:255;return rgb565(c[0]*m/255,c[1]*m/255,c[2]*m/255);
+}
+// Cache a representative material for each aligned occupied cube in this frame.
+struct DiagnosticCube {int key;uint8_t block;};
+static DiagnosticCube diagnosticCache[8192];
+static int representative(int x,int y,int z,int s){
+ x=x&~(s-1);y=y&~(s-1);z=z&~(s-1);
+ if(x<0||y<0||z<0||x>=active_world_w||y>=active_world_h||z>=active_world_d)return 0;
+ int key=1+x+(z<<8)+(y<<16);auto &c=diagnosticCache[(uint32_t(key)*2654435761u)>>19];if(c.key==key)return c.block;
+ int b=0;for(int j=s-1;j>=0&&!b;--j)for(int k=0;k<s&&!b;++k)for(int i=0;i<s&&!b;++i)b=worldGetVoxel(x+i,y+j,z+k);
+ c.key=key;c.block=b;return b;
+}
+static int entryAxis(const LabRayEvent &e,int s){
+ // Find the latest entry into the aligned cube along the actual ray.
+ const int coords[3]={e.x,e.y,e.z};float best=-1e30f;int axis=0;
+ for(int k=0;k<3;++k){int d=rayInfo[3+k];if(!d)continue;int lo=coords[k]&~(s-1);float boundary=lo+(d<0?s:0);float t=(boundary-rayInfo[k]/1048576.f)/(d/65536.f);if(t>best){best=t;axis=k;}}
+ return axis;
+}
 extern "C" uint16_t* labDiagnostic(int mode){
- const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;
+ const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;memset(diagnosticCache,0,sizeof(diagnosticCache));
  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
-  labTraceRay(x,y); uint16_t color=rgb565(12,20,28);
-  if(mode==1||mode==2){
+  labTraceRay(x,y);uint16_t color=palette_lut[0][rayInfo[4]>7500?24:25];
+  if(mode==8)color=heatColor(float(rayStepsUsed)/cfg.max_ray_steps);
+  else if(mode==1||mode==2||mode==7){
    if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];
-    if(mode==2){static const uint8_t colors[14][3]={{0,0,0},{55,60,70},{145,150,160},{132,81,40},{55,190,65},{238,205,80},{20,150,235},{105,60,25},{20,110,45},{100,105,120},{205,140,65},{215,220,230},{255,255,255},{155,220,250}};const auto &c=colors[e.value];color=rgb565(c[0],c[1],c[2]);}
-    else {float dx=rayInfo[3]/65536.f,dy=rayInfo[4]/65536.f,dz=rayInfo[5]/65536.f;float d=e.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);float u=d/cfg.max_ray_steps;if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}color=rgb565(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));}
-   }
-  }else if(mode>=3&&mode<=6){const int s=1<<(mode-3);for(int i=0;i<rayCount;++i){const auto &e=rayEvents[i];const auto &o=rayEvents[0];if((e.x/s==o.x/s)&&(e.y/s==o.y/s)&&(e.z/s==o.z/s))continue;if(e.kind==3||(e.kind==1&&e.value<s)){color=rgb565(220,235,225);break;}}}
+    if(mode==2||mode==7)color=diagnosticShade(e.value,rayHitAxis,rayInfo[4],e.t,mode==7);
+    else {float dx=rayInfo[3]/65536.f,dy=rayInfo[4]/65536.f,dz=rayInfo[5]/65536.f;float d=e.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);color=heatColor(d/cfg.max_ray_steps);}
+   }else if(mode==1)color=rgb565(12,20,28);
+  }else if(mode>=3&&mode<=6){const int s=1<<(mode-3);for(int i=0;i<rayCount;++i){const auto &e=rayEvents[i];const auto &o=rayEvents[0];if(s>1&&(e.x&~(s-1))==(o.x&~(s-1))&&(e.y&~(s-1))==(o.y&~(s-1))&&(e.z&~(s-1))==(o.z&~(s-1)))continue;if(e.kind==3||(e.kind==1&&e.value<s)){int b=s==1?e.value:representative(e.x,e.y,e.z,s);if(b){color=diagnosticShade(b,s==1?rayHitAxis:entryAxis(e,s),rayInfo[4],e.t,true);break;}}}}
   if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffff;
   diagnosticPixels[y*SCREEN_W+x]=color;
  }
