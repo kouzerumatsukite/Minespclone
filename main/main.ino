@@ -68,18 +68,12 @@ struct EngineConfig {
 
 static EngineConfig cfg;
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
-static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep, 2 Horizontal, 3 Plane, 4 Incremental Plane
-static bool sweep_hierarchy = true; // Shared hierarchy toggle: DDA->classic/HDDA, Sweep->basic/multilevel
-static volatile bool requested_hierarchy_toggle = false;
-static volatile bool requested_mask_toggle = false;
+static uint8_t renderer_mode = 0; // 0 HDDA, 1 Vertical Sweep, 2 Plane Sweep
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
-static uint8_t horizontal_width = 8;
-static bool horizontal_collective = true, horizontal_async = false;
-static uint8_t horizontal_levels = 3; // 0 individual, 1 chunk, 3 multilevel (collective toggle independent)
-static volatile bool requested_levels = false;
-struct BenchRequest { unsigned id, mode, hierarchy, storage, width, levels, fifo, ms; };
+static constexpr int PLANE_WIDTH = 32;
+struct BenchRequest { unsigned id, mode, ms; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -88,7 +82,6 @@ static uint32_t bench_begin=0, bench_frames=0, bench_render_us=0;
 static unsigned bench_id=0, bench_duration=3000;
 static bool bench_warmup=false;
 
-static volatile bool requested_packet_width = false, requested_collective = false, requested_async = false;
 
 
 
@@ -99,12 +92,9 @@ struct SweepStats {
 static SweepStats sweep_stats = {};
 static const char *rendererName() {
   switch (renderer_mode) {
-    case 1: return "Sweep";
-    case 2: return "H-Sweep";
-    case 3: return "Plane";
-    case 4: return "Plane Inc";
-    case 5: return "Plane Foot";
-    default: return "DDA";
+    case 1: return "V-Sweep";
+    case 2: return "Plane 32";
+    default: return "HDDA";
   }
 }
 static bool vertical_sweep = false;
@@ -187,25 +177,14 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div class="pill">POS: <span id="stPos">0,0,0</span></div>
   <div class="pill">AIM: <span id="stHit" style="color:#fbbf24">--</span></div>
   <div class="pill">Stats: <span id="stStats">OFF</span></div>
-  <button style="height:28px" onclick="sendCmd('R:0')">4 DDA</button>
-  <button style="height:28px" onclick="sendCmd('R:1')">5 Sweep</button>
-  <button style="height:28px" onclick="sendCmd('H')">6 Hierarchy</button>
-  <button style="height:28px" onclick="sendCmd('X')">8 XZ storage</button>
-  <div class="pill">XZ storage: <span id="stStorage">--</span></div>
-  <button style="height:28px" onclick="sendCmd('R:2')">7 H-Sweep</button>
-  <button onclick="sendCmd('R:3')">B Plane Sweep</button>
-  <button onclick="sendCmd('R:4')">N Incremental Plane</button>
-  <button onclick="sendCmd('R:5')">G Plane Footprint</button>
-  <button onclick="sendCmd('W')">9 Packet width</button>
-  <button onclick="sendCmd('C')">C Collective</button>
-  <button onclick="sendCmd('F')">F FIFO</button>
-  <button onclick="sendCmd('V')">V Levels</button>
-  <div class="pill">H-Sweep: <span id="stPacket">--</span></div>
+  <button onclick="sendCmd('R:0')">4 HDDA</button>
+  <button onclick="sendCmd('R:1')">5 V-Sweep</button>
+  <button onclick="sendCmd('R:2')">B Plane 32</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V24 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V28 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -246,29 +225,15 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,h,storage,width,levels,fifo,checked=true) {
-  const i=presets.length; presets.push({name, args:[mode,h,storage,width,levels,fifo]});
+function addPreset(name,mode,checked=true) {
+  const i=presets.length; presets.push({name, args:[mode]});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
-addPreset('DDA classic',0,0,0,4,0,0);
-addPreset('HDDA',0,1,0,4,0,0);
-addPreset('V-Sweep hierarchy',1,1,0,4,0,0);
-addPreset('H individual cells',2,0,0,8,0,0);
-for(const w of [4,8,16,32]) for(const level of [1,3])
-  addPreset(`H ${level===1?'chunk':'multi'} ${w} cells`,2,0,0,w,level,0);
-addPreset('H multi 16 compact masks',2,1,0,16,3,0,false);
-addPreset('H multi 16 precomputed masks',2,1,1,16,3,0,false);
-addPreset('H multi 32 FIFO',2,0,0,32,3,1,false);
-for(const w of [4,8,16,32]) {
-  addPreset(`Plane ${w} cells`,3,0,0,w,0,0,false);
-  addPreset(`Plane ${w} hierarchy`,3,1,0,w,0,0,false);
-  addPreset(`Plane inc ${w} cells`,4,0,0,w,0,0,false);
-  addPreset(`Plane inc ${w} hierarchy`,4,1,0,w,0,0,false);
-  addPreset(`Plane foot ${w} cells`,5,0,0,w,0,0,false);
-  addPreset(`Plane foot ${w} hierarchy`,5,1,0,w,0,0,false);
-}
+addPreset('HDDA',0);
+addPreset('V-Sweep hierarchy',1);
+addPreset('Plane 32 hierarchy',2);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
@@ -335,10 +300,8 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['DDA','Sweep','H-Sweep','Plane','Plane Inc','Plane Foot'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane 32'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
-    document.getElementById('stStorage').textContent = p[22] || '--';
-    document.getElementById('stPacket').textContent = p.slice(23,27).join(' / ');
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -357,16 +320,7 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || benchRunning || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
-  if (e.code === 'KeyG') { e.preventDefault(); sendCmd('R:5'); return; }
-  if (e.code === 'KeyN') { e.preventDefault(); sendCmd('R:4'); return; }
-  if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:3'); return; }
-  if (e.code === 'Digit9') { e.preventDefault(); sendCmd('W'); return; }
-  if (e.code === 'KeyV') { e.preventDefault(); sendCmd('V'); return; }
-  if (e.code === 'KeyC') { e.preventDefault(); sendCmd('C'); return; }
-  if (e.code === 'KeyF') { e.preventDefault(); sendCmd('F'); return; }
-  if (e.code === 'Digit8') { e.preventDefault(); sendCmd('X'); return; }
-  if (e.code === 'Digit7') { e.preventDefault(); sendCmd('R:2'); return; }
-  if (e.code === 'Digit6') { e.preventDefault(); sendCmd('H'); return; }
+  if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:2'); return; }
   if (['Digit4','Digit5'].includes(e.code)) {
     e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
   }
@@ -555,7 +509,6 @@ struct ChunkColumn {
 static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
 // Optional sidecar: 64 X masks + 64 Z masks per physical pool slot.
-static uint8_t *directional_pool = nullptr;
 
 static uint64_t    pool_free_mask = 0;
 static ChunkColumn world_cols[MAX_COLS_XZ][MAX_COLS_XZ];
@@ -707,38 +660,6 @@ static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int l
   return (idx & 1) ? (packed >> 4) : (packed & 0x0F);
 }
 
-static void rebuildDirectional(SubChunk *sc) {
-  if (!directional_pool) return;
-  uint8_t *m = directional_pool + (sc - subchunk_pool) * 128;
-  memset(m, 0, 128);
-  for (int z=0; z<8; ++z) for (int x=0; x<8; ++x) {
-    unsigned bits = sc->vertical_mask[z*8+x];
-    while (bits) {
-      int y = __builtin_ctz(bits); bits &= bits-1;
-      m[y*8+z] |= 1U<<x;
-      m[64+y*8+x] |= 1U<<z;
-    }
-  }
-}
-
-static bool toggleDirectionalStorage() {
-  if (directional_pool) {
-    free(directional_pool); directional_pool = nullptr;
-    Serial.println(F("[XZ] Compact")); return true;
-  }
-  if (!subchunk_pool || !allocated_pool_capacity) return false;
-  size_t bytes = (size_t)allocated_pool_capacity * 128;
-  if (ESP.getFreeHeap() < bytes + EMERGENCY_FREE_HEAP_BYTES + 2048U) {
-    Serial.println(F("[XZ] Insufficient heap; staying compact")); return false;
-  }
-  directional_pool = (uint8_t*)malloc(bytes);
-  if (!directional_pool) { Serial.println(F("[XZ] Allocation failed")); return false; }
-  for (int i=0; i<allocated_pool_capacity; ++i)
-    if (!(pool_free_mask & (1ULL<<i))) rebuildDirectional(&subchunk_pool[i]);
-  Serial.printf("[XZ] Precomputed: %u bytes\n", (unsigned)bytes);
-  return true;
-}
-
 static void subchunkRebuildPyramid(SubChunk *sc) {
   memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
   memset(sc->y4, 0, sizeof(sc->y4));
@@ -759,7 +680,6 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
       }
     }
   }
-  rebuildDirectional(sc);
 }
 
 static inline void subchunkSetVoxelRaw(SubChunk *sc, int lx, int ly, int lz, uint8_t id) {
@@ -1206,7 +1126,6 @@ static void resetPoolAndGrid() {
 
   // Dynamic DRAM pool sizing: free & reallocate exact cfg.max_pool_slots when changed
   if (subchunk_pool == nullptr || allocated_pool_capacity != cfg.max_pool_slots) {
-    if (directional_pool) { free(directional_pool); directional_pool = nullptr; }
     if (subchunk_pool != nullptr) {
       free(subchunk_pool);
       subchunk_pool = nullptr;
@@ -1402,7 +1321,7 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
 
   const uint32_t absX = (uint32_t)(rdx >= 0 ? rdx : -rdx);
   const uint32_t absZ = (uint32_t)(rdz >= 0 ? rdz : -rdz);
-  const bool use_hdda = (renderer_mode == 0 && sweep_hierarchy);
+  const bool use_hdda = (renderer_mode == 0);
 
   const int32_t deltaDistX = (absX < 16 || (use_hdda && absX < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absX);
   const int32_t deltaDistZ = (absZ < 16 || (use_hdda && absZ < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absZ);
@@ -1558,7 +1477,7 @@ static uint16_t traceCrosshairRay(
 {
   const int32_t stepY = (rdy >= 0) ? 1 : -1;
   const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
-  const bool use_hdda = (renderer_mode == 0 && sweep_hierarchy);
+  const bool use_hdda = (renderer_mode == 0);
   const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
@@ -1604,7 +1523,7 @@ static void IRAM_ATTR renderStripsSpecialized(
     // Shared Y-axis DDA setup computed once per scanline (saves 127 64-bit divisions per row)
     const int32_t stepY = (rdy >= 0) ? 1 : -1;
     const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
-    const bool use_hdda = (renderer_mode == 0 && sweep_hierarchy);
+    const bool use_hdda = (renderer_mode == 0);
     const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
     const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
 
@@ -1699,7 +1618,6 @@ static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int
   return mask;
 }
 
-template<bool HIER>
 static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
                         uint16_t *dst, int max_steps, bool fog) {
@@ -1724,11 +1642,11 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   int first = 0, last = VIEW_H - 1;
   const int32_t depthLimit = max_steps * FP_ONE;
   int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
-  for (int steps = 0; (HIER ? enter < depthLimit : steps < max_steps) && remaining &&
+  while (enter < depthLimit && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
-       (unsigned)vz < (unsigned)active_world_d; ++steps) {
+       (unsigned)vz < (unsigned)active_world_d) {
     const int32_t next = tx < tz ? tx : tz;
-    const int32_t exit = HIER && next > depthLimit ? depthLimit : next;
+    const int32_t exit = next > depthLimit ? depthLimit : next;
     if (exit > enter) {
       // Slopes decrease monotonically down the screen. Retire only rays
       // already outside the finite world at the ENTRY of this slab, so
@@ -1760,7 +1678,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         if (!remaining) break;
       }
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
-      if (HIER) {
+      {
         bool jumped = false;
         constexpr int levels = 3;
         for (int level = 0; level < levels; ++level) {
@@ -1807,25 +1725,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         }
         if (jumped) continue;
       }
-      // Empty chunk columns cannot hit any pending ray. Advance through the
-      // remainder of this 8x8 chunk with only the cheap XZ DDA recurrence.
-      // Preserve the original step budget and tie ordering exactly.
-      if (!HIER && !col.nonempty_mask) {
-        const int cx = vx >> 3, cz = vz >> 3;
-        do {
-          if (sweep_diagnostics) ++sweep_stats.skipped_cells;
-          enter = tx < tz ? tx : tz;
-          if (tx < tz) { tx = tx > 0x3fffffff-ddx ? 0x3fffffff : tx+ddx; vx += sx; axis=0; }
-          else         { tz = tz > 0x3fffffff-ddz ? 0x3fffffff : tz+ddz; vz += sz; axis=2; }
-          if ((vx >> 3) != cx || (vz >> 3) != cz || steps+1 >= max_steps ||
-              (unsigned)vx >= (unsigned)active_world_w || (unsigned)vz >= (unsigned)active_world_d) break;
-          ++steps;
-        } while (true);
-        continue;
-      }
       if (sweep_diagnostics) ++sweep_stats.fine_cells;
-      const int budget = max_steps - steps - 1;
-      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) & (HIER ? ~0U : sweepRange(ey-budget, ey+budget));
+      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
         const int64_t baseA = eye36 + (int64_t)sweep_slope[0]*enter;
@@ -1888,7 +1789,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         }
       }
     }
-    if (HIER && exit >= depthLimit) break;
+    if (exit >= depthLimit) break;
     enter = exit;
     if (tx < tz) { tx = tx > 0x3fffffff-ddx ? 0x3fffffff : tx+ddx; vx += sx; axis=0; }
     else         { tz = tz > 0x3fffffff-ddz ? 0x3fffffff : tz+ddz; vz += sz; axis=2; }
@@ -1914,8 +1815,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
   int32_t dz = (int32_t)(sy*65536.0f)+(start-SCREEN_W/2)*rightZ;
   lcd.startWrite();
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
-    if (sweep_hierarchy) sweepColumn<true>(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
-    else sweepColumn<false>(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
+    sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
     if (cfg.show_crosshair) {
       if (x == SCREEN_W/2) {
         for (int y=VIEW_H/2-2; y<=VIEW_H/2+2; ++y) strip_buf[y]=0xFFFF;
@@ -1928,257 +1828,13 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 }
 
 
-// Set to 0 to compare against V21's scalar compact extraction.
-#ifndef HORIZONTAL_SWAR_X
-#define HORIZONTAL_SWAR_X 1
-#endif
-
-// Little-endian ESP8266: gather bit y of four adjacent bytes into bits 0..3.
-// Unsigned multiplication intentionally wraps at 32 bits.
-static inline uint32_t horizontalGather4(uint32_t word, unsigned y) {
-  return ((((word >> y) & 0x01010101U) * 0x01020408U) >> 24) & 15U;
-}
-
-static inline uint8_t horizontalGatherX(const uint8_t *row, unsigned y) {
-  uint32_t lo, hi;
-  // memcpy avoids strict-aliasing violations. Rows are naturally aligned.
-  memcpy(&lo, row, sizeof(lo));
-  memcpy(&hi, row + 4, sizeof(hi));
-  return (uint8_t)(horizontalGather4(lo, y) | (horizontalGather4(hi, y) << 4));
-}
-
-// Number of consecutive boundary events allowed by an inclusive time limit.
-// Preserve sweepAdvance saturation and avoid division when the full run fits.
-static inline int horizontalRunCount(int32_t t, int32_t delta,
-                                     int32_t limit, int n) {
-  if (n <= 0 || t > limit) return 0;
-  if (n == 1 || limit >= 0x3fffffff ||
-      sweepAdvance(t, delta, n - 1) <= limit) return n;
-  return 1 + (limit - t) / delta;
-}
-
-// Experimental direct HSPI FIFO path; LCD owns the enclosing transaction.
-// ESP8266 HSPI register offsets, not SPI0 (flash).
-static inline volatile uint32_t &horizontalSPI(unsigned offset) {
-  return *reinterpret_cast<volatile uint32_t *>(0x60000100UL + offset);
-}
-static inline void horizontalSPIWait() {
-  while (horizontalSPI(0) & (1UL<<18)) {} // SPI_USR
-}
-static inline void horizontalSubmitPixels(const uint16_t *pixels, unsigned n) {
-  horizontalSPIWait();
-  // MSB-first wire bytes: RGB565 high byte then low byte.
-  for (unsigned i=0;i<n;i+=2) {
-    uint32_t a=pixels[i], b=i+1<n?pixels[i+1]:0;
-    horizontalSPI(0x40+2*i) = ((a>>8)&255) | ((a&255)<<8) | ((b>>8)<<16) | ((b&255)<<24);
-  }
-  horizontalSPI(0x20) = (horizontalSPI(0x20) & ~(0x1ffUL<<17)) | ((n*16-1UL)<<17);
-  __sync_synchronize();
-  horizontalSPI(0) = 1UL<<18;
-}
-
-// Horizontal packet experiment: shared Y slabs, exact XZ crossings per lane.
-// Directional masks permit skipping empty runs along either X or Z.
-static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
-    int32_t fx, int32_t fy, int32_t fz, int32_t rx, int32_t rz,
-    int32_t ux, int32_t uy, int32_t uz) {
-  const int stride = cfg.interlaced_lcd ? 2 : 1;
-  const int start = cfg.interlaced_lcd ? (lcd_interlace_phase & 1) : 0;
-  const int budget = cfg.max_ray_steps;
-  const bool masks = sweep_hierarchy;
-  struct Lane { int32_t dx,dz,tx,tz,ddx,ddz,x,z,t; int sx,sz,axis,steps; };
-  // Allocate only the selected number of lanes on the heap, outside the ESP stack.
-  Lane *l = new (std::nothrow) Lane[horizontal_width];
-  if (!l) { bench_render_failed=true; Serial.println(F("H-Sweep: lane allocation failed; reduce packet width")); return; }
-  lcd.startWrite();
-  for (int py=start; py<VIEW_H; py+=stride) {
-    const int ny=VIEW_H/2-py;
-    const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx, bz=fz+ny*uz-SCREEN_W/2*rz;
-    const int sy=dy<0?-1:1;
-    const int32_t ddy=sweepDelta(dy);
-    const int32_t fracY=oy&(FP_ONE-1);
-    const int32_t firstY=dy ? (int32_t)(((int64_t)(sy>0?FP_ONE-fracY:fracY)*ddy)>>FP_SHIFT) : INT32_MAX;
-    uint32_t savedUser=0, savedUser1=0, savedCtrl=0;
-    if(horizontal_async) {
-      lcd.setAddrWindow(0,py,SCREEN_W,1);
-      horizontalSPIWait();
-      digitalWrite(5,HIGH); // configured LCD D/C pin
-      savedUser=horizontalSPI(0x1c); savedUser1=horizontalSPI(0x20); savedCtrl=horizontalSPI(0x08);
-      horizontalSPI(0x1c)=(savedUser & ((1UL<<7)|(1UL<<6))) | (1UL<<27); // MOSI only, retain clock edge
-      horizontalSPI(0x08)=savedCtrl & ~(1UL<<26); // MSB first within byte
-    }
-    for (int base=0;base<SCREEN_W;base+=horizontal_width) {
-      const int n=SCREEN_W-base<horizontal_width?SCREEN_W-base:horizontal_width;
-      uint32_t pending=n==32?UINT32_MAX:((1U<<n)-1);
-      for(int i=0;i<n;++i) {
-        Lane &a=l[i]; a.dx=bx+(base+i)*rx; a.dz=bz+(base+i)*rz;
-        a.sx=a.dx<0?-1:1; a.sz=a.dz<0?-1:1;
-        a.ddx=sweepDelta(a.dx); a.ddz=sweepDelta(a.dz);
-        a.x=ox>>FP_SHIFT; a.z=oz>>FP_SHIFT;
-        const int32_t qx=ox&(FP_ONE-1), qz=oz&(FP_ONE-1);
-        a.tx=a.dx?(int32_t)(((int64_t)(a.sx>0?FP_ONE-qx:qx)*a.ddx)>>FP_SHIFT):INT32_MAX;
-        a.tz=a.dz?(int32_t)(((int64_t)(a.sz>0?FP_ONE-qz:qz)*a.ddz)>>FP_SHIFT):INT32_MAX;
-        a.t=0; a.axis=0; a.steps=0;
-        strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
-      }
-      int vy=oy>>FP_SHIFT; int32_t ty=firstY;
-      while(pending && (unsigned)vy<(unsigned)active_world_h) {
-        // V24: group by aligned regions, largest first. Reject only within
-        // the proven empty region and the current Y slab.
-        uint8_t rejectSize[32] = {};
-        if(horizontal_collective) {
-          uint32_t remaining=pending;
-          for(int shift=3; shift >= (horizontal_levels==3?1:3) && remaining; --shift) {
-            uint32_t groups=remaining;
-            while(groups) {
-              const int j=__builtin_ctz(groups);
-              const int gx=l[j].x>>shift, gz=l[j].z>>shift;
-              uint32_t group=0, scan=groups;
-              while(scan) {
-                int k=__builtin_ctz(scan); scan&=scan-1;
-                if((l[k].x>>shift)==gx && (l[k].z>>shift)==gz) group|=1U<<k;
-              }
-              groups&=~group;
-              if(!(group&(group-1)) || (unsigned)l[j].x>=(unsigned)active_world_w || (unsigned)l[j].z>=(unsigned)active_world_d) continue;
-              const ChunkColumn &c=getRingColumn(l[j].x>>3,l[j].z>>3);
-              const unsigned slab=vy>>3, lx=l[j].x&7, lz=l[j].z&7;
-              bool empty=!(c.nonempty_mask&(1U<<slab));
-              if(!empty) {
-                const SubChunk &sc=subchunk_pool[c.slot_idx[slab]];
-                const uint8_t summary=shift==3?sc.y_summary:shift==2?sc.y4[(lz>>2)*2+(lx>>2)]:sc.y2[(lz>>1)*4+(lx>>1)];
-                empty=!(summary&(1U<<(vy&7)));
-              }
-              if(sweep_diagnostics) ++sweep_stats.packet_tests;
-              if(empty) {
-                remaining&=~group;
-                for(uint32_t bits=group;bits;bits&=bits-1) rejectSize[__builtin_ctz(bits)]=1U<<shift;
-                if(sweep_diagnostics) { ++sweep_stats.packet_rejects; sweep_stats.pixel_tests+=__builtin_popcount(group); }
-              }
-            }
-          }
-        }
-        unsigned todo=pending;
-        while(todo) {
-          const int i=__builtin_ctz(todo); todo&=todo-1;
-          Lane &a=l[i];
-          const int size=rejectSize[i], rejectMask=size?~(size-1):0;
-          const int rejectX=a.x&rejectMask, rejectZ=a.z&rejectMask;
-          while(a.steps<budget && (unsigned)a.x<(unsigned)active_world_w && (unsigned)a.z<(unsigned)active_world_d) {
-            const int slab=vy>>3, ly=vy&7, lx=a.x&7, lz=a.z&7;
-            const bool empty=size && (a.x&rejectMask)==rejectX && (a.z&rejectMask)==rejectZ;
-            const SubChunk *sc=nullptr;
-            if(!empty) {
-              const ChunkColumn &col=getRingColumn(a.x>>3,a.z>>3);
-              if(col.nonempty_mask&(1U<<slab)) sc=&subchunk_pool[col.slot_idx[slab]];
-            }
-            const bool alongX=a.tx<a.tz;
-            unsigned occ=0;
-            if(sc) {
-              // Transpose only the requested line from the existing Y masks.
-              if(masks && directional_pool) {
-                const uint8_t *m = directional_pool + (sc-subchunk_pool)*128;
-                occ = alongX ? m[ly*8+lz] : m[64+ly*8+lx];
-              } else if(masks) {
-#if HORIZONTAL_SWAR_X
-                if (alongX) {
-                  occ = horizontalGatherX(&sc->vertical_mask[lz*8], ly);
-                } else
-#endif
-                {
-                  const int offset=alongX?lz*8:lx;
-                  const int stride=alongX?1:8;
-                  for(int k=0;k<8;++k)
-                    occ |= ((sc->vertical_mask[offset+k*stride] >> ly)&1U)<<k;
-                }
-              } else {
-                occ = (sc->vertical_mask[lz*8+lx] & (1U<<ly))
-                    ? (1U<<(alongX?lx:lz)) : 0;
-              }
-            }
-            const int pos=alongX?lx:lz, dir=alongX?a.sx:a.sz;
-            const bool solid=occ&(1U<<pos);
-            if(sweep_diagnostics && !empty) ++sweep_stats.fine_cells;
-            if(solid) {
-              const uint8_t block=subchunkGetVoxel(sc,lx,ly,lz);
-              const int32_t px=ox+(int32_t)(((int64_t)a.t*a.dx)>>16);
-              const int32_t pz=oz+(int32_t)(((int64_t)a.t*a.dz)>>16);
-              const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
-              strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
-              pending&=~(1U<<i); break;
-            }
-            if(a.tx>=ty && a.tz>=ty) {
-              if(!dy) { pending&=~(1U<<i); break; }
-              a.t=ty; a.axis=1; ++a.steps; break;
-            }
-            // Skip consecutive proven-empty cells on the next crossing axis.
-            // Stop before another axis event, the chunk edge, or the ray budget.
-            int run=1;
-            if(empty) {
-              const int local=pos&(size-1);
-              run=dir>0?size-local:local+1;
-            } else if(masks) {
-              unsigned ahead=occ & (dir>0?(0xffU<<(pos+1)):((1U<<pos)-1));
-              int target=ahead?(dir>0?__builtin_ctz(ahead):31-__builtin_clz(ahead)):(dir>0?8:-1);
-              run=dir>0?target-pos:pos-target;
-              if(sweep_diagnostics) ++sweep_stats.chunk_tests;
-            }
-            // X loses ties to Z; both axes lose ties to the Y slab.
-            // Cap by the empty run, remaining budget, and competing event.
-            const int cap = run < budget-a.steps ? run : budget-a.steps;
-            int advanced;
-            if (alongX) {
-              const int32_t limit = (a.tz < ty ? a.tz : ty) - 1;
-              advanced = horizontalRunCount(a.tx, a.ddx, limit, cap);
-              if (advanced) {
-                a.t = advanced == 1 ? a.tx : sweepAdvance(a.tx,a.ddx,advanced-1);
-                a.tx = sweepAdvance(a.tx,a.ddx,advanced);
-                a.x += a.sx*advanced; a.axis=0;
-              }
-            } else {
-              const int32_t limit = a.tx < ty ? a.tx : ty-1;
-              advanced = horizontalRunCount(a.tz, a.ddz, limit, cap);
-              if (advanced) {
-                a.t = advanced == 1 ? a.tz : sweepAdvance(a.tz,a.ddz,advanced-1);
-                a.tz = sweepAdvance(a.tz,a.ddz,advanced);
-                a.z += a.sz*advanced; a.axis=2;
-              }
-            }
-            a.steps += advanced;
-            if(sweep_diagnostics && advanced>1) { ++sweep_stats.chunk_rejects; sweep_stats.skipped_cells+=advanced-1; }
-          }
-          if(a.steps>=budget || (unsigned)a.x>=(unsigned)active_world_w || (unsigned)a.z>=(unsigned)active_world_d) pending&=~(1U<<i);
-        }
-        vy+=sy; ty=sweepAdvance(ty,ddy,1);
-      }
-      if(horizontal_async) {
-        if(cfg.show_crosshair) for(int i=0;i<n;++i) {
-          int x=base+i;
-          if((py==VIEW_H/2 && abs(x-SCREEN_W/2)<=3) || (abs(py-VIEW_H/2)<=2 && x==SCREEN_W/2)) strip_buf[x]=0xffff;
-        }
-        horizontalSubmitPixels(strip_buf+base,n);
-      }
-    }
-    if(cfg.show_crosshair) {
-      if(py==VIEW_H/2) for(int x=-3;x<=3;++x) strip_buf[SCREEN_W/2+x]=0xffff;
-      else if(abs(py-VIEW_H/2)<=2) strip_buf[SCREEN_W/2]=0xffff;
-    }
-    if(horizontal_async) {
-      horizontalSPIWait(); horizontalSPI(0x1c)=savedUser; horizontalSPI(0x20)=savedUser1; horizontalSPI(0x08)=savedCtrl;
-    } else lcd.pushImage(0,py,SCREEN_W,1,strip_buf);
-    if(((py-start)&7)==0) yield();
-  }
-  lcd.endWrite();
-  delete[] l;
-}
-
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
-template<bool Incremental, bool Footprint = false>
 static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   struct PlaneLane { int32_t dx,dz,tm,tn,ty,dm,dn,t; int n,y,sn,axis,steps; };
-  PlaneLane *lanes=new(std::nothrow) PlaneLane[horizontal_width];
+  PlaneLane *lanes=new(std::nothrow) PlaneLane[PLANE_WIDTH];
   if(!lanes) {bench_render_failed=true; return;}
   const int stride=cfg.interlaced_lcd?2:1, start=cfg.interlaced_lcd?(lcd_interlace_phase&1):0;
   const int budget=cfg.max_ray_steps;
@@ -2197,8 +1853,8 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     const int sy=dy<0?-1:1;
     const int32_t ddy=sweepDelta(dy), firstY=first(oy,dy,ddy);
-    for(int base=0;base<SCREEN_W;base+=horizontal_width) {
-      const int count=SCREEN_W-base<horizontal_width?SCREEN_W-base:horizontal_width;
+    for(int base=0;base<SCREEN_W;base+=PLANE_WIDTH) {
+      const int count=SCREEN_W-base<PLANE_WIDTH?SCREEN_W-base:PLANE_WIDTH;
       uint32_t groups[4]={};
       for(int i=0;i<count;++i) {
         PlaneLane &a=lanes[i]; a.dx=bx+(base+i)*rx; a.dz=bz+(base+i)*rz;
@@ -2209,8 +1865,6 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         a.dm=sweepDelta(major); a.dn=sweepDelta(minor);
         a.tm=first(xmajor?ox:oz,major,a.dm); a.tn=first(xmajor?oz:ox,minor,a.dn);
         a.ty=firstY;
-        // Incremental mode stores minor event phases relative to the slab exit.
-        if (Incremental) { a.tn-=a.tm; a.ty-=a.tm; }
         a.n=(xmajor?oz:ox)>>FP_SHIFT; a.y=oy>>FP_SHIFT;
         a.sn=minor<0?-1:1; a.t=0; a.axis=0; a.steps=0;
         strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
@@ -2226,54 +1880,6 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         while(pending && (unsigned)m<boundM) {
-          // Conservative union of all lane cells in this major slab.
-          // Use the same saturated event times as the reference renderer.
-          bool slabEmpty=false;
-          if (Footprint && (pending & (pending-1))) {
-            int nlo=INT_MAX,nhi=INT_MIN,ylo=INT_MAX,yhi=INT_MIN;
-            bool valid=true;
-            uint32_t scan=pending;
-            while(scan && valid) {
-              const int i=__builtin_ctz(scan); scan&=scan-1;
-              const PlaneLane &a=lanes[i];
-              int en=a.n, ey=a.y;
-              auto endpoint=[&](int &v,int sign,int32_t t,int32_t delta) {
-                // Include ties conservatively, even when major wins the tie.
-                for(int k=0;t!=inf && t<=a.tm;++k) {
-                  if(k==4) return false; // expensive footprints fall back
-                  v+=sign; t=advance(t,delta);
-                }
-                return true;
-              };
-              valid=endpoint(en,a.sn,a.tn,a.dn) && endpoint(ey,sy,a.ty,ddy);
-              nlo= min(nlo,min(a.n,en)); nhi=max(nhi,max(a.n,en));
-              ylo= min(ylo,min(a.y,ey)); yhi=max(yhi,max(a.y,ey));
-            }
-            // Only test small rectangles within one resident subchunk.
-            if(valid && nlo>=0 && ylo>=0 && (unsigned)nhi<boundN &&
-               (unsigned)yhi<(unsigned)active_world_h &&
-               (nlo>>3)==(nhi>>3) && (ylo>>3)==(yhi>>3)) {
-              const int cx=(xm?m:nlo)>>3, cz=(xm?nlo:m)>>3;
-              if(cachedX!=cx || cachedZ!=cz) {cachedX=cx;cachedZ=cz;col=&getRingColumn(cx,cz);}
-              const unsigned cy=ylo>>3;
-              if(sweep_diagnostics) ++sweep_stats.packet_tests;
-              slabEmpty=true;
-              if(col->nonempty_mask & (1U<<cy)) {
-                const SubChunk &sc=subchunk_pool[col->slot_idx[cy]];
-                const unsigned ym=((1U<<((yhi&7)-(ylo&7)+1))-1U)<<(ylo&7);
-                if(sc.y_summary & ym) {
-                  for(int n=nlo;n<=nhi;++n) {
-                    const int lx=(xm?m:n)&7,lz=(xm?n:m)&7;
-                    if(sc.vertical_mask[lz*8+lx]&ym) {slabEmpty=false;break;}
-                  }
-                }
-              }
-              if(slabEmpty && sweep_diagnostics) {
-                ++sweep_stats.packet_rejects;
-                sweep_stats.pixel_tests+=__builtin_popcount(pending);
-              }
-            }
-          }
           uint32_t todo=pending;
           while(todo) {
             const int i=__builtin_ctz(todo); todo&=todo-1;
@@ -2281,17 +1887,14 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
             while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)a.y<(unsigned)active_world_h) {
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
-              bool empty=(Footprint && slabEmpty) || (emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
-              if(Footprint && slabEmpty && sweep_diagnostics) ++sweep_stats.skipped_cells;
+              bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
               const SubChunk *sc=nullptr;
               if(!empty) {
                 if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                 if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
-                if(sweep_hierarchy) {
-                  const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
-                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
-                  if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
-                }
+                const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
+                if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
+                if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
               }
               if(!empty && sc && (sc->vertical_mask[lz*8+lx]&(1U<<ly))) {
                 const uint8_t block=subchunkGetVoxel(sc,lx,ly,lz);
@@ -2302,26 +1905,6 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 pending&=~(1U<<i); break;
               }
               if(sweep_diagnostics && !empty) ++sweep_stats.fine_cells;
-              // Relative phases are exact differences of V25's quantized
-              // boundary depths, not rounded geometric slope estimates.
-              if (Incremental) {
-                const int32_t ceiling=inf-a.tm;
-                if(a.ty<=0 && a.ty<=a.tn && a.ty!=ceiling) {
-                  a.t=a.tm+a.ty;
-                  a.ty=advance(a.t,ddy)-a.tm;
-                  a.y+=sy; a.axis=1; ++a.steps;
-                } else if(a.tn!=ceiling && (a.tn<0 || (xm && a.tn==0))) {
-                  a.t=a.tm+a.tn;
-                  a.tn=advance(a.t,a.dn)-a.tm;
-                  a.n+=a.sn; a.axis=xm?2:0; ++a.steps;
-                } else if(a.tm!=inf) {
-                  a.t=a.tm;
-                  const int32_t next=advance(a.tm,a.dm);
-                  const int32_t shift=next-a.tm;
-                  a.ty-=shift; a.tn-=shift; a.tm=next;
-                  a.axis=xm?0:2; ++a.steps; break;
-                } else {pending&=~(1U<<i);break;}
-              } else {
               // Tie order: Y, Z, X, matching H-Sweep.
               if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
                 a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps;
@@ -2330,7 +1913,6 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               } else if(a.tm!=inf) {
                 a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; break;
               } else {pending&=~(1U<<i);break;}
-              }
             }
             if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)a.y>=(unsigned)active_world_h) pending&=~(1U<<i);
           }
@@ -2401,14 +1983,8 @@ static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  renderer_mode = (modeByte == 2 || modeByte == 3 || modeByte == 4 || modeByte == 5) ? modeByte : (modeByte == 1 || modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
-  // Compatibility: old builds encoded Sweep/Hier in modeByte; spare byte stores the shared hierarchy toggle.
-  const uint8_t hierarchyByte = EEPROM.read(sizeof(EngineConfig) + 1);
-  if (modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) {
-    sweep_hierarchy = renderer_mode == 1 ? modeByte != 0xA7 : hierarchyByte != 0xA0;
-  } else {
-    sweep_hierarchy = hierarchyByte != 0xA0;
-  }
+  renderer_mode = (modeByte == 3 || modeByte == 4 || modeByte == 5 || modeByte == 0xB2) ? 2 :
+                  (modeByte == 1 || modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) ? 1 : 0;
   vertical_sweep = renderer_mode == 1;
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
@@ -2417,7 +1993,6 @@ static void loadConfig() {
       cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_POOL_SLOTS) {
     setDefaultConfig();
     renderer_mode = 0;
-    sweep_hierarchy = true;
     vertical_sweep = false;
     EEPROM.write(sizeof(EngineConfig), 0);
     EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
@@ -2428,8 +2003,8 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
-  EEPROM.write(sizeof(EngineConfig), renderer_mode);
-  EEPROM.write(sizeof(EngineConfig) + 1, sweep_hierarchy ? 0xA1 : 0xA0);
+  EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xB2 : renderer_mode);
+  EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }
@@ -2536,29 +2111,15 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       if (bench_hold && msg[0]!='J' && !(msg[0]=='P' && !msg[1])) return;
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text("P");
-      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '5' && msg[3] == '\0') {
+      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r;
-        if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.hierarchy,&r.storage,&r.width,&r.levels,&r.fifo,&r.ms)==8 &&
-          r.mode<=5 && r.hierarchy<=1 && r.storage<=1 && (r.width==4||r.width==8||r.width==16||r.width==32) &&
-          (r.levels==0||r.levels==1||r.levels==3) && r.fifo<=1 && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u",&r.id,&r.mode,&r.ms)==3 && r.mode<=2 && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
-      } else if (msg[0]=='V' && !msg[1]) {
-        requested_levels=!requested_levels;
-      } else if (msg[0] == 'W' && !msg[1]) {
-        requested_packet_width = !requested_packet_width;
-      } else if (msg[0] == 'C' && !msg[1]) {
-        requested_collective = !requested_collective;
-      } else if (msg[0] == 'F' && !msg[1]) {
-        requested_async = !requested_async;
-      } else if (msg[0] == 'X' && msg[1] == '\0') {
-        requested_mask_toggle = !requested_mask_toggle;
-      } else if (msg[0] == 'H' && msg[1] == '\0') {
-        requested_hierarchy_toggle = !requested_hierarchy_toggle;
       } else if (msg[0] == 'T' && msg[1] == '\0') {
         requested_stats_toggle = !requested_stats_toggle;
       } else if (msg[0] == 'K' && msg[1] == ':') {
@@ -2758,13 +2319,12 @@ static void renderMenuScreen() {
     snprintf(buf, sizeof(buf), "%d%%", cfg.fov_pct);
     drawMenuItem(0, 20, "Camera FOV", buf);
     snprintf(buf, sizeof(buf), "%d", cfg.max_ray_steps);
-    drawMenuItem(1, 33, (renderer_mode == 1 && sweep_hierarchy) ? "Max Depth" : "Max Ray Steps", buf);
+    drawMenuItem(1, 33, (renderer_mode == 1) ? "Max Depth" : "Max Ray Steps", buf);
     drawMenuItem(2, 46, "Distance Fog", cfg.fog_enabled ? "ON" : "OFF");
     drawMenuItem(3, 59, "Crosshair", cfg.show_crosshair ? "ON" : "OFF");
     drawMenuItem(4, 72, "LCD Interlace", cfg.interlaced_lcd ? "ON(2x)" : "OFF");
     drawMenuItem(5, 85, "Renderer", rendererName());
-    drawMenuItem(6, 98, "Hierarchy", sweep_hierarchy ? "ON" : "OFF");
-    drawMenuItem(7, 111, "< Back to Main");
+    drawMenuItem(6, 98, "< Back to Main");
   }
   else if (app_state == STATE_MENU_WIFI) {
     drawMenuHeader("WI-FI SETTINGS");
@@ -2793,7 +2353,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (app_state == STATE_MENU_PLAY)      max_items = 5;
   if (app_state == STATE_MENU_NEW_WORLD) max_items = 7;
   if (app_state == STATE_MENU_ENGINE)    max_items = 2;
-  if (app_state == STATE_MENU_RENDER)    max_items = 8;
+  if (app_state == STATE_MENU_RENDER)    max_items = 7;
   if (app_state == STATE_MENU_WIFI)      max_items = 3;
 
   if (nav_dir != 0) {
@@ -2903,11 +2463,9 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      renderer_mode = (renderer_mode + 1U) % 6U;
+      renderer_mode = (renderer_mode + 1U) % 3U;
       vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 6) {
-      sweep_hierarchy = !sweep_hierarchy; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 7 && select_pressed) {
+    } else if (menu_cursor == 6 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
     }
   }
@@ -3248,14 +2806,8 @@ static void renderLcdWorld(float fps) {
   const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
-  if (renderer_mode == 5) {
-    renderPlaneSweep<false,true>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
-  } else if (renderer_mode == 4) {
-    renderPlaneSweep<true>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
-  } else if (renderer_mode == 3) {
-    renderPlaneSweep<false>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
-  } else if (renderer_mode == 2) {
-    renderHorizontalSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  if (renderer_mode == 2) {
+    renderPlaneSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
   } else if (vertical_sweep) {
     renderVerticalSweep(eyeX, eyeY, eyeZ, cy, sy, player.pitch, fov_scale, aspect);
   } else if (cfg.world_h == 16) {
@@ -3347,14 +2899,12 @@ static void broadcastTelemetry(float fps) {
   }
   const size_t used = strlen(buf);
   snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
-           (unsigned)renderer_mode, renderer_mode == 5 ? (sweep_hierarchy ? "Plane foot hierarchy" : "Plane foot cells") : renderer_mode == 4 ? (sweep_hierarchy ? "Plane inc hierarchy" : "Plane inc cells") : renderer_mode == 3 ? (sweep_hierarchy ? "Plane hierarchy" : "Plane cells") : renderer_mode == 2 ? (sweep_hierarchy ? "XZ masks" : "XZ cells") : renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
+           (unsigned)renderer_mode, renderer_mode == 1 ? "8/4/2" : "Hierarchy",
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
            (unsigned long)sweep_stats.pixel_tests);
-  const size_t end = strlen(buf);
-  snprintf(buf+end, sizeof(buf)-end, "|%s|%u rays|%s|%s|%s", directional_pool ? "Precomputed" : "Compact", (unsigned)horizontal_width, horizontal_collective ? "Collective" : "Individual", horizontal_async ? "FIFO" : "LCD", horizontal_levels==3?"8/4/2":"8 only");
   ws_server.textAll(buf);
 }
 
@@ -3398,7 +2948,7 @@ void loop() {
   pollWifiStatusAsync();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
-  if (wanted >= 0 && wanted <= 5) {
+  if (wanted >= 0 && wanted <= 2) {
     requested_renderer = -1;
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
@@ -3411,29 +2961,6 @@ void loop() {
       menu_sync_req = true;
     }
   }
-  if (requested_hierarchy_toggle) {
-    requested_hierarchy_toggle = false;
-    sweep_hierarchy = !sweep_hierarchy;
-    lcd_interlace_phase = 0;
-    frame_clock_valid = false;
-    smooth_frame_us = 0.0f;
-    menu_dirty = true;
-    menu_sync_req = true;
-  }
-  if (requested_mask_toggle) {
-    requested_mask_toggle = false;
-    if (toggleDirectionalStorage()) {
-      frame_clock_valid = false; smooth_frame_us = 0.0f;
-      lcd_interlace_phase = 0;
-    }
-  }
-  if (requested_packet_width || requested_collective || requested_async || requested_levels) {
-    if(requested_levels) {requested_levels=false; horizontal_levels=horizontal_levels==3?1:3;}
-    if (requested_packet_width) { requested_packet_width=false; horizontal_width=horizontal_width==32?4:horizontal_width*2; }
-    if (requested_collective) { requested_collective=false; horizontal_collective=!horizontal_collective; }
-    if (requested_async) { requested_async=false; horizontal_async=!horizontal_async; }
-    frame_clock_valid=false; smooth_frame_us=0; lcd_interlace_phase=0;
-  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -3444,12 +2971,10 @@ void loop() {
   if(bench_requested) {
     const BenchRequest r=bench_request; bench_requested=false; bench_active=false;
     bool ok=app_state==STATE_PLAYING && cfg.play_mode!=1;
-    if(ok && bool(directional_pool)!=bool(r.storage)) ok=toggleDirectionalStorage();
     if(!ok) {
-      char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode or insufficient heap)",r.id); ws_server.textAll(b);
+      char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
-      renderer_mode=r.mode; vertical_sweep=r.mode==1; sweep_hierarchy=r.hierarchy;
-      horizontal_width=r.width; horizontal_collective=r.levels!=0; horizontal_levels=r.levels==3?3:1; horizontal_async=r.fifo;
+      renderer_mode=r.mode; vertical_sweep=r.mode==1;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
