@@ -73,6 +73,7 @@ static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static uint8_t plane_width = 32;
+static uint8_t saved_plane_width = 32;
 static volatile uint8_t requested_plane_width = 0;
 static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32; }
 // Optional cache diagnostics (Serial, enabled with T). Off in performance builds.
@@ -2029,16 +2030,22 @@ static void loadConfig() {
   renderer_mode = (modeByte == 3 || modeByte == 4 || modeByte == 5 || modeByte == 0xB2) ? 2 :
                   (modeByte == 1 || modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) ? 1 : 0;
   vertical_sweep = renderer_mode == 1;
+  const uint8_t widthByte = EEPROM.read(sizeof(EngineConfig) + 2);
+  saved_plane_width = (EEPROM.read(sizeof(EngineConfig) + 3) == 0xD5 && validPlaneWidth(widthByte)) ? widthByte : 32;
+  plane_width = saved_plane_width;
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
       cfg.cols_xz < 4 || cfg.cols_xz > 6 ||
       cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_POOL_SLOTS) {
     setDefaultConfig();
+    plane_width = saved_plane_width = 32;
     renderer_mode = 0;
     vertical_sweep = false;
     EEPROM.write(sizeof(EngineConfig), 0);
     EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
+    EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
+    EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
     EEPROM.put(0, cfg);
     EEPROM.commit();
   }
@@ -2048,6 +2055,8 @@ static void saveConfig() {
   cfg.magic = CFG_MAGIC;
   EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xB2 : renderer_mode);
   EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
+  EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
+  EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }
@@ -2360,17 +2369,52 @@ static void renderMenuScreen() {
     lcd.print("Lo = more Wi-Fi RAM.");
   }
   else if (app_state == STATE_MENU_RENDER) {
-    drawMenuHeader("RENDERING SETTINGS");
-    char buf[16];
-    snprintf(buf, sizeof(buf), "%d%%", cfg.fov_pct);
-    drawMenuItem(0, 20, "Camera FOV", buf);
-    snprintf(buf, sizeof(buf), "%d", cfg.max_ray_steps);
-    drawMenuItem(1, 33, (renderer_mode == 1) ? "Max Depth" : "Max Ray Steps", buf);
-    drawMenuItem(2, 46, "Distance Fog", cfg.fog_enabled ? "ON" : "OFF");
-    drawMenuItem(3, 59, "Crosshair", cfg.show_crosshair ? "ON" : "OFF");
-    drawMenuItem(4, 72, "LCD Interlace", cfg.interlaced_lcd ? "ON(2x)" : "OFF");
-    drawMenuItem(5, 85, "Renderer", rendererName());
-    drawMenuItem(6, 98, "< Back to Main");
+    drawMenuHeader("RENDER SETTINGS");
+    // Five 13px rows, followed by a fixed context-sensitive help panel.
+    constexpr int total = 8, visible = 5;
+    static int top = 0;
+    if (menu_cursor < top) top = menu_cursor;
+    if (menu_cursor >= top + visible) top = menu_cursor - visible + 1;
+    char values[8][12] = {};
+    snprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
+    snprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
+    snprintf(values[2], sizeof(values[2]), "%s", cfg.fog_enabled ? "ON" : "OFF");
+    snprintf(values[3], sizeof(values[3]), "%s", cfg.show_crosshair ? "ON" : "OFF");
+    snprintf(values[4], sizeof(values[4]), "%s", cfg.interlaced_lcd ? "ON" : "OFF");
+    snprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 2 ? "Plane" : renderer_mode == 1 ? "V-Sweep" : "HDDA");
+    snprintf(values[6], sizeof(values[6]), "%u", (unsigned)plane_width);
+    const char* labels[8] = {"FOV", renderer_mode == 1 ? "Max Depth" : "Ray Steps", "Fog", "Crosshair", "Interlace", "Renderer", "Packet Rays", "< Back"};
+    for (int i = top; i < top + visible; ++i)
+      drawMenuItem(i, 20 + (i-top)*13, labels[i], i == 7 ? nullptr : values[i]);
+    // Scroll thumb is drawn after the row highlights.
+    lcd.fillRect(125, 19, 2, 65, TFT_DARKGREY);
+    lcd.fillRect(125, 19 + top*65/total, 2, visible*65/total, TFT_CYAN);
+    lcd.fillRect(2, 86, 124, 40, rgb565(20, 35, 60));
+    lcd.drawFastHLine(2, 86, 124, TFT_CYAN);
+    lcd.setTextColor(TFT_LIGHTGREY, rgb565(20, 35, 60));
+    const char* h1 = "", *h2 = "", *h3 = "";
+    char ram[21];
+    switch (menu_cursor) {
+      case 0: h1="Wider view shows"; h2="more surroundings."; h3="Changes projection."; break;
+      case 1: h1="Higher = farther"; h2="visibility, more CPU"; h3="Lower = faster."; break;
+      case 2: h1="Blends distant land"; h2="into sky color."; h3="Visual effect."; break;
+      case 3: h1="Shows aim marker"; h2="at screen center."; h3="Visual aid."; break;
+      case 4: h1="Alternate scanlines"; h2="Less work per pass."; h3="May show artifacts."; break;
+      case 5:
+        if (renderer_mode == 1) { h1="Shared XZ traversal"; h2="Fastest; fake pitch"; h3="Y mask intersection"; }
+        else if (renderer_mode == 2) { h1="Shared ray planes"; h2="True pitch + cache"; h3="Uses packet RAM."; }
+        else { h1="Hierarchical DDA"; h2="True pitch; skips"; h3="empty voxel regions"; }
+        break;
+      case 6:
+        snprintf(ram, sizeof(ram), "Lanes: %u B", (unsigned)plane_width*32U);
+        h1=ram; h2=plane_width==32 ? "Speed priority" : plane_width==16 ? "Balanced RAM/speed" : "Lower RAM, slower";
+        h3=renderer_mode==2 ? "Plane +32B cache" : "Plane mode only";
+        break;
+      case 7: h1="Return to main menu"; h2="LCD changes saved."; h3="Press Select."; break;
+    }
+    lcd.setCursor(5, 91); lcd.print(h1);
+    lcd.setCursor(5, 102); lcd.print(h2);
+    lcd.setCursor(5, 113); lcd.print(h3);
   }
   else if (app_state == STATE_MENU_WIFI) {
     drawMenuHeader("WI-FI SETTINGS");
@@ -2399,7 +2443,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (app_state == STATE_MENU_PLAY)      max_items = 5;
   if (app_state == STATE_MENU_NEW_WORLD) max_items = 7;
   if (app_state == STATE_MENU_ENGINE)    max_items = 2;
-  if (app_state == STATE_MENU_RENDER)    max_items = 7;
+  if (app_state == STATE_MENU_RENDER)    max_items = 8;
   if (app_state == STATE_MENU_WIFI)      max_items = 3;
 
   if (nav_dir != 0) {
@@ -2509,9 +2553,15 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      renderer_mode = (renderer_mode + 1U) % 3U;
+      renderer_mode = (renderer_mode + (delta < 0 ? 2U : 1U)) % 3U;
       vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 6 && select_pressed) {
+    } else if (menu_cursor == 6) {
+      const unsigned w = plane_width;
+      plane_width = delta < 0 ? (w == 4 ? 32 : w / 2) : (w == 32 ? 4 : w * 2);
+      saved_plane_width = plane_width;
+      lcd_interlace_phase = 0;
+      saveConfig(); menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 7 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
     }
   }
@@ -3012,6 +3062,7 @@ void loop() {
     requested_plane_width=0;
     if(!bench_hold && validPlaneWidth(wanted_width) && wanted_width!=plane_width) {
       plane_width=wanted_width;
+      menu_dirty=true; menu_sync_req=true;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
     }
   }
