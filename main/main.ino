@@ -70,6 +70,7 @@ static EngineConfig cfg;
 static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep
 static bool sweep_hierarchy = true; // Shared hierarchy toggle: DDA->classic/HDDA, Sweep->basic/multilevel
 static volatile bool requested_hierarchy_toggle = false;
+static volatile bool requested_mask_toggle = false;
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
@@ -171,6 +172,8 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button style="height:28px" onclick="sendCmd('R:0')">4 DDA</button>
   <button style="height:28px" onclick="sendCmd('R:1')">5 Sweep</button>
   <button style="height:28px" onclick="sendCmd('H')">6 Hierarchy</button>
+  <button style="height:28px" onclick="sendCmd('X')">8 XZ storage</button>
+  <div class="pill">XZ storage: <span id="stStorage">--</span></div>
   <button style="height:28px" onclick="sendCmd('R:2')">7 H-Sweep</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
@@ -245,6 +248,7 @@ function connectWS() {
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
     document.getElementById('stRenderer').textContent = ['DDA','Sweep','H-Sweep'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
+    document.getElementById('stStorage').textContent = p[22] || '--';
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -263,6 +267,7 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Digit8') { e.preventDefault(); sendCmd('X'); return; }
   if (e.code === 'Digit7') { e.preventDefault(); sendCmd('R:2'); return; }
   if (e.code === 'Digit6') { e.preventDefault(); sendCmd('H'); return; }
   if (['Digit4','Digit5'].includes(e.code)) {
@@ -452,6 +457,9 @@ struct ChunkColumn {
 
 static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
+// Optional sidecar: 64 X masks + 64 Z masks per physical pool slot.
+static uint8_t *directional_pool = nullptr;
+
 static uint64_t    pool_free_mask = 0;
 static ChunkColumn world_cols[MAX_COLS_XZ][MAX_COLS_XZ];
 
@@ -602,6 +610,38 @@ static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int l
   return (idx & 1) ? (packed >> 4) : (packed & 0x0F);
 }
 
+static void rebuildDirectional(SubChunk *sc) {
+  if (!directional_pool) return;
+  uint8_t *m = directional_pool + (sc - subchunk_pool) * 128;
+  memset(m, 0, 128);
+  for (int z=0; z<8; ++z) for (int x=0; x<8; ++x) {
+    unsigned bits = sc->vertical_mask[z*8+x];
+    while (bits) {
+      int y = __builtin_ctz(bits); bits &= bits-1;
+      m[y*8+z] |= 1U<<x;
+      m[64+y*8+x] |= 1U<<z;
+    }
+  }
+}
+
+static bool toggleDirectionalStorage() {
+  if (directional_pool) {
+    free(directional_pool); directional_pool = nullptr;
+    Serial.println(F("[XZ] Compact")); return true;
+  }
+  if (!subchunk_pool || !allocated_pool_capacity) return false;
+  size_t bytes = (size_t)allocated_pool_capacity * 128;
+  if (ESP.getFreeHeap() < bytes + EMERGENCY_FREE_HEAP_BYTES + 2048U) {
+    Serial.println(F("[XZ] Insufficient heap; staying compact")); return false;
+  }
+  directional_pool = (uint8_t*)malloc(bytes);
+  if (!directional_pool) { Serial.println(F("[XZ] Allocation failed")); return false; }
+  for (int i=0; i<allocated_pool_capacity; ++i)
+    if (!(pool_free_mask & (1ULL<<i))) rebuildDirectional(&subchunk_pool[i]);
+  Serial.printf("[XZ] Precomputed: %u bytes\n", (unsigned)bytes);
+  return true;
+}
+
 static void subchunkRebuildPyramid(SubChunk *sc) {
   memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
   memset(sc->y4, 0, sizeof(sc->y4));
@@ -622,6 +662,7 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
       }
     }
   }
+  rebuildDirectional(sc);
 }
 
 static inline void subchunkSetVoxelRaw(SubChunk *sc, int lx, int ly, int lz, uint8_t id) {
@@ -1068,6 +1109,7 @@ static void resetPoolAndGrid() {
 
   // Dynamic DRAM pool sizing: free & reallocate exact cfg.max_pool_slots when changed
   if (subchunk_pool == nullptr || allocated_pool_capacity != cfg.max_pool_slots) {
+    if (directional_pool) { free(directional_pool); directional_pool = nullptr; }
     if (subchunk_pool != nullptr) {
       free(subchunk_pool);
       subchunk_pool = nullptr;
@@ -1836,7 +1878,10 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
             unsigned occ=0;
             if(sc) {
               // Transpose only the requested line from the existing Y masks.
-              if(masks) {
+              if(masks && directional_pool) {
+                const uint8_t *m = directional_pool + (sc-subchunk_pool)*128;
+                occ = alongX ? m[ly*8+lz] : m[64+ly*8+lx];
+              } else if(masks) {
                 const int offset=alongX?lz*8:lx;
                 const int stride=alongX?1:8;
                 for(int k=0;k<8;++k)
@@ -2087,6 +2132,8 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         client->text("P");
       } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
+      } else if (msg[0] == 'X' && msg[1] == '\0') {
+        requested_mask_toggle = !requested_mask_toggle;
       } else if (msg[0] == 'H' && msg[1] == '\0') {
         requested_hierarchy_toggle = !requested_hierarchy_toggle;
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -2855,7 +2902,7 @@ static void broadcastTelemetry(float fps) {
   int yaw_deg = (int)roundf(player.yaw * 57.29578f) % 360;
   int pitch_deg = (int)roundf(player.pitch * 57.29578f);
 
-  char buf[224];
+  char buf[256];
   if (player.target.hit) {
     snprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|%s|%d,%d,%d",
              fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024,
@@ -2877,6 +2924,8 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
            (unsigned long)sweep_stats.pixel_tests);
+  const size_t end = strlen(buf);
+  snprintf(buf+end, sizeof(buf)-end, "|%s", directional_pool ? "Precomputed" : "Compact");
   ws_server.textAll(buf);
 }
 
@@ -2941,6 +2990,13 @@ void loop() {
     smooth_frame_us = 0.0f;
     menu_dirty = true;
     menu_sync_req = true;
+  }
+  if (requested_mask_toggle) {
+    requested_mask_toggle = false;
+    if (toggleDirectionalStorage()) {
+      frame_clock_valid = false; smooth_frame_us = 0.0f;
+      lcd_interlace_phase = 0;
+    }
   }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
