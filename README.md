@@ -63,3 +63,9 @@ Earlier changes: `HISTORY_through_v59b.md`.
 `node preview.js [output-folder]` creates PPM regional atlas and three real terrain patches for seed 123456789. `cross_version_test.js` compares the latest release against extracted sibling V59b–V59g folders; see usage comment.
 
 `node geography_test.js` verifies regional availability extremes, cold shore classification, and actual water voxel reduction in selected Riverlands patches.
+
+## V59l — Fullscreen and GPU volume preview
+
+Browser-only update; engine.wasm and main/ are byte-identical to V59k. Open map.html through the usual HTTP server. The inspector is no longer sticky. View fullscreen expands the inspector and its controls (Esc exits). WebGL is the default, with Canvas compatibility fallback. Grids are off by default. Show slice & highlight hides both the 2D slice and its 3D plane; cutaway remains independently available. Right click locks a single chunk, right drag selects up to 16×16. GPU geometry contains only exposed faces and is cached across orbit, zoom, grid and highlight changes; selection/cutaway changes may still require CPU meshing. No external libraries are required.
+
+Validation: node --check map.js and volume_gl.js; node map_ui_test.js (real WASM, simulated DOM); node volume_gl_test.js (mock GL API, geometry counts and buffer reuse); node test.js; node map_stats_test.js. Physical browser WebGL and fullscreen rendering not verified: headless Chromium failed EGL initialization and timed out. No measured GPU FPS improvement claimed.
