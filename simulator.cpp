@@ -52,20 +52,25 @@ static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
 extern "C" {
 void labInit(){setDefaultConfig();initTexturesAndPalette();fs_ready=true;}
-int labScene(int fresh){if(fresh)initNewWorld();else if(!continueSavedWorld())return 0;cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();player.x=fromBits(0x41bf1a7d);player.y=fromBits(0x41100000);player.z=fromBits(0x41b96b9f);player.yaw=fromBits(0xc1b2311c);player.pitch=fromBits(0x3cac0918);update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);cfg.interlaced_lcd=true;return 1;}
+static uint8_t nextPreset=0;
+int labScene(int fresh){if(fresh){applyWorldPreset(nextPreset);initNewWorld();}else if(!continueSavedWorld())return 0;cfg.interlaced_lcd=true;return 1;}
+int labPreset(int p){if(p<0||p>3)return 0;nextPreset=p;return 1;}
 uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>2||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode==2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*2;++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 uint16_t* labPixels(){return framebuffer;}
 unsigned* labProfile(){return (unsigned*)&prof;}
 unsigned* labHistogram(){return &cubeHistogram[0][0];}
 }
 // Procedural map inspection never modifies the resident world or camera.
+static uint8_t mapPreset=0;
+extern "C" int labMapPreset(int p){if(p<0||p>3)return 0;mapPreset=p;return 1;}
 static uint32_t mapStats[25];
 static uint8_t mapRaw[256], mapEncoded[260];
 extern "C" uint32_t* labChunk(int x,int y,int z){
  if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return nullptr;
+ EngineConfig previous=cfg;applyWorldPreset(mapPreset);
  SubChunk sc={}; uint32_t t=platformMicros();
  generateSubchunk(x*8,z*8,y,32,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
- mapStats[0]=platformMicros()-t;t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,mapEncoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(mapEncoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
+ cfg=previous;mapStats[0]=platformMicros()-t;t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,mapEncoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(mapEncoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
 }
 extern "C" uint8_t* labChunkEncoded(){return mapEncoded;}
 extern "C" uint8_t* labChunkPixels(){return mapRaw;}

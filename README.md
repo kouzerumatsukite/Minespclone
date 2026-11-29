@@ -1,3 +1,17 @@
+# V59 — Fixed-height terrain presets
+
+New worlds are always 32 blocks high (four 8³ subchunks). Plains (default ground 8), Hills (12), Mountains (15), Superflat (5). Integer hashed value noise with smooth interpolation at multiple scales; mountain mask and warped ridges, and two intersecting 3D noise bands for caves in Hills and Mountains. Bedrock is preserved at Y=0; caves leave two surface layers intact. Trees are deterministic, confined to each column and absent in Superflat. The preset parameters are fixed defaults, not separate seeds; the LCD menu can still adjust base height and water level (water ignored in Superflat). Mountains cap at Y=29. The LCD height row is informational only.
+
+Select a preset in the new-world LCD menu, or in `/admin` before starting an unused slot. Continuing an existing V59 slot restores its saved preset and ground/water settings, ignoring the new-slot preset selection. V59 metadata has a new magic and stores the terrain preset. **V58b and older saves cannot be continued in V59.** Existing old slot files are not automatically deleted; use an unused slot or explicitly recreate a slot in the LCD new-world menu (destructive). Back up before upgrading. EEPROM retains the existing configuration layout, with a version marker in spare byte +6; first upgrade resets terrain defaults to Plains but retains other valid settings. Browser storage uses a new `minespclone:v59:` namespace.
+
+`map.html` selects any of the four presets independently of the simulator. Cache is cleared on switching presets. Existing top-down shaded terrain, local slice, compression and LRU histograms retained. `simulator.html` selects a new terrain on reset; reload restores the saved world. Map inspection is procedural, not a live view of saved edits.
+
+Generation builds one temporary 344-byte subchunk and constructs the occupancy hierarchy once, then allocates only if nonempty. This avoids repeatedly rebuilding the hierarchy while generating voxels. Existing empty-subchunk representation is retained. Uniform-solid elision, improved loader/eviction priority, persistent generated terrain, and world editor are intentionally deferred. The existing loader may still stop at pool pressure even if some unclassified chunks are empty. Cave noise and flash loading are synchronous; ESP frame latency and stack/heap use not yet measured.
+
+Validation: `sh build.sh`, `node test.js`, `node map_test.js`, `node map_stats_test.js`, `node terrain_test.js`, and native tests (`g++ -std=c++11 -O2 native_test.cpp -o native_test && ./native_test`, also with `-DENGINE_SMALL_POOL`). The terrain test samples 4096 subchunks per preset over X/Z -128..127 and checks bedrock, caves, flat height, mountain peaks, codec round trips and exact HDDA/Plane 4/8/16/32 pixels on each preset's spawn scene, including reload. Native and WASM tests pass; ESP build/hardware and interactive GUI remain untested. V58b benchmark reference checksums no longer apply to new terrain.
+
+---
+
 # V58 — Remote administration and configurable cache
 
 Open `http://192.168.4.1/admin` on the default AP (or use the ESP's STA address). The existing controller at `/` links to it. Both pages and the WebSocket handshake use username `admin`, password `change-this-admin`; change `ADMIN_PASSWORD` in `main/server.h` before flashing. This is HTTP authentication, not TLS; use only on a trusted private network, never expose to the internet. Browser WebSocket authentication compatibility and Arduino builds still require hardware testing. The existing AP password is unchanged.

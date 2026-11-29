@@ -156,6 +156,8 @@ static bool stopWorldFromMenu();
 static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
+  if(cfg.magic==CFG_MAGIC && EEPROM.read(sizeof(EngineConfig)+6)!=0x59){applyWorldPreset(0);EEPROM.put(0,cfg);EEPROM.write(sizeof(EngineConfig)+6,0x59);EEPROM.commit();}
+  cfg.world_h=32;
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
   renderer_mode = (modeByte == 3 || modeByte == 4 || modeByte == 5 || modeByte == 0xB2) ? 2 :
                   (modeByte == 1 || modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) ? 1 : 0;
@@ -168,7 +170,7 @@ static void loadConfig() {
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
-      (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
+      cfg.world_preset > 3 || cfg.base_ground<3 || cfg.base_ground>26 || cfg.water_level>27 ||
       cfg.cols_xz < 4 || cfg.cols_xz > MAX_COLS_XZ ||
       (cfg.max_pool_slots != 0 && (cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_MANUAL_POOL))) {
     setDefaultConfig();
@@ -180,6 +182,7 @@ static void loadConfig() {
     EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
     EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
     EEPROM.put(0, cfg);
+    EEPROM.write(sizeof(EngineConfig)+6,0x59);
     EEPROM.commit();
   }
 }
@@ -192,6 +195,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
   EEPROM.write(sizeof(EngineConfig)+4,regionstore::configuredCache());
   EEPROM.write(sizeof(EngineConfig)+5,0x58);
+  EEPROM.write(sizeof(EngineConfig)+6,0x59);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }
@@ -321,12 +325,12 @@ static void renderMenuScreen() {
   }
   else if (app_state == STATE_MENU_NEW_WORLD) {
     drawMenuHeader("NEW WORLD & PRESETS");
-    const char* p_names[4] = { "Bal 40x32", "Sky 40x16", "Wide48x24", "Tall48x32" };
+    const char* p_names[4] = { "Plains", "Hills", "Mountains", "Superflat" };
     char buf[16];
 
     drawMenuItem(0, 20, "Preset", p_names[cfg.world_preset % 4]);
     snprintf(buf, sizeof(buf), "%d blk", cfg.world_h);
-    drawMenuItem(1, 33, "Vert Height", buf);
+    drawMenuItem(1, 33, "Height fixed", buf);
     snprintf(buf, sizeof(buf), "%dx%d", cfg.cols_xz * 8, cfg.cols_xz * 8);
     drawMenuItem(2, 46, "Horiz Size", buf);
     snprintf(buf, sizeof(buf), "%d", cfg.base_ground);
@@ -486,10 +490,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       applyWorldPreset((cfg.world_preset + (delta > 0 ? 1 : 3)) % 4);
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 1) {
-      uint8_t next_h = (cfg.world_h == 16) ? (delta > 0 ? 24 : 32)
-                     : (cfg.world_h == 24) ? (delta > 0 ? 32 : 16)
-                                           : (delta > 0 ? 16 : 24);
-      applyWorldHeightPreset(next_h);
+      cfg.world_h=32;
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 2) {
       cfg.cols_xz += delta;

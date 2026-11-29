@@ -107,7 +107,7 @@ static bool     saved_world_exists = false;
 static uint8_t  lcd_interlace_phase = 0;
 
 static constexpr uint32_t CFG_MAGIC = 0x4D433840UL;
-static void applyWorldHeightPreset(uint8_t new_h);
+static void applyWorldPreset(uint8_t preset_id);
 static void saveConfig();
 static void initNewWorld();
 static bool continueSavedWorld();
@@ -468,6 +468,7 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   return true;
 }
 
+static constexpr uint32_t WORLD_MAGIC = 0x4D433959UL;
 struct SavedWorldMeta {
   uint32_t magic;
   uint8_t  world_h;
@@ -478,6 +479,7 @@ struct SavedWorldMeta {
   int32_t  stream_offset_z;
   float    px, py, pz;
   float    yaw, pitch;
+  uint8_t terrain_preset;
 };
 
 #include "region.h"
@@ -545,77 +547,66 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
   return true;
 }
 
-// Shared procedural generator; callbacks preserve the original write order.
+// V59 deterministic integer value noise. Floor division is explicit for negative coordinates.
+static int noiseCell(int x,int scale){int q=x/scale;return q-(x%scale<0);}
+static int noiseLerp(int a,int b,int t){return a+(b-a)*t/256;}
+static int noiseFade(int t){return t*t*(768-2*t)/65536;}
+static int noise2(int x,int z,int scale,uint32_t seed){
+  int ix=noiseCell(x,scale),iz=noiseCell(z,scale);
+  int u=noiseFade((x-ix*scale)*256/scale),v=noiseFade((z-iz*scale)*256/scale);
+  auto n=[&](int a,int b){return int(hash2d(a,b,seed)&255)-128;};
+  return noiseLerp(noiseLerp(n(ix,iz),n(ix+1,iz),u),noiseLerp(n(ix,iz+1),n(ix+1,iz+1),u),v);
+}
+static int noise3(int x,int y,int z,int scale,uint32_t seed){
+  int iy=noiseCell(y,scale),t=noiseFade((y-iy*scale)*256/scale);
+  return noiseLerp(noise2(x,z,scale,seed+uint32_t(iy)*719U),noise2(x,z,scale,seed+uint32_t(iy+1)*719U),t);
+}
+static int terrainHeight(int x,int z){
+  if(cfg.world_preset==3)return cfg.base_ground;
+  int broad=noise2(x,z,96,101),detail=noise2(x,z,16,303),small=noise2(x,z,8,404);
+  int h=cfg.base_ground;
+  if(cfg.world_preset==0)h+= (broad*3+detail*2+small)/128;
+  else if(cfg.world_preset==1)h+=(broad*5+noise2(x,z,32,202)*5+detail*3+small)/128;
+  else {
+    int mask=noise2(x,z,128,505)+128;
+    int ridge=128-abs(noise2(x+noise2(x,z,64,606)/8,z,32,707));
+    h+=(broad*4+detail*3+small*2)/128 + mask*ridge*20/32768;
+  }
+  return h<3?3:h>29?29:h;
+}
+static bool terrainCave(int x,int y,int z,int height){
+  if(cfg.world_preset==0||cfg.world_preset==3||y<2||y>height-2)return false;
+  int a=noise3(x,y,z,12,801),b=noise3(x,y,z,8,902);
+  // Intersect two near-zero density bands to form winding tunnels.
+  int width=cfg.world_preset==2?35:25;
+  return abs(a)<width && abs(b)<width && noise2(x,z,48,1003)>-55;
+}
+static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";default:return "Superflat";}}
 template<class Put,class Get>
-static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get) {
-  int y_min = sy * CHUNK_W;
-  int y_max = y_min + CHUNK_W - 1;
-  if (y_max >= world_h) y_max = world_h - 1;
-
-  const float relief_scale = (cfg.world_h <= 16) ? 0.42f : ((cfg.world_h <= 24) ? 0.72f : 1.0f);
-  const int max_terrain_y  = cfg.world_h - 5;
-  const int min_terrain_y  = (cfg.base_ground > 2) ? (cfg.base_ground - 2) : 2;
-  const int water_level    = cfg.water_level;
-
-  for (int lz = 0; lz < CHUNK_W; lz++) {
-    for (int lx = 0; lx < CHUNK_W; lx++) {
-      int wx = base_wx + lx;
-      int wz = base_wz + lz;
-      float wave = sinf(wx * 0.19f) * 2.4f
-                 + cosf(wz * 0.17f) * 2.2f
-                 + sinf((wx + wz) * 0.11f) * 1.6f;
-
-      int height = (int)roundf((float)cfg.base_ground + wave * relief_scale);
-      if (height < min_terrain_y) height = min_terrain_y;
-      if (height > max_terrain_y) height = max_terrain_y;
-
-      int top_y = (height > water_level) ? height : water_level;
-      if (top_y >= world_h) top_y = world_h - 1;
-
-      int start_y = (y_min > 0) ? y_min : 0;
-      int end_y   = (top_y < y_max) ? top_y : y_max;
-      for (int y = start_y; y <= end_y; y++) {
-        uint8_t b = BLOCK_STONE;
-        if (y == 0) b = BLOCK_BEDROCK;
-        else if (y < height - 2) b = BLOCK_STONE;
-        else if (y < height) b = (height <= water_level + 1) ? BLOCK_SAND : BLOCK_DIRT;
-        else if (y == height) b = (height <= water_level + 1) ? BLOCK_SAND : BLOCK_GRASS;
-        else b = BLOCK_WATER;
-        if (!put(lx,y,lz,b)) {
-          return false; // Pool hit reserve limit
-        }
-      }
-
-      // Deterministic tree generation clipped to this sub-chunk's vertical slice
-      int trunk_h = (cfg.world_h <= 16) ? 3 : 4;
-      if (height >= cfg.base_ground + 1 && (height + trunk_h + 2) < world_h &&
-          lx >= 2 && lx <= 5 && lz >= 2 && lz <= 5) {
-        if ((hash2d((uint32_t)(wx >> 3), (uint32_t)(wz >> 3), 99) & 7U) == 0 && lx == 3 && lz == 3) {
-          for (int ty = 1; ty <= trunk_h; ty++) {
-            int wy = height + ty;
-            if (wy >= y_min && wy <= y_max) {
-              put(lx,wy,lz,BLOCK_WOOD);
-            }
-          }
-          for (int ly = height + trunk_h - 1; ly <= height + trunk_h + 2; ly++) {
-            if (ly < y_min || ly > y_max) continue;
-            int r = (ly == height + trunk_h + 2) ? 1 : 2;
-            for (int dz = -r; dz <= r; dz++) {
-              for (int dx = -r; dx <= r; dx++) {
-                if (abs(dx) == r && abs(dz) == r && ly == height + trunk_h + 1) continue;
-                int tx = lx + dx;
-                int tz = lz + dz;
-                if (get(tx,ly,tz) == BLOCK_AIR) {
-                  put(tx,ly,tz,BLOCK_LEAVES);
-                }
-              }
-            }
-          }
-        }
+static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
+  int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
+  for(int z=0;z<8;++z)for(int x=0;x<8;++x){
+    int wx=base_wx+x,wz=base_wz+z,h=terrainHeight(wx,wz);
+    for(int y=lo;y<=hi;++y){
+      uint8_t b=BLOCK_AIR;
+      if(y==0)b=BLOCK_BEDROCK;
+      else if(y<=h&&!terrainCave(wx,y,wz,h)){
+        bool sand=cfg.world_preset!=3&&h<=cfg.water_level+1;
+        bool rock=cfg.world_preset==2&&h>=25;
+        b=y<h-2||rock?BLOCK_STONE:y==h?(sand?BLOCK_SAND:BLOCK_GRASS):(sand?BLOCK_SAND:BLOCK_DIRT);
+      }else if(y>h&&y<=cfg.water_level&&cfg.world_preset!=3)b=BLOCK_WATER;
+      if(b&&!put(x,y,z,b))return false;
+    }
+  }
+  if(cfg.world_preset!=3){
+    int wx=base_wx+3,wz=base_wz+3,h=terrainHeight(wx,wz);
+    if(h>cfg.water_level+1&&h<25&&(hash2d(noiseCell(wx,8),noiseCell(wz,8),99)&7U)==0){
+      for(int y=h+1;y<=h+4;++y)if(y>=lo&&y<=hi&&!put(3,y,3,BLOCK_WOOD))return false;
+      for(int y=h+3;y<=h+6;++y)if(y>=lo&&y<=hi){int r=y==h+6?1:2;
+        for(int z=3-r;z<=3+r;++z)for(int x=3-r;x<=3+r;++x)if(get(x,y,z)==BLOCK_AIR&&!put(x,y,z,BLOCK_LEAVES))return false;
       }
     }
   }
-
   return true;
 }
 
@@ -643,9 +634,16 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
     }
   }
 
-  if (!generateSubchunk(cx*CHUNK_W+stream_offset_x,cz*CHUNK_W+stream_offset_z,sy,active_world_h,
-      [&](int x,int y,int z,uint8_t b){return worldSetVoxel(cx*8+x,y,cz*8+z,b,true);},
-      [&](int x,int y,int z){return worldGetVoxel(cx*8+x,y,cz*8+z);})) return false;
+  SubChunk staged={};
+  if(!generateSubchunk(cx*8+stream_offset_x,cz*8+stream_offset_z,sy,active_world_h,
+     [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(&staged,x,y&7,z,b);return true;},
+     [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);}))return false;
+  subchunkRebuildPyramid(&staged);
+  if(staged.l3){
+    if(poolFreeCount()<=RESERVED_EDIT_SLOTS)return false;
+    PoolSlot slot=poolTake();subchunk_pool[slot]=staged;
+    col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+  }
 
   lmask |= (1U << sy);
   return true;
@@ -754,8 +752,9 @@ static bool saveFullWorldStateToFlash() {
   if (!platformExists(dir_path)) platformMkdir(dir_path);
 
   if(!regionstore::compactWorld(dir_path)) return false;
-  SavedWorldMeta meta;
-  meta.magic           = CFG_MAGIC;
+  SavedWorldMeta meta={};
+  meta.magic           = WORLD_MAGIC;
+  meta.terrain_preset = cfg.world_preset;
   meta.world_h         = cfg.world_h;
   meta.cols_xz         = cfg.cols_xz;
   meta.base_ground     = cfg.base_ground;
@@ -792,6 +791,7 @@ static void deleteSavedWorldSlot(uint8_t slot) {
 }
 
 static void resetPoolAndGrid() {
+  cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
   const size_t reserve = EMERGENCY_FREE_HEAP_BYTES + 4096U;
   const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
@@ -844,7 +844,7 @@ static void initNewWorld() {
   // Set initial player horizontal spawn at center and stream nearby 3D sub-chunks first
   player.x = active_world_w * 0.5f + 0.5f;
   player.z = active_world_d * 0.5f + 0.5f;
-  player.y = (float)(cfg.base_ground + 1);
+  player.y = (float)(terrainHeight((int)player.x,(int)player.z)+1);
   player.vy = 0.0f;
   player.on_ground = true;
 
@@ -872,12 +872,13 @@ static bool continueSavedWorld() {
   PlatformFile f = platformOpen(path, "r");
   if (!f || f.size() < sizeof(SavedWorldMeta)) { if (f) f.close(); return false; }
   SavedWorldMeta meta;
-  f.read((uint8_t *)&meta, sizeof(meta));
+  bool readOK=f.read((uint8_t *)&meta, sizeof(meta))==sizeof(meta);
   f.close();
-  if (meta.magic != CFG_MAGIC || meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
-      (meta.world_h!=16 && meta.world_h!=24 && meta.world_h!=32)) return false;
+  if (!readOK || meta.magic != WORLD_MAGIC || meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
+      meta.world_h!=32 || meta.terrain_preset>3 || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
 
-  cfg.world_h     = meta.world_h;
+  cfg.world_preset = meta.terrain_preset;
+  cfg.world_h     = 32;
   cfg.cols_xz     = meta.cols_xz;
   cfg.base_ground = meta.base_ground;
   cfg.water_level = meta.water_level;
@@ -1918,16 +1919,10 @@ static const char* getBlockName(uint8_t id) {
 }
 
 static void applyWorldPreset(uint8_t preset_id) {
-  cfg.world_preset = preset_id % 4;
-  if (cfg.world_preset == 0) {
-    cfg.world_h = 32; cfg.cols_xz = 5; cfg.base_ground = 11; cfg.water_level = 9;
-  } else if (cfg.world_preset == 1) {
-    cfg.world_h = 16; cfg.cols_xz = 5; cfg.base_ground = 4;  cfg.water_level = 3;
-  } else if (cfg.world_preset == 2) {
-    cfg.world_h = 24; cfg.cols_xz = 6; cfg.base_ground = 8;  cfg.water_level = 6;
-  } else {
-    cfg.world_h = 32; cfg.cols_xz = 6; cfg.base_ground = 13; cfg.water_level = 10;
-  }
+  cfg.world_preset=preset_id%4;cfg.world_h=32;
+  const uint8_t ground[]={8,12,15,5},water[]={5,7,7,0};
+  cfg.base_ground=ground[cfg.world_preset];cfg.water_level=water[cfg.world_preset];
+  if(cfg.cols_xz<4||cfg.cols_xz>MAX_COLS_XZ)cfg.cols_xz=5;
 }
 
 static void setDefaultConfig() {
@@ -1939,6 +1934,7 @@ static void setDefaultConfig() {
 #endif
   cfg.play_mode      = 1;
   cfg.world_slot     = 0;
+  cfg.cols_xz = 5;
   applyWorldPreset(0);
 #if defined(ESP32)
   cfg.cols_xz = 12; // larger default for new configurations
@@ -1952,18 +1948,6 @@ static void setDefaultConfig() {
   strncpy(cfg.sta_ssid, "", sizeof(cfg.sta_ssid) - 1);
   strncpy(cfg.sta_pass, "", sizeof(cfg.sta_pass) - 1);
 }
-
-static void applyWorldHeightPreset(uint8_t new_h) {
-  cfg.world_h = new_h;
-  if (new_h == 16) {
-    cfg.base_ground = 4; cfg.water_level = 3;
-  } else if (new_h == 24) {
-    cfg.base_ground = 8; cfg.water_level = 6;
-  } else {
-    cfg.base_ground = 11; cfg.water_level = 9;
-  }
-}
-
 
 static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move_strafe, bool sprint_req, bool jump_req, bool mine_req, bool place_req) {
   if (player.pitch > 1.25f)  player.pitch = 1.25f;
