@@ -1,3 +1,7 @@
+# V59m — Inspector wheel controls
+
+Wheel over either 3D renderer zooms by 1.2× per event, bounded to 25–10000% of fit scale. Wheel over the 2D slice changes the selected axis index by one, clamped to its bounds. Show slice & highlight is before fullscreen. Zoom remains centered on the volume; no camera pan added. Browser-only change.
+
 ## V59k — Regional zoom and rectangular selection
 
 - Right-button drag always selects; left click selects one chunk, left drag follows the selected mode, middle drag pans. Context menu suppressed over map.
