@@ -1,6 +1,6 @@
-# Minespclone V59c — Global seed and versioned generation
+# Minespclone V59d — Natural tree distribution and branching
 
-Generator version 1. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
+Generator version 2. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
 
 ## Run
 
@@ -9,6 +9,8 @@ Generator version 1. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: 
 ## Generation and compatibility
 
 Stable tagged seed derivation uses an unsigned 32-bit integer avalanche hash. Generator 0 reproduces V59/V59b and ignores the seed (normalized to zero in the laboratory). New world metadata stores generator and seed, and reads legacy 40-byte metadata; region files and 4-bit codec are unchanged. Previous releases cannot necessarily read newer metadata; back up the world and do not downgrade. V58b and earlier world saves remain unsupported. The LCD explicit New World command is destructive to the selected slot. Camera tokens now include seed and generator; old tokens are rejected.
+
+V59d: jittered candidate cells, independent regional density field (64-block lattice), trunks 3–7 blocks, canopy radius 1–3, short connected cardinal branches. Candidate origins within a bounded neighborhood are evaluated in global order, with terrain taking precedence and wood allowed to replace leaves. Terrain height remains at most Y=29; tree tops can reach Y=31. Regional atlas samples fields at coarse resolution; click it to center the detailed map.
 
 ## Validation
 

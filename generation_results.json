@@ -1,24 +1,24 @@
 {
-  "version": 1,
+  "version": 2,
   "samples": [
     {
       "preset": 0,
-      "bytes": 23558,
-      "ratio": 11.12759996604126,
+      "bytes": 26408,
+      "ratio": 9.926688882156922,
       "low": 5,
-      "high": 16,
-      "treePositions": 1,
-      "cross": 0,
+      "high": 19,
+      "treePositions": 59,
+      "cross": 2554,
       "materials": [
-        370443,
+        366629,
         16384,
         85643,
         32298,
         16149,
         705,
         0,
-        124,
-        2542,
+        468,
+        6012,
         0,
         0,
         0,
@@ -27,26 +27,26 @@
         0,
         0
       ],
-      "checksum": "4e95a19e"
+      "checksum": "58b9524e"
     },
     {
       "preset": 1,
-      "bytes": 38554,
-      "ratio": 6.799398246615137,
+      "bytes": 41339,
+      "ratio": 6.341324173298822,
       "low": 7,
-      "high": 23,
-      "treePositions": 1,
-      "cross": 0,
+      "high": 28,
+      "treePositions": 59,
+      "cross": 2509,
       "materials": [
-        318469,
+        314815,
         16384,
         139565,
         29630,
         15822,
         1590,
         162,
-        124,
-        2542,
+        460,
+        5860,
         0,
         0,
         0,
@@ -55,26 +55,26 @@
         0,
         0
       ],
-      "checksum": "67bd5f42"
+      "checksum": "5268ca09"
     },
     {
       "preset": 2,
-      "bytes": 52473,
-      "ratio": 4.995788310178568,
+      "bytes": 55288,
+      "ratio": 4.74142671104037,
       "low": 11,
-      "high": 28,
-      "treePositions": 1,
-      "cross": 0,
+      "high": 31,
+      "treePositions": 59,
+      "cross": 2543,
       "materials": [
-        267997,
+        264297,
         16384,
         192664,
         28456,
         16121,
         0,
         0,
-        124,
-        2542,
+        463,
+        5903,
         0,
         0,
         0,
@@ -83,7 +83,7 @@
         0,
         0
       ],
-      "checksum": "dffb1da1"
+      "checksum": "4b424977"
     },
     {
       "preset": 3,
@@ -115,22 +115,22 @@
     },
     {
       "preset": 4,
-      "bytes": 41492,
-      "ratio": 6.317940807866576,
+      "bytes": 43898,
+      "ratio": 5.971661579115222,
       "low": 7,
-      "high": 24,
-      "treePositions": 1,
-      "cross": 0,
+      "high": 29,
+      "treePositions": 58,
+      "cross": 2182,
       "materials": [
-        323615,
+        320426,
         16384,
         130959,
         25567,
         13592,
         7936,
         3921,
-        108,
-        2206,
+        387,
+        5116,
         0,
         0,
         0,
@@ -139,7 +139,7 @@
         0,
         0
       ],
-      "checksum": "67bd5f42"
+      "checksum": "5268ca09"
     }
   ]
 }

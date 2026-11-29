@@ -34,7 +34,7 @@ struct EngineConfig {
 };
 
 static EngineConfig cfg;
-static constexpr uint8_t CURRENT_GENERATOR=1;
+static constexpr uint8_t CURRENT_GENERATOR=2;
 static constexpr unsigned PRESET_COUNT=5;
 static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&p<5;}
 static uint32_t worldSeed=0;
@@ -618,6 +618,45 @@ static bool terrainCave(int x,int y,int z,int height){
   return abs(a)<width && abs(b)<width && noise2(x,z,48,fieldSeed(1003))>-55;
 }
 static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";default:return "Unknown";}}
+static int treeDensity(int x,int z){return noise2(x,z,64,fieldSeed(2002));}
+static bool treeAllowed(int x,int z,int h){return h>cfg.water_level+1&&h<25;}
+template<class Put,class Get>
+static bool generateTrees(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
+  // Each 8x8 candidate cell has one jittered origin. Neighbor origins are evaluated independently.
+  const int radius=4;
+  for(int cz=noiseCell(bz-radius,8);cz<=noiseCell(bz+7+radius,8);++cz)
+  for(int cx=noiseCell(bx-radius,8);cx<=noiseCell(bx+7+radius,8);++cx){
+    uint32_t pos=hash2d(cx,cz,fieldSeed(2003));
+    int wx=cx*8+int(pos&7),wz=cz*8+int((pos>>3)&7);
+    if(wx<bx-radius||wx>bx+7+radius||wz<bz-radius||wz>bz+7+radius)continue;
+    int density=treeDensity(wx,wz),chance=24+(density+128)*104/255;
+    if(int(hash2d(cx,cz,fieldSeed(2004))&255)>=chance)continue;
+    int h=terrainHeight(wx,wz);if(!treeAllowed(wx,wz,h))continue;
+    uint32_t shape=hash2d(wx,wz,fieldSeed(2005));
+    int trunk=3+int(shape%5),r=1+int((shape>>4)%3);
+    if(h+trunk+2>=world_h)trunk=world_h-h-3;
+    if(trunk<3||hi<h+1||lo>h+trunk+2)continue;
+    auto voxel=[&](int x,int y,int z,uint8_t id){
+      x-=bx;z-=bz;if(x<0||x>7||z<0||z>7||y<lo||y>hi)return true;
+      uint8_t old=get(x,y,z);if(old!=BLOCK_AIR&&!(id==BLOCK_WOOD&&old==BLOCK_LEAVES))return true;
+      return put(x,y,z,id);
+    };
+    for(int y=h+1;y<=h+trunk;++y)if(!voxel(wx,y,wz,BLOCK_WOOD))return false;
+    // Branches are short cardinal arms, with a raised tip; maximum horizontal reach 2.
+    if(trunk>=5){int branches=1+int((shape>>8)&1);for(int k=0;k<branches;++k){
+      int dir=int((shape>>(10+2*k))&3),dx=dir==0?1:dir==1?-1:0,dz=dir==2?1:dir==3?-1:0;
+      int by=h+trunk-2-k;
+      for(int n=1;n<=2;++n)if(!voxel(wx+dx*n,by,wz+dz*n,BLOCK_WOOD))return false;
+      if(!voxel(wx+2*dx,by+1,wz+2*dz,BLOCK_WOOD))return false;
+      for(int zz=-1;zz<=1;++zz)for(int xx=-1;xx<=1;++xx)if(!voxel(wx+2*dx+xx,by+2,wz+2*dz+zz,BLOCK_LEAVES))return false;
+    }}
+    for(int dy=-2;dy<=2;++dy){int rr=(abs(dy)==2)?r-1:r;for(int z=-rr;z<=rr;++z)for(int x=-rr;x<=rr;++x){
+      if(abs(x)+abs(z)>rr+1)continue;
+      if(!voxel(wx+x,h+trunk+dy,wz+z,BLOCK_LEAVES))return false;
+    }}
+  }
+  return true;
+}
 template<class Put,class Get>
 static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
@@ -634,6 +673,7 @@ static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,
       if(b&&!put(x,y,z,b))return false;
     }
   }
+  if(cfg.world_preset!=3&&generatorVersion>=2)return generateTrees(base_wx,base_wz,lo,hi,world_h,put,get);
   if(cfg.world_preset!=3){
     int wx=base_wx+3,wz=base_wz+3,h=terrainHeight(wx,wz);
     if(h>cfg.water_level+1&&h<25&&(hash2d(noiseCell(wx,8),noiseCell(wz,8),generatorVersion?fieldSeed(2001):99)&7U)==0){
