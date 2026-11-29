@@ -92,6 +92,11 @@ static uint32_t bench_hold_since=0;
 static uint32_t bench_begin=0, bench_frames=0, bench_render_us=0;
 static unsigned bench_id=0, bench_duration=3000;
 static bool bench_warmup=false;
+// Camera messages are queued by WS and applied at the frame boundary.
+struct BenchCamera { uint32_t x,y,z,yaw,pitch; int32_t ox,oz; unsigned slot,h,cols,ground,water,preset; };
+static BenchCamera camera_request;
+static volatile uint8_t camera_command=0; // 1 save, 2 restore, 3 resume
+static bool camera_hold=false;
 
 
 
@@ -197,7 +202,14 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V42 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V43 benchmark</strong> — camera frozen during each preset<br>
+  <div style="margin:8px 0">
+    <button onclick="cameraCmd('get')">Save camera</button>
+    <button onclick="restoreCamera()">Restore camera</button>
+    <button onclick="cameraCmd('resume')">Resume movement</button><br>
+    <textarea id="cameraToken" rows="2" style="width:98%" placeholder="Saved camera token (copy/export or paste/import)"></textarea><br>
+    <span id="cameraStatus">Save or restore freezes movement until Resume.</span>
+  </div>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -252,6 +264,26 @@ for(const w of [4,8,16,32]) {
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
+const cameraToken=document.getElementById('cameraToken'), cameraStatus=document.getElementById('cameraStatus');
+try { cameraToken.value=localStorage.getItem('minespclone.camera.v1')||''; } catch(e) {}
+function cameraCmd(cmd){
+  if(benchRunning || !ws || ws.readyState!==1) return;
+  remoteKeyMask=0; sendCmd('K:0'); if(document.pointerLockElement)document.exitPointerLock();
+  sendCmd('U:'+cmd);
+}
+function restoreCamera(){
+  const token=cameraToken.value.trim();
+  if(!/^[0-9a-fA-F,\-]+$/.test(token)||token.length>160){cameraStatus.textContent='Invalid camera token';return;}
+  cameraCmd('set:'+token);
+}
+function cameraResult(msg){
+  const p=msg.split('|');
+  if(p[1]==='saved') {
+    cameraToken.value=p[2];
+    try {localStorage.setItem('minespclone.camera.v1',p[2]);} catch(e) {cameraStatus.textContent='Saved; copy token manually (browser storage unavailable).';return;}
+    cameraStatus.textContent='Camera saved and frozen. Run benchmark or Resume.';
+  } else cameraStatus.textContent=p.slice(2).join('|');
+}
 function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
 function nextBench(){
   clearTimeout(benchTimer);
@@ -307,6 +339,7 @@ function connectWS() {
   };
   ws.onmessage = (e) => {
     const msg = e.data;
+    if(msg.startsWith('U|')) {cameraResult(msg);return;}
     if(msg.startsWith('J|')) {benchResult(msg);return;}
     if (msg.startsWith('P')) { rtt = Math.round(performance.now() - pingT); return; }
     if (!msg.startsWith('S|')) return;
@@ -2300,12 +2333,29 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       player.auto_demo = false;
       player.last_input_ms = millis();
 
-      char msg[80];
+      char msg[192];
       size_t copy_len = (len < sizeof(msg) - 1) ? len : (sizeof(msg) - 1);
       memcpy(msg, data, copy_len);
       msg[copy_len] = '\0';
 
       if (bench_hold && msg[0]!='J' && !(msg[0]=='P' && !msg[1])) return;
+      if (camera_hold && (msg[0]=='K'||msg[0]=='L'||(msg[0]=='A' && strcmp(msg,"A:MENU")!=0))) return;
+      if (msg[0]=='U' && msg[1]==':') {
+        if(len>=sizeof(msg)) return;
+        if(strcmp(msg+2,"get")==0) camera_command=1;
+        else if(strcmp(msg+2,"resume")==0) camera_command=3;
+        else if(strncmp(msg+2,"set:",4)==0) {
+          BenchCamera c={}; unsigned long x,y,z,yaw,pitch; long ox,oz; char extra;
+          if(sscanf(msg+6,"%lx,%lx,%lx,%lx,%lx,%ld,%ld,%u,%u,%u,%u,%u,%u%c",
+              &x,&y,&z,&yaw,&pitch,&ox,&oz,&c.slot,&c.h,&c.cols,&c.ground,&c.water,&c.preset,&extra)==13 &&
+              x<=UINT32_MAX && y<=UINT32_MAX && z<=UINT32_MAX && yaw<=UINT32_MAX && pitch<=UINT32_MAX &&
+              ox>=-100000000L && ox<=100000000L && oz>=-100000000L && oz<=100000000L) {
+            c.x=x;c.y=y;c.z=z;c.yaw=yaw;c.pitch=pitch;c.ox=ox;c.oz=oz;
+            camera_request=c; camera_command=2;
+          } else client->text("U|error|Invalid camera token");
+        }
+        return;
+      }
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text("P");
       } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
@@ -3183,6 +3233,62 @@ void setup() {
                 ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
 }
 
+static uint32_t cameraFloatBits(float f) { uint32_t u; memcpy(&u,&f,4); return u; }
+static float cameraBitsFloat(uint32_t u) { float f; memcpy(&f,&u,4); return f; }
+static void clearCameraInput() {
+  ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
+  ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
+  player.vx=player.vy=player.vz=0; player.auto_demo=false; player.last_input_ms=millis();
+}
+static void handleCameraCommand() {
+  const uint8_t cmd=camera_command;
+  if(!cmd) return;
+  camera_command=0;
+  if(cmd==3) {camera_hold=false; clearCameraInput(); ws_server.textAll("U|ok|Movement resumed"); return;}
+  if(bench_hold || bench_active || app_state!=STATE_PLAYING || cfg.play_mode==1) {
+    ws_server.textAll("U|error|Stop benchmark and enter LCD play mode first"); return;
+  }
+  if(cmd==1) {
+    camera_hold=true; clearCameraInput();
+    char buf[192];
+    snprintf(buf,sizeof(buf),"U|saved|%08lx,%08lx,%08lx,%08lx,%08lx,%ld,%ld,%u,%u,%u,%u,%u,%u",
+      (unsigned long)cameraFloatBits(player.x),(unsigned long)cameraFloatBits(player.y),
+      (unsigned long)cameraFloatBits(player.z),(unsigned long)cameraFloatBits(player.yaw),
+      (unsigned long)cameraFloatBits(player.pitch),(long)stream_offset_x,(long)stream_offset_z,
+      (unsigned)cfg.world_slot,(unsigned)cfg.world_h,(unsigned)cfg.cols_xz,(unsigned)cfg.base_ground,
+      (unsigned)cfg.water_level,(unsigned)cfg.world_preset);
+    ws_server.textAll(buf); return;
+  }
+  const BenchCamera c=camera_request;
+  const float x=cameraBitsFloat(c.x), y=cameraBitsFloat(c.y), z=cameraBitsFloat(c.z),
+              yaw=cameraBitsFloat(c.yaw), pitch=cameraBitsFloat(c.pitch);
+  if(c.slot!=cfg.world_slot || c.h!=cfg.world_h || c.cols!=cfg.cols_xz || c.ground!=cfg.base_ground ||
+     c.water!=cfg.water_level || c.preset!=cfg.world_preset) {
+    ws_server.textAll("U|error|World slot or generation settings differ"); return;
+  }
+  if(!isfinite(x)||!isfinite(y)||!isfinite(z)||!isfinite(yaw)||!isfinite(pitch)||
+     x<0||x>=active_world_w||z<0||z>=active_world_d||y<0||y>active_world_h+64||fabsf(pitch)>1.25f||
+     c.ox%CHUNK_W||c.oz%CHUNK_W) {
+    ws_server.textAll("U|error|Camera coordinates out of range"); return;
+  }
+  const bool relocate=c.ox!=stream_offset_x || c.oz!=stream_offset_z;
+  if(relocate) {
+    // Never discard unsaved edits when relocating the streaming window.
+    for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx)
+      if(getRingColumn(cx,cz).dirty) {
+        ws_server.textAll("U|error|Save world via menu before restoring another window"); return;
+      }
+    releasePlaneLanes();
+    stream_offset_x=c.ox; stream_offset_z=c.oz; ring_origin_cx=ring_origin_cz=0;
+    resetPoolAndGrid();
+  }
+  player.x=x; player.y=y; player.z=z; player.yaw=yaw; player.pitch=pitch;
+  camera_hold=true; clearCameraInput(); player.target={};
+  if(relocate) update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
+  lcd_interlace_phase=0;
+  ws_server.textAll(relocate ? "U|ok|Camera restored and window reloaded; frozen" : "U|ok|Camera restored and frozen");
+}
+
 void loop() {
   static uint32_t last_ms = millis();
   static uint32_t last_frame_us = 0;
@@ -3226,6 +3332,8 @@ void loop() {
 
   if(bench_cancel) {bench_cancel=false;bench_active=false;bench_hold=false;bench_requested=false;}
   if(bench_hold && !bench_active && millis()-bench_hold_since>20000) bench_hold=false;
+  if(!ws_ctrl.client_count || app_state!=STATE_PLAYING) camera_hold=false;
+  handleCameraCommand();
   if(bench_requested) {
     const BenchRequest r=bench_request; bench_requested=false; bench_active=false;
     bool ok=app_state==STATE_PLAYING && cfg.play_mode!=1;
@@ -3284,7 +3392,7 @@ void loop() {
 
   // Resize outside timed rendering. Release before streaming in other modes.
   if(renderer_mode!=2 || cfg.play_mode==1) releasePlaneLanes();
-  if(!bench_hold) updatePlayer(dt);
+  if(!bench_hold && !camera_hold) updatePlayer(dt);
   if(app_state!=STATE_PLAYING) {
     releasePlaneLanes();
     return;
