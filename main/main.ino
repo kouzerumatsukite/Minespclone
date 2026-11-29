@@ -84,7 +84,7 @@ static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32;
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-struct BenchRequest { unsigned id, mode, width, ms, jump, analytical; };
+struct BenchRequest { unsigned id, mode, width, ms, jump; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -192,12 +192,12 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button onclick="sendCmd('R:1')">5 V-Sweep</button>
   <button onclick="sendCmd('R:2')">B Plane Sweep</button>
   <label>Packet <select id="planeWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option></select></label>
-  <button onclick="sendCmd('Q:0')">Plane jump OFF</button> <button onclick="sendCmd('Q:1')">Plane jump ON</button>
+  <button onclick="sendCmd('Q:0')">Plane jump OFF</button> <button onclick="sendCmd('Q:1')">Plane fast jump ON</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V39 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V41 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -238,19 +238,17 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,width=32,checked=true,jump=0,analytical=0) {
-  const i=presets.length; presets.push({name, args:[mode,width],jump,analytical});
+function addPreset(name,mode,width=32,checked=true,jump=0) {
+  const i=presets.length; presets.push({name, args:[mode,width],jump});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
-addPreset('HDDA iterative',0);
-addPreset('HDDA fast 8-cube',0,32,true,0,1);
+addPreset('HDDA + retire + fast 8-cube',0);
 addPreset('V-Sweep hierarchy',1);
 for(const w of [4,8,16,32]) {
-  addPreset('Plane '+w+' + retire',2,w,false,0);
-  addPreset('Plane '+w+' iterative jump',2,w,true,1);
-  addPreset('Plane '+w+' fast 8-cube jump',2,w,true,1,1);
+  addPreset('Plane '+w+' + retire',2,w,true,0);
+  addPreset('Plane '+w+' + retire + fast jump',2,w,true,1);
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
@@ -261,7 +259,7 @@ function nextBench(){
   if(!benchQueue.length){benchRunning=false;sendCmd('J:stop');benchStatus.textContent='Done';return;}
   benchCurrent=benchQueue.shift(); const id=++benchSeq;
   benchStatus.textContent='Running '+benchCurrent.name;
-  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump,benchCurrent.analytical].join(','));
+  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump].join(','));
   benchTimer=setTimeout(()=>{log.value+=benchCurrent.name+' | timeout\n';stopBench();},benchMs+15000);
 }
 function runBench(){
@@ -1320,8 +1318,7 @@ static inline int hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
   return 0;
 }
 
-// V40: optional 8-cube-only fast path. All arithmetic is bounded 32-bit.
-static bool fast_cube8 = false;
+// V41: merged 8-cube fast path. All arithmetic is bounded 32-bit.
 struct CubeExit { int count[3]; int axis; int32_t dist; };
 static inline int cubeCount8(int32_t t,int32_t d,int32_t limit) {
   if(t>limit) return 0;
@@ -1360,7 +1357,7 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
     int32_t &tx, int32_t &ty, int32_t &tz,
     int32_t dx, int32_t dy, int32_t dz, int32_t sx, int32_t sy, int32_t sz,
     int &steps, int max_steps, int &axis, int32_t &dist) {
-  if(fast_cube8 && size==8) {
+  if(size==8) {
     const int p[3]={vx,vy,vz}, sign[3]={sx,sy,sz};
     const int32_t t[3]={tx,ty,tz}, d[3]={dx,dy,dz}; CubeExit e;
     if(cubeExit8(p,sign,t,d,max_steps-steps,e)) {
@@ -2033,7 +2030,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
-                if(fast_cube8 && emptySize==8) {
+                if(emptySize==8) {
                   const int p[3]={x,y,z}, sign[3]={xm?sm:a.sn,sy,xm?a.sn:sm};
                   const int32_t t[3]={xm?a.tm:a.tn,a.ty,xm?a.tn:a.tm};
                   const int32_t d[3]={xm?a.dm:a.dn,ddy,xm?a.dn:a.dm}; CubeExit e;
@@ -2299,7 +2296,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump,&r.analytical)==6 && r.analytical<=1 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump)==5 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -3213,7 +3210,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width; plane_jump=r.jump!=0; fast_cube8=r.analytical!=0;
+      plane_width=r.width; plane_jump=r.jump!=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
