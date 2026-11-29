@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")"
+clang++ --target=wasm32 -std=c++11 -O3 -nostdlib -fno-exceptions -fno-rtti -fno-builtin -Wl,--no-entry -Wl,--allow-undefined -Wl,--export-memory -Wl,--export=labInit -Wl,--export=labScene -Wl,--export=labRender -Wl,--export=labPixels -Wl,--export=labProfile -Wl,--export=labHistogram simulator.cpp -o engine.wasm

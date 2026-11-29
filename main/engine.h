@@ -3,11 +3,13 @@
 // See README for the adapter contract.
 #include <stdint.h>
 #include <stddef.h>
+#ifndef ENGINE_FREESTANDING
 #include <stdlib.h>
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
 #include <new>
+#endif
 
 // play_mode: 0 = LCD Only (Remote Control on client), 1 = Server (Client physics/GL), 2 = LCD + Server
 struct EngineConfig {
@@ -80,6 +82,7 @@ struct TraversalProfile {
   unsigned hits, initUs, traverseUs, lcdUs;
 };
 static TraversalProfile prof={};
+static uint32_t cubeHistogram[9][23]={};
 #define PROF(x) do { if(bench_active && !bench_warmup) { x; } } while(0)
 #else
 #define PROF(x) do {} while(0)
@@ -1808,7 +1811,11 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                   }
                 }
                 PROF(if(emptySize==8 && !batched) ++prof.fallback8);
-                if(!batched) do {
+                if(!batched) {
+#if TRAVERSAL_PROFILE
+                const unsigned histStart=a.steps;
+#endif
+                do {
 #if PLANE_FAST_AXIS
                   const uint8_t event=planeSelectAxis(a.tm,a.tn,a.ty,xm);
                   if(event==1) {
@@ -1834,6 +1841,10 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                         (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo) &&
                         (laneM&~(emptySize-1))==em && (a.n&~(emptySize-1))==en &&
                         (a.y&~(emptySize-1))==emptyY);
+#if TRAVERSAL_PROFILE
+                PROF(++cubeHistogram[emptySize][a.steps-histStart]);
+#endif
+                }
                 if(!(pending&(1U<<i)) || a.steps>=budget || (unsigned)laneM>=boundM ||
                    (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) {
                   pending&=~(1U<<i); break;

@@ -1,0 +1,56 @@
+// Freestanding wasm platform adapter; no Arduino or WASI dependencies.
+#include <stdint.h>
+#include <stddef.h>
+#define ENGINE_FREESTANDING
+#define ENGINE_IRAM
+#define ENGINE_FLASH
+#define PLATFORM_SEEK_CUR 1
+#define TRAVERSAL_PROFILE 1
+extern "C" {
+float sinf(float); float cosf(float); float tanf(float);
+uint32_t hostMicros();
+int hostOpen(const char*,int); int hostSize(int); int hostRead(int,int,void*,int); int hostWrite(int,int,const void*,int); void hostClose(int);
+int hostExists(const char*); void hostRemove(const char*);
+void* memset(void* p,int v,size_t n){auto b=(unsigned char*)p;while(n--)*b++=v;return p;}
+void* memcpy(void* p,const void* q,size_t n){auto b=(unsigned char*)p;auto a=(const unsigned char*)q;while(n--)*b++=*a++;return p;}
+char* strncpy(char* p,const char* q,size_t n){auto b=p;while(n&&*q){*b++=*q++;--n;}while(n--)*b++=0;return p;}
+}
+static float floorf(float x){return __builtin_floorf(x);}
+static float sqrtf(float x){return __builtin_sqrtf(x);}
+static float hypotf(float x,float y){return sqrtf(x*x+y*y);}
+static float roundf(float x){return x<0?-floorf(-x+0.5f):floorf(x+0.5f);}
+static int abs(int x){return x<0?-x:x;}
+// Engine owns at most two simultaneous allocations (pool and lane workspace).
+alignas(16) static unsigned char arena[2][65536];
+static bool used[2];
+static void* malloc(size_t n){if(n>sizeof(arena[0]))return nullptr;for(int i=0;i<2;++i)if(!used[i]){used[i]=true;return arena[i];}return nullptr;}
+static void free(void* p){for(int i=0;i<2;++i)if(p==arena[i])used[i]=false;}
+namespace std {struct nothrow_t{}; static const nothrow_t nothrow={};}
+void* operator new[](size_t n,const std::nothrow_t&) noexcept{return malloc(n);}
+void operator delete[](void* p) noexcept{free(p);}
+// Only the engine's %u and %ld path formats are needed.
+static int snprintf(char* out,size_t cap,const char* fmt,...){__builtin_va_list ap;__builtin_va_start(ap,fmt);size_t n=0;auto put=[&](char c){if(n+1<cap)out[n]=c;++n;};while(*fmt){if(*fmt!='%'){put(*fmt++);continue;}++fmt;bool signedLong=*fmt=='l';if(signedLong)++fmt;uint32_t v;if(signedLong){long x=__builtin_va_arg(ap,long);if(x<0){put('-');v=0u-(uint32_t)x;}else v=x;}else v=__builtin_va_arg(ap,unsigned);if(*fmt)++fmt;char tmp[16];int j=0;do{tmp[j++]=char('0'+v%10);v/=10;}while(v);while(j)put(tmp[--j]);}__builtin_va_end(ap);if(cap)out[n<cap?n:cap-1]=0;return n;}
+struct PlatformFile {int id=0,pos=0;explicit operator bool()const{return id>0;}size_t size()const{return hostSize(id);}size_t read(uint8_t*p,size_t n){int k=hostRead(id,pos,p,n);pos+=k;return k;}size_t write(const uint8_t*p,size_t n){int k=hostWrite(id,pos,p,n);pos+=k;return k;}bool seek(size_t n,int){if(pos+n>size())return false;pos+=n;return true;}void close(){if(id)hostClose(id);id=0;}};
+static PlatformFile platformOpen(const char*p,const char*m){PlatformFile f;f.id=hostOpen(p,m[0]=='w');return f;}
+static bool platformExists(const char*p){return hostExists(p);}
+static void platformMkdir(const char*){}
+static void platformRemoveDirectory(const char*p){hostRemove(p);}
+static uint32_t platformFreeHeap(){return 1000000;}
+static uint32_t platformMicros(){return hostMicros();}
+static void platformYield(){}
+static uint32_t platformReadWord(const uint32_t*p){return *p;}
+#define platformLog(...) ((void)0)
+static uint16_t framebuffer[128*112];
+static void platformBeginPixels(){} static void platformEndPixels(){}
+static void platformPixels(int x,int y,int w,int h,uint16_t*p){for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
+#include "main/engine.h"
+static void saveConfig(){}
+static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
+extern "C" {
+void labInit(){setDefaultConfig();initTexturesAndPalette();fs_ready=true;}
+int labScene(int fresh){if(fresh)initNewWorld();else if(!continueSavedWorld())return 0;cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();player.x=fromBits(0x41bf1a7d);player.y=fromBits(0x41100000);player.z=fromBits(0x41b96b9f);player.yaw=fromBits(0xc1b2311c);player.pitch=fromBits(0x3cac0918);update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);cfg.interlaced_lcd=true;return 1;}
+uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>2||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode==2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*2;++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
+uint16_t* labPixels(){return framebuffer;}
+unsigned* labProfile(){return (unsigned*)&prof;}
+unsigned* labHistogram(){return &cubeHistogram[0][0];}
+}

@@ -1,0 +1,19 @@
+// Shared browser/Node host. Storage uses a dedicated namespace.
+async function createLab(bytes, storage) {
+  let e; const handles=new Map(); let next=1; const prefix='minespclone:v51:';
+  const mem=()=>new Uint8Array(e.memory.buffer);
+  const path=p=>{const m=mem();let end=p;while(m[end])end++;return new TextDecoder().decode(m.subarray(p,end));};
+  const keys=()=>Array.from({length:storage.length},(_,i)=>storage.key(i)).filter(k=>k&&k.startsWith(prefix));
+  const env={sinf:Math.sin,cosf:Math.cos,tanf:Math.tan,hostMicros:()=>Math.floor(performance.now()*1000)>>>0,
+    hostExists(p){const k=prefix+path(p);return keys().some(x=>x===k||x.startsWith(k+'/'))?1:0;},
+    hostRemove(p){const k=prefix+path(p);for(const x of keys())if(x===k||x.startsWith(k+'/'))storage.removeItem(x);},
+    hostOpen(p,w){const k=prefix+path(p),s=storage.getItem(k);if(!w&&s===null)return 0;const id=next++;handles.set(id,{k,w,data:w?new Uint8Array():Uint8Array.from(atob(s),c=>c.charCodeAt(0))});return id;},
+    hostSize(id){return handles.get(id).data.length;},
+    hostRead(id,pos,p,n){const d=handles.get(id).data.subarray(pos,pos+n);mem().set(d,p);return d.length;},
+    hostWrite(id,pos,p,n){const h=handles.get(id);if(!h.w)return 0;if(pos+n>h.data.length){const d=new Uint8Array(pos+n);d.set(h.data);h.data=d;}h.data.set(mem().subarray(p,p+n),pos);return n;},
+    hostClose(id){const h=handles.get(id);if(h.w)storage.setItem(h.k,btoa(Array.from(h.data,c=>String.fromCharCode(c)).join('')));handles.delete(id);}
+  };
+  e=(await WebAssembly.instantiate(bytes,{env})).instance.exports;e.labInit();
+  return {scene:fresh=>e.labScene(fresh?1:0),render(mode,width,pairs=1){const start=performance.now();const checksum=e.labRender(mode,width,pairs)>>>0;const ms=performance.now()-start;const p=Array.from(new Uint32Array(e.memory.buffer,e.labProfile(),26));return {checksum:checksum.toString(16).padStart(8,'0'),msPerPass:ms/(pairs*2),pixels:new Uint16Array(e.memory.buffer,e.labPixels(),128*112).slice(),profile:p,histogram:Array.from(new Uint32Array(e.memory.buffer,e.labHistogram(),9*23))};}};
+}
+if(typeof module!=='undefined')module.exports={createLab};
