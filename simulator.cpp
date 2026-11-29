@@ -55,6 +55,10 @@ static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayC
 static int rayStepsUsed=0,rayHitAxis=0;
 #define LAB_RAY_RESULT(s,a) do { if(rayCapture){rayStepsUsed=(s);rayHitAxis=(a);} } while(0)
 #define LAB_RAY_EVENT(...) labRayEvent(__VA_ARGS__)
+// Counters: 1/2/4/8 level visits, descents, material reads, completed exits, skip calls.
+static uint16_t rayCounters[8];
+#define LAB_COUNT(i) do {if(rayCapture) ++rayCounters[i];} while(0)
+#define LAB_CUBE_EXIT(s,x,y,z,a,b,c) do {if(rayCapture && (((x)&~((s)-1))!=((a)&~((s)-1)) || ((y)&~((s)-1))!=((b)&~((s)-1)) || ((z)&~((s)-1))!=((c)&~((s)-1)))) ++rayCounters[6];} while(0)
 #include "main/engine.h"
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
@@ -108,6 +112,7 @@ extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t 
 static int rayInfo[8];
 static bool diagnosticBatch=false;
 extern "C" int* labRayInfo(){return rayInfo;}
+extern "C" uint16_t* labRayCounters(){return rayCounters;}
 extern "C" LabRayEvent* labRayEvents(){return rayEvents;}
 extern "C" int labTraceRay(int px,int py){
  if(px<0||px>=SCREEN_W||py<0||py>=VIEW_H||!subchunk_pool)return 0;
@@ -121,7 +126,7 @@ extern "C" int labTraceRay(int px,int py){
  rayInfo[0]=ox;rayInfo[1]=oy;rayInfo[2]=oz;rayInfo[3]=dx;rayInfo[4]=dy;rayInfo[5]=dz;
  const int step=dy>=0?1:-1;const unsigned ad=dy>=0?dy:-dy;
  const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
- rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
+ memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
  #define TRACE(H) (cfg.fog_enabled?traceRaySpecialized<H,true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<H,false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr))
  rayInfo[6]=cfg.world_h==16?TRACE(16):cfg.world_h==24?TRACE(24):TRACE(32);
  #undef TRACE
@@ -164,7 +169,14 @@ extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash(
 
 // Browser-only diagnostic output, independent of the selected gameplay renderer.
 extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][tex_atlas[id][i]]:0;}
-static uint16_t diagnosticPixels[128*112];
+static uint16_t diagnosticPixels[128*112], metricPixels[128*112];
+static uint32_t metricSummary[4], metricHistogram[32];
+extern "C" uint16_t* labMetricPixels(){return metricPixels;}
+extern "C" uint32_t* labMetricSummary(){return metricSummary;}
+extern "C" uint32_t* labMetricHistogram(){return metricHistogram;}
+static int metricValue(int mode){const auto &s=rayCounters;switch(mode){
+case 8:return rayStepsUsed;case 9:return s[1]+s[2]+s[3];case 10:return s[3];case 11:return s[2];case 12:return s[1];case 13:return s[0];case 14:return s[5];case 15:return s[6];case 16:return s[0]+2*s[1]+3*s[2]+4*s[3]+2*s[4]+2*s[5]+s[6];case 17:return s[4];case 18:return s[0]+s[1]+s[2]+s[3];case 19:return s[7];default:return 0;}}
+
 static const uint8_t diagnosticColors[14][3]={{0,0,0},{55,60,70},{145,150,160},{132,81,40},{55,190,65},{238,205,80},{20,150,235},{105,60,25},{20,110,45},{100,105,120},{205,140,65},{215,220,230},{255,255,255},{155,220,250}};
 static uint16_t heatColor(float u){
  if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}return rgb565(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));
@@ -194,7 +206,7 @@ extern "C" uint16_t* labDiagnostic(int mode){
  const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;memset(diagnosticCache,0,sizeof(diagnosticCache));
  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
   labTraceRay(x,y);uint16_t color=palette_lut[0][rayInfo[4]>7500?24:25];
-  if(mode==8)color=heatColor(float(rayStepsUsed)/cfg.max_ray_steps);
+  if(mode>=8&&mode<=19)metricPixels[y*SCREEN_W+x]=metricValue(mode);
   else if(mode==1||mode==2||mode==7){
    if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];
     if(mode==2||mode==7)color=diagnosticShade(e.value,rayHitAxis,rayInfo[4],e.t,mode==7);
@@ -204,5 +216,10 @@ extern "C" uint16_t* labDiagnostic(int mode){
   if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffff;
   diagnosticPixels[y*SCREEN_W+x]=color;
  }
+ if(mode>=8&&mode<=19){uint32_t lo=65535,hi=0,sum=0;memset(metricHistogram,0,sizeof(metricHistogram));
+  for(auto v:metricPixels){if(v<lo)lo=v;if(v>hi)hi=v;sum+=v;}
+  uint32_t cap=mode==8?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;
+  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){int i=y*SCREEN_W+x;uint32_t v=metricPixels[i];unsigned bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffff;}
+ }else{memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));}
  diagnosticBatch=false; return diagnosticPixels;
 }

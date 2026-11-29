@@ -1,0 +1,7 @@
+# V59p — hierarchy-aware diagnostics
+
+Extract this patch over the existing V59p project. Includes the featured default scene, scene sharing, world-generation panel, touch controls, and prior diagnostic modes. No firmware flash required.
+
+New WASM-only counters: level visits at 8³ (one per top-level occupancy query, including empty/missing subchunks), 4³, 2³, 1³ (actual summary tests reached), descents (each lower level visited), material reads (actual packed voxel read), completed cube exits (aligned cube changed), and empty cube skip calls (including budget-truncated skips). A leaf visit is an occupancy test, not necessarily an individual DDA boundary crossing. Original ray steps retain the engine's boundary-event budget, including analytically skipped events. Weighted cost is 1*L1+2*L2+3*L4+4*L8+2*descents+2*materialReads+completedExits; heuristic, not timing. Counters compile out on firmware. The diagnostic outputs use the HDDA reference, independent of the gameplay renderer. New heatmaps normalize to the current frame maximum, with legend, min/max/mean and 32-bin histogram; original ray-step view retains its configured-budget scale. Crosshair is excluded from metric statistics. Selected ray details show the raw counters.
+
+Tests: `sh build.sh`, `node test_diagnostics.js`, `node test_hierarchy.js`. The latter validates 14,336 HDDA pixel colors and 172,032 metric values, summary arithmetic, histogram totals, and event relationships in Riverlands. Browser UI and physical ESP build not tested. No chunk-residency changes.

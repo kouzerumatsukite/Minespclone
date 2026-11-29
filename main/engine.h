@@ -1138,10 +1138,19 @@ static bool shiftWorldRing(int dcx, int dcz) {
 // the 3-way X/Y/Z comparison on every step) while sampling the active sub-chunk directly.
 // Return the largest proven-empty aligned XYZ cube containing this voxel.
 // The existing vertical summaries encode exact occupancy at each Y level.
+#ifndef LAB_COUNT
+#define LAB_COUNT(i) ((void)0)
+#endif
+#ifndef LAB_CUBE_EXIT
+#define LAB_CUBE_EXIT(...) ((void)0)
+#endif
 static inline int hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
   if (!sc.y_summary) return 8;
+  LAB_COUNT(2); LAB_COUNT(4);
   if (!(sc.y4[((z >> 2) << 1) | (x >> 2)] & (0x0FU << (y & 4)))) return 4;
+  LAB_COUNT(1); LAB_COUNT(4);
   if (!(sc.y2[((z >> 1) << 2) | (x >> 1)] & (0x03U << (y & 6)))) return 2;
+  LAB_COUNT(0); LAB_COUNT(4);
   if (!(sc.vertical_mask[(z << 3) | x] & (1U << y))) return 1;
   return 0;
 }
@@ -1271,6 +1280,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       const ChunkColumn &col = getRingColumn(cx, cz);
 
       if (use_hdda) {
+        LAB_COUNT(3);
         const int size = ((col.nonempty_mask >> sy) & 1U)
             ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]], vx & 7, ly, vz & 7) : 8;
         PROF(if(!out_hit) {++prof.visits; ++prof.size[size];});
@@ -1278,6 +1288,9 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         LAB_RAY_EVENT(1, vx, vy, vz, dist_fp, size);
         if (size) {
           const int before = steps_used;
+#ifdef ENGINE_BROWSER_LIMITS
+          const int oldX=vx,oldY=vy,oldZ=vz;
+#endif
           hddaSkipCube(size, vx, vy, vz, sideDistX, sideDistY, sideDistZ,
                        deltaDistX, deltaDistY, deltaDistZ, stepX, stepY, stepZ,
                        steps_used, max_steps, hit_axis, dist_fp);
@@ -1286,6 +1299,8 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
             if (size > 1) ++sweep_stats.chunk_rejects;
             sweep_stats.skipped_cells += steps_used - before;
           }
+          LAB_COUNT(7);
+          LAB_CUBE_EXIT(size,oldX,oldY,oldZ,vx,vy,vz);
           LAB_RAY_EVENT(2, vx, vy, vz, dist_fp, size);
           goto next_hdda_region;
         }
@@ -1309,6 +1324,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       }
 
       const SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
+      LAB_COUNT(5);
       const uint8_t block = subchunkGetVoxel(sc, vx & 7, ly, vz & 7);
 
       if (block != BLOCK_AIR) {
