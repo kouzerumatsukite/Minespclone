@@ -73,6 +73,8 @@ static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static uint8_t plane_width = 32;
+static bool plane_jump = true;
+static volatile int8_t requested_plane_jump = -1;
 static uint8_t saved_plane_width = 32;
 static volatile uint8_t requested_plane_width = 0;
 static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32; }
@@ -80,7 +82,7 @@ static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32;
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-struct BenchRequest { unsigned id, mode, width, ms; };
+struct BenchRequest { unsigned id, mode, width, ms, jump; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -188,11 +190,12 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button onclick="sendCmd('R:1')">5 V-Sweep</button>
   <button onclick="sendCmd('R:2')">B Plane Sweep</button>
   <label>Packet <select id="planeWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option></select></label>
+  <button onclick="sendCmd('Q:0')">Plane jump OFF</button> <button onclick="sendCmd('Q:1')">Plane jump ON</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V34 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V36 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -233,15 +236,15 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,width=32,checked=true) {
-  const i=presets.length; presets.push({name, args:[mode,width]});
+function addPreset(name,mode,width=32,checked=true,jump=0) {
+  const i=presets.length; presets.push({name, args:[mode,width],jump});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
 addPreset('HDDA',0);
 addPreset('V-Sweep hierarchy',1);
-for(const w of [4,8,16,32]) addPreset('Plane '+w+' hierarchy + cache 8',2,w);
+for(const w of [4,8,16,32]) { addPreset('Plane '+w+' baseline',2,w); addPreset('Plane '+w+' jump',2,w,true,1); }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
@@ -251,7 +254,7 @@ function nextBench(){
   if(!benchQueue.length){benchRunning=false;sendCmd('J:stop');benchStatus.textContent='Done';return;}
   benchCurrent=benchQueue.shift(); const id=++benchSeq;
   benchStatus.textContent='Running '+benchCurrent.name;
-  sendCmd('J:'+ [id,...benchCurrent.args,benchMs].join(','));
+  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump].join(','));
   benchTimer=setTimeout(()=>{log.value+=benchCurrent.name+' | timeout\n';stopBench();},benchMs+15000);
 }
 function runBench(){
@@ -1839,6 +1842,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
+template<bool Jump>
 static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
@@ -1847,7 +1851,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t tm,tn,ty,dm,dn,t;
     int16_t n,y;
     int8_t sn;
-    uint8_t axis,steps;
+    uint8_t axis,steps,resume;
   };
   static_assert(sizeof(PlaneLane)==32, "unexpected lane layout");
   static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
@@ -1891,6 +1895,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         a.ty=firstY;
         a.n=(xmajor?oz:ox)>>FP_SHIFT; a.y=oy>>FP_SHIFT;
         a.sn=minor<0?-1:1; a.t=0; a.axis=0; a.steps=0;
+        a.resume=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
         strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
       }
       for(unsigned g=0;g<4;++g) {
@@ -1906,10 +1911,16 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         // Major/minor orientation is group-local; reset before any group reuse.
         memset(cache,0xff,sizeof(cache));
         while(pending && (unsigned)m<boundM) {
+          int nextM=sm>0?(int)boundM:-1;
           uint32_t todo=pending;
           while(todo) {
             const int i=__builtin_ctz(todo); todo&=todo-1;
             PlaneLane &a=lanes[i];
+            if(Jump && a.resume!=m) {
+              if(sm>0 ? a.resume<nextM : a.resume>nextM) nextM=a.resume;
+              continue;
+            }
+            int laneM=m;
             while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)a.y<(unsigned)active_world_h) {
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
@@ -1946,18 +1957,51 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
                 pending&=~(1U<<i); break;
               }
+              // A proven-empty aligned cube permits a per-lane jump.
+              // Preserve the exact event order, saturation and step budget;
+              // no occupancy/cache accesses inside this bounded event loop.
+              if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
+                 (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
+                const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
+                do {
+                  if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
+                    a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1;
+                  } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
+                    a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0;
+                  } else if(a.tm!=inf) {
+                    a.t=a.tm; a.tm=advance(a.tm,a.dm); laneM+=sm; a.axis=xm?0:2;
+                  } else {pending&=~(1U<<i); break;}
+                  ++a.steps;
+                } while(a.steps<budget && (unsigned)laneM<boundM &&
+                        (unsigned)a.n<boundN && (unsigned)a.y<(unsigned)active_world_h &&
+                        (laneM&~(emptySize-1))==em && (a.n&~(emptySize-1))==en &&
+                        (a.y&~(emptySize-1))==emptyY);
+                if(!(pending&(1U<<i)) || a.steps>=budget || (unsigned)laneM>=boundM ||
+                   (unsigned)a.n>=boundN || (unsigned)a.y>=(unsigned)active_world_h) {
+                  pending&=~(1U<<i); break;
+                }
+                if(laneM!=m) break; // sleep until the cube's exit plane
+                continue; // minor-axis exit within this same plane
+              }
               // Tie order: Y, Z, X, matching original traversal.
               if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
                 a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps;
               } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
                 a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0; ++a.steps;
               } else if(a.tm!=inf) {
-                a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; break;
+                a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; if(Jump) laneM+=sm; break;
               } else {pending&=~(1U<<i);break;}
             }
             if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)a.y>=(unsigned)active_world_h) pending&=~(1U<<i);
+            if(Jump && (pending&(1U<<i))) {
+              if((unsigned)laneM>=boundM) pending&=~(1U<<i);
+              else {
+                a.resume=(uint8_t)laneM;
+                if(sm>0 ? laneM<nextM : laneM>nextM) nextM=laneM;
+              }
+            }
           }
-          m+=sm;
+          if(Jump) m=nextM; else m+=sm;
         }
       }
     }
@@ -2168,11 +2212,13 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       } else if (msg[0]=='W' && msg[1]==':') {
         unsigned w=0; char extra;
         if(sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_plane_width=w;
+      } else if (msg[0]=='Q' && msg[1]==':' && (msg[2]=='0'||msg[2]=='1') && !msg[3]) {
+        requested_plane_jump=msg[2]-'0';
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
-        BenchRequest r;
-        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        BenchRequest r={};
+        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump)>=4 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -2903,7 +2949,8 @@ static void renderLcdWorld(float fps) {
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
   if (renderer_mode == 2) {
-    renderPlaneSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+    if(plane_jump) renderPlaneSweep<true>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+    else renderPlaneSweep<false>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
   } else if (vertical_sweep) {
     renderVerticalSweep(eyeX, eyeY, eyeZ, cy, sy, player.pitch, fov_scale, aspect);
   } else if (cfg.world_h == 16) {
@@ -3066,6 +3113,10 @@ void loop() {
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
     }
   }
+  if(requested_plane_jump>=0) {
+    const int q=requested_plane_jump; requested_plane_jump=-1;
+    if(!bench_hold) {plane_jump=q!=0; frame_clock_valid=false; smooth_frame_us=0;}
+  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -3080,7 +3131,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width;
+      plane_width=r.width; plane_jump=r.jump!=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
