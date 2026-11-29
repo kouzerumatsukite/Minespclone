@@ -61,6 +61,8 @@ struct EngineConfig {
 };
 
 static EngineConfig cfg;
+// Stored separately in existing EEPROM spare bytes, preserving old config layout.
+static bool vertical_sweep = false;
 static AppState app_state = STATE_SPLASH;
 static int8_t   menu_cursor = 0;
 static bool     menu_dirty = true;
@@ -389,7 +391,7 @@ enum BlockID : uint8_t {
 
 struct __attribute__((aligned(4))) SubChunk {
   uint8_t voxels[256];
-  uint8_t l1[64];
+  uint8_t vertical_mask[64]; // [z * 8 + x], bit y = occupied
   uint8_t l2[8];
   uint8_t l3;
   uint8_t _pad[3];
@@ -554,7 +556,7 @@ static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int l
 }
 
 static void subchunkRebuildPyramid(SubChunk *sc) {
-  memset(sc->l1, 0, sizeof(sc->l1));
+  memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
   memset(sc->l2, 0, sizeof(sc->l2));
   sc->l3 = 0;
 
@@ -562,7 +564,7 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
     for (int lz = 0; lz < 8; lz++) {
       for (int lx = 0; lx < 8; lx++) {
         if (subchunkGetVoxel(sc, lx, ly, lz) != BLOCK_AIR) {
-          sc->l1[((ly >> 1) << 4) | ((lz >> 1) << 2) | (lx >> 1)] = 1;
+          sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
           sc->l2[((ly >> 2) << 2) | ((lz >> 2) << 1) | (lx >> 2)] = 1;
           sc->l3 = 1;
         }
@@ -1377,6 +1379,180 @@ static void IRAM_ATTR renderStripsSpecialized(
   lcd.endWrite();
 }
 
+
+// ============================================================================
+// Experimental vertical sweep. One XZ DDA per screen column, with a sheared
+// (horizon-shifted) projection. Each occupied voxel projects to a row interval.
+// Process rising rays bottom-to-top in world Y, falling rays top-to-bottom.
+// Within one XZ slab this is front-to-back, so no depth buffer is required.
+// ============================================================================
+static float sweep_slope[VIEW_H];
+static float sweep_inv_slope[VIEW_H];
+
+static inline uint32_t sweepOccupancy(const ChunkColumn &col, int lx, int lz) {
+  uint32_t mask = 0;
+  uint32_t resident = col.nonempty_mask;
+  while (resident) {
+    const int sy = __builtin_ctz(resident);
+    resident &= resident - 1;
+    const SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
+    mask |= (uint32_t)sc->vertical_mask[(lz << 3) | lx] << (sy * 8);
+  }
+  return mask;
+}
+
+static inline uint16_t sweepShade(uint8_t block, int axis, float slope,
+                                  float t, float u, float v, bool fog) {
+  const int tu = ((int32_t)floorf(u * 16.0f)) & 15;
+  const int tv = 15 - (((int32_t)floorf(v * 16.0f)) & 15);
+  const bool top = axis == 1 && slope < 0;
+  const uint8_t pal = (top ? top_atlas : tex_atlas)[block][(tv << 4) | tu];
+  int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
+  if (fog) {
+    if (t >= 21.0f && shade < 3) ++shade;
+    if (t >= 29.0f && shade < 3) ++shade;
+  }
+  return palette_lut[shade][pal];
+}
+
+// Draw one occupied voxel into its projected row interval. The two passes
+// separate positive/zero slopes from negative slopes, giving correct Y order.
+static void sweepVoxel(const SubChunk *sc, int vx, int vy, int vz,
+                       float ox, float oy, float oz, float dx, float dz,
+                       float enter, float exit, int entry_axis, int xz_steps,
+                       float slope0, float slope_step, bool rising,
+                       uint32_t *pending, int &remaining, uint16_t *dst,
+                       int max_steps, bool fog) {
+  if (xz_steps + abs(vy - (int)floorf(oy)) >= max_steps) return;
+  // Conservative projected interval. At t=0 use the full screen interval;
+  // the exact slab intersection below rejects rows that cannot hit.
+  int first = 0, last = VIEW_H - 1;
+  if (enter > 0.000001f) {
+    const float lo = vy - oy, hi = vy + 1.0f - oy;
+    const float inv_a = 1.0f / enter, inv_b = 1.0f / exit;
+    const float min_s = fminf(lo * inv_a, lo * inv_b);
+    const float max_s = fmaxf(hi * inv_a, hi * inv_b);
+    const float a = (slope0 - max_s) / slope_step;
+    const float b = (slope0 - min_s) / slope_step;
+    if (b < -1.0f || a > VIEW_H) return;
+    first = (int)fmaxf(0.0f, floorf(a) - 1.0f);
+    last = (int)fminf(VIEW_H - 1.0f, ceilf(b) + 1.0f);
+  }
+  if (first > last) return;
+  const uint8_t block = subchunkGetVoxel(sc, vx & 7, vy & 7, vz & 7);
+  for (int word = first >> 5; word <= (last >> 5); ++word) {
+    uint32_t candidates = pending[word];
+    if (word == (first >> 5)) candidates &= ~0U << (first & 31);
+    if (word == (last >> 5)) candidates &= ~0U >> (31 - (last & 31));
+    while (candidates) {
+      const int bit = __builtin_ctz(candidates);
+      const uint32_t flag = 1U << bit;
+      candidates &= candidates - 1;
+      const int py = word * 32 + bit;
+      const float slope = sweep_slope[py];
+      if ((slope >= 0.0f) != rising) continue;
+      const float y_at_entry = oy + slope * enter;
+      float t = enter;
+      int axis = entry_axis;
+      if (y_at_entry < vy || y_at_entry >= vy + 1.0f) {
+        if (slope == 0.0f) continue;
+        const float boundary = rising ? (float)vy : vy + 1.0f;
+        t = (boundary - oy) * sweep_inv_slope[py];
+        if (t < enter || t >= exit) continue;
+        axis = 1;
+      } else if (slope < 0.0f && y_at_entry == vy && enter > 0.0f) {
+        // Lower boundary belongs to the voxel being entered downwards.
+        continue;
+      }
+      if (t >= exit) continue;
+      const float wx = ox + dx * t, wz = oz + dz * t;
+      const float wy = oy + slope * t;
+      dst[py] = sweepShade(block, axis, slope, t,
+                           axis == 0 ? wz : wx, axis == 1 ? wz : wy, fog);
+      pending[word] &= ~flag;
+      --remaining;
+    }
+  }
+}
+
+static void sweepColumn(float ox, float oy, float oz, float dx, float dz,
+                        float slope0, float slope_step, uint16_t *dst,
+                        int max_steps, bool fog) {
+  uint32_t pending[(VIEW_H + 31) / 32] = {};
+  int remaining = VIEW_H;
+  for (int py = 0; py < VIEW_H; ++py) {
+    pending[py >> 5] |= 1U << (py & 31);
+    dst[py] = sweep_slope[py] > (7500.0f / 65536.0f)
+                ? palette_lut[0][24] : palette_lut[0][25];
+  }
+  int vx = (int)floorf(ox), vz = (int)floorf(oz);
+  if (oy < 0 || oy >= active_world_h) return; // same starting bounds as classic
+  const int sx = dx >= 0 ? 1 : -1, sz = dz >= 0 ? 1 : -1;
+  const float ddx = dx == 0 ? 1e30f : fabsf(1.0f / dx);
+  const float ddz = dz == 0 ? 1e30f : fabsf(1.0f / dz);
+  float tx = dx == 0 ? 1e30f : (sx > 0 ? vx + 1 - ox : ox - vx) * ddx;
+  float tz = dz == 0 ? 1e30f : (sz > 0 ? vz + 1 - oz : oz - vz) * ddz;
+  float enter = 0.0f;
+  int axis = 0;
+  for (int steps = 0; steps < max_steps && remaining &&
+       (unsigned)vx < (unsigned)active_world_w &&
+       (unsigned)vz < (unsigned)active_world_d; ++steps) {
+    const float exit = fminf(tx, tz);
+    if (exit > enter) {
+      const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
+      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
+      if (occ) {
+        // No rising ray can hit below eye cell; no falling ray above it.
+        const int ey = (int)floorf(oy);
+        uint32_t up = occ & (~0U << ey);
+        uint32_t down = occ & (~0U >> (31 - ey));
+        while (up && remaining) {
+          const int y = __builtin_ctz(up); up &= up - 1;
+          sweepVoxel(&subchunk_pool[col.slot_idx[y >> 3]], vx, y, vz,
+                     ox, oy, oz, dx, dz, enter, exit, axis, steps,
+                     slope0, slope_step, true, pending, remaining, dst, max_steps, fog);
+        }
+        while (down && remaining) {
+          const int y = 31 - __builtin_clz(down); down &= ~(1U << y);
+          sweepVoxel(&subchunk_pool[col.slot_idx[y >> 3]], vx, y, vz,
+                     ox, oy, oz, dx, dz, enter, exit, axis, steps,
+                     slope0, slope_step, false, pending, remaining, dst, max_steps, fog);
+        }
+      }
+    }
+    enter = exit;
+    if (tx < tz) { tx += ddx; vx += sx; axis = 0; }
+    else         { tz += ddz; vz += sz; axis = 2; }
+  }
+}
+
+static void renderVerticalSweep(float ox, float oy, float oz, float cy, float sy,
+                                float pitch, float fov, float aspect) {
+  static_assert(VIEW_H <= SCREEN_W * STRIP_LINES, "Column must fit strip buffer");
+  const float slope_step = 2.0f * fov / VIEW_H;
+  const float slope0 = tanf(pitch) + (VIEW_H / 2) * slope_step;
+  for (int y = 0; y < VIEW_H; ++y) {
+    sweep_slope[y] = slope0 - y * slope_step;
+    sweep_inv_slope[y] = sweep_slope[y] == 0 ? 0 : 1.0f / sweep_slope[y];
+  }
+  const int step = cfg.interlaced_lcd ? 2 : 1;
+  const int start = cfg.interlaced_lcd ? (lcd_interlace_phase & 1) : 0;
+  lcd.startWrite();
+  for (int x = start; x < SCREEN_W; x += step) {
+    const float u = (x - SCREEN_W / 2) * (2.0f * fov * aspect / SCREEN_W);
+    sweepColumn(ox, oy, oz, cy - sy * u, sy + cy * u, slope0, slope_step,
+                strip_buf, cfg.max_ray_steps, cfg.fog_enabled);
+    if (cfg.show_crosshair) {
+      if (x == SCREEN_W / 2) {
+        for (int y = VIEW_H / 2 - 2; y <= VIEW_H / 2 + 2; ++y) strip_buf[y] = 0xFFFF;
+      } else if (abs(x - SCREEN_W / 2) <= 3) strip_buf[VIEW_H / 2] = 0xFFFF;
+    }
+    lcd.pushImage(x, 0, 1, VIEW_H, strip_buf);
+    if (((x - start) & 7) == 0) yield();
+  }
+  lcd.endWrite();
+}
+
 static const char* getBlockName(uint8_t id) {
   switch (id) {
     case BLOCK_BEDROCK:     return "BEDROCK";
@@ -1429,12 +1605,15 @@ static void setDefaultConfig() {
 static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
+  vertical_sweep = (EEPROM.read(sizeof(EngineConfig)) == 0xA7);
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
       cfg.cols_xz < 4 || cfg.cols_xz > 6 ||
       cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_POOL_SLOTS) {
     setDefaultConfig();
+    vertical_sweep = false;
+    EEPROM.write(sizeof(EngineConfig), 0);
     EEPROM.put(0, cfg);
     EEPROM.commit();
   }
@@ -1442,6 +1621,7 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
+  EEPROM.write(sizeof(EngineConfig), vertical_sweep ? 0xA7 : 0);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }
@@ -1748,7 +1928,8 @@ static void renderMenuScreen() {
     drawMenuItem(2, 46, "Distance Fog", cfg.fog_enabled ? "ON" : "OFF");
     drawMenuItem(3, 59, "Crosshair", cfg.show_crosshair ? "ON" : "OFF");
     drawMenuItem(4, 72, "LCD Interlace", cfg.interlaced_lcd ? "ON(2x)" : "OFF");
-    drawMenuItem(5, 85, "< Back to Main");
+    drawMenuItem(5, 85, "Renderer", vertical_sweep ? "Sweep" : "DDA");
+    drawMenuItem(6, 98, "< Back to Main");
 
     lcd.setTextColor(TFT_LIGHTGREY, rgb565(10, 15, 28));
     lcd.setCursor(6, 112);
@@ -1781,7 +1962,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (app_state == STATE_MENU_PLAY)      max_items = 5;
   if (app_state == STATE_MENU_NEW_WORLD) max_items = 7;
   if (app_state == STATE_MENU_ENGINE)    max_items = 2;
-  if (app_state == STATE_MENU_RENDER)    max_items = 6;
+  if (app_state == STATE_MENU_RENDER)    max_items = 7;
   if (app_state == STATE_MENU_WIFI)      max_items = 3;
 
   if (nav_dir != 0) {
@@ -1890,7 +2071,9 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 5 && select_pressed) {
+    } else if (menu_cursor == 5) {
+      vertical_sweep = !vertical_sweep; saveConfig(); menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 6 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
     }
   }
@@ -2129,6 +2312,11 @@ static void updatePlayer(float dt) {
   int32_t fwdX = (int32_t)(cosf(player.pitch) * cosf(player.yaw) * 65536.0f);
   int32_t fwdY = (int32_t)(sinf(player.pitch) * 65536.0f);
   int32_t fwdZ = (int32_t)(cosf(player.pitch) * sinf(player.yaw) * 65536.0f);
+  if (vertical_sweep) {
+    fwdX = (int32_t)(cosf(player.yaw) * 65536.0f);
+    fwdY = (int32_t)(tanf(player.pitch) * 65536.0f);
+    fwdZ = (int32_t)(sinf(player.yaw) * 65536.0f);
+  }
   traceCrosshairRay(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ, &player.target);
 
   if (mine_req && player.target.hit && player.target.block_id != BLOCK_BEDROCK) {
@@ -2226,7 +2414,10 @@ static void renderLcdWorld(float fps) {
   const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
-  if (cfg.world_h == 16) {
+  if (vertical_sweep) {
+    renderVerticalSweep(eyeX / (float)FP_ONE, eyeY / (float)FP_ONE,
+                        eyeZ / (float)FP_ONE, cy, sy, player.pitch, fov_scale, aspect);
+  } else if (cfg.world_h == 16) {
     if (cfg.fog_enabled) {
       renderStripsSpecialized<16, true>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
           rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
