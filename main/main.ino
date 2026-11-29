@@ -1487,6 +1487,21 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         if (!remaining) break;
       }
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
+      // Empty chunk columns cannot hit any pending ray. Advance through the
+      // remainder of this 8x8 chunk with only the cheap XZ DDA recurrence.
+      // Preserve the original step budget and tie ordering exactly.
+      if (!col.nonempty_mask) {
+        const int cx = vx >> 3, cz = vz >> 3;
+        do {
+          enter = tx < tz ? tx : tz;
+          if (tx < tz) { tx = tx > 0x3fffffff-ddx ? 0x3fffffff : tx+ddx; vx += sx; axis=0; }
+          else         { tz = tz > 0x3fffffff-ddz ? 0x3fffffff : tz+ddz; vz += sz; axis=2; }
+          if ((vx >> 3) != cx || (vz >> 3) != cz || steps+1 >= max_steps ||
+              (unsigned)vx >= (unsigned)active_world_w || (unsigned)vz >= (unsigned)active_world_d) break;
+          ++steps;
+        } while (true);
+        continue;
+      }
       const int budget = max_steps - steps - 1;
       const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) & sweepRange(ey-budget, ey+budget);
       if (occ) {
@@ -1500,8 +1515,17 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         for (int word = first >> 5; word <= (last >> 5); ++word) {
           uint32_t candidates = pending[word];
           if (!candidates) continue;
-          int prev = word*32;
+          // All ray endpoints in this word lie between its extreme slopes.
+          // Reject the entire packet if its conservative Y envelope is empty.
+          const int lo_py = word*32 + __builtin_ctz(candidates);
+          const int hi_py = word*32 + 31 - __builtin_clz(candidates);
+          int prev = lo_py;
           int64_t ya = baseA - stepA*prev, yb = baseB - stepB*prev;
+          const int64_t endA = ya - stepA*(hi_py-lo_py);
+          const int64_t endB = yb - stepB*(hi_py-lo_py);
+          const int lowY = (int)(((endA < endB ? endA : endB)-1) >> 36);
+          const int highY = (int)((ya > yb ? ya : yb) >> 36);
+          if (!(occ & sweepRange(lowY, highY))) continue;
           while (candidates) {
             const int bit = __builtin_ctz(candidates);
             candidates &= candidates-1;
@@ -2370,7 +2394,7 @@ static void renderServerStatsDisplay(float fps) {
   lcd.setTextSize(1);
   lcd.setTextColor(TFT_CYAN, rgb565(20, 45, 70));
   lcd.setCursor(6, 4);
-  lcd.printf("SRV MODE  %2.0fFPS", fps);
+  lcd.printf("SRV MODE  %.1fFPS", fps);
 
   lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
   lcd.setCursor(6, 22);
@@ -2477,7 +2501,7 @@ static void renderLcdWorld(float fps) {
 
   lcd.setTextColor(TFT_GREENYELLOW, TFT_BLACK);
   lcd.setCursor(2, VIEW_H + 1);
-  lcd.printf("%2.0fFPS %2d/%dSL %2dKB", fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024);
+  lcd.printf("%.1fFPS %2d/%dSL %2dKB", fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024);
 
   lcd.setCursor(2, VIEW_H + 9);
   if (ws_ctrl.client_count > 0) {
@@ -2561,7 +2585,9 @@ void setup() {
 
 void loop() {
   static uint32_t last_ms = millis();
-  static float smooth_fps = 20.0f;
+  static uint32_t last_frame_us = 0;
+  static float smooth_frame_us = 0.0f;
+  static bool frame_clock_valid = false;
 
   ws_server.cleanupClients();
   pollWifiStatusAsync();
@@ -2585,14 +2611,27 @@ void loop() {
   }
 
   if (app_state != STATE_PLAYING) {
+    frame_clock_valid = false;
+    smooth_frame_us = 0.0f;
     updateMenuInput();
     renderMenuScreen();
     yield();
     return;
   }
 
-  float inst_fps = 1.0f / dt;
-  smooth_fps = smooth_fps * 0.85f + inst_fps * 0.15f;
+  // Measure real frame-to-frame wall time independently of clamped physics dt.
+  const uint32_t frame_us = micros();
+  if (frame_clock_valid) {
+    const uint32_t elapsed_us = frame_us - last_frame_us;
+    if (elapsed_us) {
+      smooth_frame_us = smooth_frame_us > 0.0f
+          ? smooth_frame_us * 0.75f + elapsed_us * 0.25f
+          : (float)elapsed_us;
+    }
+  }
+  last_frame_us = frame_us;
+  frame_clock_valid = true;
+  const float smooth_fps = smooth_frame_us > 0.0f ? 1000000.0f / smooth_frame_us : 0.0f;
 
   updatePlayer(dt);
   renderFrame(smooth_fps);
