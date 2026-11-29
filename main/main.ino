@@ -17,6 +17,11 @@
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 
+// Forward declarations for Arduino-generated function prototypes.
+struct SubChunk;
+struct ChunkColumn;
+struct RayHit;
+
 // ============================================================================
 // 0. ENGINE CONFIGURATION (EEPROM-PERSISTED) & MENU STATE
 // ============================================================================
