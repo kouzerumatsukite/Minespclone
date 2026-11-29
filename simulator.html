@@ -532,6 +532,17 @@
   #blockPalette{display:flex;flex-wrap:wrap;gap:5px;width:100%;} #blockPalette button{width:38px;height:38px;padding:3px;} #blockPalette canvas{width:28px;height:28px;image-rendering:pixelated;} #blockPalette button[aria-pressed=true]{outline:2px solid var(--accent)}
   #heldBlock{color:var(--accent);font-size:13px}
   @media(max-width:960px){#playLayout.solo{grid-template-columns:minmax(0,1fr)}.metrics-grid{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+
+  /* Keep the heat scale adjacent to the viewport in both input layouts. */
+  .viewport-card > .card-header { order: 0; }
+  .viewport-card > #view { order: 1; }
+  .viewport-card > #metricLegend { order: 2; }
+  .viewport-card > #metricPanel { order: 3; }
+  .viewport-card > #heldBlock { order: 4; }
+  .viewport-card > #touchControls { order: 5; }
+  .viewport-card.touch-layout > #metricPanel { order: 1; }
+  .viewport-card.touch-layout > #metricLegend { order: 2; }
+  .viewport-card.touch-layout > #view { order: 3; }
 </style>
 </head>
 <body>
@@ -646,10 +657,21 @@
     <div class="panel viewport-card">
       <div class="card-header">
         <h2>Viewport (128 × 112 RGB565)</h2>
-        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="7">Shaded block ID</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+        <label class="field"><span class="lbl">Renderer</span>
+          <select id="mode">
+            <option value="0,4">HDDA</option>
+            <option value="1,4">Vertical Sweep</option>
+            <option value="2,4">Plane 4</option>
+            <option value="2,8">Plane 8</option>
+            <option value="2,16" selected>Plane 16</option>
+            <option value="2,32">Plane 32</option>
+          </select>
+        </label>
+        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
+<div id="metricPanel" hidden style="font-size:12px;color:var(--muted)"><div id="metricStats"></div><canvas id="metricHist" width="256" height="48" style="width:100%;height:48px"></canvas><div>Frame-relative scale except original ray steps. Weighted cost is an estimate, not CPU cycles.</div></div>
+      <div id="metricLegend" hidden style="font-size:12px;color:var(--muted)"><div style="height:8px;border-radius:4px;background:linear-gradient(to right,#1e46ff,#00dcff,#1edc46,#ffdc00,#ff2814)"></div><div style="display:flex;justify-content:space-between"><span>0</span><span id="metricScale"></span></div></div>
       <canvas id="view" width="128" height="112"></canvas>
-<div id="metricPanel" hidden style="font-size:12px;color:var(--muted)"><div style="height:8px;border-radius:4px;background:linear-gradient(to right,#1e46ff,#00dcff,#1edc46,#ffdc00,#ff2814)"></div><div style="display:flex;justify-content:space-between"><span>0</span><span id="metricScale"></span></div><div id="metricStats"></div><canvas id="metricHist" width="256" height="48" style="width:100%;height:48px"></canvas><div>Frame-relative scale except original ray steps. Weighted cost is an estimate, not CPU cycles.</div></div>
       <div id="heldBlock">Selected block: Cobblestone</div>
       <div id="touchControls" hidden>
         <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
@@ -700,20 +722,10 @@
     </div>
     <small id="limitPending" class="legend">Ray steps update instantly; pool and window resize automatically after a brief drag pause. Diagnostic output uses HDDA; ray steps count traversal budget events, not elapsed time.</small>
   </section>
-  <section class="panel" aria-label="Renderer and benchmark controls">
-    <div class="card-header"><h2>Renderer &amp; benchmark controls</h2></div>
+  <section class="panel" aria-label="Benchmark controls">
+    <div class="card-header"><h2>Benchmark controls</h2></div>
     <div class="toolbar-groups">
       <div class="control-group">
-        <label class="field"><span class="lbl">Renderer</span>
-          <select id="mode">
-            <option value="0,4">HDDA</option>
-            <option value="1,4">Vertical Sweep</option>
-            <option value="2,4">Plane 4</option>
-            <option value="2,8">Plane 8</option>
-            <option value="2,16" selected>Plane 16</option>
-            <option value="2,32">Plane 32</option>
-          </select>
-        </label>
         <label class="field"><span class="lbl">Full frames</span>
           <input id="pairs" type="number" min="1" max="100" value="5">
         </label>
@@ -1228,7 +1240,7 @@ function syncBlock(){if(!lab)return;const id=lab.block();$('heldBlock').textCont
 function touchPlaying(){return touchActive&&!selecting&&!paused&&!locked();}
 function resetJoy(){joyId=null;joyF=joyS=0;$('joyBase').style.left=$('joyBase').style.top='50%';$('stick').style.transform='translate(-50%,-50%)';}
 function resetTouch(){resetJoy();lookId=jumpId=null;jumpPending=false;}
-function revealTouch(e){if(e.pointerType==='touch'){touchActive=true;$('touchControls').hidden=false;syncControls();}}
+function revealTouch(e){if(e.pointerType==='touch'){touchActive=true;$('touchControls').hidden=false;$('view').parentElement.classList.add('touch-layout');syncControls();}}
 document.addEventListener('pointerdown',revealTouch,true);
 let joyX=0,joyY=0;
 function joystickMove(e){const radius=36;let x=(e.clientX-joyX)/radius,y=(e.clientY-joyY)/radius;const len=Math.max(1,Math.hypot(x,y));x/=len;y/=len;joyS=x;joyF=-y;$('stick').style.transform=`translate(calc(-50% + ${x*radius}px),calc(-50% + ${y*radius}px))`;}
@@ -1275,7 +1287,7 @@ function refreshLive() {
   const trace = $('showPlot').checked;
   const output=+$('outputMode').value;
   if(output){const t=performance.now(),pixels=lab.diagnostic(output);lastResult={pixels,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
-  $('metricPanel').hidden=output<8;
+  $('metricPanel').hidden=$('metricLegend').hidden=output<8;
   if(output>=8){const d=lab.metricFrame(),[lo,hi,sum,cap]=d.summary;$('metricScale').textContent=cap;$('metricStats').textContent=`Min ${lo} · Max ${hi} · Mean ${(sum/14336).toFixed(2)}`;const c=$('metricHist').getContext('2d'),mx=Math.max(1,...d.histogram);c.clearRect(0,0,256,48);c.fillStyle='#68b8b2';d.histogram.forEach((v,i)=>c.fillRect(i*8,48-48*v/mx,7,48*v/mx));}
   rayInspector.refresh(lastResult, trace);
   $('liveStatus').textContent = paused ? 'Paused' : 'Live';

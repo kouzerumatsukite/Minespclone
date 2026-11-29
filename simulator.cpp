@@ -53,6 +53,8 @@ static LabRayEvent rayEvents[1024];
 static int rayCount=0;static bool rayCapture=false;
 static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<1024)rayEvents[rayCount++]={k,x,y,z,t,v};}
 static int rayStepsUsed=0,rayHitAxis=0;
+static uint8_t rayTexture=0;
+#define LAB_RAY_TEXTURE(pal) do {if(rayCapture) rayTexture=(pal);} while(0)
 #define LAB_RAY_RESULT(s,a) do { if(rayCapture){rayStepsUsed=(s);rayHitAxis=(a);} } while(0)
 #define LAB_RAY_EVENT(...) labRayEvent(__VA_ARGS__)
 // Counters: 1/2/4/8 level visits, descents, material reads, completed exits, skip calls.
@@ -126,7 +128,7 @@ extern "C" int labTraceRay(int px,int py){
  rayInfo[0]=ox;rayInfo[1]=oy;rayInfo[2]=oz;rayInfo[3]=dx;rayInfo[4]=dy;rayInfo[5]=dz;
  const int step=dy>=0?1:-1;const unsigned ad=dy>=0?dy:-dy;
  const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
- memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
+ memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayTexture=0;rayCapture=true;
  #define TRACE(H) (cfg.fog_enabled?traceRaySpecialized<H,true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<H,false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr))
  rayInfo[6]=cfg.world_h==16?TRACE(16):cfg.world_h==24?TRACE(24):TRACE(32);
  #undef TRACE
@@ -183,8 +185,9 @@ static uint16_t heatColor(float u){
 }
 static uint16_t diagnosticShade(int block,int axis,int dirY,int t,bool shaded){
  const auto &c=diagnosticColors[block];int shade=axis==1?(dirY<0?0:3):axis==0?1:2;
- if(cfg.fog_enabled){if(t/FP_ONE>20&&shade<3)++shade;if(t/FP_ONE>28&&shade<3)++shade;}
- const int mul[4]={255,210,174,134};int m=shaded?mul[shade]:255;return rgb565(c[0]*m/255,c[1]*m/255,c[2]*m/255);
+ const int mul[4]={255,210,174,134};int m=shaded?mul[shade]:255;
+ const uint16_t color=rgb565(c[0]*m/255,c[1]*m/255,c[2]*m/255);
+ return cfg.fog_enabled?blendSkyFog(color,t,dirY):color;
 }
 // Cache a representative material for each aligned occupied cube in this frame.
 struct DiagnosticCube {int key;uint8_t block;};
@@ -209,7 +212,8 @@ extern "C" uint16_t* labDiagnostic(int mode){
   if(mode>=8&&mode<=19)metricPixels[y*SCREEN_W+x]=metricValue(mode);
   else if(mode==1||mode==2||mode==7){
    if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];
-    if(mode==2||mode==7)color=diagnosticShade(e.value,rayHitAxis,rayInfo[4],e.t,mode==7);
+    if(mode==7){color=palette_lut[0][rayTexture];if(cfg.fog_enabled)color=blendSkyFog(color,e.t,rayInfo[4]);}
+    else if(mode==2)color=diagnosticShade(e.value,rayHitAxis,rayInfo[4],e.t,false);
     else {float dx=rayInfo[3]/65536.f,dy=rayInfo[4]/65536.f,dz=rayInfo[5]/65536.f;float d=e.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);color=heatColor(d/cfg.max_ray_steps);}
    }else if(mode==1)color=rgb565(12,20,28);
   }else if(mode>=3&&mode<=6){const int s=1<<(mode-3);for(int i=0;i<rayCount;++i){const auto &e=rayEvents[i];const auto &o=rayEvents[0];if(s>1&&(e.x&~(s-1))==(o.x&~(s-1))&&(e.y&~(s-1))==(o.y&~(s-1))&&(e.z&~(s-1))==(o.z&~(s-1)))continue;if(e.kind==3||(e.kind==1&&e.value<s)){int b=s==1?e.value:representative(e.x,e.y,e.z,s);if(b){color=diagnosticShade(b,s==1?rayHitAxis:entryAxis(e,s),rayInfo[4],e.t,true);break;}}}}

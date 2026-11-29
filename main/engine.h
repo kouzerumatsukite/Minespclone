@@ -1224,6 +1224,32 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
 #ifndef LAB_RAY_EVENT
 #define LAB_RAY_EVENT(...) ((void)0)
 #endif
+// Distance fog: blend RGB565 channels toward the same sky color as a ray miss.
+// Scale the fog distance with the configured traversal budget. The budget
+// is a distance proxy, not a geometric clipping plane. Quantize into eight
+// blend levels using comparisons (no per-hit division).
+static inline uint16_t blendSkyFog(uint16_t color, int32_t t, int32_t slope) {
+  const int32_t end = cfg.max_ray_steps ? cfg.max_ray_steps : 1;
+  const int32_t start = end >> 2;
+  const int32_t d = t >> FP_SHIFT;
+  if (d <= start) return color;
+  const uint16_t sky = palette_lut[0][slope > 7500 ? 24 : 25];
+  if (d >= end) return sky;
+  const unsigned span = (unsigned)(end - start);
+  const unsigned progress = (unsigned)(d - start) << 3;
+  unsigned a = 0;
+  if (progress >= (span << 2)) a = 4;
+  if (progress >= span * (a + 2)) a += 2;
+  if (progress >= span * (a + 1)) ++a;
+  const unsigned b = 8 - a;
+  const unsigned r = (((color >> 11) * b + (sky >> 11) * a + 4) >> 3);
+  const unsigned g = ((((color >> 5) & 63) * b + ((sky >> 5) & 63) * a + 4) >> 3);
+  const unsigned bl = (((color & 31) * b + (sky & 31) * a + 4) >> 3);
+  return (uint16_t)((r << 11) | (g << 5) | bl);
+}
+#ifndef LAB_RAY_TEXTURE
+#define LAB_RAY_TEXTURE(...) ((void)0)
+#endif
 template <int WORLD_H_CONST, bool FOG_ENABLED>
 static uint16_t ENGINE_IRAM traceRaySpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
@@ -1364,13 +1390,9 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         }
 
         uint8_t shade = (hit_axis == 1) ? (stepY < 0 ? 0 : 3) : (hit_axis == 0 ? 1 : 2);
-        if (FOG_ENABLED) {
-          const int32_t dist_blocks = dist_fp >> FP_SHIFT;
-          if (dist_blocks > 20 && shade < 3) shade++;
-          if (dist_blocks > 28 && shade < 3) shade++;
-        }
-
-        return palette_lut[shade][pal_idx];
+        LAB_RAY_TEXTURE(pal_idx);
+        const uint16_t color = palette_lut[shade][pal_idx];
+        return FOG_ENABLED ? blendSkyFog(color, dist_fp, rdy) : color;
       }
 
       // Advance 1 step in 2D XZ until next crossing hits the Y-slab ceiling/floor
@@ -1486,7 +1508,7 @@ static void ENGINE_IRAM renderStripsSpecialized(
         for (int dx = -3; dx <= 3; dx++) {
           strip_buf[(SCREEN_W / 2) + dx] = 0xFFFF;
         }
-      } else if (strip_y >= (VIEW_H / 2 - 2) && strip_y <= (VIEW_H / 2 + 2)) {
+      } else if (strip_y >= (VIEW_H / 2 - 3) && strip_y <= (VIEW_H / 2 + 3)) {
         strip_buf[SCREEN_W / 2] = 0xFFFF;
       }
     }
@@ -1599,11 +1621,8 @@ static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
   const bool top = axis == 1 && slope < 0;
   const uint8_t pal = (top ? top_atlas : tex_atlas)[block][(tv << 4) | tu];
   int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
-  if (fog) {
-    if (t >= 21 * FP_ONE && shade < 3) ++shade;
-    if (t >= 29 * FP_ONE && shade < 3) ++shade;
-  }
-  return palette_lut[shade][pal];
+  const uint16_t color = palette_lut[shade][pal];
+  return fog ? blendSkyFog(color, t, slope) : color;
 }
 
 // Saturating advance of a boundary event sequence. No signed overflow.
@@ -1824,7 +1843,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
     sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
     if (cfg.show_crosshair) {
       if (x == SCREEN_W/2) {
-        for (int y=VIEW_H/2-2; y<=VIEW_H/2+2; ++y) strip_buf[y]=0xFFFF;
+        for (int y=VIEW_H/2-3; y<=VIEW_H/2+3; ++y) strip_buf[y]=0xFFFF;
       } else if (abs(x-SCREEN_W/2)<=3) strip_buf[VIEW_H/2]=0xFFFF;
     }
     platformPixels(x,0,1,VIEW_H,strip_buf);
@@ -2109,7 +2128,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     }
     if(cfg.show_crosshair) {
       if(py==VIEW_H/2) for(int x=-3;x<=3;++x) strip_buf[SCREEN_W/2+x]=0xffff;
-      else if(abs(py-VIEW_H/2)<=2) strip_buf[SCREEN_W/2]=0xffff;
+      else if(abs(py-VIEW_H/2)<=3) strip_buf[SCREEN_W/2]=0xffff;
     }
 #if TRAVERSAL_PROFILE
     const uint32_t lcdStart=platformMicros();
