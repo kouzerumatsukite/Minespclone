@@ -1450,11 +1450,42 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   int32_t enter = 0;
   int axis = 0;
   const int64_t eye36 = (int64_t)oy * 65536;
+  const int64_t ceiling36 = (int64_t)active_world_h << 36;
+  int first = 0, last = VIEW_H - 1;
   for (int steps = 0; steps < max_steps && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d; ++steps) {
     const int32_t exit = tx < tz ? tx : tz;
     if (exit > enter) {
+      // Slopes decrease monotonically down the screen. Retire only rays
+      // already outside the finite world at the ENTRY of this slab, so
+      // intersections in the preceding slab cannot be lost.
+      // The eye starts inside the world; an escaped ray cannot re-enter.
+      if (enter > 0) {
+        while (first <= last) {
+          const uint32_t bit = 1U << (first & 31);
+          uint32_t &word = pending[first >> 5];
+          if (word & bit) {
+            const int32_t slope = sweep_slope[first];
+            if (slope <= 0 || eye36 + (int64_t)slope * enter < ceiling36) break;
+            word &= ~bit;
+            --remaining;
+          }
+          ++first;
+        }
+        while (last >= first) {
+          const uint32_t bit = 1U << (last & 31);
+          uint32_t &word = pending[last >> 5];
+          if (word & bit) {
+            const int32_t slope = sweep_slope[last];
+            if (slope >= 0 || eye36 + (int64_t)slope * enter > 0) break;
+            word &= ~bit;
+            --remaining;
+          }
+          --last;
+        }
+        if (!remaining) break;
+      }
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
       const int budget = max_steps - steps - 1;
       const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) & sweepRange(ey-budget, ey+budget);
@@ -1466,7 +1497,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         const int64_t stepB = (int64_t)slope_step*exit;
         const int32_t sideU = axis == 0 ? oz + (int32_t)(((int64_t)dz*enter)>>16)
                                        : ox + (int32_t)(((int64_t)dx*enter)>>16);
-        for (int word = 0; word < (VIEW_H+31)/32; ++word) {
+        for (int word = first >> 5; word <= (last >> 5); ++word) {
           uint32_t candidates = pending[word];
           if (!candidates) continue;
           int prev = word*32;
