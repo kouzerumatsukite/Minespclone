@@ -67,13 +67,13 @@ struct EngineConfig {
 
 static EngineConfig cfg;
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
-static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep, 2 Hier, 3 Adaptive
+static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep, 2 Hier, 3 Multi
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
-static bool adaptive_full = true;
-static unsigned adaptive_probe_phase = 0;
-static uint32_t adaptive_tests = 0, adaptive_hits = 0;
+
+
+
 struct SweepStats {
   uint32_t chunk_tests, chunk_rejects, skipped_cells, fine_cells;
   uint32_t packet_tests, packet_rejects, pixel_tests;
@@ -83,7 +83,7 @@ static const char *rendererName() {
   switch (renderer_mode) {
     case 1: return "Sweep";
     case 2: return "Hier";
-    case 3: return "Adaptive";
+    case 3: return "Multi";
     default: return "DDA";
   }
 }
@@ -170,7 +170,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button style="height:28px" onclick="sendCmd('R:0')">4 DDA</button>
   <button style="height:28px" onclick="sendCmd('R:1')">5 Sweep</button>
   <button style="height:28px" onclick="sendCmd('R:2')">6 Hier</button>
-  <button style="height:28px" onclick="sendCmd('R:3')">7 Adaptive</button>
+  <button style="height:28px" onclick="sendCmd('R:3')">7 Multi</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
@@ -242,7 +242,7 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['DDA','Sweep','Hier','Adaptive'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['DDA','Sweep','Hier','Multi'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
     document.getElementById('stStats').textContent = p[14] === '1' && p[12] === '0' ? 'DDA: not instrumented' : p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
@@ -434,7 +434,8 @@ enum BlockID : uint8_t {
 struct __attribute__((aligned(4))) SubChunk {
   uint8_t voxels[256];
   uint8_t vertical_mask[64]; // [z * 8 + x], bit y = occupied
-  uint8_t l2[8];
+  uint8_t y4[4]; // 4x4 XZ summaries
+  uint8_t y2[16]; // 2x2 XZ summaries
   uint8_t l3;
   uint8_t y_summary; // OR of every vertical mask
   uint8_t _pad[2];
@@ -600,7 +601,8 @@ static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int l
 
 static void subchunkRebuildPyramid(SubChunk *sc) {
   memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
-  memset(sc->l2, 0, sizeof(sc->l2));
+  memset(sc->y4, 0, sizeof(sc->y4));
+  memset(sc->y2, 0, sizeof(sc->y2));
   sc->l3 = 0;
   sc->y_summary = 0;
 
@@ -609,7 +611,8 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
       for (int lx = 0; lx < 8; lx++) {
         if (subchunkGetVoxel(sc, lx, ly, lz) != BLOCK_AIR) {
           sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
-          sc->l2[((ly >> 2) << 2) | ((lz >> 2) << 1) | (lx >> 2)] = 1;
+          sc->y4[((lz >> 2) << 1) | (lx >> 2)] |= (uint8_t)(1U << ly);
+          sc->y2[((lz >> 1) << 2) | (lx >> 1)] |= (uint8_t)(1U << ly);
           sc->l3 = 1;
           sc->y_summary |= (uint8_t)(1U << ly);
         }
@@ -1481,11 +1484,13 @@ static inline int32_t sweepAdvance(int32_t t, int32_t delta, int n) {
   return v >= 0x3fffffff ? 0x3fffffff : (int32_t)v;
 }
 
-static inline uint32_t sweepChunkY(const ChunkColumn &col) {
+static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int lz) {
   uint32_t mask = 0, bits = col.nonempty_mask;
   while (bits) {
     int sy = __builtin_ctz(bits); bits &= bits-1;
-    mask |= (uint32_t)subchunk_pool[col.slot_idx[sy]].y_summary << (sy*8);
+    const SubChunk &sc = subchunk_pool[col.slot_idx[sy]];
+    const uint8_t summary = size == 8 ? sc.y_summary : size == 4 ? sc.y4[(lz >> 2)*2 + (lx >> 2)] : sc.y2[(lz >> 1)*4 + (lx >> 1)];
+    mask |= (uint32_t)summary << (sy*8);
   }
   return mask;
 }
@@ -1514,9 +1519,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   const int64_t ceiling36 = (int64_t)active_world_h << 36;
   int first = 0, last = VIEW_H - 1;
   const int32_t depthLimit = max_steps * FP_ONE;
-  int cachedCX = -1, cachedCZ = -1;
-  uint32_t chunkY = 0;
-  unsigned chunkOrdinal = adaptive_probe_phase;
+  int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
   for (int steps = 0; (HIER ? enter < depthLimit : steps < max_steps) && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d; ++steps) {
@@ -1554,57 +1557,51 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
       }
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
       if (HIER) {
-        const int cx = vx >> 3, cz = vz >> 3;
-        // Test once on entry to a chunk. The whole remaining fan is bounded
-        // by its extreme slopes at the two depth endpoints.
-        if (cx != cachedCX || cz != cachedCZ) {
-          cachedCX = cx; cachedCZ = cz;
-          // Adaptive mode samples one in four nonempty regions when coarse
-          // rejection is unproductive. Empty regions always get a direct jump.
-          const bool adaptive = renderer_mode == 3;
-          const bool occupied = col.nonempty_mask != 0;
-          const bool probe = !adaptive || adaptive_full || !occupied || ((chunkOrdinal & 3U) == 0);
-          if (occupied) ++chunkOrdinal;
-          if (probe) {
-            chunkY = sweepChunkY(col);
-            if (adaptive && occupied) ++adaptive_tests;
-            if (sweep_diagnostics) ++sweep_stats.chunk_tests;
-            const int nx = sx > 0 ? 8-(vx&7) : (vx&7)+1;
-            const int nz = sz > 0 ? 8-(vz&7) : (vz&7)+1;
-            const int32_t bx = sweepAdvance(tx, ddx, nx-1);
-            const int32_t bz = sweepAdvance(tz, ddz, nz-1);
-            const bool xWins = bx < bz; // Z wins ties, same as classic sweep
-            const int32_t boundary = xWins ? bx : bz;
-            const int32_t end = boundary < depthLimit ? boundary : depthLimit;
+        bool jumped = false;
+        const int levels = renderer_mode == 3 ? 3 : 1;
+        for (int level = 0; level < levels; ++level) {
+          const int shift = 3-level, size = 1 << shift;
+          const int cx = vx >> shift, cz = vz >> shift;
+          if (cx == cachedX[level] && cz == cachedZ[level]) continue;
+          cachedX[level] = cx; cachedZ[level] = cz;
+          const uint32_t chunkY = sweepChunkY(col,size,vx&7,vz&7);
+          if (sweep_diagnostics) ++sweep_stats.chunk_tests;
+          const int nx = sx > 0 ? size-(vx&(size-1)) : (vx&(size-1))+1;
+          const int nz = sz > 0 ? size-(vz&(size-1)) : (vz&(size-1))+1;
+          const int32_t bx = sweepAdvance(tx,ddx,nx-1);
+          const int32_t bz = sweepAdvance(tz,ddz,nz-1);
+          const bool xWins = bx < bz;
+          const int32_t boundary = xWins ? bx : bz;
+          const int32_t end = boundary < depthLimit ? boundary : depthLimit;
+          bool reject = !chunkY;
+          if (!reject) {
             const int64_t lowA = eye36 + (int64_t)sweep_slope[last]*enter;
             const int64_t lowB = eye36 + (int64_t)sweep_slope[last]*end;
             const int64_t highA = eye36 + (int64_t)sweep_slope[first]*enter;
             const int64_t highB = eye36 + (int64_t)sweep_slope[first]*end;
             const int lo = (int)(((lowA < lowB ? lowA : lowB)-1)>>36);
             const int hi = (int)((highA > highB ? highA : highB)>>36);
-            if (!(chunkY & sweepRange(lo,hi))) {
-              if (adaptive && occupied) ++adaptive_hits;
-              if (sweep_diagnostics) ++sweep_stats.chunk_rejects;
-              if (boundary >= depthLimit) break;
-              // Count crossings on the other axis analytically. X crossings
-              // strictly precede a Z tie; Z crossings include an X tie.
-              int ax = 0, az = 0;
-              if (xWins) {
-                ax = nx;
-                if (tz <= boundary) az = 1 + (boundary-tz)/ddz;
-              } else {
-                az = nz;
-                if (tx < boundary) ax = 1 + (boundary-1-tx)/ddx;
-              }
-              if (sweep_diagnostics) sweep_stats.skipped_cells += ax + az;
-              vx += sx*ax; vz += sz*az;
-              tx = sweepAdvance(tx,ddx,ax);
-              tz = sweepAdvance(tz,ddz,az);
-              enter = boundary; axis = xWins ? 0 : 2;
-              continue;
-            }
-          } // probe
+            reject = !(chunkY & sweepRange(lo,hi));
+          }
+          if (!reject) continue;
+          if (sweep_diagnostics) ++sweep_stats.chunk_rejects;
+          if (boundary >= depthLimit) return;
+          int ax = 0, az = 0;
+          if (xWins) {
+            ax = nx;
+            if (tz <= boundary) az = 1 + (boundary-tz)/ddz;
+          } else {
+            az = nz;
+            if (tx < boundary) ax = 1 + (boundary-1-tx)/ddx;
+          }
+          if (sweep_diagnostics) sweep_stats.skipped_cells += ax + az;
+          vx += sx*ax; vz += sz*az;
+          tx = sweepAdvance(tx,ddx,ax); tz = sweepAdvance(tz,ddz,az);
+          enter = boundary; axis = xWins ? 0 : 2;
+          jumped = true;
+          break;
         }
+        if (jumped) continue;
       }
       // Empty chunk columns cannot hit any pending ray. Advance through the
       // remainder of this 8x8 chunk with only the cheap XZ DDA recurrence.
@@ -2253,7 +2250,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
       renderer_mode = (renderer_mode + (delta < 0 ? 3 : 1)) % 4;
-      vertical_sweep = renderer_mode != 0; adaptive_full = true; saveConfig(); menu_dirty = true; menu_sync_req = true;
+      vertical_sweep = renderer_mode != 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 6 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
     }
@@ -2653,23 +2650,10 @@ static void renderLcdWorld(float fps) {
   }
 }
 
-static bool adaptive_used_full = true;
 static void renderFrame(float fps) {
   sweep_stats = {};
-  adaptive_tests = adaptive_hits = 0;
-  adaptive_used_full = adaptive_full;
-  adaptive_probe_phase = (adaptive_probe_phase + 1) & 3U;
-  if (cfg.play_mode == 1) {
-    renderServerStatsDisplay(fps);
-  } else {
-    renderLcdWorld(fps);
-    // Hysteresis: stop expensive height tests when fewer than 1/8 succeed;
-    // resume full testing when at least 1/4 of sampled tests succeed.
-    if (renderer_mode == 3 && adaptive_tests >= 16) {
-      if (adaptive_full && adaptive_hits*8U < adaptive_tests) adaptive_full = false;
-      else if (!adaptive_full && adaptive_hits*4U >= adaptive_tests) adaptive_full = true;
-    }
-  }
+  if (cfg.play_mode == 1) renderServerStatsDisplay(fps);
+  else renderLcdWorld(fps);
 }
 
 static void broadcastTelemetry(float fps) {
@@ -2699,7 +2683,7 @@ static void broadcastTelemetry(float fps) {
   }
   const size_t used = strlen(buf);
   snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
-           (unsigned)renderer_mode, renderer_mode == 3 ? (adaptive_used_full ? "FULL" : "SAMPLED") : "--",
+           (unsigned)renderer_mode, renderer_mode == 3 ? "8/4/2" : "--",
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
@@ -2753,7 +2737,7 @@ void loop() {
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
       vertical_sweep = renderer_mode != 0;
-      adaptive_full = true;
+     
       lcd_interlace_phase = 0;
       frame_clock_valid = false;
       smooth_frame_us = 0.0f;
