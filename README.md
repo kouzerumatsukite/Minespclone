@@ -1,6 +1,6 @@
-# Minespclone V59e — Climate, Desert and Snowlands
+# Minespclone V59f — Continentalness and Ocean
 
-Generator version 3. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
+Generator version 4. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
 
 ## Run
 
@@ -13,6 +13,8 @@ Stable tagged seed derivation uses an unsigned 32-bit integer avalanche hash. Ge
 V59d: jittered candidate cells, independent regional density field (64-block lattice), trunks 3–7 blocks, canopy radius 1–3, short connected cardinal branches. Candidate origins within a bounded neighborhood are evaluated in global order, with terrain taking precedence and wood allowed to replace leaves. Terrain height remains at most Y=29; tree tops can reach Y=31. Regional atlas samples fields at coarse resolution; click it to center the detailed map.
 
 V59e: Desert (ID 5, sand surface and near-surface, no trees or water by default), Snowlands (ID 6, snow surface and ice at water surface, no trees). Snow=12 and Ice=13. New textures add 1,024 bytes of static atlas storage; remaining IDs 14–15 are unused. Temperature, moisture, and ruggedness fields use lattice spacing 512, 384, and 256 blocks respectively.
+
+V59f: Ocean (ID 7, default ground 5, water 12) varies seabed and islands using continentalness at a 1,024-block lattice. Ocean spawn begins above water if necessary; no boats, fluid simulation, or swimming changes.
 
 ## Validation
 

@@ -34,9 +34,9 @@ struct EngineConfig {
 };
 
 static EngineConfig cfg;
-static constexpr uint8_t CURRENT_GENERATOR=3;
-static constexpr unsigned PRESET_COUNT=7;
-static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&(p<5||(v>=3&&p<7));}
+static constexpr uint8_t CURRENT_GENERATOR=4;
+static constexpr unsigned PRESET_COUNT=8;
+static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&(p<5||(v>=3&&p<7)||(v>=4&&p<8));}
 static uint32_t worldSeed=0;
 static uint8_t generatorVersion=CURRENT_GENERATOR;
 static uint32_t deriveSeed(uint32_t parent,uint32_t tag){
@@ -592,6 +592,7 @@ static int riverDistance(int x,int z){
 static int temperature(int x,int z){return noise2(x,z,512,fieldSeed(3001));}
 static int moisture(int x,int z){return noise2(x,z,384,fieldSeed(3002));}
 static int ruggedness(int x,int z){return noise2(x,z,256,fieldSeed(3003));}
+static int continentalness(int x,int z){return noise2(x,z,1024,fieldSeed(3004));}
 static int climateAt(int x,int z,int h){
   if(cfg.world_preset==5)return 1;
   if(cfg.world_preset==6)return 2;
@@ -601,6 +602,7 @@ static int terrainHeight(int x,int z){
   if(cfg.world_preset==3)return cfg.base_ground;
   int broad=noise2(x,z,96,fieldSeed(101)),detail=noise2(x,z,16,fieldSeed(303)),small=noise2(x,z,8,fieldSeed(404));
   int h=cfg.base_ground;
+  if(cfg.world_preset==7){int c=continentalness(x,z);h=cfg.base_ground+(c*9+broad*3+detail*2)/128;return h<1?1:h>23?23:h;}
   if(cfg.world_preset==5)h+=(broad*3+noise2(x,z,24,fieldSeed(1301))*4+small)/128;
   else if(cfg.world_preset==6)h+=(broad*5+noise2(x,z,32,fieldSeed(202))*5+detail*3+small)/128;
   else if(cfg.world_preset==0)h+= (broad*3+detail*2+small)/128;
@@ -631,7 +633,7 @@ static bool terrainCave(int x,int y,int z,int height){
   int width=cfg.world_preset==2?35:25;
   return abs(a)<width && abs(b)<width && noise2(x,z,48,fieldSeed(1003))>-55;
 }
-static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";case 5:return "Desert";case 6:return "Snowlands";default:return "Unknown";}}
+static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";case 5:return "Desert";case 6:return "Snowlands";case 7:return "Ocean";default:return "Unknown";}}
 static int treeDensity(int x,int z){return noise2(x,z,64,fieldSeed(2002));}
 static bool treeAllowed(int x,int z,int h){return climateAt(x,z,h)==0&&h>cfg.water_level+1&&h<25;}
 template<class Put,class Get>
@@ -936,6 +938,7 @@ static void initNewWorld() {
   player.x = active_world_w * 0.5f + 0.5f;
   player.z = active_world_d * 0.5f + 0.5f;
   player.y = (float)(terrainHeight((int)player.x,(int)player.z)+1);
+  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=cfg.water_level)player.y=cfg.water_level+1;
   player.vy = 0.0f;
   player.on_ground = true;
 
@@ -951,6 +954,7 @@ static void initNewWorld() {
       break;
     }
   }
+  if(generatorVersion>=4&&player.y<=cfg.water_level&&cfg.world_preset==7)player.y=cfg.water_level+1;
   saveFullWorldStateToFlash();
 }
 
@@ -2018,7 +2022,7 @@ static const char* getBlockName(uint8_t id) {
 
 static void applyWorldPreset(uint8_t preset_id) {
   cfg.world_preset=preset_id%PRESET_COUNT;cfg.world_h=32;
-  const uint8_t ground[]={8,12,15,5,13,9,12},water[]={5,7,7,0,7,0,7};
+  const uint8_t ground[]={8,12,15,5,13,9,12,5},water[]={5,7,7,0,7,0,7,12};
   cfg.base_ground=ground[cfg.world_preset];cfg.water_level=water[cfg.world_preset];
   if(cfg.cols_xz<4||cfg.cols_xz>MAX_COLS_XZ)cfg.cols_xz=5;
 }
