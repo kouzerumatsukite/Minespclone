@@ -3,7 +3,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
 const bytes=fs.readFileSync(__dirname+'/engine.wasm');
 const get=(c,x,y,z)=>{const i=(y&7)*64+z*8+x;return(c[y>>3].raw[i>>1]>>((i&1)*4))&15};
 (async()=>{
-let lab=await createLab(bytes,storage);const version=lab.generator(),num=[5,5,7,8,9][version-1];let samples=[];
+let lab=await createLab(bytes,storage);const version=lab.generator(),num=[5,5,7,8,9,9][version-1];let samples=[];
 for(let p=0;p<num;p++){
  assert(lab.mapPreset(p));assert(lab.mapSeed(123456789,version));let sum=0,materials=Array(16).fill(0),treePositions=new Set(),cross=0,high=0,low=32;const cases=[];
  for(let z=-8;z<8;z++)for(let x=-8;x<8;x++){

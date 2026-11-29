@@ -34,7 +34,7 @@ struct EngineConfig {
 };
 
 static EngineConfig cfg;
-static constexpr uint8_t CURRENT_GENERATOR=5;
+static constexpr uint8_t CURRENT_GENERATOR=6;
 static constexpr unsigned PRESET_COUNT=9;
 static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&(p<5||(v>=3&&p<7)||(v>=4&&p<8)||(v>=5&&p<9));}
 static uint32_t worldSeed=0;
@@ -602,6 +602,26 @@ static int climateAt(int x,int z,int h){
   }
   return 0;
 }
+// V59h: regional availability in [0,256], independent of river contour.
+static int riverAvailability(int x,int z){
+  int n=noise2(x,z,512,fieldSeed(1205));
+  int m=moisture(x,z);
+  int v=(n*3+m)/4;
+  int t=(v+35)*256/95;
+  return noiseFade(t<0?0:t>256?256:t);
+}
+static int carveRegionalRiver(int x,int z,int h,int sea){
+  int a=riverAvailability(x,z);if(!a)return h;
+  int d=riverDistance(x,z),core=(7*a+128)/256,outer=(24*a+128)/256;
+  if(d>=outer)return h;
+  int bed=sea-2-noise2(x,z,32,fieldSeed(1204))/96;
+  if(bed<1)bed=1;
+  int target=noiseLerp(h,bed,a);
+  if(target>=h)return h;
+  return d<=core?target:noiseLerp(target,h,noiseFade((d-core)*256/(outer-core)));
+}
+// Suitability controls coastal surface material, not elevation.
+static int beachSuitability(int x,int z){return noise2(x,z,128,fieldSeed(3005));}
 static int terrainHeight(int x,int z){
   if(cfg.world_preset==3)return cfg.base_ground;
   int broad=noise2(x,z,96,fieldSeed(101)),detail=noise2(x,z,16,fieldSeed(303)),small=noise2(x,z,8,fieldSeed(404));
@@ -618,7 +638,8 @@ static int terrainHeight(int x,int z){
     if(c<=-24)h=floor;
     else if(c<24)h=noiseLerp(floor,land,noiseFade((c+24)*256/48));else h=land;
     // Same river field, common sea level, static channels. Transition off shore naturally.
-    if(c>-24){int d=riverDistance(x,z),bed=sea-2-noise2(x,z,32,fieldSeed(1204))/96;
+    if(c>-24&&generatorVersion>=6)h=carveRegionalRiver(x,z,h,sea);
+    else if(c>-24){int d=riverDistance(x,z),bed=sea-2-noise2(x,z,32,fieldSeed(1204))/96;
       if(d<=7){if(h>bed)h=bed;}else if(d<24){int bank=noiseLerp(bed,h,noiseFade((d-7)*256/17));if(bank<h)h=bank;}
     }
     return h<1?1:h>29?29:h;
@@ -633,6 +654,7 @@ static int terrainHeight(int x,int z){
     int ridge=128-abs(noise2(x+noise2(x,z,64,fieldSeed(606))/8,z,32,fieldSeed(707)));
     h+=(broad*4+detail*3+small*2)/128 + mask*ridge*20/32768;
   }
+  if(cfg.world_preset==4&&generatorVersion>=6){h=carveRegionalRiver(x,z,h,cfg.water_level);return h<1?1:h>29?29:h;}
   if(cfg.world_preset==4){
     int d=riverDistance(x,z), water=cfg.water_level;
     int bed=water-2-noise2(x,z,32,fieldSeed(1204))/96;
@@ -647,6 +669,26 @@ static int terrainHeight(int x,int z){
   }
   return h<3?3:h>29?29:h;
 }
+// Evaluate only near water level; slope and actual neighboring wet terrain
+// distinguish beaches from inland lowlands. Cold shores retain snow/ice.
+static int shoreType(int x,int z,int h,int climate){
+  if(climate==2)return 0;
+  if(climate==1)return 1;
+  if(cfg.world_preset==3)return 0;
+  int sea=cfg.water_level;
+  if(h<sea)return 1; // sandy submerged sediment
+  if(h>sea+2)return 0;
+  int suit=beachSuitability(x,z);
+  if(suit<-35)return 0;
+  int a=terrainHeight(x-1,z),b=terrainHeight(x+1,z),c=terrainHeight(x,z-1),d=terrainHeight(x,z+1);
+  if(abs(a-h)>3||abs(b-h)>3||abs(c-h)>3||abs(d-h)>3)return 2;
+  int reach=2+(suit+128)*6/255;
+  if(a<sea||b<sea||c<sea||d<sea)return 1;
+  for(int r=2;r<=reach;r+=2){
+    if(terrainHeight(x-r,z)<sea||terrainHeight(x+r,z)<sea||terrainHeight(x,z-r)<sea||terrainHeight(x,z+r)<sea)return 1;
+  }
+  return 0;
+}
 static bool terrainCave(int x,int y,int z,int height){
   if(cfg.world_preset==0||cfg.world_preset==3||y<2||y>height-2)return false;
   int a=noise3(x,y,z,12,fieldSeed(801)),b=noise3(x,y,z,8,fieldSeed(902));
@@ -656,7 +698,7 @@ static bool terrainCave(int x,int y,int z,int height){
 }
 static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";case 5:return "Desert";case 6:return "Snowlands";case 7:return "Ocean";case 8:return "Mixed";default:return "Unknown";}}
 static int treeDensity(int x,int z){return noise2(x,z,64,fieldSeed(2002));}
-static bool treeAllowed(int x,int z,int h){return climateAt(x,z,h)==0&&h>cfg.water_level+1&&h<25;}
+static bool treeAllowed(int x,int z,int h){return climateAt(x,z,h)==0&&h>cfg.water_level+1&&h<25&&(generatorVersion<6||shoreType(x,z,h,0)==0);}
 template<class Put,class Get>
 static bool generateTrees(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
   // Each 8x8 candidate cell has one jittered origin. Neighbor origins are evaluated independently.
@@ -699,12 +741,14 @@ static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
   for(int z=0;z<8;++z)for(int x=0;x<8;++x){
     int wx=base_wx+x,wz=base_wz+z,h=terrainHeight(wx,wz),climate=climateAt(wx,wz,h);
+    int shore=generatorVersion>=6?shoreType(wx,wz,h,climate):0;
     for(int y=lo;y<=hi;++y){
       uint8_t b=BLOCK_AIR;
       if(y==0)b=BLOCK_BEDROCK;
       else if(y<=h&&!terrainCave(wx,y,wz,h)){
         bool sand=climate==1||(cfg.world_preset!=3&&h<=cfg.water_level+1);
         bool rock=(cfg.world_preset==2||cfg.world_preset==8)&&h>=25&&climate!=2;
+        if(generatorVersion>=6){sand=shore==1;rock=rock||shore==2;}
         b=y<h-2||rock?BLOCK_STONE:y==h?(climate==2?BLOCK_SNOW:sand?BLOCK_SAND:BLOCK_GRASS):(sand?BLOCK_SAND:BLOCK_DIRT);
       }else if(y>h&&y<=cfg.water_level&&cfg.world_preset!=3)b=(climate==2&&y==cfg.water_level)?BLOCK_ICE:BLOCK_WATER;
       if(b&&!put(x,y,z,b))return false;

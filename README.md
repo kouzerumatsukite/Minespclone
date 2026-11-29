@@ -1,6 +1,6 @@
-# Minespclone V59g — Mixed world
+# Minespclone V59h — Coastlines and regional rivers
 
-Generator version 5. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
+Generator version 6. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
 
 ## Run
 
@@ -18,6 +18,8 @@ V59f: Ocean (ID 7, default ground 5, water 12) varies seabed and islands using c
 
 V59g: Mixed (ID 8, default ground 11, sea 8). Continentalness smoothly blends land and ocean floor; ruggedness blends plains, hills and mountains. Existing river contours carve land toward the shared water level. Hot/dry areas become desert; cold areas become snow, with elevation cooling. Water may freeze at its surface. Trees occur only in temperate areas. Climate boundaries are material classifications, not gradual material interpolation. No physical river drainage or fluid flow, and caves do not flood. Forest density is separate from moisture; climate determines tree eligibility. Atlas classification is sampled from the actual terrain height and climate rules, not a saved-world or full-resolution voxel view.
 
+V59h: river availability uses a separate 512-block lattice field (75% independent noise, 25% moisture), smoothstep remapping, and scales channel width and carving depth in Riverlands and Mixed. Zero availability disables river carving, but natural low terrain may still contain water. Temperate coastal sand is limited to near-water terrain with suitable local slope and a 128-block beach suitability field. The wet-neighbor search reaches 2–8 blocks along cardinal axes, with surface elevations limited to water level +2. Steep eligible shores can become rock; cold surfaces retain snow/ice without sandy subsoil. Desert remains sandy. Trees avoid beaches. These rules apply only to generator 6; legacy worlds retain their exact generation. Atlas adds River availability, Beach suitability and Shore material rule (V59h rule preview, including when inspecting legacy versions). No physical drainage, erosion or fluid simulation. The additional height queries may increase generation time on hardware.
+
 ## Validation
 
 `sh build.sh`, `node generation_test.js`, `node terrain_test.js`, `node river_test.js`, `node test.js`, `node map_stats_test.js`. Native: `g++ -std=c++11 -O2 native_test.cpp -o native_test && ./native_test` (also with `-DENGINE_SMALL_POOL`). The new generation test checks 1,024 subchunks per available preset, repeats samples in reverse order, tests seed changes and uint32 max, material rules, exact HDDA/Plane 4/8/16/32 pixels and saved seed/version restoration. `generation_results.json` records measurements for seed 123456789 over X/Z -64..63. Reported low/high are the highest non-air voxel per column including water/trees. Tests do not establish universal geographical proportions.
@@ -26,4 +28,6 @@ Physical ESP8266/ESP32 compilation and deployment not verified. Interactive Chro
 
 Earlier changes: `HISTORY_through_v59b.md`.
 
-`node preview.js [output-folder]` creates PPM regional atlas and three real terrain patches for seed 123456789. `cross_version_test.js` compares the latest release against extracted sibling V59b–V59f folders; see usage comment.
+`node preview.js [output-folder]` creates PPM regional atlas and three real terrain patches for seed 123456789. `cross_version_test.js` compares the latest release against extracted sibling V59b–V59g folders; see usage comment.
+
+`node geography_test.js` verifies regional availability extremes, cold shore classification, and actual water voxel reduction in selected Riverlands patches.
