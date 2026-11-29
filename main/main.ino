@@ -103,6 +103,7 @@ static const char *rendererName() {
     case 2: return "H-Sweep";
     case 3: return "Plane";
     case 4: return "Plane Inc";
+    case 5: return "Plane Foot";
     default: return "DDA";
   }
 }
@@ -194,6 +195,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button style="height:28px" onclick="sendCmd('R:2')">7 H-Sweep</button>
   <button onclick="sendCmd('R:3')">B Plane Sweep</button>
   <button onclick="sendCmd('R:4')">N Incremental Plane</button>
+  <button onclick="sendCmd('R:5')">G Plane Footprint</button>
   <button onclick="sendCmd('W')">9 Packet width</button>
   <button onclick="sendCmd('C')">C Collective</button>
   <button onclick="sendCmd('F')">F FIFO</button>
@@ -264,6 +266,8 @@ for(const w of [4,8,16,32]) {
   addPreset(`Plane ${w} hierarchy`,3,1,0,w,0,0,false);
   addPreset(`Plane inc ${w} cells`,4,0,0,w,0,0,false);
   addPreset(`Plane inc ${w} hierarchy`,4,1,0,w,0,0,false);
+  addPreset(`Plane foot ${w} cells`,5,0,0,w,0,0,false);
+  addPreset(`Plane foot ${w} hierarchy`,5,1,0,w,0,0,false);
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
@@ -331,7 +335,7 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['DDA','Sweep','H-Sweep','Plane'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['DDA','Sweep','H-Sweep','Plane','Plane Inc','Plane Foot'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
     document.getElementById('stStorage').textContent = p[22] || '--';
     document.getElementById('stPacket').textContent = p.slice(23,27).join(' / ');
@@ -353,6 +357,7 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || benchRunning || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'KeyG') { e.preventDefault(); sendCmd('R:5'); return; }
   if (e.code === 'KeyN') { e.preventDefault(); sendCmd('R:4'); return; }
   if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:3'); return; }
   if (e.code === 'Digit9') { e.preventDefault(); sendCmd('W'); return; }
@@ -2168,7 +2173,7 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
-template<bool Incremental>
+template<bool Incremental, bool Footprint = false>
 static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
@@ -2221,6 +2226,54 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         while(pending && (unsigned)m<boundM) {
+          // Conservative union of all lane cells in this major slab.
+          // Use the same saturated event times as the reference renderer.
+          bool slabEmpty=false;
+          if (Footprint && (pending & (pending-1))) {
+            int nlo=INT_MAX,nhi=INT_MIN,ylo=INT_MAX,yhi=INT_MIN;
+            bool valid=true;
+            uint32_t scan=pending;
+            while(scan && valid) {
+              const int i=__builtin_ctz(scan); scan&=scan-1;
+              const PlaneLane &a=lanes[i];
+              int en=a.n, ey=a.y;
+              auto endpoint=[&](int &v,int sign,int32_t t,int32_t delta) {
+                // Include ties conservatively, even when major wins the tie.
+                for(int k=0;t!=inf && t<=a.tm;++k) {
+                  if(k==4) return false; // expensive footprints fall back
+                  v+=sign; t=advance(t,delta);
+                }
+                return true;
+              };
+              valid=endpoint(en,a.sn,a.tn,a.dn) && endpoint(ey,sy,a.ty,ddy);
+              nlo= min(nlo,min(a.n,en)); nhi=max(nhi,max(a.n,en));
+              ylo= min(ylo,min(a.y,ey)); yhi=max(yhi,max(a.y,ey));
+            }
+            // Only test small rectangles within one resident subchunk.
+            if(valid && nlo>=0 && ylo>=0 && (unsigned)nhi<boundN &&
+               (unsigned)yhi<(unsigned)active_world_h &&
+               (nlo>>3)==(nhi>>3) && (ylo>>3)==(yhi>>3)) {
+              const int cx=(xm?m:nlo)>>3, cz=(xm?nlo:m)>>3;
+              if(cachedX!=cx || cachedZ!=cz) {cachedX=cx;cachedZ=cz;col=&getRingColumn(cx,cz);}
+              const unsigned cy=ylo>>3;
+              if(sweep_diagnostics) ++sweep_stats.packet_tests;
+              slabEmpty=true;
+              if(col->nonempty_mask & (1U<<cy)) {
+                const SubChunk &sc=subchunk_pool[col->slot_idx[cy]];
+                const unsigned ym=((1U<<((yhi&7)-(ylo&7)+1))-1U)<<(ylo&7);
+                if(sc.y_summary & ym) {
+                  for(int n=nlo;n<=nhi;++n) {
+                    const int lx=(xm?m:n)&7,lz=(xm?n:m)&7;
+                    if(sc.vertical_mask[lz*8+lx]&ym) {slabEmpty=false;break;}
+                  }
+                }
+              }
+              if(slabEmpty && sweep_diagnostics) {
+                ++sweep_stats.packet_rejects;
+                sweep_stats.pixel_tests+=__builtin_popcount(pending);
+              }
+            }
+          }
           uint32_t todo=pending;
           while(todo) {
             const int i=__builtin_ctz(todo); todo&=todo-1;
@@ -2228,7 +2281,8 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
             while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)a.y<(unsigned)active_world_h) {
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
-              bool empty=emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ;
+              bool empty=(Footprint && slabEmpty) || (emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
+              if(Footprint && slabEmpty && sweep_diagnostics) ++sweep_stats.skipped_cells;
               const SubChunk *sc=nullptr;
               if(!empty) {
                 if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
@@ -2347,7 +2401,7 @@ static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  renderer_mode = (modeByte == 2 || modeByte == 3 || modeByte == 4) ? modeByte : (modeByte == 1 || modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
+  renderer_mode = (modeByte == 2 || modeByte == 3 || modeByte == 4 || modeByte == 5) ? modeByte : (modeByte == 1 || modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
   // Compatibility: old builds encoded Sweep/Hier in modeByte; spare byte stores the shared hierarchy toggle.
   const uint8_t hierarchyByte = EEPROM.read(sizeof(EngineConfig) + 1);
   if (modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) {
@@ -2482,14 +2536,14 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       if (bench_hold && msg[0]!='J' && !(msg[0]=='P' && !msg[1])) return;
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text("P");
-      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '4' && msg[3] == '\0') {
+      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '5' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r;
         if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.hierarchy,&r.storage,&r.width,&r.levels,&r.fifo,&r.ms)==8 &&
-          r.mode<=4 && r.hierarchy<=1 && r.storage<=1 && (r.width==4||r.width==8||r.width==16||r.width==32) &&
+          r.mode<=5 && r.hierarchy<=1 && r.storage<=1 && (r.width==4||r.width==8||r.width==16||r.width==32) &&
           (r.levels==0||r.levels==1||r.levels==3) && r.fifo<=1 && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
@@ -2849,7 +2903,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      renderer_mode = (renderer_mode + 1U) % 5U;
+      renderer_mode = (renderer_mode + 1U) % 6U;
       vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 6) {
       sweep_hierarchy = !sweep_hierarchy; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
@@ -3194,7 +3248,9 @@ static void renderLcdWorld(float fps) {
   const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
-  if (renderer_mode == 4) {
+  if (renderer_mode == 5) {
+    renderPlaneSweep<false,true>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  } else if (renderer_mode == 4) {
     renderPlaneSweep<true>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
   } else if (renderer_mode == 3) {
     renderPlaneSweep<false>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
@@ -3291,7 +3347,7 @@ static void broadcastTelemetry(float fps) {
   }
   const size_t used = strlen(buf);
   snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
-           (unsigned)renderer_mode, renderer_mode == 4 ? (sweep_hierarchy ? "Plane inc hierarchy" : "Plane inc cells") : renderer_mode == 3 ? (sweep_hierarchy ? "Plane hierarchy" : "Plane cells") : renderer_mode == 2 ? (sweep_hierarchy ? "XZ masks" : "XZ cells") : renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
+           (unsigned)renderer_mode, renderer_mode == 5 ? (sweep_hierarchy ? "Plane foot hierarchy" : "Plane foot cells") : renderer_mode == 4 ? (sweep_hierarchy ? "Plane inc hierarchy" : "Plane inc cells") : renderer_mode == 3 ? (sweep_hierarchy ? "Plane hierarchy" : "Plane cells") : renderer_mode == 2 ? (sweep_hierarchy ? "XZ masks" : "XZ cells") : renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
@@ -3342,7 +3398,7 @@ void loop() {
   pollWifiStatusAsync();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
-  if (wanted >= 0 && wanted <= 4) {
+  if (wanted >= 0 && wanted <= 5) {
     requested_renderer = -1;
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
