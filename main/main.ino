@@ -19,6 +19,7 @@
 #include <LovyanGFX.hpp>
 
 // Forward declarations for Arduino-generated function prototypes.
+struct CubeExit;
 struct SubChunk;
 struct ChunkColumn;
 struct RayHit;
