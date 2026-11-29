@@ -75,6 +75,7 @@ static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static uint8_t plane_width = 32;
 static bool plane_jump = true;
+static bool early_row_reject = true;
 static int render_ylo=0, render_yhi=31;
 static volatile int8_t requested_plane_jump = -1;
 static uint8_t saved_plane_width = 32;
@@ -82,7 +83,7 @@ static volatile uint8_t requested_plane_width = 0;
 static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32; }
 // V44: instruction placement experiment. Set 0 for the flash baseline.
 #ifndef PLANE_USE_IRAM
-#define PLANE_USE_IRAM 1
+#define PLANE_USE_IRAM 0
 #endif
 #if PLANE_USE_IRAM && defined(ESP8266)
 #define PLANE_ATTR IRAM_ATTR
@@ -94,7 +95,7 @@ static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32;
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-struct BenchRequest { unsigned id, mode, width, ms, jump; };
+struct BenchRequest { unsigned id, mode, width, ms, jump, reject; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -212,7 +213,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V43 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V45 benchmark</strong> — camera frozen during each preset<br>
   <div style="margin:8px 0">
     <button onclick="cameraCmd('get')">Save camera</button>
     <button onclick="restoreCamera()">Restore camera</button>
@@ -260,17 +261,20 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,width=32,checked=true,jump=0) {
-  const i=presets.length; presets.push({name, args:[mode,width],jump});
+function addPreset(name,mode,width=32,checked=true,jump=0,reject=0) {
+  const i=presets.length; presets.push({name, args:[mode,width],jump,reject});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
 addPreset('HDDA + retire + fast 8-cube',0);
+addPreset('HDDA + row reject',0,32,true,0,1);
 addPreset('V-Sweep hierarchy',1);
 for(const w of [4,8,16,32]) {
   addPreset('Plane '+w+' + retire',2,w,true,0);
   addPreset('Plane '+w+' + retire + fast jump',2,w,true,1);
+  addPreset('Plane '+w+' + row reject',2,w,true,0,1);
+  addPreset('Plane '+w+' + fast jump + row reject',2,w,true,1,1);
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
@@ -301,7 +305,7 @@ function nextBench(){
   if(!benchQueue.length){benchRunning=false;sendCmd('J:stop');benchStatus.textContent='Done';return;}
   benchCurrent=benchQueue.shift(); const id=++benchSeq;
   benchStatus.textContent='Running '+benchCurrent.name;
-  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump].join(','));
+  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump,benchCurrent.reject].join(','));
   benchTimer=setTimeout(()=>{log.value+=benchCurrent.name+' | timeout\n';stopBench();},benchMs+15000);
 }
 function runBench(){
@@ -1638,6 +1642,14 @@ static void IRAM_ATTR renderStripsSpecialized(
     int32_t rdy = fwdY + ny * upStepY;
     int32_t rdz = fwdZ + ny * upStepZ - (SCREEN_W / 2) * rightStepZ;
 
+    // Every ray in this row shares the same Y direction (no camera roll).
+    const int eyeCellY=eyeY>>FP_SHIFT;
+    const int rowLo=rdy<0?render_ylo:0;
+    const int rowHi=rdy>=0?render_yhi:WORLD_H_CONST-1;
+    if(early_row_reject && (unsigned)(eyeCellY-rowLo)>(unsigned)(rowHi-rowLo)) {
+      const uint16_t sky=rdy>7500?palette_lut[0][24]:palette_lut[0][25];
+      for(int px=0;px<SCREEN_W;++px) *dst++=sky;
+    } else {
     // Shared Y-axis DDA setup computed once per scanline (saves 127 64-bit divisions per row)
     const int32_t stepY = (rdy >= 0) ? 1 : -1;
     const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
@@ -1650,6 +1662,7 @@ static void IRAM_ATTR renderStripsSpecialized(
           eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, max_steps, nullptr);
       rdx += rightStepX;
       rdz += rightStepZ;
+    }
     }
 
     if (draw_xhair) {
@@ -2010,6 +2023,10 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     const int sy=dy<0?-1:1;
     const int ylo=dy<0?render_ylo:0;
     const int yhi=dy>0?render_yhi:active_world_h-1;
+    if(early_row_reject && (unsigned)((oy>>FP_SHIFT)-ylo)>(unsigned)(yhi-ylo)) {
+      const uint16_t sky=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+      for(int px=0;px<SCREEN_W;++px) strip_buf[px]=sky;
+    } else {
     const int32_t ddy=sweepDelta(dy), firstY=first(oy,dy,ddy);
     for(int base=0;base<SCREEN_W;base+=width) {
       const int count=SCREEN_W-base<width?SCREEN_W-base:width;
@@ -2148,6 +2165,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
           if(Jump) m=nextM; else m+=sm;
         }
       }
+    }
     }
     if(cfg.show_crosshair) {
       if(py==VIEW_H/2) for(int x=-3;x<=3;++x) strip_buf[SCREEN_W/2+x]=0xffff;
@@ -2379,7 +2397,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump)==5 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump,&r.reject)==6 && r.reject<=1 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -3351,7 +3369,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width; plane_jump=r.jump!=0;
+      plane_width=r.width; plane_jump=r.jump!=0; early_row_reject=r.reject!=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
