@@ -13,6 +13,7 @@
 #include <LittleFS.h>
 #include <math.h>
 #include <string.h>
+#include <new>
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
@@ -74,6 +75,9 @@ static volatile bool requested_mask_toggle = false;
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
+static uint8_t horizontal_width = 8;
+static bool horizontal_collective = true, horizontal_async = false;
+static volatile bool requested_packet_width = false, requested_collective = false, requested_async = false;
 
 
 
@@ -175,6 +179,10 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button style="height:28px" onclick="sendCmd('X')">8 XZ storage</button>
   <div class="pill">XZ storage: <span id="stStorage">--</span></div>
   <button style="height:28px" onclick="sendCmd('R:2')">7 H-Sweep</button>
+  <button onclick="sendCmd('W')">9 Packet width</button>
+  <button onclick="sendCmd('C')">C Collective</button>
+  <button onclick="sendCmd('F')">F FIFO</button>
+  <div class="pill">H-Sweep: <span id="stPacket">--</span></div>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
@@ -249,6 +257,7 @@ function connectWS() {
     document.getElementById('stRenderer').textContent = ['DDA','Sweep','H-Sweep'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
     document.getElementById('stStorage').textContent = p[22] || '--';
+    document.getElementById('stPacket').textContent = p.slice(23,26).join(' / ');
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -267,6 +276,9 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Digit9') { e.preventDefault(); sendCmd('W'); return; }
+  if (e.code === 'KeyC') { e.preventDefault(); sendCmd('C'); return; }
+  if (e.code === 'KeyF') { e.preventDefault(); sendCmd('F'); return; }
   if (e.code === 'Digit8') { e.preventDefault(); sendCmd('X'); return; }
   if (e.code === 'Digit7') { e.preventDefault(); sendCmd('R:2'); return; }
   if (e.code === 'Digit6') { e.preventDefault(); sendCmd('H'); return; }
@@ -1860,6 +1872,26 @@ static inline int horizontalRunCount(int32_t t, int32_t delta,
   return 1 + (limit - t) / delta;
 }
 
+// Experimental direct HSPI FIFO path; LCD owns the enclosing transaction.
+// ESP8266 HSPI register offsets, not SPI0 (flash).
+static inline volatile uint32_t &horizontalSPI(unsigned offset) {
+  return *reinterpret_cast<volatile uint32_t *>(0x60000100UL + offset);
+}
+static inline void horizontalSPIWait() {
+  while (horizontalSPI(0) & (1UL<<18)) {} // SPI_USR
+}
+static inline void horizontalSubmitPixels(const uint16_t *pixels, unsigned n) {
+  horizontalSPIWait();
+  // MSB-first wire bytes: RGB565 high byte then low byte.
+  for (unsigned i=0;i<n;i+=2) {
+    uint32_t a=pixels[i], b=i+1<n?pixels[i+1]:0;
+    horizontalSPI(0x40+2*i) = ((a>>8)&255) | ((a&255)<<8) | ((b>>8)<<16) | ((b&255)<<24);
+  }
+  horizontalSPI(0x20) = (horizontalSPI(0x20) & ~(0x1ffUL<<17)) | ((n*16-1UL)<<17);
+  __sync_synchronize();
+  horizontalSPI(0) = 1UL<<18;
+}
+
 // Horizontal packet experiment: shared Y slabs, exact XZ crossings per lane.
 // Directional masks permit skipping empty runs along either X or Z.
 static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
@@ -1870,6 +1902,9 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
   const int budget = cfg.max_ray_steps;
   const bool masks = sweep_hierarchy;
   struct Lane { int32_t dx,dz,tx,tz,ddx,ddz,x,z,t; int sx,sz,axis,steps; };
+  // Allocate only the selected number of lanes on the heap, outside the ESP stack.
+  Lane *l = new (std::nothrow) Lane[horizontal_width];
+  if (!l) { Serial.println(F("H-Sweep: lane allocation failed; reduce packet width")); return; }
   lcd.startWrite();
   for (int py=start; py<VIEW_H; py+=stride) {
     const int ny=VIEW_H/2-py;
@@ -1878,10 +1913,18 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
     const int32_t ddy=sweepDelta(dy);
     const int32_t fracY=oy&(FP_ONE-1);
     const int32_t firstY=dy ? (int32_t)(((int64_t)(sy>0?FP_ONE-fracY:fracY)*ddy)>>FP_SHIFT) : INT32_MAX;
-    for (int base=0;base<SCREEN_W;base+=8) {
-      Lane l[8];
-      const int n=SCREEN_W-base<8?SCREEN_W-base:8;
-      unsigned pending=(1U<<n)-1;
+    uint32_t savedUser=0, savedUser1=0, savedCtrl=0;
+    if(horizontal_async) {
+      lcd.setAddrWindow(0,py,SCREEN_W,1);
+      horizontalSPIWait();
+      digitalWrite(5,HIGH); // configured LCD D/C pin
+      savedUser=horizontalSPI(0x1c); savedUser1=horizontalSPI(0x20); savedCtrl=horizontalSPI(0x08);
+      horizontalSPI(0x1c)=(savedUser & ((1UL<<7)|(1UL<<6))) | (1UL<<27); // MOSI only, retain clock edge
+      horizontalSPI(0x08)=savedCtrl & ~(1UL<<26); // MSB first within byte
+    }
+    for (int base=0;base<SCREEN_W;base+=horizontal_width) {
+      const int n=SCREEN_W-base<horizontal_width?SCREEN_W-base:horizontal_width;
+      uint32_t pending=n==32?UINT32_MAX:((1U<<n)-1);
       for(int i=0;i<n;++i) {
         Lane &a=l[i]; a.dx=bx+(base+i)*rx; a.dz=bz+(base+i)*rz;
         a.sx=a.dx<0?-1:1; a.sz=a.dz<0?-1:1;
@@ -1895,14 +1938,43 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
       }
       int vy=oy>>FP_SHIFT; int32_t ty=firstY;
       while(pending && (unsigned)vy<(unsigned)active_world_h) {
+        // V23: group lanes by starting XZ chunk. One Y-summary test per group.
+        // A rejection is valid only until the lane leaves that chunk or Y slab.
+        uint32_t rejected=0;
+        if(horizontal_collective) {
+          uint32_t groups=pending;
+          while(groups) {
+            const int j=__builtin_ctz(groups); const int cx=l[j].x>>3, cz=l[j].z>>3;
+            uint32_t group=0, scan=groups;
+            while(scan) {
+              int k=__builtin_ctz(scan); scan&=scan-1;
+              if((l[k].x>>3)==cx && (l[k].z>>3)==cz) group|=1U<<k;
+            }
+            groups&=~group;
+            if((group&(group-1)) && (unsigned)l[j].x<(unsigned)active_world_w && (unsigned)l[j].z<(unsigned)active_world_d) {
+              const ChunkColumn &c=getRingColumn(cx,cz);
+              const unsigned slab=vy>>3;
+              if(sweep_diagnostics) ++sweep_stats.packet_tests;
+              if(!(c.nonempty_mask&(1U<<slab)) || !(subchunk_pool[c.slot_idx[slab]].y_summary&(1U<<(vy&7)))) {
+                rejected|=group;
+                if(sweep_diagnostics) { ++sweep_stats.packet_rejects; sweep_stats.pixel_tests+=__builtin_popcount(group); }
+              }
+            }
+          }
+        }
         unsigned todo=pending;
         while(todo) {
           const int i=__builtin_ctz(todo); todo&=todo-1;
           Lane &a=l[i];
+          const int rejectX=a.x>>3, rejectZ=a.z>>3;
           while(a.steps<budget && (unsigned)a.x<(unsigned)active_world_w && (unsigned)a.z<(unsigned)active_world_d) {
-            const ChunkColumn &col=getRingColumn(a.x>>3,a.z>>3);
             const int slab=vy>>3, ly=vy&7, lx=a.x&7, lz=a.z&7;
-            const SubChunk *sc=(col.nonempty_mask&(1U<<slab))? &subchunk_pool[col.slot_idx[slab]]:nullptr;
+            const bool empty=(rejected&(1U<<i)) && (a.x>>3)==rejectX && (a.z>>3)==rejectZ;
+            const SubChunk *sc=nullptr;
+            if(!empty) {
+              const ChunkColumn &col=getRingColumn(a.x>>3,a.z>>3);
+              if(col.nonempty_mask&(1U<<slab)) sc=&subchunk_pool[col.slot_idx[slab]];
+            }
             const bool alongX=a.tx<a.tz;
             unsigned occ=0;
             if(sc) {
@@ -1929,7 +2001,7 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
             }
             const int pos=alongX?lx:lz, dir=alongX?a.sx:a.sz;
             const bool solid=occ&(1U<<pos);
-            if(sweep_diagnostics) ++sweep_stats.fine_cells;
+            if(sweep_diagnostics && !empty) ++sweep_stats.fine_cells;
             if(solid) {
               const uint8_t block=subchunkGetVoxel(sc,lx,ly,lz);
               const int32_t px=ox+(int32_t)(((int64_t)a.t*a.dx)>>16);
@@ -1945,7 +2017,9 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
             // Skip consecutive proven-empty cells on the next crossing axis.
             // Stop before another axis event, the chunk edge, or the ray budget.
             int run=1;
-            if(masks) {
+            if(empty) {
+              run=dir>0?8-pos:pos+1;
+            } else if(masks) {
               unsigned ahead=occ & (dir>0?(0xffU<<(pos+1)):((1U<<pos)-1));
               int target=ahead?(dir>0?__builtin_ctz(ahead):31-__builtin_clz(ahead)):(dir>0?8:-1);
               run=dir>0?target-pos:pos-target;
@@ -1979,15 +2053,25 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
         }
         vy+=sy; ty=sweepAdvance(ty,ddy,1);
       }
+      if(horizontal_async) {
+        if(cfg.show_crosshair) for(int i=0;i<n;++i) {
+          int x=base+i;
+          if((py==VIEW_H/2 && abs(x-SCREEN_W/2)<=3) || (abs(py-VIEW_H/2)<=2 && x==SCREEN_W/2)) strip_buf[x]=0xffff;
+        }
+        horizontalSubmitPixels(strip_buf+base,n);
+      }
     }
     if(cfg.show_crosshair) {
       if(py==VIEW_H/2) for(int x=-3;x<=3;++x) strip_buf[SCREEN_W/2+x]=0xffff;
       else if(abs(py-VIEW_H/2)<=2) strip_buf[SCREEN_W/2]=0xffff;
     }
-    lcd.pushImage(0,py,SCREEN_W,1,strip_buf);
+    if(horizontal_async) {
+      horizontalSPIWait(); horizontalSPI(0x1c)=savedUser; horizontalSPI(0x20)=savedUser1; horizontalSPI(0x08)=savedCtrl;
+    } else lcd.pushImage(0,py,SCREEN_W,1,strip_buf);
     if(((py-start)&7)==0) yield();
   }
   lcd.endWrite();
+  delete[] l;
 }
 
 static const char* getBlockName(uint8_t id) {
@@ -2179,6 +2263,12 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         client->text("P");
       } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
+      } else if (msg[0] == 'W' && !msg[1]) {
+        requested_packet_width = !requested_packet_width;
+      } else if (msg[0] == 'C' && !msg[1]) {
+        requested_collective = !requested_collective;
+      } else if (msg[0] == 'F' && !msg[1]) {
+        requested_async = !requested_async;
       } else if (msg[0] == 'X' && msg[1] == '\0') {
         requested_mask_toggle = !requested_mask_toggle;
       } else if (msg[0] == 'H' && msg[1] == '\0') {
@@ -2972,7 +3062,7 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
            (unsigned long)sweep_stats.pixel_tests);
   const size_t end = strlen(buf);
-  snprintf(buf+end, sizeof(buf)-end, "|%s", directional_pool ? "Precomputed" : "Compact");
+  snprintf(buf+end, sizeof(buf)-end, "|%s|%u rays|%s|%s", directional_pool ? "Precomputed" : "Compact", (unsigned)horizontal_width, horizontal_collective ? "Collective" : "Individual", horizontal_async ? "FIFO" : "LCD");
   ws_server.textAll(buf);
 }
 
@@ -3044,6 +3134,12 @@ void loop() {
       frame_clock_valid = false; smooth_frame_us = 0.0f;
       lcd_interlace_phase = 0;
     }
+  }
+  if (requested_packet_width || requested_collective || requested_async) {
+    if (requested_packet_width) { requested_packet_width=false; horizontal_width=horizontal_width==32?4:horizontal_width*2; }
+    if (requested_collective) { requested_collective=false; horizontal_collective=!horizontal_collective; }
+    if (requested_async) { requested_async=false; horizontal_async=!horizontal_async; }
+    frame_clock_valid=false; smooth_frame_us=0; lcd_interlace_phase=0;
   }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
