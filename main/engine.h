@@ -786,6 +786,7 @@ static void deleteSavedWorldSlot(uint8_t slot) {
   snprintf(dir_path, sizeof(dir_path), "/w%u", slot);
   if (!platformExists(dir_path)) return;
 
+  regionstore::invalidateCache();
   platformRemoveDirectory(dir_path);
   saved_world_exists = false;
 }

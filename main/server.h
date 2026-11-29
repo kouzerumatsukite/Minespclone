@@ -77,6 +77,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div class="pill">POS: <span id="stPos">0,0,0</span></div>
   <div class="pill">AIM: <span id="stHit" style="color:#fbbf24">--</span></div>
   <div class="pill">Stats: <span id="stStats">OFF</span></div>
+  <div class="pill">Storage: <span id="stStorage">--</span></div>
   <button onclick="sendCmd('R:0')">4 HDDA</button>
   <button onclick="sendCmd('R:1')">5 V-Sweep</button>
   <button onclick="sendCmd('R:2')">B Plane Sweep</button>
@@ -234,6 +235,7 @@ function connectWS() {
     document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane Sweep'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
     if(p[22] && document.activeElement!==document.getElementById('planeWidth')) document.getElementById('planeWidth').value=p[22];
+    if(p.length>=30) document.getElementById('stStorage').textContent = `index ${p[23]} hits / ${p[24]} misses; ${p[25]} absent hits; ${p[26]} records scanned; lookup avg ${p[27]} us / max ${p[28]} us; ${p[29]} B cache`;
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -519,7 +521,7 @@ static void broadcastTelemetry(float fps) {
   int yaw_deg = (int)roundf(player.yaw * 57.29578f) % 360;
   int pitch_deg = (int)roundf(player.pitch * 57.29578f);
 
-  char buf[320];
+  char buf[448];
   if (player.target.hit) {
     snprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|%s|%d,%d,%d",
              fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024,
@@ -541,5 +543,8 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
            (unsigned long)sweep_stats.pixel_tests, (unsigned)plane_width);
+  const size_t storageUsed=strlen(buf);
+  const auto& st=regionstore::cacheStats;
+  snprintf(buf+storageUsed,sizeof(buf)-storageUsed,"|%lu|%lu|%lu|%lu|%lu|%lu|%u",(unsigned long)st.hits,(unsigned long)st.misses,(unsigned long)st.negativeHits,(unsigned long)st.records,(unsigned long)(st.lookups?st.lookupUs/st.lookups:0),(unsigned long)st.maxLookupUs,(unsigned)sizeof(regionstore::cache));
   ws_server.textAll(buf);
 }

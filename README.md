@@ -1,3 +1,13 @@
+# V57 — Cached region indices
+
+V57 preserves `.r55` storage and the browser storage namespace. No format migration. `REGION_CACHE_ENTRIES` defaults to 2 on ESP8266 and 4 otherwise; override at compile time (1–32). Each entry holds 64 record offsets (offset + 1, so zero means absent), a path, LRU age, valid-prefix length and state. Native sizeof entry is 332 bytes. The cache is static, not dynamically sized. No chunk payloads are cached. Missing dirty files and absence of both base and backup are cached. All storage mutations must go through regionstore; call invalidateCache after external modifications or storage replacement. Successful appends update the offset directly; failed writes and compaction invalidate entries. Directory deletion invalidates all entries. Cached reads still validate the requested record checksum.
+
+Browser remote-control telemetry appends index hits/misses, empty-log hits, records scanned, average/max scan time and cache bytes. Counters are cumulative uint32 values, include compaction/append index accesses where applicable and can wrap. Timing counts scan() calls only; not generation or rendering. No hard real-time guarantee: cold log scans and recovery compaction remain synchronous. Cooperative indexing/loading is deferred. No hardware compilation or physical flash latency measurements yet.
+
+Native tests cover cold scan, repeated warm lookups, append updates, negative hits, LRU eviction, compaction invalidation, prior fault injection and rendering checksums. External mutations in tests explicitly invalidate the cache to simulate a restart or storage replacement.
+
+## Previous documentation
+
 # V56 — Storage reliability update
 
 V56 retains the V55 `.r55` disk format and browser storage namespace. No migration is required.
