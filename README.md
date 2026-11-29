@@ -1,6 +1,6 @@
-# Minespclone V59f — Continentalness and Ocean
+# Minespclone V59g — Mixed world
 
-Generator version 4. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
+Generator version 5. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
 
 ## Run
 
@@ -16,6 +16,8 @@ V59e: Desert (ID 5, sand surface and near-surface, no trees or water by default)
 
 V59f: Ocean (ID 7, default ground 5, water 12) varies seabed and islands using continentalness at a 1,024-block lattice. Ocean spawn begins above water if necessary; no boats, fluid simulation, or swimming changes.
 
+V59g: Mixed (ID 8, default ground 11, sea 8). Continentalness smoothly blends land and ocean floor; ruggedness blends plains, hills and mountains. Existing river contours carve land toward the shared water level. Hot/dry areas become desert; cold areas become snow, with elevation cooling. Water may freeze at its surface. Trees occur only in temperate areas. Climate boundaries are material classifications, not gradual material interpolation. No physical river drainage or fluid flow, and caves do not flood. Forest density is separate from moisture; climate determines tree eligibility. Atlas classification is sampled from the actual terrain height and climate rules, not a saved-world or full-resolution voxel view.
+
 ## Validation
 
 `sh build.sh`, `node generation_test.js`, `node terrain_test.js`, `node river_test.js`, `node test.js`, `node map_stats_test.js`. Native: `g++ -std=c++11 -O2 native_test.cpp -o native_test && ./native_test` (also with `-DENGINE_SMALL_POOL`). The new generation test checks 1,024 subchunks per available preset, repeats samples in reverse order, tests seed changes and uint32 max, material rules, exact HDDA/Plane 4/8/16/32 pixels and saved seed/version restoration. `generation_results.json` records measurements for seed 123456789 over X/Z -64..63. Reported low/high are the highest non-air voxel per column including water/trees. Tests do not establish universal geographical proportions.
@@ -23,3 +25,5 @@ V59f: Ocean (ID 7, default ground 5, water 12) varies seabed and islands using c
 Physical ESP8266/ESP32 compilation and deployment not verified. Interactive Chromium was blocked by the environment; browser JavaScript syntax is checked, not GUI behavior. Terrain is still generated synchronously and unmodified generated chunks are not persisted. The pool can run out and leave nonresident geometry absent; fresh vs reloaded frames can differ if camera height changes the working set. Sparse residency, persistent generated chunks, cooperative loading, visibility priority, and the 3D editor remain future milestones.
 
 Earlier changes: `HISTORY_through_v59b.md`.
+
+`node preview.js [output-folder]` creates PPM regional atlas and three real terrain patches for seed 123456789. `cross_version_test.js` compares the latest release against extracted sibling V59b–V59f folders; see usage comment.
