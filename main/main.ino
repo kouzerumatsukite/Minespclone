@@ -74,6 +74,9 @@ static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static uint8_t plane_width = 32;
 static bool plane_jump = true;
+static bool early_retire = true;
+static volatile int8_t requested_early_retire = -1;
+static int render_ylo=0, render_yhi=31;
 static volatile int8_t requested_plane_jump = -1;
 static uint8_t saved_plane_width = 32;
 static volatile uint8_t requested_plane_width = 0;
@@ -82,7 +85,7 @@ static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32;
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-struct BenchRequest { unsigned id, mode, width, ms, jump; };
+struct BenchRequest { unsigned id, mode, width, ms, jump, retire; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -195,7 +198,8 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V36 benchmark</strong> — camera frozen during each preset<br>
+  <button onclick="sendCmd('E:0')">Early retirement OFF</button> <button onclick="sendCmd('E:1')">Early retirement ON</button><br>
+  <strong>V37 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -236,15 +240,18 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,width=32,checked=true,jump=0) {
-  const i=presets.length; presets.push({name, args:[mode,width],jump});
+function addPreset(name,mode,width=32,checked=true,jump=0,retire=0) {
+  const i=presets.length; presets.push({name, args:[mode,width],jump,retire});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
-addPreset('HDDA',0);
-addPreset('V-Sweep hierarchy',1);
-for(const w of [4,8,16,32]) { addPreset('Plane '+w+' baseline',2,w); addPreset('Plane '+w+' jump',2,w,true,1); }
+for(const r of [0,1]) {
+  const suffix=r?' + retire':' baseline';
+  addPreset('HDDA'+suffix,0,32,true,0,r);
+  addPreset('V-Sweep'+suffix,1,32,true,0,r);
+  for(const w of [4,8,16,32]) addPreset('Plane '+w+' jump'+suffix,2,w,true,1,r);
+}
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
@@ -254,7 +261,7 @@ function nextBench(){
   if(!benchQueue.length){benchRunning=false;sendCmd('J:stop');benchStatus.textContent='Done';return;}
   benchCurrent=benchQueue.shift(); const id=++benchSeq;
   benchStatus.textContent='Running '+benchCurrent.name;
-  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump].join(','));
+  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump,benchCurrent.retire].join(','));
   benchTimer=setTimeout(()=>{log.value+=benchCurrent.name+' | timeout\n';stopBench();},benchMs+15000);
 }
 function runBench(){
@@ -707,6 +714,21 @@ static inline ChunkColumn &getRingColumn(int cx, int cz) {
   if (rx < 0) rx += active_cols_xz;
   if (rz < 0) rz += active_cols_xz;
   return world_cols[rz][rx];
+}
+
+// Snapshot only the resident geometry that the LCD renderers can see.
+// Missing subchunks are treated as air by all three renderers.
+static void rebuildRenderYBounds() {
+  render_ylo=0; render_yhi=active_world_h-1;
+  if(!early_retire || !subchunk_pool) return;
+  uint32_t mask=0;
+  for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx) {
+    const ChunkColumn &col=world_cols[cz][cx];
+    for(int sy=0;sy<active_world_h/8;++sy) if(col.nonempty_mask&(1U<<sy))
+      mask |= uint32_t(subchunk_pool[col.slot_idx[sy]].y_summary)<<(sy*8);
+  }
+  // An empty scene is safe with any bounds; retain full bounds for simplicity.
+  if(mask) {render_ylo=__builtin_ctz(mask); render_yhi=31-__builtin_clz(mask);}
 }
 
 static uint8_t worldGetVoxel(int x, int y, int z) {
@@ -1356,9 +1378,11 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
   int32_t dist_fp = 0;
   int steps_used = 0;
 
+  const int ylo = (!out_hit && stepY<0) ? render_ylo : 0;
+  const int yhi = (!out_hit && stepY>0) ? render_yhi : WORLD_H_CONST-1;
   // Outer loop: advance one horizontal Y-layer (vy = const) at a time
   while (steps_used < max_steps &&
-         (uint32_t)vy < (uint32_t)WORLD_H_CONST &&
+         (uint32_t)(vy-ylo) <= (uint32_t)(yhi-ylo) &&
          (uint32_t)vx < boundW &&
          (uint32_t)vz < boundD)
   {
@@ -1650,7 +1674,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   int32_t enter = 0;
   int axis = 0;
   const int64_t eye36 = (int64_t)oy * 65536;
-  const int64_t ceiling36 = (int64_t)active_world_h << 36;
+  const int64_t ceiling36 = (int64_t)(render_yhi+1) << 36;
+  const int64_t floor36 = (int64_t)render_ylo << 36;
   int first = 0, last = VIEW_H - 1;
   const int32_t depthLimit = max_steps * FP_ONE;
   int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
@@ -1681,7 +1706,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           uint32_t &word = pending[last >> 5];
           if (word & bit) {
             const int32_t slope = sweep_slope[last];
-            if (slope >= 0 || eye36 + (int64_t)slope * enter > 0) break;
+            if (slope >= 0 || eye36 + (int64_t)slope * enter > floor36 ||
+                (render_ylo>0 && eye36 + (int64_t)slope * enter == floor36)) break;
             word &= ~bit;
             --remaining;
           }
@@ -1879,6 +1905,8 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     const int sy=dy<0?-1:1;
+    const int ylo=dy<0?render_ylo:0;
+    const int yhi=dy>0?render_yhi:active_world_h-1;
     const int32_t ddy=sweepDelta(dy), firstY=first(oy,dy,ddy);
     for(int base=0;base<SCREEN_W;base+=width) {
       const int count=SCREEN_W-base<width?SCREEN_W-base:width;
@@ -1921,7 +1949,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               continue;
             }
             int laneM=m;
-            while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)a.y<(unsigned)active_world_h) {
+            while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo)) {
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
               uint8_t block=0;
@@ -1973,11 +2001,11 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                   } else {pending&=~(1U<<i); break;}
                   ++a.steps;
                 } while(a.steps<budget && (unsigned)laneM<boundM &&
-                        (unsigned)a.n<boundN && (unsigned)a.y<(unsigned)active_world_h &&
+                        (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo) &&
                         (laneM&~(emptySize-1))==em && (a.n&~(emptySize-1))==en &&
                         (a.y&~(emptySize-1))==emptyY);
                 if(!(pending&(1U<<i)) || a.steps>=budget || (unsigned)laneM>=boundM ||
-                   (unsigned)a.n>=boundN || (unsigned)a.y>=(unsigned)active_world_h) {
+                   (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) {
                   pending&=~(1U<<i); break;
                 }
                 if(laneM!=m) break; // sleep until the cube's exit plane
@@ -1992,7 +2020,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; if(Jump) laneM+=sm; break;
               } else {pending&=~(1U<<i);break;}
             }
-            if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)a.y>=(unsigned)active_world_h) pending&=~(1U<<i);
+            if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) pending&=~(1U<<i);
             if(Jump && (pending&(1U<<i))) {
               if((unsigned)laneM>=boundM) pending&=~(1U<<i);
               else {
@@ -2214,11 +2242,13 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         if(sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_plane_width=w;
       } else if (msg[0]=='Q' && msg[1]==':' && (msg[2]=='0'||msg[2]=='1') && !msg[3]) {
         requested_plane_jump=msg[2]-'0';
+      } else if (msg[0]=='E' && msg[1]==':' && (msg[2]=='0'||msg[2]=='1') && !msg[3]) {
+        requested_early_retire=msg[2]-'0';
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump)>=4 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump,&r.retire)==6 && r.retire<=1 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -2914,6 +2944,7 @@ static void renderServerStatsDisplay(float fps) {
 }
 
 static void renderLcdWorld(float fps) {
+  rebuildRenderYBounds();
   const float cp = cosf(player.pitch);
   const float sp = sinf(player.pitch);
   const float cy = cosf(player.yaw);
@@ -3117,6 +3148,10 @@ void loop() {
     const int q=requested_plane_jump; requested_plane_jump=-1;
     if(!bench_hold) {plane_jump=q!=0; frame_clock_valid=false; smooth_frame_us=0;}
   }
+  if(requested_early_retire>=0) {
+    const int q=requested_early_retire; requested_early_retire=-1;
+    if(!bench_hold) {early_retire=q!=0; frame_clock_valid=false; smooth_frame_us=0;}
+  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -3131,7 +3166,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width; plane_jump=r.jump!=0;
+      plane_width=r.width; plane_jump=r.jump!=0; early_retire=r.retire!=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
