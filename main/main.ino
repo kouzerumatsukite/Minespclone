@@ -84,6 +84,7 @@ static SweepStats sweep_stats = {};
 static const char *rendererName() {
   switch (renderer_mode) {
     case 1: return "Sweep";
+    case 2: return "H-Sweep";
     default: return "DDA";
   }
 }
@@ -170,6 +171,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button style="height:28px" onclick="sendCmd('R:0')">4 DDA</button>
   <button style="height:28px" onclick="sendCmd('R:1')">5 Sweep</button>
   <button style="height:28px" onclick="sendCmd('H')">6 Hierarchy</button>
+  <button style="height:28px" onclick="sendCmd('R:2')">7 H-Sweep</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
@@ -241,7 +243,7 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['DDA','Sweep'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['DDA','Sweep','H-Sweep'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
@@ -261,6 +263,7 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Digit7') { e.preventDefault(); sendCmd('R:2'); return; }
   if (e.code === 'Digit6') { e.preventDefault(); sendCmd('H'); return; }
   if (['Digit4','Digit5'].includes(e.code)) {
     e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
@@ -433,6 +436,8 @@ enum BlockID : uint8_t {
 
 struct __attribute__((aligned(4))) SubChunk {
   uint8_t voxels[256];
+  uint8_t maskX[64]; // [y*8+z], bits X
+  uint8_t maskZ[64]; // [y*8+x], bits Z
   uint8_t vertical_mask[64]; // [z * 8 + x], bit y = occupied
   uint8_t y4[4]; // 4x4 XZ summaries
   uint8_t y2[16]; // 2x2 XZ summaries
@@ -600,6 +605,8 @@ static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int l
 }
 
 static void subchunkRebuildPyramid(SubChunk *sc) {
+  memset(sc->maskX, 0, sizeof(sc->maskX));
+  memset(sc->maskZ, 0, sizeof(sc->maskZ));
   memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
   memset(sc->y4, 0, sizeof(sc->y4));
   memset(sc->y2, 0, sizeof(sc->y2));
@@ -610,6 +617,8 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
     for (int lz = 0; lz < 8; lz++) {
       for (int lx = 0; lx < 8; lx++) {
         if (subchunkGetVoxel(sc, lx, ly, lz) != BLOCK_AIR) {
+          sc->maskX[(ly << 3) | lz] |= (uint8_t)(1U << lx);
+          sc->maskZ[(ly << 3) | lx] |= (uint8_t)(1U << lz);
           sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
           sc->y4[((lz >> 2) << 1) | (lx >> 2)] |= (uint8_t)(1U << ly);
           sc->y2[((lz >> 1) << 2) | (lx >> 1)] |= (uint8_t)(1U << ly);
@@ -1777,6 +1786,104 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
   lcd.endWrite();
 }
 
+
+// Horizontal packet experiment: shared Y slabs, exact XZ crossings per lane.
+// Directional masks permit skipping empty runs along either X or Z.
+static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
+    int32_t fx, int32_t fy, int32_t fz, int32_t rx, int32_t rz,
+    int32_t ux, int32_t uy, int32_t uz) {
+  const int stride = cfg.interlaced_lcd ? 2 : 1;
+  const int start = cfg.interlaced_lcd ? (lcd_interlace_phase & 1) : 0;
+  const int budget = cfg.max_ray_steps;
+  const bool masks = sweep_hierarchy;
+  struct Lane { int32_t dx,dz,tx,tz,ddx,ddz,x,z,t; int sx,sz,axis,steps; };
+  lcd.startWrite();
+  for (int py=start; py<VIEW_H; py+=stride) {
+    const int ny=VIEW_H/2-py;
+    const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx, bz=fz+ny*uz-SCREEN_W/2*rz;
+    const int sy=dy<0?-1:1;
+    const int32_t ddy=sweepDelta(dy);
+    const int32_t fracY=oy&(FP_ONE-1);
+    const int32_t firstY=dy ? (int32_t)(((int64_t)(sy>0?FP_ONE-fracY:fracY)*ddy)>>FP_SHIFT) : INT32_MAX;
+    for (int base=0;base<SCREEN_W;base+=8) {
+      Lane l[8];
+      const int n=SCREEN_W-base<8?SCREEN_W-base:8;
+      unsigned pending=(1U<<n)-1;
+      for(int i=0;i<n;++i) {
+        Lane &a=l[i]; a.dx=bx+(base+i)*rx; a.dz=bz+(base+i)*rz;
+        a.sx=a.dx<0?-1:1; a.sz=a.dz<0?-1:1;
+        a.ddx=sweepDelta(a.dx); a.ddz=sweepDelta(a.dz);
+        a.x=ox>>FP_SHIFT; a.z=oz>>FP_SHIFT;
+        const int32_t qx=ox&(FP_ONE-1), qz=oz&(FP_ONE-1);
+        a.tx=a.dx?(int32_t)(((int64_t)(a.sx>0?FP_ONE-qx:qx)*a.ddx)>>FP_SHIFT):INT32_MAX;
+        a.tz=a.dz?(int32_t)(((int64_t)(a.sz>0?FP_ONE-qz:qz)*a.ddz)>>FP_SHIFT):INT32_MAX;
+        a.t=0; a.axis=0; a.steps=0;
+        strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+      }
+      int vy=oy>>FP_SHIFT; int32_t ty=firstY;
+      while(pending && (unsigned)vy<(unsigned)active_world_h) {
+        unsigned todo=pending;
+        while(todo) {
+          const int i=__builtin_ctz(todo); todo&=todo-1;
+          Lane &a=l[i];
+          while(a.steps<budget && (unsigned)a.x<(unsigned)active_world_w && (unsigned)a.z<(unsigned)active_world_d) {
+            const ChunkColumn &col=getRingColumn(a.x>>3,a.z>>3);
+            const int slab=vy>>3, ly=vy&7, lx=a.x&7, lz=a.z&7;
+            const SubChunk *sc=(col.nonempty_mask&(1U<<slab))? &subchunk_pool[col.slot_idx[slab]]:nullptr;
+            const bool alongX=a.tx<a.tz;
+            const unsigned occ=sc?(alongX?sc->maskX[ly*8+lz]:sc->maskZ[ly*8+lx]):0;
+            const int pos=alongX?lx:lz, dir=alongX?a.sx:a.sz;
+            const bool solid=occ&(1U<<pos);
+            if(sweep_diagnostics) ++sweep_stats.fine_cells;
+            if(solid) {
+              const uint8_t block=subchunkGetVoxel(sc,lx,ly,lz);
+              const int32_t px=ox+(int32_t)(((int64_t)a.t*a.dx)>>16);
+              const int32_t pz=oz+(int32_t)(((int64_t)a.t*a.dz)>>16);
+              const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
+              strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
+              pending&=~(1U<<i); break;
+            }
+            if(a.tx>=ty && a.tz>=ty) {
+              if(!dy) { pending&=~(1U<<i); break; }
+              a.t=ty; a.axis=1; ++a.steps; break;
+            }
+            // Skip consecutive proven-empty cells on the next crossing axis.
+            // Stop before another axis event, the chunk edge, or the ray budget.
+            int run=1;
+            if(masks) {
+              unsigned ahead=occ & (dir>0?(0xffU<<(pos+1)):((1U<<pos)-1));
+              int target=ahead?(dir>0?__builtin_ctz(ahead):31-__builtin_clz(ahead)):(dir>0?8:-1);
+              run=dir>0?target-pos:pos-target;
+              if(sweep_diagnostics) ++sweep_stats.chunk_tests;
+            }
+            int advanced=0;
+            do {
+              if(alongX) {
+                if(a.tx>=a.tz || a.tx>=ty) break;
+                a.t=a.tx; a.tx=sweepAdvance(a.tx,a.ddx,1); a.x+=a.sx; a.axis=0;
+              } else {
+                if(a.tz>a.tx || a.tz>=ty) break;
+                a.t=a.tz; a.tz=sweepAdvance(a.tz,a.ddz,1); a.z+=a.sz; a.axis=2;
+              }
+              ++a.steps; ++advanced;
+            } while(advanced<run && a.steps<budget);
+            if(sweep_diagnostics && advanced>1) { ++sweep_stats.chunk_rejects; sweep_stats.skipped_cells+=advanced-1; }
+          }
+          if(a.steps>=budget || (unsigned)a.x>=(unsigned)active_world_w || (unsigned)a.z>=(unsigned)active_world_d) pending&=~(1U<<i);
+        }
+        vy+=sy; ty=sweepAdvance(ty,ddy,1);
+      }
+    }
+    if(cfg.show_crosshair) {
+      if(py==VIEW_H/2) for(int x=-3;x<=3;++x) strip_buf[SCREEN_W/2+x]=0xffff;
+      else if(abs(py-VIEW_H/2)<=2) strip_buf[SCREEN_W/2]=0xffff;
+    }
+    lcd.pushImage(0,py,SCREEN_W,1,strip_buf);
+    if(((py-start)&7)==0) yield();
+  }
+  lcd.endWrite();
+}
+
 static const char* getBlockName(uint8_t id) {
   switch (id) {
     case BLOCK_BEDROCK:     return "BEDROCK";
@@ -1830,7 +1937,7 @@ static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  renderer_mode = (modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
+  renderer_mode = modeByte == 2 ? 2 : (modeByte == 1 || modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
   // Compatibility: old builds encoded Sweep/Hier in modeByte; spare byte stores the shared hierarchy toggle.
   const uint8_t hierarchyByte = EEPROM.read(sizeof(EngineConfig) + 1);
   if (modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) {
@@ -1838,7 +1945,7 @@ static void loadConfig() {
   } else {
     sweep_hierarchy = hierarchyByte != 0xA0;
   }
-  vertical_sweep = renderer_mode != 0;
+  vertical_sweep = renderer_mode == 1;
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
@@ -1964,7 +2071,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
 
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text("P");
-      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '1' && msg[3] == '\0') {
+      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
       } else if (msg[0] == 'H' && msg[1] == '\0') {
         requested_hierarchy_toggle = !requested_hierarchy_toggle;
@@ -2312,8 +2419,8 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      renderer_mode ^= 1U;
-      vertical_sweep = renderer_mode != 0; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
+      renderer_mode = (renderer_mode + 1U) % 3U;
+      vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 6) {
       sweep_hierarchy = !sweep_hierarchy; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 7 && select_pressed) {
@@ -2657,7 +2764,9 @@ static void renderLcdWorld(float fps) {
   const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
-  if (vertical_sweep) {
+  if (renderer_mode == 2) {
+    renderHorizontalSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  } else if (vertical_sweep) {
     renderVerticalSweep(eyeX, eyeY, eyeZ, cy, sy, player.pitch, fov_scale, aspect);
   } else if (cfg.world_h == 16) {
     if (cfg.fog_enabled) {
@@ -2748,7 +2857,7 @@ static void broadcastTelemetry(float fps) {
   }
   const size_t used = strlen(buf);
   snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
-           (unsigned)renderer_mode, renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
+           (unsigned)renderer_mode, renderer_mode == 2 ? (sweep_hierarchy ? "XZ masks" : "XZ cells") : renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
@@ -2797,11 +2906,11 @@ void loop() {
   pollWifiStatusAsync();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
-  if (wanted >= 0 && wanted <= 1) {
+  if (wanted >= 0 && wanted <= 2) {
     requested_renderer = -1;
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
-      vertical_sweep = renderer_mode != 0;
+      vertical_sweep = renderer_mode == 1;
      
       lcd_interlace_phase = 0;
       frame_clock_valid = false;
