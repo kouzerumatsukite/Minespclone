@@ -140,7 +140,7 @@ enum AppState : uint8_t {
   STATE_PLAYING
 };
 // Camera messages are queued by WS and applied at the frame boundary.
-struct BenchCamera { uint32_t x,y,z,yaw,pitch; int32_t ox,oz; unsigned slot,h,cols,ground,water,preset; };
+struct BenchCamera { uint32_t x,y,z,yaw,pitch; int32_t ox,oz; unsigned slot,h,cols,ground,water,preset,generator; uint32_t seed; };
 static BenchCamera camera_request;
 static volatile uint8_t camera_command=0; // 1 save, 2 restore, 3 resume
 static bool camera_hold=false;
@@ -208,7 +208,7 @@ static bool startWorldFromMenu(){
   // A missing metadata file is not proof that the region directory is empty.
   if(saved_world_exists||platformExists(dir))return false;
   resetPoolAndGrid();if(!active_pool_slots)return false;
-  initNewWorld();
+  generatorVersion=CURRENT_GENERATOR;initNewWorld();
  }
  if(!active_pool_slots)return false;
  ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
@@ -329,8 +329,8 @@ static void renderMenuScreen() {
     char buf[16];
 
     drawMenuItem(0, 20, "Preset", p_names[cfg.world_preset % 5]);
-    snprintf(buf, sizeof(buf), "%d blk", cfg.world_h);
-    drawMenuItem(1, 33, "Height fixed", buf);
+    snprintf(buf,sizeof(buf),"%08lX",(unsigned long)worldSeed);
+    drawMenuItem(1,33,"Seed hex",buf);
     snprintf(buf, sizeof(buf), "%dx%d", cfg.cols_xz * 8, cfg.cols_xz * 8);
     drawMenuItem(2, 46, "Horiz Size", buf);
     snprintf(buf, sizeof(buf), "%d", cfg.base_ground);
@@ -490,7 +490,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       applyWorldPreset((cfg.world_preset + (delta > 0 ? 1 : 4)) % 5);
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 1) {
-      cfg.world_h=32;
+      worldSeed+=delta; if(select_pressed)worldSeed=deriveSeed(worldSeed,millis());
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 2) {
       cfg.cols_xz += delta;
@@ -513,7 +513,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.water_level = (uint8_t)next_w;
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5 && select_pressed) {
-      saveConfig();
+      generatorVersion=CURRENT_GENERATOR;saveConfig();
       initNewWorld();
       lcd.fillScreen(TFT_BLACK);
       app_state = STATE_PLAYING; menu_sync_req = true;
@@ -824,19 +824,19 @@ static void handleCameraCommand() {
   if(cmd==1) {
     camera_hold=true; clearCameraInput();
     char buf[192];
-    snprintf(buf,sizeof(buf),"U|saved|%08lx,%08lx,%08lx,%08lx,%08lx,%ld,%ld,%u,%u,%u,%u,%u,%u",
+    snprintf(buf,sizeof(buf),"U|saved|%08lx,%08lx,%08lx,%08lx,%08lx,%ld,%ld,%u,%u,%u,%u,%u,%u,%08lx,%u",
       (unsigned long)cameraFloatBits(player.x),(unsigned long)cameraFloatBits(player.y),
       (unsigned long)cameraFloatBits(player.z),(unsigned long)cameraFloatBits(player.yaw),
       (unsigned long)cameraFloatBits(player.pitch),(long)stream_offset_x,(long)stream_offset_z,
       (unsigned)cfg.world_slot,(unsigned)cfg.world_h,(unsigned)cfg.cols_xz,(unsigned)cfg.base_ground,
-      (unsigned)cfg.water_level,(unsigned)cfg.world_preset);
+      (unsigned)cfg.water_level,(unsigned)cfg.world_preset,(unsigned long)worldSeed,(unsigned)generatorVersion);
     ws_server.textAll(buf); return;
   }
   const BenchCamera c=camera_request;
   const float x=cameraBitsFloat(c.x), y=cameraBitsFloat(c.y), z=cameraBitsFloat(c.z),
               yaw=cameraBitsFloat(c.yaw), pitch=cameraBitsFloat(c.pitch);
   if(c.slot!=cfg.world_slot || c.h!=cfg.world_h || c.cols!=cfg.cols_xz || c.ground!=cfg.base_ground ||
-     c.water!=cfg.water_level || c.preset!=cfg.world_preset) {
+     c.water!=cfg.water_level || c.preset!=cfg.world_preset || c.seed!=worldSeed || c.generator!=generatorVersion) {
     ws_server.textAll("U|error|World slot or generation settings differ"); return;
   }
   if(!isfinite(x)||!isfinite(y)||!isfinite(z)||!isfinite(yaw)||!isfinite(pitch)||

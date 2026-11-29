@@ -34,6 +34,19 @@ struct EngineConfig {
 };
 
 static EngineConfig cfg;
+static constexpr uint8_t CURRENT_GENERATOR=1;
+static constexpr unsigned PRESET_COUNT=5;
+static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&p<5;}
+static uint32_t worldSeed=0;
+static uint8_t generatorVersion=CURRENT_GENERATOR;
+static uint32_t deriveSeed(uint32_t parent,uint32_t tag){
+  uint32_t h=parent^tag; h^=h>>16; h*=0x7feb352du; h^=h>>15; h*=0x846ca68bu; return h^(h>>16);
+}
+static uint32_t fieldSeed(uint32_t tag){
+  if(!generatorVersion)return tag; // exact V59/V59b legacy terrain
+  uint32_t group=tag>=1200&&tag<1300?0x3000u:tag>=2000&&tag<3000?0x4000u:tag>=3000?0x2000u:0x1000u;
+  return deriveSeed(deriveSeed(worldSeed,group),tag);
+}
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
 static uint8_t renderer_mode = 0; // 0 HDDA, 1 Vertical Sweep, 2 Plane Sweep
 static volatile int8_t requested_renderer = -1;
@@ -468,7 +481,8 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   return true;
 }
 
-static constexpr uint32_t WORLD_MAGIC = 0x4D433959UL;
+static constexpr uint32_t LEGACY_WORLD_MAGIC = 0x4D433959UL;
+static constexpr uint32_t WORLD_MAGIC = 0x4D435345UL;
 struct SavedWorldMeta {
   uint32_t magic;
   uint8_t  world_h;
@@ -480,7 +494,10 @@ struct SavedWorldMeta {
   float    px, py, pz;
   float    yaw, pitch;
   uint8_t terrain_preset;
+  uint32_t seed;
+  uint8_t generator;
 };
+static_assert(offsetof(SavedWorldMeta,seed)==40,"Legacy metadata layout");
 
 #include "region.h"
 
@@ -564,24 +581,24 @@ static int noise3(int x,int y,int z,int scale,uint32_t seed){
 // River field: warped, signed value noise. Near-zero contours form channels.
 // Returns distance in noise units, not geometric blocks.
 static int riverDistance(int x,int z){
-  int wx=x+noise2(x,z,64,1201)/4;
-  int wz=z+noise2(x,z,64,1202)/4;
-  return abs(noise2(wx,wz,96,1203));
+  int wx=x+noise2(x,z,64,fieldSeed(1201))/4;
+  int wz=z+noise2(x,z,64,fieldSeed(1202))/4;
+  return abs(noise2(wx,wz,96,fieldSeed(1203)));
 }
 static int terrainHeight(int x,int z){
   if(cfg.world_preset==3)return cfg.base_ground;
-  int broad=noise2(x,z,96,101),detail=noise2(x,z,16,303),small=noise2(x,z,8,404);
+  int broad=noise2(x,z,96,fieldSeed(101)),detail=noise2(x,z,16,fieldSeed(303)),small=noise2(x,z,8,fieldSeed(404));
   int h=cfg.base_ground;
   if(cfg.world_preset==0)h+= (broad*3+detail*2+small)/128;
-  else if(cfg.world_preset==1||cfg.world_preset==4)h+=(broad*5+noise2(x,z,32,202)*5+detail*3+small)/128;
+  else if(cfg.world_preset==1||cfg.world_preset==4)h+=(broad*5+noise2(x,z,32,fieldSeed(202))*5+detail*3+small)/128;
   else {
-    int mask=noise2(x,z,128,505)+128;
-    int ridge=128-abs(noise2(x+noise2(x,z,64,606)/8,z,32,707));
+    int mask=noise2(x,z,128,fieldSeed(505))+128;
+    int ridge=128-abs(noise2(x+noise2(x,z,64,fieldSeed(606))/8,z,32,fieldSeed(707)));
     h+=(broad*4+detail*3+small*2)/128 + mask*ridge*20/32768;
   }
   if(cfg.world_preset==4){
     int d=riverDistance(x,z), water=cfg.water_level;
-    int bed=water-2-noise2(x,z,32,1204)/96;
+    int bed=water-2-noise2(x,z,32,fieldSeed(1204))/96;
     if(bed<1)bed=1;
     if(d<=7)h=h<bed?h:bed;
     else if(d<24){
@@ -595,10 +612,10 @@ static int terrainHeight(int x,int z){
 }
 static bool terrainCave(int x,int y,int z,int height){
   if(cfg.world_preset==0||cfg.world_preset==3||y<2||y>height-2)return false;
-  int a=noise3(x,y,z,12,801),b=noise3(x,y,z,8,902);
+  int a=noise3(x,y,z,12,fieldSeed(801)),b=noise3(x,y,z,8,fieldSeed(902));
   // Intersect two near-zero density bands to form winding tunnels.
   int width=cfg.world_preset==2?35:25;
-  return abs(a)<width && abs(b)<width && noise2(x,z,48,1003)>-55;
+  return abs(a)<width && abs(b)<width && noise2(x,z,48,fieldSeed(1003))>-55;
 }
 static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";default:return "Unknown";}}
 template<class Put,class Get>
@@ -619,7 +636,7 @@ static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,
   }
   if(cfg.world_preset!=3){
     int wx=base_wx+3,wz=base_wz+3,h=terrainHeight(wx,wz);
-    if(h>cfg.water_level+1&&h<25&&(hash2d(noiseCell(wx,8),noiseCell(wz,8),99)&7U)==0){
+    if(h>cfg.water_level+1&&h<25&&(hash2d(noiseCell(wx,8),noiseCell(wz,8),generatorVersion?fieldSeed(2001):99)&7U)==0){
       for(int y=h+1;y<=h+4;++y)if(y>=lo&&y<=hi&&!put(3,y,3,BLOCK_WOOD))return false;
       for(int y=h+3;y<=h+6;++y)if(y>=lo&&y<=hi){int r=y==h+6?1:2;
         for(int z=3-r;z<=3+r;++z)for(int x=3-r;x<=3+r;++x)if(get(x,y,z)==BLOCK_AIR&&!put(x,y,z,BLOCK_LEAVES))return false;
@@ -774,6 +791,7 @@ static bool saveFullWorldStateToFlash() {
   SavedWorldMeta meta={};
   meta.magic           = WORLD_MAGIC;
   meta.terrain_preset = cfg.world_preset;
+  meta.seed=worldSeed;meta.generator=generatorVersion;
   meta.world_h         = cfg.world_h;
   meta.cols_xz         = cfg.cols_xz;
   meta.base_ground     = cfg.base_ground;
@@ -889,13 +907,18 @@ static bool continueSavedWorld() {
   if (!platformExists(path)) return false;
 
   PlatformFile f = platformOpen(path, "r");
-  if (!f || f.size() < sizeof(SavedWorldMeta)) { if (f) f.close(); return false; }
-  SavedWorldMeta meta;
-  bool readOK=f.read((uint8_t *)&meta, sizeof(meta))==sizeof(meta);
+  if (!f) return false;
+  SavedWorldMeta meta={};
+  const size_t legacySize=offsetof(SavedWorldMeta,seed),size=f.size();
+  bool readOK=(size==legacySize||size==sizeof(meta)) && f.read((uint8_t *)&meta,size)==size;
   f.close();
-  if (!readOK || meta.magic != WORLD_MAGIC || meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
-      meta.world_h!=32 || meta.terrain_preset>4 || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
+  if(!readOK)return false;
+  if(size==legacySize){if(meta.magic!=LEGACY_WORLD_MAGIC)return false;meta.seed=0;meta.generator=0;}
+  else if(meta.magic!=WORLD_MAGIC||meta.generator>CURRENT_GENERATOR)return false;
+  if (meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
+      meta.world_h!=32 || !validPresetVersion(meta.terrain_preset,meta.generator) || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
 
+  worldSeed=meta.seed;generatorVersion=meta.generator;
   cfg.world_preset = meta.terrain_preset;
   cfg.world_h     = 32;
   cfg.cols_xz     = meta.cols_xz;
@@ -1945,6 +1968,7 @@ static void applyWorldPreset(uint8_t preset_id) {
 }
 
 static void setDefaultConfig() {
+  worldSeed=0;generatorVersion=CURRENT_GENERATOR;
   cfg.magic          = CFG_MAGIC;
 #if defined(ESP8266) || defined(ESP32)
   cfg.max_pool_slots = 0;
