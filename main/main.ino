@@ -1831,6 +1831,25 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 }
 
 
+// Set to 0 to compare against V21's scalar compact extraction.
+#ifndef HORIZONTAL_SWAR_X
+#define HORIZONTAL_SWAR_X 1
+#endif
+
+// Little-endian ESP8266: gather bit y of four adjacent bytes into bits 0..3.
+// Unsigned multiplication intentionally wraps at 32 bits.
+static inline uint32_t horizontalGather4(uint32_t word, unsigned y) {
+  return ((((word >> y) & 0x01010101U) * 0x01020408U) >> 24) & 15U;
+}
+
+static inline uint8_t horizontalGatherX(const uint8_t *row, unsigned y) {
+  uint32_t lo, hi;
+  // memcpy avoids strict-aliasing violations. Rows are naturally aligned.
+  memcpy(&lo, row, sizeof(lo));
+  memcpy(&hi, row + 4, sizeof(hi));
+  return (uint8_t)(horizontalGather4(lo, y) | (horizontalGather4(hi, y) << 4));
+}
+
 // Number of consecutive boundary events allowed by an inclusive time limit.
 // Preserve sweepAdvance saturation and avoid division when the full run fits.
 static inline int horizontalRunCount(int32_t t, int32_t delta,
@@ -1892,10 +1911,17 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
                 const uint8_t *m = directional_pool + (sc-subchunk_pool)*128;
                 occ = alongX ? m[ly*8+lz] : m[64+ly*8+lx];
               } else if(masks) {
-                const int offset=alongX?lz*8:lx;
-                const int stride=alongX?1:8;
-                for(int k=0;k<8;++k)
-                  occ |= ((sc->vertical_mask[offset+k*stride] >> ly)&1U)<<k;
+#if HORIZONTAL_SWAR_X
+                if (alongX) {
+                  occ = horizontalGatherX(&sc->vertical_mask[lz*8], ly);
+                } else
+#endif
+                {
+                  const int offset=alongX?lz*8:lx;
+                  const int stride=alongX?1:8;
+                  for(int k=0;k<8;++k)
+                    occ |= ((sc->vertical_mask[offset+k*stride] >> ly)&1U)<<k;
+                }
               } else {
                 occ = (sc->vertical_mask[lz*8+lx] & (1U<<ly))
                     ? (1U<<(alongX?lx:lz)) : 0;
