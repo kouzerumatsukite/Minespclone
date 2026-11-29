@@ -120,16 +120,31 @@ static constexpr int SCREEN_H     = 128;
 static constexpr int HUD_H        = 16;
 static constexpr int VIEW_H       = SCREEN_H - HUD_H;
 static constexpr int STRIP_LINES  = 1;
-static constexpr int MAX_COLS_XZ  = 6;
+#if defined(ESP8266) || defined(ENGINE_SMALL_POOL)
+static constexpr int MAX_COLS_XZ = 6;
+static constexpr int MAX_POOL_SLOTS = 144;
+using PoolSlot = uint8_t;
+#else
+static constexpr int MAX_COLS_XZ = 16;
+static constexpr int MAX_POOL_SLOTS = 1024;
+using PoolSlot = uint16_t;
+#endif
+static constexpr PoolSlot INVALID_SLOT = (PoolSlot)~PoolSlot(0);
+static constexpr int MAX_MANUAL_POOL = MAX_POOL_SLOTS < 252 ? MAX_POOL_SLOTS : 252;
 static constexpr int CHUNK_W      = 8;
 static constexpr int MAX_SUB_Y    = 4;
-static constexpr int MAX_POOL_SLOTS = 48;
+
 static constexpr int RESERVED_EDIT_SLOTS = 4;
 
 // Greedy 3D Sub-Chunk Streaming & Emergency-Only Eviction Thresholds
 // Always loads sub-chunks across the entire active world window until the slab pool or
 // free DRAM approaches capacity; only evicts farthest sub-chunks during an emergency.
-static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 10240; // 10 KB Wi-Fi/TCP stack safety floor
+#if defined(ESP32)
+static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 32768;
+#else
+static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 10240;
+#endif
+// // 10 KB Wi-Fi/TCP stack safety floor
 static constexpr int      EMERGENCY_MIN_FREE_SLOTS  = RESERVED_EDIT_SLOTS;
 
 static int active_pool_slots = 32;
@@ -168,14 +183,33 @@ struct __attribute__((aligned(4))) SubChunk {
 struct ChunkColumn {
   uint8_t nonempty_mask;
   uint8_t dirty;
-  uint8_t slot_idx[MAX_SUB_Y];
+  PoolSlot slot_idx[MAX_SUB_Y];
 };
 
 static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
 // Optional sidecar: 64 X masks + 64 Z masks per physical pool slot.
 
-static uint64_t    pool_free_mask = 0;
+static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
+static int pool_free_count = 0;
+static inline int poolFreeCount() { return pool_free_count; }
+static inline PoolSlot poolTake() {
+  for (int i=0;i<(active_pool_slots+31)/32;++i) {
+    uint32_t bits=pool_free_words[i];
+    if(bits) { unsigned bit=__builtin_ctz(bits); pool_free_words[i]=bits&(bits-1); --pool_free_count; return (PoolSlot)(i*32+bit); }
+  }
+  return INVALID_SLOT;
+}
+static inline void poolRelease(PoolSlot slot) {
+  if(slot>=active_pool_slots) return;
+  uint32_t bit=1U<<(slot&31); uint32_t &word=pool_free_words[slot>>5];
+  if(!(word&bit)) { word|=bit; ++pool_free_count; }
+}
+static void poolResetFree() {
+  memset(pool_free_words,0,sizeof(pool_free_words));
+  for(int i=0;i<active_pool_slots;++i) pool_free_words[i>>5]|=1U<<(i&31);
+  pool_free_count=active_pool_slots;
+}
 static ChunkColumn world_cols[MAX_COLS_XZ][MAX_COLS_XZ];
 
 static int32_t stream_offset_x = 0;
@@ -405,11 +439,10 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
 
   if (!allocated) {
     if (id == BLOCK_AIR) return true;
-    int free_count = __builtin_popcountll(pool_free_mask);
+    int free_count = poolFreeCount();
     if (reserve_guard && free_count <= RESERVED_EDIT_SLOTS) return false;
-    if (pool_free_mask == 0ULL) return false;
-    uint8_t slot = (uint8_t)__builtin_ctzll(pool_free_mask);
-    pool_free_mask &= ~(1ULL << slot);
+    if (poolFreeCount() == 0) return false;
+    PoolSlot slot = poolTake();
     memset(&subchunk_pool[slot], 0, sizeof(SubChunk));
     col.slot_idx[sy] = slot;
     col.nonempty_mask |= (1U << sy);
@@ -424,9 +457,9 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   }
 
   if (sc->l3 == 0) {
-    uint8_t slot = col.slot_idx[sy];
-    pool_free_mask |= (1ULL << slot);
-    col.slot_idx[sy] = 0xFF;
+    PoolSlot slot = col.slot_idx[sy];
+    poolRelease(slot);
+    col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
   }
   return true;
@@ -513,11 +546,11 @@ static void unloadSubChunk(int cx, int sy, int cz) {
     if (col.dirty) {
       saveColumnIfDirty(cx, cz);
     }
-    uint8_t slot = col.slot_idx[sy];
+    PoolSlot slot = col.slot_idx[sy];
     if (slot < active_pool_slots) {
-      pool_free_mask |= (1ULL << slot);
+      poolRelease(slot);
     }
-    col.slot_idx[sy] = 0xFF;
+    col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
   }
   getRingLoadedMask(cx, cz) &= ~(1U << sy);
@@ -553,10 +586,9 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
           }
           if (skip_blocks > 0) f.seek(skip_blocks * 256, PLATFORM_SEEK_CUR);
 
-          int free_count = __builtin_popcountll(pool_free_mask);
-          if (free_count > RESERVED_EDIT_SLOTS && pool_free_mask != 0ULL) {
-            uint8_t slot = (uint8_t)__builtin_ctzll(pool_free_mask);
-            pool_free_mask &= ~(1ULL << slot);
+          int free_count = poolFreeCount();
+          if (free_count > RESERVED_EDIT_SLOTS && poolFreeCount() != 0) {
+            PoolSlot slot = poolTake();
             SubChunk *sc = &subchunk_pool[slot];
             memset(sc, 0, sizeof(SubChunk));
             f.read(sc->voxels, 256);
@@ -566,8 +598,8 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
               col.slot_idx[sy] = slot;
               col.nonempty_mask |= (1U << sy);
             } else {
-              pool_free_mask |= (1ULL << slot);
-              col.slot_idx[sy] = 0xFF;
+              poolRelease(slot);
+              col.slot_idx[sy] = INVALID_SLOT;
             }
             lmask |= (1U << sy);
             f.close();
@@ -731,13 +763,14 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4) {
     if (best_cx < 0) break; // Every sub-chunk in the active world window is already loaded!
 
     // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
-    int free_count = __builtin_popcountll(pool_free_mask);
+    int free_count = poolFreeCount();
     if (free_count <= EMERGENCY_MIN_FREE_SLOTS) {
       if (!evictFarthestSubChunk(pcx, psy, pcz, best_d2)) {
         break; // Pool is full and no loaded sub-chunk is farther than this candidate
       }
     }
 
+    if ((step & 15)==0) platformYield();
     if (!loadSingleSubChunk(best_cx, best_sy, best_cz)) {
       // Emergency fallback if pool ran out mid-generation
       if (evictFarthestSubChunk(pcx, psy, pcz, best_d2)) {
@@ -796,30 +829,20 @@ static void deleteSavedWorldSlot(uint8_t slot) {
 }
 
 static void resetPoolAndGrid() {
-  if (cfg.max_pool_slots < 24) cfg.max_pool_slots = 24;
-  if (cfg.max_pool_slots > MAX_POOL_SLOTS) cfg.max_pool_slots = MAX_POOL_SLOTS;
-
-  // Dynamic DRAM pool sizing: free & reallocate exact cfg.max_pool_slots when changed
-  if (subchunk_pool == nullptr || allocated_pool_capacity != cfg.max_pool_slots) {
-    if (subchunk_pool != nullptr) {
-      free(subchunk_pool);
-      subchunk_pool = nullptr;
-      allocated_pool_capacity = 0;
-    }
-    uint8_t target = cfg.max_pool_slots;
-    while (target >= 16) {
-      const size_t bytes = (size_t)target * sizeof(SubChunk);
-      if (platformFreeHeap() < bytes + EMERGENCY_FREE_HEAP_BYTES + 2048U) {
-        target -= 4;
-        continue;
-      }
-      subchunk_pool = (SubChunk *)malloc(bytes);
-      if (subchunk_pool != nullptr) {
-        allocated_pool_capacity = target;
-        cfg.max_pool_slots = target;
-        break;
-      }
-      target -= 4;
+  // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
+  const size_t reserve = EMERGENCY_FREE_HEAP_BYTES + 4096U;
+  const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
+  int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
+  if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
+  int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
+  if(target > limit) target=limit;
+  if(subchunk_pool == nullptr || allocated_pool_capacity != target) {
+    free(subchunk_pool); subchunk_pool=nullptr; allocated_pool_capacity=0;
+    while(target>=16) {
+      size_t bytes=(size_t)target*sizeof(SubChunk);
+      if(platformFreeHeap() >= bytes+reserve) subchunk_pool=(SubChunk*)malloc(bytes);
+      if(subchunk_pool) { allocated_pool_capacity=target; break; }
+      target-=4;
     }
   }
 
@@ -833,14 +856,14 @@ static void resetPoolAndGrid() {
   active_world_d    = active_cols_xz * CHUNK_W;
   active_world_h    = cfg.world_h;
 
-  pool_free_mask = (active_pool_slots >= 64) ? ~0ULL : ((1ULL << active_pool_slots) - 1ULL);
+  poolResetFree();
   for (int cz = 0; cz < MAX_COLS_XZ; cz++) {
     for (int cx = 0; cx < MAX_COLS_XZ; cx++) {
       world_cols[cz][cx].nonempty_mask = 0;
       world_cols[cz][cx].dirty = 0;
       col_loaded_mask[cz][cx] = 0;
       for (int sy = 0; sy < MAX_SUB_Y; sy++) {
-        world_cols[cz][cx].slot_idx[sy] = 0xFF;
+        world_cols[cz][cx].slot_idx[sy] = INVALID_SLOT;
       }
     }
   }
@@ -888,7 +911,8 @@ static bool continueSavedWorld() {
   SavedWorldMeta meta;
   f.read((uint8_t *)&meta, sizeof(meta));
   f.close();
-  if (meta.magic != CFG_MAGIC) return false;
+  if (meta.magic != CFG_MAGIC || meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
+      (meta.world_h!=16 && meta.world_h!=24 && meta.world_h!=32)) return false;
 
   cfg.world_h     = meta.world_h;
   cfg.cols_xz     = meta.cols_xz;
@@ -1942,10 +1966,17 @@ static void applyWorldPreset(uint8_t preset_id) {
 
 static void setDefaultConfig() {
   cfg.magic          = CFG_MAGIC;
-  cfg.max_pool_slots = 40;
+#if defined(ESP8266) || defined(ESP32)
+  cfg.max_pool_slots = 0;
+#else
+  cfg.max_pool_slots = 40; // keep reference lab stable
+#endif
   cfg.play_mode      = 1;
   cfg.world_slot     = 0;
   applyWorldPreset(0);
+#if defined(ESP32)
+  cfg.cols_xz = 12; // larger default for new configurations
+#endif
   cfg.fov_pct        = 72;
   cfg.max_ray_steps  = 44;
   cfg.fog_enabled    = true;

@@ -14,9 +14,32 @@
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
+#if defined(ESP32)
+#include <driver/spi_master.h>
+#endif
 // ============================================================================
-// 1. LOVYANGFX ST7735 CONFIGURATION FOR ESP8266 (128x128, DC = D6/GPIO12)
+// 1. LOVYANGFX ST7735 CONFIGURATION (128x128, board-specific pins below)
 // ============================================================================
+// Override these defaults for your specific board before compiling.
+#if defined(ESP8266)
+#define LCD_SCK 14
+#define LCD_MOSI 13
+#define LCD_CS 4
+#define LCD_DC 5
+#define LCD_RST 16
+#elif defined(ESP32)
+// Classic ESP32 DevKit example; other variants need their own pin mapping.
+#define LCD_SCK 18
+#define LCD_MOSI 23
+#define LCD_CS 5
+#define LCD_DC 27
+#define LCD_RST 33
+#else
+#error Unsupported Arduino platform
+#endif
+#define LCD_MISO -1
+#define LCD_SPI_FREQ 40000000
+
 class LGFX_ESP8266_ST7735 : public lgfx::LGFX_Device {
   lgfx::Panel_ST7735S _panel_instance;
   lgfx::Bus_SPI       _bus_instance;
@@ -26,20 +49,23 @@ public:
     {
       auto bcfg = _bus_instance.config();
       bcfg.spi_mode   = 0;
-      bcfg.freq_write = 40000000;
+      bcfg.freq_write = LCD_SPI_FREQ;
+#if defined(ESP32)
+      bcfg.spi_host = SPI2_HOST;
+#endif
       bcfg.freq_read  = 16000000;
-      bcfg.pin_sclk   = 14;
-      bcfg.pin_mosi   = 13;
-      bcfg.pin_miso   = -1;
-      bcfg.pin_dc     =  5;
+      bcfg.pin_sclk   = LCD_SCK;
+      bcfg.pin_mosi   = LCD_MOSI;
+      bcfg.pin_miso   = LCD_MISO;
+      bcfg.pin_dc     = LCD_DC;
       _bus_instance.config(bcfg);
       _panel_instance.setBus(&_bus_instance);
     }
 
     {
       auto pcfg = _panel_instance.config();
-      pcfg.pin_cs           = 4;
-      pcfg.pin_rst          = 16;
+      pcfg.pin_cs           = LCD_CS;
+      pcfg.pin_rst          = LCD_RST;
       pcfg.pin_busy         = -1;
       pcfg.panel_width      = 128;
       pcfg.panel_height     = 128;
@@ -123,8 +149,8 @@ static void loadConfig() {
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
-      cfg.cols_xz < 4 || cfg.cols_xz > 6 ||
-      cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_POOL_SLOTS) {
+      cfg.cols_xz < 4 || cfg.cols_xz > MAX_COLS_XZ ||
+      (cfg.max_pool_slots != 0 && (cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_MANUAL_POOL))) {
     setDefaultConfig();
     plane_width = saved_plane_width = 32;
     renderer_mode = 0;
@@ -273,7 +299,8 @@ static void renderMenuScreen() {
   else if (app_state == STATE_MENU_ENGINE) {
     drawMenuHeader("ENGINE / DRAM TWEAK");
     char buf[16];
-    snprintf(buf, sizeof(buf), "%d slots", cfg.max_pool_slots);
+    if(cfg.max_pool_slots) snprintf(buf, sizeof(buf), "%d slots", cfg.max_pool_slots);
+    else snprintf(buf,sizeof(buf),"Auto");
     drawMenuItem(0, 24, "Slab Pool", buf);
     drawMenuItem(1, 40, "< Back to Main");
 
@@ -281,7 +308,8 @@ static void renderMenuScreen() {
     lcd.drawFastHLine(0, 62, SCREEN_W, TFT_DARKGREY);
     lcd.setTextColor(TFT_GREENYELLOW, rgb565(10, 15, 28));
     lcd.setCursor(6, 70);
-    lcd.printf("Pool RAM: ~%u KB", pool_kb);
+    if(cfg.max_pool_slots) lcd.printf("Pool RAM: ~%u KB", pool_kb);
+    else lcd.print("Pool RAM: adaptive");
     lcd.setTextColor(TFT_LIGHTGREY, rgb565(10, 15, 28));
     lcd.setCursor(6, 84);
     lcd.printf("Free Heap: %u KB", ESP.getFreeHeap() / 1024);
@@ -400,7 +428,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.play_mode = (cfg.play_mode + (delta > 0 ? 1 : 2)) % 3;
       saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 2 && select_pressed) {
-      if (!continueSavedWorld()) initNewWorld();
+      if (!continueSavedWorld()) { if(saved_world_exists) { platformLog("Cannot open saved world; preserved\n"); return; } initNewWorld(); }
       lcd.fillScreen(TFT_BLACK);
       app_state = STATE_PLAYING; menu_sync_req = true;
     } else if (menu_cursor == 3 && select_pressed) {
@@ -421,8 +449,8 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 2) {
       cfg.cols_xz += delta;
-      if (cfg.cols_xz < 4) cfg.cols_xz = 6;
-      if (cfg.cols_xz > 6) cfg.cols_xz = 4;
+      if (cfg.cols_xz < 4) cfg.cols_xz = MAX_COLS_XZ;
+      if (cfg.cols_xz > MAX_COLS_XZ) cfg.cols_xz = 4;
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 3) {
       int max_g = cfg.world_h - 6;
@@ -451,8 +479,8 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   else if (app_state == STATE_MENU_ENGINE) {
     if (menu_cursor == 0) {
       int next_slots = (int)cfg.max_pool_slots + delta * 4;
-      if (next_slots < 24) next_slots = 48;
-      if (next_slots > 48) next_slots = 24;
+      if (!cfg.max_pool_slots) next_slots = delta>0 ? 24 : MAX_MANUAL_POOL;
+      else if (next_slots < 24 || next_slots > MAX_MANUAL_POOL) next_slots = 0;
       cfg.max_pool_slots = (uint8_t)next_slots;
       saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 1 && select_pressed) {
@@ -632,7 +660,7 @@ static void renderServerStatsDisplay(float fps) {
   if (now - last_lcd_ms < 250) return;
   last_lcd_ms = now;
 
-  int used_slots = active_pool_slots - __builtin_popcountll(pool_free_mask);
+  int used_slots = active_pool_slots - poolFreeCount();
   uint32_t free_kb = ESP.getFreeHeap() / 1024;
   int wx = (int)floorf(player.x) + stream_offset_x;
   int wy = (int)floorf(player.y);
@@ -675,7 +703,7 @@ static void renderServerStatsDisplay(float fps) {
 
 static void renderLcdWorld(float fps) {
   engineRenderViewport();
-  int used_slots = active_pool_slots - __builtin_popcountll(pool_free_mask);
+  int used_slots = active_pool_slots - poolFreeCount();
   lcd.fillRect(0, VIEW_H, SCREEN_W, HUD_H, TFT_BLACK);
   lcd.drawFastHLine(0, VIEW_H, SCREEN_W, TFT_DARKGREY);
   lcd.setTextSize(1);

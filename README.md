@@ -1,3 +1,20 @@
+# Minespclone V52 — hardware-adaptive pool
+
+Open `main/main.ino` in Arduino IDE. In Engine / DRAM Tweak, select **Auto** (new device configurations default to Auto). Old EEPROM manual settings remain intact; select Auto explicitly to migrate. Pool allocation happens when a world is initialized, loaded or its grid is reset, not every frame. Automatic capacity is bounded by free heap minus reserve, grid capacity plus edit slots, and platform slot limit. Allocation retries reduce capacity by four slots, with a minimum allocation of 16. A failed allocation logs an error; no slots are exposed. The reserve is 14 KiB on ESP8266 and 36 KiB on ESP32. This is a policy, not a guarantee against later allocation failures. Pool memory remains allocated when individual chunks are evicted.
+
+| Target | Grid maximum | Pool maximum | Slot index |
+|---|---|---|---|
+| ESP8266 | 48 x 48 x 32 | 144 | 8-bit |
+| ESP32 / native / WASM | 128 x 128 x 32 | 1024 | 16-bit |
+
+The configuration byte retains its previous EEPROM layout: zero means Auto; manual settings run from 24 to 144 (ESP8266) or 252 (ESP32), in increments of four. ESP32 fresh configuration defaults to a 96 x 96 window, but presets and existing worlds retain their own dimensions. Change Horiz Size in New World before creating a new world. Larger worlds cannot be loaded by small-grid firmware; the Continue path preserves the existing save if it cannot load it. Back up worlds before flashing. Vertical height remains limited to 16/24/32, and ray step budget still limits visibility. Larger grids incur streaming scan overhead.
+
+LCD pin macros are grouped in main.ino. ESP8266 GPIO 14/13/4/5/16 are unchanged. ESP32 GPIO 18/23/5/27/33 and SPI2_HOST are example defaults for classic ESP32 DevKit; edit for your board. ESP32 uses the ordinary allocator, not an explicit PSRAM allocator. Actual ESP32 and ESP8266 builds and wiring are untested; no Arduino toolchain available. Existing ESP32 networking adapter remains preparatory; concurrent WebSocket callbacks have not been stress-tested. No codec, world transfer or WebGL client changes.
+
+Native tests: `g++ -std=c++11 -O2 native_test.cpp -o native_test && ./native_test`; repeat with `-DENGINE_SMALL_POOL` for compact layout. Tests cover pool exhaustion, release/reuse, low simulated heap, larger procedural scene with 393 occupied slots, matching renderer checksums, and original reference scene. WASM lab remains pinned to the 40-slot reference scene for reproducibility; larger-grid tests currently run natively. WASM storage keeps the V51 namespace. Run `node test.js` for reference pixel comparisons. The prebuilt wasm is included.
+
+## Earlier architecture and laboratory notes (historical)
+
 # Minespclone V50 — architecture refactor
 
 Open `main/main.ino` in Arduino IDE (the sketch folder must be named `main`), with `engine.h` and `server.h` beside it. Existing ESP8266 pin assignments, libraries, EEPROM layout, LittleFS file formats, WebSocket commands and benchmark camera token format are retained. Back up your world before flashing.

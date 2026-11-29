@@ -25,7 +25,8 @@ static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile
 static bool platformExists(const char* p){if(files.count(p))return true;std::string prefix=std::string(p)+"/";for(auto& e:files)if(e.first.compare(0,prefix.size(),prefix)==0)return true;return false;}
 static void platformMkdir(const char*){}
 static void platformRemoveDirectory(const char* p){std::string prefix=std::string(p)+"/";for(auto i=files.begin();i!=files.end();)if(i->first.compare(0,prefix.size(),prefix)==0)i=files.erase(i);else ++i;}
-static uint32_t platformFreeHeap(){return 1000000;}
+static uint32_t testHeap=1000000;
+static uint32_t platformFreeHeap(){return testHeap;}
 static uint32_t platformMicros(){return (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 static void platformYield(){}
 static uint32_t platformReadWord(const uint32_t* p){return *p;}
@@ -48,5 +49,26 @@ int main(){
   uint32_t reference=0;
   bench_active=true; bench_warmup=false;
   for(int mode=0;mode<3;++mode){renderer_mode=mode;vertical_sweep=mode==1;for(int width: {4,8,16,32}){if(mode!=2&&width!=4)continue;plane_width=width;if(mode==2)assert(preparePlaneLanes(width));memset(framebuffer,0,sizeof(framebuffer));lcd_interlace_phase=0;engineRenderViewport();engineRenderViewport();uint32_t h=checksum();printf("mode=%d width=%d checksum=%08x\n",mode,width,h);assert(h!=0);if(mode==0)reference=h;if(mode==2)assert(h==reference);}}
-  releasePlaneLanes();free(subchunk_pool);return 0;
+  releasePlaneLanes();
+  cfg.max_pool_slots=0;cfg.cols_xz=MAX_COLS_XZ;cfg.world_h=32;
+  resetPoolAndGrid();assert(active_pool_slots==MAX_POOL_SLOTS);
+  for(int i=0;i<active_pool_slots;++i)assert(poolTake()==i);
+  assert(poolTake()==INVALID_SLOT && poolFreeCount()==0);
+  for(int i=active_pool_slots-1;i>=0;--i)poolRelease((PoolSlot)i);
+  assert(poolFreeCount()==active_pool_slots);
+  poolRelease(0);assert(poolFreeCount()==active_pool_slots);
+  // Exercise a large window with actual terrain and all true-pitch renderers.
+  player.x=active_world_w*0.5f+0.5f;player.z=active_world_d*0.5f+0.5f;player.y=9;
+  update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
+  int usedSlots=active_pool_slots-poolFreeCount();
+  printf("Auto pool=%d used=%d grid=%dx%d slotBytes=%zu\n",active_pool_slots,usedSlots,active_world_w,active_world_d,sizeof(PoolSlot));
+  if(MAX_POOL_SLOTS>255)assert(usedSlots>255);
+  renderer_mode=0;vertical_sweep=false;lcd_interlace_phase=0;memset(framebuffer,0,sizeof(framebuffer));engineRenderViewport();engineRenderViewport();reference=checksum();
+  for(int width:{4,8,16,32}) {renderer_mode=2;plane_width=width;assert(preparePlaneLanes(width));lcd_interlace_phase=0;memset(framebuffer,0,sizeof(framebuffer));engineRenderViewport();engineRenderViewport();printf("wide plane %d %08x vs %08x\n",width,checksum(),reference);assert(checksum()==reference);}
+  releasePlaneLanes();free(subchunk_pool);subchunk_pool=nullptr;allocated_pool_capacity=0;
+  testHeap=EMERGENCY_FREE_HEAP_BYTES+4096+sizeof(SubChunk)*40;
+  resetPoolAndGrid();assert(active_pool_slots==40 && poolFreeCount()==40);
+  free(subchunk_pool);subchunk_pool=nullptr;allocated_pool_capacity=0;
+  testHeap=EMERGENCY_FREE_HEAP_BYTES;resetPoolAndGrid();assert(active_pool_slots==0 && poolTake()==INVALID_SLOT);
+  puts("Adaptive budget and insufficient heap checks passed");return 0;
 }

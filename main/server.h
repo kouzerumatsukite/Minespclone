@@ -475,7 +475,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
             menu_cursor = 0;
             menu_dirty = true;
           } else if (app_state != STATE_SPLASH) {
-            if (!continueSavedWorld()) initNewWorld();
+            if (!continueSavedWorld()) { if(saved_world_exists) { platformLog("Cannot open saved world; preserved\n"); return; } initNewWorld(); }
             lcd.fillScreen(TFT_BLACK);
             app_state = STATE_PLAYING;
           }
@@ -515,7 +515,7 @@ static void broadcastTelemetry(float fps) {
   if (now - last_tx_ms < 220) return;
   last_tx_ms = now;
 
-  int used_slots = active_pool_slots - __builtin_popcountll(pool_free_mask);
+  int used_slots = active_pool_slots - poolFreeCount();
   int yaw_deg = (int)roundf(player.yaw * 57.29578f) % 360;
   int pitch_deg = (int)roundf(player.pitch * 57.29578f);
 

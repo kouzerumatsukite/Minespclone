@@ -21,9 +21,9 @@ static float hypotf(float x,float y){return sqrtf(x*x+y*y);}
 static float roundf(float x){return x<0?-floorf(-x+0.5f):floorf(x+0.5f);}
 static int abs(int x){return x<0?-x:x;}
 // Engine owns at most two simultaneous allocations (pool and lane workspace).
-alignas(16) static unsigned char arena[2][65536];
-static bool used[2];
-static void* malloc(size_t n){if(n>sizeof(arena[0]))return nullptr;for(int i=0;i<2;++i)if(!used[i]){used[i]=true;return arena[i];}return nullptr;}
+alignas(16) static unsigned char arena[2][360448];
+static size_t used[2];
+static void* malloc(size_t n){if(n>sizeof(arena[0]))return nullptr;for(int i=0;i<2;++i)if(!used[i]){used[i]=n?n:1;return arena[i];}return nullptr;}
 static void free(void* p){for(int i=0;i<2;++i)if(p==arena[i])used[i]=false;}
 namespace std {struct nothrow_t{}; static const nothrow_t nothrow={};}
 void* operator new[](size_t n,const std::nothrow_t&) noexcept{return malloc(n);}
@@ -35,7 +35,7 @@ static PlatformFile platformOpen(const char*p,const char*m){PlatformFile f;f.id=
 static bool platformExists(const char*p){return hostExists(p);}
 static void platformMkdir(const char*){}
 static void platformRemoveDirectory(const char*p){hostRemove(p);}
-static uint32_t platformFreeHeap(){return 1000000;}
+static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-used[1]);}
 static uint32_t platformMicros(){return hostMicros();}
 static void platformYield(){}
 static uint32_t platformReadWord(const uint32_t*p){return *p;}
