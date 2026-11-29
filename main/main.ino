@@ -73,15 +73,11 @@ static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static constexpr int PLANE_WIDTH = 32;
-static unsigned plane_cache_entries=0;
-static unsigned voxel_cache_entries=0;
-static uint32_t voxel_cache_hits=0, voxel_cache_misses=0;
-static uint32_t bench_voxel_hits=0, bench_voxel_misses=0;
-static bool validCacheSize(unsigned n) { return n==0 || n==1 || n==4 || n==8 || n==16 || n==32; }
-static volatile bool requested_cache_cycle=false, requested_voxel_cycle=false;
-static uint32_t plane_cache_hits=0, plane_cache_misses=0;
-static uint32_t bench_cache_hits=0, bench_cache_misses=0;
-struct BenchRequest { unsigned id, mode, cache, voxel, ms; };
+// Optional cache diagnostics (Serial, enabled with T). Off in performance builds.
+#ifndef PLANE_CACHE_STATS
+#define PLANE_CACHE_STATS 0
+#endif
+struct BenchRequest { unsigned id, mode, ms; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -192,7 +188,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V30 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V32 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -233,21 +229,15 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,cache=0,checked=true,voxel=0) {
-  const i=presets.length; presets.push({name, args:[mode,cache,voxel]});
+function addPreset(name,mode,checked=true) {
+  const i=presets.length; presets.push({name, args:[mode]});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
 addPreset('HDDA',0);
 addPreset('V-Sweep hierarchy',1);
-for(const n of [1,4,8,16,32]) { addPreset('HDDA cache '+n,0,n,false); addPreset('V-Sweep cache '+n,1,n,false); }
-for(const n of [1,4,8,16,32]) for(const [name,mode] of [['HDDA',0],['V-Sweep',1]]) {
-  addPreset(name+' voxel '+n,mode,0,false,n);
-  addPreset(name+' combined '+n,mode,n,false,n);
-}
-addPreset('Plane 32 hierarchy (cache off)',2);
-for(const n of [1,4,8,16,32]) addPreset('Plane 32 cache '+n,2,n);
+addPreset('Plane 32 hierarchy + cache 8',2);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
@@ -266,7 +256,7 @@ function runBench(){
   if(!benchQueue.length)return;
   benchMs=Math.round(Math.max(1,Math.min(60,Number(document.getElementById('benchSec').value)||3))*1000);
   remoteKeyMask=0;sendCmd('K:0'); if(document.pointerLockElement)document.exitPointerLock();
-  log.value='Preset | FPS (passes/s) | Render ms/pass | Frames | Elapsed ms | Heap B | Primary hits | Primary misses | Primary Hit % | Material hits | Material misses | Material Hit %\n';
+  log.value='Preset | FPS (passes/s) | Render ms/pass | Frames | Elapsed ms | Heap B\n';
   benchRunning=true;nextBench();
 }
 function stopBench(){clearTimeout(benchTimer);benchRunning=false;benchQueue=[];sendCmd('J:stop');benchStatus.textContent='Stopped';}
@@ -315,7 +305,7 @@ function connectWS() {
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
     document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane 32'][Number(p[12])] || '--';
-    document.getElementById('stAdaptive').textContent = (p[13] || '--') + (' / Primary '+(p[22]||'0')+' / Material '+(p[23]||'0'));
+    document.getElementById('stAdaptive').textContent = p[13] || '--';
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -338,8 +328,6 @@ window.addEventListener('keydown', (e) => {
   if (['Digit4','Digit5'].includes(e.code)) {
     e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
   }
-  if (e.code === 'KeyC') { e.preventDefault(); sendCmd('C'); return; }
-  if (e.code === 'KeyV') { e.preventDefault(); sendCmd('C:V'); return; }
   if (e.code === 'KeyT') { e.preventDefault(); sendCmd('T'); return; }
   if (e.code === 'KeyM') { sendCmd('A:MENU'); return; }
   if (e.code === 'KeyE') { sendCmd('A:M'); return; }
@@ -1324,31 +1312,6 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
            (vy & mask) == y0 && (vz & mask) == z0);
 }
 
-// V30: frame-local direct mapped cache. Full local coordinate tags;
-// vertical summaries and HDDA region sizes have different payloads.
-struct FrameCacheEntry { uint32_t key, value; };
-static FrameCacheEntry frame_cache[32];
-// Packed XYZ tag + material byte; separate from occupancy cache.
-static uint32_t material_cache[32];
-static_assert(MAX_COLS_XZ*CHUNK_W <= 256 && MAX_SUB_Y*8 <= 256,
-              "Frame cache coordinate overflow");
-static inline unsigned frameCacheIndex(unsigned x,unsigned y,unsigned z) {
-  return (x*13U+y*7U+z*5U)&(plane_cache_entries-1U);
-}
-static inline uint32_t frameCacheKey(unsigned x,unsigned y,unsigned z,unsigned kind) {
-  return (kind<<24)|(x<<16)|(z<<8)|y;
-}
-
-static inline uint8_t cachedMaterial(const SubChunk *sc, unsigned x,unsigned y,unsigned z) {
-  if (!voxel_cache_entries) return subchunkGetVoxel(sc,x&7,y&7,z&7);
-  const uint32_t key=(x<<24)|(z<<16)|(y<<8);
-  const unsigned idx=(x*13U+y*7U+z*5U)&(voxel_cache_entries-1U);
-  uint32_t &entry=material_cache[idx];
-  if ((entry&0xffffff00U)==key) { ++voxel_cache_hits; return uint8_t(entry); }
-  const uint8_t material=subchunkGetVoxel(sc,x&7,y&7,z&7);
-  entry=key|material; ++voxel_cache_misses; return material;
-}
-
 template <int WORLD_H_CONST, bool FOG_ENABLED>
 static uint16_t IRAM_ATTR traceRaySpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
@@ -1402,20 +1365,8 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
       const ChunkColumn &col = getRingColumn(cx, cz);
 
       if (use_hdda) {
-        int size;
-        if (plane_cache_entries && !out_hit) {
-          const uint32_t key=frameCacheKey(vx,vy,vz,0);
-          FrameCacheEntry &e=frame_cache[frameCacheIndex(vx,vy,vz)];
-          if(e.key==key) {size=e.value; ++plane_cache_hits;}
-          else {
-            size=((col.nonempty_mask >> sy)&1U)
-                ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]],vx&7,ly,vz&7):8;
-            e.key=key; e.value=size; ++plane_cache_misses;
-          }
-        } else {
-          size=((col.nonempty_mask >> sy)&1U)
-              ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]],vx&7,ly,vz&7):8;
-        }
+        const int size = ((col.nonempty_mask >> sy) & 1U)
+            ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]], vx & 7, ly, vz & 7) : 8;
         if (sweep_diagnostics && !out_hit) ++sweep_stats.chunk_tests;
         if (size) {
           const int before = steps_used;
@@ -1448,7 +1399,7 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
       }
 
       const SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
-      const uint8_t block = out_hit ? subchunkGetVoxel(sc,vx&7,ly,vz&7) : cachedMaterial(sc,vx,vy,vz);
+      const uint8_t block = subchunkGetVoxel(sc, vx & 7, ly, vz & 7);
 
       if (block != BLOCK_AIR) {
         if (out_hit) {
@@ -1671,19 +1622,6 @@ static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int
   return mask;
 }
 
-// Cache raw occupancy, never a ray-dependent rejection decision.
-static inline uint32_t sweepCachedMask(const ChunkColumn &col,int x,int z,int size) {
-  if (!plane_cache_entries)
-    return size==1?sweepOccupancy(col,x&7,z&7):sweepChunkY(col,size,x&7,z&7);
-  const unsigned ax=x&~(size-1), az=z&~(size-1);
-  const uint32_t key=frameCacheKey(ax,0,az,size);
-  FrameCacheEntry &e=frame_cache[frameCacheIndex(ax/size,size,az/size)];
-  if(e.key==key) {++plane_cache_hits; return e.value;}
-  const uint32_t value=size==1?sweepOccupancy(col,x&7,z&7):sweepChunkY(col,size,x&7,z&7);
-  e.key=key; e.value=value; ++plane_cache_misses;
-  return value;
-}
-
 static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
                         uint16_t *dst, int max_steps, bool fog) {
@@ -1752,7 +1690,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const int cx = vx >> shift, cz = vz >> shift;
           if (cx == cachedX[level] && cz == cachedZ[level]) continue;
           cachedX[level] = cx; cachedZ[level] = cz;
-          const uint32_t chunkY = sweepCachedMask(col,vx,vz,size);
+          const uint32_t chunkY = sweepChunkY(col,size,vx&7,vz&7);
           if (sweep_diagnostics) ++sweep_stats.chunk_tests;
           const int nx = sx > 0 ? size-(vx&(size-1)) : (vx&(size-1))+1;
           const int nz = sz > 0 ? size-(vz&(size-1)) : (vz&(size-1))+1;
@@ -1792,7 +1730,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         if (jumped) continue;
       }
       if (sweep_diagnostics) ++sweep_stats.fine_cells;
-      const uint32_t occ = sweepCachedMask(col,vx,vz,1);
+      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
         const int64_t baseA = eye36 + (int64_t)sweep_slope[0]*enter;
@@ -1847,7 +1785,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
               v = oz + (int32_t)(((int64_t)dz*t)>>16);
             }
             const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
-            const uint8_t block = cachedMaterial(sc,vx,vy,vz);
+            const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
             dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog);
             pending[word] &= ~(1U<<bit);
             --remaining;
@@ -1896,17 +1834,17 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
-template<bool Cache>
-static void renderPlaneSweepImpl(int32_t ox,int32_t oy,int32_t oz,
+static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   struct PlaneLane { int32_t dx,dz,tm,tn,ty,dm,dn,t; int n,y,sn,axis,steps; };
   PlaneLane *lanes=new(std::nothrow) PlaneLane[PLANE_WIDTH];
   if(!lanes) {bench_render_failed=true; return;}
   static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
-  uint32_t cache[Cache?32:1];
-  const unsigned cacheMask=Cache?plane_cache_entries-1:0;
+  uint32_t cache[8];
+#if PLANE_CACHE_STATS
   uint32_t hits=0, misses=0;
+#endif
   const int stride=cfg.interlaced_lcd?2:1, start=cfg.interlaced_lcd?(lcd_interlace_phase&1):0;
   const int budget=cfg.max_ray_steps;
   const int32_t inf=INT32_MAX;
@@ -1950,7 +1888,8 @@ static void renderPlaneSweepImpl(int32_t ox,int32_t oy,int32_t oz,
         int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
-        if(Cache) memset(cache,0xff,plane_cache_entries*sizeof(uint32_t));
+        // Major/minor orientation is group-local; reset before any group reuse.
+        memset(cache,0xff,sizeof(cache));
         while(pending && (unsigned)m<boundM) {
           uint32_t todo=pending;
           while(todo) {
@@ -1960,29 +1899,29 @@ static void renderPlaneSweepImpl(int32_t ox,int32_t oy,int32_t oz,
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
               uint8_t block=0;
-              uint32_t key=0; unsigned index=0; bool hit=false;
-              if(Cache) {
-                key=(uint32_t(m)<<24)|(uint32_t(a.n)<<16)|(uint32_t(y)<<8);
-                index=(unsigned(a.n)*5U+unsigned(y))&cacheMask;
-                const uint32_t entry=cache[index];
-                hit=(entry&0xffffff00U)==key;
-                if(hit) {block=uint8_t(entry); ++hits;} else ++misses;
-              }
+              const uint32_t key=(uint32_t(m)<<24)|(uint32_t(a.n)<<16)|(uint32_t(y)<<8);
+              const unsigned index=(unsigned(a.n)*5U+unsigned(y))&7U;
+              const uint32_t entry=cache[index];
+              const bool hit=(entry&0xffffff00U)==key;
+              if(hit) block=uint8_t(entry);
+#if PLANE_CACHE_STATS
+              if(sweep_diagnostics) { if(hit) ++hits; else ++misses; }
+#endif
               if(!hit) {
-              bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
-              const SubChunk *sc=nullptr;
-              if(!empty) {
-                if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
-                if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
-                const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
-                if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
-                if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
-              }
-              if(!empty && sc && (sc->vertical_mask[lz*8+lx]&(1U<<ly))) {
-                block=subchunkGetVoxel(sc,lx,ly,lz);
-              }
-              if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
-              if(Cache) cache[index]=key|block;
+                bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
+                const SubChunk *sc=nullptr;
+                if(!empty) {
+                  if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
+                  if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
+                  const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
+                  if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
+                }
+                if(!empty && sc && (sc->vertical_mask[lz*8+lx]&(1U<<ly))) {
+                  block=subchunkGetVoxel(sc,lx,ly,lz);
+                }
+                if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
+                cache[index]=key|block;
               }
               if(block) {
                 const int32_t px=ox+(int32_t)(((int64_t)a.t*a.dx)>>16);
@@ -1991,7 +1930,7 @@ static void renderPlaneSweepImpl(int32_t ox,int32_t oy,int32_t oz,
                 strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
                 pending&=~(1U<<i); break;
               }
-              // Tie order: Y, Z, X, matching H-Sweep.
+              // Tie order: Y, Z, X, matching original traversal.
               if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
                 a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps;
               } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
@@ -2014,13 +1953,9 @@ static void renderPlaneSweepImpl(int32_t ox,int32_t oy,int32_t oz,
     if(((py-start)&7)==0) yield();
   }
   lcd.endWrite(); delete[] lanes;
-  if(Cache) {plane_cache_hits=hits; plane_cache_misses=misses;}
-}
-static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
-    int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
-    int32_t ux,int32_t uy,int32_t uz) {
-  if(plane_cache_entries) renderPlaneSweepImpl<true>(ox,oy,oz,fx,fy,fz,rx,rz,ux,uy,uz);
-  else renderPlaneSweepImpl<false>(ox,oy,oz,fx,fy,fz,rx,rz,ux,uy,uz);
+#if PLANE_CACHE_STATS
+  if(sweep_diagnostics) Serial.printf("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
+#endif
 }
 
 static const char* getBlockName(uint8_t id) {
@@ -2210,13 +2145,9 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r;
-        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.cache,&r.voxel,&r.ms)==5 && r.mode<=2 && validCacheSize(r.cache) && validCacheSize(r.voxel) && (r.mode!=2 || r.voxel==0) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u",&r.id,&r.mode,&r.ms)==3 && r.mode<=2 && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
-      } else if (strcmp(msg,"C:V")==0) {
-        requested_voxel_cycle=true;
-      } else if (msg[0] == 'C' && msg[1] == '\0') {
-        requested_cache_cycle=true;
       } else if (msg[0] == 'T' && msg[1] == '\0') {
         requested_stats_toggle = !requested_stats_toggle;
       } else if (msg[0] == 'K' && msg[1] == ':') {
@@ -2965,10 +2896,6 @@ static void renderLcdWorld(float fps) {
 
 static void renderFrame(float fps) {
   sweep_stats = {};
-  plane_cache_hits=plane_cache_misses=0;
-  voxel_cache_hits=voxel_cache_misses=0;
-  if(voxel_cache_entries && renderer_mode!=2) memset(material_cache,0xff,sizeof(material_cache));
-  if (plane_cache_entries && renderer_mode!=2) memset(frame_cache,0xff,sizeof(frame_cache));
   if (cfg.play_mode == 1) renderServerStatsDisplay(fps);
   else renderLcdWorld(fps);
 }
@@ -3006,8 +2933,6 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
            (unsigned long)sweep_stats.pixel_tests);
-  const size_t end=strlen(buf);
-  snprintf(buf+end,sizeof(buf)-end,"|%u|%u",plane_cache_entries,renderer_mode==2?0:voxel_cache_entries);
   ws_server.textAll(buf);
 }
 
@@ -3064,16 +2989,6 @@ void loop() {
       menu_sync_req = true;
     }
   }
-  if(requested_cache_cycle) {
-    requested_cache_cycle=false;
-    plane_cache_entries=plane_cache_entries==0?1:plane_cache_entries==1?4:plane_cache_entries==32?0:plane_cache_entries*2;
-    frame_clock_valid=false; smooth_frame_us=0;
-  }
-  if(requested_voxel_cycle) {
-    requested_voxel_cycle=false;
-    if(renderer_mode!=2) voxel_cache_entries=voxel_cache_entries==0?1:voxel_cache_entries==1?4:voxel_cache_entries==32?0:voxel_cache_entries*2;
-    frame_clock_valid=false; smooth_frame_us=0;
-  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -3087,9 +3002,7 @@ void loop() {
     if(!ok) {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
-      renderer_mode=r.mode; vertical_sweep=r.mode==1; plane_cache_entries=r.cache; voxel_cache_entries=r.voxel;
-      bench_cache_hits=bench_cache_misses=0;
-      bench_voxel_hits=bench_voxel_misses=0;
+      renderer_mode=r.mode; vertical_sweep=r.mode==1;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
@@ -3151,17 +3064,11 @@ void loop() {
     if(bench_warmup) {bench_warmup=false; bench_begin=micros();}
     else {
       ++bench_frames; bench_render_us+=render_elapsed;
-      bench_cache_hits+=plane_cache_hits; bench_cache_misses+=plane_cache_misses;
-      bench_voxel_hits+=voxel_cache_hits; bench_voxel_misses+=voxel_cache_misses;
       const uint32_t elapsed=micros()-bench_begin;
       if(elapsed>=bench_duration*1000UL) {
-        char b[256]; snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u|%lu|%lu|%.2f|%lu|%lu|%.2f",bench_id,
+        char b[128]; snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u",bench_id,
           bench_frames*1000000.0/elapsed,bench_render_us/(1000.0*bench_frames),
-          (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap(),
-          (unsigned long)bench_cache_hits,(unsigned long)bench_cache_misses,
-          (bench_cache_hits||bench_cache_misses)?100.0*bench_cache_hits/(bench_cache_hits+bench_cache_misses):0.0,
-          (unsigned long)bench_voxel_hits,(unsigned long)bench_voxel_misses,
-          (bench_voxel_hits||bench_voxel_misses)?100.0*bench_voxel_hits/(bench_voxel_hits+bench_voxel_misses):0.0);
+          (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap());
         bench_active=false; bench_hold_since=millis(); ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
         ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
         ws_server.textAll(b);
