@@ -10,7 +10,7 @@ extern "C" {
 float sinf(float); float cosf(float); float tanf(float);
 uint32_t hostMicros();
 int hostOpen(const char*,int); int hostSize(int); int hostRead(int,int,void*,int); int hostWrite(int,int,const void*,int); int hostClose(int);
-int hostExists(const char*); void hostRemove(const char*);
+int hostExists(const char*); int hostRename(const char*,const char*); int hostNextDirty(const char*,char*,int); void hostRemove(const char*);
 void* memset(void* p,int v,size_t n){auto b=(unsigned char*)p;while(n--)*b++=v;return p;}
 void* memcpy(void* p,const void* q,size_t n){auto b=(unsigned char*)p;auto a=(const unsigned char*)q;while(n--)*b++=*a++;return p;}
 char* strncpy(char* p,const char* q,size_t n){auto b=p;while(n&&*q){*b++=*q++;--n;}while(n--)*b++=0;return p;}
@@ -36,6 +36,9 @@ static bool platformFinishWrite(PlatformFile& f){int ok=hostClose(f.id);f.id=0;r
 static bool platformExists(const char*p){return hostExists(p);}
 static void platformMkdir(const char*){}
 static void platformRemoveDirectory(const char*p){hostRemove(p);}
+static bool platformRemove(const char*p){hostRemove(p);return !hostExists(p);}
+static bool platformRename(const char*a,const char*b){return hostRename(a,b);}
+static bool platformNextDirty(const char*d,char*p,size_t n){return hostNextDirty(d,p,n);}
 static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-used[1]);}
 static uint32_t platformMicros(){return hostMicros();}
 static void platformYield(){}
@@ -67,8 +70,8 @@ extern "C" uint32_t* labChunk(int x,int y,int z){
 extern "C" uint8_t* labChunkPixels(){return mapRaw;}
 
 extern "C" int labStorageTest(int stage){
- const char* p="/w0/region-test.r54";uint8_t a[256],b[256];memset(a,0x55,256);
- if(stage==0){if(!regionstore::append(p,7,a)||!regionstore::append(p,8,a)||!regionstore::append(p,7,nullptr))return 0;}
+ const char* p="/w0/region-test.r55";uint8_t a[256],b[256];memset(a,0x55,256);
+ if(stage==0){if(!regionstore::append(p,7,a)||!regionstore::append(p,8,a)||!regionstore::append(p,7,nullptr)||!regionstore::compact(p))return 0;}
  if(regionstore::scan(p,7,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(b[i])return 0;
  if(regionstore::scan(p,8,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(a[i]!=b[i])return 0;return 1;
 }

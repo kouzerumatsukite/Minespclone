@@ -1,12 +1,14 @@
 // Shared browser/Node host. Storage uses a dedicated namespace.
 async function createLab(bytes, storage) {
-  let e; const handles=new Map(); let next=1; const prefix='minespclone:v54:';
+  let e; const handles=new Map(); let next=1; const prefix='minespclone:v55:';
   const mem=()=>new Uint8Array(e.memory.buffer);
   const path=p=>{const m=mem();let end=p;while(m[end])end++;return new TextDecoder().decode(m.subarray(p,end));};
   const keys=()=>Array.from({length:storage.length},(_,i)=>storage.key(i)).filter(k=>k&&k.startsWith(prefix));
   const env={sinf:Math.sin,cosf:Math.cos,tanf:Math.tan,hostMicros:()=>Math.floor(performance.now()*1000)>>>0,
     hostExists(p){const k=prefix+path(p);return keys().some(x=>x===k||x.startsWith(k+'/'))?1:0;},
     hostRemove(p){const k=prefix+path(p);for(const x of keys())if(x===k||x.startsWith(k+'/'))storage.removeItem(x);},
+    hostRename(a,b){const x=prefix+path(a),y=prefix+path(b),v=storage.getItem(x);if(v===null||storage.getItem(y)!==null)return 0;try{storage.setItem(y,v);storage.removeItem(x);return 1;}catch(e){return 0;}},
+    hostNextDirty(d,p,n){const dir=prefix+path(d)+'/';const k=keys().find(k=>k.startsWith(dir)&&k.endsWith('_dirty.r55'));if(!k)return 0;const a=new TextEncoder().encode(k.slice(prefix.length,-10)+'.r55');if(a.length>=n)return 0;mem().set(a,p);mem()[p+a.length]=0;return 1;},
     hostOpen(p,w){const k=prefix+path(p),s=storage.getItem(k);if(!w&&s===null)return 0;const id=next++;handles.set(id,{k,w,data:w===1||s===null?new Uint8Array():Uint8Array.from(atob(s),c=>c.charCodeAt(0))});return id;},
     hostSize(id){return handles.get(id).data.length;},
     hostRead(id,pos,p,n){const d=handles.get(id).data.subarray(pos,pos+n);mem().set(d,p);return d.length;},

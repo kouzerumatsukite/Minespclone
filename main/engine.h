@@ -497,7 +497,7 @@ static bool saveColumnIfDirty(int cx, int cz) {
   ChunkColumn &col = getRingColumn(cx, cz);
   if (!col.dirty) return true;
   if (!fs_ready) return false;
-  char dir[16], path[40]; snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  char dir[16], path[64]; snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   if (!platformExists(dir)) platformMkdir(dir);
   int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
   regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
@@ -628,7 +628,7 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
 
   if (fs_ready) {
     int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    char path[40]; regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
+    char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
     uint8_t raw[256];int status=regionstore::scan(path,regionstore::key(gx,sy,gz),raw);
     if(status<0){platformLog("Region read failed\n");return false;}
     if(status==1){
@@ -753,6 +753,7 @@ static bool saveFullWorldStateToFlash() {
   snprintf(dir_path, sizeof(dir_path), "/w%u", cfg.world_slot);
   if (!platformExists(dir_path)) platformMkdir(dir_path);
 
+  if(!regionstore::compactWorld(dir_path)) return false;
   SavedWorldMeta meta;
   meta.magic           = CFG_MAGIC;
   meta.world_h         = cfg.world_h;

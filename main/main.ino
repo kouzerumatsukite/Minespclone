@@ -107,6 +107,19 @@ static void platformRemoveDirectory(const char* path) {
 #endif
   LittleFS.rmdir(path);
 }
+static bool platformRemove(const char* p){return LittleFS.remove(p);}
+static bool platformRename(const char* a,const char* b){return LittleFS.rename(a,b);}
+static bool platformNextDirty(const char* dir,char* out,size_t cap){
+#if defined(ESP32)
+ File folder=LittleFS.open(dir); if(!folder)return false;
+ for(File f=folder.openNextFile();f;f=folder.openNextFile()) {String name=f.path();f.close();
+#else
+ Dir folder=LittleFS.openDir(dir);while(folder.next()){String name=folder.fileName();
+#endif
+ if(!name.startsWith("/"))name=String(dir)+"/"+name;
+ if(name.endsWith("_dirty.r55")){name.remove(name.length()-10);name+=".r55";if(name.length()>=cap)return false;strcpy(out,name.c_str());return true;}}
+ return false;
+}
 static inline uint32_t platformFreeHeap() { return ESP.getFreeHeap(); }
 static inline uint32_t platformMicros() { return micros(); }
 static inline void platformYield() { yield(); }
