@@ -92,5 +92,5 @@ extern "C" int labStorageTest(int stage){
  if(regionstore::scan(p,8,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(a[i]!=b[i])return 0;return 1;
 }
 
-extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int v=field==0?treeDensity(x,z):0;worldSeed=os;generatorVersion=og;return v;}
+extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):0;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int d=riverDistance(x,z);worldSeed=oldSeed;generatorVersion=oldGen;return d;}

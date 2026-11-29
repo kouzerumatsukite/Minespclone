@@ -1,6 +1,6 @@
-# Minespclone V59d — Natural tree distribution and branching
+# Minespclone V59e — Climate, Desert and Snowlands
 
-Generator version 2. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
+Generator version 3. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
 
 ## Run
 
@@ -11,6 +11,8 @@ Generator version 2. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: 
 Stable tagged seed derivation uses an unsigned 32-bit integer avalanche hash. Generator 0 reproduces V59/V59b and ignores the seed (normalized to zero in the laboratory). New world metadata stores generator and seed, and reads legacy 40-byte metadata; region files and 4-bit codec are unchanged. Previous releases cannot necessarily read newer metadata; back up the world and do not downgrade. V58b and earlier world saves remain unsupported. The LCD explicit New World command is destructive to the selected slot. Camera tokens now include seed and generator; old tokens are rejected.
 
 V59d: jittered candidate cells, independent regional density field (64-block lattice), trunks 3–7 blocks, canopy radius 1–3, short connected cardinal branches. Candidate origins within a bounded neighborhood are evaluated in global order, with terrain taking precedence and wood allowed to replace leaves. Terrain height remains at most Y=29; tree tops can reach Y=31. Regional atlas samples fields at coarse resolution; click it to center the detailed map.
+
+V59e: Desert (ID 5, sand surface and near-surface, no trees or water by default), Snowlands (ID 6, snow surface and ice at water surface, no trees). Snow=12 and Ice=13. New textures add 1,024 bytes of static atlas storage; remaining IDs 14–15 are unused. Temperature, moisture, and ruggedness fields use lattice spacing 512, 384, and 256 blocks respectively.
 
 ## Validation
 

@@ -34,9 +34,9 @@ struct EngineConfig {
 };
 
 static EngineConfig cfg;
-static constexpr uint8_t CURRENT_GENERATOR=2;
-static constexpr unsigned PRESET_COUNT=5;
-static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&p<5;}
+static constexpr uint8_t CURRENT_GENERATOR=3;
+static constexpr unsigned PRESET_COUNT=7;
+static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&(p<5||(v>=3&&p<7));}
 static uint32_t worldSeed=0;
 static uint8_t generatorVersion=CURRENT_GENERATOR;
 static uint32_t deriveSeed(uint32_t parent,uint32_t tag){
@@ -181,7 +181,9 @@ enum BlockID : uint8_t {
   BLOCK_COBBLESTONE = 9,
   BLOCK_PLANKS      = 10,
   BLOCK_CLOUD       = 11,
-  BLOCK_COUNT       = 12
+  BLOCK_SNOW        = 12,
+  BLOCK_ICE         = 13,
+  BLOCK_COUNT       = 14
 };
 
 struct __attribute__((aligned(4))) SubChunk {
@@ -360,6 +362,8 @@ static void initTexturesAndPalette() {
 
       tex_atlas[BLOCK_CLOUD][idx]       = (y > 11) ? 22 : 23;
       top_atlas[BLOCK_CLOUD][idx]       = 23;
+      tex_atlas[BLOCK_SNOW][idx] = top_atlas[BLOCK_SNOW][idx] = (n&7)==0?22:26;
+      tex_atlas[BLOCK_ICE][idx] = top_atlas[BLOCK_ICE][idx] = (n&3)==0?25:24;
     }
   }
 }
@@ -585,11 +589,21 @@ static int riverDistance(int x,int z){
   int wz=z+noise2(x,z,64,fieldSeed(1202))/4;
   return abs(noise2(wx,wz,96,fieldSeed(1203)));
 }
+static int temperature(int x,int z){return noise2(x,z,512,fieldSeed(3001));}
+static int moisture(int x,int z){return noise2(x,z,384,fieldSeed(3002));}
+static int ruggedness(int x,int z){return noise2(x,z,256,fieldSeed(3003));}
+static int climateAt(int x,int z,int h){
+  if(cfg.world_preset==5)return 1;
+  if(cfg.world_preset==6)return 2;
+  return 0;
+}
 static int terrainHeight(int x,int z){
   if(cfg.world_preset==3)return cfg.base_ground;
   int broad=noise2(x,z,96,fieldSeed(101)),detail=noise2(x,z,16,fieldSeed(303)),small=noise2(x,z,8,fieldSeed(404));
   int h=cfg.base_ground;
-  if(cfg.world_preset==0)h+= (broad*3+detail*2+small)/128;
+  if(cfg.world_preset==5)h+=(broad*3+noise2(x,z,24,fieldSeed(1301))*4+small)/128;
+  else if(cfg.world_preset==6)h+=(broad*5+noise2(x,z,32,fieldSeed(202))*5+detail*3+small)/128;
+  else if(cfg.world_preset==0)h+= (broad*3+detail*2+small)/128;
   else if(cfg.world_preset==1||cfg.world_preset==4)h+=(broad*5+noise2(x,z,32,fieldSeed(202))*5+detail*3+small)/128;
   else {
     int mask=noise2(x,z,128,fieldSeed(505))+128;
@@ -617,9 +631,9 @@ static bool terrainCave(int x,int y,int z,int height){
   int width=cfg.world_preset==2?35:25;
   return abs(a)<width && abs(b)<width && noise2(x,z,48,fieldSeed(1003))>-55;
 }
-static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";default:return "Unknown";}}
+static const char* terrainName(unsigned p){switch(p){case 0:return "Plains";case 1:return "Hills";case 2:return "Mountains";case 3:return "Superflat";case 4:return "Riverlands";case 5:return "Desert";case 6:return "Snowlands";default:return "Unknown";}}
 static int treeDensity(int x,int z){return noise2(x,z,64,fieldSeed(2002));}
-static bool treeAllowed(int x,int z,int h){return h>cfg.water_level+1&&h<25;}
+static bool treeAllowed(int x,int z,int h){return climateAt(x,z,h)==0&&h>cfg.water_level+1&&h<25;}
 template<class Put,class Get>
 static bool generateTrees(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
   // Each 8x8 candidate cell has one jittered origin. Neighbor origins are evaluated independently.
@@ -661,15 +675,15 @@ template<class Put,class Get>
 static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
   for(int z=0;z<8;++z)for(int x=0;x<8;++x){
-    int wx=base_wx+x,wz=base_wz+z,h=terrainHeight(wx,wz);
+    int wx=base_wx+x,wz=base_wz+z,h=terrainHeight(wx,wz),climate=climateAt(wx,wz,h);
     for(int y=lo;y<=hi;++y){
       uint8_t b=BLOCK_AIR;
       if(y==0)b=BLOCK_BEDROCK;
       else if(y<=h&&!terrainCave(wx,y,wz,h)){
-        bool sand=cfg.world_preset!=3&&h<=cfg.water_level+1;
+        bool sand=climate==1||(cfg.world_preset!=3&&h<=cfg.water_level+1);
         bool rock=cfg.world_preset==2&&h>=25;
-        b=y<h-2||rock?BLOCK_STONE:y==h?(sand?BLOCK_SAND:BLOCK_GRASS):(sand?BLOCK_SAND:BLOCK_DIRT);
-      }else if(y>h&&y<=cfg.water_level&&cfg.world_preset!=3)b=BLOCK_WATER;
+        b=y<h-2||rock?BLOCK_STONE:y==h?(climate==2?BLOCK_SNOW:sand?BLOCK_SAND:BLOCK_GRASS):(sand?BLOCK_SAND:BLOCK_DIRT);
+      }else if(y>h&&y<=cfg.water_level&&cfg.world_preset!=3)b=(climate==2&&y==cfg.water_level)?BLOCK_ICE:BLOCK_WATER;
       if(b&&!put(x,y,z,b))return false;
     }
   }
@@ -1996,13 +2010,15 @@ static const char* getBlockName(uint8_t id) {
     case BLOCK_COBBLESTONE: return "COBBLE";
     case BLOCK_PLANKS:      return "PLANKS";
     case BLOCK_CLOUD:       return "CLOUD";
+    case BLOCK_SNOW: return "SNOW";
+    case BLOCK_ICE: return "ICE";
     default:                return "SKY";
   }
 }
 
 static void applyWorldPreset(uint8_t preset_id) {
-  cfg.world_preset=preset_id%5;cfg.world_h=32;
-  const uint8_t ground[]={8,12,15,5,13},water[]={5,7,7,0,7};
+  cfg.world_preset=preset_id%PRESET_COUNT;cfg.world_h=32;
+  const uint8_t ground[]={8,12,15,5,13,9,12},water[]={5,7,7,0,7,0,7};
   cfg.base_ground=ground[cfg.world_preset];cfg.water_level=water[cfg.world_preset];
   if(cfg.cols_xz<4||cfg.cols_xz>MAX_COLS_XZ)cfg.cols_xz=5;
 }
