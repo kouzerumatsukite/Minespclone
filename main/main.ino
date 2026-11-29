@@ -188,7 +188,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V32 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V33 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -1837,7 +1837,15 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
-  struct PlaneLane { int32_t dx,dz,tm,tn,ty,dm,dn,t; int n,y,sn,axis,steps; };
+  // V33: retain full boundary precision, reconstruct directions only on a hit.
+  struct PlaneLane {
+    int32_t tm,tn,ty,dm,dn,t;
+    int16_t n,y;
+    int8_t sn;
+    uint8_t axis,steps;
+  };
+  static_assert(sizeof(PlaneLane)==32, "unexpected lane layout");
+  static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
   PlaneLane *lanes=new(std::nothrow) PlaneLane[PLANE_WIDTH];
   if(!lanes) {bench_render_failed=true; return;}
   static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
@@ -1866,9 +1874,10 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
       const int count=SCREEN_W-base<PLANE_WIDTH?SCREEN_W-base:PLANE_WIDTH;
       uint32_t groups[4]={};
       for(int i=0;i<count;++i) {
-        PlaneLane &a=lanes[i]; a.dx=bx+(base+i)*rx; a.dz=bz+(base+i)*rz;
-        const bool xmajor=abs(a.dx)>=abs(a.dz);
-        const int32_t major=xmajor?a.dx:a.dz, minor=xmajor?a.dz:a.dx;
+        PlaneLane &a=lanes[i];
+        const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
+        const bool xmajor=abs(dx)>=abs(dz);
+        const int32_t major=xmajor?dx:dz, minor=xmajor?dz:dx;
         const unsigned group=(xmajor?0:2)+(major<0?1:0);
         groups[group]|=1U<<i;
         a.dm=sweepDelta(major); a.dn=sweepDelta(minor);
@@ -1924,8 +1933,9 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 cache[index]=key|block;
               }
               if(block) {
-                const int32_t px=ox+(int32_t)(((int64_t)a.t*a.dx)>>16);
-                const int32_t pz=oz+(int32_t)(((int64_t)a.t*a.dz)>>16);
+                const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
+                const int32_t px=ox+(int32_t)(((int64_t)a.t*dx)>>16);
+                const int32_t pz=oz+(int32_t)(((int64_t)a.t*dz)>>16);
                 const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
                 strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
                 pending&=~(1U<<i); break;
