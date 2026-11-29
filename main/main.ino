@@ -80,6 +80,16 @@ static volatile int8_t requested_plane_jump = -1;
 static uint8_t saved_plane_width = 32;
 static volatile uint8_t requested_plane_width = 0;
 static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32; }
+// V44: instruction placement experiment. Set 0 for the flash baseline.
+#ifndef PLANE_USE_IRAM
+#define PLANE_USE_IRAM 1
+#endif
+#if PLANE_USE_IRAM && defined(ESP8266)
+#define PLANE_ATTR IRAM_ATTR
+#else
+#define PLANE_ATTR
+#endif
+
 // Optional cache diagnostics (Serial, enabled with T). Off in performance builds.
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
@@ -1971,7 +1981,7 @@ static bool preparePlaneLanes(unsigned width) {
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
 template<bool Jump>
-static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
+static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   const int width=plane_width;
