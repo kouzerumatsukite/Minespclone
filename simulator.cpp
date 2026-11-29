@@ -65,9 +65,9 @@ int labSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;nextSeed=v?s:
 uint32_t labWorldSeed(){return worldSeed;}
 int labGenerator(){return generatorVersion;}
 int labActivePreset(){return cfg.world_preset;}
-int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld())return 0;cfg.interlaced_lcd=true;return 1;}
+int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld())return 0;return 1;}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}
-uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>2||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode==2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*2;++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
+uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>2||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode==2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 uint16_t* labPixels(){return framebuffer;}
 unsigned* labProfile(){return (unsigned*)&prof;}
 unsigned* labHistogram(){return &cubeHistogram[0][0];}
@@ -151,3 +151,6 @@ extern "C" int labLimits(int steps,int slots,int cols){
  cfg.max_ray_steps=steps;return 1;
 }
 extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==1?browserPoolSlots:field==2?active_cols_xz:field==3?active_pool_slots:field==4?active_pool_slots-poolFreeCount():0;}
+
+extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(fov<56||fov>96)return 0;cfg.fov_pct=fov;cfg.fog_enabled=fog!=0;cfg.show_crosshair=crosshair!=0;cfg.interlaced_lcd=interlace!=0;return 1;}
+extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}

@@ -414,6 +414,11 @@
     line-height: 1.5;
   }
 
+  .limit-sliders { display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:12px 24px; margin:12px 0; }
+  .limit-slider { display:grid; grid-template-columns: 1fr auto; gap:6px 12px; align-items:center; color:var(--muted); font-size:13px; }
+  .limit-slider input { grid-column:1; grid-row:2; width:100%; min-width:0; accent-color:var(--accent); cursor:pointer; margin:0; }
+  .limit-slider output { grid-column:2; grid-row:2; min-width:44px; text-align:right; font-variant-numeric:tabular-nums; color:var(--text); }
+
   /* Metrics & Profiling Grid */
   .metrics-grid {
     display: grid;
@@ -529,7 +534,7 @@
     <a class="nav-link" href="map.html">Open compression map explorer →</a>
   </header>
 
-  <section class="panel" aria-label="World and Renderer Controls">
+  <section class="panel" aria-label="World Controls">
     <div class="toolbar-groups">
       <div class="control-group">
         <button id="reload" disabled>Load saved scene</button>
@@ -565,33 +570,9 @@
         <button id="reset" class="primary" disabled>Reset world</button>
       </div>
 
-      <div class="control-group">
-        <label class="field"><span class="lbl">Renderer</span>
-          <select id="mode">
-            <option value="0,4">HDDA</option>
-            <option value="1,4">Vertical Sweep</option>
-            <option value="2,4">Plane 4</option>
-            <option value="2,8">Plane 8</option>
-            <option value="2,16" selected>Plane 16</option>
-            <option value="2,32">Plane 32</option>
-          </select>
-        </label>
-        <label class="field"><span class="lbl">Full frames</span>
-          <input id="pairs" type="number" min="1" max="100" value="5">
-        </label>
-        <button id="render" disabled>Render</button>
-        <button id="compare" disabled>Compare all</button>
-      </div>
     </div>
   </section>
 
-  <section class="panel toolbar-groups" aria-label="Browser engine limits">
-    <label class="field">Max ray steps <input id="maxSteps" type="number" min="1" max="255" value="44"></label>
-    <label class="field">Max pool slots <input id="maxSlots" type="number" min="16" max="3844" value="40"></label>
-    <label class="field">World window (chunks/side) <input id="worldCols" type="number" min="4" max="31" value="5"></label>
-    <button id="applyLimits" disabled>Apply limits</button>
-    <span id="limitInfo" class="legend"></span>
-  </section>
   <div class="status-strip">
     <p id="status" role="status">Loading WASM…</p>
     <p id="liveStatus">Live</p>
@@ -649,7 +630,7 @@
       <div class="card-header">
         <h2>Ray slice inspector · HDDA reference</h2>
       </div>
-      <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover a ray or pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock.</p>
+      <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover anywhere in the plot to select the closest ray direction, even beyond its hit. Hover a pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock.</p>
       <div class="inspector-controls">
         <label class="field"><span class="lbl">Slice axis</span>
           <select id="rayAxis"><option>Y</option><option>X</option></select>
@@ -670,6 +651,46 @@
     </section>
   </div>
 
+  <section class="panel" aria-label="Browser engine limits">
+    <div class="card-header"><h2>Live engine limits</h2><span id="limitInfo" class="legend"></span></div>
+    <div class="limit-sliders">
+      <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="255" step="1" value="44" disabled><output id="maxStepsValue">44</output></label>
+      <label class="limit-slider" for="maxSlots"><span>Max pool slots</span><input id="maxSlots" type="range" min="16" max="3844" step="1" value="40" disabled><output id="maxSlotsValue">40</output></label>
+      <label class="limit-slider" for="worldCols"><span>World window (chunks/side)</span><input id="worldCols" type="range" min="4" max="31" step="1" value="5" disabled><output id="worldColsValue">5</output></label>
+    </div>
+    <div class="limit-sliders">
+      <label class="limit-slider" for="fov"><span>FOV scale (%)</span><input id="fov" type="range" min="56" max="96" step="1" value="72"><output id="fovValue">72</output></label>
+    </div>
+    <div class="toolbar-groups" style="margin:10px 0">
+      <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
+      <label class="check"><input id="crosshair" type="checkbox" checked> Show crosshair</label>
+      <label class="check"><input id="interlace" type="checkbox" checked> Interlaced rendering</label>
+    </div>
+    <small id="limitPending" class="legend">Ray steps update instantly; pool and window resize automatically after a brief drag pause.</small>
+  </section>
+  <section class="panel" aria-label="Renderer and benchmark controls">
+    <div class="card-header"><h2>Renderer &amp; benchmark controls</h2></div>
+    <div class="toolbar-groups">
+      <div class="control-group">
+        <label class="field"><span class="lbl">Renderer</span>
+          <select id="mode">
+            <option value="0,4">HDDA</option>
+            <option value="1,4">Vertical Sweep</option>
+            <option value="2,4">Plane 4</option>
+            <option value="2,8">Plane 8</option>
+            <option value="2,16" selected>Plane 16</option>
+            <option value="2,32">Plane 32</option>
+          </select>
+        </label>
+        <label class="field"><span class="lbl">Full frames</span>
+          <input id="pairs" type="number" min="1" max="100" value="5">
+        </label>
+        <button id="render" disabled>Render</button>
+        <button id="compare" disabled>Compare all</button>
+      </div>
+    </div>
+  </section>
+
   <div class="metrics-grid">
     <section class="panel">
       <h2>Renderer benchmark</h2>
@@ -684,7 +705,7 @@
 
     <section class="panel">
       <h2>Iterative cube event histogram</h2>
-      <p class="sub">Counts per full frame (two passes), including interrupted exits. 8³ shows fallback only.</p>
+      <p class="sub">Counts per full frame (two interlaced passes or one full pass), including interrupted exits. 8³ shows fallback only.</p>
       <div id="hist"></div>
     </section>
 
@@ -961,12 +982,13 @@ function createRayInspector(lab) {
   function nearestRay(e) {
     if (!rays.length) return -1;
     const p = pixel(e, plot), a = xy([0, 0]);
-    let best = 12, next = -1;
-    ends.forEach((v, i) => {
-      const b = xy(v), dx = b[0] - a[0], dy = b[1] - a[1];
-      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-      const d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
-      if (d < best) { best = d; next = i; }
+    const dx = p[0]-a[0], dy = p[1]-a[1], len = Math.hypot(dx,dy);
+    if (len < 1e-6) return chosen >= 0 ? chosen : Math.floor(rays.length/2);
+    let best = -Infinity, next = -1;
+    rays.forEach((r,i) => {
+      const u=dot(r.dir,basis[0]), v=-dot(r.dir,basis[1]);
+      const score=(dx*u+dy*v)/(len*(Math.hypot(u,v)||1));
+      if(score>best){best=score;next=i;}
     });
     return next;
   }
@@ -1058,6 +1080,7 @@ function draw(r, n) {
 }
 
 function run(all) {
+  if (resizeTimer !== null) applyLiveLimits(true);
   setPaused(true);
   try {
     const n = Math.max(1, Math.min(100, Math.trunc(Number($('pairs').value) || 1)));
@@ -1128,21 +1151,46 @@ function refreshLive() {
   $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
   $('renderStats').textContent =
     (names[m] + (m === 2 ? ' ' + w : '')) +
-    ' · 128×112 · ' + (lastResult.msPerPass * 2).toFixed(1) + ' ms';
+    ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms';
 }
 
-function syncLimits() {
-  const [steps,slots,cols] = lab.limitInfo();
-  $('maxSteps').value = steps; $('maxSlots').value = slots; $('worldCols').value = cols;
+const limitIds = ['maxSteps','maxSlots','worldCols'];
+let resizeTimer = null;
+function labelLimits() {
+  for (const id of limitIds) $(id+'Value').textContent = $(id).value;
 }
-$('applyLimits').onclick = () => {
+function syncLimits() {
+  const values = lab.limitInfo();
+  limitIds.forEach((id,i)=>$(id).value=values[i]);
+  labelLimits();
+}
+function applyLiveLimits(resize) {
   if (!lab) return;
+  if (resize && resizeTimer !== null) { clearTimeout(resizeTimer); resizeTimer=null; }
   try {
-    const values = ['maxSteps','maxSlots','worldCols'].map(id=>Number($(id).value));
+    const actual=lab.limitInfo();
+    const wanted=limitIds.map(id=>Number($(id).value));
+    const values=resize ? wanted : [wanted[0],actual[1],actual[2]];
     if (!values.every(Number.isInteger) || !lab.limits(...values)) throw Error('Invalid limits or world save failed');
-    syncLimits(); refreshLive(); $('status').textContent = 'Browser limits applied.';
-  } catch(e) { $('status').textContent = String(e); }
-};
+    if (resize) { syncLimits(); $('limitPending').textContent='Limits applied automatically.'; }
+    refreshLive();
+  } catch(e) {
+    if (resizeTimer !== null) { clearTimeout(resizeTimer); resizeTimer=null; }
+    syncLimits(); $('limitPending').textContent='Limit change failed: '+String(e);
+    $('status').textContent=String(e);
+  }
+}
+$('maxSteps').oninput = () => { labelLimits(); applyLiveLimits(false); };
+for (const id of ['maxSlots','worldCols']) {
+  $(id).oninput = () => {
+    labelLimits();
+    if (!lab) return;
+    if (resizeTimer !== null) clearTimeout(resizeTimer);
+    $('limitPending').textContent='Resizing automatically…';
+    resizeTimer=setTimeout(()=>{resizeTimer=null;applyLiveLimits(true);},180);
+  };
+  $(id).onchange = () => { if(resizeTimer !== null) applyLiveLimits(true); };
+}
 function tick(t) {
   requestAnimationFrame(tick);
   if (!lab) return;
@@ -1188,6 +1236,18 @@ $('screenSize').oninput = () => {
   $('sizeLabel').textContent = $('screenSize').value + ' px';
 };
 $('mode').onchange = () => refreshLive();
+function syncRenderOptions(){
+  const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
+  $('fov').value=f; $('fovValue').textContent=f;
+  $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
+}
+function applyRenderOptions(){
+  if(!lab)return;
+  lab.renderOptions(+$('fov').value,$('fog').checked,$('crosshair').checked,$('interlace').checked);
+  syncRenderOptions(); refreshLive();
+}
+$('fov').oninput=applyRenderOptions;
+for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptions;
 
 $('view').addEventListener('pointerdown', e => {
   if (selecting || paused || !lab) return;
@@ -1228,7 +1288,7 @@ syncControls();
     $('seed').value = lab.worldSeed();
     $('generator').value = lab.generator();
     $('preset').value = lab.activePreset();
-    for (const id of ['reload', 'reset', 'render', 'compare', 'applyLimits']) $(id).disabled = false;
+    for (const id of ['reload', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
 
     $('randomSeed').onclick = () => {
       $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
@@ -1240,7 +1300,7 @@ syncControls();
         $('seed').value = lab.worldSeed();
         $('generator').value = lab.generator();
         $('preset').value = lab.activePreset();
-        syncLimits(); refreshLive();
+        syncLimits(); syncRenderOptions(); refreshLive();
       } catch (e) {
         $('status').textContent = String(e);
       }
@@ -1265,7 +1325,7 @@ syncControls();
     $('render').onclick = () => run(false);
     $('compare').onclick = () => run(true);
 
-    syncLimits(); refreshLive();
+    syncLimits(); syncRenderOptions(); refreshLive();
     $('status').textContent = 'Playground ready.';
     requestAnimationFrame(tick);
   } catch (e) {
