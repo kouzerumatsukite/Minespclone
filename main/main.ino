@@ -62,6 +62,7 @@ struct EngineConfig {
 
 static EngineConfig cfg;
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
+static uint8_t renderer_mode = 0; // 0 classic, 1 packet sweep, 2 hierarchical
 static bool vertical_sweep = false;
 static AppState app_state = STATE_SPLASH;
 static int8_t   menu_cursor = 0;
@@ -394,7 +395,8 @@ struct __attribute__((aligned(4))) SubChunk {
   uint8_t vertical_mask[64]; // [z * 8 + x], bit y = occupied
   uint8_t l2[8];
   uint8_t l3;
-  uint8_t _pad[3];
+  uint8_t y_summary; // OR of every vertical mask
+  uint8_t _pad[2];
 };
 
 struct ChunkColumn {
@@ -559,6 +561,7 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
   memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
   memset(sc->l2, 0, sizeof(sc->l2));
   sc->l3 = 0;
+  sc->y_summary = 0;
 
   for (int ly = 0; ly < 8; ly++) {
     for (int lz = 0; lz < 8; lz++) {
@@ -567,6 +570,7 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
           sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
           sc->l2[((ly >> 2) << 2) | ((lz >> 2) << 1) | (lx >> 2)] = 1;
           sc->l3 = 1;
+          sc->y_summary |= (uint8_t)(1U << ly);
         }
       }
     }
@@ -1430,6 +1434,22 @@ static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
   return palette_lut[shade][pal];
 }
 
+// Saturating advance of a boundary event sequence. No signed overflow.
+static inline int32_t sweepAdvance(int32_t t, int32_t delta, int n) {
+  const int64_t v = (int64_t)t + (int64_t)delta*n;
+  return v >= 0x3fffffff ? 0x3fffffff : (int32_t)v;
+}
+
+static inline uint32_t sweepChunkY(const ChunkColumn &col) {
+  uint32_t mask = 0, bits = col.nonempty_mask;
+  while (bits) {
+    int sy = __builtin_ctz(bits); bits &= bits-1;
+    mask |= (uint32_t)subchunk_pool[col.slot_idx[sy]].y_summary << (sy*8);
+  }
+  return mask;
+}
+
+template<bool HIER>
 static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
                         uint16_t *dst, int max_steps, bool fog) {
@@ -1452,10 +1472,14 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   const int64_t eye36 = (int64_t)oy * 65536;
   const int64_t ceiling36 = (int64_t)active_world_h << 36;
   int first = 0, last = VIEW_H - 1;
-  for (int steps = 0; steps < max_steps && remaining &&
+  const int32_t depthLimit = max_steps * FP_ONE;
+  int cachedCX = -1, cachedCZ = -1;
+  uint32_t chunkY = 0;
+  for (int steps = 0; (HIER ? enter < depthLimit : steps < max_steps) && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d; ++steps) {
-    const int32_t exit = tx < tz ? tx : tz;
+    const int32_t next = tx < tz ? tx : tz;
+    const int32_t exit = HIER && next > depthLimit ? depthLimit : next;
     if (exit > enter) {
       // Slopes decrease monotonically down the screen. Retire only rays
       // already outside the finite world at the ENTRY of this slab, so
@@ -1487,10 +1511,50 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         if (!remaining) break;
       }
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
+      if (HIER) {
+        const int cx = vx >> 3, cz = vz >> 3;
+        // Test once on entry to a chunk. The whole remaining fan is bounded
+        // by its extreme slopes at the two depth endpoints.
+        if (cx != cachedCX || cz != cachedCZ) {
+          cachedCX = cx; cachedCZ = cz;
+          chunkY = sweepChunkY(col);
+          const int nx = sx > 0 ? 8-(vx&7) : (vx&7)+1;
+          const int nz = sz > 0 ? 8-(vz&7) : (vz&7)+1;
+          const int32_t bx = sweepAdvance(tx, ddx, nx-1);
+          const int32_t bz = sweepAdvance(tz, ddz, nz-1);
+          const bool xWins = bx < bz; // Z wins ties, same as classic sweep
+          const int32_t boundary = xWins ? bx : bz;
+          const int32_t end = boundary < depthLimit ? boundary : depthLimit;
+          const int64_t lowA = eye36 + (int64_t)sweep_slope[last]*enter;
+          const int64_t lowB = eye36 + (int64_t)sweep_slope[last]*end;
+          const int64_t highA = eye36 + (int64_t)sweep_slope[first]*enter;
+          const int64_t highB = eye36 + (int64_t)sweep_slope[first]*end;
+          const int lo = (int)(((lowA < lowB ? lowA : lowB)-1)>>36);
+          const int hi = (int)((highA > highB ? highA : highB)>>36);
+          if (!(chunkY & sweepRange(lo,hi))) {
+            if (boundary >= depthLimit) break;
+            // Count crossings on the other axis analytically. X crossings
+            // strictly precede a Z tie; Z crossings include an X tie.
+            int ax = 0, az = 0;
+            if (xWins) {
+              ax = nx;
+              if (tz <= boundary) az = 1 + (boundary-tz)/ddz;
+            } else {
+              az = nz;
+              if (tx < boundary) ax = 1 + (boundary-1-tx)/ddx;
+            }
+            vx += sx*ax; vz += sz*az;
+            tx = sweepAdvance(tx,ddx,ax);
+            tz = sweepAdvance(tz,ddz,az);
+            enter = boundary; axis = xWins ? 0 : 2;
+            continue;
+          }
+        }
+      }
       // Empty chunk columns cannot hit any pending ray. Advance through the
       // remainder of this 8x8 chunk with only the cheap XZ DDA recurrence.
       // Preserve the original step budget and tie ordering exactly.
-      if (!col.nonempty_mask) {
+      if (!HIER && !col.nonempty_mask) {
         const int cx = vx >> 3, cz = vz >> 3;
         do {
           enter = tx < tz ? tx : tz;
@@ -1503,7 +1567,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         continue;
       }
       const int budget = max_steps - steps - 1;
-      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) & sweepRange(ey-budget, ey+budget);
+      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) & (HIER ? ~0U : sweepRange(ey-budget, ey+budget));
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
         const int64_t baseA = eye36 + (int64_t)sweep_slope[0]*enter;
@@ -1561,6 +1625,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         }
       }
     }
+    if (HIER && exit >= depthLimit) break;
     enter = exit;
     if (tx < tz) { tx = tx > 0x3fffffff-ddx ? 0x3fffffff : tx+ddx; vx += sx; axis=0; }
     else         { tz = tz > 0x3fffffff-ddz ? 0x3fffffff : tz+ddz; vz += sz; axis=2; }
@@ -1586,7 +1651,8 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
   int32_t dz = (int32_t)(sy*65536.0f)+(start-SCREEN_W/2)*rightZ;
   lcd.startWrite();
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
-    sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
+    if (renderer_mode == 2) sweepColumn<true>(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
+    else sweepColumn<false>(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
     if (cfg.show_crosshair) {
       if (x == SCREEN_W/2) {
         for (int y=VIEW_H/2-2; y<=VIEW_H/2+2; ++y) strip_buf[y]=0xFFFF;
@@ -1650,13 +1716,16 @@ static void setDefaultConfig() {
 static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
-  vertical_sweep = (EEPROM.read(sizeof(EngineConfig)) == 0xA7);
+  const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
+  renderer_mode = modeByte == 0xA8 ? 2 : modeByte == 0xA7 ? 1 : 0;
+  vertical_sweep = renderer_mode != 0;
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
       cfg.cols_xz < 4 || cfg.cols_xz > 6 ||
       cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_POOL_SLOTS) {
     setDefaultConfig();
+    renderer_mode = 0;
     vertical_sweep = false;
     EEPROM.write(sizeof(EngineConfig), 0);
     EEPROM.put(0, cfg);
@@ -1666,7 +1735,7 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
-  EEPROM.write(sizeof(EngineConfig), vertical_sweep ? 0xA7 : 0);
+  EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xA8 : renderer_mode == 1 ? 0xA7 : 0);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }
@@ -1969,11 +2038,11 @@ static void renderMenuScreen() {
     snprintf(buf, sizeof(buf), "%d%%", cfg.fov_pct);
     drawMenuItem(0, 20, "Camera FOV", buf);
     snprintf(buf, sizeof(buf), "%d", cfg.max_ray_steps);
-    drawMenuItem(1, 33, "Max Ray Steps", buf);
+    drawMenuItem(1, 33, renderer_mode == 2 ? "Max Depth" : "Max Ray Steps", buf);
     drawMenuItem(2, 46, "Distance Fog", cfg.fog_enabled ? "ON" : "OFF");
     drawMenuItem(3, 59, "Crosshair", cfg.show_crosshair ? "ON" : "OFF");
     drawMenuItem(4, 72, "LCD Interlace", cfg.interlaced_lcd ? "ON(2x)" : "OFF");
-    drawMenuItem(5, 85, "Renderer", vertical_sweep ? "Sweep" : "DDA");
+    drawMenuItem(5, 85, "Renderer", renderer_mode == 2 ? "Hier" : renderer_mode == 1 ? "Sweep" : "DDA");
     drawMenuItem(6, 98, "< Back to Main");
 
     lcd.setTextColor(TFT_LIGHTGREY, rgb565(10, 15, 28));
@@ -2117,7 +2186,8 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      vertical_sweep = !vertical_sweep; saveConfig(); menu_dirty = true; menu_sync_req = true;
+      renderer_mode = (renderer_mode + (delta < 0 ? 2 : 1)) % 3;
+      vertical_sweep = renderer_mode != 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 6 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
     }
