@@ -1381,13 +1381,13 @@ static void IRAM_ATTR renderStripsSpecialized(
 
 
 // ============================================================================
-// Experimental vertical sweep. One XZ DDA per screen column, with a sheared
-// (horizon-shifted) projection. Each occupied voxel projects to a row interval.
-// Process rising rays bottom-to-top in world Y, falling rays top-to-bottom.
-// Within one XZ slab this is front-to-back, so no depth buffer is required.
+// Experimental fixed-point vertical sweep. Q12.20 positions/depth,
+// Q16.16 directions. One XZ DDA per screen column.
+// Intersect each unresolved ray's Y interval with a 32-bit occupancy mask.
+// No floating point or division in the inner traversal loop.
 // ============================================================================
-static float sweep_slope[VIEW_H];
-static float sweep_inv_slope[VIEW_H];
+static int32_t sweep_slope[VIEW_H];
+static uint32_t sweep_inv_slope[VIEW_H]; // unsigned Q16.16 reciprocal
 
 static inline uint32_t sweepOccupancy(const ChunkColumn &col, int lx, int lz) {
   uint32_t mask = 0;
@@ -1401,154 +1401,144 @@ static inline uint32_t sweepOccupancy(const ChunkColumn &col, int lx, int lz) {
   return mask;
 }
 
-static inline uint16_t sweepShade(uint8_t block, int axis, float slope,
-                                  float t, float u, float v, bool fog) {
-  const int tu = ((int32_t)floorf(u * 16.0f)) & 15;
-  const int tv = 15 - (((int32_t)floorf(v * 16.0f)) & 15);
+// Inclusive bit interval, clipped to the 32-bit world column.
+static inline uint32_t sweepRange(int lo, int hi) {
+  if (lo > hi || hi < 0 || lo > 31) return 0;
+  if (lo < 0) lo = 0;
+  if (hi > 31) hi = 31;
+  return (~0U << lo) & (~0U >> (31 - hi));
+}
+
+static inline int32_t sweepDelta(int32_t d) {
+  const uint32_t a = d < 0 ? -d : d;
+  if (!a) return 0x3fffffff;
+  const uint64_t q = (1ULL << 36) / a;
+  return q > 0x3fffffffULL ? 0x3fffffff : (int32_t)q;
+}
+
+static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
+                                  int32_t t, int32_t u, int32_t v, bool fog) {
+  const int tu = (u >> (FP_SHIFT - 4)) & 15;
+  const int tv = 15 - ((v >> (FP_SHIFT - 4)) & 15);
   const bool top = axis == 1 && slope < 0;
   const uint8_t pal = (top ? top_atlas : tex_atlas)[block][(tv << 4) | tu];
   int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
   if (fog) {
-    if (t >= 21.0f && shade < 3) ++shade;
-    if (t >= 29.0f && shade < 3) ++shade;
+    if (t >= 21 * FP_ONE && shade < 3) ++shade;
+    if (t >= 29 * FP_ONE && shade < 3) ++shade;
   }
   return palette_lut[shade][pal];
 }
 
-// Draw one occupied voxel into its projected row interval. The two passes
-// separate positive/zero slopes from negative slopes, giving correct Y order.
-static void sweepVoxel(const SubChunk *sc, int vx, int vy, int vz,
-                       float ox, float oy, float oz, float dx, float dz,
-                       float enter, float exit, int entry_axis, int xz_steps,
-                       float slope0, float slope_step, bool rising,
-                       uint32_t *pending, int &remaining, uint16_t *dst,
-                       int max_steps, bool fog) {
-  if (xz_steps + abs(vy - (int)floorf(oy)) >= max_steps) return;
-  // Conservative projected interval. At t=0 use the full screen interval;
-  // the exact slab intersection below rejects rows that cannot hit.
-  int first = 0, last = VIEW_H - 1;
-  if (enter > 0.000001f) {
-    const float lo = vy - oy, hi = vy + 1.0f - oy;
-    const float inv_a = 1.0f / enter, inv_b = 1.0f / exit;
-    const float min_s = fminf(lo * inv_a, lo * inv_b);
-    const float max_s = fmaxf(hi * inv_a, hi * inv_b);
-    const float a = (slope0 - max_s) / slope_step;
-    const float b = (slope0 - min_s) / slope_step;
-    if (b < -1.0f || a > VIEW_H) return;
-    first = (int)fmaxf(0.0f, floorf(a) - 1.0f);
-    last = (int)fminf(VIEW_H - 1.0f, ceilf(b) + 1.0f);
-  }
-  if (first > last) return;
-  const uint8_t block = subchunkGetVoxel(sc, vx & 7, vy & 7, vz & 7);
-  for (int word = first >> 5; word <= (last >> 5); ++word) {
-    uint32_t candidates = pending[word];
-    if (word == (first >> 5)) candidates &= ~0U << (first & 31);
-    if (word == (last >> 5)) candidates &= ~0U >> (31 - (last & 31));
-    while (candidates) {
-      const int bit = __builtin_ctz(candidates);
-      const uint32_t flag = 1U << bit;
-      candidates &= candidates - 1;
-      const int py = word * 32 + bit;
-      const float slope = sweep_slope[py];
-      if ((slope >= 0.0f) != rising) continue;
-      const float y_at_entry = oy + slope * enter;
-      float t = enter;
-      int axis = entry_axis;
-      if (y_at_entry < vy || y_at_entry >= vy + 1.0f) {
-        if (slope == 0.0f) continue;
-        const float boundary = rising ? (float)vy : vy + 1.0f;
-        t = (boundary - oy) * sweep_inv_slope[py];
-        if (t < enter || t >= exit) continue;
-        axis = 1;
-      } else if (slope < 0.0f && y_at_entry == vy && enter > 0.0f) {
-        // Lower boundary belongs to the voxel being entered downwards.
-        continue;
-      }
-      if (t >= exit) continue;
-      const float wx = ox + dx * t, wz = oz + dz * t;
-      const float wy = oy + slope * t;
-      dst[py] = sweepShade(block, axis, slope, t,
-                           axis == 0 ? wz : wx, axis == 1 ? wz : wy, fog);
-      pending[word] &= ~flag;
-      --remaining;
-    }
-  }
-}
-
-static void sweepColumn(float ox, float oy, float oz, float dx, float dz,
-                        float slope0, float slope_step, uint16_t *dst,
-                        int max_steps, bool fog) {
+static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
+                        int32_t dx, int32_t dz, int32_t slope_step,
+                        uint16_t *dst, int max_steps, bool fog) {
   uint32_t pending[(VIEW_H + 31) / 32] = {};
   int remaining = VIEW_H;
   for (int py = 0; py < VIEW_H; ++py) {
     pending[py >> 5] |= 1U << (py & 31);
-    dst[py] = sweep_slope[py] > (7500.0f / 65536.0f)
-                ? palette_lut[0][24] : palette_lut[0][25];
+    dst[py] = sweep_slope[py] > 7500 ? palette_lut[0][24] : palette_lut[0][25];
   }
-  int vx = (int)floorf(ox), vz = (int)floorf(oz);
-  if (oy < 0 || oy >= active_world_h) return; // same starting bounds as classic
+  int vx = ox >> FP_SHIFT, vz = oz >> FP_SHIFT;
+  const int ey = oy >> FP_SHIFT;
+  if ((unsigned)ey >= (unsigned)active_world_h) return;
   const int sx = dx >= 0 ? 1 : -1, sz = dz >= 0 ? 1 : -1;
-  const float ddx = dx == 0 ? 1e30f : fabsf(1.0f / dx);
-  const float ddz = dz == 0 ? 1e30f : fabsf(1.0f / dz);
-  float tx = dx == 0 ? 1e30f : (sx > 0 ? vx + 1 - ox : ox - vx) * ddx;
-  float tz = dz == 0 ? 1e30f : (sz > 0 ? vz + 1 - oz : oz - vz) * ddz;
-  float enter = 0.0f;
+  const int32_t ddx = sweepDelta(dx), ddz = sweepDelta(dz);
+  const int32_t fx = ox & (FP_ONE - 1), fz = oz & (FP_ONE - 1);
+  int32_t tx = !dx ? 0x3fffffff : (int32_t)(((int64_t)(sx > 0 ? FP_ONE-fx : fx)*ddx)>>FP_SHIFT);
+  int32_t tz = !dz ? 0x3fffffff : (int32_t)(((int64_t)(sz > 0 ? FP_ONE-fz : fz)*ddz)>>FP_SHIFT);
+  int32_t enter = 0;
   int axis = 0;
+  const int64_t eye36 = (int64_t)oy * 65536;
   for (int steps = 0; steps < max_steps && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d; ++steps) {
-    const float exit = fminf(tx, tz);
+    const int32_t exit = tx < tz ? tx : tz;
     if (exit > enter) {
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
-      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
+      const int budget = max_steps - steps - 1;
+      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) & sweepRange(ey-budget, ey+budget);
       if (occ) {
-        // No rising ray can hit below eye cell; no falling ray above it.
-        const int ey = (int)floorf(oy);
-        uint32_t up = occ & (~0U << ey);
-        uint32_t down = occ & (~0U >> (31 - ey));
-        while (up && remaining) {
-          const int y = __builtin_ctz(up); up &= up - 1;
-          sweepVoxel(&subchunk_pool[col.slot_idx[y >> 3]], vx, y, vz,
-                     ox, oy, oz, dx, dz, enter, exit, axis, steps,
-                     slope0, slope_step, true, pending, remaining, dst, max_steps, fog);
-        }
-        while (down && remaining) {
-          const int y = 31 - __builtin_clz(down); down &= ~(1U << y);
-          sweepVoxel(&subchunk_pool[col.slot_idx[y >> 3]], vx, y, vz,
-                     ox, oy, oz, dx, dz, enter, exit, axis, steps,
-                     slope0, slope_step, false, pending, remaining, dst, max_steps, fog);
+        // Exact Q36 endpoint numerators. Linear across screen rows.
+        const int64_t baseA = eye36 + (int64_t)sweep_slope[0]*enter;
+        const int64_t baseB = eye36 + (int64_t)sweep_slope[0]*exit;
+        const int64_t stepA = (int64_t)slope_step*enter;
+        const int64_t stepB = (int64_t)slope_step*exit;
+        const int32_t sideU = axis == 0 ? oz + (int32_t)(((int64_t)dz*enter)>>16)
+                                       : ox + (int32_t)(((int64_t)dx*enter)>>16);
+        for (int word = 0; word < (VIEW_H+31)/32; ++word) {
+          uint32_t candidates = pending[word];
+          if (!candidates) continue;
+          int prev = word*32;
+          int64_t ya = baseA - stepA*prev, yb = baseB - stepB*prev;
+          while (candidates) {
+            const int bit = __builtin_ctz(candidates);
+            candidates &= candidates-1;
+            const int py = word*32+bit, gap = py-prev;
+            ya -= stepA*gap; yb -= stepB*gap; prev = py;
+            const int32_t slope = sweep_slope[py];
+            // Half-open depth slab [enter,exit). Falling rays at an exact
+            // entry boundary enter the lower voxel, except at the eye.
+            const int a = (int)((ya - (slope < 0 && enter > 0 ? 1 : 0)) >> 36);
+            const int b = (int)((yb - (slope > 0 ? 1 : 0)) >> 36);
+            const uint32_t hit = occ & (slope < 0 ? sweepRange(b,a) : sweepRange(a,b));
+            if (!hit) continue;
+            const int vy = slope < 0 ? 31-__builtin_clz(hit) : __builtin_ctz(hit);
+            int hitAxis = axis;
+            int32_t t = enter, u = sideU, v = (int32_t)(ya >> 16);
+            if (vy != a) {
+              if (!slope) continue;
+              const int32_t boundary = (vy + (slope < 0 ? 1 : 0))*FP_ONE;
+              const uint32_t distance = slope < 0 ? oy-boundary : boundary-oy;
+              const uint64_t tt = ((uint64_t)distance*sweep_inv_slope[py]) >> 16;
+              if (tt >= (uint32_t)exit) continue;
+              t = tt < (uint32_t)enter ? enter : (int32_t)tt;
+              hitAxis = 1;
+              u = ox + (int32_t)(((int64_t)dx*t)>>16);
+              v = oz + (int32_t)(((int64_t)dz*t)>>16);
+            }
+            const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
+            const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
+            dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog);
+            pending[word] &= ~(1U<<bit);
+            --remaining;
+          }
         }
       }
     }
     enter = exit;
-    if (tx < tz) { tx += ddx; vx += sx; axis = 0; }
-    else         { tz += ddz; vz += sz; axis = 2; }
+    if (tx < tz) { tx = tx > 0x3fffffff-ddx ? 0x3fffffff : tx+ddx; vx += sx; axis=0; }
+    else         { tz = tz > 0x3fffffff-ddz ? 0x3fffffff : tz+ddz; vz += sz; axis=2; }
   }
 }
 
-static void renderVerticalSweep(float ox, float oy, float oz, float cy, float sy,
+static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, float sy,
                                 float pitch, float fov, float aspect) {
   static_assert(VIEW_H <= SCREEN_W * STRIP_LINES, "Column must fit strip buffer");
-  const float slope_step = 2.0f * fov / VIEW_H;
-  const float slope0 = tanf(pitch) + (VIEW_H / 2) * slope_step;
-  for (int y = 0; y < VIEW_H; ++y) {
-    sweep_slope[y] = slope0 - y * slope_step;
-    sweep_inv_slope[y] = sweep_slope[y] == 0 ? 0 : 1.0f / sweep_slope[y];
+  const int32_t slope_step = (int32_t)(2.0f*fov/VIEW_H*65536.0f + 0.5f);
+  const int32_t slope0 = (int32_t)(tanf(pitch)*65536.0f) + (VIEW_H/2)*slope_step;
+  for (int y=0; y<VIEW_H; ++y) {
+    const int32_t d = slope0-y*slope_step;
+    sweep_slope[y] = d;
+    const uint32_t a = d < 0 ? -d : d;
+    sweep_inv_slope[y] = a > 1 ? (uint32_t)((1ULL<<32)/a) : (a ? 0xffffffffU : 0);
   }
   const int step = cfg.interlaced_lcd ? 2 : 1;
   const int start = cfg.interlaced_lcd ? (lcd_interlace_phase & 1) : 0;
+  const int32_t rightX = (int32_t)(-sy*2.0f*fov*aspect/SCREEN_W*65536.0f);
+  const int32_t rightZ = (int32_t)( cy*2.0f*fov*aspect/SCREEN_W*65536.0f);
+  int32_t dx = (int32_t)(cy*65536.0f)+(start-SCREEN_W/2)*rightX;
+  int32_t dz = (int32_t)(sy*65536.0f)+(start-SCREEN_W/2)*rightZ;
   lcd.startWrite();
-  for (int x = start; x < SCREEN_W; x += step) {
-    const float u = (x - SCREEN_W / 2) * (2.0f * fov * aspect / SCREEN_W);
-    sweepColumn(ox, oy, oz, cy - sy * u, sy + cy * u, slope0, slope_step,
-                strip_buf, cfg.max_ray_steps, cfg.fog_enabled);
+  for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
+    sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
     if (cfg.show_crosshair) {
-      if (x == SCREEN_W / 2) {
-        for (int y = VIEW_H / 2 - 2; y <= VIEW_H / 2 + 2; ++y) strip_buf[y] = 0xFFFF;
-      } else if (abs(x - SCREEN_W / 2) <= 3) strip_buf[VIEW_H / 2] = 0xFFFF;
+      if (x == SCREEN_W/2) {
+        for (int y=VIEW_H/2-2; y<=VIEW_H/2+2; ++y) strip_buf[y]=0xFFFF;
+      } else if (abs(x-SCREEN_W/2)<=3) strip_buf[VIEW_H/2]=0xFFFF;
     }
-    lcd.pushImage(x, 0, 1, VIEW_H, strip_buf);
-    if (((x - start) & 7) == 0) yield();
+    lcd.pushImage(x,0,1,VIEW_H,strip_buf);
+    if (((x-start)&7)==0) yield();
   }
   lcd.endWrite();
 }
@@ -2415,8 +2405,7 @@ static void renderLcdWorld(float fps) {
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
   if (vertical_sweep) {
-    renderVerticalSweep(eyeX / (float)FP_ONE, eyeY / (float)FP_ONE,
-                        eyeZ / (float)FP_ONE, cy, sy, player.pitch, fov_scale, aspect);
+    renderVerticalSweep(eyeX, eyeY, eyeZ, cy, sy, player.pitch, fov_scale, aspect);
   } else if (cfg.world_h == 16) {
     if (cfg.fog_enabled) {
       renderStripsSpecialized<16, true>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
