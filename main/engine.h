@@ -1201,6 +1201,9 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
            (vy & mask) == y0 && (vz & mask) == z0);
 }
 
+#ifndef LAB_RAY_EVENT
+#define LAB_RAY_EVENT(...) ((void)0)
+#endif
 template <int WORLD_H_CONST, bool FOG_ENABLED>
 static uint16_t ENGINE_IRAM traceRaySpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
@@ -1239,6 +1242,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
   const int ylo = (!out_hit && stepY<0) ? render_ylo : 0;
   const int yhi = (!out_hit && stepY>0) ? render_yhi : WORLD_H_CONST-1;
+  LAB_RAY_EVENT(0, vx, vy, vz, 0, 0);
   // Outer loop: advance one horizontal Y-layer (vy = const) at a time
   while (steps_used < max_steps &&
          (uint32_t)(vy-ylo) <= (uint32_t)(yhi-ylo) &&
@@ -1260,6 +1264,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
             ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]], vx & 7, ly, vz & 7) : 8;
         PROF(if(!out_hit) {++prof.visits; ++prof.size[size];});
         if (sweep_diagnostics && !out_hit) ++sweep_stats.chunk_tests;
+        LAB_RAY_EVENT(1, vx, vy, vz, dist_fp, size);
         if (size) {
           const int before = steps_used;
           hddaSkipCube(size, vx, vy, vz, sideDistX, sideDistY, sideDistZ,
@@ -1270,6 +1275,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
             if (size > 1) ++sweep_stats.chunk_rejects;
             sweep_stats.skipped_cells += steps_used - before;
           }
+          LAB_RAY_EVENT(2, vx, vy, vz, dist_fp, size);
           goto next_hdda_region;
         }
         if (sweep_diagnostics && !out_hit) ++sweep_stats.fine_cells;
@@ -1295,6 +1301,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       const uint8_t block = subchunkGetVoxel(sc, vx & 7, ly, vz & 7);
 
       if (block != BLOCK_AIR) {
+        LAB_RAY_EVENT(3, vx, vy, vz, dist_fp, block);
         PROF(if(!out_hit) ++prof.hits);
         if (out_hit) {
           out_hit->hit      = true;
@@ -1360,6 +1367,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
   }
 
 ray_miss:
+  LAB_RAY_EVENT(4, vx, vy, vz, dist_fp, 0);
   if (out_hit) {
     out_hit->hit = false;
     out_hit->block_id = BLOCK_AIR;

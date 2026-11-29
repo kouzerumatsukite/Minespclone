@@ -47,6 +47,11 @@ static uint32_t platformReadWord(const uint32_t*p){return *p;}
 static uint16_t framebuffer[128*112];
 static void platformBeginPixels(){} static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t*p){for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
+struct LabRayEvent {int kind,x,y,z,t,value;};
+static LabRayEvent rayEvents[512];
+static int rayCount=0;static bool rayCapture=false;
+static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<512)rayEvents[rayCount++]={k,x,y,z,t,v};}
+#define LAB_RAY_EVENT(...) labRayEvent(__VA_ARGS__)
 #include "main/engine.h"
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
@@ -95,3 +100,26 @@ extern "C" int labStorageTest(int stage){
 extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyWorldPreset(mapPreset);int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<cfg.water_level?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyWorldPreset(mapPreset);int h=terrainHeight(x,z);int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?int(terrainCave(x,y,z,h)):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int d=riverDistance(x,z);worldSeed=oldSeed;generatorVersion=oldGen;return d;}
+
+// Trace exactly the HDDA render path for a single screen pixel.
+static int rayInfo[8];
+extern "C" int* labRayInfo(){return rayInfo;}
+extern "C" LabRayEvent* labRayEvents(){return rayEvents;}
+extern "C" int labTraceRay(int px,int py){
+ if(px<0||px>=SCREEN_W||py<0||py>=VIEW_H||!subchunk_pool)return 0;
+ const auto prev=renderer_mode;renderer_mode=0;rebuildRenderYBounds();
+ const float cp=cosf(player.pitch),sp=sinf(player.pitch),cy=cosf(player.yaw),sy=sinf(player.yaw),f=cfg.fov_pct*.01f,aspect=(float)SCREEN_W/VIEW_H;
+ const int32_t ox=(int32_t)(player.x*FP_ONE),oy=(int32_t)((player.y+1.62f)*FP_ONE),oz=(int32_t)(player.z*FP_ONE);
+ const int nx=px-SCREEN_W/2,ny=VIEW_H/2-py;
+ const int32_t dx=(int32_t)(cp*cy*65536.f)+nx*(int32_t)((-sy*f*aspect*2.f/SCREEN_W)*65536.f)+ny*(int32_t)((-sp*cy*f*2.f/VIEW_H)*65536.f);
+ const int32_t dy=(int32_t)(sp*65536.f)+ny*(int32_t)((cp*f*2.f/VIEW_H)*65536.f);
+ const int32_t dz=(int32_t)(cp*sy*65536.f)+nx*(int32_t)((cy*f*aspect*2.f/SCREEN_W)*65536.f)+ny*(int32_t)((-sp*sy*f*2.f/VIEW_H)*65536.f);
+ rayInfo[0]=ox;rayInfo[1]=oy;rayInfo[2]=oz;rayInfo[3]=dx;rayInfo[4]=dy;rayInfo[5]=dz;
+ const int step=dy>=0?1:-1;const unsigned ad=dy>=0?dy:-dy;
+ const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
+ rayCount=0;rayCapture=true;
+ #define TRACE(H) (cfg.fog_enabled?traceRaySpecialized<H,true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<H,false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr))
+ rayInfo[6]=cfg.world_h==16?TRACE(16):cfg.world_h==24?TRACE(24):TRACE(32);
+ #undef TRACE
+ rayCapture=false;renderer_mode=prev;return rayCount;
+}
