@@ -197,7 +197,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V41 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V42 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -1904,24 +1904,46 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 }
 
 
+// V42: one resizable workspace shared by both Plane Sweep specializations.
+// Only the main loop owns this buffer; WebSocket callbacks never resize it.
+struct PlaneLane {
+  int32_t tm,tn,ty,dm,dn,t;
+  int16_t n,y;
+  int8_t sn;
+  uint8_t axis,steps,resume;
+};
+static_assert(sizeof(PlaneLane)==32, "unexpected lane layout");
+static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
+static PlaneLane *plane_lanes=nullptr;
+static unsigned plane_lane_capacity=0;
+
+static void releasePlaneLanes() {
+  if(!plane_lanes) return;
+  delete[] plane_lanes;
+  plane_lanes=nullptr;
+  plane_lane_capacity=0;
+}
+
+static bool preparePlaneLanes(unsigned width) {
+  if(plane_lanes && plane_lane_capacity==width) return true;
+  if(!validPlaneWidth(width)) return false;
+  // Release first: resizing must not require two simultaneous allocations.
+  releasePlaneLanes();
+  plane_lanes=new(std::nothrow) PlaneLane[width];
+  if(!plane_lanes) return false;
+  plane_lane_capacity=width;
+  return true;
+}
+
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
 template<bool Jump>
 static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
-  // V33: retain full boundary precision, reconstruct directions only on a hit.
-  struct PlaneLane {
-    int32_t tm,tn,ty,dm,dn,t;
-    int16_t n,y;
-    int8_t sn;
-    uint8_t axis,steps,resume;
-  };
-  static_assert(sizeof(PlaneLane)==32, "unexpected lane layout");
-  static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
   const int width=plane_width;
-  PlaneLane *lanes=new(std::nothrow) PlaneLane[width];
-  if(!lanes) {bench_render_failed=true; return;}
+  PlaneLane *lanes=plane_lanes;
+  if(!lanes || plane_lane_capacity!=(unsigned)width) {bench_render_failed=true; return;}
   static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
   uint32_t cache[8];
 #if PLANE_CACHE_STATS
@@ -2009,7 +2031,8 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                   if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
-                if(!empty && sc && (sc->vertical_mask[lz*8+lx]&(1U<<ly))) {
+                // hddaEmptySize()==0 already proves this voxel occupied.
+                if(!empty && sc) {
                   block=subchunkGetVoxel(sc,lx,ly,lz);
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
@@ -2090,7 +2113,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     lcd.pushImage(0,py,SCREEN_W,1,strip_buf);
     if(((py-start)&7)==0) yield();
   }
-  lcd.endWrite(); delete[] lanes;
+  lcd.endWrite();
 #if PLANE_CACHE_STATS
   if(sweep_diagnostics) Serial.printf("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
 #endif
@@ -3236,6 +3259,7 @@ void loop() {
   }
 
   if (app_state != STATE_PLAYING) {
+    releasePlaneLanes();
     frame_clock_valid = false;
     smooth_frame_us = 0.0f;
     updateMenuInput();
@@ -3258,7 +3282,15 @@ void loop() {
   frame_clock_valid = true;
   const float smooth_fps = smooth_frame_us > 0.0f ? 1000000.0f / smooth_frame_us : 0.0f;
 
+  // Resize outside timed rendering. Release before streaming in other modes.
+  if(renderer_mode!=2 || cfg.play_mode==1) releasePlaneLanes();
   if(!bench_hold) updatePlayer(dt);
+  if(app_state!=STATE_PLAYING) {
+    releasePlaneLanes();
+    return;
+  }
+  if(renderer_mode==2 && cfg.play_mode!=1) preparePlaneLanes(plane_width);
+  else releasePlaneLanes();
   bench_render_failed=false;
   const uint32_t render_begin=micros();
   renderFrame(smooth_fps);
