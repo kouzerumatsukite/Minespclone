@@ -68,7 +68,7 @@ struct EngineConfig {
 
 static EngineConfig cfg;
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
-static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep, 2 Horizontal, 3 Plane
+static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep, 2 Horizontal, 3 Plane, 4 Incremental Plane
 static bool sweep_hierarchy = true; // Shared hierarchy toggle: DDA->classic/HDDA, Sweep->basic/multilevel
 static volatile bool requested_hierarchy_toggle = false;
 static volatile bool requested_mask_toggle = false;
@@ -102,6 +102,7 @@ static const char *rendererName() {
     case 1: return "Sweep";
     case 2: return "H-Sweep";
     case 3: return "Plane";
+    case 4: return "Plane Inc";
     default: return "DDA";
   }
 }
@@ -192,6 +193,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div class="pill">XZ storage: <span id="stStorage">--</span></div>
   <button style="height:28px" onclick="sendCmd('R:2')">7 H-Sweep</button>
   <button onclick="sendCmd('R:3')">B Plane Sweep</button>
+  <button onclick="sendCmd('R:4')">N Incremental Plane</button>
   <button onclick="sendCmd('W')">9 Packet width</button>
   <button onclick="sendCmd('C')">C Collective</button>
   <button onclick="sendCmd('F')">F FIFO</button>
@@ -260,6 +262,8 @@ addPreset('H multi 32 FIFO',2,0,0,32,3,1,false);
 for(const w of [4,8,16,32]) {
   addPreset(`Plane ${w} cells`,3,0,0,w,0,0,false);
   addPreset(`Plane ${w} hierarchy`,3,1,0,w,0,0,false);
+  addPreset(`Plane inc ${w} cells`,4,0,0,w,0,0,false);
+  addPreset(`Plane inc ${w} hierarchy`,4,1,0,w,0,0,false);
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
@@ -349,6 +353,7 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || benchRunning || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'KeyN') { e.preventDefault(); sendCmd('R:4'); return; }
   if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:3'); return; }
   if (e.code === 'Digit9') { e.preventDefault(); sendCmd('W'); return; }
   if (e.code === 'KeyV') { e.preventDefault(); sendCmd('V'); return; }
@@ -2163,6 +2168,7 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
+template<bool Incremental>
 static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
@@ -2197,7 +2203,10 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         groups[group]|=1U<<i;
         a.dm=sweepDelta(major); a.dn=sweepDelta(minor);
         a.tm=first(xmajor?ox:oz,major,a.dm); a.tn=first(xmajor?oz:ox,minor,a.dn);
-        a.ty=firstY; a.n=(xmajor?oz:ox)>>FP_SHIFT; a.y=oy>>FP_SHIFT;
+        a.ty=firstY;
+        // Incremental mode stores minor event phases relative to the slab exit.
+        if (Incremental) { a.tn-=a.tm; a.ty-=a.tm; }
+        a.n=(xmajor?oz:ox)>>FP_SHIFT; a.y=oy>>FP_SHIFT;
         a.sn=minor<0?-1:1; a.t=0; a.axis=0; a.steps=0;
         strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
       }
@@ -2239,6 +2248,26 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 pending&=~(1U<<i); break;
               }
               if(sweep_diagnostics && !empty) ++sweep_stats.fine_cells;
+              // Relative phases are exact differences of V25's quantized
+              // boundary depths, not rounded geometric slope estimates.
+              if (Incremental) {
+                const int32_t ceiling=inf-a.tm;
+                if(a.ty<=0 && a.ty<=a.tn && a.ty!=ceiling) {
+                  a.t=a.tm+a.ty;
+                  a.ty=advance(a.t,ddy)-a.tm;
+                  a.y+=sy; a.axis=1; ++a.steps;
+                } else if(a.tn!=ceiling && (a.tn<0 || (xm && a.tn==0))) {
+                  a.t=a.tm+a.tn;
+                  a.tn=advance(a.t,a.dn)-a.tm;
+                  a.n+=a.sn; a.axis=xm?2:0; ++a.steps;
+                } else if(a.tm!=inf) {
+                  a.t=a.tm;
+                  const int32_t next=advance(a.tm,a.dm);
+                  const int32_t shift=next-a.tm;
+                  a.ty-=shift; a.tn-=shift; a.tm=next;
+                  a.axis=xm?0:2; ++a.steps; break;
+                } else {pending&=~(1U<<i);break;}
+              } else {
               // Tie order: Y, Z, X, matching H-Sweep.
               if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
                 a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps;
@@ -2247,6 +2276,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               } else if(a.tm!=inf) {
                 a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; break;
               } else {pending&=~(1U<<i);break;}
+              }
             }
             if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)a.y>=(unsigned)active_world_h) pending&=~(1U<<i);
           }
@@ -2299,7 +2329,7 @@ static void applyWorldPreset(uint8_t preset_id) {
 
 static void setDefaultConfig() {
   cfg.magic          = CFG_MAGIC;
-  cfg.max_pool_slots = 32;
+  cfg.max_pool_slots = 40;
   cfg.play_mode      = 1;
   cfg.world_slot     = 0;
   applyWorldPreset(0);
@@ -2317,7 +2347,7 @@ static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  renderer_mode = (modeByte == 2 || modeByte == 3) ? modeByte : (modeByte == 1 || modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
+  renderer_mode = (modeByte == 2 || modeByte == 3 || modeByte == 4) ? modeByte : (modeByte == 1 || modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
   // Compatibility: old builds encoded Sweep/Hier in modeByte; spare byte stores the shared hierarchy toggle.
   const uint8_t hierarchyByte = EEPROM.read(sizeof(EngineConfig) + 1);
   if (modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) {
@@ -2452,14 +2482,14 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       if (bench_hold && msg[0]!='J' && !(msg[0]=='P' && !msg[1])) return;
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text("P");
-      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '3' && msg[3] == '\0') {
+      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '4' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r;
         if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.hierarchy,&r.storage,&r.width,&r.levels,&r.fifo,&r.ms)==8 &&
-          r.mode<=3 && r.hierarchy<=1 && r.storage<=1 && (r.width==4||r.width==8||r.width==16||r.width==32) &&
+          r.mode<=4 && r.hierarchy<=1 && r.storage<=1 && (r.width==4||r.width==8||r.width==16||r.width==32) &&
           (r.levels==0||r.levels==1||r.levels==3) && r.fifo<=1 && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
@@ -2819,7 +2849,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      renderer_mode = (renderer_mode + 1U) % 4U;
+      renderer_mode = (renderer_mode + 1U) % 5U;
       vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 6) {
       sweep_hierarchy = !sweep_hierarchy; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
@@ -3164,8 +3194,10 @@ static void renderLcdWorld(float fps) {
   const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
-  if (renderer_mode == 3) {
-    renderPlaneSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  if (renderer_mode == 4) {
+    renderPlaneSweep<true>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  } else if (renderer_mode == 3) {
+    renderPlaneSweep<false>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
   } else if (renderer_mode == 2) {
     renderHorizontalSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
   } else if (vertical_sweep) {
@@ -3259,7 +3291,7 @@ static void broadcastTelemetry(float fps) {
   }
   const size_t used = strlen(buf);
   snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
-           (unsigned)renderer_mode, renderer_mode == 3 ? (sweep_hierarchy ? "Plane hierarchy" : "Plane cells") : renderer_mode == 2 ? (sweep_hierarchy ? "XZ masks" : "XZ cells") : renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
+           (unsigned)renderer_mode, renderer_mode == 4 ? (sweep_hierarchy ? "Plane inc hierarchy" : "Plane inc cells") : renderer_mode == 3 ? (sweep_hierarchy ? "Plane hierarchy" : "Plane cells") : renderer_mode == 2 ? (sweep_hierarchy ? "XZ masks" : "XZ cells") : renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
@@ -3310,7 +3342,7 @@ void loop() {
   pollWifiStatusAsync();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
-  if (wanted >= 0 && wanted <= 3) {
+  if (wanted >= 0 && wanted <= 4) {
     requested_renderer = -1;
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
