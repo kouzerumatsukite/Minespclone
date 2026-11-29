@@ -3,6 +3,7 @@
 // See README for the adapter contract.
 #include <stdint.h>
 #include <stddef.h>
+#include "codec.h"
 #ifndef ENGINE_FREESTANDING
 #include <stdlib.h>
 #include <stdio.h>
@@ -556,6 +557,80 @@ static void unloadSubChunk(int cx, int sy, int cz) {
   getRingLoadedMask(cx, cz) &= ~(1U << sy);
 }
 
+// Shared procedural generator; callbacks preserve the original write order.
+template<class Put,class Get>
+static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get) {
+  int y_min = sy * CHUNK_W;
+  int y_max = y_min + CHUNK_W - 1;
+  if (y_max >= world_h) y_max = world_h - 1;
+
+  const float relief_scale = (cfg.world_h <= 16) ? 0.42f : ((cfg.world_h <= 24) ? 0.72f : 1.0f);
+  const int max_terrain_y  = cfg.world_h - 5;
+  const int min_terrain_y  = (cfg.base_ground > 2) ? (cfg.base_ground - 2) : 2;
+  const int water_level    = cfg.water_level;
+
+  for (int lz = 0; lz < CHUNK_W; lz++) {
+    for (int lx = 0; lx < CHUNK_W; lx++) {
+      int wx = base_wx + lx;
+      int wz = base_wz + lz;
+      float wave = sinf(wx * 0.19f) * 2.4f
+                 + cosf(wz * 0.17f) * 2.2f
+                 + sinf((wx + wz) * 0.11f) * 1.6f;
+
+      int height = (int)roundf((float)cfg.base_ground + wave * relief_scale);
+      if (height < min_terrain_y) height = min_terrain_y;
+      if (height > max_terrain_y) height = max_terrain_y;
+
+      int top_y = (height > water_level) ? height : water_level;
+      if (top_y >= world_h) top_y = world_h - 1;
+
+      int start_y = (y_min > 0) ? y_min : 0;
+      int end_y   = (top_y < y_max) ? top_y : y_max;
+      for (int y = start_y; y <= end_y; y++) {
+        uint8_t b = BLOCK_STONE;
+        if (y == 0) b = BLOCK_BEDROCK;
+        else if (y < height - 2) b = BLOCK_STONE;
+        else if (y < height) b = (height <= water_level + 1) ? BLOCK_SAND : BLOCK_DIRT;
+        else if (y == height) b = (height <= water_level + 1) ? BLOCK_SAND : BLOCK_GRASS;
+        else b = BLOCK_WATER;
+        if (!put(lx,y,lz,b)) {
+          return false; // Pool hit reserve limit
+        }
+      }
+
+      // Deterministic tree generation clipped to this sub-chunk's vertical slice
+      int trunk_h = (cfg.world_h <= 16) ? 3 : 4;
+      if (height >= cfg.base_ground + 1 && (height + trunk_h + 2) < world_h &&
+          lx >= 2 && lx <= 5 && lz >= 2 && lz <= 5) {
+        if ((hash2d((uint32_t)(wx >> 3), (uint32_t)(wz >> 3), 99) & 7U) == 0 && lx == 3 && lz == 3) {
+          for (int ty = 1; ty <= trunk_h; ty++) {
+            int wy = height + ty;
+            if (wy >= y_min && wy <= y_max) {
+              put(lx,wy,lz,BLOCK_WOOD);
+            }
+          }
+          for (int ly = height + trunk_h - 1; ly <= height + trunk_h + 2; ly++) {
+            if (ly < y_min || ly > y_max) continue;
+            int r = (ly == height + trunk_h + 2) ? 1 : 2;
+            for (int dz = -r; dz <= r; dz++) {
+              for (int dx = -r; dx <= r; dx++) {
+                if (abs(dx) == r && abs(dz) == r && ly == height + trunk_h + 1) continue;
+                int tx = lx + dx;
+                int tz = lz + dz;
+                if (get(tx,ly,tz) == BLOCK_AIR) {
+                  put(tx,ly,tz,BLOCK_LEAVES);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  return true;
+}
+
 // Generate or load from LittleFS ONLY the single 8x8x8 sub-chunk (cx, sy, cz)
 static bool loadSingleSubChunk(int cx, int sy, int cz) {
   uint8_t &lmask = getRingLoadedMask(cx, cz);
@@ -616,76 +691,9 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
     }
   }
 
-  // 2. Otherwise procedurally generate ONLY y in [sy*8 .. sy*8 + 7] for this sub-chunk
-  int base_wx = cx * CHUNK_W + stream_offset_x;
-  int base_wz = cz * CHUNK_W + stream_offset_z;
-  int y_min = sy * CHUNK_W;
-  int y_max = y_min + CHUNK_W - 1;
-  if (y_max >= active_world_h) y_max = active_world_h - 1;
-
-  const float relief_scale = (cfg.world_h <= 16) ? 0.42f : ((cfg.world_h <= 24) ? 0.72f : 1.0f);
-  const int max_terrain_y  = cfg.world_h - 5;
-  const int min_terrain_y  = (cfg.base_ground > 2) ? (cfg.base_ground - 2) : 2;
-  const int water_level    = cfg.water_level;
-
-  for (int lz = 0; lz < CHUNK_W; lz++) {
-    for (int lx = 0; lx < CHUNK_W; lx++) {
-      int wx = base_wx + lx;
-      int wz = base_wz + lz;
-      float wave = sinf(wx * 0.19f) * 2.4f
-                 + cosf(wz * 0.17f) * 2.2f
-                 + sinf((wx + wz) * 0.11f) * 1.6f;
-
-      int height = (int)roundf((float)cfg.base_ground + wave * relief_scale);
-      if (height < min_terrain_y) height = min_terrain_y;
-      if (height > max_terrain_y) height = max_terrain_y;
-
-      int top_y = (height > water_level) ? height : water_level;
-      if (top_y >= active_world_h) top_y = active_world_h - 1;
-
-      int start_y = (y_min > 0) ? y_min : 0;
-      int end_y   = (top_y < y_max) ? top_y : y_max;
-      for (int y = start_y; y <= end_y; y++) {
-        uint8_t b = BLOCK_STONE;
-        if (y == 0) b = BLOCK_BEDROCK;
-        else if (y < height - 2) b = BLOCK_STONE;
-        else if (y < height) b = (height <= water_level + 1) ? BLOCK_SAND : BLOCK_DIRT;
-        else if (y == height) b = (height <= water_level + 1) ? BLOCK_SAND : BLOCK_GRASS;
-        else b = BLOCK_WATER;
-        if (!worldSetVoxel(cx * CHUNK_W + lx, y, cz * CHUNK_W + lz, b, true)) {
-          return false; // Pool hit reserve limit
-        }
-      }
-
-      // Deterministic tree generation clipped to this sub-chunk's vertical slice
-      int trunk_h = (cfg.world_h <= 16) ? 3 : 4;
-      if (height >= cfg.base_ground + 1 && (height + trunk_h + 2) < active_world_h &&
-          lx >= 2 && lx <= 5 && lz >= 2 && lz <= 5) {
-        if ((hash2d((uint32_t)(wx >> 3), (uint32_t)(wz >> 3), 99) & 7U) == 0 && lx == 3 && lz == 3) {
-          for (int ty = 1; ty <= trunk_h; ty++) {
-            int wy = height + ty;
-            if (wy >= y_min && wy <= y_max) {
-              worldSetVoxel(cx * CHUNK_W + lx, wy, cz * CHUNK_W + lz, BLOCK_WOOD, true);
-            }
-          }
-          for (int ly = height + trunk_h - 1; ly <= height + trunk_h + 2; ly++) {
-            if (ly < y_min || ly > y_max) continue;
-            int r = (ly == height + trunk_h + 2) ? 1 : 2;
-            for (int dz = -r; dz <= r; dz++) {
-              for (int dx = -r; dx <= r; dx++) {
-                if (abs(dx) == r && abs(dz) == r && ly == height + trunk_h + 1) continue;
-                int tx = cx * CHUNK_W + lx + dx;
-                int tz = cz * CHUNK_W + lz + dz;
-                if (worldGetVoxel(tx, ly, tz) == BLOCK_AIR) {
-                  worldSetVoxel(tx, ly, tz, BLOCK_LEAVES, true);
-                }
-              }
-            }
-          }
-        }
-      }
-    }
-  }
+  if (!generateSubchunk(cx*CHUNK_W+stream_offset_x,cz*CHUNK_W+stream_offset_z,sy,active_world_h,
+      [&](int x,int y,int z,uint8_t b){return worldSetVoxel(cx*8+x,y,cz*8+z,b,true);},
+      [&](int x,int y,int z){return worldGetVoxel(cx*8+x,y,cz*8+z);})) return false;
 
   lmask |= (1U << sy);
   return true;

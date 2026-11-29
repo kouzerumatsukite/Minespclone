@@ -45,3 +45,55 @@ Native GCC C++11 smoke tests passed with profiling off/on and with experimental 
 ## V51 virtual laboratory
 
 Run `python3 -m http.server 8000` in this folder, then open `http://localhost:8000/simulator.html`. The prebuilt `engine.wasm` requires no compiler. The browser uses a namespaced localStorage filesystem with Base64 binary file values. Reset deletes only the laboratory slot; do not use this for irreplaceable world saves. Storage quota/errors abort the operation; no transactional save guarantee. The UI reconstructs camera A, rather than implementing gameplay or arbitrary camera import. `node test.js` tests WASM in Node with a localStorage-compatible RAM map, including a reload with a fresh instance and pixel-by-pixel comparison. `./build.sh` rebuilds WASM with Clang and wasm-ld, without Emscripten. The freestanding adapter uses two 64 KiB allocation slots (pool and lane), simulated free heap, JS trigonometry, and host timing. All runs are instrumented. No browser GUI execution or physical board build was performed. World export/import, WebGL gameplay and compression are later work. Histogram records iterative empty cube skip attempts (2,4,8), including termination before cube exit; 8 counts fallback only. Engine histogram adds 828 B only in profile builds; default firmware remains uninstrumented. Native and WASM checksums agree for reconstructed camera A, not a hardware pixel capture. Host timings do not predict Xtensa timing.
+
+## V53 — hybrid codec and procedural chunk explorer
+
+Run `python3 -m http.server 8000` in this directory and open
+`http://localhost:8000/map.html` (or follow the link in simulator.html).
+The prebuilt engine.wasm contains the same procedural terrain generator as the firmware.
+Drag to pan, wheel or +/- to zoom, select a vertical subchunk layer, hover to inspect,
+click to lock/unlock an inspection, and click histogram bins to filter the map.
+The inspector includes a selectable 8x8 voxel slice, material counts, and codec distribution.
+The map uses a separate temporary filesystem and bounded 8192-entry statistics cache;
+it does not load or modify the saved rendering-laboratory world. It analyzes generated
+terrain with the reference scene's settings, not imported player edits. The terrain view
+colors each cell by one material in its highest occupied local layer.
+Host generation/encoding time is measured on first inspection and cached; it is not
+ESP8266 timing. The visible-area histogram and aggregate ratio include all visible cells.
+
+### Codec format (experimental)
+
+Each independently encoded 8x8x8 subchunk resets its move-to-front LRU to IDs 0..15.
+Voxel order is the engine's existing Y/Z/X packed order (X fastest, low nibble first).
+The top-level command high bits select the stream; low six bits plus one encode:
+
+* `00`: reserved, rejected by decoder.
+* `01`: number of LRU opcode bytes following (1–64).
+* `10`: number of packed RAW bytes following (1–64; two voxels each).
+* `11`: number of repeated voxels (1–64), followed by one material byte (0–15).
+
+LRU byte formats: `1000aaaa` (1 index, 4 bits), `00aaabbb` (2 indices, 3 bits),
+`01aabbcc` (3 indices, 2 bits), `1001abcd` (4 indices, 1 bit), `101abcde`
+(5 indices, 1 bit), `11abcdef` (6 indices, 1 bit). Indices decode most-significant
+first and update the LRU immediately after each voxel. RAW and RLE update it too.
+Greedy encoding chooses runs of at least 8, otherwise the longest eligible LRU opcode
+or a RAW pair. Adjacent compatible payloads are grouped. If the output would exceed
+260 bytes, the encoder emits four 64-byte RAW streams (260 bytes including headers).
+Decoder checks exact input/output length and rejects invalid/truncated streams.
+Caller provides a 260-byte output buffer and a 256-byte decoded buffer. No heap
+allocation in the codec. Uniform chunks cost 16 bytes with this command layout.
+No checksum is embedded in the codec itself; future region containers need integrity
+checks. This version does not change the firmware's save format or network protocol.
+
+### Tests
+
+`./build.sh` rebuilds WASM; `node test.js` runs the existing rendering and storage tests.
+`g++ -std=c++11 -O2 -fsanitize=undefined codec_test.cpp -o codec_test && ./codec_test`
+checks 20,000 round trips and truncated streams.
+`node map_test.js` measures 4096 procedural chunks (X/Z -16..15, Y 0..3) and
+verifies that map analysis leaves the renderer checksum unchanged. Recorded result:
+1,048,576 raw bytes, 130,152 encoded bytes, 8.0565x aggregate compression;
+16–129 encoded bytes per chunk. LRU/RAW/RLE account for 241668/8200/1847284 voxels.
+All V52 reference checksums preserved in the WASM test. Browser GUI interaction and
+ESP hardware compilation are not verified here. Region storage, loader throttling,
+network chunk streaming and traversal-order/optimal encoder experiments remain future work.

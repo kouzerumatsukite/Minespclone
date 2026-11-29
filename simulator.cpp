@@ -54,3 +54,13 @@ uint16_t* labPixels(){return framebuffer;}
 unsigned* labProfile(){return (unsigned*)&prof;}
 unsigned* labHistogram(){return &cubeHistogram[0][0];}
 }
+// Procedural map inspection never modifies the resident world or camera.
+static uint32_t mapStats[25];
+static uint8_t mapRaw[256];
+extern "C" uint32_t* labChunk(int x,int y,int z){
+ if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return nullptr;
+ SubChunk sc={}; uint32_t t=platformMicros();
+ generateSubchunk(x*8,z*8,y,32,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
+ mapStats[0]=platformMicros()-t;uint8_t encoded[260];t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,encoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(encoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
+}
+extern "C" uint8_t* labChunkPixels(){return mapRaw;}
