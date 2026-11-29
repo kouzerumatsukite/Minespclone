@@ -188,7 +188,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V29 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V30 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -237,6 +237,7 @@ function addPreset(name,mode,cache=0,checked=true) {
 }
 addPreset('HDDA',0);
 addPreset('V-Sweep hierarchy',1);
+for(const n of [1,4,8,16,32]) { addPreset('HDDA cache '+n,0,n,false); addPreset('V-Sweep cache '+n,1,n,false); }
 addPreset('Plane 32 hierarchy (cache off)',2);
 for(const n of [1,4,8,16,32]) addPreset('Plane 32 cache '+n,2,n);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
@@ -306,7 +307,7 @@ function connectWS() {
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
     document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane 32'][Number(p[12])] || '--';
-    document.getElementById('stAdaptive').textContent = (p[13] || '--') + (Number(p[12])===2 ? ' / Cache '+(p[22]||'0') : '');
+    document.getElementById('stAdaptive').textContent = (p[13] || '--') + (' / Cache '+(p[22]||'0'));
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -1314,6 +1315,19 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
            (vy & mask) == y0 && (vz & mask) == z0);
 }
 
+// V30: frame-local direct mapped cache. Full local coordinate tags;
+// vertical summaries and HDDA region sizes have different payloads.
+struct FrameCacheEntry { uint32_t key, value; };
+static FrameCacheEntry frame_cache[32];
+static_assert(MAX_COLS_XZ*CHUNK_W <= 256 && MAX_SUB_Y*8 <= 256,
+              "Frame cache coordinate overflow");
+static inline unsigned frameCacheIndex(unsigned x,unsigned y,unsigned z) {
+  return (x*13U+y*7U+z*5U)&(plane_cache_entries-1U);
+}
+static inline uint32_t frameCacheKey(unsigned x,unsigned y,unsigned z,unsigned kind) {
+  return (kind<<24)|(x<<16)|(z<<8)|y;
+}
+
 template <int WORLD_H_CONST, bool FOG_ENABLED>
 static uint16_t IRAM_ATTR traceRaySpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
@@ -1367,8 +1381,20 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
       const ChunkColumn &col = getRingColumn(cx, cz);
 
       if (use_hdda) {
-        const int size = ((col.nonempty_mask >> sy) & 1U)
-            ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]], vx & 7, ly, vz & 7) : 8;
+        int size;
+        if (plane_cache_entries && !out_hit) {
+          const uint32_t key=frameCacheKey(vx,vy,vz,0);
+          FrameCacheEntry &e=frame_cache[frameCacheIndex(vx,vy,vz)];
+          if(e.key==key) {size=e.value; ++plane_cache_hits;}
+          else {
+            size=((col.nonempty_mask >> sy)&1U)
+                ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]],vx&7,ly,vz&7):8;
+            e.key=key; e.value=size; ++plane_cache_misses;
+          }
+        } else {
+          size=((col.nonempty_mask >> sy)&1U)
+              ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]],vx&7,ly,vz&7):8;
+        }
         if (sweep_diagnostics && !out_hit) ++sweep_stats.chunk_tests;
         if (size) {
           const int before = steps_used;
@@ -1624,6 +1650,19 @@ static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int
   return mask;
 }
 
+// Cache raw occupancy, never a ray-dependent rejection decision.
+static inline uint32_t sweepCachedMask(const ChunkColumn &col,int x,int z,int size) {
+  if (!plane_cache_entries)
+    return size==1?sweepOccupancy(col,x&7,z&7):sweepChunkY(col,size,x&7,z&7);
+  const unsigned ax=x&~(size-1), az=z&~(size-1);
+  const uint32_t key=frameCacheKey(ax,0,az,size);
+  FrameCacheEntry &e=frame_cache[frameCacheIndex(ax/size,size,az/size)];
+  if(e.key==key) {++plane_cache_hits; return e.value;}
+  const uint32_t value=size==1?sweepOccupancy(col,x&7,z&7):sweepChunkY(col,size,x&7,z&7);
+  e.key=key; e.value=value; ++plane_cache_misses;
+  return value;
+}
+
 static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
                         uint16_t *dst, int max_steps, bool fog) {
@@ -1692,7 +1731,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const int cx = vx >> shift, cz = vz >> shift;
           if (cx == cachedX[level] && cz == cachedZ[level]) continue;
           cachedX[level] = cx; cachedZ[level] = cz;
-          const uint32_t chunkY = sweepChunkY(col,size,vx&7,vz&7);
+          const uint32_t chunkY = sweepCachedMask(col,vx,vz,size);
           if (sweep_diagnostics) ++sweep_stats.chunk_tests;
           const int nx = sx > 0 ? size-(vx&(size-1)) : (vx&(size-1))+1;
           const int nz = sz > 0 ? size-(vz&(size-1)) : (vz&(size-1))+1;
@@ -1732,7 +1771,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         if (jumped) continue;
       }
       if (sweep_diagnostics) ++sweep_stats.fine_cells;
-      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
+      const uint32_t occ = sweepCachedMask(col,vx,vz,1);
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
         const int64_t baseA = eye36 + (int64_t)sweep_slope[0]*enter;
@@ -2904,6 +2943,7 @@ static void renderLcdWorld(float fps) {
 static void renderFrame(float fps) {
   sweep_stats = {};
   plane_cache_hits=plane_cache_misses=0;
+  if (plane_cache_entries && renderer_mode!=2) memset(frame_cache,0xff,sizeof(frame_cache));
   if (cfg.play_mode == 1) renderServerStatsDisplay(fps);
   else renderLcdWorld(fps);
 }
@@ -3017,7 +3057,7 @@ void loop() {
     if(!ok) {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
-      renderer_mode=r.mode; vertical_sweep=r.mode==1; plane_cache_entries=r.mode==2?r.cache:0;
+      renderer_mode=r.mode; vertical_sweep=r.mode==1; plane_cache_entries=r.cache;
       bench_cache_hits=bench_cache_misses=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
