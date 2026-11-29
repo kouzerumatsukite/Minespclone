@@ -103,6 +103,10 @@ static bool bench_warmup=false;
 #ifndef FAST_SWEEP_RECIPROCAL
 #define FAST_SWEEP_RECIPROCAL 2
 #endif
+// V49: select nearest horizontal event first, then compare Y.
+#ifndef PLANE_FAST_AXIS
+#define PLANE_FAST_AXIS 1
+#endif
 #ifndef TRAVERSAL_PROFILE
 #define TRAVERSAL_PROFILE 0
 #endif
@@ -228,8 +232,8 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V48 benchmark</strong> — camera frozen during each preset<br>
-  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL: 2=division-free Newton, 1=V47 exact 32-bit, 0=original 64-bit.</small><br>
+  <strong>V49 benchmark</strong> — camera frozen during each preset<br>
+  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL: 2=division-free Newton, 1=V47 exact 32-bit, 0=original 64-bit. PLANE_FAST_AXIS: 1=horizontal-first, 0=original.</small><br>
   <div style="margin:8px 0">
     <button onclick="cameraCmd('get')">Save camera</button>
     <button onclick="restoreCamera()">Restore camera</button>
@@ -2067,6 +2071,16 @@ static bool preparePlaneLanes(unsigned width) {
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
+// Event IDs: 0=major, 1=Y, 2=minor, 3=no finite event.
+// Ties must remain Y, Z, X in world coordinates.
+static inline uint8_t planeSelectAxis(int32_t tm,int32_t tn,int32_t ty,bool xm) {
+  const bool minor=xm ? tn<=tm : tn<tm;
+  const int32_t h=minor?tn:tm;
+  const bool vertical=ty<=h;
+  const int32_t nearest=vertical?ty:h;
+  return nearest==INT32_MAX?3:(vertical?1:(minor?2:0));
+}
+
 template<bool Jump>
 static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
@@ -2216,11 +2230,24 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 }
                 PROF(if(emptySize==8 && !batched) ++prof.fallback8);
                 if(!batched) do {
+#if PLANE_FAST_AXIS
+                  const uint8_t event=planeSelectAxis(a.tm,a.tn,a.ty,xm);
+                  if(event==1) {
+#else
                   if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
+#endif
                     a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1;
+#if PLANE_FAST_AXIS
+                  } else if(event==2) {
+#else
                   } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
+#endif
                     a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0;
+#if PLANE_FAST_AXIS
+                  } else if(event==0) {
+#else
                   } else if(a.tm!=inf) {
+#endif
                     a.t=a.tm; a.tm=advance(a.tm,a.dm); laneM+=sm; a.axis=xm?0:2;
                   } else {pending&=~(1U<<i); break;}
                   ++a.steps; PROF(++prof.iterativeEvents);
@@ -2237,11 +2264,24 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               }
               // Tie order: Y, Z, X, matching original traversal.
               PROF(if(a.ty!=inf || a.tn!=inf || a.tm!=inf) ++prof.iterativeEvents);
+#if PLANE_FAST_AXIS
+              const uint8_t event=planeSelectAxis(a.tm,a.tn,a.ty,xm);
+              if(event==1) {
+#else
               if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
+#endif
                 a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps;
+#if PLANE_FAST_AXIS
+              } else if(event==2) {
+#else
               } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
+#endif
                 a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0; ++a.steps;
+#if PLANE_FAST_AXIS
+              } else if(event==0) {
+#else
               } else if(a.tm!=inf) {
+#endif
                 a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; if(Jump) laneM+=sm; break;
               } else {pending&=~(1U<<i);break;}
             }
