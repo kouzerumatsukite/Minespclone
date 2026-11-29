@@ -11,23 +11,25 @@
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
 static std::map<std::string,std::vector<uint8_t>> files;
+static int failAt=-1, mutation=0;
+static bool failMutation(){return failAt>=0&&mutation++>=failAt;}
 struct PlatformFile {
   std::vector<uint8_t>* data=nullptr;
   size_t pos=0;
   explicit operator bool() const {return data!=nullptr;}
   size_t size() const {return data?data->size():0;}
   size_t read(uint8_t* p,size_t n) {if(!data||pos>size())return 0; if(n>size()-pos)n=size()-pos;memcpy(p,data->data()+pos,n);pos+=n;return n;}
-  size_t write(const uint8_t* p,size_t n) {if(!data)return 0;if(pos+n>size())data->resize(pos+n);memcpy(data->data()+pos,p,n);pos+=n;return n;}
+  size_t write(const uint8_t* p,size_t n) {if(!data)return 0;if(failMutation()){if(n>1){size_t partial=n/2;if(pos+partial>size())data->resize(pos+partial);memcpy(data->data()+pos,p,partial);pos+=partial;return partial;}return 0;}if(pos+n>size())data->resize(pos+n);memcpy(data->data()+pos,p,n);pos+=n;return n;}
   bool seek(size_t n,int) {if(!data||pos+n>size())return false;pos+=n;return true;}
   void close(){data=nullptr;}
 };
-static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile f;if(mode[0]=='w'||mode[0]=='a'){if(mode[0]=='w')files[path].clear();f.data=&files[path];if(mode[0]=='a')f.pos=f.size();}else{auto it=files.find(path);if(it!=files.end())f.data=&it->second;}return f;}
-static bool platformFinishWrite(PlatformFile& f){f.close();return true;}
+static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile f;if(mode[0]=='w'||mode[0]=='a'){if(failMutation())return f;if(mode[0]=='w')files[path].clear();f.data=&files[path];if(mode[0]=='a')f.pos=f.size();}else{auto it=files.find(path);if(it!=files.end())f.data=&it->second;}return f;}
+static bool platformFinishWrite(PlatformFile& f){f.close();return !failMutation();}
 static bool platformExists(const char* p){if(files.count(p))return true;std::string prefix=std::string(p)+"/";for(auto& e:files)if(e.first.compare(0,prefix.size(),prefix)==0)return true;return false;}
 static void platformMkdir(const char*){}
 static void platformRemoveDirectory(const char* p){std::string prefix=std::string(p)+"/";for(auto i=files.begin();i!=files.end();)if(i->first.compare(0,prefix.size(),prefix)==0)i=files.erase(i);else ++i;}
-static bool platformRemove(const char* p){return files.erase(p)!=0;}
-static bool platformRename(const char* a,const char* b){if(!files.count(a)||files.count(b))return false;files[b]=std::move(files[a]);files.erase(a);return true;}
+static bool platformRemove(const char* p){return !failMutation()&&files.erase(p)!=0;}
+static bool platformRename(const char* a,const char* b){if(failMutation()||!files.count(a)||files.count(b))return false;files[b]=std::move(files[a]);files.erase(a);return true;}
 static bool platformNextDirty(const char* dir,char* out,size_t cap){for(auto& e:files){auto n=e.first; if(n.compare(0,strlen(dir)+1,std::string(dir)+"/")==0&&n.size()>=10&&n.substr(n.size()-10)=="_dirty.r55"){n.resize(n.size()-10);n+=".r55";if(n.size()>=cap)return false;strcpy(out,n.c_str());return true;}}return false;}
 static uint32_t testHeap=1000000;
 static uint32_t platformFreeHeap(){return testHeap;}
@@ -53,7 +55,7 @@ static void testRegions(){
   memset(a,0x33,256);assert(regionstore::append(p,k2,a));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
   assert(regionstore::append(p,k,nullptr));assert(regionstore::scan(p,k,b)==1);for(auto v:b)assert(v==0);
   assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
-  assert(regionstore::compact(p));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));assert(regionstore::append(p,k,a));char d[64];regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);assert(regionstore::scan(p,k,b)==1);assert(!regionstore::append(p,k,a));files.erase(d);files.erase(p);
+  assert(regionstore::compact(p));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));assert(regionstore::append(p,k,a));char d[64];regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);assert(regionstore::scan(p,k,b)==1);assert(regionstore::append(p,k,a));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));files.erase(d);files.erase(p);
   // Recovery after interruption between old snapshot rename and new snapshot rename.
   assert(regionstore::append(p,k,a));assert(regionstore::compact(p));
   char bak[64];regionstore::variant(bak,p,"_bak.r55");assert(platformRename(p,bak));
@@ -61,7 +63,7 @@ static void testRegions(){
   assert(regionstore::append(p,k2,nullptr));assert(regionstore::compactWorld("/w0"));
   assert(!platformExists(bak)&&!platformExists(d));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));
   assert(regionstore::scan(p,k2,b)==1);for(auto v:b)assert(v==0);
-  files[d].push_back(0xff);assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));assert(!regionstore::compact(p));files.clear();
+  files[d].push_back(0xff);assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));assert(regionstore::compact(p));files.clear();
   // Exercise edited resident slices, explicit empty slices, and unrelated unloaded slices.
   cfg.cols_xz=5;cfg.world_h=32;cfg.max_pool_slots=40;stream_offset_x=-8;stream_offset_z=-32;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
   assert(loadSingleSubChunk(0,0,0));assert(worldSetVoxel(0,0,0,BLOCK_PLANKS));
@@ -69,11 +71,27 @@ static void testRegions(){
   assert(getRingColumn(0,0).dirty==1);assert(unloadSubChunk(0,0,0));assert(loadSingleSubChunk(0,0,0));assert(getRingColumn(0,0).nonempty_mask==0);
   assert(loadSingleSubChunk(0,1,0));assert(worldSetVoxel(0,8,0,BLOCK_PLANKS));assert(saveColumnIfDirty(0,0));assert(unloadSubChunk(0,1,0));assert(loadSingleSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_PLANKS);
   assert(worldSetVoxel(0,8,0,BLOCK_STONE));regionstore::path(p,sizeof(p),cfg.world_slot,-1,-4);regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);
-  assert(!unloadSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_STONE);assert(getRingColumn(0,0).dirty==2);assert(!shiftWorldRing(1,0));assert(stream_offset_x==-8);files.clear();
+  failAt=0;mutation=0;assert(!unloadSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_STONE);assert(getRingColumn(0,0).dirty==2);assert(!shiftWorldRing(1,0));assert(stream_offset_x==-8);failAt=-1;files.clear();
   puts("Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed");
 }
+static void testFaults(){
+ const char* p="/w0/r_0_0.r55";char d[64];regionstore::variant(d,p,"_dirty.r55");
+ uint8_t a[256],b[256],out[256];memset(a,0x22,256);memset(b,0x33,256);
+ files.clear();assert(regionstore::append(p,0,a));assert(regionstore::compact(p));assert(regionstore::append(p,1,b));
+ auto baseline=files;
+ for(int i=0;i<40;++i){files=baseline;mutation=0;failAt=i;regionstore::compact(p);failAt=-1;
+  assert(regionstore::scan(p,0,out)==1&&!memcmp(a,out,256));assert(regionstore::scan(p,1,out)==1&&!memcmp(b,out,256));
+  assert(regionstore::compact(p));assert(regionstore::scan(p,1,out)==1&&!memcmp(b,out,256));
+ }
+ // A complete bad record is never automatically discarded.
+ files=baseline;files[d][6]^=1;auto damaged=files;assert(!regionstore::append(p,2,a));assert(!regionstore::compact(p));assert(files==damaged);
+ // Exercise every possible short suffix of a valid record.
+ files=baseline;assert(regionstore::append(p,2,a));auto full=files[d];size_t old=baseline[d].size();
+ for(size_t n=old+1;n<full.size();++n){files=baseline;files[d].assign(full.begin(),full.begin()+n);assert(regionstore::append(p,3,a));assert(regionstore::scan(p,1,out)==1&&!memcmp(b,out,256));assert(regionstore::scan(p,3,out)==1&&!memcmp(a,out,256));}
+ files.clear();puts("Fault injection: 40 compaction cut points, torn suffixes, and complete corruption protection passed");
+}
 int main(){
-  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
+  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testFaults();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
   cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;
   stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
   player.x=fromBits(0x41bf1a7d);player.y=fromBits(0x41100000);player.z=fromBits(0x41b96b9f);player.yaw=fromBits(0xc1b2311c);player.pitch=fromBits(0x3cac0918);

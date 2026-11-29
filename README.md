@@ -1,3 +1,17 @@
+# V56 — Storage reliability update
+
+V56 retains the V55 `.r55` disk format and browser storage namespace. No migration is required.
+
+- A short trailing header or a valid header with an incomplete trailing payload can be recovered by compacting the valid prefix together with the prior snapshot. Appending then resumes in a fresh dirty log. This deliberately uses the existing temporary snapshot/backup protocol instead of relying on platform-specific file truncation.
+- Complete malformed records, checksum failures and ambiguous I/O failures are not automatically erased. They require investigation or manual recovery.
+- If both a primary and backup exist during compaction, the primary is validated before removing the stale backup and moving the primary into its place. This avoids deleting a newer primary merely because a backup exists.
+- Native tests inject persistent mutation failures (including short writes) at 40 successive operation positions in compaction, check recoverability and retry, exercise every nonempty truncated suffix of a sample record, and verify complete corruption protection. Some positions exceed the number of operations and exercise successful completion.
+- Native and WASM reference renderer checksums are unchanged. Build with `g++ -std=c++11 -O2 native_test.cpp -o native_test && ./native_test`, `sh build.sh`, and `node test.js`.
+
+Limitations: recovery compaction requires temporary space and can block; failure retains the dirty overlay and is reported rather than ignored. Dirty index and negative lookup caches, cooperative loading, separate save/compaction status, and atomic world metadata updates remain future work. ESP adapter flush/close currently cannot reliably report all physical flash failures. Native fault injection is not physical power-loss testing. ESP8266/ESP32 compilation remains untested.
+
+## Previous documentation (V55 and earlier)
+
 # Minespclone V52 — hardware-adaptive pool
 
 Open `main/main.ino` in Arduino IDE. In Engine / DRAM Tweak, select **Auto** (new device configurations default to Auto). Old EEPROM manual settings remain intact; select Auto explicitly to migrate. Pool allocation happens when a world is initialized, loaded or its grid is reset, not every frame. Automatic capacity is bounded by free heap minus reserve, grid capacity plus edit slots, and platform slot limit. Allocation retries reduce capacity by four slots, with a minimum allocation of 16. A failed allocation logs an error; no slots are exposed. The reserve is 14 KiB on ESP8266 and 36 KiB on ESP32. This is a policy, not a guarantee against later allocation failures. Pool memory remains allocated when individual chunks are evicted.
