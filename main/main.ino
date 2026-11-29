@@ -1831,6 +1831,16 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 }
 
 
+// Number of consecutive boundary events allowed by an inclusive time limit.
+// Preserve sweepAdvance saturation and avoid division when the full run fits.
+static inline int horizontalRunCount(int32_t t, int32_t delta,
+                                     int32_t limit, int n) {
+  if (n <= 0 || t > limit) return 0;
+  if (n == 1 || limit >= 0x3fffffff ||
+      sweepAdvance(t, delta, n - 1) <= limit) return n;
+  return 1 + (limit - t) / delta;
+}
+
 // Horizontal packet experiment: shared Y slabs, exact XZ crossings per lane.
 // Directional masks permit skipping empty runs along either X or Z.
 static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
@@ -1915,17 +1925,28 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
               run=dir>0?target-pos:pos-target;
               if(sweep_diagnostics) ++sweep_stats.chunk_tests;
             }
-            int advanced=0;
-            do {
-              if(alongX) {
-                if(a.tx>=a.tz || a.tx>=ty) break;
-                a.t=a.tx; a.tx=sweepAdvance(a.tx,a.ddx,1); a.x+=a.sx; a.axis=0;
-              } else {
-                if(a.tz>a.tx || a.tz>=ty) break;
-                a.t=a.tz; a.tz=sweepAdvance(a.tz,a.ddz,1); a.z+=a.sz; a.axis=2;
+            // X loses ties to Z; both axes lose ties to the Y slab.
+            // Cap by the empty run, remaining budget, and competing event.
+            const int cap = run < budget-a.steps ? run : budget-a.steps;
+            int advanced;
+            if (alongX) {
+              const int32_t limit = (a.tz < ty ? a.tz : ty) - 1;
+              advanced = horizontalRunCount(a.tx, a.ddx, limit, cap);
+              if (advanced) {
+                a.t = advanced == 1 ? a.tx : sweepAdvance(a.tx,a.ddx,advanced-1);
+                a.tx = sweepAdvance(a.tx,a.ddx,advanced);
+                a.x += a.sx*advanced; a.axis=0;
               }
-              ++a.steps; ++advanced;
-            } while(advanced<run && a.steps<budget);
+            } else {
+              const int32_t limit = a.tx < ty ? a.tx : ty-1;
+              advanced = horizontalRunCount(a.tz, a.ddz, limit, cap);
+              if (advanced) {
+                a.t = advanced == 1 ? a.tz : sweepAdvance(a.tz,a.ddz,advanced-1);
+                a.tz = sweepAdvance(a.tz,a.ddz,advanced);
+                a.z += a.sz*advanced; a.axis=2;
+              }
+            }
+            a.steps += advanced;
             if(sweep_diagnostics && advanced>1) { ++sweep_stats.chunk_rejects; sweep_stats.skipped_cells+=advanced-1; }
           }
           if(a.steps>=budget || (unsigned)a.x>=(unsigned)active_world_w || (unsigned)a.z>=(unsigned)active_world_d) pending&=~(1U<<i);
