@@ -134,7 +134,12 @@ static constexpr int SCREEN_H     = 128;
 static constexpr int HUD_H        = 16;
 static constexpr int VIEW_H       = SCREEN_H - HUD_H;
 static constexpr int STRIP_LINES  = 1;
-#if defined(ESP8266) || defined(ENGINE_SMALL_POOL)
+#if defined(ENGINE_BROWSER_LIMITS)
+static constexpr int MAX_COLS_XZ = 31;
+static constexpr int MAX_POOL_SLOTS = 3844;
+using PoolSlot = uint16_t;
+static int browserPoolSlots = 40;
+#elif defined(ESP8266) || defined(ENGINE_SMALL_POOL)
 static constexpr int MAX_COLS_XZ = 6;
 static constexpr int MAX_POOL_SLOTS = 144;
 using PoolSlot = uint8_t;
@@ -977,6 +982,9 @@ static void resetPoolAndGrid() {
   int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
   if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
   int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
+  #ifdef ENGINE_BROWSER_LIMITS
+  target = browserPoolSlots;
+#endif
   if(target > limit) target=limit;
   if(subchunk_pool == nullptr || allocated_pool_capacity != target) {
     free(subchunk_pool); subchunk_pool=nullptr; allocated_pool_capacity=0;

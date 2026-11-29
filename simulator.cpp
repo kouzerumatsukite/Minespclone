@@ -2,6 +2,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #define ENGINE_FREESTANDING
+#define ENGINE_BROWSER_LIMITS
 #define ENGINE_IRAM
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
@@ -21,7 +22,7 @@ static float hypotf(float x,float y){return sqrtf(x*x+y*y);}
 static float roundf(float x){return x<0?-floorf(-x+0.5f):floorf(x+0.5f);}
 static int abs(int x){return x<0?-x:x;}
 // Engine owns at most two simultaneous allocations (pool and lane workspace).
-alignas(16) static unsigned char arena[2][360448];
+alignas(16) static unsigned char arena[2][1400000];
 static size_t used[2];
 static void* malloc(size_t n){if(n>sizeof(arena[0]))return nullptr;for(int i=0;i<2;++i)if(!used[i]){used[i]=n?n:1;return arena[i];}return nullptr;}
 static void free(void* p){for(int i=0;i<2;++i)if(p==arena[i])used[i]=false;}
@@ -48,9 +49,9 @@ static uint16_t framebuffer[128*112];
 static void platformBeginPixels(){} static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t*p){for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
 struct LabRayEvent {int kind,x,y,z,t,value;};
-static LabRayEvent rayEvents[512];
+static LabRayEvent rayEvents[1024];
 static int rayCount=0;static bool rayCapture=false;
-static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<512)rayEvents[rayCount++]={k,x,y,z,t,v};}
+static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<1024)rayEvents[rayCount++]={k,x,y,z,t,v};}
 #define LAB_RAY_EVENT(...) labRayEvent(__VA_ARGS__)
 #include "main/engine.h"
 static void saveConfig(){}
@@ -134,3 +135,19 @@ extern "C" void labStep(float dt, float yaw, float pitch, int keys, int actions)
  int n=dt>0.025f?4:1;
  for(int i=0;i<n;i++)engineStepPhysics(dt/n,hostMicros()/1000, float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)),keys&32,keys&16,i==0&&(actions&1),i==0&&(actions&2));
 }
+
+// Resize without deleting the world or losing the global camera position.
+extern "C" int labLimits(int steps,int slots,int cols){
+ if(steps<1||steps>255||slots<16||slots>MAX_POOL_SLOTS||cols<4||cols>MAX_COLS_XZ||!subchunk_pool)return 0;
+ if(cols!=active_cols_xz||slots!=browserPoolSlots){
+   if(!saveFullWorldStateToFlash())return 0;
+   const int dx=((int)floorf(player.x)/8-cols/2)*8,dz=((int)floorf(player.z)/8-cols/2)*8;
+   stream_offset_x+=dx;stream_offset_z+=dz;player.x-=dx;player.z-=dz;
+   ring_origin_cx=ring_origin_cz=0;cfg.cols_xz=cols;browserPoolSlots=slots;
+   resetPoolAndGrid();
+   if(!subchunk_pool||!active_pool_slots)return 0;
+   update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
+ }
+ cfg.max_ray_steps=steps;return 1;
+}
+extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==1?browserPoolSlots:field==2?active_cols_xz:field==3?active_pool_slots:field==4?active_pool_slots-poolFreeCount():0;}

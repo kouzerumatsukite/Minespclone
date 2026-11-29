@@ -1,50 +1,1277 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minespclone V59o laboratory</title><style>body{font:16px system-ui;background:#17212b;color:#e6edf3;max-width:1600px;margin:24px auto;padding:0 16px}button,input,select{font:inherit;padding:8px;margin:4px}canvas{width:min(100%,512px);image-rendering:pixelated;border:1px solid #64748b}pre{overflow:auto;background:#101820;padding:12px}table{border-collapse:collapse;width:100%}td,th{padding:8px;border-bottom:1px solid #526273;text-align:right}td:first-child,th:first-child{text-align:left}.bar{display:inline-block;background:#72b7b2;height:12px;min-width:0}section{margin:18px 0}#playLayout{display:grid;grid-template-columns:minmax(0,min(var(--screen-width,512px),60%)) minmax(0,1fr);gap:14px;align-items:start}#playLayout.solo{grid-template-columns:minmax(0,var(--screen-width,512px))}#view{display:block;width:100%;max-width:none;touch-action:none}#rayPlot{display:block;width:100%;max-width:none}#rayLab[hidden]{display:none}#playLayout:has(#rayLab[hidden]){grid-template-columns:minmax(0,var(--screen-width,512px))}@media(max-width:800px){#playLayout{grid-template-columns:minmax(0,1fr)}#view{max-width:var(--screen-width,512px)}} </style><h1>Minespclone V59o</h1><p>Shared C++ engine · WebAssembly virtual laboratory · Spawn camera</p><p><a style="color:#9dd9ff" href="map.html">Open compression map explorer →</a></p><section><button id="reload" disabled>Load saved scene</button><label>New world terrain <select id="preset"><option value="0">Plains</option><option value="1">Hills</option><option value="2">Mountains</option><option value="3">Superflat</option><option value="4">Riverlands</option><option value="5">Desert</option><option value="6">Snowlands</option><option value="7">Ocean</option><option value="8">Mixed</option></select></label><label>Seed <input id="seed" type="number" min="0" max="4294967295" step="1" value="0"></label><button id="randomSeed">Random seed</button><label>Generator <select id="generator"><option value="7" selected>V59i</option><option value="6">V59h</option><option value="5">V59g</option><option value="4">V59f</option><option value="3">V59e</option><option value="2">V59d</option><option value="1">V59c</option><option value="0">V59b legacy</option></select></label><button id="reset" disabled>Reset laboratory world</button><label>Renderer <select id="mode"><option value="0,4">HDDA</option><option value="1,4">Vertical Sweep</option><option value="2,4">Plane 4</option><option value="2,8">Plane 8</option><option value="2,16" selected>Plane 16</option><option value="2,32">Plane 32</option></select></label><label>Full frames <input id="pairs" type="number" min="1" max="100" value="5"></label><button id="render" disabled>Render</button><button id="compare" disabled>Compare all</button></section><p id="status" role="status">Loading WASM…</p><section id="playControls"><button id="playMode">Play · click canvas</button><button id="selectMode">Click to select ray slice</button><button id="pause">Pause game</button><label><input type="checkbox" id="showPlot" checked> Ray slice plot</label><label>Target screen width <input type="range" id="screenSize" min="128" max="1200" step="16" value="512"> <span id="sizeLabel">512 px</span></label><p id="playHint">WASD · mouse look · Space jump · Shift sprint · left click mine / right click place while locked · Esc releases mouse.</p><p id="liveStatus"></p></section><div id="playLayout"><div><canvas id="view" width="128" height="112"></canvas></div><section id="rayLab"><h2>Ray slice inspector · HDDA</h2><p>Click or drag across the screen to select a row (Y) or column (X) and its ray. Hover a ray or a pixel on the selected slice to isolate its path. Cube outlines are intersections of the slice plane with actually visited empty hierarchy cells.</p><label>Screen slice <select id="rayAxis"><option>Y</option><option>X</option></select></label><label><input type="checkbox" id="rayGrid" checked> 1×1 grids</label><label><input type="checkbox" id="raySteps" checked> All ray steps</label><label><input type="checkbox" id="rayLines" checked> All ray lines</label><label><input type="checkbox" id="rayHits" checked> All ray hits</label><div><canvas id="rayPlot" width="900" height="540" style="width:100%;max-width:none;cursor:crosshair;image-rendering:auto"></canvas></div><p id="rayDetails"></p><small>Empty cube outlines: <span style="color:#a4afb9">1³</span> · <span style="color:#69b8da">2³</span> · <span style="color:#8bcb99">4³</span> · <span style="color:#d8bd77">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are not drawn. HDDA trace. Live view uses HDDA while the plot is visible.</small></section></div><section><table><thead><tr><th>Renderer</th><th>Checksum</th><th>Host ms/pass</th><th>Pixel match</th></tr></thead><tbody id="results"></tbody></table></section><h2>Iterative cube event histogram</h2><p>Counts per full frame (two passes), including interrupted exits. 8³ shows fallback only.</p><div id="hist"></div><h2>Profile totals</h2><pre id="profile"></pre><p>Host timing is not ESP8266 timing. Laboratory storage is separate from device saves.</p><script src="lab.js"></script><script>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minespclone V59p · Virtual Laboratory</title>
+<style>
+  :root {
+    --bg: #0f161e;
+    --surface: #16202a;
+    --surface-2: #1d2a37;
+    --border: #2b3c4e;
+    --border-hi: #3f5770;
+    --text: #e6edf3;
+    --muted: #8fa3b8;
+    --accent: #68b8b2;
+    --accent-hover: #7ecbc5;
+    --accent-bg: rgba(104, 184, 178, 0.14);
+    --warn: #e0a856;
+    --danger: #ff786b;
+    --radius: 8px;
+    --screen-width: 512px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 20px 24px 48px;
+    font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .app {
+    max-width: 1640px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Header */
+  header.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .title-group h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid rgba(104, 184, 178, 0.35);
+  }
+  .title-group p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: #9dd9ff;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 13px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .nav-link:hover {
+    background: var(--surface-2);
+    border-color: var(--border-hi);
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+
+  /* Toolbar Grid */
+  .toolbar-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .control-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-right: 12px;
+    border-right: 1px solid var(--border);
+  }
+  .control-group:last-child {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  label.field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  label.field span.lbl {
+    font-weight: 500;
+  }
+  label.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-size: 13.5px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  button, input[type="number"], select {
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    height: 32px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  input[type="number"] {
+    width: 112px;
+    font-variant-numeric: tabular-nums;
+  }
+  input#pairs {
+    width: 64px;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 500;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  button:hover:not(:disabled) {
+    background: #243444;
+    border-color: var(--border-hi);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  button.primary {
+    background: var(--accent-bg);
+    border-color: rgba(104, 184, 178, 0.45);
+    color: #b7ece8;
+  }
+  button.primary:hover:not(:disabled) {
+    background: rgba(104, 184, 178, 0.24);
+    border-color: var(--accent);
+  }
+  button[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 0 0 1px rgba(104, 184, 178, 0.25);
+  }
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  /* Playground Controls Container */
+  #playControls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .play-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .play-btn-row button {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 14px;
+    border-radius: 7px;
+    background: #18222c;
+  }
+  .play-btn-row button:hover:not(:disabled) {
+    background: #22303e;
+  }
+  .play-btn-row button[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+  .play-btn-row label.check {
+    padding: 0 6px;
+    height: 38px;
+  }
+
+  /* Standalone Screen Size Slider Bar (outside container, between buttons and viewport) */
+  .play-slider-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 2px 4px;
+  }
+  .play-slider-bar label.slider-lbl {
+    color: var(--muted);
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .play-slider-bar input[type="range"] {
+    flex: 1;
+    min-width: 140px;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 22px;
+    background: #23303d;
+    border-radius: 999px;
+    padding: 0 3px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .play-slider-bar input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  .play-slider-bar input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  #sizeLabel {
+    min-width: 52px;
+    text-align: right;
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Status Bar */
+  .status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 14px;
+    background: #121a23;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 13px;
+  }
+  #status {
+    margin: 0;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  #liveStatus {
+    margin: 0;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  #playHint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  /* Main Viewport + Inspector Workspace — vertically centered viewport */
+  #playLayout {
+    display: grid;
+    grid-template-columns: minmax(256px, var(--screen-width)) minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+  }
+  #playLayout.solo {
+    grid-template-columns: minmax(256px, var(--screen-width));
+    justify-content: center;
+  }
+  .viewport-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-self: center;
+    width: 100%;
+  }
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .card-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  #renderStats {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  #view {
+    display: block;
+    width: 100%;
+    aspect-ratio: 128 / 112;
+    image-rendering: pixelated;
+    background: #0a0f14;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    touch-action: none;
+  }
+
+  #rayLab {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    align-self: center;
+  }
+  #rayLab[hidden] {
+    display: none;
+  }
+  .inspector-desc {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .inspector-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  #rayPlot {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    cursor: crosshair;
+  }
+  #rayDetails {
+    margin: 0;
+    padding: 6px 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: #d6e4f0;
+  }
+  .legend {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  /* Metrics & Profiling Grid */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .metrics-grid h2 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .metrics-grid p.sub {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    background: #121a23;
+  }
+  td:first-child, th:first-child {
+    text-align: left;
+  }
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  #hist h3 {
+    margin: 10px 0 4px;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .hist-row {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    margin: 2px 0;
+  }
+  .bar-track {
+    background: #10171f;
+    border-radius: 3px;
+    height: 10px;
+    overflow: hidden;
+  }
+  .bar {
+    display: block;
+    background: var(--accent);
+    height: 100%;
+    border-radius: 3px;
+  }
+
+  pre#profile {
+    margin: 0;
+    background: #10171f;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.5;
+    max-height: 360px;
+    overflow: auto;
+    color: #cfe0f0;
+  }
+
+  footer.footnote {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    padding-top: 4px;
+  }
+
+  @media (max-width: 960px) {
+    #playLayout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .viewport-card {
+      max-width: var(--screen-width);
+      margin: 0 auto;
+    }
+    .control-group {
+      border-right: none;
+      padding-right: 0;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="title-group">
+      <h1>Minespclone V59p <span class="badge">WASM Lab</span></h1>
+      <p>Shared C++ engine · WebAssembly virtual laboratory · Spawn camera</p>
+    </div>
+    <a class="nav-link" href="map.html">Open compression map explorer →</a>
+  </header>
+
+  <section class="panel" aria-label="World and Renderer Controls">
+    <div class="toolbar-groups">
+      <div class="control-group">
+        <button id="reload" disabled>Load saved scene</button>
+        <label class="field"><span class="lbl">Terrain</span>
+          <select id="preset">
+            <option value="0">Plains</option>
+            <option value="1">Hills</option>
+            <option value="2">Mountains</option>
+            <option value="3">Superflat</option>
+            <option value="4">Riverlands</option>
+            <option value="5">Desert</option>
+            <option value="6">Snowlands</option>
+            <option value="7">Ocean</option>
+            <option value="8">Mixed</option>
+          </select>
+        </label>
+        <label class="field"><span class="lbl">Seed</span>
+          <input id="seed" type="number" min="0" max="4294967295" step="1" value="0">
+        </label>
+        <button id="randomSeed">Random seed</button>
+        <label class="field"><span class="lbl">Generator</span>
+          <select id="generator">
+            <option value="7" selected>V59i</option>
+            <option value="6">V59h</option>
+            <option value="5">V59g</option>
+            <option value="4">V59f</option>
+            <option value="3">V59e</option>
+            <option value="2">V59d</option>
+            <option value="1">V59c</option>
+            <option value="0">V59b legacy</option>
+          </select>
+        </label>
+        <button id="reset" class="primary" disabled>Reset world</button>
+      </div>
+
+      <div class="control-group">
+        <label class="field"><span class="lbl">Renderer</span>
+          <select id="mode">
+            <option value="0,4">HDDA</option>
+            <option value="1,4">Vertical Sweep</option>
+            <option value="2,4">Plane 4</option>
+            <option value="2,8">Plane 8</option>
+            <option value="2,16" selected>Plane 16</option>
+            <option value="2,32">Plane 32</option>
+          </select>
+        </label>
+        <label class="field"><span class="lbl">Full frames</span>
+          <input id="pairs" type="number" min="1" max="100" value="5">
+        </label>
+        <button id="render" disabled>Render</button>
+        <button id="compare" disabled>Compare all</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel toolbar-groups" aria-label="Browser engine limits">
+    <label class="field">Max ray steps <input id="maxSteps" type="number" min="1" max="255" value="44"></label>
+    <label class="field">Max pool slots <input id="maxSlots" type="number" min="16" max="3844" value="40"></label>
+    <label class="field">World window (chunks/side) <input id="worldCols" type="number" min="4" max="31" value="5"></label>
+    <button id="applyLimits" disabled>Apply limits</button>
+    <span id="limitInfo" class="legend"></span>
+  </section>
+  <div class="status-strip">
+    <p id="status" role="status">Loading WASM…</p>
+    <p id="liveStatus">Live</p>
+  </div>
+
+  <section id="playControls" class="panel" aria-label="Playground Interaction">
+    <div class="play-btn-row">
+      <button id="playMode" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="6" y="3" width="12" height="18" rx="6"></rect>
+          <line x1="12" y1="7" x2="12" y2="11"></line>
+        </svg>
+        <span>Play</span>
+      </button>
+      <button id="pause">
+        <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <line x1="10" y1="9" x2="10" y2="15"></line>
+          <line x1="14" y1="9" x2="14" y2="15"></line>
+        </svg>
+        <span id="pauseText">Pause game</span>
+      </button>
+      <label class="check"><input type="checkbox" id="showPlot" checked> Show ray slice plot</label>
+      <button id="selectMode" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"></circle>
+          <line x1="12" y1="2" x2="12" y2="6"></line>
+          <line x1="12" y1="18" x2="12" y2="22"></line>
+          <line x1="2" y1="12" x2="6" y2="12"></line>
+          <line x1="18" y1="12" x2="22" y2="12"></line>
+        </svg>
+        <span>Click to select ray plot</span>
+      </button>
+    </div>
+
+    <p id="playHint">WASD · mouse look · Space jump · Shift sprint · left click mine / right click place while locked · Esc releases mouse.</p>
+  </section>
+
+  <div class="play-slider-bar">
+    <label class="slider-lbl" for="screenSize">Screen size</label>
+    <input type="range" id="screenSize" min="256" max="960" step="16" value="512">
+    <span id="sizeLabel">512 px</span>
+  </div>
+
+  <div id="playLayout">
+    <div class="panel viewport-card">
+      <div class="card-header">
+        <h2>Viewport (128 × 112 RGB565)</h2>
+        <span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+      </div>
+      <canvas id="view" width="128" height="112"></canvas>
+    </div>
+
+    <section id="rayLab" class="panel">
+      <div class="card-header">
+        <h2>Ray slice inspector · HDDA reference</h2>
+      </div>
+      <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover a ray or pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock.</p>
+      <div class="inspector-controls">
+        <label class="field"><span class="lbl">Slice axis</span>
+          <select id="rayAxis"><option>Y</option><option>X</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="rayGrid" checked> 1×1 grids</label>
+        <label class="check"><input type="checkbox" id="rayGrid2"> 2×2</label>
+        <label class="check"><input type="checkbox" id="rayGrid4"> 4×4</label>
+        <label class="check"><input type="checkbox" id="rayGrid8"> 8×8</label>
+        <label class="check"><input type="checkbox" id="rayHierarchy" checked> Hierarchy</label>
+        <label class="check"><input type="checkbox" id="raySteps" checked> All ray steps</label>
+        <label class="check"><input type="checkbox" id="rayLines" checked> All ray lines</label>
+        <label class="check"><input type="checkbox" id="rayHits" checked> All ray hits</label>
+      </div>
+      <button id="unlockRay" disabled>Unlock selected ray</button>
+      <canvas id="rayPlot" width="900" height="540"></canvas>
+      <p id="rayDetails"></p>
+      <small class="legend">Empty cube outlines: <span style="color:#a4afb9">1³</span> · <span style="color:#69b8da">2³</span> · <span style="color:#8bcb99">4³</span> · <span style="color:#d8bd77">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. Vertical Sweep uses a different projection.</small>
+    </section>
+  </div>
+
+  <div class="metrics-grid">
+    <section class="panel">
+      <h2>Renderer benchmark</h2>
+      <p class="sub">Checksum and parity against HDDA reference pass.</p>
+      <table>
+        <thead>
+          <tr><th>Renderer</th><th>Checksum</th><th>Host ms/pass</th><th>Pixel match</th></tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Iterative cube event histogram</h2>
+      <p class="sub">Counts per full frame (two passes), including interrupted exits. 8³ shows fallback only.</p>
+      <div id="hist"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Profile totals</h2>
+      <p class="sub">Raw engine counters from last benchmark run.</p>
+      <pre id="profile"></pre>
+    </section>
+  </div>
+
+  <footer class="footnote">Host timing is not ESP8266 timing. Laboratory storage is separate from device saves.</footer>
+</div>
+
+<script src="lab.js"></script>
+<script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
-function createRayInspector(lab){
- const $=id=>document.getElementById(id),screen=$('view'),plot=$('rayPlot'),sc=screen.getContext('2d'),pc=plot.getContext('2d');
- const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),norm=a=>{const n=Math.hypot(...a)||1;return a.map(x=>x/n)},sub=(a,b)=>a.map((x,i)=>x-b[i]*dot(a,b));
- let rays=[],pixels=null,index=56,chosen=-1,basis=[],origin=[],scale=1,offset=0,ends=[],regions=[];
- const axis=()=>$('rayAxis').value, count=()=>axis()==='Y'?128:112;
- const pos=(r,e)=>r.dir.map((v,i)=>r.origin[i]+v*e.t);
- const uv=p=>p.map((v,i)=>v-origin[i]);
- const project=p=>{const a=uv(p);return [dot(a,basis[0]),dot(a,basis[1])]};
- const xy=p=>[32+p[0]*scale,offset-p[1]*scale];
- function line(a,b,color,width=1){pc.strokeStyle=color;pc.lineWidth=width;pc.beginPath();pc.moveTo(...a);pc.lineTo(...b);pc.stroke()}
- function point(p,color,size){pc.fillStyle=color;pc.beginPath();pc.arc(...p,size,0,Math.PI*2);pc.fill()}
- function screenDraw(){if(!pixels)return;sc.putImageData(pixels,0,0);if(!$('showPlot').checked)return;sc.fillStyle='#ffd36a55';if(axis()==='Y')sc.fillRect(0,index,128,1);else sc.fillRect(index,0,1,112);if(chosen>=0){sc.fillStyle='#fff';const r=rays[chosen];sc.fillRect(r.x,r.y,1,1)}}
- // Clip a 2D polygon against one world-axis slab; represents exact slice/cube intersection (up to fixed-point direction rounding).
- function clip(poly,a,b,c){const out=[];for(let i=0;i<poly.length;i++){const p=poly[i],q=poly[(i+1)%poly.length],d=a*p[0]+b*p[1]-c,e=a*q[0]+b*q[1]-c;if(d<=1e-8)out.push(p);if((d>1e-8)!==(e>1e-8)){const t=d/(d-e);out.push(p.map((v,j)=>v+(q[j]-v)*t))}}return out}
- function cube(cell,s){let p=[[-1000,-1000],[1000,-1000],[1000,1000],[-1000,1000]];for(let k=0;k<3;k++){const lo=Math.floor(cell[k]/s)*s,a=basis[0][k],b=basis[1][k];p=clip(p,a,b,lo+s-origin[k]);p=clip(p,-a,-b,origin[k]-lo)}return p}
- function rebuild(){const n=count();index=Math.max(0,Math.min(axis()==='Y'?111:127,index));rays=Array.from({length:n},(_,i)=>lab.traceRay(axis()==='Y'?i:index,axis()==='Y'?index:i));chosen=Math.min(chosen,n-1);origin=rays[0].origin;const a=rays[0].dir,b=rays[n-1].dir;basis=[norm(a.map((v,i)=>v+b[i])),[]];basis[1]=norm(sub(b.map((v,i)=>v-a[i]),basis[0]));if(axis()==='X')basis[1]=basis[1].map(v=>-v);ends=rays.map(r=>project(pos(r,r.events[r.events.length-1])));let maxX=1,maxY=1;for(const p of ends){maxX=Math.max(maxX,p[0]);maxY=Math.max(maxY,Math.abs(p[1]))}scale=Math.min((plot.width-64)/maxX,(plot.height-60)/(2*maxY));offset=plot.height/2;const unique=new Map();for(const r of rays)for(const e of r.events)if(e.kind===1&&e.value){const s=e.value,key=s+':'+e.cell.map(v=>Math.floor(v/s)).join(',');if(!unique.has(key))unique.set(key,{s,poly:cube(e.cell,s)})}regions=[...unique.values()];draw();}
- function draw(){if(!rays.length)return;pc.fillStyle='#101820';pc.fillRect(0,0,plot.width,plot.height);// World-aligned unit grid on the oblique ray plane, not a screen-space grid.
- if($('rayGrid').checked&&scale>=3){const bounds=[[-32/scale,(offset-plot.height)/scale],[(plot.width-32)/scale,(offset-plot.height)/scale],[(plot.width-32)/scale,offset/scale],[-32/scale,offset/scale]];for(let k=0;k<3;k++){const a=basis[0][k],b=basis[1][k];if(Math.hypot(a,b)<1e-7)continue;const vals=bounds.map(p=>origin[k]+a*p[0]+b*p[1]);for(let n=Math.ceil(Math.min(...vals));n<=Math.floor(Math.max(...vals));n++){const pts=[];for(let j=0;j<4;j++){const p=bounds[j],q=bounds[(j+1)%4],d=vals[j]-n,e=vals[(j+1)%4]-n;if(d*e<=0&&Math.abs(d-e)>1e-8){const t=d/(d-e);pts.push(p.map((v,i)=>v+(q[i]-v)*t))}}if(pts.length>=2)line(xy(pts[0]),xy(pts[1]),'#26333e',.6)}}}
- const colors={1:'#45515e',2:'#4387a3',4:'#66a679',8:'#b29a56'};for(const {s,poly} of regions){if(s===1&&!$('rayGrid').checked||poly.length<3)continue;pc.strokeStyle=colors[s];pc.lineWidth=s===1?.5:1;pc.beginPath();poly.forEach((p,i)=>i?pc.lineTo(...xy(p)):pc.moveTo(...xy(p)));pc.closePath();pc.stroke()}
- const start=xy([0,0]);function drawRay(r,i,selected){const end=xy(ends[i]);if(selected||$('rayLines').checked)line(start,end,selected?'#ffe08a':'#6ab8ee66',selected?2:1);for(const e of r.events){if(e.kind===2&&(selected||$('raySteps').checked))point(xy(project(pos(r,e))),selected?'#ffe08a':colors[e.value]||'#7dc8ff',selected?3:1.6);if(e.kind===3&&(selected||$('rayHits').checked))point(xy(project(pos(r,e))),selected?'#ffb64b':'#ff786b',selected?5:3)}}
- rays.forEach((r,i)=>{if(i!==chosen)drawRay(r,i,false)});if(chosen>=0)drawRay(rays[chosen],chosen,true);point(start,'#fff',4);pc.fillStyle='#d0e0ee';pc.font='13px system-ui';pc.fillText('Camera',8,offset-10);pc.fillText('1 voxel = '+scale.toFixed(1)+' px',10,18);screenDraw();const r=rays[chosen];$('rayDetails').textContent=axis()+' = '+index+' · '+rays.length+' rays'+(r?' · pixel ('+r.x+', '+r.y+') · '+r.events.filter(e=>e.kind===2).length+' cube exits · '+(r.events.at(-1).kind===3?'hit '+r.events.at(-1).cell.join(', ')+' / material '+r.events.at(-1).value:'miss'):' · hover a ray or a pixel on the selected slice');}
- function pixel(e,cv){const r=cv.getBoundingClientRect();return [(e.clientX-r.left)*cv.width/r.width,(e.clientY-r.top)*cv.height/r.height]}
- let dragging=null,pending=null,queued=false;
- function selectPixel(e,drag){const [x,y]=pixel(e,screen).map(Math.floor),next=Math.max(0,Math.min(axis()==='Y'?111:127,axis()==='Y'?y:x)),ray=Math.max(0,Math.min(count()-1,axis()==='Y'?x:y));if(drag&&next!==index){index=next;rebuild()}const nextChosen=drag||next===index?ray:-1;if(chosen!==nextChosen){chosen=nextChosen;draw()}}
- function flush(){queued=false;if(pending){const e=pending;pending=null;selectPixel(e,true)}}
- screen.style.touchAction='none';screen.onpointerdown=e=>{if(e.button!==0||!window.playgroundSelecting())return;e.preventDefault();dragging=e.pointerId;screen.setPointerCapture(e.pointerId);selectPixel(e,true)};
- screen.onpointermove=e=>{if(!rays.length||!window.playgroundSelecting())return;if(dragging===e.pointerId){pending={clientX:e.clientX,clientY:e.clientY};if(!queued){queued=true;requestAnimationFrame(flush)}}else if(dragging===null)selectPixel(e,false)};
- screen.onpointerup=e=>{if(dragging!==e.pointerId)return;pending=null;selectPixel(e,true);dragging=null;if(screen.hasPointerCapture(e.pointerId))screen.releasePointerCapture(e.pointerId)};
- screen.onpointercancel=screen.onlostpointercapture=()=>{dragging=null;pending=null};
- plot.onpointermove=e=>{if(!rays.length)return;const p=pixel(e,plot),a=xy([0,0]);let best=12,next=-1;ends.forEach((v,i)=>{const b=xy(v),dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((p[0]-a[0])*dx+(p[1]-a[1])*dy)/(dx*dx+dy*dy||1))),d=Math.hypot(p[0]-a[0]-t*dx,p[1]-a[1]-t*dy);if(d<best){best=d;next=i}});if(next>=0&&next!==chosen){chosen=next;draw()}};screen.onpointerleave=()=>{};plot.onpointerleave=()=>{};$('rayAxis').onchange=()=>{if(pixels){index=axis()==='Y'?56:64;chosen=-1;rebuild()}};for(const id of ['rayGrid','raySteps','rayLines','rayHits'])$(id).onchange=draw;
- return {refresh(r,trace=true){pixels=sc.createImageData(128,112);r.pixels.forEach((v,i)=>pixels.data.set([Math.round((v>>11)*255/31),Math.round(((v>>5)&63)*255/63),Math.round((v&31)*255/31),255],i*4));if(trace)rebuild();else screenDraw()}, redraw:draw};
+function createRayInspector(lab) {
+  const $ = id => document.getElementById(id);
+  const screen = $('view'), plot = $('rayPlot');
+  const sc = screen.getContext('2d'), pc = plot.getContext('2d');
+  const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const norm = a => { const n = Math.hypot(...a) || 1; return a.map(x => x / n); };
+  const sub = (a, b) => a.map((x, i) => x - b[i] * dot(a, b));
+
+  let rays = [], pixels = null, index = 56, chosen = -1, rayLocked = false;
+  let basis = [], origin = [], scale = 1, offset = 0, ends = [], regions = [];
+
+  const axis = () => $('rayAxis').value;
+  const count = () => axis() === 'Y' ? 128 : 112;
+  const pos = (r, e) => r.dir.map((v, i) => r.origin[i] + v * e.t);
+  const uv = p => p.map((v, i) => v - origin[i]);
+  const project = p => { const a = uv(p); return [dot(a, basis[0]), dot(a, basis[1])]; };
+  const xy = p => [32 + p[0] * scale, offset - p[1] * scale];
+
+  function line(a, b, color, width = 1) {
+    pc.strokeStyle = color;
+    pc.lineWidth = width;
+    pc.beginPath();
+    pc.moveTo(...a);
+    pc.lineTo(...b);
+    pc.stroke();
+  }
+
+  function point(p, color, size) {
+    pc.fillStyle = color;
+    pc.beginPath();
+    pc.arc(...p, size, 0, Math.PI * 2);
+    pc.fill();
+  }
+
+  function screenDraw() {
+    if (!pixels) return;
+    sc.putImageData(pixels, 0, 0);
+    if (!$('showPlot').checked) return;
+    sc.fillStyle = '#ffd36a55';
+    if (axis() === 'Y') sc.fillRect(0, index, 128, 1);
+    else sc.fillRect(index, 0, 1, 112);
+    if (chosen >= 0 && rays[chosen]) {
+      sc.fillStyle = '#fff';
+      const r = rays[chosen];
+      sc.fillRect(r.x, r.y, 1, 1);
+    }
+  }
+
+  function clip(poly, a, b, c) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const d = a * p[0] + b * p[1] - c;
+      const e = a * q[0] + b * q[1] - c;
+      if (d <= 1e-8) out.push(p);
+      if ((d > 1e-8) !== (e > 1e-8)) {
+        const t = d / (d - e);
+        out.push(p.map((v, j) => v + (q[j] - v) * t));
+      }
+    }
+    return out;
+  }
+
+  function cube(cell, s) {
+    let p = [[-1000, -1000], [1000, -1000], [1000, 1000], [-1000, 1000]];
+    for (let k = 0; k < 3; k++) {
+      const lo = Math.floor(cell[k] / s) * s;
+      const a = basis[0][k], b = basis[1][k];
+      p = clip(p, a, b, lo + s - origin[k]);
+      p = clip(p, -a, -b, origin[k] - lo);
+    }
+    return p;
+  }
+
+  function rebuild() {
+    const n = count();
+    index = Math.max(0, Math.min(axis() === 'Y' ? 111 : 127, index));
+    rays = Array.from({ length: n }, (_, i) =>
+      lab.traceRay(axis() === 'Y' ? i : index, axis() === 'Y' ? index : i)
+    );
+    chosen = Math.min(chosen, n - 1);
+    origin = rays[0].origin;
+    const a = rays[0].dir, b = rays[n - 1].dir;
+    basis = [norm(a.map((v, i) => v + b[i])), []];
+    basis[1] = norm(sub(b.map((v, i) => v - a[i]), basis[0]));
+    if (axis() === 'X') basis[1] = basis[1].map(v => -v);
+
+    ends = rays.map(r => project(pos(r, r.events[r.events.length - 1])));
+    let maxX = 1, maxY = 1;
+    for (const p of ends) {
+      maxX = Math.max(maxX, p[0]);
+      maxY = Math.max(maxY, Math.abs(p[1]));
+    }
+    scale = Math.min((plot.width - 64) / maxX, (plot.height - 60) / (2 * maxY));
+    offset = plot.height / 2;
+
+    const unique = new Map();
+    for (const r of rays) {
+      for (const e of r.events) {
+        if (e.kind === 1 && e.value) {
+          const s = e.value;
+          const key = s + ':' + e.cell.map(v => Math.floor(v / s)).join(',');
+          if (!unique.has(key)) unique.set(key, { s, poly: cube(e.cell, s) });
+        }
+      }
+    }
+    regions = [...unique.values()];
+    draw();
+  }
+
+  function draw() {
+    if (!rays.length) return;
+    pc.fillStyle = '#0d141c';
+    pc.fillRect(0, 0, plot.width, plot.height);
+
+    for (const [spacing, id, color] of [[1, 'rayGrid', '#222f3c'], [2, 'rayGrid2', '#2b3b48'], [4, 'rayGrid4', '#334653'], [8, 'rayGrid8', '#40535f']]) {
+      if (!$(id).checked || scale * spacing < 3) continue;
+      const bounds = [
+        [-32 / scale, (offset - plot.height) / scale],
+        [(plot.width - 32) / scale, (offset - plot.height) / scale],
+        [(plot.width - 32) / scale, offset / scale],
+        [-32 / scale, offset / scale]
+      ];
+      for (let k = 0; k < 3; k++) {
+        const a = basis[0][k], b = basis[1][k];
+        if (Math.hypot(a, b) < 1e-7) continue;
+        const vals = bounds.map(p => origin[k] + a * p[0] + b * p[1]);
+        for (let n = Math.ceil(Math.min(...vals) / spacing) * spacing; n <= Math.floor(Math.max(...vals)); n += spacing) {
+          const pts = [];
+          for (let j = 0; j < 4; j++) {
+            const p = bounds[j], q = bounds[(j + 1) % 4];
+            const d = vals[j] - n, e = vals[(j + 1) % 4] - n;
+            if (d * e <= 0 && Math.abs(d - e) > 1e-8) {
+              const t = d / (d - e);
+              pts.push(p.map((v, i) => v + (q[i] - v) * t));
+            }
+          }
+          if (pts.length >= 2) line(xy(pts[0]), xy(pts[1]), color, 0.6);
+        }
+      }
+    }
+
+    const colors = { 1: '#45515e', 2: '#4387a3', 4: '#66a679', 8: '#b29a56' };
+    if ($('rayHierarchy').checked) for (const { s, poly } of regions) {
+      if (poly.length < 3) continue;
+      pc.strokeStyle = colors[s];
+      pc.lineWidth = s === 1 ? 0.5 : 1;
+      pc.beginPath();
+      poly.forEach((p, i) => (i ? pc.lineTo(...xy(p)) : pc.moveTo(...xy(p))));
+      pc.closePath();
+      pc.stroke();
+    }
+
+    const start = xy([0, 0]);
+    function drawRay(r, i, selected) {
+      const end = xy(ends[i]);
+      if (selected || $('rayLines').checked) {
+        line(start, end, selected ? '#ffe08a' : '#6ab8ee66', selected ? 2 : 1);
+      }
+      for (const e of r.events) {
+        if (e.kind === 2 && (selected || $('raySteps').checked)) {
+          point(xy(project(pos(r, e))), selected ? '#ffe08a' : colors[e.value] || '#7dc8ff', selected ? 3 : 1.6);
+        }
+        if (e.kind === 3 && (selected || $('rayHits').checked)) {
+          point(xy(project(pos(r, e))), selected ? '#ffb64b' : '#ff786b', selected ? 5 : 3);
+        }
+      }
+    }
+
+    rays.forEach((r, i) => { if (i !== chosen) drawRay(r, i, false); });
+    if (chosen >= 0 && rays[chosen]) drawRay(rays[chosen], chosen, true);
+
+    point(start, '#fff', 4);
+    pc.fillStyle = '#d0e0ee';
+    pc.font = '13px system-ui';
+    pc.fillText('Camera', 8, offset - 10);
+    pc.fillText('1 voxel = ' + scale.toFixed(1) + ' px', 10, 20);
+    screenDraw();
+
+    const r = rays[chosen];
+    $('rayDetails').textContent =
+      axis() + ' = ' + index + ' · ' + rays.length + ' rays' + (rayLocked ? ' · LOCKED' : '') +
+      (r
+        ? ' · pixel (' + r.x + ', ' + r.y + ') · ' +
+          r.events.filter(e => e.kind === 2).length + ' cube exits · ' +
+          (r.events.at(-1).kind === 3
+            ? 'hit ' + r.events.at(-1).cell.join(', ') + ' / material ' + r.events.at(-1).value
+            : 'miss')
+        : ' · hover a ray or a pixel on the selected slice');
+  }
+
+  function pixel(e, cv) {
+    const r = cv.getBoundingClientRect();
+    return [
+      (e.clientX - r.left) * cv.width / r.width,
+      (e.clientY - r.top) * cv.height / r.height
+    ];
+  }
+
+  let dragging = null, pending = null, queued = false;
+  function selectPixel(e, drag) {
+    if (rayLocked && !drag) return;
+    if (drag && rayLocked) { rayLocked = false; $('unlockRay').disabled = true; }
+    const [x, y] = pixel(e, screen).map(Math.floor);
+    const next = Math.max(0, Math.min(axis() === 'Y' ? 111 : 127, axis() === 'Y' ? y : x));
+    const ray = Math.max(0, Math.min(count() - 1, axis() === 'Y' ? x : y));
+    if (drag && next !== index) {
+      index = next;
+      rebuild();
+    }
+    const nextChosen = drag || next === index ? ray : -1;
+    if (chosen !== nextChosen) {
+      chosen = nextChosen;
+      draw();
+    }
+  }
+
+  function flush() {
+    queued = false;
+    if (pending) {
+      const e = pending;
+      pending = null;
+      selectPixel(e, true);
+    }
+  }
+
+  screen.onpointerdown = e => {
+    if (e.button !== 0 || !window.playgroundSelecting()) return;
+    e.preventDefault();
+    dragging = e.pointerId;
+    screen.setPointerCapture(e.pointerId);
+    selectPixel(e, true);
+  };
+  screen.onpointermove = e => {
+    if (!rays.length || !window.playgroundSelecting()) return;
+    if (dragging === e.pointerId) {
+      pending = { clientX: e.clientX, clientY: e.clientY };
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(flush);
+      }
+    } else if (dragging === null) {
+      selectPixel(e, false);
+    }
+  };
+  screen.onpointerup = e => {
+    if (dragging !== e.pointerId) return;
+    pending = null;
+    selectPixel(e, true);
+    dragging = null;
+    if (screen.hasPointerCapture(e.pointerId)) screen.releasePointerCapture(e.pointerId);
+  };
+  screen.onpointercancel = screen.onlostpointercapture = () => {
+    dragging = null;
+    pending = null;
+  };
+
+  function nearestRay(e) {
+    if (!rays.length) return -1;
+    const p = pixel(e, plot), a = xy([0, 0]);
+    let best = 12, next = -1;
+    ends.forEach((v, i) => {
+      const b = xy(v), dx = b[0] - a[0], dy = b[1] - a[1];
+      const t = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      const d = Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+      if (d < best) { best = d; next = i; }
+    });
+    return next;
+  }
+  plot.onpointermove = e => {
+    if (rayLocked) return;
+    const next = nearestRay(e);
+    if (next >= 0 && next !== chosen) { chosen = next; draw(); }
+  };
+  plot.onclick = e => {
+    if (rayLocked) { rayLocked = false; }
+    else { const next = nearestRay(e); if (next < 0) return; chosen = next; rayLocked = true; }
+    $('unlockRay').disabled = !rayLocked; draw();
+  };
+  $('unlockRay').onclick = () => { rayLocked = false; $('unlockRay').disabled = true; draw(); };
+
+  $('rayAxis').onchange = () => {
+    if (pixels) {
+      index = axis() === 'Y' ? 56 : 64;
+      chosen = -1; rayLocked = false; $('unlockRay').disabled = true;
+      rebuild();
+    }
+  };
+  for (const id of ['rayGrid', 'rayGrid2', 'rayGrid4', 'rayGrid8', 'rayHierarchy', 'raySteps', 'rayLines', 'rayHits']) {
+    $(id).onchange = draw;
+  }
+
+  return {
+    refresh(r, trace = true) {
+      pixels = sc.createImageData(128, 112);
+      r.pixels.forEach((v, i) =>
+        pixels.data.set([
+          Math.round((v >> 11) * 255 / 31),
+          Math.round(((v >> 5) & 63) * 255 / 63),
+          Math.round((v & 31) * 255 / 31),
+          255
+        ], i * 4)
+      );
+      if (trace) rebuild();
+      else screenDraw();
+    },
+    redraw: draw
+  };
+}
+</script>
+<script>
+const $ = id => document.getElementById(id);
+let lab, rayInspector;
+const names = ['HDDA', 'Vertical Sweep', 'Plane'];
+const fields = [
+  'rows', 'rejectedRows', 'rays', 'visits', 'cacheHits', 'cacheMisses', 'emptyReuse',
+  ...Array.from({ length: 9 }, (_, i) => 'size' + i),
+  'fast8', 'fallback8', 'iterativeEvents', 'batchedEvents',
+  'planeIterations', 'planesSkipped', 'hits', 'initUs', 'traverseUs', 'lcdUs'
+];
+
+function draw(r, n) {
+  const ctx = $('view').getContext('2d'), im = ctx.createImageData(128, 112);
+  r.pixels.forEach((v, i) => {
+    im.data[i * 4] = Math.round((v >> 11) * 255 / 31);
+    im.data[i * 4 + 1] = Math.round(((v >> 5) & 63) * 255 / 63);
+    im.data[i * 4 + 2] = Math.round((v & 31) * 255 / 31);
+    im.data[i * 4 + 3] = 255;
+  });
+  ctx.putImageData(im, 0, 0);
+  $('profile').textContent = fields.map((k, i) => k + ': ' + r.profile[i]).join('\n');
+
+  $('hist').replaceChildren();
+  for (const s of [2, 4, 8]) {
+    const a = r.histogram.slice(s * 23, s * 23 + 23), max = Math.max(1, ...a);
+    const h = document.createElement('h3');
+    h.textContent = s + '³';
+    $('hist').append(h);
+    a.forEach((v, i) => {
+      if (!v) return;
+      const row = document.createElement('div');
+      row.className = 'hist-row';
+      const lbl = document.createElement('span');
+      lbl.textContent = i + ' events: ' + (v / n).toFixed(1);
+      const track = document.createElement('div');
+      track.className = 'bar-track';
+      const bar = document.createElement('span');
+      bar.className = 'bar';
+      bar.style.width = (v / max * 100) + '%';
+      track.append(bar);
+      row.append(lbl, track);
+      $('hist').append(row);
+    });
+  }
 }
 
-</script><script>
-const $=id=>document.getElementById(id);let lab,rayInspector;const names=['HDDA','Vertical Sweep','Plane'];const fields=['rows','rejectedRows','rays','visits','cacheHits','cacheMisses','emptyReuse',...Array.from({length:9},(_,i)=>'size'+i),'fast8','fallback8','iterativeEvents','batchedEvents','planeIterations','planesSkipped','hits','initUs','traverseUs','lcdUs'];
-function draw(r,n){const ctx=$('view').getContext('2d'),im=ctx.createImageData(128,112);r.pixels.forEach((v,i)=>{im.data[i*4]=Math.round((v>>11)*255/31);im.data[i*4+1]=Math.round(((v>>5)&63)*255/63);im.data[i*4+2]=Math.round((v&31)*255/31);im.data[i*4+3]=255});ctx.putImageData(im,0,0);$('profile').textContent=fields.map((k,i)=>k+': '+r.profile[i]).join('\n');$('hist').replaceChildren();for(const s of [2,4,8]){const a=r.histogram.slice(s*23,s*23+23),max=Math.max(1,...a);const h=document.createElement('h3');h.textContent=s+'³';$('hist').append(h);a.forEach((v,i)=>{if(!v)return;const line=document.createElement('div');line.textContent=i+' events: '+(v/n).toFixed(1)+' ';const bar=document.createElement('span');bar.className='bar';bar.style.width=(v/max*50)+'%';line.append(bar);$('hist').append(line)})}}
-function run(all){setPaused(true);try{const n=Math.max(1,Math.min(100,Math.trunc(Number($('pairs').value)||1)));const modes=all?[[0,4],[1,4],[2,4],[2,8],[2,16],[2,32]]:[$('mode').value.split(',').map(Number)];$('results').replaceChildren();let ref;for(const [m,w] of modes){const r=lab.render(m,w,n);if(m===0)ref=r.pixels;const match=m===2&&ref?r.pixels.every((v,i)=>v===ref[i])?'Exact':'Mismatch':m===1?'Other projection':m===0?'Reference':'Not compared';const tr=document.createElement('tr');for(const val of [names[m]+(m===2?' '+w:''),r.checksum,r.msPerPass.toFixed(3),match]){const td=document.createElement('td');td.textContent=val;tr.append(td)}$('results').append(tr);draw(r,n)}refreshLive();$('status').textContent='Benchmark complete; playground paused.'}catch(e){$('status').textContent=String(e)}}
-let paused=false,selecting=false,keys=new Set(),dx=0,dy=0,actions=0,last=0,lastFrame=0,lastResult=null;
-const locked=()=>document.pointerLockElement===$('view');
-window.playgroundSelecting=()=>selecting&&!locked()&&$('showPlot').checked;
-function clearInput(){keys.clear();dx=dy=actions=0}
-function syncControls(){ $('pause').textContent=paused?'Resume game':'Pause game';$('playMode').setAttribute('aria-pressed',String(!selecting));$('selectMode').setAttribute('aria-pressed',String(selecting));$('playMode').style.outline=!selecting?'2px solid #72b7b2':'';$('selectMode').style.outline=selecting?'2px solid #72b7b2':'';$('view').style.cursor=selecting?'crosshair':'pointer';$('playHint').textContent=locked()?'WASD · mouse look · Space jump · Shift sprint · left mine / right place · Esc releases mouse':selecting?'Click or drag on screen to select a ray slice. Game continues unless paused.':'Click screen to lock mouse and play. Esc releases mouse without resetting the scene.';}
-function setPaused(v){paused=v;clearInput();if(v&&locked())document.exitPointerLock();syncControls()}
-function refreshLive(){if(!lab||!rayInspector)return;const [m,w]=$('mode').value.split(',').map(Number),trace=$('showPlot').checked;lastResult=lab.render(trace?0:m,w,1);rayInspector.refresh(lastResult,trace);$('liveStatus').textContent=(paused?'Paused':'Live')+' · '+(trace?'HDDA (trace)':names[m]+(m===2?' '+w:''))+' · 128×112 engine pixels · '+(lastResult.msPerPass*2).toFixed(1)+' ms render';}
-function tick(t){requestAnimationFrame(tick);if(!lab)return;const elapsed=last?Math.min(.1,(t-last)/1000):0;last=t;if(paused)return;if(t-lastFrame<33)return;const dt=lastFrame?Math.min(.1,(t-lastFrame)/1000):elapsed;lastFrame=t;let mask=0;if(locked()){for(const [k,b] of [['KeyW',1],['KeyS',2],['KeyA',4],['KeyD',8],['Space',16],['ShiftLeft',32],['ShiftRight',32]])if(keys.has(k))mask|=b}try{lab.step(dt,locked()?dx*.003:0,locked()?-dy*.003:0,mask,locked()?actions:0);dx=dy=actions=0;refreshLive()}catch(e){setPaused(true);$('status').textContent=String(e)}}
-$('playMode').onclick=()=>{selecting=false;syncControls()};$('selectMode').onclick=()=>{selecting=true;if(locked())document.exitPointerLock();clearInput();syncControls()};$('pause').onclick=()=>{setPaused(!paused);lastFrame=0;refreshLive()};$('showPlot').onchange=()=>{$('rayLab').hidden=!$('showPlot').checked;$('playLayout').classList.toggle('solo',!$('showPlot').checked);if(!$('showPlot').checked)selecting=false;syncControls();refreshLive()};$('screenSize').oninput=()=>{$('playLayout').style.setProperty('--screen-width',$('screenSize').value+'px');$('sizeLabel').textContent=$('screenSize').value+' px'};$('mode').onchange=()=>refreshLive();
-$('view').addEventListener('pointerdown',e=>{if(selecting||paused||!lab)return;if(locked()){if(e.button===0)actions|=1;if(e.button===2)actions|=2;return}if(e.button===0){try{const p=$('view').requestPointerLock();if(p&&p.catch)p.catch(err=>{$('status').textContent=String(err)})}catch(err){$('status').textContent=String(err)}}});$('view').addEventListener('contextmenu',e=>e.preventDefault());document.addEventListener('pointerlockchange',()=>{clearInput();syncControls()});document.addEventListener('pointerlockerror',()=>{$('status').textContent='Pointer lock failed; click canvas again.'});document.addEventListener('mousemove',e=>{if(locked()&&!paused){dx+=e.movementX||0;dy+=e.movementY||0}});document.addEventListener('keydown',e=>{if(locked()&&!paused&&['KeyW','KeyA','KeyS','KeyD','Space','ShiftLeft','ShiftRight'].includes(e.code)){keys.add(e.code);e.preventDefault()}});document.addEventListener('keyup',e=>keys.delete(e.code));window.addEventListener('blur',clearInput);document.addEventListener('visibilitychange',clearInput);syncControls();
-(async()=>{try{lab=await createLab(await(await fetch('engine.wasm')).arrayBuffer(),localStorage);if(!lab.scene(false))lab.scene(true);rayInspector=createRayInspector(lab);$('seed').value=lab.worldSeed();$('generator').value=lab.generator();$('preset').value=lab.activePreset();for(const id of ['reload','reset','render','compare'])$(id).disabled=false;$('randomSeed').onclick=()=>{$('seed').value=crypto.getRandomValues(new Uint32Array(1))[0];$('generator').selectedIndex=0;};$('reload').onclick=()=>{try{if(!lab.scene(false))throw Error('No saved laboratory world');$('seed').value=lab.worldSeed();$('generator').value=lab.generator();$('preset').value=lab.activePreset();refreshLive()}catch(e){$('status').textContent=String(e)}};$('reset').onclick=()=>{if(confirm('Reset the laboratory world in this browser?')){try{const s=Number($('seed').value);if($('seed').value===''||!Number.isInteger(s)||s<0||s>4294967295)throw Error('Invalid seed');if(+$('generator').value===0)$('seed').value=0;lab.seed(s,+$('generator').value);lab.preset(+$('preset').value);if(!lab.scene(true))throw Error('Preset requires a newer generator');refreshLive()}catch(e){$('status').textContent=String(e)}}};$('render').onclick=()=>run(false);$('compare').onclick=()=>run(true);refreshLive();$('status').textContent='Playground ready.';requestAnimationFrame(tick)}catch(e){$('status').textContent=String(e)+' — serve this folder over HTTP.'}})();</script></html>
+function run(all) {
+  setPaused(true);
+  try {
+    const n = Math.max(1, Math.min(100, Math.trunc(Number($('pairs').value) || 1)));
+    const modes = all ? [[0, 4], [1, 4], [2, 4], [2, 8], [2, 16], [2, 32]] : [$('mode').value.split(',').map(Number)];
+    $('results').replaceChildren();
+    let ref;
+    for (const [m, w] of modes) {
+      const r = lab.render(m, w, n);
+      if (m === 0) ref = r.pixels;
+      const match = m === 2 && ref
+        ? (r.pixels.every((v, i) => v === ref[i]) ? 'Exact' : 'Mismatch')
+        : m === 1 ? 'Other projection' : m === 0 ? 'Reference' : 'Not compared';
+      const tr = document.createElement('tr');
+      for (const val of [names[m] + (m === 2 ? ' ' + w : ''), r.checksum, r.msPerPass.toFixed(3), match]) {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.append(td);
+      }
+      $('results').append(tr);
+      draw(r, n);
+    }
+    refreshLive();
+    $('status').textContent = 'Benchmark complete; playground paused.';
+  } catch (e) {
+    $('status').textContent = String(e);
+  }
+}
+
+let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null;
+const locked = () => document.pointerLockElement === $('view');
+window.playgroundSelecting = () => selecting && !locked() && $('showPlot').checked;
+
+function clearInput() {
+  keys.clear();
+  dx = dy = actions = 0;
+}
+
+function syncControls() {
+  $('pauseText').textContent = paused ? 'Resume game' : 'Pause game';
+  $('pauseIcon').innerHTML = paused
+    ? '<circle cx="12" cy="12" r="9"></circle><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"></polygon>'
+    : '<circle cx="12" cy="12" r="9"></circle><line x1="10" y1="9" x2="10" y2="15"></line><line x1="14" y1="9" x2="14" y2="15"></line>';
+  $('playMode').setAttribute('aria-pressed', String(!selecting));
+  $('selectMode').setAttribute('aria-pressed', String(selecting));
+  $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
+  $('playHint').textContent = locked()
+    ? 'WASD · mouse look · Space jump · Shift sprint · left mine / right place · Esc releases mouse'
+    : selecting
+      ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
+      : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+}
+
+function setPaused(v) {
+  paused = v;
+  clearInput();
+  if (v && locked()) document.exitPointerLock();
+  syncControls();
+}
+
+function refreshLive() {
+  if (!lab || !rayInspector) return;
+  const [m, w] = $('mode').value.split(',').map(Number);
+  const trace = $('showPlot').checked;
+  lastResult = lab.render(m, w, 1);
+  rayInspector.refresh(lastResult, trace);
+  $('liveStatus').textContent = paused ? 'Paused' : 'Live';
+  const [steps,requested,cols,capacity,used] = lab.limitInfo();
+  $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
+  $('renderStats').textContent =
+    (names[m] + (m === 2 ? ' ' + w : '')) +
+    ' · 128×112 · ' + (lastResult.msPerPass * 2).toFixed(1) + ' ms';
+}
+
+function syncLimits() {
+  const [steps,slots,cols] = lab.limitInfo();
+  $('maxSteps').value = steps; $('maxSlots').value = slots; $('worldCols').value = cols;
+}
+$('applyLimits').onclick = () => {
+  if (!lab) return;
+  try {
+    const values = ['maxSteps','maxSlots','worldCols'].map(id=>Number($(id).value));
+    if (!values.every(Number.isInteger) || !lab.limits(...values)) throw Error('Invalid limits or world save failed');
+    syncLimits(); refreshLive(); $('status').textContent = 'Browser limits applied.';
+  } catch(e) { $('status').textContent = String(e); }
+};
+function tick(t) {
+  requestAnimationFrame(tick);
+  if (!lab) return;
+  const elapsed = last ? Math.min(0.1, (t - last) / 1000) : 0;
+  last = t;
+  if (paused) return;
+  if (t - lastFrame < 33) return;
+  const dt = lastFrame ? Math.min(0.1, (t - lastFrame) / 1000) : elapsed;
+  lastFrame = t;
+  let mask = 0;
+  if (locked()) {
+    for (const [k, b] of [['KeyW', 1], ['KeyS', 2], ['KeyA', 4], ['KeyD', 8], ['Space', 16], ['ShiftLeft', 32], ['ShiftRight', 32]]) {
+      if (keys.has(k)) mask |= b;
+    }
+  }
+  try {
+    lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
+    dx = dy = actions = 0;
+    refreshLive();
+  } catch (e) {
+    setPaused(true);
+    $('status').textContent = String(e);
+  }
+}
+
+$('playMode').onclick = () => { selecting = false; syncControls(); };
+$('selectMode').onclick = () => {
+  selecting = true;
+  if (locked()) document.exitPointerLock();
+  clearInput();
+  syncControls();
+};
+$('pause').onclick = () => { setPaused(!paused); lastFrame = 0; refreshLive(); };
+$('showPlot').onchange = () => {
+  $('rayLab').hidden = !$('showPlot').checked;
+  $('playLayout').classList.toggle('solo', !$('showPlot').checked);
+  if (!$('showPlot').checked) selecting = false;
+  syncControls();
+  refreshLive();
+};
+$('screenSize').oninput = () => {
+  $('playLayout').style.setProperty('--screen-width', $('screenSize').value + 'px');
+  $('sizeLabel').textContent = $('screenSize').value + ' px';
+};
+$('mode').onchange = () => refreshLive();
+
+$('view').addEventListener('pointerdown', e => {
+  if (selecting || paused || !lab) return;
+  if (locked()) {
+    if (e.button === 0) actions |= 1;
+    if (e.button === 2) actions |= 2;
+    return;
+  }
+  if (e.button === 0) {
+    try {
+      const p = $('view').requestPointerLock();
+      if (p && p.catch) p.catch(err => { $('status').textContent = String(err); });
+    } catch (err) {
+      $('status').textContent = String(err);
+    }
+  }
+});
+$('view').addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('pointerlockchange', () => { clearInput(); syncControls(); });
+document.addEventListener('pointerlockerror', () => { $('status').textContent = 'Pointer lock failed; click viewport again.'; });
+document.addEventListener('mousemove', e => { if (locked() && !paused) { dx += e.movementX || 0; dy += e.movementY || 0; } });
+document.addEventListener('keydown', e => {
+  if (locked() && !paused && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+    keys.add(e.code);
+    e.preventDefault();
+  }
+});
+document.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', clearInput);
+document.addEventListener('visibilitychange', clearInput);
+syncControls();
+
+(async () => {
+  try {
+    lab = await createLab(await (await fetch('engine.wasm')).arrayBuffer(), localStorage);
+    if (!lab.scene(false)) lab.scene(true);
+    rayInspector = createRayInspector(lab);
+    $('seed').value = lab.worldSeed();
+    $('generator').value = lab.generator();
+    $('preset').value = lab.activePreset();
+    for (const id of ['reload', 'reset', 'render', 'compare', 'applyLimits']) $(id).disabled = false;
+
+    $('randomSeed').onclick = () => {
+      $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
+      $('generator').selectedIndex = 0;
+    };
+    $('reload').onclick = () => {
+      try {
+        if (!lab.scene(false)) throw Error('No saved laboratory world');
+        $('seed').value = lab.worldSeed();
+        $('generator').value = lab.generator();
+        $('preset').value = lab.activePreset();
+        syncLimits(); refreshLive();
+      } catch (e) {
+        $('status').textContent = String(e);
+      }
+    };
+    $('reset').onclick = () => {
+      if (confirm('Reset the laboratory world in this browser?')) {
+        try {
+          const s = Number($('seed').value);
+          if ($('seed').value === '' || !Number.isInteger(s) || s < 0 || s > 4294967295) {
+            throw Error('Invalid seed');
+          }
+          if (+$('generator').value === 0) $('seed').value = 0;
+          lab.seed(s, +$('generator').value);
+          lab.preset(+$('preset').value);
+          if (!lab.scene(true)) throw Error('Preset requires a newer generator');
+          refreshLive();
+        } catch (e) {
+          $('status').textContent = String(e);
+        }
+      }
+    };
+    $('render').onclick = () => run(false);
+    $('compare').onclick = () => run(true);
+
+    syncLimits(); refreshLive();
+    $('status').textContent = 'Playground ready.';
+    requestAnimationFrame(tick);
+  } catch (e) {
+    $('status').textContent = String(e) + ' — serve this folder over HTTP.';
+  }
+})();
+</script>
+</body>
+</html>
