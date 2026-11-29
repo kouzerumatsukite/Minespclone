@@ -74,8 +74,6 @@ static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static uint8_t plane_width = 32;
 static bool plane_jump = true;
-static bool early_retire = true;
-static volatile int8_t requested_early_retire = -1;
 static int render_ylo=0, render_yhi=31;
 static volatile int8_t requested_plane_jump = -1;
 static uint8_t saved_plane_width = 32;
@@ -85,7 +83,7 @@ static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32;
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-struct BenchRequest { unsigned id, mode, width, ms, jump, retire; };
+struct BenchRequest { unsigned id, mode, width, ms, jump; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -198,8 +196,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <button onclick="sendCmd('E:0')">Early retirement OFF</button> <button onclick="sendCmd('E:1')">Early retirement ON</button><br>
-  <strong>V37 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V38 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -240,17 +237,17 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,width=32,checked=true,jump=0,retire=0) {
-  const i=presets.length; presets.push({name, args:[mode,width],jump,retire});
+function addPreset(name,mode,width=32,checked=true,jump=0) {
+  const i=presets.length; presets.push({name, args:[mode,width],jump});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
-for(const r of [0,1]) {
-  const suffix=r?' + retire':' baseline';
-  addPreset('HDDA'+suffix,0,32,true,0,r);
-  addPreset('V-Sweep'+suffix,1,32,true,0,r);
-  for(const w of [4,8,16,32]) addPreset('Plane '+w+' jump'+suffix,2,w,true,1,r);
+addPreset('HDDA + retire',0);
+addPreset('V-Sweep hierarchy',1);
+for(const w of [4,8,16,32]) {
+  addPreset('Plane '+w+' + retire',2,w,false,0);
+  addPreset('Plane '+w+' jump + retire',2,w,true,1);
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
@@ -261,7 +258,7 @@ function nextBench(){
   if(!benchQueue.length){benchRunning=false;sendCmd('J:stop');benchStatus.textContent='Done';return;}
   benchCurrent=benchQueue.shift(); const id=++benchSeq;
   benchStatus.textContent='Running '+benchCurrent.name;
-  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump,benchCurrent.retire].join(','));
+  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump].join(','));
   benchTimer=setTimeout(()=>{log.value+=benchCurrent.name+' | timeout\n';stopBench();},benchMs+15000);
 }
 function runBench(){
@@ -720,7 +717,7 @@ static inline ChunkColumn &getRingColumn(int cx, int cz) {
 // Missing subchunks are treated as air by all three renderers.
 static void rebuildRenderYBounds() {
   render_ylo=0; render_yhi=active_world_h-1;
-  if(!early_retire || !subchunk_pool) return;
+  if(renderer_mode==1 || !subchunk_pool) return;
   uint32_t mask=0;
   for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx) {
     const ChunkColumn &col=world_cols[cz][cx];
@@ -1674,8 +1671,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   int32_t enter = 0;
   int axis = 0;
   const int64_t eye36 = (int64_t)oy * 65536;
-  const int64_t ceiling36 = (int64_t)(render_yhi+1) << 36;
-  const int64_t floor36 = (int64_t)render_ylo << 36;
+  const int64_t ceiling36 = (int64_t)active_world_h << 36;
+  const int64_t floor36 = 0;
   int first = 0, last = VIEW_H - 1;
   const int32_t depthLimit = max_steps * FP_ONE;
   int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
@@ -1706,8 +1703,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           uint32_t &word = pending[last >> 5];
           if (word & bit) {
             const int32_t slope = sweep_slope[last];
-            if (slope >= 0 || eye36 + (int64_t)slope * enter > floor36 ||
-                (render_ylo>0 && eye36 + (int64_t)slope * enter == floor36)) break;
+            if (slope >= 0 || eye36 + (int64_t)slope * enter > floor36) break;
             word &= ~bit;
             --remaining;
           }
@@ -2242,13 +2238,11 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         if(sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_plane_width=w;
       } else if (msg[0]=='Q' && msg[1]==':' && (msg[2]=='0'||msg[2]=='1') && !msg[3]) {
         requested_plane_jump=msg[2]-'0';
-      } else if (msg[0]=='E' && msg[1]==':' && (msg[2]=='0'||msg[2]=='1') && !msg[3]) {
-        requested_early_retire=msg[2]-'0';
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump,&r.retire)==6 && r.retire<=1 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump)==5 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -3148,10 +3142,6 @@ void loop() {
     const int q=requested_plane_jump; requested_plane_jump=-1;
     if(!bench_hold) {plane_jump=q!=0; frame_clock_valid=false; smooth_frame_us=0;}
   }
-  if(requested_early_retire>=0) {
-    const int q=requested_early_retire; requested_early_retire=-1;
-    if(!bench_hold) {early_retire=q!=0; frame_clock_valid=false; smooth_frame_us=0;}
-  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -3166,7 +3156,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width; plane_jump=r.jump!=0; early_retire=r.retire!=0;
+      plane_width=r.width; plane_jump=r.jump!=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
