@@ -83,7 +83,7 @@ static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32;
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-struct BenchRequest { unsigned id, mode, width, ms, jump; };
+struct BenchRequest { unsigned id, mode, width, ms, jump, analytical; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -196,7 +196,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V38 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V39 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -237,17 +237,19 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,width=32,checked=true,jump=0) {
-  const i=presets.length; presets.push({name, args:[mode,width],jump});
+function addPreset(name,mode,width=32,checked=true,jump=0,analytical=0) {
+  const i=presets.length; presets.push({name, args:[mode,width],jump,analytical});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
-addPreset('HDDA + retire',0);
+addPreset('HDDA iterative',0);
+addPreset('HDDA analytical',0,32,true,0,1);
 addPreset('V-Sweep hierarchy',1);
 for(const w of [4,8,16,32]) {
   addPreset('Plane '+w+' + retire',2,w,false,0);
-  addPreset('Plane '+w+' jump + retire',2,w,true,1);
+  addPreset('Plane '+w+' iterative jump',2,w,true,1);
+  addPreset('Plane '+w+' analytical jump',2,w,true,1,1);
 }
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
@@ -258,7 +260,7 @@ function nextBench(){
   if(!benchQueue.length){benchRunning=false;sendCmd('J:stop');benchStatus.textContent='Done';return;}
   benchCurrent=benchQueue.shift(); const id=++benchSeq;
   benchStatus.textContent='Running '+benchCurrent.name;
-  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump].join(','));
+  sendCmd('J:'+ [id,...benchCurrent.args,benchMs,benchCurrent.jump,benchCurrent.analytical].join(','));
   benchTimer=setTimeout(()=>{log.value+=benchCurrent.name+' | timeout\n';stopBench();},benchMs+15000);
 }
 function runBench(){
@@ -1317,6 +1319,46 @@ static inline int hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
   return 0;
 }
 
+// V39: exact batched exit, using the existing Y,Z,X event tie order.
+static bool analytical_cube = true;
+struct CubeExit { int count[3]; int axis; int32_t dist; };
+static inline int cubePriority(int a) { return a==1?0:a==2?1:2; }
+static inline int cubeCount(int32_t t,int32_t d,int32_t limit,int cap) {
+  if(t>limit) return 0;
+  // Binary search for the last eligible event; cap <= 8.
+  int lo=1,hi=cap;
+  while(lo<hi) {
+    int mid=(lo+hi+1)>>1;
+    if(uint64_t(uint32_t(t))+uint64_t(uint32_t(d))*(mid-1)<=uint32_t(limit)) lo=mid;
+    else hi=mid-1;
+  }
+  return lo;
+}
+static inline bool cubeExit(int size,const int p[3],const int step[3],
+    const int32_t t[3],const int32_t d[3],int budget,CubeExit &out) {
+  int cap[3]; int axis=-1; uint64_t end=INT32_MAX;
+  for(int a=0;a<3;++a) {
+    if(t[a]<0 || d[a]<=0) return false;
+    const int local=p[a]&(size-1);
+    cap[a]=step[a]>0?size-local:local+1;
+    const uint64_t e=uint64_t(uint32_t(t[a]))+uint64_t(uint32_t(d[a]))*(cap[a]-1);
+    if(e<end || (e==end && axis>=0 && cubePriority(a)<cubePriority(axis))) {end=e;axis=a;}
+  }
+  if(axis<0 || end>=INT32_MAX) return false;
+  int total=0;
+  for(int a=0;a<3;++a) {
+    const int32_t limit=int32_t(end)-(cubePriority(a)>cubePriority(axis)?1:0);
+    out.count[a]=cubeCount(t[a],d[a],limit,cap[a]);
+    total+=out.count[a];
+  }
+  if(total>budget) return false;
+  out.axis=axis;out.dist=int32_t(end);return true;
+}
+static inline int32_t cubeAdvance(int32_t t,int32_t d,int n) {
+  const uint64_t v=uint64_t(uint32_t(t))+uint64_t(uint32_t(d))*n;
+  return v>=INT32_MAX?INT32_MAX:int32_t(v);
+}
+
 // Advance a proven-empty cube. No voxel/slot lookup inside this loop.
 // Tie priority Y, Z, X matches the original slab renderer. Count every
 // boundary event so HDDA retains the classic ray-step limit.
@@ -1324,6 +1366,15 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
     int32_t &tx, int32_t &ty, int32_t &tz,
     int32_t dx, int32_t dy, int32_t dz, int32_t sx, int32_t sy, int32_t sz,
     int &steps, int max_steps, int &axis, int32_t &dist) {
+  if(analytical_cube && size>1) {
+    const int p[3]={vx,vy,vz}, sign[3]={sx,sy,sz};
+    const int32_t t[3]={tx,ty,tz}, d[3]={dx,dy,dz}; CubeExit e;
+    if(cubeExit(size,p,sign,t,d,max_steps-steps,e)) {
+      vx+=sx*e.count[0]; vy+=sy*e.count[1]; vz+=sz*e.count[2];
+      tx=cubeAdvance(tx,dx,e.count[0]); ty=cubeAdvance(ty,dy,e.count[1]); tz=cubeAdvance(tz,dz,e.count[2]);
+      steps+=e.count[0]+e.count[1]+e.count[2]; axis=e.axis;dist=e.dist;return;
+    }
+  }
   const int mask = ~(size - 1);
   const int x0 = vx & mask, y0 = vy & mask, z0 = vz & mask;
   do {
@@ -1987,7 +2038,19 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
-                do {
+                bool batched=false;
+                if(analytical_cube) {
+                  const int p[3]={x,y,z}, sign[3]={xm?sm:a.sn,sy,xm?a.sn:sm};
+                  const int32_t t[3]={xm?a.tm:a.tn,a.ty,xm?a.tn:a.tm};
+                  const int32_t d[3]={xm?a.dm:a.dn,ddy,xm?a.dn:a.dm}; CubeExit e;
+                  if(cubeExit(emptySize,p,sign,t,d,budget-a.steps,e)) {
+                    const int cm=e.count[xm?0:2],cn=e.count[xm?2:0],cy=e.count[1];
+                    laneM+=sm*cm; a.n+=a.sn*cn; a.y+=sy*cy;
+                    a.tm=cubeAdvance(a.tm,a.dm,cm); a.tn=cubeAdvance(a.tn,a.dn,cn); a.ty=cubeAdvance(a.ty,ddy,cy);
+                    a.steps+=cm+cn+cy; a.axis=e.axis; a.t=e.dist;batched=true;
+                  }
+                }
+                if(!batched) do {
                   if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
                     a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1;
                   } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
@@ -2242,7 +2305,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump)==5 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms,&r.jump,&r.analytical)==6 && r.analytical<=1 && r.jump<=1 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -3156,7 +3219,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width; plane_jump=r.jump!=0;
+      plane_width=r.width; plane_jump=r.jump!=0; analytical_cube=r.analytical!=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
