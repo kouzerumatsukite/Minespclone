@@ -72,12 +72,14 @@ static uint8_t renderer_mode = 0; // 0 HDDA, 1 Vertical Sweep, 2 Plane Sweep
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
-static constexpr int PLANE_WIDTH = 32;
+static uint8_t plane_width = 32;
+static volatile uint8_t requested_plane_width = 0;
+static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32; }
 // Optional cache diagnostics (Serial, enabled with T). Off in performance builds.
 #ifndef PLANE_CACHE_STATS
 #define PLANE_CACHE_STATS 0
 #endif
-struct BenchRequest { unsigned id, mode, ms; };
+struct BenchRequest { unsigned id, mode, width, ms; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -97,7 +99,7 @@ static SweepStats sweep_stats = {};
 static const char *rendererName() {
   switch (renderer_mode) {
     case 1: return "V-Sweep";
-    case 2: return "Plane 32";
+    case 2: return "Plane Sweep";
     default: return "HDDA";
   }
 }
@@ -183,12 +185,13 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div class="pill">Stats: <span id="stStats">OFF</span></div>
   <button onclick="sendCmd('R:0')">4 HDDA</button>
   <button onclick="sendCmd('R:1')">5 V-Sweep</button>
-  <button onclick="sendCmd('R:2')">B Plane 32</button>
+  <button onclick="sendCmd('R:2')">B Plane Sweep</button>
+  <label>Packet <select id="planeWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option></select></label>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V33 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V34 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -229,15 +232,15 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,checked=true) {
-  const i=presets.length; presets.push({name, args:[mode]});
+function addPreset(name,mode,width=32,checked=true) {
+  const i=presets.length; presets.push({name, args:[mode,width]});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
 addPreset('HDDA',0);
 addPreset('V-Sweep hierarchy',1);
-addPreset('Plane 32 hierarchy + cache 8',2);
+for(const w of [4,8,16,32]) addPreset('Plane '+w+' hierarchy + cache 8',2,w);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
@@ -304,8 +307,9 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane 32'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane Sweep'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
+    if(p[22] && document.activeElement!==document.getElementById('planeWidth')) document.getElementById('planeWidth').value=p[22];
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -1846,7 +1850,8 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
   };
   static_assert(sizeof(PlaneLane)==32, "unexpected lane layout");
   static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
-  PlaneLane *lanes=new(std::nothrow) PlaneLane[PLANE_WIDTH];
+  const int width=plane_width;
+  PlaneLane *lanes=new(std::nothrow) PlaneLane[width];
   if(!lanes) {bench_render_failed=true; return;}
   static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
   uint32_t cache[8];
@@ -1870,8 +1875,8 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     const int sy=dy<0?-1:1;
     const int32_t ddy=sweepDelta(dy), firstY=first(oy,dy,ddy);
-    for(int base=0;base<SCREEN_W;base+=PLANE_WIDTH) {
-      const int count=SCREEN_W-base<PLANE_WIDTH?SCREEN_W-base:PLANE_WIDTH;
+    for(int base=0;base<SCREEN_W;base+=width) {
+      const int count=SCREEN_W-base<width?SCREEN_W-base:width;
       uint32_t groups[4]={};
       for(int i=0;i<count;++i) {
         PlaneLane &a=lanes[i];
@@ -2151,11 +2156,14 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         client->text("P");
       } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
+      } else if (msg[0]=='W' && msg[1]==':') {
+        unsigned w=0; char extra;
+        if(sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_plane_width=w;
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r;
-        if(sscanf(msg+2,"%u,%u,%u",&r.id,&r.mode,&r.ms)==3 && r.mode<=2 && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -2936,13 +2944,13 @@ static void broadcastTelemetry(float fps) {
              yaw_deg, pitch_deg);
   }
   const size_t used = strlen(buf);
-  snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
+  snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu|%u",
            (unsigned)renderer_mode, renderer_mode == 1 ? "8/4/2" : "Hierarchy",
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
-           (unsigned long)sweep_stats.pixel_tests);
+           (unsigned long)sweep_stats.pixel_tests, (unsigned)plane_width);
   ws_server.textAll(buf);
 }
 
@@ -2999,6 +3007,14 @@ void loop() {
       menu_sync_req = true;
     }
   }
+  const unsigned wanted_width=requested_plane_width;
+  if(wanted_width) {
+    requested_plane_width=0;
+    if(!bench_hold && validPlaneWidth(wanted_width) && wanted_width!=plane_width) {
+      plane_width=wanted_width;
+      lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
+    }
+  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -3013,6 +3029,7 @@ void loop() {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
+      plane_width=r.width;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
