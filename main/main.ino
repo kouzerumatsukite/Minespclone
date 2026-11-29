@@ -436,8 +436,6 @@ enum BlockID : uint8_t {
 
 struct __attribute__((aligned(4))) SubChunk {
   uint8_t voxels[256];
-  uint8_t maskX[64]; // [y*8+z], bits X
-  uint8_t maskZ[64]; // [y*8+x], bits Z
   uint8_t vertical_mask[64]; // [z * 8 + x], bit y = occupied
   uint8_t y4[4]; // 4x4 XZ summaries
   uint8_t y2[16]; // 2x2 XZ summaries
@@ -605,8 +603,6 @@ static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int l
 }
 
 static void subchunkRebuildPyramid(SubChunk *sc) {
-  memset(sc->maskX, 0, sizeof(sc->maskX));
-  memset(sc->maskZ, 0, sizeof(sc->maskZ));
   memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
   memset(sc->y4, 0, sizeof(sc->y4));
   memset(sc->y2, 0, sizeof(sc->y2));
@@ -617,8 +613,6 @@ static void subchunkRebuildPyramid(SubChunk *sc) {
     for (int lz = 0; lz < 8; lz++) {
       for (int lx = 0; lx < 8; lx++) {
         if (subchunkGetVoxel(sc, lx, ly, lz) != BLOCK_AIR) {
-          sc->maskX[(ly << 3) | lz] |= (uint8_t)(1U << lx);
-          sc->maskZ[(ly << 3) | lx] |= (uint8_t)(1U << lz);
           sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
           sc->y4[((lz >> 2) << 1) | (lx >> 2)] |= (uint8_t)(1U << ly);
           sc->y2[((lz >> 1) << 2) | (lx >> 1)] |= (uint8_t)(1U << ly);
@@ -1081,7 +1075,12 @@ static void resetPoolAndGrid() {
     }
     uint8_t target = cfg.max_pool_slots;
     while (target >= 16) {
-      subchunk_pool = (SubChunk *)malloc((size_t)target * sizeof(SubChunk));
+      const size_t bytes = (size_t)target * sizeof(SubChunk);
+      if (ESP.getFreeHeap() < bytes + EMERGENCY_FREE_HEAP_BYTES + 2048U) {
+        target -= 4;
+        continue;
+      }
+      subchunk_pool = (SubChunk *)malloc(bytes);
       if (subchunk_pool != nullptr) {
         allocated_pool_capacity = target;
         cfg.max_pool_slots = target;
@@ -1092,6 +1091,9 @@ static void resetPoolAndGrid() {
   }
 
   active_pool_slots = allocated_pool_capacity;
+  Serial.printf("[Pool] %d slots, %u bytes/slot, heap %u B\n",
+                active_pool_slots, (unsigned)sizeof(SubChunk), ESP.getFreeHeap());
+  if (!active_pool_slots) Serial.println(F("[Pool] Allocation failed: insufficient heap"));
   active_cols_xz    = cfg.cols_xz;
   active_sub_y      = cfg.world_h >> 3;
   active_world_w    = active_cols_xz * CHUNK_W;
@@ -1831,7 +1833,19 @@ static void renderHorizontalSweep(int32_t ox, int32_t oy, int32_t oz,
             const int slab=vy>>3, ly=vy&7, lx=a.x&7, lz=a.z&7;
             const SubChunk *sc=(col.nonempty_mask&(1U<<slab))? &subchunk_pool[col.slot_idx[slab]]:nullptr;
             const bool alongX=a.tx<a.tz;
-            const unsigned occ=sc?(alongX?sc->maskX[ly*8+lz]:sc->maskZ[ly*8+lx]):0;
+            unsigned occ=0;
+            if(sc) {
+              // Transpose only the requested line from the existing Y masks.
+              if(masks) {
+                const int offset=alongX?lz*8:lx;
+                const int stride=alongX?1:8;
+                for(int k=0;k<8;++k)
+                  occ |= ((sc->vertical_mask[offset+k*stride] >> ly)&1U)<<k;
+              } else {
+                occ = (sc->vertical_mask[lz*8+lx] & (1U<<ly))
+                    ? (1U<<(alongX?lx:lz)) : 0;
+              }
+            }
             const int pos=alongX?lx:lz, dir=alongX?a.sx:a.sz;
             const bool solid=occ&(1U<<pos);
             if(sweep_diagnostics) ++sweep_stats.fine_cells;
