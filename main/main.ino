@@ -93,6 +93,7 @@ static LGFX_ESP8266_ST7735 lcd;
 using PlatformFile = File;
 #define PLATFORM_SEEK_CUR SeekCur
 static inline PlatformFile platformOpen(const char* p,const char* mode) { return LittleFS.open(p,mode); }
+static inline bool platformFinishWrite(PlatformFile& f) { f.flush(); f.close(); return true; }
 static inline bool platformExists(const char* p) { return LittleFS.exists(p); }
 static inline void platformMkdir(const char* p) { LittleFS.mkdir(p); }
 static void platformRemoveDirectory(const char* path) {
@@ -629,7 +630,7 @@ static void updatePlayer(float dt) {
       case 'e': case 'E': mine_req = true; break;
       case 'q': case 'Q': place_req = true; break;
       case 'm': case 'M':
-        saveFullWorldStateToFlash();
+        if(!saveFullWorldStateToFlash()) { platformLog("Save failed; staying in world\n"); return; }
         app_state = STATE_MENU_MAIN;
         menu_cursor = 0;
         menu_dirty = true;

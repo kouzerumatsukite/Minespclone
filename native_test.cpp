@@ -21,7 +21,8 @@ struct PlatformFile {
   bool seek(size_t n,int) {if(!data||pos+n>size())return false;pos+=n;return true;}
   void close(){data=nullptr;}
 };
-static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile f;if(mode[0]=='w'){files[path].clear();f.data=&files[path];}else{auto it=files.find(path);if(it!=files.end())f.data=&it->second;}return f;}
+static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile f;if(mode[0]=='w'||mode[0]=='a'){if(mode[0]=='w')files[path].clear();f.data=&files[path];if(mode[0]=='a')f.pos=f.size();}else{auto it=files.find(path);if(it!=files.end())f.data=&it->second;}return f;}
+static bool platformFinishWrite(PlatformFile& f){f.close();return true;}
 static bool platformExists(const char* p){if(files.count(p))return true;std::string prefix=std::string(p)+"/";for(auto& e:files)if(e.first.compare(0,prefix.size(),prefix)==0)return true;return false;}
 static void platformMkdir(const char*){}
 static void platformRemoveDirectory(const char* p){std::string prefix=std::string(p)+"/";for(auto i=files.begin();i!=files.end();)if(i->first.compare(0,prefix.size(),prefix)==0)i=files.erase(i);else ++i;}
@@ -39,8 +40,29 @@ static void platformPixels(int x,int y,int w,int h,uint16_t* p){assert(x>=0&&y>=
 static void saveConfig(){}
 static uint32_t checksum(){uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
+static void testRegions(){
+  char p[40],q[40];regionstore::path(p,sizeof(p),0,-1,-4);regionstore::path(q,sizeof(q),0,-4,-1);assert(!strcmp(p,q));
+  assert(!strcmp(p,"/w0/r_-1_-1.r54"));
+  uint8_t a[256],b[256];memset(a,0x22,256);
+  unsigned k=regionstore::key(-1,0,-4),k2=regionstore::key(-4,3,-1);
+  assert(k!=k2&&regionstore::scan(p,k,b)==0);
+  assert(regionstore::append(p,k,a));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));
+  memset(a,0x33,256);assert(regionstore::append(p,k2,a));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
+  assert(regionstore::append(p,k,nullptr));assert(regionstore::scan(p,k,b)==1);for(auto v:b)assert(v==0);
+  assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
+  files[p].push_back(0xff);assert(regionstore::scan(p,k,b)==-1);assert(!regionstore::append(p,k,a));files.erase(p);
+  // Exercise edited resident slices, explicit empty slices, and unrelated unloaded slices.
+  cfg.cols_xz=5;cfg.world_h=32;cfg.max_pool_slots=40;stream_offset_x=-8;stream_offset_z=-32;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
+  assert(loadSingleSubChunk(0,0,0));assert(worldSetVoxel(0,0,0,BLOCK_PLANKS));
+  for(int y=0;y<8;++y)for(int z=0;z<8;++z)for(int x=0;x<8;++x)assert(worldSetVoxel(x,y,z,BLOCK_AIR));
+  assert(getRingColumn(0,0).dirty==1);assert(unloadSubChunk(0,0,0));assert(loadSingleSubChunk(0,0,0));assert(getRingColumn(0,0).nonempty_mask==0);
+  assert(loadSingleSubChunk(0,1,0));assert(worldSetVoxel(0,8,0,BLOCK_PLANKS));assert(saveColumnIfDirty(0,0));assert(unloadSubChunk(0,1,0));assert(loadSingleSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_PLANKS);
+  assert(worldSetVoxel(0,8,0,BLOCK_STONE));regionstore::path(p,sizeof(p),cfg.world_slot,-1,-4);files[p].push_back(0xff);
+  assert(!unloadSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_STONE);assert(getRingColumn(0,0).dirty==2);assert(!shiftWorldRing(1,0));assert(stream_offset_x==-8);files.clear();
+  puts("Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed");
+}
 int main(){
-  setDefaultConfig();initTexturesAndPalette();fs_ready=true;initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
+  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
   cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;
   stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
   player.x=fromBits(0x41bf1a7d);player.y=fromBits(0x41100000);player.z=fromBits(0x41b96b9f);player.yaw=fromBits(0xc1b2311c);player.pitch=fromBits(0x3cac0918);

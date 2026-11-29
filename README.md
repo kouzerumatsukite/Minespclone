@@ -97,3 +97,11 @@ verifies that map analysis leaves the renderer checksum unchanged. Recorded resu
 All V52 reference checksums preserved in the WASM test. Browser GUI interaction and
 ESP hardware compilation are not verified here. Region storage, loader throttling,
 network chunk streaming and traversal-order/optimal encoder experiments remain future work.
+
+## V54 — compressed region storage
+
+Only edited subchunks are persisted; untouched terrain is regenerated. No legacy `.chk` migration is provided. Region names are `/w<slot>/r_<rx>_<rz>.r54` where rx/rz are floor(global chunk coordinate / 4), including negative coordinates. Each region spans 32×32×32 voxels (64 subchunks). Append records are 10-byte headers: ASCII MR, local key ((z&3)*4+(x&3))*4+y, version 1, LE uint16 payload length, LE uint32 FNV-style checksum over key, length and payload. Payload is the V53 codec; zero length explicitly means all air. Latest matching record wins. No whole-region allocation. Reads scan headers and skip unrelated payloads; matching records are validated. Malformed headers/truncated tails or invalid matching records reject reads and appends rather than silently regenerating. There is no repair, index, compaction or power-loss recovery yet. Append logs grow with repeated edits. LittleFS flush/close errors are not reported by the current adapter; short writes are checked. Metadata still uses the existing separate save file and is not transactional. Do not use this experimental build as the sole copy of important worlds.
+
+Dirty is now a bitmask of edited vertical slices; edits to unloaded slices are rejected. A failed save blocks eviction and ring relocation; menu save failure keeps the game open. Generation/loading remain synchronous; throttled loading and compaction are future work. Browser adapter supports append and reports localStorage commit failures, using a new v54 namespace. Map remains procedural only.
+
+Validation: native tests exercise negative coordinates, multiple keys per region, replacement by air, edited slice reload, partial residency and failed eviction on a malformed tail. Node tests exercise append and reload across WASM instances through a simulated localStorage backend. Original six reference checksums and native large-window equality retained. Arduino compilation, real flash failure behavior, and browser UI not tested.

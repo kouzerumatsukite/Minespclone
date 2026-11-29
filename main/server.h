@@ -470,7 +470,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       } else if (msg[0] == 'A' && msg[1] == ':') {
         if (strcmp(msg + 2, "MENU") == 0) {
           if (app_state == STATE_PLAYING) {
-            saveFullWorldStateToFlash();
+            if(!saveFullWorldStateToFlash()) { platformLog("Save failed; staying in world\n"); return; }
             app_state = STATE_MENU_MAIN;
             menu_cursor = 0;
             menu_dirty = true;

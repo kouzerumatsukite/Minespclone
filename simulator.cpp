@@ -9,7 +9,7 @@
 extern "C" {
 float sinf(float); float cosf(float); float tanf(float);
 uint32_t hostMicros();
-int hostOpen(const char*,int); int hostSize(int); int hostRead(int,int,void*,int); int hostWrite(int,int,const void*,int); void hostClose(int);
+int hostOpen(const char*,int); int hostSize(int); int hostRead(int,int,void*,int); int hostWrite(int,int,const void*,int); int hostClose(int);
 int hostExists(const char*); void hostRemove(const char*);
 void* memset(void* p,int v,size_t n){auto b=(unsigned char*)p;while(n--)*b++=v;return p;}
 void* memcpy(void* p,const void* q,size_t n){auto b=(unsigned char*)p;auto a=(const unsigned char*)q;while(n--)*b++=*a++;return p;}
@@ -31,7 +31,8 @@ void operator delete[](void* p) noexcept{free(p);}
 // Only the engine's %u and %ld path formats are needed.
 static int snprintf(char* out,size_t cap,const char* fmt,...){__builtin_va_list ap;__builtin_va_start(ap,fmt);size_t n=0;auto put=[&](char c){if(n+1<cap)out[n]=c;++n;};while(*fmt){if(*fmt!='%'){put(*fmt++);continue;}++fmt;bool signedLong=*fmt=='l';if(signedLong)++fmt;uint32_t v;if(signedLong){long x=__builtin_va_arg(ap,long);if(x<0){put('-');v=0u-(uint32_t)x;}else v=x;}else v=__builtin_va_arg(ap,unsigned);if(*fmt)++fmt;char tmp[16];int j=0;do{tmp[j++]=char('0'+v%10);v/=10;}while(v);while(j)put(tmp[--j]);}__builtin_va_end(ap);if(cap)out[n<cap?n:cap-1]=0;return n;}
 struct PlatformFile {int id=0,pos=0;explicit operator bool()const{return id>0;}size_t size()const{return hostSize(id);}size_t read(uint8_t*p,size_t n){int k=hostRead(id,pos,p,n);pos+=k;return k;}size_t write(const uint8_t*p,size_t n){int k=hostWrite(id,pos,p,n);pos+=k;return k;}bool seek(size_t n,int){if(pos+n>size())return false;pos+=n;return true;}void close(){if(id)hostClose(id);id=0;}};
-static PlatformFile platformOpen(const char*p,const char*m){PlatformFile f;f.id=hostOpen(p,m[0]=='w');return f;}
+static PlatformFile platformOpen(const char*p,const char*m){PlatformFile f;f.id=hostOpen(p,m[0]=='w'?1:m[0]=='a'?2:0);if(f.id&&m[0]=='a')f.pos=f.size();return f;}
+static bool platformFinishWrite(PlatformFile& f){int ok=hostClose(f.id);f.id=0;return ok!=0;}
 static bool platformExists(const char*p){return hostExists(p);}
 static void platformMkdir(const char*){}
 static void platformRemoveDirectory(const char*p){hostRemove(p);}
@@ -64,3 +65,10 @@ extern "C" uint32_t* labChunk(int x,int y,int z){
  mapStats[0]=platformMicros()-t;uint8_t encoded[260];t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,encoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(encoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
 }
 extern "C" uint8_t* labChunkPixels(){return mapRaw;}
+
+extern "C" int labStorageTest(int stage){
+ const char* p="/w0/region-test.r54";uint8_t a[256],b[256];memset(a,0x55,256);
+ if(stage==0){if(!regionstore::append(p,7,a)||!regionstore::append(p,8,a)||!regionstore::append(p,7,nullptr))return 0;}
+ if(regionstore::scan(p,7,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(b[i])return 0;
+ if(regionstore::scan(p,8,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(a[i]!=b[i])return 0;return 1;
+}

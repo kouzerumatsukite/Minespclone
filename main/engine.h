@@ -111,7 +111,7 @@ static void applyWorldHeightPreset(uint8_t new_h);
 static void saveConfig();
 static void initNewWorld();
 static bool continueSavedWorld();
-static void saveFullWorldStateToFlash();
+static bool saveFullWorldStateToFlash();
 static void refreshSavedWorldFlag();
 // ============================================================================
 // 2. WORLD, BLOCK & SPARSE SUB-CHUNK ARCHITECTURE CONSTANTS
@@ -426,6 +426,7 @@ static uint8_t worldGetVoxel(int x, int y, int z) {
   return subchunkGetVoxel(&subchunk_pool[col.slot_idx[sy]], x & 7, y & 7, z & 7);
 }
 
+static inline uint8_t &getRingLoadedMask(int cx, int cz);
 static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = false) {
   if ((unsigned)x >= (unsigned)active_world_w ||
       (unsigned)y >= (unsigned)active_world_h ||
@@ -436,6 +437,7 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   int sy = y >> 3;
   int cz = z >> 3;
   ChunkColumn &col = getRingColumn(cx, cz);
+  if (!reserve_guard && !(getRingLoadedMask(cx,cz)&(1U<<sy))) return false;
   bool allocated = ((col.nonempty_mask >> sy) & 1U) != 0;
 
   if (!allocated) {
@@ -454,7 +456,7 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   subchunkRebuildPyramid(sc);
 
   if (!reserve_guard) {
-    col.dirty = 1;
+    col.dirty |= 1U << sy;
   }
 
   if (sc->l3 == 0) {
@@ -478,9 +480,7 @@ struct SavedWorldMeta {
   float    yaw, pitch;
 };
 
-static void getChunkFilePath(char *out, size_t out_sz, uint8_t slot, int32_t gcx, int32_t gcz) {
-  snprintf(out, out_sz, "/w%u/c_%ld_%ld.chk", slot, (long)gcx, (long)gcz);
-}
+#include "region.h"
 
 static void getMetaFilePath(char *out, size_t out_sz, uint8_t slot) {
   snprintf(out, out_sz, "/w%u/meta.bin", slot);
@@ -493,31 +493,20 @@ static void refreshSavedWorldFlag() {
   saved_world_exists = platformExists(path);
 }
 
-static void saveColumnIfDirty(int cx, int cz) {
-  if (!fs_ready) return;
+static bool saveColumnIfDirty(int cx, int cz) {
   ChunkColumn &col = getRingColumn(cx, cz);
-  if (!col.dirty) return;
-
-  char dir_path[16];
-  snprintf(dir_path, sizeof(dir_path), "/w%u", cfg.world_slot);
-  if (!platformExists(dir_path)) platformMkdir(dir_path);
-
-  int32_t gcx = (stream_offset_x >> 3) + cx;
-  int32_t gcz = (stream_offset_z >> 3) + cz;
-  char path[40];
-  getChunkFilePath(path, sizeof(path), cfg.world_slot, gcx, gcz);
-
-  PlatformFile f = platformOpen(path, "w");
-  if (!f) return;
-  uint8_t hdr[2] = { col.nonempty_mask, (uint8_t)active_sub_y };
-  f.write(hdr, 2);
-  for (int sy = 0; sy < active_sub_y; sy++) {
-    if ((col.nonempty_mask >> sy) & 1U) {
-      f.write(subchunk_pool[col.slot_idx[sy]].voxels, 256);
-    }
+  if (!col.dirty) return true;
+  if (!fs_ready) return false;
+  char dir[16], path[40]; snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  if (!platformExists(dir)) platformMkdir(dir);
+  int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+  regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
+  for(int sy=0;sy<active_sub_y;++sy) if(col.dirty&(1U<<sy)) {
+    const uint8_t* raw=(col.nonempty_mask&(1U<<sy))?subchunk_pool[col.slot_idx[sy]].voxels:nullptr;
+    if(!regionstore::append(path,regionstore::key(gx,sy,gz),raw)) {platformLog("Region save failed\n");return false;}
+    col.dirty &= ~(1U<<sy);
   }
-  f.close();
-  col.dirty = 0;
+  return true;
 }
 
 // Track which sub-chunks in a column have already been evaluated/loaded so empty sky sub-chunks
@@ -541,12 +530,10 @@ static inline int subchunkDistSq3D(int cx, int sy, int cz, int pcx, int psy, int
 }
 
 // Unload a single 8x8x8 sub-chunk (flushing column to LittleFS first if dirty)
-static void unloadSubChunk(int cx, int sy, int cz) {
+static bool unloadSubChunk(int cx, int sy, int cz) {
   ChunkColumn &col = getRingColumn(cx, cz);
+  if (col.dirty && !saveColumnIfDirty(cx,cz)) return false;
   if ((col.nonempty_mask >> sy) & 1U) {
-    if (col.dirty) {
-      saveColumnIfDirty(cx, cz);
-    }
     PoolSlot slot = col.slot_idx[sy];
     if (slot < active_pool_slots) {
       poolRelease(slot);
@@ -555,6 +542,7 @@ static void unloadSubChunk(int cx, int sy, int cz) {
     col.nonempty_mask &= ~(1U << sy);
   }
   getRingLoadedMask(cx, cz) &= ~(1U << sy);
+  return true;
 }
 
 // Shared procedural generator; callbacks preserve the original write order.
@@ -638,56 +626,20 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
 
   ChunkColumn &col = getRingColumn(cx, cz);
 
-  // 1. Check if this column has saved edits on LittleFS and extract only sub-chunk `sy`
   if (fs_ready) {
-    int32_t gcx = (stream_offset_x >> 3) + cx;
-    int32_t gcz = (stream_offset_z >> 3) + cz;
-    char path[40];
-    getChunkFilePath(path, sizeof(path), cfg.world_slot, gcx, gcz);
-
-    if (platformExists(path)) {
-      PlatformFile f = platformOpen(path, "r");
-      if (f && f.size() >= 2) {
-        uint8_t hdr[2];
-        f.read(hdr, 2);
-        uint8_t mask = hdr[0];
-        uint8_t saved_sub_y = hdr[1];
-
-        if (sy < saved_sub_y && ((mask >> sy) & 1U)) {
-          // Seek past earlier occupied sub-chunks in the file
-          int skip_blocks = 0;
-          for (int k = 0; k < sy; k++) {
-            if ((mask >> k) & 1U) skip_blocks++;
-          }
-          if (skip_blocks > 0) f.seek(skip_blocks * 256, PLATFORM_SEEK_CUR);
-
-          int free_count = poolFreeCount();
-          if (free_count > RESERVED_EDIT_SLOTS && poolFreeCount() != 0) {
-            PoolSlot slot = poolTake();
-            SubChunk *sc = &subchunk_pool[slot];
-            memset(sc, 0, sizeof(SubChunk));
-            f.read(sc->voxels, 256);
-            subchunkRebuildPyramid(sc);
-
-            if (sc->l3 != 0) {
-              col.slot_idx[sy] = slot;
-              col.nonempty_mask |= (1U << sy);
-            } else {
-              poolRelease(slot);
-              col.slot_idx[sy] = INVALID_SLOT;
-            }
-            lmask |= (1U << sy);
-            f.close();
-            return true;
-          }
-        } else if (sy < saved_sub_y) {
-          // Saved file explicitly recorded this sub-chunk as empty sky
-          lmask |= (1U << sy);
-          f.close();
-          return true;
-        }
+    int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+    char path[40]; regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
+    uint8_t raw[256];int status=regionstore::scan(path,regionstore::key(gx,sy,gz),raw);
+    if(status<0){platformLog("Region read failed\n");return false;}
+    if(status==1){
+      bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
+      if(occupied){
+        if(poolFreeCount()<=RESERVED_EDIT_SLOTS)return false;
+        PoolSlot slot=poolTake();SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
+        memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
+        col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
       }
-      if (f) f.close();
+      lmask|=1U<<sy;return true;
     }
   }
 
@@ -724,8 +676,7 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
   }
 
   if (best_cx >= 0) {
-    unloadSubChunk(best_cx, best_sy, best_cz);
-    return true;
+    return unloadSubChunk(best_cx, best_sy, best_cz);
   }
   return false;
 }
@@ -790,11 +741,11 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4) {
   }
 }
 
-static void saveFullWorldStateToFlash() {
-  if (!fs_ready) return;
+static bool saveFullWorldStateToFlash() {
+  if (!fs_ready) return false;
   for (int cz = 0; cz < active_cols_xz; cz++) {
     for (int cx = 0; cx < active_cols_xz; cx++) {
-      saveColumnIfDirty(cx, cz);
+      if(!saveColumnIfDirty(cx, cz)) return false;
     }
   }
 
@@ -820,10 +771,12 @@ static void saveFullWorldStateToFlash() {
   getMetaFilePath(path, sizeof(path), cfg.world_slot);
   PlatformFile f = platformOpen(path, "w");
   if (f) {
-    f.write((const uint8_t *)&meta, sizeof(meta));
-    f.close();
+    bool ok=f.write((const uint8_t *)&meta, sizeof(meta))==sizeof(meta);
+    if(!platformFinishWrite(f)||!ok)return false;
     saved_world_exists = true;
+    return true;
   }
+  return false;
 }
 
 static void deleteSavedWorldSlot(uint8_t slot) {
@@ -948,9 +901,10 @@ static bool continueSavedWorld() {
   return true;
 }
 
-static void shiftWorldRing(int dcx, int dcz) {
+static bool shiftWorldRing(int dcx, int dcz) {
   if (dcx != 0) {
     int outgoing_cx = (dcx > 0) ? 0 : (active_cols_xz - 1);
+    for(int cz=0;cz<active_cols_xz;++cz) if(!saveColumnIfDirty(outgoing_cx,cz))return false;
     for (int cz = 0; cz < active_cols_xz; cz++) {
       for (int sy = 0; sy < active_sub_y; sy++) unloadSubChunk(outgoing_cx, sy, cz);
     }
@@ -963,6 +917,7 @@ static void shiftWorldRing(int dcx, int dcz) {
   }
   if (dcz != 0) {
     int outgoing_cz = (dcz > 0) ? 0 : (active_cols_xz - 1);
+    for(int cx=0;cx<active_cols_xz;++cx) if(!saveColumnIfDirty(cx,outgoing_cz))return false;
     for (int cx = 0; cx < active_cols_xz; cx++) {
       for (int sy = 0; sy < active_sub_y; sy++) unloadSubChunk(cx, sy, outgoing_cz);
     }
@@ -973,6 +928,7 @@ static void shiftWorldRing(int dcx, int dcz) {
       getRingLoadedMask(cx, new_cz) = 0;
     }
   }
+  return true;
 }
 
 // ============================================================================
@@ -2083,18 +2039,14 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
   }
 
   if (player.x < 8.0f) {
-    player.x += CHUNK_W;
-    shiftWorldRing(-1, 0);
+    if(shiftWorldRing(-1, 0)) player.x += CHUNK_W;
   } else if (player.x >= active_world_w - 8.0f) {
-    player.x -= CHUNK_W;
-    shiftWorldRing(+1, 0);
+    if(shiftWorldRing(+1, 0)) player.x -= CHUNK_W;
   }
   if (player.z < 8.0f) {
-    player.z += CHUNK_W;
-    shiftWorldRing(0, -1);
+    if(shiftWorldRing(0, -1)) player.z += CHUNK_W;
   } else if (player.z >= active_world_d - 8.0f) {
-    player.z -= CHUNK_W;
-    shiftWorldRing(0, +1);
+    if(shiftWorldRing(0, +1)) player.z -= CHUNK_W;
   }
 
   // Incrementally load all sub-chunks within full render distance (distSq <= 49), closest first
