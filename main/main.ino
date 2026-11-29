@@ -100,6 +100,9 @@ static uint32_t bench_hold_since=0;
 static uint32_t bench_begin=0, bench_frames=0, bench_render_us=0;
 static unsigned bench_id=0, bench_duration=3000;
 static bool bench_warmup=false;
+#ifndef FAST_SWEEP_RECIPROCAL
+#define FAST_SWEEP_RECIPROCAL 1
+#endif
 #ifndef TRAVERSAL_PROFILE
 #define TRAVERSAL_PROFILE 0
 #endif
@@ -225,8 +228,8 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V46 benchmark</strong> — camera frozen during each preset<br>
-  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS.</small><br>
+  <strong>V47 benchmark</strong> — camera frozen during each preset<br>
+  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL selects exact 32-bit reciprocal (1) or original division (0).</small><br>
   <div style="margin:8px 0">
     <button onclick="cameraCmd('get')">Save camera</button>
     <button onclick="restoreCamera()">Restore camera</button>
@@ -1724,11 +1727,23 @@ static inline uint32_t sweepRange(int lo, int hi) {
   return (~0U << lo) & (~0U >> (31 - hi));
 }
 
+// Five binary quotient extensions: exact floor(2^36 / a), with saturation.
+// The unsigned remainder is always < a <= 2^31, so doubling cannot overflow.
 static inline int32_t sweepDelta(int32_t d) {
-  const uint32_t a = d < 0 ? -d : d;
-  if (!a) return 0x3fffffff;
+  const uint32_t a = d < 0 ? 0U - uint32_t(d) : uint32_t(d);
+  if (a <= 64U) return 0x3fffffff;
+#if FAST_SWEEP_RECIPROCAL
+  uint32_t q = 0x80000000U / a;
+  uint32_t r = 0x80000000U - q*a;
+  // Extend the quotient of 2^31 by five bits. Unroll to remove loop overhead.
+  #define RECIP_BIT() do { r <<= 1; q <<= 1; if(r >= a) { r -= a; ++q; } } while(0)
+  RECIP_BIT(); RECIP_BIT(); RECIP_BIT(); RECIP_BIT(); RECIP_BIT();
+  #undef RECIP_BIT
+  return (int32_t)q;
+#else
   const uint64_t q = (1ULL << 36) / a;
-  return q > 0x3fffffffULL ? 0x3fffffff : (int32_t)q;
+  return (int32_t)q;
+#endif
 }
 
 static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
@@ -3494,7 +3509,7 @@ void loop() {
           snprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u cacheHit=%u cacheMiss=%u emptyReuse=%u size0/1/2/4/8=%u/%u/%u/%u/%u fast8=%u fallback8=%u iterativeEvents=%u batchedEvents=%u planeIterations=%u planesSkipped=%u hits=%u init_us=%u traversal_us=%u lcd_us=%u",
             prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.cacheHits,prof.cacheMisses,prof.emptyReuse,
             prof.size[0],prof.size[1],prof.size[2],prof.size[4],prof.size[8],prof.fast8,prof.fallback8,
-            renderer_mode==0?"cubeBoundaryEvents":"iterativeEvents",prof.iterativeEvents,prof.batchedEvents,prof.planeIterations,prof.planesSkipped,prof.hits,prof.initUs,prof.traverseUs,prof.lcdUs);
+            prof.iterativeEvents,prof.batchedEvents,prof.planeIterations,prof.planesSkipped,prof.hits,prof.initUs,prof.traverseUs,prof.lcdUs);
         }
 #endif
         bench_active=false; bench_hold_since=millis(); ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
