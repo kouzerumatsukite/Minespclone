@@ -101,7 +101,7 @@ static uint32_t bench_begin=0, bench_frames=0, bench_render_us=0;
 static unsigned bench_id=0, bench_duration=3000;
 static bool bench_warmup=false;
 #ifndef FAST_SWEEP_RECIPROCAL
-#define FAST_SWEEP_RECIPROCAL 1
+#define FAST_SWEEP_RECIPROCAL 2
 #endif
 #ifndef TRAVERSAL_PROFILE
 #define TRAVERSAL_PROFILE 0
@@ -228,8 +228,8 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V47 benchmark</strong> — camera frozen during each preset<br>
-  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL selects exact 32-bit reciprocal (1) or original division (0).</small><br>
+  <strong>V48 benchmark</strong> — camera frozen during each preset<br>
+  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL: 2=division-free Newton, 1=V47 exact 32-bit, 0=original 64-bit.</small><br>
   <div style="margin:8px 0">
     <button onclick="cameraCmd('get')">Save camera</button>
     <button onclick="restoreCamera()">Restore camera</button>
@@ -1727,12 +1727,58 @@ static inline uint32_t sweepRange(int lo, int hi) {
   return (~0U << lo) & (~0U >> (31 - hi));
 }
 
-// Five binary quotient extensions: exact floor(2^36 / a), with saturation.
+// V48: normalized reciprocal lower bounds, 128 buckets in flash (512 bytes).
+// For normalized n in [2^31,2^32), seed = floor(2^62 / bucket_upper).
+#if FAST_SWEEP_RECIPROCAL == 2
+static const uint32_t reciprocalSeed[128] PROGMEM = {
+  0x7f01fc07U, 0x7e07e07eU, 0x7d119679U, 0x7c1f07c1U, 0x7b301eccU, 0x7a44c6afU, 0x795ceb24U, 0x78787878U,
+  0x77975b8fU, 0x76b981daU, 0x75ded952U, 0x75075075U, 0x7432d63dU, 0x73615a24U, 0x7292cc15U, 0x71c71c71U,
+  0x70fe3c07U, 0x70381c0eU, 0x6f74ae26U, 0x6eb3e453U, 0x6df5b0f7U, 0x6d3a06d3U, 0x6c80d901U, 0x6bca1af2U,
+  0x6b15c06bU, 0x6a63bd81U, 0x69b4069bU, 0x69069069U, 0x685b4fe5U, 0x67b23a54U, 0x670b453bU, 0x66666666U,
+  0x65c393e0U, 0x6522c3f3U, 0x6483ed27U, 0x63e7063eU, 0x634c0634U, 0x62b2e43dU, 0x621b97c2U, 0x61861861U,
+  0x60f25deaU, 0x60606060U, 0x5fd017f4U, 0x5f417d05U, 0x5eb48823U, 0x5e293205U, 0x5d9f7390U, 0x5d1745d1U,
+  0x5c90a1fdU, 0x5c0b8170U, 0x5b87ddadU, 0x5b05b05bU, 0x5a84f345U, 0x5a05a05aU, 0x5987b1a9U, 0x590b2164U,
+  0x588fe9dcU, 0x58160581U, 0x579d6ee3U, 0x572620aeU, 0x56b015acU, 0x563b48c2U, 0x55c7b4f1U, 0x55555555U,
+  0x54e42523U, 0x54741fabU, 0x54054054U, 0x5397829cU, 0x532ae21cU, 0x52bf5a81U, 0x5254e78eU, 0x51eb851eU,
+  0x51832f1fU, 0x511be195U, 0x50b59897U, 0x50505050U, 0x4fec04feU, 0x4f88b2f3U, 0x4f265691U, 0x4ec4ec4eU,
+  0x4e6470b0U, 0x4e04e04eU, 0x4da637cfU, 0x4d4873ecU, 0x4ceb916dU, 0x4c8f8d28U, 0x4c346404U, 0x4bda12f6U,
+  0x4b809701U, 0x4b27ed36U, 0x4ad012b4U, 0x4a7904a7U, 0x4a22c04aU, 0x49cd42e2U, 0x497889c2U, 0x49249249U,
+  0x48d159e2U, 0x487ede04U, 0x482d1c31U, 0x47dc11f7U, 0x478bbcecU, 0x473c1ab6U, 0x46ed2901U, 0x469ee584U,
+  0x46514e02U, 0x46046046U, 0x45b81a25U, 0x456c797dU, 0x45217c38U, 0x44d72044U, 0x448d639dU, 0x44444444U,
+  0x43fbc043U, 0x43b3d5afU, 0x436c82a2U, 0x4325c53eU, 0x42df9bb0U, 0x429a0429U, 0x4254fce4U, 0x42108421U,
+  0x41cc9829U, 0x4189374bU, 0x41465fdfU, 0x41041041U, 0x40c246d4U, 0x40810204U, 0x40404040U, 0x40000000U
+};
+
+static inline uint32_t reciprocalRefine(uint32_t n, uint32_t r) {
+  // Round the product UP so the Newton update remains a lower bound.
+  const uint32_t product = (uint32_t)(((uint64_t)n*r + 0x7fffffffULL) >> 31);
+  const uint32_t error = 0x80000000U - product;
+  return r + (uint32_t)(((uint64_t)r*error) >> 31);
+}
+
+static inline uint32_t reciprocalNoDiv(uint32_t a) {
+  // Caller guarantees 65 <= a <= 2^31; shift is 0..25.
+  const unsigned shift = __builtin_clz(a);
+  const uint32_t n = a << shift;
+  uint32_t r = pgm_read_dword(&reciprocalSeed[(n >> 24) - 128]);
+  r = reciprocalRefine(n,r);
+  r = reciprocalRefine(n,r);
+  uint32_t q = r >> (26-shift);
+  // q is a lower bound. Correct the residual exactly, without division.
+  uint64_t residual = (1ULL << 36) - (uint64_t)q*a;
+  while(residual >= a) { residual -= a; ++q; }
+  return q;
+}
+#endif
+
+// Exact floor(2^36 / a), with saturation.
 // The unsigned remainder is always < a <= 2^31, so doubling cannot overflow.
 static inline int32_t sweepDelta(int32_t d) {
   const uint32_t a = d < 0 ? 0U - uint32_t(d) : uint32_t(d);
   if (a <= 64U) return 0x3fffffff;
-#if FAST_SWEEP_RECIPROCAL
+#if FAST_SWEEP_RECIPROCAL == 2
+  return (int32_t)reciprocalNoDiv(a);
+#elif FAST_SWEEP_RECIPROCAL == 1
   uint32_t q = 0x80000000U / a;
   uint32_t r = 0x80000000U - q*a;
   // Extend the quotient of 2^31 by five bits. Unroll to remove loop overhead.
