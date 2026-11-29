@@ -67,8 +67,8 @@ struct EngineConfig {
 
 static EngineConfig cfg;
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
-static uint8_t renderer_mode = 0; // 0 DDA (HDDA), 1 Sweep
-static bool sweep_hierarchy = true; // Sweep acceleration policy
+static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep
+static bool sweep_hierarchy = true; // Shared hierarchy toggle: DDA->classic/HDDA, Sweep->basic/multilevel
 static volatile bool requested_hierarchy_toggle = false;
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
@@ -169,7 +169,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div class="pill">Stats: <span id="stStats">OFF</span></div>
   <button style="height:28px" onclick="sendCmd('R:0')">4 DDA</button>
   <button style="height:28px" onclick="sendCmd('R:1')">5 Sweep</button>
-  <button style="height:28px" onclick="sendCmd('H')">6 Sweep Hierarchy</button>
+  <button style="height:28px" onclick="sendCmd('H')">6 Hierarchy</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
@@ -1252,9 +1252,10 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
 
   const uint32_t absX = (uint32_t)(rdx >= 0 ? rdx : -rdx);
   const uint32_t absZ = (uint32_t)(rdz >= 0 ? rdz : -rdz);
+  const bool use_hdda = (renderer_mode == 0 && sweep_hierarchy);
 
-  const int32_t deltaDistX = (absX < 16 || (renderer_mode == 0 && absX < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absX);
-  const int32_t deltaDistZ = (absZ < 16 || (renderer_mode == 0 && absZ < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absZ);
+  const int32_t deltaDistX = (absX < 16 || (use_hdda && absX < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absX);
+  const int32_t deltaDistZ = (absZ < 16 || (use_hdda && absZ < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absZ);
 
   int32_t vx = eyeX >> FP_SHIFT;
   int32_t vy = eyeY >> FP_SHIFT;
@@ -1290,7 +1291,7 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
       const int cz = vz >> 3;
       const ChunkColumn &col = getRingColumn(cx, cz);
 
-      if (renderer_mode == 0) {
+      if (use_hdda) {
         const int size = ((col.nonempty_mask >> sy) & 1U)
             ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]], vx & 7, ly, vz & 7) : 8;
         if (sweep_diagnostics && !out_hit) ++sweep_stats.chunk_tests;
@@ -1407,7 +1408,8 @@ static uint16_t traceCrosshairRay(
 {
   const int32_t stepY = (rdy >= 0) ? 1 : -1;
   const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
-  const int32_t deltaDistY = (absY < 16 || (renderer_mode == 0 && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
+  const bool use_hdda = (renderer_mode == 0 && sweep_hierarchy);
+  const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
 
@@ -1452,7 +1454,8 @@ static void IRAM_ATTR renderStripsSpecialized(
     // Shared Y-axis DDA setup computed once per scanline (saves 127 64-bit divisions per row)
     const int32_t stepY = (rdy >= 0) ? 1 : -1;
     const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
-    const int32_t deltaDistY = (absY < 16 || (renderer_mode == 0 && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
+    const bool use_hdda = (renderer_mode == 0 && sweep_hierarchy);
+    const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
     const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
 
     for (int px = 0; px < SCREEN_W; px++) {
@@ -1828,9 +1831,13 @@ static void loadConfig() {
   EEPROM.get(0, cfg);
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
   renderer_mode = (modeByte == 0xA9 || modeByte == 0xA8 || modeByte == 0xA7) ? 1 : 0;
-  // Preserve old Sweep/Hier choices; spare byte retains policy even in DDA mode.
+  // Compatibility: old builds encoded Sweep/Hier in modeByte; spare byte stores the shared hierarchy toggle.
   const uint8_t hierarchyByte = EEPROM.read(sizeof(EngineConfig) + 1);
-  sweep_hierarchy = renderer_mode == 1 ? modeByte != 0xA7 : hierarchyByte != 0xA0;
+  if (modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) {
+    sweep_hierarchy = renderer_mode == 1 ? modeByte != 0xA7 : hierarchyByte != 0xA0;
+  } else {
+    sweep_hierarchy = hierarchyByte != 0xA0;
+  }
   vertical_sweep = renderer_mode != 0;
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
@@ -1850,7 +1857,7 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
-  EEPROM.write(sizeof(EngineConfig), renderer_mode == 1 ? (sweep_hierarchy ? 0xA8 : 0xA7) : 0);
+  EEPROM.write(sizeof(EngineConfig), renderer_mode);
   EEPROM.write(sizeof(EngineConfig) + 1, sweep_hierarchy ? 0xA1 : 0xA0);
   EEPROM.put(0, cfg);
   EEPROM.commit();
@@ -2165,7 +2172,7 @@ static void renderMenuScreen() {
     drawMenuItem(3, 59, "Crosshair", cfg.show_crosshair ? "ON" : "OFF");
     drawMenuItem(4, 72, "LCD Interlace", cfg.interlaced_lcd ? "ON(2x)" : "OFF");
     drawMenuItem(5, 85, "Renderer", rendererName());
-    drawMenuItem(6, 98, "Sweep Hier", sweep_hierarchy ? "ON" : "OFF");
+    drawMenuItem(6, 98, "Hierarchy", sweep_hierarchy ? "ON" : "OFF");
     drawMenuItem(7, 111, "< Back to Main");
   }
   else if (app_state == STATE_MENU_WIFI) {
@@ -2741,7 +2748,7 @@ static void broadcastTelemetry(float fps) {
   }
   const size_t used = strlen(buf);
   snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
-           (unsigned)renderer_mode, renderer_mode == 0 ? (sweep_hierarchy ? "3D; S:ON" : "3D; S:OFF") : sweep_hierarchy ? "8/4/2" : "--",
+           (unsigned)renderer_mode, renderer_mode == 0 ? (sweep_hierarchy ? "HDDA" : "Classic") : (sweep_hierarchy ? "8/4/2" : "Classic"),
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
