@@ -1,0 +1,545 @@
+#pragma once
+#if defined(ESP32)
+#include <WiFi.h>
+#include <AsyncTCP.h>
+#else
+#include <ESP8266WiFi.h>
+#include <ESPAsyncTCP.h>
+#endif
+#include <ESPAsyncWebServer.h>
+// ESP networking and remote-control UI; include after engine and app state.
+static const char* DEFAULT_STA_SSID = "";
+static const char* DEFAULT_STA_PASS = "";
+static const char* AP_SSID          = "ESP8266-MineCraft";
+static const char* AP_PASS          = "12345678";
+
+static AsyncWebServer http_server(80);
+static AsyncWebSocket ws_server("/ws");
+struct WsControlState {
+  volatile uint16_t key_mask;
+  volatile uint8_t  client_count;
+  volatile float    pending_dyaw;
+  volatile float    pending_dpitch;
+  volatile bool     mine_req;
+  volatile bool     place_req;
+  char     ap_ip_str[20];
+  char     sta_ip_str[20];
+  bool     sta_connected;
+  bool     sta_connecting;
+  uint32_t sta_start_ms;
+};
+
+static WsControlState ws_ctrl = {
+  0, 0, 0.0f, 0.0f, false, false, "192.168.4.1", "Disconnected", false, false, 0
+};
+
+static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"/>
+<title>ESP8266 Voxel Remote Control</title>
+<style>
+  *{box-sizing:border-box;user-select:none;-webkit-user-select:none;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  body{margin:0;background:#070b14;color:#e2e8f0;display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  header{padding:10px 14px;background:#0f172a;border-bottom:1px solid #1e293b;display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .badge{padding:4px 9px;border-radius:6px;font-size:11px;font-weight:700}
+  .ok{background:#064e3b;color:#34d399;border:1px solid #10b981}
+  .wait{background:#451a03;color:#fbbf24;border:1px solid #f59e0b}
+  .bar{display:flex;gap:8px;padding:8px 14px;background:#0b1120;border-bottom:1px solid #1e293b;font-size:11px;flex-wrap:wrap;align-items:center}
+  .pill{background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:4px 8px}
+  .pill span{color:#38bdf8;font-weight:700}
+  main{flex:1;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:16px;gap:14px}
+  .look-pad{width:min(380px,90vw);flex:1;min-height:130px;max-height:240px;background:#0f172a;border:2px dashed #38bdf8;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#7dd3fc;font-size:13px;touch-action:none;cursor:crosshair}
+  .look-pad.locked{border-style:solid;border-color:#10b981;background:#06281e;color:#6ee7b7}
+  .pad-row{width:min(420px,94vw);display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .dpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px}
+  button{background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:10px;height:48px;font-weight:700;font-size:13px;cursor:pointer}
+  button:active,button.active{background:#10b981;color:#020617;border-color:#34d399}
+  .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;flex:1}
+  .hotbar{width:min(420px,94vw);display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  .hotbar button{height:40px;font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <div><strong>ESP8266 REMOTE</strong> <span style="color:#fbbf24;font-size:11px">ST7735 CONTROLLER</span></div>
+  <div id="wsBadge" class="badge wait">CONNECTING...</div>
+</header>
+
+<div class="bar">
+  <div class="pill">Renderer: <span id="stRenderer">--</span></div>
+  <div class="pill">Traversal: <span id="stAdaptive">--</span></div>
+  <div class="pill">LCD FPS: <span id="stFps">--</span></div>
+  <div class="pill">POOL: <span id="stPool">--/--</span></div>
+  <div class="pill">HEAP: <span id="stHeap">--</span></div>
+  <div class="pill">POS: <span id="stPos">0,0,0</span></div>
+  <div class="pill">AIM: <span id="stHit" style="color:#fbbf24">--</span></div>
+  <div class="pill">Stats: <span id="stStats">OFF</span></div>
+  <button onclick="sendCmd('R:0')">4 HDDA</button>
+  <button onclick="sendCmd('R:1')">5 V-Sweep</button>
+  <button onclick="sendCmd('R:2')">B Plane Sweep</button>
+  <label>Packet <select id="planeWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option></select></label>
+  <span>Plane fast jump + row rejection always on</span>
+  <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
+</div>
+
+<section style="padding:12px;border-bottom:1px solid #334155">
+  <strong>V50 benchmark</strong> — camera frozen during each preset<br>
+  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL: 2=division-free Newton, 1=V47 exact 32-bit, 0=original 64-bit. PLANE_FAST_AXIS: 1=horizontal-first, 0=original.</small><br>
+  <div style="margin:8px 0">
+    <button onclick="cameraCmd('get')">Save camera</button>
+    <button onclick="restoreCamera()">Restore camera</button>
+    <button onclick="cameraCmd('resume')">Resume movement</button><br>
+    <textarea id="cameraToken" rows="2" style="width:98%" placeholder="Saved camera token (copy/export or paste/import)"></textarea><br>
+    <span id="cameraStatus">Save or restore freezes movement until Resume.</span>
+  </div>
+  <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
+  <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
+  <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
+  <button onclick="runBench()">Run selected</button> <button onclick="stopBench()">Stop</button>
+  <button onclick="copyBench()">Copy results</button>
+  <span id="benchStatus"></span><br>
+  <textarea id="benchLog" readonly rows="8" style="width:98%;background:#0f172a;color:#f8fafc"></textarea>
+</section>
+<main>
+  <div id="rcLookPad" class="look-pad">Click for Pointer Lock Look (or Touch Drag)</div>
+
+  <div class="pad-row">
+    <div class="dpad">
+      <div></div><button data-rc-bit="1">W</button><div></div>
+      <button data-rc-bit="4">A</button><button data-rc-bit="2">S</button><button data-rc-bit="8">D</button>
+    </div>
+    <div class="actions">
+      <button data-rc-bit="16">JUMP</button>
+      <button data-rc-bit="32">SPRINT</button>
+      <button onclick="sendCmd('A:M')" style="border-color:#f43f5e;color:#fda4af">MINE [E]</button>
+      <button onclick="sendCmd('A:P')" style="border-color:#38bdf8;color:#7dd3fc">PLACE [Q]</button>
+    </div>
+  </div>
+
+  <div class="hotbar">
+    <button id="b1" class="active" onclick="selBlk(1)">1:Cobble</button>
+    <button id="b2" onclick="selBlk(2)">2:Plank</button>
+    <button id="b3" onclick="selBlk(3)">3:Grass</button>
+    <button onclick="sendCmd('A:MENU')" style="border-color:#22d3ee;color:#67e8f9">MENU [M]</button>
+  </div>
+</main>
+
+<script>
+const badge = document.getElementById('wsBadge');
+const rcLookPad = document.getElementById('rcLookPad');
+let ws, remoteKeyMask = 0, pingT = 0, rtt = 0, reconnectTimer = null;
+let rcDrag = false, rcLx = 0, rcLy = 0;
+
+function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
+const presets=[];
+function addPreset(name,mode,width=32,checked=true) {
+  const i=presets.length; presets.push({name, args:[mode,width]});
+  const label=document.createElement('label'), box=document.createElement('input');
+  box.type='checkbox'; box.checked=checked; box.id='bp'+i;
+  label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
+}
+addPreset('HDDA + retire + fast 8-cube + row reject',0);
+addPreset('V-Sweep hierarchy',1);
+for(const w of [4,8,16,32]) addPreset('Plane '+w+' + fast jump + row reject',2,w);
+let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
+const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
+const cameraToken=document.getElementById('cameraToken'), cameraStatus=document.getElementById('cameraStatus');
+try { cameraToken.value=localStorage.getItem('minespclone.camera.v1')||''; } catch(e) {}
+function cameraCmd(cmd){
+  if(benchRunning || !ws || ws.readyState!==1) return;
+  remoteKeyMask=0; sendCmd('K:0'); if(document.pointerLockElement)document.exitPointerLock();
+  sendCmd('U:'+cmd);
+}
+function restoreCamera(){
+  const token=cameraToken.value.trim();
+  if(!/^[0-9a-fA-F,\-]+$/.test(token)||token.length>160){cameraStatus.textContent='Invalid camera token';return;}
+  cameraCmd('set:'+token);
+}
+function cameraResult(msg){
+  const p=msg.split('|');
+  if(p[1]==='saved') {
+    cameraToken.value=p[2];
+    try {localStorage.setItem('minespclone.camera.v1',p[2]);} catch(e) {cameraStatus.textContent='Saved; copy token manually (browser storage unavailable).';return;}
+    cameraStatus.textContent='Camera saved and frozen. Run benchmark or Resume.';
+  } else cameraStatus.textContent=p.slice(2).join('|');
+}
+function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
+function nextBench(){
+  clearTimeout(benchTimer);
+  if(!benchRunning)return;
+  if(!benchQueue.length){benchRunning=false;sendCmd('J:stop');benchStatus.textContent='Done';return;}
+  benchCurrent=benchQueue.shift(); const id=++benchSeq;
+  benchStatus.textContent='Running '+benchCurrent.name;
+  sendCmd('J:'+ [id,...benchCurrent.args,benchMs].join(','));
+  benchTimer=setTimeout(()=>{log.value+=benchCurrent.name+' | timeout\n';stopBench();},benchMs+15000);
+}
+function runBench(){
+  if(benchRunning || !ws || ws.readyState!==1)return;
+  benchQueue=presets.filter((_,i)=>document.getElementById('bp'+i).checked);
+  if(!benchQueue.length)return;
+  benchMs=Math.round(Math.max(1,Math.min(60,Number(document.getElementById('benchSec').value)||3))*1000);
+  remoteKeyMask=0;sendCmd('K:0'); if(document.pointerLockElement)document.exitPointerLock();
+  log.value='Preset | FPS (passes/s) | Render ms/pass | Frames | Elapsed ms | Heap B\n';
+  benchRunning=true;nextBench();
+}
+function stopBench(){clearTimeout(benchTimer);benchRunning=false;benchQueue=[];sendCmd('J:stop');benchStatus.textContent='Stopped';}
+async function copyBench(){log.focus();log.select();try{await navigator.clipboard.writeText(log.value);}catch(e){document.execCommand('copy');}}
+function benchResult(msg){
+  const p=msg.split('|'); if(!benchRunning||Number(p[1])!==benchSeq)return;
+  log.value+=benchCurrent.name+' | '+p.slice(2).join(' | ')+'\n'; nextBench();
+}
+function sendRemoteKeyMask() { sendCmd('K:' + remoteKeyMask); }
+
+function selBlk(n) {
+  [1, 2, 3].forEach(i => document.getElementById('b' + i).classList.toggle('active', i === n));
+  sendCmd('B:' + n);
+}
+
+function connectWS() {
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  const host = location.hostname || '192.168.4.1';
+  if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) {
+    try { ws.close(); } catch (_) {}
+  }
+  ws = new WebSocket('ws://' + host + '/ws');
+  ws.onopen = () => {
+    badge.className = 'badge ok';
+    badge.textContent = 'CONNECTED (' + host + ')';
+  };
+  ws.onclose = () => {
+    if(benchRunning)stopBench();
+    badge.className = 'badge wait';
+    badge.textContent = 'RECONNECTING...';
+    reconnectTimer = setTimeout(connectWS, 1500);
+  };
+  ws.onerror = () => {
+    badge.className = 'badge wait';
+    badge.textContent = 'WS ERROR';
+  };
+  ws.onmessage = (e) => {
+    const msg = e.data;
+    if(msg.startsWith('U|')) {cameraResult(msg);return;}
+    if(msg.startsWith('J|')) {benchResult(msg);return;}
+    if (msg.startsWith('P')) { rtt = Math.round(performance.now() - pingT); return; }
+    if (!msg.startsWith('S|')) return;
+    const p = msg.split('|');
+    document.getElementById('stFps').textContent = p[1] + ' (' + rtt + 'ms)';
+    document.getElementById('stPool').textContent = p[2] + '/' + p[3];
+    document.getElementById('stHeap').textContent = p[4] + 'KB';
+    document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
+    document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
+    document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane Sweep'][Number(p[12])] || '--';
+    document.getElementById('stAdaptive').textContent = p[13] || '--';
+    if(p[22] && document.activeElement!==document.getElementById('planeWidth')) document.getElementById('planeWidth').value=p[22];
+    document.getElementById('stStats').textContent = p[14] === '1'
+      ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
+  };
+}
+connectWS();
+
+setInterval(() => {
+  if (ws && ws.readyState === 1) { pingT = performance.now(); ws.send('P'); }
+}, 2000);
+
+const KEY_BITS = {
+  KeyW:1, KeyS:2, KeyA:4, KeyD:8, Space:16, Enter:16, ShiftLeft:32, ShiftRight:32,
+  ArrowLeft:64, ArrowRight:128, ArrowUp:256, ArrowDown:512
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || benchRunning || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:2'); return; }
+  if (['Digit4','Digit5'].includes(e.code)) {
+    e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
+  }
+  if (e.code === 'KeyT') { e.preventDefault(); sendCmd('T'); return; }
+  if (e.code === 'KeyM') { sendCmd('A:MENU'); return; }
+  if (e.code === 'KeyE') { sendCmd('A:M'); return; }
+  if (e.code === 'KeyQ') { sendCmd('A:P'); return; }
+  if (e.code === 'Digit1') { selBlk(1); return; }
+  if (e.code === 'Digit2') { selBlk(2); return; }
+  if (e.code === 'Digit3') { selBlk(3); return; }
+  const bit = KEY_BITS[e.code];
+  if (bit) {
+    e.preventDefault();
+    remoteKeyMask |= bit;
+    sendRemoteKeyMask();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  const bit = KEY_BITS[e.code];
+  if (bit) {
+    remoteKeyMask &= ~bit;
+    sendRemoteKeyMask();
+  }
+});
+
+window.addEventListener('blur', () => {
+  remoteKeyMask = 0;
+  sendRemoteKeyMask();
+});
+
+document.querySelectorAll('button[data-rc-bit]').forEach(btn => {
+  const bit = Number(btn.dataset.rcBit);
+  const press = (ev) => { ev.preventDefault(); remoteKeyMask |= bit; btn.classList.add('active'); sendRemoteKeyMask(); };
+  const release = (ev) => { ev.preventDefault(); remoteKeyMask &= ~bit; btn.classList.remove('active'); sendRemoteKeyMask(); };
+  btn.addEventListener('pointerdown', press);
+  btn.addEventListener('pointerup', release);
+  btn.addEventListener('pointerleave', release);
+});
+
+rcLookPad.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'mouse' && rcLookPad.requestPointerLock && document.pointerLockElement !== rcLookPad) {
+    try { rcLookPad.requestPointerLock(); } catch (_) {}
+  }
+  rcDrag = true; rcLx = e.clientX; rcLy = e.clientY;
+});
+rcLookPad.addEventListener('mousedown', (e) => {
+  if (document.pointerLockElement === rcLookPad) {
+    sendCmd(e.button === 2 ? 'A:P' : 'A:M');
+  }
+});
+rcLookPad.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === rcLookPad;
+  rcLookPad.classList.toggle('locked', locked);
+  rcLookPad.textContent = locked
+    ? 'Pointer Locked! L-Click:Mine R-Click:Place ESC:Unlock'
+    : 'Click for Pointer Lock Look (or Touch Drag)';
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (document.pointerLockElement === rcLookPad) {
+    const dx = Math.round(e.movementX * 3.2);
+    const dy = Math.round(-e.movementY * 2.8);
+    if (dx !== 0 || dy !== 0) sendCmd(`L:${dx},${dy}`);
+    return;
+  }
+  if (!rcDrag) return;
+  const dx = Math.round((e.clientX - rcLx) * 4);
+  const dy = Math.round(-(e.clientY - rcLy) * 4);
+  rcLx = e.clientX; rcLy = e.clientY;
+  if (dx !== 0 || dy !== 0) sendCmd(`L:${dx},${dy}`);
+});
+window.addEventListener('pointerup', () => { rcDrag = false; });
+</script>
+</body>
+</html>
+)rawliteral";
+
+static void applyWifiConfig() {
+  WiFi.disconnect(false);
+#if defined(ESP32)
+  WiFi.setSleep(false);
+#else
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+#endif
+  WiFi.persistent(true);
+
+  bool want_sta = (cfg.wifi_mode == 0 || cfg.wifi_mode == 2) && (cfg.sta_ssid[0] != '\0');
+  bool want_ap  = (cfg.wifi_mode == 0 || cfg.wifi_mode == 1);
+
+  if (want_sta && want_ap) WiFi.mode(WIFI_AP_STA);
+  else if (want_sta) WiFi.mode(WIFI_STA);
+  else { WiFi.mode(WIFI_AP); want_ap = true; }
+
+  if (want_ap) {
+    WiFi.softAP(AP_SSID, AP_PASS);
+    IPAddress ap_ip = WiFi.softAPIP();
+    snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
+             ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
+  } else {
+    strncpy(ws_ctrl.ap_ip_str, "Disabled", sizeof(ws_ctrl.ap_ip_str));
+  }
+
+  ws_ctrl.sta_connected  = false;
+  ws_ctrl.sta_connecting = want_sta;
+  ws_ctrl.sta_start_ms   = millis();
+  strncpy(ws_ctrl.sta_ip_str, want_sta ? "Connecting..." : "Not Set", sizeof(ws_ctrl.sta_ip_str));
+
+  if (want_sta) {
+    WiFi.begin(cfg.sta_ssid, cfg.sta_pass);
+  }
+}
+
+static void pollWifiStatusAsync() {
+  if (!ws_ctrl.sta_connecting && !ws_ctrl.sta_connected) return;
+
+  wl_status_t st = WiFi.status();
+  if (st == WL_CONNECTED) {
+    if (!ws_ctrl.sta_connected) {
+      ws_ctrl.sta_connected  = true;
+      ws_ctrl.sta_connecting = false;
+      IPAddress sta_ip = WiFi.localIP();
+      snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%u.%u.%u.%u",
+               sta_ip[0], sta_ip[1], sta_ip[2], sta_ip[3]);
+      menu_dirty = true;
+      menu_sync_req = true;
+    }
+  } else if (ws_ctrl.sta_connecting && (millis() - ws_ctrl.sta_start_ms) > 8000) {
+    ws_ctrl.sta_connecting = false;
+    ws_ctrl.sta_connected  = false;
+    strncpy(ws_ctrl.sta_ip_str, "Failed/Timeout", sizeof(ws_ctrl.sta_ip_str));
+    if (cfg.wifi_mode == 2) {
+      WiFi.mode(WIFI_AP_STA);
+      WiFi.softAP(AP_SSID, AP_PASS);
+      IPAddress ap_ip = WiFi.softAPIP();
+      snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
+               ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
+    }
+    menu_dirty = true;
+    menu_sync_req = true;
+  }
+}
+
+static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
+                           AwsEventType type, void *arg, uint8_t *data, size_t len) {
+  switch (type) {
+    case WS_EVT_DISCONNECT:
+      ws_ctrl.client_count = (uint8_t)server->count();
+      if (ws_ctrl.client_count == 0) { ws_ctrl.key_mask = 0; bench_cancel=true; }
+      menu_dirty = true;
+      break;
+
+    case WS_EVT_CONNECT:
+      ws_ctrl.client_count = (uint8_t)server->count();
+      player.auto_demo = false;
+      player.last_input_ms = millis();
+      menu_dirty = true;
+      break;
+
+    case WS_EVT_DATA: {
+      AwsFrameInfo *info = (AwsFrameInfo *)arg;
+      if (!info->final || info->index != 0 || info->len != len || info->opcode != WS_TEXT || len == 0) return;
+      player.auto_demo = false;
+      player.last_input_ms = millis();
+
+      char msg[192];
+      size_t copy_len = (len < sizeof(msg) - 1) ? len : (sizeof(msg) - 1);
+      memcpy(msg, data, copy_len);
+      msg[copy_len] = '\0';
+
+      if (bench_hold && msg[0]!='J' && !(msg[0]=='P' && !msg[1])) return;
+      if (camera_hold && (msg[0]=='K'||msg[0]=='L'||(msg[0]=='A' && strcmp(msg,"A:MENU")!=0))) return;
+      if (msg[0]=='U' && msg[1]==':') {
+        if(len>=sizeof(msg)) return;
+        if(strcmp(msg+2,"get")==0) camera_command=1;
+        else if(strcmp(msg+2,"resume")==0) camera_command=3;
+        else if(strncmp(msg+2,"set:",4)==0) {
+          BenchCamera c={}; unsigned long x,y,z,yaw,pitch; long ox,oz; char extra;
+          if(sscanf(msg+6,"%lx,%lx,%lx,%lx,%lx,%ld,%ld,%u,%u,%u,%u,%u,%u%c",
+              &x,&y,&z,&yaw,&pitch,&ox,&oz,&c.slot,&c.h,&c.cols,&c.ground,&c.water,&c.preset,&extra)==13 &&
+              x<=UINT32_MAX && y<=UINT32_MAX && z<=UINT32_MAX && yaw<=UINT32_MAX && pitch<=UINT32_MAX &&
+              ox>=-100000000L && ox<=100000000L && oz>=-100000000L && oz<=100000000L) {
+            c.x=x;c.y=y;c.z=z;c.yaw=yaw;c.pitch=pitch;c.ox=ox;c.oz=oz;
+            camera_request=c; camera_command=2;
+          } else client->text("U|error|Invalid camera token");
+        }
+        return;
+      }
+      if (msg[0] == 'P' && msg[1] == '\0') {
+        client->text("P");
+      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
+        requested_renderer = msg[2] - '0'; // apply only between frames
+      } else if (msg[0]=='W' && msg[1]==':') {
+        unsigned w=0; char extra;
+        if(sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_plane_width=w;
+      } else if (strcmp(msg,"J:stop")==0) {
+        bench_cancel=true;
+      } else if (msg[0]=='J' && msg[1]==':') {
+        BenchRequest r={};
+        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+          bench_request=r; bench_requested=true;
+        }
+      } else if (msg[0] == 'T' && msg[1] == '\0') {
+        requested_stats_toggle = !requested_stats_toggle;
+      } else if (msg[0] == 'K' && msg[1] == ':') {
+        ws_ctrl.key_mask = (uint16_t)atoi(msg + 2);
+      } else if (msg[0] == 'L' && msg[1] == ':') {
+        const char *comma = strchr(msg + 2, ',');
+        if (comma) {
+          ws_ctrl.pending_dyaw += atoi(msg + 2) * 0.001f;
+          ws_ctrl.pending_dpitch += atoi(comma + 1) * 0.001f;
+        }
+      } else if (msg[0] == 'A' && msg[1] == ':') {
+        if (strcmp(msg + 2, "MENU") == 0) {
+          if (app_state == STATE_PLAYING) {
+            saveFullWorldStateToFlash();
+            app_state = STATE_MENU_MAIN;
+            menu_cursor = 0;
+            menu_dirty = true;
+          } else if (app_state != STATE_SPLASH) {
+            if (!continueSavedWorld()) initNewWorld();
+            lcd.fillScreen(TFT_BLACK);
+            app_state = STATE_PLAYING;
+          }
+        } else if (msg[2] == 'M') {
+          ws_ctrl.mine_req = true;
+        } else if (msg[2] == 'P') {
+          ws_ctrl.place_req = true;
+        }
+      } else if (msg[0] == 'B' && msg[1] == ':') {
+        int b = atoi(msg + 2);
+        if (b == 1) player.selected_block = BLOCK_COBBLESTONE;
+        else if (b == 2) player.selected_block = BLOCK_PLANKS;
+        else if (b == 3) player.selected_block = BLOCK_GRASS;
+      }
+      break;
+    }
+
+    default:
+      break;
+  }
+}
+
+static void initWifiAndWebSocket() {
+  applyWifiConfig();
+  ws_server.onEvent(onAsyncWsEvent);
+  http_server.addHandler(&ws_server);
+  http_server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send_P(200, "text/html", CONTROLLER_HTML);
+  });
+  http_server.begin();
+}
+
+static void broadcastTelemetry(float fps) {
+  static uint32_t last_tx_ms = 0;
+  if (ws_ctrl.client_count == 0 || !ws_server.availableForWriteAll() || ESP.getFreeHeap() < 12000) return;
+  uint32_t now = millis();
+  if (now - last_tx_ms < 220) return;
+  last_tx_ms = now;
+
+  int used_slots = active_pool_slots - __builtin_popcountll(pool_free_mask);
+  int yaw_deg = (int)roundf(player.yaw * 57.29578f) % 360;
+  int pitch_deg = (int)roundf(player.pitch * 57.29578f);
+
+  char buf[320];
+  if (player.target.hit) {
+    snprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|%s|%d,%d,%d",
+             fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024,
+             player.x + stream_offset_x, player.y, player.z + stream_offset_z,
+             yaw_deg, pitch_deg,
+             getBlockName(player.target.block_id),
+             player.target.vx + stream_offset_x, player.target.vy, player.target.vz + stream_offset_z);
+  } else {
+    snprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|SKY|--",
+             fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024,
+             player.x + stream_offset_x, player.y, player.z + stream_offset_z,
+             yaw_deg, pitch_deg);
+  }
+  const size_t used = strlen(buf);
+  snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu|%u",
+           (unsigned)renderer_mode, renderer_mode == 1 ? "8/4/2" : "Hierarchy",
+           (unsigned)sweep_diagnostics,
+           (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
+           (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
+           (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
+           (unsigned long)sweep_stats.pixel_tests, (unsigned)plane_width);
+  ws_server.textAll(buf);
+}
