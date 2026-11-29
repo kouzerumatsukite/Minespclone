@@ -73,7 +73,11 @@ static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static constexpr int PLANE_WIDTH = 32;
-struct BenchRequest { unsigned id, mode, ms; };
+static unsigned plane_cache_entries=0;
+static volatile bool requested_cache_cycle=false;
+static uint32_t plane_cache_hits=0, plane_cache_misses=0;
+static uint32_t bench_cache_hits=0, bench_cache_misses=0;
+struct BenchRequest { unsigned id, mode, cache, ms; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -184,7 +188,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 <section style="padding:12px;border-bottom:1px solid #334155">
-  <strong>V28 benchmark</strong> — camera frozen during each preset<br>
+  <strong>V29 benchmark</strong> — camera frozen during each preset<br>
   <label>Seconds per preset <input id="benchSec" type="number" min="1" max="60" value="3" style="width:65px"></label>
   <button onclick="benchSelect(true)">All</button> <button onclick="benchSelect(false)">None</button>
   <div id="benchPresets" style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0"></div>
@@ -225,15 +229,16 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,checked=true) {
-  const i=presets.length; presets.push({name, args:[mode]});
+function addPreset(name,mode,cache=0,checked=true) {
+  const i=presets.length; presets.push({name, args:[mode,cache]});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
 addPreset('HDDA',0);
 addPreset('V-Sweep hierarchy',1);
-addPreset('Plane 32 hierarchy',2);
+addPreset('Plane 32 hierarchy (cache off)',2);
+for(const n of [1,4,8,16,32]) addPreset('Plane 32 cache '+n,2,n);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 function benchSelect(v){presets.forEach((_,i)=>document.getElementById('bp'+i).checked=v);}
@@ -252,7 +257,7 @@ function runBench(){
   if(!benchQueue.length)return;
   benchMs=Math.round(Math.max(1,Math.min(60,Number(document.getElementById('benchSec').value)||3))*1000);
   remoteKeyMask=0;sendCmd('K:0'); if(document.pointerLockElement)document.exitPointerLock();
-  log.value='Preset | FPS (passes/s) | Render ms/pass | Frames | Elapsed ms | Heap B\n';
+  log.value='Preset | FPS (passes/s) | Render ms/pass | Frames | Elapsed ms | Heap B | Cache hits | Cache misses | Hit %\n';
   benchRunning=true;nextBench();
 }
 function stopBench(){clearTimeout(benchTimer);benchRunning=false;benchQueue=[];sendCmd('J:stop');benchStatus.textContent='Stopped';}
@@ -301,7 +306,7 @@ function connectWS() {
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
     document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane 32'][Number(p[12])] || '--';
-    document.getElementById('stAdaptive').textContent = p[13] || '--';
+    document.getElementById('stAdaptive').textContent = (p[13] || '--') + (Number(p[12])===2 ? ' / Cache '+(p[22]||'0') : '');
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -324,6 +329,7 @@ window.addEventListener('keydown', (e) => {
   if (['Digit4','Digit5'].includes(e.code)) {
     e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
   }
+  if (e.code === 'KeyC') { e.preventDefault(); sendCmd('C'); return; }
   if (e.code === 'KeyT') { e.preventDefault(); sendCmd('T'); return; }
   if (e.code === 'KeyM') { sendCmd('A:MENU'); return; }
   if (e.code === 'KeyE') { sendCmd('A:M'); return; }
@@ -1830,12 +1836,17 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
-static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
+template<bool Cache>
+static void renderPlaneSweepImpl(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   struct PlaneLane { int32_t dx,dz,tm,tn,ty,dm,dn,t; int n,y,sn,axis,steps; };
   PlaneLane *lanes=new(std::nothrow) PlaneLane[PLANE_WIDTH];
   if(!lanes) {bench_render_failed=true; return;}
+  static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
+  uint32_t cache[Cache?32:1];
+  const unsigned cacheMask=Cache?plane_cache_entries-1:0;
+  uint32_t hits=0, misses=0;
   const int stride=cfg.interlaced_lcd?2:1, start=cfg.interlaced_lcd?(lcd_interlace_phase&1):0;
   const int budget=cfg.max_ray_steps;
   const int32_t inf=INT32_MAX;
@@ -1879,6 +1890,7 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
+        if(Cache) memset(cache,0xff,plane_cache_entries*sizeof(uint32_t));
         while(pending && (unsigned)m<boundM) {
           uint32_t todo=pending;
           while(todo) {
@@ -1887,6 +1899,16 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
             while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)a.y<(unsigned)active_world_h) {
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
+              uint8_t block=0;
+              uint32_t key=0; unsigned index=0; bool hit=false;
+              if(Cache) {
+                key=(uint32_t(m)<<24)|(uint32_t(a.n)<<16)|(uint32_t(y)<<8);
+                index=(unsigned(a.n)*5U+unsigned(y))&cacheMask;
+                const uint32_t entry=cache[index];
+                hit=(entry&0xffffff00U)==key;
+                if(hit) {block=uint8_t(entry); ++hits;} else ++misses;
+              }
+              if(!hit) {
               bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
               const SubChunk *sc=nullptr;
               if(!empty) {
@@ -1897,14 +1919,18 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
               }
               if(!empty && sc && (sc->vertical_mask[lz*8+lx]&(1U<<ly))) {
-                const uint8_t block=subchunkGetVoxel(sc,lx,ly,lz);
+                block=subchunkGetVoxel(sc,lx,ly,lz);
+              }
+              if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
+              if(Cache) cache[index]=key|block;
+              }
+              if(block) {
                 const int32_t px=ox+(int32_t)(((int64_t)a.t*a.dx)>>16);
                 const int32_t pz=oz+(int32_t)(((int64_t)a.t*a.dz)>>16);
                 const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
                 strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
                 pending&=~(1U<<i); break;
               }
-              if(sweep_diagnostics && !empty) ++sweep_stats.fine_cells;
               // Tie order: Y, Z, X, matching H-Sweep.
               if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
                 a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps;
@@ -1928,6 +1954,13 @@ static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     if(((py-start)&7)==0) yield();
   }
   lcd.endWrite(); delete[] lanes;
+  if(Cache) {plane_cache_hits=hits; plane_cache_misses=misses;}
+}
+static void renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
+    int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
+    int32_t ux,int32_t uy,int32_t uz) {
+  if(plane_cache_entries) renderPlaneSweepImpl<true>(ox,oy,oz,fx,fy,fz,rx,rz,ux,uy,uz);
+  else renderPlaneSweepImpl<false>(ox,oy,oz,fx,fy,fz,rx,rz,ux,uy,uz);
 }
 
 static const char* getBlockName(uint8_t id) {
@@ -2117,9 +2150,11 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r;
-        if(sscanf(msg+2,"%u,%u,%u",&r.id,&r.mode,&r.ms)==3 && r.mode<=2 && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.cache,&r.ms)==4 && r.mode<=2 && (r.cache==0 || r.cache==1 || r.cache==4 || r.cache==8 || r.cache==16 || r.cache==32) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
+      } else if (msg[0] == 'C' && msg[1] == '\0') {
+        requested_cache_cycle=true;
       } else if (msg[0] == 'T' && msg[1] == '\0') {
         requested_stats_toggle = !requested_stats_toggle;
       } else if (msg[0] == 'K' && msg[1] == ':') {
@@ -2868,6 +2903,7 @@ static void renderLcdWorld(float fps) {
 
 static void renderFrame(float fps) {
   sweep_stats = {};
+  plane_cache_hits=plane_cache_misses=0;
   if (cfg.play_mode == 1) renderServerStatsDisplay(fps);
   else renderLcdWorld(fps);
 }
@@ -2905,6 +2941,8 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
            (unsigned long)sweep_stats.pixel_tests);
+  const size_t end=strlen(buf);
+  snprintf(buf+end,sizeof(buf)-end,"|%u",plane_cache_entries);
   ws_server.textAll(buf);
 }
 
@@ -2961,6 +2999,11 @@ void loop() {
       menu_sync_req = true;
     }
   }
+  if(requested_cache_cycle) {
+    requested_cache_cycle=false;
+    plane_cache_entries=plane_cache_entries==0?1:plane_cache_entries==1?4:plane_cache_entries==32?0:plane_cache_entries*2;
+    frame_clock_valid=false; smooth_frame_us=0;
+  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -2974,7 +3017,8 @@ void loop() {
     if(!ok) {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
-      renderer_mode=r.mode; vertical_sweep=r.mode==1;
+      renderer_mode=r.mode; vertical_sweep=r.mode==1; plane_cache_entries=r.mode==2?r.cache:0;
+      bench_cache_hits=bench_cache_misses=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
@@ -3036,11 +3080,14 @@ void loop() {
     if(bench_warmup) {bench_warmup=false; bench_begin=micros();}
     else {
       ++bench_frames; bench_render_us+=render_elapsed;
+      bench_cache_hits+=plane_cache_hits; bench_cache_misses+=plane_cache_misses;
       const uint32_t elapsed=micros()-bench_begin;
       if(elapsed>=bench_duration*1000UL) {
-        char b[128]; snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u",bench_id,
+        char b[192]; snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u|%lu|%lu|%.2f",bench_id,
           bench_frames*1000000.0/elapsed,bench_render_us/(1000.0*bench_frames),
-          (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap());
+          (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap(),
+          (unsigned long)bench_cache_hits,(unsigned long)bench_cache_misses,
+          (bench_cache_hits||bench_cache_misses)?100.0*bench_cache_hits/(bench_cache_hits+bench_cache_misses):0.0);
         bench_active=false; bench_hold_since=millis(); ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
         ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
         ws_server.textAll(b);
