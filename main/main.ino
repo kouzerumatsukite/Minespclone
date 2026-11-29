@@ -67,7 +67,7 @@ struct EngineConfig {
 
 static EngineConfig cfg;
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
-static uint8_t renderer_mode = 0; // 0 DDA, 1 Sweep, 2 Hier, 3 Multi, 4 HDDA
+static uint8_t renderer_mode = 0; // 0 DDA (HDDA), 1 Sweep, 2 Hier (multilevel)
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
@@ -83,8 +83,6 @@ static const char *rendererName() {
   switch (renderer_mode) {
     case 1: return "Sweep";
     case 2: return "Hier";
-    case 3: return "Multi";
-    case 4: return "HDDA";
     default: return "DDA";
   }
 }
@@ -171,8 +169,6 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button style="height:28px" onclick="sendCmd('R:0')">4 DDA</button>
   <button style="height:28px" onclick="sendCmd('R:1')">5 Sweep</button>
   <button style="height:28px" onclick="sendCmd('R:2')">6 Hier</button>
-  <button style="height:28px" onclick="sendCmd('R:3')">7 Multi</button>
-  <button style="height:28px" onclick="sendCmd('R:4')">8 HDDA</button>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
@@ -244,9 +240,9 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['DDA','Sweep','Hier','Multi','HDDA'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['DDA','Sweep','Hier'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
-    document.getElementById('stStats').textContent = p[14] === '1' && p[12] === '0' ? 'DDA: not instrumented' : p[14] === '1'
+    document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
 }
@@ -264,7 +260,7 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
-  if (['Digit4','Digit5','Digit6','Digit7','Digit8'].includes(e.code)) {
+  if (['Digit4','Digit5','Digit6'].includes(e.code)) {
     e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
   }
   if (e.code === 'KeyT') { e.preventDefault(); sendCmd('T'); return; }
@@ -1255,8 +1251,8 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
   const uint32_t absX = (uint32_t)(rdx >= 0 ? rdx : -rdx);
   const uint32_t absZ = (uint32_t)(rdz >= 0 ? rdz : -rdz);
 
-  const int32_t deltaDistX = (absX < 16 || (renderer_mode == 4 && absX < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absX);
-  const int32_t deltaDistZ = (absZ < 16 || (renderer_mode == 4 && absZ < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absZ);
+  const int32_t deltaDistX = (absX < 16 || (renderer_mode == 0 && absX < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absX);
+  const int32_t deltaDistZ = (absZ < 16 || (renderer_mode == 0 && absZ < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absZ);
 
   int32_t vx = eyeX >> FP_SHIFT;
   int32_t vy = eyeY >> FP_SHIFT;
@@ -1292,7 +1288,7 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
       const int cz = vz >> 3;
       const ChunkColumn &col = getRingColumn(cx, cz);
 
-      if (renderer_mode == 4) {
+      if (renderer_mode == 0) {
         const int size = ((col.nonempty_mask >> sy) & 1U)
             ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]], vx & 7, ly, vz & 7) : 8;
         if (sweep_diagnostics && !out_hit) ++sweep_stats.chunk_tests;
@@ -1409,7 +1405,7 @@ static uint16_t traceCrosshairRay(
 {
   const int32_t stepY = (rdy >= 0) ? 1 : -1;
   const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
-  const int32_t deltaDistY = (absY < 16 || (renderer_mode == 4 && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
+  const int32_t deltaDistY = (absY < 16 || (renderer_mode == 0 && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
 
@@ -1454,7 +1450,7 @@ static void IRAM_ATTR renderStripsSpecialized(
     // Shared Y-axis DDA setup computed once per scanline (saves 127 64-bit divisions per row)
     const int32_t stepY = (rdy >= 0) ? 1 : -1;
     const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
-    const int32_t deltaDistY = (absY < 16 || (renderer_mode == 4 && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
+    const int32_t deltaDistY = (absY < 16 || (renderer_mode == 0 && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
     const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
 
     for (int px = 0; px < SCREEN_W; px++) {
@@ -1611,7 +1607,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
       if (HIER) {
         bool jumped = false;
-        const int levels = renderer_mode == 3 ? 3 : 1;
+        constexpr int levels = 3;
         for (int level = 0; level < levels; ++level) {
           const int shift = 3-level, size = 1 << shift;
           const int cx = vx >> shift, cz = vz >> shift;
@@ -1829,8 +1825,8 @@ static void loadConfig() {
   EEPROM.begin(sizeof(EngineConfig) + 8);
   EEPROM.get(0, cfg);
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  renderer_mode = modeByte == 0xAA ? 4 : modeByte == 0xA9 ? 3 : modeByte == 0xA8 ? 2 : modeByte == 0xA7 ? 1 : 0;
-  vertical_sweep = renderer_mode >= 1 && renderer_mode <= 3;
+  renderer_mode = (modeByte == 0xA9 || modeByte == 0xA8) ? 2 : modeByte == 0xA7 ? 1 : 0;
+  vertical_sweep = renderer_mode != 0;
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       (cfg.world_h != 16 && cfg.world_h != 24 && cfg.world_h != 32) ||
@@ -1847,7 +1843,7 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
-  EEPROM.write(sizeof(EngineConfig), renderer_mode == 4 ? 0xAA : renderer_mode == 3 ? 0xA9 : renderer_mode == 2 ? 0xA8 : renderer_mode == 1 ? 0xA7 : 0);
+  EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xA8 : renderer_mode == 1 ? 0xA7 : 0);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }
@@ -1953,7 +1949,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
 
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text("P");
-      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '4' && msg[3] == '\0') {
+      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
       } else if (msg[0] == 'T' && msg[1] == '\0') {
         requested_stats_toggle = !requested_stats_toggle;
@@ -2154,7 +2150,7 @@ static void renderMenuScreen() {
     snprintf(buf, sizeof(buf), "%d%%", cfg.fov_pct);
     drawMenuItem(0, 20, "Camera FOV", buf);
     snprintf(buf, sizeof(buf), "%d", cfg.max_ray_steps);
-    drawMenuItem(1, 33, (renderer_mode == 2 || renderer_mode == 3) ? "Max Depth" : "Max Ray Steps", buf);
+    drawMenuItem(1, 33, (renderer_mode == 2) ? "Max Depth" : "Max Ray Steps", buf);
     drawMenuItem(2, 46, "Distance Fog", cfg.fog_enabled ? "ON" : "OFF");
     drawMenuItem(3, 59, "Crosshair", cfg.show_crosshair ? "ON" : "OFF");
     drawMenuItem(4, 72, "LCD Interlace", cfg.interlaced_lcd ? "ON(2x)" : "OFF");
@@ -2302,8 +2298,8 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      renderer_mode = (renderer_mode + (delta < 0 ? 4 : 1)) % 5;
-      vertical_sweep = renderer_mode >= 1 && renderer_mode <= 3; saveConfig(); menu_dirty = true; menu_sync_req = true;
+      renderer_mode = (renderer_mode + (delta < 0 ? 2 : 1)) % 3;
+      vertical_sweep = renderer_mode != 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 6 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
     }
@@ -2736,7 +2732,7 @@ static void broadcastTelemetry(float fps) {
   }
   const size_t used = strlen(buf);
   snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu",
-           (unsigned)renderer_mode, renderer_mode == 4 ? "3D 8/4/2" : renderer_mode == 3 ? "8/4/2" : "--",
+           (unsigned)renderer_mode, renderer_mode == 0 ? "3D 8/4/2" : renderer_mode == 2 ? "8/4/2" : "--",
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
            (unsigned long)sweep_stats.skipped_cells, (unsigned long)sweep_stats.fine_cells,
@@ -2785,11 +2781,11 @@ void loop() {
   pollWifiStatusAsync();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
-  if (wanted >= 0) {
+  if (wanted >= 0 && wanted <= 2) {
     requested_renderer = -1;
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
-      vertical_sweep = renderer_mode >= 1 && renderer_mode <= 3;
+      vertical_sweep = renderer_mode != 0;
      
       lcd_interlace_phase = 0;
       frame_clock_valid = false;
