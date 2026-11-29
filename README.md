@@ -1,3 +1,11 @@
+## V59k — Regional zoom and rectangular selection
+
+- Right-button drag always selects; left click selects one chunk, left drag follows the selected mode, middle drag pans. Context menu suppressed over map.
+- Rectangular selection clamps to 16×16 chunks from the drag origin; both inspectors cover the entire selection (up to 128×32×128 voxels).
+- Main map zoom range 0.125–100 CSS pixels per chunk. Below 12 pixels per chunk, a cached, sampled generator-field raster (up to 256×256 samples) replaces voxel rendering. Terrain becomes climate/water classification, elevation and river views sample their underlying fields, noise samples the selected field; detailed cave/compression modes fall back to climate/water with an explicit notice. Exact histogram unavailable at atlas scale. Hover does not generate chunks at atlas scale; locked selection remains detailed.
+- Native firmware and WASM unchanged. Large selections and detailed terrain generation can still be slow; visual browser performance not measured.
+- `node map_ui_test.js` verifies right-drag cap, full-size slices, zoom LOD and no new chunk generation when hovering in atlas mode using real WASM and a simulated DOM.
+
 # Minespclone V59j — Map interaction and raster cache
 
 Browser-only update. Firmware, WASM, generator version 7, storage and codec are unchanged from V59i.
