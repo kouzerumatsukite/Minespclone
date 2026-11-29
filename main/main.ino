@@ -74,10 +74,14 @@ static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
 static constexpr int PLANE_WIDTH = 32;
 static unsigned plane_cache_entries=0;
-static volatile bool requested_cache_cycle=false;
+static unsigned voxel_cache_entries=0;
+static uint32_t voxel_cache_hits=0, voxel_cache_misses=0;
+static uint32_t bench_voxel_hits=0, bench_voxel_misses=0;
+static bool validCacheSize(unsigned n) { return n==0 || n==1 || n==4 || n==8 || n==16 || n==32; }
+static volatile bool requested_cache_cycle=false, requested_voxel_cycle=false;
 static uint32_t plane_cache_hits=0, plane_cache_misses=0;
 static uint32_t bench_cache_hits=0, bench_cache_misses=0;
-struct BenchRequest { unsigned id, mode, cache, ms; };
+struct BenchRequest { unsigned id, mode, cache, voxel, ms; };
 static BenchRequest bench_request;
 static volatile bool bench_requested=false, bench_cancel=false;
 static bool bench_active=false, bench_hold=false, bench_render_failed=false;
@@ -229,8 +233,8 @@ let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const presets=[];
-function addPreset(name,mode,cache=0,checked=true) {
-  const i=presets.length; presets.push({name, args:[mode,cache]});
+function addPreset(name,mode,cache=0,checked=true,voxel=0) {
+  const i=presets.length; presets.push({name, args:[mode,cache,voxel]});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
@@ -238,6 +242,10 @@ function addPreset(name,mode,cache=0,checked=true) {
 addPreset('HDDA',0);
 addPreset('V-Sweep hierarchy',1);
 for(const n of [1,4,8,16,32]) { addPreset('HDDA cache '+n,0,n,false); addPreset('V-Sweep cache '+n,1,n,false); }
+for(const n of [1,4,8,16,32]) for(const [name,mode] of [['HDDA',0],['V-Sweep',1]]) {
+  addPreset(name+' voxel '+n,mode,0,false,n);
+  addPreset(name+' combined '+n,mode,n,false,n);
+}
 addPreset('Plane 32 hierarchy (cache off)',2);
 for(const n of [1,4,8,16,32]) addPreset('Plane 32 cache '+n,2,n);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
@@ -258,7 +266,7 @@ function runBench(){
   if(!benchQueue.length)return;
   benchMs=Math.round(Math.max(1,Math.min(60,Number(document.getElementById('benchSec').value)||3))*1000);
   remoteKeyMask=0;sendCmd('K:0'); if(document.pointerLockElement)document.exitPointerLock();
-  log.value='Preset | FPS (passes/s) | Render ms/pass | Frames | Elapsed ms | Heap B | Cache hits | Cache misses | Hit %\n';
+  log.value='Preset | FPS (passes/s) | Render ms/pass | Frames | Elapsed ms | Heap B | Primary hits | Primary misses | Primary Hit % | Material hits | Material misses | Material Hit %\n';
   benchRunning=true;nextBench();
 }
 function stopBench(){clearTimeout(benchTimer);benchRunning=false;benchQueue=[];sendCmd('J:stop');benchStatus.textContent='Stopped';}
@@ -307,7 +315,7 @@ function connectWS() {
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
     document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane 32'][Number(p[12])] || '--';
-    document.getElementById('stAdaptive').textContent = (p[13] || '--') + (' / Cache '+(p[22]||'0'));
+    document.getElementById('stAdaptive').textContent = (p[13] || '--') + (' / Primary '+(p[22]||'0')+' / Material '+(p[23]||'0'));
     document.getElementById('stStats').textContent = p[14] === '1'
       ? `chunks ${p[16]}/${p[15]} rejected; cells ${p[17]} skipped / ${p[18]} fine; packets ${p[20]}/${p[19]} rejected; pixels ${p[21]}` : 'OFF';
   };
@@ -331,6 +339,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
   }
   if (e.code === 'KeyC') { e.preventDefault(); sendCmd('C'); return; }
+  if (e.code === 'KeyV') { e.preventDefault(); sendCmd('C:V'); return; }
   if (e.code === 'KeyT') { e.preventDefault(); sendCmd('T'); return; }
   if (e.code === 'KeyM') { sendCmd('A:MENU'); return; }
   if (e.code === 'KeyE') { sendCmd('A:M'); return; }
@@ -1319,6 +1328,8 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
 // vertical summaries and HDDA region sizes have different payloads.
 struct FrameCacheEntry { uint32_t key, value; };
 static FrameCacheEntry frame_cache[32];
+// Packed XYZ tag + material byte; separate from occupancy cache.
+static uint32_t material_cache[32];
 static_assert(MAX_COLS_XZ*CHUNK_W <= 256 && MAX_SUB_Y*8 <= 256,
               "Frame cache coordinate overflow");
 static inline unsigned frameCacheIndex(unsigned x,unsigned y,unsigned z) {
@@ -1326,6 +1337,16 @@ static inline unsigned frameCacheIndex(unsigned x,unsigned y,unsigned z) {
 }
 static inline uint32_t frameCacheKey(unsigned x,unsigned y,unsigned z,unsigned kind) {
   return (kind<<24)|(x<<16)|(z<<8)|y;
+}
+
+static inline uint8_t cachedMaterial(const SubChunk *sc, unsigned x,unsigned y,unsigned z) {
+  if (!voxel_cache_entries) return subchunkGetVoxel(sc,x&7,y&7,z&7);
+  const uint32_t key=(x<<24)|(z<<16)|(y<<8);
+  const unsigned idx=(x*13U+y*7U+z*5U)&(voxel_cache_entries-1U);
+  uint32_t &entry=material_cache[idx];
+  if ((entry&0xffffff00U)==key) { ++voxel_cache_hits; return uint8_t(entry); }
+  const uint8_t material=subchunkGetVoxel(sc,x&7,y&7,z&7);
+  entry=key|material; ++voxel_cache_misses; return material;
 }
 
 template <int WORLD_H_CONST, bool FOG_ENABLED>
@@ -1427,7 +1448,7 @@ static uint16_t IRAM_ATTR traceRaySpecialized(
       }
 
       const SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
-      const uint8_t block = subchunkGetVoxel(sc, vx & 7, ly, vz & 7);
+      const uint8_t block = out_hit ? subchunkGetVoxel(sc,vx&7,ly,vz&7) : cachedMaterial(sc,vx,vy,vz);
 
       if (block != BLOCK_AIR) {
         if (out_hit) {
@@ -1826,7 +1847,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
               v = oz + (int32_t)(((int64_t)dz*t)>>16);
             }
             const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
-            const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
+            const uint8_t block = cachedMaterial(sc,vx,vy,vz);
             dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog);
             pending[word] &= ~(1U<<bit);
             --remaining;
@@ -2189,9 +2210,11 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r;
-        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.cache,&r.ms)==4 && r.mode<=2 && (r.cache==0 || r.cache==1 || r.cache==4 || r.cache==8 || r.cache==16 || r.cache==32) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u,%u",&r.id,&r.mode,&r.cache,&r.voxel,&r.ms)==5 && r.mode<=2 && validCacheSize(r.cache) && validCacheSize(r.voxel) && (r.mode!=2 || r.voxel==0) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
+      } else if (strcmp(msg,"C:V")==0) {
+        requested_voxel_cycle=true;
       } else if (msg[0] == 'C' && msg[1] == '\0') {
         requested_cache_cycle=true;
       } else if (msg[0] == 'T' && msg[1] == '\0') {
@@ -2943,6 +2966,8 @@ static void renderLcdWorld(float fps) {
 static void renderFrame(float fps) {
   sweep_stats = {};
   plane_cache_hits=plane_cache_misses=0;
+  voxel_cache_hits=voxel_cache_misses=0;
+  if(voxel_cache_entries && renderer_mode!=2) memset(material_cache,0xff,sizeof(material_cache));
   if (plane_cache_entries && renderer_mode!=2) memset(frame_cache,0xff,sizeof(frame_cache));
   if (cfg.play_mode == 1) renderServerStatsDisplay(fps);
   else renderLcdWorld(fps);
@@ -2982,7 +3007,7 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.packet_tests, (unsigned long)sweep_stats.packet_rejects,
            (unsigned long)sweep_stats.pixel_tests);
   const size_t end=strlen(buf);
-  snprintf(buf+end,sizeof(buf)-end,"|%u",plane_cache_entries);
+  snprintf(buf+end,sizeof(buf)-end,"|%u|%u",plane_cache_entries,renderer_mode==2?0:voxel_cache_entries);
   ws_server.textAll(buf);
 }
 
@@ -3044,6 +3069,11 @@ void loop() {
     plane_cache_entries=plane_cache_entries==0?1:plane_cache_entries==1?4:plane_cache_entries==32?0:plane_cache_entries*2;
     frame_clock_valid=false; smooth_frame_us=0;
   }
+  if(requested_voxel_cycle) {
+    requested_voxel_cycle=false;
+    if(renderer_mode!=2) voxel_cache_entries=voxel_cache_entries==0?1:voxel_cache_entries==1?4:voxel_cache_entries==32?0:voxel_cache_entries*2;
+    frame_clock_valid=false; smooth_frame_us=0;
+  }
   if (requested_stats_toggle) {
     requested_stats_toggle = false;
     sweep_diagnostics = !sweep_diagnostics;
@@ -3057,8 +3087,9 @@ void loop() {
     if(!ok) {
       char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
-      renderer_mode=r.mode; vertical_sweep=r.mode==1; plane_cache_entries=r.cache;
+      renderer_mode=r.mode; vertical_sweep=r.mode==1; plane_cache_entries=r.cache; voxel_cache_entries=r.voxel;
       bench_cache_hits=bench_cache_misses=0;
+      bench_voxel_hits=bench_voxel_misses=0;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
@@ -3121,13 +3152,16 @@ void loop() {
     else {
       ++bench_frames; bench_render_us+=render_elapsed;
       bench_cache_hits+=plane_cache_hits; bench_cache_misses+=plane_cache_misses;
+      bench_voxel_hits+=voxel_cache_hits; bench_voxel_misses+=voxel_cache_misses;
       const uint32_t elapsed=micros()-bench_begin;
       if(elapsed>=bench_duration*1000UL) {
-        char b[192]; snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u|%lu|%lu|%.2f",bench_id,
+        char b[256]; snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u|%lu|%lu|%.2f|%lu|%lu|%.2f",bench_id,
           bench_frames*1000000.0/elapsed,bench_render_us/(1000.0*bench_frames),
           (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap(),
           (unsigned long)bench_cache_hits,(unsigned long)bench_cache_misses,
-          (bench_cache_hits||bench_cache_misses)?100.0*bench_cache_hits/(bench_cache_hits+bench_cache_misses):0.0);
+          (bench_cache_hits||bench_cache_misses)?100.0*bench_cache_hits/(bench_cache_hits+bench_cache_misses):0.0,
+          (unsigned long)bench_voxel_hits,(unsigned long)bench_voxel_misses,
+          (bench_voxel_hits||bench_voxel_misses)?100.0*bench_voxel_hits/(bench_voxel_hits+bench_voxel_misses):0.0);
         bench_active=false; bench_hold_since=millis(); ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
         ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
         ws_server.textAll(b);
