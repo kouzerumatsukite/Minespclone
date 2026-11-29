@@ -1,3 +1,14 @@
+# Minespclone V59j — Map interaction and raster cache
+
+Browser-only update. Firmware, WASM, generator version 7, storage and codec are unchanged from V59i.
+
+- Preview canvases above all inspector controls; sticky preview area on desktop, normal flow on mobile.
+- Scroll mode: left drag pans. Select mode: left drag selects an inclusive rectangle. Middle drag pans in either mode. Left click selects a single chunk (click the same locked chunk to unlock). Clear selection resets the lock.
+- The entire selected rectangle is outlined. For bounded CPU work, both preview canvases show at most the first 4×4 horizontal chunks (up to 32×32×32 voxels); inspector text explicitly reports truncation. Compression/material statistics are for the anchor chunk, not aggregate selection. The visible map histogram still covers the viewport.
+- Map raster is composed at one pixel per voxel and reused with a single scaled drawImage call per ordinary interaction frame. Panning/zooming temporarily reuses the old raster and may expose blank edges; a settled viewport rebuilds the image and histogram. Newly explored areas and changed display fields can still be expensive. Raw chunk cache increased to 32768, surface cache to 8192 (browser RAM only).
+- Hover does not rebuild the raster or histogram; heavy inspector work is keyed by selected chunk/area and layer.
+- Tests: node --check map.js; node map_ui_test.js (mock DOM/canvas with real WASM; interaction and redraw accounting, not visual validation); node test.js (renderer/storage regression). Real browser layout, mouse interaction, and measured frame rate not verified.
+
 # Minespclone V59i — Geography and volumetric inspection
 
 Generator version 7. See the retained V59h notes below for earlier behavior.
