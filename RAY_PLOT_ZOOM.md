@@ -1,0 +1,3 @@
+# Ray plot zoom and scrolling
+Extract over the current simulator. Includes the previous UI and gamma changes.
+The plot uses a fixed user-selectable scale (2–16 CSS px/voxel, default 6), rather than shrinking to fit long traces. Canvas grows to cover the projected ray ends and hierarchy regions; the scroll viewport is taller and the camera starts 32 px from the left, vertically centered. The Camera button returns to this position. Scrolling can move the camera offscreen. Mobile still stacks the statistics below the plot. No WASM changes. Actual WASM mock DOM tests pass; browser layout and touch scrolling not verified.

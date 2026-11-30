@@ -33,6 +33,14 @@ const storage=SceneCodec.memoryStorage(),wasm=fs.readFileSync('engine.wasm');
  // Selected-ray sidebar uses actual WASM trace data and clears on deselection.
  vm.runInContext("$('showPlot').checked=true; $('rayAxis').value='Y'; rayInspector.restoreSelection({axis:'Y',index:54,chosen:73,rayLocked:true}); refreshLive()",sandbox);
  const ray=vm.runInContext('lab.traceRay(73,54)',sandbox);
+ els.rayScroll.clientWidth=320;els.rayScroll.clientHeight=300;
+ els.rayZoom.value='16';els.rayZoom.oninput();
+ assert.equal(els.rayZoomValue.textContent,'16 px/voxel');
+ assert(els.rayPlot.width>320);assert(els.rayPlot.height>=300);
+ assert.equal(els.rayScroll.scrollLeft,0);
+ assert.equal(els.rayScroll.scrollTop,(els.rayPlot.height-300)/2);
+ els.rayScroll.scrollLeft=100;els.rayHome.onclick();assert.equal(els.rayScroll.scrollLeft,0);
+ els.rayZoom.value='6';els.rayZoom.oninput();
  assert.equal(els.rayPixelInfo.textContent,'Pixel (73, 54)');
  assert.equal(els.rayLockState.textContent,'Locked');
  assert.equal(+els.rayStatSteps.textContent,ray.steps);
