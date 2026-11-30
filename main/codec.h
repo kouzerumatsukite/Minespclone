@@ -35,3 +35,15 @@ static bool decode(const uint8_t* in,unsigned n,uint8_t* raw,unsigned* counts=nu
  }return p==512;
 }
 }
+
+// R55 record wire format. No file or platform dependencies.
+// Keep the existing regionstore names for source compatibility.
+namespace regionstore {
+static uint32_t checksum(unsigned k,const uint8_t* p,unsigned n){uint32_t h=(2166136261u^k)*16777619u;h=(h^n)*16777619u;for(unsigned i=0;i<n;++i)h=(h^p[i])*16777619u;return h;}
+static uint32_t read32(const uint8_t*p){return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24;}
+static void put32(uint8_t*p,uint32_t v){for(unsigned i=0;i<4;++i)p[i]=v>>(8*i);}
+struct Record {uint8_t h[10],buf[260];unsigned n;};
+static inline void readRecordLength(Record& r){r.n=unsigned(r.h[4])|(unsigned(r.h[5])<<8);}
+static inline bool validRecordHeader(const Record& r){return r.h[0]=='M'&&r.h[1]=='R'&&r.h[2]<64&&r.h[3]==1&&r.n<=260;}
+static inline void encodeRecord(Record& r,unsigned k,const uint8_t* raw){r.n=raw?voxelcodec::encode(raw,r.buf):0;r.h[0]='M';r.h[1]='R';r.h[2]=k;r.h[3]=1;r.h[4]=r.n;r.h[5]=r.n>>8;put32(r.h+6,checksum(k,r.buf,r.n));}
+}

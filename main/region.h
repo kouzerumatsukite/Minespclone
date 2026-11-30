@@ -1,15 +1,12 @@
 #pragma once
+#include "codec.h"
 // Indexed immutable snapshots and append-only gameplay overlays.
 namespace regionstore {
 static unsigned key(int32_t x,int y,int32_t z){return ((uint32_t(z)&3)*4+(uint32_t(x)&3))*4+y;}
 static int32_t regionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;}
 static void path(char* p,size_t n,unsigned world,int32_t x,int32_t z){snprintf(p,n,"/w%u/r_%ld_%ld.r55",world,(long)regionCoord(x),(long)regionCoord(z));}
-static uint32_t checksum(unsigned k,const uint8_t* p,unsigned n){uint32_t h=(2166136261u^k)*16777619u;h=(h^n)*16777619u;for(unsigned i=0;i<n;++i)h=(h^p[i])*16777619u;return h;}
-static uint32_t read32(const uint8_t*p){return uint32_t(p[0])|uint32_t(p[1])<<8|uint32_t(p[2])<<16|uint32_t(p[3])<<24;}
-static void put32(uint8_t*p,uint32_t v){for(unsigned i=0;i<4;++i)p[i]=v>>(8*i);}
 static void variant(char* out,const char* p,const char* suffix){size_t i=0;while(p[i]&&p[i]!='.') {out[i]=p[i];++i;}while(*suffix)out[i++]=*suffix++;out[i]=0;}
-struct Record {uint8_t h[10],buf[260];unsigned n;};
-static bool readRecord(PlatformFile& f,Record& r){if(f.read(r.h,10)!=10)return false;r.n=unsigned(r.h[4])|(unsigned(r.h[5])<<8);return r.h[0]=='M'&&r.h[1]=='R'&&r.h[2]<64&&r.h[3]==1&&r.n<=260&&f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n)==read32(r.h+6);}
+static bool readRecord(PlatformFile& f,Record& r){if(f.read(r.h,10)!=10)return false;readRecordLength(r);return validRecordHeader(r)&&f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n)==read32(r.h+6);}
 static bool decode(const Record& r,uint8_t* raw){if(!r.n){memset(raw,0,256);return true;}return voxelcodec::decode(r.buf,r.n,raw);}
 // One bounded LRU shared by positive and negative dirty-file lookups.
 #ifndef REGION_CACHE_ENTRIES
@@ -67,8 +64,8 @@ static CacheEntry* indexDirty(const char* p){
  while(pos<end){
   size_t remaining=end-pos;bool shortTail=remaining<10,ok=false;
   if(!shortTail&&f.read(r.h,10)==10){
-   r.n=unsigned(r.h[4])|(unsigned(r.h[5])<<8);
-   bool header=r.h[0]=='M'&&r.h[1]=='R'&&r.h[2]<64&&r.h[3]==1&&r.n<=260;
+   readRecordLength(r);
+   bool header=validRecordHeader(r);
    if(header){shortTail=remaining-10<r.n;if(!shortTail)ok=f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n)==read32(r.h+6);}
   }
   if(!ok){e->clean=false;e->torn=shortTail;break;}
@@ -95,7 +92,7 @@ static int scan(const char*p,unsigned k,uint8_t*raw){uint32_t t=platformMicros()
 static bool compact(const char* p);
 static bool append(const char* p,unsigned k,const uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
  CacheEntry* e=indexDirty(d);if(!e||!e->valid||!e->clean)return false;uint32_t pos=e->end;
- r.n=raw?voxelcodec::encode(raw,r.buf):0;r.h[0]='M';r.h[1]='R';r.h[2]=k;r.h[3]=1;r.h[4]=r.n;r.h[5]=r.n>>8;put32(r.h+6,checksum(k,r.buf,r.n));
+ encodeRecord(r,k,raw);
  if(pos>0xfffffffeU-10-r.n)return false;
  PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;return false;}if(f.size()!=pos){f.close();e->valid=false;return false;}
  bool ok=f.write(r.h,10)==10&&(!r.n||f.write(r.buf,r.n)==r.n);ok=platformFinishWrite(f)&&ok;

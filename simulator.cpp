@@ -285,6 +285,7 @@ extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256
 static uint32_t diagnosticPixels[128*112];
 static uint16_t metricPixels[128*112];
 static uint16_t visitRGBCounts[128*112][4];
+extern "C" uint16_t* labVisitRGBCounts(){return &visitRGBCounts[0][0];}
 // RGBA bytes in WASM little-endian memory, alpha always opaque.
 static uint32_t rgba(int r,int g,int b){return 0xff000000u | unsigned(r) | (unsigned(g)<<8) | (unsigned(b)<<16);}
 static unsigned red8(uint32_t p){return p&255;}

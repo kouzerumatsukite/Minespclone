@@ -634,6 +634,8 @@
   .metric-row input[type=range]::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:13px; height:13px; margin-top:-4.5px; border:1px solid var(--accent-hover); border-radius:50%; background:var(--accent); }
   .metric-row input[type=range]::-moz-range-thumb { width:11px; height:11px; border:1px solid var(--accent-hover); border-radius:50%; background:var(--accent); }
   .metric-row input[type=range]:disabled { opacity:.38; cursor:default; }
+  #metricGradient:disabled {opacity:1;cursor:default;}
+  .metric-palette button:disabled[aria-pressed=true] {opacity:1;}
   #metricLegend :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
   #metricPanel { display:grid; gap:6px; padding-top:8px; border-top:1px solid var(--border); }
   .metric-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
@@ -1743,6 +1745,34 @@ function recolorMetric(result, frame) {
   return histogram;
 }
 
+// RGB visits retain their four-channel mapping. Range and gamma operate on
+// each raw count before the fine-level gray contribution is mixed in.
+function recolorVisitRGB(result, values) {
+  let lo=65535, hi=0, sum=0;
+  for(const v of values){lo=Math.min(lo,v);hi=Math.max(hi,v);sum+=v;}
+  const cap=$('metricAuto').checked?Math.max(1,hi):+$('metricMax').value;
+  const gamma=Math.max(.2,Math.min(5,+$('metricGamma').value||1));
+  updateMetricLUT(cap,gamma);
+  $('metricScale').textContent=cap;
+  $('metricGammaValue').textContent=gamma.toFixed(1);
+  $('metricMax').style.setProperty('--metric-fill',`${100*(+$('metricMax').value-1)/254}%`);
+  $('metricGamma').style.setProperty('--metric-fill',`${100*(gamma-.2)/4.8}%`);
+  const stops=Array.from({length:33},(_,i)=>{const g=Math.round(255*Math.pow(i/32,1/gamma));return `rgb(${g},${g},${g}) ${i*100/32}%`;});
+  $('metricGradient').style.background=`linear-gradient(to right,${stops.join(',')})`;
+  const histogram=new Uint32Array(32);
+  for(const v of values)histogram[Math.min(31,Math.floor(v*31/cap))]++;
+  for(let i=0;i<result.pixels.length;i++){
+    const x=i%128,y=i>>7;
+    if($('crosshair').checked&&((x===64&&Math.abs(y-56)<=3)||(y===56&&Math.abs(x-64)<=3)))continue;
+    const j=i*4;
+    const mix=k=>gamma===1?Math.floor(255*(Math.min(cap,values[j])+2*Math.min(cap,values[j+k]))/(3*cap)):Math.floor(255*(metricLUT[values[j]]+2*metricLUT[values[j+k]])/3);
+    result.pixels[i]=(0xff000000|mix(1)|mix(2)<<8|mix(3)<<16)>>>0;
+  }
+  $('metricMin').textContent=lo; $('metricMean').textContent=(sum/values.length).toFixed(2); $('metricPeak').textContent=hi;
+  $('visitRGBScale').textContent=`Shared scale: 0–${cap} visits per level · Statistics pool all four counters. Not CPU cycles.`;
+  return histogram;
+}
+
 function refreshLive() {
   if (!lab || !rayInspector) return;
   const [m, w] = $('mode').value.split(',').map(Number);
@@ -1755,19 +1785,25 @@ function refreshLive() {
   $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m===2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
   if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,rgba:true,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   $('viewportTitle').textContent=`Viewport (128 × 112 ${output?'RGB888':'RGB565'})`;
-  $('metricPanel').hidden=output<8||output===25||output===26;
+  $('metricPanel').hidden=output<8||output===25;
+  const rgbVisits=output===26;
+  for(const id of ['metricGray','metricHeat','metricGradient']) $(id).disabled=rgbVisits;
+  $('metricGray').setAttribute('aria-pressed',String(rgbVisits||!metricHeatmap));
+  $('metricHeat').setAttribute('aria-pressed',String(!rgbVisits&&metricHeatmap));
   $('metricLegend').hidden=$('metricPanel').hidden;
   $('visitRGBLegend').hidden=output!==26;
-  if(output===26){const cap=lab.metricFrame().summary[3];$('visitRGBScale').textContent=`Shared frame scale: 0–${cap} visits per level. ${m===1?'Gray = individual ray interval tests; colors = shared XZ mask probes credited to unresolved rays.':'Actual per-ray hierarchy visits.'} Not CPU cycles.`;}
-  if (output >= 8 && output <= 24) {
-  const d = lab.metricFrame();
-  const [lo, hi, sum] = d.summary;
-
-  const histogram = recolorMetric(lastResult, d);
-
-  $('metricMin').textContent = lo;
-  $('metricMean').textContent = (sum / 14336).toFixed(2);
-  $('metricPeak').textContent = hi;
+  if ((output >= 8 && output <= 24)||rgbVisits) {
+  let histogram;
+  if(rgbVisits){
+    histogram=recolorVisitRGB(lastResult,lab.visitRGBFrame());
+    $('metricDescription').textContent=(m===1?'Gray = individual intervals; RGB = shared XZ probes. ':'Gray = fine visits; RGB = hierarchy visits. ')+'Histogram and statistics pool all four channels. Gamma applies before mixing.';
+  }else{
+    const d=lab.metricFrame(), [lo,hi,sum]=d.summary;
+    histogram=recolorMetric(lastResult,d);
+    $('metricMin').textContent=lo;
+    $('metricMean').textContent=(sum/14336).toFixed(2);
+    $('metricPeak').textContent=hi;
+  }
 
   const c = $('metricHist').getContext('2d');
   const mx = Math.max(1, ...histogram);
