@@ -356,6 +356,8 @@
     align-items: center;
     gap: 6px 10px;
   }
+  .renderer-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;}
+  #selectMode[hidden] {display:none!important;}
   .card-header h2 {
     margin: 0;
     font-size: 15px;
@@ -706,16 +708,6 @@
         <span id="pauseText">Pause game</span>
       </button>
       <label class="check"><input type="checkbox" id="showPlot" checked> Show ray slice plot</label>
-      <button id="selectMode" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="8"></circle>
-          <line x1="12" y1="2" x2="12" y2="6"></line>
-          <line x1="12" y1="18" x2="12" y2="22"></line>
-          <line x1="2" y1="12" x2="6" y2="12"></line>
-          <line x1="18" y1="12" x2="22" y2="12"></line>
-        </svg>
-        <span>Click to select ray plot</span>
-      </button>
     </div>
 
     <p id="playHint">WASD · mouse look · Space jump · Shift sprint · left click mine / right click place while locked · Esc releases mouse.</p>
@@ -731,6 +723,7 @@
     <div class="panel viewport-card">
       <div class="card-header">
         <h2 id="viewportTitle">Viewport (128 × 112 RGB565)</h2>
+        <div class="renderer-controls">
         <label class="field"><span class="lbl">Renderer</span>
           <select id="mode">
             <option value="0,4">HDDA</option>
@@ -741,6 +734,17 @@
             <option value="2,32">Plane 32</option>
           </select>
         </label>
+      <button id="selectMode" type="button" aria-pressed="false" title="Click to select ray plot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"></circle>
+          <line x1="12" y1="2" x2="12" y2="6"></line>
+          <line x1="12" y1="18" x2="12" y2="22"></line>
+          <line x1="2" y1="12" x2="6" y2="12"></line>
+          <line x1="18" y1="12" x2="22" y2="12"></line>
+        </svg>
+        <span>Select ray</span>
+      </button>
+        </div>
         <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
 <div id="visitRGBLegend" hidden style="font-size:12px;color:var(--muted)"><span style="color:#aaa">Gray: 1³ (⅓)</span> · <span style="color:#ff6666">R: 2³</span> · <span style="color:#70d780">G: 4³</span> · <span style="color:#88aaff">B: 8³</span> (⅔ each)<div id="visitRGBScale"></div></div>
@@ -1242,6 +1246,12 @@ function createRayInspector(lab) {
     if (dragging !== e.pointerId) return;
     pending = null;
     selectPixel(e, true);
+    // Commit the final viewport selection on release, including touch/drag.
+    if (chosen >= 0 && rays[chosen]) {
+      rayLocked = true;
+      $('unlockRay').disabled = false;
+      draw();
+    }
     dragging = null;
     if (screen.hasPointerCapture(e.pointerId)) screen.releasePointerCapture(e.pointerId);
   };
@@ -1503,6 +1513,7 @@ function syncControls() {
     ? '<circle cx="12" cy="12" r="9"></circle><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"></polygon>'
     : '<circle cx="12" cy="12" r="9"></circle><line x1="10" y1="9" x2="10" y2="15"></line><line x1="14" y1="9" x2="14" y2="15"></line>';
   $('playMode').setAttribute('aria-pressed', String(!selecting));
+  $('selectMode').hidden = !$('showPlot').checked;
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
