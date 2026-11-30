@@ -232,7 +232,7 @@ static DiagnosticCube diagnosticCache[8192];
 static int representative(int x,int y,int z,int s){
  x=x&~(s-1);y=y&~(s-1);z=z&~(s-1);
  if(x<0||y<0||z<0||x>=active_world_w||y>=active_world_h||z>=active_world_d)return 0;
- int key=1+x+(z<<8)+(y<<16);auto &c=diagnosticCache[(uint32_t(key)*2654435761u)>>19];if(c.key==key)return c.block;
+ int key=1+x+(z<<8)+(y<<16)+(s<<22);auto &c=diagnosticCache[(uint32_t(key)*2654435761u)>>19];if(c.key==key)return c.block;
  int b=0;for(int j=s-1;j>=0&&!b;--j)for(int k=0;k<s&&!b;++k)for(int i=0;i<s&&!b;++i)b=worldGetVoxel(x+i,y+j,z+k);
  c.key=key;c.block=b;return b;
 }
@@ -241,6 +241,22 @@ static int entryAxis(const LabRayEvent &e,int s){
  const int coords[3]={e.x,e.y,e.z};float best=-1e30f;int axis=0;
  for(int k=0;k<3;++k){int d=rayInfo[3+k];if(!d)continue;int lo=coords[k]&~(s-1);float boundary=lo+(d<0?s:0);float t=(boundary-rayInfo[k]/1048576.f)/(d/65536.f);if(t>best){best=t;axis=k;}}
  return axis;
+}
+// Same first occupied cube semantics as the individual occupancy previews.
+static uint16_t occupancyColor(int s,uint16_t background){
+ for(int i=0;i<rayCount;++i){const auto &e=rayEvents[i];const auto &o=rayEvents[0];
+  if(s>1&&(e.x&~(s-1))==(o.x&~(s-1))&&(e.y&~(s-1))==(o.y&~(s-1))&&(e.z&~(s-1))==(o.z&~(s-1)))continue;
+  if(e.kind==3||(e.kind==1&&e.value<s)){int b=s==1?e.value:representative(e.x,e.y,e.z,s);if(b)return diagnosticShade(b,s==1?rayHitAxis:entryAxis(e,s),rayInfo[4],e.t,true);}
+ }
+ return background;
+}
+static unsigned red8(uint16_t p){unsigned v=p>>11;return (v<<3)|(v>>2);}
+static unsigned green8(uint16_t p){unsigned v=(p>>5)&63;return (v<<2)|(v>>4);}
+static unsigned blue8(uint16_t p){unsigned v=p&31;return (v<<3)|(v>>2);}
+static uint16_t hierarchyRGB(uint16_t background){
+ const uint16_t p1=occupancyColor(1,background),p2=occupancyColor(2,background),p4=occupancyColor(4,background),p8=occupancyColor(8,background);
+ const unsigned gray=(red8(p1)+green8(p1)+blue8(p1))/3;
+ return rgb565((gray+2*red8(p2))/3,(gray+2*green8(p4))/3,(gray+2*blue8(p8))/3);
 }
 extern "C" uint16_t* labDiagnostic(int mode){
  const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;memset(diagnosticCache,0,sizeof(diagnosticCache));
@@ -253,7 +269,8 @@ extern "C" uint16_t* labDiagnostic(int mode){
     else if(mode==7)color=diagnosticFlatTexture(rayTexturePal,e.t,rayInfo[4]);
     else {float dx=rayInfo[3]/65536.f,dy=rayInfo[4]/65536.f,dz=rayInfo[5]/65536.f;float d=e.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);color=heatColor(d/cfg.max_ray_steps);}
    }else if(mode==1)color=rgb565(12,20,28);
-  }else if(mode>=3&&mode<=6){const int s=1<<(mode-3);for(int i=0;i<rayCount;++i){const auto &e=rayEvents[i];const auto &o=rayEvents[0];if(s>1&&(e.x&~(s-1))==(o.x&~(s-1))&&(e.y&~(s-1))==(o.y&~(s-1))&&(e.z&~(s-1))==(o.z&~(s-1)))continue;if(e.kind==3||(e.kind==1&&e.value<s)){int b=s==1?e.value:representative(e.x,e.y,e.z,s);if(b){color=diagnosticShade(b,s==1?rayHitAxis:entryAxis(e,s),rayInfo[4],e.t,true);break;}}}}
+  }else if(mode>=3&&mode<=6)color=occupancyColor(1<<(mode-3),color);
+  else if(mode==25)color=hierarchyRGB(color);
   if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffff;
   diagnosticPixels[y*SCREEN_W+x]=color;
  }
