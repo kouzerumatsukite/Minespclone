@@ -357,7 +357,15 @@
     gap: 6px 10px;
   }
   .renderer-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;}
-  #selectMode[hidden] {display:none!important;}
+  .interaction-modes {display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:7px;background:var(--bg);max-width:100%;}
+  .interaction-modes[hidden] {display:none!important;}
+  .interaction-modes button {height:28px;padding:0 8px;gap:5px;border:1px solid transparent;background:transparent;color:var(--muted);box-shadow:none;font-size:12px;}
+  .interaction-modes button[aria-pressed="true"] {background:var(--accent-bg);color:var(--accent);border-color:transparent;box-shadow:none;}
+  .interaction-modes button svg {width:14px;height:14px;}
+  .interaction-modes button:focus-visible {outline:2px solid var(--accent);outline-offset:1px;}
+  .viewport-card #renderStats {flex-basis:100%;text-align:right;}
+  .viewport-card .card-header select {min-width:0;max-width:100%;}
+  .viewport-card .card-header label.field {min-width:0;max-width:100%;}
   .card-header h2 {
     margin: 0;
     font-size: 15px;
@@ -410,7 +418,7 @@
     height: auto;
     cursor: crosshair;
   }
-  .ray-workspace {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;}
+  .ray-workspace {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;container:ray-workspace / inline-size;}
   .ray-canvas-wrap {flex:1 1 440px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;}
   .ray-scroll {overflow:hidden;height:clamp(440px,65vh,720px);border:1px solid var(--border-hi);border-radius:6px;background:#0d141c;overscroll-behavior:contain;}
   .ray-zoom {display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:12px;}
@@ -432,7 +440,46 @@
   .ray-hit {display:flex;justify-content:space-between;gap:8px;font-size:12px;flex-wrap:wrap;}
   .ray-hit span:first-child {color:var(--muted);}
   .ray-hit span:last-child {font-variant-numeric:tabular-nums;}
-  @media(max-width:700px){.ray-canvas-wrap,#rayDetails{flex-basis:100%;}.ray-scroll{height:clamp(320px,55vh,520px);}.ray-stats{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));}}
+  @media(max-width:700px){.ray-canvas-wrap,#rayDetails{flex-basis:100%;}.ray-scroll{height:clamp(320px,55vh,520px);}}
+  .ray-table-heading {display:none;}
+  /* 440px plot + 260px details + 12px gap: match the actual flex wrap. */
+  @container ray-workspace (width < 712px) {
+    .ray-canvas-wrap, #rayDetails {flex-basis:100%;}
+    #rayDetails {grid-template-columns:minmax(0,1fr);gap:8px;}
+    #rayDetails > .ray-head, #rayDetails > .ray-meta,
+    #rayDetails > .legend {grid-column:1/-1;}
+    #rayDetails > #raySliceInfo, #rayDetails > #rayPixelInfo {margin:0;}
+    #rayDetails .ray-table-heading {display:block;font-size:12px;color:var(--accent);font-weight:600;margin-bottom:3px;}
+    #rayDetails .ray-stats, #rayDetails .ray-section {
+      grid-template-columns:minmax(0,1fr);align-content:start;gap:0;
+      border:1px solid var(--border);border-radius:6px;padding:8px 10px;
+    }
+    #rayDetails .ray-stat, #rayDetails .ray-hit {
+      display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content);align-items:center;
+      gap:8px;min-height:24px;padding:3px 0;border-bottom:1px solid var(--border);
+    }
+    #rayDetails .ray-stat:last-child, #rayDetails .ray-hit:last-child {border-bottom:none;}
+    #rayDetails .ray-stat span:first-child, #rayDetails .ray-hit span:first-child {font-size:12px;}
+    #rayDetails .ray-stat span:last-child, #rayDetails .ray-hit span:last-child {
+      font-size:13px;font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0;
+    }
+    #rayDetails .ray-visit {min-height:24px;}
+    #rayDetails .ray-section > .ray-meta {color:var(--accent);font-weight:600;margin-bottom:3px;}
+  }
+  @container ray-workspace (450px <= width < 712px) {
+    #rayDetails {grid-template-columns:repeat(2,minmax(0,1fr));}
+    #rayDetails > #raySliceInfo {grid-column:1;}
+    #rayDetails > #rayPixelInfo {grid-column:2;text-align:right;}
+    #rayDetails > .ray-result-table {grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;}
+    #rayDetails > .ray-result-table > .ray-table-heading {grid-column:1/-1;}
+    #rayDetails > .ray-result-table > .ray-hit:nth-last-child(2) {border-bottom:none;}
+  }
+  @container ray-workspace (650px <= width < 712px) {
+    #rayDetails {grid-template-columns:repeat(3,minmax(0,1fr));}
+    #rayDetails > #rayPixelInfo {grid-column:2/-1;}
+    #rayDetails > .ray-result-table {grid-column:auto;grid-template-columns:minmax(0,1fr);}
+    #rayDetails > .ray-result-table > .ray-hit:nth-last-child(2) {border-bottom:1px solid var(--border);}
+  }
   .legend {
     color: var(--muted);
     font-size: 12px;
@@ -616,6 +663,11 @@
   .axis-group select {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
   @media(max-width:400px){.ray-tool-group.axis-group {flex:1 1 100%;}}
 
+  /* Scene and world setup share a row whenever space permits. */
+  .setup-workspace { display:flex; flex-wrap:wrap; gap:16px; align-items:stretch; }
+  .setup-workspace > .panel { flex:1 1 540px; min-width:0; }
+  .setup-workspace > .panel:first-child { flex-basis:620px; }
+  .setup-workspace .control-group { min-width:0; }
 </style>
 </head>
 <body>
@@ -629,6 +681,7 @@
     <a class="nav-link" href="map.html">Open world map laboratory →</a>
   </header>
 
+  <div class="setup-workspace">
   <section class="panel" aria-labelledby="sceneHeading">
     <h2 class="section-heading" id="sceneHeading">Scene management</h2>
     <div class="toolbar-groups">
@@ -685,6 +738,8 @@
     </div>
   </section>
 
+  </div>
+
   <div class="status-strip">
     <p id="status" role="status">Loading WASM…</p>
     <p id="liveStatus">Live</p>
@@ -692,13 +747,6 @@
 
   <section id="playControls" class="panel" aria-label="Playground Interaction">
     <div class="play-btn-row">
-      <button id="playMode" aria-pressed="true">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="6" y="3" width="12" height="18" rx="6"></rect>
-          <line x1="12" y1="7" x2="12" y2="11"></line>
-        </svg>
-        <span>Play</span>
-      </button>
       <button id="pause">
         <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9"></circle>
@@ -734,6 +782,16 @@
             <option value="2,32">Plane 32</option>
           </select>
         </label>
+        </div>
+        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
+        <div id="interactionModes" class="interaction-modes" role="group" aria-label="Viewport interaction">
+      <button id="playMode" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="6" y="3" width="12" height="18" rx="6"></rect>
+          <line x1="12" y1="7" x2="12" y2="11"></line>
+        </svg>
+        <span>Play</span>
+      </button>
       <button id="selectMode" type="button" aria-pressed="false" title="Click to select ray plot">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="8"></circle>
@@ -745,7 +803,7 @@
         <span>Select ray</span>
       </button>
         </div>
-        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+        <span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
 <div id="visitRGBLegend" hidden style="font-size:12px;color:var(--muted)"><span style="color:#aaa">Gray: 1³ (⅓)</span> · <span style="color:#ff6666">R: 2³</span> · <span style="color:#70d780">G: 4³</span> · <span style="color:#88aaff">B: 8³</span> (⅔ each)<div id="visitRGBScale"></div></div>
 <div id="metricPanel" hidden>
@@ -809,6 +867,7 @@
           <div id="raySliceInfo" class="ray-meta">—</div>
           <div id="rayPixelInfo" class="ray-meta">Hover a ray or a pixel on the selected slice</div>
           <div class="ray-stats">
+            <span class="ray-table-heading">Traversal counters</span>
             <div class="ray-stat"><span>Traversal steps</span><span id="rayStatSteps">—</span></div>
             <div class="ray-stat"><span>Weighted cost</span><span id="rayStatCost">—</span></div>
             <div class="ray-stat"><span>Material reads</span><span id="rayStatReads">—</span></div>
@@ -822,7 +881,8 @@
             <div class="ray-visit" style="color:#368985"><span>4³</span><div class="ray-bar"><span id="rayBar4"></span></div><span id="rayVisit4">—</span></div>
             <div class="ray-visit" style="color:#a98b4e"><span>8³</span><div class="ray-bar"><span id="rayBar8"></span></div><span id="rayVisit8">—</span></div>
           </div>
-          <div class="ray-section">
+          <div class="ray-section ray-result-table">
+            <span class="ray-table-heading">Hit details</span>
             <div class="ray-hit"><span>Result</span><span id="rayHitResult">—</span></div>
             <div class="ray-hit"><span>Hit position</span><span id="rayHitPosition">—</span></div>
             <div class="ray-hit"><span>Material</span><span id="rayHitMaterial">—</span></div>
@@ -1513,7 +1573,7 @@ function syncControls() {
     ? '<circle cx="12" cy="12" r="9"></circle><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"></polygon>'
     : '<circle cx="12" cy="12" r="9"></circle><line x1="10" y1="9" x2="10" y2="15"></line><line x1="14" y1="9" x2="14" y2="15"></line>';
   $('playMode').setAttribute('aria-pressed', String(!selecting));
-  $('selectMode').hidden = !$('showPlot').checked;
+  $('interactionModes').hidden = !$('showPlot').checked;
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
