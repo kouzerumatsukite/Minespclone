@@ -1,0 +1,4 @@
+# Diagnostic inspector polish
+Extract over the original snapshot or gamma patch. Includes the gamma feature and updated mock-DOM test. Only simulator.html and playground_test.js change; no WASM or firmware rebuild needed.
+Scoped teal range styles, aligned labels and values, explicit Auto label, keyboard-accessible palette buttons and clickable gradient, compact gamma reset, separate min/mean/max statistics, responsive spacing. The counter transfer function and histogram scaling are unchanged. Hit distance, preferences and retracing behavior remain as in the gamma patch.
+Verification: node playground_test.js passed using real WASM, including palette selection, statistics, gamma, auto-max and renderer mode checks. Graphical Chromium validation attempted but navigation was blocked by environment policy (ERR_BLOCKED_BY_ADMINISTRATOR). Visual layout not independently verified in a browser.

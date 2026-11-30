@@ -1,0 +1,4 @@
+# Diagnostic gamma controls
+Extract over the supplied snapshot. Changes only simulator.html and playground_test.js.
+Gamma 0.2–5.0 (step 0.1, default/reset 1.0) applies before grayscale or heatmap color mapping. Existing fixed maximum and automatic maximum remain independent. The gradient legend follows the transfer function. Histogram remains in raw counter space with the selected cap; statistics remain raw. A cached 16-bit-domain Float32 lookup table (256 KiB browser memory) avoids per-pixel exponentiation and preserves small values even when the automatic maximum exceeds 255. Crosshair and RGB hierarchy modes are unchanged. No firmware or WASM changes.
+Tests: node playground_test.js (actual WASM, mock DOM, gamma and auto-max assertions), node test_hierarchy.js, node native_diagnostic_test.js. No graphical browser testing. Hit distance mode remains unchanged; controls currently refresh the trace, and gamma preferences are not persisted.

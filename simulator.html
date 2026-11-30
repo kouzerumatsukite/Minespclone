@@ -410,16 +410,23 @@
     border-radius: 6px;
     cursor: crosshair;
   }
-  #rayDetails {
-    margin: 0;
-    padding: 6px 10px;
-    background: #111820;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: 12.5px;
-    color: #d6e4f0;
-  }
+  .ray-workspace {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;}
+  .ray-canvas-wrap {flex:3 1 440px;min-width:0;}
+  #rayDetails {flex:1 1 240px;min-width:0;padding:12px;background:#111820;border:1px solid var(--border);border-radius:6px;display:grid;gap:10px;}
+  .ray-head {display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font-size:13px;font-weight:600;}
+  .ray-meta {font-size:12px;color:var(--muted);}
+  .ray-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .ray-stat {min-width:0;display:grid;gap:3px;}
+  .ray-stat span:first-child {font-size:11px;color:var(--muted);}
+  .ray-stat span:last-child {font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+  .ray-section {border-top:1px solid var(--border);padding-top:9px;display:grid;gap:7px;}
+  .ray-visit {display:grid;grid-template-columns:24px minmax(0,1fr) 32px;gap:8px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;}
+  .ray-bar {height:7px;border-radius:4px;background:#253541;overflow:hidden;}
+  .ray-bar span {display:block;height:100%;width:0;background:currentColor;border-radius:4px;}
+  .ray-hit {display:flex;justify-content:space-between;gap:8px;font-size:12px;flex-wrap:wrap;}
+  .ray-hit span:first-child {color:var(--muted);}
+  .ray-hit span:last-child {font-variant-numeric:tabular-nums;}
+  @media(max-width:700px){.ray-canvas-wrap,#rayDetails{flex-basis:100%;}.ray-stats{grid-template-columns:repeat(auto-fit,minmax(90px,1fr));}}
   .legend {
     color: var(--muted);
     font-size: 12px;
@@ -553,6 +560,36 @@
   .viewport-card.touch-layout > #metricPanel { order: 1; }
   .viewport-card.touch-layout > #metricLegend { order: 2; }
   .viewport-card.touch-layout > #view { order: 3; }
+  /* Scalar diagnostic inspector; scoped to avoid changing gameplay controls. */
+  #metricLegend, #metricPanel { font-size:12px; color:var(--muted); min-width:0; }
+  #metricLegend { display:grid; gap:8px; padding:4px 0 0; }
+  #metricLegend[hidden], #metricPanel[hidden] { display:none!important; }
+  .metric-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:600; }
+  .metric-palette { display:flex; padding:2px; gap:2px; border:1px solid var(--border); border-radius:7px; background:var(--bg); }
+  .metric-palette button { height:24px; padding:0 12px; border:1px solid transparent; background:transparent; color:var(--muted); font-size:11px; box-shadow:none; }
+  .metric-palette button[aria-pressed=true] { color:var(--accent); background:var(--accent-bg); border-color:transparent; box-shadow:none; }
+  #metricGradient { display:block; width:100%; height:12px; padding:0; border:1px solid var(--border-hi); border-radius:4px; background:linear-gradient(to right,#000,#fff); }
+  .metric-row { display:grid; grid-template-columns:46px minmax(0,1fr) 44px 56px; align-items:center; gap:8px; min-height:26px; }
+  .metric-value { color:var(--text); text-align:right; font-variant-numeric:tabular-nums; }
+  .metric-auto { display:flex; align-items:center; gap:5px; justify-content:flex-end; cursor:pointer; }
+  #metricAuto { width:13px; height:13px; }
+  #metricGammaReset { justify-self:end; width:26px; height:26px; padding:0; color:var(--muted); background:transparent; font-size:17px; }
+  .metric-row input[type=range] { appearance:none; -webkit-appearance:none; width:100%; min-width:0; margin:0; height:24px; background:transparent; cursor:pointer; }
+  .metric-row input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:4px; background:linear-gradient(to right,var(--accent) 0 var(--metric-fill,0%),var(--border) var(--metric-fill,0%) 100%); }
+  .metric-row input[type=range]::-moz-range-track { height:4px; border-radius:4px; background:var(--border); }
+  .metric-row input[type=range]::-moz-range-progress { height:4px; border-radius:4px; background:var(--accent); }
+  .metric-row input[type=range]::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:13px; height:13px; margin-top:-4.5px; border:1px solid var(--accent-hover); border-radius:50%; background:var(--accent); }
+  .metric-row input[type=range]::-moz-range-thumb { width:11px; height:11px; border:1px solid var(--accent-hover); border-radius:50%; background:var(--accent); }
+  .metric-row input[type=range]:disabled { opacity:.38; cursor:default; }
+  #metricLegend :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  #metricPanel { display:grid; gap:6px; padding-top:8px; border-top:1px solid var(--border); }
+  .metric-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  .metric-stats > div { display:grid; gap:1px; }
+  .metric-stats > div > span:first-child { font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
+  .metric-stats > div > span:last-child { font-size:17px; font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; }
+  #metricHist { width:100%; height:40px; display:block; border-bottom:1px solid var(--border); }
+  #metricDescription { font-size:11px; line-height:1.4; }
+  @media(max-width:400px) { .metric-row { grid-template-columns:40px minmax(0,1fr) 38px 50px; gap:5px; } }
 </style>
 </head>
 <body>
@@ -683,8 +720,37 @@
         <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
 <div id="visitRGBLegend" hidden style="font-size:12px;color:var(--muted)"><span style="color:#aaa">Gray: 1³ (⅓)</span> · <span style="color:#ff6666">R: 2³</span> · <span style="color:#70d780">G: 4³</span> · <span style="color:#88aaff">B: 8³</span> (⅔ each)<div id="visitRGBScale"></div></div>
-<div id="metricPanel" hidden style="font-size:12px;color:var(--muted)"><div id="metricStats"></div><canvas id="metricHist" width="256" height="48" style="width:100%;height:48px"></canvas><div><span id="metricDescription">Frame-relative scale except original ray steps. Weighted cost is an estimate, not CPU cycles.</span></div></div>
-      <div id="metricLegend" hidden style="font-size:12px;color:var(--muted)"><div style="height:8px;border-radius:4px;background:linear-gradient(to right,#1e46ff,#00dcff,#1edc46,#ffdc00,#ff2814)"></div><div style="display:flex;justify-content:space-between"><span>0</span><span id="metricScale"></span></div></div>
+<div id="metricPanel" hidden>
+  <div id="metricStats" class="metric-stats">
+    <div><span>Min</span><span id="metricMin">0</span></div>
+    <div><span>Mean</span><span id="metricMean">0.00</span></div>
+    <div><span>Max</span><span id="metricPeak">0</span></div>
+  </div>
+  <canvas id="metricHist" width="256" height="48" aria-label="Counter histogram"></canvas>
+  <div id="metricDescription">Selected max and gamma. Weighted cost is an estimate, not CPU cycles.</div>
+</div>
+<div id="metricLegend" hidden>
+  <div class="metric-heading">
+    <span>Visualization</span>
+    <div class="metric-palette" role="group" aria-label="Color palette">
+      <button id="metricGray" type="button" aria-pressed="true">Gray</button>
+      <button id="metricHeat" type="button" aria-pressed="false">Heat</button>
+    </div>
+  </div>
+  <button id="metricGradient" type="button" title="Toggle grayscale / heatmap" aria-label="Toggle grayscale / heatmap"></button>
+  <div class="metric-row">
+    <label for="metricMax">Range</label>
+    <input id="metricMax" type="range" min="1" max="255" value="255">
+    <span id="metricScale" class="metric-value">255</span>
+    <label class="metric-auto"><input id="metricAuto" type="checkbox" title="Automatic maximum">Auto</label>
+  </div>
+  <div class="metric-row">
+    <label for="metricGamma">Gamma</label>
+    <input id="metricGamma" type="range" min="0.2" max="5" step="0.1" value="1">
+    <span id="metricGammaValue" class="metric-value">1.0</span>
+    <button id="metricGammaReset" type="button" title="Reset gamma" aria-label="Reset gamma">↺</button>
+  </div>
+</div>
       <canvas id="view" width="128" height="112"></canvas>
       <div id="heldBlock">Selected block: Cobblestone</div>
       <div id="touchControls" hidden>
@@ -713,8 +779,35 @@
         <label class="check"><input type="checkbox" id="rayHits" checked> All ray hits</label>
       </div>
       <button id="unlockRay" disabled>Unlock selected ray</button>
-      <canvas id="rayPlot" width="900" height="540"></canvas>
-      <p id="rayDetails"></p>
+      <div class="ray-workspace">
+        <div class="ray-canvas-wrap"><canvas id="rayPlot" width="900" height="540"></canvas></div>
+        <div id="rayDetails">
+          <div class="ray-head"><span>Selected ray</span><span id="rayLockState" class="ray-meta">Unlocked</span></div>
+          <div id="raySliceInfo" class="ray-meta">—</div>
+          <div id="rayPixelInfo" class="ray-meta">Hover a ray or a pixel on the selected slice</div>
+          <div class="ray-stats">
+            <div class="ray-stat"><span>Traversal steps</span><span id="rayStatSteps">—</span></div>
+            <div class="ray-stat"><span>Weighted cost</span><span id="rayStatCost">—</span></div>
+            <div class="ray-stat"><span>Material reads</span><span id="rayStatReads">—</span></div>
+            <div class="ray-stat"><span>Descents</span><span id="rayStatDescents">—</span></div>
+            <div class="ray-stat"><span>Completed exits</span><span id="rayStatExits">—</span></div>
+            <div class="ray-stat"><span>Skip calls</span><span id="rayStatSkips">—</span></div>
+          </div>
+          <div class="ray-section"><span class="ray-meta">Hierarchy visits</span>
+            <div class="ray-visit" style="color:#c1a9ee"><span>1³</span><div class="ray-bar"><span id="rayBar1"></span></div><span id="rayVisit1">—</span></div>
+            <div class="ray-visit" style="color:#6d9bd5"><span>2³</span><div class="ray-bar"><span id="rayBar2"></span></div><span id="rayVisit2">—</span></div>
+            <div class="ray-visit" style="color:#368985"><span>4³</span><div class="ray-bar"><span id="rayBar4"></span></div><span id="rayVisit4">—</span></div>
+            <div class="ray-visit" style="color:#a98b4e"><span>8³</span><div class="ray-bar"><span id="rayBar8"></span></div><span id="rayVisit8">—</span></div>
+          </div>
+          <div class="ray-section">
+            <div class="ray-hit"><span>Result</span><span id="rayHitResult">—</span></div>
+            <div class="ray-hit"><span>Hit position</span><span id="rayHitPosition">—</span></div>
+            <div class="ray-hit"><span>Material</span><span id="rayHitMaterial">—</span></div>
+            <div class="ray-hit"><span>Hit distance</span><span id="rayHitDistance">—</span></div>
+          </div>
+          <small class="legend">HDDA reference · Weighted cost is an estimate, not CPU cycles.</small>
+        </div>
+      </div>
       <small class="legend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
     </section>
   </div>
@@ -974,15 +1067,23 @@ function createRayInspector(lab) {
     screenDraw();
 
     const r = rays[chosen];
-    $('rayDetails').textContent =
-      axis() + ' = ' + index + ' · ' + rays.length + ' rays' + (rayLocked ? ' · LOCKED' : '') +
-      (r
-        ? ' · pixel (' + r.x + ', ' + r.y + ') · ' +
-          r.steps + ' traversal steps · '+ (r.counters ? 'level visits 1³/2³/4³/8³: '+r.counters.slice(0,4).join('/')+' · descents '+r.counters[4]+' · material reads '+r.counters[5]+' · completed exits '+r.counters[6]+' · skip calls '+r.counters[7]+' · weighted cost '+(r.counters[0]+2*r.counters[1]+3*r.counters[2]+4*r.counters[3]+2*r.counters[4]+2*r.counters[5]+r.counters[6])+' · ' : '') +
-          (r.events.at(-1).kind === 3
-            ? 'hit ' + r.events.at(-1).cell.join(', ') + ' / material ' + r.events.at(-1).value
-            : 'miss')
-        : ' · hover a ray or a pixel on the selected slice');
+    $('raySliceInfo').textContent = axis() + ' = ' + index + ' · ' + rays.length + ' rays';
+    $('rayLockState').textContent = rayLocked ? 'Locked' : 'Unlocked';
+    $('rayPixelInfo').textContent = r ? `Pixel (${r.x}, ${r.y})` : 'Hover a ray or a pixel on the selected slice';
+    const c = r && r.counters;
+    const values = {Steps:r?.steps, Cost:c ? c[0]+2*c[1]+3*c[2]+4*c[3]+2*c[4]+2*c[5]+c[6] : null,
+      Reads:c?.[5], Descents:c?.[4], Exits:c?.[6], Skips:c?.[7]};
+    for (const [key,value] of Object.entries(values)) $('rayStat'+key).textContent = value == null ? '—' : String(value);
+    const peak = c ? Math.max(1,...c.slice(0,4)) : 1;
+    [1,2,4,8].forEach((n,i)=>{
+      $('rayVisit'+n).textContent = c ? String(c[i]) : '—';
+      $('rayBar'+n).style.width = (c ? 100*c[i]/peak : 0)+'%';
+    });
+    const e = r?.events.at(-1), hit = e?.kind === 3;
+    $('rayHitResult').textContent = r ? (hit ? 'Hit' : 'Miss') : '—';
+    $('rayHitPosition').textContent = hit ? e.cell.join(', ') : '—';
+    $('rayHitMaterial').textContent = hit ? String(e.value) : '—';
+    $('rayHitDistance').textContent = hit ? (e.t*Math.hypot(...r.dir)).toFixed(2)+' blocks' : '—';
   }
 
   function pixel(e, cv) {
@@ -1308,6 +1409,114 @@ function setPaused(v) {
   syncControls();
 }
 
+let metricHeatmap = false;
+
+const metricStops = [
+  [30, 70, 255],
+  [0, 220, 255],
+  [30, 220, 70],
+  [255, 220, 0],
+  [255, 40, 20]
+];
+
+// Cache the full 16-bit counter domain for the active scale and gamma.
+// Unlike an 8-bit normalized LUT, this preserves small nonzero counts at large caps.
+const metricLUT = new Float32Array(65536);
+let metricLUTCap = -1, metricLUTGamma = -1;
+function updateMetricLUT(cap, gamma) {
+  if (cap === metricLUTCap && gamma === metricLUTGamma) return;
+  metricLUTCap = cap; metricLUTGamma = gamma;
+  const end = Math.min(65535, Math.ceil(cap));
+  for (let i = 0; i <= end; i++)
+    metricLUT[i] = Math.pow(Math.min(1, i / cap), 1 / gamma);
+  metricLUT.fill(1, end + 1);
+}
+function metricColor(v, cap) {
+  const t = metricLUT[v];
+
+  if (!metricHeatmap) {
+    const g = Math.round(t * 255);
+    return (0xff000000 | g | g << 8 | g << 16) >>> 0;
+  }
+
+  const p = t * 4;
+  const i = Math.min(3, Math.floor(p));
+  const f = p - i;
+  const a = metricStops[i];
+  const b = metricStops[i + 1];
+
+  const r = Math.round(a[0] + (b[0] - a[0]) * f);
+  const g = Math.round(a[1] + (b[1] - a[1]) * f);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * f);
+
+  return (0xff000000 | r | g << 8 | bl << 16) >>> 0;
+}
+
+function selectMetricPalette(heat) {
+  metricHeatmap = heat;
+  $('metricGray').setAttribute('aria-pressed', String(!heat));
+  $('metricHeat').setAttribute('aria-pressed', String(heat));
+  refreshLive();
+}
+$('metricGradient').onclick = () => selectMetricPalette(!metricHeatmap);
+$('metricGray').onclick = () => selectMetricPalette(false);
+$('metricHeat').onclick = () => selectMetricPalette(true);
+
+$('metricMax').oninput = refreshLive;
+$('metricGamma').oninput = refreshLive;
+$('metricGammaReset').onclick = () => {
+  $('metricGamma').value = '1';
+  refreshLive();
+};
+
+$('metricAuto').onchange = () => {
+  $('metricMax').disabled = $('metricAuto').checked;
+  refreshLive();
+};
+
+function recolorMetric(result, frame) {
+  const cap = $('metricAuto').checked
+    ? Math.max(1, frame.summary[1])
+    : +$('metricMax').value;
+
+  const crosshair = $('crosshair').checked;
+
+  $('metricScale').textContent = cap;
+  const gamma = Math.max(0.2, Math.min(5, +$('metricGamma').value || 1));
+  $('metricGammaValue').textContent = gamma.toFixed(1);
+  $('metricMax').style.setProperty('--metric-fill', `${100 * (+$('metricMax').value - 1) / 254}%`);
+  $('metricGamma').style.setProperty('--metric-fill', `${100 * (gamma - 0.2) / 4.8}%`);
+  updateMetricLUT(cap, gamma);
+  // Show the same transfer function as the viewport along the legend.
+  const stops = Array.from({length: 33}, (_, i) => {
+    const rgb = metricColor(Math.round(i * cap / 32), cap);
+    return `rgb(${rgb & 255},${(rgb >>> 8) & 255},${(rgb >>> 16) & 255}) ${i * 100 / 32}%`;
+  });
+  $('metricGradient').style.background = `linear-gradient(to right,${stops.join(',')})`;
+
+  for (let i = 0; i < frame.values.length; i++) {
+    const x = i % 128;
+    const y = i >> 7;
+
+    if (crosshair &&
+        ((x === 64 && Math.abs(y - 56) <= 3) ||
+         (y === 56 && Math.abs(x - 64) <= 3))) {
+      continue;
+    }
+
+    result.pixels[i] = metricColor(frame.values[i], cap);
+  }
+
+  // Histogram follows the selected visualization scale.
+  const histogram = new Uint32Array(32);
+
+  for (const v of frame.values) {
+    histogram[Math.min(31, Math.floor(v * 31 / cap))]++;
+  }
+
+  return histogram;
+}
+
 function refreshLive() {
   if (!lab || !rayInspector) return;
   const [m, w] = $('mode').value.split(',').map(Number);
@@ -1317,14 +1526,33 @@ function refreshLive() {
   for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.hidden=opt.disabled=((n>=4&&n<=6)||n===25)?m!==0:(n===20||n===21)?m!==2:n>=22&&n<=24?m!==1:false;}
   if(menu.selectedOptions[0]?.disabled || !menu.selectedOptions.length)menu.value='0';
   const output=+menu.value,nativeOutput=m!==0&&!(output>=4&&output<=6);
-  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Relative frame scale; not CPU cycles.':m===2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: frame-relative scale except ray boundary events. Weighted cost is an estimate, not CPU cycles.';
+  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m===2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
   if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,rgba:true,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   $('viewportTitle').textContent=`Viewport (128 × 112 ${output?'RGB888':'RGB565'})`;
   $('metricPanel').hidden=output<8||output===25||output===26;
   $('metricLegend').hidden=$('metricPanel').hidden;
   $('visitRGBLegend').hidden=output!==26;
   if(output===26){const cap=lab.metricFrame().summary[3];$('visitRGBScale').textContent=`Shared frame scale: 0–${cap} visits per level. ${m===1?'Gray = individual ray interval tests; colors = shared XZ mask probes credited to unresolved rays.':'Actual per-ray hierarchy visits.'} Not CPU cycles.`;}
-  if(output>=8&&output<=24){const d=lab.metricFrame(),[lo,hi,sum,cap]=d.summary;$('metricScale').textContent=cap;$('metricStats').textContent=`Min ${lo} · Max ${hi} · Mean ${(sum/14336).toFixed(2)}`;const c=$('metricHist').getContext('2d'),mx=Math.max(1,...d.histogram);c.clearRect(0,0,256,48);c.fillStyle='#68b8b2';d.histogram.forEach((v,i)=>c.fillRect(i*8,48-48*v/mx,7,48*v/mx));}
+  if (output >= 8 && output <= 24) {
+  const d = lab.metricFrame();
+  const [lo, hi, sum] = d.summary;
+
+  const histogram = recolorMetric(lastResult, d);
+
+  $('metricMin').textContent = lo;
+  $('metricMean').textContent = (sum / 14336).toFixed(2);
+  $('metricPeak').textContent = hi;
+
+  const c = $('metricHist').getContext('2d');
+  const mx = Math.max(1, ...histogram);
+
+  c.clearRect(0, 0, 256, 48);
+  c.fillStyle = '#68b8b2';
+
+  histogram.forEach((v, i) =>
+    c.fillRect(i * 8, 48 - 48 * v / mx, 7, 48 * v / mx)
+  );
+}
   rayInspector.refresh(lastResult, trace);
   $('liveStatus').textContent = paused ? 'Paused' : 'Live';
   const [steps,requested,cols,capacity,used] = lab.limitInfo();
