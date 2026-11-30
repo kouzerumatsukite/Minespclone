@@ -294,8 +294,7 @@ static inline uint32_t hash2d(uint32_t x, uint32_t y, uint32_t seed) {
   return h ^ (h >> 16);
 }
 
-static void initTexturesAndPalette() {
-  const uint8_t base_rgb[32][3] = {
+static constexpr uint8_t base_rgb[32][3] = {
     {  15,  23,  42 }, {  71,  85, 105 }, { 100, 116, 139 }, { 148, 163, 184 },
     { 101,  53,  15 }, { 138,  76,  24 }, {  22, 163,  74 }, {  34, 197,  94 },
     {  74, 222, 128 }, { 234, 179,   8 }, { 253, 224,  71 }, {  14, 165, 233 },
@@ -306,6 +305,7 @@ static void initTexturesAndPalette() {
     {  30,  41,  59 }, {  51,  65,  85 }, {  16, 185, 129 }, { 244,  63,  94 },
   };
 
+static void initTexturesAndPalette() {
   const uint8_t shade_mul[4] = { 255, 210, 174, 134 };
   for (int s = 0; s < 4; s++) {
     for (int c = 0; c < 32; c++) {
