@@ -78,6 +78,37 @@ static inline void labSweepPending(const uint32_t *mask,int i,int n){if(nativeAc
 static inline void labNativeHit(int x,int y,int b,int a,int dy,int t,int u,int v,int dx,int dz){if(!nativeActive)return;auto &r=nativeRays[y*128+x];r.block=b;r.axis=a;r.dy=dy;r.t=t;r.u=u;r.v=v;r.dx=dx;r.dz=dz;}
 #define LAB_NATIVE_HIT(...) labNativeHit(__VA_ARGS__)
 #define LAB_SWEEP_HIT(y,b,a,dy,t,u,v,dx,dz) labNativeHit(nativeColumn,y,b,a,dy,t,u,v,dx,dz)
+// Capture one native slice during a full Vertical Sweep render. Shared
+// events are credited to participating unresolved rays, not independent work.
+static constexpr int SWEEP_TRACE_CAP=4096;
+struct SweepTraceEvent {int kind,x,y,z,t,value,end;uint32_t mask;};
+static SweepTraceEvent sweepTrace[128][SWEEP_TRACE_CAP];
+static int sweepTraceN[128],sweepTraceDepth[128],sweepTraceInfo[128][8],sweepTraceOverflow[128];
+static int sweepTraceAxis=-1,sweepTraceIndex=0;
+static int sweepTraceSlot(int y){return sweepTraceAxis==0?(y==sweepTraceIndex?nativeColumn:-1):sweepTraceAxis==1&&nativeColumn==sweepTraceIndex?y:-1;}
+static void sweepTraceBegin(int ox,int oy,int oz,int dx,int dz,const int32_t* slopes){
+ if(sweepTraceAxis<0 || (sweepTraceAxis==1&&nativeColumn!=sweepTraceIndex))return;
+ const int first=sweepTraceAxis==0?sweepTraceIndex:0,last=sweepTraceAxis==0?first:111;
+ for(int y=first;y<=last;++y){int i=sweepTraceSlot(y);auto &a=sweepTraceInfo[i];a[0]=ox;a[1]=oy;a[2]=oz;a[3]=dx;a[4]=slopes[y];a[5]=dz;}
+}
+static void sweepTraceEvent(const uint32_t* mask,int k,int x,int y,int z,int t,int v,int end,uint32_t bits){
+ if(sweepTraceAxis<0 || (sweepTraceAxis==1&&nativeColumn!=sweepTraceIndex))return;
+ const int first=sweepTraceAxis==0?sweepTraceIndex:0,last=sweepTraceAxis==0?first:111;
+ for(int py=first;py<=last;++py){if(!(mask[py>>5]&(1U<<(py&31))))continue;int i=sweepTraceSlot(py);if(sweepTraceN[i]<SWEEP_TRACE_CAP)sweepTrace[i][sweepTraceN[i]++]={k,x,y,z,t,v,end,bits};else sweepTraceOverflow[i]=1;}
+}
+static void sweepTraceEnd(const uint32_t* mask,int t){
+ if(sweepTraceAxis<0 || (sweepTraceAxis==1&&nativeColumn!=sweepTraceIndex))return;
+ const int first=sweepTraceAxis==0?sweepTraceIndex:0,last=sweepTraceAxis==0?first:111;
+ for(int y=first;y<=last;++y)if(mask[y>>5]&(1U<<(y&31)))sweepTraceDepth[sweepTraceSlot(y)]=t;
+}
+#define LAB_SWEEP_TRACE_BEGIN(...) sweepTraceBegin(__VA_ARGS__)
+#define LAB_SWEEP_TRACE_EVENT(...) sweepTraceEvent(__VA_ARGS__)
+#define LAB_SWEEP_TRACE_END(...) sweepTraceEnd(__VA_ARGS__)
+static void sweepTraceWord(int word,uint32_t bits,int k,int x,int y,int z,int t,int v,int end,uint32_t occupancy){if(sweepTraceAxis<0)return;uint32_t mask[4]={};mask[word]=bits;sweepTraceEvent(mask,k,x,y,z,t,v,end,occupancy);}
+static void sweepTraceEndWord(int word,uint32_t bits,int t){if(sweepTraceAxis<0)return;uint32_t mask[4]={};mask[word]=bits;sweepTraceEnd(mask,t);}
+#define LAB_SWEEP_TRACE_WORD(...) sweepTraceWord(__VA_ARGS__)
+#define LAB_SWEEP_TRACE_END_WORD(...) sweepTraceEndWord(__VA_ARGS__)
+#define LAB_SWEEP_TRACE_COLUMN_ENABLED(x) (sweepTraceAxis!=1||(x)==sweepTraceIndex)
 #include "main/engine.h"
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
@@ -204,6 +235,24 @@ extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==
 extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(fov<56||fov>96)return 0;cfg.fov_pct=fov;cfg.fog_enabled=fog!=0;cfg.show_crosshair=crosshair!=0;cfg.interlaced_lcd=interlace!=0;return 1;}
 extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}
 extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash();}
+
+extern "C" int labSweepTraceSlice(int axis,int index){
+ if(axis<0||axis>1||index<0||index>=(axis==0?112:128)||!subchunk_pool)return 0;
+ memset(sweepTraceN,0,sizeof(sweepTraceN));memset(sweepTraceDepth,0,sizeof(sweepTraceDepth));memset(sweepTraceInfo,0,sizeof(sweepTraceInfo));memset(sweepTraceOverflow,0,sizeof(sweepTraceOverflow));
+ memset(nativeRays,0,sizeof(nativeRays));sweepTraceAxis=axis;sweepTraceIndex=index;nativeActive=true;
+ // Same renderVerticalSweep entry point and quantized directions as the normal renderer.
+ // A full (non-interlaced) trace visits each required column once; X needs only one.
+ const bool interlace=cfg.interlaced_lcd;cfg.interlaced_lcd=false;
+ renderVerticalSweep((int32_t)(player.x*FP_ONE),(int32_t)((player.y+1.62f)*FP_ONE),(int32_t)(player.z*FP_ONE),cosf(player.yaw),sinf(player.yaw),player.pitch,cfg.fov_pct*.01f,(float)SCREEN_W/VIEW_H);
+ cfg.interlaced_lcd=interlace;nativeActive=false;sweepTraceAxis=-1;for(int i=0;i<(axis==0?128:112);++i)sweepTraceInfo[i][6]=active_world_h;return axis==0?128:112;
+}
+extern "C" int* labSweepTraceInfo(int i){return i>=0&&i<128?sweepTraceInfo[i]:nullptr;}
+extern "C" SweepTraceEvent* labSweepTraceEvents(int i){return i>=0&&i<128?sweepTrace[i]:nullptr;}
+extern "C" int labSweepTraceCount(int i){return i>=0&&i<128?sweepTraceN[i]:0;}
+extern "C" int labSweepTraceDepth(int i){return i>=0&&i<128?sweepTraceDepth[i]:0;}
+extern "C" int labSweepTraceOverflow(int i){return i>=0&&i<128?sweepTraceOverflow[i]:0;}
+extern "C" uint16_t* labSweepTraceCounters(int x,int y){return x>=0&&x<128&&y>=0&&y<112?nativeRays[y*128+x].count:nullptr;}
+extern "C" int labSweepTraceSteps(int x,int y){return x>=0&&x<128&&y>=0&&y<112?nativeRays[y*128+x].steps:0;}
 
 // Browser-only diagnostic output, independent of the selected gameplay renderer.
 extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][tex_atlas[id][i]]:0;}

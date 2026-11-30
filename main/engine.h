@@ -1495,6 +1495,16 @@ static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int
   return mask;
 }
 
+// Browser trace hooks compile away on firmware.
+#ifndef LAB_SWEEP_TRACE_BEGIN
+#define LAB_SWEEP_TRACE_BEGIN(...) ((void)0)
+#define LAB_SWEEP_TRACE_EVENT(...) ((void)0)
+#define LAB_SWEEP_TRACE_END(...) ((void)0)
+#define LAB_SWEEP_TRACE_COLUMN_ENABLED(x) true
+#define LAB_SWEEP_TRACE_WORD(...) ((void)0)
+#define LAB_SWEEP_TRACE_END_WORD(...) ((void)0)
+#endif
+
 static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
                         uint16_t *dst, int max_steps, bool fog) {
@@ -1504,6 +1514,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
     pending[py >> 5] |= 1U << (py & 31);
     dst[py] = sweep_slope[py] > 7500 ? palette_lut[0][24] : palette_lut[0][25];
   }
+  LAB_SWEEP_TRACE_BEGIN(ox,oy,oz,dx,dz,sweep_slope);
   int vx = ox >> FP_SHIFT, vz = oz >> FP_SHIFT;
   const int ey = oy >> FP_SHIFT;
   if ((unsigned)ey >= (unsigned)active_world_h) return;
@@ -1585,7 +1596,9 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             const int hi = (int)((highA > highB ? highA : highB)>>36);
             reject = !(chunkY & sweepRange(lo,hi));
           }
+          LAB_SWEEP_TRACE_EVENT(pending,4+(int)reject,vx,0,vz,enter,size,end,chunkY);
           if (!reject) continue;
+          LAB_SWEEP_TRACE_END(pending,end);
           if (sweep_diagnostics) ++sweep_stats.chunk_rejects;
           LAB_SWEEP_PENDING(pending,7,1);
           if (boundary >= depthLimit) return;
@@ -1597,6 +1610,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             az = nz;
             if (tx < boundary) ax = 1 + (boundary-1-tx)/ddx;
           }
+          LAB_SWEEP_TRACE_EVENT(pending,2,vx,0,vz,boundary,size,boundary,0);
           LAB_SWEEP_PENDING(pending,6,1);LAB_SWEEP_PENDING(pending,-1,ax+az);
           if (sweep_diagnostics) sweep_stats.skipped_cells += ax + az;
           vx += sx*ax; vz += sz*az;
@@ -1610,6 +1624,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
       if (sweep_diagnostics) ++sweep_stats.fine_cells;
       LAB_SWEEP_PENDING(pending,12,1);
       const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
+      LAB_SWEEP_TRACE_EVENT(pending,10,vx,0,vz,enter,1,exit,occ);
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
         const int64_t baseA = eye36 + (int64_t)sweep_slope[0]*enter;
@@ -1631,9 +1646,11 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const int64_t endB = yb - stepB*(hi_py-lo_py);
           const int lowY = (int)(((endA < endB ? endA : endB)-1) >> 36);
           const int highY = (int)((ya > yb ? ya : yb) >> 36);
+          LAB_SWEEP_TRACE_WORD(word,candidates,6,vx,lowY,vz,enter,highY,exit,occ);
           LAB_SWEEP_WORD(word,candidates,10,1);
           if (sweep_diagnostics) ++sweep_stats.packet_tests;
           if (!(occ & sweepRange(lowY, highY))) {
+            LAB_SWEEP_TRACE_WORD(word,candidates,7,vx,lowY,vz,enter,highY,exit,occ);
             LAB_SWEEP_WORD(word,candidates,11,1);
             if (sweep_diagnostics) ++sweep_stats.packet_rejects;
             continue;
@@ -1651,6 +1668,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             const int b = (int)((yb - (slope > 0 ? 1 : 0)) >> 36);
             LAB_SWEEP_PIXEL(py,0,1);
             const uint32_t hit = occ & (slope < 0 ? sweepRange(b,a) : sweepRange(a,b));
+            LAB_SWEEP_TRACE_WORD(word,1U<<bit,8,vx,a,vz,enter,b,exit,hit);
             if (!hit) continue;
             const int vy = slope < 0 ? 31-__builtin_clz(hit) : __builtin_ctz(hit);
             int hitAxis = axis;
@@ -1668,6 +1686,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             }
             const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
             const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
+            LAB_SWEEP_TRACE_WORD(word,1U<<bit,3,vx,vy,vz,t,block,t,0);
+            LAB_SWEEP_TRACE_END_WORD(word,1U<<bit,t);
             LAB_SWEEP_PIXEL(py,5,1);LAB_SWEEP_HIT(py,block,hitAxis,slope,t,u,v,dx,dz);
             dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog);
             pending[word] &= ~(1U<<bit);
@@ -1676,7 +1696,9 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         }
       }
     }
+    LAB_SWEEP_TRACE_END(pending,exit);
     if (exit >= depthLimit) break;
+    LAB_SWEEP_TRACE_EVENT(pending,2,vx,0,vz,exit,1,exit,0);
     LAB_SWEEP_PENDING(pending,-1,1);
     enter = exit;
     if (tx < tz) { tx = tx > 0x3fffffff-ddx ? 0x3fffffff : tx+ddx; vx += sx; axis=0; }
@@ -1703,6 +1725,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
   int32_t dz = (int32_t)(sy*65536.0f)+(start-SCREEN_W/2)*rightZ;
   platformBeginPixels();
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
+    if (!LAB_SWEEP_TRACE_COLUMN_ENABLED(x)) continue;
     LAB_SWEEP_COLUMN(x);
     sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
     if (cfg.show_crosshair) {

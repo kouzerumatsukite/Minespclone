@@ -430,6 +430,7 @@
   .ray-head {display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font-size:13px;font-weight:600;}
   .ray-meta {font-size:12px;color:var(--muted);}
   .ray-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .ray-stat[hidden] {display:none!important;}
   .ray-stat {min-width:0;display:grid;gap:3px;}
   .ray-stat span:first-child {font-size:11px;color:var(--muted);}
   .ray-stat span:last-child {font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
@@ -442,7 +443,8 @@
   .ray-hit span:last-child {font-variant-numeric:tabular-nums;}
   @media(max-width:700px){.ray-canvas-wrap,#rayDetails{flex-basis:100%;}.ray-scroll{height:clamp(320px,55vh,520px);}}
   .ray-table-heading {display:none;}
-  /* 440px plot + 260px details + 12px gap: match the actual flex wrap. */
+  .ray-outcome {display:grid;align-content:start;gap:10px;min-width:0;}
+  /* Match the actual flex wrap: 440px plot + 260px details + 12px gap. */
   @container ray-workspace (width < 712px) {
     .ray-canvas-wrap, #rayDetails {flex-basis:100%;}
     #rayDetails {grid-template-columns:minmax(0,1fr);gap:8px;}
@@ -452,8 +454,9 @@
     #rayDetails .ray-table-heading {display:block;font-size:12px;color:var(--accent);font-weight:600;margin-bottom:3px;}
     #rayDetails .ray-stats, #rayDetails .ray-section {
       grid-template-columns:minmax(0,1fr);align-content:start;gap:0;
-      border:1px solid var(--border);border-radius:6px;padding:8px 10px;
+      border:0;padding:0;
     }
+    #rayDetails .ray-result-table {border-top:1px solid var(--border);padding-top:8px;}
     #rayDetails .ray-stat, #rayDetails .ray-hit {
       display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content);align-items:center;
       gap:8px;min-height:24px;padding:3px 0;border-bottom:1px solid var(--border);
@@ -465,20 +468,17 @@
     }
     #rayDetails .ray-visit {min-height:24px;}
     #rayDetails .ray-section > .ray-meta {color:var(--accent);font-weight:600;margin-bottom:3px;}
+    #rayDetails .ray-outcome {border-top:1px solid var(--border);padding-top:8px;gap:8px;}
   }
   @container ray-workspace (450px <= width < 712px) {
-    #rayDetails {grid-template-columns:repeat(2,minmax(0,1fr));}
+    #rayDetails {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start;}
     #rayDetails > #raySliceInfo {grid-column:1;}
     #rayDetails > #rayPixelInfo {grid-column:2;text-align:right;}
-    #rayDetails > .ray-result-table {grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:18px;}
-    #rayDetails > .ray-result-table > .ray-table-heading {grid-column:1/-1;}
-    #rayDetails > .ray-result-table > .ray-hit:nth-last-child(2) {border-bottom:none;}
+    #rayDetails .ray-outcome {border-top:0;border-left:1px solid var(--border);padding:0 0 0 12px;}
   }
-  @container ray-workspace (650px <= width < 712px) {
-    #rayDetails {grid-template-columns:repeat(3,minmax(0,1fr));}
-    #rayDetails > #rayPixelInfo {grid-column:2/-1;}
-    #rayDetails > .ray-result-table {grid-column:auto;grid-template-columns:minmax(0,1fr);}
-    #rayDetails > .ray-result-table > .ray-hit:nth-last-child(2) {border-bottom:1px solid var(--border);}
+  /* A mobile viewport forces wrapping even when the workspace is wide. */
+  @media(max-width:700px){
+    #rayDetails .ray-outcome {min-width:0;}
   }
   .legend {
     color: var(--muted);
@@ -848,7 +848,7 @@
 
     <section id="rayLab" class="panel">
       <div class="card-header">
-        <h2>Ray slice inspector · HDDA reference</h2>
+        <h2 id="rayTraceTitle">Ray slice inspector · HDDA reference</h2><label class="field">Trace <select id="rayTraceSource"><option value="auto" selected>Follow renderer</option><option value="hdda">HDDA reference</option><option value="sweep">Y-Sweep native</option></select></label>
       </div>
       <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover anywhere in the plot to select the closest ray direction, even beyond its hit. Hover a pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock. Left-drag to pan; wheel to zoom.</p>
       <div class="inspector-controls">
@@ -868,18 +868,22 @@
           <div id="rayPixelInfo" class="ray-meta">Hover a ray or a pixel on the selected slice</div>
           <div class="ray-stats">
             <span class="ray-table-heading">Traversal counters</span>
-            <div class="ray-stat"><span>Traversal steps</span><span id="rayStatSteps">—</span></div>
+            <div class="ray-stat"><span id="rayLabelSteps">Traversal steps</span><span id="rayStatSteps">—</span></div>
             <div class="ray-stat"><span>Weighted cost</span><span id="rayStatCost">—</span></div>
             <div class="ray-stat"><span>Material reads</span><span id="rayStatReads">—</span></div>
-            <div class="ray-stat"><span>Descents</span><span id="rayStatDescents">—</span></div>
-            <div class="ray-stat"><span>Completed exits</span><span id="rayStatExits">—</span></div>
-            <div class="ray-stat"><span>Skip calls</span><span id="rayStatSkips">—</span></div>
+            <div class="ray-stat"><span id="rayLabelDescents">Descents</span><span id="rayStatDescents">—</span></div>
+            <div class="ray-stat"><span id="rayLabelExits">Completed exits</span><span id="rayStatExits">—</span></div>
+            <div class="ray-stat"><span id="rayLabelSkips">Skip calls</span><span id="rayStatSkips">—</span></div>
+            <div class="ray-stat" id="rayPacketsRow" hidden><span>Packet tests (shared)</span><span id="rayStatPackets">—</span></div>
+            <div class="ray-stat" id="rayRejectsRow" hidden><span>Packet rejects (shared)</span><span id="rayStatRejects">—</span></div>
+            <div class="ray-stat" id="rayColumnsRow" hidden><span>Column probes (shared)</span><span id="rayStatColumns">—</span></div>
           </div>
-          <div class="ray-section"><span class="ray-meta">Hierarchy visits</span>
-            <div class="ray-visit" style="color:#c1a9ee"><span>1³</span><div class="ray-bar"><span id="rayBar1"></span></div><span id="rayVisit1">—</span></div>
-            <div class="ray-visit" style="color:#6d9bd5"><span>2³</span><div class="ray-bar"><span id="rayBar2"></span></div><span id="rayVisit2">—</span></div>
-            <div class="ray-visit" style="color:#368985"><span>4³</span><div class="ray-bar"><span id="rayBar4"></span></div><span id="rayVisit4">—</span></div>
-            <div class="ray-visit" style="color:#a98b4e"><span>8³</span><div class="ray-bar"><span id="rayBar8"></span></div><span id="rayVisit8">—</span></div>
+          <div class="ray-outcome">
+          <div class="ray-section"><span class="ray-meta" id="rayHierarchyTitle">Hierarchy visits</span>
+            <div class="ray-visit" style="color:#c1a9ee"><span id="rayLevel1">1³</span><div class="ray-bar"><span id="rayBar1"></span></div><span id="rayVisit1">—</span></div>
+            <div class="ray-visit" style="color:#6d9bd5"><span id="rayLevel2">2³</span><div class="ray-bar"><span id="rayBar2"></span></div><span id="rayVisit2">—</span></div>
+            <div class="ray-visit" style="color:#368985"><span id="rayLevel4">4³</span><div class="ray-bar"><span id="rayBar4"></span></div><span id="rayVisit4">—</span></div>
+            <div class="ray-visit" style="color:#a98b4e"><span id="rayLevel8">8³</span><div class="ray-bar"><span id="rayBar8"></span></div><span id="rayVisit8">—</span></div>
           </div>
           <div class="ray-section ray-result-table">
             <span class="ray-table-heading">Hit details</span>
@@ -888,10 +892,11 @@
             <div class="ray-hit"><span>Material</span><span id="rayHitMaterial">—</span></div>
             <div class="ray-hit"><span>Hit distance</span><span id="rayHitDistance">—</span></div>
           </div>
-          <small class="legend">HDDA reference · Weighted cost is an estimate, not CPU cycles.</small>
+          </div>
+          <small class="legend" id="rayMaskInfo" hidden></small><small class="legend" id="rayTraceNote">HDDA reference · Weighted cost is an estimate, not CPU cycles.</small>
         </div>
       </div>
-      <small class="legend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
+      <small class="legend" id="rayPlotLegend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
     </section>
   </div>
 
@@ -957,6 +962,7 @@
 <script src="scene.js"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
+let originalRayPlotLegend;
 function createRayInspector(lab) {
   const $ = id => document.getElementById(id);
   const screen = $('view'), plot = $('rayPlot');
@@ -966,7 +972,20 @@ function createRayInspector(lab) {
   const sub = (a, b) => a.map((x, i) => x - b[i] * dot(a, b));
 
   let rays = [], pixels = null, index = 56, chosen = -1, rayLocked = false;
-  let plotHover = null;
+  let plotHover = null, nativeTrace = false;
+  const hddaLegend = originalRayPlotLegend ??= $('rayPlotLegend').innerHTML;
+  function syncTraceLabels() {
+    const planeFallback = $('rayTraceSource').value==='auto' && $('mode').value.startsWith('2,');
+    $('rayTraceTitle').textContent = 'Ray slice inspector · '+(nativeTrace?'Y-Sweep native':planeFallback?'HDDA reference (Plane fallback)':'HDDA reference');
+    for(const [id,normal,native] of [['Steps','Traversal steps','XZ boundary events'],['Descents','Descents','Finer XZ probes'],['Exits','Completed exits','XZ macro exits'],['Skips','Skip calls','XZ skip attempts']]) $('rayLabel'+id).textContent=nativeTrace?native:normal;
+    for(const id of ['Packets','Rejects','Columns']) $('ray'+id+'Row').hidden=!nativeTrace;
+    $('rayHierarchyTitle').textContent=nativeTrace?'Interval / XZ mask probes':'Hierarchy visits';
+    [1,2,4,8].forEach(n=> $('rayLevel'+n).textContent=nativeTrace?(n===1?'I':n+'²'):n+'³');
+    $('rayTraceNote').textContent=nativeTrace?'Y-Sweep native · Shared events credited to unresolved rays; cost is a heuristic, not cycles.':'HDDA reference · Weighted cost is an estimate, not CPU cycles.';
+    if(nativeTrace) $('rayPlotLegend').textContent='Native Y-Sweep: colored outlines = rejected XZ mask regions (not empty XYZ cubes). Colored probe dots = 2²/4²/8² mask tests; teal = fine column probes; purple = ray interval tests; orange = packet rejects; blue = packet tests; gold = XZ boundary events on the selected ray. Red/orange = hits. Miss paths end at the last processed slab boundary, not an exact world-exit intersection.';
+    else $('rayPlotLegend').innerHTML=hddaLegend;
+  }
+  $('rayTraceSource').onchange=()=>refreshLive();
   let basis = [], origin = [], scale = 6, offset = 0, ends = [], regions = [];
   const scroll = $('rayScroll');
   let viewWidth = 0, viewHeight = 0, extentX = 1, extentY = 1, minX = 0;
@@ -1096,12 +1115,13 @@ function createRayInspector(lab) {
     return out;
   }
 
-  function cube(cell, s) {
+  function cube(cell, s, prismHeight=0) {
     let p = [[-1000, -1000], [1000, -1000], [1000, 1000], [-1000, 1000]];
     for (let k = 0; k < 3; k++) {
-      const lo = Math.floor(cell[k] / s) * s;
+      const lo = prismHeight&&k===1?0:Math.floor(cell[k] / s) * s;
+      const hi = prismHeight&&k===1?prismHeight:lo+s;
       const a = basis[0][k], b = basis[1][k];
-      p = clip(p, a, b, lo + s - origin[k]);
+      p = clip(p, a, b, hi - origin[k]);
       p = clip(p, -a, -b, origin[k] - lo);
     }
     return p;
@@ -1110,7 +1130,10 @@ function createRayInspector(lab) {
   function rebuild() {
     const n = count();
     index = Math.max(0, Math.min(axis() === 'Y' ? 111 : 127, index));
-    rays = Array.from({ length: n }, (_, i) =>
+    const source=$('rayTraceSource').value;
+    nativeTrace=source==='sweep'||(source==='auto'&&$('mode').value.startsWith('1,'));
+    syncTraceLabels();
+    rays = nativeTrace ? lab.traceSweepSlice(axis(),index) : Array.from({ length: n }, (_, i) =>
       lab.traceRay(axis() === 'Y' ? i : index, axis() === 'Y' ? index : i)
     );
     chosen = Math.min(chosen, n - 1);
@@ -1131,15 +1154,15 @@ function createRayInspector(lab) {
     const unique = new Map();
     for (const r of rays) {
       for (const e of r.events) {
-        if (e.kind === 1 && e.value) {
+        if ((nativeTrace?e.kind===5:e.kind===1) && e.value) {
           const s = e.value;
           const key = s + ':' + e.cell.map(v => Math.floor(v / s)).join(',');
-          if (!unique.has(key)) unique.set(key, { s, poly: cube(e.cell, s) });
+          if (!unique.has(key)) unique.set(key, { s, poly: cube(e.cell, s, nativeTrace?r.worldHeight:0) });
         }
       }
     }
     regions = [...unique.values()];
-    for (const region of regions) for (const p of region.poly) {
+    if(!nativeTrace) for (const region of regions) for (const p of region.poly) {
       extentX = Math.max(extentX, p[0]); minX = Math.min(minX,p[0]);
       extentY = Math.max(extentY, Math.abs(p[1]));
     }
@@ -1212,6 +1235,12 @@ function createRayInspector(lab) {
         if (e.kind === 2 && (selected || $('raySteps').checked)) {
           point(xy(project(pos(r, e))), selected ? '#ffe08a' : colors[e.value] || '#7dc8ff', selected ? 3 : 1.6);
         }
+        if(nativeTrace && (selected || $('raySteps').checked) && ((e.kind>=4 && e.kind<=8)||e.kind===10)){
+          const color=e.kind===4||e.kind===5?colors[e.value]:e.kind===6?'#7dc8ff':e.kind===7?'#ffb64b':e.kind===8?'#c1a9ee':'#68b8b2';
+          // Shared operations may coincide at the same depth; the counters remain authoritative.
+          if(selected && e.kind===8){const stop=Math.min(e.end,r.events.at(-1).t);if(stop>e.t)line(xy(project(pos(r,e))),xy(project(pos(r,{t:stop}))), '#c1a9ee',3);}
+          point(xy(project(pos(r,e))),color,selected?2.8:1.35);
+        }
         if (e.kind === 3 && (selected || $('rayHits').checked)) {
           point(xy(project(pos(r, e))), selected ? '#ffb64b' : '#ff786b', selected ? 5 : 3);
         }
@@ -1234,7 +1263,7 @@ function createRayInspector(lab) {
     $('rayPixelInfo').textContent = r ? `Pixel (${r.x}, ${r.y})` : 'Hover a ray or a pixel on the selected slice';
     const c = r && r.counters;
     const values = {Steps:r?.steps, Cost:c ? c[0]+2*c[1]+3*c[2]+4*c[3]+2*c[4]+2*c[5]+c[6] : null,
-      Reads:c?.[5], Descents:c?.[4], Exits:c?.[6], Skips:c?.[7]};
+      Reads:c?.[5], Descents:c?.[4], Exits:c?.[6], Skips:c?.[7], Packets:c?.[10], Rejects:c?.[11], Columns:c?.[12]};
     for (const [key,value] of Object.entries(values)) $('rayStat'+key).textContent = value == null ? '—' : String(value);
     const peak = c ? Math.max(1,...c.slice(0,4)) : 1;
     [1,2,4,8].forEach((n,i)=>{
@@ -1242,7 +1271,10 @@ function createRayInspector(lab) {
       $('rayBar'+n).style.width = (c ? 100*c[i]/peak : 0)+'%';
     });
     const e = r?.events.at(-1), hit = e?.kind === 3;
-    $('rayHitResult').textContent = r ? (hit ? 'Hit' : 'Miss') : '—';
+    const maskEvent=nativeTrace&&r?.events.findLast(e=>e.kind===10||e.kind===4||e.kind===5);
+    $('rayMaskInfo').hidden=!maskEvent;
+    $('rayMaskInfo').textContent=maskEvent?`Last sampled Y mask: 0x${maskEvent.mask.toString(16).padStart(8,'0')} · XZ (${maskEvent.cell[0]}, ${maskEvent.cell[2]})`:'';
+    $('rayHitResult').textContent = r ? (r.truncated?'Trace truncated':hit ? 'Hit' : 'Miss') : '—';
     $('rayHitPosition').textContent = hit ? e.cell.join(', ') : '—';
     $('rayHitMaterial').textContent = hit ? String(e.value) : '—';
     $('rayHitDistance').textContent = hit ? (e.t*Math.hypot(...r.dir)).toFixed(2)+' blocks' : '—';
