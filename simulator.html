@@ -410,9 +410,10 @@
   }
   .ray-workspace {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;}
   .ray-canvas-wrap {flex:1 1 440px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;}
-  .ray-scroll {overflow:auto;height:clamp(440px,65vh,720px);border:1px solid var(--border-hi);border-radius:6px;background:#0d141c;overscroll-behavior:contain;}
-  .ray-zoom {display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;}
+  .ray-scroll {overflow:hidden;height:clamp(440px,65vh,720px);border:1px solid var(--border-hi);border-radius:6px;background:#0d141c;overscroll-behavior:contain;}
+  .ray-zoom {display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:12px;}
   .ray-zoom input {flex:1;min-width:0;accent-color:var(--accent);}
+  .ray-zoom button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);}
   .ray-zoom button {padding:4px 8px;font-size:12px;}
   #rayDetails {flex:0 1 260px;min-width:0;padding:12px;background:#111820;border:1px solid var(--border);border-radius:6px;display:grid;gap:10px;}
   .ray-head {display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font-size:13px;font-weight:600;}
@@ -783,8 +784,8 @@
       <button id="unlockRay" disabled>Unlock selected ray</button>
       <div class="ray-workspace">
         <div class="ray-canvas-wrap">
-          <div id="rayScroll" class="ray-scroll" tabindex="0" aria-label="Scrollable ray plot"><canvas id="rayPlot" width="900" height="540"></canvas></div>
-          <div class="ray-zoom"><label for="rayZoom">Zoom</label><input id="rayZoom" type="range" min="2" max="16" step="1" value="6"><span id="rayZoomValue">6 px/voxel</span><button id="rayHome" type="button">Camera</button></div>
+          <div id="rayScroll" class="ray-scroll" tabindex="0" aria-label="Ray plot: right drag to pan, wheel to zoom"><canvas id="rayPlot" width="900" height="540"></canvas></div>
+          <div class="ray-zoom"><label for="rayZoom">Zoom</label><input id="rayZoom" type="range" min="0.25" max="32" step="0.25" value="6"><span id="rayZoomValue">6 px/voxel</span><button id="rayHome" type="button">Camera</button><button id="rayAutoZoom" type="button" aria-pressed="false">Autozoom</button></div>
         </div>
         <div id="rayDetails">
           <div class="ray-head"><span>Selected ray</span><span id="rayLockState" class="ray-meta">Unlocked</span></div>
@@ -891,37 +892,67 @@ function createRayInspector(lab) {
   let plotHover = null;
   let basis = [], origin = [], scale = 6, offset = 0, ends = [], regions = [];
   const scroll = $('rayScroll');
-  let viewWidth = 0, viewHeight = 0, extentX = 1, extentY = 1;
-  function homePlot() {
-    scroll.scrollLeft = 0;
-    scroll.scrollTop = Math.max(0, (plot.height - viewHeight) / 2);
+  let viewWidth = 0, viewHeight = 0, extentX = 1, extentY = 1, minX = 0;
+  let panX = 0, panY = 0, autoZoom = false, panDrag = null;
+  const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
+  function setAuto(on) {
+    autoZoom = on;
+    $('rayAutoZoom').setAttribute('aria-pressed',String(on));
   }
-  function sizePlot(forceHome = false) {
+  function homePlot() { panX = panY = 0; draw(); }
+  function sizePlot() {
     const w = scroll.clientWidth || 900, h = scroll.clientHeight || 540;
-    const nextScale = +$('rayZoom').value || 6;
-    const changed = w !== viewWidth || h !== viewHeight || scale !== nextScale;
-    const centered = Math.abs((scroll.scrollTop || 0) - Math.max(0,(plot.height-viewHeight)/2)) < 2;
-    viewWidth = w; viewHeight = h; scale = nextScale;
-    const pw = Math.max(w, Math.ceil(64 + extentX * scale));
-    const ph = Math.max(h, Math.ceil(60 + 2 * extentY * scale));
-    const resized = plot.width !== pw || plot.height !== ph;
-    if (plot.width !== pw) plot.width = pw;
-    if (plot.height !== ph) plot.height = ph;
-    plot.style.width = pw + 'px'; plot.style.height = ph + 'px';
-    offset = ph / 2;
-    $('rayZoomValue').textContent = scale + ' px/voxel';
-    if (changed || forceHome) homePlot();
-    else if (resized && centered) scroll.scrollTop = Math.max(0,(ph-h)/2);
+    viewWidth = w; viewHeight = h;
+    if (autoZoom) {
+      scale = Math.max(0.01, Math.min(32,(w-64)/Math.max(1,extentX-minX),(h-60)/(2*extentY)));
+      panX = Math.max(0,-minX*scale); panY = 0;
+    }
+    // Never allow panning beyond the bounds of the slice (plus margin).
+    panX = clamp(panX, Math.min(0,w-32-extentX*scale-32), Math.max(0,-minX*scale));
+    const limitY = Math.max(0,extentY*scale+30-h/2);
+    panY = clamp(panY,-limitY,limitY);
+    if (plot.width !== w) plot.width = w;
+    if (plot.height !== h) plot.height = h;
+    plot.style.width = w+'px'; plot.style.height = h+'px';
+    offset = h/2 + panY;
+    $('rayZoom').value = clamp(scale,.25,32);
+    $('rayZoomValue').textContent = Number(scale.toFixed(2))+' px/voxel';
   }
-  $('rayZoom').oninput = () => { sizePlot(true); draw(); };
-  $('rayHome').onclick = homePlot;
+  $('rayZoom').oninput = () => { setAuto(false); scale = +$('rayZoom').value; homePlot(); };
+  $('rayHome').onclick = () => { setAuto(false); homePlot(); };
+  $('rayAutoZoom').onclick = () => { setAuto(!autoZoom); draw(); };
+  plot.onwheel = e => {
+    e.preventDefault();
+    if (!rays.length) return;
+    const [x,y] = pixel(e,plot), old = scale;
+    setAuto(false);
+    const delta = e.deltaY * (e.deltaMode===1?16:e.deltaMode===2?viewHeight:1);
+    scale = clamp(old*Math.exp(-delta*.0015),Math.min(.25,old),32);
+    panX = x-32-(x-32-panX)*scale/old;
+    panY = y-viewHeight/2-(y-viewHeight/2-panY)*scale/old;
+    draw();
+  };
+  plot.oncontextmenu = e => e.preventDefault();
+  plot.onpointerdown = e => {
+    if (e.button !== 2) return;
+    e.preventDefault(); setAuto(false);
+    panDrag = {id:e.pointerId,x:e.clientX,y:e.clientY};
+    plot.setPointerCapture(e.pointerId); plot.style.cursor='grabbing';
+  };
+  function stopPan(e) {
+    if (!panDrag || panDrag.id!==e.pointerId) return;
+    panDrag=null; plot.style.cursor='crosshair';
+    if(plot.hasPointerCapture(e.pointerId)) plot.releasePointerCapture(e.pointerId);
+  }
+  plot.onpointerup = plot.onpointercancel = plot.onlostpointercapture = stopPan;
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(()=>draw()).observe(scroll);
 
   const axis = () => $('rayAxis').value;
   const count = () => axis() === 'Y' ? 128 : 112;
   const pos = (r, e) => r.dir.map((v, i) => r.origin[i] + v * e.t);
   const uv = p => p.map((v, i) => v - origin[i]);
   const project = p => { const a = uv(p); return [dot(a, basis[0]), dot(a, basis[1])]; };
-  const xy = p => [32 + p[0] * scale, offset - p[1] * scale];
+  const xy = p => [32 + panX + p[0] * scale, offset - p[1] * scale];
 
   function line(a, b, color, width = 1) {
     pc.strokeStyle = color;
@@ -998,7 +1029,7 @@ function createRayInspector(lab) {
       maxX = Math.max(maxX, p[0]);
       maxY = Math.max(maxY, Math.abs(p[1]));
     }
-    extentX = maxX; extentY = maxY;
+    extentX = maxX; extentY = maxY; minX = 0;
 
     const unique = new Map();
     for (const r of rays) {
@@ -1012,7 +1043,7 @@ function createRayInspector(lab) {
     }
     regions = [...unique.values()];
     for (const region of regions) for (const p of region.poly) {
-      extentX = Math.max(extentX, p[0]);
+      extentX = Math.max(extentX, p[0]); minX = Math.min(minX,p[0]);
       extentY = Math.max(extentY, Math.abs(p[1]));
     }
     draw();
@@ -1027,10 +1058,10 @@ function createRayInspector(lab) {
     for (const [spacing, id, color] of [[1, 'rayGrid', '#222f3c'], [2, 'rayGrid2', '#2b3b48'], [4, 'rayGrid4', '#334653'], [8, 'rayGrid8', '#40535f']]) {
       if (!$(id).checked || scale * spacing < 3) continue;
       const bounds = [
-        [-32 / scale, (offset - plot.height) / scale],
-        [(plot.width - 32) / scale, (offset - plot.height) / scale],
-        [(plot.width - 32) / scale, offset / scale],
-        [-32 / scale, offset / scale]
+        [(-32-panX) / scale, (offset - plot.height) / scale],
+        [(plot.width - 32-panX) / scale, (offset - plot.height) / scale],
+        [(plot.width - 32-panX) / scale, offset / scale],
+        [(-32-panX) / scale, offset / scale]
       ];
       for (let k = 0; k < 3; k++) {
         const a = basis[0][k], b = basis[1][k];
@@ -1096,8 +1127,8 @@ function createRayInspector(lab) {
     point(start, '#fff', 4);
     pc.fillStyle = '#d0e0ee';
     pc.font = '13px system-ui';
-    pc.fillText('Camera', 8, offset - 10);
-    pc.fillText('1 voxel = ' + scale.toFixed(1) + ' px', 10, offset - viewHeight/2 + 20);
+    pc.fillText('Camera', 8+panX, offset - 10);
+    pc.fillText('1 voxel = ' + scale.toFixed(1) + ' px', 10, 20);
     screenDraw();
 
     const r = rays[chosen];
@@ -1200,7 +1231,11 @@ function createRayInspector(lab) {
     return next;
   }
   plot.onpointermove = e => {
-    if (rayLocked) return;
+    if (panDrag && panDrag.id===e.pointerId) {
+      panX+=e.clientX-panDrag.x; panY+=e.clientY-panDrag.y;
+      panDrag.x=e.clientX; panDrag.y=e.clientY; draw(); return;
+    }
+    if (rayLocked || panDrag) return;
     const wasHover = plotHover;
     plotHover = true;
     const next = nearestRay(e);
@@ -1208,6 +1243,7 @@ function createRayInspector(lab) {
   };
   plot.onpointerleave = () => { plotHover = null; if (!rayLocked) draw(); };
   plot.onclick = e => {
+    if (e.button !== undefined && e.button !== 0) return;
     if (rayLocked) { rayLocked = false; }
     else { const next = nearestRay(e); if (next < 0) return; chosen = next; rayLocked = true; }
     $('unlockRay').disabled = !rayLocked; draw();
