@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Minespclone V59n · Chunk Explorer</title>
+<title>Minespclone V59 final · World Map Laboratory</title>
 <style>
   :root {
     --bg: #0f161e;
@@ -585,11 +585,29 @@
 
   <header class="topbar">
     <div class="title-group">
-      <h1>Chunk explorer · V59n <span class="badge">Codec &amp; World Atlas</span></h1>
-      <p>Procedural terrain · LRU16 / RAW / RLE · Shared C++ WASM engine</p>
+      <h1>World map laboratory · V59 final <span class="badge">Scene &amp; World Atlas</span></h1>
+      <p>Procedural terrain &amp; imported scenes · Shared C++ WASM engine</p>
     </div>
     <a class="nav-link" href="simulator.html">Open rendering laboratory →</a>
   </header>
+
+  <section class="panel" aria-label="Scene management">
+    <div class="card-header"><h2>Scene management</h2><small id="sceneInfo">Procedural world · no imported scene</small></div>
+    <div class="control-card-row">
+      <select id="sceneList" aria-label="Saved scenes"><option value="">Procedural world</option></select>
+      <button id="loadScene" disabled>Load scene</button><button id="saveScene" disabled>Save scene</button><button id="copyScene" disabled>Copy scene</button>
+      <button id="importScene" disabled>Import code</button><button id="importFile" disabled>Import file</button><button id="exportArchive" disabled>Export archive</button><button id="deleteScene" disabled>Delete scene</button>
+      <input id="sceneFile" type="file" accept=".mescene,.json,.txt,application/octet-stream" hidden>
+      <button id="clearScene" disabled>Detach scene</button><button id="jumpCamera" disabled>Jump to camera</button>
+    </div>
+    <div class="control-card-row" style="margin-top:10px">
+      <label class="check"><input id="showGenerated" type="checkbox" checked> Show generated terrain</label>
+      <label class="check"><input id="showModified" type="checkbox" checked> Apply saved changes</label>
+      <label class="check"><input id="highlightModified" type="checkbox" checked> Highlight modified chunks</label>
+      <label class="check"><input id="showCamera" type="checkbox" checked> Show saved camera</label>
+    </div>
+    <p class="help-note">Scene inspection is isolated from the working simulator. Purple outlines identify columns with voxel differences; they are not a record of previously resident RAM chunks. Toggle Apply saved changes to compare the procedural baseline. Archive exports contain every voxel in the selected rectangle (all 32 Y blocks).</p>
+  </section>
 
   <section class="panel" aria-label="World and Map Controls">
     <div class="toolbar-grid">
@@ -636,7 +654,8 @@
               <option value="terrain">Shaded terrain</option>
               <option value="river">River field</option>
               <option value="height">Elevation</option>
-              <option value="caveSlice">Underground cavities at Y</option>
+              <option value="changes">Voxel changes at Map Y</option>
+               <option value="caveSlice">Underground cavities at Y</option>
               <option value="caveProjection">Cavity count in Y range</option>
               <option value="noiseSlice">Noise field at Y</option>
               <option value="ratio">Compression ratio</option>
@@ -925,6 +944,7 @@
 })();
 </script>
 <script src="lab.js"></script>
+<script src="scene.js"></script>
 <script src="volume_gl.js"></script>
 <script src="map.js"></script>
 </body>

@@ -1144,6 +1144,17 @@ static bool shiftWorldRing(int dcx, int dcz) {
 #ifndef LAB_CUBE_EXIT
 #define LAB_CUBE_EXIT(...) ((void)0)
 #endif
+#ifndef LAB_NATIVE_SELECT
+#define LAB_NATIVE_SELECT(...) ((void)0)
+#define LAB_NATIVE_STEPS(...) ((void)0)
+#define LAB_NATIVE_HIT(...) ((void)0)
+#define LAB_SWEEP_COLUMN(...) ((void)0)
+#define LAB_SWEEP_PENDING(...) ((void)0)
+#define LAB_SWEEP_WORD(...) ((void)0)
+#define LAB_SWEEP_PIXEL(...) ((void)0)
+#define LAB_SWEEP_HIT(...) ((void)0)
+#endif
+
 static inline int hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
   if (!sc.y_summary) return 8;
   LAB_COUNT(2); LAB_COUNT(4);
@@ -1711,6 +1722,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const int cx = vx >> shift, cz = vz >> shift;
           if (cx == cachedX[level] && cz == cachedZ[level]) continue;
           cachedX[level] = cx; cachedZ[level] = cz;
+          LAB_SWEEP_PENDING(pending,3-level,1);
+          if(level)LAB_SWEEP_PENDING(pending,4,1);
           const uint32_t chunkY = sweepChunkY(col,size,vx&7,vz&7);
           if (sweep_diagnostics) ++sweep_stats.chunk_tests;
           const int nx = sx > 0 ? size-(vx&(size-1)) : (vx&(size-1))+1;
@@ -1732,6 +1745,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           }
           if (!reject) continue;
           if (sweep_diagnostics) ++sweep_stats.chunk_rejects;
+          LAB_SWEEP_PENDING(pending,7,1);
           if (boundary >= depthLimit) return;
           int ax = 0, az = 0;
           if (xWins) {
@@ -1741,6 +1755,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             az = nz;
             if (tx < boundary) ax = 1 + (boundary-1-tx)/ddx;
           }
+          LAB_SWEEP_PENDING(pending,6,1);LAB_SWEEP_PENDING(pending,-1,ax+az);
           if (sweep_diagnostics) sweep_stats.skipped_cells += ax + az;
           vx += sx*ax; vz += sz*az;
           tx = sweepAdvance(tx,ddx,ax); tz = sweepAdvance(tz,ddz,az);
@@ -1751,6 +1766,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         if (jumped) continue;
       }
       if (sweep_diagnostics) ++sweep_stats.fine_cells;
+      LAB_SWEEP_PENDING(pending,12,1);
       const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
@@ -1773,8 +1789,10 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const int64_t endB = yb - stepB*(hi_py-lo_py);
           const int lowY = (int)(((endA < endB ? endA : endB)-1) >> 36);
           const int highY = (int)((ya > yb ? ya : yb) >> 36);
+          LAB_SWEEP_WORD(word,candidates,10,1);
           if (sweep_diagnostics) ++sweep_stats.packet_tests;
           if (!(occ & sweepRange(lowY, highY))) {
+            LAB_SWEEP_WORD(word,candidates,11,1);
             if (sweep_diagnostics) ++sweep_stats.packet_rejects;
             continue;
           }
@@ -1789,6 +1807,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             // entry boundary enter the lower voxel, except at the eye.
             const int a = (int)((ya - (slope < 0 && enter > 0 ? 1 : 0)) >> 36);
             const int b = (int)((yb - (slope > 0 ? 1 : 0)) >> 36);
+            LAB_SWEEP_PIXEL(py,0,1);
             const uint32_t hit = occ & (slope < 0 ? sweepRange(b,a) : sweepRange(a,b));
             if (!hit) continue;
             const int vy = slope < 0 ? 31-__builtin_clz(hit) : __builtin_ctz(hit);
@@ -1807,6 +1826,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             }
             const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
             const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
+            LAB_SWEEP_PIXEL(py,5,1);LAB_SWEEP_HIT(py,block,hitAxis,slope,t,u,v,dx,dz);
             dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog);
             pending[word] &= ~(1U<<bit);
             --remaining;
@@ -1815,6 +1835,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
       }
     }
     if (exit >= depthLimit) break;
+    LAB_SWEEP_PENDING(pending,-1,1);
     enter = exit;
     if (tx < tz) { tx = tx > 0x3fffffff-ddx ? 0x3fffffff : tx+ddx; vx += sx; axis=0; }
     else         { tz = tz > 0x3fffffff-ddz ? 0x3fffffff : tz+ddz; vz += sz; axis=2; }
@@ -1840,6 +1861,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
   int32_t dz = (int32_t)(sy*65536.0f)+(start-SCREEN_W/2)*rightZ;
   platformBeginPixels();
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
+    LAB_SWEEP_COLUMN(x);
     sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
     if (cfg.show_crosshair) {
       if (x == SCREEN_W/2) {
@@ -1982,6 +2004,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               if(sm>0 ? a.resume<nextM : a.resume>nextM) nextM=a.resume;
               continue;
             }
+            LAB_NATIVE_SELECT(base+i,py);
             int laneM=m;
             while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo)) {
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
@@ -1992,17 +2015,19 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               const uint32_t entry=cache[index];
               const bool hit=(entry&0xffffff00U)==key;
               PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
-              if(hit) block=uint8_t(entry);
+              if(hit) {LAB_COUNT(8);block=uint8_t(entry);}
 #if PLANE_CACHE_STATS
               if(sweep_diagnostics) { if(hit) ++hits; else ++misses; }
 #endif
               if(!hit) {
                 bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
                 PROF(if(empty) ++prof.emptyReuse);
+                if(empty)LAB_COUNT(9);
                 const SubChunk *sc=nullptr;
                 if(!empty) {
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
+                  LAB_COUNT(3);
                   const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
                   PROF(++prof.size[size]);
                   if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
@@ -2010,7 +2035,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 }
                 // hddaEmptySize()==0 already proves this voxel occupied.
                 if(!empty && sc) {
-                  block=subchunkGetVoxel(sc,lx,ly,lz);
+                  LAB_COUNT(5);block=subchunkGetVoxel(sc,lx,ly,lz);
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
                 cache[index]=key|block;
@@ -2021,6 +2046,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 const int32_t px=ox+(int32_t)(((int64_t)a.t*dx)>>16);
                 const int32_t pz=oz+(int32_t)(((int64_t)a.t*dz)>>16);
                 const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
+                LAB_NATIVE_HIT(base+i,py,block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,dx,dz);
                 strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
                 pending&=~(1U<<i); break;
               }
@@ -2029,6 +2055,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               // no occupancy/cache accesses inside this bounded event loop.
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
+                LAB_COUNT(7);
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
                 if(emptySize==8) {
@@ -2078,6 +2105,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 PROF(++cubeHistogram[emptySize][a.steps-histStart]);
 #endif
                 }
+                LAB_CUBE_EXIT(emptySize,x,y,z,xm?laneM:a.n,a.y,xm?a.n:laneM);
                 if(!(pending&(1U<<i)) || a.steps>=budget || (unsigned)laneM>=boundM ||
                    (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) {
                   pending&=~(1U<<i); break;
@@ -2108,6 +2136,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; if(Jump) laneM+=sm; break;
               } else {pending&=~(1U<<i);break;}
             }
+            LAB_NATIVE_STEPS(a.steps);
             if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) pending&=~(1U<<i);
             if(Jump && (pending&(1U<<i))) {
               if((unsigned)laneM>=boundM) pending&=~(1U<<i);

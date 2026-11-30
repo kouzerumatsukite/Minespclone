@@ -1,0 +1,197 @@
+=== node scene_test.js ===
+PASS raw4 850 characters
+PASS raw8 864 characters
+PASS xor4 727 characters
+PASS sparse 1642 characters
+PASS adaptive selection xor4 { raw4: 634, raw8: 645, xor4: 542, sparse: 1228 }
+PASS canonical -> R55 -> actual engine load
+PASS 2x2x4 archive coverage including generated voxels and explicit air 1039 bytes
+PASS malformed legacy offset table and reconstructed checksum rejection
+=== node native_diagnostic_test.js ===
+PASS Plane 4 counter sums match native profiler; texture parity retained
+PASS Plane 8 counter sums match native profiler; texture parity retained
+PASS Plane 16 counter sums match native profiler; texture parity retained
+PASS Plane 32 counter sums match native profiler; texture parity retained
+PASS Vertical Sweep shared probes, packet rejects, actual hits, texture parity
+=== node playground_test.js ===
+PASS: actual WASM startup, compact named save/copy/reload, selected renderer diagnostics and reference labels (mock DOM).
+=== node map_ui_test.js ===
+PASS: right-drag 16×16 cap, 128×128 slice, automatic atlas LOD without chunk generation, return to detail
+PASS: WASM-backed hover, selection, X/Z slices, middle pan, clear, cave raster. Initial chunks: 972 canvas draws: 778
+PASS: shared named scene load, map isolation, source toggles, voxel changes mode and detach (mock DOM)
+=== node test_hierarchy.js ===
+8 [ 4, 244, 850419, 255 ]
+9 [ 9, 258, 471336, 258 ]
+10 [ 3, 93, 214616, 93 ]
+11 [ 1, 89, 147557, 89 ]
+12 [ 1, 76, 109163, 76 ]
+13 [ 0, 30, 43312, 30 ]
+14 [ 0, 1, 8983, 1 ]
+15 [ 2, 93, 205633, 93 ]
+16 [ 44, 1292, 2386436, 1292 ]
+17 [ 2, 191, 300032, 191 ]
+18 [ 9, 284, 514648, 284 ]
+19 [ 2, 93, 205633, 93 ]
+PASS 14336 ray colors and 172032 metric values
+=== node test_adaptive_fog.js ===
+Renderer 0 16 fog changed pixels 306
+Renderer 1 16 fog changed pixels 298
+Renderer 2 4 fog changed pixels 303
+Renderer 2 8 fog changed pixels 303
+Renderer 2 16 fog changed pixels 303
+Renderer 2 32 fog changed pixels 303
+PASS exact RGB565 blend for HDDA and flat textures { near: 8586, far: 0, changed: 306 }
+=== node test_diagnostics.js ===
+PASS: Riverlands, large limits, diagnostic output diversity, save/reload {
+  '1': { colors: 64, ms: 12 },
+  '2': { colors: 6, ms: 11 },
+  '3': { colors: 11, ms: 11 },
+  '4': { colors: 11, ms: 11 },
+  '5': { colors: 5, ms: 12 },
+  '6': { colors: 6, ms: 11 },
+  '7': { colors: 13, ms: 10 },
+  '8': { colors: 131, ms: 10 }
+}
+=== node ray_test.js ===
+PASS: 43008 actual HDDA rays, 22387 hits, 20621 misses, 326499 cube exits; RGB565 matches rendered pixels outside crosshair
+=== node limits_test.js ===
+Large window: [ 255, 3844, 31, 3844, 1914 ]
+Plane 4: 22 differing pixels at 255 steps
+Plane 8: 22 differing pixels at 255 steps
+Plane 16: 22 differing pixels at 255 steps
+Plane 32: 22 differing pixels at 255 steps
+PASS limits, large-window HDDA trace, resize back
+=== node test.js ===
+0 4 b34129fc 3.735 hist [
+  [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0
+  ],
+  [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0
+  ],
+  [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0
+  ]
+]
+1 4 4b47dd0d 0.430 hist [
+  [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0
+  ],
+  [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0
+  ],
+  [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0, 0,
+    0, 0, 0, 0, 0, 0, 0
+  ]
+]
+2 4 b34129fc 3.752 hist [
+  [
+    0, 13137, 13603, 10754, 3330,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0
+  ],
+  [
+       0, 3826, 3276, 3122, 3647, 4696,
+    4534, 2732, 1059,  260,    0,    0,
+       0,    0,    0,    0,    0,    0,
+       0,    0,    0,    0,    0
+  ],
+  [
+     0, 41, 44, 27, 32,  6, 25, 32,
+    22, 32, 23, 13, 28, 40, 28,  4,
+     0,  0,  0,  0,  0,  0,  0
+  ]
+]
+2 8 b34129fc 2.989 hist [
+  [
+    0, 13316, 13184, 10580, 3323,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0
+  ],
+  [
+       0, 3813, 3277, 3105, 3640, 4646,
+    4512, 2677, 1057,  260,    0,    0,
+       0,    0,    0,    0,    0,    0,
+       0,    0,    0,    0,    0
+  ],
+  [
+     0, 41, 44, 27, 32,  6, 25, 32,
+    22, 32, 23, 13, 27, 41, 28,  4,
+     0,  0,  0,  0,  0,  0,  0
+  ]
+]
+2 16 b34129fc 2.832 hist [
+  [
+    0, 13199, 12808, 10510, 3322,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0
+  ],
+  [
+       0, 3760, 3350, 3130, 3727, 4451,
+    4508, 2643, 1067,  260,    0,    0,
+       0,    0,    0,    0,    0,    0,
+       0,    0,    0,    0,    0
+  ],
+  [
+     0, 41, 44, 27, 32,  6, 25, 32,
+    22, 32, 23, 13, 30, 38, 28,  4,
+     0,  0,  0,  0,  0,  0,  0
+  ]
+]
+2 32 b34129fc 2.711 hist [
+  [
+    0, 13205, 12072, 10353, 3322,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0,     0,    0,
+    0,     0,     0
+  ],
+  [
+       0, 3734, 3379, 3157, 3744, 4594,
+    4501, 2639, 1079,  260,    0,    0,
+       0,    0,    0,    0,    0,    0,
+       0,    0,    0,    0,    0
+  ],
+  [
+     0, 41, 44, 28, 31,  6, 25, 32,
+    23, 31, 23, 13, 30, 38, 28,  4,
+     0,  0,  0,  0,  0,  0,  0
+  ]
+]
+Storage reload and pixel comparison passed
+=== node volume_gl_test.js ===
+PASS: exposed faces, cutaway, cached mesh on orbit/grid/slice changes, empty volume
+=== node map_stats_test.js ===
+Encoded-stream histogram accounting passed: 4096 chunks
+
+=== native C++ ===
+[Pool] 1024 slots, 344 bytes/slot, heap 1000000 B
+Auto pool=1024 used=415 grid=128x128 slotBytes=2
+wide plane 4 76f74f19 vs 76f74f19
+wide plane 8 76f74f19 vs 76f74f19
+wide plane 16 76f74f19 vs 76f74f19
+wide plane 32 76f74f19 vs 76f74f19
+[Pool] 40 slots, 344 bytes/slot, heap 28096 B
+[Pool] 0 slots, 344 bytes/slot, heap 10240 B
+[Pool] Allocation failed: insufficient heap
+Adaptive budget and insufficient heap checks passed
+
+Chromium navigation: ERR_BLOCKED_BY_ADMINISTRATOR; physical ESP untested.

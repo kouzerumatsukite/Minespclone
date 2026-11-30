@@ -53,14 +53,31 @@ static LabRayEvent rayEvents[1024];
 static int rayCount=0;static bool rayCapture=false;
 static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<1024)rayEvents[rayCount++]={k,x,y,z,t,v};}
 static int rayStepsUsed=0,rayHitAxis=0;
-static uint8_t rayTexture=0;
-#define LAB_RAY_TEXTURE(pal) do {if(rayCapture) rayTexture=(pal);} while(0)
 #define LAB_RAY_RESULT(s,a) do { if(rayCapture){rayStepsUsed=(s);rayHitAxis=(a);} } while(0)
 #define LAB_RAY_EVENT(...) labRayEvent(__VA_ARGS__)
 // Counters: 1/2/4/8 level visits, descents, material reads, completed exits, skip calls.
 static uint16_t rayCounters[8];
-#define LAB_COUNT(i) do {if(rayCapture) ++rayCounters[i];} while(0)
-#define LAB_CUBE_EXIT(s,x,y,z,a,b,c) do {if(rayCapture && (((x)&~((s)-1))!=((a)&~((s)-1)) || ((y)&~((s)-1))!=((b)&~((s)-1)) || ((z)&~((s)-1))!=((c)&~((s)-1)))) ++rayCounters[6];} while(0)
+static uint8_t rayTexturePal=0;
+#define LAB_RAY_TEXTURE(pal) do {if(rayCapture)rayTexturePal=pal;} while(0)
+// Instrument the actual Plane lanes / Vertical Sweep pending masks. This
+// storage and all active instrumentation are browser-only.
+struct NativeRay {uint16_t count[13],steps;int32_t t,dx,dy,dz,u,v;uint8_t block,axis;};
+static NativeRay nativeRays[128*112];
+static bool nativeActive=false;static int nativeIndex=0,nativeColumn=0;
+static inline void labCount(int i){if(rayCapture)++rayCounters[i];else if(nativeActive)++nativeRays[nativeIndex].count[i];}
+#define LAB_COUNT(i) labCount(i)
+#define LAB_CUBE_EXIT(s,x,y,z,a,b,c) do {if((rayCapture||nativeActive) && (((x)&~((s)-1))!=((a)&~((s)-1)) || ((y)&~((s)-1))!=((b)&~((s)-1)) || ((z)&~((s)-1))!=((c)&~((s)-1)))) labCount(6);} while(0)
+#define LAB_NATIVE_SELECT(x,y) do{if(nativeActive)nativeIndex=(y)*128+(x);}while(0)
+#define LAB_NATIVE_STEPS(s) do{if(nativeActive)nativeRays[nativeIndex].steps=s;}while(0)
+#define LAB_SWEEP_COLUMN(x) do{if(nativeActive)nativeColumn=x;}while(0)
+static inline void labSweepWord(int word,uint32_t mask,int i,int n){if(!nativeActive)return;while(mask){int bit=__builtin_ctz(mask);mask&=mask-1;int y=word*32+bit;if(y>=112)continue;auto &r=nativeRays[y*128+nativeColumn];if(i<0)r.steps+=n;else r.count[i]+=n;}}
+static inline void labSweepPending(const uint32_t *mask,int i,int n){if(nativeActive)for(int w=0;w<4;++w)labSweepWord(w,mask[w],i,n);}
+#define LAB_SWEEP_PENDING(mask,i,n) labSweepPending(mask,i,n)
+#define LAB_SWEEP_WORD(word,mask,i,n) labSweepWord(word,mask,i,n)
+#define LAB_SWEEP_PIXEL(y,i,n) do{if(nativeActive)nativeRays[(y)*128+nativeColumn].count[i]+=n;}while(0)
+static inline void labNativeHit(int x,int y,int b,int a,int dy,int t,int u,int v,int dx,int dz){if(!nativeActive)return;auto &r=nativeRays[y*128+x];r.block=b;r.axis=a;r.dy=dy;r.t=t;r.u=u;r.v=v;r.dx=dx;r.dz=dz;}
+#define LAB_NATIVE_HIT(...) labNativeHit(__VA_ARGS__)
+#define LAB_SWEEP_HIT(y,b,a,dy,t,u,v,dx,dz) labNativeHit(nativeColumn,y,b,a,dy,t,u,v,dx,dz)
 #include "main/engine.h"
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
@@ -82,22 +99,41 @@ unsigned* labHistogram(){return &cubeHistogram[0][0];}
 }
 // Procedural map inspection never modifies the resident world or camera.
 static uint8_t mapPreset=0;
+static int mapGround=-1,mapWater=-1;
+static void applyMapPreset(){applyWorldPreset(mapPreset);if(mapGround>=0)cfg.base_ground=mapGround;if(mapWater>=0)cfg.water_level=mapWater;}
 static uint32_t mapSeed=0;
 static uint8_t mapGenerator=CURRENT_GENERATOR;
 extern "C" int labMapSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;mapSeed=v?s:0;mapGenerator=v;return 1;}
-extern "C" int labMapPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;mapPreset=p;return 1;}
+extern "C" int labMapPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;mapPreset=p;mapGround=mapWater=-1;return 1;}
+extern "C" int labMapConfig(int ground,int water){if(ground<3||ground>26||water<0||water>27)return 0;mapGround=ground;mapWater=water;return 1;}
 static uint32_t mapStats[25];
 static uint8_t mapRaw[256], mapEncoded[260];
 extern "C" uint32_t* labChunk(int x,int y,int z){
  if(!validPresetVersion(mapPreset,mapGenerator))return nullptr;
  if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return nullptr;
- EngineConfig previous=cfg;uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;applyWorldPreset(mapPreset);worldSeed=mapSeed;generatorVersion=mapGenerator;
+ EngineConfig previous=cfg;uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;applyMapPreset();worldSeed=mapSeed;generatorVersion=mapGenerator;
  SubChunk sc={}; uint32_t t=platformMicros();
  generateSubchunk(x*8,z*8,y,32,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
  cfg=previous;worldSeed=oldSeed;generatorVersion=oldGen;mapStats[0]=platformMicros()-t;t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,mapEncoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(mapEncoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
 }
 extern "C" uint8_t* labChunkEncoded(){return mapEncoded;}
 extern "C" uint8_t* labChunkPixels(){return mapRaw;}
+// Browser interchange adapter: use the current storage/codec implementation,
+// but do not expose its binary layout as part of the portable scene format.
+extern "C" int labStoredChunk(int x,int y,int z){
+ if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return -1;
+ char p[64],d[64];regionstore::path(p,sizeof(p),0,x,z);regionstore::variant(d,p,"_dirty.r55");
+ regionstore::Record r;int state=regionstore::latest(p,d,regionstore::key(x,y,z),r);
+ if(state==1&&!regionstore::decode(r,mapRaw))return -1;return state;
+}
+extern "C" uint32_t* labAnalyzeRaw(){
+ uint32_t t=platformMicros();unsigned n=voxelcodec::encode(mapRaw,mapEncoded);mapStats[0]=0;mapStats[1]=platformMicros()-t;mapStats[2]=n;
+ uint8_t check[256];unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(mapEncoded,n,check,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;
+ for(unsigned i=0;i<256;i++)if(check[i]!=mapRaw[i])mapStats[4]=0;
+ for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;
+ for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
+}
+
 
 extern "C" int labStorageTest(int stage){
  const char* p="/w0/region-test.r55";uint8_t a[256],b[256];memset(a,0x55,256);
@@ -106,8 +142,8 @@ extern "C" int labStorageTest(int stage){
  if(regionstore::scan(p,8,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(a[i]!=b[i])return 0;return 1;
 }
 
-extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyWorldPreset(mapPreset);int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<cfg.water_level?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
-extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyWorldPreset(mapPreset);int h=terrainHeight(x,z);int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?int(terrainCave(x,y,z,h)):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
+extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyMapPreset();int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<cfg.water_level?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
+extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyMapPreset();int h=terrainHeight(x,z);int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?int(terrainCave(x,y,z,h)):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int d=riverDistance(x,z);worldSeed=oldSeed;generatorVersion=oldGen;return d;}
 
 // Trace exactly the HDDA render path for a single screen pixel.
@@ -128,7 +164,7 @@ extern "C" int labTraceRay(int px,int py){
  rayInfo[0]=ox;rayInfo[1]=oy;rayInfo[2]=oz;rayInfo[3]=dx;rayInfo[4]=dy;rayInfo[5]=dz;
  const int step=dy>=0?1:-1;const unsigned ad=dy>=0?dy:-dy;
  const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
- memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayTexture=0;rayCapture=true;
+ memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
  #define TRACE(H) (cfg.fog_enabled?traceRaySpecialized<H,true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<H,false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr))
  rayInfo[6]=cfg.world_h==16?TRACE(16):cfg.world_h==24?TRACE(24):TRACE(32);
  #undef TRACE
@@ -176,8 +212,10 @@ static uint32_t metricSummary[4], metricHistogram[32];
 extern "C" uint16_t* labMetricPixels(){return metricPixels;}
 extern "C" uint32_t* labMetricSummary(){return metricSummary;}
 extern "C" uint32_t* labMetricHistogram(){return metricHistogram;}
-static int metricValue(int mode){const auto &s=rayCounters;switch(mode){
-case 8:return rayStepsUsed;case 9:return s[1]+s[2]+s[3];case 10:return s[3];case 11:return s[2];case 12:return s[1];case 13:return s[0];case 14:return s[5];case 15:return s[6];case 16:return s[0]+2*s[1]+3*s[2]+4*s[3]+2*s[4]+2*s[5]+s[6];case 17:return s[4];case 18:return s[0]+s[1]+s[2]+s[3];case 19:return s[7];default:return 0;}}
+static int metricFor(int mode,unsigned steps,const uint16_t *s){switch(mode){
+case 8:return steps;case 9:return s[1]+s[2]+s[3];case 10:return s[3];case 11:return s[2];case 12:return s[1];case 13:return s[0];case 14:return s[5];case 15:return s[6];case 16:return s[0]+2*s[1]+3*s[2]+4*s[3]+2*s[4]+2*s[5]+s[6];case 17:return s[4];case 18:return s[0]+s[1]+s[2]+s[3];case 19:return s[7];case 20:return s[8];case 21:return s[9];case 22:return s[10];case 23:return s[11];case 24:return s[12];default:return 0;}}
+static int metricValue(int mode){return metricFor(mode,rayStepsUsed,rayCounters);}
+
 
 static const uint8_t diagnosticColors[14][3]={{0,0,0},{55,60,70},{145,150,160},{132,81,40},{55,190,65},{238,205,80},{20,150,235},{105,60,25},{20,110,45},{100,105,120},{205,140,65},{215,220,230},{255,255,255},{155,220,250}};
 static uint16_t heatColor(float u){
@@ -185,10 +223,9 @@ static uint16_t heatColor(float u){
 }
 static uint16_t diagnosticShade(int block,int axis,int dirY,int t,bool shaded){
  const auto &c=diagnosticColors[block];int shade=axis==1?(dirY<0?0:3):axis==0?1:2;
- const int mul[4]={255,210,174,134};int m=shaded?mul[shade]:255;
- const uint16_t color=rgb565(c[0]*m/255,c[1]*m/255,c[2]*m/255);
- return cfg.fog_enabled?blendSkyFog(color,t,dirY):color;
+ const int mul[4]={255,210,174,134};int m=shaded?mul[shade]:255;uint16_t color=rgb565(c[0]*m/255,c[1]*m/255,c[2]*m/255);return cfg.fog_enabled?blendSkyFog(color,t,dirY):color;
 }
+static uint16_t diagnosticFlatTexture(int pal,int t,int dy){uint16_t c=palette_lut[0][pal];return cfg.fog_enabled?blendSkyFog(c,t,dy):c;}
 // Cache a representative material for each aligned occupied cube in this frame.
 struct DiagnosticCube {int key;uint8_t block;};
 static DiagnosticCube diagnosticCache[8192];
@@ -212,8 +249,8 @@ extern "C" uint16_t* labDiagnostic(int mode){
   if(mode>=8&&mode<=19)metricPixels[y*SCREEN_W+x]=metricValue(mode);
   else if(mode==1||mode==2||mode==7){
    if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];
-    if(mode==7){color=palette_lut[0][rayTexture];if(cfg.fog_enabled)color=blendSkyFog(color,e.t,rayInfo[4]);}
-    else if(mode==2)color=diagnosticShade(e.value,rayHitAxis,rayInfo[4],e.t,false);
+    if(mode==2)color=diagnosticShade(e.value,rayHitAxis,rayInfo[4],e.t,false);
+    else if(mode==7)color=diagnosticFlatTexture(rayTexturePal,e.t,rayInfo[4]);
     else {float dx=rayInfo[3]/65536.f,dy=rayInfo[4]/65536.f,dz=rayInfo[5]/65536.f;float d=e.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);color=heatColor(d/cfg.max_ray_steps);}
    }else if(mode==1)color=rgb565(12,20,28);
   }else if(mode>=3&&mode<=6){const int s=1<<(mode-3);for(int i=0;i<rayCount;++i){const auto &e=rayEvents[i];const auto &o=rayEvents[0];if(s>1&&(e.x&~(s-1))==(o.x&~(s-1))&&(e.y&~(s-1))==(o.y&~(s-1))&&(e.z&~(s-1))==(o.z&~(s-1)))continue;if(e.kind==3||(e.kind==1&&e.value<s)){int b=s==1?e.value:representative(e.x,e.y,e.z,s);if(b){color=diagnosticShade(b,s==1?rayHitAxis:entryAxis(e,s),rayInfo[4],e.t,true);break;}}}}
@@ -226,4 +263,17 @@ extern "C" uint16_t* labDiagnostic(int mode){
   for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){int i=y*SCREEN_W+x;uint32_t v=metricPixels[i];unsigned bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffff;}
  }else{memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));}
  diagnosticBatch=false; return diagnosticPixels;
+}
+
+// Hit/metric diagnostics from the selected native renderer. 4³/2³/8³
+// occupied-cube visualization remains explicitly an HDDA reference.
+extern "C" uint16_t* labNativeDiagnostic(int mode,int renderer,int width){
+ if(renderer==0||(mode>=4&&mode<=6))return labDiagnostic(mode);
+ if(renderer<1||renderer>2||mode<1||mode>24||!validPlaneWidth(width))return nullptr;
+ memset(nativeRays,0,sizeof(nativeRays));nativeActive=true;labRender(renderer,width,1);nativeActive=false;
+ memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));
+ if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer==2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
+ else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint16_t color=framebuffer[i];if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=(r.axis==1&&r.dy<0?top_atlas:tex_atlas)[r.block][tv*16+tu];color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgb565(12,20,28);diagnosticPixels[i]=color;}
+ if(cfg.show_crosshair)for(int y=0;y<112;++y)for(int x=0;x<128;++x)if((x==64&&abs(y-56)<=3)||(y==56&&abs(x-64)<=3))diagnosticPixels[y*128+x]=0xffff;
+ return diagnosticPixels;
 }

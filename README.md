@@ -1,3 +1,7 @@
+# V59 final
+
+See [V59_FINAL.md](V59_FINAL.md) for current usage, transport specification, diagnostic semantics and validation. The remainder of this README is historical.
+
 # V59m — Inspector wheel controls
 
 Wheel over either 3D renderer zooms by 1.2× per event, bounded to 25–10000% of fit scale. Wheel over the 2D slice changes the selected axis index by one, clamped to its bounds. Show slice & highlight is before fullscreen. Zoom remains centered on the volume; no camera pan added. Browser-only change.

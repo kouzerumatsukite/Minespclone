@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Minespclone V59p · Virtual Laboratory</title>
+<title>Minespclone V59 final · Virtual Laboratory</title>
 <style>
   :root {
     --bg: #0f161e;
@@ -550,10 +550,10 @@
 
   <header class="topbar">
     <div class="title-group">
-      <h1>Minespclone V59p <span class="badge">WASM Lab</span></h1>
+      <h1>Minespclone V59 final <span class="badge">WASM Lab</span></h1>
       <p>Shared C++ engine · WebAssembly virtual laboratory · Spawn camera</p>
     </div>
-    <a class="nav-link" href="map.html">Open compression map explorer →</a>
+    <a class="nav-link" href="map.html">Open world map laboratory →</a>
   </header>
 
   <section class="panel" aria-labelledby="sceneHeading">
@@ -563,7 +563,10 @@
         <select id="sceneList" aria-label="Saved scenes"><option value="">Working world</option></select>
         <button id="saveScene" disabled>Save scene</button>
         <button id="copyScene" disabled>Copy scene</button>
-        <button id="importScene" disabled>Import scene</button>
+        <button id="importScene" disabled>Import code</button>
+        <button id="importFile" disabled>Import file</button>
+        <button id="exportArchive" disabled>Export archive</button>
+        <input id="sceneFile" type="file" accept=".mescene,.json,.txt,application/octet-stream" hidden>
         <button id="reload" disabled>Load scene</button>
         <button id="deleteScene" disabled>Delete scene</button>
       </div>
@@ -667,9 +670,9 @@
             <option value="2,32">Plane 32</option>
           </select>
         </label>
-        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
-<div id="metricPanel" hidden style="font-size:12px;color:var(--muted)"><div id="metricStats"></div><canvas id="metricHist" width="256" height="48" style="width:100%;height:48px"></canvas><div>Frame-relative scale except original ray steps. Weighted cost is an estimate, not CPU cycles.</div></div>
+<div id="metricPanel" hidden style="font-size:12px;color:var(--muted)"><div id="metricStats"></div><canvas id="metricHist" width="256" height="48" style="width:100%;height:48px"></canvas><div><span id="metricDescription">Frame-relative scale except original ray steps. Weighted cost is an estimate, not CPU cycles.</span></div></div>
       <div id="metricLegend" hidden style="font-size:12px;color:var(--muted)"><div style="height:8px;border-radius:4px;background:linear-gradient(to right,#1e46ff,#00dcff,#1edc46,#ffdc00,#ff2814)"></div><div style="display:flex;justify-content:space-between"><span>0</span><span id="metricScale"></span></div></div>
       <canvas id="view" width="128" height="112"></canvas>
       <div id="heldBlock">Selected block: Cobblestone</div>
@@ -701,7 +704,7 @@
       <button id="unlockRay" disabled>Unlock selected ray</button>
       <canvas id="rayPlot" width="900" height="540"></canvas>
       <p id="rayDetails"></p>
-      <small class="legend">Empty cube outlines: <span style="color:#a4afb9">1³</span> · <span style="color:#69b8da">2³</span> · <span style="color:#8bcb99">4³</span> · <span style="color:#d8bd77">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. Vertical Sweep uses a different projection.</small>
+      <small class="legend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport uses native selected-renderer diagnostics, except 2³/4³/8³ occupancy previews, which remain HDDA reference views.</small>
     </section>
   </div>
 
@@ -764,6 +767,7 @@
 </div>
 
 <script src="lab.js"></script>
+<script src="scene.js"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
 function createRayInspector(lab) {
@@ -909,11 +913,12 @@ function createRayInspector(lab) {
       }
     }
 
-    const colors = { 1: '#45515e', 2: '#4387a3', 4: '#66a679', 8: '#b29a56' };
-    if ($('rayHierarchy').checked) for (const { s, poly } of regions) {
+    // OKLCH lightness ladder (0.78, 0.68, 0.58, 0.48), converted to sRGB.
+    const colors = { 1: '#c1a9ee', 2: '#6d9bd5', 4: '#368985', 8: '#705a2c' };
+    if ($('rayHierarchy').checked) for (const { s, poly } of [...regions].sort((a,b)=>b.s-a.s)) {
       if (poly.length < 3) continue;
       pc.strokeStyle = colors[s];
-      pc.lineWidth = s === 1 ? 0.5 : 1;
+      pc.lineWidth = 1;
       pc.beginPath();
       poly.forEach((p, i) => (i ? pc.lineTo(...xy(p)) : pc.moveTo(...xy(p))));
       pc.closePath();
@@ -1100,13 +1105,13 @@ let lab, rayInspector, wasmBytes;
 const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
 const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
 const snapshotIds=['outputMode','mode','screenSize','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
-function sceneKeys(){return Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&k.startsWith(scenePrefix));}
+function sceneKeys(){return SceneCodec.namedKeys(localStorage);}
 function refreshScenes(selected=''){
   const list=$('sceneList'); list.replaceChildren();
   for(const [key,name] of [['','Working world'],...sceneKeys().map(k=>[k,k.slice(scenePrefix.length)])]){
     const opt=document.createElement('option');opt.value=key;opt.textContent=name;list.append(opt);
   }
-  list.value=selected; $('deleteScene').disabled=!selected;
+  list.value=selected; $('deleteScene').disabled=sceneBusy||!list.value;
 }
 function worldFiles(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(worldPrefix))out[k.slice(worldPrefix.length)]=localStorage.getItem(k);}return out;}
 function replaceWorld(files){for(const k of Object.keys(worldFiles()))localStorage.removeItem(worldPrefix+k);for(const [k,v] of Object.entries(files))localStorage.setItem(worldPrefix+k,v);}
@@ -1121,42 +1126,52 @@ function captureScene(){
   const ui={};for(const id of snapshotIds){const el=$(id);ui[id]=el.type==='checkbox'?el.checked:el.value;}
   return {version:1,files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui};
 }
-async function copyScene(){
-  try{
-    const text=JSON.stringify(captureScene());
-    try{await navigator.clipboard.writeText(text);$('status').textContent='Scene copied — paste it into chat or Import scene.';}
-    catch(e){const dialog=document.createElement('dialog'), area=document.createElement('textarea'), close=document.createElement('button');area.value=text;area.style.cssText='width:min(75vw,700px);height:45vh';close.textContent='Close';close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.append(area,close);document.body.append(dialog);dialog.showModal();area.select();}
-  }catch(e){$('status').textContent='Copy failed: '+e;}
-}
-function importScene(){
-  const text=prompt('Paste a Minespclone scene JSON snapshot:');if(text===null)return;
-  try{
-    const d=JSON.parse(text);
-    if(!d||d.version!==1||!d.files||typeof d.files!=='object'||Array.isArray(d.files)||!Object.keys(d.files).length||!Object.entries(d.files).every(([k,v])=>k.startsWith('/')&&typeof v==='string'&&/^[A-Za-z0-9+/]*={0,2}$/.test(v))||!Array.isArray(d.limits)||d.limits.length!==3||!d.limits.every((v,i)=>Number.isInteger(v)&&v>=[1,16,4][i]&&v<=[255,3844,31][i])||!Array.isArray(d.render)||d.render.length!==4||!d.render.every(Number.isFinite)||!d.ray||!['X','Y'].includes(d.ray.axis)||!Number.isInteger(d.ray.index)||!Number.isInteger(d.ray.chosen)||!d.ui||typeof d.ui!=='object')throw Error('Invalid scene snapshot');
-    const name=prompt('Name for imported scene:','Imported scene');if(!name||!name.trim())return;
-    const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
-    localStorage.setItem(key,JSON.stringify(d));refreshScenes(key);$('status').textContent='Scene imported. Click Load scene to open it.';
-  }catch(e){$('status').textContent='Import failed: '+e;}
-}
-function saveNamedScene(){
-  const name=prompt('Scene name:', $('sceneList').value.slice(scenePrefix.length)||'');if(name===null||!name.trim())return;
-  const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
-  try{localStorage.setItem(key,JSON.stringify(captureScene()));
-    refreshScenes(key);$('status').textContent='Saved scene: '+name.trim();
-  }catch(e){$('status').textContent='Save failed: '+e;}
-}
+let sceneBusy=false;
+const sceneActionIds=['saveScene','copyScene','importScene','importFile','exportArchive','reload','deleteScene'];
+async function sceneTask(fn){if(sceneBusy||!lab)return;sceneBusy=true;for(const id of sceneActionIds)$(id).disabled=true;try{await fn();}catch(e){$('status').textContent='Scene operation failed: '+e.message;}finally{sceneBusy=false;for(const id of sceneActionIds)$(id).disabled=false;$('deleteScene').disabled=!$('sceneList').value;}}
+async function transportLab(){return createLab(wasmBytes,SceneCodec.memoryStorage());}
+async function capturePortable(){return SceneCodec.fromLegacy(captureScene(),wasmBytes,createLab);}
+async function copyScene(){return sceneTask(async()=>{
+  const scene=await capturePortable(),result=await SceneCodec.encode(scene,await transportLab()),text=result.code;
+  try{await navigator.clipboard.writeText(text);$('status').textContent=`Scene copied · ${result.encoding} · ${text.length} characters · ${result.count} changed chunks`;}
+  catch(e){const dialog=document.createElement('dialog'),area=document.createElement('textarea'),close=document.createElement('button');area.value=text;area.style.cssText='width:min(75vw,700px);height:45vh';close.textContent='Close';close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.append(area,close);document.body.append(dialog);dialog.showModal();area.select();}
+});}
+async function importSceneData(input){return sceneTask(async()=>{
+ const scene=await SceneCodec.decode(input,wasmBytes,createLab);
+ const name=prompt('Name for imported scene:','Imported scene');if(!name||!name.trim())return;
+ const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
+ const result=await SceneCodec.encode(scene,await transportLab());localStorage.setItem(key,result.code);refreshScenes(key);
+ $('status').textContent=`Imported ${scene.kind} as compact scene · ${result.code.length} characters. Click Load scene to open it.`;
+});}
+function importScene(){const text=prompt('Paste a Minespclone compact scene code or legacy JSON:');if(text!==null)importSceneData(text);}
+async function saveNamedScene(){return sceneTask(async()=>{
+ const name=prompt('Scene name:', $('sceneList').value.slice(scenePrefix.length)||'');if(name===null||!name.trim())return;
+ const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
+ const result=await SceneCodec.encode(await capturePortable(),await transportLab());localStorage.setItem(key,result.code);refreshScenes(key);$('status').textContent=`Saved ${name.trim()} · ${result.encoding} · ${result.code.length} characters`;
+});}
+async function exportArchive(){return sceneTask(async()=>{
+ const scene=await capturePortable(),w=scene.world,x=w.origin[0]/8,z=w.origin[1]/8;
+ const value=prompt('Archive bounds in SUBCHUNK coordinates (x0,z0,x1,z1, inclusive). All 32 Y blocks are included.',[x,z,x+w.columns-1,z+w.columns-1].join(','));if(value===null)return;
+ const values=value.split(',').map(v=>Number(v.trim()));if(values.length!==4||value.split(',').some(v=>!v.trim()))throw Error('Enter four integer chunk coordinates');
+ const [x0,z0,x1,z1]=values,bounds={x0,z0,x1,z1};const n=SceneCodec.validateBounds(bounds);
+ if(!confirm(`Export ${n} complete subchunks (${n*512} voxels) from this region?`))return;
+ $('status').textContent='Building full voxel archive…';const result=await SceneCodec.encode(scene,await transportLab(),{archive:bounds});SceneCodec.downloadArchive(result,'minespclone-world');$('status').textContent=`Archive exported · ${result.count} subchunks · ${result.bytes.length+4} bytes`;
+});}
 async function loadNamedScene(){
-  const key=$('sceneList').value;if(!key){if(!lab.scene(false))throw Error('No saved laboratory world');return;}
-  const data=JSON.parse(localStorage.getItem(key));if(!data||data.version!==1||!data.files)throw Error('Invalid scene');
-  const before=worldFiles();const previous=lab;setPaused(true);
-  if(resizeTimer!==null){clearTimeout(resizeTimer);resizeTimer=null;}
-  try{replaceWorld(data.files);const next=await createLab(wasmBytes,localStorage);if(!next.scene(false))throw Error('Scene world could not be loaded');
+ const key=$('sceneList').value;setPaused(true);
+ if(!key){if(!lab.scene(false))throw Error('No saved laboratory world');return;}
+ // Stage and validate all chunks before touching the working world's storage.
+ const scene=await SceneCodec.decode(localStorage.getItem(key),wasmBytes,createLab),data=SceneCodec.toLegacy(scene,await transportLab());
+ const previous=lab;const before=captureScene().files;
+ if(resizeTimer!==null){clearTimeout(resizeTimer);resizeTimer=null;}
+ try{replaceWorld(data.files);const next=await createLab(wasmBytes,localStorage);if(!next.scene(false))throw Error('Scene world could not be loaded');
     if(!next.limits(...data.limits)||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
     lab=next;if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
     for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
     $('screenSize').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
-  }catch(e){replaceWorld(before);lab=previous;rayInspector=createRayInspector(lab);throw e;}
+ }catch(e){lab=previous;rayInspector=createRayInspector(lab);try{replaceWorld(before);}catch(rollback){throw Error('Load failed and storage rollback failed: '+rollback.message);}throw e;}
 }
+window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(scenePrefix))refreshScenes($('sceneList').value);});
 
 const names = ['HDDA', 'Vertical Sweep', 'Plane'];
 const fields = [
@@ -1285,8 +1300,13 @@ function refreshLive() {
   if (!lab || !rayInspector) return;
   const [m, w] = $('mode').value.split(',').map(Number);
   const trace = $('showPlot').checked;
-  const output=+$('outputMode').value;
-  if(output){const t=performance.now(),pixels=lab.diagnostic(output);lastResult={pixels,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
+  const menu=$('outputMode');
+  const labels={8:m===1?'XZ boundary events (shared)':'Ray boundary events',9:m===1?'XZ hierarchy probes (shared)':'Hierarchy visits (2³ + 4³ + 8³)',10:m===1?'8×8 XZ mask probes':'8³ hierarchy visits',11:m===1?'4×4 XZ mask probes':'4³ hierarchy visits',12:m===1?'2×2 XZ mask probes':'2³ hierarchy visits',13:m===1?'Individual ray interval tests':'1³ fine voxel visits',15:m===1?'Completed XZ macro exits':'Completed cube exits',17:m===1?'Finer XZ hierarchy probes':'Hierarchy descents',18:m===1?'XZ hierarchy + ray interval tests':'All level visits',19:m===1?'XZ macro skip attempts':'Empty cube skip calls'};
+  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.disabled=(n===20||n===21)?m!==2:n>=22?m!==1:false;}
+  if(menu.selectedOptions[0]?.disabled)menu.value='8';
+  const output=+menu.value,nativeOutput=m!==0&&!(output>=4&&output<=6);
+  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Relative frame scale; not CPU cycles.':m===2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: frame-relative scale except ray boundary events. Weighted cost is an estimate, not CPU cycles.';
+  if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   $('metricPanel').hidden=$('metricLegend').hidden=output<8;
   if(output>=8){const d=lab.metricFrame(),[lo,hi,sum,cap]=d.summary;$('metricScale').textContent=cap;$('metricStats').textContent=`Min ${lo} · Max ${hi} · Mean ${(sum/14336).toFixed(2)}`;const c=$('metricHist').getContext('2d'),mx=Math.max(1,...d.histogram);c.clearRect(0,0,256,48);c.fillStyle='#68b8b2';d.histogram.forEach((v,i)=>c.fillRect(i*8,48-48*v/mx,7,48*v/mx));}
   rayInspector.refresh(lastResult, trace);
@@ -1294,7 +1314,7 @@ function refreshLive() {
   const [steps,requested,cols,capacity,used] = lab.limitInfo();
   $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
   $('renderStats').textContent =
-    (output?'HDDA diagnostic':names[m] + (m === 2 ? ' ' + w : '')) +
+    (output?(nativeOutput?names[m]+(m===2?' '+w:'')+' native diagnostic':'HDDA reference diagnostic'):names[m] + (m === 2 ? ' ' + w : '')) +
     ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms';
 }
 
@@ -1337,7 +1357,7 @@ for (const id of ['maxSlots','worldCols']) {
 }
 function tick(t) {
   requestAnimationFrame(tick);
-  if (!lab) return;
+  if (!lab || sceneBusy) return;
   const elapsed = last ? Math.min(0.1, (t - last) / 1000) : 0;
   last = t;
   if (paused) return;
@@ -1444,7 +1464,7 @@ function restorePreferences(data){
  if(!data)return;
  applySceneSnapshot(data);
 }
-function saveWorkingState(){if(!lab||restoringPreferences)return;try{if(resizeTimer!==null)applyLiveLimits(true);rememberPreferences();if(!lab.saveScene())throw Error('World save failed');}catch(e){$('status').textContent=String(e);}}
+function saveWorkingState(){if(!lab||restoringPreferences||sceneBusy)return;try{if(resizeTimer!==null)applyLiveLimits(true);rememberPreferences();if(!lab.saveScene())throw Error('World save failed');}catch(e){$('status').textContent=String(e);}}
 window.addEventListener('pagehide',saveWorkingState);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorkingState();});
 document.addEventListener('change',rememberPreferences);
@@ -1471,19 +1491,22 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
     $('seed').value = lab.worldSeed();
     $('generator').value = lab.generator();
     $('preset').value = lab.activePreset();
-    for (const id of ['reload', 'saveScene', 'copyScene', 'importScene', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
+    for (const id of ['reload', 'saveScene', 'copyScene', 'importScene', 'importFile', 'exportArchive', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
 
     $('randomSeed').onclick = () => {
       $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
       $('generator').selectedIndex = 0;
     };
     refreshScenes();
-    $('sceneList').onchange=()=>{$('deleteScene').disabled=!$('sceneList').value;};
+    $('sceneList').onchange=()=>{$('deleteScene').disabled=sceneBusy||!$('sceneList').value;};
     $('saveScene').onclick=saveNamedScene;
     $('copyScene').onclick=copyScene;
     $('importScene').onclick=importScene;
+    $('exportArchive').onclick=exportArchive;
+    $('importFile').onclick=()=>$('sceneFile').click();
+    $('sceneFile').onchange=async()=>{const f=$('sceneFile').files[0];$('sceneFile').value='';if(f)try{if(f.size>32*1024*1024)throw Error('Scene file is too large');await importSceneData(await f.arrayBuffer());}catch(e){$('status').textContent=e.message;}};
     $('deleteScene').onclick=()=>{const key=$('sceneList').value;if(key&&confirm('Delete scene '+key.slice(scenePrefix.length)+'?')){localStorage.removeItem(key);refreshScenes();$('status').textContent='Scene deleted.';}};
-    $('reload').onclick = async () => {
+    $('reload').onclick = () => sceneTask(async () => {
       try {
         await loadNamedScene();
         $('seed').value = lab.worldSeed();
@@ -1493,8 +1516,9 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
       } catch (e) {
         $('status').textContent = String(e);
       }
-    };
+    });
     $('reset').onclick = () => {
+      if(sceneBusy)return;
       if (confirm('Generate a new world using the selected terrain, seed and generator? This replaces the working world. Named saved scenes will remain available.')) {
         try {
           const s = Number($('seed').value);
