@@ -339,6 +339,16 @@
     align-self: center;
     width: 100%;
   }
+  /* Stay within the inspector row while keeping the whole card visible. */
+  @media (min-width: 961px) {
+    #playLayout:not(.solo) .viewport-card.sticky-fit:not(.touch-layout) {
+      position: sticky;
+      top: 12px;
+      bottom: 12px;
+      align-self: center;
+    }
+  }
+  #outputMode option[hidden] { display: none; }
   .card-header {
     display: flex;
     flex-wrap: wrap;
@@ -551,7 +561,7 @@
   <header class="topbar">
     <div class="title-group">
       <h1>Minespclone V59 final <span class="badge">WASM Lab</span></h1>
-      <p>Shared C++ engine · WebAssembly virtual laboratory · Spawn camera</p>
+      <p>Shared C++ engine · WebAssembly virtual laboratory</p>
     </div>
     <a class="nav-link" href="map.html">Open world map laboratory →</a>
   </header>
@@ -670,7 +680,7 @@
             <option value="2,32">Plane 32</option>
           </select>
         </label>
-        <label class="field">Output <select id="outputMode"><option value="0">Texture</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+        <label class="field">Output <select id="outputMode"><option value="0">Normal</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label><span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
 <div id="metricPanel" hidden style="font-size:12px;color:var(--muted)"><div id="metricStats"></div><canvas id="metricHist" width="256" height="48" style="width:100%;height:48px"></canvas><div><span id="metricDescription">Frame-relative scale except original ray steps. Weighted cost is an estimate, not CPU cycles.</span></div></div>
       <div id="metricLegend" hidden style="font-size:12px;color:var(--muted)"><div style="height:8px;border-radius:4px;background:linear-gradient(to right,#1e46ff,#00dcff,#1edc46,#ffdc00,#ff2814)"></div><div style="display:flex;justify-content:space-between"><span>0</span><span id="metricScale"></span></div></div>
@@ -704,7 +714,7 @@
       <button id="unlockRay" disabled>Unlock selected ray</button>
       <canvas id="rayPlot" width="900" height="540"></canvas>
       <p id="rayDetails"></p>
-      <small class="legend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport uses native selected-renderer diagnostics, except 2³/4³/8³ occupancy previews, which remain HDDA reference views.</small>
+      <small class="legend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
     </section>
   </div>
 
@@ -1302,8 +1312,8 @@ function refreshLive() {
   const trace = $('showPlot').checked;
   const menu=$('outputMode');
   const labels={8:m===1?'XZ boundary events (shared)':'Ray boundary events',9:m===1?'XZ hierarchy probes (shared)':'Hierarchy visits (2³ + 4³ + 8³)',10:m===1?'8×8 XZ mask probes':'8³ hierarchy visits',11:m===1?'4×4 XZ mask probes':'4³ hierarchy visits',12:m===1?'2×2 XZ mask probes':'2³ hierarchy visits',13:m===1?'Individual ray interval tests':'1³ fine voxel visits',15:m===1?'Completed XZ macro exits':'Completed cube exits',17:m===1?'Finer XZ hierarchy probes':'Hierarchy descents',18:m===1?'XZ hierarchy + ray interval tests':'All level visits',19:m===1?'XZ macro skip attempts':'Empty cube skip calls'};
-  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.disabled=(n===20||n===21)?m!==2:n>=22?m!==1:false;}
-  if(menu.selectedOptions[0]?.disabled)menu.value='8';
+  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.hidden=opt.disabled=(n>=4&&n<=6)?m!==0:(n===20||n===21)?m!==2:n>=22?m!==1:false;}
+  if(menu.selectedOptions[0]?.disabled || !menu.selectedOptions.length)menu.value='0';
   const output=+menu.value,nativeOutput=m!==0&&!(output>=4&&output<=6);
   $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Relative frame scale; not CPU cycles.':m===2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: frame-relative scale except ray boundary events. Weighted cost is an estimate, not CPU cycles.';
   if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
@@ -1402,6 +1412,14 @@ $('screenSize').oninput = () => {
   $('sizeLabel').value = $('screenSize').value; rememberPreferences();
 };
 $('mode').onchange = $('outputMode').onchange = () => refreshLive();
+// Sticky only when the complete card fits within the visible browser height.
+if (typeof ResizeObserver !== 'undefined') {
+  const card = $('view').parentElement;
+  const fitViewport = () => card.classList.toggle('sticky-fit', card.getBoundingClientRect().height + 24 <= window.innerHeight);
+  new ResizeObserver(fitViewport).observe(card);
+  window.addEventListener('resize', fitViewport);
+  fitViewport();
+}
 function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
   $('fov').value=f; $('fovValue').value=f;
