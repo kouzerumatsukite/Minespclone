@@ -1,0 +1,56 @@
+Native engine test:
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+Region save failed
+Region save failed
+Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed
+Fault injection: 40 compaction cut points, torn suffixes, and complete corruption protection passed
+Region cache: 1328 bytes, negative hits, 64-record reuse, append update, eviction and compaction passed
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+mode=0 width=4 checksum=10921966
+mode=1 width=4 checksum=5333dd4c
+mode=2 width=4 checksum=10921966
+mode=2 width=8 checksum=10921966
+mode=2 width=16 checksum=10921966
+mode=2 width=32 checksum=10921966
+[Pool] 1024 slots, 344 bytes/slot, heap 1000000 B
+Auto pool=1024 used=415 grid=128x128 slotBytes=2
+wide plane 4 86e22dd0 vs 86e22dd0
+wide plane 8 86e22dd0 vs 86e22dd0
+wide plane 16 86e22dd0 vs 86e22dd0
+wide plane 32 86e22dd0 vs 86e22dd0
+[Pool] 40 slots, 344 bytes/slot, heap 28096 B
+[Pool] 0 slots, 344 bytes/slot, heap 10240 B
+[Pool] Allocation failed: insufficient heap
+Adaptive budget and insufficient heap checks passed
+
+WASM hashes and JS regression tests:
+d125eba288059ced7bda6f6896be32a3428412df17193fa4a34624815c463d25  /tmp/v60-baseline.wasm
+d125eba288059ced7bda6f6896be32a3428412df17193fa4a34624815c463d25  engine.wasm
+d125eba288059ced7bda6f6896be32a3428412df17193fa4a34624815c463d25  /tmp/v60-before.wasm
+PASS forced grouped [ 6, 0, 0, 6 ]
+PASS forced columnar [ 6, 0, 0, 6 ]
+PASS all four groups, count, truncated, trailing and prefix checks grouped
+PASS all four groups, count, truncated, trailing and prefix checks columnar
+PASS adaptive 0 raw4 {"raw4":414,"raw8":414,"xor4":414,"sparse":415,"grouped":426,"columnar":425} mixed ms median 4.27
+PASS adaptive 3 xor4 {"raw4":904,"raw8":964,"xor4":833,"sparse":1576,"grouped":925,"columnar":923} mixed ms median 3.90
+PASS adaptive 48 xor4 {"raw4":6033,"raw8":6580,"xor4":4998,"sparse":11717,"grouped":5120,"columnar":5067} mixed ms median 11.11
+PASS adaptive 192 columnar {"raw4":19953,"raw8":22263,"xor4":16935,"sparse":41958,"grouped":16811,"columnar":16646} mixed ms median 26.76
+PASS adaptive 1024 columnar {"raw4":95600,"raw8":107814,"xor4":84163,"sparse":215195,"grouped":81786,"columnar":80668} mixed ms median 136.64
+PASS: right-drag 16×16 cap, 128×128 slice, automatic atlas LOD without chunk generation, return to detail
+PASS: WASM-backed hover, selection, X/Z slices, middle pan, clear, cave raster. Initial chunks: 972 canvas draws: 778
+PASS: shared named scene load, map isolation, source toggles, voxel changes mode and detach (mock DOM)
+PASS: actual WASM startup, compact named save/copy/reload, selected renderer diagnostics and reference labels (mock DOM).
+PASS Plane 4 counter sums match native profiler; texture parity retained
+PASS Plane 8 counter sums match native profiler; texture parity retained
+PASS Plane 16 counter sums match native profiler; texture parity retained
+PASS Plane 32 counter sums match native profiler; texture parity retained
+PASS Vertical Sweep shared probes, packet rejects, actual hits, texture parity
+{ preset: 0, fog: 0, colors: 113, ms: '17.47' }
+{ preset: 0, fog: 1, colors: 156, ms: '15.88' }
+{ preset: 4, fog: 0, colors: 102, ms: '12.46' }
+{ preset: 4, fog: 1, colors: 106, ms: '12.53' }
+{ preset: 8, fog: 0, colors: 22, ms: '12.51' }
+{ preset: 8, fog: 1, colors: 25, ms: '12.36' }
+PASS 86016 composite pixels, crosshair and renderer guards
