@@ -848,7 +848,7 @@
 
     <section id="rayLab" class="panel">
       <div class="card-header">
-        <h2 id="rayTraceTitle">Ray slice inspector · HDDA reference</h2><label class="field">Trace <select id="rayTraceSource"><option value="auto" selected>Follow renderer</option><option value="hdda">HDDA reference</option><option value="sweep">Y-Sweep native</option></select></label>
+        <h2 id="rayTraceTitle">Ray slice inspector · HDDA reference</h2><label class="field">Trace <select id="rayTraceSource"><option value="auto" selected>Follow renderer</option><option value="hdda">HDDA reference</option><option value="sweep">Y-Sweep native</option><option value="plane">Plane Sweep native</option></select></label>
       </div>
       <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover anywhere in the plot to select the closest ray direction, even beyond its hit. Hover a pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock. Left-drag to pan; wheel to zoom.</p>
       <div class="inspector-controls">
@@ -877,6 +877,10 @@
             <div class="ray-stat" id="rayPacketsRow" hidden><span>Packet tests (shared)</span><span id="rayStatPackets">—</span></div>
             <div class="ray-stat" id="rayRejectsRow" hidden><span>Packet rejects (shared)</span><span id="rayStatRejects">—</span></div>
             <div class="ray-stat" id="rayColumnsRow" hidden><span>Column probes (shared)</span><span id="rayStatColumns">—</span></div>
+            <div class="ray-stat" id="rayCacheRow" hidden><span>Cache hits</span><span id="rayStatCache">—</span></div>
+            <div class="ray-stat" id="rayCacheMissRow" hidden><span>Cache misses</span><span id="rayStatCacheMiss">—</span></div>
+            <div class="ray-stat" id="rayReuseRow" hidden><span>Empty-region reuse</span><span id="rayStatReuse">—</span></div>
+            <div class="ray-stat" id="rayPlanesRow" hidden><span>Active lane plane visits</span><span id="rayStatPlanes">—</span></div>
           </div>
           <div class="ray-outcome">
           <div class="ray-section"><span class="ray-meta" id="rayHierarchyTitle">Hierarchy visits</span>
@@ -972,18 +976,21 @@ function createRayInspector(lab) {
   const sub = (a, b) => a.map((x, i) => x - b[i] * dot(a, b));
 
   let rays = [], pixels = null, index = 56, chosen = -1, rayLocked = false;
-  let plotHover = null, nativeTrace = false;
+  let plotHover = null, nativeTrace = false, planeTrace = false, traceWidth = 16;
   const hddaLegend = originalRayPlotLegend ??= $('rayPlotLegend').innerHTML;
   function syncTraceLabels() {
-    const planeFallback = $('rayTraceSource').value==='auto' && $('mode').value.startsWith('2,');
-    $('rayTraceTitle').textContent = 'Ray slice inspector · '+(nativeTrace?'Y-Sweep native':planeFallback?'HDDA reference (Plane fallback)':'HDDA reference');
+    
+    $('rayTraceTitle').textContent = 'Ray slice inspector · '+(nativeTrace?'Y-Sweep native':planeTrace?'Plane '+traceWidth+' native':'HDDA reference');
     for(const [id,normal,native] of [['Steps','Traversal steps','XZ boundary events'],['Descents','Descents','Finer XZ probes'],['Exits','Completed exits','XZ macro exits'],['Skips','Skip calls','XZ skip attempts']]) $('rayLabel'+id).textContent=nativeTrace?native:normal;
     for(const id of ['Packets','Rejects','Columns']) $('ray'+id+'Row').hidden=!nativeTrace;
+    for(const id of ['Cache','CacheMiss','Reuse','Planes']) $('ray'+id+'Row').hidden=!planeTrace;
     $('rayHierarchyTitle').textContent=nativeTrace?'Interval / XZ mask probes':'Hierarchy visits';
     [1,2,4,8].forEach(n=> $('rayLevel'+n).textContent=nativeTrace?(n===1?'I':n+'²'):n+'³');
     $('rayTraceNote').textContent=nativeTrace?'Y-Sweep native · Shared events credited to unresolved rays; cost is a heuristic, not cycles.':'HDDA reference · Weighted cost is an estimate, not CPU cycles.';
     if(nativeTrace) $('rayPlotLegend').textContent='Native Y-Sweep: colored outlines = rejected XZ mask regions (not empty XYZ cubes). Colored probe dots = 2²/4²/8² mask tests; teal = fine column probes; purple = ray interval tests; orange = packet rejects; blue = packet tests; gold = XZ boundary events on the selected ray. Red/orange = hits. Miss paths end at the last processed slab boundary, not an exact world-exit intersection.';
+    else if(planeTrace) $('rayPlotLegend').textContent='Native Plane: outlines = actual skipped empty cubes; hierarchy-colored dots (gold on selected ray) = completed exits; gray = ordinary boundaries; blue = cache hits; teal = reused empty proofs; purple = physical occupancy queries; orange = lane visits to active major planes. Plane visits count only executing lanes, not unique shared planes. Miss paths end at the last processed boundary.';
     else $('rayPlotLegend').innerHTML=hddaLegend;
+    if(planeTrace) $('rayTraceNote').textContent='Native Plane '+traceWidth+' · Cache and empty-region reuse count actual lane operations. Weighted cost is a heuristic, not CPU cycles; it excludes explicit cache-operation costs.';
   }
   $('rayTraceSource').onchange=()=>refreshLive();
   let basis = [], origin = [], scale = 6, offset = 0, ends = [], regions = [];
@@ -1132,8 +1139,10 @@ function createRayInspector(lab) {
     index = Math.max(0, Math.min(axis() === 'Y' ? 111 : 127, index));
     const source=$('rayTraceSource').value;
     nativeTrace=source==='sweep'||(source==='auto'&&$('mode').value.startsWith('1,'));
+    planeTrace=source==='plane'||(source==='auto'&&$('mode').value.startsWith('2,'));
+    traceWidth=$('mode').value.startsWith('2,')?+$('mode').value.split(',')[1]:16;
     syncTraceLabels();
-    rays = nativeTrace ? lab.traceSweepSlice(axis(),index) : Array.from({ length: n }, (_, i) =>
+    rays = nativeTrace ? lab.traceSweepSlice(axis(),index) : planeTrace ? lab.tracePlaneSlice(axis(),index,traceWidth) : Array.from({ length: n }, (_, i) =>
       lab.traceRay(axis() === 'Y' ? i : index, axis() === 'Y' ? index : i)
     );
     chosen = Math.min(chosen, n - 1);
@@ -1241,6 +1250,10 @@ function createRayInspector(lab) {
           if(selected && e.kind===8){const stop=Math.min(e.end,r.events.at(-1).t);if(stop>e.t)line(xy(project(pos(r,e))),xy(project(pos(r,{t:stop}))), '#c1a9ee',3);}
           point(xy(project(pos(r,e))),color,selected?2.8:1.35);
         }
+        if(planeTrace && (selected || $('raySteps').checked) && e.kind>=11 && e.kind<=15){
+          const color={11:'#7dc8ff',12:'#68b8b2',13:'#c1a9ee',14:'#e0a856',15:'#a1abb4'}[e.kind];
+          point(xy(project(pos(r,e))),color,selected?2.8:1.35);
+        }
         if (e.kind === 3 && (selected || $('rayHits').checked)) {
           point(xy(project(pos(r, e))), selected ? '#ffb64b' : '#ff786b', selected ? 5 : 3);
         }
@@ -1263,7 +1276,7 @@ function createRayInspector(lab) {
     $('rayPixelInfo').textContent = r ? `Pixel (${r.x}, ${r.y})` : 'Hover a ray or a pixel on the selected slice';
     const c = r && r.counters;
     const values = {Steps:r?.steps, Cost:c ? c[0]+2*c[1]+3*c[2]+4*c[3]+2*c[4]+2*c[5]+c[6] : null,
-      Reads:c?.[5], Descents:c?.[4], Exits:c?.[6], Skips:c?.[7], Packets:c?.[10], Rejects:c?.[11], Columns:c?.[12]};
+      Reads:c?.[5], Descents:c?.[4], Exits:c?.[6], Skips:c?.[7], Packets:c?.[10], Rejects:c?.[11], Columns:c?.[12], Cache:c?.[8], CacheMiss:c&&planeTrace?c[3]+c[9]:null, Reuse:c?.[9], Planes:r&&planeTrace?r.events.filter(e=>e.kind===14).length:null};
     for (const [key,value] of Object.entries(values)) $('rayStat'+key).textContent = value == null ? '—' : String(value);
     const peak = c ? Math.max(1,...c.slice(0,4)) : 1;
     [1,2,4,8].forEach((n,i)=>{

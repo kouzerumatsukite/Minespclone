@@ -1783,6 +1783,12 @@ static inline uint8_t planeSelectAxis(int32_t tm,int32_t tn,int32_t ty,bool xm) 
   return nearest==INT32_MAX?3:(vertical?1:(minor?2:0));
 }
 
+#ifndef LAB_PLANE_TRACE_ROW
+#define LAB_PLANE_TRACE_ROW(...) ((void)0)
+#define LAB_PLANE_TRACE_EVENT(...) ((void)0)
+#define LAB_PLANE_TRACE_DEPTH(...) ((void)0)
+#endif
+
 template<bool Jump>
 static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
@@ -1810,6 +1816,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
   for(int py=start;py<VIEW_H;py+=stride) {
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
+    LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
     const int sy=dy<0?-1:1;
     const int ylo=dy<0?render_ylo:0;
     const int yhi=dy>0?render_yhi:active_world_h-1;
@@ -1871,6 +1878,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
             }
             LAB_NATIVE_SELECT(base+i,py);
             int laneM=m;
+            LAB_PLANE_TRACE_EVENT(14,xm?m:a.n,a.y,xm?a.n:m,a.t,m,a.t,g);
             while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo)) {
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
@@ -1880,20 +1888,21 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               const uint32_t entry=cache[index];
               const bool hit=(entry&0xffffff00U)==key;
               PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
-              if(hit) {LAB_COUNT(8);block=uint8_t(entry);}
+              if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,a.t,block,a.t,0);}
 #if PLANE_CACHE_STATS
               if(sweep_diagnostics) { if(hit) ++hits; else ++misses; }
 #endif
               if(!hit) {
                 bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
                 PROF(if(empty) ++prof.emptyReuse);
-                if(empty)LAB_COUNT(9);
+                if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,a.t,emptySize,a.t,0);}
                 const SubChunk *sc=nullptr;
                 if(!empty) {
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
                   LAB_COUNT(3);
                   const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
+                  LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
                   PROF(++prof.size[size]);
                   if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
@@ -1911,6 +1920,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
                 const int32_t px=ox+(int32_t)(((int64_t)a.t*dx)>>16);
                 const int32_t pz=oz+(int32_t)(((int64_t)a.t*dz)>>16);
                 const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
+                LAB_PLANE_TRACE_EVENT(3,x,y,z,a.t,block,a.t,0);
                 LAB_NATIVE_HIT(base+i,py,block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,dx,dz);
                 strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
                 pending&=~(1U<<i); break;
@@ -1921,6 +1931,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
+                LAB_PLANE_TRACE_EVENT(1,x,y,z,a.t,emptySize,a.t,0);
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
                 if(emptySize==8) {
@@ -1971,6 +1982,9 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
 #endif
                 }
                 LAB_CUBE_EXIT(emptySize,x,y,z,xm?laneM:a.n,a.y,xm?a.n:laneM);
+                if((x&~(emptySize-1))!=((xm?laneM:a.n)&~(emptySize-1)) || (y&~(emptySize-1))!=(a.y&~(emptySize-1)) || (z&~(emptySize-1))!=((xm?a.n:laneM)&~(emptySize-1))) {
+                  LAB_PLANE_TRACE_EVENT(2,x,y,z,a.t,emptySize,a.t,0);
+                }
                 if(!(pending&(1U<<i)) || a.steps>=budget || (unsigned)laneM>=boundM ||
                    (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) {
                   pending&=~(1U<<i); break;
@@ -1986,21 +2000,22 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
 #else
               if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
 #endif
-                a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps;
+                a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps; LAB_PLANE_TRACE_EVENT(15,x,y,z,a.t,1,a.t,0);
 #if PLANE_FAST_AXIS
               } else if(event==2) {
 #else
               } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
 #endif
-                a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0; ++a.steps;
+                a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0; ++a.steps; LAB_PLANE_TRACE_EVENT(15,x,y,z,a.t,1,a.t,0);
 #if PLANE_FAST_AXIS
               } else if(event==0) {
 #else
               } else if(a.tm!=inf) {
 #endif
-                a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; if(Jump) laneM+=sm; break;
+                a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; LAB_PLANE_TRACE_EVENT(15,x,y,z,a.t,1,a.t,0); if(Jump) laneM+=sm; break;
               } else {pending&=~(1U<<i);break;}
             }
+            LAB_PLANE_TRACE_DEPTH(a.t);
             LAB_NATIVE_STEPS(a.steps);
             if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) pending&=~(1U<<i);
             if(Jump && (pending&(1U<<i))) {

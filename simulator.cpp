@@ -109,6 +109,21 @@ static void sweepTraceEndWord(int word,uint32_t bits,int t){if(sweepTraceAxis<0)
 #define LAB_SWEEP_TRACE_WORD(...) sweepTraceWord(__VA_ARGS__)
 #define LAB_SWEEP_TRACE_END_WORD(...) sweepTraceEndWord(__VA_ARGS__)
 #define LAB_SWEEP_TRACE_COLUMN_ENABLED(x) (sweepTraceAxis!=1||(x)==sweepTraceIndex)
+static int planeTraceAxis=-1,planeTraceIndex=0;
+static int planeTraceSlot(int x,int y){return planeTraceAxis==0?(y==planeTraceIndex?x:-1):planeTraceAxis==1&&x==planeTraceIndex?y:-1;}
+static void planeTraceRow(int y,int ox,int oy,int oz,int bx,int dy,int bz,int rx,int rz){
+ if(planeTraceAxis<0)return;
+ const int first=planeTraceAxis==1?planeTraceIndex:0,last=planeTraceAxis==1?first:127;
+ for(int x=first;x<=last;++x){int i=planeTraceSlot(x,y);if(i<0)continue;auto &a=sweepTraceInfo[i];a[0]=ox;a[1]=oy;a[2]=oz;a[3]=bx+x*rx;a[4]=dy;a[5]=bz+x*rz;}
+}
+static void planeTraceEvent(int k,int x,int y,int z,int t,int v,int end,uint32_t bits){
+ if(planeTraceAxis<0)return;int i=planeTraceSlot(nativeIndex%128,nativeIndex/128);if(i<0)return;
+ if(sweepTraceN[i]<SWEEP_TRACE_CAP)sweepTrace[i][sweepTraceN[i]++]={k,x,y,z,t,v,end,bits};else sweepTraceOverflow[i]=1;
+}
+static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSlot(nativeIndex%128,nativeIndex/128);if(i>=0)sweepTraceDepth[i]=t;}
+#define LAB_PLANE_TRACE_ROW(...) planeTraceRow(__VA_ARGS__)
+#define LAB_PLANE_TRACE_EVENT(...) planeTraceEvent(__VA_ARGS__)
+#define LAB_PLANE_TRACE_DEPTH(...) planeTraceDepth(__VA_ARGS__)
 #include "main/engine.h"
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
@@ -245,6 +260,17 @@ extern "C" int labSweepTraceSlice(int axis,int index){
  const bool interlace=cfg.interlaced_lcd;cfg.interlaced_lcd=false;
  renderVerticalSweep((int32_t)(player.x*FP_ONE),(int32_t)((player.y+1.62f)*FP_ONE),(int32_t)(player.z*FP_ONE),cosf(player.yaw),sinf(player.yaw),player.pitch,cfg.fov_pct*.01f,(float)SCREEN_W/VIEW_H);
  cfg.interlaced_lcd=interlace;nativeActive=false;sweepTraceAxis=-1;for(int i=0;i<(axis==0?128:112);++i)sweepTraceInfo[i][6]=active_world_h;return axis==0?128:112;
+}
+extern "C" int labPlaneTraceSlice(int axis,int index,int width){
+ if(axis<0||axis>1||index<0||index>=(axis==0?112:128)||!subchunk_pool||!validPlaneWidth(width)||!preparePlaneLanes(width))return 0;
+ memset(sweepTraceN,0,sizeof(sweepTraceN));memset(sweepTraceDepth,0,sizeof(sweepTraceDepth));memset(sweepTraceInfo,0,sizeof(sweepTraceInfo));memset(sweepTraceOverflow,0,sizeof(sweepTraceOverflow));memset(nativeRays,0,sizeof(nativeRays));
+ const int oldMode=renderer_mode,oldWidth=plane_width,oldPhase=lcd_interlace_phase;const bool oldSweep=vertical_sweep,interlace=cfg.interlaced_lcd;
+ planeTraceAxis=axis;planeTraceIndex=index;nativeActive=true;renderer_mode=2;plane_width=width;cfg.interlaced_lcd=false;
+ engineRenderViewport();
+ nativeActive=false;planeTraceAxis=-1;renderer_mode=oldMode;plane_width=oldWidth;vertical_sweep=oldSweep;cfg.interlaced_lcd=interlace;lcd_interlace_phase=oldPhase;
+ // Restore the lane allocation if the previous renderer was Plane.
+ if(oldMode==2&&oldWidth!=width)preparePlaneLanes(oldWidth);
+ for(int i=0;i<(axis==0?128:112);++i)sweepTraceInfo[i][6]=active_world_h;return axis==0?128:112;
 }
 extern "C" int* labSweepTraceInfo(int i){return i>=0&&i<128?sweepTraceInfo[i]:nullptr;}
 extern "C" SweepTraceEvent* labSweepTraceEvents(int i){return i>=0&&i<128?sweepTrace[i]:nullptr;}

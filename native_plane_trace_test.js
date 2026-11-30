@@ -1,0 +1,7 @@
+const fs=require('fs'),assert=require('assert/strict'),{createLab}=require('./lab'),S=require('./scene');
+(async()=>{const lab=await createLab(fs.readFileSync('engine.wasm'),S.memoryStorage());let rays=0,events=0,hits=0;
+for(const preset of [0,2,4,8]){lab.preset(preset);assert(lab.scene(true));assert(lab.limits(255,2048,31));lab.step(0,.17,.08);
+for(const width of [4,8,16,32]){lab.renderOptions(72,0,0,width%8===0);const normal=lab.render(2,width).pixels;const maps={};for(const m of [8,10,11,12,13,14,15,16,17,19,20,21]){lab.diagnostic(m,2,width);maps[m]=lab.metricFrame().values;}
+for(const [axis,index] of [['Y',0],['Y',56],['Y',111],['X',0],['X',64],['X',127]]){const slice=lab.tracePlaneSlice(axis,index,width);assert.equal(slice.length,axis==='Y'?128:112);for(const r of slice){rays++;events+=r.events.length;assert(!r.truncated);const i=r.y*128+r.x,c=r.counters;assert.equal(r.steps,maps[8][i]);for(const [m,j] of [[10,3],[11,2],[12,1],[13,0],[14,5],[15,6],[17,4],[19,7],[20,8],[21,9]])assert.equal(c[j],maps[m][i]);assert.equal(c[0]+2*c[1]+3*c[2]+4*c[3]+2*c[4]+2*c[5]+c[6],maps[16][i]);const count=k=>r.events.filter(e=>e.kind===k).length;for(const [k,j] of [[1,7],[2,6],[11,8],[12,9],[13,3]])assert.equal(count(k),c[j],`kind ${k}`);assert(r.dir.every(Number.isFinite));for(let j=1;j<r.events.length;j++)assert(r.events[j].t>=r.events[j-1].t);if(r.events.at(-1).kind===3)hits++;}}
+assert.deepEqual(lab.render(2,width).pixels,normal);}}
+console.log(`PASS ${rays} plane rays, ${events} events, ${hits} hits`);})().catch(e=>{console.error(e);process.exitCode=1;});
