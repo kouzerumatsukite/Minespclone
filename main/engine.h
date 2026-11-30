@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include "types.h"
+#include "noise.h"
 #include "codec.h"
 #ifndef ENGINE_FREESTANDING
 #include <stdlib.h>
@@ -20,9 +21,6 @@ static int browserPoolSlots = 40;
 static bool validPresetVersion(unsigned p,unsigned v){return v<=CURRENT_GENERATOR&&(p<5||(v>=3&&p<7)||(v>=4&&p<8)||(v>=5&&p<9));}
 static uint32_t worldSeed=0;
 static uint8_t generatorVersion=CURRENT_GENERATOR;
-static uint32_t deriveSeed(uint32_t parent,uint32_t tag){
-  uint32_t h=parent^tag; h^=h>>16; h*=0x7feb352du; h^=h>>15; h*=0x846ca68bu; return h^(h>>16);
-}
 static uint32_t fieldSeed(uint32_t tag){
   if(!generatorVersion)return tag; // exact V59/V59b legacy terrain
   uint32_t group=tag>=1200&&tag<1300?0x3000u:tag>=2000&&tag<3000?0x4000u:tag>=3000?0x2000u:0x1000u;
@@ -168,12 +166,6 @@ static PlayerState player = {
 // ============================================================================
 static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
   return ((uint16_t)(r & 0xF8) << 8) | ((uint16_t)(g & 0xFC) << 3) | (b >> 3);
-}
-
-static inline uint32_t hash2d(uint32_t x, uint32_t y, uint32_t seed) {
-  uint32_t h = x * 374761393U + y * 668265263U + seed * 1442695041U;
-  h = (h ^ (h >> 13)) * 1274126177U;
-  return h ^ (h >> 16);
 }
 
 static constexpr uint8_t base_rgb[32][3] = {
@@ -437,20 +429,6 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
   return true;
 }
 
-// V59 deterministic integer value noise. Floor division is explicit for negative coordinates.
-static int noiseCell(int x,int scale){int q=x/scale;return q-(x%scale<0);}
-static int noiseLerp(int a,int b,int t){return a+(b-a)*t/256;}
-static int noiseFade(int t){return t*t*(768-2*t)/65536;}
-static int noise2(int x,int z,int scale,uint32_t seed){
-  int ix=noiseCell(x,scale),iz=noiseCell(z,scale);
-  int u=noiseFade((x-ix*scale)*256/scale),v=noiseFade((z-iz*scale)*256/scale);
-  auto n=[&](int a,int b){return int(hash2d(a,b,seed)&255)-128;};
-  return noiseLerp(noiseLerp(n(ix,iz),n(ix+1,iz),u),noiseLerp(n(ix,iz+1),n(ix+1,iz+1),u),v);
-}
-static int noise3(int x,int y,int z,int scale,uint32_t seed){
-  int iy=noiseCell(y,scale),t=noiseFade((y-iy*scale)*256/scale);
-  return noiseLerp(noise2(x,z,scale,seed+uint32_t(iy)*719U),noise2(x,z,scale,seed+uint32_t(iy+1)*719U),t);
-}
 // River field: warped, signed value noise. Near-zero contours form channels.
 // Returns distance in noise units, not geometric blocks.
 static int riverDistance(int x,int z){

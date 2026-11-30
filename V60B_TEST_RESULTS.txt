@@ -1,0 +1,325 @@
+Standalone noise header: negative coordinates, interpolation endpoints, lattice samples and noise range passed
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+Region save failed
+Region save failed
+Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed
+Fault injection: 40 compaction cut points, torn suffixes, and complete corruption protection passed
+Region cache: 1328 bytes, negative hits, 64-record reuse, append update, eviction and compaction passed
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+mode=0 width=4 checksum=10921966
+mode=1 width=4 checksum=5333dd4c
+mode=2 width=4 checksum=10921966
+mode=2 width=8 checksum=10921966
+mode=2 width=16 checksum=10921966
+mode=2 width=32 checksum=10921966
+[Pool] 1024 slots, 344 bytes/slot, heap 1000000 B
+Auto pool=1024 used=415 grid=128x128 slotBytes=2
+wide plane 4 86e22dd0 vs 86e22dd0
+wide plane 8 86e22dd0 vs 86e22dd0
+wide plane 16 86e22dd0 vs 86e22dd0
+wide plane 32 86e22dd0 vs 86e22dd0
+[Pool] 40 slots, 344 bytes/slot, heap 28096 B
+[Pool] 0 slots, 344 bytes/slot, heap 10240 B
+[Pool] Allocation failed: insufficient heap
+Adaptive budget and insufficient heap checks passed
+d125eba288059ced7bda6f6896be32a3428412df17193fa4a34624815c463d25  /tmp/v60b-before.wasm
+d125eba288059ced7bda6f6896be32a3428412df17193fa4a34624815c463d25  engine.wasm
+PASS byte-identical WASM
+=== cross_version_test.js ===
+Error: Cannot find module '/tmp/minespclone_v59i/lab.js'
+Require stack:
+- /tmp/v60b/cross_version_test.js
+    at Function._resolveFilename (node:internal/modules/cjs/loader:1401:15)
+    at defaultResolveImpl (node:internal/modules/cjs/loader:1057:19)
+    at resolveForCJSWithHooks (node:internal/modules/cjs/loader:1062:22)
+    at Function._load (node:internal/modules/cjs/loader:1211:37)
+    at TracingChannel.traceSync (node:diagnostics_channel:322:14)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:235:24)
+    at Module.require (node:internal/modules/cjs/loader:1487:12)
+    at require (node:internal/modules/helpers:135:16)
+    at open (/tmp/v60b/cross_version_test.js:4:69)
+    at /tmp/v60b/cross_version_test.js:5:31 {
+  code: 'MODULE_NOT_FOUND',
+  requireStack: [ '/tmp/v60b/cross_version_test.js' ]
+}
+FAIL cross_version_test.js
+=== generation_test.js ===
+{
+  "version": 7,
+  "samples": [
+    {
+      "preset": 0,
+      "bytes": 26280,
+      "ratio": 9.975038051750381,
+      "low": 5,
+      "high": 19,
+      "treePositions": 59,
+      "cross": 2554,
+      "materials": [
+        366629,
+        16384,
+        85643,
+        32768,
+        16384,
+        0,
+        0,
+        468,
+        6012,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "4aceff9b"
+    },
+    {
+      "preset": 1,
+      "bytes": 41317,
+      "ratio": 6.344700728513687,
+      "low": 7,
+      "high": 28,
+      "treePositions": 59,
+      "cross": 2509,
+      "materials": [
+        314815,
+        16384,
+        139565,
+        30212,
+        16137,
+        693,
+        162,
+        460,
+        5860,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "78f5db90"
+    },
+    {
+      "preset": 2,
+      "bytes": 55288,
+      "ratio": 4.74142671104037,
+      "low": 11,
+      "high": 31,
+      "treePositions": 59,
+      "cross": 2543,
+      "materials": [
+        264297,
+        16384,
+        192664,
+        28456,
+        16121,
+        0,
+        0,
+        463,
+        5903,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "973f2a2d"
+    },
+    {
+      "preset": 3,
+      "bytes": 16384,
+      "ratio": 16,
+      "low": 5,
+      "high": 5,
+      "treePositions": 0,
+      "cross": 0,
+      "materials": [
+        425984,
+        16384,
+        32768,
+        32768,
+        16384,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "e38a9dc5"
+    },
+    {
+      "preset": 4,
+      "bytes": 43306,
+      "ratio": 6.053295155405717,
+      "low": 7,
+      "high": 29,
+      "treePositions": 59,
+      "cross": 2617,
+      "materials": [
+        302909,
+        16384,
+        151199,
+        30518,
+        16245,
+        387,
+        49,
+        471,
+        6126,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "d247ee98"
+    },
+    {
+      "preset": 5,
+      "bytes": 28156,
+      "ratio": 9.31041341099588,
+      "low": 5,
+      "high": 14,
+      "treePositions": 0,
+      "cross": 0,
+      "materials": [
+        369095,
+        16384,
+        92121,
+        0,
+        0,
+        46688,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "5e023dff"
+    },
+    {
+      "preset": 6,
+      "bytes": 37211,
+      "ratio": 7.044798581064739,
+      "low": 7,
+      "high": 20,
+      "treePositions": 0,
+      "cross": 0,
+      "materials": [
+        321135,
+        16384,
+        139565,
+        30658,
+        0,
+        0,
+        49,
+        0,
+        0,
+        0,
+        0,
+        0,
+        16384,
+        113,
+        0,
+        0
+      ],
+      "checksum": "22b243af"
+    },
+    {
+      "preset": 7,
+      "bytes": 34097,
+      "ratio": 7.688183711176936,
+      "low": 12,
+      "high": 24,
+      "treePositions": 30,
+      "cross": 507,
+      "materials": [
+        319787,
+        16384,
+        137534,
+        23142,
+        12436,
+        11481,
+        2276,
+        103,
+        1145,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "8cd47490"
+    },
+    {
+      "preset": 8,
+      "bytes": 38137,
+      "ratio": 6.873744657419304,
+      "low": 8,
+      "high": 25,
+      "treePositions": 59,
+      "cross": 2561,
+      "materials": [
+        328256,
+        16384,
+        126273,
+        30517,
+        16384,
+        0,
+        0,
+        468,
+        6006,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "checksum": "bf2309a5"
+    }
+  ]
+}
+=== mixed_fast_test.js ===
+PASS forced grouped [ 6, 0, 0, 6 ]
+PASS forced columnar [ 6, 0, 0, 6 ]
+PASS all four groups, count, truncated, trailing and prefix checks grouped
+PASS all four groups, count, truncated, trailing and prefix checks columnar
+PASS adaptive 0 raw4 {"raw4":414,"raw8":414,"xor4":414,"sparse":415,"grouped":426,"columnar":425} mixed ms median 2.62
+PASS adaptive 3 xor4 {"raw4":904,"raw8":964,"xor4":833,"sparse":1576,"grouped":925,"columnar":923} mixed ms median 4.06
+PASS adaptive 48 xor4 {"raw4":6033,"raw8":6580,"xor4":4998,"sparse":11717,"grouped":5120,"columnar":5067} mixed ms median 8.88
+PASS adaptive 192 columnar {"raw4":19953,"raw8":22263,"xor4":16935,"sparse":41958,"grouped":16811,"columnar":16646} mixed ms median 25.61
+PASS adaptive 1024 columnar {"raw4":95600,"raw8":107814,"xor4":84163,"sparse":215195,"grouped":81786,"columnar":80668} mixed ms median 117.12
+=== map_ui_test.js ===
+PASS: right-drag 16×16 cap, 128×128 slice, automatic atlas LOD without chunk generation, return to detail
+PASS: WASM-backed hover, selection, X/Z slices, middle pan, clear, cave raster. Initial chunks: 972 canvas draws: 778
+PASS: shared named scene load, map isolation, source toggles, voxel changes mode and detach (mock DOM)
+=== native_diagnostic_test.js ===
+PASS Plane 4 counter sums match native profiler; texture parity retained
+PASS Plane 8 counter sums match native profiler; texture parity retained
+PASS Plane 16 counter sums match native profiler; texture parity retained
+PASS Plane 32 counter sums match native profiler; texture parity retained
+PASS Vertical Sweep shared probes, packet rejects, actual hits, texture parity
