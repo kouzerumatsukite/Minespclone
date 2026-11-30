@@ -412,10 +412,11 @@
   .ray-canvas-wrap {flex:1 1 440px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;}
   .ray-scroll {overflow:hidden;height:clamp(440px,65vh,720px);border:1px solid var(--border-hi);border-radius:6px;background:#0d141c;overscroll-behavior:contain;}
   .ray-zoom {display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:12px;}
-  .ray-zoom input {flex:1;min-width:0;accent-color:var(--accent);}
+  .ray-zoom input {flex:1 1 0;min-width:0;margin:0;accent-color:var(--accent);}
+  #rayZoomValue {flex:0 0 100px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
   .ray-zoom button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);}
   .ray-zoom button {padding:4px 8px;font-size:12px;}
-  #rayDetails {flex:0 1 260px;min-width:0;padding:12px;background:#111820;border:1px solid var(--border);border-radius:6px;display:grid;gap:10px;}
+  #rayDetails {flex:1 1 260px;min-width:0;padding:12px;background:#111820;border:1px solid var(--border);border-radius:6px;display:grid;gap:10px;}
   .ray-head {display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font-size:13px;font-weight:600;}
   .ray-meta {font-size:12px;color:var(--muted);}
   .ray-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
@@ -593,6 +594,26 @@
   #metricHist { width:100%; height:40px; display:block; border-bottom:1px solid var(--border); }
   #metricDescription { font-size:11px; line-height:1.4; }
   @media(max-width:400px) { .metric-row { grid-template-columns:40px minmax(0,1fr) 38px 50px; gap:5px; } }
+
+  /* Responsive ray toolbar: equal-height tiles, whole-group wrapping. */
+  .inspector-controls {gap:10px 14px;align-items:stretch;}
+  .ray-tool-group {min-width:0;display:flex;flex-direction:column;gap:5px;flex:1 1 0;}
+  .ray-tool-group.axis-group {flex:0 0 96px;}
+  .ray-tool-group.grid-group {flex:1 1 180px;}
+  .ray-tool-group.overlay-group {flex:1.35 1 248px;}
+  .ray-tool-label {font-size:11px;color:var(--muted);font-weight:500;}
+  .ray-tool-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+  .axis-group .ray-tool-tiles {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ray-tile {position:relative;min-width:0;cursor:pointer;}
+  .ray-tile input {position:absolute;opacity:0;width:100%;height:100%;margin:0;inset:0;cursor:pointer;}
+  .ray-tile span {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:54px;padding:3px 2px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:11px;white-space:nowrap;}
+  .ray-tile svg {width:17px;height:17px;flex:none;}
+  .ray-tile input:checked + span {color:var(--accent);background:var(--accent-bg);border-color:var(--accent);}
+  .ray-tile input:hover + span {border-color:var(--border-hi);}
+  .ray-tile input:focus-visible + span {outline:2px solid var(--accent);outline-offset:2px;}
+  .axis-group select {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+  @media(max-width:400px){.ray-tool-group.axis-group {flex:1 1 100%;}}
+
 </style>
 </head>
 <body>
@@ -724,12 +745,12 @@
       </div>
 <div id="visitRGBLegend" hidden style="font-size:12px;color:var(--muted)"><span style="color:#aaa">Gray: 1³ (⅓)</span> · <span style="color:#ff6666">R: 2³</span> · <span style="color:#70d780">G: 4³</span> · <span style="color:#88aaff">B: 8³</span> (⅔ each)<div id="visitRGBScale"></div></div>
 <div id="metricPanel" hidden>
-  <div id="metricStats" class="metric-stats">
+  <canvas id="metricHist" width="256" height="48" aria-label="Counter histogram"></canvas>
+    <div id="metricStats" class="metric-stats">
     <div><span>Min</span><span id="metricMin">0</span></div>
     <div><span>Mean</span><span id="metricMean">0.00</span></div>
     <div><span>Max</span><span id="metricPeak">0</span></div>
   </div>
-  <canvas id="metricHist" width="256" height="48" aria-label="Counter histogram"></canvas>
   <div id="metricDescription">Selected max and gamma. Weighted cost is an estimate, not CPU cycles.</div>
 </div>
 <div id="metricLegend" hidden>
@@ -767,25 +788,17 @@
       <div class="card-header">
         <h2>Ray slice inspector · HDDA reference</h2>
       </div>
-      <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover anywhere in the plot to select the closest ray direction, even beyond its hit. Hover a pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock.</p>
+      <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover anywhere in the plot to select the closest ray direction, even beyond its hit. Hover a pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock. Left-drag to pan; wheel to zoom.</p>
       <div class="inspector-controls">
-        <label class="field"><span class="lbl">Slice axis</span>
-          <select id="rayAxis"><option>Y</option><option>X</option></select>
-        </label>
-        <label class="check"><input type="checkbox" id="rayGrid" checked> 1×1 grids</label>
-        <label class="check"><input type="checkbox" id="rayGrid2"> 2×2</label>
-        <label class="check"><input type="checkbox" id="rayGrid4"> 4×4</label>
-        <label class="check"><input type="checkbox" id="rayGrid8"> 8×8</label>
-        <label class="check"><input type="checkbox" id="rayHierarchy" checked> Hierarchy</label>
-        <label class="check"><input type="checkbox" id="raySteps" checked> All ray steps</label>
-        <label class="check"><input type="checkbox" id="rayLines" checked> All ray lines</label>
-        <label class="check"><input type="checkbox" id="rayHits" checked> All ray hits</label>
+        <div class="ray-tool-group axis-group" role="group" aria-label="Slice axis"><div class="ray-tool-label">Slice axis</div><select id="rayAxis" tabindex="-1" aria-hidden="true"><option>Y</option><option>X</option></select><div class="ray-tool-tiles"><label class="ray-tile"><input type="radio" name="rayAxisTile" value="X" aria-label="X axis"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-4-4 4 4-4 4"/></svg>X</span></label><label class="ray-tile"><input type="radio" name="rayAxisTile" value="Y" checked aria-label="Y axis"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-4 4 4-4 4 4"/></svg>Y</span></label></div></div>
+        <div class="ray-tool-group grid-group" role="group" aria-label="World grid"><div class="ray-tool-label">World grid</div><div class="ray-tool-tiles"><label class="ray-tile"><input type="checkbox" id="rayGrid" checked aria-label="1×1"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/></svg>1×1</span></label><label class="ray-tile"><input type="checkbox" id="rayGrid2" aria-label="2×2"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M12.0 3v18M3 12.0h18"/></svg>2×2</span></label><label class="ray-tile"><input type="checkbox" id="rayGrid4" aria-label="4×4"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M7.5 3v18M3 7.5h18"/><path d="M12.0 3v18M3 12.0h18"/><path d="M16.5 3v18M3 16.5h18"/></svg>4×4</span></label><label class="ray-tile"><input type="checkbox" id="rayGrid8" aria-label="8×8"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M7.5 3v18M3 7.5h18"/><path d="M12.0 3v18M3 12.0h18"/><path d="M16.5 3v18M3 16.5h18"/></svg>8×8</span></label></div></div>
+        <div class="ray-tool-group overlay-group" role="group" aria-label="Traversal overlays"><div class="ray-tool-label">Traversal overlays</div><div class="ray-tool-tiles"><label class="ray-tile"><input type="checkbox" id="rayHierarchy" checked aria-label="Hierarchy"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 5 3-5 3-5-3 5-3zM7 5v6l5 3 5-3V5M12 8v6M7 11l-5 3v5l5 3 5-3v-5M2 14l5 3 5-3M7 17v5M17 11l5 3v5l-5 3-5-3M12 14l5 3 5-3M17 17v5"/></svg>Hierarchy</span></label><label class="ray-tile"><input type="checkbox" id="raySteps" checked aria-label="Steps"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3c-2 0-3 2-2 5l2 5c1 2 4 1 4-1L8 6C8 4 7 3 5 3ZM15 10c-2 0-3 2-2 5l2 5c1 2 4 1 4-1l-1-6c0-2-1-3-3-3Z"/></svg>Steps</span></label><label class="ray-tile"><input type="checkbox" id="rayLines" checked aria-label="Rays"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 20 3M12 3h8v8M3 20 21 13M3 20l7-17"/></svg>Rays</span></label><label class="ray-tile"><input type="checkbox" id="rayHits" checked aria-label="Hits"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Hits</span></label></div></div>
       </div>
       <button id="unlockRay" disabled>Unlock selected ray</button>
       <div class="ray-workspace">
         <div class="ray-canvas-wrap">
-          <div id="rayScroll" class="ray-scroll" tabindex="0" aria-label="Ray plot: right drag to pan, wheel to zoom"><canvas id="rayPlot" width="900" height="540"></canvas></div>
-          <div class="ray-zoom"><label for="rayZoom">Zoom</label><input id="rayZoom" type="range" min="0.25" max="32" step="0.25" value="6"><span id="rayZoomValue">6 px/voxel</span><button id="rayHome" type="button">Camera</button><button id="rayAutoZoom" type="button" aria-pressed="false">Autozoom</button></div>
+          <div id="rayScroll" class="ray-scroll" tabindex="0" aria-label="Ray plot: left drag to pan, click to lock or unlock, wheel to zoom"><canvas id="rayPlot" width="900" height="540"></canvas></div>
+          <div class="ray-zoom"><label for="rayZoom">Zoom</label><input id="rayZoom" type="range" min="0.25" max="32" step="0.25" value="6"><span id="rayZoomValue">6 px/voxel</span><button id="rayAutoZoom" type="button" aria-pressed="true">Autozoom</button></div>
         </div>
         <div id="rayDetails">
           <div class="ray-head"><span>Selected ray</span><span id="rayLockState" class="ray-meta">Unlocked</span></div>
@@ -893,7 +906,7 @@ function createRayInspector(lab) {
   let basis = [], origin = [], scale = 6, offset = 0, ends = [], regions = [];
   const scroll = $('rayScroll');
   let viewWidth = 0, viewHeight = 0, extentX = 1, extentY = 1, minX = 0;
-  let panX = 0, panY = 0, autoZoom = false, panDrag = null;
+  let panX = 0, panY = 0, autoZoom = true, panDrag = null;
   const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
   function setAuto(on) {
     autoZoom = on;
@@ -904,8 +917,13 @@ function createRayInspector(lab) {
     const w = scroll.clientWidth || 900, h = scroll.clientHeight || 540;
     viewWidth = w; viewHeight = h;
     if (autoZoom) {
-      scale = Math.max(0.01, Math.min(32,(w-64)/Math.max(1,extentX-minX),(h-60)/(2*extentY)));
-      panX = Math.max(0,-minX*scale); panY = 0;
+      // Fit the slice using the camera as the anchor: keep the camera at the
+      // natural left-middle origin and choose the largest scale that still
+      // fits the forward extent and the vertical spread.
+      const forwardExtent = Math.max(1, extentX);
+      scale = Math.max(0.01, Math.min(32, (w - 64) / forwardExtent, (h - 60) / (2 * extentY)));
+      panX = 0;
+      panY = 0;
     }
     // Never allow panning beyond the bounds of the slice (plus margin).
     panX = clamp(panX, Math.min(0,w-32-extentX*scale-32), Math.max(0,-minX*scale));
@@ -919,7 +937,6 @@ function createRayInspector(lab) {
     $('rayZoomValue').textContent = Number(scale.toFixed(2))+' px/voxel';
   }
   $('rayZoom').oninput = () => { setAuto(false); scale = +$('rayZoom').value; homePlot(); };
-  $('rayHome').onclick = () => { setAuto(false); homePlot(); };
   $('rayAutoZoom').onclick = () => { setAuto(!autoZoom); draw(); };
   plot.onwheel = e => {
     e.preventDefault();
@@ -933,18 +950,34 @@ function createRayInspector(lab) {
     draw();
   };
   plot.oncontextmenu = e => e.preventDefault();
+  const panThreshold = 4; // CSS pixels; distinguish a click from a drag.
   plot.onpointerdown = e => {
-    if (e.button !== 2) return;
-    e.preventDefault(); setAuto(false);
-    panDrag = {id:e.pointerId,x:e.clientX,y:e.clientY};
-    plot.setPointerCapture(e.pointerId); plot.style.cursor='grabbing';
+    if ((e.button !== 0 && e.button !== 2) || panDrag || !rays.length) return;
+    e.preventDefault();
+    panDrag = {id:e.pointerId, button:e.button, x:e.clientX, y:e.clientY, moved:false};
+    plot.setPointerCapture(e.pointerId);
   };
-  function stopPan(e) {
+  function movePan(e) {
+    if (!panDrag || panDrag.id !== e.pointerId) return;
+    const dx=e.clientX-panDrag.x, dy=e.clientY-panDrag.y;
+    if (!panDrag.moved && Math.hypot(dx,dy)<panThreshold) return;
+    if (!panDrag.moved) {
+      panDrag.moved=true; setAuto(false); plot.style.cursor='grabbing';
+      plotHover=null;
+    }
+    panX+=dx; panY+=dy;
+    panDrag.x=e.clientX; panDrag.y=e.clientY; draw();
+  }
+  function stopPan(e, commitClick=false) {
     if (!panDrag || panDrag.id!==e.pointerId) return;
+    if (commitClick) movePan(e);
+    const click=commitClick && !panDrag.moved && panDrag.button===0;
     panDrag=null; plot.style.cursor='crosshair';
     if(plot.hasPointerCapture(e.pointerId)) plot.releasePointerCapture(e.pointerId);
+    if(click) toggleRayLock(e);
   }
-  plot.onpointerup = plot.onpointercancel = plot.onlostpointercapture = stopPan;
+  plot.onpointerup = e => stopPan(e,true);
+  plot.onpointercancel = plot.onlostpointercapture = e => stopPan(e);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(()=>draw()).observe(scroll);
 
   const axis = () => $('rayAxis').value;
@@ -1232,8 +1265,7 @@ function createRayInspector(lab) {
   }
   plot.onpointermove = e => {
     if (panDrag && panDrag.id===e.pointerId) {
-      panX+=e.clientX-panDrag.x; panY+=e.clientY-panDrag.y;
-      panDrag.x=e.clientX; panDrag.y=e.clientY; draw(); return;
+      movePan(e); return;
     }
     if (rayLocked || panDrag) return;
     const wasHover = plotHover;
@@ -1242,15 +1274,23 @@ function createRayInspector(lab) {
     if (next >= 0 && (next !== chosen || !wasHover)) { chosen = next; draw(); }
   };
   plot.onpointerleave = () => { plotHover = null; if (!rayLocked) draw(); };
-  plot.onclick = e => {
-    if (e.button !== undefined && e.button !== 0) return;
+  function toggleRayLock(e) {
     if (rayLocked) { rayLocked = false; }
     else { const next = nearestRay(e); if (next < 0) return; chosen = next; rayLocked = true; }
     $('unlockRay').disabled = !rayLocked; draw();
-  };
+  }
   $('unlockRay').onclick = () => { rayLocked = false; $('unlockRay').disabled = true; draw(); };
 
+  const axisTiles = document.querySelectorAll('input[name="rayAxisTile"]');
+  function syncAxisTiles() { for (const tile of axisTiles) tile.checked = tile.value === $('rayAxis').value; }
+  for (const tile of axisTiles) tile.onchange = () => {
+    if (!tile.checked) return;
+    $('rayAxis').value = tile.value;
+    $('rayAxis').onchange();
+  };
+  syncAxisTiles();
   $('rayAxis').onchange = () => {
+    syncAxisTiles();
     if (pixels) {
       index = axis() === 'Y' ? 56 : 64;
       chosen = -1; rayLocked = false; $('unlockRay').disabled = true;
@@ -1277,7 +1317,7 @@ function createRayInspector(lab) {
       else screenDraw();
     },
     selection: () => ({axis:axis(),index,chosen,rayLocked}),
-    restoreSelection(v) { $('rayAxis').value=v.axis; index=v.index; chosen=v.chosen; rayLocked=!!v.rayLocked; $('unlockRay').disabled=!rayLocked; },
+    restoreSelection(v) { $('rayAxis').value=v.axis; syncAxisTiles(); index=v.index; chosen=v.chosen; rayLocked=!!v.rayLocked; $('unlockRay').disabled=!rayLocked; },
     redraw: draw
   };
 }
