@@ -128,7 +128,7 @@ static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSl
 #define LAB_PLANE_TRACE_ROW(...) planeTraceRow(__VA_ARGS__)
 #define LAB_PLANE_TRACE_EVENT(...) planeTraceEvent(__VA_ARGS__)
 #define LAB_PLANE_TRACE_DEPTH(...) planeTraceDepth(__VA_ARGS__)
-#include "main/engine.h"
+#include "../firmware/minespclone/engine.h"
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
 extern "C" {

@@ -1,4 +1,4 @@
-#include "main/noise.h"
+#include "../../firmware/minespclone/noise.h"
 #include <cassert>
 #include <cstdio>
 int main(){

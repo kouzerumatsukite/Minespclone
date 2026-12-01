@@ -41,7 +41,7 @@ static uint16_t framebuffer[128*112];
 static void platformBeginPixels(){}
 static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t* p){assert(x>=0&&y>=0&&x+w<=128&&y+h<=112);for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
-#include "main/engine.h"
+#include "../../firmware/minespclone/engine.h"
 static void saveConfig(){}
 static uint32_t checksum(){uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}

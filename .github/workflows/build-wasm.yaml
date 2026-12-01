@@ -1,0 +1,20 @@
+name: Build WebAssembly
+on:
+  push:
+    paths:
+      - 'engine/**'
+      - 'firmware/minespclone/**'
+      - 'build.sh'
+  workflow_dispatch:
+
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y clang lld
+      - run: sh build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: engine-wasm
+          path: web/engine.wasm

@@ -7,7 +7,7 @@ and ESP-based rendering.
 
 - `engine/` — C++ engine source
 - `web/` — Browser simulator and WebAssembly runtime
-- `main/` — ESP firmware
+- `firmware/` — ESP firmware
 - `tests/` — Automated tests
 - `docs/` — Engineering documentation
 

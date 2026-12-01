@@ -1,4 +1,4 @@
-#include "main/codec.h"
+#include "../../firmware/minespclone/codec.h"
 #include <cassert>
 #include <cstdio>
 #include <cstring>
