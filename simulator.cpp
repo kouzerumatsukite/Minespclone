@@ -84,6 +84,9 @@ static constexpr int SWEEP_TRACE_CAP=4096;
 struct SweepTraceEvent {int kind,x,y,z,t,value,end;uint32_t mask;};
 static SweepTraceEvent sweepTrace[128][SWEEP_TRACE_CAP];
 static int sweepTraceN[128],sweepTraceDepth[128],sweepTraceInfo[128][8],sweepTraceOverflow[128];
+static uint32_t diagnosticPixels[128*112];
+static bool wireCapture=false;
+static uint32_t voxelKey(int x,int y,int z){return 1u+(uint32_t(x)|(uint32_t(y)<<8)|(uint32_t(z)<<16));}
 static int sweepTraceAxis=-1,sweepTraceIndex=0;
 static int sweepTraceSlot(int y){return sweepTraceAxis==0?(y==sweepTraceIndex?nativeColumn:-1):sweepTraceAxis==1&&nativeColumn==sweepTraceIndex?y:-1;}
 static void sweepTraceBegin(int ox,int oy,int oz,int dx,int dz,const int32_t* slopes){
@@ -104,7 +107,7 @@ static void sweepTraceEnd(const uint32_t* mask,int t){
 #define LAB_SWEEP_TRACE_BEGIN(...) sweepTraceBegin(__VA_ARGS__)
 #define LAB_SWEEP_TRACE_EVENT(...) sweepTraceEvent(__VA_ARGS__)
 #define LAB_SWEEP_TRACE_END(...) sweepTraceEnd(__VA_ARGS__)
-static void sweepTraceWord(int word,uint32_t bits,int k,int x,int y,int z,int t,int v,int end,uint32_t occupancy){if(sweepTraceAxis<0)return;uint32_t mask[4]={};mask[word]=bits;sweepTraceEvent(mask,k,x,y,z,t,v,end,occupancy);}
+static void sweepTraceWord(int word,uint32_t bits,int k,int x,int y,int z,int t,int v,int end,uint32_t occupancy){if(wireCapture && k==3){uint32_t b=bits;while(b){int py=word*32+__builtin_ctz(b);b&=b-1;if(py<112)diagnosticPixels[py*128+nativeColumn]=voxelKey(x,y,z);}}if(sweepTraceAxis<0)return;uint32_t mask[4]={};mask[word]=bits;sweepTraceEvent(mask,k,x,y,z,t,v,end,occupancy);}
 static void sweepTraceEndWord(int word,uint32_t bits,int t){if(sweepTraceAxis<0)return;uint32_t mask[4]={};mask[word]=bits;sweepTraceEnd(mask,t);}
 #define LAB_SWEEP_TRACE_WORD(...) sweepTraceWord(__VA_ARGS__)
 #define LAB_SWEEP_TRACE_END_WORD(...) sweepTraceEndWord(__VA_ARGS__)
@@ -117,6 +120,7 @@ static void planeTraceRow(int y,int ox,int oy,int oz,int bx,int dy,int bz,int rx
  for(int x=first;x<=last;++x){int i=planeTraceSlot(x,y);if(i<0)continue;auto &a=sweepTraceInfo[i];a[0]=ox;a[1]=oy;a[2]=oz;a[3]=bx+x*rx;a[4]=dy;a[5]=bz+x*rz;}
 }
 static void planeTraceEvent(int k,int x,int y,int z,int t,int v,int end,uint32_t bits){
+ if(wireCapture && k==3)diagnosticPixels[nativeIndex]=voxelKey(x,y,z);
  if(planeTraceAxis<0)return;int i=planeTraceSlot(nativeIndex%128,nativeIndex/128);if(i<0)return;
  if(sweepTraceN[i]<SWEEP_TRACE_CAP)sweepTrace[i][sweepTraceN[i]++]={k,x,y,z,t,v,end,bits};else sweepTraceOverflow[i]=1;
 }
@@ -282,7 +286,7 @@ extern "C" int labSweepTraceSteps(int x,int y){return x>=0&&x<128&&y>=0&&y<112?n
 
 // Browser-only diagnostic output, independent of the selected gameplay renderer.
 extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][tex_atlas[id][i]]:0;}
-static uint32_t diagnosticPixels[128*112];
+
 static uint16_t metricPixels[128*112];
 static uint16_t visitRGBCounts[128*112][4];
 extern "C" uint16_t* labVisitRGBCounts(){return &visitRGBCounts[0][0];}
@@ -360,11 +364,21 @@ static void renderVisitRGB(){
   if(cfg.show_crosshair&&((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffffffffu;
  }
 }
+// Compare hit identities, not materials. Reverse order keeps left/up keys intact.
+static void renderWireframe(){
+ for(int y=VIEW_H-1;y>=0;--y)for(int x=SCREEN_W-1;x>=0;--x){
+  const int i=y*SCREEN_W+x;const uint32_t k=diagnosticPixels[i];
+  const bool edge=(x>0&&k!=diagnosticPixels[i-1])||(y>0&&k!=diagnosticPixels[i-SCREEN_W]);
+  diagnosticPixels[i]=edge?0xffffffffu:0xff000000u;
+  if(cfg.show_crosshair&&((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffffffffu;
+ }
+}
 extern "C" uint32_t* labDiagnostic(int mode){
  const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;memset(diagnosticCache,0,sizeof(diagnosticCache));
  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
   labTraceRay(x,y);uint32_t color=sky888(rayInfo[4]);
-  if(mode==26)memcpy(visitRGBCounts[y*SCREEN_W+x],rayCounters,4*sizeof(uint16_t));
+  if(mode==27){color=0;if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];color=voxelKey(e.x,e.y,e.z);}}
+  else if(mode==26)memcpy(visitRGBCounts[y*SCREEN_W+x],rayCounters,4*sizeof(uint16_t));
   else if(mode>=8&&mode<=19)metricPixels[y*SCREEN_W+x]=metricValue(mode);
   else if(mode==1||mode==2||mode==7){
    if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];
@@ -374,10 +388,11 @@ extern "C" uint32_t* labDiagnostic(int mode){
    }else if(mode==1)color=rgba(12,20,28);
   }else if(mode>=3&&mode<=6)color=occupancyColor(1<<(mode-3),color);
   else if(mode==25)color=hierarchyRGB(color);
-  if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffffffffu;
+  if(mode!=27 && cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffffffffu;
   diagnosticPixels[y*SCREEN_W+x]=color;
  }
- if(mode==26)renderVisitRGB();
+ if(mode==27)renderWireframe();
+ else if(mode==26)renderVisitRGB();
  else if(mode>=8&&mode<=19){uint32_t lo=65535,hi=0,sum=0;memset(metricHistogram,0,sizeof(metricHistogram));
   for(auto v:metricPixels){if(v<lo)lo=v;if(v>hi)hi=v;sum+=v;}
   uint32_t cap=mode==8?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;
@@ -390,10 +405,11 @@ extern "C" uint32_t* labDiagnostic(int mode){
 // occupied-cube visualization remains explicitly an HDDA reference.
 extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  if(renderer==0||(mode>=4&&mode<=6))return labDiagnostic(mode);
- if(renderer<1||renderer>2||mode<1||(mode>24&&mode!=26)||!validPlaneWidth(width))return nullptr;
- memset(nativeRays,0,sizeof(nativeRays));nativeActive=true;labRender(renderer,width,1);nativeActive=false;
+ if(renderer<1||renderer>2||mode<1||(mode>24&&mode!=26&&mode!=27)||!validPlaneWidth(width))return nullptr;
+ memset(nativeRays,0,sizeof(nativeRays));if(mode==27)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
  memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));
- if(mode==26){for(unsigned i=0;i<128*112;++i)memcpy(visitRGBCounts[i],nativeRays[i].count,4*sizeof(uint16_t));renderVisitRGB();}
+ if(mode==27)renderWireframe();
+ else if(mode==26){for(unsigned i=0;i<128*112;++i)memcpy(visitRGBCounts[i],nativeRays[i].count,4*sizeof(uint16_t));renderVisitRGB();}
  else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer==2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
  else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=palette888(framebuffer[i]==palette_lut[0][24]?24:25);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=(r.axis==1&&r.dy<0?top_atlas:tex_atlas)[r.block][tv*16+tu];color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
  if(cfg.show_crosshair)for(int y=0;y<112;++y)for(int x=0;x<128;++x)if((x==64&&abs(y-56)<=3)||(y==56&&abs(x-64)<=3))diagnosticPixels[y*128+x]=0xffffffffu;
