@@ -321,6 +321,15 @@
     font-size: 12.5px;
   }
 
+  .status-message { flex: 1; min-width: 0; }
+  #status { display: inline; font-weight: 700; }
+  .play-slider-bar { flex-wrap: wrap; }
+  .screen-size-controls { display: flex; align-items: center; gap: 12px; flex: 1 1 250px; min-width: 0; }
+  .screen-size-controls input[type="range"] { min-width: 60px; }
+  .play-slider-bar button { flex-shrink: 0; height: 38px; }
+  #plotToggle[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
+  #plotToggle:active, #pause:active { transform: translateY(1px); }
+
   /* Main Viewport + Inspector Workspace — vertically centered viewport */
   #playLayout {
     display: grid;
@@ -743,12 +752,11 @@
   </div>
 
   <div class="status-strip">
-    <p id="status" role="status">Loading WASM…</p>
+    <div class="status-message"><p id="status" role="status">Loading WASM…</p> <span id="playHint"></span></div>
     <p id="liveStatus">Live</p>
   </div>
 
-  <section id="playControls" class="panel" aria-label="Playground Interaction">
-    <div class="play-btn-row">
+  <div class="play-slider-bar" aria-label="Playground controls">
       <button id="pause">
         <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9"></circle>
@@ -757,16 +765,13 @@
         </svg>
         <span id="pauseText">Pause game</span>
       </button>
-      <label class="check"><input type="checkbox" id="showPlot" checked> Show ray slice plot</label>
-    </div>
-
-    <p id="playHint">WASD · mouse look · Space jump · Shift sprint · left click mine / right click place while locked · Esc releases mouse.</p>
-  </section>
-
-  <div class="play-slider-bar">
+    <div class="screen-size-controls">
     <label class="slider-lbl" for="screenSize">Screen size</label>
     <input type="range" id="screenSize" min="256" max="960" step="16" value="512">
     <input id="sizeLabel" aria-label="Screen size in pixels" type="number" min="256" max="960" step="16" value="512">
+    </div>
+    <input type="checkbox" id="showPlot" checked hidden>
+    <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab">Show ray slice plot</button>
   </div>
 
   <div id="playLayout">
@@ -798,7 +803,7 @@
 </select>
         </label>
         </div>
-        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Voxel boundaries</option><option value="28">Voxel edges</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
+        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Voxel boundaries</option><option value="28">Voxel edges</option><option value="29">Face wireframe</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
         <div id="interactionModes" class="interaction-modes" role="group" aria-label="Viewport interaction">
       <button id="playMode" type="button" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1633,6 +1638,7 @@ function syncControls() {
     ? '<circle cx="12" cy="12" r="9"></circle><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"></polygon>'
     : '<circle cx="12" cy="12" r="9"></circle><line x1="10" y1="9" x2="10" y2="15"></line><line x1="14" y1="9" x2="14" y2="15"></line>';
   $('playMode').setAttribute('aria-pressed', String(!selecting));
+  $('plotToggle').setAttribute('aria-pressed', String($('showPlot').checked));
   $('interactionModes').hidden = !$('showPlot').checked;
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
@@ -1715,14 +1721,15 @@ $('metricAuto').onchange = () => {
   refreshLive();
 };
 
-function recolorMetric(result, frame) {
+function recolorMetric(result, frame, distance=false) {
+  const unit = distance ? 64 : 1;
   const cap = $('metricAuto').checked
     ? Math.max(1, frame.summary[1])
-    : +$('metricMax').value;
+    : +$('metricMax').value * unit;
 
   const crosshair = $('crosshair').checked;
 
-  $('metricScale').textContent = cap;
+  $('metricScale').textContent = distance ? (cap/unit).toFixed(2) : cap;
   const gamma = Math.max(0.2, Math.min(5, +$('metricGamma').value || 1));
   $('metricGammaValue').textContent = gamma.toFixed(1);
   $('metricMax').style.setProperty('--metric-fill', `${100 * (+$('metricMax').value - 1) / 254}%`);
@@ -1745,13 +1752,14 @@ function recolorMetric(result, frame) {
       continue;
     }
 
-    result.pixels[i] = metricColor(frame.values[i], cap);
+    result.pixels[i] = distance && frame.values[i]===65535 ? 0xff1c140c : metricColor(frame.values[i], cap);
   }
 
   // Histogram follows the selected visualization scale.
   const histogram = new Uint32Array(32);
 
   for (const v of frame.values) {
+    if(distance && v===65535)continue;
     histogram[Math.min(31, Math.floor(v * 31 / cap))]++;
   }
 
@@ -1798,24 +1806,32 @@ function refreshLive() {
   $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m>=2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
   if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,rgba:true,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   $('viewportTitle').textContent=`Viewport (128 × 112 ${output?'RGB888':'RGB565'})`;
-  $('metricPanel').hidden=output<8||output===25||output===27||output===28;
+  $('metricPanel').hidden=(output<8&&output!==1)||output===25||output===27||output===28||output===29;
   const rgbVisits=output===26;
   for(const id of ['metricGray','metricHeat','metricGradient']) $(id).disabled=rgbVisits;
   $('metricGray').setAttribute('aria-pressed',String(rgbVisits||!metricHeatmap));
   $('metricHeat').setAttribute('aria-pressed',String(!rgbVisits&&metricHeatmap));
   $('metricLegend').hidden=$('metricPanel').hidden;
   $('visitRGBLegend').hidden=output!==26;
-  if ((output >= 8 && output <= 24)||rgbVisits) {
+  if (output===1||(output >= 8 && output <= 24)||rgbVisits) {
   let histogram;
   if(rgbVisits){
     histogram=recolorVisitRGB(lastResult,lab.visitRGBFrame());
     $('metricDescription').textContent=(m===1?'Gray = individual intervals; RGB = shared XZ probes. ':'Gray = fine visits; RGB = hierarchy visits. ')+'Histogram and statistics pool all four channels. Gamma applies before mixing.';
   }else{
     const d=lab.metricFrame(), [lo,hi,sum]=d.summary;
-    histogram=recolorMetric(lastResult,d);
-    $('metricMin').textContent=lo;
-    $('metricMean').textContent=(sum/14336).toFixed(2);
-    $('metricPeak').textContent=hi;
+    histogram=recolorMetric(lastResult,d,output===1);
+    if(output===1){
+      const count=histogram.reduce((a,b)=>a+b,0);
+      $('metricMin').textContent=count?(lo/64).toFixed(2):'—';
+      $('metricMean').textContent=count?(sum/count/64).toFixed(2):'—';
+      $('metricPeak').textContent=count?(hi/64).toFixed(2):'—';
+      $('metricDescription').textContent=`Hit distance in blocks · ${count} hits · ${14336-count} misses excluded from statistics. Dark background = miss.`;
+    }else{
+      $('metricMin').textContent=lo;
+      $('metricMean').textContent=(sum/14336).toFixed(2);
+      $('metricPeak').textContent=hi;
+    }
   }
 
   const c = $('metricHist').getContext('2d');
@@ -1909,6 +1925,11 @@ $('selectMode').onclick = () => {
   syncControls();
 };
 $('pause').onclick = () => { setPaused(!paused); lastFrame = 0; refreshLive(); };
+$('plotToggle').onclick = () => {
+  $('showPlot').checked = !$('showPlot').checked;
+  $('showPlot').onchange();
+  rememberPreferences();
+};
 $('showPlot').onchange = () => {
   $('rayLab').hidden = !$('showPlot').checked;
   $('playLayout').classList.toggle('solo', !$('showPlot').checked);

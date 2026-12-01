@@ -1,0 +1,3 @@
+# Face wireframe build correction
+Rebuilt using the V60j modular engine plus dual-renderer headers. Restored all ten missing WASM exports (native slice traces and RGB visits). Fixed HDDA face-coordinate scaling (Q16 ray direction, Q20 depth), retained the same-voxel face boundary fix, and allowed output mode 29 in scene settings. Output order is Normal, Voxel boundaries, Voxel edges, Face wireframe. No firmware changes.
+Tests: dual_test.js, face_wireframe_test.js, dual_ui_test.js passed with actual WASM; all 19 configurations, normal and face-wireframe parity within projection, native X/Y slice calls, RGB visits, mock DOM startup. Physical ESP and graphical browser not tested.
