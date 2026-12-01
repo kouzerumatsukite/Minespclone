@@ -66,5 +66,5 @@ clang++ \
     -Wl,--export=labSweepTraceSteps \
     -Wl,--export=labVisitRGBCounts \
     engine/simulator.cpp \
-    -o engine.wasm
+    -o web/engine.wasm
 	
