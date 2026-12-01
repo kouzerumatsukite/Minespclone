@@ -403,6 +403,56 @@ static inline bool faceWireEdge(const NativeRay &r){
  const int u=r.u&(FP_ONE-1),v=r.v&(FP_ONE-1);
  return u<edge||u>=FP_ONE-edge||v<edge||v>=FP_ONE-edge;
 }
+static uint32_t normalMapColor(const NativeRay &r){
+ if(!r.block)return 0xff000000u;
+ // World-space axis-aligned face normal, encoded from [-1,+1] to [0,255].
+ int nx=0,ny=0,nz=0;
+ if(r.axis==0)nx=r.dx>0?-1:1;
+ else if(r.axis==1)ny=r.dy>0?-1:1;
+ else nz=r.dz>0?-1:1;
+ return rgba(nx<0?0:nx>0?255:128,ny<0?0:ny>0?255:128,nz<0?0:nz>0?255:128);
+}
+static void renderNormalMap(){
+ for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
+  const int i=y*SCREEN_W+x;
+  diagnosticPixels[i]=normalMapColor(nativeRays[i]);
+  if(cfg.show_crosshair&&((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffffffffu;
+ }
+}
+// Camera-local normal visualization. The camera-facing pole is deliberately
+// white; away from that pole, RGB carries the camera-space normal direction.
+static uint32_t localNormalMapColor(const NativeRay &r){
+ if(!r.block)return 0xff000000u;
+ int wx=0,wy=0,wz=0;
+ if(r.axis==0)wx=r.dx>0?-1:1;
+ else if(r.axis==1)wy=r.dy>0?-1:1;
+ else wz=r.dz>0?-1:1;
+ const float cp=cosf(player.pitch),sp=sinf(player.pitch);
+ const float cy=cosf(player.yaw),sy=sinf(player.yaw);
+ const float rightX=-sy,rightY=0.0f,rightZ=cy;
+ const float upX=-sp*cy,upY=cp,upZ=-sp*sy;
+ const float forwardX=-cp*cy,forwardY=-sp,forwardZ=-cp*sy;
+ const float nx=wx*rightX+wy*rightY+wz*rightZ;
+ const float ny=wx*upX+wy*upY+wz*upZ;
+ const float nz=wx*forwardX+wy*forwardY+wz*forwardZ;
+ const float dominant=__builtin_fabsf(forwardX)>__builtin_fabsf(forwardY)?(__builtin_fabsf(forwardX)>__builtin_fabsf(forwardZ)?__builtin_fabsf(forwardX):__builtin_fabsf(forwardZ)):(__builtin_fabsf(forwardY)>__builtin_fabsf(forwardZ)?__builtin_fabsf(forwardY):__builtin_fabsf(forwardZ));
+ const float facing=nz>0.0f&&dominant>0.0f?nz/dominant:0.0f;
+ const int cr=(int)(128.0f+127.0f*nx+0.5f);
+ const int cg=(int)(128.0f+127.0f*ny+0.5f);
+ const int cb=(int)(128.0f+127.0f*nz+0.5f);
+ const int blend=facing>=1.0f?255:facing<=0.0f?0:(int)(facing*255.0f+0.5f);
+ const int rr=(cr*(255-blend)+255*blend+127)/255;
+ const int gg=(cg*(255-blend)+255*blend+127)/255;
+ const int bb=(cb*(255-blend)+255*blend+127)/255;
+ return rgba(rr,gg,bb);
+}
+static void renderLocalNormalMap(){
+ for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
+  const int i=y*SCREEN_W+x;
+  diagnosticPixels[i]=localNormalMapColor(nativeRays[i]);
+  if(cfg.show_crosshair&&((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffffffffu;
+ }
+}
 static void renderFaceWireframe(){
  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
   const int i=y*SCREEN_W+x;
@@ -429,7 +479,7 @@ extern "C" uint32_t* labDiagnostic(int mode){
  const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;memset(diagnosticCache,0,sizeof(diagnosticCache));
  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
   labTraceRay(x,y);uint32_t color=sky888(rayInfo[4]);
-  if(mode==27||mode==28||mode==29){color=0;auto &r=nativeRays[y*SCREEN_W+x];r={};if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];if(mode!=29)color=voxelKey(e.x,e.y,e.z);r.block=e.value;r.axis=rayHitAxis;r.t=e.t;r.dx=rayInfo[3];r.dy=rayInfo[4];r.dz=rayInfo[5];
+  if(mode==27||mode==28||mode==29||mode==30||mode==31){color=0;auto &r=nativeRays[y*SCREEN_W+x];r={};if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];if(mode!=29&&mode!=30&&mode!=31)color=voxelKey(e.x,e.y,e.z);r.block=e.value;r.axis=rayHitAxis;r.t=e.t;r.dx=rayInfo[3];r.dy=rayInfo[4];r.dz=rayInfo[5];
     const int32_t ox=rayInfo[0],oy=rayInfo[1],oz=rayInfo[2];
     const int32_t hx=ox+int32_t((int64_t(rayInfo[3])*e.t)>>16),hy=oy+int32_t((int64_t(rayInfo[4])*e.t)>>16),hz=oz+int32_t((int64_t(rayInfo[5])*e.t)>>16);
     if(rayHitAxis==0){r.u=hz;r.v=hy;}else if(rayHitAxis==1){r.u=hx;r.v=hz;}else{r.u=hx;r.v=hy;}}}
@@ -444,11 +494,13 @@ extern "C" uint32_t* labDiagnostic(int mode){
    }else if(mode==1)color=rgba(12,20,28);
   }else if(mode>=3&&mode<=6)color=occupancyColor(1<<(mode-3),color);
   else if(mode==25)color=hierarchyRGB(color);
-  if(mode!=27 && mode!=28 && mode!=29 && cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffffffffu;
+  if(mode!=27 && mode!=28 && mode!=29 && mode!=30 && mode!=31 && cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffffffffu;
   diagnosticPixels[y*SCREEN_W+x]=color;
  }
  if(mode==27||mode==28)renderWireframe(mode);
  else if(mode==29)renderFaceWireframe();
+ else if(mode==30)renderNormalMap();
+ else if(mode==31)renderLocalNormalMap();
  else if(mode==26)renderVisitRGB();
  else if(mode==1)finishDistance();
  else if(mode>=8&&mode<=19){uint32_t lo=65535,hi=0,sum=0;memset(metricHistogram,0,sizeof(metricHistogram));
@@ -463,11 +515,13 @@ extern "C" uint32_t* labDiagnostic(int mode){
 // occupied-cube visualization remains explicitly an HDDA reference.
 extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  if(renderer==0||(mode>=4&&mode<=6))return labDiagnostic(mode);
- if(renderer<1||renderer>3||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29)||!validPlaneWidth(width))return nullptr;
- memset(nativeRays,0,sizeof(nativeRays));if(mode==27||mode==28||mode==29)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27||mode==28;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
+ if(renderer<1||renderer>3||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29&&mode!=30&&mode!=31)||!validPlaneWidth(width))return nullptr;
+ memset(nativeRays,0,sizeof(nativeRays));if(mode==27||mode==28||mode==29||mode==31)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27||mode==28;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
  memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));
  if(mode==27||mode==28)renderWireframe(mode);
  else if(mode==29)renderFaceWireframe();
+ else if(mode==30)renderNormalMap();
+ else if(mode==31)renderLocalNormalMap();
  else if(mode==26){for(unsigned i=0;i<128*112;++i)memcpy(visitRGBCounts[i],nativeRays[i].count,4*sizeof(uint16_t));renderVisitRGB();}
  else if(mode==1){for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];metricPixels[i]=r.block?distanceSample(r.t,r.dx,r.dy,r.dz):65535;}finishDistance();}
  else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer>=2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
