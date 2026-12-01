@@ -1,0 +1,20 @@
+PASS 0 4 36ef0244 2311 748
+PASS 1 4 e8c2e224 2295 753
+PASS 1 8 e8c2e224 2295 753
+PASS 1 16 e8c2e224 2295 753
+PASS 1 32 e8c2e224 2295 753
+PASS 1 64 e8c2e224 2295 753
+PASS 1 128 e8c2e224 2295 753
+PASS 2 4 36ef0244 2311 748
+PASS 2 8 36ef0244 2311 748
+PASS 2 16 36ef0244 2311 748
+PASS 2 32 36ef0244 2311 748
+PASS 2 64 36ef0244 2311 748
+PASS 2 128 36ef0244 2311 748
+PASS 3 4 36ef0244 2311 748
+PASS 3 8 36ef0244 2311 748
+PASS 3 16 36ef0244 2311 748
+PASS 3 32 36ef0244 2311 748
+PASS 3 64 36ef0244 2311 748
+PASS 3 128 36ef0244 2311 748
+PASS mock DOM startup, named scene save/copy/reload, renderer controls, native traces, both wireframe modes and scene setting preservation. RGB legend expectation updated to match existing shared gamma controls.

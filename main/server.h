@@ -81,8 +81,9 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   
   <button onclick="sendCmd('R:0')">4 HDDA</button>
   <button onclick="sendCmd('R:1')">5 V-Sweep</button>
-  <button onclick="sendCmd('R:2')">B Plane Sweep</button>
-  <label>Packet <select id="planeWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option></select></label>
+  <button onclick="sendCmd('R:2')">B Plane SoA</button>
+  <button onclick="sendCmd('R:3')">Plane AoS</button>
+  <label>Packet <select id="planeWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option></select></label>
   <span>Plane fast jump + row rejection always on</span>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
@@ -157,7 +158,7 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane Sweep'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane SoA','Plane AoS'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
     if(p[22] && document.activeElement!==document.getElementById('planeWidth')) document.getElementById('planeWidth').value=p[22];
   };
@@ -283,8 +284,7 @@ function addPreset(name,mode,width=32,checked=true) {
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
 addPreset('HDDA + retire + fast 8-cube + row reject',0);
-addPreset('V-Sweep hierarchy',1);
-for(const w of [4,8,16,32]) addPreset('Plane '+w+' + fast jump + row reject',2,w);
+for(const m of [1,3,2]) for(const w of [4,8,16,32,64,128]) addPreset(['HDDA','V-Sweep','Plane SoA','Plane AoS'][m]+' '+w,m,w);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 const cameraToken=document.getElementById('cameraToken'), cameraStatus=document.getElementById('cameraStatus');
@@ -506,7 +506,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       }
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text("P");
-      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '2' && msg[3] == '\0') {
+      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '3' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
       } else if (msg[0]=='W' && msg[1]==':') {
         unsigned w=0; char extra;
@@ -515,7 +515,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && r.mode<=2 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && r.mode<=3 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {

@@ -30,7 +30,7 @@ static void loadConfig() {
   if(cfg.magic==CFG_MAGIC && EEPROM.read(sizeof(EngineConfig)+6)!=0x59){applyWorldPreset(0);EEPROM.put(0,cfg);EEPROM.write(sizeof(EngineConfig)+6,0x59);EEPROM.commit();}
   cfg.world_h=32;
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  renderer_mode = (modeByte == 3 || modeByte == 4 || modeByte == 5 || modeByte == 0xB2) ? 2 :
+  renderer_mode = modeByte == 0xB3 ? 3 : (modeByte == 3 || modeByte == 4 || modeByte == 5 || modeByte == 0xB2) ? 2 :
                   (modeByte == 1 || modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) ? 1 : 0;
   vertical_sweep = renderer_mode == 1;
   const uint8_t widthByte = EEPROM.read(sizeof(EngineConfig) + 2);
@@ -60,7 +60,7 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
-  EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xB2 : renderer_mode);
+  EEPROM.write(sizeof(EngineConfig), renderer_mode == 3 ? 0xB3 : renderer_mode == 2 ? 0xB2 : renderer_mode);
   EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
   EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
   EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);

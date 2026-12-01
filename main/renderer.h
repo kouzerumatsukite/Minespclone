@@ -756,28 +756,27 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         const int64_t stepB = (int64_t)slope_step*exit;
         const int32_t sideU = axis == 0 ? oz + (int32_t)(((int64_t)dz*enter)>>16)
                                        : ox + (int32_t)(((int64_t)dx*enter)>>16);
-        for (int word = first >> 5; word <= (last >> 5); ++word) {
-          uint32_t candidates = pending[word];
-          if (!candidates) continue;
-          // All ray endpoints in this word lie between its extreme slopes.
-          // Reject the entire packet if its conservative Y envelope is empty.
-          const int lo_py = word*32 + __builtin_ctz(candidates);
-          const int hi_py = word*32 + 31 - __builtin_clz(candidates);
-          int prev = lo_py;
-          int64_t ya = baseA - stepA*prev, yb = baseB - stepB*prev;
-          const int64_t endA = ya - stepA*(hi_py-lo_py);
-          const int64_t endB = yb - stepB*(hi_py-lo_py);
-          const int lowY = (int)(((endA < endB ? endA : endB)-1) >> 36);
-          const int highY = (int)((ya > yb ? ya : yb) >> 36);
-          LAB_SWEEP_TRACE_WORD(word,candidates,6,vx,lowY,vz,enter,highY,exit,occ);
-          LAB_SWEEP_WORD(word,candidates,10,1);
-          if (sweep_diagnostics) ++sweep_stats.packet_tests;
-          if (!(occ & sweepRange(lowY, highY))) {
-            LAB_SWEEP_TRACE_WORD(word,candidates,7,vx,lowY,vz,enter,highY,exit,occ);
-            LAB_SWEEP_WORD(word,candidates,11,1);
-            if (sweep_diagnostics) ++sweep_stats.packet_rejects;
-            continue;
+        for (int base = (first/plane_width)*plane_width; base <= last; base += plane_width) {
+          const int endPy = base+plane_width < VIEW_H ? base+plane_width : VIEW_H;
+          uint32_t packet[4]={}; int lo_py=VIEW_H,hi_py=-1;
+          for(int word=base>>5;word<=((endPy-1)>>5);++word){
+            const int lo=base>word*32?base-word*32:0, hi=endPy<word*32+32?endPy-word*32:32;
+            uint32_t mask=(0xffffffffu<<lo)&(hi==32?0xffffffffu:((1u<<hi)-1));
+            uint32_t bits=packet[word]=pending[word]&mask;
+            if(bits){int l=word*32+__builtin_ctz(bits),h=word*32+31-__builtin_clz(bits);if(l<lo_py)lo_py=l;if(h>hi_py)hi_py=h;}
           }
+          if(hi_py<0)continue;
+          int prev=lo_py;
+          int64_t ya=baseA-stepA*prev,yb=baseB-stepB*prev;
+          const int64_t endA=ya-stepA*(hi_py-lo_py),endB=yb-stepB*(hi_py-lo_py);
+          const int lowY=(int)(((endA<endB?endA:endB)-1)>>36),highY=(int)((ya>yb?ya:yb)>>36);
+          const bool reject=!(occ&sweepRange(lowY,highY));
+          if(sweep_diagnostics){++sweep_stats.packet_tests;if(reject)++sweep_stats.packet_rejects;}
+          for(int word=base>>5;word<=((endPy-1)>>5);++word){
+            uint32_t candidates=packet[word];if(!candidates)continue;
+            LAB_SWEEP_TRACE_WORD(word,candidates,6,vx,lowY,vz,enter,highY,exit,occ);
+            LAB_SWEEP_WORD(word,candidates,10,1);
+            if(reject){LAB_SWEEP_TRACE_WORD(word,candidates,7,vx,lowY,vz,enter,highY,exit,occ);LAB_SWEEP_WORD(word,candidates,11,1);continue;}
           if (sweep_diagnostics) sweep_stats.pixel_tests += __builtin_popcount(candidates);
           while (candidates) {
             const int bit = __builtin_ctz(candidates);
@@ -815,6 +814,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog);
             pending[word] &= ~(1U<<bit);
             --remaining;
+          }
           }
         }
       }
@@ -866,10 +866,6 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
 // V42: one resizable workspace shared by both Plane Sweep specializations.
 // Only the main loop owns this buffer; WebSocket callbacks never resize it.
 // Experimental layout switch: 0 = original AoS, 1 = contiguous SoA.
-#ifndef PLANE_SOA
-#define PLANE_SOA 1
-#endif
-#if PLANE_SOA
 // Allocate exactly 32 bytes per lane, in one typed allocation. Each field
 // occupies a contiguous array, with no aliasing or alignment assumptions.
 template<unsigned W> struct PlaneLaneStorage {
@@ -888,48 +884,52 @@ struct PlaneLaneView {
   int8_t *sn;
   uint8_t *axis, *steps, *resume;
 };
-static void *plane_lanes=nullptr;
-static unsigned plane_lane_capacity=0;
+static void *plane_lanesSoA=nullptr;
+static unsigned plane_lane_capacitySoA=0;
 template<unsigned W> static PlaneLaneView planeLaneView(void *storage) {
   auto &a=*static_cast<PlaneLaneStorage<W>*>(storage);
   return {a.tm,a.tn,a.ty,a.dm,a.dn,a.t,a.n,a.y,a.sn,a.axis,a.steps,a.resume};
 }
 static PlaneLaneView planeLaneView(unsigned width) {
   switch(width) {
-    case 4: return planeLaneView<4>(plane_lanes);
-    case 8: return planeLaneView<8>(plane_lanes);
-    case 16: return planeLaneView<16>(plane_lanes);
-    case 32: return planeLaneView<32>(plane_lanes);
+    case 4: return planeLaneView<4>(plane_lanesSoA);
+    case 8: return planeLaneView<8>(plane_lanesSoA);
+    case 16: return planeLaneView<16>(plane_lanesSoA);
+    case 32: return planeLaneView<32>(plane_lanesSoA);
+    case 64: return planeLaneView<64>(plane_lanesSoA);
+    case 128: return planeLaneView<128>(plane_lanesSoA);
     default: return {};
   }
 }
-static void releasePlaneLanes() {
-  if(!plane_lanes) return;
-  switch(plane_lane_capacity) {
-    case 4: delete[] static_cast<PlaneLaneStorage<4>*>(plane_lanes); break;
-    case 8: delete[] static_cast<PlaneLaneStorage<8>*>(plane_lanes); break;
-    case 16: delete[] static_cast<PlaneLaneStorage<16>*>(plane_lanes); break;
-    case 32: delete[] static_cast<PlaneLaneStorage<32>*>(plane_lanes); break;
+static void releasePlaneLanesSoA() {
+  if(!plane_lanesSoA) return;
+  switch(plane_lane_capacitySoA) {
+    case 4: delete[] static_cast<PlaneLaneStorage<4>*>(plane_lanesSoA); break;
+    case 8: delete[] static_cast<PlaneLaneStorage<8>*>(plane_lanesSoA); break;
+    case 16: delete[] static_cast<PlaneLaneStorage<16>*>(plane_lanesSoA); break;
+    case 32: delete[] static_cast<PlaneLaneStorage<32>*>(plane_lanesSoA); break;
+    case 64: delete[] static_cast<PlaneLaneStorage<64>*>(plane_lanesSoA); break;
+    case 128: delete[] static_cast<PlaneLaneStorage<128>*>(plane_lanesSoA); break;
   }
-  plane_lanes=nullptr;
-  plane_lane_capacity=0;
+  plane_lanesSoA=nullptr;
+  plane_lane_capacitySoA=0;
 }
-static bool preparePlaneLanes(unsigned width) {
-  if(plane_lanes && plane_lane_capacity==width) return true;
+static bool preparePlaneLanesSoA(unsigned width) {
+  if(plane_lanesSoA && plane_lane_capacitySoA==width) return true;
   if(!validPlaneWidth(width)) return false;
-  releasePlaneLanes();
+  releasePlaneLanesSoA();
   switch(width) {
-    case 4: plane_lanes=new(std::nothrow) PlaneLaneStorage<4>[1]; break;
-    case 8: plane_lanes=new(std::nothrow) PlaneLaneStorage<8>[1]; break;
-    case 16: plane_lanes=new(std::nothrow) PlaneLaneStorage<16>[1]; break;
-    case 32: plane_lanes=new(std::nothrow) PlaneLaneStorage<32>[1]; break;
+    case 4: plane_lanesSoA=new(std::nothrow) PlaneLaneStorage<4>[1]; break;
+    case 8: plane_lanesSoA=new(std::nothrow) PlaneLaneStorage<8>[1]; break;
+    case 16: plane_lanesSoA=new(std::nothrow) PlaneLaneStorage<16>[1]; break;
+    case 32: plane_lanesSoA=new(std::nothrow) PlaneLaneStorage<32>[1]; break;
+    case 64: plane_lanesSoA=new(std::nothrow) PlaneLaneStorage<64>[1]; break;
+    case 128: plane_lanesSoA=new(std::nothrow) PlaneLaneStorage<128>[1]; break;
   }
-  if(!plane_lanes) return false;
-  plane_lane_capacity=width;
+  if(!plane_lanesSoA) return false;
+  plane_lane_capacitySoA=width;
   return true;
 }
-#define PLANE_FIELD(f) lanes.f[i]
-#else
 struct PlaneLane {
   int32_t tm,tn,ty,dm,dn,t;
   int16_t n,y;
@@ -938,29 +938,38 @@ struct PlaneLane {
 };
 static_assert(sizeof(PlaneLane)==32, "unexpected lane layout");
 static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
-static PlaneLane *plane_lanes=nullptr;
-static unsigned plane_lane_capacity=0;
+static PlaneLane *plane_lanesAoS=nullptr;
+static unsigned plane_lane_capacityAoS=0;
 
-static void releasePlaneLanes() {
-  if(!plane_lanes) return;
-  delete[] plane_lanes;
-  plane_lanes=nullptr;
-  plane_lane_capacity=0;
+static void releasePlaneLanesAoS() {
+  if(!plane_lanesAoS) return;
+  delete[] plane_lanesAoS;
+  plane_lanesAoS=nullptr;
+  plane_lane_capacityAoS=0;
 }
 
-static bool preparePlaneLanes(unsigned width) {
-  if(plane_lanes && plane_lane_capacity==width) return true;
+static bool preparePlaneLanesAoS(unsigned width) {
+  if(plane_lanesAoS && plane_lane_capacityAoS==width) return true;
   if(!validPlaneWidth(width)) return false;
   // Release first: resizing must not require two simultaneous allocations.
-  releasePlaneLanes();
-  plane_lanes=new(std::nothrow) PlaneLane[width];
-  if(!plane_lanes) return false;
-  plane_lane_capacity=width;
+  releasePlaneLanesAoS();
+  plane_lanesAoS=new(std::nothrow) PlaneLane[width];
+  if(!plane_lanesAoS) return false;
+  plane_lane_capacityAoS=width;
   return true;
 }
 
-#define PLANE_FIELD(f) a.f
-#endif
+static void releasePlaneLanes(){releasePlaneLanesSoA();releasePlaneLanesAoS();}
+static bool preparePlaneLanes(unsigned w){if(renderer_mode==3){releasePlaneLanesSoA();return preparePlaneLanesAoS(w);}releasePlaneLanesAoS();return preparePlaneLanesSoA(w);}
+// Multiword scheduler; one word for <=32 lanes.
+template<unsigned N> struct PlaneMask {
+ uint32_t w[N]={};
+ explicit operator bool() const {for(unsigned j=0;j<N;++j)if(w[j])return true;return false;}
+ void set(unsigned i){w[i>>5]|=1u<<(i&31);}
+ void clear(unsigned i){w[i>>5]&=~(1u<<(i&31));}
+ bool test(unsigned i)const{return w[i>>5]&(1u<<(i&31));}
+ int pop(){for(unsigned j=0;j<N;++j)if(w[j]){int i=__builtin_ctz(w[j]);w[j]&=w[j]-1;return j*32+i;}return -1;}
+};
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its
 // dominant voxel coordinate; minor-axis boundary events retain DDA ordering.
@@ -980,17 +989,14 @@ static inline uint8_t planeSelectAxis(int32_t tm,int32_t tn,int32_t ty,bool xm) 
 #define LAB_PLANE_TRACE_DEPTH(...) ((void)0)
 #endif
 
-template<bool Jump>
-static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
+template<bool Jump,unsigned N>
+static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
   const int width=plane_width;
-  if(!plane_lanes || plane_lane_capacity!=(unsigned)width) {bench_render_failed=true; return;}
-#if PLANE_SOA
+  if(!plane_lanesSoA || plane_lane_capacitySoA!=(unsigned)width) {bench_render_failed=true; return;}
   const PlaneLaneView lanes=planeLaneView(width);
-#else
-  PlaneLane *lanes=plane_lanes;
-#endif
+
   static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
   uint32_t cache[8];
 #if PLANE_CACHE_STATS
@@ -1028,22 +1034,20 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
       const uint32_t initStart=platformMicros();
 #endif
       PROF(prof.rays+=count);
-      uint32_t groups[4]={};
+      PlaneMask<N> groups[4];
       for(int i=0;i<count;++i) {
-        #if !PLANE_SOA
-        PlaneLane &a=lanes[i];
-#endif
+        
         const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
         const bool xmajor=abs(dx)>=abs(dz);
         const int32_t major=xmajor?dx:dz, minor=xmajor?dz:dx;
         const unsigned group=(xmajor?0:2)+(major<0?1:0);
-        groups[group]|=1U<<i;
-        PLANE_FIELD(dm)=sweepDelta(major); PLANE_FIELD(dn)=sweepDelta(minor);
-        PLANE_FIELD(tm)=first(xmajor?ox:oz,major,PLANE_FIELD(dm)); PLANE_FIELD(tn)=first(xmajor?oz:ox,minor,PLANE_FIELD(dn));
-        PLANE_FIELD(ty)=firstY;
-        PLANE_FIELD(n)=(xmajor?oz:ox)>>FP_SHIFT; PLANE_FIELD(y)=oy>>FP_SHIFT;
-        PLANE_FIELD(sn)=minor<0?-1:1; PLANE_FIELD(t)=0; PLANE_FIELD(axis)=0; PLANE_FIELD(steps)=0;
-        PLANE_FIELD(resume)=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
+        groups[group].set(i);
+        lanes.dm[i]=sweepDelta(major); lanes.dn[i]=sweepDelta(minor);
+        lanes.tm[i]=first(xmajor?ox:oz,major,lanes.dm[i]); lanes.tn[i]=first(xmajor?oz:ox,minor,lanes.dn[i]);
+        lanes.ty[i]=firstY;
+        lanes.n[i]=(xmajor?oz:ox)>>FP_SHIFT; lanes.y[i]=oy>>FP_SHIFT;
+        lanes.sn[i]=minor<0?-1:1; lanes.t[i]=0; lanes.axis[i]=0; lanes.steps[i]=0;
+        lanes.resume[i]=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
         strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
       }
 #if TRAVERSAL_PROFILE
@@ -1051,7 +1055,7 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
       PROF(prof.initUs+=traversalStart-initStart);
 #endif
       for(unsigned g=0;g<4;++g) {
-        uint32_t pending=groups[g]; if(!pending) continue;
+        auto pending=groups[g]; if(!pending) continue;
         const bool xm=g<2; const int sm=(g&1)?-1:1;
         int m=(xm?ox:oz)>>FP_SHIFT;
         const unsigned boundM=xm?active_world_w:active_world_d;
@@ -1065,43 +1069,41 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
         while(pending && (unsigned)m<boundM) {
           PROF(++prof.planeIterations);
           int nextM=sm>0?(int)boundM:-1;
-          uint32_t todo=pending;
+          auto todo=pending;
           while(todo) {
-            const int i=__builtin_ctz(todo); todo&=todo-1;
-            #if !PLANE_SOA
-        PlaneLane &a=lanes[i];
-#endif
-            if(Jump && PLANE_FIELD(resume)!=m) {
-              if(sm>0 ? PLANE_FIELD(resume)<nextM : PLANE_FIELD(resume)>nextM) nextM=PLANE_FIELD(resume);
+            const int i=todo.pop();
+            
+            if(Jump && lanes.resume[i]!=m) {
+              if(sm>0 ? lanes.resume[i]<nextM : lanes.resume[i]>nextM) nextM=lanes.resume[i];
               continue;
             }
             LAB_NATIVE_SELECT(base+i,py);
             int laneM=m;
-            LAB_PLANE_TRACE_EVENT(14,xm?m:PLANE_FIELD(n),PLANE_FIELD(y),xm?PLANE_FIELD(n):m,PLANE_FIELD(t),m,PLANE_FIELD(t),g);
-            while(PLANE_FIELD(steps)<budget && (unsigned)PLANE_FIELD(n)<boundN && (unsigned)(PLANE_FIELD(y)-ylo)<=(unsigned)(yhi-ylo)) {
-              const int x=xm?m:PLANE_FIELD(n),z=xm?PLANE_FIELD(n):m,y=PLANE_FIELD(y);
+            LAB_PLANE_TRACE_EVENT(14,xm?m:lanes.n[i],lanes.y[i],xm?lanes.n[i]:m,lanes.t[i],m,lanes.t[i],g);
+            while(lanes.steps[i]<budget && (unsigned)lanes.n[i]<boundN && (unsigned)(lanes.y[i]-ylo)<=(unsigned)(yhi-ylo)) {
+              const int x=xm?m:lanes.n[i],z=xm?lanes.n[i]:m,y=lanes.y[i];
               const int lx=x&7,ly=y&7,lz=z&7;
               uint8_t block=0;
-              const uint32_t key=(uint32_t(m)<<24)|(uint32_t(PLANE_FIELD(n))<<16)|(uint32_t(y)<<8);
-              const unsigned index=(unsigned(PLANE_FIELD(n))*5U+unsigned(y))&7U;
+              const uint32_t key=(uint32_t(m)<<24)|(uint32_t(lanes.n[i])<<16)|(uint32_t(y)<<8);
+              const unsigned index=(unsigned(lanes.n[i])*5U+unsigned(y))&7U;
               const uint32_t entry=cache[index];
               const bool hit=(entry&0xffffff00U)==key;
               PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
-              if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,PLANE_FIELD(t),block,PLANE_FIELD(t),0);}
+              if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,lanes.t[i],block,lanes.t[i],0);}
 #if PLANE_CACHE_STATS
               if(sweep_diagnostics) { if(hit) ++hits; else ++misses; }
 #endif
               if(!hit) {
                 bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
                 PROF(if(empty) ++prof.emptyReuse);
-                if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,PLANE_FIELD(t),emptySize,PLANE_FIELD(t),0);}
+                if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);}
                 const SubChunk *sc=nullptr;
                 if(!empty) {
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
                   LAB_COUNT(3);
                   const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
-                  LAB_PLANE_TRACE_EVENT(13,x,y,z,PLANE_FIELD(t),size,PLANE_FIELD(t),0);
+                  LAB_PLANE_TRACE_EVENT(13,x,y,z,lanes.t[i],size,lanes.t[i],0);
                   PROF(++prof.size[size]);
                   if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
@@ -1116,13 +1118,13 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               if(block) {
                 PROF(++prof.hits);
                 const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
-                const int32_t px=ox+(int32_t)(((int64_t)PLANE_FIELD(t)*dx)>>16);
-                const int32_t pz=oz+(int32_t)(((int64_t)PLANE_FIELD(t)*dz)>>16);
-                const int32_t yy=oy+(int32_t)(((int64_t)PLANE_FIELD(t)*dy)>>16);
-                LAB_PLANE_TRACE_EVENT(3,x,y,z,PLANE_FIELD(t),block,PLANE_FIELD(t),0);
-                LAB_NATIVE_HIT(base+i,py,block,PLANE_FIELD(axis),dy,PLANE_FIELD(t),PLANE_FIELD(axis)==0?pz:px,PLANE_FIELD(axis)==1?pz:yy,dx,dz);
-                strip_buf[base+i]=sweepShade(block,PLANE_FIELD(axis),dy,PLANE_FIELD(t),PLANE_FIELD(axis)==0?pz:px,PLANE_FIELD(axis)==1?pz:yy,cfg.fog_enabled);
-                pending&=~(1U<<i); break;
+                const int32_t px=ox+(int32_t)(((int64_t)lanes.t[i]*dx)>>16);
+                const int32_t pz=oz+(int32_t)(((int64_t)lanes.t[i]*dz)>>16);
+                const int32_t yy=oy+(int32_t)(((int64_t)lanes.t[i]*dy)>>16);
+                LAB_PLANE_TRACE_EVENT(3,x,y,z,lanes.t[i],block,lanes.t[i],0);
+                LAB_NATIVE_HIT(base+i,py,block,lanes.axis[i],dy,lanes.t[i],lanes.axis[i]==0?pz:px,lanes.axis[i]==1?pz:yy,dx,dz);
+                strip_buf[base+i]=sweepShade(block,lanes.axis[i],dy,lanes.t[i],lanes.axis[i]==0?pz:px,lanes.axis[i]==1?pz:yy,cfg.fog_enabled);
+                pending.clear(i); break;
               }
               // A proven-empty aligned cube permits a per-lane jump.
               // Preserve the exact event order, saturation and step budget;
@@ -1130,97 +1132,97 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
-                LAB_PLANE_TRACE_EVENT(1,x,y,z,PLANE_FIELD(t),emptySize,PLANE_FIELD(t),0);
+                LAB_PLANE_TRACE_EVENT(1,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
                 if(emptySize==8) {
-                  const int p[3]={x,y,z}, sign[3]={xm?sm:PLANE_FIELD(sn),sy,xm?PLANE_FIELD(sn):sm};
-                  const int32_t t[3]={xm?PLANE_FIELD(tm):PLANE_FIELD(tn),PLANE_FIELD(ty),xm?PLANE_FIELD(tn):PLANE_FIELD(tm)};
-                  const int32_t d[3]={xm?PLANE_FIELD(dm):PLANE_FIELD(dn),ddy,xm?PLANE_FIELD(dn):PLANE_FIELD(dm)}; CubeExit e;
-                  if(cubeExit8(p,sign,t,d,budget-PLANE_FIELD(steps),e)) {
+                  const int p[3]={x,y,z}, sign[3]={xm?sm:lanes.sn[i],sy,xm?lanes.sn[i]:sm};
+                  const int32_t t[3]={xm?lanes.tm[i]:lanes.tn[i],lanes.ty[i],xm?lanes.tn[i]:lanes.tm[i]};
+                  const int32_t d[3]={xm?lanes.dm[i]:lanes.dn[i],ddy,xm?lanes.dn[i]:lanes.dm[i]}; CubeExit e;
+                  if(cubeExit8(p,sign,t,d,budget-lanes.steps[i],e)) {
                     const int cm=e.count[xm?0:2],cn=e.count[xm?2:0],cy=e.count[1];
-                    laneM+=sm*cm; PLANE_FIELD(n)+=PLANE_FIELD(sn)*cn; PLANE_FIELD(y)+=sy*cy;
-                    PLANE_FIELD(tm)=cubeAdvance(PLANE_FIELD(tm),PLANE_FIELD(dm),cm); PLANE_FIELD(tn)=cubeAdvance(PLANE_FIELD(tn),PLANE_FIELD(dn),cn); PLANE_FIELD(ty)=cubeAdvance(PLANE_FIELD(ty),ddy,cy);
+                    laneM+=sm*cm; lanes.n[i]+=lanes.sn[i]*cn; lanes.y[i]+=sy*cy;
+                    lanes.tm[i]=cubeAdvance(lanes.tm[i],lanes.dm[i],cm); lanes.tn[i]=cubeAdvance(lanes.tn[i],lanes.dn[i],cn); lanes.ty[i]=cubeAdvance(lanes.ty[i],ddy,cy);
                     PROF(++prof.fast8; prof.batchedEvents+=cm+cn+cy);
-                    PLANE_FIELD(steps)+=cm+cn+cy; PLANE_FIELD(axis)=e.axis; PLANE_FIELD(t)=e.dist;batched=true;
+                    lanes.steps[i]+=cm+cn+cy; lanes.axis[i]=e.axis; lanes.t[i]=e.dist;batched=true;
                   }
                 }
                 PROF(if(emptySize==8 && !batched) ++prof.fallback8);
                 if(!batched) {
 #if TRAVERSAL_PROFILE
-                const unsigned histStart=PLANE_FIELD(steps);
+                const unsigned histStart=lanes.steps[i];
 #endif
                 do {
 #if PLANE_FAST_AXIS
-                  const uint8_t event=planeSelectAxis(PLANE_FIELD(tm),PLANE_FIELD(tn),PLANE_FIELD(ty),xm);
+                  const uint8_t event=planeSelectAxis(lanes.tm[i],lanes.tn[i],lanes.ty[i],xm);
                   if(event==1) {
 #else
-                  if(PLANE_FIELD(ty)<=PLANE_FIELD(tm) && PLANE_FIELD(ty)<=PLANE_FIELD(tn) && PLANE_FIELD(ty)!=inf) {
+                  if(lanes.ty[i]<=lanes.tm[i] && lanes.ty[i]<=lanes.tn[i] && lanes.ty[i]!=inf) {
 #endif
-                    PLANE_FIELD(t)=PLANE_FIELD(ty); PLANE_FIELD(ty)=advance(PLANE_FIELD(ty),ddy); PLANE_FIELD(y)+=sy; PLANE_FIELD(axis)=1;
+                    lanes.t[i]=lanes.ty[i]; lanes.ty[i]=advance(lanes.ty[i],ddy); lanes.y[i]+=sy; lanes.axis[i]=1;
 #if PLANE_FAST_AXIS
                   } else if(event==2) {
 #else
-                  } else if(PLANE_FIELD(tn)!=inf && (PLANE_FIELD(tn)<PLANE_FIELD(tm) || (xm && PLANE_FIELD(tn)==PLANE_FIELD(tm)))) {
+                  } else if(lanes.tn[i]!=inf && (lanes.tn[i]<lanes.tm[i] || (xm && lanes.tn[i]==lanes.tm[i]))) {
 #endif
-                    PLANE_FIELD(t)=PLANE_FIELD(tn); PLANE_FIELD(tn)=advance(PLANE_FIELD(tn),PLANE_FIELD(dn)); PLANE_FIELD(n)+=PLANE_FIELD(sn); PLANE_FIELD(axis)=xm?2:0;
+                    lanes.t[i]=lanes.tn[i]; lanes.tn[i]=advance(lanes.tn[i],lanes.dn[i]); lanes.n[i]+=lanes.sn[i]; lanes.axis[i]=xm?2:0;
 #if PLANE_FAST_AXIS
                   } else if(event==0) {
 #else
-                  } else if(PLANE_FIELD(tm)!=inf) {
+                  } else if(lanes.tm[i]!=inf) {
 #endif
-                    PLANE_FIELD(t)=PLANE_FIELD(tm); PLANE_FIELD(tm)=advance(PLANE_FIELD(tm),PLANE_FIELD(dm)); laneM+=sm; PLANE_FIELD(axis)=xm?0:2;
-                  } else {pending&=~(1U<<i); break;}
-                  ++PLANE_FIELD(steps); PROF(++prof.iterativeEvents);
-                } while(PLANE_FIELD(steps)<budget && (unsigned)laneM<boundM &&
-                        (unsigned)PLANE_FIELD(n)<boundN && (unsigned)(PLANE_FIELD(y)-ylo)<=(unsigned)(yhi-ylo) &&
-                        (laneM&~(emptySize-1))==em && (PLANE_FIELD(n)&~(emptySize-1))==en &&
-                        (PLANE_FIELD(y)&~(emptySize-1))==emptyY);
+                    lanes.t[i]=lanes.tm[i]; lanes.tm[i]=advance(lanes.tm[i],lanes.dm[i]); laneM+=sm; lanes.axis[i]=xm?0:2;
+                  } else {pending.clear(i); break;}
+                  ++lanes.steps[i]; PROF(++prof.iterativeEvents);
+                } while(lanes.steps[i]<budget && (unsigned)laneM<boundM &&
+                        (unsigned)lanes.n[i]<boundN && (unsigned)(lanes.y[i]-ylo)<=(unsigned)(yhi-ylo) &&
+                        (laneM&~(emptySize-1))==em && (lanes.n[i]&~(emptySize-1))==en &&
+                        (lanes.y[i]&~(emptySize-1))==emptyY);
 #if TRAVERSAL_PROFILE
-                PROF(++cubeHistogram[emptySize][PLANE_FIELD(steps)-histStart]);
+                PROF(++cubeHistogram[emptySize][lanes.steps[i]-histStart]);
 #endif
                 }
-                LAB_CUBE_EXIT(emptySize,x,y,z,xm?laneM:PLANE_FIELD(n),PLANE_FIELD(y),xm?PLANE_FIELD(n):laneM);
-                if((x&~(emptySize-1))!=((xm?laneM:PLANE_FIELD(n))&~(emptySize-1)) || (y&~(emptySize-1))!=(PLANE_FIELD(y)&~(emptySize-1)) || (z&~(emptySize-1))!=((xm?PLANE_FIELD(n):laneM)&~(emptySize-1))) {
-                  LAB_PLANE_TRACE_EVENT(2,x,y,z,PLANE_FIELD(t),emptySize,PLANE_FIELD(t),0);
+                LAB_CUBE_EXIT(emptySize,x,y,z,xm?laneM:lanes.n[i],lanes.y[i],xm?lanes.n[i]:laneM);
+                if((x&~(emptySize-1))!=((xm?laneM:lanes.n[i])&~(emptySize-1)) || (y&~(emptySize-1))!=(lanes.y[i]&~(emptySize-1)) || (z&~(emptySize-1))!=((xm?lanes.n[i]:laneM)&~(emptySize-1))) {
+                  LAB_PLANE_TRACE_EVENT(2,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);
                 }
-                if(!(pending&(1U<<i)) || PLANE_FIELD(steps)>=budget || (unsigned)laneM>=boundM ||
-                   (unsigned)PLANE_FIELD(n)>=boundN || (unsigned)(PLANE_FIELD(y)-ylo)>(unsigned)(yhi-ylo)) {
-                  pending&=~(1U<<i); break;
+                if(!pending.test(i) || lanes.steps[i]>=budget || (unsigned)laneM>=boundM ||
+                   (unsigned)lanes.n[i]>=boundN || (unsigned)(lanes.y[i]-ylo)>(unsigned)(yhi-ylo)) {
+                  pending.clear(i); break;
                 }
                 if(laneM!=m) break; // sleep until the cube's exit plane
                 continue; // minor-axis exit within this same plane
               }
               // Tie order: Y, Z, X, matching original traversal.
-              PROF(if(PLANE_FIELD(ty)!=inf || PLANE_FIELD(tn)!=inf || PLANE_FIELD(tm)!=inf) ++prof.iterativeEvents);
+              PROF(if(lanes.ty[i]!=inf || lanes.tn[i]!=inf || lanes.tm[i]!=inf) ++prof.iterativeEvents);
 #if PLANE_FAST_AXIS
-              const uint8_t event=planeSelectAxis(PLANE_FIELD(tm),PLANE_FIELD(tn),PLANE_FIELD(ty),xm);
+              const uint8_t event=planeSelectAxis(lanes.tm[i],lanes.tn[i],lanes.ty[i],xm);
               if(event==1) {
 #else
-              if(PLANE_FIELD(ty)<=PLANE_FIELD(tm) && PLANE_FIELD(ty)<=PLANE_FIELD(tn) && PLANE_FIELD(ty)!=inf) {
+              if(lanes.ty[i]<=lanes.tm[i] && lanes.ty[i]<=lanes.tn[i] && lanes.ty[i]!=inf) {
 #endif
-                PLANE_FIELD(t)=PLANE_FIELD(ty); PLANE_FIELD(ty)=advance(PLANE_FIELD(ty),ddy); PLANE_FIELD(y)+=sy; PLANE_FIELD(axis)=1; ++PLANE_FIELD(steps); LAB_PLANE_TRACE_EVENT(15,x,y,z,PLANE_FIELD(t),1,PLANE_FIELD(t),0);
+                lanes.t[i]=lanes.ty[i]; lanes.ty[i]=advance(lanes.ty[i],ddy); lanes.y[i]+=sy; lanes.axis[i]=1; ++lanes.steps[i]; LAB_PLANE_TRACE_EVENT(15,x,y,z,lanes.t[i],1,lanes.t[i],0);
 #if PLANE_FAST_AXIS
               } else if(event==2) {
 #else
-              } else if(PLANE_FIELD(tn)!=inf && (PLANE_FIELD(tn)<PLANE_FIELD(tm) || (xm && PLANE_FIELD(tn)==PLANE_FIELD(tm)))) {
+              } else if(lanes.tn[i]!=inf && (lanes.tn[i]<lanes.tm[i] || (xm && lanes.tn[i]==lanes.tm[i]))) {
 #endif
-                PLANE_FIELD(t)=PLANE_FIELD(tn); PLANE_FIELD(tn)=advance(PLANE_FIELD(tn),PLANE_FIELD(dn)); PLANE_FIELD(n)+=PLANE_FIELD(sn); PLANE_FIELD(axis)=xm?2:0; ++PLANE_FIELD(steps); LAB_PLANE_TRACE_EVENT(15,x,y,z,PLANE_FIELD(t),1,PLANE_FIELD(t),0);
+                lanes.t[i]=lanes.tn[i]; lanes.tn[i]=advance(lanes.tn[i],lanes.dn[i]); lanes.n[i]+=lanes.sn[i]; lanes.axis[i]=xm?2:0; ++lanes.steps[i]; LAB_PLANE_TRACE_EVENT(15,x,y,z,lanes.t[i],1,lanes.t[i],0);
 #if PLANE_FAST_AXIS
               } else if(event==0) {
 #else
-              } else if(PLANE_FIELD(tm)!=inf) {
+              } else if(lanes.tm[i]!=inf) {
 #endif
-                PLANE_FIELD(t)=PLANE_FIELD(tm); PLANE_FIELD(tm)=advance(PLANE_FIELD(tm),PLANE_FIELD(dm)); PLANE_FIELD(axis)=xm?0:2; ++PLANE_FIELD(steps); LAB_PLANE_TRACE_EVENT(15,x,y,z,PLANE_FIELD(t),1,PLANE_FIELD(t),0); if(Jump) laneM+=sm; break;
-              } else {pending&=~(1U<<i);break;}
+                lanes.t[i]=lanes.tm[i]; lanes.tm[i]=advance(lanes.tm[i],lanes.dm[i]); lanes.axis[i]=xm?0:2; ++lanes.steps[i]; LAB_PLANE_TRACE_EVENT(15,x,y,z,lanes.t[i],1,lanes.t[i],0); if(Jump) laneM+=sm; break;
+              } else {pending.clear(i);break;}
             }
-            LAB_PLANE_TRACE_DEPTH(PLANE_FIELD(t));
-            LAB_NATIVE_STEPS(PLANE_FIELD(steps));
-            if(PLANE_FIELD(steps)>=budget || (unsigned)PLANE_FIELD(n)>=boundN || (unsigned)(PLANE_FIELD(y)-ylo)>(unsigned)(yhi-ylo)) pending&=~(1U<<i);
-            if(Jump && (pending&(1U<<i))) {
-              if((unsigned)laneM>=boundM) pending&=~(1U<<i);
+            LAB_PLANE_TRACE_DEPTH(lanes.t[i]);
+            LAB_NATIVE_STEPS(lanes.steps[i]);
+            if(lanes.steps[i]>=budget || (unsigned)lanes.n[i]>=boundN || (unsigned)(lanes.y[i]-ylo)>(unsigned)(yhi-ylo)) pending.clear(i);
+            if(Jump && pending.test(i)) {
+              if((unsigned)laneM>=boundM) pending.clear(i);
               else {
-                PLANE_FIELD(resume)=(uint8_t)laneM;
+                lanes.resume[i]=(uint8_t)laneM;
                 if(sm>0 ? laneM<nextM : laneM>nextM) nextM=laneM;
               }
             }
@@ -1250,7 +1252,273 @@ static void PLANE_ATTR renderPlaneSweep(int32_t ox,int32_t oy,int32_t oz,
   if(sweep_diagnostics) platformLog("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
 #endif
 }
-#undef PLANE_FIELD
+
+template<bool Jump,unsigned N>
+static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
+    int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
+    int32_t ux,int32_t uy,int32_t uz) {
+  const int width=plane_width;
+  if(!plane_lanesAoS || plane_lane_capacityAoS!=(unsigned)width) {bench_render_failed=true; return;}
+  PlaneLane *lanes=plane_lanesAoS;
+
+  static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
+  uint32_t cache[8];
+#if PLANE_CACHE_STATS
+  uint32_t hits=0, misses=0;
+#endif
+  const int stride=cfg.interlaced_lcd?2:1, start=cfg.interlaced_lcd?(lcd_interlace_phase&1):0;
+  const int budget=cfg.max_ray_steps;
+  const int32_t inf=INT32_MAX;
+  auto first=[&](int32_t o,int32_t d,int32_t delta)->int32_t {
+    if(!d) return inf;
+    const int32_t frac=o&(FP_ONE-1);
+    return (int32_t)(((int64_t)(d>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
+  };
+  auto advance=[&](int32_t t,int32_t delta)->int32_t {
+    return t>=inf-delta?inf:t+delta;
+  };
+  platformBeginPixels();
+  for(int py=start;py<VIEW_H;py+=stride) {
+    const int ny=VIEW_H/2-py;
+    const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
+    LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
+    const int sy=dy<0?-1:1;
+    const int ylo=dy<0?render_ylo:0;
+    const int yhi=dy>0?render_yhi:active_world_h-1;
+    PROF(++prof.rows);
+    if((unsigned)((oy>>FP_SHIFT)-ylo)>(unsigned)(yhi-ylo)) {
+      PROF(++prof.rejectedRows);
+      const uint16_t sky=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+      for(int px=0;px<SCREEN_W;++px) strip_buf[px]=sky;
+    } else {
+    const int32_t ddy=sweepDelta(dy), firstY=first(oy,dy,ddy);
+    for(int base=0;base<SCREEN_W;base+=width) {
+      const int count=SCREEN_W-base<width?SCREEN_W-base:width;
+#if TRAVERSAL_PROFILE
+      const uint32_t initStart=platformMicros();
+#endif
+      PROF(prof.rays+=count);
+      PlaneMask<N> groups[4];
+      for(int i=0;i<count;++i) {
+                PlaneLane &a=lanes[i];
+
+        const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
+        const bool xmajor=abs(dx)>=abs(dz);
+        const int32_t major=xmajor?dx:dz, minor=xmajor?dz:dx;
+        const unsigned group=(xmajor?0:2)+(major<0?1:0);
+        groups[group].set(i);
+        a.dm=sweepDelta(major); a.dn=sweepDelta(minor);
+        a.tm=first(xmajor?ox:oz,major,a.dm); a.tn=first(xmajor?oz:ox,minor,a.dn);
+        a.ty=firstY;
+        a.n=(xmajor?oz:ox)>>FP_SHIFT; a.y=oy>>FP_SHIFT;
+        a.sn=minor<0?-1:1; a.t=0; a.axis=0; a.steps=0;
+        a.resume=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
+        strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+      }
+#if TRAVERSAL_PROFILE
+      const uint32_t traversalStart=platformMicros();
+      PROF(prof.initUs+=traversalStart-initStart);
+#endif
+      for(unsigned g=0;g<4;++g) {
+        auto pending=groups[g]; if(!pending) continue;
+        const bool xm=g<2; const int sm=(g&1)?-1:1;
+        int m=(xm?ox:oz)>>FP_SHIFT;
+        const unsigned boundM=xm?active_world_w:active_world_d;
+        const unsigned boundN=xm?active_world_d:active_world_w;
+        // Cache the last visited aligned XZ chunk across lanes and planes.
+        int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
+        // A cached proven-empty 3D region can be reused across lanes.
+        int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
+        // Major/minor orientation is group-local; reset before any group reuse.
+        memset(cache,0xff,sizeof(cache));
+        while(pending && (unsigned)m<boundM) {
+          PROF(++prof.planeIterations);
+          int nextM=sm>0?(int)boundM:-1;
+          auto todo=pending;
+          while(todo) {
+            const int i=todo.pop();
+                    PlaneLane &a=lanes[i];
+
+            if(Jump && a.resume!=m) {
+              if(sm>0 ? a.resume<nextM : a.resume>nextM) nextM=a.resume;
+              continue;
+            }
+            LAB_NATIVE_SELECT(base+i,py);
+            int laneM=m;
+            LAB_PLANE_TRACE_EVENT(14,xm?m:a.n,a.y,xm?a.n:m,a.t,m,a.t,g);
+            while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo)) {
+              const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
+              const int lx=x&7,ly=y&7,lz=z&7;
+              uint8_t block=0;
+              const uint32_t key=(uint32_t(m)<<24)|(uint32_t(a.n)<<16)|(uint32_t(y)<<8);
+              const unsigned index=(unsigned(a.n)*5U+unsigned(y))&7U;
+              const uint32_t entry=cache[index];
+              const bool hit=(entry&0xffffff00U)==key;
+              PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
+              if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,a.t,block,a.t,0);}
+#if PLANE_CACHE_STATS
+              if(sweep_diagnostics) { if(hit) ++hits; else ++misses; }
+#endif
+              if(!hit) {
+                bool empty=(emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ);
+                PROF(if(empty) ++prof.emptyReuse);
+                if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,a.t,emptySize,a.t,0);}
+                const SubChunk *sc=nullptr;
+                if(!empty) {
+                  if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
+                  if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
+                  LAB_COUNT(3);
+                  const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
+                  LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
+                  PROF(++prof.size[size]);
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
+                  if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
+                }
+                // hddaEmptySize()==0 already proves this voxel occupied.
+                if(!empty && sc) {
+                  LAB_COUNT(5);block=subchunkGetVoxel(sc,lx,ly,lz);
+                }
+                if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
+                cache[index]=key|block;
+              }
+              if(block) {
+                PROF(++prof.hits);
+                const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
+                const int32_t px=ox+(int32_t)(((int64_t)a.t*dx)>>16);
+                const int32_t pz=oz+(int32_t)(((int64_t)a.t*dz)>>16);
+                const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
+                LAB_PLANE_TRACE_EVENT(3,x,y,z,a.t,block,a.t,0);
+                LAB_NATIVE_HIT(base+i,py,block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,dx,dz);
+                strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
+                pending.clear(i); break;
+              }
+              // A proven-empty aligned cube permits a per-lane jump.
+              // Preserve the exact event order, saturation and step budget;
+              // no occupancy/cache accesses inside this bounded event loop.
+              if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
+                 (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
+                LAB_COUNT(7);
+                LAB_PLANE_TRACE_EVENT(1,x,y,z,a.t,emptySize,a.t,0);
+                const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
+                bool batched=false;
+                if(emptySize==8) {
+                  const int p[3]={x,y,z}, sign[3]={xm?sm:a.sn,sy,xm?a.sn:sm};
+                  const int32_t t[3]={xm?a.tm:a.tn,a.ty,xm?a.tn:a.tm};
+                  const int32_t d[3]={xm?a.dm:a.dn,ddy,xm?a.dn:a.dm}; CubeExit e;
+                  if(cubeExit8(p,sign,t,d,budget-a.steps,e)) {
+                    const int cm=e.count[xm?0:2],cn=e.count[xm?2:0],cy=e.count[1];
+                    laneM+=sm*cm; a.n+=a.sn*cn; a.y+=sy*cy;
+                    a.tm=cubeAdvance(a.tm,a.dm,cm); a.tn=cubeAdvance(a.tn,a.dn,cn); a.ty=cubeAdvance(a.ty,ddy,cy);
+                    PROF(++prof.fast8; prof.batchedEvents+=cm+cn+cy);
+                    a.steps+=cm+cn+cy; a.axis=e.axis; a.t=e.dist;batched=true;
+                  }
+                }
+                PROF(if(emptySize==8 && !batched) ++prof.fallback8);
+                if(!batched) {
+#if TRAVERSAL_PROFILE
+                const unsigned histStart=a.steps;
+#endif
+                do {
+#if PLANE_FAST_AXIS
+                  const uint8_t event=planeSelectAxis(a.tm,a.tn,a.ty,xm);
+                  if(event==1) {
+#else
+                  if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
+#endif
+                    a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1;
+#if PLANE_FAST_AXIS
+                  } else if(event==2) {
+#else
+                  } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
+#endif
+                    a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0;
+#if PLANE_FAST_AXIS
+                  } else if(event==0) {
+#else
+                  } else if(a.tm!=inf) {
+#endif
+                    a.t=a.tm; a.tm=advance(a.tm,a.dm); laneM+=sm; a.axis=xm?0:2;
+                  } else {pending.clear(i); break;}
+                  ++a.steps; PROF(++prof.iterativeEvents);
+                } while(a.steps<budget && (unsigned)laneM<boundM &&
+                        (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo) &&
+                        (laneM&~(emptySize-1))==em && (a.n&~(emptySize-1))==en &&
+                        (a.y&~(emptySize-1))==emptyY);
+#if TRAVERSAL_PROFILE
+                PROF(++cubeHistogram[emptySize][a.steps-histStart]);
+#endif
+                }
+                LAB_CUBE_EXIT(emptySize,x,y,z,xm?laneM:a.n,a.y,xm?a.n:laneM);
+                if((x&~(emptySize-1))!=((xm?laneM:a.n)&~(emptySize-1)) || (y&~(emptySize-1))!=(a.y&~(emptySize-1)) || (z&~(emptySize-1))!=((xm?a.n:laneM)&~(emptySize-1))) {
+                  LAB_PLANE_TRACE_EVENT(2,x,y,z,a.t,emptySize,a.t,0);
+                }
+                if(!pending.test(i) || a.steps>=budget || (unsigned)laneM>=boundM ||
+                   (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) {
+                  pending.clear(i); break;
+                }
+                if(laneM!=m) break; // sleep until the cube's exit plane
+                continue; // minor-axis exit within this same plane
+              }
+              // Tie order: Y, Z, X, matching original traversal.
+              PROF(if(a.ty!=inf || a.tn!=inf || a.tm!=inf) ++prof.iterativeEvents);
+#if PLANE_FAST_AXIS
+              const uint8_t event=planeSelectAxis(a.tm,a.tn,a.ty,xm);
+              if(event==1) {
+#else
+              if(a.ty<=a.tm && a.ty<=a.tn && a.ty!=inf) {
+#endif
+                a.t=a.ty; a.ty=advance(a.ty,ddy); a.y+=sy; a.axis=1; ++a.steps; LAB_PLANE_TRACE_EVENT(15,x,y,z,a.t,1,a.t,0);
+#if PLANE_FAST_AXIS
+              } else if(event==2) {
+#else
+              } else if(a.tn!=inf && (a.tn<a.tm || (xm && a.tn==a.tm))) {
+#endif
+                a.t=a.tn; a.tn=advance(a.tn,a.dn); a.n+=a.sn; a.axis=xm?2:0; ++a.steps; LAB_PLANE_TRACE_EVENT(15,x,y,z,a.t,1,a.t,0);
+#if PLANE_FAST_AXIS
+              } else if(event==0) {
+#else
+              } else if(a.tm!=inf) {
+#endif
+                a.t=a.tm; a.tm=advance(a.tm,a.dm); a.axis=xm?0:2; ++a.steps; LAB_PLANE_TRACE_EVENT(15,x,y,z,a.t,1,a.t,0); if(Jump) laneM+=sm; break;
+              } else {pending.clear(i);break;}
+            }
+            LAB_PLANE_TRACE_DEPTH(a.t);
+            LAB_NATIVE_STEPS(a.steps);
+            if(a.steps>=budget || (unsigned)a.n>=boundN || (unsigned)(a.y-ylo)>(unsigned)(yhi-ylo)) pending.clear(i);
+            if(Jump && pending.test(i)) {
+              if((unsigned)laneM>=boundM) pending.clear(i);
+              else {
+                a.resume=(uint8_t)laneM;
+                if(sm>0 ? laneM<nextM : laneM>nextM) nextM=laneM;
+              }
+            }
+          }
+          PROF(if(pending && (unsigned)nextM<boundM && abs(nextM-m)>1) prof.planesSkipped+=abs(nextM-m)-1);
+          if(Jump) m=nextM; else m+=sm;
+        }
+      }
+#if TRAVERSAL_PROFILE
+      PROF(prof.traverseUs+=platformMicros()-traversalStart);
+#endif
+    }
+    }
+    if(cfg.show_crosshair) {
+      if(py==VIEW_H/2) for(int x=-3;x<=3;++x) strip_buf[SCREEN_W/2+x]=0xffff;
+      else if(abs(py-VIEW_H/2)<=3) strip_buf[SCREEN_W/2]=0xffff;
+    }
+#if TRAVERSAL_PROFILE
+    const uint32_t lcdStart=platformMicros();
+#endif
+    platformPixels(0,py,SCREEN_W,1,strip_buf);
+    PROF(prof.lcdUs+=platformMicros()-lcdStart);
+    if(((py-start)&7)==0) platformYield();
+  }
+  platformEndPixels();
+#if PLANE_CACHE_STATS
+  if(sweep_diagnostics) platformLog("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
+#endif
+}
+
 
 static void engineRenderViewport() {
   rebuildRenderYBounds();
@@ -1288,8 +1556,17 @@ static void engineRenderViewport() {
   const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
 
-  if (renderer_mode == 2) {
-    renderPlaneSweep<true>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  if (renderer_mode >= 2) {
+    if (renderer_mode==2) {
+      if (plane_width<=32) renderPlaneSweepSoA<true,1>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+      else if (plane_width<=64) renderPlaneSweepSoA<true,2>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+      else renderPlaneSweepSoA<true,4>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+    }
+    else {
+      if (plane_width<=32) renderPlaneSweepAoS<true,1>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+      else if (plane_width<=64) renderPlaneSweepAoS<true,2>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+      else renderPlaneSweepAoS<true,4>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+    }
   } else if (vertical_sweep) {
     renderVerticalSweep(eyeX, eyeY, eyeZ, cy, sy, player.pitch, fov_scale, aspect);
   } else if (cfg.world_h == 16) {

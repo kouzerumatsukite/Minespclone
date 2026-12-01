@@ -16,7 +16,7 @@ static uint8_t plane_width = 32;
 static int render_ylo=0, render_yhi=31;
 static uint8_t saved_plane_width = 32;
 static volatile uint8_t requested_plane_width = 0;
-static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32; }
+static bool validPlaneWidth(unsigned w) { return w==4 || w==8 || w==16 || w==32 || w==64 || w==128; }
 // V44: instruction placement experiment. Set 0 for the flash baseline.
 #ifndef PLANE_USE_IRAM
 #define PLANE_USE_IRAM 0
@@ -65,7 +65,8 @@ static SweepStats sweep_stats = {};
 static const char *rendererName() {
   switch (renderer_mode) {
     case 1: return "V-Sweep";
-    case 2: return "Plane Sweep";
+    case 2: return "Plane SoA";
+    case 3: return "Plane AoS";
     default: return "HDDA";
   }
 }

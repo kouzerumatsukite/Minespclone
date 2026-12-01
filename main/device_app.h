@@ -97,7 +97,7 @@ static void appLoop() {
   serviceAdmin();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
-  if (wanted >= 0 && wanted <= 2) {
+  if (wanted >= 0 && wanted <= 3) {
     requested_renderer = -1;
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
@@ -188,13 +188,13 @@ static void appLoop() {
   const float smooth_fps = smooth_frame_us > 0.0f ? 1000000.0f / smooth_frame_us : 0.0f;
 
   // Resize outside timed rendering. Release before streaming in other modes.
-  if(renderer_mode!=2 || cfg.play_mode==1) releasePlaneLanes();
+  if(renderer_mode<2 || cfg.play_mode==1) releasePlaneLanes();
   if(!bench_hold && !camera_hold) updatePlayer(dt);
   if(app_state!=STATE_PLAYING) {
     releasePlaneLanes();
     return;
   }
-  if(renderer_mode==2 && cfg.play_mode!=1) preparePlaneLanes(plane_width);
+  if(renderer_mode>=2 && cfg.play_mode!=1) preparePlaneLanes(plane_width);
   else releasePlaneLanes();
   bench_render_failed=false;
   const uint32_t render_begin=micros();
@@ -223,7 +223,7 @@ static void appLoop() {
         if(renderer_mode==0) {
           const size_t n=strlen(b);
           snprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u size0/1/2/4/8=%u/%u/%u/%u/%u cubeBoundaryEvents=%u hits=%u",prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.size[0],prof.size[1],prof.size[2],prof.size[4],prof.size[8],prof.iterativeEvents,prof.hits);
-        } else if(renderer_mode==2) {
+        } else if(renderer_mode>=2) {
           const size_t n=strlen(b);
           snprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u cacheHit=%u cacheMiss=%u emptyReuse=%u size0/1/2/4/8=%u/%u/%u/%u/%u fast8=%u fallback8=%u iterativeEvents=%u batchedEvents=%u planeIterations=%u planesSkipped=%u hits=%u init_us=%u traversal_us=%u lcd_us=%u",
             prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.cacheHits,prof.cacheMisses,prof.emptyReuse,

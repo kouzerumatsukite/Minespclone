@@ -142,7 +142,7 @@ int labGenerator(){return generatorVersion;}
 int labActivePreset(){return cfg.world_preset;}
 int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld())return 0;return 1;}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}
-uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>2||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode==2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
+uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>3||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode>=2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 uint16_t* labPixels(){return framebuffer;}
 unsigned* labProfile(){return (unsigned*)&prof;}
 unsigned* labHistogram(){return &cubeHistogram[0][0];}
@@ -255,25 +255,27 @@ extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(
 extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}
 extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash();}
 
-extern "C" int labSweepTraceSlice(int axis,int index){
+extern "C" int labSweepTraceSlice(int axis,int index,int width){
+ if(!validPlaneWidth(width))width=32; const int oldWidth=plane_width;
  if(axis<0||axis>1||index<0||index>=(axis==0?112:128)||!subchunk_pool)return 0;
  memset(sweepTraceN,0,sizeof(sweepTraceN));memset(sweepTraceDepth,0,sizeof(sweepTraceDepth));memset(sweepTraceInfo,0,sizeof(sweepTraceInfo));memset(sweepTraceOverflow,0,sizeof(sweepTraceOverflow));
  memset(nativeRays,0,sizeof(nativeRays));sweepTraceAxis=axis;sweepTraceIndex=index;nativeActive=true;
  // Same renderVerticalSweep entry point and quantized directions as the normal renderer.
  // A full (non-interlaced) trace visits each required column once; X needs only one.
- const bool interlace=cfg.interlaced_lcd;cfg.interlaced_lcd=false;
+ const bool interlace=cfg.interlaced_lcd;cfg.interlaced_lcd=false;plane_width=width;
  renderVerticalSweep((int32_t)(player.x*FP_ONE),(int32_t)((player.y+1.62f)*FP_ONE),(int32_t)(player.z*FP_ONE),cosf(player.yaw),sinf(player.yaw),player.pitch,cfg.fov_pct*.01f,(float)SCREEN_W/VIEW_H);
- cfg.interlaced_lcd=interlace;nativeActive=false;sweepTraceAxis=-1;for(int i=0;i<(axis==0?128:112);++i)sweepTraceInfo[i][6]=active_world_h;return axis==0?128:112;
+ cfg.interlaced_lcd=interlace;plane_width=oldWidth;nativeActive=false;sweepTraceAxis=-1;for(int i=0;i<(axis==0?128:112);++i)sweepTraceInfo[i][6]=active_world_h;return axis==0?128:112;
 }
 extern "C" int labPlaneTraceSlice(int axis,int index,int width){
- if(axis<0||axis>1||index<0||index>=(axis==0?112:128)||!subchunk_pool||!validPlaneWidth(width)||!preparePlaneLanes(width))return 0;
+ const int target=width<0?3:2; if(width<0)width=-width; const int oldMode=renderer_mode; renderer_mode=target;
+ if(axis<0||axis>1||index<0||index>=(axis==0?112:128)||!subchunk_pool||!validPlaneWidth(width)||!preparePlaneLanes(width)){renderer_mode=oldMode;return 0;}
  memset(sweepTraceN,0,sizeof(sweepTraceN));memset(sweepTraceDepth,0,sizeof(sweepTraceDepth));memset(sweepTraceInfo,0,sizeof(sweepTraceInfo));memset(sweepTraceOverflow,0,sizeof(sweepTraceOverflow));memset(nativeRays,0,sizeof(nativeRays));
- const int oldMode=renderer_mode,oldWidth=plane_width,oldPhase=lcd_interlace_phase;const bool oldSweep=vertical_sweep,interlace=cfg.interlaced_lcd;
- planeTraceAxis=axis;planeTraceIndex=index;nativeActive=true;renderer_mode=2;plane_width=width;cfg.interlaced_lcd=false;
+ const int oldWidth=plane_width,oldPhase=lcd_interlace_phase;const bool oldSweep=vertical_sweep,interlace=cfg.interlaced_lcd;
+ planeTraceAxis=axis;planeTraceIndex=index;nativeActive=true;renderer_mode=target;plane_width=width;cfg.interlaced_lcd=false;
  engineRenderViewport();
  nativeActive=false;planeTraceAxis=-1;renderer_mode=oldMode;plane_width=oldWidth;vertical_sweep=oldSweep;cfg.interlaced_lcd=interlace;lcd_interlace_phase=oldPhase;
  // Restore the lane allocation if the previous renderer was Plane.
- if(oldMode==2&&oldWidth!=width)preparePlaneLanes(oldWidth);
+ if(oldMode>=2)preparePlaneLanes(oldWidth);
  for(int i=0;i<(axis==0?128:112);++i)sweepTraceInfo[i][6]=active_world_h;return axis==0?128:112;
 }
 extern "C" int* labSweepTraceInfo(int i){return i>=0&&i<128?sweepTraceInfo[i]:nullptr;}
@@ -364,12 +366,34 @@ static void renderVisitRGB(){
   if(cfg.show_crosshair&&((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffffffffu;
  }
 }
-// Compare hit identities, not materials. Reverse order keeps left/up keys intact.
-static void renderWireframe(){
+// A geometric edge is a change of oriented supporting plane, not a tile change.
+static uint32_t wirePlane(uint32_t key,const NativeRay &r){
+ if(!key)return 0;--key; const int axis=r.axis;
+ const int d=axis==0?r.dx:axis==1?r.dy:r.dz;
+ const unsigned cell=(key>>(axis*8))&255u;
+ return 1u+((cell+(d<0?1u:0u))<<3)+unsigned(axis)*2+(d<0?1u:0u);
+}
+static uint32_t wireColor(const NativeRay &r){
+ const auto &c=diagnosticColors[r.block];
+ const int shade=r.axis==1?(r.dy<0?0:3):r.axis==0?1:2;
+ const int mul[4]={255,210,174,134};
+ float dx=r.dx/65536.f,dy=r.dy/65536.f,dz=r.dz/65536.f;
+ float d=r.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);
+ float f=1.f; if(cfg.fog_enabled){float end=cfg.max_ray_steps,start=end*.25f;if(d>start)f=1.f-(d-start)/(end-start);if(f<0)f=0;}
+ return rgba(int(c[0]*mul[shade]*f/255),int(c[1]*mul[shade]*f/255),int(c[2]*mul[shade]*f/255));
+}
+static float wireDepth(int i){const auto &r=nativeRays[i];float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;return r.t/1048576.f*sqrtf(x*x+y*y+z*z);}
+static void renderWireframe(int mode){
  for(int y=VIEW_H-1;y>=0;--y)for(int x=SCREEN_W-1;x>=0;--x){
-  const int i=y*SCREEN_W+x;const uint32_t k=diagnosticPixels[i];
-  const bool edge=(x>0&&k!=diagnosticPixels[i-1])||(y>0&&k!=diagnosticPixels[i-SCREEN_W]);
-  diagnosticPixels[i]=edge?0xffffffffu:0xff000000u;
+  const int i=y*SCREEN_W+x;const uint32_t k=diagnosticPixels[i];int owner=-1;
+  const int neighbors[2]={x?i-1:-1,y?i-SCREEN_W:-1};
+  for(int j:neighbors){if(j<0)continue;const uint32_t q=diagnosticPixels[j];
+   bool edge=mode==27?k!=q:wirePlane(k,nativeRays[i])!=wirePlane(q,nativeRays[j]);
+   if(!edge)continue;
+   int candidate=!k?j:!q?i:wireDepth(i)<wireDepth(j)?i:j;
+   if(diagnosticPixels[candidate] && (owner<0||wireDepth(candidate)<wireDepth(owner)))owner=candidate;
+  }
+  diagnosticPixels[i]=owner<0?0xff000000u:wireColor(nativeRays[owner]);
   if(cfg.show_crosshair&&((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffffffffu;
  }
 }
@@ -377,7 +401,7 @@ extern "C" uint32_t* labDiagnostic(int mode){
  const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;memset(diagnosticCache,0,sizeof(diagnosticCache));
  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
   labTraceRay(x,y);uint32_t color=sky888(rayInfo[4]);
-  if(mode==27){color=0;if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];color=voxelKey(e.x,e.y,e.z);}}
+  if(mode==27||mode==28){color=0;auto &r=nativeRays[y*SCREEN_W+x];r={};if(rayCount&&rayEvents[rayCount-1].kind==3){const auto &e=rayEvents[rayCount-1];color=voxelKey(e.x,e.y,e.z);r.block=e.value;r.axis=rayHitAxis;r.t=e.t;r.dx=rayInfo[3];r.dy=rayInfo[4];r.dz=rayInfo[5];}}
   else if(mode==26)memcpy(visitRGBCounts[y*SCREEN_W+x],rayCounters,4*sizeof(uint16_t));
   else if(mode>=8&&mode<=19)metricPixels[y*SCREEN_W+x]=metricValue(mode);
   else if(mode==1||mode==2||mode==7){
@@ -388,10 +412,10 @@ extern "C" uint32_t* labDiagnostic(int mode){
    }else if(mode==1)color=rgba(12,20,28);
   }else if(mode>=3&&mode<=6)color=occupancyColor(1<<(mode-3),color);
   else if(mode==25)color=hierarchyRGB(color);
-  if(mode!=27 && cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffffffffu;
+  if(mode!=27 && mode!=28 && cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))color=0xffffffffu;
   diagnosticPixels[y*SCREEN_W+x]=color;
  }
- if(mode==27)renderWireframe();
+ if(mode==27||mode==28)renderWireframe(mode);
  else if(mode==26)renderVisitRGB();
  else if(mode>=8&&mode<=19){uint32_t lo=65535,hi=0,sum=0;memset(metricHistogram,0,sizeof(metricHistogram));
   for(auto v:metricPixels){if(v<lo)lo=v;if(v>hi)hi=v;sum+=v;}
@@ -405,12 +429,12 @@ extern "C" uint32_t* labDiagnostic(int mode){
 // occupied-cube visualization remains explicitly an HDDA reference.
 extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  if(renderer==0||(mode>=4&&mode<=6))return labDiagnostic(mode);
- if(renderer<1||renderer>2||mode<1||(mode>24&&mode!=26&&mode!=27)||!validPlaneWidth(width))return nullptr;
- memset(nativeRays,0,sizeof(nativeRays));if(mode==27)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
+ if(renderer<1||renderer>3||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28)||!validPlaneWidth(width))return nullptr;
+ memset(nativeRays,0,sizeof(nativeRays));if(mode==27||mode==28)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27||mode==28;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
  memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));
- if(mode==27)renderWireframe();
+ if(mode==27||mode==28)renderWireframe(mode);
  else if(mode==26){for(unsigned i=0;i<128*112;++i)memcpy(visitRGBCounts[i],nativeRays[i].count,4*sizeof(uint16_t));renderVisitRGB();}
- else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer==2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
+ else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer>=2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
  else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=palette888(framebuffer[i]==palette_lut[0][24]?24:25);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=(r.axis==1&&r.dy<0?top_atlas:tex_atlas)[r.block][tv*16+tu];color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
  if(cfg.show_crosshair)for(int y=0;y<112;++y)for(int x=0;x<128;++x)if((x==64&&abs(y-56)<=3)||(y==56&&abs(x-64)<=3))diagnosticPixels[y*128+x]=0xffffffffu;
  return diagnosticPixels;

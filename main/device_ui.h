@@ -159,7 +159,7 @@ static void renderMenuScreen() {
     snprintf(values[2], sizeof(values[2]), "%s", cfg.fog_enabled ? "ON" : "OFF");
     snprintf(values[3], sizeof(values[3]), "%s", cfg.show_crosshair ? "ON" : "OFF");
     snprintf(values[4], sizeof(values[4]), "%s", cfg.interlaced_lcd ? "ON" : "OFF");
-    snprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 2 ? "Plane" : renderer_mode == 1 ? "V-Sweep" : "HDDA");
+    snprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 3 ? "Plane AoS" : renderer_mode == 2 ? "Plane SoA" : renderer_mode == 1 ? "V-Sweep" : "HDDA");
     snprintf(values[6], sizeof(values[6]), "%u", (unsigned)plane_width);
     const char* labels[8] = {"FOV", renderer_mode == 1 ? "Max Depth" : "Ray Steps", "Fog", "Crosshair", "Interlace", "Renderer", "Packet Rays", "< Back"};
     for (int i = top; i < top + visible; ++i)
@@ -180,13 +180,13 @@ static void renderMenuScreen() {
       case 4: h1="Alternate scanlines"; h2="Less work per pass."; h3="May show artifacts."; break;
       case 5:
         if (renderer_mode == 1) { h1="Shared XZ traversal"; h2="Fastest; fake pitch"; h3="Y mask intersection"; }
-        else if (renderer_mode == 2) { h1="Shared ray planes"; h2="True pitch + cache"; h3="Uses packet RAM."; }
+        else if (renderer_mode >= 2) { h1="Shared ray planes"; h2="True pitch + cache"; h3="Uses packet RAM."; }
         else { h1="Hierarchical DDA"; h2="True pitch; skips"; h3="empty voxel regions"; }
         break;
       case 6:
-        snprintf(ram, sizeof(ram), "Lanes: %u B", (unsigned)plane_width*32U);
-        h1=ram; h2=plane_width==32 ? "Speed priority" : plane_width==16 ? "Balanced RAM/speed" : "Lower RAM, slower";
-        h3=renderer_mode==2 ? "Plane +32B cache" : "Plane mode only";
+        snprintf(ram, sizeof(ram), "Lanes: %u B", renderer_mode>=2 ? (unsigned)plane_width*32U : 0U);
+        h1=ram; h2=plane_width>=32 ? "Wide packet" : "Narrow packet";
+        h3=renderer_mode>=2 ? "Plane +32B cache" : renderer_mode==1 ? "Y packet envelope" : "HDDA ignores width";
         break;
       case 7: h1="Return to main menu"; h2="LCD changes saved."; h3="Press Select."; break;
     }
@@ -329,11 +329,11 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 4) {
       cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5) {
-      renderer_mode = (renderer_mode + (delta < 0 ? 2U : 1U)) % 3U;
+      renderer_mode = (renderer_mode + (delta < 0 ? 3U : 1U)) % 4U;
       vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 6) {
       const unsigned w = plane_width;
-      plane_width = delta < 0 ? (w == 4 ? 32 : w / 2) : (w == 32 ? 4 : w * 2);
+      plane_width = delta < 0 ? (w == 4 ? 128 : w / 2) : (w == 128 ? 4 : w * 2);
       saved_plane_width = plane_width;
       lcd_interlace_phase = 0;
       saveConfig(); menu_dirty = true; menu_sync_req = true;

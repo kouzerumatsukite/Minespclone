@@ -777,15 +777,28 @@
         <label class="field"><span class="lbl">Renderer</span>
           <select id="mode">
             <option value="0,4">HDDA</option>
-            <option value="1,4">Vertical Sweep</option>
-            <option value="2,4">Plane 4</option>
-            <option value="2,8">Plane 8</option>
-            <option value="2,16" selected>Plane 16</option>
-            <option value="2,32">Plane 32</option>
-          </select>
+            <option value="1,4">Vertical Sweep 4</option>
+<option value="1,8">Vertical Sweep 8</option>
+<option value="1,16">Vertical Sweep 16</option>
+<option value="1,32">Vertical Sweep 32</option>
+<option value="1,64">Vertical Sweep 64</option>
+<option value="1,128">Vertical Sweep 128</option>
+<option value="3,4">Plane AoS 4</option>
+<option value="3,8">Plane AoS 8</option>
+<option value="3,16">Plane AoS 16</option>
+<option value="3,32">Plane AoS 32</option>
+<option value="3,64">Plane AoS 64</option>
+<option value="3,128">Plane AoS 128</option>
+<option value="2,4">Plane SoA 4</option>
+<option value="2,8">Plane SoA 8</option>
+<option value="2,16" selected>Plane SoA 16</option>
+<option value="2,32">Plane SoA 32</option>
+<option value="2,64">Plane SoA 64</option>
+<option value="2,128">Plane SoA 128</option>
+</select>
         </label>
         </div>
-        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Wireframe (voxel boundaries)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
+        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Voxel boundaries</option><option value="28">Voxel edges</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
         <div id="interactionModes" class="interaction-modes" role="group" aria-label="Viewport interaction">
       <button id="playMode" type="button" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -982,7 +995,7 @@ function createRayInspector(lab) {
   const hddaLegend = originalRayPlotLegend ??= $('rayPlotLegend').innerHTML;
   function syncTraceLabels() {
     
-    $('rayTraceTitle').textContent = 'Ray slice inspector · '+(nativeTrace?'Y-Sweep native':planeTrace?'Plane '+traceWidth+' native':'HDDA reference');
+    $('rayTraceTitle').textContent = 'Ray slice inspector · '+(nativeTrace?'Y-Sweep native':planeTrace?(/^[3],/.test($('mode').value)?'Plane AoS ':'Plane SoA ')+traceWidth+' native':'HDDA reference');
     for(const [id,normal,native] of [['Steps','Traversal steps','XZ boundary events'],['Descents','Descents','Finer XZ probes'],['Exits','Completed exits','XZ macro exits'],['Skips','Skip calls','XZ skip attempts']]) $('rayLabel'+id).textContent=nativeTrace?native:normal;
     for(const id of ['Packets','Rejects','Columns']) $('ray'+id+'Row').hidden=!nativeTrace;
     for(const id of ['Cache','CacheMiss','Reuse','Planes']) $('ray'+id+'Row').hidden=!planeTrace;
@@ -1141,10 +1154,10 @@ function createRayInspector(lab) {
     index = Math.max(0, Math.min(axis() === 'Y' ? 111 : 127, index));
     const source=$('rayTraceSource').value;
     nativeTrace=source==='sweep'||(source==='auto'&&$('mode').value.startsWith('1,'));
-    planeTrace=source==='plane'||(source==='auto'&&$('mode').value.startsWith('2,'));
-    traceWidth=$('mode').value.startsWith('2,')?+$('mode').value.split(',')[1]:16;
+    planeTrace=source==='plane'||(source==='auto'&&/^[23],/.test($('mode').value));
+    traceWidth=/^[23],/.test($('mode').value)?+$('mode').value.split(',')[1]:16;
     syncTraceLabels();
-    rays = nativeTrace ? lab.traceSweepSlice(axis(),index) : planeTrace ? lab.tracePlaneSlice(axis(),index,traceWidth) : Array.from({ length: n }, (_, i) =>
+    rays = nativeTrace ? lab.traceSweepSlice(axis(),index,0,$('mode').value.startsWith('1,')?+$('mode').value.split(',')[1]:32) : planeTrace ? lab.tracePlaneSlice(axis(),index,traceWidth,+$('mode').value.split(',')[0]) : Array.from({ length: n }, (_, i) =>
       lab.traceRay(axis() === 'Y' ? i : index, axis() === 'Y' ? index : i)
     );
     chosen = Math.min(chosen, n - 1);
@@ -1513,7 +1526,7 @@ async function loadNamedScene(){
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(scenePrefix))refreshScenes($('sceneList').value);});
 
-const names = ['HDDA', 'Vertical Sweep', 'Plane'];
+const names = ['HDDA', 'Vertical Sweep', 'Plane SoA', 'Plane AoS'];
 const fields = [
   'rows', 'rejectedRows', 'rays', 'visits', 'cacheHits', 'cacheMisses', 'emptyReuse',
   ...Array.from({ length: 9 }, (_, i) => 'size' + i),
@@ -1561,17 +1574,17 @@ function run(all) {
   setPaused(true);
   try {
     const n = Math.max(1, Math.min(100, Math.trunc(Number($('pairs').value) || 1)));
-    const modes = all ? [[0, 4], [1, 4], [2, 4], [2, 8], [2, 16], [2, 32]] : [$('mode').value.split(',').map(Number)];
+    const modes = all ? [[0,4], ...[1,3,2].flatMap(m=>[4,8,16,32,64,128].map(w=>[m,w]))] : [$('mode').value.split(',').map(Number)];
     $('results').replaceChildren();
     let ref;
     for (const [m, w] of modes) {
       const r = lab.render(m, w, n);
       if (m === 0) ref = r.pixels;
-      const match = m === 2 && ref
+      const match = m >= 2 && ref
         ? (r.pixels.every((v, i) => v === ref[i]) ? 'Exact' : 'Mismatch')
         : m === 1 ? 'Other projection' : m === 0 ? 'Reference' : 'Not compared';
       const tr = document.createElement('tr');
-      for (const val of [names[m] + (m === 2 ? ' ' + w : ''), r.checksum, r.msPerPass.toFixed(3), match]) {
+      for (const val of [names[m] + (m !== 0 ? ' ' + w : ''), r.checksum, r.msPerPass.toFixed(3), match]) {
         const td = document.createElement('td');
         td.textContent = val;
         tr.append(td);
@@ -1779,13 +1792,13 @@ function refreshLive() {
   const trace = $('showPlot').checked;
   const menu=$('outputMode');
   const labels={26:m===1?'RGB hierarchy visits (XZ / ray tests)':'RGB hierarchy visits',8:m===1?'XZ boundary events (shared)':'Ray boundary events',9:m===1?'XZ hierarchy probes (shared)':'Hierarchy visits (2³ + 4³ + 8³)',10:m===1?'8×8 XZ mask probes':'8³ hierarchy visits',11:m===1?'4×4 XZ mask probes':'4³ hierarchy visits',12:m===1?'2×2 XZ mask probes':'2³ hierarchy visits',13:m===1?'Individual ray interval tests':'1³ fine voxel visits',15:m===1?'Completed XZ macro exits':'Completed cube exits',17:m===1?'Finer XZ hierarchy probes':'Hierarchy descents',18:m===1?'XZ hierarchy + ray interval tests':'All level visits',19:m===1?'XZ macro skip attempts':'Empty cube skip calls'};
-  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.hidden=opt.disabled=((n>=4&&n<=6)||n===25)?m!==0:(n===20||n===21)?m!==2:n>=22&&n<=24?m!==1:false;}
+  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.hidden=opt.disabled=((n>=4&&n<=6)||n===25)?m!==0:(n===20||n===21)?m<2:n>=22&&n<=24?m!==1:false;}
   if(menu.selectedOptions[0]?.disabled || !menu.selectedOptions.length)menu.value='0';
   const output=+menu.value,nativeOutput=m!==0&&!(output>=4&&output<=6);
-  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m===2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
+  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m>=2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
   if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,rgba:true,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   $('viewportTitle').textContent=`Viewport (128 × 112 ${output?'RGB888':'RGB565'})`;
-  $('metricPanel').hidden=output<8||output===25||output===27;
+  $('metricPanel').hidden=output<8||output===25||output===27||output===28;
   const rgbVisits=output===26;
   for(const id of ['metricGray','metricHeat','metricGradient']) $(id).disabled=rgbVisits;
   $('metricGray').setAttribute('aria-pressed',String(rgbVisits||!metricHeatmap));
@@ -1820,7 +1833,7 @@ function refreshLive() {
   const [steps,requested,cols,capacity,used] = lab.limitInfo();
   $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
   $('renderStats').textContent =
-    (output?(nativeOutput?names[m]+(m===2?' '+w:'')+' native diagnostic':'HDDA reference diagnostic'):names[m] + (m === 2 ? ' ' + w : '')) +
+    (output?(nativeOutput?names[m]+(m!==0?' '+w:'')+' native diagnostic':'HDDA reference diagnostic'):names[m] + (m !== 0 ? ' ' + w : '')) +
     ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms';
 }
 
