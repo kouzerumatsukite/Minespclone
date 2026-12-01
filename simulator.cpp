@@ -388,7 +388,8 @@ static void renderWireframe(int mode){
   const int i=y*SCREEN_W+x;const uint32_t k=diagnosticPixels[i];int owner=-1;
   const int neighbors[2]={x?i-1:-1,y?i-SCREEN_W:-1};
   for(int j:neighbors){if(j<0)continue;const uint32_t q=diagnosticPixels[j];
-   bool edge=mode==27?k!=q:wirePlane(k,nativeRays[i])!=wirePlane(q,nativeRays[j]);
+   const bool planeChanged=wirePlane(k,nativeRays[i])!=wirePlane(q,nativeRays[j]);
+   const bool edge=planeChanged || (mode==27 && k!=q);
    if(!edge)continue;
    int candidate=!k?j:!q?i:wireDepth(i)<wireDepth(j)?i:j;
    if(diagnosticPixels[candidate] && (owner<0||wireDepth(candidate)<wireDepth(owner)))owner=candidate;
