@@ -1,0 +1,95 @@
+#pragma once
+// Device session state, configuration, server integration and world lifecycle.
+enum AppState : uint8_t {
+  STATE_SPLASH = 0,
+  STATE_MENU_MAIN,
+  STATE_MENU_PLAY,
+  STATE_MENU_NEW_WORLD,
+  STATE_MENU_ENGINE,
+  STATE_MENU_RENDER,
+  STATE_MENU_WIFI,
+  STATE_PLAYING
+};
+// Camera messages are queued by WS and applied at the frame boundary.
+struct BenchCamera { uint32_t x,y,z,yaw,pitch; int32_t ox,oz; unsigned slot,h,cols,ground,water,preset,generator; uint32_t seed; };
+static BenchCamera camera_request;
+static volatile uint8_t camera_command=0; // 1 save, 2 restore, 3 resume
+static bool camera_hold=false;
+static AppState app_state = STATE_SPLASH;
+static int8_t   menu_cursor = 0;
+static bool     menu_dirty = true;
+static volatile bool menu_sync_req = false;
+
+static void saveConfig();
+static bool startWorldFromMenu();
+static bool stopWorldFromMenu();
+#include "server.h"
+static void loadConfig() {
+  EEPROM.begin(sizeof(EngineConfig) + 8);
+  EEPROM.get(0, cfg);
+  if(cfg.magic==CFG_MAGIC && EEPROM.read(sizeof(EngineConfig)+6)!=0x59){applyWorldPreset(0);EEPROM.put(0,cfg);EEPROM.write(sizeof(EngineConfig)+6,0x59);EEPROM.commit();}
+  cfg.world_h=32;
+  const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
+  renderer_mode = (modeByte == 3 || modeByte == 4 || modeByte == 5 || modeByte == 0xB2) ? 2 :
+                  (modeByte == 1 || modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) ? 1 : 0;
+  vertical_sweep = renderer_mode == 1;
+  const uint8_t widthByte = EEPROM.read(sizeof(EngineConfig) + 2);
+  saved_plane_width = (EEPROM.read(sizeof(EngineConfig) + 3) == 0xD5 && validPlaneWidth(widthByte)) ? widthByte : 32;
+  plane_width = saved_plane_width;
+  unsigned cachePref=EEPROM.read(sizeof(EngineConfig)+4);
+  if(EEPROM.read(sizeof(EngineConfig)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
+  if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
+  if (cfg.magic != CFG_MAGIC ||
+      cfg.play_mode > 2 ||
+      cfg.world_preset >= PRESET_COUNT || cfg.base_ground<3 || cfg.base_ground>26 || cfg.water_level>27 ||
+      cfg.cols_xz < 4 || cfg.cols_xz > MAX_COLS_XZ ||
+      (cfg.max_pool_slots != 0 && (cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_MANUAL_POOL))) {
+    setDefaultConfig();
+    plane_width = saved_plane_width = 32;
+    renderer_mode = 0;
+    vertical_sweep = false;
+    EEPROM.write(sizeof(EngineConfig), 0);
+    EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
+    EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
+    EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
+    EEPROM.put(0, cfg);
+    EEPROM.write(sizeof(EngineConfig)+6,0x59);
+    EEPROM.commit();
+  }
+}
+
+static void saveConfig() {
+  cfg.magic = CFG_MAGIC;
+  EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xB2 : renderer_mode);
+  EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
+  EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
+  EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
+  EEPROM.write(sizeof(EngineConfig)+4,regionstore::configuredCache());
+  EEPROM.write(sizeof(EngineConfig)+5,0x58);
+  EEPROM.write(sizeof(EngineConfig)+6,0x59);
+  EEPROM.put(0, cfg);
+  EEPROM.commit();
+}
+
+static bool startWorldFromMenu(){
+ if(app_state==STATE_PLAYING || app_state==STATE_SPLASH || !fs_ready)return false;
+ refreshSavedWorldFlag();
+ if(!continueSavedWorld()){
+  char dir[16];snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  // A missing metadata file is not proof that the region directory is empty.
+  if(saved_world_exists||platformExists(dir))return false;
+  resetPoolAndGrid();if(!active_pool_slots)return false;
+  generatorVersion=CURRENT_GENERATOR;initNewWorld();
+ }
+ if(!active_pool_slots)return false;
+ ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
+ lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;
+}
+static bool stopWorldFromMenu(){
+ if(app_state!=STATE_PLAYING||!saveFullWorldStateToFlash())return false;
+ bench_active=false;bench_hold=false;bench_requested=false;camera_hold=false;
+ releasePlaneLanes();free(subchunk_pool);subchunk_pool=nullptr;active_pool_slots=allocated_pool_capacity=0;poolResetFree();
+ ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
+ app_state=STATE_MENU_MAIN;menu_cursor=0;menu_dirty=true;menu_sync_req=true;return true;
+}
+

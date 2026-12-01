@@ -1,0 +1,25 @@
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+Region save failed
+Region save failed
+Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed
+Fault injection: 40 compaction cut points, torn suffixes, and complete corruption protection passed
+Region cache: 1328 bytes, negative hits, 64-record reuse, append update, eviction and compaction passed
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+[Pool] 40 slots, 344 bytes/slot, heap 1000000 B
+mode=0 width=4 checksum=10921966
+mode=1 width=4 checksum=5333dd4c
+mode=2 width=4 checksum=10921966
+mode=2 width=8 checksum=10921966
+mode=2 width=16 checksum=10921966
+mode=2 width=32 checksum=10921966
+[Pool] 1024 slots, 344 bytes/slot, heap 1000000 B
+Auto pool=1024 used=415 grid=128x128 slotBytes=2
+wide plane 4 86e22dd0 vs 86e22dd0
+wide plane 8 86e22dd0 vs 86e22dd0
+wide plane 16 86e22dd0 vs 86e22dd0
+wide plane 32 86e22dd0 vs 86e22dd0
+[Pool] 40 slots, 344 bytes/slot, heap 28096 B
+[Pool] 0 slots, 344 bytes/slot, heap 10240 B
+[Pool] Allocation failed: insufficient heap
+Adaptive budget and insufficient heap checks passed

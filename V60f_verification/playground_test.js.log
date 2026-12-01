@@ -1,0 +1,13 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ 'TypeError: document.querySelectorAll is not a function — serve this folder over HTTP.'
+- 'Playground ready.'
+
+    at /mnt/data/v60f_work/playground_test.js:13:86 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'TypeError: document.querySelectorAll is not a function — serve this folder over HTTP.',
+  expected: 'Playground ready.',
+  operator: 'strictEqual'
+}

@@ -1,0 +1,240 @@
+#pragma once
+// Arduino application lifecycle and frame loop.
+// ============================================================================
+// 10. ARDUINO SETUP & MAIN LOOP
+// ============================================================================
+static uint32_t splash_start_ms = 0;
+
+static void appSetup() {
+  Serial.begin(115200);
+  delay(100);
+  Serial.println(F("\n[ESP8266] Initializing Voxel Engine + WebGL Render Server..."));
+
+  fs_ready = LittleFS.begin();
+  loadConfig();
+  refreshSavedWorldFlag();
+
+  lcd.init();
+  lcd.setRotation(2);
+  lcd.setSwapBytes(true);
+  lcd.fillScreen(rgb565(8, 12, 21));
+
+  initTexturesAndPalette();
+  initWifiAndWebSocket();
+
+  app_state = STATE_SPLASH;
+  splash_start_ms = millis();
+  drawSplashScreen();
+
+  Serial.printf("[ESP8266] Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
+                ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
+}
+
+static uint32_t cameraFloatBits(float f) { uint32_t u; memcpy(&u,&f,4); return u; }
+static float cameraBitsFloat(uint32_t u) { float f; memcpy(&f,&u,4); return f; }
+static void clearCameraInput() {
+  ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
+  ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
+  player.vx=player.vy=player.vz=0; player.auto_demo=false; player.last_input_ms=millis();
+}
+static void handleCameraCommand() {
+  const uint8_t cmd=camera_command;
+  if(!cmd) return;
+  camera_command=0;
+  if(cmd==3) {camera_hold=false; clearCameraInput(); ws_server.textAll("U|ok|Movement resumed"); return;}
+  if(bench_hold || bench_active || app_state!=STATE_PLAYING || cfg.play_mode==1) {
+    ws_server.textAll("U|error|Stop benchmark and enter LCD play mode first"); return;
+  }
+  if(cmd==1) {
+    camera_hold=true; clearCameraInput();
+    char buf[192];
+    snprintf(buf,sizeof(buf),"U|saved|%08lx,%08lx,%08lx,%08lx,%08lx,%ld,%ld,%u,%u,%u,%u,%u,%u,%08lx,%u",
+      (unsigned long)cameraFloatBits(player.x),(unsigned long)cameraFloatBits(player.y),
+      (unsigned long)cameraFloatBits(player.z),(unsigned long)cameraFloatBits(player.yaw),
+      (unsigned long)cameraFloatBits(player.pitch),(long)stream_offset_x,(long)stream_offset_z,
+      (unsigned)cfg.world_slot,(unsigned)cfg.world_h,(unsigned)cfg.cols_xz,(unsigned)cfg.base_ground,
+      (unsigned)cfg.water_level,(unsigned)cfg.world_preset,(unsigned long)worldSeed,(unsigned)generatorVersion);
+    ws_server.textAll(buf); return;
+  }
+  const BenchCamera c=camera_request;
+  const float x=cameraBitsFloat(c.x), y=cameraBitsFloat(c.y), z=cameraBitsFloat(c.z),
+              yaw=cameraBitsFloat(c.yaw), pitch=cameraBitsFloat(c.pitch);
+  if(c.slot!=cfg.world_slot || c.h!=cfg.world_h || c.cols!=cfg.cols_xz || c.ground!=cfg.base_ground ||
+     c.water!=cfg.water_level || c.preset!=cfg.world_preset || c.seed!=worldSeed || c.generator!=generatorVersion) {
+    ws_server.textAll("U|error|World slot or generation settings differ"); return;
+  }
+  if(!isfinite(x)||!isfinite(y)||!isfinite(z)||!isfinite(yaw)||!isfinite(pitch)||
+     x<0||x>=active_world_w||z<0||z>=active_world_d||y<0||y>active_world_h+64||fabsf(pitch)>1.25f||
+     c.ox%CHUNK_W||c.oz%CHUNK_W) {
+    ws_server.textAll("U|error|Camera coordinates out of range"); return;
+  }
+  const bool relocate=c.ox!=stream_offset_x || c.oz!=stream_offset_z;
+  if(relocate) {
+    // Never discard unsaved edits when relocating the streaming window.
+    for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx)
+      if(getRingColumn(cx,cz).dirty) {
+        ws_server.textAll("U|error|Save world via menu before restoring another window"); return;
+      }
+    releasePlaneLanes();
+    stream_offset_x=c.ox; stream_offset_z=c.oz; ring_origin_cx=ring_origin_cz=0;
+    resetPoolAndGrid();
+  }
+  player.x=x; player.y=y; player.z=z; player.yaw=yaw; player.pitch=pitch;
+  camera_hold=true; clearCameraInput(); player.target={};
+  if(relocate) update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
+  lcd_interlace_phase=0;
+  ws_server.textAll(relocate ? "U|ok|Camera restored and window reloaded; frozen" : "U|ok|Camera restored and frozen");
+}
+
+static void appLoop() {
+  static uint32_t last_ms = millis();
+  static uint32_t last_frame_us = 0;
+  static float smooth_frame_us = 0.0f;
+  static bool frame_clock_valid = false;
+
+  ws_server.cleanupClients();
+  pollWifiStatusAsync();
+  serviceAdmin();
+  // Remote selection is session-only: avoid flash writes during benchmarking.
+  const int8_t wanted = requested_renderer;
+  if (wanted >= 0 && wanted <= 2) {
+    requested_renderer = -1;
+    if (wanted != renderer_mode) {
+      renderer_mode = wanted;
+      vertical_sweep = renderer_mode == 1;
+     
+      lcd_interlace_phase = 0;
+      frame_clock_valid = false;
+      smooth_frame_us = 0.0f;
+      menu_dirty = true;
+      menu_sync_req = true;
+    }
+  }
+  const unsigned wanted_width=requested_plane_width;
+  if(wanted_width) {
+    requested_plane_width=0;
+    if(!bench_hold && validPlaneWidth(wanted_width) && wanted_width!=plane_width) {
+      plane_width=wanted_width;
+      menu_dirty=true; menu_sync_req=true;
+      lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
+    }
+  }
+  if (requested_stats_toggle) {
+    requested_stats_toggle = false;
+    sweep_diagnostics = !sweep_diagnostics;
+  }
+
+  if(bench_cancel) {bench_cancel=false;bench_active=false;bench_hold=false;bench_requested=false;}
+  if(bench_hold && !bench_active && millis()-bench_hold_since>20000) bench_hold=false;
+  if(!ws_ctrl.client_count || app_state!=STATE_PLAYING) camera_hold=false;
+  handleCameraCommand();
+  if(bench_requested) {
+    const BenchRequest r=bench_request; bench_requested=false; bench_active=false;
+    bool ok=app_state==STATE_PLAYING && cfg.play_mode!=1;
+    if(!ok) {
+      char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
+    } else {
+      renderer_mode=r.mode; vertical_sweep=r.mode==1;
+      plane_width=r.width;
+      sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
+      ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
+      lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
+      #if TRAVERSAL_PROFILE
+      prof={};
+      #endif
+      bench_id=r.id; bench_duration=r.ms; bench_frames=0; bench_render_us=0; bench_warmup=true; bench_active=true; bench_hold=true;
+    }
+  }
+  uint32_t now = millis();
+  float dt = (now - last_ms) * 0.001f;
+  last_ms = now;
+  if (dt < 0.001f) dt = 0.001f;
+  if (dt > 0.1f)   dt = 0.1f;
+
+  if (app_state == STATE_SPLASH) {
+    if ((now - splash_start_ms) >= 2200 || Serial.available() > 0 || ws_ctrl.key_mask != 0) {
+      while (Serial.available() > 0) Serial.read();
+      app_state = STATE_MENU_MAIN;
+      menu_cursor = 0;
+      menu_dirty = true;
+      menu_sync_req = true;
+    }
+    yield();
+    return;
+  }
+
+  if (app_state != STATE_PLAYING) {
+    releasePlaneLanes();
+    frame_clock_valid = false;
+    smooth_frame_us = 0.0f;
+    updateMenuInput();
+    renderMenuScreen();
+    yield();
+    return;
+  }
+
+  // Measure real frame-to-frame wall time independently of clamped physics dt.
+  const uint32_t frame_us = micros();
+  if (frame_clock_valid) {
+    const uint32_t elapsed_us = frame_us - last_frame_us;
+    if (elapsed_us) {
+      smooth_frame_us = smooth_frame_us > 0.0f
+          ? smooth_frame_us * 0.75f + elapsed_us * 0.25f
+          : (float)elapsed_us;
+    }
+  }
+  last_frame_us = frame_us;
+  frame_clock_valid = true;
+  const float smooth_fps = smooth_frame_us > 0.0f ? 1000000.0f / smooth_frame_us : 0.0f;
+
+  // Resize outside timed rendering. Release before streaming in other modes.
+  if(renderer_mode!=2 || cfg.play_mode==1) releasePlaneLanes();
+  if(!bench_hold && !camera_hold) updatePlayer(dt);
+  if(app_state!=STATE_PLAYING) {
+    releasePlaneLanes();
+    return;
+  }
+  if(renderer_mode==2 && cfg.play_mode!=1) preparePlaneLanes(plane_width);
+  else releasePlaneLanes();
+  bench_render_failed=false;
+  const uint32_t render_begin=micros();
+  renderFrame(smooth_fps);
+  const uint32_t render_elapsed=micros()-render_begin;
+  broadcastTelemetry(smooth_fps);
+  yield();
+  if(bench_active && bench_render_failed) {
+    char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (lane allocation failed)",bench_id);
+    bench_active=false; bench_hold_since=millis(); ws_server.textAll(b);
+  } else if(bench_active) {
+    if(bench_warmup) {bench_warmup=false; bench_begin=micros();}
+    else {
+      ++bench_frames; bench_render_us+=render_elapsed;
+      const uint32_t elapsed=micros()-bench_begin;
+      if(elapsed>=bench_duration*1000UL) {
+#if TRAVERSAL_PROFILE
+        char b[640];
+#else
+        char b[128];
+#endif
+        snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u",bench_id,
+          bench_frames*1000000.0/elapsed,bench_render_us/(1000.0*bench_frames),
+          (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap());
+#if TRAVERSAL_PROFILE
+        if(renderer_mode==0) {
+          const size_t n=strlen(b);
+          snprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u size0/1/2/4/8=%u/%u/%u/%u/%u cubeBoundaryEvents=%u hits=%u",prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.size[0],prof.size[1],prof.size[2],prof.size[4],prof.size[8],prof.iterativeEvents,prof.hits);
+        } else if(renderer_mode==2) {
+          const size_t n=strlen(b);
+          snprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u cacheHit=%u cacheMiss=%u emptyReuse=%u size0/1/2/4/8=%u/%u/%u/%u/%u fast8=%u fallback8=%u iterativeEvents=%u batchedEvents=%u planeIterations=%u planesSkipped=%u hits=%u init_us=%u traversal_us=%u lcd_us=%u",
+            prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.cacheHits,prof.cacheMisses,prof.emptyReuse,
+            prof.size[0],prof.size[1],prof.size[2],prof.size[4],prof.size[8],prof.fast8,prof.fallback8,
+            prof.iterativeEvents,prof.batchedEvents,prof.planeIterations,prof.planesSkipped,prof.hits,prof.initUs,prof.traverseUs,prof.lcdUs);
+        }
+#endif
+        bench_active=false; bench_hold_since=millis(); ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
+        ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
+        ws_server.textAll(b);
+      }
+    }
+  }
+}

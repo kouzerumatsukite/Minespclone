@@ -1,0 +1,15 @@
+PASS raw4 850 characters
+PASS raw8 864 characters
+PASS xor4 727 characters
+PASS sparse 1642 characters
+PASS adaptive selection columnar {
+  raw4: 634,
+  raw8: 645,
+  xor4: 542,
+  sparse: 1228,
+  grouped: 504,
+  columnar: 503
+}
+PASS canonical -> R55 -> actual engine load
+PASS 2x2x4 archive coverage including generated voxels and explicit air 1039 bytes
+PASS malformed legacy offset table and reconstructed checksum rejection

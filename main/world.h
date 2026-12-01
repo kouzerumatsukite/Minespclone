@@ -1,0 +1,465 @@
+#pragma once
+// World residency, pool, voxel access, streaming and lifecycle; requires shared engine state.
+// ============================================================================
+// 2. WORLD, BLOCK & SPARSE SUB-CHUNK ARCHITECTURE CONSTANTS
+// ============================================================================
+static int active_pool_slots = 32;
+static int active_cols_xz = 5;
+static int active_sub_y   = 4;
+static int active_world_w = 40;
+static int active_world_d = 40;
+static int active_world_h = 32;
+
+static SubChunk   *subchunk_pool = nullptr;
+static int         allocated_pool_capacity = 0;
+// Optional sidecar: 64 X masks + 64 Z masks per physical pool slot.
+
+static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
+static int pool_free_count = 0;
+static inline int poolFreeCount() { return pool_free_count; }
+static inline PoolSlot poolTake() {
+  for (int i=0;i<(active_pool_slots+31)/32;++i) {
+    uint32_t bits=pool_free_words[i];
+    if(bits) { unsigned bit=__builtin_ctz(bits); pool_free_words[i]=bits&(bits-1); --pool_free_count; return (PoolSlot)(i*32+bit); }
+  }
+  return INVALID_SLOT;
+}
+static inline void poolRelease(PoolSlot slot) {
+  if(slot>=active_pool_slots) return;
+  uint32_t bit=1U<<(slot&31); uint32_t &word=pool_free_words[slot>>5];
+  if(!(word&bit)) { word|=bit; ++pool_free_count; }
+}
+static void poolResetFree() {
+  memset(pool_free_words,0,sizeof(pool_free_words));
+  for(int i=0;i<active_pool_slots;++i) pool_free_words[i>>5]|=1U<<(i&31);
+  pool_free_count=active_pool_slots;
+}
+static ChunkColumn world_cols[MAX_COLS_XZ][MAX_COLS_XZ];
+
+static int32_t stream_offset_x = 0;
+static int32_t stream_offset_z = 0;
+static int     ring_origin_cx  = 0;
+static int     ring_origin_cz  = 0;
+
+// ============================================================================
+// 5. SPARSE SUB-CHUNK SLAB POOL, TOROIDAL RING & LITTLEFS PERSISTENCE
+// ============================================================================
+static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int lz) {
+  int idx = (ly << 6) | (lz << 3) | lx;
+  uint8_t packed = sc->voxels[idx >> 1];
+  return (idx & 1) ? (packed >> 4) : (packed & 0x0F);
+}
+
+static void subchunkRebuildPyramid(SubChunk *sc) {
+  memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
+  memset(sc->y4, 0, sizeof(sc->y4));
+  memset(sc->y2, 0, sizeof(sc->y2));
+  sc->l3 = 0;
+  sc->y_summary = 0;
+
+  for (int ly = 0; ly < 8; ly++) {
+    for (int lz = 0; lz < 8; lz++) {
+      for (int lx = 0; lx < 8; lx++) {
+        if (subchunkGetVoxel(sc, lx, ly, lz) != BLOCK_AIR) {
+          sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
+          sc->y4[((lz >> 2) << 1) | (lx >> 2)] |= (uint8_t)(1U << ly);
+          sc->y2[((lz >> 1) << 2) | (lx >> 1)] |= (uint8_t)(1U << ly);
+          sc->l3 = 1;
+          sc->y_summary |= (uint8_t)(1U << ly);
+        }
+      }
+    }
+  }
+}
+
+static inline void subchunkSetVoxelRaw(SubChunk *sc, int lx, int ly, int lz, uint8_t id) {
+  int idx = (ly << 6) | (lz << 3) | lx;
+  uint8_t &packed = sc->voxels[idx >> 1];
+  if (idx & 1) packed = (packed & 0x0F) | ((id & 0x0F) << 4);
+  else         packed = (packed & 0xF0) | (id & 0x0F);
+}
+
+static inline ChunkColumn &getRingColumn(int cx, int cz) {
+  int rx = (cx + ring_origin_cx) % active_cols_xz;
+  int rz = (cz + ring_origin_cz) % active_cols_xz;
+  if (rx < 0) rx += active_cols_xz;
+  if (rz < 0) rz += active_cols_xz;
+  return world_cols[rz][rx];
+}
+
+// Snapshot only the resident geometry that the LCD renderers can see.
+// Missing subchunks are treated as air by all three renderers.
+static void rebuildRenderYBounds() {
+  render_ylo=0; render_yhi=active_world_h-1;
+  if(renderer_mode==1 || !subchunk_pool) return;
+  uint32_t mask=0;
+  for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx) {
+    const ChunkColumn &col=world_cols[cz][cx];
+    for(int sy=0;sy<active_world_h/8;++sy) if(col.nonempty_mask&(1U<<sy))
+      mask |= uint32_t(subchunk_pool[col.slot_idx[sy]].y_summary)<<(sy*8);
+  }
+  // An empty scene is safe with any bounds; retain full bounds for simplicity.
+  if(mask) {render_ylo=__builtin_ctz(mask); render_yhi=31-__builtin_clz(mask);}
+}
+
+static uint8_t worldGetVoxel(int x, int y, int z) {
+  if ((unsigned)x >= (unsigned)active_world_w ||
+      (unsigned)y >= (unsigned)active_world_h ||
+      (unsigned)z >= (unsigned)active_world_d) {
+    return BLOCK_AIR;
+  }
+  int cx = x >> 3;
+  int sy = y >> 3;
+  int cz = z >> 3;
+  const ChunkColumn &col = getRingColumn(cx, cz);
+  if (((col.nonempty_mask >> sy) & 1U) == 0) return BLOCK_AIR;
+  return subchunkGetVoxel(&subchunk_pool[col.slot_idx[sy]], x & 7, y & 7, z & 7);
+}
+
+static inline uint8_t &getRingLoadedMask(int cx, int cz);
+static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = false) {
+  if ((unsigned)x >= (unsigned)active_world_w ||
+      (unsigned)y >= (unsigned)active_world_h ||
+      (unsigned)z >= (unsigned)active_world_d) {
+    return false;
+  }
+  int cx = x >> 3;
+  int sy = y >> 3;
+  int cz = z >> 3;
+  ChunkColumn &col = getRingColumn(cx, cz);
+  if (!reserve_guard && !(getRingLoadedMask(cx,cz)&(1U<<sy))) return false;
+  bool allocated = ((col.nonempty_mask >> sy) & 1U) != 0;
+
+  if (!allocated) {
+    if (id == BLOCK_AIR) return true;
+    int free_count = poolFreeCount();
+    if (reserve_guard && free_count <= RESERVED_EDIT_SLOTS) return false;
+    if (poolFreeCount() == 0) return false;
+    PoolSlot slot = poolTake();
+    memset(&subchunk_pool[slot], 0, sizeof(SubChunk));
+    col.slot_idx[sy] = slot;
+    col.nonempty_mask |= (1U << sy);
+  }
+
+  SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
+  subchunkSetVoxelRaw(sc, x & 7, y & 7, z & 7, id);
+  subchunkRebuildPyramid(sc);
+
+  if (!reserve_guard) {
+    col.dirty |= 1U << sy;
+  }
+
+  if (sc->l3 == 0) {
+    PoolSlot slot = col.slot_idx[sy];
+    poolRelease(slot);
+    col.slot_idx[sy] = INVALID_SLOT;
+    col.nonempty_mask &= ~(1U << sy);
+  }
+  return true;
+}
+
+#include "storage.h"
+
+// Track which sub-chunks in a column have already been evaluated/loaded so empty sky sub-chunks
+// are not repeatedly re-generated every frame.
+static uint8_t col_loaded_mask[MAX_COLS_XZ][MAX_COLS_XZ];
+
+static inline uint8_t &getRingLoadedMask(int cx, int cz) {
+  int rx = (cx + ring_origin_cx) % active_cols_xz;
+  int rz = (cz + ring_origin_cz) % active_cols_xz;
+  if (rx < 0) rx += active_cols_xz;
+  if (rz < 0) rz += active_cols_xz;
+  return col_loaded_mask[rz][rx];
+}
+
+// Compute 3D squared distance in sub-chunk units from player's 3D sub-chunk coordinate
+static inline int subchunkDistSq3D(int cx, int sy, int cz, int pcx, int psy, int pcz) {
+  int dx = cx - pcx;
+  int dy = sy - psy;
+  int dz = cz - pcz;
+  return dx * dx + dy * dy + dz * dz;
+}
+
+// Unload a single 8x8x8 sub-chunk (flushing column to LittleFS first if dirty)
+static bool unloadSubChunk(int cx, int sy, int cz) {
+  ChunkColumn &col = getRingColumn(cx, cz);
+  if (col.dirty && !saveColumnIfDirty(cx,cz)) return false;
+  if ((col.nonempty_mask >> sy) & 1U) {
+    PoolSlot slot = col.slot_idx[sy];
+    if (slot < active_pool_slots) {
+      poolRelease(slot);
+    }
+    col.slot_idx[sy] = INVALID_SLOT;
+    col.nonempty_mask &= ~(1U << sy);
+  }
+  getRingLoadedMask(cx, cz) &= ~(1U << sy);
+  return true;
+}
+
+// Generate or load from LittleFS ONLY the single 8x8x8 sub-chunk (cx, sy, cz)
+static bool loadSingleSubChunk(int cx, int sy, int cz) {
+  uint8_t &lmask = getRingLoadedMask(cx, cz);
+  if ((lmask >> sy) & 1U) return true;
+
+  ChunkColumn &col = getRingColumn(cx, cz);
+
+  if (fs_ready) {
+    uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw);
+    if(status<0){platformLog("Region read failed\n");return false;}
+    if(status==1){
+      bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
+      if(occupied){
+        if(poolFreeCount()<=RESERVED_EDIT_SLOTS)return false;
+        PoolSlot slot=poolTake();SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
+        memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
+        col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+      }
+      lmask|=1U<<sy;return true;
+    }
+  }
+
+  SubChunk staged={};
+  if(!generateSubchunk(cx*8+stream_offset_x,cz*8+stream_offset_z,sy,active_world_h,
+     [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(&staged,x,y&7,z,b);return true;},
+     [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);}))return false;
+  subchunkRebuildPyramid(&staged);
+  if(staged.l3){
+    if(poolFreeCount()<=RESERVED_EDIT_SLOTS)return false;
+    PoolSlot slot=poolTake();subchunk_pool[slot]=staged;
+    col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+  }
+
+  lmask |= (1U << sy);
+  return true;
+}
+
+// Find and evict the single farthest occupied sub-chunk from (pcx, psy, pcz)
+// Returns true if a sub-chunk strictly farther than `min_keep_dist_sq` was evicted.
+static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_sq) {
+  int best_dist = min_keep_dist_sq;
+  int best_cx = -1, best_sy = -1, best_cz = -1;
+
+  for (int cz = 0; cz < active_cols_xz; cz++) {
+    for (int cx = 0; cx < active_cols_xz; cx++) {
+      const ChunkColumn &col = getRingColumn(cx, cz);
+      if (col.nonempty_mask == 0) continue;
+      for (int sy = 0; sy < active_sub_y; sy++) {
+        if ((col.nonempty_mask >> sy) & 1U) {
+          int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
+          if (d2 > best_dist) {
+            best_dist = d2;
+            best_cx = cx;
+            best_sy = sy;
+            best_cz = cz;
+          }
+        }
+      }
+    }
+  }
+
+  if (best_cx >= 0) {
+    return unloadSubChunk(best_cx, best_sy, best_cz);
+  }
+  return false;
+}
+
+// Greedy 3D Player-Centered Sub-Chunk Streamer with Emergency-Only Eviction:
+// 1. Never unloads chunks proactively—keeps every loaded sub-chunk in RAM for maximum view distance.
+// 2. Loads closest unloaded sub-chunks across the entire active world until pool or DRAM is nearly full.
+// 3. Triggers farthest-first eviction ONLY in an emergency (pool <= RESERVED_EDIT_SLOTS or low DRAM).
+static void update3DChunkStreaming(int max_loads_per_tick = 4) {
+  int pcx = ((int)floorf(player.x)) >> 3;
+  int psy = ((int)floorf(player.y + 1.0f)) >> 3;
+  int pcz = ((int)floorf(player.z)) >> 3;
+
+  // Emergency DRAM pressure check: if free heap drops below safety floor, evict farthest occupied sub-chunk
+  if (platformFreeHeap() < EMERGENCY_FREE_HEAP_BYTES) {
+    evictFarthestSubChunk(pcx, psy, pcz, -1);
+    return;
+  }
+
+  for (int step = 0; step < max_loads_per_tick; step++) {
+    if (platformFreeHeap() < EMERGENCY_FREE_HEAP_BYTES) break;
+
+    int best_d2 = 0x7FFFFFFF;
+    int best_cx = -1, best_sy = -1, best_cz = -1;
+
+    for (int cz = 0; cz < active_cols_xz; cz++) {
+      for (int cx = 0; cx < active_cols_xz; cx++) {
+        uint8_t lmask = getRingLoadedMask(cx, cz);
+        for (int sy = 0; sy < active_sub_y; sy++) {
+          if (((lmask >> sy) & 1U) == 0) {
+            int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
+            if (d2 < best_d2) {
+              best_d2 = d2;
+              best_cx = cx;
+              best_sy = sy;
+              best_cz = cz;
+            }
+          }
+        }
+      }
+    }
+
+    if (best_cx < 0) break; // Every sub-chunk in the active world window is already loaded!
+
+    // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
+    int free_count = poolFreeCount();
+    if (free_count <= EMERGENCY_MIN_FREE_SLOTS) {
+      if (!evictFarthestSubChunk(pcx, psy, pcz, best_d2)) {
+        break; // Pool is full and no loaded sub-chunk is farther than this candidate
+      }
+    }
+
+    if ((step & 15)==0) platformYield();
+    if (!loadSingleSubChunk(best_cx, best_sy, best_cz)) {
+      // Emergency fallback if pool ran out mid-generation
+      if (evictFarthestSubChunk(pcx, psy, pcz, best_d2)) {
+        loadSingleSubChunk(best_cx, best_sy, best_cz);
+      } else {
+        break;
+      }
+    }
+  }
+}
+
+static void resetPoolAndGrid() {
+  cfg.world_h=32;
+  // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
+  const size_t reserve = EMERGENCY_FREE_HEAP_BYTES + 4096U;
+  const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
+  int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
+  if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
+  int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
+  #ifdef ENGINE_BROWSER_LIMITS
+  target = browserPoolSlots;
+#endif
+  if(target > limit) target=limit;
+  if(subchunk_pool == nullptr || allocated_pool_capacity != target) {
+    free(subchunk_pool); subchunk_pool=nullptr; allocated_pool_capacity=0;
+    while(target>=16) {
+      size_t bytes=(size_t)target*sizeof(SubChunk);
+      if(platformFreeHeap() >= bytes+reserve) subchunk_pool=(SubChunk*)malloc(bytes);
+      if(subchunk_pool) { allocated_pool_capacity=target; break; }
+      target-=4;
+    }
+  }
+
+  active_pool_slots = allocated_pool_capacity;
+  platformLog("[Pool] %d slots, %u bytes/slot, heap %u B\n",
+                active_pool_slots, (unsigned)sizeof(SubChunk), platformFreeHeap());
+  if (!active_pool_slots) platformLog("[Pool] Allocation failed: insufficient heap\n");
+  active_cols_xz    = cfg.cols_xz;
+  active_sub_y      = cfg.world_h >> 3;
+  active_world_w    = active_cols_xz * CHUNK_W;
+  active_world_d    = active_cols_xz * CHUNK_W;
+  active_world_h    = cfg.world_h;
+
+  poolResetFree();
+  for (int cz = 0; cz < MAX_COLS_XZ; cz++) {
+    for (int cx = 0; cx < MAX_COLS_XZ; cx++) {
+      world_cols[cz][cx].nonempty_mask = 0;
+      world_cols[cz][cx].dirty = 0;
+      col_loaded_mask[cz][cx] = 0;
+      for (int sy = 0; sy < MAX_SUB_Y; sy++) {
+        world_cols[cz][cx].slot_idx[sy] = INVALID_SLOT;
+      }
+    }
+  }
+}
+
+static void initNewWorld() {
+  deleteSavedWorldSlot(cfg.world_slot);
+  stream_offset_x = 0;
+  stream_offset_z = 0;
+  ring_origin_cx  = 0;
+  ring_origin_cz  = 0;
+
+  resetPoolAndGrid();
+
+  // Set initial player horizontal spawn at center and stream nearby 3D sub-chunks first
+  player.x = active_world_w * 0.5f + 0.5f;
+  player.z = active_world_d * 0.5f + 0.5f;
+  player.y = (float)(terrainHeight((int)player.x,(int)player.z)+1);
+  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=cfg.water_level)player.y=cfg.water_level+1;
+  player.vy = 0.0f;
+  player.on_ground = true;
+
+  // Synchronously populate initial 3D bubble around spawn (closest first)
+  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y);
+
+  int sx = (int)floorf(player.x);
+  int sz = (int)floorf(player.z);
+  for (int y = active_world_h - 1; y >= 0; y--) {
+    uint8_t b = worldGetVoxel(sx, y, sz);
+    if (b != BLOCK_AIR && b != BLOCK_WATER) {
+      player.y = (float)(y + 1);
+      break;
+    }
+  }
+  if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
+  saveFullWorldStateToFlash();
+}
+
+static bool continueSavedWorld() {
+  SavedWorldMeta meta={};
+  if(!readSavedWorldMeta(meta))return false;
+
+  worldSeed=meta.seed;generatorVersion=meta.generator;
+  cfg.world_preset = meta.terrain_preset;
+  cfg.world_h     = 32;
+  cfg.cols_xz     = meta.cols_xz;
+  cfg.base_ground = meta.base_ground;
+  cfg.water_level = meta.water_level;
+  saveConfig();
+
+  stream_offset_x = meta.stream_offset_x;
+  stream_offset_z = meta.stream_offset_z;
+  ring_origin_cx  = 0;
+  ring_origin_cz  = 0;
+
+  resetPoolAndGrid();
+
+  player.x     = meta.px;
+  player.y     = meta.py;
+  player.z     = meta.pz;
+  player.yaw   = meta.yaw;
+  player.pitch = meta.pitch;
+  player.vy    = 0.0f;
+  player.on_ground = true;
+
+  // Synchronously stream initial 3D sub-chunk bubble around saved player position
+  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y);
+  return true;
+}
+
+static bool shiftWorldRing(int dcx, int dcz) {
+  if (dcx != 0) {
+    int outgoing_cx = (dcx > 0) ? 0 : (active_cols_xz - 1);
+    for(int cz=0;cz<active_cols_xz;++cz) if(!saveColumnIfDirty(outgoing_cx,cz))return false;
+    for (int cz = 0; cz < active_cols_xz; cz++) {
+      for (int sy = 0; sy < active_sub_y; sy++) unloadSubChunk(outgoing_cx, sy, cz);
+    }
+    stream_offset_x += dcx * CHUNK_W;
+    ring_origin_cx = (ring_origin_cx + dcx + active_cols_xz) % active_cols_xz;
+    int new_cx = (dcx > 0) ? (active_cols_xz - 1) : 0;
+    for (int cz = 0; cz < active_cols_xz; cz++) {
+      getRingLoadedMask(new_cx, cz) = 0;
+    }
+  }
+  if (dcz != 0) {
+    int outgoing_cz = (dcz > 0) ? 0 : (active_cols_xz - 1);
+    for(int cx=0;cx<active_cols_xz;++cx) if(!saveColumnIfDirty(cx,outgoing_cz))return false;
+    for (int cx = 0; cx < active_cols_xz; cx++) {
+      for (int sy = 0; sy < active_sub_y; sy++) unloadSubChunk(cx, sy, outgoing_cz);
+    }
+    stream_offset_z += dcz * CHUNK_W;
+    ring_origin_cz = (ring_origin_cz + dcz + active_cols_xz) % active_cols_xz;
+    int new_cz = (dcz > 0) ? (active_cols_xz - 1) : 0;
+    for (int cx = 0; cx < active_cols_xz; cx++) {
+      getRingLoadedMask(cx, new_cz) = 0;
+    }
+  }
+  return true;
+}
+
