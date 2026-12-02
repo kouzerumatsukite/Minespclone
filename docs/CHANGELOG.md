@@ -4,6 +4,13 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61d (in progress) — SSD1306 menu UI foundation
+See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
+- Added a portable 128x64, 1-bit SSD1306-style menu canvas with the 16-row yellow HUD band, row-15 divider, two visible menu entries, menu/info divider, and two contextual information rows.
+- Adapted all existing device menu pages to the compact layout while preserving existing input and menu-action handling.
+- Added a yellow/blue ST7735 preview of the OLED layout and a host-side framebuffer/layout test.
+- SSD1306 I2C transport and physical OLED validation are still pending; this is a UI foundation, not completed hardware support.
+
 ## v61c (2026-12-02 23:23) — Map & Volumetric Inspector Controls
 See [V61C.md](version_history/V61C.md)
 - Enabled read-only loading of the simulator working world (`minespclone:v59:*` + `minespclone:lab-preferences:v1`) in `web/map.js` via `SceneCodec.fromLegacy`, while keeping working-world write-back disabled.
