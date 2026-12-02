@@ -606,9 +606,9 @@
   #touchControls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(6px,2vw,12px);touch-action:none;user-select:none}
   #joystick{width:auto;min-width:0;height:150px;margin-left:12px;position:relative;touch-action:none;flex-shrink:0;background:var(--bg);border:1px solid var(--border-hi);border-radius:12px;overflow:visible} #joyBase{position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);border:1px solid var(--border-hi);border-radius:50%;pointer-events:none}
   #stick{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);pointer-events:none}
-  .touchActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(4px,1.5vw,8px);min-width:0;width:100%;max-width:220px;justify-self:center}
-  .touchActions button{min-width:0;width:100%;height:46px;padding:0 2px;font-size:clamp(11px,3.3vw,14px);touch-action:none}
-  #blockPalette{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:5px;width:100%;} #blockPalette button{width:38px;height:38px;padding:3px;} #blockPalette canvas{width:28px;height:28px;image-rendering:pixelated;} #blockPalette button[aria-pressed=true]{outline:2px solid var(--accent)}
+  #touchControls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:clamp(6px,2vw,12px);touch-action:none;user-select:none}
+  .touchActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(6px,1.8vw,10px);min-width:0;width:100%;max-width:none;height:100%;justify-self:stretch}
+  .touchActions button{min-width:0;width:100%;height:100%;min-height:46px;padding:0 8px;font-size:clamp(13px,3.6vw,16px);font-weight:600;touch-action:none}
   #heldBlock{color:var(--accent);font-size:13px}
   @media(max-width:960px){#playLayout.solo{grid-template-columns:minmax(0,1fr)}.metrics-grid{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
 
@@ -619,9 +619,11 @@
   .viewport-card > #metricPanel { order: 3; }
   .viewport-card > #heldBlock { order: 4; }
   .viewport-card > #touchControls { order: 5; }
+  .viewport-card > #blockPalette { order: 6; }
   .viewport-card.touch-layout > #metricPanel { order: 1; }
   .viewport-card.touch-layout > #metricLegend { order: 2; }
   .viewport-card.touch-layout > #view { order: 3; }
+  #blockPalette{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:100%;}
   /* Scalar diagnostic inspector; scoped to avoid changing gameplay controls. */
   #metricLegend, #metricPanel { font-size:12px; color:var(--muted); min-width:0; }
   #metricLegend { display:grid; gap:8px; padding:4px 0 0; }
@@ -686,7 +688,7 @@
 
   <header class="topbar">
     <div class="title-group">
-      <h1>Minespclone V59 final <span class="badge">WASM Lab</span></h1>
+      <h1>Minespclone V61B<span class="badge">WASM Lab</span></h1>
       <p>Shared C++ engine · WebAssembly virtual laboratory</p>
     </div>
     <a class="nav-link" href="map.html">Open world map laboratory →</a>
@@ -859,10 +861,10 @@
 </div>
       <canvas id="view" width="128" height="112"></canvas>
       <div id="heldBlock">Selected block: Cobblestone</div>
+      <div id="blockPalette" aria-label="Choose placement block"></div>
       <div id="touchControls" hidden>
         <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
         <div class="touchActions"><button id="touchPick">Copy</button><button id="touchMine">Mine</button><button id="touchPlace">Place</button><button id="touchJump">Jump</button></div>
-        <div id="blockPalette" aria-label="Choose placement block"></div>
       </div>
     </div>
 
@@ -1806,7 +1808,8 @@ function refreshLive() {
   $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m>=2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
   if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,rgba:true,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   $('viewportTitle').textContent=`Viewport (128 × 112 ${output?'RGB888':'RGB565'})`;
-  $('metricPanel').hidden=(output<8&&output!==1)||output===25||output===27||output===28||output===29;
+  const isNormalMap = output === 30 || output === 31;
+  $('metricPanel').hidden = (output < 8 && output !== 1) || output === 25 || (output >= 27 && output <= 31);
   const rgbVisits=output===26;
   for(const id of ['metricGray','metricHeat','metricGradient']) $(id).disabled=rgbVisits;
   $('metricGray').setAttribute('aria-pressed',String(rgbVisits||!metricHeatmap));
