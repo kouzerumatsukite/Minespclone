@@ -34,16 +34,26 @@ The renderer uses a compact 5x7 uppercase font. Exactly two menu entries are vis
 
 ## Not included yet
 
-- SSD1306 I2C initialization / transfer driver
 - Physical OLED validation
 - OLED gameplay framebuffer conversion and refresh timing
-- Final SSD1306 pin configuration
+- Final board-specific SSD1306 pin configuration
 
 ## Test
 
 ```sh
 g++ -std=c++11 -Wall -Wextra -Werror tests/cpp/oled_menu_test.cpp -o oled_menu_test
 ./oled_menu_test
+g++ -std=c++11 -Wall -Wextra -Werror tests/cpp/oled_transport_test.cpp -o oled_transport_test
+./oled_transport_test
 ```
 
-The host test checks the 128x64 layout, fixed separators, selected-row inversion, visible two-item window, scrolling and information-row drawing.
+The host tests check the 128x64 layout, fixed separators, selected-row inversion, visible two-item window, scrolling, information-row drawing, byte-for-byte transfer, direct framebuffer binding and one-flush behavior.
+
+
+## Adafruit SSD1306 transport adapter
+
+The optional firmware backend uses the maintained `Adafruit_SSD1306` I2C driver and its `Adafruit_GFX` dependency. `begin()` allocates the driver's 128x64 framebuffer and initializes the controller; the menu backend then copies the existing 1,024-byte page-major canvas into `getBuffer()` and calls `display()` once per dirty menu redraw. No custom SSD1306 command or I2C protocol code is introduced.
+
+Enable with `MINESPCLONE_SSD1306_MENU=1`. The default `MINESPCLONE_SSD1306_MENU_ONLY=1` disables ST7735 initialization and intentionally limits this milestone to splash/menu UI; gameplay still targets the ST7735 framebuffer path and is blocked in this mode. I2C pins and address are compile-time configurable. The backend probes the configured I2C address before calling `begin()`, because Adafruit's `begin()` return value primarily indicates framebuffer allocation and should not be treated as an address-acknowledgement test.
+
+Host transport test: `g++ -std=c++11 -Wall -Wextra -Werror tests/cpp/oled_transport_test.cpp -o oled_transport_test && ./oled_transport_test`. Physical I2C communication and target firmware compilation require the Adafruit libraries and hardware and are not covered by the host test.

@@ -14,10 +14,18 @@ static void appSetup() {
   loadConfig();
   refreshSavedWorldFlag();
 
+#if MINESPCLONE_SSD1306_MENU
+  platformBeginSsd1306Menu();
+  #if MINESPCLONE_SSD1306_MENU_ONLY
+  if (oled_ready) oled_menu_canvas.bind(oled.getBuffer());
+  #endif
+#endif
+#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
   lcd.init();
   lcd.setRotation(2);
   lcd.setSwapBytes(true);
   lcd.fillScreen(rgb565(8, 12, 21));
+#endif
 
   initTexturesAndPalette();
   initWifiAndWebSocket();

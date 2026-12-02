@@ -116,8 +116,24 @@ arduino-cli core install esp32:esp32
 Open **Sketch > Include Library > Manage Libraries...** and install:
 * **`LovyanGFX`** *(both platforms)*
 * **`ESPAsyncWebServer`** *(both platforms)*
+* **`Adafruit SSD1306`** and **`Adafruit GFX Library`** *(only when enabling the optional SSD1306 menu backend)*
 * **`ESPAsyncTCP`** *(required for ESP8266)*
 * **`AsyncTCP`** *(required for ESP32)*
+
+#### Optional: Enable the SSD1306 menu backend
+
+The 128x64 SSD1306 menu uses Adafruit's maintained driver rather than a project-specific I2C implementation. Install **Adafruit SSD1306** and **Adafruit GFX Library** from Library Manager, then change the existing defaults near the top of `firmware/minespclone/device_platform.h` to:
+
+```cpp
+#define MINESPCLONE_SSD1306_MENU 1
+#define MINESPCLONE_SSD1306_MENU_ONLY 1
+```
+
+The reference pin defaults are Wemos D1 mini `SDA=GPIO4 (D2)`, `SCL=GPIO5 (D1)` and classic ESP32 DevKit `SDA=GPIO21`, `SCL=GPIO22`. Override `MINESPCLONE_SSD1306_SDA` and `MINESPCLONE_SSD1306_SCL` for other boards. The I2C address defaults to `0x3C`; change `MINESPCLONE_SSD1306_I2C_ADDRESS` to `0x3D` if that is the address used by your module. Adafruit's 128x64 example uses `0x3D`, so check the address printed by an I2C scanner if the probe fails.
+
+`MINESPCLONE_SSD1306_MENU_ONLY=1` skips ST7735 initialization and uses the OLED for the menu/splash only. **Gameplay output is not implemented for SSD1306 yet**; the menu prevents starting a world in this mode. Set `MINESPCLONE_SSD1306_MENU_ONLY=0` only when the ST7735 is also connected and your chosen I2C pins do not conflict with its SPI pins.
+
+The menu framebuffer is already SSD1306 page-major 1-bit data. In OLED-only mode the canvas binds directly to `Adafruit_SSD1306::getBuffer()` to avoid a duplicate 1 KiB framebuffer; dual-display preview mode copies the 1,024 bytes. Both call `display()` once per menu redraw.
 
 #### Step 3: Configure, Compile & Flash (`firmware/minespclone/minespclone.ino`)
 

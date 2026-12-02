@@ -9,6 +9,21 @@
 // 8. SPLASH SCREEN & INTERACTIVE ST7735 MENU SYSTEM
 // ============================================================================
 static void drawSplashScreen() {
+#if MINESPCLONE_SSD1306_MENU
+  if (oled_ready) {
+    oled.clearDisplay();
+    oled.setTextSize(1);
+    oled.setTextColor(SSD1306_WHITE);
+    oled.setCursor(12, 2);  oled.print(F("ESP VOXEL ENGINE"));
+    oled.setCursor(30, 20); oled.print(F("MINESPCLONE"));
+    oled.setCursor(24, 34); oled.print(F("SSD1306 MENU"));
+    char ram[20];
+    snprintf(ram, sizeof(ram), "RAM %u KB", (unsigned)(ESP.getFreeHeap()/1024));
+    oled.setCursor(18, 52); oled.print(ram);
+    oled.display();
+  }
+  return;
+#else
   lcd.fillScreen(rgb565(8, 12, 21));
   lcd.fillRect(48, 14, 32, 10, rgb565(34, 197, 94));
   lcd.fillRect(48, 24, 32, 20, rgb565(138, 76, 24));
@@ -30,6 +45,7 @@ static void drawSplashScreen() {
   lcd.setTextColor(TFT_YELLOW, rgb565(8, 12, 21));
   lcd.setCursor(22, 114);
   lcd.print("Loading Menu...");
+#endif
 }
 
 static void drawMenuHeader(const char* title) {
@@ -223,10 +239,18 @@ static void renderMenuScreenTftLegacy() {
 
 
 // SSD1306 menu content is kept separate from input/action handling. The same
-// 1-bit framebuffer can be sent directly to an SSD1306 backend later; for now
+// 1-bit framebuffer is sent directly to Adafruit_SSD1306 when enabled; otherwise
 // the ST7735 renders a colorized preview of the OLED's physical yellow/blue bands.
+#if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
+// Reuse Adafruit_SSD1306's own framebuffer to save 1 KiB of ESP RAM.
 static OledMenuCanvas oled_menu_canvas;
+#else
+static uint8_t oled_menu_framebuffer[OLED_MENU_FB_SIZE];
+static OledMenuCanvas oled_menu_canvas(oled_menu_framebuffer);
+#endif
+#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
 static uint16_t oled_preview_row[OLED_MENU_W];
+#endif
 
 static void renderOledMenuPreview() {
   OledMenuItem items[8] = {};
@@ -255,8 +279,13 @@ static void renderOledMenuPreview() {
     items[3] = {"NEW WORLD", ">"};
     items[4] = {"BACK TO MAIN", nullptr};
     count = 5;
+#if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
+    snprintf(info1, sizeof(info1), "OLED MENU TEST ONLY");
+    snprintf(info2, sizeof(info2), "GAME OUTPUT PENDING");
+#else
     snprintf(info1, sizeof(info1), "FLASH %s S%u %s", fs_ready ? "OK" : "NO", (unsigned)cfg.world_slot+1U, saved_world_exists ? "SAVED" : "EMPTY");
     snprintf(info2, sizeof(info2), "%s", cfg.play_mode == 0 ? "LCD + REMOTE CTRL" : "WEBGL 3D + SYNC");
+#endif
   }
   else if (app_state == STATE_MENU_NEW_WORLD) {
     title = "NEW WORLD";
@@ -273,8 +302,13 @@ static void renderOledMenuPreview() {
     items[5] = {"START NEW WORLD!", nullptr};
     items[6] = {"BACK TO PLAY", nullptr};
     count = 7;
+#if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
+    snprintf(info1, sizeof(info1), "OLED MENU TEST ONLY");
+    snprintf(info2, sizeof(info2), "GAME OUTPUT PENDING");
+#else
     snprintf(info1, sizeof(info1), "SKY ROOM: %u BLK", cfg.world_h-(unsigned)cfg.base_ground);
     snprintf(info2, sizeof(info2), "SELECT TO GENERATE");
+#endif
   }
   else if (app_state == STATE_MENU_ENGINE) {
     title = "ENGINE SETTINGS";
@@ -336,8 +370,14 @@ static void renderOledMenuPreview() {
 
   renderOledMenu(oled_menu_canvas, title, items, count, menu_cursor, info1, info2);
 
-  // Preview the physical two-color filter layout on the existing TFT:
-  // lit pixels in rows 0-15 appear yellow, and rows 16-63 appear blue.
+#if MINESPCLONE_SSD1306_MENU
+  // The menu canvas is already SSD1306 page-major 1-bit data.
+  if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
+    platformLog("[OLED] Menu frame not sent (display unavailable)\n");
+#endif
+
+#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
+  // Optional TFT preview: emulate the physical yellow/blue filter bands.
   lcd.fillScreen(TFT_BLACK);
   lcd.startWrite();
   for (int y = 0; y < OLED_MENU_H; ++y) {
@@ -348,11 +388,15 @@ static void renderOledMenuPreview() {
   }
   lcd.endWrite();
   lcd.drawRect(0, 31, OLED_MENU_W, OLED_MENU_H + 2, TFT_DARKGREY);
+#endif
 }
 
 static void renderMenuScreen() {
   if (!menu_dirty) return;
-#if MINESPCLONE_OLED_MENU_PREVIEW
+#if MINESPCLONE_SSD1306_MENU
+  menu_dirty = false;
+  renderOledMenuPreview();
+#elif MINESPCLONE_OLED_MENU_PREVIEW
   menu_dirty = false;
   renderOledMenuPreview();
 #else
@@ -361,6 +405,17 @@ static void renderMenuScreen() {
 }
 
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
+#if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
+  // This milestone brings up the OLED menu only. Do not enter gameplay until
+  // the 1-bit gameplay framebuffer backend is implemented and validated.
+  if (select_pressed &&
+      ((app_state == STATE_MENU_PLAY && menu_cursor == 2) ||
+       (app_state == STATE_MENU_NEW_WORLD && menu_cursor == 5))) {
+    platformLog("[OLED] Gameplay framebuffer backend is not implemented yet\n");
+    menu_dirty = true;
+    return;
+  }
+#endif
   int max_items = 4;
   if (app_state == STATE_MENU_PLAY)      max_items = 5;
   if (app_state == STATE_MENU_NEW_WORLD) max_items = 7;
@@ -437,7 +492,9 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 5 && select_pressed) {
       generatorVersion=CURRENT_GENERATOR;saveConfig();
       initNewWorld();
+#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
       lcd.fillScreen(TFT_BLACK);
+#endif
       app_state = STATE_PLAYING; menu_sync_req = true;
     } else if (menu_cursor == 6 && select_pressed) {
       app_state = STATE_MENU_PLAY; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;

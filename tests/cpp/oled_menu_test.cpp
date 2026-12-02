@@ -5,7 +5,8 @@
 static_assert(OLED_MENU_FB_SIZE == 1024, "SSD1306 128x64 framebuffer must be 1024 bytes");
 
 int main() {
-  OledMenuCanvas canvas;
+  uint8_t framebuffer[OLED_MENU_FB_SIZE] = {};
+  OledMenuCanvas canvas(framebuffer);
   const OledMenuItem items[] = {
     {"PLAY GAME", nullptr},
     {"ENGINE SETTINGS", nullptr},

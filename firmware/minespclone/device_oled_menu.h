@@ -16,18 +16,22 @@ struct OledMenuItem {
 
 class OledMenuCanvas {
 public:
-  uint8_t pixels[OLED_MENU_FB_SIZE];
+  uint8_t* pixels;
 
-  void clear() { memset(pixels, 0, sizeof(pixels)); }
+  OledMenuCanvas() : pixels(nullptr) {}
+  explicit OledMenuCanvas(uint8_t* framebuffer) : pixels(framebuffer) {}
+  void bind(uint8_t* framebuffer) { pixels = framebuffer; }
+
+  void clear() { if (pixels) memset(pixels, 0, OLED_MENU_FB_SIZE); }
 
   bool pixel(int x, int y) const {
-    if ((unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return false;
+    if (!pixels || (unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return false;
     const size_t i = (size_t)(y >> 3) * OLED_MENU_W + (unsigned)x;
     return (pixels[i] & (uint8_t)(1U << (y & 7))) != 0;
   }
 
   void setPixel(int x, int y, bool on = true) {
-    if ((unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return;
+    if (!pixels || (unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return;
     const size_t i = (size_t)(y >> 3) * OLED_MENU_W + (unsigned)x;
     const uint8_t mask = (uint8_t)(1U << (y & 7));
     if (on) pixels[i] |= mask;
@@ -158,6 +162,7 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
                                  int cursor,
                                  const char* info1, const char* info2) {
   canvas.clear();
+  if (!canvas.pixels) return 0;
   if (itemCount < 0) itemCount = 0;
   if (itemCount > 8) itemCount = 8;
   if (cursor < 0) cursor = 0;

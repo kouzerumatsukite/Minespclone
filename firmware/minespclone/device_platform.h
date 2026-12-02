@@ -1,5 +1,12 @@
 #pragma once
-// Arduino LCD and filesystem platform adapter.
+// Arduino display and filesystem platform adapter.
+// Set MINESPCLONE_SSD1306_MENU=1 to use the Adafruit SSD1306 backend for menus.
+#ifndef MINESPCLONE_SSD1306_MENU
+#define MINESPCLONE_SSD1306_MENU 0
+#endif
+#ifndef MINESPCLONE_SSD1306_MENU_ONLY
+#define MINESPCLONE_SSD1306_MENU_ONLY 1
+#endif
 /**
  * ============================================================================
  * ESP8266 VOXEL SANDBOX ENGINE (ST7735 128x128 + LovyanGFX + WebGL Server)
@@ -13,6 +20,12 @@
 #include <math.h>
 #include <string.h>
 #include <new>
+#if MINESPCLONE_SSD1306_MENU
+#include <Wire.h>
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include "device_oled_transport.h"
+#endif
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
@@ -41,6 +54,64 @@
 #endif
 #define LCD_MISO -1
 #define LCD_SPI_FREQ 40000000
+
+#if MINESPCLONE_SSD1306_MENU
+// Common I2C pins for the supported reference boards. Override these macros
+// before compiling if your board uses different pins.
+#ifndef MINESPCLONE_SSD1306_SDA
+  #if defined(ESP8266)
+    #define MINESPCLONE_SSD1306_SDA 4  // Wemos D1 mini: D2 / GPIO4
+  #elif defined(ESP32)
+    #define MINESPCLONE_SSD1306_SDA 21 // Classic ESP32 DevKit
+  #endif
+#endif
+#ifndef MINESPCLONE_SSD1306_SCL
+  #if defined(ESP8266)
+    #define MINESPCLONE_SSD1306_SCL 5  // Wemos D1 mini: D1 / GPIO5
+  #elif defined(ESP32)
+    #define MINESPCLONE_SSD1306_SCL 22 // Classic ESP32 DevKit
+  #endif
+#endif
+#ifndef MINESPCLONE_SSD1306_I2C_ADDRESS
+#define MINESPCLONE_SSD1306_I2C_ADDRESS 0x3C
+#endif
+#ifndef MINESPCLONE_SSD1306_I2C_HZ
+#define MINESPCLONE_SSD1306_I2C_HZ 400000UL
+#endif
+static Adafruit_SSD1306 oled(128, 64, &Wire, -1);
+static bool oled_ready = false;
+
+static inline bool platformBeginSsd1306Menu() {
+  Wire.begin(MINESPCLONE_SSD1306_SDA, MINESPCLONE_SSD1306_SCL);
+  Wire.setClock(MINESPCLONE_SSD1306_I2C_HZ);
+  // Probe the configured address explicitly: Adafruit begin() primarily
+  // reports framebuffer allocation, not a guaranteed I2C acknowledgement.
+  Wire.beginTransmission(MINESPCLONE_SSD1306_I2C_ADDRESS);
+  const uint8_t i2cStatus = Wire.endTransmission();
+  if (i2cStatus != 0) {
+    Serial.printf("[OLED] No I2C ACK at 0x%02X (Wire status %u)\n",
+                  MINESPCLONE_SSD1306_I2C_ADDRESS, i2cStatus);
+    oled_ready = false;
+    return false;
+  }
+  // Wire was configured above with board-specific pins, so prevent begin()
+  // from reinitializing the bus with default pins.
+  oled_ready = oled.begin(SSD1306_SWITCHCAPVCC,
+                          MINESPCLONE_SSD1306_I2C_ADDRESS, true, false);
+  if (!oled_ready) {
+    Serial.println(F("[OLED] SSD1306 framebuffer allocation failed"));
+    return false;
+  }
+  oled.clearDisplay();
+  oled.display();
+  return true;
+}
+
+static inline bool platformPresentOledMenu(const uint8_t* framebuffer, size_t bytes) {
+  if (!oled_ready) return false;
+  return oledTransferMenuFrame(oled, framebuffer, bytes);
+}
+#endif
 
 class LGFX_ESP8266_ST7735 : public lgfx::LGFX_Device {
   lgfx::Panel_ST7735S _panel_instance;

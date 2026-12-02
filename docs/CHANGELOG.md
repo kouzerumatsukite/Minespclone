@@ -4,6 +4,15 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61e (2026-12-03) — Adafruit SSD1306 menu backend (software integration)
+See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
+- Added an optional 128x64 SSD1306 I2C backend using the maintained `Adafruit_SSD1306` and `Adafruit_GFX` libraries.
+- Reuses the existing 1-bit page-major menu framebuffer; OLED-only mode binds directly to `getBuffer()` to avoid a duplicate 1 KiB framebuffer, while dual-display mode copies it before flushing.
+- Added configurable I2C pins, address and clock, plus an OLED-only menu mode that skips ST7735 initialization.
+- The OLED-only menu mode blocks gameplay start because gameplay framebuffer conversion is not part of this milestone.
+- Added host transport tests for framebuffer byte parity and one-flush behavior.
+- Physical OLED/I2C validation and Arduino firmware compilation with the Adafruit dependencies remain pending.
+
 ## V61d (in progress) — SSD1306 menu UI foundation
 See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added a portable 128x64, 1-bit SSD1306-style menu canvas with the 16-row yellow HUD band, row-15 divider, two visible menu entries, menu/info divider, and two contextual information rows.
