@@ -263,7 +263,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
   int steps_used = 0;
 
   const int ylo = (!out_hit && stepY<0) ? render_ylo : 0;
-  const int yhi = (!out_hit && stepY>0) ? render_yhi : WORLD_H_CONST-1;
+  const int yhi = (!out_hit && stepY>0) ? render_yhi : (vy > WORLD_H_CONST-1 ? vy : WORLD_H_CONST-1);
   LAB_RAY_EVENT(0, vx, vy, vz, 0, 0);
   // Outer loop: advance one horizontal Y-layer (vy = const) at a time
   while (steps_used < max_steps &&
@@ -456,7 +456,7 @@ static void ENGINE_IRAM renderStripsSpecialized(
     // Every ray in this row shares the same Y direction (no camera roll).
     const int eyeCellY=eyeY>>FP_SHIFT;
     const int rowLo=rdy<0?render_ylo:0;
-    const int rowHi=rdy>=0?render_yhi:WORLD_H_CONST-1;
+    const int rowHi=rdy>=0?render_yhi:(eyeCellY>=WORLD_H_CONST?eyeCellY:WORLD_H_CONST-1);
     PROF(++prof.rows);
     if((unsigned)(eyeCellY-rowLo)>(unsigned)(rowHi-rowLo)) {
       PROF(++prof.rejectedRows);
@@ -640,7 +640,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   LAB_SWEEP_TRACE_BEGIN(ox,oy,oz,dx,dz,sweep_slope);
   int vx = ox >> FP_SHIFT, vz = oz >> FP_SHIFT;
   const int ey = oy >> FP_SHIFT;
-  if ((unsigned)ey >= (unsigned)active_world_h) return;
+  if (ey < 0) return;//if ((unsigned)ey >= (unsigned)active_world_h) return;
   const int sx = dx >= 0 ? 1 : -1, sz = dz >= 0 ? 1 : -1;
   const int32_t ddx = sweepDelta(dx), ddz = sweepDelta(dz);
   const int32_t fx = ox & (FP_ONE - 1), fz = oz & (FP_ONE - 1);
@@ -670,7 +670,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           uint32_t &word = pending[first >> 5];
           if (word & bit) {
             const int32_t slope = sweep_slope[first];
-            if (slope <= 0 || eye36 + (int64_t)slope * enter < ceiling36) break;
+            if (slope <= 0 || (eye36 < ceiling36 && eye36 + (int64_t)slope * enter < ceiling36)) break;
             word &= ~bit;
             --remaining;
           }
@@ -1020,7 +1020,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
     const int sy=dy<0?-1:1;
     const int ylo=dy<0?render_ylo:0;
-    const int yhi=dy>0?render_yhi:active_world_h-1;
+    const int yhi=dy>0?render_yhi:((oy>>FP_SHIFT)>=active_world_h?(oy>>FP_SHIFT):active_world_h-1);
     PROF(++prof.rows);
     if((unsigned)((oy>>FP_SHIFT)-ylo)>(unsigned)(yhi-ylo)) {
       PROF(++prof.rejectedRows);
@@ -1284,7 +1284,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
     const int sy=dy<0?-1:1;
     const int ylo=dy<0?render_ylo:0;
-    const int yhi=dy>0?render_yhi:active_world_h-1;
+    const int yhi=dy>0?render_yhi:((oy>>FP_SHIFT)>=active_world_h?(oy>>FP_SHIFT):active_world_h-1);
     PROF(++prof.rows);
     if((unsigned)((oy>>FP_SHIFT)-ylo)>(unsigned)(yhi-ylo)) {
       PROF(++prof.rejectedRows);

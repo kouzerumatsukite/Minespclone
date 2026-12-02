@@ -4,6 +4,13 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61B (2026-12-02) — Above-ceiling downward ray traversal across all renderers
+
+- Enabled downward camera rays (`rdy < 0` / `slope < 0`) starting above the world ceiling (`eyeY >= active_world_h`) to descend cleanly into the world without sky clipping or diagonal distortion across all four renderer modes (`firmware/minespclone/renderer.h`).
+- **HDDA (`mode 0`):** Updated `renderStripsSpecialized` (`rowHi`) and `traceRaySpecialized` (`yhi`) to preserve downward scanlines and step `vy` down through empty air until entering `[0, WORLD_H_CONST - 1]`.
+- **Vertical Sweep (`mode 1`):** Relaxed `sweepColumn` early exit from `(unsigned)ey >= (unsigned)active_world_h` to `ey < 0` and gated falling-ray ceiling retirement (`slope < 0`) so rays above `ceiling36` enter the world before testing occupancy masks.
+- **Plane Sweep SoA & AoS (`modes 2–3`):** Raised downward scanline `yhi` bounds in `renderPlaneSweepSoA` and `renderPlaneSweepAoS` to `oy >> FP_SHIFT` when starting above `active_world_h`, allowing active lanes to descend into the world slab without row rejection.
+
 ## V61 (2026-12-02) — Firmware relocation & build pipeline
 
 - Relocated ESP firmware and modular headers from `main/` to `firmware/minespclone/` (`minespclone.ino`) and updated `#include` paths across `engine/simulator.cpp` and `tests/cpp/*.cpp`.
