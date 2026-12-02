@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Minespclone V59 final · World Map Laboratory</title>
+<title>Minespclone V61 · World Map Laboratory</title>
 <style>
   :root {
     --bg: #0f161e;
@@ -578,6 +578,78 @@
       height: 400px;
     }
   }
+  
+	.segGroup {
+	  display: inline-flex;
+	  align-items: center;
+	  padding: 3px;
+	  border-radius: 10px;
+	  background: rgba(14, 24, 33, 0.75);
+	  border: 1px solid rgba(148, 163, 184, 0.18);
+	  gap: 2px;
+	}
+
+	.segBtn {
+	  display: inline-flex;
+	  align-items: center;
+	  gap: 6px;
+	  padding: 5px 11px;
+	  border: 0;
+	  border-radius: 7px;
+	  background: transparent;
+	  color: #94a3b8;
+	  font: inherit;
+	  font-size: 13px;
+	  cursor: pointer;
+	  transition: background 0.14s ease, color 0.14s ease;
+	}
+
+	.segBtn:hover {
+	  color: #e2e8f0;
+	}
+
+	.segBtn.active {
+	  background: rgba(56, 189, 248, 0.16);
+	  color: #67e8f9;
+	}
+	.volOptionsBar {
+	  display: flex;
+	  align-items: center;
+	  gap: 14px;
+	  flex-wrap: wrap;
+	}
+
+	.volOptionsBar .volDragSeg {
+	  margin-left: auto;
+	}
+	.mapToolbarRow {
+	  display: flex;
+	  align-items: center;
+	  justify-content: space-between;
+	  gap: 12px;
+	  flex-wrap: wrap;
+	}
+
+	.statusStack {
+	  display: inline-flex;
+	  flex-direction: column;
+	  align-items: flex-end;
+	  text-align: right;
+	  gap: 2px;
+	  margin-left: auto;
+	  line-height: 1.25;
+	}
+
+	.selectionStatus {
+	  color: #f59e0b;
+	  font-size: 13px;
+	}
+
+	.hoverStatus {
+	  color: #94a3b8;
+	  font-size: 12px;
+	  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+	}
 </style>
 </head>
 <body>
@@ -723,12 +795,17 @@
       <section class="panel">
         <div class="maptools">
           <div class="maptools-left">
-            <label class="field"><span class="lbl">Left mouse</span>
-              <select id="interaction">
-                <option value="pan">Scroll mode</option>
-                <option value="select">Select mode</option>
-              </select>
-            </label>
+            <!--<label class="modeGroupLabel">Left mouse</label>-->
+			<div id="interaction" class="segGroup" role="group" aria-label="Left mouse mode" data-value="pan">
+			  <button type="button" class="segBtn active" data-mode="pan" aria-pressed="true">
+				<!-- optional icon -->
+				<span>Pan</span>
+			  </button>
+			  <button type="button" class="segBtn" data-mode="select" aria-pressed="false">
+				<!-- optional icon -->
+				<span>Select</span>
+			  </button>
+			</div>
             <button id="unselect">Clear selection</button>
             <div class="zoom-btns" aria-label="Map zoom">
               <button id="minus" title="Zoom out">−</button>
@@ -736,8 +813,13 @@
             </div>
           </div>
           <div class="maptools-right">
-            <small id="selectionInfo"></small>
-            <small id="hoverInfo"></small>
+            <div class="mapToolbarRow">
+			  <!-- left side: [ Pan | Select ], Clear selection, -, + -->
+			  <div class="statusStack">
+				<div id="selectionInfo" class="selectionStatus">Select info</div>
+				<div id="hoverInfo" class="hoverStatus">Hover info</div>
+			  </div>
+			</div>
           </div>
         </div>
 
@@ -805,26 +887,33 @@
       <div class="panel previewPanel" id="previewPanel">
         <div class="card-header">
           <h2>Volumetric inspector</h2>
-          <button id="fullscreen">View fullscreen</button>
-        </div>
-
-        <div class="preview-toolbar">
-          <label class="check"><input id="highlight" type="checkbox"> Show slice &amp; highlight</label>
-          <label class="check"><input id="grids" type="checkbox"> Grids</label>
-          <label class="field"><span class="lbl">Renderer</span>
+          <button id="fullscreen">Fullscreen</button>
+		  <label class="field"><span class="lbl">Renderer</span>
             <select id="volRenderer">
               <option value="gpu">WebGL</option>
-              <option value="cpu">Canvas (compatibility)</option>
+              <option value="cpu">Canvas</option>
             </select>
           </label>
         </div>
-        <small id="renderStatus"></small>
+
+        <div class="preview-toolbar">
+          <label class="check"><input id="highlight" type="checkbox"> Slice &amp; highlight</label>
+          <label class="check"><input id="grids" type="checkbox"> Grids</label>
+			<div class="volOptionsBar">
+			  <div id="volDragMode" class="segGroup volDragSeg" role="group" aria-label="Volumetric drag mode" data-value="orbit">
+				<button type="button" class="segBtn active" data-mode="pan" aria-pressed="true">Pan</button>
+				<button type="button" class="segBtn" data-mode="orbit" aria-pressed="false">Orbit</button>
+			  </div>
+			  <button id="resetVolPan" type="button" class="segBtn" title="Reset pan">Reset</button>
+			</div>
+		</div>
 
         <div id="previewViews" class="noSlice">
           <canvas id="slice" hidden width="8" height="8"></canvas>
           <canvas id="volume3d" width="300" height="300"></canvas>
           <canvas id="volumeGL" hidden width="300" height="300"></canvas>
         </div>
+		<small id="renderStatus" style="margin-left:auto"></small>
 
         <div class="vol-controls-grid">
           <label class="field"><span class="lbl">Volume</span>

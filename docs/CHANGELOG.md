@@ -4,14 +4,20 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
-## V61B (2026-12-02) — Above-ceiling downward ray traversal across all renderers
+## v61c (2026-12-02 23:23) — Map & Volumetric Inspector Controls
+See [V61C.md](version_history/V61C.md)
+- Enabled read-only loading of the simulator working world (`minespclone:v59:*` + `minespclone:lab-preferences:v1`) in `web/map.js` via `SceneCodec.fromLegacy`, while keeping working-world write-back disabled.
+- Refined volumetric inspector controls: left-drag orbit, right-drag pan clamped to selected chunk bounds, cursor-anchored wheel zooming, WebGL `pan` uniform support, and a **Reset view** button / canvas double-click reset (`volPan`, zoom, and `yaw`/`pitch`).
+- Updated map toolbar controls with segmented `[ Pan | Select ]` and `[ Orbit | Pan ]` toggles, right-aligned `Clear selection` and `-`/`+` buttons, a two-line right-aligned selection/hover status stack, and slice-panel wheel index scrubbing.
+
+## V61B (2026-12-02 10:23) — Above-ceiling downward ray traversal across all renderers
 See [V61B.md](version_history/V61B.md)
 - Enabled downward camera rays (`rdy < 0` / `slope < 0`) starting above the world ceiling (`eyeY >= active_world_h`) to descend cleanly into the world without sky clipping or diagonal distortion across all four renderer modes (`firmware/minespclone/renderer.h`).
 - **HDDA (`mode 0`):** Updated `renderStripsSpecialized` (`rowHi`) and `traceRaySpecialized` (`yhi`) to preserve downward scanlines and step `vy` down through empty air until entering `[0, WORLD_H_CONST - 1]`.
 - **Vertical Sweep (`mode 1`):** Relaxed `sweepColumn` early exit from `(unsigned)ey >= (unsigned)active_world_h` to `ey < 0` and gated falling-ray ceiling retirement (`slope < 0`) so rays above `ceiling36` enter the world before testing occupancy masks.
 - **Plane Sweep SoA & AoS (`modes 2–3`):** Raised downward scanline `yhi` bounds in `renderPlaneSweepSoA` and `renderPlaneSweepAoS` to `oy >> FP_SHIFT` when starting above `active_world_h`, allowing active lanes to descend into the world slab without row rejection.
 
-## V61 (2026-12-02) — Firmware relocation & build pipeline
+## V61 (2026-12-02 8:14) — Firmware relocation & build pipeline
 See [V61.md](version_history/V61.md)
 - Relocated ESP firmware and modular headers from `main/` to `firmware/minespclone/` (`minespclone.ino`) and updated `#include` paths across `engine/simulator.cpp` and `tests/cpp/*.cpp`.
 - Replaced `build.sh` with `build-wasm.sh`, added Windows `build-wasm.bat`, and configured GitHub Actions workflows (`build-wasm.yaml`, `static.yml`).

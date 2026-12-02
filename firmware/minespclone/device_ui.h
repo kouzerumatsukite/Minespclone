@@ -16,7 +16,7 @@ static void drawSplashScreen() {
 
   lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
   lcd.setCursor(16, 65);
-  lcd.print("DDA + WebGL v2.6");
+  lcd.print("Version v61b");
 
   lcd.setTextColor(TFT_LIGHTGREY, rgb565(8, 12, 21));
   lcd.setCursor(14, 96);
