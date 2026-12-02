@@ -40,10 +40,14 @@ winget install -e --id LLVM.LLVM
 
 **Compile `web/engine.wasm` & Run Locally:**
 
+### Linux
 ```sh
-sh build.sh
+sh build-wasm.sh
 python3 -m http.server 8000
 ```
+### Windows
+- Double click `build-wasm.bat`
+- Double click `run-webserver.bat`
 
 Open **`http://localhost:8000/web/simulator.html`** in your browser *(use **Ctrl+Shift+R** after rebuilding to bypass cached `.wasm`)*.
 

@@ -1,12 +1,122 @@
-# V59 final
+# Changelog
 
-See [V59_FINAL.md](V59_FINAL.md) for current usage, transport specification, diagnostic semantics and validation. The remainder of this README is historical.
+All notable changes to Minespclone are documented below in reverse chronological order. Dates reflect repository archive and release dates (`YYYY-MM-DD`). Earlier single-file sketches and releases through V59b are archived in [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.md) and [HISTORY_IMPORT.md](version_history/HISTORY_IMPORT.md).
 
-# V59m — Inspector wheel controls
+---
+
+## V61 (2026-12-02) — Firmware relocation & build pipeline
+
+- Relocated ESP firmware and modular headers from `main/` to `firmware/minespclone/` (`minespclone.ino`) and updated `#include` paths across `engine/simulator.cpp` and `tests/cpp/*.cpp`.
+- Replaced `build.sh` with `build-wasm.sh`, added Windows `build-wasm.bat`, and configured GitHub Actions workflows (`build-wasm.yaml`, `static.yml`).
+- Added `web/index.html` redirect and expanded `README.md` with LLVM/WASM build guides, ESP8266/ESP32 ST7735 wiring pinouts, Arduino IDE setup, and launch steps.
+- No functional engine, codec, or renderer changes; outside-world ceiling ray-entry remains deferred.
+
+---
+
+## Post-V60j (2026-12-01) — Dual SoA/AoS renderers & geometric diagnostics (`modes 27–31`)
+
+See [PLANE_SOA.md](version_history/PLANE_SOA.md), [DUAL_RENDERERS.md](version_history/DUAL_RENDERERS.md), [FACE_WIREFRAME.md](version_history/FACE_WIREFRAME.md), [FACE_WIREFRAME_FIX.md](version_history/FACE_WIREFRAME_FIX.md), [NORMAL_MAP_PATCH.md](version_history/NORMAL_MAP_PATCH.md), and [LOCAL_NORMAL_MAP.md](version_history/LOCAL_NORMAL_MAP.md).
+
+- **Dual Plane Sweep Layouts (`modes 0–3`):** Added compile-time and runtime selection between **HDDA (`0`)**, **Y-Sweep (`1`)**, **Plane SoA (`2`, default)**, and **Plane AoS (`3`)** across packet widths `4, 8, 16, 32, 64, 128` using 1/2/4 32-bit lane mask words.
+- **Voxel & Face Wireframes (`modes 27–29`):**
+  - `27 — Voxel boundaries`: Screen-space neighbor comparison of hit cell and oriented face identities.
+  - `28 — Voxel edges`: Screen-space silhouette and oriented edge detection.
+  - `29 — Face wireframe`: Procedural world-space `(u,v)` border wireframe (`1/16` voxel thickness) across HDDA and native renderers; restored all 10 native slice and RGB-visit WASM exports.
+- **Global & Local Normal Maps (`modes 30–31`):**
+  - `30 — Normal map (global)`: Encodes world-space outward axis-aligned face normals (`[-1, +1]` → `[0, 255]` RGB).
+  - `31 — Normal map (local)`: Transforms hit face normals into the camera basis (yaw/pitch) so camera-facing surfaces render white with camera-relative RGB tints on angled faces.
+
+---
+
+## V60a–V60j (2026-11-30 – 2026-12-01) — Modular C++ engine & firmware refactoring
+
+Decoupled the single-translation-unit engine and Arduino sketch into modular headers under `firmware/minespclone/` with bit-for-bit WASM or pixel-exact parity verified at each step (outside-world ceiling ray-entry intentionally deferred):
+
+- **[V60a](version_history/V60A.md) (2026-11-30) — Shared engine types (`types.h`):** Extracted compile-time constants, platform macros, and core structs (`SubChunk` locked at 344 bytes).
+- **[V60b](version_history/V60B.md) (2026-11-30) — Noise utilities (`noise.h`):** Isolated deterministic hashing and 2D/3D noise functions (`deriveSeed`, `hash2d`, `noise2`, `noise3`).
+- **[V60c](version_history/V60C.md) (2026-12-01) — Terrain generator (`generator.h`):** Extracted biome/climate fields, rivers, shores, caves, trees, and subchunk generation for generator versions `0–7`.
+- **[V60d](version_history/V60D.md) (2026-12-01) — Codec boundary (`codec.h`):** Separated R55 record framing, FNV-1a checksums, and little-endian serialization from `region.h` file I/O.
+- **[V60e](version_history/V60E.md) (2026-12-01) — World storage (`storage.h`):** Separated `/w0/meta.bin` path handling, dirty-column flushing, full-world saves, and compaction from live RAM pool management.
+- **[V60f](version_history/V60F.md) (2026-11-30) — World management (`world.h`):** Isolated `subchunk_pool` allocation (`pool_free_mask`), toroidal ring shifting (`shiftWorldRing`), streaming, and voxel read/write helpers.
+- **[V60g](version_history/V60G.md) (2026-11-30) — Renderer separation (`renderer.h`):** Extracted HDDA, Vertical Sweep, Plane Sweep, diagnostic shaders, and native trace capture.
+- **[V60h](version_history/V60H.md) (2026-11-30) — Physics separation (`physics.h`):** Moved player movement, AABB collision, jumping, sprinting, and block raycast interaction out of `engine.h`.
+- **[V60i](version_history/V60I.md) (2026-11-30) — Integration cleanup (`engine_config.h`, `engine_state.h`, `engine.h`):** Reduced `engine.h` to an umbrella include tying together configuration, shared state, and subsystems.
+- **[V60j](version_history/V60J.md) (2026-11-30) — Firmware entry point (`device_app.h`, `device_platform.h`, `device_session.h`, `device_ui.h`, `minespclone.ino`):** Split the Arduino sketch into platform hardware abstraction, Wi-Fi/WebSocket session handling, on-device HUD/input UI, and the main application loop.
+
+---
+
+## Post-V59 final (2026-11-30 – 2026-12-01) — RGBA8888 diagnostics, Mixed Fast transport & native slice traces
+
+See [UI_POLISH.md](version_history/UI_POLISH.md), [HIERARCHY_RGB.md](version_history/HIERARCHY_RGB.md), [DIAGNOSTIC_RGB888.md](version_history/DIAGNOSTIC_RGB888.md), [MIXED_FAST.md](version_history/MIXED_FAST.md), [NATIVE_Y_SWEEP_TRACE.md](version_history/NATIVE_Y_SWEEP_TRACE.md), [NATIVE_PLANE_TRACE.md](version_history/NATIVE_PLANE_TRACE.md), and [RGB_VISITS.md](version_history/RGB_VISITS.md).
+
+- **UI Polish & Leaf Palette:** Filtered unsupported diagnostic modes per renderer, renamed Texture to Normal, retuned foliage palette entries `15–17` to `(27,88,35)`, `(43,126,46)`, `(63,151,58)`, and added bounded sticky viewport positioning on desktop.
+- **Hierarchy RGB (`mode 25`) & RGB Hierarchy Visits (`mode 26`):** Added composite hierarchy occupancy (`mode 25`, HDDA `1³` gray mixed with `2³` R, `4³` G, `8³` B) and 4-channel visit normalization (`mode 26`) across HDDA, Plane Sweep, and Vertical Sweep.
+- **Diagnostic RGBA8888 Output:** Upgraded browser diagnostics to a 56 KiB full-precision `0xFFBBGGRR` framebuffer, eliminating RGB565 quantization on fog, shading, and heatmaps while keeping normal rendering RGB565.
+- **Mixed Fast Scene Transport (`ME3:` format 3):** Extended scene encoding to test `grouped` and `columnar` mixed layouts where each changed subchunk independently chooses `raw4`, `raw8`, `xor4`, or `sparse` before gzip compression.
+- **Native Y-Sweep & Plane Sweep Slice Inspectors:** Added a 16 MiB browser trace buffer recording true fixed-point slopes, XZ packet rejections, `Y` bitmasks, and per-lane Plane cache hits/reuses in the 2D ray plot.
+
+---
+
+## V59 final (2026-11-30) — Portable scenes and native diagnostics
+
+See [V59_FINAL.md](version_history/V59_FINAL.md) for full usage, transport specification, diagnostic semantics, and validation.
+
+- **MES2 Scene Transport (`ME2:` & `.mescene`):** Versioned gzip-compressed portable scenes (`raw4`, `raw8`, `xor4`, `sparse`) with FNV-1a per-chunk integrity checksums, localStorage scene library management, and inclusive XZ region archive exports.
+- **Native Renderer Diagnostics:** Per-lane step, physical occupancy read, cache hit, and empty-region reuse counters for Plane Sweep and packet-attributed probes for Vertical Sweep.
+- **Map Scene Diff & Camera Overlay:** Changed-voxel diff visualization (purple placed, orange removed, cyan replaced), camera marker, and jump-to-camera controls.
+
+---
+
+## Post-V59p (2026-11-30 – 2026-12-01) — Hierarchy profiler, ray plot navigation & sky fog
+
+See [LAB_UPDATE.md](version_history/LAB_UPDATE.md), [HIERARCHY_PROFILER.md](version_history/HIERARCHY_PROFILER.md), [GAMMA_UPDATE.md](version_history/GAMMA_UPDATE.md), [DIAGNOSTIC_UI_POLISH.md](version_history/DIAGNOSTIC_UI_POLISH.md), [RAY_INSPECTOR_UI.md](version_history/RAY_INSPECTOR_UI.md), [RAY_PLOT_ZOOM.md](version_history/RAY_PLOT_ZOOM.md), [RAY_PLOT_PAN.md](version_history/RAY_PLOT_PAN.md), and [FOG_TEXTURE_UPDATE.md](version_history/FOG_TEXTURE_UPDATE.md).
+
+- **Hierarchy-Aware Profiler:** Added `8³ / 4³ / 2³ / 1³` level visit counters, descents, material reads, completed cube exits, empty skip calls, weighted cost estimates, and 32-bin metric histograms.
+- **Diagnostic Gamma & Inspector Polish:** Added gamma transfer controls (`0.2–5.0`, cached 256 KiB Float32 LUT), Auto/fixed cap toggles, min/mean/max summary statistics, and persistent browser preferences (`255` steps / `2048` slots / `31` columns default).
+- **Ray Plot Pan, Zoom & Responsive Sidebar:** Added fixed-size ray canvas with right-drag panning, pointer-centered wheel zoom (`0.25–32 px/voxel`), Autozoom toggle, Camera reset, and responsive ray-details sidebar with Euclidean hit distance.
+- **Flat Texture (`mode 7`) & Quantized Sky Fog:** Switched output `7` to unshaded flat textures and added 8-step quantized RGB565 sky-fog blending (`24` to `80` ray parameter) across HDDA, Vertical Sweep, and Plane Sweep.
+
+---
+
+## V59p (2026-11-29) — Browser limits and ray locking
+
+Includes the redesigned simulator HTML and the independent grid/hierarchy controls. Browser-only limits: 1–255 ray steps, 16–3844 requested pool slots, and 4–31 horizontal chunks per side. Defaults retain the reference 44 steps, 40 slots and 5 columns. Actual allocation is capped by the active window; occupied slots exclude air. Applying a different pool/window saves dirty world data first and reloads around the same global camera position; generation is synchronous and large changes may stall briefly. Limits are session settings (not persisted as preferences); the existing world metadata may restore a previously saved window on reload. Browser arenas are now two 1.4 MB static buffers. Firmware limits and config layout are unchanged. The remaining caps are due to packed 8-bit lane coordinates and ray-step counters.
+
+Click the ray plot to lock a screen ray; click again or use Unlock selected ray to release it. Hover cannot override the lock, but explicitly selecting a new slice/pixel or changing axis clears it. The locked pixel's trace continues updating with gameplay. The renderer selector now controls gameplay even with the HDDA reference plot visible; Vertical Sweep has a different projection.
+
+Validation: default renderer and storage tests, 43,008-ray HDDA regression, mock DOM playground/lock tests, map UI tests and maximum-size pool allocation passed. At 255 steps and 31 columns in the default test scene, all Plane widths differ from HDDA at 18 of 14,336 pixels; this extended-range discrepancy is unresolved. Real browser interaction and timing not verified. Run `node limits_test.js` for the extended-range test.
+
+---
+
+## V59o (2026-11-29) — Live simulator playground
+
+`simulator.html` has one game canvas, with the ray plot alongside it. Click in Play mode to request pointer lock; WASD, Space, Shift and mouse look use `engineStepPhysics`, and left/right click mine/place while locked. Escape releases input without resetting the world or toggling pause. Pause independently freezes physics; ray selection and display controls remain available. Click to select ray slice enters click/drag inspection mode; selecting Play then clicking the canvas resumes mouse look. A chosen screen pixel stays selected as the camera moves. Hide the ray plot to use the selected renderer without tracing; when visible, the live viewport uses HDDA so its trace is accurate. The benchmark buttons pause the playground and keep their separate renderer comparisons. Screen width changes the CSS display size (128–1200 px target, constrained by viewport); engine resolution remains 128×112. Live updates target up to about 30 fps, actual rate depends on host and trace drawing cost. Browser state is in memory until normal world storage operations occur; no new explicit save button. WASM adapter and JS host changed; ESP firmware is unchanged. `node playground_test.js` tests real WASM movement and matching traces, plus simulated DOM controls (not browser pointer lock itself).
+
+---
+
+## V59n (2026-11-29) — HDDA ray slice inspector
+
+In `simulator.html`, the ray inspector has a separate HDDA screen reference. Pick X (screen column) or Y (screen row) then click the screen to choose the slice. Hover a pixel on that slice or a ray segment to highlight the corresponding ray, even when the all-ray overlays are disabled. The plot projects the actual fixed-point ray directions and hierarchy exit/hit distances into the oblique ray plane. Colored polygons outline intersections with visited empty 1/2/4/8-voxel cubes; the dim unit grid is world-aligned (hidden when too dense). Exit dots represent actual hierarchy advances, not all internal voxel-boundary events. A miss terminates at the last recorded traversal distance. The inspector uses HDDA only, independent of the benchmark renderer, and does not trace Plane/Vertical Sweep internals yet. Crosshair is a display overlay. Ray data is cached per selected slice; hover and checkboxes only redraw it.
+
+Map inspector slider restored to 0.25–1.8×; wheel keeps independent zoom up to 100×. The slider saturates at 1.8× until explicitly moved. The C++ trace hooks compile to no-ops on firmware; no device reflash is needed. WASM was rebuilt. Tests: `node ray_test.js`, `node ray_ui_test.js`, `node map_ui_test.js`, `node volume_gl_test.js`, `node test.js`. Canvas UI tests use a mocked DOM, not a real browser.
+
+---
+
+## V59m (2026-11-29) — Inspector wheel controls
 
 Wheel over either 3D renderer zooms by 1.2× per event, bounded to 25–10000% of fit scale. Wheel over the 2D slice changes the selected axis index by one, clamped to its bounds. Show slice & highlight is before fullscreen. Zoom remains centered on the volume; no camera pan added. Browser-only change.
 
-## V59k — Regional zoom and rectangular selection
+---
+
+## V59l (2026-11-29) — Fullscreen and GPU volume preview
+
+Browser-only update; `engine.wasm` and firmware are byte-identical to V59k. Open `map.html` through the usual HTTP server. The inspector is no longer sticky. View fullscreen expands the inspector and its controls (Esc exits). WebGL is the default, with Canvas compatibility fallback. Grids are off by default. Show slice & highlight hides both the 2D slice and its 3D plane; cutaway remains independently available. Right click locks a single chunk, right drag selects up to 16×16. GPU geometry contains only exposed faces and is cached across orbit, zoom, grid and highlight changes; selection/cutaway changes may still require CPU meshing. No external libraries are required.
+
+Validation: `node --check map.js` and `volume_gl.js`; `node map_ui_test.js` (real WASM, simulated DOM); `node volume_gl_test.js` (mock GL API, geometry counts and buffer reuse); `node test.js`; `node map_stats_test.js`. Physical browser WebGL and fullscreen rendering not verified: headless Chromium failed EGL initialization and timed out. No measured GPU FPS improvement claimed.
+
+---
+
+## V59k (2026-11-29) — Regional zoom and rectangular selection
 
 - Right-button drag always selects; left click selects one chunk, left drag follows the selected mode, middle drag pans. Context menu suppressed over map.
 - Rectangular selection clamps to 16×16 chunks from the drag origin; both inspectors cover the entire selection (up to 128×32×128 voxels).
@@ -14,18 +124,22 @@ Wheel over either 3D renderer zooms by 1.2× per event, bounded to 25–10000% o
 - Native firmware and WASM unchanged. Large selections and detailed terrain generation can still be slow; visual browser performance not measured.
 - `node map_ui_test.js` verifies right-drag cap, full-size slices, zoom LOD and no new chunk generation when hovering in atlas mode using real WASM and a simulated DOM.
 
-# Minespclone V59j — Map interaction and raster cache
+---
+
+## V59j (2026-11-29) — Map interaction and raster cache
 
 Browser-only update. Firmware, WASM, generator version 7, storage and codec are unchanged from V59i.
 
 - Preview canvases above all inspector controls; sticky preview area on desktop, normal flow on mobile.
 - Scroll mode: left drag pans. Select mode: left drag selects an inclusive rectangle. Middle drag pans in either mode. Left click selects a single chunk (click the same locked chunk to unlock). Clear selection resets the lock.
 - The entire selected rectangle is outlined. For bounded CPU work, both preview canvases show at most the first 4×4 horizontal chunks (up to 32×32×32 voxels); inspector text explicitly reports truncation. Compression/material statistics are for the anchor chunk, not aggregate selection. The visible map histogram still covers the viewport.
-- Map raster is composed at one pixel per voxel and reused with a single scaled drawImage call per ordinary interaction frame. Panning/zooming temporarily reuses the old raster and may expose blank edges; a settled viewport rebuilds the image and histogram. Newly explored areas and changed display fields can still be expensive. Raw chunk cache increased to 32768, surface cache to 8192 (browser RAM only).
+- Map raster is composed at one pixel per voxel and reused with a single scaled `drawImage` call per ordinary interaction frame. Panning/zooming temporarily reuses the old raster and may expose blank edges; a settled viewport rebuilds the image and histogram. Newly explored areas and changed display fields can still be expensive. Raw chunk cache increased to 32768, surface cache to 8192 (browser RAM only).
 - Hover does not rebuild the raster or histogram; heavy inspector work is keyed by selected chunk/area and layer.
-- Tests: node --check map.js; node map_ui_test.js (mock DOM/canvas with real WASM; interaction and redraw accounting, not visual validation); node test.js (renderer/storage regression). Real browser layout, mouse interaction, and measured frame rate not verified.
+- Tests: `node --check map.js`; `node map_ui_test.js` (mock DOM/canvas with real WASM; interaction and redraw accounting, not visual validation); `node test.js` (renderer/storage regression). Real browser layout, mouse interaction, and measured frame rate not verified.
 
-# Minespclone V59i — Geography and volumetric inspection
+---
+
+## V59i (2026-11-29) — Geography and volumetric inspection
 
 Generator version 7. See the retained V59h notes below for earlier behavior.
 
@@ -33,65 +147,40 @@ Generator version 7. See the retained V59h notes below for earlier behavior.
 - Mixed river availability adds up to 32 signed-noise units using a continentalness-based coastal influence proxy, not physical distance or hydrology. Standalone Riverlands is unchanged.
 - Map modes: underground air at world Y, cavity projection across inclusive Y range, selected noise field at world Y. The local inspector supports X/Y/Z slices of a subchunk or a full 8×32×8 column. Drag the canvas preview to orbit; use zoom, cutaway and Highlight slice. The 3D canvas uses exposed voxel faces, not WebGL.
 - Fields are exported from C++ WASM; 2D fields repeat along Y. Raw suitability/diagnostic fields can be viewed for legacy versions, even when not used by those generators.
-- Tests: native and compact pool, WASM test.js, generation_test.js (9 presets × 1024 subchunks), map_stats_test.js (4096 chunks), cross_version_test.js (9408 exact previous-version subchunks and saved-world frames), refinement_test.js (5417 actual cave voxels and coastal availability checks). Results in refinement_results.json and generation_results.json. JavaScript syntax checked; Chromium timed out; physical firmware compilation not tested. Large underground maps may be slow.
+- Tests: native and compact pool, WASM `test.js`, `generation_test.js` (9 presets × 1024 subchunks), `map_stats_test.js` (4096 chunks), `cross_version_test.js` (9408 exact previous-version subchunks and saved-world frames), `refinement_test.js` (5417 actual cave voxels and coastal availability checks). Results in `refinement_results.json` and `generation_results.json`. JavaScript syntax checked; Chromium timed out; physical firmware compilation not tested. Large underground maps may be slow.
 - The generator, renderer, codec and storage are not decoupled yet; V60 remains the refactoring milestone.
 
-## Previous release notes
+---
 
-# Minespclone V59h — Coastlines and regional rivers
+## V59h (2026-11-29) — Coastlines and regional rivers
 
-Generator version 6. Fixed height 32 blocks, 8×8×8 subchunks. Firmware entry: `main/main.ino`. Browser laboratory uses the prebuilt `engine.wasm` from this archive. Do not mix JS and WASM across versions.
+Generator version 6. Fixed height 32 blocks, 8×8×8 subchunks. Historical firmware entry was `main/main.ino` (relocated to `firmware/minespclone/minespclone.ino` in V61). Do not mix JS and WASM across versions.
 
-## Run
+### Run
 
-`python3 -m http.server 8000` (Windows: `py -m http.server 8000`) in the extracted folder. Open `http://localhost:8000/map.html` or `/simulator.html`. Select the terrain and decimal uint32 seed; randomization chooses the latest generator. Simulator reset replaces the browser laboratory save. Map inspection is procedural, not a view of player edits. The firmware `/admin` accepts a decimal seed for new slots; continuing restores the saved seed/preset/version. LCD new-world menu seed is hexadecimal; adjustment changes it by one and Select randomizes it. Use the admin page for exact arbitrary decimal entry. The pending seed is not an EEPROM preference; it persists in world metadata after creation/save.
+`python3 -m http.server 8000` (Windows: `py -m http.server 8000`) in the extracted folder. Open `http://localhost:8000/web/map.html` or `/web/simulator.html`. Select the terrain and decimal uint32 seed; randomization chooses the latest generator. Simulator reset replaces the browser laboratory save. Map inspection is procedural, not a view of player edits. The firmware `/admin` accepts a decimal seed for new slots; continuing restores the saved seed/preset/version. LCD new-world menu seed is hexadecimal; adjustment changes it by one and Select randomizes it. Use the admin page for exact arbitrary decimal entry. The pending seed is not an EEPROM preference; it persists in world metadata after creation/save.
 
-## Generation and compatibility
+### Generation and compatibility
 
 Stable tagged seed derivation uses an unsigned 32-bit integer avalanche hash. Generator 0 reproduces V59/V59b and ignores the seed (normalized to zero in the laboratory). New world metadata stores generator and seed, and reads legacy 40-byte metadata; region files and 4-bit codec are unchanged. Previous releases cannot necessarily read newer metadata; back up the world and do not downgrade. V58b and earlier world saves remain unsupported. The LCD explicit New World command is destructive to the selected slot. Camera tokens now include seed and generator; old tokens are rejected.
 
-V59d: jittered candidate cells, independent regional density field (64-block lattice), trunks 3–7 blocks, canopy radius 1–3, short connected cardinal branches. Candidate origins within a bounded neighborhood are evaluated in global order, with terrain taking precedence and wood allowed to replace leaves. Terrain height remains at most Y=29; tree tops can reach Y=31. Regional atlas samples fields at coarse resolution; click it to center the detailed map.
+- **V59d:** jittered candidate cells, independent regional density field (64-block lattice), trunks 3–7 blocks, canopy radius 1–3, short connected cardinal branches. Candidate origins within a bounded neighborhood are evaluated in global order, with terrain taking precedence and wood allowed to replace leaves. Terrain height remains at most Y=29; tree tops can reach Y=31. Regional atlas samples fields at coarse resolution; click it to center the detailed map.
+- **V59e:** Desert (ID 5, sand surface and near-surface, no trees or water by default), Snowlands (ID 6, snow surface and ice at water surface, no trees). Snow=12 and Ice=13. New textures add 1,024 bytes of static atlas storage; remaining IDs 14–15 are unused. Temperature, moisture, and ruggedness fields use lattice spacing 512, 384, and 256 blocks respectively.
+- **V59f:** Ocean (ID 7, default ground 5, water 12) varies seabed and islands using continentalness at a 1,024-block lattice. Ocean spawn begins above water if necessary; no boats, fluid simulation, or swimming changes.
+- **V59g:** Mixed (ID 8, default ground 11, sea 8). Continentalness smoothly blends land and ocean floor; ruggedness blends plains, hills and mountains. Existing river contours carve land toward the shared water level. Hot/dry areas become desert; cold areas become snow, with elevation cooling. Water may freeze at its surface. Trees occur only in temperate areas. Climate boundaries are material classifications, not gradual material interpolation. No physical river drainage or fluid flow, and caves do not flood. Forest density is separate from moisture; climate determines tree eligibility. Atlas classification is sampled from the actual terrain height and climate rules, not a saved-world or full-resolution voxel view.
+- **V59h:** river availability uses a separate 512-block lattice field (75% independent noise, 25% moisture), smoothstep remapping, and scales channel width and carving depth in Riverlands and Mixed. Zero availability disables river carving, but natural low terrain may still contain water. Temperate coastal sand is limited to near-water terrain with suitable local slope and a 128-block beach suitability field. The wet-neighbor search reaches 2–8 blocks along cardinal axes, with surface elevations limited to water level +2. Steep eligible shores can become rock; cold surfaces retain snow/ice without sandy subsoil. Desert remains sandy. Trees avoid beaches. These rules apply only to generator 6; legacy worlds retain their exact generation. Atlas adds River availability, Beach suitability and Shore material rule (V59h rule preview, including when inspecting legacy versions). No physical drainage, erosion or fluid simulation. The additional height queries may increase generation time on hardware.
 
-V59e: Desert (ID 5, sand surface and near-surface, no trees or water by default), Snowlands (ID 6, snow surface and ice at water surface, no trees). Snow=12 and Ice=13. New textures add 1,024 bytes of static atlas storage; remaining IDs 14–15 are unused. Temperature, moisture, and ruggedness fields use lattice spacing 512, 384, and 256 blocks respectively.
+### Validation
 
-V59f: Ocean (ID 7, default ground 5, water 12) varies seabed and islands using continentalness at a 1,024-block lattice. Ocean spawn begins above water if necessary; no boats, fluid simulation, or swimming changes.
-
-V59g: Mixed (ID 8, default ground 11, sea 8). Continentalness smoothly blends land and ocean floor; ruggedness blends plains, hills and mountains. Existing river contours carve land toward the shared water level. Hot/dry areas become desert; cold areas become snow, with elevation cooling. Water may freeze at its surface. Trees occur only in temperate areas. Climate boundaries are material classifications, not gradual material interpolation. No physical river drainage or fluid flow, and caves do not flood. Forest density is separate from moisture; climate determines tree eligibility. Atlas classification is sampled from the actual terrain height and climate rules, not a saved-world or full-resolution voxel view.
-
-V59h: river availability uses a separate 512-block lattice field (75% independent noise, 25% moisture), smoothstep remapping, and scales channel width and carving depth in Riverlands and Mixed. Zero availability disables river carving, but natural low terrain may still contain water. Temperate coastal sand is limited to near-water terrain with suitable local slope and a 128-block beach suitability field. The wet-neighbor search reaches 2–8 blocks along cardinal axes, with surface elevations limited to water level +2. Steep eligible shores can become rock; cold surfaces retain snow/ice without sandy subsoil. Desert remains sandy. Trees avoid beaches. These rules apply only to generator 6; legacy worlds retain their exact generation. Atlas adds River availability, Beach suitability and Shore material rule (V59h rule preview, including when inspecting legacy versions). No physical drainage, erosion or fluid simulation. The additional height queries may increase generation time on hardware.
-
-## Validation
-
-`sh build.sh`, `node generation_test.js`, `node terrain_test.js`, `node river_test.js`, `node test.js`, `node map_stats_test.js`. Native: `g++ -std=c++11 -O2 native_test.cpp -o native_test && ./native_test` (also with `-DENGINE_SMALL_POOL`). The new generation test checks 1,024 subchunks per available preset, repeats samples in reverse order, tests seed changes and uint32 max, material rules, exact HDDA/Plane 4/8/16/32 pixels and saved seed/version restoration. `generation_results.json` records measurements for seed 123456789 over X/Z -64..63. Reported low/high are the highest non-air voxel per column including water/trees. Tests do not establish universal geographical proportions.
+`sh build-wasm.sh` (formerly `build.sh`), `node generation_test.js`, `node terrain_test.js`, `node river_test.js`, `node test.js`, `node map_stats_test.js`. Native: `g++ -std=c++11 -O2 native_test.cpp -o native_test && ./native_test` (also with `-DENGINE_SMALL_POOL`). The new generation test checks 1,024 subchunks per available preset, repeats samples in reverse order, tests seed changes and uint32 max, material rules, exact HDDA/Plane 4/8/16/32 pixels and saved seed/version restoration. `generation_results.json` records measurements for seed 123456789 over X/Z -64..63. Reported low/high are the highest non-air voxel per column including water/trees. Tests do not establish universal geographical proportions.
 
 Physical ESP8266/ESP32 compilation and deployment not verified. Interactive Chromium was blocked by the environment; browser JavaScript syntax is checked, not GUI behavior. Terrain is still generated synchronously and unmodified generated chunks are not persisted. The pool can run out and leave nonresident geometry absent; fresh vs reloaded frames can differ if camera height changes the working set. Sparse residency, persistent generated chunks, cooperative loading, visibility priority, and the 3D editor remain future milestones.
 
-Earlier changes: `HISTORY_through_v59b.md`.
+Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.md).
 
 `node preview.js [output-folder]` creates PPM regional atlas and three real terrain patches for seed 123456789. `cross_version_test.js` compares the latest release against extracted sibling V59b–V59g folders; see usage comment.
 
 `node geography_test.js` verifies regional availability extremes, cold shore classification, and actual water voxel reduction in selected Riverlands patches.
+```[cite: 4]
 
-## V59l — Fullscreen and GPU volume preview
-
-Browser-only update; engine.wasm and main/ are byte-identical to V59k. Open map.html through the usual HTTP server. The inspector is no longer sticky. View fullscreen expands the inspector and its controls (Esc exits). WebGL is the default, with Canvas compatibility fallback. Grids are off by default. Show slice & highlight hides both the 2D slice and its 3D plane; cutaway remains independently available. Right click locks a single chunk, right drag selects up to 16×16. GPU geometry contains only exposed faces and is cached across orbit, zoom, grid and highlight changes; selection/cutaway changes may still require CPU meshing. No external libraries are required.
-
-Validation: node --check map.js and volume_gl.js; node map_ui_test.js (real WASM, simulated DOM); node volume_gl_test.js (mock GL API, geometry counts and buffer reuse); node test.js; node map_stats_test.js. Physical browser WebGL and fullscreen rendering not verified: headless Chromium failed EGL initialization and timed out. No measured GPU FPS improvement claimed.
-
-## V59n — HDDA ray slice inspector
-
-In `simulator.html`, the ray inspector has a separate HDDA screen reference. Pick X (screen column) or Y (screen row) then click the screen to choose the slice. Hover a pixel on that slice or a ray segment to highlight the corresponding ray, even when the all-ray overlays are disabled. The plot projects the actual fixed-point ray directions and hierarchy exit/hit distances into the oblique ray plane. Colored polygons outline intersections with visited empty 1/2/4/8-voxel cubes; the dim unit grid is world-aligned (hidden when too dense). Exit dots represent actual hierarchy advances, not all internal voxel-boundary events. A miss terminates at the last recorded traversal distance. The inspector uses HDDA only, independent of the benchmark renderer, and does not trace Plane/Vertical Sweep internals yet. Crosshair is a display overlay. Ray data is cached per selected slice; hover and checkboxes only redraw it.
-
-Map inspector slider restored to 0.25–1.8×; wheel keeps independent zoom up to 100×. The slider saturates at 1.8× until explicitly moved. The C++ trace hooks compile to no-ops on firmware; no device reflash is needed. WASM was rebuilt. Tests: `node ray_test.js`, `node ray_ui_test.js`, `node map_ui_test.js`, `node volume_gl_test.js`, `node test.js`. Canvas UI tests use a mocked DOM, not a real browser.
-
-### V59o — live simulator playground
-
-`simulator.html` has one game canvas, with the ray plot alongside it. Click in Play mode to request pointer lock; WASD, Space, Shift and mouse look use `engineStepPhysics`, and left/right click mine/place while locked. Escape releases input without resetting the world or toggling pause. Pause independently freezes physics; ray selection and display controls remain available. Click to select ray slice enters click/drag inspection mode; selecting Play then clicking the canvas resumes mouse look. A chosen screen pixel stays selected as the camera moves. Hide the ray plot to use the selected renderer without tracing; when visible, the live viewport uses HDDA so its trace is accurate. The benchmark buttons pause the playground and keep their separate renderer comparisons. Screen width changes the CSS display size (128–1200 px target, constrained by viewport); engine resolution remains 128×112. Live updates target up to about 30 fps, actual rate depends on host and trace drawing cost. Browser state is in memory until normal world storage operations occur; no new explicit save button. WASM adapter and JS host changed; ESP firmware is unchanged. `node playground_test.js` tests real WASM movement and matching traces, plus simulated DOM controls (not browser pointer lock itself).
-
-## V59p — Browser limits and ray locking
-
-Includes the redesigned simulator HTML and the independent grid/hierarchy controls. Browser-only limits: 1–255 ray steps, 16–3844 requested pool slots, and 4–31 horizontal chunks per side. Defaults retain the reference 44 steps, 40 slots and 5 columns. Actual allocation is capped by the active window; occupied slots exclude air. Applying a different pool/window saves dirty world data first and reloads around the same global camera position; generation is synchronous and large changes may stall briefly. Limits are session settings (not persisted as preferences); the existing world metadata may restore a previously saved window on reload. Browser arenas are now two 1.4 MB static buffers. Firmware limits and config layout are unchanged. The remaining caps are due to packed 8-bit lane coordinates and ray-step counters.
-
-Click the ray plot to lock a screen ray; click again or use Unlock selected ray to release it. Hover cannot override the lock, but explicitly selecting a new slice/pixel or changing axis clears it. The locked pixel's trace continues updating with gameplay. The renderer selector now controls gameplay even with the HDDA reference plot visible; Vertical Sweep has a different projection.
-
-Validation: default renderer and storage tests, 43,008-ray HDDA regression, mock DOM playground/lock tests, map UI tests and maximum-size pool allocation passed. At 255 steps and 31 columns in the default test scene, all Plane widths differ from HDDA at 18 of 14,336 pixels; this extended-range discrepancy is unresolved. Real browser interaction and timing not verified. Run `node limits_test.js` for the extended-range test.
+<FollowUp label="Ready to generate the ceiling ray-entry fix diff for firmware/minespclone/renderer.h?" query="Yes, generate the complete unified diff patch for firmware/minespclone/renderer.h to fix the deferred ceiling ray-entry bug."/>
