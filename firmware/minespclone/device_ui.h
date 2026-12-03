@@ -128,7 +128,7 @@ static void drawSplashScreen() {
 }
 
 // Shared TFT menu model: four visible rows, four description lines, and a
-// four-row footer with pinned STA/AP status plus a two-row live ANSI log view.
+// adaptive description panel, rolling ANSI console, and bottom-pinned STA/AP HUD.
 struct DeviceMenuItem {
   const char* label;
   const char* value;
@@ -146,6 +146,8 @@ static char menu_last_sta[20] = {};
 static char menu_last_ap[20] = {};
 static unsigned menu_last_free_kb = 0xFFFFFFFFU;
 static unsigned menu_last_ws_clients = 0xFFFFFFFFU;
+static int menu_live_console_top = 60;
+static unsigned menu_live_console_rows = 6;
 
 // Keep network state out of the rolling log. Only mark the menu dirty when a
 // pinned field changes; heap is quantized to KB to avoid noisy redraws.
@@ -306,36 +308,144 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   }
 }
 
-static bool menuSelectedUsesHistoryViewer() {
-  DeviceMenuItem items[8] = {};
-  char values[8][20] = {};
-  int count = 0;
-  menuBuildItems(items, values, count);
-  if (count <= 0 || menu_cursor < 0 || menu_cursor >= count) return false;
-  for (unsigned i = 0; i < 4; ++i) {
-    const char* line = items[(int)menu_cursor].description[i];
-    if (line && line[0]) return false;
-  }
-  return true;
+// Description text accepts ANSI SGR colors just like the rolling console.
+// The cursor is the source of truth for the panel's final height.
+static uint16_t menuDescriptionBasicColor(unsigned index) {
+  static const uint8_t rgb[16][3] = {
+    {0,0,0}, {170,0,0}, {0,170,0}, {170,85,0},
+    {0,0,170}, {170,0,170}, {0,170,170}, {170,170,170},
+    {85,85,85}, {255,85,85}, {85,255,85}, {255,255,85},
+    {85,85,255}, {255,85,255}, {85,255,255}, {255,255,255}
+  };
+  if (index > 15) index = 7;
+  return rgb565(rgb[index][0], rgb[index][1], rgb[index][2]);
 }
 
-static void menuRenderHistoryPanel() {
-  const uint16_t bg = rgb565(17, 24, 39);
-  lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
-  lcd.fillRect(0, 60, SCREEN_W, 32, bg);
-  lcd.fillRect(0, 60, 2, 32, TFT_CYAN);
-  const unsigned maxOffset = menu_console.maxHistoryOffset();
-  if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
-  menuFontBeginTft(bg, 4, SCREEN_W - 4);
-  for (unsigned row = 0; row < MenuConsole::HISTORY_ROWS; ++row) {
-    int x = 4;
-    const int y = 61 + (int)row * 8;
-    for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-      const char ch = menu_console.historyChar(row, col, menu_history_scroll);
-      const uint16_t color = menu_console.historyColor(row, col, menu_history_scroll);
-      const int advance = menuFontCharTftRaw(ch, x, y, color);
-      if (advance > 0) x += advance;
-      if (x >= SCREEN_W - 4) break;
+static uint16_t menuDescriptionIndexedColor(unsigned index) {
+  if (index < 16) return menuDescriptionBasicColor(index);
+  if (index >= 232) {
+    const unsigned v = 8U + (index - 232U) * 10U;
+    return rgb565(v, v, v);
+  }
+  index -= 16;
+  const unsigned r = index / 36U, g = (index / 6U) % 6U, b = index % 6U;
+  static const uint8_t levels[6] = {0, 95, 135, 175, 215, 255};
+  return rgb565(levels[r], levels[g], levels[b]);
+}
+
+static void menuDescriptionApplySgr(const unsigned* params, unsigned count,
+                                    uint16_t& color, bool& bold) {
+  for (unsigned i = 0; i < count; ++i) {
+    const unsigned code = params[i];
+    if (code == 0) { color = TFT_LIGHTGREY; bold = false; }
+    else if (code == 1) bold = true;
+    else if (code == 22) bold = false;
+    else if (code == 39) color = TFT_LIGHTGREY;
+    else if (code >= 30 && code <= 37)
+      color = menuDescriptionBasicColor(code - 30U + (bold ? 8U : 0U));
+    else if (code >= 90 && code <= 97)
+      color = menuDescriptionBasicColor(code - 90U + 8U);
+    else if (code == 38 && i + 2 < count && params[i+1] == 5) {
+      color = menuDescriptionIndexedColor(params[i+2]); i += 2;
+    } else if (code == 38 && i + 4 < count && params[i+1] == 2) {
+      color = rgb565(params[i+2], params[i+3], params[i+4]); i += 4;
+    }
+  }
+}
+
+// Render all four description slots. Each non-empty slot starts a new visual
+// line; long text wraps at the right edge. ANSI bytes never advance the cursor.
+static bool menuRenderDescription(const DeviceMenuItem& item, int& finalY) {
+  const uint16_t panelBg = rgb565(17, 24, 39);
+  int x = 4;
+  int y = 61;
+  bool drewVisible = false;
+  menuFontBeginTft(panelBg, 4, SCREEN_W - 4);
+  for (unsigned line = 0; line < 4; ++line) {
+    const char* text = item.description[line];
+    if (!text || !text[0]) continue;
+    if (drewVisible) { x = 4; y += 8; }
+    uint16_t color = drewVisible ? TFT_LIGHTGREY : TFT_CYAN;
+    bool bold = false;
+    while (*text) {
+      if ((uint8_t)text[0] == 0x1B && text[1] == '[') {
+        text += 2;
+        unsigned params[8] = {}, count = 0, value = 0;
+        bool haveValue = false;
+        while (*text) {
+          const char c = *text++;
+          if (c >= '0' && c <= '9') {
+            value = value * 10U + (unsigned)(c - '0');
+            if (value > 255U) value = 255U;
+            haveValue = true;
+          } else if (c == ';' || c == 'm') {
+            if (count < 8) params[count++] = haveValue ? value : 0U;
+            value = 0; haveValue = false;
+            if (c == 'm') break;
+          } else {
+            while (*text && (*text < '@' || *text > '~')) ++text;
+            if (*text) ++text;
+            break;
+          }
+        }
+        menuDescriptionApplySgr(params, count, color, bold);
+        continue;
+      }
+      const char ch = *text++;
+      if (ch == '\r') { x = 4; continue; }
+      if (ch == '\n') { x = 4; y += 8; continue; }
+      if ((uint8_t)ch < 32 || (uint8_t)ch > 126) continue;
+      char glyph[2] = {ch, 0};
+      const int advance = font_width(glyph);
+      if (advance <= 0) continue;
+      if (x + advance > SCREEN_W - 4) { x = 4; y += 8; }
+      menuFontCharTftRaw(ch, x, y, color);
+      x += advance;
+      drewVisible = true;
+    }
+  }
+  menuFontEndTft();
+  finalY = drewVisible ? y + 8 : 60;
+  return drewVisible;
+}
+
+static void menuRenderConsole(bool drawStatus, bool drawLog,
+                              int consoleTop, unsigned visibleRows) {
+  char staLine[40];
+  char apLine[56];
+  const bool staConnected = ws_ctrl.sta_ip_str[0] &&
+      strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
+  snprintf(staLine, sizeof(staLine), "STA %s",
+           staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
+  snprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK",
+           ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
+           (unsigned)(ESP.getFreeHeap() / 1024U));
+
+  menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
+  if (drawStatus) {
+    const int hudTop = SCREEN_H - 16;
+    lcd.fillRect(0, hudTop, SCREEN_W, 16, TFT_BLACK);
+    menuFontTextTftRaw(staLine, 4, hudTop, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
+    menuFontTextTftRaw(apLine, 4, hudTop + 8, rgb565(80, 205, 255));
+  }
+  if (drawLog) {
+    const int hudTop = SCREEN_H - 16;
+    const int logBottom = hudTop;
+    if (consoleTop < 60) consoleTop = 60;
+    if (consoleTop > logBottom) consoleTop = logBottom;
+    lcd.fillRect(0, consoleTop, SCREEN_W, logBottom - consoleTop, TFT_BLACK);
+    const unsigned maxRows = (unsigned)(logBottom - consoleTop) / 8U;
+    if (visibleRows > maxRows) visibleRows = maxRows;
+    for (unsigned row = 0; row < visibleRows; ++row) {
+      int x = 4;
+      const int y = logBottom - (int)visibleRows * 8 + (int)row * 8;
+      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
+        const char ch = menu_console.windowChar(row, col, 0, visibleRows);
+        const uint16_t color = menu_console.windowColor(row, col, 0, visibleRows);
+        const int advance = menuFontCharTftRaw(ch, x, y, color);
+        if (advance > 0) x += advance;
+        if (x >= SCREEN_W - 4) break;
+      }
     }
   }
   menuFontEndTft();
@@ -381,49 +491,13 @@ static void menuLogSelectionHint() {
   }
 }
 
-static void menuRenderConsole(bool drawStatus = true, bool drawLog = true) {
-  char staLine[40];
-  char apLine[56];
-  const bool staConnected = ws_ctrl.sta_ip_str[0] &&
-      strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
-  snprintf(staLine, sizeof(staLine), "STA %s",
-           staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
-  snprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK",
-           ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
-           (unsigned)(ESP.getFreeHeap() / 1024U));
-
-  menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
-  if (drawStatus) {
-    lcd.fillRect(0, 94, SCREEN_W, 16, TFT_BLACK);
-    menuFontTextTftRaw(staLine, 4, 95, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
-    menuFontTextTftRaw(apLine, 4, 103, rgb565(80, 205, 255));
-  }
-  if (drawLog) {
-    lcd.fillRect(0, 110, SCREEN_W, 18, TFT_BLACK);
-    // Exactly two rolling diagnostic rows; the network rows above stay pinned.
-    for (unsigned row = 0; row < MenuConsole::LIVE_ROWS; ++row) {
-      int x = 4;
-      const int y = 112 + (int)row * 8;
-      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-        const char ch = menu_console.displayChar(row, col);
-        const uint16_t color = menu_console.displayColor(row, col);
-        const int advance = menuFontCharTftRaw(ch, x, y, color);
-        if (advance <= 0) continue;
-        x += advance;
-        if (x >= SCREEN_W - 4) break;
-      }
-    }
-  }
-  menuFontEndTft();
-}
-
 static void renderMenuScreenTft() {
   if (!menu_dirty && menu_show_log && (menu_status_dirty || menu_console_dirty))
     menu_dirty = true;
   if (!menu_dirty) {
     if (menu_status_dirty || menu_console_dirty) {
-      menuRenderConsole(menu_status_dirty, menu_console_dirty);
-      if (menu_console_dirty && menuSelectedUsesHistoryViewer()) menuRenderHistoryPanel();
+      menuRenderConsole(menu_status_dirty, menu_console_dirty,
+                        menu_live_console_top, menu_live_console_rows);
       menu_status_dirty = false;
       menu_console_dirty = false;
     }
@@ -451,7 +525,6 @@ static void renderMenuScreenTft() {
   menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30);
   char pageText[12];
   if (menu_show_log) snprintf(pageText, sizeof(pageText), "LOG-%u", menu_history_scroll);
-  else if (menuSelectedUsesHistoryViewer()) snprintf(pageText, sizeof(pageText), "LOG-%u", menu_history_scroll);
   else snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
   const int pageWidth = menuFontWidth(pageText);
   menuFontDrawTft(pageText, SCREEN_W - pageWidth - 4, 4, TFT_LIGHTGREY,
@@ -525,26 +598,30 @@ static void renderMenuScreenTft() {
     lcd.fillRect(SCREEN_W - 2, thumbY, 2, thumbH, TFT_CYAN);
   }
 
-  // The description panel becomes a four-line history page for entries that
-  // deliberately have no description. The pinned status footer remains fixed.
-  if (menuSelectedUsesHistoryViewer()) {
-    menuRenderHistoryPanel();
+  // Paint a temporary description canvas, then use the renderer's final
+  // cursor position as the panel boundary. Empty descriptions create no panel.
+  const uint16_t panelBg = rgb565(17, 24, 39);
+  lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
+  lcd.fillRect(0, 60, SCREEN_W, SCREEN_H - 76, panelBg);
+  int descriptionBottom = 60;
+  const bool hasDescription = menuRenderDescription(items[(int)menu_cursor], descriptionBottom);
+  if (hasDescription) {
+    if (descriptionBottom > SCREEN_H - 16) descriptionBottom = SCREEN_H - 16;
+    lcd.fillRect(0, 60, 2, descriptionBottom - 60, TFT_CYAN);
+    lcd.drawFastHLine(0, descriptionBottom, SCREEN_W, TFT_DARKGREY);
+    menu_live_console_top = descriptionBottom + 1;
   } else {
-    lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
-    lcd.fillRect(0, 60, SCREEN_W, 32, rgb565(17, 24, 39));
-    lcd.fillRect(0, 60, 2, 32, TFT_CYAN);
-    for (int line = 0; line < 4; ++line) {
-      const char* text = items[(int)menu_cursor].description[line];
-      menuFontDrawTft(text ? text : "", 4, 61 + line * 8,
-                      line == 0 ? TFT_CYAN : TFT_LIGHTGREY,
-                      rgb565(17, 24, 39), 4, SCREEN_W - 4);
-    }
+    menu_live_console_top = 60;
   }
 
-  // Two pinned network rows and the newest two rows of the retained ANSI history.
-  lcd.drawFastHLine(0, 93, SCREEN_W, TFT_DARKGREY);
-  lcd.fillRect(0, 94, SCREEN_W, SCREEN_H - 94, TFT_BLACK);
-  menuRenderConsole(true, true);
+  // The rolling console consumes all remaining space above the fixed bottom HUD.
+  const int hudTop = SCREEN_H - 16;
+  if (menu_live_console_top < 60) menu_live_console_top = 60;
+  if (menu_live_console_top > hudTop) menu_live_console_top = hudTop;
+  menu_live_console_rows = (unsigned)(hudTop - menu_live_console_top) / 8U;
+  lcd.fillRect(0, menu_live_console_top, SCREEN_W,
+               hudTop - menu_live_console_top, TFT_BLACK);
+  menuRenderConsole(true, true, menu_live_console_top, menu_live_console_rows);
   menu_status_dirty = false;
   menu_console_dirty = false;
 }
@@ -772,17 +849,6 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (nav_dir > 0 && menu_history_scroll > 0) {
       --menu_history_scroll; menu_dirty = true; menu_sync_req = true;
     }
-    return;
-  }
-
-  // On entries without a description, horizontal input browses retained log
-  // history instead of changing a setting. Left = older, right = newer.
-  if (adj_dir != 0 && nav_dir == 0 && !select_pressed && menuSelectedUsesHistoryViewer()) {
-    const unsigned maxOffset = menu_console.maxHistoryOffset();
-    if (adj_dir < 0 && menu_history_scroll < maxOffset) ++menu_history_scroll;
-    else if (adj_dir > 0 && menu_history_scroll > 0) --menu_history_scroll;
-    menu_dirty = true;
-    menu_sync_req = true;
     return;
   }
 

@@ -1,3 +1,11 @@
+## V61p.6 (2026-12-04) — Cursor-sized description panel and adaptive live console
+See [V61P6_ADAPTIVE_TFT_MENU.md](version_history/V61P6_ADAPTIVE_TFT_MENU.md)
+- Description text now supports ANSI SGR foreground colors (16-color, 256-color, and true color); ANSI control bytes do not affect cursor position.
+- The optional description panel is hidden when no visible text is drawn. Its height follows the final text-rendering cursor position, including line breaks and wrapping, rather than reserving four fixed rows.
+- The rolling diagnostic console uses the remaining space above the HUD and shows as many retained lines as fit, with the newest line at the bottom.
+- Move the pinned STA/AP status rows to the absolute bottom of the 128×128 TFT. Preserve the full-screen Show Log view and the SSD1306 128×64 layout.
+- All eight native C++ test programs and the WebAssembly build pass. ESP8266 target compilation and physical display validation remain pending.
+
 ## V61p.5 follow-up (2026-12-03) — Stateless save-progress map rendering
 See [V61P5_SAVE_MAP_STATELESS.md](version_history/V61P5_SAVE_MAP_STATELESS.md)
 - Remove the 3,456-byte packed `save_progress_map` and the 3,456-byte `save_ui_previous_map`; the save UI no longer keeps current/previous map framebuffers in static RAM.

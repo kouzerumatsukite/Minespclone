@@ -1,6 +1,6 @@
 #pragma once
-// Portable eight-line rolling ANSI diagnostic history. The TFT footer shows the newest
-// two rows; description-free menu entries expose four-row pages. Pinned status is separate.
+// Portable rolling ANSI diagnostic history. The TFT console window adapts to the
+// space above its bottom-pinned status HUD; the full-screen viewer can scroll history.
 #include <stdint.h>
 #include <string.h>
 
