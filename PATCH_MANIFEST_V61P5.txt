@@ -1,0 +1,17 @@
+V61p.5 — Directional menu and incremental diagnostics
+Base: V61p.4
+
+Replace:
+  firmware/minespclone/device_app.h
+  firmware/minespclone/device_oled_menu.h
+  firmware/minespclone/device_ui.h
+  firmware/minespclone/storage.h
+  firmware/minespclone/world.h
+  tests/cpp/oled_menu_test.cpp
+  docs/CHANGELOG.md
+
+Add:
+  docs/version_history/V61P5_MENU_DIAGNOSTICS.md
+  tests/results/V61P5_MENU_DIAGNOSTICS_TEST_RESULTS.txt
+  PATCH_INSTRUCTIONS_V61P5.md
+  PATCH_MANIFEST_V61P5.txt

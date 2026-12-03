@@ -47,6 +47,13 @@ int main() {
   assert(canvas.pixel(0, 28));
   assert(!canvas.pixel(0, 17));
 
+  // Moving upward biases the selected item to the first visible row.
+  top = renderOledMenu(canvas, "RENDER SETTINGS", items, 4, 2,
+                       "RAY STEPS 32", "LOWER = FASTER", -1);
+  assert(top == 2);
+  assert(canvas.pixel(0, 17));
+  assert(!canvas.pixel(0, 28));
+
   const OledMenuItem one[] = {{"BACK", nullptr}};
   top = renderOledMenu(canvas, "WI-FI", one, 1, 0, "AP 192.168.4.1", "STA NOT CONNECTED");
   assert(top == 0);

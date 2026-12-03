@@ -151,6 +151,9 @@ struct DeviceMenuItem {
 };
 
 static MenuConsole menu_console;
+static bool menu_console_dirty = true;
+static bool menu_status_dirty = true;
+static int8_t menu_scroll_direction = 1;
 static bool menu_status_snapshot_valid = false;
 static char menu_last_sta[20] = {};
 static char menu_last_ap[20] = {};
@@ -172,6 +175,10 @@ static bool menuStatusSync() {
   menu_last_free_kb = free_kb;
   menu_last_ws_clients = clients;
   menu_status_snapshot_valid = true;
+  menu_status_dirty = true;
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
+  menu_dirty = true;
+#endif
   return true;
 }
 
@@ -221,7 +228,10 @@ static void platformLogImpl(const char* format, ...) {
   menu_console.print(color);
   menu_console.print(message);
   menu_console.print("\x1b[0m");
+  menu_console_dirty = true;
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
   menu_dirty = true;
+#endif
 }
 
 static void menuSetItem(DeviceMenuItem& item, const char* label, const char* value,
@@ -306,8 +316,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   }
 }
 
-static void menuRenderConsole() {
-  const uint16_t bg = TFT_BLACK;
+static void menuRenderConsole(bool drawStatus = true, bool drawLog = true) {
   char staLine[40];
   char apLine[56];
   const bool staConnected = ws_ctrl.sta_ip_str[0] &&
@@ -318,28 +327,40 @@ static void menuRenderConsole() {
            ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
            (unsigned)(ESP.getFreeHeap() / 1024U));
 
-  menuFontBeginTft(bg, 4, SCREEN_W - 1);
-  menuFontTextTftRaw(staLine, 4, 96, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
-  menuFontTextTftRaw(apLine, 4, 104, rgb565(80, 205, 255));
-
-  // Two pinned network rows + two rolling diagnostic rows = four rows total.
-  for (unsigned row = 0; row < MenuConsole::ROWS; ++row) {
-    int x = 4;
-    const int y = 112 + (int)row * 8;
-    for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-      const char ch = menu_console.displayChar(row, col);
-      const uint16_t color = menu_console.displayColor(row, col);
-      const int advance = menuFontCharTftRaw(ch, x, y, color);
-      if (advance <= 0) continue;
-      x += advance;
-      if (x >= SCREEN_W - 4) break;
+  menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
+  if (drawStatus) {
+    lcd.fillRect(0, 94, SCREEN_W, 16, TFT_BLACK);
+    menuFontTextTftRaw(staLine, 4, 96, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
+    menuFontTextTftRaw(apLine, 4, 104, rgb565(80, 205, 255));
+  }
+  if (drawLog) {
+    lcd.fillRect(0, 110, SCREEN_W, 18, TFT_BLACK);
+    // Exactly two rolling diagnostic rows; the network rows above stay pinned.
+    for (unsigned row = 0; row < MenuConsole::ROWS; ++row) {
+      int x = 4;
+      const int y = 112 + (int)row * 8;
+      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
+        const char ch = menu_console.displayChar(row, col);
+        const uint16_t color = menu_console.displayColor(row, col);
+        const int advance = menuFontCharTftRaw(ch, x, y, color);
+        if (advance <= 0) continue;
+        x += advance;
+        if (x >= SCREEN_W - 4) break;
+      }
     }
   }
   menuFontEndTft();
 }
 
 static void renderMenuScreenTft() {
-  if (!menu_dirty) return;
+  if (!menu_dirty) {
+    if (menu_status_dirty || menu_console_dirty) {
+      menuRenderConsole(menu_status_dirty, menu_console_dirty);
+      menu_status_dirty = false;
+      menu_console_dirty = false;
+    }
+    return;
+  }
   menu_dirty = false;
 
   DeviceMenuItem items[8] = {};
@@ -367,7 +388,9 @@ static void renderMenuScreenTft() {
                   headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
 
   const int visible = 4;
-  int top = menu_cursor >= visible ? menu_cursor - visible + 1 : 0;
+  const int focusRow = menu_scroll_direction > 0 ? 2 : 1;
+  int top = menu_cursor - focusRow;
+  if (top < 0) top = 0;
   const int maxTop = count > visible ? count - visible : 0;
   if (top > maxTop) top = maxTop;
   for (int row = 0; row < visible; ++row) {
@@ -411,7 +434,9 @@ static void renderMenuScreenTft() {
   // Two pinned network rows and two rolling ANSI diagnostic rows.
   lcd.drawFastHLine(0, 93, SCREEN_W, TFT_DARKGREY);
   lcd.fillRect(0, 94, SCREEN_W, SCREEN_H - 94, TFT_BLACK);
-  menuRenderConsole();
+  menuRenderConsole(true, true);
+  menu_status_dirty = false;
+  menu_console_dirty = false;
 }
 
 
@@ -545,7 +570,7 @@ static void renderOledMenuScreen() {
     snprintf(info2, sizeof(info2), "STA %s", ws_ctrl.sta_ip_str);
   }
 
-  renderOledMenu(oled_menu_canvas, title, items, count, menu_cursor, info1, info2);
+  renderOledMenu(oled_menu_canvas, title, items, count, menu_cursor, info1, info2, menu_scroll_direction);
 
 #if MINESPCLONE_SSD1306_MENU
   // The canvas points directly at the LovyanGFX SSD1306 panel framebuffer.
@@ -569,7 +594,14 @@ static void renderOledMenuScreen() {
 }
 
 static void renderMenuScreen() {
+#if !MINESPCLONE_SSD1306_MENU && !MINESPCLONE_OLED_MENU_PREVIEW
+  if (!menu_dirty) {
+    if (menu_status_dirty || menu_console_dirty) renderMenuScreenTft();
+    return;
+  }
+#else
   if (!menu_dirty) return;
+#endif
 #if MINESPCLONE_SSD1306_MENU
   if (oled_ready) {
     menu_dirty = false;
@@ -615,6 +647,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   const int max_items = menuItemCountForState();
 
   if (nav_dir != 0) {
+    menu_scroll_direction = (int8_t)(nav_dir > 0 ? 1 : -1);
     menu_cursor = (menu_cursor + nav_dir + max_items) % max_items;
     menu_dirty = true;
     menu_sync_req = true;
@@ -703,8 +736,23 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       int next_slots = (int)cfg.max_pool_slots + delta * 4;
       if (!cfg.max_pool_slots) next_slots = delta>0 ? 24 : MAX_MANUAL_POOL;
       else if (next_slots < 24 || next_slots > MAX_MANUAL_POOL) next_slots = 0;
+      const uint8_t previous_slots = cfg.max_pool_slots;
       cfg.max_pool_slots = (uint8_t)next_slots;
-      saveConfig(); menu_dirty = true; menu_sync_req = true;
+      saveConfig();
+      const unsigned slot_bytes = (unsigned)sizeof(SubChunk);
+      const unsigned requested_bytes = cfg.max_pool_slots ? (unsigned)cfg.max_pool_slots * slot_bytes : 0U;
+      if (previous_slots != cfg.max_pool_slots) {
+        if (cfg.max_pool_slots)
+          platformLog("[CONFIG] Slab Pool: %s -> %u slots\n", previous_slots ? "Manual" : "Auto", (unsigned)cfg.max_pool_slots);
+        else
+          platformLog("[CONFIG] Slab Pool: Manual -> Auto\n");
+        if (cfg.max_pool_slots)
+          platformLog("[MEM] Pool cap estimate: %u B (%u KB); applies on next world init\n", requested_bytes, (requested_bytes + 1023U) / 1024U);
+        else
+          platformLog("[MEM] Pool cap: automatic; sized from available heap on next world init\n");
+        platformLog("[MEM] Free heap now: %u B\n", (unsigned)platformFreeHeap());
+      }
+      menu_dirty = true; menu_sync_req = true;
     } else if(menu_cursor==1){
       int n=(int)regionstore::configuredCache()+delta;if(n<0)n=16;if(n>16)n=0;
       if(regionstore::resizeCache(n))saveConfig();menu_dirty=true;menu_sync_req=true;

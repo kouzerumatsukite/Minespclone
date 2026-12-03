@@ -1,3 +1,11 @@
+## V61p.5 (2026-12-03) — Directional menu and incremental diagnostics
+
+- Directional viewport focus: TFT selection rests on visible row 3 while moving down and row 2 while moving up; OLED selection rests on row 2 while moving down and row 1 while moving up. Viewports clamp naturally at menu boundaries; OLED geometry is unchanged.
+- TFT pinned network status and the two-line rolling console now refresh independently without clearing the menu body. Menu selection/configuration changes still redraw the menu screen.
+- Slab Pool changes report old/new mode, requested slot-cap memory estimate, and current free heap. The message states that the setting applies on next world initialization; actual pool allocation logs report total allocated bytes and heap.
+- Metadata writes yield after closing the temporary write, after closing the verification read, and after the rename/rollback transaction completes. No yield is inserted between the critical rename operations.
+- Validation: all native C++ tests pass, including directional OLED menu tests. ESP8266 target compilation and hardware validation remain pending.
+
 # Changelog
 
 ## V61p.4 (2026-12-03 22:10:00 WITA (UTC+08:00)) — Byte-wise flash font-offset reads

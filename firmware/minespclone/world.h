@@ -409,8 +409,11 @@ static bool resetPoolAndGrid() {
     platformLog("[Pool] Allocation failed: active capacity %d\n", active_pool_slots);
     return false;
   }
-  platformLog("[Pool] %d/%d slots, %u bytes/slot, heap %u B\n",
-              active_pool_slots, allocated_pool_capacity, (unsigned)sizeof(SubChunk), platformFreeHeap());
+  platformLog("[Pool] %d/%d slots; %u B/slot; %u B allocated (%u KB); heap %u B\n",
+              active_pool_slots, allocated_pool_capacity, (unsigned)sizeof(SubChunk),
+              (unsigned)(allocated_pool_capacity * sizeof(SubChunk)),
+              (unsigned)((allocated_pool_capacity * sizeof(SubChunk) + 1023U) / 1024U),
+              platformFreeHeap());
 
   active_cols_xz    = cfg.cols_xz;
   active_sub_y      = cfg.world_h >> 3;

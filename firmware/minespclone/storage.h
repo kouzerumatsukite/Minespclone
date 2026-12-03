@@ -159,10 +159,12 @@ static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
   bool ok=f.write((const uint8_t*)&meta,sizeof(meta))==sizeof(meta);
   ok=platformFinishWrite(f)&&ok;
   if(!ok){platformRemove(tmp);return false;}
+  platformYield(); // Let networking/input run after the temporary file is closed.
   // Verify the complete temporary image before touching the committed file.
   PlatformFile check=platformOpen(tmp,"r");SavedWorldMeta verify={};
   bool valid=check&&check.size()==sizeof(verify)&&check.read((uint8_t*)&verify,sizeof(verify))==sizeof(verify);
   if(check)check.close();
+  platformYield(); // Verification handle is closed; the committed file is untouched.
   bool same=valid;
   const uint8_t* a=(const uint8_t*)&verify;const uint8_t* b=(const uint8_t*)&meta;
   for(size_t i=0;same&&i<sizeof(meta);++i)if(a[i]!=b[i])same=false;
@@ -174,6 +176,7 @@ static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
     return false;
   }
   if(platformExists(bak))platformRemove(bak);
+  platformYield(); // Atomic rename/rollback decision is complete.
   return true;
 }
 

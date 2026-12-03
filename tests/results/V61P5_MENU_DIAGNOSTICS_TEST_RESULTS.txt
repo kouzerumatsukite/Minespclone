@@ -1,0 +1,21 @@
+V61p.5 host validation — 2026-12-03
+
+Command:
+  for each tests/cpp/*_test.cpp:
+    g++ -std=c++11 -O2 <test.cpp> -o <test> && <test>
+
+Results:
+  codec_test.cpp          PASS — 20,000 codec round trips and truncation checks
+  font_adapter_test.cpp   PASS — byte-wise flash offsets, variable-width glyphs,
+                           RGB565 output, clipping, writePixel transaction path
+  menu_console_test.cpp   PASS — two rolling rows, 24 columns, ANSI colors
+  native_test.cpp         PASS — engine, pool, region storage, save/quit,
+                           compaction, cache, allocation rollback and parity checks
+  noise_test.cpp          PASS — standalone noise checks
+  oled_menu_test.cpp      PASS — 128x64 layout and directional scrolling
+  oled_transport_test.cpp PASS — direct 1-bit panel buffer binding
+  save_map_test.cpp       PASS
+
+Not tested:
+  ESP8266 target compilation, TFT/OLED physical hardware, real LittleFS timing,
+  Wi-Fi reconnect behavior on-device, and visual partial-refresh artifacts.

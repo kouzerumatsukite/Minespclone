@@ -149,7 +149,7 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
                                  const char* title,
                                  const OledMenuItem* items, int itemCount,
                                  int cursor,
-                                 const char* info1, const char* info2) {
+                                 const char* info1, const char* info2, int scrollDirection = 1) {
   canvas.clear();
   if (!canvas.pixels) return 0;
   if (itemCount < 0) itemCount = 0;
@@ -164,7 +164,9 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
 
   int top = 0;
   if (itemCount > 2) {
-    top = cursor > 0 ? cursor - 1 : 0;
+    const int focusRow = scrollDirection >= 0 ? 1 : 0;
+    top = cursor - focusRow;
+    if (top < 0) top = 0;
     if (top > itemCount - 2) top = itemCount - 2;
   }
 

@@ -180,7 +180,7 @@ static void appLoop() {
     releasePlaneLanes();
     frame_clock_valid = false;
     smooth_frame_us = 0.0f;
-    if (menuStatusSync()) menu_dirty = true;
+    menuStatusSync();
     updateMenuInput();
     renderMenuScreen();
     yield();
