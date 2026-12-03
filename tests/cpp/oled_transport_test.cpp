@@ -15,12 +15,13 @@ int main() {
     {"RENDER SETTINGS", nullptr},
     {"WI-FI SETTINGS", nullptr}
   };
-  renderOledMenu(canvas, "MINESPCLONE", items, 4, 1,
-                 "STA OFFLINE", "AP 192.168.4.1");
+  renderOledMenu(canvas, "MINESPCLONE", "2/4", items, 4, 1,
+                 "Description line one", "Description line two",
+                 "STA OFFLINE", "AP 192.168.4.1 WS:0 FREE:40K");
 
   assert(canvas.pixels == panelFramebuffer);
   assert(memcmp(panelFramebuffer, canvas.pixels, OLED_MENU_FB_SIZE) == 0);
-  assert((panelFramebuffer[1 * OLED_MENU_W] & 0x80U) != 0); // HUD separator row, page-major bit 7.
+  assert((panelFramebuffer[1 * OLED_MENU_W] & 0x02U) != 0); // Header separator at row 9.
   bool titlePixels = false;
   for (unsigned i = 0; i < OLED_MENU_W; ++i) titlePixels |= panelFramebuffer[i] != 0;
   assert(titlePixels); // Variable-width title glyphs are written into page 0.
@@ -36,7 +37,8 @@ int main() {
 
   OledMenuCanvas unavailable;
   assert(!unavailable.pixels);
-  assert(renderOledMenu(unavailable, "NO BUFFER", items, 4, 0, "", "") == 0);
+  assert(renderOledMenu(unavailable, "NO BUFFER", "1/4", items, 4, 0,
+                        "", "", "STA OFFLINE", "AP 192.168.4.1 WS:0 FREE:40K") == 0);
   puts("OLED panel-buffer tests: PASS (LovyanGFX direct 1-bit buffer binding, no copy)");
   return 0;
 }

@@ -141,45 +141,43 @@ static void oledMenuFontPixel(int x, int y, int, int alpha) {
     oledMenuFontCanvas->setPixel(x, y, oledMenuFontOn);
 }
 
-// Renders the fixed OLED menu contract:
-// rows 0-14 title HUD, row 15 separator, two menu rows, separator,
-// then two contextual information rows.
-// Returns the first visible item index (useful for scrollbar/host tests).
+// Compact 128x64 layout: shared page title, two menu rows, two description
+// rows, and the same two-line network HUD used by the LCD.
 static inline int renderOledMenu(OledMenuCanvas& canvas,
-                                 const char* title,
+                                 const char* title, const char* pageText,
                                  const OledMenuItem* items, int itemCount,
                                  int cursor,
-                                 const char* info1, const char* info2, int scrollDirection = 1) {
+                                 const char* description1, const char* description2,
+                                 const char* hud1, const char* hud2,
+                                 int scrollDirection = 1,
+                                 bool showDescription = true,
+                                 bool showHud = true) {
   canvas.clear();
   if (!canvas.pixels) return 0;
   if (itemCount < 0) itemCount = 0;
   if (itemCount > 8) itemCount = 8;
   if (cursor < 0) cursor = 0;
   if (itemCount && cursor >= itemCount) cursor = itemCount - 1;
-
-  // The physical OLED's yellow band occupies rows 0-15; only its title and divider light here.
-  const int titleWidth = OledMenuCanvas::textWidth(title, 20);
-  canvas.drawText((OLED_MENU_W - titleWidth) / 2, 4, title, true, 20);
-  canvas.hline(0, 15, OLED_MENU_W, true);
-
+  canvas.drawTextClipped(2, 1, title, true, 94);
+  if (pageText && pageText[0]) {
+    const int pageWidth = OledMenuCanvas::textWidth(pageText, 8);
+    canvas.drawText(OLED_MENU_W - pageWidth - 2, 1, pageText, true, 8);
+  }
+  canvas.hline(0, 9, OLED_MENU_W, true);
   int top = 0;
   if (itemCount > 2) {
-    const int focusRow = scrollDirection >= 0 ? 1 : 0;
-    top = cursor - focusRow;
+    top = cursor - (scrollDirection >= 0 ? 1 : 0);
     if (top < 0) top = 0;
     if (top > itemCount - 2) top = itemCount - 2;
   }
-
   for (int row = 0; row < 2; ++row) {
     const int index = top + row;
     if (index >= itemCount) continue;
-    const int y = row == 0 ? 18 : 29;
+    const int y = row == 0 ? 12 : 22;
     const bool selected = index == cursor;
-    if (selected) canvas.fillRect(0, y - 1, OLED_MENU_W, 10, true);
-
-    const bool textOn = !selected; // selected row is black text on a lit blue-band background
+    if (selected) canvas.fillRect(0, y - 1, OLED_MENU_W, 9, true);
+    const bool textOn = !selected;
     canvas.drawText(2, y, selected ? ">" : " ", textOn, 1);
-
     const char* label = items[index].label ? items[index].label : "";
     const char* value = items[index].value;
     const int valueWidth = OledMenuCanvas::textWidth(value, 10);
@@ -188,9 +186,16 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
     canvas.drawTextClipped(9, y, label, textOn, labelWidth);
     if (value && value[0]) canvas.drawTextClipped(valueX, y, value, textOn, OLED_MENU_W - 2 - valueX);
   }
-
-  canvas.hline(0, 40, OLED_MENU_W, true);
-  canvas.drawTextClipped(3, 44, info1 ? info1 : "", true, OLED_MENU_W - 6);
-  canvas.drawTextClipped(3, 54, info2 ? info2 : "", true, OLED_MENU_W - 6);
+  canvas.hline(0, 32, OLED_MENU_W, true);
+  if (showDescription) {
+    canvas.drawTextClipped(2, 35, description1 ? description1 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextClipped(2, 43, description2 ? description2 : "", true, OLED_MENU_W - 4);
+  }
+  if (showHud) {
+    // Two 7px glyph rows on an 8px baseline rhythm; both stay inside 64px.
+    canvas.drawTextClipped(2, 36, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextClipped(2, 44, hud2 ? hud2 : "", true, OLED_MENU_W - 4);
+  }
+  canvas.hline(0, 51, OLED_MENU_W, true);
   return top;
 }

@@ -1,5 +1,6 @@
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include "../../firmware/minespclone/device_oled_menu.h"
 
 static_assert(OLED_MENU_FB_SIZE == 1024, "SSD1306 128x64 framebuffer must be 1024 bytes");
@@ -9,69 +10,87 @@ int main() {
   OledMenuCanvas canvas(framebuffer);
   assert(OledMenuCanvas::textWidth("iii") < OledMenuCanvas::textWidth("WWW"));
   const OledMenuItem items[] = {
-    {"PLAY GAME", nullptr},
-    {"ENGINE SETTINGS", nullptr},
-    {"RENDER SETTINGS", nullptr},
-    {"WI-FI SETTINGS", nullptr}
+    {"PLAY GAME", nullptr}, {"ENGINE SETTINGS", nullptr},
+    {"RENDER SETTINGS", nullptr}, {"WI-FI SETTINGS", nullptr}
   };
 
-  int top = renderOledMenu(canvas, "MINESPCLONE", items, 4, 0,
-                           "FREE 42KB WS:1", "AP 192.168.4.1");
+  int top = renderOledMenu(canvas, "MINESPCLONE MENU", "1/4", items, 4, 0,
+                           "Open a saved world or set up a world.",
+                           "Choose slot and mode before entering.",
+                           "STA 192.168.1.100", "AP 192.168.4.1 WS:1 FREE:42K",
+                           1, false, true);
   assert(top == 0);
-  // SSD1306 page-major storage and the fixed HUD/menu separators.
   for (int x = 0; x < OLED_MENU_W; ++x) {
-    assert(canvas.pixel(x, 15));
-    assert(canvas.pixel(x, 40));
+    assert(canvas.pixel(x, 9));
+    assert(canvas.pixel(x, 32));
+    assert(canvas.pixel(x, 51));
   }
-  // First row selected: its background is lit, while the second row remains text-only.
-  assert(canvas.pixel(0, 17));
-  assert(!canvas.pixel(0, 28));
-  // The title and information rows contain visible glyph pixels.
-  bool titleInk = false, infoInk = false;
-  for (int y = 0; y < 15; ++y)
+  assert(canvas.pixel(0, 11));
+  assert(!canvas.pixel(0, 21));
+  bool titleInk = false, hudInk = false;
+  for (int y = 0; y < 9; ++y)
     for (int x = 0; x < OLED_MENU_W; ++x) titleInk |= canvas.pixel(x, y);
-  for (int y = 44; y < 62; ++y)
-    for (int x = 0; x < OLED_MENU_W; ++x) infoInk |= canvas.pixel(x, y);
-  assert(titleInk && infoInk);
+  for (int y = 35; y < 51; ++y)
+    for (int x = 0; x < OLED_MENU_W; ++x) hudInk |= canvas.pixel(x, y);
+  assert(titleInk && hudInk);
+  uint8_t mainExpectedFb[OLED_MENU_FB_SIZE] = {};
+  OledMenuCanvas mainExpected(mainExpectedFb);
+  renderOledMenu(mainExpected, "MINESPCLONE MENU", "1/4", items, 4, 0,
+                 "", "", "STA 192.168.1.100", "AP 192.168.4.1 WS:1 FREE:42K",
+                 1, false, true);
+  assert(memcmp(framebuffer, mainExpectedFb, OLED_MENU_FB_SIZE) == 0);
 
-  // Variable-width font clipping must not leak pixels beyond the requested text region.
   canvas.clear();
   canvas.drawTextClipped(10, 20, "WWWWWWWW", true, 12);
   for (int y = 20; y < 27; ++y)
-    for (int x = 22; x < OLED_MENU_W; ++x)
-      assert(!canvas.pixel(x, y));
+    for (int x = 22; x < OLED_MENU_W; ++x) assert(!canvas.pixel(x, y));
 
-  top = renderOledMenu(canvas, "RENDER SETTINGS", items, 4, 2, "RAY STEPS 32", "LOWER = FASTER");
+  top = renderOledMenu(canvas, "RENDER SETTINGS", "3/4", items, 4, 2,
+                       "Higher values trace rays farther.", "More work per pixel; lower is faster.",
+                       "STA OFFLINE", "AP 192.168.4.1 WS:0 FREE:40K", 1, true, false);
   assert(top == 1);
-  // Cursor 2 is the second visible row after scrolling one item.
-  assert(canvas.pixel(0, 28));
-  assert(!canvas.pixel(0, 17));
+  assert(canvas.pixel(0, 21));
+  assert(!canvas.pixel(0, 11));
+  bool innerDescriptionInk = false, innerHudInk = false;
+  for (int y = 34; y < 51; ++y)
+    for (int x = 0; x < OLED_MENU_W; ++x) innerDescriptionInk |= canvas.pixel(x, y);
+  for (int y = 52; y < 64; ++y)
+    for (int x = 0; x < OLED_MENU_W; ++x) innerHudInk |= canvas.pixel(x, y);
+  assert(innerDescriptionInk && !innerHudInk);
+  uint8_t innerExpectedFb[OLED_MENU_FB_SIZE] = {};
+  OledMenuCanvas innerExpected(innerExpectedFb);
+  renderOledMenu(innerExpected, "RENDER SETTINGS", "3/4", items, 4, 2,
+                 "Higher values trace rays farther.", "More work per pixel; lower is faster.",
+                 "", "", 1, true, false);
+  assert(memcmp(framebuffer, innerExpectedFb, OLED_MENU_FB_SIZE) == 0);
 
-  // Moving upward biases the selected item to the first visible row.
-  top = renderOledMenu(canvas, "RENDER SETTINGS", items, 4, 2,
-                       "RAY STEPS 32", "LOWER = FASTER", -1);
+  top = renderOledMenu(canvas, "RENDER SETTINGS", "3/4", items, 4, 2,
+                       "Shared ray planes.", "True pitch and cached traversal.",
+                       "STA OFFLINE", "AP 192.168.4.1 WS:0 FREE:40K", -1, true, false);
   assert(top == 2);
-  assert(canvas.pixel(0, 17));
-  assert(!canvas.pixel(0, 28));
+  assert(canvas.pixel(0, 11));
+  assert(!canvas.pixel(0, 21));
 
   const OledMenuItem one[] = {{"BACK", nullptr}};
-  top = renderOledMenu(canvas, "WI-FI", one, 1, 0, "AP 192.168.4.1", "STA NOT CONNECTED");
+  top = renderOledMenu(canvas, "WI-FI SETTINGS", "1/1", one, 1, 0,
+                       "", "", "STA OFFLINE", "AP 192.168.4.1 WS:0 FREE:40K", 1, true, false);
   assert(top == 0);
-  assert(canvas.pixel(0, 17));
-  assert(!canvas.pixel(0, 28));
+  assert(canvas.pixel(0, 11));
+  assert(!canvas.pixel(0, 21));
 
   const OledMenuItem many[] = {
     {"ITEM 0", nullptr}, {"ITEM 1", nullptr}, {"ITEM 2", nullptr}, {"ITEM 3", nullptr},
     {"ITEM 4", nullptr}, {"ITEM 5", nullptr}, {"ITEM 6", nullptr}, {"ITEM 7", nullptr}
   };
   for (int cursor = 0; cursor < 8; ++cursor) {
-    top = renderOledMenu(canvas, "SCROLL TEST", many, 8, cursor, "INFO LINE ONE", "INFO LINE TWO");
+    top = renderOledMenu(canvas, "SCROLL TEST", "1/8", many, 8, cursor,
+                         "DESCRIPTION", "DETAILS", "STA OFFLINE", "AP 192.168.4.1 WS:0 FREE:40K", 1, true, false);
     assert(top >= 0 && top <= 6);
-    const int selectedY = cursor == top ? 17 : 28;
+    const int selectedY = cursor == top ? 11 : 21;
     assert(canvas.pixel(0, selectedY));
-    assert(!canvas.pixel(0, selectedY == 17 ? 28 : 17));
+    assert(!canvas.pixel(0, selectedY == 11 ? 21 : 11));
   }
 
-  printf("OLED menu layout tests: PASS (128x64, 2 menu rows, 2 info rows)\n");
+  printf("OLED menu layout tests: PASS (main menu HUD only; inner menus descriptions only; 2 menu rows)\n");
   return 0;
 }

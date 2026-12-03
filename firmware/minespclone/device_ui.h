@@ -5,7 +5,7 @@
 #include "device_font.h"
 #include <stdarg.h>
 
-#define MINESPCLONE_OLED_MENU_PREVIEW 0
+#define MINESPCLONE_OLED_MENU_PREVIEW 1
 
 
 static unsigned save_ui_active_map_side = 0;
@@ -115,7 +115,7 @@ static void drawSplashScreen() {
 
   lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
   lcd.setCursor(16, 65);
-  lcd.print("Version v61p");
+  lcd.print("Version v61q");
 
   lcd.setTextColor(TFT_LIGHTGREY, rgb565(8, 12, 21));
   lcd.setCursor(14, 96);
@@ -491,6 +491,14 @@ static void menuLogSelectionHint() {
   }
 }
 
+static const char* menuTitleForState() {
+  return app_state == STATE_MENU_MAIN ? "MINESPCLONE MENU" :
+         app_state == STATE_MENU_PLAY ? "PLAY GAME" :
+         app_state == STATE_MENU_NEW_WORLD ? "NEW WORLD" :
+         app_state == STATE_MENU_ENGINE ? "ENGINE SETTINGS" :
+         app_state == STATE_MENU_RENDER ? "RENDER SETTINGS" : "WI-FI SETTINGS";
+}
+
 static void renderMenuScreenTft() {
   if (!menu_dirty && menu_show_log && (menu_status_dirty || menu_console_dirty))
     menu_dirty = true;
@@ -513,11 +521,7 @@ static void renderMenuScreenTft() {
   if (menu_cursor < 0) menu_cursor = 0;
   if (menu_cursor >= count) menu_cursor = (int8_t)(count - 1);
 
-  const char* title = app_state == STATE_MENU_MAIN ? "MINESPCLONE MENU" :
-                      app_state == STATE_MENU_PLAY ? "PLAY GAME" :
-                      app_state == STATE_MENU_NEW_WORLD ? "NEW WORLD" :
-                      app_state == STATE_MENU_ENGINE ? "ENGINE SETTINGS" :
-                      app_state == STATE_MENU_RENDER ? "RENDER SETTINGS" : "WI-FI SETTINGS";
+  const char* title = menuTitleForState();
   lcd.fillScreen(rgb565(10, 15, 28));
   lcd.fillRect(0, 0, SCREEN_W, 16, rgb565(20, 35, 60));
   lcd.drawFastHLine(0, 16, SCREEN_W, TFT_CYAN);
@@ -633,133 +637,52 @@ static uint16_t oled_preview_row[OLED_MENU_W];
 #endif
 
 static void renderOledMenuScreen() {
-  OledMenuItem items[8] = {};
+  DeviceMenuItem sharedItems[8] = {};
   char values[8][20] = {};
-  char info1[32] = {}, info2[32] = {};
-  const char* title = "MAIN MENU";
   int count = 0;
+  menuBuildItems(sharedItems, values, count);
+  if (count <= 0) return;
+  if (menu_cursor < 0) menu_cursor = 0;
+  if (menu_cursor >= count) menu_cursor = (int8_t)(count - 1);
 
-  if (app_state == STATE_MENU_MAIN) {
-    title = "MAIN MENU";
-    items[0] = {"PLAY GAME", nullptr};
-    items[1] = {"ENGINE SETTINGS", nullptr};
-    items[2] = {"RENDER SETTINGS", nullptr};
-    items[3] = {"WI-FI SETTINGS", nullptr};
-    items[4] = {"SHOW LOG", nullptr};
-    count = 5;
-    snprintf(info1, sizeof(info1), "STA %s", ws_ctrl.sta_ip_str);
-    snprintf(info2, sizeof(info2), "AP %s WS:%u FREE:%uK", ws_ctrl.ap_ip_str,
-             (unsigned)ws_ctrl.client_count, (unsigned)(ESP.getFreeHeap()/1024U));
-  }
-  else if (app_state == STATE_MENU_PLAY) {
-    title = "PLAY GAME";
-    snprintf(values[0], sizeof(values[0]), "S%u", (unsigned)cfg.world_slot + 1U);
-    snprintf(values[1], sizeof(values[1]), "%s", cfg.play_mode == 0 ? "LCD" : (cfg.play_mode == 2 ? "LCD+SRV" : "SERVER"));
-    items[0] = {"SAVE SLOT", values[0]};
-    items[1] = {"RUN MODE", values[1]};
-    items[2] = {saved_world_exists ? "CONTINUE WORLD" : "CONTINUE (NEW)", nullptr};
-    items[3] = {"NEW WORLD", ">"};
-    items[4] = {"BACK", nullptr};
-    count = 5;
-#if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
-    snprintf(info1, sizeof(info1), "OLED MENU TEST ONLY");
-    snprintf(info2, sizeof(info2), "GAME OUTPUT PENDING");
-#else
-    snprintf(info1, sizeof(info1), "FLASH %s S%u %s", fs_ready ? "OK" : "NO", (unsigned)cfg.world_slot+1U, saved_world_exists ? "SAVED" : "EMPTY");
-    snprintf(info2, sizeof(info2), "%s", cfg.play_mode == 0 ? "LCD + REMOTE CTRL" : "WEBGL 3D + SYNC");
-#endif
-  }
-  else if (app_state == STATE_MENU_NEW_WORLD) {
-    title = "NEW WORLD";
-    snprintf(values[0], sizeof(values[0]), "%.10s", terrainName(cfg.world_preset));
-    snprintf(values[1], sizeof(values[1]), "%08lX", (unsigned long)worldSeed);
-    snprintf(values[2], sizeof(values[2]), "%uX%u", (unsigned)cfg.cols_xz*8U, (unsigned)cfg.cols_xz*8U);
-    snprintf(values[3], sizeof(values[3]), "%u", (unsigned)cfg.base_ground);
-    snprintf(values[4], sizeof(values[4]), "%u", (unsigned)cfg.water_level);
-    items[0] = {"PRESET", values[0]};
-    items[1] = {"SEED HEX", values[1]};
-    items[2] = {"HORIZ SIZE", values[2]};
-    items[3] = {"GROUND HGT", values[3]};
-    items[4] = {"WATER LEVEL", values[4]};
-    items[5] = {"START NEW WORLD!", nullptr};
-    items[6] = {"BACK", nullptr};
-    count = 7;
-#if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
-    snprintf(info1, sizeof(info1), "OLED MENU TEST ONLY");
-    snprintf(info2, sizeof(info2), "GAME OUTPUT PENDING");
-#else
-    snprintf(info1, sizeof(info1), "SKY ROOM: %u BLK", cfg.world_h-(unsigned)cfg.base_ground);
-    snprintf(info2, sizeof(info2), "SELECT TO GENERATE");
-#endif
-  }
-  else if (app_state == STATE_MENU_ENGINE) {
-    title = "ENGINE SETTINGS";
-    if (cfg.max_pool_slots) snprintf(values[0], sizeof(values[0]), "%u SLOTS", (unsigned)cfg.max_pool_slots);
-    else snprintf(values[0], sizeof(values[0]), "AUTO");
-    snprintf(values[1], sizeof(values[1]), "%u", (unsigned)regionstore::configuredCache());
-    items[0] = {"SLAB POOL", values[0]};
-    items[1] = {"REGION CACHE", values[1]};
-    items[2] = {"BACK", nullptr};
-    count = 3;
-    if (cfg.max_pool_slots) snprintf(info1, sizeof(info1), "POOL RAM ~%uKB", (unsigned)((cfg.max_pool_slots*sizeof(SubChunk))/1024));
-    else snprintf(info1, sizeof(info1), "POOL RAM ADAPTIVE");
-    snprintf(info2, sizeof(info2), "FREE HEAP %uKB", (unsigned)(ESP.getFreeHeap()/1024));
-  }
-  else if (app_state == STATE_MENU_RENDER) {
-    title = "RENDER SETTINGS";
-    snprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
-    snprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
-    snprintf(values[2], sizeof(values[2]), "%s", cfg.fog_enabled ? "ON" : "OFF");
-    snprintf(values[3], sizeof(values[3]), "%s", cfg.show_crosshair ? "ON" : "OFF");
-    snprintf(values[4], sizeof(values[4]), "%s", cfg.interlaced_lcd ? "ON" : "OFF");
-    snprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 3 ? "PLANE AOS" : renderer_mode == 2 ? "PLANE SOA" : renderer_mode == 1 ? "V-SWEEP" : "HDDA");
-    snprintf(values[6], sizeof(values[6]), "%u", (unsigned)plane_width);
-    items[0] = {"FOV", values[0]};
-    items[1] = {renderer_mode == 1 ? "MAX DEPTH" : "RAY STEPS", values[1]};
-    items[2] = {"FOG", values[2]};
-    items[3] = {"CROSSHAIR", values[3]};
-    items[4] = {"INTERLACE", values[4]};
-    items[5] = {"RENDERER", values[5]};
-    items[6] = {"PACKET RAYS", values[6]};
-    items[7] = {"BACK", nullptr};
-    count = 8;
-    switch (menu_cursor) {
-      case 0: snprintf(info1,sizeof(info1),"WIDER VIEW = MORE"); snprintf(info2,sizeof(info2),"CHANGES PROJECTION"); break;
-      case 1: snprintf(info1,sizeof(info1),"HIGHER = FARTHER"); snprintf(info2,sizeof(info2),"LOWER = FASTER"); break;
-      case 2: snprintf(info1,sizeof(info1),"BLENDS DISTANT LAND"); snprintf(info2,sizeof(info2),"VISUAL EFFECT"); break;
-      case 3: snprintf(info1,sizeof(info1),"SHOWS AIM MARKER"); snprintf(info2,sizeof(info2),"AT VIEW CENTER"); break;
-      case 4: snprintf(info1,sizeof(info1),"ALTERNATE SCANLINES"); snprintf(info2,sizeof(info2),"MAY SHOW ARTIFACTS"); break;
-      case 5:
-        if (renderer_mode == 1) { snprintf(info1,sizeof(info1),"SHARED XZ TRAVERSAL"); snprintf(info2,sizeof(info2),"FAST; FAKE PITCH"); }
-        else if (renderer_mode >= 2) { snprintf(info1,sizeof(info1),"SHARED RAY PLANES"); snprintf(info2,sizeof(info2),"TRUE PITCH + CACHE"); }
-        else { snprintf(info1,sizeof(info1),"HIERARCHICAL DDA"); snprintf(info2,sizeof(info2),"SKIPS EMPTY REGIONS"); }
-        break;
-      case 6: snprintf(info1,sizeof(info1),"LANES %u BYTES",renderer_mode>=2 ? (unsigned)plane_width*32U : 0U); snprintf(info2,sizeof(info2),"PACKET MEMORY COST"); break;
-      default: snprintf(info1,sizeof(info1),"RETURN TO MAIN MENU"); snprintf(info2,sizeof(info2),"PRESS SELECT"); break;
-    }
-  }
-  else if (app_state == STATE_MENU_WIFI) {
-    title = "WI-FI SETTINGS";
-    const char* mode = cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP ONLY" : "STA ONLY");
-    snprintf(values[0], sizeof(values[0]), "%s", mode);
-    items[0] = {"WI-FI MODE", values[0]};
-    items[1] = {"RECONNECT WI-FI", nullptr};
-    items[2] = {"BACK", nullptr};
-    count = 3;
-    snprintf(info1, sizeof(info1), "AP %s", ws_ctrl.ap_ip_str);
-    snprintf(info2, sizeof(info2), "STA %s", ws_ctrl.sta_ip_str);
-  }
+  const char* title = menuTitleForState();
+  char pageText[12];
+  snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
 
-  renderOledMenu(oled_menu_canvas, title, items, count, menu_cursor, info1, info2, menu_scroll_direction);
+  // Both displays read descriptions from the same selected menu item.
+  char description1[64] = {}, description2[64] = {};
+  const DeviceMenuItem& selected = sharedItems[(int)menu_cursor];
+  const char* d0 = selected.description[0] ? selected.description[0] : "";
+  const char* d1 = selected.description[1] ? selected.description[1] : "";
+  const char* d2 = selected.description[2] ? selected.description[2] : "";
+  const char* d3 = selected.description[3] ? selected.description[3] : "";
+  snprintf(description1, sizeof(description1), "%s%s%s", d0, (d0[0] && d1[0]) ? " " : "", d1);
+  snprintf(description2, sizeof(description2), "%s%s%s", d2, (d2[0] && d3[0]) ? " " : "", d3);
+
+  const bool staConnected = ws_ctrl.sta_ip_str[0] &&
+      strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
+  char hud1[40], hud2[56];
+  snprintf(hud1, sizeof(hud1), "STA %s", staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
+  snprintf(hud2, sizeof(hud2), "AP %s WS:%u FREE:%uK",
+           ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
+           (unsigned)(ESP.getFreeHeap() / 1024U));
+
+  OledMenuItem oledItems[8] = {};
+  for (int i = 0; i < count; ++i) {
+    oledItems[i].label = sharedItems[i].label;
+    oledItems[i].value = sharedItems[i].value;
+  }
+  const bool mainMenu = app_state == STATE_MENU_MAIN;
+  renderOledMenu(oled_menu_canvas, title, pageText, oledItems, count,
+                 menu_cursor, description1, description2, hud1, hud2,
+                 menu_scroll_direction, !mainMenu, mainMenu);
 
 #if MINESPCLONE_SSD1306_MENU
-  // The canvas points directly at the LovyanGFX SSD1306 panel framebuffer.
   if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
     platformLog("[OLED] Menu frame not sent (display unavailable)\n");
 #endif
 
 #if !MINESPCLONE_SSD1306_MENU && MINESPCLONE_OLED_MENU_PREVIEW
-  // Optional preview-only mode: emulate the physical yellow/blue filter bands.
   lcd.fillScreen(TFT_BLACK);
   lcd.startWrite();
   for (int y = 0; y < OLED_MENU_H; ++y) {

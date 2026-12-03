@@ -1,3 +1,12 @@
+## V61r (2026-12-04) — Contextual OLED footer
+See [V61R_CONTEXTUAL_OLED_FOOTER.md](version_history/V61R_CONTEXTUAL_OLED_FOOTER.md)
+
+## V61q (2026-12-04) — Shared LCD/OLED menu model
+See [V61Q_SHARED_LCD_OLED_MENU.md](version_history/V61Q_SHARED_LCD_OLED_MENU.md)
+- Share page titles, menu labels, values, and description text between LCD and OLED through the common menu model.
+- Keep two OLED menu rows and show the identical two-line STA/AP HUD used by the LCD, with the selected item's description in the two rows above it.
+- Enable the TFT-based OLED preview and update the 128x64 layout regression tests.
+
 ## V61p.7 (2026-12-04) — Show Log HUD and held-key scrolling
 See [V61P7_SHOW_LOG_HUD_KEY_REPEAT.md](version_history/V61P7_SHOW_LOG_HUD_KEY_REPEAT.md)
 - Keep the two-line pinned STA/AP HUD visible at the absolute bottom of the TFT while Show Log is open; the scrollable history viewport now ends above the HUD instead of occupying its pixels.
