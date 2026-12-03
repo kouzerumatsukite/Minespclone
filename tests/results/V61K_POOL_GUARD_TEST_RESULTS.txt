@@ -1,0 +1,19 @@
+V61k world-start pool guard validation — 2026-12-03
+
+Passed:
+- g++ -std=c++11 -O2 tests/cpp/native_test.cpp -o native_test && ./native_test
+- g++ -std=c++11 -O2 -DENGINE_SMALL_POOL tests/cpp/native_test.cpp -o native_test_small && ./native_test_small
+- g++ -std=c++17 -O2 tests/cpp/save_map_test.cpp -o save_map_test && ./save_map_test
+- g++ -std=c++11 -O2 tests/cpp/codec_test.cpp -o codec_test && ./codec_test
+- sh build-wasm.sh
+
+Regression coverage added:
+- Pool reset reports allocation failure rather than leaving a playable zero-capacity world.
+- A failed first allocation leaves an existing world metadata file untouched.
+- New World and Continue require a valid pool and initial resident sub-chunk streaming before entering gameplay.
+- Continue restores its prior config and generator identity if pool allocation fails.
+
+Not validated:
+- Arduino firmware compilation: Arduino CLI and PlatformIO are not installed in this environment.
+- Physical ESP8266 heap fragmentation, OLED/LCD behavior, and on-device save recovery.
+- The full JavaScript suite: some checked-in tests require omitted helper/archive files (for example tests/javascript/lab and tests/minespclone_v59i/lab.js).

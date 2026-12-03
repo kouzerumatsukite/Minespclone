@@ -4,6 +4,13 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61k follow-up (2026-12-03) — World-start pool allocation guard
+See [WORLD_START_POOL_GUARD.md](version_history/WORLD_START_POOL_GUARD.md)
+- Make pool reset/allocation transactional: acquire a valid allocation before clearing the active grid, retain an existing usable pool when resizing fails, and return an explicit failure when no usable pool exists.
+- Gate both Continue and New World on successful pool initialization and initial resident-subchunk streaming. New World now allocates before deleting the selected save slot; Continue restores its prior configuration if allocation fails.
+- Check pool-reset failure during camera-window relocation before changing stream offsets. Save format and metadata layout are unchanged.
+- Added native regression coverage for allocation failure, the zero-capacity state, and preservation of existing world metadata. Native tests pass in normal and `ENGINE_SMALL_POOL` builds; target Arduino compilation and device validation remain pending.
+
 ## V61k (2026-12-03 16:49:31 WITA (UTC+08:00)) — Durable metadata checkpoint and interruptible compaction
 See [SAVE_CHECKPOINT.md](version_history/SAVE_CHECKPOINT.md)
 - Reordered world saving into three phases: flush resident RAM changes to `_dirty.r55`, commit the latest player/world metadata, then compact pending overlays into `.r55` snapshots.

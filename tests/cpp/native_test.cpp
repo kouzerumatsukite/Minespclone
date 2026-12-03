@@ -120,7 +120,7 @@ static void testRegions(){
   assert(regionstore::scan(p,k2,b)==1);for(auto v:b)assert(v==0);
   files[d].push_back(0xff);regionstore::invalidateCache();assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));assert(regionstore::compact(p));files.clear();regionstore::invalidateCache();
   // Exercise edited resident slices, explicit empty slices, and unrelated unloaded slices.
-  cfg.cols_xz=5;cfg.world_h=32;cfg.max_pool_slots=40;stream_offset_x=-8;stream_offset_z=-32;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
+  cfg.cols_xz=5;cfg.world_h=32;cfg.max_pool_slots=40;stream_offset_x=-8;stream_offset_z=-32;ring_origin_cx=ring_origin_cz=0;assert(resetPoolAndGrid());
   assert(loadSingleSubChunk(0,0,0));assert(worldSetVoxel(0,0,0,BLOCK_PLANKS));
   for(int y=0;y<8;++y)for(int z=0;z<8;++z)for(int x=0;x<8;++x)assert(worldSetVoxel(x,y,z,BLOCK_AIR));
   assert(getRingColumn(0,0).dirty==1);assert(unloadSubChunk(0,0,0));assert(loadSingleSubChunk(0,0,0));assert(getRingColumn(0,0).nonempty_mask==0);
@@ -181,7 +181,7 @@ static void testCache(){
  files.clear();invalidateCache();printf("Region cache: %zu bytes, negative hits, 64-record reuse, append update, eviction and compaction passed\n",size_t(cacheBytes()));
 }
 int main(){
-  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testNearestCompaction();testFaults();testCache();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
+  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testNearestCompaction();testFaults();testCache();setDefaultConfig();assert(initNewWorld());assert(saved_world_exists);assert(continueSavedWorld());
   saveUiCalls=saveUiLastBar=saveUiLastSide=0;saveUiLastColor=0;
   saveUiSawRed=saveUiSawOrange=saveUiSawYellow=saveUiSawGreen=false;
   saveUiSawPreparing=saveUiSawSaving=false;
@@ -239,7 +239,7 @@ int main(){
   puts("Save checkpoint: metadata committed before interruptible compaction; early stop preserves pending overlays");
   puts("Metadata temp/backup recovery passed");
   cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;
-  stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
+  stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;assert(resetPoolAndGrid());
   player.x=fromBits(0x41bf1a7d);player.y=fromBits(0x41100000);player.z=fromBits(0x41b96b9f);player.yaw=fromBits(0xc1b2311c);player.pitch=fromBits(0x3cac0918);
   update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
   cfg.interlaced_lcd=true;
@@ -248,7 +248,7 @@ int main(){
   for(int mode=0;mode<3;++mode){renderer_mode=mode;vertical_sweep=mode==1;for(int width: {4,8,16,32}){if(mode!=2&&width!=4)continue;plane_width=width;if(mode==2)assert(preparePlaneLanes(width));memset(framebuffer,0,sizeof(framebuffer));lcd_interlace_phase=0;engineRenderViewport();engineRenderViewport();uint32_t h=checksum();printf("mode=%d width=%d checksum=%08x\n",mode,width,h);assert(h!=0);if(mode==0)reference=h;if(mode==2)assert(h==reference);}}
   releasePlaneLanes();
   cfg.max_pool_slots=0;cfg.cols_xz=MAX_COLS_XZ;cfg.world_h=32;
-  resetPoolAndGrid();assert(active_pool_slots==MAX_POOL_SLOTS);
+  assert(resetPoolAndGrid());assert(active_pool_slots==MAX_POOL_SLOTS);
   for(int i=0;i<active_pool_slots;++i)assert(poolTake()==i);
   assert(poolTake()==INVALID_SLOT && poolFreeCount()==0);
   for(int i=active_pool_slots-1;i>=0;--i)poolRelease((PoolSlot)i);
@@ -264,8 +264,17 @@ int main(){
   for(int width:{4,8,16,32}) {renderer_mode=2;plane_width=width;assert(preparePlaneLanes(width));lcd_interlace_phase=0;memset(framebuffer,0,sizeof(framebuffer));engineRenderViewport();engineRenderViewport();printf("wide plane %d %08x vs %08x\n",width,checksum(),reference);assert(checksum()==reference);}
   releasePlaneLanes();free(subchunk_pool);subchunk_pool=nullptr;allocated_pool_capacity=0;
   testHeap=EMERGENCY_FREE_HEAP_BYTES+4096+sizeof(SubChunk)*40;
-  resetPoolAndGrid();assert(active_pool_slots==40 && poolFreeCount()==40);
+  assert(resetPoolAndGrid());assert(active_pool_slots==40 && poolFreeCount()==40);
   free(subchunk_pool);subchunk_pool=nullptr;allocated_pool_capacity=0;
-  testHeap=EMERGENCY_FREE_HEAP_BYTES;resetPoolAndGrid();assert(active_pool_slots==0 && poolTake()==INVALID_SLOT);
-  puts("Adaptive budget and insufficient heap checks passed");return 0;
+  testHeap=EMERGENCY_FREE_HEAP_BYTES;
+  // Failed first allocation must report failure and must not erase a saved slot.
+  files["/w0/meta.bin"].assign(4,0x5a);
+  assert(!resetPoolAndGrid());
+  assert(!subchunk_pool && active_pool_slots==0 && poolTake()==INVALID_SLOT);
+  assert(platformExists("/w0/meta.bin"));
+  // New World must not delete an existing save when the pool cannot be allocated.
+  assert(!initNewWorld());
+  assert(platformExists("/w0/meta.bin"));
+  files.clear();
+  puts("Adaptive budget, allocation-failure rollback and insufficient-heap checks passed");return 0;
 }

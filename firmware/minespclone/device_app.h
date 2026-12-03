@@ -85,8 +85,11 @@ static void handleCameraCommand() {
         ws_server.textAll("U|error|Save world via menu before restoring another window"); return;
       }
     releasePlaneLanes();
+    if(!resetPoolAndGrid()) {
+      ws_server.textAll("U|error|Camera restore failed: sub-chunk pool unavailable");
+      return;
+    }
     stream_offset_x=c.ox; stream_offset_z=c.oz; ring_origin_cx=ring_origin_cz=0;
-    resetPoolAndGrid();
   }
   player.x=x; player.y=y; player.z=z; player.yaw=yaw; player.pitch=pitch;
   camera_hold=true; clearCameraInput(); player.target={};

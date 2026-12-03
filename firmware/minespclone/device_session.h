@@ -77,11 +77,13 @@ static bool startWorldFromMenu(){
  if(!continueSavedWorld()){
   char dir[16];snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   // A missing metadata file is not proof that the region directory is empty.
-  if(saved_world_exists||platformExists(dir))return false;
-  resetPoolAndGrid();if(!active_pool_slots)return false;
-  generatorVersion=CURRENT_GENERATOR;initNewWorld();
+  if(saved_world_exists||platformExists(dir)) {
+   platformLog("[World] Continue blocked: slot data exists; refusing automatic replacement\n");
+   return false;
+  }
+  generatorVersion=CURRENT_GENERATOR;if(!initNewWorld())return false;
  }
- if(!active_pool_slots)return false;
+ if(!subchunk_pool || active_pool_slots<16)return false;
  ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
  lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;
 }

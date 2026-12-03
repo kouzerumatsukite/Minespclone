@@ -583,12 +583,17 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.water_level = (uint8_t)next_w;
       menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 5 && select_pressed) {
-      generatorVersion=CURRENT_GENERATOR;saveConfig();
-      initNewWorld();
+      generatorVersion=CURRENT_GENERATOR;
+      if(!initNewWorld()) {
+        platformLog("Cannot create world: sub-chunk pool or initial streaming failed\n");
+        menu_dirty = true; menu_sync_req = true;
+      } else {
+        saveConfig();
 #if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
-      lcd.fillScreen(TFT_BLACK);
+        lcd.fillScreen(TFT_BLACK);
 #endif
-      app_state = STATE_PLAYING; menu_sync_req = true;
+        app_state = STATE_PLAYING; menu_sync_req = true;
+      }
     } else if (menu_cursor == 6 && select_pressed) {
       app_state = STATE_MENU_PLAY; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
     }

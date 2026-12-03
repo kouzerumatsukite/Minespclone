@@ -76,7 +76,7 @@ static bool     saved_world_exists = false;
 static uint8_t  lcd_interlace_phase = 0;
 
 static void saveConfig();
-static void initNewWorld();
+static bool initNewWorld();
 static bool continueSavedWorld();
 static bool saveFullWorldStateToFlash();
 static void refreshSavedWorldFlag();

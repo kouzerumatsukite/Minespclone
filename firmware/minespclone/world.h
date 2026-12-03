@@ -323,7 +323,7 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4) {
   }
 }
 
-static void resetPoolAndGrid() {
+static bool resetPoolAndGrid() {
   cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
   const size_t reserve = EMERGENCY_FREE_HEAP_BYTES + 4096U;
@@ -331,24 +331,67 @@ static void resetPoolAndGrid() {
   int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
   if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
   int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
-  #ifdef ENGINE_BROWSER_LIMITS
+#ifdef ENGINE_BROWSER_LIMITS
   target = browserPoolSlots;
 #endif
   if(target > limit) target=limit;
-  if(subchunk_pool == nullptr || allocated_pool_capacity != target) {
-    free(subchunk_pool); subchunk_pool=nullptr; allocated_pool_capacity=0;
-    while(target>=16) {
-      size_t bytes=(size_t)target*sizeof(SubChunk);
-      if(platformFreeHeap() >= bytes+reserve) subchunk_pool=(SubChunk*)malloc(bytes);
-      if(subchunk_pool) { allocated_pool_capacity=target; break; }
-      target-=4;
+  if(target > MAX_POOL_SLOTS) target=MAX_POOL_SLOTS;
+
+  // Allocate before touching the current pool or world grid. If a resize fails,
+  // retain a usable existing pool rather than converting a working world to 0/0.
+  SubChunk *candidate = nullptr;
+  int candidate_capacity = 0;
+  if(subchunk_pool && allocated_pool_capacity >= 16) {
+    if(target <= allocated_pool_capacity) {
+      candidate = subchunk_pool;
+      candidate_capacity = allocated_pool_capacity;
+    } else {
+      int attempt = target;
+      while(attempt >= 16) {
+        const size_t bytes=(size_t)attempt*sizeof(SubChunk);
+        if(platformFreeHeap() >= bytes+reserve) candidate=(SubChunk*)malloc(bytes);
+        if(candidate) { candidate_capacity=attempt; break; }
+        attempt-=4;
+      }
+      if(!candidate) {
+        candidate = subchunk_pool;
+        candidate_capacity = allocated_pool_capacity;
+        platformLog("[Pool] Resize failed; retaining %d existing slots\n", candidate_capacity);
+      }
+    }
+  } else {
+    int attempt=target;
+    while(attempt>=16) {
+      const size_t bytes=(size_t)attempt*sizeof(SubChunk);
+      if(platformFreeHeap() >= bytes+reserve) candidate=(SubChunk*)malloc(bytes);
+      if(candidate) { candidate_capacity=attempt; break; }
+      attempt-=4;
     }
   }
 
-  active_pool_slots = allocated_pool_capacity;
-  platformLog("[Pool] %d slots, %u bytes/slot, heap %u B\n",
-                active_pool_slots, (unsigned)sizeof(SubChunk), platformFreeHeap());
-  if (!active_pool_slots) platformLog("[Pool] Allocation failed: insufficient heap\n");
+  if(!candidate || candidate_capacity < 16) {
+    if(candidate && candidate != subchunk_pool) free(candidate);
+    active_pool_slots=0;
+    poolResetFree();
+    platformLog("[Pool] Allocation failed: need at least 16 slots, target %d, heap %u B\n",
+                target, (unsigned)platformFreeHeap());
+    return false;
+  }
+
+  if(candidate != subchunk_pool) {
+    free(subchunk_pool);
+    subchunk_pool=candidate;
+    allocated_pool_capacity=candidate_capacity;
+  }
+  active_pool_slots = target >= 16 ? (target < allocated_pool_capacity ? target : allocated_pool_capacity)
+                                   : (allocated_pool_capacity < limit ? allocated_pool_capacity : limit);
+  if(active_pool_slots < 16) {
+    platformLog("[Pool] Allocation failed: active capacity %d\n", active_pool_slots);
+    return false;
+  }
+  platformLog("[Pool] %d/%d slots, %u bytes/slot, heap %u B\n",
+              active_pool_slots, allocated_pool_capacity, (unsigned)sizeof(SubChunk), platformFreeHeap());
+
   active_cols_xz    = cfg.cols_xz;
   active_sub_y      = cfg.world_h >> 3;
   active_world_w    = active_cols_xz * CHUNK_W;
@@ -366,16 +409,26 @@ static void resetPoolAndGrid() {
       }
     }
   }
+  return true;
 }
 
-static void initNewWorld() {
+static bool worldHasResidentSubChunks() {
+  for(int cz=0;cz<active_cols_xz;++cz)
+    for(int cx=0;cx<active_cols_xz;++cx)
+      if(getRingColumn(cx,cz).nonempty_mask) return true;
+  return false;
+}
+
+static bool initNewWorld() {
+  if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
+  // Pool allocation is the only fallible prerequisite that must happen before
+  // deleting the previous slot. A failed allocation leaves its save untouched.
+  if(!resetPoolAndGrid()) return false;
   deleteSavedWorldSlot(cfg.world_slot);
   stream_offset_x = 0;
   stream_offset_z = 0;
   ring_origin_cx  = 0;
   ring_origin_cz  = 0;
-
-  resetPoolAndGrid();
 
   // Set initial player horizontal spawn at center and stream nearby 3D sub-chunks first
   player.x = active_world_w * 0.5f + 0.5f;
@@ -387,6 +440,10 @@ static void initNewWorld() {
 
   // Synchronously populate initial 3D bubble around spawn (closest first)
   update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y);
+  if(!worldHasResidentSubChunks()) {
+    platformLog("[World] New world initialization failed: no resident sub-chunks\n");
+    return false;
+  }
 
   int sx = (int)floorf(player.x);
   int sz = (int)floorf(player.z);
@@ -398,27 +455,37 @@ static void initNewWorld() {
     }
   }
   if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
-  saveFullWorldStateToFlash();
+  if(!saveFullWorldStateToFlash()) platformLog("[World] Initial save failed; world remains active in RAM\n");
+  return true;
 }
 
 static bool continueSavedWorld() {
   SavedWorldMeta meta={};
-  if(!readSavedWorldMeta(meta))return false;
+  if(!readSavedWorldMeta(meta)) {
+    platformLog("[World] Continue failed: no valid metadata for slot %u\n", (unsigned)cfg.world_slot);
+    return false;
+  }
 
+  const EngineConfig previous_cfg=cfg;
+  const uint32_t previous_seed=worldSeed;
+  const uint8_t previous_generator=generatorVersion;
   worldSeed=meta.seed;generatorVersion=meta.generator;
   cfg.world_preset = meta.terrain_preset;
   cfg.world_h     = 32;
   cfg.cols_xz     = meta.cols_xz;
   cfg.base_ground = meta.base_ground;
   cfg.water_level = meta.water_level;
+  if(!resetPoolAndGrid()) {
+    cfg=previous_cfg;worldSeed=previous_seed;generatorVersion=previous_generator;
+    platformLog("[World] Continue failed: sub-chunk pool unavailable\n");
+    return false;
+  }
   saveConfig();
 
   stream_offset_x = meta.stream_offset_x;
   stream_offset_z = meta.stream_offset_z;
   ring_origin_cx  = 0;
   ring_origin_cz  = 0;
-
-  resetPoolAndGrid();
 
   player.x     = meta.px;
   player.y     = meta.py;
@@ -430,6 +497,10 @@ static bool continueSavedWorld() {
 
   // Synchronously stream initial 3D sub-chunk bubble around saved player position
   update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y);
+  if(!worldHasResidentSubChunks()) {
+    platformLog("[World] Continue failed: no resident sub-chunks loaded\n");
+    return false;
+  }
   return true;
 }
 
