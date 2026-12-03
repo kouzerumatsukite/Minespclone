@@ -16,9 +16,16 @@ struct MockLcd {
   uint16_t pixels[SCREEN_H][SCREEN_W] = {};
   unsigned begins = 0;
   unsigned ends = 0;
+  unsigned writePixels = 0;
+  unsigned drawPixels = 0;
   void startWrite() { ++begins; }
   void endWrite() { ++ends; }
+  void writePixel(int x, int y, uint16_t color) {
+    ++writePixels;
+    if ((unsigned)x < SCREEN_W && (unsigned)y < SCREEN_H) pixels[y][x] = color;
+  }
   void drawPixel(int x, int y, uint16_t color) {
+    ++drawPixels;
     if ((unsigned)x < SCREEN_W && (unsigned)y < SCREEN_H) pixels[y][x] = color;
   }
 };
@@ -48,6 +55,7 @@ int main() {
   const int advance = menuFontDrawTft("Menu", 4, 8, 0xFFFF, TFT_BLACK, 4, 124);
   assert(advance > 0);
   assert(lcd.begins == 1 && lcd.ends == 1);
+  assert(lcd.writePixels > 0 && lcd.drawPixels == 0);
   bool ink = false;
   for (int y = 8; y < 15; ++y)
     for (int x = 4; x < 124; ++x)
@@ -70,6 +78,7 @@ int main() {
   menu_font_tft_background = TFT_BLACK;
   menuFontPixelTft(40, 40, 0xFFFF, 128);
   assert(lcd.pixels[40][40] != TFT_BLACK);
-  puts("font_adapter_test: PASS (variable-width glyphs, RGB565 output, clipping, write transactions)");
+  assert(lcd.drawPixels == 0);
+  puts("font_adapter_test: PASS (variable-width glyphs, RGB565 output, clipping, writePixel transaction path)");
   return 0;
 }

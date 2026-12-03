@@ -1,0 +1,25 @@
+V61p.2 TFT font transaction regression tests
+Date: 2026-12-03 21:50:16 WITA (UTC+08:00)
+
+Host command:
+  g++ -std=gnu++14 -Wall -Wextra -Werror tests/cpp/<test>.cpp
+
+Results:
+  PASS font_adapter_test
+    - variable-width font metrics
+    - RGB565 alpha blending output
+    - clip bounds
+    - verifies glyph rendering uses writePixel() while the write transaction is open
+    - verifies drawPixel() is not called by the font callback
+  PASS oled_menu_test
+  PASS oled_transport_test
+  PASS menu_console_test
+
+Limitations:
+  - Host mocks validate adapter call selection and UI regressions only.
+  - LovyanGFX Arduino library headers are not present in this environment, so
+    this run does not verify the exact installed LovyanGFX API/version.
+  - ESP8266/ESP32 Arduino compilation and physical TFT runtime remain unverified.
+  - The change is a targeted hypothesis for the reported Exception (3), not
+    proof of hardware resolution. If the crash persists, decode with the exact
+    firmware .elf and .map from the user's Arduino build cache.

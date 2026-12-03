@@ -1,5 +1,11 @@
 # Changelog
 
+## V61p.2 (2026-12-03 21:50:16 WITA (UTC+08:00)) — TFT font pixel transaction fix
+See [V61P2_TFT_FONT_TRANSACTION.md](version_history/V61P2_TFT_FONT_TRANSACTION.md)
+- Replace `lcd.drawPixel()` with `lcd.writePixel()` in the TFT font callback because the renderer already holds an explicit LovyanGFX `startWrite()` transaction while emitting glyph pixels.
+- Extend the native font-adapter mock to distinguish high-level `drawPixel()` calls from transaction-level `writePixel()` calls and assert that glyph rendering uses only `writePixel()`.
+- This targets the reported post-splash Exception 3 occurring after menu rectangles but before any text appears. Hardware runtime confirmation is pending; if the crash persists, decode against the exact Arduino `.elf` and `.map` artifacts.
+
 ## V61p.1 (2026-12-03 21:35:00 WITA (UTC+08:00)) — Arduino min/max overload compile fix
 See [V61P_COMPILE_FIX.md](version_history/V61P_COMPILE_FIX.md)
 - Remove the local `min()` and `max()` compatibility templates from `device_oled_menu.h`; the font renderer no longer depends on unqualified calls to either helper.

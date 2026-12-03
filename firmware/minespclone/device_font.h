@@ -23,8 +23,12 @@ static uint16_t menuFontBlend565(uint16_t foreground, uint16_t background, unsig
 static void menuFontPixelTft(int x, int y, int color, int alpha) {
   if ((unsigned)x >= SCREEN_W || (unsigned)y >= SCREEN_H || alpha <= 0) return;
   const unsigned a = alpha > 255 ? 255U : (unsigned)alpha;
-  lcd.drawPixel(x, y, menuFontBlend565((uint16_t)color,
-                                      menu_font_tft_background, a));
+  // The font renderer runs inside menuFontBeginTft()/menuFontEndTft()'s
+  // explicit LovyanGFX transaction. Use the transaction-level primitive;
+  // drawPixel() is the self-contained high-level API and may nest its own
+  // transaction for every individual glyph pixel.
+  lcd.writePixel(x, y, menuFontBlend565((uint16_t)color,
+                                       menu_font_tft_background, a));
 }
 
 static void menuFontBeginTft(uint16_t background, int clipLeft = 0, int clipRight = SCREEN_W) {
