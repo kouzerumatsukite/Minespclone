@@ -1,5 +1,13 @@
 # SSD1306 Menu UI Foundation
 
+## Recovered milestone timestamps
+
+- **V61d — 2026-12-02 16:55:06** — ZIP timestamp from `device_ui.h` in `Minespclone_ssd1306_menu_ui_patch.zip` (timezone unspecified).
+- **V61e — 2026-12-02 17:09:24** — ZIP timestamp from `device_oled_transport.h` in `Minespclone_ssd1306_adafruit_backend_patch.zip` (timezone unspecified).
+
+These are source-file modification timestamps preserved in the patch archives, used as historical fallbacks; they are not independently confirmed release times.
+
+
 This is the first UI-focused step toward the 128x64 SSD1306 display target. It adapts the existing device menu without changing its navigation or action logic.
 
 ## Display contract

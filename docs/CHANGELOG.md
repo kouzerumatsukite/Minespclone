@@ -1,24 +1,24 @@
 # Changelog
 
-All notable changes to Minespclone are documented below in reverse chronological order. Dates reflect repository archive and release dates (`YYYY-MM-DD`). Earlier single-file sketches and releases through V59b are archived in [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.md) and [HISTORY_IMPORT.md](version_history/HISTORY_IMPORT.md).
+All notable changes to Minespclone are documented below in reverse chronological order. Timestamps taken from conversation records retain their recorded timezone; timestamps recovered from ZIP entry metadata are explicitly labelled `ZIP timestamp (timezone unspecified)` because ZIP DOS timestamps do not encode a timezone. Do not interpret a ZIP-derived file modification time as a confirmed release time. Earlier single-file sketches and releases through V59b are archived in [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.md) and [HISTORY_IMPORT.md](version_history/HISTORY_IMPORT.md).
 
 ---
 
-## V61k (2026-12-03) — Durable metadata checkpoint and interruptible compaction
+## V61k (2026-12-03 16:49:31 WITA (UTC+08:00)) — Durable metadata checkpoint and interruptible compaction
 See [SAVE_CHECKPOINT.md](version_history/SAVE_CHECKPOINT.md)
 - Reordered world saving into three phases: flush resident RAM changes to `_dirty.r55`, commit the latest player/world metadata, then compact pending overlays into `.r55` snapshots.
 - The RAM flush and metadata commit are non-interruptible. Pressing M again during phase 3 requests cancellation only after the currently active region finishes its crash-safe compaction transaction; remaining dirty overlays are preserved for a future save.
 - Metadata now writes to `meta.tmp`, flushes and verifies it, then swaps through `meta.bak` before committing `meta.bin`. Startup recovery promotes a valid temporary file or restores a valid backup after an interrupted rename sequence.
 - Added native tests for metadata-before-compaction ordering, early compaction cancellation with pending overlays retained, and interrupted metadata-commit recovery. R55 region storage format is unchanged.
 
-## V61j (2026-12-03) — Four-stage save-map lifecycle
+## V61j (2026-12-03 07:49:04; ZIP timestamp, timezone unspecified) — Four-stage save-map lifecycle
 See [SAVE_MAP_LIFECYCLE.md](version_history/SAVE_MAP_LIFECYCLE.md)
 - Added a distinct orange state for records already present in `_dirty.r55`, separating them from resident RAM edits and active compaction. The map now shows red (RAM), orange (pending overlay), yellow (currently compressing), and green (committed compaction); historical snapshots remain black.
 - Compaction progress callbacks now carry the active region coordinates. The map paints only that region yellow while its transaction runs, then green only after the compact operation succeeds and its overlay has been removed.
 - Rebuild the map once after resident RAM columns are flushed so red cells transition cleanly to orange before compaction. Red has priority over other states when coarse map pixels aggregate multiple chunk columns, keeping unsaved RAM edits visible.
 - Expanded map packing from 2 bits to 3 bits per pixel (3,456 bytes for 96×96) to represent the additional state. The R55 storage format and metadata layout remain unchanged. Added map-packing, lifecycle, and native save-callback assertions.
 
-## V61i (2026-12-03) — Progressive save preparation and phase-colored progress
+## V61i (2026-12-03 07:26:18; ZIP timestamp, timezone unspecified) — Progressive save preparation and phase-colored progress
 See [SAVE_PROGRESS_PHASES.md](version_history/SAVE_PROGRESS_PHASES.md)
 - Draw `Preparing save... xx%` immediately when M is pressed, before LittleFS enumeration. The preparation bar is red and advances while the detailed pass inspects every saved snapshot/dirty-overlay region file; the square map progressively fills from black as records are discovered.
 - Use a lightweight filename-count/bounds pass followed by one detailed map pass. Read all 64 record-presence states in one open/sequential inspection per file instead of reopening a region file for every record key.
@@ -26,21 +26,21 @@ See [SAVE_PROGRESS_PHASES.md](version_history/SAVE_PROGRESS_PHASES.md)
 - Collect and sort dirty region coordinates in a bounded temporary list for nearest-first compaction, avoiding a full directory rescan per region when memory permits. If the list cannot be allocated within the heap budget, retain the constant-memory nearest-first fallback.
 - Preserve V61f–V61h history and the R55 on-disk format. Added tests for batch region-map status reads, progressive red/green phase callbacks, nearest-first sorting, and low-heap fallback.
 
-## V61h (2026-12-03) — Chunk-column resolution in LCD save map
+## V61h (2026-12-03 06:54:44; ZIP timestamp, timezone unspecified) — Chunk-column resolution in LCD save map
 See [SAVE_MAP_CHUNK_COLUMNS.md](version_history/SAVE_MAP_CHUNK_COLUMNS.md)
 - Replaced region-sized color tiles with per-horizontal-chunk-column map cells. At 1 voxel/pixel, each 8x8 voxel chunk column occupies an 8x8 pixel cell; coarser scales aggregate those cells using the existing `Yellow > Red > Green > Black` priority.
 - Read individual R55 record keys to distinguish pending dirty-overlay records from compacted snapshot records, rather than coloring an entire region based only on the presence of a `_dirty.r55` or `.r55` file.
 - Fold the four vertical subchunk records at each XZ chunk-column coordinate into one map cell, preserving the strongest status. RAM dirty columns are also painted at chunk-column granularity.
 - Kept the adaptive square map, incremental LCD diff renderer, and R55 storage format unchanged. The later V61j lifecycle update expands the map buffer to 3 bits per pixel. Added native tests for 8x8 cell geometry, negative coordinates, coarse aggregation, and dirty-overlay versus snapshot record status.
 
-## V61g (2026-12-03) — Incremental LCD save-map updates
+## V61g (2026-12-03 06:26:46; ZIP timestamp, timezone unspecified) — Incremental LCD save-map updates
 See [SAVE_MAP_INCREMENTAL.md](version_history/SAVE_MAP_INCREMENTAL.md)
 - Changed the shutdown map renderer from full-map retransmission on every map refresh to packed-map comparison against the last transmitted frame.
 - Only changed map pixels are sent to the ST7735, grouped into contiguous horizontal runs of identical new status; unchanged rows produce no LCD writes.
 - Full-screen/map redraw remains available for the initial saving screen or a changed map geometry. The title strip and progress bar update independently without clearing the map.
 - Added host tests for changed-run grouping and unchanged-row detection. V61f's original save/compaction behavior and changelog entry are retained.
 
-## V61f (2026-12-03) — LCD world-save progress & spatial compaction map
+## V61f (2026-12-03 06:12:46; ZIP timestamp, timezone unspecified) — LCD world-save progress & spatial compaction map
 See [SAVE_PROGRESS_LCD.md](version_history/SAVE_PROGRESS_LCD.md)
 - Added a shutdown/save overlay to the 128x128 ST7735 LCD: full-width `Saving world... xxx%` strip, square region map (up to 96x96 map pixels), and a 100x12 compaction progress bar.
 - Map scale adapts by powers of two from 1 voxel/pixel upward without a fixed aggregation ceiling; the square map is centered on the affected-region bounding-box midpoint.
@@ -49,7 +49,7 @@ See [SAVE_PROGRESS_LCD.md](version_history/SAVE_PROGRESS_LCD.md)
 - Added watchdog yields throughout append/index/compaction work and lightweight progress-only redraws between less frequent full map refreshes. R55 storage layout is unchanged.
 - Added native tests for map scaling, square centering, status priority, nearest-first compaction, and full-world save progress; rebuilt WASM and verified save/reload. Arduino hardware compilation and physical LCD/watchdog validation remain pending.
 
-## V61e (2026-12-03) — Adafruit SSD1306 menu backend (software integration)
+## V61e (2026-12-02 17:09:24; ZIP timestamp, timezone unspecified) — Adafruit SSD1306 menu backend (software integration)
 See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added an optional 128x64 SSD1306 I2C backend using the maintained `Adafruit_SSD1306` and `Adafruit_GFX` libraries.
 - Reuses the existing 1-bit page-major menu framebuffer; OLED-only mode binds directly to `getBuffer()` to avoid a duplicate 1 KiB framebuffer, while dual-display mode copies it before flushing.
@@ -58,7 +58,7 @@ See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added host transport tests for framebuffer byte parity and one-flush behavior.
 - Physical OLED/I2C validation and Arduino firmware compilation with the Adafruit dependencies remain pending.
 
-## V61d (in progress) — SSD1306 menu UI foundation
+## V61d (2026-12-02 16:55:06; ZIP timestamp, timezone unspecified) — SSD1306 menu UI foundation
 See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added a portable 128x64, 1-bit SSD1306-style menu canvas with the 16-row yellow HUD band, row-15 divider, two visible menu entries, menu/info divider, and two contextual information rows.
 - Adapted all existing device menu pages to the compact layout while preserving existing input and menu-action handling.

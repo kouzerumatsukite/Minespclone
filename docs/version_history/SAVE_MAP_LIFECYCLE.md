@@ -1,5 +1,8 @@
 # V61j — Four-stage save-map lifecycle
 
+**Recorded ZIP timestamp:** 2026-12-03 07:49:04 (timezone unspecified; `SAVE_MAP_LIFECYCLE.md` entry in the V61j full archive).
+
+
 Date: 2026-12-03
 
 ## Goal

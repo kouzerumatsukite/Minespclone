@@ -1,5 +1,8 @@
 # V61g — Incremental LCD save-map updates
 
+**Recorded ZIP timestamp:** 2026-12-03 06:26:46 (timezone unspecified; `SAVE_MAP_INCREMENTAL.md` entry in the V61g full archive).
+
+
 ## Behavior
 
 - The first save-screen frame performs a full LCD redraw and initializes a retained 2-bit-per-pixel map cache.

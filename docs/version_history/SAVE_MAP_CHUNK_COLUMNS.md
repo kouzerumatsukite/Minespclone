@@ -1,5 +1,8 @@
 # V61h — Chunk-column save-map resolution
 
+**Recorded ZIP timestamp:** 2026-12-03 06:54:44 (timezone unspecified; `SAVE_MAP_CHUNK_COLUMNS.md` entry in the V61h full archive).
+
+
 ## Problem
 
 V61f/V61g painted a whole 32x32-voxel region with one color. This hid the spatial distribution of edits and made small changes appear as large squares.

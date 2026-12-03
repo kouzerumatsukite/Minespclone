@@ -1,5 +1,7 @@
 # Save checkpoint and interruptible compaction
 
+**Recorded:** 2026-12-03 16:49:31 WITA (UTC+08:00)
+
 V61k separates persistence-critical work from optional region compaction.
 
 ## Save phases
