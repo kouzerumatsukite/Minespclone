@@ -35,6 +35,11 @@ static MockLcd lcd;
 #include "../../firmware/minespclone/device_font.h"
 
 int main() {
+  // The ESP8266 menu's active variable-width font stores its glyph offsets
+  // in flash. Keep the position table at a 4-byte boundary for the alignment
+  // experiment; the target linker map must still be checked after flashing.
+  assert((reinterpret_cast<uintptr_t>(font_kouzuNx7_pos) & 3u) == 0u);
+
   const int narrow = menuFontWidth("iii");
   const int wide = menuFontWidth("WWW");
   assert(narrow < wide);
@@ -79,6 +84,6 @@ int main() {
   menuFontPixelTft(40, 40, 0xFFFF, 128);
   assert(lcd.pixels[40][40] != TFT_BLACK);
   assert(lcd.drawPixels == 0);
-  puts("font_adapter_test: PASS (variable-width glyphs, RGB565 output, clipping, writePixel transaction path)");
+  puts("font_adapter_test: PASS (4-byte font offsets, variable-width glyphs, RGB565 output, clipping, writePixel transaction path)");
   return 0;
 }

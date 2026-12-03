@@ -1,0 +1,18 @@
+V61p.3 font alignment experiment — host regression results
+Date: 2026-12-03 14:11:09 WITA (UTC+08:00)
+
+Host command (each test):
+  g++ -std=gnu++14 -Wall -Wextra -Werror tests/cpp/<test>.cpp
+
+Results:
+  PASS font_adapter_test
+    - Confirms the active font_kouzuNx7_pos object is 4-byte aligned in the host test build.
+    - Retains variable-width font metrics, RGB565 output, clipping, and writePixel transaction assertions.
+  PASS oled_menu_test
+  PASS oled_transport_test
+  PASS menu_console_test
+
+Limitations:
+  - This host test does not prove the ESP8266 linker placed the IROM table at a 4-byte boundary. Confirm the exact firmware build's .map/.elf.
+  - ESP8266 Arduino target compilation and physical TFT runtime validation have not been performed here.
+  - The pgm_read_word() accesses and V61p.2 writePixel() behavior are unchanged; this is an alignment-only diagnostic experiment.

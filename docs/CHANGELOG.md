@@ -1,5 +1,11 @@
 # Changelog
 
+## V61p.3 (2026-12-03 14:10:20 WITA (UTC+08:00)) — Align active font position table
+See [V61P3_FONT_ALIGNMENT.md](version_history/V61P3_FONT_ALIGNMENT.md)
+- Give the active `font_kouzuNx7_pos` flash-resident glyph-offset table an explicit 4-byte alignment requirement. Leave the font reader's `pgm_read_word()` accesses and the V61p.2 TFT `writePixel()` transaction path unchanged so this remains a controlled alignment experiment.
+- Extend the native font-adapter regression test to assert that the active position table address is 4-byte aligned.
+- The four native UI regression tests (`font_adapter_test`, `oled_menu_test`, `oled_transport_test`, and `menu_console_test`) pass. Native source-level validation confirms the declared alignment, but only the ESP8266 link map and a physical menu test can establish the final target address and whether this changes the reported exception.
+
 ## V61p.2 (2026-12-03 21:50:16 WITA (UTC+08:00)) — TFT font pixel transaction fix
 See [V61P2_TFT_FONT_TRANSACTION.md](version_history/V61P2_TFT_FONT_TRANSACTION.md)
 - Replace `lcd.drawPixel()` with `lcd.writePixel()` in the TFT font callback because the renderer already holds an explicit LovyanGFX `startWrite()` transaction while emitting glyph pixels.
