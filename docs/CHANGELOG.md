@@ -10,6 +10,7 @@ See [SAVE_CHECKPOINT.md](version_history/SAVE_CHECKPOINT.md)
 - The RAM flush and metadata commit are non-interruptible. Pressing M again during phase 3 requests cancellation only after the currently active region finishes its crash-safe compaction transaction; remaining dirty overlays are preserved for a future save.
 - Metadata now writes to `meta.tmp`, flushes and verifies it, then swaps through `meta.bak` before committing `meta.bin`. Startup recovery promotes a valid temporary file or restores a valid backup after an interrupted rename sequence.
 - Added native tests for metadata-before-compaction ordering, early compaction cancellation with pending overlays retained, and interrupted metadata-commit recovery. R55 region storage format is unchanged.
+- **Earlier engine and renderer archives integrated (2026-12-03 17:20:01 WITA (UTC+08:00)):** Expanded the historical record with project V1–V10 and renderer experiment V8–V49 single-file source snapshots in [LEGACY_ENGINE_HISTORY_V1_V10.md](version_history/LEGACY_ENGINE_HISTORY_V1_V10.md) and [LEGACY_RENDERER_EXPERIMENTS_V8_V49.md](version_history/LEGACY_RENDERER_EXPERIMENTS_V8_V49.md), based on adjacent source-snapshot comparisons, exact cross-archive hash matches, and explicitly labelled ZIP timestamps.
 
 ## V61j (2026-12-03 07:49:04; ZIP timestamp, timezone unspecified) — Four-stage save-map lifecycle
 See [SAVE_MAP_LIFECYCLE.md](version_history/SAVE_MAP_LIFECYCLE.md)
@@ -84,6 +85,17 @@ See [V61.md](version_history/V61.md)
 - Replaced `build.sh` with `build-wasm.sh`, added Windows `build-wasm.bat`, and configured GitHub Actions workflows (`build-wasm.yaml`, `static.yml`).
 - Added `web/index.html` redirect and expanded `README.md` with LLVM/WASM build guides, ESP8266/ESP32 ST7735 wiring pinouts, Arduino IDE setup, and launch steps.
 - No functional engine, codec, or renderer changes; outside-world ceiling ray-entry remains deferred.
+
+
+## Legacy project snapshots V1–V10 and renderer experiments V8–V49 (2026-11-27 – 2026-11-29; ZIP snapshot timestamps)
+
+See [LEGACY_ENGINE_HISTORY_V1_V10.md](version_history/LEGACY_ENGINE_HISTORY_V1_V10.md) for the early project snapshots and cross-archive version mapping, and [LEGACY_RENDERER_EXPERIMENTS_V8_V49.md](version_history/LEGACY_RENDERER_EXPERIMENTS_V8_V49.md) for the renderer experiment timeline.
+
+- Recovered the original V1–V6 engine foundations: sparse subchunk storage, toroidal streaming, procedural terrain, LittleFS dirty persistence, hierarchical DDA, WebGL/server modes, interlaced LCD, 3D subchunk residency, greedy eviction, and Y-slab traversal.
+- Reconstructed the later renderer progression from fixed-point Vertical Sweep through packet rejection, multilevel occupancy hierarchy, HDDA, Horizontal Packet experiments, and Plane Sweep.
+- Recorded subsequent experiments in direct empty-run skipping, SWAR occupancy extraction, packet/cache layouts, analytical cube advancement, specialized 8-cube traversal, benchmark camera reproducibility, traversal profiling, reciprocal arithmetic, and axis selection.
+- Included every snapshot present in the archive, including V13 fix and V39b compatibility snapshots. Missing version numbers are explicitly listed rather than inferred.
+- All listed times are raw ZIP entry modification timestamps (timezone unspecified), not confirmed release timestamps. Duplicate V43 archive entries were verified byte-identical.
 
 ---
 

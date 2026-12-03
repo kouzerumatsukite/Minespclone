@@ -1,9 +1,15 @@
 # Reconstructed development history
 
-Each tag identifies a recovered source snapshot. Commit dates are import dates, not original development dates. Early single-file sketches are normalized to `main/main.ino`. Archive contents are otherwise preserved; shell scripts are marked executable. No original Git history was available.
+Each row identifies a recovered source snapshot. Rows without a recovered commit ID are archive-only snapshots, not claims about original Git tags. Commit dates are import dates, not original development dates. The imported Git-history snapshots use `main/main.ino` for early single-file sketches; archive-only v1–v6 rows retain their original paths inside `Arduino.zip`. Archive contents are otherwise preserved; shell scripts are marked executable. No original Git history was available.
 
 | Tag | Source snapshot | Commit |
 |---|---|---|
+| v1 | `Arduino.zip:minespclone/minespclone.ino` | — (archive snapshot; no recovered commit ID) |
+| v2 | `Arduino.zip:minespclone_2/minespclone_2.ino` | — (archive snapshot; no recovered commit ID) |
+| v3 | `Arduino.zip:minespclone_3/minespclone_3.ino` | — (archive snapshot; no recovered commit ID) |
+| v4 | `Arduino.zip:minespclone_4/minespclone_4.ino` | — (archive snapshot; no recovered commit ID) |
+| v5 | `Arduino.zip:minespclone_5/minespclone_5.ino` | — (archive snapshot; no recovered commit ID) |
+| v6 | `Arduino.zip:minespclone_6/minespclone_6.ino` | — (archive snapshot; no recovered commit ID) |
 | v7 | `minespclone_7.ino` | `a72ef1e6cb70` |
 | v8 | `minespclone_8_vertical_sweep.ino` | `e4810d315e71` |
 | v9 | `minespclone_9_fixed_sweep.ino` | `123b9031a40d` |
@@ -72,3 +78,14 @@ Each tag identifies a recovered source snapshot. Commit dates are import dates, 
 | v59j | `minespclone_v59j.zip` | `c817ea7373bc` |
 | v59k | `minespclone_v59k.zip` | `e3a9ef917bc9` |
 | v59l | `minespclone_v59l.zip` | `bf846e04e980` |
+
+
+## Additional archive cross-reference
+
+`Arduino.zip` supplied six earlier project snapshots (v1–v6) that were not listed in the original import table. Its project snapshots v7–v10 overlap the later renderer experiment archive:
+- project v7 is byte-identical to renderer experiment v11;
+- project v8 matches renderer experiment v18 except for `#pragma GCC optimize("O2")`;
+- project v9 is byte-identical to renderer experiment v24;
+- project v10 is byte-identical to renderer experiment v49.
+
+These are source-snapshot relationships, not recovered original Git tags. The corresponding ZIP timestamps are documented as file modification times with timezone unspecified in `LEGACY_ENGINE_RENDERER_HISTORY_V1_V49.md`.
