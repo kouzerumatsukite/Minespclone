@@ -1,5 +1,12 @@
 # Changelog
 
+## V61p.1 (2026-12-03 21:35:00 WITA (UTC+08:00)) — Arduino min/max overload compile fix
+See [V61P_COMPILE_FIX.md](version_history/V61P_COMPILE_FIX.md)
+- Remove the local `min()` and `max()` compatibility templates from `device_oled_menu.h`; the font renderer no longer depends on unqualified calls to either helper.
+- Rewrite `font_setClip()` with equivalent conditional expressions, preserving the original lower/upper clipping behavior without colliding with `std::min` / `std::max` made visible by Arduino cores.
+- Add a compile regression test that imports `std::min` and `std::max` before including the OLED menu header, then verifies default, bounded, and reset clipping values.
+- All four strict native UI tests and the existing codec, engine, small-pool engine, noise, and save-map native tests pass. ESP8266/ESP32 Arduino target compilation and physical hardware validation remain pending.
+
 ## V61p (2026-12-03 21:27:58 WITA (UTC+08:00)) — Shared font renderer and live menu diagnostics
 See [MENU_FONT_DIAGNOSTICS_V61P.md](version_history/MENU_FONT_DIAGNOSTICS_V61P.md)
 - Integrate the project's variable-width `font_kouzuNx7` renderer into both TFT and SSD1306 menus, replacing the OLED's duplicate fixed glyph drawer and the TFT menu's built-in font calls. Keep the full font collection available while selecting only Nx7 assets for firmware to limit flash usage.

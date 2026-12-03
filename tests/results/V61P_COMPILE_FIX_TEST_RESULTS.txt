@@ -1,0 +1,21 @@
+V61p.1 — Arduino min/max overload compile fix
+Run date: 2026-12-03 21:35:00 WITA (UTC+08:00)
+
+PASS — strict native UI tests (`g++ -std=c++11 -O2 -Wall -Wextra -Werror`):
+- `font_adapter_test.cpp`: explicitly imports `std::min` and `std::max` before `device_oled_menu.h`; verifies the former ambiguous-overload scenario now compiles and checks clip bounds/reset.
+- `menu_console_test.cpp`.
+- `oled_menu_test.cpp`.
+- `oled_transport_test.cpp`.
+
+PASS — existing native regression tests:
+- `codec_test.cpp`: 20,000 codec round trips and truncated-stream checks.
+- `native_test.cpp`.
+- `native_test.cpp` with `-DENGINE_SMALL_POOL`.
+- `noise_test.cpp`.
+- `save_map_test.cpp`.
+
+NOT RUN:
+- ESP8266 / ESP32 Arduino target compilation. The host environment does not have the user's exact ESP8266 Arduino core and LovyanGFX setup.
+- Physical TFT / SSD1306 rendering and I2C validation.
+
+Scope: this correction changes only font clip-bound helper resolution and removes unused local compatibility templates. No display geometry, font data, rendering callback, network status, or diagnostic behavior was changed.

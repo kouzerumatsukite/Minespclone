@@ -1,6 +1,12 @@
 #include <cassert>
 #include <cstdint>
 #include <cstdio>
+#include <algorithm>
+
+// Arduino cores commonly make these overloads visible to unqualified calls.
+// Keep this regression setup before device_oled_menu.h is included.
+using std::max;
+using std::min;
 
 static constexpr int SCREEN_W = 128;
 static constexpr int SCREEN_H = 128;
@@ -27,6 +33,17 @@ int main() {
   assert(narrow < wide);
   assert(menuFontWidth("STA 192.168.1.100") <= 120);
   assert(menuFontWidth("AP 192.168.4.1 WS:12 FREE:120K") <= 123);
+
+  // Clip-boundary helper must compile with std::min/max visible and preserve
+  // the original [0, CANVAS_WIDTH] clipping behavior.
+  font_setClip(-8, 200);
+  assert(font_clipMinX == 0 && font_clipMaxX == SCREEN_W);
+  font_setClip(12, 80);
+  assert(font_clipMinX == 12 && font_clipMaxX == 80);
+  font_setClip(-5, 64);
+  assert(font_clipMinX == 0 && font_clipMaxX == 64);
+  font_resetClip();
+  assert(font_clipMinX == 0 && font_clipMaxX == SCREEN_W);
 
   const int advance = menuFontDrawTft("Menu", 4, 8, 0xFFFF, TFT_BLACK, 4, 124);
   assert(advance > 0);

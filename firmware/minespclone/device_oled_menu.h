@@ -5,13 +5,6 @@
 #include <stddef.h>
 #include <string.h>
 
-// fonts.h expects these Arduino helpers; provide host equivalents for native UI tests.
-#ifndef max
-template <typename T> static inline T max(T a, T b) { return a > b ? a : b; }
-#endif
-#ifndef min
-template <typename T> static inline T min(T a, T b) { return a < b ? a : b; }
-#endif
 #ifndef CANVAS_WIDTH
 #define CANVAS_WIDTH 128
 #endif

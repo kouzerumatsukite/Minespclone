@@ -44,8 +44,10 @@ int font_clipMinX = 0;
 int font_clipMaxX = CANVAS_WIDTH;
 
 void font_setClip(int minX = 0, int maxX = CANVAS_WIDTH){
-  font_clipMinX = max(0, minX);
-  font_clipMaxX = min(CANVAS_WIDTH, maxX);
+  // Avoid unqualified min/max: Arduino cores may import std::min/max,
+  // which can collide with local compatibility helpers.
+  font_clipMinX = minX > 0 ? minX : 0;
+  font_clipMaxX = maxX < CANVAS_WIDTH ? maxX : CANVAS_WIDTH;
 }
 
 void font_resetClip(){
