@@ -1,0 +1,29 @@
+V61p — Shared font engine, pinned network status, and live diagnostics
+Run date: 2026-12-03 21:27:58 WITA (UTC+08:00)
+
+PASS — strict UI-native tests (g++ -std=c++11 -O2 -Wall -Wextra -Werror):
+- font_adapter_test.cpp: variable-width metrics, STA/AP status-line fit, RGB565 pixel callback, clipping, and transaction boundaries.
+- menu_console_test.cpp: 24-column/two-row rolling log, ANSI colors, wrapping, and chronological output.
+- oled_menu_test.cpp: 128x64 layout, selected-row inversion, variable-width text, and clipping.
+- oled_transport_test.cpp: direct LovyanGFX panel-buffer contract, page-major writes, and no-copy binding.
+
+PASS — existing native regression suite:
+- codec_test.cpp: 20,000 codec round trips and truncated-stream checks.
+- native_test.cpp: texture atlas parity, pool, region append/reload, fault injection, compaction, save checkpoint, quit-release, metadata recovery, renderer parity, and adaptive allocation checks.
+- native_test.cpp with -DENGINE_SMALL_POOL: compact-pool regression checks.
+- noise_test.cpp: noise interpolation/range checks.
+- save_map_test.cpp: save-map checks.
+
+PASS — WASM:
+- sh build-wasm.sh
+- Node WebAssembly.compile() accepted web/engine.wasm.
+- web/engine.wasm is byte-identical to the V61o baseline.
+
+Legacy JavaScript tests (not changed by V61p):
+- 25 passed, 13 failed, 1 skipped.
+- Failures are existing expected-value mismatches, incomplete DOM mocks, or missing historical/alternate-WASM fixtures; cross_version_test.js was skipped because tests/minespclone_v59i/lab.js is absent.
+- lab.js and volume_gl_test.js ran successfully with temporary local links; temporary links were removed.
+
+NOT RUN:
+- ESP8266/ESP32 Arduino target compile: Arduino CLI/PlatformIO and the target LovyanGFX package are not installed in this environment.
+- Physical ST7735/SSD1306 rendering, I2C ACK/transfer, contrast, and readability checks.

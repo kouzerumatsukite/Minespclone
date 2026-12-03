@@ -7,6 +7,7 @@ static_assert(OLED_MENU_FB_SIZE == 1024, "SSD1306 128x64 framebuffer must be 102
 int main() {
   uint8_t framebuffer[OLED_MENU_FB_SIZE] = {};
   OledMenuCanvas canvas(framebuffer);
+  assert(OledMenuCanvas::textWidth("iii") < OledMenuCanvas::textWidth("WWW"));
   const OledMenuItem items[] = {
     {"PLAY GAME", nullptr},
     {"ENGINE SETTINGS", nullptr},
@@ -32,6 +33,13 @@ int main() {
   for (int y = 44; y < 62; ++y)
     for (int x = 0; x < OLED_MENU_W; ++x) infoInk |= canvas.pixel(x, y);
   assert(titleInk && infoInk);
+
+  // Variable-width font clipping must not leak pixels beyond the requested text region.
+  canvas.clear();
+  canvas.drawTextClipped(10, 20, "WWWWWWWW", true, 12);
+  for (int y = 20; y < 27; ++y)
+    for (int x = 22; x < OLED_MENU_W; ++x)
+      assert(!canvas.pixel(x, y));
 
   top = renderOledMenu(canvas, "RENDER SETTINGS", items, 4, 2, "RAY STEPS 32", "LOWER = FASTER");
   assert(top == 1);

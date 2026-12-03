@@ -8,18 +8,19 @@ static uint32_t splash_start_ms = 0;
 static void appSetup() {
   Serial.begin(115200);
   delay(100);
-  Serial.println(F("\n[ESP8266] Initializing Voxel Engine + WebGL Render Server..."));
+  platformLog("\n[ESP8266] Initializing Voxel Engine + WebGL Render Server...\n");
 
   fs_ready = LittleFS.begin();
   loadConfig();
   refreshSavedWorldFlag();
 
 #if MINESPCLONE_SSD1306_MENU
-  Serial.println(F("[OLED] Initializing OLED..."));
-  platformBeginSsd1306Menu();
-  #if MINESPCLONE_SSD1306_MENU_ONLY
-  if (oled_ready) oled_menu_canvas.bind(oled.getBuffer());
-  #endif
+  platformLog("[OLED] Initializing OLED...\n");
+  if (platformBeginSsd1306Menu()) {
+    oled_menu_canvas.bind(oled.framebuffer());
+  } else {
+    platformLog("[OLED] SSD1306 unavailable; continuing with remaining display\n");
+  }
 #endif
 #if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
   lcd.init();
@@ -35,8 +36,8 @@ static void appSetup() {
   splash_start_ms = millis();
   drawSplashScreen();
 
-  Serial.printf("[ESP8266] Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
-                ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
+  platformLog("[ESP8266] Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
+              ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
 }
 
 static uint32_t cameraFloatBits(float f) { uint32_t u; memcpy(&u,&f,4); return u; }
@@ -179,6 +180,7 @@ static void appLoop() {
     releasePlaneLanes();
     frame_clock_valid = false;
     smooth_frame_us = 0.0f;
+    if (menuStatusSync()) menu_dirty = true;
     updateMenuInput();
     renderMenuScreen();
     yield();

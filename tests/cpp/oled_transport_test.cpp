@@ -2,53 +2,41 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "../../firmware/minespclone/device_oled_transport.h"
-
-struct MockSsd1306 {
-  uint8_t framebuffer[OLED_MENU_FB_SIZE];
-  unsigned flushes;
-  MockSsd1306() : flushes(0) { memset(framebuffer, 0, sizeof(framebuffer)); }
-  int width() const { return OLED_MENU_W; }
-  int height() const { return OLED_MENU_H; }
-  uint8_t* getBuffer() { return framebuffer; }
-  void display() { ++flushes; }
-};
+#include "../../firmware/minespclone/device_oled_menu.h"
 
 int main() {
-  uint8_t canvasBuffer[OLED_MENU_FB_SIZE] = {};
-  OledMenuCanvas canvas(canvasBuffer);
+  uint8_t panelFramebuffer[OLED_MENU_FB_SIZE] = {};
+  OledMenuCanvas canvas;
+  canvas.bind(panelFramebuffer); // Same direct-buffer contract used by the LovyanGFX SSD1306 panel.
+
+  const OledMenuItem items[] = {
+    {"PLAY GAME", nullptr},
+    {"ENGINE SETTINGS", nullptr},
+    {"RENDER SETTINGS", nullptr},
+    {"WI-FI SETTINGS", nullptr}
+  };
+  renderOledMenu(canvas, "MINESPCLONE", items, 4, 1,
+                 "STA OFFLINE", "AP 192.168.4.1");
+
+  assert(canvas.pixels == panelFramebuffer);
+  assert(memcmp(panelFramebuffer, canvas.pixels, OLED_MENU_FB_SIZE) == 0);
+  assert((panelFramebuffer[1 * OLED_MENU_W] & 0x80U) != 0); // HUD separator row, page-major bit 7.
+  bool titlePixels = false;
+  for (unsigned i = 0; i < OLED_MENU_W; ++i) titlePixels |= panelFramebuffer[i] != 0;
+  assert(titlePixels); // Variable-width title glyphs are written into page 0.
+
+  // Direct panel-buffer mutation remains visible to the canvas without a copy.
   canvas.clear();
   canvas.setPixel(0, 0);
   canvas.setPixel(127, 63);
   canvas.setPixel(42, 16);
+  assert(panelFramebuffer[0] == 0x01);
+  assert(panelFramebuffer[2 * OLED_MENU_W + 42] == 0x01);
+  assert(panelFramebuffer[7 * OLED_MENU_W + 127] == 0x80);
 
-  MockSsd1306 display;
-  assert(oledTransferMenuFrame(display, canvas.pixels, OLED_MENU_FB_SIZE));
-  assert(display.flushes == 1);
-  assert(memcmp(display.framebuffer, canvas.pixels, OLED_MENU_FB_SIZE) == 0);
-  assert(display.framebuffer[0] == 0x01);
-  assert(display.framebuffer[2 * OLED_MENU_W + 42] == 0x01);
-  assert(display.framebuffer[7 * OLED_MENU_W + 127] == 0x80);
-
-  assert(!oledTransferMenuFrame(display, nullptr, OLED_MENU_FB_SIZE));
-  assert(!oledTransferMenuFrame(display, canvas.pixels, OLED_MENU_FB_SIZE - 1));
-  assert(display.flushes == 1);
-
-  struct WrongSizeDisplay : MockSsd1306 {
-    int width() const { return 128; }
-    int height() const { return 32; }
-  } wrong;
-  assert(!oledTransferMenuFrame(wrong, canvas.pixels, OLED_MENU_FB_SIZE));
-  assert(wrong.flushes == 0);
-
-  // Direct binding to the Adafruit-owned buffer avoids a redundant copy.
-  OledMenuCanvas direct;
-  direct.bind(display.getBuffer());
-  direct.clear();
-  direct.setPixel(9, 9);
-  assert(oledTransferMenuFrame(display, direct.pixels, OLED_MENU_FB_SIZE));
-  assert(display.flushes == 2);
-  assert(display.framebuffer[OLED_MENU_W + 9] & (1U << 1));
-  puts("OLED transport adapter tests: PASS (frame parity, bounds, direct buffer binding, one flush)");
+  OledMenuCanvas unavailable;
+  assert(!unavailable.pixels);
+  assert(renderOledMenu(unavailable, "NO BUFFER", items, 4, 0, "", "") == 0);
+  puts("OLED panel-buffer tests: PASS (LovyanGFX direct 1-bit buffer binding, no copy)");
   return 0;
 }

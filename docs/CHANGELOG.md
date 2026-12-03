@@ -1,5 +1,19 @@
 # Changelog
 
+## V61p (2026-12-03 21:27:58 WITA (UTC+08:00)) — Shared font renderer and live menu diagnostics
+See [MENU_FONT_DIAGNOSTICS_V61P.md](version_history/MENU_FONT_DIAGNOSTICS_V61P.md)
+- Integrate the project's variable-width `font_kouzuNx7` renderer into both TFT and SSD1306 menus, replacing the OLED's duplicate fixed glyph drawer and the TFT menu's built-in font calls. Keep the full font collection available while selecting only Nx7 assets for firmware to limit flash usage.
+- Keep STA and AP addresses pinned on the TFT footer, alongside WebSocket client count and free heap; reserve the other two footer rows for the latest diagnostic messages. `platformLog()` now mirrors diagnostics to Serial and the screen, with red errors and yellow warnings.
+- Replace the optional Adafruit SSD1306 backend with LovyanGFX `Panel_SSD1306` + `Bus_I2C`; bind the OLED canvas directly to the panel's 1-bit buffer and explicitly flush the full panel once per menu redraw. Preserve the TFT CS/DC pins and existing feature defaults.
+- Add native tests for font rendering/clipping, pinned-status line fit, rolling diagnostics, and direct OLED panel-buffer binding. All native C++ tests and the WASM build pass. The legacy JS suite is unchanged from V61o and reports 25 pass / 13 stale-or-fixture failures / 1 skipped. ESP Arduino target compilation and physical display validation remain pending.
+
+## V61o (2026-12-03 20:42:25 WITA (UTC+08:00)) — Unified four-row menu and ANSI status console
+See [MENU_UI_V61O.md](version_history/MENU_UI_V61O.md)
+- Replace separately positioned TFT menu screens with a shared layout: four full-width scrollable menu rows, four selected-item description lines, and a four-line rolling console.
+- Add a portable per-character ANSI-style console supporting 16-color, 256-color, and true-color foreground sequences. Main Menu initializes it with STA, AP, Free Memory, and WS Client status; later status changes append only the changed line.
+- Use one menu-item-count function for both rendering and input navigation. Shorten all menu return labels to `Back` without changing cursor indices or navigation behavior.
+- Add native console tests for color parsing, line wrapping, chronological display, and rolling output. Native, compact-pool, codec, noise, save-map, OLED, and WASM checks pass; ESP8266 firmware compilation and physical LCD validation remain pending.
+
 ## V61n (2026-12-03 20:27:53 WITA (UTC+08:00)) — Compile-time flash texture atlases
 See [TEXTURE_ATLAS_CONSTEXPR.md](version_history/TEXTURE_ATLAS_CONSTEXPR.md)
 - Replace the mutable side and top texture arrays with C++11 `constexpr` atlas tables stored in `ENGINE_FLASH`; the two tables move 7,168 bytes of source-level storage out of BSS and into program flash.

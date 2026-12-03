@@ -1,0 +1,14 @@
+V61o — Unified four-row menu and ANSI status console
+Integrated: 2026-12-03 20:42:25 WITA (UTC+08:00)
+
+PASS: tests/cpp/menu_console_test.cpp (GNU C++11): standard ANSI colors, 256-color foreground, true-color foreground, reset, line wrapping, four-line chronological display, and rolling output.
+PASS: tests/cpp/native_test.cpp (GNU C++11, normal pool layout).
+PASS: tests/cpp/native_test.cpp with ENGINE_SMALL_POOL.
+PASS: tests/cpp/codec_test.cpp (20,000 round trips and truncated-stream checks).
+PASS: tests/cpp/noise_test.cpp.
+PASS: tests/cpp/save_map_test.cpp.
+PASS: tests/cpp/oled_menu_test.cpp.
+PASS: tests/cpp/oled_transport_test.cpp.
+PASS: sh build-wasm.sh.
+
+NOT RUN: ESP8266 Arduino firmware compilation and physical TFT menu validation. Arduino CLI / ESP8266 core toolchain is unavailable in this environment.

@@ -1,0 +1,50 @@
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+#include "../../firmware/minespclone/menu_console.h"
+
+static uint16_t rgb565(unsigned r, unsigned g, unsigned b) {
+  return (uint16_t)(((r & 0xF8U) << 8) | ((g & 0xFCU) << 3) | (b >> 3));
+}
+
+int main() {
+  MenuConsole c;
+  c.print("STA ");
+  c.print("\x1b[32m192.168.1.2\x1b[0m");
+  assert(c.displayChar(1, 0) == 'S');
+  assert(c.displayChar(1, 4) == '1');
+  assert(c.displayColor(1, 0) == 0xFFFF);
+  assert(c.displayColor(1, 4) == rgb565(0, 170, 0));
+
+  c.clear();
+  c.println("one");
+  assert(c.displayChar(1, 0) == 'o');
+  assert(c.displayChar(1, 1) == 'n');
+  assert(c.displayChar(1, 2) == 'e');
+  assert(c.displayChar(0, 0) == ' ');
+
+  c.clear();
+  c.print("one\ntwo\nthree\nfour");
+  assert(c.displayChar(0, 0) == 't');
+  assert(c.displayChar(1, 0) == 'f');
+
+  c.newline();
+  c.print("five");
+  assert(c.displayChar(0, 0) == 'f');
+  assert(c.displayChar(1, 0) == 'f');
+  assert(c.displayChar(1, 1) == 'i');
+
+  c.clear();
+  c.print("\x1b[38;2;255;0;0mR\x1b[38;5;46mG\x1b[0mW");
+  assert(c.displayColor(1, 0) == rgb565(255, 0, 0));
+  assert(c.displayColor(1, 1) == rgb565(0, 255, 0));
+  assert(c.displayColor(1, 2) == 0xFFFF);
+
+  c.clear();
+  c.print("123456789012345678901234X");
+  assert(c.displayChar(0, 23) == '4');
+  assert(c.displayChar(1, 0) == 'X');
+
+  puts("menu_console_test: PASS (two rolling diagnostic rows, 24 columns, ANSI colors)");
+  return 0;
+}

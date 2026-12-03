@@ -8,7 +8,7 @@
 These are source-file modification timestamps preserved in the patch archives, used as historical fallbacks; they are not independently confirmed release times.
 
 
-This is the first UI-focused step toward the 128x64 SSD1306 display target. It adapts the existing device menu without changing its navigation or action logic.
+This document records the first UI-focused step toward the 128x64 SSD1306 display target. Its V61d/V61e notes are historical; the V61p sections below describe the current font renderer and LovyanGFX backend.
 
 ## Display contract
 
@@ -30,7 +30,7 @@ This is the first UI-focused step toward the 128x64 SSD1306 display target. It a
 | 41-53 | Spacing / first information row |
 | 54-63 | Second information row |
 
-The renderer uses a compact 5x7 uppercase font. Exactly two menu entries are visible at a time. The selected entry is inverted (lit blue-band background with dark glyphs); the other entry uses lit glyphs on the unlit background. The information rows are contextual and do not participate in menu selection.
+The renderer now uses the project variable-width `font_kouzuNx7` through `fonts.h`. Exactly two menu entries are visible at a time. The selected entry is inverted (lit blue-band background with dark glyphs); the other entry uses lit glyphs on the unlit background. The information rows are contextual and do not participate in menu selection.
 
 ## Integration in this stage
 
@@ -38,13 +38,13 @@ The renderer uses a compact 5x7 uppercase font. Exactly two menu entries are vis
 - `device_ui.h` maps all existing menu pages into the compact layout.
 - Existing `handleMenuAction()` and `updateMenuInput()` remain unchanged.
 - The current ST7735 is used to preview the physical yellow/blue band appearance, so the UI can be tuned before connecting an SSD1306.
-- Set `MINESPCLONE_OLED_MENU_PREVIEW` to `0` to restore the previous ST7735 menu renderer.
+- Historical V61d preview behavior; superseded by V61o/V61p, where the ST7735 has its own menu renderer and the preview flag remains disabled by default.
 
 ## Not included yet
 
 - Physical OLED validation
 - OLED gameplay framebuffer conversion and refresh timing
-- Final board-specific SSD1306 pin configuration
+- Physical validation of the configurable board-specific SSD1306 pin configuration
 
 ## Test
 
@@ -55,13 +55,13 @@ g++ -std=c++11 -Wall -Wextra -Werror tests/cpp/oled_transport_test.cpp -o oled_t
 ./oled_transport_test
 ```
 
-The host tests check the 128x64 layout, fixed separators, selected-row inversion, visible two-item window, scrolling, information-row drawing, byte-for-byte transfer, direct framebuffer binding and one-flush behavior.
+The host tests check the 128x64 layout, fixed separators, selected-row inversion, visible two-item window, scrolling, information-row drawing, direct framebuffer binding, page-major writes and no-copy rendering.
 
 
-## Adafruit SSD1306 transport adapter
+## LovyanGFX SSD1306 panel backend (V61p)
 
-The optional firmware backend uses the maintained `Adafruit_SSD1306` I2C driver and its `Adafruit_GFX` dependency. `begin()` allocates the driver's 128x64 framebuffer and initializes the controller; the menu backend then copies the existing 1,024-byte page-major canvas into `getBuffer()` and calls `display()` once per dirty menu redraw. No custom SSD1306 command or I2C protocol code is introduced.
+The optional firmware backend uses LovyanGFX `Panel_SSD1306` with `Bus_I2C`. The panel subclass exposes its protected 1-bit framebuffer to `OledMenuCanvas`, so the portable page-major renderer writes directly into the driver's own 1,024-byte buffer. A dirty menu redraw calls `oled.display()` once; there is no second framebuffer or frame copy. The backend is selected with `MINESPCLONE_SSD1306_MENU=1` and has compile-time configurable I2C pins, address, and bus frequency.
 
-Enable with `MINESPCLONE_SSD1306_MENU=1`. The default `MINESPCLONE_SSD1306_MENU_ONLY=1` disables ST7735 initialization and intentionally limits this milestone to splash/menu UI; gameplay still targets the ST7735 framebuffer path and is blocked in this mode. I2C pins and address are compile-time configurable. The backend probes the configured I2C address before calling `begin()`, because Adafruit's `begin()` return value primarily indicates framebuffer allocation and should not be treated as an address-acknowledgement test.
+On ESP8266 the default I2C pins are GPIO12 (D6) for SDA and GPIO2 (D4) for SCL, avoiding the ST7735's GPIO4 CS and GPIO5 DC. GPIO2 must remain pulled high during boot. ESP32 defaults are GPIO21/22. `MINESPCLONE_SSD1306_MENU_ONLY=1` disables ST7735 initialization and limits the OLED to splash/menu UI; gameplay still targets the ST7735 path and is blocked in this mode. The default `MENU_ONLY` setting remains 0.
 
-Host transport test: `g++ -std=c++11 -Wall -Wextra -Werror tests/cpp/oled_transport_test.cpp -o oled_transport_test && ./oled_transport_test`. Physical I2C communication and target firmware compilation require the Adafruit libraries and hardware and are not covered by the host test.
+The V61p native panel-buffer test checks direct binding, page-major framebuffer updates, and no-copy rendering. It does not replace physical I2C validation or an ESP8266 Arduino target build.

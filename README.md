@@ -116,24 +116,29 @@ arduino-cli core install esp32:esp32
 Open **Sketch > Include Library > Manage Libraries...** and install:
 * **`LovyanGFX`** *(both platforms)*
 * **`ESPAsyncWebServer`** *(both platforms)*
-* **`Adafruit SSD1306`** and **`Adafruit GFX Library`** *(only when enabling the optional SSD1306 menu backend)*
 * **`ESPAsyncTCP`** *(required for ESP8266)*
 * **`AsyncTCP`** *(required for ESP32)*
 
 #### Optional: Enable the SSD1306 menu backend
 
-The 128x64 SSD1306 menu uses Adafruit's maintained driver rather than a project-specific I2C implementation. Install **Adafruit SSD1306** and **Adafruit GFX Library** from Library Manager, then change the existing defaults near the top of `firmware/minespclone/device_platform.h` to:
+The optional 128x64 SSD1306 menu uses **LovyanGFX `Panel_SSD1306` + `Bus_I2C`**, so it shares the project's graphics library with the ST7735. No Adafruit display libraries are required. Change the existing defaults near the top of `firmware/minespclone/device_platform.h` to:
 
 ```cpp
 #define MINESPCLONE_SSD1306_MENU 1
 #define MINESPCLONE_SSD1306_MENU_ONLY 1
 ```
 
-The reference pin defaults are Wemos D1 mini `SDA=GPIO4 (D2)`, `SCL=GPIO5 (D1)` and classic ESP32 DevKit `SDA=GPIO21`, `SCL=GPIO22`. Override `MINESPCLONE_SSD1306_SDA` and `MINESPCLONE_SSD1306_SCL` for other boards. The I2C address defaults to `0x3C`; change `MINESPCLONE_SSD1306_I2C_ADDRESS` to `0x3D` if that is the address used by your module. Adafruit's 128x64 example uses `0x3D`, so check the address printed by an I2C scanner if the probe fails.
+Reference I2C pins are Wemos D1 mini `SDA=GPIO12 (D6)`, `SCL=GPIO2 (D4)` and classic ESP32 DevKit `SDA=GPIO21`, `SCL=GPIO22`. The ESP8266 defaults avoid the ST7735's `CS=GPIO4` and `DC=GPIO5`; GPIO2 is a boot-strapping pin and must remain pulled high, as it normally is on an I2C bus; on Wemos D1 mini it is also the onboard LED pin. Override `MINESPCLONE_SSD1306_SDA` and `MINESPCLONE_SSD1306_SCL` for other boards. The I2C address defaults to `0x3C`; set `MINESPCLONE_SSD1306_I2C_ADDRESS` to `0x3D` if that is the address used by your module.
 
-`MINESPCLONE_SSD1306_MENU_ONLY=1` skips ST7735 initialization and uses the OLED for the menu/splash only. **Gameplay output is not implemented for SSD1306 yet**; the menu prevents starting a world in this mode. Set `MINESPCLONE_SSD1306_MENU_ONLY=0` only when the ST7735 is also connected and your chosen I2C pins do not conflict with its SPI pins.
+`MINESPCLONE_SSD1306_MENU_ONLY=1` skips ST7735 initialization and uses the OLED for the menu/splash only. **Gameplay output is not implemented for SSD1306 yet**; the menu prevents starting a world in this mode. Set `MINESPCLONE_SSD1306_MENU_ONLY=0` when both displays are connected; the OLED gets its compact 128x64 layout while the ST7735 keeps the full four-row menu and diagnostic footer. The default I2C pins are chosen not to overlap the ST7735 pins.
 
-The menu framebuffer is already SSD1306 page-major 1-bit data. In OLED-only mode the canvas binds directly to `Adafruit_SSD1306::getBuffer()` to avoid a duplicate 1 KiB framebuffer; dual-display preview mode copies the 1,024 bytes. Both call `display()` once per menu redraw.
+The SSD1306 canvas binds directly to the 1-bit framebuffer owned by LovyanGFX's `Panel_SSD1306` subclass. The menu renderer writes page-major bytes in place and calls `display(0, 0, 128, 64)` once per menu redraw, avoiding a second 1 KiB framebuffer and a copy.
+
+#### Menu font and diagnostic footer
+
+The TFT and SSD1306 menus share the project font renderer in `firmware/minespclone/fonts.h`, using the variable-width `font_kouzuNx7` face (7-pixel glyph height, 8-pixel line rhythm). The TFT footer keeps `STA <IP>` and `AP <IP> WS:<count> FREE:<KB>K` pinned; the remaining two rows show the newest diagnostic messages. Errors are red, warnings are yellow, and normal messages are light gray. `platformLog()` continues to write to Serial while also feeding the on-screen log, so the menu does not require Serial Monitor to be open.
+
+The firmware enables `MINESPCLONE_FONT_ASSETS_MINIMAL` and includes only the Nx7 font data; the full font collection remains available in `fonts.h` when that guard is not defined.
 
 #### Step 3: Configure, Compile & Flash (`firmware/minespclone/minespclone.ino`)
 

@@ -1,0 +1,58 @@
+#include <cassert>
+#include <cstdint>
+#include <cstdio>
+
+static constexpr int SCREEN_W = 128;
+static constexpr int SCREEN_H = 128;
+static constexpr uint16_t TFT_BLACK = 0x0000;
+
+struct MockLcd {
+  uint16_t pixels[SCREEN_H][SCREEN_W] = {};
+  unsigned begins = 0;
+  unsigned ends = 0;
+  void startWrite() { ++begins; }
+  void endWrite() { ++ends; }
+  void drawPixel(int x, int y, uint16_t color) {
+    if ((unsigned)x < SCREEN_W && (unsigned)y < SCREEN_H) pixels[y][x] = color;
+  }
+};
+
+static MockLcd lcd;
+#include "../../firmware/minespclone/device_oled_menu.h"
+#include "../../firmware/minespclone/device_font.h"
+
+int main() {
+  const int narrow = menuFontWidth("iii");
+  const int wide = menuFontWidth("WWW");
+  assert(narrow < wide);
+  assert(menuFontWidth("STA 192.168.1.100") <= 120);
+  assert(menuFontWidth("AP 192.168.4.1 WS:12 FREE:120K") <= 123);
+
+  const int advance = menuFontDrawTft("Menu", 4, 8, 0xFFFF, TFT_BLACK, 4, 124);
+  assert(advance > 0);
+  assert(lcd.begins == 1 && lcd.ends == 1);
+  bool ink = false;
+  for (int y = 8; y < 15; ++y)
+    for (int x = 4; x < 124; ++x)
+      ink |= lcd.pixels[y][x] != TFT_BLACK;
+  assert(ink);
+
+  for (int y = 0; y < SCREEN_H; ++y)
+    for (int x = 0; x < SCREEN_W; ++x)
+      lcd.pixels[y][x] = TFT_BLACK;
+  menuFontDrawTft("WWWW", 10, 20, 0xFFFF, TFT_BLACK, 10, 22);
+  for (int y = 20; y < 27; ++y)
+    for (int x = 22; x < SCREEN_W; ++x)
+      assert(lcd.pixels[y][x] == TFT_BLACK);
+
+  menuFontBeginTft(TFT_BLACK, 0, SCREEN_W);
+  const int charAdvance = menuFontCharTftRaw('A', 30, 30, 0xFFFF);
+  menuFontEndTft();
+  assert(charAdvance > 0);
+
+  menu_font_tft_background = TFT_BLACK;
+  menuFontPixelTft(40, 40, 0xFFFF, 128);
+  assert(lcd.pixels[40][40] != TFT_BLACK);
+  puts("font_adapter_test: PASS (variable-width glyphs, RGB565 output, clipping, write transactions)");
+  return 0;
+}
