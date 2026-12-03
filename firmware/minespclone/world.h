@@ -172,6 +172,26 @@ static inline uint8_t &getRingLoadedMask(int cx, int cz) {
   return col_loaded_mask[rz][rx];
 }
 
+// Shutdown-only reclamation after every resident dirty column has been
+// persisted to the LittleFS overlay. The save path no longer needs voxel data,
+// but metadata commit and region compaction still need the player/world scalars.
+static void releaseWorldMemoryAfterSave() {
+  releasePlaneLanes();
+  free(subchunk_pool);
+  subchunk_pool=nullptr;
+  active_pool_slots=allocated_pool_capacity=0;
+  poolResetFree();
+  for(int cz=0;cz<MAX_COLS_XZ;++cz)for(int cx=0;cx<MAX_COLS_XZ;++cx){
+    ChunkColumn& col=world_cols[cz][cx];
+    col.nonempty_mask=0;
+    col.dirty=0;
+    for(int sy=0;sy<MAX_SUB_Y;++sy)col.slot_idx[sy]=INVALID_SLOT;
+    col_loaded_mask[cz][cx]=0;
+  }
+  rebuildRenderYBounds();
+  platformLog("[Pool] Released voxel and renderer working memory after overlay flush\n");
+}
+
 // Compute 3D squared distance in sub-chunk units from player's 3D sub-chunk coordinate
 static inline int subchunkDistSq3D(int cx, int sy, int cz, int pcx, int psy, int pcz) {
   int dx = cx - pcx;

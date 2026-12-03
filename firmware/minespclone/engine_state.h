@@ -78,7 +78,9 @@ static uint8_t  lcd_interlace_phase = 0;
 static void saveConfig();
 static bool initNewWorld();
 static bool continueSavedWorld();
-static bool saveFullWorldStateToFlash();
+static void releasePlaneLanes();
+static void releaseWorldMemoryAfterSave();
+static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush=false);
 static void refreshSavedWorldFlag();
 // ============================================================================
 // 3. Q12.20 FIXED-POINT MATH & PLAYER STATE

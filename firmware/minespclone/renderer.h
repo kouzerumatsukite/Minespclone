@@ -1,9 +1,90 @@
 #pragma once
 // Texture atlas, traversal algorithms and viewport dispatch; requires world.h.
-// tex_atlas[block][v * 16 + u] (v = 0 top, v = 15 bottom)
-// top_atlas[block][v * 16 + u] for top cap (hit_axis == 1 && stepY < 0)
-static uint8_t  tex_atlas[BLOCK_COUNT][256];
-static uint8_t  top_atlas[BLOCK_COUNT][256];
+// Compile-time 16x16 procedural texture atlases. ENGINE_FLASH keeps these
+// immutable tables in program flash on ESP targets instead of consuming DRAM.
+template<size_t N>
+struct AtlasByteRow {
+  uint8_t values[N];
+  constexpr uint8_t operator[](size_t i) const { return values[i]; }
+};
+
+template<size_t N>
+struct AtlasTable {
+  AtlasByteRow<256> rows[N];
+  constexpr const AtlasByteRow<256>& operator[](size_t i) const { return rows[i]; }
+  constexpr const uint8_t* ptr(size_t block, size_t pixel) const { return &rows[block].values[pixel]; }
+};
+
+template<size_t... I> struct AtlasIndexSequence {};
+template<size_t N, size_t... I>
+struct AtlasMakeIndexSequence : AtlasMakeIndexSequence<N - 1, N - 1, I...> {};
+template<size_t... I>
+struct AtlasMakeIndexSequence<0, I...> { typedef AtlasIndexSequence<I...> type; };
+
+static constexpr uint8_t atlasGrassGreen(unsigned x, unsigned y) {
+  return (hash2d(x, y, 42) & 3U) == 0 ? 8 : ((hash2d(x, y, 42) & 1U) ? 7 : 6);
+}
+static constexpr uint8_t atlasDirtBase(unsigned x, unsigned y) {
+  return (hash2d(x, y, 42) & 3U) == 0 ? 4 : 5;
+}
+static constexpr unsigned atlasIntegerSqrt(unsigned n, unsigned root = 0) {
+  return (root + 1U) * (root + 1U) > n ? root : atlasIntegerSqrt(n, root + 1U);
+}
+static constexpr unsigned atlasAbsFromSeven(unsigned v) { return v > 7U ? v - 7U : 7U - v; }
+static constexpr unsigned atlasWoodRing(unsigned x, unsigned y) {
+  return atlasIntegerSqrt(atlasAbsFromSeven(x) * atlasAbsFromSeven(x) +
+                          atlasAbsFromSeven(y) * atlasAbsFromSeven(y));
+}
+static constexpr uint8_t atlasWoodTopPixel(unsigned x, unsigned y) {
+  return atlasWoodRing(x, y) % 3U == 0 ? 13 : ((atlasWoodRing(x, y) & 1U) ? 20 : 21);
+}
+static constexpr uint8_t atlasSidePixel(unsigned block, unsigned x, unsigned y) {
+  return block == BLOCK_AIR ? 24 :
+         block == BLOCK_BEDROCK ? ((hash2d(x, y, 42) & 3U) == 0 ? 0 : ((hash2d(x, y, 42) & 1U) ? 1 : 2)) :
+         block == BLOCK_STONE ? (((x + (hash2d(x, y, 42) & 3U)) & 3U) == 0 ? 2 : 3) :
+         block == BLOCK_DIRT ? atlasDirtBase(x, y) :
+         block == BLOCK_GRASS ? ((y < 4 || (y == 4 && ((hash2d(x, 4, 77) & 3U) != 0))) ? atlasGrassGreen(x, y) : atlasDirtBase(x, y)) :
+         block == BLOCK_SAND ? ((hash2d(x, y, 42) & 3U) == 0 ? 9 : 10) :
+         block == BLOCK_WATER ? (((x + y * 2U + (hash2d(x, y, 42) & 1U)) & 3U) == 0 ? 12 : 11) :
+         block == BLOCK_WOOD ? (((x + (hash2d(x, y, 42) & 1U)) & 3U) == 0 ? 13 : 14) :
+         block == BLOCK_LEAVES ? ((hash2d(x, y, 42) & 3U) == 0 ? 15 : ((hash2d(x, y, 42) & 1U) ? 16 : 17)) :
+         block == BLOCK_COBBLESTONE ? (((y % 4U) == 0 || ((x + (y / 4U) * 3U) % 5U) == 0) ? 2 : ((hash2d(x, y, 42) & 1U) ? 18 : 19)) :
+         block == BLOCK_PLANKS ? (((y % 4U) == 0 || x == ((y / 4U) * 7U) % 16U) ? 13 : ((hash2d(x, y, 42) & 1U) ? 20 : 21)) :
+         block == BLOCK_CLOUD ? (y > 11 ? 22 : 23) :
+         block == BLOCK_SNOW ? ((hash2d(x, y, 42) & 7U) == 0 ? 22 : 26) :
+         block == BLOCK_ICE ? ((hash2d(x, y, 42) & 3U) == 0 ? 25 : 24) : 0;
+}
+static constexpr uint8_t atlasTopPixel(unsigned block, unsigned x, unsigned y) {
+  return block == BLOCK_GRASS ? atlasGrassGreen(x, y) :
+         block == BLOCK_DIRT ? atlasDirtBase(x, y) :
+         block == BLOCK_WOOD ? atlasWoodTopPixel(x, y) :
+         block == BLOCK_CLOUD ? 23 :
+         block == BLOCK_BEDROCK || block == BLOCK_STONE || block == BLOCK_SAND ||
+         block == BLOCK_WATER || block == BLOCK_LEAVES || block == BLOCK_COBBLESTONE ||
+         block == BLOCK_PLANKS || block == BLOCK_SNOW || block == BLOCK_ICE ? atlasSidePixel(block, x, y) : 0;
+}
+
+template<size_t Block, size_t... I>
+static constexpr AtlasByteRow<sizeof...(I)> makeAtlasSideRow(AtlasIndexSequence<I...>) {
+  return {{ atlasSidePixel(Block, unsigned(I & 15U), unsigned(I >> 4))... }};
+}
+template<size_t Block, size_t... I>
+static constexpr AtlasByteRow<sizeof...(I)> makeAtlasTopRow(AtlasIndexSequence<I...>) {
+  return {{ atlasTopPixel(Block, unsigned(I & 15U), unsigned(I >> 4))... }};
+}
+template<size_t... B>
+static constexpr AtlasTable<sizeof...(B)> makeAtlasSide(AtlasIndexSequence<B...>) {
+  return {{ makeAtlasSideRow<B>(typename AtlasMakeIndexSequence<256>::type())... }};
+}
+template<size_t... B>
+static constexpr AtlasTable<sizeof...(B)> makeAtlasTop(AtlasIndexSequence<B...>) {
+  return {{ makeAtlasTopRow<B>(typename AtlasMakeIndexSequence<256>::type())... }};
+}
+
+static constexpr AtlasTable<BLOCK_COUNT> tex_atlas ENGINE_FLASH =
+    makeAtlasSide(typename AtlasMakeIndexSequence<BLOCK_COUNT>::type());
+static constexpr AtlasTable<BLOCK_COUNT> top_atlas ENGINE_FLASH =
+    makeAtlasTop(typename AtlasMakeIndexSequence<BLOCK_COUNT>::type());
 static uint16_t palette_lut[4][32];
 static uint16_t strip_buf[SCREEN_W * STRIP_LINES];
 
@@ -33,62 +114,6 @@ static void initTexturesAndPalette() {
       uint8_t g = (uint16_t(base_rgb[c][1]) * shade_mul[s]) >> 8;
       uint8_t b = (uint16_t(base_rgb[c][2]) * shade_mul[s]) >> 8;
       palette_lut[s][c] = rgb565(r, g, b);
-    }
-  }
-
-  for (int y = 0; y < 16; y++) {
-    for (int x = 0; x < 16; x++) {
-      int idx = y * 16 + x;
-      uint32_t n = hash2d(x, y, 42);
-      uint8_t grass_g = (n & 3) == 0 ? 8 : ((n & 1) ? 7 : 6);
-      uint8_t dirt_b  = (n & 3) == 0 ? 4 : 5;
-
-      tex_atlas[BLOCK_AIR][idx]         = 24;
-      tex_atlas[BLOCK_BEDROCK][idx]     = (n & 3) == 0 ? 0 : ((n & 1) ? 1 : 2);
-      tex_atlas[BLOCK_STONE][idx]       = ((x + (n & 3)) & 3) == 0 ? 2 : 3;
-      tex_atlas[BLOCK_DIRT][idx]        = dirt_b;
-
-      // Side face of grass block: whole green cap near top (y < 4 or ragged edge y == 4), dirt below
-      if (y < 4 || (y == 4 && ((hash2d(x, 4, 77) & 3) != 0))) {
-        tex_atlas[BLOCK_GRASS][idx]     = grass_g;
-      } else {
-        tex_atlas[BLOCK_GRASS][idx]     = dirt_b;
-      }
-
-      // Top face of grass block: 100% solid green grass across the entire surface
-      top_atlas[BLOCK_GRASS][idx]       = grass_g;
-      // Top face of dirt/sand/stone/planks/etc.: matches block texture cleanly
-      top_atlas[BLOCK_DIRT][idx]        = dirt_b;
-      top_atlas[BLOCK_STONE][idx]       = tex_atlas[BLOCK_STONE][idx];
-      top_atlas[BLOCK_BEDROCK][idx]     = tex_atlas[BLOCK_BEDROCK][idx];
-
-      tex_atlas[BLOCK_SAND][idx]        = (n & 3) == 0 ? 9 : 10;
-      top_atlas[BLOCK_SAND][idx]        = tex_atlas[BLOCK_SAND][idx];
-
-      tex_atlas[BLOCK_WATER][idx]       = ((x + y * 2 + (n & 1)) & 3) == 0 ? 12 : 11;
-      top_atlas[BLOCK_WATER][idx]       = tex_atlas[BLOCK_WATER][idx];
-
-      // Wood bark on sides; concentric/banded wood grain on top/bottom cut faces
-      tex_atlas[BLOCK_WOOD][idx]        = ((x + (n & 1)) & 3) == 0 ? 13 : 14;
-      int dx = x - 7, dy = y - 7;
-      int ring = (int)sqrtf((float)(dx * dx + dy * dy));
-      top_atlas[BLOCK_WOOD][idx]        = (ring % 3 == 0) ? 13 : ((ring & 1) ? 20 : 21);
-
-      tex_atlas[BLOCK_LEAVES][idx]      = (n & 3) == 0 ? 15 : ((n & 1) ? 16 : 17);
-      top_atlas[BLOCK_LEAVES][idx]      = tex_atlas[BLOCK_LEAVES][idx];
-
-      bool mortar = (y % 4 == 0) || ((x + (y / 4) * 3) % 5 == 0);
-      tex_atlas[BLOCK_COBBLESTONE][idx] = mortar ? 2 : ((n & 1) ? 18 : 19);
-      top_atlas[BLOCK_COBBLESTONE][idx] = tex_atlas[BLOCK_COBBLESTONE][idx];
-
-      bool plank_seam = (y % 4 == 0) || (x == ((y / 4) * 7) % 16);
-      tex_atlas[BLOCK_PLANKS][idx]      = plank_seam ? 13 : ((n & 1) ? 20 : 21);
-      top_atlas[BLOCK_PLANKS][idx]      = tex_atlas[BLOCK_PLANKS][idx];
-
-      tex_atlas[BLOCK_CLOUD][idx]       = (y > 11) ? 22 : 23;
-      top_atlas[BLOCK_CLOUD][idx]       = 23;
-      tex_atlas[BLOCK_SNOW][idx] = top_atlas[BLOCK_SNOW][idx] = (n&7)==0?22:26;
-      tex_atlas[BLOCK_ICE][idx] = top_atlas[BLOCK_ICE][idx] = (n&3)==0?25:24;
     }
   }
 }
@@ -360,9 +385,9 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         const uint8_t tex_v = (uint8_t)(15 - ((v_fp >> (FP_SHIFT - 4)) & 15));
         uint8_t pal_idx;
         if (hit_axis == 1 && stepY < 0) {
-          pal_idx = top_atlas[block][(tex_v << 4) | tex_u];
+          pal_idx = platformReadByte(top_atlas.ptr(block, (tex_v << 4) | tex_u));
         } else {
-          pal_idx = tex_atlas[block][(tex_v << 4) | tex_u];
+          pal_idx = platformReadByte(tex_atlas.ptr(block, (tex_v << 4) | tex_u));
         }
 
         uint8_t shade = (hit_axis == 1) ? (stepY < 0 ? 0 : 3) : (hit_axis == 0 ? 1 : 2);
@@ -595,7 +620,7 @@ static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
   const int tu = (u >> (FP_SHIFT - 4)) & 15;
   const int tv = 15 - ((v >> (FP_SHIFT - 4)) & 15);
   const bool top = axis == 1 && slope < 0;
-  const uint8_t pal = (top ? top_atlas : tex_atlas)[block][(tv << 4) | tu];
+  const uint8_t pal = platformReadByte((top ? top_atlas : tex_atlas).ptr(block, (tv << 4) | tu));
   int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
   const uint16_t color = palette_lut[shade][pal];
   return fog ? blendSkyFog(color, t, slope) : color;

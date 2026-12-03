@@ -51,6 +51,7 @@ static unsigned saveUiCalls=0,saveUiLastBar=0,saveUiLastSide=0;
 static uint16_t saveUiLastColor=0;
 static bool saveUiSawRed=false,saveUiSawOrange=false,saveUiSawYellow=false,saveUiSawGreen=false;
 static bool saveUiSawPreparing=false,saveUiSawSaving=false;
+static void (*saveCommitObserver)()=nullptr;
 static unsigned saveUiPreparingUpdates=0;
 static unsigned saveUiLastNonBlack=0,saveUiMaxNonBlack=0;
 static void saveUiObserve(const char* label,unsigned bar,uint16_t color,const uint8_t* map,unsigned side){
@@ -60,7 +61,10 @@ static void saveUiObserve(const char* label,unsigned bar,uint16_t color,const ui
  if(label&&strstr(label,"Saving world"))saveUiSawSaving=true;
  saveUiLastNonBlack=0;if(map)for(unsigned y=0;y<side;++y)for(unsigned x=0;x<side;++x){const uint8_t status=saveMapGet(map,x,y);if(status!=SAVE_MAP_BLACK)++saveUiLastNonBlack;if(status==SAVE_MAP_RED)saveUiSawRed=true;else if(status==SAVE_MAP_ORANGE)saveUiSawOrange=true;else if(status==SAVE_MAP_YELLOW)saveUiSawYellow=true;else if(status==SAVE_MAP_GREEN)saveUiSawGreen=true;}if(saveUiLastNonBlack>saveUiMaxNonBlack)saveUiMaxNonBlack=saveUiLastNonBlack;
 }
-static void platformSaveUiDraw(const char* label,unsigned bar,uint16_t color,const uint8_t* map,unsigned side){saveUiObserve(label,bar,color,map,side);}
+static void platformSaveUiDraw(const char* label,unsigned bar,uint16_t color,const uint8_t* map,unsigned side){
+ saveUiObserve(label,bar,color,map,side);
+ if(label&&strcmp(label,"Saving metadata...")==0&&saveCommitObserver)saveCommitObserver();
+}
 static void platformSaveUiProgress(const char* label,unsigned bar,uint16_t color,unsigned side){saveUiObserve(label,bar,color,nullptr,side);}
 static void platformSaveUiReset(){}
 static uint32_t testHeap=1000000;
@@ -68,6 +72,7 @@ static uint32_t platformFreeHeap(){return testHeap;}
 static uint32_t platformMicros(){return (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 static void platformYield(){}
 static bool platformSavePollCancel(bool allowCancel);
+static uint8_t platformReadByte(const uint8_t* p){return *p;}
 static uint32_t platformReadWord(const uint32_t* p){return *p;}
 #define platformLog(...) std::printf(__VA_ARGS__)
 static uint16_t framebuffer[128*112];
@@ -75,6 +80,11 @@ static void platformBeginPixels(){}
 static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t* p){assert(x>=0&&y>=0&&x+w<=128&&y+h<=112);for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
 #include "../../firmware/minespclone/engine.h"
+static bool poolReleasedBeforeMetaCommit=false;
+static void observePoolReleasedBeforeMetaCommit(){
+ poolReleasedBeforeMetaCommit=!subchunk_pool&&active_pool_slots==0&&allocated_pool_capacity==0&&
+                               !plane_lanesSoA&&!plane_lanesAoS;
+}
 static bool platformSavePollCancel(bool allowCancel){
  if(!allowCancel||!cancelOnCompaction)return false;
  if(cancelPolls++==0)return false; // first poll is before opening a region
@@ -180,8 +190,58 @@ static void testCache(){
  assert(resizeCache(8));assert(cacheBytes()==8*sizeof(CacheEntry));assert(scan(p,1,b)==1);assert(resizeCache(0));assert(configuredCache()==0);auto misses=cacheStats.misses;assert(scan(p,1,b)==1);assert(scan(p,1,b)==1);assert(cacheStats.misses==misses+2);assert(append(p,2,a));assert(scan(p,2,b)==1&&!memcmp(a,b,256));assert(compact(p));assert(resizeCache(REGION_CACHE_ENTRIES));
  files.clear();invalidateCache();printf("Region cache: %zu bytes, negative hits, 64-record reuse, append update, eviction and compaction passed\n",size_t(cacheBytes()));
 }
+
+static void testConstexprTextureAtlases(){
+  static_assert(tex_atlas[BLOCK_AIR][0]==24,"air side atlas must be constexpr");
+  static_assert(top_atlas[BLOCK_AIR][0]==0,"unset air top atlas must remain zero");
+  static_assert(sizeof(tex_atlas)==BLOCK_COUNT*256,"side atlas dimensions changed");
+  static_assert(sizeof(top_atlas)==BLOCK_COUNT*256,"top atlas dimensions changed");
+  uint8_t expectedSide[BLOCK_COUNT][256]={};
+  uint8_t expectedTop[BLOCK_COUNT][256]={};
+  for(int y=0;y<16;++y)for(int x=0;x<16;++x){
+    const int idx=y*16+x;
+    const uint32_t n=hash2d(x,y,42);
+    const uint8_t grass_g=(n&3)==0?8:((n&1)?7:6);
+    const uint8_t dirt_b=(n&3)==0?4:5;
+    expectedSide[BLOCK_AIR][idx]=24;
+    expectedSide[BLOCK_BEDROCK][idx]=(n&3)==0?0:((n&1)?1:2);
+    expectedSide[BLOCK_STONE][idx]=((x+(n&3))&3)==0?2:3;
+    expectedSide[BLOCK_DIRT][idx]=dirt_b;
+    expectedSide[BLOCK_GRASS][idx]=(y<4||(y==4&&((hash2d(x,4,77)&3)!=0)))?grass_g:dirt_b;
+    expectedTop[BLOCK_GRASS][idx]=grass_g;
+    expectedTop[BLOCK_DIRT][idx]=dirt_b;
+    expectedTop[BLOCK_STONE][idx]=expectedSide[BLOCK_STONE][idx];
+    expectedTop[BLOCK_BEDROCK][idx]=expectedSide[BLOCK_BEDROCK][idx];
+    expectedSide[BLOCK_SAND][idx]=(n&3)==0?9:10;
+    expectedTop[BLOCK_SAND][idx]=expectedSide[BLOCK_SAND][idx];
+    expectedSide[BLOCK_WATER][idx]=((x+y*2+(n&1))&3)==0?12:11;
+    expectedTop[BLOCK_WATER][idx]=expectedSide[BLOCK_WATER][idx];
+    expectedSide[BLOCK_WOOD][idx]=((x+(n&1))&3)==0?13:14;
+    const int dx=x-7,dy=y-7;
+    const int ring=(int)sqrtf((float)(dx*dx+dy*dy));
+    expectedTop[BLOCK_WOOD][idx]=(ring%3==0)?13:((ring&1)?20:21);
+    expectedSide[BLOCK_LEAVES][idx]=(n&3)==0?15:((n&1)?16:17);
+    expectedTop[BLOCK_LEAVES][idx]=expectedSide[BLOCK_LEAVES][idx];
+    const bool mortar=(y%4==0)||((x+(y/4)*3)%5==0);
+    expectedSide[BLOCK_COBBLESTONE][idx]=mortar?2:((n&1)?18:19);
+    expectedTop[BLOCK_COBBLESTONE][idx]=expectedSide[BLOCK_COBBLESTONE][idx];
+    const bool plank_seam=(y%4==0)||(x==((y/4)*7)%16);
+    expectedSide[BLOCK_PLANKS][idx]=plank_seam?13:((n&1)?20:21);
+    expectedTop[BLOCK_PLANKS][idx]=expectedSide[BLOCK_PLANKS][idx];
+    expectedSide[BLOCK_CLOUD][idx]=(y>11)?22:23;
+    expectedTop[BLOCK_CLOUD][idx]=23;
+    expectedSide[BLOCK_SNOW][idx]=expectedTop[BLOCK_SNOW][idx]=(n&7)==0?22:26;
+    expectedSide[BLOCK_ICE][idx]=expectedTop[BLOCK_ICE][idx]=(n&3)==0?25:24;
+  }
+  for(unsigned b=0;b<BLOCK_COUNT;++b)for(unsigned i=0;i<256;++i){
+    assert(tex_atlas[b][i]==expectedSide[b][i]);
+    assert(top_atlas[b][i]==expectedTop[b][i]);
+  }
+  puts("Texture atlases: constexpr side/top tables match all 7,168 legacy pixel values");
+}
+
 int main(){
-  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testNearestCompaction();testFaults();testCache();setDefaultConfig();assert(initNewWorld());assert(saved_world_exists);assert(continueSavedWorld());
+  setDefaultConfig();testConstexprTextureAtlases();initTexturesAndPalette();fs_ready=true;testRegions();testNearestCompaction();testFaults();testCache();setDefaultConfig();assert(initNewWorld());assert(saved_world_exists);assert(continueSavedWorld());
   saveUiCalls=saveUiLastBar=saveUiLastSide=0;saveUiLastColor=0;
   saveUiSawRed=saveUiSawOrange=saveUiSawYellow=saveUiSawGreen=false;
   saveUiSawPreparing=saveUiSawSaving=false;
@@ -194,6 +254,7 @@ int main(){
   regionstore::invalidateCache();
   assert(worldSetVoxel((int)player.x,(int)player.y-1,(int)player.z,BLOCK_PLANKS));
   assert(saveFullWorldStateToFlash());
+  assert(subchunk_pool&&active_pool_slots>=16); // ordinary saves keep the world resident
   assert(saveUiCalls>1 && saveUiLastBar==100 && saveUiLastSide<=SAVE_MAP_MAX);
   assert(saveUiSawRed&&saveUiSawOrange&&saveUiSawYellow&&saveUiSawGreen);
   assert(saveUiSawPreparing&&saveUiSawSaving);
@@ -236,6 +297,15 @@ int main(){
   SavedWorldMeta recoveryRead={};
   assert(readSavedWorldMeta(recoveryRead)&&recoveryRead.px==recoveredMeta.px);
   assert(platformExists("/w0/meta.bin")&&!platformExists("/w0/meta.tmp")&&!platformExists("/w0/meta.bak"));
+  // Quit-save must return the voxel pool and both plane-lane allocations before
+  // the metadata UI checkpoint, while ordinary save above retained the pool.
+  assert(preparePlaneLanes(8));
+  poolReleasedBeforeMetaCommit=false;saveCommitObserver=observePoolReleasedBeforeMetaCommit;
+  assert(saveFullWorldStateToFlash(true));
+  saveCommitObserver=nullptr;
+  assert(poolReleasedBeforeMetaCommit&&!subchunk_pool&&active_pool_slots==0&&allocated_pool_capacity==0);
+  assert(continueSavedWorld()); // The durable world can be reconstructed after quit-time release.
+  puts("Quit save: voxel pool and renderer lanes released before position commit; reload passed");
   puts("Save checkpoint: metadata committed before interruptible compaction; early stop preserves pending overlays");
   puts("Metadata temp/backup recovery passed");
   cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;

@@ -57,6 +57,7 @@ static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-
 static uint32_t platformMicros(){return hostMicros();}
 static void platformYield(){}
 static bool platformSavePollCancel(bool){return false;}
+static uint8_t platformReadByte(const uint8_t*p){return *p;}
 static uint32_t platformReadWord(const uint32_t*p){return *p;}
 #define platformLog(...) ((void)0)
 static uint16_t framebuffer[128*112];
@@ -301,7 +302,7 @@ extern "C" uint16_t* labSweepTraceCounters(int x,int y){return x>=0&&x<128&&y>=0
 extern "C" int labSweepTraceSteps(int x,int y){return x>=0&&x<128&&y>=0&&y<112?nativeRays[y*128+x].steps:0;}
 
 // Browser-only diagnostic output, independent of the selected gameplay renderer.
-extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][tex_atlas[id][i]]:0;}
+extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][platformReadByte(tex_atlas.ptr(id,i))]:0;}
 
 static uint16_t metricPixels[128*112];
 static uint16_t visitRGBCounts[128*112][4];
@@ -539,7 +540,7 @@ extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  else if(mode==26){for(unsigned i=0;i<128*112;++i)memcpy(visitRGBCounts[i],nativeRays[i].count,4*sizeof(uint16_t));renderVisitRGB();}
  else if(mode==1){for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];metricPixels[i]=r.block?distanceSample(r.t,r.dx,r.dy,r.dz):65535;}finishDistance();}
  else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer>=2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
- else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=palette888(framebuffer[i]==palette_lut[0][24]?24:25);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=(r.axis==1&&r.dy<0?top_atlas:tex_atlas)[r.block][tv*16+tu];color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
+ else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=palette888(framebuffer[i]==palette_lut[0][24]?24:25);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=platformReadByte((r.axis==1&&r.dy<0?top_atlas:tex_atlas).ptr(r.block,tv*16+tu));color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
  if(cfg.show_crosshair)for(int y=0;y<112;++y)for(int x=0;x<128;++x)if((x==64&&abs(y-56)<=3)||(y==56&&abs(x-64)<=3))diagnosticPixels[y*128+x]=0xffffffffu;
  return diagnosticPixels;
 }

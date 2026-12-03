@@ -1,0 +1,20 @@
+V61k quit-time memory release regression
+Timestamp: 2026-12-03 19:20:27 WITA (UTC+08:00)
+
+PASS: GNU C++11 native_test.cpp, normal pool layout.
+PASS: GNU C++11 native_test.cpp with ENGINE_SMALL_POOL.
+PASS: Native observer at the exact "Saving metadata..." UI callback confirms:
+      - subchunk_pool == nullptr
+      - active_pool_slots == 0
+      - allocated_pool_capacity == 0
+      - SoA and AoS plane-lane allocations are both released
+PASS: Ordinary save keeps the active sub-chunk pool resident.
+PASS: Continue/reload reconstructs the saved world after quit-time release.
+PASS: save_map_test.cpp.
+PASS: codec_test.cpp (20,000 round trips and truncated-stream checks).
+PASS: build-wasm.sh.
+PASS: JavaScript WASM storage reload and renderer pixel parity test (tests/javascript/test.js).
+
+NOT RUN: Arduino ESP8266/ESP32 hardware build and physical device validation; no
+Arduino CLI / PlatformIO toolchain is installed in this environment.
+NOT RUN: Real-device LittleFS failure/recovery and free-heap measurements.

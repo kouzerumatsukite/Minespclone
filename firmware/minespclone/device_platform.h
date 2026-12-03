@@ -236,6 +236,7 @@ static inline bool platformSavePollCancel(bool allowCancel) {
   }
   return cancel;
 }
+static inline uint8_t platformReadByte(const uint8_t* p) { return pgm_read_byte(p); }
 static inline uint32_t platformReadWord(const uint32_t* p) { return pgm_read_dword(p); }
 #define platformLog(...) Serial.printf(__VA_ARGS__)
 static inline void platformBeginPixels() { lcd.startWrite(); }

@@ -2,9 +2,7 @@
 #include "device_oled_menu.h"
 #include "save_map.h"
 
-#ifndef MINESPCLONE_OLED_MENU_PREVIEW
 #define MINESPCLONE_OLED_MENU_PREVIEW 0
-#endif
 
 static uint8_t save_ui_previous_map[SAVE_MAP_BYTES];
 static bool save_ui_map_valid = false;
@@ -754,7 +752,7 @@ static void updatePlayer(float dt) {
       case 'e': case 'E': mine_req = true; break;
       case 'q': case 'Q': place_req = true; break;
       case 'm': case 'M':
-        if(!stopWorldFromMenu())platformLog("Save failed; staying in world\n");
+        if(!stopWorldFromMenu())platformLog("Save/stop did not complete; see [World] diagnostics\n");
         return;
       case '1': player.selected_block = BLOCK_COBBLESTONE; break;
       case '2': player.selected_block = BLOCK_PLANKS; break;

@@ -7,10 +7,13 @@ static uint32_t deriveSeed(uint32_t parent,uint32_t tag){
   uint32_t h=parent^tag; h^=h>>16; h*=0x7feb352du; h^=h>>15; h*=0x846ca68bu; return h^(h>>16);
 }
 
-static inline uint32_t hash2d(uint32_t x, uint32_t y, uint32_t seed) {
-  uint32_t h = x * 374761393U + y * 668265263U + seed * 1442695041U;
-  h = (h ^ (h >> 13)) * 1274126177U;
-  return h ^ (h >> 16);
+// Keep the mixer constexpr so procedural assets can be generated at compile time.
+static constexpr uint32_t hash2dMix(uint32_t h) {
+  return (h ^ (h >> 13)) * 1274126177U;
+}
+static constexpr uint32_t hash2d(uint32_t x, uint32_t y, uint32_t seed) {
+  return hash2dMix(x * 374761393U + y * 668265263U + seed * 1442695041U) ^
+         (hash2dMix(x * 374761393U + y * 668265263U + seed * 1442695041U) >> 16);
 }
 
 // V59 deterministic integer value noise. Floor division is explicit for negative coordinates.

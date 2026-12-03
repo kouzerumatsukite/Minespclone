@@ -88,9 +88,24 @@ static bool startWorldFromMenu(){
  lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;
 }
 static bool stopWorldFromMenu(){
- if(app_state!=STATE_PLAYING||!saveFullWorldStateToFlash())return false;
+ if(app_state!=STATE_PLAYING)return false;
+ if(!saveFullWorldStateToFlash(true)){
+  // If failure occurred after the post-flush release point (metadata or
+  // compaction), rebuild from the durable overlay and last committed metadata
+  // before allowing gameplay to continue. If that cannot be done, leave the
+  // engine in the menu rather than a PLAYING state with a null voxel pool.
+  if(!subchunk_pool){
+   if(!continueSavedWorld()){
+    releaseWorldMemoryAfterSave();
+    bench_active=false;bench_hold=false;bench_requested=false;camera_hold=false;
+    ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
+    app_state=STATE_MENU_MAIN;menu_cursor=0;menu_dirty=true;menu_sync_req=true;
+    platformLog("[World] Save failed and reload was unavailable; returned to menu\n");
+   }else platformLog("[World] Save failed; restored the last durable checkpoint\n");
+  }
+  return false;
+ }
  bench_active=false;bench_hold=false;bench_requested=false;camera_hold=false;
- releasePlaneLanes();free(subchunk_pool);subchunk_pool=nullptr;active_pool_slots=allocated_pool_capacity=0;poolResetFree();
  ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
  app_state=STATE_MENU_MAIN;menu_cursor=0;menu_dirty=true;menu_sync_req=true;return true;
 }

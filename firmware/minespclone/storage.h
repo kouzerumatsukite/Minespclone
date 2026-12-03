@@ -177,7 +177,7 @@ static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
   return true;
 }
 
-static bool saveFullWorldStateToFlash() {
+static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   if (!fs_ready) return false;
   platformSavePollCancel(false); // Discard any M buffered before save began.
   save_compaction_cancel_requested=false;
@@ -255,6 +255,13 @@ static bool saveFullWorldStateToFlash() {
   }
   platformSavePollCancel(false);
 
+  // A normal in-game save keeps the active world resident. A quit save can
+  // release its large voxel/render working set now: every dirty RAM column is
+  // durable in the overlay, and the remaining phases need only scalar metadata
+  // plus the on-disk region files. This intentionally precedes the position
+  // checkpoint so compaction runs with the maximum available heap.
+  if(release_world_memory_after_flush)releaseWorldMemoryAfterSave();
+
   if (!platformExists(dir_path)) platformMkdir(dir_path);
   // Rebuild once after all RAM columns have been flushed. This clears their
   // red state and exposes the orange overlay state before compaction begins.
@@ -270,7 +277,7 @@ static bool saveFullWorldStateToFlash() {
   meta.px=player.x;meta.py=player.y;meta.pz=player.z;
   meta.yaw=player.yaw;meta.pitch=player.pitch;
   char path[32];getMetaFilePath(path,sizeof(path),cfg.world_slot);
-  saveProgressDraw("Committing position...",50,SAVE_UI_GREEN);
+  saveProgressDraw("Saving metadata...",50,SAVE_UI_GREEN);
   if(!writeSavedWorldMetaAtomic(meta)){
     platformSavePollCancel(false);
     platformSaveUiDraw("META SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);

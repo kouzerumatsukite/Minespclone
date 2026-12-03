@@ -1,0 +1,15 @@
+V61n — Compile-time flash texture atlases
+Timestamp: 2026-12-03 20:27:53 WITA (UTC+08:00)
+
+PASS: GNU C++11 native_test.cpp, normal pool layout.
+PASS: GNU C++11 native_test.cpp with ENGINE_SMALL_POOL.
+PASS: constexpr atlas regression: all 14 x 256 side pixels and all 14 x 256 top pixels match the previous runtime generator exactly (7,168 bytes total).
+PASS: Existing native render checksums remain stable across renderer modes and plane widths.
+PASS: GNU C++11 codec_test.cpp (20,000 round trips and truncated-stream checks).
+PASS: GNU C++17 save_map_test.cpp.
+PASS: build-wasm.sh.
+PASS: WASM scene/render smoke test; checksum b34129fc.
+PASS: Previous and updated WASM builds produce byte-identical texture values and rendered pixels for modes/widths 0/4, 1/4, 2/4, 2/8, 2/16 and 2/32.
+PASS: WASM texture accessor for all 13 non-air block IDs x 256 pixel positions.
+
+Not run: ESP8266/ESP32 Arduino hardware compilation and linker memory report. The expected 7,168-byte DRAM reduction is source-derived and awaits target linker confirmation.

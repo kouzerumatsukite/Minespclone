@@ -1,10 +1,24 @@
 # Changelog
 
+## V61n (2026-12-03 20:27:53 WITA (UTC+08:00)) — Compile-time flash texture atlases
+See [TEXTURE_ATLAS_CONSTEXPR.md](version_history/TEXTURE_ATLAS_CONSTEXPR.md)
+- Replace the mutable side and top texture arrays with C++11 `constexpr` atlas tables stored in `ENGINE_FLASH`; the two tables move 7,168 bytes of source-level storage out of BSS and into program flash.
+- Make `hash2d` constexpr and generate the wood top-face ring with a constexpr integer square root, preserving the previous per-pixel values exactly.
+- Read flash-resident atlas bytes through `platformReadByte()` on ESP targets; native and WASM adapters use direct reads. `initTexturesAndPalette()` now initializes only the shaded palette LUT.
+- Added a regression test comparing all 7,168 side/top atlas bytes against the previous runtime generator. Native, compact-pool, codec, save-map, and WASM checks pass; old/new WASM texture values and rendered pixels are byte-identical. ESP target linker confirmation remains pending.
+
 All notable changes to Minespclone are documented below in reverse chronological order. Timestamps taken from conversation records retain their recorded timezone; timestamps recovered from ZIP entry metadata are explicitly labelled `ZIP timestamp (timezone unspecified)` because ZIP DOS timestamps do not encode a timezone. Do not interpret a ZIP-derived file modification time as a confirmed release time. Earlier single-file sketches and releases through V59b are archived in [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.md) and [HISTORY_IMPORT.md](version_history/HISTORY_IMPORT.md).
+
+## V61m (2026-12-03 19:20:27 WITA (UTC+08:00)) — Release voxel memory before position commit on quit
+See [QUIT_MEMORY_RELEASE.md](version_history/QUIT_MEMORY_RELEASE.md)
+- Split save behavior between ordinary in-game saves and quit saves. Ordinary saves retain the active voxel pool; quit saves release the sub-chunk pool, renderer plane lanes, and resident grid references immediately after all dirty RAM columns have been flushed to `_dirty.r55`.
+- Perform the release before `Saving metadata...` and before overlay compaction, so metadata commit and compaction run with the voxel working set returned to the heap.
+- If metadata commit or compaction fails after release, attempt to reconstruct the active world from the durable overlay and last committed metadata. If reconstruction fails, return to the menu instead of leaving gameplay active with a null pool.
+- Added a native regression observer that verifies the pool and renderer lanes are released at the exact `Saving metadata...` callback; ordinary save tests continue to verify the pool remains resident.
 
 ---
 
-## V61k follow-up (2026-12-03) — World-start pool allocation guard
+## V61l (2026-12-03 18:07:30 WITA (UTC+08:00)) — World-start pool allocation guard
 See [WORLD_START_POOL_GUARD.md](version_history/WORLD_START_POOL_GUARD.md)
 - Make pool reset/allocation transactional: acquire a valid allocation before clearing the active grid, retain an existing usable pool when resizing fails, and return an explicit failure when no usable pool exists.
 - Gate both Continue and New World on successful pool initialization and initial resident-subchunk streaming. New World now allocates before deleting the selected save slot; Continue restores its prior configuration if allocation fails.
