@@ -5,7 +5,9 @@
 #include "device_font.h"
 #include <stdarg.h>
 
+#ifndef MINESPCLONE_OLED_MENU_PREVIEW
 #define MINESPCLONE_OLED_MENU_PREVIEW 0
+#endif
 
 
 static unsigned save_ui_active_map_side = 0;

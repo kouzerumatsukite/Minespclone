@@ -2,10 +2,10 @@
 // Arduino display and filesystem platform adapter.
 // Set MINESPCLONE_SSD1306_MENU=1 to enable the LovyanGFX SSD1306 I2C menu.
 #ifndef MINESPCLONE_SSD1306_MENU
-#define MINESPCLONE_SSD1306_MENU 1
+#define MINESPCLONE_SSD1306_MENU 0
 #endif
 #ifndef MINESPCLONE_SSD1306_MENU_ONLY
-#define MINESPCLONE_SSD1306_MENU_ONLY 1
+#define MINESPCLONE_SSD1306_MENU_ONLY 0
 #endif
 
 /**
