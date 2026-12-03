@@ -15,8 +15,8 @@ static bool parseRegionPath(const char* path,int32_t& rx,int32_t& rz,bool& dirty
  else return false;
  rx=(int32_t)x;rz=(int32_t)z;return true;
 }
-static bool readRecord(PlatformFile& f,Record& r){if(f.read(r.h,10)!=10)return false;readRecordLength(r);return validRecordHeader(r)&&f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n)==read32(r.h+6);}
-static bool decode(const Record& r,uint8_t* raw){if(!r.n){memset(raw,0,256);return true;}return voxelcodec::decode(r.buf,r.n,raw);}
+static bool readRecord(PlatformFile& f,Record& r){if(f.read(r.h,10)!=10)return false;readRecordLength(r);return validRecordHeader(r)&&f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n,platformYield)==read32(r.h+6);}
+static bool decode(const Record& r,uint8_t* raw){if(!r.n){memset(raw,0,256);return true;}return voxelcodec::decode(r.buf,r.n,raw,nullptr,platformYield);}
 // One bounded LRU shared by positive and negative dirty-file lookups.
 #ifndef REGION_CACHE_ENTRIES
 #if defined(ESP8266)
@@ -75,7 +75,7 @@ static CacheEntry* indexDirty(const char* p){
   if(!shortTail&&f.read(r.h,10)==10){
    readRecordLength(r);
    bool header=validRecordHeader(r);
-   if(header){shortTail=remaining-10<r.n;if(!shortTail)ok=f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n)==read32(r.h+6);}
+   if(header){shortTail=remaining-10<r.n;if(!shortTail)ok=f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n,platformYield)==read32(r.h+6);}
   }
   if(!ok){e->clean=false;e->torn=shortTail;break;}
   e->offsets[r.h[2]]=uint32_t(pos)+1;pos+=10+r.n;++cacheStats.records;platformYield();
@@ -133,7 +133,7 @@ static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
 static bool compact(const char* p,unsigned completed=0,unsigned total=0,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)=nullptr);
 static bool append(const char* p,unsigned k,const uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
  CacheEntry* e=indexDirty(d);if(!e||!e->valid||!e->clean)return false;uint32_t pos=e->end;
- encodeRecord(r,k,raw);
+ encodeRecord(r,k,raw,platformYield);
  if(pos>0xfffffffeU-10-r.n)return false;
  PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;return false;}if(f.size()!=pos){f.close();e->valid=false;return false;}
  bool ok=f.write(r.h,10)==10&&(!r.n||f.write(r.buf,r.n)==r.n);ok=platformFinishWrite(f)&&ok;

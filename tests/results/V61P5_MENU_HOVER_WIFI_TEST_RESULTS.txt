@@ -1,0 +1,12 @@
+V61p.5 menu context hints and Wi-Fi lifecycle logging validation
+
+PASS: tests/cpp/menu_console_test.cpp — two-row rolling console, 24 columns, whole-word wrapping, long-word hard wrapping, ANSI color behavior.
+PASS: Source-level check — menu hints are invoked on menu redraw and guarded by last state/cursor.
+PASS: Source-level check — Save Slot / Continue World report LittleFS availability and selected-slot metadata existence.
+PASS: Source-level check — New World warns before replacing a slot with existing metadata.
+PASS: Source-level check — Slab Pool and Region Cache emit memory/capacity hints.
+PASS: Source-level check — Wi-Fi connecting, connected/IP, disconnect/reconnect, timeout, and AP fallback transitions emit logs.
+PASS: Source-level check — Wi-Fi disconnect transition marks menu status dirty and requests synchronization.
+PASS: Source-level check — no Wi-Fi password is included in log formatting.
+
+Not tested: ESP8266 Arduino target compilation and physical hardware menu/Wi-Fi behavior.

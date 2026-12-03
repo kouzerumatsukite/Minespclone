@@ -362,11 +362,19 @@ static void applyWifiConfig() {
   ws_ctrl.sta_connected  = false;
   ws_ctrl.sta_connecting = want_sta;
   ws_ctrl.sta_start_ms   = millis();
-  strncpy(ws_ctrl.sta_ip_str, want_sta ? "Connecting..." : "Not Set", sizeof(ws_ctrl.sta_ip_str));
+  snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%s",
+           want_sta ? "Connecting..." : (cfg.sta_ssid[0] ? "Disabled" : "Not Set"));
 
   if (want_sta) {
+    platformLog("[WIFI] Connecting...\n");
     WiFi.begin(cfg.sta_ssid, cfg.sta_pass);
+  } else if (want_ap) {
+    platformLog("[WIFI] STA disabled | AP ready\n");
+  } else {
+    platformLog("[WIFI] STA not configured\n");
   }
+  menu_dirty = true;
+  menu_sync_req = true;
 }
 
 static void pollWifiStatusAsync() {
@@ -380,22 +388,28 @@ static void pollWifiStatusAsync() {
       IPAddress sta_ip = WiFi.localIP();
       snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%u.%u.%u.%u",
                sta_ip[0], sta_ip[1], sta_ip[2], sta_ip[3]);
+      platformLog("[WIFI] Connected | STA: %s\n", ws_ctrl.sta_ip_str);
       menu_dirty = true;
       menu_sync_req = true;
     }
   } else if(ws_ctrl.sta_connected){
     ws_ctrl.sta_connected=false;ws_ctrl.sta_connecting=true;ws_ctrl.sta_start_ms=millis();
-    strncpy(ws_ctrl.sta_ip_str,"Reconnecting...",sizeof(ws_ctrl.sta_ip_str));
+    snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Reconnecting...");
+    platformLog("[WIFI] Disconnected | retrying\n");
+    menu_dirty = true;
+    menu_sync_req = true;
   } else if (ws_ctrl.sta_connecting && (millis() - ws_ctrl.sta_start_ms) > 8000) {
     ws_ctrl.sta_connecting = false;
     ws_ctrl.sta_connected  = false;
-    strncpy(ws_ctrl.sta_ip_str, "Failed/Timeout", sizeof(ws_ctrl.sta_ip_str));
+    snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Failed/Timeout");
+    platformLog("[WIFI] Connection failed | timeout\n");
     if (cfg.wifi_mode == 2) {
       WiFi.mode(WIFI_AP_STA);
       WiFi.softAP(AP_SSID, AP_PASS);
       IPAddress ap_ip = WiFi.softAPIP();
       snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
                ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
+      platformLog("[WIFI] AP fallback | %s\n", ws_ctrl.ap_ip_str);
     }
     menu_dirty = true;
     menu_sync_req = true;

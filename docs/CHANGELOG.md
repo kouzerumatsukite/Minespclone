@@ -1,3 +1,18 @@
+## V61p.5 follow-up (2026-12-03) — Menu context hints and Wi-Fi lifecycle logs
+See [V61P5_MENU_HOVER_WIFI.md](version_history/V61P5_MENU_HOVER_WIFI.md)
+- Highlighting notable menu entries now emits one contextual console hint: save-slot flash/metadata state, new-world replacement warning, slab-pool memory estimate/free heap, region-cache capacity, or Wi-Fi mode/status.
+- Hints are keyed to menu state and cursor changes, so they do not repeat every render frame.
+- Wi-Fi configuration now logs connection attempts, successful connection with STA IP, disconnect/reconnect transitions, timeout failures, and AP fallback activation. The missing menu dirty/sync update on disconnect is fixed.
+- The two-row console now wraps whole words when possible, while oversized tokens still hard-wrap at the 24-character boundary. No Wi-Fi passwords or credentials are logged; the connection timeout and state-machine behavior are unchanged.
+- Native menu-console regression test passes, including word-wrap and ANSI-color cases. ESP8266 target compilation and physical hardware validation remain pending.
+
+## V61p.5 follow-up (2026-12-03) — Cooperative yields inside save codec work
+See [V61P5_SAVE_CODEC_YIELDS.md](version_history/V61P5_SAVE_CODEC_YIELDS.md)
+- The outer save/compaction stages already yielded between region files and records, but an individual subchunk encode/decode or record checksum could still run without yielding.
+- Add optional yield callbacks to codec encode/decode and R55 checksum loops; firmware region append, record-read, and decode paths pass `platformYield` at roughly 64 voxel values or payload bytes.
+- Preserve codec output, record format, and crash-safe temp/base/backup rename ordering. No yields are inserted in the critical rename sequence.
+- All native C++ tests pass, including save/compaction fault injection and metadata recovery. ESP8266 target compilation and hardware validation remain pending.
+
 ## V61p.5 (2026-12-03) — Directional menu and incremental diagnostics
 
 - Directional viewport focus: TFT selection rests on visible row 3 while moving down and row 2 while moving up; OLED selection rests on row 2 while moving down and row 1 while moving up. Viewports clamp naturally at menu boundaries; OLED geometry is unchanged.

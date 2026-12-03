@@ -45,6 +45,18 @@ int main() {
   assert(c.displayChar(0, 23) == '4');
   assert(c.displayChar(1, 0) == 'X');
 
-  puts("menu_console_test: PASS (two rolling diagnostic rows, 24 columns, ANSI colors)");
+  c.clear();
+  c.print("12345678901234567890 WORD");
+  assert(c.displayChar(0, 0) == '1');
+  assert(c.displayChar(0, 19) == '0');
+  assert(c.displayChar(1, 0) == 'W');
+  assert(c.displayChar(1, 3) == 'D');
+
+  c.clear();
+  c.print("123456789012345678901234567890");
+  assert(c.displayChar(0, 23) == '4');
+  assert(c.displayChar(1, 0) == '5'); // A word wider than the row still hard-wraps.
+
+  puts("menu_console_test: PASS (two rolling rows, 24 columns, word wrap, ANSI colors)");
   return 0;
 }

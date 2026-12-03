@@ -40,7 +40,22 @@ public:
         while (col_ < target) put(' ');
         continue;
       }
-      if (c >= 32 && c <= 126) put((char)c);
+      if (c >= 32 && c <= 126) {
+        // If a whole word fits on one row but not in the remaining columns,
+        // move it intact to the next row. Oversized tokens still hard-wrap.
+        const bool atWordStart = col_ == 0 || chars_[row_][col_ - 1U] == ' ';
+        if (atWordStart && c != ' ' && col_ > 0) {
+          unsigned wordLength = 1;
+          const char* look = text;
+          while (*look && *look != ' ' && *look != '\n' && *look != '\r' &&
+                 *look != '\t' && (unsigned char)*look >= 32 && (unsigned char)*look <= 126) {
+            ++wordLength;
+            ++look;
+          }
+          if (wordLength <= COLS && col_ + wordLength > COLS) newline();
+        }
+        put((char)c);
+      }
     }
   }
 

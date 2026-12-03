@@ -1,0 +1,13 @@
+V61p.5 save-codec cooperative-yield validation
+
+PASS: tests/cpp/codec_test.cpp — 20,000 codec round trips and truncated-stream checks.
+PASS: tests/cpp/font_adapter_test.cpp
+PASS: tests/cpp/menu_console_test.cpp
+PASS: tests/cpp/native_test.cpp — region append/reload, compaction ordering, low-heap fallback, 40 fault-injection cut points, full-world save progress, quit-save reload, metadata recovery, pool checks.
+PASS: tests/cpp/noise_test.cpp
+PASS: tests/cpp/oled_menu_test.cpp
+PASS: tests/cpp/oled_transport_test.cpp
+PASS: tests/cpp/save_map_test.cpp
+PASS: callback probe — encode, decode, and checksum each invoked the supplied yield callback; round-trip output matched input.
+
+Not tested: ESP8266 Arduino target compilation and physical hardware save/reset behavior.

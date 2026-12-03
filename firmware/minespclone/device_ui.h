@@ -316,6 +316,45 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   }
 }
 
+// Emit one concise diagnostic when the highlighted menu item changes. The
+// renderer calls this repeatedly, so the state/cursor guard prevents log spam.
+static void menuLogSelectionHint() {
+  static int8_t last_state = -1;
+  static int8_t last_cursor = -1;
+  if (last_state == (int8_t)app_state && last_cursor == menu_cursor) return;
+  last_state = (int8_t)app_state;
+  last_cursor = menu_cursor;
+
+  if (app_state == STATE_MENU_PLAY && (menu_cursor == 0 || menu_cursor == 2)) {
+    refreshSavedWorldFlag();
+    if (!fs_ready) platformLog("[FLASH] ERROR | Flash offline\n");
+    else if (saved_world_exists) platformLog("[FLASH] OK | Save exists\n");
+    else platformLog("[FLASH] OK | Empty slot\n");
+  } else if (app_state == STATE_MENU_NEW_WORLD && menu_cursor == 5) {
+    refreshSavedWorldFlag();
+    if (!fs_ready) platformLog("[FLASH] ERROR | Flash offline\n");
+    else if (saved_world_exists) platformLog("[FLASH] WARN | Slot will be replaced\n");
+    else platformLog("[FLASH] OK | New slot\n");
+  } else if (app_state == STATE_MENU_ENGINE && menu_cursor == 0) {
+    const unsigned slot_bytes = (unsigned)sizeof(SubChunk);
+    if (cfg.max_pool_slots) {
+      const unsigned estimate = (unsigned)cfg.max_pool_slots * slot_bytes;
+      platformLog("[MEM] Slab cap: %u KB | heap %u KB\n",
+                  (estimate + 1023U) / 1024U, (unsigned)(platformFreeHeap() / 1024U));
+    } else {
+      platformLog("[MEM] Slab cap: AUTO | heap %u KB\n",
+                  (unsigned)(platformFreeHeap() / 1024U));
+    }
+  } else if (app_state == STATE_MENU_ENGINE && menu_cursor == 1) {
+    platformLog("[MEM] Region cache: %u | %u B\n",
+                (unsigned)regionstore::configuredCache(), (unsigned)regionstore::cacheBytes());
+  } else if (app_state == STATE_MENU_WIFI && menu_cursor == 0) {
+    platformLog("[WIFI] Mode: %s\n", cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP only" : "STA only"));
+  } else if (app_state == STATE_MENU_WIFI && menu_cursor == 1) {
+    platformLog("[WIFI] STA: %s\n", ws_ctrl.sta_ip_str);
+  }
+}
+
 static void menuRenderConsole(bool drawStatus = true, bool drawLog = true) {
   char staLine[40];
   char apLine[56];
@@ -330,8 +369,8 @@ static void menuRenderConsole(bool drawStatus = true, bool drawLog = true) {
   menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
   if (drawStatus) {
     lcd.fillRect(0, 94, SCREEN_W, 16, TFT_BLACK);
-    menuFontTextTftRaw(staLine, 4, 96, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
-    menuFontTextTftRaw(apLine, 4, 104, rgb565(80, 205, 255));
+    menuFontTextTftRaw(staLine, 4, 95, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
+    menuFontTextTftRaw(apLine, 4, 103, rgb565(80, 205, 255));
   }
   if (drawLog) {
     lcd.fillRect(0, 110, SCREEN_W, 18, TFT_BLACK);
@@ -602,6 +641,7 @@ static void renderMenuScreen() {
 #else
   if (!menu_dirty) return;
 #endif
+  menuLogSelectionHint();
 #if MINESPCLONE_SSD1306_MENU
   if (oled_ready) {
     menu_dirty = false;
@@ -793,7 +833,6 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.wifi_mode = (cfg.wifi_mode + (delta > 0 ? 1 : 2)) % 3;
       saveConfig(); applyWifiConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 1 && select_pressed) {
-      platformLog("Wi-Fi reconnecting...\n");
       applyWifiConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 2 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;

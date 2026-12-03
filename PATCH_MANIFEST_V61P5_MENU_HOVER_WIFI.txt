@@ -1,0 +1,15 @@
+V61p.5 follow-up — Menu context hints and Wi-Fi lifecycle logging
+Base: V61p.5 save-codec-yield build
+
+Replace:
+  firmware/minespclone/device_ui.h
+  firmware/minespclone/server.h
+  firmware/minespclone/menu_console.h
+  tests/cpp/menu_console_test.cpp
+  docs/CHANGELOG.md
+
+Add:
+  docs/version_history/V61P5_MENU_HOVER_WIFI.md
+  tests/results/V61P5_MENU_HOVER_WIFI_TEST_RESULTS.txt
+  PATCH_INSTRUCTIONS_V61P5_MENU_HOVER_WIFI.md
+  PATCH_MANIFEST_V61P5_MENU_HOVER_WIFI.txt
