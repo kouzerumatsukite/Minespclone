@@ -35,6 +35,7 @@ static bool saveColumnIfDirty(int cx, int cz) {
 static SaveMapLayout save_progress_layout = {};
 static uint8_t save_progress_map[SAVE_MAP_BYTES];
 static unsigned save_progress_overall = 0;
+static volatile bool save_compaction_cancel_requested = false;
 static constexpr uint16_t SAVE_UI_RED = 0xF800;
 static constexpr uint16_t SAVE_UI_GREEN = 0x07E0;
 
@@ -85,6 +86,7 @@ static void saveMapBuildVisitor(const char* p,void* context){
     char label[32];snprintf(label,sizeof(label),"Preparing save...%u%%",percent);
     saveProgressDraw(label,percent,SAVE_UI_RED);
   }
+  platformSavePollCancel(false); // M cannot cancel the RAM-to-overlay flush.
   platformYield();
 }
 
@@ -123,6 +125,7 @@ static void saveMapPaintRegionRecords(const char* path,bool dirtyFile,int32_t rx
 }
 static void saveCompactionProgress(unsigned done,unsigned total,unsigned current,unsigned currentTotal,
                                    int32_t rx,int32_t rz){
+  if(platformSavePollCancel(true))save_compaction_cancel_requested=true;
   const uint64_t fraction= currentTotal ? (uint64_t(current)*1000U)/currentTotal : 0U;
   const uint64_t units=uint64_t(done)*1000U+fraction;
   const unsigned overall=50U+(total?(unsigned)((units*49U)/(uint64_t(total)*1000U)):49U);
@@ -142,9 +145,42 @@ static void saveCompactionProgress(unsigned done,unsigned total,unsigned current
   platformSaveUiDraw(label,overall,SAVE_UI_GREEN,save_progress_map,save_progress_layout.side);
   platformYield();
 }
+static bool saveShouldStopCompaction(){
+  if(platformSavePollCancel(true))save_compaction_cancel_requested=true;
+  return save_compaction_cancel_requested;
+}
+
+static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
+  char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
+  snprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
+  snprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
+  if(platformExists(tmp)&&!platformRemove(tmp))return false;
+  PlatformFile f=platformOpen(tmp,"w");if(!f)return false;
+  bool ok=f.write((const uint8_t*)&meta,sizeof(meta))==sizeof(meta);
+  ok=platformFinishWrite(f)&&ok;
+  if(!ok){platformRemove(tmp);return false;}
+  // Verify the complete temporary image before touching the committed file.
+  PlatformFile check=platformOpen(tmp,"r");SavedWorldMeta verify={};
+  bool valid=check&&check.size()==sizeof(verify)&&check.read((uint8_t*)&verify,sizeof(verify))==sizeof(verify);
+  if(check)check.close();
+  bool same=valid;
+  const uint8_t* a=(const uint8_t*)&verify;const uint8_t* b=(const uint8_t*)&meta;
+  for(size_t i=0;same&&i<sizeof(meta);++i)if(a[i]!=b[i])same=false;
+  if(!same){platformRemove(tmp);return false;}
+  if(platformExists(bak)&&!platformRemove(bak)){platformRemove(tmp);return false;}
+  if(platformExists(path)&&!platformRename(path,bak)){platformRemove(tmp);return false;}
+  if(!platformRename(tmp,path)){
+    if(!platformExists(path)&&platformExists(bak))platformRename(bak,path);
+    return false;
+  }
+  if(platformExists(bak))platformRemove(bak);
+  return true;
+}
 
 static bool saveFullWorldStateToFlash() {
   if (!fs_ready) return false;
+  platformSavePollCancel(false); // Discard any M buffered before save began.
+  save_compaction_cancel_requested=false;
 
   char dir_path[16];snprintf(dir_path,sizeof(dir_path),"/w%u",cfg.world_slot);
   platformSaveUiReset();
@@ -205,6 +241,7 @@ static bool saveFullWorldStateToFlash() {
     if(bestX<0)break;
     visited[bestZ][bestX]=true;
     if(!saveColumnIfDirty(bestX,bestZ)){
+      platformSavePollCancel(false);
       platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
       return false;
     }
@@ -213,20 +250,17 @@ static bool saveFullWorldStateToFlash() {
     const unsigned overall=dirtyColumns?(unsigned)((uint64_t(n+1)*50U)/dirtyColumns):50U;
     char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);
     saveProgressDraw(label,overall,SAVE_UI_GREEN);
+    platformSavePollCancel(false); // Phase 1 is deliberately non-interruptible.
     platformYield();
   }
+  platformSavePollCancel(false);
 
   if (!platformExists(dir_path)) platformMkdir(dir_path);
   // Rebuild once after all RAM columns have been flushed. This clears their
   // red state and exposes the orange overlay state before compaction begins.
   saveProgressRefresh(50,true);
-  const uint32_t dirtyRegions=regionstore::dirtyRegionCount(dir_path);
-  if(!dirtyRegions)saveProgressRefresh(99,false);
-  if(!regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress)){
-    platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
-    return false;
-  }
-
+  // Phase 2: commit the latest player/world metadata before doing any
+  // compaction. A reset during phase 3 will therefore restore this position.
   SavedWorldMeta meta={};
   meta.magic=WORLD_MAGIC;meta.terrain_preset=cfg.world_preset;
   meta.seed=worldSeed;meta.generator=generatorVersion;
@@ -236,19 +270,34 @@ static bool saveFullWorldStateToFlash() {
   meta.px=player.x;meta.py=player.y;meta.pz=player.z;
   meta.yaw=player.yaw;meta.pitch=player.pitch;
   char path[32];getMetaFilePath(path,sizeof(path),cfg.world_slot);
-  PlatformFile f=platformOpen(path,"w");
-  if(f){
-    bool ok=f.write((const uint8_t*)&meta,sizeof(meta))==sizeof(meta);
-    if(!platformFinishWrite(f)||!ok){
-      platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
-      return false;
-    }
-    saved_world_exists=true;
-    saveProgressRefresh(100,false);
+  saveProgressDraw("Committing position...",50,SAVE_UI_GREEN);
+  if(!writeSavedWorldMetaAtomic(meta)){
+    platformSavePollCancel(false);
+    platformSaveUiDraw("META SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
+    return false;
+  }
+  saved_world_exists=true;
+  // Discard any M pressed during metadata commit. Cancellation starts only
+  // after this durable checkpoint has completed.
+  platformSavePollCancel(false);
+
+  // Phase 3: compaction is optional. M requests a stop, but only after the
+  // currently active region has completed its own crash-safe transaction.
+  const uint32_t dirtyRegions=regionstore::dirtyRegionCount(dir_path);
+  if(!dirtyRegions)saveProgressRefresh(99,false);
+  bool compactionCancelled=false;
+  save_compaction_cancel_requested=false;
+  if(!regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress,
+                                saveShouldStopCompaction,&compactionCancelled)){
+    platformSaveUiDraw("COMPACTION FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
+    return false;
+  }
+  if(compactionCancelled){
+    platformSaveUiDraw("Saved - compaction paused",100,SAVE_UI_GREEN,save_progress_map,save_progress_layout.side);
     return true;
   }
-  platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
-  return false;
+  saveProgressRefresh(100,false);
+  return true;
 }
 
 static void deleteSavedWorldSlot(uint8_t slot) {
@@ -262,12 +311,8 @@ static void deleteSavedWorldSlot(uint8_t slot) {
   saved_world_exists = false;
 }
 
-static bool readSavedWorldMeta(SavedWorldMeta &meta) {
-  if (!fs_ready) return false;
-  char path[32];
-  getMetaFilePath(path, sizeof(path), cfg.world_slot);
+static bool readSavedWorldMetaCandidate(const char* path,SavedWorldMeta &meta) {
   if (!platformExists(path)) return false;
-
   PlatformFile f = platformOpen(path, "r");
   if (!f) return false;
   const size_t legacySize=offsetof(SavedWorldMeta,seed),size=f.size();
@@ -278,8 +323,36 @@ static bool readSavedWorldMeta(SavedWorldMeta &meta) {
   else if(meta.magic!=WORLD_MAGIC||meta.generator>CURRENT_GENERATOR)return false;
   if (meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
       meta.world_h!=32 || !validPresetVersion(meta.terrain_preset,meta.generator) || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
-
   return true;
+}
+static bool readSavedWorldMeta(SavedWorldMeta &meta) {
+  if (!fs_ready) return false;
+  char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
+  snprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
+  snprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
+  // Recover an interrupted metadata commit. A verified temp is the newest
+  // complete image; otherwise restore the previous committed backup.
+  if(!platformExists(path)){
+    SavedWorldMeta candidate={};
+    if(platformExists(tmp)&&readSavedWorldMetaCandidate(tmp,candidate)){
+      if(platformRename(tmp,path))meta=candidate;
+    }
+    if(!platformExists(path)&&platformExists(bak))platformRename(bak,path);
+  }
+  // If the primary is malformed but a previous committed backup is valid,
+  // restore it rather than discarding the only recoverable metadata copy.
+  if(!readSavedWorldMetaCandidate(path,meta)&&platformExists(bak)){
+    SavedWorldMeta backup={};
+    if(readSavedWorldMetaCandidate(bak,backup)){
+      if(platformExists(path))platformRemove(path);
+      if(platformRename(bak,path))meta=backup;
+    }
+  }
+  if(platformExists(path)){
+    platformRemove(tmp);
+    platformRemove(bak);
+  }
+  return readSavedWorldMetaCandidate(path,meta);
 }
 
 // Return the region scan status unchanged: error, absent, or stored record.

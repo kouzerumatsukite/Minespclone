@@ -1,0 +1,14 @@
+V61k validation results — 2026-12-03
+
+- `tests/cpp/native_test.cpp` compiled with `g++ -std=c++11 -O2` and passed.
+  - Verified the four save-map states and normal full-world save.
+  - Verified the newest player metadata is committed before compaction starts.
+  - Injected a compaction cancellation request and verified the active region completes while later `_dirty.r55` overlays remain pending.
+  - Simulated reset between `meta.bin` -> `meta.bak` and `meta.tmp` -> `meta.bin`; startup recovery promoted the valid temporary metadata.
+  - Injected a metadata-temp open failure; save stopped before compaction and retained the previous committed metadata and pending overlays.
+  - Existing region append/reload, nearest-first compaction, low-heap fallback, and compaction fault-injection tests passed.
+- `tests/cpp/save_map_test.cpp` compiled with `g++ -std=c++17 -O2` and passed.
+- `tests/cpp/codec_test.cpp` compiled with `g++ -std=c++11 -O2`; 20,000 codec round trips and truncated-stream checks passed.
+- `sh build-wasm.sh` completed successfully.
+- `tests/javascript/cross_version_test.js` could not run because the archive does not include `tests/minespclone_v59i/lab.js`; `scene_test.js` similarly requires the missing `tests/javascript/lab` helper.
+- Arduino CLI and PlatformIO are not installed; firmware compilation and physical LCD / power-loss validation remain pending.

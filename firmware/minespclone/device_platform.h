@@ -226,6 +226,16 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
 static inline uint32_t platformFreeHeap() { return ESP.getFreeHeap(); }
 static inline uint32_t platformMicros() { return micros(); }
 static inline void platformYield() { yield(); }
+// During save phase 1/2, consume input without allowing cancellation. During
+// compaction, a second M press requests a stop after the active region commits.
+static inline bool platformSavePollCancel(bool allowCancel) {
+  bool cancel=false;
+  while(Serial.available()>0) {
+    const char c=(char)Serial.read();
+    if(allowCancel&&(c=='m'||c=='M')) cancel=true;
+  }
+  return cancel;
+}
 static inline uint32_t platformReadWord(const uint32_t* p) { return pgm_read_dword(p); }
 #define platformLog(...) Serial.printf(__VA_ARGS__)
 static inline void platformBeginPixels() { lcd.startWrite(); }

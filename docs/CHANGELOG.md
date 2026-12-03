@@ -4,6 +4,13 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61k (2026-12-03) — Durable metadata checkpoint and interruptible compaction
+See [SAVE_CHECKPOINT.md](version_history/SAVE_CHECKPOINT.md)
+- Reordered world saving into three phases: flush resident RAM changes to `_dirty.r55`, commit the latest player/world metadata, then compact pending overlays into `.r55` snapshots.
+- The RAM flush and metadata commit are non-interruptible. Pressing M again during phase 3 requests cancellation only after the currently active region finishes its crash-safe compaction transaction; remaining dirty overlays are preserved for a future save.
+- Metadata now writes to `meta.tmp`, flushes and verifies it, then swaps through `meta.bak` before committing `meta.bin`. Startup recovery promotes a valid temporary file or restores a valid backup after an interrupted rename sequence.
+- Added native tests for metadata-before-compaction ordering, early compaction cancellation with pending overlays retained, and interrupted metadata-commit recovery. R55 region storage format is unchanged.
+
 ## V61j (2026-12-03) — Four-stage save-map lifecycle
 See [SAVE_MAP_LIFECYCLE.md](version_history/SAVE_MAP_LIFECYCLE.md)
 - Added a distinct orange state for records already present in `_dirty.r55`, separating them from resident RAM edits and active compaction. The map now shows red (RAM), orange (pending overlay), yellow (currently compressing), and green (committed compaction); historical snapshots remain black.

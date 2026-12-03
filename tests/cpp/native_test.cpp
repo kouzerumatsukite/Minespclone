@@ -12,6 +12,10 @@
 #define PLATFORM_SEEK_CUR 1
 static std::map<std::string,std::vector<uint8_t>> files;
 static int failAt=-1, mutation=0;
+static bool cancelOnCompaction=false;
+static unsigned cancelPolls=0;
+static bool metaWasCommittedBeforeCompaction=false;
+static float expectedMetaX=0.0f;
 static bool failMutation(){return failAt>=0&&mutation++>=failAt;}
 struct PlatformFile {
   std::vector<uint8_t>* data=nullptr;
@@ -63,6 +67,7 @@ static uint32_t testHeap=1000000;
 static uint32_t platformFreeHeap(){return testHeap;}
 static uint32_t platformMicros(){return (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
 static void platformYield(){}
+static bool platformSavePollCancel(bool allowCancel);
 static uint32_t platformReadWord(const uint32_t* p){return *p;}
 #define platformLog(...) std::printf(__VA_ARGS__)
 static uint16_t framebuffer[128*112];
@@ -70,6 +75,17 @@ static void platformBeginPixels(){}
 static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t* p){assert(x>=0&&y>=0&&x+w<=128&&y+h<=112);for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
 #include "../../firmware/minespclone/engine.h"
+static bool platformSavePollCancel(bool allowCancel){
+ if(!allowCancel||!cancelOnCompaction)return false;
+ if(cancelPolls++==0)return false; // first poll is before opening a region
+ cancelOnCompaction=false;
+ auto it=files.find("/w0/meta.bin");
+ if(it!=files.end()&&it->second.size()==sizeof(SavedWorldMeta)){
+  SavedWorldMeta m={};memcpy(&m,it->second.data(),sizeof(m));
+  metaWasCommittedBeforeCompaction=(m.magic==WORLD_MAGIC&&m.px==expectedMetaX);
+ }
+ return true;
+}
 static void saveConfig(){}
 static uint32_t checksum(){uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
@@ -185,6 +201,43 @@ int main(){
   assert(saveUiMaxNonBlack>0); // discovered region data progressively populates the map
   assert(saveUiLastColor==0x07E0);
   puts("Full-world save progress callbacks and dirty-region compaction passed");
+
+  // A second save must commit the newest player position before compaction.
+  // Request cancellation from inside compaction and verify that the active
+  // region completes while at least one later overlay remains pending.
+  uint8_t pendingRaw[256];memset(pendingRaw,0x6b,sizeof(pendingRaw));
+  char pendingPath[64];
+  regionstore::path(pendingPath,sizeof(pendingPath),cfg.world_slot,16,0);
+  assert(regionstore::append(pendingPath,0,pendingRaw));
+  regionstore::path(pendingPath,sizeof(pendingPath),cfg.world_slot,24,0);
+  assert(regionstore::append(pendingPath,0,pendingRaw));
+  regionstore::invalidateCache();
+  player.x=42.5f;expectedMetaX=player.x;metaWasCommittedBeforeCompaction=false;
+  cancelOnCompaction=true;cancelPolls=0;
+  assert(saveFullWorldStateToFlash());
+  assert(!cancelOnCompaction&&metaWasCommittedBeforeCompaction);
+  assert(regionstore::dirtyRegionCount("/w0")>=1);
+  SavedWorldMeta committedMeta={};
+  assert(readSavedWorldMeta(committedMeta)&&committedMeta.px==expectedMetaX);
+  assert(saveUiLastBar==100);
+  // A failed metadata temp open must stop before compaction and preserve the
+  // previous committed position and pending overlay records.
+  const uint32_t overlaysBeforeFailure=regionstore::dirtyRegionCount("/w0");
+  player.x=55.0f;failAt=0;mutation=0;
+  assert(!saveFullWorldStateToFlash());
+  failAt=-1;
+  SavedWorldMeta afterFailedMeta={};
+  assert(readSavedWorldMeta(afterFailedMeta)&&afterFailedMeta.px==expectedMetaX);
+  assert(regionstore::dirtyRegionCount("/w0")==overlaysBeforeFailure);
+  // Simulate reset after old meta -> backup and before temp -> primary.
+  SavedWorldMeta recoveredMeta=committedMeta;recoveredMeta.px=51.25f;
+  files["/w0/meta.tmp"].assign((uint8_t*)&recoveredMeta,(uint8_t*)&recoveredMeta+sizeof(recoveredMeta));
+  assert(platformRename("/w0/meta.bin","/w0/meta.bak"));
+  SavedWorldMeta recoveryRead={};
+  assert(readSavedWorldMeta(recoveryRead)&&recoveryRead.px==recoveredMeta.px);
+  assert(platformExists("/w0/meta.bin")&&!platformExists("/w0/meta.tmp")&&!platformExists("/w0/meta.bak"));
+  puts("Save checkpoint: metadata committed before interruptible compaction; early stop preserves pending overlays");
+  puts("Metadata temp/backup recovery passed");
   cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;
   stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
   player.x=fromBits(0x41bf1a7d);player.y=fromBits(0x41100000);player.z=fromBits(0x41b96b9f);player.yaw=fromBits(0xc1b2311c);player.pitch=fromBits(0x3cac0918);

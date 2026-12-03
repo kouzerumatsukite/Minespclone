@@ -1,3 +1,5 @@
+> **Current save ordering:** V61k supersedes the historical ordering described here. RAM is flushed to `_dirty.r55`, metadata is committed, and only then does interruptible compaction run. See [SAVE_CHECKPOINT.md](SAVE_CHECKPOINT.md).
+
 # V61f — LCD world-save progress & spatial compaction map
 
 Date: 2026-12-03

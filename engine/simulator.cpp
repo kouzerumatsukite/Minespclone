@@ -56,6 +56,7 @@ static void platformSaveUiReset(){}
 static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-used[1]);}
 static uint32_t platformMicros(){return hostMicros();}
 static void platformYield(){}
+static bool platformSavePollCancel(bool){return false;}
 static uint32_t platformReadWord(const uint32_t*p){return *p;}
 #define platformLog(...) ((void)0)
 static uint16_t framebuffer[128*112];

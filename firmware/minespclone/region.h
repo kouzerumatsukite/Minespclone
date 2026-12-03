@@ -239,7 +239,9 @@ static bool compactOneRegion(const char* dir,int32_t x,int32_t z,uint32_t done,u
  if(progress)progress(done+1,total,0,0,x,z);platformYield();return true;
 }
 static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
-                         void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
+                         void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t),
+                         bool (*shouldStop)()=nullptr,bool* cancelled=nullptr){
+ if(cancelled)*cancelled=false;
  const uint32_t total=dirtyRegionCount(dir);if(!total)return true;
  uint32_t done=0;
  // Sorting a bounded list avoids rescanning the entire LittleFS directory once
@@ -254,8 +256,14 @@ static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
   platformVisitRegionFiles(dir,collectDirtyRegionVisitor,&c);
   if(!c.overflow&&c.count==total){
    sortDirtyRegionRefs(items,total);
-   for(;done<total;++done)if(!compactOneRegion(dir,items[done].x,items[done].z,done,total,progress)){
-    free(items);return false;
+   for(;done<total;++done){
+    if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);return true;}
+    if(!compactOneRegion(dir,items[done].x,items[done].z,done,total,progress)){
+     free(items);return false;
+    }
+    // Cancellation is observed only between regions. The current region's
+    // temp/base/overlay transaction is therefore always left consistent.
+    if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);return true;}
    }
    free(items);return true;
   }
@@ -264,10 +272,12 @@ static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
  // Low-memory or changing-directory fallback: preserve nearest-first behavior.
  char p[64];
  while(nextDirtyNearest(dir,centerX,centerZ,p,sizeof(p))){
+  if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;return true;}
   int32_t x=0,z=0;bool dirty=false;
   if(!parseRegionPath(p,x,z,dirty))return false;
   if(!compactOneRegion(dir,x,z,done,total,progress))return false;
   ++done;
+  if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;return true;}
  }
  return done==total;
 }
