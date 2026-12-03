@@ -1,5 +1,12 @@
 # Changelog
 
+## V61p.4 (2026-12-03 22:10:00 WITA (UTC+08:00)) — Byte-wise flash font-offset reads
+See [V61P4_FONT_FLASH_READ.md](version_history/V61P4_FONT_FLASH_READ.md)
+- Replace all four 16-bit `pgm_read_word()` reads of the active font position table with a forced-inline helper that reads two flash bytes using `pgm_read_byte()` and reconstructs the little-endian 16-bit offset.
+- Retain V61p.3's 4-byte alignment declaration as a harmless layout constraint; the latest hardware crash showed that alignment alone did not resolve the LoadStoreError.
+- Extend the native font-adapter regression test to validate representative offsets, including the table entries corresponding to the previously faulting character range.
+- Native regression tests pass; ESP8266 target compilation and physical TFT validation remain pending.
+
 ## V61p.3 (2026-12-03 14:10:20 WITA (UTC+08:00)) — Align active font position table
 See [V61P3_FONT_ALIGNMENT.md](version_history/V61P3_FONT_ALIGNMENT.md)
 - Give the active `font_kouzuNx7_pos` flash-resident glyph-offset table an explicit 4-byte alignment requirement. Leave the font reader's `pgm_read_word()` accesses and the V61p.2 TFT `writePixel()` transaction path unchanged so this remains a controlled alignment experiment.

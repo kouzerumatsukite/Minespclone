@@ -1,0 +1,20 @@
+V61p.4 byte-wise flash font-offset read — host regression results
+Date: 2026-12-03 22:10:00 WITA (UTC+08:00)
+
+Host command (each test):
+  g++ -std=gnu++14 -Wall -Wextra -Werror tests/cpp/<test>.cpp
+
+Results:
+  PASS font_adapter_test
+    - Verifies byte-wise little-endian reconstruction for representative
+      font position entries 0, 45, 46, and 95.
+    - Retains variable-width metrics, RGB565 output, clipping, and the
+      LovyanGFX writePixel transaction assertions.
+  PASS oled_menu_test
+  PASS oled_transport_test
+  PASS menu_console_test
+
+Limitations:
+  - These are host-native tests; they do not execute ESP8266 IROM reads.
+  - ESP8266 Arduino target compilation has not been performed here.
+  - Physical TFT menu validation is still required.

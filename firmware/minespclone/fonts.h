@@ -85,6 +85,15 @@ bool isPointerInFlash(const void* ptr) {
     return ((uintptr_t)ptr >= 0x40200000);
 }
 
+// ESP8266 IROM glyph-offset reads can fault when accessed as a 16-bit load.
+// Read each flash byte separately and assemble the little-endian uint16_t.
+// Keep this forced-inline because the callers are IRAM-resident renderer paths.
+static inline __attribute__((always_inline)) uint16_t fontReadWord(const uint16_t* address) {
+  const uint8_t* bytes = reinterpret_cast<const uint8_t*>(address);
+  return (uint16_t)pgm_read_byte(bytes) |
+         ((uint16_t)pgm_read_byte(bytes + 1) << 8);
+}
+
 void pixel(int x, int y, int c, int d); // set Pixel
 void (*font_pixel)(int, int, int, int) = &pixel; 
 
@@ -98,8 +107,8 @@ int IRAM_ATTR font_draw(char ch, float x, float y, int c=255, int d=255){
   // Check for printable characters
   if( ch >= 32 && ch < 127 ){
     // Font pointer and length
-    int o = pgm_read_word(&font_current.pos[ch-32]);
-    int l = pgm_read_word(&font_current.pos[ch-31])-o;
+    int o = fontReadWord(&font_current.pos[ch-32]);
+    int l = fontReadWord(&font_current.pos[ch-31])-o;
     int m = font_bytesize*8;
     // Boundary check within clip region
     int ox = (int)x - (x < (int)x);
@@ -284,8 +293,8 @@ int font_width(const char *s){
   bool inflash = isPointerInFlash(s);
   for(int i=0, ch; ch = inflash?pgm_read_byte(&s[i]):s[i]; i++){
     if( ch >= 32 && ch < 127 ){
-      int p = pgm_read_word(&font_current.pos[ch-32]);
-      x += pgm_read_word(&font_current.pos[ch-31])-p;
+      int p = fontReadWord(&font_current.pos[ch-32]);
+      x += fontReadWord(&font_current.pos[ch-31])-p;
     }
   }
   return x;

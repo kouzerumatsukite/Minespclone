@@ -1,0 +1,13 @@
+V61p.4 byte-wise flash font-offset read fix
+Base: V61p.3
+
+Replace:
+  firmware/minespclone/fonts.h
+  tests/cpp/font_adapter_test.cpp
+  docs/CHANGELOG.md
+
+Add:
+  docs/version_history/V61P4_FONT_FLASH_READ.md
+  PATCH_INSTRUCTIONS_V61P4.md
+  PATCH_MANIFEST_V61P4.txt
+  tests/results/V61P4_FONT_FLASH_READ_TEST_RESULTS.txt

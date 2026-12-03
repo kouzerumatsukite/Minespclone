@@ -35,10 +35,14 @@ static MockLcd lcd;
 #include "../../firmware/minespclone/device_font.h"
 
 int main() {
-  // The ESP8266 menu's active variable-width font stores its glyph offsets
-  // in flash. Keep the position table at a 4-byte boundary for the alignment
-  // experiment; the target linker map must still be checked after flashing.
+  // The active position table remains 4-byte aligned from V61p.3. Verify
+  // the byte-wise flash reader reconstructs representative little-endian
+  // offsets exactly, including entries around the former crash glyphs.
   assert((reinterpret_cast<uintptr_t>(font_kouzuNx7_pos) & 3u) == 0u);
+  assert(fontReadWord(&font_kouzuNx7_pos[0]) == font_kouzuNx7_pos[0]);
+  assert(fontReadWord(&font_kouzuNx7_pos[45]) == font_kouzuNx7_pos[45]);
+  assert(fontReadWord(&font_kouzuNx7_pos[46]) == font_kouzuNx7_pos[46]);
+  assert(fontReadWord(&font_kouzuNx7_pos[95]) == font_kouzuNx7_pos[95]);
 
   const int narrow = menuFontWidth("iii");
   const int wide = menuFontWidth("WWW");
@@ -84,6 +88,6 @@ int main() {
   menuFontPixelTft(40, 40, 0xFFFF, 128);
   assert(lcd.pixels[40][40] != TFT_BLACK);
   assert(lcd.drawPixels == 0);
-  puts("font_adapter_test: PASS (4-byte font offsets, variable-width glyphs, RGB565 output, clipping, writePixel transaction path)");
+  puts("font_adapter_test: PASS (byte-wise flash offsets, variable-width glyphs, RGB565 output, clipping, writePixel transaction path)");
   return 0;
 }
