@@ -45,6 +45,7 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
 static unsigned saveUiCalls=0,saveUiLastBar=0,saveUiLastSide=0;
 static void platformSaveUiDraw(const char*,unsigned bar,const uint8_t*,unsigned side){++saveUiCalls;saveUiLastBar=bar;saveUiLastSide=side;}
 static void platformSaveUiProgress(const char*,unsigned bar,unsigned side){++saveUiCalls;saveUiLastBar=bar;saveUiLastSide=side;}
+static void platformSaveUiReset(){}
 static uint32_t testHeap=1000000;
 static uint32_t platformFreeHeap(){return testHeap;}
 static uint32_t platformMicros(){return (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}

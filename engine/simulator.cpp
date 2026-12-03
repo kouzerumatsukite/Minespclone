@@ -52,6 +52,7 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
 }
 static void platformSaveUiDraw(const char*,unsigned,const uint8_t*,unsigned){}
 static void platformSaveUiProgress(const char*,unsigned,unsigned){}
+static void platformSaveUiReset(){}
 static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-used[1]);}
 static uint32_t platformMicros(){return hostMicros();}
 static void platformYield(){}

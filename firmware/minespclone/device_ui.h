@@ -6,15 +6,31 @@
 #define MINESPCLONE_OLED_MENU_PREVIEW 1
 #endif
 
-static void platformSaveUiProgress(const char* label, unsigned percent, unsigned mapSide) {
-  if (percent > 100) percent = 100;
+static uint8_t save_ui_previous_map[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4];
+static bool save_ui_map_valid = false;
+static unsigned save_ui_previous_side = 0;
+
+static uint16_t saveUiColor(uint8_t status) {
+  return status == SAVE_MAP_YELLOW ? rgb565(255, 220, 0) :
+         status == SAVE_MAP_RED ? rgb565(255, 35, 35) :
+         status == SAVE_MAP_GREEN ? rgb565(30, 220, 70) : TFT_BLACK;
+}
+
+static void saveUiGeometry(unsigned mapSide, int& mapX, int& mapY,
+                           int& outerSide, int& titleY, int& barX, int& barY) {
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
-  const int outerSide = int(mapSide) + 2;
+  outerSide = int(mapSide) + 2;
   const int totalH = outerSide + 28;
-  const int mapY = (SCREEN_H - totalH) / 2 + 12;
-  const int titleY = mapY - 12;
-  const int barX = (SCREEN_W - 100) / 2;
-  const int barY = mapY + outerSide + 4;
+  mapY = (SCREEN_H - totalH) / 2 + 12;
+  mapX = (SCREEN_W - outerSide) / 2;
+  titleY = mapY - 12;
+  barX = (SCREEN_W - 100) / 2;
+  barY = mapY + outerSide + 4;
+}
+
+static void saveUiDrawTextAndBar(const char* label, unsigned percent,
+                                 int titleY, int barX, int barY) {
+  if (percent > 100) percent = 100;
   lcd.fillRect(0, titleY, SCREEN_W, 8, TFT_BLACK);
   lcd.setTextSize(1);
   lcd.setTextColor(TFT_WHITE, TFT_BLACK);
@@ -26,45 +42,59 @@ static void platformSaveUiProgress(const char* label, unsigned percent, unsigned
   if (fill) lcd.fillRect(barX + 1, barY + 1, fill, 10, rgb565(30, 220, 70));
 }
 
+static void platformSaveUiReset() {
+  save_ui_map_valid = false;
+  save_ui_previous_side = 0;
+}
+
+static void platformSaveUiProgress(const char* label, unsigned percent, unsigned mapSide) {
+  int mapX, mapY, outerSide, titleY, barX, barY;
+  saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
+  saveUiDrawTextAndBar(label, percent, titleY, barX, barY);
+}
+
 static void platformSaveUiDraw(const char* label, unsigned percent,
                                const uint8_t* packedMap, unsigned mapSide) {
-  if (percent > 100) percent = 100;
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
-  const int outerSide = int(mapSide) + 2; // one-pixel white border around map data
-  const int totalH = outerSide + 28; // 8px title + 4px gaps + 12px bar + map
-  const int mapY = (SCREEN_H - totalH) / 2 + 12;
-  const int mapX = (SCREEN_W - outerSide) / 2;
-  const int titleY = mapY - 12;
-  const int barX = (SCREEN_W - 100) / 2;
-  const int barY = mapY + outerSide + 4;
-
-  lcd.fillScreen(TFT_BLACK);
-  lcd.fillRect(0, titleY, SCREEN_W, 8, TFT_BLACK);
-  lcd.setTextSize(1);
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  const int textW = int(strlen(label)) * 6;
-  lcd.setCursor((SCREEN_W - textW) / 2, titleY);
-  lcd.print(label);
-
-  lcd.fillRect(mapX, mapY, outerSide, outerSide, TFT_BLACK);
-  lcd.drawRect(mapX, mapY, outerSide, outerSide, TFT_WHITE);
-  static uint16_t row[ SAVE_MAP_MAX ];
-  lcd.startWrite();
-  for (unsigned y = 0; y < mapSide; ++y) {
-    for (unsigned x = 0; x < mapSide; ++x) {
-      const uint8_t status = packedMap ? saveMapGet(packedMap, x, y) : SAVE_MAP_BLACK;
-      row[x] = status == SAVE_MAP_YELLOW ? rgb565(255, 220, 0) :
-               status == SAVE_MAP_RED ? rgb565(255, 35, 35) :
-               status == SAVE_MAP_GREEN ? rgb565(30, 220, 70) : TFT_BLACK;
+  int mapX, mapY, outerSide, titleY, barX, barY;
+  saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
+  const bool fullRedraw = !save_ui_map_valid || save_ui_previous_side != mapSide;
+  if (fullRedraw) {
+    lcd.fillScreen(TFT_BLACK);
+    lcd.fillRect(mapX, mapY, outerSide, outerSide, TFT_BLACK);
+    lcd.drawRect(mapX, mapY, outerSide, outerSide, TFT_WHITE);
+    static uint16_t row[SAVE_MAP_MAX];
+    lcd.startWrite();
+    for (unsigned y = 0; y < mapSide; ++y) {
+      for (unsigned x = 0; x < mapSide; ++x)
+        row[x] = saveUiColor(packedMap ? saveMapGet(packedMap, x, y) : SAVE_MAP_BLACK);
+      lcd.pushImage(mapX + 1, mapY + 1 + int(y), mapSide, 1, row);
+      yield();
     }
-    lcd.pushImage(mapX + 1, mapY + 1 + int(y), mapSide, 1, row);
-    yield();
+    lcd.endWrite();
+  } else if (packedMap) {
+    // Compare the new packed map with the last transmitted map and write only
+    // contiguous horizontal runs whose status changed.
+    lcd.startWrite();
+    for (unsigned y = 0; y < mapSide; ++y) {
+      unsigned cursor = 0;
+      SaveMapDiffRun run;
+      while (saveMapNextDiffRun(save_ui_previous_map, packedMap, mapSide, y, cursor, run))
+        lcd.fillRect(mapX + 1 + int(run.x), mapY + 1 + int(y),
+                     int(run.length), 1, saveUiColor(run.status));
+      if ((y & 15U) == 15U) yield();
+    }
+    lcd.endWrite();
   }
-  lcd.endWrite();
-  lcd.drawRect(barX, barY, 100, 12, TFT_WHITE);
-  lcd.fillRect(barX + 1, barY + 1, 98, 10, TFT_BLACK);
-  const unsigned fill = (98U * percent) / 100U;
-  if (fill) lcd.fillRect(barX + 1, barY + 1, fill, 10, rgb565(30, 220, 70));
+  if (packedMap) memcpy(save_ui_previous_map, packedMap, sizeof(save_ui_previous_map));
+  else memset(save_ui_previous_map, 0, sizeof(save_ui_previous_map));
+  save_ui_previous_side = mapSide;
+  save_ui_map_valid = true;
+
+  // The title and progress bar are independent dirty areas and are refreshed
+  // without clearing or retransmitting the map.
+  saveUiDrawTextAndBar(label, percent, titleY, barX, barY);
+  if (fullRedraw) lcd.drawRect(barX, barY, 100, 12, TFT_WHITE);
 }
 // Device menu, input and LCD rendering.
 // ============================================================================
@@ -98,7 +128,7 @@ static void drawSplashScreen() {
 
   lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
   lcd.setCursor(16, 65);
-  lcd.print("Version v61f");
+  lcd.print("Version v61g");
 
   lcd.setTextColor(TFT_LIGHTGREY, rgb565(8, 12, 21));
   lcd.setCursor(14, 96);

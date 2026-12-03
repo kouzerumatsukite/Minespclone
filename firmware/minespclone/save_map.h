@@ -53,6 +53,27 @@ static inline void saveMapSet(uint8_t* packed, unsigned x, unsigned y, uint8_t s
   if (status > old) cell = uint8_t((cell & ~(3U << shift)) | ((status & 3U) << shift));
 }
 
+
+// Return the next horizontal run whose status differs from the previous map.
+// cursor is advanced past the returned run; unchanged pixels are skipped.
+struct SaveMapDiffRun { unsigned x, length; uint8_t status; };
+static inline bool saveMapNextDiffRun(const uint8_t* previous, const uint8_t* current,
+                                      unsigned side, unsigned y, unsigned& cursor,
+                                      SaveMapDiffRun& run) {
+  while (cursor < side && saveMapGet(previous, cursor, y) == saveMapGet(current, cursor, y))
+    ++cursor;
+  if (cursor >= side) return false;
+  run.x = cursor;
+  run.status = saveMapGet(current, cursor, y);
+  ++cursor;
+  while (cursor < side &&
+         saveMapGet(previous, cursor, y) != saveMapGet(current, cursor, y) &&
+         saveMapGet(current, cursor, y) == run.status)
+    ++cursor;
+  run.length = cursor - run.x;
+  return true;
+}
+
 static inline void saveMapPaintRegion(uint8_t* packed, const SaveMapLayout& m,
                                       int32_t rx, int32_t rz, uint8_t status) {
   if (rx < m.min_rx || rx > m.max_rx || rz < m.min_rz || rz > m.max_rz) return;

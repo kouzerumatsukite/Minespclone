@@ -1,0 +1,16 @@
+V61g — Incremental LCD save-map updates
+
+Native tests:
+- save_map_test: PASS (adaptive geometry, status priority, changed-run grouping, unchanged-row detection)
+- native_test: PASS (region persistence, nearest-first compaction, fault injection, cache, save progress)
+- codec_test: PASS (20,000 codec round trips and truncated stream checks)
+- noise_test: PASS
+- oled_menu_test: PASS
+- oled_transport_test: PASS
+
+Build:
+- build-wasm.sh: PASS (engine.wasm rebuilt)
+
+Limitations:
+- Arduino firmware compilation and physical ST7735/SPI transfer validation were not available.
+- The archive does not contain the JavaScript test harness dependencies/fixtures (for example tests/javascript/lab.js and tests/minespclone_v59i), so the complete JavaScript test suite could not be run from this archive.

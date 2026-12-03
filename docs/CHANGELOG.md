@@ -4,6 +4,13 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61g (2026-12-03) — Incremental LCD save-map updates
+See [SAVE_MAP_INCREMENTAL.md](version_history/SAVE_MAP_INCREMENTAL.md)
+- Changed the shutdown map renderer from full-map retransmission on every map refresh to packed-map comparison against the last transmitted frame.
+- Only changed map pixels are sent to the ST7735, grouped into contiguous horizontal runs of identical new status; unchanged rows produce no LCD writes.
+- Full-screen/map redraw remains available for the initial saving screen or a changed map geometry. The title strip and progress bar update independently without clearing the map.
+- Added host tests for changed-run grouping and unchanged-row detection. V61f's original save/compaction behavior and changelog entry are retained.
+
 ## V61f (2026-12-03) — LCD world-save progress & spatial compaction map
 See [SAVE_PROGRESS_LCD.md](version_history/SAVE_PROGRESS_LCD.md)
 - Added a shutdown/save overlay to the 128x128 ST7735 LCD: full-width `Saving world... xxx%` strip, square region map (up to 96x96 map pixels), and a 100x12 compaction progress bar.

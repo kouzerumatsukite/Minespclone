@@ -53,6 +53,24 @@ int main() {
     const unsigned y = m.offset_z + (32U / m.scale);
     assert(saveMapGet(pixels, x, y) == SAVE_MAP_YELLOW);
   }
+  {
+    uint8_t before[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    uint8_t after[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    saveMapSet(before, 2, 4, SAVE_MAP_RED);
+    saveMapSet(after, 2, 4, SAVE_MAP_GREEN);
+    saveMapSet(after, 3, 4, SAVE_MAP_GREEN);
+    saveMapSet(after, 5, 4, SAVE_MAP_YELLOW);
+    unsigned cursor = 0;
+    SaveMapDiffRun run;
+    assert(saveMapNextDiffRun(before, after, 8, 4, cursor, run));
+    assert(run.x == 2 && run.length == 2 && run.status == SAVE_MAP_GREEN);
+    assert(saveMapNextDiffRun(before, after, 8, 4, cursor, run));
+    assert(run.x == 5 && run.length == 1 && run.status == SAVE_MAP_YELLOW);
+    assert(!saveMapNextDiffRun(before, after, 8, 4, cursor, run));
+    // An unchanged row produces no display writes.
+    cursor = 0;
+    assert(!saveMapNextDiffRun(before, after, 8, 3, cursor, run));
+  }
   puts("save_map_test: ok");
   return 0;
 }

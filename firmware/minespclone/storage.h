@@ -98,6 +98,7 @@ static bool saveFullWorldStateToFlash() {
     bounds.minZ=bounds.maxZ=regionstore::regionCoord(gz);bounds.any=true;
   }
   save_progress_layout=saveMapLayout(bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ);
+  platformSaveUiReset();
   saveProgressRefresh(0,0);
 
   // Flush resident dirty columns nearest the player first. This turns red

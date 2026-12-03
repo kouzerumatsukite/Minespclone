@@ -40,8 +40,8 @@
 #if defined(ESP8266)
 #define LCD_SCK 14
 #define LCD_MOSI 13
-#define LCD_CS 15
-#define LCD_DC 12
+#define LCD_CS 4
+#define LCD_DC 5
 #define LCD_RST 16
 #elif defined(ESP32)
 // Classic ESP32 DevKit example; other variants need their own pin mapping.
@@ -168,6 +168,7 @@ static LGFX_ESP8266_ST7735 lcd;
 static void platformSaveUiDraw(const char* label, unsigned percent,
                                const uint8_t* packedMap, unsigned mapSide);
 static void platformSaveUiProgress(const char* label, unsigned percent, unsigned mapSide);
+static void platformSaveUiReset();
 
 
 // Platform adapter: all rendering hot-path calls can inline on the ESP.
