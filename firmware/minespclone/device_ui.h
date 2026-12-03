@@ -531,26 +531,17 @@ static void renderMenuScreenTft() {
                   headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
 
   if (menu_show_log) {
-    char staLine[40], apLine[56];
-    const bool staConnected = ws_ctrl.sta_ip_str[0] && strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
-    snprintf(staLine, sizeof(staLine), "STA %s", staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
-    snprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK", ws_ctrl.ap_ip_str,
-             (unsigned)ws_ctrl.client_count, (unsigned)(ESP.getFreeHeap() / 1024U));
-    lcd.fillRect(0, 18, SCREEN_W, 16, TFT_BLACK);
-    menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
-    menuFontTextTftRaw(staLine, 4, 18, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
-    menuFontTextTftRaw(apLine, 4, 26, rgb565(80, 205, 255));
-    menuFontEndTft();
-    lcd.drawFastHLine(0, 35, SCREEN_W, TFT_DARKGREY);
-
-    const unsigned visibleLogRows = (SCREEN_H - 38) / 8;
+    // Keep the pinned two-line HUD visible even in the full-screen log view.
+    // The log viewport occupies everything between the title and bottom HUD.
+    const int hudTop = SCREEN_H - 16;
+    const unsigned visibleLogRows = (unsigned)(hudTop - 18) / 8U;
     const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
     if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
-    lcd.fillRect(0, 36, SCREEN_W, SCREEN_H - 36, TFT_BLACK);
+    lcd.fillRect(0, 17, SCREEN_W, hudTop - 17, TFT_BLACK);
     menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
     for (unsigned row = 0; row < visibleLogRows; ++row) {
       int x = 4;
-      const int y = 38 + (int)row * 8;
+      const int y = 21 + (int)row * 8; // 3px lower for improved Show Log text alignment.
       for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
         const char ch = menu_console.windowChar(row, col, menu_history_scroll, visibleLogRows);
         const uint16_t color = menu_console.windowColor(row, col, menu_history_scroll, visibleLogRows);
@@ -560,6 +551,7 @@ static void renderMenuScreenTft() {
       }
     }
     menuFontEndTft();
+    menuRenderConsole(true, false, hudTop, 0);
     menu_status_dirty = false;
     menu_console_dirty = false;
     return;
@@ -837,7 +829,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
 
   // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
   if (menu_show_log) {
-    const unsigned visibleRows = (SCREEN_H - 38) / 8;
+    const unsigned visibleRows = (unsigned)((SCREEN_H - 16 - 18) / 8);
     const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleRows);
     if (select_pressed) {
       menu_show_log = false;
@@ -1017,6 +1009,9 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
 static void updateMenuInput() {
   static uint16_t prev_ws_mask = 0;
   static uint32_t last_nav_ms = 0;
+  static uint32_t nav_hold_start_ms = 0;
+  static uint32_t nav_repeat_ms = 0;
+  static int8_t nav_hold_dir = 0;
   uint32_t now = millis();
 
   int nav_dir = 0, adj_dir = 0;
@@ -1026,8 +1021,29 @@ static void updateMenuInput() {
   uint16_t rising = km & ~prev_ws_mask;
   prev_ws_mask = km;
 
+  const bool upHeld = (km & ((1U << 0) | (1U << 8))) != 0;
+  const bool downHeld = (km & ((1U << 1) | (1U << 9))) != 0;
+  const int8_t heldDir = upHeld == downHeld ? 0 : (upHeld ? -1 : 1);
+  if (heldDir == 0) {
+    nav_hold_dir = 0;
+    nav_hold_start_ms = 0;
+    nav_repeat_ms = 0;
+  } else if (heldDir != nav_hold_dir) {
+    nav_hold_dir = heldDir;
+    nav_hold_start_ms = now;
+    nav_repeat_ms = now;
+  }
+
+  // One immediate step on key-down, then begin key-repeat after a deliberate
+  // 500ms hold. Subsequent repeats run at 75ms intervals.
   if (rising & ((1U << 0) | (1U << 8))) nav_dir = -1;
   if (rising & ((1U << 1) | (1U << 9))) nav_dir = +1;
+  if (nav_dir == 0 && heldDir != 0 && nav_hold_start_ms != 0 &&
+      (uint32_t)(now - nav_hold_start_ms) >= 500U &&
+      (uint32_t)(now - nav_repeat_ms) >= 75U) {
+    nav_dir = heldDir;
+    nav_repeat_ms = now;
+  }
   if (rising & ((1U << 2) | (1U << 6))) adj_dir = -1;
   if (rising & ((1U << 3) | (1U << 7))) adj_dir = +1;
   if (rising & (1U << 4)) sel = true;

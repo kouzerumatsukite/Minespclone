@@ -1,9 +1,0 @@
-V61p.5 follow-up — Sticky status one-pixel correction
-Base: V61p.5 Directional Menu & Diagnostics
-
-Replace:
-  firmware/minespclone/device_ui.h
-
-Add:
-  PATCH_INSTRUCTIONS_V61P5_STICKY_STATUS_PIXEL.md
-  PATCH_MANIFEST_V61P5_STICKY_STATUS_PIXEL.txt

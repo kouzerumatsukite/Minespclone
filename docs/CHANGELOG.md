@@ -1,3 +1,10 @@
+## V61p.7 (2026-12-04) — Show Log HUD and held-key scrolling
+See [V61P7_SHOW_LOG_HUD_KEY_REPEAT.md](version_history/V61P7_SHOW_LOG_HUD_KEY_REPEAT.md)
+- Keep the two-line pinned STA/AP HUD visible at the absolute bottom of the TFT while Show Log is open; the scrollable history viewport now ends above the HUD instead of occupying its pixels.
+- Show Log now uses the available area between the title and bottom HUD, retaining the full-screen history experience while preserving the status display.
+- Up/down navigation keys move once immediately, then begin repeating after a 1-second hold at 120 ms intervals. Releasing the key stops repetition; simultaneous opposing directions cancel it. Serial keyboard navigation remains one-shot.
+- All eight native C++ test programs and the WebAssembly build pass. ESP8266 target compilation and physical TFT validation remain pending.
+
 ## V61p.6 (2026-12-04) — Cursor-sized description panel and adaptive live console
 See [V61P6_ADAPTIVE_TFT_MENU.md](version_history/V61P6_ADAPTIVE_TFT_MENU.md)
 - Description text now supports ANSI SGR foreground colors (16-color, 256-color, and true color); ANSI control bytes do not affect cursor position.

@@ -1,9 +1,0 @@
-V61p.1 compile-fix patch manifest (base: V61p)
-ADD/REPLACE  PATCH_INSTRUCTIONS_V61P_COMPILE_FIX.md
-ADD/REPLACE  PATCH_MANIFEST_V61P_COMPILE_FIX.txt
-ADD/REPLACE  docs/CHANGELOG.md
-ADD/REPLACE  docs/version_history/V61P_COMPILE_FIX.md
-ADD/REPLACE  firmware/minespclone/device_oled_menu.h
-ADD/REPLACE  firmware/minespclone/fonts.h
-ADD/REPLACE  tests/cpp/font_adapter_test.cpp
-ADD/REPLACE  tests/results/V61P_COMPILE_FIX_TEST_RESULTS.txt
