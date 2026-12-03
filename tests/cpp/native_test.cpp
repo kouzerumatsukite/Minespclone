@@ -54,18 +54,22 @@ static bool saveUiSawPreparing=false,saveUiSawSaving=false;
 static void (*saveCommitObserver)()=nullptr;
 static unsigned saveUiPreparingUpdates=0;
 static unsigned saveUiLastNonBlack=0,saveUiMaxNonBlack=0;
-static void saveUiObserve(const char* label,unsigned bar,uint16_t color,const uint8_t* map,unsigned side){
+static void saveUiObserve(const char* label,unsigned bar,uint16_t color,unsigned side){
  ++saveUiCalls;saveUiLastBar=bar;saveUiLastColor=color;saveUiLastSide=side;
  if(color==0xF800)saveUiSawRed=true;if(color==0x07E0)saveUiSawGreen=true;
  if(label&&strstr(label,"Preparing save")){saveUiSawPreparing=true;++saveUiPreparingUpdates;}
  if(label&&strstr(label,"Saving world"))saveUiSawSaving=true;
- saveUiLastNonBlack=0;if(map)for(unsigned y=0;y<side;++y)for(unsigned x=0;x<side;++x){const uint8_t status=saveMapGet(map,x,y);if(status!=SAVE_MAP_BLACK)++saveUiLastNonBlack;if(status==SAVE_MAP_RED)saveUiSawRed=true;else if(status==SAVE_MAP_ORANGE)saveUiSawOrange=true;else if(status==SAVE_MAP_YELLOW)saveUiSawYellow=true;else if(status==SAVE_MAP_GREEN)saveUiSawGreen=true;}if(saveUiLastNonBlack>saveUiMaxNonBlack)saveUiMaxNonBlack=saveUiLastNonBlack;
 }
-static void platformSaveUiDraw(const char* label,unsigned bar,uint16_t color,const uint8_t* map,unsigned side){
- saveUiObserve(label,bar,color,map,side);
+static void platformSaveUiBegin(const char* label,unsigned bar,uint16_t color,unsigned side){saveUiObserve(label,bar,color,side);saveUiLastNonBlack=0;}
+static void platformSaveUiProgress(const char* label,unsigned bar,uint16_t color,unsigned side){
+ saveUiObserve(label,bar,color,side);
  if(label&&strcmp(label,"Saving metadata...")==0&&saveCommitObserver)saveCommitObserver();
 }
-static void platformSaveUiProgress(const char* label,unsigned bar,uint16_t color,unsigned side){saveUiObserve(label,bar,color,nullptr,side);}
+static void platformSaveUiClearMap(unsigned){saveUiLastNonBlack=0;}
+static void platformSaveUiPaintRect(unsigned,unsigned,unsigned w,unsigned h,uint8_t status){
+ if(status!=SAVE_MAP_BLACK){saveUiLastNonBlack+=w*h;if(saveUiLastNonBlack>saveUiMaxNonBlack)saveUiMaxNonBlack=saveUiLastNonBlack;}
+ if(status==SAVE_MAP_RED)saveUiSawRed=true;else if(status==SAVE_MAP_ORANGE)saveUiSawOrange=true;else if(status==SAVE_MAP_YELLOW)saveUiSawYellow=true;else if(status==SAVE_MAP_GREEN)saveUiSawGreen=true;
+}
 static void platformSaveUiReset(){}
 static uint32_t testHeap=1000000;
 static uint32_t platformFreeHeap(){return testHeap;}

@@ -1,3 +1,17 @@
+## V61p.5 follow-up (2026-12-03) — Stateless save-progress map rendering
+See [V61P5_SAVE_MAP_STATELESS.md](version_history/V61P5_SAVE_MAP_STATELESS.md)
+- Remove the 3,456-byte packed `save_progress_map` and the 3,456-byte `save_ui_previous_map`; the save UI no longer keeps current/previous map framebuffers in static RAM.
+- Derive each chunk-column rectangle from its world position and `SaveMapLayout`, then draw its current status directly to the TFT. Region-file record status remains the source of truth; the LCD retains the already-rendered pixels between updates.
+- Preserve the 96×96 adaptive map, status colors, progressive discovery, RAM-dirty red priority, per-region yellow/green compaction transitions, title and progress bar. Full map refreshes clear and repaint from region-file state plus live dirty columns.
+- Native C++ tests and the WASM build pass. Source inspection confirms both 3,456-byte static map arrays are gone; ESP8266 target compilation and physical LCD validation remain pending.
+
+## V61p.5 follow-up (2026-12-03) — Scrollable console history
+See [V61P5_CONSOLE_HISTORY.md](version_history/V61P5_CONSOLE_HISTORY.md)
+- Expand the rolling console's retained history to eight rows while preserving the two-row live footer view and pinned STA/AP status.
+- Reuse the four-row description panel as a history viewer when the selected menu entry has no description; Back entries use this mode. The newest four lines are shown with the newest at the bottom.
+- Browse older/newer history with horizontal input (left/A = older, right/D = newer), without moving the menu selection.
+- Keep 24-column word-aware wrapping, ANSI colors, and automatic scroll-up. Native console tests pass for ring rollover, live view, history pages, offsets, and ANSI/wrapping behavior. ESP8266 compilation and hardware validation remain pending.
+
 ## V61p.5 follow-up (2026-12-03) — Menu context hints and Wi-Fi lifecycle logs
 See [V61P5_MENU_HOVER_WIFI.md](version_history/V61P5_MENU_HOVER_WIFI.md)
 - Highlighting notable menu entries now emits one contextual console hint: save-slot flash/metadata state, new-world replacement warning, slab-pool memory estimate/free heap, region-cache capacity, or Wi-Fi mode/status.
@@ -354,3 +368,9 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 ```[cite: 4]
 
 <FollowUp label="Ready to generate the ceiling ray-entry fix diff for firmware/minespclone/renderer.h?" query="Yes, generate the complete unified diff patch for firmware/minespclone/renderer.h to fix the deferred ceiling ray-entry bug."/>
+## V61p.5 follow-up — Dedicated Show Log view
+- Added `Show Log` to the main menu.
+- Added a dedicated full-screen TFT log viewer that hides menu selection and description content, pins STA/AP status directly below the header, and uses the remaining display for scrollable console history.
+- Arrow keys browse older/newer log output; Space exits to the main menu.
+- Expanded retained console history from 8 to 32 lines while preserving the compact two-row footer and four-row description-free history panel.
+- Added variable-height history-window accessors and expanded native console tests.

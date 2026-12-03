@@ -189,10 +189,12 @@ static LGFX_ESP8266_ST7735 lcd;
 
 // Defined by device_ui.h (included after the engine); storage calls this while
 // saving so the LCD remains informative during flash work.
-static void platformSaveUiDraw(const char* label, unsigned percent, uint16_t barColor,
-                               const uint8_t* packedMap, unsigned mapSide);
+static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t barColor,
+                                unsigned mapSide);
 static void platformSaveUiProgress(const char* label, unsigned percent, uint16_t barColor,
                                    unsigned mapSide);
+static void platformSaveUiClearMap(unsigned mapSide);
+static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t status);
 static void platformSaveUiReset();
 
 

@@ -57,6 +57,28 @@ int main() {
   assert(c.displayChar(0, 23) == '4');
   assert(c.displayChar(1, 0) == '5'); // A word wider than the row still hard-wraps.
 
-  puts("menu_console_test: PASS (two rolling rows, 24 columns, word wrap, ANSI colors)");
+  c.clear();
+  for (unsigned i = 1; i <= 10; ++i) {
+    char line[8];
+    snprintf(line, sizeof(line), "line%u", i);
+    c.println(line);
+  }
+  assert(MenuConsole::ROWS == 32);
+  assert(c.lineCount() == 10); // All ten lines are retained.
+  assert(c.lineChar(0, 0) == 'l' && c.lineChar(0, 5) == '0'); // line10
+  assert(c.lineChar(9, 0) == 'l' && c.lineChar(9, 4) == '1'); // line1
+  assert(c.historyChar(0, 0, 0) == 'l' && c.historyChar(0, 4, 0) == '7'); // line7
+  assert(c.historyChar(3, 0, 0) == 'l' && c.historyChar(3, 5, 0) == '0'); // line10
+  assert(c.historyChar(0, 0, 1) == 'l' && c.historyChar(0, 4, 1) == '6'); // older page offset
+  assert(c.maxHistoryOffset() == 6);
+  assert(c.maxHistoryOffsetFor(6) == 4);
+  assert(c.windowChar(5, 0, 0, 6) == 'l'); // newest line at bottom
+  assert(c.windowChar(5, 5, 0, 6) == '0'); // line10
+  assert(c.windowChar(0, 4, 4, 6) == '1'); // scrolled older window starts at line1
+  c.println("");
+  c.println("");
+  assert(c.lineChar(0, 0) == 'l' && c.lineChar(0, 5) == '0'); // Empty lines do not hide latest output.
+
+  puts("menu_console_test: PASS (32-line history, 2-line live view, scrollable windows, word wrap, ANSI colors)");
   return 0;
 }

@@ -7,9 +7,8 @@
 
 #define MINESPCLONE_OLED_MENU_PREVIEW 0
 
-static uint8_t save_ui_previous_map[SAVE_MAP_BYTES];
-static bool save_ui_map_valid = false;
-static unsigned save_ui_previous_side = 0;
+
+static unsigned save_ui_active_map_side = 0;
 
 static uint16_t saveUiColor(uint8_t status) {
   return status == SAVE_MAP_YELLOW ? rgb565(255, 220, 0) :
@@ -44,9 +43,18 @@ static void saveUiDrawTextAndBar(const char* label, unsigned percent, uint16_t b
   if (fill) lcd.fillRect(barX + 1, barY + 1, fill, 10, barColor);
 }
 
-static void platformSaveUiReset() {
-  save_ui_map_valid = false;
-  save_ui_previous_side = 0;
+static void platformSaveUiReset() { save_ui_active_map_side = 0; }
+
+static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t barColor,
+                                unsigned mapSide) {
+  if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
+  int mapX, mapY, outerSide, titleY, barX, barY;
+  saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
+  save_ui_active_map_side = mapSide;
+  lcd.fillScreen(TFT_BLACK);
+  lcd.drawRect(mapX, mapY, outerSide, outerSide, TFT_WHITE);
+  lcd.drawRect(barX, barY, 100, 12, TFT_WHITE);
+  saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
 }
 
 static void platformSaveUiProgress(const char* label, unsigned percent, uint16_t barColor, unsigned mapSide) {
@@ -55,49 +63,26 @@ static void platformSaveUiProgress(const char* label, unsigned percent, uint16_t
   saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
 }
 
-static void platformSaveUiDraw(const char* label, unsigned percent, uint16_t barColor,
-                               const uint8_t* packedMap, unsigned mapSide) {
+static void platformSaveUiClearMap(unsigned mapSide) {
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
-  const bool fullRedraw = !save_ui_map_valid || save_ui_previous_side != mapSide;
-  if (fullRedraw) {
-    lcd.fillScreen(TFT_BLACK);
-    lcd.fillRect(mapX, mapY, outerSide, outerSide, TFT_BLACK);
-    lcd.drawRect(mapX, mapY, outerSide, outerSide, TFT_WHITE);
-    static uint16_t row[SAVE_MAP_MAX];
-    lcd.startWrite();
-    for (unsigned y = 0; y < mapSide; ++y) {
-      for (unsigned x = 0; x < mapSide; ++x)
-        row[x] = saveUiColor(packedMap ? saveMapGet(packedMap, x, y) : SAVE_MAP_BLACK);
-      lcd.pushImage(mapX + 1, mapY + 1 + int(y), mapSide, 1, row);
-      yield();
-    }
-    lcd.endWrite();
-  } else if (packedMap) {
-    // Compare the new packed map with the last transmitted map and write only
-    // contiguous horizontal runs whose status changed.
-    lcd.startWrite();
-    for (unsigned y = 0; y < mapSide; ++y) {
-      unsigned cursor = 0;
-      SaveMapDiffRun run;
-      while (saveMapNextDiffRun(save_ui_previous_map, packedMap, mapSide, y, cursor, run))
-        lcd.fillRect(mapX + 1 + int(run.x), mapY + 1 + int(y),
-                     int(run.length), 1, saveUiColor(run.status));
-      if ((y & 15U) == 15U) yield();
-    }
-    lcd.endWrite();
-  }
-  if (packedMap) memcpy(save_ui_previous_map, packedMap, sizeof(save_ui_previous_map));
-  else memset(save_ui_previous_map, 0, sizeof(save_ui_previous_map));
-  save_ui_previous_side = mapSide;
-  save_ui_map_valid = true;
-
-  // The title and progress bar are independent dirty areas and are refreshed
-  // without clearing or retransmitting the map.
-  saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
-  if (fullRedraw) lcd.drawRect(barX, barY, 100, 12, TFT_WHITE);
+  lcd.fillRect(mapX + 1, mapY + 1, int(mapSide), int(mapSide), TFT_BLACK);
 }
+
+static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t status) {
+  const uint16_t color = saveUiColor(status);
+  if (!w || !h || color == TFT_BLACK) return;
+  int mapX, mapY, outerSide, titleY, barX, barY;
+  // The active layout may be smaller than the maximum; callers pass already
+  // clipped coordinates, so use the geometry established by platformSaveUiBegin.
+  saveUiGeometry(save_ui_active_map_side, mapX, mapY, outerSide, titleY, barX, barY);
+  if (x >= save_ui_active_map_side || y >= save_ui_active_map_side) return;
+  if (x + w > save_ui_active_map_side) w = save_ui_active_map_side - x;
+  if (y + h > save_ui_active_map_side) h = save_ui_active_map_side - y;
+  lcd.fillRect(mapX + 1 + int(x), mapY + 1 + int(y), int(w), int(h), color);
+}
+
 // Device menu, input and LCD rendering.
 // ============================================================================
 // 8. SPLASH SCREEN & INTERACTIVE ST7735 MENU SYSTEM
@@ -143,7 +128,7 @@ static void drawSplashScreen() {
 }
 
 // Shared TFT menu model: four visible rows, four description lines, and a
-// four-row footer with pinned STA/AP status plus a two-line ANSI diagnostic log.
+// four-row footer with pinned STA/AP status plus a two-row live ANSI log view.
 struct DeviceMenuItem {
   const char* label;
   const char* value;
@@ -154,6 +139,8 @@ static MenuConsole menu_console;
 static bool menu_console_dirty = true;
 static bool menu_status_dirty = true;
 static int8_t menu_scroll_direction = 1;
+static unsigned menu_history_scroll = 0;
+static bool menu_show_log = false;
 static bool menu_status_snapshot_valid = false;
 static char menu_last_sta[20] = {};
 static char menu_last_ap[20] = {};
@@ -176,6 +163,7 @@ static bool menuStatusSync() {
   menu_last_ws_clients = clients;
   menu_status_snapshot_valid = true;
   menu_status_dirty = true;
+  if (menu_show_log) menu_dirty = true;
 #if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
   menu_dirty = true;
 #endif
@@ -229,6 +217,7 @@ static void platformLogImpl(const char* format, ...) {
   menu_console.print(message);
   menu_console.print("\x1b[0m");
   menu_console_dirty = true;
+  if (menu_show_log) menu_dirty = true;
 #if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
   menu_dirty = true;
 #endif
@@ -242,7 +231,7 @@ static void menuSetItem(DeviceMenuItem& item, const char* label, const char* val
 }
 
 static int menuItemCountForState() {
-  if (app_state == STATE_MENU_MAIN) return 4;
+  if (app_state == STATE_MENU_MAIN) return 5;
   if (app_state == STATE_MENU_PLAY) return 5;
   if (app_state == STATE_MENU_NEW_WORLD) return 7;
   if (app_state == STATE_MENU_ENGINE) return 3;
@@ -258,6 +247,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[1], "Engine Settings", nullptr, "Tune the sub-chunk", "and region cache.", "Controls memory use,", "streaming capacity.");
     menuSetItem(items[2], "Render Settings", nullptr, "Adjust camera/ray", "traversal settings.", "Balance image detail", "for render speed.");
     menuSetItem(items[3], "Wi-Fi Settings", nullptr, "Configure Wi-Fi mode", "and reconnect Wi-Fi.", "Connection changes;", "network status stays pinned.");
+    menuSetItem(items[4], "Show Log", nullptr, "Open full-screen console", "history viewer.", "Arrow keys scroll;", "Space returns to menu.");
   } else if (app_state == STATE_MENU_PLAY) {
     snprintf(values[0], sizeof(values[0]), "Slot %u", (unsigned)cfg.world_slot + 1U);
     const char* mode = cfg.play_mode == 0 ? "LCD Only" : (cfg.play_mode == 2 ? "LCD+Srv" : "Server");
@@ -265,7 +255,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[1], "Run Mode", mode, "LCD Only, LCD+Srv,", "or Server rendering.", "Controls gameplay", "rendering and sync.");
     menuSetItem(items[2], saved_world_exists ? "Continue World" : "Continue (New)", nullptr, "Load saved terrain", "and player position.", "Needs valid metadata", "enough pool memory.");
     menuSetItem(items[3], "New World", nullptr, "Choose terrain type", "before generation.", "The selected slot is", "replaced on start.");
-    menuSetItem(items[4], "Back", nullptr, "Return to the main", "menu.", "Current settings", "remain unchanged.");
+    menuSetItem(items[4], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_NEW_WORLD) {
     snprintf(values[0], sizeof(values[0]), "%.12s", terrainName(cfg.world_preset));
     snprintf(values[1], sizeof(values[1]), "%08lX", (unsigned long)worldSeed);
@@ -278,14 +268,14 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[3], "Ground Hgt", values[3], "Set the base terrain", "height in blocks.", "Affects land height", "and sky room.");
     menuSetItem(items[4], "Water Level", values[4], "Set water surface", "height in blocks.", "Keep below the", "base ground height.");
     menuSetItem(items[5], "Start New World", nullptr, "Generate and save", "the new world.", "Selected save slot", "will be replaced.");
-    menuSetItem(items[6], "Back", nullptr, "Return to Play Game.", "Settings stay here", "until changed or", "menu is closed.");
+    menuSetItem(items[6], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_ENGINE) {
     if (cfg.max_pool_slots) snprintf(values[0], sizeof(values[0]), "%u slots", (unsigned)cfg.max_pool_slots);
     else snprintf(values[0], sizeof(values[0]), "Auto");
     snprintf(values[1], sizeof(values[1]), "%u", (unsigned)regionstore::configuredCache());
     menuSetItem(items[0], "Slab Pool", values[0], "Max resident 8x8x8", "sub-chunk slots.", "Auto uses free heap;", "manual cap wins.");
     menuSetItem(items[1], "Region Cache", values[1], "Set cached region", "entries.", "More entries reduce", "disk reads, use RAM.");
-    menuSetItem(items[2], "Back", nullptr, "Return to the main", "menu.", "Engine settings are", "saved when adjusted.");
+    menuSetItem(items[2], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_RENDER) {
     snprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
     snprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
@@ -306,14 +296,49 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     else
       menuSetItem(items[5], "Renderer", values[5], "Hierarchical 3D DDA.", "Skips empty voxel", "space while tracing.", "Uses true ray pitch.");
     menuSetItem(items[6], "Packet Rays", values[6], "Rays processed as a", "single packet.", "Wide packets need", "more lane memory.");
-    menuSetItem(items[7], "Back", nullptr, "Return to the main", "menu.", "Render settings are", "saved when adjusted.");
+    menuSetItem(items[7], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_WIFI) {
     const char* mode = cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only");
     snprintf(values[0], sizeof(values[0]), "%s", mode);
     menuSetItem(items[0], "Wi-Fi Mode", values[0], "Choose AP/station", "operating mode.", "AP provides local", "control access.");
     menuSetItem(items[1], "Reconnect Wi-Fi", nullptr, "Retry station", "connection now.", "STA/AP status stays", "visible below.");
-    menuSetItem(items[2], "Back", nullptr, "Return to the main", "menu.", "Network status stays", "in the console.");
+    menuSetItem(items[2], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   }
+}
+
+static bool menuSelectedUsesHistoryViewer() {
+  DeviceMenuItem items[8] = {};
+  char values[8][20] = {};
+  int count = 0;
+  menuBuildItems(items, values, count);
+  if (count <= 0 || menu_cursor < 0 || menu_cursor >= count) return false;
+  for (unsigned i = 0; i < 4; ++i) {
+    const char* line = items[(int)menu_cursor].description[i];
+    if (line && line[0]) return false;
+  }
+  return true;
+}
+
+static void menuRenderHistoryPanel() {
+  const uint16_t bg = rgb565(17, 24, 39);
+  lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
+  lcd.fillRect(0, 60, SCREEN_W, 32, bg);
+  lcd.fillRect(0, 60, 2, 32, TFT_CYAN);
+  const unsigned maxOffset = menu_console.maxHistoryOffset();
+  if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
+  menuFontBeginTft(bg, 4, SCREEN_W - 4);
+  for (unsigned row = 0; row < MenuConsole::HISTORY_ROWS; ++row) {
+    int x = 4;
+    const int y = 61 + (int)row * 8;
+    for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
+      const char ch = menu_console.historyChar(row, col, menu_history_scroll);
+      const uint16_t color = menu_console.historyColor(row, col, menu_history_scroll);
+      const int advance = menuFontCharTftRaw(ch, x, y, color);
+      if (advance > 0) x += advance;
+      if (x >= SCREEN_W - 4) break;
+    }
+  }
+  menuFontEndTft();
 }
 
 // Emit one concise diagnostic when the highlighted menu item changes. The
@@ -324,6 +349,7 @@ static void menuLogSelectionHint() {
   if (last_state == (int8_t)app_state && last_cursor == menu_cursor) return;
   last_state = (int8_t)app_state;
   last_cursor = menu_cursor;
+  menu_history_scroll = 0;
 
   if (app_state == STATE_MENU_PLAY && (menu_cursor == 0 || menu_cursor == 2)) {
     refreshSavedWorldFlag();
@@ -375,7 +401,7 @@ static void menuRenderConsole(bool drawStatus = true, bool drawLog = true) {
   if (drawLog) {
     lcd.fillRect(0, 110, SCREEN_W, 18, TFT_BLACK);
     // Exactly two rolling diagnostic rows; the network rows above stay pinned.
-    for (unsigned row = 0; row < MenuConsole::ROWS; ++row) {
+    for (unsigned row = 0; row < MenuConsole::LIVE_ROWS; ++row) {
       int x = 4;
       const int y = 112 + (int)row * 8;
       for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
@@ -392,9 +418,12 @@ static void menuRenderConsole(bool drawStatus = true, bool drawLog = true) {
 }
 
 static void renderMenuScreenTft() {
+  if (!menu_dirty && menu_show_log && (menu_status_dirty || menu_console_dirty))
+    menu_dirty = true;
   if (!menu_dirty) {
     if (menu_status_dirty || menu_console_dirty) {
       menuRenderConsole(menu_status_dirty, menu_console_dirty);
+      if (menu_console_dirty && menuSelectedUsesHistoryViewer()) menuRenderHistoryPanel();
       menu_status_dirty = false;
       menu_console_dirty = false;
     }
@@ -421,10 +450,47 @@ static void renderMenuScreenTft() {
   const uint16_t headerBg = rgb565(20, 35, 60);
   menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30);
   char pageText[12];
-  snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
+  if (menu_show_log) snprintf(pageText, sizeof(pageText), "LOG-%u", menu_history_scroll);
+  else if (menuSelectedUsesHistoryViewer()) snprintf(pageText, sizeof(pageText), "LOG-%u", menu_history_scroll);
+  else snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
   const int pageWidth = menuFontWidth(pageText);
   menuFontDrawTft(pageText, SCREEN_W - pageWidth - 4, 4, TFT_LIGHTGREY,
                   headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
+
+  if (menu_show_log) {
+    char staLine[40], apLine[56];
+    const bool staConnected = ws_ctrl.sta_ip_str[0] && strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
+    snprintf(staLine, sizeof(staLine), "STA %s", staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
+    snprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK", ws_ctrl.ap_ip_str,
+             (unsigned)ws_ctrl.client_count, (unsigned)(ESP.getFreeHeap() / 1024U));
+    lcd.fillRect(0, 18, SCREEN_W, 16, TFT_BLACK);
+    menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
+    menuFontTextTftRaw(staLine, 4, 18, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
+    menuFontTextTftRaw(apLine, 4, 26, rgb565(80, 205, 255));
+    menuFontEndTft();
+    lcd.drawFastHLine(0, 35, SCREEN_W, TFT_DARKGREY);
+
+    const unsigned visibleLogRows = (SCREEN_H - 38) / 8;
+    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
+    if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
+    lcd.fillRect(0, 36, SCREEN_W, SCREEN_H - 36, TFT_BLACK);
+    menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
+    for (unsigned row = 0; row < visibleLogRows; ++row) {
+      int x = 4;
+      const int y = 38 + (int)row * 8;
+      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
+        const char ch = menu_console.windowChar(row, col, menu_history_scroll, visibleLogRows);
+        const uint16_t color = menu_console.windowColor(row, col, menu_history_scroll, visibleLogRows);
+        const int advance = menuFontCharTftRaw(ch, x, y, color);
+        if (advance > 0) x += advance;
+        if (x >= SCREEN_W - 4) break;
+      }
+    }
+    menuFontEndTft();
+    menu_status_dirty = false;
+    menu_console_dirty = false;
+    return;
+  }
 
   const int visible = 4;
   const int focusRow = menu_scroll_direction > 0 ? 2 : 1;
@@ -459,18 +525,23 @@ static void renderMenuScreenTft() {
     lcd.fillRect(SCREEN_W - 2, thumbY, 2, thumbH, TFT_CYAN);
   }
 
-  // Four full-width description lines, always tied to the selected item.
-  lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
-  lcd.fillRect(0, 60, SCREEN_W, 32, rgb565(17, 24, 39));
-  lcd.fillRect(0, 60, 2, 32, TFT_CYAN);
-  for (int line = 0; line < 4; ++line) {
-    const char* text = items[(int)menu_cursor].description[line];
-    menuFontDrawTft(text ? text : "", 4, 61 + line * 8,
-                    line == 0 ? TFT_CYAN : TFT_LIGHTGREY,
-                    rgb565(17, 24, 39), 4, SCREEN_W - 4);
+  // The description panel becomes a four-line history page for entries that
+  // deliberately have no description. The pinned status footer remains fixed.
+  if (menuSelectedUsesHistoryViewer()) {
+    menuRenderHistoryPanel();
+  } else {
+    lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
+    lcd.fillRect(0, 60, SCREEN_W, 32, rgb565(17, 24, 39));
+    lcd.fillRect(0, 60, 2, 32, TFT_CYAN);
+    for (int line = 0; line < 4; ++line) {
+      const char* text = items[(int)menu_cursor].description[line];
+      menuFontDrawTft(text ? text : "", 4, 61 + line * 8,
+                      line == 0 ? TFT_CYAN : TFT_LIGHTGREY,
+                      rgb565(17, 24, 39), 4, SCREEN_W - 4);
+    }
   }
 
-  // Two pinned network rows and two rolling ANSI diagnostic rows.
+  // Two pinned network rows and the newest two rows of the retained ANSI history.
   lcd.drawFastHLine(0, 93, SCREEN_W, TFT_DARKGREY);
   lcd.fillRect(0, 94, SCREEN_W, SCREEN_H - 94, TFT_BLACK);
   menuRenderConsole(true, true);
@@ -505,7 +576,8 @@ static void renderOledMenuScreen() {
     items[1] = {"ENGINE SETTINGS", nullptr};
     items[2] = {"RENDER SETTINGS", nullptr};
     items[3] = {"WI-FI SETTINGS", nullptr};
-    count = 4;
+    items[4] = {"SHOW LOG", nullptr};
+    count = 5;
     snprintf(info1, sizeof(info1), "STA %s", ws_ctrl.sta_ip_str);
     snprintf(info2, sizeof(info2), "AP %s WS:%u FREE:%uK", ws_ctrl.ap_ip_str,
              (unsigned)ws_ctrl.client_count, (unsigned)(ESP.getFreeHeap()/1024U));
@@ -686,6 +758,34 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
 #endif
   const int max_items = menuItemCountForState();
 
+  // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
+  if (menu_show_log) {
+    const unsigned visibleRows = (SCREEN_H - 38) / 8;
+    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleRows);
+    if (select_pressed) {
+      menu_show_log = false;
+      menu_history_scroll = 0;
+      menu_dirty = true;
+      menu_sync_req = true;
+    } else if (nav_dir < 0 && menu_history_scroll < maxOffset) {
+      ++menu_history_scroll; menu_dirty = true; menu_sync_req = true;
+    } else if (nav_dir > 0 && menu_history_scroll > 0) {
+      --menu_history_scroll; menu_dirty = true; menu_sync_req = true;
+    }
+    return;
+  }
+
+  // On entries without a description, horizontal input browses retained log
+  // history instead of changing a setting. Left = older, right = newer.
+  if (adj_dir != 0 && nav_dir == 0 && !select_pressed && menuSelectedUsesHistoryViewer()) {
+    const unsigned maxOffset = menu_console.maxHistoryOffset();
+    if (adj_dir < 0 && menu_history_scroll < maxOffset) ++menu_history_scroll;
+    else if (adj_dir > 0 && menu_history_scroll > 0) --menu_history_scroll;
+    menu_dirty = true;
+    menu_sync_req = true;
+    return;
+  }
+
   if (nav_dir != 0) {
     menu_scroll_direction = (int8_t)(nav_dir > 0 ? 1 : -1);
     menu_cursor = (menu_cursor + nav_dir + max_items) % max_items;
@@ -709,6 +809,14 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       app_state = STATE_MENU_RENDER; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 3) {
       app_state = STATE_MENU_WIFI; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 4) {
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
+      platformLog("[LOG] Full-screen viewer requires TFT display\n");
+#else
+      menu_show_log = true;
+      menu_history_scroll = 0;
+      menu_dirty = true; menu_sync_req = true;
+#endif
     }
   }
   else if (app_state == STATE_MENU_PLAY) {

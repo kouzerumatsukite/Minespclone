@@ -33,6 +33,9 @@ int main() {
     // At native resolution, one 8x8 voxel chunk column paints an 8x8 pixel cell.
     uint8_t pixels[SAVE_MAP_BYTES] = {};
     SaveMapLayout m = saveMapLayout(0, 0, 0, 0);
+    const SaveMapRect rect = saveMapChunkColumnRect(m, 0, 0);
+    assert(rect.visible && rect.x == 0 && rect.y == 0 && rect.w == 8 && rect.h == 8);
+    assert(!saveMapChunkColumnRect(m, 4, 0).visible);
     saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
     for (unsigned y = 0; y < 8; ++y)
       for (unsigned x = 0; x < 8; ++x)

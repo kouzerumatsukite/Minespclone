@@ -1,0 +1,16 @@
+V61p.5 follow-up — Stateless save-map renderer
+Base: Minespclone_V61p5_show_log_full.zip
+Replace:
+  firmware/minespclone/device_platform.h
+  firmware/minespclone/device_ui.h
+  firmware/minespclone/save_map.h
+  firmware/minespclone/storage.h
+  engine/simulator.cpp
+  tests/cpp/native_test.cpp
+  tests/cpp/save_map_test.cpp
+  docs/CHANGELOG.md
+  web/engine.wasm
+Add:
+  docs/version_history/V61P5_SAVE_MAP_STATELESS.md
+  PATCH_INSTRUCTIONS_V61P5_SAVE_MAP_STATELESS.md
+  PATCH_MANIFEST_V61P5_SAVE_MAP_STATELESS.txt

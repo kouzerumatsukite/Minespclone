@@ -1,0 +1,14 @@
+V61p.5 console-history validation
+
+PASS: codec_test.cpp
+PASS: font_adapter_test.cpp
+PASS: menu_console_test.cpp (8-line ring rollover, two-row live view, four-row history pages, older offsets, ANSI colors, word wrapping)
+PASS: native_test.cpp
+PASS: noise_test.cpp
+PASS: oled_menu_test.cpp
+PASS: oled_transport_test.cpp
+PASS: save_map_test.cpp
+
+All eight native C++ test programs compiled and passed with g++ -std=c++11 -O2 -Wall -Wextra.
+Existing unrelated compiler warnings remain in codec.h, region.h, and native_test.cpp.
+ESP8266 target compilation and physical hardware validation were not performed.

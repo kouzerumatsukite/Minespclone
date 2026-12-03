@@ -1,0 +1,9 @@
+V61p.5 Show Log native validation
+
+Compiler: host g++ -std=c++11 -O2
+Result: PASS
+
+All tests/cpp/*.cpp compiled and ran successfully.
+MenuConsole checks cover 32-line retention, 2-row live display, 4-row history pages, variable-height history windows, scrolling offsets, word wrapping, and ANSI colors.
+
+Not performed: ESP8266 target compilation or physical TFT testing.

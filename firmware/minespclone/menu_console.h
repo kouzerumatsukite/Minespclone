@@ -1,13 +1,15 @@
 #pragma once
-// Portable two-line rolling ANSI-style diagnostic buffer. Two other rows are pinned network status.
-// Stores a color per character; rendering is delegated to the platform UI.
+// Portable eight-line rolling ANSI diagnostic history. The TFT footer shows the newest
+// two rows; description-free menu entries expose four-row pages. Pinned status is separate.
 #include <stdint.h>
 #include <string.h>
 
 class MenuConsole {
 public:
-  static constexpr unsigned ROWS = 2;
+  static constexpr unsigned ROWS = 32;
   static constexpr unsigned COLS = 24;
+  static constexpr unsigned LIVE_ROWS = 2;
+  static constexpr unsigned HISTORY_ROWS = 4;
 
   MenuConsole() { clear(); }
 
@@ -16,7 +18,8 @@ public:
     memset(colors_, 0, sizeof(colors_));
     row_ = 0;
     col_ = 0;
-    line_count_ = 1;
+    line_count_ = 0;
+    current_has_content_ = false;
     color_ = 0xFFFF;
     bold_ = false;
   }
@@ -65,40 +68,68 @@ public:
   }
 
   void newline() {
-    row_ = (row_ + 1U) % ROWS;
-    memset(chars_[row_], ' ', COLS);
-    memset(colors_[row_], 0, sizeof(colors_[row_]));
+    // Empty cursor rows are not history entries. Do not advance through the
+    // ring on repeated newlines, or the latest completed line would move.
+    if (current_has_content_) row_ = (row_ + 1U) % ROWS;
     col_ = 0;
-    if (line_count_ < ROWS) ++line_count_;
+    current_has_content_ = false;
   }
 
-  // Display rows are chronological and bottom-aligned. An empty cursor row
-  // after a trailing newline is not counted as output.
+  // Number of retained non-empty output lines, including a partially written line.
+  unsigned lineCount() const { return line_count_; }
   unsigned cursorColumn() const { return col_; }
 
-  unsigned visibleLines() const {
-    const unsigned n = line_count_ - ((col_ == 0 && line_count_ > 0) ? 1U : 0U);
-    return n;
-  }
-
-  char displayChar(unsigned displayRow, unsigned column) const {
-    if (displayRow >= ROWS || column >= COLS) return ' ';
-    const unsigned visible = visibleLines();
-    const unsigned blankRows = ROWS - visible;
-    if (displayRow < blankRows) return ' ';
-    const unsigned first = (row_ + ROWS - visible + (col_ ? 1U : 0U)) % ROWS;
-    const unsigned index = (first + displayRow - blankRows) % ROWS;
+  // linesBack=0 is the newest retained line; larger values walk into history.
+  char lineChar(unsigned linesBack, unsigned column) const {
+    if (column >= COLS || linesBack >= line_count_) return ' ';
+    const unsigned newest = current_has_content_ ? row_ : (row_ + ROWS - 1U) % ROWS;
+    const unsigned index = (newest + ROWS - (linesBack % ROWS)) % ROWS;
     return chars_[index][column];
   }
 
-  uint16_t displayColor(unsigned displayRow, unsigned column) const {
-    if (displayRow >= ROWS || column >= COLS) return 0xFFFF;
-    const unsigned visible = visibleLines();
-    const unsigned blankRows = ROWS - visible;
-    if (displayRow < blankRows) return 0xFFFF;
-    const unsigned first = (row_ + ROWS - visible + (col_ ? 1U : 0U)) % ROWS;
-    const unsigned index = (first + displayRow - blankRows) % ROWS;
+  uint16_t lineColor(unsigned linesBack, unsigned column) const {
+    if (column >= COLS || linesBack >= line_count_) return 0xFFFF;
+    const unsigned newest = current_has_content_ ? row_ : (row_ + ROWS - 1U) % ROWS;
+    const unsigned index = (newest + ROWS - (linesBack % ROWS)) % ROWS;
     return colors_[index][column];
+  }
+
+  // Compatibility view for the compact two-row footer, oldest first.
+  char displayChar(unsigned displayRow, unsigned column) const {
+    if (displayRow >= LIVE_ROWS) return ' ';
+    return lineChar(LIVE_ROWS - 1U - displayRow, column);
+  }
+  uint16_t displayColor(unsigned displayRow, unsigned column) const {
+    if (displayRow >= LIVE_ROWS) return 0xFFFF;
+    return lineColor(LIVE_ROWS - 1U - displayRow, column);
+  }
+
+  // Four-row history page, newest at the bottom. scrollOffset=0 follows live output.
+  char historyChar(unsigned displayRow, unsigned column, unsigned scrollOffset) const {
+    if (displayRow >= HISTORY_ROWS) return ' ';
+    return lineChar(HISTORY_ROWS - 1U - displayRow + scrollOffset, column);
+  }
+  uint16_t historyColor(unsigned displayRow, unsigned column, unsigned scrollOffset) const {
+    if (displayRow >= HISTORY_ROWS) return 0xFFFF;
+    return lineColor(HISTORY_ROWS - 1U - displayRow + scrollOffset, column);
+  }
+  // Variable-height history window used by the dedicated full-screen log view.
+  // Newest output stays at the bottom when scrollOffset is zero.
+  char windowChar(unsigned displayRow, unsigned column, unsigned scrollOffset,
+                  unsigned visibleRows) const {
+    if (displayRow >= visibleRows) return ' ';
+    return lineChar(visibleRows - 1U - displayRow + scrollOffset, column);
+  }
+  uint16_t windowColor(unsigned displayRow, unsigned column, unsigned scrollOffset,
+                       unsigned visibleRows) const {
+    if (displayRow >= visibleRows) return 0xFFFF;
+    return lineColor(visibleRows - 1U - displayRow + scrollOffset, column);
+  }
+  unsigned maxHistoryOffset() const {
+    return line_count_ > HISTORY_ROWS ? line_count_ - HISTORY_ROWS : 0U;
+  }
+  unsigned maxHistoryOffsetFor(unsigned visibleRows) const {
+    return line_count_ > visibleRows ? line_count_ - visibleRows : 0U;
   }
 
 private:
@@ -107,6 +138,7 @@ private:
   unsigned row_;
   unsigned col_;
   unsigned line_count_;
+  bool current_has_content_;
   uint16_t color_;
   bool bold_;
 
@@ -141,6 +173,12 @@ private:
 
   void put(char c) {
     if (col_ >= COLS) newline();
+    if (!current_has_content_) {
+      memset(chars_[row_], ' ', COLS);
+      memset(colors_[row_], 0, sizeof(colors_[row_]));
+      if (line_count_ < ROWS) ++line_count_;
+      current_has_content_ = true;
+    }
     chars_[row_][col_] = c;
     colors_[row_][col_] = color_;
     ++col_;

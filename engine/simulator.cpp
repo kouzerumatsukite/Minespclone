@@ -50,8 +50,10 @@ using PlatformRegionVisitor = void (*)(const char*,void*);
 static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit,void* context){
  char path[64];for(int i=0;hostRegionFileAt(dir,i,path,sizeof(path));++i)visit(path,context);
 }
-static void platformSaveUiDraw(const char*,unsigned,uint16_t,const uint8_t*,unsigned){}
+static void platformSaveUiBegin(const char*,unsigned,uint16_t,unsigned){}
 static void platformSaveUiProgress(const char*,unsigned,uint16_t,unsigned){}
+static void platformSaveUiClearMap(unsigned){}
+static void platformSaveUiPaintRect(unsigned,unsigned,unsigned,unsigned,uint8_t){}
 static void platformSaveUiReset(){}
 static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-used[1]);}
 static uint32_t platformMicros(){return hostMicros();}

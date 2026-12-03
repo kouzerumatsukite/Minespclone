@@ -91,20 +91,34 @@ static inline bool saveMapNextDiffRun(const uint8_t* previous, const uint8_t* cu
   return true;
 }
 
+// Geometry for one horizontal 8x8-voxel chunk column. This lets the device
+// renderer paint directly without allocating a packed 96x96 status map.
+struct SaveMapRect { unsigned x, y, w, h; bool visible; };
+static inline SaveMapRect saveMapChunkColumnRect(const SaveMapLayout& m,
+                                                 int32_t gx, int32_t gz) {
+  const int32_t rx = gx >= 0 ? gx / 4 : -1 - (-(gx + 1)) / 4;
+  const int32_t rz = gz >= 0 ? gz / 4 : -1 - (-(gz + 1)) / 4;
+  if (rx < m.min_rx || rx > m.max_rx || rz < m.min_rz || rz > m.max_rz)
+    return {0, 0, 0, 0, false};
+  const int64_t voxel_x = int64_t(gx) * 8 - int64_t(m.min_rx) * 32;
+  const int64_t voxel_z = int64_t(gz) * 8 - int64_t(m.min_rz) * 32;
+  if (voxel_x < 0 || voxel_z < 0) return {0, 0, 0, 0, false};
+  const unsigned x = m.offset_x + (unsigned)(uint64_t(voxel_x) / m.scale);
+  const unsigned y = m.offset_z + (unsigned)(uint64_t(voxel_z) / m.scale);
+  const unsigned extent = m.scale < 8 ? 8U / m.scale : 1U;
+  if (x >= m.side || y >= m.side) return {0, 0, 0, 0, false};
+  const unsigned w = x + extent > m.side ? m.side - x : extent;
+  const unsigned h = y + extent > m.side ? m.side - y : extent;
+  return {x, y, w, h, w != 0 && h != 0};
+}
+
 // Paint one horizontal 8x8-voxel chunk column. Vertical subchunk records
 // sharing this XZ coordinate are folded together by status priority.
 static inline void saveMapPaintChunkColumn(uint8_t* packed, const SaveMapLayout& m,
                                            int32_t gx, int32_t gz, uint8_t status) {
-  const int32_t rx = gx >= 0 ? gx / 4 : -1 - (-(gx + 1)) / 4;
-  const int32_t rz = gz >= 0 ? gz / 4 : -1 - (-(gz + 1)) / 4;
-  if (rx < m.min_rx || rx > m.max_rx || rz < m.min_rz || rz > m.max_rz) return;
-  const int64_t voxel_x = int64_t(gx) * 8 - int64_t(m.min_rx) * 32;
-  const int64_t voxel_z = int64_t(gz) * 8 - int64_t(m.min_rz) * 32;
-  if (voxel_x < 0 || voxel_z < 0) return;
-  const unsigned x0 = m.offset_x + (unsigned)(uint64_t(voxel_x) / m.scale);
-  const unsigned y0 = m.offset_z + (unsigned)(uint64_t(voxel_z) / m.scale);
-  const unsigned extent = m.scale < 8 ? 8U / m.scale : 1U;
-  for (unsigned y = y0; y < y0 + extent && y < m.side; ++y)
-    for (unsigned x = x0; x < x0 + extent && x < m.side; ++x)
+  const SaveMapRect r = saveMapChunkColumnRect(m, gx, gz);
+  if (!r.visible) return;
+  for (unsigned y = r.y; y < r.y + r.h; ++y)
+    for (unsigned x = r.x; x < r.x + r.w; ++x)
       saveMapSet(packed, x, y, status);
 }

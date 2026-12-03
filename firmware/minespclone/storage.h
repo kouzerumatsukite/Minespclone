@@ -33,7 +33,6 @@ static bool saveColumnIfDirty(int cx, int cz) {
 }
 
 static SaveMapLayout save_progress_layout = {};
-static uint8_t save_progress_map[SAVE_MAP_BYTES];
 static unsigned save_progress_overall = 0;
 static volatile bool save_compaction_cancel_requested = false;
 static constexpr uint16_t SAVE_UI_RED = 0xF800;
@@ -57,7 +56,14 @@ static void saveDiscoveryVisitor(const char* p,void* context){
 static void saveProgressDraw(const char* label,unsigned percent,uint16_t color){
   if(percent>100)percent=100;
   save_progress_overall=percent;
-  platformSaveUiDraw(label,percent,color,save_progress_map,save_progress_layout.side);
+  platformSaveUiProgress(label,percent,color,save_progress_layout.side);
+}
+
+// Render a chunk-column status directly to the LCD. The screen itself retains
+// the previous image, so no packed current/previous 96x96 maps are required.
+static void saveProgressPaintChunkColumn(int32_t gx,int32_t gz,uint8_t status){
+  const SaveMapRect r=saveMapChunkColumnRect(save_progress_layout,gx,gz);
+  if(r.visible)platformSaveUiPaintRect(r.x,r.y,r.w,r.h,status);
 }
 
 struct SaveMapBuildContext { uint32_t total,processed; };
@@ -75,7 +81,7 @@ static void saveMapBuildVisitor(const char* p,void* context){
       const int32_t gx=rx*4+(int32_t)lx,gz=rz*4+(int32_t)lz;
       // Existing compacted snapshots are historical (black). Only pending
       // overlays are orange; RAM dirtiness is painted separately in red.
-      if(found&&dirty)saveMapPaintChunkColumn(save_progress_map,save_progress_layout,gx,gz,SAVE_MAP_ORANGE);
+      if(found&&dirty)saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_ORANGE);
     }
   }
   SaveMapBuildContext* progress=(SaveMapBuildContext*)context;
@@ -100,7 +106,7 @@ static void saveProgressRefresh(unsigned overall,bool redrawMap=true){
     platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
     return;
   }
-  saveMapClear(save_progress_map);
+  platformSaveUiClearMap(save_progress_layout.side);
   char dir[16];snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   platformVisitRegionFiles(dir,saveMapBuildVisitor,nullptr);
   // RAM-resident edits are red and remain visible over other stages when map
@@ -108,9 +114,9 @@ static void saveProgressRefresh(unsigned overall,bool redrawMap=true){
   for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
     const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    saveMapPaintChunkColumn(save_progress_map,save_progress_layout,gx,gz,SAVE_MAP_RED);
+    saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
   }
-  platformSaveUiDraw(label,overall,SAVE_UI_GREEN,save_progress_map,save_progress_layout.side);
+  platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
 }
 static void saveMapPaintRegionRecords(const char* path,bool dirtyFile,int32_t rx,int32_t rz,uint8_t color){
   int8_t states[64];
@@ -119,8 +125,7 @@ static void saveMapPaintRegionRecords(const char* path,bool dirtyFile,int32_t rx
     const unsigned column=lz*4U+lx;
     bool found=false;
     for(unsigned sy=0;sy<4;++sy)if(states[column*4U+sy]==1){found=true;break;}
-    if(found)saveMapPaintChunkColumn(save_progress_map,save_progress_layout,
-                                     rx*4+(int32_t)lx,rz*4+(int32_t)lz,color);
+    if(found)saveProgressPaintChunkColumn(rx*4+(int32_t)lx,rz*4+(int32_t)lz,color);
   }
 }
 static void saveCompactionProgress(unsigned done,unsigned total,unsigned current,unsigned currentTotal,
@@ -142,7 +147,7 @@ static void saveCompactionProgress(unsigned done,unsigned total,unsigned current
   char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);
   save_progress_overall=overall;
   // Redraw the active region's yellow/green transition and the matching bar.
-  platformSaveUiDraw(label,overall,SAVE_UI_GREEN,save_progress_map,save_progress_layout.side);
+  platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
   platformYield();
 }
 static bool saveShouldStopCompaction(){
@@ -194,8 +199,7 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   const int32_t playerRegionX=regionstore::regionCoord(playerChunkX);
   const int32_t playerRegionZ=regionstore::regionCoord(playerChunkZ);
   save_progress_layout=saveMapLayout(playerRegionX,playerRegionZ,playerRegionX,playerRegionZ);
-  saveMapClear(save_progress_map);
-  saveProgressDraw("Preparing save...0%",0,SAVE_UI_RED);
+  platformSaveUiBegin("Preparing save...0%",0,SAVE_UI_RED,save_progress_layout.side);
 
   // Lightweight filename-only pass: count every candidate and find the dirty
   // region bounds. The next pass reads each file's map state exactly once.
@@ -214,20 +218,19 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
     discovery.minZ=discovery.maxZ=playerRegionZ;
   }
   save_progress_layout=saveMapLayout(discovery.minX,discovery.minZ,discovery.maxX,discovery.maxZ);
-  saveMapClear(save_progress_map);
-  // Resident edits appear red immediately; discovered dirty overlays appear
-  // orange as the detailed scan reaches those files.
-  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-    const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
-    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    saveMapPaintChunkColumn(save_progress_map,save_progress_layout,gx,gz,SAVE_MAP_RED);
-  }
-  saveProgressDraw("Preparing save...0%",0,SAVE_UI_RED);
+  platformSaveUiBegin("Preparing save...0%",0,SAVE_UI_RED,save_progress_layout.side);
 
   // Detailed scan: progressively populate orange overlay cells over the black
   // historical-snapshot background and advance the red preparation bar.
   SaveMapBuildContext build={discovery.files,0};
   platformVisitRegionFiles(dir_path,saveMapBuildVisitor,&build);
+  // Resident edits are drawn last so red remains the highest-priority status
+  // when adaptive scaling merges several chunk columns into one map pixel.
+  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+    const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
+    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+    saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
+  }
   if(!discovery.files)saveProgressDraw("Preparing save...100%",100,SAVE_UI_RED);
 
   // Saving phase starts only after discovery is complete. Flush resident dirty
@@ -245,11 +248,17 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
     visited[bestZ][bestX]=true;
     if(!saveColumnIfDirty(bestX,bestZ)){
       platformSavePollCancel(false);
-      platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
+      platformSaveUiProgress("SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
       return false;
     }
     const int32_t gx=(stream_offset_x>>3)+bestX,gz=(stream_offset_z>>3)+bestZ;
-    saveMapPaintChunkColumn(save_progress_map,save_progress_layout,gx,gz,SAVE_MAP_ORANGE);
+    saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_ORANGE);
+    // Repaint remaining RAM-dirty columns last. This preserves red priority
+    // when adaptive scaling merges multiple world columns into one LCD pixel.
+    for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+      const ChunkColumn& pending=getRingColumn(cx,cz);if(!pending.dirty)continue;
+      saveProgressPaintChunkColumn((stream_offset_x>>3)+cx,(stream_offset_z>>3)+cz,SAVE_MAP_RED);
+    }
     const unsigned overall=dirtyColumns?(unsigned)((uint64_t(n+1)*50U)/dirtyColumns):50U;
     char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);
     saveProgressDraw(label,overall,SAVE_UI_GREEN);
@@ -283,7 +292,7 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   saveProgressDraw("Saving metadata...",50,SAVE_UI_GREEN);
   if(!writeSavedWorldMetaAtomic(meta)){
     platformSavePollCancel(false);
-    platformSaveUiDraw("META SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
+    platformSaveUiProgress("META SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
     return false;
   }
   saved_world_exists=true;
@@ -299,11 +308,11 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   save_compaction_cancel_requested=false;
   if(!regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress,
                                 saveShouldStopCompaction,&compactionCancelled)){
-    platformSaveUiDraw("COMPACTION FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_map,save_progress_layout.side);
+    platformSaveUiProgress("COMPACTION FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
     return false;
   }
   if(compactionCancelled){
-    platformSaveUiDraw("Saved - compaction paused",100,SAVE_UI_GREEN,save_progress_map,save_progress_layout.side);
+    platformSaveUiProgress("Saved - compaction paused",100,SAVE_UI_GREEN,save_progress_layout.side);
     return true;
   }
   saveProgressRefresh(100,false);
