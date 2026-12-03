@@ -8,12 +8,15 @@ static uint32_t splash_start_ms = 0;
 static void appSetup() {
   Serial.begin(115200);
   delay(100);
+  MinespcloneDiag::beginBoot();
   platformLog("\n[ESP8266] Initializing Voxel Engine + WebGL Render Server...\n");
 
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_FILESYSTEM);
   fs_ready = LittleFS.begin();
   loadConfig();
   refreshSavedWorldFlag();
 
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_DISPLAY_INIT);
 #if MINESPCLONE_SSD1306_MENU
   platformLog("[OLED] Initializing OLED...\n");
   if (platformBeginSsd1306Menu()) {
@@ -29,12 +32,17 @@ static void appSetup() {
   lcd.fillScreen(rgb565(8, 12, 21));
 #endif
 
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_TEXTURE_INIT);
   initTexturesAndPalette();
+
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_INIT);
   initWifiAndWebSocket();
 
   app_state = STATE_SPLASH;
   splash_start_ms = millis();
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_DRAW);
   drawSplashScreen();
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_IDLE);
 
   platformLog("[ESP8266] Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
               ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
@@ -141,6 +149,7 @@ static void appLoop() {
   if(bench_hold && !bench_active && millis()-bench_hold_since>20000) bench_hold=false;
   if(!ws_ctrl.client_count || app_state!=STATE_PLAYING) camera_hold=false;
   handleCameraCommand();
+  MinespcloneDiag::trackAppState((uint8_t)app_state);
   if(bench_requested) {
     const BenchRequest r=bench_request; bench_requested=false; bench_active=false;
     bool ok=app_state==STATE_PLAYING && cfg.play_mode!=1;
@@ -171,6 +180,7 @@ static void appLoop() {
       menu_cursor = 0;
       menu_dirty = true;
       menu_sync_req = true;
+      MinespcloneDiag::trackAppState((uint8_t)app_state);
     }
     yield();
     return;
@@ -182,7 +192,14 @@ static void appLoop() {
     smooth_frame_us = 0.0f;
     menuStatusSync();
     updateMenuInput();
+    MinespcloneDiag::trackAppState((uint8_t)app_state);
+
+    const bool menuRenderPending = menu_dirty || menu_status_dirty || menu_console_dirty;
+    if (menuRenderPending) MinespcloneDiag::setStage(MinespcloneDiag::STAGE_MENU_RENDER);
     renderMenuScreen();
+    if (menuRenderPending) {
+      MinespcloneDiag::setStage(MinespcloneDiag::stageForAppState((uint8_t)app_state));
+    }
     yield();
     return;
   }
@@ -212,6 +229,7 @@ static void appLoop() {
   else releasePlaneLanes();
   bench_render_failed=false;
   const uint32_t render_begin=micros();
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_GAME_RENDER);
   renderFrame(smooth_fps);
   const uint32_t render_elapsed=micros()-render_begin;
   broadcastTelemetry(smooth_fps);

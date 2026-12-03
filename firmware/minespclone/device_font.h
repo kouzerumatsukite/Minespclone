@@ -30,15 +30,6 @@ static void menuFontPixelTft(int x, int y, int color, int alpha) {
   lcd.writePixel(x, y, menuFontBlend565((uint16_t)color,
                                        menu_font_tft_background, a));
 
-  // The ESP8266 watchdog is serviced by the cooperative scheduler. Dense
-  // variable-width text can issue thousands of writePixel() calls inside one
-  // menu frame, so periodically yield without ending the surrounding display
-  // transaction. This keeps Wi-Fi/system tasks alive during full-screen draws.
-  static uint8_t pixelsSinceYield = 0;
-  if (++pixelsSinceYield >= 128U) {
-    pixelsSinceYield = 0;
-    yield();
-  }
 }
 
 static void menuFontBeginTft(uint16_t background, int clipLeft = 0, int clipRight = SCREEN_W,
@@ -51,8 +42,12 @@ static void menuFontBeginTft(uint16_t background, int clipLeft = 0, int clipRigh
 }
 
 static void menuFontEndTft() {
+  // Never yield from menuFontPixelTft(): it runs inside the active LovyanGFX
+  // SPI transaction. Let the transaction close first, then service the
+  // ESP8266 cooperative scheduler at this safe rendering boundary.
   font_resetClip();
   lcd.endWrite();
+  yield();
 }
 
 static int menuFontTextTftRaw(const char* text, int x, int y, uint16_t foreground) {
