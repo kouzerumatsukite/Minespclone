@@ -2,10 +2,10 @@
 // Arduino display and filesystem platform adapter.
 // Set MINESPCLONE_SSD1306_MENU=1 to enable the LovyanGFX SSD1306 I2C menu.
 #ifndef MINESPCLONE_SSD1306_MENU
-#define MINESPCLONE_SSD1306_MENU 0
+#define MINESPCLONE_SSD1306_MENU 1
 #endif
 #ifndef MINESPCLONE_SSD1306_MENU_ONLY
-#define MINESPCLONE_SSD1306_MENU_ONLY 0
+#define MINESPCLONE_SSD1306_MENU_ONLY 1
 #endif
 
 /**
@@ -118,6 +118,21 @@ public:
 static LGFX_SSD1306 oled;
 static bool oled_ready = false;
 
+// OledMenuCanvas routes logical pixels through LovyanGFX so setRotation()
+// applies consistently to both splash text and menu graphics.
+static inline void platformOledMenuDrawPixel(void* context, int x, int y, bool on) {
+  LGFX_SSD1306* display = static_cast<LGFX_SSD1306*>(context);
+  // Keep the argument 16-bit: LovyanGFX interprets uint16_t as RGB565.
+  // A uint32_t literal is treated as RGB888 (0x0000FFFF = cyan), which
+  // introduces unwanted Bayer dithering on the 1-bit SSD1306 panel.
+  const uint16_t color565 = on ? 0xFFFF : 0x0000;
+  display->drawPixel(x, y, color565);
+}
+
+static inline void platformOledMenuClear(void* context) {
+  static_cast<LGFX_SSD1306*>(context)->fillScreen(0);
+}
+
 static inline bool platformBeginSsd1306Menu() {
   oled_ready = oled.init();
   if (!oled_ready) {
@@ -125,7 +140,7 @@ static inline bool platformBeginSsd1306Menu() {
     return false;
   }
   oled.setAutoDisplay(false);
-  oled.setRotation(0);
+  oled.setRotation(2);
   oled.fillScreen(0);
   oled.display();
   Serial.println(F("[OLED] LovyanGFX SSD1306 initialized"));
@@ -134,8 +149,7 @@ static inline bool platformBeginSsd1306Menu() {
 
 static inline bool platformPresentOledMenu(const uint8_t*, size_t) {
   if (!oled_ready) return false;
-  // OledMenuCanvas writes directly into _buf, bypassing LovyanGFX's dirty
-  // rectangle tracking. Explicitly mark the full panel region for transfer.
+  // All menu pixels were drawn through LovyanGFX; flush its rotated buffer.
   oled.display(0, 0, 128, 64);
   return true;
 }

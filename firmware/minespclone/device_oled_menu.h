@@ -55,13 +55,37 @@ struct OledMenuItem {
 
 class OledMenuCanvas {
 public:
+  // Either a portable SSD1306 page framebuffer or a graphics-library pixel
+  // sink. The physical OLED uses the sink so LovyanGFX owns rotation.
   uint8_t* pixels;
+  void* pixelContext;
+  void (*drawPixelFn)(void*, int, int, bool);
+  void (*clearFn)(void*);
 
-  OledMenuCanvas() : pixels(nullptr) {}
-  explicit OledMenuCanvas(uint8_t* framebuffer) : pixels(framebuffer) {}
-  void bind(uint8_t* framebuffer) { pixels = framebuffer; }
+  OledMenuCanvas()
+      : pixels(nullptr), pixelContext(nullptr), drawPixelFn(nullptr), clearFn(nullptr) {}
+  explicit OledMenuCanvas(uint8_t* framebuffer)
+      : pixels(framebuffer), pixelContext(nullptr), drawPixelFn(nullptr), clearFn(nullptr) {}
+  void bind(uint8_t* framebuffer) {
+    pixels = framebuffer;
+    pixelContext = nullptr;
+    drawPixelFn = nullptr;
+    clearFn = nullptr;
+  }
+  void bindPixelSink(void* context,
+                     void (*drawPixel)(void*, int, int, bool),
+                     void (*clearDisplay)(void*)) {
+    pixels = nullptr;
+    pixelContext = context;
+    drawPixelFn = drawPixel;
+    clearFn = clearDisplay;
+  }
+  bool hasTarget() const { return pixels || (pixelContext && drawPixelFn); }
 
-  void clear() { if (pixels) memset(pixels, 0, OLED_MENU_FB_SIZE); }
+  void clear() {
+    if (pixels) memset(pixels, 0, OLED_MENU_FB_SIZE);
+    else if (pixelContext && clearFn) clearFn(pixelContext);
+  }
 
   bool pixel(int x, int y) const {
     if (!pixels || (unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return false;
@@ -70,11 +94,15 @@ public:
   }
 
   void setPixel(int x, int y, bool on = true) {
-    if (!pixels || (unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return;
-    const size_t i = (size_t)(y >> 3) * OLED_MENU_W + (unsigned)x;
-    const uint8_t mask = (uint8_t)(1U << (y & 7));
-    if (on) pixels[i] |= mask;
-    else pixels[i] &= (uint8_t)~mask;
+    if ((unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return;
+    if (pixels) {
+      const size_t i = (size_t)(y >> 3) * OLED_MENU_W + (unsigned)x;
+      const uint8_t mask = (uint8_t)(1U << (y & 7));
+      if (on) pixels[i] |= mask;
+      else pixels[i] &= (uint8_t)~mask;
+    } else if (pixelContext && drawPixelFn) {
+      drawPixelFn(pixelContext, x, y, on);
+    }
   }
 
   void fillRect(int x, int y, int w, int h, bool on = true) {
@@ -154,7 +182,7 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
                                  bool showDescription = true,
                                  bool showHud = true) {
   canvas.clear();
-  if (!canvas.pixels) return 0;
+  if (!canvas.hasTarget()) return 0;
   if (itemCount < 0) itemCount = 0;
   if (itemCount > 8) itemCount = 8;
   if (cursor < 0) cursor = 0;

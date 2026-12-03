@@ -17,7 +17,7 @@ static void appSetup() {
 #if MINESPCLONE_SSD1306_MENU
   platformLog("[OLED] Initializing OLED...\n");
   if (platformBeginSsd1306Menu()) {
-    oled_menu_canvas.bind(oled.framebuffer());
+    oled_menu_canvas.bindPixelSink(&oled, platformOledMenuDrawPixel, platformOledMenuClear);
   } else {
     platformLog("[OLED] SSD1306 unavailable; continuing with remaining display\n");
   }
