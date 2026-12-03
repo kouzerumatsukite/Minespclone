@@ -1,0 +1,19 @@
+V61i validation results — 2026-12-03
+
+PASS: tests/cpp/native_test.cpp (C++11)
+  - region append/reload, negative coordinates, tombstones, partial residency
+  - storage fault injection (40 compaction cut points), torn suffixes, corruption protection
+  - nearest-first region sorting and low-heap constant-memory fallback
+  - batch snapshot/dirty-overlay map status reads
+  - progressive Preparing-save red bar/map population and Saving-world green progress
+  - full-world save and renderer regressions
+
+PASS: tests/cpp/save_map_test.cpp (C++11)
+PASS: tests/cpp/codec_test.cpp (20,000 codec round trips)
+PASS: tests/cpp/noise_test.cpp
+PASS: tests/cpp/oled_menu_test.cpp
+PASS: tests/cpp/oled_transport_test.cpp
+PASS: sh build-wasm.sh
+
+NOT RUN: tests/javascript/test.js — archive lacks tests/javascript/lab.js required by its relative import.
+NOT RUN: Arduino firmware build / physical LCD tests — Arduino CLI and PlatformIO are unavailable.

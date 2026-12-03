@@ -42,9 +42,22 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
   visit(e.first.c_str(),context);
  }
 }
+#include "../../firmware/minespclone/save_map.h"
 static unsigned saveUiCalls=0,saveUiLastBar=0,saveUiLastSide=0;
-static void platformSaveUiDraw(const char*,unsigned bar,const uint8_t*,unsigned side){++saveUiCalls;saveUiLastBar=bar;saveUiLastSide=side;}
-static void platformSaveUiProgress(const char*,unsigned bar,unsigned side){++saveUiCalls;saveUiLastBar=bar;saveUiLastSide=side;}
+static uint16_t saveUiLastColor=0;
+static bool saveUiSawRed=false,saveUiSawOrange=false,saveUiSawYellow=false,saveUiSawGreen=false;
+static bool saveUiSawPreparing=false,saveUiSawSaving=false;
+static unsigned saveUiPreparingUpdates=0;
+static unsigned saveUiLastNonBlack=0,saveUiMaxNonBlack=0;
+static void saveUiObserve(const char* label,unsigned bar,uint16_t color,const uint8_t* map,unsigned side){
+ ++saveUiCalls;saveUiLastBar=bar;saveUiLastColor=color;saveUiLastSide=side;
+ if(color==0xF800)saveUiSawRed=true;if(color==0x07E0)saveUiSawGreen=true;
+ if(label&&strstr(label,"Preparing save")){saveUiSawPreparing=true;++saveUiPreparingUpdates;}
+ if(label&&strstr(label,"Saving world"))saveUiSawSaving=true;
+ saveUiLastNonBlack=0;if(map)for(unsigned y=0;y<side;++y)for(unsigned x=0;x<side;++x){const uint8_t status=saveMapGet(map,x,y);if(status!=SAVE_MAP_BLACK)++saveUiLastNonBlack;if(status==SAVE_MAP_RED)saveUiSawRed=true;else if(status==SAVE_MAP_ORANGE)saveUiSawOrange=true;else if(status==SAVE_MAP_YELLOW)saveUiSawYellow=true;else if(status==SAVE_MAP_GREEN)saveUiSawGreen=true;}if(saveUiLastNonBlack>saveUiMaxNonBlack)saveUiMaxNonBlack=saveUiLastNonBlack;
+}
+static void platformSaveUiDraw(const char* label,unsigned bar,uint16_t color,const uint8_t* map,unsigned side){saveUiObserve(label,bar,color,map,side);}
+static void platformSaveUiProgress(const char* label,unsigned bar,uint16_t color,unsigned side){saveUiObserve(label,bar,color,nullptr,side);}
 static void platformSaveUiReset(){}
 static uint32_t testHeap=1000000;
 static uint32_t platformFreeHeap(){return testHeap;}
@@ -70,12 +83,17 @@ static void testRegions(){
   char dirtyPath[64];regionstore::variant(dirtyPath,p,"_dirty.r55");
   assert(regionstore::mapRecordStatus(dirtyPath,k,true)==1);
   assert(regionstore::mapRecordStatus(p,k,false)==0);
+  int8_t mapStates[64];assert(regionstore::mapFileStatuses(dirtyPath,true,mapStates)==1);
+  assert(mapStates[k]==1&&mapStates[k2]==0);
   memset(a,0x33,256);assert(regionstore::append(p,k2,a));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
+  assert(regionstore::mapFileStatuses(dirtyPath,true,mapStates)==1&&mapStates[k]==1&&mapStates[k2]==1);
   assert(regionstore::append(p,k,nullptr));assert(regionstore::scan(p,k,b)==1);for(auto v:b)assert(v==0);
   assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
   assert(regionstore::compact(p));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
   assert(regionstore::mapRecordStatus(dirtyPath,k,true)==0);
   assert(regionstore::mapRecordStatus(p,k,false)==1);
+  assert(regionstore::mapFileStatuses(p,false,mapStates)==1);
+  assert(mapStates[k]==1&&mapStates[k2]==1);
   assert(regionstore::append(p,k,a));char d[64];regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);regionstore::invalidateCache();assert(regionstore::scan(p,k,b)==1);assert(regionstore::append(p,k,a));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));files.erase(d);files.erase(p);regionstore::invalidateCache();
   // Recovery after interruption between old snapshot rename and new snapshot rename.
   assert(regionstore::append(p,k,a));assert(regionstore::compact(p));
@@ -103,10 +121,20 @@ static void testNearestCompaction(){
  regionstore::path(p,sizeof(p),0,0,8);assert(regionstore::append(p,0,raw));  // region (0,2)
  assert(regionstore::nextDirtyNearest("/w0",0,0,nearest,sizeof(nearest)));
  assert(!strcmp(nearest,"/w0/r_1_0.r55"));
- assert(regionstore::compactWorld("/w0",0,0,nullptr));
+ regionstore::DirtyRegionRef refs[3]={{3,0,9},{1,0,1},{0,2,4}};
+ regionstore::sortDirtyRegionRefs(refs,3);
+ assert(refs[0].x==1&&refs[1].z==2&&refs[2].x==3);
+ assert(regionstore::compactWorld("/w0",0,0,nullptr)); // sorted-list path
  assert(regionstore::dirtyRegionCount("/w0")==0);
+ // Recreate dirty regions and force the low-heap constant-memory fallback.
+ regionstore::path(p,sizeof(p),0,12,0);assert(regionstore::append(p,0,raw));
+ regionstore::path(p,sizeof(p),0,4,0);assert(regionstore::append(p,0,raw));
+ regionstore::path(p,sizeof(p),0,0,8);assert(regionstore::append(p,0,raw));
+ const uint32_t savedHeap=testHeap;testHeap=0;
+ assert(regionstore::compactWorld("/w0",0,0,nullptr));
+ testHeap=savedHeap;assert(regionstore::dirtyRegionCount("/w0")==0);
  files.clear();regionstore::invalidateCache();
- puts("Nearest-first region compaction ordering passed");
+ puts("Nearest-first region compaction ordering and low-heap fallback passed");
 }
 static void testFaults(){
  const char* p="/w0/r_0_0.r55";char d[64];regionstore::variant(d,p,"_dirty.r55");
@@ -138,10 +166,24 @@ static void testCache(){
 }
 int main(){
   setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testNearestCompaction();testFaults();testCache();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
-  saveUiCalls=saveUiLastBar=saveUiLastSide=0;
+  saveUiCalls=saveUiLastBar=saveUiLastSide=0;saveUiLastColor=0;
+  saveUiSawRed=saveUiSawOrange=saveUiSawYellow=saveUiSawGreen=false;
+  saveUiSawPreparing=saveUiSawSaving=false;
+  saveUiPreparingUpdates=saveUiLastNonBlack=saveUiMaxNonBlack=0;
+  // Seed multiple dirty region files so preparation has a real scan to report.
+  uint8_t scanRaw[256];memset(scanRaw,0x5a,sizeof(scanRaw));
+  char scanPath[64];
+  regionstore::path(scanPath,sizeof(scanPath),cfg.world_slot,0,0);assert(regionstore::append(scanPath,0,scanRaw));
+  regionstore::path(scanPath,sizeof(scanPath),cfg.world_slot,8,0);assert(regionstore::append(scanPath,0,scanRaw));
+  regionstore::invalidateCache();
   assert(worldSetVoxel((int)player.x,(int)player.y-1,(int)player.z,BLOCK_PLANKS));
   assert(saveFullWorldStateToFlash());
   assert(saveUiCalls>1 && saveUiLastBar==100 && saveUiLastSide<=SAVE_MAP_MAX);
+  assert(saveUiSawRed&&saveUiSawOrange&&saveUiSawYellow&&saveUiSawGreen);
+  assert(saveUiSawPreparing&&saveUiSawSaving);
+  assert(saveUiPreparingUpdates>=2); // progressive per-file preparation updates
+  assert(saveUiMaxNonBlack>0); // discovered region data progressively populates the map
+  assert(saveUiLastColor==0x07E0);
   puts("Full-world save progress callbacks and dirty-region compaction passed");
   cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;
   stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();

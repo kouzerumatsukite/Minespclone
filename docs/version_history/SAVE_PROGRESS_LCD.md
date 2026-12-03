@@ -8,7 +8,7 @@ Make quitting/saving visible on the 128×128 ST7735 LCD instead of leaving the d
 
 ## Screen composition
 
-The map is the central anchor. Its pixel area is square and at most 96×96; a one-pixel white border surrounds it. The map is centered on the midpoint of the pending dirty-region bounds (resident dirty columns plus dirty overlay files), not on the player or the full historical world extent. Empty space on the shorter axis remains black. Previously compacted snapshots are still painted green when they fall inside those bounds.
+The map is the central anchor. Its pixel area is square and at most 96×96; a one-pixel white border surrounds it. The map is centered on the midpoint of the pending dirty-region bounds (resident dirty columns plus dirty overlay files), not on the player or the full historical world extent. Empty space on the shorter axis remains black. In the original V61f design, previously compacted snapshots were painted green. V61j supersedes that behavior: historical snapshots remain black, and green is reserved for regions compacted successfully during the current save.
 
 - Top: full-width black strip, 8 pixels high, with centered `Saving world... xxx%` text.
 - Center: black map with a white outline. Each map pixel represents a square area of world voxels.
@@ -25,14 +25,14 @@ A region covers 4×4 horizontal chunks, or 32×32 voxels. At scales up to 32, ea
 
 ## Status semantics
 
-The map's two-bit status priority is:
+The original V61f map's two-bit status priority was:
 
 1. Yellow — dirty overlay waiting for compaction.
 2. Red — dirty resident data not yet appended to the overlay.
 3. Green — compacted indexed snapshot.
 4. Black — no stored/dirty region at that position.
 
-The packed map applies the maximum status when multiple regions collapse into the same pixel. This preserves pending compaction and unflushed work when zoomed out. The player is not drawn.
+The packed map applied the maximum status when multiple regions collapsed into the same pixel. V61j replaces this with the four-stage lifecycle and red-priority aggregation documented in [SAVE_MAP_LIFECYCLE.md](SAVE_MAP_LIFECYCLE.md). The player is not drawn.
 
 ## Save ordering and progress
 

@@ -31,7 +31,7 @@ int main() {
   }
   {
     // At native resolution, one 8x8 voxel chunk column paints an 8x8 pixel cell.
-    uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    uint8_t pixels[SAVE_MAP_BYTES] = {};
     SaveMapLayout m = saveMapLayout(0, 0, 0, 0);
     saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
     for (unsigned y = 0; y < 8; ++y)
@@ -46,7 +46,7 @@ int main() {
   }
   {
     // Negative chunk coordinates map to the correct local column in a negative region.
-    uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    uint8_t pixels[SAVE_MAP_BYTES] = {};
     SaveMapLayout m = saveMapLayout(-1, -1, 0, 0);
     saveMapPaintChunkColumn(pixels, m, -1, -1, SAVE_MAP_RED);
     const unsigned x0 = m.offset_x + 3U * 8U;
@@ -55,32 +55,39 @@ int main() {
     assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_BLACK);
   }
   {
-    // At coarse scales, several chunk columns aggregate into one pixel;
-    // status priority preserves pending compaction.
-    uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    // At coarse scales, unsaved RAM data stays visible over completed cells.
+    uint8_t pixels[SAVE_MAP_BYTES] = {};
     SaveMapLayout m = saveMapLayout(0, 0, 99, 0);
     assert(m.scale > 32 && m.side <= SAVE_MAP_MAX);
     saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
     saveMapPaintChunkColumn(pixels, m, 4, 0, SAVE_MAP_RED);
     assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_RED);
-    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_YELLOW);
-    assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_YELLOW);
+    saveMapPaintChunkColumn(pixels, m, 4, 0, SAVE_MAP_ORANGE);
+    assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_RED);
+    saveMapPaintChunkColumn(pixels, m, 4, 0, SAVE_MAP_YELLOW);
+    assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_RED);
   }
   {
-    // Status priority is Yellow > Red > Green > Black within one XZ column.
-    uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    // Lifecycle promotion is Green > Yellow > Orange > Black; RAM red
+    // overrides all other stages so unsaved edits remain visible in coarse cells.
+    uint8_t pixels[SAVE_MAP_BYTES] = {};
     SaveMapLayout m = saveMapLayout(-1, -1, 1, 1);
-    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
-    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_RED);
-    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_YELLOW);
-    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_BLACK);
     const unsigned x = m.offset_x + 32U + 4U;
     const unsigned y = m.offset_z + 32U + 4U;
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_ORANGE);
+    assert(saveMapGet(pixels, x, y) == SAVE_MAP_ORANGE);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_YELLOW);
     assert(saveMapGet(pixels, x, y) == SAVE_MAP_YELLOW);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
+    assert(saveMapGet(pixels, x, y) == SAVE_MAP_GREEN);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_RED);
+    assert(saveMapGet(pixels, x, y) == SAVE_MAP_RED);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_BLACK);
+    assert(saveMapGet(pixels, x, y) == SAVE_MAP_RED);
   }
   {
-    uint8_t before[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
-    uint8_t after[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    uint8_t before[SAVE_MAP_BYTES] = {};
+    uint8_t after[SAVE_MAP_BYTES] = {};
     saveMapSet(before, 2, 4, SAVE_MAP_RED);
     saveMapSet(after, 2, 4, SAVE_MAP_GREEN);
     saveMapSet(after, 3, 4, SAVE_MAP_GREEN);
@@ -94,6 +101,17 @@ int main() {
     assert(!saveMapNextDiffRun(before, after, 8, 4, cursor, run));
     cursor = 0;
     assert(!saveMapNextDiffRun(before, after, 8, 3, cursor, run));
+  }
+  {
+    // Three-bit packing crosses byte boundaries without corrupting neighbors.
+    uint8_t pixels[SAVE_MAP_BYTES] = {};
+    saveMapSet(pixels, 2, 0, SAVE_MAP_ORANGE); // bit offset 6, spans bytes 0 and 1
+    saveMapSet(pixels, 3, 0, SAVE_MAP_YELLOW); // bit offset 9
+    saveMapSet(pixels, 4, 0, SAVE_MAP_GREEN);  // bit offset 12
+    assert(saveMapGet(pixels, 2, 0) == SAVE_MAP_ORANGE);
+    assert(saveMapGet(pixels, 3, 0) == SAVE_MAP_YELLOW);
+    assert(saveMapGet(pixels, 4, 0) == SAVE_MAP_GREEN);
+    assert(saveMapGet(pixels, 1, 0) == SAVE_MAP_BLACK);
   }
   puts("save_map_test: ok");
   return 0;

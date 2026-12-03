@@ -98,13 +98,39 @@ static int scanImpl(const char* p,unsigned k,uint8_t* raw){char d[64];variant(d,
  if(e){char bak[64];variant(bak,p,"_bak.r55");if(!platformExists(p)&&!platformExists(bak)){e->baseState=1;return 0;}}
  s=baseLookup(p,k,r);if(s==1&&raw&&!decode(r,raw))return -1;return s;}
 static int scan(const char*p,unsigned k,uint8_t*raw){uint32_t t=platformMicros();int s=scanImpl(p,k,raw);uint32_t dt=platformMicros()-t;++cacheStats.lookups;cacheStats.lookupUs+=dt;if(dt>cacheStats.maxLookupUs)cacheStats.maxLookupUs=dt;return s;}
-// Map-only lookup: 1 means this record is in the dirty overlay, 0 means
-// absent from the selected file/snapshot, and -1 means a read/format error.
-static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
- if(k>=64)return -1;Record r;
- return dirtyFile?dirtyLookup(p,k,r):baseLookup(p,k,r);
+// Read all 64 map-presence states with one file open per region file.
+// 1 = stored record, 0 = absent, -1 = invalid/unreadable record set.
+static int snapshotMapStatuses(const char* p,int8_t states[64]){
+ memset(states,0,64);if(!platformExists(p))return 0;
+ PlatformFile f=platformOpen(p,"r");if(!f)return -1;
+ uint8_t table[HEAD];bool ok=f.read(table,HEAD)==HEAD&&read32(table)==0x3535524dU&&f.size()>=HEAD;
+ uint32_t cursor=HEAD;Record r;
+ for(unsigned k=0;k<64&&ok;++k){
+  const uint32_t off=read32(table+4+k*4);
+  if(!off)continue;
+  if(off<cursor||off>=f.size()||!f.seek(off-cursor,PLATFORM_SEEK_CUR)||!readRecord(f,r)||r.h[2]!=k){ok=false;break;}
+  states[k]=1;cursor=off+10+r.n;platformYield();
+ }
+ if(!ok)for(unsigned k=0;k<64;++k)if(states[k]==0)states[k]=-1;
+ f.close();return ok?1:-1;
 }
-static bool compact(const char* p,unsigned completed=0,unsigned total=0,void (*progress)(unsigned,unsigned,unsigned,unsigned)=nullptr);
+static int mapFileStatuses(const char* p,bool dirtyFile,int8_t states[64]){
+ memset(states,0,64);
+ if(dirtyFile){
+  CacheEntry* e=indexDirty(p);if(!e||!e->valid){memset(states,-1,64);return -1;}
+  for(unsigned k=0;k<64;++k)if(e->offsets[k])states[k]=1;
+  return 1;
+ }
+ int result=snapshotMapStatuses(p,states);
+ if(result>=0&&platformExists(p))return result;
+ char bak[64];variant(bak,p,"_bak.r55");
+ return platformExists(bak)?snapshotMapStatuses(bak,states):result;
+}
+// Compatibility helper for focused single-key tests and diagnostics.
+static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
+ if(k>=64)return -1;int8_t states[64];mapFileStatuses(p,dirtyFile,states);return states[k];
+}
+static bool compact(const char* p,unsigned completed=0,unsigned total=0,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)=nullptr);
 static bool append(const char* p,unsigned k,const uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
  CacheEntry* e=indexDirty(d);if(!e||!e->valid||!e->clean)return false;uint32_t pos=e->end;
  encodeRecord(r,k,raw);
@@ -113,7 +139,7 @@ static bool append(const char* p,unsigned k,const uint8_t* raw){char d[64];varia
  bool ok=f.write(r.h,10)==10&&(!r.n||f.write(r.buf,r.n)==r.n);ok=platformFinishWrite(f)&&ok;
  if(ok){e->offsets[k]=pos+1;e->end=pos+10+r.n;}else e->valid=false;platformYield();return ok;}
 static int latest(const char* p,const char* d,unsigned k,Record& r){bool clean,torn;int s=dirtyLookup(d,k,r,&clean,&torn);if(!clean&&!torn)return -1;return s==1?s:baseLookup(p,k,r);}
-static bool compact(const char* p,unsigned completed,unsigned total,void (*progress)(unsigned,unsigned,unsigned,unsigned)){char d[64],tmp[64],bak[64];variant(d,p,"_dirty.r55");variant(tmp,p,"_temp.r55");variant(bak,p,"_bak.r55");// All exits invalidate cached offsets and negative existence observations.
+static bool compact(const char* p,unsigned completed,unsigned total,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){int32_t regionX=0,regionZ=0;bool dirtyName=false;parseRegionPath(p,regionX,regionZ,dirtyName);char d[64],tmp[64],bak[64];variant(d,p,"_dirty.r55");variant(tmp,p,"_temp.r55");variant(bak,p,"_bak.r55");// All exits invalidate cached offsets and negative existence observations.
  struct InvalidateOnExit {const char* path;~InvalidateOnExit(){invalidatePath(path);}} guard={d};
  invalidatePath(d);if(!platformExists(d))return true;
  // If interrupted after moving the previous snapshot, recover it before retrying.
@@ -123,24 +149,24 @@ static bool compact(const char* p,unsigned completed,unsigned total,void (*progr
  for(unsigned k=0;k<64;++k){
   int s=latest(p,d,k,r);if(s<0||(s==1&&!decode(r,raw)))return false;
   if(s==1){put32(table+4+k*4,pos);pos+=10+r.n;}
-  platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,k+1,workTotal);
+  platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,k+1,workTotal,regionX,regionZ);
  }
  PlatformFile f=platformOpen(tmp,"w");if(!f)return false;bool ok=f.write(table,HEAD)==HEAD;
  for(unsigned k=0;k<64&&ok;++k){
   int s=latest(p,d,k,r);if(s<0)ok=false;else if(s==1)ok=f.write(r.h,10)==10&&(!r.n||f.write(r.buf,r.n)==r.n);
-  platformYield();if(ok&&progress&&((k&7U)==7U||k==63))progress(completed,total,64+k+1,workTotal);
+  platformYield();if(ok&&progress&&((k&7U)==7U||k==63))progress(completed,total,64+k+1,workTotal,regionX,regionZ);
  }
  if(!platformFinishWrite(f)||!ok)return false;
  for(unsigned k=0;k<64;++k){
   int s=snapshotLookup(tmp,k,r);if(s<0||s!=int(read32(table+4+k*4)!=0)||(s==1&&!decode(r,raw)))return false;
-  platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,128+k+1,workTotal);
+  platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,128+k+1,workTotal,regionX,regionZ);
  }
  if(platformExists(p)){
   if(platformExists(bak)){
    // A stale backup must never cause removal of a newer primary.
    for(unsigned k=0;k<64;++k){
     int s=snapshotLookup(p,k,r);if(s<0||(s==1&&!decode(r,raw)))return false;
-    platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,192+k+1,workTotal);
+    platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,192+k+1,workTotal,regionX,regionZ);
    }
    if(!platformRemove(bak))return false;
   }
@@ -172,14 +198,76 @@ static bool nextDirtyNearest(const char* dir,int32_t centerX,int32_t centerZ,cha
  if(n+1>cap)return false;
  strcpy(out,c.path);return true;
 }
+struct DirtyRegionRef { int32_t x,z; uint64_t distance; };
+static uint64_t regionDistanceSquared(int32_t x,int32_t z,int32_t cx,int32_t cz){
+ const uint64_t dx=(uint64_t)(x>=cx?int64_t(x)-cx:int64_t(cx)-x);
+ const uint64_t dz=(uint64_t)(z>=cz?int64_t(z)-cz:int64_t(cz)-z);
+ const uint64_t xx=dx*dx,zz=dz*dz;
+ return UINT64_MAX-xx<zz?UINT64_MAX:xx+zz;
+}
+static bool dirtyRegionLess(const DirtyRegionRef& x,const DirtyRegionRef& y){
+ if(x.distance!=y.distance)return x.distance<y.distance;
+ if(x.z!=y.z)return x.z<y.z;
+ return x.x<y.x;
+}
+static void dirtyRegionSiftDown(DirtyRegionRef* a,uint32_t count,uint32_t root){
+ while(root<count/2U){
+  uint32_t child=root*2U+1U;
+  if(child+1U<count&&dirtyRegionLess(a[child],a[child+1U]))++child;
+  if(!dirtyRegionLess(a[root],a[child]))return;
+  DirtyRegionRef t=a[root];a[root]=a[child];a[child]=t;root=child;
+ }
+}
+static void sortDirtyRegionRefs(DirtyRegionRef* a,uint32_t count){
+ for(uint32_t i=count/2U;i>0;--i)dirtyRegionSiftDown(a,count,i-1U);
+ for(uint32_t end=count;end>1U;--end){
+  DirtyRegionRef t=a[0];a[0]=a[end-1U];a[end-1U]=t;
+  dirtyRegionSiftDown(a,end-1U,0);
+ }
+}
+struct DirtyRegionCollectContext { DirtyRegionRef* items;uint32_t capacity,count;int32_t cx,cz;bool overflow; };
+static void collectDirtyRegionVisitor(const char* p,void* context){
+ DirtyRegionCollectContext& c=*(DirtyRegionCollectContext*)context;
+ int32_t x,z;bool dirty;if(!parseRegionPath(p,x,z,dirty)||!dirty)return;
+ if(c.count>=c.capacity){c.overflow=true;return;}
+ DirtyRegionRef& r=c.items[c.count++];r.x=x;r.z=z;r.distance=regionDistanceSquared(x,z,c.cx,c.cz);
+}
+static bool compactOneRegion(const char* dir,int32_t x,int32_t z,uint32_t done,uint32_t total,
+                             void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
+ char p[64];const int n=snprintf(p,sizeof(p),"%s/r_%ld_%ld.r55",dir,(long)x,(long)z);
+ if(n<=0||size_t(n)>=sizeof(p)||!compact(p,done,total,progress))return false;
+ if(progress)progress(done+1,total,0,0,x,z);platformYield();return true;
+}
 static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
-                         void (*progress)(unsigned,unsigned,unsigned,unsigned)){
- const uint32_t total=dirtyRegionCount(dir);uint32_t done=0;char p[64];
+                         void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
+ const uint32_t total=dirtyRegionCount(dir);if(!total)return true;
+ uint32_t done=0;
+ // Sorting a bounded list avoids rescanning the entire LittleFS directory once
+ // per compacted region. On low-heap devices, fall back to the constant-memory
+ // nearest-selection path rather than risking allocation failure or a reset.
+ const size_t bytes=size_t(total)*sizeof(DirtyRegionRef);
+ const size_t budget=platformFreeHeap()/4U<8192U?platformFreeHeap()/4U:8192U;
+ DirtyRegionRef* items=(bytes/sizeof(DirtyRegionRef)==total&&bytes<=budget)?
+   (DirtyRegionRef*)malloc(bytes):nullptr;
+ if(items){
+  DirtyRegionCollectContext c={items,total,0,centerX,centerZ,false};
+  platformVisitRegionFiles(dir,collectDirtyRegionVisitor,&c);
+  if(!c.overflow&&c.count==total){
+   sortDirtyRegionRefs(items,total);
+   for(;done<total;++done)if(!compactOneRegion(dir,items[done].x,items[done].z,done,total,progress)){
+    free(items);return false;
+   }
+   free(items);return true;
+  }
+  free(items);
+ }
+ // Low-memory or changing-directory fallback: preserve nearest-first behavior.
+ char p[64];
  while(nextDirtyNearest(dir,centerX,centerZ,p,sizeof(p))){
-  if(!compact(p,done,total,progress))return false;
+  int32_t x=0,z=0;bool dirty=false;
+  if(!parseRegionPath(p,x,z,dirty))return false;
+  if(!compactOneRegion(dir,x,z,done,total,progress))return false;
   ++done;
-  if(progress)progress(done,total,0,0);
-  platformYield();
  }
  return done==total;
 }

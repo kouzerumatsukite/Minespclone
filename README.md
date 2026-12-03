@@ -185,7 +185,7 @@ The menu framebuffer is already SSD1306 page-major 1-bit data. In OLED-only mode
    * **Browser Controls:** `W/A/S/D` to move, `Space` to jump, `Shift` to sprint, click/drag on the look pad to aim, `E` / Left-Click to mine, `Q` / Right-Click to place, `1–3` to switch blocks, and `M` to save and return to the menu.
    * **Serial Monitor Controls (`115200` baud):** `W/A/S/D` to move/navigate, `I/J/K/L` to look/adjust, `Space`/`Enter` to jump/select, `E` to mine, `Q` to place, `M` for menu, or send `SSID=YourNetwork` / `PASS=YourPassword` to save router Wi-Fi credentials.
 
-   * **World save display:** Pressing `M` while playing saves the world and returns to the menu. The ST7735 shows an adaptive square map of affected regions, with yellow pending-compaction, red resident dirty data, green compacted snapshots, and black unstored gaps. The map uses power-of-two aggregation as needed, prioritizes nearby regions for flushing/compaction, and keeps the compaction progress bar separate from the overall save percentage.
+   * **World save display:** Pressing `M` while playing saves the world and returns to the menu. The ST7735 shows an adaptive square map with four live stages: **red** = unsaved RAM data, **orange** = present in `_dirty.r55`, **yellow** = region currently being compressed, and **green** = compaction committed. Historical compacted snapshots remain black until they are part of the current save operation. The map uses power-of-two aggregation, prioritizes nearby regions, and keeps the progress bar synchronized with the overall save percentage.
 
 ---
 

@@ -4,12 +4,27 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61j (2026-12-03) — Four-stage save-map lifecycle
+See [SAVE_MAP_LIFECYCLE.md](version_history/SAVE_MAP_LIFECYCLE.md)
+- Added a distinct orange state for records already present in `_dirty.r55`, separating them from resident RAM edits and active compaction. The map now shows red (RAM), orange (pending overlay), yellow (currently compressing), and green (committed compaction); historical snapshots remain black.
+- Compaction progress callbacks now carry the active region coordinates. The map paints only that region yellow while its transaction runs, then green only after the compact operation succeeds and its overlay has been removed.
+- Rebuild the map once after resident RAM columns are flushed so red cells transition cleanly to orange before compaction. Red has priority over other states when coarse map pixels aggregate multiple chunk columns, keeping unsaved RAM edits visible.
+- Expanded map packing from 2 bits to 3 bits per pixel (3,456 bytes for 96×96) to represent the additional state. The R55 storage format and metadata layout remain unchanged. Added map-packing, lifecycle, and native save-callback assertions.
+
+## V61i (2026-12-03) — Progressive save preparation and phase-colored progress
+See [SAVE_PROGRESS_PHASES.md](version_history/SAVE_PROGRESS_PHASES.md)
+- Draw `Preparing save... xx%` immediately when M is pressed, before LittleFS enumeration. The preparation bar is red and advances while the detailed pass inspects every saved snapshot/dirty-overlay region file; the square map progressively fills from black as records are discovered.
+- Use a lightweight filename-count/bounds pass followed by one detailed map pass. Read all 64 record-presence states in one open/sequential inspection per file instead of reopening a region file for every record key.
+- Change to `Saving world... xx%` after discovery. The green bar follows the same overall percentage as the title across resident flush, compaction, and metadata completion. Completed regions refresh the map individually rather than in groups of three.
+- Collect and sort dirty region coordinates in a bounded temporary list for nearest-first compaction, avoiding a full directory rescan per region when memory permits. If the list cannot be allocated within the heap budget, retain the constant-memory nearest-first fallback.
+- Preserve V61f–V61h history and the R55 on-disk format. Added tests for batch region-map status reads, progressive red/green phase callbacks, nearest-first sorting, and low-heap fallback.
+
 ## V61h (2026-12-03) — Chunk-column resolution in LCD save map
 See [SAVE_MAP_CHUNK_COLUMNS.md](version_history/SAVE_MAP_CHUNK_COLUMNS.md)
 - Replaced region-sized color tiles with per-horizontal-chunk-column map cells. At 1 voxel/pixel, each 8x8 voxel chunk column occupies an 8x8 pixel cell; coarser scales aggregate those cells using the existing `Yellow > Red > Green > Black` priority.
 - Read individual R55 record keys to distinguish pending dirty-overlay records from compacted snapshot records, rather than coloring an entire region based only on the presence of a `_dirty.r55` or `.r55` file.
 - Fold the four vertical subchunk records at each XZ chunk-column coordinate into one map cell, preserving the strongest status. RAM dirty columns are also painted at chunk-column granularity.
-- Kept the adaptive square map, incremental LCD diff renderer, 2-bit map buffer, and R55 storage format unchanged. Added native tests for 8x8 cell geometry, negative coordinates, coarse aggregation, and dirty-overlay versus snapshot record status.
+- Kept the adaptive square map, incremental LCD diff renderer, and R55 storage format unchanged. The later V61j lifecycle update expands the map buffer to 3 bits per pixel. Added native tests for 8x8 cell geometry, negative coordinates, coarse aggregation, and dirty-overlay versus snapshot record status.
 
 ## V61g (2026-12-03) — Incremental LCD save-map updates
 See [SAVE_MAP_INCREMENTAL.md](version_history/SAVE_MAP_INCREMENTAL.md)
@@ -22,7 +37,7 @@ See [SAVE_MAP_INCREMENTAL.md](version_history/SAVE_MAP_INCREMENTAL.md)
 See [SAVE_PROGRESS_LCD.md](version_history/SAVE_PROGRESS_LCD.md)
 - Added a shutdown/save overlay to the 128x128 ST7735 LCD: full-width `Saving world... xxx%` strip, square region map (up to 96x96 map pixels), and a 100x12 compaction progress bar.
 - Map scale adapts by powers of two from 1 voxel/pixel upward without a fixed aggregation ceiling; the square map is centered on the affected-region bounding-box midpoint.
-- Region colors preserve `Yellow > Red > Green > Black`: pending overlay, dirty resident data, compacted snapshot, and unstored gaps. A 2-bit map buffer uses 2,304 bytes.
+- Initial V61f region colors used `Yellow > Red > Green > Black` for pending overlay, resident dirty data, compacted snapshot, and unstored gaps. V61j later replaces this with four live save stages and black historical snapshots.
 - Resident dirty columns and region compaction are processed nearest the player's region first. The progress bar measures compacted dirty regions; the title percentage covers flush, compaction, and metadata save.
 - Added watchdog yields throughout append/index/compaction work and lightweight progress-only redraws between less frequent full map refreshes. R55 storage layout is unchanged.
 - Added native tests for map scaling, square centering, status priority, nearest-first compaction, and full-world save progress; rebuilt WASM and verified save/reload. Arduino hardware compilation and physical LCD/watchdog validation remain pending.

@@ -2,12 +2,19 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Shutdown map: 2-bit status per pixel keeps the 96x96 buffer to 2304 bytes.
+// Shutdown map: 3-bit status per pixel keeps five lifecycle states in 3456 bytes.
 static constexpr unsigned SAVE_MAP_MAX = 96;
 static constexpr uint8_t SAVE_MAP_BLACK = 0;
-static constexpr uint8_t SAVE_MAP_GREEN = 1;
-static constexpr uint8_t SAVE_MAP_RED = 2;
-static constexpr uint8_t SAVE_MAP_YELLOW = 3;
+// Orange -> yellow -> green is the normal lifecycle. Red has the highest
+// priority so outstanding RAM data is never hidden by another subchunk that
+// shares the same coarsened map pixel.
+static constexpr uint8_t SAVE_MAP_ORANGE = 1;
+static constexpr uint8_t SAVE_MAP_YELLOW = 2;
+static constexpr uint8_t SAVE_MAP_GREEN = 3;
+static constexpr uint8_t SAVE_MAP_RED = 4;
+static constexpr unsigned SAVE_MAP_BITS = 3;
+static constexpr unsigned SAVE_MAP_PIXELS = SAVE_MAP_MAX * SAVE_MAP_MAX;
+static constexpr unsigned SAVE_MAP_BYTES = (SAVE_MAP_PIXELS * SAVE_MAP_BITS + 7U) / 8U;
 
 struct SaveMapLayout {
   int32_t min_rx, min_rz, max_rx, max_rz;
@@ -37,20 +44,30 @@ static inline SaveMapLayout saveMapLayout(int32_t min_rx, int32_t min_rz,
 }
 
 static inline void saveMapClear(uint8_t* packed) {
-  for (unsigned i = 0; i < (SAVE_MAP_MAX * SAVE_MAP_MAX) / 4; ++i) packed[i] = 0;
+  for (unsigned i = 0; i < SAVE_MAP_BYTES; ++i) packed[i] = 0;
 }
 
 static inline uint8_t saveMapGet(const uint8_t* packed, unsigned x, unsigned y) {
-  const unsigned i = y * SAVE_MAP_MAX + x;
-  return (packed[i >> 2] >> ((i & 3U) * 2U)) & 3U;
+  const unsigned bit = (y * SAVE_MAP_MAX + x) * SAVE_MAP_BITS;
+  const unsigned byte = bit >> 3;
+  const unsigned shift = bit & 7U;
+  uint16_t pair = packed[byte];
+  if (shift > 5U) pair |= uint16_t(packed[byte + 1U]) << 8;
+  return uint8_t((pair >> shift) & 7U);
 }
 
 static inline void saveMapSet(uint8_t* packed, unsigned x, unsigned y, uint8_t status) {
-  const unsigned i = y * SAVE_MAP_MAX + x;
-  const unsigned shift = (i & 3U) * 2U;
-  uint8_t& cell = packed[i >> 2];
-  const uint8_t old = (cell >> shift) & 3U;
-  if (status > old) cell = uint8_t((cell & ~(3U << shift)) | ((status & 3U) << shift));
+  const unsigned bit = (y * SAVE_MAP_MAX + x) * SAVE_MAP_BITS;
+  const unsigned byte = bit >> 3;
+  const unsigned shift = bit & 7U;
+  uint16_t pair = packed[byte];
+  if (shift > 5U) pair |= uint16_t(packed[byte + 1U]) << 8;
+  const uint8_t old = uint8_t((pair >> shift) & 7U);
+  if (status <= old) return;
+  const uint16_t mask = uint16_t(7U << shift);
+  pair = uint16_t((pair & ~mask) | (uint16_t(status & 7U) << shift));
+  packed[byte] = uint8_t(pair);
+  if (shift > 5U) packed[byte + 1U] = uint8_t(pair >> 8);
 }
 
 
