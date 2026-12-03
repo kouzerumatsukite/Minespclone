@@ -64,3 +64,7 @@ Added `platformYield()` at natural boundaries in dirty-record append, dirty-file
 - `build-wasm.sh`: successful rebuild.
 - Node smoke test: WASM new-world save and reload.
 - Arduino CLI is not installed in the build environment, so ESP8266/ESP32 firmware compilation and physical LCD/watchdog validation remain pending.
+
+## V61h refinement — chunk-column map detail
+
+V61f initially represented each 32x32-voxel region as one map tile. V61h refines this to individual horizontal 8x8-voxel chunk columns by inspecting the region's 64 R55 record keys. Four vertical subchunk records are folded into each XZ cell using `Yellow > Red > Green > Black`. The adaptive square layout, 96x96 map limit, 2-bit buffer, incremental LCD renderer, and on-disk R55 format remain unchanged. See [SAVE_MAP_CHUNK_COLUMNS.md](SAVE_MAP_CHUNK_COLUMNS.md).

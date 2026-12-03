@@ -45,8 +45,25 @@ static void saveBoundsVisitor(const char* p,void* context){
   else {if(x<b.minX)b.minX=x;if(x>b.maxX)b.maxX=x;if(z<b.minZ)b.minZ=z;if(z>b.maxZ)b.maxZ=z;}
 }
 static void saveMapBuildVisitor(const char* p,void*){
-  int32_t x,z;bool dirty;if(!regionstore::parseRegionPath(p,x,z,dirty))return;
-  saveMapPaintRegion(save_progress_map,save_progress_layout,x,z,dirty?SAVE_MAP_YELLOW:SAVE_MAP_GREEN);
+  int32_t rx,rz;bool dirty;if(!regionstore::parseRegionPath(p,rx,rz,dirty))return;
+  // A region contains 4x4 horizontal chunk columns and four vertical
+  // subchunks per column. Fold vertical records into their XZ map cell.
+  for(unsigned lz=0;lz<4;++lz)for(unsigned lx=0;lx<4;++lx){
+    const unsigned column= lz*4U+lx;
+    for(unsigned sy=0;sy<4;++sy){
+      const unsigned key=column*4U+sy;
+      const int state=regionstore::mapRecordStatus(p,key,dirty);
+      if(state==1){
+        const int32_t gx=rx*4+(int32_t)lx,gz=rz*4+(int32_t)lz;
+        saveMapPaintChunkColumn(save_progress_map,save_progress_layout,gx,gz,
+                                dirty?SAVE_MAP_YELLOW:SAVE_MAP_GREEN);
+      }else if(state<0){
+        const int32_t gx=rx*4+(int32_t)lx,gz=rz*4+(int32_t)lz;
+        saveMapPaintChunkColumn(save_progress_map,save_progress_layout,gx,gz,SAVE_MAP_RED);
+      }
+      platformYield();
+    }
+  }
 }
 static void saveProgressRefresh(unsigned overall,unsigned bar,bool redrawMap=true){
   if(overall>100)overall=100;
@@ -62,7 +79,7 @@ static void saveProgressRefresh(unsigned overall,unsigned bar,bool redrawMap=tru
   for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
     const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    saveMapPaintRegion(save_progress_map,save_progress_layout,regionstore::regionCoord(gx),regionstore::regionCoord(gz),SAVE_MAP_RED);
+    saveMapPaintChunkColumn(save_progress_map,save_progress_layout,gx,gz,SAVE_MAP_RED);
   }
   platformSaveUiDraw(label,bar,save_progress_map,save_progress_layout.side);
 }

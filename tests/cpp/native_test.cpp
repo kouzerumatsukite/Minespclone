@@ -67,10 +67,16 @@ static void testRegions(){
   unsigned k=regionstore::key(-1,0,-4),k2=regionstore::key(-4,3,-1);
   assert(k!=k2&&regionstore::scan(p,k,b)==0);
   assert(regionstore::append(p,k,a));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));
+  char dirtyPath[64];regionstore::variant(dirtyPath,p,"_dirty.r55");
+  assert(regionstore::mapRecordStatus(dirtyPath,k,true)==1);
+  assert(regionstore::mapRecordStatus(p,k,false)==0);
   memset(a,0x33,256);assert(regionstore::append(p,k2,a));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
   assert(regionstore::append(p,k,nullptr));assert(regionstore::scan(p,k,b)==1);for(auto v:b)assert(v==0);
   assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
-  assert(regionstore::compact(p));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));assert(regionstore::append(p,k,a));char d[64];regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);regionstore::invalidateCache();assert(regionstore::scan(p,k,b)==1);assert(regionstore::append(p,k,a));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));files.erase(d);files.erase(p);regionstore::invalidateCache();
+  assert(regionstore::compact(p));assert(regionstore::scan(p,k2,b)==1&&!memcmp(a,b,256));
+  assert(regionstore::mapRecordStatus(dirtyPath,k,true)==0);
+  assert(regionstore::mapRecordStatus(p,k,false)==1);
+  assert(regionstore::append(p,k,a));char d[64];regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);regionstore::invalidateCache();assert(regionstore::scan(p,k,b)==1);assert(regionstore::append(p,k,a));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));files.erase(d);files.erase(p);regionstore::invalidateCache();
   // Recovery after interruption between old snapshot rename and new snapshot rename.
   assert(regionstore::append(p,k,a));assert(regionstore::compact(p));
   char bak[64];regionstore::variant(bak,p,"_bak.r55");assert(platformRename(p,bak));regionstore::invalidateCache();

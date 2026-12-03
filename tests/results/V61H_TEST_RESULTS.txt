@@ -1,0 +1,31 @@
+V61h — Chunk-column LCD save-map resolution
+
+PASS: save_map_test.cpp (C++11)
+- 8x8 pixel cells for individual horizontal chunk columns at 1 voxel/pixel
+- Adjacent chunk-column separation
+- Negative region/chunk coordinate mapping
+- Coarse aggregation and Yellow > Red > Green > Black priority
+- Incremental changed-span detection
+
+PASS: native_test.cpp (C++11)
+- Dirty overlay record status versus compacted snapshot record status
+- Region append/reload and negative coordinates
+- Explicit air tombstones and partial residency
+- Nearest-first compaction
+- 40 compaction fault-injection cut points and torn-tail handling
+- Region cache behavior
+- Full-world save progress callbacks
+- Renderer regression and adaptive pool checks
+
+PASS: native_test.cpp with -DENGINE_SMALL_POOL
+
+PASS: codec_test.cpp (20,000 round trips and truncation checks)
+PASS: noise_test.cpp
+PASS: oled_menu_test.cpp
+PASS: oled_transport_test.cpp
+PASS: build-wasm.sh (WebAssembly rebuilt successfully)
+
+NOT RUN: JavaScript test suite. The supplied archive does not contain the helper modules
+(e.g. tests/javascript/lab.js) required by those scripts.
+
+PENDING: Arduino firmware compilation and physical ESP8266/ESP32 LCD validation.

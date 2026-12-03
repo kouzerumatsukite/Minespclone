@@ -74,16 +74,19 @@ static inline bool saveMapNextDiffRun(const uint8_t* previous, const uint8_t* cu
   return true;
 }
 
-static inline void saveMapPaintRegion(uint8_t* packed, const SaveMapLayout& m,
-                                      int32_t rx, int32_t rz, uint8_t status) {
+// Paint one horizontal 8x8-voxel chunk column. Vertical subchunk records
+// sharing this XZ coordinate are folded together by status priority.
+static inline void saveMapPaintChunkColumn(uint8_t* packed, const SaveMapLayout& m,
+                                           int32_t gx, int32_t gz, uint8_t status) {
+  const int32_t rx = gx >= 0 ? gx / 4 : -1 - (-(gx + 1)) / 4;
+  const int32_t rz = gz >= 0 ? gz / 4 : -1 - (-(gz + 1)) / 4;
   if (rx < m.min_rx || rx > m.max_rx || rz < m.min_rz || rz > m.max_rz) return;
-  const int64_t region_dx = int64_t(rx) - m.min_rx;
-  const int64_t region_dz = int64_t(rz) - m.min_rz;
-  const uint64_t dx = uint64_t(region_dx) * 32U;
-  const uint64_t dz = uint64_t(region_dz) * 32U;
-  const unsigned x0 = m.offset_x + (unsigned)(dx / m.scale);
-  const unsigned y0 = m.offset_z + (unsigned)(dz / m.scale);
-  const unsigned extent = m.scale < 32 ? 32U / m.scale : 1U;
+  const int64_t voxel_x = int64_t(gx) * 8 - int64_t(m.min_rx) * 32;
+  const int64_t voxel_z = int64_t(gz) * 8 - int64_t(m.min_rz) * 32;
+  if (voxel_x < 0 || voxel_z < 0) return;
+  const unsigned x0 = m.offset_x + (unsigned)(uint64_t(voxel_x) / m.scale);
+  const unsigned y0 = m.offset_z + (unsigned)(uint64_t(voxel_z) / m.scale);
+  const unsigned extent = m.scale < 8 ? 8U / m.scale : 1U;
   for (unsigned y = y0; y < y0 + extent && y < m.side; ++y)
     for (unsigned x = x0; x < x0 + extent && x < m.side; ++x)
       saveMapSet(packed, x, y, status);

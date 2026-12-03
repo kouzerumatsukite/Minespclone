@@ -2,7 +2,7 @@
 // Arduino display and filesystem platform adapter.
 // Set MINESPCLONE_SSD1306_MENU=1 to use the Adafruit SSD1306 backend for menus.
 #ifndef MINESPCLONE_SSD1306_MENU
-#define MINESPCLONE_SSD1306_MENU 1
+#define MINESPCLONE_SSD1306_MENU 0
 #endif
 #ifndef MINESPCLONE_SSD1306_MENU_ONLY
 #define MINESPCLONE_SSD1306_MENU_ONLY 0

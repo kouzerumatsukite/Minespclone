@@ -23,34 +23,59 @@ int main() {
   {
     SaveMapLayout m = saveMapLayout(-50, -50, 49, 49);
     assert(m.side <= SAVE_MAP_MAX);
-    assert(m.scale > 32); // more than one region can aggregate into a pixel
+    assert(m.scale > 32);
   }
   {
-    // Very large signed coordinate spans keep scaling without uint16/uint32 overflow.
     SaveMapLayout m = saveMapLayout(INT32_MIN, INT32_MIN, INT32_MAX, INT32_MAX);
     assert(m.side <= SAVE_MAP_MAX && m.scale > 65535U);
   }
   {
-    // At coarse scales, multiple neighboring regions collapse into one pixel;
-    // status priority must still preserve pending compaction.
+    // At native resolution, one 8x8 voxel chunk column paints an 8x8 pixel cell.
+    uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    SaveMapLayout m = saveMapLayout(0, 0, 0, 0);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
+    for (unsigned y = 0; y < 8; ++y)
+      for (unsigned x = 0; x < 8; ++x)
+        assert(saveMapGet(pixels, x, y) == SAVE_MAP_GREEN);
+    assert(saveMapGet(pixels, 8, 0) == SAVE_MAP_BLACK);
+    assert(saveMapGet(pixels, 0, 8) == SAVE_MAP_BLACK);
+    saveMapPaintChunkColumn(pixels, m, 1, 0, SAVE_MAP_RED);
+    for (unsigned y = 0; y < 8; ++y)
+      for (unsigned x = 8; x < 16; ++x)
+        assert(saveMapGet(pixels, x, y) == SAVE_MAP_RED);
+  }
+  {
+    // Negative chunk coordinates map to the correct local column in a negative region.
+    uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
+    SaveMapLayout m = saveMapLayout(-1, -1, 0, 0);
+    saveMapPaintChunkColumn(pixels, m, -1, -1, SAVE_MAP_RED);
+    const unsigned x0 = m.offset_x + 3U * 8U;
+    const unsigned y0 = m.offset_z + 3U * 8U;
+    assert(saveMapGet(pixels, x0, y0) == SAVE_MAP_RED);
+    assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_BLACK);
+  }
+  {
+    // At coarse scales, several chunk columns aggregate into one pixel;
+    // status priority preserves pending compaction.
     uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
     SaveMapLayout m = saveMapLayout(0, 0, 99, 0);
     assert(m.scale > 32 && m.side <= SAVE_MAP_MAX);
-    saveMapPaintRegion(pixels, m, 0, 0, SAVE_MAP_GREEN);
-    saveMapPaintRegion(pixels, m, 1, 0, SAVE_MAP_RED);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
+    saveMapPaintChunkColumn(pixels, m, 4, 0, SAVE_MAP_RED);
     assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_RED);
-    saveMapPaintRegion(pixels, m, 0, 0, SAVE_MAP_YELLOW);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_YELLOW);
     assert(saveMapGet(pixels, m.offset_x, m.offset_z) == SAVE_MAP_YELLOW);
   }
   {
+    // Status priority is Yellow > Red > Green > Black within one XZ column.
     uint8_t pixels[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4] = {};
     SaveMapLayout m = saveMapLayout(-1, -1, 1, 1);
-    saveMapPaintRegion(pixels, m, 0, 0, SAVE_MAP_GREEN);
-    saveMapPaintRegion(pixels, m, 0, 0, SAVE_MAP_RED);
-    saveMapPaintRegion(pixels, m, 0, 0, SAVE_MAP_YELLOW);
-    saveMapPaintRegion(pixels, m, 0, 0, SAVE_MAP_BLACK);
-    const unsigned x = m.offset_x + (32U / m.scale);
-    const unsigned y = m.offset_z + (32U / m.scale);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_GREEN);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_RED);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_YELLOW);
+    saveMapPaintChunkColumn(pixels, m, 0, 0, SAVE_MAP_BLACK);
+    const unsigned x = m.offset_x + 32U + 4U;
+    const unsigned y = m.offset_z + 32U + 4U;
     assert(saveMapGet(pixels, x, y) == SAVE_MAP_YELLOW);
   }
   {
@@ -67,7 +92,6 @@ int main() {
     assert(saveMapNextDiffRun(before, after, 8, 4, cursor, run));
     assert(run.x == 5 && run.length == 1 && run.status == SAVE_MAP_YELLOW);
     assert(!saveMapNextDiffRun(before, after, 8, 4, cursor, run));
-    // An unchanged row produces no display writes.
     cursor = 0;
     assert(!saveMapNextDiffRun(before, after, 8, 3, cursor, run));
   }

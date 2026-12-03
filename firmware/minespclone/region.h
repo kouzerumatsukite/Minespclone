@@ -98,6 +98,12 @@ static int scanImpl(const char* p,unsigned k,uint8_t* raw){char d[64];variant(d,
  if(e){char bak[64];variant(bak,p,"_bak.r55");if(!platformExists(p)&&!platformExists(bak)){e->baseState=1;return 0;}}
  s=baseLookup(p,k,r);if(s==1&&raw&&!decode(r,raw))return -1;return s;}
 static int scan(const char*p,unsigned k,uint8_t*raw){uint32_t t=platformMicros();int s=scanImpl(p,k,raw);uint32_t dt=platformMicros()-t;++cacheStats.lookups;cacheStats.lookupUs+=dt;if(dt>cacheStats.maxLookupUs)cacheStats.maxLookupUs=dt;return s;}
+// Map-only lookup: 1 means this record is in the dirty overlay, 0 means
+// absent from the selected file/snapshot, and -1 means a read/format error.
+static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
+ if(k>=64)return -1;Record r;
+ return dirtyFile?dirtyLookup(p,k,r):baseLookup(p,k,r);
+}
 static bool compact(const char* p,unsigned completed=0,unsigned total=0,void (*progress)(unsigned,unsigned,unsigned,unsigned)=nullptr);
 static bool append(const char* p,unsigned k,const uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
  CacheEntry* e=indexDirty(d);if(!e||!e->valid||!e->clean)return false;uint32_t pos=e->end;

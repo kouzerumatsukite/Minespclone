@@ -3,7 +3,7 @@
 #include "save_map.h"
 
 #ifndef MINESPCLONE_OLED_MENU_PREVIEW
-#define MINESPCLONE_OLED_MENU_PREVIEW 1
+#define MINESPCLONE_OLED_MENU_PREVIEW 0
 #endif
 
 static uint8_t save_ui_previous_map[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4];
