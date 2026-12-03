@@ -1,9 +1,71 @@
 #pragma once
 #include "device_oled_menu.h"
+#include "save_map.h"
 
 #ifndef MINESPCLONE_OLED_MENU_PREVIEW
 #define MINESPCLONE_OLED_MENU_PREVIEW 1
 #endif
+
+static void platformSaveUiProgress(const char* label, unsigned percent, unsigned mapSide) {
+  if (percent > 100) percent = 100;
+  if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
+  const int outerSide = int(mapSide) + 2;
+  const int totalH = outerSide + 28;
+  const int mapY = (SCREEN_H - totalH) / 2 + 12;
+  const int titleY = mapY - 12;
+  const int barX = (SCREEN_W - 100) / 2;
+  const int barY = mapY + outerSide + 4;
+  lcd.fillRect(0, titleY, SCREEN_W, 8, TFT_BLACK);
+  lcd.setTextSize(1);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  const int textW = int(strlen(label)) * 6;
+  lcd.setCursor((SCREEN_W - textW) / 2, titleY);
+  lcd.print(label);
+  lcd.fillRect(barX + 1, barY + 1, 98, 10, TFT_BLACK);
+  const unsigned fill = (98U * percent) / 100U;
+  if (fill) lcd.fillRect(barX + 1, barY + 1, fill, 10, rgb565(30, 220, 70));
+}
+
+static void platformSaveUiDraw(const char* label, unsigned percent,
+                               const uint8_t* packedMap, unsigned mapSide) {
+  if (percent > 100) percent = 100;
+  if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
+  const int outerSide = int(mapSide) + 2; // one-pixel white border around map data
+  const int totalH = outerSide + 28; // 8px title + 4px gaps + 12px bar + map
+  const int mapY = (SCREEN_H - totalH) / 2 + 12;
+  const int mapX = (SCREEN_W - outerSide) / 2;
+  const int titleY = mapY - 12;
+  const int barX = (SCREEN_W - 100) / 2;
+  const int barY = mapY + outerSide + 4;
+
+  lcd.fillScreen(TFT_BLACK);
+  lcd.fillRect(0, titleY, SCREEN_W, 8, TFT_BLACK);
+  lcd.setTextSize(1);
+  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
+  const int textW = int(strlen(label)) * 6;
+  lcd.setCursor((SCREEN_W - textW) / 2, titleY);
+  lcd.print(label);
+
+  lcd.fillRect(mapX, mapY, outerSide, outerSide, TFT_BLACK);
+  lcd.drawRect(mapX, mapY, outerSide, outerSide, TFT_WHITE);
+  static uint16_t row[ SAVE_MAP_MAX ];
+  lcd.startWrite();
+  for (unsigned y = 0; y < mapSide; ++y) {
+    for (unsigned x = 0; x < mapSide; ++x) {
+      const uint8_t status = packedMap ? saveMapGet(packedMap, x, y) : SAVE_MAP_BLACK;
+      row[x] = status == SAVE_MAP_YELLOW ? rgb565(255, 220, 0) :
+               status == SAVE_MAP_RED ? rgb565(255, 35, 35) :
+               status == SAVE_MAP_GREEN ? rgb565(30, 220, 70) : TFT_BLACK;
+    }
+    lcd.pushImage(mapX + 1, mapY + 1 + int(y), mapSide, 1, row);
+    yield();
+  }
+  lcd.endWrite();
+  lcd.drawRect(barX, barY, 100, 12, TFT_WHITE);
+  lcd.fillRect(barX + 1, barY + 1, 98, 10, TFT_BLACK);
+  const unsigned fill = (98U * percent) / 100U;
+  if (fill) lcd.fillRect(barX + 1, barY + 1, fill, 10, rgb565(30, 220, 70));
+}
 // Device menu, input and LCD rendering.
 // ============================================================================
 // 8. SPLASH SCREEN & INTERACTIVE ST7735 MENU SYSTEM
@@ -36,7 +98,7 @@ static void drawSplashScreen() {
 
   lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
   lcd.setCursor(16, 65);
-  lcd.print("Version v61b");
+  lcd.print("Version v61f");
 
   lcd.setTextColor(TFT_LIGHTGREY, rgb565(8, 12, 21));
   lcd.setCursor(14, 96);
@@ -266,8 +328,8 @@ static void renderOledMenuPreview() {
     items[2] = {"RENDER SETTINGS", nullptr};
     items[3] = {"WI-FI SETTINGS", nullptr};
     count = 4;
-    snprintf(info1, sizeof(info1), "FREE %uKB WS:%u", (unsigned)(ESP.getFreeHeap()/1024), (unsigned)ws_ctrl.client_count);
-    snprintf(info2, sizeof(info2), "AP %s", ws_ctrl.ap_ip_str);
+    snprintf(info1, sizeof(info1), "STA : %s", ws_ctrl.sta_ip_str);
+    snprintf(info2, sizeof(info2), "AP : %s", ws_ctrl.ap_ip_str);
   }
   else if (app_state == STATE_MENU_PLAY) {
     title = "PLAY GAME";

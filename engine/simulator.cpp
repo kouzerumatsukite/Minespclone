@@ -11,10 +11,15 @@ extern "C" {
 float sinf(float); float cosf(float); float tanf(float);
 uint32_t hostMicros();
 int hostOpen(const char*,int); int hostSize(int); int hostRead(int,int,void*,int); int hostWrite(int,int,const void*,int); int hostClose(int);
-int hostExists(const char*); int hostRename(const char*,const char*); int hostNextDirty(const char*,char*,int); void hostRemove(const char*);
+int hostExists(const char*); int hostRename(const char*,const char*); int hostNextDirty(const char*,char*,int); int hostRegionFileAt(const char*,int,char*,int); void hostRemove(const char*);
 void* memset(void* p,int v,size_t n){auto b=(unsigned char*)p;while(n--)*b++=v;return p;}
 void* memcpy(void* p,const void* q,size_t n){auto b=(unsigned char*)p;auto a=(const unsigned char*)q;while(n--)*b++=*a++;return p;}
 char* strncpy(char* p,const char* q,size_t n){auto b=p;while(n&&*q){*b++=*q++;--n;}while(n--)*b++=0;return p;}
+size_t strlen(const char* p){size_t n=0;while(p[n])++n;return n;}
+int strcmp(const char* a,const char* b){while(*a&&*a==*b){++a;++b;}return (unsigned char)*a-(unsigned char)*b;}
+char* strcpy(char* a,const char* b){char* p=a;while((*p++=*b++)){}return a;}
+char* strrchr(const char* s,int c){const char* found=nullptr;do{if(*s==c)found=s;}while(*s++);return (char*)found;}
+long strtol(const char* s,char** end,int base){bool neg=false;if(*s=='-'||*s=='+'){neg=*s=='-';++s;}long v=0;while(*s>='0'&&*s<='9'){v=v*base+(*s-'0');++s;}if(end)*end=(char*)s;return neg?-v:v;}
 }
 static float floorf(float x){return __builtin_floorf(x);}
 static float sqrtf(float x){return __builtin_sqrtf(x);}
@@ -40,6 +45,13 @@ static void platformRemoveDirectory(const char*p){hostRemove(p);}
 static bool platformRemove(const char*p){hostRemove(p);return !hostExists(p);}
 static bool platformRename(const char*a,const char*b){return hostRename(a,b);}
 static bool platformNextDirty(const char*d,char*p,size_t n){return hostNextDirty(d,p,n);}
+static inline void platformYield();
+using PlatformRegionVisitor = void (*)(const char*,void*);
+static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit,void* context){
+ char path[64];for(int i=0;hostRegionFileAt(dir,i,path,sizeof(path));++i)visit(path,context);
+}
+static void platformSaveUiDraw(const char*,unsigned,const uint8_t*,unsigned){}
+static void platformSaveUiProgress(const char*,unsigned,unsigned){}
 static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-used[1]);}
 static uint32_t platformMicros(){return hostMicros();}
 static void platformYield(){}

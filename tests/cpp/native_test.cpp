@@ -31,6 +31,20 @@ static void platformRemoveDirectory(const char* p){std::string prefix=std::strin
 static bool platformRemove(const char* p){return !failMutation()&&files.erase(p)!=0;}
 static bool platformRename(const char* a,const char* b){if(failMutation()||!files.count(a)||files.count(b))return false;files[b]=std::move(files[a]);files.erase(a);return true;}
 static bool platformNextDirty(const char* dir,char* out,size_t cap){for(auto& e:files){auto n=e.first; if(n.compare(0,strlen(dir)+1,std::string(dir)+"/")==0&&n.size()>=10&&n.substr(n.size()-10)=="_dirty.r55"){n.resize(n.size()-10);n+=".r55";if(n.size()>=cap)return false;strcpy(out,n.c_str());return true;}}return false;}
+using PlatformRegionVisitor = void (*)(const char*,void*);
+static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit,void* context){
+ const std::string prefix=std::string(dir)+"/";
+ for(const auto& e:files){if(e.first.compare(0,prefix.size(),prefix)!=0)continue;
+  const std::string base=e.first.substr(prefix.size());
+  if(base.compare(0,2,"r_")!=0)continue;
+  if(base.size()<4||!(base.substr(base.size()-4)==".r55"||
+     (base.size()>=10&&base.substr(base.size()-10)=="_dirty.r55")))continue;
+  visit(e.first.c_str(),context);
+ }
+}
+static unsigned saveUiCalls=0,saveUiLastBar=0,saveUiLastSide=0;
+static void platformSaveUiDraw(const char*,unsigned bar,const uint8_t*,unsigned side){++saveUiCalls;saveUiLastBar=bar;saveUiLastSide=side;}
+static void platformSaveUiProgress(const char*,unsigned bar,unsigned side){++saveUiCalls;saveUiLastBar=bar;saveUiLastSide=side;}
 static uint32_t testHeap=1000000;
 static uint32_t platformFreeHeap(){return testHeap;}
 static uint32_t platformMicros(){return (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
@@ -60,7 +74,7 @@ static void testRegions(){
   assert(regionstore::append(p,k,a));assert(regionstore::compact(p));
   char bak[64];regionstore::variant(bak,p,"_bak.r55");assert(platformRename(p,bak));regionstore::invalidateCache();
   assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));
-  assert(regionstore::append(p,k2,nullptr));assert(regionstore::compactWorld("/w0"));
+  assert(regionstore::append(p,k2,nullptr));assert(regionstore::compactWorld("/w0",0,0,nullptr));
   assert(!platformExists(bak)&&!platformExists(d));assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));
   assert(regionstore::scan(p,k2,b)==1);for(auto v:b)assert(v==0);
   files[d].push_back(0xff);regionstore::invalidateCache();assert(regionstore::scan(p,k,b)==1&&!memcmp(a,b,256));assert(regionstore::compact(p));files.clear();regionstore::invalidateCache();
@@ -73,6 +87,19 @@ static void testRegions(){
   assert(worldSetVoxel(0,8,0,BLOCK_STONE));regionstore::path(p,sizeof(p),cfg.world_slot,-1,-4);regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);regionstore::invalidateCache();
   failAt=0;mutation=0;assert(!unloadSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_STONE);assert(getRingColumn(0,0).dirty==2);assert(!shiftWorldRing(1,0));assert(stream_offset_x==-8);failAt=-1;files.clear();regionstore::invalidateCache();
   puts("Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed");
+}
+static void testNearestCompaction(){
+ files.clear();regionstore::invalidateCache();uint8_t raw[256];memset(raw,0x55,sizeof(raw));
+ char p[64],nearest[64];
+ regionstore::path(p,sizeof(p),0,12,0);assert(regionstore::append(p,0,raw)); // region (3,0)
+ regionstore::path(p,sizeof(p),0,4,0);assert(regionstore::append(p,0,raw));  // region (1,0)
+ regionstore::path(p,sizeof(p),0,0,8);assert(regionstore::append(p,0,raw));  // region (0,2)
+ assert(regionstore::nextDirtyNearest("/w0",0,0,nearest,sizeof(nearest)));
+ assert(!strcmp(nearest,"/w0/r_1_0.r55"));
+ assert(regionstore::compactWorld("/w0",0,0,nullptr));
+ assert(regionstore::dirtyRegionCount("/w0")==0);
+ files.clear();regionstore::invalidateCache();
+ puts("Nearest-first region compaction ordering passed");
 }
 static void testFaults(){
  const char* p="/w0/r_0_0.r55";char d[64];regionstore::variant(d,p,"_dirty.r55");
@@ -103,7 +130,12 @@ static void testCache(){
  files.clear();invalidateCache();printf("Region cache: %zu bytes, negative hits, 64-record reuse, append update, eviction and compaction passed\n",size_t(cacheBytes()));
 }
 int main(){
-  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testFaults();testCache();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
+  setDefaultConfig();initTexturesAndPalette();fs_ready=true;testRegions();testNearestCompaction();testFaults();testCache();setDefaultConfig();initNewWorld();assert(saved_world_exists);assert(continueSavedWorld());
+  saveUiCalls=saveUiLastBar=saveUiLastSide=0;
+  assert(worldSetVoxel((int)player.x,(int)player.y-1,(int)player.z,BLOCK_PLANKS));
+  assert(saveFullWorldStateToFlash());
+  assert(saveUiCalls>1 && saveUiLastBar==100 && saveUiLastSide<=SAVE_MAP_MAX);
+  puts("Full-world save progress callbacks and dirty-region compaction passed");
   cfg.world_h=32;cfg.cols_xz=5;cfg.base_ground=6;cfg.water_level=3;cfg.world_preset=0;
   stream_offset_x=8;stream_offset_z=-104;ring_origin_cx=ring_origin_cz=0;resetPoolAndGrid();
   player.x=fromBits(0x41bf1a7d);player.y=fromBits(0x41100000);player.z=fromBits(0x41b96b9f);player.yaw=fromBits(0xc1b2311c);player.pitch=fromBits(0x3cac0918);

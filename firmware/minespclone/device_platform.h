@@ -2,11 +2,12 @@
 // Arduino display and filesystem platform adapter.
 // Set MINESPCLONE_SSD1306_MENU=1 to use the Adafruit SSD1306 backend for menus.
 #ifndef MINESPCLONE_SSD1306_MENU
-#define MINESPCLONE_SSD1306_MENU 0
+#define MINESPCLONE_SSD1306_MENU 1
 #endif
 #ifndef MINESPCLONE_SSD1306_MENU_ONLY
-#define MINESPCLONE_SSD1306_MENU_ONLY 1
+#define MINESPCLONE_SSD1306_MENU_ONLY 0
 #endif
+
 /**
  * ============================================================================
  * ESP8266 VOXEL SANDBOX ENGINE (ST7735 128x128 + LovyanGFX + WebGL Server)
@@ -39,8 +40,8 @@
 #if defined(ESP8266)
 #define LCD_SCK 14
 #define LCD_MOSI 13
-#define LCD_CS 4
-#define LCD_DC 5
+#define LCD_CS 15
+#define LCD_DC 12
 #define LCD_RST 16
 #elif defined(ESP32)
 // Classic ESP32 DevKit example; other variants need their own pin mapping.
@@ -97,11 +98,14 @@ static inline bool platformBeginSsd1306Menu() {
   // Wire was configured above with board-specific pins, so prevent begin()
   // from reinitializing the bus with default pins.
   oled_ready = oled.begin(SSD1306_SWITCHCAPVCC,
-                          MINESPCLONE_SSD1306_I2C_ADDRESS, true, false);
+                          MINESPCLONE_SSD1306_I2C_ADDRESS);
   if (!oled_ready) {
     Serial.println(F("[OLED] SSD1306 framebuffer allocation failed"));
     return false;
   }
+  // Show initial display buffer contents on the screen --
+  // the library initializes this with an Adafruit splash screen.
+  Serial.println(F("[OLED] SSD1306 initialized"));
   oled.clearDisplay();
   oled.display();
   return true;
@@ -159,6 +163,12 @@ public:
 
 static LGFX_ESP8266_ST7735 lcd;
 
+// Defined by device_ui.h (included after the engine); storage calls this while
+// saving so the LCD remains informative during flash work.
+static void platformSaveUiDraw(const char* label, unsigned percent,
+                               const uint8_t* packedMap, unsigned mapSide);
+static void platformSaveUiProgress(const char* label, unsigned percent, unsigned mapSide);
+
 
 // Platform adapter: all rendering hot-path calls can inline on the ESP.
 #define ENGINE_IRAM IRAM_ATTR
@@ -193,6 +203,24 @@ static bool platformNextDirty(const char* dir,char* out,size_t cap){
  if(name.endsWith("_dirty.r55")){name.remove(name.length()-10);name+=".r55";if(name.length()>=cap)return false;strcpy(out,name.c_str());return true;}}
  return false;
 }
+static inline void platformYield();
+// Visit each candidate region file once. The storage layer validates exact
+// filename suffixes and coordinates.
+using PlatformRegionVisitor = void (*)(const char*,void*);
+static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit,void* context){
+ if(!visit)return;
+#if defined(ESP32)
+ File folder=LittleFS.open(dir);if(!folder)return;
+ for(File f=folder.openNextFile();f;f=folder.openNextFile()){String name=f.path();f.close();
+#else
+ Dir folder=LittleFS.openDir(dir);while(folder.next()){String name=String(dir)+"/"+folder.fileName();
+#endif
+  int slash=name.lastIndexOf('/');String base=slash>=0?name.substring(slash+1):name;
+  if(!base.startsWith("r_")||!(base.endsWith(".r55")||base.endsWith("_dirty.r55")))continue;
+  visit(name.c_str(),context);platformYield();
+ }
+}
+
 static inline uint32_t platformFreeHeap() { return ESP.getFreeHeap(); }
 static inline uint32_t platformMicros() { return micros(); }
 static inline void platformYield() { yield(); }

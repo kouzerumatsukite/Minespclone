@@ -15,6 +15,7 @@ static void appSetup() {
   refreshSavedWorldFlag();
 
 #if MINESPCLONE_SSD1306_MENU
+  Serial.println(F("[OLED] Initializing OLED..."));
   platformBeginSsd1306Menu();
   #if MINESPCLONE_SSD1306_MENU_ONLY
   if (oled_ready) oled_menu_canvas.bind(oled.getBuffer());

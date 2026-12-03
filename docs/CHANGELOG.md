@@ -4,6 +4,15 @@ All notable changes to Minespclone are documented below in reverse chronological
 
 ---
 
+## V61f (2026-12-03) — LCD world-save progress & spatial compaction map
+See [SAVE_PROGRESS_LCD.md](version_history/SAVE_PROGRESS_LCD.md)
+- Added a shutdown/save overlay to the 128x128 ST7735 LCD: full-width `Saving world... xxx%` strip, square region map (up to 96x96 map pixels), and a 100x12 compaction progress bar.
+- Map scale adapts by powers of two from 1 voxel/pixel upward without a fixed aggregation ceiling; the square map is centered on the affected-region bounding-box midpoint.
+- Region colors preserve `Yellow > Red > Green > Black`: pending overlay, dirty resident data, compacted snapshot, and unstored gaps. A 2-bit map buffer uses 2,304 bytes.
+- Resident dirty columns and region compaction are processed nearest the player's region first. The progress bar measures compacted dirty regions; the title percentage covers flush, compaction, and metadata save.
+- Added watchdog yields throughout append/index/compaction work and lightweight progress-only redraws between less frequent full map refreshes. R55 storage layout is unchanged.
+- Added native tests for map scaling, square centering, status priority, nearest-first compaction, and full-world save progress; rebuilt WASM and verified save/reload. Arduino hardware compilation and physical LCD/watchdog validation remain pending.
+
 ## V61e (2026-12-03) — Adafruit SSD1306 menu backend (software integration)
 See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added an optional 128x64 SSD1306 I2C backend using the maintained `Adafruit_SSD1306` and `Adafruit_GFX` libraries.

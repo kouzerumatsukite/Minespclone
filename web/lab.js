@@ -9,6 +9,7 @@ async function createLab(bytes, storage, prefix='minespclone:v59:') {
     hostRemove(p){const k=prefix+path(p);for(const x of keys())if(x===k||x.startsWith(k+'/'))storage.removeItem(x);},
     hostRename(a,b){const x=prefix+path(a),y=prefix+path(b),v=storage.getItem(x);if(v===null||storage.getItem(y)!==null)return 0;try{storage.setItem(y,v);storage.removeItem(x);return 1;}catch(e){return 0;}},
     hostNextDirty(d,p,n){const dir=prefix+path(d)+'/';const k=keys().find(k=>k.startsWith(dir)&&k.endsWith('_dirty.r55'));if(!k)return 0;const a=new TextEncoder().encode(k.slice(prefix.length,-10)+'.r55');if(a.length>=n)return 0;mem().set(a,p);mem()[p+a.length]=0;return 1;},
+    hostRegionFileAt(d,i,p,n){const dir=prefix+path(d)+'/';const a=keys().filter(k=>k.startsWith(dir)&&/\/r_-?\d+_-?\d+(?:_dirty)?\.r55$/.test(k)).sort();const k=a[i];if(!k)return 0;const b=new TextEncoder().encode(k.slice(prefix.length));if(b.length>=n)return 0;mem().set(b,p);mem()[p+b.length]=0;return 1;},
     hostOpen(p,w){const k=prefix+path(p),s=storage.getItem(k);if(!w&&s===null)return 0;const id=next++;handles.set(id,{k,w,data:w===1||s===null?new Uint8Array():Uint8Array.from(atob(s),c=>c.charCodeAt(0))});return id;},
     hostSize(id){return handles.get(id).data.length;},
     hostRead(id,pos,p,n){const d=handles.get(id).data.subarray(pos,pos+n);mem().set(d,p);return d.length;},

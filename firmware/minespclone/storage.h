@@ -1,6 +1,7 @@
 #pragma once
 // World persistence; included after engine state and voxel helpers.
 #include "region.h"
+#include "save_map.h"
 
 
 static void getMetaFilePath(char *out, size_t out_sz, uint8_t slot) {
@@ -26,23 +27,116 @@ static bool saveColumnIfDirty(int cx, int cz) {
     const uint8_t* raw=(col.nonempty_mask&(1U<<sy))?subchunk_pool[col.slot_idx[sy]].voxels:nullptr;
     if(!regionstore::append(path,regionstore::key(gx,sy,gz),raw)) {platformLog("Region save failed\n");return false;}
     col.dirty &= ~(1U<<sy);
+    platformYield();
   }
   return true;
 }
 
+static SaveMapLayout save_progress_layout = {};
+static uint8_t save_progress_map[(SAVE_MAP_MAX * SAVE_MAP_MAX) / 4];
+static unsigned save_progress_overall = 0;
+static unsigned save_progress_bar = 0;
+
+struct SaveBoundsContext {bool any;int32_t minX,minZ,maxX,maxZ;};
+static void saveBoundsVisitor(const char* p,void* context){
+  SaveBoundsContext& b=*(SaveBoundsContext*)context;int32_t x,z;bool dirty;
+  if(!regionstore::parseRegionPath(p,x,z,dirty)||!dirty)return;
+  if(!b.any){b.minX=b.maxX=x;b.minZ=b.maxZ=z;b.any=true;}
+  else {if(x<b.minX)b.minX=x;if(x>b.maxX)b.maxX=x;if(z<b.minZ)b.minZ=z;if(z>b.maxZ)b.maxZ=z;}
+}
+static void saveMapBuildVisitor(const char* p,void*){
+  int32_t x,z;bool dirty;if(!regionstore::parseRegionPath(p,x,z,dirty))return;
+  saveMapPaintRegion(save_progress_map,save_progress_layout,x,z,dirty?SAVE_MAP_YELLOW:SAVE_MAP_GREEN);
+}
+static void saveProgressRefresh(unsigned overall,unsigned bar,bool redrawMap=true){
+  if(overall>100)overall=100;
+  if(bar>100)bar=100;
+  save_progress_overall=overall;save_progress_bar=bar;
+  char label[32];snprintf(label,sizeof(label),"Saving world... %u",overall);
+  size_t labelLen=strlen(label);if(labelLen+1<sizeof(label)){label[labelLen]='%';label[labelLen+1]=0;}
+  if(!redrawMap){platformSaveUiProgress(label,bar,save_progress_layout.side);return;}
+  saveMapClear(save_progress_map);
+  char dir[16];snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  platformVisitRegionFiles(dir,saveMapBuildVisitor,nullptr);
+  // RAM-resident edits are red; pending overlays have higher pixel priority.
+  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+    const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
+    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+    saveMapPaintRegion(save_progress_map,save_progress_layout,regionstore::regionCoord(gx),regionstore::regionCoord(gz),SAVE_MAP_RED);
+  }
+  platformSaveUiDraw(label,bar,save_progress_map,save_progress_layout.side);
+}
+static void saveCompactionProgress(unsigned done,unsigned total,unsigned current,unsigned currentTotal){
+  const unsigned bar=total?(unsigned)((uint64_t(done)*100U)/total):100U;
+  const uint64_t fraction= currentTotal ? (uint64_t(current)*1000U)/currentTotal : 0U;
+  const uint64_t units=uint64_t(done)*1000U+fraction;
+  const unsigned overall=50U+(total?(unsigned)((units*49U)/(uint64_t(total)*1000U)):49U);
+  const bool regionDone=currentTotal==0;
+  saveProgressRefresh(overall,bar,regionDone&&((done%3U)==0U||done==total));
+  platformYield();
+}
+
 static bool saveFullWorldStateToFlash() {
   if (!fs_ready) return false;
-  for (int cz = 0; cz < active_cols_xz; cz++) {
-    for (int cx = 0; cx < active_cols_xz; cx++) {
-      if(!saveColumnIfDirty(cx, cz)) return false;
+
+  // Determine the complete affected-region bounds before changing any files.
+  SaveBoundsContext bounds={false,0,0,0,0};
+  char dir_path[16];snprintf(dir_path,sizeof(dir_path),"/w%u",cfg.world_slot);
+  platformVisitRegionFiles(dir_path,saveBoundsVisitor,&bounds);
+  unsigned dirtyColumns=0;
+  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+    const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;++dirtyColumns;
+    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+    const int32_t rx=regionstore::regionCoord(gx),rz=regionstore::regionCoord(gz);
+    if(!bounds.any){bounds.minX=bounds.maxX=rx;bounds.minZ=bounds.maxZ=rz;bounds.any=true;}
+    else {if(rx<bounds.minX)bounds.minX=rx;if(rx>bounds.maxX)bounds.maxX=rx;if(rz<bounds.minZ)bounds.minZ=rz;if(rz>bounds.maxZ)bounds.maxZ=rz;}
+  }
+  if(!bounds.any){
+    const int32_t gx=(stream_offset_x>>3)+(int32_t)(player.x/8.0f);
+    const int32_t gz=(stream_offset_z>>3)+(int32_t)(player.z/8.0f);
+    bounds.minX=bounds.maxX=regionstore::regionCoord(gx);
+    bounds.minZ=bounds.maxZ=regionstore::regionCoord(gz);bounds.any=true;
+  }
+  save_progress_layout=saveMapLayout(bounds.minX,bounds.minZ,bounds.maxX,bounds.maxZ);
+  saveProgressRefresh(0,0);
+
+  // Flush resident dirty columns nearest the player first. This turns red
+  // regions yellow progressively instead of making the display appear idle.
+  bool visited[MAX_COLS_XZ][MAX_COLS_XZ]={};
+  const float playerCx=player.x/8.0f,playerCz=player.z/8.0f;
+  for(unsigned n=0;n<dirtyColumns;++n){
+    int bestX=-1,bestZ=-1;float bestDist=1.0e30f;
+    for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+      if(visited[cz][cx]||!getRingColumn(cx,cz).dirty)continue;
+      const float dx=cx-playerCx,dz=cz-playerCz,d=dx*dx+dz*dz;
+      if(bestX<0||d<bestDist){bestX=cx;bestZ=cz;bestDist=d;}
     }
+    if(bestX<0)break;
+    visited[bestZ][bestX]=true;
+    if(!saveColumnIfDirty(bestX,bestZ)){
+      saveProgressRefresh(save_progress_overall,save_progress_bar);
+      platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_bar,save_progress_map,save_progress_layout.side);
+      return false;
+    }
+    const unsigned done=n+1;
+    saveProgressRefresh(dirtyColumns?(unsigned)((uint64_t(done)*50U)/dirtyColumns):50U,0,
+                        (done%3U)==0U||done==dirtyColumns);
+    platformYield();
   }
 
-  char dir_path[16];
-  snprintf(dir_path, sizeof(dir_path), "/w%u", cfg.world_slot);
   if (!platformExists(dir_path)) platformMkdir(dir_path);
+  if(!dirtyColumns)saveProgressRefresh(50,0);
+  const int32_t playerChunkX=(stream_offset_x>>3)+(int32_t)(player.x/8.0f);
+  const int32_t playerChunkZ=(stream_offset_z>>3)+(int32_t)(player.z/8.0f);
+  const int32_t playerRegionX=regionstore::regionCoord(playerChunkX);
+  const int32_t playerRegionZ=regionstore::regionCoord(playerChunkZ);
+  const uint32_t dirtyRegions=regionstore::dirtyRegionCount(dir_path);
+  if(!dirtyRegions)saveProgressRefresh(99,100);
+  if(!regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress)){
+    platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_bar,save_progress_map,save_progress_layout.side);
+    return false;
+  }
 
-  if(!regionstore::compactWorld(dir_path)) return false;
   SavedWorldMeta meta={};
   meta.magic           = WORLD_MAGIC;
   meta.terrain_preset = cfg.world_preset;
@@ -64,10 +158,15 @@ static bool saveFullWorldStateToFlash() {
   PlatformFile f = platformOpen(path, "w");
   if (f) {
     bool ok=f.write((const uint8_t *)&meta, sizeof(meta))==sizeof(meta);
-    if(!platformFinishWrite(f)||!ok)return false;
+    if(!platformFinishWrite(f)||!ok){
+      platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_bar,save_progress_map,save_progress_layout.side);
+      return false;
+    }
     saved_world_exists = true;
+    saveProgressRefresh(100,100);
     return true;
   }
+  platformSaveUiDraw("SAVE FAILED - RETRY",save_progress_bar,save_progress_map,save_progress_layout.side);
   return false;
 }
 

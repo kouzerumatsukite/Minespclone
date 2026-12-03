@@ -1,0 +1,69 @@
+#pragma once
+#include <stdint.h>
+#include <stddef.h>
+
+// Shutdown map: 2-bit status per pixel keeps the 96x96 buffer to 2304 bytes.
+static constexpr unsigned SAVE_MAP_MAX = 96;
+static constexpr uint8_t SAVE_MAP_BLACK = 0;
+static constexpr uint8_t SAVE_MAP_GREEN = 1;
+static constexpr uint8_t SAVE_MAP_RED = 2;
+static constexpr uint8_t SAVE_MAP_YELLOW = 3;
+
+struct SaveMapLayout {
+  int32_t min_rx, min_rz, max_rx, max_rz;
+  uint32_t scale;
+  uint8_t side, used_w, used_h, offset_x, offset_z;
+};
+
+static inline uint64_t saveMapCeilDiv(uint64_t a, uint64_t b) {
+  return (a + b - 1U) / b;
+}
+
+static inline SaveMapLayout saveMapLayout(int32_t min_rx, int32_t min_rz,
+                                          int32_t max_rx, int32_t max_rz) {
+  const uint64_t regions_w = uint64_t(int64_t(max_rx) - min_rx + 1);
+  const uint64_t regions_h = uint64_t(int64_t(max_rz) - min_rz + 1);
+  const uint64_t vox_w = regions_w * 32U, vox_h = regions_h * 32U;
+  uint64_t scale = 1;
+  while (saveMapCeilDiv(vox_w > vox_h ? vox_w : vox_h, scale) > SAVE_MAP_MAX)
+    scale <<= 1;
+  const unsigned used_w = (unsigned)saveMapCeilDiv(vox_w, scale);
+  const unsigned used_h = (unsigned)saveMapCeilDiv(vox_h, scale);
+  const unsigned side = used_w > used_h ? used_w : used_h;
+  SaveMapLayout out = {min_rx, min_rz, max_rx, max_rz, (uint32_t)scale, (uint8_t)side,
+    (uint8_t)used_w, (uint8_t)used_h,
+    (uint8_t)((side - used_w) / 2U), (uint8_t)((side - used_h) / 2U)};
+  return out;
+}
+
+static inline void saveMapClear(uint8_t* packed) {
+  for (unsigned i = 0; i < (SAVE_MAP_MAX * SAVE_MAP_MAX) / 4; ++i) packed[i] = 0;
+}
+
+static inline uint8_t saveMapGet(const uint8_t* packed, unsigned x, unsigned y) {
+  const unsigned i = y * SAVE_MAP_MAX + x;
+  return (packed[i >> 2] >> ((i & 3U) * 2U)) & 3U;
+}
+
+static inline void saveMapSet(uint8_t* packed, unsigned x, unsigned y, uint8_t status) {
+  const unsigned i = y * SAVE_MAP_MAX + x;
+  const unsigned shift = (i & 3U) * 2U;
+  uint8_t& cell = packed[i >> 2];
+  const uint8_t old = (cell >> shift) & 3U;
+  if (status > old) cell = uint8_t((cell & ~(3U << shift)) | ((status & 3U) << shift));
+}
+
+static inline void saveMapPaintRegion(uint8_t* packed, const SaveMapLayout& m,
+                                      int32_t rx, int32_t rz, uint8_t status) {
+  if (rx < m.min_rx || rx > m.max_rx || rz < m.min_rz || rz > m.max_rz) return;
+  const int64_t region_dx = int64_t(rx) - m.min_rx;
+  const int64_t region_dz = int64_t(rz) - m.min_rz;
+  const uint64_t dx = uint64_t(region_dx) * 32U;
+  const uint64_t dz = uint64_t(region_dz) * 32U;
+  const unsigned x0 = m.offset_x + (unsigned)(dx / m.scale);
+  const unsigned y0 = m.offset_z + (unsigned)(dz / m.scale);
+  const unsigned extent = m.scale < 32 ? 32U / m.scale : 1U;
+  for (unsigned y = y0; y < y0 + extent && y < m.side; ++y)
+    for (unsigned x = x0; x < x0 + extent && x < m.side; ++x)
+      saveMapSet(packed, x, y, status);
+}
