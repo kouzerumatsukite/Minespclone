@@ -136,10 +136,34 @@ public:
     font_resetClip();
     return x;
   }
+  int drawTextBig(int x, int y, const char* text, bool on = true, int maxChars = 21) {
+    if (!text || maxChars <= 0) return x;
+    font_load(&font_kouzuNx8, 1);
+    font_setClip(0, OLED_MENU_W);
+    oledMenuFontCanvas = this;
+    oledMenuFontOn = on;
+    font_drawfunc(oledMenuFontPixel);
+    for (int i = 0; text[i] && i < maxChars; ++i)
+      x += font_draw(text[i], (float)x, (float)y, 0xFFFF, 255);
+    font_resetClip();
+    return x;
+  }
 
   int drawTextClipped(int x, int y, const char* text, bool on, int maxWidth) {
     if (!text || maxWidth <= 0) return x;
     font_load(&font_kouzuNx7, 1);
+    font_setClip(x, x + maxWidth);
+    oledMenuFontCanvas = this;
+    oledMenuFontOn = on;
+    font_drawfunc(oledMenuFontPixel);
+    const int width = font_text(text, (float)x, (float)y, 0xFFFF, 255);
+    font_resetClip();
+    return x + width;
+  }
+
+  int drawTextClippedSmall(int x, int y, const char* text, bool on, int maxWidth) {
+    if (!text || maxWidth <= 0) return x;
+    font_load(&font_kouzuNx6, 1);
     font_setClip(x, x + maxWidth);
     oledMenuFontCanvas = this;
     oledMenuFontOn = on;
@@ -189,7 +213,7 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
   if (itemCount && cursor >= itemCount) cursor = itemCount - 1;
   // The yellow title panel is exactly 16 pixels high. Its separator is
   // deliberately fixed at y=15 to match the physical two-colour OLED.
-  canvas.drawTextClipped(2, 4, title, true, 94);
+  canvas.drawTextBig(4, 4, title, true);
   if (pageText && pageText[0]) {
     const int pageWidth = OledMenuCanvas::textWidth(pageText, 8);
     canvas.drawText(OLED_MENU_W - pageWidth - 2, 4, pageText, true, 8);
@@ -197,17 +221,17 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
   canvas.hline(0, 15, OLED_MENU_W, true);
 
   int top = 0;
-  if (itemCount > 2) {
+  if (itemCount > 3) {
     top = cursor - (scrollDirection >= 0 ? 1 : 0);
     if (top < 0) top = 0;
-    if (top > itemCount - 2) top = itemCount - 2;
+    if (top > itemCount - 3) top = itemCount - 3;
   }
-  for (int row = 0; row < 2; ++row) {
+  for (int row = 0; row < 3; ++row) {
     const int index = top + row;
     if (index >= itemCount) continue;
-    const int y = row == 0 ? 18 : 28;
+    const int y = 18 + row*10;
     const bool selected = index == cursor;
-    if (selected) canvas.fillRect(0, y - 1, OLED_MENU_W, 9, true);
+    if (selected) canvas.fillRect(0, y - 1, OLED_MENU_W, 10, true);
     const bool textOn = !selected;
     canvas.drawText(2, y, selected ? ">" : " ", textOn, 1);
     const char* label = items[index].label ? items[index].label : "";
@@ -221,13 +245,13 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
 
   if (showDescription) {
     // Description occupies the lower area inside submenus. No HUD is drawn.
-    canvas.hline(0, 39, OLED_MENU_W, true);
-    canvas.drawTextClipped(2, 43, description1 ? description1 : "", true, OLED_MENU_W - 4);
-    canvas.drawTextClipped(2, 51, description2 ? description2 : "", true, OLED_MENU_W - 4);
+    //canvas.hline(0, 39, OLED_MENU_W, true);
+    canvas.drawTextClippedSmall(2, 48, description1 ? description1 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextClippedSmall(2, 56, description2 ? description2 : "", true, OLED_MENU_W - 4);
   } else if (showHud) {
     // Main-menu HUD is pinned to the bottom edge; intentionally no divider.
-    canvas.drawTextClipped(2, 48, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
-    canvas.drawTextClipped(2, 56, hud2 ? hud2 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextClippedSmall(2, 48, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextClippedSmall(2, 56, hud2 ? hud2 : "", true, OLED_MENU_W - 4);
   }
   return top;
 }

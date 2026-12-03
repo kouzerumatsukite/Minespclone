@@ -31,9 +31,10 @@ static void menuFontPixelTft(int x, int y, int color, int alpha) {
                                        menu_font_tft_background, a));
 }
 
-static void menuFontBeginTft(uint16_t background, int clipLeft = 0, int clipRight = SCREEN_W) {
+static void menuFontBeginTft(uint16_t background, int clipLeft = 0, int clipRight = SCREEN_W,
+                             const struct font_1b8p* font = &font_kouzuNx7) {
   menu_font_tft_background = background;
-  font_load(&font_kouzuNx7, 1);
+  font_load(font ? font : &font_kouzuNx7, 1);
   font_setClip(clipLeft, clipRight);
   font_drawfunc(menuFontPixelTft);
   lcd.startWrite();
@@ -55,8 +56,9 @@ static int menuFontCharTftRaw(char ch, int x, int y, uint16_t foreground) {
 
 static int menuFontDrawTft(const char* text, int x, int y, uint16_t foreground,
                            uint16_t background, int clipLeft = 0,
-                           int clipRight = SCREEN_W) {
-  menuFontBeginTft(background, clipLeft, clipRight);
+                           int clipRight = SCREEN_W,
+                           const struct font_1b8p* font = &font_kouzuNx7) {
+  menuFontBeginTft(background, clipLeft, clipRight, font);
   const int width = menuFontTextTftRaw(text, x, y, foreground);
   menuFontEndTft();
   return width;

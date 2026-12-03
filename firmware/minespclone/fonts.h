@@ -10,7 +10,9 @@ struct font_2b32p { const uint64_t *data; const uint16_t *pos; };
 // Firmware can opt into a small asset set without changing the renderer API.
 // The complete font collection remains the default for general-purpose users.
 #if defined(MINESPCLONE_FONT_ASSETS_MINIMAL)
+#include "fonts/font_kouzuNx6.h"
 #include "fonts/font_kouzuNx7.h"
+#include "fonts/font_kouzuNx8.h"
 #else
 #include "fonts/font_segoeui8p.h"
 #include "fonts/font_kouzu3x5.h"

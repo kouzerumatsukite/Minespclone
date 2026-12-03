@@ -5,7 +5,7 @@
 #include "device_font.h"
 #include <stdarg.h>
 
-#define MINESPCLONE_OLED_MENU_PREVIEW 1
+#define MINESPCLONE_OLED_MENU_PREVIEW 0
 
 
 static unsigned save_ui_active_map_side = 0;
@@ -526,7 +526,11 @@ static void renderMenuScreenTft() {
   lcd.fillRect(0, 0, SCREEN_W, 16, rgb565(20, 35, 60));
   lcd.drawFastHLine(0, 16, SCREEN_W, TFT_CYAN);
   const uint16_t headerBg = rgb565(20, 35, 60);
-  menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30);
+  // Use the larger Nx8 font for the title; page text and all other TFT
+  // menu elements retain the default Nx7 font. Nx8 title widths fit the
+  // 94-pixel title lane beside the page indicator.
+  menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30,
+                  &font_kouzuNx8);
   char pageText[12];
   if (menu_show_log) snprintf(pageText, sizeof(pageText), "LOG-%u", menu_history_scroll);
   else snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
