@@ -1,3 +1,12 @@
+## V61s (2026-12-04) — OLED title band and footer placement
+See [V61S_OLED_TITLE_BAND_FOOTER.md](version_history/V61S_OLED_TITLE_BAND_FOOTER.md)
+- Reserve rows 0–15 for the yellow title band and draw its only separator at y=15.
+- Keep the two-row menu selection below the title band.
+- On the main menu, pin the two-line HUD to the bottom edge without a separator.
+- Inside submenus, show the two-line selected-item description and hide the HUD.
+- Update framebuffer and transport regression tests for the exact pixel positions.
+- OLED menu, OLED transport, and menu console native tests pass. ESP target build and physical OLED validation remain pending.
+
 ## V61r (2026-12-04) — Contextual OLED footer
 See [V61R_CONTEXTUAL_OLED_FOOTER.md](version_history/V61R_CONTEXTUAL_OLED_FOOTER.md)
 

@@ -141,8 +141,9 @@ static void oledMenuFontPixel(int x, int y, int, int alpha) {
     oledMenuFontCanvas->setPixel(x, y, oledMenuFontOn);
 }
 
-// Compact 128x64 layout: shared page title, two menu rows, two description
-// rows, and the same two-line network HUD used by the LCD.
+// Compact 128x64 layout: 16-row yellow title band, two menu rows,
+// then either the main-menu HUD or the selected item's two-line description.
+
 static inline int renderOledMenu(OledMenuCanvas& canvas,
                                  const char* title, const char* pageText,
                                  const OledMenuItem* items, int itemCount,
@@ -158,12 +159,15 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
   if (itemCount > 8) itemCount = 8;
   if (cursor < 0) cursor = 0;
   if (itemCount && cursor >= itemCount) cursor = itemCount - 1;
-  canvas.drawTextClipped(2, 1, title, true, 94);
+  // The yellow title panel is exactly 16 pixels high. Its separator is
+  // deliberately fixed at y=15 to match the physical two-colour OLED.
+  canvas.drawTextClipped(2, 4, title, true, 94);
   if (pageText && pageText[0]) {
     const int pageWidth = OledMenuCanvas::textWidth(pageText, 8);
-    canvas.drawText(OLED_MENU_W - pageWidth - 2, 1, pageText, true, 8);
+    canvas.drawText(OLED_MENU_W - pageWidth - 2, 4, pageText, true, 8);
   }
-  canvas.hline(0, 9, OLED_MENU_W, true);
+  canvas.hline(0, 15, OLED_MENU_W, true);
+
   int top = 0;
   if (itemCount > 2) {
     top = cursor - (scrollDirection >= 0 ? 1 : 0);
@@ -173,7 +177,7 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
   for (int row = 0; row < 2; ++row) {
     const int index = top + row;
     if (index >= itemCount) continue;
-    const int y = row == 0 ? 12 : 22;
+    const int y = row == 0 ? 18 : 28;
     const bool selected = index == cursor;
     if (selected) canvas.fillRect(0, y - 1, OLED_MENU_W, 9, true);
     const bool textOn = !selected;
@@ -186,16 +190,16 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
     canvas.drawTextClipped(9, y, label, textOn, labelWidth);
     if (value && value[0]) canvas.drawTextClipped(valueX, y, value, textOn, OLED_MENU_W - 2 - valueX);
   }
-  canvas.hline(0, 32, OLED_MENU_W, true);
+
   if (showDescription) {
-    canvas.drawTextClipped(2, 35, description1 ? description1 : "", true, OLED_MENU_W - 4);
-    canvas.drawTextClipped(2, 43, description2 ? description2 : "", true, OLED_MENU_W - 4);
+    // Description occupies the lower area inside submenus. No HUD is drawn.
+    canvas.hline(0, 39, OLED_MENU_W, true);
+    canvas.drawTextClipped(2, 43, description1 ? description1 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextClipped(2, 51, description2 ? description2 : "", true, OLED_MENU_W - 4);
+  } else if (showHud) {
+    // Main-menu HUD is pinned to the bottom edge; intentionally no divider.
+    canvas.drawTextClipped(2, 48, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextClipped(2, 56, hud2 ? hud2 : "", true, OLED_MENU_W - 4);
   }
-  if (showHud) {
-    // Two 7px glyph rows on an 8px baseline rhythm; both stay inside 64px.
-    canvas.drawTextClipped(2, 36, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
-    canvas.drawTextClipped(2, 44, hud2 ? hud2 : "", true, OLED_MENU_W - 4);
-  }
-  canvas.hline(0, 51, OLED_MENU_W, true);
   return top;
 }

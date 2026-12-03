@@ -21,7 +21,7 @@ int main() {
 
   assert(canvas.pixels == panelFramebuffer);
   assert(memcmp(panelFramebuffer, canvas.pixels, OLED_MENU_FB_SIZE) == 0);
-  assert((panelFramebuffer[1 * OLED_MENU_W] & 0x02U) != 0); // Header separator at row 9.
+  assert((panelFramebuffer[1 * OLED_MENU_W] & 0x80U) != 0); // Yellow title-panel separator at row 15.
   bool titlePixels = false;
   for (unsigned i = 0; i < OLED_MENU_W; ++i) titlePixels |= panelFramebuffer[i] != 0;
   assert(titlePixels); // Variable-width title glyphs are written into page 0.
