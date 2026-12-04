@@ -3,17 +3,16 @@
 #include "region.h"
 #include "save_map.h"
 
-// V62e experiment: suppress only compaction-progress TFT transactions by
-// default, while retaining the progress callback's mapFileStatuses() reads.
-// This isolates LCD/SPI activity from the extra LittleFS scan activity.
+// V62f experiment: suppress compaction-progress TFT transactions and skip
+// the progress callback's optional mapFileStatuses() LittleFS reads by default.
 // Set QUIET_COMPACTION_LCD to 0 for the normal display. Set
-// SKIP_COMPACTION_MAP_SCAN to 1 for a second-stage test that also removes the
-// progress-only LittleFS scans.
+// SKIP_COMPACTION_MAP_SCAN to 0 to restore progress-map reads; those reads are
+// tagged with their own storage diagnostic context.
 #ifndef MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
 #define MINESPCLONE_DIAG_QUIET_COMPACTION_LCD 1
 #endif
 #ifndef MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN
-#define MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN 0
+#define MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN 1
 #endif
 
 static void getMetaFilePath(char *out, size_t out_sz, uint8_t slot) {
@@ -152,10 +151,13 @@ static void saveCompactionProgress(unsigned done,unsigned total,unsigned current
   regionstore::path(base,sizeof(base),cfg.world_slot,rx*4,rz*4);
   regionstore::variant(dirty,base,"_dirty.r55");
 #if !MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN
+  // The progress map is optional diagnostic/UI work, not part of the
+  // compaction transaction. Label its filesystem activity separately and
+  // restore the caller's phase afterwards (scan, write, or verify).
+  const uint32_t previousStorageContext=MinespcloneDiag::getStorageContext();
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP);
   if(currentTotal){
 #if MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
-    // Keep the same map-status LittleFS reads, but discard the pixels instead
-    // of sending TFT SPI transactions. This is the primary V62e A/B test.
     int8_t states[64];regionstore::mapFileStatuses(dirty,true,states);
 #else
     saveMapPaintRegionRecords(dirty,true,rx,rz,SAVE_MAP_YELLOW);
@@ -167,6 +169,7 @@ static void saveCompactionProgress(unsigned done,unsigned total,unsigned current
     saveMapPaintRegionRecords(base,false,rx,rz,SAVE_MAP_GREEN);
 #endif
   }
+  MinespcloneDiag::setStorageContext(previousStorageContext);
 #endif
 #if !MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
   char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);

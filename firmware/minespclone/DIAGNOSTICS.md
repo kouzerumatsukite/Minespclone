@@ -167,3 +167,15 @@ Keep the V62d RTC crash and storage-operation records so the failing operation
 can still be compared. The sketch archive does not include the installed
 ESP8266 Arduino core, so no instrumentation was added inside `flash_hal_read()`
 or `ESP.flashRead()`.
+
+
+## V62f — compaction progress-map isolation
+
+`MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN` now defaults to `1`. This skips
+the progress callback's optional `mapFileStatuses()` reads while preserving
+cancellation polling, progress accounting, and yielding.
+
+If the scan is re-enabled (`0`), its storage operations use the separate
+`REGION_COMPACT_PROGRESS_MAP` context. The previous compaction context is
+restored after the callback's map work, including when callbacks occur during
+compaction write or verification.

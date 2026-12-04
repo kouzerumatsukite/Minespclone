@@ -129,7 +129,8 @@ enum StorageContext : uint32_t {
   STORAGE_CTX_REGION_COMPACT_FINISH = 12,
   STORAGE_CTX_REGION_COMPACT_VERIFY = 13,
   STORAGE_CTX_REGION_COMPACT_COMMIT = 14,
-  STORAGE_CTX_SAVE_DISCOVERY = 15
+  STORAGE_CTX_SAVE_DISCOVERY = 15,
+  STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP = 16
 };
 
 struct Breadcrumb {
@@ -318,6 +319,7 @@ static const char* storageContextName(uint32_t context) {
     case STORAGE_CTX_REGION_COMPACT_VERIFY: return "REGION_COMPACT_VERIFY";
     case STORAGE_CTX_REGION_COMPACT_COMMIT: return "REGION_COMPACT_COMMIT";
     case STORAGE_CTX_SAVE_DISCOVERY: return "SAVE_DISCOVERY";
+    case STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP: return "REGION_COMPACT_PROGRESS_MAP";
     default: return "NONE";
   }
 }
@@ -330,6 +332,7 @@ static uint32_t storagePathHash(const char* path) {
 }
 
 static void setStorageContext(uint32_t context) { storage_context = context; }
+static uint32_t getStorageContext() { return storage_context; }
 
 static void writeStorageOperationRecord() {
   active_storage_record.checksum = checksumWords(
@@ -723,12 +726,14 @@ enum StorageContext : uint32_t {
   STORAGE_CTX_REGION_APPEND_WRITE = 8, STORAGE_CTX_REGION_APPEND_FINISH = 9,
   STORAGE_CTX_REGION_COMPACT_SCAN = 10, STORAGE_CTX_REGION_COMPACT_WRITE = 11,
   STORAGE_CTX_REGION_COMPACT_FINISH = 12, STORAGE_CTX_REGION_COMPACT_VERIFY = 13,
-  STORAGE_CTX_REGION_COMPACT_COMMIT = 14, STORAGE_CTX_SAVE_DISCOVERY = 15
+  STORAGE_CTX_REGION_COMPACT_COMMIT = 14, STORAGE_CTX_SAVE_DISCOVERY = 15,
+  STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP = 16
 };
 static constexpr uint32_t STORAGE_RESULT_UNKNOWN = 0xFFFFFFFFUL;
 static constexpr uint32_t STORAGE_RESULT_ERROR = 0xFFFFFFFEUL;
 static inline void beginBoot() {}
 static inline void setStorageContext(uint32_t) {}
+static inline uint32_t getStorageContext() { return STORAGE_CTX_NONE; }
 static inline uint32_t beginStorageOperation(uint32_t, uint32_t, const char*, const char* = nullptr) { return 0; }
 static inline void endStorageOperation(uint32_t, uint32_t) {}
 static inline void setStage(uint32_t) {}
