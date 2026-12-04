@@ -347,8 +347,15 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   // after this durable checkpoint has completed.
   platformSavePollCancel(false);
 
-  // Phase 3: compaction is optional. M requests a stop, but only after the
-  // currently active region has completed its own crash-safe transaction.
+  // Ordinary saves only append durable records and commit metadata. Snapshot
+  // compaction is maintenance reserved for the quit path, after the voxel pool
+  // has been released and the heap is available for its temporary workspace.
+  if(!release_world_memory_after_flush){
+    saveProgressRefresh(100,false);
+    return true;
+  }
+  // Phase 3: compact only while quitting, and only after the active region's
+  // crash-safe append transaction and the metadata checkpoint are complete.
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
   uint32_t dirtyRegions=0;
   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_DIRTY_COUNT,

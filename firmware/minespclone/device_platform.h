@@ -245,6 +245,19 @@ static inline size_t platformFileSize(PlatformFile& f,const char* path=nullptr) 
   MinespcloneDiag::endStorageOperation(token,(uint32_t)result);
   return result;
 }
+static inline bool platformFileTruncate(PlatformFile& f,uint32_t size,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_TRUNCATE,size,path);
+#if defined(ESP8266)
+  // ESP8266 Core 3.1.2 exposes File::truncate(); the ESP32 Arduino File API
+  // does not, so that target fails closed rather than guessing at a backend.
+  const bool result=f.truncate(size);
+#else
+  (void)f;(void)size;
+  const bool result=false;
+#endif
+  MinespcloneDiag::endStorageOperation(token,result?1U:MinespcloneDiag::STORAGE_RESULT_ERROR);
+  return result;
+}
 static inline bool platformFileSeek(PlatformFile& f,uint32_t offset,SeekMode mode,const char* path=nullptr) {
   const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_SEEK,offset,path);
   const bool result=f.seek(offset,mode);

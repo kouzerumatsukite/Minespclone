@@ -74,8 +74,10 @@ struct RegionScratchLock {
  ~RegionScratchLock(){if(acquired)*flag=false;}
 };
 
-// Compaction keeps these work buffers alive across scan, write, verify, and
-// commit. Static storage moves 984 bytes off the constrained continuation stack.
+// Compaction-exclusive buffers are allocated only while compact() is active.
+// This keeps their 984-byte working set out of permanent DRAM and avoids
+// consuming the continuation stack. Shared region-read scratch remains separate
+// because indexing and save-map reads also use it outside compaction.
 struct CompactWorkspace {
  char dirty[64],temp[64],backup[64];
  uint8_t table[HEAD];
@@ -85,8 +87,21 @@ struct CompactWorkspace {
 static_assert(sizeof(Record) == 276, "Record layout changed; revisit region workspace budget");
 static_assert(sizeof(CompactWorkspace) == 984, "Compaction workspace budget changed");
 static_assert(sizeof(RegionReadScratch) == 536, "Region read workspace budget changed");
-static CompactWorkspace compactWorkspace = {};
 static bool compactWorkspaceBusy = false;
+
+struct CompactWorkspaceLease {
+ CompactWorkspace* workspace;
+ explicit CompactWorkspaceLease():workspace(nullptr){
+  if(compactWorkspaceBusy)return;
+  compactWorkspaceBusy=true;
+  workspace=(CompactWorkspace*)malloc(sizeof(CompactWorkspace));
+  if(!workspace)compactWorkspaceBusy=false;
+ }
+ ~CompactWorkspaceLease(){
+  if(workspace){free(workspace);workspace=nullptr;compactWorkspaceBusy=false;}
+ }
+ bool acquired() const { return workspace!=nullptr; }
+};
 
 // Rebuild is synchronous for now; each record is a future cooperative step.
 static CacheEntry* indexDirty(const char* p){
@@ -166,8 +181,23 @@ static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
 static bool compact(const char* p,unsigned completed=0,unsigned total=0,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)=nullptr);
 static bool append(const char* p,unsigned k,const uint8_t* raw){
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
- char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
- CacheEntry* e=indexDirty(d);if(!e||!e->valid||!e->clean)return false;uint32_t pos=e->end;
+ char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;
+ CacheEntry* e=indexDirty(d);if(!e||!e->valid)return false;
+ // A torn tail is repaired in place by trimming only the incomplete suffix.
+ // Appending a record must never trigger a full snapshot compaction.
+ if(!e->clean){
+  if(!e->torn)return false;
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_REPAIR);
+  PlatformFile repair=platformOpen(d,"r+");if(!repair){e->valid=false;return false;}
+  const uint32_t validEnd=e->end;
+  bool repaired=platformFileSize(repair,d)>=validEnd&&platformFileTruncate(repair,validEnd,d);
+  if(repaired)repaired=platformFileSize(repair,d)==validEnd;
+  platformFinishWrite(repair,d);
+  if(!repaired){e->valid=false;e->clean=false;return false;}
+  e->clean=true;e->torn=false;
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
+ }
+ uint32_t pos=e->end;
  encodeRecord(r,k,raw,platformYield);
  if(pos>0xfffffffeU-10-r.n)return false;
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_WRITE);
@@ -179,9 +209,9 @@ static bool append(const char* p,unsigned k,const uint8_t* raw){
 static int latest(const char* p,const char* d,unsigned k,Record& r){bool clean,torn;int s=dirtyLookup(d,k,r,&clean,&torn);if(!clean&&!torn)return -1;return s==1?s:baseLookup(p,k,r);}
 static bool compact(const char* p,unsigned completed,unsigned total,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
- RegionScratchLock workspaceLock(compactWorkspaceBusy);
- if(!workspaceLock.acquired)return false;
- CompactWorkspace& w=compactWorkspace;
+ CompactWorkspaceLease workspaceLease;
+ if(!workspaceLease.acquired())return false;
+ CompactWorkspace& w=*workspaceLease.workspace;
  int32_t regionX=0,regionZ=0;bool dirtyName=false;parseRegionPath(p,regionX,regionZ,dirtyName);
  variant(w.dirty,p,"_dirty.r55");variant(w.temp,p,"_temp.r55");variant(w.backup,p,"_bak.r55");
  // All exits invalidate cached offsets and negative existence observations.
