@@ -48,6 +48,20 @@ static void appSetup() {
               ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
 }
 
+#if defined(ESP8266)
+// Expand at the measured call site so repainting begins from the caller's
+// actual continuation SP, not from an extra diagnostic helper frame.
+#define MINESPCLONE_STACK_PROBE_BEGIN(prior, baseline) do { \
+  (prior) = ESP.getFreeContStack(); \
+  ESP.resetFreeContStack(); \
+  (baseline) = ESP.getFreeContStack(); \
+} while (0)
+#define MINESPCLONE_STACK_PROBE_END(stage, prior, baseline) do { \
+  const uint32_t probeAfterFree = ESP.getFreeContStack(); \
+  MinespcloneDiag::recordContStackProbe((stage), (prior), (baseline), probeAfterFree); \
+} while (0)
+#endif
+
 static uint32_t cameraFloatBits(float f) { uint32_t u; memcpy(&u,&f,4); return u; }
 static float cameraBitsFloat(uint32_t u) { float f; memcpy(&f,&u,4); return f; }
 static void clearCameraInput() {
@@ -110,6 +124,11 @@ static void handleCameraCommand() {
 static void appLoop() {
   static uint32_t last_ms = millis();
   static uint32_t last_frame_us = 0;
+#if defined(ESP8266)
+  // Static storage keeps the diagnostic probe itself out of the measured stack.
+  static uint32_t stackProbePrior = 0;
+  static uint32_t stackProbeBaseline = 0;
+#endif
   static float smooth_frame_us = 0.0f;
   static bool frame_clock_valid = false;
 
@@ -117,8 +136,15 @@ static void appLoop() {
   ws_server.cleanupClients();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WIFI_POLL);
   pollWifiStatusAsync();
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_ADMIN_SERVICE);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_ADMIN_SERVICE);
+#if defined(ESP8266)
+  MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
+#endif
   serviceAdmin();
+#if defined(ESP8266)
+  MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_ADMIN_SERVICE,
+                              stackProbePrior, stackProbeBaseline);
+#endif
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_ADMIN_RETURNED);
   MinespcloneDiag::recordAdminHeapSnapshot(
       MinespcloneDiag::STAGE_LOOP_ADMIN_RETURNED, false);
@@ -202,25 +228,53 @@ static void appLoop() {
   }
 
   if (app_state != STATE_PLAYING) {
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_SERVICE);
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_PLANE_RELEASE);
+#if defined(ESP8266)
+    MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
+#endif
     releasePlaneLanes();
+#if defined(ESP8266)
+    MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_PLANE_RELEASE,
+                                stackProbePrior, stackProbeBaseline);
+#endif
     frame_clock_valid = false;
     smooth_frame_us = 0.0f;
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_MENU_STATUS);
+#if defined(ESP8266)
+    MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
+#endif
     menuStatusSync();
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_INPUT);
+#if defined(ESP8266)
+    MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_MENU_STATUS,
+                                stackProbePrior, stackProbeBaseline);
+#endif
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_MENU_INPUT);
+#if defined(ESP8266)
+    MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
+#endif
     updateMenuInput();
+#if defined(ESP8266)
+    MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_MENU_INPUT,
+                                stackProbePrior, stackProbeBaseline);
+#endif
     MinespcloneDiag::trackAppState((uint8_t)app_state);
 
     const bool menuRenderPending = menu_dirty || menu_status_dirty || menu_console_dirty;
     if (menuRenderPending) {
       MinespcloneDiag::setStage(MinespcloneDiag::STAGE_MENU_RENDER);
-      MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_MENU_RENDER);
+      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_MENU_RENDER);
+#if defined(ESP8266)
+      MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
+#endif
     }
     renderMenuScreen();
     if (menuRenderPending) {
-      // Capture the watermark before restoring the app-state breadcrumb.
-      MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_MENU_RENDER_DONE);
-      MinespcloneDiag::setStage(MinespcloneDiag::stageForAppState((uint8_t)app_state));
+      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DONE);
+#if defined(ESP8266)
+      MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_MENU_RENDER,
+                                  stackProbePrior, stackProbeBaseline);
+#endif
+      MinespcloneDiag::setStageQuiet(MinespcloneDiag::stageForAppState((uint8_t)app_state));
     }
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_YIELD);
     platformYield();
@@ -254,10 +308,16 @@ static void appLoop() {
   bench_render_failed=false;
   const uint32_t render_begin=micros();
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_GAME_RENDER);
-  MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_GAME_RENDER);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_GAME_RENDER);
+#if defined(ESP8266)
+  MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
+#endif
   renderFrame(smooth_fps);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_DONE);
-  MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_GAME_RENDER_DONE);
+#if defined(ESP8266)
+  MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_GAME_RENDER,
+                              stackProbePrior, stackProbeBaseline);
+#endif
   const uint32_t render_elapsed=micros()-render_begin;
   broadcastTelemetry(smooth_fps);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_YIELD);
@@ -299,3 +359,8 @@ static void appLoop() {
     }
   }
 }
+
+#if defined(ESP8266)
+#undef MINESPCLONE_STACK_PROBE_BEGIN
+#undef MINESPCLONE_STACK_PROBE_END
+#endif

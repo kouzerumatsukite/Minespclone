@@ -26,7 +26,7 @@ static constexpr uint32_t BREADCRUMB_MAGIC = 0x4D534243UL; // "MSBC"
 static constexpr uint32_t CRASH_MAGIC = 0x4D534352UL;      // "MSCR"
 static constexpr uint32_t CRASH_VERSION = 1;
 static constexpr uint32_t HEAP_MAGIC = 0x4D534850UL; // "MSHP"
-static constexpr uint32_t CONT_STACK_MAGIC = 0x4D534353UL; // "MSCS"
+static constexpr uint32_t CONT_STACK_MAGIC = 0x4D53434BUL; // "MSCK"; V62k isolated probe record
 static constexpr unsigned STACK_WORDS = 16;
 
 enum Stage : uint32_t {
@@ -110,7 +110,14 @@ enum Stage : uint32_t {
   STAGE_GAME_RENDER_PLANE_SWEEP = 77,
   STAGE_GAME_RENDER_DONE = 78,
   STAGE_LOOP_GAME_YIELD = 79,
-  STAGE_LOOP_GAME_RESUMED = 80
+  STAGE_LOOP_GAME_RESUMED = 80,
+  STAGE_STACK_PROBE_ADMIN_SERVICE = 81,
+  STAGE_STACK_PROBE_PLANE_RELEASE = 82,
+  STAGE_STACK_PROBE_MENU_STATUS = 83,
+  STAGE_STACK_PROBE_MENU_INPUT = 84,
+  STAGE_STACK_PROBE_MENU_RENDER = 85,
+  STAGE_STACK_PROBE_GAME_RENDER = 86,
+  STAGE_STACK_PROBE_LOOP_END = 87
 };
 
 enum StorageOperation : uint32_t {
@@ -192,7 +199,9 @@ struct ContStackSnapshot {
   uint32_t magic;
   uint32_t bootId;
   uint32_t stage;
-  uint32_t freeBytes; // ESP.getFreeContStack(): high-water free bytes since CONT initialization.
+  uint32_t priorFreeBytes;    // Previous painted-stack watermark before this isolated probe.
+  uint32_t baselineFreeBytes; // Free bytes immediately after ESP.resetFreeContStack().
+  uint32_t afterFreeBytes;    // Free bytes after the measured routine returned.
   uint32_t sampleMillis;
   uint32_t checksum;
 };
@@ -216,11 +225,15 @@ struct StorageOperationRecord {
 
 static_assert(sizeof(HeapSnapshot) == 32, "RTC heap snapshot layout changed");
 static_assert(sizeof(StorageOperationRecord) == 68, "RTC storage operation layout changed");
-static_assert(sizeof(ContStackSnapshot) == 24, "RTC continuation-stack snapshot layout changed");
+static_assert(sizeof(ContStackSnapshot) == 32, "RTC continuation-stack probe layout changed");
 static_assert(RTC_CONT_STACK_OFFSET + sizeof(ContStackSnapshot) / sizeof(uint32_t) <= 128,
-              "RTC continuation-stack snapshot exceeds user memory");
+              "RTC continuation-stack probe exceeds user memory");
 static_assert(sizeof(Breadcrumb) == 16, "RTC breadcrumb must be 4-byte packed");
 static_assert(sizeof(CrashRecord) == 124, "RTC crash record layout changed");
+
+// Reused RTC staging buffer: keep the 32-byte snapshot off the constrained
+// continuation stack while recording a just-measured routine.
+static ContStackSnapshot contStackProbeScratch = {};
 
 static uint32_t boot_id = 0;
 static uint32_t current_stage = STAGE_UNKNOWN;
@@ -324,6 +337,13 @@ static const char* stageName(uint32_t stage) {
     case STAGE_GAME_RENDER_DONE: return "GAME_RENDER_DONE";
     case STAGE_LOOP_GAME_YIELD: return "LOOP_GAME_YIELD";
     case STAGE_LOOP_GAME_RESUMED: return "LOOP_GAME_RESUMED";
+    case STAGE_STACK_PROBE_ADMIN_SERVICE: return "STACK_PROBE_ADMIN_SERVICE";
+    case STAGE_STACK_PROBE_PLANE_RELEASE: return "STACK_PROBE_PLANE_RELEASE";
+    case STAGE_STACK_PROBE_MENU_STATUS: return "STACK_PROBE_MENU_STATUS";
+    case STAGE_STACK_PROBE_MENU_INPUT: return "STACK_PROBE_MENU_INPUT";
+    case STAGE_STACK_PROBE_MENU_RENDER: return "STACK_PROBE_MENU_RENDER";
+    case STAGE_STACK_PROBE_GAME_RENDER: return "STACK_PROBE_GAME_RENDER";
+    case STAGE_STACK_PROBE_LOOP_END: return "STACK_PROBE_LOOP_END";
     default: return "UNKNOWN";
   }
 }
@@ -474,28 +494,67 @@ static bool readContStackSnapshot(ContStackSnapshot& out) {
   if (!ESP.rtcUserMemoryRead(RTC_CONT_STACK_OFFSET,
                              reinterpret_cast<uint32_t*>(&out), sizeof(out))) return false;
   return out.magic == CONT_STACK_MAGIC &&
-         out.checksum == checksumWords(reinterpret_cast<const uint32_t*>(&out), 5);
+         out.checksum == checksumWords(reinterpret_cast<const uint32_t*>(&out), 7);
 }
 
-// ESP.getFreeContStack() reports the continuation stack's painted high-water
-// mark: bytes at the bottom that remain untouched since CONT initialization.
-// Lower values mean a deeper stack high-water mark. This is not an instantaneous
-// SP-to-limit measurement and must not be reset between diagnostic checkpoints.
-static void recordContStackSnapshot(uint32_t stage) {
-  static uint32_t lowestRecordedFreeBytes = 0xFFFFFFFFUL;
-  const uint32_t freeBytes = ESP.getFreeContStack();
-  if (freeBytes >= lowestRecordedFreeBytes) return;
+static int contStackProbeIndex(uint32_t stage) {
+  switch (stage) {
+    case STAGE_STACK_PROBE_ADMIN_SERVICE: return 0;
+    case STAGE_STACK_PROBE_PLANE_RELEASE: return 1;
+    case STAGE_STACK_PROBE_MENU_STATUS: return 2;
+    case STAGE_STACK_PROBE_MENU_INPUT: return 3;
+    case STAGE_STACK_PROBE_MENU_RENDER: return 4;
+    case STAGE_STACK_PROBE_GAME_RENDER: return 5;
+    case STAGE_STACK_PROBE_LOOP_END: return 6;
+    default: return -1;
+  }
+}
 
-  ContStackSnapshot snapshot;
-  snapshot.magic = CONT_STACK_MAGIC;
-  snapshot.bootId = boot_id;
-  snapshot.stage = stage;
-  snapshot.freeBytes = freeBytes;
-  snapshot.sampleMillis = millis();
-  snapshot.checksum = checksumWords(reinterpret_cast<const uint32_t*>(&snapshot), 5);
-  if (ESP.rtcUserMemoryWrite(RTC_CONT_STACK_OFFSET,
-                             reinterpret_cast<uint32_t*>(&snapshot), sizeof(snapshot))) {
-    lowestRecordedFreeBytes = freeBytes;
+// A probe is bracketed at its call site: capture the old watermark, repaint
+// from the current continuation SP, capture the new baseline, run one routine,
+// then sample again immediately after it returns. The difference between
+// baseline and after is the additional depth reached by that routine (subject
+// to the core's 64-byte repaint safety margin).
+static void recordContStackProbe(uint32_t stage, uint32_t priorFreeBytes,
+                                 uint32_t baselineFreeBytes, uint32_t afterFreeBytes) {
+  static uint32_t bestAfterByStage[7] = {
+    0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
+    0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL
+  };
+  static uint32_t lowestRecordedAfterBytes = 0xFFFFFFFFUL;
+
+  const int index = contStackProbeIndex(stage);
+  const bool stageImproved = index >= 0 && afterFreeBytes < bestAfterByStage[index];
+  if (stageImproved) bestAfterByStage[index] = afterFreeBytes;
+
+  // Persist the deepest completed probe before doing any formatted serial I/O.
+  if (afterFreeBytes < lowestRecordedAfterBytes) {
+    ContStackSnapshot& snapshot = contStackProbeScratch;
+    snapshot.magic = CONT_STACK_MAGIC;
+    snapshot.bootId = boot_id;
+    snapshot.stage = stage;
+    snapshot.priorFreeBytes = priorFreeBytes;
+    snapshot.baselineFreeBytes = baselineFreeBytes;
+    snapshot.afterFreeBytes = afterFreeBytes;
+    snapshot.sampleMillis = millis();
+    snapshot.checksum = checksumWords(reinterpret_cast<const uint32_t*>(&snapshot), 7);
+    if (ESP.rtcUserMemoryWrite(RTC_CONT_STACK_OFFSET,
+                               reinterpret_cast<uint32_t*>(&snapshot), sizeof(snapshot))) {
+      lowestRecordedAfterBytes = afterFreeBytes;
+    }
+  }
+
+  // Avoid formatted printing at an already dangerous stack watermark. The
+  // previous-boot RTC report still preserves the numerical result.
+  if (stageImproved && afterFreeBytes >= 512U) {
+    const uint32_t additionalBytes = baselineFreeBytes > afterFreeBytes
+        ? baselineFreeBytes - afterFreeBytes : 0U;
+    Serial.printf("[STACK-PROBE] %s prior=%lu B baseline=%lu B after=%lu B peak_extra=%lu B\n",
+                  stageName(stage),
+                  (unsigned long)priorFreeBytes,
+                  (unsigned long)baselineFreeBytes,
+                  (unsigned long)afterFreeBytes,
+                  (unsigned long)additionalBytes);
   }
 }
 
@@ -665,12 +724,17 @@ static void beginBoot() {
 
   ContStackSnapshot contStack;
   if (havePrevious && readContStackSnapshot(contStack) && contStack.bootId == previous.bootId) {
-    Serial.printf("[STACK] Deepest observed: %s at %lu ms | free high-water=%lu B\n",
+    const uint32_t additionalBytes = contStack.baselineFreeBytes > contStack.afterFreeBytes
+        ? contStack.baselineFreeBytes - contStack.afterFreeBytes : 0U;
+    Serial.printf("[STACK-PROBE] Deepest isolated call: %s | prior=%lu B baseline=%lu B after=%lu B | peak_extra=%lu B | t=%lu ms\n",
                   stageName(contStack.stage),
-                  (unsigned long)contStack.sampleMillis,
-                  (unsigned long)contStack.freeBytes);
+                  (unsigned long)contStack.priorFreeBytes,
+                  (unsigned long)contStack.baselineFreeBytes,
+                  (unsigned long)contStack.afterFreeBytes,
+                  (unsigned long)additionalBytes,
+                  (unsigned long)contStack.sampleMillis);
   } else {
-    Serial.println("[STACK] No matching continuation-stack sample from previous boot");
+    Serial.println("[STACK-PROBE] No matching isolated probe from previous boot");
   }
 
   HeapSnapshot adminPre, adminPost;
@@ -803,7 +867,11 @@ enum Stage : uint32_t {
   STAGE_MENU_RENDER_PAGE = 73, STAGE_LOOP_MENU_RESUMED = 74,
   STAGE_GAME_RENDER_HDDA = 75, STAGE_GAME_RENDER_VERTICAL_SWEEP = 76,
   STAGE_GAME_RENDER_PLANE_SWEEP = 77, STAGE_GAME_RENDER_DONE = 78,
-  STAGE_LOOP_GAME_YIELD = 79, STAGE_LOOP_GAME_RESUMED = 80
+  STAGE_LOOP_GAME_YIELD = 79, STAGE_LOOP_GAME_RESUMED = 80,
+  STAGE_STACK_PROBE_ADMIN_SERVICE = 81, STAGE_STACK_PROBE_PLANE_RELEASE = 82,
+  STAGE_STACK_PROBE_MENU_STATUS = 83, STAGE_STACK_PROBE_MENU_INPUT = 84,
+  STAGE_STACK_PROBE_MENU_RENDER = 85, STAGE_STACK_PROBE_GAME_RENDER = 86,
+  STAGE_STACK_PROBE_LOOP_END = 87
 };
 enum StorageOperation : uint32_t {
   STORAGE_OP_NONE = 0, STORAGE_OP_OPEN = 1, STORAGE_OP_EXISTS = 2,
@@ -833,7 +901,7 @@ static inline void setStage(uint32_t) {}
 static inline void setStageQuiet(uint32_t) {}
 static inline void recordSplashHeapSnapshot(uint32_t) {}
 static inline void recordAdminHeapSnapshot(uint32_t, bool) {}
-static inline void recordContStackSnapshot(uint32_t) {}
+static inline void recordContStackProbe(uint32_t, uint32_t, uint32_t, uint32_t) {}
 static inline void trackAppState(uint8_t) {}
 static inline uint32_t stageForAppState(uint8_t) { return STAGE_UNKNOWN; }
 }

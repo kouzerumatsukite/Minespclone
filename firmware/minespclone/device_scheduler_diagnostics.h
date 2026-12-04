@@ -9,6 +9,11 @@
 
 extern "C" void loop_end(void) {
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_APP_LOOP_RETURNED);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_LOOP_END);
+
+  const uint32_t priorFreeBytes = ESP.getFreeContStack();
+  ESP.resetFreeContStack();
+  const uint32_t baselineFreeBytes = ESP.getFreeContStack();
 
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_END_SCHEDULED);
   run_scheduled_functions();
@@ -16,7 +21,9 @@ extern "C" void loop_end(void) {
 
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_END_RECURRENT);
   run_scheduled_recurrent_functions();
+  const uint32_t afterFreeBytes = ESP.getFreeContStack();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_END_DONE);
-  MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_LOOP_END_DONE);
+  MinespcloneDiag::recordContStackProbe(MinespcloneDiag::STAGE_STACK_PROBE_LOOP_END,
+                                         priorFreeBytes, baselineFreeBytes, afterFreeBytes);
 }
 #endif
