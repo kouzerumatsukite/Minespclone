@@ -113,8 +113,11 @@ static void appLoop() {
   static float smooth_frame_us = 0.0f;
   static bool frame_clock_valid = false;
 
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WS_CLEANUP);
   ws_server.cleanupClients();
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WIFI_POLL);
   pollWifiStatusAsync();
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_ADMIN_SERVICE);
   serviceAdmin();
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
@@ -148,6 +151,7 @@ static void appLoop() {
   if(bench_cancel) {bench_cancel=false;bench_active=false;bench_hold=false;bench_requested=false;}
   if(bench_hold && !bench_active && millis()-bench_hold_since>20000) bench_hold=false;
   if(!ws_ctrl.client_count || app_state!=STATE_PLAYING) camera_hold=false;
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_CAMERA_COMMAND);
   handleCameraCommand();
   MinespcloneDiag::trackAppState((uint8_t)app_state);
   if(bench_requested) {
@@ -174,6 +178,7 @@ static void appLoop() {
   if (dt > 0.1f)   dt = 0.1f;
 
   if (app_state == STATE_SPLASH) {
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_SPLASH_WAIT);
     if ((now - splash_start_ms) >= 2200 || Serial.available() > 0 || ws_ctrl.key_mask != 0) {
       while (Serial.available() > 0) Serial.read();
       app_state = STATE_MENU_MAIN;
@@ -182,15 +187,24 @@ static void appLoop() {
       menu_sync_req = true;
       MinespcloneDiag::trackAppState((uint8_t)app_state);
     }
+    MinespcloneDiag::recordSplashHeapSnapshot(MinespcloneDiag::STAGE_LOOP_SPLASH_YIELD);
+    // Keep this as the final diagnostic operation before entering the scheduler.
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_SPLASH_YIELD);
     yield();
+    // Reaching this marker proves yield() returned to the application loop.
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_SPLASH_RESUMED);
+    MinespcloneDiag::recordSplashHeapSnapshot(MinespcloneDiag::STAGE_LOOP_SPLASH_RESUMED);
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_SPLASH_SNAPSHOT_DONE);
     return;
   }
 
   if (app_state != STATE_PLAYING) {
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_SERVICE);
     releasePlaneLanes();
     frame_clock_valid = false;
     smooth_frame_us = 0.0f;
     menuStatusSync();
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_INPUT);
     updateMenuInput();
     MinespcloneDiag::trackAppState((uint8_t)app_state);
 
@@ -200,6 +214,7 @@ static void appLoop() {
     if (menuRenderPending) {
       MinespcloneDiag::setStage(MinespcloneDiag::stageForAppState((uint8_t)app_state));
     }
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_YIELD);
     yield();
     return;
   }

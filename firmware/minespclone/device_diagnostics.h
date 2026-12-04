@@ -17,9 +17,11 @@ namespace MinespcloneDiag {
 
 static constexpr uint32_t RTC_CRASH_OFFSET = 32; // 128-byte byte offset; OTA-reserved first 128 bytes skipped.
 static constexpr uint32_t RTC_STAGE_OFFSET = 64; // 256-byte byte offset.
+static constexpr uint32_t RTC_HEAP_OFFSET = 68;  // 272-byte byte offset; follows the 16-byte stage record.
 static constexpr uint32_t BREADCRUMB_MAGIC = 0x4D534243UL; // "MSBC"
 static constexpr uint32_t CRASH_MAGIC = 0x4D534352UL;      // "MSCR"
 static constexpr uint32_t CRASH_VERSION = 1;
+static constexpr uint32_t HEAP_MAGIC = 0x4D534850UL; // "MSHP"
 static constexpr unsigned STACK_WORDS = 16;
 
 enum Stage : uint32_t {
@@ -40,7 +42,39 @@ enum Stage : uint32_t {
   STAGE_MENU_RENDER_SETTINGS = 14,
   STAGE_MENU_WIFI = 15,
   STAGE_GAMEPLAY = 16,
-  STAGE_GAME_RENDER = 17
+  STAGE_GAME_RENDER = 17,
+  STAGE_WIFI_DISCONNECT = 18,
+  STAGE_WIFI_SLEEP_MODE = 19,
+  STAGE_WIFI_PERSISTENCE = 20,
+  STAGE_WIFI_MODE = 21,
+  STAGE_WIFI_SOFTAP = 22,
+  STAGE_WIFI_AP_IP = 23,
+  STAGE_WIFI_STA_BEGIN = 24,
+  STAGE_WIFI_CONFIG_DONE = 25,
+  STAGE_WIFI_WS_AUTH = 26,
+  STAGE_WIFI_WS_EVENT = 27,
+  STAGE_WIFI_HTTP_HANDLER = 28,
+  STAGE_WIFI_ROOT_ROUTE = 29,
+  STAGE_WIFI_BENCH_ROUTE = 30,
+  STAGE_WIFI_ADMIN_ROUTES = 31,
+  STAGE_WIFI_HTTP_BEGIN = 32,
+  STAGE_LOOP_WS_CLEANUP = 33,
+  STAGE_LOOP_WIFI_POLL = 34,
+  STAGE_LOOP_ADMIN_SERVICE = 35,
+  STAGE_LOOP_CAMERA_COMMAND = 36,
+  STAGE_LOOP_SPLASH_WAIT = 37,
+  STAGE_LOOP_MENU_SERVICE = 38,
+  STAGE_LOOP_MENU_INPUT = 39,
+  STAGE_WIFI_SERVER_READY = 40,
+  STAGE_LOOP_SPLASH_YIELD = 41,
+  STAGE_LOOP_MENU_YIELD = 42,
+  STAGE_LOOP_SPLASH_RESUMED = 43,
+  STAGE_SPLASH_SNAPSHOT_DONE = 44,
+  STAGE_APP_LOOP_RETURNED = 45,
+  STAGE_LOOP_END_SCHEDULED = 46,
+  STAGE_LOOP_END_SCHEDULED_DONE = 47,
+  STAGE_LOOP_END_RECURRENT = 48,
+  STAGE_LOOP_END_DONE = 49
 };
 
 struct Breadcrumb {
@@ -69,6 +103,18 @@ struct CrashRecord {
   uint32_t checksum;
 };
 
+struct HeapSnapshot {
+  uint32_t magic;
+  uint32_t bootId;
+  uint32_t stage;
+  uint32_t sampleMillis;
+  uint32_t freeHeap;
+  uint32_t maxFreeBlock;
+  uint32_t fragmentationPercent;
+  uint32_t checksum;
+};
+
+static_assert(sizeof(HeapSnapshot) == 32, "RTC heap snapshot layout changed");
 static_assert(sizeof(Breadcrumb) == 16, "RTC breadcrumb must be 4-byte packed");
 static_assert(sizeof(CrashRecord) == 124, "RTC crash record layout changed");
 
@@ -103,6 +149,38 @@ static const char* stageName(uint32_t stage) {
     case STAGE_MENU_WIFI: return "MENU_WIFI";
     case STAGE_GAMEPLAY: return "GAMEPLAY";
     case STAGE_GAME_RENDER: return "GAME_RENDER";
+    case STAGE_WIFI_DISCONNECT: return "WIFI_DISCONNECT";
+    case STAGE_WIFI_SLEEP_MODE: return "WIFI_SLEEP_MODE";
+    case STAGE_WIFI_PERSISTENCE: return "WIFI_PERSISTENCE";
+    case STAGE_WIFI_MODE: return "WIFI_MODE";
+    case STAGE_WIFI_SOFTAP: return "WIFI_SOFTAP";
+    case STAGE_WIFI_AP_IP: return "WIFI_AP_IP";
+    case STAGE_WIFI_STA_BEGIN: return "WIFI_STA_BEGIN";
+    case STAGE_WIFI_CONFIG_DONE: return "WIFI_CONFIG_DONE";
+    case STAGE_WIFI_WS_AUTH: return "WIFI_WS_AUTH";
+    case STAGE_WIFI_WS_EVENT: return "WIFI_WS_EVENT";
+    case STAGE_WIFI_HTTP_HANDLER: return "WIFI_HTTP_HANDLER";
+    case STAGE_WIFI_ROOT_ROUTE: return "WIFI_ROOT_ROUTE";
+    case STAGE_WIFI_BENCH_ROUTE: return "WIFI_BENCH_ROUTE";
+    case STAGE_WIFI_ADMIN_ROUTES: return "WIFI_ADMIN_ROUTES";
+    case STAGE_WIFI_HTTP_BEGIN: return "WIFI_HTTP_BEGIN";
+    case STAGE_LOOP_WS_CLEANUP: return "LOOP_WS_CLEANUP";
+    case STAGE_LOOP_WIFI_POLL: return "LOOP_WIFI_POLL";
+    case STAGE_LOOP_ADMIN_SERVICE: return "LOOP_ADMIN_SERVICE";
+    case STAGE_LOOP_CAMERA_COMMAND: return "LOOP_CAMERA_COMMAND";
+    case STAGE_LOOP_SPLASH_WAIT: return "LOOP_SPLASH_WAIT";
+    case STAGE_LOOP_MENU_SERVICE: return "LOOP_MENU_SERVICE";
+    case STAGE_LOOP_MENU_INPUT: return "LOOP_MENU_INPUT";
+    case STAGE_WIFI_SERVER_READY: return "WIFI_SERVER_READY";
+    case STAGE_LOOP_SPLASH_YIELD: return "LOOP_SPLASH_YIELD";
+    case STAGE_LOOP_MENU_YIELD: return "LOOP_MENU_YIELD";
+    case STAGE_LOOP_SPLASH_RESUMED: return "LOOP_SPLASH_RESUMED";
+    case STAGE_SPLASH_SNAPSHOT_DONE: return "SPLASH_SNAPSHOT_DONE";
+    case STAGE_APP_LOOP_RETURNED: return "APP_LOOP_RETURNED";
+    case STAGE_LOOP_END_SCHEDULED: return "LOOP_END_SCHEDULED";
+    case STAGE_LOOP_END_SCHEDULED_DONE: return "LOOP_END_SCHEDULED_DONE";
+    case STAGE_LOOP_END_RECURRENT: return "LOOP_END_RECURRENT";
+    case STAGE_LOOP_END_DONE: return "LOOP_END_DONE";
     default: return "UNKNOWN";
   }
 }
@@ -126,7 +204,49 @@ static bool readCrashRecord(CrashRecord& out) {
                                         (sizeof(out) / sizeof(uint32_t)) - 1);
 }
 
-static void setStage(uint32_t stage) {
+static bool readHeapSnapshot(HeapSnapshot& out) {
+  if (!ESP.rtcUserMemoryRead(RTC_HEAP_OFFSET,
+                             reinterpret_cast<uint32_t*>(&out), sizeof(out)))
+    return false;
+  return out.magic == HEAP_MAGIC &&
+         out.checksum == checksumWords(reinterpret_cast<const uint32_t*>(&out), 7);
+}
+
+// Capture a persistent heap sample near the splash yield boundary. Separate
+// one-second limits for the before/after sides preserve the final boundary
+// reached without writing RTC memory on every fast loop iteration.
+static void recordSplashHeapSnapshot(uint32_t stage) {
+  static uint32_t lastYieldSampleMs = 0;
+  static uint32_t lastResumedSampleMs = 0;
+  uint32_t* lastSampleMs = nullptr;
+  if (stage == STAGE_LOOP_SPLASH_YIELD) lastSampleMs = &lastYieldSampleMs;
+  else if (stage == STAGE_LOOP_SPLASH_RESUMED) lastSampleMs = &lastResumedSampleMs;
+  else return;
+
+  const uint32_t now = millis();
+  if ((uint32_t)(now - *lastSampleMs) < 1000U) return;
+  *lastSampleMs = now;
+
+  HeapSnapshot snapshot;
+  snapshot.magic = HEAP_MAGIC;
+  snapshot.bootId = boot_id;
+  snapshot.stage = stage;
+  snapshot.sampleMillis = now;
+  snapshot.freeHeap = ESP.getFreeHeap();
+  snapshot.maxFreeBlock = ESP.getMaxFreeBlockSize();
+  if (snapshot.freeHeap) {
+    const uint32_t largestRatio = (uint32_t)(
+        ((uint64_t)snapshot.maxFreeBlock * 100ULL) / snapshot.freeHeap);
+    snapshot.fragmentationPercent = largestRatio >= 100U ? 0U : 100U - largestRatio;
+  } else {
+    snapshot.fragmentationPercent = 0;
+  }
+  snapshot.checksum = checksumWords(reinterpret_cast<const uint32_t*>(&snapshot), 7);
+  ESP.rtcUserMemoryWrite(RTC_HEAP_OFFSET,
+                         reinterpret_cast<uint32_t*>(&snapshot), sizeof(snapshot));
+}
+
+static void storeStage(uint32_t stage, bool emitLog) {
   if (stage == current_stage) return;
   current_stage = stage;
 
@@ -138,8 +258,15 @@ static void setStage(uint32_t stage) {
 
   const bool stored = ESP.rtcUserMemoryWrite(
       RTC_STAGE_OFFSET, reinterpret_cast<uint32_t*>(&crumb), sizeof(crumb));
-  Serial.printf("[TRACE] Stage: %s%s\n", stageName(stage), stored ? "" : " (RTC write failed)");
+  if (emitLog) {
+    Serial.printf("[TRACE] Stage: %s%s\n", stageName(stage), stored ? "" : " (RTC write failed)");
+  }
 }
+
+// Quiet checkpoints are used around frequently repeated loop services. They
+// still update the RTC breadcrumb but do not flood the serial log.
+static void setStage(uint32_t stage) { storeStage(stage, true); }
+static void setStageQuiet(uint32_t stage) { storeStage(stage, false); }
 
 static uint32_t stageForAppState(uint8_t state) {
   switch (state) {
@@ -201,6 +328,18 @@ static void beginBoot() {
     }
   } else {
     Serial.println("[CRASH] No matching software postmortem snapshot; use reset reason + last stage");
+  }
+
+  HeapSnapshot heap;
+  if (havePrevious && readHeapSnapshot(heap) && heap.bootId == previous.bootId) {
+    Serial.printf("[MEM] Last sample: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
+                  stageName(heap.stage),
+                  (unsigned long)heap.sampleMillis,
+                  (unsigned long)heap.freeHeap,
+                  (unsigned long)heap.maxFreeBlock,
+                  (unsigned long)heap.fragmentationPercent);
+  } else {
+    Serial.println("[MEM] No matching heap snapshot from previous boot");
   }
 
   boot_id = havePrevious ? previous.bootId + 1U : 1U;
@@ -267,10 +406,25 @@ enum Stage : uint32_t {
   STAGE_SPLASH_IDLE = 7, STAGE_MENU_MAIN = 8, STAGE_MENU_PLAY = 9,
   STAGE_MENU_NEW_WORLD = 10, STAGE_MENU_ENGINE = 11, STAGE_MENU_RENDER = 12,
   STAGE_MENU_RENDER_DONE = 13, STAGE_MENU_RENDER_SETTINGS = 14,
-  STAGE_MENU_WIFI = 15, STAGE_GAMEPLAY = 16, STAGE_GAME_RENDER = 17
+  STAGE_MENU_WIFI = 15, STAGE_GAMEPLAY = 16, STAGE_GAME_RENDER = 17,
+  STAGE_WIFI_DISCONNECT = 18, STAGE_WIFI_SLEEP_MODE = 19, STAGE_WIFI_PERSISTENCE = 20,
+  STAGE_WIFI_MODE = 21, STAGE_WIFI_SOFTAP = 22, STAGE_WIFI_AP_IP = 23,
+  STAGE_WIFI_STA_BEGIN = 24, STAGE_WIFI_CONFIG_DONE = 25, STAGE_WIFI_WS_AUTH = 26,
+  STAGE_WIFI_WS_EVENT = 27, STAGE_WIFI_HTTP_HANDLER = 28, STAGE_WIFI_ROOT_ROUTE = 29,
+  STAGE_WIFI_BENCH_ROUTE = 30, STAGE_WIFI_ADMIN_ROUTES = 31, STAGE_WIFI_HTTP_BEGIN = 32,
+  STAGE_LOOP_WS_CLEANUP = 33, STAGE_LOOP_WIFI_POLL = 34, STAGE_LOOP_ADMIN_SERVICE = 35,
+  STAGE_LOOP_CAMERA_COMMAND = 36, STAGE_LOOP_SPLASH_WAIT = 37,
+  STAGE_LOOP_MENU_SERVICE = 38, STAGE_LOOP_MENU_INPUT = 39,
+  STAGE_WIFI_SERVER_READY = 40, STAGE_LOOP_SPLASH_YIELD = 41,
+  STAGE_LOOP_MENU_YIELD = 42, STAGE_LOOP_SPLASH_RESUMED = 43,
+  STAGE_SPLASH_SNAPSHOT_DONE = 44, STAGE_APP_LOOP_RETURNED = 45,
+  STAGE_LOOP_END_SCHEDULED = 46, STAGE_LOOP_END_SCHEDULED_DONE = 47,
+  STAGE_LOOP_END_RECURRENT = 48, STAGE_LOOP_END_DONE = 49
 };
 static inline void beginBoot() {}
 static inline void setStage(uint32_t) {}
+static inline void setStageQuiet(uint32_t) {}
+static inline void recordSplashHeapSnapshot(uint32_t) {}
 static inline void trackAppState(uint8_t) {}
 static inline uint32_t stageForAppState(uint8_t) { return STAGE_UNKNOWN; }
 }

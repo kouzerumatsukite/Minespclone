@@ -10,6 +10,8 @@ enum AppState : uint8_t {
   STATE_MENU_WIFI,
   STATE_PLAYING
 };
+// Diagnostics must be available before server.h is included below.
+#include "device_diagnostics.h"
 // Camera messages are queued by WS and applied at the frame boundary.
 struct BenchCamera { uint32_t x,y,z,yaw,pitch; int32_t ox,oz; unsigned slot,h,cols,ground,water,preset,generator; uint32_t seed; };
 static BenchCamera camera_request;

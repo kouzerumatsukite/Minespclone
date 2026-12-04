@@ -335,23 +335,30 @@ function benchResult(msg){
 function connectWS(){ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>badge.textContent='Connected';ws.onclose=()=>{if(benchRunning)stopBench();badge.textContent='Disconnected; reconnecting';setTimeout(connectWS,1500)};ws.onmessage=e=>{const msg=e.data;if(msg.startsWith('U|'))cameraResult(msg);else if(msg.startsWith('J|'))benchResult(msg);else if(msg.startsWith('S|')){const p=msg.split('|');document.getElementById('storageStats').textContent=`FPS: ${p[1]} | Pool: ${p[2]}/${p[3]} | Heap: ${p[4]} KB\n`+(p.length>=30?`Index hits/misses: ${p[23]}/${p[24]} | Absent hits: ${p[25]} | Records: ${p[26]}\nLookup avg/max: ${p[27]}/${p[28]} us | Cache: ${p[29]} B`:'');}}}connectWS();window.addEventListener('pagehide',()=>{if(benchRunning)sendCmd('J:stop')});</script></html>)BENCH";
 
 static void applyWifiConfig() {
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_DISCONNECT);
   WiFi.disconnect(false);
 #if defined(ESP32)
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SLEEP_MODE);
   WiFi.setSleep(false);
 #else
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SLEEP_MODE);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
 #endif
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_PERSISTENCE);
   WiFi.persistent(false);
 
   bool want_sta = (cfg.wifi_mode == 0 || cfg.wifi_mode == 2) && (cfg.sta_ssid[0] != '\0');
   bool want_ap  = (cfg.wifi_mode == 0 || cfg.wifi_mode == 1);
 
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_MODE);
   if (want_sta && want_ap) WiFi.mode(WIFI_AP_STA);
   else if (want_sta) WiFi.mode(WIFI_STA);
   else { WiFi.mode(WIFI_AP); want_ap = true; }
 
   if (want_ap) {
+    MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SOFTAP);
     WiFi.softAP(AP_SSID, AP_PASS);
+    MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_AP_IP);
     IPAddress ap_ip = WiFi.softAPIP();
     snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
              ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
@@ -367,6 +374,7 @@ static void applyWifiConfig() {
 
   if (want_sta) {
     platformLog("[WIFI] Connecting...\n");
+    MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_STA_BEGIN);
     WiFi.begin(cfg.sta_ssid, cfg.sta_pass);
   } else if (want_ap) {
     platformLog("[WIFI] STA disabled | AP ready\n");
@@ -375,6 +383,7 @@ static void applyWifiConfig() {
   }
   menu_dirty = true;
   menu_sync_req = true;
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_CONFIG_DONE);
 }
 
 static void pollWifiStatusAsync() {
@@ -566,15 +575,23 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
 
 static void initWifiAndWebSocket() {
   applyWifiConfig();
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_WS_AUTH);
   ws_server.setAuthentication("admin",ADMIN_PASSWORD);
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_WS_EVENT);
   ws_server.onEvent(onAsyncWsEvent);
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_HTTP_HANDLER);
   http_server.addHandler(&ws_server);
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_ROOT_ROUTE);
   http_server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     if(adminAuth(request))request->send_P(200, "text/html", CONTROLLER_HTML);
   });
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_BENCH_ROUTE);
   http_server.on("/bench",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",BENCH_HTML);});
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_ADMIN_ROUTES);
   adminRoutes();
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_HTTP_BEGIN);
   http_server.begin();
+  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SERVER_READY);
 }
 
 static void broadcastTelemetry(float fps) {
