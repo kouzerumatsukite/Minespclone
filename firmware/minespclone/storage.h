@@ -3,6 +3,18 @@
 #include "region.h"
 #include "save_map.h"
 
+// V62e experiment: suppress only compaction-progress TFT transactions by
+// default, while retaining the progress callback's mapFileStatuses() reads.
+// This isolates LCD/SPI activity from the extra LittleFS scan activity.
+// Set QUIET_COMPACTION_LCD to 0 for the normal display. Set
+// SKIP_COMPACTION_MAP_SCAN to 1 for a second-stage test that also removes the
+// progress-only LittleFS scans.
+#ifndef MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
+#define MINESPCLONE_DIAG_QUIET_COMPACTION_LCD 1
+#endif
+#ifndef MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN
+#define MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN 0
+#endif
 
 static void getMetaFilePath(char *out, size_t out_sz, uint8_t slot) {
   snprintf(out, out_sz, "/w%u/meta.bin", slot);
@@ -19,6 +31,7 @@ static bool saveColumnIfDirty(int cx, int cz) {
   ChunkColumn &col = getRingColumn(cx, cz);
   if (!col.dirty) return true;
   if (!fs_ready) return false;
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
   char dir[16], path[64]; snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   if (!platformExists(dir)) platformMkdir(dir);
   int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
@@ -134,20 +147,32 @@ static void saveCompactionProgress(unsigned done,unsigned total,unsigned current
   const uint64_t fraction= currentTotal ? (uint64_t(current)*1000U)/currentTotal : 0U;
   const uint64_t units=uint64_t(done)*1000U+fraction;
   const unsigned overall=50U+(total?(unsigned)((units*49U)/(uint64_t(total)*1000U)):49U);
+  save_progress_overall=overall;
   char base[64],dirty[64];
   regionstore::path(base,sizeof(base),cfg.world_slot,rx*4,rz*4);
   regionstore::variant(dirty,base,"_dirty.r55");
+#if !MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN
   if(currentTotal){
-    // This region is actively being compacted: orange -> yellow.
+#if MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
+    // Keep the same map-status LittleFS reads, but discard the pixels instead
+    // of sending TFT SPI transactions. This is the primary V62e A/B test.
+    int8_t states[64];regionstore::mapFileStatuses(dirty,true,states);
+#else
     saveMapPaintRegionRecords(dirty,true,rx,rz,SAVE_MAP_YELLOW);
+#endif
   }else{
-    // The compact transaction committed and removed its overlay: yellow -> green.
+#if MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
+    int8_t states[64];regionstore::mapFileStatuses(base,false,states);
+#else
     saveMapPaintRegionRecords(base,false,rx,rz,SAVE_MAP_GREEN);
+#endif
   }
+#endif
+#if !MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
   char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);
-  save_progress_overall=overall;
   // Redraw the active region's yellow/green transition and the matching bar.
   platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
+#endif
   platformYield();
 }
 static bool saveShouldStopCompaction(){
@@ -159,21 +184,26 @@ static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
   char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
   snprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
   snprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_PREPARE);
   if(platformExists(tmp)&&!platformRemove(tmp))return false;
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_WRITE);
   PlatformFile f=platformOpen(tmp,"w");if(!f)return false;
-  bool ok=f.write((const uint8_t*)&meta,sizeof(meta))==sizeof(meta);
-  ok=platformFinishWrite(f)&&ok;
+  bool ok=platformFileWrite(f,(const uint8_t*)&meta,sizeof(meta),tmp)==sizeof(meta);
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_FINISH);
+  ok=platformFinishWrite(f,tmp)&&ok;
   if(!ok){platformRemove(tmp);return false;}
   platformYield(); // Let networking/input run after the temporary file is closed.
   // Verify the complete temporary image before touching the committed file.
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_VERIFY);
   PlatformFile check=platformOpen(tmp,"r");SavedWorldMeta verify={};
-  bool valid=check&&check.size()==sizeof(verify)&&check.read((uint8_t*)&verify,sizeof(verify))==sizeof(verify);
-  if(check)check.close();
+  bool valid=check&&platformFileSize(check,tmp)==sizeof(verify)&&platformFileRead(check,(uint8_t*)&verify,sizeof(verify),tmp)==sizeof(verify);
+  if(check)platformFileClose(check,tmp);
   platformYield(); // Verification handle is closed; the committed file is untouched.
   bool same=valid;
   const uint8_t* a=(const uint8_t*)&verify;const uint8_t* b=(const uint8_t*)&meta;
   for(size_t i=0;same&&i<sizeof(meta);++i)if(a[i]!=b[i])same=false;
-  if(!same){platformRemove(tmp);return false;}
+  if(!same){MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_COMMIT);platformRemove(tmp);return false;}
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_COMMIT);
   if(platformExists(bak)&&!platformRemove(bak)){platformRemove(tmp);return false;}
   if(platformExists(path)&&!platformRename(path,bak)){platformRemove(tmp);return false;}
   if(!platformRename(tmp,path)){
@@ -187,6 +217,7 @@ static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
 
 static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   if (!fs_ready) return false;
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_SAVE_PREPARE);
   platformSavePollCancel(false); // Discard any M buffered before save began.
   save_compaction_cancel_requested=false;
 
@@ -204,6 +235,7 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   // Lightweight filename-only pass: count every candidate and find the dirty
   // region bounds. The next pass reads each file's map state exactly once.
   SaveDiscoveryContext discovery={false,0,0,0,0,0};
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_SAVE_DISCOVERY);
   platformVisitRegionFiles(dir_path,saveDiscoveryVisitor,&discovery);
   unsigned dirtyColumns=0;
   for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
@@ -302,6 +334,7 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
 
   // Phase 3: compaction is optional. M requests a stop, but only after the
   // currently active region has completed its own crash-safe transaction.
+  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
   const uint32_t dirtyRegions=regionstore::dirtyRegionCount(dir_path);
   if(!dirtyRegions)saveProgressRefresh(99,false);
   bool compactionCancelled=false;
@@ -334,9 +367,9 @@ static bool readSavedWorldMetaCandidate(const char* path,SavedWorldMeta &meta) {
   if (!platformExists(path)) return false;
   PlatformFile f = platformOpen(path, "r");
   if (!f) return false;
-  const size_t legacySize=offsetof(SavedWorldMeta,seed),size=f.size();
-  bool readOK=(size==legacySize||size==sizeof(meta)) && f.read((uint8_t *)&meta,size)==size;
-  f.close();
+  const size_t legacySize=offsetof(SavedWorldMeta,seed),size=platformFileSize(f,path);
+  bool readOK=(size==legacySize||size==sizeof(meta)) && platformFileRead(f,(uint8_t *)&meta,size,path)==size;
+  platformFileClose(f,path);
   if(!readOK)return false;
   if(size==legacySize){if(meta.magic!=LEGACY_WORLD_MAGIC)return false;meta.seed=0;meta.generator=0;}
   else if(meta.magic!=WORLD_MAGIC||meta.generator>CURRENT_GENERATOR)return false;

@@ -20,6 +20,7 @@ static constexpr uint32_t RTC_STAGE_OFFSET = 64; // 256-byte byte offset.
 static constexpr uint32_t RTC_HEAP_OFFSET = 68;  // 272-byte byte offset; follows the 16-byte stage record.
 static constexpr uint32_t RTC_ADMIN_PRE_HEAP_OFFSET = 76;  // 304-byte byte offset.
 static constexpr uint32_t RTC_ADMIN_POST_HEAP_OFFSET = 84; // 336-byte byte offset.
+static constexpr uint32_t RTC_STORAGE_OFFSET = 92; // 368-byte byte offset; 68-byte storage-operation record.
 static constexpr uint32_t BREADCRUMB_MAGIC = 0x4D534243UL; // "MSBC"
 static constexpr uint32_t CRASH_MAGIC = 0x4D534352UL;      // "MSCR"
 static constexpr uint32_t CRASH_VERSION = 1;
@@ -94,6 +95,43 @@ enum Stage : uint32_t {
   STAGE_LOOP_ADMIN_RETURNED = 64
 };
 
+enum StorageOperation : uint32_t {
+  STORAGE_OP_NONE = 0,
+  STORAGE_OP_OPEN = 1,
+  STORAGE_OP_EXISTS = 2,
+  STORAGE_OP_MKDIR = 3,
+  STORAGE_OP_WRITE = 4,
+  STORAGE_OP_READ = 5,
+  STORAGE_OP_FLUSH = 6,
+  STORAGE_OP_CLOSE = 7,
+  STORAGE_OP_SIZE = 8,
+  STORAGE_OP_SEEK = 9,
+  STORAGE_OP_REMOVE = 10,
+  STORAGE_OP_RENAME = 11,
+  STORAGE_OP_DIR_OPEN = 12,
+  STORAGE_OP_DIR_NEXT = 13,
+  STORAGE_OP_RMDIR = 14
+};
+
+enum StorageContext : uint32_t {
+  STORAGE_CTX_NONE = 0,
+  STORAGE_CTX_SAVE_PREPARE = 1,
+  STORAGE_CTX_META_PREPARE = 2,
+  STORAGE_CTX_META_WRITE = 3,
+  STORAGE_CTX_META_FINISH = 4,
+  STORAGE_CTX_META_VERIFY = 5,
+  STORAGE_CTX_META_COMMIT = 6,
+  STORAGE_CTX_REGION_APPEND_SCAN = 7,
+  STORAGE_CTX_REGION_APPEND_WRITE = 8,
+  STORAGE_CTX_REGION_APPEND_FINISH = 9,
+  STORAGE_CTX_REGION_COMPACT_SCAN = 10,
+  STORAGE_CTX_REGION_COMPACT_WRITE = 11,
+  STORAGE_CTX_REGION_COMPACT_FINISH = 12,
+  STORAGE_CTX_REGION_COMPACT_VERIFY = 13,
+  STORAGE_CTX_REGION_COMPACT_COMMIT = 14,
+  STORAGE_CTX_SAVE_DISCOVERY = 15
+};
+
 struct Breadcrumb {
   uint32_t magic;
   uint32_t bootId;
@@ -131,12 +169,38 @@ struct HeapSnapshot {
   uint32_t checksum;
 };
 
+struct StorageOperationRecord {
+  uint32_t magic;
+  uint32_t bootId;
+  uint32_t sequence;
+  uint32_t operation;
+  uint32_t context;
+  uint32_t phase; // 1 = operation entered; 2 = operation returned.
+  uint32_t requested;
+  uint32_t result;
+  uint32_t startMillis;
+  uint32_t elapsedMicros;
+  uint32_t pathHash;
+  uint32_t auxPathHash;
+  char path[16];
+  uint32_t checksum;
+};
+
 static_assert(sizeof(HeapSnapshot) == 32, "RTC heap snapshot layout changed");
+static_assert(sizeof(StorageOperationRecord) == 68, "RTC storage operation layout changed");
 static_assert(sizeof(Breadcrumb) == 16, "RTC breadcrumb must be 4-byte packed");
 static_assert(sizeof(CrashRecord) == 124, "RTC crash record layout changed");
 
 static uint32_t boot_id = 0;
 static uint32_t current_stage = STAGE_UNKNOWN;
+static uint32_t storage_context = STORAGE_CTX_NONE;
+static uint32_t storage_sequence = 0;
+static StorageOperationRecord active_storage_record = {};
+static constexpr uint32_t STORAGE_MAGIC = 0x4D535354UL; // "MSST"
+static constexpr uint32_t STORAGE_PHASE_BEGIN = 1;
+static constexpr uint32_t STORAGE_PHASE_DONE = 2;
+static constexpr uint32_t STORAGE_RESULT_UNKNOWN = 0xFFFFFFFFUL;
+static constexpr uint32_t STORAGE_RESULT_ERROR = 0xFFFFFFFEUL;
 
 static uint32_t checksumWords(const uint32_t* words, size_t count) {
   uint32_t h = 2166136261UL;
@@ -215,6 +279,107 @@ static const char* stageName(uint32_t stage) {
     case STAGE_LOOP_ADMIN_RETURNED: return "LOOP_ADMIN_RETURNED";
     default: return "UNKNOWN";
   }
+}
+
+static const char* storageOperationName(uint32_t operation) {
+  switch (operation) {
+    case STORAGE_OP_OPEN: return "OPEN";
+    case STORAGE_OP_EXISTS: return "EXISTS";
+    case STORAGE_OP_MKDIR: return "MKDIR";
+    case STORAGE_OP_WRITE: return "WRITE";
+    case STORAGE_OP_READ: return "READ";
+    case STORAGE_OP_FLUSH: return "FLUSH";
+    case STORAGE_OP_CLOSE: return "CLOSE";
+    case STORAGE_OP_SIZE: return "SIZE";
+    case STORAGE_OP_SEEK: return "SEEK";
+    case STORAGE_OP_REMOVE: return "REMOVE";
+    case STORAGE_OP_RENAME: return "RENAME";
+    case STORAGE_OP_DIR_OPEN: return "DIR_OPEN";
+    case STORAGE_OP_DIR_NEXT: return "DIR_NEXT";
+    case STORAGE_OP_RMDIR: return "RMDIR";
+    default: return "UNKNOWN";
+  }
+}
+
+static const char* storageContextName(uint32_t context) {
+  switch (context) {
+    case STORAGE_CTX_SAVE_PREPARE: return "SAVE_PREPARE";
+    case STORAGE_CTX_META_PREPARE: return "META_PREPARE";
+    case STORAGE_CTX_META_WRITE: return "META_WRITE";
+    case STORAGE_CTX_META_FINISH: return "META_FINISH";
+    case STORAGE_CTX_META_VERIFY: return "META_VERIFY";
+    case STORAGE_CTX_META_COMMIT: return "META_COMMIT";
+    case STORAGE_CTX_REGION_APPEND_SCAN: return "REGION_APPEND_SCAN";
+    case STORAGE_CTX_REGION_APPEND_WRITE: return "REGION_APPEND_WRITE";
+    case STORAGE_CTX_REGION_APPEND_FINISH: return "REGION_APPEND_FINISH";
+    case STORAGE_CTX_REGION_COMPACT_SCAN: return "REGION_COMPACT_SCAN";
+    case STORAGE_CTX_REGION_COMPACT_WRITE: return "REGION_COMPACT_WRITE";
+    case STORAGE_CTX_REGION_COMPACT_FINISH: return "REGION_COMPACT_FINISH";
+    case STORAGE_CTX_REGION_COMPACT_VERIFY: return "REGION_COMPACT_VERIFY";
+    case STORAGE_CTX_REGION_COMPACT_COMMIT: return "REGION_COMPACT_COMMIT";
+    case STORAGE_CTX_SAVE_DISCOVERY: return "SAVE_DISCOVERY";
+    default: return "NONE";
+  }
+}
+
+static uint32_t storagePathHash(const char* path) {
+  if (!path) return 0;
+  uint32_t h = 2166136261UL;
+  while (*path) { h ^= (uint8_t)*path++; h *= 16777619UL; }
+  return h;
+}
+
+static void setStorageContext(uint32_t context) { storage_context = context; }
+
+static void writeStorageOperationRecord() {
+  active_storage_record.checksum = checksumWords(
+      reinterpret_cast<const uint32_t*>(&active_storage_record),
+      (sizeof(active_storage_record) / sizeof(uint32_t)) - 1);
+  ESP.rtcUserMemoryWrite(RTC_STORAGE_OFFSET,
+                         reinterpret_cast<uint32_t*>(&active_storage_record),
+                         sizeof(active_storage_record));
+}
+
+static uint32_t beginStorageOperation(uint32_t operation, uint32_t requested,
+                                      const char* path, const char* auxPath = nullptr) {
+  StorageOperationRecord record = {};
+  record.magic = STORAGE_MAGIC;
+  record.bootId = boot_id;
+  record.sequence = ++storage_sequence;
+  record.operation = operation;
+  record.context = storage_context;
+  record.phase = STORAGE_PHASE_BEGIN;
+  record.requested = requested;
+  record.result = STORAGE_RESULT_UNKNOWN;
+  record.startMillis = millis();
+  record.elapsedMicros = 0;
+  record.pathHash = storagePathHash(path);
+  record.auxPathHash = storagePathHash(auxPath);
+  if (path) {
+    size_t i = 0;
+    for (; i + 1 < sizeof(record.path) && path[i]; ++i) record.path[i] = path[i];
+    record.path[i] = 0;
+  }
+  active_storage_record = record;
+  writeStorageOperationRecord();
+  return micros(); // Exclude the RTC begin-record write from the measured API duration.
+}
+
+static void endStorageOperation(uint32_t startedMicros, uint32_t result) {
+  if (!active_storage_record.magic || active_storage_record.phase != STORAGE_PHASE_BEGIN) return;
+  active_storage_record.phase = STORAGE_PHASE_DONE;
+  active_storage_record.result = result;
+  active_storage_record.elapsedMicros = (uint32_t)(micros() - startedMicros);
+  writeStorageOperationRecord();
+}
+
+static bool readStorageOperationRecord(StorageOperationRecord& out) {
+  if (!ESP.rtcUserMemoryRead(RTC_STORAGE_OFFSET,
+                             reinterpret_cast<uint32_t*>(&out), sizeof(out))) return false;
+  return out.magic == STORAGE_MAGIC &&
+         out.phase >= STORAGE_PHASE_BEGIN && out.phase <= STORAGE_PHASE_DONE &&
+         out.checksum == checksumWords(reinterpret_cast<const uint32_t*>(&out),
+                                       (sizeof(out) / sizeof(uint32_t)) - 1);
 }
 
 static bool readBreadcrumb(Breadcrumb& out) {
@@ -344,15 +509,18 @@ static void setStage(uint32_t stage) { storeStage(stage, true); }
 static void setStageQuiet(uint32_t stage) { storeStage(stage, false); }
 
 static uint32_t stageForAppState(uint8_t state) {
+  // Numeric values mirror AppState in device_session.h. Keeping this mapping
+  // numeric allows the diagnostics header to be included by device_platform.h
+  // before the application-state enum is declared.
   switch (state) {
-    case STATE_SPLASH: return STAGE_SPLASH_IDLE;
-    case STATE_MENU_MAIN: return STAGE_MENU_MAIN;
-    case STATE_MENU_PLAY: return STAGE_MENU_PLAY;
-    case STATE_MENU_NEW_WORLD: return STAGE_MENU_NEW_WORLD;
-    case STATE_MENU_ENGINE: return STAGE_MENU_ENGINE;
-    case STATE_MENU_RENDER: return STAGE_MENU_RENDER_SETTINGS;
-    case STATE_MENU_WIFI: return STAGE_MENU_WIFI;
-    case STATE_PLAYING: return STAGE_GAMEPLAY;
+    case 0: return STAGE_SPLASH_IDLE;
+    case 1: return STAGE_MENU_MAIN;
+    case 2: return STAGE_MENU_PLAY;
+    case 3: return STAGE_MENU_NEW_WORLD;
+    case 4: return STAGE_MENU_ENGINE;
+    case 5: return STAGE_MENU_RENDER_SETTINGS;
+    case 6: return STAGE_MENU_WIFI;
+    case 7: return STAGE_GAMEPLAY;
     default: return STAGE_UNKNOWN;
   }
 }
@@ -433,6 +601,25 @@ static void beginBoot() {
                   (unsigned long)adminPost.fragmentationPercent);
   } else {
     Serial.println("[MEM-ADMIN] No matching post-service sample");
+  }
+
+  StorageOperationRecord storage;
+  if (havePrevious && readStorageOperationRecord(storage) && storage.bootId == previous.bootId) {
+    const char* phase = storage.phase == STORAGE_PHASE_BEGIN ? "IN-FLIGHT" : "COMPLETED";
+    char resultText[16];
+    if (storage.result == STORAGE_RESULT_UNKNOWN) strcpy(resultText, "unknown");
+    else if (storage.result == STORAGE_RESULT_ERROR) strcpy(resultText, "error(-1)");
+    else snprintf(resultText, sizeof(resultText), "%lu", (unsigned long)storage.result);
+    Serial.printf("[STORAGE] Last op: %s | context=%s | op=%s | requested=%lu | result=%s | elapsed=%lu us | t=%lu ms | path=%s | hash=%08lx\n",
+                  phase, storageContextName(storage.context), storageOperationName(storage.operation),
+                  (unsigned long)storage.requested, resultText,
+                  (unsigned long)storage.elapsedMicros, (unsigned long)storage.startMillis,
+                  storage.path, (unsigned long)storage.pathHash);
+    if (storage.auxPathHash) {
+      Serial.printf("[STORAGE] Secondary path hash=%08lx\n", (unsigned long)storage.auxPathHash);
+    }
+  } else {
+    Serial.println("[STORAGE] No matching storage-operation record");
   }
 
   boot_id = havePrevious ? previous.bootId + 1U : 1U;
@@ -522,7 +709,28 @@ enum Stage : uint32_t {
   STAGE_ADMIN_STATUS_PUBLISH = 62, STAGE_ADMIN_STATUS_DONE = 63,
   STAGE_LOOP_ADMIN_RETURNED = 64
 };
+enum StorageOperation : uint32_t {
+  STORAGE_OP_NONE = 0, STORAGE_OP_OPEN = 1, STORAGE_OP_EXISTS = 2,
+  STORAGE_OP_MKDIR = 3, STORAGE_OP_WRITE = 4, STORAGE_OP_READ = 5,
+  STORAGE_OP_FLUSH = 6, STORAGE_OP_CLOSE = 7, STORAGE_OP_SIZE = 8,
+  STORAGE_OP_SEEK = 9, STORAGE_OP_REMOVE = 10, STORAGE_OP_RENAME = 11,
+  STORAGE_OP_DIR_OPEN = 12, STORAGE_OP_DIR_NEXT = 13
+};
+enum StorageContext : uint32_t {
+  STORAGE_CTX_NONE = 0, STORAGE_CTX_SAVE_PREPARE = 1, STORAGE_CTX_META_PREPARE = 2,
+  STORAGE_CTX_META_WRITE = 3, STORAGE_CTX_META_FINISH = 4, STORAGE_CTX_META_VERIFY = 5,
+  STORAGE_CTX_META_COMMIT = 6, STORAGE_CTX_REGION_APPEND_SCAN = 7,
+  STORAGE_CTX_REGION_APPEND_WRITE = 8, STORAGE_CTX_REGION_APPEND_FINISH = 9,
+  STORAGE_CTX_REGION_COMPACT_SCAN = 10, STORAGE_CTX_REGION_COMPACT_WRITE = 11,
+  STORAGE_CTX_REGION_COMPACT_FINISH = 12, STORAGE_CTX_REGION_COMPACT_VERIFY = 13,
+  STORAGE_CTX_REGION_COMPACT_COMMIT = 14, STORAGE_CTX_SAVE_DISCOVERY = 15
+};
+static constexpr uint32_t STORAGE_RESULT_UNKNOWN = 0xFFFFFFFFUL;
+static constexpr uint32_t STORAGE_RESULT_ERROR = 0xFFFFFFFEUL;
 static inline void beginBoot() {}
+static inline void setStorageContext(uint32_t) {}
+static inline uint32_t beginStorageOperation(uint32_t, uint32_t, const char*, const char* = nullptr) { return 0; }
+static inline void endStorageOperation(uint32_t, uint32_t) {}
 static inline void setStage(uint32_t) {}
 static inline void setStageQuiet(uint32_t) {}
 static inline void recordSplashHeapSnapshot(uint32_t) {}

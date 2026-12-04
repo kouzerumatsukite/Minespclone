@@ -15,7 +15,7 @@ static bool parseRegionPath(const char* path,int32_t& rx,int32_t& rz,bool& dirty
  else return false;
  rx=(int32_t)x;rz=(int32_t)z;return true;
 }
-static bool readRecord(PlatformFile& f,Record& r){if(f.read(r.h,10)!=10)return false;readRecordLength(r);return validRecordHeader(r)&&f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n,platformYield)==read32(r.h+6);}
+static bool readRecord(PlatformFile& f,Record& r,const char* path=nullptr){if(platformFileRead(f,r.h,10,path)!=10)return false;readRecordLength(r);return validRecordHeader(r)&&platformFileRead(f,r.buf,r.n,path)==r.n&&checksum(r.h[2],r.buf,r.n,platformYield)==read32(r.h+6);}
 static bool decode(const Record& r,uint8_t* raw){if(!r.n){memset(raw,0,256);return true;}return voxelcodec::decode(r.buf,r.n,raw,nullptr,platformYield);}
 // One bounded LRU shared by positive and negative dirty-file lookups.
 #ifndef REGION_CACHE_ENTRIES
@@ -68,29 +68,29 @@ static CacheEntry* indexDirty(const char* p){
  memset(e,0,sizeof(*e));strncpy(e->path,p,sizeof(e->path)-1);e->valid=true;e->clean=true;e->age=clockAge;
  if(!platformExists(p))return e;
  PlatformFile f=platformOpen(p,"r");if(!f){e->valid=false;e->clean=false;return e;}
- const size_t end=f.size();size_t pos=0;Record r;
- if(end>0xfffffffeU){e->clean=false;e->valid=false;f.close();return e;}
+ const size_t end=platformFileSize(f,p);size_t pos=0;Record r;
+ if(end>0xfffffffeU){e->clean=false;e->valid=false;platformFileClose(f,p);return e;}
  while(pos<end){
   size_t remaining=end-pos;bool shortTail=remaining<10,ok=false;
-  if(!shortTail&&f.read(r.h,10)==10){
+  if(!shortTail&&platformFileRead(f,r.h,10,p)==10){
    readRecordLength(r);
    bool header=validRecordHeader(r);
-   if(header){shortTail=remaining-10<r.n;if(!shortTail)ok=f.read(r.buf,r.n)==r.n&&checksum(r.h[2],r.buf,r.n,platformYield)==read32(r.h+6);}
+   if(header){shortTail=remaining-10<r.n;if(!shortTail)ok=platformFileRead(f,r.buf,r.n,p)==r.n&&checksum(r.h[2],r.buf,r.n,platformYield)==read32(r.h+6);}
   }
   if(!ok){e->clean=false;e->torn=shortTail;break;}
   e->offsets[r.h[2]]=uint32_t(pos)+1;pos+=10+r.n;++cacheStats.records;platformYield();
  }
- e->end=uint32_t(pos);f.close();return e;
+ e->end=uint32_t(pos);platformFileClose(f,p);return e;
 }
 static int dirtyLookup(const char*p,unsigned k,Record& out,bool* clean=nullptr,bool* torn=nullptr){
  if(k>=64)return -1;CacheEntry* e=indexDirty(p);if(!e){if(clean)*clean=false;if(torn)*torn=false;return -1;}if(clean)*clean=e->clean;if(torn)*torn=e->torn;
  uint32_t off=e->offsets[k];if(!off)return e->valid?0:-1;
  PlatformFile f=platformOpen(p,"r");if(!f){e->valid=false;if(clean)*clean=false;if(torn)*torn=false;return -1;}
- bool ok=f.seek(off-1,PLATFORM_SEEK_CUR)&&readRecord(f,out)&&out.h[2]==k;f.close();
+ bool ok=platformFileSeek(f,off-1,PLATFORM_SEEK_CUR,p)&&readRecord(f,out,p)&&out.h[2]==k;platformFileClose(f,p);
  if(!ok){e->valid=false;if(clean)*clean=false;if(torn)*torn=false;return -1;}return 1;
 }
 static const unsigned HEAD=260;
-static int snapshotLookup(const char* p,unsigned k,Record& r){if(!platformExists(p))return 0;PlatformFile f=platformOpen(p,"r");if(!f)return -1;uint8_t h[4];int result=-1;if(f.read(h,4)==4&&read32(h)==0x3535524dU&&f.size()>=HEAD&&f.seek(k*4,PLATFORM_SEEK_CUR)&&f.read(h,4)==4){uint32_t off=read32(h);if(!off)result=0;else if(off>=HEAD&&off<=f.size()&&f.seek(off-8-k*4,PLATFORM_SEEK_CUR)&&readRecord(f,r)&&r.h[2]==k)result=1;}f.close();return result;}
+static int snapshotLookup(const char* p,unsigned k,Record& r){if(!platformExists(p))return 0;PlatformFile f=platformOpen(p,"r");if(!f)return -1;uint8_t h[4];int result=-1;if(platformFileRead(f,h,4,p)==4&&read32(h)==0x3535524dU&&platformFileSize(f,p)>=HEAD&&platformFileSeek(f,k*4,PLATFORM_SEEK_CUR,p)&&platformFileRead(f,h,4,p)==4){uint32_t off=read32(h);if(!off)result=0;else if(off>=HEAD&&off<=platformFileSize(f,p)&&platformFileSeek(f,off-8-k*4,PLATFORM_SEEK_CUR,p)&&readRecord(f,r,p)&&r.h[2]==k)result=1;}platformFileClose(f,p);return result;}
 static int baseLookup(const char* p,unsigned k,Record& r){int s=snapshotLookup(p,k,r);if(s>=0&&platformExists(p))return s;char bak[64];variant(bak,p,"_bak.r55");return platformExists(bak)?snapshotLookup(bak,k,r):s;}
 static int scanImpl(const char* p,unsigned k,uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");Record r;int s=dirtyLookup(d,k,r);if(s==1&&(!raw||decode(r,raw)))return 1;
  // Cache only confirmed absence of both snapshot and backup, not read failures.
@@ -103,16 +103,16 @@ static int scan(const char*p,unsigned k,uint8_t*raw){uint32_t t=platformMicros()
 static int snapshotMapStatuses(const char* p,int8_t states[64]){
  memset(states,0,64);if(!platformExists(p))return 0;
  PlatformFile f=platformOpen(p,"r");if(!f)return -1;
- uint8_t table[HEAD];bool ok=f.read(table,HEAD)==HEAD&&read32(table)==0x3535524dU&&f.size()>=HEAD;
+ uint8_t table[HEAD];bool ok=platformFileRead(f,table,HEAD,p)==HEAD&&read32(table)==0x3535524dU&&platformFileSize(f,p)>=HEAD;
  uint32_t cursor=HEAD;Record r;
  for(unsigned k=0;k<64&&ok;++k){
   const uint32_t off=read32(table+4+k*4);
   if(!off)continue;
-  if(off<cursor||off>=f.size()||!f.seek(off-cursor,PLATFORM_SEEK_CUR)||!readRecord(f,r)||r.h[2]!=k){ok=false;break;}
+  if(off<cursor||off>=platformFileSize(f,p)||!platformFileSeek(f,off-cursor,PLATFORM_SEEK_CUR,p)||!readRecord(f,r,p)||r.h[2]!=k){ok=false;break;}
   states[k]=1;cursor=off+10+r.n;platformYield();
  }
  if(!ok)for(unsigned k=0;k<64;++k)if(states[k]==0)states[k]=-1;
- f.close();return ok?1:-1;
+ platformFileClose(f,p);return ok?1:-1;
 }
 static int mapFileStatuses(const char* p,bool dirtyFile,int8_t states[64]){
  memset(states,0,64);
@@ -131,15 +131,22 @@ static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
  if(k>=64)return -1;int8_t states[64];mapFileStatuses(p,dirtyFile,states);return states[k];
 }
 static bool compact(const char* p,unsigned completed=0,unsigned total=0,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)=nullptr);
-static bool append(const char* p,unsigned k,const uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
+static bool append(const char* p,unsigned k,const uint8_t* raw){
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
+ char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;bool clean,torn;dirtyLookup(d,k,r,&clean,&torn);if(!clean&&(!torn||!compact(p)))return false;
  CacheEntry* e=indexDirty(d);if(!e||!e->valid||!e->clean)return false;uint32_t pos=e->end;
  encodeRecord(r,k,raw,platformYield);
  if(pos>0xfffffffeU-10-r.n)return false;
- PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;return false;}if(f.size()!=pos){f.close();e->valid=false;return false;}
- bool ok=f.write(r.h,10)==10&&(!r.n||f.write(r.buf,r.n)==r.n);ok=platformFinishWrite(f)&&ok;
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_WRITE);
+ PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;return false;}if(platformFileSize(f,d)!=pos){platformFileClose(f,d);e->valid=false;return false;}
+ bool ok=platformFileWrite(f,r.h,10,d)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,d)==r.n);
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_FINISH);
+ ok=platformFinishWrite(f,d)&&ok;
  if(ok){e->offsets[k]=pos+1;e->end=pos+10+r.n;}else e->valid=false;platformYield();return ok;}
 static int latest(const char* p,const char* d,unsigned k,Record& r){bool clean,torn;int s=dirtyLookup(d,k,r,&clean,&torn);if(!clean&&!torn)return -1;return s==1?s:baseLookup(p,k,r);}
-static bool compact(const char* p,unsigned completed,unsigned total,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){int32_t regionX=0,regionZ=0;bool dirtyName=false;parseRegionPath(p,regionX,regionZ,dirtyName);char d[64],tmp[64],bak[64];variant(d,p,"_dirty.r55");variant(tmp,p,"_temp.r55");variant(bak,p,"_bak.r55");// All exits invalidate cached offsets and negative existence observations.
+static bool compact(const char* p,unsigned completed,unsigned total,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
+ int32_t regionX=0,regionZ=0;bool dirtyName=false;parseRegionPath(p,regionX,regionZ,dirtyName);char d[64],tmp[64],bak[64];variant(d,p,"_dirty.r55");variant(tmp,p,"_temp.r55");variant(bak,p,"_bak.r55");// All exits invalidate cached offsets and negative existence observations.
  struct InvalidateOnExit {const char* path;~InvalidateOnExit(){invalidatePath(path);}} guard={d};
  invalidatePath(d);if(!platformExists(d))return true;
  // If interrupted after moving the previous snapshot, recover it before retrying.
@@ -151,16 +158,20 @@ static bool compact(const char* p,unsigned completed,unsigned total,void (*progr
   if(s==1){put32(table+4+k*4,pos);pos+=10+r.n;}
   platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,k+1,workTotal,regionX,regionZ);
  }
- PlatformFile f=platformOpen(tmp,"w");if(!f)return false;bool ok=f.write(table,HEAD)==HEAD;
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_WRITE);
+ PlatformFile f=platformOpen(tmp,"w");if(!f)return false;bool ok=platformFileWrite(f,table,HEAD,tmp)==HEAD;
  for(unsigned k=0;k<64&&ok;++k){
-  int s=latest(p,d,k,r);if(s<0)ok=false;else if(s==1)ok=f.write(r.h,10)==10&&(!r.n||f.write(r.buf,r.n)==r.n);
+  int s=latest(p,d,k,r);if(s<0)ok=false;else if(s==1)ok=platformFileWrite(f,r.h,10,tmp)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,tmp)==r.n);
   platformYield();if(ok&&progress&&((k&7U)==7U||k==63))progress(completed,total,64+k+1,workTotal,regionX,regionZ);
  }
- if(!platformFinishWrite(f)||!ok)return false;
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_FINISH);
+ if(!platformFinishWrite(f,tmp)||!ok)return false;
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_VERIFY);
  for(unsigned k=0;k<64;++k){
   int s=snapshotLookup(tmp,k,r);if(s<0||s!=int(read32(table+4+k*4)!=0)||(s==1&&!decode(r,raw)))return false;
   platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,128+k+1,workTotal,regionX,regionZ);
  }
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_COMMIT);
  if(platformExists(p)){
   if(platformExists(bak)){
    // A stale backup must never cause removal of a newer primary.

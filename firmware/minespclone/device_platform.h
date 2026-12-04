@@ -15,6 +15,7 @@
  */
 
 #include <Arduino.h>
+#include "device_diagnostics.h" // Storage adapter records the last active LittleFS operation.
 #include <EEPROM.h>
 #include <FS.h>
 #include <LittleFS.h>
@@ -217,29 +218,120 @@ static void platformSaveUiReset();
 #define ENGINE_FLASH PROGMEM
 using PlatformFile = File;
 #define PLATFORM_SEEK_CUR SeekCur
-static inline PlatformFile platformOpen(const char* p,const char* mode) { return LittleFS.open(p,mode); }
-static inline bool platformFinishWrite(PlatformFile& f) { f.flush(); f.close(); return true; }
-static inline bool platformExists(const char* p) { return LittleFS.exists(p); }
-static inline void platformMkdir(const char* p) { LittleFS.mkdir(p); }
+static inline PlatformFile platformOpen(const char* p,const char* mode) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_OPEN,0,p);
+  PlatformFile f=LittleFS.open(p,mode);
+  MinespcloneDiag::endStorageOperation(token,f?1U:0U);
+  return f;
+}
+static inline size_t platformFileWrite(PlatformFile& f,const uint8_t* data,size_t len,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_WRITE,(uint32_t)len,path);
+  const size_t result=f.write(data,len);
+  MinespcloneDiag::endStorageOperation(token,(uint32_t)result);
+  return result;
+}
+static inline int platformFileRead(PlatformFile& f,uint8_t* data,size_t len,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_READ,(uint32_t)len,path);
+  const int result=f.read(data,len);
+  MinespcloneDiag::endStorageOperation(token,result<0?MinespcloneDiag::STORAGE_RESULT_ERROR:(uint32_t)result);
+  return result;
+}
+static inline size_t platformFileSize(PlatformFile& f,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_SIZE,0,path);
+  const size_t result=f.size();
+  MinespcloneDiag::endStorageOperation(token,(uint32_t)result);
+  return result;
+}
+static inline bool platformFileSeek(PlatformFile& f,uint32_t offset,SeekMode mode,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_SEEK,offset,path);
+  const bool result=f.seek(offset,mode);
+  MinespcloneDiag::endStorageOperation(token,result?1U:0U);
+  return result;
+}
+static inline void platformFileFlush(PlatformFile& f,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_FLUSH,0,path);
+  f.flush();
+  MinespcloneDiag::endStorageOperation(token,1U); // File::flush() exposes no status on this core.
+}
+static inline void platformFileClose(PlatformFile& f,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_CLOSE,0,path);
+  f.close();
+  MinespcloneDiag::endStorageOperation(token,1U);
+}
+static inline bool platformFinishWrite(PlatformFile& f,const char* path=nullptr) {
+  platformFileFlush(f,path);
+  platformFileClose(f,path);
+  return true;
+}
+static inline bool platformExists(const char* p) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_EXISTS,0,p);
+  const bool result=LittleFS.exists(p);
+  MinespcloneDiag::endStorageOperation(token,result?1U:0U);
+  return result;
+}
+static inline void platformMkdir(const char* p) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_MKDIR,0,p);
+  const bool result=LittleFS.mkdir(p);
+  MinespcloneDiag::endStorageOperation(token,result?1U:0U);
+}
 static void platformRemoveDirectory(const char* path) {
 #if defined(ESP32)
-  File dir=LittleFS.open(path); if(!dir) return;
-  for(File f=dir.openNextFile(); f; f=dir.openNextFile()) { String name=f.path(); f.close(); LittleFS.remove(name); }
+  const uint32_t openToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_DIR_OPEN,0,path);
+  File dir=LittleFS.open(path);
+  MinespcloneDiag::endStorageOperation(openToken,dir?1U:0U);
+  if(!dir) return;
+  for(File f=dir.openNextFile(); f; f=dir.openNextFile()) {
+    String name=f.path(); f.close();
+    const uint32_t removeToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_REMOVE,0,name.c_str());
+    const bool removed=LittleFS.remove(name);
+    MinespcloneDiag::endStorageOperation(removeToken,removed?1U:0U);
+  }
   dir.close();
 #else
+  const uint32_t openToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_DIR_OPEN,0,path);
   Dir dir=LittleFS.openDir(path);
-  while(dir.next()) { String name=String(path)+"/"+dir.fileName(); LittleFS.remove(name); }
+  MinespcloneDiag::endStorageOperation(openToken,1U);
+  while(true) {
+    const uint32_t nextToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_DIR_NEXT,0,path);
+    const bool hasNext=dir.next();
+    MinespcloneDiag::endStorageOperation(nextToken,hasNext?1U:0U);
+    if(!hasNext) break;
+    String name=String(path)+"/"+dir.fileName();
+    const uint32_t removeToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_REMOVE,0,name.c_str());
+    const bool removed=LittleFS.remove(name);
+    MinespcloneDiag::endStorageOperation(removeToken,removed?1U:0U);
+  }
 #endif
-  LittleFS.rmdir(path);
+  const uint32_t removeDirToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_RMDIR,0,path);
+  const bool removedDir=LittleFS.rmdir(path);
+  MinespcloneDiag::endStorageOperation(removeDirToken,removedDir?1U:0U);
 }
-static bool platformRemove(const char* p){return LittleFS.remove(p);}
-static bool platformRename(const char* a,const char* b){return LittleFS.rename(a,b);}
+static bool platformRemove(const char* p){
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_REMOVE,0,p);
+  const bool result=LittleFS.remove(p);
+  MinespcloneDiag::endStorageOperation(token,result?1U:0U);
+  return result;
+}
+static bool platformRename(const char* a,const char* b){
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_RENAME,0,a,b);
+  const bool result=LittleFS.rename(a,b);
+  MinespcloneDiag::endStorageOperation(token,result?1U:0U);
+  return result;
+}
 static bool platformNextDirty(const char* dir,char* out,size_t cap){
 #if defined(ESP32)
  File folder=LittleFS.open(dir); if(!folder)return false;
  for(File f=folder.openNextFile();f;f=folder.openNextFile()) {String name=f.path();f.close();
 #else
- Dir folder=LittleFS.openDir(dir);while(folder.next()){String name=folder.fileName();
+ const uint32_t openToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_DIR_OPEN,0,dir);
+ Dir folder=LittleFS.openDir(dir);
+ MinespcloneDiag::endStorageOperation(openToken,1U);
+ while(true) {
+  const uint32_t nextToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_DIR_NEXT,0,dir);
+  const bool hasNext=folder.next();
+  MinespcloneDiag::endStorageOperation(nextToken,hasNext?1U:0U);
+  if(!hasNext)break;
+  String name=folder.fileName();
 #endif
  if(!name.startsWith("/"))name=String(dir)+"/"+name;
  if(name.endsWith("_dirty.r55")){name.remove(name.length()-10);name+=".r55";if(name.length()>=cap)return false;strcpy(out,name.c_str());return true;}}
@@ -255,7 +347,15 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
  File folder=LittleFS.open(dir);if(!folder)return;
  for(File f=folder.openNextFile();f;f=folder.openNextFile()){String name=f.path();f.close();
 #else
- Dir folder=LittleFS.openDir(dir);while(folder.next()){String name=String(dir)+"/"+folder.fileName();
+ const uint32_t openToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_DIR_OPEN,0,dir);
+ Dir folder=LittleFS.openDir(dir);
+ MinespcloneDiag::endStorageOperation(openToken,1U);
+ while(true){
+  const uint32_t nextToken=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_DIR_NEXT,0,dir);
+  const bool hasNext=folder.next();
+  MinespcloneDiag::endStorageOperation(nextToken,hasNext?1U:0U);
+  if(!hasNext)break;
+  String name=String(dir)+"/"+folder.fileName();
 #endif
   int slash=name.lastIndexOf('/');String base=slash>=0?name.substring(slash+1):name;
   if(!base.startsWith("r_")||!(base.endsWith(".r55")||base.endsWith("_dirty.r55")))continue;

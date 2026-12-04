@@ -115,3 +115,55 @@ the last successful return.
 The stage identifies the last persisted boundary, not necessarily the exact
 instruction that caused a reset. The diagnostic RTC writes add temporary runtime
 overhead; remove the extra stages and heap samples after the fault is isolated.
+
+
+## V62d — LittleFS operation diagnostics
+
+V62d preserves V62c's RTC reset breadcrumbs, heap snapshots, admin snapshots, and
+ESP8266 scheduler hook. It adds one checksummed RTC record at byte offset 368
+for the most recent LittleFS operation. The record is written immediately before
+and immediately after each instrumented operation, so a reset during an API call
+leaves a `phase=IN-FLIGHT` record. A completed call leaves `phase=COMPLETED` with
+its result and elapsed microseconds.
+
+Instrumented operations include file open, read, write, size, seek, flush, close,
+exists, mkdir, remove, rmdir, rename, and region-directory open/next. Directory removal and dirty-file discovery are instrumented too. The record includes
+the active save context, requested byte count (where applicable), result, a short
+path prefix, path hash, and a secondary path hash for rename.
+
+Save contexts distinguish metadata preparation/write/flush/read-back/commit,
+region append scan/write/finish, and region compaction scan/write/finish/verify/
+commit. `File::flush()` and `File::close()` on this ESP8266 core do not return a
+status value; V62d records their entry, completion, and duration, but cannot infer
+a success code from those void APIs.
+
+On the next boot, look for `[STORAGE] Last op:`. `IN-FLIGHT` means the last
+operation entered but did not record its return. `COMPLETED` means the operation
+returned; the subsequent reset may have happened later. This is a diagnostic
+record, not proof that the operation itself caused the reset.
+
+The additional RTC writes add diagnostic overhead. Use V62d to localize the
+problem, then remove or disable this instrumentation for a normal release.
+
+## V62e — quiet compaction LCD experiment
+
+`MINESPCLONE_DIAG_QUIET_COMPACTION_LCD` defaults to `1`. During
+`regionstore::compactWorld()` progress callbacks, V62e retains the same
+`mapFileStatuses()` LittleFS reads but skips map painting and progress-bar/text
+updates to the TFT. Cancellation polling, progress tracking, and `platformYield()`
+remain active. The display is refreshed after compaction returns.
+
+This is the primary isolation experiment: it removes the progress callback's
+TFT SPI transactions while preserving its additional LittleFS map-status reads.
+Set the macro to `0` for the original behavior and an A/B comparison.
+
+A second switch, `MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN`, defaults to `0`.
+Set it to `1` only for a second-stage test that also skips those progress-only
+LittleFS map-status reads. This distinguishes LCD/SPI interaction from the
+extra filesystem reads. Neither setting changes LittleFS's own flash read path.
+
+This is an experiment, not a claimed fix for instruction-cache corruption.
+Keep the V62d RTC crash and storage-operation records so the failing operation
+can still be compared. The sketch archive does not include the installed
+ESP8266 Arduino core, so no instrumentation was added inside `flash_hal_read()`
+or `ESP.flashRead()`.
