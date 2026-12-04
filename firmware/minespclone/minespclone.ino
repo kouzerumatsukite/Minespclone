@@ -1,4 +1,4 @@
-// V62b: Arduino entry point + ESP8266 loop_end scheduler diagnostics. Include order is intentional.
+// V62c: Arduino entry point + ESP8266 loop_end scheduler diagnostics. Include order is intentional.
 #include "device_platform.h"
 #include "engine.h"
 #include "device_session.h"

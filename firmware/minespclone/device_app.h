@@ -119,6 +119,9 @@ static void appLoop() {
   pollWifiStatusAsync();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_ADMIN_SERVICE);
   serviceAdmin();
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_ADMIN_RETURNED);
+  MinespcloneDiag::recordAdminHeapSnapshot(
+      MinespcloneDiag::STAGE_LOOP_ADMIN_RETURNED, false);
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
   if (wanted >= 0 && wanted <= 3) {

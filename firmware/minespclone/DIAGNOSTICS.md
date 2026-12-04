@@ -1,4 +1,4 @@
-# ESP8266 crash diagnostics (V62b)
+# ESP8266 crash diagnostics (V62c)
 
 ## Serial output
 
@@ -94,3 +94,24 @@ final scheduling call) becomes the next area to isolate.
 These additional breadcrumbs perform RTC writes at scheduler boundaries on
 each loop return. They are intended as temporary diagnostics and can add some
 runtime overhead; remove or reduce them after the watchdog location is found.
+
+
+## V62c admin-service diagnostics
+
+The main loop now records `LOOP_ADMIN_RETURNED` immediately after `serviceAdmin()`
+returns. Inside `serviceAdmin()`, quiet checkpoints bracket the mailbox read,
+pending-command dispatch (with separate stage IDs for world start/save/stop,
+engine configuration, Wi-Fi configuration, and world toggle), the status-update
+throttle, status formatting, and status publication.
+
+The diagnostics also retain two additional checksummed RTC heap snapshots: one
+near the start of `serviceAdmin()` and one immediately after it returns. These
+are stored separately from the splash snapshots and printed at boot as
+`[MEM-ADMIN] Before` and `[MEM-ADMIN] After`. Each side is throttled independently
+to at most one sample per second. If a reset occurs inside the service, the
+pre-service sample remains available while the post-service sample reflects
+the last successful return.
+
+The stage identifies the last persisted boundary, not necessarily the exact
+instruction that caused a reset. The diagnostic RTC writes add temporary runtime
+overhead; remove the extra stages and heap samples after the fault is isolated.

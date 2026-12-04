@@ -18,6 +18,8 @@ namespace MinespcloneDiag {
 static constexpr uint32_t RTC_CRASH_OFFSET = 32; // 128-byte byte offset; OTA-reserved first 128 bytes skipped.
 static constexpr uint32_t RTC_STAGE_OFFSET = 64; // 256-byte byte offset.
 static constexpr uint32_t RTC_HEAP_OFFSET = 68;  // 272-byte byte offset; follows the 16-byte stage record.
+static constexpr uint32_t RTC_ADMIN_PRE_HEAP_OFFSET = 76;  // 304-byte byte offset.
+static constexpr uint32_t RTC_ADMIN_POST_HEAP_OFFSET = 84; // 336-byte byte offset.
 static constexpr uint32_t BREADCRUMB_MAGIC = 0x4D534243UL; // "MSBC"
 static constexpr uint32_t CRASH_MAGIC = 0x4D534352UL;      // "MSCR"
 static constexpr uint32_t CRASH_VERSION = 1;
@@ -74,7 +76,22 @@ enum Stage : uint32_t {
   STAGE_LOOP_END_SCHEDULED = 46,
   STAGE_LOOP_END_SCHEDULED_DONE = 47,
   STAGE_LOOP_END_RECURRENT = 48,
-  STAGE_LOOP_END_DONE = 49
+  STAGE_LOOP_END_DONE = 49,
+  STAGE_ADMIN_MAILBOX_TAKE = 50,
+  STAGE_ADMIN_MAILBOX_READY = 51,
+  STAGE_ADMIN_COMMAND_BEGIN = 52,
+  STAGE_ADMIN_CMD_START_WORLD = 53,
+  STAGE_ADMIN_CMD_SAVE_WORLD = 54,
+  STAGE_ADMIN_CMD_STOP_WORLD = 55,
+  STAGE_ADMIN_CMD_ENGINE_CONFIG = 56,
+  STAGE_ADMIN_CMD_WIFI_CONFIG = 57,
+  STAGE_ADMIN_CMD_TOGGLE_WORLD = 58,
+  STAGE_ADMIN_COMMAND_DONE = 59,
+  STAGE_ADMIN_STATUS_THROTTLE = 60,
+  STAGE_ADMIN_STATUS_FORMAT = 61,
+  STAGE_ADMIN_STATUS_PUBLISH = 62,
+  STAGE_ADMIN_STATUS_DONE = 63,
+  STAGE_LOOP_ADMIN_RETURNED = 64
 };
 
 struct Breadcrumb {
@@ -181,6 +198,21 @@ static const char* stageName(uint32_t stage) {
     case STAGE_LOOP_END_SCHEDULED_DONE: return "LOOP_END_SCHEDULED_DONE";
     case STAGE_LOOP_END_RECURRENT: return "LOOP_END_RECURRENT";
     case STAGE_LOOP_END_DONE: return "LOOP_END_DONE";
+    case STAGE_ADMIN_MAILBOX_TAKE: return "ADMIN_MAILBOX_TAKE";
+    case STAGE_ADMIN_MAILBOX_READY: return "ADMIN_MAILBOX_READY";
+    case STAGE_ADMIN_COMMAND_BEGIN: return "ADMIN_COMMAND_BEGIN";
+    case STAGE_ADMIN_CMD_START_WORLD: return "ADMIN_CMD_START_WORLD";
+    case STAGE_ADMIN_CMD_SAVE_WORLD: return "ADMIN_CMD_SAVE_WORLD";
+    case STAGE_ADMIN_CMD_STOP_WORLD: return "ADMIN_CMD_STOP_WORLD";
+    case STAGE_ADMIN_CMD_ENGINE_CONFIG: return "ADMIN_CMD_ENGINE_CONFIG";
+    case STAGE_ADMIN_CMD_WIFI_CONFIG: return "ADMIN_CMD_WIFI_CONFIG";
+    case STAGE_ADMIN_CMD_TOGGLE_WORLD: return "ADMIN_CMD_TOGGLE_WORLD";
+    case STAGE_ADMIN_COMMAND_DONE: return "ADMIN_COMMAND_DONE";
+    case STAGE_ADMIN_STATUS_THROTTLE: return "ADMIN_STATUS_THROTTLE";
+    case STAGE_ADMIN_STATUS_FORMAT: return "ADMIN_STATUS_FORMAT";
+    case STAGE_ADMIN_STATUS_PUBLISH: return "ADMIN_STATUS_PUBLISH";
+    case STAGE_ADMIN_STATUS_DONE: return "ADMIN_STATUS_DONE";
+    case STAGE_LOOP_ADMIN_RETURNED: return "LOOP_ADMIN_RETURNED";
     default: return "UNKNOWN";
   }
 }
@@ -204,12 +236,24 @@ static bool readCrashRecord(CrashRecord& out) {
                                         (sizeof(out) / sizeof(uint32_t)) - 1);
 }
 
-static bool readHeapSnapshot(HeapSnapshot& out) {
-  if (!ESP.rtcUserMemoryRead(RTC_HEAP_OFFSET,
+static bool readHeapSnapshotAt(uint32_t offset, HeapSnapshot& out) {
+  if (!ESP.rtcUserMemoryRead(offset,
                              reinterpret_cast<uint32_t*>(&out), sizeof(out)))
     return false;
   return out.magic == HEAP_MAGIC &&
          out.checksum == checksumWords(reinterpret_cast<const uint32_t*>(&out), 7);
+}
+
+static bool readHeapSnapshot(HeapSnapshot& out) {
+  return readHeapSnapshotAt(RTC_HEAP_OFFSET, out);
+}
+
+static bool readAdminPreHeapSnapshot(HeapSnapshot& out) {
+  return readHeapSnapshotAt(RTC_ADMIN_PRE_HEAP_OFFSET, out);
+}
+
+static bool readAdminPostHeapSnapshot(HeapSnapshot& out) {
+  return readHeapSnapshotAt(RTC_ADMIN_POST_HEAP_OFFSET, out);
 }
 
 // Capture a persistent heap sample near the splash yield boundary. Separate
@@ -244,6 +288,37 @@ static void recordSplashHeapSnapshot(uint32_t stage) {
   snapshot.checksum = checksumWords(reinterpret_cast<const uint32_t*>(&snapshot), 7);
   ESP.rtcUserMemoryWrite(RTC_HEAP_OFFSET,
                          reinterpret_cast<uint32_t*>(&snapshot), sizeof(snapshot));
+}
+
+// Keep separate, throttled heap samples immediately before and after the
+// admin service. The two RTC slots let the next boot compare the last
+// completed service with the most recent entry that may have reset mid-call.
+static void recordAdminHeapSnapshot(uint32_t stage, bool beforeService) {
+  static uint32_t lastBeforeSampleMs = 0;
+  static uint32_t lastAfterSampleMs = 0;
+  uint32_t* lastSampleMs = beforeService ? &lastBeforeSampleMs : &lastAfterSampleMs;
+  const uint32_t now = millis();
+  if ((uint32_t)(now - *lastSampleMs) < 1000U) return;
+  *lastSampleMs = now;
+
+  HeapSnapshot snapshot;
+  snapshot.magic = HEAP_MAGIC;
+  snapshot.bootId = boot_id;
+  snapshot.stage = stage;
+  snapshot.sampleMillis = now;
+  snapshot.freeHeap = ESP.getFreeHeap();
+  snapshot.maxFreeBlock = ESP.getMaxFreeBlockSize();
+  if (snapshot.freeHeap) {
+    const uint32_t largestRatio = (uint32_t)(
+        ((uint64_t)snapshot.maxFreeBlock * 100ULL) / snapshot.freeHeap);
+    snapshot.fragmentationPercent = largestRatio >= 100U ? 0U : 100U - largestRatio;
+  } else {
+    snapshot.fragmentationPercent = 0;
+  }
+  snapshot.checksum = checksumWords(reinterpret_cast<const uint32_t*>(&snapshot), 7);
+  const uint32_t offset = beforeService ? RTC_ADMIN_PRE_HEAP_OFFSET
+                                        : RTC_ADMIN_POST_HEAP_OFFSET;
+  ESP.rtcUserMemoryWrite(offset, reinterpret_cast<uint32_t*>(&snapshot), sizeof(snapshot));
 }
 
 static void storeStage(uint32_t stage, bool emitLog) {
@@ -342,6 +417,24 @@ static void beginBoot() {
     Serial.println("[MEM] No matching heap snapshot from previous boot");
   }
 
+  HeapSnapshot adminPre, adminPost;
+  if (havePrevious && readAdminPreHeapSnapshot(adminPre) && adminPre.bootId == previous.bootId) {
+    Serial.printf("[MEM-ADMIN] Before: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
+                  stageName(adminPre.stage), (unsigned long)adminPre.sampleMillis,
+                  (unsigned long)adminPre.freeHeap, (unsigned long)adminPre.maxFreeBlock,
+                  (unsigned long)adminPre.fragmentationPercent);
+  } else {
+    Serial.println("[MEM-ADMIN] No matching pre-service sample");
+  }
+  if (havePrevious && readAdminPostHeapSnapshot(adminPost) && adminPost.bootId == previous.bootId) {
+    Serial.printf("[MEM-ADMIN] After: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
+                  stageName(adminPost.stage), (unsigned long)adminPost.sampleMillis,
+                  (unsigned long)adminPost.freeHeap, (unsigned long)adminPost.maxFreeBlock,
+                  (unsigned long)adminPost.fragmentationPercent);
+  } else {
+    Serial.println("[MEM-ADMIN] No matching post-service sample");
+  }
+
   boot_id = havePrevious ? previous.bootId + 1U : 1U;
   if (!boot_id) boot_id = 1U;
   current_stage = STAGE_UNKNOWN;
@@ -419,12 +512,21 @@ enum Stage : uint32_t {
   STAGE_LOOP_MENU_YIELD = 42, STAGE_LOOP_SPLASH_RESUMED = 43,
   STAGE_SPLASH_SNAPSHOT_DONE = 44, STAGE_APP_LOOP_RETURNED = 45,
   STAGE_LOOP_END_SCHEDULED = 46, STAGE_LOOP_END_SCHEDULED_DONE = 47,
-  STAGE_LOOP_END_RECURRENT = 48, STAGE_LOOP_END_DONE = 49
+  STAGE_LOOP_END_RECURRENT = 48, STAGE_LOOP_END_DONE = 49,
+  STAGE_ADMIN_MAILBOX_TAKE = 50, STAGE_ADMIN_MAILBOX_READY = 51,
+  STAGE_ADMIN_COMMAND_BEGIN = 52, STAGE_ADMIN_CMD_START_WORLD = 53,
+  STAGE_ADMIN_CMD_SAVE_WORLD = 54, STAGE_ADMIN_CMD_STOP_WORLD = 55,
+  STAGE_ADMIN_CMD_ENGINE_CONFIG = 56, STAGE_ADMIN_CMD_WIFI_CONFIG = 57,
+  STAGE_ADMIN_CMD_TOGGLE_WORLD = 58, STAGE_ADMIN_COMMAND_DONE = 59,
+  STAGE_ADMIN_STATUS_THROTTLE = 60, STAGE_ADMIN_STATUS_FORMAT = 61,
+  STAGE_ADMIN_STATUS_PUBLISH = 62, STAGE_ADMIN_STATUS_DONE = 63,
+  STAGE_LOOP_ADMIN_RETURNED = 64
 };
 static inline void beginBoot() {}
 static inline void setStage(uint32_t) {}
 static inline void setStageQuiet(uint32_t) {}
 static inline void recordSplashHeapSnapshot(uint32_t) {}
+static inline void recordAdminHeapSnapshot(uint32_t, bool) {}
 static inline void trackAppState(uint8_t) {}
 static inline uint32_t stageForAppState(uint8_t) { return STAGE_UNKNOWN; }
 }
