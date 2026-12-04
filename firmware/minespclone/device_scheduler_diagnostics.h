@@ -17,5 +17,6 @@ extern "C" void loop_end(void) {
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_END_RECURRENT);
   run_scheduled_recurrent_functions();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_END_DONE);
+  MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_LOOP_END_DONE);
 }
 #endif

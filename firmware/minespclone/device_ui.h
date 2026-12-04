@@ -501,46 +501,75 @@ static const char* menuTitleForState() {
          app_state == STATE_MENU_RENDER ? "RENDER SETTINGS" : "WI-FI SETTINGS";
 }
 
+static void menuRenderDiagFinish(uint32_t startedUs, const char* kind) {
+  const uint32_t elapsedUs = (uint32_t)(micros() - startedUs);
+  static uint32_t maxElapsedUs = 0;
+  static uint32_t lastReportMs = 0;
+  if (elapsedUs > maxElapsedUs) maxElapsedUs = elapsedUs;
+  const uint32_t nowMs = millis();
+  // Keep the diagnostic quiet during rapidly refreshed log/status views while
+  // still reporting unusually slow draws immediately.
+  if ((uint32_t)(nowMs - lastReportMs) >= 1000U || elapsedUs >= 50000U) {
+    Serial.printf("[MENU-RENDER] %s total=%lu us max=%lu us heap=%u\n",
+                  kind, (unsigned long)elapsedUs, (unsigned long)maxElapsedUs,
+                  (unsigned)ESP.getFreeHeap());
+    lastReportMs = nowMs;
+  }
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DONE);
+}
+
 static void renderMenuScreenTft() {
+  const uint32_t renderStartedUs = micros();
   if (!menu_dirty && menu_show_log && (menu_status_dirty || menu_console_dirty))
     menu_dirty = true;
   if (!menu_dirty) {
     if (menu_status_dirty || menu_console_dirty) {
+      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
       menuRenderConsole(menu_status_dirty, menu_console_dirty,
                         menu_live_console_top, menu_live_console_rows);
       menu_status_dirty = false;
       menu_console_dirty = false;
+      menuRenderDiagFinish(renderStartedUs, "console-only");
     }
     return;
   }
   menu_dirty = false;
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PREPARE);
 
   DeviceMenuItem items[8] = {};
   char values[8][20] = {};
   int count = 0;
   menuBuildItems(items, values, count);
-  if (count <= 0) return;
+  if (count <= 0) {
+    menuRenderDiagFinish(renderStartedUs, "empty");
+    return;
+  }
   if (menu_cursor < 0) menu_cursor = 0;
   if (menu_cursor >= count) menu_cursor = (int8_t)(count - 1);
 
   const char* title = menuTitleForState();
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CLEAR);
   lcd.fillScreen(rgb565(10, 15, 28));
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_HEADER);
   lcd.fillRect(0, 0, SCREEN_W, 16, rgb565(20, 35, 60));
   lcd.drawFastHLine(0, 16, SCREEN_W, TFT_CYAN);
   const uint16_t headerBg = rgb565(20, 35, 60);
   // Use the larger Nx8 font for the title; page text and all other TFT
   // menu elements retain the default Nx7 font. Nx8 title widths fit the
   // 94-pixel title lane beside the page indicator.
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_TITLE);
   menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30,
                   &font_kouzuNx8);
   char pageText[12];
   if (menu_show_log) snprintf(pageText, sizeof(pageText), "LOG-%u", menu_history_scroll);
   else snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PAGE);
   const int pageWidth = menuFontWidth(pageText);
   menuFontDrawTft(pageText, SCREEN_W - pageWidth - 4, 4, TFT_LIGHTGREY,
                   headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
 
   if (menu_show_log) {
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
     // Keep the pinned two-line HUD visible even in the full-screen log view.
     // The log viewport occupies everything between the title and bottom HUD.
     const int hudTop = SCREEN_H - 16;
@@ -561,9 +590,11 @@ static void renderMenuScreenTft() {
       }
     }
     menuFontEndTft();
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
     menuRenderConsole(true, false, hudTop, 0);
     menu_status_dirty = false;
     menu_console_dirty = false;
+    menuRenderDiagFinish(renderStartedUs, "log");
     return;
   }
 
@@ -573,6 +604,7 @@ static void renderMenuScreenTft() {
   if (top < 0) top = 0;
   const int maxTop = count > visible ? count - visible : 0;
   if (top > maxTop) top = maxTop;
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_ITEMS);
   for (int row = 0; row < visible; ++row) {
     const int index = top + row;
     const int y = 18 + row * 10;
@@ -606,6 +638,7 @@ static void renderMenuScreenTft() {
   lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
   lcd.fillRect(0, 60, SCREEN_W, SCREEN_H - 76, panelBg);
   int descriptionBottom = 60;
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DESCRIPTION);
   const bool hasDescription = menuRenderDescription(items[(int)menu_cursor], descriptionBottom);
   if (hasDescription) {
     if (descriptionBottom > SCREEN_H - 16) descriptionBottom = SCREEN_H - 16;
@@ -623,9 +656,11 @@ static void renderMenuScreenTft() {
   menu_live_console_rows = (unsigned)(hudTop - menu_live_console_top) / 8U;
   lcd.fillRect(0, menu_live_console_top, SCREEN_W,
                hudTop - menu_live_console_top, TFT_BLACK);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
   menuRenderConsole(true, true, menu_live_console_top, menu_live_console_rows);
   menu_status_dirty = false;
   menu_console_dirty = false;
+  menuRenderDiagFinish(renderStartedUs, "full");
 }
 
 

@@ -47,7 +47,9 @@ static void menuFontEndTft() {
   // ESP8266 cooperative scheduler at this safe rendering boundary.
   font_resetClip();
   lcd.endWrite();
-  yield();
+  // Use the shared adapter: direct yield() can panic if this renderer is
+  // entered from a context where the Arduino continuation cannot suspend.
+  platformYield();
 }
 
 static int menuFontTextTftRaw(const char* text, int x, int y, uint16_t foreground) {

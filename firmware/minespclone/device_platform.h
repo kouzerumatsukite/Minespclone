@@ -15,6 +15,9 @@
  */
 
 #include <Arduino.h>
+#if defined(ESP8266)
+#include <coredecls.h> // esp_yield() is safe from both SYS and CONT contexts.
+#endif
 #include "device_diagnostics.h" // Storage adapter records the last active LittleFS operation.
 #include <EEPROM.h>
 #include <FS.h>
@@ -365,7 +368,16 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
 
 static inline uint32_t platformFreeHeap() { return ESP.getFreeHeap(); }
 static inline uint32_t platformMicros() { return micros(); }
-static inline void platformYield() { yield(); }
+// ESP8266 yield() panics when called outside the Arduino continuation (CONT),
+// which can happen when filesystem work is reached from an SDK SYS callback.
+// esp_yield() always schedules CONT and only suspends when suspension is legal.
+static inline void platformYield() {
+#if defined(ESP8266)
+  esp_yield();
+#else
+  yield();
+#endif
+}
 // During save phase 1/2, consume input without allowing cancellation. During
 // compaction, a second M press requests a stop after the active region commits.
 static inline bool platformSavePollCancel(bool allowCancel) {

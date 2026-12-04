@@ -21,10 +21,12 @@ static constexpr uint32_t RTC_HEAP_OFFSET = 68;  // 272-byte byte offset; follow
 static constexpr uint32_t RTC_ADMIN_PRE_HEAP_OFFSET = 76;  // 304-byte byte offset.
 static constexpr uint32_t RTC_ADMIN_POST_HEAP_OFFSET = 84; // 336-byte byte offset.
 static constexpr uint32_t RTC_STORAGE_OFFSET = 92; // 368-byte byte offset; 68-byte storage-operation record.
+static constexpr uint32_t RTC_CONT_STACK_OFFSET = 109; // 436-byte byte offset; follows storage record.
 static constexpr uint32_t BREADCRUMB_MAGIC = 0x4D534243UL; // "MSBC"
 static constexpr uint32_t CRASH_MAGIC = 0x4D534352UL;      // "MSCR"
 static constexpr uint32_t CRASH_VERSION = 1;
 static constexpr uint32_t HEAP_MAGIC = 0x4D534850UL; // "MSHP"
+static constexpr uint32_t CONT_STACK_MAGIC = 0x4D534353UL; // "MSCS"
 static constexpr unsigned STACK_WORDS = 16;
 
 enum Stage : uint32_t {
@@ -92,7 +94,23 @@ enum Stage : uint32_t {
   STAGE_ADMIN_STATUS_FORMAT = 61,
   STAGE_ADMIN_STATUS_PUBLISH = 62,
   STAGE_ADMIN_STATUS_DONE = 63,
-  STAGE_LOOP_ADMIN_RETURNED = 64
+  STAGE_LOOP_ADMIN_RETURNED = 64,
+  STAGE_MENU_RENDER_PREPARE = 65,
+  STAGE_MENU_RENDER_CLEAR = 66,
+  STAGE_MENU_RENDER_HEADER = 67,
+  STAGE_MENU_RENDER_TITLE = 68,
+  STAGE_MENU_RENDER_LOG = 69,
+  STAGE_MENU_RENDER_ITEMS = 70,
+  STAGE_MENU_RENDER_DESCRIPTION = 71,
+  STAGE_MENU_RENDER_CONSOLE = 72,
+  STAGE_MENU_RENDER_PAGE = 73,
+  STAGE_LOOP_MENU_RESUMED = 74,
+  STAGE_GAME_RENDER_HDDA = 75,
+  STAGE_GAME_RENDER_VERTICAL_SWEEP = 76,
+  STAGE_GAME_RENDER_PLANE_SWEEP = 77,
+  STAGE_GAME_RENDER_DONE = 78,
+  STAGE_LOOP_GAME_YIELD = 79,
+  STAGE_LOOP_GAME_RESUMED = 80
 };
 
 enum StorageOperation : uint32_t {
@@ -170,6 +188,15 @@ struct HeapSnapshot {
   uint32_t checksum;
 };
 
+struct ContStackSnapshot {
+  uint32_t magic;
+  uint32_t bootId;
+  uint32_t stage;
+  uint32_t freeBytes; // ESP.getFreeContStack(): high-water free bytes since CONT initialization.
+  uint32_t sampleMillis;
+  uint32_t checksum;
+};
+
 struct StorageOperationRecord {
   uint32_t magic;
   uint32_t bootId;
@@ -189,6 +216,9 @@ struct StorageOperationRecord {
 
 static_assert(sizeof(HeapSnapshot) == 32, "RTC heap snapshot layout changed");
 static_assert(sizeof(StorageOperationRecord) == 68, "RTC storage operation layout changed");
+static_assert(sizeof(ContStackSnapshot) == 24, "RTC continuation-stack snapshot layout changed");
+static_assert(RTC_CONT_STACK_OFFSET + sizeof(ContStackSnapshot) / sizeof(uint32_t) <= 128,
+              "RTC continuation-stack snapshot exceeds user memory");
 static_assert(sizeof(Breadcrumb) == 16, "RTC breadcrumb must be 4-byte packed");
 static_assert(sizeof(CrashRecord) == 124, "RTC crash record layout changed");
 
@@ -278,6 +308,22 @@ static const char* stageName(uint32_t stage) {
     case STAGE_ADMIN_STATUS_PUBLISH: return "ADMIN_STATUS_PUBLISH";
     case STAGE_ADMIN_STATUS_DONE: return "ADMIN_STATUS_DONE";
     case STAGE_LOOP_ADMIN_RETURNED: return "LOOP_ADMIN_RETURNED";
+    case STAGE_MENU_RENDER_PREPARE: return "MENU_RENDER_PREPARE";
+    case STAGE_MENU_RENDER_CLEAR: return "MENU_RENDER_CLEAR";
+    case STAGE_MENU_RENDER_HEADER: return "MENU_RENDER_HEADER";
+    case STAGE_MENU_RENDER_TITLE: return "MENU_RENDER_TITLE";
+    case STAGE_MENU_RENDER_LOG: return "MENU_RENDER_LOG";
+    case STAGE_MENU_RENDER_ITEMS: return "MENU_RENDER_ITEMS";
+    case STAGE_MENU_RENDER_DESCRIPTION: return "MENU_RENDER_DESCRIPTION";
+    case STAGE_MENU_RENDER_CONSOLE: return "MENU_RENDER_CONSOLE";
+    case STAGE_MENU_RENDER_PAGE: return "MENU_RENDER_PAGE";
+    case STAGE_LOOP_MENU_RESUMED: return "LOOP_MENU_RESUMED";
+    case STAGE_GAME_RENDER_HDDA: return "GAME_RENDER_HDDA";
+    case STAGE_GAME_RENDER_VERTICAL_SWEEP: return "GAME_RENDER_VERTICAL_SWEEP";
+    case STAGE_GAME_RENDER_PLANE_SWEEP: return "GAME_RENDER_PLANE_SWEEP";
+    case STAGE_GAME_RENDER_DONE: return "GAME_RENDER_DONE";
+    case STAGE_LOOP_GAME_YIELD: return "LOOP_GAME_YIELD";
+    case STAGE_LOOP_GAME_RESUMED: return "LOOP_GAME_RESUMED";
     default: return "UNKNOWN";
   }
 }
@@ -422,6 +468,35 @@ static bool readAdminPreHeapSnapshot(HeapSnapshot& out) {
 
 static bool readAdminPostHeapSnapshot(HeapSnapshot& out) {
   return readHeapSnapshotAt(RTC_ADMIN_POST_HEAP_OFFSET, out);
+}
+
+static bool readContStackSnapshot(ContStackSnapshot& out) {
+  if (!ESP.rtcUserMemoryRead(RTC_CONT_STACK_OFFSET,
+                             reinterpret_cast<uint32_t*>(&out), sizeof(out))) return false;
+  return out.magic == CONT_STACK_MAGIC &&
+         out.checksum == checksumWords(reinterpret_cast<const uint32_t*>(&out), 5);
+}
+
+// ESP.getFreeContStack() reports the continuation stack's painted high-water
+// mark: bytes at the bottom that remain untouched since CONT initialization.
+// Lower values mean a deeper stack high-water mark. This is not an instantaneous
+// SP-to-limit measurement and must not be reset between diagnostic checkpoints.
+static void recordContStackSnapshot(uint32_t stage) {
+  static uint32_t lowestRecordedFreeBytes = 0xFFFFFFFFUL;
+  const uint32_t freeBytes = ESP.getFreeContStack();
+  if (freeBytes >= lowestRecordedFreeBytes) return;
+
+  ContStackSnapshot snapshot;
+  snapshot.magic = CONT_STACK_MAGIC;
+  snapshot.bootId = boot_id;
+  snapshot.stage = stage;
+  snapshot.freeBytes = freeBytes;
+  snapshot.sampleMillis = millis();
+  snapshot.checksum = checksumWords(reinterpret_cast<const uint32_t*>(&snapshot), 5);
+  if (ESP.rtcUserMemoryWrite(RTC_CONT_STACK_OFFSET,
+                             reinterpret_cast<uint32_t*>(&snapshot), sizeof(snapshot))) {
+    lowestRecordedFreeBytes = freeBytes;
+  }
 }
 
 // Capture a persistent heap sample near the splash yield boundary. Separate
@@ -588,6 +663,16 @@ static void beginBoot() {
     Serial.println("[MEM] No matching heap snapshot from previous boot");
   }
 
+  ContStackSnapshot contStack;
+  if (havePrevious && readContStackSnapshot(contStack) && contStack.bootId == previous.bootId) {
+    Serial.printf("[STACK] Deepest observed: %s at %lu ms | free high-water=%lu B\n",
+                  stageName(contStack.stage),
+                  (unsigned long)contStack.sampleMillis,
+                  (unsigned long)contStack.freeBytes);
+  } else {
+    Serial.println("[STACK] No matching continuation-stack sample from previous boot");
+  }
+
   HeapSnapshot adminPre, adminPost;
   if (havePrevious && readAdminPreHeapSnapshot(adminPre) && adminPre.bootId == previous.bootId) {
     Serial.printf("[MEM-ADMIN] Before: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
@@ -710,7 +795,15 @@ enum Stage : uint32_t {
   STAGE_ADMIN_CMD_TOGGLE_WORLD = 58, STAGE_ADMIN_COMMAND_DONE = 59,
   STAGE_ADMIN_STATUS_THROTTLE = 60, STAGE_ADMIN_STATUS_FORMAT = 61,
   STAGE_ADMIN_STATUS_PUBLISH = 62, STAGE_ADMIN_STATUS_DONE = 63,
-  STAGE_LOOP_ADMIN_RETURNED = 64
+  STAGE_LOOP_ADMIN_RETURNED = 64,
+  STAGE_MENU_RENDER_PREPARE = 65, STAGE_MENU_RENDER_CLEAR = 66,
+  STAGE_MENU_RENDER_HEADER = 67, STAGE_MENU_RENDER_TITLE = 68,
+  STAGE_MENU_RENDER_LOG = 69, STAGE_MENU_RENDER_ITEMS = 70,
+  STAGE_MENU_RENDER_DESCRIPTION = 71, STAGE_MENU_RENDER_CONSOLE = 72,
+  STAGE_MENU_RENDER_PAGE = 73, STAGE_LOOP_MENU_RESUMED = 74,
+  STAGE_GAME_RENDER_HDDA = 75, STAGE_GAME_RENDER_VERTICAL_SWEEP = 76,
+  STAGE_GAME_RENDER_PLANE_SWEEP = 77, STAGE_GAME_RENDER_DONE = 78,
+  STAGE_LOOP_GAME_YIELD = 79, STAGE_LOOP_GAME_RESUMED = 80
 };
 enum StorageOperation : uint32_t {
   STORAGE_OP_NONE = 0, STORAGE_OP_OPEN = 1, STORAGE_OP_EXISTS = 2,
@@ -740,6 +833,7 @@ static inline void setStage(uint32_t) {}
 static inline void setStageQuiet(uint32_t) {}
 static inline void recordSplashHeapSnapshot(uint32_t) {}
 static inline void recordAdminHeapSnapshot(uint32_t, bool) {}
+static inline void recordContStackSnapshot(uint32_t) {}
 static inline void trackAppState(uint8_t) {}
 static inline uint32_t stageForAppState(uint8_t) { return STAGE_UNKNOWN; }
 }

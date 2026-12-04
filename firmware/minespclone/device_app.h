@@ -193,8 +193,8 @@ static void appLoop() {
     MinespcloneDiag::recordSplashHeapSnapshot(MinespcloneDiag::STAGE_LOOP_SPLASH_YIELD);
     // Keep this as the final diagnostic operation before entering the scheduler.
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_SPLASH_YIELD);
-    yield();
-    // Reaching this marker proves yield() returned to the application loop.
+    platformYield();
+    // Reaching this marker proves the platform scheduler call returned.
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_SPLASH_RESUMED);
     MinespcloneDiag::recordSplashHeapSnapshot(MinespcloneDiag::STAGE_LOOP_SPLASH_RESUMED);
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_SPLASH_SNAPSHOT_DONE);
@@ -212,13 +212,19 @@ static void appLoop() {
     MinespcloneDiag::trackAppState((uint8_t)app_state);
 
     const bool menuRenderPending = menu_dirty || menu_status_dirty || menu_console_dirty;
-    if (menuRenderPending) MinespcloneDiag::setStage(MinespcloneDiag::STAGE_MENU_RENDER);
+    if (menuRenderPending) {
+      MinespcloneDiag::setStage(MinespcloneDiag::STAGE_MENU_RENDER);
+      MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_MENU_RENDER);
+    }
     renderMenuScreen();
     if (menuRenderPending) {
+      // Capture the watermark before restoring the app-state breadcrumb.
+      MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_MENU_RENDER_DONE);
       MinespcloneDiag::setStage(MinespcloneDiag::stageForAppState((uint8_t)app_state));
     }
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_YIELD);
-    yield();
+    platformYield();
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_MENU_RESUMED);
     return;
   }
 
@@ -248,10 +254,15 @@ static void appLoop() {
   bench_render_failed=false;
   const uint32_t render_begin=micros();
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_GAME_RENDER);
+  MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_GAME_RENDER);
   renderFrame(smooth_fps);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_DONE);
+  MinespcloneDiag::recordContStackSnapshot(MinespcloneDiag::STAGE_GAME_RENDER_DONE);
   const uint32_t render_elapsed=micros()-render_begin;
   broadcastTelemetry(smooth_fps);
-  yield();
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_YIELD);
+  platformYield();
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_RESUMED);
   if(bench_active && bench_render_failed) {
     char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (lane allocation failed)",bench_id);
     bench_active=false; bench_hold_since=millis(); ws_server.textAll(b);

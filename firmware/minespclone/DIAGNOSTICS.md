@@ -179,3 +179,35 @@ If the scan is re-enabled (`0`), its storage operations use the separate
 `REGION_COMPACT_PROGRESS_MAP` context. The previous compaction context is
 restored after the callback's map work, including when callbacks occur during
 compaction write or verification.
+
+
+## V62j — continuation-stack high-water snapshots
+
+V62j samples `ESP.getFreeContStack()` at menu-render entry/completion, game-render
+entry/completion, and after the ESP8266 `loop_end()` scheduler queues. The
+deepest checksummed observation is stored at RTC user-memory word offset 109 (byte
+offset 436), immediately after the 68-byte storage-operation record. This
+leaves the OTA-reserved first 128 bytes untouched and keeps the new record
+inside the 512-byte RTC user-memory area.
+
+At the next boot, `[STACK] Deepest observed:` reports the phase, sample time, and
+free high-water bytes. The record is updated only when a sample observes a
+smaller free value, avoiding an extra RTC write on every unchanged frame. The
+`loop_end()` checkpoint is still evaluated on each return even when it does
+not replace the persisted deepest observation. Core 3.1.2 implements this API by scanning the painted
+continuation stack from its base until the first word that is no longer the
+stack-fill marker. It therefore reports the deepest stack usage observed
+since continuation-stack initialization (or since an explicit repaint), not
+the instantaneous free space at the moment of the call. Do not interpret it
+as a precise per-function stack frame size. V62j does not call
+`ESP.resetFreeContStack()`, because preserving the whole-boot high-water mark
+is more useful for this investigation.
+
+The samples are boundary measurements. A failure inside a render routine
+will leave the pre-render sample as the most recent one unless execution
+returns far enough to store the post-render sample. A `[STACK]` value near
+zero is strong evidence of near-exhaustion, but a comfortable value does not
+exclude non-stack memory corruption or a write that bypasses the painted
+region. The final `LOOP_END_DONE` sample is the closest sketch-side sample
+before the core's continuation guard check; it does not instrument the core
+check itself.

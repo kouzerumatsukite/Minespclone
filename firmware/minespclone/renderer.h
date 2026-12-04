@@ -467,7 +467,6 @@ static void ENGINE_IRAM renderStripsSpecialized(
   const int y_start = interlaced ? (field_phase & 1) : 0;
   const int32_t fracY = eyeY & (FP_ONE - 1);
 
-  platformBeginPixels();
   for (int strip_y = y_start; strip_y < VIEW_H; strip_y += y_step) {
     uint16_t *dst = strip_buf;
 
@@ -514,10 +513,11 @@ static void ENGINE_IRAM renderStripsSpecialized(
       }
     }
 
+    platformBeginPixels();
     platformPixels(0, strip_y, SCREEN_W, 1, strip_buf);
+    platformEndPixels();
     if ((strip_y & 7) == 0) platformYield();
   }
-  platformEndPixels();
 }
 
 
@@ -679,9 +679,11 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   int first = 0, last = VIEW_H - 1;
   const int32_t depthLimit = max_steps * FP_ONE;
   int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
+  uint8_t yieldCounter = 0;
   while (enter < depthLimit && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d) {
+    if ((++yieldCounter & 15U) == 0U) platformYield();
     const int32_t next = tx < tz ? tx : tz;
     const int32_t exit = next > depthLimit ? depthLimit : next;
     if (exit > enter) {
@@ -871,7 +873,6 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
   const int32_t rightZ = (int32_t)( cy*2.0f*fov*aspect/SCREEN_W*65536.0f);
   int32_t dx = (int32_t)(cy*65536.0f)+(start-SCREEN_W/2)*rightX;
   int32_t dz = (int32_t)(sy*65536.0f)+(start-SCREEN_W/2)*rightZ;
-  platformBeginPixels();
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
     if (!LAB_SWEEP_TRACE_COLUMN_ENABLED(x)) continue;
     LAB_SWEEP_COLUMN(x);
@@ -881,10 +882,11 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
         for (int y=VIEW_H/2-3; y<=VIEW_H/2+3; ++y) strip_buf[y]=0xFFFF;
       } else if (abs(x-SCREEN_W/2)<=3) strip_buf[VIEW_H/2]=0xFFFF;
     }
+    platformBeginPixels();
     platformPixels(x,0,1,VIEW_H,strip_buf);
+    platformEndPixels();
     if (((x-start)&7)==0) platformYield();
   }
-  platformEndPixels();
 }
 
 
@@ -1038,7 +1040,6 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
   auto advance=[&](int32_t t,int32_t delta)->int32_t {
     return t>=inf-delta?inf:t+delta;
   };
-  platformBeginPixels();
   for(int py=start;py<VIEW_H;py+=stride) {
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
@@ -1091,7 +1092,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         // Major/minor orientation is group-local; reset before any group reuse.
         memset(cache,0xff,sizeof(cache));
+        uint8_t yieldCounter=0;
         while(pending && (unsigned)m<boundM) {
+          if((++yieldCounter&7U)==0U) platformYield();
           PROF(++prof.planeIterations);
           int nextM=sm>0?(int)boundM:-1;
           auto todo=pending;
@@ -1268,11 +1271,12 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 #if TRAVERSAL_PROFILE
     const uint32_t lcdStart=platformMicros();
 #endif
+    platformBeginPixels();
     platformPixels(0,py,SCREEN_W,1,strip_buf);
+    platformEndPixels();
     PROF(prof.lcdUs+=platformMicros()-lcdStart);
     if(((py-start)&7)==0) platformYield();
   }
-  platformEndPixels();
 #if PLANE_CACHE_STATS
   if(sweep_diagnostics) platformLog("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
 #endif
@@ -1302,7 +1306,6 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
   auto advance=[&](int32_t t,int32_t delta)->int32_t {
     return t>=inf-delta?inf:t+delta;
   };
-  platformBeginPixels();
   for(int py=start;py<VIEW_H;py+=stride) {
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
@@ -1356,7 +1359,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         // Major/minor orientation is group-local; reset before any group reuse.
         memset(cache,0xff,sizeof(cache));
+        uint8_t yieldCounter=0;
         while(pending && (unsigned)m<boundM) {
+          if((++yieldCounter&7U)==0U) platformYield();
           PROF(++prof.planeIterations);
           int nextM=sm>0?(int)boundM:-1;
           auto todo=pending;
@@ -1534,11 +1539,12 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 #if TRAVERSAL_PROFILE
     const uint32_t lcdStart=platformMicros();
 #endif
+    platformBeginPixels();
     platformPixels(0,py,SCREEN_W,1,strip_buf);
+    platformEndPixels();
     PROF(prof.lcdUs+=platformMicros()-lcdStart);
     if(((py-start)&7)==0) platformYield();
   }
-  platformEndPixels();
 #if PLANE_CACHE_STATS
   if(sweep_diagnostics) platformLog("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
 #endif
@@ -1580,6 +1586,13 @@ static void engineRenderViewport() {
   const int32_t upStepX = (int32_t)((ux * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepY = (int32_t)((uy * 2.0f / VIEW_H) * 65536.0f);
   const int32_t upStepZ = (int32_t)((uz * 2.0f / VIEW_H) * 65536.0f);
+
+  if (renderer_mode >= 2)
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_PLANE_SWEEP);
+  else if (vertical_sweep)
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_VERTICAL_SWEEP);
+  else
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_HDDA);
 
   if (renderer_mode >= 2) {
     if (renderer_mode==2) {
