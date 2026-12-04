@@ -58,9 +58,41 @@ static bool samePath(const char*a,const char*b){while(*a&&*a==*b){++a;++b;}retur
 static void invalidateCache(){for(unsigned i=0;i<cacheCapacity;++i)cache[i].valid=false;}
 static CacheEntry* findCache(const char*p){for(unsigned i=0;i<cacheCapacity;++i)if(cache[i].valid&&samePath(cache[i].path,p))return &cache[i];return nullptr;}
 static void invalidatePath(const char*p){if(auto e=findCache(p))e->valid=false;}
+static const unsigned HEAD=260;
+
+// Reused by index construction and immutable-snapshot map scans. These paths
+// are mutually exclusive in normal operation; the lock prevents a yield-time
+// re-entry from corrupting the shared Record/table scratch.
+struct RegionReadScratch { uint8_t table[HEAD]; Record record; };
+static RegionReadScratch regionReadScratch = {};
+static bool regionReadScratchBusy = false;
+
+struct RegionScratchLock {
+ bool* flag;
+ bool acquired;
+ explicit RegionScratchLock(bool& busy):flag(&busy),acquired(!busy){if(acquired)busy=true;}
+ ~RegionScratchLock(){if(acquired)*flag=false;}
+};
+
+// Compaction keeps these work buffers alive across scan, write, verify, and
+// commit. Static storage moves 984 bytes off the constrained continuation stack.
+struct CompactWorkspace {
+ char dirty[64],temp[64],backup[64];
+ uint8_t table[HEAD];
+ Record record;
+ uint8_t raw[256];
+};
+static_assert(sizeof(Record) == 276, "Record layout changed; revisit region workspace budget");
+static_assert(sizeof(CompactWorkspace) == 984, "Compaction workspace budget changed");
+static_assert(sizeof(RegionReadScratch) == 536, "Region read workspace budget changed");
+static CompactWorkspace compactWorkspace = {};
+static bool compactWorkspaceBusy = false;
+
 // Rebuild is synchronous for now; each record is a future cooperative step.
 static CacheEntry* indexDirty(const char* p){
  if(!ensureCache())return nullptr;
+ RegionScratchLock scratchLock(regionReadScratchBusy);
+ if(!scratchLock.acquired)return nullptr;
  if(!cacheReuse)invalidateCache();
  if(++clockAge==0){invalidateCache();clockAge=1;}
  if(auto e=findCache(p)){e->age=clockAge;++cacheStats.hits;if(!e->end&&e->clean)++cacheStats.negativeHits;return e;}
@@ -68,7 +100,7 @@ static CacheEntry* indexDirty(const char* p){
  memset(e,0,sizeof(*e));strncpy(e->path,p,sizeof(e->path)-1);e->valid=true;e->clean=true;e->age=clockAge;
  if(!platformExists(p))return e;
  PlatformFile f=platformOpen(p,"r");if(!f){e->valid=false;e->clean=false;return e;}
- const size_t end=platformFileSize(f,p);size_t pos=0;Record r;
+ const size_t end=platformFileSize(f,p);size_t pos=0;Record& r=regionReadScratch.record;
  if(end>0xfffffffeU){e->clean=false;e->valid=false;platformFileClose(f,p);return e;}
  while(pos<end){
   size_t remaining=end-pos;bool shortTail=remaining<10,ok=false;
@@ -89,7 +121,6 @@ static int dirtyLookup(const char*p,unsigned k,Record& out,bool* clean=nullptr,b
  bool ok=platformFileSeek(f,off-1,PLATFORM_SEEK_CUR,p)&&readRecord(f,out,p)&&out.h[2]==k;platformFileClose(f,p);
  if(!ok){e->valid=false;if(clean)*clean=false;if(torn)*torn=false;return -1;}return 1;
 }
-static const unsigned HEAD=260;
 static int snapshotLookup(const char* p,unsigned k,Record& r){if(!platformExists(p))return 0;PlatformFile f=platformOpen(p,"r");if(!f)return -1;uint8_t h[4];int result=-1;if(platformFileRead(f,h,4,p)==4&&read32(h)==0x3535524dU&&platformFileSize(f,p)>=HEAD&&platformFileSeek(f,k*4,PLATFORM_SEEK_CUR,p)&&platformFileRead(f,h,4,p)==4){uint32_t off=read32(h);if(!off)result=0;else if(off>=HEAD&&off<=platformFileSize(f,p)&&platformFileSeek(f,off-8-k*4,PLATFORM_SEEK_CUR,p)&&readRecord(f,r,p)&&r.h[2]==k)result=1;}platformFileClose(f,p);return result;}
 static int baseLookup(const char* p,unsigned k,Record& r){int s=snapshotLookup(p,k,r);if(s>=0&&platformExists(p))return s;char bak[64];variant(bak,p,"_bak.r55");return platformExists(bak)?snapshotLookup(bak,k,r):s;}
 static int scanImpl(const char* p,unsigned k,uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");Record r;int s=dirtyLookup(d,k,r);if(s==1&&(!raw||decode(r,raw)))return 1;
@@ -101,10 +132,12 @@ static int scan(const char*p,unsigned k,uint8_t*raw){uint32_t t=platformMicros()
 // Read all 64 map-presence states with one file open per region file.
 // 1 = stored record, 0 = absent, -1 = invalid/unreadable record set.
 static int snapshotMapStatuses(const char* p,int8_t states[64]){
+ RegionScratchLock scratchLock(regionReadScratchBusy);
+ if(!scratchLock.acquired){memset(states,-1,64);return -1;}
  memset(states,0,64);if(!platformExists(p))return 0;
  PlatformFile f=platformOpen(p,"r");if(!f)return -1;
- uint8_t table[HEAD];bool ok=platformFileRead(f,table,HEAD,p)==HEAD&&read32(table)==0x3535524dU&&platformFileSize(f,p)>=HEAD;
- uint32_t cursor=HEAD;Record r;
+ uint8_t* table=regionReadScratch.table;bool ok=platformFileRead(f,table,HEAD,p)==HEAD&&read32(table)==0x3535524dU&&platformFileSize(f,p)>=HEAD;
+ uint32_t cursor=HEAD;Record& r=regionReadScratch.record;
  for(unsigned k=0;k<64&&ok;++k){
   const uint32_t off=read32(table+4+k*4);
   if(!off)continue;
@@ -146,46 +179,71 @@ static bool append(const char* p,unsigned k,const uint8_t* raw){
 static int latest(const char* p,const char* d,unsigned k,Record& r){bool clean,torn;int s=dirtyLookup(d,k,r,&clean,&torn);if(!clean&&!torn)return -1;return s==1?s:baseLookup(p,k,r);}
 static bool compact(const char* p,unsigned completed,unsigned total,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
- int32_t regionX=0,regionZ=0;bool dirtyName=false;parseRegionPath(p,regionX,regionZ,dirtyName);char d[64],tmp[64],bak[64];variant(d,p,"_dirty.r55");variant(tmp,p,"_temp.r55");variant(bak,p,"_bak.r55");// All exits invalidate cached offsets and negative existence observations.
- struct InvalidateOnExit {const char* path;~InvalidateOnExit(){invalidatePath(path);}} guard={d};
- invalidatePath(d);if(!platformExists(d))return true;
+ RegionScratchLock workspaceLock(compactWorkspaceBusy);
+ if(!workspaceLock.acquired)return false;
+ CompactWorkspace& w=compactWorkspace;
+ int32_t regionX=0,regionZ=0;bool dirtyName=false;parseRegionPath(p,regionX,regionZ,dirtyName);
+ variant(w.dirty,p,"_dirty.r55");variant(w.temp,p,"_temp.r55");variant(w.backup,p,"_bak.r55");
+ // All exits invalidate cached offsets and negative existence observations.
+ struct InvalidateOnExit {const char* path;~InvalidateOnExit(){invalidatePath(path);}} guard={w.dirty};
+ invalidatePath(w.dirty);if(!platformExists(w.dirty))return true;
  // If interrupted after moving the previous snapshot, recover it before retrying.
- if(!platformExists(p)&&platformExists(bak)&&!platformRename(bak,p))return false;
- const unsigned workTotal=192U+((platformExists(p)&&platformExists(bak))?64U:0U);
- uint8_t table[HEAD];memset(table,0,sizeof(table));put32(table,0x3535524dU);uint32_t pos=HEAD;Record r;uint8_t raw[256];
- for(unsigned k=0;k<64;++k){
-  int s=latest(p,d,k,r);if(s<0||(s==1&&!decode(r,raw)))return false;
-  if(s==1){put32(table+4+k*4,pos);pos+=10+r.n;}
-  platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,k+1,workTotal,regionX,regionZ);
- }
- MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_WRITE);
- PlatformFile f=platformOpen(tmp,"w");if(!f)return false;bool ok=platformFileWrite(f,table,HEAD,tmp)==HEAD;
- for(unsigned k=0;k<64&&ok;++k){
-  int s=latest(p,d,k,r);if(s<0)ok=false;else if(s==1)ok=platformFileWrite(f,r.h,10,tmp)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,tmp)==r.n);
-  platformYield();if(ok&&progress&&((k&7U)==7U||k==63))progress(completed,total,64+k+1,workTotal,regionX,regionZ);
- }
- MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_FINISH);
- if(!platformFinishWrite(f,tmp)||!ok)return false;
- MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_VERIFY);
- for(unsigned k=0;k<64;++k){
-  int s=snapshotLookup(tmp,k,r);if(s<0||s!=int(read32(table+4+k*4)!=0)||(s==1&&!decode(r,raw)))return false;
-  platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,128+k+1,workTotal,regionX,regionZ);
- }
- MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_COMMIT);
- if(platformExists(p)){
-  if(platformExists(bak)){
-   // A stale backup must never cause removal of a newer primary.
-   for(unsigned k=0;k<64;++k){
-    int s=snapshotLookup(p,k,r);if(s<0||(s==1&&!decode(r,raw)))return false;
-    platformYield();if(progress&&((k&7U)==7U||k==63))progress(completed,total,192+k+1,workTotal,regionX,regionZ);
-   }
-   if(!platformRemove(bak))return false;
+ if(!platformExists(p)&&platformExists(w.backup)&&!platformRename(w.backup,p))return false;
+ const unsigned workTotal=192U+((platformExists(p)&&platformExists(w.backup))?64U:0U);
+ memset(w.table,0,sizeof(w.table));put32(w.table,0x3535524dU);uint32_t pos=HEAD;
+ Record& r=w.record;uint8_t* raw=w.raw;
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_REGION_COMPACT_SCAN,
+  for(unsigned k=0;k<64;++k){
+   int s=latest(p,w.dirty,k,r);if(s<0||(s==1&&!decode(r,raw)))return false;
+   if(s==1){put32(w.table+4+k*4,pos);pos+=10+r.n;}
+   platformYield();if(progress&&((k&7U)==7U||k==63))
+    MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
+                            progress(completed,total,k+1,workTotal,regionX,regionZ));
   }
-  if(!platformRename(p,bak))return false;
- }
- if(!platformRename(tmp,p)){if(!platformExists(p)&&platformExists(bak))platformRename(bak,p);return false;}
- if(!platformRemove(d))return false;
- if(platformExists(bak))platformRemove(bak);
+ );
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_WRITE);
+ PlatformFile f=platformOpen(w.temp,"w");if(!f)return false;bool ok=platformFileWrite(f,w.table,HEAD,w.temp)==HEAD;
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_REGION_COMPACT_WRITE,
+  for(unsigned k=0;k<64&&ok;++k){
+   int s=latest(p,w.dirty,k,r);if(s<0)ok=false;else if(s==1)ok=platformFileWrite(f,r.h,10,w.temp)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,w.temp)==r.n);
+   platformYield();if(ok&&progress&&((k&7U)==7U||k==63))
+    MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
+                            progress(completed,total,64+k+1,workTotal,regionX,regionZ));
+  }
+ );
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_FINISH);
+ static bool finishOK=false;
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_REGION_COMPACT_FINISH,
+                         finishOK = platformFinishWrite(f,w.temp));
+ if(!finishOK||!ok)return false;
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_VERIFY);
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_REGION_COMPACT_VERIFY,
+  for(unsigned k=0;k<64;++k){
+   int s=snapshotLookup(w.temp,k,r);if(s<0||s!=int(read32(w.table+4+k*4)!=0)||(s==1&&!decode(r,raw)))return false;
+   platformYield();if(progress&&((k&7U)==7U||k==63))
+    MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
+                            progress(completed,total,128+k+1,workTotal,regionX,regionZ));
+  }
+ );
+ MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_COMMIT);
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_REGION_COMPACT_COMMIT,
+  if(platformExists(p)){
+   if(platformExists(w.backup)){
+    // A stale backup must never cause removal of a newer primary.
+    for(unsigned k=0;k<64;++k){
+     int s=snapshotLookup(p,k,r);if(s<0||(s==1&&!decode(r,raw)))return false;
+     platformYield();if(progress&&((k&7U)==7U||k==63))
+      MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
+                              progress(completed,total,192+k+1,workTotal,regionX,regionZ));
+    }
+    if(!platformRemove(w.backup))return false;
+   }
+   if(!platformRename(p,w.backup))return false;
+  }
+  if(!platformRename(w.temp,p)){if(!platformExists(p)&&platformExists(w.backup))platformRename(w.backup,p);return false;}
+  if(!platformRemove(w.dirty))return false;
+  if(platformExists(w.backup))platformRemove(w.backup);
+ );
  return true;
 }
 struct DirtyCountContext {uint32_t count;};
@@ -246,14 +304,24 @@ static void collectDirtyRegionVisitor(const char* p,void* context){
 static bool compactOneRegion(const char* dir,int32_t x,int32_t z,uint32_t done,uint32_t total,
                              void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
  char p[64];const int n=snprintf(p,sizeof(p),"%s/r_%ld_%ld.r55",dir,(long)x,(long)z);
- if(n<=0||size_t(n)>=sizeof(p)||!compact(p,done,total,progress))return false;
- if(progress)progress(done+1,total,0,0,x,z);platformYield();return true;
+ if(n<=0||size_t(n)>=sizeof(p))return false;
+ static bool compactOK=false;
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_ONE_REGION,
+                         compactOK = compact(p,done,total,progress));
+ if(!compactOK)return false;
+ if(progress)
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
+                          progress(done+1,total,0,0,x,z));
+ platformYield();return true;
 }
 static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
                          void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t),
                          bool (*shouldStop)()=nullptr,bool* cancelled=nullptr){
  if(cancelled)*cancelled=false;
- const uint32_t total=dirtyRegionCount(dir);if(!total)return true;
+ uint32_t total=0;
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_COUNT,
+                         total = dirtyRegionCount(dir));
+ if(!total)return true;
  uint32_t done=0;
  // Sorting a bounded list avoids rescanning the entire LittleFS directory once
  // per compacted region. On low-heap devices, fall back to the constant-memory
@@ -264,9 +332,11 @@ static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
    (DirtyRegionRef*)malloc(bytes):nullptr;
  if(items){
   DirtyRegionCollectContext c={items,total,0,centerX,centerZ,false};
-  platformVisitRegionFiles(dir,collectDirtyRegionVisitor,&c);
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT,
+                          platformVisitRegionFiles(dir,collectDirtyRegionVisitor,&c));
   if(!c.overflow&&c.count==total){
-   sortDirtyRegionRefs(items,total);
+   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_SORT,
+                           sortDirtyRegionRefs(items,total));
    for(;done<total;++done){
     if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);return true;}
     if(!compactOneRegion(dir,items[done].x,items[done].z,done,total,progress)){

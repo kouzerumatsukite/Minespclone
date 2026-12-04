@@ -239,7 +239,8 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   // region bounds. The next pass reads each file's map state exactly once.
   SaveDiscoveryContext discovery={false,0,0,0,0,0};
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_SAVE_DISCOVERY);
-  platformVisitRegionFiles(dir_path,saveDiscoveryVisitor,&discovery);
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_DISCOVERY,
+    platformVisitRegionFiles(dir_path,saveDiscoveryVisitor,&discovery));
   unsigned dirtyColumns=0;
   for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
     const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;++dirtyColumns;
@@ -258,7 +259,8 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   // Detailed scan: progressively populate orange overlay cells over the black
   // historical-snapshot background and advance the red preparation bar.
   SaveMapBuildContext build={discovery.files,0};
-  platformVisitRegionFiles(dir_path,saveMapBuildVisitor,&build);
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_MAP_BUILD,
+    platformVisitRegionFiles(dir_path,saveMapBuildVisitor,&build));
   // Resident edits are drawn last so red remains the highest-priority status
   // when adaptive scaling merges several chunk columns into one map pixel.
   for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
@@ -281,7 +283,10 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
     }
     if(bestX<0)break;
     visited[bestZ][bestX]=true;
-    if(!saveColumnIfDirty(bestX,bestZ)){
+    static bool columnSaved=false;
+    MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_COLUMN_FLUSH,
+                            columnSaved = saveColumnIfDirty(bestX,bestZ));
+    if(!columnSaved){
       platformSavePollCancel(false);
       platformSaveUiProgress("SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
       return false;
@@ -307,12 +312,16 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   // durable in the overlay, and the remaining phases need only scalar metadata
   // plus the on-disk region files. This intentionally precedes the position
   // checkpoint so compaction runs with the maximum available heap.
-  if(release_world_memory_after_flush)releaseWorldMemoryAfterSave();
+  if(release_world_memory_after_flush){
+    MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_POOL_RELEASE,
+                            releaseWorldMemoryAfterSave());
+  }
 
   if (!platformExists(dir_path)) platformMkdir(dir_path);
   // Rebuild once after all RAM columns have been flushed. This clears their
   // red state and exposes the orange overlay state before compaction begins.
-  saveProgressRefresh(50,true);
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_MAP_REFRESH,
+                          saveProgressRefresh(50,true));
   // Phase 2: commit the latest player/world metadata before doing any
   // compaction. A reset during phase 3 will therefore restore this position.
   SavedWorldMeta meta={};
@@ -325,7 +334,10 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   meta.yaw=player.yaw;meta.pitch=player.pitch;
   char path[32];getMetaFilePath(path,sizeof(path),cfg.world_slot);
   saveProgressDraw("Saving metadata...",50,SAVE_UI_GREEN);
-  if(!writeSavedWorldMetaAtomic(meta)){
+  static bool metaSaved=false;
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_META_ATOMIC,
+                          metaSaved = writeSavedWorldMetaAtomic(meta));
+  if(!metaSaved){
     platformSavePollCancel(false);
     platformSaveUiProgress("META SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
     return false;
@@ -338,12 +350,17 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   // Phase 3: compaction is optional. M requests a stop, but only after the
   // currently active region has completed its own crash-safe transaction.
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
-  const uint32_t dirtyRegions=regionstore::dirtyRegionCount(dir_path);
+  uint32_t dirtyRegions=0;
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_DIRTY_COUNT,
+                          dirtyRegions = regionstore::dirtyRegionCount(dir_path));
   if(!dirtyRegions)saveProgressRefresh(99,false);
   bool compactionCancelled=false;
   save_compaction_cancel_requested=false;
-  if(!regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress,
-                                saveShouldStopCompaction,&compactionCancelled)){
+  static bool compacted=false;
+  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_COMPACT_WORLD,
+    compacted = regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress,
+                                          saveShouldStopCompaction,&compactionCancelled));
+  if(!compacted){
     platformSaveUiProgress("COMPACTION FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
     return false;
   }

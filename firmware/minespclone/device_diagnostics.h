@@ -26,7 +26,7 @@ static constexpr uint32_t BREADCRUMB_MAGIC = 0x4D534243UL; // "MSBC"
 static constexpr uint32_t CRASH_MAGIC = 0x4D534352UL;      // "MSCR"
 static constexpr uint32_t CRASH_VERSION = 1;
 static constexpr uint32_t HEAP_MAGIC = 0x4D534850UL; // "MSHP"
-static constexpr uint32_t CONT_STACK_MAGIC = 0x4D53434BUL; // "MSCK"; V62k isolated probe record
+static constexpr uint32_t CONT_STACK_MAGIC = 0x4D53434DUL; // "MSCM"; V62m outermost-only stack probe
 static constexpr unsigned STACK_WORDS = 16;
 
 enum Stage : uint32_t {
@@ -117,7 +117,26 @@ enum Stage : uint32_t {
   STAGE_STACK_PROBE_MENU_INPUT = 84,
   STAGE_STACK_PROBE_MENU_RENDER = 85,
   STAGE_STACK_PROBE_GAME_RENDER = 86,
-  STAGE_STACK_PROBE_LOOP_END = 87
+  STAGE_STACK_PROBE_LOOP_END = 87,
+  STAGE_STACK_PROBE_STOP_WORLD_SAVE = 88,
+  STAGE_STACK_PROBE_SAVE_DISCOVERY = 89,
+  STAGE_STACK_PROBE_SAVE_MAP_BUILD = 90,
+  STAGE_STACK_PROBE_SAVE_COLUMN_FLUSH = 91,
+  STAGE_STACK_PROBE_SAVE_POOL_RELEASE = 92,
+  STAGE_STACK_PROBE_SAVE_MAP_REFRESH = 93,
+  STAGE_STACK_PROBE_SAVE_META_ATOMIC = 94,
+  STAGE_STACK_PROBE_SAVE_DIRTY_COUNT = 95,
+  STAGE_STACK_PROBE_SAVE_COMPACT_WORLD = 96,
+  STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT = 97,
+  STAGE_STACK_PROBE_COMPACT_WORLD_SORT = 98,
+  STAGE_STACK_PROBE_COMPACT_ONE_REGION = 99,
+  STAGE_STACK_PROBE_REGION_COMPACT_SCAN = 100,
+  STAGE_STACK_PROBE_REGION_COMPACT_WRITE = 101,
+  STAGE_STACK_PROBE_REGION_COMPACT_FINISH = 102,
+  STAGE_STACK_PROBE_REGION_COMPACT_VERIFY = 103,
+  STAGE_STACK_PROBE_REGION_COMPACT_COMMIT = 104,
+  STAGE_STACK_PROBE_COMPACT_WORLD_COUNT = 105,
+  STAGE_STACK_PROBE_COMPACT_PROGRESS = 106
 };
 
 enum StorageOperation : uint32_t {
@@ -234,6 +253,33 @@ static_assert(sizeof(CrashRecord) == 124, "RTC crash record layout changed");
 // Reused RTC staging buffer: keep the 32-byte snapshot off the constrained
 // continuation stack while recording a just-measured routine.
 static ContStackSnapshot contStackProbeScratch = {};
+// Only the outermost probe may repaint the continuation stack. Nested probe
+// scopes are phase breadcrumbs; repainting again would invalidate the parent
+// probe's baseline and make its after-value incomparable.
+static bool contStackProbeActive = false;
+static void setStageQuiet(uint32_t stage);
+static uint32_t getCurrentStage();
+static inline void setContStackProbeActive(bool active) { contStackProbeActive = active; }
+
+struct ContStackProbeScope {
+  bool root;
+  uint32_t parentStage;
+
+  explicit ContStackProbeScope(uint32_t stage)
+      : root(!contStackProbeActive), parentStage(getCurrentStage()) {
+    if (root) contStackProbeActive = true;
+    setStageQuiet(stage);
+  }
+
+  ~ContStackProbeScope() {
+    // Also clears a root probe if its body returns early. On an early return,
+    // intentionally leave the active phase breadcrumb in RTC.
+    if (root) contStackProbeActive = false;
+  }
+
+  bool measuresStack() const { return root; }
+  void complete() const { setStageQuiet(parentStage); }
+};
 
 static uint32_t boot_id = 0;
 static uint32_t current_stage = STAGE_UNKNOWN;
@@ -344,6 +390,25 @@ static const char* stageName(uint32_t stage) {
     case STAGE_STACK_PROBE_MENU_RENDER: return "STACK_PROBE_MENU_RENDER";
     case STAGE_STACK_PROBE_GAME_RENDER: return "STACK_PROBE_GAME_RENDER";
     case STAGE_STACK_PROBE_LOOP_END: return "STACK_PROBE_LOOP_END";
+    case STAGE_STACK_PROBE_STOP_WORLD_SAVE: return "STACK_PROBE_STOP_WORLD_SAVE";
+    case STAGE_STACK_PROBE_SAVE_DISCOVERY: return "STACK_PROBE_SAVE_DISCOVERY";
+    case STAGE_STACK_PROBE_SAVE_MAP_BUILD: return "STACK_PROBE_SAVE_MAP_BUILD";
+    case STAGE_STACK_PROBE_SAVE_COLUMN_FLUSH: return "STACK_PROBE_SAVE_COLUMN_FLUSH";
+    case STAGE_STACK_PROBE_SAVE_POOL_RELEASE: return "STACK_PROBE_SAVE_POOL_RELEASE";
+    case STAGE_STACK_PROBE_SAVE_MAP_REFRESH: return "STACK_PROBE_SAVE_MAP_REFRESH";
+    case STAGE_STACK_PROBE_SAVE_META_ATOMIC: return "STACK_PROBE_SAVE_META_ATOMIC";
+    case STAGE_STACK_PROBE_SAVE_DIRTY_COUNT: return "STACK_PROBE_SAVE_DIRTY_COUNT";
+    case STAGE_STACK_PROBE_SAVE_COMPACT_WORLD: return "STACK_PROBE_SAVE_COMPACT_WORLD";
+    case STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT: return "STACK_PROBE_COMPACT_WORLD_COLLECT";
+    case STAGE_STACK_PROBE_COMPACT_WORLD_SORT: return "STACK_PROBE_COMPACT_WORLD_SORT";
+    case STAGE_STACK_PROBE_COMPACT_ONE_REGION: return "STACK_PROBE_COMPACT_ONE_REGION";
+    case STAGE_STACK_PROBE_REGION_COMPACT_SCAN: return "STACK_PROBE_REGION_COMPACT_SCAN";
+    case STAGE_STACK_PROBE_REGION_COMPACT_WRITE: return "STACK_PROBE_REGION_COMPACT_WRITE";
+    case STAGE_STACK_PROBE_REGION_COMPACT_FINISH: return "STACK_PROBE_REGION_COMPACT_FINISH";
+    case STAGE_STACK_PROBE_REGION_COMPACT_VERIFY: return "STACK_PROBE_REGION_COMPACT_VERIFY";
+    case STAGE_STACK_PROBE_REGION_COMPACT_COMMIT: return "STACK_PROBE_REGION_COMPACT_COMMIT";
+    case STAGE_STACK_PROBE_COMPACT_WORLD_COUNT: return "STACK_PROBE_COMPACT_WORLD_COUNT";
+    case STAGE_STACK_PROBE_COMPACT_PROGRESS: return "STACK_PROBE_COMPACT_PROGRESS";
     default: return "UNKNOWN";
   }
 }
@@ -498,16 +563,9 @@ static bool readContStackSnapshot(ContStackSnapshot& out) {
 }
 
 static int contStackProbeIndex(uint32_t stage) {
-  switch (stage) {
-    case STAGE_STACK_PROBE_ADMIN_SERVICE: return 0;
-    case STAGE_STACK_PROBE_PLANE_RELEASE: return 1;
-    case STAGE_STACK_PROBE_MENU_STATUS: return 2;
-    case STAGE_STACK_PROBE_MENU_INPUT: return 3;
-    case STAGE_STACK_PROBE_MENU_RENDER: return 4;
-    case STAGE_STACK_PROBE_GAME_RENDER: return 5;
-    case STAGE_STACK_PROBE_LOOP_END: return 6;
-    default: return -1;
-  }
+  return stage >= STAGE_STACK_PROBE_ADMIN_SERVICE &&
+         stage <= STAGE_STACK_PROBE_COMPACT_PROGRESS
+      ? (int)(stage - STAGE_STACK_PROBE_ADMIN_SERVICE) : -1;
 }
 
 // A probe is bracketed at its call site: capture the old watermark, repaint
@@ -517,11 +575,13 @@ static int contStackProbeIndex(uint32_t stage) {
 // to the core's 64-byte repaint safety margin).
 static void recordContStackProbe(uint32_t stage, uint32_t priorFreeBytes,
                                  uint32_t baselineFreeBytes, uint32_t afterFreeBytes) {
-  static uint32_t bestAfterByStage[7] = {
-    0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL,
-    0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL
-  };
+  static uint32_t bestAfterByStage[26];
+  static bool stageBaselinesInitialized = false;
   static uint32_t lowestRecordedAfterBytes = 0xFFFFFFFFUL;
+  if (!stageBaselinesInitialized) {
+    for (unsigned i = 0; i < 26; ++i) bestAfterByStage[i] = 0xFFFFFFFFUL;
+    stageBaselinesInitialized = true;
+  }
 
   const int index = contStackProbeIndex(stage);
   const bool stageImproved = index >= 0 && afterFreeBytes < bestAfterByStage[index];
@@ -644,6 +704,7 @@ static void storeStage(uint32_t stage, bool emitLog) {
 // still update the RTC breadcrumb but do not flood the serial log.
 static void setStage(uint32_t stage) { storeStage(stage, true); }
 static void setStageQuiet(uint32_t stage) { storeStage(stage, false); }
+static uint32_t getCurrentStage() { return current_stage; }
 
 static uint32_t stageForAppState(uint8_t state) {
   // Numeric values mirror AppState in device_session.h. Keeping this mapping
@@ -871,7 +932,26 @@ enum Stage : uint32_t {
   STAGE_STACK_PROBE_ADMIN_SERVICE = 81, STAGE_STACK_PROBE_PLANE_RELEASE = 82,
   STAGE_STACK_PROBE_MENU_STATUS = 83, STAGE_STACK_PROBE_MENU_INPUT = 84,
   STAGE_STACK_PROBE_MENU_RENDER = 85, STAGE_STACK_PROBE_GAME_RENDER = 86,
-  STAGE_STACK_PROBE_LOOP_END = 87
+  STAGE_STACK_PROBE_LOOP_END = 87,
+  STAGE_STACK_PROBE_STOP_WORLD_SAVE = 88,
+  STAGE_STACK_PROBE_SAVE_DISCOVERY = 89,
+  STAGE_STACK_PROBE_SAVE_MAP_BUILD = 90,
+  STAGE_STACK_PROBE_SAVE_COLUMN_FLUSH = 91,
+  STAGE_STACK_PROBE_SAVE_POOL_RELEASE = 92,
+  STAGE_STACK_PROBE_SAVE_MAP_REFRESH = 93,
+  STAGE_STACK_PROBE_SAVE_META_ATOMIC = 94,
+  STAGE_STACK_PROBE_SAVE_DIRTY_COUNT = 95,
+  STAGE_STACK_PROBE_SAVE_COMPACT_WORLD = 96,
+  STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT = 97,
+  STAGE_STACK_PROBE_COMPACT_WORLD_SORT = 98,
+  STAGE_STACK_PROBE_COMPACT_ONE_REGION = 99,
+  STAGE_STACK_PROBE_REGION_COMPACT_SCAN = 100,
+  STAGE_STACK_PROBE_REGION_COMPACT_WRITE = 101,
+  STAGE_STACK_PROBE_REGION_COMPACT_FINISH = 102,
+  STAGE_STACK_PROBE_REGION_COMPACT_VERIFY = 103,
+  STAGE_STACK_PROBE_REGION_COMPACT_COMMIT = 104,
+  STAGE_STACK_PROBE_COMPACT_WORLD_COUNT = 105,
+  STAGE_STACK_PROBE_COMPACT_PROGRESS = 106
 };
 enum StorageOperation : uint32_t {
   STORAGE_OP_NONE = 0, STORAGE_OP_OPEN = 1, STORAGE_OP_EXISTS = 2,
@@ -899,10 +979,38 @@ static inline uint32_t beginStorageOperation(uint32_t, uint32_t, const char*, co
 static inline void endStorageOperation(uint32_t, uint32_t) {}
 static inline void setStage(uint32_t) {}
 static inline void setStageQuiet(uint32_t) {}
+static inline uint32_t getCurrentStage() { return STAGE_UNKNOWN; }
 static inline void recordSplashHeapSnapshot(uint32_t) {}
 static inline void recordAdminHeapSnapshot(uint32_t, bool) {}
 static inline void recordContStackProbe(uint32_t, uint32_t, uint32_t, uint32_t) {}
 static inline void trackAppState(uint8_t) {}
 static inline uint32_t stageForAppState(uint8_t) { return STAGE_UNKNOWN; }
 }
+#endif
+
+// Call-site stack probe used by storage/save code. The scratch values have
+// static storage so the instrumentation does not add automatic locals to the
+// constrained ESP8266 continuation stack. RTC stage breadcrumb is written
+// before the measured operation, so a fault before return still identifies it.
+#if defined(ESP8266)
+#define MINESPCLONE_STACK_PROBE(stage, ...) do { \
+  static uint32_t minespcloneProbePrior = 0; \
+  static uint32_t minespcloneProbeBaseline = 0; \
+  static uint32_t minespcloneProbeAfter = 0; \
+  MinespcloneDiag::ContStackProbeScope minespcloneProbeScope((stage)); \
+  if (minespcloneProbeScope.measuresStack()) { \
+    minespcloneProbePrior = ESP.getFreeContStack(); \
+    ESP.resetFreeContStack(); \
+    minespcloneProbeBaseline = ESP.getFreeContStack(); \
+  } \
+  __VA_ARGS__; \
+  if (minespcloneProbeScope.measuresStack()) { \
+    minespcloneProbeAfter = ESP.getFreeContStack(); \
+    MinespcloneDiag::recordContStackProbe((stage), minespcloneProbePrior, \
+        minespcloneProbeBaseline, minespcloneProbeAfter); \
+  } \
+  minespcloneProbeScope.complete(); \
+} while (0)
+#else
+#define MINESPCLONE_STACK_PROBE(stage, ...) do { __VA_ARGS__; } while (0)
 #endif

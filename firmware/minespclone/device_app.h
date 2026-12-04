@@ -52,6 +52,7 @@ static void appSetup() {
 // Expand at the measured call site so repainting begins from the caller's
 // actual continuation SP, not from an extra diagnostic helper frame.
 #define MINESPCLONE_STACK_PROBE_BEGIN(prior, baseline) do { \
+  MinespcloneDiag::setContStackProbeActive(true); \
   (prior) = ESP.getFreeContStack(); \
   ESP.resetFreeContStack(); \
   (baseline) = ESP.getFreeContStack(); \
@@ -59,6 +60,7 @@ static void appSetup() {
 #define MINESPCLONE_STACK_PROBE_END(stage, prior, baseline) do { \
   const uint32_t probeAfterFree = ESP.getFreeContStack(); \
   MinespcloneDiag::recordContStackProbe((stage), (prior), (baseline), probeAfterFree); \
+  MinespcloneDiag::setContStackProbeActive(false); \
 } while (0)
 #endif
 

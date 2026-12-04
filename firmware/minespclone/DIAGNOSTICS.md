@@ -211,3 +211,20 @@ exclude non-stack memory corruption or a write that bypasses the painted
 region. The final `LOOP_END_DONE` sample is the closest sketch-side sample
 before the core's continuation guard check; it does not instrument the core
 check itself.
+
+
+## V62m — outermost continuation-stack measurement
+
+V62l attempted nested `ESP.resetFreeContStack()` probes. Repainting the stack in a
+nested scope invalidates the enclosing scope's paint baseline, so nested
+`baseline` and parent `after` values must not be compared as independent
+measurements. V62m allows only the outermost active probe to repaint and record
+an isolated sample. Inner scopes update the RTC stage breadcrumb only; a fault
+therefore retains the most specific phase name while the root probe measures
+the complete caller path.
+
+V62m also moves the region-index scratch record/table and compaction transaction
+buffers out of the continuation stack into guarded static workspaces. This
+reduces automatic stack use without changing the region-file layout or the
+scan/write/verify/commit operation order. The workspaces reject re-entry while
+in use; the current firmware executes these storage operations serially.

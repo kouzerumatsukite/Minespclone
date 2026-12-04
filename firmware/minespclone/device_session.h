@@ -95,7 +95,10 @@ static bool startWorldFromMenu(){
 }
 static bool stopWorldFromMenu(){
  if(app_state!=STATE_PLAYING)return false;
- if(!saveFullWorldStateToFlash(true)){
+ static bool saveOK=false;
+ MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_STOP_WORLD_SAVE,
+                         saveOK = saveFullWorldStateToFlash(true));
+ if(!saveOK){
   // If failure occurred after the post-flush release point (metadata or
   // compaction), rebuild from the durable overlay and last committed metadata
   // before allowing gameplay to continue. If that cannot be done, leave the
