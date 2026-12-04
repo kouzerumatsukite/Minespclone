@@ -66,10 +66,23 @@ static constexpr int RESERVED_EDIT_SLOTS = 4;
 // free DRAM approaches capacity; only evicts farthest sub-chunks during an emergency.
 #if defined(ESP32)
 static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 32768;
+// Preserve the existing ESP32 allocation margin; ESP32 is not the current tuning target.
+static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
+    EMERGENCY_FREE_HEAP_BYTES + 4096U;
+#elif defined(ESP8266)
+// Experimental aggressive ESP8266 budget: retain a 4 KiB free-heap floor.
+// Keep the pool-allocation floor aligned with the streaming emergency threshold;
+// otherwise a pool could be accepted below the level that the streamer immediately
+// treats as emergency pressure.
+static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 4096;
+static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
+    EMERGENCY_FREE_HEAP_BYTES;
 #else
 static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 10240;
+// Preserve the prior non-ESP32/non-ESP8266 allocation margin.
+static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
+    EMERGENCY_FREE_HEAP_BYTES + 4096U;
 #endif
-// // 10 KB Wi-Fi/TCP stack safety floor
 static constexpr int      EMERGENCY_MIN_FREE_SLOTS  = RESERVED_EDIT_SLOTS;
 
 enum BlockID : uint8_t {

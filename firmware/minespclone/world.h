@@ -343,10 +343,31 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4) {
   }
 }
 
+// Allocate a replacement pool only when the actual post-allocation free heap can
+// retain the target floor. The post-malloc check accounts for allocator metadata too.
+static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
+  out = nullptr;
+  if (slots < 1) return false;
+  const size_t bytes = (size_t)slots * sizeof(SubChunk);
+  const size_t floor = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES;
+  if ((size_t)platformFreeHeap() < bytes + floor) return false;
+
+  SubChunk *candidate = (SubChunk *)malloc(bytes);
+  if (!candidate) return false;
+  if ((size_t)platformFreeHeap() < floor) {
+    free(candidate);
+    return false;
+  }
+  out = candidate;
+  return true;
+}
+
 static bool resetPoolAndGrid() {
   cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
-  const size_t reserve = EMERGENCY_FREE_HEAP_BYTES + 4096U;
+  // ESP8266's experimental 4 KiB floor is shared by allocation and emergency
+  // streaming checks; other targets retain their previous allocation floors.
+  const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES;
   const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
   int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
   if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
@@ -368,9 +389,10 @@ static bool resetPoolAndGrid() {
     } else {
       int attempt = target;
       while(attempt >= 16) {
-        const size_t bytes=(size_t)attempt*sizeof(SubChunk);
-        if(platformFreeHeap() >= bytes+reserve) candidate=(SubChunk*)malloc(bytes);
-        if(candidate) { candidate_capacity=attempt; break; }
+        if(tryAllocatePoolBuffer(attempt, candidate)) {
+          candidate_capacity=attempt;
+          break;
+        }
         attempt-=4;
       }
       if(!candidate) {
@@ -382,9 +404,10 @@ static bool resetPoolAndGrid() {
   } else {
     int attempt=target;
     while(attempt>=16) {
-      const size_t bytes=(size_t)attempt*sizeof(SubChunk);
-      if(platformFreeHeap() >= bytes+reserve) candidate=(SubChunk*)malloc(bytes);
-      if(candidate) { candidate_capacity=attempt; break; }
+      if(tryAllocatePoolBuffer(attempt, candidate)) {
+        candidate_capacity=attempt;
+        break;
+      }
       attempt-=4;
     }
   }
