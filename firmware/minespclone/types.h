@@ -112,11 +112,42 @@ struct __attribute__((aligned(4))) SubChunk {
   uint8_t _pad[2];
 };
 
+// Two-bit per-subchunk residency state, packed into one byte per XZ column.
+// UNLOADED means the contents are not currently known in RAM; it is distinct
+// from RESIDENT_EMPTY, which means the subchunk was evaluated and is known air.
+enum SubChunkResidency : uint8_t {
+  SUBCHUNK_UNLOADED      = 0,
+  SUBCHUNK_LOADING       = 1,
+  SUBCHUNK_RESIDENT_EMPTY= 2,
+  SUBCHUNK_RESIDENT_DATA = 3
+};
+
 struct ChunkColumn {
-  uint8_t nonempty_mask;
-  uint8_t dirty;
+  uint8_t nonempty_mask : 4;
+  uint8_t dirty         : 4; // Independent persistence state; one bit per vertical subchunk.
+  uint8_t residency;         // Four 2-bit residency states, one per vertical subchunk.
   PoolSlot slot_idx[MAX_SUB_Y];
 };
+static_assert(sizeof(ChunkColumn) == 2U + MAX_SUB_Y * sizeof(PoolSlot),
+              "ChunkColumn residency metadata must remain byte-packed");
+
+static inline SubChunkResidency chunkSubChunkResidency(const ChunkColumn& col, int sy) {
+  if ((unsigned)sy >= MAX_SUB_Y) return SUBCHUNK_UNLOADED;
+  return (SubChunkResidency)((col.residency >> (sy * 2)) & 0x03U);
+}
+
+static inline void chunkSetSubChunkResidency(ChunkColumn& col, int sy, SubChunkResidency state) {
+  if ((unsigned)sy >= MAX_SUB_Y) return;
+  const unsigned shift = (unsigned)sy * 2U;
+  const uint8_t mask = (uint8_t)(0x03U << shift);
+  col.residency = (uint8_t)((col.residency & (uint8_t)~mask) |
+                            (((uint8_t)state & 0x03U) << shift));
+}
+
+static inline bool chunkSubChunkIsResident(const ChunkColumn& col, int sy) {
+  const SubChunkResidency state = chunkSubChunkResidency(col, sy);
+  return state == SUBCHUNK_RESIDENT_EMPTY || state == SUBCHUNK_RESIDENT_DATA;
+}
 
 static constexpr int32_t FP_SHIFT = 20;
 static constexpr int32_t FP_ONE   = (1L << FP_SHIFT);

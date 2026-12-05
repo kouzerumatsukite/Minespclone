@@ -88,7 +88,8 @@ static inline ChunkColumn &getRingColumn(int cx, int cz) {
 }
 
 // Snapshot only the resident geometry that the LCD renderers can see.
-// Missing subchunks are treated as air by all three renderers.
+// UNLOADED subchunks continue to render as air for compatibility; callers that
+// need to distinguish unknown from known-empty must query worldSubChunkResidency().
 static void rebuildRenderYBounds() {
   render_ylo=0; render_yhi=active_world_h-1;
   if(renderer_mode==1 || !subchunk_pool) return;
@@ -116,7 +117,23 @@ static uint8_t worldGetVoxel(int x, int y, int z) {
   return subchunkGetVoxel(&subchunk_pool[col.slot_idx[sy]], x & 7, y & 7, z & 7);
 }
 
-static inline uint8_t &getRingLoadedMask(int cx, int cz);
+// Query the logical knowledge state independently of whether a voxel slab is
+// allocated. The renderer may continue treating UNLOADED as air, while loaders
+// and gameplay code can distinguish it from a known-empty subchunk.
+static inline SubChunkResidency worldSubChunkResidency(int cx, int sy, int cz) {
+  if ((unsigned)cx >= (unsigned)active_cols_xz ||
+      (unsigned)cz >= (unsigned)active_cols_xz ||
+      (unsigned)sy >= (unsigned)active_sub_y) return SUBCHUNK_UNLOADED;
+  return chunkSubChunkResidency(getRingColumn(cx, cz), sy);
+}
+
+static inline bool worldSubChunkIsKnown(int cx, int sy, int cz) {
+  if ((unsigned)cx >= (unsigned)active_cols_xz ||
+      (unsigned)cz >= (unsigned)active_cols_xz ||
+      (unsigned)sy >= (unsigned)active_sub_y) return false;
+  return chunkSubChunkIsResident(getRingColumn(cx, cz), sy);
+}
+
 static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = false) {
   if ((unsigned)x >= (unsigned)active_world_w ||
       (unsigned)y >= (unsigned)active_world_h ||
@@ -127,7 +144,7 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   int sy = y >> 3;
   int cz = z >> 3;
   ChunkColumn &col = getRingColumn(cx, cz);
-  if (!reserve_guard && !(getRingLoadedMask(cx,cz)&(1U<<sy))) return false;
+  if (!reserve_guard && !chunkSubChunkIsResident(col, sy)) return false;
   bool allocated = ((col.nonempty_mask >> sy) & 1U) != 0;
 
   if (!allocated) {
@@ -154,23 +171,14 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
     poolRelease(slot);
     col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
+    chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
+  } else {
+    chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
   }
   return true;
 }
 
 #include "storage.h"
-
-// Track which sub-chunks in a column have already been evaluated/loaded so empty sky sub-chunks
-// are not repeatedly re-generated every frame.
-static uint8_t col_loaded_mask[MAX_COLS_XZ][MAX_COLS_XZ];
-
-static inline uint8_t &getRingLoadedMask(int cx, int cz) {
-  int rx = (cx + ring_origin_cx) % active_cols_xz;
-  int rz = (cz + ring_origin_cz) % active_cols_xz;
-  if (rx < 0) rx += active_cols_xz;
-  if (rz < 0) rz += active_cols_xz;
-  return col_loaded_mask[rz][rx];
-}
 
 // Shutdown-only reclamation after every resident dirty column has been
 // persisted to the LittleFS overlay. The save path no longer needs voxel data,
@@ -185,8 +193,8 @@ static void releaseWorldMemoryAfterSave() {
     ChunkColumn& col=world_cols[cz][cx];
     col.nonempty_mask=0;
     col.dirty=0;
+    col.residency=0;
     for(int sy=0;sy<MAX_SUB_Y;++sy)col.slot_idx[sy]=INVALID_SLOT;
-    col_loaded_mask[cz][cx]=0;
   }
   rebuildRenderYBounds();
   platformLog("[Pool] Released voxel and renderer working memory after overlay flush\n");
@@ -206,50 +214,74 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
   if (col.dirty && !saveColumnIfDirty(cx,cz)) return false;
   if ((col.nonempty_mask >> sy) & 1U) {
     PoolSlot slot = col.slot_idx[sy];
-    if (slot < active_pool_slots) {
-      poolRelease(slot);
-    }
+    if (slot < active_pool_slots) poolRelease(slot);
     col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
   }
-  getRingLoadedMask(cx, cz) &= ~(1U << sy);
+  // DIRTY is deliberately independent: saveColumnIfDirty() must have cleared
+  // it before residency can be discarded.
+  chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
   return true;
 }
 
-// Generate or load from LittleFS ONLY the single 8x8x8 sub-chunk (cx, sy, cz)
+// Generate or load exactly one 8x8x8 subchunk. State transitions are:
+// UNLOADED -> LOADING -> RESIDENT_EMPTY / RESIDENT_DATA.
+// Any failed attempt returns to UNLOADED so the scheduler can retry later.
 static bool loadSingleSubChunk(int cx, int sy, int cz) {
-  uint8_t &lmask = getRingLoadedMask(cx, cz);
-  if ((lmask >> sy) & 1U) return true;
-
   ChunkColumn &col = getRingColumn(cx, cz);
+  const SubChunkResidency prior = chunkSubChunkResidency(col, sy);
+  if (prior == SUBCHUNK_RESIDENT_EMPTY || prior == SUBCHUNK_RESIDENT_DATA) return true;
+  if (prior == SUBCHUNK_LOADING) return false;
+  chunkSetSubChunkResidency(col, sy, SUBCHUNK_LOADING);
 
   if (fs_ready) {
     uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw);
-    if(status<0){platformLog("Region read failed\n");return false;}
+    if(status<0){
+      chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
+      platformLog("Region read failed\n");return false;
+    }
     if(status==1){
       bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
       if(occupied){
-        if(poolFreeCount()<=RESERVED_EDIT_SLOTS)return false;
-        PoolSlot slot=poolTake();SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
+        if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
+          chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;
+        }
+        PoolSlot slot=poolTake();
+        if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;}
+        SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
         memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
         col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+        chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
+      } else {
+        col.slot_idx[sy]=INVALID_SLOT;
+        col.nonempty_mask &= (uint8_t)~(1U<<sy);
+        chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
       }
-      lmask|=1U<<sy;return true;
+      return true;
     }
   }
 
   SubChunk staged={};
   if(!generateSubchunk(cx*8+stream_offset_x,cz*8+stream_offset_z,sy,active_world_h,
      [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(&staged,x,y&7,z,b);return true;},
-     [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);}))return false;
+     [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);})){
+    chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;
+  }
   subchunkRebuildPyramid(&staged);
   if(staged.l3){
-    if(poolFreeCount()<=RESERVED_EDIT_SLOTS)return false;
-    PoolSlot slot=poolTake();subchunk_pool[slot]=staged;
+    if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
+      chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;
+    }
+    PoolSlot slot=poolTake();
+    if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;}
+    subchunk_pool[slot]=staged;
     col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+    chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
+  } else {
+    col.slot_idx[sy]=INVALID_SLOT;
+    col.nonempty_mask &= (uint8_t)~(1U<<sy);
+    chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
   }
-
-  lmask |= (1U << sy);
   return true;
 }
 
@@ -306,9 +338,9 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4) {
 
     for (int cz = 0; cz < active_cols_xz; cz++) {
       for (int cx = 0; cx < active_cols_xz; cx++) {
-        uint8_t lmask = getRingLoadedMask(cx, cz);
+        const ChunkColumn &col = getRingColumn(cx, cz);
         for (int sy = 0; sy < active_sub_y; sy++) {
-          if (((lmask >> sy) & 1U) == 0) {
+          if (chunkSubChunkResidency(col, sy) == SUBCHUNK_UNLOADED) {
             int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
             if (d2 < best_d2) {
               best_d2 = d2;
@@ -449,7 +481,7 @@ static bool resetPoolAndGrid() {
     for (int cx = 0; cx < MAX_COLS_XZ; cx++) {
       world_cols[cz][cx].nonempty_mask = 0;
       world_cols[cz][cx].dirty = 0;
-      col_loaded_mask[cz][cx] = 0;
+      world_cols[cz][cx].residency = 0;
       for (int sy = 0; sy < MAX_SUB_Y; sy++) {
         world_cols[cz][cx].slot_idx[sy] = INVALID_SLOT;
       }
@@ -561,7 +593,7 @@ static bool shiftWorldRing(int dcx, int dcz) {
     ring_origin_cx = (ring_origin_cx + dcx + active_cols_xz) % active_cols_xz;
     int new_cx = (dcx > 0) ? (active_cols_xz - 1) : 0;
     for (int cz = 0; cz < active_cols_xz; cz++) {
-      getRingLoadedMask(new_cx, cz) = 0;
+      getRingColumn(new_cx, cz).residency = 0;
     }
   }
   if (dcz != 0) {
@@ -574,7 +606,7 @@ static bool shiftWorldRing(int dcx, int dcz) {
     ring_origin_cz = (ring_origin_cz + dcz + active_cols_xz) % active_cols_xz;
     int new_cz = (dcz > 0) ? (active_cols_xz - 1) : 0;
     for (int cx = 0; cx < active_cols_xz; cx++) {
-      getRingLoadedMask(cx, new_cz) = 0;
+      getRingColumn(cx, new_cz).residency = 0;
     }
   }
   return true;
