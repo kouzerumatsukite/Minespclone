@@ -1,3 +1,134 @@
+<!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# Firmware release summaries (V62d–V63i)
+
+Concise firmware-focused summaries. Detailed per-release notes and validation records are kept in [`version_history/`](version_history/), not beside the firmware source.
+
+## V63i — Level free-fly movement
+Decouples horizontal free-fly movement from camera pitch; Space and Shift remain the explicit vertical controls. Adds regression coverage for level flight while looking down.
+Details: [V63i_CHANGELOG.md](version_history/V63i_CHANGELOG.md) · [V63I_LEVEL_FREE_FLY.md](version_history/V63I_LEVEL_FREE_FLY.md)
+
+## V63h — Vertical free-fly, WebSocket console, and touch layout
+Allows elevated free-fly and teleporting up to Y=30,000; adds the simulator remote WebSocket console and reorganizes touch controls.
+Details: [V63h_WASM_Console_And_Altitude.md](version_history/V63h_WASM_Console_And_Altitude.md)
+
+## V63g — Free-fly, noclip, and player commands
+Adds runtime free-fly/noclip modes, double-Space flight toggle, player teleport/mode commands, and slash-command entry over serial and browser WebSocket.
+Details: [V63g_CHANGELOG.md](version_history/V63g_CHANGELOG.md) · [V63g_Free_Fly_And_Player_Commands.md](version_history/V63g_Free_Fly_And_Player_Commands.md)
+
+## V63f — Residency protection and FPS window correction
+Protects collision-relevant and recently physics-loaded subchunks from emergency eviction; corrects FPS measurement to use the actual reporting-window duration.
+Details: [V63f_CHANGELOG.md](version_history/V63f_CHANGELOG.md) · [V63f_Residency_Protection_FPS.md](version_history/V63f_Residency_Protection_FPS.md)
+
+## V63e — Debug chunk command interface
+Adds runtime chunk-stream freeze/resume/status commands with bounded line parsing and residency/pool diagnostics.
+Details: [V63e_CHANGELOG.md](version_history/V63e_CHANGELOG.md) · [V63e_Debug_Chunk_Commands.md](version_history/V63e_Debug_Chunk_Commands.md)
+
+## V63d — Spawn safety preload and residency-aware collision
+Preloads the spawn area before gameplay, blocks startup on incomplete preload, and permits collision reads only from RESIDENT_DATA subchunks.
+Details: [V63d_CHANGELOG.md](version_history/V63d_CHANGELOG.md) · [V63d_Spawn_Safety_And_Residency_Collision.md](version_history/V63d_Spawn_Safety_And_Residency_Collision.md)
+
+## V63c.1 — Pool residency diagnostics and FPS telemetry
+Adds periodic FPS/pool reports, recent-eviction reload detection, request-source and eviction-reason annotations, and quiet render checkpoints.
+Details: [V63c.1_CHANGELOG.md](version_history/V63c.1_CHANGELOG.md) · [V63c.1_Pool_Residency_And_FPS.md](version_history/V63c.1_Pool_Residency_And_FPS.md)
+
+## V63c — Dirty tracking and verified persistence
+Adds incremental dirty-subchunk commits with read-back verification, clears dirty state only after verified persistence, and retains dirty data on failure or live-data changes.
+Details: [V63c_CHANGELOG.md](version_history/V63c_CHANGELOG.md) · [V63c_Dirty_Tracking_And_Persistence.md](version_history/V63c_Dirty_Tracking_And_Persistence.md)
+
+## V63b — Cooperative loading and diagnostic logs
+Adds incremental/cooperative chunk work and storage/pool lifecycle telemetry for tracing slot and loading behavior.
+Details: [V63b_CHANGELOG.md](version_history/V63b_CHANGELOG.md) · [V63b_Cooperative_Loading_And_Logs.md](version_history/V63b_Cooperative_Loading_And_Logs.md)
+
+## V63a — Packed subchunk residency state machine
+Introduces explicit packed residency states for subchunks as the foundation for sparse chunk residency.
+Details: [V63a_CHANGELOG.md](version_history/V63a_CHANGELOG.md) · [V63a_Residency_State_Machine.md](version_history/V63a_Residency_State_Machine.md)
+
+## V62x — TFT Wi-Fi manager
+Adds a TFT Wi-Fi manager for configuring and managing wireless connectivity from the device UI.
+Details: [V62x_CHANGELOG.md](version_history/V62x_CHANGELOG.md) · [V62x_WiFi_Manager.md](version_history/V62x_WiFi_Manager.md)
+
+## V62w — Log settings and persistent session logs
+Adds configurable logging behavior and persistent session-log support.
+Details: [V62w_CHANGELOG.md](version_history/V62w_CHANGELOG.md) · [V62w_Log_Settings.md](version_history/V62w_Log_Settings.md)
+
+## V62v — Startup heap trace
+Adds startup heap tracing to capture memory availability during initialization.
+Details: [V62v_CHANGELOG.md](version_history/V62v_CHANGELOG.md) · [V62v_Startup_Heap_Trace.md](version_history/V62v_Startup_Heap_Trace.md)
+
+## V62u — One-byte web-safe menu console colors
+Changes menu-console color storage to one-byte web-safe color values to reduce memory use.
+Details: [V62u_CHANGELOG.md](version_history/V62u_CHANGELOG.md) · [V62u_MenuConsole_WebSafe_Colors.md](version_history/V62u_MenuConsole_WebSafe_Colors.md)
+
+## V62t — Menu console heap storage
+Moves menu-console history storage to heap allocation rather than permanent static storage.
+Details: [V62t_CHANGELOG.md](version_history/V62t_CHANGELOG.md) · [V62t_MenuConsole_Heap.md](version_history/V62t_MenuConsole_Heap.md)
+
+## V62s — Heap-allocated optional OLED framebuffer
+Allocates the optional OLED menu framebuffer from the heap, reducing permanent static RAM use.
+Details: [V62s_CHANGELOG.md](version_history/V62s_CHANGELOG.md) · [V62s_OLED_Heap_Framebuffer.md](version_history/V62s_OLED_Heap_Framebuffer.md)
+
+## V62r — Compaction map progress and heap floor
+Restores compaction map fill/progress behavior while retaining the 8 KiB ESP8266 heap-floor policy.
+Details: [V62r_CHANGELOG.md](version_history/V62r_CHANGELOG.md) · [V62r_Compaction_Map_Progress.md](version_history/V62r_Compaction_Map_Progress.md)
+
+## V62q — Save-world progress UI
+Restores visible save-world progress reporting in the device UI.
+Details: [V62q_CHANGELOG.md](version_history/V62q_CHANGELOG.md) · [V62q_Save_Progress_UI.md](version_history/V62q_Save_Progress_UI.md)
+
+## V62p — Experimental 4 KiB ESP8266 heap floor
+Introduces an experimental lower pool heap-floor threshold for comparison with the 8 KiB policy.
+Details: [V62p_CHANGELOG.md](version_history/V62p_CHANGELOG.md) · [V62p_Pool_Heap_Floor.md](version_history/V62p_Pool_Heap_Floor.md)
+
+## V62o — 8 KiB ESP8266 pool heap floor
+Adds an 8 KiB free-heap floor to constrain pool allocation and protect runtime memory headroom.
+Details: [V62o_CHANGELOG.md](version_history/V62o_CHANGELOG.md) · [V62o_Pool_Heap_Floor.md](version_history/V62o_Pool_Heap_Floor.md)
+
+## V62n — Heap-scoped quit-only compaction
+Moves the dedicated compaction workspace to guarded heap allocation and limits world snapshot compaction to the quit-save path.
+Details: [V62n_CHANGELOG.md](version_history/V62n_CHANGELOG.md) · [V62n_Storage_Compaction.md](version_history/V62n_Storage_Compaction.md)
+
+## V62m — Compaction stack budget and probe nesting fix
+Fixes nested stack-probe measurement and moves large compaction/snapshot working buffers off the constrained continuation stack into guarded static workspaces.
+Details: [V62m_CHANGELOG.md](version_history/V62m_CHANGELOG.md) · [V62m_Stack_Budget.md](version_history/V62m_Stack_Budget.md)
+
+## V62l — Save and compaction stack isolation
+Adds nested continuation-stack probes and RTC phase breadcrumbs throughout world save, dirty-region collection, and compaction operations.
+Details: [V62l_CHANGELOG.md](version_history/V62l_CHANGELOG.md) · [V62l_Stack_Probe.md](version_history/V62l_Stack_Probe.md)
+
+## V62k — Isolated continuation-stack probes
+Replaces lifetime-only sampling with isolated per-call stack probes across admin, menu, rendering, and scheduler paths.
+Details: [V62k_CHANGELOG.md](version_history/V62k_CHANGELOG.md) · [V62k_Stack_Probe.md](version_history/V62k_Stack_Probe.md)
+
+## V62j — Continuation-stack watermark
+Adds persistent continuation-stack high-water snapshots at menu/game render and scheduler boundaries.
+Details: [V62j_CHANGELOG.md](version_history/V62j_CHANGELOG.md) · [V62j_Continuation_Stack_Watermark.md](version_history/V62j_Continuation_Stack_Watermark.md)
+
+## V62i — Cooperative render boundaries
+Routes scheduler yields through the platform adapter, closes TFT transactions before yielding, and adds bounded checkpoints to traversal-heavy renderers.
+Details: [V62i_CHANGELOG.md](version_history/V62i_CHANGELOG.md) · [V62i_Cooperative_Render_Boundaries.md](version_history/V62i_Cooperative_Render_Boundaries.md)
+
+## V62h — Menu render yield diagnostics
+Adds menu-render RTC phase breadcrumbs and completion timing/heap diagnostics; routes the final TFT font transaction boundary through the platform-yield adapter.
+Details: [V62h_CHANGELOG.md](version_history/V62h_CHANGELOG.md) · [V62h_Menu_Render_Yield_Diagnostics.md](version_history/V62h_Menu_Render_Yield_Diagnostics.md)
+
+## V62g — SYS-safe platform yield
+Uses ESP8266 `esp_yield()` in the shared platform-yield adapter while retaining ordinary `yield()` on other targets.
+Details: [V62g_Safe_Platform_Yield.md](version_history/V62g_Safe_Platform_Yield.md)
+
+## V62f — Skip compaction progress map scan
+Disables progress-callback map-status scans by default and tags optional scans with a distinct storage diagnostic context to isolate compaction failures.
+Details: [V62f_CHANGELOG.md](version_history/V62f_CHANGELOG.md)
+
+## V62e — Quiet compaction LCD experiment
+Adds switches to suppress TFT drawing during compaction and optionally skip progress-only map reads, isolating LCD/SPI activity from storage reads.
+Details: [V62e_CHANGELOG.md](version_history/V62e_CHANGELOG.md)
+
+## V62d — LittleFS operation diagnostics
+Records the last in-flight/completed LittleFS operation in RTC memory, tags storage contexts, and reports the previous boot’s final operation at startup.
+Details: [V62d_CHANGELOG.md](version_history/V62d_CHANGELOG.md)
+
+<!-- FIRMWARE_RELEASE_SUMMARIES_END -->
+
 ## Browser simulator UI (2026-12-05) — Consolidated HTML changelog
 See [web/CHANGELOG.md](../web/CHANGELOG.md)
 - Record the accumulated simulator HTML/UI history separately from firmware and engine changes, including the console workspace, viewport/inspector behavior, responsive layout, UI scaling, touch controls, and saved scene preferences.
@@ -435,4 +566,4 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 - Free-fly can now rise above the configured world ceiling, with a 30,000-block camera-safe limit; `/tp` accepts the same elevated Y range.
 - Added simulator WebSocket console before Pause game, using the firmware's existing command protocol and command-scoped log streaming.
 - Reworked touch controls into a joystick row plus left Copy/Mine/Place and right Jump/Sneak vertical stacks.
-- See `firmware/minespclone/V63h_WASM_Console_And_Altitude.md`.
+- See `version_history/V63h_WASM_Console_And_Altitude.md`.
