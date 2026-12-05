@@ -1,0 +1,45 @@
+# Browser Simulator HTML Changelog
+
+This file tracks the browser-facing simulator (`web/simulator.html`) independently from firmware and renderer changes. The uploaded standalone HTML from the earlier conversation is an older V61B-era snapshot; the current source of truth is the HTML included in this archive.
+
+## Current archived UI — 2026-12-05
+
+### Workspace and layout
+- Organize the simulator as a three-column desktop workspace when the console is open: console, viewport, and Ray Inspector.
+- Keep the console full-height and sticky on desktop, with its splitter and responsive fallback when the available width is insufficient.
+- Add responsive wrapping behavior for the console, viewport, and inspector; collapse to a single-column flow on narrower screens and touch layouts.
+- Keep the viewport sticky only while the Ray Inspector remains beside it, and release sticky positioning when the inspector wraps below.
+- Add a UI-scale control (50–125%) alongside the independent viewport-size control, and persist the selected UI settings with the scene preferences.
+
+### Console
+- Add the local simulator command/log console with bounded history, command entry, timestamps, autoscroll, clear, and visibility controls.
+- Keep local WASM command execution separate from the firmware remote-controller WebSocket console.
+- Add the remote-device console path using the firmware `/ws` endpoint and its `C:/...` command protocol, with editable endpoint configuration and command-scoped log capture.
+
+### Ray Inspector
+- Retain the interactive ray-slice inspector with traversal statistics, event overlays, grid controls, hierarchy/step/hit visualization, and pan/zoom interactions.
+- Refine the inspector toolbar into responsive grouped tiles with consistent control heights and whole-group wrapping.
+- Keep the inspector usable alongside the viewport at desktop widths and below it when the workspace wraps.
+
+### Touch and gameplay UI
+- Reveal touch controls on touch input and switch the viewport card into its touch-specific ordering/layout.
+- Keep the movement joystick separate from action controls; arrange Copy/Mine/Place and Jump/Sneak in compact action stacks.
+- Preserve the same keyboard/gameplay controls while mapping touch actions to the corresponding movement/action inputs.
+
+### Scene and preferences
+- Embed a default scene snapshot so the simulator opens with a ready-to-render world.
+- Persist scene state and UI preferences, including viewport size, UI scale, inspector options, and selected render/output modes.
+- Keep the world-map laboratory as a separate linked tool.
+
+## Earlier UI milestones represented in the current HTML
+
+- **Initial V59-era simulator:** standalone WebAssembly virtual laboratory with the viewport, renderer controls, world/scene setup, status display, and ray-slice visualization.
+- **V61B-era inspector/workspace refinement:** responsive Ray Inspector controls, improved viewport/inspector arrangement, and UI-scale support.
+- **Console workspace iteration:** introduce the dedicated console column and full-height desktop layout, then refine wrapping and sticky behavior for the console, viewport, and inspector.
+- **Current archive integration:** consolidate the current viewport, local and remote console UI, responsive inspector, touch controls, saved preferences, and embedded scene into the archived `web/simulator.html`.
+
+## Notes
+
+- This is a UI changelog, not a claim that every listed feature was first introduced on the same date or in one release.
+- Engine/firmware behavior and WASM build changes remain documented in `docs/CHANGELOG.md` and the corresponding version-history notes.
+- Browser visual interaction still requires manual validation in a real browser; syntax checks and automated tests do not replace that check.

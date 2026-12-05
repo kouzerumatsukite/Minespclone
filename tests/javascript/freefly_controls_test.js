@@ -11,11 +11,23 @@ const {createLab}=require('../../web/lab.js');
  pressSpace();release();
  pressSpace();
  assert.equal(lab.playerMode()&2,2,'second Space press toggles free-fly on');
- lab.setPlayerMode(lab.playerMode()|1); // permit descent through terrain for deterministic movement validation
- const before=lab.traceRay(64,56).origin[1];
+ lab.setPlayerMode(lab.playerMode()|1); // permit deterministic movement through terrain
+ release();
+ const beforeAscend=lab.traceRay(64,56).origin[1];
+ lab.stepAnalog(.08,0,0,16,0,0,0);
+ const afterAscend=lab.traceRay(64,56).origin[1];
+ assert(afterAscend>beforeAscend,`Space ascends in free-fly (${beforeAscend} -> ${afterAscend})`);
+ release();
+ const before=lab.traceRay(64,56).origin;
+ // Look sharply downward while moving forward: flight must remain level.
+ lab.stepAnalog(.08,0,1.1,0,0,1,0);
+ const level=lab.traceRay(64,56).origin;
+ assert(Math.abs(level[1]-before[1])<0.001,`looking down does not change flight altitude (${before[1]} -> ${level[1]})`);
+ assert(Math.hypot(level[0]-before[0],level[2]-before[2])>0.1,'forward flight still advances horizontally while looking down');
+ // Explicit Shift descent remains independent of camera pitch.
  lab.stepAnalog(.08,0,0,32,0,0,0);
  const after=lab.traceRay(64,56).origin[1];
- assert(after<before,`Shift descends in free-fly (${before} -> ${after})`);
+ assert(after<level[1],`Shift descends in free-fly (${level[1]} -> ${after})`);
  release();pressSpace();release();pressSpace();
  assert.equal(lab.playerMode()&2,0,'second double-Space toggles free-fly off');
  assert.equal(lab.playerMode()&1,1,'free-fly toggle preserves the independent noclip flag');

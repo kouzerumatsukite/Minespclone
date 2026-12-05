@@ -1,3 +1,13 @@
+## Browser simulator UI (2026-12-05) — Consolidated HTML changelog
+See [web/CHANGELOG.md](../web/CHANGELOG.md)
+- Record the accumulated simulator HTML/UI history separately from firmware and engine changes, including the console workspace, viewport/inspector behavior, responsive layout, UI scaling, touch controls, and saved scene preferences.
+
+## V63i (2026-12-05) — Level free-fly movement
+See [V63I_LEVEL_FREE_FLY.md](version_history/V63I_LEVEL_FREE_FLY.md)
+- Decouple horizontal flight from camera pitch: forward/back and strafing remain level regardless of look angle.
+- Keep Space and Shift as the explicit ascend/descend controls.
+- Add regression coverage for looking down while flying forward without altitude drift.
+
 ## WASM W0 (2026-12-05) — Browser build recovery
 See [WASM_W0_BUILD_RECOVERY.md](WASM_W0_BUILD_RECOVERY.md)
 - Restore the freestanding browser adapter for the current shared engine, including timing, logging, command parsing, math, diagnostics, and region-file APIs.

@@ -39,6 +39,11 @@
     flex-direction: column;
     gap: 16px;
   }
+  .scaled-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
 
   /* Header */
   header.topbar {
@@ -49,6 +54,16 @@
     gap: 12px;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--border);
+  }
+  .title-group {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
   }
   .title-group h1 {
     margin: 0;
@@ -246,10 +261,11 @@
     grid-row: 1;
     position: relative;
     z-index: 1;
-    align-self: center;
+    align-self: stretch;
     width: auto;
     min-width: 0;
-    height: calc(100vh - 24px);
+    height: auto;
+    min-height: 0;
     max-height: calc(100vh - 24px);
     display: flex;
     flex-direction: column;
@@ -266,33 +282,51 @@
       position: sticky;
       top: 12px;
       bottom: 12px;
+      height: calc(100vh - 24px);
       align-self: center;
     }
   }
 
   .console-header {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px 8px;
     padding-bottom: 8px;
     border-bottom: 1px solid var(--border);
   }
   .console-title-wrap {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 8px;
+    gap: 6px 8px;
     min-width: 0;
+  }
+  .console-copy-group {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .console-title-wrap .badge {
+    flex-shrink: 0;
   }
   .console-title-wrap h2 {
     margin: 0;
     font-size: 15px;
     font-weight: 600;
+    white-space: nowrap;
   }
   .console-actions {
-    display: inline-flex;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: flex-end;
+    margin-left: auto;
     gap: 4px;
+    min-width: 0;
   }
   .console-icon-btn {
     width: 28px;
@@ -302,6 +336,13 @@
     background: var(--surface-2);
     border: 1px solid var(--border);
     color: var(--muted);
+  }
+  .console-action-btn {
+    width: auto;
+    min-width: 0;
+    padding: 0 7px;
+    font: 11px/1 system-ui, sans-serif;
+    white-space: nowrap;
   }
   .console-icon-btn:hover {
     color: var(--text);
@@ -331,13 +372,21 @@
     border: 1px solid var(--border);
     border-radius: 6px;
     overflow: auto;
-    font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    position: relative;
+    font: 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     color: #cfe0f0;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
   }
+  .console-virtual-spacer { width: 1px; pointer-events: none; }
+  .console-virtual-rows { position: relative; }
   .console-line {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+    height: 20px;
+    line-height: 18px;
     padding: 1px 0;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: clip;
   }
   .console-line .ts {
     color: #5f748a;
@@ -414,8 +463,8 @@
     grid-column: 2;
     grid-row: 1;
     display: none;
-    align-self: center;
-    height: calc(100vh - 64px);
+    align-self: stretch;
+    height: auto;
     max-height: calc(100vh - 64px);
     cursor: col-resize;
     touch-action: none;
@@ -427,24 +476,126 @@
       position: sticky;
       top: 32px;
       bottom: 32px;
+      height: calc(100vh - 64px);
     }
   }
   #consoleSplitter:hover, #consoleSplitter.dragging {
     background: linear-gradient(90deg, transparent 0 1px, var(--accent) 1px 5px, transparent 5px);
   }
   #playLayout.console-open {
-    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(256px, var(--screen-width)) minmax(0, 1fr);
+    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
     gap: 10px;
-    align-items: center;
+    align-items: start;
   }
   #playLayout.console-open.solo {
-    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(256px, var(--screen-width));
-    justify-content: center;
+    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
+    align-items: stretch;
   }
-  #playLayout.console-open #wsConsole { display: flex; }
-  #playLayout.console-open #consoleSplitter { display: block; }
-  #playLayout.console-open .viewport-card { grid-column: 3; grid-row: 1; min-width: 0; }
-  #playLayout.console-open #rayLab { grid-column: 4; grid-row: 1; min-width: 0; }
+  #playLayout.console-open #wsConsole {
+    display: flex;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open #consoleSplitter {
+    display: block;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open:not(.solo) .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+    max-width: var(--screen-width);
+    justify-self: center;
+    align-self: start;
+    position: static;
+  }
+  #playLayout.console-open:not(.solo) #rayLab {
+    grid-column: 3;
+    grid-row: 2;
+    min-width: 0;
+    width: 100%;
+    align-self: start;
+  }
+  #playLayout.console-open.solo .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+    max-width: var(--screen-width);
+    justify-self: center;
+  }
+  #playLayout.console-open #wsConsole {
+    display: flex;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open #consoleSplitter {
+    display: block;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open:not(.solo) .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+    max-width: var(--screen-width);
+    justify-self: center;
+    align-self: start;
+    position: static;
+  }
+  #playLayout.console-open:not(.solo) #rayLab {
+    grid-column: 3;
+    grid-row: 2;
+    min-width: 0;
+    width: 100%;
+    align-self: start;
+  }
+  #playLayout.console-open.solo .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  /* When console width leaves less than --screen-width, wrap viewport below console */
+  @media (min-width: 961px) {
+    #playLayout.console-open.console-wrapped {
+      grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
+      align-items: start;
+    }
+    #playLayout.console-open.console-wrapped #wsConsole {
+      position: relative;
+      top: auto;
+      bottom: auto;
+      height: calc(100vh - 24px);
+      max-height: calc(100vh - 24px);
+      min-height: 240px;
+      grid-column: 1;
+      grid-row: 1;
+    }
+    #playLayout.console-open.console-wrapped #consoleSplitter {
+      position: relative;
+      top: auto;
+      bottom: auto;
+      height: calc(100vh - 64px);
+      max-height: calc(100vh - 64px);
+      min-height: 200px;
+      align-self: stretch;
+      grid-column: 2;
+      grid-row: 1;
+    }
+    #playLayout.console-open.console-wrapped .viewport-card,
+    #playLayout.console-open.console-wrapped:not(.solo) .viewport-card,
+    #playLayout.console-open.console-wrapped.solo .viewport-card {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      width: 100%;
+      max-width: var(--screen-width);
+      justify-self: center;
+      position: static;
+    }
+    #playLayout.console-open.console-wrapped #rayLab,
+    #playLayout.console-open.console-wrapped:not(.solo) #rayLab {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      width: 100%;
+    }
+  }
 
   .play-slider-bar {
     display: flex;
@@ -531,16 +682,52 @@
   .play-slider-bar { flex-wrap: wrap; }
   .screen-size-controls { display: flex; align-items: center; gap: 12px; flex: 1 1 250px; min-width: 0; }
   .screen-size-controls input[type="range"] { min-width: 60px; }
+  .ui-scale-controls { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-width: 0; }
+  .ui-scale-controls label.slider-lbl { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .ui-scale-controls input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 60px;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 20px;
+    background: #23303d;
+    border-radius: 999px;
+    padding: 0 3px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .ui-scale-controls input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  .ui-scale-controls input[type="range"]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  #uiScaleLabel { width: 58px; min-width: 52px; height: 28px; padding: 3px 6px; text-align: right; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .play-slider-bar button { flex-shrink: 0; height: 38px; }
   #plotToggle[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
   #plotToggle:active, #pause:active { transform: translateY(1px); }
 
   /* Main Viewport + Inspector Workspace — vertically centered viewport */
+  /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
   #playLayout {
     display: grid;
     grid-template-columns: minmax(256px, var(--screen-width)) minmax(0, 1fr);
     gap: 16px;
-    align-items: center;
+    align-items: start;
   }
   #playLayout.solo {
     grid-template-columns: minmax(256px, var(--screen-width));
@@ -550,12 +737,13 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    align-self: center;
+    align-self: start;
     width: 100%;
   }
-  /* Stay within the inspector row while keeping the whole card visible. */
+  /* Match the console's two-edge sticky behavior: hold the nearer viewport
+     edge while scrolling, then release when the inspector's row runs out. */
   @media (min-width: 961px) {
-    #playLayout:not(.solo) .viewport-card.sticky-fit:not(.touch-layout) {
+    #playLayout:not(.solo):not(.inspector-wrapped) .viewport-card:not(.touch-layout) {
       position: sticky;
       top: 12px;
       bottom: 12px;
@@ -794,12 +982,31 @@
     padding-top: 4px;
   }
 
+  @media (min-width: 1201px) {
+    #playLayout.console-open:not(.solo) {
+      grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, var(--screen-width)) minmax(280px, 1fr);
+      align-items: start;
+    }
+    #playLayout.console-open:not(.solo) #wsConsole,
+    #playLayout.console-open:not(.solo) #consoleSplitter {
+      grid-row: 1;
+    }
+    #playLayout.console-open:not(.solo) .viewport-card {
+      max-width: none;
+      justify-self: stretch;
+    }
+    #playLayout.console-open:not(.solo) #rayLab {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+
   @media (max-width: 960px) {
     #playLayout,#playLayout.console-open,#playLayout.console-open.solo{grid-template-columns:minmax(0,1fr);gap:12px}
     #playLayout.console-open #wsConsole{grid-column:1;grid-row:1;height:clamp(240px, 42vh, 360px);min-height:240px;max-height:42vh}
     #playLayout.console-open #consoleSplitter{display:none}
-    #playLayout.console-open .viewport-card{grid-column:1;grid-row:2}
-    #playLayout.console-open #rayLab{grid-column:1;grid-row:3}
+    #playLayout.console-open .viewport-card,#playLayout.console-open:not(.solo) .viewport-card{grid-column:1;grid-row:2;max-width:var(--screen-width);justify-self:center}
+    #playLayout.console-open #rayLab,#playLayout.console-open:not(.solo) #rayLab{grid-column:1;grid-row:3}
     .viewport-card {
       max-width: var(--screen-width);
       margin: 0 auto;
@@ -898,12 +1105,20 @@
 
   <header class="topbar">
     <div class="title-group">
-      <h1>Minespclone V61B<span class="badge">WASM Lab</span></h1>
+      <div class="title-row">
+        <h1>Minespclone V61B<span class="badge">WASM Lab</span></h1>
+        <div class="ui-scale-controls">
+          <label class="slider-lbl" for="uiScale">UI scale</label>
+          <input type="range" id="uiScale" min="50" max="125" step="5" value="100">
+          <input id="uiScaleLabel" aria-label="UI scale percentage" type="number" min="50" max="125" step="5" value="75">
+        </div>
+      </div>
       <p>Shared C++ engine · WebAssembly virtual laboratory</p>
     </div>
     <a class="nav-link" href="map.html">Open world map laboratory →</a>
   </header>
 
+  <div class="scaled-content">
   <div class="setup-workspace">
   <section class="panel" aria-labelledby="sceneHeading">
     <h2 class="section-heading" id="sceneHeading">Scene management</h2>
@@ -993,6 +1208,11 @@
         <div class="console-title-wrap">
           <h2>Console</h2>
           <span id="wsConsoleStatus" class="badge" role="status">Local WASM</span>
+          <span class="console-copy-group">
+            <button class="console-icon-btn console-action-btn" id="wsConsoleCopyVisible" type="button" title="Copy visible lines" aria-label="Copy visible lines">Copy view</button>
+            <button class="console-icon-btn console-action-btn" id="wsConsoleCopyAll" type="button" title="Copy complete history" aria-label="Copy complete history">Copy all</button>
+            <button class="console-icon-btn console-action-btn" id="wsConsoleDownload" type="button" title="Download complete history" aria-label="Download complete history">TXT</button>
+          </span>
         </div>
         <div class="console-actions">
           <button class="console-icon-btn" id="wsConsoleTimestamp" type="button" aria-pressed="true" title="Toggle timestamps" aria-label="Toggle timestamps">
@@ -1009,8 +1229,6 @@
           </button>
         </div>
       </div>
-      <div id="wsConsoleOutput" role="log" aria-live="polite"></div>
-      <div id="wsConsoleSuggestions"></div>
       <form id="wsConsoleForm" class="console-toolbar">
         <label class="console-command-field" for="wsConsoleCommand">
           <span class="console-command-prefix">/</span>
@@ -1018,6 +1236,8 @@
         </label>
         <button class="primary console-send-btn" type="submit" title="Run command">Run</button>
       </form>
+      <div id="wsConsoleSuggestions"></div>
+      <div id="wsConsoleOutput" role="log" aria-live="polite"></div>
     </section>
     <div id="consoleSplitter" role="separator" aria-label="Resize console" aria-orientation="vertical" tabindex="0"></div>
     <div class="panel viewport-card">
@@ -1235,6 +1455,7 @@
   </div>
 
   <footer class="footnote">Host timing is not ESP8266 timing. Laboratory storage is separate from device saves.</footer>
+  </div>
 </div>
 
 <script src="lab.js"></script>
@@ -1716,8 +1937,8 @@ function createRayInspector(lab) {
 const $ = id => document.getElementById(id);
 let lab, rayInspector, wasmBytes;
 const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
-const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
-const snapshotIds=['outputMode','mode','screenSize','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
+const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","uiScale":"75","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
+const snapshotIds=['outputMode','mode','screenSize','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
 function sceneKeys(){return SceneCodec.namedKeys(localStorage);}
 function refreshScenes(selected=''){
   const list=$('sceneList'); list.replaceChildren();
@@ -1732,7 +1953,7 @@ function bootstrapDefaultScene(){if(Object.keys(worldFiles()).length)return null
 function applySceneSnapshot(data){if(Array.isArray(data.render))lab.renderOptions(...data.render);
   if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v;}
   if(data.block)lab.block(data.block);if(data.ray)rayInspector.restoreSelection(data.ray);
-  $('screenSize').oninput();$('showPlot').onchange();}
+  $('screenSize').oninput();$('uiScale').oninput();$('showPlot').onchange();}
 function captureScene(){
   if(resizeTimer!==null)applyLiveLimits(true);
   if(!lab.saveScene())throw Error('World save failed');
@@ -1781,7 +2002,7 @@ async function loadNamedScene(){
     if(!next.limits(...data.limits)||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
     lab=next;if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
     for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
-    $('screenSize').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
+    $('screenSize').oninput();$('uiScale').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
  }catch(e){lab=previous;rayInspector=createRayInspector(lab);try{replaceWorld(before);}catch(rollback){throw Error('Load failed and storage rollback failed: '+rollback.message);}throw e;}
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(scenePrefix))refreshScenes($('sceneList').value);});
@@ -1868,14 +2089,26 @@ const consoleEntries = [];
 let consoleShowTime = true, consoleAutoScroll = true;
 const consoleHistory = [];
 let consoleHistoryIndex = 0;
+const CONSOLE_ROW_HEIGHT = 20;
+const CONSOLE_OVERSCAN = 8;
+let consoleRenderQueued = false;
 
 const commandPaths = () => lab ? Array.from({ length: lab.commandPathCount() }, (_, i) => lab.commandPath(i)) : [];
 const consoleStamp = () => new Date().toLocaleTimeString();
+const consoleAtBottom = out => out.scrollHeight - out.clientHeight - out.scrollTop < 36;
+
+function consoleAppendBatch(items) {
+  if (!items.length) return;
+  const out = $('wsConsoleOutput');
+  const follow = consoleAutoScroll && consoleAtBottom(out);
+  for (const item of items) {
+    consoleEntries.push({ time: consoleStamp(), line: String(item.line), level: item.level || 'INFO' });
+  }
+  consoleRender(follow);
+}
 
 function consoleAppend(line, level = 'INFO') {
-  consoleEntries.push({ time: consoleStamp(), line: String(line), level });
-  if (consoleEntries.length > 400) consoleEntries.shift();
-  consoleRender();
+  consoleAppendBatch([{ line, level }]);
 }
 
 let consoleRawSeen = 0;
@@ -1886,19 +2119,33 @@ function consolePoll() {
   if (raw.length > consoleRawSeen) {
     const fresh = raw.slice(consoleRawSeen);
     consoleRawSeen = raw.length;
-    for (const row of fresh.split('\n')) {
-      if (row) consoleAppend(row, /error|fail|blocked/i.test(row) ? 'ERROR' : /warn/i.test(row) ? 'WARN' : 'INFO');
-    }
+    const items = fresh.split('\n').filter(Boolean).map(row => ({
+      line: row,
+      level: /error|fail|blocked/i.test(row) ? 'ERROR' : /warn/i.test(row) ? 'WARN' : 'INFO'
+    }));
+    consoleAppendBatch(items);
   }
 }
 setInterval(consolePoll, 250);
 
-function consoleRender() {
+function consoleRender(forceBottom = false) {
   const out = $('wsConsoleOutput');
-  const frag = document.createDocumentFragment();
-  for (const e of consoleEntries) {
+  const oldTop = out.scrollTop;
+  const wasBottom = consoleAtBottom(out);
+  const total = consoleEntries.length;
+  const viewportRows = Math.ceil((out.clientHeight || 300) / CONSOLE_ROW_HEIGHT);
+  const first = Math.max(0, Math.floor(oldTop / CONSOLE_ROW_HEIGHT) - CONSOLE_OVERSCAN);
+  const last = Math.min(total, first + viewportRows + CONSOLE_OVERSCAN * 2);
+  const top = document.createElement('div');
+  top.className = 'console-virtual-spacer';
+  top.style.height = (first * CONSOLE_ROW_HEIGHT) + 'px';
+  const rows = document.createElement('div');
+  rows.className = 'console-virtual-rows';
+  for (let i = first; i < last; i++) {
+    const e = consoleEntries[i];
     const row = document.createElement('div');
     row.className = 'console-line lvl-' + e.level;
+    row.dataset.index = String(i);
     if (consoleShowTime) {
       const ts = document.createElement('span');
       ts.className = 'ts';
@@ -1906,10 +2153,26 @@ function consoleRender() {
       row.append(ts);
     }
     row.append(document.createTextNode(e.line));
-    frag.append(row);
+    rows.append(row);
   }
-  out.replaceChildren(frag);
-  if (consoleAutoScroll) out.scrollTop = out.scrollHeight;
+  const bottom = document.createElement('div');
+  bottom.className = 'console-virtual-spacer';
+  bottom.style.height = (Math.max(0, total - last) * CONSOLE_ROW_HEIGHT) + 'px';
+  out.replaceChildren(top, rows, bottom);
+  if (forceBottom || (consoleAutoScroll && wasBottom)) {
+    out.scrollTop = out.scrollHeight;
+  } else {
+    out.scrollTop = oldTop;
+  }
+}
+
+function consoleQueueRender() {
+  if (consoleRenderQueued) return;
+  consoleRenderQueued = true;
+  requestAnimationFrame(() => {
+    consoleRenderQueued = false;
+    consoleRender(false);
+  });
 }
 
 function consoleSuggestions(value) {
@@ -1947,9 +2210,12 @@ function consoleExecute(line) {
   }
   const result = lab.consoleRead();
   if (result) {
-    for (const row of result.trimEnd().split('\n')) {
-      consoleAppend(row, row.includes('ERR') ? 'ERROR' : 'INFO');
-    }
+    consoleRawSeen = result.length;
+    const items = result.trimEnd().split('\n').filter(Boolean).map(row => ({
+      line: row,
+      level: row.includes('ERR') ? 'ERROR' : 'INFO'
+    }));
+    consoleAppendBatch(items);
   }
 }
 
@@ -1959,9 +2225,10 @@ function setConsoleOpen(open) {
   $('playLayout').classList.toggle('console-open', open);
   $('consoleToggle').setAttribute('aria-expanded', String(open));
   $('consoleToggle').textContent = open ? 'Hide console' : 'Show console';
+  checkConsoleWrap();
   if (open) {
     consolePoll();
-    if (consoleAutoScroll) $('wsConsoleOutput').scrollTop = $('wsConsoleOutput').scrollHeight;
+    consoleRender(consoleAutoScroll);
     $('wsConsoleCommand').focus();
   }
 }
@@ -1971,11 +2238,36 @@ $('wsConsoleClose').onclick = () => setConsoleOpen(false);
 
 const consoleSplitter = $('consoleSplitter'), playLayout = $('playLayout');
 let consoleDrag = false;
+function getConsoleMaxWidth() {
+  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
+  const layoutWidth = playLayout.getBoundingClientRect().width / s;
+  return Math.max(260, layoutWidth - 18);
+}
+function checkConsoleWrap() {
+  if ($('wsConsole').hidden || innerWidth <= 960) {
+    playLayout.classList.remove('console-wrapped');
+    return;
+  }
+  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
+  const layoutWidth = playLayout.getBoundingClientRect().width / s;
+  const maxW = getConsoleMaxWidth();
+  const currentW = parseFloat(playLayout.style.getPropertyValue('--console-width')) || 340;
+  if (currentW > maxW) {
+    playLayout.style.setProperty('--console-width', maxW + 'px');
+  }
+  const effectiveConsoleW = Math.min(maxW, Math.max(260, currentW));
+  const screenW = parseFloat(playLayout.style.getPropertyValue('--screen-width')) || Number($('screenSize')?.value) || 512;
+  const remaining = layoutWidth - effectiveConsoleW - 8 - 10;
+  playLayout.classList.toggle('console-wrapped', remaining < screenW);
+}
 function setConsoleWidth(clientX) {
   const r = playLayout.getBoundingClientRect();
-  const w = Math.max(260, Math.min(520, clientX - r.left));
+  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
+  const maxW = getConsoleMaxWidth();
+  const w = Math.max(260, Math.min(maxW, (clientX - r.left) / s));
   playLayout.style.setProperty('--console-width', w + 'px');
   consoleSplitter.setAttribute('aria-valuenow', String(Math.round(w)));
+  checkConsoleWrap();
 }
 consoleSplitter.addEventListener('pointerdown', e => {
   if (innerWidth <= 960) return;
@@ -1994,24 +2286,61 @@ consoleSplitter.addEventListener('pointercancel', endConsoleDrag);
 consoleSplitter.addEventListener('keydown', e => {
   if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
     e.preventDefault();
+    const maxW = getConsoleMaxWidth();
     const current = parseFloat(getComputedStyle(playLayout).getPropertyValue('--console-width')) || 340;
-    playLayout.style.setProperty('--console-width', Math.max(260, Math.min(520, current + (e.key === 'ArrowRight' ? 16 : -16))) + 'px');
+    playLayout.style.setProperty('--console-width', Math.max(260, Math.min(maxW, current + (e.key === 'ArrowRight' ? 16 : -16))) + 'px');
+    checkConsoleWrap();
   }
 });
+window.addEventListener('resize', checkConsoleWrap);
 
-$('wsConsoleClear').onclick = () => {
-  consoleEntries.length = 0;
-  if (lab) {
-    lab.consoleClear();
-    consoleRawSeen = 0;
-  }
-  consoleRender();
-};
 $('wsConsoleTimestamp').onclick = () => {
   consoleShowTime = !consoleShowTime;
   $('wsConsoleTimestamp').setAttribute('aria-pressed', String(consoleShowTime));
-  consoleRender();
+  consoleRender(false);
 };
+$('wsConsoleClear').onclick = () => {
+  consoleEntries.length = 0;
+  consoleRender(false);
+};
+const consoleFormatEntry = e => (consoleShowTime ? `[${e.time}] ` : '') + e.line;
+let consoleStatusTimer = null;
+function setConsoleStatusFlash(label) {
+  const badge = $('wsConsoleStatus');
+  if (!badge) return;
+  badge.textContent = label;
+  clearTimeout(consoleStatusTimer);
+  consoleStatusTimer = setTimeout(() => { badge.textContent = 'Local WASM'; }, 1400);
+}
+async function consoleCopyEntries(entries) {
+  if (!entries.length) {
+    setConsoleStatusFlash('Nothing to copy');
+    return;
+  }
+  const text = entries.map(consoleFormatEntry).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    setConsoleStatusFlash('Copied ' + entries.length);
+  } catch (err) {
+    setConsoleStatusFlash('Copy unavailable');
+  }
+}
+$('wsConsoleCopyVisible').onclick = () => {
+  const out = $('wsConsoleOutput');
+  const first = Math.max(0, Math.floor(out.scrollTop / CONSOLE_ROW_HEIGHT));
+  const count = Math.ceil(out.clientHeight / CONSOLE_ROW_HEIGHT);
+  consoleCopyEntries(consoleEntries.slice(first, first + count));
+};
+$('wsConsoleCopyAll').onclick = () => consoleCopyEntries(consoleEntries);
+$('wsConsoleDownload').onclick = () => {
+  const blob = new Blob([consoleEntries.map(consoleFormatEntry).join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'minespclone-console.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('wsConsoleOutput').addEventListener('scroll', consoleQueueRender, { passive: true });
+
 $('wsConsoleAutoscroll').onclick = () => {
   consoleAutoScroll = !consoleAutoScroll;
   $('wsConsoleAutoscroll').setAttribute('aria-pressed', String(consoleAutoScroll));
@@ -2393,14 +2722,41 @@ $('showPlot').onchange = () => {
 };
 $('screenSize').oninput = () => {
   $('playLayout').style.setProperty('--screen-width', $('screenSize').value + 'px');
-  $('sizeLabel').value = $('screenSize').value; rememberPreferences();
+  $('sizeLabel').value = $('screenSize').value;
+  checkConsoleWrap();
+  rememberPreferences();
+};
+function applyUiScale(pct) {
+  const s = Math.max(0.5, Math.min(1.25, (Number(pct) || 100) / 100));
+  const target = document.querySelector('.scaled-content');
+  if ('zoom' in target.style) {
+    target.style.zoom = s === 1 ? '' : String(s);
+    target.style.transform = '';
+    target.style.transformOrigin = '';
+    target.style.width = '';
+  } else {
+    target.style.transform = s === 1 ? '' : `scale(${s})`;
+    target.style.transformOrigin = 'top left';
+    target.style.width = s === 1 ? '' : (100 / s) + '%';
+  }
+  window.dispatchEvent(new Event('resize'));
+  if (rayInspector) rayInspector.redraw();
+}
+$('uiScale').oninput = () => {
+  $('uiScaleLabel').value = $('uiScale').value;
+  applyUiScale($('uiScale').value);
+  rememberPreferences();
 };
 $('mode').onchange = $('outputMode').onchange = () => refreshLive();
-// Sticky only when the complete card fits within the visible browser height.
+// Keep sticky enabled only while the inspector remains beside the viewport.
 if (typeof ResizeObserver !== 'undefined') {
-  const card = $('view').parentElement;
-  const fitViewport = () => card.classList.toggle('sticky-fit', card.getBoundingClientRect().height + 24 <= window.innerHeight);
+  const card = $('view').parentElement, rayLab = $('rayLab');
+  const fitViewport = () => {
+    const wrapped = !rayLab.hidden && rayLab.getBoundingClientRect().top >= card.getBoundingClientRect().bottom - 4;
+    playLayout.classList.toggle('inspector-wrapped', wrapped);
+  };
   new ResizeObserver(fitViewport).observe(card);
+  new ResizeObserver(fitViewport).observe(rayLab);
   window.addEventListener('resize', fitViewport);
   fitViewport();
 }
@@ -2471,7 +2827,7 @@ window.addEventListener('pagehide',saveWorkingState);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorkingState();});
 document.addEventListener('change',rememberPreferences);
 // Numeric inputs share the same live handlers as their range controls.
-for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSlotsValue'],['worldCols','worldColsValue'],['fov','fovValue'],['screenSize','sizeLabel']]){
+for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSlotsValue'],['worldCols','worldColsValue'],['fov','fovValue'],['screenSize','sizeLabel'],['uiScale','uiScaleLabel']]){
  const r=$(rangeId),n=$(numberId);
  n.oninput=()=>{if(n.value===''||!n.validity.valid)return;r.value=n.value;r.oninput();};
  n.onchange=()=>{if(n.value!==''){r.value=Math.max(+r.min,Math.min(+r.max,Math.round(+n.value)));r.oninput();if(r.onchange)r.onchange();}n.value=r.value;rememberPreferences();};
@@ -2547,8 +2903,8 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
     if (androidStartup) {
       $('showPlot').checked = false;
       if (startupSnapshot) applySceneSnapshot({...startupSnapshot, ui: {...startupSnapshot.ui, showPlot: false}});
-      else $('showPlot').onchange();
-    } else if(saved) restorePreferences(saved); else if(bootScene) applySceneSnapshot(bootScene);
+      else { $('uiScale').oninput(); $('showPlot').onchange(); }
+    } else if(saved) restorePreferences(saved); else if(bootScene) applySceneSnapshot(bootScene); else $('uiScale').oninput();
     syncLimits(); syncRenderOptions(); syncBlock(); refreshLive(); restoringPreferences=false; rememberPreferences();
     $('status').textContent = 'Playground ready.';
     requestAnimationFrame(tick);

@@ -37,10 +37,11 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
   };
 
   if (player.freefly) {
-    const float cp=cosf(player.pitch), sp=sinf(player.pitch);
-    float fly_dx=(cos_y*move_fwd*cp-sin_y*move_strafe)*speed*dt;
-    float fly_dz=(sin_y*move_fwd*cp+cos_y*move_strafe)*speed*dt;
-    float fly_dy=(move_fwd*sp+(jump_req?1.0f:0.0f)-(sprint_req?1.0f:0.0f))*speed*dt;
+    // Flight translation stays level: camera pitch affects looking only.
+    // Vertical movement is reserved for the explicit ascend/descend inputs.
+    float fly_dx=(cos_y*move_fwd-sin_y*move_strafe)*speed*dt;
+    float fly_dz=(sin_y*move_fwd+cos_y*move_strafe)*speed*dt;
+    float fly_dy=((jump_req?1.0f:0.0f)-(sprint_req?1.0f:0.0f))*speed*dt;
     const float len=sqrtf(fly_dx*fly_dx+fly_dy*fly_dy+fly_dz*fly_dz);
     if(len>speed*dt && len>0.0001f) { const float k=(speed*dt)/len; fly_dx*=k; fly_dy*=k; fly_dz*=k; }
     if (player.noclip || !collides(player.x+fly_dx,player.y,player.z)) player.x+=fly_dx;
