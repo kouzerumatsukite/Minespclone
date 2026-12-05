@@ -103,6 +103,9 @@ static int32_t stream_offset_x = 0;
 static int32_t stream_offset_z = 0;
 static int     ring_origin_cx  = 0;
 static int     ring_origin_cz  = 0;
+// Runtime-only debug control. Freezing pauses automatic loading and emergency
+// pool eviction; ring-window shifts still save and release outgoing columns.
+static bool world_chunks_frozen = false;
 
 // ============================================================================
 // 5. SPARSE SUB-CHUNK SLAB POOL, TOROIDAL RING & LITTLEFS PERSISTENCE
@@ -152,6 +155,68 @@ static inline ChunkColumn &getRingColumn(int cx, int cz) {
   if (rx < 0) rx += active_cols_xz;
   if (rz < 0) rz += active_cols_xz;
   return world_cols[rz][rx];
+}
+
+static void worldPrintChunksStatus() {
+  unsigned unloaded=0, loading=0, empty=0, data=0, dirty_columns=0;
+  for (int cz=0; cz<active_cols_xz; ++cz) {
+    for (int cx=0; cx<active_cols_xz; ++cx) {
+      const ChunkColumn &col=getRingColumn(cx,cz);
+      if (col.dirty) ++dirty_columns;
+      for (int sy=0; sy<active_sub_y; ++sy) {
+        switch (chunkSubChunkResidency(col,sy)) {
+          case SUBCHUNK_LOADING: ++loading; break;
+          case SUBCHUNK_RESIDENT_EMPTY: ++empty; break;
+          case SUBCHUNK_RESIDENT_DATA: ++data; break;
+          default: ++unloaded; break;
+        }
+      }
+    }
+  }
+  platformLog("[CHUNKS] freeze=%s streamer=%s ring=active window=%dx%dx%d\n",
+    world_chunks_frozen?"true":"false", world_chunks_frozen?"paused":"running",
+    active_cols_xz,active_sub_y,active_cols_xz);
+  platformLog("[CHUNKS] residency data=%u empty=%u loading=%u unloaded=%u dirty-columns=%u\n",
+    data,empty,loading,unloaded,dirty_columns);
+  platformLog("[CHUNKS] pool used=%d free=%d/%d heap=%lu B player=%.2f,%.2f,%.2f\n",
+    active_pool_slots-poolFreeCount(),poolFreeCount(),active_pool_slots,
+    (unsigned long)platformFreeHeap(),player.x,player.y,player.z);
+}
+
+static bool worldCommandTokenEq(const char *a,const char *b) {
+  while (*a && *b) {
+    char ca=*a++, cb=*b++;
+    if (ca>='A' && ca<='Z') ca=(char)(ca-'A'+'a');
+    if (cb>='A' && cb<='Z') cb=(char)(cb-'A'+'a');
+    if (ca!=cb) return false;
+  }
+  return *a==0 && *b==0;
+}
+
+static void worldHandleConsoleCommand(char *line) {
+  char t0[16]={0},t1[16]={0},t2[16]={0},t3[16]={0},extra[2]={0};
+  const int n=sscanf(line," %15s %15s %15s %15s %1s",t0,t1,t2,t3,extra);
+  if (n==3 && worldCommandTokenEq(t0,"set") &&
+      worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"status")) {
+    worldPrintChunksStatus();
+    return;
+  }
+  if (n==4 && worldCommandTokenEq(t0,"set") &&
+      worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"freeze")) {
+    if (worldCommandTokenEq(t3,"true")) {
+      world_chunks_frozen=true;
+      platformLog("[CMD] OK set chunks freeze true; automatic loads and emergency evictions paused\n");
+      platformLog("[CMD] Ring shifts still save and release outgoing columns; physics and edits remain active\n");
+    } else if (worldCommandTokenEq(t3,"false")) {
+      world_chunks_frozen=false;
+      platformLog("[CMD] OK set chunks freeze false; automatic streaming resumed\n");
+    } else {
+      platformLog("[CMD] ERR expected true or false: set chunks freeze <true|false>\n");
+    }
+    return;
+  }
+  platformLog("[CMD] ERR unknown command: %s\n",line);
+  platformLog("[CMD] Available: set chunks freeze true|false ; set chunks status\n");
 }
 
 // Snapshot only the resident geometry that the LCD renderers can see.
@@ -583,6 +648,9 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
 // 2. Loads closest unloaded sub-chunks across the entire active world until pool or DRAM is nearly full.
 // 3. Triggers farthest-first eviction ONLY in an emergency (pool <= RESERVED_EDIT_SLOTS or low DRAM).
 static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream") {
+  // Freeze suppresses both ordinary loads and this streamer's emergency evictions.
+  // Explicit saves and ring-window lifecycle operations remain available.
+  if (world_chunks_frozen) return;
   int pcx = ((int)floorf(player.x)) >> 3;
   int psy = ((int)floorf(player.y + 1.0f)) >> 3;
   int pcz = ((int)floorf(player.z)) >> 3;
@@ -756,6 +824,7 @@ static bool resetPoolAndGrid() {
 }
 
 static bool initNewWorld() {
+  world_chunks_frozen=false;
   if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
   // Pool allocation is the only fallible prerequisite that must happen before
   // deleting the previous slot. A failed allocation leaves its save untouched.
@@ -800,6 +869,7 @@ static bool initNewWorld() {
 }
 
 static bool continueSavedWorld() {
+  world_chunks_frozen=false;
   SavedWorldMeta meta={};
   if(!readSavedWorldMeta(meta)) {
     platformLog("[World] Continue failed: no valid metadata for slot %u\n", (unsigned)cfg.world_slot);
