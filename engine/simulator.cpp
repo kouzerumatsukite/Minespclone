@@ -180,7 +180,10 @@ static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSl
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
 extern "C" {
-void labInit(){setDefaultConfig();initTexturesAndPalette();fs_ready=true;}
+static bool labSpaceWasDown=false;
+static bool labHaveSpacePress=false;
+static uint32_t labLastSpacePressMs=0;
+void labInit(){setDefaultConfig();initTexturesAndPalette();fs_ready=true;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;}
 static uint8_t nextPreset=0;
 static uint32_t nextSeed=0;
 static uint8_t nextGenerator=CURRENT_GENERATOR;
@@ -188,7 +191,9 @@ int labSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;nextSeed=v?s:
 uint32_t labWorldSeed(){return worldSeed;}
 int labGenerator(){return generatorVersion;}
 int labActivePreset(){return cfg.world_preset;}
-int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld())return 0;return 1;}
+int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld())return 0;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
+int labPlayerMode(){return (player.noclip?1:0)|(player.freefly?2:0);}
+void labSetPlayerMode(int flags){player.noclip=(flags&1)!=0;player.freefly=(flags&2)!=0;if(!player.freefly){player.vy=0.0f;player.on_ground=false;}}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}
 uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>3||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode>=2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 uint16_t* labPixels(){return framebuffer;}
@@ -275,9 +280,19 @@ extern "C" void labStepAnalog(float dt, float yaw, float pitch, int keys, int ac
  if(dt<0)dt=0;if(dt>0.1f)dt=0.1f;
  player.auto_demo=false;player.yaw+=yaw;player.pitch+=pitch;
  if(player.yaw>6.2831853f||player.yaw<-6.2831853f)player.yaw-=floorf(player.yaw/6.2831853f)*6.2831853f;
+ const uint32_t now=hostMicros()/1000U;
+ const bool spaceDown=(keys&16)!=0;
+ bool spaceToggled=false;
+ if(spaceDown&&!labSpaceWasDown){
+  if(labHaveSpacePress&&(uint32_t)(now-labLastSpacePressMs)<=350U){
+   player.freefly=!player.freefly;player.vy=0.0f;player.on_ground=false;
+   spaceToggled=true;labHaveSpacePress=false;
+  }else{labLastSpacePressMs=now;labHaveSpacePress=true;}
+ }
+ labSpaceWasDown=spaceDown;
  vertical_sweep=false; // use the same true-pitch target as HDDA
  int n=dt>0.025f?4:1;
- for(int i=0;i<n;i++)engineStepPhysics(dt/n,hostMicros()/1000, forward,strafe,keys&32,keys&16,i==0&&(actions&1),i==0&&(actions&2));
+ for(int i=0;i<n;i++)engineStepPhysics(dt/n,now,forward,strafe,keys&32,(keys&16)&&!spaceToggled,i==0&&(actions&1),i==0&&(actions&2));
  if((actions&4)&&player.target.hit&&player.target.block_id>0&&player.target.block_id<BLOCK_COUNT)player.selected_block=player.target.block_id;
 }
 extern "C" void labStep(float dt,float yaw,float pitch,int keys,int actions){labStepAnalog(dt,yaw,pitch,keys,actions,float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)));}

@@ -413,3 +413,10 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 - Arrow keys browse older/newer log output; Space exits to the main menu.
 - Expanded retained console history from 8 to 32 lines while preserving the compact two-row footer and four-row description-free history panel.
 - Added variable-height history-window accessors and expanded native console tests.
+
+## WASM W1 — Gameplay Controls (2026-12-05)
+- Mirrored firmware double-Space (350 ms) free-fly toggle in the browser WASM input adapter.
+- Preserved shared physics semantics: Shift sprints on foot and descends in free-fly.
+- Exposed player movement flags to the browser adapter; noclip and free-fly remain independent.
+- Reset the double-Space detector across scene initialization and updated simulator control hints.
+- Added `tests/javascript/freefly_controls_test.js`.

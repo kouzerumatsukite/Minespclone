@@ -24,6 +24,8 @@ clang++ \
     -Wl,--export=labLimitInfo \
     -Wl,--export=labStep \
     -Wl,--export=labStepAnalog \
+    -Wl,--export=labPlayerMode \
+    -Wl,--export=labSetPlayerMode \
     -Wl,--export=labBlock \
     -Wl,--export=labTraceRay \
     -Wl,--export=labRayCounters \

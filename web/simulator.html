@@ -1645,7 +1645,7 @@ function syncControls() {
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
-    ? 'WASD · mouse look · Space jump · Shift sprint · left mine / right place / middle copy · wheel selects block · Esc releases mouse'
+    ? 'WASD · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
       : touchActive ? 'Drag viewport to look · joystick to walk · Jump / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
