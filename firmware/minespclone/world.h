@@ -16,6 +16,8 @@ static int         allocated_pool_capacity = 0;
 
 static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
 static int pool_free_count = 0;
+// Compatibility accessor used by diagnostics and UI code.
+static inline int poolFreeCount() { return pool_free_count; }
 
 // Small fixed-size history detects rapid eviction/reload cycles without
 // touching the hot voxel-read path; separate per-slot cooldown metadata is

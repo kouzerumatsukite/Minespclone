@@ -1,3 +1,9 @@
+## WASM W0 (2026-12-05) — Browser build recovery
+See [WASM_W0_BUILD_RECOVERY.md](WASM_W0_BUILD_RECOVERY.md)
+- Restore the freestanding browser adapter for the current shared engine, including timing, logging, command parsing, math, diagnostics, and region-file APIs.
+- Add browser host truncation and `r+` file handling so torn-tail region repair follows the same storage contract as firmware.
+- Preserve all 52 existing WASM exports. The fresh module builds and passes the storage, scene, native diagnostic, plane trace, and broad engine regression tests; known pre-existing / harness-specific test caveats are documented.
+
 ## V61s (2026-12-04) — OLED title band and footer placement
 See [V61S_OLED_TITLE_BAND_FOOTER.md](version_history/V61S_OLED_TITLE_BAND_FOOTER.md)
 - Reserve rows 0–15 for the yellow title band and draw its only separator at y=15.

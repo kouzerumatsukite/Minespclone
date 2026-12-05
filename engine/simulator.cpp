@@ -7,13 +7,15 @@
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
 #define TRAVERSAL_PROFILE 1
+#include "../firmware/minespclone/device_diagnostics.h" // no-op browser diagnostics contract
 extern "C" {
 float sinf(float); float cosf(float); float tanf(float);
 uint32_t hostMicros();
-int hostOpen(const char*,int); int hostSize(int); int hostRead(int,int,void*,int); int hostWrite(int,int,const void*,int); int hostClose(int);
+int hostOpen(const char*,int); int hostSize(int); int hostRead(int,int,void*,int); int hostWrite(int,int,const void*,int); int hostTruncate(int,int); int hostClose(int);
 int hostExists(const char*); int hostRename(const char*,const char*); int hostNextDirty(const char*,char*,int); int hostRegionFileAt(const char*,int,char*,int); void hostRemove(const char*);
 void* memset(void* p,int v,size_t n){auto b=(unsigned char*)p;while(n--)*b++=v;return p;}
 void* memcpy(void* p,const void* q,size_t n){auto b=(unsigned char*)p;auto a=(const unsigned char*)q;while(n--)*b++=*a++;return p;}
+int memcmp(const void* p,const void* q,size_t n){auto a=(const unsigned char*)p;auto b=(const unsigned char*)q;while(n--){if(*a!=*b)return *a-*b;++a;++b;}return 0;}
 char* strncpy(char* p,const char* q,size_t n){auto b=p;while(n&&*q){*b++=*q++;--n;}while(n--)*b++=0;return p;}
 size_t strlen(const char* p){size_t n=0;while(p[n])++n;return n;}
 int strcmp(const char* a,const char* b){while(*a&&*a==*b){++a;++b;}return (unsigned char)*a-(unsigned char)*b;}
@@ -36,9 +38,15 @@ void* operator new[](size_t n,const std::nothrow_t&) noexcept{return malloc(n);}
 void operator delete[](void* p) noexcept{free(p);}
 // Only the engine's %u and %ld path formats are needed.
 static int snprintf(char* out,size_t cap,const char* fmt,...){__builtin_va_list ap;__builtin_va_start(ap,fmt);size_t n=0;auto put=[&](char c){if(n+1<cap)out[n]=c;++n;};while(*fmt){if(*fmt!='%'){put(*fmt++);continue;}++fmt;bool signedLong=*fmt=='l';if(signedLong)++fmt;uint32_t v;if(signedLong){long x=__builtin_va_arg(ap,long);if(x<0){put('-');v=0u-(uint32_t)x;}else v=x;}else v=__builtin_va_arg(ap,unsigned);if(*fmt)++fmt;char tmp[16];int j=0;do{tmp[j++]=char('0'+v%10);v/=10;}while(v);while(j)put(tmp[--j]);}__builtin_va_end(ap);if(cap)out[n<cap?n:cap-1]=0;return n;}
-struct PlatformFile {int id=0,pos=0;explicit operator bool()const{return id>0;}size_t size()const{return hostSize(id);}size_t read(uint8_t*p,size_t n){int k=hostRead(id,pos,p,n);pos+=k;return k;}size_t write(const uint8_t*p,size_t n){int k=hostWrite(id,pos,p,n);pos+=k;return k;}bool seek(size_t n,int){if(pos+n>size())return false;pos+=n;return true;}void close(){if(id)hostClose(id);id=0;}};
-static PlatformFile platformOpen(const char*p,const char*m){PlatformFile f;f.id=hostOpen(p,m[0]=='w'?1:m[0]=='a'?2:0);if(f.id&&m[0]=='a')f.pos=f.size();return f;}
-static bool platformFinishWrite(PlatformFile& f){int ok=hostClose(f.id);f.id=0;return ok!=0;}
+struct PlatformFile {int id=0,pos=0;explicit operator bool()const{return id>0;}size_t size()const{return hostSize(id);}size_t read(uint8_t*p,size_t n){int k=hostRead(id,pos,p,(int)n);if(k>0)pos+=k;return k>0?(size_t)k:0;}size_t write(const uint8_t*p,size_t n){int k=hostWrite(id,pos,p,(int)n);if(k>0)pos+=k;return k>0?(size_t)k:0;}bool seek(size_t n,int){const size_t current=pos<0?size()+1:(size_t)pos;if(current>size()||n>size()-current)return false;pos+=(int)n;return true;}bool truncate(size_t n){if(!id||n>0x7fffffffU||!hostTruncate(id,(int)n))return false;if((size_t)pos>n)pos=(int)n;return true;}void close(){if(id){hostClose(id);id=0;}}};
+static PlatformFile platformOpen(const char*p,const char*m){PlatformFile f;const int mode=m[0]=='w'?1:m[0]=='a'?2:(m[1]=='+'?3:0);f.id=hostOpen(p,mode);if(f.id&&m[0]=='a')f.pos=(int)f.size();return f;}
+static int platformFileRead(PlatformFile& f,uint8_t*p,size_t n,const char* =nullptr){return (int)f.read(p,n);}
+static size_t platformFileWrite(PlatformFile& f,const uint8_t*p,size_t n,const char* =nullptr){return f.write(p,n);}
+static size_t platformFileSize(PlatformFile& f,const char* =nullptr){return f.size();}
+static bool platformFileSeek(PlatformFile& f,uint32_t n,int mode,const char* =nullptr){return mode==PLATFORM_SEEK_CUR&&f.seek(n,mode);}
+static bool platformFileTruncate(PlatformFile& f,uint32_t n,const char* =nullptr){return f.truncate(n);}
+static void platformFileClose(PlatformFile& f,const char* =nullptr){f.close();}
+static bool platformFinishWrite(PlatformFile& f,const char* =nullptr){int id=f.id;if(!id)return true;int ok=hostClose(id);f.id=0;return ok!=0;}
 static bool platformExists(const char*p){return hostExists(p);}
 static void platformMkdir(const char*){}
 static void platformRemoveDirectory(const char*p){hostRemove(p);}
@@ -58,6 +66,29 @@ static void platformSaveUiReset(){}
 static uint32_t platformFreeHeap(){return (uint32_t)(2*sizeof(arena[0])-used[0]-used[1]);}
 static uint32_t platformMicros(){return hostMicros();}
 static void platformYield(){}
+// Shared world code uses these Arduino-shaped services; keep their browser
+// implementations local to this adapter rather than importing Arduino headers.
+static uint32_t millis(){return hostMicros()/1000U;}
+static float fabsf(float x){return __builtin_fabsf(x);}
+static int isfinite(float x){return __builtin_isfinite(x);}
+struct BrowserSerialShim { template<class... T> void printf(const char*,T...){} };
+static BrowserSerialShim Serial;
+// Minimal scanf subset used only by the in-engine console command parser.
+static int sscanf(const char* src,const char* fmt,...){
+ __builtin_va_list ap;__builtin_va_start(ap,fmt);int assigned=0;
+ while(*fmt){
+  if(*fmt==' '||*fmt=='\t'||*fmt=='\n'){while(*fmt==' '||*fmt=='\t'||*fmt=='\n')++fmt;while(*src==' '||*src=='\t'||*src=='\n')++src;continue;}
+  if(*fmt!='%'){if(*src++!=*fmt++){break;}continue;}
+  ++fmt;bool suppress=false;if(*fmt=='*'){suppress=true;++fmt;}int width=0;while(*fmt>='0'&&*fmt<='9'){width=width*10+(*fmt-'0');++fmt;}char spec=*fmt++;if(spec=='s'){
+   while(*src==' '||*src=='\t'||*src=='\n')++src;if(!*src)break;char* out=suppress?nullptr:__builtin_va_arg(ap,char*);int n=0,lim=width?width:0x7fffffff;while(*src&&*src!=' '&&*src!='\t'&&*src!='\n'&&n<lim){if(out)out[n]=*src;++src;++n;}if(out){out[n]=0;++assigned;}
+  }else if(spec=='c'){
+   if(!*src)break;char* out=nullptr;if(!suppress)out=__builtin_va_arg(ap,char*);if(!suppress){*out=*src;++assigned;}++src;
+  }else if(spec=='f'){
+   while(*src==' '||*src=='\t'||*src=='\n')++src;bool neg=false;if(*src=='+'||*src=='-'){neg=*src=='-';++src;}double v=0.0;bool any=false;while(*src>='0'&&*src<='9'){v=v*10.0+(*src++-'0');any=true;}if(*src=='.'){++src;double scale=0.1;while(*src>='0'&&*src<='9'){v+=(*src++-'0')*scale;scale*=0.1;any=true;}}if(!any)break;int exp=0;bool eneg=false;if(*src=='e'||*src=='E'){const char* save=src++;if(*src=='+'||*src=='-'){eneg=*src=='-';++src;}if(*src<'0'||*src>'9')src=save;else{while(*src>='0'&&*src<='9'){if(exp<38)exp=exp*10+(*src-'0');++src;}double m=1.0;while(exp--)m*=10.0;v=eneg?v/m:v*m;}}if(neg)v=-v;if(!suppress){float* out=__builtin_va_arg(ap,float*);*out=(float)v;++assigned;}
+  }else break;
+ }
+ __builtin_va_end(ap);return assigned;
+}
 static bool platformSavePollCancel(bool){return false;}
 static uint8_t platformReadByte(const uint8_t*p){return *p;}
 static uint32_t platformReadWord(const uint32_t*p){return *p;}
