@@ -63,7 +63,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;flex:1}
   .hotbar{width:min(420px,94vw);display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
   .hotbar button{height:40px;font-size:12px}
-  #remoteConsole{position:fixed;left:10px;top:76px;bottom:10px;width:min(360px,calc(100vw - 20px));z-index:20;background:#101b25;border:1px solid #405565;border-radius:10px;padding:10px;display:flex;flex-direction:column;box-shadow:0 12px 36px #0009}
+  #remoteConsole{--remote-console-width:360px;position:fixed;left:10px;top:76px;bottom:10px;width:min(var(--remote-console-width),calc(100vw - 20px));z-index:20;background:#101b25;border:1px solid #405565;border-radius:10px;padding:10px;display:flex;flex-direction:column;box-shadow:0 12px 36px #0009;min-width:0}
   #remoteConsole[hidden]{display:none}#remoteLog{flex:1;min-height:60px;overflow:auto;white-space:pre-wrap;background:#080f16;border:1px solid #334155;border-radius:7px;padding:8px;font-size:11px;line-height:1.45}
   .remote-tools{display:flex;gap:9px;margin:8px 0 0;align-items:center;padding:7px 8px;border:1px solid #263744;border-radius:13px;background:#0b1219;box-shadow:inset 0 1px 2px #0008}
   .remote-command-field{height:48px;min-width:0;flex:1;display:flex;align-items:center;gap:8px;padding:0 9px;border:1px solid #526775;border-radius:10px;background:linear-gradient(180deg,#17232e,#111b25);box-shadow:inset 0 1px 2px #0008}
@@ -75,14 +75,18 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   .remote-tools button svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .remote-tools button small{font-size:10px;line-height:1.1;font-weight:500;white-space:nowrap}
   .remote-tools button[aria-pressed="true"]{border-color:#65bdb2;color:#82d9c9;background:linear-gradient(180deg,#1d303b,#172a35);box-shadow:inset 0 1px 0 #ffffff18,0 0 0 1px #65bdb222}
-  #remoteConsoleToggle{height:32px;padding:4px 10px}
+  #remoteConsoleToggle{height:34px;padding:4px 12px;border-color:#65bdb2;color:#a7f3e8;background:linear-gradient(180deg,#1d303b,#142630);white-space:nowrap}
+  #remoteConsoleSplitter{position:absolute;right:-7px;top:14px;bottom:14px;width:14px;display:flex;align-items:center;justify-content:center;cursor:ew-resize;touch-action:none;z-index:2;outline:none}
+  #remoteConsoleSplitter::before{content:"";width:4px;height:54px;border-radius:4px;background:#52727b;box-shadow:0 0 0 1px #0b1219}
+  #remoteConsoleSplitter:hover::before,#remoteConsoleSplitter:focus-visible::before,#remoteConsoleSplitter.dragging::before{background:#65bdb2}
+  @media(max-width:520px){#remoteConsole{top:72px;bottom:8px}#remoteConsoleSplitter{right:-9px;width:18px}}
 </style>
 </head>
 <body>
 <header>
   <div><strong>ESP8266 REMOTE</strong> <span style="color:#fbbf24;font-size:11px">ST7735 CONTROLLER</span></div>
   <nav><a href="/admin" style="color:#93c5fd">Admin</a> · <a href="/bench" style="color:#93c5fd">Benchmark</a></nav>
-  <div style="display:flex;align-items:center;gap:8px"><button id="remoteConsoleToggle" type="button" aria-expanded="false">Show console</button><div id="wsBadge" class="badge wait">CONNECTING...</div></div>
+  <div style="display:flex;align-items:center;gap:8px"><button id="remoteConsoleToggle" type="button" aria-expanded="false" title="Show or hide the ESP command console">▤ Console</button><div id="wsBadge" class="badge wait">CONNECTING...</div></div>
 </header>
 
 <div class="bar">
@@ -132,6 +136,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>ESP Console</strong><small id="remoteConsoleStatus">WebSocket</small></div>
   <pre id="remoteLog" aria-live="polite"></pre><div id="remoteSuggestions" class="remote-tools"></div>
   <form id="remoteCommandForm" class="remote-tools"><label class="remote-command-field" for="remoteCommand"><span class="remote-command-prefix">/</span><input id="remoteCommand" maxlength="95" autocomplete="off" spellcheck="false" placeholder="Enter command…"><span class="remote-enter-mark">↵</span></label><button id="remoteTimestamp" type="button" aria-pressed="true" title="Timestamps"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 1.8"/></svg><small>Timestamp</small></button><button id="remoteAutoscroll" type="button" aria-pressed="true" title="Autoscroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 19h14"/></svg><small>Autoscroll</small></button><button id="remoteClear" type="button" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/></svg><small>Clear</small></button></form>
+  <div id="remoteConsoleSplitter" role="separator" aria-orientation="vertical" aria-label="Resize console width" aria-valuemin="280" aria-valuemax="720" aria-valuenow="360" tabindex="0" title="Drag to resize console"></div>
 </section>
 
 <script>
@@ -144,7 +149,21 @@ function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
 const remoteLogs=[];let remoteShowTime=true,remoteAutoScroll=true;const remoteHistory=[];let remoteHistoryIndex=0;
 function remoteLog(line,level='INFO'){remoteLogs.push({t:new Date().toLocaleTimeString(),line:String(line),level});if(remoteLogs.length>400)remoteLogs.shift();remoteRenderLog();}
 function remoteRenderLog(){const o=document.getElementById('remoteLog'),bottom=o.scrollHeight-o.scrollTop-o.clientHeight<24;o.textContent=remoteLogs.map(x=>(remoteShowTime?'['+x.t+'] ':'')+'['+x.level+'] '+x.line).join('\n');if(remoteAutoScroll&&bottom)o.scrollTop=o.scrollHeight;}
-document.getElementById('remoteConsoleToggle').onclick=()=>{const p=document.getElementById('remoteConsole');p.hidden=!p.hidden;document.getElementById('remoteConsoleToggle').textContent=p.hidden?'Show console':'Hide console';document.getElementById('remoteConsoleToggle').setAttribute('aria-expanded',String(!p.hidden));};
+const remoteConsole=document.getElementById('remoteConsole');
+const remoteConsoleToggle=document.getElementById('remoteConsoleToggle');
+const remoteConsoleSplitter=document.getElementById('remoteConsoleSplitter');
+let remoteConsoleWidth=360,remoteConsoleResize=false;
+function remoteConsoleMaxWidth(){return Math.max(280,Math.min(720,window.innerWidth-20));}
+function setRemoteConsoleWidth(width){remoteConsoleWidth=Math.max(280,Math.min(remoteConsoleMaxWidth(),Math.round(width)));remoteConsole.style.setProperty('--remote-console-width',remoteConsoleWidth+'px');remoteConsoleSplitter.setAttribute('aria-valuenow',String(remoteConsoleWidth));}
+function setRemoteConsoleOpen(open){remoteConsole.hidden=!open;remoteConsoleToggle.textContent=open?'▤ Hide console':'▤ Console';remoteConsoleToggle.setAttribute('aria-expanded',String(open));}
+remoteConsoleToggle.onclick=()=>setRemoteConsoleOpen(remoteConsole.hidden);
+remoteConsoleSplitter.addEventListener('pointerdown',e=>{remoteConsoleResize=true;remoteConsoleSplitter.classList.add('dragging');remoteConsoleSplitter.setPointerCapture(e.pointerId);e.preventDefault();});
+remoteConsoleSplitter.addEventListener('pointermove',e=>{if(remoteConsoleResize)setRemoteConsoleWidth(e.clientX-remoteConsole.getBoundingClientRect().left);});
+function endRemoteConsoleResize(){remoteConsoleResize=false;remoteConsoleSplitter.classList.remove('dragging');}
+remoteConsoleSplitter.addEventListener('pointerup',endRemoteConsoleResize);
+remoteConsoleSplitter.addEventListener('pointercancel',endRemoteConsoleResize);
+remoteConsoleSplitter.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();setRemoteConsoleWidth(remoteConsoleWidth+(e.key==='ArrowRight'?16:-16));}});
+window.addEventListener('resize',()=>setRemoteConsoleWidth(remoteConsoleWidth));
 document.getElementById('remoteCommand').addEventListener('input',e=>{if(ws&&ws.readyState===1)sendCmd('H:'+e.target.value.trim().replace(/^\/+/,''));});
 document.getElementById('remoteCommand').addEventListener('keydown',e=>{if(e.key==='Tab'){const b=document.getElementById('remoteSuggestions').querySelector('button');if(b){e.preventDefault();b.click();}}else if(e.key==='ArrowUp'){e.preventDefault();remoteHistoryIndex=Math.max(0,remoteHistoryIndex-1);e.currentTarget.value=remoteHistory[remoteHistoryIndex]||'';}else if(e.key==='ArrowDown'){e.preventDefault();remoteHistoryIndex=Math.min(remoteHistory.length,remoteHistoryIndex+1);e.currentTarget.value=remoteHistory[remoteHistoryIndex]||'';}});
 document.getElementById('remoteCommandForm').onsubmit=e=>{e.preventDefault();const i=document.getElementById('remoteCommand'),v=i.value.trim();if(!v)return;remoteHistory.push(v);if(remoteHistory.length>80)remoteHistory.shift();remoteHistoryIndex=remoteHistory.length;if(!v.startsWith('/')||v.length>95){remoteLog('Commands must start with / and be at most 95 characters','ERROR');return;}if(!ws||ws.readyState!==1){remoteLog('ESP is disconnected','ERROR');return;}sendCmd('C:'+v);remoteLog('> '+v,'CMD');i.value='';};
@@ -218,7 +237,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Slash') {
     e.preventDefault();
     remoteKeyMask = 0; sendRemoteKeyMask();
-    const panel=document.getElementById('remoteConsole');panel.hidden=false;document.getElementById('remoteConsoleToggle').textContent='Hide console';document.getElementById('remoteConsoleToggle').setAttribute('aria-expanded','true');document.exitPointerLock?.();document.getElementById('remoteCommand').focus();
+    setRemoteConsoleOpen(true);document.exitPointerLock?.();document.getElementById('remoteCommand').focus();
     return;
   }
   if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:2'); return; }

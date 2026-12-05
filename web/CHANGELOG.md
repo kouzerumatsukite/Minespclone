@@ -43,3 +43,7 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 - This is a UI changelog, not a claim that every listed feature was first introduced on the same date or in one release.
 - Engine/firmware behavior and WASM build changes remain documented in `docs/CHANGELOG.md` and the corresponding version-history notes.
 - Browser visual interaction still requires manual validation in a real browser; syntax checks and automated tests do not replace that check.
+
+## V63j — Two-thumb touch controls
+
+The touch layout now places the movement joystick on the left and the five action buttons on the right; the block palette remains below.

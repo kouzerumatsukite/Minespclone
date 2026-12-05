@@ -1,4 +1,12 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63k — Remote controller console UI
+Makes the ESP remote-control console toggle more visible and adds a draggable/keyboard-accessible width splitter.
+Details: [V63k_CHANGELOG.md](version_history/V63k_CHANGELOG.md) · [V63k_Remote_Console_Resizer.md](version_history/V63k_Remote_Console_Resizer.md)
+
+# V63j — Two-thumb browser touch layout
+Moves the movement joystick to the left and all five action buttons (Copy, Mine, Place, Jump, Sneak) to the right, keeping the block palette below.
+Details: [V63j_Two_Thumb_Touch_Layout.md](version_history/V63j_Two_Thumb_Touch_Layout.md)
+
 # Firmware release summaries (V62d–V63i)
 
 Concise firmware-focused summaries. Detailed per-release notes and validation records are kept in [`version_history/`](version_history/), not beside the firmware source.
