@@ -35,7 +35,10 @@ static bool saveColumnIfDirty(int cx, int cz) {
   regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
   for(int sy=0;sy<active_sub_y;++sy) if(col.dirty&(1U<<sy)) {
     const uint8_t* raw=(col.nonempty_mask&(1U<<sy))?subchunk_pool[col.slot_idx[sy]].voxels:nullptr;
-    if(!regionstore::append(path,regionstore::key(gx,sy,gz),raw)) {platformLog("Region save failed\n");return false;}
+    uint16_t storedBytes=0;
+    if(!regionstore::append(path,regionstore::key(gx,sy,gz),raw,&storedBytes)) {platformLog("Region save failed\n");return false;}
+    platformLog("[chunk] saved %ld,%d,%ld region %ld,%ld flash %u B raw 256 B\n",
+      (long)gx,sy,(long)gz,(long)regionstore::regionCoord(gx),(long)regionstore::regionCoord(gz),(unsigned)storedBytes);
     col.dirty &= ~(1U<<sy);
     platformYield();
   }
@@ -436,8 +439,8 @@ static bool readSavedWorldMeta(SavedWorldMeta &meta) {
 }
 
 // Return the region scan status unchanged: error, absent, or stored record.
-static int readStoredSubchunk(int cx, int sy, int cz, uint8_t* raw) {
+static int readStoredSubchunk(int cx, int sy, int cz, uint8_t* raw, regionstore::ScanInfo* info=nullptr) {
   int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
   char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
-  return regionstore::scan(path,regionstore::key(gx,sy,gz),raw);
+  return regionstore::scanDetailed(path,regionstore::key(gx,sy,gz),raw,info);
 }

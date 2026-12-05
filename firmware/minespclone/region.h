@@ -138,12 +138,34 @@ static int dirtyLookup(const char*p,unsigned k,Record& out,bool* clean=nullptr,b
 }
 static int snapshotLookup(const char* p,unsigned k,Record& r){if(!platformExists(p))return 0;PlatformFile f=platformOpen(p,"r");if(!f)return -1;uint8_t h[4];int result=-1;if(platformFileRead(f,h,4,p)==4&&read32(h)==0x3535524dU&&platformFileSize(f,p)>=HEAD&&platformFileSeek(f,k*4,PLATFORM_SEEK_CUR,p)&&platformFileRead(f,h,4,p)==4){uint32_t off=read32(h);if(!off)result=0;else if(off>=HEAD&&off<=platformFileSize(f,p)&&platformFileSeek(f,off-8-k*4,PLATFORM_SEEK_CUR,p)&&readRecord(f,r,p)&&r.h[2]==k)result=1;}platformFileClose(f,p);return result;}
 static int baseLookup(const char* p,unsigned k,Record& r){int s=snapshotLookup(p,k,r);if(s>=0&&platformExists(p))return s;char bak[64];variant(bak,p,"_bak.r55");return platformExists(bak)?snapshotLookup(bak,k,r):s;}
-static int scanImpl(const char* p,unsigned k,uint8_t* raw){char d[64];variant(d,p,"_dirty.r55");Record r;int s=dirtyLookup(d,k,r);if(s==1&&(!raw||decode(r,raw)))return 1;
+enum ScanSource : uint8_t { SCAN_SOURCE_NONE=0, SCAN_SOURCE_OVERLAY=1, SCAN_SOURCE_SNAPSHOT=2, SCAN_SOURCE_BACKUP=3 };
+struct ScanInfo { uint16_t storedBytes; uint8_t source; };
+static int scanDetailedImpl(const char* p,unsigned k,uint8_t* raw,ScanInfo* info){
+ if(info){info->storedBytes=0;info->source=SCAN_SOURCE_NONE;}
+ char d[64];variant(d,p,"_dirty.r55");Record r;int s=dirtyLookup(d,k,r);
+ if(s==1){if(raw&&!decode(r,raw))return -1;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_OVERLAY;}return 1;}
  // Cache only confirmed absence of both snapshot and backup, not read failures.
  CacheEntry* e=findCache(d);if(e&&e->baseState==1)return 0;
- if(e){char bak[64];variant(bak,p,"_bak.r55");if(!platformExists(p)&&!platformExists(bak)){e->baseState=1;return 0;}}
- s=baseLookup(p,k,r);if(s==1&&raw&&!decode(r,raw))return -1;return s;}
-static int scan(const char*p,unsigned k,uint8_t*raw){uint32_t t=platformMicros();int s=scanImpl(p,k,raw);uint32_t dt=platformMicros()-t;++cacheStats.lookups;cacheStats.lookupUs+=dt;if(dt>cacheStats.maxLookupUs)cacheStats.maxLookupUs=dt;return s;}
+ char bak[64];variant(bak,p,"_bak.r55");
+ if(e&&!platformExists(p)&&!platformExists(bak)){e->baseState=1;return 0;}
+ s=snapshotLookup(p,k,r);
+ if(s>=0&&platformExists(p)){
+  if(s==1){if(raw&&!decode(r,raw))return -1;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_SNAPSHOT;}}
+  return s;
+ }
+ if(platformExists(bak)){
+  s=snapshotLookup(bak,k,r);
+  if(s==1){if(raw&&!decode(r,raw))return -1;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_BACKUP;}}
+  return s;
+ }
+ return s;
+}
+static int scanImpl(const char* p,unsigned k,uint8_t* raw){return scanDetailedImpl(p,k,raw,nullptr);}
+static int scanDetailed(const char*p,unsigned k,uint8_t*raw,ScanInfo*info){
+ uint32_t t=platformMicros();int s=scanDetailedImpl(p,k,raw,info);uint32_t dt=platformMicros()-t;
+ ++cacheStats.lookups;cacheStats.lookupUs+=dt;if(dt>cacheStats.maxLookupUs)cacheStats.maxLookupUs=dt;return s;
+}
+static int scan(const char*p,unsigned k,uint8_t*raw){return scanDetailed(p,k,raw,nullptr);}
 // Read all 64 map-presence states with one file open per region file.
 // 1 = stored record, 0 = absent, -1 = invalid/unreadable record set.
 static int snapshotMapStatuses(const char* p,int8_t states[64]){
@@ -181,7 +203,7 @@ static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
 using CompactProgressCallback = void (*)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t,uint16_t);
 static bool compact(const char* p,unsigned completed=0,unsigned total=0,
                     CompactProgressCallback progress=nullptr,uint16_t* completedColumnMask=nullptr);
-static bool append(const char* p,unsigned k,const uint8_t* raw){
+static bool append(const char* p,unsigned k,const uint8_t* raw,uint16_t* storedBytes=nullptr){
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
  char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;
  CacheEntry* e=indexDirty(d);if(!e||!e->valid)return false;
@@ -207,7 +229,7 @@ static bool append(const char* p,unsigned k,const uint8_t* raw){
  bool ok=platformFileWrite(f,r.h,10,d)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,d)==r.n);
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_FINISH);
  ok=platformFinishWrite(f,d)&&ok;
- if(ok){e->offsets[k]=pos+1;e->end=pos+10+r.n;}else e->valid=false;platformYield();return ok;}
+ if(ok){e->offsets[k]=pos+1;e->end=pos+10+r.n;if(storedBytes)*storedBytes=(uint16_t)(10U+r.n);}else {e->valid=false;if(storedBytes)*storedBytes=0;}platformYield();return ok;}
 static int latest(const char* p,const char* d,unsigned k,Record& r){bool clean,torn;int s=dirtyLookup(d,k,r,&clean,&torn);if(!clean&&!torn)return -1;return s==1?s:baseLookup(p,k,r);}
 static uint16_t compactColumnMaskFromTable(const uint8_t* table){
  uint16_t mask=0;

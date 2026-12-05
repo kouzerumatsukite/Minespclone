@@ -154,8 +154,10 @@ template<class Put,class Get>
 static bool generateTrees(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
   // Each 8x8 candidate cell has one jittered origin. Neighbor origins are evaluated independently.
   const int radius=4;
+  const int firstCx=noiseCell(bx-radius,8);
   for(int cz=noiseCell(bz-radius,8);cz<=noiseCell(bz+7+radius,8);++cz)
-  for(int cx=noiseCell(bx-radius,8);cx<=noiseCell(bx+7+radius,8);++cx){
+  for(int cx=firstCx;cx<=noiseCell(bx+7+radius,8);++cx){
+    if(cx==firstCx)platformYield(); // Keep tree-candidate rows cooperative too.
     uint32_t pos=hash2d(cx,cz,fieldSeed(2003));
     int wx=cx*8+int(pos&7),wz=cz*8+int((pos>>3)&7);
     if(wx<bx-radius||wx>bx+7+radius||wz<bz-radius||wz>bz+7+radius)continue;
@@ -190,7 +192,8 @@ static bool generateTrees(int bx,int bz,int lo,int hi,int world_h,Put put,Get ge
 template<class Put,class Get>
 static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
-  for(int z=0;z<8;++z)for(int x=0;x<8;++x){
+  for(int z=0;z<8;++z){
+    for(int x=0;x<8;++x){
     int wx=base_wx+x,wz=base_wz+z,h=terrainHeight(wx,wz),climate=climateAt(wx,wz,h);
     int shore=generatorVersion>=6?shoreType(wx,wz,h,climate):0;
     for(int y=lo;y<=hi;++y){
@@ -204,6 +207,8 @@ static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,
       }else if(y>h&&y<=cfg.water_level&&cfg.world_preset!=3)b=(climate==2&&y==cfg.water_level)?BLOCK_ICE:BLOCK_WATER;
       if(b&&!put(x,y,z,b))return false;
     }
+    }
+    platformYield(); // Cooperative boundary after each 8-column terrain row.
   }
   if(cfg.world_preset!=3&&generatorVersion>=2)return generateTrees(base_wx,base_wz,lo,hi,world_h,put,get);
   if(cfg.world_preset!=3){

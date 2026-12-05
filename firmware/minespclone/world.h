@@ -79,6 +79,10 @@ static inline void subchunkSetVoxelRaw(SubChunk *sc, int lx, int ly, int lz, uin
   else         packed = (packed & 0xF0) | (id & 0x0F);
 }
 
+static inline int32_t worldRegionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;}
+static void worldLogRegionAccess(int32_t gx,int32_t gz);
+static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,int32_t rx,int32_t rz,PoolSlot slot);
+
 static inline ChunkColumn &getRingColumn(int cx, int cz) {
   int rx = (cx + ring_origin_cx) % active_cols_xz;
   int rz = (cz + ring_origin_cz) % active_cols_xz;
@@ -153,8 +157,11 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
     if (reserve_guard && free_count <= RESERVED_EDIT_SLOTS) return false;
     if (poolFreeCount() == 0) return false;
     PoolSlot slot = poolTake();
+    if(slot==INVALID_SLOT)return false;
     memset(&subchunk_pool[slot], 0, sizeof(SubChunk));
     col.slot_idx[sy] = slot;
+    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+    worldLogSlotEvent("allocated-edit",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
     col.nonempty_mask |= (1U << sy);
   }
 
@@ -168,6 +175,8 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
 
   if (sc->l3 == 0) {
     PoolSlot slot = col.slot_idx[sy];
+    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+    if(slot<active_pool_slots)worldLogSlotEvent("released-empty",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
     poolRelease(slot);
     col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
@@ -179,6 +188,42 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
 }
 
 #include "storage.h"
+
+// Small recent-region set keeps one concise flash inventory log per region
+// during normal streaming without allocating heap or a world-sized bitmap.
+struct WorldRegionLogEntry { int32_t rx,rz; uint8_t world; bool valid; };
+static WorldRegionLogEntry world_region_log_seen[8] = {};
+static uint8_t world_region_log_next = 0;
+static uint32_t worldRegionFileBytes(const char* path) {
+  if(!platformExists(path))return 0;
+  PlatformFile f=platformOpen(path,"r");if(!f)return 0;
+  uint32_t n=(uint32_t)platformFileSize(f,path);platformFileClose(f,path);return n;
+}
+static void worldLogRegionAccess(int32_t gx,int32_t gz) {
+  const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
+  for(unsigned i=0;i<8;++i){const WorldRegionLogEntry& e=world_region_log_seen[i];
+    if(e.valid&&e.world==cfg.world_slot&&e.rx==rx&&e.rz==rz)return;
+  }
+  char base[64],overlay[64],backup[64];
+  regionstore::path(base,sizeof(base),cfg.world_slot,gx,gz);
+  regionstore::variant(overlay,base,"_dirty.r55");
+  regionstore::variant(backup,base,"_bak.r55");
+  const uint32_t baseBytes=worldRegionFileBytes(base),overlayBytes=worldRegionFileBytes(overlay),backupBytes=worldRegionFileBytes(backup);
+  WorldRegionLogEntry& e=world_region_log_seen[world_region_log_next++&7U];
+  e.rx=rx;e.rz=rz;e.world=cfg.world_slot;e.valid=true;
+  if(!fs_ready)
+    platformLog("[region] unavailable %ld,%ld (LittleFS offline)\n",(long)rx,(long)rz);
+  else if(baseBytes||overlayBytes||backupBytes)
+    platformLog("[region] loaded %ld,%ld flash %lu B (snapshot %lu + overlay %lu + backup %lu)\n",
+      (long)rx,(long)rz,(unsigned long)(baseBytes+overlayBytes+backupBytes),(unsigned long)baseBytes,(unsigned long)overlayBytes,(unsigned long)backupBytes);
+  else
+    platformLog("[region] generated %ld,%ld (no stored region files)\n",(long)rx,(long)rz);
+}
+static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,int32_t rx,int32_t rz,PoolSlot slot) {
+  platformLog("[slot] %s chunk %ld,%d,%ld region %ld,%ld at slot id %u\n",
+    action,(long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)slot);
+}
+
 
 // Shutdown-only reclamation after every resident dirty column has been
 // persisted to the LittleFS overlay. The save path no longer needs voxel data,
@@ -214,7 +259,8 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
   if (col.dirty && !saveColumnIfDirty(cx,cz)) return false;
   if ((col.nonempty_mask >> sy) & 1U) {
     PoolSlot slot = col.slot_idx[sy];
-    if (slot < active_pool_slots) poolRelease(slot);
+    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+    if(slot<active_pool_slots){worldLogSlotEvent("released",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);poolRelease(slot);}
     col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
   }
@@ -234,28 +280,42 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
   if (prior == SUBCHUNK_LOADING) return false;
   chunkSetSubChunkResidency(col, sy, SUBCHUNK_LOADING);
 
+  const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+  const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
+  worldLogRegionAccess(gx,gz);
+  const uint32_t loadStarted=platformMicros();
+  regionstore::ScanInfo scanInfo={};
   if (fs_ready) {
-    uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw);
+    uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
     if(status<0){
       chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
-      platformLog("Region read failed\n");return false;
+      platformLog("[chunk] load failed %ld,%d,%ld region %ld,%ld reason=storage-read\n",(long)gx,sy,(long)gz,(long)rx,(long)rz);
+      return false;
     }
     if(status==1){
       bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
       if(occupied){
         if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
-          chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;
+          chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
+          platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return false;
         }
         PoolSlot slot=poolTake();
-        if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;}
+        if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return false;}
         SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
         memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
         col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
         chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
+        platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) in %lu us\n",
+          (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,
+          scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
+          (unsigned long)(platformMicros()-loadStarted));
+        worldLogSlotEvent("loaded",gx,sy,gz,rx,rz,slot);
       } else {
         col.slot_idx[sy]=INVALID_SLOT;
         col.nonempty_mask &= (uint8_t)~(1U<<sy);
         chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
+        platformLog("[chunk] empty %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B)\n",
+          (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes);
       }
       return true;
     }
@@ -264,23 +324,30 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
   SubChunk staged={};
   if(!generateSubchunk(cx*8+stream_offset_x,cz*8+stream_offset_z,sy,active_world_h,
      [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(&staged,x,y&7,z,b);return true;},
-     [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);})){
-    chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;
+     [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);} )){
+    chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
+    platformLog("[chunk] generation failed %ld,%d,%ld region %ld,%ld\n",(long)gx,sy,(long)gz,(long)rx,(long)rz);return false;
   }
   subchunkRebuildPyramid(&staged);
   if(staged.l3){
     if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
-      chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;
+      chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
+      platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return false;
     }
     PoolSlot slot=poolTake();
-    if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);return false;}
+    if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return false;}
     subchunk_pool[slot]=staged;
     col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
+    platformLog("[chunk] generated %ld,%d,%ld region %ld,%ld in %lu us\n",
+      (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned long)(platformMicros()-loadStarted));
+    worldLogSlotEvent("generated",gx,sy,gz,rx,rz,slot);
   } else {
     col.slot_idx[sy]=INVALID_SLOT;
     col.nonempty_mask &= (uint8_t)~(1U<<sy);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
+    platformLog("[chunk] generated-empty %ld,%d,%ld region %ld,%ld in %lu us\n",
+      (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned long)(platformMicros()-loadStarted));
   }
   return true;
 }
@@ -310,6 +377,9 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
   }
 
   if (best_cx >= 0) {
+    const int32_t gx=(stream_offset_x>>3)+best_cx,gz=(stream_offset_z>>3)+best_cz;
+    platformLog("[pool] eviction candidate chunk %ld,%d,%ld free=%d/%d heap=%lu B\n",
+      (long)gx,best_sy,(long)gz,poolFreeCount(),active_pool_slots,(unsigned long)platformFreeHeap());
     return unloadSubChunk(best_cx, best_sy, best_cz);
   }
   return false;
@@ -395,6 +465,7 @@ static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
 }
 
 static bool resetPoolAndGrid() {
+  memset(world_region_log_seen,0,sizeof(world_region_log_seen));world_region_log_next=0;
   cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
   // ESP8266's restored 8 KiB floor is shared by allocation and emergency
