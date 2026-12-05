@@ -65,8 +65,16 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   .hotbar button{height:40px;font-size:12px}
   #remoteConsole{position:fixed;left:10px;top:76px;bottom:10px;width:min(360px,calc(100vw - 20px));z-index:20;background:#101b25;border:1px solid #405565;border-radius:10px;padding:10px;display:flex;flex-direction:column;box-shadow:0 12px 36px #0009}
   #remoteConsole[hidden]{display:none}#remoteLog{flex:1;min-height:60px;overflow:auto;white-space:pre-wrap;background:#080f16;border:1px solid #334155;border-radius:7px;padding:8px;font-size:11px;line-height:1.45}
-  .remote-tools{display:flex;gap:5px;margin-top:7px}.remote-tools input{flex:1;min-width:0;background:#0b1420;color:#e2e8f0;border:1px solid #526775;border-radius:7px;padding:8px}
-  .remote-tools button{height:auto;min-width:48px;padding:6px;background:#1d2b38;border:1px solid #526775;border-radius:7px}.remote-tools button[aria-pressed="true"]{border-color:#65bdb2;color:#82d9c9}
+  .remote-tools{display:flex;gap:9px;margin:8px 0 0;align-items:center;padding:7px 8px;border:1px solid #263744;border-radius:13px;background:#0b1219;box-shadow:inset 0 1px 2px #0008}
+  .remote-command-field{height:48px;min-width:0;flex:1;display:flex;align-items:center;gap:8px;padding:0 9px;border:1px solid #526775;border-radius:10px;background:linear-gradient(180deg,#17232e,#111b25);box-shadow:inset 0 1px 2px #0008}
+  .remote-command-field:focus-within{border-color:#65bdb2;box-shadow:0 0 0 1px #65bdb244,inset 0 1px 2px #0008}
+  .remote-command-prefix{color:#72cfc3;font-size:20px;line-height:1}
+  .remote-tools input{flex:1;min-width:0;height:100%;padding:0;border:0!important;outline:0!important;background:transparent!important;color:#dce6eb;font-size:14px;box-shadow:none!important}
+  .remote-enter-mark{color:#a9b8c2;font-size:16px;padding:0 2px}
+  .remote-tools button{width:74px;min-width:74px;height:56px;padding:5px 4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:linear-gradient(180deg,#1c2a36,#17232e);border:1px solid #526775;border-radius:10px;color:#b9c8d0;box-shadow:inset 0 1px 0 #ffffff0c,0 1px 2px #0005}
+  .remote-tools button svg{width:17px;height:17px;display:block;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .remote-tools button small{font-size:10px;line-height:1.1;font-weight:500;white-space:nowrap}
+  .remote-tools button[aria-pressed="true"]{border-color:#65bdb2;color:#82d9c9;background:linear-gradient(180deg,#1d303b,#172a35);box-shadow:inset 0 1px 0 #ffffff18,0 0 0 1px #65bdb222}
   #remoteConsoleToggle{height:32px;padding:4px 10px}
 </style>
 </head>
@@ -123,7 +131,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 <section id="remoteConsole" hidden aria-label="ESP device console">
   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>ESP Console</strong><small id="remoteConsoleStatus">WebSocket</small></div>
   <pre id="remoteLog" aria-live="polite"></pre><div id="remoteSuggestions" class="remote-tools"></div>
-  <form id="remoteCommandForm" class="remote-tools"><input id="remoteCommand" maxlength="95" autocomplete="off" spellcheck="false" placeholder="/help"><button type="submit">↵</button><button id="remoteTimestamp" type="button" aria-pressed="true" title="Timestamps">◷</button><button id="remoteAutoscroll" type="button" aria-pressed="true" title="Autoscroll">⇩</button><button id="remoteClear" type="button" title="Clear">⌫</button></form>
+  <form id="remoteCommandForm" class="remote-tools"><label class="remote-command-field" for="remoteCommand"><span class="remote-command-prefix">/</span><input id="remoteCommand" maxlength="95" autocomplete="off" spellcheck="false" placeholder="Enter command…"><span class="remote-enter-mark">↵</span></label><button id="remoteTimestamp" type="button" aria-pressed="true" title="Timestamps"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 1.8"/></svg><small>Timestamp</small></button><button id="remoteAutoscroll" type="button" aria-pressed="true" title="Autoscroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 19h14"/></svg><small>Autoscroll</small></button><button id="remoteClear" type="button" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/></svg><small>Clear</small></button></form>
 </section>
 
 <script>

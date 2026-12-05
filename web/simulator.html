@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Minespclone V59 final · Virtual Laboratory</title>
+<title>Minespclone V61B · Virtual Laboratory</title>
 <style>
   :root {
     --bg: #0f161e;
@@ -240,17 +240,211 @@
     height: 38px;
   }
 
-  /* Standalone Screen Size Slider Bar (outside container, between buttons and viewport) */
+  /* Console workspace column — fills full browser height on desktop, compact on mobile */
+  #wsConsole {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    z-index: 1;
+    align-self: center;
+    width: auto;
+    min-width: 0;
+    height: calc(100vh - 24px);
+    max-height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    overflow: hidden;
+  }
+  #wsConsole[hidden] { display: none; }
+  @media (min-width: 961px) {
+    #playLayout.console-open:not(.solo) #wsConsole {
+      position: sticky;
+      top: 12px;
+      bottom: 12px;
+      align-self: center;
+    }
+  }
 
-  #wsConsole{position:fixed;left:12px;top:84px;bottom:74px;width:min(390px,calc(100vw - 24px));z-index:40;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 36px #0008;overflow:hidden}
-  #wsConsole[hidden]{display:none}
-  #wsConsoleOutput{flex:1;min-height:80px;max-height:none!important;margin:8px 0!important;font:12px/1.5 ui-monospace,monospace}
-  .console-toolbar{display:flex;gap:6px;align-items:stretch}
-  .console-toolbar input{flex:1;min-width:0}
-  .console-tool{min-width:58px;padding:6px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
-  .console-tool[aria-pressed="true"]{border-color:#65bdb2;color:#82d9c9;background:#1d2b38;box-shadow:inset 0 1px 0 #ffffff12}
-  #wsConsoleSuggestions{display:flex;gap:5px;flex-wrap:wrap;padding:4px 0}
-  #wsConsoleSuggestions button{height:28px;font-size:11px}
+  .console-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .console-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .console-title-wrap h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .console-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .console-icon-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .console-icon-btn:hover {
+    color: var(--text);
+    border-color: var(--border-hi);
+  }
+  .console-icon-btn[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: rgba(104, 184, 178, 0.45);
+  }
+  .console-icon-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  #wsConsoleOutput {
+    flex: 1;
+    min-height: 140px;
+    margin: 0;
+    padding: 8px 10px;
+    background: #0b1118;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: auto;
+    font: 12px/1.55 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #cfe0f0;
+  }
+  .console-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    padding: 1px 0;
+  }
+  .console-line .ts {
+    color: #5f748a;
+    margin-right: 6px;
+  }
+  .console-line.lvl-CMD { color: #8ad8d2; font-weight: 600; }
+  .console-line.lvl-SYSTEM { color: var(--muted); font-style: italic; }
+  .console-line.lvl-WARN { color: var(--warn); }
+  .console-line.lvl-ERROR { color: var(--danger); }
+
+  #wsConsoleSuggestions {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  #wsConsoleSuggestions:empty { display: none; }
+  #wsConsoleSuggestions button {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: rgba(104, 184, 178, 0.35);
+  }
+
+  .console-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .console-command-field {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    background: #0b1118;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .console-command-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(104, 184, 178, 0.18);
+  }
+  .console-command-prefix {
+    color: var(--accent);
+    font: 600 14px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    user-select: none;
+  }
+  .console-toolbar input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--text);
+    font: 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .console-toolbar input::placeholder { color: var(--muted); opacity: 0.75; }
+  .console-send-btn {
+    height: 36px;
+    padding: 0 12px;
+    flex-shrink: 0;
+  }
+
+  #consoleSplitter {
+    grid-column: 2;
+    grid-row: 1;
+    display: none;
+    align-self: center;
+    height: calc(100vh - 64px);
+    max-height: calc(100vh - 64px);
+    cursor: col-resize;
+    touch-action: none;
+    border-radius: 6px;
+    background: linear-gradient(90deg, transparent 0 2px, var(--border) 2px 4px, transparent 4px);
+  }
+  @media (min-width: 961px) {
+    #playLayout.console-open:not(.solo) #consoleSplitter {
+      position: sticky;
+      top: 32px;
+      bottom: 32px;
+    }
+  }
+  #consoleSplitter:hover, #consoleSplitter.dragging {
+    background: linear-gradient(90deg, transparent 0 1px, var(--accent) 1px 5px, transparent 5px);
+  }
+  #playLayout.console-open {
+    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(256px, var(--screen-width)) minmax(0, 1fr);
+    gap: 10px;
+    align-items: center;
+  }
+  #playLayout.console-open.solo {
+    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(256px, var(--screen-width));
+    justify-content: center;
+  }
+  #playLayout.console-open #wsConsole { display: flex; }
+  #playLayout.console-open #consoleSplitter { display: block; }
+  #playLayout.console-open .viewport-card { grid-column: 3; grid-row: 1; min-width: 0; }
+  #playLayout.console-open #rayLab { grid-column: 4; grid-row: 1; min-width: 0; }
 
   .play-slider-bar {
     display: flex;
@@ -601,9 +795,11 @@
   }
 
   @media (max-width: 960px) {
-    #playLayout {
-      grid-template-columns: minmax(0, 1fr);
-    }
+    #playLayout,#playLayout.console-open,#playLayout.console-open.solo{grid-template-columns:minmax(0,1fr);gap:12px}
+    #playLayout.console-open #wsConsole{grid-column:1;grid-row:1;height:clamp(240px, 42vh, 360px);min-height:240px;max-height:42vh}
+    #playLayout.console-open #consoleSplitter{display:none}
+    #playLayout.console-open .viewport-card{grid-column:1;grid-row:2}
+    #playLayout.console-open #rayLab{grid-column:1;grid-row:3}
     .viewport-card {
       max-width: var(--screen-width);
       margin: 0 auto;
@@ -791,19 +987,39 @@
     <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab">Show ray slice plot</button>
   </div>
 
-  <section id="wsConsole" class="panel" hidden aria-label="Simulator console">
-    <div class="card-header"><h2>Console</h2><span id="wsConsoleStatus" role="status">Local WASM</span></div>
-    <pre id="wsConsoleOutput" aria-live="polite"></pre>
-    <div id="wsConsoleSuggestions"></div>
-    <form id="wsConsoleForm" class="console-toolbar">
-      <input id="wsConsoleCommand" type="text" maxlength="95" autocomplete="off" spellcheck="false" placeholder="/help or enter command…" aria-label="Console command">
-      <button class="console-tool" id="wsConsoleTimestamp" type="button" aria-pressed="true" title="Show timestamps"><span>◷</span><small>Time</small></button>
-      <button class="console-tool" id="wsConsoleAutoscroll" type="button" aria-pressed="true" title="Autoscroll"><span>⇩</span><small>Scroll</small></button>
-      <button class="console-tool" id="wsConsoleClear" type="button" title="Clear console"><span>⌫</span><small>Clear</small></button>
-    </form>
-  </section>
-
   <div id="playLayout">
+    <section id="wsConsole" class="panel" hidden aria-label="Simulator console">
+      <div class="console-header">
+        <div class="console-title-wrap">
+          <h2>Console</h2>
+          <span id="wsConsoleStatus" class="badge" role="status">Local WASM</span>
+        </div>
+        <div class="console-actions">
+          <button class="console-icon-btn" id="wsConsoleTimestamp" type="button" aria-pressed="true" title="Toggle timestamps" aria-label="Toggle timestamps">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 1.8"/></svg>
+          </button>
+          <button class="console-icon-btn" id="wsConsoleAutoscroll" type="button" aria-pressed="true" title="Toggle autoscroll" aria-label="Toggle autoscroll">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m-4-4 4 4 4-4M5 20h14"/></svg>
+          </button>
+          <button class="console-icon-btn" id="wsConsoleClear" type="button" title="Clear console" aria-label="Clear console">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/></svg>
+          </button>
+          <button class="console-icon-btn" id="wsConsoleClose" type="button" title="Close console" aria-label="Close console">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div id="wsConsoleOutput" role="log" aria-live="polite"></div>
+      <div id="wsConsoleSuggestions"></div>
+      <form id="wsConsoleForm" class="console-toolbar">
+        <label class="console-command-field" for="wsConsoleCommand">
+          <span class="console-command-prefix">/</span>
+          <input id="wsConsoleCommand" type="text" maxlength="95" autocomplete="off" spellcheck="false" placeholder="help, tp, set…" aria-label="Console command">
+        </label>
+        <button class="primary console-send-btn" type="submit" title="Run command">Run</button>
+      </form>
+    </section>
+    <div id="consoleSplitter" role="separator" aria-label="Resize console" aria-orientation="vertical" tabindex="0"></div>
     <div class="panel viewport-card">
       <div class="card-header">
         <h2 id="viewportTitle">Viewport (128 × 112 RGB565)</h2>
@@ -1645,25 +1861,201 @@ function run(all) {
 
 let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null;
 const blockNames=['Air','Bedrock','Stone','Dirt','Grass','Sand','Water','Wood','Leaves','Cobblestone','Planks','Cloud','Snow','Ice'];
+
 // Local WASM console. Remote-device transport remains a separate backend in the
 // remote-control page; this panel never sends simulator commands over WebSocket.
-const consoleEntries=[];let consoleShowTime=true,consoleAutoScroll=true;const consoleHistory=[];let consoleHistoryIndex=0;
-const commandPaths=()=>lab?Array.from({length:lab.commandPathCount()},(_,i)=>lab.commandPath(i)):[];
-const consoleStamp=()=>new Date().toLocaleTimeString();
-function consoleAppend(line,level='INFO'){consoleEntries.push({time:consoleStamp(),line:String(line),level});if(consoleEntries.length>400)consoleEntries.shift();consoleRender();}
-let consoleRawSeen=0;function consolePoll(){if(!lab)return;const raw=lab.consoleRead();if(raw.length<consoleRawSeen)consoleRawSeen=0;if(raw.length>consoleRawSeen){const fresh=raw.slice(consoleRawSeen);consoleRawSeen=raw.length;for(const row of fresh.split('\n'))if(row)consoleAppend(row,/error|fail|blocked/i.test(row)?'ERROR':/warn/i.test(row)?'WARN':'INFO');}}setInterval(consolePoll,250);
-function consoleRender(){const out=$('wsConsoleOutput'),wasBottom=out.scrollHeight-out.scrollTop-out.clientHeight<24;out.textContent=consoleEntries.map(e=>(consoleShowTime?'['+e.time+'] ':'')+'['+e.level+'] '+e.line).join('\n');if(consoleAutoScroll&&wasBottom)out.scrollTop=out.scrollHeight;}
-function consoleSuggestions(value){let q=value.trim().replace(/^\/+/, '').toLowerCase(),helpMode=q.startsWith('help ');if(helpMode)q=q.slice(5);const box=$('wsConsoleSuggestions');box.textContent='';const matches=!q&&!helpMode?['help','set','tp']:commandPaths().filter(x=>x!=='help'&&(x.startsWith(q)||x.startsWith(q+' '))).slice(0,6);for(const item of matches){const b=document.createElement('button');b.type='button';const full=(helpMode?'help ':'')+item;b.textContent='/'+full;b.onclick=()=>{$('wsConsoleCommand').value='/'+full+' ';$('wsConsoleCommand').focus();};box.append(b);}}
-function consoleExecute(line){if(!lab){consoleAppend('Engine is not ready','ERROR');return;}if(!line.startsWith('/'))line='/'+line;consoleAppend('> '+line,'CMD');if(!lab.command(line)){consoleAppend('Command rejected or engine is not initialized','ERROR');return;}const result=lab.consoleRead();if(result)for(const row of result.trimEnd().split('\n'))consoleAppend(row,row.includes('ERR')?'ERROR':'INFO');}
-$('consoleToggle').onclick=()=>{const panel=$('wsConsole');panel.hidden=!panel.hidden;$('consoleToggle').setAttribute('aria-expanded',String(!panel.hidden));$('consoleToggle').textContent=panel.hidden?'Show console':'Hide console';if(!panel.hidden)$('wsConsoleCommand').focus();};
-$('wsConsoleClear').onclick=()=>{consoleEntries.length=0;if(lab){lab.consoleClear();consoleRawSeen=0;}consoleRender();};
-$('wsConsoleTimestamp').onclick=()=>{consoleShowTime=!consoleShowTime;$('wsConsoleTimestamp').setAttribute('aria-pressed',String(consoleShowTime));consoleRender();};
-$('wsConsoleAutoscroll').onclick=()=>{consoleAutoScroll=!consoleAutoScroll;$('wsConsoleAutoscroll').setAttribute('aria-pressed',String(consoleAutoScroll));if(consoleAutoScroll)$('wsConsoleOutput').scrollTop=$('wsConsoleOutput').scrollHeight;};
-$('wsConsoleCommand').addEventListener('input',e=>consoleSuggestions(e.target.value));
-$('wsConsoleForm').addEventListener('submit',e=>{e.preventDefault();const input=$('wsConsoleCommand'),line=input.value.trim();if(!line)return;consoleHistory.push(line);if(consoleHistory.length>80)consoleHistory.shift();consoleHistoryIndex=consoleHistory.length;consoleExecute(line);input.value='';$('wsConsoleSuggestions').textContent='';});
-$('wsConsoleCommand').addEventListener('keydown',e=>{if(e.key==='Tab'){const first=$('wsConsoleSuggestions').querySelector('button');if(first){e.preventDefault();first.click();}}else if(e.key==='ArrowUp'){e.preventDefault();consoleHistoryIndex=Math.max(0,consoleHistoryIndex-1);e.currentTarget.value=consoleHistory[consoleHistoryIndex]||'';consoleSuggestions(e.currentTarget.value);}else if(e.key==='ArrowDown'){e.preventDefault();consoleHistoryIndex=Math.min(consoleHistory.length,consoleHistoryIndex+1);e.currentTarget.value=consoleHistory[consoleHistoryIndex]||'';consoleSuggestions(e.currentTarget.value);}});
-document.addEventListener('keydown',e=>{if(e.key==='/'&&locked()&&$('wsConsole').hidden){e.preventDefault();$('wsConsole').hidden=false;$('consoleToggle').setAttribute('aria-expanded','true');$('consoleToggle').textContent='Hide console';document.exitPointerLock();$('wsConsoleCommand').focus();}},true);
-consoleAppend('Local WASM console ready. Type /help for commands.','SYSTEM');
+const consoleEntries = [];
+let consoleShowTime = true, consoleAutoScroll = true;
+const consoleHistory = [];
+let consoleHistoryIndex = 0;
+
+const commandPaths = () => lab ? Array.from({ length: lab.commandPathCount() }, (_, i) => lab.commandPath(i)) : [];
+const consoleStamp = () => new Date().toLocaleTimeString();
+
+function consoleAppend(line, level = 'INFO') {
+  consoleEntries.push({ time: consoleStamp(), line: String(line), level });
+  if (consoleEntries.length > 400) consoleEntries.shift();
+  consoleRender();
+}
+
+let consoleRawSeen = 0;
+function consolePoll() {
+  if (!lab || $('wsConsole').hidden) return;
+  const raw = lab.consoleRead();
+  if (raw.length < consoleRawSeen) consoleRawSeen = 0;
+  if (raw.length > consoleRawSeen) {
+    const fresh = raw.slice(consoleRawSeen);
+    consoleRawSeen = raw.length;
+    for (const row of fresh.split('\n')) {
+      if (row) consoleAppend(row, /error|fail|blocked/i.test(row) ? 'ERROR' : /warn/i.test(row) ? 'WARN' : 'INFO');
+    }
+  }
+}
+setInterval(consolePoll, 250);
+
+function consoleRender() {
+  const out = $('wsConsoleOutput');
+  const frag = document.createDocumentFragment();
+  for (const e of consoleEntries) {
+    const row = document.createElement('div');
+    row.className = 'console-line lvl-' + e.level;
+    if (consoleShowTime) {
+      const ts = document.createElement('span');
+      ts.className = 'ts';
+      ts.textContent = e.time;
+      row.append(ts);
+    }
+    row.append(document.createTextNode(e.line));
+    frag.append(row);
+  }
+  out.replaceChildren(frag);
+  if (consoleAutoScroll) out.scrollTop = out.scrollHeight;
+}
+
+function consoleSuggestions(value) {
+  let q = value.trim().replace(/^\/+/, '').toLowerCase();
+  const helpMode = q.startsWith('help ');
+  if (helpMode) q = q.slice(5);
+  const box = $('wsConsoleSuggestions');
+  box.textContent = '';
+  const matches = !q && !helpMode
+    ? ['help', 'set', 'tp']
+    : commandPaths().filter(x => x !== 'help' && (x.startsWith(q) || x.startsWith(q + ' '))).slice(0, 6);
+  for (const item of matches) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const full = (helpMode ? 'help ' : '') + item;
+    b.textContent = '/' + full;
+    b.onclick = () => {
+      $('wsConsoleCommand').value = '/' + full + ' ';
+      $('wsConsoleCommand').focus();
+    };
+    box.append(b);
+  }
+}
+
+function consoleExecute(line) {
+  if (!lab) {
+    consoleAppend('Engine is not ready', 'ERROR');
+    return;
+  }
+  if (!line.startsWith('/')) line = '/' + line;
+  consoleAppend('> ' + line, 'CMD');
+  if (!lab.command(line)) {
+    consoleAppend('Command rejected or engine is not initialized', 'ERROR');
+    return;
+  }
+  const result = lab.consoleRead();
+  if (result) {
+    for (const row of result.trimEnd().split('\n')) {
+      consoleAppend(row, row.includes('ERR') ? 'ERROR' : 'INFO');
+    }
+  }
+}
+
+function setConsoleOpen(open) {
+  const panel = $('wsConsole');
+  panel.hidden = !open;
+  $('playLayout').classList.toggle('console-open', open);
+  $('consoleToggle').setAttribute('aria-expanded', String(open));
+  $('consoleToggle').textContent = open ? 'Hide console' : 'Show console';
+  if (open) {
+    consolePoll();
+    if (consoleAutoScroll) $('wsConsoleOutput').scrollTop = $('wsConsoleOutput').scrollHeight;
+    $('wsConsoleCommand').focus();
+  }
+}
+
+$('consoleToggle').onclick = () => setConsoleOpen($('wsConsole').hidden);
+$('wsConsoleClose').onclick = () => setConsoleOpen(false);
+
+const consoleSplitter = $('consoleSplitter'), playLayout = $('playLayout');
+let consoleDrag = false;
+function setConsoleWidth(clientX) {
+  const r = playLayout.getBoundingClientRect();
+  const w = Math.max(260, Math.min(520, clientX - r.left));
+  playLayout.style.setProperty('--console-width', w + 'px');
+  consoleSplitter.setAttribute('aria-valuenow', String(Math.round(w)));
+}
+consoleSplitter.addEventListener('pointerdown', e => {
+  if (innerWidth <= 960) return;
+  consoleDrag = true;
+  consoleSplitter.classList.add('dragging');
+  consoleSplitter.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+consoleSplitter.addEventListener('pointermove', e => { if (consoleDrag) setConsoleWidth(e.clientX); });
+function endConsoleDrag() {
+  consoleDrag = false;
+  consoleSplitter.classList.remove('dragging');
+}
+consoleSplitter.addEventListener('pointerup', endConsoleDrag);
+consoleSplitter.addEventListener('pointercancel', endConsoleDrag);
+consoleSplitter.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const current = parseFloat(getComputedStyle(playLayout).getPropertyValue('--console-width')) || 340;
+    playLayout.style.setProperty('--console-width', Math.max(260, Math.min(520, current + (e.key === 'ArrowRight' ? 16 : -16))) + 'px');
+  }
+});
+
+$('wsConsoleClear').onclick = () => {
+  consoleEntries.length = 0;
+  if (lab) {
+    lab.consoleClear();
+    consoleRawSeen = 0;
+  }
+  consoleRender();
+};
+$('wsConsoleTimestamp').onclick = () => {
+  consoleShowTime = !consoleShowTime;
+  $('wsConsoleTimestamp').setAttribute('aria-pressed', String(consoleShowTime));
+  consoleRender();
+};
+$('wsConsoleAutoscroll').onclick = () => {
+  consoleAutoScroll = !consoleAutoScroll;
+  $('wsConsoleAutoscroll').setAttribute('aria-pressed', String(consoleAutoScroll));
+  if (consoleAutoScroll) $('wsConsoleOutput').scrollTop = $('wsConsoleOutput').scrollHeight;
+};
+$('wsConsoleCommand').addEventListener('input', e => consoleSuggestions(e.target.value));
+$('wsConsoleForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('wsConsoleCommand'), line = input.value.trim();
+  if (!line) return;
+  consoleHistory.push(line);
+  if (consoleHistory.length > 80) consoleHistory.shift();
+  consoleHistoryIndex = consoleHistory.length;
+  consoleExecute(line);
+  input.value = '';
+  $('wsConsoleSuggestions').textContent = '';
+});
+$('wsConsoleCommand').addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    const first = $('wsConsoleSuggestions').querySelector('button');
+    if (first) {
+      e.preventDefault();
+      first.click();
+    }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    consoleHistoryIndex = Math.max(0, consoleHistoryIndex - 1);
+    e.currentTarget.value = consoleHistory[consoleHistoryIndex] || '';
+    consoleSuggestions(e.currentTarget.value);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    consoleHistoryIndex = Math.min(consoleHistory.length, consoleHistoryIndex + 1);
+    e.currentTarget.value = consoleHistory[consoleHistoryIndex] || '';
+    consoleSuggestions(e.currentTarget.value);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && locked() && $('wsConsole').hidden) {
+    e.preventDefault();
+    document.exitPointerLock();
+    setConsoleOpen(true);
+  }
+}, true);
+consoleAppend('Local WASM console ready. Type /help for commands.', 'SYSTEM');
 
 let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,jumpId=null,jumpPending=false,sneakId=null;
 const blockButtons=[];for(let i=1;i<blockNames.length;i++){const b=document.createElement('button'),c=document.createElement('canvas');b.type='button';b.title=blockNames[i];b.setAttribute('aria-label',blockNames[i]);c.width=c.height=16;b.append(c);b.onclick=()=>{if(lab){lab.block(i);syncBlock();}};$('blockPalette').append(b);blockButtons.push({b,c,id:i});}
@@ -1704,7 +2096,7 @@ function syncControls() {
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
-    ? 'WASD · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · Esc releases mouse'
+    ? 'WASD · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
       : touchActive ? 'Drag viewport to look · joystick to walk · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
