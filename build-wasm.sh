@@ -24,6 +24,12 @@ clang++ \
     -Wl,--export=labLimitInfo \
     -Wl,--export=labStep \
     -Wl,--export=labStepAnalog \
+    -Wl,--export=labCommandBuffer \
+    -Wl,--export=labCommandPathCount \
+    -Wl,--export=labCommandPath \
+    -Wl,--export=labCommandRun \
+    -Wl,--export=labConsoleRead \
+    -Wl,--export=labConsoleClear \
     -Wl,--export=labPlayerMode \
     -Wl,--export=labSetPlayerMode \
     -Wl,--export=labBlock \

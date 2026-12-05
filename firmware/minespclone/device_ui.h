@@ -512,6 +512,11 @@ static void platformLogImpl(const char* format, ...) {
   va_end(args);
   Serial.print(message);
   menuLogAppend(message);
+  if (ws_server.count()) {
+    char ws_message[200];
+    const int n=snprintf(ws_message,sizeof(ws_message),"O|%s",message);
+    if(n>0) ws_server.textAll(ws_message);
+  }
 
   const char* color = "\x1b[37m";
   if (menuContainsIgnoreCase(message, "error") ||
@@ -1831,7 +1836,9 @@ static void updatePlayer(float dt) {
     memcpy(queued_command, (const void*)ws_ctrl.command_line, sizeof(queued_command));
     queued_command[sizeof(queued_command)-1]='\0';
     ws_ctrl.command_pending=false;
+    ws_console_capture=true;
     worldHandleConsoleCommand(queued_command);
+    ws_console_capture=false;
   }
   static bool space_was_down=false;
   static uint32_t last_space_press_ms=0;

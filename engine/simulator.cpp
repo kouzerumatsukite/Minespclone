@@ -92,7 +92,23 @@ static int sscanf(const char* src,const char* fmt,...){
 static bool platformSavePollCancel(bool){return false;}
 static uint8_t platformReadByte(const uint8_t*p){return *p;}
 static uint32_t platformReadWord(const uint32_t*p){return *p;}
-#define platformLog(...) ((void)0)
+static char labConsoleLog[8192];
+static unsigned labConsoleLogLen=0;
+static void labLogChar(char c){if(labConsoleLogLen>=sizeof(labConsoleLog)-2){unsigned drop=labConsoleLogLen/2;for(unsigned i=0;i<labConsoleLogLen-drop;++i)labConsoleLog[i]=labConsoleLog[i+drop];labConsoleLogLen-=drop;}labConsoleLog[labConsoleLogLen++]=c;labConsoleLog[labConsoleLogLen]=0;}
+static void labLogText(const char*s){if(!s)s="(null)";while(*s)labLogChar(*s++);}
+static void platformLog(const char*fmt,...){
+ __builtin_va_list ap;__builtin_va_start(ap,fmt);
+ while(*fmt){if(*fmt!='%'){labLogChar(*fmt++);continue;}++fmt;if(*fmt=='%'){labLogChar('%');++fmt;continue;}
+  bool lng=false;if(*fmt=='l'){lng=true;++fmt;}if(*fmt=='.'){while(*fmt&&((*fmt>='0'&&*fmt<='9')||*fmt=='.'))++fmt;}
+  char spec=*fmt?*fmt++:0;
+  if(spec=='s'){labLogText(__builtin_va_arg(ap,const char*));continue;}
+  if(spec=='c'){labLogChar((char)__builtin_va_arg(ap,int));continue;}
+  if(spec=='f'){double d=__builtin_va_arg(ap,double);if(d<0){labLogChar('-');d=-d;}unsigned v=(unsigned)d;char b[16];int n=0;do{b[n++]=char('0'+v%10);v/=10;}while(v&&n<15);while(n)labLogChar(b[--n]);continue;}
+  if(spec=='d'||spec=='i'||spec=='u'||spec=='x'){long long v;if(lng)v=spec=='u'||spec=='x'?(long long)__builtin_va_arg(ap,unsigned long):(long long)__builtin_va_arg(ap,long);else v=spec=='u'||spec=='x'?(long long)__builtin_va_arg(ap,unsigned):(long long)__builtin_va_arg(ap,int);bool neg=v<0&&(spec=='d'||spec=='i');unsigned long long u=neg?(unsigned long long)(-v):(unsigned long long)v;char b[24];int n=0;unsigned base=spec=='x'?16:10;do{unsigned d=u%base;b[n++]=char(d<10?'0'+d:'a'+d-10);u/=base;}while(u&&n<23);if(neg)labLogChar('-');while(n)labLogChar(b[--n]);continue;}
+  labLogChar('%');if(spec)labLogChar(spec);
+ }
+ __builtin_va_end(ap);
+}
 static uint16_t framebuffer[128*112];
 static void platformBeginPixels(){} static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t*p){for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
@@ -296,6 +312,16 @@ extern "C" void labStepAnalog(float dt, float yaw, float pitch, int keys, int ac
  if((actions&4)&&player.target.hit&&player.target.block_id>0&&player.target.block_id<BLOCK_COUNT)player.selected_block=player.target.block_id;
 }
 extern "C" void labStep(float dt,float yaw,float pitch,int keys,int actions){labStepAnalog(dt,yaw,pitch,keys,actions,float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)));}
+static char labCommandInput[96];
+extern "C" char* labCommandBuffer(){return labCommandInput;}
+extern "C" int labCommandPathCount(){return (int)worldCommandPathCount;}
+extern "C" const char* labCommandPath(int i){return i>=0&&(unsigned)i<worldCommandPathCount?worldCommandPaths[i]:nullptr;}
+extern "C" int labCommandRun(){
+ if(!subchunk_pool)return 0;char line[96];strncpy(line,labCommandInput,sizeof(line)-1);line[sizeof(line)-1]=0;
+ worldHandleConsoleCommand(line);return 1;
+}
+extern "C" const char* labConsoleRead(){return labConsoleLog;}
+extern "C" void labConsoleClear(){labConsoleLogLen=0;labConsoleLog[0]=0;}
 extern "C" int labBlock(int id){if(id>0&&id<BLOCK_COUNT)player.selected_block=id;return player.selected_block;}
 
 // Resize without deleting the world or losing the global camera position.

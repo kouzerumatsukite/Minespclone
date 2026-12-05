@@ -259,6 +259,34 @@ static bool worldCommandTokenEq(const char *a,const char *b) {
   return *a==0 && *b==0;
 }
 
+static const char* const worldCommandPaths[] = {
+  "help", "set", "set player", "set player noclip", "set player freefly",
+  "set chunks", "set chunks freeze", "set chunks status", "tp"
+};
+static const unsigned worldCommandPathCount = sizeof(worldCommandPaths)/sizeof(worldCommandPaths[0]);
+static void worldPrintCommandHelp(const char* path) {
+  char normalized[48]={0}; unsigned n=0;
+  if(path) while(*path && n<sizeof(normalized)-1) { char c=*path++; normalized[n++]=(c>='A'&&c<='Z')?char(c-'A'+'a'):c; }
+  unsigned first=0;while(first<n && normalized[first]==' ')++first;if(first){unsigned j=0;while(first+j<n){normalized[j]=normalized[first+j];++j;}normalized[j]=0;n=j;}
+  while(n && normalized[n-1]==' ') normalized[--n]=0;
+  if(!n) {
+    platformLog("Available root commands:\n  /help [path]\n  /set\n  /tp x,z | /tp x,y,z\n"); return;
+  }
+  if(worldCommandTokenEq(normalized,"set")) {
+    platformLog("/set commands:\n  player\n  chunks\n"); return;
+  }
+  if(worldCommandTokenEq(normalized,"set player")) {
+    platformLog("/set player commands:\n  noclip <true|false>\n  freefly <true|false>\n"); return;
+  }
+  if(worldCommandTokenEq(normalized,"set chunks")) {
+    platformLog("/set chunks commands:\n  freeze <true|false>\n  status\n"); return;
+  }
+  if(worldCommandTokenEq(normalized,"help")) {
+    platformLog("Usage: /help [command path]\n"); return;
+  }
+  platformLog("No help for: %s\n",normalized);
+}
+
 static void worldHandleConsoleCommand(char *line) {
   if (!line) return;
   while (*line==' ' || *line=='\t') ++line;
@@ -267,6 +295,11 @@ static void worldHandleConsoleCommand(char *line) {
 
   char t0[16]={0},t1[16]={0},t2[16]={0},t3[16]={0},extra[2]={0};
   const int n=sscanf(line," %15s %15s %15s %15s %1s",t0,t1,t2,t3,extra);
+  if(worldCommandTokenEq(t0,"help")) {
+    char path[48]={0};
+    if(n>=2) { strncpy(path,line+4,sizeof(path)-1); }
+    worldPrintCommandHelp(path); return;
+  }
   if (n==3 && worldCommandTokenEq(t0,"set") &&
       worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"status")) {
     worldPrintChunksStatus(); return;
@@ -316,9 +349,9 @@ static void worldHandleConsoleCommand(char *line) {
     if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
         x<0.0f || x>=(float)active_world_w ||
         z<0.0f || z>=(float)active_world_d ||
-        y<1.0f || y>(float)(active_world_h-2)) {
-      platformLog("[CMD] ERR coordinates outside active window (x=0..%d, y=1..%d, z=0..%d)\n",
-                  active_world_w-1,active_world_h-2,active_world_d-1); return;
+        y<1.0f || y>30000.0f) {
+      platformLog("[CMD] ERR coordinates outside active window (x=0..%d, y=1..30000, z=0..%d)\n",
+                  active_world_w-1,active_world_d-1); return;
     }
     player.x=x; player.y=y; player.z=z;
     player.vx=player.vy=player.vz=0.0f; player.on_ground=false;

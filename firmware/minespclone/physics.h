@@ -47,7 +47,9 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
     if (player.noclip || !collides(player.x,player.y,player.z+fly_dz)) player.z+=fly_dz;
     if (player.noclip || !collides(player.x,player.y+fly_dy,player.z)) player.y+=fly_dy;
     if (player.y < 1.0f) player.y=1.0f;
-    if (player.y > (float)(active_world_h-2)) player.y=(float)(active_world_h-2);
+    // Free-fly may leave the generated world vertically. Keep a generous
+    // fixed-point-safe ceiling so camera coordinates remain representable.
+    if (player.y > 30000.0f) player.y=30000.0f;
     player.vy=0.0f; player.on_ground=false;
   } else {
     if (player.noclip || !collides(player.x + dx, player.y, player.z)) {

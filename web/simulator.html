@@ -241,6 +241,17 @@
   }
 
   /* Standalone Screen Size Slider Bar (outside container, between buttons and viewport) */
+
+  #wsConsole{position:fixed;left:12px;top:84px;bottom:74px;width:min(390px,calc(100vw - 24px));z-index:40;display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 12px 36px #0008;overflow:hidden}
+  #wsConsole[hidden]{display:none}
+  #wsConsoleOutput{flex:1;min-height:80px;max-height:none!important;margin:8px 0!important;font:12px/1.5 ui-monospace,monospace}
+  .console-toolbar{display:flex;gap:6px;align-items:stretch}
+  .console-toolbar input{flex:1;min-width:0}
+  .console-tool{min-width:58px;padding:6px 7px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+  .console-tool[aria-pressed="true"]{border-color:#65bdb2;color:#82d9c9;background:#1d2b38;box-shadow:inset 0 1px 0 #ffffff12}
+  #wsConsoleSuggestions{display:flex;gap:5px;flex-wrap:wrap;padding:4px 0}
+  #wsConsoleSuggestions button{height:28px;font-size:11px}
+
   .play-slider-bar {
     display: flex;
     align-items: center;
@@ -603,12 +614,15 @@
     }
   }
   #touchControls[hidden]{display:none!important}
-  #touchControls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:clamp(6px,2vw,12px);touch-action:none;user-select:none}
-  #joystick{width:auto;min-width:0;height:150px;margin-left:12px;position:relative;touch-action:none;flex-shrink:0;background:var(--bg);border:1px solid var(--border-hi);border-radius:12px;overflow:visible} #joyBase{position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);border:1px solid var(--border-hi);border-radius:50%;pointer-events:none}
+  #touchControls{display:grid;grid-template-rows:112px 190px;gap:8px;touch-action:none;user-select:none}
+  #joystick{width:100%;height:112px;position:relative;touch-action:none;background:var(--bg);border:1px solid var(--border-hi);border-radius:12px;overflow:visible}
+  #joyBase{position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);border:1px solid var(--border-hi);border-radius:50%;pointer-events:none}
   #stick{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);pointer-events:none}
-  #touchControls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch;gap:clamp(6px,2vw,12px);touch-action:none;user-select:none}
-  .touchActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr));gap:clamp(6px,1.8vw,10px);min-width:0;width:100%;max-width:none;height:100%;justify-self:stretch}
-  .touchActions button{min-width:0;width:100%;height:100%;min-height:46px;padding:0 8px;font-size:clamp(13px,3.6vw,16px);font-weight:600;touch-action:none}
+  .touchSides{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(6px,2vw,12px);min-width:0;min-height:0}
+  .touchStack{display:grid;min-width:0;min-height:0;gap:6px}
+  .touchLeft{grid-template-rows:repeat(3,minmax(0,1fr))}
+  .touchRight{grid-template-rows:repeat(2,minmax(0,1fr))}
+  .touchStack button{min-width:0;width:100%;height:100%;min-height:0;padding:0 8px;font-size:clamp(13px,3.6vw,16px);font-weight:600;touch-action:none}
   #heldBlock{color:var(--accent);font-size:13px}
   @media(max-width:960px){#playLayout.solo{grid-template-columns:minmax(0,1fr)}.metrics-grid{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
 
@@ -759,6 +773,7 @@
   </div>
 
   <div class="play-slider-bar" aria-label="Playground controls">
+      <button id="consoleToggle" type="button" aria-expanded="false">Show console</button>
       <button id="pause">
         <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="12" cy="12" r="9"></circle>
@@ -775,6 +790,18 @@
     <input type="checkbox" id="showPlot" checked hidden>
     <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab">Show ray slice plot</button>
   </div>
+
+  <section id="wsConsole" class="panel" hidden aria-label="Simulator console">
+    <div class="card-header"><h2>Console</h2><span id="wsConsoleStatus" role="status">Local WASM</span></div>
+    <pre id="wsConsoleOutput" aria-live="polite"></pre>
+    <div id="wsConsoleSuggestions"></div>
+    <form id="wsConsoleForm" class="console-toolbar">
+      <input id="wsConsoleCommand" type="text" maxlength="95" autocomplete="off" spellcheck="false" placeholder="/help or enter command…" aria-label="Console command">
+      <button class="console-tool" id="wsConsoleTimestamp" type="button" aria-pressed="true" title="Show timestamps"><span>◷</span><small>Time</small></button>
+      <button class="console-tool" id="wsConsoleAutoscroll" type="button" aria-pressed="true" title="Autoscroll"><span>⇩</span><small>Scroll</small></button>
+      <button class="console-tool" id="wsConsoleClear" type="button" title="Clear console"><span>⌫</span><small>Clear</small></button>
+    </form>
+  </section>
 
   <div id="playLayout">
     <div class="panel viewport-card">
@@ -864,7 +891,17 @@
       <div id="blockPalette" aria-label="Choose placement block"></div>
       <div id="touchControls" hidden>
         <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
-        <div class="touchActions"><button id="touchPick">Copy</button><button id="touchMine">Mine</button><button id="touchPlace">Place</button><button id="touchJump">Jump</button></div>
+        <div class="touchSides">
+          <div class="touchStack touchLeft">
+            <button id="touchPick">Copy</button>
+            <button id="touchMine">Mine</button>
+            <button id="touchPlace">Place</button>
+          </div>
+          <div class="touchStack touchRight">
+            <button id="touchJump">Jump</button>
+            <button id="touchSneak">Sneak</button>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -1608,13 +1645,33 @@ function run(all) {
 
 let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null;
 const blockNames=['Air','Bedrock','Stone','Dirt','Grass','Sand','Water','Wood','Leaves','Cobblestone','Planks','Cloud','Snow','Ice'];
-let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,jumpId=null,jumpPending=false;
+// Local WASM console. Remote-device transport remains a separate backend in the
+// remote-control page; this panel never sends simulator commands over WebSocket.
+const consoleEntries=[];let consoleShowTime=true,consoleAutoScroll=true;const consoleHistory=[];let consoleHistoryIndex=0;
+const commandPaths=()=>lab?Array.from({length:lab.commandPathCount()},(_,i)=>lab.commandPath(i)):[];
+const consoleStamp=()=>new Date().toLocaleTimeString();
+function consoleAppend(line,level='INFO'){consoleEntries.push({time:consoleStamp(),line:String(line),level});if(consoleEntries.length>400)consoleEntries.shift();consoleRender();}
+let consoleRawSeen=0;function consolePoll(){if(!lab)return;const raw=lab.consoleRead();if(raw.length<consoleRawSeen)consoleRawSeen=0;if(raw.length>consoleRawSeen){const fresh=raw.slice(consoleRawSeen);consoleRawSeen=raw.length;for(const row of fresh.split('\n'))if(row)consoleAppend(row,/error|fail|blocked/i.test(row)?'ERROR':/warn/i.test(row)?'WARN':'INFO');}}setInterval(consolePoll,250);
+function consoleRender(){const out=$('wsConsoleOutput'),wasBottom=out.scrollHeight-out.scrollTop-out.clientHeight<24;out.textContent=consoleEntries.map(e=>(consoleShowTime?'['+e.time+'] ':'')+'['+e.level+'] '+e.line).join('\n');if(consoleAutoScroll&&wasBottom)out.scrollTop=out.scrollHeight;}
+function consoleSuggestions(value){let q=value.trim().replace(/^\/+/, '').toLowerCase(),helpMode=q.startsWith('help ');if(helpMode)q=q.slice(5);const box=$('wsConsoleSuggestions');box.textContent='';const matches=!q&&!helpMode?['help','set','tp']:commandPaths().filter(x=>x!=='help'&&(x.startsWith(q)||x.startsWith(q+' '))).slice(0,6);for(const item of matches){const b=document.createElement('button');b.type='button';const full=(helpMode?'help ':'')+item;b.textContent='/'+full;b.onclick=()=>{$('wsConsoleCommand').value='/'+full+' ';$('wsConsoleCommand').focus();};box.append(b);}}
+function consoleExecute(line){if(!lab){consoleAppend('Engine is not ready','ERROR');return;}if(!line.startsWith('/'))line='/'+line;consoleAppend('> '+line,'CMD');if(!lab.command(line)){consoleAppend('Command rejected or engine is not initialized','ERROR');return;}const result=lab.consoleRead();if(result)for(const row of result.trimEnd().split('\n'))consoleAppend(row,row.includes('ERR')?'ERROR':'INFO');}
+$('consoleToggle').onclick=()=>{const panel=$('wsConsole');panel.hidden=!panel.hidden;$('consoleToggle').setAttribute('aria-expanded',String(!panel.hidden));$('consoleToggle').textContent=panel.hidden?'Show console':'Hide console';if(!panel.hidden)$('wsConsoleCommand').focus();};
+$('wsConsoleClear').onclick=()=>{consoleEntries.length=0;if(lab){lab.consoleClear();consoleRawSeen=0;}consoleRender();};
+$('wsConsoleTimestamp').onclick=()=>{consoleShowTime=!consoleShowTime;$('wsConsoleTimestamp').setAttribute('aria-pressed',String(consoleShowTime));consoleRender();};
+$('wsConsoleAutoscroll').onclick=()=>{consoleAutoScroll=!consoleAutoScroll;$('wsConsoleAutoscroll').setAttribute('aria-pressed',String(consoleAutoScroll));if(consoleAutoScroll)$('wsConsoleOutput').scrollTop=$('wsConsoleOutput').scrollHeight;};
+$('wsConsoleCommand').addEventListener('input',e=>consoleSuggestions(e.target.value));
+$('wsConsoleForm').addEventListener('submit',e=>{e.preventDefault();const input=$('wsConsoleCommand'),line=input.value.trim();if(!line)return;consoleHistory.push(line);if(consoleHistory.length>80)consoleHistory.shift();consoleHistoryIndex=consoleHistory.length;consoleExecute(line);input.value='';$('wsConsoleSuggestions').textContent='';});
+$('wsConsoleCommand').addEventListener('keydown',e=>{if(e.key==='Tab'){const first=$('wsConsoleSuggestions').querySelector('button');if(first){e.preventDefault();first.click();}}else if(e.key==='ArrowUp'){e.preventDefault();consoleHistoryIndex=Math.max(0,consoleHistoryIndex-1);e.currentTarget.value=consoleHistory[consoleHistoryIndex]||'';consoleSuggestions(e.currentTarget.value);}else if(e.key==='ArrowDown'){e.preventDefault();consoleHistoryIndex=Math.min(consoleHistory.length,consoleHistoryIndex+1);e.currentTarget.value=consoleHistory[consoleHistoryIndex]||'';consoleSuggestions(e.currentTarget.value);}});
+document.addEventListener('keydown',e=>{if(e.key==='/'&&locked()&&$('wsConsole').hidden){e.preventDefault();$('wsConsole').hidden=false;$('consoleToggle').setAttribute('aria-expanded','true');$('consoleToggle').textContent='Hide console';document.exitPointerLock();$('wsConsoleCommand').focus();}},true);
+consoleAppend('Local WASM console ready. Type /help for commands.','SYSTEM');
+
+let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,jumpId=null,jumpPending=false,sneakId=null;
 const blockButtons=[];for(let i=1;i<blockNames.length;i++){const b=document.createElement('button'),c=document.createElement('canvas');b.type='button';b.title=blockNames[i];b.setAttribute('aria-label',blockNames[i]);c.width=c.height=16;b.append(c);b.onclick=()=>{if(lab){lab.block(i);syncBlock();}};$('blockPalette').append(b);blockButtons.push({b,c,id:i});}
 function paintPalette(){for(const {c,id} of blockButtons){const ctx=c.getContext('2d'),im=ctx.createImageData(16,16);for(let i=0;i<256;i++){const v=lab.texture(id,i);im.data.set([Math.round((v>>11)*255/31),Math.round(((v>>5)&63)*255/63),Math.round((v&31)*255/31),255],i*4);}ctx.putImageData(im,0,0);}}
 function syncBlock(){if(!lab)return;const id=lab.block();$('heldBlock').textContent='Selected block: '+blockNames[id];for(const p of blockButtons)p.b.setAttribute('aria-pressed',String(p.id===id));}
 function touchPlaying(){return touchActive&&!selecting&&!paused&&!locked();}
 function resetJoy(){joyId=null;joyF=joyS=0;$('joyBase').style.left=$('joyBase').style.top='50%';$('stick').style.transform='translate(-50%,-50%)';}
-function resetTouch(){resetJoy();lookId=jumpId=null;jumpPending=false;}
+function resetTouch(){resetJoy();lookId=jumpId=sneakId=null;jumpPending=false;}
 function revealTouch(e){if(e.pointerType==='touch'){touchActive=true;$('touchControls').hidden=false;$('view').parentElement.classList.add('touch-layout');syncControls();}}
 document.addEventListener('pointerdown',revealTouch,true);
 let joyX=0,joyY=0;
@@ -1624,6 +1681,8 @@ $('joystick').onpointermove=e=>{if(e.pointerId===joyId)joystickMove(e);};
 $('joystick').onpointerup=$('joystick').onpointercancel=$('joystick').onlostpointercapture=e=>{if(e.pointerId===joyId)resetJoy();};
 $('touchJump').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();jumpPending=true;jumpId=e.pointerId;$('touchJump').setPointerCapture(jumpId);};
 $('touchJump').onpointerup=$('touchJump').onpointercancel=$('touchJump').onlostpointercapture=e=>{if(e.pointerId===jumpId)jumpId=null;};
+$('touchSneak').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();sneakId=e.pointerId;$('touchSneak').setPointerCapture(sneakId);};
+$('touchSneak').onpointerup=$('touchSneak').onpointercancel=$('touchSneak').onlostpointercapture=e=>{if(e.pointerId===sneakId)sneakId=null;};
 for(const [id,bit] of [['touchMine',1],['touchPlace',2],['touchPick',4]])$(id).onpointerdown=e=>{if(touchPlaying()){e.preventDefault();actions|=bit;}};
 const locked = () => document.pointerLockElement === $('view');
 window.playgroundSelecting = () => selecting && !locked() && $('showPlot').checked;
@@ -1648,7 +1707,7 @@ function syncControls() {
     ? 'WASD · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
-      : touchActive ? 'Drag viewport to look · joystick to walk · Jump / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+      : touchActive ? 'Drag viewport to look · joystick to walk · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
 }
 
 function setPaused(v) {
@@ -1909,7 +1968,7 @@ function tick(t) {
     }
   }
   try {
-    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,joyF,joyS); }
+    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;if(sneakId!==null)mask|=32;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,joyF,joyS); }
     else lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
     if(actions&4)syncBlock();
     dx = dy = actions = 0;

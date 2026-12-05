@@ -420,3 +420,9 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 - Exposed player movement flags to the browser adapter; noclip and free-fly remain independent.
 - Reset the double-Space detector across scene initialization and updated simulator control hints.
 - Added `tests/javascript/freefly_controls_test.js`.
+
+## WASM W1 follow-up (2026-12-05) — Vertical flight and remote console
+- Free-fly can now rise above the configured world ceiling, with a 30,000-block camera-safe limit; `/tp` accepts the same elevated Y range.
+- Added simulator WebSocket console before Pause game, using the firmware's existing command protocol and command-scoped log streaming.
+- Reworked touch controls into a joystick row plus left Copy/Mine/Place and right Jump/Sneak vertical stacks.
+- See `firmware/minespclone/V63h_WASM_Console_And_Altitude.md`.

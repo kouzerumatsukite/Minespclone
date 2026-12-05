@@ -15,6 +15,7 @@ static const char* AP_PASS          = "12345678";
 
 static AsyncWebServer http_server(80);
 static AsyncWebSocket ws_server("/ws");
+static bool ws_console_capture = false;
 struct WsControlState {
   volatile uint16_t key_mask;
   volatile uint8_t  client_count;
@@ -62,13 +63,18 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;flex:1}
   .hotbar{width:min(420px,94vw);display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
   .hotbar button{height:40px;font-size:12px}
+  #remoteConsole{position:fixed;left:10px;top:76px;bottom:10px;width:min(360px,calc(100vw - 20px));z-index:20;background:#101b25;border:1px solid #405565;border-radius:10px;padding:10px;display:flex;flex-direction:column;box-shadow:0 12px 36px #0009}
+  #remoteConsole[hidden]{display:none}#remoteLog{flex:1;min-height:60px;overflow:auto;white-space:pre-wrap;background:#080f16;border:1px solid #334155;border-radius:7px;padding:8px;font-size:11px;line-height:1.45}
+  .remote-tools{display:flex;gap:5px;margin-top:7px}.remote-tools input{flex:1;min-width:0;background:#0b1420;color:#e2e8f0;border:1px solid #526775;border-radius:7px;padding:8px}
+  .remote-tools button{height:auto;min-width:48px;padding:6px;background:#1d2b38;border:1px solid #526775;border-radius:7px}.remote-tools button[aria-pressed="true"]{border-color:#65bdb2;color:#82d9c9}
+  #remoteConsoleToggle{height:32px;padding:4px 10px}
 </style>
 </head>
 <body>
 <header>
   <div><strong>ESP8266 REMOTE</strong> <span style="color:#fbbf24;font-size:11px">ST7735 CONTROLLER</span></div>
   <nav><a href="/admin" style="color:#93c5fd">Admin</a> · <a href="/bench" style="color:#93c5fd">Benchmark</a></nav>
-  <div id="wsBadge" class="badge wait">CONNECTING...</div>
+  <div style="display:flex;align-items:center;gap:8px"><button id="remoteConsoleToggle" type="button" aria-expanded="false">Show console</button><div id="wsBadge" class="badge wait">CONNECTING...</div></div>
 </header>
 
 <div class="bar">
@@ -114,6 +120,11 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
     <button onclick="sendCmd('A:MENU')" style="border-color:#22d3ee;color:#67e8f9">MENU [M]</button>
   </div>
 </main>
+<section id="remoteConsole" hidden aria-label="ESP device console">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>ESP Console</strong><small id="remoteConsoleStatus">WebSocket</small></div>
+  <pre id="remoteLog" aria-live="polite"></pre><div id="remoteSuggestions" class="remote-tools"></div>
+  <form id="remoteCommandForm" class="remote-tools"><input id="remoteCommand" maxlength="95" autocomplete="off" spellcheck="false" placeholder="/help"><button type="submit">↵</button><button id="remoteTimestamp" type="button" aria-pressed="true" title="Timestamps">◷</button><button id="remoteAutoscroll" type="button" aria-pressed="true" title="Autoscroll">⇩</button><button id="remoteClear" type="button" title="Clear">⌫</button></form>
+</section>
 
 <script>
 const badge = document.getElementById('wsBadge');
@@ -122,6 +133,16 @@ let ws, remoteKeyMask = 0, pingT = 0, rtt = 0, reconnectTimer = null;
 let rcDrag = false, rcLx = 0, rcLy = 0;
 
 function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
+const remoteLogs=[];let remoteShowTime=true,remoteAutoScroll=true;const remoteHistory=[];let remoteHistoryIndex=0;
+function remoteLog(line,level='INFO'){remoteLogs.push({t:new Date().toLocaleTimeString(),line:String(line),level});if(remoteLogs.length>400)remoteLogs.shift();remoteRenderLog();}
+function remoteRenderLog(){const o=document.getElementById('remoteLog'),bottom=o.scrollHeight-o.scrollTop-o.clientHeight<24;o.textContent=remoteLogs.map(x=>(remoteShowTime?'['+x.t+'] ':'')+'['+x.level+'] '+x.line).join('\n');if(remoteAutoScroll&&bottom)o.scrollTop=o.scrollHeight;}
+document.getElementById('remoteConsoleToggle').onclick=()=>{const p=document.getElementById('remoteConsole');p.hidden=!p.hidden;document.getElementById('remoteConsoleToggle').textContent=p.hidden?'Show console':'Hide console';document.getElementById('remoteConsoleToggle').setAttribute('aria-expanded',String(!p.hidden));};
+document.getElementById('remoteCommand').addEventListener('input',e=>{if(ws&&ws.readyState===1)sendCmd('H:'+e.target.value.trim().replace(/^\/+/,''));});
+document.getElementById('remoteCommand').addEventListener('keydown',e=>{if(e.key==='Tab'){const b=document.getElementById('remoteSuggestions').querySelector('button');if(b){e.preventDefault();b.click();}}else if(e.key==='ArrowUp'){e.preventDefault();remoteHistoryIndex=Math.max(0,remoteHistoryIndex-1);e.currentTarget.value=remoteHistory[remoteHistoryIndex]||'';}else if(e.key==='ArrowDown'){e.preventDefault();remoteHistoryIndex=Math.min(remoteHistory.length,remoteHistoryIndex+1);e.currentTarget.value=remoteHistory[remoteHistoryIndex]||'';}});
+document.getElementById('remoteCommandForm').onsubmit=e=>{e.preventDefault();const i=document.getElementById('remoteCommand'),v=i.value.trim();if(!v)return;remoteHistory.push(v);if(remoteHistory.length>80)remoteHistory.shift();remoteHistoryIndex=remoteHistory.length;if(!v.startsWith('/')||v.length>95){remoteLog('Commands must start with / and be at most 95 characters','ERROR');return;}if(!ws||ws.readyState!==1){remoteLog('ESP is disconnected','ERROR');return;}sendCmd('C:'+v);remoteLog('> '+v,'CMD');i.value='';};
+document.getElementById('remoteTimestamp').onclick=()=>{remoteShowTime=!remoteShowTime;document.getElementById('remoteTimestamp').setAttribute('aria-pressed',String(remoteShowTime));remoteRenderLog();};
+document.getElementById('remoteAutoscroll').onclick=()=>{remoteAutoScroll=!remoteAutoScroll;document.getElementById('remoteAutoscroll').setAttribute('aria-pressed',String(remoteAutoScroll));remoteRenderLog();};
+document.getElementById('remoteClear').onclick=()=>{remoteLogs.length=0;remoteRenderLog();};
 function sendRemoteKeyMask() { sendCmd('K:' + remoteKeyMask); }
 
 function selBlk(n) {
@@ -152,10 +173,12 @@ function connectWS() {
   };
   ws.onmessage = (e) => {
     const msg = e.data;
+    if (msg.startsWith('H|')) { const box=document.getElementById('remoteSuggestions');if(box){box.textContent='';for(const item of msg.slice(2).split('|').filter(Boolean)){const b=document.createElement('button');b.type='button';b.textContent='/'+item;b.onclick=()=>{const i=document.getElementById('remoteCommand');i.value='/'+item+' ';i.focus();};box.append(b);}}return; }
+    if (msg.startsWith('O|')) { const line=msg.slice(2);remoteLog(line,/error|fail|blocked/i.test(line)?'ERROR':/warn/i.test(line)?'WARN':'INFO');return; }
     if (msg.startsWith('P')) { rtt = Math.round(performance.now() - pingT); return; }
     if (msg.startsWith('C|')) {
-      if (msg.startsWith('C|error|')) window.alert(msg.slice(8));
-      else badge.title = 'Command queued for engine loop';
+      if (msg.startsWith('C|error|')) remoteLog(msg.slice(8),'ERROR');
+      else { badge.title = 'Command queued for engine loop'; remoteLog(msg.slice(2),'SYSTEM'); }
       return;
     }
     if (!msg.startsWith('S|')) return;
@@ -187,9 +210,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Slash') {
     e.preventDefault();
     remoteKeyMask = 0; sendRemoteKeyMask();
-    const line = window.prompt('Minespclone command (start with /)', '/');
-    if (line && line.trim().startsWith('/') && line.length <= 95) sendCmd('C:' + line.trim());
-    else if (line && line.trim()) window.alert('Commands must start with / and be at most 95 characters.');
+    const panel=document.getElementById('remoteConsole');panel.hidden=false;document.getElementById('remoteConsoleToggle').textContent='Hide console';document.getElementById('remoteConsoleToggle').setAttribute('aria-expanded','true');document.exitPointerLock?.();document.getElementById('remoteCommand').focus();
     return;
   }
   if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:2'); return; }
@@ -619,6 +640,20 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         if (command_len >= sizeof(ws_ctrl.command_line)) { client->text("C|error|Command too long"); }
         else if (ws_ctrl.command_pending) { client->text("C|error|Command queue busy"); }
         else { memcpy(ws_ctrl.command_line, msg + 2, command_len + 1); ws_ctrl.command_pending = true; client->text("C|queued"); }
+      } else if (msg[0] == 'H' && msg[1] == ':') {
+        const char *prefix=msg+2; char response[192]="H|"; size_t used=2; unsigned matches=0;
+        while(*prefix=='/')++prefix;
+        const bool helpMode=strncmp(prefix,"help ",5)==0;
+        if(helpMode)prefix+=5;
+        for(unsigned i=0;i<worldCommandPathCount;++i){
+          const char *path=worldCommandPaths[i]; if(strcmp(path,"help")==0 && (*prefix||helpMode))continue;
+          size_t j=0; while(prefix[j]&&path[j]&&prefix[j]==path[j])++j;
+          if(prefix[j])continue;
+          if(matches++ && used+1<sizeof(response))response[used++]='|';
+          if(helpMode){const char *h="help ";while(*h&&used+1<sizeof(response))response[used++]=*h++;}
+          while(*path&&used+1<sizeof(response))response[used++]=*path++;
+        }
+        response[used]=0; client->text(response);
       } else if (msg[0] == 'K' && msg[1] == ':') {
         ws_ctrl.key_mask = (uint16_t)atoi(msg + 2);
       } else if (msg[0] == 'L' && msg[1] == ':') {
