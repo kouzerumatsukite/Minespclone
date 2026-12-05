@@ -17,8 +17,9 @@ static int         allocated_pool_capacity = 0;
 static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
 static int pool_free_count = 0;
 
-// Small fixed-size history detects rapid eviction/reload cycles without adding
-// per-slot timestamps or touching the hot voxel-read path.
+// Small fixed-size history detects rapid eviction/reload cycles without
+// touching the hot voxel-read path; separate per-slot cooldown metadata is
+// consulted only during emergency victim selection.
 struct PoolRecentEviction {
   int32_t gx, gz;
   int8_t sy;
@@ -32,7 +33,67 @@ static uint32_t pool_diag_evictions = 0;
 static uint32_t pool_diag_recent_reloads = 0;
 static uint32_t pool_diag_window_reloads = 0;
 static uint32_t pool_diag_window_loads = 0;
-static inline int poolFreeCount() { return pool_free_count; }
+
+// Per-slot short cooldown for chunks most recently loaded by physics. A compact
+// 16-bit 100 ms tick plus a validity bit costs about 308 B on ESP8266 and avoids
+// a tiny history ring being overwritten during a burst of streaming loads.
+static uint16_t pool_slot_physics_tick[MAX_POOL_SLOTS] = {};
+static uint32_t pool_slot_physics_valid[(MAX_POOL_SLOTS+31)/32] = {};
+static constexpr uint16_t POOL_PHYSICS_PROTECT_TICKS = 20U;
+
+static inline void worldPoolRecordPhysicsRequest(PoolSlot slot,
+                                                  const char *request_source) {
+  if (slot >= active_pool_slots || !request_source ||
+      strcmp(request_source, "physics") != 0) return;
+  pool_slot_physics_tick[slot] = (uint16_t)(millis() / 100UL);
+  pool_slot_physics_valid[slot >> 5] |= 1UL << (slot & 31);
+}
+
+static inline bool worldPoolSlotRecentlyRequestedByPhysics(PoolSlot slot,
+                                                            uint32_t now_ms) {
+  if (slot >= active_pool_slots ||
+      !(pool_slot_physics_valid[slot >> 5] & (1UL << (slot & 31)))) return false;
+  const uint16_t now_tick = (uint16_t)(now_ms / 100UL);
+  return (uint16_t)(now_tick - pool_slot_physics_tick[slot]) <=
+         POOL_PHYSICS_PROTECT_TICKS;
+}
+
+// Protect the chunks intersecting the player's collision body plus one-tick
+// movement leads. Horizontal motion is bounded by 0.78 blocks/tick; vertical
+// lead follows current velocity because falling speed is not terminal-clamped.
+static void worldPlayerProtectionBounds(int &min_x, int &max_x,
+                                        int &min_y, int &max_y,
+                                        int &min_z, int &max_z) {
+  const float horizontal = 0.26f + 0.78f;
+  min_x = (int)floorf(player.x - horizontal);
+  max_x = (int)floorf(player.x + horizontal);
+  min_z = (int)floorf(player.z - horizontal);
+  max_z = (int)floorf(player.z + horizontal);
+  const float vertical_lead = fabsf(player.vy) * 0.1f + 0.1f;
+  min_y = (int)floorf(player.y - vertical_lead);
+  max_y = (int)floorf(player.y + 1.65f + vertical_lead);
+  if (min_x < 0) min_x = 0;
+  if (min_z < 0) min_z = 0;
+  if (max_x >= active_world_w) max_x = active_world_w - 1;
+  if (max_z >= active_world_d) max_z = active_world_d - 1;
+  if (min_y < 0) min_y = 0;
+  if (max_y >= active_world_h) max_y = active_world_h - 1;
+}
+
+static bool worldSubChunkProtectsPlayer(int cx, int sy, int cz,
+                                        int min_x, int max_x,
+                                        int min_y, int max_y,
+                                        int min_z, int max_z) {
+  const int chunk_min_x = cx * CHUNK_W;
+  const int chunk_max_x = chunk_min_x + CHUNK_W - 1;
+  const int chunk_min_z = cz * CHUNK_W;
+  const int chunk_max_z = chunk_min_z + CHUNK_W - 1;
+  const int chunk_min_y = sy * CHUNK_W;
+  const int chunk_max_y = chunk_min_y + CHUNK_W - 1;
+  return chunk_max_x >= min_x && chunk_min_x <= max_x &&
+         chunk_max_z >= min_z && chunk_min_z <= max_z &&
+         chunk_max_y >= min_y && chunk_min_y <= max_y;
+}
 
 static void worldPoolDiagResetWindow() {
   pool_diag_window_reloads = pool_diag_window_loads = 0;
@@ -89,11 +150,14 @@ static inline PoolSlot poolTake() {
 }
 static inline void poolRelease(PoolSlot slot) {
   if(slot>=active_pool_slots) return;
+  pool_slot_physics_valid[slot >> 5] &= ~(1UL << (slot & 31));
   uint32_t bit=1U<<(slot&31); uint32_t &word=pool_free_words[slot>>5];
   if(!(word&bit)) { word|=bit; ++pool_free_count; }
 }
 static void poolResetFree() {
   memset(pool_free_words,0,sizeof(pool_free_words));
+  memset(pool_slot_physics_tick,0,sizeof(pool_slot_physics_tick));
+  memset(pool_slot_physics_valid,0,sizeof(pool_slot_physics_valid));
   for(int i=0;i<active_pool_slots;++i) pool_free_words[i>>5]|=1U<<(i&31);
   pool_free_count=active_pool_slots;
 }
@@ -438,6 +502,7 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
         col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
         chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
         const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
+        worldPoolRecordPhysicsRequest(slot, request_source);
         platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) source=%s recent_reload=%u in %lu us\n",
           (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,
           scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
@@ -474,6 +539,7 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
     col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
     const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
+    worldPoolRecordPhysicsRequest(slot, request_source);
     platformLog("[chunk] generated %ld,%d,%ld region %ld,%ld source=%s recent_reload=%u in %lu us\n",
       (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,recent_reload ? 1U : 0U,
       (unsigned long)(platformMicros()-loadStarted));
@@ -607,6 +673,12 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
 static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_sq, const char *reason, const char *request_source) {
   int best_dist = min_keep_dist_sq;
   int best_cx = -1, best_sy = -1, best_cz = -1;
+  int protect_min_x, protect_max_x, protect_min_y, protect_max_y;
+  int protect_min_z, protect_max_z;
+  worldPlayerProtectionBounds(protect_min_x, protect_max_x,
+                              protect_min_y, protect_max_y,
+                              protect_min_z, protect_max_z);
+  const uint32_t now_ms = millis();
 
   for (int cz = 0; cz < active_cols_xz; cz++) {
     for (int cx = 0; cx < active_cols_xz; cx++) {
@@ -614,6 +686,14 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
       if (col.nonempty_mask == 0) continue;
       for (int sy = 0; sy < active_sub_y; sy++) {
         if ((col.nonempty_mask >> sy) & 1U) {
+          // Never evict the active collision/movement envelope or a chunk
+          // physics asked for moments ago; these are the classic reload victims.
+          if (worldSubChunkProtectsPlayer(cx, sy, cz,
+                                          protect_min_x, protect_max_x,
+                                          protect_min_y, protect_max_y,
+                                          protect_min_z, protect_max_z)) continue;
+          const PoolSlot slot = col.slot_idx[sy];
+          if (worldPoolSlotRecentlyRequestedByPhysics(slot, now_ms)) continue;
           int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
           if (d2 > best_dist) {
             best_dist = d2;
@@ -643,10 +723,11 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
   return false;
 }
 
-// Greedy 3D Player-Centered Sub-Chunk Streamer with Emergency-Only Eviction:
-// 1. Never unloads chunks proactively—keeps every loaded sub-chunk in RAM for maximum view distance.
-// 2. Loads closest unloaded sub-chunks across the entire active world until pool or DRAM is nearly full.
-// 3. Triggers farthest-first eviction ONLY in an emergency (pool <= RESERVED_EDIT_SLOTS or low DRAM).
+// Greedy 3D player-centered streamer with protected emergency eviction:
+// 1. Loads closest unloaded sub-chunks while pool/DRAM headroom is available.
+// 2. Evicts farthest-first only in emergencies, excluding the active collision
+//    envelope and chunks recently requested by physics.
+// 3. If every possible victim is protected, streaming pauses rather than churn.
 static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream") {
   // Freeze suppresses both ordinary loads and this streamer's emergency evictions.
   // Explicit saves and ring-window lifecycle operations remain available.

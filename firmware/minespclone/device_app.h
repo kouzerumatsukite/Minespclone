@@ -152,7 +152,7 @@ static void appLoop() {
   static uint32_t fps_window_total_us = 0;
   static uint32_t fps_window_min_us = 0xFFFFFFFFUL;
   static uint32_t fps_window_max_us = 0;
-  static uint16_t fps_window_frames = 0;
+  static uint32_t fps_window_frames = 0;
 
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WS_CLEANUP);
   ws_server.cleanupClients();
@@ -326,11 +326,11 @@ static void appLoop() {
           ? smooth_frame_us * 0.75f + elapsed_us * 0.25f
           : (float)elapsed_us;
       if (!bench_active && !bench_hold) {
-        if (!fps_window_start_us) fps_window_start_us = last_frame_us;
+        if (fps_window_frames == 0) fps_window_start_us = last_frame_us;
         fps_window_total_us += elapsed_us;
         if (elapsed_us < fps_window_min_us) fps_window_min_us = elapsed_us;
         if (elapsed_us > fps_window_max_us) fps_window_max_us = elapsed_us;
-        if (fps_window_frames < 65535U) ++fps_window_frames;
+        if (fps_window_frames != 0xFFFFFFFFUL) ++fps_window_frames;
       } else {
         // Keep benchmark timing isolated from the normal one-second report.
         fps_window_start_us = frame_us;
@@ -347,6 +347,28 @@ static void appLoop() {
   }
   last_frame_us = frame_us;
   frame_clock_valid = true;
+
+  // Report once per second at the frame boundary, before starting the next
+  // render. FPS is interval-count / actual wall time, not an average of only
+  // the intervals that happened to be sampled after a long scheduling gap.
+  const uint32_t fps_wall_us = frame_us - fps_window_start_us;
+  if (!bench_active && !bench_hold && fps_window_frames &&
+      fps_wall_us >= 1000000UL) {
+    const float fps = (float)fps_window_frames * 1000000.0f / (float)fps_wall_us;
+    const float avg_ms = (float)fps_window_total_us / (1000.0f * fps_window_frames);
+    const float min_ms = fps_window_min_us == 0xFFFFFFFFUL ? 0.0f : fps_window_min_us / 1000.0f;
+    const float max_ms = fps_window_max_us / 1000.0f;
+    Serial.printf("[FPS] %.1f fps | frame %.2f ms avg | min %.2f | max %.2f\n",
+                  fps, avg_ms, min_ms, max_ms);
+    worldPoolDiagReport();
+    // Start both clocks after diagnostics so their serial cost is excluded.
+    fps_window_start_us = micros();
+    last_frame_us = fps_window_start_us;
+    fps_window_total_us = 0;
+    fps_window_min_us = 0xFFFFFFFFUL;
+    fps_window_max_us = 0;
+    fps_window_frames = 0;
+  }
   const float smooth_fps = smooth_frame_us > 0.0f ? 1000000.0f / smooth_frame_us : 0.0f;
 
   // Resize outside timed rendering. Release before streaming in other modes.
@@ -415,27 +437,6 @@ static void appLoop() {
     }
   }
 
-  // Report once per second in normal gameplay. Direct Serial output avoids
-  // MenuConsole/file-log allocation and keeps the measurement path lightweight.
-  if (!bench_active && !bench_hold && fps_window_frames &&
-      (uint32_t)(micros() - fps_window_start_us) >= 1000000UL) {
-    const float fps = fps_window_total_us
-        ? (float)fps_window_frames * 1000000.0f / (float)fps_window_total_us : 0.0f;
-    const float avg_ms = fps_window_frames
-        ? (float)fps_window_total_us / (1000.0f * fps_window_frames) : 0.0f;
-    const float min_ms = fps_window_min_us == 0xFFFFFFFFUL ? 0.0f : fps_window_min_us / 1000.0f;
-    const float max_ms = fps_window_max_us / 1000.0f;
-    Serial.printf("[FPS] %.1f fps | frame %.2f ms avg | min %.2f | max %.2f\n",
-                  fps, avg_ms, min_ms, max_ms);
-    worldPoolDiagReport();
-    fps_window_start_us = micros();
-    fps_window_total_us = 0;
-    fps_window_min_us = 0xFFFFFFFFUL;
-    fps_window_max_us = 0;
-    fps_window_frames = 0;
-    // Exclude the diagnostic print itself from the next frame interval.
-    last_frame_us = micros();
-  }
 }
 
 #if defined(ESP8266)
