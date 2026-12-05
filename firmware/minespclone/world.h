@@ -16,7 +16,70 @@ static int         allocated_pool_capacity = 0;
 
 static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
 static int pool_free_count = 0;
+
+// Small fixed-size history detects rapid eviction/reload cycles without adding
+// per-slot timestamps or touching the hot voxel-read path.
+struct PoolRecentEviction {
+  int32_t gx, gz;
+  int8_t sy;
+  uint8_t valid;
+  uint32_t when_ms;
+};
+static PoolRecentEviction pool_recent_evictions[8] = {};
+static uint8_t pool_recent_eviction_next = 0;
+static uint32_t pool_diag_loads = 0;
+static uint32_t pool_diag_evictions = 0;
+static uint32_t pool_diag_recent_reloads = 0;
+static uint32_t pool_diag_window_reloads = 0;
+static uint32_t pool_diag_window_loads = 0;
 static inline int poolFreeCount() { return pool_free_count; }
+
+static void worldPoolDiagResetWindow() {
+  pool_diag_window_reloads = pool_diag_window_loads = 0;
+}
+
+static void worldPoolDiagReset() {
+  memset(pool_recent_evictions, 0, sizeof(pool_recent_evictions));
+  pool_recent_eviction_next = 0;
+  pool_diag_loads = pool_diag_evictions = pool_diag_recent_reloads = 0;
+  worldPoolDiagResetWindow();
+}
+
+static bool worldPoolDiagRecordLoad(int32_t gx, int sy, int32_t gz) {
+  ++pool_diag_loads;
+  ++pool_diag_window_loads;
+  const uint32_t now = millis();
+  for (unsigned i = 0; i < sizeof(pool_recent_evictions)/sizeof(pool_recent_evictions[0]); ++i) {
+    PoolRecentEviction &entry = pool_recent_evictions[i];
+    if (entry.valid && entry.gx == gx && entry.gz == gz && entry.sy == sy &&
+        (uint32_t)(now - entry.when_ms) <= 30000UL) {
+      entry.valid = 0;
+      ++pool_diag_recent_reloads;
+      ++pool_diag_window_reloads;
+      return true;
+    }
+  }
+  return false;
+}
+
+static void worldPoolDiagRecordEviction(int32_t gx, int sy, int32_t gz) {
+  PoolRecentEviction &entry = pool_recent_evictions[pool_recent_eviction_next++ & 7U];
+  entry.gx = gx; entry.gz = gz; entry.sy = (int8_t)sy;
+  entry.when_ms = millis(); entry.valid = 1;
+  ++pool_diag_evictions;
+}
+
+static void worldPoolDiagReport() {
+  const uint32_t loads = pool_diag_window_loads;
+  const uint32_t reloads = pool_diag_window_reloads;
+  const unsigned thrash = loads ? (unsigned)((reloads * 100UL) / loads) : 0U;
+  const int used = active_pool_slots - poolFreeCount();
+  Serial.printf("[POOL] used=%d free=%d/%d loads=%lu evictions=%lu recent-reloads=%lu interval-thrash=%u%%\n",
+    used, poolFreeCount(), active_pool_slots,
+    (unsigned long)pool_diag_loads, (unsigned long)pool_diag_evictions,
+    (unsigned long)pool_diag_recent_reloads, thrash);
+  worldPoolDiagResetWindow();
+}
 static inline PoolSlot poolTake() {
   for (int i=0;i<(active_pool_slots+31)/32;++i) {
     uint32_t bits=pool_free_words[i];
@@ -273,7 +336,7 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
 // Generate or load exactly one 8x8x8 subchunk. State transitions are:
 // UNLOADED -> LOADING -> RESIDENT_EMPTY / RESIDENT_DATA.
 // Any failed attempt returns to UNLOADED so the scheduler can retry later.
-static bool loadSingleSubChunk(int cx, int sy, int cz) {
+static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_source = "stream") {
   ChunkColumn &col = getRingColumn(cx, cz);
   const SubChunkResidency prior = chunkSubChunkResidency(col, sy);
   if (prior == SUBCHUNK_RESIDENT_EMPTY || prior == SUBCHUNK_RESIDENT_DATA) return true;
@@ -305,17 +368,19 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
         memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
         col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
         chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
-        platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) in %lu us\n",
+        const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
+        platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) source=%s recent_reload=%u in %lu us\n",
           (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,
           scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
-          (unsigned long)(platformMicros()-loadStarted));
+          request_source, recent_reload ? 1U : 0U, (unsigned long)(platformMicros()-loadStarted));
         worldLogSlotEvent("loaded",gx,sy,gz,rx,rz,slot);
       } else {
         col.slot_idx[sy]=INVALID_SLOT;
         col.nonempty_mask &= (uint8_t)~(1U<<sy);
         chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
-        platformLog("[chunk] empty %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B)\n",
-          (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes);
+        worldPoolDiagRecordLoad(gx, sy, gz);
+        platformLog("[chunk] empty %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B) source=%s\n",
+          (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,request_source);
       }
       return true;
     }
@@ -339,22 +404,25 @@ static bool loadSingleSubChunk(int cx, int sy, int cz) {
     subchunk_pool[slot]=staged;
     col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
-    platformLog("[chunk] generated %ld,%d,%ld region %ld,%ld in %lu us\n",
-      (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned long)(platformMicros()-loadStarted));
+    const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
+    platformLog("[chunk] generated %ld,%d,%ld region %ld,%ld source=%s recent_reload=%u in %lu us\n",
+      (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,recent_reload ? 1U : 0U,
+      (unsigned long)(platformMicros()-loadStarted));
     worldLogSlotEvent("generated",gx,sy,gz,rx,rz,slot);
   } else {
     col.slot_idx[sy]=INVALID_SLOT;
     col.nonempty_mask &= (uint8_t)~(1U<<sy);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
-    platformLog("[chunk] generated-empty %ld,%d,%ld region %ld,%ld in %lu us\n",
-      (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned long)(platformMicros()-loadStarted));
+    worldPoolDiagRecordLoad(gx, sy, gz);
+    platformLog("[chunk] generated-empty %ld,%d,%ld region %ld,%ld source=%s in %lu us\n",
+      (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,(unsigned long)(platformMicros()-loadStarted));
   }
   return true;
 }
 
 // Find and evict the single farthest occupied sub-chunk from (pcx, psy, pcz)
 // Returns true if a sub-chunk strictly farther than `min_keep_dist_sq` was evicted.
-static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_sq) {
+static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_sq, const char *reason, const char *request_source) {
   int best_dist = min_keep_dist_sq;
   int best_cx = -1, best_sy = -1, best_cz = -1;
 
@@ -378,9 +446,17 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
 
   if (best_cx >= 0) {
     const int32_t gx=(stream_offset_x>>3)+best_cx,gz=(stream_offset_z>>3)+best_cz;
-    platformLog("[pool] eviction candidate chunk %ld,%d,%ld free=%d/%d heap=%lu B\n",
-      (long)gx,best_sy,(long)gz,poolFreeCount(),active_pool_slots,(unsigned long)platformFreeHeap());
-    return unloadSubChunk(best_cx, best_sy, best_cz);
+    const bool released = unloadSubChunk(best_cx, best_sy, best_cz);
+    if (released) {
+      worldPoolDiagRecordEviction(gx, best_sy, gz);
+      platformLog("[pool] evicted chunk %ld,%d,%ld reason=%s request=%s dist2=%d free=%d/%d heap=%lu B\n",
+        (long)gx,best_sy,(long)gz,reason,request_source,best_dist,
+        poolFreeCount(),active_pool_slots,(unsigned long)platformFreeHeap());
+    } else {
+      platformLog("[pool] eviction blocked chunk %ld,%d,%ld reason=%s request=%s dist2=%d\n",
+        (long)gx,best_sy,(long)gz,reason,request_source,best_dist);
+    }
+    return released;
   }
   return false;
 }
@@ -389,14 +465,14 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
 // 1. Never unloads chunks proactively—keeps every loaded sub-chunk in RAM for maximum view distance.
 // 2. Loads closest unloaded sub-chunks across the entire active world until pool or DRAM is nearly full.
 // 3. Triggers farthest-first eviction ONLY in an emergency (pool <= RESERVED_EDIT_SLOTS or low DRAM).
-static void update3DChunkStreaming(int max_loads_per_tick = 4) {
+static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream") {
   int pcx = ((int)floorf(player.x)) >> 3;
   int psy = ((int)floorf(player.y + 1.0f)) >> 3;
   int pcz = ((int)floorf(player.z)) >> 3;
 
   // Emergency DRAM pressure check: if free heap drops below safety floor, evict farthest occupied sub-chunk
   if (platformFreeHeap() < EMERGENCY_FREE_HEAP_BYTES) {
-    evictFarthestSubChunk(pcx, psy, pcz, -1);
+    evictFarthestSubChunk(pcx, psy, pcz, -1, "heap-low", request_source);
     return;
   }
 
@@ -428,16 +504,16 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4) {
     // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
     int free_count = poolFreeCount();
     if (free_count <= EMERGENCY_MIN_FREE_SLOTS) {
-      if (!evictFarthestSubChunk(pcx, psy, pcz, best_d2)) {
+      if (!evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source)) {
         break; // Pool is full and no loaded sub-chunk is farther than this candidate
       }
     }
 
     if ((step & 15)==0) platformYield();
-    if (!loadSingleSubChunk(best_cx, best_sy, best_cz)) {
+    if (!loadSingleSubChunk(best_cx, best_sy, best_cz, request_source)) {
       // Emergency fallback if pool ran out mid-generation
-      if (evictFarthestSubChunk(pcx, psy, pcz, best_d2)) {
-        loadSingleSubChunk(best_cx, best_sy, best_cz);
+      if (evictFarthestSubChunk(pcx, psy, pcz, best_d2, "load-fallback", request_source)) {
+        loadSingleSubChunk(best_cx, best_sy, best_cz, request_source);
       } else {
         break;
       }
@@ -548,6 +624,7 @@ static bool resetPoolAndGrid() {
   active_world_h    = cfg.world_h;
 
   poolResetFree();
+  worldPoolDiagReset();
   for (int cz = 0; cz < MAX_COLS_XZ; cz++) {
     for (int cx = 0; cx < MAX_COLS_XZ; cx++) {
       world_cols[cz][cx].nonempty_mask = 0;
@@ -588,7 +665,7 @@ static bool initNewWorld() {
   player.on_ground = true;
 
   // Synchronously populate initial 3D bubble around spawn (closest first)
-  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y);
+  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y, "new-world");
   if(!worldHasResidentSubChunks()) {
     platformLog("[World] New world initialization failed: no resident sub-chunks\n");
     return false;
@@ -645,7 +722,7 @@ static bool continueSavedWorld() {
   player.on_ground = true;
 
   // Synchronously stream initial 3D sub-chunk bubble around saved player position
-  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y);
+  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y, "continue");
   if(!worldHasResidentSubChunks()) {
     platformLog("[World] Continue failed: no resident sub-chunks loaded\n");
     return false;

@@ -87,7 +87,7 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
   }
 
   // Incrementally load all sub-chunks within full render distance (distSq <= 49), closest first
-  update3DChunkStreaming(4);
+  update3DChunkStreaming(4, "physics");
 
   int32_t eyeX = (int32_t)(player.x * FP_ONE);
   int32_t eyeY = (int32_t)((player.y + 1.62f) * FP_ONE);

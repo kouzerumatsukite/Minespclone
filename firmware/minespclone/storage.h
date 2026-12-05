@@ -24,25 +24,118 @@ static void refreshSavedWorldFlag() {
   saved_world_exists = platformExists(path);
 }
 
-static bool saveColumnIfDirty(int cx, int cz) {
+// Commit exactly one dirty vertical subchunk. The source bytes are snapshotted
+// before encoding, then the appended R55 record is read back and decoded. The
+// dirty bit is cleared only when both the persisted bytes and the current live
+// bytes still match that snapshot.
+static int saveOneDirtySubChunk(int cx, int cz) {
   ChunkColumn &col = getRingColumn(cx, cz);
-  if (!col.dirty) return true;
-  if (!fs_ready) return false;
-  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
-  char dir[16], path[64]; snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
-  if (!platformExists(dir)) platformMkdir(dir);
-  int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-  regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
-  for(int sy=0;sy<active_sub_y;++sy) if(col.dirty&(1U<<sy)) {
-    const uint8_t* raw=(col.nonempty_mask&(1U<<sy))?subchunk_pool[col.slot_idx[sy]].voxels:nullptr;
-    uint16_t storedBytes=0;
-    if(!regionstore::append(path,regionstore::key(gx,sy,gz),raw,&storedBytes)) {platformLog("Region save failed\n");return false;}
-    platformLog("[chunk] saved %ld,%d,%ld region %ld,%ld flash %u B raw 256 B\n",
-      (long)gx,sy,(long)gz,(long)regionstore::regionCoord(gx),(long)regionstore::regionCoord(gz),(unsigned)storedBytes);
-    col.dirty &= ~(1U<<sy);
-    platformYield();
+  if (!col.dirty) return 0;
+  if (!fs_ready || !subchunk_pool) {
+    platformLog("[save] deferred column %d,%d reason=storage-or-pool-offline\n",cx,cz);
+    return -1;
   }
-  return true;
+
+  int sy = -1;
+  for (int i=0; i<active_sub_y; ++i) {
+    if (col.dirty & (1U << i)) { sy=i; break; }
+  }
+  if (sy < 0) return 0;
+
+  const int32_t gx=(stream_offset_x>>3)+cx, gz=(stream_offset_z>>3)+cz;
+  const int32_t rx=regionstore::regionCoord(gx), rz=regionstore::regionCoord(gz);
+  const bool hadSlot=(col.nonempty_mask & (1U << sy)) != 0;
+  uint8_t snapshot[256];
+  if (hadSlot) memcpy(snapshot,subchunk_pool[col.slot_idx[sy]].voxels,sizeof(snapshot));
+  else memset(snapshot,0,sizeof(snapshot));
+
+  char dir[16], path[64];
+  snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  if (!platformExists(dir)) platformMkdir(dir);
+  if (!platformExists(dir)) {
+    platformLog("[save] failed chunk %ld,%d,%ld reason=mkdir\n",(long)gx,sy,(long)gz);
+    return -1;
+  }
+  regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
+
+  uint16_t storedBytes=0;
+  const uint32_t started=platformMicros();
+  const uint8_t *raw=hadSlot?snapshot:nullptr;
+  if (!regionstore::append(path,regionstore::key(gx,sy,gz),raw,&storedBytes)) {
+    platformLog("[save] failed chunk %ld,%d,%ld region %ld,%ld reason=append\n",
+      (long)gx,sy,(long)gz,(long)rx,(long)rz);
+    return -1;
+  }
+
+  uint8_t verified[256];
+  regionstore::ScanInfo verifyInfo={};
+  const int verifyStatus=regionstore::scanDetailed(path,regionstore::key(gx,sy,gz),verified,&verifyInfo);
+  if (verifyStatus != 1 || memcmp(snapshot,verified,sizeof(snapshot)) != 0) {
+    platformLog("[save] verify failed chunk %ld,%d,%ld region %ld,%ld status=%d\n",
+      (long)gx,sy,(long)gz,(long)rx,(long)rz,verifyStatus);
+    return -1;
+  }
+
+  // A mutation during a yielding storage operation must remain dirty. This
+  // comparison also protects against future asynchronous save implementations.
+  bool liveMatches=false;
+  if (col.nonempty_mask & (1U << sy)) {
+    liveMatches=memcmp(snapshot,subchunk_pool[col.slot_idx[sy]].voxels,sizeof(snapshot))==0;
+  } else {
+    static const uint8_t zero[256]={0};
+    liveMatches=memcmp(snapshot,zero,sizeof(snapshot))==0;
+  }
+  if (!liveMatches) {
+    platformLog("[save] committed older snapshot; retained dirty chunk %ld,%d,%ld\n",
+      (long)gx,sy,(long)gz);
+    return 1;
+  }
+
+  col.dirty &= (uint8_t)~(1U << sy);
+  const unsigned ratio=(unsigned)storedBytes*100U/256U;
+  platformLog("[chunk] saved %ld,%d,%ld region %ld,%ld flash %u B raw 256 B ratio %u%% verify=ok in %lu us\n",
+    (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)storedBytes,ratio,
+    (unsigned long)(platformMicros()-started));
+  platformYield();
+  return 1;
+}
+
+// Synchronous compatibility wrapper used by explicit save and eviction paths.
+// It commits one record at a time and stops immediately on an unverified write.
+static bool saveColumnIfDirty(int cx, int cz) {
+  ChunkColumn &col=getRingColumn(cx,cz);
+  while (col.dirty) {
+    const int result=saveOneDirtySubChunk(cx,cz);
+    if (result < 0) return false;
+    if (result == 0) break;
+  }
+  return col.dirty == 0;
+}
+
+// Allocation-free cooperative background save queue. A rotating column cursor
+// spreads writes across the active window; at most one subchunk record is
+// appended per service call. Forced save/eviction still uses the wrapper above.
+static uint16_t dirty_save_cursor=0;
+static uint32_t dirty_save_last_ms=0;
+#ifndef MINESPCLONE_DIRTY_SAVE_INTERVAL_MS
+#define MINESPCLONE_DIRTY_SAVE_INTERVAL_MS 1500UL
+#endif
+static bool serviceDirtySaveQueue(uint32_t nowMs) {
+  if (!fs_ready || !subchunk_pool || active_cols_xz<=0) return false;
+  if ((uint32_t)(nowMs-dirty_save_last_ms) < MINESPCLONE_DIRTY_SAVE_INTERVAL_MS) return false;
+  const unsigned columns=(unsigned)active_cols_xz*(unsigned)active_cols_xz;
+  for (unsigned n=0; n<columns; ++n) {
+    const unsigned index=(dirty_save_cursor+n)%columns;
+    const int cx=(int)(index%(unsigned)active_cols_xz);
+    const int cz=(int)(index/(unsigned)active_cols_xz);
+    if (!getRingColumn(cx,cz).dirty) continue;
+    dirty_save_cursor=(uint16_t)((index+1U)%columns);
+    dirty_save_last_ms=nowMs;
+    return saveOneDirtySubChunk(cx,cz)>0;
+  }
+  dirty_save_cursor=(uint16_t)((dirty_save_cursor+1U)%columns);
+  dirty_save_last_ms=nowMs;
+  return false;
 }
 
 static SaveMapLayout save_progress_layout = {};

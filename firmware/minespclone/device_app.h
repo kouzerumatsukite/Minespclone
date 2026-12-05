@@ -133,7 +133,7 @@ static void handleCameraCommand() {
   }
   player.x=x; player.y=y; player.z=z; player.yaw=yaw; player.pitch=pitch;
   camera_hold=true; clearCameraInput(); player.target={};
-  if(relocate) update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
+  if(relocate) update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y, "camera-restore");
   lcd_interlace_phase=0;
   ws_server.textAll(relocate ? "U|ok|Camera restored and window reloaded; frozen" : "U|ok|Camera restored and frozen");
 }
@@ -148,6 +148,11 @@ static void appLoop() {
 #endif
   static float smooth_frame_us = 0.0f;
   static bool frame_clock_valid = false;
+  static uint32_t fps_window_start_us = 0;
+  static uint32_t fps_window_total_us = 0;
+  static uint32_t fps_window_min_us = 0xFFFFFFFFUL;
+  static uint32_t fps_window_max_us = 0;
+  static uint16_t fps_window_frames = 0;
 
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WS_CLEANUP);
   ws_server.cleanupClients();
@@ -177,6 +182,9 @@ static void appLoop() {
       lcd_interlace_phase = 0;
       frame_clock_valid = false;
       smooth_frame_us = 0.0f;
+      fps_window_start_us = fps_window_total_us = 0;
+      fps_window_min_us = 0xFFFFFFFFUL; fps_window_max_us = 0; fps_window_frames = 0;
+      worldPoolDiagResetWindow();
       menu_dirty = true;
       menu_sync_req = true;
     }
@@ -188,6 +196,9 @@ static void appLoop() {
       plane_width=wanted_width;
       menu_dirty=true; menu_sync_req=true;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
+      fps_window_start_us = fps_window_total_us = 0;
+      fps_window_min_us = 0xFFFFFFFFUL; fps_window_max_us = 0; fps_window_frames = 0;
+      worldPoolDiagResetWindow();
     }
   }
   if (requested_stats_toggle) {
@@ -257,6 +268,9 @@ static void appLoop() {
 #endif
     frame_clock_valid = false;
     smooth_frame_us = 0.0f;
+    fps_window_start_us = fps_window_total_us = 0;
+    fps_window_min_us = 0xFFFFFFFFUL; fps_window_max_us = 0; fps_window_frames = 0;
+    worldPoolDiagResetWindow();
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_MENU_STATUS);
 #if defined(ESP8266)
     MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
@@ -286,6 +300,9 @@ static void appLoop() {
 #endif
     }
     renderMenuScreen();
+    // Keep pending world edits durable while paused in menus as well as during
+    // gameplay. The service remains rate-limited to one verified record.
+    if (!bench_active && !bench_hold) serviceDirtySaveQueue(millis());
     if (menuRenderPending) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DONE);
 #if defined(ESP8266)
@@ -308,7 +325,25 @@ static void appLoop() {
       smooth_frame_us = smooth_frame_us > 0.0f
           ? smooth_frame_us * 0.75f + elapsed_us * 0.25f
           : (float)elapsed_us;
+      if (!bench_active && !bench_hold) {
+        if (!fps_window_start_us) fps_window_start_us = last_frame_us;
+        fps_window_total_us += elapsed_us;
+        if (elapsed_us < fps_window_min_us) fps_window_min_us = elapsed_us;
+        if (elapsed_us > fps_window_max_us) fps_window_max_us = elapsed_us;
+        if (fps_window_frames < 65535U) ++fps_window_frames;
+      } else {
+        // Keep benchmark timing isolated from the normal one-second report.
+        fps_window_start_us = frame_us;
+        fps_window_total_us = 0;
+        fps_window_min_us = 0xFFFFFFFFUL;
+        fps_window_max_us = 0;
+        fps_window_frames = 0;
+        worldPoolDiagResetWindow();
+      }
     }
+  } else {
+    fps_window_start_us = frame_us;
+    worldPoolDiagResetWindow();
   }
   last_frame_us = frame_us;
   frame_clock_valid = true;
@@ -325,7 +360,7 @@ static void appLoop() {
   else releasePlaneLanes();
   bench_render_failed=false;
   const uint32_t render_begin=micros();
-  MinespcloneDiag::setStage(MinespcloneDiag::STAGE_GAME_RENDER);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_GAME_RENDER);
 #if defined(ESP8266)
   MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
@@ -338,6 +373,9 @@ static void appLoop() {
 #endif
   const uint32_t render_elapsed=micros()-render_begin;
   broadcastTelemetry(smooth_fps);
+  // Background persistence is deliberately rate-limited and excluded from
+  // benchmark runs. Explicit save and eviction retain their forced flush path.
+  if (!bench_active && !bench_hold) serviceDirtySaveQueue(millis());
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_YIELD);
   platformYield();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_RESUMED);
@@ -375,6 +413,28 @@ static void appLoop() {
         ws_server.textAll(b);
       }
     }
+  }
+
+  // Report once per second in normal gameplay. Direct Serial output avoids
+  // MenuConsole/file-log allocation and keeps the measurement path lightweight.
+  if (!bench_active && !bench_hold && fps_window_frames &&
+      (uint32_t)(micros() - fps_window_start_us) >= 1000000UL) {
+    const float fps = fps_window_total_us
+        ? (float)fps_window_frames * 1000000.0f / (float)fps_window_total_us : 0.0f;
+    const float avg_ms = fps_window_frames
+        ? (float)fps_window_total_us / (1000.0f * fps_window_frames) : 0.0f;
+    const float min_ms = fps_window_min_us == 0xFFFFFFFFUL ? 0.0f : fps_window_min_us / 1000.0f;
+    const float max_ms = fps_window_max_us / 1000.0f;
+    Serial.printf("[FPS] %.1f fps | frame %.2f ms avg | min %.2f | max %.2f\n",
+                  fps, avg_ms, min_ms, max_ms);
+    worldPoolDiagReport();
+    fps_window_start_us = micros();
+    fps_window_total_us = 0;
+    fps_window_min_us = 0xFFFFFFFFUL;
+    fps_window_max_us = 0;
+    fps_window_frames = 0;
+    // Exclude the diagnostic print itself from the next frame interval.
+    last_frame_us = micros();
   }
 }
 
