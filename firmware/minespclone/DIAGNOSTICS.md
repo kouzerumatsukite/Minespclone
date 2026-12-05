@@ -259,3 +259,18 @@ that diagnostic opt-in.
 V62r also restores both ESP8266 `EMERGENCY_FREE_HEAP_BYTES` and
 `POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES` to 8,192 bytes. ESP32 and generic
 platform thresholds are unchanged.
+
+## V63d — spawn safety preload and residency-aware collision
+
+World startup now resolves a 3×3 horizontal spawn area before entering gameplay.
+Look for `[WORLD] Spawn preload begin`, `[WORLD] Spawn preload READY`, or
+`[WORLD] Spawn preload FAILED`. A failed preload includes the global chunk
+coordinates, residency state, and available pool slots; the menu remains active
+so Start/Create can be retried. The normal player-centered streamer fills the
+wider view after gameplay starts.
+
+Voxel reads are collision-safe by residency: only `RESIDENT_DATA` exposes voxel
+contents. `UNLOADED`, `LOADING`, and `RESIDENT_EMPTY` return air, so unknown
+terrain cannot behave as an invisible wall. This also means an unloaded floor
+cannot support the player; the spawn preload is the startup safety measure, and
+runtime streaming remains responsible for keeping the nearby working set ready.

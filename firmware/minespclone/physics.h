@@ -16,6 +16,9 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
   float dx = (cos_y * move_fwd - sin_y * move_strafe) * speed * dt;
   float dz = (sin_y * move_fwd + cos_y * move_strafe) * speed * dt;
 
+  // worldGetVoxel() returns AIR for UNLOADED/LOADING subchunks, so unknown
+  // terrain is intentionally pass-through until its contents become resident.
+  // Spawn preloading and the player-centered streamer reduce the exposed gap.
   auto collides = [](float px, float py, float pz) -> bool {
     const float r = 0.26f;
     for (int y = (int)floorf(py + 0.01f); y <= (int)floorf(py + 1.65f); y++) {

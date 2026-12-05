@@ -1648,7 +1648,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 5 && select_pressed) {
       generatorVersion=CURRENT_GENERATOR;
       if(!initNewWorld()) {
-        platformLog("Cannot create world: sub-chunk pool or initial streaming failed\n");
+        platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
         menu_dirty = true; menu_sync_req = true;
       } else {
         saveConfig();

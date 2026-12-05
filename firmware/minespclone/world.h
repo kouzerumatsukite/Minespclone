@@ -180,6 +180,10 @@ static uint8_t worldGetVoxel(int x, int y, int z) {
   int sy = y >> 3;
   int cz = z >> 3;
   const ChunkColumn &col = getRingColumn(cx, cz);
+  // Unknown and in-progress data is deliberately non-solid. Even if a stale
+  // allocation bit survives an interrupted transition, voxel queries used by
+  // physics must not expose it until residency is fully committed as DATA.
+  if (chunkSubChunkResidency(col, sy) != SUBCHUNK_RESIDENT_DATA) return BLOCK_AIR;
   if (((col.nonempty_mask >> sy) & 1U) == 0) return BLOCK_AIR;
   return subchunkGetVoxel(&subchunk_pool[col.slot_idx[sy]], x & 7, y & 7, z & 7);
 }
@@ -420,6 +424,119 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
   return true;
 }
 
+// Resolve a compact safety bubble before gameplay is allowed to start.
+// The 3x3 horizontal area includes every terrain-surface subchunk sampled at
+// every voxel column, the player's body band, and one subchunk below the body
+// for nearby ledges/caves. Empty slabs are resolved without consuming a pool
+// slot; occupied slabs must fit while preserving the edit reserve.
+static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") {
+  const int center_cx = ((int)floorf(player.x)) >> 3;
+  const int center_cz = ((int)floorf(player.z)) >> 3;
+  int body_lo = ((int)floorf(player.y)) >> 3;
+  int body_hi = ((int)floorf(player.y + 1.65f)) >> 3;
+  if (body_lo < 0) body_lo = 0;
+  if (body_lo >= active_sub_y) body_lo = active_sub_y - 1;
+  if (body_hi < 0) body_hi = 0;
+  if (body_hi >= active_sub_y) body_hi = active_sub_y - 1;
+  if (body_hi < body_lo) body_hi = body_lo;
+
+  unsigned required_total = 0;
+  unsigned loaded_data = 0;
+  unsigned loaded_empty = 0;
+  platformLog("[WORLD] Spawn preload begin center=%d,%d area=3x3 body_sy=%d..%d\n",
+              center_cx, center_cz, body_lo, body_hi);
+
+  // Resolve the player's own column first, then the surrounding ring.
+  for (int radius = 0; radius <= 1; ++radius) {
+    for (int dz = -radius; dz <= radius; ++dz) {
+      for (int dx = -radius; dx <= radius; ++dx) {
+        if ((dx < 0 ? -dx : dx) != radius && (dz < 0 ? -dz : dz) != radius) continue;
+        const int cx = center_cx + dx;
+        const int cz = center_cz + dz;
+        if ((unsigned)cx >= (unsigned)active_cols_xz ||
+            (unsigned)cz >= (unsigned)active_cols_xz) {
+          platformLog("[WORLD] Spawn preload blocked: safety area exceeds active ring at %d,%d\n", cx, cz);
+          return false;
+        }
+
+        uint8_t required_mask = 0;
+        // Terrain may cross an 8-block vertical boundary inside one horizontal
+        // chunk. Inspect all 64 columns so every possible ground surface slab is
+        // resident before the player can walk into this column.
+        bool has_water = false;
+        const int base_wx = stream_offset_x + cx * CHUNK_W;
+        const int base_wz = stream_offset_z + cz * CHUNK_W;
+        for (int lz = 0; lz < CHUNK_W; ++lz) {
+          for (int lx = 0; lx < CHUNK_W; ++lx) {
+            int h = terrainHeight(base_wx + lx, base_wz + lz);
+            if (h < 0) h = 0;
+            if (h >= active_world_h) h = active_world_h - 1;
+            required_mask |= (uint8_t)(1U << (h >> 3));
+            if (cfg.world_preset != 3 && h < cfg.water_level) has_water = true;
+          }
+        }
+        if (has_water) {
+          int water_y = cfg.water_level;
+          if (water_y < 0) water_y = 0;
+          if (water_y >= active_world_h) water_y = active_world_h - 1;
+          required_mask |= (uint8_t)(1U << (water_y >> 3));
+        }
+
+        // New-world spawn placement scans upward for a tree or other generated
+        // feature in the exact spawn column. Keep up to six blocks above its
+        // terrain surface resident so that scan never mistakes unknown data for air.
+        if (dx == 0 && dz == 0) {
+          int spawn_h = terrainHeight(stream_offset_x + (int)floorf(player.x),
+                                      stream_offset_z + (int)floorf(player.z));
+          if (spawn_h < 0) spawn_h = 0;
+          if (spawn_h >= active_world_h) spawn_h = active_world_h - 1;
+          int feature_hi = spawn_h + 6;
+          if (feature_hi >= active_world_h) feature_hi = active_world_h - 1;
+          for (int sy = spawn_h >> 3; sy <= (feature_hi >> 3); ++sy)
+            required_mask |= (uint8_t)(1U << sy);
+        }
+
+        // Collision samples the player's full height. Include the subchunk just
+        // below the feet band so a nearby cave floor/step can resolve as well.
+        const int support_lo = body_lo > 0 ? body_lo - 1 : 0;
+        for (int sy = support_lo; sy <= body_hi; ++sy)
+          required_mask |= (uint8_t)(1U << sy);
+
+        for (int sy = 0; sy < active_sub_y; ++sy) {
+          if (!(required_mask & (1U << sy))) continue;
+          ++required_total;
+          const SubChunkResidency before = worldSubChunkResidency(cx, sy, cz);
+          if (!chunkSubChunkIsResident(getRingColumn(cx, cz), sy)) {
+            if (!loadSingleSubChunk(cx, sy, cz, request_source)) {
+              const int32_t gx = (stream_offset_x >> 3) + cx;
+              const int32_t gz = (stream_offset_z >> 3) + cz;
+              platformLog("[WORLD] Spawn preload FAILED chunk=%ld,%d,%ld state=%u free=%d/%d; gameplay blocked\n",
+                (long)gx, sy, (long)gz, (unsigned)worldSubChunkResidency(cx, sy, cz),
+                poolFreeCount(), active_pool_slots);
+              return false;
+            }
+          }
+          const SubChunkResidency after = worldSubChunkResidency(cx, sy, cz);
+          if (!chunkSubChunkIsResident(getRingColumn(cx, cz), sy)) {
+            const int32_t gx = (stream_offset_x >> 3) + cx;
+            const int32_t gz = (stream_offset_z >> 3) + cz;
+            platformLog("[WORLD] Spawn preload unresolved chunk=%ld,%d,%ld before=%u after=%u; gameplay blocked\n",
+              (long)gx, sy, (long)gz, (unsigned)before, (unsigned)after);
+            return false;
+          }
+          if (after == SUBCHUNK_RESIDENT_DATA) ++loaded_data;
+          else ++loaded_empty;
+          if ((required_total & 3U) == 0U) platformYield();
+        }
+      }
+    }
+  }
+
+  platformLog("[WORLD] Spawn preload READY area=3x3 resolved=%u data=%u empty=%u pool_free=%d/%d\n",
+    required_total, loaded_data, loaded_empty, poolFreeCount(), active_pool_slots);
+  return true;
+}
+
 // Find and evict the single farthest occupied sub-chunk from (pcx, psy, pcz)
 // Returns true if a sub-chunk strictly farther than `min_keep_dist_sq` was evicted.
 static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_sq, const char *reason, const char *request_source) {
@@ -638,13 +755,6 @@ static bool resetPoolAndGrid() {
   return true;
 }
 
-static bool worldHasResidentSubChunks() {
-  for(int cz=0;cz<active_cols_xz;++cz)
-    for(int cx=0;cx<active_cols_xz;++cx)
-      if(getRingColumn(cx,cz).nonempty_mask) return true;
-  return false;
-}
-
 static bool initNewWorld() {
   if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
   // Pool allocation is the only fallible prerequisite that must happen before
@@ -664,10 +774,9 @@ static bool initNewWorld() {
   player.vy = 0.0f;
   player.on_ground = true;
 
-  // Synchronously populate initial 3D bubble around spawn (closest first)
-  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y, "new-world");
-  if(!worldHasResidentSubChunks()) {
-    platformLog("[World] New world initialization failed: no resident sub-chunks\n");
+  // Resolve the spawn safety area before any gameplay or physics can run.
+  if (!worldPreloadSpawnArea("new-world")) {
+    platformLog("[World] New world initialization blocked: spawn preload incomplete; retry from menu\n");
     return false;
   }
 
@@ -681,6 +790,11 @@ static bool initNewWorld() {
     }
   }
   if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
+  // The ground scan may adjust spawn height; verify the final body band too.
+  if (!worldPreloadSpawnArea("new-world-final")) {
+    platformLog("[World] New world initialization blocked: final spawn preload incomplete; retry from menu\n");
+    return false;
+  }
   if(!saveFullWorldStateToFlash()) platformLog("[World] Initial save failed; world remains active in RAM\n");
   return true;
 }
@@ -721,10 +835,10 @@ static bool continueSavedWorld() {
   player.vy    = 0.0f;
   player.on_ground = true;
 
-  // Synchronously stream initial 3D sub-chunk bubble around saved player position
-  update3DChunkStreaming(active_cols_xz * active_cols_xz * active_sub_y, "continue");
-  if(!worldHasResidentSubChunks()) {
-    platformLog("[World] Continue failed: no resident sub-chunks loaded\n");
+  // Restore only the bounded spawn safety area synchronously. The normal
+  // player-centered streamer fills the wider view after gameplay begins.
+  if (!worldPreloadSpawnArea("continue")) {
+    platformLog("[World] Continue blocked: spawn preload incomplete; retry Start from menu\n");
     return false;
   }
   return true;
