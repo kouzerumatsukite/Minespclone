@@ -28,6 +28,13 @@ static AppState app_state = STATE_SPLASH;
 static int8_t   menu_cursor = 0;
 static bool     menu_dirty = true;
 static volatile bool menu_sync_req = false;
+// Shared Wi-Fi candidate state is declared before server.h because the
+// asynchronous status poller commits credentials after a successful join.
+static uint8_t wifi_ui_page = 0;
+static char wifi_candidate_ssid[32] = {};
+static char wifi_password_input[32] = {};
+static bool wifi_candidate_pending = false;
+static uint8_t wifi_manager_connect_state = 0;
 
 static void saveConfig();
 static bool startWorldFromMenu();

@@ -406,6 +406,17 @@ static void pollWifiStatusAsync() {
       snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%u.%u.%u.%u",
                sta_ip[0], sta_ip[1], sta_ip[2], sta_ip[3]);
       platformLog("[WIFI] Connected | STA: %s\n", ws_ctrl.sta_ip_str);
+      if (wifi_candidate_pending) {
+        snprintf(cfg.sta_ssid, sizeof(cfg.sta_ssid), "%s", wifi_candidate_ssid);
+        snprintf(cfg.sta_pass, sizeof(cfg.sta_pass), "%s", wifi_password_input);
+        if (cfg.wifi_mode == 1) cfg.wifi_mode = 0; // STA requires AP+STA, retain local AP access.
+        saveConfig();
+        wifi_password_input[0] = '\0';
+        wifi_candidate_pending = false;
+        wifi_manager_connect_state = 2;
+        wifi_ui_page = 3;
+        platformLog("[WIFI] Credentials saved after successful connection\n");
+      }
       menu_dirty = true;
       menu_sync_req = true;
     }
@@ -427,6 +438,14 @@ static void pollWifiStatusAsync() {
       snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
                ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
       platformLog("[WIFI] AP fallback | %s\n", ws_ctrl.ap_ip_str);
+    }
+    if (wifi_candidate_pending) {
+      wifi_password_input[0] = '\0';
+      wifi_candidate_pending = false;
+      wifi_manager_connect_state = 3;
+      wifi_ui_page = 3;
+      platformLog("[WIFI] New credentials rejected; keeping previous saved settings\n");
+      applyWifiConfig();
     }
     menu_dirty = true;
     menu_sync_req = true;

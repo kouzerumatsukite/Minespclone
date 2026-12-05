@@ -153,6 +153,7 @@ static void appLoop() {
   ws_server.cleanupClients();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WIFI_POLL);
   pollWifiStatusAsync();
+  wifiManagerPollScan();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_ADMIN_SERVICE);
 #if defined(ESP8266)
   MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);

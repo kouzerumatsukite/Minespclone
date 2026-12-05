@@ -161,6 +161,22 @@ static unsigned menu_last_ws_clients = 0xFFFFFFFFU;
 static int menu_live_console_top = 60;
 static unsigned menu_live_console_rows = 6;
 
+// TFT-first Wi-Fi manager. Scan results and editor state are fixed-size so
+// opening the manager does not create a persistent heap allocation.
+static uint8_t wifi_scan_state = 0; // 0=idle, 1=scanning, 2=complete, 3=failed
+static uint32_t wifi_scan_started_ms = 0;
+static uint8_t wifi_scan_count = 0;
+static int8_t wifi_scan_cursor = 0;
+static char wifi_scan_ssids[12][32] = {};
+static int8_t wifi_scan_rssi[12] = {};
+static bool wifi_scan_locked[12] = {};
+static uint8_t wifi_keyboard_row = 0;
+static uint8_t wifi_keyboard_col = 0;
+static bool wifi_keyboard_upper = false;
+static bool wifi_keyboard_numbers = false;
+static bool wifi_keyboard_symbols = false;
+static bool wifi_password_visible = false;
+
 // Keep network state out of the rolling log. Only mark the menu dirty when a
 // pinned field changes; heap is quantized to KB to avoid noisy redraws.
 static bool menuStatusSync() {
@@ -536,7 +552,7 @@ static int menuItemCountForState() {
   if (app_state == STATE_MENU_NEW_WORLD) return 7;
   if (app_state == STATE_MENU_ENGINE) return 3;
   if (app_state == STATE_MENU_RENDER) return 8;
-  if (app_state == STATE_MENU_WIFI) return 3;
+  if (app_state == STATE_MENU_WIFI) return 4;
   if (app_state == STATE_MENU_LOG_SETTINGS) return 5;
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
   if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) return 2;
@@ -604,8 +620,9 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     const char* mode = cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only");
     snprintf(values[0], sizeof(values[0]), "%s", mode);
     menuSetItem(items[0], "Wi-Fi Mode", values[0], "Choose AP/station", "operating mode.", "AP provides local", "control access.");
-    menuSetItem(items[1], "Reconnect Wi-Fi", nullptr, "Retry station", "connection now.", "STA/AP status stays", "visible below.");
-    menuSetItem(items[2], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    menuSetItem(items[1], "Scan Wi-Fi", nullptr, "Find nearby wireless", "networks and select one.", "Enter its password", "with the TFT keyboard.");
+    menuSetItem(items[2], "Reconnect Wi-Fi", nullptr, "Retry saved station", "connection now.", "STA/AP status stays", "visible below.");
+    menuSetItem(items[3], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_LOG_SETTINGS) {
     snprintf(values[1], sizeof(values[1]), "%s", menu_log_record_enabled ? "ON" : "OFF");
     menuSetItem(items[0], "Show Session Log", nullptr, "Open the live rolling", "console history.", "Arrow keys scroll;", "Select returns here.");
@@ -809,7 +826,7 @@ static void menuLogSelectionHint() {
                 (unsigned)regionstore::configuredCache(), (unsigned)regionstore::cacheBytes());
   } else if (app_state == STATE_MENU_WIFI && menu_cursor == 0) {
     platformLog("[WIFI] Mode: %s\n", cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP only" : "STA only"));
-  } else if (app_state == STATE_MENU_WIFI && menu_cursor == 1) {
+  } else if (app_state == STATE_MENU_WIFI && menu_cursor == 2) {
     platformLog("[WIFI] STA: %s\n", ws_ctrl.sta_ip_str);
   }
 }
@@ -842,7 +859,318 @@ static void menuRenderDiagFinish(uint32_t startedUs, const char* kind) {
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DONE);
 }
 
+static void wifiManagerStartScan() {
+  // Scanning requires a station-capable mode. Keep the control AP available
+  // while scanning, even when the saved mode is AP-only or has no STA SSID.
+  WiFi.mode(WIFI_AP_STA);
+  WiFi.softAP(AP_SSID, AP_PASS);
+  WiFi.scanDelete();
+  wifi_scan_count = 0;
+  wifi_scan_cursor = 0;
+  wifi_scan_state = 1;
+  wifi_scan_started_ms = millis();
+  wifi_ui_page = 1;
+  menu_dirty = true;
+  menu_sync_req = true;
+  const int8_t started = (int8_t)WiFi.scanNetworks(true, true);
+  if (started == -2) {
+    wifi_scan_state = 3;
+    menu_dirty = true;
+  }
+}
+
+static void wifiManagerPollScan() {
+  if (app_state != STATE_MENU_WIFI || wifi_ui_page != 1 || wifi_scan_state != 1) return;
+  const int16_t result = (int16_t)WiFi.scanComplete();
+  if (result >= 0) {
+    wifi_scan_count = 0;
+    const unsigned limit = result > 12 ? 12U : (unsigned)result;
+    for (unsigned i = 0; i < limit; ++i) {
+      String name = WiFi.SSID(i);
+      if (!name.length()) continue;
+      const unsigned slot = wifi_scan_count++;
+      snprintf(wifi_scan_ssids[slot], sizeof(wifi_scan_ssids[slot]), "%s", name.c_str());
+      wifi_scan_rssi[slot] = (int8_t)WiFi.RSSI(i);
+#if defined(ESP8266)
+      wifi_scan_locked[slot] = WiFi.encryptionType(i) != ENC_TYPE_NONE;
+#else
+      wifi_scan_locked[slot] = WiFi.encryptionType(i) != WIFI_AUTH_OPEN;
+#endif
+    }
+    WiFi.scanDelete();
+    wifi_scan_state = 2;
+    wifi_scan_cursor = 0;
+    menu_dirty = true;
+    menu_sync_req = true;
+  } else if (result == -2 || (uint32_t)(millis() - wifi_scan_started_ms) > 15000U) {
+    WiFi.scanDelete();
+    wifi_scan_state = 3;
+    wifi_scan_count = 0;
+    menu_dirty = true;
+    menu_sync_req = true;
+  }
+}
+
+static void wifiManagerBeginPassword(unsigned index) {
+  if (index >= wifi_scan_count) return;
+  snprintf(wifi_candidate_ssid, sizeof(wifi_candidate_ssid), "%s", wifi_scan_ssids[index]);
+  wifi_password_input[0] = '\0';
+  wifi_keyboard_row = 0;
+  wifi_keyboard_col = 0;
+  wifi_keyboard_upper = false;
+  wifi_keyboard_numbers = false;
+  wifi_keyboard_symbols = false;
+  wifi_password_visible = false;
+  wifi_manager_connect_state = 0;
+  wifi_ui_page = 2;
+  menu_dirty = true;
+  menu_sync_req = true;
+}
+
+static void wifiManagerConnectCandidate() {
+  if (!wifi_candidate_ssid[0]) return;
+  WiFi.scanDelete();
+  WiFi.disconnect(false);
+  WiFi.persistent(false);
+#if defined(ESP8266)
+  WiFi.setSleepMode(WIFI_NONE_SLEEP);
+#else
+  WiFi.setSleep(false);
+#endif
+  // Keep the local control AP alive in AP+STA mode. STA-only mode remains STA.
+  if (cfg.wifi_mode == 2) {
+    WiFi.mode(WIFI_STA);
+  } else {
+    WiFi.mode(WIFI_AP_STA);
+    WiFi.softAP(AP_SSID, AP_PASS);
+  }
+  ws_ctrl.sta_connected = false;
+  ws_ctrl.sta_connecting = true;
+  ws_ctrl.sta_start_ms = millis();
+  snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Connecting...");
+  wifi_candidate_pending = true;
+  wifi_manager_connect_state = 1;
+  wifi_ui_page = 3;
+  WiFi.begin(wifi_candidate_ssid, wifi_password_input);
+  platformLog("[WIFI] Connecting to selected network: %.31s\n", wifi_candidate_ssid);
+  menu_dirty = true;
+  menu_sync_req = true;
+}
+
+static void wifiManagerKeyboardAction() {
+  if (wifi_keyboard_row == 3) {
+    switch (wifi_keyboard_col / 2U) {
+      case 0: if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) wifi_keyboard_upper = !wifi_keyboard_upper; break;
+      case 1:
+        if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) wifi_keyboard_numbers = true;
+        else if (wifi_keyboard_numbers) { wifi_keyboard_numbers = false; wifi_keyboard_symbols = true; }
+        else wifi_keyboard_symbols = false;
+        wifi_keyboard_row = 0; wifi_keyboard_col = 0;
+        break;
+      case 2:
+        if (strlen(wifi_password_input) < sizeof(wifi_password_input) - 1) {
+          const size_t n = strlen(wifi_password_input); wifi_password_input[n] = ' '; wifi_password_input[n + 1] = '\0';
+        }
+        break;
+      case 3: wifi_password_visible = !wifi_password_visible; break;
+      case 4: wifiManagerConnectCandidate(); return;
+    }
+  } else {
+    static const char* alphaRows[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    static const char* numberRows[3] = {"1234567890", "@#$%&-+()", "_=!?.,;"};
+    static const char* symbolRows[3] = {"~!@#$%^&*", "()-_=+[]{}", ";:'\",./"};
+    if (wifi_keyboard_row == 2 && wifi_keyboard_col == 8) {
+      const size_t n = strlen(wifi_password_input);
+      if (n) wifi_password_input[n - 1] = '\0';
+    } else if (wifi_keyboard_row == 2 && wifi_keyboard_col == 9) {
+      wifi_password_input[0] = '\0';
+      wifi_ui_page = 1;
+    } else {
+      const char* rowText = wifi_keyboard_symbols ? symbolRows[wifi_keyboard_row] :
+                            wifi_keyboard_numbers ? numberRows[wifi_keyboard_row] : alphaRows[wifi_keyboard_row];
+      const unsigned rowLength = (unsigned)strlen(rowText);
+      if (wifi_keyboard_col < rowLength && strlen(wifi_password_input) < sizeof(wifi_password_input) - 1) {
+        char ch = rowText[wifi_keyboard_col];
+        if (!wifi_keyboard_numbers && !wifi_keyboard_symbols && wifi_keyboard_upper && ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');
+        const size_t n = strlen(wifi_password_input);
+        wifi_password_input[n] = ch;
+        wifi_password_input[n + 1] = '\0';
+        if (!wifi_keyboard_numbers) wifi_keyboard_upper = false;
+      }
+    }
+  }
+  menu_dirty = true;
+  menu_sync_req = true;
+}
+
+static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed) {
+  if (wifi_ui_page == 1 && wifi_scan_state == 1) {
+    if (select_pressed) {
+      WiFi.scanDelete();
+      wifi_scan_state = 0;
+      wifi_ui_page = 0;
+      menu_cursor = 1;
+      applyWifiConfig();
+      menu_dirty = true;
+    }
+    menu_sync_req = true;
+    return;
+  }
+  if (wifi_ui_page == 1) {
+    const int total = (int)wifi_scan_count + 2;
+    if (nav_dir) {
+      wifi_scan_cursor = (int8_t)((wifi_scan_cursor + nav_dir + total) % total);
+      menu_dirty = true;
+    }
+    if (select_pressed) {
+      if ((unsigned)wifi_scan_cursor < wifi_scan_count) wifiManagerBeginPassword((unsigned)wifi_scan_cursor);
+      else if ((unsigned)wifi_scan_cursor == wifi_scan_count) wifiManagerStartScan();
+      else { WiFi.scanDelete(); wifi_ui_page = 0; menu_cursor = 1; applyWifiConfig(); menu_dirty = true; }
+    }
+    menu_sync_req = true;
+    return;
+  }
+  if (wifi_ui_page == 2) {
+    if (nav_dir) {
+      int row = (int)wifi_keyboard_row + nav_dir;
+      if (row < 0) row = 0;
+      if (row > 3) row = 3;
+      wifi_keyboard_row = (uint8_t)row;
+      const unsigned maxCol = row == 3 ? 8U : row == 2 ? 9U : row == 1 ? (wifi_keyboard_symbols ? 9U : 8U) : 9U;
+      if (wifi_keyboard_col > maxCol) wifi_keyboard_col = (uint8_t)maxCol;
+      if (row == 3) wifi_keyboard_col = (uint8_t)((wifi_keyboard_col / 2U) * 2U);
+      menu_dirty = true;
+    }
+    if (adj_dir) {
+      int col = (int)wifi_keyboard_col + (wifi_keyboard_row == 3 ? adj_dir * 2 : adj_dir);
+      const int maxCol = wifi_keyboard_row == 3 ? 8 : wifi_keyboard_row == 2 ? 9 : wifi_keyboard_row == 1 ? (wifi_keyboard_symbols ? 9 : 8) : 9;
+      if (col < 0) col = 0;
+      if (col > maxCol) col = maxCol;
+      if (wifi_keyboard_row == 3) col = (col / 2) * 2;
+      wifi_keyboard_col = (uint8_t)col;
+      menu_dirty = true;
+    }
+    if (select_pressed) wifiManagerKeyboardAction();
+    menu_sync_req = true;
+    return;
+  }
+  if (wifi_ui_page == 3) {
+    if (select_pressed) { wifi_ui_page = 0; menu_cursor = 1; menu_dirty = true; menu_sync_req = true; }
+    return;
+  }
+}
+
+static void wifiManagerDrawButton(const char* label, int x, int y, int w, bool selected) {
+  const uint16_t bg = selected ? rgb565(16, 185, 129) : rgb565(31, 41, 55);
+  const uint16_t fg = selected ? TFT_BLACK : TFT_WHITE;
+  lcd.fillRect(x, y, w, 14, bg);
+  lcd.drawRect(x, y, w, 14, selected ? TFT_CYAN : TFT_DARKGREY);
+  lcd.setTextSize(1);
+  lcd.setTextColor(fg, bg);
+  const int textW = (int)strlen(label) * 6;
+  lcd.setCursor(x + (w - textW) / 2, y + 3);
+  lcd.print(label);
+}
+
+static void renderWifiManagerTft() {
+  const uint16_t bg = rgb565(10, 15, 28);
+  const uint16_t head = rgb565(20, 35, 60);
+  lcd.fillScreen(bg);
+  lcd.fillRect(0, 0, SCREEN_W, 16, head);
+  lcd.setTextSize(1);
+  lcd.setTextColor(TFT_CYAN, head);
+  lcd.setCursor(4, 4);
+  lcd.print(wifi_ui_page == 1 ? "SCAN WI-FI" : wifi_ui_page == 2 ? "ENTER PASSWORD" : "WI-FI CONNECT");
+
+  if (wifi_ui_page == 1) {
+    if (wifi_scan_state == 1) {
+      lcd.setTextColor(TFT_YELLOW, bg); lcd.setCursor(8, 40); lcd.print("Scanning nearby networks...");
+      lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(8, 54); lcd.print("Please wait");
+      lcd.setTextColor(TFT_CYAN, bg); lcd.setCursor(8, 116); lcd.print("SELECT: CANCEL");
+    } else {
+      lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(4, 20);
+      if (wifi_scan_state == 3) lcd.print("Scan failed or timed out");
+      else if (!wifi_scan_count) lcd.print("No networks found");
+      else { lcd.printf("Found %u networks", (unsigned)wifi_scan_count); }
+      const int total = (int)wifi_scan_count + 2;
+      const int visible = 8;
+      int top = wifi_scan_cursor - visible + 1; if (top < 0) top = 0;
+      const int maxTop = total > visible ? total - visible : 0; if (top > maxTop) top = maxTop;
+      for (int row = 0; row < visible; ++row) {
+        const int index = top + row;
+        if (index >= total) break;
+        const int y = 32 + row * 10;
+        const bool selected = index == wifi_scan_cursor;
+        const uint16_t rowBg = selected ? rgb565(16, 185, 129) : bg;
+        const uint16_t rowFg = selected ? TFT_BLACK : TFT_WHITE;
+        lcd.fillRect(0, y, SCREEN_W, 10, rowBg);
+        lcd.setTextColor(rowFg, rowBg); lcd.setCursor(3, y + 1);
+        if (index < wifi_scan_count) {
+          char ssidLabel[15]; snprintf(ssidLabel, sizeof(ssidLabel), "%.14s", wifi_scan_ssids[index]);
+          lcd.print(ssidLabel);
+          lcd.setCursor(91, y + 1); lcd.printf("%d", (int)wifi_scan_rssi[index]);
+          lcd.setCursor(118, y + 1); lcd.print(wifi_scan_locked[index] ? "*" : "-");
+        } else if (index == wifi_scan_count) lcd.print("Scan Again");
+        else lcd.print("Back");
+      }
+    }
+    if (wifi_scan_state != 1) {
+      lcd.setTextColor(TFT_CYAN, bg); lcd.setCursor(4, 116); lcd.print("UP/DN  SELECT");
+    }
+  } else if (wifi_ui_page == 2) {
+    lcd.setTextColor(TFT_WHITE, bg); lcd.setCursor(4, 19); lcd.printf("%.20s", wifi_candidate_ssid);
+    lcd.fillRect(3, 28, 122, 16, rgb565(31, 41, 55));
+    lcd.drawRect(3, 28, 122, 16, TFT_DARKGREY);
+    lcd.setTextColor(TFT_GREENYELLOW, rgb565(31, 41, 55)); lcd.setCursor(7, 32);
+    const size_t passwordLength = strlen(wifi_password_input);
+    const char* passwordView = wifi_password_input + (passwordLength > 19 ? passwordLength - 19 : 0);
+    if (wifi_password_visible) lcd.print(passwordView);
+    else { const size_t shown = passwordLength > 19 ? 19 : passwordLength; for (size_t i = 0; i < shown; ++i) lcd.print('*'); }
+    const char* alphaRows[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+    const char* numberRows[3] = {"1234567890", "@#$%&-+()", "_=!?.,;"};
+    const char* symbolRows[3] = {"~!@#$%^&*", "()-_=+[]{}", ";:'\",./"};
+    for (unsigned row = 0; row < 3; ++row) {
+      const char* keys = wifi_keyboard_symbols ? symbolRows[row] :
+                         wifi_keyboard_numbers ? numberRows[row] : alphaRows[row];
+      const unsigned len = (unsigned)strlen(keys);
+      const int startX = row == 1 && !wifi_keyboard_symbols ? 10 : 4;
+      for (unsigned col = 0; col < len; ++col) {
+        const bool selected = wifi_keyboard_row == row && wifi_keyboard_col == col;
+        const uint16_t keyBg = selected ? rgb565(16, 185, 129) : rgb565(31, 41, 55);
+        const uint16_t keyFg = selected ? TFT_BLACK : TFT_WHITE;
+        const int x = startX + (int)col * 12, y = 48 + (int)row * 16;
+        lcd.fillRect(x, y, 11, 14, keyBg); lcd.drawRect(x, y, 11, 14, TFT_DARKGREY);
+        char key[2] = {keys[col], 0};
+        if (!wifi_keyboard_numbers && !wifi_keyboard_symbols && wifi_keyboard_upper && key[0] >= 'a' && key[0] <= 'z') key[0] = (char)(key[0] - 'a' + 'A');
+        lcd.setTextColor(keyFg, keyBg); lcd.setCursor(x + 3, y + 3); lcd.print(key);
+      }
+    }
+    wifiManagerDrawButton("DEL", 88, 80, 18, wifi_keyboard_row == 2 && wifi_keyboard_col == 8);
+    wifiManagerDrawButton("BK", 107, 80, 20, wifi_keyboard_row == 2 && wifi_keyboard_col == 9);
+    const char* actions[5] = {wifi_keyboard_upper ? "SHFT" : "shft", wifi_keyboard_symbols ? "ABC" : wifi_keyboard_numbers ? "SYM" : "123", "SPC", wifi_password_visible ? "HIDE" : "SHOW", "DONE"};
+    for (unsigned i = 0; i < 5; ++i)
+      wifiManagerDrawButton(actions[i], 2 + (int)i * 25, 98, 24,
+                            wifi_keyboard_row == 3 && wifi_keyboard_col / 2U == i);
+    lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(4, 116); lcd.print("ARROWS MOVE / SELECT");
+  } else if (wifi_ui_page == 3) {
+    lcd.setTextColor(wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED, bg);
+    lcd.setCursor(8, 38);
+    lcd.print(wifi_manager_connect_state == 1 ? "Connecting..." : wifi_manager_connect_state == 2 ? "Connected!" : "Connection failed");
+    lcd.setTextColor(TFT_WHITE, bg); lcd.setCursor(8, 54); lcd.printf("%.20s", wifi_candidate_ssid);
+    lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(8, 78);
+    lcd.print(wifi_manager_connect_state == 1 ? "Waiting for DHCP..." : wifi_manager_connect_state == 2 ? "Credentials saved" : "Saved settings unchanged");
+    lcd.setCursor(8, 112); lcd.print("SELECT: RETURN");
+  }
+  lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
+}
+
 static void renderMenuScreenTft() {
+  if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
+    if (!menu_dirty && !menu_status_dirty && !menu_console_dirty) return;
+    menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false;
+    renderWifiManagerTft();
+    return;
+  }
   const uint32_t renderStartedUs = micros();
   if (!menu_dirty && (menu_show_log || menu_show_file_log) &&
       (menu_status_dirty || menu_console_dirty))
@@ -1137,6 +1465,10 @@ static void renderMenuScreen() {
 }
 
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
+  if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
+    wifiManagerHandleInput(nav_dir, adj_dir, select_pressed);
+    return;
+  }
 #if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
   // This milestone brings up the OLED menu only. Do not enter gameplay until
   // the 1-bit gameplay framebuffer backend is implemented and validated.
@@ -1207,6 +1539,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 2) {
       app_state = STATE_MENU_RENDER; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 3) {
+      wifi_ui_page = 0;
       app_state = STATE_MENU_WIFI; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 4) {
       app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
@@ -1390,8 +1723,10 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       cfg.wifi_mode = (cfg.wifi_mode + (delta > 0 ? 1 : 2)) % 3;
       saveConfig(); applyWifiConfig(); menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 1 && select_pressed) {
-      applyWifiConfig(); menu_dirty = true; menu_sync_req = true;
+      wifiManagerStartScan();
     } else if (menu_cursor == 2 && select_pressed) {
+      applyWifiConfig(); menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 3 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
     }
   }
@@ -1461,6 +1796,12 @@ static void updateMenuInput() {
       else if (c == 'd' || c == 'D' || c == 'l' || c == 'L') adj_dir = +1;
       else if (c == ' ' || c == '\r' || c == '\n' || c == 'e' || c == 'E') sel = true;
       else if (c == 'm' || c == 'M') {
+        if (wifi_ui_page == 1 || wifi_ui_page == 2) {
+          WiFi.scanDelete();
+          wifi_password_input[0] = '\0';
+          applyWifiConfig();
+        }
+        wifi_ui_page = 0;
         app_state = STATE_MENU_MAIN; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
       }
     }
