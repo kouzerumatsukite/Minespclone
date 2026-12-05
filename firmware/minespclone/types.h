@@ -166,6 +166,8 @@ struct PlayerState {
   float pitch;
   bool  on_ground;
   bool  auto_demo;
+  bool  noclip;
+  bool  freefly;
   uint32_t last_input_ms;
   uint8_t selected_block;
   RayHit target;

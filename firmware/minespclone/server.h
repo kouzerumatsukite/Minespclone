@@ -22,6 +22,8 @@ struct WsControlState {
   volatile float    pending_dpitch;
   volatile bool     mine_req;
   volatile bool     place_req;
+  volatile bool     command_pending;
+  char     command_line[96];
   char     ap_ip_str[20];
   char     sta_ip_str[20];
   bool     sta_connected;
@@ -30,7 +32,7 @@ struct WsControlState {
 };
 
 static WsControlState ws_ctrl = {
-  0, 0, 0.0f, 0.0f, false, false, "192.168.4.1", "Disconnected", false, false, 0
+  0, 0, 0.0f, 0.0f, false, false, false, {0}, "192.168.4.1", "Disconnected", false, false, 0
 };
 
 static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
@@ -151,6 +153,11 @@ function connectWS() {
   ws.onmessage = (e) => {
     const msg = e.data;
     if (msg.startsWith('P')) { rtt = Math.round(performance.now() - pingT); return; }
+    if (msg.startsWith('C|')) {
+      if (msg.startsWith('C|error|')) window.alert(msg.slice(8));
+      else badge.title = 'Command queued for engine loop';
+      return;
+    }
     if (!msg.startsWith('S|')) return;
     const p = msg.split('|');
     document.getElementById('stFps').textContent = p[1] + ' (' + rtt + 'ms)';
@@ -177,6 +184,14 @@ const KEY_BITS = {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
   if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Slash') {
+    e.preventDefault();
+    remoteKeyMask = 0; sendRemoteKeyMask();
+    const line = window.prompt('Minespclone command (start with /)', '/');
+    if (line && line.trim().startsWith('/') && line.length <= 95) sendCmd('C:' + line.trim());
+    else if (line && line.trim()) window.alert('Commands must start with / and be at most 95 characters.');
+    return;
+  }
   if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:2'); return; }
   if (['Digit4','Digit5'].includes(e.code)) {
     e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
@@ -598,6 +613,12 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {
         requested_stats_toggle = !requested_stats_toggle;
+      } else if (msg[0] == 'C' && msg[1] == ':' && msg[2] == '/') {
+        if (len >= sizeof(msg)) return;
+        const size_t command_len = strlen(msg + 2);
+        if (command_len >= sizeof(ws_ctrl.command_line)) { client->text("C|error|Command too long"); }
+        else if (ws_ctrl.command_pending) { client->text("C|error|Command queue busy"); }
+        else { memcpy(ws_ctrl.command_line, msg + 2, command_len + 1); ws_ctrl.command_pending = true; client->text("C|queued"); }
       } else if (msg[0] == 'K' && msg[1] == ':') {
         ws_ctrl.key_mask = (uint16_t)atoi(msg + 2);
       } else if (msg[0] == 'L' && msg[1] == ':') {

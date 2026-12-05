@@ -1826,11 +1826,33 @@ static void updatePlayer(float dt) {
   ws_ctrl.place_req = false;
 
   const uint16_t km = ws_ctrl.key_mask;
+  if (ws_ctrl.command_pending) {
+    static char queued_command[96];
+    memcpy(queued_command, (const void*)ws_ctrl.command_line, sizeof(queued_command));
+    queued_command[sizeof(queued_command)-1]='\0';
+    ws_ctrl.command_pending=false;
+    worldHandleConsoleCommand(queued_command);
+  }
+  static bool space_was_down=false;
+  static uint32_t last_space_press_ms=0;
+  static bool have_space_press=false;
+  bool space_toggled=false;
+  const bool space_down=(km & (1U << 4))!=0;
+  if (space_down && !space_was_down) {
+    if (have_space_press && (uint32_t)(now-last_space_press_ms)<=350U) {
+      player.freefly=!player.freefly;
+      player.vy=0.0f; player.on_ground=false;
+      space_toggled=true;
+      platformLog("[FLY] freefly=%s (double-space)\n",player.freefly?"true":"false");
+      have_space_press=false;
+    } else { last_space_press_ms=now; have_space_press=true; }
+  }
+  space_was_down=space_down;
   if (km & (1U << 0)) move_fwd += 1.0f;
   if (km & (1U << 1)) move_fwd -= 1.0f;
   if (km & (1U << 2)) move_strafe -= 1.0f;
   if (km & (1U << 3)) move_strafe += 1.0f;
-  if (km & (1U << 4)) jump_req = true;
+  if ((km & (1U << 4)) && !space_toggled) jump_req = true;
   if (km & (1U << 5)) sprint_req = true;
 
   const float arrow_turn_speed  = 1.85f;
@@ -1897,6 +1919,11 @@ static void updatePlayer(float dt) {
         if (command_len < sizeof(command_line)-1) command_line[command_len++]=c;
         else command_overflow=true;
       }
+      continue;
+    }
+
+    if (c=='/') {
+      command_active=true; command_overflow=false; command_len=0;
       continue;
     }
 

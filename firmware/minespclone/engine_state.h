@@ -91,6 +91,8 @@ static PlayerState player = {
   -0.65f, -0.12f,
   true,
   true,
+  false,
+  false,
   0,
   BLOCK_COBBLESTONE,
   { false, BLOCK_AIR, 0, 0, 0, 0, 1, 0 }

@@ -258,12 +258,16 @@ static bool worldCommandTokenEq(const char *a,const char *b) {
 }
 
 static void worldHandleConsoleCommand(char *line) {
+  if (!line) return;
+  while (*line==' ' || *line=='\t') ++line;
+  if (*line=='/') ++line;
+  while (*line==' ' || *line=='\t') ++line;
+
   char t0[16]={0},t1[16]={0},t2[16]={0},t3[16]={0},extra[2]={0};
   const int n=sscanf(line," %15s %15s %15s %15s %1s",t0,t1,t2,t3,extra);
   if (n==3 && worldCommandTokenEq(t0,"set") &&
       worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"status")) {
-    worldPrintChunksStatus();
-    return;
+    worldPrintChunksStatus(); return;
   }
   if (n==4 && worldCommandTokenEq(t0,"set") &&
       worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"freeze")) {
@@ -274,13 +278,54 @@ static void worldHandleConsoleCommand(char *line) {
     } else if (worldCommandTokenEq(t3,"false")) {
       world_chunks_frozen=false;
       platformLog("[CMD] OK set chunks freeze false; automatic streaming resumed\n");
+    } else platformLog("[CMD] ERR expected true or false: /set chunks freeze <true|false>\n");
+    return;
+  }
+  if (n==4 && worldCommandTokenEq(t0,"set") &&
+      worldCommandTokenEq(t1,"player") &&
+      (worldCommandTokenEq(t2,"noclip") || worldCommandTokenEq(t2,"freefly"))) {
+    bool value;
+    if (worldCommandTokenEq(t3,"true")) value=true;
+    else if (worldCommandTokenEq(t3,"false")) value=false;
+    else { platformLog("[CMD] ERR expected true or false\n"); return; }
+    if (worldCommandTokenEq(t2,"noclip")) {
+      player.noclip=value;
+      platformLog("[CMD] OK player noclip=%s\n",value?"true":"false");
     } else {
-      platformLog("[CMD] ERR expected true or false: set chunks freeze <true|false>\n");
+      player.freefly=value;
+      player.vy=0.0f;
+      player.on_ground=false;
+      platformLog("[CMD] OK player freefly=%s\n",value?"true":"false");
     }
     return;
   }
+  if (worldCommandTokenEq(t0,"tp")) {
+    float x=0.0f,y=player.y,z=0.0f; char tail=0;
+    float a=0.0f,b=0.0f,c=0.0f;
+    int count=sscanf(line," %*s %f , %f , %f %c",&a,&b,&c,&tail);
+    if (count==3) { x=a; y=b; z=c; }
+    else {
+      count=sscanf(line," %*s %f , %f %c",&a,&c,&tail);
+      if (count!=2) {
+        platformLog("[CMD] ERR usage: /tp x,z  OR  /tp x,y,z\n"); return;
+      }
+      x=a; z=c;
+    }
+    if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
+        x<0.0f || x>=(float)active_world_w ||
+        z<0.0f || z>=(float)active_world_d ||
+        y<1.0f || y>(float)(active_world_h-2)) {
+      platformLog("[CMD] ERR coordinates outside active window (x=0..%d, y=1..%d, z=0..%d)\n",
+                  active_world_w-1,active_world_h-2,active_world_d-1); return;
+    }
+    player.x=x; player.y=y; player.z=z;
+    player.vx=player.vy=player.vz=0.0f; player.on_ground=false;
+    player.last_input_ms=millis(); player.auto_demo=false;
+    platformLog("[CMD] OK teleport local position %.2f,%.2f,%.2f\n",x,y,z);
+    return;
+  }
   platformLog("[CMD] ERR unknown command: %s\n",line);
-  platformLog("[CMD] Available: set chunks freeze true|false ; set chunks status\n");
+  platformLog("[CMD] Available: /set chunks freeze true|false ; /set chunks status ; /set player noclip|freefly true|false ; /tp x,z|x,y,z\n");
 }
 
 // Snapshot only the resident geometry that the LCD renderers can see.
@@ -923,6 +968,8 @@ static bool initNewWorld() {
   if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=cfg.water_level)player.y=cfg.water_level+1;
   player.vy = 0.0f;
   player.on_ground = true;
+  player.noclip = false;
+  player.freefly = false;
 
   // Resolve the spawn safety area before any gameplay or physics can run.
   if (!worldPreloadSpawnArea("new-world")) {
@@ -985,6 +1032,8 @@ static bool continueSavedWorld() {
   player.pitch = meta.pitch;
   player.vy    = 0.0f;
   player.on_ground = true;
+  player.noclip = false;
+  player.freefly = false;
 
   // Restore only the bounded spawn safety area synchronously. The normal
   // player-centered streamer fills the wider view after gameplay begins.

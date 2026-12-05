@@ -12,7 +12,7 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
 
   float cos_y = cosf(player.yaw);
   float sin_y = sinf(player.yaw);
-  float speed = sprint_req ? 7.8f : 5.5f;
+  float speed = sprint_req && !player.freefly ? 7.8f : 5.5f;
   float dx = (cos_y * move_fwd - sin_y * move_strafe) * speed * dt;
   float dz = (sin_y * move_fwd + cos_y * move_strafe) * speed * dt;
 
@@ -36,46 +36,61 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
     return false;
   };
 
-  if (!collides(player.x + dx, player.y, player.z)) {
-    player.x += dx;
-  } else if (player.on_ground && !collides(player.x + dx, floorf(player.y + 0.01f) + 1.0f, player.z)) {
-    player.x += dx;
-    player.y = floorf(player.y + 0.01f) + 1.0f;
-  }
-
-  if (!collides(player.x, player.y, player.z + dz)) {
-    player.z += dz;
-  } else if (player.on_ground && !collides(player.x, floorf(player.y + 0.01f) + 1.0f, player.z + dz)) {
-    player.z += dz;
-    player.y = floorf(player.y + 0.01f) + 1.0f;
-  }
-
-  uint8_t feet_block = worldGetVoxel((int)floorf(player.x), (int)floorf(player.y + 0.3f), (int)floorf(player.z));
-  if (feet_block == BLOCK_WATER) {
-    player.vy = (jump_req || player.auto_demo) ? 3.5f : -1.2f;
-    player.on_ground = false;
+  if (player.freefly) {
+    const float cp=cosf(player.pitch), sp=sinf(player.pitch);
+    float fly_dx=(cos_y*move_fwd*cp-sin_y*move_strafe)*speed*dt;
+    float fly_dz=(sin_y*move_fwd*cp+cos_y*move_strafe)*speed*dt;
+    float fly_dy=(move_fwd*sp+(jump_req?1.0f:0.0f)-(sprint_req?1.0f:0.0f))*speed*dt;
+    const float len=sqrtf(fly_dx*fly_dx+fly_dy*fly_dy+fly_dz*fly_dz);
+    if(len>speed*dt && len>0.0001f) { const float k=(speed*dt)/len; fly_dx*=k; fly_dy*=k; fly_dz*=k; }
+    if (player.noclip || !collides(player.x+fly_dx,player.y,player.z)) player.x+=fly_dx;
+    if (player.noclip || !collides(player.x,player.y,player.z+fly_dz)) player.z+=fly_dz;
+    if (player.noclip || !collides(player.x,player.y+fly_dy,player.z)) player.y+=fly_dy;
+    if (player.y < 1.0f) player.y=1.0f;
+    if (player.y > (float)(active_world_h-2)) player.y=(float)(active_world_h-2);
+    player.vy=0.0f; player.on_ground=false;
   } else {
-    player.vy -= 20.0f * dt;
-    if ((jump_req || (player.auto_demo && sinf(now * 0.003f) > 0.96f)) && player.on_ground) {
-      player.vy = 7.2f;
+    if (player.noclip || !collides(player.x + dx, player.y, player.z)) {
+      player.x += dx;
+    } else if (player.on_ground && !collides(player.x + dx, floorf(player.y + 0.01f) + 1.0f, player.z)) {
+      player.x += dx;
+      player.y = floorf(player.y + 0.01f) + 1.0f;
+    }
+
+    if (player.noclip || !collides(player.x, player.y, player.z + dz)) {
+      player.z += dz;
+    } else if (player.on_ground && !collides(player.x, floorf(player.y + 0.01f) + 1.0f, player.z + dz)) {
+      player.z += dz;
+      player.y = floorf(player.y + 0.01f) + 1.0f;
+    }
+
+    uint8_t feet_block = worldGetVoxel((int)floorf(player.x), (int)floorf(player.y + 0.3f), (int)floorf(player.z));
+    if (feet_block == BLOCK_WATER) {
+      player.vy = (jump_req || player.auto_demo) ? 3.5f : -1.2f;
       player.on_ground = false;
+    } else {
+      player.vy -= 20.0f * dt;
+      if ((jump_req || (player.auto_demo && sinf(now * 0.003f) > 0.96f)) && player.on_ground) {
+        player.vy = 7.2f;
+        player.on_ground = false;
+      }
     }
-  }
 
-  float next_y = player.y + player.vy * dt;
-  if (next_y < 1.0f) {
-    player.y = 1.0f;
-    player.vy = 0.0f;
-    player.on_ground = true;
-  } else if (!collides(player.x, next_y, player.z)) {
-    player.y = next_y;
-    player.on_ground = false;
-  } else {
-    if (player.vy < 0.0f) {
-      player.y = floorf(next_y + 0.01f) + 1.0f;
+    float next_y = player.y + player.vy * dt;
+    if (next_y < 1.0f) {
+      player.y = 1.0f;
+      player.vy = 0.0f;
       player.on_ground = true;
+    } else if (player.noclip || !collides(player.x, next_y, player.z)) {
+      player.y = next_y;
+      player.on_ground = false;
+    } else {
+      if (player.vy < 0.0f) {
+        player.y = floorf(next_y + 0.01f) + 1.0f;
+        player.on_ground = true;
+      }
+      player.vy = 0.0f;
     }
-    player.vy = 0.0f;
   }
 
   if (player.x < 8.0f) {
