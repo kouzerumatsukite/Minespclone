@@ -178,7 +178,9 @@ static int mapFileStatuses(const char* p,bool dirtyFile,int8_t states[64]){
 static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
  if(k>=64)return -1;int8_t states[64];mapFileStatuses(p,dirtyFile,states);return states[k];
 }
-static bool compact(const char* p,unsigned completed=0,unsigned total=0,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)=nullptr);
+using CompactProgressCallback = void (*)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t,uint16_t);
+static bool compact(const char* p,unsigned completed=0,unsigned total=0,
+                    CompactProgressCallback progress=nullptr,uint16_t* completedColumnMask=nullptr);
 static bool append(const char* p,unsigned k,const uint8_t* raw){
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
  char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;
@@ -207,7 +209,20 @@ static bool append(const char* p,unsigned k,const uint8_t* raw){
  ok=platformFinishWrite(f,d)&&ok;
  if(ok){e->offsets[k]=pos+1;e->end=pos+10+r.n;}else e->valid=false;platformYield();return ok;}
 static int latest(const char* p,const char* d,unsigned k,Record& r){bool clean,torn;int s=dirtyLookup(d,k,r,&clean,&torn);if(!clean&&!torn)return -1;return s==1?s:baseLookup(p,k,r);}
-static bool compact(const char* p,unsigned completed,unsigned total,void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
+static uint16_t compactColumnMaskFromTable(const uint8_t* table){
+ uint16_t mask=0;
+ for(unsigned column=0;column<16;++column){
+  for(unsigned sy=0;sy<4;++sy){
+   const unsigned k=column*4U+sy;
+   if(read32(table+4U+k*4U)!=0){mask|=uint16_t(1U<<column);break;}
+  }
+ }
+ return mask;
+}
+
+static bool compact(const char* p,unsigned completed,unsigned total,CompactProgressCallback progress,
+                    uint16_t* completedColumnMask){
+ if(completedColumnMask)*completedColumnMask=0;
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
  CompactWorkspaceLease workspaceLease;
  if(!workspaceLease.acquired())return false;
@@ -228,7 +243,7 @@ static bool compact(const char* p,unsigned completed,unsigned total,void (*progr
    if(s==1){put32(w.table+4+k*4,pos);pos+=10+r.n;}
    platformYield();if(progress&&((k&7U)==7U||k==63))
     MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
-                            progress(completed,total,k+1,workTotal,regionX,regionZ));
+                            progress(completed,total,k+1,workTotal,regionX,regionZ,0));
   }
  );
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_WRITE);
@@ -238,7 +253,7 @@ static bool compact(const char* p,unsigned completed,unsigned total,void (*progr
    int s=latest(p,w.dirty,k,r);if(s<0)ok=false;else if(s==1)ok=platformFileWrite(f,r.h,10,w.temp)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,w.temp)==r.n);
    platformYield();if(ok&&progress&&((k&7U)==7U||k==63))
     MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
-                            progress(completed,total,64+k+1,workTotal,regionX,regionZ));
+                            progress(completed,total,64+k+1,workTotal,regionX,regionZ,0));
   }
  );
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_FINISH);
@@ -252,7 +267,7 @@ static bool compact(const char* p,unsigned completed,unsigned total,void (*progr
    int s=snapshotLookup(w.temp,k,r);if(s<0||s!=int(read32(w.table+4+k*4)!=0)||(s==1&&!decode(r,raw)))return false;
    platformYield();if(progress&&((k&7U)==7U||k==63))
     MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
-                            progress(completed,total,128+k+1,workTotal,regionX,regionZ));
+                            progress(completed,total,128+k+1,workTotal,regionX,regionZ,0));
   }
  );
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_COMMIT);
@@ -264,7 +279,7 @@ static bool compact(const char* p,unsigned completed,unsigned total,void (*progr
      int s=snapshotLookup(p,k,r);if(s<0||(s==1&&!decode(r,raw)))return false;
      platformYield();if(progress&&((k&7U)==7U||k==63))
       MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
-                              progress(completed,total,192+k+1,workTotal,regionX,regionZ));
+                              progress(completed,total,192+k+1,workTotal,regionX,regionZ,0));
     }
     if(!platformRemove(w.backup))return false;
    }
@@ -274,6 +289,7 @@ static bool compact(const char* p,unsigned completed,unsigned total,void (*progr
   if(!platformRemove(w.dirty))return false;
   if(platformExists(w.backup))platformRemove(w.backup);
  );
+ if(completedColumnMask)*completedColumnMask=compactColumnMaskFromTable(w.table);
  return true;
 }
 struct DirtyCountContext {uint32_t count;};
@@ -332,20 +348,21 @@ static void collectDirtyRegionVisitor(const char* p,void* context){
  DirtyRegionRef& r=c.items[c.count++];r.x=x;r.z=z;r.distance=regionDistanceSquared(x,z,c.cx,c.cz);
 }
 static bool compactOneRegion(const char* dir,int32_t x,int32_t z,uint32_t done,uint32_t total,
-                             void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t)){
+                             CompactProgressCallback progress){
  char p[64];const int n=snprintf(p,sizeof(p),"%s/r_%ld_%ld.r55",dir,(long)x,(long)z);
  if(n<=0||size_t(n)>=sizeof(p))return false;
  static bool compactOK=false;
+ static uint16_t completedColumnMask=0;
  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_ONE_REGION,
-                         compactOK = compact(p,done,total,progress));
+                         compactOK = compact(p,done,total,progress,&completedColumnMask));
  if(!compactOK)return false;
  if(progress)
   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_PROGRESS,
-                          progress(done+1,total,0,0,x,z));
+                          progress(done+1,total,0,0,x,z,completedColumnMask));
  platformYield();return true;
 }
 static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
-                         void (*progress)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t),
+                         CompactProgressCallback progress,
                          bool (*shouldStop)()=nullptr,bool* cancelled=nullptr){
  if(cancelled)*cancelled=false;
  uint32_t total=0;

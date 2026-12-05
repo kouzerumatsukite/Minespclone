@@ -70,11 +70,10 @@ static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 32768;
 static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
     EMERGENCY_FREE_HEAP_BYTES + 4096U;
 #elif defined(ESP8266)
-// Experimental aggressive ESP8266 budget: retain a 4 KiB free-heap floor.
-// Keep the pool-allocation floor aligned with the streaming emergency threshold;
-// otherwise a pool could be accepted below the level that the streamer immediately
-// treats as emergency pressure.
-static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 4096;
+// Use the restored 8 KiB ESP8266 free-heap floor for both pool allocation
+// and emergency streaming pressure. Keeping them aligned prevents accepting a
+// pool that immediately forces the streamer below its own emergency threshold.
+static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 8192;
 static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
     EMERGENCY_FREE_HEAP_BYTES;
 #else

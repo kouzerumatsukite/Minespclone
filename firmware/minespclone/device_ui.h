@@ -4,6 +4,7 @@
 #include "save_map.h"
 #include "device_font.h"
 #include <stdarg.h>
+#include <stdlib.h>  // malloc for the optional OLED preview framebuffer
 
 #ifndef MINESPCLONE_OLED_MENU_PREVIEW
 #define MINESPCLONE_OLED_MENU_PREVIEW 0
@@ -664,20 +665,41 @@ static void renderMenuScreenTft() {
 }
 
 
-// SSD1306 menu content is separate from input/action handling. When the
-// physical OLED is enabled, its canvas binds directly to LovyanGFX's 1-bit
-// panel buffer; optional preview-only builds retain a small portable framebuffer.
-#if MINESPCLONE_SSD1306_MENU
+// SSD1306 menu content is separate from input/action handling. The physical
+// OLED binds to LovyanGFX's panel buffer. Preview builds allocate their portable
+// 1 KiB canvas lazily from the heap, so OLED storage does not occupy static DRAM
+// in builds where the feature is disabled.
 static OledMenuCanvas oled_menu_canvas;
+#if !MINESPCLONE_SSD1306_MENU
+static uint8_t* oled_menu_framebuffer = nullptr;
+
+static bool ensureOledMenuCanvas() {
+  if (!oled_menu_framebuffer) {
+    oled_menu_framebuffer = (uint8_t*)malloc(OLED_MENU_FB_SIZE);
+    if (!oled_menu_framebuffer) return false;
+    memset(oled_menu_framebuffer, 0, OLED_MENU_FB_SIZE);
+    oled_menu_canvas.bind(oled_menu_framebuffer);
+  }
+  return true;
+}
 #else
-static uint8_t oled_menu_framebuffer[OLED_MENU_FB_SIZE];
-static OledMenuCanvas oled_menu_canvas(oled_menu_framebuffer);
+static bool ensureOledMenuCanvas() {
+  return oled_menu_canvas.hasTarget();
+}
 #endif
+
 #if !MINESPCLONE_SSD1306_MENU && MINESPCLONE_OLED_MENU_PREVIEW
 static uint16_t oled_preview_row[OLED_MENU_W];
 #endif
 
 static void renderOledMenuScreen() {
+  if (!ensureOledMenuCanvas()) {
+    platformLog("[OLED] Menu framebuffer unavailable; using TFT menu\n");
+#if !MINESPCLONE_SSD1306_MENU_ONLY
+    renderMenuScreenTft();
+#endif
+    return;
+  }
   DeviceMenuItem sharedItems[8] = {};
   char values[8][20] = {};
   int count = 0;

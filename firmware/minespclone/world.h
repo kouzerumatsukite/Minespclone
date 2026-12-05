@@ -365,7 +365,7 @@ static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
 static bool resetPoolAndGrid() {
   cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
-  // ESP8266's experimental 4 KiB floor is shared by allocation and emergency
+  // ESP8266's restored 8 KiB floor is shared by allocation and emergency
   // streaming checks; other targets retain their previous allocation floors.
   const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES;
   const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);

@@ -3,13 +3,11 @@
 #include "region.h"
 #include "save_map.h"
 
-// V62f experiment: suppress compaction-progress TFT transactions and skip
-// the progress callback's optional mapFileStatuses() LittleFS reads by default.
-// Set QUIET_COMPACTION_LCD to 0 for the normal display. Set
-// SKIP_COMPACTION_MAP_SCAN to 0 to restore progress-map reads; those reads are
-// tagged with their own storage diagnostic context.
+// V62q restores the normal save-progress text/bar during compaction. Keep the
+// V62e quiet-LCD experiment available as an opt-in build override, while the
+// optional progress-only LittleFS map scan remains disabled by default.
 #ifndef MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
-#define MINESPCLONE_DIAG_QUIET_COMPACTION_LCD 1
+#define MINESPCLONE_DIAG_QUIET_COMPACTION_LCD 0
 #endif
 #ifndef MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN
 #define MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN 1
@@ -141,35 +139,38 @@ static void saveMapPaintRegionRecords(const char* path,bool dirtyFile,int32_t rx
   }
 }
 static void saveCompactionProgress(unsigned done,unsigned total,unsigned current,unsigned currentTotal,
-                                   int32_t rx,int32_t rz){
+                                   int32_t rx,int32_t rz,uint16_t completedColumnMask){
   if(platformSavePollCancel(true))save_compaction_cancel_requested=true;
   const uint64_t fraction= currentTotal ? (uint64_t(current)*1000U)/currentTotal : 0U;
   const uint64_t units=uint64_t(done)*1000U+fraction;
   const unsigned overall=50U+(total?(unsigned)((units*49U)/(uint64_t(total)*1000U)):49U);
   save_progress_overall=overall;
-  char base[64],dirty[64];
-  regionstore::path(base,sizeof(base),cfg.world_slot,rx*4,rz*4);
-  regionstore::variant(dirty,base,"_dirty.r55");
+  if(currentTotal==0){
+    // compact() passes this mask from its in-memory snapshot offset table only
+    // after the base/dirty transaction has committed. Paint only occupied XZ
+    // columns, without reopening the snapshot or rescanning LittleFS.
+    for(unsigned lz=0;lz<4;++lz)for(unsigned lx=0;lx<4;++lx){
+      const unsigned column=lz*4U+lx;
+      if(completedColumnMask&(uint16_t(1U)<<column))
+        saveProgressPaintChunkColumn(rx*4+(int32_t)lx,rz*4+(int32_t)lz,SAVE_MAP_GREEN);
+    }
+  }
 #if !MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN
-  // The progress map is optional diagnostic/UI work, not part of the
-  // compaction transaction. Label its filesystem activity separately and
-  // restore the caller's phase afterwards (scan, write, or verify).
-  const uint32_t previousStorageContext=MinespcloneDiag::getStorageContext();
-  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP);
-  if(currentTotal){
+  else {
+    // Optional yellow progress painting remains available for A/B diagnostics.
+    // It is deliberately disabled by default to avoid progress-only LittleFS reads.
+    char base[64],dirty[64];
+    regionstore::path(base,sizeof(base),cfg.world_slot,rx*4,rz*4);
+    regionstore::variant(dirty,base,"_dirty.r55");
+    const uint32_t previousStorageContext=MinespcloneDiag::getStorageContext();
+    MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP);
 #if MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
     int8_t states[64];regionstore::mapFileStatuses(dirty,true,states);
 #else
     saveMapPaintRegionRecords(dirty,true,rx,rz,SAVE_MAP_YELLOW);
 #endif
-  }else{
-#if MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
-    int8_t states[64];regionstore::mapFileStatuses(base,false,states);
-#else
-    saveMapPaintRegionRecords(base,false,rx,rz,SAVE_MAP_GREEN);
-#endif
+    MinespcloneDiag::setStorageContext(previousStorageContext);
   }
-  MinespcloneDiag::setStorageContext(previousStorageContext);
 #endif
 #if !MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
   char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);

@@ -228,3 +228,34 @@ buffers out of the continuation stack into guarded static workspaces. This
 reduces automatic stack use without changing the region-file layout or the
 scan/write/verify/commit operation order. The workspaces reject re-entry while
 in use; the current firmware executes these storage operations serially.
+
+## V62q — restore the "Saving world..." progress display
+
+`MINESPCLONE_DIAG_QUIET_COMPACTION_LCD` now defaults to `0`, restoring the
+normal TFT progress text and bar during `regionstore::compactWorld()` callbacks.
+The label continues to show `Saving world... N%` as compaction advances.
+
+`MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN` remains at `1`, so the callback
+still avoids the optional `mapFileStatuses()` LittleFS reads and map-cell
+painting. Only the progress text/bar is restored; no extra progress-map scan is
+reintroduced. Set `MINESPCLONE_DIAG_QUIET_COMPACTION_LCD` to `1` for the prior
+quiet-display experiment.
+
+This changes UI feedback only. Record append behavior, quit-only compaction,
+heap-scoped compaction workspace, cancellation polling, storage transaction
+ordering, and yielding are unchanged.
+
+
+## V62r — restore green compaction-map filling without a filesystem scan
+
+After a region's snapshot transaction commits, `regionstore::compact()` derives a
+16-bit occupied-column mask from the snapshot offset table already in its heap
+workspace. The completion callback paints those occupied XZ columns green. Empty
+columns remain black. This avoids the old progress callback's `mapFileStatuses()`
+read of the committed snapshot. `MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN` stays
+at `1` by default; optional yellow in-progress overlay painting remains behind
+that diagnostic opt-in.
+
+V62r also restores both ESP8266 `EMERGENCY_FREE_HEAP_BYTES` and
+`POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES` to 8,192 bytes. ESP32 and generic
+platform thresholds are unchanged.
