@@ -723,6 +723,7 @@ static uint32_t stageForAppState(uint8_t state) {
     case 5: return STAGE_MENU_RENDER_SETTINGS;
     case 6: return STAGE_MENU_WIFI;
     case 7: return STAGE_GAMEPLAY;
+    case 8: case 9: case 10: return STAGE_MENU_MAIN;
     default: return STAGE_UNKNOWN;
   }
 }

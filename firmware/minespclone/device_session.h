@@ -8,7 +8,10 @@ enum AppState : uint8_t {
   STATE_MENU_ENGINE,
   STATE_MENU_RENDER,
   STATE_MENU_WIFI,
-  STATE_PLAYING
+  STATE_PLAYING,
+  STATE_MENU_LOG_SETTINGS,
+  STATE_MENU_LOG_FILES,
+  STATE_MENU_LOG_WIPE_CONFIRM
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&
@@ -31,8 +34,11 @@ static bool startWorldFromMenu();
 static bool stopWorldFromMenu();
 #include "server.h"
 static void loadConfig() {
+  platformHeapTrace("config: before EEPROM");
   EEPROM.begin(sizeof(EngineConfig) + 8);
+  platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
+  platformHeapTrace("config: after EEPROM.get");
   if(cfg.magic==CFG_MAGIC && EEPROM.read(sizeof(EngineConfig)+6)!=0x59){applyWorldPreset(0);EEPROM.put(0,cfg);EEPROM.write(sizeof(EngineConfig)+6,0x59);EEPROM.commit();}
   cfg.world_h=32;
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
@@ -44,7 +50,9 @@ static void loadConfig() {
   plane_width = saved_plane_width;
   unsigned cachePref=EEPROM.read(sizeof(EngineConfig)+4);
   if(EEPROM.read(sizeof(EngineConfig)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
+  platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
+  platformHeapTrace("config: after region cache");
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       cfg.world_preset >= PRESET_COUNT || cfg.base_ground<3 || cfg.base_ground>26 || cfg.water_level>27 ||
@@ -61,7 +69,9 @@ static void loadConfig() {
     EEPROM.put(0, cfg);
     EEPROM.write(sizeof(EngineConfig)+6,0x59);
     EEPROM.commit();
+    platformHeapTrace("config: after defaults commit");
   }
+  platformHeapTrace("config: complete");
 }
 
 static void saveConfig() {

@@ -335,8 +335,10 @@ function benchResult(msg){
 function connectWS(){ws=new WebSocket('ws://'+location.host+'/ws');ws.onopen=()=>badge.textContent='Connected';ws.onclose=()=>{if(benchRunning)stopBench();badge.textContent='Disconnected; reconnecting';setTimeout(connectWS,1500)};ws.onmessage=e=>{const msg=e.data;if(msg.startsWith('U|'))cameraResult(msg);else if(msg.startsWith('J|'))benchResult(msg);else if(msg.startsWith('S|')){const p=msg.split('|');document.getElementById('storageStats').textContent=`FPS: ${p[1]} | Pool: ${p[2]}/${p[3]} | Heap: ${p[4]} KB\n`+(p.length>=30?`Index hits/misses: ${p[23]}/${p[24]} | Absent hits: ${p[25]} | Records: ${p[26]}\nLookup avg/max: ${p[27]}/${p[28]} us | Cache: ${p[29]} B`:'');}}}connectWS();window.addEventListener('pagehide',()=>{if(benchRunning)sendCmd('J:stop')});</script></html>)BENCH";
 
 static void applyWifiConfig() {
+  platformHeapTrace("wifi: before disconnect");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_DISCONNECT);
   WiFi.disconnect(false);
+  platformHeapTrace("wifi: after disconnect");
 #if defined(ESP32)
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SLEEP_MODE);
   WiFi.setSleep(false);
@@ -344,8 +346,10 @@ static void applyWifiConfig() {
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SLEEP_MODE);
   WiFi.setSleepMode(WIFI_NONE_SLEEP);
 #endif
+  platformHeapTrace("wifi: after sleep config");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_PERSISTENCE);
   WiFi.persistent(false);
+  platformHeapTrace("wifi: after persistence");
 
   bool want_sta = (cfg.wifi_mode == 0 || cfg.wifi_mode == 2) && (cfg.sta_ssid[0] != '\0');
   bool want_ap  = (cfg.wifi_mode == 0 || cfg.wifi_mode == 1);
@@ -354,10 +358,12 @@ static void applyWifiConfig() {
   if (want_sta && want_ap) WiFi.mode(WIFI_AP_STA);
   else if (want_sta) WiFi.mode(WIFI_STA);
   else { WiFi.mode(WIFI_AP); want_ap = true; }
+  platformHeapTrace("wifi: after mode");
 
   if (want_ap) {
     MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SOFTAP);
     WiFi.softAP(AP_SSID, AP_PASS);
+    platformHeapTrace("wifi: after softAP");
     MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_AP_IP);
     IPAddress ap_ip = WiFi.softAPIP();
     snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
@@ -376,6 +382,7 @@ static void applyWifiConfig() {
     platformLog("[WIFI] Connecting...\n");
     MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_STA_BEGIN);
     WiFi.begin(cfg.sta_ssid, cfg.sta_pass);
+    platformHeapTrace("wifi: after STA begin");
   } else if (want_ap) {
     platformLog("[WIFI] STA disabled | AP ready\n");
   } else {
@@ -383,6 +390,7 @@ static void applyWifiConfig() {
   }
   menu_dirty = true;
   menu_sync_req = true;
+  platformHeapTrace("wifi: config complete");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_CONFIG_DONE);
 }
 
@@ -603,22 +611,30 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
 
 static void initWifiAndWebSocket() {
   applyWifiConfig();
+  platformHeapTrace("server: before WS auth");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_WS_AUTH);
   ws_server.setAuthentication("admin",ADMIN_PASSWORD);
+  platformHeapTrace("server: after WS auth");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_WS_EVENT);
   ws_server.onEvent(onAsyncWsEvent);
+  platformHeapTrace("server: after WS event");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_HTTP_HANDLER);
   http_server.addHandler(&ws_server);
+  platformHeapTrace("server: after addHandler");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_ROOT_ROUTE);
   http_server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     if(adminAuth(request))request->send_P(200, "text/html", CONTROLLER_HTML);
   });
+  platformHeapTrace("server: after root route");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_BENCH_ROUTE);
   http_server.on("/bench",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",BENCH_HTML);});
+  platformHeapTrace("server: after bench route");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_ADMIN_ROUTES);
   adminRoutes();
+  platformHeapTrace("server: after admin routes");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_HTTP_BEGIN);
   http_server.begin();
+  platformHeapTrace("server: after begin");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_SERVER_READY);
 }
 

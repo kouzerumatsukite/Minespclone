@@ -26,6 +26,19 @@
 #include <string.h>
 #include <new>
 
+// V62v diagnostic-only heap trace. Uses Serial directly to avoid routing
+// diagnostics through platformLog/MenuConsole and accidentally allocating it.
+static inline void platformHeapTrace(const char* label) {
+#if defined(ESP8266) || defined(ESP32)
+  Serial.printf("[HEAP] %-24s free=%u maxBlock=%u\n",
+                label,
+                (unsigned)ESP.getFreeHeap(),
+                (unsigned)ESP.getMaxFreeBlockSize());
+#else
+  (void)label;
+#endif
+}
+
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 #if defined(ESP32)

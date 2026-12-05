@@ -144,6 +144,15 @@ static bool menu_status_dirty = true;
 static int8_t menu_scroll_direction = 1;
 static unsigned menu_history_scroll = 0;
 static bool menu_show_log = false;
+static bool menu_show_file_log = false;
+static bool menu_log_record_enabled = false;
+static File menu_log_record_file;
+static char menu_log_record_path[40] = {};
+static char menu_log_view_path[40] = {};
+static unsigned menu_saved_log_scroll = 0;
+static unsigned menu_saved_log_total_rows = 0;
+static char menu_log_files[7][32] = {};
+static unsigned menu_log_file_count = 0;
 static bool menu_status_snapshot_valid = false;
 static char menu_last_sta[20] = {};
 static char menu_last_ap[20] = {};
@@ -192,6 +201,291 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
   return false;
 }
 
+// Persistent session logging is opt-in. Serial and the live RAM console remain
+// active regardless of this setting.
+static const char* MENU_LOG_DIR = "/logs";
+static const char* MENU_LOG_SETTING_PATH = "/logs/record.cfg";
+
+static bool menuLogEnsureDirectory() {
+  if (!fs_ready) return false;
+  if (LittleFS.exists(MENU_LOG_DIR)) return true;
+  return LittleFS.mkdir(MENU_LOG_DIR);
+}
+
+static void menuLogCloseRecorder() {
+  if (menu_log_record_file) {
+    menu_log_record_file.flush();
+    menu_log_record_file.close();
+  }
+  menu_log_record_path[0] = '\0';
+}
+
+static bool menuLogSessionId(const String& name, uint32_t& id) {
+  if (!name.startsWith("session_") || !name.endsWith(".txt")) return false;
+  const char* digits = name.c_str() + 8;
+  if (!*digits) return false;
+  id = (uint32_t)strtoul(digits, nullptr, 10);
+  return id != 0;
+}
+
+static bool menuLogStartSession() {
+  if (!menuLogEnsureDirectory()) return false;
+  menuLogCloseRecorder();
+  uint32_t maxId = 0;
+#if defined(ESP32)
+  File dir = LittleFS.open(MENU_LOG_DIR);
+  if (dir) {
+    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+      String name = f.path();
+      f.close();
+      const int slash = name.lastIndexOf('/');
+      if (slash >= 0) name = name.substring(slash + 1);
+      uint32_t id = 0;
+      if (menuLogSessionId(name, id) && id > maxId) maxId = id;
+    }
+    dir.close();
+  }
+#else
+  Dir dir = LittleFS.openDir(MENU_LOG_DIR);
+  while (dir.next()) {
+    const String name = dir.fileName();
+    uint32_t id = 0;
+    if (menuLogSessionId(name, id) && id > maxId) maxId = id;
+  }
+#endif
+  if (maxId >= 999999U) maxId = 0;
+  const uint32_t nextId = maxId + 1U;
+  snprintf(menu_log_record_path, sizeof(menu_log_record_path),
+           "/logs/session_%06lu.txt", (unsigned long)nextId);
+  menu_log_record_file = LittleFS.open(menu_log_record_path, "w");
+  if (!menu_log_record_file) {
+    menu_log_record_path[0] = '\0';
+    return false;
+  }
+  static const char header[] = "\n--- Minespclone session log ---\n";
+  menu_log_record_file.write((const uint8_t*)header, sizeof(header) - 1U);
+  menu_log_record_file.flush();
+  return true;
+}
+
+static bool menuLogPersistRecordSetting(bool enabled) {
+  if (!menuLogEnsureDirectory()) return false;
+  File f = LittleFS.open(MENU_LOG_SETTING_PATH, "w");
+  if (!f) return false;
+  const uint8_t value = enabled ? 1U : 0U;
+  const bool written = f.write(&value, 1) == 1U;
+  f.flush();
+  f.close();
+  return written;
+}
+
+static void menuLogLoadRecordSetting() {
+  menu_log_record_enabled = false;
+  if (!menuLogEnsureDirectory()) return;
+  File f = LittleFS.open(MENU_LOG_SETTING_PATH, "r");
+  if (f) {
+    menu_log_record_enabled = f.read() == 1;
+    f.close();
+  }
+  if (menu_log_record_enabled && !menuLogStartSession())
+    menu_log_record_enabled = false;
+}
+
+static bool menuLogSetRecording(bool enabled) {
+  if (enabled == menu_log_record_enabled) return true;
+  if (enabled) {
+    if (!menuLogStartSession()) return false;
+    if (!menuLogPersistRecordSetting(true)) {
+      menuLogCloseRecorder();
+      return false;
+    }
+    menu_log_record_enabled = true;
+    return true;
+  }
+  menu_log_record_enabled = false;
+  menuLogCloseRecorder();
+  return menuLogPersistRecordSetting(false);
+}
+
+static void menuLogAppend(const char* message) {
+  if (!menu_log_record_enabled || !menu_log_record_file || !message || !*message) return;
+  const size_t length = strlen(message);
+  if (length) menu_log_record_file.write((const uint8_t*)message, length);
+  menu_log_record_file.flush();
+}
+
+static void menuLogRefreshFiles() {
+  menu_log_file_count = 0;
+  memset(menu_log_files, 0, sizeof(menu_log_files));
+  if (!menuLogEnsureDirectory()) return;
+  uint32_t ids[7] = {};
+  char names[7][32] = {};
+#if defined(ESP32)
+  File dir = LittleFS.open(MENU_LOG_DIR);
+  if (dir) {
+    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+      String name = f.path();
+      f.close();
+      const int slash = name.lastIndexOf('/');
+      if (slash >= 0) name = name.substring(slash + 1);
+      uint32_t id = 0;
+      if (!menuLogSessionId(name, id)) continue;
+      unsigned pos = 0;
+      while (pos < menu_log_file_count && ids[pos] > id) ++pos;
+      if (pos >= 7) continue;
+      const unsigned newCount = menu_log_file_count < 7 ? menu_log_file_count + 1U : 7U;
+      for (unsigned j = newCount - 1U; j > pos; --j) {
+        ids[j] = ids[j - 1U];
+        memcpy(names[j], names[j - 1U], sizeof(names[j]));
+      }
+      ids[pos] = id;
+      snprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
+      menu_log_file_count = newCount;
+    }
+    dir.close();
+  }
+#else
+  Dir dir = LittleFS.openDir(MENU_LOG_DIR);
+  while (dir.next()) {
+    const String name = dir.fileName();
+    uint32_t id = 0;
+    if (!menuLogSessionId(name, id)) continue;
+    unsigned pos = 0;
+    while (pos < menu_log_file_count && ids[pos] > id) ++pos;
+    if (pos >= 7) continue;
+    const unsigned newCount = menu_log_file_count < 7 ? menu_log_file_count + 1U : 7U;
+    for (unsigned j = newCount - 1U; j > pos; --j) {
+      ids[j] = ids[j - 1U];
+      memcpy(names[j], names[j - 1U], sizeof(names[j]));
+    }
+    ids[pos] = id;
+    snprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
+    menu_log_file_count = newCount;
+  }
+#endif
+  for (unsigned i = 0; i < menu_log_file_count; ++i)
+    snprintf(menu_log_files[i], sizeof(menu_log_files[i]), "%s", names[i]);
+}
+
+static bool menuLogRemoveSessions() {
+  if (!menuLogEnsureDirectory()) return false;
+  menuLogCloseRecorder();
+  // Re-open the directory after each deletion to avoid invalidating its iterator.
+  while (true) {
+    char removePath[40] = {};
+    bool found = false;
+#if defined(ESP32)
+    File dir = LittleFS.open(MENU_LOG_DIR);
+    if (dir) {
+      for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+        String name = f.path();
+        f.close();
+        const int slash = name.lastIndexOf('/');
+        if (slash >= 0) name = name.substring(slash + 1);
+        uint32_t id = 0;
+        if (menuLogSessionId(name, id)) {
+          snprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
+          found = true;
+          break;
+        }
+      }
+      dir.close();
+    }
+#else
+    Dir dir = LittleFS.openDir(MENU_LOG_DIR);
+    while (dir.next()) {
+      const String name = dir.fileName();
+      uint32_t id = 0;
+      if (menuLogSessionId(name, id)) {
+        snprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
+        found = true;
+        break;
+      }
+    }
+#endif
+    if (!found) break;
+    if (!LittleFS.remove(removePath)) return false;
+  }
+  if (menu_log_record_enabled && !menuLogStartSession()) return false;
+  menuLogRefreshFiles();
+  return true;
+}
+
+// Read old sessions in fixed-width rows. This avoids allocating a whole-file
+// buffer on the ESP8266 heap.
+static bool menuLogReadVisualRow(File& file, char out[MenuConsole::COLS + 1]) {
+  unsigned col = 0;
+  bool got = false;
+  while (file.available()) {
+    const int raw = file.read();
+    if (raw < 0) break;
+    const char c = (char)raw;
+    if (c == '\r') continue;
+    if (c == '\n') { got = true; break; }
+    out[col++] = (c >= 32 && c <= 126) ? c : ' ';
+    got = true;
+    if (col >= MenuConsole::COLS) {
+      if (file.peek() == '\r') file.read();
+      if (file.peek() == '\n') file.read();
+      break;
+    }
+  }
+  out[col] = '\0';
+  return got;
+}
+
+static unsigned menuLogCountVisualRows(File& file) {
+  if (!file) return 0;
+  file.seek(0, SeekSet);
+  unsigned rows = 0, col = 0;
+  bool any = false;
+  while (file.available()) {
+    const int raw = file.read();
+    if (raw < 0) break;
+    const char c = (char)raw;
+    if (c == '\r') continue;
+    if (c == '\n') { ++rows; col = 0; any = false; }
+    else {
+      ++col; any = true;
+      if (col >= MenuConsole::COLS) {
+        ++rows; col = 0; any = false;
+        if (file.peek() == '\r') file.read();
+        if (file.peek() == '\n') file.read();
+      }
+    }
+  }
+  if (any) ++rows;
+  file.seek(0, SeekSet);
+  return rows;
+}
+
+static void menuLogRenderSavedFile(unsigned visibleRows) {
+  File file = LittleFS.open(menu_log_view_path, "r");
+  const int hudTop = SCREEN_H - 16;
+  lcd.fillRect(0, 17, SCREEN_W, hudTop - 17, TFT_BLACK);
+  if (!file) {
+    menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
+    menuFontDrawTft("Unable to open log file", 4, 24, TFT_RED, TFT_BLACK, 4, SCREEN_W - 4);
+    menuFontEndTft();
+    return;
+  }
+  const unsigned totalRows = menu_saved_log_total_rows ? menu_saved_log_total_rows : menuLogCountVisualRows(file);
+  const unsigned maxOffset = totalRows > visibleRows ? totalRows - visibleRows : 0U;
+  if (menu_saved_log_scroll > maxOffset) menu_saved_log_scroll = maxOffset;
+  const unsigned firstRow = totalRows > visibleRows + menu_saved_log_scroll
+      ? totalRows - visibleRows - menu_saved_log_scroll : 0U;
+  char rowText[MenuConsole::COLS + 1] = {};
+  for (unsigned i = 0; i < firstRow; ++i)
+    if (!menuLogReadVisualRow(file, rowText)) break;
+  menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
+  for (unsigned row = 0; row < visibleRows; ++row) {
+    if (!menuLogReadVisualRow(file, rowText)) break;
+    menuFontDrawTft(rowText, 4, 21 + (int)row * 8, TFT_WHITE, TFT_BLACK, 4, SCREEN_W - 4);
+  }
+  menuFontEndTft();
+  file.close();
+}
+
 // One logging path fans out to Serial and the on-screen rolling diagnostics.
 // This is defined after menu_console exists but declared by device_platform.h.
 static void platformLogImpl(const char* format, ...) {
@@ -201,6 +495,7 @@ static void platformLogImpl(const char* format, ...) {
   vsnprintf(message, sizeof(message), format, args);
   va_end(args);
   Serial.print(message);
+  menuLogAppend(message);
 
   const char* color = "\x1b[37m";
   if (menuContainsIgnoreCase(message, "error") ||
@@ -242,6 +537,9 @@ static int menuItemCountForState() {
   if (app_state == STATE_MENU_ENGINE) return 3;
   if (app_state == STATE_MENU_RENDER) return 8;
   if (app_state == STATE_MENU_WIFI) return 3;
+  if (app_state == STATE_MENU_LOG_SETTINGS) return 5;
+  if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
+  if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) return 2;
   return 0;
 }
 
@@ -252,7 +550,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[1], "Engine Settings", nullptr, "Tune the sub-chunk", "and region cache.", "Controls memory use,", "streaming capacity.");
     menuSetItem(items[2], "Render Settings", nullptr, "Adjust camera/ray", "traversal settings.", "Balance image detail", "for render speed.");
     menuSetItem(items[3], "Wi-Fi Settings", nullptr, "Configure Wi-Fi mode", "and reconnect Wi-Fi.", "Connection changes;", "network status stays pinned.");
-    menuSetItem(items[4], "Show Log", nullptr, "Open full-screen console", "history viewer.", "Arrow keys scroll;", "Space returns to menu.");
+    menuSetItem(items[4], "Log Settings", nullptr, "Configure log recording,", "browse saved sessions,", "or view the live console.", "Manage stored log files.");
   } else if (app_state == STATE_MENU_PLAY) {
     snprintf(values[0], sizeof(values[0]), "Slot %u", (unsigned)cfg.world_slot + 1U);
     const char* mode = cfg.play_mode == 0 ? "LCD Only" : (cfg.play_mode == 2 ? "LCD+Srv" : "Server");
@@ -308,6 +606,28 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[0], "Wi-Fi Mode", values[0], "Choose AP/station", "operating mode.", "AP provides local", "control access.");
     menuSetItem(items[1], "Reconnect Wi-Fi", nullptr, "Retry station", "connection now.", "STA/AP status stays", "visible below.");
     menuSetItem(items[2], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+  } else if (app_state == STATE_MENU_LOG_SETTINGS) {
+    snprintf(values[1], sizeof(values[1]), "%s", menu_log_record_enabled ? "ON" : "OFF");
+    menuSetItem(items[0], "Show Session Log", nullptr, "Open the live rolling", "console history.", "Arrow keys scroll;", "Select returns here.");
+    menuSetItem(items[1], "Record Logs", values[1], "Append logs to flash", "as a separate session.", "Setting is remembered", "across reboots.");
+    menuSetItem(items[2], "See Logs", nullptr, "Browse saved session", "log files on LittleFS.", "Newest sessions appear", "first in the list.");
+    menuSetItem(items[3], "Wipe Logs", nullptr, "Delete all saved", "session log files.", "A confirmation is", "required before wiping.");
+    menuSetItem(items[4], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+  } else if (app_state == STATE_MENU_LOG_FILES) {
+    if (!menu_log_file_count) {
+      menuSetItem(items[0], "No Saved Logs", nullptr, "No recorded sessions", "were found in /logs.", nullptr, nullptr);
+      menuSetItem(items[1], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    } else {
+      for (unsigned i = 0; i < menu_log_file_count; ++i) {
+        const char* digits = menu_log_files[i] + 8;
+        snprintf(values[i], sizeof(values[i]), "#%.6s", digits);
+        menuSetItem(items[i], "Session", values[i], "Open this saved log", "in the full-screen", "scrollable viewer.", "Select returns to files.");
+      }
+      menuSetItem(items[menu_log_file_count], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    }
+  } else if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) {
+    menuSetItem(items[0], "Cancel", nullptr, "Keep all recorded", "session logs.", nullptr, nullptr);
+    menuSetItem(items[1], "Wipe All Logs", nullptr, "Permanently delete", "all saved session logs.", "The recording setting", "will remain unchanged.");
   }
 }
 
@@ -499,7 +819,10 @@ static const char* menuTitleForState() {
          app_state == STATE_MENU_PLAY ? "PLAY GAME" :
          app_state == STATE_MENU_NEW_WORLD ? "NEW WORLD" :
          app_state == STATE_MENU_ENGINE ? "ENGINE SETTINGS" :
-         app_state == STATE_MENU_RENDER ? "RENDER SETTINGS" : "WI-FI SETTINGS";
+         app_state == STATE_MENU_RENDER ? "RENDER SETTINGS" :
+         app_state == STATE_MENU_WIFI ? "WI-FI SETTINGS" :
+         app_state == STATE_MENU_LOG_SETTINGS ? "LOG SETTINGS" :
+         app_state == STATE_MENU_LOG_FILES ? "SAVED LOGS" : "WIPE LOGS?";
 }
 
 static void menuRenderDiagFinish(uint32_t startedUs, const char* kind) {
@@ -521,7 +844,8 @@ static void menuRenderDiagFinish(uint32_t startedUs, const char* kind) {
 
 static void renderMenuScreenTft() {
   const uint32_t renderStartedUs = micros();
-  if (!menu_dirty && menu_show_log && (menu_status_dirty || menu_console_dirty))
+  if (!menu_dirty && (menu_show_log || menu_show_file_log) &&
+      (menu_status_dirty || menu_console_dirty))
     menu_dirty = true;
   if (!menu_dirty) {
     if (menu_status_dirty || menu_console_dirty) {
@@ -562,7 +886,8 @@ static void renderMenuScreenTft() {
   menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30,
                   &font_kouzuNx8);
   char pageText[12];
-  if (menu_show_log) snprintf(pageText, sizeof(pageText), "LOG-%u", menu_history_scroll);
+  if (menu_show_log) snprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
+  else if (menu_show_file_log) snprintf(pageText, sizeof(pageText), "OLD-%u", menu_saved_log_scroll);
   else snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PAGE);
   const int pageWidth = menuFontWidth(pageText);
@@ -596,6 +921,18 @@ static void renderMenuScreenTft() {
     menu_status_dirty = false;
     menu_console_dirty = false;
     menuRenderDiagFinish(renderStartedUs, "log");
+    return;
+  }
+  if (menu_show_file_log) {
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
+    const int hudTop = SCREEN_H - 16;
+    const unsigned visibleLogRows = (unsigned)(hudTop - 18) / 8U;
+    menuLogRenderSavedFile(visibleLogRows);
+    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
+    menuRenderConsole(true, false, hudTop, 0);
+    menu_status_dirty = false;
+    menu_console_dirty = false;
+    menuRenderDiagFinish(renderStartedUs, "saved-log");
     return;
   }
 
@@ -829,6 +1166,24 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     }
     return;
   }
+  if (menu_show_file_log) {
+    const unsigned visibleRows = (unsigned)((SCREEN_H - 16 - 18) / 8);
+    const unsigned totalRows = menu_saved_log_total_rows;
+    const unsigned maxOffset = totalRows > visibleRows ? totalRows - visibleRows : 0U;
+    if (select_pressed) {
+      menu_show_file_log = false;
+      menu_log_view_path[0] = '\0';
+      menu_saved_log_scroll = 0;
+      menu_saved_log_total_rows = 0;
+      menu_dirty = true;
+      menu_sync_req = true;
+    } else if (nav_dir < 0 && menu_saved_log_scroll < maxOffset) {
+      ++menu_saved_log_scroll; menu_dirty = true; menu_sync_req = true;
+    } else if (nav_dir > 0 && menu_saved_log_scroll > 0) {
+      --menu_saved_log_scroll; menu_dirty = true; menu_sync_req = true;
+    }
+    return;
+  }
 
   if (nav_dir != 0) {
     menu_scroll_direction = (int8_t)(nav_dir > 0 ? 1 : -1);
@@ -854,6 +1209,11 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if (menu_cursor == 3) {
       app_state = STATE_MENU_WIFI; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 4) {
+      app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
+    }
+  }
+  else if (app_state == STATE_MENU_LOG_SETTINGS) {
+    if (menu_cursor == 0 && select_pressed) {
 #if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
       platformLog("[LOG] Full-screen viewer requires TFT display\n");
 #else
@@ -861,6 +1221,51 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       menu_history_scroll = 0;
       menu_dirty = true; menu_sync_req = true;
 #endif
+    } else if (menu_cursor == 1 && (adj_dir != 0 || select_pressed)) {
+      const bool enabled = !menu_log_record_enabled;
+      if (menuLogSetRecording(enabled))
+        platformLog("[LOG] File recording %s\n", enabled ? "enabled" : "disabled");
+      else
+        platformLog("[LOG] ERROR | Could not %s file recording\n", enabled ? "enable" : "disable");
+      menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 2 && select_pressed) {
+      menuLogRefreshFiles();
+      app_state = STATE_MENU_LOG_FILES; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 3 && select_pressed) {
+      app_state = STATE_MENU_LOG_WIPE_CONFIRM; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 4 && select_pressed) {
+      app_state = STATE_MENU_MAIN; menu_cursor = 4; menu_dirty = true; menu_sync_req = true;
+    }
+  }
+  else if (app_state == STATE_MENU_LOG_FILES) {
+    const int fileCount = (int)menu_log_file_count;
+    if (select_pressed) {
+      if (menu_cursor >= 0 && menu_cursor < fileCount) {
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
+        platformLog("[LOG] Saved log viewer requires TFT display\n");
+#else
+        snprintf(menu_log_view_path, sizeof(menu_log_view_path), "/logs/%s", menu_log_files[(unsigned)menu_cursor]);
+        menu_saved_log_scroll = 0;
+        File selectedLog = LittleFS.open(menu_log_view_path, "r");
+        menu_saved_log_total_rows = selectedLog ? menuLogCountVisualRows(selectedLog) : 0U;
+        if (selectedLog) selectedLog.close();
+        menu_show_file_log = true;
+        menu_dirty = true; menu_sync_req = true;
+#endif
+      } else if (fileCount == 0 && menu_cursor == 0) {
+        // Informational placeholder when no session files exist.
+      } else {
+        app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
+      }
+    }
+  }
+  else if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) {
+    if (select_pressed) {
+      if (menu_cursor == 1) {
+        const bool ok = menuLogRemoveSessions();
+        platformLog(ok ? "[LOG] Saved session logs wiped\n" : "[LOG] ERROR | Failed to wipe saved logs\n");
+      }
+      app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
     }
   }
   else if (app_state == STATE_MENU_PLAY) {

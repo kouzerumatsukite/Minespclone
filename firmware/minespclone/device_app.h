@@ -9,39 +9,54 @@ static void appSetup() {
   Serial.begin(115200);
   delay(100);
   MinespcloneDiag::beginBoot();
+  platformHeapTrace("boot: serial ready");
   platformLog("\n[ESP8266] Initializing Voxel Engine + WebGL Render Server...\n");
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_FILESYSTEM);
+  platformHeapTrace("before LittleFS");
   fs_ready = LittleFS.begin();
+  platformHeapTrace("after LittleFS");
+  menuLogLoadRecordSetting();
   loadConfig();
   refreshSavedWorldFlag();
+  platformHeapTrace("after saved-world scan");
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_DISPLAY_INIT);
 #if MINESPCLONE_SSD1306_MENU
   platformLog("[OLED] Initializing OLED...\n");
+  platformHeapTrace("before OLED init");
   if (platformBeginSsd1306Menu()) {
     oled_menu_canvas.bindPixelSink(&oled, platformOledMenuDrawPixel, platformOledMenuClear);
   } else {
     platformLog("[OLED] SSD1306 unavailable; continuing with remaining display\n");
   }
+  platformHeapTrace("after OLED init");
 #endif
 #if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
+  platformHeapTrace("before TFT init");
   lcd.init();
+  platformHeapTrace("after TFT init");
   lcd.setRotation(2);
   lcd.setSwapBytes(true);
   lcd.fillScreen(rgb565(8, 12, 21));
+  platformHeapTrace("after TFT clear");
 #endif
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_TEXTURE_INIT);
+  platformHeapTrace("before textures");
   initTexturesAndPalette();
+  platformHeapTrace("after textures");
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_INIT);
+  platformHeapTrace("before WiFi/server");
   initWifiAndWebSocket();
+  platformHeapTrace("after WiFi/server");
 
   app_state = STATE_SPLASH;
   splash_start_ms = millis();
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_DRAW);
   drawSplashScreen();
+  platformHeapTrace("after splash draw");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_IDLE);
 
   platformLog("[ESP8266] Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
