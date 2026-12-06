@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63m — TFT variable-length menu descriptions
+Moves TFT menu descriptions to flash-resident, ID-keyed strings with ANSI parsing, explicit newlines, wrapping, and an optional description panel. Leaves the OLED four-slot path unchanged.
+Details: [V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md](version_history/V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md)
+
 # V63k — Remote controller console UI
 Makes the ESP remote-control console toggle more visible and adds a draggable/keyboard-accessible width splitter.
 Details: [V63k_CHANGELOG.md](version_history/V63k_CHANGELOG.md) · [V63k_Remote_Console_Resizer.md](version_history/V63k_Remote_Console_Resizer.md)
@@ -575,10 +579,3 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 - Added simulator WebSocket console before Pause game, using the firmware's existing command protocol and command-scoped log streaming.
 - Reworked touch controls into a joystick row plus left Copy/Mine/Place and right Jump/Sneak vertical stacks.
 - See `version_history/V63h_WASM_Console_And_Altitude.md`.
-
-## Menu database refactor — Step 1
-
-- Added the flash-resident menu descriptor type system and stable page/item identifiers.
-- Added flash-safe descriptor and string access helpers for ESP8266/ESP32 targets.
-- Added a strict C++11 host test covering descriptor reads and ANSI description bytes.
-- Existing menu construction, rendering, navigation, and actions remain unchanged in this checkpoint.

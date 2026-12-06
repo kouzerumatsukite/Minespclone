@@ -1,5 +1,7 @@
 #pragma once
 #include "device_oled_menu.h"
+#include "menu_database.h"
+#include "menu_tft_descriptions.h"
 #include "menu_console.h"
 #include "save_map.h"
 #include "device_font.h"
@@ -139,7 +141,9 @@ static void drawSplashScreen() {
 struct DeviceMenuItem {
   const char* label;
   const char* value;
-  const char* description[4];
+  const char* description[4]; // Legacy OLED adapter; intentionally unchanged.
+  const char* tftDescription; // Single variable-length descriptor string (flash or RAM).
+  bool tftDescriptionInProgmem;
 };
 
 static MenuConsole menu_console;
@@ -553,6 +557,76 @@ static void menuSetItem(DeviceMenuItem& item, const char* label, const char* val
   item.label = label; item.value = value;
   item.description[0] = d0; item.description[1] = d1;
   item.description[2] = d2; item.description[3] = d3;
+  item.tftDescription = nullptr;
+  item.tftDescriptionInProgmem = false;
+}
+
+// TFT menu descriptions are independent, variable-length flash strings.
+// The legacy four-slot fields above remain exclusively for the OLED adapter.
+
+
+static MenuItemId menuTftItemIdForIndex(int index) {
+  if (index < 0) return MENU_ITEM_NONE;
+  switch (app_state) {
+    case STATE_MENU_MAIN: {
+      static const MenuItemId ids[] = { MENU_ITEM_MAIN_PLAY_GAME, MENU_ITEM_MAIN_ENGINE_SETTINGS,
+        MENU_ITEM_MAIN_RENDER_SETTINGS, MENU_ITEM_MAIN_WIFI_SETTINGS, MENU_ITEM_MAIN_LOG_SETTINGS };
+      return index < 5 ? ids[index] : MENU_ITEM_NONE;
+    }
+    case STATE_MENU_PLAY: {
+      static const MenuItemId ids[] = { MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE,
+        MENU_ITEM_PLAY_CONTINUE_WORLD, MENU_ITEM_PLAY_NEW_WORLD, MENU_ITEM_PLAY_BACK };
+      return index < 5 ? ids[index] : MENU_ITEM_NONE;
+    }
+    case STATE_MENU_NEW_WORLD: {
+      static const MenuItemId ids[] = { MENU_ITEM_NEW_WORLD_PRESET, MENU_ITEM_NEW_WORLD_SEED,
+        MENU_ITEM_NEW_WORLD_HORIZ_SIZE, MENU_ITEM_NEW_WORLD_GROUND_HEIGHT,
+        MENU_ITEM_NEW_WORLD_WATER_LEVEL, MENU_ITEM_NEW_WORLD_START, MENU_ITEM_NEW_WORLD_BACK };
+      return index < 7 ? ids[index] : MENU_ITEM_NONE;
+    }
+    case STATE_MENU_ENGINE: {
+      static const MenuItemId ids[] = { MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGION_CACHE, MENU_ITEM_ENGINE_BACK };
+      return index < 3 ? ids[index] : MENU_ITEM_NONE;
+    }
+    case STATE_MENU_RENDER: {
+      static const MenuItemId ids[] = { MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS,
+        MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CROSSHAIR, MENU_ITEM_RENDER_INTERLACE,
+        MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK };
+      return index < 8 ? ids[index] : MENU_ITEM_NONE;
+    }
+    case STATE_MENU_WIFI: {
+      static const MenuItemId ids[] = { MENU_ITEM_WIFI_MODE, MENU_ITEM_WIFI_SCAN,
+        MENU_ITEM_WIFI_RECONNECT, MENU_ITEM_WIFI_BACK };
+      return index < 4 ? ids[index] : MENU_ITEM_NONE;
+    }
+    case STATE_MENU_LOG_SETTINGS: {
+      static const MenuItemId ids[] = { MENU_ITEM_LOG_SHOW_SESSION, MENU_ITEM_LOG_RECORD,
+        MENU_ITEM_LOG_BROWSE, MENU_ITEM_LOG_WIPE, MENU_ITEM_LOG_BACK };
+      return index < 5 ? ids[index] : MENU_ITEM_NONE;
+    }
+    case STATE_MENU_LOG_FILES:
+      if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_NONE;
+      return index < (int)menu_log_file_count ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_LOG_FILES_BACK;
+    case STATE_MENU_LOG_WIPE_CONFIRM:
+      return index == 0 ? MENU_ITEM_LOG_WIPE_CANCEL : (index == 1 ? MENU_ITEM_LOG_WIPE_CONFIRM : MENU_ITEM_NONE);
+    default: return MENU_ITEM_NONE;
+  }
+}
+
+static void menuAssignTftDescriptions(DeviceMenuItem* items, int count) {
+  for (int i = 0; i < count; ++i) {
+    items[i].tftDescription = menuTftDescriptionForId(menuTftItemIdForIndex(i));
+    items[i].tftDescriptionInProgmem = items[i].tftDescription != nullptr;
+    // The empty log-list state has its own concise runtime context.
+    if (app_state == STATE_MENU_LOG_FILES && !menu_log_file_count && i == 0)
+      items[i].tftDescription = menu_desc_log_empty;
+  }
+}
+
+// Runtime-generated descriptions use ordinary RAM and the same TFT renderer.
+static void menuSetTftDescription(DeviceMenuItem& item, const char* description) {
+  item.tftDescription = description;
+  item.tftDescriptionInProgmem = false;
 }
 
 static int menuItemCountForState() {
@@ -702,57 +776,74 @@ static void menuDescriptionApplySgr(const unsigned* params, unsigned count,
   }
 }
 
-// Render all four description slots. Each non-empty slot starts a new visual
-// line; long text wraps at the right edge. ANSI bytes never advance the cursor.
+// Render one variable-length description. Character access is flash-safe for
+// PROGMEM strings and remains compatible with runtime RAM strings.
+static char menuTftDescriptionChar(const char* text, size_t offset, bool inProgmem) {
+  if (!text) return '\0';
+  return inProgmem ? menuDatabaseReadChar(text, offset) : text[offset];
+}
+
 static bool menuRenderDescription(const DeviceMenuItem& item, int& finalY) {
+  const char* text = item.tftDescription;
+  if (!text || menuTftDescriptionChar(text, 0, item.tftDescriptionInProgmem) == '\0') {
+    finalY = 60;
+    return false;
+  }
+
   const uint16_t panelBg = rgb565(17, 24, 39);
   int x = 4;
   int y = 61;
   bool drewVisible = false;
+  uint16_t color = TFT_CYAN;
+  bool bold = false;
+  size_t offset = 0;
   menuFontBeginTft(panelBg, 4, SCREEN_W - 4);
-  for (unsigned line = 0; line < 4; ++line) {
-    const char* text = item.description[line];
-    if (!text || !text[0]) continue;
-    if (drewVisible) { x = 4; y += 8; }
-    uint16_t color = drewVisible ? TFT_LIGHTGREY : TFT_CYAN;
-    bool bold = false;
-    while (*text) {
-      if ((uint8_t)text[0] == 0x1B && text[1] == '[') {
-        text += 2;
-        unsigned params[8] = {}, count = 0, value = 0;
-        bool haveValue = false;
-        while (*text) {
-          const char c = *text++;
-          if (c >= '0' && c <= '9') {
-            value = value * 10U + (unsigned)(c - '0');
-            if (value > 255U) value = 255U;
-            haveValue = true;
-          } else if (c == ';' || c == 'm') {
-            if (count < 8) params[count++] = haveValue ? value : 0U;
-            value = 0; haveValue = false;
-            if (c == 'm') break;
-          } else {
-            while (*text && (*text < '@' || *text > '~')) ++text;
-            if (*text) ++text;
-            break;
+
+  for (;;) {
+    const char ch = menuTftDescriptionChar(text, offset, item.tftDescriptionInProgmem);
+    if (!ch) break;
+    if ((uint8_t)ch == 0x1B && menuTftDescriptionChar(text, offset + 1, item.tftDescriptionInProgmem) == '[') {
+      offset += 2;
+      unsigned params[8] = {}, count = 0, value = 0;
+      bool haveValue = false;
+      for (;;) {
+        const char c = menuTftDescriptionChar(text, offset++, item.tftDescriptionInProgmem);
+        if (!c) break;
+        if (c >= '0' && c <= '9') {
+          value = value * 10U + (unsigned)(c - '0');
+          if (value > 255U) value = 255U;
+          haveValue = true;
+        } else if (c == ';' || c == 'm') {
+          if (count < 8) params[count++] = haveValue ? value : 0U;
+          value = 0; haveValue = false;
+          if (c == 'm') break;
+        } else {
+          while (c && (c < '@' || c > '~')) {
+            // Continue consuming malformed CSI bytes without drawing them.
+            const char next = menuTftDescriptionChar(text, offset++, item.tftDescriptionInProgmem);
+            if (!next) break;
           }
+          break;
         }
-        menuDescriptionApplySgr(params, count, color, bold);
-        continue;
       }
-      const char ch = *text++;
-      if (ch == '\r') { x = 4; continue; }
-      if (ch == '\n') { x = 4; y += 8; continue; }
-      if ((uint8_t)ch < 32 || (uint8_t)ch > 126) continue;
-      char glyph[2] = {ch, 0};
-      const int advance = font_width(glyph);
-      if (advance <= 0) continue;
-      if (x + advance > SCREEN_W - 4) { x = 4; y += 8; }
-      menuFontCharTftRaw(ch, x, y, color);
-      x += advance;
-      drewVisible = true;
+      menuDescriptionApplySgr(params, count, color, bold);
+      continue;
     }
+
+    ++offset;
+    if (ch == '\r') { x = 4; continue; }
+    if (ch == '\n') { x = 4; y += 8; if (y >= SCREEN_H - 16) break; continue; }
+    if ((uint8_t)ch < 32 || (uint8_t)ch > 126) continue;
+    char glyph[2] = { ch, 0 };
+    const int advance = font_width(glyph);
+    if (advance <= 0) continue;
+    if (x + advance > SCREEN_W - 4) { x = 4; y += 8; }
+    if (y >= SCREEN_H - 16) break;
+    menuFontCharTftRaw(ch, x, y, color);
+    x += advance;
+    drewVisible = true;
   }
+
   menuFontEndTft();
   finalY = drewVisible ? y + 8 : 60;
   return drewVisible;
@@ -1214,6 +1305,7 @@ static void renderMenuScreenTft() {
   char values[8][20] = {};
   int count = 0;
   menuBuildItems(items, values, count);
+  menuAssignTftDescriptions(items, count);
   if (count <= 0) {
     menuRenderDiagFinish(renderStartedUs, "empty");
     return;
@@ -1322,9 +1414,17 @@ static void renderMenuScreenTft() {
   // Paint a temporary description canvas, then use the renderer's final
   // cursor position as the panel boundary. Empty descriptions create no panel.
   const uint16_t panelBg = rgb565(17, 24, 39);
-  lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
-  lcd.fillRect(0, 60, SCREEN_W, SCREEN_H - 76, panelBg);
+  // Clear the whole lower viewport first so a previous description cannot
+  // leave stale pixels when the newly selected item has no description.
+  lcd.fillRect(0, 59, SCREEN_W, SCREEN_H - 75, TFT_BLACK);
   int descriptionBottom = 60;
+  const char* selectedDescription = items[(int)menu_cursor].tftDescription;
+  const bool descriptionPresent = selectedDescription &&
+      menuTftDescriptionChar(selectedDescription, 0, items[(int)menu_cursor].tftDescriptionInProgmem) != '\0';
+  if (descriptionPresent) {
+    lcd.fillRect(0, 60, SCREEN_W, SCREEN_H - 76, panelBg);
+    lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
+  }
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DESCRIPTION);
   const bool hasDescription = menuRenderDescription(items[(int)menu_cursor], descriptionBottom);
   if (hasDescription) {
@@ -1333,6 +1433,7 @@ static void renderMenuScreenTft() {
     lcd.drawFastHLine(0, descriptionBottom, SCREEN_W, TFT_DARKGREY);
     menu_live_console_top = descriptionBottom + 1;
   } else {
+    // nullptr and empty strings suppress the panel entirely, including rules.
     menu_live_console_top = 60;
   }
 
