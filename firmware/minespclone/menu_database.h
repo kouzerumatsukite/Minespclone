@@ -1,0 +1,148 @@
+#pragma once
+
+// Static, flash-resident menu metadata types.
+// This header intentionally does not alter menu construction or dispatch yet.
+
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+
+#if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32) || defined(__AVR__)
+  #include <pgmspace.h>
+#else
+  // Host builds use ordinary addressable memory for PROGMEM test fixtures.
+  #ifndef PROGMEM
+    #define PROGMEM
+  #endif
+#endif
+
+// Page identity is separate from item identity: a page owns a list of items,
+// while an item is one selectable row within that page.
+enum MenuPageId : uint8_t {
+  MENU_PAGE_NONE = 0,
+  MENU_PAGE_MAIN,
+  MENU_PAGE_PLAY_GAME,
+  MENU_PAGE_NEW_WORLD,
+  MENU_PAGE_ENGINE_SETTINGS,
+  MENU_PAGE_RENDER_SETTINGS,
+  MENU_PAGE_WIFI_SETTINGS,
+  MENU_PAGE_LOG_SETTINGS,
+  MENU_PAGE_LOG_FILES,
+  MENU_PAGE_LOG_WIPE_CONFIRM
+};
+
+// Stable identity for individual menu entries. IDs are not cursor positions.
+enum MenuItemId : uint16_t {
+  MENU_ITEM_NONE = 0,
+
+  MENU_ITEM_MAIN_PLAY_GAME,
+  MENU_ITEM_MAIN_ENGINE_SETTINGS,
+  MENU_ITEM_MAIN_RENDER_SETTINGS,
+  MENU_ITEM_MAIN_WIFI_SETTINGS,
+  MENU_ITEM_MAIN_LOG_SETTINGS,
+
+  MENU_ITEM_PLAY_SAVE_SLOT,
+  MENU_ITEM_PLAY_RUN_MODE,
+  MENU_ITEM_PLAY_CONTINUE_WORLD,
+  MENU_ITEM_PLAY_NEW_WORLD,
+  MENU_ITEM_PLAY_BACK,
+
+  MENU_ITEM_NEW_WORLD_PRESET,
+  MENU_ITEM_NEW_WORLD_SEED,
+  MENU_ITEM_NEW_WORLD_HORIZ_SIZE,
+  MENU_ITEM_NEW_WORLD_GROUND_HEIGHT,
+  MENU_ITEM_NEW_WORLD_WATER_LEVEL,
+  MENU_ITEM_NEW_WORLD_START,
+  MENU_ITEM_NEW_WORLD_BACK,
+
+  MENU_ITEM_ENGINE_SLAB_POOL,
+  MENU_ITEM_ENGINE_REGION_CACHE,
+  MENU_ITEM_ENGINE_BACK,
+
+  MENU_ITEM_RENDER_FOV,
+  MENU_ITEM_RENDER_RAY_STEPS,
+  MENU_ITEM_RENDER_FOG,
+  MENU_ITEM_RENDER_CROSSHAIR,
+  MENU_ITEM_RENDER_INTERLACE,
+  MENU_ITEM_RENDER_RENDERER,
+  MENU_ITEM_RENDER_PACKET_RAYS,
+  MENU_ITEM_RENDER_BACK,
+
+  MENU_ITEM_WIFI_MODE,
+  MENU_ITEM_WIFI_SCAN,
+  MENU_ITEM_WIFI_RECONNECT,
+  MENU_ITEM_WIFI_BACK,
+
+  MENU_ITEM_LOG_SHOW_SESSION,
+  MENU_ITEM_LOG_RECORD,
+  MENU_ITEM_LOG_BROWSE,
+  MENU_ITEM_LOG_WIPE,
+  MENU_ITEM_LOG_BACK,
+
+  MENU_ITEM_LOG_FILE_ENTRY,
+  MENU_ITEM_LOG_FILES_BACK,
+  MENU_ITEM_LOG_WIPE_CANCEL,
+  MENU_ITEM_LOG_WIPE_CONFIRM
+};
+
+enum MenuAction : uint8_t {
+  MENU_ACTION_NONE = 0,
+  MENU_ACTION_ENTER_MENU,
+  MENU_ACTION_EXECUTE,
+  MENU_ACTION_ADJUST,
+  MENU_ACTION_BACK
+};
+
+enum MenuParamType : uint8_t {
+  MENU_PARAM_NONE = 0,
+  MENU_PARAM_UINT16,
+  MENU_PARAM_MENU_PAGE,
+  MENU_PARAM_POINTER
+};
+
+union MenuActionValue {
+  uint16_t number;
+  MenuPageId page;
+  const void* pointer;
+};
+
+struct MenuActionParam {
+  MenuParamType type;
+  MenuActionValue value;
+};
+
+// All strings referenced by a descriptor are expected to reside in flash
+// alongside the descriptor. Runtime values remain outside this structure.
+struct MenuDescriptor {
+  MenuItemId id;
+  const char* name;
+  const char* description;  // May contain ANSI SGR sequences and '\\n'.
+  MenuAction action;
+  MenuActionParam parameter;
+};
+
+// Copy a complete descriptor out of flash before inspecting its fields.
+// memcpy_P is supplied by the ESP pgmspace compatibility layer; on host,
+// ordinary memcpy is sufficient because PROGMEM is empty.
+static inline void menuDatabaseRead(const MenuDescriptor* source,
+                                    MenuDescriptor& destination) {
+#if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32) || defined(__AVR__)
+  memcpy_P(&destination, source, sizeof(MenuDescriptor));
+#else
+  memcpy(&destination, source, sizeof(MenuDescriptor));
+#endif
+}
+
+// Read a flash-resident string one byte at a time. This avoids treating a
+// PROGMEM string as an ordinary RAM pointer on ESP8266.
+static inline char menuDatabaseReadChar(const char* source, size_t offset) {
+#if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32) || defined(__AVR__)
+  return (char)pgm_read_byte(source + offset);
+#else
+  return source[offset];
+#endif
+}
+
+static inline bool menuDatabaseIdValid(MenuItemId id) {
+  return id > MENU_ITEM_NONE && id <= MENU_ITEM_LOG_WIPE_CONFIRM;
+}

@@ -575,3 +575,10 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 - Added simulator WebSocket console before Pause game, using the firmware's existing command protocol and command-scoped log streaming.
 - Reworked touch controls into a joystick row plus left Copy/Mine/Place and right Jump/Sneak vertical stacks.
 - See `version_history/V63h_WASM_Console_And_Altitude.md`.
+
+## Menu database refactor — Step 1
+
+- Added the flash-resident menu descriptor type system and stable page/item identifiers.
+- Added flash-safe descriptor and string access helpers for ESP8266/ESP32 targets.
+- Added a strict C++11 host test covering descriptor reads and ANSI description bytes.
+- Existing menu construction, rendering, navigation, and actions remain unchanged in this checkpoint.

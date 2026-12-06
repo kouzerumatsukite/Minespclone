@@ -2,18 +2,6 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
-#include <stdlib.h>
-
-#if defined(ARDUINO)
-  #include <pgmspace.h>
-#else
-  #ifndef PROGMEM
-    #define PROGMEM
-  #endif
-  #ifndef pgm_read_byte
-    #define pgm_read_byte(p) (*(const uint8_t*)(p))
-  #endif
-#endif
 
 // Shared Wi-Fi keyboard renderer. Geometry, labels and colors live here;
 // firmware and host preview provide only primitive drawing callbacks.
@@ -37,52 +25,6 @@ struct State {
   const char* networkName;
   const char* password;
 };
-
-// Logical coordinates are retained for the existing action handler, while
-// physical bounds drive directional navigation. All entries fit in flash.
-enum KeyType : uint8_t { KEY_CHAR, KEY_SHIFT, KEY_MODE, KEY_DELETE, KEY_SHOW, KEY_SPACE, KEY_BACK, KEY_DONE };
-struct KeyPosition { int8_t x, y; uint8_t w, h, type, row, col; };
-static const KeyPosition KEY_MAP[] PROGMEM = {
-  {4,48,11,14,KEY_CHAR,0,0},{16,48,11,14,KEY_CHAR,0,1},{28,48,11,14,KEY_CHAR,0,2},{40,48,11,14,KEY_CHAR,0,3},{52,48,11,14,KEY_CHAR,0,4},{64,48,11,14,KEY_CHAR,0,5},{76,48,11,14,KEY_CHAR,0,6},{88,48,11,14,KEY_CHAR,0,7},{100,48,11,14,KEY_CHAR,0,8},{112,48,11,14,KEY_CHAR,0,9},
-  {10,64,11,14,KEY_CHAR,1,0},{22,64,11,14,KEY_CHAR,1,1},{34,64,11,14,KEY_CHAR,1,2},{46,64,11,14,KEY_CHAR,1,3},{58,64,11,14,KEY_CHAR,1,4},{70,64,11,14,KEY_CHAR,1,5},{82,64,11,14,KEY_CHAR,1,6},{94,64,11,14,KEY_CHAR,1,7},{106,64,11,14,KEY_CHAR,1,8},
-  {2,80,19,14,KEY_SHIFT,2,0},{22,80,11,14,KEY_CHAR,2,1},{34,80,11,14,KEY_CHAR,2,2},{46,80,11,14,KEY_CHAR,2,3},{58,80,11,14,KEY_CHAR,2,4},{70,80,11,14,KEY_CHAR,2,5},{82,80,11,14,KEY_CHAR,2,6},{94,80,11,14,KEY_CHAR,2,7},{106,80,19,14,KEY_DELETE,2,8},
-  {2,98,28,14,KEY_MODE,3,0},{32,98,38,14,KEY_SPACE,3,1},{72,98,28,14,KEY_BACK,3,2},{102,98,24,14,KEY_DONE,3,3},
-  {98,30,26,14,KEY_SHOW,4,0}
-};
-static constexpr uint8_t KEY_COUNT = sizeof(KEY_MAP)/sizeof(KEY_MAP[0]);
-static inline KeyPosition keyPosition(uint8_t i) {
-  KeyPosition k;
-  const uint8_t* src=(const uint8_t*)&KEY_MAP[i]; uint8_t* dst=(uint8_t*)&k;
-  for(uint8_t n=0;n<sizeof(KeyPosition);++n) dst[n]=pgm_read_byte(src+n);
-  return k;
-}
-static inline int selectedKeyIndex(uint8_t row,uint8_t col) {
-  for(uint8_t i=0;i<KEY_COUNT;++i){KeyPosition k=keyPosition(i);if(k.row==row&&k.col==col)return i;}
-  return -1;
-}
-static inline bool navigate(uint8_t& row,uint8_t& col,int dx,int dy) {
-  const int current=selectedKeyIndex(row,col);
-  if(current<0) return false;
-  const KeyPosition from=keyPosition((uint8_t)current);
-  const int fx=from.x+from.w/2, fy=from.y+from.h/2;
-  int best=-1, bestDistance=0x7fffffff, bestForward=0x7fff;
-  for(uint8_t i=0;i<KEY_COUNT;++i) {
-    if(i==(uint8_t)current) continue;
-    const KeyPosition k=keyPosition(i);
-    const int cx=k.x+k.w/2, cy=k.y+k.h/2;
-    const int vx=cx-fx, vy=cy-fy;
-    const int forward=dx?vx*dx:vy*dy;
-    if(forward<=0) continue;
-    const int distance=vx*vx+vy*vy;
-    if(distance<bestDistance || (distance==bestDistance && forward<bestForward)) {
-      best=(int)i; bestDistance=distance; bestForward=forward;
-    }
-  }
-  if(best<0) return false;
-  const KeyPosition target=keyPosition((uint8_t)best);
-  row=target.row; col=target.col;
-  return true;
-}
 
 static constexpr uint16_t color(uint8_t r, uint8_t g, uint8_t b) {
   return (uint16_t)(((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3));
@@ -132,7 +74,7 @@ static inline void render(const Backend& b, const State& st) {
   size_t n=strlen(pass); if(n>19){pass+=n-19;n=19;}
   if(st.passwordVisible) text(b,pass,7,33,GREEN,FIELD);
   else { memset(masked,'*',n); masked[n]=0; text(b,masked,7,33,GREEN,FIELD); }
-  button(b,"SHOW",98,30,26,st.selectedRow==4&&st.selectedCol==0,FIELD);
+  button(b,"SHOW",98,30,26,false,FIELD);
 
   static const char* alphalo[3]={"qwertyuiop","asdfghjkl","zxcvbnm"};
   static const char* alphahi[3]={"QWERTYUIOP","ASDFGHJKL","ZXCVBNM"};
@@ -147,10 +89,10 @@ static inline void render(const Backend& b, const State& st) {
   button(b,"SFT",2,80,19,st.selectedRow==2&&st.selectedCol==0);
   for(unsigned i=0;i<strlen(rows[2])&&i<7;++i)
     key(b,rows[2][i],22+(int)i*12,80,st.selectedRow==2&&st.selectedCol==i+1);
-  button(b,"DEL",106,80,19,st.selectedRow==2&&st.selectedCol==8);
-  button(b,"?123",2,98,28,st.selectedRow==3&&st.selectedCol==0);
+  button(b,"DEL",106,80,19,st.selectedRow==1&&st.selectedCol==9);
+  button(b,"BACK",72,98,28,st.selectedRow==3&&st.selectedCol==0,PURPLE);
   button(b,"SPACE",32,98,38,st.selectedRow==3&&st.selectedCol==1);
-  button(b,"BACK",72,98,28,st.selectedRow==3&&st.selectedCol==2,PURPLE);
+  button(b,"?123",2,98,28,st.selectedRow==3&&st.selectedCol==2);
   button(b,"DONE",102,98,24,st.selectedRow==3&&st.selectedCol==3,DONE);
   text(b,"Use arrows to move / select",4,117,WHITE,BG);
   b.drawHLine(b.context,0,126,128,GREY);

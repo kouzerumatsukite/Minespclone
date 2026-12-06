@@ -968,36 +968,87 @@ static void wifiManagerConnectCandidate() {
 
 static void wifiManagerKeyboardAction() {
   static const char* alphaRows[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+  // Printable ASCII punctuation is split across the two symbol pages with no
+  // duplicates: 123 owns 16 marks; SYM owns the remaining 16.
   static const char* numberRows[3] = {"1234567890", "@#$%&-+()", "_!?.,;="};
   static const char* symbolRows[3] = {"\"'*/:<>", "[\\]^`{|}~", ""};
-  if (wifi_keyboard_row == 4 && wifi_keyboard_col == 0) {
-    wifi_password_visible = !wifi_password_visible;
-  } else if (wifi_keyboard_row == 3) {
+
+  if (wifi_keyboard_row == 3) {
     switch (wifi_keyboard_col) {
-      case 0:
-        if (wifi_keyboard_numbers || wifi_keyboard_symbols) { wifi_keyboard_numbers=false; wifi_keyboard_symbols=false; }
-        else { wifi_keyboard_numbers=true; wifi_keyboard_symbols=false; }
+      case 0: // BACK: discard this password and return to the scan list.
+        wifi_password_input[0] = '\0';
+        wifi_ui_page = 1;
+        wifi_keyboard_row = wifi_keyboard_col = 0;
         break;
-      case 1: { size_t n=strlen(wifi_password_input); if(n<sizeof(wifi_password_input)-1){wifi_password_input[n]=' ';wifi_password_input[n+1]='\0';} } break;
-      case 2: wifi_password_input[0]='\0'; wifi_ui_page=1; wifi_keyboard_row=wifi_keyboard_col=0; break;
+      case 1: // SPACE
+        if (strlen(wifi_password_input) < sizeof(wifi_password_input) - 1) {
+          const size_t n = strlen(wifi_password_input);
+          wifi_password_input[n] = ' ';
+          wifi_password_input[n + 1] = '\0';
+        }
+        break;
+      case 2: wifi_password_visible = !wifi_password_visible; break;
       case 3: wifiManagerConnectCandidate(); return;
     }
-  } else if (wifi_keyboard_row == 2 && wifi_keyboard_col == 0) {
-    if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) wifi_keyboard_upper=!wifi_keyboard_upper;
-    else if (wifi_keyboard_numbers) {wifi_keyboard_numbers=false;wifi_keyboard_symbols=true;}
-    else {wifi_keyboard_symbols=false;wifi_keyboard_numbers=true;}
-  } else if (wifi_keyboard_row == 2 && wifi_keyboard_col == 8) {
-    size_t n=strlen(wifi_password_input); if(n)wifi_password_input[n-1]='\0';
-  } else if (wifi_keyboard_row == 2 && wifi_keyboard_col >= 1 && wifi_keyboard_col <= 7) {
-    const char* rowText=wifi_keyboard_symbols?symbolRows[2]:wifi_keyboard_numbers?numberRows[2]:alphaRows[2];
-    unsigned index=wifi_keyboard_col-1;
-    if(index<strlen(rowText)&&strlen(wifi_password_input)<sizeof(wifi_password_input)-1){size_t n=strlen(wifi_password_input);char ch=rowText[index];if(!wifi_keyboard_numbers&&!wifi_keyboard_symbols&&wifi_keyboard_upper)ch=(char)(ch-'a'+'A');wifi_password_input[n]=ch;wifi_password_input[n+1]='\0';if(!wifi_keyboard_numbers&&!wifi_keyboard_symbols)wifi_keyboard_upper=false;}
-  } else if (wifi_keyboard_row < 2) {
-    const char* rowText=wifi_keyboard_symbols?symbolRows[wifi_keyboard_row]:wifi_keyboard_numbers?numberRows[wifi_keyboard_row]:alphaRows[wifi_keyboard_row];
-    unsigned nchar=(unsigned)strlen(rowText);
-    if(wifi_keyboard_col<nchar&&strlen(wifi_password_input)<sizeof(wifi_password_input)-1){size_t n=strlen(wifi_password_input);wifi_password_input[n]=rowText[wifi_keyboard_col];wifi_password_input[n+1]='\0';if(!wifi_keyboard_numbers&&!wifi_keyboard_symbols)wifi_keyboard_upper=false;}
+  } else if (wifi_keyboard_row == 2) {
+    if (wifi_keyboard_col == 0) {
+      // The left key is SHIFT on ABC, SYM on 123, and 123 on SYM.
+      if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) {
+        wifi_keyboard_upper = !wifi_keyboard_upper;
+      } else if (wifi_keyboard_numbers) {
+        wifi_keyboard_numbers = false;
+        wifi_keyboard_symbols = true;
+      } else {
+        wifi_keyboard_symbols = false;
+        wifi_keyboard_numbers = true;
+      }
+    } else if (wifi_keyboard_col == 8) {
+      // The right key returns directly to ABC from either symbol page.
+      if (wifi_keyboard_numbers || wifi_keyboard_symbols) {
+        wifi_keyboard_numbers = false;
+        wifi_keyboard_symbols = false;
+      } else {
+        wifi_keyboard_numbers = true;
+        wifi_keyboard_symbols = false;
+      }
+    } else if (wifi_keyboard_col >= 1 && wifi_keyboard_col <= 7 &&
+               !wifi_keyboard_numbers && !wifi_keyboard_symbols) {
+      const char* rowText = alphaRows[2];
+      if (strlen(wifi_password_input) < sizeof(wifi_password_input) - 1) {
+        char ch = rowText[wifi_keyboard_col - 1];
+        if (wifi_keyboard_upper) ch = (char)(ch - 'a' + 'A');
+        const size_t n = strlen(wifi_password_input);
+        wifi_password_input[n] = ch;
+        wifi_password_input[n + 1] = '\0';
+        wifi_keyboard_upper = false;
+      }
+    } else if (wifi_keyboard_col >= 1 && wifi_keyboard_col <= 7 &&
+               (wifi_keyboard_numbers || wifi_keyboard_symbols)) {
+      const char* rowText = wifi_keyboard_symbols ? symbolRows[2] : numberRows[2];
+      const unsigned index = wifi_keyboard_col - 1;
+      if (index < strlen(rowText) && strlen(wifi_password_input) < sizeof(wifi_password_input) - 1) {
+        const size_t n = strlen(wifi_password_input);
+        wifi_password_input[n] = rowText[index];
+        wifi_password_input[n + 1] = '\0';
+      }
+    }
+  } else if (wifi_keyboard_row == 1 && wifi_keyboard_col == 9) {
+    const size_t n = strlen(wifi_password_input);
+    if (n) wifi_password_input[n - 1] = '\0';
+  } else {
+    const char* rowText = wifi_keyboard_symbols ? symbolRows[wifi_keyboard_row] :
+                          wifi_keyboard_numbers ? numberRows[wifi_keyboard_row] : alphaRows[wifi_keyboard_row];
+    const unsigned rowLength = (unsigned)strlen(rowText);
+    if (wifi_keyboard_col < rowLength && strlen(wifi_password_input) < sizeof(wifi_password_input) - 1) {
+      const char ch = rowText[wifi_keyboard_col];
+      const size_t n = strlen(wifi_password_input);
+      wifi_password_input[n] = ch;
+      wifi_password_input[n + 1] = '\0';
+      if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) wifi_keyboard_upper = false;
+    }
   }
-  menu_dirty=true; menu_sync_req=true;
+  menu_dirty = true;
+  menu_sync_req = true;
 }
 
 static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed) {
@@ -1028,8 +1079,22 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     return;
   }
   if (wifi_ui_page == 2) {
-    if (nav_dir || adj_dir) {
-      if (deviceUiKeyboard::navigate(wifi_keyboard_row, wifi_keyboard_col, adj_dir, nav_dir)) menu_dirty = true;
+    if (nav_dir) {
+      int row = (int)wifi_keyboard_row + nav_dir;
+      if (row < 0) row = 0;
+      if (row > 3) row = 3;
+      wifi_keyboard_row = (uint8_t)row;
+      const unsigned maxCol = row == 3 ? 3U : row == 2 ? 8U : row == 1 ? 9U : 9U;
+      if (wifi_keyboard_col > maxCol) wifi_keyboard_col = (uint8_t)maxCol;
+      menu_dirty = true;
+    }
+    if (adj_dir) {
+      int col = (int)wifi_keyboard_col + adj_dir;
+      const int maxCol = wifi_keyboard_row == 3 ? 3 : wifi_keyboard_row == 2 ? 8 : wifi_keyboard_row == 1 ? 9 : 9;
+      if (col < 0) col = 0;
+      if (col > maxCol) col = maxCol;
+      wifi_keyboard_col = (uint8_t)col;
+      menu_dirty = true;
     }
     if (select_pressed) wifiManagerKeyboardAction();
     menu_sync_req = true;
