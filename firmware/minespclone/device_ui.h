@@ -3,6 +3,7 @@
 #include "menu_console.h"
 #include "save_map.h"
 #include "device_font.h"
+#include "device_ui_keyboard_renderer.h"
 #include <stdarg.h>
 #include <stdlib.h>  // malloc for the optional OLED preview framebuffer
 
@@ -1105,22 +1106,31 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
   }
 }
 
-static void wifiManagerDrawButton(const char* label, int x, int y, int w, bool selected) {
-  const uint16_t bg = selected ? rgb565(16, 185, 129) : rgb565(31, 41, 55);
-  const uint16_t fg = selected ? TFT_BLACK : TFT_WHITE;
-  lcd.fillRect(x, y, w, 14, bg);
-  lcd.drawRect(x, y, w, 14, selected ? TFT_CYAN : TFT_DARKGREY);
-  const int textW = menuFontWidth(label);
-  deviceUiDrawText(label, x + (w - textW) / 2, y + 3, fg, bg, x, x + w);
+static void wifiKeyboardTftClear(void*, uint16_t color) { lcd.fillScreen(color); }
+static void wifiKeyboardTftFill(void*, int x, int y, int w, int h, uint16_t color) { lcd.fillRect(x, y, w, h, color); }
+static void wifiKeyboardTftRect(void*, int x, int y, int w, int h, uint16_t color) { lcd.drawRect(x, y, w, h, color); }
+static void wifiKeyboardTftLine(void*, int x, int y, int w, uint16_t color) { lcd.drawFastHLine(x, y, w, color); }
+static void wifiKeyboardTftText(void*, const char* text, int x, int y, uint16_t fg, uint16_t bg, bool title) {
+  menuFontDrawTft(text, x, y, fg, bg, 0, SCREEN_W, title ? &font_kouzuNx8 : &font_kouzuNx7);
 }
+static int wifiKeyboardTftTextWidth(void*, const char* text, bool title) {
+  font_load(title ? &font_kouzuNx8 : &font_kouzuNx7, 1);
+  return font_width(text ? text : "");
+}
+static deviceUiKeyboard::Backend wifiKeyboardTftBackend = {
+  nullptr, wifiKeyboardTftClear, wifiKeyboardTftFill, wifiKeyboardTftRect,
+  wifiKeyboardTftLine, wifiKeyboardTftText, wifiKeyboardTftTextWidth
+};
 
 static void renderWifiManagerTft() {
   const uint16_t bg = rgb565(10, 15, 28);
   const uint16_t head = rgb565(20, 35, 60);
-  lcd.fillScreen(bg);
-  lcd.fillRect(0, 0, SCREEN_W, 16, head);
-  const char* pageTitle = wifi_ui_page == 1 ? "SCAN WI-FI" : wifi_ui_page == 2 ? "ENTER PASSWORD" : "WI-FI CONNECT";
-  deviceUiDrawText(pageTitle, 4, 4, TFT_CYAN, head);
+  if (wifi_ui_page != 2) {
+    lcd.fillScreen(bg);
+    lcd.fillRect(0, 0, SCREEN_W, 16, head);
+    const char* pageTitle = wifi_ui_page == 1 ? "SCAN WI-FI" : "WI-FI CONNECT";
+    deviceUiDrawText(pageTitle, 4, 4, TFT_CYAN, head);
+  }
 
   if (wifi_ui_page == 1) {
     if (wifi_scan_state == 1) {
@@ -1154,70 +1164,17 @@ static void renderWifiManagerTft() {
     }
     if (wifi_scan_state != 1) deviceUiDrawText("UP/DN  SELECT", 4, 116, TFT_CYAN, bg);
   } else if (wifi_ui_page == 2) {
-    deviceUiDrawTextf(4, 19, TFT_WHITE, bg, "%.20s", wifi_candidate_ssid);
-    const uint16_t passwordBg = rgb565(31, 41, 55);
-    lcd.fillRect(3, 28, 122, 16, passwordBg);
-    lcd.drawRect(3, 28, 122, 16, TFT_DARKGREY);
-    const size_t passwordLength = strlen(wifi_password_input);
-    const char* passwordView = wifi_password_input + (passwordLength > 19 ? passwordLength - 19 : 0);
-    if (wifi_password_visible) deviceUiDrawText(passwordView, 7, 32, TFT_GREENYELLOW, passwordBg, 7, 124);
-    else {
-      char masked[20];
-      const size_t shown = passwordLength > 19 ? 19 : passwordLength;
-      memset(masked, '*', shown); masked[shown] = 0;
-      deviceUiDrawText(masked, 7, 32, TFT_GREENYELLOW, passwordBg, 7, 124);
-    }
-    const char* alphaRows[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
-    const char* numberRows[3] = {"1234567890", "@#$%&-+()", "_!?.,;="};
-    const char* symbolRows[3] = {"\"'*/:<>", "[\\]^`{|}~", ""};
-    // Rows 0 and 1 retain the original 10-key staggered geometry.
-    for (unsigned row = 0; row < 2; ++row) {
-      const char* keys = wifi_keyboard_symbols ? symbolRows[row] :
-                         wifi_keyboard_numbers ? numberRows[row] : alphaRows[row];
-      const unsigned len = (unsigned)strlen(keys);
-      const int startX = row == 1 ? 10 : 4;
-      for (unsigned col = 0; col < len; ++col) {
-        const bool selected = wifi_keyboard_row == row && wifi_keyboard_col == col;
-        const uint16_t keyBg = selected ? rgb565(16, 185, 129) : rgb565(31, 41, 55);
-        const uint16_t keyFg = selected ? TFT_BLACK : TFT_WHITE;
-        const int x = startX + (int)col * 12, y = 48 + (int)row * 16;
-        lcd.fillRect(x, y, 11, 14, keyBg); lcd.drawRect(x, y, 11, 14, TFT_DARKGREY);
-        char key[2] = {keys[col], 0};
-        if (!wifi_keyboard_numbers && !wifi_keyboard_symbols && wifi_keyboard_upper && key[0] >= 'a' && key[0] <= 'z') key[0] = (char)(key[0] - 'a' + 'A');
-        deviceUiDrawText(key, x + 3, y + 3, keyFg, keyBg, x, x + 11);
-      }
-    }
-    // DEL occupies the right edge of the home row.
-    wifiManagerDrawButton("DEL", 112, 64, 15, wifi_keyboard_row == 1 && wifi_keyboard_col == 9);
-
-    // Third row: SHIFT/SYM/123, seven character slots, then ABC/123.
-    const char* row2 = wifi_keyboard_symbols ? symbolRows[2] :
-                       wifi_keyboard_numbers ? numberRows[2] : alphaRows[2];
-    wifiManagerDrawButton(!wifi_keyboard_numbers && !wifi_keyboard_symbols ? (wifi_keyboard_upper ? "SHFT" : "shft") :
-                          wifi_keyboard_numbers ? "SYM" : "123", 2, 80, 24,
-                          wifi_keyboard_row == 2 && wifi_keyboard_col == 0);
-    for (unsigned col = 1; col <= 7; ++col) {
-      const unsigned index = col - 1;
-      if (index >= strlen(row2)) continue;
-      const bool selected = wifi_keyboard_row == 2 && wifi_keyboard_col == col;
-      const uint16_t keyBg = selected ? rgb565(16, 185, 129) : rgb565(31, 41, 55);
-      const uint16_t keyFg = selected ? TFT_BLACK : TFT_WHITE;
-      const int x = 28 + (int)index * 10, y = 80;
-      lcd.fillRect(x, y, 11, 14, keyBg); lcd.drawRect(x, y, 11, 14, TFT_DARKGREY);
-      char key[2] = {row2[index], 0};
-      if (!wifi_keyboard_numbers && !wifi_keyboard_symbols && wifi_keyboard_upper) key[0] = (char)(key[0] - 'a' + 'A');
-      deviceUiDrawText(key, x + 3, y + 3, keyFg, keyBg, x, x + 11);
-    }
-    wifiManagerDrawButton(wifi_keyboard_numbers || wifi_keyboard_symbols ? "ABC" : "123", 102, 80, 24,
-                          wifi_keyboard_row == 2 && wifi_keyboard_col == 8);
-
-    // Bottom action row: BACK / SPACE / SHOW / DONE.
-    wifiManagerDrawButton("BACK", 2, 98, 28, wifi_keyboard_row == 3 && wifi_keyboard_col == 0);
-    wifiManagerDrawButton("SPACE", 32, 98, 38, wifi_keyboard_row == 3 && wifi_keyboard_col == 1);
-    wifiManagerDrawButton(wifi_password_visible ? "HIDE" : "SHOW", 72, 98, 28,
-                          wifi_keyboard_row == 3 && wifi_keyboard_col == 2);
-    wifiManagerDrawButton("DONE", 102, 98, 24, wifi_keyboard_row == 3 && wifi_keyboard_col == 3);
-    deviceUiDrawText("ARROWS MOVE / SELECT", 4, 116, TFT_LIGHTGREY, bg);
+    deviceUiKeyboard::State keyboardState = {
+      wifi_keyboard_upper != 0,
+      wifi_keyboard_numbers != 0,
+      wifi_keyboard_symbols != 0,
+      wifi_password_visible != 0,
+      wifi_keyboard_row,
+      wifi_keyboard_col,
+      wifi_candidate_ssid,
+      wifi_password_input
+    };
+    deviceUiKeyboard::render(wifiKeyboardTftBackend, keyboardState);
   } else if (wifi_ui_page == 3) {
     const uint16_t statusFg = wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED;
     deviceUiDrawText(wifi_manager_connect_state == 1 ? "Connecting..." : wifi_manager_connect_state == 2 ? "Connected!" : "Connection failed", 8, 38, statusFg, bg);
@@ -1225,7 +1182,7 @@ static void renderWifiManagerTft() {
     deviceUiDrawText(wifi_manager_connect_state == 1 ? "Waiting for DHCP..." : wifi_manager_connect_state == 2 ? "Credentials saved" : "Saved settings unchanged", 8, 78, TFT_LIGHTGREY, bg);
     deviceUiDrawText("SELECT: RETURN", 8, 112, TFT_LIGHTGREY, bg);
   }
-  lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
+  if (wifi_ui_page != 2) lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
 }
 
 static void renderMenuScreenTft() {

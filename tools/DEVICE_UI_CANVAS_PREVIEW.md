@@ -1,18 +1,35 @@
-# Device UI 128x128 Canvas Preview
+# Device UI keyboard preview
 
-Host-side RGB565 canvas renderer for previewing the Wi-Fi manager keyboard.
-It reuses `firmware/minespclone/fonts.h` and the `font_kouzuNx7` font rasterizer,
-with a pixel callback bound to the canvas. The preview is 128x128 and uses the
-keyboard row arrays, key dimensions, positions, and button geometry from
-`firmware/minespclone/device_ui.h`.
+The host preview and firmware now share `firmware/minespclone/device_ui_keyboard_renderer.h`.
+That header owns keyboard layout, key/button geometry, colors, labels, selection rendering,
+and the four page variants. The host preview supplies an RGB565 canvas backend; firmware
+supplies a LovyanGFX backend. This prevents the two renderers from maintaining separate
+keyboard drawing implementations.
 
-Build from the project root:
+## One-command workflow (Git Bash)
 
-- Linux: `sh tools/build_device_ui_canvas_preview.sh`
-- Windows (MinGW): `tools\\build_device_ui_canvas_preview.bat`
+From the project root, run:
 
-Run: `tools/device_ui_canvas_preview [output-directory]`
+```bash
+./tools/build_device_ui_canvas_preview.sh
+```
 
-The canvas exposes reusable `pixel`, `fillRect`, and `drawRect` primitives in
-the source. It is host-side tooling; it does not replace the firmware display
-backend or modify runtime display ownership.
+Or from `tools/`:
+
+```bash
+./build_device_ui_canvas_preview.sh
+```
+
+The script compiles the Windows executable, runs it, and converts generated PPM files to
+PNG with ImageMagick. Output goes to `tools/preview/`.
+
+Requirements: MinGW-w64 C++17 compiler and ImageMagick (`magick`) on PATH.
+
+## Architecture
+
+- Shared renderer: `firmware/minespclone/device_ui_keyboard_renderer.h`
+- Firmware backend and state adapter: `firmware/minespclone/device_ui.h`
+- Host RGB565 canvas backend: `tools/device_ui_canvas_preview.cpp`
+
+The renderer receives a read-only keyboard state. Input handling/navigation remains in the
+firmware UI. The preview renders four reference states: lowercase, uppercase, numbers, symbols.
