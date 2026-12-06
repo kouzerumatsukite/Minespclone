@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63l — Unified TFT text rendering
+Migrates TFT text in the device UI to the custom text engine, including the splash screen, save-progress UI, Wi-Fi manager, server statistics, and gameplay HUD. Graphics primitives and the OLED path remain unchanged. Hardware validation pending.
+Details: [V63l_CHANGELOG.md](version_history/V63l_CHANGELOG.md)
+
 # V63k — Remote controller console UI
 Makes the ESP remote-control console toggle more visible and adds a draggable/keyboard-accessible width splitter.
 Details: [V63k_CHANGELOG.md](version_history/V63k_CHANGELOG.md) · [V63k_Remote_Console_Resizer.md](version_history/V63k_Remote_Console_Resizer.md)

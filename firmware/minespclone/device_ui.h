@@ -13,6 +13,24 @@
 
 static unsigned save_ui_active_map_side = 0;
 
+// Single TFT text path: the project's variable-width font engine.
+static int deviceUiDrawText(const char* text, int x, int y,
+                            uint16_t foreground, uint16_t background,
+                            int clipLeft = 0, int clipRight = SCREEN_W) {
+  return menuFontDrawTft(text ? text : "", x, y, foreground, background,
+                         clipLeft, clipRight);
+}
+
+static int deviceUiDrawTextf(int x, int y, uint16_t foreground,
+                             uint16_t background, const char* format, ...) {
+  char buffer[128];
+  va_list args;
+  va_start(args, format);
+  vsnprintf(buffer, sizeof(buffer), format, args);
+  va_end(args);
+  return deviceUiDrawText(buffer, x, y, foreground, background);
+}
+
 static uint16_t saveUiColor(uint8_t status) {
   return status == SAVE_MAP_YELLOW ? rgb565(255, 220, 0) :
          status == SAVE_MAP_ORANGE ? rgb565(255, 135, 0) :
@@ -36,11 +54,8 @@ static void saveUiDrawTextAndBar(const char* label, unsigned percent, uint16_t b
                                  int titleY, int barX, int barY) {
   if (percent > 100) percent = 100;
   lcd.fillRect(0, titleY, SCREEN_W, 8, TFT_BLACK);
-  lcd.setTextSize(1);
-  lcd.setTextColor(TFT_WHITE, TFT_BLACK);
-  const int textW = int(strlen(label)) * 6;
-  lcd.setCursor((SCREEN_W - textW) / 2, titleY);
-  lcd.print(label);
+  const int textW = menuFontWidth(label);
+  deviceUiDrawText(label, (SCREEN_W - textW) / 2, titleY, TFT_WHITE, TFT_BLACK);
   lcd.fillRect(barX + 1, barY + 1, 98, 10, TFT_BLACK);
   const unsigned fill = (98U * percent) / 100U;
   if (fill) lcd.fillRect(barX + 1, barY + 1, fill, 10, barColor);
@@ -106,27 +121,15 @@ static void drawSplashScreen() {
   }
 #endif
 #if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
-  lcd.fillScreen(rgb565(8, 12, 21));
+  const uint16_t bg = rgb565(8, 12, 21);
+  lcd.fillScreen(bg);
   lcd.fillRect(48, 14, 32, 10, rgb565(34, 197, 94));
   lcd.fillRect(48, 24, 32, 20, rgb565(138, 76, 24));
   lcd.drawRect(48, 14, 32, 30, TFT_WHITE);
-
-  lcd.setTextSize(1);
-  lcd.setTextColor(TFT_CYAN, rgb565(8, 12, 21));
-  lcd.setCursor(18, 52);
-  lcd.print("ESP VOXEL ENGINE");
-
-  lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
-  lcd.setCursor(16, 65);
-  lcd.print("Version v61q");
-
-  lcd.setTextColor(TFT_LIGHTGREY, rgb565(8, 12, 21));
-  lcd.setCursor(14, 96);
-  lcd.printf("Free DRAM: %u KB", ESP.getFreeHeap() / 1024);
-
-  lcd.setTextColor(TFT_YELLOW, rgb565(8, 12, 21));
-  lcd.setCursor(22, 114);
-  lcd.print("Loading Menu...");
+  deviceUiDrawText("ESP VOXEL ENGINE", 18, 52, TFT_CYAN, bg);
+  deviceUiDrawText("Version v61q", 16, 65, TFT_GREENYELLOW, bg);
+  deviceUiDrawTextf(14, 96, TFT_LIGHTGREY, bg, "Free DRAM: %u KB", ESP.getFreeHeap() / 1024);
+  deviceUiDrawText("Loading Menu...", 22, 114, TFT_YELLOW, bg);
 #endif
 }
 
@@ -1070,11 +1073,8 @@ static void wifiManagerDrawButton(const char* label, int x, int y, int w, bool s
   const uint16_t fg = selected ? TFT_BLACK : TFT_WHITE;
   lcd.fillRect(x, y, w, 14, bg);
   lcd.drawRect(x, y, w, 14, selected ? TFT_CYAN : TFT_DARKGREY);
-  lcd.setTextSize(1);
-  lcd.setTextColor(fg, bg);
-  const int textW = (int)strlen(label) * 6;
-  lcd.setCursor(x + (w - textW) / 2, y + 3);
-  lcd.print(label);
+  const int textW = menuFontWidth(label);
+  deviceUiDrawText(label, x + (w - textW) / 2, y + 3, fg, bg, x, x + w);
 }
 
 static void renderWifiManagerTft() {
@@ -1082,21 +1082,18 @@ static void renderWifiManagerTft() {
   const uint16_t head = rgb565(20, 35, 60);
   lcd.fillScreen(bg);
   lcd.fillRect(0, 0, SCREEN_W, 16, head);
-  lcd.setTextSize(1);
-  lcd.setTextColor(TFT_CYAN, head);
-  lcd.setCursor(4, 4);
-  lcd.print(wifi_ui_page == 1 ? "SCAN WI-FI" : wifi_ui_page == 2 ? "ENTER PASSWORD" : "WI-FI CONNECT");
+  const char* pageTitle = wifi_ui_page == 1 ? "SCAN WI-FI" : wifi_ui_page == 2 ? "ENTER PASSWORD" : "WI-FI CONNECT";
+  deviceUiDrawText(pageTitle, 4, 4, TFT_CYAN, head);
 
   if (wifi_ui_page == 1) {
     if (wifi_scan_state == 1) {
-      lcd.setTextColor(TFT_YELLOW, bg); lcd.setCursor(8, 40); lcd.print("Scanning nearby networks...");
-      lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(8, 54); lcd.print("Please wait");
-      lcd.setTextColor(TFT_CYAN, bg); lcd.setCursor(8, 116); lcd.print("SELECT: CANCEL");
+      deviceUiDrawText("Scanning nearby networks...", 8, 40, TFT_YELLOW, bg);
+      deviceUiDrawText("Please wait", 8, 54, TFT_LIGHTGREY, bg);
+      deviceUiDrawText("SELECT: CANCEL", 8, 116, TFT_CYAN, bg);
     } else {
-      lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(4, 20);
-      if (wifi_scan_state == 3) lcd.print("Scan failed or timed out");
-      else if (!wifi_scan_count) lcd.print("No networks found");
-      else { lcd.printf("Found %u networks", (unsigned)wifi_scan_count); }
+      if (wifi_scan_state == 3) deviceUiDrawText("Scan failed or timed out", 4, 20, TFT_LIGHTGREY, bg);
+      else if (!wifi_scan_count) deviceUiDrawText("No networks found", 4, 20, TFT_LIGHTGREY, bg);
+      else deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Found %u networks", (unsigned)wifi_scan_count);
       const int total = (int)wifi_scan_count + 2;
       const int visible = 8;
       int top = wifi_scan_cursor - visible + 1; if (top < 0) top = 0;
@@ -1109,34 +1106,35 @@ static void renderWifiManagerTft() {
         const uint16_t rowBg = selected ? rgb565(16, 185, 129) : bg;
         const uint16_t rowFg = selected ? TFT_BLACK : TFT_WHITE;
         lcd.fillRect(0, y, SCREEN_W, 10, rowBg);
-        lcd.setTextColor(rowFg, rowBg); lcd.setCursor(3, y + 1);
         if (index < wifi_scan_count) {
           char ssidLabel[15]; snprintf(ssidLabel, sizeof(ssidLabel), "%.14s", wifi_scan_ssids[index]);
-          lcd.print(ssidLabel);
-          lcd.setCursor(91, y + 1); lcd.printf("%d", (int)wifi_scan_rssi[index]);
-          lcd.setCursor(118, y + 1); lcd.print(wifi_scan_locked[index] ? "*" : "-");
-        } else if (index == wifi_scan_count) lcd.print("Scan Again");
-        else lcd.print("Back");
+          deviceUiDrawText(ssidLabel, 3, y + 1, rowFg, rowBg, 3, 88);
+          deviceUiDrawTextf(91, y + 1, rowFg, rowBg, "%d", (int)wifi_scan_rssi[index]);
+          deviceUiDrawText(wifi_scan_locked[index] ? "*" : "-", 118, y + 1, rowFg, rowBg, 118, SCREEN_W);
+        } else if (index == wifi_scan_count) deviceUiDrawText("Scan Again", 3, y + 1, rowFg, rowBg);
+        else deviceUiDrawText("Back", 3, y + 1, rowFg, rowBg);
       }
     }
-    if (wifi_scan_state != 1) {
-      lcd.setTextColor(TFT_CYAN, bg); lcd.setCursor(4, 116); lcd.print("UP/DN  SELECT");
-    }
+    if (wifi_scan_state != 1) deviceUiDrawText("UP/DN  SELECT", 4, 116, TFT_CYAN, bg);
   } else if (wifi_ui_page == 2) {
-    lcd.setTextColor(TFT_WHITE, bg); lcd.setCursor(4, 19); lcd.printf("%.20s", wifi_candidate_ssid);
-    lcd.fillRect(3, 28, 122, 16, rgb565(31, 41, 55));
+    deviceUiDrawTextf(4, 19, TFT_WHITE, bg, "%.20s", wifi_candidate_ssid);
+    const uint16_t passwordBg = rgb565(31, 41, 55);
+    lcd.fillRect(3, 28, 122, 16, passwordBg);
     lcd.drawRect(3, 28, 122, 16, TFT_DARKGREY);
-    lcd.setTextColor(TFT_GREENYELLOW, rgb565(31, 41, 55)); lcd.setCursor(7, 32);
     const size_t passwordLength = strlen(wifi_password_input);
     const char* passwordView = wifi_password_input + (passwordLength > 19 ? passwordLength - 19 : 0);
-    if (wifi_password_visible) lcd.print(passwordView);
-    else { const size_t shown = passwordLength > 19 ? 19 : passwordLength; for (size_t i = 0; i < shown; ++i) lcd.print('*'); }
+    if (wifi_password_visible) deviceUiDrawText(passwordView, 7, 32, TFT_GREENYELLOW, passwordBg, 7, 124);
+    else {
+      char masked[20];
+      const size_t shown = passwordLength > 19 ? 19 : passwordLength;
+      memset(masked, '*', shown); masked[shown] = 0;
+      deviceUiDrawText(masked, 7, 32, TFT_GREENYELLOW, passwordBg, 7, 124);
+    }
     const char* alphaRows[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
     const char* numberRows[3] = {"1234567890", "@#$%&-+()", "_=!?.,;"};
     const char* symbolRows[3] = {"~!@#$%^&*", "()-_=+[]{}", ";:'\",./"};
     for (unsigned row = 0; row < 3; ++row) {
-      const char* keys = wifi_keyboard_symbols ? symbolRows[row] :
-                         wifi_keyboard_numbers ? numberRows[row] : alphaRows[row];
+      const char* keys = wifi_keyboard_symbols ? symbolRows[row] : wifi_keyboard_numbers ? numberRows[row] : alphaRows[row];
       const unsigned len = (unsigned)strlen(keys);
       const int startX = row == 1 && !wifi_keyboard_symbols ? 10 : 4;
       for (unsigned col = 0; col < len; ++col) {
@@ -1147,24 +1145,21 @@ static void renderWifiManagerTft() {
         lcd.fillRect(x, y, 11, 14, keyBg); lcd.drawRect(x, y, 11, 14, TFT_DARKGREY);
         char key[2] = {keys[col], 0};
         if (!wifi_keyboard_numbers && !wifi_keyboard_symbols && wifi_keyboard_upper && key[0] >= 'a' && key[0] <= 'z') key[0] = (char)(key[0] - 'a' + 'A');
-        lcd.setTextColor(keyFg, keyBg); lcd.setCursor(x + 3, y + 3); lcd.print(key);
+        deviceUiDrawText(key, x + 3, y + 3, keyFg, keyBg, x, x + 11);
       }
     }
     wifiManagerDrawButton("DEL", 88, 80, 18, wifi_keyboard_row == 2 && wifi_keyboard_col == 8);
     wifiManagerDrawButton("BK", 107, 80, 20, wifi_keyboard_row == 2 && wifi_keyboard_col == 9);
     const char* actions[5] = {wifi_keyboard_upper ? "SHFT" : "shft", wifi_keyboard_symbols ? "ABC" : wifi_keyboard_numbers ? "SYM" : "123", "SPC", wifi_password_visible ? "HIDE" : "SHOW", "DONE"};
     for (unsigned i = 0; i < 5; ++i)
-      wifiManagerDrawButton(actions[i], 2 + (int)i * 25, 98, 24,
-                            wifi_keyboard_row == 3 && wifi_keyboard_col / 2U == i);
-    lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(4, 116); lcd.print("ARROWS MOVE / SELECT");
+      wifiManagerDrawButton(actions[i], 2 + (int)i * 25, 98, 24, wifi_keyboard_row == 3 && wifi_keyboard_col / 2U == i);
+    deviceUiDrawText("ARROWS MOVE / SELECT", 4, 116, TFT_LIGHTGREY, bg);
   } else if (wifi_ui_page == 3) {
-    lcd.setTextColor(wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED, bg);
-    lcd.setCursor(8, 38);
-    lcd.print(wifi_manager_connect_state == 1 ? "Connecting..." : wifi_manager_connect_state == 2 ? "Connected!" : "Connection failed");
-    lcd.setTextColor(TFT_WHITE, bg); lcd.setCursor(8, 54); lcd.printf("%.20s", wifi_candidate_ssid);
-    lcd.setTextColor(TFT_LIGHTGREY, bg); lcd.setCursor(8, 78);
-    lcd.print(wifi_manager_connect_state == 1 ? "Waiting for DHCP..." : wifi_manager_connect_state == 2 ? "Credentials saved" : "Saved settings unchanged");
-    lcd.setCursor(8, 112); lcd.print("SELECT: RETURN");
+    const uint16_t statusFg = wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED;
+    deviceUiDrawText(wifi_manager_connect_state == 1 ? "Connecting..." : wifi_manager_connect_state == 2 ? "Connected!" : "Connection failed", 8, 38, statusFg, bg);
+    deviceUiDrawTextf(8, 54, TFT_WHITE, bg, "%.20s", wifi_candidate_ssid);
+    deviceUiDrawText(wifi_manager_connect_state == 1 ? "Waiting for DHCP..." : wifi_manager_connect_state == 2 ? "Credentials saved" : "Saved settings unchanged", 8, 78, TFT_LIGHTGREY, bg);
+    deviceUiDrawText("SELECT: RETURN", 8, 112, TFT_LIGHTGREY, bg);
   }
   lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
 }
@@ -1988,40 +1983,17 @@ static void renderServerStatsDisplay(float fps) {
   int wx = (int)floorf(player.x) + stream_offset_x;
   int wy = (int)floorf(player.y);
   int wz = (int)floorf(player.z) + stream_offset_z;
-
-  lcd.fillScreen(rgb565(8, 12, 21));
+  const uint16_t bg = rgb565(8, 12, 21);
+  lcd.fillScreen(bg);
   lcd.fillRect(0, 0, SCREEN_W, 15, rgb565(20, 45, 70));
-  lcd.setTextSize(1);
-  lcd.setTextColor(TFT_CYAN, rgb565(20, 45, 70));
-  lcd.setCursor(6, 4);
-  lcd.printf("SRV MODE  %.1fFPS", fps);
-
-  lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
-  lcd.setCursor(6, 22);
-  lcd.printf("Free RAM: %u KB", free_kb);
-
-  lcd.setTextColor(TFT_WHITE, rgb565(8, 12, 21));
-  lcd.setCursor(6, 34);
-  lcd.printf("Pool: %2d/%2d slabs", used_slots, active_pool_slots);
-
-  lcd.setCursor(6, 46);
-  lcd.printf("Pos: X%d Y%d Z%d", wx, wy, wz);
-
-  lcd.setTextColor(TFT_YELLOW, rgb565(8, 12, 21));
-  lcd.setCursor(6, 70);
-  lcd.printf("Slot:%u W:%dx%dx%d", cfg.world_slot + 1, active_world_w, active_world_h, active_world_d);
-
-  lcd.setTextColor(TFT_CYAN, rgb565(8, 12, 21));
-  lcd.setCursor(6, 84);
-  lcd.printf("WS Clients: %u", ws_ctrl.client_count);
-
-  lcd.setTextColor(TFT_ORANGE, rgb565(8, 12, 21));
-  lcd.setCursor(6, 96);
-  lcd.printf("AP : %s", ws_ctrl.ap_ip_str);
-
-  lcd.setTextColor(TFT_GREENYELLOW, rgb565(8, 12, 21));
-  lcd.setCursor(6, 108);
-  lcd.printf("STA: %s", ws_ctrl.sta_ip_str);
+  deviceUiDrawTextf(6, 4, TFT_CYAN, rgb565(20, 45, 70), "SRV MODE  %.1fFPS", fps);
+  deviceUiDrawTextf(6, 22, TFT_GREENYELLOW, bg, "Free RAM: %u KB", free_kb);
+  deviceUiDrawTextf(6, 34, TFT_WHITE, bg, "Pool: %2d/%2d slabs", used_slots, active_pool_slots);
+  deviceUiDrawTextf(6, 46, TFT_WHITE, bg, "Pos: X%d Y%d Z%d", wx, wy, wz);
+  deviceUiDrawTextf(6, 70, TFT_YELLOW, bg, "Slot:%u W:%dx%dx%d", cfg.world_slot + 1, active_world_w, active_world_h, active_world_d);
+  deviceUiDrawTextf(6, 84, TFT_CYAN, bg, "WS Clients: %u", ws_ctrl.client_count);
+  deviceUiDrawTextf(6, 96, TFT_ORANGE, bg, "AP : %s", ws_ctrl.ap_ip_str);
+  deviceUiDrawTextf(6, 108, TFT_GREENYELLOW, bg, "STA: %s", ws_ctrl.sta_ip_str);
 }
 
 static void renderLcdWorld(float fps) {
@@ -2029,23 +2001,14 @@ static void renderLcdWorld(float fps) {
   int used_slots = active_pool_slots - poolFreeCount();
   lcd.fillRect(0, VIEW_H, SCREEN_W, HUD_H, TFT_BLACK);
   lcd.drawFastHLine(0, VIEW_H, SCREEN_W, TFT_DARKGREY);
-  lcd.setTextSize(1);
-
-  lcd.setTextColor(TFT_GREENYELLOW, TFT_BLACK);
-  lcd.setCursor(2, VIEW_H + 1);
-  lcd.printf("%.1fFPS %2d/%dSL %2dKB", fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024);
-
-  lcd.setCursor(2, VIEW_H + 9);
+  deviceUiDrawTextf(2, VIEW_H + 1, TFT_GREENYELLOW, TFT_BLACK,
+                    "%.1fFPS %2d/%dSL %2dKB", fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024);
   if (ws_ctrl.client_count > 0) {
-    lcd.setTextColor(TFT_CYAN, TFT_BLACK);
-    lcd.printf("WS:%u X%d Y%d Z%d",
-               ws_ctrl.client_count,
-               (int)floorf(player.x) + stream_offset_x,
-               (int)floorf(player.y),
-               (int)floorf(player.z) + stream_offset_z);
+    deviceUiDrawTextf(2, VIEW_H + 9, TFT_CYAN, TFT_BLACK, "WS:%u X%d Y%d Z%d",
+                      ws_ctrl.client_count, (int)floorf(player.x) + stream_offset_x,
+                      (int)floorf(player.y), (int)floorf(player.z) + stream_offset_z);
   } else {
-    lcd.setTextColor(TFT_ORANGE, TFT_BLACK);
-    lcd.printf("AP %s", ws_ctrl.ap_ip_str);
+    deviceUiDrawTextf(2, VIEW_H + 9, TFT_ORANGE, TFT_BLACK, "AP %s", ws_ctrl.ap_ip_str);
   }
 }
 
