@@ -124,22 +124,26 @@ static void key(Canvas& c, char ch, int x, int y, bool selected = false) {
 }
 
 // Page IDs mirror device_ui.h's wifi_keyboard_numbers/symbols state.
-enum Page { ABC, NUM, SYM };
+enum Page { abc, ABC, NUM, SYM };
 static void renderKeyboard(Canvas& c, Page page) {
   c.clear(BG);
   c.fillRect(0, 0, 128, 16, HEAD);
-  text(c, "WI-FI PASSWORD", 4, 5, CYAN, HEAD);
+  text(c, "ENTER PASSWORD", 4, 5, CYAN, HEAD, &font_kouzuNx8);
 
-  text(c, "NETWORK", 4, 20, WHITE, BG);
-  c.fillRect(3, 28, 122, 16, FIELD);
-  c.drawRect(3, 28, 122, 16, GREY);
+  text(c, "Network name here", 4, 20, WHITE, BG);
+  c.fillRect(3, 29, 122, 16, FIELD);
+  c.drawRect(3, 29, 122, 16, GREY);
   text(c, "***************", 7, 33, GREEN, FIELD);
-  button(c, "SHOW", 99, 29, 26, false, FIELD);
+  button(c, "SHOW", 98, 30, 26, false, FIELD);
 
-  static const char* alpha[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+  static const char* alphalo[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
+  static const char* alphahi[3] = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
   static const char* numbers[3] = {"1234567890", "@#$%&-+()", "_!?.,;="};
-  static const char* symbols[3] = {"\"'*/:<>", "[\\]^`{|}~", ""};
-  const char** rows = page == ABC ? alpha : page == NUM ? numbers : symbols;
+  static const char* symbols[3] = {"1234567890", "[\\]^`{|}~", "\"'*/:<>"};
+  const char** rows = 
+	page == abc ? alphalo :
+	page == ABC ? alphahi : 
+	page == NUM ? numbers : symbols;
 
   // Match the merged device_ui.h keyboard coordinates and control slots.
   for (unsigned row = 0; row < 2; ++row) {
@@ -147,17 +151,18 @@ static void renderKeyboard(Canvas& c, Page page) {
     for (unsigned col = 0; col < std::strlen(rows[row]); ++col)
       key(c, rows[row][col], startX + (int)col * 12, 48 + (int)row * 16);
   }
-  button(c, "DEL", 112, 64, 15);
   const char* row2 = rows[2];
-  button(c, page == ABC ? "SHFT" : page == NUM ? "SYM" : "123", 2, 80, 24);
+  button(c, "SFT", 2, 80, 19, (page == ABC) || (page == SYM));
+
   for (unsigned i = 0; i < std::strlen(row2) && i < 7; ++i)
-    key(c, row2[i], 28 + (int)i * 10, 80);
-  button(c, page == ABC ? "123" : "ABC", 102, 80, 24);
-  button(c, "BACK", 2, 98, 28, false, PURPLE);
+    key(c, row2[i], 22 + (int)i * 12, 80);
+  button(c, "DEL", 106, 80, 19);
+  
+  button(c, "BACK", 72, 98, 28, false, PURPLE);
   button(c, "SPACE", 32, 98, 38);
-  button(c, "SHOW", 72, 98, 28);
+  button(c, "?123", 2, 98, 28, (page == NUM) || (page == SYM));
   button(c, "DONE", 102, 98, 24, false, C(22, 101, 52));
-  text(c, "ARROWS MOVE / SELECT", 4, 117, WHITE, BG);
+  text(c, "Use arrows to move / select", 4, 117, WHITE, BG);
 }
 } // namespace preview
 
@@ -165,9 +170,9 @@ int main(int argc, char** argv) {
   const std::string out = argc > 1 ? argv[1] : "preview";
   std::filesystem::create_directories(out);
   preview::Canvas canvas;
-  const char* names[] = {"abc", "123", "sym"};
-  const preview::Page pages[] = {preview::ABC, preview::NUM, preview::SYM};
-  for (int i = 0; i < 3; ++i) {
+  const char* names[] = {"lowercase", "uppercase", "numbers", "symbols"};
+  const preview::Page pages[] = {preview::abc, preview::ABC, preview::NUM, preview::SYM};
+  for (int i = 0; i < 4; ++i) {
     preview::renderKeyboard(canvas, pages[i]);
     canvas.writePpm(out + "/wifi_keyboard_" + names[i] + ".ppm");
   }

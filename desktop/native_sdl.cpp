@@ -190,15 +190,15 @@ int main(int, char**) {
 	  
 	  g_mouseDX = 0.0f;
 	  g_mouseDY = 0.0f;
-	  
-	  // Keep yaw bounded to avoid unbounded growth.
-	  while (player.yaw > CONST_PI_F) player.yaw -= 2*CONST_PI_F;
-	  while (player.yaw < CONST_PI_F) player.yaw += 2*CONST_PI_F;
-	  const float move_fwd = float(keys[SDL_SCANCODE_W])-float(keys[SDL_SCANCODE_S]);
-	  const float move_strave = float(keys[SDL_SCANCODE_D])-float(keys[SDL_SCANCODE_A]);
-	  const bool sprint_req = keys[SDL_SCANCODE_LSHIFT]||keys[SDL_SCANCODE_RSHIFT];
-	  const bool jump_req = keys[SDL_SCANCODE_SPACE];
 	}
+	
+	// Keep yaw bounded to avoid unbounded growth.
+	while (player.yaw > CONST_PI_F) player.yaw -= 2*CONST_PI_F;
+	while (player.yaw < CONST_PI_F) player.yaw += 2*CONST_PI_F;
+	const float move_fwd = float(keys[SDL_SCANCODE_W])-float(keys[SDL_SCANCODE_S]);
+	const float move_strave = float(keys[SDL_SCANCODE_D])-float(keys[SDL_SCANCODE_A]);
+	const bool sprint_req = keys[SDL_SCANCODE_LSHIFT]||keys[SDL_SCANCODE_RSHIFT];
+	const bool jump_req = keys[SDL_SCANCODE_SPACE];
 	
 	// Disable the engine's automatic demo movement.
 	player.auto_demo = false;
