@@ -8,9 +8,14 @@ if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2; then
 fi
 
 mkdir -p saves
-g++ -std=c++17 -O2 -Wall -Wextra \
+g++ -std=c++17 -O2 -Wall -Wextra -mconsole \
   $(pkg-config --cflags sdl2) \
   desktop/native_sdl.cpp \
+	-Wno-unused-parameter \
+	-Wno-unused-variable \
+	-Wno-unused-function \
+	-Wno-misleading-indentation \
+	-Wno-sign-compare \
   -o desktop/minespclone_sdl.exe \
   $(pkg-config --libs sdl2) -lm
 

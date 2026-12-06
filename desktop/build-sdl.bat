@@ -17,7 +17,14 @@ if errorlevel 1 (
 for /f "delims=" %%i in ('pkg-config --cflags sdl2') do set SDL_CFLAGS=%%i
 for /f "delims=" %%i in ('pkg-config --libs sdl2') do set SDL_LIBS=%%i
 
-g++ -std=c++17 -O2 -Wall -Wextra %SDL_CFLAGS% desktop\native_sdl.cpp -o desktop\minespclone_sdl.exe %SDL_LIBS% -lm
+g++ -std=c++17 -O2 -Wall -Wextra -mconsole ^
+%SDL_CFLAGS% desktop\native_sdl.cpp ^
+-Wno-unused-parameter ^
+-Wno-unused-variable ^
+-Wno-unused-function ^
+-Wno-misleading-indentation ^
+-Wno-sign-compare ^
+-o desktop\minespclone_sdl.exe %SDL_LIBS% -lm
 if errorlevel 1 exit /b %errorlevel%
 
 echo.
