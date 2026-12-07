@@ -1,21 +1,41 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63q — Read-only filesystem browser (/files, Stage 1)
+**Timestamp:** 2026-12-07 23:34 WITA (UTC+08:00; patch ZIP build time)
+Adds an admin-authenticated `/files` page for browsing LittleFS, viewing file properties and hex, inspecting R55 records and `meta.bin`, downloading files, and exporting ZIP or simulator map-JSON. Read-only while a world runs; exports are complete or fail explicitly. Independent of V63p. Host and mock tests pass; ESP8266/ESP32 compilation and hardware validation pending.
+Details: [V63q_File_Browser_Stage1.md](version_history/V63q_File_Browser_Stage1.md)
+
+# V63p — Streaming scale and diagnostics
+**Timestamp:** 2026-12-07 22:29 WITA (UTC+08:00; patch ZIP build time)
+Replaces the failure table with per-column failure bytes, excludes failed chunks from nearest-first loading, adds a rate-limited retry lane with exponential backoff, and preserves corrupt records until an intentional save. Adds `MINESPCLONE_STREAM_STATS` diagnostics with heap and stack probes. Native stress tests pass; ESP compilation and hardware validation pending.
+Details: [V63p_Streaming_Scale_And_Diagnostics.md](version_history/V63p_Streaming_Scale_And_Diagnostics.md)
+
+# V63o — Streaming failure handling
+**Timestamp:** 2026-12-07 21:10 WITA (UTC+08:00; patch ZIP build time)
+Adds explicit load results, distinguishes storage errors from decode errors, limits eviction fallback to pool exhaustion, and adds retry/backoff bookkeeping. Superseded in scale by V63p. Native tests pass; hardware validation pending.
+Details: [V63o_Streaming_Failure_Handling.md](version_history/V63o_Streaming_Failure_Handling.md)
+
 # V63n — OLED description marquee and Wi-Fi HUD rotation
+**Timestamp:** 2026-12-07 12:24 WITA (UTC+08:00; from its release note)
 Adds nonblocking horizontal scrolling for the two OLED description rows and alternates the main-menu STA/AP status HUD every four seconds. The existing 128x64 layout, TFT word wrapping, and feature guard defaults are preserved.
 Details: [V63n_OLED_Marquee_STA_AP_HUD.md](version_history/V63n_OLED_Marquee_STA_AP_HUD.md)
 
 # V63n — TFT description word wrapping
+**Timestamp:** 2026-12-07 11:28 WITA (UTC+08:00; ZIP timestamp)
 Fixes description wrapping to keep words intact where possible, while preserving ANSI formatting, explicit newlines, and long-word fallback. OLED and console/HUD layout remain unchanged.
 Details: [V63n_TFT_WORD_WRAPPING.md](version_history/V63n_TFT_WORD_WRAPPING.md)
 
 # V63m — TFT variable-length menu descriptions
+**Timestamp:** 2026-12-07 03:05 WITA (UTC+08:00; ZIP timestamp)
 Moves TFT menu descriptions to flash-resident, ID-keyed strings with ANSI parsing, explicit newlines, wrapping, and an optional description panel. Leaves the OLED four-slot path unchanged.
 Details: [V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md](version_history/V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md)
 
 # V63k — Remote controller console UI
+**Timestamp:** 2026-12-06 00:22 WITA (UTC+08:00; ZIP timestamp)
 Makes the ESP remote-control console toggle more visible and adds a draggable/keyboard-accessible width splitter.
 Details: [V63k_CHANGELOG.md](version_history/V63k_CHANGELOG.md) · [V63k_Remote_Console_Resizer.md](version_history/V63k_Remote_Console_Resizer.md)
 
 # V63j — Two-thumb browser touch layout
+**Timestamp:** 2026-12-05 21:50 WITA (UTC+08:00; ZIP timestamp)
 Moves the movement joystick to the left and all five action buttons (Copy, Mine, Place, Jump, Sneak) to the right, keeping the block palette below.
 Details: [V63j_Two_Thumb_Touch_Layout.md](version_history/V63j_Two_Thumb_Touch_Layout.md)
 
@@ -24,126 +44,157 @@ Details: [V63j_Two_Thumb_Touch_Layout.md](version_history/V63j_Two_Thumb_Touch_L
 Concise firmware-focused summaries. Detailed per-release notes and validation records are kept in [`version_history/`](version_history/), not beside the firmware source.
 
 ## V63i — Level free-fly movement
+**Timestamp:** 2026-12-05 21:19 WITA (UTC+08:00; ZIP timestamp)
 Decouples horizontal free-fly movement from camera pitch; Space and Shift remain the explicit vertical controls. Adds regression coverage for level flight while looking down.
 Details: [V63i_CHANGELOG.md](version_history/V63i_CHANGELOG.md) · [V63I_LEVEL_FREE_FLY.md](version_history/V63I_LEVEL_FREE_FLY.md)
 
 ## V63h — Vertical free-fly, WebSocket console, and touch layout
+**Timestamp:** unknown (no ZIP for this release in the history archive)
 Allows elevated free-fly and teleporting up to Y=30,000; adds the simulator remote WebSocket console and reorganizes touch controls.
 Details: [V63h_WASM_Console_And_Altitude.md](version_history/V63h_WASM_Console_And_Altitude.md)
 
 ## V63g — Free-fly, noclip, and player commands
+**Timestamp:** 2026-12-05 13:05 WITA (UTC+08:00; ZIP timestamp)
 Adds runtime free-fly/noclip modes, double-Space flight toggle, player teleport/mode commands, and slash-command entry over serial and browser WebSocket.
 Details: [V63g_CHANGELOG.md](version_history/V63g_CHANGELOG.md) · [V63g_Free_Fly_And_Player_Commands.md](version_history/V63g_Free_Fly_And_Player_Commands.md)
 
 ## V63f — Residency protection and FPS window correction
+**Timestamp:** 2026-12-05 12:53 WITA (UTC+08:00; ZIP timestamp)
 Protects collision-relevant and recently physics-loaded subchunks from emergency eviction; corrects FPS measurement to use the actual reporting-window duration.
 Details: [V63f_CHANGELOG.md](version_history/V63f_CHANGELOG.md) · [V63f_Residency_Protection_FPS.md](version_history/V63f_Residency_Protection_FPS.md)
 
 ## V63e — Debug chunk command interface
+**Timestamp:** 2026-12-05 12:12 WITA (UTC+08:00; ZIP timestamp)
 Adds runtime chunk-stream freeze/resume/status commands with bounded line parsing and residency/pool diagnostics.
 Details: [V63e_CHANGELOG.md](version_history/V63e_CHANGELOG.md) · [V63e_Debug_Chunk_Commands.md](version_history/V63e_Debug_Chunk_Commands.md)
 
 ## V63d — Spawn safety preload and residency-aware collision
+**Timestamp:** 2026-12-05 12:04 WITA (UTC+08:00; ZIP timestamp)
 Preloads the spawn area before gameplay, blocks startup on incomplete preload, and permits collision reads only from RESIDENT_DATA subchunks.
 Details: [V63d_CHANGELOG.md](version_history/V63d_CHANGELOG.md) · [V63d_Spawn_Safety_And_Residency_Collision.md](version_history/V63d_Spawn_Safety_And_Residency_Collision.md)
 
 ## V63c.1 — Pool residency diagnostics and FPS telemetry
+**Timestamp:** 2026-12-05 11:42 WITA (UTC+08:00; ZIP timestamp)
 Adds periodic FPS/pool reports, recent-eviction reload detection, request-source and eviction-reason annotations, and quiet render checkpoints.
 Details: [V63c.1_CHANGELOG.md](version_history/V63c.1_CHANGELOG.md) · [V63c.1_Pool_Residency_And_FPS.md](version_history/V63c.1_Pool_Residency_And_FPS.md)
 
 ## V63c — Dirty tracking and verified persistence
+**Timestamp:** unknown (no ZIP for this release in the history archive)
 Adds incremental dirty-subchunk commits with read-back verification, clears dirty state only after verified persistence, and retains dirty data on failure or live-data changes.
 Details: [V63c_CHANGELOG.md](version_history/V63c_CHANGELOG.md) · [V63c_Dirty_Tracking_And_Persistence.md](version_history/V63c_Dirty_Tracking_And_Persistence.md)
 
 ## V63b — Cooperative loading and diagnostic logs
+**Timestamp:** 2026-12-05 11:25 WITA (UTC+08:00; ZIP timestamp)
 Adds incremental/cooperative chunk work and storage/pool lifecycle telemetry for tracing slot and loading behavior.
 Details: [V63b_CHANGELOG.md](version_history/V63b_CHANGELOG.md) · [V63b_Cooperative_Loading_And_Logs.md](version_history/V63b_Cooperative_Loading_And_Logs.md)
 
 ## V63a — Packed subchunk residency state machine
+**Timestamp:** 2026-12-05 10:55 WITA (UTC+08:00; ZIP timestamp)
 Introduces explicit packed residency states for subchunks as the foundation for sparse chunk residency.
 Details: [V63a_CHANGELOG.md](version_history/V63a_CHANGELOG.md) · [V63a_Residency_State_Machine.md](version_history/V63a_Residency_State_Machine.md)
 
 ## V62x — TFT Wi-Fi manager
+**Timestamp:** 2026-12-05 10:45 WITA (UTC+08:00; ZIP timestamp)
 Adds a TFT Wi-Fi manager for configuring and managing wireless connectivity from the device UI.
 Details: [V62x_CHANGELOG.md](version_history/V62x_CHANGELOG.md) · [V62x_WiFi_Manager.md](version_history/V62x_WiFi_Manager.md)
 
 ## V62w — Log settings and persistent session logs
+**Timestamp:** 2026-12-05 09:53 WITA (UTC+08:00; ZIP timestamp)
 Adds configurable logging behavior and persistent session-log support.
 Details: [V62w_CHANGELOG.md](version_history/V62w_CHANGELOG.md) · [V62w_Log_Settings.md](version_history/V62w_Log_Settings.md)
 
 ## V62v — Startup heap trace
+**Timestamp:** unknown (no ZIP for this release in the history archive)
 Adds startup heap tracing to capture memory availability during initialization.
 Details: [V62v_CHANGELOG.md](version_history/V62v_CHANGELOG.md) · [V62v_Startup_Heap_Trace.md](version_history/V62v_Startup_Heap_Trace.md)
 
 ## V62u — One-byte web-safe menu console colors
+**Timestamp:** 2026-12-05 08:31 WITA (UTC+08:00; ZIP timestamp)
 Changes menu-console color storage to one-byte web-safe color values to reduce memory use.
 Details: [V62u_CHANGELOG.md](version_history/V62u_CHANGELOG.md) · [V62u_MenuConsole_WebSafe_Colors.md](version_history/V62u_MenuConsole_WebSafe_Colors.md)
 
 ## V62t — Menu console heap storage
+**Timestamp:** 2026-12-05 08:28 WITA (UTC+08:00; ZIP timestamp)
 Moves menu-console history storage to heap allocation rather than permanent static storage.
 Details: [V62t_CHANGELOG.md](version_history/V62t_CHANGELOG.md) · [V62t_MenuConsole_Heap.md](version_history/V62t_MenuConsole_Heap.md)
 
 ## V62s — Heap-allocated optional OLED framebuffer
+**Timestamp:** 2026-12-05 08:25 WITA (UTC+08:00; ZIP timestamp)
 Allocates the optional OLED menu framebuffer from the heap, reducing permanent static RAM use.
 Details: [V62s_CHANGELOG.md](version_history/V62s_CHANGELOG.md) · [V62s_OLED_Heap_Framebuffer.md](version_history/V62s_OLED_Heap_Framebuffer.md)
 
 ## V62r — Compaction map progress and heap floor
+**Timestamp:** 2026-12-05 08:06 WITA (UTC+08:00; ZIP timestamp)
 Restores compaction map fill/progress behavior while retaining the 8 KiB ESP8266 heap-floor policy.
 Details: [V62r_CHANGELOG.md](version_history/V62r_CHANGELOG.md) · [V62r_Compaction_Map_Progress.md](version_history/V62r_Compaction_Map_Progress.md)
 
 ## V62q — Save-world progress UI
+**Timestamp:** 2026-12-05 07:55 WITA (UTC+08:00; ZIP timestamp)
 Restores visible save-world progress reporting in the device UI.
 Details: [V62q_CHANGELOG.md](version_history/V62q_CHANGELOG.md) · [V62q_Save_Progress_UI.md](version_history/V62q_Save_Progress_UI.md)
 
 ## V62p — Experimental 4 KiB ESP8266 heap floor
+**Timestamp:** 2026-12-05 07:52 WITA (UTC+08:00; ZIP timestamp)
 Introduces an experimental lower pool heap-floor threshold for comparison with the 8 KiB policy.
 Details: [V62p_CHANGELOG.md](version_history/V62p_CHANGELOG.md) · [V62p_Pool_Heap_Floor.md](version_history/V62p_Pool_Heap_Floor.md)
 
 ## V62o — 8 KiB ESP8266 pool heap floor
+**Timestamp:** 2026-12-05 07:45 WITA (UTC+08:00; ZIP timestamp)
 Adds an 8 KiB free-heap floor to constrain pool allocation and protect runtime memory headroom.
 Details: [V62o_CHANGELOG.md](version_history/V62o_CHANGELOG.md) · [V62o_Pool_Heap_Floor.md](version_history/V62o_Pool_Heap_Floor.md)
 
 ## V62n — Heap-scoped quit-only compaction
+**Timestamp:** 2026-12-05 07:00 WITA (UTC+08:00; ZIP timestamp)
 Moves the dedicated compaction workspace to guarded heap allocation and limits world snapshot compaction to the quit-save path.
 Details: [V62n_CHANGELOG.md](version_history/V62n_CHANGELOG.md) · [V62n_Storage_Compaction.md](version_history/V62n_Storage_Compaction.md)
 
 ## V62m — Compaction stack budget and probe nesting fix
+**Timestamp:** 2026-12-05 06:20 WITA (UTC+08:00; ZIP timestamp)
 Fixes nested stack-probe measurement and moves large compaction/snapshot working buffers off the constrained continuation stack into guarded static workspaces.
 Details: [V62m_CHANGELOG.md](version_history/V62m_CHANGELOG.md) · [V62m_Stack_Budget.md](version_history/V62m_Stack_Budget.md)
 
 ## V62l — Save and compaction stack isolation
+**Timestamp:** 2026-12-04 22:43 WITA (UTC+08:00; ZIP timestamp)
 Adds nested continuation-stack probes and RTC phase breadcrumbs throughout world save, dirty-region collection, and compaction operations.
 Details: [V62l_CHANGELOG.md](version_history/V62l_CHANGELOG.md) · [V62l_Stack_Probe.md](version_history/V62l_Stack_Probe.md)
 
 ## V62k — Isolated continuation-stack probes
+**Timestamp:** 2026-12-04 21:38 WITA (UTC+08:00; ZIP timestamp)
 Replaces lifetime-only sampling with isolated per-call stack probes across admin, menu, rendering, and scheduler paths.
 Details: [V62k_CHANGELOG.md](version_history/V62k_CHANGELOG.md) · [V62k_Stack_Probe.md](version_history/V62k_Stack_Probe.md)
 
 ## V62j — Continuation-stack watermark
+**Timestamp:** 2026-12-04 19:42 WITA (UTC+08:00; ZIP timestamp)
 Adds persistent continuation-stack high-water snapshots at menu/game render and scheduler boundaries.
 Details: [V62j_CHANGELOG.md](version_history/V62j_CHANGELOG.md) · [V62j_Continuation_Stack_Watermark.md](version_history/V62j_Continuation_Stack_Watermark.md)
 
 ## V62i — Cooperative render boundaries
+**Timestamp:** 2026-12-04 18:24 WITA (UTC+08:00; ZIP timestamp)
 Routes scheduler yields through the platform adapter, closes TFT transactions before yielding, and adds bounded checkpoints to traversal-heavy renderers.
 Details: [V62i_CHANGELOG.md](version_history/V62i_CHANGELOG.md) · [V62i_Cooperative_Render_Boundaries.md](version_history/V62i_Cooperative_Render_Boundaries.md)
 
 ## V62h — Menu render yield diagnostics
+**Timestamp:** 2026-12-04 17:59 WITA (UTC+08:00; ZIP timestamp)
 Adds menu-render RTC phase breadcrumbs and completion timing/heap diagnostics; routes the final TFT font transaction boundary through the platform-yield adapter.
 Details: [V62h_CHANGELOG.md](version_history/V62h_CHANGELOG.md) · [V62h_Menu_Render_Yield_Diagnostics.md](version_history/V62h_Menu_Render_Yield_Diagnostics.md)
 
 ## V62g — SYS-safe platform yield
+**Timestamp:** 2026-12-04 16:40 WITA (UTC+08:00; ZIP timestamp)
 Uses ESP8266 `esp_yield()` in the shared platform-yield adapter while retaining ordinary `yield()` on other targets.
 Details: [V62g_Safe_Platform_Yield.md](version_history/V62g_Safe_Platform_Yield.md)
 
 ## V62f — Skip compaction progress map scan
+**Timestamp:** 2026-12-04 16:29 WITA (UTC+08:00; ZIP timestamp)
 Disables progress-callback map-status scans by default and tags optional scans with a distinct storage diagnostic context to isolate compaction failures.
 Details: [V62f_CHANGELOG.md](version_history/V62f_CHANGELOG.md)
 
 ## V62e — Quiet compaction LCD experiment
+**Timestamp:** 2026-12-04 16:10 WITA (UTC+08:00; ZIP timestamp)
 Adds switches to suppress TFT drawing during compaction and optionally skip progress-only map reads, isolating LCD/SPI activity from storage reads.
 Details: [V62e_CHANGELOG.md](version_history/V62e_CHANGELOG.md)
 
 ## V62d — LittleFS operation diagnostics
+**Timestamp:** 2026-12-04 12:14 WITA (UTC+08:00; ZIP timestamp)
 Records the last in-flight/completed LittleFS operation in RTC memory, tags storage contexts, and reports the previous boot’s final operation at startup.
 Details: [V62d_CHANGELOG.md](version_history/V62d_CHANGELOG.md)
 
@@ -155,8 +206,8 @@ See [version_history/DESKTOP_MIGRATION.md](version_history/DESKTOP_MIGRATION.md)
 
 This track is independent of firmware `V` release numbering.
 
-- **D0 — Native engine adapter — verified:** native Windows/UCRT64 C++17 build without Arduino or SDL2; world initialization and spawn preload; framebuffer hash recorded; persistence save/reload voxel round-trip verified.
-- **D1 — SDL2 presentation frontend — mostly verified:** presents the shared RGB565 framebuffer with nearest-neighbor scaling and preserved aspect ratio; window resizing and console output were user-tested.
+- **D0 — Native engine adapter — verified (2026-12-06 07:45 WITA, ZIP timestamp; persistence follow-up 10:13):** native Windows/UCRT64 C++17 build without Arduino or SDL2; world initialization and spawn preload; framebuffer hash recorded; persistence save/reload voxel round-trip verified.
+- **D1 — SDL2 presentation frontend — mostly verified (2026-12-06 10:28 WITA, ZIP timestamp):** presents the shared RGB565 framebuffer with nearest-neighbor scaling and preserved aspect ratio; window resizing and console output were user-tested.
 - **D2 — Desktop input — partial:** WASD movement and mouse look reported working; mining and placement still need validation. Escape-to-shared-menu/resume behavior is not implemented.
 - **D3 — Desktop runtime — partial:** initialization, update/render loop, and resource cleanup exist; full gameplay/menu lifecycle and scheduling validation remain outstanding.
 - **D4 — World persistence — planned/integration outstanding:** D0 proves the native adapter save/load round-trip, but desktop runtime integration for new world, continue, and save-on-quit is not verified.
@@ -166,8 +217,8 @@ Milestone status follows the evidence recorded in the migration note; code prese
 
 ## Browser WebAssembly development (W0–W1) — independent development track
 
-- **W0 (2026-12-05) — Build recovery:** restore a freestanding browser adapter for the current shared engine, including timing, logging, command parsing, math, diagnostics, and region-file APIs. Add browser host truncation and `r+` handling for torn-tail repair. Preserve all 52 existing WASM exports. Build, storage, scene, native diagnostic, plane trace, and broad engine regression tests pass, with known pre-existing/harness-specific caveats documented. See [WASM_W0_BUILD_RECOVERY.md](WASM_W0_BUILD_RECOVERY.md).
-- **W1 — Gameplay controls:** synchronize browser free-fly input with firmware gameplay while retaining shared `engineStepPhysics()`. Add firmware-matching double-Space toggle (350 ms), Shift sprint/descent behavior, independent free-fly/noclip flags, scene-reset handling, and `labPlayerMode()` / `labSetPlayerMode()` exports. WASM build and automated free-fly controls tests pass; manual browser interaction remains outstanding. See [WASM_W1_GAMEPLAY_CONTROLS.md](WASM_W1_GAMEPLAY_CONTROLS.md).
+- **W0 (2026-12-05 13:31 WITA, ZIP timestamp) — Build recovery:** restore a freestanding browser adapter for the current shared engine, including timing, logging, command parsing, math, diagnostics, and region-file APIs. Add browser host truncation and `r+` handling for torn-tail repair. Preserve all 52 existing WASM exports. Build, storage, scene, native diagnostic, plane trace, and broad engine regression tests pass, with known pre-existing/harness-specific caveats documented. See [WASM_W0_BUILD_RECOVERY.md](WASM_W0_BUILD_RECOVERY.md).
+- **W1 (2026-12-05 13:44 WITA, ZIP timestamp) — Gameplay controls:** synchronize browser free-fly input with firmware gameplay while retaining shared `engineStepPhysics()`. Add firmware-matching double-Space toggle (350 ms), Shift sprint/descent behavior, independent free-fly/noclip flags, scene-reset handling, and `labPlayerMode()` / `labSetPlayerMode()` exports. WASM build and automated free-fly controls tests pass; manual browser interaction remains outstanding. See [WASM_W1_GAMEPLAY_CONTROLS.md](WASM_W1_GAMEPLAY_CONTROLS.md).
 
 **W2–W5:** no milestone specifications are recorded in this archive yet. Do not infer or assign milestone scope until the original plans are recovered and documented. Browser console and remote-console work is recorded under the relevant V63 and browser UI entries, not labeled as W2 here.
 
@@ -178,13 +229,13 @@ Milestone status follows the evidence recorded in the migration note; code prese
 See [web/CHANGELOG.md](../web/CHANGELOG.md)
 - Record the accumulated simulator HTML/UI history separately from firmware and engine changes, including the console workspace, viewport/inspector behavior, responsive layout, UI scaling, touch controls, and saved scene preferences.
 
-## V63i (2026-12-05) — Level free-fly movement
+## V63i (2026-12-05 21:19 WITA, ZIP timestamp; reorganized docs 21:33) — Level free-fly movement
 See [V63I_LEVEL_FREE_FLY.md](version_history/V63I_LEVEL_FREE_FLY.md)
 - Decouple horizontal flight from camera pitch: forward/back and strafing remain level regardless of look angle.
 - Keep Space and Shift as the explicit ascend/descend controls.
 - Add regression coverage for looking down while flying forward without altitude drift.
 
-## V61s (2026-12-04) — OLED title band and footer placement
+## V61s (2026-12-04 01:36 WITA, ZIP timestamp) — OLED title band and footer placement
 See [V61S_OLED_TITLE_BAND_FOOTER.md](version_history/V61S_OLED_TITLE_BAND_FOOTER.md)
 - Reserve rows 0–15 for the yellow title band and draw its only separator at y=15.
 - Keep the two-row menu selection below the title band.
@@ -193,23 +244,23 @@ See [V61S_OLED_TITLE_BAND_FOOTER.md](version_history/V61S_OLED_TITLE_BAND_FOOTER
 - Update framebuffer and transport regression tests for the exact pixel positions.
 - OLED menu, OLED transport, and menu console native tests pass. ESP target build and physical OLED validation remain pending.
 
-## V61r (2026-12-04) — Contextual OLED footer
+## V61r (2026-12-04 01:12 WITA, ZIP timestamp) — Contextual OLED footer
 See [V61R_CONTEXTUAL_OLED_FOOTER.md](version_history/V61R_CONTEXTUAL_OLED_FOOTER.md)
 
-## V61q (2026-12-04) — Shared LCD/OLED menu model
+## V61q (2026-12-04 01:08 WITA, ZIP timestamp) — Shared LCD/OLED menu model
 See [V61Q_SHARED_LCD_OLED_MENU.md](version_history/V61Q_SHARED_LCD_OLED_MENU.md)
 - Share page titles, menu labels, values, and description text between LCD and OLED through the common menu model.
 - Keep two OLED menu rows and show the identical two-line STA/AP HUD used by the LCD, with the selected item's description in the two rows above it.
 - Enable the TFT-based OLED preview and update the 128x64 layout regression tests.
 
-## V61p.7 (2026-12-04) — Show Log HUD and held-key scrolling
+## V61p.7 (2026-12-04 00:16 WITA, ZIP timestamp) — Show Log HUD and held-key scrolling
 See [V61P7_SHOW_LOG_HUD_KEY_REPEAT.md](version_history/V61P7_SHOW_LOG_HUD_KEY_REPEAT.md)
 - Keep the two-line pinned STA/AP HUD visible at the absolute bottom of the TFT while Show Log is open; the scrollable history viewport now ends above the HUD instead of occupying its pixels.
 - Show Log now uses the available area between the title and bottom HUD, retaining the full-screen history experience while preserving the status display.
 - Up/down navigation keys move once immediately, then begin repeating after a 1-second hold at 120 ms intervals. Releasing the key stops repetition; simultaneous opposing directions cancel it. Serial keyboard navigation remains one-shot.
 - All eight native C++ test programs and the WebAssembly build pass. ESP8266 target compilation and physical TFT validation remain pending.
 
-## V61p.6 (2026-12-04) — Cursor-sized description panel and adaptive live console
+## V61p.6 (2026-12-04 00:07 WITA, ZIP timestamp) — Cursor-sized description panel and adaptive live console
 See [V61P6_ADAPTIVE_TFT_MENU.md](version_history/V61P6_ADAPTIVE_TFT_MENU.md)
 - Description text now supports ANSI SGR foreground colors (16-color, 256-color, and true color); ANSI control bytes do not affect cursor position.
 - The optional description panel is hidden when no visible text is drawn. Its height follows the final text-rendering cursor position, including line breaks and wrapping, rather than reserving four fixed rows.
@@ -217,21 +268,21 @@ See [V61P6_ADAPTIVE_TFT_MENU.md](version_history/V61P6_ADAPTIVE_TFT_MENU.md)
 - Move the pinned STA/AP status rows to the absolute bottom of the 128×128 TFT. Preserve the full-screen Show Log view and the SSD1306 128×64 layout.
 - All eight native C++ test programs and the WebAssembly build pass. ESP8266 target compilation and physical display validation remain pending.
 
-## V61p.5 follow-up (2026-12-03) — Stateless save-progress map rendering
+## V61p.5 follow-up (2026-12-03 23:55 WITA, ZIP timestamp) — Stateless save-progress map rendering
 See [V61P5_SAVE_MAP_STATELESS.md](version_history/V61P5_SAVE_MAP_STATELESS.md)
 - Remove the 3,456-byte packed `save_progress_map` and the 3,456-byte `save_ui_previous_map`; the save UI no longer keeps current/previous map framebuffers in static RAM.
 - Derive each chunk-column rectangle from its world position and `SaveMapLayout`, then draw its current status directly to the TFT. Region-file record status remains the source of truth; the LCD retains the already-rendered pixels between updates.
 - Preserve the 96×96 adaptive map, status colors, progressive discovery, RAM-dirty red priority, per-region yellow/green compaction transitions, title and progress bar. Full map refreshes clear and repaint from region-file state plus live dirty columns.
 - Native C++ tests and the WASM build pass. Source inspection confirms both 3,456-byte static map arrays are gone; ESP8266 target compilation and physical LCD validation remain pending.
 
-## V61p.5 follow-up (2026-12-03) — Scrollable console history
+## V61p.5 follow-up (2026-12-03 23:31 WITA, ZIP timestamp) — Scrollable console history
 See [V61P5_CONSOLE_HISTORY.md](version_history/V61P5_CONSOLE_HISTORY.md)
 - Expand the rolling console's retained history to eight rows while preserving the two-row live footer view and pinned STA/AP status.
 - Reuse the four-row description panel as a history viewer when the selected menu entry has no description; Back entries use this mode. The newest four lines are shown with the newest at the bottom.
 - Browse older/newer history with horizontal input (left/A = older, right/D = newer), without moving the menu selection.
 - Keep 24-column word-aware wrapping, ANSI colors, and automatic scroll-up. Native console tests pass for ring rollover, live view, history pages, offsets, and ANSI/wrapping behavior. ESP8266 compilation and hardware validation remain pending.
 
-## V61p.5 follow-up (2026-12-03) — Menu context hints and Wi-Fi lifecycle logs
+## V61p.5 follow-up (2026-12-03 23:14 WITA, ZIP timestamp) — Menu context hints and Wi-Fi lifecycle logs
 See [V61P5_MENU_HOVER_WIFI.md](version_history/V61P5_MENU_HOVER_WIFI.md)
 - Highlighting notable menu entries now emits one contextual console hint: save-slot flash/metadata state, new-world replacement warning, slab-pool memory estimate/free heap, region-cache capacity, or Wi-Fi mode/status.
 - Hints are keyed to menu state and cursor changes, so they do not repeat every render frame.
@@ -239,14 +290,14 @@ See [V61P5_MENU_HOVER_WIFI.md](version_history/V61P5_MENU_HOVER_WIFI.md)
 - The two-row console now wraps whole words when possible, while oversized tokens still hard-wrap at the 24-character boundary. No Wi-Fi passwords or credentials are logged; the connection timeout and state-machine behavior are unchanged.
 - Native menu-console regression test passes, including word-wrap and ANSI-color cases. ESP8266 target compilation and physical hardware validation remain pending.
 
-## V61p.5 follow-up (2026-12-03) — Cooperative yields inside save codec work
+## V61p.5 follow-up (2026-12-03 23:00 WITA, ZIP timestamp) — Cooperative yields inside save codec work
 See [V61P5_SAVE_CODEC_YIELDS.md](version_history/V61P5_SAVE_CODEC_YIELDS.md)
 - The outer save/compaction stages already yielded between region files and records, but an individual subchunk encode/decode or record checksum could still run without yielding.
 - Add optional yield callbacks to codec encode/decode and R55 checksum loops; firmware region append, record-read, and decode paths pass `platformYield` at roughly 64 voxel values or payload bytes.
 - Preserve codec output, record format, and crash-safe temp/base/backup rename ordering. No yields are inserted in the critical rename sequence.
 - All native C++ tests pass, including save/compaction fault injection and metadata recovery. ESP8266 target compilation and hardware validation remain pending.
 
-## V61p.5 (2026-12-03) — Directional menu and incremental diagnostics
+## V61p.5 (2026-12-03 22:49 WITA, ZIP timestamp) — Directional menu and incremental diagnostics
 
 - Directional viewport focus: TFT selection rests on visible row 3 while moving down and row 2 while moving up; OLED selection rests on row 2 while moving down and row 1 while moving up. Viewports clamp naturally at menu boundaries; OLED geometry is unchanged.
 - TFT pinned network status and the two-line rolling console now refresh independently without clearing the menu body. Menu selection/configuration changes still redraw the menu screen.
@@ -329,14 +380,14 @@ See [SAVE_CHECKPOINT.md](version_history/SAVE_CHECKPOINT.md)
 - Added native tests for metadata-before-compaction ordering, early compaction cancellation with pending overlays retained, and interrupted metadata-commit recovery. R55 region storage format is unchanged.
 - **Earlier engine and renderer archives integrated (2026-12-03 17:20:01 WITA (UTC+08:00)):** Expanded the historical record with project V1–V10 and renderer experiment V8–V49 single-file source snapshots in [LEGACY_ENGINE_HISTORY_V1_V10.md](version_history/LEGACY_ENGINE_HISTORY_V1_V10.md) and [LEGACY_RENDERER_EXPERIMENTS_V8_V49.md](version_history/LEGACY_RENDERER_EXPERIMENTS_V8_V49.md), based on adjacent source-snapshot comparisons, exact cross-archive hash matches, and explicitly labelled ZIP timestamps.
 
-## V61j (2026-12-03 07:49:04; ZIP timestamp, timezone unspecified) — Four-stage save-map lifecycle
+## V61j (2026-12-03 07:49:04; ZIP timestamp, timezone unspecified; likely UTC = 2026-12-03 15:49 WITA, consistent with the history archive) — Four-stage save-map lifecycle
 See [SAVE_MAP_LIFECYCLE.md](version_history/SAVE_MAP_LIFECYCLE.md)
 - Added a distinct orange state for records already present in `_dirty.r55`, separating them from resident RAM edits and active compaction. The map now shows red (RAM), orange (pending overlay), yellow (currently compressing), and green (committed compaction); historical snapshots remain black.
 - Compaction progress callbacks now carry the active region coordinates. The map paints only that region yellow while its transaction runs, then green only after the compact operation succeeds and its overlay has been removed.
 - Rebuild the map once after resident RAM columns are flushed so red cells transition cleanly to orange before compaction. Red has priority over other states when coarse map pixels aggregate multiple chunk columns, keeping unsaved RAM edits visible.
 - Expanded map packing from 2 bits to 3 bits per pixel (3,456 bytes for 96×96) to represent the additional state. The R55 storage format and metadata layout remain unchanged. Added map-packing, lifecycle, and native save-callback assertions.
 
-## V61i (2026-12-03 07:26:18; ZIP timestamp, timezone unspecified) — Progressive save preparation and phase-colored progress
+## V61i (2026-12-03 07:26:18; ZIP timestamp, timezone unspecified; likely UTC = 2026-12-03 15:26 WITA, consistent with the history archive) — Progressive save preparation and phase-colored progress
 See [SAVE_PROGRESS_PHASES.md](version_history/SAVE_PROGRESS_PHASES.md)
 - Draw `Preparing save... xx%` immediately when M is pressed, before LittleFS enumeration. The preparation bar is red and advances while the detailed pass inspects every saved snapshot/dirty-overlay region file; the square map progressively fills from black as records are discovered.
 - Use a lightweight filename-count/bounds pass followed by one detailed map pass. Read all 64 record-presence states in one open/sequential inspection per file instead of reopening a region file for every record key.
@@ -344,21 +395,21 @@ See [SAVE_PROGRESS_PHASES.md](version_history/SAVE_PROGRESS_PHASES.md)
 - Collect and sort dirty region coordinates in a bounded temporary list for nearest-first compaction, avoiding a full directory rescan per region when memory permits. If the list cannot be allocated within the heap budget, retain the constant-memory nearest-first fallback.
 - Preserve V61f–V61h history and the R55 on-disk format. Added tests for batch region-map status reads, progressive red/green phase callbacks, nearest-first sorting, and low-heap fallback.
 
-## V61h (2026-12-03 06:54:44; ZIP timestamp, timezone unspecified) — Chunk-column resolution in LCD save map
+## V61h (2026-12-03 06:54:44; ZIP timestamp, timezone unspecified; likely UTC = 2026-12-03 14:54 WITA, consistent with the history archive) — Chunk-column resolution in LCD save map
 See [SAVE_MAP_CHUNK_COLUMNS.md](version_history/SAVE_MAP_CHUNK_COLUMNS.md)
 - Replaced region-sized color tiles with per-horizontal-chunk-column map cells. At 1 voxel/pixel, each 8x8 voxel chunk column occupies an 8x8 pixel cell; coarser scales aggregate those cells using the existing `Yellow > Red > Green > Black` priority.
 - Read individual R55 record keys to distinguish pending dirty-overlay records from compacted snapshot records, rather than coloring an entire region based only on the presence of a `_dirty.r55` or `.r55` file.
 - Fold the four vertical subchunk records at each XZ chunk-column coordinate into one map cell, preserving the strongest status. RAM dirty columns are also painted at chunk-column granularity.
 - Kept the adaptive square map, incremental LCD diff renderer, and R55 storage format unchanged. The later V61j lifecycle update expands the map buffer to 3 bits per pixel. Added native tests for 8x8 cell geometry, negative coordinates, coarse aggregation, and dirty-overlay versus snapshot record status.
 
-## V61g (2026-12-03 06:26:46; ZIP timestamp, timezone unspecified) — Incremental LCD save-map updates
+## V61g (2026-12-03 06:26:46; ZIP timestamp, timezone unspecified; likely UTC = 2026-12-03 14:26 WITA, consistent with the history archive) — Incremental LCD save-map updates
 See [SAVE_MAP_INCREMENTAL.md](version_history/SAVE_MAP_INCREMENTAL.md)
 - Changed the shutdown map renderer from full-map retransmission on every map refresh to packed-map comparison against the last transmitted frame.
 - Only changed map pixels are sent to the ST7735, grouped into contiguous horizontal runs of identical new status; unchanged rows produce no LCD writes.
 - Full-screen/map redraw remains available for the initial saving screen or a changed map geometry. The title strip and progress bar update independently without clearing the map.
 - Added host tests for changed-run grouping and unchanged-row detection. V61f's original save/compaction behavior and changelog entry are retained.
 
-## V61f (2026-12-03 06:12:46; ZIP timestamp, timezone unspecified) — LCD world-save progress & spatial compaction map
+## V61f (2026-12-03 06:12:46; ZIP timestamp, timezone unspecified; likely UTC = 2026-12-03 14:12 WITA, consistent with the history archive) — LCD world-save progress & spatial compaction map
 See [SAVE_PROGRESS_LCD.md](version_history/SAVE_PROGRESS_LCD.md)
 - Added a shutdown/save overlay to the 128x128 ST7735 LCD: full-width `Saving world... xxx%` strip, square region map (up to 96x96 map pixels), and a 100x12 compaction progress bar.
 - Map scale adapts by powers of two from 1 voxel/pixel upward without a fixed aggregation ceiling; the square map is centered on the affected-region bounding-box midpoint.
@@ -367,7 +418,7 @@ See [SAVE_PROGRESS_LCD.md](version_history/SAVE_PROGRESS_LCD.md)
 - Added watchdog yields throughout append/index/compaction work and lightweight progress-only redraws between less frequent full map refreshes. R55 storage layout is unchanged.
 - Added native tests for map scaling, square centering, status priority, nearest-first compaction, and full-world save progress; rebuilt WASM and verified save/reload. Arduino hardware compilation and physical LCD/watchdog validation remain pending.
 
-## V61e (2026-12-02 17:09:24; ZIP timestamp, timezone unspecified) — Adafruit SSD1306 menu backend (software integration)
+## V61e (2026-12-02 17:09:24; ZIP timestamp, timezone unspecified; likely UTC = 2026-12-03 01:09 WITA, consistent with the history archive) — Adafruit SSD1306 menu backend (software integration)
 See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added an optional 128x64 SSD1306 I2C backend using the maintained `Adafruit_SSD1306` and `Adafruit_GFX` libraries.
 - Reuses the existing 1-bit page-major menu framebuffer; OLED-only mode binds directly to `getBuffer()` to avoid a duplicate 1 KiB framebuffer, while dual-display mode copies it before flushing.
@@ -376,7 +427,7 @@ See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added host transport tests for framebuffer byte parity and one-flush behavior.
 - Physical OLED/I2C validation and Arduino firmware compilation with the Adafruit dependencies remain pending.
 
-## V61d (2026-12-02 16:55:06; ZIP timestamp, timezone unspecified) — SSD1306 menu UI foundation
+## V61d (2026-12-02 16:55:06; ZIP timestamp, timezone unspecified; likely UTC = 2026-12-03 00:55 WITA, consistent with the history archive) — SSD1306 menu UI foundation
 See [SSD1306_MENU_UI.md](version_history/SSD1306_MENU_UI.md)
 - Added a portable 128x64, 1-bit SSD1306-style menu canvas with the 16-row yellow HUD band, row-15 divider, two visible menu entries, menu/info divider, and two contextual information rows.
 - Adapted all existing device menu pages to the compact layout while preserving existing input and menu-action handling.
@@ -435,16 +486,16 @@ See [PLANE_SOA.md](version_history/PLANE_SOA.md), [DUAL_RENDERERS.md](version_hi
 
 Decoupled the single-translation-unit engine and Arduino sketch into modular headers under `firmware/minespclone/` with bit-for-bit WASM or pixel-exact parity verified at each step (outside-world ceiling ray-entry intentionally deferred):
 
-- **[V60a](version_history/V60A.md) (2026-11-30) — Shared engine types (`types.h`):** Extracted compile-time constants, platform macros, and core structs (`SubChunk` locked at 344 bytes).
-- **[V60b](version_history/V60B.md) (2026-11-30) — Noise utilities (`noise.h`):** Isolated deterministic hashing and 2D/3D noise functions (`deriveSeed`, `hash2d`, `noise2`, `noise3`).
-- **[V60c](version_history/V60C.md) (2026-12-01) — Terrain generator (`generator.h`):** Extracted biome/climate fields, rivers, shores, caves, trees, and subchunk generation for generator versions `0–7`.
-- **[V60d](version_history/V60D.md) (2026-12-01) — Codec boundary (`codec.h`):** Separated R55 record framing, FNV-1a checksums, and little-endian serialization from `region.h` file I/O.
-- **[V60e](version_history/V60E.md) (2026-12-01) — World storage (`storage.h`):** Separated `/w0/meta.bin` path handling, dirty-column flushing, full-world saves, and compaction from live RAM pool management.
-- **[V60f](version_history/V60F.md) (2026-11-30) — World management (`world.h`):** Isolated `subchunk_pool` allocation (`pool_free_mask`), toroidal ring shifting (`shiftWorldRing`), streaming, and voxel read/write helpers.
-- **[V60g](version_history/V60G.md) (2026-11-30) — Renderer separation (`renderer.h`):** Extracted HDDA, Vertical Sweep, Plane Sweep, diagnostic shaders, and native trace capture.
-- **[V60h](version_history/V60H.md) (2026-11-30) — Physics separation (`physics.h`):** Moved player movement, AABB collision, jumping, sprinting, and block raycast interaction out of `engine.h`.
-- **[V60i](version_history/V60I.md) (2026-11-30) — Integration cleanup (`engine_config.h`, `engine_state.h`, `engine.h`):** Reduced `engine.h` to an umbrella include tying together configuration, shared state, and subsystems.
-- **[V60j](version_history/V60J.md) (2026-11-30) — Firmware entry point (`device_app.h`, `device_platform.h`, `device_session.h`, `device_ui.h`, `minespclone.ino`):** Split the Arduino sketch into platform hardware abstraction, Wi-Fi/WebSocket session handling, on-device HUD/input UI, and the main application loop.
+- **[V60a](version_history/V60A.md) (2026-11-30; ZIP 2026-12-01 00:17 WITA) — Shared engine types (`types.h`):** Extracted compile-time constants, platform macros, and core structs (`SubChunk` locked at 344 bytes).
+- **[V60b](version_history/V60B.md) (2026-11-30; ZIP 2026-12-01 00:30 WITA) — Noise utilities (`noise.h`):** Isolated deterministic hashing and 2D/3D noise functions (`deriveSeed`, `hash2d`, `noise2`, `noise3`).
+- **[V60c](version_history/V60C.md) (2026-12-01; ZIP 2026-12-01 07:21 WITA) — Terrain generator (`generator.h`):** Extracted biome/climate fields, rivers, shores, caves, trees, and subchunk generation for generator versions `0–7`.
+- **[V60d](version_history/V60D.md) (2026-12-01; ZIP 2026-12-01 07:25 WITA) — Codec boundary (`codec.h`):** Separated R55 record framing, FNV-1a checksums, and little-endian serialization from `region.h` file I/O.
+- **[V60e](version_history/V60E.md) (2026-12-01; ZIP 2026-12-01 07:30 WITA) — World storage (`storage.h`):** Separated `/w0/meta.bin` path handling, dirty-column flushing, full-world saves, and compaction from live RAM pool management.
+- **[V60f](version_history/V60F.md) (2026-11-30; ZIP 2026-12-01 08:14 WITA) — World management (`world.h`):** Isolated `subchunk_pool` allocation (`pool_free_mask`), toroidal ring shifting (`shiftWorldRing`), streaming, and voxel read/write helpers.
+- **[V60g](version_history/V60G.md) (2026-11-30; ZIP 2026-12-01 08:14 WITA) — Renderer separation (`renderer.h`):** Extracted HDDA, Vertical Sweep, Plane Sweep, diagnostic shaders, and native trace capture.
+- **[V60h](version_history/V60H.md) (2026-11-30; ZIP 2026-12-01 08:15 WITA) — Physics separation (`physics.h`):** Moved player movement, AABB collision, jumping, sprinting, and block raycast interaction out of `engine.h`.
+- **[V60i](version_history/V60I.md) (2026-11-30; ZIP 2026-12-01 08:15 WITA) — Integration cleanup (`engine_config.h`, `engine_state.h`, `engine.h`):** Reduced `engine.h` to an umbrella include tying together configuration, shared state, and subsystems.
+- **[V60j](version_history/V60J.md) (2026-11-30; ZIP 2026-12-01 08:15 WITA) — Firmware entry point (`device_app.h`, `device_platform.h`, `device_session.h`, `device_ui.h`, `minespclone.ino`):** Split the Arduino sketch into platform hardware abstraction, Wi-Fi/WebSocket session handling, on-device HUD/input UI, and the main application loop.
 
 ---
 
@@ -460,7 +511,7 @@ See [UI_POLISH.md](version_history/UI_POLISH.md), [HIERARCHY_RGB.md](version_his
 
 ---
 
-## V59 final (2026-11-30) — Portable scenes and native diagnostics
+## V59 final (2026-11-30 19:31 WITA, ZIP timestamp) — Portable scenes and native diagnostics
 
 See [V59_FINAL.md](version_history/V59_FINAL.md) for full usage, transport specification, diagnostic semantics, and validation.
 
@@ -481,7 +532,7 @@ See [LAB_UPDATE.md](version_history/LAB_UPDATE.md), [HIERARCHY_PROFILER.md](vers
 
 ---
 
-## V59p (2026-11-29) — Browser limits and ray locking
+## V59p (2026-11-29 22:42 WITA, ZIP timestamp) — Browser limits and ray locking
 
 Includes the redesigned simulator HTML and the independent grid/hierarchy controls. Browser-only limits: 1–255 ray steps, 16–3844 requested pool slots, and 4–31 horizontal chunks per side. Defaults retain the reference 44 steps, 40 slots and 5 columns. Actual allocation is capped by the active window; occupied slots exclude air. Applying a different pool/window saves dirty world data first and reloads around the same global camera position; generation is synchronous and large changes may stall briefly. Limits are session settings (not persisted as preferences); the existing world metadata may restore a previously saved window on reload. Browser arenas are now two 1.4 MB static buffers. Firmware limits and config layout are unchanged. The remaining caps are due to packed 8-bit lane coordinates and ray-step counters.
 
@@ -491,13 +542,13 @@ Validation: default renderer and storage tests, 43,008-ray HDDA regression, mock
 
 ---
 
-## V59o (2026-11-29) — Live simulator playground
+## V59o (2026-11-29 22:04 WITA, ZIP timestamp) — Live simulator playground
 
 `simulator.html` has one game canvas, with the ray plot alongside it. Click in Play mode to request pointer lock; WASD, Space, Shift and mouse look use `engineStepPhysics`, and left/right click mine/place while locked. Escape releases input without resetting the world or toggling pause. Pause independently freezes physics; ray selection and display controls remain available. Click to select ray slice enters click/drag inspection mode; selecting Play then clicking the canvas resumes mouse look. A chosen screen pixel stays selected as the camera moves. Hide the ray plot to use the selected renderer without tracing; when visible, the live viewport uses HDDA so its trace is accurate. The benchmark buttons pause the playground and keep their separate renderer comparisons. Screen width changes the CSS display size (128–1200 px target, constrained by viewport); engine resolution remains 128×112. Live updates target up to about 30 fps, actual rate depends on host and trace drawing cost. Browser state is in memory until normal world storage operations occur; no new explicit save button. WASM adapter and JS host changed; ESP firmware is unchanged. `node playground_test.js` tests real WASM movement and matching traces, plus simulated DOM controls (not browser pointer lock itself).
 
 ---
 
-## V59n (2026-11-29) — HDDA ray slice inspector
+## V59n (2026-11-29 20:55 WITA, ZIP timestamp) — HDDA ray slice inspector
 
 In `simulator.html`, the ray inspector has a separate HDDA screen reference. Pick X (screen column) or Y (screen row) then click the screen to choose the slice. Hover a pixel on that slice or a ray segment to highlight the corresponding ray, even when the all-ray overlays are disabled. The plot projects the actual fixed-point ray directions and hierarchy exit/hit distances into the oblique ray plane. Colored polygons outline intersections with visited empty 1/2/4/8-voxel cubes; the dim unit grid is world-aligned (hidden when too dense). Exit dots represent actual hierarchy advances, not all internal voxel-boundary events. A miss terminates at the last recorded traversal distance. The inspector uses HDDA only, independent of the benchmark renderer, and does not trace Plane/Vertical Sweep internals yet. Crosshair is a display overlay. Ray data is cached per selected slice; hover and checkboxes only redraw it.
 
@@ -505,13 +556,13 @@ Map inspector slider restored to 0.25–1.8×; wheel keeps independent zoom up t
 
 ---
 
-## V59m (2026-11-29) — Inspector wheel controls
+## V59m (2026-11-29 19:44 WITA, ZIP timestamp) — Inspector wheel controls
 
 Wheel over either 3D renderer zooms by 1.2× per event, bounded to 25–10000% of fit scale. Wheel over the 2D slice changes the selected axis index by one, clamped to its bounds. Show slice & highlight is before fullscreen. Zoom remains centered on the volume; no camera pan added. Browser-only change.
 
 ---
 
-## V59l (2026-11-29) — Fullscreen and GPU volume preview
+## V59l (2026-11-29 17:42 WITA, ZIP timestamp) — Fullscreen and GPU volume preview
 
 Browser-only update; `engine.wasm` and firmware are byte-identical to V59k. Open `map.html` through the usual HTTP server. The inspector is no longer sticky. View fullscreen expands the inspector and its controls (Esc exits). WebGL is the default, with Canvas compatibility fallback. Grids are off by default. Show slice & highlight hides both the 2D slice and its 3D plane; cutaway remains independently available. Right click locks a single chunk, right drag selects up to 16×16. GPU geometry contains only exposed faces and is cached across orbit, zoom, grid and highlight changes; selection/cutaway changes may still require CPU meshing. No external libraries are required.
 
@@ -519,7 +570,7 @@ Validation: `node --check map.js` and `volume_gl.js`; `node map_ui_test.js` (rea
 
 ---
 
-## V59k (2026-11-29) — Regional zoom and rectangular selection
+## V59k (2026-11-29 17:20 WITA, ZIP timestamp) — Regional zoom and rectangular selection
 
 - Right-button drag always selects; left click selects one chunk, left drag follows the selected mode, middle drag pans. Context menu suppressed over map.
 - Rectangular selection clamps to 16×16 chunks from the drag origin; both inspectors cover the entire selection (up to 128×32×128 voxels).
@@ -529,7 +580,7 @@ Validation: `node --check map.js` and `volume_gl.js`; `node map_ui_test.js` (rea
 
 ---
 
-## V59j (2026-11-29) — Map interaction and raster cache
+## V59j (2026-11-29 17:14 WITA, ZIP timestamp) — Map interaction and raster cache
 
 Browser-only update. Firmware, WASM, generator version 7, storage and codec are unchanged from V59i.
 
@@ -542,7 +593,7 @@ Browser-only update. Firmware, WASM, generator version 7, storage and codec are 
 
 ---
 
-## V59i (2026-11-29) — Geography and volumetric inspection
+## V59i (2026-11-29 16:59 WITA, ZIP timestamp) — Geography and volumetric inspection
 
 Generator version 7. See the retained V59h notes below for earlier behavior.
 
@@ -587,14 +638,14 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 ```[cite: 4]
 
 <FollowUp label="Ready to generate the ceiling ray-entry fix diff for firmware/minespclone/renderer.h?" query="Yes, generate the complete unified diff patch for firmware/minespclone/renderer.h to fix the deferred ceiling ray-entry bug."/>
-## V61p.5 follow-up — Dedicated Show Log view
+## V61p.5 follow-up (2026-12-03 23:44 WITA, ZIP timestamp) — Dedicated Show Log view
 - Added `Show Log` to the main menu.
 - Added a dedicated full-screen TFT log viewer that hides menu selection and description content, pins STA/AP status directly below the header, and uses the remaining display for scrollable console history.
 - Arrow keys browse older/newer log output; Space exits to the main menu.
 - Expanded retained console history from 8 to 32 lines while preserving the compact two-row footer and four-row description-free history panel.
 - Added variable-height history-window accessors and expanded native console tests.
 
-## WASM W1 — Gameplay Controls (2026-12-05)
+## WASM W1 — Gameplay Controls (2026-12-05 13:44 WITA, ZIP timestamp)
 - Mirrored firmware double-Space (350 ms) free-fly toggle in the browser WASM input adapter.
 - Preserved shared physics semantics: Shift sprints on foot and descends in free-fly.
 - Exposed player movement flags to the browser adapter; noclip and free-fly remain independent.
@@ -606,3 +657,34 @@ Earlier changes: [HISTORY_through_v59b.md](version_history/HISTORY_through_v59b.
 - Added simulator WebSocket console before Pause game, using the firmware's existing command protocol and command-scoped log streaming.
 - Reworked touch controls into a joystick row plus left Copy/Mine/Place and right Jump/Sneak vertical stacks.
 - See `version_history/V63h_WASM_Console_And_Altitude.md`.
+
+---
+
+## Release timestamp index (WITA, UTC+08:00)
+
+Source: file timestamps inside `Minespclone_History_2.zip`, added 2026-12-08. They record when each package was saved, not necessarily when the work was finished; they are not hardware-validation dates. Entries above carry the same times.
+
+Releases whose package has no changelog entry above:
+
+| Package | Timestamp |
+|---|---|
+| V61t LovyanGFX pixel sink | 2026-12-04 02:06 |
+| V61u RGB565 OLED pixels | 2026-12-04 02:11 |
+| V61v TFT title Nx8 | 2026-12-04 02:48 |
+| V61w TFT WDT guard | 2026-12-04 06:11 |
+| V61x Safe yield | 2026-12-04 06:18 |
+| V61y RTC crash diagnostics | 2026-12-04 06:54 |
+| V61z WDT checkpoints | 2026-12-04 09:10 |
+| V62a Splash yield / heap diagnostics | 2026-12-04 09:32 |
+| V62b Core scheduler diagnostics | 2026-12-04 09:48 |
+| V62c Admin service diagnostics | 2026-12-04 11:28 |
+| V63g1 Pool count fix | 2026-12-05 13:08 |
+| V63l UI text engine | 2026-12-06 13:39 |
+| W2 shared console / dock / toolbar / tactile controls | 2026-12-05 14:54 to 15:45 |
+
+Known gaps and conflicts:
+
+- No package in the archive for V63c, V63h or V62v, so those carry no timestamp.
+- V60f to V60j are dated 2026-11-30 in their entries, but their packages are stamped 2026-12-01 08:14 to 08:15, later than V60c (07:21). The original dates were left unchanged.
+- V61p.3 is recorded as 14:10:20 WITA, but its package is stamped 2026-12-03 22:11, after V61p.2 (21:51) and before V61p.4 (22:17); the recorded time is probably wrong. Left unchanged.
+- V61c, V61B and V61 carry times without a timezone and have no matching package in the archive.
