@@ -180,6 +180,12 @@ static int8_t wifi_scan_cursor = 0;
 static char wifi_scan_ssids[12][32] = {};
 static int8_t wifi_scan_rssi[12] = {};
 static bool wifi_scan_locked[12] = {};
+// OLED keyboard layout (see device_oled_screens.h): del on row 2, ?123/SPACE/BACK/JOIN on row 3, SHOW as row 4.
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
+static constexpr bool WIFI_KB_OLED = true;
+#else
+static constexpr bool WIFI_KB_OLED = false;
+#endif
 static uint8_t wifi_keyboard_row = 0;
 static uint8_t wifi_keyboard_col = 0;
 static bool wifi_keyboard_upper = false;
@@ -1153,8 +1159,19 @@ static void wifiManagerKeyboardAction() {
   static const char* numberRows[3] = {"1234567890", "@#$%&-+()", "_!?.,;="};
   static const char* symbolRows[3] = {"\"'*/:<>", "[\\]^`{|}~", ""};
 
-  if (wifi_keyboard_row == 3) {
-    switch (wifi_keyboard_col) {
+  if (WIFI_KB_OLED && wifi_keyboard_row == 4) {
+    wifi_password_visible = !wifi_password_visible;
+  } else if (WIFI_KB_OLED && wifi_keyboard_row == 2 && wifi_keyboard_col == 8) {
+    const size_t n = strlen(wifi_password_input);
+    if (n) wifi_password_input[n - 1] = '\0';
+  } else if (WIFI_KB_OLED && wifi_keyboard_row == 3 && wifi_keyboard_col == 0) {
+    // ?123 key: abc -> 123, and 123/SYM -> abc.
+    if (wifi_keyboard_numbers || wifi_keyboard_symbols) { wifi_keyboard_numbers = false; wifi_keyboard_symbols = false; }
+    else { wifi_keyboard_numbers = true; wifi_keyboard_symbols = false; }
+  } else if (WIFI_KB_OLED && wifi_keyboard_row == 3 && wifi_keyboard_col == 2) {
+    wifi_password_input[0] = '\0'; wifi_ui_page = 1; wifi_keyboard_row = wifi_keyboard_col = 0;   // BACK
+  } else if (wifi_keyboard_row == 3) {
+    switch (WIFI_KB_OLED ? (wifi_keyboard_col == 3 ? 3 : 1) : wifi_keyboard_col) {
       case 0: // BACK: discard this password and return to the scan list.
         wifi_password_input[0] = '\0';
         wifi_ui_page = 1;
@@ -1212,7 +1229,7 @@ static void wifiManagerKeyboardAction() {
         wifi_password_input[n + 1] = '\0';
       }
     }
-  } else if (wifi_keyboard_row == 1 && wifi_keyboard_col == 9) {
+  } else if (!WIFI_KB_OLED && wifi_keyboard_row == 1 && wifi_keyboard_col == 9) {
     const size_t n = strlen(wifi_password_input);
     if (n) wifi_password_input[n - 1] = '\0';
   } else {
@@ -1261,16 +1278,23 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
   if (wifi_ui_page == 2) {
     if (nav_dir) {
       int row = (int)wifi_keyboard_row + nav_dir;
+      if (WIFI_KB_OLED) {   // visual order top to bottom: 4 (SHOW), 0, 1, 2, 3
+        int pos = wifi_keyboard_row == 4 ? 0 : (int)wifi_keyboard_row + 1;
+        pos += nav_dir; if (pos < 0) pos = 0; if (pos > 4) pos = 4;
+        row = pos == 0 ? 4 : pos - 1;
+      }
       if (row < 0) row = 0;
-      if (row > 3) row = 3;
+      if (row > (WIFI_KB_OLED ? 4 : 3)) row = WIFI_KB_OLED ? 4 : 3;
       wifi_keyboard_row = (uint8_t)row;
-      const unsigned maxCol = row == 3 ? 3U : row == 2 ? 8U : row == 1 ? 9U : 9U;
+      const unsigned maxCol = WIFI_KB_OLED ? (row == 4 ? 0U : row == 3 ? 3U : row == 2 ? 8U : row == 1 ? 8U : 9U)
+                                           : (row == 3 ? 3U : row == 2 ? 8U : row == 1 ? 9U : 9U);
       if (wifi_keyboard_col > maxCol) wifi_keyboard_col = (uint8_t)maxCol;
       menu_dirty = true;
     }
     if (adj_dir) {
       int col = (int)wifi_keyboard_col + adj_dir;
-      const int maxCol = wifi_keyboard_row == 3 ? 3 : wifi_keyboard_row == 2 ? 8 : wifi_keyboard_row == 1 ? 9 : 9;
+      const int maxCol = WIFI_KB_OLED ? (wifi_keyboard_row == 4 ? 0 : wifi_keyboard_row == 3 ? 3 : wifi_keyboard_row == 2 ? 8 : wifi_keyboard_row == 1 ? 8 : 9)
+                                       : (wifi_keyboard_row == 3 ? 3 : wifi_keyboard_row == 2 ? 8 : wifi_keyboard_row == 1 ? 9 : 9);
       if (col < 0) col = 0;
       if (col > maxCol) col = maxCol;
       wifi_keyboard_col = (uint8_t)col;
@@ -1668,7 +1692,7 @@ static bool renderOledSpecialScreen() {
     }
   } else {
     // 6 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.
-    static const unsigned kRows = 6;
+    static const unsigned kRows = deviceOledScreens::LOG_ROWS;
     char lines[kRows][28];
     bool alerts[kRows];
     const unsigned maxOffset = menu_console.maxHistoryOffsetFor(kRows);

@@ -1,21 +1,22 @@
 #pragma once
-// 128x64 1-bit adaptations of the Wi-Fi manager, log viewer and gameplay frame.
+// 128x64 1-bit adaptations of the Wi-Fi manager, log viewer and gameplay frame for the two-colour panel:
+// rows 0..15 are the yellow band (title in menus, HUD in gameplay, separator at y=15), rows 16..63 are the blue body.
 // Pure draw functions over OledMenuCanvas: no globals, so the host preview tool and tests drive them directly.
 // Input semantics stay with the existing handlers (wifiManagerHandleInput, menu log scroll); only drawing lives here.
 #include "device_oled_menu.h"
 
 namespace deviceOledScreens {
 
-static inline void invertBand(OledMenuCanvas& c, int y, int h) { c.fillRect(0, y, OLED_MENU_W, h, true); }
+static constexpr int BODY_Y = 16;   // first blue row
 
-// Title band: inverted 9 px strip with small text, optional right-aligned text.
-static inline void header(OledMenuCanvas& c, const char* left, const char* right) {
-  invertBand(c, 0, 9);
-  c.drawTextClippedSmall(2, 2, left, false, right ? 80 : 124);
+// Yellow title band: big title at the left, optional small text right-aligned, separator on y=15.
+static inline void titleBand(OledMenuCanvas& c, const char* title, const char* right, int titleChars = 21) {
+  c.drawTextBig(4, 4, title, true, titleChars);
   if (right && right[0]) {
-    const int w = OledMenuCanvas::textWidthSmall(right);
-    c.drawTextClippedSmall(OLED_MENU_W - 2 - w, 2, right, false, w + 1);
+    const int w = OledMenuCanvas::textWidth(right, 8);
+    c.drawText(OLED_MENU_W - w - 2, 4, right, true, 8);
   }
+  c.hline(0, 15, OLED_MENU_W, true);
 }
 
 // Signal bars from RSSI: 1..4 bars, 2 px wide, rising.
@@ -34,7 +35,7 @@ static inline void lockIcon(OledMenuCanvas& c, int x, int y, bool on) {
   c.fillRect(x, y + 3, 5, 4, on);
 }
 
-// ---- Wi-Fi scan list: 5 rows of 9 px under the header, hint line at the bottom.
+// ---- Wi-Fi scan list: title band + 4 body rows of 12 px (Scan Again / Back are the last two entries).
 struct ScanView {
   uint8_t state;           // 0 idle, 1 scanning, 2 done, 3 failed
   unsigned count;          // networks found
@@ -49,45 +50,46 @@ static inline void renderScan(OledMenuCanvas& c, const ScanView& v) {
   c.clear();
   char right[12];
   if (v.state == 2 && v.count) snprintf(right, sizeof(right), "%u found", v.count); else right[0] = 0;
-  header(c, "WI-FI SCAN", right);
+  titleBand(c, "WI-FI SCAN", right, 10);
   if (v.state == 1) {
-    char dots[5] = "....";
-    dots[(v.tick / 4) % 4 + 0] = 0;
-    char line[24]; snprintf(line, sizeof(line), "Scanning%s", dots);
-    c.drawText(8, 22, line, true);
-    c.drawTextClippedSmall(8, 34, "Please wait", true, 110);
-    c.hline(0, 55, OLED_MENU_W, true);
-    c.drawTextClippedSmall(2, 57, "OK: cancel", true, 124);
+    char line[24] = "Scanning";
+    const unsigned dots = (v.tick / 4) % 4;
+    for (unsigned i = 0; i < dots; ++i) strcat(line, ".");
+    c.drawText(8, 24, line, true);
+    c.drawTextClippedSmall(8, 36, "Please wait", true, 110);
+    c.drawTextClippedSmall(8, 53, "OK: cancel", true, 110);
     return;
   }
-  if (v.state == 3 || !v.count) {
-    c.drawTextClippedSmall(2, 11, v.state == 3 ? "Scan failed / timed out" : "No networks found", true, 124);
-  }
-  const int total = (int)v.count + 2, visible = (v.state == 3 || !v.count) ? 4 : 5;
-  const int y0 = (v.state == 3 || !v.count) ? 19 : 10;
+  const bool empty = v.state == 3 || !v.count;
+  if (empty) c.drawTextClippedSmall(2, 18, v.state == 3 ? "Scan failed / timed out" : "No networks found", true, 124);
+  const int total = (int)v.count + 2, visible = empty ? 3 : 4;
+  const int y0 = empty ? 28 : BODY_Y;
   int top = v.cursor - visible + 1; if (top < 0) top = 0;
   const int maxTop = total > visible ? total - visible : 0; if (top > maxTop) top = maxTop;
   for (int r = 0; r < visible && top + r < total; ++r) {
-    const int i = top + r, y = y0 + r * 9;
+    const int i = top + r, y = y0 + r * 12;
     const bool sel = i == v.cursor;
-    if (sel) c.fillRect(0, y, OLED_MENU_W - 4, 9, true);
+    if (sel) c.fillRect(0, y, OLED_MENU_W - 4, 12, true);
     const bool fg = !sel;
     if ((unsigned)i < v.count) {
-      c.drawTextClipped(2, y + 1, v.ssids[i], fg, 88);
-      if (v.locked[i]) lockIcon(c, 93, y + 1, fg);
-      rssiBars(c, 104, y + 7, v.rssi[i], fg);
+      c.drawTextClipped(2, y + 2, v.ssids[i], fg, 86);
+      if (v.locked[i]) lockIcon(c, 91, y + 3, fg);
+      rssiBars(c, 102, y + 9, v.rssi[i], fg);
     } else {
-      c.drawTextClipped(2, y + 1, (unsigned)i == v.count ? "Scan Again" : "Back", fg, 100);
+      c.drawTextClipped(2, y + 2, (unsigned)i == v.count ? "Scan Again" : "Back", fg, 100);
     }
   }
   if (total > visible) {   // right-edge scroll thumb
-    const int trackH = visible * 9, thumbH = trackH * visible / total < 4 ? 4 : trackH * visible / total;
+    const int trackH = visible * 12, th = trackH * visible / total, thumbH = th < 4 ? 4 : th;
     const int ty = y0 + (trackH - thumbH) * top / maxTop;
     c.fillRect(126, y0, 1, trackH, true); c.fillRect(125, ty, 3, thumbH, true);
   }
 }
 
-// ---- Wi-Fi password keyboard. Same grid/columns as deviceUiKeyboard so wifiManagerKeyboardAction is untouched.
+// ---- Wi-Fi password keyboard (OLED layout; the handler uses the same rows/cols under WIFI_KB_OLED).
+//   row 0: 10 keys   row 1: 9 keys   row 2: shift(col0) + 7 letters + del(col8)
+//   row 3: ?123(col0) SPACE BACK JOIN      row 4: SHOW/HIDE, right end of the password field (reached by moving up from row 0)
+// Title band = network name (page tag on the right). The password field has no outline so the text stays legible.
 struct KeyboardView {
   bool upper, numbers, symbols, visible;
   uint8_t row, col;
@@ -101,135 +103,144 @@ static inline void keyCell(OledMenuCanvas& c, int x, int y, int w, const char* l
   c.drawText(x + (w - tw) / 2, y + 1, label, !sel);
 }
 
+// Shift icon: hollow up-arrow, filled when shift is active (centred in a w x 9 cell).
+static inline void shiftIcon(OledMenuCanvas& c, int x, int y, int w, bool active, bool sel) {
+  if (sel) c.fillRect(x, y, w, 9, true);
+  const bool on = !sel;
+  const int cx = x + w / 2, top = y + 1;
+  for (int i = 0; i < 4; ++i) {                // head: rows widen downwards
+    if (active) c.hline(cx - i, top + i, 2 * i + 1, on);
+    else { c.setPixel(cx - i, top + i, on); c.setPixel(cx + i, top + i, on); }
+  }
+  if (!active) c.hline(cx - 3, top + 3, 7, on);
+  c.fillRect(cx - 1, top + 4, 3, 3, on);       // stem
+  if (!active) c.fillRect(cx, top + 4, 1, 3, !on);
+}
+
 static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
   static const char* alpha[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
   static const char* nums[3] = {"1234567890", "@#$%&-+()", "_!?.,;="};
   static const char* syms[3] = {"\"'*/:<>", "[\\]^`{|}~", ""};
   c.clear();
-  // Header: network name; right side shows the active page.
-  header(c, k.ssid, k.symbols ? "SYM" : k.numbers ? "123" : k.upper ? "ABC" : "abc");
-  // Password field (inverted outline box), keeps the tail so the cursor end stays visible.
-  c.fillRect(0, 10, OLED_MENU_W, 10, true); c.fillRect(1, 11, OLED_MENU_W - 2, 8, false);
+  titleBand(c, k.ssid, k.symbols ? "SYM" : k.numbers ? "123" : k.upper ? "ABC" : "abc", 11);
+  // Password text: no box. Keeps the tail so the end being typed stays visible; SHOW/HIDE sits at the right end.
   char shown[40]; const size_t n = strlen(k.password);
   if (k.visible) snprintf(shown, sizeof(shown), "%s", k.password);
   else { const size_t m = n < sizeof(shown) - 1 ? n : sizeof(shown) - 2; memset(shown, '*', m); shown[m] = 0; }
-  int start = 0; while (start < (int)strlen(shown) && OledMenuCanvas::textWidth(shown + start, 40) > 112) ++start;
-  const int endX = c.drawTextClipped(3, 12, shown + start, true, 118);
-  c.fillRect(endX + 1, 12, 1, 6, true);          // caret
-  // Key grid: 10 columns x 11 px, rows 9 px apart.
-  const int pitch = 11, x0 = 9, y0 = 22;
+  int start = 0; while (start < (int)strlen(shown) && OledMenuCanvas::textWidth(shown + start, 40) > 88) ++start;
+  const int endX = c.drawTextClipped(2, 17, shown + start, true, 92);
+  c.fillRect(endX + 1, 18, 1, 7, true);        // caret
+  keyCell(c, 98, 16, 30, k.visible ? "HIDE" : "SHOW", k.row == 4);
+  // Key grid: rows at y=27,36,45; action row at y=54 touches the last pixel row (y=63).
+  const int y0 = 27;
   const char* rows[3] = {
     k.symbols ? syms[0] : k.numbers ? nums[0] : alpha[0],
     k.symbols ? syms[1] : k.numbers ? nums[1] : alpha[1],
     k.symbols ? syms[2] : k.numbers ? nums[2] : alpha[2]};
+  const bool up = !k.symbols && !k.numbers && k.upper;
   for (int r = 0; r < 2; ++r) {
-    const int len = (int)strlen(rows[r]);
+    const int len = (int)strlen(rows[r]), x0 = r == 0 ? 9 : 14;
     for (int i = 0; i < len; ++i) {
       char ch[2] = {rows[r][i], 0};
-      if (!k.symbols && !k.numbers && k.upper) ch[0] = (char)(ch[0] - 'a' + 'A');
-      keyCell(c, x0 + i * pitch, y0 + r * 9, pitch - 1, ch, k.row == r && k.col == i);
+      if (up) ch[0] = (char)(ch[0] - 'a' + 'A');
+      keyCell(c, x0 + i * 11, y0 + r * 9, 10, ch, k.row == r && k.col == i);
     }
   }
-  // Row 1 ends with DEL at col 9; row 2 has left/right mode keys around up to 7 characters.
-  keyCell(c, x0 + 9 * pitch - 1, y0 + 9, pitch + 1, "<", k.row == 1 && k.col == 9);
-  const char* leftKey = (!k.numbers && !k.symbols) ? "^" : k.numbers ? "#+" : "12";
-  const char* rightKey = (k.numbers || k.symbols) ? "ab" : "12";
-  keyCell(c, 0, y0 + 18, 17, leftKey, k.row == 2 && k.col == 0);
+  if (!k.numbers && !k.symbols) shiftIcon(c, 3, y0 + 18, 16, k.upper, k.row == 2 && k.col == 0);
+  else keyCell(c, 1, y0 + 18, 19, k.numbers ? "sym" : "123", k.row == 2 && k.col == 0);
   const int len2 = (int)strlen(rows[2]);
   for (int i = 0; i < len2; ++i) {
     char ch[2] = {rows[2][i], 0};
-    if (!k.symbols && !k.numbers && k.upper) ch[0] = (char)(ch[0] - 'a' + 'A');
-    keyCell(c, 18 + i * 10, y0 + 18, 9, ch, k.row == 2 && k.col == i + 1);
+    if (up) ch[0] = (char)(ch[0] - 'a' + 'A');
+    keyCell(c, 21 + i * 11, y0 + 18, 10, ch, k.row == 2 && k.col == i + 1);
   }
-  keyCell(c, 110, y0 + 18, 17, rightKey, k.row == 2 && k.col == 8);
-  // Action row: BACK / SPACE / SHOW|HIDE / JOIN.
-  static const char* acts[4] = {"BACK", "SPACE", nullptr, "JOIN"};
-  static const int ax[4] = {0, 32, 66, 100}, aw[4] = {30, 32, 32, 28};
-  for (int i = 0; i < 4; ++i)
-    keyCell(c, ax[i], y0 + 27 - 0, aw[i], i == 2 ? (k.visible ? "HIDE" : "SHOW") : acts[i], k.row == 3 && k.col == i);
+  keyCell(c, 100, y0 + 18, 22, "del", k.row == 2 && k.col == 8);
+  static const int ax[4] = {0, 30, 68, 98}, aw[4] = {29, 37, 29, 29};
+  const char* lab[4] = {(k.numbers || k.symbols) ? "abc" : "?123", "SPACE", "BACK", "JOIN"};
+  for (int i = 0; i < 4; ++i) keyCell(c, ax[i], 54, aw[i], lab[i], k.row == 3 && k.col == i);
 }
 
 // ---- Wi-Fi connect status page.
 static inline void renderConnect(OledMenuCanvas& c, int state, const char* ssid) {
   c.clear();
-  header(c, "WI-FI CONNECT", nullptr);
-  c.drawText(4, 16, state == 1 ? "Connecting..." : state == 2 ? "Connected!" : "Failed", true);
-  c.drawTextClippedSmall(4, 28, ssid, true, 120);
-  c.drawTextClippedSmall(4, 38, state == 1 ? "Waiting for DHCP" : state == 2 ? "Credentials saved" : "Settings unchanged", true, 120);
-  c.hline(0, 55, OLED_MENU_W, true);
-  c.drawTextClippedSmall(2, 57, "OK: return", true, 124);
+  titleBand(c, "WI-FI CONNECT", nullptr, 14);
+  c.drawText(4, 21, state == 1 ? "Connecting..." : state == 2 ? "Connected!" : "Failed", true);
+  c.drawTextClippedSmall(4, 32, ssid, true, 120);
+  c.drawTextClippedSmall(4, 42, state == 1 ? "Waiting for DHCP" : state == 2 ? "Credentials saved" : "Settings unchanged", true, 120);
+  c.drawTextClippedSmall(4, 55, "OK: return", true, 120);
 }
 
-// ---- Log viewer: 6 lines of up to 24 console columns. Alert lines are drawn inverted.
-// A window of already-fetched rows (what MenuConsole::windowChar gives the device): lines[r] is row r, alert[r] marks red rows.
+// ---- Log viewer: 5 body rows of 9 px, up to 24 console columns. Alert rows are drawn inverted.
+// Title band = "LIVE LOG" / file name, right side = END or -N lines back.
 struct LogWindow {
-  const char* title;       // "LIVE" or a file name
+  const char* title;
   unsigned scroll;         // lines above the newest (0 = following)
   unsigned maxScroll;      // largest scroll value (history rows - visible rows)
-  unsigned rows;           // normally 6
-  const char (*lines)[28];
+  unsigned rows;           // normally 5
+  const char (*lines)[28]; // rows already fetched from MenuConsole::windowChar
   const bool* alert;
 };
+static constexpr unsigned LOG_ROWS = 5;
 
 static inline void renderLogWindow(OledMenuCanvas& c, const LogWindow& v) {
   c.clear();
   char right[16];
   if (v.scroll == 0) snprintf(right, sizeof(right), "END"); else snprintf(right, sizeof(right), "-%u", v.scroll);
-  header(c, v.title, right);
-  for (unsigned r = 0; r < v.rows && r < 6; ++r) {
-    const int y = 11 + (int)r * 9;
-    if (v.alert[r]) c.fillRect(0, y - 2, OLED_MENU_W - 4, 9, true);
+  titleBand(c, v.title, right, 12);
+  for (unsigned r = 0; r < v.rows && r < LOG_ROWS; ++r) {
+    const int y = 18 + (int)r * 9;
+    if (v.alert[r]) c.fillRect(0, y - 1, OLED_MENU_W - 4, 9, true);
     c.drawTextClippedSmall(1, y, v.lines[r], !v.alert[r], OLED_MENU_W - 6);
   }
   if (v.maxScroll) {               // thumb: bottom = newest
-    const int trackY = 10, trackH = 54;
-    const int thumbH = trackH / (int)(v.maxScroll + 1) < 4 ? 4 : trackH / (int)(v.maxScroll + 1);
+    const int trackY = BODY_Y, trackH = 48;
+    const int th = trackH / (int)(v.maxScroll + 1), thumbH = th < 4 ? 4 : th;
     const int pos = (int)(v.maxScroll - v.scroll);
     c.fillRect(127, trackY, 1, trackH, true);
     c.fillRect(126, trackY + (trackH - thumbH) * pos / (int)v.maxScroll, 2, thumbH, true);
   }
 }
 
-// ---- Gameplay: 128x56 dithered view + 8 px HUD strip.
-// `rgb565View` is the engine's 128-wide viewport; `srcRowOffset` picks which 56 rows are shown (centre crop keeps aspect).
+// ---- Gameplay: HUD in the yellow band (rows 0..15), dithered 128x48 view in the blue body.
+// `rgb565View` is the engine's 128-wide viewport; the centre 48 rows are shown (crop keeps the aspect, no squash).
 static inline uint8_t luma565(uint16_t p) {
   const unsigned r = ((p >> 11) & 31) * 255 / 31, g = ((p >> 5) & 63) * 255 / 63, b = (p & 31) * 255 / 31;
   return (uint8_t)((r * 77 + g * 150 + b * 29) >> 8);
 }
-static inline void ditherView(OledMenuCanvas& c, const uint16_t* rgb565View, int srcStride, int srcRowOffset, int rows) {
+static inline void ditherView(OledMenuCanvas& c, const uint16_t* view, int srcStride, int srcRowOffset, int rows, int dstY) {
   static const uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
   for (int y = 0; y < rows; ++y)
     for (int x = 0; x < OLED_MENU_W; ++x) {
       // 1-2-1 vertical blur: the engine's strip/line pattern would otherwise alias into stripes on a 1-bit panel.
       const int ya = srcRowOffset + y;
-      const unsigned l = (luma565(rgb565View[(ya > 0 ? ya - 1 : ya) * srcStride + x]) +
-                          2u * luma565(rgb565View[ya * srcStride + x]) +
-                          luma565(rgb565View[(ya + 1) * srcStride + x])) >> 2;
-      // Mild gamma (average of linear and squared) keeps bright sky/grass from clipping to white while keeping dark trees and dirt visible.
+      const unsigned l = (luma565(view[(ya > 0 ? ya - 1 : ya) * srcStride + x]) +
+                          2u * luma565(view[ya * srcStride + x]) +
+                          luma565(view[(ya + 1) * srcStride + x])) >> 2;
+      // Mild gamma (average of linear and squared) keeps bright sky/grass from clipping to white while dark trees/dirt stay visible.
       const unsigned t = (l + ((l * l) >> 8)) >> 1;
-      c.setPixel(x, y, (t * 16 / 256) > bayer[y & 3][x & 3]);
+      c.setPixel(x, dstY + y, (t * 16 / 256) > bayer[(dstY + y) & 3][x & 3]);
     }
 }
 struct HudView { int fps; int selectedBlock; const char* blockName; int heapKb; bool lowHeap; };
 static inline void renderGameplay(OledMenuCanvas& c, const uint16_t* view, int viewStride, int viewRows, const HudView& h) {
   c.clear();
-  const int rows = 56;
-  ditherView(c, view, viewStride, (viewRows - rows) / 2, rows);
-  // Crosshair with a 1 px clear halo so it stays visible over dither.
-  const int cx = OLED_MENU_W / 2, cy = rows / 2;
+  const int rows = 48;
+  ditherView(c, view, viewStride, (viewRows - rows) / 2, rows, BODY_Y);
+  // Crosshair with a clear halo so it stays visible over the dither.
+  const int cx = OLED_MENU_W / 2, cy = BODY_Y + rows / 2;
   c.fillRect(cx - 3, cy - 3, 7, 7, false);
   c.hline(cx - 3, cy, 7, true); c.fillRect(cx, cy - 3, 1, 7, true);
-  // HUD strip.
-  c.fillRect(0, rows, OLED_MENU_W, 8, false);
-  c.hline(0, rows, OLED_MENU_W, true);
-  char t[32]; snprintf(t, sizeof(t), "%dfps", h.fps);
-  c.drawTextClippedSmall(1, rows + 2, t, true, 34);
+  // Yellow HUD band: line 1 = block + name (Nx7), line 2 = fps and free heap (heap shown inverted when low).
+  char t[32];
   snprintf(t, sizeof(t), "[%d] %s", h.selectedBlock, h.blockName ? h.blockName : "");
-  c.drawTextClippedSmall(36, rows + 2, t, true, 60);
-  snprintf(t, sizeof(t), "%dK", h.heapKb);
-  const int w = OledMenuCanvas::textWidthSmall(t);
-  if (h.lowHeap) { c.fillRect(OLED_MENU_W - w - 4, rows + 1, w + 4, 7, true); c.drawTextClippedSmall(OLED_MENU_W - w - 2, rows + 2, t, false, w + 1); }
-  else c.drawTextClippedSmall(OLED_MENU_W - w - 1, rows + 2, t, true, w + 1);
+  c.drawText(4, 0, t, true, 20);
+  snprintf(t, sizeof(t), "%d fps", h.fps);
+  c.drawText(4, 7, t, true, 10);
+  snprintf(t, sizeof(t), "heap %dK", h.heapKb);
+  const int w = OledMenuCanvas::textWidth(t, 12);
+  if (h.lowHeap) { c.fillRect(OLED_MENU_W - w - 5, 7, w + 4, 8, true); c.drawText(OLED_MENU_W - w - 3, 7, t, false, 12); }
+  else c.drawText(OLED_MENU_W - w - 2, 7, t, true, 12);
+  c.hline(0, 15, OLED_MENU_W, true);
 }
 
 } // namespace deviceOledScreens

@@ -14,8 +14,8 @@ static void save(OledMenuCanvas& c, const char* name) {
   for (int y = 0; y < OLED_MENU_H * gScale; ++y) for (int x = 0; x < OLED_MENU_W * gScale; ++x) {
     const int sx = x / gScale, sy = y / gScale;
     const bool on = c.pixel(sx, sy);
-    const bool grid = gScale >= 4 && ((x % gScale) == gScale - 1 || (y % gScale) == gScale - 1);
-    const unsigned char a[3] = {on ? (unsigned char)230 : (unsigned char)(grid ? 6 : 0), on ? (unsigned char)240 : (unsigned char)(grid ? 8 : 0), on ? (unsigned char)255 : (unsigned char)(grid ? 12 : 0)};
+    const bool band = sy < 16;
+        const unsigned char a[3] = {on ? (band ? (unsigned char)255 : (unsigned char)38) : (unsigned char)0, on ? (band ? (unsigned char)218 : (unsigned char)145) : (unsigned char)0, on ? (band ? (unsigned char)72 : (unsigned char)210) : (unsigned char)0};
     fwrite(a, 1, 3, f);
   }
   fclose(f);
@@ -39,15 +39,16 @@ int main(int argc, char** argv) {
   KeyboardView kv{false, false, false, false, 0, 4, "HomeNet-5G", "Kopi2024xy"};
   renderKeyboard(c, kv); save(c, "4_keyboard_abc");
   kv.upper = true; kv.row = 2; kv.col = 3; kv.visible = true; renderKeyboard(c, kv); save(c, "5_keyboard_shift_visible");
-  kv.upper = false; kv.visible = false; kv.numbers = true; kv.row = 1; kv.col = 9; renderKeyboard(c, kv); save(c, "6_keyboard_123");
+  kv.upper = false; kv.visible = false; kv.numbers = true; kv.row = 2; kv.col = 8; renderKeyboard(c, kv); save(c, "6_keyboard_123");
   kv.numbers = false; kv.row = 3; kv.col = 3; renderKeyboard(c, kv); save(c, "7_keyboard_join");
+  kv.row = 4; kv.col = 0; kv.upper = true; renderKeyboard(c, kv); save(c, "7b_keyboard_show_selected"); kv.upper = false;
   renderConnect(c, 1, "HomeNet-5G"); save(c, "8_connecting");
-  static char lines[6][28]; static bool alerts[6];
+  static char lines[5][28]; static bool alerts[5];
   const unsigned total = 14;
   for (unsigned scroll : {0u, 4u}) {
-    const unsigned first = total - 6 - scroll;
-    for (unsigned r = 0; r < 6; ++r) { snprintf(lines[r], 28, "%s", kLog[first + r]); alerts[r] = strstr(lines[r], "[FAIL]") || strstr(lines[r], "[HEAP]"); }
-    LogWindow lw{scroll ? "log-0003.txt" : "LIVE", scroll, total - 6, 6, lines, alerts};
+    const unsigned first = total - 5 - scroll;
+    for (unsigned r = 0; r < 5; ++r) { snprintf(lines[r], 28, "%s", kLog[first + r]); alerts[r] = strstr(lines[r], "[FAIL]") || strstr(lines[r], "[HEAP]"); }
+    LogWindow lw{scroll ? "log-0003.txt" : "LIVE", scroll, total - 5, 5, lines, alerts};
     renderLogWindow(c, lw); save(c, scroll ? "10_log_file_scrolled" : "9_log_live");
   }
   // Real engine frame.
