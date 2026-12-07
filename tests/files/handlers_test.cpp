@@ -5,9 +5,11 @@
 static int fails=0;
 #define CHECK(c) do{if(!(c)){++fails;printf("FAIL line %d: %s\n",__LINE__,#c);}}while(0)
 static AsyncWebServerRequest run(const char*route,std::map<std::string,std::string> q,bool auth=true){AsyncWebServerRequest r;r.authed=auth;for(auto&kv:q)r.q[kv.first]=Param{String(kv.second.c_str())};
- if(!auth){r.sentCode=401;return r;} auto h=http_server.dispatch(route);if(!h){r.sentCode=404;return r;}h(&r);return r;}
+ if(!auth){r.sentCode=401;return r;} auto h=msc_routes.find(route,HTTP_GET);if(!h){r.sentCode=404;return r;}h(&r);return r;}
 int main(int argc,char**argv){(void)argc;g_root=argv[1];fileRoutes();
- CHECK(http_server.routes.size()==5);
+ CHECK(msc_routes.n==5);
+ {auto r=run("/files/api/nope",{});CHECK(r.sentCode==404);}   // exact-path routes: no page fallback for unknown API paths
+ {auto r=run("/files/",{});CHECK(r.sentCode==200);}            // single trailing slash tolerated
  {auto r=run("/files/api/list",{{"dir","/"}});printf("root list: %d %s\n",r.sentCode,r.sentBody.c_str());CHECK(r.sentCode==200);CHECK(r.sentBody.find("\"n\":\"w0\"")!=std::string::npos&&r.sentBody.find("\"running\":1")!=std::string::npos);}
  {auto r=run("/files/api/list",{{"dir","/w0"}});printf("w0 list: %s\n",r.sentBody.c_str());CHECK(r.sentBody.find("meta.bin")!=std::string::npos);}
  {auto r=run("/files/api/list",{{"dir","/w0"},{"start","3"}});printf("w0 page2: %s\n",r.sentBody.c_str());}

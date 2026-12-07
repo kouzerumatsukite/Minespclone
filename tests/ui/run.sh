@@ -3,6 +3,7 @@
 #   Builds the real ESP8266 firmware headers against tests/ui/mock/* twice and compares:
 #     TFT menu  -> tests/ui/golden/menu_snapshot.txt
 #     OLED menu -> tests/ui/golden/menu_snapshot_oled.txt  (shared descriptions, 2-row marquee, framebuffer hashes)
+#     web routes -> tests/ui/web_routes_test.cpp (real initWifiAndWebSocket(), one router handler)
 #   --update rewrites both golden files (review the diff first).
 set -eu
 cd "$(dirname "$0")/../.."
@@ -16,3 +17,5 @@ if [ "${1:-}" = "--update" ]; then
 fi
 "$T/minespclone_ui_harness" --check tests/ui/golden/menu_snapshot.txt
 "$T/minespclone_ui_harness_oled" --check tests/ui/golden/menu_snapshot_oled.txt
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/web_routes_test.cpp -o "$T/minespclone_web_routes"
+"$T/minespclone_web_routes"

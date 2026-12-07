@@ -14,6 +14,9 @@ struct AsyncResponseStream : AsyncWebServerResponse {
   size_t printf(const char* f, ...) { va_list a; va_start(a, f); char b[512]; int n = vsnprintf(b, sizeof b, f, a); va_end(a); body += b; return n > 0 ? n : 0; }
   void addHeader(const char* k, const char* v) { hdr[k] = v; } };
 struct AsyncWebServerRequest {
+  std::string url_ = "/"; uint16_t method_ = HTTP_GET;
+  const String& url() const { static String u; u = String(url_.c_str()); return u; }
+  uint16_t method() const { return method_; }
   std::map<std::string, Param> q; std::map<std::string, std::string> headers;
   int sentCode = 0; std::string sentBody; AsyncWebServerResponse* resp = nullptr; bool authed = true;
   bool hasParam(const char* k, bool = false) const { return q.count(k) > 0; }
@@ -31,12 +34,20 @@ struct AsyncWebServerRequest {
   void send_P(int c, const char*, const char* b) { sentCode = c; sentBody = b; }
 };
 typedef void (*ArRequestHandlerFunction)(AsyncWebServerRequest*);
-struct AsyncWebHandler {};
+struct AsyncWebHandler {
+  virtual ~AsyncWebHandler() {}
+  virtual bool canHandle(AsyncWebServerRequest*) const { return false; }   // const, as in ESPAsyncWebServer 3.x
+  virtual void handleRequest(AsyncWebServerRequest*) {}
+  virtual bool isRequestHandlerTrivial() const { return true; }
+};
 struct AsyncWebServer {
   std::vector<std::string> order; std::map<std::string, std::function<void(AsyncWebServerRequest*)>> routes; bool started = false;
   AsyncWebServer(uint16_t) {}
   template<class F> void on(const char* p, int, F f) { routes[p] = f; order.push_back(p); }
-  void addHandler(AsyncWebHandler*) {}
+  std::vector<AsyncWebHandler*> handlers;
+  void addHandler(AsyncWebHandler* h) { handlers.push_back(h); }
+  // Dispatch like the real server: first handler whose canHandle() accepts the request.
+  bool dispatch(AsyncWebServerRequest* r) { for (auto* h : handlers) if (h->canHandle(r)) { h->handleRequest(r); return true; } r->sentCode = 404; return false; }
   void begin() { started = true; }
 };
 enum AwsEventType { WS_EVT_CONNECT, WS_EVT_DISCONNECT, WS_EVT_ERROR, WS_EVT_PONG, WS_EVT_DATA };

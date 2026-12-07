@@ -18,6 +18,8 @@
   #define platformWsFlash(s) F(s)
   // flash pointer for APIs that accept PGM_P (send_P, strcmp_P, strncpy_P)
   #define platformFlashP(s) PSTR(s)
+  // compare a RAM string with a PGM_P string
+  static inline int platformStrcmpP(const char* ram, const char* pgm) { return strcmp_P(ram, pgm); }
   // copy a PGM_P string into a RAM buffer (truncates, always terminates)
   static inline void platformFlashCopy(char* dst, size_t cap, const char* pgm) {
     if (!cap) return; strncpy_P(dst, pgm, cap - 1); dst[cap - 1] = 0;
@@ -30,6 +32,7 @@
   #define platformFlash(s) (s)
   #define platformWsFlash(s) (s)
   #define platformFlashP(s) (s)
+  static inline int platformStrcmpP(const char* ram, const char* other) { return strcmp(ram, other); }
   static inline void platformFlashCopy(char* dst, size_t cap, const char* src) {
     if (!cap) return; strncpy(dst, src, cap - 1); dst[cap - 1] = 0;
   }

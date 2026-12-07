@@ -11,6 +11,7 @@
 // browser, which keeps this module small.
 #pragma once
 #include "platform_flash.h"
+#include "route_table.h"
 
 static constexpr unsigned FILES_LIST_PAGE = 32;    // entries per list response (bounds heap use)
 static constexpr unsigned FILES_READ_MAX = 1024;   // bytes per read request
@@ -300,11 +301,11 @@ show('/');
 </script></body></html>)FILES";
 
 static void fileRoutes() {
-  // ESPAsyncWebServer matches a handler for "/files" against "/files/..." too, first registered wins.
-  // The page route MUST come last or it answers every /files/api/* request with the HTML page.
-  http_server.on("/files/api/list", HTTP_GET, filesApiList);
-  http_server.on("/files/api/stat", HTTP_GET, filesApiStat);
-  http_server.on("/files/api/read", HTTP_GET, filesApiRead);
-  http_server.on("/files/api/download", HTTP_GET, filesApiDownload);
-  http_server.on("/files", HTTP_GET, [](AsyncWebServerRequest* r) { if (adminAuth(r)) r->send_P(200, "text/html", FILES_HTML); });
+  // Routes match the exact path (route_table.h), so registration order does not matter. (The old per-route
+  // ESPAsyncWebServer handlers matched "/files/..." too, which is why the page had to come last.)
+  MSC_ROUTE("/files/api/list", HTTP_GET, filesApiList);
+  MSC_ROUTE("/files/api/stat", HTTP_GET, filesApiStat);
+  MSC_ROUTE("/files/api/read", HTTP_GET, filesApiRead);
+  MSC_ROUTE("/files/api/download", HTTP_GET, filesApiDownload);
+  MSC_ROUTE("/files", HTTP_GET, [](AsyncWebServerRequest* r) { if (adminAuth(r)) r->send_P(200, "text/html", FILES_HTML); });
 }

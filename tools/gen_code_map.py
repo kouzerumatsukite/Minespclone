@@ -54,6 +54,8 @@ P={
 'tests/files/handlers_test.cpp':('none','Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree.'),
 'tests/ui/ui_harness.cpp':('cpp','Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page.'),
 'tests/ui/run.sh':('none','Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it).'),
+'tests/ui/web_routes_test.cpp':('none','Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash.'),
+'tests/cpp/route_table_test.cpp':('none','Native test for the compact route table (route_table.h).'),
 'tests/ui/golden/menu_snapshot_oled.txt':('none','Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor.'),
 'tests/cpp/oled_marquee_state_test.cpp':('none','Native test for the OLED description split and marquee state machine (device_oled_menu.h).'),
 'tests/ui/golden/menu_snapshot.txt':('none','Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it.'),

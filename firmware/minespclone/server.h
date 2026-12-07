@@ -1,5 +1,6 @@
 #pragma once
 #include "platform_flash.h"
+#include "route_table.h"
 #if defined(ESP32)
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -589,8 +590,8 @@ static bool adminSeed(AsyncWebServerRequest* r,uint32_t& out){
  uint32_t n=0;for(unsigned i=0;i<v.length();++i){if(v[i]<'0'||v[i]>'9')return false;unsigned d=v[i]-'0';if(n>(0xffffffffu-d)/10u)return false;n=n*10+d;}out=n;return true;
 }
 static void adminRoutes(){
- http_server.on("/admin/status",HTTP_GET,[](AsyncWebServerRequest*r){if(!adminAuth(r))return;char b[sizeof(adminStatus)];ADMIN_LOCK();memcpy(b,adminStatus,sizeof(b));ADMIN_UNLOCK();auto* response=r->beginResponse(200,"text/plain",String(b));response->addHeader("Cache-Control","no-store");r->send(response);});
- http_server.on("/admin/command",HTTP_POST,[](AsyncWebServerRequest*r){
+ MSC_ROUTE("/admin/status", HTTP_GET,[](AsyncWebServerRequest*r){if(!adminAuth(r))return;char b[sizeof(adminStatus)];ADMIN_LOCK();memcpy(b,adminStatus,sizeof(b));ADMIN_UNLOCK();auto* response=r->beginResponse(200,"text/plain",String(b));response->addHeader("Cache-Control","no-store");r->send(response);});
+ MSC_ROUTE("/admin/command", HTTP_POST,[](AsyncWebServerRequest*r){
   if(!adminAuth(r))return;if(!r->hasHeader("X-Minespclone-Admin")||!r->hasParam("action",true)){r->send_P(400, "text/plain", platformFlashP("Invalid command"));return;}
   String a=r->getParam("action",true)->value();AdminCommand c={};bool ok=true;
   if(a=="start"){c.action=1;ok=adminNumber(r,"slot",2,c.slot)&&adminNumber(r,"mode",2,c.mode)&&adminNumber(r,"preset",8,c.preset)&&adminSeed(r,c.seed);}
@@ -600,9 +601,21 @@ static void adminRoutes(){
   else ok=false;
   if(!ok){r->send_P(400, "text/plain", platformFlashP("Invalid settings"));return;}if(!queueAdmin(c)){r->send_P(409, "text/plain", platformFlashP("Busy; retry later"));return;}r->send_P(202, "text/plain", platformFlashP("Queued; check status for completion"));
  });
- // Page route last: a handler for "/admin" also matches "/admin/status" (first registered wins).
- http_server.on("/admin",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",ADMIN_HTML);});
+ // Exact-path matching (route_table.h): registration order no longer matters.
+ MSC_ROUTE("/admin", HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",ADMIN_HTML);});
 }
+// One handler for every plain route (V63y). canHandle() is const in the ESPAsyncWebServer 3.x series.
+class MscRouter : public AsyncWebHandler {
+public:
+  bool canHandle(AsyncWebServerRequest* r) const override { return msc_routes.find(r->url().c_str(), (uint16_t)r->method()) != nullptr; }
+  void handleRequest(AsyncWebServerRequest* r) override {
+    MscRouteFn fn = msc_routes.find(r->url().c_str(), (uint16_t)r->method());
+    if (fn) fn(r); else r->send(404);
+  }
+  bool isRequestHandlerTrivial() const override { return false; }   // like AsyncCallbackWebHandler with an onRequest
+};
+static MscRouter msc_router;
+
 static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
                            AwsEventType type, void *arg, uint8_t *data, size_t len) {
   switch (type) {
@@ -725,14 +738,15 @@ static void initWifiAndWebSocket() {
   platformHeapTrace("server: after WS event");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_HTTP_HANDLER);
   http_server.addHandler(&ws_server);
+  http_server.addHandler(&msc_router);   // all plain routes below are entries in msc_routes, not heap objects
   platformHeapTrace("server: after addHandler");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_ROOT_ROUTE);
-  http_server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
+  MSC_ROUTE("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     if(adminAuth(request))request->send_P(200, "text/html", CONTROLLER_HTML);
   });
   platformHeapTrace("server: after root route");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_BENCH_ROUTE);
-  http_server.on("/bench",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",BENCH_HTML);});
+  MSC_ROUTE("/bench", HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",BENCH_HTML);});
   platformHeapTrace("server: after bench route");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_ADMIN_ROUTES);
   adminRoutes();

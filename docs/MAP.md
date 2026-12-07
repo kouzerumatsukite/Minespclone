@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-08 04:09:29 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `104f328d3afa` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-08 04:24:02 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `fefe08404ef9` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -65,8 +65,8 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/menu_database.h` | 4001 | 149 | Menu page/item IDs, actions, descriptors. |
 | `firmware/minespclone/menu_tft_descriptions.h` | 8833 | 89 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/fonts.h` | 10113 | 303 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
-| `firmware/minespclone/device_files.h` | 21355 | 311 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
-| `firmware/minespclone/server.h` | 51524 | 785 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
+| `firmware/minespclone/device_files.h` | 21363 | 312 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
+| `firmware/minespclone/server.h` | 52241 | 799 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
@@ -74,21 +74,23 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
 | `web/doc.html` | 13513 | 207 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
 | `tests/cpp/streaming_failure_test.cpp` | 30234 | 551 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
-| `tests/files/handlers_test.cpp` | 4166 | 38 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
+| `tests/files/handlers_test.cpp` | 4378 | 40 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/ui/ui_harness.cpp` | 11920 | 200 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
-| `tests/ui/run.sh` | 1089 | 19 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tests/ui/run.sh` | 1320 | 22 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tests/ui/web_routes_test.cpp` | 2940 | 48 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
+| `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
 | `tests/ui/golden/menu_snapshot_oled.txt` | 6203 | 61 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
 | `tests/cpp/oled_marquee_state_test.cpp` | 3334 | 62 | Native test for the OLED description split and marquee state machine (device_oled_menu.h). |
 | `tests/ui/golden/menu_snapshot.txt` | 34642 | 338 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
 | `tests/ui/mock/Arduino.h` | 6866 | 137 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
 | `tests/ui/mock/FS.h` | 4368 | 80 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
 | `tests/ui/mock/ESP8266WiFi.h` | 2254 | 44 | Mock WiFi and IPAddress. |
-| `tests/ui/mock/ESPAsyncWebServer.h` | 3932 | 64 | Mock AsyncWebServer, AsyncWebSocket and request objects. |
+| `tests/ui/mock/ESPAsyncWebServer.h` | 4704 | 75 | Mock AsyncWebServer, AsyncWebSocket and request objects. |
 | `tests/ui/mock/LovyanGFX.hpp` | 2684 | 49 | Mock LovyanGFX display with a 128x128 RGB565 framebuffer and TFT_* colours. |
 | `tests/files/page_test.js` | 6281 | 50 | Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import. |
 | `tests/cpp/native_test.cpp` | 25730 | 355 | Main native engine regression suite. |
 
-Other files present (not described above): `firmware/minespclone/platform_flash.h`, `desktop/build-sdl.sh`, `desktop/build.sh`, `tests/cpp/codec_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/files/mock.h`, `tests/ui/mock/EEPROM.h`, `tests/ui/mock/ESPAsyncTCP.h`, `tests/ui/mock/LittleFS.h`, `tests/ui/mock/Schedule.h`, `tests/ui/mock/coredecls.h`, `tests/ui/mock/pgmspace.h`, `tests/ui/mock/user_interface.h`, `tools/gen_code_map.py`, `tools/ppm2png.py`, `tools/ui_capture.cpp`, `tools/ui_capture.sh`, `docs/CHANGELOG.md`, `docs/DEVELOPMENT.md`, `docs/MAP.md`, `docs/ROADMAP.md`.
+Other files present (not described above): `firmware/minespclone/platform_flash.h`, `firmware/minespclone/route_table.h`, `desktop/build-sdl.sh`, `desktop/build.sh`, `tests/cpp/codec_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/files/mock.h`, `tests/ui/mock/EEPROM.h`, `tests/ui/mock/ESPAsyncTCP.h`, `tests/ui/mock/LittleFS.h`, `tests/ui/mock/Schedule.h`, `tests/ui/mock/coredecls.h`, `tests/ui/mock/pgmspace.h`, `tests/ui/mock/user_interface.h`, `tools/gen_code_map.py`, `tools/ppm2png.py`, `tools/ui_capture.cpp`, `tools/ui_capture.sh`, `docs/CHANGELOG.md`, `docs/DEVELOPMENT.md`, `docs/MAP.md`, `docs/ROADMAP.md`.
 
 ## Symbol index (files over 6000 bytes)
 
@@ -150,13 +152,13 @@ MenuConsole:10
 
 font_1b8p:3, font_1b16p:4, font_1b32p:5, font_2b8p:6, font_2b16p:7, font_2b32p:8, font_setClip:48, font_resetClip:55, font_load:61, isPointerInFlash:86, __attribute__:93, font_drawfunc:103, font_draw:108, font_text:219, font_drawargs:229, font_string:250, font_motionargs:256, font_string_motion:279, font_width:293
 
-### `firmware/minespclone/device_files.h` (311 lines)
+### `firmware/minespclone/device_files.h` (312 lines)
 
-filesPathOk:26, filesParam:41, filesNumParam:46, filesGate:59, filesJsonName:74, filesApiList:88, filesApiStat:145, filesApiRead:160, filesApiDownload:187, join:218, getJSON:220, listDir:222, getBytes:226, getFile:227, walk:228, show:229, hexOpen:243, hexDraw:244, fnv:252, recHash:253, rec:254, inspectR55:258, inspectMeta:265, props:269, crcT:276, zipStore:278, save:285, collect:286, b64:293, fileRoutes:302
+filesPathOk:27, filesParam:42, filesNumParam:47, filesGate:60, filesJsonName:75, filesApiList:89, filesApiStat:146, filesApiRead:161, filesApiDownload:188, join:219, getJSON:221, listDir:223, getBytes:227, getFile:228, walk:229, show:230, hexOpen:244, hexDraw:245, fnv:253, recHash:254, rec:255, inspectR55:259, inspectMeta:266, props:270, crcT:277, zipStore:279, save:286, collect:287, b64:294, fileRoutes:303
 
-### `firmware/minespclone/server.h` (785 lines)
+### `firmware/minespclone/server.h` (799 lines)
 
-WsControlState:20, sendCmd:149, remoteLog:151, remoteRenderLog:152, remoteConsoleMaxWidth:157, setRemoteConsoleWidth:158, setRemoteConsoleOpen:159, endRemoteConsoleResize:163, sendRemoteKeyMask:174, selBlk:176, connectWS:181, press:278, release:279, addPreset:344, cameraCmd:356, restoreCamera:361, cameraResult:366, benchSelect:374, nextBench:375, runBench:384, stopBench:393, copyBench:394, benchResult:395, applyWifiConfig:401, pollWifiStatusAsync:461, AdminCommand:532, serviceAdmin:538, adminSeed:587, adminRoutes:591, onAsyncWsEvent:606, initWifiAndWebSocket:717, broadcastTelemetry:747
+WsControlState:21, sendCmd:150, remoteLog:152, remoteRenderLog:153, remoteConsoleMaxWidth:158, setRemoteConsoleWidth:159, setRemoteConsoleOpen:160, endRemoteConsoleResize:164, sendRemoteKeyMask:175, selBlk:177, connectWS:182, press:279, release:280, addPreset:345, cameraCmd:357, restoreCamera:362, cameraResult:367, benchSelect:375, nextBench:376, runBench:385, stopBench:394, copyBench:395, benchResult:396, applyWifiConfig:402, pollWifiStatusAsync:462, AdminCommand:533, serviceAdmin:539, adminSeed:588, adminRoutes:592, MscRouter:608, onAsyncWsEvent:619, initWifiAndWebSocket:730, broadcastTelemetry:761
 
 ### `desktop/native_platform.h` (163 lines)
 

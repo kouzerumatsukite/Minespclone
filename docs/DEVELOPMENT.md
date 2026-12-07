@@ -1,6 +1,6 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-08 04:09 WITA (UTC+08:00)
+- **Last updated:** 2026-12-08 04:24 WITA (UTC+08:00)
 - **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
@@ -24,6 +24,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | 🟡 V63v: remaining literals to flash (`platform_flash.h`): about 2.4 KB `.rodata` by host measurement | firmware | host-compiled and host-run; ESP8266 compile pending |
 | 🟡 V63w: OLED menu reads the shared description table and scrolls it as a 2-row marquee; legacy OLED text removed | firmware | host-compiled and host-run (OLED preview); real SSD1306 build and hardware pending |
 | 🟡 V63x: console history uses one byte per cell (bit 7 = red); 768 B less heap at first log | firmware | host tests pass (`menu_console_test` fixed); ESP8266 compile and run pending |
+| 🟡 V63y: one web handler and a 12-slot route table; expect about 1.3 KB more heap at boot | firmware | host-tested; ESP8266 compile and boot log pending |
 | ✅ Host UI harness `tests/ui/` (`sh tests/ui/run.sh`): real firmware headers against mocks; golden snapshot of every menu page and action | tests | passes; both mutation checks fail as expected |
 | ✅ V63t: legacy OLED menu text no longer compiled into TFT builds (about 2776 B of RAM) | V | preprocessor check of 46 call sites, and `device_ui.h` now compiles in the host harness; ESP8266 compile pending |
 | ✅ V63s: log format strings moved to flash on ESP8266 (about 8158 B of RAM) | V | host tests pass; ESP8266 compile and the real saving pending |
