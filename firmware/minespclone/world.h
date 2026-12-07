@@ -1071,19 +1071,22 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
   int psy = ((int)floorf(player.y + 1.0f)) >> 3;
   int pcz = ((int)floorf(player.z)) >> 3;
 
-  // Low heap: the voxel pool is ONE allocation, so evicting slots cannot hand heap back. Keep
-  // residency intact, pause new loads, and warn at a low rate instead of eroding the world.
+  // Low heap: the voxel pool is ONE allocation, so evicting slots cannot hand heap back.
+  // Three zones: free >= EMERGENCY_FREE_HEAP_BYTES normal; STREAM_HARD_FREE_HEAP_BYTES <= free <
+  // EMERGENCY (soft-low): swap mode, one healthy load per tick, failed-chunk retries skipped so
+  // they cannot take the only step; free < hard floor: pause and warn at a low rate.
   // Soft band (hard floor <= free < floor): swap mode, 1 load per tick. Below the hard floor: pause.
   if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) {
     STREAM_STAT(heap_low_pauses);
     worldHeapLowWarn(request_source);
     return;
   }
-  if (worldFreeHeap() < EMERGENCY_FREE_HEAP_BYTES && max_loads_per_tick > 1) max_loads_per_tick = 1;
+  const bool soft_low = worldFreeHeap() < EMERGENCY_FREE_HEAP_BYTES;
+  if (soft_low && max_loads_per_tick > 1) max_loads_per_tick = 1;
 
   // The retry lane may use at most half of a normal 4-step tick (2), so recovery of many chunks
   // after a repair can never take the whole budget from healthy loads. Tiny budgets get 1.
-  int retry_budget = max_loads_per_tick > 2 ? 2 : 1;
+  int retry_budget = soft_low ? 0 : (max_loads_per_tick > 2 ? 2 : 1);
 
   for (int step = 0; step < max_loads_per_tick; step++) {
     if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) break;

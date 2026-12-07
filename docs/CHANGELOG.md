@@ -1,7 +1,7 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
 # V63z — streaming keeps swapping on low heap
 **Timestamp:** 2026-12-08 04:36 WITA (UTC+08:00)
-`types.h`/`world.h`: the old all-or-nothing "heap-low, streaming paused" gate is now two bands. Free heap at or above 8192 B: normal. From 6144 B up to 8192 B (soft band): swap mode, one load per tick, nearest unloaded chunk first and farthest loaded chunk evicted, so you can keep moving. Below 6144 B (`STREAM_HARD_FREE_HEAP_BYTES`): full pause as before. ESP8266 pool sizing now keeps 1536 B above the 8192 B floor (about 4 fewer slots), so runtime allocations stop dipping below it.
+`types.h`/`world.h`: the old all-or-nothing "heap-low, streaming paused" gate is now two bands. Free heap at or above 8192 B: normal. From 6144 B up to 8192 B (soft band): swap mode, one load per tick, nearest unloaded chunk first and farthest loaded chunk evicted, so you can keep moving. In swap mode the failed-chunk retry lane is skipped so it cannot take the only step. Below 6144 B (`STREAM_HARD_FREE_HEAP_BYTES`): full pause as before. ESP8266 pool sizing now keeps 1536 B above the 8192 B floor (about 4 fewer slots), so runtime allocations stop dipping below it.
 **Expected effect:** no permanent pause in gameplay; slightly smaller pool (about 54 slots instead of 58).
 **Validation:** source, host tests (`streaming_failure_test`: new soft-band scenario, old hard-pause scenario still passes). **Not validated:** ESP8266 compile, hardware run. **Measure:** gameplay capture; look for "[pool] heap-low" lines and chunk pop-in.
 

@@ -269,6 +269,7 @@ static void heapSoft() {
   tick(5);
   CHECK(chunkSubChunkIsResident(getRingColumn(0, 0), 0)); // loaded despite soft-low heap
   CHECK(g_test_heap_low_warnings == w0);                  // no pause warning in the soft band
+  CHECK(world_fail_count == 0);                           // retry lane stays idle in the soft band
   g_heap = HEAP_OK;
 }
 
