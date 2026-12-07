@@ -32,6 +32,7 @@ struct WsControlState {
   bool     sta_connected;
   bool     sta_connecting;
   uint32_t sta_start_ms;
+  bool     sta_failed;   // first attempt timed out; keep polling because the SDK retries on its own
 };
 
 static WsControlState ws_ctrl = {
@@ -439,6 +440,7 @@ static void applyWifiConfig() {
 
   ws_ctrl.sta_connected  = false;
   ws_ctrl.sta_connecting = want_sta;
+  ws_ctrl.sta_failed     = false;
   ws_ctrl.sta_start_ms   = millis();
   platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%s",
            want_sta ? "Connecting..." : (cfg.sta_ssid[0] ? "Disabled" : "Not Set"));
@@ -460,13 +462,14 @@ static void applyWifiConfig() {
 }
 
 static void pollWifiStatusAsync() {
-  if (!ws_ctrl.sta_connecting && !ws_ctrl.sta_connected) return;
+  if (!ws_ctrl.sta_connecting && !ws_ctrl.sta_connected && !ws_ctrl.sta_failed) return;
 
   wl_status_t st = WiFi.status();
   if (st == WL_CONNECTED) {
     if (!ws_ctrl.sta_connected) {
       ws_ctrl.sta_connected  = true;
       ws_ctrl.sta_connecting = false;
+      ws_ctrl.sta_failed     = false;
       IPAddress sta_ip = WiFi.localIP();
       platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%u.%u.%u.%u",
                sta_ip[0], sta_ip[1], sta_ip[2], sta_ip[3]);
@@ -494,6 +497,7 @@ static void pollWifiStatusAsync() {
   } else if (ws_ctrl.sta_connecting && (millis() - ws_ctrl.sta_start_ms) > 8000) {
     ws_ctrl.sta_connecting = false;
     ws_ctrl.sta_connected  = false;
+    ws_ctrl.sta_failed     = true;
     platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Failed/Timeout");
     platformLog("[WIFI] Connection failed | timeout\n");
     if (cfg.wifi_mode == 2) {

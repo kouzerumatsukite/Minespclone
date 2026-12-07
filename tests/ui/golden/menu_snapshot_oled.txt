@@ -29,11 +29,12 @@
 [RENDER c5] row1="Choose the voxel traversal strategy. Renderer" (159px) row2="mode controls pitch, caching, and lane memory." (164px) maxT=40 hash_start=231B4008 hash_end=3694CCC8
 [RENDER c6] row1="Rays processed as a single packet." (120px) row2="Wide packets need more lane memory." (130px) maxT=6 hash_start=E6E625C1 hash_end=F0CA3279
 [RENDER c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=9334A26E hash_end=9334A26E
-[LOG_SETTINGS c0] row1="Open the live rolling console history." (127px) row2="Arrow keys scroll; Select returns here." (136px) maxT=12 hash_start=1A7FDE36 hash_end=35E2D02A
-[LOG_SETTINGS c1] row1="Append logs to flash as a separate session." (150px) row2="Setting is remembered across reboots." (132px) maxT=26 hash_start=C00DC60E hash_end=61F779C7
-[LOG_SETTINGS c2] row1="Browse saved session log files on" (118px) row2="LittleFS. Newest sessions appear first." (137px) maxT=13 hash_start=C11502DF hash_end=D1E18768
-[LOG_SETTINGS c3] row1="Delete all saved session log files. A" (126px) row2="confirmation is required before wiping." (133px) maxT=9 hash_start=48DFDA3B hash_end=947D23CF
-[LOG_SETTINGS c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=5D7124D8 hash_end=5D7124D8
+[LOG_SETTINGS c0] row1="Open the live rolling console history." (127px) row2="Arrow keys scroll; Select returns here." (136px) maxT=12 hash_start=03F1B00B hash_end=81BC0753
+[LOG_SETTINGS c1] row1="Append logs to flash as a separate session." (150px) row2="Setting is remembered across reboots." (132px) maxT=26 hash_start=F5B20743 hash_end=2B49A37A
+[LOG_SETTINGS c2] row1="Send live log lines to web clients over the WebSocket. Turn" (205px) row2="off to save heap and Wi-Fi time. Remembered across reboots." (212px) maxT=88 hash_start=0E1351FD hash_end=592640BA
+[LOG_SETTINGS c3] row1="Browse saved session log files on" (118px) row2="LittleFS. Newest sessions appear first." (137px) maxT=13 hash_start=BD2A6D41 hash_end=79BAF68A
+[LOG_SETTINGS c4] row1="Delete all saved session log files. A" (126px) row2="confirmation is required before wiping." (133px) maxT=9 hash_start=2B58871B hash_end=09078B2F
+[LOG_SETTINGS c5] row1="" (0px) row2="" (0px) maxT=0 hash_start=8E96E854 hash_end=8E96E854
 [LOG_FILES c0] row1="No recorded sessions" (73px) row2="were found in /logs." (70px) maxT=0 hash_start=7BC6FFBA hash_end=7BC6FFBA
 [LOG_FILES c1] row1="" (0px) row2="" (0px) maxT=0 hash_start=2141562B hash_end=2141562B
 [LOG_WIPE_CONFIRM c0] row1="Keep all recorded session logs." (108px) row2="" (0px) maxT=0 hash_start=B4B13466 hash_end=B4B13466

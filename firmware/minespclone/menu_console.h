@@ -106,7 +106,7 @@ public:
   }
 
   uint16_t lineColor(unsigned linesBack, unsigned column) const {
-    if (!storage_ || column >= COLS || linesBack >= line_count_) return 0xFFFF;
+    if (!storage_ || column >= COLS || linesBack >= line_count_) return NORMAL_RGB565;
     const unsigned newest = current_has_content_ ? row_ : (row_ + ROWS - 1U) % ROWS;
     const unsigned index = (newest + ROWS - (linesBack % ROWS)) % ROWS;
     return (chars_[index][column] & 0x80U) ? ALERT_RGB565 : NORMAL_RGB565;
@@ -118,7 +118,7 @@ public:
     return lineChar(LIVE_ROWS - 1U - displayRow, column);
   }
   uint16_t displayColor(unsigned displayRow, unsigned column) const {
-    if (displayRow >= LIVE_ROWS) return 0xFFFF;
+    if (displayRow >= LIVE_ROWS) return NORMAL_RGB565;
     return lineColor(LIVE_ROWS - 1U - displayRow, column);
   }
 
@@ -128,7 +128,7 @@ public:
     return lineChar(HISTORY_ROWS - 1U - displayRow + scrollOffset, column);
   }
   uint16_t historyColor(unsigned displayRow, unsigned column, unsigned scrollOffset) const {
-    if (displayRow >= HISTORY_ROWS) return 0xFFFF;
+    if (displayRow >= HISTORY_ROWS) return NORMAL_RGB565;
     return lineColor(HISTORY_ROWS - 1U - displayRow + scrollOffset, column);
   }
   // Variable-height history window used by the dedicated full-screen log view.
@@ -140,7 +140,7 @@ public:
   }
   uint16_t windowColor(unsigned displayRow, unsigned column, unsigned scrollOffset,
                        unsigned visibleRows) const {
-    if (displayRow >= visibleRows) return 0xFFFF;
+    if (displayRow >= visibleRows) return NORMAL_RGB565;
     return lineColor(visibleRows - 1U - displayRow + scrollOffset, column);
   }
   unsigned maxHistoryOffset() const {
@@ -153,7 +153,7 @@ public:
 private:
   static constexpr unsigned CHAR_BYTES = ROWS * COLS;
   static constexpr unsigned STORAGE_BYTES = CHAR_BYTES;
-  static constexpr uint16_t NORMAL_RGB565 = 0xFFFF;
+  static constexpr uint16_t NORMAL_RGB565 = 0xC618;   // light gray (192,192,192)
   static constexpr uint16_t ALERT_RGB565 = 0x9800;   // web-safe red 0x990000, the shade the red SGR used before
 
   uint8_t* storage_;

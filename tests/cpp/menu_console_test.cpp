@@ -3,6 +3,7 @@
 #include <cstdio>
 #include "../../firmware/minespclone/menu_console.h"
 
+static const uint16_t NORMAL = 0xC618;
 static uint16_t rgb565(unsigned r, unsigned g, unsigned b) {
   return (uint16_t)(((r & 0xF8U) << 8) | ((g & 0xFCU) << 3) | (b >> 3));
 }
@@ -14,9 +15,9 @@ int main() {
   c.print("\x1b[31m192.168.1.2\x1b[0m");
   assert(c.displayChar(1, 0) == 'S');
   assert(c.displayChar(1, 4) == '1');                       // the alert bit never leaks into the character
-  assert(c.displayColor(1, 0) == 0xFFFF);                   // normal text is white
+  assert(c.displayColor(1, 0) == NORMAL);                   // normal text is light gray
   assert(c.displayColor(1, 4) == rgb565(153, 0, 0));        // red SGR -> alert (web-safe red)
-  assert(c.displayColor(1, 3) == 0xFFFF);                   // the space before it stays normal
+  assert(c.displayColor(1, 3) == NORMAL);                   // the space before it stays normal
 
   c.clear();
   c.println("one");
@@ -39,17 +40,17 @@ int main() {
   c.clear();
   c.print("\x1b[38;2;255;0;0mR\x1b[38;5;46mG\x1b[0mW");
   assert(c.displayColor(1, 0) == rgb565(153, 0, 0));        // true-colour red -> alert
-  assert(c.displayColor(1, 1) == 0xFFFF);                   // 256-colour green -> normal (only two colours kept)
-  assert(c.displayColor(1, 2) == 0xFFFF);
+  assert(c.displayColor(1, 1) == NORMAL);                   // 256-colour green -> normal (only two colours kept)
+  assert(c.displayColor(1, 2) == NORMAL);
   assert(c.displayChar(1, 0) == 'R' && c.displayChar(1, 1) == 'G' && c.displayChar(1, 2) == 'W');
 
   // Yellow warnings, green and cyan are plain text; bright red and bold red stay alert.
   c.clear();
   c.print("\x1b[33mY\x1b[0m\x1b[32mG\x1b[0m\x1b[36mC\x1b[0m\x1b[91mB\x1b[0m\x1b[1;31mD\x1b[0m\x1b[37mN");
-  assert(c.displayColor(1, 0) == 0xFFFF && c.displayColor(1, 1) == 0xFFFF && c.displayColor(1, 2) == 0xFFFF);
-  assert(c.displayColor(1, 3) == rgb565(153, 0, 0) || c.displayColor(1, 3) == 0xFFFF);   // bright red (255,85,85) may quantise either way
+  assert(c.displayColor(1, 0) == NORMAL && c.displayColor(1, 1) == NORMAL && c.displayColor(1, 2) == NORMAL);
+  assert(c.displayColor(1, 3) == rgb565(153, 0, 0) || c.displayColor(1, 3) == NORMAL);   // bright red (255,85,85) may quantise either way
   assert(c.displayColor(1, 4) == rgb565(153, 0, 0));
-  assert(c.displayColor(1, 5) == 0xFFFF);
+  assert(c.displayColor(1, 5) == NORMAL);
 
   // Colour state persists across wrapped rows and is reset by SGR 0; no memory is kept per colour.
   c.clear();
@@ -57,7 +58,7 @@ int main() {
   assert(c.displayColor(0, 5) == rgb565(153, 0, 0));
   assert(c.displayColor(1, 0) == rgb565(153, 0, 0));
   assert(c.displayColor(1, 5) == rgb565(153, 0, 0) && c.displayChar(1, 5) == '0');
-  assert(c.displayColor(1, 6) == 0xFFFF && c.displayChar(1, 6) == '!');
+  assert(c.displayColor(1, 6) == NORMAL && c.displayChar(1, 6) == '!');
 
   c.clear();
   c.print("123456789012345678901234X");

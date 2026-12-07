@@ -154,6 +154,7 @@ static unsigned menu_history_scroll = 0;
 static bool menu_show_log = false;
 static bool menu_show_file_log = false;
 static bool menu_log_record_enabled = false;
+static bool menu_log_ws_enabled = true; // live log lines to WebSocket clients (default on)
 static File menu_log_record_file;
 static char menu_log_record_path[40] = {};
 static char menu_log_view_path[40] = {};
@@ -229,6 +230,7 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
 // active regardless of this setting.
 static const char* MENU_LOG_DIR = "/logs";
 static const char* MENU_LOG_SETTING_PATH = "/logs/record.cfg";
+static const char* MENU_LOG_WS_SETTING_PATH = "/logs/ws.cfg";
 
 static bool menuLogEnsureDirectory() {
   if (!fs_ready) return false;
@@ -303,7 +305,24 @@ static bool menuLogPersistRecordSetting(bool enabled) {
   return written;
 }
 
+static bool menuLogSetWs(bool enabled) {
+  menu_log_ws_enabled = enabled;
+  if (!menuLogEnsureDirectory()) return false;
+  File f = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "w");
+  if (!f) return false;
+  const uint8_t value = enabled ? 1U : 0U;
+  const bool written = f.write(&value, 1) == 1U;
+  f.flush();
+  f.close();
+  return written;
+}
+
 static void menuLogLoadRecordSetting() {
+  menu_log_ws_enabled = true;
+  if (fs_ready && LittleFS.exists(MENU_LOG_WS_SETTING_PATH)) {
+    File w = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "r");
+    if (w) { menu_log_ws_enabled = w.read() != 0; w.close(); }
+  }
   menu_log_record_enabled = false;
   if (!menuLogEnsureDirectory()) return;
   File f = LittleFS.open(MENU_LOG_SETTING_PATH, "r");
@@ -331,11 +350,22 @@ static bool menuLogSetRecording(bool enabled) {
   return menuLogPersistRecordSetting(false);
 }
 
+// Flushing LittleFS on every line cost ~100 ms per line (measured: streaming ticks stalled 1 s+ while
+// recording was on). Lines are now buffered by the file layer and flushed at most every
+// MENU_LOG_FLUSH_MS, or at once for error/fail lines, so a crash still keeps the useful tail.
+static const uint32_t MENU_LOG_FLUSH_MS = 2000UL;
+static uint32_t menu_log_last_flush_ms = 0;
 static void menuLogAppend(const char* message) {
   if (!menu_log_record_enabled || !menu_log_record_file || !message || !*message) return;
   const size_t length = strlen(message);
   if (length) menu_log_record_file.write((const uint8_t*)message, length);
-  menu_log_record_file.flush();
+  const uint32_t now = millis();
+  const bool urgent = menuContainsIgnoreCase(message, "error") || menuContainsIgnoreCase(message, "fail") ||
+                      menuContainsIgnoreCase(message, "crash");
+  if (urgent || (uint32_t)(now - menu_log_last_flush_ms) >= MENU_LOG_FLUSH_MS) {
+    menu_log_record_file.flush();
+    menu_log_last_flush_ms = now;
+  }
 }
 
 static void menuLogRefreshFiles() {
@@ -528,7 +558,7 @@ static void platformLogImpl(const char* format, ...) {
   va_end(args);
   Serial.print(message);
   menuLogAppend(message);
-  if (ws_server.count()) {
+  if (menu_log_ws_enabled && ws_server.count()) {
     char ws_message[200];
     const int n=platformSnprintf(ws_message,sizeof(ws_message),"O|%s",message);
     if(n>0) ws_server.textAll(ws_message);
@@ -607,8 +637,8 @@ static MenuItemId menuTftItemIdForIndex(int index) {
     }
     case STATE_MENU_LOG_SETTINGS: {
       static const MenuItemId ids[] = { MENU_ITEM_LOG_SHOW_SESSION, MENU_ITEM_LOG_RECORD,
-        MENU_ITEM_LOG_BROWSE, MENU_ITEM_LOG_WIPE, MENU_ITEM_LOG_BACK };
-      return index < 5 ? ids[index] : MENU_ITEM_NONE;
+        MENU_ITEM_LOG_WS, MENU_ITEM_LOG_BROWSE, MENU_ITEM_LOG_WIPE, MENU_ITEM_LOG_BACK };
+      return index < 6 ? ids[index] : MENU_ITEM_NONE;
     }
     case STATE_MENU_LOG_FILES:
       if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_NONE;
@@ -642,7 +672,7 @@ static int menuItemCountForState() {
   if (app_state == STATE_MENU_ENGINE) return 3;
   if (app_state == STATE_MENU_RENDER) return 8;
   if (app_state == STATE_MENU_WIFI) return 4;
-  if (app_state == STATE_MENU_LOG_SETTINGS) return 5;
+  if (app_state == STATE_MENU_LOG_SETTINGS) return 6;
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
   if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) return 2;
   return 0;
@@ -716,9 +746,11 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     platformSnprintf(values[1], sizeof(values[1]), "%s", menu_log_record_enabled ? "ON" : "OFF");
     menuSetItem(items[0], "Show Session Log", nullptr);
     menuSetItem(items[1], "Record Logs", values[1]);
-    menuSetItem(items[2], "See Logs", nullptr);
-    menuSetItem(items[3], "Wipe Logs", nullptr);
-    menuSetItem(items[4], "Back", nullptr);
+    platformSnprintf(values[2], sizeof(values[2]), "%s", menu_log_ws_enabled ? "ON" : "OFF");
+    menuSetItem(items[2], "Log to WebSocket", values[2]);
+    menuSetItem(items[3], "See Logs", nullptr);
+    menuSetItem(items[4], "Wipe Logs", nullptr);
+    menuSetItem(items[5], "Back", nullptr);
   } else if (app_state == STATE_MENU_LOG_FILES) {
     if (!menu_log_file_count) {
       menuSetItem(items[0], "No Saved Logs", nullptr);
@@ -1094,6 +1126,7 @@ static void wifiManagerConnectCandidate() {
   }
   ws_ctrl.sta_connected = false;
   ws_ctrl.sta_connecting = true;
+  ws_ctrl.sta_failed = false;
   ws_ctrl.sta_start_ms = millis();
   platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Connecting...");
   wifi_candidate_pending = true;
@@ -1819,12 +1852,17 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       else
         platformLog("[LOG] ERROR | Could not %s file recording\n", enabled ? "enable" : "disable");
       menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 2 && select_pressed) {
+    } else if (menu_cursor == 2 && (adj_dir != 0 || select_pressed)) {
+      const bool enabled = !menu_log_ws_enabled;
+      const bool saved = menuLogSetWs(enabled);
+      platformLog("[LOG] WebSocket logging %s%s\n", enabled ? "enabled" : "disabled", saved ? "" : " (not saved)");
+      menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 3 && select_pressed) {
       menuLogRefreshFiles();
       app_state = STATE_MENU_LOG_FILES; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 3 && select_pressed) {
-      app_state = STATE_MENU_LOG_WIPE_CONFIRM; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
     } else if (menu_cursor == 4 && select_pressed) {
+      app_state = STATE_MENU_LOG_WIPE_CONFIRM; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 5 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 4; menu_dirty = true; menu_sync_req = true;
     }
   }
@@ -1846,7 +1884,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       } else if (fileCount == 0 && menu_cursor == 0) {
         // Informational placeholder when no session files exist.
       } else {
-        app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
+        app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
       }
     }
   }
@@ -1856,7 +1894,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
         const bool ok = menuLogRemoveSessions();
         if(ok) platformLog("[LOG] Saved session logs wiped\n"); else platformLog("[LOG] ERROR | Failed to wipe saved logs\n");
       }
-      app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
+      app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 4; menu_dirty = true; menu_sync_req = true;
     }
   }
   else if (app_state == STATE_MENU_PLAY) {

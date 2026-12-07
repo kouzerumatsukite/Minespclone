@@ -33,6 +33,7 @@ MENU_TFT_DESC(menu_desc_wifi_scan, "\033[36mFind nearby\033[0m wireless networks
 MENU_TFT_DESC(menu_desc_wifi_reconnect, "\033[0mRetry the saved station\033[0m connection now. STA/AP status stays visible below.");
 MENU_TFT_DESC(menu_desc_logs_show, "\033[36mOpen the live rolling console history.\033[36m Arrow keys scroll; Select returns here.");
 MENU_TFT_DESC(menu_desc_logs_record, "\033[36mAppend logs to flash\033[0m as a separate session. Setting is remembered across reboots.");
+MENU_TFT_DESC(menu_desc_logs_ws, "\033[36mSend live log lines to web clients\033[0m over the WebSocket. Turn off to save heap and Wi-Fi time. Remembered across reboots.");
 MENU_TFT_DESC(menu_desc_logs_browse, "\033[36mBrowse saved session log\033[0m files on LittleFS. Newest sessions appear first.");
 MENU_TFT_DESC(menu_desc_logs_wipe, "\033[36mDelete all saved session log\033[0m files. A confirmation is required before wiping.");
 MENU_TFT_DESC(menu_desc_log_empty, "\033[36mNo recorded sessions\033[0m were found in /logs.");
@@ -71,6 +72,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_WIFI_RECONNECT, nullptr, menu_desc_wifi_reconnect, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_SHOW_SESSION, nullptr, menu_desc_logs_show, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_RECORD, nullptr, menu_desc_logs_record, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_WS, nullptr, menu_desc_logs_ws, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_BROWSE, nullptr, menu_desc_logs_browse, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_WIPE, nullptr, menu_desc_logs_wipe, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_FILE_ENTRY, nullptr, menu_desc_log_entry, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },

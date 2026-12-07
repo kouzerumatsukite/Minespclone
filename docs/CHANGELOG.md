@@ -1,4 +1,20 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ad — gray console text, STA status keeps refreshing
+**Timestamp:** 2026-12-08 06:51 WITA (UTC+08:00)
+`menu_console.h`: normal console text is light gray (`0xC618`, 192/192/192) instead of white; red alert text unchanged.
+`server.h`/`device_ui.h`: after the first connection attempt timed out, `pollWifiStatusAsync()` stopped polling, so the HUD stayed on "Failed/Timeout" even though the SDK keeps retrying and later connects. New `ws_ctrl.sta_failed` keeps polling after a timeout; when `WL_CONNECTED` arrives the IP is shown and the HUD redraws. A manual connect or a config change clears the flag.
+**Validation:** source, host tests (`menu_console_test` updated to the gray value, UI harness unchanged). **Not validated:** ESP8266 compile, hardware (needs a router that connects late, or a timeout followed by a successful reconnect).
+
+# V63ac — log recording no longer flushes every line
+**Timestamp:** 2026-12-08 06:44 WITA (UTC+08:00)
+V63aa `[STALL]` capture: streaming ticks of 4 loads took 0.6-2.5 s, evictions 120-960 ms, while the work itself (chunk generation 2-20 ms) was tiny; steady frames with no logging showed `tick=0`. Recording was ON (`File recording enabled`) and `menuLogAppend` flushed LittleFS after every line (about 10 lines per streaming tick). Now writes are buffered and flushed at most every 2 s, immediately for lines containing error/fail/crash, and on close. Trade-off: a power cut can lose up to 2 s of non-error log lines.
+**Validation:** source, host UI harness unchanged. **Not validated:** ESP8266 compile, hardware. **Measure:** same walk with recording ON; compare `[STALL] stream-tick` and `[FPS]` max with the V63aa capture (and with recording OFF).
+
+# V63ab — "Log to WebSocket" switch
+**Timestamp:** 2026-12-08 06:33 WITA (UTC+08:00)
+Log Settings has a new item, "Log to WebSocket" (ON/OFF, third row; the later rows move down one). OFF stops live `O|` log lines going to web clients; Serial, the console and flash recording are unaffected. Saved in `/logs/ws.cfg`, default ON (missing file = ON). New ids: `MENU_ITEM_LOG_WS` (later menu ids shift by one); description added to `menu_tft_descriptions.h`.
+**Validation:** source, host tests (UI harness TFT and OLED goldens updated for the new row, `menu_tft_descriptors_test`, `menu_database_test`). **Not validated:** ESP8266 compile, hardware, a real WebSocket client with the switch off.
+
 # V63aa — stall timers
 **Timestamp:** 2026-12-08 06:31 WITA (UTC+08:00)
 `world.h`: times the three operations that can freeze a frame: eviction (includes the column save), ring shift, and the whole streaming tick. Any single one at or above 100 ms logs `[STALL] <op> took N ms (a,b) heap=...` at once; each `[POOL]` report is followed by `[STALL] window max ms: evict=.. (n= avg ..) shift=.. (n=..) tick=.. (n=..)`. No behaviour change, no new heap.

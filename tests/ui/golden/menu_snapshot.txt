@@ -58,21 +58,22 @@
   1 id=30 label="Scan Wi-Fi" value=- desc="<ESC>[36mFind nearby<ESC>[0m wireless networks and select one. Enter its password with the TFT keyboard."
   2 id=31 label="Reconnect Wi-Fi" value=- desc="<ESC>[0mRetry the saved station<ESC>[0m connection now. STA/AP status stays visible below."
   3 id=32 label="Back" value=- desc="<null>"
-[LOG_SETTINGS] count=5 title="LOG SETTINGS"
+[LOG_SETTINGS] count=6 title="LOG SETTINGS"
   0 id=33 label="Show Session Log" value=- desc="<ESC>[36mOpen the live rolling console history.<ESC>[36m Arrow keys scroll; Select returns here."
   1 id=34 label="Record Logs" value="OFF" desc="<ESC>[36mAppend logs to flash<ESC>[0m as a separate session. Setting is remembered across reboots."
-  2 id=35 label="See Logs" value=- desc="<ESC>[36mBrowse saved session log<ESC>[0m files on LittleFS. Newest sessions appear first."
-  3 id=36 label="Wipe Logs" value=- desc="<ESC>[36mDelete all saved session log<ESC>[0m files. A confirmation is required before wiping."
-  4 id=37 label="Back" value=- desc="<null>"
+  2 id=35 label="Log to WebSocket" value="ON" desc="<ESC>[36mSend live log lines to web clients<ESC>[0m over the WebSocket. Turn off to save heap and Wi-Fi time. Remembered across reboots."
+  3 id=36 label="See Logs" value=- desc="<ESC>[36mBrowse saved session log<ESC>[0m files on LittleFS. Newest sessions appear first."
+  4 id=37 label="Wipe Logs" value=- desc="<ESC>[36mDelete all saved session log<ESC>[0m files. A confirmation is required before wiping."
+  5 id=38 label="Back" value=- desc="<null>"
 [LOG_FILES files=0] count=2 title="SAVED LOGS"
-  0 id=38 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
+  0 id=39 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
   1 id=0 label="Back" value=- desc="<null>"
 [LOG_FILES files=0] count=2 title="SAVED LOGS"
-  0 id=38 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
+  0 id=39 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
   1 id=0 label="Back" value=- desc="<null>"
 [LOG_WIPE_CONFIRM] count=2 title="WIPE LOGS?"
-  0 id=40 label="Cancel" value=- desc="<ESC>[36mKeep all recorded<ESC>[0m session logs."
-  1 id=41 label="Wipe All Logs" value=- desc="<ESC>[36mPermanently delete all<ESC>[0m saved session logs. The recording setting will remain unchanged."
+  0 id=41 label="Cancel" value=- desc="<ESC>[36mKeep all recorded<ESC>[0m session logs."
+  1 id=42 label="Wipe All Logs" value=- desc="<ESC>[36mPermanently delete all<ESC>[0m saved session logs. The recording setting will remain unchanged."
 
 ## Actions (select = Enter, adj = Left/Right)
 [MAIN cursor 0 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
@@ -272,23 +273,29 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 1 adj+] -> state=LOG_SETTINGS cursor=1 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[LOG_SETTINGS cursor 2 select] -> state=LOG_FILES cursor=0 show_log=0 show_file_log=0 dirty=1
+[LOG_SETTINGS cursor 2 select] -> state=LOG_SETTINGS cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 2 adj-] -> state=LOG_SETTINGS cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 2 adj+] -> state=LOG_SETTINGS cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[LOG_SETTINGS cursor 3 select] -> state=LOG_WIPE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
+[LOG_SETTINGS cursor 3 select] -> state=LOG_FILES cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 3 adj-] -> state=LOG_SETTINGS cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 3 adj+] -> state=LOG_SETTINGS cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[LOG_SETTINGS cursor 4 select] -> state=MAIN cursor=4 show_log=0 show_file_log=0 dirty=1
+[LOG_SETTINGS cursor 4 select] -> state=LOG_WIPE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 4 adj-] -> state=LOG_SETTINGS cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 4 adj+] -> state=LOG_SETTINGS cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[LOG_SETTINGS cursor 5 select] -> state=MAIN cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[LOG_SETTINGS cursor 5 adj-] -> state=LOG_SETTINGS cursor=5 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[LOG_SETTINGS cursor 5 adj+] -> state=LOG_SETTINGS cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_FILES cursor 0 select] -> state=LOG_FILES cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
@@ -296,19 +303,19 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_FILES cursor 0 adj+] -> state=LOG_FILES cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[LOG_FILES cursor 1 select] -> state=LOG_SETTINGS cursor=2 show_log=0 show_file_log=0 dirty=1
+[LOG_FILES cursor 1 select] -> state=LOG_SETTINGS cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_FILES cursor 1 adj-] -> state=LOG_FILES cursor=1 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_FILES cursor 1 adj+] -> state=LOG_FILES cursor=1 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[LOG_WIPE_CONFIRM cursor 0 select] -> state=LOG_SETTINGS cursor=3 show_log=0 show_file_log=0 dirty=1
+[LOG_WIPE_CONFIRM cursor 0 select] -> state=LOG_SETTINGS cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_WIPE_CONFIRM cursor 0 adj-] -> state=LOG_WIPE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_WIPE_CONFIRM cursor 0 adj+] -> state=LOG_WIPE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[LOG_WIPE_CONFIRM cursor 1 select] -> state=LOG_SETTINGS cursor=3 show_log=0 show_file_log=0 dirty=1
+[LOG_WIPE_CONFIRM cursor 1 select] -> state=LOG_SETTINGS cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_WIPE_CONFIRM cursor 1 adj-] -> state=LOG_WIPE_CONFIRM cursor=1 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
@@ -322,7 +329,7 @@
 [ENGINE] count=3 up-from-0 -> 2, down-from-last -> 0
 [RENDER] count=8 up-from-0 -> 7, down-from-last -> 0
 [WIFI] count=4 up-from-0 -> 3, down-from-last -> 0
-[LOG_SETTINGS] count=5 up-from-0 -> 4, down-from-last -> 0
+[LOG_SETTINGS] count=6 up-from-0 -> 5, down-from-last -> 0
 [LOG_FILES] count=2 up-from-0 -> 1, down-from-last -> 0
 [LOG_WIPE_CONFIRM] count=2 up-from-0 -> 1, down-from-last -> 0
 
