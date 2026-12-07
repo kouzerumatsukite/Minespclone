@@ -12,6 +12,7 @@
   table{border-collapse:collapse;display:block;overflow-x:auto;margin:.6em 0}
   th,td{border:1px solid #334155;padding:4px 8px;text-align:left;vertical-align:top}
   th{background:#1e293b}
+  ol,ul{padding-left:1.4em}
   code{background:#1e293b;padding:1px 4px;border-radius:3px;font-size:.92em}
   hr{border:0;border-top:1px solid #334155}
   #bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#94a3b8;font-size:13px;margin-bottom:8px}
@@ -49,9 +50,9 @@ function inline(s){
   return s;
 }
 function renderMarkdown(md){
-  const lines = md.replace(/\r/g,'').split('\n'); const out = []; let i = 0, list = false, para = [];
+  const lines = md.replace(/\r/g,'').split('\n'); const out = []; let i = 0, list = null, para = [];
   const flushP = ()=>{ if(para.length){ out.push('<p>'+inline(para.join(' '))+'</p>'); para = []; } };
-  const closeL = ()=>{ if(list){ out.push('</ul>'); list = false; } };
+  const closeL = ()=>{ if(list){ out.push('</'+list+'>'); list = null; } };
   const cells = r => r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
   while(i < lines.length){
     const l = lines[i];
@@ -67,7 +68,11 @@ function renderMarkdown(md){
         rows.map(r=>'<tr>'+r.map(c=>'<td>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>');
       continue;
     }
-    if((m = /^\s*(?:-|\*|\d+\.)\s+(.*)$/.exec(l))){ flushP(); if(!list){ out.push('<ul>'); list = true; } out.push('<li>'+inline(m[1])+'</li>'); i++; continue; }
+    if((m = /^\s*(-|\*|\d+\.)\s+(.*)$/.exec(l))){
+      flushP(); const kind = /\d/.test(m[1]) ? 'ol' : 'ul';
+      if(list !== kind){ closeL(); out.push('<'+kind+'>'); list = kind; }
+      out.push('<li>'+inline(m[2])+'</li>'); i++; continue;
+    }
     closeL(); para.push(l.trim()); i++;
   }
   flushP(); closeL();
