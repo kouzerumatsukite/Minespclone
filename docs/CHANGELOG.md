@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# Tools — menu screenshot capture (no firmware change)
+**Timestamp:** 2026-12-08 03:31 WITA (UTC+08:00)
+Adds `tools/ui_capture.cpp`, `tools/ui_capture.sh` and `tools/ppm2png.py`. `sh tools/ui_capture.sh [outdir] [scale]` runs the real menu renderer against the host mocks and writes one PPM and PNG per menu state and cursor position (41 frames), plus `contact_sheet.png`. It shows what the code draws into the 128x128 framebuffer; it does not model panel colour order, byte swap or offsets.
+
 # Tests — host UI harness for the TFT menu (no firmware change)
 **Timestamp:** 2026-12-08 03:24 WITA (UTC+08:00)
 Adds `tests/ui/`: mock Arduino, LittleFS, WiFi, web server and LovyanGFX headers, and `ui_harness.cpp`, which compiles the real ESP8266 firmware headers in the `minespclone.ino` include order (`device_platform.h` through `device_scheduler_diagnostics.h`) on the host. It snapshots every menu page (labels, values, description IDs), the result of Select and Left/Right on every item, cursor wrap, and a render smoke test, and compares them with `tests/ui/golden/menu_snapshot.txt`. Run `sh tests/ui/run.sh` (`--update` rewrites the golden file). It also asserts that a TFT-only build carries no legacy OLED description text. This is a host compile with mocks, not an ESP8266 compile. Checked by mutation: changing a label and changing a Select target both fail the comparison.
