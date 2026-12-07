@@ -588,7 +588,6 @@ static bool adminSeed(AsyncWebServerRequest* r,uint32_t& out){
  uint32_t n=0;for(unsigned i=0;i<v.length();++i){if(v[i]<'0'||v[i]>'9')return false;unsigned d=v[i]-'0';if(n>(0xffffffffu-d)/10u)return false;n=n*10+d;}out=n;return true;
 }
 static void adminRoutes(){
- http_server.on("/admin",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",ADMIN_HTML);});
  http_server.on("/admin/status",HTTP_GET,[](AsyncWebServerRequest*r){if(!adminAuth(r))return;char b[sizeof(adminStatus)];ADMIN_LOCK();memcpy(b,adminStatus,sizeof(b));ADMIN_UNLOCK();auto* response=r->beginResponse(200,"text/plain",String(b));response->addHeader("Cache-Control","no-store");r->send(response);});
  http_server.on("/admin/command",HTTP_POST,[](AsyncWebServerRequest*r){
   if(!adminAuth(r))return;if(!r->hasHeader("X-Minespclone-Admin")||!r->hasParam("action",true)){r->send(400,"text/plain","Invalid command");return;}
@@ -600,6 +599,8 @@ static void adminRoutes(){
   else ok=false;
   if(!ok){r->send(400,"text/plain","Invalid settings");return;}if(!queueAdmin(c)){r->send(409,"text/plain","Busy; retry later");return;}r->send(202,"text/plain","Queued; check status for completion");
  });
+ // Page route last: a handler for "/admin" also matches "/admin/status" (first registered wins).
+ http_server.on("/admin",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",ADMIN_HTML);});
 }
 static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
                            AwsEventType type, void *arg, uint8_t *data, size_t len) {

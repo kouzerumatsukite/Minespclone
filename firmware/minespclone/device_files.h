@@ -287,9 +287,11 @@ show('/');
 </script></body></html>)FILES";
 
 static void fileRoutes() {
-  http_server.on("/files", HTTP_GET, [](AsyncWebServerRequest* r) { if (adminAuth(r)) r->send_P(200, "text/html", FILES_HTML); });
+  // ESPAsyncWebServer matches a handler for "/files" against "/files/..." too, first registered wins.
+  // The page route MUST come last or it answers every /files/api/* request with the HTML page.
   http_server.on("/files/api/list", HTTP_GET, filesApiList);
   http_server.on("/files/api/stat", HTTP_GET, filesApiStat);
   http_server.on("/files/api/read", HTTP_GET, filesApiRead);
   http_server.on("/files/api/download", HTTP_GET, filesApiDownload);
+  http_server.on("/files", HTTP_GET, [](AsyncWebServerRequest* r) { if (adminAuth(r)) r->send_P(200, "text/html", FILES_HTML); });
 }

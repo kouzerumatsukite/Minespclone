@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-08 02:25:01 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `4691ee43a86a` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-08 02:39:44 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `cffdbe97c37d` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -64,30 +64,20 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/menu_database.h` | 4001 | 149 | Menu page/item IDs, actions, descriptors. |
 | `firmware/minespclone/menu_tft_descriptions.h` | 8832 | 89 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/fonts.h` | 10113 | 303 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
-| `firmware/minespclone/device_files.h` | 20560 | 296 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
-| `firmware/minespclone/server.h` | 51129 | 783 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
+| `firmware/minespclone/device_files.h` | 20759 | 298 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
+| `firmware/minespclone/server.h` | 51227 | 784 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
 | `engine/simulator.cpp` | 50492 | 621 | WASM adapter and lab/diagnostic exports used by the browser. |
-| `web/simulator.html` | 135972 | 2921 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
-| `web/map.html` | 29865 | 1041 | Map / volumetric inspector page markup and styles. |
-| `web/map.js` | 67002 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
-| `web/scene.js` | 17394 | 68 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
-| `web/lab.js` | 8065 | 25 | createLab: wrapper around the WASM exports. |
-| `web/ray_inspector.js` | 6214 | 27 | createRayInspector: ray plot panel. |
-| `web/preview.js` | 2761 | 12 | Preview helper. |
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
 | `web/doc.html` | 13513 | 207 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
-| `web/index.html` | 365 | 12 | Web entry page. |
 | `tests/cpp/streaming_failure_test.cpp` | 30234 | 551 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
-| `tests/files/handlers_test.cpp` | 4123 | 38 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
+| `tests/files/handlers_test.cpp` | 4166 | 38 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/files/page_test.js` | 6281 | 50 | Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import. |
 | `tests/cpp/native_test.cpp` | 25730 | 355 | Main native engine regression suite. |
-| `build-wasm.sh` | 2277 | 78 | Build the WASM simulator. |
-| `run-webserver.bat` | 103 | 4 | Serve the web/ folder locally. |
 
-Other files present (not described above): `desktop/README.md`, `desktop/build-sdl.bat`, `desktop/build-sdl.sh`, `desktop/build.bat`, `desktop/build.sh`, `desktop/run_cmd_here.bat`, `web/CHANGELOG.md`, `web/engine.wasm`, `web/volume_gl.js`, `tests/cpp/codec_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/files/mock.h`, `tests/javascript/console_command_test.js`, `tests/javascript/cross_version_test.js`, `tests/javascript/diagnostic_rgb888_test.js`, `tests/javascript/distance_test.js`, `tests/javascript/dual_test.js`, `tests/javascript/dual_ui_test.js`, `tests/javascript/face_wireframe_test.js`, `tests/javascript/freefly_ceiling_test.js`, `tests/javascript/freefly_controls_test.js`, `tests/javascript/generation_test.js`, `tests/javascript/geography_test.js`, `tests/javascript/hierarchy_rgb_test.js`, `tests/javascript/limits_test.js`, `tests/javascript/map_stats_test.js`, `tests/javascript/map_test.js`, `tests/javascript/map_ui_test.js`, `tests/javascript/mixed_fast_test.js`, `tests/javascript/native_diagnostic_test.js`, `tests/javascript/native_plane_trace_test.js`, `tests/javascript/native_plane_ui_test.js`, `tests/javascript/native_sweep_trace_test.js`, `tests/javascript/native_sweep_ui_test.js`, `tests/javascript/normal_map_test.js`, `tests/javascript/playground_test.js`, `tests/javascript/ray_test.js`, `tests/javascript/ray_ui_test.js`, `tests/javascript/refinement_test.js`, `tests/javascript/rgb_controls_ui_test.js`, `tests/javascript/river_test.js`, `tests/javascript/scene_test.js`, `tests/javascript/terrain_test.js`, `tests/javascript/test.js`, `tests/javascript/test_adaptive_fog.js`, `tests/javascript/test_crosshair.js`, `tests/javascript/test_diagnostics.js`, `tests/javascript/test_fog.js`, `tests/javascript/test_hierarchy.js`, `tests/javascript/v60d_parity_test.js`, `tests/javascript/v60e_parity_test.js` ....
+Other files present (not described above): `desktop/build-sdl.sh`, `desktop/build.sh`, `tests/cpp/codec_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/files/mock.h`, `tools/gen_code_map.py`, `docs/CHANGELOG.md`, `docs/DEVELOPMENT.md`, `docs/MAP.md`, `docs/ROADMAP.md`.
 
 ## Symbol index (files over 6000 bytes)
 
@@ -149,13 +139,13 @@ MenuConsole:8
 
 font_1b8p:3, font_1b16p:4, font_1b32p:5, font_2b8p:6, font_2b16p:7, font_2b32p:8, font_setClip:48, font_resetClip:55, font_load:61, isPointerInFlash:86, __attribute__:93, font_drawfunc:103, font_draw:108, font_text:219, font_drawargs:229, font_string:250, font_motionargs:256, font_string_motion:279, font_width:293
 
-### `firmware/minespclone/device_files.h` (296 lines)
+### `firmware/minespclone/device_files.h` (298 lines)
 
 filesPathOk:19, filesParam:34, filesNumParam:39, filesGate:52, filesJsonName:61, filesApiList:75, filesApiStat:132, filesApiRead:147, filesApiDownload:174, join:205, getJSON:207, listDir:209, getBytes:213, getFile:214, walk:215, show:216, hexOpen:230, hexDraw:231, fnv:239, recHash:240, rec:241, inspectR55:245, inspectMeta:252, props:256, crcT:263, zipStore:265, save:272, collect:273, b64:280, fileRoutes:289
 
-### `firmware/minespclone/server.h` (783 lines)
+### `firmware/minespclone/server.h` (784 lines)
 
-WsControlState:19, sendCmd:148, remoteLog:150, remoteRenderLog:151, remoteConsoleMaxWidth:156, setRemoteConsoleWidth:157, setRemoteConsoleOpen:158, endRemoteConsoleResize:162, sendRemoteKeyMask:173, selBlk:175, connectWS:180, press:277, release:278, addPreset:343, cameraCmd:355, restoreCamera:360, cameraResult:365, benchSelect:373, nextBench:374, runBench:383, stopBench:392, copyBench:393, benchResult:394, applyWifiConfig:400, pollWifiStatusAsync:460, AdminCommand:531, serviceAdmin:537, adminSeed:586, adminRoutes:590, onAsyncWsEvent:604, initWifiAndWebSocket:715, broadcastTelemetry:745
+WsControlState:19, sendCmd:148, remoteLog:150, remoteRenderLog:151, remoteConsoleMaxWidth:156, setRemoteConsoleWidth:157, setRemoteConsoleOpen:158, endRemoteConsoleResize:162, sendRemoteKeyMask:173, selBlk:175, connectWS:180, press:277, release:278, addPreset:343, cameraCmd:355, restoreCamera:360, cameraResult:365, benchSelect:373, nextBench:374, runBench:383, stopBench:392, copyBench:393, benchResult:394, applyWifiConfig:400, pollWifiStatusAsync:460, AdminCommand:531, serviceAdmin:537, adminSeed:586, adminRoutes:590, onAsyncWsEvent:605, initWifiAndWebSocket:716, broadcastTelemetry:746
 
 ### `desktop/native_platform.h` (163 lines)
 
@@ -168,26 +158,6 @@ presentFramebuffer:29, resizeEventWatcher:45, main:61
 ### `engine/simulator.cpp` (621 lines)
 
 std:36, PlatformFile:41, platformMkdir:51, platformVisitRegionFiles:58, platformSaveUiBegin:61, platformSaveUiProgress:62, platformSaveUiClearMap:63, platformSaveUiPaintRect:64, platformSaveUiReset:65, platformYield:68, BrowserSerialShim:74, sscanf:77, platformLog:99, platformBeginPixels:113, LabRayEvent:115, NativeRay:128, SweepTraceEvent:148, sweepTraceBegin:156, sweepTraceEvent:161, sweepTraceEnd:166, planeTraceRow:181, planeTraceEvent:186, saveConfig:196, labChunk:230, labStoredChunk:242, labAnalyzeRaw:248, labStorageTest:257, labTraceRay:274, labStepAnalog:294, labCommandRun:319, labLimits:328, labSweepTraceSlice:347, labPlaneTraceSlice:358, fog888:391, metricFor:401, heatColor:407, diagnosticShade:410, DiagnosticCube:416, representative:418, entryAxis:425, occupancyColor:432, hierarchyRGB:439, renderVisitRGB:446, wirePlane:459, wireColor:465, renderWireframe:475, faceWireEdge:489, normalMapColor:495, renderNormalMap:504, localNormalMapColor:513, renderLocalNormalMap:538, renderFaceWireframe:545, distanceSample:553, finishDistance:558, labDiagnostic:567, labNativeDiagnostic:605
-
-### `web/simulator.html` (2921 lines)
-
-createRayInspector:1470, dot:1474, sub:1476, syncTraceLabels:1481, clamp:1500, setAuto:1501, homePlot:1505, sizePlot:1506, movePan:1550, stopPan:1561, axis:1573, count:1574, pos:1575, line:1580, point:1589, screenDraw:1596, clip:1610, cube:1625, rebuild:1637, draw:1681, drawRay:1738, pixel:1796, selectPixel:1805, flush:1822, nearestRay:1868, toggleRayLock:1892, syncAxisTiles:1900, sceneKeys:1946, refreshScenes:1947, worldFiles:1954, replaceWorld:1955, bootstrapDefaultScene:1956, applySceneSnapshot:1957, captureScene:1961, sceneTask:1969, transportLab:1970, capturePortable:1971, copyScene:1972, importSceneData:1977, importScene:1984, saveNamedScene:1985, exportArchive:1990, loadNamedScene:1998, run:2057, commandPaths:2100, consoleStamp:2101, consoleAppendBatch:2104, consoleAppend:2114, consolePoll:2119, consoleRender:2135, consoleQueueRender:2173, consoleSuggestions:2182, full:2194, consoleExecute:2204, setConsoleOpen:2226, getConsoleMaxWidth:2245, checkConsoleWrap:2250, setConsoleWidth:2267, endConsoleDrag:2284, setConsoleStatusFlash:2312, consoleCopyEntries:2319, paintPalette:2395, syncBlock:2396, touchPlaying:2397, resetJoy:2398, resetTouch:2399, revealTouch:2400, joystickMove:2403, locked:2412, clearInput:2415, syncControls:2421, setPaused:2438, updateMetricLUT:2459, metricColor:2467, selectMetricPalette:2488, recolorMetric:2510, recolorVisitRGB:2557, refreshLive:2583, labelLimits:2645, syncLimits:2648, applyLiveLimits:2653, tick:2680, applyUiScale:2733, fitViewport:2758, syncRenderOptions:2767, applyRenderOptions:2772, rememberPreferences:2819, readPreferences:2824, restorePreferences:2825, saveWorkingState:2829
-
-### `web/map.js` (1631 lines)
-
-hasWorkingWorld:7, readWorkingWorldLegacy:16, writeWorkingWorldLegacy:46, bin:98, get:101, dims:119, loc:122, ramp:126, topMaterial:129, paint:144, encodingStats:165, surface:211, heightAt:242, drawSurface:246, distribution:282, row:310, inspect:327, bounds:360, selectionBounds:368, centerSelection:371, previewBounds:386, viewKey:389, buildAtlasRaster:392, buildRaster:436, draw:531, drawAtlas:590, atlasColor:620, requestDraw:658, zoom:664, settle:672, localPoint:680, showSelection:684, clearSelection:688, validPresetVersion:803, applySeed:806, voxelAt:860, fieldAt:867, fieldColor:870, isUnderground:876, drawVoxelChanges:879, drawUnderground:898, inspectVolume:933, renderVolume:990, renderCanvasVolume:1027, refreshSceneList:1161, syncSceneButtons:1173, invalidateSceneView:1186, compareChunks:1195, jumpToCamera:1216, attachScene:1227, detachScene:1258, drawSceneOverlay:1272, sceneTask:1327, transportLab:1341, currentScene:1344, compactCurrent:1378, loadSceneValue:1381, clampVolPan:1492
-
-### `web/scene.js` (68 lines)
-
-equal:10, b64:11, un64:12, code64:13, uncode64:14, memoryStorage:15, concat:16, transform:17, hash:18, recordHash:19, validateWorld:20, defaults:21, settings:22, readMeta:25, writeMeta:26, configure:27, validateRecord:28, snapshotKeys:29, dirtyKeys:30, validateCoord:31, validateRaw:32, sorted:33, fromLegacy:34, recordHeader:38, packRows:39, groupRows:47, unpack:48, xor:49, sparse:50, validateBounds:51, encode:52, binaryArchive:55, decode:56, toLegacy:62, namedKeys:63, downloadArchive:64, camera:65
-
-### `web/lab.js` (25 lines)
-
-createLab:2, mem:4, keys:6, chunkStats:21
-
-### `web/ray_inspector.js` (27 lines)
-
-createRayInspector:2, dot:4, axis:6, pos:7, line:11, point:12, screenDraw:13, clip:15, cube:16, rebuild:17, draw:18, pixel:23
 
 ### `web/doc.html` (207 lines)
 

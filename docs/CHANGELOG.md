@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63r — /files and /admin route-order fix
+**Timestamp:** 2026-12-08 02:39 WITA (UTC+08:00; fix built in this session)
+Fixes `/files` showing "Unexpected token '<'" on hardware. ESPAsyncWebServer matches a handler for `/files` against `/files/...` too, and the first registered handler wins, so the page route answered every `/files/api/*` request with HTML. The page route is now registered last. `/admin` had the same ordering and shadowed `/admin/status`, which is why the admin page rejects HTML as an "Invalid status response". The host mock now dispatches with the library's prefix rule, so the test reproduces the bug (15 failures) and passes with the fix. Not yet re-flashed.
+
 # Docs — status board, code map, roadmap (no firmware change)
 **Timestamp:** 2026-12-08 01:56 WITA (UTC+08:00)
 Adds `docs/DEVELOPMENT.md` (live status board with validation levels, shown at `web/status.html` through the new `web/doc.html` Markdown viewer), `docs/MAP.md` with `tools/gen_code_map.py`, `docs/ROADMAP.md` and `AGENTS.md`; updates the README (project status, /files, diagnostics switch, document links). Changelog entries now carry WITA timestamps. The merged V63o/p/q tree was re-tested on the host and as a WASM build; firmware compile and hardware runs remain pending.

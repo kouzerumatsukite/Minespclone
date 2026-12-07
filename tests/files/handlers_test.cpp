@@ -5,7 +5,7 @@
 static int fails=0;
 #define CHECK(c) do{if(!(c)){++fails;printf("FAIL line %d: %s\n",__LINE__,#c);}}while(0)
 static AsyncWebServerRequest run(const char*route,std::map<std::string,std::string> q,bool auth=true){AsyncWebServerRequest r;r.authed=auth;for(auto&kv:q)r.q[kv.first]=Param{String(kv.second.c_str())};
- if(!auth){r.sentCode=401;return r;} http_server.routes[route](&r);return r;}
+ if(!auth){r.sentCode=401;return r;} auto h=http_server.dispatch(route);if(!h){r.sentCode=404;return r;}h(&r);return r;}
 int main(int argc,char**argv){(void)argc;g_root=argv[1];fileRoutes();
  CHECK(http_server.routes.size()==5);
  {auto r=run("/files/api/list",{{"dir","/"}});printf("root list: %d %s\n",r.sentCode,r.sentBody.c_str());CHECK(r.sentCode==200);CHECK(r.sentBody.find("\"n\":\"w0\"")!=std::string::npos&&r.sentBody.find("\"running\":1")!=std::string::npos);}

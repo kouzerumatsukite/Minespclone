@@ -1,6 +1,6 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-08 02:25 WITA (UTC+08:00)
+- **Last updated:** 2026-12-08 02:39 WITA (UTC+08:00)
 - **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
@@ -19,8 +19,9 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | ✅ V63q /files Stage 1 read-only browser (patch built 2026-12-07 23:34) | V tools | host and mock tests pass |
 | ✅ Merge V63o/p/q onto the V63n tree | owner | done; files match the bundles |
 | ✅ Re-run tests on the merged tree | V | streaming (0 failed), /files C++ (ESP8266 and ESP32 variants), /files page JS incl. map import, desktop smoke, WASM build: all pass |
-| ⬜ Compile for ESP8266 and ESP32 | V | pending |
-| ⬜ Flash and collect serial logs | V | pending |
+| ✅ Compile V63q (with V63o/p) for ESP8266 | V | compiled and flashed by owner 2026-12-08; ESP32 compile still pending |
+| 🟡 Flash and collect serial logs | V | boot and menus OK; creating a world fails on heap (section 4); streaming logs not yet seen |
+| ✅ V63r: `/files` and `/admin` route order fixed | V tools | host tests pass (reproduced the bug first); not re-flashed |
 | ✅ Changelog timestamps patched from the history archive | docs | done 2026-12-08 |
 | ✅ `docs/MAP.md` and `tools/gen_code_map.py` | docs | done 2026-12-08 |
 | ✅ Regenerate `MAP.md` after the merge | docs | done 2026-12-08 01:56 WITA |
@@ -33,9 +34,9 @@ Levels: source written → host tests → native/WASM build → firmware compile
 | Feature | Source | Host tests | Native/WASM | Firmware compile | Runs on hardware | Validated |
 |---|---|---|---|---|---|---|
 | V63n baseline (TFT wrap, OLED marquee) | ✅ | ❔ | ❔ | ❔ | ❔ | ❔ |
-| V63o failure handling | ✅ | ✅ | ✅ native + WASM build | ⬜ | ⬜ | ⬜ |
-| V63p retry lane and diagnostics | ✅ | ✅ (ASan/UBSan) | ✅ native + WASM build | ⬜ | ⬜ | ⬜ |
-| V63q /files Stage 1 | ✅ | ✅ (mock + JS) | n/a (ESP-only) | ⬜ | ⬜ | ⬜ |
+| V63o failure handling | ✅ | ✅ | ✅ native + WASM build | ✅ ESP8266 | 🟡 boots; no world loaded yet | ⬜ |
+| V63p retry lane and diagnostics | ✅ | ✅ (ASan/UBSan) | ✅ native + WASM build | ✅ ESP8266 | 🟡 boots; retry lane and stats not seen | ⬜ |
+| V63q /files Stage 1 | ✅ | ✅ (mock + JS; mock missed the route-order bug, fixed in V63r) | n/a (ESP-only) | ✅ ESP8266 | 🟡 page loads; list API returned HTML (fixed in V63r) | ⬜ |
 | D0 native adapter | ✅ | ✅ | ✅ | n/a | n/a | ✅ verified |
 | D1 SDL2 presentation | ✅ | ❔ | ✅ | n/a | n/a | 🟡 mostly verified |
 | D2 desktop input | ✅ | ❔ | 🟡 | n/a | n/a | 🟡 WASD and look; mining, placement, Escape unverified |
@@ -52,7 +53,8 @@ Levels: source written → host tests → native/WASM build → firmware compile
 ## 4. Open issues
 
 Firmware / streaming
-- ⬜ `ESP.getFreeContStack()` in `worldLoadProbe()` (world.h): uncompiled
+- ⬜ ESP8266 cannot create a world: `[Pool] Allocation failed: need at least 16 slots, target 5, heap 10048 B` (serial capture 2026-12-08 02:32). Needs 8192 B floor + 16 × 344 B = 13696 B free; boot ends at 12560 B and the menu sits at 10048 B. Not a V63p/q regression (owner: high memory use is already a V63n problem). Costs seen: WiFi mode change about 2.7 KB, WiFi/server init about 4.5 KB total, failed STA connect about 2.5 KB, admin plus `/files` routes 1248 B. Ideas: stop STA after a failed connect, merge `/files` into one handler, measure with `[HEAP]` trace lines.
+- ✅ `ESP.getFreeContStack()` in `worldLoadProbe()` (world.h): compiles on ESP8266 (runtime not exercised: no world loaded)
 - ⬜ Platform io-probe in `device_platform.h`: uncompiled; it measures net heap change, not peak transient allocation
 - ⬜ Real LittleFS heap and stack behavior under load: unmeasured
 - ⬜ Y ≥ 2047 fixed-point overflow
@@ -61,8 +63,8 @@ Firmware / streaming
 - ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network
 
 /files (V63q)
-- ⬜ `File::isDirectory()` and `Dir::isDirectory()` against the installed ESP8266 core
-- ⬜ `beginResponse(LittleFS, …)` against the installed ESPAsyncWebServer
+- ✅ `File::isDirectory()`, `Dir::isDirectory()` and `beginResponse(LittleFS, …)` compile on the owner's ESP8266 core (runtime pending the V63r re-flash)
+- ⬜ Re-flash V63r, open `/files`, confirm the list loads
 - ⬜ Memory use during large downloads and exports; concurrent connections
 - ⬜ Large-world export in a real browser
 - ✅ 600/608/609-entry display cap and export completeness (tested)
@@ -76,9 +78,9 @@ Docs
 
 ## 5. Next up
 
-1. ⬜ Compile V63p with and without `MINESPCLONE_STREAM_STATS` on ESP8266, then ESP32.
-2. ⬜ Flash, read boot logs, report `[FPS]`/`[POOL]`/`[STREAM]` lines.
-3. ⬜ Compile V63q and open `http://<ESP-IP>/files`.
+1. ⬜ Re-flash with V63r and check `/files` (and the `/admin` status line).
+2. ⬜ Free enough heap to create a world on ESP8266 (section 4), then read `[FPS]`/`[POOL]`/`[STREAM]` lines.
+3. ⬜ Compile with `MINESPCLONE_STREAM_STATS` on ESP8266, then ESP32.
 4. ⬜ Test a damaged region file on hardware (rename + mkdir trick).
 5. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog.
 

@@ -49,8 +49,12 @@ struct AsyncWebServerRequest{std::map<std::string,Param> q;int sentCode=0;std::s
  void send(int c,const char*,const char*b){sentCode=c;sentBody=b;}
  void send(AsyncWebServerResponse*r){sentCode=r->code;sentBody=r->body;resp=r;}
  void send_P(int c,const char*,const char*b){sentCode=c;sentBody=b;}};
-struct Srv{std::map<std::string,void(*)(AsyncWebServerRequest*)> routes;
- template<class F> void on(const char*p,int,F f){routes[p]=f;}};
+struct Srv{std::map<std::string,void(*)(AsyncWebServerRequest*)> routes;std::vector<std::string> order;
+ template<class F> void on(const char*p,int,F f){routes[p]=f;order.push_back(p);}
+ // Mirrors ESPAsyncWebServer's AsyncCallbackWebHandler::canHandle(): a handler for "/x" ALSO matches
+ // "/x/anything", and the first registered match wins. So register a page route AFTER its sub-routes.
+ void(*dispatch(const std::string&url)const)(AsyncWebServerRequest*){
+  for(auto&u:order)if(u==url||url.compare(0,u.size()+1,u+"/")==0)return routes.at(u);return nullptr;}};
 enum{HTTP_GET=1};
 #define PROGMEM
 static Srv http_server;
