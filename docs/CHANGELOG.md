@@ -463,6 +463,7 @@ See [LEGACY_ENGINE_HISTORY_V1_V10.md](version_history/LEGACY_ENGINE_HISTORY_V1_V
 - Reconstructed the later renderer progression from fixed-point Vertical Sweep through packet rejection, multilevel occupancy hierarchy, HDDA, Horizontal Packet experiments, and Plane Sweep.
 - Recorded subsequent experiments in direct empty-run skipping, SWAR occupancy extraction, packet/cache layouts, analytical cube advancement, specialized 8-cube traversal, benchmark camera reproducibility, traversal profiling, reciprocal arithmetic, and axis selection.
 - Included every snapshot present in the archive, including V13 fix and V39b compatibility snapshots. Missing version numbers are explicitly listed rather than inferred.
+- Every snapshot has its own time in the two linked documents, from V1 (2026-11-27 22:56:00) to V49 (2026-11-29 03:01:28). The same times appear in `Minespclone_History_2.zip` (checked 2026-12-08: V8 14:39, V9 14:50, V25 23:06, V49 03:01). The timezone is still unspecified, so no WITA label was added.
 - All listed times are raw ZIP entry modification timestamps (timezone unspecified), not confirmed release timestamps. Duplicate V43 archive entries were verified byte-identical.
 
 ---
