@@ -31,6 +31,9 @@ static void refreshSavedWorldFlag() {
 static int saveOneDirtySubChunk(int cx, int cz) {
   ChunkColumn &col = getRingColumn(cx, cz);
   if (!col.dirty) return 0;
+#ifdef MINESPCLONE_TEST_HOOKS
+  if (g_test_save_fail_hook && g_test_save_fail_hook(cx, cz)) return -1;
+#endif
   if (!fs_ready || !subchunk_pool) {
     platformLog("[save] deferred column %d,%d reason=storage-or-pool-offline\n",cx,cz);
     return -1;
@@ -534,6 +537,9 @@ static bool readSavedWorldMeta(SavedWorldMeta &meta) {
 // Return the region scan status unchanged: error, absent, or stored record.
 static int readStoredSubchunk(int cx, int sy, int cz, uint8_t* raw, regionstore::ScanInfo* info=nullptr) {
   int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+#ifdef MINESPCLONE_TEST_HOOKS
+  if (g_test_read_hook) { const int forced = g_test_read_hook(gx, sy, gz); if (forced < 0) return forced; }
+#endif
   char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
   return regionstore::scanDetailed(path,regionstore::key(gx,sy,gz),raw,info);
 }

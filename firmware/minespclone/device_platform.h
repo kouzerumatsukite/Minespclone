@@ -234,9 +234,29 @@ static void platformSaveUiReset();
 #define ENGINE_FLASH PROGMEM
 using PlatformFile = File;
 #define PLATFORM_SEEK_CUR SeekCur
+#ifdef MINESPCLONE_STREAM_STATS
+// Free heap sampled right after open / read returns, while the File object is still alive. Measures
+// NET change at the sample point (what an open File holds), not peak transient allocation inside a
+// call. Reported by worldStreamStatsReport().
+#define MINESPCLONE_PLATFORM_IO_PROBE 1
+static uint32_t g_io_heap_min = 0xFFFFFFFFUL, g_io_open_drop_max = 0, g_io_read_drop_max = 0, g_io_open_count = 0;
+static inline void platformIoProbe(uint32_t before, bool isOpen) {
+  const uint32_t now = ESP.getFreeHeap();
+  if (now < g_io_heap_min) g_io_heap_min = now;
+  const uint32_t drop = before > now ? before - now : 0;
+  if (isOpen) { ++g_io_open_count; if (drop > g_io_open_drop_max) g_io_open_drop_max = drop; }
+  else if (drop > g_io_read_drop_max) g_io_read_drop_max = drop;
+}
+#endif
 static inline PlatformFile platformOpen(const char* p,const char* mode) {
   const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_OPEN,0,p);
+#ifdef MINESPCLONE_PLATFORM_IO_PROBE
+  const uint32_t heapBefore=ESP.getFreeHeap();
+#endif
   PlatformFile f=LittleFS.open(p,mode);
+#ifdef MINESPCLONE_PLATFORM_IO_PROBE
+  platformIoProbe(heapBefore,true);
+#endif
   MinespcloneDiag::endStorageOperation(token,f?1U:0U);
   return f;
 }
@@ -248,7 +268,13 @@ static inline size_t platformFileWrite(PlatformFile& f,const uint8_t* data,size_
 }
 static inline int platformFileRead(PlatformFile& f,uint8_t* data,size_t len,const char* path=nullptr) {
   const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_READ,(uint32_t)len,path);
+#ifdef MINESPCLONE_PLATFORM_IO_PROBE
+  const uint32_t heapBefore=ESP.getFreeHeap();
+#endif
   const int result=f.read(data,len);
+#ifdef MINESPCLONE_PLATFORM_IO_PROBE
+  platformIoProbe(heapBefore,false);
+#endif
   MinespcloneDiag::endStorageOperation(token,result<0?MinespcloneDiag::STORAGE_RESULT_ERROR:(uint32_t)result);
   return result;
 }

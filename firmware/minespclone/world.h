@@ -14,6 +14,54 @@ static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
 // Optional sidecar: 64 X masks + 64 Z masks per physical pool slot.
 
+// Test seams: compiled only when MINESPCLONE_TEST_HOOKS is defined (never in firmware builds).
+#ifdef MINESPCLONE_TEST_HOOKS
+static uint32_t (*g_test_now_hook)() = nullptr;   // overrides worldNowMs()
+static uint32_t (*g_test_heap_hook)() = nullptr;  // overrides worldFreeHeap()
+static int  (*g_test_read_hook)(int32_t gx, int sy, int32_t gz) = nullptr; // <0 forces a scan status
+static bool (*g_test_save_fail_hook)(int cx, int cz) = nullptr;            // true forces a column save failure
+static uint32_t g_test_heap_low_warnings = 0;
+#endif
+static inline uint32_t worldNowMs() {
+#ifdef MINESPCLONE_TEST_HOOKS
+  if (g_test_now_hook) return g_test_now_hook();
+#endif
+  return millis();
+}
+static inline uint32_t worldFreeHeap() {
+#ifdef MINESPCLONE_TEST_HOOKS
+  if (g_test_heap_hook) return g_test_heap_hook();
+#endif
+  return platformFreeHeap();
+}
+
+// Aggregated streaming counters. Compiled only with MINESPCLONE_STREAM_STATS (or the test hooks); a
+// firmware build without the flag carries no counters and no extra code. One increment per event,
+// nothing is logged per event; worldStreamStatsReport() prints one line per report.
+#if defined(MINESPCLONE_STREAM_STATS) || defined(MINESPCLONE_TEST_HOOKS)
+#define MINESPCLONE_STREAM_STATS_ON 1
+struct StreamStats {
+  uint32_t load_fail_storage, load_fail_decode, load_fail_gen;   // failed load attempts by result
+  uint32_t decode_reread_ok, regenerations;                      // decode: transient re-read ok / clean regen
+  uint32_t fail_marked, fail_cleared, fail_peak;                  // failed-chunk set activity / high-water
+  uint32_t retry_attempts, retry_success, backoff_doublings;      // slow-retry lane
+  uint32_t evict_pool_reserve, evict_load_fallback, evict_blocked; // evictions by reason / failed victim saves
+  uint32_t victim_skips, heap_low_pauses;
+  uint32_t steps_total, steps_healthy, steps_retry;               // per-tick load-attempt budget use
+  uint32_t heap_min_seen, heap_probe_seen;                        // lowest free heap sampled around loads
+  uint32_t load_drop_max;                                         // largest (free before - free at a sample) in one load
+  uint32_t stack_min_free;                                        // ESP8266 only: lowest free cont stack seen (0 = unknown)
+};
+static StreamStats g_stream_stats = {};
+#define STREAM_STAT(f) (++g_stream_stats.f)
+static uint32_t g_probe_heap_before = 0;
+// Sample free heap (and free cont-stack on ESP8266) at coarse points of a load. Cannot see transient
+// peaks inside LittleFS calls; it bounds what is visible at the engine's own call boundaries.
+static void worldLoadProbe();
+#else
+#define STREAM_STAT(f) ((void)0)
+#endif
+
 static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
 static int pool_free_count = 0;
 // Compatibility accessor used by diagnostics and UI code.
@@ -132,6 +180,8 @@ static void worldPoolDiagRecordEviction(int32_t gx, int sy, int32_t gz) {
   ++pool_diag_evictions;
 }
 
+static void worldStreamStatsReport();
+
 static void worldPoolDiagReport() {
   const uint32_t loads = pool_diag_window_loads;
   const uint32_t reloads = pool_diag_window_reloads;
@@ -141,6 +191,7 @@ static void worldPoolDiagReport() {
     used, poolFreeCount(), active_pool_slots,
     (unsigned long)pool_diag_loads, (unsigned long)pool_diag_evictions,
     (unsigned long)pool_diag_recent_reloads, thrash);
+  worldStreamStatsReport();
   worldPoolDiagResetWindow();
 }
 static inline PoolSlot poolTake() {
@@ -223,6 +274,103 @@ static inline ChunkColumn &getRingColumn(int cx, int cz) {
   return world_cols[rz][rx];
 }
 
+// ---- Load-failure state: per column, O(1), independent of how many chunks fail ----------------------
+// world_fail[][] mirrors world_cols[][] (same physical ring index), so a ring shift clears exactly the
+// columns whose chunks are replaced. bits 0-3: that sub-chunk's last load failed (storage or generator
+// error); bit 4: the last eviction save of this column failed.
+// Failed chunks leave the nearest-first scan entirely, so any number of them costs the scheduler
+// nothing. They are retried by a single slow lane: ONE failed chunk per retry interval, round-robin,
+// interval doubling 1 s -> 30 s while retries fail and resetting when one succeeds.
+static constexpr uint8_t  FAILBIT_VICTIM = 0x10;
+static constexpr uint32_t FAIL_RETRY_MIN_MS = 1000UL, FAIL_RETRY_MAX_MS = 30000UL, VICTIM_BLOCK_MS = 30000UL;
+static uint8_t  world_fail[MAX_COLS_XZ][MAX_COLS_XZ];
+static uint16_t world_fail_count = 0;          // number of failed sub-chunks across the window
+static uint32_t world_retry_next_ms = 0, world_retry_interval_ms = FAIL_RETRY_MIN_MS;
+static uint16_t world_retry_cursor = 0;
+static bool     world_victim_blocks = false;   // any FAILBIT_VICTIM set
+static uint32_t world_victim_expire_ms = 0;
+
+static inline uint8_t &chunkFailByte(int cx, int cz) {
+  int rx = (cx + ring_origin_cx) % active_cols_xz;
+  int rz = (cz + ring_origin_cz) % active_cols_xz;
+  if (rx < 0) rx += active_cols_xz;
+  if (rz < 0) rz += active_cols_xz;
+  return world_fail[rz][rx];
+}
+static inline bool chunkFailed(int cx, int sy, int cz) { return (chunkFailByte(cx, cz) >> sy) & 1U; }
+static inline void chunkFailSet(int cx, int sy, int cz) {
+  uint8_t &f = chunkFailByte(cx, cz);
+  if ((f >> sy) & 1U) return;
+  if (world_fail_count == 0) { world_retry_interval_ms = FAIL_RETRY_MIN_MS; world_retry_next_ms = worldNowMs() + world_retry_interval_ms; }
+  f |= (uint8_t)(1U << sy); ++world_fail_count; STREAM_STAT(fail_marked);
+#ifdef MINESPCLONE_STREAM_STATS_ON
+  if (world_fail_count > g_stream_stats.fail_peak) g_stream_stats.fail_peak = world_fail_count;
+#endif
+}
+static inline void chunkFailClear(int cx, int sy, int cz) {
+  uint8_t &f = chunkFailByte(cx, cz);
+  if (!((f >> sy) & 1U)) return;
+  f &= (uint8_t)~(1U << sy); --world_fail_count; STREAM_STAT(fail_cleared);
+}
+// Drop all failure state of one physical column (its chunks are being replaced by a ring shift).
+static inline void chunkFailDropColumn(int cx, int cz) {
+  uint8_t &f = chunkFailByte(cx, cz);
+  for (int sy = 0; sy < 4; ++sy) if ((f >> sy) & 1U) --world_fail_count;
+  f = 0;
+}
+static inline bool chunkVictimBlocked(int cx, int cz) { return world_victim_blocks && (chunkFailByte(cx, cz) & FAILBIT_VICTIM); }
+static inline void chunkVictimBlock(int cx, int cz) {
+  if (!world_victim_blocks) { world_victim_blocks = true; world_victim_expire_ms = worldNowMs() + VICTIM_BLOCK_MS; }
+  chunkFailByte(cx, cz) |= FAILBIT_VICTIM;
+}
+// Victim blocks expire as a group, so M columns with a bad flush cost at most M save attempts per 30 s.
+static void chunkVictimExpire(uint32_t now) {
+  if (!world_victim_blocks || (int32_t)(now - world_victim_expire_ms) < 0) return;
+  for (int rz = 0; rz < MAX_COLS_XZ; ++rz) for (int rx = 0; rx < MAX_COLS_XZ; ++rx) world_fail[rz][rx] &= (uint8_t)~FAILBIT_VICTIM;
+  world_victim_blocks = false;
+}
+static void chunkFailResetAll() {
+  memset(world_fail, 0, sizeof(world_fail));
+  world_fail_count = 0; world_retry_cursor = 0; world_retry_next_ms = 0; world_retry_interval_ms = FAIL_RETRY_MIN_MS;
+  world_victim_blocks = false;
+}
+
+#ifdef MINESPCLONE_STREAM_STATS_ON
+static void worldLoadProbe() {
+  const uint32_t now = worldFreeHeap();
+  StreamStats &t = g_stream_stats;
+  if (!t.heap_probe_seen || now < t.heap_min_seen) { t.heap_min_seen = now; t.heap_probe_seen = 1; }
+  if (g_probe_heap_before > now && g_probe_heap_before - now > t.load_drop_max) t.load_drop_max = g_probe_heap_before - now;
+#if defined(ESP8266)
+  const uint32_t fs = ESP.getFreeContStack();
+  if (!t.stack_min_free || fs < t.stack_min_free) t.stack_min_free = fs;
+#endif
+}
+static void worldStreamStatsReport() {
+  const StreamStats &t = g_stream_stats;
+  Serial.printf("[STREAM] fail now=%u peak=%lu marked=%lu cleared=%lu | loadfail storage=%lu decode=%lu gen=%lu | decode reread-ok=%lu regen=%lu\n",
+    (unsigned)world_fail_count, (unsigned long)t.fail_peak, (unsigned long)t.fail_marked, (unsigned long)t.fail_cleared,
+    (unsigned long)t.load_fail_storage, (unsigned long)t.load_fail_decode, (unsigned long)t.load_fail_gen,
+    (unsigned long)t.decode_reread_ok, (unsigned long)t.regenerations);
+  Serial.printf("[STREAM] retry attempts=%lu ok=%lu backoff-doublings=%lu interval=%lu ms | evict pool-reserve=%lu load-fallback=%lu victim-save-fail=%lu victim-skips=%lu | heap-low-pauses=%lu | steps total=%lu healthy=%lu retry=%lu\n",
+    (unsigned long)t.retry_attempts, (unsigned long)t.retry_success, (unsigned long)t.backoff_doublings,
+    (unsigned long)world_retry_interval_ms, (unsigned long)t.evict_pool_reserve, (unsigned long)t.evict_load_fallback,
+    (unsigned long)t.evict_blocked, (unsigned long)t.victim_skips, (unsigned long)t.heap_low_pauses,
+    (unsigned long)t.steps_total, (unsigned long)t.steps_healthy, (unsigned long)t.steps_retry);
+  Serial.printf("[STREAM] heap-probe min-free=%lu B max-load-drop=%lu B min-free-stack=%lu B\n",
+    (unsigned long)(t.heap_probe_seen ? t.heap_min_seen : 0UL), (unsigned long)t.load_drop_max, (unsigned long)t.stack_min_free);
+#ifdef MINESPCLONE_PLATFORM_IO_PROBE
+  // Net heap change sampled right after open/read, while the File object is alive (not a peak-allocation measure).
+  Serial.printf("[STREAM] io-probe opens=%lu min-free-while-open=%lu B max-open-drop=%lu B max-read-drop=%lu B\n",
+    (unsigned long)g_io_open_count, (unsigned long)(g_io_open_count ? g_io_heap_min : 0UL),
+    (unsigned long)g_io_open_drop_max, (unsigned long)g_io_read_drop_max);
+#endif
+}
+#else
+static void worldStreamStatsReport() {}
+#endif
+
+
 static void worldPrintChunksStatus() {
   unsigned unloaded=0, loading=0, empty=0, data=0, dirty_columns=0;
   for (int cz=0; cz<active_cols_xz; ++cz) {
@@ -247,6 +395,9 @@ static void worldPrintChunksStatus() {
   platformLog("[CHUNKS] pool used=%d free=%d/%d heap=%lu B player=%.2f,%.2f,%.2f\n",
     active_pool_slots-poolFreeCount(),poolFreeCount(),active_pool_slots,
     (unsigned long)platformFreeHeap(),player.x,player.y,player.z);
+  platformLog("[CHUNKS] load-failed=%u retry-interval=%lu ms victim-blocks=%u\n",
+    (unsigned)world_fail_count,(unsigned long)world_retry_interval_ms,(unsigned)world_victim_blocks);
+  worldStreamStatsReport();
 }
 
 static bool worldCommandTokenEq(const char *a,const char *b) {
@@ -505,6 +656,7 @@ static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,in
 // persisted to the LittleFS overlay. The save path no longer needs voxel data,
 // but metadata commit and region compaction still need the player/world scalars.
 static void releaseWorldMemoryAfterSave() {
+  chunkFailResetAll();
   releasePlaneLanes();
   free(subchunk_pool);
   subchunk_pool=nullptr;
@@ -549,11 +701,35 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
 // Generate or load exactly one 8x8x8 subchunk. State transitions are:
 // UNLOADED -> LOADING -> RESIDENT_EMPTY / RESIDENT_DATA.
 // Any failed attempt returns to UNLOADED so the scheduler can retry later.
-static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_source = "stream") {
+// Why a single-subchunk load did or did not complete. Only LOAD_POOL_FULL may trigger eviction.
+enum LoadResult : uint8_t {
+  LOAD_OK = 0,        // resident (data or known-empty)
+  LOAD_BUSY,          // already LOADING; nothing changed
+  LOAD_POOL_FULL,     // an occupied slab needs a slot and none is free above the edit reserve
+  LOAD_STORAGE_ERROR, // flash read / I-O failure: back off and retry, never regenerate
+  LOAD_DECODE_ERROR,  // checksum-valid but undecodable record: back off, then regenerate clean
+  LOAD_GEN_FAILED     // generator reported failure: back off and retry
+};
+
+// Generate or load exactly one 8x8x8 subchunk. State transitions are:
+// UNLOADED -> LOADING -> RESIDENT_EMPTY / RESIDENT_DATA.
+// Any failed attempt returns to UNLOADED so the scheduler can retry later.
+static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source);
+static LoadResult loadSubChunkResult(int cx, int sy, int cz, const char *request_source = "stream") {
+#ifdef MINESPCLONE_STREAM_STATS_ON
+  g_probe_heap_before = worldFreeHeap();
+  const LoadResult r = loadSubChunkResultImpl(cx, sy, cz, request_source);
+  worldLoadProbe();
+  return r;
+#else
+  return loadSubChunkResultImpl(cx, sy, cz, request_source);
+#endif
+}
+static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source) {
   ChunkColumn &col = getRingColumn(cx, cz);
   const SubChunkResidency prior = chunkSubChunkResidency(col, sy);
-  if (prior == SUBCHUNK_RESIDENT_EMPTY || prior == SUBCHUNK_RESIDENT_DATA) return true;
-  if (prior == SUBCHUNK_LOADING) return false;
+  if (prior == SUBCHUNK_RESIDENT_EMPTY || prior == SUBCHUNK_RESIDENT_DATA) return LOAD_OK;
+  if (prior == SUBCHUNK_LOADING) return LOAD_BUSY;
   chunkSetSubChunkResidency(col, sy, SUBCHUNK_LOADING);
 
   const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
@@ -563,40 +739,63 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
   regionstore::ScanInfo scanInfo={};
   if (fs_ready) {
     uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
-    if(status<0){
-      chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
-      platformLog("[chunk] load failed %ld,%d,%ld region %ld,%ld reason=storage-read\n",(long)gx,sy,(long)gz,(long)rx,(long)rz);
-      return false;
+#ifdef MINESPCLONE_STREAM_STATS_ON
+    worldLoadProbe(); // right after the storage read returned (file closed, logging not yet done)
+#endif
+    bool regenerate=false;
+    if(status==regionstore::SCAN_DECODE_ERROR){
+      // Checksum-valid but undecodable. Re-read once to rule out a transient read; if it still fails
+      // the record is persistently bad: regenerate clean. The regenerated slab is NOT marked dirty,
+      // so the stored record stays on flash until the player edits the chunk and a save replaces it.
+      STREAM_STAT(load_fail_decode);
+      status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
+      if(status==regionstore::SCAN_DECODE_ERROR){
+        regenerate=true; STREAM_STAT(regenerations);
+        platformLog("[chunk] decode failed %ld,%d,%ld region %ld,%ld; regenerating clean (stored record kept)\n",
+          (long)gx,sy,(long)gz,(long)rx,(long)rz);
+      } else STREAM_STAT(decode_reread_ok);
     }
-    if(status==1){
-      bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
-      if(occupied){
-        if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
-          chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
-          platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return false;
+    if(status<0 && !regenerate){
+      STREAM_STAT(load_fail_storage);
+      chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
+      chunkFailSet(cx,sy,cz);
+      platformLog("[chunk] load failed %ld,%d,%ld region %ld,%ld reason=storage-read\n",(long)gx,sy,(long)gz,(long)rx,(long)rz);
+      return LOAD_STORAGE_ERROR;
+    }
+    if(regenerate){
+      // fall through to the generator below
+    } else {
+      chunkFailClear(cx,sy,cz); // storage readable again (or never failed)
+      if(status==1){
+        bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
+        if(occupied){
+          if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
+            chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
+            platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
+          }
+          PoolSlot slot=poolTake();
+          if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return LOAD_POOL_FULL;}
+          SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
+          memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
+          col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+          chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
+          const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
+          worldPoolRecordPhysicsRequest(slot, request_source);
+          platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) source=%s recent_reload=%u in %lu us\n",
+            (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,
+            scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
+            request_source, recent_reload ? 1U : 0U, (unsigned long)(platformMicros()-loadStarted));
+          worldLogSlotEvent("loaded",gx,sy,gz,rx,rz,slot);
+        } else {
+          col.slot_idx[sy]=INVALID_SLOT;
+          col.nonempty_mask &= (uint8_t)~(1U<<sy);
+          chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
+          worldPoolDiagRecordLoad(gx, sy, gz);
+          platformLog("[chunk] empty %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B) source=%s\n",
+            (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,request_source);
         }
-        PoolSlot slot=poolTake();
-        if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return false;}
-        SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
-        memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
-        col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
-        chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
-        const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
-        worldPoolRecordPhysicsRequest(slot, request_source);
-        platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) source=%s recent_reload=%u in %lu us\n",
-          (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,
-          scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
-          request_source, recent_reload ? 1U : 0U, (unsigned long)(platformMicros()-loadStarted));
-        worldLogSlotEvent("loaded",gx,sy,gz,rx,rz,slot);
-      } else {
-        col.slot_idx[sy]=INVALID_SLOT;
-        col.nonempty_mask &= (uint8_t)~(1U<<sy);
-        chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
-        worldPoolDiagRecordLoad(gx, sy, gz);
-        platformLog("[chunk] empty %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B) source=%s\n",
-          (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,request_source);
+        return LOAD_OK;
       }
-      return true;
     }
   }
 
@@ -605,16 +804,17 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
      [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(&staged,x,y&7,z,b);return true;},
      [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);} )){
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
-    platformLog("[chunk] generation failed %ld,%d,%ld region %ld,%ld\n",(long)gx,sy,(long)gz,(long)rx,(long)rz);return false;
+    STREAM_STAT(load_fail_gen); chunkFailSet(cx,sy,cz);
+    platformLog("[chunk] generation failed %ld,%d,%ld region %ld,%ld\n",(long)gx,sy,(long)gz,(long)rx,(long)rz);return LOAD_GEN_FAILED;
   }
   subchunkRebuildPyramid(&staged);
   if(staged.l3){
     if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
       chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
-      platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return false;
+      platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
     }
     PoolSlot slot=poolTake();
-    if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return false;}
+    if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return LOAD_POOL_FULL;}
     subchunk_pool[slot]=staged;
     col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
@@ -632,7 +832,12 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
     platformLog("[chunk] generated-empty %ld,%d,%ld region %ld,%ld source=%s in %lu us\n",
       (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,(unsigned long)(platformMicros()-loadStarted));
   }
-  return true;
+  return LOAD_OK;
+}
+
+// Boolean view for callers that only need success/failure (spawn preload).
+static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_source = "stream") {
+  return loadSubChunkResult(cx, sy, cz, request_source) == LOAD_OK;
 }
 
 // Resolve a compact safety bubble before gameplay is allowed to start.
@@ -759,11 +964,14 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
                               protect_min_y, protect_max_y,
                               protect_min_z, protect_max_z);
   const uint32_t now_ms = millis();
+  chunkVictimExpire(worldNowMs());
 
   for (int cz = 0; cz < active_cols_xz; cz++) {
     for (int cx = 0; cx < active_cols_xz; cx++) {
       const ChunkColumn &col = getRingColumn(cx, cz);
       if (col.nonempty_mask == 0) continue;
+      // A column whose flush just failed would fail again (eviction saves the whole column).
+      if (chunkVictimBlocked(cx, cz)) { STREAM_STAT(victim_skips); continue; }
       for (int sy = 0; sy < active_sub_y; sy++) {
         if ((col.nonempty_mask >> sy) & 1U) {
           // Never evict the active collision/movement envelope or a chunk
@@ -795,12 +1003,57 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
         (long)gx,best_sy,(long)gz,reason,request_source,best_dist,
         poolFreeCount(),active_pool_slots,(unsigned long)platformFreeHeap());
     } else {
+      chunkVictimBlock(best_cx, best_cz); STREAM_STAT(evict_blocked);
       platformLog("[pool] eviction blocked chunk %ld,%d,%ld reason=%s request=%s dist2=%d\n",
         (long)gx,best_sy,(long)gz,reason,request_source,best_dist);
     }
     return released;
   }
   return false;
+}
+
+static void worldHeapLowWarn(const char *request_source) {
+  static uint32_t last_ms = 0;
+  static bool warned = false;
+  const uint32_t now = worldNowMs();
+  if (warned && (uint32_t)(now - last_ms) < 5000UL) return;
+  warned = true; last_ms = now;
+#ifdef MINESPCLONE_TEST_HOOKS
+  ++g_test_heap_low_warnings;
+#endif
+  platformLog("[pool] heap-low free=%lu floor=%lu request=%s: streaming paused; eviction cannot return pool heap\n",
+    (unsigned long)worldFreeHeap(), (unsigned long)EMERGENCY_FREE_HEAP_BYTES, request_source);
+}
+
+// Retry exactly one failed chunk (round-robin over the window). Success resets the interval and makes the
+// next failed chunk due immediately, so a repaired region recovers at one chunk per streamer step; a
+// failed retry doubles the interval up to 30 s.
+static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_source) {
+  (void)pcx; (void)psy; (void)pcz;
+  const unsigned total = (unsigned)active_cols_xz * (unsigned)active_cols_xz * (unsigned)active_sub_y;
+  int fcx = -1, fsy = -1, fcz = -1;
+  unsigned idx = world_retry_cursor % total;
+  for (unsigned n = 0; n < total; ++n, idx = (idx + 1 == total) ? 0 : idx + 1) {
+    const int sy = (int)(idx % (unsigned)active_sub_y);
+    const unsigned col = idx / (unsigned)active_sub_y;
+    const int cx = (int)(col % (unsigned)active_cols_xz), cz = (int)(col / (unsigned)active_cols_xz);
+    if (chunkFailed(cx, sy, cz)) { fcx = cx; fsy = sy; fcz = cz; break; }
+  }
+  if (fcx < 0) { world_fail_count = 0; return; } // counter drifted: nothing is actually failed
+  world_retry_cursor = (uint16_t)((idx + 1 == total) ? 0 : idx + 1);
+  STREAM_STAT(retry_attempts);
+  const LoadResult r = loadSubChunkResult(fcx, fsy, fcz, request_source); // re-marks itself on failure
+  const uint32_t now = worldNowMs();
+  if (r == LOAD_OK || r == LOAD_POOL_FULL || r == LOAD_BUSY) {
+    if (r != LOAD_BUSY) chunkFailClear(fcx, fsy, fcz);   // readable again (POOL_FULL is a pool matter, not a failure)
+    STREAM_STAT(retry_success);
+    world_retry_interval_ms = FAIL_RETRY_MIN_MS;
+    world_retry_next_ms = now;                    // next failed chunk is due right away
+  } else {
+    if (world_retry_interval_ms < FAIL_RETRY_MAX_MS) { world_retry_interval_ms *= 2; STREAM_STAT(backoff_doublings); }
+    if (world_retry_interval_ms > FAIL_RETRY_MAX_MS) world_retry_interval_ms = FAIL_RETRY_MAX_MS;
+    world_retry_next_ms = now + world_retry_interval_ms;
+  }
 }
 
 // Greedy 3D player-centered streamer with protected emergency eviction:
@@ -816,14 +1069,29 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
   int psy = ((int)floorf(player.y + 1.0f)) >> 3;
   int pcz = ((int)floorf(player.z)) >> 3;
 
-  // Emergency DRAM pressure check: if free heap drops below safety floor, evict farthest occupied sub-chunk
-  if (platformFreeHeap() < EMERGENCY_FREE_HEAP_BYTES) {
-    evictFarthestSubChunk(pcx, psy, pcz, -1, "heap-low", request_source);
+  // Low heap: the voxel pool is ONE allocation, so evicting slots cannot hand heap back. Keep
+  // residency intact, pause new loads, and warn at a low rate instead of eroding the world.
+  if (worldFreeHeap() < EMERGENCY_FREE_HEAP_BYTES) {
+    STREAM_STAT(heap_low_pauses);
+    worldHeapLowWarn(request_source);
     return;
   }
 
+  // The retry lane may use at most half of a normal 4-step tick (2), so recovery of many chunks
+  // after a repair can never take the whole budget from healthy loads. Tiny budgets get 1.
+  int retry_budget = max_loads_per_tick > 2 ? 2 : 1;
+
   for (int step = 0; step < max_loads_per_tick; step++) {
-    if (platformFreeHeap() < EMERGENCY_FREE_HEAP_BYTES) break;
+    if (worldFreeHeap() < EMERGENCY_FREE_HEAP_BYTES) break;
+
+    // Slow retry lane: at most ONE failed chunk per retry interval, so failures cost the scheduler
+    // a bounded, tiny share of the per-tick budget no matter how many chunks are failing.
+    if (world_fail_count && retry_budget > 0 && (int32_t)(worldNowMs() - world_retry_next_ms) >= 0) {
+      --retry_budget;
+      STREAM_STAT(steps_total); STREAM_STAT(steps_retry);
+      streamRetryOneFailed(pcx, psy, pcz, request_source);
+      continue;
+    }
 
     int best_d2 = 0x7FFFFFFF;
     int best_cx = -1, best_sy = -1, best_cz = -1;
@@ -833,6 +1101,8 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
         const ChunkColumn &col = getRingColumn(cx, cz);
         for (int sy = 0; sy < active_sub_y; sy++) {
           if (chunkSubChunkResidency(col, sy) == SUBCHUNK_UNLOADED) {
+            // Failed chunks wait in the slow retry lane; they never compete for the fast path.
+            if (world_fail_count && chunkFailed(cx, sy, cz)) continue;
             int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
             if (d2 < best_d2) {
               best_d2 = d2;
@@ -853,17 +1123,23 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
       if (!evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source)) {
         break; // Pool is full and no loaded sub-chunk is farther than this candidate
       }
+      STREAM_STAT(evict_pool_reserve);
     }
 
     if ((step & 15)==0) platformYield();
-    if (!loadSingleSubChunk(best_cx, best_sy, best_cz, request_source)) {
-      // Emergency fallback if pool ran out mid-generation
+    STREAM_STAT(steps_total); STREAM_STAT(steps_healthy);
+    const LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, request_source);
+    if (result == LOAD_POOL_FULL) {
+      // Only a genuine pool shortage may evict (strictly farther than this candidate).
       if (evictFarthestSubChunk(pcx, psy, pcz, best_d2, "load-fallback", request_source)) {
-        loadSingleSubChunk(best_cx, best_sy, best_cz, request_source);
+        STREAM_STAT(evict_load_fallback);
+        loadSubChunkResult(best_cx, best_sy, best_cz, request_source);
       } else {
         break;
       }
     }
+    // BUSY / STORAGE / DECODE / GEN failures never evict: the failure table backs the chunk off and
+    // the next iteration moves on to the next-nearest unloaded subchunk.
   }
 }
 
@@ -887,6 +1163,7 @@ static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
 }
 
 static bool resetPoolAndGrid() {
+  chunkFailResetAll();
   memset(world_region_log_seen,0,sizeof(world_region_log_seen));world_region_log_next=0;
   cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
@@ -1091,6 +1368,7 @@ static bool shiftWorldRing(int dcx, int dcz) {
     int new_cx = (dcx > 0) ? (active_cols_xz - 1) : 0;
     for (int cz = 0; cz < active_cols_xz; cz++) {
       getRingColumn(new_cx, cz).residency = 0;
+      chunkFailDropColumn(new_cx, cz);
     }
   }
   if (dcz != 0) {
@@ -1104,6 +1382,7 @@ static bool shiftWorldRing(int dcx, int dcz) {
     int new_cz = (dcz > 0) ? (active_cols_xz - 1) : 0;
     for (int cx = 0; cx < active_cols_xz; cx++) {
       getRingColumn(cx, new_cz).residency = 0;
+      chunkFailDropColumn(cx, new_cz);
     }
   }
   return true;

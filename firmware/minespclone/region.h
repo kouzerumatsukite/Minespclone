@@ -139,23 +139,26 @@ static int dirtyLookup(const char*p,unsigned k,Record& out,bool* clean=nullptr,b
 static int snapshotLookup(const char* p,unsigned k,Record& r){if(!platformExists(p))return 0;PlatformFile f=platformOpen(p,"r");if(!f)return -1;uint8_t h[4];int result=-1;if(platformFileRead(f,h,4,p)==4&&read32(h)==0x3535524dU&&platformFileSize(f,p)>=HEAD&&platformFileSeek(f,k*4,PLATFORM_SEEK_CUR,p)&&platformFileRead(f,h,4,p)==4){uint32_t off=read32(h);if(!off)result=0;else if(off>=HEAD&&off<=platformFileSize(f,p)&&platformFileSeek(f,off-8-k*4,PLATFORM_SEEK_CUR,p)&&readRecord(f,r,p)&&r.h[2]==k)result=1;}platformFileClose(f,p);return result;}
 static int baseLookup(const char* p,unsigned k,Record& r){int s=snapshotLookup(p,k,r);if(s>=0&&platformExists(p))return s;char bak[64];variant(bak,p,"_bak.r55");return platformExists(bak)?snapshotLookup(bak,k,r):s;}
 enum ScanSource : uint8_t { SCAN_SOURCE_NONE=0, SCAN_SOURCE_OVERLAY=1, SCAN_SOURCE_SNAPSHOT=2, SCAN_SOURCE_BACKUP=3 };
+// scan()/scanDetailed() results. 1/0/-1 keep their old meaning; -2 is new and separates a
+// checksum-valid record that cannot be decoded from a storage/I-O failure.
+enum ScanStatus : int { SCAN_DECODE_ERROR=-2, SCAN_IO_ERROR=-1, SCAN_ABSENT=0, SCAN_FOUND=1 };
 struct ScanInfo { uint16_t storedBytes; uint8_t source; };
 static int scanDetailedImpl(const char* p,unsigned k,uint8_t* raw,ScanInfo* info){
  if(info){info->storedBytes=0;info->source=SCAN_SOURCE_NONE;}
  char d[64];variant(d,p,"_dirty.r55");Record r;int s=dirtyLookup(d,k,r);
- if(s==1){if(raw&&!decode(r,raw))return -1;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_OVERLAY;}return 1;}
+ if(s==1){if(raw&&!decode(r,raw))return SCAN_DECODE_ERROR;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_OVERLAY;}return 1;}
  // Cache only confirmed absence of both snapshot and backup, not read failures.
  CacheEntry* e=findCache(d);if(e&&e->baseState==1)return 0;
  char bak[64];variant(bak,p,"_bak.r55");
  if(e&&!platformExists(p)&&!platformExists(bak)){e->baseState=1;return 0;}
  s=snapshotLookup(p,k,r);
  if(s>=0&&platformExists(p)){
-  if(s==1){if(raw&&!decode(r,raw))return -1;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_SNAPSHOT;}}
+  if(s==1){if(raw&&!decode(r,raw))return SCAN_DECODE_ERROR;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_SNAPSHOT;}}
   return s;
  }
  if(platformExists(bak)){
   s=snapshotLookup(bak,k,r);
-  if(s==1){if(raw&&!decode(r,raw))return -1;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_BACKUP;}}
+  if(s==1){if(raw&&!decode(r,raw))return SCAN_DECODE_ERROR;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_BACKUP;}}
   return s;
  }
  return s;
