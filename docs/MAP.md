@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-08 02:14:28 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `75af50802c7e` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-08 02:25:01 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `4691ee43a86a` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -78,7 +78,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `web/ray_inspector.js` | 6214 | 27 | createRayInspector: ray plot panel. |
 | `web/preview.js` | 2761 | 12 | Preview helper. |
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
-| `web/doc.html` | 9455 | 164 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
+| `web/doc.html` | 13513 | 207 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
 | `web/index.html` | 365 | 12 | Web entry page. |
 | `tests/cpp/streaming_failure_test.cpp` | 30234 | 551 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 4123 | 38 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
@@ -189,6 +189,6 @@ createLab:2, mem:4, keys:6, chunkStats:21
 
 createRayInspector:2, dot:4, axis:6, pos:7, line:11, point:12, screenDraw:13, clip:15, cube:16, rebuild:17, draw:18, pixel:23
 
-### `web/doc.html` (164 lines)
+### `web/doc.html` (207 lines)
 
-normalizeDocPath:51, resolveRel:59, slugify:70, esc:75, inlineMd:76, fallbackRender:80, flushP:82, closeL:83, postProcess:104, load:127, start:153
+normalizeDocPath:93, resolveRel:101, slugify:112, esc:117, inlineMd:118, fallbackRender:122, flushP:124, closeL:125, postProcess:146, load:169, start:196

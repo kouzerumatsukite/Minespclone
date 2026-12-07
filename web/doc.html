@@ -4,43 +4,85 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Minespclone docs</title>
-<!-- GitHub-style Markdown viewer for GitHub Pages.
+<!-- Markdown viewer for GitHub Pages, styled like simulator.html and map.html.
      Usage: doc.html?f=docs/ROADMAP.md   (short names work: ?f=ROADMAP, ?f=README)
             doc.html?f=docs/DEVELOPMENT.md&refresh=60   (reload every 60 s)
-     Renders with marked + GitHub's Markdown CSS from jsDelivr. If those cannot load (offline),
+     Renders with marked (jsDelivr) and sanitizes with DOMPurify. If those cannot load (offline),
      it falls back to a small built-in renderer (headings, tables, lists, code, links). -->
-<link id="ghcss" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5.5.1/github-markdown-dark.css">
 <style>
-  :root{color-scheme:dark}
-  body{margin:0;background:#0d1117;color:#e6edf3;font:15px system-ui,sans-serif}
-  #bar{position:sticky;top:0;z-index:2;display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:#161b22;border-bottom:1px solid #30363d;font-size:13px}
-  #bar a{color:#58a6ff;text-decoration:none}#bar a:hover{text-decoration:underline}
-  #bar button{font:inherit;padding:3px 10px;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:6px;cursor:pointer}
-  #when{color:#8b949e}
-  #wrap{max-width:980px;margin:0 auto;padding:24px 16px 64px}
-  #err{color:#ffa198;margin-bottom:12px}
-  /* fallback styling when the GitHub CSS did not load */
-  .plain table{border-collapse:collapse;display:block;overflow-x:auto}.plain th,.plain td{border:1px solid #30363d;padding:4px 8px;text-align:left}
-  .plain code{background:#161b22;padding:1px 4px;border-radius:4px}.plain pre{background:#161b22;padding:10px;overflow:auto}
-  .plain a{color:#58a6ff}
-  .markdown-body{background:transparent}
-  .markdown-body table{display:block;overflow-x:auto}
+  :root {
+    --bg: #0f161e; --surface: #16202a; --surface-2: #1d2a37; --border: #2b3c4e; --border-hi: #3f5770;
+    --text: #e6edf3; --muted: #8fa3b8; --accent: #68b8b2; --accent-hover: #7ecbc5;
+    --accent-bg: rgba(104, 184, 178, 0.14); --warn: #e0a856; --danger: #ff786b; --radius: 8px;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 20px 24px 48px; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  .app { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+  header.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+  .title-group { flex: 1 1 320px; min-width: 0; }
+  .title-group h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+  .badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); border: 1px solid rgba(104, 184, 178, 0.35); }
+  .title-group p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .nav-link, #reload { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); color: #9dd9ff; text-decoration: none; font: inherit; font-weight: 500; font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .nav-link:hover, #reload:hover { background: var(--surface-2); border-color: var(--border-hi); }
+  .nav-link.active { background: var(--accent-bg); border-color: rgba(104, 184, 178, 0.45); color: var(--accent); }
+  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
+  #err { color: var(--danger); margin: 0 0 12px; }
+  #err:empty { display: none; }
+  /* document typography */
+  #out { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+  #out > :first-child { margin-top: 0; }
+  #out h1, #out h2, #out h3, #out h4 { line-height: 1.25; margin: 1.6em 0 .6em; font-weight: 650; letter-spacing: -0.01em; }
+  #out h1 { font-size: 1.7em; padding-bottom: .3em; border-bottom: 1px solid var(--border); margin-top: 0; }
+  #out h2 { font-size: 1.35em; padding-bottom: .25em; border-bottom: 1px solid var(--border); }
+  #out h3 { font-size: 1.12em; color: var(--accent); }
+  #out h4 { font-size: 1em; color: var(--muted); }
+  #out p, #out ul, #out ol, #out pre, #out table, #out blockquote { margin: 0 0 14px; }
+  #out ul, #out ol { padding-left: 1.6em; }
+  #out li + li { margin-top: .25em; }
+  #out a { color: #9dd9ff; text-decoration: none; }
+  #out a:hover { text-decoration: underline; color: var(--accent-hover); }
+  #out strong { color: #fff; }
+  #out hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
+  #out code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+  #out pre { background: #0b1219; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; overflow: auto; }
+  #out pre code { background: none; border: 0; padding: 0; font-size: 12.5px; }
+  #out blockquote { margin-left: 0; padding: 2px 14px; border-left: 3px solid var(--accent); color: var(--muted); background: var(--accent-bg); border-radius: 0 var(--radius) var(--radius) 0; }
+  #out img { max-width: 100%; border-radius: 6px; }
+  #out table { border-collapse: collapse; display: block; overflow-x: auto; width: max-content; max-width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+  #out th, #out td { padding: 7px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  #out th { color: var(--muted); font-weight: 600; background: #121a23; border-bottom-color: var(--border-hi); white-space: nowrap; }
+  #out tbody tr:hover td { background: rgba(104, 184, 178, 0.05); }
+  #out input[type=checkbox] { margin-right: 6px; accent-color: var(--accent); }
+  #out details { margin: 0 0 14px; } #out summary { cursor: pointer; color: var(--accent); }
+  @media (max-width: 640px) { body { padding: 14px 12px 36px; } .panel { padding: 14px; } #out { font-size: 14.5px; } }
 </style>
 </head>
 <body>
-<div id="bar">
-  <strong>Minespclone</strong>
-  <a href="doc.html?f=README">README</a>
-  <a href="doc.html?f=docs/DEVELOPMENT.md">Status</a>
-  <a href="doc.html?f=docs/ROADMAP.md">Roadmap</a>
-  <a href="doc.html?f=docs/MAP.md">Code map</a>
-  <a href="doc.html?f=docs/CHANGELOG.md">Changelog</a>
-  <a href="doc.html?f=AGENTS.md">Agents</a>
-  <a href="simulator.html">Simulator</a>
-  <button id="reload" type="button">Reload</button>
-  <span id="when"></span>
+<div class="app">
+  <header class="topbar">
+    <div class="title-group">
+      <h1>Minespclone<span class="badge">Docs</span></h1>
+      <p id="sub">Loading…</p>
+    </div>
+    <nav id="nav">
+      <a class="nav-link" data-doc="README.md" href="doc.html?f=README">README</a>
+      <a class="nav-link" data-doc="docs/DEVELOPMENT.md" href="doc.html?f=docs/DEVELOPMENT.md">Status</a>
+      <a class="nav-link" data-doc="docs/ROADMAP.md" href="doc.html?f=docs/ROADMAP.md">Roadmap</a>
+      <a class="nav-link" data-doc="docs/MAP.md" href="doc.html?f=docs/MAP.md">Code map</a>
+      <a class="nav-link" data-doc="docs/CHANGELOG.md" href="doc.html?f=docs/CHANGELOG.md">Changelog</a>
+      <a class="nav-link" data-doc="AGENTS.md" href="doc.html?f=AGENTS.md">Agents</a>
+      <a class="nav-link" href="simulator.html">Simulator →</a>
+      <button id="reload" type="button">Reload</button>
+    </nav>
+  </header>
+  <section class="panel">
+    <div id="err" role="status"></div>
+    <article id="out">Loading…</article>
+  </section>
 </div>
-<div id="wrap"><div id="err" role="status"></div><article id="out" class="markdown-body">Loading…</article></div>
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" onerror="window.__noMarked=1"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" onerror="window.__noPurify=1"></script>
 <script>
@@ -79,7 +121,7 @@ function inlineMd(s){
 }
 function fallbackRender(md){
   const lines = md.replace(/\r/g,'').split('\n'), out = []; let i = 0, list = null, para = [];
-  const flushP = ()=>{ if(para.length){ out.push('<p>'+inlineMd(para.join(' '))+'</p>'); para = []; } };
+  const flushP = ()=>{ if(para.length){ out.push('<p>'+para.map((x,k)=>inlineMd(x.replace(/\s+$/,''))+(/ {2,}$/.test(x) && k<para.length-1 ? '<br>' : ' ')).join('').trim()+'</p>'); para = []; } };
   const closeL = ()=>{ if(list){ out.push('</'+list+'>'); list = null; } };
   const cells = r => r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
   while(i < lines.length){
@@ -94,7 +136,7 @@ function fallbackRender(md){
       out.push('<table><thead><tr>'+head.map(c=>'<th>'+inlineMd(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+inlineMd(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'); continue;
     }
     if((m = /^\s*(-|\*|\d+\.)\s+(.*)$/.exec(l))){ flushP(); const k = /\d/.test(m[1]) ? 'ol' : 'ul'; if(list !== k){ closeL(); out.push('<'+k+'>'); list = k; } out.push('<li>'+inlineMd(m[2])+'</li>'); i++; continue; }
-    closeL(); para.push(l.trim()); i++;
+    closeL(); para.push(l.replace(/^\s+/,'')); i++;
   }
   flushP(); closeL(); return out.join('\n');
 }
@@ -128,23 +170,24 @@ async function load(){
   const q = new URLSearchParams(location.search), err = document.getElementById('err'), out = document.getElementById('out');
   err.textContent = '';
   const docPath = normalizeDocPath(q.get('f'));
-  if(!docPath){ err.textContent = 'Only .md files inside the repository can be shown.'; return; }
+  if(!docPath){ err.textContent = 'Only .md files inside the repository can be shown.'; document.getElementById('sub').textContent = 'Not a document'; return; }
   try{
     const r = await fetch('../'+docPath+'?t='+Date.now(), {cache:'no-store'});
     if(!r.ok) throw new Error('HTTP '+r.status+' for '+docPath);
     const md = await r.text();
-    let html, plain = false;
+    let html;
     if(window.marked && window.marked.parse){
       html = window.marked.parse(md, {gfm:true, breaks:false});
       if(window.DOMPurify) html = window.DOMPurify.sanitize(html);
-      else html = fallbackRender(md), plain = true;      // never insert unsanitized HTML
-    } else { html = fallbackRender(md); plain = true; }
-    out.className = plain ? 'plain' : 'markdown-body';
+      else html = fallbackRender(md);                    // never insert unsanitized HTML
+    } else html = fallbackRender(md);
     out.innerHTML = html;
     postProcess(out, docPath);
-    const h1 = out.querySelector('h1'); document.title = (h1 ? h1.textContent : docPath)+' · Minespclone';
+    const h1 = out.querySelector('h1'); const name = h1 ? h1.textContent : docPath;
+    document.title = name+' · Minespclone';
     const m = /\*\*Last updated:\*\*\s*([^\n]+)/.exec(md);
-    document.getElementById('when').textContent = m ? 'Updated: '+m[1].trim() : '';
+    document.getElementById('sub').textContent = docPath + (m ? ' · Updated ' + m[1].trim() : '');
+    document.querySelectorAll('#nav a[data-doc]').forEach(a=>a.classList.toggle('active', a.dataset.doc === docPath));
     if(location.hash){ const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if(t) t.scrollIntoView(); }
   }catch(e){
     err.textContent = 'Could not load '+docPath+' ('+e.message+'). Serve the repository root over HTTP (python3 -m http.server) instead of opening the file directly.';
