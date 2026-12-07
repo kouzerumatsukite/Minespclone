@@ -783,6 +783,32 @@ static char menuTftDescriptionChar(const char* text, size_t offset, bool inProgm
   return inProgmem ? menuDatabaseReadChar(text, offset) : text[offset];
 }
 
+// Measure the next visible word without consuming it. ANSI CSI sequences are
+// zero-width and are skipped, so formatting never affects wrap decisions.
+static int menuTftNextWordWidth(const char* text, size_t offset, bool inProgmem) {
+  int width = 0;
+  for (;;) {
+    const char ch = menuTftDescriptionChar(text, offset, inProgmem);
+    if (!ch || ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') break;
+    if ((uint8_t)ch == 0x1B && menuTftDescriptionChar(text, offset + 1, inProgmem) == '[') {
+      offset += 2;
+      // Consume a complete CSI sequence through its final byte (normally 'm').
+      for (;;) {
+        const char c = menuTftDescriptionChar(text, offset++, inProgmem);
+        if (!c || (c >= '@' && c <= '~')) break;
+      }
+      continue;
+    }
+    if ((uint8_t)ch >= 32 && (uint8_t)ch <= 126) {
+      char glyph[2] = { ch, 0 };
+      const int advance = font_width(glyph);
+      if (advance > 0) width += advance;
+    }
+    ++offset;
+  }
+  return width;
+}
+
 static bool menuRenderDescription(const DeviceMenuItem& item, int& finalY) {
   const char* text = item.tftDescription;
   if (!text || menuTftDescriptionChar(text, 0, item.tftDescriptionInProgmem) == '\0') {
@@ -794,7 +820,7 @@ static bool menuRenderDescription(const DeviceMenuItem& item, int& finalY) {
   int x = 4;
   int y = 61;
   bool drewVisible = false;
-  uint16_t color = TFT_CYAN;
+  uint16_t color = TFT_LIGHTGREY;
   bool bold = false;
   size_t offset = 0;
   menuFontBeginTft(panelBg, 4, SCREEN_W - 4);
@@ -837,6 +863,22 @@ static bool menuRenderDescription(const DeviceMenuItem& item, int& finalY) {
     char glyph[2] = { ch, 0 };
     const int advance = font_width(glyph);
     if (advance <= 0) continue;
+
+    // Prefer wrapping at word boundaries. Spaces that trigger a wrap are
+    // discarded, avoiding a leading blank on the next line. A single word
+    // wider than the whole panel falls back to character-level wrapping.
+    if (ch == ' ' || ch == '\t') {
+      const int wordWidth = menuTftNextWordWidth(text, offset, item.tftDescriptionInProgmem);
+      const int lineWidth = (SCREEN_W - 4) - 4;
+      if (x > 4 && wordWidth <= lineWidth && x + advance + wordWidth > SCREEN_W - 4) {
+        x = 4;
+        y += 8;
+        while (menuTftDescriptionChar(text, offset, item.tftDescriptionInProgmem) == ' ' ||
+               menuTftDescriptionChar(text, offset, item.tftDescriptionInProgmem) == '\t') ++offset;
+        if (y >= SCREEN_H - 16) break;
+        continue;
+      }
+    }
     if (x + advance > SCREEN_W - 4) { x = 4; y += 8; }
     if (y >= SCREEN_H - 16) break;
     menuFontCharTftRaw(ch, x, y, color);

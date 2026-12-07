@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63n — TFT description word wrapping
+Fixes description wrapping to keep words intact where possible, while preserving ANSI formatting, explicit newlines, and long-word fallback. OLED and console/HUD layout remain unchanged.
+Details: [V63n_TFT_WORD_WRAPPING.md](version_history/V63n_TFT_WORD_WRAPPING.md)
+
 # V63m — TFT variable-length menu descriptions
 Moves TFT menu descriptions to flash-resident, ID-keyed strings with ANSI parsing, explicit newlines, wrapping, and an optional description panel. Leaves the OLED four-slot path unchanged.
 Details: [V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md](version_history/V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md)

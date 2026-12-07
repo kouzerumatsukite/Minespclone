@@ -4,41 +4,41 @@
 #include "menu_database.h"
 
 #define MENU_TFT_DESC(symbol, text) static const char symbol[] PROGMEM = text
-MENU_TFT_DESC(menu_desc_main_play, "\033[36mOpen a saved world\033[0m or set up a world.\nChoose slot and mode before entering.");
-MENU_TFT_DESC(menu_desc_main_engine, "Tune the sub-chunk and region cache.\nControls memory use and streaming capacity.");
-MENU_TFT_DESC(menu_desc_main_render, "Adjust camera and ray traversal settings.\nBalance image detail against render speed.");
-MENU_TFT_DESC(menu_desc_main_wifi, "Configure Wi-Fi mode and reconnect.\nNetwork status remains pinned below.");
-MENU_TFT_DESC(menu_desc_main_logs, "Configure log recording, browse saved sessions, or view the live console.\nManage stored log files.");
-MENU_TFT_DESC(menu_desc_play_slot, "Choose one of three separate slots.\nTerrain and player are stored per slot.");
-MENU_TFT_DESC(menu_desc_play_mode, "LCD Only, LCD+Srv, or Server rendering.\nControls gameplay rendering and sync.");
-MENU_TFT_DESC(menu_desc_play_continue, "Load saved terrain and player position.\nNeeds valid metadata and enough pool memory.");
-MENU_TFT_DESC(menu_desc_play_new, "Choose terrain type before generation.\nThe selected slot is replaced on start.");
-MENU_TFT_DESC(menu_desc_new_preset, "Choose the terrain generation preset.\nChanges terrain shape and features.");
-MENU_TFT_DESC(menu_desc_new_seed, "Deterministic seed.\nSame seed and version reproduce the same generated terrain.");
-MENU_TFT_DESC(menu_desc_new_size, "Set the loaded world window width and depth.\nLarger windows use more pool memory.");
-MENU_TFT_DESC(menu_desc_new_ground, "Set the base terrain height in blocks.\nAffects land height and sky room.");
-MENU_TFT_DESC(menu_desc_new_water, "Set water surface height in blocks.\nKeep below the base ground height.");
-MENU_TFT_DESC(menu_desc_new_start, "Generate and save the new world.\nThe selected save slot will be replaced.");
-MENU_TFT_DESC(menu_desc_engine_pool, "Maximum resident 8x8x8 sub-chunk slots.\nAuto uses free heap; manual cap wins.");
-MENU_TFT_DESC(menu_desc_engine_cache, "Set cached region entries.\nMore entries reduce disk reads but use RAM.");
-MENU_TFT_DESC(menu_desc_render_fov, "Wider view shows more surroundings.\nChanges camera projection.");
-MENU_TFT_DESC(menu_desc_render_steps, "Higher values trace rays farther.\nMore work per pixel; lower is faster.");
-MENU_TFT_DESC(menu_desc_render_fog, "Blend distant land into the sky color.\nA visual depth cue; geometry stays the same.");
-MENU_TFT_DESC(menu_desc_render_crosshair, "Show the aim marker at screen center.\nUseful for targeting and mining blocks.");
-MENU_TFT_DESC(menu_desc_render_interlace, "Alternate LCD lines between passes.\nLess work per pass; may show artifacts.");
-MENU_TFT_DESC(menu_desc_render_renderer, "Choose the voxel traversal strategy.\nRenderer mode controls pitch, caching, and lane memory.");
-MENU_TFT_DESC(menu_desc_render_packet, "Rays processed as a single packet.\nWide packets need more lane memory.");
-MENU_TFT_DESC(menu_desc_wifi_mode, "Choose AP/station operating mode.\nAP provides local control access.");
-MENU_TFT_DESC(menu_desc_wifi_scan, "Find nearby wireless networks and select one.\nEnter its password with the TFT keyboard.");
-MENU_TFT_DESC(menu_desc_wifi_reconnect, "Retry the saved station connection now.\nSTA/AP status stays visible below.");
-MENU_TFT_DESC(menu_desc_logs_show, "Open the live rolling console history.\nArrow keys scroll; Select returns here.");
-MENU_TFT_DESC(menu_desc_logs_record, "Append logs to flash as a separate session.\nSetting is remembered across reboots.");
-MENU_TFT_DESC(menu_desc_logs_browse, "Browse saved session log files on LittleFS.\nNewest sessions appear first.");
-MENU_TFT_DESC(menu_desc_logs_wipe, "Delete all saved session log files.\nA confirmation is required before wiping.");
-MENU_TFT_DESC(menu_desc_log_empty, "No recorded sessions were found in /logs.");
-MENU_TFT_DESC(menu_desc_log_entry, "Open this saved log in the full-screen scrollable viewer.\nSelect returns to the files list.");
-MENU_TFT_DESC(menu_desc_wipe_cancel, "Keep all recorded session logs.");
-MENU_TFT_DESC(menu_desc_wipe_confirm, "Permanently delete all saved session logs.\nThe recording setting will remain unchanged.");
+MENU_TFT_DESC(menu_desc_main_play, "\033[36mOpen a saved world\033[0m or set up a world. Choose slot and mode before entering.");
+MENU_TFT_DESC(menu_desc_main_engine, "\033[0mTune the sub-chunk and region cache. Controls memory use and streaming capacity.");
+MENU_TFT_DESC(menu_desc_main_render, "\033[36mAdjust render and ray\033[0m traversal settings. Balance image detail against render speed.");
+MENU_TFT_DESC(menu_desc_main_wifi, "\033[36mConfigure Wi-Fi\033[0m mode and reconnect. Network status remains pinned below.");
+MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console.Manage stored log files.");
+MENU_TFT_DESC(menu_desc_play_slot, "\033[36mWorld session\033[0m is saved in each slot. Slot is saved in flash.");
+MENU_TFT_DESC(menu_desc_play_mode, "\033[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync.");
+MENU_TFT_DESC(menu_desc_play_continue, "\033[36mLoad saved world session \033[0m from choosen slot.");
+MENU_TFT_DESC(menu_desc_play_new, "\033[36mCreate new world.\033[0m The selected slot will be replaced on start.");
+MENU_TFT_DESC(menu_desc_new_preset, "\033[36mChoose the preset\033[0m of terrain generation. Changes terrain shape and features.");
+MENU_TFT_DESC(menu_desc_new_seed, "\033[36mDeterministic seed.\033[0m Same seed and version reproduce the same generated terrain.");
+MENU_TFT_DESC(menu_desc_new_size, "\033[36mSet the loaded world\033[0m window width and depth. Larger windows use more pool memory.");
+MENU_TFT_DESC(menu_desc_new_ground, "\033[36mSet the base terrain height\033[0m in blocks. Affects land height and sky room.");
+MENU_TFT_DESC(menu_desc_new_water, "\033[36mSet water surface height\033[0m in blocks. Keep below the base ground height.");
+MENU_TFT_DESC(menu_desc_new_start, "\033[36mGenerate and save the new world.\033[0m The selected save slot will be replaced.");
+MENU_TFT_DESC(menu_desc_engine_pool, "\033[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins.");
+MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
+MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
+MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
+MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
+MENU_TFT_DESC(menu_desc_render_crosshair, "\033[0mShow the aim marker at screen center. Useful for targeting and mining blocks.");
+MENU_TFT_DESC(menu_desc_render_interlace, "\033[0mAlternate LCD lines between passes. Less work per pass; may show artifacts.");
+MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory.");
+MENU_TFT_DESC(menu_desc_render_packet, "\033[0mRays processed as a single packet. Wide packets need more lane memory.");
+MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mChoose WiFi operating mode.\033[0m STA connects to other WiFi, AP provides local control access.");
+MENU_TFT_DESC(menu_desc_wifi_scan, "\033[36mFind nearby\033[0m wireless networks and select one. Enter its password with the TFT keyboard.");
+MENU_TFT_DESC(menu_desc_wifi_reconnect, "\033[0mRetry the saved station\033[0m connection now. STA/AP status stays visible below.");
+MENU_TFT_DESC(menu_desc_logs_show, "\033[36mOpen the live rolling console history.\033[36m Arrow keys scroll; Select returns here.");
+MENU_TFT_DESC(menu_desc_logs_record, "\033[36mAppend logs to flash\033[0m as a separate session. Setting is remembered across reboots.");
+MENU_TFT_DESC(menu_desc_logs_browse, "\033[36mBrowse saved session log\033[0m files on LittleFS. Newest sessions appear first.");
+MENU_TFT_DESC(menu_desc_logs_wipe, "\033[36mDelete all saved session log\033[0m files. A confirmation is required before wiping.");
+MENU_TFT_DESC(menu_desc_log_empty, "\033[36mNo recorded sessions\033[0m were found in /logs.");
+MENU_TFT_DESC(menu_desc_log_entry, "\033[36mOpen this saved log in full-screen.\033[0m Arrow to scroll, select to return.");
+MENU_TFT_DESC(menu_desc_wipe_cancel, "\033[36mKeep all recorded\033[0m session logs.");
+MENU_TFT_DESC(menu_desc_wipe_confirm, "\033[36mPermanently delete all\033[0m saved session logs. The recording setting will remain unchanged.");
 #undef MENU_TFT_DESC
 
 static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {

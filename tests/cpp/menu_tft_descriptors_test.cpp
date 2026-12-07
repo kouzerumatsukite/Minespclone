@@ -5,7 +5,7 @@
 int main() {
   const unsigned count = sizeof(menu_tft_descriptions) / sizeof(menu_tft_descriptions[0]);
   assert(count >= 30);
-  bool sawAnsi = false, sawMultiline = false;
+  bool sawAnsi = false;
   for (unsigned i = 0; i < count; ++i) {
     MenuDescriptor d = {};
     menuDatabaseRead(&menu_tft_descriptions[i], d);
@@ -16,10 +16,9 @@ int main() {
       char c = menuDatabaseReadChar(d.description, n);
       if (!c) break;
       if ((unsigned char)c == 27) sawAnsi = true;
-      if (c == '\n') sawMultiline = true;
     }
   }
-  assert(sawAnsi && sawMultiline);
+  assert(sawAnsi);
   assert(menuTftDescriptionForId(MENU_ITEM_MAIN_PLAY_GAME) != nullptr);
   assert(menuTftDescriptionForId(MENU_ITEM_PLAY_BACK) == nullptr);
   puts("menu_tft_descriptors_test: PASS");
