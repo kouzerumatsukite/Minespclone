@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-08 02:39:44 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `cffdbe97c37d` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-08 02:45:45 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `f0071db6bb40` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -64,7 +64,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/menu_database.h` | 4001 | 149 | Menu page/item IDs, actions, descriptors. |
 | `firmware/minespclone/menu_tft_descriptions.h` | 8832 | 89 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/fonts.h` | 10113 | 303 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
-| `firmware/minespclone/device_files.h` | 20759 | 298 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
+| `firmware/minespclone/device_files.h` | 21203 | 310 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
 | `firmware/minespclone/server.h` | 51227 | 784 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
@@ -139,9 +139,9 @@ MenuConsole:8
 
 font_1b8p:3, font_1b16p:4, font_1b32p:5, font_2b8p:6, font_2b16p:7, font_2b32p:8, font_setClip:48, font_resetClip:55, font_load:61, isPointerInFlash:86, __attribute__:93, font_drawfunc:103, font_draw:108, font_text:219, font_drawargs:229, font_string:250, font_motionargs:256, font_string_motion:279, font_width:293
 
-### `firmware/minespclone/device_files.h` (298 lines)
+### `firmware/minespclone/device_files.h` (310 lines)
 
-filesPathOk:19, filesParam:34, filesNumParam:39, filesGate:52, filesJsonName:61, filesApiList:75, filesApiStat:132, filesApiRead:147, filesApiDownload:174, join:205, getJSON:207, listDir:209, getBytes:213, getFile:214, walk:215, show:216, hexOpen:230, hexDraw:231, fnv:239, recHash:240, rec:241, inspectR55:245, inspectMeta:252, props:256, crcT:263, zipStore:265, save:272, collect:273, b64:280, fileRoutes:289
+filesPathOk:25, filesParam:40, filesNumParam:45, filesGate:58, filesJsonName:73, filesApiList:87, filesApiStat:144, filesApiRead:159, filesApiDownload:186, join:217, getJSON:219, listDir:221, getBytes:225, getFile:226, walk:227, show:228, hexOpen:242, hexDraw:243, fnv:251, recHash:252, rec:253, inspectR55:257, inspectMeta:264, props:268, crcT:275, zipStore:277, save:284, collect:285, b64:292, fileRoutes:301
 
 ### `firmware/minespclone/server.h` (784 lines)
 

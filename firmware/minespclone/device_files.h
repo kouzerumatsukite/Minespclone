@@ -13,7 +13,13 @@
 
 static constexpr unsigned FILES_LIST_PAGE = 32;    // entries per list response (bounds heap use)
 static constexpr unsigned FILES_READ_MAX = 1024;   // bytes per read request
-static constexpr uint32_t FILES_MIN_HEAP = 9000;   // refuse requests below this free heap
+#if defined(ESP8266)
+// Measured 2026-12-08: the menu idles at about 9.3-10 KB free and a request dips lower, so 9000 refused
+// every call. The world pool keeps >= 8192 B free while playing; 5000 leaves room for one small response.
+static constexpr uint32_t FILES_MIN_HEAP = 5000;
+#else
+static constexpr uint32_t FILES_MIN_HEAP = 9000;
+#endif
 
 // Only plain names: letters, digits, '.', '_', '-', ' ' and '/' separators; no "..", no "//".
 static bool filesPathOk(const String& p) {
@@ -51,7 +57,13 @@ static unsigned long filesNumParam(AsyncWebServerRequest* r, const char* key, un
 // Common gate: auth, heap, and a validated path parameter. Returns false after replying.
 static bool filesGate(AsyncWebServerRequest* r, const char* key, String& path) {
   if (!adminAuth(r)) return false;
-  if (ESP.getFreeHeap() < FILES_MIN_HEAP) { r->send(503, "text/plain", "Low heap; retry"); return false; }
+  const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
+  if (freeHeap < FILES_MIN_HEAP) {
+    char msg[64];
+    snprintf(msg, sizeof msg, "Low heap (%lu B free, need %lu); retry", (unsigned long)freeHeap, (unsigned long)FILES_MIN_HEAP);
+    r->send(503, "text/plain", msg);
+    return false;
+  }
   if (!filesParam(r, key, path)) path = "/";
   if (path.length() > 1 && path.endsWith("/")) path.remove(path.length() - 1);
   if (!filesPathOk(path)) { r->send(400, "text/plain", "Invalid path"); return false; }

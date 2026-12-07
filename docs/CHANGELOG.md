@@ -1,7 +1,7 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
-# V63r — /files and /admin route-order fix
+# V63r — /files and /admin route-order fix, ESP8266 heap gate
 **Timestamp:** 2026-12-08 02:39 WITA (UTC+08:00; fix built in this session)
-Fixes `/files` showing "Unexpected token '<'" on hardware. ESPAsyncWebServer matches a handler for `/files` against `/files/...` too, and the first registered handler wins, so the page route answered every `/files/api/*` request with HTML. The page route is now registered last. `/admin` had the same ordering and shadowed `/admin/status`, which is why the admin page rejects HTML as an "Invalid status response". The host mock now dispatches with the library's prefix rule, so the test reproduces the bug (15 failures) and passes with the fix. Not yet re-flashed.
+Fixes `/files` showing "Unexpected token '<'" on hardware. ESPAsyncWebServer matches a handler for `/files` against `/files/...` too, and the first registered handler wins, so the page route answered every `/files/api/*` request with HTML. The page route is now registered last. `/admin` had the same ordering and shadowed `/admin/status`, which is why the admin page rejects HTML as an "Invalid status response". The host mock now dispatches with the library's prefix rule, so the test reproduces the bug (15 failures) and passes with the fix. Hardware check after the first flash showed the next blocker: `503 Low heap; retry`. The gate in `device_files.h` required 9000 B free, but the ESP8266 menu idles at about 9.3-10 KB and a request dips lower. The ESP8266 floor is now 5000 B and the 503 message reports the free heap. Not yet re-flashed.
 
 # Docs — status board, code map, roadmap (no firmware change)
 **Timestamp:** 2026-12-08 01:56 WITA (UTC+08:00)

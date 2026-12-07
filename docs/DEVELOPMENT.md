@@ -1,6 +1,6 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-08 02:39 WITA (UTC+08:00)
+- **Last updated:** 2026-12-08 02:45 WITA (UTC+08:00)
 - **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
@@ -21,7 +21,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | ✅ Re-run tests on the merged tree | V | streaming (0 failed), /files C++ (ESP8266 and ESP32 variants), /files page JS incl. map import, desktop smoke, WASM build: all pass |
 | ✅ Compile V63q (with V63o/p) for ESP8266 | V | compiled and flashed by owner 2026-12-08; ESP32 compile still pending |
 | 🟡 Flash and collect serial logs | V | boot and menus OK; creating a world fails on heap (section 4); streaming logs not yet seen |
-| ✅ V63r: `/files` and `/admin` route order fixed | V tools | host tests pass (reproduced the bug first); not re-flashed |
+| ✅ V63r: `/files` and `/admin` route order fixed; ESP8266 `/files` heap gate 9000 to 5000 B | V tools | host tests pass; first flash reached the API and got `503 Low heap`; not re-flashed |
 | ✅ Changelog timestamps patched from the history archive | docs | done 2026-12-08 |
 | ✅ `docs/MAP.md` and `tools/gen_code_map.py` | docs | done 2026-12-08 |
 | ✅ Regenerate `MAP.md` after the merge | docs | done 2026-12-08 01:56 WITA |
