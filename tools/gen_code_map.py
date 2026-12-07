@@ -34,6 +34,7 @@ P={
 'firmware/minespclone/menu_database.h':('cpp','Menu page/item IDs, actions, descriptors.'),
 'firmware/minespclone/menu_tft_descriptions.h':('none','Flash-resident TFT menu descriptions keyed by item ID.'),
 'firmware/minespclone/fonts.h':('cpp','Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/.'),
+'firmware/minespclone/device_files.h':('both','/files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h.'),
 'firmware/minespclone/server.h':('both','ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config.'),
 'desktop/native_platform.h':('cpp','Native (desktop) platform adapter: file ops, timing, pixels.'),
 'desktop/native_sdl.cpp':('cpp','SDL2 desktop frontend: window, input, presentation.'),
@@ -46,7 +47,11 @@ P={
 'web/lab.js':('js','createLab: wrapper around the WASM exports.'),
 'web/ray_inspector.js':('js','createRayInspector: ray plot panel.'),
 'web/preview.js':('none','Preview helper.'),
+'web/status.html':('none','Live status page: renders docs/DEVELOPMENT.md as a board.'),
 'web/index.html':('none','Web entry page.'),
+'tests/cpp/streaming_failure_test.cpp':('none','Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm.'),
+'tests/files/handlers_test.cpp':('none','Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree.'),
+'tests/files/page_test.js':('none','Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import.'),
 'tests/cpp/native_test.cpp':('none','Main native engine regression suite.'),
 'build-wasm.sh':('none','Build the WASM simulator.'),
 'run-webserver.bat':('none','Serve the web/ folder locally.'),
@@ -68,6 +73,9 @@ LOOKUP=[
 ('WASM exports and lab diagnostics','engine/simulator.cpp: lab* functions'),
 ('Browser scene import/export','web/scene.js: SceneCodec (fromLegacy, encode, decode, namedKeys)'),
 ('Map inspector','web/map.js, web/map.html'),
+('/files browser','device_files.h: filesApiList, filesApiRead, filesApiDownload, fileRoutes; tests in tests/files/'),
+('Streaming failures and retries','world.h: chunkFail* helpers, streamRetryOneFailed, loadSubChunkResult; tests/cpp/streaming_failure_test.cpp'),
+('Project status / roadmap','docs/DEVELOPMENT.md (live board, web/status.html), docs/ROADMAP.md'),
 ]
 def syms(path,mode):
     out=[];seen=set()
@@ -100,7 +108,7 @@ for p,(mode,desc) in P.items():
 # unlisted source files
 known=set(P)
 extra=[]
-for d in('firmware/minespclone','desktop','engine','web','tests/cpp','tests/javascript','tools','docs'):
+for d in('firmware/minespclone','desktop','engine','web','tests/cpp','tests/files','tests/javascript','tools','docs'):
     dd=os.path.join(ROOT,d)
     if not os.path.isdir(dd): continue
     for f in sorted(os.listdir(dd)):

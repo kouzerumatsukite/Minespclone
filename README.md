@@ -1,24 +1,34 @@
 # Minespclone
 
-A voxel-based terrain engine with browser simulation and ESP-based rendering.
+A voxel-based terrain engine with browser simulation, a native desktop build, and ESP8266/ESP32 firmware with a world that streams from LittleFS.
+
+## Project status
+
+Work moves quickly, so the status lives in one place: **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. It lists what is done, what is blocked, open issues, and what has been validated at each level (source, host tests, native/WASM build, firmware compile, runs on hardware, validated on hardware). When the repository is served from GitHub Pages or `python3 -m http.server`, the same file is shown as a board at `web/status.html`.
+
+At the time of writing the streaming and `/files` work (V63o, V63p, V63q) is merged and passes the host and native tests, but it has not yet been compiled or run on an ESP board.
 
 ## Table of Contents
 
+* [Project status](#project-status)
 * [Components](#components)
 * [How to Build & Run](#how-to-build--run)
   * [1. Browser Simulator (WebAssembly / LLVM)](#1-browser-simulator-webassembly--llvm)
   * [2. Default ST7735 Display Wiring (40 MHz Hardware SPI)](#2-default-st7735-display-wiring-40-mhz-hardware-spi)
   * [3. Microcontroller Firmware (ESP8266 & ESP32)](#3-microcontroller-firmware-esp8266--esp32)
   * [4. How to Launch & Connect](#4-how-to-launch--connect)
+  * [5. File Manager (/files) and Diagnostics](#5-file-manager-files-and-diagnostics)
 * [Documentation & Project History](#documentation--project-history)
 
 ## Components
 
-* `engine/` — C++ engine source and WebAssembly bridge (`simulator.cpp`)
-* `web/` — Browser simulator (`simulator.html`, `lab.js`, `scene.js`, `engine.wasm`)
-* `firmware/` — ESP8266 / ESP32 firmware (`firmware/minespclone/minespclone.ino`)
-* `tests/` — Automated C++ and JavaScript test suites
-* `docs/` — Engineering documentation and version history
+* `engine/` — WebAssembly bridge (`simulator.cpp`)
+* `web/` — Browser simulator (`simulator.html`, `lab.js`, `scene.js`, `engine.wasm`), map inspector (`map.html`), and the live status page (`status.html`)
+* `firmware/` — ESP8266 / ESP32 firmware and the shared engine headers (`firmware/minespclone/minespclone.ino`)
+* `desktop/` — Native adapter and SDL2 desktop frontend (see `desktop/README.md`)
+* `tests/` — Automated C++ and JavaScript test suites (`cpp/`, `javascript/`, `files/` for the `/files` handlers and page)
+* `tools/` — Helper scripts, including `gen_code_map.py` (regenerates `docs/MAP.md`)
+* `docs/` — Status, roadmap, code map, changelog and per-release notes
 
 ---
 
@@ -192,9 +202,22 @@ The firmware enables `MINESPCLONE_FONT_ASSETS_MINIMAL` and includes only the Nx7
 
    * **World save display:** Pressing `M` while playing saves the world and returns to the menu. The ST7735 shows an adaptive square map with four live stages: **red** = unsaved RAM data, **orange** = present in `_dirty.r55`, **yellow** = region currently being compressed, and **green** = compaction committed. Historical compacted snapshots remain black until they are part of the current save operation. The map uses power-of-two aggregation, prioritizes nearby regions, and keeps the progress bar synchronized with the overall save percentage.
 
+### 5. File Manager (/files) and Diagnostics
+
+**File manager.** With the firmware running, open **`http://<ESP-IP>/files`** (also linked from the Admin page). It asks for the admin login: user `admin`, password `ADMIN_PASSWORD` from `firmware/minespclone/server.h`. The default is `change-this-admin`, so **change it before putting the board on a shared network**.
+
+The page is read-only, so it cannot damage the world while the engine is saving. It can browse directories, show file properties and a hex view, inspect `.r55` region files and `meta.bin` (including record checksums), download single files, and export selected files or folders as a ZIP or as simulator-compatible map JSON (usable in the map inspector). Exports are complete or fail with an error; they are never silently shortened. The listing shows at most 600 entries per folder and says when it is capped.
+
+**Streaming diagnostics.** To see chunk-loading counters, uncomment `// #define MINESPCLONE_STREAM_STATS` at the very top of `firmware/minespclone/minespclone.ino` (above the `#include` lines). The firmware then prints a `[STREAM]` line after each `[FPS]` line and on `set chunks status`. Leave it commented for normal builds.
+
+**Damaged-file behavior.** A chunk that fails to load is retried in the background with growing delays; healthy chunks keep loading. A record that cannot be decoded is kept on flash until you save the world on purpose.
+
 ---
 
 ## Documentation & Project History
 
-* **Development Guide:** [DEVELOPMENT.md](docs/DEVELOPMENT.md)
-* **Project History:** [CHANGELOG.md](docs/CHANGELOG.md)
+* **Status board:** [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — what is done, blocked and next; validation levels
+* **Roadmap:** [docs/ROADMAP.md](docs/ROADMAP.md) — vision, tracks (V firmware, D desktop, W web) and plans
+* **Code map:** [docs/MAP.md](docs/MAP.md) — file purposes and function index; regenerate with `python3 tools/gen_code_map.py`
+* **Project history:** [docs/CHANGELOG.md](docs/CHANGELOG.md) — every entry carries a WITA timestamp (UTC+08:00); per-release notes are in `docs/version_history/`
+* **For AI assistants and coding agents:** [AGENTS.md](AGENTS.md)

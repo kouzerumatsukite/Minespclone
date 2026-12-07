@@ -1,8 +1,8 @@
-# DEVELOPMENTS: current status and roadmap
+# DEVELOPMENT: current status and roadmap
 
-**Last updated:** 2026-12-08 01:47 WITA (UTC+08:00)
-**Baseline:** V63n merged tree, with V63o, V63p and V63q as separate patch bundles (merge by owner, pending)
-**Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py` after merging)
+**Last updated:** 2026-12-08 01:56 WITA (UTC+08:00)
+**Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
+**Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html`
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
 
@@ -17,12 +17,14 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | ✅ V63o streaming failure handling (patch built 2026-12-07 21:10) | V | native tests pass |
 | ✅ V63p streaming scale and diagnostics (patch built 2026-12-07 22:29) | V | native stress tests pass |
 | ✅ V63q /files Stage 1 read-only browser (patch built 2026-12-07 23:34) | V tools | host and mock tests pass |
-| ⬜ Merge V63o/p/q onto the V63n tree | owner | pending |
+| ✅ Merge V63o/p/q onto the V63n tree | owner | done; files match the bundles |
+| ✅ Re-run tests on the merged tree | V | streaming (0 failed), /files C++ (ESP8266 and ESP32 variants), /files page JS incl. map import, desktop smoke, WASM build: all pass |
 | ⬜ Compile for ESP8266 and ESP32 | V | pending |
 | ⬜ Flash and collect serial logs | V | pending |
 | ✅ Changelog timestamps patched from the history archive | docs | done 2026-12-08 |
 | ✅ `docs/MAP.md` and `tools/gen_code_map.py` | docs | done 2026-12-08 |
-| ⬜ Regenerate `MAP.md` after the merge | docs | pending |
+| ✅ Regenerate `MAP.md` after the merge | docs | done 2026-12-08 01:56 WITA |
+| ✅ README, ROADMAP, AGENTS updated; `web/status.html` live page added | docs | done 2026-12-08 01:56 WITA |
 
 ## 2. Validation board
 
@@ -31,9 +33,9 @@ Levels: source written → host tests → native/WASM build → firmware compile
 | Feature | Source | Host tests | Native/WASM | Firmware compile | Runs on hardware | Validated |
 |---|---|---|---|---|---|---|
 | V63n baseline (TFT wrap, OLED marquee) | ✅ | ❔ | ❔ | ❔ | ❔ | ❔ |
-| V63o failure handling | ✅ | ✅ | ✅ native | ⬜ | ⬜ | ⬜ |
-| V63p retry lane and diagnostics | ✅ | ✅ (ASan/UBSan) | ✅ native | ⬜ | ⬜ | ⬜ |
-| V63q /files Stage 1 | ✅ | ✅ (mock + JS) | ⬜ | ⬜ | ⬜ | ⬜ |
+| V63o failure handling | ✅ | ✅ | ✅ native + WASM build | ⬜ | ⬜ | ⬜ |
+| V63p retry lane and diagnostics | ✅ | ✅ (ASan/UBSan) | ✅ native + WASM build | ⬜ | ⬜ | ⬜ |
+| V63q /files Stage 1 | ✅ | ✅ (mock + JS) | n/a (ESP-only) | ⬜ | ⬜ | ⬜ |
 | D0 native adapter | ✅ | ✅ | ✅ | n/a | n/a | ✅ verified |
 | D1 SDL2 presentation | ✅ | ❔ | ✅ | n/a | n/a | 🟡 mostly verified |
 | D2 desktop input | ✅ | ❔ | 🟡 | n/a | n/a | 🟡 WASD and look; mining, placement, Escape unverified |
@@ -43,7 +45,7 @@ Levels: source written → host tests → native/WASM build → firmware compile
 
 ## 3. Blocked or waiting
 
-- ⛔ V63p and V63q wait on my ESP8266 compile and serial logs.
+- ⛔ V63p and V63q wait on an ESP8266 compile and serial logs.
 - ⛔ V63q hardware tests wait on the ESP build.
 - ⛔ Container side: no PlatformIO or ESP toolchain, so firmware compiles can only be checked on my machine.
 
@@ -55,6 +57,8 @@ Firmware / streaming
 - ⬜ Real LittleFS heap and stack behavior under load: unmeasured
 - ⬜ Y ≥ 2047 fixed-point overflow
 - ⬜ Renderer audit: not started
+- ⬜ `tests/cpp/native_test.cpp` does not compile: `MinespcloneDiag` is not declared at `renderer.h:1595`. Same error on the V63n baseline, so it predates the merge; found 2026-12-08. The desktop smoke test and the streaming test build fine.
+- ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network
 
 /files (V63q)
 - ⬜ `File::isDirectory()` and `Dir::isDirectory()` against the installed ESP8266 core
@@ -76,7 +80,7 @@ Docs
 2. ⬜ Flash, read boot logs, report `[FPS]`/`[POOL]`/`[STREAM]` lines.
 3. ⬜ Compile V63q and open `http://<ESP-IP>/files`.
 4. ⬜ Test a damaged region file on hardware (rename + mkdir trick).
-5. ⬜ Regenerate `MAP.md`, update this file and the changelog.
+5. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog.
 
 ## 6. Decisions made
 
@@ -85,13 +89,15 @@ Docs
 - ✅ Export as ZIP (client-side, store method) and simulator map-JSON; import later.
 - ✅ A corrupt record is preserved until an intentional save.
 - ✅ Regenerated chunks are not auto-marked dirty.
-- ✅ V63p and V63q stay independent patch bundles.
+- ✅ V63p and V63q were built as independent patch bundles and merged by the owner.
 - ✅ Changelog entries carry a WITA time; unknown times are written as "unknown".
 - ✅ Heap-low eviction is not used to recover memory from a fixed-size pool (V63o).
 
 ---
 
 ## 7. Roadmap
+
+Full detail is in [ROADMAP.md](ROADMAP.md).
 
 ### V series (firmware/engine)
 
@@ -102,9 +108,9 @@ Docs
 | V61 | Infrastructure, diagnostics, SSD1306 | ✅ baseline |
 | V62 | Sparse chunk residency, heap and stack diagnostics | 🟡 check source before declaring complete |
 | V63a–n | Residency, persistence, free-fly, console, TFT/OLED UI | ✅ V63n merged baseline |
-| V63o | Streaming failure handling | ✅ patch, hardware pending |
-| V63p | Streaming scale and diagnostics | ✅ patch, hardware pending |
-| V63q | /files Stage 1 | ✅ patch, hardware pending |
+| V63o | Streaming failure handling | ✅ merged, hardware pending |
+| V63p | Streaming scale and diagnostics | ✅ merged, hardware pending |
+| V63q | /files Stage 1 | ✅ merged, hardware pending |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
 | V65 | Performance lab and world editor | 📝 proposed |
 | V66 | Authoritative ESP world server | 📝 proposed |

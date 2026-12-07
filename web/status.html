@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minespclone status</title>
+<style>
+  :root{color-scheme:dark}
+  body{background:#0f172a;color:#e2e8f0;font:15px/1.5 system-ui,sans-serif;max-width:1000px;margin:0 auto;padding:16px}
+  a{color:#93c5fd}
+  h1{font-size:1.5em;margin:.2em 0}h2{margin-top:1.6em;border-bottom:1px solid #334155;padding-bottom:.2em}h3{margin-top:1.2em}
+  table{border-collapse:collapse;display:block;overflow-x:auto;margin:.6em 0}
+  th,td{border:1px solid #334155;padding:4px 8px;text-align:left;vertical-align:top}
+  th{background:#1e293b}
+  code{background:#1e293b;padding:1px 4px;border-radius:3px;font-size:.92em}
+  hr{border:0;border-top:1px solid #334155}
+  #bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;color:#94a3b8;font-size:13px;margin-bottom:8px}
+  #bar button{font:inherit;padding:4px 10px;background:#1e293b;color:#e2e8f0;border:1px solid #475569;border-radius:4px;cursor:pointer}
+  #err{color:#fca5a5}
+</style>
+</head>
+<body>
+<div id="bar">
+  <a href="../index.html">Simulator</a>
+  <a href="map.html">Map inspector</a>
+  <a href="../docs/MAP.md">Code map</a>
+  <a href="../docs/ROADMAP.md">Roadmap</a>
+  <a href="../docs/CHANGELOG.md">Changelog</a>
+  <button id="reload" type="button">Reload</button>
+  <span id="when"></span>
+</div>
+<div id="err" role="status"></div>
+<main id="out">Loading…</main>
+<script>
+// Renders docs/DEVELOPMENT.md as a live status page. Reload re-fetches the file, so the page
+// follows every push of DEVELOPMENT.md. Supports headings, tables, lists, bold, code, links, rules.
+const SRC = '../docs/DEVELOPMENT.md';
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function inline(s){
+  s = esc(s);
+  s = s.replace(/`([^`]+)`/g,'<code>$1</code>');
+  s = s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(m,a,h)=>{
+    if(/^javascript:/i.test(h)) return a;
+    // links to repo docs resolve relative to docs/, like the markdown does
+    const u = /^(https?:|#|\.\.|\/)/.test(h) ? h : '../docs/'+h;
+    return '<a href="'+u+'">'+a+'</a>';
+  });
+  return s;
+}
+function renderMarkdown(md){
+  const lines = md.replace(/\r/g,'').split('\n'); const out = []; let i = 0, list = false, para = [];
+  const flushP = ()=>{ if(para.length){ out.push('<p>'+inline(para.join(' '))+'</p>'); para = []; } };
+  const closeL = ()=>{ if(list){ out.push('</ul>'); list = false; } };
+  const cells = r => r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+  while(i < lines.length){
+    const l = lines[i];
+    if(/^\s*$/.test(l)){ flushP(); closeL(); i++; continue; }
+    let m;
+    if((m = /^(#{1,6})\s+(.*)$/.exec(l))){ flushP(); closeL(); out.push('<h'+m[1].length+'>'+inline(m[2])+'</h'+m[1].length+'>'); i++; continue; }
+    if(/^-{3,}\s*$/.test(l)){ flushP(); closeL(); out.push('<hr>'); i++; continue; }
+    if(/^\|/.test(l) && i+1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i+1])){
+      flushP(); closeL();
+      const head = cells(l); i += 2; const rows = [];
+      while(i < lines.length && /^\|/.test(lines[i])){ rows.push(cells(lines[i])); i++; }
+      out.push('<table><thead><tr>'+head.map(c=>'<th>'+inline(c)+'</th>').join('')+'</tr></thead><tbody>'+
+        rows.map(r=>'<tr>'+r.map(c=>'<td>'+inline(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>');
+      continue;
+    }
+    if((m = /^\s*(?:-|\*|\d+\.)\s+(.*)$/.exec(l))){ flushP(); if(!list){ out.push('<ul>'); list = true; } out.push('<li>'+inline(m[1])+'</li>'); i++; continue; }
+    closeL(); para.push(l.trim()); i++;
+  }
+  flushP(); closeL();
+  return out.join('\n');
+}
+async function load(){
+  const err = document.getElementById('err'); err.textContent = '';
+  try{
+    const r = await fetch(SRC+'?t='+Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    const md = await r.text();
+    document.getElementById('out').innerHTML = renderMarkdown(md);
+    const m = /\*\*Last updated:\*\*\s*([^\n]+)/.exec(md);
+    document.getElementById('when').textContent = m ? 'Board updated: '+m[1].trim() : '';
+    document.title = 'Minespclone status';
+  }catch(e){
+    err.textContent = 'Could not load '+SRC+' ('+e.message+'). Serve the repository root over HTTP (python3 -m http.server) instead of opening the file directly.';
+  }
+}
+if(typeof document !== 'undefined' && typeof module === 'undefined'){
+  document.getElementById('reload').addEventListener('click', load);
+  load(); setInterval(load, 60000);
+}
+if(typeof module !== 'undefined') module.exports = {renderMarkdown, inline};
+</script>
+</body>
+</html>

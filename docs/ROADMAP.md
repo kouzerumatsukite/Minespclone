@@ -143,6 +143,7 @@ The roadmap update consolidated independent Desktop and WASM development tracks 
 ### V63o — Streaming Failure Handling
 
 **Status: Patch implementation reported and tested natively**
+**Timestamp:** 2026-12-07 21:10 WITA (UTC+08:00; patch ZIP build time)
 
 Purpose:
 Fix failure handling in chunk streaming.
@@ -171,7 +172,8 @@ Claude reported native regression tests under ASan/UBSan passing.
 
 ### V63p — Streaming Scale and Diagnostics
 
-**Status: Candidate patch; hardware validation pending**
+**Status: Candidate patch, merged into the tree; hardware validation pending**
+**Timestamp:** 2026-12-07 22:29 WITA (UTC+08:00; patch ZIP build time)
 
 Purpose:
 Improve scheduler behavior under large numbers of failing chunks and add diagnostics.
@@ -319,7 +321,8 @@ Console and interface work may benefit Desktop and Browser environments independ
 
 # 7. V63q — Filesystem Browser and Workbench
 
-**Status: Stage 1 implementation; hardware validation pending**
+**Status: Stage 1 implementation, merged into the tree; hardware validation pending**
+**Timestamp:** 2026-12-07 23:34 WITA (UTC+08:00; patch ZIP build time)
 
 V63q is a supporting-tools development branch.
 
@@ -379,9 +382,7 @@ Exports follow paginated listings and fail if a listing stalls or exceeds the pe
 
 The display is intended to show no more than 600 entries and clearly indicate that the display is capped.
 
-A boundary issue was identified in the latest reviewed archive: when a directory contains exactly 608 entries, the final page may terminate before the 600-entry cap is applied. The cap check should occur immediately after collecting each page, before checking whether pagination has ended.
-
-This needs explicit regression tests for 608 and 609 entries.
+A boundary issue with exactly 608 entries was found in review and is fixed: the cap is applied immediately after each page is collected, before checking whether pagination has ended. Regression tests cover directory sizes 0 to 1000, including 600, 601, 607, 608, 609 and 640, and uncapped walks at 0, 1, 608, 609, 700 and 3999.
 
 Other review items:
 - Verify compacted/indexed R55 snapshots, not only dirty overlays.
@@ -589,7 +590,7 @@ Each is a separate validation level.
 - Continue existing release suffixes.
 - Do not reset or reuse old version identifiers.
 - Keep V, D, and W tracks independent.
-- Use WITA / Asia/Makassar (UTC+08:00) for future changelog timestamps.
+- Use WITA / Asia/Makassar (UTC+08:00) for changelog timestamps. Every entry carries a date and a time, because several versions can land on the same day. If a time is unknown, write "unknown" instead of guessing.
 
 ## Code review
 
@@ -607,12 +608,12 @@ Preserve the SSD1306 defaults and pin mappings listed in the V61 section unless 
 
 # 11. Current Development Status Summary
 
-This is the latest known state from the project review history, not a fresh complete repository audit.
+This is a summary only. The live status board is [DEVELOPMENT.md](DEVELOPMENT.md) (also rendered at `web/status.html`); the code index is [MAP.md](MAP.md).
 
 | Track | Latest known state | Next priority |
 |---|---|---|
 | V firmware | V63p candidate | ESP8266 compile and hardware validation |
-| V63q tools | Stage 1 filesystem browser | Resolve display-cap boundary and test on hardware |
+| V63q tools | Stage 1 filesystem browser, merged into the tree | ESP compile and hardware test |
 | D desktop | D3 partial | Input/runtime validation |
 | W browser | W1 implemented | Manual browser validation |
 | Display/UI | Historical integrations in V63n | Continue target-specific work |
@@ -630,9 +631,8 @@ This is the latest known state from the project review history, not a fresh comp
 - Test LittleFS behavior under actual storage load.
 
 ### Priority 2 — V63q Stage 1
-- Correct the 600-entry display-cap boundary.
-- Test 608 and 609 entry directories.
-- Verify export completeness.
+- ✅ 600-entry display-cap boundary corrected and tested (608 and 609 entries).
+- ✅ Export completeness tested against a fake paginated listing.
 - Compile against actual ESP libraries.
 - Test browser download and export behavior.
 - Validate actual R55 inspection.

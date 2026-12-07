@@ -6,7 +6,8 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 
 1. Read `docs/MAP.md` before opening any source file. It lists every file, what it is for, and `name:line` for every top-level function in the large files.
 2. Find the function you need in the map, then open only that function or a line range around it. Do not open a whole file larger than 20 KB unless the map cannot locate what you need.
-3. If `docs/MAP.md` looks out of date (line numbers do not match), run `python3 tools/gen_code_map.py` from the repo root. It rewrites `docs/MAP.md`.
+3. Current status, open issues and next steps are in `docs/DEVELOPMENT.md`; long-term plans are in `docs/ROADMAP.md`. Update `DEVELOPMENT.md` when you change what is done, pending or blocked.
+4. If `docs/MAP.md` looks out of date (line numbers do not match), run `python3 tools/gen_code_map.py` from the repo root. It rewrites `docs/MAP.md`.
 
 ## Layout
 
@@ -16,6 +17,7 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - `web/`: browser simulator and map inspector.
 - `tests/cpp`, `tests/javascript`: regression tests.
 - `docs/CHANGELOG.md` and `docs/version_history/`: release notes.
+- `docs/DEVELOPMENT.md`: live status board (also shown at `web/status.html`). `docs/ROADMAP.md`: vision and plans. `docs/MAP.md`: code index.
 
 ## Rules
 
