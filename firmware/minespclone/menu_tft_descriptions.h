@@ -8,7 +8,7 @@ MENU_TFT_DESC(menu_desc_main_play, "\033[36mOpen a saved world\033[0m or set up 
 MENU_TFT_DESC(menu_desc_main_engine, "\033[0mTune the sub-chunk and region cache. Controls memory use and streaming capacity.");
 MENU_TFT_DESC(menu_desc_main_render, "\033[36mAdjust render and ray\033[0m traversal settings. Balance image detail against render speed.");
 MENU_TFT_DESC(menu_desc_main_wifi, "\033[36mConfigure Wi-Fi\033[0m mode and reconnect. Network status remains pinned below.");
-MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console.Manage stored log files.");
+MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console. Manage stored log files.");
 MENU_TFT_DESC(menu_desc_play_slot, "\033[36mWorld session\033[0m is saved in each slot. Slot is saved in flash.");
 MENU_TFT_DESC(menu_desc_play_mode, "\033[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync.");
 MENU_TFT_DESC(menu_desc_play_continue, "\033[36mLoad saved world session \033[0m from choosen slot.");

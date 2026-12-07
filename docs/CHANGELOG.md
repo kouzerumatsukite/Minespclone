@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63x — console history: one byte per cell
+**Timestamp:** 2026-12-08 04:09 WITA (UTC+08:00)
+`menu_console.h`: the rolling console kept a character plane and a colour plane (2 x 768 B). It now keeps one 768 B plane; bit 7 of a cell marks the alert colour (red), bit 7 clear is normal white. The block allocated at the first `platformLog` drops from 1544 B to 776 B, so about 768 B more heap is free from boot. Red-dominant SGR colours (31, bold 31, true colour and 256-colour reds) set the alert bit; every other colour is drawn white. The only visible change in the firmware: warnings that used yellow (`warn`, `retry`, `fallback`, `cancel`, `not implemented`, `did not complete`) are now white; errors stay red (same shade). `tests/cpp/menu_console_test.cpp` was rewritten for the two-colour behaviour and now passes (it failed before on an old colour assertion).
+**Validation:** host tests (`menu_console_test`, UI harness TFT and OLED snapshots unchanged, screenshot checked). **Not validated:** ESP8266 compile and the heap figure on hardware.
+
 # V63w — OLED menu reuses the shared table, with marquee
 **Timestamp:** 2026-12-08 03:59 WITA (UTC+08:00)
 The OLED menu now takes its description from the same flash table as the TFT menu (`menu_tft_descriptions.h`, by item ID). `menuPlainDescription()` strips the colour codes and collapses spaces; `oledMenuSplitDescription()` splits the text at the space nearest half the width into two 6-px rows; `OledMarqueeState` (`device_oled_menu.h`) scrolls them together: hold 1.2 s, 1 px per 30 ms, hold 1.5 s, restart. A row that fits stays still; a longer row stops with its end visible. The main menu keeps its HUD. Removed: the four legacy OLED description strings per item (45 `menuSetItem` call sites now take label and value only) and `DeviceMenuItem::description[4]` (16 B less per item, all builds). Removed the old reveal-from-right scroll variables.

@@ -1,6 +1,6 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-08 03:59 WITA (UTC+08:00)
+- **Last updated:** 2026-12-08 04:09 WITA (UTC+08:00)
 - **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
@@ -23,6 +23,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | 🟡 Flash and collect serial logs | V | boot and menus OK; creating a world fails on heap (section 4); streaming logs not yet seen |
 | 🟡 V63v: remaining literals to flash (`platform_flash.h`): about 2.4 KB `.rodata` by host measurement | firmware | host-compiled and host-run; ESP8266 compile pending |
 | 🟡 V63w: OLED menu reads the shared description table and scrolls it as a 2-row marquee; legacy OLED text removed | firmware | host-compiled and host-run (OLED preview); real SSD1306 build and hardware pending |
+| 🟡 V63x: console history uses one byte per cell (bit 7 = red); 768 B less heap at first log | firmware | host tests pass (`menu_console_test` fixed); ESP8266 compile and run pending |
 | ✅ Host UI harness `tests/ui/` (`sh tests/ui/run.sh`): real firmware headers against mocks; golden snapshot of every menu page and action | tests | passes; both mutation checks fail as expected |
 | ✅ V63t: legacy OLED menu text no longer compiled into TFT builds (about 2776 B of RAM) | V | preprocessor check of 46 call sites, and `device_ui.h` now compiles in the host harness; ESP8266 compile pending |
 | ✅ V63s: log format strings moved to flash on ESP8266 (about 8158 B of RAM) | V | host tests pass; ESP8266 compile and the real saving pending |
@@ -66,7 +67,7 @@ Firmware / streaming
 - ⬜ Y ≥ 2047 fixed-point overflow
 - ⬜ Renderer audit: not started
 - ⬜ The menu is only partly database-driven: `menu_tft_descriptions.h` holds descriptions in flash, but labels, values, item order and input handling are still hard-coded in `menuBuildItems`, `menuTftItemIdForIndex` and `menuItemCountForState`.  `tests/ui/` now pins current behaviour with a golden snapshot, so the refactor can be checked on the host.
-- ⬜ Three older host tests fail on the tree from before V63s too (found 2026-12-08): `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `menu_console_test` (`displayColor(1,4) == rgb565(0,170,0)` assertion), `oled_menu_test` (`canvas.pixel(x,39)` assertion)
+- ⬜ Three older host tests fail on the tree from before V63s too (found 2026-12-08): `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `menu_console_test` (fixed in V63x), `oled_menu_test` (`canvas.pixel(x,39)` assertion)
 - ⬜ `tests/cpp/native_test.cpp` does not compile: `MinespcloneDiag` is not declared at `renderer.h:1595`. Same error on the V63n baseline, so it predates the merge; found 2026-12-08. The desktop smoke test and the streaming test build fine.
 - ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network
 

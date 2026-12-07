@@ -1,5 +1,7 @@
 #pragma once
-// Portable rolling ANSI diagnostic history. The TFT console window adapts to the
+// Portable rolling ANSI diagnostic history. Two colours only: normal (white) and alert (red); an alert cell is
+// the character with bit 7 set, so one byte per cell holds both (ASCII uses 7 bits). Other SGR colours map to
+// normal text, except red-dominant ones, which map to alert. The TFT console window adapts to the
 // space above its bottom-pinned status HUD; the full-screen viewer can scroll history.
 #include <stdint.h>
 #include <string.h>
@@ -13,39 +15,34 @@ public:
   static constexpr unsigned HISTORY_ROWS = 4;
 
   MenuConsole()
-    : storage_(nullptr), chars_(nullptr), colors_(nullptr),
+    : storage_(nullptr), chars_(nullptr),
       row_(0), col_(0), line_count_(0), current_has_content_(false),
-      color_(215U), bold_(false) {}
+      alert_(false), bold_(false) {}
 
-  // Allocate the rolling history only when the first output arrives. The
-  // 768-byte character plane and 768-byte web-safe palette-index plane share one block.
+  // Allocate the rolling history only when the first output arrives: one 768-byte plane of characters
+  // (bit 7 = alert colour).
   bool ensureStorage() {
     if (storage_) return true;
     uint8_t* block = (uint8_t*)malloc(STORAGE_BYTES);
     if (!block) return false;
     storage_ = block;
-    chars_ = (char (*)[COLS])block;
-    colors_ = (uint8_t (*)[COLS])(block + CHAR_BYTES);
+    chars_ = (uint8_t (*)[COLS])block;
     memset(chars_, ' ', CHAR_BYTES);
-    memset(colors_, 215, COLOR_BYTES); // Web-safe white (6*36 + 5*6 + 5).
     return true;
   }
 
   void clear() {
-    if (storage_) {
-      memset(chars_, ' ', CHAR_BYTES);
-      memset(colors_, 215, COLOR_BYTES);
-    }
+    if (storage_) memset(chars_, ' ', CHAR_BYTES);
     row_ = 0;
     col_ = 0;
     line_count_ = 0;
     current_has_content_ = false;
-    color_ = 215U;
+    alert_ = false;
     bold_ = false;
   }
 
-  // Accepts printable text and ANSI SGR color escapes. Supported colors:
-  // 16-color SGR, 256-color (38;5;n), and true color (38;2;r;g;b).
+  // Accepts printable text and ANSI SGR color escapes (16-color, 256-color and true color forms are parsed;
+  // see the two-colour note at the top).
   void print(const char* text) {
     if (!text || !*text || !ensureStorage()) return;
     while (*text) {
@@ -66,7 +63,7 @@ public:
       if (c >= 32 && c <= 126) {
         // If a whole word fits on one row but not in the remaining columns,
         // move it intact to the next row. Oversized tokens still hard-wrap.
-        const bool atWordStart = col_ == 0 || chars_[row_][col_ - 1U] == ' ';
+        const bool atWordStart = col_ == 0 || (chars_[row_][col_ - 1U] & 0x7FU) == ' ';
         if (atWordStart && c != ' ' && col_ > 0) {
           unsigned wordLength = 1;
           const char* look = text;
@@ -105,14 +102,14 @@ public:
     if (!storage_ || column >= COLS || linesBack >= line_count_) return ' ';
     const unsigned newest = current_has_content_ ? row_ : (row_ + ROWS - 1U) % ROWS;
     const unsigned index = (newest + ROWS - (linesBack % ROWS)) % ROWS;
-    return chars_[index][column];
+    return (char)(chars_[index][column] & 0x7FU);
   }
 
   uint16_t lineColor(unsigned linesBack, unsigned column) const {
     if (!storage_ || column >= COLS || linesBack >= line_count_) return 0xFFFF;
     const unsigned newest = current_has_content_ ? row_ : (row_ + ROWS - 1U) % ROWS;
     const unsigned index = (newest + ROWS - (linesBack % ROWS)) % ROWS;
-    return webSafeColor(colors_[index][column]);
+    return (chars_[index][column] & 0x80U) ? ALERT_RGB565 : NORMAL_RGB565;
   }
 
   // Compatibility view for the compact two-row footer, oldest first.
@@ -155,22 +152,18 @@ public:
 
 private:
   static constexpr unsigned CHAR_BYTES = ROWS * COLS;
-  static constexpr unsigned COLOR_BYTES = ROWS * COLS * sizeof(uint8_t);
-  static constexpr unsigned STORAGE_BYTES = CHAR_BYTES + COLOR_BYTES;
+  static constexpr unsigned STORAGE_BYTES = CHAR_BYTES;
+  static constexpr uint16_t NORMAL_RGB565 = 0xFFFF;
+  static constexpr uint16_t ALERT_RGB565 = 0x9800;   // web-safe red 0x990000, the shade the red SGR used before
 
   uint8_t* storage_;
-  char (*chars_)[COLS];
-  uint8_t (*colors_)[COLS];
+  uint8_t (*chars_)[COLS];
   unsigned row_;
   unsigned col_;
   unsigned line_count_;
   bool current_has_content_;
-  uint8_t color_;
+  bool alert_;
   bool bold_;
-
-  static uint16_t rgb565(unsigned r, unsigned g, unsigned b) {
-    return (uint16_t)(((r & 0xF8U) << 8) | ((g & 0xFCU) << 3) | (b >> 3));
-  }
 
   // Web-safe RGB palette: six levels per channel (00, 33, 66, 99, CC, FF).
   // Index = red*36 + green*6 + blue, yielding 216 colors in [0, 215].
@@ -182,14 +175,6 @@ private:
     if (gi > 5U) gi = 5U;
     if (bi > 5U) bi = 5U;
     return (uint8_t)(ri * 36U + gi * 6U + bi);
-  }
-
-  static uint16_t webSafeColor(unsigned index) {
-    if (index > 215U) index = 215U;
-    const unsigned r = (index / 36U) * 51U;
-    const unsigned g = ((index / 6U) % 6U) * 51U;
-    const unsigned b = (index % 6U) * 51U;
-    return rgb565(r, g, b);
   }
 
   static uint8_t basicColor(unsigned index) {
@@ -223,29 +208,34 @@ private:
     if (col_ >= COLS) newline();
     if (!current_has_content_) {
       memset(chars_[row_], ' ', COLS);
-      memset(colors_[row_], 215, sizeof(colors_[row_]));
       if (line_count_ < ROWS) ++line_count_;
       current_has_content_ = true;
     }
-    chars_[row_][col_] = c;
-    colors_[row_][col_] = color_;
+    chars_[row_][col_] = (uint8_t)((uint8_t)c | (alert_ ? 0x80U : 0U));
     ++col_;
   }
 
+  // Alert = a red-dominant web-safe colour (index = r*36 + g*6 + b, six levels per channel).
+  static bool isAlertIndex(unsigned index) {
+    if (index > 215U) index = 215U;
+    const unsigned r = index / 36U, g = (index / 6U) % 6U, b = index % 6U;
+    return r >= 3U && r >= g + 2U && r >= b + 2U;
+  }
+
   void applySgr(const unsigned* p, unsigned count) {
-    if (!count) { color_ = basicColor(7); bold_ = false; return; }
+    if (!count) { alert_ = false; bold_ = false; return; }
     for (unsigned i = 0; i < count; ++i) {
       const unsigned code = p[i];
-      if (code == 0) { color_ = 215U; bold_ = false; }
+      if (code == 0) { alert_ = false; bold_ = false; }
       else if (code == 1) bold_ = true;
       else if (code == 22) bold_ = false;
-      else if (code == 39) color_ = 215U;
-      else if (code >= 30 && code <= 37) color_ = basicColor(code - 30U + (bold_ ? 8U : 0U));
-      else if (code >= 90 && code <= 97) color_ = basicColor(code - 90U + 8U);
+      else if (code == 39) alert_ = false;
+      else if (code >= 30 && code <= 37) alert_ = isAlertIndex(basicColor(code - 30U + (bold_ ? 8U : 0U)));
+      else if (code >= 90 && code <= 97) alert_ = isAlertIndex(basicColor(code - 90U + 8U));
       else if (code == 38 && i + 2 < count && p[i+1] == 5) {
-        color_ = indexedColor(p[i+2]); i += 2;
+        alert_ = isAlertIndex(indexedColor(p[i+2])); i += 2;
       } else if (code == 38 && i + 4 < count && p[i+1] == 2) {
-        color_ = webSafeIndex(p[i+2], p[i+3], p[i+4]); i += 4;
+        alert_ = isAlertIndex(webSafeIndex(p[i+2], p[i+3], p[i+4])); i += 4;
       }
     }
   }

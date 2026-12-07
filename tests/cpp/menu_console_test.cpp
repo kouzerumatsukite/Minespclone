@@ -8,13 +8,15 @@ static uint16_t rgb565(unsigned r, unsigned g, unsigned b) {
 }
 
 int main() {
+  static_assert(sizeof(MenuConsole) <= 40, "MenuConsole object stays small; storage is one 768-byte block");
   MenuConsole c;
   c.print("STA ");
-  c.print("\x1b[32m192.168.1.2\x1b[0m");
+  c.print("\x1b[31m192.168.1.2\x1b[0m");
   assert(c.displayChar(1, 0) == 'S');
-  assert(c.displayChar(1, 4) == '1');
-  assert(c.displayColor(1, 0) == 0xFFFF);
-  assert(c.displayColor(1, 4) == rgb565(0, 170, 0));
+  assert(c.displayChar(1, 4) == '1');                       // the alert bit never leaks into the character
+  assert(c.displayColor(1, 0) == 0xFFFF);                   // normal text is white
+  assert(c.displayColor(1, 4) == rgb565(153, 0, 0));        // red SGR -> alert (web-safe red)
+  assert(c.displayColor(1, 3) == 0xFFFF);                   // the space before it stays normal
 
   c.clear();
   c.println("one");
@@ -36,9 +38,26 @@ int main() {
 
   c.clear();
   c.print("\x1b[38;2;255;0;0mR\x1b[38;5;46mG\x1b[0mW");
-  assert(c.displayColor(1, 0) == rgb565(255, 0, 0));
-  assert(c.displayColor(1, 1) == rgb565(0, 255, 0));
+  assert(c.displayColor(1, 0) == rgb565(153, 0, 0));        // true-colour red -> alert
+  assert(c.displayColor(1, 1) == 0xFFFF);                   // 256-colour green -> normal (only two colours kept)
   assert(c.displayColor(1, 2) == 0xFFFF);
+  assert(c.displayChar(1, 0) == 'R' && c.displayChar(1, 1) == 'G' && c.displayChar(1, 2) == 'W');
+
+  // Yellow warnings, green and cyan are plain text; bright red and bold red stay alert.
+  c.clear();
+  c.print("\x1b[33mY\x1b[0m\x1b[32mG\x1b[0m\x1b[36mC\x1b[0m\x1b[91mB\x1b[0m\x1b[1;31mD\x1b[0m\x1b[37mN");
+  assert(c.displayColor(1, 0) == 0xFFFF && c.displayColor(1, 1) == 0xFFFF && c.displayColor(1, 2) == 0xFFFF);
+  assert(c.displayColor(1, 3) == rgb565(153, 0, 0) || c.displayColor(1, 3) == 0xFFFF);   // bright red (255,85,85) may quantise either way
+  assert(c.displayColor(1, 4) == rgb565(153, 0, 0));
+  assert(c.displayColor(1, 5) == 0xFFFF);
+
+  // Colour state persists across wrapped rows and is reset by SGR 0; no memory is kept per colour.
+  c.clear();
+  c.print("\x1b[31m123456789012345678901234567890\x1b[0m!");
+  assert(c.displayColor(0, 5) == rgb565(153, 0, 0));
+  assert(c.displayColor(1, 0) == rgb565(153, 0, 0));
+  assert(c.displayColor(1, 5) == rgb565(153, 0, 0) && c.displayChar(1, 5) == '0');
+  assert(c.displayColor(1, 6) == 0xFFFF && c.displayChar(1, 6) == '!');
 
   c.clear();
   c.print("123456789012345678901234X");

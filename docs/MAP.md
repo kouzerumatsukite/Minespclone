@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-08 03:59:34 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `5aadbdbaab89` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-08 04:09:29 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `104f328d3afa` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -61,7 +61,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_oled_menu.h` | 14483 | 360 | SSD1306 128x64 menu canvas and renderer. |
 | `firmware/minespclone/device_oled_transport.h` | 943 | 21 | OLED framebuffer transport. |
 | `firmware/minespclone/device_ui_keyboard_renderer.h` | 4362 | 101 | Shared on-screen keyboard renderer. |
-| `firmware/minespclone/menu_console.h` | 10366 | 278 | Rolling menu console ring buffer with ANSI colors and history. |
+| `firmware/minespclone/menu_console.h` | 10398 | 268 | Rolling menu console ring buffer with ANSI colors and history. |
 | `firmware/minespclone/menu_database.h` | 4001 | 149 | Menu page/item IDs, actions, descriptors. |
 | `firmware/minespclone/menu_tft_descriptions.h` | 8833 | 89 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/fonts.h` | 10113 | 303 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
@@ -142,9 +142,9 @@ MinespcloneDiag:18, Stage:34, StorageOperation:144, StorageContext:163, Breadcru
 
 pixel:41, OledMenuCanvas:42, OledMenuItem:51, oledMenuFontPixel:211, renderOledMenu:219, oledMarqueeOverflowPx:297, oledMarqueeScrollPx:301, OledMarqueeState:306, oledMarqueeReset:312, oledMarqueeTick:316, oledMenuSplitDescription:338
 
-### `firmware/minespclone/menu_console.h` (278 lines)
+### `firmware/minespclone/menu_console.h` (268 lines)
 
-MenuConsole:8
+MenuConsole:10
 
 ### `firmware/minespclone/fonts.h` (303 lines)
 
