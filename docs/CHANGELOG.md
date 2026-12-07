@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63n — OLED description marquee and Wi-Fi HUD rotation
+Adds nonblocking horizontal scrolling for the two OLED description rows and alternates the main-menu STA/AP status HUD every four seconds. The existing 128x64 layout, TFT word wrapping, and feature guard defaults are preserved.
+Details: [V63n_OLED_Marquee_STA_AP_HUD.md](version_history/V63n_OLED_Marquee_STA_AP_HUD.md)
+
 # V63n — TFT description word wrapping
 Fixes description wrapping to keep words intact where possible, while preserving ANSI formatting, explicit newlines, and long-word fallback. OLED and console/HUD layout remain unchanged.
 Details: [V63n_TFT_WORD_WRAPPING.md](version_history/V63n_TFT_WORD_WRAPPING.md)

@@ -1499,6 +1499,60 @@ static void renderMenuScreenTft() {
 // 1 KiB canvas lazily from the heap, so OLED storage does not occupy static DRAM
 // in builds where the feature is disabled.
 static OledMenuCanvas oled_menu_canvas;
+
+// OLED-only animation state. The menu itself remains event-driven; these
+// clocks request a redraw only while a marquee is moving or a HUD slide changes.
+static uint32_t oled_menu_hud_last_ms = 0;
+static uint32_t oled_menu_animation_last_ms = 0;
+static int oled_menu_scroll_px1 = 0;
+static int oled_menu_scroll_px2 = 0;
+static int oled_menu_scroll_limit_px1 = 0;
+static int oled_menu_scroll_limit_px2 = 0;
+static int oled_menu_hud_slide = 0;
+static int oled_menu_scroll_state = -1;
+static int oled_menu_scroll_cursor = -1;
+
+static void oledMenuAnimationTick(uint32_t now) {
+  bool redraw = false;
+  if (app_state == STATE_MENU_MAIN) {
+    if (oled_menu_hud_last_ms == 0) oled_menu_hud_last_ms = now;
+    if ((uint32_t)(now - oled_menu_hud_last_ms) >= 4000U) {
+      const uint32_t steps = (uint32_t)(now - oled_menu_hud_last_ms) / 4000U;
+      oled_menu_hud_last_ms += steps * 4000U;
+      if (steps & 1U) oled_menu_hud_slide ^= 1;
+      redraw = true;
+    }
+  } else {
+    // Do not let time spent in a submenu cause the first main-menu slide
+    // to advance immediately on return.
+    oled_menu_hud_last_ms = now;
+  }
+
+  if (oled_menu_scroll_px1 < oled_menu_scroll_limit_px1 ||
+      oled_menu_scroll_px2 < oled_menu_scroll_limit_px2) {
+    if (oled_menu_animation_last_ms == 0) oled_menu_animation_last_ms = now;
+    if ((uint32_t)(now - oled_menu_animation_last_ms) >= 30U) {
+      const uint32_t steps = (uint32_t)(now - oled_menu_animation_last_ms) / 30U;
+      oled_menu_animation_last_ms += steps * 30U;
+      if (oled_menu_scroll_px1 < oled_menu_scroll_limit_px1) {
+        const uint32_t next = (uint32_t)oled_menu_scroll_px1 + steps;
+        oled_menu_scroll_px1 = next > (uint32_t)oled_menu_scroll_limit_px1
+            ? oled_menu_scroll_limit_px1 : (int)next;
+        redraw = true;
+      }
+      if (oled_menu_scroll_px2 < oled_menu_scroll_limit_px2) {
+        const uint32_t next = (uint32_t)oled_menu_scroll_px2 + steps;
+        oled_menu_scroll_px2 = next > (uint32_t)oled_menu_scroll_limit_px2
+            ? oled_menu_scroll_limit_px2 : (int)next;
+        redraw = true;
+      }
+    }
+  } else {
+    oled_menu_animation_last_ms = now;
+  }
+  if (redraw) menu_dirty = true;
+}
+
 #if !MINESPCLONE_SSD1306_MENU
 static uint8_t* oled_menu_framebuffer = nullptr;
 
@@ -1551,12 +1605,40 @@ static void renderOledMenuScreen() {
   snprintf(description1, sizeof(description1), "%s%s%s", d0, (d0[0] && d1[0]) ? " " : "", d1);
   snprintf(description2, sizeof(description2), "%s%s%s", d2, (d2[0] && d3[0]) ? " " : "", d3);
 
-  const bool staConnected = ws_ctrl.sta_ip_str[0] &&
-      strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
+  // Reset the marquee whenever the selected menu item/page changes.
+  if (oled_menu_scroll_state != (int)app_state ||
+      oled_menu_scroll_cursor != (int)menu_cursor) {
+    oled_menu_scroll_state = (int)app_state;
+    oled_menu_scroll_cursor = (int)menu_cursor;
+    oled_menu_scroll_px1 = 0;
+    oled_menu_scroll_px2 = 0;
+    oled_menu_scroll_limit_px1 = 0;
+    oled_menu_scroll_limit_px2 = 0;
+    oled_menu_animation_last_ms = millis();
+  }
+  oled_menu_scroll_limit_px1 = app_state == STATE_MENU_MAIN
+      ? 0 : OledMenuCanvas::textWidthSmall(description1);
+  oled_menu_scroll_limit_px2 = app_state == STATE_MENU_MAIN
+      ? 0 : OledMenuCanvas::textWidthSmall(description2);
+
+  const bool staAvailable = cfg.wifi_mode != 1;
+  const bool apAvailable = cfg.wifi_mode != 2;
+  const bool staConnected = staAvailable && ws_ctrl.sta_connected;
+  const bool apActive = apAvailable && ws_ctrl.ap_ip_str[0] &&
+      strcmp(ws_ctrl.ap_ip_str, "0.0.0.0") != 0;
   char hud1[40], hud2[56];
-  snprintf(hud1, sizeof(hud1), "STA %s", staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
-  snprintf(hud2, sizeof(hud2), "AP %s WS:%u FREE:%uK",
-           ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
+  if (oled_menu_hud_slide == 0) {
+    if (!staAvailable) snprintf(hud1, sizeof(hud1), "STA DISABLED");
+    else if (staConnected) snprintf(hud1, sizeof(hud1), "STA READY %s", ws_ctrl.sta_ip_str);
+    else if (ws_ctrl.sta_connecting) snprintf(hud1, sizeof(hud1), "STA AVAILABLE / CONNECTING");
+    else snprintf(hud1, sizeof(hud1), "STA AVAILABLE / WAITING");
+  } else {
+    if (!apAvailable) snprintf(hud1, sizeof(hud1), "AP DISABLED");
+    else if (apActive) snprintf(hud1, sizeof(hud1), "AP READY %s", ws_ctrl.ap_ip_str);
+    else snprintf(hud1, sizeof(hud1), "AP AVAILABLE / INACTIVE");
+  }
+  snprintf(hud2, sizeof(hud2), "WS:%u FREE:%uK",
+           (unsigned)ws_ctrl.client_count,
            (unsigned)(ESP.getFreeHeap() / 1024U));
 
   OledMenuItem oledItems[8] = {};
@@ -1567,7 +1649,8 @@ static void renderOledMenuScreen() {
   const bool mainMenu = app_state == STATE_MENU_MAIN;
   renderOledMenu(oled_menu_canvas, title, pageText, oledItems, count,
                  menu_cursor, description1, description2, hud1, hud2,
-                 menu_scroll_direction, !mainMenu, mainMenu);
+                 menu_scroll_direction, !mainMenu, mainMenu,
+                 oled_menu_scroll_px1, oled_menu_scroll_px2);
 
 #if MINESPCLONE_SSD1306_MENU
   if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
@@ -1589,6 +1672,9 @@ static void renderOledMenuScreen() {
 }
 
 static void renderMenuScreen() {
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
+  oledMenuAnimationTick(millis());
+#endif
 #if !MINESPCLONE_SSD1306_MENU && !MINESPCLONE_OLED_MENU_PREVIEW
   if (!menu_dirty) {
     if (menu_status_dirty || menu_console_dirty) renderMenuScreenTft();

@@ -173,6 +173,26 @@ public:
     return x + width;
   }
 
+  // Draw a moving description line while keeping the viewport fixed to the
+  // two-row information area. The text origin may begin beyond the right edge.
+  int drawTextMarqueeSmall(int x, int y, const char* text, bool on = true) {
+    if (!text || !text[0]) return x;
+    font_load(&font_kouzuNx6, 1);
+    font_setClip(2, OLED_MENU_W - 2);
+    oledMenuFontCanvas = this;
+    oledMenuFontOn = on;
+    font_drawfunc(oledMenuFontPixel);
+    const int width = font_text(text, (float)x, (float)y, 0xFFFF, 255);
+    font_resetClip();
+    return x + width;
+  }
+
+  static int textWidthSmall(const char* text) {
+    if (!text || !text[0]) return 0;
+    font_load(&font_kouzuNx6, 1);
+    return font_width(text);
+  }
+
   static int textWidth(const char* text, int maxChars = 21) {
     if (!text || maxChars <= 0) return 0;
     char limited[64];
@@ -204,7 +224,9 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
                                  const char* hud1, const char* hud2,
                                  int scrollDirection = 1,
                                  bool showDescription = true,
-                                 bool showHud = true) {
+                                 bool showHud = true,
+                                 int descriptionScrollPx1 = 0,
+                                 int descriptionScrollPx2 = 0) {
   canvas.clear();
   if (!canvas.hasTarget()) return 0;
   if (itemCount < 0) itemCount = 0;
@@ -246,8 +268,10 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
   if (showDescription) {
     // Description occupies the lower area inside submenus. No HUD is drawn.
     //canvas.hline(0, 39, OLED_MENU_W, true);
-    canvas.drawTextClippedSmall(2, 48, description1 ? description1 : "", true, OLED_MENU_W - 4);
-    canvas.drawTextClippedSmall(2, 56, description2 ? description2 : "", true, OLED_MENU_W - 4);
+    canvas.drawTextMarqueeSmall(OLED_MENU_W - descriptionScrollPx1, 48,
+                                description1 ? description1 : "", true);
+    canvas.drawTextMarqueeSmall(OLED_MENU_W - descriptionScrollPx2, 56,
+                                description2 ? description2 : "", true);
   } else if (showHud) {
     // Main-menu HUD is pinned to the bottom edge; intentionally no divider.
     canvas.drawTextClippedSmall(2, 48, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
