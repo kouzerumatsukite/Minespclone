@@ -560,6 +560,7 @@ static void platformLogImpl(const char* format, ...) {
 #endif
 }
 
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
 static void menuSetItem(DeviceMenuItem& item, const char* label, const char* value,
                         const char* d0, const char* d1, const char* d2, const char* d3) {
   item.label = label; item.value = value;
@@ -568,6 +569,19 @@ static void menuSetItem(DeviceMenuItem& item, const char* label, const char* val
   item.tftDescription = nullptr;
   item.tftDescriptionInProgmem = false;
 }
+#else
+// TFT-only build: the four legacy OLED description lines are read only by renderOledMenuScreen(), which
+// is not reachable here. The macro drops those arguments at preprocessing time, so their ~2.8 KB of string
+// literals never reach RAM (ESP8266 keeps plain literals in DRAM). The TFT text comes from
+// menu_tft_descriptions.h in flash.
+static void menuSetItemTft(DeviceMenuItem& item, const char* label, const char* value) {
+  item.label = label; item.value = value;
+  item.description[0] = item.description[1] = item.description[2] = item.description[3] = nullptr;
+  item.tftDescription = nullptr;
+  item.tftDescriptionInProgmem = false;
+}
+#define menuSetItem(item, label, value, d0, d1, d2, d3) menuSetItemTft((item), (label), (value))
+#endif
 
 // TFT menu descriptions are independent, variable-length flash strings.
 // The legacy four-slot fields above remain exclusively for the OLED adapter.
