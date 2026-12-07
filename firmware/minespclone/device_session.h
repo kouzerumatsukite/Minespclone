@@ -1,4 +1,5 @@
 #pragma once
+#include "platform_flash.h"
 // Device session state, configuration, server integration and world lifecycle.
 enum AppState : uint8_t {
   STATE_SPLASH = 0,
@@ -98,7 +99,7 @@ static bool startWorldFromMenu(){
  if(app_state==STATE_PLAYING || app_state==STATE_SPLASH || !fs_ready)return false;
  refreshSavedWorldFlag();
  if(!continueSavedWorld()){
-  char dir[16];snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  char dir[16];platformSnprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   // A missing metadata file is not proof that the region directory is empty.
   if(saved_world_exists||platformExists(dir)) {
    platformLog("[World] Continue blocked: slot data exists; refusing automatic replacement\n");

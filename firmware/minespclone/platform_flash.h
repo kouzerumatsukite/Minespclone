@@ -1,0 +1,36 @@
+#pragma once
+// V63v: keep string LITERALS in flash on ESP8266. Its DRAM holds .rodata, so a plain "..." literal costs RAM.
+// Every macro takes a string LITERAL (PSTR needs one) and only works inside function bodies.
+// Other targets get the plain C behaviour, so native and ESP32 builds are unchanged.
+#include <stdio.h>
+#include <string.h>
+#if defined(ESP8266)
+  #include <pgmspace.h>
+  #ifndef platformSerialPrintf
+  #define platformSerialPrintf(fmt, ...) Serial.printf_P(PSTR(fmt), ##__VA_ARGS__)
+  #endif
+  // snprintf with a flash format: platformSnprintf(buf, size, "fmt %u", value)
+  #define platformSnprintf(buf, n, fmt, ...) snprintf_P((buf), (n), PSTR(fmt), ##__VA_ARGS__)
+  // flash string for APIs that accept __FlashStringHelper* (WebSocket text/textAll, String, Print)
+  #define platformFlash(s) F(s)
+  // WebSocket text()/textAll() take __FlashStringHelper* in ESPAsyncWebServer. If your library copy lacks that
+  // overload, change this ONE macro to String(F(s)) (costs a short-lived heap copy per message).
+  #define platformWsFlash(s) F(s)
+  // flash pointer for APIs that accept PGM_P (send_P, strcmp_P, strncpy_P)
+  #define platformFlashP(s) PSTR(s)
+  // copy a PGM_P string into a RAM buffer (truncates, always terminates)
+  static inline void platformFlashCopy(char* dst, size_t cap, const char* pgm) {
+    if (!cap) return; strncpy_P(dst, pgm, cap - 1); dst[cap - 1] = 0;
+  }
+#else
+  #ifndef platformSerialPrintf
+  #define platformSerialPrintf(...) Serial.printf(__VA_ARGS__)
+  #endif
+  #define platformSnprintf(...) snprintf(__VA_ARGS__)
+  #define platformFlash(s) (s)
+  #define platformWsFlash(s) (s)
+  #define platformFlashP(s) (s)
+  static inline void platformFlashCopy(char* dst, size_t cap, const char* src) {
+    if (!cap) return; strncpy(dst, src, cap - 1); dst[cap - 1] = 0;
+  }
+#endif

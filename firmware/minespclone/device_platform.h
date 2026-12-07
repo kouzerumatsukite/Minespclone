@@ -28,16 +28,20 @@
 
 // V62v diagnostic-only heap trace. Uses Serial directly to avoid routing
 // diagnostics through platformLog/MenuConsole and accidentally allocating it.
-static inline void platformHeapTrace(const char* label) {
+// V63v: the label is a flash string on ESP8266 (copied to a small stack buffer); call through the macro with a literal.
+static inline void platformHeapTraceP(const char* label_pgm) {
 #if defined(ESP8266) || defined(ESP32)
+  char label[40];
+  platformFlashCopy(label, sizeof(label), label_pgm);
   platformSerialPrintf("[HEAP] %-24s free=%u maxBlock=%u\n",
                 label,
                 (unsigned)ESP.getFreeHeap(),
                 (unsigned)ESP.getMaxFreeBlockSize());
 #else
-  (void)label;
+  (void)label_pgm;
 #endif
 }
+#define platformHeapTrace(label) platformHeapTraceP(platformFlashP(label))
 
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>

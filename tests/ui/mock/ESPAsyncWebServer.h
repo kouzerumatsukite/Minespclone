@@ -44,7 +44,7 @@ struct AwsFrameInfo { uint8_t final = 1; uint64_t index = 0, len = 0; uint8_t op
 #define WS_TEXT 1
 struct AsyncWebSocketClient {
   uint32_t id() const { return 1; }
-  void text(const char*) {} void text(const String&) {} void text(const char*, size_t) {}
+  void text(const char*) {} void text(const String&) {} void text(const char*, size_t) {} void text(const __FlashStringHelper*) {}
   IPAddress remoteIP() const { return IPAddress(); }
   bool canSend() const { return true; }
 };
@@ -56,6 +56,7 @@ struct AsyncWebSocket : AsyncWebHandler {
   size_t count() const { return clients; }
   void textAll(const char* m) { sent.push_back(m); }
   void textAll(const String& m) { sent.push_back(m.c_str()); }
+  void textAll(const __FlashStringHelper* m) { sent.push_back((const char*)m); }
   void cleanupClients(uint16_t = 8) {}
   bool availableForWriteAll() { return true; }
   size_t printfAll(const char*, ...) { return 0; }

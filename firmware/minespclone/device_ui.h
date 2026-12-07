@@ -1,4 +1,5 @@
 #pragma once
+#include "platform_flash.h"
 #include "device_oled_menu.h"
 #include "menu_database.h"
 #include "menu_tft_descriptions.h"
@@ -118,7 +119,7 @@ static void drawSplashScreen() {
     oled.setCursor(30, 20); oled.print(F("MINESPCLONE"));
     oled.setCursor(24, 34); oled.print(F("SSD1306 MENU"));
     char ram[20];
-    snprintf(ram, sizeof(ram), "RAM %u KB", (unsigned)(ESP.getFreeHeap()/1024));
+    platformSnprintf(ram, sizeof(ram), "RAM %u KB", (unsigned)(ESP.getFreeHeap()/1024));
     oled.setCursor(18, 52); oled.print(ram);
     oled.display();
   }
@@ -195,8 +196,8 @@ static bool menuStatusSync() {
       strcmp(menu_last_ap, ws_ctrl.ap_ip_str) != 0 ||
       menu_last_free_kb != free_kb || menu_last_ws_clients != clients;
   if (!changed) return false;
-  snprintf(menu_last_sta, sizeof(menu_last_sta), "%s", ws_ctrl.sta_ip_str);
-  snprintf(menu_last_ap, sizeof(menu_last_ap), "%s", ws_ctrl.ap_ip_str);
+  platformSnprintf(menu_last_sta, sizeof(menu_last_sta), "%s", ws_ctrl.sta_ip_str);
+  platformSnprintf(menu_last_ap, sizeof(menu_last_ap), "%s", ws_ctrl.ap_ip_str);
   menu_last_free_kb = free_kb;
   menu_last_ws_clients = clients;
   menu_status_snapshot_valid = true;
@@ -279,7 +280,7 @@ static bool menuLogStartSession() {
 #endif
   if (maxId >= 999999U) maxId = 0;
   const uint32_t nextId = maxId + 1U;
-  snprintf(menu_log_record_path, sizeof(menu_log_record_path),
+  platformSnprintf(menu_log_record_path, sizeof(menu_log_record_path),
            "/logs/session_%06lu.txt", (unsigned long)nextId);
   menu_log_record_file = LittleFS.open(menu_log_record_path, "w");
   if (!menu_log_record_file) {
@@ -363,7 +364,7 @@ static void menuLogRefreshFiles() {
         memcpy(names[j], names[j - 1U], sizeof(names[j]));
       }
       ids[pos] = id;
-      snprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
+      platformSnprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
       menu_log_file_count = newCount;
     }
     dir.close();
@@ -383,12 +384,12 @@ static void menuLogRefreshFiles() {
       memcpy(names[j], names[j - 1U], sizeof(names[j]));
     }
     ids[pos] = id;
-    snprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
+    platformSnprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
     menu_log_file_count = newCount;
   }
 #endif
   for (unsigned i = 0; i < menu_log_file_count; ++i)
-    snprintf(menu_log_files[i], sizeof(menu_log_files[i]), "%s", names[i]);
+    platformSnprintf(menu_log_files[i], sizeof(menu_log_files[i]), "%s", names[i]);
 }
 
 static bool menuLogRemoveSessions() {
@@ -408,7 +409,7 @@ static bool menuLogRemoveSessions() {
         if (slash >= 0) name = name.substring(slash + 1);
         uint32_t id = 0;
         if (menuLogSessionId(name, id)) {
-          snprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
+          platformSnprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
           found = true;
           break;
         }
@@ -421,7 +422,7 @@ static bool menuLogRemoveSessions() {
       const String name = dir.fileName();
       uint32_t id = 0;
       if (menuLogSessionId(name, id)) {
-        snprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
+        platformSnprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
         found = true;
         break;
       }
@@ -530,7 +531,7 @@ static void platformLogImpl(const char* format, ...) {
   menuLogAppend(message);
   if (ws_server.count()) {
     char ws_message[200];
-    const int n=snprintf(ws_message,sizeof(ws_message),"O|%s",message);
+    const int n=platformSnprintf(ws_message,sizeof(ws_message),"O|%s",message);
     if(n>0) ws_server.textAll(ws_message);
   }
 
@@ -673,7 +674,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[3], "Wi-Fi Settings", nullptr, "Configure Wi-Fi mode", "and reconnect Wi-Fi.", "Connection changes;", "network status stays pinned.");
     menuSetItem(items[4], "Log Settings", nullptr, "Configure log recording,", "browse saved sessions,", "or view the live console.", "Manage stored log files.");
   } else if (app_state == STATE_MENU_PLAY) {
-    snprintf(values[0], sizeof(values[0]), "Slot %u", (unsigned)cfg.world_slot + 1U);
+    platformSnprintf(values[0], sizeof(values[0]), "Slot %u", (unsigned)cfg.world_slot + 1U);
     const char* mode = cfg.play_mode == 0 ? "LCD Only" : (cfg.play_mode == 2 ? "LCD+Srv" : "Server");
     menuSetItem(items[0], "Save Slot", values[0], "Choose one of three", "separate slots.", "Terrain and player", "are stored per slot.");
     menuSetItem(items[1], "Run Mode", mode, "LCD Only, LCD+Srv,", "or Server rendering.", "Controls gameplay", "rendering and sync.");
@@ -681,11 +682,11 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[3], "New World", nullptr, "Choose terrain type", "before generation.", "The selected slot is", "replaced on start.");
     menuSetItem(items[4], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_NEW_WORLD) {
-    snprintf(values[0], sizeof(values[0]), "%.12s", terrainName(cfg.world_preset));
-    snprintf(values[1], sizeof(values[1]), "%08lX", (unsigned long)worldSeed);
-    snprintf(values[2], sizeof(values[2]), "%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U);
-    snprintf(values[3], sizeof(values[3]), "%u", (unsigned)cfg.base_ground);
-    snprintf(values[4], sizeof(values[4]), "%u", (unsigned)cfg.water_level);
+    platformSnprintf(values[0], sizeof(values[0]), "%.12s", terrainName(cfg.world_preset));
+    platformSnprintf(values[1], sizeof(values[1]), "%08lX", (unsigned long)worldSeed);
+    platformSnprintf(values[2], sizeof(values[2]), "%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U);
+    platformSnprintf(values[3], sizeof(values[3]), "%u", (unsigned)cfg.base_ground);
+    platformSnprintf(values[4], sizeof(values[4]), "%u", (unsigned)cfg.water_level);
     menuSetItem(items[0], "Preset", values[0], "Choose the terrain", "generation preset.", "Changes terrain", "shape and features.");
     menuSetItem(items[1], "Seed", values[1], "Deterministic seed.", "Same seed + version", "reproduce the same", "generated terrain.");
     menuSetItem(items[2], "Horiz Size", values[2], "Set the loaded world", "window width/depth.", "Larger windows use", "more pool memory.");
@@ -694,20 +695,20 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[5], "Start New World", nullptr, "Generate and save", "the new world.", "Selected save slot", "will be replaced.");
     menuSetItem(items[6], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_ENGINE) {
-    if (cfg.max_pool_slots) snprintf(values[0], sizeof(values[0]), "%u slots", (unsigned)cfg.max_pool_slots);
-    else snprintf(values[0], sizeof(values[0]), "Auto");
-    snprintf(values[1], sizeof(values[1]), "%u", (unsigned)regionstore::configuredCache());
+    if (cfg.max_pool_slots) platformSnprintf(values[0], sizeof(values[0]), "%u slots", (unsigned)cfg.max_pool_slots);
+    else platformSnprintf(values[0], sizeof(values[0]), "Auto");
+    platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)regionstore::configuredCache());
     menuSetItem(items[0], "Slab Pool", values[0], "Max resident 8x8x8", "sub-chunk slots.", "Auto uses free heap;", "manual cap wins.");
     menuSetItem(items[1], "Region Cache", values[1], "Set cached region", "entries.", "More entries reduce", "disk reads, use RAM.");
     menuSetItem(items[2], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_RENDER) {
-    snprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
-    snprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
-    snprintf(values[2], sizeof(values[2]), "%s", cfg.fog_enabled ? "ON" : "OFF");
-    snprintf(values[3], sizeof(values[3]), "%s", cfg.show_crosshair ? "ON" : "OFF");
-    snprintf(values[4], sizeof(values[4]), "%s", cfg.interlaced_lcd ? "ON" : "OFF");
-    snprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 3 ? "Plane AoS" : renderer_mode == 2 ? "Plane SoA" : renderer_mode == 1 ? "V-Sweep" : "HDDA");
-    snprintf(values[6], sizeof(values[6]), "%u", (unsigned)plane_width);
+    platformSnprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
+    platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
+    platformSnprintf(values[2], sizeof(values[2]), "%s", cfg.fog_enabled ? "ON" : "OFF");
+    platformSnprintf(values[3], sizeof(values[3]), "%s", cfg.show_crosshair ? "ON" : "OFF");
+    platformSnprintf(values[4], sizeof(values[4]), "%s", cfg.interlaced_lcd ? "ON" : "OFF");
+    platformSnprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 3 ? "Plane AoS" : renderer_mode == 2 ? "Plane SoA" : renderer_mode == 1 ? "V-Sweep" : "HDDA");
+    platformSnprintf(values[6], sizeof(values[6]), "%u", (unsigned)plane_width);
     menuSetItem(items[0], "FOV", values[0], "Wider view shows", "more surroundings.", "Changes camera", "projection changes.");
     menuSetItem(items[1], renderer_mode == 1 ? "Max Depth" : "Ray Steps", values[1], "Higher values trace", "rays farther.", "More work per pixel;", "lower is faster.");
     menuSetItem(items[2], "Fog", values[2], "Blend distant land", "into the sky color.", "A visual depth cue;", "geometry stays same.");
@@ -723,13 +724,13 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     menuSetItem(items[7], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_WIFI) {
     const char* mode = cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only");
-    snprintf(values[0], sizeof(values[0]), "%s", mode);
+    platformSnprintf(values[0], sizeof(values[0]), "%s", mode);
     menuSetItem(items[0], "Wi-Fi Mode", values[0], "Choose AP/station", "operating mode.", "AP provides local", "control access.");
     menuSetItem(items[1], "Scan Wi-Fi", nullptr, "Find nearby wireless", "networks and select one.", "Enter its password", "with the TFT keyboard.");
     menuSetItem(items[2], "Reconnect Wi-Fi", nullptr, "Retry saved station", "connection now.", "STA/AP status stays", "visible below.");
     menuSetItem(items[3], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
   } else if (app_state == STATE_MENU_LOG_SETTINGS) {
-    snprintf(values[1], sizeof(values[1]), "%s", menu_log_record_enabled ? "ON" : "OFF");
+    platformSnprintf(values[1], sizeof(values[1]), "%s", menu_log_record_enabled ? "ON" : "OFF");
     menuSetItem(items[0], "Show Session Log", nullptr, "Open the live rolling", "console history.", "Arrow keys scroll;", "Select returns here.");
     menuSetItem(items[1], "Record Logs", values[1], "Append logs to flash", "as a separate session.", "Setting is remembered", "across reboots.");
     menuSetItem(items[2], "See Logs", nullptr, "Browse saved session", "log files on LittleFS.", "Newest sessions appear", "first in the list.");
@@ -742,7 +743,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     } else {
       for (unsigned i = 0; i < menu_log_file_count; ++i) {
         const char* digits = menu_log_files[i] + 8;
-        snprintf(values[i], sizeof(values[i]), "#%.6s", digits);
+        platformSnprintf(values[i], sizeof(values[i]), "#%.6s", digits);
         menuSetItem(items[i], "Session", values[i], "Open this saved log", "in the full-screen", "scrollable viewer.", "Select returns to files.");
       }
       menuSetItem(items[menu_log_file_count], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
@@ -919,9 +920,9 @@ static void menuRenderConsole(bool drawStatus, bool drawLog,
   char apLine[56];
   const bool staConnected = ws_ctrl.sta_ip_str[0] &&
       strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
-  snprintf(staLine, sizeof(staLine), "STA %s",
+  platformSnprintf(staLine, sizeof(staLine), "STA %s",
            staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
-  snprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK",
+  platformSnprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK",
            ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
            (unsigned)(ESP.getFreeHeap() / 1024U));
 
@@ -1053,7 +1054,7 @@ static void wifiManagerPollScan() {
       String name = WiFi.SSID(i);
       if (!name.length()) continue;
       const unsigned slot = wifi_scan_count++;
-      snprintf(wifi_scan_ssids[slot], sizeof(wifi_scan_ssids[slot]), "%s", name.c_str());
+      platformSnprintf(wifi_scan_ssids[slot], sizeof(wifi_scan_ssids[slot]), "%s", name.c_str());
       wifi_scan_rssi[slot] = (int8_t)WiFi.RSSI(i);
 #if defined(ESP8266)
       wifi_scan_locked[slot] = WiFi.encryptionType(i) != ENC_TYPE_NONE;
@@ -1077,7 +1078,7 @@ static void wifiManagerPollScan() {
 
 static void wifiManagerBeginPassword(unsigned index) {
   if (index >= wifi_scan_count) return;
-  snprintf(wifi_candidate_ssid, sizeof(wifi_candidate_ssid), "%s", wifi_scan_ssids[index]);
+  platformSnprintf(wifi_candidate_ssid, sizeof(wifi_candidate_ssid), "%s", wifi_scan_ssids[index]);
   wifi_password_input[0] = '\0';
   wifi_keyboard_row = 0;
   wifi_keyboard_col = 0;
@@ -1111,7 +1112,7 @@ static void wifiManagerConnectCandidate() {
   ws_ctrl.sta_connected = false;
   ws_ctrl.sta_connecting = true;
   ws_ctrl.sta_start_ms = millis();
-  snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Connecting...");
+  platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Connecting...");
   wifi_candidate_pending = true;
   wifi_manager_connect_state = 1;
   wifi_ui_page = 3;
@@ -1309,7 +1310,7 @@ static void renderWifiManagerTft() {
         const uint16_t rowFg = selected ? TFT_BLACK : TFT_WHITE;
         lcd.fillRect(0, y, SCREEN_W, 10, rowBg);
         if (index < wifi_scan_count) {
-          char ssidLabel[15]; snprintf(ssidLabel, sizeof(ssidLabel), "%.14s", wifi_scan_ssids[index]);
+          char ssidLabel[15]; platformSnprintf(ssidLabel, sizeof(ssidLabel), "%.14s", wifi_scan_ssids[index]);
           deviceUiDrawText(ssidLabel, 3, y + 1, rowFg, rowBg, 3, 88);
           deviceUiDrawTextf(91, y + 1, rowFg, rowBg, "%d", (int)wifi_scan_rssi[index]);
           deviceUiDrawText(wifi_scan_locked[index] ? "*" : "-", 118, y + 1, rowFg, rowBg, 118, SCREEN_W);
@@ -1391,9 +1392,9 @@ static void renderMenuScreenTft() {
   menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30,
                   &font_kouzuNx8);
   char pageText[12];
-  if (menu_show_log) snprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
-  else if (menu_show_file_log) snprintf(pageText, sizeof(pageText), "OLD-%u", menu_saved_log_scroll);
-  else snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
+  if (menu_show_log) platformSnprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
+  else if (menu_show_file_log) platformSnprintf(pageText, sizeof(pageText), "OLD-%u", menu_saved_log_scroll);
+  else platformSnprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PAGE);
   const int pageWidth = menuFontWidth(pageText);
   menuFontDrawTft(pageText, SCREEN_W - pageWidth - 4, 4, TFT_LIGHTGREY,
@@ -1615,7 +1616,7 @@ static void renderOledMenuScreen() {
 
   const char* title = menuTitleForState();
   char pageText[12];
-  snprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
+  platformSnprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
 
   // Both displays read descriptions from the same selected menu item.
   char description1[64] = {}, description2[64] = {};
@@ -1624,8 +1625,8 @@ static void renderOledMenuScreen() {
   const char* d1 = selected.description[1] ? selected.description[1] : "";
   const char* d2 = selected.description[2] ? selected.description[2] : "";
   const char* d3 = selected.description[3] ? selected.description[3] : "";
-  snprintf(description1, sizeof(description1), "%s%s%s", d0, (d0[0] && d1[0]) ? " " : "", d1);
-  snprintf(description2, sizeof(description2), "%s%s%s", d2, (d2[0] && d3[0]) ? " " : "", d3);
+  platformSnprintf(description1, sizeof(description1), "%s%s%s", d0, (d0[0] && d1[0]) ? " " : "", d1);
+  platformSnprintf(description2, sizeof(description2), "%s%s%s", d2, (d2[0] && d3[0]) ? " " : "", d3);
 
   // Reset the marquee whenever the selected menu item/page changes.
   if (oled_menu_scroll_state != (int)app_state ||
@@ -1650,16 +1651,16 @@ static void renderOledMenuScreen() {
       strcmp(ws_ctrl.ap_ip_str, "0.0.0.0") != 0;
   char hud1[40], hud2[56];
   if (oled_menu_hud_slide == 0) {
-    if (!staAvailable) snprintf(hud1, sizeof(hud1), "STA DISABLED");
-    else if (staConnected) snprintf(hud1, sizeof(hud1), "STA READY %s", ws_ctrl.sta_ip_str);
-    else if (ws_ctrl.sta_connecting) snprintf(hud1, sizeof(hud1), "STA AVAILABLE / CONNECTING");
-    else snprintf(hud1, sizeof(hud1), "STA AVAILABLE / WAITING");
+    if (!staAvailable) platformSnprintf(hud1, sizeof(hud1), "STA DISABLED");
+    else if (staConnected) platformSnprintf(hud1, sizeof(hud1), "STA READY %s", ws_ctrl.sta_ip_str);
+    else if (ws_ctrl.sta_connecting) platformSnprintf(hud1, sizeof(hud1), "STA AVAILABLE / CONNECTING");
+    else platformSnprintf(hud1, sizeof(hud1), "STA AVAILABLE / WAITING");
   } else {
-    if (!apAvailable) snprintf(hud1, sizeof(hud1), "AP DISABLED");
-    else if (apActive) snprintf(hud1, sizeof(hud1), "AP READY %s", ws_ctrl.ap_ip_str);
-    else snprintf(hud1, sizeof(hud1), "AP AVAILABLE / INACTIVE");
+    if (!apAvailable) platformSnprintf(hud1, sizeof(hud1), "AP DISABLED");
+    else if (apActive) platformSnprintf(hud1, sizeof(hud1), "AP READY %s", ws_ctrl.ap_ip_str);
+    else platformSnprintf(hud1, sizeof(hud1), "AP AVAILABLE / INACTIVE");
   }
-  snprintf(hud2, sizeof(hud2), "WS:%u FREE:%uK",
+  platformSnprintf(hud2, sizeof(hud2), "WS:%u FREE:%uK",
            (unsigned)ws_ctrl.client_count,
            (unsigned)(ESP.getFreeHeap() / 1024U));
 
@@ -1849,7 +1850,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
 #if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
         platformLog("[LOG] Saved log viewer requires TFT display\n");
 #else
-        snprintf(menu_log_view_path, sizeof(menu_log_view_path), "/logs/%s", menu_log_files[(unsigned)menu_cursor]);
+        platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "/logs/%s", menu_log_files[(unsigned)menu_cursor]);
         menu_saved_log_scroll = 0;
         File selectedLog = LittleFS.open(menu_log_view_path, "r");
         menu_saved_log_total_rows = selectedLog ? menuLogCountVisualRows(selectedLog) : 0U;

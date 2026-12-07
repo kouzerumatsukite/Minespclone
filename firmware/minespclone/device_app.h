@@ -1,4 +1,5 @@
 #pragma once
+#include "platform_flash.h"
 // Arduino application lifecycle and frame loop.
 // ============================================================================
 // 10. ARDUINO SETUP & MAIN LOOP
@@ -90,14 +91,14 @@ static void handleCameraCommand() {
   const uint8_t cmd=camera_command;
   if(!cmd) return;
   camera_command=0;
-  if(cmd==3) {camera_hold=false; clearCameraInput(); ws_server.textAll("U|ok|Movement resumed"); return;}
+  if(cmd==3) {camera_hold=false; clearCameraInput(); ws_server.textAll(platformWsFlash("U|ok|Movement resumed")); return;}
   if(bench_hold || bench_active || app_state!=STATE_PLAYING || cfg.play_mode==1) {
-    ws_server.textAll("U|error|Stop benchmark and enter LCD play mode first"); return;
+    ws_server.textAll(platformWsFlash("U|error|Stop benchmark and enter LCD play mode first")); return;
   }
   if(cmd==1) {
     camera_hold=true; clearCameraInput();
     char buf[192];
-    snprintf(buf,sizeof(buf),"U|saved|%08lx,%08lx,%08lx,%08lx,%08lx,%ld,%ld,%u,%u,%u,%u,%u,%u,%08lx,%u",
+    platformSnprintf(buf,sizeof(buf),"U|saved|%08lx,%08lx,%08lx,%08lx,%08lx,%ld,%ld,%u,%u,%u,%u,%u,%u,%08lx,%u",
       (unsigned long)cameraFloatBits(player.x),(unsigned long)cameraFloatBits(player.y),
       (unsigned long)cameraFloatBits(player.z),(unsigned long)cameraFloatBits(player.yaw),
       (unsigned long)cameraFloatBits(player.pitch),(long)stream_offset_x,(long)stream_offset_z,
@@ -110,23 +111,23 @@ static void handleCameraCommand() {
               yaw=cameraBitsFloat(c.yaw), pitch=cameraBitsFloat(c.pitch);
   if(c.slot!=cfg.world_slot || c.h!=cfg.world_h || c.cols!=cfg.cols_xz || c.ground!=cfg.base_ground ||
      c.water!=cfg.water_level || c.preset!=cfg.world_preset || c.seed!=worldSeed || c.generator!=generatorVersion) {
-    ws_server.textAll("U|error|World slot or generation settings differ"); return;
+    ws_server.textAll(platformWsFlash("U|error|World slot or generation settings differ")); return;
   }
   if(!isfinite(x)||!isfinite(y)||!isfinite(z)||!isfinite(yaw)||!isfinite(pitch)||
      x<0||x>=active_world_w||z<0||z>=active_world_d||y<0||y>active_world_h+64||fabsf(pitch)>1.25f||
      c.ox%CHUNK_W||c.oz%CHUNK_W) {
-    ws_server.textAll("U|error|Camera coordinates out of range"); return;
+    ws_server.textAll(platformWsFlash("U|error|Camera coordinates out of range")); return;
   }
   const bool relocate=c.ox!=stream_offset_x || c.oz!=stream_offset_z;
   if(relocate) {
     // Never discard unsaved edits when relocating the streaming window.
     for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx)
       if(getRingColumn(cx,cz).dirty) {
-        ws_server.textAll("U|error|Save world via menu before restoring another window"); return;
+        ws_server.textAll(platformWsFlash("U|error|Save world via menu before restoring another window")); return;
       }
     releasePlaneLanes();
     if(!resetPoolAndGrid()) {
-      ws_server.textAll("U|error|Camera restore failed: sub-chunk pool unavailable");
+      ws_server.textAll(platformWsFlash("U|error|Camera restore failed: sub-chunk pool unavailable"));
       return;
     }
     stream_offset_x=c.ox; stream_offset_z=c.oz; ring_origin_cx=ring_origin_cz=0;
@@ -135,7 +136,7 @@ static void handleCameraCommand() {
   camera_hold=true; clearCameraInput(); player.target={};
   if(relocate) update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y, "camera-restore");
   lcd_interlace_phase=0;
-  ws_server.textAll(relocate ? "U|ok|Camera restored and window reloaded; frozen" : "U|ok|Camera restored and frozen");
+  ws_server.textAll(relocate ? platformWsFlash("U|ok|Camera restored and window reloaded; frozen") : platformWsFlash("U|ok|Camera restored and frozen"));
 }
 
 static void appLoop() {
@@ -216,7 +217,7 @@ static void appLoop() {
     const BenchRequest r=bench_request; bench_requested=false; bench_active=false;
     bool ok=app_state==STATE_PLAYING && cfg.play_mode!=1;
     if(!ok) {
-      char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
+      char b[96]; platformSnprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
       renderer_mode=r.mode; vertical_sweep=r.mode==1;
       plane_width=r.width;
@@ -402,7 +403,7 @@ static void appLoop() {
   platformYield();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_GAME_RESUMED);
   if(bench_active && bench_render_failed) {
-    char b[96]; snprintf(b,sizeof(b),"J|%u|SKIPPED (lane allocation failed)",bench_id);
+    char b[96]; platformSnprintf(b,sizeof(b),"J|%u|SKIPPED (lane allocation failed)",bench_id);
     bench_active=false; bench_hold_since=millis(); ws_server.textAll(b);
   } else if(bench_active) {
     if(bench_warmup) {bench_warmup=false; bench_begin=micros();}
@@ -415,16 +416,16 @@ static void appLoop() {
 #else
         char b[128];
 #endif
-        snprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u",bench_id,
+        platformSnprintf(b,sizeof(b),"J|%u|%.3f|%.2f|%lu|%lu|%u",bench_id,
           bench_frames*1000000.0/elapsed,bench_render_us/(1000.0*bench_frames),
           (unsigned long)bench_frames,(unsigned long)(elapsed/1000),ESP.getFreeHeap());
 #if TRAVERSAL_PROFILE
         if(renderer_mode==0) {
           const size_t n=strlen(b);
-          snprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u size0/1/2/4/8=%u/%u/%u/%u/%u cubeBoundaryEvents=%u hits=%u",prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.size[0],prof.size[1],prof.size[2],prof.size[4],prof.size[8],prof.iterativeEvents,prof.hits);
+          platformSnprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u size0/1/2/4/8=%u/%u/%u/%u/%u cubeBoundaryEvents=%u hits=%u",prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.size[0],prof.size[1],prof.size[2],prof.size[4],prof.size[8],prof.iterativeEvents,prof.hits);
         } else if(renderer_mode>=2) {
           const size_t n=strlen(b);
-          snprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u cacheHit=%u cacheMiss=%u emptyReuse=%u size0/1/2/4/8=%u/%u/%u/%u/%u fast8=%u fallback8=%u iterativeEvents=%u batchedEvents=%u planeIterations=%u planesSkipped=%u hits=%u init_us=%u traversal_us=%u lcd_us=%u",
+          platformSnprintf(b+n,sizeof(b)-n,"|PROFILE totals: rows=%u rejected=%u rays=%u visits=%u cacheHit=%u cacheMiss=%u emptyReuse=%u size0/1/2/4/8=%u/%u/%u/%u/%u fast8=%u fallback8=%u iterativeEvents=%u batchedEvents=%u planeIterations=%u planesSkipped=%u hits=%u init_us=%u traversal_us=%u lcd_us=%u",
             prof.rows,prof.rejectedRows,prof.rays,prof.visits,prof.cacheHits,prof.cacheMisses,prof.emptyReuse,
             prof.size[0],prof.size[1],prof.size[2],prof.size[4],prof.size[8],prof.fast8,prof.fallback8,
             prof.iterativeEvents,prof.batchedEvents,prof.planeIterations,prof.planesSkipped,prof.hits,prof.initUs,prof.traverseUs,prof.lcdUs);

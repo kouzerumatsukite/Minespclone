@@ -1,10 +1,11 @@
 #pragma once
+#include "platform_flash.h"
 #include "codec.h"
 // Indexed immutable snapshots and append-only gameplay overlays.
 namespace regionstore {
 static unsigned key(int32_t x,int y,int32_t z){return ((uint32_t(z)&3)*4+(uint32_t(x)&3))*4+y;}
 static int32_t regionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;}
-static void path(char* p,size_t n,unsigned world,int32_t x,int32_t z){snprintf(p,n,"/w%u/r_%ld_%ld.r55",world,(long)regionCoord(x),(long)regionCoord(z));}
+static void path(char* p,size_t n,unsigned world,int32_t x,int32_t z){platformSnprintf(p,n,"/w%u/r_%ld_%ld.r55",world,(long)regionCoord(x),(long)regionCoord(z));}
 static void variant(char* out,const char* p,const char* suffix){size_t i=0;while(p[i]&&p[i]!='.') {out[i]=p[i];++i;}while(*suffix)out[i++]=*suffix++;out[i]=0;}
 static bool parseRegionPath(const char* path,int32_t& rx,int32_t& rz,bool& dirty){
  const char* b=strrchr(path,'/');b=b?b+1:path;if(b[0]!='r'||b[1]!='_')return false;
@@ -374,7 +375,7 @@ static void collectDirtyRegionVisitor(const char* p,void* context){
 }
 static bool compactOneRegion(const char* dir,int32_t x,int32_t z,uint32_t done,uint32_t total,
                              CompactProgressCallback progress){
- char p[64];const int n=snprintf(p,sizeof(p),"%s/r_%ld_%ld.r55",dir,(long)x,(long)z);
+ char p[64];const int n=platformSnprintf(p,sizeof(p),"%s/r_%ld_%ld.r55",dir,(long)x,(long)z);
  if(n<=0||size_t(n)>=sizeof(p))return false;
  static bool compactOK=false;
  static uint16_t completedColumnMask=0;

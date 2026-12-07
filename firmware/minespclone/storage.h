@@ -1,4 +1,5 @@
 #pragma once
+#include "platform_flash.h"
 // World persistence; included after engine state and voxel helpers.
 #include "region.h"
 #include "save_map.h"
@@ -14,7 +15,7 @@
 #endif
 
 static void getMetaFilePath(char *out, size_t out_sz, uint8_t slot) {
-  snprintf(out, out_sz, "/w%u/meta.bin", slot);
+  platformSnprintf(out, out_sz, "/w%u/meta.bin", slot);
 }
 
 static void refreshSavedWorldFlag() {
@@ -53,7 +54,7 @@ static int saveOneDirtySubChunk(int cx, int cz) {
   else memset(snapshot,0,sizeof(snapshot));
 
   char dir[16], path[64];
-  snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  platformSnprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   if (!platformExists(dir)) platformMkdir(dir);
   if (!platformExists(dir)) {
     platformLog("[save] failed chunk %ld,%d,%ld reason=mkdir\n",(long)gx,sy,(long)gz);
@@ -198,7 +199,7 @@ static void saveMapBuildVisitor(const char* p,void* context){
     ++progress->processed;
     const unsigned percent=progress->total?
       (unsigned)((uint64_t(progress->processed)*100U)/progress->total):100U;
-    char label[32];snprintf(label,sizeof(label),"Preparing save...%u%%",percent);
+    char label[32];platformSnprintf(label,sizeof(label),"Preparing save...%u%%",percent);
     saveProgressDraw(label,percent,SAVE_UI_RED);
   }
   platformSavePollCancel(false); // M cannot cancel the RAM-to-overlay flush.
@@ -209,14 +210,14 @@ static void saveMapBuildVisitor(const char* p,void* context){
 // incrementally by the compaction callback.
 static void saveProgressRefresh(unsigned overall,bool redrawMap=true){
   if(overall>100)overall=100;
-  char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);
+  char label[32];platformSnprintf(label,sizeof(label),"Saving world... %u%%",overall);
   save_progress_overall=overall;
   if(!redrawMap){
     platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
     return;
   }
   platformSaveUiClearMap(save_progress_layout.side);
-  char dir[16];snprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  char dir[16];platformSnprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   platformVisitRegionFiles(dir,saveMapBuildVisitor,nullptr);
   // RAM-resident edits are red and remain visible over other stages when map
   // aggregation causes multiple chunk columns to share a pixel.
@@ -272,7 +273,7 @@ static void saveCompactionProgress(unsigned done,unsigned total,unsigned current
   }
 #endif
 #if !MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
-  char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);
+  char label[32];platformSnprintf(label,sizeof(label),"Saving world... %u%%",overall);
   // Redraw the active region's yellow/green transition and the matching bar.
   platformSaveUiProgress(label,overall,SAVE_UI_GREEN,save_progress_layout.side);
 #endif
@@ -285,8 +286,8 @@ static bool saveShouldStopCompaction(){
 
 static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
   char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
-  snprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
-  snprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
+  platformSnprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
+  platformSnprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_PREPARE);
   if(platformExists(tmp)&&!platformRemove(tmp))return false;
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_WRITE);
@@ -324,7 +325,7 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   platformSavePollCancel(false); // Discard any M buffered before save began.
   save_compaction_cancel_requested=false;
 
-  char dir_path[16];snprintf(dir_path,sizeof(dir_path),"/w%u",cfg.world_slot);
+  char dir_path[16];platformSnprintf(dir_path,sizeof(dir_path),"/w%u",cfg.world_slot);
   platformSaveUiReset();
   // Show feedback before even enumerating LittleFS. A temporary one-region
   // map is replaced once the discovery pass has established the true bounds.
@@ -400,7 +401,7 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
       saveProgressPaintChunkColumn((stream_offset_x>>3)+cx,(stream_offset_z>>3)+cz,SAVE_MAP_RED);
     }
     const unsigned overall=dirtyColumns?(unsigned)((uint64_t(n+1)*50U)/dirtyColumns):50U;
-    char label[32];snprintf(label,sizeof(label),"Saving world... %u%%",overall);
+    char label[32];platformSnprintf(label,sizeof(label),"Saving world... %u%%",overall);
     saveProgressDraw(label,overall,SAVE_UI_GREEN);
     platformSavePollCancel(false); // Phase 1 is deliberately non-interruptible.
     platformYield();
@@ -482,7 +483,7 @@ static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
 static void deleteSavedWorldSlot(uint8_t slot) {
   if (!fs_ready) return;
   char dir_path[16];
-  snprintf(dir_path, sizeof(dir_path), "/w%u", slot);
+  platformSnprintf(dir_path, sizeof(dir_path), "/w%u", slot);
   if (!platformExists(dir_path)) return;
 
   regionstore::invalidateCache();
@@ -507,8 +508,8 @@ static bool readSavedWorldMetaCandidate(const char* path,SavedWorldMeta &meta) {
 static bool readSavedWorldMeta(SavedWorldMeta &meta) {
   if (!fs_ready) return false;
   char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
-  snprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
-  snprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
+  platformSnprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
+  platformSnprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
   // Recover an interrupted metadata commit. A verified temp is the newest
   // complete image; otherwise restore the previous committed backup.
   if(!platformExists(path)){

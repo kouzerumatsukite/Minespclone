@@ -1,9 +1,6 @@
 #pragma once
 
-// Normally defined by device_diagnostics.h (flash-resident format on ESP8266); fallback for other hosts/tests.
-#ifndef platformSerialPrintf
-#define platformSerialPrintf(...) Serial.printf(__VA_ARGS__)
-#endif
+#include "platform_flash.h"
 // World residency, pool, voxel access, streaming and lifecycle; requires shared engine state.
 // ============================================================================
 // 2. WORLD, BLOCK & SPARSE SUB-CHUNK ARCHITECTURE CONSTANTS

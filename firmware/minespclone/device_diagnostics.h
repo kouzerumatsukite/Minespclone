@@ -9,15 +9,7 @@
 #include <stdint.h>
 #include <stddef.h>
 
-// Serial printf whose format string is a literal kept in flash on ESP8266 (RAM is the scarce resource:
-// a plain "..." literal costs its length in DRAM). Pass a string LITERAL only. Other targets: plain printf.
-#ifndef platformSerialPrintf
-#if defined(ESP8266)
-#define platformSerialPrintf(fmt, ...) Serial.printf_P(PSTR(fmt), ##__VA_ARGS__)
-#else
-#define platformSerialPrintf(...) Serial.printf(__VA_ARGS__)
-#endif
-#endif
+#include "platform_flash.h" // platformSerialPrintf / platformSnprintf / platformFlash: literals stay in flash on ESP8266
 
 #if defined(ESP8266)
 #include <Arduino.h>
@@ -313,160 +305,178 @@ static uint32_t checksumWords(const uint32_t* words, size_t count) {
   return h;
 }
 
-static const char* stageName(uint32_t stage) {
+static const char* stageNameP(uint32_t stage) {
   switch (stage) {
-    case STAGE_BOOT: return "BOOT";
-    case STAGE_FILESYSTEM: return "FILESYSTEM_CONFIG";
-    case STAGE_DISPLAY_INIT: return "DISPLAY_INIT";
-    case STAGE_TEXTURE_INIT: return "TEXTURE_INIT";
-    case STAGE_WIFI_INIT: return "WIFI_INIT";
-    case STAGE_SPLASH_DRAW: return "SPLASH_DRAW";
-    case STAGE_SPLASH_IDLE: return "SPLASH_IDLE";
-    case STAGE_MENU_MAIN: return "MENU_MAIN";
-    case STAGE_MENU_PLAY: return "MENU_PLAY";
-    case STAGE_MENU_NEW_WORLD: return "MENU_NEW_WORLD";
-    case STAGE_MENU_ENGINE: return "MENU_ENGINE";
-    case STAGE_MENU_RENDER: return "MENU_RENDER";
-    case STAGE_MENU_RENDER_DONE: return "MENU_RENDER_DONE";
-    case STAGE_MENU_RENDER_SETTINGS: return "MENU_RENDER_SETTINGS";
-    case STAGE_MENU_WIFI: return "MENU_WIFI";
-    case STAGE_GAMEPLAY: return "GAMEPLAY";
-    case STAGE_GAME_RENDER: return "GAME_RENDER";
-    case STAGE_WIFI_DISCONNECT: return "WIFI_DISCONNECT";
-    case STAGE_WIFI_SLEEP_MODE: return "WIFI_SLEEP_MODE";
-    case STAGE_WIFI_PERSISTENCE: return "WIFI_PERSISTENCE";
-    case STAGE_WIFI_MODE: return "WIFI_MODE";
-    case STAGE_WIFI_SOFTAP: return "WIFI_SOFTAP";
-    case STAGE_WIFI_AP_IP: return "WIFI_AP_IP";
-    case STAGE_WIFI_STA_BEGIN: return "WIFI_STA_BEGIN";
-    case STAGE_WIFI_CONFIG_DONE: return "WIFI_CONFIG_DONE";
-    case STAGE_WIFI_WS_AUTH: return "WIFI_WS_AUTH";
-    case STAGE_WIFI_WS_EVENT: return "WIFI_WS_EVENT";
-    case STAGE_WIFI_HTTP_HANDLER: return "WIFI_HTTP_HANDLER";
-    case STAGE_WIFI_ROOT_ROUTE: return "WIFI_ROOT_ROUTE";
-    case STAGE_WIFI_BENCH_ROUTE: return "WIFI_BENCH_ROUTE";
-    case STAGE_WIFI_ADMIN_ROUTES: return "WIFI_ADMIN_ROUTES";
-    case STAGE_WIFI_HTTP_BEGIN: return "WIFI_HTTP_BEGIN";
-    case STAGE_LOOP_WS_CLEANUP: return "LOOP_WS_CLEANUP";
-    case STAGE_LOOP_WIFI_POLL: return "LOOP_WIFI_POLL";
-    case STAGE_LOOP_ADMIN_SERVICE: return "LOOP_ADMIN_SERVICE";
-    case STAGE_LOOP_CAMERA_COMMAND: return "LOOP_CAMERA_COMMAND";
-    case STAGE_LOOP_SPLASH_WAIT: return "LOOP_SPLASH_WAIT";
-    case STAGE_LOOP_MENU_SERVICE: return "LOOP_MENU_SERVICE";
-    case STAGE_LOOP_MENU_INPUT: return "LOOP_MENU_INPUT";
-    case STAGE_WIFI_SERVER_READY: return "WIFI_SERVER_READY";
-    case STAGE_LOOP_SPLASH_YIELD: return "LOOP_SPLASH_YIELD";
-    case STAGE_LOOP_MENU_YIELD: return "LOOP_MENU_YIELD";
-    case STAGE_LOOP_SPLASH_RESUMED: return "LOOP_SPLASH_RESUMED";
-    case STAGE_SPLASH_SNAPSHOT_DONE: return "SPLASH_SNAPSHOT_DONE";
-    case STAGE_APP_LOOP_RETURNED: return "APP_LOOP_RETURNED";
-    case STAGE_LOOP_END_SCHEDULED: return "LOOP_END_SCHEDULED";
-    case STAGE_LOOP_END_SCHEDULED_DONE: return "LOOP_END_SCHEDULED_DONE";
-    case STAGE_LOOP_END_RECURRENT: return "LOOP_END_RECURRENT";
-    case STAGE_LOOP_END_DONE: return "LOOP_END_DONE";
-    case STAGE_ADMIN_MAILBOX_TAKE: return "ADMIN_MAILBOX_TAKE";
-    case STAGE_ADMIN_MAILBOX_READY: return "ADMIN_MAILBOX_READY";
-    case STAGE_ADMIN_COMMAND_BEGIN: return "ADMIN_COMMAND_BEGIN";
-    case STAGE_ADMIN_CMD_START_WORLD: return "ADMIN_CMD_START_WORLD";
-    case STAGE_ADMIN_CMD_SAVE_WORLD: return "ADMIN_CMD_SAVE_WORLD";
-    case STAGE_ADMIN_CMD_STOP_WORLD: return "ADMIN_CMD_STOP_WORLD";
-    case STAGE_ADMIN_CMD_ENGINE_CONFIG: return "ADMIN_CMD_ENGINE_CONFIG";
-    case STAGE_ADMIN_CMD_WIFI_CONFIG: return "ADMIN_CMD_WIFI_CONFIG";
-    case STAGE_ADMIN_CMD_TOGGLE_WORLD: return "ADMIN_CMD_TOGGLE_WORLD";
-    case STAGE_ADMIN_COMMAND_DONE: return "ADMIN_COMMAND_DONE";
-    case STAGE_ADMIN_STATUS_THROTTLE: return "ADMIN_STATUS_THROTTLE";
-    case STAGE_ADMIN_STATUS_FORMAT: return "ADMIN_STATUS_FORMAT";
-    case STAGE_ADMIN_STATUS_PUBLISH: return "ADMIN_STATUS_PUBLISH";
-    case STAGE_ADMIN_STATUS_DONE: return "ADMIN_STATUS_DONE";
-    case STAGE_LOOP_ADMIN_RETURNED: return "LOOP_ADMIN_RETURNED";
-    case STAGE_MENU_RENDER_PREPARE: return "MENU_RENDER_PREPARE";
-    case STAGE_MENU_RENDER_CLEAR: return "MENU_RENDER_CLEAR";
-    case STAGE_MENU_RENDER_HEADER: return "MENU_RENDER_HEADER";
-    case STAGE_MENU_RENDER_TITLE: return "MENU_RENDER_TITLE";
-    case STAGE_MENU_RENDER_LOG: return "MENU_RENDER_LOG";
-    case STAGE_MENU_RENDER_ITEMS: return "MENU_RENDER_ITEMS";
-    case STAGE_MENU_RENDER_DESCRIPTION: return "MENU_RENDER_DESCRIPTION";
-    case STAGE_MENU_RENDER_CONSOLE: return "MENU_RENDER_CONSOLE";
-    case STAGE_MENU_RENDER_PAGE: return "MENU_RENDER_PAGE";
-    case STAGE_LOOP_MENU_RESUMED: return "LOOP_MENU_RESUMED";
-    case STAGE_GAME_RENDER_HDDA: return "GAME_RENDER_HDDA";
-    case STAGE_GAME_RENDER_VERTICAL_SWEEP: return "GAME_RENDER_VERTICAL_SWEEP";
-    case STAGE_GAME_RENDER_PLANE_SWEEP: return "GAME_RENDER_PLANE_SWEEP";
-    case STAGE_GAME_RENDER_DONE: return "GAME_RENDER_DONE";
-    case STAGE_LOOP_GAME_YIELD: return "LOOP_GAME_YIELD";
-    case STAGE_LOOP_GAME_RESUMED: return "LOOP_GAME_RESUMED";
-    case STAGE_STACK_PROBE_ADMIN_SERVICE: return "STACK_PROBE_ADMIN_SERVICE";
-    case STAGE_STACK_PROBE_PLANE_RELEASE: return "STACK_PROBE_PLANE_RELEASE";
-    case STAGE_STACK_PROBE_MENU_STATUS: return "STACK_PROBE_MENU_STATUS";
-    case STAGE_STACK_PROBE_MENU_INPUT: return "STACK_PROBE_MENU_INPUT";
-    case STAGE_STACK_PROBE_MENU_RENDER: return "STACK_PROBE_MENU_RENDER";
-    case STAGE_STACK_PROBE_GAME_RENDER: return "STACK_PROBE_GAME_RENDER";
-    case STAGE_STACK_PROBE_LOOP_END: return "STACK_PROBE_LOOP_END";
-    case STAGE_STACK_PROBE_STOP_WORLD_SAVE: return "STACK_PROBE_STOP_WORLD_SAVE";
-    case STAGE_STACK_PROBE_SAVE_DISCOVERY: return "STACK_PROBE_SAVE_DISCOVERY";
-    case STAGE_STACK_PROBE_SAVE_MAP_BUILD: return "STACK_PROBE_SAVE_MAP_BUILD";
-    case STAGE_STACK_PROBE_SAVE_COLUMN_FLUSH: return "STACK_PROBE_SAVE_COLUMN_FLUSH";
-    case STAGE_STACK_PROBE_SAVE_POOL_RELEASE: return "STACK_PROBE_SAVE_POOL_RELEASE";
-    case STAGE_STACK_PROBE_SAVE_MAP_REFRESH: return "STACK_PROBE_SAVE_MAP_REFRESH";
-    case STAGE_STACK_PROBE_SAVE_META_ATOMIC: return "STACK_PROBE_SAVE_META_ATOMIC";
-    case STAGE_STACK_PROBE_SAVE_DIRTY_COUNT: return "STACK_PROBE_SAVE_DIRTY_COUNT";
-    case STAGE_STACK_PROBE_SAVE_COMPACT_WORLD: return "STACK_PROBE_SAVE_COMPACT_WORLD";
-    case STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT: return "STACK_PROBE_COMPACT_WORLD_COLLECT";
-    case STAGE_STACK_PROBE_COMPACT_WORLD_SORT: return "STACK_PROBE_COMPACT_WORLD_SORT";
-    case STAGE_STACK_PROBE_COMPACT_ONE_REGION: return "STACK_PROBE_COMPACT_ONE_REGION";
-    case STAGE_STACK_PROBE_REGION_COMPACT_SCAN: return "STACK_PROBE_REGION_COMPACT_SCAN";
-    case STAGE_STACK_PROBE_REGION_COMPACT_WRITE: return "STACK_PROBE_REGION_COMPACT_WRITE";
-    case STAGE_STACK_PROBE_REGION_COMPACT_FINISH: return "STACK_PROBE_REGION_COMPACT_FINISH";
-    case STAGE_STACK_PROBE_REGION_COMPACT_VERIFY: return "STACK_PROBE_REGION_COMPACT_VERIFY";
-    case STAGE_STACK_PROBE_REGION_COMPACT_COMMIT: return "STACK_PROBE_REGION_COMPACT_COMMIT";
-    case STAGE_STACK_PROBE_COMPACT_WORLD_COUNT: return "STACK_PROBE_COMPACT_WORLD_COUNT";
-    case STAGE_STACK_PROBE_COMPACT_PROGRESS: return "STACK_PROBE_COMPACT_PROGRESS";
-    default: return "UNKNOWN";
+    case STAGE_BOOT: return platformFlashP("BOOT");
+    case STAGE_FILESYSTEM: return platformFlashP("FILESYSTEM_CONFIG");
+    case STAGE_DISPLAY_INIT: return platformFlashP("DISPLAY_INIT");
+    case STAGE_TEXTURE_INIT: return platformFlashP("TEXTURE_INIT");
+    case STAGE_WIFI_INIT: return platformFlashP("WIFI_INIT");
+    case STAGE_SPLASH_DRAW: return platformFlashP("SPLASH_DRAW");
+    case STAGE_SPLASH_IDLE: return platformFlashP("SPLASH_IDLE");
+    case STAGE_MENU_MAIN: return platformFlashP("MENU_MAIN");
+    case STAGE_MENU_PLAY: return platformFlashP("MENU_PLAY");
+    case STAGE_MENU_NEW_WORLD: return platformFlashP("MENU_NEW_WORLD");
+    case STAGE_MENU_ENGINE: return platformFlashP("MENU_ENGINE");
+    case STAGE_MENU_RENDER: return platformFlashP("MENU_RENDER");
+    case STAGE_MENU_RENDER_DONE: return platformFlashP("MENU_RENDER_DONE");
+    case STAGE_MENU_RENDER_SETTINGS: return platformFlashP("MENU_RENDER_SETTINGS");
+    case STAGE_MENU_WIFI: return platformFlashP("MENU_WIFI");
+    case STAGE_GAMEPLAY: return platformFlashP("GAMEPLAY");
+    case STAGE_GAME_RENDER: return platformFlashP("GAME_RENDER");
+    case STAGE_WIFI_DISCONNECT: return platformFlashP("WIFI_DISCONNECT");
+    case STAGE_WIFI_SLEEP_MODE: return platformFlashP("WIFI_SLEEP_MODE");
+    case STAGE_WIFI_PERSISTENCE: return platformFlashP("WIFI_PERSISTENCE");
+    case STAGE_WIFI_MODE: return platformFlashP("WIFI_MODE");
+    case STAGE_WIFI_SOFTAP: return platformFlashP("WIFI_SOFTAP");
+    case STAGE_WIFI_AP_IP: return platformFlashP("WIFI_AP_IP");
+    case STAGE_WIFI_STA_BEGIN: return platformFlashP("WIFI_STA_BEGIN");
+    case STAGE_WIFI_CONFIG_DONE: return platformFlashP("WIFI_CONFIG_DONE");
+    case STAGE_WIFI_WS_AUTH: return platformFlashP("WIFI_WS_AUTH");
+    case STAGE_WIFI_WS_EVENT: return platformFlashP("WIFI_WS_EVENT");
+    case STAGE_WIFI_HTTP_HANDLER: return platformFlashP("WIFI_HTTP_HANDLER");
+    case STAGE_WIFI_ROOT_ROUTE: return platformFlashP("WIFI_ROOT_ROUTE");
+    case STAGE_WIFI_BENCH_ROUTE: return platformFlashP("WIFI_BENCH_ROUTE");
+    case STAGE_WIFI_ADMIN_ROUTES: return platformFlashP("WIFI_ADMIN_ROUTES");
+    case STAGE_WIFI_HTTP_BEGIN: return platformFlashP("WIFI_HTTP_BEGIN");
+    case STAGE_LOOP_WS_CLEANUP: return platformFlashP("LOOP_WS_CLEANUP");
+    case STAGE_LOOP_WIFI_POLL: return platformFlashP("LOOP_WIFI_POLL");
+    case STAGE_LOOP_ADMIN_SERVICE: return platformFlashP("LOOP_ADMIN_SERVICE");
+    case STAGE_LOOP_CAMERA_COMMAND: return platformFlashP("LOOP_CAMERA_COMMAND");
+    case STAGE_LOOP_SPLASH_WAIT: return platformFlashP("LOOP_SPLASH_WAIT");
+    case STAGE_LOOP_MENU_SERVICE: return platformFlashP("LOOP_MENU_SERVICE");
+    case STAGE_LOOP_MENU_INPUT: return platformFlashP("LOOP_MENU_INPUT");
+    case STAGE_WIFI_SERVER_READY: return platformFlashP("WIFI_SERVER_READY");
+    case STAGE_LOOP_SPLASH_YIELD: return platformFlashP("LOOP_SPLASH_YIELD");
+    case STAGE_LOOP_MENU_YIELD: return platformFlashP("LOOP_MENU_YIELD");
+    case STAGE_LOOP_SPLASH_RESUMED: return platformFlashP("LOOP_SPLASH_RESUMED");
+    case STAGE_SPLASH_SNAPSHOT_DONE: return platformFlashP("SPLASH_SNAPSHOT_DONE");
+    case STAGE_APP_LOOP_RETURNED: return platformFlashP("APP_LOOP_RETURNED");
+    case STAGE_LOOP_END_SCHEDULED: return platformFlashP("LOOP_END_SCHEDULED");
+    case STAGE_LOOP_END_SCHEDULED_DONE: return platformFlashP("LOOP_END_SCHEDULED_DONE");
+    case STAGE_LOOP_END_RECURRENT: return platformFlashP("LOOP_END_RECURRENT");
+    case STAGE_LOOP_END_DONE: return platformFlashP("LOOP_END_DONE");
+    case STAGE_ADMIN_MAILBOX_TAKE: return platformFlashP("ADMIN_MAILBOX_TAKE");
+    case STAGE_ADMIN_MAILBOX_READY: return platformFlashP("ADMIN_MAILBOX_READY");
+    case STAGE_ADMIN_COMMAND_BEGIN: return platformFlashP("ADMIN_COMMAND_BEGIN");
+    case STAGE_ADMIN_CMD_START_WORLD: return platformFlashP("ADMIN_CMD_START_WORLD");
+    case STAGE_ADMIN_CMD_SAVE_WORLD: return platformFlashP("ADMIN_CMD_SAVE_WORLD");
+    case STAGE_ADMIN_CMD_STOP_WORLD: return platformFlashP("ADMIN_CMD_STOP_WORLD");
+    case STAGE_ADMIN_CMD_ENGINE_CONFIG: return platformFlashP("ADMIN_CMD_ENGINE_CONFIG");
+    case STAGE_ADMIN_CMD_WIFI_CONFIG: return platformFlashP("ADMIN_CMD_WIFI_CONFIG");
+    case STAGE_ADMIN_CMD_TOGGLE_WORLD: return platformFlashP("ADMIN_CMD_TOGGLE_WORLD");
+    case STAGE_ADMIN_COMMAND_DONE: return platformFlashP("ADMIN_COMMAND_DONE");
+    case STAGE_ADMIN_STATUS_THROTTLE: return platformFlashP("ADMIN_STATUS_THROTTLE");
+    case STAGE_ADMIN_STATUS_FORMAT: return platformFlashP("ADMIN_STATUS_FORMAT");
+    case STAGE_ADMIN_STATUS_PUBLISH: return platformFlashP("ADMIN_STATUS_PUBLISH");
+    case STAGE_ADMIN_STATUS_DONE: return platformFlashP("ADMIN_STATUS_DONE");
+    case STAGE_LOOP_ADMIN_RETURNED: return platformFlashP("LOOP_ADMIN_RETURNED");
+    case STAGE_MENU_RENDER_PREPARE: return platformFlashP("MENU_RENDER_PREPARE");
+    case STAGE_MENU_RENDER_CLEAR: return platformFlashP("MENU_RENDER_CLEAR");
+    case STAGE_MENU_RENDER_HEADER: return platformFlashP("MENU_RENDER_HEADER");
+    case STAGE_MENU_RENDER_TITLE: return platformFlashP("MENU_RENDER_TITLE");
+    case STAGE_MENU_RENDER_LOG: return platformFlashP("MENU_RENDER_LOG");
+    case STAGE_MENU_RENDER_ITEMS: return platformFlashP("MENU_RENDER_ITEMS");
+    case STAGE_MENU_RENDER_DESCRIPTION: return platformFlashP("MENU_RENDER_DESCRIPTION");
+    case STAGE_MENU_RENDER_CONSOLE: return platformFlashP("MENU_RENDER_CONSOLE");
+    case STAGE_MENU_RENDER_PAGE: return platformFlashP("MENU_RENDER_PAGE");
+    case STAGE_LOOP_MENU_RESUMED: return platformFlashP("LOOP_MENU_RESUMED");
+    case STAGE_GAME_RENDER_HDDA: return platformFlashP("GAME_RENDER_HDDA");
+    case STAGE_GAME_RENDER_VERTICAL_SWEEP: return platformFlashP("GAME_RENDER_VERTICAL_SWEEP");
+    case STAGE_GAME_RENDER_PLANE_SWEEP: return platformFlashP("GAME_RENDER_PLANE_SWEEP");
+    case STAGE_GAME_RENDER_DONE: return platformFlashP("GAME_RENDER_DONE");
+    case STAGE_LOOP_GAME_YIELD: return platformFlashP("LOOP_GAME_YIELD");
+    case STAGE_LOOP_GAME_RESUMED: return platformFlashP("LOOP_GAME_RESUMED");
+    case STAGE_STACK_PROBE_ADMIN_SERVICE: return platformFlashP("STACK_PROBE_ADMIN_SERVICE");
+    case STAGE_STACK_PROBE_PLANE_RELEASE: return platformFlashP("STACK_PROBE_PLANE_RELEASE");
+    case STAGE_STACK_PROBE_MENU_STATUS: return platformFlashP("STACK_PROBE_MENU_STATUS");
+    case STAGE_STACK_PROBE_MENU_INPUT: return platformFlashP("STACK_PROBE_MENU_INPUT");
+    case STAGE_STACK_PROBE_MENU_RENDER: return platformFlashP("STACK_PROBE_MENU_RENDER");
+    case STAGE_STACK_PROBE_GAME_RENDER: return platformFlashP("STACK_PROBE_GAME_RENDER");
+    case STAGE_STACK_PROBE_LOOP_END: return platformFlashP("STACK_PROBE_LOOP_END");
+    case STAGE_STACK_PROBE_STOP_WORLD_SAVE: return platformFlashP("STACK_PROBE_STOP_WORLD_SAVE");
+    case STAGE_STACK_PROBE_SAVE_DISCOVERY: return platformFlashP("STACK_PROBE_SAVE_DISCOVERY");
+    case STAGE_STACK_PROBE_SAVE_MAP_BUILD: return platformFlashP("STACK_PROBE_SAVE_MAP_BUILD");
+    case STAGE_STACK_PROBE_SAVE_COLUMN_FLUSH: return platformFlashP("STACK_PROBE_SAVE_COLUMN_FLUSH");
+    case STAGE_STACK_PROBE_SAVE_POOL_RELEASE: return platformFlashP("STACK_PROBE_SAVE_POOL_RELEASE");
+    case STAGE_STACK_PROBE_SAVE_MAP_REFRESH: return platformFlashP("STACK_PROBE_SAVE_MAP_REFRESH");
+    case STAGE_STACK_PROBE_SAVE_META_ATOMIC: return platformFlashP("STACK_PROBE_SAVE_META_ATOMIC");
+    case STAGE_STACK_PROBE_SAVE_DIRTY_COUNT: return platformFlashP("STACK_PROBE_SAVE_DIRTY_COUNT");
+    case STAGE_STACK_PROBE_SAVE_COMPACT_WORLD: return platformFlashP("STACK_PROBE_SAVE_COMPACT_WORLD");
+    case STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT: return platformFlashP("STACK_PROBE_COMPACT_WORLD_COLLECT");
+    case STAGE_STACK_PROBE_COMPACT_WORLD_SORT: return platformFlashP("STACK_PROBE_COMPACT_WORLD_SORT");
+    case STAGE_STACK_PROBE_COMPACT_ONE_REGION: return platformFlashP("STACK_PROBE_COMPACT_ONE_REGION");
+    case STAGE_STACK_PROBE_REGION_COMPACT_SCAN: return platformFlashP("STACK_PROBE_REGION_COMPACT_SCAN");
+    case STAGE_STACK_PROBE_REGION_COMPACT_WRITE: return platformFlashP("STACK_PROBE_REGION_COMPACT_WRITE");
+    case STAGE_STACK_PROBE_REGION_COMPACT_FINISH: return platformFlashP("STACK_PROBE_REGION_COMPACT_FINISH");
+    case STAGE_STACK_PROBE_REGION_COMPACT_VERIFY: return platformFlashP("STACK_PROBE_REGION_COMPACT_VERIFY");
+    case STAGE_STACK_PROBE_REGION_COMPACT_COMMIT: return platformFlashP("STACK_PROBE_REGION_COMPACT_COMMIT");
+    case STAGE_STACK_PROBE_COMPACT_WORLD_COUNT: return platformFlashP("STACK_PROBE_COMPACT_WORLD_COUNT");
+    case STAGE_STACK_PROBE_COMPACT_PROGRESS: return platformFlashP("STACK_PROBE_COMPACT_PROGRESS");
+    default: return platformFlashP("UNKNOWN");
+  }
+}
+
+static const char* stageName(uint32_t stage) {
+  static char buf[40]; // single caller per printf; one buffer per table
+  platformFlashCopy(buf, sizeof(buf), stageNameP(stage));
+  return buf;
+}
+
+static const char* storageOperationNameP(uint32_t operation) {
+  switch (operation) {
+    case STORAGE_OP_OPEN: return platformFlashP("OPEN");
+    case STORAGE_OP_EXISTS: return platformFlashP("EXISTS");
+    case STORAGE_OP_MKDIR: return platformFlashP("MKDIR");
+    case STORAGE_OP_WRITE: return platformFlashP("WRITE");
+    case STORAGE_OP_READ: return platformFlashP("READ");
+    case STORAGE_OP_FLUSH: return platformFlashP("FLUSH");
+    case STORAGE_OP_CLOSE: return platformFlashP("CLOSE");
+    case STORAGE_OP_SIZE: return platformFlashP("SIZE");
+    case STORAGE_OP_SEEK: return platformFlashP("SEEK");
+    case STORAGE_OP_REMOVE: return platformFlashP("REMOVE");
+    case STORAGE_OP_RENAME: return platformFlashP("RENAME");
+    case STORAGE_OP_DIR_OPEN: return platformFlashP("DIR_OPEN");
+    case STORAGE_OP_DIR_NEXT: return platformFlashP("DIR_NEXT");
+    case STORAGE_OP_RMDIR: return platformFlashP("RMDIR");
+    case STORAGE_OP_TRUNCATE: return platformFlashP("TRUNCATE");
+    default: return platformFlashP("UNKNOWN");
   }
 }
 
 static const char* storageOperationName(uint32_t operation) {
-  switch (operation) {
-    case STORAGE_OP_OPEN: return "OPEN";
-    case STORAGE_OP_EXISTS: return "EXISTS";
-    case STORAGE_OP_MKDIR: return "MKDIR";
-    case STORAGE_OP_WRITE: return "WRITE";
-    case STORAGE_OP_READ: return "READ";
-    case STORAGE_OP_FLUSH: return "FLUSH";
-    case STORAGE_OP_CLOSE: return "CLOSE";
-    case STORAGE_OP_SIZE: return "SIZE";
-    case STORAGE_OP_SEEK: return "SEEK";
-    case STORAGE_OP_REMOVE: return "REMOVE";
-    case STORAGE_OP_RENAME: return "RENAME";
-    case STORAGE_OP_DIR_OPEN: return "DIR_OPEN";
-    case STORAGE_OP_DIR_NEXT: return "DIR_NEXT";
-    case STORAGE_OP_RMDIR: return "RMDIR";
-    case STORAGE_OP_TRUNCATE: return "TRUNCATE";
-    default: return "UNKNOWN";
+  static char buf[16]; // single caller per printf; one buffer per table
+  platformFlashCopy(buf, sizeof(buf), storageOperationNameP(operation));
+  return buf;
+}
+
+static const char* storageContextNameP(uint32_t context) {
+  switch (context) {
+    case STORAGE_CTX_SAVE_PREPARE: return platformFlashP("SAVE_PREPARE");
+    case STORAGE_CTX_META_PREPARE: return platformFlashP("META_PREPARE");
+    case STORAGE_CTX_META_WRITE: return platformFlashP("META_WRITE");
+    case STORAGE_CTX_META_FINISH: return platformFlashP("META_FINISH");
+    case STORAGE_CTX_META_VERIFY: return platformFlashP("META_VERIFY");
+    case STORAGE_CTX_META_COMMIT: return platformFlashP("META_COMMIT");
+    case STORAGE_CTX_REGION_APPEND_SCAN: return platformFlashP("REGION_APPEND_SCAN");
+    case STORAGE_CTX_REGION_APPEND_WRITE: return platformFlashP("REGION_APPEND_WRITE");
+    case STORAGE_CTX_REGION_APPEND_FINISH: return platformFlashP("REGION_APPEND_FINISH");
+    case STORAGE_CTX_REGION_COMPACT_SCAN: return platformFlashP("REGION_COMPACT_SCAN");
+    case STORAGE_CTX_REGION_COMPACT_WRITE: return platformFlashP("REGION_COMPACT_WRITE");
+    case STORAGE_CTX_REGION_COMPACT_FINISH: return platformFlashP("REGION_COMPACT_FINISH");
+    case STORAGE_CTX_REGION_COMPACT_VERIFY: return platformFlashP("REGION_COMPACT_VERIFY");
+    case STORAGE_CTX_REGION_COMPACT_COMMIT: return platformFlashP("REGION_COMPACT_COMMIT");
+    case STORAGE_CTX_SAVE_DISCOVERY: return platformFlashP("SAVE_DISCOVERY");
+    case STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP: return platformFlashP("REGION_COMPACT_PROGRESS_MAP");
+    case STORAGE_CTX_REGION_APPEND_REPAIR: return platformFlashP("REGION_APPEND_REPAIR");
+    default: return platformFlashP("NONE");
   }
 }
 
 static const char* storageContextName(uint32_t context) {
-  switch (context) {
-    case STORAGE_CTX_SAVE_PREPARE: return "SAVE_PREPARE";
-    case STORAGE_CTX_META_PREPARE: return "META_PREPARE";
-    case STORAGE_CTX_META_WRITE: return "META_WRITE";
-    case STORAGE_CTX_META_FINISH: return "META_FINISH";
-    case STORAGE_CTX_META_VERIFY: return "META_VERIFY";
-    case STORAGE_CTX_META_COMMIT: return "META_COMMIT";
-    case STORAGE_CTX_REGION_APPEND_SCAN: return "REGION_APPEND_SCAN";
-    case STORAGE_CTX_REGION_APPEND_WRITE: return "REGION_APPEND_WRITE";
-    case STORAGE_CTX_REGION_APPEND_FINISH: return "REGION_APPEND_FINISH";
-    case STORAGE_CTX_REGION_COMPACT_SCAN: return "REGION_COMPACT_SCAN";
-    case STORAGE_CTX_REGION_COMPACT_WRITE: return "REGION_COMPACT_WRITE";
-    case STORAGE_CTX_REGION_COMPACT_FINISH: return "REGION_COMPACT_FINISH";
-    case STORAGE_CTX_REGION_COMPACT_VERIFY: return "REGION_COMPACT_VERIFY";
-    case STORAGE_CTX_REGION_COMPACT_COMMIT: return "REGION_COMPACT_COMMIT";
-    case STORAGE_CTX_SAVE_DISCOVERY: return "SAVE_DISCOVERY";
-    case STORAGE_CTX_REGION_COMPACT_PROGRESS_MAP: return "REGION_COMPACT_PROGRESS_MAP";
-    case STORAGE_CTX_REGION_APPEND_REPAIR: return "REGION_APPEND_REPAIR";
-    default: return "NONE";
-  }
+  static char buf[32]; // single caller per printf; one buffer per table
+  platformFlashCopy(buf, sizeof(buf), storageContextNameP(context));
+  return buf;
 }
 
 static uint32_t storagePathHash(const char* path) {
@@ -837,7 +847,7 @@ static void beginBoot() {
     char resultText[16];
     if (storage.result == STORAGE_RESULT_UNKNOWN) strcpy(resultText, "unknown");
     else if (storage.result == STORAGE_RESULT_ERROR) strcpy(resultText, "error(-1)");
-    else snprintf(resultText, sizeof(resultText), "%lu", (unsigned long)storage.result);
+    else platformSnprintf(resultText, sizeof(resultText), "%lu", (unsigned long)storage.result);
     platformSerialPrintf("[STORAGE] Last op: %s | context=%s | op=%s | requested=%lu | result=%s | elapsed=%lu us | t=%lu ms | path=%s | hash=%08lx\n",
                   phase, storageContextName(storage.context), storageOperationName(storage.operation),
                   (unsigned long)storage.requested, resultText,

@@ -1,4 +1,5 @@
 #pragma once
+#include "platform_flash.h"
 #if defined(ESP32)
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -429,7 +430,7 @@ static void applyWifiConfig() {
     platformHeapTrace("wifi: after softAP");
     MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_AP_IP);
     IPAddress ap_ip = WiFi.softAPIP();
-    snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
+    platformSnprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
              ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
   } else {
     strncpy(ws_ctrl.ap_ip_str, "Disabled", sizeof(ws_ctrl.ap_ip_str));
@@ -438,7 +439,7 @@ static void applyWifiConfig() {
   ws_ctrl.sta_connected  = false;
   ws_ctrl.sta_connecting = want_sta;
   ws_ctrl.sta_start_ms   = millis();
-  snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%s",
+  platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%s",
            want_sta ? "Connecting..." : (cfg.sta_ssid[0] ? "Disabled" : "Not Set"));
 
   if (want_sta) {
@@ -466,12 +467,12 @@ static void pollWifiStatusAsync() {
       ws_ctrl.sta_connected  = true;
       ws_ctrl.sta_connecting = false;
       IPAddress sta_ip = WiFi.localIP();
-      snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%u.%u.%u.%u",
+      platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "%u.%u.%u.%u",
                sta_ip[0], sta_ip[1], sta_ip[2], sta_ip[3]);
       platformLog("[WIFI] Connected | STA: %s\n", ws_ctrl.sta_ip_str);
       if (wifi_candidate_pending) {
-        snprintf(cfg.sta_ssid, sizeof(cfg.sta_ssid), "%s", wifi_candidate_ssid);
-        snprintf(cfg.sta_pass, sizeof(cfg.sta_pass), "%s", wifi_password_input);
+        platformSnprintf(cfg.sta_ssid, sizeof(cfg.sta_ssid), "%s", wifi_candidate_ssid);
+        platformSnprintf(cfg.sta_pass, sizeof(cfg.sta_pass), "%s", wifi_password_input);
         if (cfg.wifi_mode == 1) cfg.wifi_mode = 0; // STA requires AP+STA, retain local AP access.
         saveConfig();
         wifi_password_input[0] = '\0';
@@ -485,20 +486,20 @@ static void pollWifiStatusAsync() {
     }
   } else if(ws_ctrl.sta_connected){
     ws_ctrl.sta_connected=false;ws_ctrl.sta_connecting=true;ws_ctrl.sta_start_ms=millis();
-    snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Reconnecting...");
+    platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Reconnecting...");
     platformLog("[WIFI] Disconnected | retrying\n");
     menu_dirty = true;
     menu_sync_req = true;
   } else if (ws_ctrl.sta_connecting && (millis() - ws_ctrl.sta_start_ms) > 8000) {
     ws_ctrl.sta_connecting = false;
     ws_ctrl.sta_connected  = false;
-    snprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Failed/Timeout");
+    platformSnprintf(ws_ctrl.sta_ip_str, sizeof(ws_ctrl.sta_ip_str), "Failed/Timeout");
     platformLog("[WIFI] Connection failed | timeout\n");
     if (cfg.wifi_mode == 2) {
       WiFi.mode(WIFI_AP_STA);
       WiFi.softAP(AP_SSID, AP_PASS);
       IPAddress ap_ip = WiFi.softAPIP();
-      snprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
+      platformSnprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
                ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
       platformLog("[WIFI] AP fallback | %s\n", ws_ctrl.ap_ip_str);
     }
@@ -574,7 +575,7 @@ static void serviceAdmin(){
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_THROTTLE);
  static uint32_t lastStatus=0;if(!c.action&&millis()-lastStatus<250)return;lastStatus=millis();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_FORMAT);
- char buf[sizeof(adminStatus)];snprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,cfg.max_pool_slots,regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
+ char buf[sizeof(adminStatus)];platformSnprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,cfg.max_pool_slots,regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_PUBLISH);
  ADMIN_LOCK();memcpy(adminStatus,buf,strlen(buf)+1);ADMIN_UNLOCK();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_DONE);
@@ -590,14 +591,14 @@ static bool adminSeed(AsyncWebServerRequest* r,uint32_t& out){
 static void adminRoutes(){
  http_server.on("/admin/status",HTTP_GET,[](AsyncWebServerRequest*r){if(!adminAuth(r))return;char b[sizeof(adminStatus)];ADMIN_LOCK();memcpy(b,adminStatus,sizeof(b));ADMIN_UNLOCK();auto* response=r->beginResponse(200,"text/plain",String(b));response->addHeader("Cache-Control","no-store");r->send(response);});
  http_server.on("/admin/command",HTTP_POST,[](AsyncWebServerRequest*r){
-  if(!adminAuth(r))return;if(!r->hasHeader("X-Minespclone-Admin")||!r->hasParam("action",true)){r->send(400,"text/plain","Invalid command");return;}
+  if(!adminAuth(r))return;if(!r->hasHeader("X-Minespclone-Admin")||!r->hasParam("action",true)){r->send_P(400, "text/plain", platformFlashP("Invalid command"));return;}
   String a=r->getParam("action",true)->value();AdminCommand c={};bool ok=true;
   if(a=="start"){c.action=1;ok=adminNumber(r,"slot",2,c.slot)&&adminNumber(r,"mode",2,c.mode)&&adminNumber(r,"preset",8,c.preset)&&adminSeed(r,c.seed);}
   else if(a=="save")c.action=2;else if(a=="stop")c.action=3;
   else if(a=="engine"){c.action=4;ok=adminNumber(r,"cache",16,c.cache)&&adminNumber(r,"pool",MAX_MANUAL_POOL,c.pool)&&(c.pool==0||c.pool>=24);}
   else if(a=="wifi"){c.action=5;ok=adminNumber(r,"wifi",2,c.wifi)&&r->hasParam("ssid",true)&&r->hasParam("pass",true);if(ok){String ss=r->getParam("ssid",true)->value(),pw=r->getParam("pass",true)->value();ok=ss.length()<sizeof(c.ssid)&&pw.length()<sizeof(c.pass)&&(c.wifi==1||ss.length()>0);if(ok){memcpy(c.ssid,ss.c_str(),ss.length());memcpy(c.pass,pw.c_str(),pw.length());}}}
   else ok=false;
-  if(!ok){r->send(400,"text/plain","Invalid settings");return;}if(!queueAdmin(c)){r->send(409,"text/plain","Busy; retry later");return;}r->send(202,"text/plain","Queued; check status for completion");
+  if(!ok){r->send_P(400, "text/plain", platformFlashP("Invalid settings"));return;}if(!queueAdmin(c)){r->send_P(409, "text/plain", platformFlashP("Busy; retry later"));return;}r->send_P(202, "text/plain", platformFlashP("Queued; check status for completion"));
  });
  // Page route last: a handler for "/admin" also matches "/admin/status" (first registered wins).
  http_server.on("/admin",HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",ADMIN_HTML);});
@@ -643,12 +644,12 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
               ox>=-100000000L && ox<=100000000L && oz>=-100000000L && oz<=100000000L) {
             c.seed=seed;c.x=x;c.y=y;c.z=z;c.yaw=yaw;c.pitch=pitch;c.ox=ox;c.oz=oz;
             camera_request=c; camera_command=2;
-          } else client->text("U|error|Invalid camera token");
+          } else client->text(platformWsFlash("U|error|Invalid camera token"));
         }
         return;
       }
       if (msg[0] == 'P' && msg[1] == '\0') {
-        client->text("P");
+        client->text(platformWsFlash("P"));
       } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '3' && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
       } else if (msg[0]=='W' && msg[1]==':') {
@@ -666,9 +667,9 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       } else if (msg[0] == 'C' && msg[1] == ':' && msg[2] == '/') {
         if (len >= sizeof(msg)) return;
         const size_t command_len = strlen(msg + 2);
-        if (command_len >= sizeof(ws_ctrl.command_line)) { client->text("C|error|Command too long"); }
-        else if (ws_ctrl.command_pending) { client->text("C|error|Command queue busy"); }
-        else { memcpy(ws_ctrl.command_line, msg + 2, command_len + 1); ws_ctrl.command_pending = true; client->text("C|queued"); }
+        if (command_len >= sizeof(ws_ctrl.command_line)) { client->text(platformWsFlash("C|error|Command too long")); }
+        else if (ws_ctrl.command_pending) { client->text(platformWsFlash("C|error|Command queue busy")); }
+        else { memcpy(ws_ctrl.command_line, msg + 2, command_len + 1); ws_ctrl.command_pending = true; client->text(platformWsFlash("C|queued")); }
       } else if (msg[0] == 'H' && msg[1] == ':') {
         const char *prefix=msg+2; char response[192]="H|"; size_t used=2; unsigned matches=0;
         while(*prefix=='/')++prefix;
@@ -756,20 +757,20 @@ static void broadcastTelemetry(float fps) {
 
   char buf[448];
   if (player.target.hit) {
-    snprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|%s|%d,%d,%d",
+    platformSnprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|%s|%d,%d,%d",
              fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024,
              player.x + stream_offset_x, player.y, player.z + stream_offset_z,
              yaw_deg, pitch_deg,
              getBlockName(player.target.block_id),
              player.target.vx + stream_offset_x, player.target.vy, player.target.vz + stream_offset_z);
   } else {
-    snprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|SKY|--",
+    platformSnprintf(buf, sizeof(buf), "S|%.1f|%d|%d|%u|%.1f|%.1f|%.1f|%d|%d|SKY|--",
              fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024,
              player.x + stream_offset_x, player.y, player.z + stream_offset_z,
              yaw_deg, pitch_deg);
   }
   const size_t used = strlen(buf);
-  snprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu|%u",
+  platformSnprintf(buf+used, sizeof(buf)-used, "|%u|%s|%u|%lu|%lu|%lu|%lu|%lu|%lu|%lu|%u",
            (unsigned)renderer_mode, renderer_mode == 1 ? "8/4/2" : "Hierarchy",
            (unsigned)sweep_diagnostics,
            (unsigned long)sweep_stats.chunk_tests, (unsigned long)sweep_stats.chunk_rejects,
@@ -778,6 +779,6 @@ static void broadcastTelemetry(float fps) {
            (unsigned long)sweep_stats.pixel_tests, (unsigned)plane_width);
   const size_t storageUsed=strlen(buf);
   const auto& st=regionstore::cacheStats;
-  snprintf(buf+storageUsed,sizeof(buf)-storageUsed,"|%lu|%lu|%lu|%lu|%lu|%lu|%u",(unsigned long)st.hits,(unsigned long)st.misses,(unsigned long)st.negativeHits,(unsigned long)st.records,(unsigned long)(st.lookups?st.lookupUs/st.lookups:0),(unsigned long)st.maxLookupUs,regionstore::cacheBytes());
+  platformSnprintf(buf+storageUsed,sizeof(buf)-storageUsed,"|%lu|%lu|%lu|%lu|%lu|%lu|%u",(unsigned long)st.hits,(unsigned long)st.misses,(unsigned long)st.negativeHits,(unsigned long)st.records,(unsigned long)(st.lookups?st.lookupUs/st.lookups:0),(unsigned long)st.maxLookupUs,regionstore::cacheBytes());
   ws_server.textAll(buf);
 }

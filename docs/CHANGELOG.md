@@ -1,4 +1,13 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63v — remaining string literals to flash
+**Timestamp:** 2026-12-08 03:46 WITA (UTC+08:00)
+New `platform_flash.h` (macros `platformSnprintf`, `platformFlash`, `platformWsFlash`, `platformFlashP`, `platformFlashCopy`; plain C on non-ESP8266 targets). Applied to: 88 `snprintf` formats, heap-trace labels (`platformHeapTrace` now copies the label from flash), WebSocket `text`/`textAll` replies, HTTP `send(...,"text/plain",...)` replies (now `send_P`), and the `stageName`, `storageOperationName` and `storageContextName` tables in `device_diagnostics.h` (141 names; each wrapper returns a small static RAM buffer filled from flash, one buffer per table). Not changed: menu labels and values, `strcmp` command words, library strings.
+**Estimated saving:** about 2.4 KB of `.rodata` (host measurement of the harness build: string sections 5350 B to 2940 B; real ELF will differ a little). **Validation:** host harness (ESP8266 include chain, golden snapshot unchanged), host tests as before (same four known failures), `/files` handler test passes. **Not validated:** ESP8266 compile and hardware run. If `textAll(F(..))` does not compile in your ESPAsyncWebServer copy, change `platformWsFlash` in `platform_flash.h` to `String(F(s))`.
+
+# V63u — menu text fix
+**Timestamp:** 2026-12-08 03:33 WITA (UTC+08:00)
+`menu_tft_descriptions.h`: the main-menu "Log Settings" description was missing a space ("console.Manage"). The golden snapshot `tests/ui/golden/menu_snapshot.txt` was updated; that line is the only difference. Validation: host harness only; no firmware compile.
+
 # Tools — menu screenshot capture (no firmware change)
 **Timestamp:** 2026-12-08 03:31 WITA (UTC+08:00)
 Adds `tools/ui_capture.cpp`, `tools/ui_capture.sh` and `tools/ppm2png.py`. `sh tools/ui_capture.sh [outdir] [scale]` runs the real menu renderer against the host mocks and writes one PPM and PNG per menu state and cursor position (41 frames), plus `contact_sheet.png`. It shows what the code draws into the 128x128 framebuffer; it does not model panel colour order, byte swap or offsets.

@@ -10,6 +10,7 @@
 // browsing can never starve the engine. Zipping, JSON bundling and R55 inspection are done by the
 // browser, which keeps this module small.
 #pragma once
+#include "platform_flash.h"
 
 static constexpr unsigned FILES_LIST_PAGE = 32;    // entries per list response (bounds heap use)
 static constexpr unsigned FILES_READ_MAX = 1024;   // bytes per read request
@@ -60,13 +61,13 @@ static bool filesGate(AsyncWebServerRequest* r, const char* key, String& path) {
   const uint32_t freeHeap = (uint32_t)ESP.getFreeHeap();
   if (freeHeap < FILES_MIN_HEAP) {
     char msg[64];
-    snprintf(msg, sizeof msg, "Low heap (%lu B free, need %lu); retry", (unsigned long)freeHeap, (unsigned long)FILES_MIN_HEAP);
+    platformSnprintf(msg, sizeof msg, "Low heap (%lu B free, need %lu); retry", (unsigned long)freeHeap, (unsigned long)FILES_MIN_HEAP);
     r->send(503, "text/plain", msg);
     return false;
   }
   if (!filesParam(r, key, path)) path = "/";
   if (path.length() > 1 && path.endsWith("/")) path.remove(path.length() - 1);
-  if (!filesPathOk(path)) { r->send(400, "text/plain", "Invalid path"); return false; }
+  if (!filesPathOk(path)) { r->send_P(400, "text/plain", platformFlashP("Invalid path")); return false; }
   return true;
 }
 
@@ -91,9 +92,9 @@ static void filesApiList(AsyncWebServerRequest* r) {
 
 #if defined(ESP32)
   File d = LittleFS.open(dir);
-  if (!d || !d.isDirectory()) { if (d) d.close(); r->send(404, "text/plain", "No such directory"); return; }
+  if (!d || !d.isDirectory()) { if (d) d.close(); r->send_P(404, "text/plain", platformFlashP("No such directory")); return; }
 #else
-  if (dir != "/" && !LittleFS.exists(dir)) { r->send(404, "text/plain", "No such directory"); return; }
+  if (dir != "/" && !LittleFS.exists(dir)) { r->send_P(404, "text/plain", platformFlashP("No such directory")); return; }
   Dir d = LittleFS.openDir(dir);
 #endif
 
@@ -145,12 +146,12 @@ static void filesApiStat(AsyncWebServerRequest* r) {
   String path;
   if (!filesGate(r, "path", path)) return;
   File f = LittleFS.open(path, "r");
-  if (!f) { r->send(404, "text/plain", "Not found"); return; }
+  if (!f) { r->send_P(404, "text/plain", platformFlashP("Not found")); return; }
   const unsigned long size = (unsigned long)f.size();
   const bool isDir = f.isDirectory();
   f.close();
   char b[64];
-  snprintf(b, sizeof(b), "{\"size\":%lu,\"dir\":%u}", size, isDir ? 1U : 0U);
+  platformSnprintf(b, sizeof(b), "{\"size\":%lu,\"dir\":%u}", size, isDir ? 1U : 0U);
   auto* resp = r->beginResponse(200, "application/json", b);
   resp->addHeader("Cache-Control", "no-store");
   r->send(resp);
@@ -162,7 +163,7 @@ static void filesApiRead(AsyncWebServerRequest* r) {
   unsigned long off = filesNumParam(r, "off", 0, 0x7fffffffUL);
   unsigned long len = filesNumParam(r, "len", 256, FILES_READ_MAX);
   File f = LittleFS.open(path, "r");
-  if (!f || f.isDirectory()) { if (f) f.close(); r->send(404, "text/plain", "Not a file"); return; }
+  if (!f || f.isDirectory()) { if (f) f.close(); r->send_P(404, "text/plain", platformFlashP("Not a file")); return; }
   const unsigned long size = (unsigned long)f.size();
   if (off > size) off = size;
   if (len > size - off) len = size - off;
@@ -189,7 +190,7 @@ static void filesApiDownload(AsyncWebServerRequest* r) {
   File f = LittleFS.open(path, "r");
   const bool bad = !f || f.isDirectory();
   if (f) f.close();
-  if (bad) { r->send(404, "text/plain", "Not a file"); return; }
+  if (bad) { r->send_P(404, "text/plain", platformFlashP("Not a file")); return; }
   auto* resp = r->beginResponse(LittleFS, path, "application/octet-stream", true);
   resp->addHeader("Cache-Control", "no-store");
   r->send(resp);
