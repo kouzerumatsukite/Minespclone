@@ -4,7 +4,7 @@ A voxel-based terrain engine with browser simulation, a native desktop build, an
 
 ## Project status
 
-Work moves quickly, so the status lives in one place: **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. It lists what is done, what is blocked, open issues, and what has been validated at each level (source, host tests, native/WASM build, firmware compile, runs on hardware, validated on hardware). When the repository is served from GitHub Pages or `python3 -m http.server`, the same file is shown as a board at `web/status.html`.
+Work moves quickly, so the status lives in one place: **[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md)**. It lists what is done, what is blocked, open issues, and what has been validated at each level (source, host tests, native/WASM build, firmware compile, runs on hardware, validated on hardware). When the repository is served from GitHub Pages or `python3 -m http.server`, the same file is shown as a board at `web/status.html` (rendered by `web/doc.html`).
 
 At the time of writing the streaming and `/files` work (V63o, V63p, V63q) is merged and passes the host and native tests, but it has not yet been compiled or run on an ESP board.
 
@@ -221,3 +221,4 @@ The page is read-only, so it cannot damage the world while the engine is saving.
 * **Code map:** [docs/MAP.md](docs/MAP.md) — file purposes and function index; regenerate with `python3 tools/gen_code_map.py`
 * **Project history:** [docs/CHANGELOG.md](docs/CHANGELOG.md) — every entry carries a WITA timestamp (UTC+08:00); per-release notes are in `docs/version_history/`
 * **For AI assistants and coding agents:** [AGENTS.md](AGENTS.md)
+* **On GitHub Pages:** `web/doc.html?f=docs/ROADMAP.md` shows any of these Markdown files with GitHub-style formatting (`?f=README`, `?f=MAP`, `?f=CHANGELOG` also work); `web/status.html` opens the status board and reloads it every minute.

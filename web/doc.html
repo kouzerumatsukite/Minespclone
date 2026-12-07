@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minespclone docs</title>
+<!-- GitHub-style Markdown viewer for GitHub Pages.
+     Usage: doc.html?f=docs/ROADMAP.md   (short names work: ?f=ROADMAP, ?f=README)
+            doc.html?f=docs/DEVELOPMENT.md&refresh=60   (reload every 60 s)
+     Renders with marked + GitHub's Markdown CSS from jsDelivr. If those cannot load (offline),
+     it falls back to a small built-in renderer (headings, tables, lists, code, links). -->
+<link id="ghcss" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/github-markdown-css@5.5.1/github-markdown-dark.css">
+<style>
+  :root{color-scheme:dark}
+  body{margin:0;background:#0d1117;color:#e6edf3;font:15px system-ui,sans-serif}
+  #bar{position:sticky;top:0;z-index:2;display:flex;gap:6px 14px;align-items:center;flex-wrap:wrap;padding:8px 16px;background:#161b22;border-bottom:1px solid #30363d;font-size:13px}
+  #bar a{color:#58a6ff;text-decoration:none}#bar a:hover{text-decoration:underline}
+  #bar button{font:inherit;padding:3px 10px;background:#21262d;color:#e6edf3;border:1px solid #30363d;border-radius:6px;cursor:pointer}
+  #when{color:#8b949e}
+  #wrap{max-width:980px;margin:0 auto;padding:24px 16px 64px}
+  #err{color:#ffa198;margin-bottom:12px}
+  /* fallback styling when the GitHub CSS did not load */
+  .plain table{border-collapse:collapse;display:block;overflow-x:auto}.plain th,.plain td{border:1px solid #30363d;padding:4px 8px;text-align:left}
+  .plain code{background:#161b22;padding:1px 4px;border-radius:4px}.plain pre{background:#161b22;padding:10px;overflow:auto}
+  .plain a{color:#58a6ff}
+  .markdown-body{background:transparent}
+  .markdown-body table{display:block;overflow-x:auto}
+</style>
+</head>
+<body>
+<div id="bar">
+  <strong>Minespclone</strong>
+  <a href="doc.html?f=README">README</a>
+  <a href="doc.html?f=docs/DEVELOPMENT.md">Status</a>
+  <a href="doc.html?f=docs/ROADMAP.md">Roadmap</a>
+  <a href="doc.html?f=docs/MAP.md">Code map</a>
+  <a href="doc.html?f=docs/CHANGELOG.md">Changelog</a>
+  <a href="doc.html?f=AGENTS.md">Agents</a>
+  <a href="simulator.html">Simulator</a>
+  <button id="reload" type="button">Reload</button>
+  <span id="when"></span>
+</div>
+<div id="wrap"><div id="err" role="status"></div><article id="out" class="markdown-body">Loading…</article></div>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js" onerror="window.__noMarked=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js" onerror="window.__noPurify=1"></script>
+<script>
+const REPO_BLOB = 'https://github.com/kouzerumatsukite/Minespclone/blob/main/';
+const DOC_ALIASES = {README:'README.md', AGENTS:'AGENTS.md', DEVELOPMENT:'docs/DEVELOPMENT.md', ROADMAP:'docs/ROADMAP.md', MAP:'docs/MAP.md', CHANGELOG:'docs/CHANGELOG.md'};
+
+// ---- path handling (pure functions; the file may only name a .md file inside the repository) ----
+function normalizeDocPath(f){
+  if(!f) return 'docs/DEVELOPMENT.md';
+  f = String(f).trim().replace(/^\/+/,'');
+  if(DOC_ALIASES[f.toUpperCase()]) return DOC_ALIASES[f.toUpperCase()];
+  if(/[:\\]|\/\/|^\.|(^|\/)\.\.(\/|$)/.test(f)) return null;   // no scheme, backslash, double slash, dot-segments
+  if(!/\.md$/i.test(f)) return null;
+  return f;
+}
+function resolveRel(docPath, href){            // resolve href relative to the document's folder, inside the repo
+  const parts = docPath.split('/'); parts.pop();
+  const hash = href.includes('#') ? href.slice(href.indexOf('#')) : '';
+  let h = href.replace(/#.*$/,'');
+  if(h.startsWith('/')){ parts.length = 0; h = h.slice(1); }
+  for(const seg of h.split('/')){
+    if(seg === '' || seg === '.') continue;
+    if(seg === '..'){ if(!parts.length) return null; parts.pop(); } else parts.push(seg);
+  }
+  return {path: parts.join('/'), hash};
+}
+function slugify(text){                         // GitHub-style heading ids
+  return text.trim().toLowerCase().replace(/[^\p{L}\p{N}\s_-]/gu,'').replace(/\s/g,'-');
+}
+
+// ---- fallback renderer (used only when marked is unavailable) ----
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function inlineMd(s){
+  s = esc(s).replace(/`([^`]+)`/g,'<code>$1</code>').replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+  return s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g,(m,a,h)=> /^javascript:/i.test(h) ? a : '<a href="'+h+'">'+a+'</a>');
+}
+function fallbackRender(md){
+  const lines = md.replace(/\r/g,'').split('\n'), out = []; let i = 0, list = null, para = [];
+  const flushP = ()=>{ if(para.length){ out.push('<p>'+inlineMd(para.join(' '))+'</p>'); para = []; } };
+  const closeL = ()=>{ if(list){ out.push('</'+list+'>'); list = null; } };
+  const cells = r => r.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.trim());
+  while(i < lines.length){
+    const l = lines[i]; let m;
+    if(/^\s*```/.test(l)){ flushP(); closeL(); const code = []; i++; while(i < lines.length && !/^\s*```/.test(lines[i])) code.push(lines[i++]); i++; out.push('<pre><code>'+esc(code.join('\n'))+'</code></pre>'); continue; }
+    if(/^\s*$/.test(l)){ flushP(); closeL(); i++; continue; }
+    if((m = /^(#{1,6})\s+(.*)$/.exec(l))){ flushP(); closeL(); out.push('<h'+m[1].length+'>'+inlineMd(m[2])+'</h'+m[1].length+'>'); i++; continue; }
+    if(/^-{3,}\s*$/.test(l)){ flushP(); closeL(); out.push('<hr>'); i++; continue; }
+    if(/^\|/.test(l) && i+1 < lines.length && /^\|?\s*:?-{2,}/.test(lines[i+1])){
+      flushP(); closeL(); const head = cells(l); i += 2; const rows = [];
+      while(i < lines.length && /^\|/.test(lines[i])) rows.push(cells(lines[i++]));
+      out.push('<table><thead><tr>'+head.map(c=>'<th>'+inlineMd(c)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+inlineMd(c)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'); continue;
+    }
+    if((m = /^\s*(-|\*|\d+\.)\s+(.*)$/.exec(l))){ flushP(); const k = /\d/.test(m[1]) ? 'ol' : 'ul'; if(list !== k){ closeL(); out.push('<'+k+'>'); list = k; } out.push('<li>'+inlineMd(m[2])+'</li>'); i++; continue; }
+    closeL(); para.push(l.trim()); i++;
+  }
+  flushP(); closeL(); return out.join('\n');
+}
+
+// ---- page logic ----
+let timer = null;
+function postProcess(root, docPath){
+  const seen = {};
+  root.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h=>{
+    let s = slugify(h.textContent) || 'section'; if(seen[s]!=null){ seen[s]++; s += '-'+seen[s]; } else seen[s] = 0;
+    h.id = s;
+  });
+  root.querySelectorAll('a[href]').forEach(a=>{
+    const href = a.getAttribute('href');
+    if(href.startsWith('#')) return;
+    if(/^[a-z][a-z0-9+.-]*:/i.test(href)){
+      if(/^(https?:|mailto:)/i.test(href)){ a.target = '_blank'; a.rel = 'noopener noreferrer'; } else a.removeAttribute('href');
+      return;
+    }
+    const r = resolveRel(docPath, href); if(!r){ a.removeAttribute('href'); return; }
+    if(/\.md$/i.test(r.path)) a.setAttribute('href','doc.html?f='+encodeURIComponent(r.path)+r.hash);
+    else if(/\.(html|png|jpe?g|gif|svg|js|json|wasm)$/i.test(r.path)) a.setAttribute('href','../'+r.path+r.hash);
+    else if(r.path){ a.setAttribute('href', REPO_BLOB+r.path+r.hash); a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+  });
+  root.querySelectorAll('img[src]').forEach(img=>{
+    const s = img.getAttribute('src'); if(/^[a-z][a-z0-9+.-]*:/i.test(s)) return;
+    const r = resolveRel(docPath, s); if(r) img.setAttribute('src','../'+r.path);
+  });
+}
+async function load(){
+  const q = new URLSearchParams(location.search), err = document.getElementById('err'), out = document.getElementById('out');
+  err.textContent = '';
+  const docPath = normalizeDocPath(q.get('f'));
+  if(!docPath){ err.textContent = 'Only .md files inside the repository can be shown.'; return; }
+  try{
+    const r = await fetch('../'+docPath+'?t='+Date.now(), {cache:'no-store'});
+    if(!r.ok) throw new Error('HTTP '+r.status+' for '+docPath);
+    const md = await r.text();
+    let html, plain = false;
+    if(window.marked && window.marked.parse){
+      html = window.marked.parse(md, {gfm:true, breaks:false});
+      if(window.DOMPurify) html = window.DOMPurify.sanitize(html);
+      else html = fallbackRender(md), plain = true;      // never insert unsanitized HTML
+    } else { html = fallbackRender(md); plain = true; }
+    out.className = plain ? 'plain' : 'markdown-body';
+    out.innerHTML = html;
+    postProcess(out, docPath);
+    const h1 = out.querySelector('h1'); document.title = (h1 ? h1.textContent : docPath)+' · Minespclone';
+    const m = /\*\*Last updated:\*\*\s*([^\n]+)/.exec(md);
+    document.getElementById('when').textContent = m ? 'Updated: '+m[1].trim() : '';
+    if(location.hash){ const t = document.getElementById(decodeURIComponent(location.hash.slice(1))); if(t) t.scrollIntoView(); }
+  }catch(e){
+    err.textContent = 'Could not load '+docPath+' ('+e.message+'). Serve the repository root over HTTP (python3 -m http.server) instead of opening the file directly.';
+  }
+}
+function start(){
+  document.getElementById('reload').addEventListener('click', load);
+  const sec = parseInt(new URLSearchParams(location.search).get('refresh'),10);
+  if(sec >= 10) timer = setInterval(load, sec*1000);
+  load();
+}
+if(typeof module !== 'undefined') module.exports = {normalizeDocPath, resolveRel, slugify, fallbackRender};
+else window.addEventListener('load', start);   // wait for the CDN scripts so marked is defined
+</script>
+</body>
+</html>

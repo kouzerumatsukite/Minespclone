@@ -1,8 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-**Last updated:** 2026-12-08 01:56 WITA (UTC+08:00)
+**Last updated:** 2026-12-08 02:14 WITA (UTC+08:00)
 **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
-**Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html`
+**Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
 
@@ -24,7 +24,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | ✅ Changelog timestamps patched from the history archive | docs | done 2026-12-08 |
 | ✅ `docs/MAP.md` and `tools/gen_code_map.py` | docs | done 2026-12-08 |
 | ✅ Regenerate `MAP.md` after the merge | docs | done 2026-12-08 01:56 WITA |
-| ✅ README, ROADMAP, AGENTS updated; `web/status.html` live page added | docs | done 2026-12-08 01:56 WITA |
+| ✅ README, ROADMAP, AGENTS updated; `web/status.html` and `web/doc.html` (Markdown viewer) added | docs | done 2026-12-08 01:56 WITA |
 
 ## 2. Validation board
 
