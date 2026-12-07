@@ -27,53 +27,57 @@
   4 id=15 label="Water Level" value="5" desc="<ESC>[36mSet water surface height<ESC>[0m in blocks. Keep below the base ground height."
   5 id=16 label="Start New World" value=- desc="<ESC>[36mGenerate and save the new world.<ESC>[0m The selected save slot will be replaced."
   6 id=17 label="Back" value=- desc="<null>"
-[ENGINE pool=0] count=3 title="ENGINE SETTINGS"
+[ENGINE pool=0] count=5 title="ENGINE SETTINGS"
   0 id=18 label="Slab Pool" value="Auto" desc="<ESC>[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins."
   1 id=19 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
-  2 id=20 label="Back" value=- desc="<null>"
-[ENGINE pool=28] count=3 title="ENGINE SETTINGS"
+  2 id=20 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
+  3 id=21 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
+  4 id=22 label="Back" value=- desc="<null>"
+[ENGINE pool=28] count=5 title="ENGINE SETTINGS"
   0 id=18 label="Slab Pool" value="28 slots" desc="<ESC>[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins."
   1 id=19 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
-  2 id=20 label="Back" value=- desc="<null>"
+  2 id=20 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
+  3 id=21 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
+  4 id=22 label="Back" value=- desc="<null>"
 [RENDER renderer_mode=0 fog=0] count=8 title="RENDER SETTINGS"
-  0 id=21 label="FOV" value="72%" desc="<ESC>[36mChanges camera projection.<ESC>[0m Wider view shows more surroundings."
-  1 id=22 label="Ray Steps" value="44" desc="<ESC>[0mHigher values trace rays farther. More work per pixel; lower is faster."
-  2 id=23 label="Fog" value="OFF" desc="<ESC>[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same."
-  3 id=24 label="Crosshair" value="ON" desc="<ESC>[0mShow the aim marker at screen center. Useful for targeting and mining blocks."
-  4 id=25 label="Interlace" value="ON" desc="<ESC>[0mAlternate LCD lines between passes. Less work per pass; may show artifacts."
-  5 id=26 label="Renderer" value="HDDA" desc="<ESC>[0mChoose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory."
-  6 id=27 label="Packet Rays" value="32" desc="<ESC>[0mRays processed as a single packet. Wide packets need more lane memory."
-  7 id=28 label="Back" value=- desc="<null>"
+  0 id=23 label="FOV" value="72%" desc="<ESC>[36mChanges camera projection.<ESC>[0m Wider view shows more surroundings."
+  1 id=24 label="Ray Steps" value="44" desc="<ESC>[0mHigher values trace rays farther. More work per pixel; lower is faster."
+  2 id=25 label="Fog" value="OFF" desc="<ESC>[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same."
+  3 id=26 label="Crosshair" value="ON" desc="<ESC>[0mShow the aim marker at screen center. Useful for targeting and mining blocks."
+  4 id=27 label="Interlace" value="ON" desc="<ESC>[0mAlternate LCD lines between passes. Less work per pass; may show artifacts."
+  5 id=28 label="Renderer" value="HDDA" desc="<ESC>[0mChoose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory."
+  6 id=29 label="Packet Rays" value="32" desc="<ESC>[0mRays processed as a single packet. Wide packets need more lane memory."
+  7 id=30 label="Back" value=- desc="<null>"
 [RENDER renderer_mode=1 fog=1] count=8 title="RENDER SETTINGS"
-  0 id=21 label="FOV" value="72%" desc="<ESC>[36mChanges camera projection.<ESC>[0m Wider view shows more surroundings."
-  1 id=22 label="Max Depth" value="44" desc="<ESC>[0mHigher values trace rays farther. More work per pixel; lower is faster."
-  2 id=23 label="Fog" value="ON" desc="<ESC>[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same."
-  3 id=24 label="Crosshair" value="ON" desc="<ESC>[0mShow the aim marker at screen center. Useful for targeting and mining blocks."
-  4 id=25 label="Interlace" value="ON" desc="<ESC>[0mAlternate LCD lines between passes. Less work per pass; may show artifacts."
-  5 id=26 label="Renderer" value="V-Sweep" desc="<ESC>[0mChoose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory."
-  6 id=27 label="Packet Rays" value="32" desc="<ESC>[0mRays processed as a single packet. Wide packets need more lane memory."
-  7 id=28 label="Back" value=- desc="<null>"
+  0 id=23 label="FOV" value="72%" desc="<ESC>[36mChanges camera projection.<ESC>[0m Wider view shows more surroundings."
+  1 id=24 label="Max Depth" value="44" desc="<ESC>[0mHigher values trace rays farther. More work per pixel; lower is faster."
+  2 id=25 label="Fog" value="ON" desc="<ESC>[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same."
+  3 id=26 label="Crosshair" value="ON" desc="<ESC>[0mShow the aim marker at screen center. Useful for targeting and mining blocks."
+  4 id=27 label="Interlace" value="ON" desc="<ESC>[0mAlternate LCD lines between passes. Less work per pass; may show artifacts."
+  5 id=28 label="Renderer" value="V-Sweep" desc="<ESC>[0mChoose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory."
+  6 id=29 label="Packet Rays" value="32" desc="<ESC>[0mRays processed as a single packet. Wide packets need more lane memory."
+  7 id=30 label="Back" value=- desc="<null>"
 [WIFI] count=4 title="WI-FI SETTINGS"
-  0 id=29 label="Wi-Fi Mode" value="AP+STA" desc="<ESC>[36mChoose WiFi operating mode.<ESC>[0m STA connects to other WiFi, AP provides local control access."
-  1 id=30 label="Scan Wi-Fi" value=- desc="<ESC>[36mFind nearby<ESC>[0m wireless networks and select one. Enter its password with the TFT keyboard."
-  2 id=31 label="Reconnect Wi-Fi" value=- desc="<ESC>[0mRetry the saved station<ESC>[0m connection now. STA/AP status stays visible below."
-  3 id=32 label="Back" value=- desc="<null>"
+  0 id=31 label="Wi-Fi Mode" value="AP+STA" desc="<ESC>[36mChoose WiFi operating mode.<ESC>[0m STA connects to other WiFi, AP provides local control access."
+  1 id=32 label="Scan Wi-Fi" value=- desc="<ESC>[36mFind nearby<ESC>[0m wireless networks and select one. Enter its password with the TFT keyboard."
+  2 id=33 label="Reconnect Wi-Fi" value=- desc="<ESC>[0mRetry the saved station<ESC>[0m connection now. STA/AP status stays visible below."
+  3 id=34 label="Back" value=- desc="<null>"
 [LOG_SETTINGS] count=6 title="LOG SETTINGS"
-  0 id=33 label="Show Session Log" value=- desc="<ESC>[36mOpen the live rolling console history.<ESC>[36m Arrow keys scroll; Select returns here."
-  1 id=34 label="Record Logs" value="OFF" desc="<ESC>[36mAppend logs to flash<ESC>[0m as a separate session. Setting is remembered across reboots."
-  2 id=35 label="Log to WebSocket" value="ON" desc="<ESC>[36mSend live log lines to web clients<ESC>[0m over the WebSocket. Turn off to save heap and Wi-Fi time. Remembered across reboots."
-  3 id=36 label="See Logs" value=- desc="<ESC>[36mBrowse saved session log<ESC>[0m files on LittleFS. Newest sessions appear first."
-  4 id=37 label="Wipe Logs" value=- desc="<ESC>[36mDelete all saved session log<ESC>[0m files. A confirmation is required before wiping."
-  5 id=38 label="Back" value=- desc="<null>"
+  0 id=35 label="Show Session Log" value=- desc="<ESC>[36mOpen the live rolling console history.<ESC>[36m Arrow keys scroll; Select returns here."
+  1 id=36 label="Record Logs" value="OFF" desc="<ESC>[36mAppend logs to flash<ESC>[0m as a separate session. Setting is remembered across reboots."
+  2 id=37 label="Log to WebSocket" value="ON" desc="<ESC>[36mSend live log lines to web clients<ESC>[0m over the WebSocket. Turn off to save heap and Wi-Fi time. Remembered across reboots."
+  3 id=38 label="See Logs" value=- desc="<ESC>[36mBrowse saved session log<ESC>[0m files on LittleFS. Newest sessions appear first."
+  4 id=39 label="Wipe Logs" value=- desc="<ESC>[36mDelete all saved session log<ESC>[0m files. A confirmation is required before wiping."
+  5 id=40 label="Back" value=- desc="<null>"
 [LOG_FILES files=0] count=2 title="SAVED LOGS"
-  0 id=39 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
+  0 id=41 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
   1 id=0 label="Back" value=- desc="<null>"
 [LOG_FILES files=0] count=2 title="SAVED LOGS"
-  0 id=39 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
+  0 id=41 label="No Saved Logs" value=- desc="<ESC>[36mNo recorded sessions<ESC>[0m were found in /logs."
   1 id=0 label="Back" value=- desc="<null>"
 [LOG_WIPE_CONFIRM] count=2 title="WIPE LOGS?"
-  0 id=41 label="Cancel" value=- desc="<ESC>[36mKeep all recorded<ESC>[0m session logs."
-  1 id=42 label="Wipe All Logs" value=- desc="<ESC>[36mPermanently delete all<ESC>[0m saved session logs. The recording setting will remain unchanged."
+  0 id=43 label="Cancel" value=- desc="<ESC>[36mKeep all recorded<ESC>[0m session logs."
+  1 id=44 label="Wipe All Logs" value=- desc="<ESC>[36mPermanently delete all<ESC>[0m saved session logs. The recording setting will remain unchanged."
 
 ## Actions (select = Enter, adj = Left/Right)
 [MAIN cursor 0 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
@@ -183,11 +187,23 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [ENGINE cursor 1 adj+] -> state=ENGINE cursor=1 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[ENGINE cursor 2 select] -> state=MAIN cursor=1 show_log=0 show_file_log=0 dirty=1
+[ENGINE cursor 2 select] -> state=ENGINE cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [ENGINE cursor 2 adj-] -> state=ENGINE cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [ENGINE cursor 2 adj+] -> state=ENGINE cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 3 select] -> state=ENGINE cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 3 adj-] -> state=ENGINE cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 3 adj+] -> state=ENGINE cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 4 select] -> state=MAIN cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 4 adj-] -> state=ENGINE cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 4 adj+] -> state=ENGINE cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [RENDER cursor 0 select] -> state=RENDER cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=76 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
@@ -326,7 +342,7 @@
 [MAIN] count=5 up-from-0 -> 4, down-from-last -> 0
 [PLAY] count=5 up-from-0 -> 4, down-from-last -> 0
 [NEW_WORLD] count=7 up-from-0 -> 6, down-from-last -> 0
-[ENGINE] count=3 up-from-0 -> 2, down-from-last -> 0
+[ENGINE] count=5 up-from-0 -> 4, down-from-last -> 0
 [RENDER] count=8 up-from-0 -> 7, down-from-last -> 0
 [WIFI] count=4 up-from-0 -> 3, down-from-last -> 0
 [LOG_SETTINGS] count=6 up-from-0 -> 5, down-from-last -> 0

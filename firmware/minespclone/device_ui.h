@@ -1,6 +1,7 @@
 #pragma once
 #include "platform_flash.h"
 #include "device_oled_menu.h"
+#include "device_oled_screens.h"
 #include "menu_database.h"
 #include "menu_tft_descriptions.h"
 #include "menu_console.h"
@@ -622,8 +623,9 @@ static MenuItemId menuTftItemIdForIndex(int index) {
       return index < 7 ? ids[index] : MENU_ITEM_NONE;
     }
     case STATE_MENU_ENGINE: {
-      static const MenuItemId ids[] = { MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGION_CACHE, MENU_ITEM_ENGINE_BACK };
-      return index < 3 ? ids[index] : MENU_ITEM_NONE;
+      static const MenuItemId ids[] = { MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGION_CACHE,
+        MENU_ITEM_ENGINE_CHUNK_STEPS, MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_BACK };
+      return index < 5 ? ids[index] : MENU_ITEM_NONE;
     }
     case STATE_MENU_RENDER: {
       static const MenuItemId ids[] = { MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS,
@@ -670,7 +672,7 @@ static int menuItemCountForState() {
   if (app_state == STATE_MENU_MAIN) return 5;
   if (app_state == STATE_MENU_PLAY) return 5;
   if (app_state == STATE_MENU_NEW_WORLD) return 7;
-  if (app_state == STATE_MENU_ENGINE) return 3;
+  if (app_state == STATE_MENU_ENGINE) return 5;
   if (app_state == STATE_MENU_RENDER) return 8;
   if (app_state == STATE_MENU_WIFI) return 4;
   if (app_state == STATE_MENU_LOG_SETTINGS) return 6;
@@ -713,8 +715,13 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     else platformSnprintf(values[0], sizeof(values[0]), "Auto");
     platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)regionstore::configuredCache());
     menuSetItem(items[0], "Slab Pool", values[0]);
+    platformSnprintf(values[2], sizeof(values[2]), "%u/tick", (unsigned)stream_steps_per_tick);
+    if (stream_retry_per_tick) platformSnprintf(values[3], sizeof(values[3]), "%u/tick", (unsigned)stream_retry_per_tick);
+    else platformSnprintf(values[3], sizeof(values[3]), "Off");
     menuSetItem(items[1], "Region Cache", values[1]);
-    menuSetItem(items[2], "Back", nullptr);
+    menuSetItem(items[2], "Chunk Steps", values[2]);
+    menuSetItem(items[3], "Retry Steps", values[3]);
+    menuSetItem(items[4], "Back", nullptr);
   } else if (app_state == STATE_MENU_RENDER) {
     platformSnprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
     platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
@@ -1620,6 +1627,70 @@ static bool ensureOledMenuCanvas() {
 static uint16_t oled_preview_row[OLED_MENU_W];
 #endif
 
+// Push the finished 128x64 canvas to the panel (SSD1306) or the TFT preview.
+static void oledMenuPresent() {
+#if MINESPCLONE_SSD1306_MENU
+  if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
+    platformLog("[OLED] Menu frame not sent (display unavailable)\n");
+#endif
+
+#if !MINESPCLONE_SSD1306_MENU && MINESPCLONE_OLED_MENU_PREVIEW
+  lcd.fillScreen(TFT_BLACK);
+  lcd.startWrite();
+  for (int y = 0; y < OLED_MENU_H; ++y) {
+    const uint16_t lit = y < 16 ? rgb565(255, 218, 72) : rgb565(38, 145, 210);
+    for (int x = 0; x < OLED_MENU_W; ++x)
+      oled_preview_row[x] = oled_menu_canvas.pixel(x, y) ? lit : TFT_BLACK;
+    lcd.pushImage(0, 32 + y, OLED_MENU_W, 1, oled_preview_row);
+  }
+  lcd.endWrite();
+  lcd.drawRect(0, 31, OLED_MENU_W, OLED_MENU_H + 2, TFT_DARKGREY);
+#endif
+}
+
+// 1-bit versions of the Wi-Fi manager pages and the live log viewer. Returns true when it drew the frame.
+static bool renderOledSpecialScreen() {
+  if (!menu_dirty && !menu_status_dirty && !menu_console_dirty) return false;
+  const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
+  if (!wifiPage && !menu_show_log) return false;
+  if (wifiPage) {
+    if (wifi_ui_page == 1) {
+      deviceOledScreens::ScanView v{wifi_scan_state, wifi_scan_count, wifi_scan_cursor, wifi_scan_ssids,
+                                    wifi_scan_rssi, wifi_scan_locked, (unsigned)(millis() / 250U)};
+      deviceOledScreens::renderScan(oled_menu_canvas, v);
+    } else if (wifi_ui_page == 2) {
+      deviceOledScreens::KeyboardView v{wifi_keyboard_upper != 0, wifi_keyboard_numbers != 0, wifi_keyboard_symbols != 0,
+                                        wifi_password_visible != 0, wifi_keyboard_row, wifi_keyboard_col,
+                                        wifi_candidate_ssid, wifi_password_input};
+      deviceOledScreens::renderKeyboard(oled_menu_canvas, v);
+    } else {
+      deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
+    }
+  } else {
+    // 6 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.
+    static const unsigned kRows = 6;
+    char lines[kRows][28];
+    bool alerts[kRows];
+    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(kRows);
+    if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
+    for (unsigned r = 0; r < kRows; ++r) {
+      unsigned n = 0;
+      alerts[r] = false;
+      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
+        lines[r][n++] = menu_console.windowChar(r, col, menu_history_scroll, kRows);
+        if (menu_console.windowColor(r, col, menu_history_scroll, kRows) != 0xC618) alerts[r] = true;
+      }
+      while (n && lines[r][n - 1] == ' ') --n;
+      lines[r][n] = '\0';
+    }
+    deviceOledScreens::LogWindow w{"LIVE LOG", menu_history_scroll, maxOffset, kRows, lines, alerts};
+    deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
+  }
+  menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false;
+  oledMenuPresent();
+  return true;
+}
+
 static void renderOledMenuScreen() {
   if (!ensureOledMenuCanvas()) {
     platformLog("[OLED] Menu framebuffer unavailable; using TFT menu\n");
@@ -1628,6 +1699,7 @@ static void renderOledMenuScreen() {
 #endif
     return;
   }
+  if (renderOledSpecialScreen()) return;
   DeviceMenuItem sharedItems[8] = {};
   char values[8][20] = {};
   int count = 0;
@@ -1694,23 +1766,7 @@ static void renderOledMenuScreen() {
                  menu_scroll_direction, !mainMenu, mainMenu,
                  scroll1, scroll2);
 
-#if MINESPCLONE_SSD1306_MENU
-  if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
-    platformLog("[OLED] Menu frame not sent (display unavailable)\n");
-#endif
-
-#if !MINESPCLONE_SSD1306_MENU && MINESPCLONE_OLED_MENU_PREVIEW
-  lcd.fillScreen(TFT_BLACK);
-  lcd.startWrite();
-  for (int y = 0; y < OLED_MENU_H; ++y) {
-    const uint16_t lit = y < 16 ? rgb565(255, 218, 72) : rgb565(38, 145, 210);
-    for (int x = 0; x < OLED_MENU_W; ++x)
-      oled_preview_row[x] = oled_menu_canvas.pixel(x, y) ? lit : TFT_BLACK;
-    lcd.pushImage(0, 32 + y, OLED_MENU_W, 1, oled_preview_row);
-  }
-  lcd.endWrite();
-  lcd.drawRect(0, 31, OLED_MENU_W, OLED_MENU_H + 2, TFT_DARKGREY);
-#endif
+  oledMenuPresent();
 }
 
 static void renderMenuScreen() {
@@ -1983,7 +2039,19 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     } else if(menu_cursor==1){
       int n=(int)regionstore::configuredCache()+delta;if(n<0)n=16;if(n>16)n=0;
       if(regionstore::resizeCache(n))saveConfig();menu_dirty=true;menu_sync_req=true;
-    } else if (menu_cursor == 2 && select_pressed) {
+    } else if (menu_cursor == 2) {
+      int n = (int)stream_steps_per_tick + delta;
+      if (n < STREAM_STEPS_MIN) n = STREAM_STEPS_MAX; if (n > STREAM_STEPS_MAX) n = STREAM_STEPS_MIN;
+      stream_steps_per_tick = (uint8_t)n; saveConfig();
+      platformLog("[CONFIG] Chunk steps per tick: %u\n", (unsigned)stream_steps_per_tick);
+      menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 3) {
+      int n = (int)stream_retry_per_tick + delta;
+      if (n < STREAM_RETRY_MIN) n = STREAM_RETRY_MAX; if (n > STREAM_RETRY_MAX) n = STREAM_RETRY_MIN;
+      stream_retry_per_tick = (uint8_t)n; saveConfig();
+      platformLog("[CONFIG] Retry steps per tick: %u\n", (unsigned)stream_retry_per_tick);
+      menu_dirty = true; menu_sync_req = true;
+    } else if (menu_cursor == 4 && select_pressed) {
       app_state = STATE_MENU_MAIN; menu_cursor = 1; menu_dirty = true; menu_sync_req = true;
     }
   }

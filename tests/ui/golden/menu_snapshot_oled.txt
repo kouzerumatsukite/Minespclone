@@ -18,9 +18,11 @@
 [NEW_WORLD c4] row1="Set water surface height in blocks." (121px) row2="Keep below the base ground height." (121px) maxT=0 hash_start=6DF21BE9 hash_end=6DF21BE9
 [NEW_WORLD c5] row1="Generate and save the new world. The" (131px) row2="selected save slot will be replaced." (124px) maxT=7 hash_start=46E73781 hash_end=CCDBF8B4
 [NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=BDDFFCA3 hash_end=BDDFFCA3
-[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots." (147px) row2="Auto uses full free heap; manual cap wins." (149px) maxT=25 hash_start=2FB72452 hash_end=170CCB7B
-[ENGINE c1] row1="Set cached region entries. More entries" (134px) row2="reduce disk reads but use RAM." (107px) maxT=10 hash_start=E847B127 hash_end=C9A29BAC
-[ENGINE c2] row1="" (0px) row2="" (0px) maxT=0 hash_start=12E02A13 hash_end=12E02A13
+[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots." (147px) row2="Auto uses full free heap; manual cap wins." (149px) maxT=25 hash_start=6144E062 hash_end=6D463AAB
+[ENGINE c1] row1="Set cached region entries. More entries" (134px) row2="reduce disk reads but use RAM." (107px) maxT=10 hash_start=4F587F07 hash_end=4CA19B8C
+[ENGINE c2] row1="Chunk loads per game tick. Higher fills the world" (169px) row2="faster but each tick takes longer. Default 4." (153px) maxT=45 hash_start=ED00CF45 hash_end=40545EF7
+[ENGINE c3] row1="Retries of failed chunks per tick. Taken from" (156px) row2="the load steps. 0 turns retries off. Default 2." (157px) maxT=33 hash_start=72891C2F hash_end=C42FEE76
+[ENGINE c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=93C517E0 hash_end=93C517E0
 [RENDER c0] row1="Changes camera projection. Wider" (116px) row2="view shows more surroundings." (107px) maxT=0 hash_start=C33CE554 hash_end=C33CE554
 [RENDER c1] row1="Higher values trace rays farther." (113px) row2="More work per pixel; lower is faster." (127px) maxT=3 hash_start=F88F728C hash_end=36174689
 [RENDER c2] row1="Blend distant land into the sky color. A" (134px) row2="visual depth cue; geometry stays the same." (149px) maxT=25 hash_start=326EB529 hash_end=C6B430B5

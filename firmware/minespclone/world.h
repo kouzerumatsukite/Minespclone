@@ -12,6 +12,10 @@ static int active_world_w = 40;
 static int active_world_d = 40;
 static int active_world_h = 32;
 
+// Per-tick streaming budgets, set from the Engine Settings menu and saved in EEPROM.
+static uint8_t stream_steps_per_tick = STREAM_STEPS_DEFAULT;   // load attempts per physics tick
+static uint8_t stream_retry_per_tick = STREAM_RETRY_DEFAULT;   // of those, failed-chunk retries (0 = off)
+
 static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
 // Optional sidecar: 64 X masks + 64 Z masks per physical pool slot.
@@ -1112,7 +1116,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
   // The retry lane may use at most half of a normal 4-step tick (2), so recovery of many chunks
   // after a repair can never take the whole budget from healthy loads. Tiny budgets get 1.
-  int retry_budget = soft_low ? 0 : (max_loads_per_tick > 2 ? 2 : 1);
+  // Retries never take the whole tick when there is healthy work: keep one step for it if possible.
+  int retry_budget = soft_low || stream_retry_per_tick == 0 ? 0 :
+    (stream_retry_per_tick < (max_loads_per_tick > 1 ? max_loads_per_tick - 1 : 1) ? (int)stream_retry_per_tick : (max_loads_per_tick > 1 ? max_loads_per_tick - 1 : 1));
 
   for (int step = 0; step < max_loads_per_tick; step++) {
     if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) break;

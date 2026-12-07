@@ -90,6 +90,25 @@ int main(int argc, char** argv) {
 #endif
     }
   }
+#if UI_CAPTURE_OLED
+  // Real dispatch for the OLED Wi-Fi pages and live log (renderOledMenuScreen -> renderOledSpecialScreen).
+  app_state = STATE_MENU_WIFI; menu_show_log = false;
+  strcpy(wifi_candidate_ssid, "HomeNet-5G"); strcpy(wifi_password_input, "Kopi2024");
+  wifi_scan_state = 2; wifi_scan_count = 3; wifi_scan_cursor = 1;
+  strcpy(wifi_scan_ssids[0], "HomeNet-5G"); strcpy(wifi_scan_ssids[1], "ESP_AP"); strcpy(wifi_scan_ssids[2], "Warung Kopi");
+  wifi_scan_rssi[0] = -48; wifi_scan_rssi[1] = -80; wifi_scan_rssi[2] = -60; wifi_scan_locked[0] = true; wifi_scan_locked[2] = true;
+  for (int pg = 1; pg <= 3; ++pg) {
+    wifi_ui_page = (uint8_t)pg; wifi_manager_connect_state = 2; menu_dirty = true;
+    renderOledMenuScreen();
+    char name[160]; snprintf(name, sizeof name, "%s/WIFI_PAGE%d.ppm", dir.c_str(), pg);
+    writeOledPpm(name, scale); ++total;
+  }
+  wifi_ui_page = 0; app_state = STATE_MENU_LOG_SETTINGS; menu_show_log = true;
+  menu_console.print("[BOOT] Minespclone\n[POOL] 57 slots free=9120\n\x1b[31m[FAIL] save retry\x1b[0m\n[FPS] 12 max 88ms\n");
+  menu_dirty = true; renderOledMenuScreen();
+  { char name[160]; snprintf(name, sizeof name, "%s/LIVE_LOG.ppm", dir.c_str()); writeOledPpm(name, scale); ++total; }
+  menu_show_log = false;
+#endif
   fprintf(stderr, "[CAPTURE] wrote %d frames to %s/ (scale %d)\n", total, dir.c_str(), scale);
   return 0;
 }

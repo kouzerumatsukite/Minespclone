@@ -88,6 +88,9 @@ static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
 // farthest evicted: the pool is already allocated, so swaps need no new heap). Below the hard
 // floor streaming pauses completely.
 static constexpr uint32_t STREAM_HARD_FREE_HEAP_BYTES = EMERGENCY_FREE_HEAP_BYTES - EMERGENCY_FREE_HEAP_BYTES / 4U;
+// User-adjustable streaming budgets (Engine Settings). Defaults match the old fixed values.
+static constexpr uint8_t STREAM_STEPS_DEFAULT = 4, STREAM_STEPS_MIN = 1, STREAM_STEPS_MAX = 8;
+static constexpr uint8_t STREAM_RETRY_DEFAULT = 2, STREAM_RETRY_MIN = 0, STREAM_RETRY_MAX = 4;
 static constexpr int      EMERGENCY_MIN_FREE_SLOTS  = RESERVED_EDIT_SLOTS;
 
 enum BlockID : uint8_t {

@@ -43,7 +43,7 @@ static bool stopWorldFromMenu();
 #include "server.h"
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(sizeof(EngineConfig) + 8);
+  EEPROM.begin(sizeof(EngineConfig) + 12);
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -58,6 +58,12 @@ static void loadConfig() {
   plane_width = saved_plane_width;
   unsigned cachePref=EEPROM.read(sizeof(EngineConfig)+4);
   if(EEPROM.read(sizeof(EngineConfig)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
+  stream_steps_per_tick = STREAM_STEPS_DEFAULT; stream_retry_per_tick = STREAM_RETRY_DEFAULT;
+  if (EEPROM.read(sizeof(EngineConfig)+10) == 0x5B) {   // streaming budgets saved (bytes +8, +9)
+    const uint8_t st = EEPROM.read(sizeof(EngineConfig)+8), re = EEPROM.read(sizeof(EngineConfig)+9);
+    if (st >= STREAM_STEPS_MIN && st <= STREAM_STEPS_MAX) stream_steps_per_tick = st;
+    if (re <= STREAM_RETRY_MAX) stream_retry_per_tick = re;
+  }
   platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
   platformHeapTrace("config: after region cache");
@@ -91,6 +97,9 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+4,regionstore::configuredCache());
   EEPROM.write(sizeof(EngineConfig)+5,0x58);
   EEPROM.write(sizeof(EngineConfig)+6,0x59);
+  EEPROM.write(sizeof(EngineConfig)+8,stream_steps_per_tick);
+  EEPROM.write(sizeof(EngineConfig)+9,stream_retry_per_tick);
+  EEPROM.write(sizeof(EngineConfig)+10,0x5B);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }

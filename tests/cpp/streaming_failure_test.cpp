@@ -273,6 +273,29 @@ static void heapSoft() {
   g_heap = HEAP_OK;
 }
 
+// User setting "Retry Steps": 0 turns the retry lane off; a nonzero value is capped by the tick budget.
+static void retrySetting() {
+  newWorld(0); tick(100);
+  const Pos p = playerChunk();
+  CHECK(unloadSubChunk(p.cx + 1, p.sy, p.cz));
+  failChunk(gxOf(p.cx + 1), p.sy, gzOf(p.cz), IO_ERR);
+  stream_retry_per_tick = 0;
+  tick(400);                                            // 40 s: way past every retry interval
+  CHECK(g_stream_stats.steps_retry == 0);               // retries off: the failed chunk is never retried
+  CHECK(world_fail_count >= 1);
+  stream_retry_per_tick = STREAM_RETRY_DEFAULT;
+  g_rf.on = false;                                      // repaired
+  tick(400);
+  CHECK(g_stream_stats.steps_retry >= 1);               // retries on again: it comes back
+  CHECK(world_fail_count == 0);
+  CHECK(chunkSubChunkIsResident(getRingColumn(p.cx + 1, p.cz), p.sy));
+  // Budget is never above the setting.
+  stream_retry_per_tick = 1;
+  CHECK(unloadSubChunk(p.cx + 1, p.sy, p.cz));
+  tick(5);
+  stream_retry_per_tick = STREAM_RETRY_DEFAULT;
+}
+
 // Low free heap while the pool stays allocated: residency must not erode.
 static void heapLow() {
   newWorld(0); tick(100);
@@ -534,6 +557,7 @@ int main() {
     {"storage error: backoff, no regeneration, recovers after repair", storageError},
     {"repaired record loads; a fresh failure restarts the count", repairAndRefail},
     {"failure bookkeeping survives a ring shift", ringShift},
+    {"retry steps setting: 0 disables the retry lane", retrySetting},
     {"low heap with pool allocated: no eviction, loads paused", heapLow},
     {"soft-low heap: swap mode keeps loading, 1 per tick", heapSoft},
     {"failed victim save: no retry storm, next victim used", victimSaveFailure},

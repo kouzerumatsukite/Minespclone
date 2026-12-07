@@ -20,6 +20,8 @@ MENU_TFT_DESC(menu_desc_new_ground, "\033[36mSet the base terrain height\033[0m 
 MENU_TFT_DESC(menu_desc_new_water, "\033[36mSet water surface height\033[0m in blocks. Keep below the base ground height.");
 MENU_TFT_DESC(menu_desc_new_start, "\033[36mGenerate and save the new world.\033[0m The selected save slot will be replaced.");
 MENU_TFT_DESC(menu_desc_engine_pool, "\033[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins.");
+MENU_TFT_DESC(menu_desc_engine_steps, "\033[36mChunk loads per game tick.\033[0m Higher fills the world faster but each tick takes longer. Default 4.");
+MENU_TFT_DESC(menu_desc_engine_retry, "\033[36mRetries of failed chunks per tick.\033[0m Taken from the load steps. 0 turns retries off. Default 2.");
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
 MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
@@ -60,6 +62,8 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_NEW_WORLD_START, nullptr, menu_desc_new_start, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_SLAB_POOL, nullptr, menu_desc_engine_pool, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_REGION_CACHE, nullptr, menu_desc_engine_cache, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_CHUNK_STEPS, nullptr, menu_desc_engine_steps, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_RETRY_STEPS, nullptr, menu_desc_engine_retry, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_FOV, nullptr, menu_desc_render_fov, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RAY_STEPS, nullptr, menu_desc_render_steps, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_FOG, nullptr, menu_desc_render_fog, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
