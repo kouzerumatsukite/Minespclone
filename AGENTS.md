@@ -1,6 +1,6 @@
 # Working in Minespclone
 
-Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Owner: Kouzeru Matsukite. Timestamps use WITA (Asia/Makassar, UTC+08:00).
+Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Owner: Kouzerumatsukite. Timestamps use WITA (Asia/Makassar, UTC+08:00).
 
 ## Read this first
 
