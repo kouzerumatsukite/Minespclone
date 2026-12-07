@@ -1,4 +1,15 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63af — deferred save read-back
+**Timestamp:** 2026-12-08 07:07 WITA (UTC+08:00)
+V63ad capture: each background `[chunk] saved ... verify=ok` took 66-120 ms (append plus read-back in one frame), with frames of 300-370 ms around them. `storage.h`: the background queue (`serviceDirtySaveQueue`) now appends in one call and verifies 250 ms later in another (`verifyPendingSave`). State is 24 B (`pending_verify`: chunk coords, FNV-1a checksum of the written bytes, due time), no 256 B copy. The dirty bit stays set until the read-back matches the checksum and the live chunk still matches it; a mismatch keeps the chunk dirty (it is rewritten later), an edit in between keeps it dirty ("committed older snapshot"). Eviction, ring shift and explicit saves are unchanged and still verify synchronously; a pending verify for a chunk that was saved that way is dropped. Background save cadence is unchanged (one append per 1500 ms).
+**Validation:** source, host tests (new `tests/cpp/deferred_verify_test.cpp`: append-only first call, early call does nothing, late call clears dirty, synchronous save during pending, edit between append and verify, failed read-back; `streaming_failure_test`; UI harness). **Not validated:** ESP8266 compile, hardware. **Measure:** `[chunk] saved ... (deferred)` and `[STALL]`/`[FPS]` max during a session with edits; each save should split into two shorter steps.
+
+# V63ae — logging uses one stack buffer
+**Timestamp:** 2026-12-08 07:04 WITA (UTC+08:00)
+`device_ui.h` `platformLogImpl`: a log call held `message[192]` plus `ws_message[200]` (392 B of stack) at the deepest point of every call chain. It now formats once into a single 200 B buffer with the WebSocket `O|` prefix in front, and passes `buf+2` to Serial, the recorder and the console. Saves about 190 B of stack per log call; no heap or static RAM added. Lines are cut at 198 characters instead of 191.
+Stack readings on V63ad hardware: `STACK_PROBE_MENU_INPUT after=560 B` (world start, peak 3076 B) and `STACK_PROBE_ADMIN_SERVICE after=640 B` (leaving gameplay, peak 3004 B). Host `-fstack-usage` (x86, rough): `loadSubChunkResultImpl` 1072 B, `saveOneDirtySubChunk` 1120 B, `scanDetailedImpl` 496 B.
+**Validation:** source, host tests (UI harness, `streaming_failure_test`). **Not validated:** ESP8266 compile, hardware. **Measure:** same two `STACK_PROBE` lines; expect `after=` to rise by about 190 B.
+
 # V63ad — gray console text, STA status keeps refreshing
 **Timestamp:** 2026-12-08 06:51 WITA (UTC+08:00)
 `menu_console.h`: normal console text is light gray (`0xC618`, 192/192/192) instead of white; red alert text unchanged.

@@ -547,22 +547,23 @@ static void platformLogImpl_P(const char* format, ...) { // format is a PSTR() l
 #else
 static void platformLogImpl(const char* format, ...) {
 #endif
-  char message[192];
+  // One buffer: "O|" prefix for the WebSocket sits in front of the text, so the line is formatted
+  // once and no second 200 B buffer lives on the stack (logging runs at the deepest point).
+  char ws_buf[200];
+  char* const message = ws_buf + 2;
+  const size_t message_cap = sizeof(ws_buf) - 2;
+  ws_buf[0] = 'O'; ws_buf[1] = '|';
   va_list args;
   va_start(args, format);
 #if defined(ESP8266)
-  vsnprintf_P(message, sizeof(message), format, args);
+  vsnprintf_P(message, message_cap, format, args);
 #else
-  vsnprintf(message, sizeof(message), format, args);
+  vsnprintf(message, message_cap, format, args);
 #endif
   va_end(args);
   Serial.print(message);
   menuLogAppend(message);
-  if (menu_log_ws_enabled && ws_server.count()) {
-    char ws_message[200];
-    const int n=platformSnprintf(ws_message,sizeof(ws_message),"O|%s",message);
-    if(n>0) ws_server.textAll(ws_message);
-  }
+  if (menu_log_ws_enabled && ws_server.count()) ws_server.textAll(ws_buf);
 
   const char* color = "\x1b[37m";
   if (menuContainsIgnoreCase(message, "error") ||

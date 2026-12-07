@@ -29,7 +29,20 @@ static void refreshSavedWorldFlag() {
 // before encoding, then the appended R55 record is read back and decoded. The
 // dirty bit is cleared only when both the persisted bytes and the current live
 // bytes still match that snapshot.
-static int saveOneDirtySubChunk(int cx, int cz) {
+// Deferred read-back: the background save queue appends a record, remembers a 32-bit checksum of
+// the bytes it wrote (12 bytes of state, no 256 B copy) and verifies on a later service call, so the
+// append and the read-back never share one frame. The dirty bit stays set until verification passes.
+struct PendingVerify { bool active; int32_t gx, gz; int8_t sy; uint32_t crc; uint16_t storedBytes; uint32_t startedUs; uint32_t dueMs; };
+static PendingVerify pending_verify = {};
+#ifndef MINESPCLONE_VERIFY_DELAY_MS
+#define MINESPCLONE_VERIFY_DELAY_MS 250UL
+#endif
+static uint32_t saveBytesChecksum(const uint8_t* data, size_t n) {
+  uint32_t h = 2166136261UL;                       // FNV-1a
+  for (size_t i = 0; i < n; ++i) { h ^= data[i]; h *= 16777619UL; }
+  return h;
+}
+static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
   ChunkColumn &col = getRingColumn(cx, cz);
   if (!col.dirty) return 0;
 #ifdef MINESPCLONE_TEST_HOOKS
@@ -71,6 +84,13 @@ static int saveOneDirtySubChunk(int cx, int cz) {
     return -1;
   }
 
+  if (deferVerify) {
+    pending_verify.active = true; pending_verify.gx = gx; pending_verify.gz = gz; pending_verify.sy = (int8_t)sy;
+    pending_verify.crc = saveBytesChecksum(snapshot, sizeof(snapshot));
+    pending_verify.storedBytes = storedBytes; pending_verify.startedUs = started;
+    pending_verify.dueMs = 0;                       // set by serviceDirtySaveQueue()
+    return 1;                                       // appended; dirty bit kept until verifyPendingSave()
+  }
   uint8_t verified[256];
   regionstore::ScanInfo verifyInfo={};
   const int verifyStatus=regionstore::scanDetailed(path,regionstore::key(gx,sy,gz),verified,&verifyInfo);
@@ -124,8 +144,44 @@ static uint32_t dirty_save_last_ms=0;
 #ifndef MINESPCLONE_DIRTY_SAVE_INTERVAL_MS
 #define MINESPCLONE_DIRTY_SAVE_INTERVAL_MS 1500UL
 #endif
+// Second half of a deferred save. Drops the pending state without touching anything if the chunk
+// left the window or was already saved synchronously (eviction/ring shift verify on their own).
+static bool verifyPendingSave() {
+  const PendingVerify pv = pending_verify;
+  pending_verify.active = false;
+  if (!pv.active || !fs_ready || !subchunk_pool) return false;
+  const int cx = (int)(pv.gx - (stream_offset_x>>3)), cz = (int)(pv.gz - (stream_offset_z>>3));
+  if (cx < 0 || cz < 0 || cx >= active_cols_xz || cz >= active_cols_xz || pv.sy < 0 || pv.sy >= active_sub_y) return false;
+  ChunkColumn &col = getRingColumn(cx, cz);
+  if (!((col.dirty >> pv.sy) & 1U)) return false;   // already clean: a synchronous save finished it
+  char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,pv.gx,pv.gz);
+  uint8_t verified[256];
+  regionstore::ScanInfo info={};
+  const int status=regionstore::scanDetailed(path,regionstore::key(pv.gx,pv.sy,pv.gz),verified,&info);
+  if (status != 1 || saveBytesChecksum(verified,sizeof(verified)) != pv.crc) {
+    platformLog("[save] verify failed chunk %ld,%d,%ld status=%d (kept dirty, will rewrite)\n",(long)pv.gx,(int)pv.sy,(long)pv.gz,status);
+    return false;
+  }
+  uint32_t liveCrc = 2166136261UL;                   // checksum of 256 zero bytes (chunk saved as empty)
+  if (col.nonempty_mask & (1U << pv.sy)) liveCrc = saveBytesChecksum(subchunk_pool[col.slot_idx[pv.sy]].voxels,256);
+  else for (int i=0;i<256;++i) liveCrc *= 16777619UL;
+  if (liveCrc != pv.crc) {
+    platformLog("[save] committed older snapshot; retained dirty chunk %ld,%d,%ld\n",(long)pv.gx,(int)pv.sy,(long)pv.gz);
+    return true;
+  }
+  col.dirty &= (uint8_t)~(1U << pv.sy);
+  platformLog("[chunk] saved %ld,%d,%ld flash %u B raw 256 B ratio %u%% verify=ok (deferred) in %lu us\n",
+    (long)pv.gx,(int)pv.sy,(long)pv.gz,(unsigned)pv.storedBytes,(unsigned)pv.storedBytes*100U/256U,
+    (unsigned long)(platformMicros()-pv.startedUs));
+  return true;
+}
+
 static bool serviceDirtySaveQueue(uint32_t nowMs) {
   if (!fs_ready || !subchunk_pool || active_cols_xz<=0) return false;
+  if (pending_verify.active) {                      // finish the previous save before starting another
+    if ((int32_t)(nowMs - pending_verify.dueMs) < 0) return false;
+    return verifyPendingSave();
+  }
   if ((uint32_t)(nowMs-dirty_save_last_ms) < MINESPCLONE_DIRTY_SAVE_INTERVAL_MS) return false;
   const unsigned columns=(unsigned)active_cols_xz*(unsigned)active_cols_xz;
   for (unsigned n=0; n<columns; ++n) {
@@ -135,7 +191,9 @@ static bool serviceDirtySaveQueue(uint32_t nowMs) {
     if (!getRingColumn(cx,cz).dirty) continue;
     dirty_save_cursor=(uint16_t)((index+1U)%columns);
     dirty_save_last_ms=nowMs;
-    return saveOneDirtySubChunk(cx,cz)>0;
+    const int saved=saveOneDirtySubChunk(cx,cz,true);
+    if (pending_verify.active) pending_verify.dueMs=nowMs+MINESPCLONE_VERIFY_DELAY_MS;
+    return saved>0;
   }
   dirty_save_cursor=(uint16_t)((dirty_save_cursor+1U)%columns);
   dirty_save_last_ms=nowMs;
