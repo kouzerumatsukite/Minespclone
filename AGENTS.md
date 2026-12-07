@@ -1,0 +1,27 @@
+# Working in Minespclone
+
+Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Owner: Kouzeru Matsukite. Timestamps use WITA (Asia/Makassar, UTC+08:00).
+
+## Read this first
+
+1. Read `docs/MAP.md` before opening any source file. It lists every file, what it is for, and `name:line` for every top-level function in the large files.
+2. Find the function you need in the map, then open only that function or a line range around it. Do not open a whole file larger than 20 KB unless the map cannot locate what you need.
+3. If `docs/MAP.md` looks out of date (line numbers do not match), run `python3 tools/gen_code_map.py` from the repo root. It rewrites `docs/MAP.md`.
+
+## Layout
+
+- `firmware/minespclone/`: engine and ESP firmware. Single translation unit, include order set in `minespclone.ino` and `engine.h`.
+- `desktop/`: native adapter and SDL2 frontend.
+- `engine/simulator.cpp`: WASM adapter used by `web/`.
+- `web/`: browser simulator and map inspector.
+- `tests/cpp`, `tests/javascript`: regression tests.
+- `docs/CHANGELOG.md` and `docs/version_history/`: release notes.
+
+## Rules
+
+- Report these levels separately: source written, host tests, native build, WASM build, firmware compile, runs on hardware, validated on hardware. A passing host test is not a hardware result.
+- ESP8266 memory is tight: watch heap fragmentation, stack depth, LittleFS transient allocations and log copies. Do not assume desktop allocation behavior carries over.
+- Keep storage format changes explicit and documented; existing saves must still load.
+- Write changelog entries with a WITA timestamp (`YYYY-MM-DD HH:MM WITA (UTC+08:00)`). If a time is unknown, write "unknown" instead of guessing.
+- When changing code, update `docs/CHANGELOG.md` and add a note under `docs/version_history/`.
+- Edit copies and send patches or changed files, not silent overwrites of the last known-good archive.
