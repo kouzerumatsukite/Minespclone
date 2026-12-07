@@ -512,11 +512,19 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
 
 // One logging path fans out to Serial and the on-screen rolling diagnostics.
 // This is defined after menu_console exists but declared by device_platform.h.
+#if defined(ESP8266)
+static void platformLogImpl_P(const char* format, ...) { // format is a PSTR() literal in flash
+#else
 static void platformLogImpl(const char* format, ...) {
+#endif
   char message[192];
   va_list args;
   va_start(args, format);
+#if defined(ESP8266)
+  vsnprintf_P(message, sizeof(message), format, args);
+#else
   vsnprintf(message, sizeof(message), format, args);
+#endif
   va_end(args);
   Serial.print(message);
   menuLogAppend(message);
@@ -993,7 +1001,7 @@ static void menuRenderDiagFinish(uint32_t startedUs, const char* kind) {
   // Keep the diagnostic quiet during rapidly refreshed log/status views while
   // still reporting unusually slow draws immediately.
   if ((uint32_t)(nowMs - lastReportMs) >= 1000U || elapsedUs >= 50000U) {
-    Serial.printf("[MENU-RENDER] %s total=%lu us max=%lu us heap=%u\n",
+    platformSerialPrintf("[MENU-RENDER] %s total=%lu us max=%lu us heap=%u\n",
                   kind, (unsigned long)elapsedUs, (unsigned long)maxElapsedUs,
                   (unsigned)ESP.getFreeHeap());
     lastReportMs = nowMs;
@@ -1846,7 +1854,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     if (select_pressed) {
       if (menu_cursor == 1) {
         const bool ok = menuLogRemoveSessions();
-        platformLog(ok ? "[LOG] Saved session logs wiped\n" : "[LOG] ERROR | Failed to wipe saved logs\n");
+        if(ok) platformLog("[LOG] Saved session logs wiped\n"); else platformLog("[LOG] ERROR | Failed to wipe saved logs\n");
       }
       app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
     }

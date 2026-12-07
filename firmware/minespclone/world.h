@@ -1,4 +1,9 @@
 #pragma once
+
+// Normally defined by device_diagnostics.h (flash-resident format on ESP8266); fallback for other hosts/tests.
+#ifndef platformSerialPrintf
+#define platformSerialPrintf(...) Serial.printf(__VA_ARGS__)
+#endif
 // World residency, pool, voxel access, streaming and lifecycle; requires shared engine state.
 // ============================================================================
 // 2. WORLD, BLOCK & SPARSE SUB-CHUNK ARCHITECTURE CONSTANTS
@@ -187,7 +192,7 @@ static void worldPoolDiagReport() {
   const uint32_t reloads = pool_diag_window_reloads;
   const unsigned thrash = loads ? (unsigned)((reloads * 100UL) / loads) : 0U;
   const int used = active_pool_slots - poolFreeCount();
-  Serial.printf("[POOL] used=%d free=%d/%d loads=%lu evictions=%lu recent-reloads=%lu interval-thrash=%u%%\n",
+  platformSerialPrintf("[POOL] used=%d free=%d/%d loads=%lu evictions=%lu recent-reloads=%lu interval-thrash=%u%%\n",
     used, poolFreeCount(), active_pool_slots,
     (unsigned long)pool_diag_loads, (unsigned long)pool_diag_evictions,
     (unsigned long)pool_diag_recent_reloads, thrash);
@@ -348,20 +353,20 @@ static void worldLoadProbe() {
 }
 static void worldStreamStatsReport() {
   const StreamStats &t = g_stream_stats;
-  Serial.printf("[STREAM] fail now=%u peak=%lu marked=%lu cleared=%lu | loadfail storage=%lu decode=%lu gen=%lu | decode reread-ok=%lu regen=%lu\n",
+  platformSerialPrintf("[STREAM] fail now=%u peak=%lu marked=%lu cleared=%lu | loadfail storage=%lu decode=%lu gen=%lu | decode reread-ok=%lu regen=%lu\n",
     (unsigned)world_fail_count, (unsigned long)t.fail_peak, (unsigned long)t.fail_marked, (unsigned long)t.fail_cleared,
     (unsigned long)t.load_fail_storage, (unsigned long)t.load_fail_decode, (unsigned long)t.load_fail_gen,
     (unsigned long)t.decode_reread_ok, (unsigned long)t.regenerations);
-  Serial.printf("[STREAM] retry attempts=%lu ok=%lu backoff-doublings=%lu interval=%lu ms | evict pool-reserve=%lu load-fallback=%lu victim-save-fail=%lu victim-skips=%lu | heap-low-pauses=%lu | steps total=%lu healthy=%lu retry=%lu\n",
+  platformSerialPrintf("[STREAM] retry attempts=%lu ok=%lu backoff-doublings=%lu interval=%lu ms | evict pool-reserve=%lu load-fallback=%lu victim-save-fail=%lu victim-skips=%lu | heap-low-pauses=%lu | steps total=%lu healthy=%lu retry=%lu\n",
     (unsigned long)t.retry_attempts, (unsigned long)t.retry_success, (unsigned long)t.backoff_doublings,
     (unsigned long)world_retry_interval_ms, (unsigned long)t.evict_pool_reserve, (unsigned long)t.evict_load_fallback,
     (unsigned long)t.evict_blocked, (unsigned long)t.victim_skips, (unsigned long)t.heap_low_pauses,
     (unsigned long)t.steps_total, (unsigned long)t.steps_healthy, (unsigned long)t.steps_retry);
-  Serial.printf("[STREAM] heap-probe min-free=%lu B max-load-drop=%lu B min-free-stack=%lu B\n",
+  platformSerialPrintf("[STREAM] heap-probe min-free=%lu B max-load-drop=%lu B min-free-stack=%lu B\n",
     (unsigned long)(t.heap_probe_seen ? t.heap_min_seen : 0UL), (unsigned long)t.load_drop_max, (unsigned long)t.stack_min_free);
 #ifdef MINESPCLONE_PLATFORM_IO_PROBE
   // Net heap change sampled right after open/read, while the File object is alive (not a peak-allocation measure).
-  Serial.printf("[STREAM] io-probe opens=%lu min-free-while-open=%lu B max-open-drop=%lu B max-read-drop=%lu B\n",
+  platformSerialPrintf("[STREAM] io-probe opens=%lu min-free-while-open=%lu B max-open-drop=%lu B max-read-drop=%lu B\n",
     (unsigned long)g_io_open_count, (unsigned long)(g_io_open_count ? g_io_heap_min : 0UL),
     (unsigned long)g_io_open_drop_max, (unsigned long)g_io_read_drop_max);
 #endif

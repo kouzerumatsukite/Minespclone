@@ -30,7 +30,7 @@
 // diagnostics through platformLog/MenuConsole and accidentally allocating it.
 static inline void platformHeapTrace(const char* label) {
 #if defined(ESP8266) || defined(ESP32)
-  Serial.printf("[HEAP] %-24s free=%u maxBlock=%u\n",
+  platformSerialPrintf("[HEAP] %-24s free=%u maxBlock=%u\n",
                 label,
                 (unsigned)ESP.getFreeHeap(),
                 (unsigned)ESP.getMaxFreeBlockSize());
@@ -442,8 +442,16 @@ static inline bool platformSavePollCancel(bool allowCancel) {
 }
 static inline uint8_t platformReadByte(const uint8_t* p) { return pgm_read_byte(p); }
 static inline uint32_t platformReadWord(const uint32_t* p) { return pgm_read_dword(p); }
+#if defined(ESP8266)
+// ESP8266 keeps string literals in RAM unless they are PSTR(). A log format string is read once and
+// discarded, so keep it in flash: platformLog("fmt", ...) and platformSerialPrintf("fmt", ...) take
+// a string LITERAL (not a variable or ?: expression) and read it with the *_P printf family.
+static void platformLogImpl_P(const char* format_P, ...);
+#define platformLog(fmt, ...) platformLogImpl_P(PSTR(fmt), ##__VA_ARGS__)
+#else
 static void platformLogImpl(const char* format, ...);
 #define platformLog(...) platformLogImpl(__VA_ARGS__)
+#endif
 static inline void platformBeginPixels() { lcd.startWrite(); }
 static inline void platformEndPixels() { lcd.endWrite(); }
 static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) { lcd.pushImage(x,y,w,h,pixels); }

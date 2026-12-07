@@ -9,6 +9,16 @@
 #include <stdint.h>
 #include <stddef.h>
 
+// Serial printf whose format string is a literal kept in flash on ESP8266 (RAM is the scarce resource:
+// a plain "..." literal costs its length in DRAM). Pass a string LITERAL only. Other targets: plain printf.
+#ifndef platformSerialPrintf
+#if defined(ESP8266)
+#define platformSerialPrintf(fmt, ...) Serial.printf_P(PSTR(fmt), ##__VA_ARGS__)
+#else
+#define platformSerialPrintf(...) Serial.printf(__VA_ARGS__)
+#endif
+#endif
+
 #if defined(ESP8266)
 #include <Arduino.h>
 #include <user_interface.h>
@@ -613,7 +623,7 @@ static void recordContStackProbe(uint32_t stage, uint32_t priorFreeBytes,
   if (stageImproved && afterFreeBytes >= 512U) {
     const uint32_t additionalBytes = baselineFreeBytes > afterFreeBytes
         ? baselineFreeBytes - afterFreeBytes : 0U;
-    Serial.printf("[STACK-PROBE] %s prior=%lu B baseline=%lu B after=%lu B peak_extra=%lu B\n",
+    platformSerialPrintf("[STACK-PROBE] %s prior=%lu B baseline=%lu B after=%lu B peak_extra=%lu B\n",
                   stageName(stage),
                   (unsigned long)priorFreeBytes,
                   (unsigned long)baselineFreeBytes,
@@ -700,7 +710,7 @@ static void storeStage(uint32_t stage, bool emitLog) {
   const bool stored = ESP.rtcUserMemoryWrite(
       RTC_STAGE_OFFSET, reinterpret_cast<uint32_t*>(&crumb), sizeof(crumb));
   if (emitLog) {
-    Serial.printf("[TRACE] Stage: %s%s\n", stageName(stage), stored ? "" : " (RTC write failed)");
+    platformSerialPrintf("[TRACE] Stage: %s%s\n", stageName(stage), stored ? "" : " (RTC write failed)");
   }
 }
 
@@ -738,34 +748,34 @@ static void trackAppState(uint8_t state) {
 static void beginBoot() {
   const String resetReason = ESP.getResetReason();
   const String resetInfo = ESP.getResetInfo();
-  Serial.printf("[BOOT] Reset reason: %s\n", resetReason.c_str());
-  Serial.printf("[BOOT] Reset info: %s\n", resetInfo.c_str());
+  platformSerialPrintf("[BOOT] Reset reason: %s\n", resetReason.c_str());
+  platformSerialPrintf("[BOOT] Reset info: %s\n", resetInfo.c_str());
 
   Breadcrumb previous;
   const bool havePrevious = readBreadcrumb(previous);
   if (havePrevious) {
-    Serial.printf("[CRASH] Previous boot %lu stopped during %s (%lu)\n",
+    platformSerialPrintf("[CRASH] Previous boot %lu stopped during %s (%lu)\n",
                   (unsigned long)previous.bootId,
                   stageName(previous.stage),
                   (unsigned long)previous.stage);
   } else {
-    Serial.println("[CRASH] No valid previous RTC stage marker");
+    Serial.println(F("[CRASH] No valid previous RTC stage marker"));
   }
 
   CrashRecord crash;
   if (havePrevious && readCrashRecord(crash) && crash.bootId == previous.bootId) {
-    Serial.printf("[CRASH] Postmortem: reason=%lu cause=%lu EPC1=%08lx EXCVADDR=%08lx\n",
+    platformSerialPrintf("[CRASH] Postmortem: reason=%lu cause=%lu EPC1=%08lx EXCVADDR=%08lx\n",
                   (unsigned long)crash.reason,
                   (unsigned long)crash.exccause,
                   (unsigned long)crash.epc1,
                   (unsigned long)crash.excvaddr);
-    Serial.printf("[CRASH] Stage=%s stack=%08lx..%08lx words=%lu\n",
+    platformSerialPrintf("[CRASH] Stage=%s stack=%08lx..%08lx words=%lu\n",
                   stageName(crash.stage),
                   (unsigned long)crash.stackStart,
                   (unsigned long)crash.stackEnd,
                   (unsigned long)crash.stackCount);
     for (uint32_t i = 0; i < crash.stackCount && i < STACK_WORDS; i += 4) {
-      Serial.printf("[CRASH] %08lx: %08lx %08lx %08lx %08lx\n",
+      platformSerialPrintf("[CRASH] %08lx: %08lx %08lx %08lx %08lx\n",
                     (unsigned long)(crash.stackStart + i * 4),
                     (unsigned long)crash.stackWords[i],
                     (unsigned long)(i + 1 < crash.stackCount ? crash.stackWords[i + 1] : 0),
@@ -773,26 +783,26 @@ static void beginBoot() {
                     (unsigned long)(i + 3 < crash.stackCount ? crash.stackWords[i + 3] : 0));
     }
   } else {
-    Serial.println("[CRASH] No matching software postmortem snapshot; use reset reason + last stage");
+    Serial.println(F("[CRASH] No matching software postmortem snapshot; use reset reason + last stage"));
   }
 
   HeapSnapshot heap;
   if (havePrevious && readHeapSnapshot(heap) && heap.bootId == previous.bootId) {
-    Serial.printf("[MEM] Last sample: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
+    platformSerialPrintf("[MEM] Last sample: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
                   stageName(heap.stage),
                   (unsigned long)heap.sampleMillis,
                   (unsigned long)heap.freeHeap,
                   (unsigned long)heap.maxFreeBlock,
                   (unsigned long)heap.fragmentationPercent);
   } else {
-    Serial.println("[MEM] No matching heap snapshot from previous boot");
+    Serial.println(F("[MEM] No matching heap snapshot from previous boot"));
   }
 
   ContStackSnapshot contStack;
   if (havePrevious && readContStackSnapshot(contStack) && contStack.bootId == previous.bootId) {
     const uint32_t additionalBytes = contStack.baselineFreeBytes > contStack.afterFreeBytes
         ? contStack.baselineFreeBytes - contStack.afterFreeBytes : 0U;
-    Serial.printf("[STACK-PROBE] Deepest isolated call: %s | prior=%lu B baseline=%lu B after=%lu B | peak_extra=%lu B | t=%lu ms\n",
+    platformSerialPrintf("[STACK-PROBE] Deepest isolated call: %s | prior=%lu B baseline=%lu B after=%lu B | peak_extra=%lu B | t=%lu ms\n",
                   stageName(contStack.stage),
                   (unsigned long)contStack.priorFreeBytes,
                   (unsigned long)contStack.baselineFreeBytes,
@@ -800,25 +810,25 @@ static void beginBoot() {
                   (unsigned long)additionalBytes,
                   (unsigned long)contStack.sampleMillis);
   } else {
-    Serial.println("[STACK-PROBE] No matching isolated probe from previous boot");
+    Serial.println(F("[STACK-PROBE] No matching isolated probe from previous boot"));
   }
 
   HeapSnapshot adminPre, adminPost;
   if (havePrevious && readAdminPreHeapSnapshot(adminPre) && adminPre.bootId == previous.bootId) {
-    Serial.printf("[MEM-ADMIN] Before: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
+    platformSerialPrintf("[MEM-ADMIN] Before: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
                   stageName(adminPre.stage), (unsigned long)adminPre.sampleMillis,
                   (unsigned long)adminPre.freeHeap, (unsigned long)adminPre.maxFreeBlock,
                   (unsigned long)adminPre.fragmentationPercent);
   } else {
-    Serial.println("[MEM-ADMIN] No matching pre-service sample");
+    Serial.println(F("[MEM-ADMIN] No matching pre-service sample"));
   }
   if (havePrevious && readAdminPostHeapSnapshot(adminPost) && adminPost.bootId == previous.bootId) {
-    Serial.printf("[MEM-ADMIN] After: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
+    platformSerialPrintf("[MEM-ADMIN] After: %s at %lu ms | free=%lu B | max block=%lu B | fragmentation=%lu%%\n",
                   stageName(adminPost.stage), (unsigned long)adminPost.sampleMillis,
                   (unsigned long)adminPost.freeHeap, (unsigned long)adminPost.maxFreeBlock,
                   (unsigned long)adminPost.fragmentationPercent);
   } else {
-    Serial.println("[MEM-ADMIN] No matching post-service sample");
+    Serial.println(F("[MEM-ADMIN] No matching post-service sample"));
   }
 
   StorageOperationRecord storage;
@@ -828,16 +838,16 @@ static void beginBoot() {
     if (storage.result == STORAGE_RESULT_UNKNOWN) strcpy(resultText, "unknown");
     else if (storage.result == STORAGE_RESULT_ERROR) strcpy(resultText, "error(-1)");
     else snprintf(resultText, sizeof(resultText), "%lu", (unsigned long)storage.result);
-    Serial.printf("[STORAGE] Last op: %s | context=%s | op=%s | requested=%lu | result=%s | elapsed=%lu us | t=%lu ms | path=%s | hash=%08lx\n",
+    platformSerialPrintf("[STORAGE] Last op: %s | context=%s | op=%s | requested=%lu | result=%s | elapsed=%lu us | t=%lu ms | path=%s | hash=%08lx\n",
                   phase, storageContextName(storage.context), storageOperationName(storage.operation),
                   (unsigned long)storage.requested, resultText,
                   (unsigned long)storage.elapsedMicros, (unsigned long)storage.startMillis,
                   storage.path, (unsigned long)storage.pathHash);
     if (storage.auxPathHash) {
-      Serial.printf("[STORAGE] Secondary path hash=%08lx\n", (unsigned long)storage.auxPathHash);
+      platformSerialPrintf("[STORAGE] Secondary path hash=%08lx\n", (unsigned long)storage.auxPathHash);
     }
   } else {
-    Serial.println("[STORAGE] No matching storage-operation record");
+    Serial.println(F("[STORAGE] No matching storage-operation record"));
   }
 
   boot_id = havePrevious ? previous.bootId + 1U : 1U;

@@ -358,7 +358,7 @@ static void appLoop() {
     const float avg_ms = (float)fps_window_total_us / (1000.0f * fps_window_frames);
     const float min_ms = fps_window_min_us == 0xFFFFFFFFUL ? 0.0f : fps_window_min_us / 1000.0f;
     const float max_ms = fps_window_max_us / 1000.0f;
-    Serial.printf("[FPS] %.1f fps | frame %.2f ms avg | min %.2f | max %.2f\n",
+    platformSerialPrintf("[FPS] %.1f fps | frame %.2f ms avg | min %.2f | max %.2f\n",
                   fps, avg_ms, min_ms, max_ms);
     worldPoolDiagReport();
     // Start both clocks after diagnostics so their serial cost is excluded.

@@ -1,6 +1,6 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-08 02:45 WITA (UTC+08:00)
+- **Last updated:** 2026-12-08 03:04 WITA (UTC+08:00)
 - **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
@@ -21,7 +21,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | ✅ Re-run tests on the merged tree | V | streaming (0 failed), /files C++ (ESP8266 and ESP32 variants), /files page JS incl. map import, desktop smoke, WASM build: all pass |
 | ✅ Compile V63q (with V63o/p) for ESP8266 | V | compiled and flashed by owner 2026-12-08; ESP32 compile still pending |
 | 🟡 Flash and collect serial logs | V | boot and menus OK; creating a world fails on heap (section 4); streaming logs not yet seen |
-| ✅ V63r: `/files` and `/admin` route order fixed; ESP8266 `/files` heap gate 9000 to 5000 B | V tools | host tests pass; first flash reached the API and got `503 Low heap`; not re-flashed |
+| ✅ V63s: log format strings moved to flash on ESP8266 (about 8158 B of RAM) | V | host tests pass; ESP8266 compile and the real saving pending |
+| ✅ V63r: `/files` and `/admin` route order fixed; ESP8266 `/files` heap gate 9000 to 5000 B | V tools | verified on hardware: browse, props, hex, download and ZIP export work |
 | ✅ Changelog timestamps patched from the history archive | docs | done 2026-12-08 |
 | ✅ `docs/MAP.md` and `tools/gen_code_map.py` | docs | done 2026-12-08 |
 | ✅ Regenerate `MAP.md` after the merge | docs | done 2026-12-08 01:56 WITA |
@@ -53,12 +54,14 @@ Levels: source written → host tests → native/WASM build → firmware compile
 ## 4. Open issues
 
 Firmware / streaming
-- ⬜ ESP8266 cannot create a world: `[Pool] Allocation failed: need at least 16 slots, target 5, heap 10048 B` (serial capture 2026-12-08 02:32). Needs 8192 B floor + 16 × 344 B = 13696 B free; boot ends at 12560 B and the menu sits at 10048 B. Not a V63p/q regression (owner: high memory use is already a V63n problem). Costs seen: WiFi mode change about 2.7 KB, WiFi/server init about 4.5 KB total, failed STA connect about 2.5 KB, admin plus `/files` routes 1248 B. Ideas: stop STA after a failed connect, merge `/files` into one handler, measure with `[HEAP]` trace lines.
+- ⬜ ESP8266 cannot create a world: `[Pool] Allocation failed: need at least 16 slots, target 5, heap 10048 B` (serial capture 2026-12-08 02:32). Spawn preload needs 17-18 chunks plus 4 reserved slots (at least 21-22 slots), so at least 8192 + 21 × 344 = 15416 B free at creation. The "16 slots" in the message is only the allocator minimum. Session logs from the device (`/logs`, 52 files) show free heap at boot falling in steps: about 19.5-22.4 KB (sessions 2-13), 17.3-17.7 KB (14-31), 14.6 KB (33-45), 12.2-12.5 KB (46-51); worlds were last created in sessions 9-11. So it predates V63n.
+- 🟡 Cause found in the V63r ELF (2026-12-08 03:00): static DRAM is 60600 B of 81920 B. `.rodata` 26768 B (sketch literals 19918 B, 929 strings, 811 untagged UI/reply strings, 140 printf formats 5814 B), `.bss` 31560 B (WiFi SDK about 25800 B, `wdev.o` alone 12168 B; sketch 5548 B), `.data` 2272 B. V63s moves the log formats to flash. Still in RAM after V63s: menu text (`renderMenuScreenTft` 4302 B of literals), `U|error|...` and `/admin` replies, command help, `snprintf` formats (90 call sites), libstdc++ error strings. `sweep_slope`/`sweep_inv_slope` (448 B each) are rewritten every frame from the camera pitch, so they cannot move to flash.
 - ✅ `ESP.getFreeContStack()` in `worldLoadProbe()` (world.h): compiles on ESP8266 (runtime not exercised: no world loaded)
 - ⬜ Platform io-probe in `device_platform.h`: uncompiled; it measures net heap change, not peak transient allocation
 - ⬜ Real LittleFS heap and stack behavior under load: unmeasured
 - ⬜ Y ≥ 2047 fixed-point overflow
 - ⬜ Renderer audit: not started
+- ⬜ Three older host tests fail on the tree from before V63s too (found 2026-12-08): `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `menu_console_test` (`displayColor(1,4) == rgb565(0,170,0)` assertion), `oled_menu_test` (`canvas.pixel(x,39)` assertion)
 - ⬜ `tests/cpp/native_test.cpp` does not compile: `MinespcloneDiag` is not declared at `renderer.h:1595`. Same error on the V63n baseline, so it predates the merge; found 2026-12-08. The desktop smoke test and the streaming test build fine.
 - ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network
 
@@ -78,8 +81,8 @@ Docs
 
 ## 5. Next up
 
-1. ⬜ Re-flash with V63r and check `/files` (and the `/admin` status line).
-2. ⬜ Free enough heap to create a world on ESP8266 (section 4), then read `[FPS]`/`[POOL]`/`[STREAM]` lines.
+1. ⬜ Compile V63s for ESP8266, flash, send the new `.elf` and `.map` to measure the real `.rodata` saving.
+2. ⬜ Create a world (needs 15416 B free at creation), then read `[FPS]`/`[POOL]`/`[STREAM]` lines. If still short: move menu text and replies to flash.
 3. ⬜ Compile with `MINESPCLONE_STREAM_STATS` on ESP8266, then ESP32.
 4. ⬜ Test a damaged region file on hardware (rename + mkdir trick).
 5. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog.
