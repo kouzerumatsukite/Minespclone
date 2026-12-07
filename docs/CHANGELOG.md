@@ -149,6 +149,31 @@ Details: [V62d_CHANGELOG.md](version_history/V62d_CHANGELOG.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_END -->
 
+<!-- PLATFORM_TRACK_SUMMARIES_START -->
+## Native desktop migration (D0–D5) — independent development track
+See [version_history/DESKTOP_MIGRATION.md](version_history/DESKTOP_MIGRATION.md)
+
+This track is independent of firmware `V` release numbering.
+
+- **D0 — Native engine adapter — verified:** native Windows/UCRT64 C++17 build without Arduino or SDL2; world initialization and spawn preload; framebuffer hash recorded; persistence save/reload voxel round-trip verified.
+- **D1 — SDL2 presentation frontend — mostly verified:** presents the shared RGB565 framebuffer with nearest-neighbor scaling and preserved aspect ratio; window resizing and console output were user-tested.
+- **D2 — Desktop input — partial:** WASD movement and mouse look reported working; mining and placement still need validation. Escape-to-shared-menu/resume behavior is not implemented.
+- **D3 — Desktop runtime — partial:** initialization, update/render loop, and resource cleanup exist; full gameplay/menu lifecycle and scheduling validation remain outstanding.
+- **D4 — World persistence — planned/integration outstanding:** D0 proves the native adapter save/load round-trip, but desktop runtime integration for new world, continue, and save-on-quit is not verified.
+- **D5 — Desktop UI — planned:** adapt browser/remote-control UI concepts while reusing shared UI logic.
+
+Milestone status follows the evidence recorded in the migration note; code presence alone does not mean a milestone is verified.
+
+## Browser WebAssembly development (W0–W1) — independent development track
+
+- **W0 (2026-12-05) — Build recovery:** restore a freestanding browser adapter for the current shared engine, including timing, logging, command parsing, math, diagnostics, and region-file APIs. Add browser host truncation and `r+` handling for torn-tail repair. Preserve all 52 existing WASM exports. Build, storage, scene, native diagnostic, plane trace, and broad engine regression tests pass, with known pre-existing/harness-specific caveats documented. See [WASM_W0_BUILD_RECOVERY.md](WASM_W0_BUILD_RECOVERY.md).
+- **W1 — Gameplay controls:** synchronize browser free-fly input with firmware gameplay while retaining shared `engineStepPhysics()`. Add firmware-matching double-Space toggle (350 ms), Shift sprint/descent behavior, independent free-fly/noclip flags, scene-reset handling, and `labPlayerMode()` / `labSetPlayerMode()` exports. WASM build and automated free-fly controls tests pass; manual browser interaction remains outstanding. See [WASM_W1_GAMEPLAY_CONTROLS.md](WASM_W1_GAMEPLAY_CONTROLS.md).
+
+**W2–W5:** no milestone specifications are recorded in this archive yet. Do not infer or assign milestone scope until the original plans are recovered and documented. Browser console and remote-console work is recorded under the relevant V63 and browser UI entries, not labeled as W2 here.
+
+<!-- PLATFORM_TRACK_SUMMARIES_END -->
+
+
 ## Browser simulator UI (2026-12-05) — Consolidated HTML changelog
 See [web/CHANGELOG.md](../web/CHANGELOG.md)
 - Record the accumulated simulator HTML/UI history separately from firmware and engine changes, including the console workspace, viewport/inspector behavior, responsive layout, UI scaling, touch controls, and saved scene preferences.
@@ -158,12 +183,6 @@ See [V63I_LEVEL_FREE_FLY.md](version_history/V63I_LEVEL_FREE_FLY.md)
 - Decouple horizontal flight from camera pitch: forward/back and strafing remain level regardless of look angle.
 - Keep Space and Shift as the explicit ascend/descend controls.
 - Add regression coverage for looking down while flying forward without altitude drift.
-
-## WASM W0 (2026-12-05) — Browser build recovery
-See [WASM_W0_BUILD_RECOVERY.md](WASM_W0_BUILD_RECOVERY.md)
-- Restore the freestanding browser adapter for the current shared engine, including timing, logging, command parsing, math, diagnostics, and region-file APIs.
-- Add browser host truncation and `r+` file handling so torn-tail region repair follows the same storage contract as firmware.
-- Preserve all 52 existing WASM exports. The fresh module builds and passes the storage, scene, native diagnostic, plane trace, and broad engine regression tests; known pre-existing / harness-specific test caveats are documented.
 
 ## V61s (2026-12-04) — OLED title band and footer placement
 See [V61S_OLED_TITLE_BAND_FOOTER.md](version_history/V61S_OLED_TITLE_BAND_FOOTER.md)
