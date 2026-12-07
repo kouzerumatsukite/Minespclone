@@ -59,11 +59,50 @@ static void snapshotItems(const char* label) {
   P("[%s] count=%d title=\"%s\"\n", label, count, esc(menuTitleForState()).c_str());
   for (int i = 0; i < count; ++i) {
     const MenuItemId id = menuTftItemIdForIndex(i);
-    const bool legacy = items[i].description[0] || items[i].description[1] || items[i].description[2] || items[i].description[3];
-    P("  %d id=%d label=\"%s\" value=%s desc=\"%s\"%s\n", i, (int)id, esc(items[i].label).c_str(),
-      items[i].value ? ("\"" + esc(items[i].value) + "\"").c_str() : "-", esc(items[i].tftDescription).c_str(), legacy ? " LEGACY-OLED-TEXT-PRESENT" : "");
+    P("  %d id=%d label=\"%s\" value=%s desc=\"%s\"\n", i, (int)id, esc(items[i].label).c_str(),
+      items[i].value ? ("\"" + esc(items[i].value) + "\"").c_str() : "-", esc(items[i].tftDescription).c_str());
   }
 }
+
+
+#if MINESPCLONE_OLED_MENU_PREVIEW
+// OLED view of the same shared menu table: description rows, marquee travel and a framebuffer hash per page/cursor.
+static uint32_t fnv(const uint8_t* d, size_t n) { uint32_t h = 2166136261u; for (size_t i = 0; i < n; ++i) { h ^= d[i]; h *= 16777619u; } return h; }
+static void oledSection() {
+  P("\n## OLED view (shared descriptions, 2-row marquee)\n");
+  for (auto& st : kStates) {
+    if (st.s == STATE_MENU_WIFI) continue;
+    resetWorld(); app_state = st.s; menu_cursor = 0; if (st.s == STATE_MENU_LOG_FILES) menuLogRefreshFiles();
+    const int n = menuItemCountForState();
+    for (int c = 0; c < (n > 0 ? n : 1); ++c) {
+      menu_cursor = (int8_t)c; menu_dirty = true; g_mock_millis += 100000;   // new time base per frame
+      renderOledMenuScreen();
+      DeviceMenuItem items[8] = {}; char values[8][20] = {}; int count = 0;
+      menuBuildItems(items, values, count); menuAssignTftDescriptions(items, count);
+      char plain[160], r1[96], r2[96];
+      menuPlainDescription(items[c], plain, sizeof plain);
+      oledMenuSplitDescription(plain, r1, sizeof r1, r2, sizeof r2);
+      const uint32_t h0 = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
+      const int maxT = oled_menu_marquee.maxT;
+      oled_menu_marquee.t = maxT; menu_dirty = true; renderOledMenuScreen();
+      const uint32_t h1 = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
+      P("[%s c%d] row1=\"%s\" (%dpx) row2=\"%s\" (%dpx) maxT=%d hash_start=%08X hash_end=%08X\n", st.name, c, r1,
+        OledMenuCanvas::textWidthSmall(r1), r2, OledMenuCanvas::textWidthSmall(r2), maxT, (unsigned)h0, (unsigned)h1);
+    }
+  }
+  // Marquee timeline on one long description (time is the mock clock).
+  P("\n## Marquee timeline (RENDER page, cursor 3)\n");
+  resetWorld(); app_state = STATE_MENU_RENDER; menu_cursor = 3; menu_dirty = true;
+  g_mock_millis = 500000; renderOledMenuScreen();
+  const uint32_t t0 = g_mock_millis; int redraws = 0;
+  for (uint32_t dt = 0; dt <= 8000; dt += 10) {
+    g_mock_millis = t0 + dt; menu_dirty = false; oledMenuAnimationTick(g_mock_millis);
+    if (menu_dirty) ++redraws;
+    if (dt % 500 == 0) P("  +%4ums phase=%d t=%d/%d\n", (unsigned)dt, (int)oled_menu_marquee.phase, oled_menu_marquee.t, oled_menu_marquee.maxT);
+  }
+  P("  redraws in 8000 ms: %d\n", redraws);
+}
+#endif
 
 int main(int argc, char** argv) {
   const std::string root = "/tmp/mock_fs_ui"; g_fs_root = root;
@@ -75,6 +114,17 @@ int main(int argc, char** argv) {
 
   P("# Menu characterization snapshot (TFT build: MINESPCLONE_SSD1306_MENU=%d, OLED_MENU_PREVIEW=%d)\n", MINESPCLONE_SSD1306_MENU, MINESPCLONE_OLED_MENU_PREVIEW);
 
+#if MINESPCLONE_OLED_MENU_PREVIEW
+  oledSection();
+  if (argc >= 3 && std::string(argv[1]) == "--check") {
+    std::ifstream g(argv[2]); std::stringstream ss; ss << g.rdbuf();
+    if (ss.str() == out) { fprintf(stderr, "[UI-OLED] snapshot matches %s (%zu bytes)\n", argv[2], out.size()); return 0; }
+    std::ofstream("/tmp/ui_snapshot_oled_actual.txt") << out;
+    fprintf(stderr, "[UI-OLED] SNAPSHOT DIFFERS from %s; actual written to /tmp/ui_snapshot_oled_actual.txt\n", argv[2]);
+    return 1;
+  }
+  fputs(out.c_str(), stdout); return 0;
+#endif
   // ---- 1. item content per page, including runtime variants -----------------------------------
   P("\n## Items\n");
   for (auto& st : kStates) {
@@ -137,10 +187,6 @@ int main(int argc, char** argv) {
     P("[%s] lit_pixels>0=%s\n", st.name, lit > 200 ? "yes" : "NO");
   }
 
-  // V63t guarantee: a TFT-only build must not carry the legacy 4-line OLED descriptions.
-#if !MINESPCLONE_SSD1306_MENU && !MINESPCLONE_OLED_MENU_PREVIEW
-  if (out.find("LEGACY-OLED-TEXT-PRESENT") != std::string::npos) { fprintf(stderr, "[UI] FAIL: legacy OLED description text present in a TFT-only build\n"); return 1; }
-#endif
   if (argc >= 3 && std::string(argv[1]) == "--check") {
     std::ifstream g(argv[2]); std::stringstream ss; ss << g.rdbuf();
     if (ss.str() == out) { fprintf(stderr, "[UI] snapshot matches %s (%zu bytes)\n", argv[2], out.size()); return 0; }

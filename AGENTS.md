@@ -29,4 +29,4 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - Edit copies and send patches or changed files, not silent overwrites of the last known-good archive.
 
 ## Menu changes
-Before and after any change to `device_ui.h`, `menu_database.h` or `menu_tft_descriptions.h`, run `sh tests/ui/run.sh`. It compiles the real firmware headers against mocks and compares every menu page and action with `tests/ui/golden/menu_snapshot.txt`. Update the golden file only for an intended behaviour change, and review the diff first.
+Before and after any change to `device_ui.h`, `menu_database.h` or `menu_tft_descriptions.h`, run `sh tests/ui/run.sh`. It compiles the real firmware headers against mocks and compares every menu page and action with `tests/ui/golden/menu_snapshot.txt` (TFT) and the OLED view with `menu_snapshot_oled.txt`. Update the golden file only for an intended behaviour change, and review the diff first.

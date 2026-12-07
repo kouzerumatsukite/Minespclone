@@ -6,7 +6,7 @@
   1 id=2 label="Engine Settings" value=- desc="<ESC>[0mTune the sub-chunk and region cache. Controls memory use and streaming capacity."
   2 id=3 label="Render Settings" value=- desc="<ESC>[36mAdjust render and ray<ESC>[0m traversal settings. Balance image detail against render speed."
   3 id=4 label="Wi-Fi Settings" value=- desc="<ESC>[36mConfigure Wi-Fi<ESC>[0m mode and reconnect. Network status remains pinned below."
-  4 id=5 label="Log Settings" value=- desc="<ESC>[36mConfigure log<ESC>[0m recording, browse saved sessions, or view the live console.Manage stored log files."
+  4 id=5 label="Log Settings" value=- desc="<ESC>[36mConfigure log<ESC>[0m recording, browse saved sessions, or view the live console. Manage stored log files."
 [PLAY saved_world_exists=0] count=5 title="PLAY GAME"
   0 id=6 label="Save Slot" value="Slot 1" desc="<ESC>[36mWorld session<ESC>[0m is saved in each slot. Slot is saved in flash."
   1 id=7 label="Run Mode" value="Server" desc="<ESC>[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync."

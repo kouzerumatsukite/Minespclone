@@ -1,0 +1,60 @@
+# Menu characterization snapshot (TFT build: MINESPCLONE_SSD1306_MENU=0, OLED_MENU_PREVIEW=1)
+
+## OLED view (shared descriptions, 2-row marquee)
+[MAIN c0] row1="Open a saved world or set up a world." (129px) row2="Choose slot and mode before entering." (132px) maxT=0 hash_start=8ED76894 hash_end=8ED76894
+[MAIN c1] row1="Tune the sub-chunk and region cache." (129px) row2="Controls memory use and streaming capacity." (156px) maxT=0 hash_start=E238F991 hash_end=E238F991
+[MAIN c2] row1="Adjust render and ray traversal settings." (140px) row2="Balance image detail against render speed." (147px) maxT=0 hash_start=5F0BEC9E hash_end=5F0BEC9E
+[MAIN c3] row1="Configure Wi-Fi mode and reconnect." (127px) row2="Network status remains pinned below." (131px) maxT=0 hash_start=D67AC7F8 hash_end=D67AC7F8
+[MAIN c4] row1="Configure log recording, browse saved sessions," (168px) row2="or view the live console. Manage stored log files." (170px) maxT=0 hash_start=2C65AC4D hash_end=2C65AC4D
+[PLAY c0] row1="World session is saved in each" (104px) row2="slot. Slot is saved in flash." (94px) maxT=0 hash_start=AAD2004C hash_end=AAD2004C
+[PLAY c1] row1="LCD Only, LCD+Srv, or Server rendering." (142px) row2="Controls gameplay rendering and sync." (133px) maxT=18 hash_start=5E8C22A2 hash_end=C370DC57
+[PLAY c2] row1="Load saved world session" (89px) row2="from choosen slot." (65px) maxT=0 hash_start=47E565A3 hash_end=47E565A3
+[PLAY c3] row1="Create new world. The selected" (110px) row2="slot will be replaced on start." (103px) maxT=0 hash_start=95D928CA hash_end=95D928CA
+[PLAY c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=50140961 hash_end=50140961
+[NEW_WORLD c0] row1="Choose the preset of terrain generation." (137px) row2="Changes terrain shape and features." (124px) maxT=13 hash_start=574B3869 hash_end=15244B80
+[NEW_WORLD c1] row1="Deterministic seed. Same seed and version" (146px) row2="reproduce the same generated terrain." (130px) maxT=22 hash_start=A4BE787E hash_end=4E9A1D9D
+[NEW_WORLD c2] row1="Set the loaded world window width and depth." (158px) row2="Larger windows use more pool memory." (136px) maxT=34 hash_start=273F2485 hash_end=C59BD371
+[NEW_WORLD c3] row1="Set the base terrain height in blocks." (126px) row2="Affects land height and sky room." (117px) maxT=2 hash_start=02DA0BFA hash_end=0A5F5C93
+[NEW_WORLD c4] row1="Set water surface height in blocks." (121px) row2="Keep below the base ground height." (121px) maxT=0 hash_start=6DF21BE9 hash_end=6DF21BE9
+[NEW_WORLD c5] row1="Generate and save the new world. The" (131px) row2="selected save slot will be replaced." (124px) maxT=7 hash_start=46E73781 hash_end=CCDBF8B4
+[NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=BDDFFCA3 hash_end=BDDFFCA3
+[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots." (147px) row2="Auto uses full free heap; manual cap wins." (149px) maxT=25 hash_start=2FB72452 hash_end=170CCB7B
+[ENGINE c1] row1="Set cached region entries. More entries" (134px) row2="reduce disk reads but use RAM." (107px) maxT=10 hash_start=E847B127 hash_end=C9A29BAC
+[ENGINE c2] row1="" (0px) row2="" (0px) maxT=0 hash_start=12E02A13 hash_end=12E02A13
+[RENDER c0] row1="Changes camera projection. Wider" (116px) row2="view shows more surroundings." (107px) maxT=0 hash_start=C33CE554 hash_end=C33CE554
+[RENDER c1] row1="Higher values trace rays farther." (113px) row2="More work per pixel; lower is faster." (127px) maxT=3 hash_start=F88F728C hash_end=36174689
+[RENDER c2] row1="Blend distant land into the sky color. A" (134px) row2="visual depth cue; geometry stays the same." (149px) maxT=25 hash_start=326EB529 hash_end=C6B430B5
+[RENDER c3] row1="Show the aim marker at screen center." (132px) row2="Useful for targeting and mining blocks." (135px) maxT=11 hash_start=1D866377 hash_end=65A6B5CE
+[RENDER c4] row1="Alternate LCD lines between passes." (128px) row2="Less work per pass; may show artifacts." (141px) maxT=17 hash_start=9108FD0D hash_end=CBCD83C7
+[RENDER c5] row1="Choose the voxel traversal strategy. Renderer" (159px) row2="mode controls pitch, caching, and lane memory." (164px) maxT=40 hash_start=231B4008 hash_end=3694CCC8
+[RENDER c6] row1="Rays processed as a single packet." (120px) row2="Wide packets need more lane memory." (130px) maxT=6 hash_start=E6E625C1 hash_end=F0CA3279
+[RENDER c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=9334A26E hash_end=9334A26E
+[LOG_SETTINGS c0] row1="Open the live rolling console history." (127px) row2="Arrow keys scroll; Select returns here." (136px) maxT=12 hash_start=1A7FDE36 hash_end=35E2D02A
+[LOG_SETTINGS c1] row1="Append logs to flash as a separate session." (150px) row2="Setting is remembered across reboots." (132px) maxT=26 hash_start=C00DC60E hash_end=61F779C7
+[LOG_SETTINGS c2] row1="Browse saved session log files on" (118px) row2="LittleFS. Newest sessions appear first." (137px) maxT=13 hash_start=C11502DF hash_end=D1E18768
+[LOG_SETTINGS c3] row1="Delete all saved session log files. A" (126px) row2="confirmation is required before wiping." (133px) maxT=9 hash_start=48DFDA3B hash_end=947D23CF
+[LOG_SETTINGS c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=5D7124D8 hash_end=5D7124D8
+[LOG_FILES c0] row1="No recorded sessions" (73px) row2="were found in /logs." (70px) maxT=0 hash_start=7BC6FFBA hash_end=7BC6FFBA
+[LOG_FILES c1] row1="" (0px) row2="" (0px) maxT=0 hash_start=2141562B hash_end=2141562B
+[LOG_WIPE_CONFIRM c0] row1="Keep all recorded session logs." (108px) row2="" (0px) maxT=0 hash_start=B4B13466 hash_end=B4B13466
+[LOG_WIPE_CONFIRM c1] row1="Permanently delete all saved session logs." (149px) row2="The recording setting will remain unchanged." (154px) maxT=30 hash_start=534E6361 hash_end=2553923E
+
+## Marquee timeline (RENDER page, cursor 3)
+  +   0ms phase=0 t=0/11
+  + 500ms phase=0 t=0/11
+  +1000ms phase=0 t=0/11
+  +1500ms phase=1 t=10/11
+  +2000ms phase=2 t=11/11
+  +2500ms phase=2 t=11/11
+  +3000ms phase=2 t=11/11
+  +3500ms phase=0 t=0/11
+  +4000ms phase=0 t=0/11
+  +4500ms phase=1 t=9/11
+  +5000ms phase=2 t=11/11
+  +5500ms phase=2 t=11/11
+  +6000ms phase=2 t=11/11
+  +6500ms phase=0 t=0/11
+  +7000ms phase=0 t=0/11
+  +7500ms phase=1 t=8/11
+  +8000ms phase=2 t=11/11
+  redraws in 8000 ms: 35

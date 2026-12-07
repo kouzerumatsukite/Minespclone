@@ -1,8 +1,13 @@
 // Captures every TFT menu page (every state x every cursor position) from the REAL firmware headers,
 // run on the host against tests/ui/mock, and writes each frame as a binary PPM (P6).
-// Build/run via:  sh tools/ui_capture.sh [outdir] [scale]
+// Build/run via:  sh tools/ui_capture.sh [--oled] [outdir] [scale]
+// --oled (UI_CAPTURE_OLED + MINESPCLONE_OLED_MENU_PREVIEW=1) captures the 128x64 SSD1306 menu instead, with the
+// description marquee at its start and end positions, drawn in the two-colour OLED palette (yellow band, blue body).
 // This shows what the menu code draws into a 128x128 framebuffer; it is NOT a photo of the real panel
 // (colour order, byte swap and panel offsets on hardware are not modelled).
+#ifndef UI_CAPTURE_OLED
+#define UI_CAPTURE_OLED 0
+#endif
 #define ESP8266 1
 #define ARDUINO_ARCH_ESP8266 1
 #include "../tests/ui/mock/Arduino.h"
@@ -35,6 +40,20 @@ static void writePpm(const std::string& path, int scale) {
   fclose(f);
 }
 
+#if UI_CAPTURE_OLED
+static void writeOledPpm(const std::string& path, int scale) {
+  FILE* f = fopen(path.c_str(), "wb"); if (!f) return;
+  fprintf(f, "P6\n%d %d\n255\n", OLED_MENU_W * scale, OLED_MENU_H * scale);
+  for (int y = 0; y < OLED_MENU_H * scale; ++y) for (int x = 0; x < OLED_MENU_W * scale; ++x) {
+    const int sx = x / scale, sy = y / scale;
+    const bool on = oled_menu_canvas.pixel(sx, sy);
+    const unsigned char band[3] = {255, 218, 72}, body[3] = {38, 145, 210}, off[3] = {0, 0, 0};
+    fwrite(on ? (sy < 16 ? band : body) : off, 1, 3, f);
+  }
+  fclose(f);
+}
+#endif
+
 int main(int argc, char** argv) {
   const std::string dir = argc > 1 ? argv[1] : "ui_shots";
   const int scale = argc > 2 ? atoi(argv[2]) : 4;
@@ -53,11 +72,24 @@ int main(int argc, char** argv) {
     for (int c = 0; c < (n > 0 ? n : 1); ++c) {
       menu_cursor = (int8_t)c; menu_dirty = true; menu_status_dirty = true; menu_console_dirty = true;
       memset(lcd.fb, 0, sizeof lcd.fb);
+#if UI_CAPTURE_OLED
+      if (st.s == STATE_MENU_WIFI) continue;   // the Wi-Fi manager pages are TFT-only
+      g_mock_millis += 100000;                 // fresh time base so the marquee restarts per frame
+      renderOledMenuScreen();
+      char name[160]; snprintf(name, sizeof name, "%s/%s_c%d.ppm", dir.c_str(), st.name, c);
+      writeOledPpm(name, scale); ++total;
+      if (oled_menu_marquee.maxT > 0) {        // also capture the scrolled-to-end position
+        oled_menu_marquee.t = oled_menu_marquee.maxT; menu_dirty = true; renderOledMenuScreen();
+        snprintf(name, sizeof name, "%s/%s-end_c%d.ppm", dir.c_str(), st.name, c);
+        writeOledPpm(name, scale); ++total;
+      }
+#else
       renderMenuScreenTft();
       char name[160]; snprintf(name, sizeof name, "%s/%s_c%d.ppm", dir.c_str(), st.name, c);
       writePpm(name, scale); ++total;
+#endif
     }
   }
-  fprintf(stderr, "[CAPTURE] wrote %d frames to %s/ (%dx%d each)\n", total, dir.c_str(), 128 * scale, 128 * scale);
+  fprintf(stderr, "[CAPTURE] wrote %d frames to %s/ (scale %d)\n", total, dir.c_str(), scale);
   return 0;
 }

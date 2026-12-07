@@ -142,8 +142,7 @@ static void drawSplashScreen() {
 struct DeviceMenuItem {
   const char* label;
   const char* value;
-  const char* description[4]; // Legacy OLED adapter; intentionally unchanged.
-  const char* tftDescription; // Single variable-length descriptor string (flash or RAM).
+  const char* tftDescription; // Variable-length descriptor string (flash or RAM), shared by the TFT and OLED menus.
   bool tftDescriptionInProgmem;
 };
 
@@ -561,31 +560,15 @@ static void platformLogImpl(const char* format, ...) {
 #endif
 }
 
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-static void menuSetItem(DeviceMenuItem& item, const char* label, const char* value,
-                        const char* d0, const char* d1, const char* d2, const char* d3) {
+// Items carry no description text of their own: both menus read it from menu_tft_descriptions.h by item ID
+// (menuAssignTftDescriptions), so the text lives once, in flash.
+static void menuSetItem(DeviceMenuItem& item, const char* label, const char* value) {
   item.label = label; item.value = value;
-  item.description[0] = d0; item.description[1] = d1;
-  item.description[2] = d2; item.description[3] = d3;
   item.tftDescription = nullptr;
   item.tftDescriptionInProgmem = false;
 }
-#else
-// TFT-only build: the four legacy OLED description lines are read only by renderOledMenuScreen(), which
-// is not reachable here. The macro drops those arguments at preprocessing time, so their ~2.8 KB of string
-// literals never reach RAM (ESP8266 keeps plain literals in DRAM). The TFT text comes from
-// menu_tft_descriptions.h in flash.
-static void menuSetItemTft(DeviceMenuItem& item, const char* label, const char* value) {
-  item.label = label; item.value = value;
-  item.description[0] = item.description[1] = item.description[2] = item.description[3] = nullptr;
-  item.tftDescription = nullptr;
-  item.tftDescriptionInProgmem = false;
-}
-#define menuSetItem(item, label, value, d0, d1, d2, d3) menuSetItemTft((item), (label), (value))
-#endif
 
-// TFT menu descriptions are independent, variable-length flash strings.
-// The legacy four-slot fields above remain exclusively for the OLED adapter.
+// Menu descriptions are variable-length flash strings shared by the TFT and OLED menus.
 
 
 static MenuItemId menuTftItemIdForIndex(int index) {
@@ -668,39 +651,39 @@ static int menuItemCountForState() {
 static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count) {
   count = menuItemCountForState();
   if (app_state == STATE_MENU_MAIN) {
-    menuSetItem(items[0], "Play Game", nullptr, "Open a saved world", "or set up a world.", "Choose slot and mode", "before entering.");
-    menuSetItem(items[1], "Engine Settings", nullptr, "Tune the sub-chunk", "and region cache.", "Controls memory use,", "streaming capacity.");
-    menuSetItem(items[2], "Render Settings", nullptr, "Adjust camera/ray", "traversal settings.", "Balance image detail", "for render speed.");
-    menuSetItem(items[3], "Wi-Fi Settings", nullptr, "Configure Wi-Fi mode", "and reconnect Wi-Fi.", "Connection changes;", "network status stays pinned.");
-    menuSetItem(items[4], "Log Settings", nullptr, "Configure log recording,", "browse saved sessions,", "or view the live console.", "Manage stored log files.");
+    menuSetItem(items[0], "Play Game", nullptr);
+    menuSetItem(items[1], "Engine Settings", nullptr);
+    menuSetItem(items[2], "Render Settings", nullptr);
+    menuSetItem(items[3], "Wi-Fi Settings", nullptr);
+    menuSetItem(items[4], "Log Settings", nullptr);
   } else if (app_state == STATE_MENU_PLAY) {
     platformSnprintf(values[0], sizeof(values[0]), "Slot %u", (unsigned)cfg.world_slot + 1U);
     const char* mode = cfg.play_mode == 0 ? "LCD Only" : (cfg.play_mode == 2 ? "LCD+Srv" : "Server");
-    menuSetItem(items[0], "Save Slot", values[0], "Choose one of three", "separate slots.", "Terrain and player", "are stored per slot.");
-    menuSetItem(items[1], "Run Mode", mode, "LCD Only, LCD+Srv,", "or Server rendering.", "Controls gameplay", "rendering and sync.");
-    menuSetItem(items[2], saved_world_exists ? "Continue World" : "Continue (New)", nullptr, "Load saved terrain", "and player position.", "Needs valid metadata", "enough pool memory.");
-    menuSetItem(items[3], "New World", nullptr, "Choose terrain type", "before generation.", "The selected slot is", "replaced on start.");
-    menuSetItem(items[4], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    menuSetItem(items[0], "Save Slot", values[0]);
+    menuSetItem(items[1], "Run Mode", mode);
+    menuSetItem(items[2], saved_world_exists ? "Continue World" : "Continue (New)", nullptr);
+    menuSetItem(items[3], "New World", nullptr);
+    menuSetItem(items[4], "Back", nullptr);
   } else if (app_state == STATE_MENU_NEW_WORLD) {
     platformSnprintf(values[0], sizeof(values[0]), "%.12s", terrainName(cfg.world_preset));
     platformSnprintf(values[1], sizeof(values[1]), "%08lX", (unsigned long)worldSeed);
     platformSnprintf(values[2], sizeof(values[2]), "%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U);
     platformSnprintf(values[3], sizeof(values[3]), "%u", (unsigned)cfg.base_ground);
     platformSnprintf(values[4], sizeof(values[4]), "%u", (unsigned)cfg.water_level);
-    menuSetItem(items[0], "Preset", values[0], "Choose the terrain", "generation preset.", "Changes terrain", "shape and features.");
-    menuSetItem(items[1], "Seed", values[1], "Deterministic seed.", "Same seed + version", "reproduce the same", "generated terrain.");
-    menuSetItem(items[2], "Horiz Size", values[2], "Set the loaded world", "window width/depth.", "Larger windows use", "more pool memory.");
-    menuSetItem(items[3], "Ground Hgt", values[3], "Set the base terrain", "height in blocks.", "Affects land height", "and sky room.");
-    menuSetItem(items[4], "Water Level", values[4], "Set water surface", "height in blocks.", "Keep below the", "base ground height.");
-    menuSetItem(items[5], "Start New World", nullptr, "Generate and save", "the new world.", "Selected save slot", "will be replaced.");
-    menuSetItem(items[6], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    menuSetItem(items[0], "Preset", values[0]);
+    menuSetItem(items[1], "Seed", values[1]);
+    menuSetItem(items[2], "Horiz Size", values[2]);
+    menuSetItem(items[3], "Ground Hgt", values[3]);
+    menuSetItem(items[4], "Water Level", values[4]);
+    menuSetItem(items[5], "Start New World", nullptr);
+    menuSetItem(items[6], "Back", nullptr);
   } else if (app_state == STATE_MENU_ENGINE) {
     if (cfg.max_pool_slots) platformSnprintf(values[0], sizeof(values[0]), "%u slots", (unsigned)cfg.max_pool_slots);
     else platformSnprintf(values[0], sizeof(values[0]), "Auto");
     platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)regionstore::configuredCache());
-    menuSetItem(items[0], "Slab Pool", values[0], "Max resident 8x8x8", "sub-chunk slots.", "Auto uses free heap;", "manual cap wins.");
-    menuSetItem(items[1], "Region Cache", values[1], "Set cached region", "entries.", "More entries reduce", "disk reads, use RAM.");
-    menuSetItem(items[2], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    menuSetItem(items[0], "Slab Pool", values[0]);
+    menuSetItem(items[1], "Region Cache", values[1]);
+    menuSetItem(items[2], "Back", nullptr);
   } else if (app_state == STATE_MENU_RENDER) {
     platformSnprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
     platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
@@ -709,48 +692,48 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     platformSnprintf(values[4], sizeof(values[4]), "%s", cfg.interlaced_lcd ? "ON" : "OFF");
     platformSnprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 3 ? "Plane AoS" : renderer_mode == 2 ? "Plane SoA" : renderer_mode == 1 ? "V-Sweep" : "HDDA");
     platformSnprintf(values[6], sizeof(values[6]), "%u", (unsigned)plane_width);
-    menuSetItem(items[0], "FOV", values[0], "Wider view shows", "more surroundings.", "Changes camera", "projection changes.");
-    menuSetItem(items[1], renderer_mode == 1 ? "Max Depth" : "Ray Steps", values[1], "Higher values trace", "rays farther.", "More work per pixel;", "lower is faster.");
-    menuSetItem(items[2], "Fog", values[2], "Blend distant land", "into the sky color.", "A visual depth cue;", "geometry stays same.");
-    menuSetItem(items[3], "Crosshair", values[3], "Show the aim marker", "at screen center.", "Useful for targeting", "and mining blocks.");
-    menuSetItem(items[4], "Interlace", values[4], "Alternate LCD lines", "between passes.", "Less work per pass;", "may show artifacts.");
+    menuSetItem(items[0], "FOV", values[0]);
+    menuSetItem(items[1], renderer_mode == 1 ? "Max Depth" : "Ray Steps", values[1]);
+    menuSetItem(items[2], "Fog", values[2]);
+    menuSetItem(items[3], "Crosshair", values[3]);
+    menuSetItem(items[4], "Interlace", values[4]);
     if (renderer_mode == 1)
-      menuSetItem(items[5], "Renderer", values[5], "Shared XZ traversal.", "Fast vertical sweep;", "uses Y masks.", "Pitch is fake.");
+      menuSetItem(items[5], "Renderer", values[5]);
     else if (renderer_mode >= 2)
-      menuSetItem(items[5], "Renderer", values[5], "Shared ray planes.", "True pitch, cached", "plane traversal.", "Uses extra lane RAM.");
+      menuSetItem(items[5], "Renderer", values[5]);
     else
-      menuSetItem(items[5], "Renderer", values[5], "Hierarchical 3D DDA.", "Skips empty voxel", "space while tracing.", "Uses true ray pitch.");
-    menuSetItem(items[6], "Packet Rays", values[6], "Rays processed as a", "single packet.", "Wide packets need", "more lane memory.");
-    menuSetItem(items[7], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+      menuSetItem(items[5], "Renderer", values[5]);
+    menuSetItem(items[6], "Packet Rays", values[6]);
+    menuSetItem(items[7], "Back", nullptr);
   } else if (app_state == STATE_MENU_WIFI) {
     const char* mode = cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only");
     platformSnprintf(values[0], sizeof(values[0]), "%s", mode);
-    menuSetItem(items[0], "Wi-Fi Mode", values[0], "Choose AP/station", "operating mode.", "AP provides local", "control access.");
-    menuSetItem(items[1], "Scan Wi-Fi", nullptr, "Find nearby wireless", "networks and select one.", "Enter its password", "with the TFT keyboard.");
-    menuSetItem(items[2], "Reconnect Wi-Fi", nullptr, "Retry saved station", "connection now.", "STA/AP status stays", "visible below.");
-    menuSetItem(items[3], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    menuSetItem(items[0], "Wi-Fi Mode", values[0]);
+    menuSetItem(items[1], "Scan Wi-Fi", nullptr);
+    menuSetItem(items[2], "Reconnect Wi-Fi", nullptr);
+    menuSetItem(items[3], "Back", nullptr);
   } else if (app_state == STATE_MENU_LOG_SETTINGS) {
     platformSnprintf(values[1], sizeof(values[1]), "%s", menu_log_record_enabled ? "ON" : "OFF");
-    menuSetItem(items[0], "Show Session Log", nullptr, "Open the live rolling", "console history.", "Arrow keys scroll;", "Select returns here.");
-    menuSetItem(items[1], "Record Logs", values[1], "Append logs to flash", "as a separate session.", "Setting is remembered", "across reboots.");
-    menuSetItem(items[2], "See Logs", nullptr, "Browse saved session", "log files on LittleFS.", "Newest sessions appear", "first in the list.");
-    menuSetItem(items[3], "Wipe Logs", nullptr, "Delete all saved", "session log files.", "A confirmation is", "required before wiping.");
-    menuSetItem(items[4], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+    menuSetItem(items[0], "Show Session Log", nullptr);
+    menuSetItem(items[1], "Record Logs", values[1]);
+    menuSetItem(items[2], "See Logs", nullptr);
+    menuSetItem(items[3], "Wipe Logs", nullptr);
+    menuSetItem(items[4], "Back", nullptr);
   } else if (app_state == STATE_MENU_LOG_FILES) {
     if (!menu_log_file_count) {
-      menuSetItem(items[0], "No Saved Logs", nullptr, "No recorded sessions", "were found in /logs.", nullptr, nullptr);
-      menuSetItem(items[1], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+      menuSetItem(items[0], "No Saved Logs", nullptr);
+      menuSetItem(items[1], "Back", nullptr);
     } else {
       for (unsigned i = 0; i < menu_log_file_count; ++i) {
         const char* digits = menu_log_files[i] + 8;
         platformSnprintf(values[i], sizeof(values[i]), "#%.6s", digits);
-        menuSetItem(items[i], "Session", values[i], "Open this saved log", "in the full-screen", "scrollable viewer.", "Select returns to files.");
+        menuSetItem(items[i], "Session", values[i]);
       }
-      menuSetItem(items[menu_log_file_count], "Back", nullptr, nullptr, nullptr, nullptr, nullptr);
+      menuSetItem(items[menu_log_file_count], "Back", nullptr);
     }
   } else if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) {
-    menuSetItem(items[0], "Cancel", nullptr, "Keep all recorded", "session logs.", nullptr, nullptr);
-    menuSetItem(items[1], "Wipe All Logs", nullptr, "Permanently delete", "all saved session logs.", "The recording setting", "will remain unchanged.");
+    menuSetItem(items[0], "Cancel", nullptr);
+    menuSetItem(items[1], "Wipe All Logs", nullptr);
   }
 }
 
@@ -1525,12 +1508,38 @@ static OledMenuCanvas oled_menu_canvas;
 
 // OLED-only animation state. The menu itself remains event-driven; these
 // clocks request a redraw only while a marquee is moving or a HUD slide changes.
+// Plain one-line text of the shared menu description: ANSI colour sequences removed, runs of white space
+// collapsed. Reads flash or RAM through menuTftDescriptionChar(). Truncates at cap-1.
+static void menuPlainDescription(const DeviceMenuItem& item, char* out, size_t cap) {
+  if (!cap) return;
+  size_t n = 0; bool space = true;
+  const char* text = item.tftDescription;
+  if (text) {
+    for (size_t i = 0; n + 1 < cap; ) {
+      const char ch = menuTftDescriptionChar(text, i++, item.tftDescriptionInProgmem);
+      if (!ch) break;
+      if ((uint8_t)ch == 0x1B) {                       // ESC [ ... final byte (@..~)
+        if (menuTftDescriptionChar(text, i, item.tftDescriptionInProgmem) == '[') {
+          ++i;
+          for (;;) {
+            const char c = menuTftDescriptionChar(text, i++, item.tftDescriptionInProgmem);
+            if (!c || (c >= '@' && c <= '~')) break;
+          }
+        }
+        continue;
+      }
+      if (ch == ' ' || ch == '\t' || ch == '\n') { if (!space) out[n++] = ' '; space = true; continue; }
+      out[n++] = ch; space = false;
+    }
+  }
+  while (n && out[n - 1] == ' ') --n;
+  out[n] = 0;
+}
+
 static uint32_t oled_menu_hud_last_ms = 0;
-static uint32_t oled_menu_animation_last_ms = 0;
-static int oled_menu_scroll_px1 = 0;
-static int oled_menu_scroll_px2 = 0;
-static int oled_menu_scroll_limit_px1 = 0;
-static int oled_menu_scroll_limit_px2 = 0;
+static OledMarqueeState oled_menu_marquee = {0, 0, 0, 0};
+static int oled_menu_row1_w = 0;
+static int oled_menu_row2_w = 0;
 static int oled_menu_hud_slide = 0;
 static int oled_menu_scroll_state = -1;
 static int oled_menu_scroll_cursor = -1;
@@ -1551,28 +1560,7 @@ static void oledMenuAnimationTick(uint32_t now) {
     oled_menu_hud_last_ms = now;
   }
 
-  if (oled_menu_scroll_px1 < oled_menu_scroll_limit_px1 ||
-      oled_menu_scroll_px2 < oled_menu_scroll_limit_px2) {
-    if (oled_menu_animation_last_ms == 0) oled_menu_animation_last_ms = now;
-    if ((uint32_t)(now - oled_menu_animation_last_ms) >= 30U) {
-      const uint32_t steps = (uint32_t)(now - oled_menu_animation_last_ms) / 30U;
-      oled_menu_animation_last_ms += steps * 30U;
-      if (oled_menu_scroll_px1 < oled_menu_scroll_limit_px1) {
-        const uint32_t next = (uint32_t)oled_menu_scroll_px1 + steps;
-        oled_menu_scroll_px1 = next > (uint32_t)oled_menu_scroll_limit_px1
-            ? oled_menu_scroll_limit_px1 : (int)next;
-        redraw = true;
-      }
-      if (oled_menu_scroll_px2 < oled_menu_scroll_limit_px2) {
-        const uint32_t next = (uint32_t)oled_menu_scroll_px2 + steps;
-        oled_menu_scroll_px2 = next > (uint32_t)oled_menu_scroll_limit_px2
-            ? oled_menu_scroll_limit_px2 : (int)next;
-        redraw = true;
-      }
-    }
-  } else {
-    oled_menu_animation_last_ms = now;
-  }
+  if (oledMarqueeTick(oled_menu_marquee, now)) redraw = true;
   if (redraw) menu_dirty = true;
 }
 
@@ -1618,31 +1606,29 @@ static void renderOledMenuScreen() {
   char pageText[12];
   platformSnprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
 
-  // Both displays read descriptions from the same selected menu item.
-  char description1[64] = {}, description2[64] = {};
-  const DeviceMenuItem& selected = sharedItems[(int)menu_cursor];
-  const char* d0 = selected.description[0] ? selected.description[0] : "";
-  const char* d1 = selected.description[1] ? selected.description[1] : "";
-  const char* d2 = selected.description[2] ? selected.description[2] : "";
-  const char* d3 = selected.description[3] ? selected.description[3] : "";
-  platformSnprintf(description1, sizeof(description1), "%s%s%s", d0, (d0[0] && d1[0]) ? " " : "", d1);
-  platformSnprintf(description2, sizeof(description2), "%s%s%s", d2, (d2[0] && d3[0]) ? " " : "", d3);
+  // Both displays read the description from the same shared table (by item ID).
+  menuAssignTftDescriptions(sharedItems, count);
+  char plain[160];
+  char description1[96], description2[96];
+  menuPlainDescription(sharedItems[(int)menu_cursor], plain, sizeof(plain));
+  oledMenuSplitDescription(plain, description1, sizeof(description1), description2, sizeof(description2));
+  const bool mainMenu = app_state == STATE_MENU_MAIN;
+  oled_menu_row1_w = OledMenuCanvas::textWidthSmall(description1);
+  oled_menu_row2_w = OledMenuCanvas::textWidthSmall(description2);
+  const int ov1 = oledMarqueeOverflowPx(oled_menu_row1_w);
+  const int ov2 = oledMarqueeOverflowPx(oled_menu_row2_w);
+  const int maxT = mainMenu ? 0 : (ov1 > ov2 ? ov1 : ov2);
 
-  // Reset the marquee whenever the selected menu item/page changes.
+  // Restart the marquee whenever the selected item/page (or its text length) changes.
   if (oled_menu_scroll_state != (int)app_state ||
-      oled_menu_scroll_cursor != (int)menu_cursor) {
+      oled_menu_scroll_cursor != (int)menu_cursor ||
+      oled_menu_marquee.maxT != maxT) {
     oled_menu_scroll_state = (int)app_state;
     oled_menu_scroll_cursor = (int)menu_cursor;
-    oled_menu_scroll_px1 = 0;
-    oled_menu_scroll_px2 = 0;
-    oled_menu_scroll_limit_px1 = 0;
-    oled_menu_scroll_limit_px2 = 0;
-    oled_menu_animation_last_ms = millis();
+    oledMarqueeReset(oled_menu_marquee, millis(), maxT);
   }
-  oled_menu_scroll_limit_px1 = app_state == STATE_MENU_MAIN
-      ? 0 : OledMenuCanvas::textWidthSmall(description1);
-  oled_menu_scroll_limit_px2 = app_state == STATE_MENU_MAIN
-      ? 0 : OledMenuCanvas::textWidthSmall(description2);
+  const int scroll1 = oledMarqueeScrollPx(oled_menu_marquee.t, oled_menu_row1_w);
+  const int scroll2 = oledMarqueeScrollPx(oled_menu_marquee.t, oled_menu_row2_w);
 
   const bool staAvailable = cfg.wifi_mode != 1;
   const bool apAvailable = cfg.wifi_mode != 2;
@@ -1669,11 +1655,10 @@ static void renderOledMenuScreen() {
     oledItems[i].label = sharedItems[i].label;
     oledItems[i].value = sharedItems[i].value;
   }
-  const bool mainMenu = app_state == STATE_MENU_MAIN;
   renderOledMenu(oled_menu_canvas, title, pageText, oledItems, count,
                  menu_cursor, description1, description2, hud1, hud2,
                  menu_scroll_direction, !mainMenu, mainMenu,
-                 oled_menu_scroll_px1, oled_menu_scroll_px2);
+                 scroll1, scroll2);
 
 #if MINESPCLONE_SSD1306_MENU
   if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
