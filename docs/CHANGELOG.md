@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63aa — stall timers
+**Timestamp:** 2026-12-08 06:31 WITA (UTC+08:00)
+`world.h`: times the three operations that can freeze a frame: eviction (includes the column save), ring shift, and the whole streaming tick. Any single one at or above 100 ms logs `[STALL] <op> took N ms (a,b) heap=...` at once; each `[POOL]` report is followed by `[STALL] window max ms: evict=.. (n= avg ..) shift=.. (n=..) tick=.. (n=..)`. No behaviour change, no new heap.
+**Validation:** source, host tests (`streaming_failure_test`, UI harness unchanged). **Not validated:** ESP8266 compile, hardware. **Measure:** gameplay capture; compare the `[STALL]` maxima with the `[FPS]` max frame time.
+
 # V63z — streaming keeps swapping on low heap
 **Timestamp:** 2026-12-08 04:36 WITA (UTC+08:00)
 `types.h`/`world.h`: the old all-or-nothing "heap-low, streaming paused" gate is now two bands. Free heap at or above 8192 B: normal. From 6144 B up to 8192 B (soft band): swap mode, one load per tick, nearest unloaded chunk first and farthest loaded chunk evicted, so you can keep moving. In swap mode the failed-chunk retry lane is skipped so it cannot take the only step. Below 6144 B (`STREAM_HARD_FREE_HEAP_BYTES`): full pause as before. ESP8266 pool sizing now keeps 1536 B above the 8192 B floor (about 4 fewer slots), so runtime allocations stop dipping below it.

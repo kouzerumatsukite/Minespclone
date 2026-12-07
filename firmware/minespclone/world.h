@@ -184,6 +184,29 @@ static void worldPoolDiagRecordEviction(int32_t gx, int sy, int32_t gz) {
 
 static void worldStreamStatsReport();
 
+// Stall diagnostics: worst-case time of the three operations that can freeze a frame.
+enum WorldStallKind : uint8_t { STALL_EVICT=0, STALL_SHIFT=1, STALL_TICK=2, STALL_KINDS=3 };
+static uint32_t world_stall_max_us[STALL_KINDS] = {};
+static uint32_t world_stall_count[STALL_KINDS] = {};
+static uint32_t world_stall_total_us[STALL_KINDS] = {};
+static const uint32_t WORLD_STALL_LOG_US = 100000UL; // single operations at/above this are logged at once
+static void worldStallNote(WorldStallKind kind, uint32_t us, int a, int b) {
+  ++world_stall_count[kind]; world_stall_total_us[kind] += us;
+  if (us > world_stall_max_us[kind]) world_stall_max_us[kind] = us;
+  if (us >= WORLD_STALL_LOG_US)
+    platformSerialPrintf("[STALL] %s took %lu ms (%d,%d) heap=%lu B\n",
+      kind==STALL_EVICT ? "evict" : kind==STALL_SHIFT ? "ring-shift" : "stream-tick",
+      (unsigned long)(us/1000UL), a, b, (unsigned long)platformFreeHeap());
+}
+static void worldStallReport() {
+  platformSerialPrintf("[STALL] window max ms: evict=%lu (n=%lu avg %lu) shift=%lu (n=%lu) tick=%lu (n=%lu)\n",
+    (unsigned long)(world_stall_max_us[0]/1000UL), (unsigned long)world_stall_count[0],
+    (unsigned long)(world_stall_count[0] ? world_stall_total_us[0]/world_stall_count[0]/1000UL : 0UL),
+    (unsigned long)(world_stall_max_us[1]/1000UL), (unsigned long)world_stall_count[1],
+    (unsigned long)(world_stall_max_us[2]/1000UL), (unsigned long)world_stall_count[2]);
+  for (int i=0;i<STALL_KINDS;++i) world_stall_max_us[i]=world_stall_count[i]=world_stall_total_us[i]=0;
+}
+
 static void worldPoolDiagReport() {
   const uint32_t loads = pool_diag_window_loads;
   const uint32_t reloads = pool_diag_window_reloads;
@@ -194,6 +217,7 @@ static void worldPoolDiagReport() {
     (unsigned long)pool_diag_loads, (unsigned long)pool_diag_evictions,
     (unsigned long)pool_diag_recent_reloads, thrash);
   worldStreamStatsReport();
+  worldStallReport();
   worldPoolDiagResetWindow();
 }
 static inline PoolSlot poolTake() {
@@ -998,7 +1022,9 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
 
   if (best_cx >= 0) {
     const int32_t gx=(stream_offset_x>>3)+best_cx,gz=(stream_offset_z>>3)+best_cz;
+    const uint32_t evict_t0 = platformMicros();
     const bool released = unloadSubChunk(best_cx, best_sy, best_cz);
+    worldStallNote(STALL_EVICT, platformMicros()-evict_t0, best_cx, best_cz);
     if (released) {
       worldPoolDiagRecordEviction(gx, best_sy, gz);
       platformLog("[pool] evicted chunk %ld,%d,%ld reason=%s request=%s dist2=%d free=%d/%d heap=%lu B\n",
@@ -1063,7 +1089,7 @@ static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_
 // 2. Evicts farthest-first only in emergencies, excluding the active collision
 //    envelope and chunks recently requested by physics.
 // 3. If every possible victim is protected, streaming pauses rather than churn.
-static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream") {
+static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *request_source) {
   // Freeze suppresses both ordinary loads and this streamer's emergency evictions.
   // Explicit saves and ring-window lifecycle operations remain available.
   if (world_chunks_frozen) return;
@@ -1148,6 +1174,11 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
     // BUSY / STORAGE / DECODE / GEN failures never evict: the failure table backs the chunk off and
     // the next iteration moves on to the next-nearest unloaded subchunk.
   }
+}
+static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream") {
+  const uint32_t t0 = platformMicros();
+  update3DChunkStreamingImpl(max_loads_per_tick, request_source);
+  worldStallNote(STALL_TICK, platformMicros()-t0, max_loads_per_tick, poolFreeCount());
 }
 
 // Allocate a replacement pool only when the actual post-allocation free heap can
@@ -1363,7 +1394,7 @@ static bool continueSavedWorld() {
   return true;
 }
 
-static bool shiftWorldRing(int dcx, int dcz) {
+static bool shiftWorldRingImpl(int dcx, int dcz) {
   if (dcx != 0) {
     int outgoing_cx = (dcx > 0) ? 0 : (active_cols_xz - 1);
     for(int cz=0;cz<active_cols_xz;++cz) if(!saveColumnIfDirty(outgoing_cx,cz))return false;
@@ -1393,5 +1424,11 @@ static bool shiftWorldRing(int dcx, int dcz) {
     }
   }
   return true;
+}
+static bool shiftWorldRing(int dcx, int dcz) {
+  const uint32_t t0 = platformMicros();
+  const bool ok = shiftWorldRingImpl(dcx, dcz);
+  worldStallNote(STALL_SHIFT, platformMicros()-t0, dcx, dcz);
+  return ok;
 }
 
