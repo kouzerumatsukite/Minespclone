@@ -259,6 +259,19 @@ static void ringShift() {
   CHECK(residentGlobal(gx, p.sy, gz));
 }
 
+// Between hard floor and emergency floor: streaming keeps working (pool reuse), one load per tick.
+static void heapSoft() {
+  newWorld(0); tick(100);
+  CHECK(unloadSubChunk(0, 0, 0));
+  g_heap = EMERGENCY_FREE_HEAP_BYTES - 100U;
+  CHECK(g_heap > STREAM_HARD_FREE_HEAP_BYTES);
+  const uint32_t w0 = g_test_heap_low_warnings;
+  tick(5);
+  CHECK(chunkSubChunkIsResident(getRingColumn(0, 0), 0)); // loaded despite soft-low heap
+  CHECK(g_test_heap_low_warnings == w0);                  // no pause warning in the soft band
+  g_heap = HEAP_OK;
+}
+
 // Low free heap while the pool stays allocated: residency must not erode.
 static void heapLow() {
   newWorld(0); tick(100);
@@ -521,6 +534,7 @@ int main() {
     {"repaired record loads; a fresh failure restarts the count", repairAndRefail},
     {"failure bookkeeping survives a ring shift", ringShift},
     {"low heap with pool allocated: no eviction, loads paused", heapLow},
+    {"soft-low heap: swap mode keeps loading, 1 per tick", heapSoft},
     {"failed victim save: no retry storm, next victim used", victimSaveFailure},
     {"pool exhaustion still evicts and keeps the edit reserve", poolExhaustion},
     {"stress: 8 nearest chunks fail (storage)", stressNearest8},

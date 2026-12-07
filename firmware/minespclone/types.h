@@ -74,14 +74,20 @@ static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
 // and emergency streaming pressure. Keeping them aligned prevents accepting a
 // pool that immediately forces the streamer below its own emergency threshold.
 static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 8192;
+// Pool sizing keeps 1.5 KiB above the streaming floor: runtime allocations (~0.3 KiB steady,
+// ~1 KiB transient during chunk saves) would otherwise sit permanently below it.
 static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
-    EMERGENCY_FREE_HEAP_BYTES;
+    EMERGENCY_FREE_HEAP_BYTES + 1536U;
 #else
 static constexpr uint32_t EMERGENCY_FREE_HEAP_BYTES = 10240;
 // Preserve the prior non-ESP32/non-ESP8266 allocation margin.
 static constexpr uint32_t POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES =
     EMERGENCY_FREE_HEAP_BYTES + 4096U;
 #endif
+// Below EMERGENCY_FREE_HEAP_BYTES streaming enters swap mode (1 load per tick, nearest chunk first,
+// farthest evicted: the pool is already allocated, so swaps need no new heap). Below the hard
+// floor streaming pauses completely.
+static constexpr uint32_t STREAM_HARD_FREE_HEAP_BYTES = EMERGENCY_FREE_HEAP_BYTES - EMERGENCY_FREE_HEAP_BYTES / 4U;
 static constexpr int      EMERGENCY_MIN_FREE_SLOTS  = RESERVED_EDIT_SLOTS;
 
 enum BlockID : uint8_t {
