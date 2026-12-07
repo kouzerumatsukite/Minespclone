@@ -1,6 +1,6 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-08 03:12 WITA (UTC+08:00)
+- **Last updated:** 2026-12-08 03:24 WITA (UTC+08:00)
 - **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
@@ -21,7 +21,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | ✅ Re-run tests on the merged tree | V | streaming (0 failed), /files C++ (ESP8266 and ESP32 variants), /files page JS incl. map import, desktop smoke, WASM build: all pass |
 | ✅ Compile V63q (with V63o/p) for ESP8266 | V | compiled and flashed by owner 2026-12-08; ESP32 compile still pending |
 | 🟡 Flash and collect serial logs | V | boot and menus OK; creating a world fails on heap (section 4); streaming logs not yet seen |
-| ✅ V63t: legacy OLED menu text no longer compiled into TFT builds (about 2776 B of RAM) | V | preprocessor check of 46 call sites; ESP8266 compile pending |
+| ✅ Host UI harness `tests/ui/` (`sh tests/ui/run.sh`): real firmware headers against mocks; golden snapshot of every menu page and action | tests | passes; both mutation checks fail as expected |
+| ✅ V63t: legacy OLED menu text no longer compiled into TFT builds (about 2776 B of RAM) | V | preprocessor check of 46 call sites, and `device_ui.h` now compiles in the host harness; ESP8266 compile pending |
 | ✅ V63s: log format strings moved to flash on ESP8266 (about 8158 B of RAM) | V | host tests pass; ESP8266 compile and the real saving pending |
 | ✅ V63r: `/files` and `/admin` route order fixed; ESP8266 `/files` heap gate 9000 to 5000 B | V tools | verified on hardware: browse, props, hex, download and ZIP export work |
 | ✅ Changelog timestamps patched from the history archive | docs | done 2026-12-08 |
@@ -62,7 +63,7 @@ Firmware / streaming
 - ⬜ Real LittleFS heap and stack behavior under load: unmeasured
 - ⬜ Y ≥ 2047 fixed-point overflow
 - ⬜ Renderer audit: not started
-- ⬜ The menu is only partly database-driven: `menu_tft_descriptions.h` holds descriptions in flash, but labels, values, item order and input handling are still hard-coded in `menuBuildItems`, `menuTftItemIdForIndex` and `menuItemCountForState`. No host test includes `device_ui.h`.
+- ⬜ The menu is only partly database-driven: `menu_tft_descriptions.h` holds descriptions in flash, but labels, values, item order and input handling are still hard-coded in `menuBuildItems`, `menuTftItemIdForIndex` and `menuItemCountForState`.  `tests/ui/` now pins current behaviour with a golden snapshot, so the refactor can be checked on the host.
 - ⬜ Three older host tests fail on the tree from before V63s too (found 2026-12-08): `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `menu_console_test` (`displayColor(1,4) == rgb565(0,170,0)` assertion), `oled_menu_test` (`canvas.pixel(x,39)` assertion)
 - ⬜ `tests/cpp/native_test.cpp` does not compile: `MinespcloneDiag` is not declared at `renderer.h:1595`. Same error on the V63n baseline, so it predates the merge; found 2026-12-08. The desktop smoke test and the streaming test build fine.
 - ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network

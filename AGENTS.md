@@ -27,3 +27,6 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - Write changelog entries with a WITA timestamp (`YYYY-MM-DD HH:MM WITA (UTC+08:00)`). If a time is unknown, write "unknown" instead of guessing.
 - When changing code, update `docs/CHANGELOG.md` and add a note under `docs/version_history/`.
 - Edit copies and send patches or changed files, not silent overwrites of the last known-good archive.
+
+## Menu changes
+Before and after any change to `device_ui.h`, `menu_database.h` or `menu_tft_descriptions.h`, run `sh tests/ui/run.sh`. It compiles the real firmware headers against mocks and compares every menu page and action with `tests/ui/golden/menu_snapshot.txt`. Update the golden file only for an intended behaviour change, and review the diff first.

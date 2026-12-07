@@ -52,6 +52,14 @@ P={
 'web/index.html':('none','Web entry page.'),
 'tests/cpp/streaming_failure_test.cpp':('none','Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm.'),
 'tests/files/handlers_test.cpp':('none','Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree.'),
+'tests/ui/ui_harness.cpp':('cpp','Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page.'),
+'tests/ui/run.sh':('none','Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it).'),
+'tests/ui/golden/menu_snapshot.txt':('none','Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it.'),
+'tests/ui/mock/Arduino.h':('none','Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap.'),
+'tests/ui/mock/FS.h':('none','Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it.'),
+'tests/ui/mock/ESP8266WiFi.h':('none','Mock WiFi and IPAddress.'),
+'tests/ui/mock/ESPAsyncWebServer.h':('none','Mock AsyncWebServer, AsyncWebSocket and request objects.'),
+'tests/ui/mock/LovyanGFX.hpp':('none','Mock LovyanGFX display with a 128x128 RGB565 framebuffer and TFT_* colours.'),
 'tests/files/page_test.js':('none','Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import.'),
 'tests/cpp/native_test.cpp':('none','Main native engine regression suite.'),
 'build-wasm.sh':('none','Build the WASM simulator.'),
@@ -74,6 +82,7 @@ LOOKUP=[
 ('WASM exports and lab diagnostics','engine/simulator.cpp: lab* functions'),
 ('Browser scene import/export','web/scene.js: SceneCodec (fromLegacy, encode, decode, namedKeys)'),
 ('Map inspector','web/map.js, web/map.html'),
+('menu behaviour (pages, items, Select/adjust)','device_ui.h: menuBuildItems, menuTftItemIdForIndex, handleMenuAction; pinned by tests/ui/golden/menu_snapshot.txt'),
 ('/files browser','device_files.h: filesApiList, filesApiRead, filesApiDownload, fileRoutes; tests in tests/files/'),
 ('Streaming failures and retries','world.h: chunkFail* helpers, streamRetryOneFailed, loadSubChunkResult; tests/cpp/streaming_failure_test.cpp'),
 ('Project status / roadmap','docs/DEVELOPMENT.md (live board, web/status.html), docs/ROADMAP.md'),
@@ -109,7 +118,7 @@ for p,(mode,desc) in P.items():
 # unlisted source files
 known=set(P)
 extra=[]
-for d in('firmware/minespclone','desktop','engine','web','tests/cpp','tests/files','tests/javascript','tools','docs'):
+for d in('firmware/minespclone','desktop','engine','web','tests/cpp','tests/files','tests/ui','tests/ui/golden','tests/ui/mock','tests/javascript','tools','docs'):
     dd=os.path.join(ROOT,d)
     if not os.path.isdir(dd): continue
     for f in sorted(os.listdir(dd)):

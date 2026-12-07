@@ -1,0 +1,62 @@
+#pragma once
+#include "Arduino.h"
+#include "ESP8266WiFi.h"
+#include <map>
+#include <string>
+#include <vector>
+enum { HTTP_GET = 1, HTTP_POST = 2 };
+struct Param { String v; const String& value() const { return v; } };
+struct AsyncWebServerResponse { int code = 0; std::string type, body; std::map<std::string, std::string> hdr;
+  void addHeader(const char* k, const char* v) { hdr[k] = v; } };
+struct AsyncResponseStream : AsyncWebServerResponse {
+  size_t write(const uint8_t* b, size_t n) { body.append((const char*)b, n); return n; }
+  size_t print(const char* c) { body += c; return strlen(c); }
+  size_t printf(const char* f, ...) { va_list a; va_start(a, f); char b[512]; int n = vsnprintf(b, sizeof b, f, a); va_end(a); body += b; return n > 0 ? n : 0; }
+  void addHeader(const char* k, const char* v) { hdr[k] = v; } };
+struct AsyncWebServerRequest {
+  std::map<std::string, Param> q; std::map<std::string, std::string> headers;
+  int sentCode = 0; std::string sentBody; AsyncWebServerResponse* resp = nullptr; bool authed = true;
+  bool hasParam(const char* k, bool = false) const { return q.count(k) > 0; }
+  const Param* getParam(const char* k, bool = false) const { return &q.at(k); }
+  bool hasHeader(const char* k) const { return headers.count(k) > 0; }
+  bool authenticate(const char*, const char*) { return authed; }
+  void requestAuthentication() { sentCode = 401; }
+  AsyncResponseStream* beginResponseStream(const char* t) { auto* s = new AsyncResponseStream; s->type = t; return s; }
+  AsyncWebServerResponse* beginResponse(int c, const char* t, const String& b) { auto* r = new AsyncWebServerResponse; r->code = c; r->type = t; r->body = b.c_str(); return r; }
+  AsyncWebServerResponse* beginResponse(int c, const char* t, const char* b) { auto* r = new AsyncWebServerResponse; r->code = c; r->type = t; r->body = b; return r; }
+  template<class FS_, class S_> AsyncWebServerResponse* beginResponse(FS_&, const S_&, const char* t, bool) { auto* r = new AsyncWebServerResponse; r->type = t; return r; }
+  void send(int c, const char* = nullptr, const char* b = "") { sentCode = c; sentBody = b; }
+  void send(int c, const char*, const String& b) { sentCode = c; sentBody = b.c_str(); }
+  void send(AsyncWebServerResponse* r) { sentCode = r->code; sentBody = r->body; resp = r; }
+  void send_P(int c, const char*, const char* b) { sentCode = c; sentBody = b; }
+};
+typedef void (*ArRequestHandlerFunction)(AsyncWebServerRequest*);
+struct AsyncWebHandler {};
+struct AsyncWebServer {
+  std::vector<std::string> order; std::map<std::string, std::function<void(AsyncWebServerRequest*)>> routes; bool started = false;
+  AsyncWebServer(uint16_t) {}
+  template<class F> void on(const char* p, int, F f) { routes[p] = f; order.push_back(p); }
+  void addHandler(AsyncWebHandler*) {}
+  void begin() { started = true; }
+};
+enum AwsEventType { WS_EVT_CONNECT, WS_EVT_DISCONNECT, WS_EVT_ERROR, WS_EVT_PONG, WS_EVT_DATA };
+struct AwsFrameInfo { uint8_t final = 1; uint64_t index = 0, len = 0; uint8_t opcode = 1; };
+#define WS_TEXT 1
+struct AsyncWebSocketClient {
+  uint32_t id() const { return 1; }
+  void text(const char*) {} void text(const String&) {} void text(const char*, size_t) {}
+  IPAddress remoteIP() const { return IPAddress(); }
+  bool canSend() const { return true; }
+};
+struct AsyncWebSocket : AsyncWebHandler {
+  std::vector<std::string> sent; size_t clients = 0;
+  AsyncWebSocket(const char*) {}
+  template<class F> void onEvent(F) {}
+  void setAuthentication(const char*, const char*) {}
+  size_t count() const { return clients; }
+  void textAll(const char* m) { sent.push_back(m); }
+  void textAll(const String& m) { sent.push_back(m.c_str()); }
+  void cleanupClients(uint16_t = 8) {}
+  bool availableForWriteAll() { return true; }
+  size_t printfAll(const char*, ...) { return 0; }
+};
