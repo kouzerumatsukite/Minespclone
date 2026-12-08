@@ -456,6 +456,14 @@ static void platformLogImpl_P(const char* format_P, ...);
 static void platformLogImpl(const char* format, ...);
 #define platformLog(...) platformLogImpl(__VA_ARGS__)
 #endif
+#if MINESPCLONE_SSD1306_MENU_ONLY
+// OLED-only build: the renderer's RGB565 strips are dithered straight into the 1-bit canvas (device_ui.h).
+static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* pixels);
+static inline void platformBeginPixels() {}
+static inline void platformEndPixels() {}
+static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) { oledGameplayPixels(x,y,w,h,pixels); }
+#else
 static inline void platformBeginPixels() { lcd.startWrite(); }
 static inline void platformEndPixels() { lcd.endWrite(); }
 static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) { lcd.pushImage(x,y,w,h,pixels); }
+#endif

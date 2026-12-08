@@ -10,7 +10,7 @@ int main() {
     MenuDescriptor d = {};
     menuDatabaseRead(&menu_tft_descriptions[i], d);
     assert(menuDatabaseIdValid(d.id));
-    assert(d.description != nullptr);
+    if (!d.description) { assert(d.name != nullptr && d.action != MENU_ACTION_NONE); continue; }   // e.g. Back rows have no description
     assert(menuDatabaseReadChar(d.description, 0) != '\0');
     for (size_t n = 0; n < 256; ++n) {
       char c = menuDatabaseReadChar(d.description, n);

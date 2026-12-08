@@ -27,7 +27,8 @@ At the time of writing the streaming and `/files` work (V63o, V63p, V63q) is mer
 * `firmware/` — ESP8266 / ESP32 firmware and the shared engine headers (`firmware/minespclone/minespclone.ino`)
 * `desktop/` — Native adapter and SDL2 desktop frontend (see `desktop/README.md`)
 * `tests/` — Automated C++ and JavaScript test suites (`cpp/`, `javascript/`, `files/` for the `/files` handlers and page)
-* `tools/` — Helper scripts, including `gen_code_map.py` (regenerates `docs/MAP.md`)
+* `tools/` — Helper scripts, including `gen_code_map.py` (regenerates `docs/MAP.md`) and the OLED preview tools
+* `examples/` — Standalone experiments (`oled_2bit_test`)
 * `docs/` — Status, roadmap, code map, changelog and per-release notes
 
 ---
@@ -140,9 +141,15 @@ The optional 128x64 SSD1306 menu uses **LovyanGFX `Panel_SSD1306` + `Bus_I2C`**,
 
 Reference I2C pins are Wemos D1 mini `SDA=GPIO12 (D6)`, `SCL=GPIO2 (D4)` and classic ESP32 DevKit `SDA=GPIO21`, `SCL=GPIO22`. The ESP8266 defaults avoid the ST7735's `CS=GPIO4` and `DC=GPIO5`; GPIO2 is a boot-strapping pin and must remain pulled high, as it normally is on an I2C bus; on Wemos D1 mini it is also the onboard LED pin. Override `MINESPCLONE_SSD1306_SDA` and `MINESPCLONE_SSD1306_SCL` for other boards. The I2C address defaults to `0x3C`; set `MINESPCLONE_SSD1306_I2C_ADDRESS` to `0x3D` if that is the address used by your module.
 
-`MINESPCLONE_SSD1306_MENU_ONLY=1` skips ST7735 initialization and uses the OLED for the menu/splash only. **Gameplay output is not implemented for SSD1306 yet**; the menu prevents starting a world in this mode. Set `MINESPCLONE_SSD1306_MENU_ONLY=0` when both displays are connected; the OLED gets its compact 128x64 layout while the ST7735 keeps the full four-row menu and diagnostic footer. The default I2C pins are chosen not to overlap the ST7735 pins.
+`MINESPCLONE_SSD1306_MENU_ONLY=1` skips ST7735 initialization and uses the OLED for the menu/splash only. With this flag gameplay also runs on the OLED (since V63ah): the 3D view is cropped to 48 rows (16..63), converted to 1 bit by the selected dither or style (Display Settings > Output Mode), and the yellow band (rows 0..15) is the HUD (`STA`/`AP` address alternating every 4 s, slab slots, selected block, fps, heap). It is host-validated only; the saved-file log viewer is not on the OLED yet. OLED-only builds never interlace. Set `MINESPCLONE_SSD1306_MENU_ONLY=0` when both displays are connected; the OLED gets its compact 128x64 layout while the ST7735 keeps the full four-row menu and diagnostic footer. The default I2C pins are chosen not to overlap the ST7735 pins.
 
 The SSD1306 canvas binds directly to the 1-bit framebuffer owned by LovyanGFX's `Panel_SSD1306` subclass. The menu renderer writes page-major bytes in place and calls `display(0, 0, 128, 64)` once per menu redraw, avoiding a second 1 KiB framebuffer and a copy.
+
+#### Display Settings and output modes (V63ai)
+Main menu > Display Settings: **Output Mode**, **Interlace** (TFT builds only), and **Brightness** / **Invert** (OLED-only builds). TFT modes: Normal, Grid, Block ID, 1x1x1 Shaded, Raysteps, Depth, Face Axis, Voxel Bounds, Voxel Edges. OLED modes: Blue Noise, 8x8 / 4x4 (default) / 2x2 Bayer, Threshold, Block ID, Shade, Grid, Silhouette, Vox Bounds, Vox Edges, FS Dither, Distance. Raysteps and the edge modes only work in the classic HDDA renderer; FS Dither needs whole-row renderers. Previews: `sh tools/oled_screens_preview.sh`, `sh tools/oled_gameplay_check.sh`, `python3 tools/oled_modes_sheet.py <dir> <out.png>`.
+
+#### Experimental 2-bit OLED (V63aj)
+`examples/oled_2bit_test/` is a separate Arduino sketch, not part of the firmware: it drives an SSD1306 from the ESP8266 SPI dual-line FIFO (MOSI = SDA, MISO = SCL) and shows four gray levels with two bit planes at full and half contrast. It has a serial console for sending raw SSD1306 opcodes. See its README; nothing in it has run on hardware.
 
 #### Menu font and diagnostic footer
 

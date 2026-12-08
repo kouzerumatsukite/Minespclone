@@ -48,7 +48,7 @@ int main(int argc, char** argv) {
   for (unsigned scroll : {0u, 4u}) {
     const unsigned first = total - 5 - scroll;
     for (unsigned r = 0; r < 5; ++r) { snprintf(lines[r], 28, "%s", kLog[first + r]); alerts[r] = strstr(lines[r], "[FAIL]") || strstr(lines[r], "[HEAP]"); }
-    LogWindow lw{scroll ? "log-0003.txt" : "LIVE", scroll, total - 5, 5, lines, alerts};
+    LogWindow lw{scroll ? "LOG #000003" : "LIVE LOG", scroll, total - 5, 5, lines, alerts};
     renderLogWindow(c, lw); save(c, scroll ? "10_log_file_scrolled" : "9_log_live");
   }
   // Real engine frame.
@@ -58,10 +58,21 @@ int main(int argc, char** argv) {
   memset(native_framebuffer, 0, sizeof(native_framebuffer));
   engineRenderViewport();
   { FILE* f = fopen((gDir + "/ref_tft_frame.ppm").c_str(), "wb"); fprintf(f, "P6\n128 %d\n255\n", VIEW_H); for (int i = 0; i < 128 * VIEW_H; ++i) { uint16_t q = native_framebuffer[i]; unsigned char a[3] = {(unsigned char)(((q >> 11) & 31) * 255 / 31), (unsigned char)(((q >> 5) & 63) * 255 / 63), (unsigned char)((q & 31) * 255 / 31)}; fwrite(a, 1, 3, f); } fclose(f); }
-  HudView hv{12, 3, "Stone", 9, false};
+  HudView hv{12, "STA 192.168.1.23", 18, 40, 3, "Stone", 9, false};
   renderGameplay(c, native_framebuffer, 128, VIEW_H, hv); save(c, "11_gameplay");
-  hv.lowHeap = true; hv.fps = 7; hv.heapKb = 8; renderGameplay(c, native_framebuffer, 128, VIEW_H, hv); save(c, "12_gameplay_low_heap");
-  // Reference: the same frame on the TFT palette, for side-by-side judgement.
+  hv.net = "AP 192.168.4.1"; hv.slotsUsed = 39; hv.lowHeap = true; hv.fps = 7; hv.heapKb = 8; renderGameplay(c, native_framebuffer, 128, VIEW_H, hv); save(c, "12_gameplay_low_heap");
+  // TFT output modes: the real renderer with each style, colour PPM per mode.
+  cfg.interlaced_lcd = false;
+  for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
+    output_mode = (uint8_t)m; applyOutputMode();
+    memset(native_framebuffer, 0, sizeof(native_framebuffer));
+    engineRenderViewport();
+    char path[200]; snprintf(path, sizeof path, "%s/tft_mode_%d.ppm", gDir.c_str(), m);
+    FILE* f = fopen(path, "wb"); fprintf(f, "P6\n128 %d\n255\n", VIEW_H);
+    for (int i = 0; i < 128 * VIEW_H; ++i) { uint16_t q = native_framebuffer[i]; unsigned char a[3] = {(unsigned char)(((q >> 11) & 31) * 255 / 31), (unsigned char)(((q >> 5) & 63) * 255 / 63), (unsigned char)((q & 31) * 255 / 31)}; fwrite(a, 1, 3, f); }
+    fclose(f);
+  }
+  output_mode = 0; applyOutputMode();
   fprintf(stderr, "[OLED-SCREENS] wrote 12 frames to %s/\n", gDir.c_str());
   return 0;
 }

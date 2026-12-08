@@ -7,6 +7,7 @@
 MENU_TFT_DESC(menu_desc_main_play, "\033[36mOpen a saved world\033[0m or set up a world. Choose slot and mode before entering.");
 MENU_TFT_DESC(menu_desc_main_engine, "\033[0mTune the sub-chunk and region cache. Controls memory use and streaming capacity.");
 MENU_TFT_DESC(menu_desc_main_render, "\033[36mAdjust render and ray\033[0m traversal settings. Balance image detail against render speed.");
+MENU_TFT_DESC(menu_desc_main_display, "\033[36mChoose how the world is drawn:\033[0m output mode, interlacing and, on the OLED, brightness and invert.");
 MENU_TFT_DESC(menu_desc_main_wifi, "\033[36mConfigure Wi-Fi\033[0m mode and reconnect. Network status remains pinned below.");
 MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console. Manage stored log files.");
 MENU_TFT_DESC(menu_desc_play_slot, "\033[36mWorld session\033[0m is saved in each slot. Slot is saved in flash.");
@@ -27,7 +28,10 @@ MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m W
 MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
 MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
 MENU_TFT_DESC(menu_desc_render_crosshair, "\033[0mShow the aim marker at screen center. Useful for targeting and mining blocks.");
-MENU_TFT_DESC(menu_desc_render_interlace, "\033[0mAlternate LCD lines between passes. Less work per pass; may show artifacts.");
+MENU_TFT_DESC(menu_desc_display_output, "\033[36mHow pixels are coloured.\033[0m Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles and mono views.");
+MENU_TFT_DESC(menu_desc_display_interlace, "\033[0mAlternate display lines between passes. Less work per pass; may show artifacts.");
+MENU_TFT_DESC(menu_desc_display_brightness, "\033[0mOLED only: shift image brightness before dithering. Use a higher value for dark worlds.");
+MENU_TFT_DESC(menu_desc_display_invert, "\033[0mOLED only: swap lit and dark pixels after dithering.");
 MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory.");
 MENU_TFT_DESC(menu_desc_render_packet, "\033[0mRays processed as a single packet. Wide packets need more lane memory.");
 MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mChoose WiFi operating mode.\033[0m STA connects to other WiFi, AP provides local control access.");
@@ -44,44 +48,100 @@ MENU_TFT_DESC(menu_desc_wipe_cancel, "\033[36mKeep all recorded\033[0m session l
 MENU_TFT_DESC(menu_desc_wipe_confirm, "\033[36mPermanently delete all\033[0m saved session logs. The recording setting will remain unchanged.");
 #undef MENU_TFT_DESC
 
+// Menu names (flash). Items with a name also carry their action; see menu_pages.h for the page lists.
+static const char menu_name_play_game[] PROGMEM = "Play Game";
+static const char menu_name_engine_settings[] PROGMEM = "Engine Settings";
+static const char menu_name_render_settings[] PROGMEM = "Render Settings";
+static const char menu_name_display_settings[] PROGMEM = "Display Settings";
+static const char menu_name_wi_fi_settings[] PROGMEM = "Wi-Fi Settings";
+static const char menu_name_log_settings[] PROGMEM = "Log Settings";
+static const char menu_name_output_mode[] PROGMEM = "Output Mode";
+static const char menu_name_interlace[] PROGMEM = "Interlace";
+static const char menu_name_brightness[] PROGMEM = "Brightness";
+static const char menu_name_invert[] PROGMEM = "Invert";
+static const char menu_name_back[] PROGMEM = "Back";
+static const char menu_name_save_slot[] PROGMEM = "Save Slot";
+static const char menu_name_run_mode[] PROGMEM = "Run Mode";
+static const char menu_name_continue_world[] PROGMEM = "Continue World";
+static const char menu_name_new_world[] PROGMEM = "New World";
+static const char menu_name_preset[] PROGMEM = "Preset";
+static const char menu_name_seed[] PROGMEM = "Seed";
+static const char menu_name_horiz_size[] PROGMEM = "Horiz Size";
+static const char menu_name_ground_hgt[] PROGMEM = "Ground Hgt";
+static const char menu_name_water_level[] PROGMEM = "Water Level";
+static const char menu_name_start_new_world[] PROGMEM = "Start New World";
+static const char menu_name_slab_pool[] PROGMEM = "Slab Pool";
+static const char menu_name_region_cache[] PROGMEM = "Region Cache";
+static const char menu_name_chunk_steps[] PROGMEM = "Chunk Steps";
+static const char menu_name_retry_steps[] PROGMEM = "Retry Steps";
+static const char menu_name_fov[] PROGMEM = "FOV";
+static const char menu_name_ray_steps[] PROGMEM = "Ray Steps";
+static const char menu_name_fog[] PROGMEM = "Fog";
+static const char menu_name_crosshair[] PROGMEM = "Crosshair";
+static const char menu_name_renderer[] PROGMEM = "Renderer";
+static const char menu_name_packet_rays[] PROGMEM = "Packet Rays";
+static const char menu_name_wi_fi_mode[] PROGMEM = "Wi-Fi Mode";
+static const char menu_name_scan_wi_fi[] PROGMEM = "Scan Wi-Fi";
+static const char menu_name_reconnect_wi_fi[] PROGMEM = "Reconnect Wi-Fi";
+static const char menu_name_show_session_log[] PROGMEM = "Show Session Log";
+static const char menu_name_record_logs[] PROGMEM = "Record Logs";
+static const char menu_name_log_to_websocket[] PROGMEM = "Log to WebSocket";
+static const char menu_name_see_logs[] PROGMEM = "See Logs";
+static const char menu_name_wipe_logs[] PROGMEM = "Wipe Logs";
+static const char menu_name_session[] PROGMEM = "Session";
+static const char menu_name_cancel[] PROGMEM = "Cancel";
+static const char menu_name_wipe_all_logs[] PROGMEM = "Wipe All Logs";
+
 static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
-  { MENU_ITEM_MAIN_PLAY_GAME, nullptr, menu_desc_main_play, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_MAIN_ENGINE_SETTINGS, nullptr, menu_desc_main_engine, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_MAIN_RENDER_SETTINGS, nullptr, menu_desc_main_render, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_MAIN_WIFI_SETTINGS, nullptr, menu_desc_main_wifi, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_MAIN_LOG_SETTINGS, nullptr, menu_desc_main_logs, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_PLAY_SAVE_SLOT, nullptr, menu_desc_play_slot, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_PLAY_RUN_MODE, nullptr, menu_desc_play_mode, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_PLAY_CONTINUE_WORLD, nullptr, menu_desc_play_continue, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_PLAY_NEW_WORLD, nullptr, menu_desc_play_new, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_NEW_WORLD_PRESET, nullptr, menu_desc_new_preset, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_NEW_WORLD_SEED, nullptr, menu_desc_new_seed, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_NEW_WORLD_HORIZ_SIZE, nullptr, menu_desc_new_size, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, nullptr, menu_desc_new_ground, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_NEW_WORLD_WATER_LEVEL, nullptr, menu_desc_new_water, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_NEW_WORLD_START, nullptr, menu_desc_new_start, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_ENGINE_SLAB_POOL, nullptr, menu_desc_engine_pool, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_ENGINE_REGION_CACHE, nullptr, menu_desc_engine_cache, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_ENGINE_CHUNK_STEPS, nullptr, menu_desc_engine_steps, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_ENGINE_RETRY_STEPS, nullptr, menu_desc_engine_retry, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_RENDER_FOV, nullptr, menu_desc_render_fov, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_RENDER_RAY_STEPS, nullptr, menu_desc_render_steps, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_RENDER_FOG, nullptr, menu_desc_render_fog, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_RENDER_CROSSHAIR, nullptr, menu_desc_render_crosshair, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_RENDER_INTERLACE, nullptr, menu_desc_render_interlace, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_RENDER_RENDERER, nullptr, menu_desc_render_renderer, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_RENDER_PACKET_RAYS, nullptr, menu_desc_render_packet, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_WIFI_MODE, nullptr, menu_desc_wifi_mode, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_WIFI_SCAN, nullptr, menu_desc_wifi_scan, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_WIFI_RECONNECT, nullptr, menu_desc_wifi_reconnect, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_SHOW_SESSION, nullptr, menu_desc_logs_show, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_RECORD, nullptr, menu_desc_logs_record, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_WS, nullptr, menu_desc_logs_ws, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_BROWSE, nullptr, menu_desc_logs_browse, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_WIPE, nullptr, menu_desc_logs_wipe, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_FILE_ENTRY, nullptr, menu_desc_log_entry, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_WIPE_CANCEL, nullptr, menu_desc_wipe_cancel, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_WIPE_CONFIRM, nullptr, menu_desc_wipe_confirm, MENU_ACTION_NONE, { MENU_PARAM_NONE, { 0 } } }
+  { MENU_ITEM_MAIN_PLAY_GAME, menu_name_play_game, menu_desc_main_play, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_PLAY_GAME) },
+  { MENU_ITEM_MAIN_ENGINE_SETTINGS, menu_name_engine_settings, menu_desc_main_engine, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_ENGINE_SETTINGS) },
+  { MENU_ITEM_MAIN_RENDER_SETTINGS, menu_name_render_settings, menu_desc_main_render, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_RENDER_SETTINGS) },
+  { MENU_ITEM_MAIN_DISPLAY_SETTINGS, menu_name_display_settings, menu_desc_main_display, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_DISPLAY_SETTINGS) },
+  { MENU_ITEM_MAIN_WIFI_SETTINGS, menu_name_wi_fi_settings, menu_desc_main_wifi, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_WIFI_SETTINGS) },
+  { MENU_ITEM_MAIN_LOG_SETTINGS, menu_name_log_settings, menu_desc_main_logs, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) },
+  { MENU_ITEM_PLAY_SAVE_SLOT, menu_name_save_slot, menu_desc_play_slot, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_PLAY_RUN_MODE, menu_name_run_mode, menu_desc_play_mode, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_PLAY_CONTINUE_WORLD, menu_name_continue_world, menu_desc_play_continue, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_PLAY_NEW_WORLD, menu_name_new_world, menu_desc_play_new, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_NEW_WORLD) },
+  { MENU_ITEM_NEW_WORLD_PRESET, menu_name_preset, menu_desc_new_preset, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_NEW_WORLD_SEED, menu_name_seed, menu_desc_new_seed, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_NEW_WORLD_HORIZ_SIZE, menu_name_horiz_size, menu_desc_new_size, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, menu_name_ground_hgt, menu_desc_new_ground, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_NEW_WORLD_WATER_LEVEL, menu_name_water_level, menu_desc_new_water, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_NEW_WORLD_START, menu_name_start_new_world, menu_desc_new_start, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_SLAB_POOL, menu_name_slab_pool, menu_desc_engine_pool, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_REGION_CACHE, menu_name_region_cache, menu_desc_engine_cache, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_CHUNK_STEPS, menu_name_chunk_steps, menu_desc_engine_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_RETRY_STEPS, menu_name_retry_steps, menu_desc_engine_retry, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_FOV, menu_name_fov, menu_desc_render_fov, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_RAY_STEPS, menu_name_ray_steps, menu_desc_render_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_FOG, menu_name_fog, menu_desc_render_fog, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_CROSSHAIR, menu_name_crosshair, menu_desc_render_crosshair, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_RENDERER, menu_name_renderer, menu_desc_render_renderer, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_PACKET_RAYS, menu_name_packet_rays, menu_desc_render_packet, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_DISPLAY_OUTPUT_MODE, menu_name_output_mode, menu_desc_display_output, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_DISPLAY_INTERLACE, menu_name_interlace, menu_desc_display_interlace, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_DISPLAY_BRIGHTNESS, menu_name_brightness, menu_desc_display_brightness, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_DISPLAY_INVERT, menu_name_invert, menu_desc_display_invert, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_DISPLAY_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
+  { MENU_ITEM_WIFI_MODE, menu_name_wi_fi_mode, menu_desc_wifi_mode, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_WIFI_SCAN, menu_name_scan_wi_fi, menu_desc_wifi_scan, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_WIFI_RECONNECT, menu_name_reconnect_wi_fi, menu_desc_wifi_reconnect, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_SHOW_SESSION, menu_name_show_session_log, menu_desc_logs_show, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_RECORD, menu_name_record_logs, menu_desc_logs_record, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_WS, menu_name_log_to_websocket, menu_desc_logs_ws, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_BROWSE, menu_name_see_logs, menu_desc_logs_browse, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_FILES) },
+  { MENU_ITEM_LOG_WIPE, menu_name_wipe_logs, menu_desc_logs_wipe, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_WIPE_CONFIRM) },
+  { MENU_ITEM_LOG_FILE_ENTRY, menu_name_session, menu_desc_log_entry, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_WIPE_CANCEL, menu_name_cancel, menu_desc_wipe_cancel, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) },
+  { MENU_ITEM_LOG_WIPE_CONFIRM, menu_name_wipe_all_logs, menu_desc_wipe_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_PLAY_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
+  { MENU_ITEM_NEW_WORLD_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_PLAY_GAME) },
+  { MENU_ITEM_ENGINE_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
+  { MENU_ITEM_RENDER_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
+  { MENU_ITEM_WIFI_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
+  { MENU_ITEM_LOG_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
+  { MENU_ITEM_LOG_FILES_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {
@@ -91,4 +151,22 @@ static const char* menuTftDescriptionForId(MenuItemId id) {
     if (entry.id == id) return entry.description;
   }
   return nullptr;
+}
+
+// Whole descriptor for an item id; false when the id has none.
+static bool menuDescriptorForId(MenuItemId id, MenuDescriptor& out) {
+  for (unsigned i = 0; i < sizeof(menu_tft_descriptions) / sizeof(menu_tft_descriptions[0]); ++i) {
+    menuDatabaseRead(&menu_tft_descriptions[i], out);
+    if (out.id == id) return true;
+  }
+  return false;
+}
+// Copies a descriptor name out of flash into a RAM buffer; returns buf, or nullptr when the item has no name.
+static const char* menuNameForId(MenuItemId id, char* buf, size_t cap) {
+  MenuDescriptor d = {};
+  if (!cap || !menuDescriptorForId(id, d) || !d.name) return nullptr;
+  size_t n = 0;
+  for (; n + 1 < cap; ++n) { const char c = menuDatabaseReadChar(d.name, n); if (!c) break; buf[n] = c; }
+  buf[n] = '\0';
+  return buf;
 }

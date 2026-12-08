@@ -214,7 +214,7 @@ static void oledMenuFontPixel(int x, int y, int, int alpha) {
 }
 
 // Compact 128x64 layout: 16-row yellow title band, two menu rows,
-// then either the main-menu HUD or the selected item's two-line description.
+// then the selected item's one-line description (marquee) and a one-line HUD (STA/AP slideshow).
 
 static inline int renderOledMenu(OledMenuCanvas& canvas,
                                  const char* title, const char* pageText,
@@ -265,18 +265,15 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
     if (value && value[0]) canvas.drawTextClipped(valueX, y, value, textOn, OLED_MENU_W - 2 - valueX);
   }
 
+  // V63ao: one description line (marquee) at y=48 with the one-line HUD under it at y=56, on every page.
   if (showDescription) {
-    // Description occupies the lower area inside submenus. No HUD is drawn.
-    //canvas.hline(0, 39, OLED_MENU_W, true);
     canvas.drawTextMarqueeSmall(OLED_MENU_W - descriptionScrollPx1, 48,
                                 description1 ? description1 : "", true);
-    canvas.drawTextMarqueeSmall(OLED_MENU_W - descriptionScrollPx2, 56,
-                                description2 ? description2 : "", true);
-  } else if (showHud) {
-    // Main-menu HUD is pinned to the bottom edge; intentionally no divider.
-    canvas.drawTextClippedSmall(2, 48, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
-    canvas.drawTextClippedSmall(2, 56, hud2 ? hud2 : "", true, OLED_MENU_W - 4);
   }
+  if (showHud) {
+    canvas.drawTextClippedSmall(2, 56, hud1 ? hud1 : "", true, OLED_MENU_W - 4);
+  }
+  (void)description2; (void)hud2; (void)descriptionScrollPx2;
   return top;
 }
 

@@ -86,6 +86,11 @@ static constexpr AtlasTable<BLOCK_COUNT> tex_atlas ENGINE_FLASH =
 static constexpr AtlasTable<BLOCK_COUNT> top_atlas ENGINE_FLASH =
     makeAtlasTop(typename AtlasMakeIndexSequence<BLOCK_COUNT>::type());
 static uint16_t palette_lut[4][32];
+#include "render_output.h"
+// Sky colour for a ray that leaves the world; non-texture output modes use black.
+static inline uint16_t renderSky(int32_t slope) {
+  return render_style == RS_TEXTURE ? palette_lut[0][slope > 7500 ? 24 : 25] : (uint16_t)0;
+}
 static uint16_t strip_buf[SCREEN_W * STRIP_LINES];
 
 // ============================================================================
@@ -392,6 +397,11 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
         uint8_t shade = (hit_axis == 1) ? (stepY < 0 ? 0 : 3) : (hit_axis == 0 ? 1 : 2);
         LAB_RAY_TEXTURE(pal_idx);
+        if (render_style != RS_TEXTURE) {
+          if (render_style >= RS_VBOUND)
+            return styleEdgeHit(block, shade, hit_axis, hit_axis == 0 ? stepX : hit_axis == 1 ? stepY : stepZ, vx, vy, vz, dist_fp);
+          return renderStyleHit(block, shade, hit_axis, dist_fp, tex_u, tex_v, steps_used, max_steps);
+        }
         const uint16_t color = palette_lut[shade][pal_idx];
         return FOG_ENABLED ? blendSkyFog(color, dist_fp, rdy) : color;
       }
@@ -425,7 +435,7 @@ ray_miss:
     out_hit->block_id = BLOCK_AIR;
   }
 
-  return (rdy > 7500) ? palette_lut[0][24] : palette_lut[0][25];
+  return renderSky(rdy);
 }
 
 static uint16_t traceCrosshairRay(
@@ -466,6 +476,7 @@ static void ENGINE_IRAM renderStripsSpecialized(
   const int y_step = interlaced ? 2 : 1;
   const int y_start = interlaced ? (field_phase & 1) : 0;
   const int32_t fracY = eyeY & (FP_ONE - 1);
+  const bool edgeStyle = render_style >= RS_VBOUND && edgeBegin() && render_style >= RS_VBOUND;
 
   for (int strip_y = y_start; strip_y < VIEW_H; strip_y += y_step) {
     uint16_t *dst = strip_buf;
@@ -484,8 +495,9 @@ static void ENGINE_IRAM renderStripsSpecialized(
     PROF(++prof.rows);
     if((unsigned)(eyeCellY-rowLo)>(unsigned)(rowHi-rowLo)) {
       PROF(++prof.rejectedRows);
-      const uint16_t sky=rdy>7500?palette_lut[0][24]:palette_lut[0][25];
+      const uint16_t sky=renderSky(rdy);
       for(int px=0;px<SCREEN_W;++px) *dst++=sky;
+      if (edgeStyle) edgeSkyRow();
     } else {
     // Shared Y-axis DDA setup computed once per scanline (saves 127 64-bit divisions per row)
     const int32_t stepY = (rdy >= 0) ? 1 : -1;
@@ -495,12 +507,18 @@ static void ENGINE_IRAM renderStripsSpecialized(
     const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
 
     PROF(prof.rays+=SCREEN_W);
+    EdgeLeft edgeLeft = {0, 0xFFFF, 0};
     for (int px = 0; px < SCREEN_W; px++) {
-      *dst++ = traceRaySpecialized<WORLD_H_CONST, FOG_ENABLED>(
+      if (edgeStyle) { style_hit_key = 0; style_hit_dist = 0xFFFF; }
+      const uint16_t traced = traceRaySpecialized<WORLD_H_CONST, FOG_ENABLED>(
           eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, max_steps, nullptr);
+      if (edgeStyle) edgePixel(edgeLeft, strip_buf, px, traced);
+      else *dst = traced;
+      ++dst;
       rdx += rightStepX;
       rdz += rightStepZ;
     }
+    if (edgeStyle) edge_have_prev = true;
     }
 
     if (draw_xhair) {
@@ -622,6 +640,8 @@ static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
   const bool top = axis == 1 && slope < 0;
   const uint8_t pal = platformReadByte((top ? top_atlas : tex_atlas).ptr(block, (tv << 4) | tu));
   int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
+  if (render_style != RS_TEXTURE)
+    return renderStyleHit(block, (uint8_t)shade, axis, t, (unsigned)tu, (unsigned)tv, 0, cfg.max_ray_steps);
   const uint16_t color = palette_lut[shade][pal];
   return fog ? blendSkyFog(color, t, slope) : color;
 }
@@ -660,7 +680,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   int remaining = VIEW_H;
   for (int py = 0; py < VIEW_H; ++py) {
     pending[py >> 5] |= 1U << (py & 31);
-    dst[py] = sweep_slope[py] > 7500 ? palette_lut[0][24] : palette_lut[0][25];
+    dst[py] = renderSky(sweep_slope[py]);
   }
   LAB_SWEEP_TRACE_BEGIN(ox,oy,oz,dx,dz,sweep_slope);
   int vx = ox >> FP_SHIFT, vz = oz >> FP_SHIFT;
@@ -1050,7 +1070,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     PROF(++prof.rows);
     if((unsigned)((oy>>FP_SHIFT)-ylo)>(unsigned)(yhi-ylo)) {
       PROF(++prof.rejectedRows);
-      const uint16_t sky=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+      const uint16_t sky=renderSky(dy);
       for(int px=0;px<SCREEN_W;++px) strip_buf[px]=sky;
     } else {
     const int32_t ddy=sweepDelta(dy), firstY=first(oy,dy,ddy);
@@ -1074,7 +1094,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
         lanes.n[i]=(xmajor?oz:ox)>>FP_SHIFT; lanes.y[i]=oy>>FP_SHIFT;
         lanes.sn[i]=minor<0?-1:1; lanes.t[i]=0; lanes.axis[i]=0; lanes.steps[i]=0;
         lanes.resume[i]=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
-        strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+        strip_buf[base+i]=renderSky(dy);
       }
 #if TRAVERSAL_PROFILE
       const uint32_t traversalStart=platformMicros();
@@ -1316,7 +1336,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     PROF(++prof.rows);
     if((unsigned)((oy>>FP_SHIFT)-ylo)>(unsigned)(yhi-ylo)) {
       PROF(++prof.rejectedRows);
-      const uint16_t sky=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+      const uint16_t sky=renderSky(dy);
       for(int px=0;px<SCREEN_W;++px) strip_buf[px]=sky;
     } else {
     const int32_t ddy=sweepDelta(dy), firstY=first(oy,dy,ddy);
@@ -1341,7 +1361,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
         a.n=(xmajor?oz:ox)>>FP_SHIFT; a.y=oy>>FP_SHIFT;
         a.sn=minor<0?-1:1; a.t=0; a.axis=0; a.steps=0;
         a.resume=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
-        strip_buf[base+i]=dy>7500?palette_lut[0][24]:palette_lut[0][25];
+        strip_buf[base+i]=renderSky(dy);
       }
 #if TRAVERSAL_PROFILE
       const uint32_t traversalStart=platformMicros();

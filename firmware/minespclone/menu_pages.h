@@ -1,0 +1,59 @@
+#pragma once
+// Flash-resident page tables: which items a menu page shows, in order. Names, descriptions and actions are in
+// menu_tft_descriptions.h (one MenuDescriptor per item id). Pages whose list is dynamic (saved log files) are not here.
+#include "menu_database.h"
+
+struct MenuPageDef { uint8_t page; uint8_t count; const MenuItemId* items; };
+
+#define MENU_ITEMS(sym, ...) static const MenuItemId sym[] PROGMEM = { __VA_ARGS__ }
+MENU_ITEMS(menu_items_main, MENU_ITEM_MAIN_PLAY_GAME, MENU_ITEM_MAIN_ENGINE_SETTINGS, MENU_ITEM_MAIN_RENDER_SETTINGS,
+           MENU_ITEM_MAIN_DISPLAY_SETTINGS, MENU_ITEM_MAIN_WIFI_SETTINGS, MENU_ITEM_MAIN_LOG_SETTINGS);
+MENU_ITEMS(menu_items_play, MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE, MENU_ITEM_PLAY_CONTINUE_WORLD,
+           MENU_ITEM_PLAY_NEW_WORLD, MENU_ITEM_PLAY_BACK);
+MENU_ITEMS(menu_items_new_world, MENU_ITEM_NEW_WORLD_PRESET, MENU_ITEM_NEW_WORLD_SEED, MENU_ITEM_NEW_WORLD_HORIZ_SIZE,
+           MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, MENU_ITEM_NEW_WORLD_WATER_LEVEL, MENU_ITEM_NEW_WORLD_START, MENU_ITEM_NEW_WORLD_BACK);
+MENU_ITEMS(menu_items_engine, MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGION_CACHE, MENU_ITEM_ENGINE_CHUNK_STEPS,
+           MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_BACK);
+MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CROSSHAIR,
+           MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK);
+#if MINESPCLONE_SSD1306_MENU_ONLY
+// OLED gameplay is never interlaced, and only the OLED has brightness and invert.
+MENU_ITEMS(menu_items_display, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_BRIGHTNESS, MENU_ITEM_DISPLAY_INVERT, MENU_ITEM_DISPLAY_BACK);
+#else
+MENU_ITEMS(menu_items_display, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_INTERLACE, MENU_ITEM_DISPLAY_BACK);
+#endif
+MENU_ITEMS(menu_items_wifi, MENU_ITEM_WIFI_MODE, MENU_ITEM_WIFI_SCAN, MENU_ITEM_WIFI_RECONNECT, MENU_ITEM_WIFI_BACK);
+MENU_ITEMS(menu_items_log, MENU_ITEM_LOG_SHOW_SESSION, MENU_ITEM_LOG_RECORD, MENU_ITEM_LOG_WS, MENU_ITEM_LOG_BROWSE,
+           MENU_ITEM_LOG_WIPE, MENU_ITEM_LOG_BACK);
+MENU_ITEMS(menu_items_wipe, MENU_ITEM_LOG_WIPE_CANCEL, MENU_ITEM_LOG_WIPE_CONFIRM);
+#undef MENU_ITEMS
+
+#define MENU_PAGE_DEF(p, arr) { (uint8_t)(p), (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
+static const MenuPageDef menu_page_defs[] PROGMEM = {
+  MENU_PAGE_DEF(MENU_PAGE_MAIN, menu_items_main),
+  MENU_PAGE_DEF(MENU_PAGE_PLAY_GAME, menu_items_play),
+  MENU_PAGE_DEF(MENU_PAGE_NEW_WORLD, menu_items_new_world),
+  MENU_PAGE_DEF(MENU_PAGE_ENGINE_SETTINGS, menu_items_engine),
+  MENU_PAGE_DEF(MENU_PAGE_RENDER_SETTINGS, menu_items_render),
+  MENU_PAGE_DEF(MENU_PAGE_DISPLAY_SETTINGS, menu_items_display),
+  MENU_PAGE_DEF(MENU_PAGE_WIFI_SETTINGS, menu_items_wifi),
+  MENU_PAGE_DEF(MENU_PAGE_LOG_SETTINGS, menu_items_log),
+  MENU_PAGE_DEF(MENU_PAGE_LOG_WIPE_CONFIRM, menu_items_wipe),
+};
+#undef MENU_PAGE_DEF
+
+static inline bool menuPageDefFor(MenuPageId page, MenuPageDef& out) {
+  for (unsigned i = 0; i < sizeof(menu_page_defs) / sizeof(menu_page_defs[0]); ++i) {
+#if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32) || defined(__AVR__)
+    memcpy_P(&out, &menu_page_defs[i], sizeof(out));
+#else
+    out = menu_page_defs[i];
+#endif
+    if (out.page == (uint8_t)page) return true;
+  }
+  return false;
+}
+static inline MenuItemId menuPageItemAt(const MenuPageDef& def, int index) {
+  if (index < 0 || index >= def.count) return MENU_ITEM_NONE;
+  return (MenuItemId)menuDatabaseReadU16(&def.items[index]);
+}

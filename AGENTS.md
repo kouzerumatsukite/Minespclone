@@ -30,3 +30,9 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 
 ## Menu changes
 Before and after any change to `device_ui.h`, `menu_database.h` or `menu_tft_descriptions.h`, run `sh tests/ui/run.sh`. It compiles the real firmware headers against mocks and compares every menu page and action with `tests/ui/golden/menu_snapshot.txt` (TFT) and the OLED view with `menu_snapshot_oled.txt`. Update the golden file only for an intended behaviour change, and review the diff first.
+
+## OLED and output-mode changes
+After changing `device_oled_screens.h`, `render_output.h` or the OLED paths in `device_ui.h`: run `sh tests/ui/run.sh`, `sh tools/oled_screens_preview.sh` and `sh tools/oled_gameplay_check.sh`, and look at the pictures. New output modes are appended to the end of their list so saved indices stay valid. `examples/oled_2bit_test/` has its own host tests (`tests/cpp/oled_phase_test.cpp`, `oled_hexcmd_test.cpp`, `oled_async_stream_test.cpp`).
+
+## Table-driven menu
+Page item lists are in `menu_pages.h`; names, descriptions, actions and parameters are in `menu_tft_descriptions.h` (one `MenuDescriptor` per item id). Migrate pages one at a time (see `docs/version_history/V63ak_Table_Driven_Menu_Step1.md`) and keep `tests/ui` goldens unchanged.

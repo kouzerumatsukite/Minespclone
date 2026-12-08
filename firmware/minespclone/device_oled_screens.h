@@ -189,8 +189,7 @@ static inline void renderLogWindow(OledMenuCanvas& c, const LogWindow& v) {
   titleBand(c, v.title, right, 12);
   for (unsigned r = 0; r < v.rows && r < LOG_ROWS; ++r) {
     const int y = 18 + (int)r * 9;
-    if (v.alert[r]) c.fillRect(0, y - 1, OLED_MENU_W - 4, 9, true);
-    c.drawTextClippedSmall(1, y, v.lines[r], !v.alert[r], OLED_MENU_W - 6);
+    c.drawTextClippedSmall(1, y, v.lines[r], true, OLED_MENU_W - 6);   // no row highlight; the scrollbar is the only decoration
   }
   if (v.maxScroll) {               // thumb: bottom = newest
     const int trackY = BODY_Y, trackH = 48;
@@ -202,45 +201,136 @@ static inline void renderLogWindow(OledMenuCanvas& c, const LogWindow& v) {
 }
 
 // ---- Gameplay: HUD in the yellow band (rows 0..15), dithered 128x48 view in the blue body.
-// `rgb565View` is the engine's 128-wide viewport; the centre 48 rows are shown (crop keeps the aspect, no squash).
-static inline uint8_t luma565(uint16_t p) {
-  const unsigned r = ((p >> 11) & 31) * 255 / 31, g = ((p >> 5) & 63) * 255 / 63, b = (p & 31) * 255 / 31;
-  return (uint8_t)((r * 77 + g * 150 + b * 29) >> 8);
+// Integer luma (about 0.30 R + 0.59 G + 0.11 B from the RGB565 fields), 0..255.
+static inline unsigned luma565(uint16_t p) {
+  const unsigned l = (5U * ((p >> 11) & 31U) + 5U * ((p >> 5) & 63U) + 2U * (p & 31U)) >> 1;
+  return l > 255U ? 255U : l;
 }
+// 16x16 blue-noise threshold map (void-and-cluster, ranks 0..255), flash-resident on the device.
+static const uint8_t blueNoise16[256] PROGMEM = {
+  143,15,159,103,67,7,237,172,125,196,253,140,208,4,41,247,
+  202,113,217,35,198,151,80,48,96,161,17,86,222,115,163,79,
+  21,66,177,138,240,116,219,29,242,60,183,44,155,57,231,184,
+  100,254,3,84,51,19,182,129,203,107,227,132,194,94,25,134,
+  207,154,121,221,192,97,158,69,0,146,32,78,8,244,175,50,
+  235,38,173,68,145,30,251,216,88,174,249,123,213,148,110,75,
+  142,93,18,243,106,204,55,120,40,195,64,166,37,58,199,14,
+  118,188,214,45,133,6,170,141,234,98,20,108,238,85,169,226,
+  56,152,77,165,233,91,190,73,11,160,209,137,185,2,130,33,
+  89,241,24,114,63,215,34,246,112,223,46,71,220,101,252,206,
+  10,136,200,179,16,127,150,53,168,82,144,27,156,42,65,162,
+  105,228,39,95,255,186,99,205,22,189,250,111,201,180,124,191,
+  49,72,167,147,47,76,9,239,122,62,5,90,236,23,81,245,
+  117,211,1,218,119,225,164,139,87,178,210,131,54,149,12,157,
+  31,176,128,83,26,193,59,36,232,153,43,229,171,102,224,197,
+  92,230,52,248,181,135,104,212,13,70,109,28,74,187,126,61
+};
+// Ordered-dither value for an n-bit Bayer matrix (n=1: 2x2, 2: 4x4, 3: 8x8): interleave (x^y, y) bits, low bits most significant.
+static inline unsigned bayerValue(int x, int y, int bits) {
+  unsigned v = 0;
+  for (int k = 0; k < bits; ++k) {
+    const unsigned xb = ((unsigned)x >> k) & 1U, yb = ((unsigned)y >> k) & 1U;
+    v = (v << 2) | (((xb ^ yb) << 1) | yb);
+  }
+  return v;
+}
+// mode: 0 blue noise, 1 Bayer 8x8, 2 Bayer 4x4, 3 Bayer 2x2, 4 threshold (matches OledDither in render_output.h).
+// bias: brightness steps of 16 luma levels; invert flips the result. Mild gamma (average of linear and squared)
+// keeps bright sky/grass from clipping to white; threshold mode compares the raw luma.
+static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int bias, bool invert) {
+  const unsigned l = luma565(p);
+  int t = (int)(mode == 4 ? l : (l + ((l * l) >> 8)) >> 1) + bias * 16;
+  if (t < 0) t = 0;
+  if (t > 255) t = 255;
+  bool on;
+  switch (mode) {
+    case 0: on = (unsigned)t > platformReadByte(blueNoise16 + ((y & 15) << 4) + (x & 15)); break;
+    case 1: on = (((unsigned)t + 1U) >> 2) > bayerValue(x, y, 3); break;
+    case 3: on = (((unsigned)t + 1U) >> 6) > bayerValue(x, y, 1); break;
+    case 4: on = t >= 128; break;
+    default: on = (((unsigned)t + 1U) >> 4) > bayerValue(x, y, 2); break;
+  }
+  return on != invert;
+}
+// Tone (0..255, mild gamma) plus brightness bias, shared by the error-diffusion path.
+static inline int ditherTone(uint16_t p, int bias) {
+  const unsigned l = luma565(p);
+  int t = (int)((l + ((l * l) >> 8)) >> 1) + bias * 16;
+  return t < 0 ? 0 : t > 255 ? 255 : t;
+}
+// Floyd-Steinberg for one full 128-pixel row. err holds [2][130] int16: row being processed, row below (offset +1 so x-1 is valid).
+// Strips arrive top to bottom; a row at or above the previous one starts a new frame and clears the carry.
+static inline void fsDiffuseRow(OledMenuCanvas& c, const uint16_t* px, int y, int* lastY, int16_t* err, int bias, bool invert) {
+  int16_t* cur = err; int16_t* next = err + 130;
+  if (y <= *lastY) { for (int i = 0; i < 260; ++i) err[i] = 0; }
+  else for (int i = 0; i < 130; ++i) { cur[i] = next[i]; next[i] = 0; }   // interlaced skips carry two rows down
+  *lastY = y;
+  for (int x = 0; x < OLED_MENU_W; ++x) {
+    const int v = ditherTone(px[x], bias) + cur[x + 1];
+    const bool on = v >= 128;
+    const int e = v - (on ? 255 : 0);
+    cur[x + 2] += (int16_t)(e * 7 / 16);
+    next[x] += (int16_t)(e * 3 / 16);
+    next[x + 1] += (int16_t)(e * 5 / 16);
+    next[x + 2] += (int16_t)(e / 16);
+    c.setPixel(x, y, on != invert);
+  }
+}
+static inline bool ditherPixel565(uint16_t p, int x, int y) { return ditherPixelMode(p, x, y, 2, 0, false); }
+// Gameplay maps engine rows [crop, crop+48) to canvas rows 16..63 (centre crop keeps the aspect, no squash).
+static constexpr int GAME_ROWS = 48;
+static inline int gameCropTop(int viewRows) { return (viewRows - GAME_ROWS) / 2; }
 static inline void ditherView(OledMenuCanvas& c, const uint16_t* view, int srcStride, int srcRowOffset, int rows, int dstY) {
-  static const uint8_t bayer[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
   for (int y = 0; y < rows; ++y)
-    for (int x = 0; x < OLED_MENU_W; ++x) {
-      // 1-2-1 vertical blur: the engine's strip/line pattern would otherwise alias into stripes on a 1-bit panel.
-      const int ya = srcRowOffset + y;
-      const unsigned l = (luma565(view[(ya > 0 ? ya - 1 : ya) * srcStride + x]) +
-                          2u * luma565(view[ya * srcStride + x]) +
-                          luma565(view[(ya + 1) * srcStride + x])) >> 2;
-      // Mild gamma (average of linear and squared) keeps bright sky/grass from clipping to white while dark trees/dirt stay visible.
-      const unsigned t = (l + ((l * l) >> 8)) >> 1;
-      c.setPixel(x, dstY + y, (t * 16 / 256) > bayer[(dstY + y) & 3][x & 3]);
+    for (int x = 0; x < OLED_MENU_W; ++x)
+      c.setPixel(x, dstY + y, ditherPixel565(view[(srcRowOffset + y) * srcStride + x], x, dstY + y));
+}
+// net = pre-formatted "STA <ip>" or "AP <ip>" (caller alternates every 4 s); slots = slab pool used/total.
+struct HudView { int fps; const char* net; int slotsUsed; int slotsTotal; int selectedBlock; const char* blockName; int heapKb; bool lowHeap; };
+static inline void gameCrosshair(OledMenuCanvas& c) {
+  // 9x9 sprite: '.' = leave the scene untouched, '#' = black, 'o' = white.
+  static const char* const SPR[9] = {
+    "...###...",
+    "...#o#...",
+    "...#o#...",
+    "####o####",
+    "#ooooooo#",
+    "####o####",
+    "...#o#...",
+    "...#o#...",
+    "...###...",
+  };
+  const int x0 = OLED_MENU_W / 2 - 4, y0 = BODY_Y + GAME_ROWS / 2 - 4;
+  for (int y = 0; y < 9; y++)
+    for (int x = 0; x < 9; x++) {
+      const char k = SPR[y][x];
+      if (k == '#') c.fillRect(x0 + x, y0 + y, 1, 1, false);
+      else if (k == 'o') c.fillRect(x0 + x, y0 + y, 1, 1, true);
     }
 }
-struct HudView { int fps; int selectedBlock; const char* blockName; int heapKb; bool lowHeap; };
-static inline void renderGameplay(OledMenuCanvas& c, const uint16_t* view, int viewStride, int viewRows, const HudView& h) {
-  c.clear();
-  const int rows = 48;
-  ditherView(c, view, viewStride, (viewRows - rows) / 2, rows, BODY_Y);
-  // Crosshair with a clear halo so it stays visible over the dither.
-  const int cx = OLED_MENU_W / 2, cy = BODY_Y + rows / 2;
-  c.fillRect(cx - 3, cy - 3, 7, 7, false);
-  c.hline(cx - 3, cy, 7, true); c.fillRect(cx, cy - 3, 1, 7, true);
-  // Yellow HUD band: line 1 = block + name (Nx7), line 2 = fps and free heap (heap shown inverted when low).
+// Yellow HUD band (rows 0..15), Nx6 font, two lines at y=1 and y=8.
+// Left: network line (STA/AP alternating) and slab slot usage + selected block. Right: fps and heap (heap inverted when low).
+static inline void gameHud(OledMenuCanvas& c, const HudView& h) {
+  c.fillRect(0, 0, OLED_MENU_W, 16, false);
   char t[32];
-  snprintf(t, sizeof(t), "[%d] %s", h.selectedBlock, h.blockName ? h.blockName : "");
-  c.drawText(4, 0, t, true, 20);
-  snprintf(t, sizeof(t), "%d fps", h.fps);
-  c.drawText(4, 7, t, true, 10);
+  const int RIGHT_W = 40;
+  c.drawTextClippedSmall(2, 1, h.net ? h.net : "", true, OLED_MENU_W - RIGHT_W - 4);
   snprintf(t, sizeof(t), "heap %dK", h.heapKb);
-  const int w = OledMenuCanvas::textWidth(t, 12);
-  if (h.lowHeap) { c.fillRect(OLED_MENU_W - w - 5, 7, w + 4, 8, true); c.drawText(OLED_MENU_W - w - 3, 7, t, false, 12); }
-  else c.drawText(OLED_MENU_W - w - 2, 7, t, true, 12);
+  const int w = OledMenuCanvas::textWidthSmall(t);
+  snprintf(t, sizeof(t), "Slot %d/%d [%d] %s", h.slotsUsed, h.slotsTotal, h.selectedBlock, h.blockName ? h.blockName : "");
+  c.drawTextClippedSmall(2, 8, t, true, OLED_MENU_W - w - 8);
+  snprintf(t, sizeof(t), "%d fps", h.fps);
+  c.drawTextClippedSmall(OLED_MENU_W - OledMenuCanvas::textWidthSmall(t) - 2, 1, t, true, RIGHT_W);
+  snprintf(t, sizeof(t), "heap %dK", h.heapKb);
+  if (h.lowHeap) { c.fillRect(OLED_MENU_W - w - 4, 7, w + 3, 8, true); c.drawTextClippedSmall(OLED_MENU_W - w - 2, 8, t, false, RIGHT_W); }
+  else c.drawTextClippedSmall(OLED_MENU_W - w - 2, 8, t, true, RIGHT_W);
   c.hline(0, 15, OLED_MENU_W, true);
+}
+static inline void renderGameplay(OledMenuCanvas& c, const uint16_t* view, int viewStride, int viewRows, const HudView& h, bool crosshair = true) {
+  c.clear();
+  ditherView(c, view, viewStride, gameCropTop(viewRows), GAME_ROWS, BODY_Y);
+  if (crosshair) gameCrosshair(c);
+  gameHud(c, h);
 }
 
 } // namespace deviceOledScreens

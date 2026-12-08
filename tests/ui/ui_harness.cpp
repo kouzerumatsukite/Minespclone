@@ -33,7 +33,7 @@ static std::string esc(const char* t) {
 struct StateInfo { AppState s; const char* name; };
 static const StateInfo kStates[] = {
   {STATE_MENU_MAIN, "MAIN"}, {STATE_MENU_PLAY, "PLAY"}, {STATE_MENU_NEW_WORLD, "NEW_WORLD"},
-  {STATE_MENU_ENGINE, "ENGINE"}, {STATE_MENU_RENDER, "RENDER"}, {STATE_MENU_WIFI, "WIFI"},
+  {STATE_MENU_ENGINE, "ENGINE"}, {STATE_MENU_RENDER, "RENDER"}, {STATE_MENU_DISPLAY, "DISPLAY"}, {STATE_MENU_WIFI, "WIFI"},
   {STATE_MENU_LOG_SETTINGS, "LOG_SETTINGS"}, {STATE_MENU_LOG_FILES, "LOG_FILES"},
   {STATE_MENU_LOG_WIPE_CONFIRM, "LOG_WIPE_CONFIRM"},
 };
@@ -80,8 +80,8 @@ static void oledSection() {
       DeviceMenuItem items[8] = {}; char values[8][20] = {}; int count = 0;
       menuBuildItems(items, values, count); menuAssignTftDescriptions(items, count);
       char plain[160], r1[96], r2[96];
-      menuPlainDescription(items[c], plain, sizeof plain);
-      oledMenuSplitDescription(plain, r1, sizeof r1, r2, sizeof r2);
+      menuPlainDescription(items[c], plain, sizeof plain);   // V63ao: one description line with a marquee
+      snprintf(r1, sizeof r1, "%s", plain); r2[0] = 0;
       const uint32_t h0 = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
       const int maxT = oled_menu_marquee.maxT;
       oled_menu_marquee.t = maxT; menu_dirty = true; renderOledMenuScreen();
@@ -101,6 +101,39 @@ static void oledSection() {
     if (dt % 500 == 0) P("  +%4ums phase=%d t=%d/%d\n", (unsigned)dt, (int)oled_menu_marquee.phase, oled_menu_marquee.t, oled_menu_marquee.maxT);
   }
   P("  redraws in 8000 ms: %d\n", redraws);
+
+  // Full-screen log viewers on the OLED: saved sessions (select on a file) and the live log.
+  P("\n## OLED log viewers\n");
+  {
+    resetWorld(); app_state = STATE_MENU_LOG_FILES;
+    { std::ofstream(g_fs_root + "/logs/session_000003.txt") << "boot ok\nWiFi connected to a long network name here\n[CONFIG] error: bad value\nl4\nl5\nl6\nl7\nl8 and a very long line that wraps past 24 columns\n"; }
+    // The mock Dir iterator lists nothing, so the list is filled by hand (newest first, as menuLogRefreshFiles does).
+    menu_log_file_count = 3; strcpy(menu_log_files[0], "session_000003.txt"); strcpy(menu_log_files[1], "session_000002.txt"); strcpy(menu_log_files[2], "session_000001.txt");
+    P("files=%u\n", (unsigned)menu_log_file_count);
+    for (unsigned f = 0; f < menu_log_file_count; ++f) {
+      app_state = STATE_MENU_LOG_FILES; menu_show_file_log = false; menu_cursor = (int8_t)f;
+      handleMenuAction(0, 0, true);
+      char lines[5][28]; bool al[5]; unsigned scroll = 0, maxOff = 0;
+      menuLogFetchSavedWindow(5, lines, al, scroll, maxOff);
+      P("[file %u] open=%d rows=%u maxOffset=%u view_rows=%u\n", f, (int)menu_show_file_log, menu_saved_log_total_rows, maxOff, menuLogViewRows());
+      for (int r = 0; r < 5; ++r) P("    \"%s\"%s\n", lines[r], al[r] ? " ALERT" : "");
+      menu_dirty = true; renderOledMenuScreen();
+      P("    hash=%08X\n", (unsigned)fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE));
+      handleMenuAction(-1, 0, false); P("    scroll after up=%u\n", menu_saved_log_scroll);
+      handleMenuAction(-1, 0, false); handleMenuAction(-1, 0, false); P("    scroll after 3 ups=%u (max %u)\n", menu_saved_log_scroll, maxOff);
+      menu_saved_log_scroll = 0; handleMenuAction(0, -1, false); P("    scroll after left (page)=%u\n", menu_saved_log_scroll);
+      handleMenuAction(0, +1, false); P("    scroll after right (page)=%u\n", menu_saved_log_scroll);
+      handleMenuAction(+1, 0, false); P("    scroll after down at 0=%u\n", menu_saved_log_scroll);
+      handleMenuAction(0, 0, true); P("    after select: show_file_log=%d path=\"%s\"\n", (int)menu_show_file_log, menu_log_view_path);
+    }
+    app_state = STATE_MENU_LOG_SETTINGS; menu_show_log = false; menu_cursor = 0;
+    handleMenuAction(0, 0, true);
+    P("[live] show_log=%d\n", (int)menu_show_log);
+    for (int i = 0; i < 12; ++i) platformLog("line %d\n", i);
+    menu_dirty = true; renderOledMenuScreen();
+    P("    live hash=%08X\n", (unsigned)fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE));
+    handleMenuAction(0, 0, true); P("    after select: show_log=%d\n", (int)menu_show_log);
+  }
 }
 #endif
 

@@ -1,0 +1,43 @@
+// Host check of the OLED-only gameplay path: the real engine renders through platformPixels -> oledGameplayPixels
+// into the 1-bit canvas, then renderOledWorld draws the HUD. Writes game_<n>.ppm. Build via tools/oled_gameplay_check.sh.
+#define ESP8266 1
+#define ARDUINO_ARCH_ESP8266 1
+#include "../tests/ui/mock/Arduino.h"
+#include "../firmware/minespclone/device_platform.h"
+#include "../firmware/minespclone/engine.h"
+#include "../firmware/minespclone/device_session.h"
+#include "../firmware/minespclone/device_ui.h"
+#include <string>
+#include <sys/stat.h>
+int main(int argc, char** argv) {
+  const std::string dir = argc > 1 ? argv[1] : "ui_shots_oled_game"; const int scale = 4;
+  mkdir(dir.c_str(), 0755);
+  g_fs_root = "/tmp/mock_fs_game"; system("rm -rf /tmp/mock_fs_game && mkdir -p /tmp/mock_fs_game/logs");
+  setDefaultConfig(); initTexturesAndPalette(); fs_ready = true;
+  cfg.interlaced_lcd = true; cfg.play_mode = 0;
+  if (!initNewWorld()) { fprintf(stderr, "initNewWorld failed\n"); return 1; }
+  g_mock_millis = 5000; g_mock_free_heap = 20000;
+  player.yaw = 0.6f; player.pitch = -0.18f;
+  app_state = STATE_PLAYING;
+  int bad = 0;
+  for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
+    output_mode = (uint8_t)m; applyOutputMode(); oled_game_clear_pending = true;
+    cfg.interlaced_lcd = false; lcd_interlace_phase = 0; g_mock_millis += 300;
+    renderFrame(12.0f);
+    int lit = 0;
+    for (int y = 16; y < 64; ++y) for (int x = 0; x < 128; ++x) lit += oled_menu_canvas.pixel(x, y);
+    char nm[16]; outputModeName((uint8_t)m, nm, sizeof nm);
+    fprintf(stderr, "[GAME] mode %d %-10s lit body pixels %4d / 6144\n", m, nm, lit);
+    if (lit < 30 || lit > 6100) ++bad;
+    char path[200]; snprintf(path, sizeof path, "%s/game_%d.ppm", dir.c_str(), m);
+    FILE* fp = fopen(path, "wb");
+    fprintf(fp, "P6\n%d %d\n255\n", 128 * scale, 64 * scale);
+    for (int y = 0; y < 64 * scale; ++y) for (int x = 0; x < 128 * scale; ++x) {
+      const bool on = oled_menu_canvas.pixel(x / scale, y / scale); const bool band = y / scale < 16;
+      const unsigned char a[3] = {on ? (band ? (unsigned char)255 : (unsigned char)38) : (unsigned char)0, on ? (band ? (unsigned char)218 : (unsigned char)145) : (unsigned char)0, on ? (band ? (unsigned char)72 : (unsigned char)210) : (unsigned char)0};
+      fwrite(a, 1, 3, fp);
+    }
+    fclose(fp);
+  }
+  return bad ? 2 : 0;
+}

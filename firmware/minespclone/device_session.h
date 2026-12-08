@@ -12,7 +12,8 @@ enum AppState : uint8_t {
   STATE_PLAYING,
   STATE_MENU_LOG_SETTINGS,
   STATE_MENU_LOG_FILES,
-  STATE_MENU_LOG_WIPE_CONFIRM
+  STATE_MENU_LOG_WIPE_CONFIRM,
+  STATE_MENU_DISPLAY          // appended: earlier values are asserted/used elsewhere
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&
@@ -43,7 +44,7 @@ static bool stopWorldFromMenu();
 #include "server.h"
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(sizeof(EngineConfig) + 12);
+  EEPROM.begin(sizeof(EngineConfig) + 16);
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -64,6 +65,14 @@ static void loadConfig() {
     if (st >= STREAM_STEPS_MIN && st <= STREAM_STEPS_MAX) stream_steps_per_tick = st;
     if (re <= STREAM_RETRY_MAX) stream_retry_per_tick = re;
   }
+  output_mode = OUTPUT_MODE_DEFAULT; oled_brightness = 0; oled_invert = false;
+  if (EEPROM.read(sizeof(EngineConfig)+14) == 0x5D) {   // display settings saved (bytes +11..+13)
+    const uint8_t om = EEPROM.read(sizeof(EngineConfig)+11), br = EEPROM.read(sizeof(EngineConfig)+12);
+    if (om < OUTPUT_MODE_COUNT) output_mode = om;
+    if (br <= 8) oled_brightness = (int8_t)br - 4;
+    oled_invert = EEPROM.read(sizeof(EngineConfig)+13) == 1;
+  }
+  applyOutputMode();
   platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
   platformHeapTrace("config: after region cache");
@@ -85,6 +94,7 @@ static void loadConfig() {
     EEPROM.commit();
     platformHeapTrace("config: after defaults commit");
   }
+  if (OUTPUT_ON_OLED) cfg.interlaced_lcd = false;   // OLED gameplay is never interlaced
   platformHeapTrace("config: complete");
 }
 
@@ -100,6 +110,10 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+8,stream_steps_per_tick);
   EEPROM.write(sizeof(EngineConfig)+9,stream_retry_per_tick);
   EEPROM.write(sizeof(EngineConfig)+10,0x5B);
+  EEPROM.write(sizeof(EngineConfig)+11,output_mode);
+  EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
+  EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
+  EEPROM.write(sizeof(EngineConfig)+14,0x5D);
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }

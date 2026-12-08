@@ -4,6 +4,7 @@
 #include "device_oled_screens.h"
 #include "menu_database.h"
 #include "menu_tft_descriptions.h"
+#include "menu_pages.h"
 #include "menu_console.h"
 #include "save_map.h"
 #include "device_font.h"
@@ -70,6 +71,9 @@ static void platformSaveUiReset() { save_ui_active_map_side = 0; }
 
 static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t barColor,
                                 unsigned mapSide) {
+#if MINESPCLONE_SSD1306_MENU_ONLY
+  (void)0; return;   // no TFT in OLED-only builds
+#endif
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
@@ -81,12 +85,18 @@ static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t ba
 }
 
 static void platformSaveUiProgress(const char* label, unsigned percent, uint16_t barColor, unsigned mapSide) {
+#if MINESPCLONE_SSD1306_MENU_ONLY
+  (void)0; return;   // no TFT in OLED-only builds
+#endif
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
   saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
 }
 
 static void platformSaveUiClearMap(unsigned mapSide) {
+#if MINESPCLONE_SSD1306_MENU_ONLY
+  (void)0; return;   // no TFT in OLED-only builds
+#endif
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
@@ -94,6 +104,9 @@ static void platformSaveUiClearMap(unsigned mapSide) {
 }
 
 static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t status) {
+#if MINESPCLONE_SSD1306_MENU_ONLY
+  (void)0; return;   // no TFT in OLED-only builds
+#endif
   const uint16_t color = saveUiColor(status);
   if (!w || !h || color == TFT_BLACK) return;
   int mapX, mapY, outerSide, titleY, barX, barY;
@@ -547,6 +560,62 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
   file.close();
 }
 
+// Rows visible in the full-screen log viewers: the OLED window shows 5, the TFT body 14 or so.
+static unsigned menuLogViewRows() {
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
+  return deviceOledScreens::LOG_ROWS;
+#else
+  return (unsigned)((SCREEN_H - 16 - 18) / 8);
+#endif
+}
+
+// New scroll offset after moving `step` rows toward older lines (negative = newer), clamped to 0..maxOffset.
+static unsigned menuLogScrollClamp(unsigned scroll, int step, unsigned maxOffset) {
+  long v = (long)scroll + step;
+  if (v < 0) v = 0;
+  if (v > (long)maxOffset) v = (long)maxOffset;
+  return (unsigned)v;
+}
+
+// Open the saved session at `index` of menu_log_files[] in the full-screen viewer (TFT and OLED).
+static void menuLogOpenSaved(unsigned index) {
+  platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "/logs/%s", menu_log_files[index]);
+  menu_saved_log_scroll = 0;
+  File selectedLog = LittleFS.open(menu_log_view_path, "r");
+  menu_saved_log_total_rows = selectedLog ? menuLogCountVisualRows(selectedLog) : 0U;
+  if (selectedLog) selectedLog.close();
+  menu_show_file_log = true;
+  menu_dirty = true; menu_sync_req = true;
+}
+
+// Fetch `rows` visual rows of the open saved log, `scroll` rows back from the end, as trimmed text.
+// Rows containing error/fail/crash set `alert`. Returns false when the file cannot be opened.
+static bool menuLogFetchSavedWindow(unsigned rows, char (*lines)[28], bool* alert, unsigned& scroll, unsigned& maxOffset) {
+  File file = LittleFS.open(menu_log_view_path, "r");
+  for (unsigned r = 0; r < rows; ++r) { lines[r][0] = '\0'; alert[r] = false; }
+  maxOffset = 0;
+  if (!file) return false;
+  const unsigned total = menu_saved_log_total_rows ? menu_saved_log_total_rows : menuLogCountVisualRows(file);
+  maxOffset = total > rows ? total - rows : 0U;
+  if (scroll > maxOffset) scroll = maxOffset;
+  const unsigned first = total > rows + scroll ? total - rows - scroll : 0U;
+  char text[MenuConsole::COLS + 1] = {};
+  for (unsigned i = 0; i < first; ++i)
+    if (!menuLogReadVisualRow(file, text)) break;
+  for (unsigned r = 0; r < rows; ++r) {
+    for (unsigned i = 0; i <= MenuConsole::COLS; ++i) text[i] = '\0';
+    if (!menuLogReadVisualRow(file, text)) break;
+    unsigned n = 0;
+    while (text[n] && n < MenuConsole::COLS) { lines[r][n] = text[n]; ++n; }
+    while (n && lines[r][n - 1] == ' ') --n;
+    lines[r][n] = '\0';
+    alert[r] = menuContainsIgnoreCase(lines[r], "error") || menuContainsIgnoreCase(lines[r], "fail") ||
+               menuContainsIgnoreCase(lines[r], "crash");
+  }
+  file.close();
+  return true;
+}
+
 // One logging path fans out to Serial and the on-screen rolling diagnostics.
 // This is defined after menu_console exists but declared by device_platform.h.
 #if defined(ESP8266)
@@ -609,51 +678,44 @@ static void menuSetItem(DeviceMenuItem& item, const char* label, const char* val
 // Menu descriptions are variable-length flash strings shared by the TFT and OLED menus.
 
 
+// AppState <-> MenuPageId. A page's item list comes from menu_pages.h; names and actions from the descriptor table.
+static MenuPageId menuPageForState(uint8_t st) {
+  switch (st) {
+    case STATE_MENU_MAIN: return MENU_PAGE_MAIN;
+    case STATE_MENU_PLAY: return MENU_PAGE_PLAY_GAME;
+    case STATE_MENU_NEW_WORLD: return MENU_PAGE_NEW_WORLD;
+    case STATE_MENU_ENGINE: return MENU_PAGE_ENGINE_SETTINGS;
+    case STATE_MENU_RENDER: return MENU_PAGE_RENDER_SETTINGS;
+    case STATE_MENU_DISPLAY: return MENU_PAGE_DISPLAY_SETTINGS;
+    case STATE_MENU_WIFI: return MENU_PAGE_WIFI_SETTINGS;
+    case STATE_MENU_LOG_SETTINGS: return MENU_PAGE_LOG_SETTINGS;
+    case STATE_MENU_LOG_FILES: return MENU_PAGE_LOG_FILES;
+    case STATE_MENU_LOG_WIPE_CONFIRM: return MENU_PAGE_LOG_WIPE_CONFIRM;
+    default: return MENU_PAGE_NONE;
+  }
+}
+static AppState menuStateForPage(MenuPageId page) {
+  switch (page) {
+    case MENU_PAGE_PLAY_GAME: return STATE_MENU_PLAY;
+    case MENU_PAGE_NEW_WORLD: return STATE_MENU_NEW_WORLD;
+    case MENU_PAGE_ENGINE_SETTINGS: return STATE_MENU_ENGINE;
+    case MENU_PAGE_RENDER_SETTINGS: return STATE_MENU_RENDER;
+    case MENU_PAGE_DISPLAY_SETTINGS: return STATE_MENU_DISPLAY;
+    case MENU_PAGE_WIFI_SETTINGS: return STATE_MENU_WIFI;
+    case MENU_PAGE_LOG_SETTINGS: return STATE_MENU_LOG_SETTINGS;
+    case MENU_PAGE_LOG_FILES: return STATE_MENU_LOG_FILES;
+    case MENU_PAGE_LOG_WIPE_CONFIRM: return STATE_MENU_LOG_WIPE_CONFIRM;
+    default: return STATE_MENU_MAIN;
+  }
+}
+
 static MenuItemId menuTftItemIdForIndex(int index) {
   if (index < 0) return MENU_ITEM_NONE;
+  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return menuPageItemAt(def, index); }
   switch (app_state) {
-    case STATE_MENU_MAIN: {
-      static const MenuItemId ids[] = { MENU_ITEM_MAIN_PLAY_GAME, MENU_ITEM_MAIN_ENGINE_SETTINGS,
-        MENU_ITEM_MAIN_RENDER_SETTINGS, MENU_ITEM_MAIN_WIFI_SETTINGS, MENU_ITEM_MAIN_LOG_SETTINGS };
-      return index < 5 ? ids[index] : MENU_ITEM_NONE;
-    }
-    case STATE_MENU_PLAY: {
-      static const MenuItemId ids[] = { MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE,
-        MENU_ITEM_PLAY_CONTINUE_WORLD, MENU_ITEM_PLAY_NEW_WORLD, MENU_ITEM_PLAY_BACK };
-      return index < 5 ? ids[index] : MENU_ITEM_NONE;
-    }
-    case STATE_MENU_NEW_WORLD: {
-      static const MenuItemId ids[] = { MENU_ITEM_NEW_WORLD_PRESET, MENU_ITEM_NEW_WORLD_SEED,
-        MENU_ITEM_NEW_WORLD_HORIZ_SIZE, MENU_ITEM_NEW_WORLD_GROUND_HEIGHT,
-        MENU_ITEM_NEW_WORLD_WATER_LEVEL, MENU_ITEM_NEW_WORLD_START, MENU_ITEM_NEW_WORLD_BACK };
-      return index < 7 ? ids[index] : MENU_ITEM_NONE;
-    }
-    case STATE_MENU_ENGINE: {
-      static const MenuItemId ids[] = { MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGION_CACHE,
-        MENU_ITEM_ENGINE_CHUNK_STEPS, MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_BACK };
-      return index < 5 ? ids[index] : MENU_ITEM_NONE;
-    }
-    case STATE_MENU_RENDER: {
-      static const MenuItemId ids[] = { MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS,
-        MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CROSSHAIR, MENU_ITEM_RENDER_INTERLACE,
-        MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK };
-      return index < 8 ? ids[index] : MENU_ITEM_NONE;
-    }
-    case STATE_MENU_WIFI: {
-      static const MenuItemId ids[] = { MENU_ITEM_WIFI_MODE, MENU_ITEM_WIFI_SCAN,
-        MENU_ITEM_WIFI_RECONNECT, MENU_ITEM_WIFI_BACK };
-      return index < 4 ? ids[index] : MENU_ITEM_NONE;
-    }
-    case STATE_MENU_LOG_SETTINGS: {
-      static const MenuItemId ids[] = { MENU_ITEM_LOG_SHOW_SESSION, MENU_ITEM_LOG_RECORD,
-        MENU_ITEM_LOG_WS, MENU_ITEM_LOG_BROWSE, MENU_ITEM_LOG_WIPE, MENU_ITEM_LOG_BACK };
-      return index < 6 ? ids[index] : MENU_ITEM_NONE;
-    }
     case STATE_MENU_LOG_FILES:
-      if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_NONE;
+      if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : (index == 1 ? MENU_ITEM_LOG_FILES_BACK : MENU_ITEM_NONE);
       return index < (int)menu_log_file_count ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_LOG_FILES_BACK;
-    case STATE_MENU_LOG_WIPE_CONFIRM:
-      return index == 0 ? MENU_ITEM_LOG_WIPE_CANCEL : (index == 1 ? MENU_ITEM_LOG_WIPE_CONFIRM : MENU_ITEM_NONE);
     default: return MENU_ITEM_NONE;
   }
 }
@@ -675,111 +737,280 @@ static void menuSetTftDescription(DeviceMenuItem& item, const char* description)
 }
 
 static int menuItemCountForState() {
-  if (app_state == STATE_MENU_MAIN) return 5;
-  if (app_state == STATE_MENU_PLAY) return 5;
-  if (app_state == STATE_MENU_NEW_WORLD) return 7;
-  if (app_state == STATE_MENU_ENGINE) return 5;
-  if (app_state == STATE_MENU_RENDER) return 8;
-  if (app_state == STATE_MENU_WIFI) return 4;
-  if (app_state == STATE_MENU_LOG_SETTINGS) return 6;
+  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return def.count; }
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
-  if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) return 2;
   return 0;
+}
+
+// RAM copy of a descriptor name (the renderers read labels from RAM). One slot per visible row.
+static char menu_label_pool[8][20];
+static const char* menuLabelForRow(int row) {
+  const char* name = menuNameForId(menuTftItemIdForIndex(row), menu_label_pool[row & 7], sizeof(menu_label_pool[0]));
+  return name ? name : "";
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Row behaviour keyed by item id (V63am): how a row shows its value and what it does on adjust / select.
+// Navigation (ENTER_MENU, BACK) stays in the descriptor table; this table has the rest.
+// ---------------------------------------------------------------------------------------------------------------------
+#if MINESPCLONE_SSD1306_MENU_ONLY
+static bool oled_game_clear_pending = true;   // set by every menu frame; gameplay clears the canvas once on entry
+#endif
+static void wifiManagerStartScan();
+static void applyWifiConfig();
+static void menuLeavePage(MenuPageId target);
+static inline void menuRedraw() { menu_dirty = true; menu_sync_req = true; }
+
+struct MenuInput { int delta; int adj_dir; bool select; };   // delta = adj_dir, or +1 when only select was pressed
+struct MenuSetting {
+  MenuItemId id;
+  const char* (*value)(char* buf, size_t cap);   // text shown at the right of the row, or nullptr
+  void (*act)(const MenuInput& in);              // adjust / execute; nullptr when the row has no behaviour of its own
+  const char* (*label)();                        // optional dynamic label; nullptr = descriptor name
+};
+
+#define MENU_VAL(name) static const char* name(char* b, size_t n)
+#define MENU_ACT(name) static void name(const MenuInput& in)
+#define MENU_FMT(...) (platformSnprintf(b, n, __VA_ARGS__), b)
+
+// Play
+MENU_VAL(mvPlaySlot) { return MENU_FMT("Slot %u", (unsigned)cfg.world_slot + 1U); }
+MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); refreshSavedWorldFlag(); menuRedraw(); }
+MENU_VAL(mvPlayMode) { (void)b; (void)n; return cfg.play_mode == 0 ? "LCD Only" : (cfg.play_mode == 2 ? "LCD+Srv" : "Server"); }
+MENU_ACT(maPlayMode) { cfg.play_mode = (cfg.play_mode + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); menuRedraw(); }
+MENU_ACT(maPlayContinue) { if (in.select && !startWorldFromMenu()) platformLog("Cannot start world\n"); }
+static const char* mlPlayContinue() { return saved_world_exists ? nullptr : "Continue (New)"; }
+// New World
+MENU_VAL(mvNwPreset) { return MENU_FMT("%.12s", terrainName(cfg.world_preset)); }
+MENU_ACT(maNwPreset) { applyWorldPreset((cfg.world_preset + (in.delta > 0 ? 1 : PRESET_COUNT-1)) % PRESET_COUNT); menuRedraw(); }
+MENU_VAL(mvNwSeed) { return MENU_FMT("%08lX", (unsigned long)worldSeed); }
+MENU_ACT(maNwSeed) { worldSeed += in.delta; if (in.select) worldSeed = deriveSeed(worldSeed, millis()); menuRedraw(); }
+MENU_VAL(mvNwSize) { return MENU_FMT("%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U); }
+MENU_ACT(maNwSize) {
+  cfg.cols_xz += in.delta;
+  if (cfg.cols_xz < 4) cfg.cols_xz = MAX_COLS_XZ;
+  if (cfg.cols_xz > MAX_COLS_XZ) cfg.cols_xz = 4;
+  menuRedraw();
+}
+MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }
+MENU_ACT(maNwGround) {
+  int max_g = cfg.world_h - 6;
+  int next_g = (int)cfg.base_ground + in.delta;
+  if (next_g < 3) next_g = max_g;
+  if (next_g > max_g) next_g = 3;
+  cfg.base_ground = (uint8_t)next_g;
+  if (cfg.water_level > cfg.base_ground) cfg.water_level = cfg.base_ground - 1;
+  menuRedraw();
+}
+MENU_VAL(mvNwWater) { return MENU_FMT("%u", (unsigned)cfg.water_level); }
+MENU_ACT(maNwWater) {
+  int max_w = cfg.world_h - 5;
+  int next_w = (int)cfg.water_level + in.delta;
+  if (next_w < 1) next_w = max_w;
+  if (next_w > max_w) next_w = 1;
+  cfg.water_level = (uint8_t)next_w;
+  menuRedraw();
+}
+MENU_ACT(maNwStart) {
+  if (!in.select) return;
+  generatorVersion = CURRENT_GENERATOR;
+  if (!initNewWorld()) {
+    platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
+    menuRedraw();
+  } else {
+    saveConfig();
+#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
+    lcd.fillScreen(TFT_BLACK);
+#endif
+    app_state = STATE_PLAYING; menu_sync_req = true;
+  }
+}
+// Engine
+MENU_VAL(mvEnPool) { if (cfg.max_pool_slots) return MENU_FMT("%u slots", (unsigned)cfg.max_pool_slots); return MENU_FMT("Auto"); }
+MENU_ACT(maEnPool) {
+  int next_slots = (int)cfg.max_pool_slots + in.delta * 4;
+  if (!cfg.max_pool_slots) next_slots = in.delta > 0 ? 24 : MAX_MANUAL_POOL;
+  else if (next_slots < 24 || next_slots > MAX_MANUAL_POOL) next_slots = 0;
+  const uint8_t previous_slots = cfg.max_pool_slots;
+  cfg.max_pool_slots = (uint8_t)next_slots;
+  saveConfig();
+  const unsigned slot_bytes = (unsigned)sizeof(SubChunk);
+  const unsigned requested_bytes = cfg.max_pool_slots ? (unsigned)cfg.max_pool_slots * slot_bytes : 0U;
+  if (previous_slots != cfg.max_pool_slots) {
+    if (cfg.max_pool_slots)
+      platformLog("[CONFIG] Slab Pool: %s -> %u slots\n", previous_slots ? "Manual" : "Auto", (unsigned)cfg.max_pool_slots);
+    else
+      platformLog("[CONFIG] Slab Pool: Manual -> Auto\n");
+    if (cfg.max_pool_slots)
+      platformLog("[MEM] Pool cap estimate: %u B (%u KB); applies on next world init\n", requested_bytes, (requested_bytes + 1023U) / 1024U);
+    else
+      platformLog("[MEM] Pool cap: automatic; sized from available heap on next world init\n");
+    platformLog("[MEM] Free heap now: %u B\n", (unsigned)platformFreeHeap());
+  }
+  menuRedraw();
+}
+MENU_VAL(mvEnCache) { return MENU_FMT("%u", (unsigned)regionstore::configuredCache()); }
+MENU_ACT(maEnCache) { int c = (int)regionstore::configuredCache() + in.delta; if (c < 0) c = 16; if (c > 16) c = 0; if (regionstore::resizeCache(c)) saveConfig(); menuRedraw(); }
+MENU_VAL(mvEnSteps) { return MENU_FMT("%u/tick", (unsigned)stream_steps_per_tick); }
+MENU_ACT(maEnSteps) {
+  int c = (int)stream_steps_per_tick + in.delta;
+  if (c < STREAM_STEPS_MIN) c = STREAM_STEPS_MAX; if (c > STREAM_STEPS_MAX) c = STREAM_STEPS_MIN;
+  stream_steps_per_tick = (uint8_t)c; saveConfig();
+  platformLog("[CONFIG] Chunk steps per tick: %u\n", (unsigned)stream_steps_per_tick);
+  menuRedraw();
+}
+MENU_VAL(mvEnRetry) { if (stream_retry_per_tick) return MENU_FMT("%u/tick", (unsigned)stream_retry_per_tick); return MENU_FMT("Off"); }
+MENU_ACT(maEnRetry) {
+  int c = (int)stream_retry_per_tick + in.delta;
+  if (c < STREAM_RETRY_MIN) c = STREAM_RETRY_MAX; if (c > STREAM_RETRY_MAX) c = STREAM_RETRY_MIN;
+  stream_retry_per_tick = (uint8_t)c; saveConfig();
+  platformLog("[CONFIG] Retry steps per tick: %u\n", (unsigned)stream_retry_per_tick);
+  menuRedraw();
+}
+// Render
+MENU_VAL(mvRnFov) { return MENU_FMT("%u%%", (unsigned)cfg.fov_pct); }
+MENU_ACT(maRnFov) { int f = (int)cfg.fov_pct + in.delta * 4; if (f < 56) f = 96; if (f > 96) f = 56; cfg.fov_pct = (uint8_t)f; saveConfig(); menuRedraw(); }
+MENU_VAL(mvRnSteps) { return MENU_FMT("%u", (unsigned)cfg.max_ray_steps); }
+MENU_ACT(maRnSteps) { int s = (int)cfg.max_ray_steps + in.delta * 4; if (s < 24) s = 56; if (s > 56) s = 24; cfg.max_ray_steps = (uint8_t)s; saveConfig(); menuRedraw(); }
+static const char* mlRnSteps() { return renderer_mode == 1 ? "Max Depth" : nullptr; }
+MENU_VAL(mvRnFog) { (void)b; (void)n; return cfg.fog_enabled ? "ON" : "OFF"; }
+MENU_ACT(maRnFog) { (void)in; cfg.fog_enabled = !cfg.fog_enabled; saveConfig(); menuRedraw(); }
+MENU_VAL(mvRnCross) { (void)b; (void)n; return cfg.show_crosshair ? "ON" : "OFF"; }
+MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
+MENU_VAL(mvRnRenderer) { (void)b; (void)n; return renderer_mode == 3 ? "Plane AoS" : renderer_mode == 2 ? "Plane SoA" : renderer_mode == 1 ? "V-Sweep" : "HDDA"; }
+MENU_ACT(maRnRenderer) {
+  renderer_mode = (renderer_mode + (in.delta < 0 ? 3U : 1U)) % 4U;
+  vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menuRedraw();
+}
+MENU_VAL(mvRnPacket) { return MENU_FMT("%u", (unsigned)plane_width); }
+MENU_ACT(maRnPacket) {
+  const unsigned w = plane_width;
+  plane_width = in.delta < 0 ? (w == 4 ? 128 : w / 2) : (w == 128 ? 4 : w * 2);
+  saved_plane_width = plane_width;
+  lcd_interlace_phase = 0;
+  saveConfig(); menuRedraw();
+}
+// Display
+MENU_VAL(mvDpOutput) { outputModeName(output_mode, b, (unsigned)n); return b; }
+MENU_ACT(maDpOutput) {
+  output_mode = (uint8_t)((output_mode + (in.delta < 0 ? OUTPUT_MODE_COUNT - 1 : 1)) % OUTPUT_MODE_COUNT);
+  applyOutputMode(); lcd_interlace_phase = 0; saveConfig(); menuRedraw();
+#if MINESPCLONE_SSD1306_MENU_ONLY
+  oled_game_clear_pending = true;
+#endif
+}
+MENU_VAL(mvDpInterlace) { (void)b; (void)n; return cfg.interlaced_lcd ? "ON" : "OFF"; }
+MENU_ACT(maDpInterlace) { (void)in; cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpBright) { return MENU_FMT("%+d", (int)oled_brightness); }
+MENU_ACT(maDpBright) { int v = (int)oled_brightness + in.delta; if (v < -4) v = 4; if (v > 4) v = -4; oled_brightness = (int8_t)v; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpInvert) { (void)b; (void)n; return oled_invert ? "ON" : "OFF"; }
+MENU_ACT(maDpInvert) { (void)in; oled_invert = !oled_invert; saveConfig(); menuRedraw(); }
+// Wi-Fi
+MENU_VAL(mvWfMode) { (void)b; (void)n; return cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only"); }
+MENU_ACT(maWfMode) { cfg.wifi_mode = (cfg.wifi_mode + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); applyWifiConfig(); menuRedraw(); }
+MENU_ACT(maWfScan) { if (in.select) wifiManagerStartScan(); }
+MENU_ACT(maWfReconnect) { if (in.select) { applyWifiConfig(); menuRedraw(); } }
+// Logs
+MENU_ACT(maLgShow) {
+  if (!in.select) return;
+  menu_show_log = true;
+  menu_history_scroll = 0;
+  menuRedraw();
+}
+MENU_VAL(mvLgRecord) { (void)b; (void)n; return menu_log_record_enabled ? "ON" : "OFF"; }
+MENU_ACT(maLgRecord) {
+  const bool enabled = !menu_log_record_enabled;
+  if (menuLogSetRecording(enabled)) platformLog("[LOG] File recording %s\n", enabled ? "enabled" : "disabled");
+  else platformLog("[LOG] ERROR | Could not %s file recording\n", enabled ? "enable" : "disable");
+  menuRedraw();
+}
+MENU_VAL(mvLgWs) { (void)b; (void)n; return menu_log_ws_enabled ? "ON" : "OFF"; }
+MENU_ACT(maLgWs) {
+  const bool enabled = !menu_log_ws_enabled;
+  const bool saved = menuLogSetWs(enabled);
+  platformLog("[LOG] WebSocket logging %s%s\n", enabled ? "enabled" : "disabled", saved ? "" : " (not saved)");
+  menuRedraw();
+}
+MENU_ACT(maLgWipeConfirm) {
+  if (!in.select) return;
+  const bool ok = menuLogRemoveSessions();
+  if (ok) platformLog("[LOG] Saved session logs wiped\n"); else platformLog("[LOG] ERROR | Failed to wipe saved logs\n");
+  menuLeavePage(MENU_PAGE_LOG_SETTINGS);
+}
+
+static const MenuSetting menu_settings[] PROGMEM = {
+  { MENU_ITEM_PLAY_SAVE_SLOT, mvPlaySlot, maPlaySlot, nullptr },
+  { MENU_ITEM_PLAY_RUN_MODE, mvPlayMode, maPlayMode, nullptr },
+  { MENU_ITEM_PLAY_CONTINUE_WORLD, nullptr, maPlayContinue, mlPlayContinue },
+  { MENU_ITEM_NEW_WORLD_PRESET, mvNwPreset, maNwPreset, nullptr },
+  { MENU_ITEM_NEW_WORLD_SEED, mvNwSeed, maNwSeed, nullptr },
+  { MENU_ITEM_NEW_WORLD_HORIZ_SIZE, mvNwSize, maNwSize, nullptr },
+  { MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, mvNwGround, maNwGround, nullptr },
+  { MENU_ITEM_NEW_WORLD_WATER_LEVEL, mvNwWater, maNwWater, nullptr },
+  { MENU_ITEM_NEW_WORLD_START, nullptr, maNwStart, nullptr },
+  { MENU_ITEM_ENGINE_SLAB_POOL, mvEnPool, maEnPool, nullptr },
+  { MENU_ITEM_ENGINE_REGION_CACHE, mvEnCache, maEnCache, nullptr },
+  { MENU_ITEM_ENGINE_CHUNK_STEPS, mvEnSteps, maEnSteps, nullptr },
+  { MENU_ITEM_ENGINE_RETRY_STEPS, mvEnRetry, maEnRetry, nullptr },
+  { MENU_ITEM_RENDER_FOV, mvRnFov, maRnFov, nullptr },
+  { MENU_ITEM_RENDER_RAY_STEPS, mvRnSteps, maRnSteps, mlRnSteps },
+  { MENU_ITEM_RENDER_FOG, mvRnFog, maRnFog, nullptr },
+  { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
+  { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
+  { MENU_ITEM_RENDER_PACKET_RAYS, mvRnPacket, maRnPacket, nullptr },
+  { MENU_ITEM_DISPLAY_OUTPUT_MODE, mvDpOutput, maDpOutput, nullptr },
+  { MENU_ITEM_DISPLAY_INTERLACE, mvDpInterlace, maDpInterlace, nullptr },
+  { MENU_ITEM_DISPLAY_BRIGHTNESS, mvDpBright, maDpBright, nullptr },
+  { MENU_ITEM_DISPLAY_INVERT, mvDpInvert, maDpInvert, nullptr },
+  { MENU_ITEM_WIFI_MODE, mvWfMode, maWfMode, nullptr },
+  { MENU_ITEM_WIFI_SCAN, nullptr, maWfScan, nullptr },
+  { MENU_ITEM_WIFI_RECONNECT, nullptr, maWfReconnect, nullptr },
+  { MENU_ITEM_LOG_SHOW_SESSION, nullptr, maLgShow, nullptr },
+  { MENU_ITEM_LOG_RECORD, mvLgRecord, maLgRecord, nullptr },
+  { MENU_ITEM_LOG_WS, mvLgWs, maLgWs, nullptr },
+  { MENU_ITEM_LOG_WIPE_CONFIRM, nullptr, maLgWipeConfirm, nullptr },
+};
+#undef MENU_VAL
+#undef MENU_ACT
+#undef MENU_FMT
+
+static bool menuSettingFor(MenuItemId id, MenuSetting& out) {
+  for (unsigned i = 0; i < sizeof(menu_settings) / sizeof(menu_settings[0]); ++i) {
+#if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32)
+    memcpy_P(&out, &menu_settings[i], sizeof(out));
+#else
+    out = menu_settings[i];
+#endif
+    if (out.id == id) return true;
+  }
+  return false;
 }
 
 static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count) {
   count = menuItemCountForState();
-  if (app_state == STATE_MENU_MAIN) {
-    menuSetItem(items[0], "Play Game", nullptr);
-    menuSetItem(items[1], "Engine Settings", nullptr);
-    menuSetItem(items[2], "Render Settings", nullptr);
-    menuSetItem(items[3], "Wi-Fi Settings", nullptr);
-    menuSetItem(items[4], "Log Settings", nullptr);
-  } else if (app_state == STATE_MENU_PLAY) {
-    platformSnprintf(values[0], sizeof(values[0]), "Slot %u", (unsigned)cfg.world_slot + 1U);
-    const char* mode = cfg.play_mode == 0 ? "LCD Only" : (cfg.play_mode == 2 ? "LCD+Srv" : "Server");
-    menuSetItem(items[0], "Save Slot", values[0]);
-    menuSetItem(items[1], "Run Mode", mode);
-    menuSetItem(items[2], saved_world_exists ? "Continue World" : "Continue (New)", nullptr);
-    menuSetItem(items[3], "New World", nullptr);
-    menuSetItem(items[4], "Back", nullptr);
-  } else if (app_state == STATE_MENU_NEW_WORLD) {
-    platformSnprintf(values[0], sizeof(values[0]), "%.12s", terrainName(cfg.world_preset));
-    platformSnprintf(values[1], sizeof(values[1]), "%08lX", (unsigned long)worldSeed);
-    platformSnprintf(values[2], sizeof(values[2]), "%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U);
-    platformSnprintf(values[3], sizeof(values[3]), "%u", (unsigned)cfg.base_ground);
-    platformSnprintf(values[4], sizeof(values[4]), "%u", (unsigned)cfg.water_level);
-    menuSetItem(items[0], "Preset", values[0]);
-    menuSetItem(items[1], "Seed", values[1]);
-    menuSetItem(items[2], "Horiz Size", values[2]);
-    menuSetItem(items[3], "Ground Hgt", values[3]);
-    menuSetItem(items[4], "Water Level", values[4]);
-    menuSetItem(items[5], "Start New World", nullptr);
-    menuSetItem(items[6], "Back", nullptr);
-  } else if (app_state == STATE_MENU_ENGINE) {
-    if (cfg.max_pool_slots) platformSnprintf(values[0], sizeof(values[0]), "%u slots", (unsigned)cfg.max_pool_slots);
-    else platformSnprintf(values[0], sizeof(values[0]), "Auto");
-    platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)regionstore::configuredCache());
-    menuSetItem(items[0], "Slab Pool", values[0]);
-    platformSnprintf(values[2], sizeof(values[2]), "%u/tick", (unsigned)stream_steps_per_tick);
-    if (stream_retry_per_tick) platformSnprintf(values[3], sizeof(values[3]), "%u/tick", (unsigned)stream_retry_per_tick);
-    else platformSnprintf(values[3], sizeof(values[3]), "Off");
-    menuSetItem(items[1], "Region Cache", values[1]);
-    menuSetItem(items[2], "Chunk Steps", values[2]);
-    menuSetItem(items[3], "Retry Steps", values[3]);
-    menuSetItem(items[4], "Back", nullptr);
-  } else if (app_state == STATE_MENU_RENDER) {
-    platformSnprintf(values[0], sizeof(values[0]), "%u%%", (unsigned)cfg.fov_pct);
-    platformSnprintf(values[1], sizeof(values[1]), "%u", (unsigned)cfg.max_ray_steps);
-    platformSnprintf(values[2], sizeof(values[2]), "%s", cfg.fog_enabled ? "ON" : "OFF");
-    platformSnprintf(values[3], sizeof(values[3]), "%s", cfg.show_crosshair ? "ON" : "OFF");
-    platformSnprintf(values[4], sizeof(values[4]), "%s", cfg.interlaced_lcd ? "ON" : "OFF");
-    platformSnprintf(values[5], sizeof(values[5]), "%s", renderer_mode == 3 ? "Plane AoS" : renderer_mode == 2 ? "Plane SoA" : renderer_mode == 1 ? "V-Sweep" : "HDDA");
-    platformSnprintf(values[6], sizeof(values[6]), "%u", (unsigned)plane_width);
-    menuSetItem(items[0], "FOV", values[0]);
-    menuSetItem(items[1], renderer_mode == 1 ? "Max Depth" : "Ray Steps", values[1]);
-    menuSetItem(items[2], "Fog", values[2]);
-    menuSetItem(items[3], "Crosshair", values[3]);
-    menuSetItem(items[4], "Interlace", values[4]);
-    if (renderer_mode == 1)
-      menuSetItem(items[5], "Renderer", values[5]);
-    else if (renderer_mode >= 2)
-      menuSetItem(items[5], "Renderer", values[5]);
-    else
-      menuSetItem(items[5], "Renderer", values[5]);
-    menuSetItem(items[6], "Packet Rays", values[6]);
-    menuSetItem(items[7], "Back", nullptr);
-  } else if (app_state == STATE_MENU_WIFI) {
-    const char* mode = cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only");
-    platformSnprintf(values[0], sizeof(values[0]), "%s", mode);
-    menuSetItem(items[0], "Wi-Fi Mode", values[0]);
-    menuSetItem(items[1], "Scan Wi-Fi", nullptr);
-    menuSetItem(items[2], "Reconnect Wi-Fi", nullptr);
-    menuSetItem(items[3], "Back", nullptr);
-  } else if (app_state == STATE_MENU_LOG_SETTINGS) {
-    platformSnprintf(values[1], sizeof(values[1]), "%s", menu_log_record_enabled ? "ON" : "OFF");
-    menuSetItem(items[0], "Show Session Log", nullptr);
-    menuSetItem(items[1], "Record Logs", values[1]);
-    platformSnprintf(values[2], sizeof(values[2]), "%s", menu_log_ws_enabled ? "ON" : "OFF");
-    menuSetItem(items[2], "Log to WebSocket", values[2]);
-    menuSetItem(items[3], "See Logs", nullptr);
-    menuSetItem(items[4], "Wipe Logs", nullptr);
-    menuSetItem(items[5], "Back", nullptr);
-  } else if (app_state == STATE_MENU_LOG_FILES) {
+  if (app_state == STATE_MENU_LOG_FILES) {
     if (!menu_log_file_count) {
       menuSetItem(items[0], "No Saved Logs", nullptr);
-      menuSetItem(items[1], "Back", nullptr);
+      menuSetItem(items[1], menuLabelForRow(1), nullptr);
     } else {
       for (unsigned i = 0; i < menu_log_file_count; ++i) {
         const char* digits = menu_log_files[i] + 8;
         platformSnprintf(values[i], sizeof(values[i]), "#%.6s", digits);
         menuSetItem(items[i], "Session", values[i]);
       }
-      menuSetItem(items[menu_log_file_count], "Back", nullptr);
+      menuSetItem(items[menu_log_file_count], menuLabelForRow((int)menu_log_file_count), nullptr);
     }
-  } else if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) {
-    menuSetItem(items[0], "Cancel", nullptr);
-    menuSetItem(items[1], "Wipe All Logs", nullptr);
+    return;
+  }
+  for (int i = 0; i < count; ++i) {
+    const char* label = nullptr;
+    const char* value = nullptr;
+    MenuSetting st;
+    if (menuSettingFor(menuTftItemIdForIndex(i), st)) {
+      if (st.value) value = st.value(values[i], sizeof(values[i]));
+      if (st.label) label = st.label();
+    }
+    menuSetItem(items[i], label ? label : menuLabelForRow(i), value);
   }
 }
 
@@ -1031,6 +1262,7 @@ static const char* menuTitleForState() {
          app_state == STATE_MENU_NEW_WORLD ? "NEW WORLD" :
          app_state == STATE_MENU_ENGINE ? "ENGINE SETTINGS" :
          app_state == STATE_MENU_RENDER ? "RENDER SETTINGS" :
+         app_state == STATE_MENU_DISPLAY ? "DISPLAY SETTINGS" :
          app_state == STATE_MENU_WIFI ? "WI-FI SETTINGS" :
          app_state == STATE_MENU_LOG_SETTINGS ? "LOG SETTINGS" :
          app_state == STATE_MENU_LOG_FILES ? "SAVED LOGS" : "WIPE LOGS?";
@@ -1611,18 +1843,12 @@ static int oled_menu_scroll_cursor = -1;
 
 static void oledMenuAnimationTick(uint32_t now) {
   bool redraw = false;
-  if (app_state == STATE_MENU_MAIN) {
-    if (oled_menu_hud_last_ms == 0) oled_menu_hud_last_ms = now;
-    if ((uint32_t)(now - oled_menu_hud_last_ms) >= 4000U) {
-      const uint32_t steps = (uint32_t)(now - oled_menu_hud_last_ms) / 4000U;
-      oled_menu_hud_last_ms += steps * 4000U;
-      if (steps & 1U) oled_menu_hud_slide ^= 1;
-      redraw = true;
-    }
-  } else {
-    // Do not let time spent in a submenu cause the first main-menu slide
-    // to advance immediately on return.
-    oled_menu_hud_last_ms = now;
+  if (oled_menu_hud_last_ms == 0) oled_menu_hud_last_ms = now;
+  if ((uint32_t)(now - oled_menu_hud_last_ms) >= 4000U) {
+    const uint32_t steps = (uint32_t)(now - oled_menu_hud_last_ms) / 4000U;
+    oled_menu_hud_last_ms += steps * 4000U;
+    if (steps & 1U) oled_menu_hud_slide ^= 1;
+    redraw = true;
   }
 
   if (oledMarqueeTick(oled_menu_marquee, now)) redraw = true;
@@ -1676,7 +1902,7 @@ static void oledMenuPresent() {
 static bool renderOledSpecialScreen() {
   if (!menu_dirty && !menu_status_dirty && !menu_console_dirty) return false;
   const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
-  if (!wifiPage && !menu_show_log) return false;
+  if (!wifiPage && !menu_show_log && !menu_show_file_log) return false;
   if (wifiPage) {
     if (wifi_ui_page == 1) {
       deviceOledScreens::ScanView v{wifi_scan_state, wifi_scan_count, wifi_scan_cursor, wifi_scan_ssids,
@@ -1690,8 +1916,21 @@ static bool renderOledSpecialScreen() {
     } else {
       deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
     }
+  } else if (menu_show_file_log) {
+    static const unsigned kRows = deviceOledScreens::LOG_ROWS;
+    char lines[kRows][28];
+    bool alerts[kRows];
+    unsigned maxOffset = 0;
+    static char title[16];
+    const char* base = strrchr(menu_log_view_path, '/');
+    const char* digits = base ? base + 1 + 8 : "";           // "session_000002.txt" -> "000002"
+    platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
+    if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
+      platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");
+    deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
+    deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
   } else {
-    // 6 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.
+    // 5 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.
     static const unsigned kRows = deviceOledScreens::LOG_ROWS;
     char lines[kRows][28];
     bool alerts[kRows];
@@ -1716,6 +1955,9 @@ static bool renderOledSpecialScreen() {
 }
 
 static void renderOledMenuScreen() {
+#if MINESPCLONE_SSD1306_MENU_ONLY
+  oled_game_clear_pending = true;
+#endif
   if (!ensureOledMenuCanvas()) {
     platformLog("[OLED] Menu framebuffer unavailable; using TFT menu\n");
 #if !MINESPCLONE_SSD1306_MENU_ONLY
@@ -1738,16 +1980,12 @@ static void renderOledMenuScreen() {
 
   // Both displays read the description from the same shared table (by item ID).
   menuAssignTftDescriptions(sharedItems, count);
-  char plain[160];
-  char description1[96], description2[96];
-  menuPlainDescription(sharedItems[(int)menu_cursor], plain, sizeof(plain));
-  oledMenuSplitDescription(plain, description1, sizeof(description1), description2, sizeof(description2));
-  const bool mainMenu = app_state == STATE_MENU_MAIN;
+  char description1[160];
+  char description2[2] = "";
+  menuPlainDescription(sharedItems[(int)menu_cursor], description1, sizeof(description1));
   oled_menu_row1_w = OledMenuCanvas::textWidthSmall(description1);
-  oled_menu_row2_w = OledMenuCanvas::textWidthSmall(description2);
-  const int ov1 = oledMarqueeOverflowPx(oled_menu_row1_w);
-  const int ov2 = oledMarqueeOverflowPx(oled_menu_row2_w);
-  const int maxT = mainMenu ? 0 : (ov1 > ov2 ? ov1 : ov2);
+  oled_menu_row2_w = 0;
+  const int maxT = oledMarqueeOverflowPx(oled_menu_row1_w);
 
   // Restart the marquee whenever the selected item/page (or its text length) changes.
   if (oled_menu_scroll_state != (int)app_state ||
@@ -1758,14 +1996,14 @@ static void renderOledMenuScreen() {
     oledMarqueeReset(oled_menu_marquee, millis(), maxT);
   }
   const int scroll1 = oledMarqueeScrollPx(oled_menu_marquee.t, oled_menu_row1_w);
-  const int scroll2 = oledMarqueeScrollPx(oled_menu_marquee.t, oled_menu_row2_w);
+  const int scroll2 = 0;
 
   const bool staAvailable = cfg.wifi_mode != 1;
   const bool apAvailable = cfg.wifi_mode != 2;
   const bool staConnected = staAvailable && ws_ctrl.sta_connected;
   const bool apActive = apAvailable && ws_ctrl.ap_ip_str[0] &&
       strcmp(ws_ctrl.ap_ip_str, "0.0.0.0") != 0;
-  char hud1[40], hud2[56];
+  char hud1[40], hud2[2];
   if (oled_menu_hud_slide == 0) {
     if (!staAvailable) platformSnprintf(hud1, sizeof(hud1), "STA DISABLED");
     else if (staConnected) platformSnprintf(hud1, sizeof(hud1), "STA READY %s", ws_ctrl.sta_ip_str);
@@ -1776,9 +2014,7 @@ static void renderOledMenuScreen() {
     else if (apActive) platformSnprintf(hud1, sizeof(hud1), "AP READY %s", ws_ctrl.ap_ip_str);
     else platformSnprintf(hud1, sizeof(hud1), "AP AVAILABLE / INACTIVE");
   }
-  platformSnprintf(hud2, sizeof(hud2), "WS:%u FREE:%uK",
-           (unsigned)ws_ctrl.client_count,
-           (unsigned)(ESP.getFreeHeap() / 1024U));
+  hud2[0] = '\0';   // one-line HUD since V63ao
 
   OledMenuItem oledItems[8] = {};
   for (int i = 0; i < count; ++i) {
@@ -1787,7 +2023,7 @@ static void renderOledMenuScreen() {
   }
   renderOledMenu(oled_menu_canvas, title, pageText, oledItems, count,
                  menu_cursor, description1, description2, hud1, hud2,
-                 menu_scroll_direction, !mainMenu, mainMenu,
+                 menu_scroll_direction, true, true,
                  scroll1, scroll2);
 
   oledMenuPresent();
@@ -1836,42 +2072,69 @@ static void renderMenuScreen() {
 #endif
 }
 
+// Navigation driven by the descriptor of the selected row: ENTER_MENU opens its page, BACK returns to its target page and
+// puts the cursor on the row that leads here. Entering a page may run a small hook (Play Game refreshes the saved-world flag).
+static void menuEnterPage(MenuPageId page) {
+  if (page == MENU_PAGE_PLAY_GAME) {
+    refreshSavedWorldFlag();
+    app_state = STATE_MENU_PLAY;
+    menu_cursor = saved_world_exists ? 2 : 3;
+  } else {
+    if (page == MENU_PAGE_WIFI_SETTINGS) wifi_ui_page = 0;
+    if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
+    app_state = menuStateForPage(page);
+    menu_cursor = 0;
+  }
+  menu_dirty = true; menu_sync_req = true;
+}
+static void menuLeavePage(MenuPageId target) {
+  const MenuPageId from = menuPageForState(app_state);
+  app_state = menuStateForPage(target);
+  menu_cursor = 0;
+  const int n = menuItemCountForState();
+  for (int i = 0; i < n; ++i) {
+    MenuDescriptor d = {};
+    if (menuDescriptorForId(menuTftItemIdForIndex(i), d) && d.action == MENU_ACTION_ENTER_MENU && menuParamPage(d.parameter) == from) { menu_cursor = i; break; }
+  }
+  menu_dirty = true; menu_sync_req = true;
+}
+// Returns true when the descriptor action consumed the input.
+static bool menuRunDescriptorAction(bool select_pressed) {
+  if (!select_pressed) return false;
+  MenuDescriptor d = {};
+  if (!menuDescriptorForId(menuTftItemIdForIndex(menu_cursor), d)) return false;
+  if (d.action == MENU_ACTION_ENTER_MENU) { menuEnterPage(menuParamPage(d.parameter)); return true; }
+  if (d.action == MENU_ACTION_BACK) { menuLeavePage(menuParamPage(d.parameter)); return true; }
+  return false;
+}
+
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
     wifiManagerHandleInput(nav_dir, adj_dir, select_pressed);
     return;
   }
-#if MINESPCLONE_SSD1306_MENU && MINESPCLONE_SSD1306_MENU_ONLY
-  // This milestone brings up the OLED menu only. Do not enter gameplay until
-  // the 1-bit gameplay framebuffer backend is implemented and validated.
-  if (select_pressed &&
-      ((app_state == STATE_MENU_PLAY && menu_cursor == 2) ||
-       (app_state == STATE_MENU_NEW_WORLD && menu_cursor == 5))) {
-    platformLog("[OLED] Gameplay framebuffer backend is not implemented yet\n");
-    menu_dirty = true;
-    return;
-  }
-#endif
   const int max_items = menuItemCountForState();
 
   // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
   if (menu_show_log) {
-    const unsigned visibleRows = (unsigned)((SCREEN_H - 16 - 18) / 8);
+    const unsigned visibleRows = menuLogViewRows();
     const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleRows);
+    // Up/Down: 1 line; Left/Right: one page (older/newer). Select leaves.
     if (select_pressed) {
       menu_show_log = false;
       menu_history_scroll = 0;
       menu_dirty = true;
       menu_sync_req = true;
-    } else if (nav_dir < 0 && menu_history_scroll < maxOffset) {
-      ++menu_history_scroll; menu_dirty = true; menu_sync_req = true;
-    } else if (nav_dir > 0 && menu_history_scroll > 0) {
-      --menu_history_scroll; menu_dirty = true; menu_sync_req = true;
+    } else if (nav_dir != 0 || adj_dir != 0) {
+      const unsigned before = menu_history_scroll;
+      const int step = nav_dir != 0 ? -nav_dir : -adj_dir * (int)visibleRows;   // positive = older
+      menu_history_scroll = menuLogScrollClamp(menu_history_scroll, step, maxOffset);
+      if (menu_history_scroll != before) { menu_dirty = true; menu_sync_req = true; }
     }
     return;
   }
   if (menu_show_file_log) {
-    const unsigned visibleRows = (unsigned)((SCREEN_H - 16 - 18) / 8);
+    const unsigned visibleRows = menuLogViewRows();
     const unsigned totalRows = menu_saved_log_total_rows;
     const unsigned maxOffset = totalRows > visibleRows ? totalRows - visibleRows : 0U;
     if (select_pressed) {
@@ -1881,10 +2144,11 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
       menu_saved_log_total_rows = 0;
       menu_dirty = true;
       menu_sync_req = true;
-    } else if (nav_dir < 0 && menu_saved_log_scroll < maxOffset) {
-      ++menu_saved_log_scroll; menu_dirty = true; menu_sync_req = true;
-    } else if (nav_dir > 0 && menu_saved_log_scroll > 0) {
-      --menu_saved_log_scroll; menu_dirty = true; menu_sync_req = true;
+    } else if (nav_dir != 0 || adj_dir != 0) {
+      const unsigned before = menu_saved_log_scroll;
+      const int step = nav_dir != 0 ? -nav_dir : -adj_dir * (int)visibleRows;
+      menu_saved_log_scroll = menuLogScrollClamp(menu_saved_log_scroll, step, maxOffset);
+      if (menu_saved_log_scroll != before) { menu_dirty = true; menu_sync_req = true; }
     }
     return;
   }
@@ -1899,225 +2163,20 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (adj_dir == 0 && !select_pressed) return;
   int delta = (adj_dir != 0) ? adj_dir : 1;
 
-  if (app_state == STATE_MENU_MAIN) {
-    if (!select_pressed) return;
-    if (menu_cursor == 0) {
-      refreshSavedWorldFlag();
-      app_state = STATE_MENU_PLAY;
-      menu_cursor = saved_world_exists ? 2 : 3;
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 1) {
-      app_state = STATE_MENU_ENGINE; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 2) {
-      app_state = STATE_MENU_RENDER; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 3) {
-      wifi_ui_page = 0;
-      app_state = STATE_MENU_WIFI; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 4) {
-      app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    }
-  }
-  else if (app_state == STATE_MENU_LOG_SETTINGS) {
-    if (menu_cursor == 0 && select_pressed) {
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-      platformLog("[LOG] Full-screen viewer requires TFT display\n");
-#else
-      menu_show_log = true;
-      menu_history_scroll = 0;
-      menu_dirty = true; menu_sync_req = true;
-#endif
-    } else if (menu_cursor == 1 && (adj_dir != 0 || select_pressed)) {
-      const bool enabled = !menu_log_record_enabled;
-      if (menuLogSetRecording(enabled))
-        platformLog("[LOG] File recording %s\n", enabled ? "enabled" : "disabled");
-      else
-        platformLog("[LOG] ERROR | Could not %s file recording\n", enabled ? "enable" : "disable");
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 2 && (adj_dir != 0 || select_pressed)) {
-      const bool enabled = !menu_log_ws_enabled;
-      const bool saved = menuLogSetWs(enabled);
-      platformLog("[LOG] WebSocket logging %s%s\n", enabled ? "enabled" : "disabled", saved ? "" : " (not saved)");
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 3 && select_pressed) {
-      menuLogRefreshFiles();
-      app_state = STATE_MENU_LOG_FILES; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 4 && select_pressed) {
-      app_state = STATE_MENU_LOG_WIPE_CONFIRM; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 5 && select_pressed) {
-      app_state = STATE_MENU_MAIN; menu_cursor = 4; menu_dirty = true; menu_sync_req = true;
-    }
-  }
-  else if (app_state == STATE_MENU_LOG_FILES) {
+  if (menuRunDescriptorAction(select_pressed)) return;
+  if (app_state == STATE_MENU_MAIN) return;
+  if (app_state == STATE_MENU_LOG_FILES) {
     const int fileCount = (int)menu_log_file_count;
     if (select_pressed) {
-      if (menu_cursor >= 0 && menu_cursor < fileCount) {
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-        platformLog("[LOG] Saved log viewer requires TFT display\n");
-#else
-        platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "/logs/%s", menu_log_files[(unsigned)menu_cursor]);
-        menu_saved_log_scroll = 0;
-        File selectedLog = LittleFS.open(menu_log_view_path, "r");
-        menu_saved_log_total_rows = selectedLog ? menuLogCountVisualRows(selectedLog) : 0U;
-        if (selectedLog) selectedLog.close();
-        menu_show_file_log = true;
-        menu_dirty = true; menu_sync_req = true;
-#endif
-      } else if (fileCount == 0 && menu_cursor == 0) {
-        // Informational placeholder when no session files exist.
-      } else {
-        app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
-      }
+      if (menu_cursor >= 0 && menu_cursor < fileCount) menuLogOpenSaved((unsigned)menu_cursor);
+   // no files: row 0 is an informational placeholder; the Back row is a BACK descriptor
     }
   }
-  else if (app_state == STATE_MENU_LOG_WIPE_CONFIRM) {
-    if (select_pressed) {
-      if (menu_cursor == 1) {
-        const bool ok = menuLogRemoveSessions();
-        if(ok) platformLog("[LOG] Saved session logs wiped\n"); else platformLog("[LOG] ERROR | Failed to wipe saved logs\n");
-      }
-      app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 4; menu_dirty = true; menu_sync_req = true;
-    }
-  }
-  else if (app_state == STATE_MENU_PLAY) {
-    if (menu_cursor == 0) {
-      cfg.world_slot = (cfg.world_slot + (delta > 0 ? 1 : 2)) % 3;
-      saveConfig(); refreshSavedWorldFlag(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 1) {
-      cfg.play_mode = (cfg.play_mode + (delta > 0 ? 1 : 2)) % 3;
-      saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 2 && select_pressed) {
-      if(!startWorldFromMenu()) {
-        platformLog("Cannot start world\n");
-      }
-    } else if (menu_cursor == 3 && select_pressed) {
-      app_state = STATE_MENU_NEW_WORLD; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 4 && select_pressed) {
-      app_state = STATE_MENU_MAIN; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
-    }
-  }
-  else if (app_state == STATE_MENU_NEW_WORLD) {
-    if (menu_cursor == 0) {
-      applyWorldPreset((cfg.world_preset + (delta > 0 ? 1 : PRESET_COUNT-1)) % PRESET_COUNT);
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 1) {
-      worldSeed+=delta; if(select_pressed)worldSeed=deriveSeed(worldSeed,millis());
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 2) {
-      cfg.cols_xz += delta;
-      if (cfg.cols_xz < 4) cfg.cols_xz = MAX_COLS_XZ;
-      if (cfg.cols_xz > MAX_COLS_XZ) cfg.cols_xz = 4;
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 3) {
-      int max_g = cfg.world_h - 6;
-      int next_g = (int)cfg.base_ground + delta;
-      if (next_g < 3) next_g = max_g;
-      if (next_g > max_g) next_g = 3;
-      cfg.base_ground = (uint8_t)next_g;
-      if (cfg.water_level > cfg.base_ground) cfg.water_level = cfg.base_ground - 1;
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 4) {
-      int max_w = cfg.world_h - 5;
-      int next_w = (int)cfg.water_level + delta;
-      if (next_w < 1) next_w = max_w;
-      if (next_w > max_w) next_w = 1;
-      cfg.water_level = (uint8_t)next_w;
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 5 && select_pressed) {
-      generatorVersion=CURRENT_GENERATOR;
-      if(!initNewWorld()) {
-        platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
-        menu_dirty = true; menu_sync_req = true;
-      } else {
-        saveConfig();
-#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
-        lcd.fillScreen(TFT_BLACK);
-#endif
-        app_state = STATE_PLAYING; menu_sync_req = true;
-      }
-    } else if (menu_cursor == 6 && select_pressed) {
-      app_state = STATE_MENU_PLAY; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
-    }
-  }
-  else if (app_state == STATE_MENU_ENGINE) {
-    if (menu_cursor == 0) {
-      int next_slots = (int)cfg.max_pool_slots + delta * 4;
-      if (!cfg.max_pool_slots) next_slots = delta>0 ? 24 : MAX_MANUAL_POOL;
-      else if (next_slots < 24 || next_slots > MAX_MANUAL_POOL) next_slots = 0;
-      const uint8_t previous_slots = cfg.max_pool_slots;
-      cfg.max_pool_slots = (uint8_t)next_slots;
-      saveConfig();
-      const unsigned slot_bytes = (unsigned)sizeof(SubChunk);
-      const unsigned requested_bytes = cfg.max_pool_slots ? (unsigned)cfg.max_pool_slots * slot_bytes : 0U;
-      if (previous_slots != cfg.max_pool_slots) {
-        if (cfg.max_pool_slots)
-          platformLog("[CONFIG] Slab Pool: %s -> %u slots\n", previous_slots ? "Manual" : "Auto", (unsigned)cfg.max_pool_slots);
-        else
-          platformLog("[CONFIG] Slab Pool: Manual -> Auto\n");
-        if (cfg.max_pool_slots)
-          platformLog("[MEM] Pool cap estimate: %u B (%u KB); applies on next world init\n", requested_bytes, (requested_bytes + 1023U) / 1024U);
-        else
-          platformLog("[MEM] Pool cap: automatic; sized from available heap on next world init\n");
-        platformLog("[MEM] Free heap now: %u B\n", (unsigned)platformFreeHeap());
-      }
-      menu_dirty = true; menu_sync_req = true;
-    } else if(menu_cursor==1){
-      int n=(int)regionstore::configuredCache()+delta;if(n<0)n=16;if(n>16)n=0;
-      if(regionstore::resizeCache(n))saveConfig();menu_dirty=true;menu_sync_req=true;
-    } else if (menu_cursor == 2) {
-      int n = (int)stream_steps_per_tick + delta;
-      if (n < STREAM_STEPS_MIN) n = STREAM_STEPS_MAX; if (n > STREAM_STEPS_MAX) n = STREAM_STEPS_MIN;
-      stream_steps_per_tick = (uint8_t)n; saveConfig();
-      platformLog("[CONFIG] Chunk steps per tick: %u\n", (unsigned)stream_steps_per_tick);
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 3) {
-      int n = (int)stream_retry_per_tick + delta;
-      if (n < STREAM_RETRY_MIN) n = STREAM_RETRY_MAX; if (n > STREAM_RETRY_MAX) n = STREAM_RETRY_MIN;
-      stream_retry_per_tick = (uint8_t)n; saveConfig();
-      platformLog("[CONFIG] Retry steps per tick: %u\n", (unsigned)stream_retry_per_tick);
-      menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 4 && select_pressed) {
-      app_state = STATE_MENU_MAIN; menu_cursor = 1; menu_dirty = true; menu_sync_req = true;
-    }
-  }
-  else if (app_state == STATE_MENU_RENDER) {
-    if (menu_cursor == 0) {
-      int f = (int)cfg.fov_pct + delta * 4;
-      if (f < 56) f = 96; if (f > 96) f = 56;
-      cfg.fov_pct = (uint8_t)f; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 1) {
-      int s = (int)cfg.max_ray_steps + delta * 4;
-      if (s < 24) s = 56; if (s > 56) s = 24;
-      cfg.max_ray_steps = (uint8_t)s; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 2) {
-      cfg.fog_enabled = !cfg.fog_enabled; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 3) {
-      cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 4) {
-      cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 5) {
-      renderer_mode = (renderer_mode + (delta < 0 ? 3U : 1U)) % 4U;
-      vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 6) {
-      const unsigned w = plane_width;
-      plane_width = delta < 0 ? (w == 4 ? 128 : w / 2) : (w == 128 ? 4 : w * 2);
-      saved_plane_width = plane_width;
-      lcd_interlace_phase = 0;
-      saveConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 7 && select_pressed) {
-      app_state = STATE_MENU_MAIN; menu_cursor = 2; menu_dirty = true; menu_sync_req = true;
-    }
-  }
-  else if (app_state == STATE_MENU_WIFI) {
-    if (menu_cursor == 0) {
-      cfg.wifi_mode = (cfg.wifi_mode + (delta > 0 ? 1 : 2)) % 3;
-      saveConfig(); applyWifiConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 1 && select_pressed) {
-      wifiManagerStartScan();
-    } else if (menu_cursor == 2 && select_pressed) {
-      applyWifiConfig(); menu_dirty = true; menu_sync_req = true;
-    } else if (menu_cursor == 3 && select_pressed) {
-      app_state = STATE_MENU_MAIN; menu_cursor = 3; menu_dirty = true; menu_sync_req = true;
-    }
+
+  MenuSetting st;
+  if (menuSettingFor(menuTftItemIdForIndex(menu_cursor), st) && st.act) {
+    const MenuInput in = { delta, adj_dir, select_pressed };
+    st.act(in);
   }
 }
 
@@ -2401,9 +2460,72 @@ static void renderLcdWorld(float fps) {
   }
 }
 
+#if MINESPCLONE_SSD1306_MENU_ONLY
+// OLED-only gameplay: strips are dithered into the 1-bit canvas as they are produced (oledGameplayPixels),
+// rows 0..15 carry the HUD (refreshed at 4 Hz), rows 16..63 the 48-row centre crop of the 128x112 view.
+static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* px) {
+  if (!px) return;
+  const int top = deviceOledScreens::gameCropTop(VIEW_H);
+  for (int yy = 0; yy < h; ++yy) {
+    const int sy = y + yy - top;
+    if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
+    const int dy = deviceOledScreens::BODY_Y + sy;
+    if (oled_dither == DITHER_FS && w == OLED_MENU_W && x == 0) {
+      if (!fs_err) fs_err = (int16_t*)calloc(260, sizeof(int16_t));
+      if (fs_err) {
+        deviceOledScreens::fsDiffuseRow(oled_menu_canvas, px + yy * w, dy, &fs_last_y, fs_err, oled_brightness, oled_invert);
+        continue;
+      }
+    }
+    for (int xx = 0; xx < w; ++xx)
+      oled_menu_canvas.setPixel(x + xx, dy, deviceOledScreens::ditherPixelMode(px[yy * w + xx], x + xx, dy, oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD : oled_dither, oled_brightness, oled_invert));
+  }
+}
+
+static void renderOledWorld(float fps) {
+  if (!ensureOledMenuCanvas()) return;
+  if (oled_game_clear_pending) { oled_menu_canvas.clear(); oled_game_clear_pending = false; }
+  if (cfg.play_mode == 1) {
+    oled_menu_canvas.clear();
+    deviceOledScreens::titleBand(oled_menu_canvas, "SRV MODE", nullptr, 10);
+    char t[28];
+    platformSnprintf(t, sizeof(t), "%.1f fps  %u clients", fps, (unsigned)ws_ctrl.client_count);
+    oled_menu_canvas.drawTextClippedSmall(2, 19, t, true, 124);
+    platformSnprintf(t, sizeof(t), "AP %s", ws_ctrl.ap_ip_str);
+    oled_menu_canvas.drawTextClippedSmall(2, 30, t, true, 124);
+    platformSnprintf(t, sizeof(t), "STA %s", ws_ctrl.sta_ip_str);
+    oled_menu_canvas.drawTextClippedSmall(2, 41, t, true, 124);
+    platformSnprintf(t, sizeof(t), "heap %uK", (unsigned)(ESP.getFreeHeap() / 1024));
+    oled_menu_canvas.drawTextClippedSmall(2, 52, t, true, 124);
+  } else {
+    engineRenderViewport();
+    static uint32_t hud_ms = 0;
+    const uint32_t now = millis();
+    if (now - hud_ms >= 250U) {
+      hud_ms = now;
+      char net[28];
+      if ((now / 4000U) & 1U) platformSnprintf(net, sizeof(net), "AP %s", ws_ctrl.ap_ip_str);
+      else {
+        const bool sta_up = ws_ctrl.sta_ip_str[0] && strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
+        platformSnprintf(net, sizeof(net), "STA %s", sta_up ? ws_ctrl.sta_ip_str : "OFFLINE");
+      }
+      deviceOledScreens::HudView hv{(int)(fps + 0.5f), net, active_pool_slots - poolFreeCount(), active_pool_slots,
+                                    (int)player.selected_block, getBlockName(player.selected_block), (int)(ESP.getFreeHeap() / 1024U), ESP.getFreeHeap() < EMERGENCY_FREE_HEAP_BYTES + 2048U};
+      deviceOledScreens::gameHud(oled_menu_canvas, hv);
+    }
+    if (cfg.show_crosshair) deviceOledScreens::gameCrosshair(oled_menu_canvas);
+  }
+  oledMenuPresent();
+}
+#endif
+
 static void renderFrame(float fps) {
   sweep_stats = {};
+#if MINESPCLONE_SSD1306_MENU_ONLY
+  renderOledWorld(fps);
+#else
   if (cfg.play_mode == 1) renderServerStatsDisplay(fps);
   else renderLcdWorld(fps);
+#endif
 }
 

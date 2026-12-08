@@ -25,6 +25,7 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_NEW_WORLD,
   MENU_PAGE_ENGINE_SETTINGS,
   MENU_PAGE_RENDER_SETTINGS,
+  MENU_PAGE_DISPLAY_SETTINGS,
   MENU_PAGE_WIFI_SETTINGS,
   MENU_PAGE_LOG_SETTINGS,
   MENU_PAGE_LOG_FILES,
@@ -38,6 +39,7 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_MAIN_PLAY_GAME,
   MENU_ITEM_MAIN_ENGINE_SETTINGS,
   MENU_ITEM_MAIN_RENDER_SETTINGS,
+  MENU_ITEM_MAIN_DISPLAY_SETTINGS,
   MENU_ITEM_MAIN_WIFI_SETTINGS,
   MENU_ITEM_MAIN_LOG_SETTINGS,
 
@@ -65,10 +67,15 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_RENDER_RAY_STEPS,
   MENU_ITEM_RENDER_FOG,
   MENU_ITEM_RENDER_CROSSHAIR,
-  MENU_ITEM_RENDER_INTERLACE,
   MENU_ITEM_RENDER_RENDERER,
   MENU_ITEM_RENDER_PACKET_RAYS,
   MENU_ITEM_RENDER_BACK,
+
+  MENU_ITEM_DISPLAY_OUTPUT_MODE,
+  MENU_ITEM_DISPLAY_INTERLACE,
+  MENU_ITEM_DISPLAY_BRIGHTNESS,
+  MENU_ITEM_DISPLAY_INVERT,
+  MENU_ITEM_DISPLAY_BACK,
 
   MENU_ITEM_WIFI_MODE,
   MENU_ITEM_WIFI_SCAN,
@@ -145,6 +152,18 @@ static inline char menuDatabaseReadChar(const char* source, size_t offset) {
   return source[offset];
 #endif
 }
+
+static inline uint16_t menuDatabaseReadU16(const void* source) {
+#if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32) || defined(__AVR__)
+  return (uint16_t)pgm_read_word(source);
+#else
+  return *(const uint16_t*)source;
+#endif
+}
+
+// A page parameter is stored in MenuActionValue::number (the first union member) and read back from there.
+#define MENU_PAGE_PARAM(p) { MENU_PARAM_MENU_PAGE, { (uint16_t)(p) } }
+static inline MenuPageId menuParamPage(const MenuActionParam& p) { return (MenuPageId)p.value.number; }
 
 static inline bool menuDatabaseIdValid(MenuItemId id) {
   return id > MENU_ITEM_NONE && id <= MENU_ITEM_LOG_WIPE_CONFIRM;

@@ -1,7 +1,7 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-08 04:24 WITA (UTC+08:00)
-- **Baseline:** V63n tree with V63o, V63p and V63q merged (archive `Minespclone-v63q.zip`). Merged files verified identical to the patch bundles.
+- **Last updated:** 2026-12-08 14:38 WITA (UTC+08:00)
+- **Baseline:** V63n tree with V63o–V63ao merged in the owner's working copy; this archive is `Minespclone-V63ao-full.zip` (V63ae–V63ao are host-validated only: the owner has not yet flashed them).
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -25,6 +25,15 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | 🟡 V63w: OLED menu reads the shared description table and scrolls it as a 2-row marquee; legacy OLED text removed | firmware | host-compiled and host-run (OLED preview); real SSD1306 build and hardware pending |
 | 🟡 V63x: console history uses one byte per cell (bit 7 = red); 768 B less heap at first log | firmware | host tests pass (`menu_console_test` fixed); ESP8266 compile and run pending |
 | 🟡 V63y: one web handler and a 12-slot route table; expect about 1.3 KB more heap at boot | firmware | host-tested; ESP8266 compile and boot log pending |
+| 🟡 V63ae–V63ag: one stack buffer for logging, deferred save read-back, Engine Settings Chunk/Retry Steps | firmware | host-tested; ESP8266 compile and run pending (stack probes, `[STALL]`/`[FPS]` numbers wanted) |
+| 🟡 V63ah: OLED 128x64 screens (Wi-Fi scan, connect, password keyboard, live log, gameplay HUD) and OLED-only gameplay (`MINESPCLONE_SSD1306_MENU_ONLY=1`) | firmware | host-rendered through the real engine; SSD1306 compile and hardware pending; saved-file log viewer still not on OLED |
+| 🟡 V63ai: Display Settings menu, 9 TFT / 13 OLED output modes (Bayer, Blue Noise, FS Dither, Distance, Vox Bounds/Edges...), OLED brightness/invert, interlace forced off on OLED | firmware | host tests and UI goldens pass; compile and hardware pending; edge modes and Raysteps only complete in the HDDA renderer; fps per mode unmeasured |
+| 📝 V63aj: experimental 2-bit OLED (`examples/oled_2bit_test/`): I2C from an SPI dual-line FIFO (MOSI=SDA, MISO=SCL), two planes at full/half contrast, async Timer1 refill | example | encoder, hex parser and async stream host-tested with an independent I2C slave model; sketch only syntax-checked against mocks |
+| 🟡 V63ao: OLED menu one-line description (marquee) + one-line STA/AP HUD on all pages; log viewer Up/Down = 1 line, Left/Right = page, no highlight | firmware | OLED golden updated; `oled_menu_test` (pre-existing failure) still expects the old layout |
+| 🟡 V63an: live and saved log viewers on the OLED (5 rows x 24 columns, scroll, alert rows) | firmware | OLED golden gains a section; large-log read speed and look unverified |
+| 🟡 V63am: table-driven menu step 3: `menu_settings[]` (value + adjust/execute per item id) replaces index-based code | firmware | goldens unchanged and they drive every row's select/adjust (mutation-checked); compile and hardware pending |
+| 🟡 V63al: table-driven menu step 2: all static pages take labels from descriptors and run enter/back from them; adjust/execute code still switches on row index | firmware | one golden changed by two `id=` fields (empty log list Back row); compile and hardware pending |
+| 🟡 V63ak: table-driven menu step 1: page item lists in flash (`menu_pages.h`), names/actions/params for Main and Display rows in the descriptor table, ENTER_MENU/BACK run from descriptors | firmware | goldens unchanged, `menu_pages_test` passes; compile and hardware pending; other pages still legacy |
 | ✅ Host UI harness `tests/ui/` (`sh tests/ui/run.sh`): real firmware headers against mocks; golden snapshot of every menu page and action | tests | passes; both mutation checks fail as expected |
 | ✅ V63t: legacy OLED menu text no longer compiled into TFT builds (about 2776 B of RAM) | V | preprocessor check of 46 call sites, and `device_ui.h` now compiles in the host harness; ESP8266 compile pending |
 | ✅ V63s: log format strings moved to flash on ESP8266 (about 8158 B of RAM) | V | host tests pass; ESP8266 compile and the real saving pending |
@@ -50,12 +59,16 @@ Levels: source written → host tests → native/WASM build → firmware compile
 | D3 desktop runtime | 🟡 | ❔ | 🟡 | n/a | n/a | ⬜ |
 | W0 build recovery | ✅ | ✅ | ✅ | n/a | n/a | ✅ |
 | W1 gameplay controls | ✅ | ✅ (JS) | ✅ | n/a | n/a | ⬜ manual browser check pending |
+| V63ah OLED screens + OLED-only gameplay | ✅ | ✅ (preview tools, real engine, `tests/ui`) | n/a | ⬜ | ⬜ | ⬜ |
+| V63ai output modes + Display Settings | ✅ | ✅ (13 OLED + 9 TFT modes rendered, UI goldens) | n/a (no native flag yet) | ⬜ | ⬜ | ⬜ |
+| V63aj 2-bit OLED example | ✅ | ✅ (phase encoder, hex parser, async stream) | n/a | ⬜ (mock syntax check only) | ⬜ | ⬜ |
 
 ## 3. Blocked or waiting
 
 - ⛔ V63p and V63q wait on an ESP8266 compile and serial logs.
 - ⛔ V63q hardware tests wait on the ESP build.
 - ⛔ Container side: no PlatformIO or ESP toolchain, so firmware compiles can only be checked on my machine.
+- ⛔ V63ae–V63aj wait on a flash: wanted are stack probes, `[STALL]`/`[FPS]` numbers, deferred saves, Engine and Display settings persistence (EEPROM +11..+14), and fps per output mode (including one edge mode and one OLED dither mode).
 
 ## 4. Open issues
 
@@ -67,9 +80,13 @@ Firmware / streaming
 - ⬜ Real LittleFS heap and stack behavior under load: unmeasured
 - ⬜ Y ≥ 2047 fixed-point overflow
 - ⬜ Renderer audit: not started
-- ⬜ The menu is only partly database-driven: `menu_tft_descriptions.h` holds descriptions in flash, but labels, values, item order and input handling are still hard-coded in `menuBuildItems`, `menuTftItemIdForIndex` and `menuItemCountForState`.  `tests/ui/` now pins current behaviour with a golden snapshot, so the refactor can be checked on the host.
+- 🟡 The menu is now table-driven for structure (V63ak, V63al): item lists in `menu_pages.h`, name/description/action/parameter per item in `menu_tft_descriptions.h`; enter and back rows run from descriptors. Since V63am values and adjust/execute handlers live in `menu_settings[]` keyed by item id. Still special-cased: the dynamic saved-log list and its open-file branch. Next: move the setting table into its own header, optional flash-stored value ranges. `tests/ui/` goldens guard each step.
 - ⬜ Three older host tests fail on the tree from before V63s too (found 2026-12-08): `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `menu_console_test` (fixed in V63x), `oled_menu_test` (`canvas.pixel(x,39)` assertion)
 - ⬜ `tests/cpp/native_test.cpp` does not compile: `MinespcloneDiag` is not declared at `renderer.h:1595`. Same error on the V63n baseline, so it predates the merge; found 2026-12-08. The desktop smoke test and the streaming test build fine.
+- ⬜ Output modes: Raysteps and the edge modes (Voxel Bounds/Edges) only work in the HDDA renderer; sweep and plane renderers show flat shaded blocks or steps=0. FS Dither needs whole-row strips (falls back to Threshold for column sweeps) and 520 B of transient heap. Edge modes use 768 B transient heap and look best without interlace (TFT).
+- ⬜ OLED-only gameplay: I2C flush of about 1 KB per frame is about 25 ms at 400 kHz; dither and branch costs on a real ESP8266 are unmeasured.
+- ⬜ Pre-existing and unchanged: `font_adapter_test` build, `oled_menu_test` assertion and `tests/cpp/native_test.cpp` still fail (see above).
+- ⬜ 2-bit OLED experiment (V63aj): SPI dual-mode bit count and MOSI/MISO order, whether the lines hold between FIFO chunks, 3 MHz I2C tolerance, contrast-switch banding, whether re-sending `0xA8,0x3F` restarts the scan (VSYNC trick).
 - ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network
 
 /files (V63q)
@@ -88,6 +105,8 @@ Docs
 
 ## 5. Next up
 
+0. ⬜ Flash V63ai (includes V63ae–V63ah) and send a serial capture; try `MINESPCLONE_SSD1306_MENU_ONLY=1` on an SSD1306 and report fps per output mode.
+0. ⬜ `examples/oled_2bit_test`: run `PLAYER 0` first, then `PLAYER 1`, then `PLAYER 2` (README there lists the order and what to measure).
 1. ⬜ Compile V63t (includes V63s) for ESP8266, flash, send the new `.elf` and `.map` to measure the real `.rodata` saving.
 2. ⬜ Create a world (needs 15416 B free at creation), then read `[FPS]`/`[POOL]`/`[STREAM]` lines. If still short: move menu text and replies to flash.
 3. ⬜ Compile with `MINESPCLONE_STREAM_STATS` on ESP8266, then ESP32.
@@ -104,6 +123,11 @@ Docs
 - ✅ V63p and V63q were built as independent patch bundles and merged by the owner.
 - ✅ Changelog entries carry a WITA time; unknown times are written as "unknown".
 - ✅ Heap-low eviction is not used to recover memory from a fixed-size pool (V63o).
+- ✅ Output mode = `render_style` (colour of a hit or sky pixel) + `oled_dither` (RGB565 to 1 bit); one compare per hit/sky pixel in the hot path (V63ai).
+- ✅ New output modes are appended to the per-build list, so saved indices keep their meaning.
+- ✅ OLED rows 0-15 (yellow) are for title or HUD, rows 16-63 for the body; OLED gameplay is never interlaced (V63ai).
+- ✅ Menu structure is data (V63ak): page lists in `menu_pages.h`, name/description/action/parameter per item id in `menu_tft_descriptions.h`; a BACK row returns the cursor to the row that opened the page.
+- ✅ 2-bit OLED is an example, not firmware, until it is validated on hardware (V63aj).
 
 ---
 
@@ -123,6 +147,15 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63o | Streaming failure handling | ✅ merged, hardware pending |
 | V63p | Streaming scale and diagnostics | ✅ merged, hardware pending |
 | V63q | /files Stage 1 | ✅ merged, hardware pending |
+| V63ae–ag | Logging stack, deferred saves, Engine Settings | 🟡 host-tested, flash pending |
+| V63ah | OLED screens and OLED-only gameplay | 🟡 host-validated |
+| V63ai | Display Settings and output modes | 🟡 host-validated |
+| V63aj | 2-bit OLED example (SPI dual-line I2C) | 📝 example, host-tested pieces only |
+| V63ak | Table-driven menu, step 1 | 🟡 host-validated |
+| V63al | Table-driven menu, step 2 (all pages) | 🟡 host-validated |
+| V63am | Table-driven menu, step 3 (setting table) | 🟡 host-validated |
+| V63an | OLED log viewers (live + saved) | 🟡 host-validated |
+| V63ao | OLED one-line description + HUD, log paging | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
 | V65 | Performance lab and world editor | 📝 proposed |
 | V66 | Authoritative ESP world server | 📝 proposed |
@@ -164,5 +197,6 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 ### Cross-cutting
 
 - ✅ SSD1306 128×64 layout and defaults preserved (CS GPIO 4, DC GPIO 5, menu/preview flags 0).
+- 🟡 OLED gameplay output exists behind `MINESPCLONE_SSD1306_MENU_ONLY=1` (V63ah); not run on a real SSD1306 yet.
 - ✅ TFT word wrapping, OLED marquee (V63n).
 - 📝 Target-specific display work continues as needed.
