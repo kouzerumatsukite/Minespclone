@@ -95,6 +95,7 @@ struct KeyboardView {
   uint8_t row, col;
   const char* ssid;
   const char* password;
+  bool lock = false;   // caps lock (ABC) or symbol-layer lock (SYM)
 };
 
 static inline void keyCell(OledMenuCanvas& c, int x, int y, int w, const char* label, bool sel) {
@@ -104,7 +105,7 @@ static inline void keyCell(OledMenuCanvas& c, int x, int y, int w, const char* l
 }
 
 // Shift icon: hollow up-arrow, filled when shift is active (centred in a w x 9 cell).
-static inline void shiftIcon(OledMenuCanvas& c, int x, int y, int w, bool active, bool sel) {
+static inline void shiftIcon(OledMenuCanvas& c, int x, int y, int w, bool active, bool sel, bool lock = false) {
   if (sel) c.fillRect(x, y, w, 9, true);
   const bool on = !sel;
   const int cx = x + w / 2, top = y + 1;
@@ -113,8 +114,10 @@ static inline void shiftIcon(OledMenuCanvas& c, int x, int y, int w, bool active
     else { c.setPixel(cx - i, top + i, on); c.setPixel(cx + i, top + i, on); }
   }
   if (!active) c.hline(cx - 3, top + 3, 7, on);
-  c.fillRect(cx - 1, top + 4, 3, 3, on);       // stem
-  if (!active) c.fillRect(cx, top + 4, 1, 3, !on);
+  const int stemH = lock ? 2 : 3;                // locked: a shorter stem leaves a gap above the lock bar
+  c.fillRect(cx - 1, top + 4, 3, stemH, on);   // stem
+  if (!active) c.fillRect(cx, top + 4, 1, stemH, !on);
+  if (lock) c.hline(cx - 3, y + 8, 7, on);     // lock bar under the arrow
 }
 
 static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
@@ -122,7 +125,7 @@ static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
   static const char* nums[3] = {"1234567890", "@#$%&-+()", "_!?.,;="};
   static const char* syms[3] = {"\"'*/:<>", "[\\]^`{|}~", ""};
   c.clear();
-  titleBand(c, k.ssid, k.symbols ? "SYM" : k.numbers ? "123" : k.upper ? "ABC" : "abc", 11);
+  titleBand(c, k.ssid, k.symbols ? "SYM" : k.numbers ? "123" : (k.upper && k.lock) ? "CAPS" : k.upper ? "ABC" : "abc", 11);
   // Password text: no box. Keeps the tail so the end being typed stays visible; SHOW/HIDE sits at the right end.
   char shown[40]; const size_t n = strlen(k.password);
   if (k.visible) snprintf(shown, sizeof(shown), "%s", k.password);
@@ -146,8 +149,9 @@ static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
       keyCell(c, x0 + i * 11, y0 + r * 9, 10, ch, k.row == r && k.col == i);
     }
   }
-  if (!k.numbers && !k.symbols) shiftIcon(c, 3, y0 + 18, 16, k.upper, k.row == 2 && k.col == 0);
-  else keyCell(c, 1, y0 + 18, 19, k.numbers ? "sym" : "123", k.row == 2 && k.col == 0);
+  // The left key is a shift icon on every page: ABC = capitals, 123 = symbol layer (filled on SYM); bar = locked.
+  if (!k.numbers && !k.symbols) shiftIcon(c, 3, y0 + 18, 16, k.upper, k.row == 2 && k.col == 0, k.upper && k.lock);
+  else shiftIcon(c, 3, y0 + 18, 16, k.symbols, k.row == 2 && k.col == 0, k.symbols && k.lock);
   const int len2 = (int)strlen(rows[2]);
   for (int i = 0; i < len2; ++i) {
     char ch[2] = {rows[2][i], 0};

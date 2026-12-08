@@ -36,3 +36,7 @@ After changing `device_oled_screens.h`, `render_output.h` or the OLED paths in `
 
 ## Table-driven menu
 Page item lists are in `menu_pages.h`; names, descriptions, actions and parameters are in `menu_tft_descriptions.h` (one `MenuDescriptor` per item id). Migrate pages one at a time (see `docs/version_history/V63ak_Table_Driven_Menu_Step1.md`) and keep `tests/ui` goldens unchanged.
+
+
+## Flash tables on ESP8266 (V63aq)
+Read PROGMEM tables only with `memcpy_P` or `pgm_read_byte` (16-bit values as two byte reads, as in `fonts.h` and `menuDatabaseReadU16`). `pgm_read_word` on a menu table raised Exception 3 on hardware (V63ak..V63ap) while every host test passed, because the host build defines `PROGMEM` as nothing. Any new flash table needs a hardware boot test before it is called working.

@@ -24,6 +24,7 @@ struct State {
   uint8_t selectedCol;
   const char* networkName;
   const char* password;
+  bool lock = false;   // caps lock
 };
 
 static constexpr uint16_t color(uint8_t r, uint8_t g, uint8_t b) {
@@ -86,7 +87,7 @@ static inline void render(const Backend& b, const State& st) {
     for(unsigned col=0;col<strlen(rows[row]);++col)
       key(b,rows[row][col],sx+(int)col*12,48+(int)row*16,st.selectedRow==row&&st.selectedCol==col);
   }
-  button(b,"SFT",2,80,19,st.selectedRow==2&&st.selectedCol==0);
+  button(b,(st.upper&&st.lock)?"CAP":"SFT",2,80,19,st.selectedRow==2&&st.selectedCol==0);
   for(unsigned i=0;i<strlen(rows[2])&&i<7;++i)
     key(b,rows[2][i],22+(int)i*12,80,st.selectedRow==2&&st.selectedCol==i+1);
   button(b,"DEL",106,80,19,st.selectedRow==1&&st.selectedCol==9);

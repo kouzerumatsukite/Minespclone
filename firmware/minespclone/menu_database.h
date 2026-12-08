@@ -155,7 +155,10 @@ static inline char menuDatabaseReadChar(const char* source, size_t offset) {
 
 static inline uint16_t menuDatabaseReadU16(const void* source) {
 #if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32) || defined(__AVR__)
-  return (uint16_t)pgm_read_word(source);
+  // Two byte reads, as fonts.h does: pgm_read_word on the first menu table read raised Exception 3
+  // (LoadStoreError) at the table address on the ESP8266 (V63ak..V63ap hardware capture).
+  const uint8_t* p = (const uint8_t*)source;
+  return (uint16_t)((uint16_t)pgm_read_byte(p) | ((uint16_t)pgm_read_byte(p + 1) << 8));
 #else
   return *(const uint16_t*)source;
 #endif

@@ -1,7 +1,7 @@
 # DEVELOPMENT: current status and roadmap
 
 - **Last updated:** 2026-12-08 14:38 WITA (UTC+08:00)
-- **Baseline:** V63n tree with V63o–V63ao merged in the owner's working copy; this archive is `Minespclone-V63ao-full.zip` (V63ae–V63ao are host-validated only: the owner has not yet flashed them).
+- **Baseline:** V63n tree with V63o–V63au merged in the owner's working copy; this archive is `Minespclone-V63au-full.zip` (V63ae–V63au are host-validated only: the owner has not yet flashed them).
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -29,6 +29,12 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | 🟡 V63ah: OLED 128x64 screens (Wi-Fi scan, connect, password keyboard, live log, gameplay HUD) and OLED-only gameplay (`MINESPCLONE_SSD1306_MENU_ONLY=1`) | firmware | host-rendered through the real engine; SSD1306 compile and hardware pending; saved-file log viewer still not on OLED |
 | 🟡 V63ai: Display Settings menu, 9 TFT / 13 OLED output modes (Bayer, Blue Noise, FS Dither, Distance, Vox Bounds/Edges...), OLED brightness/invert, interlace forced off on OLED | firmware | host tests and UI goldens pass; compile and hardware pending; edge modes and Raysteps only complete in the HDDA renderer; fps per mode unmeasured |
 | 📝 V63aj: experimental 2-bit OLED (`examples/oled_2bit_test/`): I2C from an SPI dual-line FIFO (MOSI=SDA, MISO=SCL), two planes at full/half contrast, async Timer1 refill | example | encoder, hex parser and async stream host-tested with an independent I2C slave model; sketch only syntax-checked against mocks |
+| 🟡 V63au: serial `[OLED-TIME]` render/hud/flush ms per second | firmware | compile and hardware pending |
+| 🟡 V63at: OLED gameplay traces only the 48 visible rows (2.3x fewer rays; host-identical output; hardware fps pending) | firmware | compile and hardware pending; measure fps in 4x4 Bayer and Vox Bounds vs V63ar (1.8 / 1.2 fps) |
+| 🟡 V63as: keyboard shift fix (rows 1-2 typed lowercase), caps lock, shift icon + lock on 123/SYM | firmware | host action test added; confirm on hardware |
+| 🟡 V63ar: OLED special screens (Wi-Fi scan/keyboard/connect, log viewers) no longer replaced by the plain page when no dirty flag is pending | firmware | new host check through `renderMenuScreen()`; confirm on hardware |
+| 🟡 V63aq: boot-loop fix: 16-bit flash table read via two `pgm_read_byte` (V63ak..V63ap crashed in the first menu render, Exception 3) | firmware | cause inferred from stack dump; confirm on hardware |
+| 🟡 V63ap: serial `[UI]` trace (menu build, pages, log viewers, settings, actions, gameplay start/stop and screen) | firmware | OLED golden gains a trace section; look for `[UI]` lines in the hardware capture |
 | 🟡 V63ao: OLED menu one-line description (marquee) + one-line STA/AP HUD on all pages; log viewer Up/Down = 1 line, Left/Right = page, no highlight | firmware | OLED golden updated; `oled_menu_test` (pre-existing failure) still expects the old layout |
 | 🟡 V63an: live and saved log viewers on the OLED (5 rows x 24 columns, scroll, alert rows) | firmware | OLED golden gains a section; large-log read speed and look unverified |
 | 🟡 V63am: table-driven menu step 3: `menu_settings[]` (value + adjust/execute per item id) replaces index-based code | firmware | goldens unchanged and they drive every row's select/adjust (mutation-checked); compile and hardware pending |
@@ -156,6 +162,12 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63am | Table-driven menu, step 3 (setting table) | 🟡 host-validated |
 | V63an | OLED log viewers (live + saved) | 🟡 host-validated |
 | V63ao | OLED one-line description + HUD, log paging | 🟡 host-validated |
+| V63ap | Serial `[UI]` trace | 🟡 host-validated |
+| V63aq | Fix: menu table flash read (boot loop V63ak..ap) | 🟡 host-validated |
+| V63ar | Fix: OLED Wi-Fi scan / log screens vs plain menu page | 🟡 host-validated |
+| V63au | `[OLED-TIME]` render vs flush log | 🟡 host-validated |
+| V63at | OLED gameplay row window (fps) | 🟡 host-validated |
+| V63as | Keyboard shift fix, caps lock, shift icon | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
 | V65 | Performance lab and world editor | 📝 proposed |
 | V66 | Authoritative ESP world server | 📝 proposed |

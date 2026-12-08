@@ -39,5 +39,28 @@ int main(int argc, char** argv) {
     }
     fclose(fp);
   }
-  return bad ? 2 : 0;
+  // Row window: tracing only the 48 visible rows must give the same canvas as tracing all 112 and cropping.
+  static uint8_t ref[64 * 128];
+  int windowBad = 0;
+  for (int rm : {0, 2, 3}) {
+    renderer_mode = rm; vertical_sweep = false; plane_width = 32;
+    for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
+      output_mode = (uint8_t)m; applyOutputMode(); cfg.interlaced_lcd = false;
+      auto draw = [&](bool windowed) {
+        oled_menu_canvas.clear(); fs_last_y = 1000; g_mock_millis = 9000;
+        if (renderer_mode >= 2) preparePlaneLanes(plane_width);
+        if (windowed) { render_row_lo = deviceOledScreens::gameCropTop(VIEW_H); render_row_hi = render_row_lo + deviceOledScreens::GAME_ROWS; }
+        engineRenderViewport();
+        render_row_lo = 0; render_row_hi = VIEW_H;
+      };
+      draw(false);
+      for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) ref[y * 128 + x] = oled_menu_canvas.pixel(x, y);
+      draw(true);
+      int diff = 0;
+      for (int y = 16; y < 64; ++y) for (int x = 0; x < 128; ++x) diff += ref[y * 128 + x] != oled_menu_canvas.pixel(x, y);
+      if (diff) { fprintf(stderr, "[GAME] window MISMATCH renderer %d mode %d: %d px\n", rm, m, diff); ++windowBad; }
+    }
+  }
+  fprintf(stderr, "[GAME] row window equivalence: %s\n", windowBad ? "FAILED" : "ok (renderers 0,2,3 x all output modes)");
+  return (bad || windowBad) ? 2 : 0;
 }

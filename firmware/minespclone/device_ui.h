@@ -204,6 +204,7 @@ static uint8_t wifi_keyboard_col = 0;
 static bool wifi_keyboard_upper = false;
 static bool wifi_keyboard_numbers = false;
 static bool wifi_keyboard_symbols = false;
+static bool wifi_keyboard_lock = false;   // caps lock on ABC, symbol-layer lock on SYM (shift pressed twice)
 static bool wifi_password_visible = false;
 
 // Keep network state out of the rolling log. Only mark the menu dirty when a
@@ -760,6 +761,13 @@ static void wifiManagerStartScan();
 static void applyWifiConfig();
 static void menuLeavePage(MenuPageId target);
 static inline void menuRedraw() { menu_dirty = true; menu_sync_req = true; }
+
+#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
+#define UI_MENU_KIND "OLED"
+#else
+#define UI_MENU_KIND "TFT"
+#endif
+#define UI_GAME_SCREEN (OUTPUT_ON_OLED ? "OLED" : "TFT")
 
 struct MenuInput { int delta; int adj_dir; bool select; };   // delta = adj_dir, or +1 when only select was pressed
 struct MenuSetting {
@@ -1346,6 +1354,7 @@ static void wifiManagerBeginPassword(unsigned index) {
   wifi_keyboard_upper = false;
   wifi_keyboard_numbers = false;
   wifi_keyboard_symbols = false;
+  wifi_keyboard_lock = false;
   wifi_password_visible = false;
   wifi_manager_connect_state = 0;
   wifi_ui_page = 2;
@@ -1398,6 +1407,7 @@ static void wifiManagerKeyboardAction() {
     if (n) wifi_password_input[n - 1] = '\0';
   } else if (WIFI_KB_OLED && wifi_keyboard_row == 3 && wifi_keyboard_col == 0) {
     // ?123 key: abc -> 123, and 123/SYM -> abc.
+    wifi_keyboard_lock = false;
     if (wifi_keyboard_numbers || wifi_keyboard_symbols) { wifi_keyboard_numbers = false; wifi_keyboard_symbols = false; }
     else { wifi_keyboard_numbers = true; wifi_keyboard_symbols = false; }
   } else if (WIFI_KB_OLED && wifi_keyboard_row == 3 && wifi_keyboard_col == 2) {
@@ -1421,18 +1431,26 @@ static void wifiManagerKeyboardAction() {
     }
   } else if (wifi_keyboard_row == 2) {
     if (wifi_keyboard_col == 0) {
-      // The left key is SHIFT on ABC, SYM on 123, and 123 on SYM.
-      if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) {
-        wifi_keyboard_upper = !wifi_keyboard_upper;
-      } else if (wifi_keyboard_numbers) {
+      // The left key is a shift key on every page. Press once: one-shot (ABC: next letter uppercase; 123: SYM layer for
+      // one symbol). Press again while it is on: locked. Press once more: off.
+      if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) {         // ABC
+        if (!wifi_keyboard_upper) { wifi_keyboard_upper = true; wifi_keyboard_lock = false; }
+        else if (!wifi_keyboard_lock) wifi_keyboard_lock = true;
+        else { wifi_keyboard_upper = false; wifi_keyboard_lock = false; }
+      } else if (wifi_keyboard_numbers) {                             // 123 -> SYM (one symbol)
         wifi_keyboard_numbers = false;
         wifi_keyboard_symbols = true;
-      } else {
+        wifi_keyboard_lock = false;
+      } else if (!wifi_keyboard_lock) {                               // SYM one-shot -> locked
+        wifi_keyboard_lock = true;
+      } else {                                                        // SYM locked -> 123
         wifi_keyboard_symbols = false;
         wifi_keyboard_numbers = true;
+        wifi_keyboard_lock = false;
       }
     } else if (wifi_keyboard_col == 8) {
       // The right key returns directly to ABC from either symbol page.
+      wifi_keyboard_lock = false;
       if (wifi_keyboard_numbers || wifi_keyboard_symbols) {
         wifi_keyboard_numbers = false;
         wifi_keyboard_symbols = false;
@@ -1449,7 +1467,7 @@ static void wifiManagerKeyboardAction() {
         const size_t n = strlen(wifi_password_input);
         wifi_password_input[n] = ch;
         wifi_password_input[n + 1] = '\0';
-        wifi_keyboard_upper = false;
+        if (!wifi_keyboard_lock) wifi_keyboard_upper = false;
       }
     } else if (wifi_keyboard_col >= 1 && wifi_keyboard_col <= 7 &&
                (wifi_keyboard_numbers || wifi_keyboard_symbols)) {
@@ -1459,6 +1477,7 @@ static void wifiManagerKeyboardAction() {
         const size_t n = strlen(wifi_password_input);
         wifi_password_input[n] = rowText[index];
         wifi_password_input[n + 1] = '\0';
+        if (wifi_keyboard_symbols && !wifi_keyboard_lock) { wifi_keyboard_symbols = false; wifi_keyboard_numbers = true; }
       }
     }
   } else if (!WIFI_KB_OLED && wifi_keyboard_row == 1 && wifi_keyboard_col == 9) {
@@ -1469,11 +1488,14 @@ static void wifiManagerKeyboardAction() {
                           wifi_keyboard_numbers ? numberRows[wifi_keyboard_row] : alphaRows[wifi_keyboard_row];
     const unsigned rowLength = (unsigned)strlen(rowText);
     if (wifi_keyboard_col < rowLength && strlen(wifi_password_input) < sizeof(wifi_password_input) - 1) {
-      const char ch = rowText[wifi_keyboard_col];
+      char ch = rowText[wifi_keyboard_col];
+      const bool alphaPage = !wifi_keyboard_numbers && !wifi_keyboard_symbols;
+      if (alphaPage && wifi_keyboard_upper && ch >= 'a' && ch <= 'z') ch = (char)(ch - 'a' + 'A');   // V63as: rows 1-2 ignored shift
       const size_t n = strlen(wifi_password_input);
       wifi_password_input[n] = ch;
       wifi_password_input[n + 1] = '\0';
-      if (!wifi_keyboard_numbers && !wifi_keyboard_symbols) wifi_keyboard_upper = false;
+      if (alphaPage) { if (!wifi_keyboard_lock) wifi_keyboard_upper = false; }
+      else if (wifi_keyboard_symbols && !wifi_keyboard_lock) { wifi_keyboard_symbols = false; wifi_keyboard_numbers = true; }
     }
   }
   menu_dirty = true;
@@ -1608,7 +1630,8 @@ static void renderWifiManagerTft() {
       wifi_keyboard_row,
       wifi_keyboard_col,
       wifi_candidate_ssid,
-      wifi_password_input
+      wifi_password_input,
+      wifi_keyboard_lock
     };
     deviceUiKeyboard::render(wifiKeyboardTftBackend, keyboardState);
   } else if (wifi_ui_page == 3) {
@@ -1900,7 +1923,8 @@ static void oledMenuPresent() {
 
 // 1-bit versions of the Wi-Fi manager pages and the live log viewer. Returns true when it drew the frame.
 static bool renderOledSpecialScreen() {
-  if (!menu_dirty && !menu_status_dirty && !menu_console_dirty) return false;
+  // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
+  // over the plain menu page every time it is asked to draw (V63aq).
   const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
   if (!wifiPage && !menu_show_log && !menu_show_file_log) return false;
   if (wifiPage) {
@@ -1911,7 +1935,7 @@ static bool renderOledSpecialScreen() {
     } else if (wifi_ui_page == 2) {
       deviceOledScreens::KeyboardView v{wifi_keyboard_upper != 0, wifi_keyboard_numbers != 0, wifi_keyboard_symbols != 0,
                                         wifi_password_visible != 0, wifi_keyboard_row, wifi_keyboard_col,
-                                        wifi_candidate_ssid, wifi_password_input};
+                                        wifi_candidate_ssid, wifi_password_input, wifi_keyboard_lock};
       deviceOledScreens::renderKeyboard(oled_menu_canvas, v);
     } else {
       deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
@@ -2108,6 +2132,36 @@ static bool menuRunDescriptorAction(bool select_pressed) {
   return false;
 }
 
+// Serial trace of what the person is doing in the UI, so a capture shows the hardware really was exercised:
+// which menu build (OLED or TFT), which screen shows gameplay, pages, log viewers, settings and actions.
+static void uiTrace() {
+  static int last_state = -1;
+  static int last_kind = -1;
+  static bool seen_play = false;
+  const int kind = menu_show_log ? 1 : (menu_show_file_log ? 2 : (app_state == STATE_MENU_WIFI && wifi_ui_page ? 2 + wifi_ui_page : 0));
+  if (last_state < 0) {
+    platformLog("[UI] boot: menu on %s, gameplay output on %s\n", UI_MENU_KIND, UI_GAME_SCREEN);
+  }
+  if ((int)app_state == last_state && kind == last_kind) return;
+  const int prev = last_state;
+  last_state = (int)app_state;
+  last_kind = kind;
+  if (app_state == STATE_SPLASH) return;
+  if (app_state == STATE_PLAYING) {
+    char mode[20];
+    outputModeName(output_mode, mode, sizeof(mode));
+    platformLog("[UI] gameplay started, shown on %s screen, output mode %u %s\n", UI_GAME_SCREEN, (unsigned)output_mode, mode);
+    seen_play = true;
+    return;
+  }
+  const char* const title = menuTitleForState();
+  if (prev == (int)STATE_PLAYING && seen_play) platformLog("[UI] gameplay stopped, back in the %s menu\n", UI_MENU_KIND);
+  if (menu_show_log) platformLog("[UI] %s menu | viewing live log\n", UI_MENU_KIND);
+  else if (menu_show_file_log) platformLog("[UI] %s menu | viewing saved log %s (%u rows)\n", UI_MENU_KIND, menu_log_view_path, menu_saved_log_total_rows);
+  else if (kind >= 3) platformLog("[UI] %s menu | %s\n", UI_MENU_KIND, kind == 3 ? "Wi-Fi scan list" : kind == 4 ? "Wi-Fi password keyboard" : "Wi-Fi connecting");
+  else platformLog("[UI] %s menu | page %s\n", UI_MENU_KIND, title);
+}
+
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
     wifiManagerHandleInput(nav_dir, adj_dir, select_pressed);
@@ -2176,7 +2230,15 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   MenuSetting st;
   if (menuSettingFor(menuTftItemIdForIndex(menu_cursor), st) && st.act) {
     const MenuInput in = { delta, adj_dir, select_pressed };
+    char before[20] = {}, after[20] = {}, label[20] = {};
+    const char* b0 = st.value ? st.value(before, sizeof(before)) : nullptr;
+    if (b0 && b0 != before) { strncpy(before, b0, sizeof(before) - 1); }
+    strncpy(label, menuLabelForRow(menu_cursor), sizeof(label) - 1);
     st.act(in);
+    const char* a0 = st.value ? st.value(after, sizeof(after)) : nullptr;
+    if (a0 && a0 != after) { strncpy(after, a0, sizeof(after) - 1); }
+    if (st.value) { if (strcmp(before, after) != 0) platformLog("[UI] %s menu | setting %s: %s -> %s\n", UI_MENU_KIND, label, before, after); }
+    else if (select_pressed) platformLog("[UI] %s menu | action %s\n", UI_MENU_KIND, label);
   }
 }
 
@@ -2482,6 +2544,19 @@ static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* px) {
   }
 }
 
+// Per-second OLED gameplay timing (printed next to [FPS]): render = engine trace + dither into the 1-bit canvas
+// (includes platformYield() calls inside the renderer), hud = HUD/crosshair draw, flush = I2C transfer of the canvas.
+struct OledGameTiming { uint32_t render_us, hud_us, flush_us, max_render_us, max_flush_us, frames; };
+static OledGameTiming oled_game_timing = {};
+static void oledGameTimingReport() {
+  OledGameTiming& t = oled_game_timing;
+  if (!t.frames) return;
+  platformSerialPrintf("[OLED-TIME] render %.1f ms avg (max %.1f) | hud %.1f ms | flush %.1f ms avg (max %.1f) | %u frames\n",
+                       t.render_us / 1000.0f / t.frames, t.max_render_us / 1000.0f, t.hud_us / 1000.0f / t.frames,
+                       t.flush_us / 1000.0f / t.frames, t.max_flush_us / 1000.0f, (unsigned)t.frames);
+  t = OledGameTiming{};
+}
+
 static void renderOledWorld(float fps) {
   if (!ensureOledMenuCanvas()) return;
   if (oled_game_clear_pending) { oled_menu_canvas.clear(); oled_game_clear_pending = false; }
@@ -2498,7 +2573,17 @@ static void renderOledWorld(float fps) {
     platformSnprintf(t, sizeof(t), "heap %uK", (unsigned)(ESP.getFreeHeap() / 1024));
     oled_menu_canvas.drawTextClippedSmall(2, 52, t, true, 124);
   } else {
+    // Only the 48-row centre crop is shown; do not trace the other 64 rows (renderer.h, row window).
+    render_row_lo = deviceOledScreens::gameCropTop(VIEW_H);
+    render_row_hi = render_row_lo + deviceOledScreens::GAME_ROWS;
+    const uint32_t t_render0 = platformMicros();
     engineRenderViewport();
+    const uint32_t render_us = platformMicros() - t_render0;
+    oled_game_timing.render_us += render_us;
+    if (render_us > oled_game_timing.max_render_us) oled_game_timing.max_render_us = render_us;
+    render_row_lo = 0;
+    render_row_hi = VIEW_H;
+    const uint32_t t_hud0 = platformMicros();
     static uint32_t hud_ms = 0;
     const uint32_t now = millis();
     if (now - hud_ms >= 250U) {
@@ -2514,8 +2599,16 @@ static void renderOledWorld(float fps) {
       deviceOledScreens::gameHud(oled_menu_canvas, hv);
     }
     if (cfg.show_crosshair) deviceOledScreens::gameCrosshair(oled_menu_canvas);
+    oled_game_timing.hud_us += platformMicros() - t_hud0;
   }
+  const uint32_t t_flush0 = platformMicros();
   oledMenuPresent();
+  if (cfg.play_mode != 1) {
+    const uint32_t fl = platformMicros() - t_flush0;
+    oled_game_timing.flush_us += fl;
+    if (fl > oled_game_timing.max_flush_us) oled_game_timing.max_flush_us = fl;
+    ++oled_game_timing.frames;
+  }
 }
 #endif
 

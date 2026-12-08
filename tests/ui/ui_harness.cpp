@@ -134,6 +134,70 @@ static void oledSection() {
     P("    live hash=%08X\n", (unsigned)fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE));
     handleMenuAction(0, 0, true); P("    after select: show_log=%d\n", (int)menu_show_log);
   }
+
+  // Real call flow: renderMenuScreen() clears menu_dirty BEFORE renderOledMenuScreen(). The special screens (Wi-Fi
+  // scan, live log, saved log) must still be drawn, not the plain menu page (bug seen on hardware, V63aq).
+  P("\n## OLED special screens through renderMenuScreen\n");
+  {
+    resetWorld(); app_state = STATE_MENU_WIFI; wifi_ui_page = 1; wifi_scan_state = 2; wifi_scan_count = 2; wifi_scan_cursor = 0;
+    strcpy(wifi_scan_ssids[0], "HomeNet"); strcpy(wifi_scan_ssids[1], "Guest"); wifi_scan_rssi[0] = -50; wifi_scan_rssi[1] = -70; wifi_scan_locked[0] = 1; wifi_scan_locked[1] = 0;
+    menu_dirty = true; menu_status_dirty = menu_console_dirty = false;
+    renderMenuScreen();
+    const uint32_t viaMenu = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
+    deviceOledScreens::ScanView v{wifi_scan_state, wifi_scan_count, wifi_scan_cursor, wifi_scan_ssids, wifi_scan_rssi, wifi_scan_locked, (unsigned)(millis() / 250U)};
+    deviceOledScreens::renderScan(oled_menu_canvas, v);
+    const uint32_t direct = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
+    P("wifi scan page via renderMenuScreen == direct scan render: %s\n", viaMenu == direct ? "yes" : "NO");
+    wifi_ui_page = 0; menu_dirty = true; renderMenuScreen();
+    P("wifi settings page differs from scan page: %s\n", fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE) != direct ? "yes" : "NO");
+    resetWorld(); app_state = STATE_MENU_LOG_SETTINGS; menu_show_log = true; menu_dirty = true; menu_status_dirty = menu_console_dirty = false;
+    renderMenuScreen(); const uint32_t live = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
+    menu_show_log = false; menu_dirty = true; renderMenuScreen();
+    P("live log screen differs from the Log Settings page: %s\n", live != fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE) ? "yes" : "NO");
+  }
+
+  // Keyboard: shift (one-shot, double press = lock), the uppercase typing fix, and the SYM layer.
+  P("\n## OLED keyboard shift behaviour\n");
+  {
+    resetWorld(); app_state = STATE_MENU_WIFI; wifi_ui_page = 2; wifi_password_input[0] = 0;
+    wifi_keyboard_upper = wifi_keyboard_numbers = wifi_keyboard_symbols = wifi_keyboard_lock = false;
+    auto press = [&](int r, int c) { wifi_keyboard_row = r; wifi_keyboard_col = c; wifiManagerKeyboardAction(); };
+    auto state = [&](const char* what) { P("%-34s upper=%d lock=%d num=%d sym=%d text=\"%s\"\n", what, wifi_keyboard_upper, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_password_input); };
+    press(2, 0); state("shift once"); press(0, 0); state("type q (row 1)"); press(0, 0); state("type q again (one-shot used up)");
+    press(2, 0); press(2, 0); state("shift twice = caps lock"); press(1, 0); press(1, 1); press(2, 1); state("a s z (rows 2 and 3)");
+    press(2, 0); state("shift third time = off"); press(0, 1); state("type w");
+    press(3, 0); state("?123"); press(2, 0); state("shift on 123 = SYM one-shot"); press(0, 0); state("type one symbol (returns to 123)");
+    press(2, 0); press(2, 0); state("shift twice on 123 -> SYM locked"); press(0, 0); press(0, 1); state("two symbols stay in SYM");
+    press(2, 0); state("shift on locked SYM -> 123"); press(3, 0); state("abc");
+    // pictures: shift icon states differ
+    OledMenuCanvas& cv = oled_menu_canvas; uint32_t h[5];
+    deviceOledScreens::KeyboardView kv{false, false, false, false, 0, 0, "Net", "x"};
+    deviceOledScreens::renderKeyboard(cv, kv); h[0] = fnv(cv.pixels, OLED_MENU_FB_SIZE);
+    kv.upper = true; deviceOledScreens::renderKeyboard(cv, kv); h[1] = fnv(cv.pixels, OLED_MENU_FB_SIZE);
+    kv.lock = true; deviceOledScreens::renderKeyboard(cv, kv); h[2] = fnv(cv.pixels, OLED_MENU_FB_SIZE);
+    kv.upper = false; kv.lock = false; kv.symbols = true; deviceOledScreens::renderKeyboard(cv, kv); h[3] = fnv(cv.pixels, OLED_MENU_FB_SIZE);
+    kv.lock = true; deviceOledScreens::renderKeyboard(cv, kv); h[4] = fnv(cv.pixels, OLED_MENU_FB_SIZE);
+    bool distinct = true; for (int i = 0; i < 5; ++i) for (int j = i + 1; j < 5; ++j) if (h[i] == h[j]) distinct = false;
+    P("five shift states render differently: %s\n", distinct ? "yes" : "NO");
+  }
+
+  // Serial [UI] trace: boot line, page changes, log viewers, setting and action lines.
+  P("\n## UI trace (serial)\n");
+  {
+    resetWorld(); app_state = STATE_MENU_MAIN; menu_show_log = menu_show_file_log = false; menu_cursor = 0;
+    Serial.out.clear();
+    uiTrace();
+    handleMenuAction(0, 0, true); uiTrace();                      // Main row 0: Play Game
+    app_state = STATE_MENU_ENGINE; menu_cursor = 2; uiTrace();
+    handleMenuAction(0, +1, false); uiTrace();                    // Chunk steps +1
+    app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 0; uiTrace();
+    handleMenuAction(0, 0, true); uiTrace();                      // live log
+    handleMenuAction(0, 0, true); uiTrace();
+    app_state = STATE_MENU_WIFI; menu_cursor = 1; uiTrace(); handleMenuAction(0, 0, true); uiTrace();   // Scan action
+    app_state = STATE_PLAYING; uiTrace(); app_state = STATE_MENU_MAIN; uiTrace();
+    std::string t = Serial.out; size_t pos = 0;
+    while ((pos = t.find("[UI]", pos)) != std::string::npos) { size_t e = t.find('\n', pos); P("%s\n", t.substr(pos, e - pos).c_str()); pos = e == std::string::npos ? t.size() : e; }
+  }
 }
 #endif
 

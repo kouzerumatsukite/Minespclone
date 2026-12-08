@@ -107,5 +107,44 @@ files=3
     scroll after down at 0=0
     after select: show_file_log=0 path=""
 [live] show_log=1
-    live hash=34F2285D
+    live hash=35103D71
     after select: show_log=0
+
+## OLED special screens through renderMenuScreen
+wifi scan page via renderMenuScreen == direct scan render: yes
+wifi settings page differs from scan page: yes
+live log screen differs from the Log Settings page: yes
+
+## OLED keyboard shift behaviour
+shift once                         upper=1 lock=0 num=0 sym=0 text=""
+type q (row 1)                     upper=0 lock=0 num=0 sym=0 text="Q"
+type q again (one-shot used up)    upper=0 lock=0 num=0 sym=0 text="Qq"
+shift twice = caps lock            upper=1 lock=1 num=0 sym=0 text="Qq"
+a s z (rows 2 and 3)               upper=1 lock=1 num=0 sym=0 text="QqASZ"
+shift third time = off             upper=0 lock=0 num=0 sym=0 text="QqASZ"
+type w                             upper=0 lock=0 num=0 sym=0 text="QqASZw"
+?123                               upper=0 lock=0 num=1 sym=0 text="QqASZw"
+shift on 123 = SYM one-shot        upper=0 lock=0 num=0 sym=1 text="QqASZw"
+type one symbol (returns to 123)   upper=0 lock=0 num=1 sym=0 text="QqASZw""
+shift twice on 123 -> SYM locked   upper=0 lock=1 num=0 sym=1 text="QqASZw""
+two symbols stay in SYM            upper=0 lock=1 num=0 sym=1 text="QqASZw""'"
+shift on locked SYM -> 123         upper=0 lock=0 num=1 sym=0 text="QqASZw""'"
+abc                                upper=0 lock=0 num=0 sym=0 text="QqASZw""'"
+five shift states render differently: yes
+
+## UI trace (serial)
+[UI] boot: menu on OLED, gameplay output on TFT
+[UI] OLED menu | page MINESPCLONE MENU
+[UI] OLED menu | page PLAY GAME
+[UI] OLED menu | page ENGINE SETTINGS
+[UI] OLED menu | setting Chunk Steps: 4/tick -> 5/tick
+[UI] OLED menu | page LOG SETTINGS
+[UI] OLED menu | action Show Session Log
+[UI] OLED menu | viewing live log
+[UI] OLED menu | page LOG SETTINGS
+[UI] OLED menu | page WI-FI SETTINGS
+[UI] OLED menu | action Scan Wi-Fi
+[UI] OLED menu | Wi-Fi scan list
+[UI] gameplay started, shown on TFT screen, output mode 0 Normal
+[UI] gameplay stopped, back in the OLED menu
+[UI] OLED menu | page MINESPCLONE MENU

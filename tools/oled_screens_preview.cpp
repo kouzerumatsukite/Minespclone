@@ -42,6 +42,11 @@ int main(int argc, char** argv) {
   kv.upper = false; kv.visible = false; kv.numbers = true; kv.row = 2; kv.col = 8; renderKeyboard(c, kv); save(c, "6_keyboard_123");
   kv.numbers = false; kv.row = 3; kv.col = 3; renderKeyboard(c, kv); save(c, "7_keyboard_join");
   kv.row = 4; kv.col = 0; kv.upper = true; renderKeyboard(c, kv); save(c, "7b_keyboard_show_selected"); kv.upper = false;
+  { KeyboardView k2{false, false, false, true, 0, 0, "HomeNet-5G", "Kopi"}; k2.upper = true; k2.row = 2; k2.col = 0; renderKeyboard(c, k2); save(c, "4b_shift_once");
+    k2.lock = true; renderKeyboard(c, k2); save(c, "4c_caps_lock");
+    k2.upper = false; k2.lock = false; k2.numbers = true; k2.col = 0; renderKeyboard(c, k2); save(c, "4d_123_shift_icon");
+    k2.numbers = false; k2.symbols = true; renderKeyboard(c, k2); save(c, "4e_sym_one_shot");
+    k2.lock = true; renderKeyboard(c, k2); save(c, "4f_sym_locked"); }
   renderConnect(c, 1, "HomeNet-5G"); save(c, "8_connecting");
   static char lines[5][28]; static bool alerts[5];
   const unsigned total = 14;

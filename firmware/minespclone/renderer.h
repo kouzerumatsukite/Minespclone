@@ -465,6 +465,17 @@ static uint16_t traceCrosshairRay(
   }
 }
 
+// Rows [render_row_lo, render_row_hi) of the VIEW_H frame that reach the screen. The projection is
+// unchanged (still VIEW_H rows); rows outside the window are simply not traced. Row-based renderers only
+// (HDDA and both plane sweeps); V-Sweep resolves whole columns and still produces every row.
+static int render_row_lo = 0;
+static int render_row_hi = VIEW_H;
+static inline int renderRowStart(int stride_start, int stride) {
+  int y = render_row_lo;
+  if (stride > 1) { y = (y & ~(stride - 1)) + (stride_start & (stride - 1)); if (y < render_row_lo) y += stride; }
+  return y > stride_start ? y : stride_start;
+}
+
 template <int WORLD_H_CONST, bool FOG_ENABLED>
 static void ENGINE_IRAM renderStripsSpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
@@ -478,7 +489,10 @@ static void ENGINE_IRAM renderStripsSpecialized(
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const bool edgeStyle = render_style >= RS_VBOUND && edgeBegin() && render_style >= RS_VBOUND;
 
-  for (int strip_y = y_start; strip_y < VIEW_H; strip_y += y_step) {
+  // Edge styles compare each row with the one above; trace one row above the window so the first visible row keeps its edge.
+  int first_row = renderRowStart(y_start, y_step);
+  if (edgeStyle && y_step == 1 && first_row > 0) --first_row;
+  for (int strip_y = first_row; strip_y < render_row_hi; strip_y += y_step) {
     uint16_t *dst = strip_buf;
 
     int py = strip_y;
@@ -1060,7 +1074,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
   auto advance=[&](int32_t t,int32_t delta)->int32_t {
     return t>=inf-delta?inf:t+delta;
   };
-  for(int py=start;py<VIEW_H;py+=stride) {
+  for(int py=renderRowStart(start,stride);py<render_row_hi;py+=stride) {
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
@@ -1326,7 +1340,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
   auto advance=[&](int32_t t,int32_t delta)->int32_t {
     return t>=inf-delta?inf:t+delta;
   };
-  for(int py=start;py<VIEW_H;py+=stride) {
+  for(int py=renderRowStart(start,stride);py<render_row_hi;py+=stride) {
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);

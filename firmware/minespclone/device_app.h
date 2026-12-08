@@ -157,6 +157,7 @@ static void appLoop() {
 
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WS_CLEANUP);
   ws_server.cleanupClients();
+  uiTrace();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WIFI_POLL);
   pollWifiStatusAsync();
   wifiManagerPollScan();
@@ -362,6 +363,9 @@ static void appLoop() {
     platformSerialPrintf("[FPS] %.1f fps | frame %.2f ms avg | min %.2f | max %.2f\n",
                   fps, avg_ms, min_ms, max_ms);
     worldPoolDiagReport();
+#if MINESPCLONE_SSD1306_MENU_ONLY
+    oledGameTimingReport();
+#endif
     // Start both clocks after diagnostics so their serial cost is excluded.
     fps_window_start_us = micros();
     last_frame_us = fps_window_start_us;
