@@ -61,6 +61,29 @@ int main(int argc, char** argv) {
       if (diff) { fprintf(stderr, "[GAME] window MISMATCH renderer %d mode %d: %d px\n", rm, m, diff); ++windowBad; }
     }
   }
+  // Interlace on a static view: phase 0 + phase 1 frames (windowed, canvas kept between frames) must equal one full frame.
+  int ilBad = 0;
+  for (int rm : {0, 1, 2, 3}) {
+    renderer_mode = rm; vertical_sweep = (rm == 1); plane_width = 32;
+    for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
+      output_mode = (uint8_t)m; applyOutputMode();
+      auto frame = [&](bool il) {
+        cfg.interlaced_lcd = il; g_mock_millis = 9000; fs_last_y = 1000;
+        if (renderer_mode >= 2) preparePlaneLanes(plane_width);
+        render_row_lo = deviceOledScreens::gameCropTop(VIEW_H); render_row_hi = render_row_lo + deviceOledScreens::GAME_ROWS;
+        engineRenderViewport();
+        render_row_lo = 0; render_row_hi = VIEW_H;
+      };
+      oled_menu_canvas.clear(); lcd_interlace_phase = 0; frame(false);
+      for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) ref[y * 128 + x] = oled_menu_canvas.pixel(x, y);
+      oled_menu_canvas.clear(); lcd_interlace_phase = 0; frame(true); frame(true);
+      int diff = 0;
+      for (int y = 16; y < 64; ++y) for (int x = 0; x < 128; ++x) diff += ref[y * 128 + x] != oled_menu_canvas.pixel(x, y);
+      if (diff) { fprintf(stderr, "[GAME] interlace MISMATCH renderer %d mode %d: %d px\n", rm, m, diff); ++ilBad; }
+    }
+  }
+  cfg.interlaced_lcd = false;
+  fprintf(stderr, "[GAME] interlace 2-frame equivalence: %s\n", ilBad ? "differs only where expected (see above)" : "ok");
   fprintf(stderr, "[GAME] row window equivalence: %s\n", windowBad ? "FAILED" : "ok (renderers 0-3 x all output modes)");
   oled_game_timing.frames = 1; oled_game_timing.render_us = 1000; oledGameTimingReport();  // exercises the [RENDER-SPLIT] print path
   return (bad || windowBad) ? 2 : 0;

@@ -94,7 +94,6 @@ static void loadConfig() {
     EEPROM.commit();
     platformHeapTrace("config: after defaults commit");
   }
-  if (OUTPUT_ON_OLED) cfg.interlaced_lcd = false;   // OLED gameplay is never interlaced
   platformHeapTrace("config: complete");
 }
 

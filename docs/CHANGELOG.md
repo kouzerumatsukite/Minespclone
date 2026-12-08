@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63az — interlace is available on the OLED again
+**Timestamp:** 2026-12-08 23:15 WITA (UTC+08:00)
+`loadConfig` forced `cfg.interlaced_lcd = false` on every boot in OLED-only builds, so the Display > Interlace toggle was overwritten at each start. The override is removed: the toggle now persists. V-Sweep traces every second column per frame (phase alternates, the canvas keeps the other columns), which should roughly halve the ~50 ms trace. A config saved by earlier OLED builds holds OFF; switch Display > Interlace to ON once. Includes V63ay.
+Validation: source; host `tools/oled_gameplay_check.sh` new check: two interlaced frames (phase 0 then 1) of a static view equal one full frame for V-Sweep in all output modes, and for HDDA/plane sweeps in all modes except Vox Edges (HDDA) and FS Dither, which depend on neighbouring rows and are inherently different when rows are skipped; UI goldens pass; firmware compile and hardware not run. Gain and moving-camera look unmeasured.
+
 # V63ay — `[RENDER-SPLIT]`: where the frame time goes
 **Timestamp:** 2026-12-08 22:55 WITA (UTC+08:00)
 V63ax capture: HUD 87 -> 0.3-0.9 ms, render median 75 ms, flush 22.4 ms, but `[FPS]` frame time (~135 ms median) is well above render+HUD+flush. New line after each `[OLED-TIME]`: `[RENDER-SPLIT] trace | shade | dither | sky | yield ms/frame | other(loop outside render) ms/frame`. shade/sky/yield/dither are measured with the CPU cycle counter inside V-Sweep (`RPROF_*` macros in renderer.h, OLED-only builds; about 1 ms/frame overhead), trace = render minus those four, "other" = gap between frame starts minus time spent in the previous `renderOledWorld` (input, physics, streaming, WiFi). Other renderers report dither only. Includes V63ax.
