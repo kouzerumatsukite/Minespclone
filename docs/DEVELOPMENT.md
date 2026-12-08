@@ -1,7 +1,7 @@
 # DEVELOPMENT: current status and roadmap
 
 - **Last updated:** 2026-12-08 14:38 WITA (UTC+08:00)
-- **Baseline:** V63n tree with V63o–V63au merged in the owner's working copy; this archive is `Minespclone-V63au-full.zip` (V63ae–V63au are host-validated only: the owner has not yet flashed them).
+- **Baseline:** V63n tree with V63o–V63aw merged in the owner's working copy; this archive is `Minespclone-V63aw-full.zip` (V63ae–V63aw are host-validated only: the owner has not yet flashed them).
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -30,6 +30,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | 🟡 V63ai: Display Settings menu, 9 TFT / 13 OLED output modes (Bayer, Blue Noise, FS Dither, Distance, Vox Bounds/Edges...), OLED brightness/invert, interlace forced off on OLED | firmware | host tests and UI goldens pass; compile and hardware pending; edge modes and Raysteps only complete in the HDDA renderer; fps per mode unmeasured |
 | 📝 V63aj: experimental 2-bit OLED (`examples/oled_2bit_test/`): I2C from an SPI dual-line FIFO (MOSI=SDA, MISO=SCL), two planes at full/half contrast, async Timer1 refill | example | encoder, hex parser and async stream host-tested with an independent I2C slave model; sketch only syntax-checked against mocks |
 | 🟡 V63au: serial `[OLED-TIME]` render/hud/flush ms per second | firmware | compile and hardware pending |
+| 🟡 V63av: gameplay log flush every 15 s; `[LOG-TIME]` + CPU/flash MHz print | firmware | compile and hardware pending (log stall confirmed by the owner's capture with log-to-flash off) |
+| 🟡 V63aw: V-Sweep honours the 48-row OLED window | firmware | compile and hardware pending |
 | 🟡 V63at: OLED gameplay traces only the 48 visible rows (2.3x fewer rays; host-identical output; hardware fps pending) | firmware | compile and hardware pending; measure fps in 4x4 Bayer and Vox Bounds vs V63ar (1.8 / 1.2 fps) |
 | 🟡 V63as: keyboard shift fix (rows 1-2 typed lowercase), caps lock, shift icon + lock on 123/SYM | firmware | host action test added; confirm on hardware |
 | 🟡 V63ar: OLED special screens (Wi-Fi scan/keyboard/connect, log viewers) no longer replaced by the plain page when no dirty flag is pending | firmware | new host check through `renderMenuScreen()`; confirm on hardware |
@@ -166,6 +168,8 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63aq | Fix: menu table flash read (boot loop V63ak..ap) | 🟡 host-validated |
 | V63ar | Fix: OLED Wi-Fi scan / log screens vs plain menu page | 🟡 host-validated |
 | V63au | `[OLED-TIME]` render vs flush log | 🟡 host-validated |
+| V63av | gameplay log flush deferral, `[LOG-TIME]` | 🟡 host-validated |
+| V63aw | V-Sweep row window | 🟡 host-validated |
 | V63at | OLED gameplay row window (fps) | 🟡 host-validated |
 | V63as | Keyboard shift fix, caps lock, shift icon | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |

@@ -375,6 +375,12 @@ static bool menuLogSetRecording(bool enabled) {
 // recording was on). Lines are now buffered by the file layer and flushed at most every
 // MENU_LOG_FLUSH_MS, or at once for error/fail lines, so a crash still keeps the useful tail.
 static const uint32_t MENU_LOG_FLUSH_MS = 2000UL;
+// Gameplay flushes the session log to flash rarely: a LittleFS flush stalls the frame for hundreds of ms.
+#ifndef MINESPCLONE_LOG_FLUSH_PLAY_MS
+#define MINESPCLONE_LOG_FLUSH_PLAY_MS 15000UL
+#endif
+struct LogTiming { uint32_t lines, serial_us, file_us, max_serial_us, max_file_us, flushes; };
+static LogTiming log_timing = {};
 static uint32_t menu_log_last_flush_ms = 0;
 static void menuLogAppend(const char* message) {
   if (!menu_log_record_enabled || !menu_log_record_file || !message || !*message) return;
@@ -383,7 +389,9 @@ static void menuLogAppend(const char* message) {
   const uint32_t now = millis();
   const bool urgent = menuContainsIgnoreCase(message, "error") || menuContainsIgnoreCase(message, "fail") ||
                       menuContainsIgnoreCase(message, "crash");
-  if (urgent || (uint32_t)(now - menu_log_last_flush_ms) >= MENU_LOG_FLUSH_MS) {
+  const uint32_t flush_ms = (app_state == STATE_PLAYING) ? MINESPCLONE_LOG_FLUSH_PLAY_MS : MENU_LOG_FLUSH_MS;
+  if (urgent || (uint32_t)(now - menu_log_last_flush_ms) >= flush_ms) {
+    ++log_timing.flushes;
     menu_log_record_file.flush();
     menu_log_last_flush_ms = now;
   }
@@ -638,8 +646,14 @@ static void platformLogImpl(const char* format, ...) {
   vsnprintf(message, message_cap, format, args);
 #endif
   va_end(args);
+  const uint32_t lt0 = micros();
   Serial.print(message);
+  const uint32_t lt1 = micros();
   menuLogAppend(message);
+  const uint32_t lt2 = micros();
+  ++log_timing.lines; log_timing.serial_us += lt1 - lt0; log_timing.file_us += lt2 - lt1;
+  if (lt1 - lt0 > log_timing.max_serial_us) log_timing.max_serial_us = lt1 - lt0;
+  if (lt2 - lt1 > log_timing.max_file_us) log_timing.max_file_us = lt2 - lt1;
   if (menu_log_ws_enabled && ws_server.count()) ws_server.textAll(ws_buf);
 
   const char* color = "\x1b[37m";
@@ -2555,6 +2569,12 @@ static void oledGameTimingReport() {
                        t.render_us / 1000.0f / t.frames, t.max_render_us / 1000.0f, t.hud_us / 1000.0f / t.frames,
                        t.flush_us / 1000.0f / t.frames, t.max_flush_us / 1000.0f, (unsigned)t.frames);
   t = OledGameTiming{};
+  const LogTiming& l = log_timing;
+  platformSerialPrintf("[LOG-TIME] %lu lines | serial %lu ms (max %lu us) | file %lu ms (max %lu ms) | %lu flushes | cpu %u MHz flash %lu MHz\n",
+                       (unsigned long)l.lines, (unsigned long)(l.serial_us / 1000UL), (unsigned long)l.max_serial_us,
+                       (unsigned long)(l.file_us / 1000UL), (unsigned long)(l.max_file_us / 1000UL), (unsigned long)l.flushes,
+                       (unsigned)ESP.getCpuFreqMHz(), (unsigned long)(ESP.getFlashChipSpeed() / 1000000UL));
+  log_timing = LogTiming{};
 }
 
 static void renderOledWorld(float fps) {

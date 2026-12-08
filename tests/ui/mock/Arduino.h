@@ -120,6 +120,8 @@ static MockSerial Serial;
 
 struct rst_info; // defined in user_interface.h
 struct MockEsp {
+  uint32_t getCpuFreqMHz() { return 160; }
+  uint32_t getFlashChipSpeed() { return 80000000u; }
   uint32_t getFreeHeap() { return g_mock_free_heap; }
   uint32_t getMaxFreeBlockSize() { return g_mock_free_heap > 600 ? g_mock_free_heap - 300 : g_mock_free_heap; }
   uint8_t getHeapFragmentation() { return 2; }

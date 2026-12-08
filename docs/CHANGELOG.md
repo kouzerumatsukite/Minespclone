@@ -1,4 +1,14 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63aw — V-Sweep (column renderer) now honours the 48-row OLED window
+**Timestamp:** 2026-12-08 21:58 WITA (UTC+08:00)
+V63at only windowed HDDA and the plane sweeps; V-Sweep (column by column, the TFT-style path) still resolved all 112 rows, so on hardware in V-Sweep V63at gave no gain. `sweepColumn` now marks only rows inside `render_row_lo/hi` as pending, so each column's depth march ends once the visible rows are resolved. Includes V63av.
+Validation: source; host `tools/oled_gameplay_check.sh` window-equivalence now covers renderers 0-3 x all output modes (identical canvas); UI goldens pass; firmware compile and hardware not run. Gain on hardware unmeasured.
+
+# V63av — gameplay log flush deferred; `[LOG-TIME]` and CPU/flash clock print
+**Timestamp:** 2026-12-08 21:40 WITA (UTC+08:00)
+V63au capture: each pool eviction showed ~320 ms with no column save in the log (no `[chunk] saved` lines), so the cost sits in the log line inside the eviction. `platformLog` appends to the LittleFS session log, and the periodic `flush()` (every 2 s) is charged to whichever line triggers it. During gameplay the periodic flush is now every 15 s (`MINESPCLONE_LOG_FLUSH_PLAY_MS`); error/fail/crash lines still flush at once. New line after `[OLED-TIME]`: `[LOG-TIME] N lines | serial X ms (max us) | file Y ms (max ms) | F flushes | cpu C MHz flash M MHz`, to confirm the cause and to show whether the build runs at 160 MHz / 80 MHz (chunk generation was ~2x slower than in V63ar). Includes V63au.
+Validation: source; host `tools/oled_gameplay_check.sh` and UI goldens pass; firmware compile and hardware not run. Cause of the 320 ms is a hypothesis until `[LOG-TIME]` is read on hardware.
+
 # V63au — serial `[OLED-TIME]`: render time vs flush time
 **Timestamp:** 2026-12-08 19:52 WITA (UTC+08:00)
 New once-per-second line printed right after `[FPS]` in OLED-only builds: `[OLED-TIME] render X ms avg (max Y) | hud Z ms | flush W ms avg (max V) | N frames`. `render` = engine trace plus dithering into the 1-bit canvas (the time to write pixels into the buffer; it includes the `platformYield()` calls inside the renderer, so Wi-Fi work shows up here); `hud` = HUD and crosshair draw; `flush` = the I2C transfer of the canvas to the SSD1306 (`oledMenuPresent`). Server mode is not counted. Includes V63at (48-row render window).

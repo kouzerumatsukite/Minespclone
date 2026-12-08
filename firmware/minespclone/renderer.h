@@ -467,7 +467,7 @@ static uint16_t traceCrosshairRay(
 
 // Rows [render_row_lo, render_row_hi) of the VIEW_H frame that reach the screen. The projection is
 // unchanged (still VIEW_H rows); rows outside the window are simply not traced. Row-based renderers only
-// (HDDA and both plane sweeps); V-Sweep resolves whole columns and still produces every row.
+// (HDDA, V-Sweep and both plane sweeps).
 static int render_row_lo = 0;
 static int render_row_hi = VIEW_H;
 static inline int renderRowStart(int stride_start, int stride) {
@@ -691,8 +691,11 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
                         uint16_t *dst, int max_steps, bool fog) {
   uint32_t pending[(VIEW_H + 31) / 32] = {};
-  int remaining = VIEW_H;
-  for (int py = 0; py < VIEW_H; ++py) {
+  // Only rows inside the row window are resolved; rows outside never become pending, so the march
+  // ends as soon as the visible rows are done (OLED gameplay shows a 48-row crop of the view).
+  const int row_lo = render_row_lo, row_hi = render_row_hi;
+  int remaining = row_hi - row_lo;
+  for (int py = row_lo; py < row_hi; ++py) {
     pending[py >> 5] |= 1U << (py & 31);
     dst[py] = renderSky(sweep_slope[py]);
   }
@@ -710,7 +713,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   const int64_t eye36 = (int64_t)oy * 65536;
   const int64_t ceiling36 = (int64_t)active_world_h << 36;
   const int64_t floor36 = 0;
-  int first = 0, last = VIEW_H - 1;
+  int first = row_lo, last = row_hi - 1;
   const int32_t depthLimit = max_steps * FP_ONE;
   int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
   uint8_t yieldCounter = 0;
