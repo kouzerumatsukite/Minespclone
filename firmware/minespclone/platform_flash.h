@@ -4,10 +4,12 @@
 // Other targets get the plain C behaviour, so native and ESP32 builds are unchanged.
 #include <stdio.h>
 #include <string.h>
+#include "log_filter.h"   // V63ba: platformSerialPrintf honours Log Settings (logging switch + categories)
 #if defined(ESP8266)
   #include <pgmspace.h>
   #ifndef platformSerialPrintf
-  #define platformSerialPrintf(fmt, ...) Serial.printf_P(PSTR(fmt), ##__VA_ARGS__)
+  #define platformSerialPrintf(fmt, ...) do { const char* _lf = PSTR(fmt); \
+    if (logAllowed(_lf, true)) Serial.printf_P(_lf, ##__VA_ARGS__); } while (0)
   #endif
   // snprintf with a flash format: platformSnprintf(buf, size, "fmt %u", value)
   #define platformSnprintf(buf, n, fmt, ...) snprintf_P((buf), (n), PSTR(fmt), ##__VA_ARGS__)
@@ -26,7 +28,8 @@
   }
 #else
   #ifndef platformSerialPrintf
-  #define platformSerialPrintf(...) Serial.printf(__VA_ARGS__)
+  #define platformSerialPrintf(fmt, ...) do { const char* _lf = (fmt); \
+    if (logAllowed(_lf, false)) Serial.printf(_lf, ##__VA_ARGS__); } while (0)
   #endif
   #define platformSnprintf(...) snprintf(__VA_ARGS__)
   #define platformFlash(s) (s)

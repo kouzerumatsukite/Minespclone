@@ -29,7 +29,8 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_WIFI_SETTINGS,
   MENU_PAGE_LOG_SETTINGS,
   MENU_PAGE_LOG_FILES,
-  MENU_PAGE_LOG_WIPE_CONFIRM
+  MENU_PAGE_LOG_WIPE_CONFIRM,
+  MENU_PAGE_LOG_CATEGORIES
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -92,7 +93,19 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOG_FILE_ENTRY,
   MENU_ITEM_LOG_FILES_BACK,
   MENU_ITEM_LOG_WIPE_CANCEL,
-  MENU_ITEM_LOG_WIPE_CONFIRM
+  MENU_ITEM_LOG_WIPE_CONFIRM,
+
+  // V63ba: logging switch, category page (order of the LOGCAT_ items = LogCategory in log_filter.h)
+  MENU_ITEM_LOG_ENABLED,
+  MENU_ITEM_LOG_CATEGORIES,
+  MENU_ITEM_LOGCAT_CHUNK,
+  MENU_ITEM_LOGCAT_SLOT,
+  MENU_ITEM_LOGCAT_POOL,
+  MENU_ITEM_LOGCAT_FPS,
+  MENU_ITEM_LOGCAT_OLED,
+  MENU_ITEM_LOGCAT_DEBUG,
+  MENU_ITEM_LOGCAT_OTHER,
+  MENU_ITEM_LOGCAT_BACK
 };
 
 enum MenuAction : uint8_t {
@@ -169,5 +182,5 @@ static inline uint16_t menuDatabaseReadU16(const void* source) {
 static inline MenuPageId menuParamPage(const MenuActionParam& p) { return (MenuPageId)p.value.number; }
 
 static inline bool menuDatabaseIdValid(MenuItemId id) {
-  return id > MENU_ITEM_NONE && id <= MENU_ITEM_LOG_WIPE_CONFIRM;
+  return id > MENU_ITEM_NONE && id <= MENU_ITEM_LOGCAT_BACK;
 }

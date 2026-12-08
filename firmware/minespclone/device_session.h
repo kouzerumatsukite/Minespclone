@@ -13,7 +13,8 @@ enum AppState : uint8_t {
   STATE_MENU_LOG_SETTINGS,
   STATE_MENU_LOG_FILES,
   STATE_MENU_LOG_WIPE_CONFIRM,
-  STATE_MENU_DISPLAY          // appended: earlier values are asserted/used elsewhere
+  STATE_MENU_DISPLAY,         // appended: earlier values are asserted/used elsewhere
+  STATE_MENU_LOG_CATEGORIES   // V63ba
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&

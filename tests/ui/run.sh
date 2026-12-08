@@ -21,3 +21,4 @@ g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/web_routes_test.cpp -o "$T/
 "$T/minespclone_web_routes"
 g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/ui/oled_direct_test.cpp -o "$T/minespclone_oled_direct"
 "$T/minespclone_oled_direct"
+g++ -std=gnu++17 -w -O1 tests/ui/log_filter_test.cpp -o "$T/minespclone_log_filter" && "$T/minespclone_log_filter"

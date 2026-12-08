@@ -170,6 +170,10 @@ static bool menu_show_file_log = false;
 static bool menu_log_record_enabled = false;
 static bool menu_log_ws_enabled = true; // live log lines to WebSocket clients (default on)
 static File menu_log_record_file;
+// Log to Flash interval (seconds, 0 = flush every line); see menuLogAppend.
+static const uint8_t LOG_FLUSH_SECONDS[] = {0, 1, 2, 5, 10, 15, 20, 30, 45, 60};
+static const uint8_t LOG_FLUSH_COUNT = sizeof(LOG_FLUSH_SECONDS);
+static uint8_t log_flush_index = 5;
 static char menu_log_record_path[40] = {};
 static char menu_log_view_path[40] = {};
 static unsigned menu_saved_log_scroll = 0;
@@ -252,6 +256,7 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
 static const char* MENU_LOG_DIR = "/logs";
 static const char* MENU_LOG_SETTING_PATH = "/logs/record.cfg";
 static const char* MENU_LOG_WS_SETTING_PATH = "/logs/ws.cfg";
+static const char* MENU_LOG_OPTS_PATH = "/logs/opts.cfg";   // V63ba: version, logging on/off, flush index, category mask
 
 static bool menuLogEnsureDirectory() {
   if (!fs_ready) return false;
@@ -338,7 +343,31 @@ static bool menuLogSetWs(bool enabled) {
   return written;
 }
 
+static bool menuLogSaveOptions() {
+  if (!menuLogEnsureDirectory()) return false;
+  File f = LittleFS.open(MENU_LOG_OPTS_PATH, "w");
+  if (!f) return false;
+  const uint8_t v[4] = {1U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask};
+  const bool ok = f.write(v, sizeof v) == sizeof v;
+  f.flush();
+  f.close();
+  return ok;
+}
+static void menuLogLoadOptions() {
+  if (!fs_ready || !LittleFS.exists(MENU_LOG_OPTS_PATH)) return;
+  File f = LittleFS.open(MENU_LOG_OPTS_PATH, "r");
+  if (!f) return;
+  uint8_t v[4] = {};
+  if (f.read(v, sizeof v) == sizeof v && v[0] == 1U) {
+    log_enabled = v[1] != 0;
+    log_flush_index = v[2] < LOG_FLUSH_COUNT ? v[2] : 5;
+    log_category_mask = v[3];
+  }
+  f.close();
+}
+
 static void menuLogLoadRecordSetting() {
+  menuLogLoadOptions();
   menu_log_ws_enabled = true;
   if (fs_ready && LittleFS.exists(MENU_LOG_WS_SETTING_PATH)) {
     File w = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "r");
@@ -373,12 +402,9 @@ static bool menuLogSetRecording(bool enabled) {
 
 // Flushing LittleFS on every line cost ~100 ms per line (measured: streaming ticks stalled 1 s+ while
 // recording was on). Lines are now buffered by the file layer and flushed at most every
-// MENU_LOG_FLUSH_MS, or at once for error/fail lines, so a crash still keeps the useful tail.
-static const uint32_t MENU_LOG_FLUSH_MS = 2000UL;
-// Gameplay flushes the session log to flash rarely: a LittleFS flush stalls the frame for hundreds of ms.
-#ifndef MINESPCLONE_LOG_FLUSH_PLAY_MS
-#define MINESPCLONE_LOG_FLUSH_PLAY_MS 15000UL
-#endif
+// the Log to Flash interval (Log Settings), or at once for error/fail/crash lines, so a crash keeps the tail.
+// V63ba: one user-chosen interval (Instant .. 60 s) for menu and gameplay; a LittleFS flush stalls the frame
+// for hundreds of ms, so longer is faster. Index into LOG_FLUSH_SECONDS; default 15 s (the V63av gameplay value).
 struct LogTiming { uint32_t lines, serial_us, file_us, max_serial_us, max_file_us, flushes; };
 static LogTiming log_timing = {};
 static uint32_t menu_log_last_flush_ms = 0;
@@ -389,7 +415,7 @@ static void menuLogAppend(const char* message) {
   const uint32_t now = millis();
   const bool urgent = menuContainsIgnoreCase(message, "error") || menuContainsIgnoreCase(message, "fail") ||
                       menuContainsIgnoreCase(message, "crash");
-  const uint32_t flush_ms = (app_state == STATE_PLAYING) ? MINESPCLONE_LOG_FLUSH_PLAY_MS : MENU_LOG_FLUSH_MS;
+  const uint32_t flush_ms = (uint32_t)LOG_FLUSH_SECONDS[log_flush_index < LOG_FLUSH_COUNT ? log_flush_index : 5] * 1000UL;
   if (urgent || (uint32_t)(now - menu_log_last_flush_ms) >= flush_ms) {
     ++log_timing.flushes;
     menu_log_record_file.flush();
@@ -646,6 +672,7 @@ static void platformLogImpl(const char* format, ...) {
   vsnprintf(message, message_cap, format, args);
 #endif
   va_end(args);
+  if (!logAllowed(message, false)) return;   // Log Settings: logging switch + categories (errors always pass)
   const uint32_t lt0 = micros();
   Serial.print(message);
   const uint32_t lt1 = micros();
@@ -706,6 +733,7 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_LOG_SETTINGS: return MENU_PAGE_LOG_SETTINGS;
     case STATE_MENU_LOG_FILES: return MENU_PAGE_LOG_FILES;
     case STATE_MENU_LOG_WIPE_CONFIRM: return MENU_PAGE_LOG_WIPE_CONFIRM;
+    case STATE_MENU_LOG_CATEGORIES: return MENU_PAGE_LOG_CATEGORIES;
     default: return MENU_PAGE_NONE;
   }
 }
@@ -720,6 +748,7 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_LOG_SETTINGS: return STATE_MENU_LOG_SETTINGS;
     case MENU_PAGE_LOG_FILES: return STATE_MENU_LOG_FILES;
     case MENU_PAGE_LOG_WIPE_CONFIRM: return STATE_MENU_LOG_WIPE_CONFIRM;
+    case MENU_PAGE_LOG_CATEGORIES: return STATE_MENU_LOG_CATEGORIES;
     default: return STATE_MENU_MAIN;
   }
 }
@@ -939,13 +968,52 @@ MENU_ACT(maLgShow) {
   menu_history_scroll = 0;
   menuRedraw();
 }
-MENU_VAL(mvLgRecord) { (void)b; (void)n; return menu_log_record_enabled ? "ON" : "OFF"; }
+// Log to Flash: OFF, Instant, 1s .. 60s (flush interval while recording). Position 0 = OFF, k = LOG_FLUSH_SECONDS[k-1].
+MENU_VAL(mvLgRecord) {
+  if (!menu_log_record_enabled) return "OFF";
+  const unsigned sec = LOG_FLUSH_SECONDS[log_flush_index < LOG_FLUSH_COUNT ? log_flush_index : 5];
+  return sec ? MENU_FMT("%us", sec) : "Instant";
+}
 MENU_ACT(maLgRecord) {
-  const bool enabled = !menu_log_record_enabled;
-  if (menuLogSetRecording(enabled)) platformLog("[LOG] File recording %s\n", enabled ? "enabled" : "disabled");
-  else platformLog("[LOG] ERROR | Could not %s file recording\n", enabled ? "enable" : "disable");
+  const int positions = LOG_FLUSH_COUNT + 1;
+  const int cur = menu_log_record_enabled ? (int)log_flush_index + 1 : 0;
+  const int next = (cur + (in.delta < 0 ? positions - 1 : 1)) % positions;
+  const bool enabled = next != 0;
+  if (enabled) log_flush_index = (uint8_t)(next - 1);
+  const bool saved = menuLogSaveOptions();
+  if (enabled != menu_log_record_enabled) {
+    if (menuLogSetRecording(enabled)) platformLog("[LOG] File recording %s\n", enabled ? "enabled" : "disabled");
+    else platformLog("[LOG] ERROR | Could not %s file recording\n", enabled ? "enable" : "disable");
+  }
+  if (enabled) platformLog("[LOG] Flash flush every %u s%s\n", (unsigned)LOG_FLUSH_SECONDS[log_flush_index], saved ? "" : " (not saved)");
   menuRedraw();
 }
+MENU_VAL(mvLgEnabled) { (void)b; (void)n; return log_enabled ? "ON" : "OFF"; }
+MENU_ACT(maLgEnabled) {
+  (void)in;
+  if (log_enabled) platformLog("[LOG] Logging disabled (error lines still shown)\n");
+  log_enabled = !log_enabled;
+  const bool saved = menuLogSaveOptions();
+  if (log_enabled) platformLog("[LOG] Logging enabled%s\n", saved ? "" : " (not saved)");
+  menuRedraw();
+}
+// One checkbox per LogCategory (log_filter.h).
+static void menuLogToggleCategory(uint8_t cat) {
+  log_category_mask ^= (uint8_t)(1U << cat);
+  menuLogSaveOptions();
+  menuRedraw();
+}
+#define LOGCAT_ROW(fn, cat) \
+  MENU_VAL(mvLc##fn) { (void)b; (void)n; return (log_category_mask & (1U << (cat))) ? "[x]" : "[ ]"; } \
+  MENU_ACT(maLc##fn) { (void)in; menuLogToggleCategory(cat); }
+LOGCAT_ROW(Chunk, LOGCAT_CHUNK)
+LOGCAT_ROW(Slot, LOGCAT_SLOT)
+LOGCAT_ROW(Pool, LOGCAT_POOL)
+LOGCAT_ROW(Fps, LOGCAT_FPS)
+LOGCAT_ROW(Oled, LOGCAT_OLED)
+LOGCAT_ROW(Debug, LOGCAT_DEBUG)
+LOGCAT_ROW(Other, LOGCAT_OTHER)
+#undef LOGCAT_ROW
 MENU_VAL(mvLgWs) { (void)b; (void)n; return menu_log_ws_enabled ? "ON" : "OFF"; }
 MENU_ACT(maLgWs) {
   const bool enabled = !menu_log_ws_enabled;
@@ -990,6 +1058,14 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_LOG_SHOW_SESSION, nullptr, maLgShow, nullptr },
   { MENU_ITEM_LOG_RECORD, mvLgRecord, maLgRecord, nullptr },
   { MENU_ITEM_LOG_WS, mvLgWs, maLgWs, nullptr },
+  { MENU_ITEM_LOG_ENABLED, mvLgEnabled, maLgEnabled, nullptr },
+  { MENU_ITEM_LOGCAT_CHUNK, mvLcChunk, maLcChunk, nullptr },
+  { MENU_ITEM_LOGCAT_SLOT, mvLcSlot, maLcSlot, nullptr },
+  { MENU_ITEM_LOGCAT_POOL, mvLcPool, maLcPool, nullptr },
+  { MENU_ITEM_LOGCAT_FPS, mvLcFps, maLcFps, nullptr },
+  { MENU_ITEM_LOGCAT_OLED, mvLcOled, maLcOled, nullptr },
+  { MENU_ITEM_LOGCAT_DEBUG, mvLcDebug, maLcDebug, nullptr },
+  { MENU_ITEM_LOGCAT_OTHER, mvLcOther, maLcOther, nullptr },
   { MENU_ITEM_LOG_WIPE_CONFIRM, nullptr, maLgWipeConfirm, nullptr },
 };
 #undef MENU_VAL
@@ -1287,6 +1363,7 @@ static const char* menuTitleForState() {
          app_state == STATE_MENU_DISPLAY ? "DISPLAY SETTINGS" :
          app_state == STATE_MENU_WIFI ? "WI-FI SETTINGS" :
          app_state == STATE_MENU_LOG_SETTINGS ? "LOG SETTINGS" :
+         app_state == STATE_MENU_LOG_CATEGORIES ? "LOG CATEGORIES" :
          app_state == STATE_MENU_LOG_FILES ? "SAVED LOGS" : "WIPE LOGS?";
 }
 

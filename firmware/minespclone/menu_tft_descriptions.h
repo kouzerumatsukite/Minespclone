@@ -38,7 +38,16 @@ MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mChoose WiFi operating mode.\033[0m S
 MENU_TFT_DESC(menu_desc_wifi_scan, "\033[36mFind nearby\033[0m wireless networks and select one. Enter its password with the TFT keyboard.");
 MENU_TFT_DESC(menu_desc_wifi_reconnect, "\033[0mRetry the saved station\033[0m connection now. STA/AP status stays visible below.");
 MENU_TFT_DESC(menu_desc_logs_show, "\033[36mOpen the live rolling console history.\033[36m Arrow keys scroll; Select returns here.");
-MENU_TFT_DESC(menu_desc_logs_record, "\033[36mAppend logs to flash\033[0m as a separate session. Setting is remembered across reboots.");
+MENU_TFT_DESC(menu_desc_logs_record, "\033[36mRecord logs to flash\033[0m as a session file. The time is how often it is written: longer is faster in game, Instant keeps every line on a crash.");
+MENU_TFT_DESC(menu_desc_logs_enabled, "\033[36mMaster log switch.\033[0m OFF silences serial, flash, WebSocket and the console; error/fail/crash lines still show.");
+MENU_TFT_DESC(menu_desc_logs_categories, "\033[36mChoose which kinds of lines\033[0m are logged. Error/fail/crash lines always show.");
+MENU_TFT_DESC(menu_desc_logcat_chunk, "\033[0m[chunk] [region] [STREAM]: chunk generate/load and region files.");
+MENU_TFT_DESC(menu_desc_logcat_slot, "\033[0m[slot]: chunk slot take/release.");
+MENU_TFT_DESC(menu_desc_logcat_pool, "\033[0m[pool] [POOL]: evictions and pool summary.");
+MENU_TFT_DESC(menu_desc_logcat_fps, "\033[0m[FPS] [STALL] [RENDER-SPLIT] [LOG-TIME]: frame rate and timing.");
+MENU_TFT_DESC(menu_desc_logcat_oled, "\033[0m[OLED] [OLED-TIME]: display init and flush timing.");
+MENU_TFT_DESC(menu_desc_logcat_debug, "\033[0m[TRACE] [STACK-PROBE] [MEM] [HEAP]: stage trace and memory probes.");
+MENU_TFT_DESC(menu_desc_logcat_other, "\033[0mEverything else: UI, Wi-Fi, world/save, commands, untagged lines.");
 MENU_TFT_DESC(menu_desc_logs_ws, "\033[36mSend live log lines to web clients\033[0m over the WebSocket. Turn off to save heap and Wi-Fi time. Remembered across reboots.");
 MENU_TFT_DESC(menu_desc_logs_browse, "\033[36mBrowse saved session log\033[0m files on LittleFS. Newest sessions appear first.");
 MENU_TFT_DESC(menu_desc_logs_wipe, "\033[36mDelete all saved session log\033[0m files. A confirmation is required before wiping.");
@@ -84,7 +93,16 @@ static const char menu_name_wi_fi_mode[] PROGMEM = "Wi-Fi Mode";
 static const char menu_name_scan_wi_fi[] PROGMEM = "Scan Wi-Fi";
 static const char menu_name_reconnect_wi_fi[] PROGMEM = "Reconnect Wi-Fi";
 static const char menu_name_show_session_log[] PROGMEM = "Show Session Log";
-static const char menu_name_record_logs[] PROGMEM = "Record Logs";
+static const char menu_name_record_logs[] PROGMEM = "Log to Flash";
+static const char menu_name_logging[] PROGMEM = "Logging";
+static const char menu_name_log_categories[] PROGMEM = "Log Categories";
+static const char menu_name_logcat_chunk[] PROGMEM = "Chunk";
+static const char menu_name_logcat_slot[] PROGMEM = "Slot";
+static const char menu_name_logcat_pool[] PROGMEM = "Pool";
+static const char menu_name_logcat_fps[] PROGMEM = "FPS / Timing";
+static const char menu_name_logcat_oled[] PROGMEM = "OLED";
+static const char menu_name_logcat_debug[] PROGMEM = "Debug Trace";
+static const char menu_name_logcat_other[] PROGMEM = "Other";
 static const char menu_name_log_to_websocket[] PROGMEM = "Log to WebSocket";
 static const char menu_name_see_logs[] PROGMEM = "See Logs";
 static const char menu_name_wipe_logs[] PROGMEM = "Wipe Logs";
@@ -141,7 +159,17 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_RENDER_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
   { MENU_ITEM_WIFI_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
   { MENU_ITEM_LOG_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
-  { MENU_ITEM_LOG_FILES_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) }
+  { MENU_ITEM_LOG_FILES_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) },
+  { MENU_ITEM_LOG_ENABLED, menu_name_logging, menu_desc_logs_enabled, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_CATEGORIES, menu_name_log_categories, menu_desc_logs_categories, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_CATEGORIES) },
+  { MENU_ITEM_LOGCAT_CHUNK, menu_name_logcat_chunk, menu_desc_logcat_chunk, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOGCAT_SLOT, menu_name_logcat_slot, menu_desc_logcat_slot, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOGCAT_POOL, menu_name_logcat_pool, menu_desc_logcat_pool, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOGCAT_FPS, menu_name_logcat_fps, menu_desc_logcat_fps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOGCAT_OLED, menu_name_logcat_oled, menu_desc_logcat_oled, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOGCAT_DEBUG, menu_name_logcat_debug, menu_desc_logcat_debug, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOGCAT_OTHER, menu_name_logcat_other, menu_desc_logcat_other, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOGCAT_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {

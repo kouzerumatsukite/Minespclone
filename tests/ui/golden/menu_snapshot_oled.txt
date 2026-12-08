@@ -34,16 +34,26 @@
 [DISPLAY c0] row1="How pixels are coloured. Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles a" (345px) row2="" (0px) maxT=273 hash_start=457306F2 hash_end=8A2BD2BF
 [DISPLAY c1] row1="Alternate display lines between passes. Less work per pass; may show artifacts." (281px) row2="" (0px) maxT=157 hash_start=A07AF06C hash_end=1BF1C918
 [DISPLAY c2] row1="" (0px) row2="" (0px) maxT=0 hash_start=865D67DA hash_end=865D67DA
-[LOG_SETTINGS c0] row1="Open the live rolling console history. Arrow keys scroll; Select returns here." (265px) row2="" (0px) maxT=141 hash_start=1603BA28 hash_end=A4432E0B
-[LOG_SETTINGS c1] row1="Append logs to flash as a separate session. Setting is remembered across reboots." (284px) row2="" (0px) maxT=160 hash_start=43BA83C5 hash_end=C444FE16
-[LOG_SETTINGS c2] row1="Send live log lines to web clients over the WebSocket. Turn off to save heap and Wi-Fi time. Re" (329px) row2="" (0px) maxT=295 hash_start=280F7736 hash_end=3E28A201
-[LOG_SETTINGS c3] row1="Browse saved session log files on LittleFS. Newest sessions appear first." (257px) row2="" (0px) maxT=133 hash_start=6653C5F1 hash_end=C7882432
-[LOG_SETTINGS c4] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=09ECB7E5 hash_end=550C2741
-[LOG_SETTINGS c5] row1="" (0px) row2="" (0px) maxT=0 hash_start=F88A4A4D hash_end=F88A4A4D
+[LOG_SETTINGS c0] row1="Master log switch. OFF silences serial, flash, WebSocket and the console; error/fail/crash line" (334px) row2="" (0px) maxT=253 hash_start=92C1C30F hash_end=B1D61E43
+[LOG_SETTINGS c1] row1="Record logs to flash as a session file. The time is how often it is written: longer is faster i" (313px) row2="" (0px) maxT=341 hash_start=86A3FAFC hash_end=CC30B434
+[LOG_SETTINGS c2] row1="Send live log lines to web clients over the WebSocket. Turn off to save heap and Wi-Fi time. Re" (329px) row2="" (0px) maxT=295 hash_start=CC7653D7 hash_end=BBB449B8
+[LOG_SETTINGS c3] row1="Choose which kinds of lines are logged. Error/fail/crash lines always show." (264px) row2="" (0px) maxT=140 hash_start=7302AB75 hash_end=AA70F58F
+[LOG_SETTINGS c4] row1="Open the live rolling console history. Arrow keys scroll; Select returns here." (265px) row2="" (0px) maxT=141 hash_start=B06A416D hash_end=C8E70CA6
+[LOG_SETTINGS c5] row1="Browse saved session log files on LittleFS. Newest sessions appear first." (257px) row2="" (0px) maxT=133 hash_start=6827D810 hash_end=7F2C7637
+[LOG_SETTINGS c6] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=EA4DA49D hash_end=52AFF9B9
+[LOG_SETTINGS c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=AA0F7F6D hash_end=AA0F7F6D
 [LOG_FILES c0] row1="No recorded sessions were found in /logs." (145px) row2="" (0px) maxT=21 hash_start=6AB94FB1 hash_end=FDFE9719
 [LOG_FILES c1] row1="" (0px) row2="" (0px) maxT=0 hash_start=EE92FFA6 hash_end=EE92FFA6
 [LOG_WIPE_CONFIRM c0] row1="Keep all recorded session logs." (108px) row2="" (0px) maxT=0 hash_start=6265A157 hash_end=6265A157
 [LOG_WIPE_CONFIRM c1] row1="Permanently delete all saved session logs. The recording setting will remain unchanged." (305px) row2="" (0px) maxT=181 hash_start=C081B690 hash_end=B978FBC3
+[LOG_CATEGORIES c0] row1="[chunk] [region] [STREAM]: chunk generate/load and region files." (227px) row2="" (0px) maxT=103 hash_start=905F1F81 hash_end=7FC77430
+[LOG_CATEGORIES c1] row1="[slot]: chunk slot take/release." (109px) row2="" (0px) maxT=0 hash_start=59238927 hash_end=59238927
+[LOG_CATEGORIES c2] row1="[pool] [POOL]: evictions and pool summary." (150px) row2="" (0px) maxT=26 hash_start=CB81DBAD hash_end=43938BCC
+[LOG_CATEGORIES c3] row1="[FPS] [STALL] [RENDER-SPLIT] [LOG-TIME]: frame rate and timing." (247px) row2="" (0px) maxT=123 hash_start=BE85BCD0 hash_end=F0BB5E7E
+[LOG_CATEGORIES c4] row1="[OLED] [OLED-TIME]: display init and flush timing." (180px) row2="" (0px) maxT=56 hash_start=41E55635 hash_end=2353BF91
+[LOG_CATEGORIES c5] row1="[TRACE] [STACK-PROBE] [MEM] [HEAP]: stage trace and memory probes." (259px) row2="" (0px) maxT=135 hash_start=AA01ABB8 hash_end=5C70FC88
+[LOG_CATEGORIES c6] row1="Everything else: UI, Wi-Fi, world/save, commands, untagged lines." (234px) row2="" (0px) maxT=110 hash_start=D78D13AD hash_end=DC84A2B0
+[LOG_CATEGORIES c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=AFDB551A hash_end=AFDB551A
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/145
@@ -106,8 +116,8 @@ files=3
     scroll after right (page)=0
     scroll after down at 0=0
     after select: show_file_log=0 path=""
-[live] show_log=1
-    live hash=35103D71
+[live] show_log=0
+    live hash=06C74CC7
     after select: show_log=0
 
 ## OLED special screens through renderMenuScreen
@@ -139,9 +149,7 @@ five shift states render differently: yes
 [UI] OLED menu | page ENGINE SETTINGS
 [UI] OLED menu | setting Chunk Steps: 4/tick -> 5/tick
 [UI] OLED menu | page LOG SETTINGS
-[UI] OLED menu | action Show Session Log
-[UI] OLED menu | viewing live log
-[UI] OLED menu | page LOG SETTINGS
+[UI] OLED menu | setting Logging: OFF -> ON
 [UI] OLED menu | page WI-FI SETTINGS
 [UI] OLED menu | action Scan Wi-Fi
 [UI] OLED menu | Wi-Fi scan list
