@@ -758,7 +758,7 @@ static void trackAppState(uint8_t state) {
 static void beginBoot() {
   const String resetReason = ESP.getResetReason();
   const String resetInfo = ESP.getResetInfo();
-  platformSerialPrintf("[BOOT] Reset reason: %s\n", resetReason.c_str());
+  platformSerialPrintf("[BOOT] Minespclone " MINESPCLONE_VERSION " (built " __DATE__ " " __TIME__ ") | Reset reason: %s\n", resetReason.c_str());
   platformSerialPrintf("[BOOT] Reset info: %s\n", resetInfo.c_str());
 
   Breadcrumb previous;

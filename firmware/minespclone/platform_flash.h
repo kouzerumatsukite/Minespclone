@@ -4,6 +4,7 @@
 // Other targets get the plain C behaviour, so native and ESP32 builds are unchanged.
 #include <stdio.h>
 #include <string.h>
+#include "firmware_version.h" // MINESPCLONE_VERSION
 #include "log_filter.h"   // V63ba: platformSerialPrintf honours Log Settings (logging switch + categories)
 #if defined(ESP8266)
   #include <pgmspace.h>

@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63bb — firmware version in the logs
+**Timestamp:** 2026-12-08 23:55 WITA (UTC+08:00)
+New `firmware_version.h` (`MINESPCLONE_VERSION`, bumped with every delivered version). The version appears in `[BOOT] Minespclone V63bb (built <date> <time>) | Reset reason: ...`, `[ESP8266] Minespclone V63bb | Initializing ...`, `[ESP8266] V63bb Ready! ...`, every flash session log header, and `[UI] V63bb gameplay started ...`, so each capture or saved log names its build. The build date/time tells apart two flashes of the same version. Includes V63ba.
+Validation: source; UI goldens pass (OLED golden updated for the gameplay-start line only); `tools/oled_gameplay_check.sh` passes; firmware compile and hardware not run.
+
 # V63ba — Log Settings: logging switch, flash flush interval, log categories
 **Timestamp:** 2026-12-08 23:40 WITA (UTC+08:00)
 V63az capture: per-chunk lines (`[slot]` `[pool]` `[chunk]`) cost 85-139 ms of serial time per second while moving, and the menu prints `[TRACE] Stage: MENU_RENDER` every frame. Log Settings now has: **Logging** ON/OFF (master switch for serial, flash, WebSocket and the on-screen console); **Log to Flash** OFF / Instant / 1s / 2s / 5s / 10s / 15s / 20s / 30s / 45s / 60s (replaces Record Logs; the time is the flush interval, used in menu and gameplay; default 15 s); **Log Categories** page with checkboxes Chunk, Slot, Pool, FPS / Timing, OLED, Debug Trace, Other. A line's category comes from its leading `[tag]` (`log_filter.h`); lines containing error / fail / crash always pass, even with Logging OFF. The filter covers both `platformLog` and `platformSerialPrintf`, so `[TRACE]`, `[STACK-PROBE]`, `[FPS]`, `[OLED-TIME]` and friends are switchable too. Settings persist in `/logs/opts.cfg`; defaults keep earlier behaviour (all on). Page order: Logging, Log to Flash, Log to WebSocket, Log Categories, Show Session Log, See Logs, Wipe Logs, Back. Includes V63az.

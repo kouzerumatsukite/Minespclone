@@ -11,7 +11,7 @@ static void appSetup() {
   delay(100);
   MinespcloneDiag::beginBoot();
   platformHeapTrace("boot: serial ready");
-  platformLog("\n[ESP8266] Initializing Voxel Engine + WebGL Render Server...\n");
+  platformLog("\n[ESP8266] Minespclone " MINESPCLONE_VERSION " | Initializing Voxel Engine + WebGL Render Server...\n");
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_FILESYSTEM);
   platformHeapTrace("before LittleFS");
@@ -67,7 +67,7 @@ static void appSetup() {
   platformHeapTrace("after splash draw");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_IDLE);
 
-  platformLog("[ESP8266] Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
+  platformLog("[ESP8266] " MINESPCLONE_VERSION " Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
               ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
 }
 

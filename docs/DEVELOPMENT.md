@@ -1,7 +1,7 @@
 # DEVELOPMENT: current status and roadmap
 
 - **Last updated:** 2026-12-08 14:38 WITA (UTC+08:00)
-- **Baseline:** V63n tree with V63o–V63ba merged in the owner's working copy; this archive is `Minespclone-V63ba-full.zip` (V63ae–V63ba are host-validated only: the owner has not yet flashed them).
+- **Baseline:** V63n tree with V63o–V63bb merged in the owner's working copy; this archive is `Minespclone-V63bb-full.zip` (V63ae–V63bb are host-validated only: the owner has not yet flashed them).
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -36,6 +36,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | ✅ V63ay: `[RENDER-SPLIT]` timing breakdown | firmware | hardware run (capture 2026-12-08): trace ~70% of render |
 | ✅ V63az: OLED interlace honoured again | firmware | hardware run: trace ~50 -> ~25 ms |
 | 🟡 V63ba: Log Settings (switch, flush interval, categories) | firmware | compile and hardware pending |
+| 🟡 V63bb: firmware version in boot/session/gameplay log lines | firmware | compile and hardware pending |
 | 🟡 V63at: OLED gameplay traces only the 48 visible rows (2.3x fewer rays; host-identical output; hardware fps pending) | firmware | compile and hardware pending; measure fps in 4x4 Bayer and Vox Bounds vs V63ar (1.8 / 1.2 fps) |
 | 🟡 V63as: keyboard shift fix (rows 1-2 typed lowercase), caps lock, shift icon + lock on 123/SYM | firmware | host action test added; confirm on hardware |
 | 🟡 V63ar: OLED special screens (Wi-Fi scan/keyboard/connect, log viewers) no longer replaced by the plain page when no dirty flag is pending | firmware | new host check through `renderMenuScreen()`; confirm on hardware |
@@ -178,6 +179,7 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63ay | Render split timing | ✅ hardware run |
 | V63az | OLED interlace honoured | ✅ hardware run |
 | V63ba | Log settings + categories | 🟡 host-validated |
+| V63bb | Version in logs (`firmware_version.h`, bump every release) | 🟡 host-validated |
 | V63at | OLED gameplay row window (fps) | 🟡 host-validated |
 | V63as | Keyboard shift fix, caps lock, shift icon | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |

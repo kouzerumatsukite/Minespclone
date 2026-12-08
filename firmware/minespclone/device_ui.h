@@ -314,7 +314,7 @@ static bool menuLogStartSession() {
     menu_log_record_path[0] = '\0';
     return false;
   }
-  static const char header[] = "\n--- Minespclone session log ---\n";
+  static const char header[] = "\n--- Minespclone " MINESPCLONE_VERSION " session log (built " __DATE__ " " __TIME__ ") ---\n";
   menu_log_record_file.write((const uint8_t*)header, sizeof(header) - 1U);
   menu_log_record_file.flush();
   return true;
@@ -2241,7 +2241,7 @@ static void uiTrace() {
   if (app_state == STATE_PLAYING) {
     char mode[20];
     outputModeName(output_mode, mode, sizeof(mode));
-    platformLog("[UI] gameplay started, shown on %s screen, output mode %u %s\n", UI_GAME_SCREEN, (unsigned)output_mode, mode);
+    platformLog("[UI] " MINESPCLONE_VERSION " gameplay started, shown on %s screen, output mode %u %s\n", UI_GAME_SCREEN, (unsigned)output_mode, mode);
     seen_play = true;
     return;
   }

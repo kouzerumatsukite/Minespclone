@@ -153,6 +153,6 @@ five shift states render differently: yes
 [UI] OLED menu | page WI-FI SETTINGS
 [UI] OLED menu | action Scan Wi-Fi
 [UI] OLED menu | Wi-Fi scan list
-[UI] gameplay started, shown on TFT screen, output mode 0 Normal
+[UI] V63bb gameplay started, shown on TFT screen, output mode 0 Normal
 [UI] gameplay stopped, back in the OLED menu
 [UI] OLED menu | page MINESPCLONE MENU
