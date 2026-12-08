@@ -15,6 +15,14 @@ static int active_world_h = 32;
 // Per-tick streaming budgets, set from the Engine Settings menu and saved in EEPROM.
 static uint8_t stream_steps_per_tick = STREAM_STEPS_DEFAULT;   // load attempts per physics tick
 static uint8_t stream_retry_per_tick = STREAM_RETRY_DEFAULT;   // of those, failed-chunk retries (0 = off)
+// V63bc: time budget per physics streaming tick. After the first load, no further load starts once this much
+// time has passed, so a tick cannot stack 3-4 heavy (33-45 ms) chunk generations into one 100-190 ms frame.
+// One load always runs, so streaming never stops; one heavy chunk can still take ~45 ms on its own.
+static const uint8_t STREAM_BUDGET_MS[] = {0, 5, 10, 15, 20, 30, 50};   // 0 = no limit (old behaviour)
+static const uint8_t STREAM_BUDGET_COUNT = sizeof(STREAM_BUDGET_MS);
+static const uint8_t STREAM_BUDGET_DEFAULT = 3;                          // 15 ms
+static uint8_t stream_budget_index = STREAM_BUDGET_DEFAULT;
+static uint32_t stream_budget_cuts = 0;                                  // ticks ended early by the budget
 
 static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
@@ -203,11 +211,12 @@ static void worldStallNote(WorldStallKind kind, uint32_t us, int a, int b) {
       (unsigned long)(us/1000UL), a, b, (unsigned long)platformFreeHeap());
 }
 static void worldStallReport() {
-  platformSerialPrintf("[STALL] window max ms: evict=%lu (n=%lu avg %lu) shift=%lu (n=%lu) tick=%lu (n=%lu)\n",
+  platformSerialPrintf("[STALL] window max ms: evict=%lu (n=%lu avg %lu) shift=%lu (n=%lu) tick=%lu (n=%lu, %lu cut by budget)\n",
     (unsigned long)(world_stall_max_us[0]/1000UL), (unsigned long)world_stall_count[0],
     (unsigned long)(world_stall_count[0] ? world_stall_total_us[0]/world_stall_count[0]/1000UL : 0UL),
     (unsigned long)(world_stall_max_us[1]/1000UL), (unsigned long)world_stall_count[1],
-    (unsigned long)(world_stall_max_us[2]/1000UL), (unsigned long)world_stall_count[2]);
+    (unsigned long)(world_stall_max_us[2]/1000UL), (unsigned long)world_stall_count[2], (unsigned long)stream_budget_cuts);
+  stream_budget_cuts = 0;
   for (int i=0;i<STALL_KINDS;++i) world_stall_max_us[i]=world_stall_count[i]=world_stall_total_us[i]=0;
 }
 
@@ -1093,7 +1102,7 @@ static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_
 // 2. Evicts farthest-first only in emergencies, excluding the active collision
 //    envelope and chunks recently requested by physics.
 // 3. If every possible victim is protected, streaming pauses rather than churn.
-static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *request_source) {
+static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *request_source, uint32_t budget_us) {
   // Freeze suppresses both ordinary loads and this streamer's emergency evictions.
   // Explicit saves and ring-window lifecycle operations remain available.
   if (world_chunks_frozen) return;
@@ -1120,8 +1129,10 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
   int retry_budget = soft_low || stream_retry_per_tick == 0 ? 0 :
     (stream_retry_per_tick < (max_loads_per_tick > 1 ? max_loads_per_tick - 1 : 1) ? (int)stream_retry_per_tick : (max_loads_per_tick > 1 ? max_loads_per_tick - 1 : 1));
 
+  const uint32_t tick_t0 = platformMicros();
   for (int step = 0; step < max_loads_per_tick; step++) {
     if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) break;
+    if (step > 0 && budget_us && (uint32_t)(platformMicros() - tick_t0) >= budget_us) { ++stream_budget_cuts; break; }
 
     // Slow retry lane: at most ONE failed chunk per retry interval, so failures cost the scheduler
     // a bounded, tiny share of the per-tick budget no matter how many chunks are failing.
@@ -1181,9 +1192,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     // the next iteration moves on to the next-nearest unloaded subchunk.
   }
 }
-static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream") {
+static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream", uint32_t budget_us = 0) {
   const uint32_t t0 = platformMicros();
-  update3DChunkStreamingImpl(max_loads_per_tick, request_source);
+  update3DChunkStreamingImpl(max_loads_per_tick, request_source, budget_us);
   worldStallNote(STALL_TICK, platformMicros()-t0, max_loads_per_tick, poolFreeCount());
 }
 

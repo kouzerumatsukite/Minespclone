@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63bc — Stream Budget: time limit for chunk loads per game tick
+**Timestamp:** 2026-12-09 00:05 WITA (UTC+08:00)
+V63bb capture: 24 `stream-tick took 100-189 ms` stalls; the slow seconds (7-11 fps) all line up with them. A tick runs up to Chunk Steps (4) loads and some chunks take 33-45 ms to generate, so 3-4 of them stack into one frame. New Engine Settings item **Stream Budget**: Off / 5 / 10 / 15 / 20 / 30 / 50 ms, default 15 ms. After the first load of a physics tick, no further load starts once the budget is used, so the rest waits for the next frame. One load always runs (streaming never stops); a single heavy chunk can still take ~45 ms. Camera-restore relocation keeps no limit. `[STALL] window` now ends with `(n=…, K cut by budget)`. Saved in EEPROM byte +15 (0xA0 | index). Version string bumped to V63bc. Includes V63bb.
+Validation: source; UI goldens regenerated (Engine page gains one row; ids appended); `tools/oled_gameplay_check.sh` passes; the budget cut itself is not exercised on host (mock micros() only advances with millis()); firmware compile and hardware not run. Expected effect: fewer 100+ ms ticks, slower world fill while moving.
+
 # V63bb — firmware version in the logs
 **Timestamp:** 2026-12-08 23:55 WITA (UTC+08:00)
 New `firmware_version.h` (`MINESPCLONE_VERSION`, bumped with every delivered version). The version appears in `[BOOT] Minespclone V63bb (built <date> <time>) | Reset reason: ...`, `[ESP8266] Minespclone V63bb | Initializing ...`, `[ESP8266] V63bb Ready! ...`, every flash session log header, and `[UI] V63bb gameplay started ...`, so each capture or saved log names its build. The build date/time tells apart two flashes of the same version. Includes V63ba.

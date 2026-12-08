@@ -22,6 +22,7 @@ MENU_TFT_DESC(menu_desc_new_water, "\033[36mSet water surface height\033[0m in b
 MENU_TFT_DESC(menu_desc_new_start, "\033[36mGenerate and save the new world.\033[0m The selected save slot will be replaced.");
 MENU_TFT_DESC(menu_desc_engine_pool, "\033[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins.");
 MENU_TFT_DESC(menu_desc_engine_steps, "\033[36mChunk loads per game tick.\033[0m Higher fills the world faster but each tick takes longer. Default 4.");
+MENU_TFT_DESC(menu_desc_engine_budget, "\033[36mTime limit for chunk loads per game tick.\033[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms.");
 MENU_TFT_DESC(menu_desc_engine_retry, "\033[36mRetries of failed chunks per tick.\033[0m Taken from the load steps. 0 turns retries off. Default 2.");
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
@@ -82,6 +83,7 @@ static const char menu_name_start_new_world[] PROGMEM = "Start New World";
 static const char menu_name_slab_pool[] PROGMEM = "Slab Pool";
 static const char menu_name_region_cache[] PROGMEM = "Region Cache";
 static const char menu_name_chunk_steps[] PROGMEM = "Chunk Steps";
+static const char menu_name_stream_budget[] PROGMEM = "Stream Budget";
 static const char menu_name_retry_steps[] PROGMEM = "Retry Steps";
 static const char menu_name_fov[] PROGMEM = "FOV";
 static const char menu_name_ray_steps[] PROGMEM = "Ray Steps";
@@ -130,6 +132,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_ENGINE_SLAB_POOL, menu_name_slab_pool, menu_desc_engine_pool, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_REGION_CACHE, menu_name_region_cache, menu_desc_engine_cache, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_CHUNK_STEPS, menu_name_chunk_steps, menu_desc_engine_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_STREAM_BUDGET, menu_name_stream_budget, menu_desc_engine_budget, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_RETRY_STEPS, menu_name_retry_steps, menu_desc_engine_retry, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_FOV, menu_name_fov, menu_desc_render_fov, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RAY_STEPS, menu_name_ray_steps, menu_desc_render_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },

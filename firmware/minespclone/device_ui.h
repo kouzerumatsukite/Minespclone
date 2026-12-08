@@ -910,6 +910,16 @@ MENU_ACT(maEnSteps) {
   platformLog("[CONFIG] Chunk steps per tick: %u\n", (unsigned)stream_steps_per_tick);
   menuRedraw();
 }
+MENU_VAL(mvEnBudget) {
+  const unsigned ms = STREAM_BUDGET_MS[stream_budget_index < STREAM_BUDGET_COUNT ? stream_budget_index : STREAM_BUDGET_DEFAULT];
+  return ms ? MENU_FMT("%u ms", ms) : "Off";
+}
+MENU_ACT(maEnBudget) {
+  stream_budget_index = (uint8_t)((stream_budget_index + (in.delta < 0 ? STREAM_BUDGET_COUNT - 1 : 1)) % STREAM_BUDGET_COUNT);
+  saveConfig();
+  platformLog("[CONFIG] Stream budget: %u ms (0 = off)\n", (unsigned)STREAM_BUDGET_MS[stream_budget_index]);
+  menuRedraw();
+}
 MENU_VAL(mvEnRetry) { if (stream_retry_per_tick) return MENU_FMT("%u/tick", (unsigned)stream_retry_per_tick); return MENU_FMT("Off"); }
 MENU_ACT(maEnRetry) {
   int c = (int)stream_retry_per_tick + in.delta;
@@ -1041,6 +1051,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_ENGINE_SLAB_POOL, mvEnPool, maEnPool, nullptr },
   { MENU_ITEM_ENGINE_REGION_CACHE, mvEnCache, maEnCache, nullptr },
   { MENU_ITEM_ENGINE_CHUNK_STEPS, mvEnSteps, maEnSteps, nullptr },
+  { MENU_ITEM_ENGINE_STREAM_BUDGET, mvEnBudget, maEnBudget, nullptr },
   { MENU_ITEM_ENGINE_RETRY_STEPS, mvEnRetry, maEnRetry, nullptr },
   { MENU_ITEM_RENDER_FOV, mvRnFov, maRnFov, nullptr },
   { MENU_ITEM_RENDER_RAY_STEPS, mvRnSteps, maRnSteps, mlRnSteps },

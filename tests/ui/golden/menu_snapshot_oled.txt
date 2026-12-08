@@ -19,11 +19,12 @@
 [NEW_WORLD c4] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=35B6301D hash_end=CD75040E
 [NEW_WORLD c5] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=8DF3CAE5 hash_end=4FCAE5A6
 [NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=FDD529AE hash_end=FDD529AE
-[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins." (298px) row2="" (0px) maxT=174 hash_start=309E109C hash_end=BA506BFC
-[ENGINE c1] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=4EE6A024 hash_end=FEB7DB19
-[ENGINE c2] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=45A41E8C hash_end=8112D773
-[ENGINE c3] row1="Retries of failed chunks per tick. Taken from the load steps. 0 turns retries off. Default 2." (315px) row2="" (0px) maxT=191 hash_start=8F54FE5D hash_end=B5BFE11F
-[ENGINE c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=7F9B6FD9 hash_end=7F9B6FD9
+[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins." (298px) row2="" (0px) maxT=174 hash_start=4483C295 hash_end=A3CE0C19
+[ENGINE c1] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=9FADBB3D hash_end=59309C34
+[ENGINE c2] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=0844E781 hash_end=B393626A
+[ENGINE c3] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=C7DCBB1B hash_end=6F3F1690
+[ENGINE c4] row1="Retries of failed chunks per tick. Taken from the load steps. 0 turns retries off. Default 2." (315px) row2="" (0px) maxT=191 hash_start=53DD3B5F hash_end=A385FE2D
+[ENGINE c5] row1="" (0px) row2="" (0px) maxT=0 hash_start=38CA9D67 hash_end=38CA9D67
 [RENDER c0] row1="Changes camera projection. Wider view shows more surroundings." (225px) row2="" (0px) maxT=101 hash_start=E9C495A1 hash_end=9A444A6C
 [RENDER c1] row1="Higher values trace rays farther. More work per pixel; lower is faster." (242px) row2="" (0px) maxT=118 hash_start=3FE2A2A3 hash_end=BA62E406
 [RENDER c2] row1="Blend distant land into the sky color. A visual depth cue; geometry stays the same." (285px) row2="" (0px) maxT=161 hash_start=BF47CE8E hash_end=AD22EA8A
@@ -153,6 +154,6 @@ five shift states render differently: yes
 [UI] OLED menu | page WI-FI SETTINGS
 [UI] OLED menu | action Scan Wi-Fi
 [UI] OLED menu | Wi-Fi scan list
-[UI] V63bb gameplay started, shown on TFT screen, output mode 0 Normal
+[UI] V63bc gameplay started, shown on TFT screen, output mode 0 Normal
 [UI] gameplay stopped, back in the OLED menu
 [UI] OLED menu | page MINESPCLONE MENU

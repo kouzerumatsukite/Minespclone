@@ -1,0 +1,6 @@
+# V63bc — Stream Budget: time limit for chunk loads per game tick
+**Timestamp:** 2026-12-09 00:05 WITA (UTC+08:00)
+V63bb capture: 24 `stream-tick took 100-189 ms` stalls; the slow seconds (7-11 fps) all line up with them. A tick runs up to Chunk Steps (4) loads and some chunks take 33-45 ms to generate, so 3-4 of them stack into one frame. New Engine Settings item **Stream Budget**: Off / 5 / 10 / 15 / 20 / 30 / 50 ms, default 15 ms. After the first load of a physics tick, no further load starts once the budget is used, so the rest waits for the next frame. One load always runs (streaming never stops); a single heavy chunk can still take ~45 ms. Camera-restore relocation keeps no limit. `[STALL] window` now ends with `(n=…, K cut by budget)`. Saved in EEPROM byte +15 (0xA0 | index). Version string bumped to V63bc. Includes V63bb.
+Validation: source; UI goldens regenerated (Engine page gains one row; ids appended); `tools/oled_gameplay_check.sh` passes; the budget cut itself is not exercised on host (mock micros() only advances with millis()); firmware compile and hardware not run. Expected effect: fewer 100+ ms ticks, slower world fill while moving.
+
+Files: world.h, physics.h, device_session.h, device_ui.h, menu_database.h, menu_pages.h, menu_tft_descriptions.h, firmware_version.h, golden files.

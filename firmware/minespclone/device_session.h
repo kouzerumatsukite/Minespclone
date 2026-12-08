@@ -66,6 +66,11 @@ static void loadConfig() {
     if (st >= STREAM_STEPS_MIN && st <= STREAM_STEPS_MAX) stream_steps_per_tick = st;
     if (re <= STREAM_RETRY_MAX) stream_retry_per_tick = re;
   }
+  stream_budget_index = STREAM_BUDGET_DEFAULT;
+  {  // V63bc: stream time budget in byte +15, high nibble 0xA0 marks it as written
+    const uint8_t sb = EEPROM.read(sizeof(EngineConfig)+15);
+    if ((sb & 0xF0) == 0xA0 && (sb & 0x0F) < STREAM_BUDGET_COUNT) stream_budget_index = sb & 0x0F;
+  }
   output_mode = OUTPUT_MODE_DEFAULT; oled_brightness = 0; oled_invert = false;
   if (EEPROM.read(sizeof(EngineConfig)+14) == 0x5D) {   // display settings saved (bytes +11..+13)
     const uint8_t om = EEPROM.read(sizeof(EngineConfig)+11), br = EEPROM.read(sizeof(EngineConfig)+12);
@@ -114,6 +119,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5D);
+  EEPROM.write(sizeof(EngineConfig)+15,(uint8_t)(0xA0 | (stream_budget_index & 0x0F)));
   EEPROM.put(0, cfg);
   EEPROM.commit();
 }

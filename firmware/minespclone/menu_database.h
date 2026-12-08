@@ -105,7 +105,9 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOGCAT_OLED,
   MENU_ITEM_LOGCAT_DEBUG,
   MENU_ITEM_LOGCAT_OTHER,
-  MENU_ITEM_LOGCAT_BACK
+  MENU_ITEM_LOGCAT_BACK,
+
+  MENU_ITEM_ENGINE_STREAM_BUDGET   // V63bc
 };
 
 enum MenuAction : uint8_t {
@@ -182,5 +184,5 @@ static inline uint16_t menuDatabaseReadU16(const void* source) {
 static inline MenuPageId menuParamPage(const MenuActionParam& p) { return (MenuPageId)p.value.number; }
 
 static inline bool menuDatabaseIdValid(MenuItemId id) {
-  return id > MENU_ITEM_NONE && id <= MENU_ITEM_LOGCAT_BACK;
+  return id > MENU_ITEM_NONE && id <= MENU_ITEM_ENGINE_STREAM_BUDGET;
 }

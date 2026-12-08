@@ -28,18 +28,20 @@
   4 id=16 label="Water Level" value="5" desc="<ESC>[36mSet water surface height<ESC>[0m in blocks. Keep below the base ground height."
   5 id=17 label="Start New World" value=- desc="<ESC>[36mGenerate and save the new world.<ESC>[0m The selected save slot will be replaced."
   6 id=18 label="Back" value=- desc="<null>"
-[ENGINE pool=0] count=5 title="ENGINE SETTINGS"
+[ENGINE pool=0] count=6 title="ENGINE SETTINGS"
   0 id=19 label="Slab Pool" value="Auto" desc="<ESC>[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins."
   1 id=20 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
   2 id=21 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
-  3 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
-  4 id=23 label="Back" value=- desc="<null>"
-[ENGINE pool=28] count=5 title="ENGINE SETTINGS"
+  3 id=60 label="Stream Budget" value="15 ms" desc="<ESC>[36mTime limit for chunk loads per game tick.<ESC>[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms."
+  4 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
+  5 id=23 label="Back" value=- desc="<null>"
+[ENGINE pool=28] count=6 title="ENGINE SETTINGS"
   0 id=19 label="Slab Pool" value="28 slots" desc="<ESC>[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins."
   1 id=20 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
   2 id=21 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
-  3 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
-  4 id=23 label="Back" value=- desc="<null>"
+  3 id=60 label="Stream Budget" value="15 ms" desc="<ESC>[36mTime limit for chunk loads per game tick.<ESC>[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms."
+  4 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
+  5 id=23 label="Back" value=- desc="<null>"
 [RENDER renderer_mode=0 fog=0] count=7 title="RENDER SETTINGS"
   0 id=24 label="FOV" value="72%" desc="<ESC>[36mChanges camera projection.<ESC>[0m Wider view shows more surroundings."
   1 id=25 label="Ray Steps" value="44" desc="<ESC>[0mHigher values trace rays farther. More work per pixel; lower is faster."
@@ -218,11 +220,17 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [ENGINE cursor 3 adj+] -> state=ENGINE cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[ENGINE cursor 4 select] -> state=MAIN cursor=1 show_log=0 show_file_log=0 dirty=1
+[ENGINE cursor 4 select] -> state=ENGINE cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [ENGINE cursor 4 adj-] -> state=ENGINE cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [ENGINE cursor 4 adj+] -> state=ENGINE cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 5 select] -> state=MAIN cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 5 adj-] -> state=ENGINE cursor=5 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ENGINE cursor 5 adj+] -> state=ENGINE cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [RENDER cursor 0 select] -> state=RENDER cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=76 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
@@ -433,7 +441,7 @@
 [MAIN] count=6 up-from-0 -> 5, down-from-last -> 0
 [PLAY] count=5 up-from-0 -> 4, down-from-last -> 0
 [NEW_WORLD] count=7 up-from-0 -> 6, down-from-last -> 0
-[ENGINE] count=5 up-from-0 -> 4, down-from-last -> 0
+[ENGINE] count=6 up-from-0 -> 5, down-from-last -> 0
 [RENDER] count=7 up-from-0 -> 6, down-from-last -> 0
 [DISPLAY] count=3 up-from-0 -> 2, down-from-last -> 0
 [WIFI] count=4 up-from-0 -> 3, down-from-last -> 0
