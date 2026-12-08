@@ -61,12 +61,19 @@ public:
   void* pixelContext;
   void (*drawPixelFn)(void*, int, int, bool);
   void (*clearFn)(void*);
+  // Page framebuffer rotated 180 degrees (the physical SSD1306 is mounted with setRotation(2)). Logical (x,y)
+  // then lives at physical (W-1-x, H-1-y). Only meaningful together with `pixels`.
+  bool flip180 = false;
 
   OledMenuCanvas()
       : pixels(nullptr), pixelContext(nullptr), drawPixelFn(nullptr), clearFn(nullptr) {}
   explicit OledMenuCanvas(uint8_t* framebuffer)
       : pixels(framebuffer), pixelContext(nullptr), drawPixelFn(nullptr), clearFn(nullptr) {}
-  void bind(uint8_t* framebuffer) {
+  void bind(uint8_t* framebuffer) { bindDirect(framebuffer, false); }
+  // Draw straight into an SSD1306 page buffer (byte = 8 vertically stacked pixels, LSB on top). flip=true when
+  // the buffer is the rotation-2 panel buffer of the physical display.
+  void bindDirect(uint8_t* framebuffer, bool flip) {
+    flip180 = flip;
     pixels = framebuffer;
     pixelContext = nullptr;
     drawPixelFn = nullptr;
@@ -75,6 +82,7 @@ public:
   void bindPixelSink(void* context,
                      void (*drawPixel)(void*, int, int, bool),
                      void (*clearDisplay)(void*)) {
+    flip180 = false;
     pixels = nullptr;
     pixelContext = context;
     drawPixelFn = drawPixel;
@@ -89,6 +97,7 @@ public:
 
   bool pixel(int x, int y) const {
     if (!pixels || (unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return false;
+    if (flip180) { x = OLED_MENU_W - 1 - x; y = OLED_MENU_H - 1 - y; }
     const size_t i = (size_t)(y >> 3) * OLED_MENU_W + (unsigned)x;
     return (pixels[i] & (uint8_t)(1U << (y & 7))) != 0;
   }
@@ -96,8 +105,10 @@ public:
   void setPixel(int x, int y, bool on = true) {
     if ((unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return;
     if (pixels) {
-      const size_t i = (size_t)(y >> 3) * OLED_MENU_W + (unsigned)x;
-      const uint8_t mask = (uint8_t)(1U << (y & 7));
+      int px = x, py = y;
+      if (flip180) { px = OLED_MENU_W - 1 - x; py = OLED_MENU_H - 1 - y; }
+      const size_t i = (size_t)(py >> 3) * OLED_MENU_W + (unsigned)px;
+      const uint8_t mask = (uint8_t)(1U << (py & 7));
       if (on) pixels[i] |= mask;
       else pixels[i] &= (uint8_t)~mask;
     } else if (pixelContext && drawPixelFn) {
@@ -111,15 +122,83 @@ public:
     const int y0 = y < 0 ? 0 : y;
     const int x1 = x + w > OLED_MENU_W ? OLED_MENU_W : x + w;
     const int y1 = y + h > OLED_MENU_H ? OLED_MENU_H : y + h;
+    if (x0 >= x1 || y0 >= y1) return;
+    if (pixels) {
+      // Whole page columns at once: one mask per 8-row page instead of one read-modify-write per pixel.
+      int px0 = x0, px1 = x1, py0 = y0, py1 = y1;
+      if (flip180) { px0 = OLED_MENU_W - x1; px1 = OLED_MENU_W - x0; py0 = OLED_MENU_H - y1; py1 = OLED_MENU_H - y0; }
+      for (int page = py0 >> 3; page <= ((py1 - 1) >> 3); ++page) {
+        const int top = py0 > page * 8 ? py0 : page * 8;
+        const int bot = py1 < page * 8 + 8 ? py1 : page * 8 + 8;
+        const uint8_t mask = (uint8_t)(((1U << (bot - top)) - 1U) << (top & 7));
+        uint8_t* row = pixels + (size_t)page * OLED_MENU_W;
+        if (on) for (int px = px0; px < px1; ++px) row[px] |= mask;
+        else for (int px = px0; px < px1; ++px) row[px] &= (uint8_t)~mask;
+      }
+      return;
+    }
     for (int py = y0; py < y1; ++py)
       for (int px = x0; px < x1; ++px) setPixel(px, py, on);
   }
 
   void hline(int x, int y, int w, bool on = true) {
     if (w <= 0 || (unsigned)y >= OLED_MENU_H) return;
-    const int x0 = x < 0 ? 0 : x;
-    const int x1 = x + w > OLED_MENU_W ? OLED_MENU_W : x + w;
-    for (int px = x0; px < x1; ++px) setPixel(px, y, on);
+    fillRect(x, y, w, 1, on);
+  }
+
+  // ---- Glyph blitter -------------------------------------------------------------------------------------
+  // The 1-bit fonts store one byte per column, LSB = top row: exactly the SSD1306 page layout. When the canvas
+  // owns a page buffer a glyph column is shifted by (y & 7) and OR-ed into at most two page bytes, instead of
+  // calling a pixel callback for every set bit. Same output as font_draw() with an integer origin.
+  static inline uint8_t rev8(uint8_t b) {
+    b = (uint8_t)((b >> 4) | (b << 4));
+    b = (uint8_t)(((b & 0xCC) >> 2) | ((b & 0x33) << 2));
+    return (uint8_t)(((b & 0xAA) >> 1) | ((b & 0x55) << 1));
+  }
+  bool canBlit() const { return pixels && font_bytesize == 1 && font_bitdepth == 1 && font_xstrip == 1; }
+  inline void pageOr(int page, int col, uint8_t m, bool on) {
+    if (!m || (unsigned)page >= (OLED_MENU_H >> 3)) return;
+    uint8_t& b = pixels[(size_t)page * OLED_MENU_W + col];
+    if (on) b |= m; else b &= (uint8_t)~m;
+  }
+  // Draws one glyph at integer (ox, oy) inside the font clip window; returns its advance like font_draw().
+  int blitGlyph(char ch, int ox, int oy, bool on) {
+    if (ch < 32 || ch >= 127) return 0;
+    const int o = fontReadWord(&font_current.pos[ch - 32]);
+    const int l = fontReadWord(&font_current.pos[ch - 31]) - o;
+    if (ox + l < font_clipMinX) return l;
+    if (ox >= font_clipMaxX) return l;
+    const int cmin = font_clipMinX > 0 ? font_clipMinX : 0;
+    const int cmax = font_clipMaxX < OLED_MENU_W ? font_clipMaxX : OLED_MENU_W;
+    for (int j = 0; j < l; ++j) {
+      const int xl = ox + j;
+      if (xl < cmin) continue;
+      if (xl >= cmax) break;
+      const uint8_t b = pgm_read_byte(&font_current.data[o + j]);
+      if (!b) continue;
+      if (!flip180) {
+        const uint16_t v = (uint16_t)((uint16_t)b << (oy & 7));
+        pageOr(oy >> 3, xl, (uint8_t)v, on);
+        pageOr((oy >> 3) + 1, xl, (uint8_t)(v >> 8), on);
+      } else {
+        const int r0 = (OLED_MENU_H - 1 - oy) - 7;
+        const uint16_t v = (uint16_t)((uint16_t)rev8(b) << (r0 & 7));
+        const int col = OLED_MENU_W - 1 - xl;
+        pageOr(r0 >> 3, col, (uint8_t)v, on);
+        pageOr((r0 >> 3) + 1, col, (uint8_t)(v >> 8), on);
+      }
+    }
+    return l;
+  }
+  // font_text() equivalent; the font and clip window are already set up by the caller.
+  int blitString(const char* text, int x, int y, bool on) {
+    int adv = 0;
+    const bool inflash = isPointerInFlash(text);
+    for (int i = 0, ch; (ch = inflash ? pgm_read_byte(&text[i]) : text[i]); ++i) {
+      adv += blitGlyph((char)ch, x + adv, y, on);
+      if (x + adv >= font_clipMaxX) break;
+    }
+    return adv;
   }
 
   // Draw through the shared project font engine. Nx7 is variable-width and
@@ -128,6 +207,11 @@ public:
     if (!text || maxChars <= 0) return x;
     font_load(&font_kouzuNx7, 1);
     font_setClip(0, OLED_MENU_W);
+    if (canBlit()) {
+      for (int i = 0; text[i] && i < maxChars; ++i) x += blitGlyph(text[i], x, y, on);
+      font_resetClip();
+      return x;
+    }
     oledMenuFontCanvas = this;
     oledMenuFontOn = on;
     font_drawfunc(oledMenuFontPixel);
@@ -140,6 +224,11 @@ public:
     if (!text || maxChars <= 0) return x;
     font_load(&font_kouzuNx8, 1);
     font_setClip(0, OLED_MENU_W);
+    if (canBlit()) {
+      for (int i = 0; text[i] && i < maxChars; ++i) x += blitGlyph(text[i], x, y, on);
+      font_resetClip();
+      return x;
+    }
     oledMenuFontCanvas = this;
     oledMenuFontOn = on;
     font_drawfunc(oledMenuFontPixel);
@@ -156,7 +245,7 @@ public:
     oledMenuFontCanvas = this;
     oledMenuFontOn = on;
     font_drawfunc(oledMenuFontPixel);
-    const int width = font_text(text, (float)x, (float)y, 0xFFFF, 255);
+    const int width = canBlit() ? blitString(text, x, y, on) : font_text(text, (float)x, (float)y, 0xFFFF, 255);
     font_resetClip();
     return x + width;
   }
@@ -168,7 +257,7 @@ public:
     oledMenuFontCanvas = this;
     oledMenuFontOn = on;
     font_drawfunc(oledMenuFontPixel);
-    const int width = font_text(text, (float)x, (float)y, 0xFFFF, 255);
+    const int width = canBlit() ? blitString(text, x, y, on) : font_text(text, (float)x, (float)y, 0xFFFF, 255);
     font_resetClip();
     return x + width;
   }
@@ -182,7 +271,7 @@ public:
     oledMenuFontCanvas = this;
     oledMenuFontOn = on;
     font_drawfunc(oledMenuFontPixel);
-    const int width = font_text(text, (float)x, (float)y, 0xFFFF, 255);
+    const int width = canBlit() ? blitString(text, x, y, on) : font_text(text, (float)x, (float)y, 0xFFFF, 255);
     font_resetClip();
     return x + width;
   }

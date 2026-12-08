@@ -154,6 +154,24 @@ static inline void platformOledMenuClear(void* context) {
   static_cast<LGFX_SSD1306*>(context)->fillScreen(0);
 }
 
+// Verifies at run time that the LovyanGFX panel buffer really is a page buffer and where logical (0,0) lands.
+// Returns 0 = unknown (keep the per-pixel sink), 1 = identity page layout, 2 = rotated 180 degrees.
+static inline int platformOledDirectProbe() {
+  uint8_t* fb = oled.framebuffer();
+  if (!fb) return 0;
+  oled.fillScreen(0);
+  oled.drawPixel(0, 0, (uint16_t)0xFFFF);
+  int mode = 0;
+  size_t ones = 0;
+  for (size_t i = 0; i < 1024; ++i) ones += (fb[i] != 0);
+  if (ones == 1) {
+    if (fb[0] == 0x01) mode = 1;
+    else if (fb[7 * 128 + 127] == 0x80) mode = 2;
+  }
+  oled.fillScreen(0);
+  return mode;
+}
+
 static inline bool platformBeginSsd1306Menu() {
   oled_ready = oled.init();
   if (!oled_ready) {

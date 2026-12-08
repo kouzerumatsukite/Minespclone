@@ -27,7 +27,14 @@ static void appSetup() {
   platformLog("[OLED] Initializing OLED...\n");
   platformHeapTrace("before OLED init");
   if (platformBeginSsd1306Menu()) {
-    oled_menu_canvas.bindPixelSink(&oled, platformOledMenuDrawPixel, platformOledMenuClear);
+    const int direct = platformOledDirectProbe();
+    if (direct != 0) {
+      oled_menu_canvas.bindDirect(oled.framebuffer(), direct == 2);
+      platformLog("[OLED] direct page framebuffer (%s)\n", direct == 2 ? "flip180" : "identity");
+    } else {
+      oled_menu_canvas.bindPixelSink(&oled, platformOledMenuDrawPixel, platformOledMenuClear);
+      platformLog("[OLED] direct probe failed; using per-pixel sink\n");
+    }
   } else {
     platformLog("[OLED] SSD1306 unavailable; continuing with remaining display\n");
   }

@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ax — HUD and fonts draw straight into the SSD1306 page framebuffer
+**Timestamp:** 2026-12-08 22:30 WITA (UTC+08:00)
+The ~87 ms HUD was per-pixel LovyanGFX `drawPixel` calls (function pointer + RGB565 + rotation per pixel). `OledMenuCanvas` can now bind the panel's own page buffer (`bindDirect(fb, flip180)`): `fillRect`/`hline` write whole page columns with one mask per 8-row page, and the 1 byte/column fonts (LSB = top row, same as the page layout) are shifted by `y&7` and OR-ed into at most two page bytes per glyph column (`blitGlyph`/`blitString`; used by `drawText`, `drawTextBig`, `drawTextClipped`, `drawTextClippedSmall`, `drawTextMarqueeSmall`). Rotation 2 is handled by mirroring (bit-reversed glyph columns). `setPixel` (dither, 6144 calls/frame) is also direct now. At boot `platformOledDirectProbe()` draws one pixel through LovyanGFX and checks where it lands; unknown layout falls back to the old pixel sink, and the log prints `[OLED] direct page framebuffer (flip180|identity)` or `direct probe failed`. Includes V63aw.
+Validation: source; host `tests/ui/oled_direct_test.cpp` (1200 random rect/hline/text ops, identity and flip180, pixel-identical to the sink path) and UI goldens unchanged; `tools/oled_gameplay_check.sh` passes; firmware compile and hardware not run. HUD gain unmeasured until the next `[OLED-TIME]` capture.
+
 # V63aw — V-Sweep (column renderer) now honours the 48-row OLED window
 **Timestamp:** 2026-12-08 21:58 WITA (UTC+08:00)
 V63at only windowed HDDA and the plane sweeps; V-Sweep (column by column, the TFT-style path) still resolved all 112 rows, so on hardware in V-Sweep V63at gave no gain. `sweepColumn` now marks only rows inside `render_row_lo/hi` as pending, so each column's depth march ends once the visible rows are resolved. Includes V63av.
