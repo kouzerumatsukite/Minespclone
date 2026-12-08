@@ -2539,7 +2539,7 @@ static void renderLcdWorld(float fps) {
 #if MINESPCLONE_SSD1306_MENU_ONLY
 // OLED-only gameplay: strips are dithered into the 1-bit canvas as they are produced (oledGameplayPixels),
 // rows 0..15 carry the HUD (refreshed at 4 Hz), rows 16..63 the 48-row centre crop of the 128x112 view.
-static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* px) {
+static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
   if (!px) return;
   const int top = deviceOledScreens::gameCropTop(VIEW_H);
   for (int yy = 0; yy < h; ++yy) {
@@ -2558,13 +2558,31 @@ static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* px) {
   }
 }
 
+static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* px) {
+  RPROF_T0(rp_d);
+  oledGameplayPixelsImpl(x, y, w, h, px);
+  RPROF_ADD(rp_d, dither_cyc);
+}
+
 // Per-second OLED gameplay timing (printed next to [FPS]): render = engine trace + dither into the 1-bit canvas
 // (includes platformYield() calls inside the renderer), hud = HUD/crosshair draw, flush = I2C transfer of the canvas.
-struct OledGameTiming { uint32_t render_us, hud_us, flush_us, max_render_us, max_flush_us, frames; };
+struct OledGameTiming { uint32_t render_us, hud_us, flush_us, max_render_us, max_flush_us, frames, other_us, period_frames; };
 static OledGameTiming oled_game_timing = {};
 static void oledGameTimingReport() {
   OledGameTiming& t = oled_game_timing;
   if (!t.frames) return;
+  {
+    // Render split (V-Sweep only): trace = render - dither - shade - sky - yield. Cycles -> ms at the CPU clock.
+    const float mhz = (float)ESP.getCpuFreqMHz();
+    const float per = 1000.0f * mhz * t.frames;
+    const RenderProf& r = render_prof;
+    const float dith = r.dither_cyc / per, shade = r.shade_cyc / per, sky = r.sky_cyc / per, yld = r.yield_cyc / per;
+    const float render = t.render_us / 1000.0f / t.frames;
+    float trace = render - dith - shade - sky - yld; if (trace < 0) trace = 0;
+    platformSerialPrintf("[RENDER-SPLIT] trace %.1f | shade %.1f | dither %.1f | sky %.1f | yield %.1f ms/frame | other(loop outside render) %.1f ms/frame\n",
+                         trace, shade, dith, sky, yld, t.period_frames ? t.other_us / 1000.0f / t.period_frames : 0.0f);
+    render_prof = RenderProf{};
+  }
   platformSerialPrintf("[OLED-TIME] render %.1f ms avg (max %.1f) | hud %.1f ms | flush %.1f ms avg (max %.1f) | %u frames\n",
                        t.render_us / 1000.0f / t.frames, t.max_render_us / 1000.0f, t.hud_us / 1000.0f / t.frames,
                        t.flush_us / 1000.0f / t.frames, t.max_flush_us / 1000.0f, (unsigned)t.frames);
@@ -2579,6 +2597,15 @@ static void oledGameTimingReport() {
 
 static void renderOledWorld(float fps) {
   if (!ensureOledMenuCanvas()) return;
+  // Loop time outside this function (input, physics, streaming, WiFi): gap between frame starts minus the
+  // previous frame's time inside this function. Gaps over 1 s (menus, pauses) are ignored.
+  static uint32_t prev_start_us = 0, prev_total_us = 0;
+  const uint32_t frame_start_us = platformMicros();
+  if (prev_start_us) {
+    const uint32_t gap = frame_start_us - prev_start_us;
+    if (gap < 1000000UL && gap > prev_total_us) { oled_game_timing.other_us += gap - prev_total_us; ++oled_game_timing.period_frames; }
+  }
+  prev_start_us = frame_start_us;
   if (oled_game_clear_pending) { oled_menu_canvas.clear(); oled_game_clear_pending = false; }
   if (cfg.play_mode == 1) {
     oled_menu_canvas.clear();
@@ -2629,6 +2656,7 @@ static void renderOledWorld(float fps) {
     if (fl > oled_game_timing.max_flush_us) oled_game_timing.max_flush_us = fl;
     ++oled_game_timing.frames;
   }
+  prev_total_us = platformMicros() - frame_start_us;
 }
 #endif
 

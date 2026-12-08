@@ -1,5 +1,16 @@
 #pragma once
 // Texture atlas, traversal algorithms and viewport dispatch; requires world.h.
+// OLED-only builds profile V-Sweep with the CPU cycle counter (a few cycles per call, ~1 ms per frame in total):
+// shade = texture/fog colour of hit pixels, sky = sky fill, yield = platformYield() inside the renderer.
+#if MINESPCLONE_SSD1306_MENU_ONLY
+struct RenderProf { uint32_t shade_cyc, sky_cyc, yield_cyc, dither_cyc, hits; };
+static RenderProf render_prof = {};
+#define RPROF_T0(v) const uint32_t v = ESP.getCycleCount()
+#define RPROF_ADD(v, field) (render_prof.field += ESP.getCycleCount() - (v))
+#else
+#define RPROF_T0(v) ((void)0)
+#define RPROF_ADD(v, field) ((void)0)
+#endif
 // Compile-time 16x16 procedural texture atlases. ENGINE_FLASH keeps these
 // immutable tables in program flash on ESP targets instead of consuming DRAM.
 template<size_t N>
@@ -695,10 +706,12 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   // ends as soon as the visible rows are done (OLED gameplay shows a 48-row crop of the view).
   const int row_lo = render_row_lo, row_hi = render_row_hi;
   int remaining = row_hi - row_lo;
+  RPROF_T0(rp_sky);
   for (int py = row_lo; py < row_hi; ++py) {
     pending[py >> 5] |= 1U << (py & 31);
     dst[py] = renderSky(sweep_slope[py]);
   }
+  RPROF_ADD(rp_sky, sky_cyc);
   LAB_SWEEP_TRACE_BEGIN(ox,oy,oz,dx,dz,sweep_slope);
   int vx = ox >> FP_SHIFT, vz = oz >> FP_SHIFT;
   const int ey = oy >> FP_SHIFT;
@@ -875,7 +888,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             LAB_SWEEP_TRACE_WORD(word,1U<<bit,3,vx,vy,vz,t,block,t,0);
             LAB_SWEEP_TRACE_END_WORD(word,1U<<bit,t);
             LAB_SWEEP_PIXEL(py,5,1);LAB_SWEEP_HIT(py,block,hitAxis,slope,t,u,v,dx,dz);
-            dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog);
+            { RPROF_T0(rp_sh); dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog); RPROF_ADD(rp_sh, shade_cyc); }
             pending[word] &= ~(1U<<bit);
             --remaining;
           }
@@ -922,7 +935,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
     platformBeginPixels();
     platformPixels(x,0,1,VIEW_H,strip_buf);
     platformEndPixels();
-    if (((x-start)&7)==0) platformYield();
+    if (((x-start)&7)==0) { RPROF_T0(rp_y); platformYield(); RPROF_ADD(rp_y, yield_cyc); }
   }
 }
 

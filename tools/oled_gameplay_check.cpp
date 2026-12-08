@@ -62,5 +62,6 @@ int main(int argc, char** argv) {
     }
   }
   fprintf(stderr, "[GAME] row window equivalence: %s\n", windowBad ? "FAILED" : "ok (renderers 0-3 x all output modes)");
+  oled_game_timing.frames = 1; oled_game_timing.render_us = 1000; oledGameTimingReport();  // exercises the [RENDER-SPLIT] print path
   return (bad || windowBad) ? 2 : 0;
 }
