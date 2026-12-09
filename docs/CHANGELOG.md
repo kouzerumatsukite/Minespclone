@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63bu — compile fix: `bit` macro clash in px1.h
+**Timestamp:** 2026-12-09 21:55 WITA (UTC+08:00)
+The ESP8266 build failed in `px1.h` (owner's Arduino IDE log, core 3.1.2, LovyanGFX 1.3.0): the core's `Arduino.h` defines `#define bit(b) (1UL << (b))`, which replaced the decoder's `bit()` method. Renamed `px1::Decoder::bit()` → `readBit()` (7 lines; same logic). The host mocks (`tests/ui/mock/Arduino.h`, `tests/files/mock.h`) now define the same core macros (`bit`, `_BV`, `lowByte`, `highByte`, `bitRead/Set/Clear/Write`), so this kind of clash fails on the host: checked by building the old `px1.h` against the new mock (fails like the device build). No other firmware identifier uses a core macro name. This is the first firmware compile of anything since V63bd; the compiler stopped at this error, so later files (V63be–V63bt) may still have errors of their own. Version V63bu. Includes V63bt.
+Validation: source; `tests/ui/run.sh` (goldens, routes, oled_direct, log filter/limit, display detection ×4), `tests/cpp` (same pass/fail set), handlers tests ESP8266/ESP32, page JS, `oled_gameplay_check.sh`, previews, captures, px1 bench pass; firmware compile: V63bt failed here (owner), V63bu not yet compiled; hardware not run.
+
 # V63bt — four OLED wirings on the D1 mini (owner's pin plan)
 **Timestamp:** 2026-12-09 20:49 WITA (UTC+08:00)
 Boot detection now follows the owner's pin plan. Probe order and result (ESP8266 / Wemos D1 mini):

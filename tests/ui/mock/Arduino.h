@@ -16,6 +16,16 @@
 #define ICACHE_RAM_ATTR
 #define ICACHE_FLASH_ATTR
 #define HEX 16
+// V63bu: function-like macros the ESP8266 core's Arduino.h defines (3.1.2), so a firmware identifier with the same
+// name fails on the host too (px1::Decoder::bit() only failed in the real build).
+#define bit(b) (1UL << (b))
+#define _BV(b) (1UL << (b))
+#define lowByte(w) ((uint8_t) ((w) & 0xff))
+#define highByte(w) ((uint8_t) ((w) >> 8))
+#define bitRead(value, bit) (((value) >> (bit)) & 0x01)
+#define bitSet(value, bit) ((value) |= (1UL << (bit)))
+#define bitClear(value, bit) ((value) &= ~(1UL << (bit)))
+#define bitWrite(value, bit, bitvalue) ((bitvalue) ? bitSet(value, bit) : bitClear(value, bit))
 #define DEC 10
 #define PSTR(s) (__extension__({static const char __c[] = (s); &__c[0];}))
 class __FlashStringHelper;

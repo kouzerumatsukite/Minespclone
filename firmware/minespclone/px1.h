@@ -220,7 +220,7 @@ struct Decoder {
     blockRaw = blockBytes = bitBuf = 0; bitCount = 0; ended = error = false; op = 0; remaining = groupsLeft = 0;
     for (unsigned i = 0; i < sizeof FILE_MAGIC; ++i) if (rd(ctx) != FILE_MAGIC[i]) { ended = true; error = true; return; }
   }
-  int bit() {
+  int readBit() {
     if (!bitCount) {
       if (!blockBytes) { error = true; return 0; }
       const int b = rd(ctx); if (b < 0) { error = true; return 0; }
@@ -228,9 +228,9 @@ struct Decoder {
     }
     --bitCount; return (int)((bitBuf >> bitCount) & 1U);
   }
-  uint32_t bits(uint32_t n) { uint32_t v = 0; while (n--) v = (v << 1) | (uint32_t)bit(); return v; }
-  uint32_t readCount() { uint32_t q = (uint32_t)bit(), v = bits(4); while (q && !error) { q = (uint32_t)bit(); v = (v << 6) | bits(6); } return v + 1; }
-  uint32_t readVlq() { uint32_t v = 0; for (int g = 0; g < 5; ++g) { const uint32_t p = (uint32_t)bit(); v = (v << 7) | bits(7); if (!p) return v + 1; } error = true; return 1; }
+  uint32_t bits(uint32_t n) { uint32_t v = 0; while (n--) v = (v << 1) | (uint32_t)readBit(); return v; }
+  uint32_t readCount() { uint32_t q = (uint32_t)readBit(), v = bits(4); while (q && !error) { q = (uint32_t)readBit(); v = (v << 6) | bits(6); } return v + 1; }
+  uint32_t readVlq() { uint32_t v = 0; for (int g = 0; g < 5; ++g) { const uint32_t p = (uint32_t)readBit(); v = (v << 7) | bits(7); if (!p) return v + 1; } error = true; return 1; }
   uint8_t emit(uint8_t x) {
     abs.touch(x); del.touch((uint8_t)(x - prev)); prev = x;
     ring[outCount % WINDOW] = x; ++outCount; --blockRaw; return x;
@@ -253,7 +253,7 @@ struct Decoder {
     const uint32_t o = bits(3);
     if (error) return false;
     switch (o) {
-      case 0: { delta = bit() != 0; op = 2; remaining = 1; return true; }          // single LRU = 1-element stream
+      case 0: { delta = readBit() != 0; op = 2; remaining = 1; return true; }          // single LRU = 1-element stream
       case 1: op = 1; remaining = readCount(); return !error;
       case 2: case 3: delta = o == 3; op = 2; remaining = readCount(); return !error;
       case 4: case 5: delta = o == 5; op = 3; groupsLeft = readCount(); remaining = 0; return !error;
@@ -282,10 +282,10 @@ struct Decoder {
         case 2: if (!lruAt(delta, bits(4), x)) { ended = true; return -1; } break;
         case 3:
           if (!remaining) {
-            const int b0 = bit(), b1 = bit();
+            const int b0 = readBit(), b1 = readBit();
             if (!b0 && !b1) { remaining = 2; gWidth = 3; } else if (!b0) { remaining = 3; gWidth = 2; }
             else if (!b1) { remaining = 6; gWidth = 1; }
-            else if (!bit()) { remaining = 5; gWidth = 1; } else if (!bit()) { remaining = 4; gWidth = 1; } else { remaining = 1; gWidth = 4; }
+            else if (!readBit()) { remaining = 5; gWidth = 1; } else if (!readBit()) { remaining = 4; gWidth = 1; } else { remaining = 1; gWidth = 4; }
             --groupsLeft;
           }
           if (!lruAt(delta, bits(gWidth), x)) { ended = true; return -1; }

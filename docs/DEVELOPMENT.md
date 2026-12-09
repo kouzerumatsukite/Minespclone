@@ -23,6 +23,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63bu: compile fix — `px1::Decoder::bit()` clashed with the ESP8266 core's `bit()` macro (owner's compile of V63bt); renamed `readBit()`, host mocks now define the core macros | firmware | host tests pass; recompile pending (first device compile since V63bd, more errors possible) |
 | 🟡 V63bt: four OLED wirings from the owner's plan (D7/D6 2-bit capable, D4/D6 dual, D6/D4 legacy, D2/D1), CS held high and SCK never touched while probing; ESP32 dual SCL 22 | firmware | host tests pass (each wiring × address × build mode, swapped-pair check); compile and hardware pending |
 | 🟡 V63bs: display chosen at boot — SSD1306 on MOSI/MISO → OLED only, on SDA 12/SCL 2 → dual, else TFT; `MINESPCLONE_DISPLAY` forces; one output mode saved per display kind | firmware | host tests pass (real probe vs simulated panels, 4 build modes; 0 TFT calls in OLED-only mode; OLED frames identical to V63br); compile and hardware pending |
 | 🟡 V63bp–V63br: new boot splash (V63br: TFT terrain + Nx8 title, OLED cube top brightest) with the version (OLED: canvas + project fonts, iso block, terrain skyline; TFT: iso grass block, version pill) | firmware | host previews; SSD1306 branch first compiled by the firmware build; hardware pending |
@@ -126,14 +127,14 @@ Firmware / streaming / rendering
 
 Tests
 - ⬜ Pre-existing failures: `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `oled_menu_test` (`canvas.pixel(x,39)` assertion), `tests/cpp/native_test.cpp` (`MinespcloneDiag` not declared at `renderer.h:1595`). All predate the V63o merge.
-- ⬜ No ESP toolchain in the container: firmware compiles happen only on the owner's machine.
+- ⬜ No ESP toolchain in the container: firmware compiles happen only on the owner's machine. Since V63bu the host mocks define the ESP8266 core's function-like macros (`bit`, `lowByte`, ...) to catch name clashes early.
 
 Docs
 - ⬜ Changelog timestamps unknown: V63c, V63h, V62v; V61c, V61B, V61 have times without a timezone; V60f–V60j and V61p.3 times disagree with their packages.
 
 ## 5. Next up
 
-1. ⬜ **Flash V63bt** (includes V63be–V63bs) on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
+1. ⬜ **Compile and flash V63bu** (includes V63be–V63bt; V63bt failed to compile on the `bit` macro). If the compile stops again, send the log. Flash it on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
    - the boot `[FLASH] LittleFS used ... (probe N us); log limit ... (max ...)` line,
    - `[LOG-TIME]` during gameplay, and a `[LOG] session closed: T B of text stored as P B PX1 (R%)` line (turn Log to Flash off and on, or reboot),
    - `[FPS]` / `[RENDER-SPLIT]` to confirm PX1 logging costs nothing visible.
@@ -194,6 +195,7 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63bm | /files Stage 2 | 🟡 host-validated |
 | V63bn–br | PX1 spec and lab, /files bundles, boot splash | 🟡 host-validated |
 | V63bs–bt | Display detected at boot (OLED only / dual / TFT), four OLED wirings | 🟡 host-validated |
+| V63bu | px1.h `bit` macro compile fix | 🟡 owner compile pending |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
 | V65 | Performance lab and world editor | 📝 proposed |
 | V66 | Authoritative ESP world server | 📝 proposed |

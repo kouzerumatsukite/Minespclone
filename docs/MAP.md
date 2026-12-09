@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-09 20:49:36 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `b490db7c3736` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-09 21:55:57 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `747e04dd5d01` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -82,7 +82,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `tests/ui/golden/menu_snapshot_oled.txt` | 12988 | 167 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
 | `tests/cpp/oled_marquee_state_test.cpp` | 3334 | 62 | Native test for the OLED description split and marquee state machine (device_oled_menu.h). |
 | `tests/ui/golden/menu_snapshot.txt` | 55222 | 519 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
-| `tests/ui/mock/Arduino.h` | 8066 | 157 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
+| `tests/ui/mock/Arduino.h` | 8673 | 167 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
 | `tests/ui/mock/FS.h` | 4491 | 81 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
 | `tests/ui/mock/ESP8266WiFi.h` | 2254 | 44 | Mock WiFi and IPAddress. |
 | `tests/ui/mock/ESPAsyncWebServer.h` | 5332 | 82 | Mock AsyncWebServer, AsyncWebSocket and request objects. |

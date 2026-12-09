@@ -1,6 +1,7 @@
 // Minimal mocks of the Arduino / ESPAsyncWebServer surface used by device_files.h (host test only).
 #pragma once
 #include <string>
+#define bit(b) (1UL << (b))   // V63bu: as in the ESP8266 core, so a clashing identifier fails here too
 #include <algorithm>
 #include <iterator>
 #include <vector>
