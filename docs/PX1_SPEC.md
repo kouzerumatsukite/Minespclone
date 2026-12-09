@@ -176,3 +176,44 @@ Rules:
 - **Count 1 in long form:** `1 0000  0 000000` also decodes to count 1. Under `110` / `111` it is read as the LZ escape, the same as `0 0000`. Encoders should only use the short form, and the spec could forbid the long form outright.
 - **Adaptive groups with an empty cache:** the format does not say what a 1-bit index means when the cache holds only one entry; the reference decoder treats an index past the end as an error.
 - **No end marker or checksum** in bare PX1 (section 6); the container in section 9 supplies lengths but no checksum.
+
+## 11. Format v2 candidates (lab only, not adopted)
+
+Nothing in this section is implemented in any decoder. The numbers come from `tools/px_lab` and are **size-only**: the new tokens are written with exact bit lengths, but no decoder reads them yet, so round trips are not checked. A v2 stream would carry format version byte 2 so that v1 decoders refuse it instead of misreading it.
+
+Why the room exists: the log encoder emits only `001` RAW, `010` fixed LRU stream and `110` RLE/LZ. In v1 the LZ token costs about 30 bits (`110` + `0 0000` escape + VLQ distance + VLQ length), and literals are about 55% of the output bits. Under version 2, the opcodes logs never use (`011`, `111`) can be redefined. The delta forms they carry in v1 would be dropped from v2 streams.
+
+### Candidate tokens
+
+| Opcode (v2) | Token | Bits | Meaning |
+|---|---|---|---|
+| `011` | Short LZ | 3 + 10 (dist − 1) + 5 (len − 4) = 18 | distance 1..1024, length 4..35; longer or wider matches use the v1 `110` LZ |
+| `111` | Repeat distance | 3 + slot (0 or 1) + 5 (len − 2) = 8 or 9 | copy from a remembered distance, length 2..33 |
+
+Repeat slots: the decoder remembers the last 1 or 2 distances (`rep0` = most recent). A new LZ distance is pushed to the front. Using `rep1` swaps it to the front. This is "keep going with the same distance" after a run is interrupted: `[MENU-RENDER] full total=36752…` followed by `…38396…` resumes at the same distance after each changed digit. With two slots, a log that alternates two line types keeps both distances.
+
+### Measured (21 captures, 2,873,283 B of text, 1024 B window)
+
+| Setup | Output | Ratio | vs v1 |
+|---|---|---|---|
+| v1 (today) | 575,019 B | 20.01% | — |
+| + short LZ | 502,224 B | 17.48% | −12.7% |
+| + short LZ + 1 repeat slot | 460,850 B | 16.04% | −19.9% |
+| + short LZ + 2 repeat slots | **448,871 B** | **15.62%** | **−21.9%** |
+| + short LZ + 1 slot + sequence tokens | 459,483 B | 15.99% | −20.1% |
+| + short LZ + 2 slots + sequence tokens | 448,828 B | 15.62% | −21.9% |
+
+Match mix with 2 slots: 11,201 long, 35,049 short, 21,817 `rep0`, 6,079 `rep1`. Nearly 4 in 10 matches reuse a remembered distance.
+
+Sequence tokens (every LZ token carries a 2-bit literal count, and up to 3 RAW literals ride inside it) are **not worth it**. About 36 KB of literals moved inline, but the 2 bits added to every token cancel the gain once two repeat slots exist.
+
+Costs: the encoder state grows by 8 B (two distances). Encode speed on the host is unchanged within noise. Every decoder (`px1.h`, the /files page JS, `tools/px1log.py`) needs the two new tokens and the version check.
+
+### Other ideas measured
+
+- **Persistent dictionary** (V63cn): 1.6 KB of flash, held-out logs 22.9% → 20.2%. Parked by the owner. It is independent of the tokens above and could stack with them.
+- **Patch then resume** (one token that changes one byte and continues the same match): estimated ~2% on top of short LZ. A `rep0` token after the changed byte does the same job, so it is probably redundant now.
+- **Delta at distance** (literals coded as differences from the byte at the last match distance): measured in the same session and not a win (583,200 vs ~616,706 bits in that comparison); dropped.
+- **Smaller window** (V63cl): 512 B saves 512 B of RAM, logs 20.0% → 23.1%.
+
+Reproduce: `python3 tools/px_lab/px1_v2_gen.py`, then build `tools/px_lab/px1_v2_bench.cpp` with `-DV2_SHORT=1 -DV2_REP=2 -DV2_SEQ=0` (see `tools/px_lab/README.md`).

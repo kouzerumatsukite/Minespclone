@@ -16,7 +16,18 @@
 
 namespace px1 {
 
-static const uint32_t WINDOW = 1024;        // LZ history
+static const uint32_t WINDOW = 1024;        // LZ history (format: the decoder always keeps this much)
+// Encoder history. May be smaller than WINDOW (less RAM, shorter matches); files stay readable by every decoder.
+#ifndef PX1_ENC_WINDOW
+#define PX1_ENC_WINDOW 1024
+#endif
+static const uint32_t ENC_WINDOW = PX1_ENC_WINDOW;
+// PX1_LZ 0: no back-references; the encoder keeps no history and no hash table (RAW, RLE and LRU runs only).
+#ifndef PX1_LZ
+#define PX1_LZ 1
+#endif
+static const uint32_t ENC_HIST = PX1_LZ ? ENC_WINDOW : 0;
+static_assert(PX1_ENC_WINDOW >= 64 && PX1_ENC_WINDOW <= 1024, "PX1_ENC_WINDOW must be 64..WINDOW");
 #ifndef PX1_CHUNK
 #define PX1_CHUNK 256
 #endif
@@ -82,8 +93,8 @@ struct BitWriter {
 
 // ---------------------------------------------------------------------------------------------------------------
 struct Encoder {
-  uint8_t buf[WINDOW + CHUNK];   // history (up to WINDOW bytes) followed by pending input
-  uint16_t head[PX1_HASH_SETS][PX1_HASH_WAYS];  // low 16 bits of stream positions of recent 3-byte prefixes, newest first
+  uint8_t buf[ENC_HIST + CHUNK];   // history (up to ENC_HIST bytes) followed by pending input
+  uint16_t head[PX1_LZ ? PX1_HASH_SETS : 1][PX1_LZ ? PX1_HASH_WAYS : 1];  // low 16 bits of stream positions of recent 3-byte prefixes, newest first
   uint16_t hist, pend;           // bytes of history / pending in buf
   uint16_t ins;                  // next buf index to insert into head[]
   uint32_t base;                 // stream position of buf[0]
@@ -101,6 +112,7 @@ struct Encoder {
     return (h >> 20) % PX1_HASH_SETS;
   }
   void insertUpTo(uint32_t limit, uint32_t end) {
+    if (!PX1_LZ) return;
     for (; ins < limit && ins + 2U < end; ++ins) {
       uint16_t* set = head[hash3(buf + ins)];
       for (int w = PX1_HASH_WAYS - 1; w > 0; --w) set[w] = set[w - 1];
@@ -109,12 +121,12 @@ struct Encoder {
   }
   // Longest match for position i among the hash set's candidates (0 if none of at least 4 bytes).
   uint32_t findMatch(uint32_t i, uint32_t end, uint32_t& bestDist) const {
-    if (i + 3 > end) return 0;
+    if (!PX1_LZ || i + 3 > end) return 0;
     const uint16_t* set = head[hash3(buf + i)];
     uint32_t best = 0;
     for (int w = 0; w < PX1_HASH_WAYS; ++w) {
       const uint32_t dist = (uint16_t)((uint16_t)(base + i) - set[w]);
-      if (dist < 1 || dist > WINDOW || dist > i) continue;
+      if (dist < 1 || dist > ENC_WINDOW || dist > i) continue;
       const uint8_t* a = buf + i; const uint8_t* b = buf + i - dist;
       uint32_t len = 0; while (i + len < end && a[len] == b[len]) ++len;
       if (len > best || (len == best && dist < bestDist)) { best = len; bestDist = dist; }
@@ -189,12 +201,12 @@ struct Encoder {
     const uint32_t hdr = (0xAUL << 20) | ((uint32_t)(pend - 1) << 11) | payload;
     dst[0] = (uint8_t)(hdr >> 16); dst[1] = (uint8_t)(hdr >> 8); dst[2] = (uint8_t)hdr;
     rawIn += pend; packedOut += BLOCK_HEADER + payload;
-    // Slide: keep the last WINDOW bytes as history.
+    // Slide: keep the last ENC_HIST bytes as history.
     uint32_t total = end;
-    if (total > WINDOW) {
-      const uint32_t shift = total - WINDOW;
-      memmove(buf, buf + shift, WINDOW);
-      base += shift; ins = (uint16_t)(ins > shift ? ins - shift : 0); total = WINDOW;
+    if (total > ENC_HIST) {
+      const uint32_t shift = total - ENC_HIST;
+      if (ENC_HIST) memmove(buf, buf + shift, ENC_HIST);
+      base += shift; ins = (uint16_t)(ins > shift ? ins - shift : 0); total = ENC_HIST;
     }
     hist = (uint16_t)total; pend = 0;
     return BLOCK_HEADER + payload;

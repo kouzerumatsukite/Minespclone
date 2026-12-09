@@ -1,4 +1,54 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63co — PX1 v2 token candidates measured (tools + spec only)
+**Timestamp:** 2026-12-10 02:04 WITA (UTC+08:00)
+Owner ideas: a short LZ opcode, a "keep going with the same distance" opcode, two remembered distances for alternating line types, and sequence tokens (literal count merged into the next match). New lab: `tools/px_lab/px1_v2_gen.py` (generates `px1v2lab.h` from the firmware's `px1.h` with switches `V2_SHORT`, `V2_REP` 0/1/2, `V2_SEQ`) and `px1_v2_bench.cpp`. **Size-only**: exact bit lengths, no decoder for the new tokens yet.
+| Setup (21 captures, 2,873,283 B) | Output | Ratio |
+|---|---|---|
+| v1 today | 575,019 B | 20.01% |
+| short LZ (`011`, 18 bits) | 502,224 B | 17.48% |
+| + 1 repeat slot (`111`, 8 bits) | 460,850 B | 16.04% |
+| + 2 repeat slots (`rep0`/`rep1`, 9 bits) | **448,871 B** | **15.62%** |
+| + 2 slots + sequence tokens | 448,828 B | 15.62% |
+Two slots: 4 in 10 matches reuse a remembered distance (21,817 `rep0`, 6,079 `rep1`). Sequence tokens moved ~36 KB of literals inline, but the 2-bit count on every token cancels the gain, so they are dropped. Written up as `docs/PX1_SPEC.md` section 11 "Format v2 candidates" together with the dictionary (parked), patch-then-resume and delta-at-distance results. The firmware is unchanged except the version string. Version V63co. Includes V63cn.
+Validation: host experiment only (size-only); no firmware change.
+
+# V63cn — PX1 log dictionary experiment (tools only)
+**Timestamp:** 2026-12-10 01:29 WITA (UTC+08:00)
+Owner idea: the log encoder never uses 5 of PX1's 8 opcodes, so a log-specific feature could use them. First candidate measured: a **persistent dictionary** of frequent log fragments that LZ can reference at any time (distances above the 1 KB window point into it). On a device it would be flash data (dictionary + its hash table); encoder and decoder RAM stay the same. No opcode needed. Lab only: `tools/px_lab/px1_dict_build.py`, `px1_dict_gen.py` (generates `px1dict.h` from the firmware's `px1.h`), `px1_dict_bench.cpp`, `log_dict_v63cn.bin`. The firmware is unchanged.
+Honest split: dictionary built from 11 of the 21 captures, scored on the other 10 (1,293,284 B); all round trips exact.
+| Encoder | No dictionary | 256 B dict | 512 B | 1 KB | 1.6 KB |
+|---|---|---|---|---|---|
+| 1024 B window (2,607 B RAM) | 22.86% | 22.07% | 21.57% | 20.52% | **20.21%** |
+| 512 B window (2,095 B RAM) | 26.12% | 24.19% | 23.43% | 21.92% | **21.58%** |
+The 1.6 KB dictionary makes logs about 12% smaller (in-sample 12.6%, held-out 11.6%: little overfitting). Small files gain most (a 15 KB capture: 7,092 → 6,387 B with the 512 B window). **512 B window + dictionary (21.58%) beats today's 1 KB window without one (22.86%) while using 512 B less RAM.** Costs: about 1.7 KB flash for the dictionary plus a hash table (2 KB at 256x4; could be smaller), ~30% slower encoding on the host, and a format change (version byte 2) that the /files page JS and `px1log.py` would have to follow; a dictionary built from today's logs loses value as log formats change. Version V63cn. Includes V63cm.
+Validation: host experiment only; no firmware change.
+
+# V63cm — PX1 without LZ measured (`PX1_LZ`), window sweep
+**Timestamp:** 2026-12-10 01:23 WITA (UTC+08:00)
+`px1.h` gets `PX1_LZ` (default 1, unchanged): with 0 the encoder keeps no history and no hash table, only RAW, RLE and 4-bit LRU runs (the parts PX1 shares with the voxel codec). `tools/px1_window_bench.cpp` prints whether LZ is on. Same 21 logs (2,873,283 B), all round trips exact:
+| Encoder | Logger RAM | Ratio |
+|---|---|---|
+| LZ, 1024 B window (current) | 2,607 B | 20.01% |
+| LZ, 512 B | 2,095 B | 23.06% |
+| LZ, 256 B | 1,839 B | 35.49% |
+| LZ, 128 B | 1,711 B | 40.37% |
+| no LZ | 559 B | 100.43% (larger than the text) |
+Log text uses far more than 16 distinct bytes, so LRU runs of 4+ are rare; nearly all the gain is from LZ. Below 512 B the ratio drops fast while RAM barely moves (the 1 KB hash table stays). The PX1 log encoder emits RAW, RLE, LRU runs and LZ only; the adaptive group and delta streams are in the format and the decoder but unused by it. Version V63cm. Includes V63cl.
+Validation: source; `px1_codec_test` passes with `PX1_LZ=0` and at the default; `tests/ui/run.sh` passes. No firmware behaviour change.
+
+# V63cl — PX1 encoder window as a build option, window benchmark
+**Timestamp:** 2026-12-10 01:13 WITA (UTC+08:00)
+Owner question while looking at heap (Log to Flash on, Auto pool): what does the 1 KB window cost versus 512 B? `px1.h` gets `PX1_ENC_WINDOW` (default 1024, so nothing changes): the encoder's history size, separate from the format's `WINDOW`, which the decoder keeps at 1024 so every file stays readable. New `tools/px1_window_bench.cpp` encodes files like the logger (line by line, 256 B blocks, optional periodic flush via `PXW_FLUSH`), decodes them back and prints sizes.
+Results on 21 serial captures/session logs (2,873,283 B), all round trips exact:
+| Encoder window / hash | Logger RAM | Packed | Ratio |
+|---|---|---|---|
+| 1024 B / 128x4 (current) | 2,607 B | 575,019 B | 20.01% |
+| 512 B / 128x4 | 2,095 B | 662,623 B | 23.06% |
+| 1024 B / 64x4 | 2,095 B | 673,565 B | 23.44% |
+| 512 B / 64x4 | 1,583 B | 716,826 B | 24.95% |
+With a flush every 2 KB of text: 1024 B 20.31%, 512 B 23.36%. Encode speed about the same (22–26 µs/KB on the host). Version V63cl. Includes V63ck.
+Validation: source; `px1_codec_test` passes at the default and with `PX1_ENC_WINDOW=512` (its 1024-window decoder reads the 512-window files); `tests/ui/run.sh` passes. No firmware behaviour change.
+
 # V63ck — docs: DEVELOPMENT.md header brought up to date
 **Timestamp:** 2026-12-10 01:02 WITA (UTC+08:00)
 Review by the owner's ChatGPT session: the header of `docs/DEVELOPMENT.md` still named the archive `Minespclone-V63br-full.zip`, "last updated 2026-12-09 18:40" and V63bd as the last flash, although every version since updated the tables below it. Header rewritten (version, hardware state: V63ce last flashed on the TFT, OLED re-run pending) and the "Where things stand" summary extended (first compile since V63bd, Wi-Fi work). `tests/ui/run.sh` now fails when the header does not name the version in `firmware_version.h` (checked by running it against the old header). No firmware change. Version V63ck. Includes V63cj.

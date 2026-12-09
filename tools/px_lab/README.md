@@ -27,3 +27,35 @@ encoder reaches 19.9% on 19 serial captures (`tools/px1_bench.sh`).
   RGB565 (PX2): −8.7% (23,508 → 21,453 B); 20 KB log (PX1): −1.4%; log with rep 4 too: −3.1%.
 
 Decoders take the same options: `PX1Decoder(symbol_bits=16, rep=4, short_len=True)`.
+
+## Persistent dictionary for PX1 logs (V63cn experiment)
+
+- `px1_dict_build.py OUT.bin BUDGET files...` picks the text fragments between numbers that repeat most across log lines.
+- `px1_dict_gen.py` generates `px1dict.h` from `firmware/minespclone/px1.h`: LZ distances above the 1 KB window point
+  into the dictionary (`dist = WINDOW + (dictLen - pos)`). The firmware header is not changed.
+- `px1_dict_bench.cpp`: same as `tools/px1_window_bench.cpp` with `PXD_DICT=dict.bin`.
+- `log_dict_v63cn.bin`: 1,659 B, 78 fragments, built from 11 of the 21 captures (every other file by name).
+
+Build and run (from the project root):
+```
+python3 tools/px_lab/px1_dict_gen.py
+g++ -std=c++17 -O2 -DPX1_ENC_WINDOW=512 -Itools/px_lab tools/px_lab/px1_dict_bench.cpp -o /tmp/pxd512
+PXD_DICT=tools/px_lab/log_dict_v63cn.bin /tmp/pxd512 test_logs...
+```
+Results on the 10 held-out captures (1,293,284 B): see docs/CHANGELOG.md, V63cn.
+
+## PX1 v2 token experiment (V63co, size-only)
+
+- `px1_v2_gen.py` generates `px1v2lab.h` from `firmware/minespclone/px1.h`, adding candidate tokens behind switches:
+  `V2_SHORT=1` short LZ (`011`, 18 bits), `V2_REP=0|1|2` repeat-distance slots (`111`, 8–9 bits), `V2_SEQ=1` 2-bit
+  literal count in every LZ token (up to 3 RAW literals inline).
+- `px1_v2_bench.cpp`: same as `tools/px1_window_bench.cpp`, but **size-only** (no decoder for the new tokens; round
+  trips are not checked). Prints the match mix and the literals carried inside tokens.
+
+Build and run (from the project root):
+```
+python3 tools/px_lab/px1_v2_gen.py
+g++ -std=c++17 -O2 -DV2_SHORT=1 -DV2_REP=2 -DV2_SEQ=0 -Itools/px_lab tools/px_lab/px1_v2_bench.cpp -o /tmp/pxv2
+/tmp/pxv2 test_logs...
+```
+Results: docs/PX1_SPEC.md section 11 (best: short LZ + 2 slots, 15.62% vs 20.01% today).

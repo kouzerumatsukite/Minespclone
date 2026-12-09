@@ -1,8 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-10 01:02 WITA (UTC+08:00)
-- **Version:** **V63ck** (this archive: `Minespclone-V63ck-full.zip`; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
-- **Hardware:** the owner last flashed **V63ce** (ESP8266 + ST7735, TFT only, 2026-12-10): compiles, boots, Wi-Fi keyboard validated. The OLED-only board boot-looped on V63cc (splash `pgm_read_word`, fixed in V63cd, not yet re-run). V63cf–V63ck are host-validated only.
+- **Last updated:** 2026-12-10 02:04 WITA (UTC+08:00)
+- **Version:** **V63co** (this archive: `Minespclone-V63co-full.zip`; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63ce** (ESP8266 + ST7735, TFT only, 2026-12-10): compiles, boots, Wi-Fi keyboard validated. The OLED-only board boot-looped on V63cc (splash `pgm_read_word`, fixed in V63cd, not yet re-run). V63cf–V63co are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -112,7 +112,7 @@ Flash and saves
 - ⬜ FLASH FULL movement: an edge whose columns hold unsaved edits stops the player 2 blocks inside the loaded window. Not tried on hardware.
 
 Logs and PX1
-- ⬜ PX1 recording keeps ~2.6 KB of heap for as long as Log to Flash is on (falls back to `.txt` if it cannot be allocated).
+- ⬜ PX1 recording keeps 2,607 B of heap for as long as Log to Flash is on (falls back to `.txt` if it cannot be allocated). V63cl–V63cm benchmarks: 512 B window saves 512 B for logs ~15% larger (20.0% → 23.1%); 256 B 35.5%; no LZ 100.4% (559 B). 512 B is the only cheaper setting worth considering. Owner report 2026-12-10: with Log to Flash on, the TFT build cannot enter a world on Auto pool (capture pending).
 - ⬜ The OLED/TFT saved-log viewer decodes from the start of the file on every redraw: estimated ~0.8 s per redraw for a full 128 KB `.px1` (~640 KB of text). Fix idea: decoder checkpoints every N blocks.
 - ⬜ Encode time per 256 B block on the ESP8266 is estimated (~0.3 ms) from the host bench, not measured.
 
@@ -244,6 +244,8 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | PX1 spec + Python decoder | Owner's bitstream: RAW, LRU singles/streams (fixed and adaptive), RLE, LZ, absolute and delta | ✅ decoder fixed (`_initial_byte`), copy in `tools/px1_decoder.py` |
 | PX1 Python encoder | Greedy encoder with delta LZ/RLE, fixed and adaptive LRU streams, prefill option | ✅ prototype, `tools/px_lab/` |
 | PX1 on device logs | C++ encoder/decoder (`px1.h`), JS port in /files, `tools/px1log.py` | 🟡 V63bk/V63bm host-validated |
+| PX1 log dictionary (V63cn lab) | Persistent 1.6 KB flash dictionary for LZ: held-out logs 22.9% → 20.2% (1 KB window), 26.1% → 21.6% (512 B window; beats today's 1 KB setup with 512 B less RAM). Needs format version 2 in all three decoders | 📝 measured, not adopted |
+| PX1 v2 tokens (V63co lab) | Short LZ `011` (18 bits) + two repeat-distance slots `111` (8–9 bits): logs 20.01% → 15.62% (−22%) on 21 captures; sequence tokens add nothing on top. Size-only, no decoder yet; needs format version 2 in all three decoders. Spec: `docs/PX1_SPEC.md` §11 | 📝 measured, not adopted |
 | PX2 | Same bitstream with 16-bit symbols; RGB565 frames 12–26% (PX1 15–33%, gzip 7–14%) | 🟡 Python prototype, `tools/px_lab/px_codec_*.py` |
 | Repeat-distance cache (`rep=N`, 2026-12-09) | MTF list of recent LZ distances, flag bit + index per LZ token | ✅ measured, not adopted: PX2 RGB565 −0% to +2.2% (only 2–13% of tokens repeat a recent distance; 444 distinct distances in 1240 tokens); PX1 logs −1.7% |
 | Short LZ lengths (`short_len`, 2026-12-09) | LZ length coded like a stream count (5 bits up to 16) instead of 8-bit VLQ | ✅ measured: PX2 RGB565 −8.7% (20.5% → 18.7% of raw); PX1 logs −1.4%; with rep=4 on logs −3.1% |
