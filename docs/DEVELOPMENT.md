@@ -1,8 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-10 02:04 WITA (UTC+08:00)
-- **Version:** **V63co** (this archive: `Minespclone-V63co-full.zip`; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
-- **Hardware:** the owner last flashed **V63ce** (ESP8266 + ST7735, TFT only, 2026-12-10): compiles, boots, Wi-Fi keyboard validated. The OLED-only board boot-looped on V63cc (splash `pgm_read_word`, fixed in V63cd, not yet re-run). V63cf–V63co are host-validated only.
+- **Last updated:** 2026-12-10 07:03 WITA (UTC+08:00)
+- **Version:** **V63cr** (this archive: `Minespclone-V63cr-full.zip`; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63cp–V63cr are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -17,19 +17,19 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 - **The "1 fps lock" (V63bc capture):** LittleFS was full of session logs (2,072,576 / 2,072,576 B), so region appends failed and the ring shift retried a ~420 ms save every frame. V63bd added a save back-off and failure details; the owner wiped `/logs` (139,264 B used afterwards).
 - **So that it cannot happen again (V63be–V63bk):** a Log Limit (default 256 KB, steps up to the flash size), a 128 KB flash reserve logs cannot touch, a FLASH FULL mode in gameplay (saves paused, edits kept in RAM, HUD warning), quit-time compaction that works with little free flash, and PX1-compressed session logs (~20% of the text size).
 - **/files:** Stage 1 verified on hardware (V63r). Stage 2 (file operations, PX1-compressed transfers, live log view) written and host-tested in V63bm.
-- **Display (V63bs–V63bt):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT), D6/D4 (the current board, OLED only) and D2/D1 (OLED only), else TFT only. TFT-only detection runs on hardware; OLED pending.
+- **Display (V63bs–V63bt, V63cq):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT) and D2/D1 (I2C default, OLED only; the owner's OLED board); nothing found = TFT only. The pre-V63bs D6/D4 wiring was dropped in V63cq.
 - **First compile + boot since V63bd (V63cc–V63ce, TFT):** two crash fixes from captures (`pgm_read_word` → two byte reads; Debug Trace render loop), the Wi-Fi keyboard validated end to end.
 - **Wi-Fi (V63cg–V63cj):** Wi-Fi Mode on its own page, captive portal + DNS + `minespclone.local`, network names and web login as `#define`s in `net_names.h`.
-- **Waiting on:** a flash of V63ck (first compile of DNS/mDNS) and the OLED retry (section 5).
+- **Waiting on:** a flash of V63cr (PX1 v2 logs and /files transfers; spawn pool regrow with Log to Flash on), the phone captive-portal popup check, and the OLED retry (section 5).
 
 ## 2. Active work
 
 | Item | Track | Status |
 |---|---|---|
-| 🟡 V63cj: web login user/password as `MINESPCLONE_HTTP_USER` / `MINESPCLONE_HTTP_PASS` in `net_names.h` | firmware | host tests incl. a renamed build; compile and hardware pending |
-| 🟡 V63ci: AP name, password and host name in `net_names.h` (#defines, used by firmware and menu text); AP name in white | firmware | host tests incl. a renamed build; compile and hardware pending |
-| 🟡 V63ch: 192.168.4.1 and minespclone.local in bright yellow in the Wi-Fi descriptions (TFT) | firmware | host render; compile and hardware pending |
-| 🟡 V63cg: Wi-Fi Mode as its own page (cursor on the current mode, AP/STA explained); Portal + DNS (captive portal on the AP, minespclone.local via mDNS, landing page for other host names) | firmware | host test `wifi_menu_test`; compile (first DNSServer/mDNS use) and hardware pending; heap cost unknown |
+| 🟡 V63cr: PX1 format version 2 (PX1-K, owner's layout) replaces v1 in the firmware encoder/decoder, the `/files` page JS (encoder + decoder) and `tools/px1log.py`; every op byte-aligned; v1 logs refused (viewer shows one line, `/files` an error) | firmware + page + tools | host: codec test (ASan, fuzz, v1 refusal, alignment), JS encoder = firmware byte for byte on captures up to 447 KB, handlers + page tests now in `run.sh`; compile and hardware pending |
+| 🟡 V63cq: old-build compatibility removed (owner: no legacy boards, nothing soldered) — D6/D4 OLED probe, pre-seed world metadata, log `opts.cfg` v1/v2, old renderer EEPROM codes, the one-time preset migration | firmware | host tests; compile and hardware pending |
+| 🟡 V63cp: Log to Flash no longer blocks world entry on Auto pool — a spawn preload short of slots releases the PX1 log writer (logging continues as `.txt`), rebuilds the pool and retries; otherwise a clear "Pool too small" line | firmware | host tests (`spawn_pool_retry_test`, `log_limit_test` case 10); compile and hardware pending |
+| ✅ V63cg–V63cj: Wi-Fi Mode page, Portal + DNS, `net_names.h` names, web login defines, yellow/white description text | firmware | **hardware (TFT, V63co, 2026-12-10)**: compiles, mode page, descriptions, `minespclone.local/files` over STA, login prompt at 192.168.4.1. Phone captive popup not confirmed |
 | ✅ V63bv–V63cd: Wi-Fi keyboard (spatial navigation, one layout table, cursor keys, CLR confirm, blinking caret, icon crash fix) | firmware | **hardware (TFT, V63ce, 2026-12-10)**: icons, SYM layout, caret, CLR arm/clear/timeout, \|← →\|, DONE connects |
 | 🟡 V63ce: Wi-Fi pages no longer repaint on log/status changes (flicker); MENU_RENDER trace only on real redraws (Debug Trace loop); OLED menu not redrawn per log line | firmware | host test; compile and hardware pending |
 | 🟡 V63cd: fix Exception 9 on the keyboard (icon rows read with `pgm_read_word`) and the OLED boot loop (same in the splash cube); run.sh refuses `pgm_read_word` | firmware | host; cause inferred from the V63cc dump; V63cd compile and hardware pending |
@@ -42,7 +42,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | 🟡 V63bw: keyboard defined once (`keyboard_layout.h`: x/width/line/kind per key, line table per display); OLED uses the TFT arrangement; shift icon on the TFT; line-based navigation identical on both displays | firmware | host test `keyboard_layout_test`; compile and hardware pending |
 | 🟡 V63bv: spatial Wi-Fi keyboard navigation (from the V63k-era branch) on TFT and OLED; TFT keyboard drawing/handler mismatches fixed (DEL, bottom row, SHOW, SYM rows) | firmware | superseded by V63bw's table; compile and hardware pending |
 | 🟡 V63bu: compile fix — `px1::Decoder::bit()` clashed with the ESP8266 core's `bit()` macro (owner's compile of V63bt); renamed `readBit()`, host mocks now define the core macros | firmware | host tests pass; recompile pending (first device compile since V63bd, more errors possible) |
-| 🟡 V63bt: four OLED wirings from the owner's plan (D7/D6 2-bit capable, D4/D6 dual, D6/D4 legacy, D2/D1), CS held high and SCK never touched while probing; ESP32 dual SCL 22 | firmware | host tests pass (each wiring × address × build mode, swapped-pair check); compile and hardware pending |
+| 🟡 V63bt: four OLED wirings from the owner's plan (D7/D6 2-bit capable, D4/D6 dual, D6/D4 legacy — dropped in V63cq, D2/D1), CS held high and SCK never touched while probing; ESP32 dual SCL 22 | firmware | host tests pass (each wiring × address × build mode, swapped-pair check); compile and hardware pending |
 | 🟡 V63bs: display chosen at boot — SSD1306 on MOSI/MISO → OLED only, on SDA 12/SCL 2 → dual, else TFT; `MINESPCLONE_DISPLAY` forces; one output mode saved per display kind | firmware | host tests pass (real probe vs simulated panels, 4 build modes; 0 TFT calls in OLED-only mode; OLED frames identical to V63br); compile and hardware pending |
 | 🟡 V63bp–V63br: new boot splash (V63br: TFT terrain + Nx8 title, OLED cube top brightest) with the version (OLED: canvas + project fonts, iso block, terrain skyline; TFT: iso grass block, version pill) | firmware | host previews; SSD1306 branch first compiled by the firmware build; hardware pending |
 | 🟡 V63bo: /files bundles — small files of a folder in one PX1 request for ZIP and map-JSON exports (`/files/api/bundle`) | firmware + page | host tests pass; transfer speed on the ESP not measured |
@@ -112,7 +112,7 @@ Flash and saves
 - ⬜ FLASH FULL movement: an edge whose columns hold unsaved edits stops the player 2 blocks inside the loaded window. Not tried on hardware.
 
 Logs and PX1
-- ⬜ PX1 recording keeps 2,607 B of heap for as long as Log to Flash is on (falls back to `.txt` if it cannot be allocated). V63cl–V63cm benchmarks: 512 B window saves 512 B for logs ~15% larger (20.0% → 23.1%); 256 B 35.5%; no LZ 100.4% (559 B). 512 B is the only cheaper setting worth considering. Owner report 2026-12-10: with Log to Flash on, the TFT build cannot enter a world on Auto pool (capture pending).
+- ⬜ PX1 recording keeps 2,743 B of heap (V63cr: encoder 2,480 B + 263 B block) for as long as Log to Flash is on (falls back to `.txt` if it cannot be allocated, and since V63cp gives it up when a spawn area needs the pool). PX1 v2: logs ~14.8% of the text (v1: 20.0%); host encode ~0.010 frames per 256 B block (v1: 0.006). Owner report 2026-12-10 (V63co): with Log to Flash on, Auto pool got 20 slots and the spawn area needed 18 + 4 → fixed host-side in V63cp. With a world running and `/files` open, free heap was 5,928 B.
 - ⬜ The OLED/TFT saved-log viewer decodes from the start of the file on every redraw: estimated ~0.8 s per redraw for a full 128 KB `.px1` (~640 KB of text). Fix idea: decoder checkpoints every N blocks.
 - ⬜ Encode time per 256 B block on the ESP8266 is estimated (~0.3 ms) from the host bench, not measured.
 
@@ -154,7 +154,7 @@ Docs
 ## 5. Next up
 
 1. ⬜ **Flash V63cj** (includes V63cg–V63ci): check the boot lines `[WIFI] Portal + DNS on | AP DNS running | mDNS minespclone.local running` and `[HEAP] portal: after apply` (heap cost). Join ESP8266-MineCraft with a phone (sign-in page?), open http://minespclone.local from a PC on the home Wi-Fi, open Wi-Fi Mode and pick the current mode (nothing changes).
-2. ⬜ **OLED retry**: OLED on SDA 12 / SCL 2 (D6/D4), no TFT. Expect `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)` and the splash with no restart (V63cd splash fix). Later try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Send a capture with the boot lines, `[FPS]` / `[RENDER-SPLIT]` / `[LOG-TIME]` during play and a `[LOG] session closed: ... PX1` line.
+2. ⬜ **OLED retry**: OLED on the I2C default pins D2/D1 (SDA 4, SCL 5), no TFT. Expect `[DISPLAY] OLED: SSD1306 on the I2C default pins (SDA 4, SCL 5, ...)` and the splash with no restart (V63cd splash fix). D6/D4 is no longer probed (V63cq). Send a capture with the boot lines, `[FPS]` / `[RENDER-SPLIT]` / `[LOG-TIME]` during play and a `[LOG] session closed: ... PX1` line.
 3. ⬜ On the device: Log Settings → Log Storage (Logs Use, Flash Free, lower the limit → DELETE OLD LOGS?), and open a `.px1` session in See Logs.
 4. ⬜ /files Stage 2 on hardware, menu open (no world): New folder, Upload a small and a ~100 KB file, View, Download (compare), Rename, Copy a world folder, Move, Delete; then start a world and check the page turns read-only; Follow (live) the open session while playing.
 5. ⬜ Optional FLASH FULL drill: fill flash with a big upload in a scratch folder, play until the HUD shows FLASH FULL, walk to an edge, quit, then delete the scratch folder.
@@ -241,11 +241,12 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 
 | Step | Scope | Status |
 |---|---|---|
-| PX1 spec + Python decoder | Owner's bitstream: RAW, LRU singles/streams (fixed and adaptive), RLE, LZ, absolute and delta | ✅ decoder fixed (`_initial_byte`), copy in `tools/px1_decoder.py` |
+| PX1 spec + Python decoder | Version 2 (V63cr): RAW, LRU stream, RLE, short/long/relative LZ, continue, pair slots; byte-aligned. Spec `docs/PX1_SPEC.md`; Python decoder inside `tools/px1log.py` | ✅ four implementations cross-tested |
 | PX1 Python encoder | Greedy encoder with delta LZ/RLE, fixed and adaptive LRU streams, prefill option | ✅ prototype, `tools/px_lab/` |
 | PX1 on device logs | C++ encoder/decoder (`px1.h`), JS port in /files, `tools/px1log.py` | 🟡 V63bk/V63bm host-validated |
 | PX1 log dictionary (V63cn lab) | Persistent 1.6 KB flash dictionary for LZ: held-out logs 22.9% → 20.2% (1 KB window), 26.1% → 21.6% (512 B window; beats today's 1 KB setup with 512 B less RAM). Needs format version 2 in all three decoders | 📝 measured, not adopted |
 | PX1 v2 tokens (V63co lab) | Short LZ `011` (18 bits) + two repeat-distance slots `111` (8–9 bits): logs 20.01% → 15.62% (−22%) on 21 captures; sequence tokens add nothing on top. Size-only, no decoder yet; needs format version 2 in all three decoders. Spec: `docs/PX1_SPEC.md` §11 | 📝 measured, not adopted |
+| PX1-K (V63cp lab, owner's opcode layout) | Adopted as PX1 format version 2 in V63cr (aligned, relative search ±8: 14.77%). Lab history in `docs/PX1_SPEC.md` section 10 | ✅ adopted |
 | PX2 | Same bitstream with 16-bit symbols; RGB565 frames 12–26% (PX1 15–33%, gzip 7–14%) | 🟡 Python prototype, `tools/px_lab/px_codec_*.py` |
 | Repeat-distance cache (`rep=N`, 2026-12-09) | MTF list of recent LZ distances, flag bit + index per LZ token | ✅ measured, not adopted: PX2 RGB565 −0% to +2.2% (only 2–13% of tokens repeat a recent distance; 444 distinct distances in 1240 tokens); PX1 logs −1.7% |
 | Short LZ lengths (`short_len`, 2026-12-09) | LZ length coded like a stream count (5 bits up to 16) instead of 8-bit VLQ | ✅ measured: PX2 RGB565 −8.7% (20.5% → 18.7% of raw); PX1 logs −1.4%; with rep=4 on logs −3.1% |

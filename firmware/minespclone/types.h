@@ -182,7 +182,6 @@ struct PlayerState {
   RayHit target;
 };
 
-static constexpr uint32_t LEGACY_WORLD_MAGIC = 0x4D433959UL;
 static constexpr uint32_t WORLD_MAGIC = 0x4D435345UL;
 struct SavedWorldMeta {
   uint32_t magic;
@@ -198,6 +197,5 @@ struct SavedWorldMeta {
   uint32_t seed;
   uint8_t generator;
 };
-static_assert(offsetof(SavedWorldMeta,seed)==40,"Legacy metadata layout");
 
 static_assert(sizeof(SubChunk)==344,"SubChunk layout must remain stable");

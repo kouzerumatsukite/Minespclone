@@ -1,15 +1,24 @@
 #pragma once
-// V63bk: PX1 compression for flash session logs (spec: the owner's PX1 bitstream, MSB-first).
+// PX1 compression for flash session logs and /files transfers. V63cr: format version 2, "PX1-K" (owner's opcode
+// layout, docs/PX1_SPEC.md). Version 1 streams are refused (no legacy data to read).
 //
-// File layout (.px1):  "PX1L" | version 1 | log2(window) = 10 | blocks...
+// File layout (.px1):  "PX1L" | version 2 | log2(window) = 10 | blocks...
 // Block:               24-bit header, MSB-first: 0xA (4 bits) | raw length - 1 (9 bits, 1..512) | payload bytes (11 bits)
-//                      followed by the PX1 payload, zero-padded to a byte.
-// Encoder and decoder state (window, both LRU caches, previous byte) carries over from block to block, so a block
-// is only decodable after the ones before it. A torn last block (power loss) simply ends the stream.
+//                      followed by the payload. Every op is a whole number of bytes, so no padding is needed.
+// Encoder and decoder state (window, LRU cache, last distance, pair list) carries over from block to block, so a
+// block is only decodable after the ones before it. A torn last block (power loss) simply ends the stream.
 //
-// The encoder emits only RAW, fixed 4-bit absolute LRU streams, absolute RLE and absolute LZ (window 1024 B, one
-// hash candidate per position). The decoder implements every PX1 op, with LZ distances up to the 1024 B window.
-// Neither allocates; the owner places the structs (encoder about 1.6 KB, decoder about 1.1 KB).
+// Ops (first bits of a byte; "count" = c xxxx, then c xxxxxxx per extra group, stored value count - 1):
+//   000 d8 count     relative LZ: copy count at lastDist + d (signed, -128..127, not 0); becomes lastDist
+//   001 count bytes  RAW
+//   010 count nibs   fixed LRU stream: count 4-bit indexes into the absolute cache (encoder: even counts)
+//   011 s5           pair slot: copy pair s of the 32 most recent (distance, length) pairs; distance becomes lastDist
+//   10 d9 l5         short LZ: distance d + 1 (1..512), length l + 4 (4..35); becomes lastDist
+//   110 count v8     RLE (count >= 2): v repeated
+//   110 0 0000 VLQ VLQ   long LZ: distance, length; becomes lastDist
+//   111 count        continue: copy count at lastDist
+// Every LZ op (all but RAW, LRU stream and RLE) moves its (distance, length) pair to the front of the pair list.
+// Neither side allocates; the owner places the structs (encoder about 2.5 KB, decoder about 1.25 KB).
 #include <stdint.h>
 #include <stddef.h>
 #include <string.h>
@@ -33,7 +42,8 @@ static_assert(PX1_ENC_WINDOW >= 64 && PX1_ENC_WINDOW <= 1024, "PX1_ENC_WINDOW mu
 #endif
 static const uint32_t CHUNK = PX1_CHUNK;   // raw bytes per block (encoder side), at most 512
 static const uint32_t MAX_BLOCK_RAW = 512;  // what the header can describe
-static const uint8_t FILE_MAGIC[6] = {'P', 'X', '1', 'L', 1, 10};
+static const uint8_t VERSION = 2;
+static const uint8_t FILE_MAGIC[6] = {'P', 'X', '1', 'L', VERSION, 10};
 static const uint32_t BLOCK_HEADER = 3;
 #ifndef PX1_HASH_SETS
 #define PX1_HASH_SETS 128
@@ -49,12 +59,19 @@ static const uint32_t BLOCK_HEADER = 3;
 #define PX1_MIN_GAIN 8
 #endif
 static const int32_t MIN_GAIN = PX1_MIN_GAIN;
-// Worst case payload for CHUNK raw bytes: one RAW op = 3 + count (19 bits) + 8 * CHUNK, plus padding.
+// The encoder tries relative distances -REL_SEARCH..REL_SEARCH (the format allows -128..127). V63cr lab: +-8 keeps
+// 14.77% of 14.65% at about half the encode time of a full search.
+#ifndef PX1_REL_SEARCH
+#define PX1_REL_SEARCH 8
+#endif
+static const int32_t REL_SEARCH = PX1_REL_SEARCH;
+static const uint32_t PAIRS = 32;
+// Worst case payload for CHUNK raw bytes: one RAW op = 3 + count (13 bits) + 8 * CHUNK.
 static const uint32_t MAX_BLOCK_BYTES = BLOCK_HEADER + 3 + CHUNK + 1;
 
 struct Lru {
   uint8_t v[16]; uint8_t n;
-  void reset(bool prefill) { n = prefill ? 16 : 0; for (uint8_t i = 0; i < 16; ++i) v[i] = i; }
+  void reset() { n = 0; for (uint8_t i = 0; i < 16; ++i) v[i] = i; }
   int find(uint8_t x) const { for (uint8_t i = 0; i < n; ++i) if (v[i] == x) return i; return -1; }
   void touch(uint8_t x) {
     int i = find(x);
@@ -64,8 +81,21 @@ struct Lru {
   }
 };
 
-// Bits used by a stream count (stored = count - 1): 1 + 4 bits, then 1 + 6 bits per extra group.
-static inline uint32_t countBits(uint32_t c) { const uint32_t v = c - 1; uint32_t g = 0; while (v >> (4 + 6 * g)) ++g; return 5 + 7 * g; }
+// Most-recent-first list of (distance, length) pairs; identical in encoder and decoder.
+struct PairList {
+  uint16_t d[PAIRS], l[PAIRS]; uint8_t n;
+  void reset() { n = 0; }
+  void touch(uint32_t dist, uint32_t len) {
+    int at = -1;
+    for (int k = 0; k < n; ++k) if (d[k] == dist && l[k] == len) { at = k; break; }
+    if (at < 0) at = n < (int)PAIRS ? n++ : (int)PAIRS - 1;
+    for (int k = at; k > 0; --k) { d[k] = d[k - 1]; l[k] = l[k - 1]; }
+    d[0] = (uint16_t)dist; l[0] = (uint16_t)len;
+  }
+};
+
+// Bits used by a count (stored = count - 1): 1 + 4 bits, then 1 + 7 bits per extra group.
+static inline uint32_t countBits(uint32_t c) { const uint32_t v = c - 1; uint32_t g = 0; while (v >> (4 + 7 * g)) ++g; return 5 + 8 * g; }
 static inline uint32_t vlqGroups(uint32_t x) { uint32_t v = x - 1, g = 1; while (v >>= 7) ++g; return g; }
 
 struct BitWriter {
@@ -81,9 +111,9 @@ struct BitWriter {
   void align() { if (nacc) put(0, 8 - nacc); }
   void count(uint32_t c) {
     const uint32_t v = c - 1;
-    uint32_t groups = 0; while (v >> (4 + 6 * groups)) ++groups;
-    put(groups ? 1 : 0, 1); put((v >> (6 * groups)) & 0xF, 4);
-    for (uint32_t g = groups; g > 0; --g) { put(g > 1 ? 1 : 0, 1); put((v >> (6 * (g - 1))) & 0x3F, 6); }
+    uint32_t groups = 0; while (v >> (4 + 7 * groups)) ++groups;
+    put(groups ? 1 : 0, 1); put((v >> (7 * groups)) & 0xF, 4);
+    for (uint32_t g = groups; g > 0; --g) { put(g > 1 ? 1 : 0, 1); put((v >> (7 * (g - 1))) & 0x7F, 7); }
   }
   void vlq(uint32_t x) {
     const uint32_t v = x - 1, g = vlqGroups(x);
@@ -98,10 +128,15 @@ struct Encoder {
   uint16_t hist, pend;           // bytes of history / pending in buf
   uint16_t ins;                  // next buf index to insert into head[]
   uint32_t base;                 // stream position of buf[0]
-  Lru abs;                       // absolute cache, mirrors the decoder (the delta cache is never referenced)
+  Lru abs;                       // absolute cache, mirrors the decoder
+  uint32_t lastDist;             // distance of the last LZ op (0 = none yet)
+  PairList pairs;
   uint32_t rawIn, packedOut;     // totals, for the log line
 
-  void reset() { memset(head, 0, sizeof head); hist = pend = ins = 0; base = 0; abs.reset(false); rawIn = packedOut = 0; }
+  void reset() {
+    memset(head, 0, sizeof head); hist = pend = ins = 0; base = 0; abs.reset(); lastDist = 0; pairs.reset();
+    rawIn = packedOut = 0;
+  }
   uint32_t space() const { return CHUNK - pend; }
   uint32_t append(const uint8_t* s, uint32_t n) {
     if (n > space()) n = space();
@@ -119,6 +154,12 @@ struct Encoder {
       set[0] = (uint16_t)(base + ins);
     }
   }
+  // Matching bytes at buf index i against distance d (0 if d is not usable here).
+  uint32_t lenAt(uint32_t i, uint32_t end, uint32_t d) const {
+    if (!PX1_LZ || !d || d > ENC_WINDOW || d > i) return 0;
+    uint32_t len = 0; while (i + len < end && buf[i + len] == buf[i + len - d]) ++len;
+    return len;
+  }
   // Longest match for position i among the hash set's candidates (0 if none of at least 4 bytes).
   uint32_t findMatch(uint32_t i, uint32_t end, uint32_t& bestDist) const {
     if (!PX1_LZ || i + 3 > end) return 0;
@@ -126,27 +167,27 @@ struct Encoder {
     uint32_t best = 0;
     for (int w = 0; w < PX1_HASH_WAYS; ++w) {
       const uint32_t dist = (uint16_t)((uint16_t)(base + i) - set[w]);
-      if (dist < 1 || dist > ENC_WINDOW || dist > i) continue;
-      const uint8_t* a = buf + i; const uint8_t* b = buf + i - dist;
-      uint32_t len = 0; while (i + len < end && a[len] == b[len]) ++len;
-      if (len > best || (len == best && dist < bestDist)) { best = len; bestDist = dist; }
+      const uint32_t len = lenAt(i, end, dist);
+      if (len > best || (len && len == best && dist < bestDist)) { best = len; bestDist = dist; }
     }
     return best >= 4 ? best : 0;
   }
-  static inline int32_t lzGain(uint32_t len, uint32_t dist) {
-    return (int32_t)(8 * len) - (int32_t)(8 + 8 * vlqGroups(dist) + 8 * vlqGroups(len)) - MIN_GAIN;
-  }
+  static inline bool shortOk(uint32_t len, uint32_t dist) { return dist <= 512 && len >= 4 && len <= 35; }
+  static inline uint32_t longCost(uint32_t len, uint32_t dist) { return 8 + 8 * vlqGroups(dist) + 8 * vlqGroups(len); }
+  static inline uint32_t lzCost(uint32_t len, uint32_t dist) { const uint32_t l = longCost(len, dist); return shortOk(len, dist) && 16 < l ? 16 : l; }
+  static inline int32_t lzGain(uint32_t len, uint32_t dist) { return (int32_t)(8 * len) - (int32_t)lzCost(len, dist) - MIN_GAIN; }
   void emitRaw(BitWriter& w, uint32_t from, uint32_t to) {
     if (from >= to) return;
     w.put(0x1, 3); w.count(to - from);
     for (uint32_t k = from; k < to; ++k) w.put(buf[k], 8);
   }
-  // Literals: RAW, except runs of 4+ bytes that are all in the absolute cache go out as a fixed 4-bit LRU stream.
+  // Literals: RAW, except runs of 4+ bytes (even) that are all in the absolute cache go out as a 4-bit LRU stream.
   void emitLiterals(BitWriter& w, uint32_t from, uint32_t to) {
     uint32_t rawFrom = from, j = from;
     while (j < to) {
       Lru sim = abs; uint32_t k = 0;
       while (j + k < to && sim.find(buf[j + k]) >= 0) { sim.touch(buf[j + k]); ++k; }
+      k &= ~1U;
       if (k >= 4 && 3 + countBits(k) + 4 * k < 8 * k) {
         emitRaw(w, rawFrom, j);
         w.put(0x2, 3); w.count(k);
@@ -159,22 +200,40 @@ struct Encoder {
   // Encode everything pending as one block into dst (>= MAX_BLOCK_BYTES). Returns bytes written (0 if nothing).
   uint32_t encodeBlock(uint8_t* dst) {
     if (!pend) return 0;
-    const Lru absBefore = abs;
+    const Lru absBefore = abs; const uint32_t lastBefore = lastDist; const PairList pairsBefore = pairs;
     BitWriter w; w.begin(dst + BLOCK_HEADER, MAX_BLOCK_BYTES - BLOCK_HEADER);
     const uint32_t start = hist, end = (uint32_t)hist + pend;
     uint32_t i = start, lit = start;
     while (i < end) {
       insertUpTo(i, end);
-      int bestKind = 0; uint32_t bestLen = 0, bestDist = 0; int32_t bestGain = 0;
+      // Kinds: 1 RLE, 2 LZ (short or long), 3 continue, 4 relative, 5 pair slot.
+      int kind = 0; uint32_t bestLen = 0, bestDist = 0; int32_t bestGain = 0, relDelta = 0, slot = 0;
       uint32_t run = 1; while (i + run < end && buf[i + run] == buf[i]) ++run;
-      if (run >= 3) { const int32_t g = (int32_t)(8 * run) - (int32_t)(3 + countBits(run) + 8) - MIN_GAIN; if (g > bestGain) { bestKind = 1; bestLen = run; bestGain = g; } }
+      if (run >= 3) { const int32_t g = (int32_t)(8 * run) - (int32_t)(3 + countBits(run) + 8) - MIN_GAIN; if (g > bestGain) { kind = 1; bestLen = run; bestGain = g; } }
       {
         uint32_t dist = 0; const uint32_t len = findMatch(i, end, dist);
-        if (len) { const int32_t g = lzGain(len, dist); if (g > bestGain) { bestKind = 2; bestLen = len; bestDist = dist; bestGain = g; } }
+        if (len) { const int32_t g = lzGain(len, dist); if (g > bestGain) { kind = 2; bestLen = len; bestDist = dist; bestGain = g; } }
       }
-      if (!bestKind) { ++i; continue; }
+      if (lastDist) {
+        const uint32_t len = lenAt(i, end, lastDist);
+        if (len) { const int32_t g = (int32_t)(8 * len) - (int32_t)(3 + countBits(len)) - MIN_GAIN; if (g > bestGain) { kind = 3; bestLen = len; bestDist = lastDist; bestGain = g; } }
+        for (int32_t dd = -REL_SEARCH; dd <= REL_SEARCH; ++dd) {
+          if (!dd || dd < -128 || dd > 127 || (int32_t)lastDist + dd < 1) continue;
+          const uint32_t d = (uint32_t)((int32_t)lastDist + dd), l = lenAt(i, end, d);
+          if (!l) continue;
+          const int32_t g = (int32_t)(8 * l) - (int32_t)(11 + countBits(l)) - MIN_GAIN;
+          if (g > bestGain) { kind = 4; bestLen = l; bestDist = d; bestGain = g; relDelta = dd; }
+        }
+      }
+      for (int k = 0; k < pairs.n; ++k) {
+        const uint32_t len = pairs.l[k];
+        if (i + len > end || lenAt(i, end, pairs.d[k]) < len) continue;
+        const int32_t g = (int32_t)(8 * len) - 8 - MIN_GAIN;
+        if (g > bestGain) { kind = 5; bestLen = len; bestDist = pairs.d[k]; bestGain = g; slot = k; }
+      }
+      if (!kind) { ++i; continue; }
 #if PX1_LAZY
-      if (bestKind == 2 && i + 1 < end) {
+      if (kind >= 2 && i + 1 < end) {
         // Lazy match: if the next position starts a clearly better match, emit this byte as a literal instead.
         insertUpTo(i + 1, end);
         uint32_t d2 = 0; const uint32_t l2 = findMatch(i + 1, end, d2);
@@ -182,18 +241,29 @@ struct Encoder {
       }
 #endif
       emitLiterals(w, lit, i);
-      if (bestKind == 1) { w.put(0x6, 3); w.count(bestLen); w.put(buf[i], 8); }
-      else { w.put(0x6, 3); w.put(0, 5); w.vlq(bestDist); w.vlq(bestLen); }
+      if (kind == 1) { w.put(0x6, 3); w.count(bestLen); w.put(buf[i], 8); }
+      else {
+        if (kind == 3) { w.put(0x7, 3); w.count(bestLen); }
+        else if (kind == 4) { w.put(0x0, 3); w.put((uint32_t)relDelta & 0xFFU, 8); w.count(bestLen); }
+        else if (kind == 5) { w.put(0x3, 3); w.put((uint32_t)slot, 5); }
+        else if (shortOk(bestLen, bestDist) && 16 < longCost(bestLen, bestDist)) { w.put(0x2, 2); w.put(bestDist - 1, 9); w.put(bestLen - 4, 5); }
+        else { w.put(0x6, 3); w.put(0, 5); w.vlq(bestDist); w.vlq(bestLen); }
+        lastDist = bestDist; pairs.touch(bestDist, bestLen);
+      }
+#ifdef PX1_TEST_ALIGN
+      if (w.nacc) ++PX1_TEST_ALIGN;   // tests: every op must end on a byte boundary
+#endif
       for (uint32_t k = 0; k < bestLen; ++k) abs.touch(buf[i + k]);
       i += bestLen; lit = i;
     }
     emitLiterals(w, lit, end);
     insertUpTo(end, end);
-    w.align();
+    w.align();   // a no-op: every op is a whole number of bytes
     if (w.overflow) {
       // Splitting literals around matches can, in rare cases, cost more than plain bytes. Re-emit as one RAW op,
-      // which always fits, with the cache rolled back to the block start.
-      abs = absBefore; w.begin(dst + BLOCK_HEADER, MAX_BLOCK_BYTES - BLOCK_HEADER);
+      // which always fits, with the encoder state rolled back to the block start.
+      abs = absBefore; lastDist = lastBefore; pairs = pairsBefore;
+      w.begin(dst + BLOCK_HEADER, MAX_BLOCK_BYTES - BLOCK_HEADER);
       emitRaw(w, start, end); for (uint32_t k = start; k < end; ++k) abs.touch(buf[k]);
       w.align();
     }
@@ -214,23 +284,27 @@ struct Encoder {
 };
 
 // ---------------------------------------------------------------------------------------------------------------
-// Streaming decoder: get() returns the next byte or -1 at the end (or at a torn/invalid block).
+// Streaming decoder: get() returns the next byte or -1 at the end (or at a torn/invalid block). A stream that is
+// not version 2 (for example a pre-V63cr log) ends at once with error and badVersion set.
 using ReadFn = int (*)(void* ctx);   // next file byte or -1
 
 struct Decoder {
   uint8_t ring[WINDOW]; uint32_t outCount;
-  Lru abs, del; uint8_t prev, initial;
+  Lru abs; PairList pairs; uint32_t lastDist;
   ReadFn rd; void* ctx;
   // block
-  uint32_t blockRaw, blockBytes, bitBuf; uint8_t bitCount; bool ended, error;
+  uint32_t blockRaw, blockBytes, bitBuf; uint8_t bitCount; bool ended, error, badVersion;
   // op in progress
-  uint8_t op;            // 0 none, 1 raw, 2 fixed lru, 3 adaptive, 4 rle, 5 lz
-  bool delta; uint32_t remaining, groupsLeft, dist; uint8_t value, gWidth;
+  uint8_t op;            // 0 none, 1 raw, 2 lru stream, 4 rle, 5 lz
+  uint32_t remaining, dist; uint8_t value;
 
   void begin(ReadFn r, void* c) {
-    rd = r; ctx = c; outCount = 0; abs.reset(false); del.reset(false); prev = initial = 0;
-    blockRaw = blockBytes = bitBuf = 0; bitCount = 0; ended = error = false; op = 0; remaining = groupsLeft = 0;
-    for (unsigned i = 0; i < sizeof FILE_MAGIC; ++i) if (rd(ctx) != FILE_MAGIC[i]) { ended = true; error = true; return; }
+    rd = r; ctx = c; outCount = 0; abs.reset(); pairs.reset(); lastDist = 0;
+    blockRaw = blockBytes = bitBuf = 0; bitCount = 0; ended = error = badVersion = false; op = 0; remaining = 0;
+    for (unsigned i = 0; i < sizeof FILE_MAGIC; ++i) {
+      const int b = rd(ctx);
+      if (b != FILE_MAGIC[i]) { ended = true; error = true; badVersion = i == 4 && b >= 0; return; }
+    }
   }
   int readBit() {
     if (!bitCount) {
@@ -241,19 +315,14 @@ struct Decoder {
     --bitCount; return (int)((bitBuf >> bitCount) & 1U);
   }
   uint32_t bits(uint32_t n) { uint32_t v = 0; while (n--) v = (v << 1) | (uint32_t)readBit(); return v; }
-  uint32_t readCount() { uint32_t q = (uint32_t)readBit(), v = bits(4); while (q && !error) { q = (uint32_t)readBit(); v = (v << 6) | bits(6); } return v + 1; }
+  uint32_t readCount() { uint32_t q = (uint32_t)readBit(), v = bits(4); while (q && !error) { q = (uint32_t)readBit(); v = (v << 7) | bits(7); } return v + 1; }
   uint32_t readVlq() { uint32_t v = 0; for (int g = 0; g < 5; ++g) { const uint32_t p = (uint32_t)readBit(); v = (v << 7) | bits(7); if (!p) return v + 1; } error = true; return 1; }
   uint8_t emit(uint8_t x) {
-    abs.touch(x); del.touch((uint8_t)(x - prev)); prev = x;
+    abs.touch(x);
     ring[outCount % WINDOW] = x; ++outCount; --blockRaw; return x;
   }
-  bool lruAt(bool d, uint32_t idx, uint8_t& out) {
-    const Lru& L = d ? del : abs;
-    if (idx >= L.n) { error = true; return false; }
-    out = d ? (uint8_t)(prev + L.v[idx]) : L.v[idx]; return true;
-  }
   bool nextBlock() {
-    while (blockBytes) { if (rd(ctx) < 0) return false; --blockBytes; }   // skip padding
+    while (blockBytes) { if (rd(ctx) < 0) return false; --blockBytes; }   // skip padding (none in version 2)
     const int a = rd(ctx); if (a < 0) return false;
     const int b = rd(ctx), c = rd(ctx); if (b < 0 || c < 0) return false;
     const uint32_t h = ((uint32_t)a << 16) | ((uint32_t)b << 8) | (uint32_t)c;
@@ -261,27 +330,48 @@ struct Decoder {
     blockRaw = ((h >> 11) & 0x1FF) + 1; blockBytes = h & 0x7FF; bitCount = 0;
     return true;
   }
+  // Starts an LZ op at distance d; false (error) if d is not in the decoded history.
+  bool startLz(uint32_t d, uint32_t len) {
+    if (!d || d > outCount || d > WINDOW) { error = true; return false; }
+    dist = lastDist = d; remaining = len; op = 5; pairs.touch(d, len); return !error;
+  }
   bool startOp() {
     const uint32_t o = bits(3);
     if (error) return false;
     switch (o) {
-      case 0: { delta = readBit() != 0; op = 2; remaining = 1; return true; }          // single LRU = 1-element stream
+      case 0: {                                                     // relative LZ
+        const uint32_t s = bits(8); const int32_t dd = s & 0x80U ? (int32_t)s - 256 : (int32_t)s;
+        const uint32_t len = readCount();
+        if (error || !lastDist || !dd || (int32_t)lastDist + dd < 1) { error = true; return false; }
+        return startLz((uint32_t)((int32_t)lastDist + dd), len);
+      }
       case 1: op = 1; remaining = readCount(); return !error;
-      case 2: case 3: delta = o == 3; op = 2; remaining = readCount(); return !error;
-      case 4: case 5: delta = o == 5; op = 3; groupsLeft = readCount(); remaining = 0; return !error;
-      default: {
-        delta = o == 7; const uint32_t c = readCount();
+      case 2: op = 2; remaining = readCount(); return !error;
+      case 3: {                                                     // pair slot
+        const uint32_t k = bits(5);
+        if (error || k >= pairs.n) { error = true; return false; }
+        return startLz(pairs.d[k], pairs.l[k]);
+      }
+      case 4: case 5: {                                             // short LZ
+        const uint32_t d = (((o & 1U) << 8) | bits(8)) + 1, len = bits(5) + 4;
+        return !error && startLz(d, len);
+      }
+      case 6: {
+        const uint32_t c = readCount();
         if (error) return false;
-        if (c == 1) { dist = readVlq(); remaining = readVlq(); op = 5;
-          if (dist > outCount || dist > (delta ? WINDOW - 1 : WINDOW)) { error = true; return false; } return !error; }
-        op = 4; remaining = c; value = (uint8_t)bits(8); return !error;
+        if (c == 1) { const uint32_t d = readVlq(), len = readVlq(); return !error && startLz(d, len); }   // long LZ
+        op = 4; remaining = c; value = (uint8_t)bits(8); return !error;                                    // RLE
+      }
+      default: {                                                    // continue
+        const uint32_t len = readCount();
+        return !error && startLz(lastDist, len);
       }
     }
   }
   int get() {
     for (;;) {
       if (ended) return -1;
-      if (remaining == 0 && !(op == 3 && groupsLeft)) {
+      if (remaining == 0) {
         op = 0;
         if (blockRaw == 0) { if (!nextBlock()) { ended = true; return -1; } }
         if (!startOp()) { ended = true; return -1; }
@@ -291,26 +381,13 @@ struct Decoder {
       uint8_t x = 0;
       switch (op) {
         case 1: x = (uint8_t)bits(8); break;
-        case 2: if (!lruAt(delta, bits(4), x)) { ended = true; return -1; } break;
-        case 3:
-          if (!remaining) {
-            const int b0 = readBit(), b1 = readBit();
-            if (!b0 && !b1) { remaining = 2; gWidth = 3; } else if (!b0) { remaining = 3; gWidth = 2; }
-            else if (!b1) { remaining = 6; gWidth = 1; }
-            else if (!readBit()) { remaining = 5; gWidth = 1; } else if (!readBit()) { remaining = 4; gWidth = 1; } else { remaining = 1; gWidth = 4; }
-            --groupsLeft;
-          }
-          if (!lruAt(delta, bits(gWidth), x)) { ended = true; return -1; }
-          break;
-        case 4: x = delta ? (uint8_t)(prev + value) : value; break;
-        case 5: {
-          const uint8_t src = ring[(outCount - dist) % WINDOW];
-          if (delta) {
-            const uint8_t before = outCount - dist == 0 ? initial : ring[(outCount - dist - 1) % WINDOW];
-            x = (uint8_t)(prev + (uint8_t)(src - before));
-          } else x = src;
-          break;
+        case 2: {
+          const uint32_t idx = bits(4);
+          if (idx >= abs.n) { error = true; ended = true; return -1; }
+          x = abs.v[idx]; break;
         }
+        case 4: x = value; break;
+        case 5: x = ring[(outCount - dist) % WINDOW]; break;
         default: ended = true; return -1;
       }
       if (error) { ended = true; return -1; }

@@ -681,7 +681,7 @@ static void filesApiDownload(AsyncWebServerRequest* r) {
   unsigned long off = filesNumParam(r, "off", 0, 0x7fffffffUL);
   if (off > size) off = size;
   // V63bm: file contents travel as a PX1 stream (the page decodes it). .px1 logs are already PX1 and go as they
-  // are. If the encoder (~2.6 KB) does not fit in the heap, the raw file is sent and X-PX1 says so.
+  // are. If the encoder (~2.7 KB) does not fit in the heap, the raw file is sent and X-PX1 says so.
   String px; filesParam(r, "px1", px);
   const bool wantPx1 = !path.endsWith(".px1") && px != "0";
   if (wantPx1 && (uint32_t)ESP.getFreeHeap() >= sizeof(FilesPx1Download) + FILES_MIN_HEAP) {
@@ -748,58 +748,68 @@ button{font:inherit;padding:5px 9px;margin:2px}pre{white-space:pre;overflow:auto
 <section id="hex" hidden><b id="htitle"></b> <input id="hoff" value="0"> <button id="hgo">Go</button><button id="hprev">Prev</button><button id="hnext">Next</button><pre id="hbody"></pre></section>
 <script>
 const $=id=>document.getElementById(id);let cwd='/',sel=new Set(),hexPath='',hexOff=0,hexSize=0,running=false,activeLog='';
-// ---- PX1 (V63bm): same format as firmware px1.h. Stream = "PX1L",1,10 then blocks of a 24-bit header
-// (0xA | raw-1:9 | payload bytes:11) + payload. Decoder state carries across blocks; feed() takes any split.
-const PX1_MAGIC=[80,88,49,76,1,10];
+// ---- PX1 (V63bm; V63cr: format version 2, PX1-K, docs/PX1_SPEC.md): same as firmware px1.h.
+// Stream = "PX1L",2,10 then blocks of a 24-bit header (0xA | raw-1:9 | payload bytes:11) + payload. Decoder state
+// (history, LRU cache, last distance, pair list) carries across blocks; feed() takes any split.
+const PX1_MAGIC=[80,88,49,76,2,10];
 function lruTouch(c,x){const i=c.indexOf(x);if(i>=0)c.splice(i,1);else if(c.length>=16)c.pop();c.unshift(x)}  // move-to-front, 16 entries
-class PX1Dec{constructor(){this.pend=new Uint8Array(0);this.magic=false;this.hist=new Uint8Array(65536);this.n=0;this.abs=[];this.del=[];this.prev=0;this.init=0;this.raw=0;this.packed=0}
+function pairTouch(P,d,l){const i=P.findIndex(p=>p[0]===d&&p[1]===l);if(i>=0)P.splice(i,1);else if(P.length>=32)P.pop();P.unshift([d,l])}  // 32 (dist,len) pairs
+class PX1Dec{constructor(){this.pend=new Uint8Array(0);this.magic=false;this.hist=new Uint8Array(65536);this.n=0;this.abs=[];this.pairs=[];this.last=0;this.raw=0;this.packed=0}
  feed(chunk){const b=new Uint8Array(this.pend.length+chunk.length);b.set(this.pend);b.set(chunk,this.pend.length);let p=0;const out=[];
-  if(!this.magic){if(b.length<6){this.pend=b;return new Uint8Array(0)}for(let i=0;i<6;i++)if(b[i]!==PX1_MAGIC[i])throw Error('not a PX1 stream');this.magic=true;p=6}
+  if(!this.magic){if(b.length<6){this.pend=b;return new Uint8Array(0)}for(let i=0;i<6;i++)if(b[i]!==PX1_MAGIC[i])throw Error(i===4&&b[0]===80&&b[1]===88?'old PX1 v'+b[4]+' stream (before V63cr): not readable':'not a PX1 stream');this.magic=true;p=6}
   while(p+3<=b.length){const h=b[p]<<16|b[p+1]<<8|b[p+2];if(h>>>20!==10)throw Error('bad PX1 block at '+(this.packed+p));const raw=((h>>11)&511)+1,len=h&2047;
    if(p+3+len>b.length)break;this.block(b.subarray(p+3,p+3+len),raw,out);p+=3+len}
   this.packed+=p;this.pend=b.slice(p);this.raw+=out.length;return Uint8Array.from(out)}
- emit(x,out){this.hist[this.n&65535]=x;this.n++;lruTouch(this.abs,x);lruTouch(this.del,(x-this.prev)&255);this.prev=x;out.push(x)}
+ emit(x,out){this.hist[this.n&65535]=x;this.n++;lruTouch(this.abs,x);out.push(x)}
  block(pl,raw,out){let bp=0;const end=out.length+raw,S=this;
   const bit=()=>{if((bp>>3)>=pl.length)throw Error('PX1 block overrun');const v=(pl[bp>>3]>>(7-(bp&7)))&1;bp++;return v};
   const bits=k=>{let v=0;while(k--)v=v*2+bit();return v};
-  const cnt=()=>{let q=bit(),v=bits(4);while(q){q=bit();v=v*64+bits(6)}return v+1};
+  const cnt=()=>{let q=bit(),v=bits(4);while(q){q=bit();v=v*128+bits(7)}return v+1};
   const vlq=()=>{let v=0;for(;;){const c=bit();v=v*128+bits(7);if(!c)return v+1}};
-  const lru=(d,i)=>{const c=d?S.del:S.abs;if(i>=c.length)throw Error('PX1 LRU index out of range');return d?(S.prev+c[i])&255:c[i]};
   const put=x=>{if(out.length>=end)throw Error('PX1 op longer than its block');S.emit(x,out)};
+  const lz=(d,len)=>{if(!d||d>S.n||d>1024)throw Error('PX1 LZ distance out of range');S.last=d;pairTouch(S.pairs,d,len);for(let k=0;k<len;k++)put(S.hist[(S.n-d)&65535])};
   while(out.length<end){const op=bits(3);
-   if(op===0){const d=bit();put(lru(d,bits(4)))}
+   if(op===0){const s=bits(8),dd=s&128?s-256:s,len=cnt();if(!S.last||!dd)throw Error('PX1 relative LZ without a distance');lz(S.last+dd,len)}
    else if(op===1){for(let k=cnt();k--;)put(bits(8))}
-   else if(op===2||op===3){for(let k=cnt();k--;)put(lru(op===3,bits(4)))}
-   else if(op===4||op===5){for(let g=cnt();g--;){const b0=bit(),b1=bit();let c,w;if(!b0&&!b1){c=2;w=3}else if(!b0){c=3;w=2}else if(!b1){c=6;w=1}else if(!bit()){c=5;w=1}else if(!bit()){c=4;w=1}else{c=1;w=4}
-     while(c--)put(lru(op===5,bits(w)))}}
-   else{const d=op===7,c=cnt();if(c===1){const dist=vlq(),len=vlq();if(dist>S.n||dist>65535)throw Error('PX1 LZ distance out of range');
-     for(let k=0;k<len;k++){const src=S.n-dist,v=S.hist[src&65535];if(d){const bef=src===0?S.init:S.hist[(src-1)&65535];put((S.prev+((v-bef)&255))&255)}else put(v)}}
-    else{const v=bits(8);for(let k=c;k--;)put(d?(S.prev+v)&255:v)}}}}
+   else if(op===2){for(let k=cnt();k--;){const i=bits(4);if(i>=S.abs.length)throw Error('PX1 LRU index out of range');put(S.abs[i])}}
+   else if(op===3){const k=bits(5);if(k>=S.pairs.length)throw Error('PX1 pair slot out of range');const pr=S.pairs[k];lz(pr[0],pr[1])}
+   else if(op===4||op===5){const d=((op&1)<<8|bits(8))+1;lz(d,bits(5)+4)}
+   else if(op===6){const c=cnt();if(c===1){const d=vlq();lz(d,vlq())}else{const v=bits(8);for(let k=c;k--;)put(v)}}
+   else{const len=cnt();if(!S.last)throw Error('PX1 continue without a distance');lz(S.last,len)}}}
  done(){return this.pend.length===0}}
 function px1Decode(bytes){const d=new PX1Dec(),o=d.feed(bytes);if(!d.done())throw Error('PX1 stream ends mid-block');return o}
-// Encoder: port of px1::Encoder (RAW, fixed LRU streams, RLE, LZ; 1024 B window, 128x4 hash, lazy, 256 B blocks).
-function px1Encode(data){const W=1024,CH=256,SETS=128,WAYS=4,MG=8,out=[...PX1_MAGIC];let abs=[],head=new Int32Array(SETS*WAYS).fill(-1);
- const cb=c=>{let v=c-1,g=0;while(v>>>(4+6*g))g++;return 5+7*g},vg=x=>{let v=x-1,g=1;while(v>>>=7)g++;return g};
+// Encoder: port of px1::Encoder, same choices byte for byte (1024 B window, 128x4 hash of 16-bit positions, lazy,
+// relative search +-8, 32 pairs, 256 B blocks).
+function px1Encode(data){const W=1024,CH=256,SETS=128,WAYS=4,MG=8,RS=8,out=[...PX1_MAGIC];let abs=[],pairs=[],last=0;const head=new Uint16Array(SETS*WAYS);
+ const cb=c=>{let v=c-1,g=0;while(v>>>(4+7*g))g++;return 5+8*g},vg=x=>{let v=x-1,g=1;while(v>>>=7)g++;return g};
  const hash=i=>(Math.imul(data[i]<<16|data[i+1]<<8|data[i+2],2654435761)>>>20)%SETS;let ins=0;
- const insertTo=(lim,end)=>{for(;ins<lim&&ins+2<end;ins++){const s=hash(ins)*WAYS;for(let w=WAYS-1;w>0;w--)head[s+w]=head[s+w-1];head[s]=ins}};
- const find=(i,end)=>{if(i+3>end)return[0,0];const s=hash(i)*WAYS;let best=0,bd=0;for(let w=0;w<WAYS;w++){const c=head[s+w];if(c<0)continue;const d=i-c;if(d<1||d>W)continue;let l=0;while(i+l<end&&data[i+l]===data[c+l])l++;if(l>best||(l===best&&d<bd)){best=l;bd=d}}return best>=4?[best,bd]:[0,0]};
- const lzg=(l,d)=>8*l-(8+8*vg(d)+8*vg(l))-MG;
- for(let start=0;start<data.length;start+=CH){const end=Math.min(start+CH,data.length),absBefore=abs.slice();let bits=[];
-  const put=(v,n)=>{for(let k=n-1;k>=0;k--)bits.push((v/2**k|0)&1)};const count=c=>{const v=c-1;let g=0;while(v>>>(4+6*g))g++;put(g?1:0,1);put((v/2**(6*g)|0)&15,4);for(let q=g;q>0;q--){put(q>1?1:0,1);put((v/2**(6*(q-1))|0)&63,6)}};
+ const insertTo=(lim,end)=>{for(;ins<lim&&ins+2<end;ins++){const s=hash(ins)*WAYS;for(let w=WAYS-1;w>0;w--)head[s+w]=head[s+w-1];head[s]=ins&65535}};
+ const lenAt=(i,end,d)=>{if(!d||d>W||d>i)return 0;let l=0;while(i+l<end&&data[i+l]===data[i+l-d])l++;return l};
+ const find=(i,end)=>{if(i+3>end)return[0,0];const s=hash(i)*WAYS;let best=0,bd=0;for(let w=0;w<WAYS;w++){const d=((i&65535)-head[s+w])&65535,l=lenAt(i,end,d);if(l>best||(l&&l===best&&d<bd)){best=l;bd=d}}return best>=4?[best,bd]:[0,0]};
+ const shortOk=(l,d)=>d<=512&&l>=4&&l<=35,longC=(l,d)=>8+8*vg(d)+8*vg(l),lzc=(l,d)=>{const c=longC(l,d);return shortOk(l,d)&&16<c?16:c},lzg=(l,d)=>8*l-lzc(l,d)-MG;
+ for(let start=0;start<data.length;start+=CH){const end=Math.min(start+CH,data.length),absB=abs.slice(),pairsB=pairs.map(p=>p.slice()),lastB=last;let bits=[];
+  const put=(v,n)=>{for(let k=n-1;k>=0;k--)bits.push((v/2**k|0)&1)};const count=c=>{const v=c-1;let g=0;while(v>>>(4+7*g))g++;put(g?1:0,1);put((v/2**(7*g)|0)&15,4);for(let q=g;q>0;q--){put(q>1?1:0,1);put((v/2**(7*(q-1))|0)&127,7)}};
   const vlq=x=>{const v=x-1,g=vg(x);for(let i=g;i>0;i--){put(i>1?1:0,1);put((v/2**(7*(i-1))|0)&127,7)}};
   const raw=(a,b)=>{if(a>=b)return;put(1,3);count(b-a);for(let k=a;k<b;k++)put(data[k],8)};
-  const lits=(a,b)=>{let rf=a,j=a;while(j<b){const sim=abs.slice();let k=0;while(j+k<b&&sim.indexOf(data[j+k])>=0){lruTouch(sim,data[j+k]);k++}
+  const lits=(a,b)=>{let rf=a,j=a;while(j<b){const sim=abs.slice();let k=0;while(j+k<b&&sim.indexOf(data[j+k])>=0){lruTouch(sim,data[j+k]);k++}k&=~1;
     if(k>=4&&3+cb(k)+4*k<8*k){raw(rf,j);put(2,3);count(k);for(let q=0;q<k;q++){put(abs.indexOf(data[j+q]),4);lruTouch(abs,data[j+q])}j+=k;rf=j}else{lruTouch(abs,data[j]);j++}}raw(rf,b)};
   let i=start,lit=start;
-  while(i<end){insertTo(i,end);let kind=0,bl=0,bd=0,bg=0;let run=1;while(i+run<end&&data[i+run]===data[i])run++;
+  while(i<end){insertTo(i,end);let kind=0,bl=0,bd=0,bg=0,rel=0,slot=0;let run=1;while(i+run<end&&data[i+run]===data[i])run++;
    if(run>=3){const g=8*run-(3+cb(run)+8)-MG;if(g>bg){kind=1;bl=run;bg=g}}
    const [l,d]=find(i,end);if(l){const g=lzg(l,d);if(g>bg){kind=2;bl=l;bd=d;bg=g}}
+   if(last){const cl=lenAt(i,end,last);if(cl){const g=8*cl-(3+cb(cl))-MG;if(g>bg){kind=3;bl=cl;bd=last;bg=g}}
+    for(let dd=-RS;dd<=RS;dd++){if(!dd||last+dd<1)continue;const rd=last+dd,rl=lenAt(i,end,rd);if(!rl)continue;const g=8*rl-(11+cb(rl))-MG;if(g>bg){kind=4;bl=rl;bd=rd;bg=g;rel=dd}}}
+   for(let k=0;k<pairs.length;k++){const pd=pairs[k][0],pln=pairs[k][1];if(i+pln>end||lenAt(i,end,pd)<pln)continue;const g=8*pln-8-MG;if(g>bg){kind=5;bl=pln;bd=pd;bg=g;slot=k}}
    if(!kind){i++;continue}
-   if(kind===2&&i+1<end){insertTo(i+1,end);const [l2,d2]=find(i+1,end);if(l2&&lzg(l2,d2)>bg+8){i++;continue}}
-   lits(lit,i);if(kind===1){put(6,3);count(bl);put(data[i],8)}else{put(6,3);put(0,5);vlq(bd);vlq(bl)}
+   if(kind>=2&&i+1<end){insertTo(i+1,end);const [l2,d2]=find(i+1,end);if(l2&&lzg(l2,d2)>bg+8){i++;continue}}
+   lits(lit,i);
+   if(kind===1){put(6,3);count(bl);put(data[i],8)}
+   else{if(kind===3){put(7,3);count(bl)}else if(kind===4){put(0,3);put(rel&255,8);count(bl)}else if(kind===5){put(3,3);put(slot,5)}
+    else if(shortOk(bl,bd)&&16<longC(bl,bd)){put(2,2);put(bd-1,9);put(bl-4,5)}else{put(6,3);put(0,5);vlq(bd);vlq(bl)}
+    last=bd;pairTouch(pairs,bd,bl)}
    for(let k=0;k<bl;k++)lruTouch(abs,data[i+k]);i+=bl;lit=i}
   lits(lit,end);insertTo(end,end);
-  if(bits.length>8*(3+CH+1)){abs=absBefore;bits=[];raw(start,end);for(let k=start;k<end;k++)lruTouch(abs,data[k])}
+  if(bits.length>8*(3+CH+1)){abs=absB;pairs=pairsB;last=lastB;bits=[];raw(start,end);for(let k=start;k<end;k++)lruTouch(abs,data[k])}
   while(bits.length%8)bits.push(0);const pl=bits.length/8,h=(10<<20)|((end-start-1)<<11)|pl;out.push(h>>>16&255,h>>>8&255,h&255);
   for(let k=0;k<bits.length;k+=8){let v=0;for(let q=0;q<8;q++)v=v*2+bits[k+q];out.push(v)}}
  return Uint8Array.from(out)}

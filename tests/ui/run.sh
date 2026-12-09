@@ -39,6 +39,18 @@ for m in 0 1 2 3; do   # V63bs boot display detection, auto and each forced buil
 done
 g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/keyboard_layout_test.cpp -o "$T/minespclone_keyboard_layout" -lm   # V63bv/bw
 "$T/minespclone_keyboard_layout" | tail -1
+g++ -std=gnu++17 -w -O1 -fsanitize=address,undefined tests/cpp/px1_codec_test.cpp -o "$T/minespclone_px1_codec"   # V63cr PX1-K
+"$T/minespclone_px1_codec" > "$T/px1_codec.log" 2>&1 || { cat "$T/px1_codec.log"; exit 1; }
+grep "^\[PX1\] \(ok\|encoder\)" "$T/px1_codec.log"
+# V63cr: /files handlers (PX1 downloads/uploads/bundles) and the page's JS PX1 codec (byte-for-byte vs the firmware).
+rm -rf "$T/files_root" && cp -r tests/files/fixtures "$T/files_root"
+g++ -std=gnu++17 -w -O1 -Itests/files -DTESTS_FILES_DIR="\"$PWD/tests/files\"" tests/files/handlers_test.cpp -o "$T/minespclone_files_handlers"
+"$T/minespclone_files_handlers" "$T/files_root" > "$T/files_handlers.log" 2>&1 || { cat "$T/files_handlers.log"; exit 1; }
+tail -1 "$T/files_handlers.log"
+if command -v node >/dev/null 2>&1; then node tests/files/page_test.js | tail -1; else echo "[files page] node not found: page_test.js skipped"; fi
+g++ -std=gnu++17 -w -O1 tests/cpp/spawn_pool_retry_test.cpp -o "$T/minespclone_spawn_pool_retry" -lm   # V63cp
+(cd "$T" && ./minespclone_spawn_pool_retry > spawn_pool.log 2>&1) || { cat "$T/spawn_pool.log"; exit 1; }
+grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu"   # V63cg
 "$T/minespclone_wifi_menu" | tail -1
 g++ -std=gnu++17 -w -O0 -DMINESPCLONE_AP_SSID='"Rename-Test-AP"' -DMINESPCLONE_HOSTNAME='"voxelbox"' -DMINESPCLONE_HTTP_USER='"kouzy"' -DADMIN_PASSWORD='"old-name-still-works"' -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu_renamed"   # V63ci

@@ -1,8 +1,10 @@
-// V63bk PX1 log codec (firmware/minespclone/px1.h). Build and run from the project root:
+// V63bk PX1 log codec (firmware/minespclone/px1.h; V63cr: format version 2, PX1-K). Build and run from the project root:
 //   g++ -std=c++17 -O1 tests/cpp/px1_codec_test.cpp -o /tmp/px1_codec_test && /tmp/px1_codec_test [file...]
 // Round-trips synthetic logs (and any files given) through the encoder in logger-sized pieces with periodic
 // flushes, then fuzzes the decoder with corrupted and random input. Writes /tmp/px1_codec_test.px1 for
 // tools/px1log.py cross-checks.
+static unsigned long g_unaligned = 0;
+#define PX1_TEST_ALIGN g_unaligned
 #include "../../firmware/minespclone/px1.h"
 #include <cstdio>
 #include <cstdlib>
@@ -53,6 +55,11 @@ int main(int argc, char** argv) {
       if (t == 0 && fl == 300) { FILE* o = std::fopen("/tmp/px1_codec_test.px1", "wb"); std::fwrite(p.data(), 1, p.size(), o); std::fclose(o);
         FILE* q = std::fopen("/tmp/px1_codec_test.txt", "wb"); std::fwrite(inputs[0].data(), 1, inputs[0].size(), q); std::fclose(q); }
     }
+  CHECK(g_unaligned == 0);                                      // every op ended on a byte boundary
+  // V63cr: a version 1 stream (pre-V63cr log) is refused at the header, flagged as a version mismatch.
+  { auto p = encode(inputs[1], 0); p[4] = 1; bool err = false; CHECK(decode(p, &err).empty() && err);
+    src = p; rp = 0; static px1::Decoder d; d.begin(rdf, nullptr); CHECK(d.badVersion && d.get() < 0);
+    p[4] = 2; p[0] = 'Q'; src = p; rp = 0; d.begin(rdf, nullptr); CHECK(!d.badVersion && d.error); }
   // Torn tail: everything before the last block survives.
   { const auto p = encode(inputs[0], 300); auto cut = p; cut.resize(p.size() - 5); const auto back = decode(cut);
     CHECK(back.size() < inputs[0].size() && back.size() + 512 >= inputs[0].size() - 300 && std::equal(back.begin(), back.end(), inputs[0].begin())); }

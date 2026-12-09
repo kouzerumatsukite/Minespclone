@@ -74,9 +74,9 @@ static inline void platformHeapTraceP(const char* label_pgm) {
 // V63bt SSD1306 wirings, probed at boot in this order (ESP8266 / Wemos D1 mini; -1 = not probed):
 //   SPI header  SDA = MOSI D7 (13), SCL = MISO D6 (12)  -> OLED only, 2-bit mode possible (custom SPI-FIFO driver)
 //   dual        SDA = D4 (2),       SCL = D6 (12)       -> OLED menus + TFT game (TFT keeps D7/D5/D2/D1)
-//   legacy      SDA = D6 (12),      SCL = D4 (2)        -> OLED only (the pre-V63bs OLED wiring, kept working)
 //   I2C default SDA = D2 (4),       SCL = D1 (5)        -> OLED only (these are the TFT's CS and DC pins)
-// ESP32 (classic DevKit): SPI header 23/19 -> OLED only, dual 21/22; no legacy or separate default pair.
+// ESP32 (classic DevKit): SPI header 23/19 -> OLED only, dual 21/22; no separate default pair.
+// V63cq: the pre-V63bs D6/D4 wiring is no longer probed (no board uses it).
 #ifndef MINESPCLONE_OLED_SPECIAL_SDA
   #define MINESPCLONE_OLED_SPECIAL_SDA LCD_MOSI
 #endif
@@ -99,15 +99,6 @@ static inline void platformHeapTraceP(const char* label_pgm) {
     #define MINESPCLONE_SSD1306_SCL 12           // D6
   #else
     #define MINESPCLONE_SSD1306_SCL 22           // V63bt: was 2, the README always said 22
-  #endif
-#endif
-#ifndef MINESPCLONE_OLED_LEGACY_SDA
-  #if defined(ESP8266)
-    #define MINESPCLONE_OLED_LEGACY_SDA 12
-    #define MINESPCLONE_OLED_LEGACY_SCL 2
-  #else
-    #define MINESPCLONE_OLED_LEGACY_SDA -1
-    #define MINESPCLONE_OLED_LEGACY_SCL -1
   #endif
 #endif
 #ifndef MINESPCLONE_OLED_I2C_SDA
@@ -222,7 +213,6 @@ static void displayDetect() {
   digitalWrite(LCD_CS, HIGH); pinMode(LCD_CS, OUTPUT);
   if (displayFindOled(MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_OLED_SPECIAL_SCL)) display_wiring = WIRING_SPI_HEADER;
   else if (displayFindOled(MINESPCLONE_SSD1306_SDA, MINESPCLONE_SSD1306_SCL)) display_wiring = WIRING_DUAL;
-  else if (displayFindOled(MINESPCLONE_OLED_LEGACY_SDA, MINESPCLONE_OLED_LEGACY_SCL)) display_wiring = WIRING_LEGACY;
   else if (displayFindOled(MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_OLED_I2C_SCL)) display_wiring = WIRING_I2C_DEFAULT;
   const uint8_t found = display_wiring;
 #if MINESPCLONE_DISPLAY == 1

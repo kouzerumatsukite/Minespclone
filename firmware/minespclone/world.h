@@ -879,6 +879,12 @@ static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_sourc
   return loadSubChunkResult(cx, sy, cz, request_source) == LOAD_OK;
 }
 
+// V63cp: set when the last spawn preload stopped because the pool (minus the edit reserve) was full.
+static bool spawn_preload_pool_short = false;
+// Set by the device layer: frees heap it holds (the PX1 log writer) so an Auto pool can grow. Returns true if it
+// freed something. Called only when a spawn preload ran out of slots on an Auto pool.
+static bool (*world_pool_release_hook)() = nullptr;
+
 // Resolve a compact safety bubble before gameplay is allowed to start.
 // The 3x3 horizontal area includes every terrain-surface subchunk sampled at
 // every voxel column, the player's body band, and one subchunk below the body
@@ -895,6 +901,7 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
   if (body_hi >= active_sub_y) body_hi = active_sub_y - 1;
   if (body_hi < body_lo) body_hi = body_lo;
 
+  spawn_preload_pool_short = false;
   unsigned required_total = 0;
   unsigned loaded_data = 0;
   unsigned loaded_empty = 0;
@@ -962,7 +969,9 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
           ++required_total;
           const SubChunkResidency before = worldSubChunkResidency(cx, sy, cz);
           if (!chunkSubChunkIsResident(getRingColumn(cx, cz), sy)) {
-            if (!loadSingleSubChunk(cx, sy, cz, request_source)) {
+            const LoadResult lr = loadSubChunkResult(cx, sy, cz, request_source);
+            if (lr != LOAD_OK) {
+              if (lr == LOAD_POOL_FULL) spawn_preload_pool_short = true;
               const int32_t gx = (stream_offset_x >> 3) + cx;
               const int32_t gz = (stream_offset_z >> 3) + cz;
               platformLog("[WORLD] Spawn preload FAILED chunk=%ld,%d,%ld state=%u free=%d/%d; gameplay blocked\n",
@@ -1205,11 +1214,11 @@ static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
   if (slots < 1) return false;
   const size_t bytes = (size_t)slots * sizeof(SubChunk);
   const size_t floor = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES;
-  if ((size_t)platformFreeHeap() < bytes + floor) return false;
+  if ((size_t)worldFreeHeap() < bytes + floor) return false;
 
   SubChunk *candidate = (SubChunk *)malloc(bytes);
   if (!candidate) return false;
-  if ((size_t)platformFreeHeap() < floor) {
+  if ((size_t)worldFreeHeap() < floor) {
     free(candidate);
     return false;
   }
@@ -1225,7 +1234,7 @@ static bool resetPoolAndGrid() {
   // ESP8266's restored 8 KiB floor is shared by allocation and emergency
   // streaming checks; other targets retain their previous allocation floors.
   const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES;
-  const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
+  const size_t available = (size_t)worldFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
   int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
   if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
   int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
@@ -1316,6 +1325,28 @@ static bool resetPoolAndGrid() {
   return true;
 }
 
+// V63cp: the spawn preload ran out of slots on an Auto pool. Ask the device layer to free heap, rebuild the pool
+// from scratch (nothing in it is dirty yet: the world has not started) and report whether a retry can do better.
+static bool worldRegrowPoolForSpawn() {
+  if (!spawn_preload_pool_short || cfg.max_pool_slots || !world_pool_release_hook) return false;
+  const int before = active_pool_slots;
+  if (!world_pool_release_hook()) return false;
+  free(subchunk_pool); subchunk_pool = nullptr; allocated_pool_capacity = 0; active_pool_slots = 0;
+  if (!resetPoolAndGrid()) return false;
+  platformLog("[Pool] regrown for the spawn area: %d -> %d slots\n", before, active_pool_slots);
+  return active_pool_slots > before;
+}
+// Preload the spawn area; on a pool shortage, free heap once and retry. Explains a remaining shortage.
+static bool worldPreloadSpawnWithRetry(const char* source, const char* retrySource) {
+  if (worldPreloadSpawnArea(source)) return true;
+  if (worldRegrowPoolForSpawn() && worldPreloadSpawnArea(retrySource)) return true;
+  if (spawn_preload_pool_short)
+    platformLog("[World] Pool too small for the spawn area: %d slots, %d kept for edits, heap %u B. "
+                "Free heap (for example Log to Flash off) and retry.\n",
+                active_pool_slots, RESERVED_EDIT_SLOTS, (unsigned)worldFreeHeap());
+  return false;
+}
+
 static bool initNewWorld() {
   world_chunks_frozen=false;
   if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
@@ -1339,7 +1370,7 @@ static bool initNewWorld() {
   player.freefly = false;
 
   // Resolve the spawn safety area before any gameplay or physics can run.
-  if (!worldPreloadSpawnArea("new-world")) {
+  if (!worldPreloadSpawnWithRetry("new-world", "new-world-retry")) {
     platformLog("[World] New world initialization blocked: spawn preload incomplete; retry from menu\n");
     return false;
   }
@@ -1355,7 +1386,7 @@ static bool initNewWorld() {
   }
   if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
   // The ground scan may adjust spawn height; verify the final body band too.
-  if (!worldPreloadSpawnArea("new-world-final")) {
+  if (!worldPreloadSpawnWithRetry("new-world-final", "new-world-final-retry")) {
     platformLog("[World] New world initialization blocked: final spawn preload incomplete; retry from menu\n");
     return false;
   }
@@ -1404,7 +1435,7 @@ static bool continueSavedWorld() {
 
   // Restore only the bounded spawn safety area synchronously. The normal
   // player-centered streamer fills the wider view after gameplay begins.
-  if (!worldPreloadSpawnArea("continue")) {
+  if (!worldPreloadSpawnWithRetry("continue", "continue-retry")) {
     platformLog("[World] Continue blocked: spawn preload incomplete; retry Start from menu\n");
     return false;
   }

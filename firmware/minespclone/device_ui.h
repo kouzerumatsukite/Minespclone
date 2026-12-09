@@ -138,13 +138,16 @@ static bool menu_show_file_log = false;
 static bool menu_log_record_enabled = false;
 static bool menu_log_ws_enabled = true; // live log lines to WebSocket clients (default on)
 static File menu_log_record_file;
-// V63bk: session logs are PX1-compressed (session_NNNNNN.px1, see px1.h). The encoder (~2.6 KB) is allocated only
+// V63bk: session logs are PX1-compressed (session_NNNNNN.px1, see px1.h; format version 2 since V63cr). The encoder (~2.7 KB) is allocated only
 // while recording; if that allocation fails the session falls back to plain session_NNNNNN.txt.
 #ifndef MINESPCLONE_LOG_PX1
 #define MINESPCLONE_LOG_PX1 1
 #endif
 struct LogPx1Writer { px1::Encoder enc; uint8_t blk[px1::MAX_BLOCK_BYTES]; };
 static LogPx1Writer* log_px1 = nullptr;
+// V63cp: set when the PX1 writer was given up so a world's Auto pool could fit its spawn area. Sessions (and
+// rotations) stay plain .txt until Log to Flash is turned on again or the device reboots.
+static bool log_px1_suppressed = false;
 // Log to Flash interval (seconds, 0 = flush every line); see menuLogAppend.
 static const uint8_t LOG_FLUSH_SECONDS[] = {0, 1, 2, 5, 10, 15, 20, 30, 45, 60};
 static const uint8_t LOG_FLUSH_COUNT = sizeof(LOG_FLUSH_SECONDS);
@@ -358,7 +361,7 @@ static bool menuLogStartSession() {
   if (maxId >= 999999U) maxId = 0;
   const uint32_t nextId = maxId + 1U;
 #if MINESPCLONE_LOG_PX1
-  log_px1 = (LogPx1Writer*)malloc(sizeof(LogPx1Writer));
+  if (!log_px1_suppressed) log_px1 = (LogPx1Writer*)malloc(sizeof(LogPx1Writer));
   if (log_px1) log_px1->enc.reset();
 #endif
   platformSnprintf(menu_log_record_path, sizeof(menu_log_record_path),
@@ -377,6 +380,20 @@ static bool menuLogStartSession() {
   menuLogTrimTo(logLimitBytes(log_limit_index), nullptr);   // also refreshes menu_log_other_bytes
   return true;
 }
+
+// V63cp: world.h calls this when a spawn preload runs out of Auto-pool slots. The open .px1 session is closed (its
+// text so far is kept) and logging continues in a new .txt session, which frees the encoder's heap for the pool.
+static bool menuLogReleasePx1ForWorld() {
+  if (!log_px1) return false;
+  log_px1_suppressed = true;
+  const bool reopened = menuLogStartSession();
+  platformLog("[LOG] PX1 log writer released (%u B) for the world pool; logging continues %s%s\n",
+              (unsigned)sizeof(LogPx1Writer), reopened ? "in " : "nowhere (new session failed)",
+              reopened ? menu_log_record_path : "");
+  if (!reopened) menu_log_record_enabled = false;
+  return true;
+}
+static const bool log_px1_pool_hooked = (world_pool_release_hook = menuLogReleasePx1ForWorld, true);
 
 // Sum of all session files, plus the oldest one other than the open session. The open file's size comes from
 // menu_log_session_bytes (its directory entry lags until the next flush).
@@ -474,14 +491,13 @@ static void menuLogLoadOptions() {
   if (!f) return;
   uint8_t v[6] = {};
   const int n = f.read(v, sizeof v);
-  // v1 (V63ba): 4 bytes; v2 (V63be): + index into {32,64,128,256,512,1024}; v3 (V63bi): + limit in KB (16-bit LE).
-  if (n >= 4 && v[0] >= 1U && v[0] <= 3U) {
+  // v3 (V63bi): version, enabled, flush index, category mask, limit in KB (16-bit LE). V63cq: older versions ignored.
+  if (n == 6 && v[0] == 3U) {
     log_enabled = v[1] != 0;
     log_flush_index = v[2] < LOG_FLUSH_COUNT ? v[2] : 5;
     log_category_mask = v[3];
     uint16_t kb = 0;
-    if (v[0] == 2U && n >= 5) { static const uint16_t V2_KB[] = {32, 64, 128, 256, 512, 1024}; kb = v[4] < 6 ? V2_KB[v[4]] : 0; }
-    if (v[0] == 3U && n >= 6) kb = (uint16_t)(v[4] | (v[5] << 8));
+    kb = (uint16_t)(v[4] | (v[5] << 8));
     if (kb) {
       log_limit_index = 0;
       for (uint8_t i = 0; i < LOG_LIMIT_COUNT; ++i) if (LOG_LIMIT_KB[i] <= kb) log_limit_index = i;
@@ -518,6 +534,7 @@ static void menuLogLoadRecordSetting() {
 static bool menuLogSetRecording(bool enabled) {
   if (enabled == menu_log_record_enabled) return true;
   if (enabled) {
+    log_px1_suppressed = false;
     if (!menuLogStartSession()) return false;
     if (!menuLogPersistRecordSetting(true)) {
       menuLogCloseRecorder();
@@ -683,6 +700,7 @@ struct LogReader {
   px1::Decoder* d = nullptr;
   int la = -2;                     // one byte of lookahead for peek(); -2 = empty
   uint8_t ib[32]; uint8_t in = 0, ipos = 0;
+  const char* note = nullptr; uint8_t notePos = 0;   // V63cr: shown instead of an unreadable (version 1) .px1
   static int rd(void* c) {
     LogReader& r = *(LogReader*)c;
     if (r.ipos >= r.in) { const int n = r.f.read(r.ib, sizeof r.ib); if (n <= 0) return -1; r.in = (uint8_t)n; r.ipos = 0; }
@@ -699,8 +717,14 @@ struct LogReader {
     restart();
     return true;
   }
-  void restart() { la = -2; f.seek(0, SeekSet); in = ipos = 0; if (d) d->begin(rd, this); }
-  int fetch() { return d ? d->get() : f.read(); }
+  void restart() {
+    la = -2; f.seek(0, SeekSet); in = ipos = 0; note = nullptr; notePos = 0;
+    if (d) { d->begin(rd, this); if (d->badVersion) note = "Old PX1 v1 log (before V63cr): not readable. Delete it in /files.\n"; }
+  }
+  int fetch() {
+    if (note) return note[notePos] ? (int)(uint8_t)note[notePos++] : -1;
+    return d ? d->get() : f.read();
+  }
   int read() { if (la != -2) { const int c = la; la = -2; return c; } return fetch(); }
   int peek() { if (la == -2) la = fetch(); return la; }
   bool available() { return peek() >= 0; }

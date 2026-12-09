@@ -88,10 +88,11 @@ int main() {
   log_limit_index = 12; CHECK(logLimitBytes(log_limit_index) == 1536UL * 1024UL);   // stored larger: clamped
   flashguard::state.known = false; CHECK(logLimitMaxIndex() == 6);                   // unknown size: up to 1024 KB
   flashguard::probe();
-  // opts v3 stores KB; v2 index 5 (1024 KB) maps to the new index of 1024 KB.
+  // opts v3 stores KB.
   log_limit_index = 7; CHECK(menuLogSaveOptions()); log_limit_index = 0; menuLogLoadOptions(); CHECK(log_limit_index == 7);
+  // V63cq: an older (v2) options file is ignored: settings stay as they are.
   { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v2[5] = {2, 1, 5, (char)0x7F, 5}; f.write(v2, 5); }
-  log_limit_index = 0; menuLogLoadOptions(); CHECK(LOG_LIMIT_KB[log_limit_index] == 1024);
+  log_limit_index = 0; menuLogLoadOptions(); CHECK(log_limit_index == 0);
   // 9. (V63bk) PX1 session round trip through the viewer path: what was logged is what the viewer reads back.
   log_limit_index = 3; flashguard::probe();
   CHECK(menuLogSetRecording(false));
@@ -113,10 +114,30 @@ int main() {
     fprintf(stderr, "[LOG-LIMIT] px1 session: %zu B text -> %ld B on flash\n", expect.size(), (long)st.st_size);
     CHECK((size_t)st.st_size < expect.size() / 2);
   }
+  // 10. (V63cp) The world pool asks for the PX1 writer's heap: the .px1 session is kept, logging continues in a new
+  // .txt session, rotations stay .txt, and turning Log to Flash on again brings PX1 back.
+  {
+    const std::string px1Path = menu_log_record_path;
+    CHECK(log_px1 != nullptr && world_pool_release_hook != nullptr);
+    CHECK(world_pool_release_hook());
+    CHECK(log_px1 == nullptr && menu_log_record_enabled);
+    CHECK(strstr(menu_log_record_path, ".txt") != nullptr && px1Path != menu_log_record_path);
+    { struct stat st; CHECK(stat((root + px1Path).c_str(), &st) == 0); }   // earlier session kept
+    CHECK(!world_pool_release_hook());                                   // nothing left to free
+    menuLogAppend("after release\n");
+    CHECK(menuLogStartSession() && log_px1 == nullptr && strstr(menu_log_record_path, ".txt") != nullptr);
+    CHECK(menuLogSetRecording(false));
+    CHECK(menuLogSetRecording(true));
+    CHECK(log_px1 != nullptr && strstr(menu_log_record_path, ".px1") != nullptr);
+  }
   // A plain .txt session from older builds still reads.
   writeFile("session_000900.txt", 0);
   { std::ofstream f(root + "/logs/session_000900.txt"); f << "old plain log\nline two\n"; }
   { LogReader r; CHECK(r.open("/logs/session_000900.txt")); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c; CHECK(got == "old plain log\nline two\n"); }
+  // V63cr: a version 1 .px1 (before PX1-K) is not decoded; the viewers show one line saying so.
+  { std::ofstream f(root + "/logs/session_000901.px1", std::ios::binary); const char v1[10] = {'P','X','1','L',1,10,(char)0xA0,0,1,0x21}; f.write(v1, 10); }
+  { LogReader r; CHECK(r.open("/logs/session_000901.px1")); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c;
+    CHECK(got.find("Old PX1 v1 log") == 0 && got.back() == '\n'); r.seek(0, SeekSet); CHECK(r.read() == 'O'); }
   fprintf(stderr, "[LOG-LIMIT] %s (%d failed checks)\n", fails ? "FAIL" : "ok", fails);
   return fails ? 1 : 0;
 }

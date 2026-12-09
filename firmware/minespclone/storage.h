@@ -666,12 +666,12 @@ static bool readSavedWorldMetaCandidate(const char* path,SavedWorldMeta &meta) {
   if (!platformExists(path)) return false;
   PlatformFile f = platformOpen(path, "r");
   if (!f) return false;
-  const size_t legacySize=offsetof(SavedWorldMeta,seed),size=platformFileSize(f,path);
-  bool readOK=(size==legacySize||size==sizeof(meta)) && platformFileRead(f,(uint8_t *)&meta,size,path)==size;
+  // V63cq: only the current layout; pre-seed (V59-era) metadata is refused like any other unknown file.
+  const size_t size=platformFileSize(f,path);
+  bool readOK=size==sizeof(meta) && platformFileRead(f,(uint8_t *)&meta,size,path)==size;
   platformFileClose(f,path);
   if(!readOK)return false;
-  if(size==legacySize){if(meta.magic!=LEGACY_WORLD_MAGIC)return false;meta.seed=0;meta.generator=0;}
-  else if(meta.magic!=WORLD_MAGIC||meta.generator>CURRENT_GENERATOR)return false;
+  if(meta.magic!=WORLD_MAGIC||meta.generator>CURRENT_GENERATOR)return false;
   if (meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
       meta.world_h!=32 || !validPresetVersion(meta.terrain_preset,meta.generator) || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
   return true;

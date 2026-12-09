@@ -1,64 +1,57 @@
-# PX1 compression format
+# PX1 compression format (version 2)
 
-PX1 is a bit-packed byte codec built from a few small ops: literals, two move-to-front (LRU) caches, run-length and LZ copies, each in an absolute and a delta flavour. This document describes the bitstream as decoded by `tools/px1_decoder.py` (the reference), `firmware/minespclone/px1.h` and the JavaScript port in `/files`. Every worked example below was checked against the reference decoder.
+PX1 is a byte codec built from a few small ops: literals, a move-to-front (LRU) cache, run-length, and LZ copies that can reuse the last distance or a recent (distance, length) pair. Every op is a whole number of bytes. This document describes **format version 2** ("PX1-K", the owner's opcode layout, V63cr), as implemented by `firmware/minespclone/px1.h`, the JavaScript in the `/files` page (`device_files.h`) and `tools/px1log.py`. The four implementations are tested against each other (`tests/cpp/px1_codec_test.cpp`, `tests/files/page_test.js`: the JS encoder matches the firmware byte for byte). Every worked example below was checked with `tools/px1log.py`.
 
-- **Version:** 2026-12-09 (Minespclone V63bn)
-- **Variants:** PX1 (8-bit symbols), PX2 (16-bit symbols, section 8)
-- **Container used by Minespclone logs and `/files` transfers:** section 9
+- **Version:** 2026-12-10 (Minespclone V63cr). Version 1 (V63bk–V63cq) is not readable any more; its codec is kept only as a lab base in `tools/px_lab/px1_v1.h`.
+- **Container used by Minespclone logs and `/files` transfers:** section 7
+- **How version 2 was chosen, with measurements:** section 10
 
 ---
 
 ## 1. Conventions
 
-- Bits are read **MSB first** within each byte, bytes in order.
-- `n` = number of symbols output so far, `out[k]` = the k-th output symbol.
-- `prev` = the last output symbol (starts as `delta_initial`, default 0).
-- All symbol arithmetic is modulo 256 (PX1) or 65536 (PX2).
+- Bits are read **MSB first** within each byte, bytes in order. Every op starts on a byte boundary.
+- `n` = number of bytes output so far, `out[k]` = the k-th output byte.
 - Field widths below are in bits.
 
 ## 2. Decoder state
 
 | State | Meaning |
 |---|---|
-| `out` | Every symbol output so far (LZ reads from it) |
-| `abs` | 16-entry move-to-front cache of output values |
-| `del` | 16-entry move-to-front cache of deltas `(x − prev)` |
-| `prev` | Last output symbol |
-| `delta_initial` | Value of the "symbol before the first one" (default 0) |
+| `out` | Every byte output so far (LZ reads the last 1024) |
+| `abs` | 16-entry move-to-front cache of output values, starts empty |
+| `lastDist` | Distance of the last LZ op, starts at 0 (none) |
+| `pairs` | The 32 most recent (distance, length) pairs of LZ ops, most recent first, starts empty |
 
-**After every output symbol `x`**, whichever op produced it:
+**After every output byte `x`**, whichever op produced it: `abs.touch(x)`.
 
-1. `abs.touch(x)`
-2. `del.touch((x − prev) mod 256)`
-3. `prev = x`
+**`touch(v)`** (both lists): if `v` is in the list, move it to index 0. Otherwise insert it at index 0; when the list is full, the last entry is dropped.
 
-**`touch(v)`**: if `v` is in the cache, move it to index 0. Otherwise insert it at index 0; when the cache already holds 16 entries, the entry at index 15 is dropped.
-
-Both caches start **empty** (the *prefill* option starts both as `0, 1, …, 15`; both sides must agree on it). An op that names a cache index that does not exist yet is an error.
+**Every LZ op** (relative, pair slot, short, long, continue) sets `lastDist` to its distance and touches its (distance, length) pair in `pairs` **before** copying.
 
 ## 3. Variable-length fields
 
-### Count (used by RAW, streams, RLE)
+### Count (RAW, LRU stream, RLE, continue, relative)
 
 The stored value is `count − 1`.
 
 ```
-c 4bits            first group:  1 continuation bit + 4 value bits
-c 6bits            each further group while the previous c was 1
+c xxxx             first group:  1 continuation bit + 4 value bits
+c xxxxxxx          each further group while the previous c was 1 (8 bits, so ops stay byte-aligned)
 ```
 
-`value = (value << 6) | group`, starting from the 4-bit group. Examples (stored value → count):
+`value = (value << 7) | group`, starting from the 4-bit group.
 
 | Bits | Stored | Count |
 |---|---|---|
 | `0 0000` | 0 | 1 |
 | `0 1111` | 15 | 16 |
-| `1 0000  0 010000` | 16 | 17 |
-| `1 1111  0 111111` | 1023 | 1024 |
+| `1 0000  0 0010000` | 16 | 17 |
+| `1 0001  0 1111111` | 255 | 256 |
 
-Cost: 5 bits up to 16, then 7 more bits per extra group.
+The first group always shares a byte with its 3-bit opcode, so `opcode + count` is 1 byte up to 16 and 2 bytes up to 2048.
 
-### VLQ (used only by LZ)
+### VLQ (long LZ only)
 
 The stored value is `value − 1`, in 7-bit groups, most significant group first. Each group is preceded by a continuation bit (1 = another group follows).
 
@@ -70,81 +63,49 @@ The stored value is `value − 1`, in 7-bit groups, most significant group first
 
 ## 4. Ops
 
-Every op starts with a 3-bit opcode. Two opcodes (`110`, `111`) switch to LZ when their count field is exactly `0 0000` (count 1, which RLE never needs).
-
-| Opcode | Op | Then | Output |
-|---|---|---|---|
-| `000` | Single LRU | `d` (1) + `iiii` (4) | 1 symbol from cache `d` (0 = abs, 1 = del) |
-| `001` | RAW | count, then count × 8-bit symbols | the symbols as given |
-| `010` | Fixed LRU stream, absolute | count, then count × 4-bit index | `abs[i]` each |
-| `011` | Fixed LRU stream, delta | count, then count × 4-bit index | `prev + del[i]` each |
-| `100` | Adaptive LRU stream, absolute | count of **groups**, then the groups (section 5) | `abs[i]` each |
-| `101` | Adaptive LRU stream, delta | count of groups, then the groups | `prev + del[i]` each |
-| `110` | RLE, absolute | count (≥ 2), then 8-bit value `v` | `v` × count |
-| `111` | RLE, delta | count (≥ 2), then 8-bit delta `v` | `prev + v`, count times (a run of equal steps) |
-| `110` + `0 0000` | LZ, absolute | VLQ distance, VLQ length | `out[n − dist]`, length times |
-| `111` + `0 0000` | LZ, delta | VLQ distance, VLQ length | `prev + (out[s] − out[s − 1])`, length times |
+| Bits | Op | Fields | Output | Bytes |
+|---|---|---|---|---|
+| `000` | Relative LZ | Δ (8, signed −128..127, not 0), count | `count` bytes copied at distance `lastDist + Δ` | 2+ |
+| `001` | RAW | count, then count × 8-bit bytes | the bytes as given | 1 + n |
+| `010` | LRU stream | count, then count × 4-bit index | `abs[i]` each | 1 + n/2 |
+| `011` | Pair slot | slot (5) | `pairs[slot].length` bytes at `pairs[slot].distance` | **1** |
+| `10` | Short LZ | distance − 1 (9), length − 4 (5) | distance 1..512, length 4..35 | **2** |
+| `110` + count ≥ 2 | RLE | count, value (8) | `value` × count | 2+ |
+| `110` + `0 0000` | Long LZ | VLQ distance, VLQ length | `out[n − dist]`, length times | 3–5 |
+| `111` | Continue | count | `count` bytes at distance `lastDist` | **1+** |
 
 Details:
 
-- **Caches change while a stream runs.** Each index is looked up in the cache **as it is at that moment**, so the same index can mean different values within one op.
-- **Single LRU** (`000`) is exactly 8 bits: `000 d iiii`.
-- **LZ absolute:** `s = n − dist`, then output `out[s]` and repeat `length` times, with `n` growing as you go. A distance smaller than the length is allowed and repeats a pattern (`dist = 1` copies the last symbol).
-- **LZ delta:** for each symbol, `s = n − dist` and `delta = out[s] − out[s − 1]`, where `out[−1] = delta_initial`. The output is `prev + delta`. This copies the *shape* of an earlier stretch at a new level.
-- **Errors:** an LZ distance larger than `n`, or a cache index beyond the cache's current size, is an error. (A distance of 0 cannot be written: the VLQ minimum is 1.)
+- **LZ copy:** output `out[n − dist]` and repeat, with `n` growing as you go. A distance smaller than the length repeats a pattern (`dist = 1` copies the last byte).
+- **The cache changes while a stream runs.** Each index is looked up in `abs` **as it is at that moment**.
+- **Byte alignment** needs an even count in an LRU stream; decoders accept odd counts, encoders must not write them.
+- **Errors:** a distance of 0, larger than `n` or larger than 1024; a relative or continue op while `lastDist` is 0; Δ = 0; a slot past the end of `pairs`; an LRU index past the end of `abs`; an op that outputs more than its block (section 7).
 
-## 5. Adaptive stream groups
+## 5. End of stream
 
-Each group is exactly **8 bits**: a prefix that picks how many indices follow, and how wide each one is.
+The bitstream has no end marker. The container (section 7) gives every block's output length; an op that would produce more than that is an error.
 
-| Group bits | Indices × width | Cache range |
+## 6. Worked examples
+
+Each line is one block payload in hex and what it decodes to, starting from empty state.
+
+| Hex | Ops | Decodes to |
 |---|---|---|
-| `10 abcdef` | 6 × 1 bit | LRU 0–1 |
-| `110 abcde` | 5 × 1 bit | LRU 0–1 |
-| `1110 abcd` | 4 × 1 bit | LRU 0–1 |
-| `01 aabbcc` | 3 × 2 bits | LRU 0–3 |
-| `00 aaabbb` | 2 × 3 bits | LRU 0–7 |
-| `1111 aaaa` | 1 × 4 bits | LRU 0–15 |
+| `21 48 69` | RAW count 2 (`001 0 0001`), `H`, `i` | `Hi` |
+| `c4 41` | RLE count 5 (`110 0 0100`), `A` | `AAAAA` |
+| `21 61 62 80 20` | RAW `ab`; short LZ distance 2 length 4 (`10 000000001 00000`) | `ababab` |
+| `20 41 41 00` | RAW `A`; LRU stream count 2 (`010 0 0001`), indexes `0000 0000` | `AAA` |
+| `25 48 50 20 39 30 3b 80 a0 20 31 e0` | RAW `HP 90;`; short LZ distance 6 length 4 (`HP 9`); RAW `1`; continue count 1 (`111 0 0000`, the `;` at distance 6) | `HP 90;HP 91;` |
+| … then `61 20 32 e0` | pair slot 1 (`011 00001` = distance 6, length 4: `HP 9`); RAW `2`; continue count 1 | `HP 90;HP 91;HP 92;` |
 
-The op's count field is the number of groups, not symbols.
+In the last line the pair list is `[(6, 1), (6, 4)]` after the first continue, so slot 1 repeats the earlier 4-byte copy in one byte.
 
-## 6. End of stream
+## 7. Minespclone stream container (`.px1` logs, `/files` transfers)
 
-The bitstream has no end marker. Normally the decoder is told the expected number of symbols (carried outside the bitstream) and stops there; an op that would produce more than that is an error. Without a known size, the reference decoder stops when fewer than 8 bits remain, and those bits must all be zero. Padding up to the byte boundary is always zero.
-
-## 7. Worked examples
-
-Each line is the bitstream, its bytes in hex and what it decodes to.
-
-| Bits (grouped by field) | Hex | Decodes to |
-|---|---|---|
-| `001 0 0001` `01001000` `01101001` | `21 48 69` | `Hi` (RAW, count 2) |
-| `110 0 0100` `01000001` | `c4 41` | `AAAAA` (RLE, count 5) |
-| `001 0 0001` `01100001 01100010` `110 0 0000` `0 0000001` `0 0000011` | `21 61 62 c0 01 03` | `ababab` (RAW `ab`, LZ dist 2 len 4) |
-| `001 0 0000` `01000001` `010 0 0001` `0000 0000` | `20 41 41 00` | `AAA` (RAW `A`, fixed stream of 2 × `abs[0]`) |
-| `001 0 0000` `00000000` `111 0 0010` `00000001` | `20 00 e2 01` | `00 01 02 03` (RAW 0, delta RLE step +1 × 3) |
-| `001 0 0001` `01000001 01000010` `100 0 0000` `10 111111` | `21 41 42 80 bf` | `ABABABAB` (adaptive, one 6 × 1-bit group, all index 1) |
-
-The last example shows why index 1 alternates: after `AB` the cache is `[B, A]`, index 1 picks `A` and moves it to the front (`[A, B]`), so the next index 1 picks `B`, and so on.
-
-## 8. PX2 (16-bit symbols)
-
-PX2 is the same bitstream with **16-bit symbols**: input bytes are read as little-endian 16-bit words.
-
-- RAW symbols and RLE values/deltas are 16 bits wide.
-- Cache entries and deltas are 16-bit, and arithmetic is modulo 65536.
-- Counts, LZ distances and LZ lengths are in **symbols** (words), not bytes.
-- Opcodes, count and VLQ encodings, cache indices and adaptive groups are unchanged.
-- The input size must be even; the decoded words are written back little-endian.
-
-Measured on RGB565 128×112 frames (Python prototype, `tools/px_lab/`): 12–26% of the original, against 15–33% for PX1 and 7–14% for gzip −9.
-
-## 9. Minespclone stream container (`.px1` logs, `/files` transfers)
-
-Used by `px1.h`, the `/files` page and `tools/px1log.py`. It wraps PX1 so a stream can be written in pieces, flushed at any time and survive a cut-off tail.
+It wraps PX1 so a stream can be written in pieces, flushed at any time and survive a cut-off tail.
 
 ```
-"PX1L"  0x01  0x0A           6-byte header: magic, version 1, log2(window) = 10
+"PX1L"  0x02  0x0A           6-byte header: magic, version 2, log2(window) = 10
 block*                        any number of blocks
 ```
 
@@ -153,67 +114,80 @@ Each block:
 | Field | Bits | Meaning |
 |---|---|---|
 | magic | 4 | `0xA` |
-| raw length − 1 | 9 | symbols this block outputs (1–512) |
-| payload bytes | 11 | bytes of PX1 bitstream that follow (0–2047) |
-| payload | 8 × payload bytes | PX1 ops producing exactly that many symbols, zero-padded to a byte |
+| raw length − 1 | 9 | bytes this block outputs (1–512) |
+| payload bytes | 11 | bytes of PX1 ops that follow (0–2047) |
+| payload | 8 × payload bytes | ops producing exactly that many bytes |
 
-The 24-bit block header is big-endian (MSB first, like the bitstream).
+The 24-bit block header is big-endian (MSB first, like the ops).
 
 Rules:
 
-- Decoder state (history, both caches, `prev`) **carries over** from block to block, so a block can only be decoded after the ones before it.
+- Decoder state (history, `abs`, `lastDist`, `pairs`) **carries over** from block to block, so a block can only be decoded after the ones before it.
 - An op never spans two blocks.
-- LZ distances stay within the 1024-symbol window announced in the header (the firmware decoder keeps only that much history).
+- LZ distances stay within the 1024-byte window announced in the header.
 - A block whose header or payload is incomplete at the end of the data is a torn tail: everything before it is valid.
+- A header with any other version is refused (version 1 files from before V63cr included).
 - There is no checksum; the transport (TCP, or LittleFS) is trusted, and `/files` uploads also check the final size.
 
-### What the Minespclone encoder emits
+### What the Minespclone encoder does
 
-`px1.h` (and the identical JavaScript port) uses a subset: RAW, fixed absolute LRU streams of 4 or more symbols, absolute RLE and absolute LZ, with a 1024-symbol window, a 128 × 4-way hash of 3-symbol prefixes, lazy matching and 256-symbol blocks. Decoders must still implement every op, since other encoders (for example `tools/px_lab/px1_encoder.py`) use all of them.
+`px1.h` and the identical JavaScript port: 256-byte blocks, 1024-byte history (`PX1_ENC_WINDOW`, 64..1024), a 128 × 4-way hash of 3-byte prefixes (16-bit positions), lazy matching, minimum gain 8 bits, and at each position the cheapest of RLE, LZ (short when it fits, else long), continue, relative (Δ −8..8 only) and pair slots. Literals go out as RAW, or as an LRU stream for an even run of 4+ bytes that are all in the cache. A block whose ops would exceed 260 bytes is re-sent as one RAW op with the encoder state rolled back.
 
-## 10. Known gaps in the spec
+## 8. Known gaps in the spec
 
-- **Count 1 in long form:** `1 0000  0 000000` also decodes to count 1. Under `110` / `111` it is read as the LZ escape, the same as `0 0000`. Encoders should only use the short form, and the spec could forbid the long form outright.
-- **Adaptive groups with an empty cache:** the format does not say what a 1-bit index means when the cache holds only one entry; the reference decoder treats an index past the end as an error.
-- **No end marker or checksum** in bare PX1 (section 6); the container in section 9 supplies lengths but no checksum.
+- **Count 1 in long form:** `1 0000  0 0000000` also decodes to count 1. Under `110` it is read as the long LZ escape, the same as `0 0000`. Encoders only use the short form.
+- **No checksum** (section 7).
 
-## 11. Format v2 candidates (lab only, not adopted)
+## 9. PX2 and version 1 (lab only)
 
-Nothing in this section is implemented in any decoder. The numbers come from `tools/px_lab` and are **size-only**: the new tokens are written with exact bit lengths, but no decoder reads them yet, so round trips are not checked. A v2 stream would carry format version byte 2 so that v1 decoders refuse it instead of misreading it.
+Version 1 (V63bk–V63cq) had delta forms of every op, adaptive LRU streams and 6-bit count groups; the PX2 experiments (16-bit symbols for RGB565 frames) are built on it. Both live on only in `tools/px_lab` (`px1_v1.h`, `px1_encoder.py`, `px1_decoder.py`). No Minespclone build reads or writes them.
 
-Why the room exists: the log encoder emits only `001` RAW, `010` fixed LRU stream and `110` RLE/LZ. In v1 the LZ token costs about 30 bits (`110` + `0 0000` escape + VLQ distance + VLQ length), and literals are about 55% of the output bits. Under version 2, the opcodes logs never use (`011`, `111`) can be redefined. The delta forms they carry in v1 would be dropped from v2 streams.
+## 10. How version 2 was chosen (V63co–V63cr lab)
 
-### Candidate tokens
+Version 2 ("PX1-K", the owner's opcode layout) was built and measured in `tools/px_lab` before it replaced version 1 in V63cr: `px1_k_gen.py` generates `px1k.h` (encoder **and** decoder) from the frozen v1 codec `px1_v1.h`, and `px1_k_bench.cpp` checks that every capture decodes back exactly. Design rules from the owner: no predefined dictionary or tables shared by encoder and decoder (every stream decodes with nothing but the decoder), and no compatibility with version 1 (no legacy data to read).
 
-| Opcode (v2) | Token | Bits | Meaning |
-|---|---|---|---|
-| `011` | Short LZ | 3 + 10 (dist − 1) + 5 (len − 4) = 18 | distance 1..1024, length 4..35; longer or wider matches use the v1 `110` LZ |
-| `111` | Repeat distance | 3 + slot (0 or 1) + 5 (len − 2) = 8 or 9 | copy from a remembered distance, length 2..33 |
+### Why
 
-Repeat slots: the decoder remembers the last 1 or 2 distances (`rep0` = most recent). A new LZ distance is pushed to the front. Using `rep1` swaps it to the front. This is "keep going with the same distance" after a run is interrupted: `[MENU-RENDER] full total=36752…` followed by `…38396…` resumes at the same distance after each changed digit. With two slots, a log that alternates two line types keeps both distances.
+- PX1 was designed with byte-aligned ops in mind, but v1 breaks alignment in three places: 7-bit count extension groups, 4-bit LRU streams with an odd count, and the adaptive groups.
+- The log encoder uses only three of the eight opcodes (`001`, `010`, `110`). Logs never use single LRU, the adaptive streams or the delta forms.
+- A v1 LZ token costs about 30 bits, and repeated log lines mostly reuse a distance seen a moment ago.
 
-### Measured (21 captures, 2,873,283 B of text, 1024 B window)
+### Differences from version 1
 
-| Setup | Output | Ratio | vs v1 |
-|---|---|---|---|
-| v1 (today) | 575,019 B | 20.01% | — |
-| + short LZ | 502,224 B | 17.48% | −12.7% |
-| + short LZ + 1 repeat slot | 460,850 B | 16.04% | −19.9% |
-| + short LZ + 2 repeat slots | **448,871 B** | **15.62%** | **−21.9%** |
-| + short LZ + 1 slot + sequence tokens | 459,483 B | 15.99% | −20.1% |
-| + short LZ + 2 slots + sequence tokens | 448,828 B | 15.62% | −21.9% |
+- Count extension groups are 1 + 7 bits (were 1 + 6), so every op is a whole number of bytes.
+- New: short LZ (`10`), continue (`111`), relative LZ (`000`), pair slots (`011`), with the `lastDist` and `pairs` state (about 132 B on each side).
+- Dropped: single LRU, adaptive LRU streams and every delta form (delta stream, delta RLE, delta LZ). The log encoder never used them.
 
-Match mix with 2 slots: 11,201 long, 35,049 short, 21,817 `rep0`, 6,079 `rep1`. Nearly 4 in 10 matches reuse a remembered distance.
+### Measured (21 captures, 2,873,283 B of text, round trips exact)
 
-Sequence tokens (every LZ token carries a 2-bit literal count, and up to 3 RAW literals ride inside it) are **not worth it**. About 36 KB of literals moved inline, but the 2 bits added to every token cancel the gain once two repeat slots exist.
+| Setup | 1 KB encoder window | 512 B window |
+|---|---|---|
+| v1 (today) | 20.01% | 23.06% |
+| + short LZ `10` | 17.45% | 19.87% |
+| + continue `111` | 15.64% | 18.47% |
+| + relative `000` (Δ6, bit-packed) | 15.33% | 18.22% |
+| + 16 pair slots (`011` + 4, bit-packed) | 14.64% | 17.73% |
+| + 32 pair slots (`011` + 5, bit-packed) | 14.58% | 17.66% |
+| **Aligned** (as in the map above) | **14.65%** | **17.79%** |
 
-Costs: the encoder state grows by 8 B (two distances). Encode speed on the host is unchanged within noise. Every decoder (`px1.h`, the /files page JS, `tools/px1log.py`) needs the two new tokens and the version check.
+- Alignment costs 0.07% (1 KB window) or 0.13% (512 B window).
+- **512 B window + PX1-K aligned (17.79%) beats v1 at 1 KB (20.01%) with 512 B less encoder RAM.**
+- Op mix, aligned, 1 KB window: 30,409 short, 15,952 continue, 12,652 slot, 5,485 long, 4,980 relative, 235 RLE.
+- Pair slots: 8 slots already give 14.73% (bit-packed); 32 only pays for the 1-byte token.
 
-### Other ideas measured
+### Device cost (host sizes; not measured on hardware)
 
-- **Persistent dictionary** (V63cn): 1.6 KB of flash, held-out logs 22.9% → 20.2%. Parked by the owner. It is independent of the tokens above and could stack with them.
-- **Patch then resume** (one token that changes one byte and continues the same match): estimated ~2% on top of short LZ. A `rep0` token after the changed byte does the same job, so it is probably redundant now.
-- **Delta at distance** (literals coded as differences from the byte at the last match distance): measured in the same session and not a win (583,200 vs ~616,706 bits in that comparison); dropped.
-- **Smaller window** (V63cl): 512 B saves 512 B of RAM, logs 20.0% → 23.1%.
+- Encoder and decoder each gain the ~132 B state above.
+- Decoding: with whole-byte ops the decoder can read one byte, switch on its top bits and take fields from whole bytes, instead of v1's bit-by-bit `readBit()`. Expected to be much faster on the ESP8266; not measured.
+- Encoding: host timings are too noisy to compare. The lab tries every relative Δ (255) and every pair slot at each position; a device encoder should try only a few Δ around the last distance.
+- V63cr device encoders try relative distances −8..8 only (`PX1_REL_SEARCH`): 14.77% instead of 14.65%, at about half the encode time of the full search. Encoder 2,480 B + 263 B block buffer; decoder 1,232 B.
 
-Reproduce: `python3 tools/px_lab/px1_v2_gen.py`, then build `tools/px_lab/px1_v2_bench.cpp` with `-DV2_SHORT=1 -DV2_REP=2 -DV2_SEQ=0` (see `tools/px_lab/README.md`).
+### Other ideas measured (V63cn–V63co)
+
+- **Persistent dictionary** (V63cn): 1.6 KB of flash, held-out logs 22.9% → 20.2%. Parked by the owner; could stack with PX1-K.
+- **Two repeat slots with an 8–9 bit token** (V63co, size-only): 15.62%. PX1-K's continue + pair slots do better.
+- **Sequence tokens** (literal count inside each match token, V63co): no gain once repeat distances exist.
+- **Patch then resume** (~2% estimated): continue after the changed byte does the same job.
+- **Delta at distance** (literals coded against the byte at the last distance): not a win.
+
+Reproduce: see `tools/px_lab/README.md` (PX1-K section).

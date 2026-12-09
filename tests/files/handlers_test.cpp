@@ -103,7 +103,7 @@ int main(int argc,char**argv){(void)argc;g_root=argv[1];fileRoutes();
   auto ow=upload("/q1/up.txt",px1Encode("new"),3,true);CHECK(ow.sentCode==200&&readAll("/q1/up.txt")=="new");
   std::string bin;for(int i=0;i<3000;i++)bin+=(char)(i*131+7);auto b=upload("/q1/b.bin",px1Encode(bin),bin.size());CHECK(b.sentCode==200&&readAll("/q1/b.bin")==bin);
   std::string bad=px1Encode(content);bad[40]^=0x55;auto c=upload("/q1/bad.txt",bad,content.size());CHECK(c.sentCode==400&&!fs::exists(g_root+"/q1/bad.txt")&&!fs::exists(g_root+"/.upload.part"));
-  auto t=upload("/q1/torn.txt",px1Encode(content).substr(0,200),content.size());CHECK(t.sentCode==400&&!fs::exists(g_root+"/q1/torn.txt"));
+  const std::string whole=px1Encode(content);auto t=upload("/q1/torn.txt",whole.substr(0,whole.size()-10),content.size());   // V63cr: cut relative (PX1-K packs this into ~150 B)CHECK(t.sentCode==400&&!fs::exists(g_root+"/q1/torn.txt"));
   auto m=upload("/q1/size.txt",px1Encode(content),content.size()+1);CHECK(m.sentCode==400&&!fs::exists(g_root+"/q1/size.txt"));
   auto nm=upload("/q1/raw.txt","PLAIN TEXT, not PX1",19);CHECK(nm.sentCode==400);
   auto e=upload("/q1/empty.txt",px1Encode(""),0);CHECK(e.sentCode==200&&fs::exists(g_root+"/q1/empty.txt")&&readAll("/q1/empty.txt").empty());

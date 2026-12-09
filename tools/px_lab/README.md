@@ -58,4 +58,28 @@ python3 tools/px_lab/px1_v2_gen.py
 g++ -std=c++17 -O2 -DV2_SHORT=1 -DV2_REP=2 -DV2_SEQ=0 -Itools/px_lab tools/px_lab/px1_v2_bench.cpp -o /tmp/pxv2
 /tmp/pxv2 test_logs...
 ```
-Results: docs/PX1_SPEC.md section 11 (best: short LZ + 2 slots, 15.62% vs 20.01% today).
+Results: docs/PX1_SPEC.md section 10 (best of that lab: short LZ + 2 slots, 15.62% vs 20.01% for v1).
+
+## PX1-K (V63cp, owner's opcode layout, round trips checked)
+
+- `px1_k_gen.py` generates `px1k.h` from `firmware/minespclone/px1.h`, patching the encoder **and** the decoder:
+  `10` short LZ, `111` continue, `000` relative distance, `011` pair slots. Switches: `K_SHORT`, `K_CONT`, `K_REL`
+  (default 1), `K_SLOT_BITS` (0 = off, up to 5), `K_ALIGN` (1 = every op a whole number of bytes; use with
+  `K_SLOT_BITS=5`).
+- `px1_k_bench.cpp`: same as `tools/px1_window_bench.cpp` with a full round trip of every capture, plus the op mix
+  and the misaligned-op count.
+
+Build and run (from the project root):
+```
+python3 tools/px_lab/px1_k_gen.py
+g++ -std=c++17 -O2 -DK_SLOT_BITS=5 -DK_ALIGN=1 -DPX1_ENC_WINDOW=512 -Itools/px_lab tools/px_lab/px1_k_bench.cpp -o /tmp/pxk
+/tmp/pxk test_logs...
+```
+Results: docs/PX1_SPEC.md section 10. Since V63cr this layout (aligned, relative search ±8) is the firmware format.
+
+## Base codec for the generators (V63cr)
+
+The firmware's `px1.h` is format version 2 (PX1-K) since V63cr. The generators above (`px1_v2_gen.py`,
+`px1_dict_gen.py`, `px1_k_gen.py`) patch `px1_v1.h`, a frozen copy of the version 1 firmware codec, so every lab
+result stays reproducible.
+

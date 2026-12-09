@@ -39,12 +39,13 @@ struct SimPanel {
   }
 };
 // One simulated panel per wiring; at most one is switched on per boot (a board has one OLED).
-enum { W_HEADER, W_DUAL, W_LEGACY, W_I2C, W_COUNT };
+// W_SWAPPED: the dual pair with SDA/SCL swapped (D6/D4, the pre-V63bs wiring, no longer supported since V63cq).
+enum { W_HEADER, W_DUAL, W_I2C, W_SUPPORTED, W_SWAPPED = W_SUPPORTED, W_COUNT };
 static SimPanel panel[W_COUNT];
-static const int PIN_SDA[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_SSD1306_SDA, MINESPCLONE_OLED_LEGACY_SDA, MINESPCLONE_OLED_I2C_SDA};
-static const int PIN_SCL[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SCL, MINESPCLONE_SSD1306_SCL, MINESPCLONE_OLED_LEGACY_SCL, MINESPCLONE_OLED_I2C_SCL};
-static const uint8_t WIRING_OF[W_COUNT] = {WIRING_SPI_HEADER, WIRING_DUAL, WIRING_LEGACY, WIRING_I2C_DEFAULT};
-static const char* const W_NAME[W_COUNT] = {"D7/D6 header", "D4/D6 dual", "D6/D4 legacy", "D2/D1 i2c"};
+static const int PIN_SDA[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_SSD1306_SDA, MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_SSD1306_SCL};
+static const int PIN_SCL[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SCL, MINESPCLONE_SSD1306_SCL, MINESPCLONE_OLED_I2C_SCL, MINESPCLONE_SSD1306_SDA};
+static const uint8_t WIRING_OF[W_COUNT] = {WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2C_DEFAULT, WIRING_NONE};
+static const char* const W_NAME[W_COUNT] = {"D7/D6 header", "D4/D6 dual", "D2/D1 i2c", "D6/D4 swapped"};
 // TFT safety: CS may only go low once the other wirings are done (the I2C-default pair is CS/DC and goes last),
 // and the TFT's SCK is never touched.
 static bool cs_seen_low = false, cs_low_early = false, sck_moved = false;
@@ -80,7 +81,7 @@ static void boot(int wiring, uint8_t addr) {
 
 int main() {
   std::printf("[DETECT] build MINESPCLONE_DISPLAY=%d\n", MINESPCLONE_DISPLAY);
-  for (int w = -1; w < W_COUNT; ++w) {
+  for (int w = -1; w < W_SUPPORTED; ++w) {
     for (uint8_t addr : {(uint8_t)0x3C, (uint8_t)0x3D, (uint8_t)0x27}) {
       if (w < 0 && addr != 0x3C) continue;
       if (w >= 0 && PIN_SDA[w] < 0) continue;                        // wiring not probed on this chip
@@ -109,10 +110,10 @@ int main() {
       CHECK(displayOled2BitCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_SPI_HEADER));
     }
   }
-  // D4/D6 (dual) and D6/D4 (legacy) are the same two wires swapped: each panel must ignore the other probe.
-  boot(W_LEGACY, 0x3C); CHECK(panel[W_LEGACY].acks == 1 && totalAcks() == 1);
-#if MINESPCLONE_DISPLAY != 3
-  CHECK(display_wiring == WIRING_LEGACY);               // a forced dual build overrides the wiring
+  // D6/D4 is the dual pair swapped: no probe may make that panel answer, so the board falls back to TFT only.
+  boot(W_SWAPPED, 0x3C); CHECK(totalAcks() == 0);
+#if MINESPCLONE_DISPLAY == 0
+  CHECK(display_wiring == WIRING_NONE && display_mode == DISPLAY_TFT);
 #endif
   boot(W_DUAL, 0x3C);   CHECK(panel[W_DUAL].acks == 1 && totalAcks() == 1 && display_wiring == WIRING_DUAL);
 

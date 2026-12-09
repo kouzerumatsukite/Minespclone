@@ -1,4 +1,41 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63cr — PX1 format version 2 (PX1-K) replaces version 1
+**Timestamp:** 2026-12-10 07:03 WITA (UTC+08:00)
+The owner's PX1-K layout is now the only PX1 format, in all four implementations: firmware `px1.h` (encoder + decoder), the `/files` page JS (decoder for downloads and the live log view, encoder for uploads), and `tools/px1log.py` (now a self-contained decoder; `tools/px1_decoder.py` removed). Header `"PX1L" 2 10`. Ops: `000` relative LZ (Δ8 + count), `001` RAW, `010` LRU stream (even counts), `011` pair slot (32 recent distance/length pairs), `10` short LZ (dist 9 + len 5), `110` RLE / long LZ, `111` continue at the last distance; count groups 1 + 7 bits, so every op is a whole number of bytes and blocks need no padding. Owner rules: no shared dictionary or tables; no version 1 compatibility.
+- **Logs:** 14.77% of the text on the 21 captures (v1: 20.01%); 1 KB window. Encoders try relative distances −8..8 only (`PX1_REL_SEARCH`): 14.77% instead of 14.65% for about half the encode time.
+- **RAM:** log writer 2,743 B (encoder 2,480 + block 263; v1 2,607); decoder 1,232 B (v1 1,120).
+- **Speed (host, `tools/px1_bench.sh`):** encode 0.010 frames per 256 B block (v1 0.006), decode 0.013 frames per KB. Not measured on the ESP8266.
+- **Version 1 refused:** a pre-V63cr `.px1` log shows one line in the OLED/TFT log viewer ("Old PX1 v1 log (before V63cr): not readable. Delete it in /files."), `/files` reports "old PX1 v1 stream", `px1log.py` exits with a message. Nothing is deleted automatically.
+- **Docs:** `docs/PX1_SPEC.md` rewritten for version 2 (state, fields, ops, verified worked examples, container, encoder choices); the lab history is section 10; section 9 points to the v1/PX2 lab code. `tools/px_lab/px1_v1.h` is a frozen copy of the v1 codec that the lab generators now patch (all lab results reproduce).
+- **Tests:** `px1_codec_test` (ASan/UBSan, fuzz, every op byte-aligned, v1 refusal) is now in `tests/ui/run.sh`, and so are the `/files` handler test and `page_test.js` (JS encoder byte-identical to the firmware; fixture `sample_cpp.px1` regenerated). The handler test's torn-upload case now cuts relative to the stream (PX1-K packed its 5,000 B input into 152 B, under the old fixed 200 B cut). `log_limit_test` checks the v1-log line.
+Version V63cr. Includes V63cq.
+Validation: source; host `tests/ui/run.sh` passes; JS encoder = firmware encoder byte for byte and JS/Python decoders = firmware on captures up to 447 KB; `streaming_failure_test`, `deferred_verify_test`, `flash_full_test` pass. Firmware compile and hardware not run.
+
+# V63cq — Old-build compatibility removed
+**Timestamp:** 2026-12-10 06:48 WITA (UTC+08:00)
+Owner: there are no legacy boards and nothing is soldered, so earlier formats and wirings can be refused. Removed:
+- **D6/D4 OLED wiring** (pre-V63bs): no longer probed at boot; `WIRING_LEGACY` and `MINESPCLONE_OLED_LEGACY_SDA/SCL` are gone. The kept wirings: D7/D6 (OLED only, 2-bit capable), D4/D6 + TFT (dual), D2/D1 (I2C default, OLED only), none = TFT only. An OLED left on D6/D4 is not found and the board runs TFT only.
+- **Pre-seed world metadata** (V59-era `meta.bin` without seed/generator, `LEGACY_WORLD_MAGIC`): refused like any unknown file.
+- **Log options** `opts.cfg` v1/v2: ignored (defaults kept); only v3 is read.
+- **Renderer EEPROM codes** 3/4/5 and 0xA7–0xA9 from older builds: read as mode 0. Only the codes `saveConfig` writes are accepted.
+- **One-time preset migration** (EEPROM +6 marker 0x59 that re-applied preset 0 once): removed; the byte is unused.
+Kept on purpose: terrain generator versions (they decide how existing saved worlds continue to generate; dropping them would need a decision about current saves) and the `MINESPCLONE_SSD1306_MENU*` build flags (build options, not device data).
+Version V63cq. Includes V63cp.
+Validation: source; host `tests/ui/run.sh` passes (display detect for all four build modes now checks that a D6/D4 panel is not answered and auto mode falls back to TFT; `log_limit_test` checks a v2 `opts.cfg` is ignored); `streaming_failure_test`, `deferred_verify_test`, `flash_full_test`, `save_map_test` pass. Firmware compile and hardware not run.
+
+# V63cp — World entry with Log to Flash on; PX1-K aligned codec lab
+**Timestamp:** 2026-12-10 06:23 WITA (UTC+08:00)
+**Fix (firmware):** owner capture on V63co (TFT, Log to Flash on, Auto pool): `[chunk] generation deferred 3,1,5 reason=pool-reserve free=4`, `Spawn preload FAILED ... free=4/20`. The PX1 log writer (2,607 B) left room for only 20 slots; the spawn area needed 18 plus the 4 kept for edits. Now, when a spawn preload runs out of slots on an Auto pool, the engine calls a device hook (`world_pool_release_hook`): the open `.px1` session is closed (kept), logging continues in a new `.txt` session (`[LOG] PX1 log writer released ...`), the pool is rebuilt (`[Pool] regrown for the spawn area: 20 -> 27 slots`) and the preload retried, for new worlds and Continue. Sessions stay `.txt` until Log to Flash is turned on again or the device reboots. If nothing can be freed, one line explains it: `[World] Pool too small for the spawn area: N slots, 4 kept for edits, heap ... B`. Manual pools are never regrown. Pool sizing now reads free heap through `worldFreeHeap()` (same value on the device; a test seam on the host).
+**Lab (tools + spec):** the owner's PX1-K layout, built with encoder **and** decoder (`tools/px_lab/px1_k_gen.py` → `px1k.h`, `px1_k_bench.cpp`), round trips exact on 21 captures (2,873,283 B): `10` short LZ (dist 9 + len 5, 2 bytes), `111` continue at the last distance, `000` relative distance, `011` pair slots (recent dist+len pairs), and an aligned mode where every op is a whole number of bytes (count groups 1+7 bits, relative Δ8, even LRU streams, 32 slots).
+| Setup | 1 KB window | 512 B window |
+|---|---|---|
+| v1 (today) | 20.01% | 23.06% |
+| + short + continue | 15.64% | 18.47% |
+| + relative + 32 slots (bit-packed) | 14.58% | 17.66% |
+| **aligned** | **14.65%** | **17.79%** |
+Alignment costs under 0.15%. `docs/PX1_SPEC.md` section 11 rewritten as "PX1-K" (opcode map, state, numbers, device costs); px_lab README section. The firmware codec is unchanged. Version V63cp. Includes V63co.
+Validation: source; host `tests/ui/run.sh` passes with the new `spawn_pool_retry_test` (spawn needs 18 data slots: one slot short fails with the new message, a hook that frees nothing is called once, a hook that frees heap regrows 21 -> 29 and the world starts, Continue retries the same way, no call when the pool fits, manual pool never regrown) and `log_limit_test` case 10 (release keeps the `.px1` file, continues in `.txt`, rotation stays `.txt`, re-enabling brings PX1 back); `streaming_failure_test`, `deferred_verify_test`, `flash_full_test` pass. `tests/cpp/native_test.cpp` does not build (missing `millis`), also on V63co: pre-existing, not fixed here. Firmware compile and hardware not run.
+
 # V63co — PX1 v2 token candidates measured (tools + spec only)
 **Timestamp:** 2026-12-10 02:04 WITA (UTC+08:00)
 Owner ideas: a short LZ opcode, a "keep going with the same distance" opcode, two remembered distances for alternating line types, and sequence tokens (literal count merged into the next match). New lab: `tools/px_lab/px1_v2_gen.py` (generates `px1v2lab.h` from the firmware's `px1.h` with switches `V2_SHORT`, `V2_REP` 0/1/2, `V2_SEQ`) and `px1_v2_bench.cpp`. **Size-only**: exact bit lengths, no decoder for the new tokens yet.

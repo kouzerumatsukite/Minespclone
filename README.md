@@ -138,7 +138,6 @@ One firmware runs on every wiring; nothing needs changing in the source. At boot
 |---|---|---|---|
 | `D7` (GPIO13, MOSI) | `D6` (GPIO12, MISO) | — | **OLED only**, 2-bit mode possible later |
 | `D4` (GPIO2) | `D6` (GPIO12) | `D7` MOSI, `D5` SCK, `D2` CS, `D1` DC | **Dual**: menus on the OLED, game on the TFT |
-| `D6` (GPIO12) | `D4` (GPIO2) | — | **OLED only** (the wiring used before V63bs) |
 | `D2` (GPIO4) | `D1` (GPIO5) | — | **OLED only** (board I2C pins = the TFT's CS/DC) |
 | none answering | | `D7`, `D5`, `D2`, `D1` | **TFT only** |
 

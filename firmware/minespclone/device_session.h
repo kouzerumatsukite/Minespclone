@@ -52,11 +52,10 @@ static void loadConfig() {
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
-  if(cfg.magic==CFG_MAGIC && EEPROM.read(sizeof(EngineConfig)+6)!=0x59){applyWorldPreset(0);EEPROM.put(0,cfg);EEPROM.write(sizeof(EngineConfig)+6,0x59);EEPROM.commit();}
   cfg.world_h=32;
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  renderer_mode = modeByte == 0xB3 ? 3 : (modeByte == 3 || modeByte == 4 || modeByte == 5 || modeByte == 0xB2) ? 2 :
-                  (modeByte == 1 || modeByte == 0xA7 || modeByte == 0xA8 || modeByte == 0xA9) ? 1 : 0;
+  // V63cq: only the codes saveConfig writes (0, 1, 0xB2, 0xB3); older renderer codes fall back to 0.
+  renderer_mode = modeByte == 0xB3 ? 3 : modeByte == 0xB2 ? 2 : modeByte == 1 ? 1 : 0;
   vertical_sweep = renderer_mode == 1;
   const uint8_t widthByte = EEPROM.read(sizeof(EngineConfig) + 2);
   saved_plane_width = (EEPROM.read(sizeof(EngineConfig) + 3) == 0xD5 && validPlaneWidth(widthByte)) ? widthByte : 32;
@@ -105,7 +104,6 @@ static void loadConfig() {
     EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
     EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
     EEPROM.put(0, cfg);
-    EEPROM.write(sizeof(EngineConfig)+6,0x59);
     EEPROM.commit();
     platformHeapTrace("config: after defaults commit");
   }
@@ -120,7 +118,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
   EEPROM.write(sizeof(EngineConfig)+4,regionstore::configuredCache());
   EEPROM.write(sizeof(EngineConfig)+5,0x58);
-  EEPROM.write(sizeof(EngineConfig)+6,0x59);
+  // +6 unused since V63cq (was the one-time preset migration marker 0x59)
   EEPROM.write(sizeof(EngineConfig)+8,stream_steps_per_tick);
   EEPROM.write(sizeof(EngineConfig)+9,stream_retry_per_tick);
   EEPROM.write(sizeof(EngineConfig)+10,0x5B);

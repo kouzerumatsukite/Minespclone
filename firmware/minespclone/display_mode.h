@@ -4,7 +4,6 @@
 // Wirings and probe order: see the SSD1306 pin block in device_platform.h (V63bt). In short, on a Wemos D1 mini:
 //   OLED on D7/D6 (MOSI/MISO)  -> OLED only, 2-bit mode possible later
 //   OLED on D4/D6 + TFT        -> dual: menus on the OLED, game on the TFT
-//   OLED on D6/D4 (pre-V63bs)  -> OLED only
 //   OLED on D2/D1 (I2C default, = TFT CS/DC) -> OLED only
 //   nothing answers            -> TFT only
 // Build flag MINESPCLONE_DISPLAY forces a mode: 0 auto (default), 1 TFT, 2 OLED only, 3 dual. The older flags still
@@ -12,7 +11,7 @@
 #include <stdint.h>
 
 enum DisplayMode : uint8_t { DISPLAY_TFT = 0, DISPLAY_OLED = 1, DISPLAY_DUAL = 2 };
-enum DisplayWiring : uint8_t { WIRING_NONE = 0, WIRING_SPI_HEADER, WIRING_DUAL, WIRING_LEGACY, WIRING_I2C_DEFAULT };
+enum DisplayWiring : uint8_t { WIRING_NONE = 0, WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2C_DEFAULT };
 
 #ifndef MINESPCLONE_DISPLAY
   #if defined(MINESPCLONE_SSD1306_MENU_ONLY) && MINESPCLONE_SSD1306_MENU_ONLY
@@ -42,5 +41,5 @@ static inline const char* displayModeName() {
 static inline bool displayOled2BitCapable() { return display_mode == DISPLAY_OLED && display_wiring == WIRING_SPI_HEADER; }
 static inline const char* displayWiringName(uint8_t w) {
   return w == WIRING_SPI_HEADER ? "on the SPI header" : w == WIRING_DUAL ? "on the dual pins"
-       : w == WIRING_LEGACY ? "on the legacy pins" : w == WIRING_I2C_DEFAULT ? "on the I2C default pins" : "not found";
+       : w == WIRING_I2C_DEFAULT ? "on the I2C default pins" : "not found";
 }
