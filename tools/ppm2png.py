@@ -32,7 +32,8 @@ files = sorted(glob.glob(os.path.join(d, '*.ppm')))
 rows = {}
 for p in files:
     w, h, rgb = read_ppm(p); png(p[:-4] + '.png', w, h, rgb)
-    m = re.match(r'(.+)_c(\d+)\.ppm$', os.path.basename(p)); rows.setdefault(m.group(1), {})[int(m.group(2))] = (w, h, rgb)
+    m = re.match(r'(.+)_c(\d+)\.ppm$', os.path.basename(p))
+    if m: rows.setdefault(m.group(1), {})[int(m.group(2))] = (w, h, rgb)   # other frames (e.g. WIFI_PAGE1) get a PNG only
 if rows:
     # contact sheet uses native 128x128 frames (nearest-neighbour downsample of the scaled captures)
     for name in rows:

@@ -14,6 +14,19 @@ int main(int argc, char** argv) {
   mkdir(dir.c_str(), 0755);
   g_fs_root = "/tmp/mock_fs_game"; system("rm -rf /tmp/mock_fs_game && mkdir -p /tmp/mock_fs_game/logs");
   setDefaultConfig(); initTexturesAndPalette(); fs_ready = true;
+  // V63bs: same boot path as the device in OLED-only mode (forced by MINESPCLONE_SSD1306_MENU_ONLY=1).
+  output_on_oled = displayOledOnly(); outputModeSelectForDisplay();
+  if (!oledMenuAttachPanel()) { fprintf(stderr, "[GAME] SSD1306 attach failed\n"); return 1; }
+  // OLED only: GPIO13 is the panel's SDA, so nothing may reach the TFT (its SPI MOSI is the same pin).
+  // Splash and every menu page are drawn here; gameplay frames follow below. lcd.bus_ops is checked at the end.
+  lcd.bus_ops = 0;
+  drawSplashScreen();
+  const AppState menus[] = {STATE_MENU_MAIN, STATE_MENU_PLAY, STATE_MENU_NEW_WORLD, STATE_MENU_ENGINE, STATE_MENU_RENDER,
+                            STATE_MENU_WIFI, STATE_MENU_DISPLAY, STATE_MENU_LOG_SETTINGS, STATE_MENU_LOG_FILES,
+                            STATE_MENU_LOG_CATEGORIES, STATE_MENU_LOG_STORAGE};
+  const int panelFramesBefore = oled.displays;
+  for (AppState st : menus) { app_state = st; menu_dirty = true; g_mock_millis += 500; renderMenuScreen(); }
+  const int menuFrames = oled.displays - panelFramesBefore;
   cfg.interlaced_lcd = true; cfg.play_mode = 0;
   if (!initNewWorld()) { fprintf(stderr, "initNewWorld failed\n"); return 1; }
   g_mock_millis = 5000; g_mock_free_heap = 20000;
@@ -86,5 +99,7 @@ int main(int argc, char** argv) {
   fprintf(stderr, "[GAME] interlace 2-frame equivalence: %s\n", ilBad ? "differs only where expected (see above)" : "ok");
   fprintf(stderr, "[GAME] row window equivalence: %s\n", windowBad ? "FAILED" : "ok (renderers 0-3 x all output modes)");
   oled_game_timing.frames = 1; oled_game_timing.render_us = 1000; oledGameTimingReport();  // exercises the [RENDER-SPLIT] print path
+  fprintf(stderr, "[GAME] OLED-only: %d menu frames on the panel, TFT bus calls %ld\n", menuFrames, lcd.bus_ops);
+  if (lcd.bus_ops != 0 || menuFrames < (int)(sizeof menus / sizeof menus[0])) { fprintf(stderr, "[GAME] OLED-only TFT isolation FAILED\n"); bad++; }
   return (bad || windowBad) ? 2 : 0;
 }

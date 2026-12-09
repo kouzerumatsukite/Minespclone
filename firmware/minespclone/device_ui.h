@@ -72,9 +72,7 @@ static void platformSaveUiReset() { save_ui_active_map_side = 0; }
 
 static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t barColor,
                                 unsigned mapSide) {
-#if MINESPCLONE_SSD1306_MENU_ONLY
-  (void)0; return;   // no TFT in OLED-only builds
-#endif
+  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
@@ -86,18 +84,14 @@ static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t ba
 }
 
 static void platformSaveUiProgress(const char* label, unsigned percent, uint16_t barColor, unsigned mapSide) {
-#if MINESPCLONE_SSD1306_MENU_ONLY
-  (void)0; return;   // no TFT in OLED-only builds
-#endif
+  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
   saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
 }
 
 static void platformSaveUiClearMap(unsigned mapSide) {
-#if MINESPCLONE_SSD1306_MENU_ONLY
-  (void)0; return;   // no TFT in OLED-only builds
-#endif
+  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
   if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
   int mapX, mapY, outerSide, titleY, barX, barY;
   saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
@@ -105,9 +99,7 @@ static void platformSaveUiClearMap(unsigned mapSide) {
 }
 
 static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t status) {
-#if MINESPCLONE_SSD1306_MENU_ONLY
-  (void)0; return;   // no TFT in OLED-only builds
-#endif
+  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
   const uint16_t color = saveUiColor(status);
   if (!w || !h || color == TFT_BLACK) return;
   int mapX, mapY, outerSide, titleY, barX, barY;
@@ -211,11 +203,9 @@ static char wifi_scan_ssids[12][32] = {};
 static int8_t wifi_scan_rssi[12] = {};
 static bool wifi_scan_locked[12] = {};
 // OLED keyboard layout (see device_oled_screens.h): del on row 2, ?123/SPACE/BACK/JOIN on row 3, SHOW as row 4.
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-static constexpr bool WIFI_KB_OLED = true;
-#else
-static constexpr bool WIFI_KB_OLED = false;
-#endif
+// V63bs: the menu is on the OLED whenever one was found (OLED only or dual), or in the TFT preview build.
+static inline bool menuOnOled() { return displayHasOled() || MINESPCLONE_OLED_MENU_PREVIEW; }
+#define WIFI_KB_OLED (menuOnOled())
 static uint8_t wifi_keyboard_row = 0;
 static uint8_t wifi_keyboard_col = 0;
 static bool wifi_keyboard_upper = false;
@@ -241,9 +231,7 @@ static bool menuStatusSync() {
   menu_status_snapshot_valid = true;
   menu_status_dirty = true;
   if (menu_show_log) menu_dirty = true;
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-  menu_dirty = true;
-#endif
+  if (menuOnOled()) menu_dirty = true;
   return true;
 }
 
@@ -789,11 +777,8 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
 
 // Rows visible in the full-screen log viewers: the OLED window shows 5, the TFT body 14 or so.
 static unsigned menuLogViewRows() {
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-  return deviceOledScreens::LOG_ROWS;
-#else
+  if (menuOnOled()) return deviceOledScreens::LOG_ROWS;
   return (unsigned)((SCREEN_H - 16 - 18) / 8);
-#endif
 }
 
 // New scroll offset after moving `step` rows toward older lines (negative = newer), clamped to 0..maxOffset.
@@ -896,9 +881,7 @@ static void platformLogImpl(const char* format, ...) {
   menu_console.print("\x1b[0m");
   menu_console_dirty = true;
   if (menu_show_log) menu_dirty = true;
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-  menu_dirty = true;
-#endif
+  if (menuOnOled()) menu_dirty = true;
 }
 
 // Items carry no description text of their own: both menus read it from menu_tft_descriptions.h by item ID
@@ -993,20 +976,14 @@ static const char* menuLabelForRow(int row) {
 // Row behaviour keyed by item id (V63am): how a row shows its value and what it does on adjust / select.
 // Navigation (ENTER_MENU, BACK) stays in the descriptor table; this table has the rest.
 // ---------------------------------------------------------------------------------------------------------------------
-#if MINESPCLONE_SSD1306_MENU_ONLY
-static bool oled_game_clear_pending = true;   // set by every menu frame; gameplay clears the canvas once on entry
-#endif
+static bool oled_game_clear_pending = true;   // set by every menu frame; OLED gameplay clears the canvas once on entry
 static void wifiManagerStartScan();
 static void applyWifiConfig();
 static void menuLeavePage(MenuPageId target);
 static void menuEnterPage(MenuPageId page);
 static inline void menuRedraw() { menu_dirty = true; menu_sync_req = true; }
 
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-#define UI_MENU_KIND "OLED"
-#else
-#define UI_MENU_KIND "TFT"
-#endif
+#define UI_MENU_KIND (menuOnOled() ? "OLED" : "TFT")
 #define UI_GAME_SCREEN (OUTPUT_ON_OLED ? "OLED" : "TFT")
 
 struct MenuInput { int delta; int adj_dir; bool select; };   // delta = adj_dir, or +1 when only select was pressed
@@ -1067,9 +1044,7 @@ MENU_ACT(maNwStart) {
     menuRedraw();
   } else {
     saveConfig();
-#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
-    lcd.fillScreen(TFT_BLACK);
-#endif
+    if (displayHasTft()) lcd.fillScreen(TFT_BLACK);
     app_state = STATE_PLAYING; menu_sync_req = true;
   }
 }
@@ -1153,9 +1128,7 @@ MENU_VAL(mvDpOutput) { outputModeName(output_mode, b, (unsigned)n); return b; }
 MENU_ACT(maDpOutput) {
   output_mode = (uint8_t)((output_mode + (in.delta < 0 ? OUTPUT_MODE_COUNT - 1 : 1)) % OUTPUT_MODE_COUNT);
   applyOutputMode(); lcd_interlace_phase = 0; saveConfig(); menuRedraw();
-#if MINESPCLONE_SSD1306_MENU_ONLY
   oled_game_clear_pending = true;
-#endif
 }
 MENU_VAL(mvDpInterlace) { (void)b; (void)n; return cfg.interlaced_lcd ? "ON" : "OFF"; }
 MENU_ACT(maDpInterlace) { (void)in; cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menuRedraw(); }
@@ -2239,36 +2212,49 @@ static void oledMenuAnimationTick(uint32_t now) {
   if (redraw) menu_dirty = true;
 }
 
-#if !MINESPCLONE_SSD1306_MENU
+// V63bs: with an OLED the canvas is bound to the panel at boot; without one (TFT, or the TFT preview build) the
+// canvas gets its own 1 KB buffer on first use.
 static uint8_t* oled_menu_framebuffer = nullptr;
-
 static bool ensureOledMenuCanvas() {
-  if (!oled_menu_framebuffer) {
-    oled_menu_framebuffer = (uint8_t*)malloc(OLED_MENU_FB_SIZE);
-    if (!oled_menu_framebuffer) return false;
-    memset(oled_menu_framebuffer, 0, OLED_MENU_FB_SIZE);
-    oled_menu_canvas.bind(oled_menu_framebuffer);
+  if (oled_menu_canvas.hasTarget()) return true;
+  if (displayHasOled()) return false;
+  oled_menu_framebuffer = (uint8_t*)malloc(OLED_MENU_FB_SIZE);
+  if (!oled_menu_framebuffer) return false;
+  memset(oled_menu_framebuffer, 0, OLED_MENU_FB_SIZE);
+  oled_menu_canvas.bind(oled_menu_framebuffer);
+  return true;
+}
+
+#if MINESPCLONE_SSD1306_MENU
+// Start the SSD1306 found by displayDetect() and point the 1-bit canvas at its page buffer (setup() and host tools).
+static bool oledMenuAttachPanel() {
+  if (!platformBeginSsd1306Menu()) return false;
+  const int direct = platformOledDirectProbe();
+  if (direct != 0) {
+    oled_menu_canvas.bindDirect(oled.framebuffer(), direct == 2);
+    platformLog("[OLED] direct page framebuffer (%s)\n", direct == 2 ? "flip180" : "identity");
+  } else {
+    oled_menu_canvas.bindPixelSink(&oled, platformOledMenuDrawPixel, platformOledMenuClear);
+    platformLog("[OLED] direct probe failed; using per-pixel sink\n");
   }
   return true;
 }
-#else
-static bool ensureOledMenuCanvas() {
-  return oled_menu_canvas.hasTarget();
-}
 #endif
 
-#if !MINESPCLONE_SSD1306_MENU && MINESPCLONE_OLED_MENU_PREVIEW
+#if MINESPCLONE_OLED_MENU_PREVIEW
 static uint16_t oled_preview_row[OLED_MENU_W];
 #endif
 
 // Push the finished 128x64 canvas to the panel (SSD1306) or the TFT preview.
 static void oledMenuPresent() {
 #if MINESPCLONE_SSD1306_MENU
-  if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
-    platformLog("[OLED] Menu frame not sent (display unavailable)\n");
+  if (displayHasOled()) {
+    if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
+      platformLog("[OLED] Menu frame not sent (display unavailable)\n");
+    return;
+  }
 #endif
-
-#if !MINESPCLONE_SSD1306_MENU && MINESPCLONE_OLED_MENU_PREVIEW
+#if MINESPCLONE_OLED_MENU_PREVIEW
   lcd.fillScreen(TFT_BLACK);
   lcd.startWrite();
   for (int y = 0; y < OLED_MENU_H; ++y) {
@@ -2283,20 +2269,14 @@ static void oledMenuPresent() {
 }
 
 static void drawSplashScreen() {
-#if MINESPCLONE_SSD1306_MENU
   // V63bq OLED splash: drawn with the menu canvas (same fonts as every other OLED screen; previewable on the host).
-  if (oled_ready && ensureOledMenuCanvas()) {
-    const deviceOledScreens::SplashView v{MINESPCLONE_VERSION, (int)(ESP.getFreeHeap() / 1024U),
-#if MINESPCLONE_SSD1306_MENU_ONLY
-                                          "OLED"};
-#else
-                                          "OLED+TFT"};
-#endif
+  if (displayHasOled() && oled_ready && ensureOledMenuCanvas()) {
+    const deviceOledScreens::SplashView v{MINESPCLONE_VERSION, (int)(ESP.getFreeHeap() / 1024U), displayModeName()};
     deviceOledScreens::renderSplash(oled_menu_canvas, v);
     oledMenuPresent();
   }
-#endif
-#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
+  if (!displayHasTft()) return;
+  {
   // V63bq TFT splash: an isometric grass block, the title, a version pill and a status line.
   const uint16_t bg = rgb565(8, 12, 21);
   lcd.fillScreen(bg);
@@ -2355,7 +2335,7 @@ static void drawSplashScreen() {
     platformSnprintf(info, sizeof info, "%u KB free  loading...", (unsigned)(ESP.getFreeHeap() / 1024));
     deviceUiDrawText(info, (SCREEN_W - menuFontWidth(info)) / 2, 112, rgb565(90, 100, 120), bg);
   }
-#endif
+  }
 }
 
 // 1-bit versions of the Wi-Fi manager pages and the live log viewer. Returns true when it drew the frame.
@@ -2416,14 +2396,10 @@ static bool renderOledSpecialScreen() {
 }
 
 static void renderOledMenuScreen() {
-#if MINESPCLONE_SSD1306_MENU_ONLY
   oled_game_clear_pending = true;
-#endif
   if (!ensureOledMenuCanvas()) {
     platformLog("[OLED] Menu framebuffer unavailable; using TFT menu\n");
-#if !MINESPCLONE_SSD1306_MENU_ONLY
-    renderMenuScreenTft();
-#endif
+    if (displayHasTft()) renderMenuScreenTft();
     return;
   }
   if (renderOledSpecialScreen()) return;
@@ -2491,46 +2467,33 @@ static void renderOledMenuScreen() {
 }
 
 static void renderMenuScreen() {
-#if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
-  oledMenuAnimationTick(millis());
-#endif
-#if !MINESPCLONE_SSD1306_MENU && !MINESPCLONE_OLED_MENU_PREVIEW
-  if (!menu_dirty) {
-    if (menu_status_dirty || menu_console_dirty) renderMenuScreenTft();
+  const bool oledMenu = menuOnOled();
+  if (oledMenu) oledMenuAnimationTick(millis());
+  if (!oledMenu) {
+    if (!menu_dirty) {
+      if (menu_status_dirty || menu_console_dirty) renderMenuScreenTft();
+      return;
+    }
+  } else if (!menu_dirty) return;
+  menuLogSelectionHint();
+  if (displayHasOled()) {
+    if (oled_ready) {
+      menu_dirty = false;
+      renderOledMenuScreen();
+      if (displayHasTft()) {
+        // Dual display: each panel gets its native layout, compact OLED menu plus the full TFT menu/footer.
+        menu_dirty = true;
+        renderMenuScreenTft();
+      }
+    } else if (displayHasTft()) {
+      renderMenuScreenTft();   // the OLED failed to start: keep the TFT menu instead of a blank preview
+    } else {
+      menu_dirty = false;
+    }
     return;
   }
-#else
-  if (!menu_dirty) return;
-#endif
-  menuLogSelectionHint();
-#if MINESPCLONE_SSD1306_MENU
-  if (oled_ready) {
-    menu_dirty = false;
-    renderOledMenuScreen();
-#if !MINESPCLONE_SSD1306_MENU_ONLY
-    // In dual-display mode each panel gets its native layout: compact OLED
-    // menu plus the full TFT menu/diagnostic footer.
-    menu_dirty = true;
-    renderMenuScreenTft();
-#endif
-  }
-#if !MINESPCLONE_SSD1306_MENU_ONLY
-  else {
-    // If the optional OLED fails to initialize, keep the TFT menu and its
-    // diagnostic footer available instead of showing a blank preview.
-    renderMenuScreenTft();
-  }
-#else
-  else {
-    menu_dirty = false;
-  }
-#endif
-#elif MINESPCLONE_OLED_MENU_PREVIEW
-  menu_dirty = false;
-  renderOledMenuScreen();
-#else
+  if (MINESPCLONE_OLED_MENU_PREVIEW) { menu_dirty = false; renderOledMenuScreen(); return; }
   renderMenuScreenTft();
-#endif
 }
 
 // Navigation driven by the descriptor of the selected row: ENTER_MENU opens its page, BACK returns to its target page and
@@ -2962,7 +2925,7 @@ static void renderLcdWorld(float fps) {
   }
 }
 
-#if MINESPCLONE_SSD1306_MENU_ONLY
+// OLED gameplay (V63bs: compiled in every build, used when the game is shown on the OLED).
 // OLED-only gameplay: strips are dithered into the 1-bit canvas as they are produced (oledGameplayPixels),
 // rows 0..15 carry the HUD (refreshed at 4 Hz), rows 16..63 the 48-row centre crop of the 128x112 view.
 static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
@@ -3085,15 +3048,12 @@ static void renderOledWorld(float fps) {
   }
   prev_total_us = platformMicros() - frame_start_us;
 }
-#endif
+
 
 static void renderFrame(float fps) {
   sweep_stats = {};
-#if MINESPCLONE_SSD1306_MENU_ONLY
-  renderOledWorld(fps);
-#else
+  if (displayOledOnly()) { renderOledWorld(fps); return; }
   if (cfg.play_mode == 1) renderServerStatsDisplay(fps);
   else renderLcdWorld(fps);
-#endif
 }
 

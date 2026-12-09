@@ -1,4 +1,4 @@
-# Menu characterization snapshot (TFT build: MINESPCLONE_SSD1306_MENU=0, OLED_MENU_PREVIEW=0)
+# Menu characterization snapshot (display=TFT, OLED_MENU_PREVIEW=0)
 
 ## Items
 [MAIN] count=6 title="MINESPCLONE MENU"

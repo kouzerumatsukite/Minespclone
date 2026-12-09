@@ -1,11 +1,10 @@
 #pragma once
 // Arduino display and filesystem platform adapter.
-// Set MINESPCLONE_SSD1306_MENU=1 to enable the LovyanGFX SSD1306 I2C menu.
+// V63bs: the display is chosen at boot (display_mode.h). MINESPCLONE_SSD1306_MENU now only says whether SSD1306
+// support is compiled in (default 1); MINESPCLONE_DISPLAY / the old MENU_ONLY flag can force a mode.
+#include "display_mode.h"
 #ifndef MINESPCLONE_SSD1306_MENU
-#define MINESPCLONE_SSD1306_MENU 0
-#endif
-#ifndef MINESPCLONE_SSD1306_MENU_ONLY
-#define MINESPCLONE_SSD1306_MENU_ONLY 0
+#define MINESPCLONE_SSD1306_MENU 1
 #endif
 
 /**
@@ -72,20 +71,52 @@ static inline void platformHeapTraceP(const char* label_pgm) {
 #define LCD_SPI_FREQ 40000000
 
 #if MINESPCLONE_SSD1306_MENU
-// Common I2C pins for the optional SSD1306. ESP8266 defaults avoid the
-// ST7735's GPIO4 CS and GPIO5 DC; override for board-specific wiring.
-#ifndef MINESPCLONE_SSD1306_SDA
+// V63bt SSD1306 wirings, probed at boot in this order (ESP8266 / Wemos D1 mini; -1 = not probed):
+//   SPI header  SDA = MOSI D7 (13), SCL = MISO D6 (12)  -> OLED only, 2-bit mode possible (custom SPI-FIFO driver)
+//   dual        SDA = D4 (2),       SCL = D6 (12)       -> OLED menus + TFT game (TFT keeps D7/D5/D2/D1)
+//   legacy      SDA = D6 (12),      SCL = D4 (2)        -> OLED only (the pre-V63bs OLED wiring, kept working)
+//   I2C default SDA = D2 (4),       SCL = D1 (5)        -> OLED only (these are the TFT's CS and DC pins)
+// ESP32 (classic DevKit): SPI header 23/19 -> OLED only, dual 21/22; no legacy or separate default pair.
+#ifndef MINESPCLONE_OLED_SPECIAL_SDA
+  #define MINESPCLONE_OLED_SPECIAL_SDA LCD_MOSI
+#endif
+#ifndef MINESPCLONE_OLED_SPECIAL_SCL
   #if defined(ESP8266)
-    #define MINESPCLONE_SSD1306_SDA 12
-  #elif defined(ESP32)
+    #define MINESPCLONE_OLED_SPECIAL_SCL 12      // MISO (D6)
+  #else
+    #define MINESPCLONE_OLED_SPECIAL_SCL 19      // VSPI MISO
+  #endif
+#endif
+#ifndef MINESPCLONE_SSD1306_SDA                  // dual wiring (name kept from earlier builds)
+  #if defined(ESP8266)
+    #define MINESPCLONE_SSD1306_SDA 2            // D4: boot strap, must idle high (the I2C pull-up does that)
+  #else
     #define MINESPCLONE_SSD1306_SDA 21
   #endif
 #endif
 #ifndef MINESPCLONE_SSD1306_SCL
   #if defined(ESP8266)
-    #define MINESPCLONE_SSD1306_SCL 2 // D4: boot strap high; onboard LED on Wemos D1 mini
-  #elif defined(ESP32)
-    #define MINESPCLONE_SSD1306_SCL 2 // D4: boot strap high; onboard LED on Wemos D1 mini2
+    #define MINESPCLONE_SSD1306_SCL 12           // D6
+  #else
+    #define MINESPCLONE_SSD1306_SCL 22           // V63bt: was 2, the README always said 22
+  #endif
+#endif
+#ifndef MINESPCLONE_OLED_LEGACY_SDA
+  #if defined(ESP8266)
+    #define MINESPCLONE_OLED_LEGACY_SDA 12
+    #define MINESPCLONE_OLED_LEGACY_SCL 2
+  #else
+    #define MINESPCLONE_OLED_LEGACY_SDA -1
+    #define MINESPCLONE_OLED_LEGACY_SCL -1
+  #endif
+#endif
+#ifndef MINESPCLONE_OLED_I2C_SDA
+  #if defined(ESP8266)
+    #define MINESPCLONE_OLED_I2C_SDA 4           // D2 = TFT CS
+    #define MINESPCLONE_OLED_I2C_SCL 5           // D1 = TFT DC
+  #else
+    #define MINESPCLONE_OLED_I2C_SDA -1
+    #define MINESPCLONE_OLED_I2C_SCL -1
   #endif
 #endif
 #ifndef MINESPCLONE_SSD1306_I2C_ADDRESS
@@ -104,6 +135,13 @@ class LGFX_SSD1306 : public lgfx::LGFX_Device {
   MinespcloneSSD1306Panel _panel_instance;
   lgfx::Bus_I2C _bus_instance;
 public:
+  // V63bs: pins and address found by displayDetect(); call before init().
+  void configure(int sda, int scl, uint8_t addr) {
+    auto bcfg = _bus_instance.config();
+    bcfg.pin_sda = sda; bcfg.pin_scl = scl; bcfg.i2c_addr = addr;
+    _bus_instance.config(bcfg);
+    _panel_instance.setBus(&_bus_instance);
+  }
   LGFX_SSD1306(void) {
     {
       auto bcfg = _bus_instance.config();
@@ -139,6 +177,73 @@ public:
 static LGFX_SSD1306 oled;
 static bool oled_ready = false;
 
+// ---- V63bs display detection ---------------------------------------------------------------------------------
+// Address probe by bit-banged I2C (~100 kHz, open-drain emulated with INPUT_PULLUP / OUTPUT LOW): START, address
+// + write bit, read ACK, STOP. Nothing else is sent, so a panel that answers is left untouched. Tests replace the
+// probe through display_probe_hook.
+static bool (*display_probe_hook)(int sda, int scl, uint8_t addr) = nullptr;
+static bool displayI2cProbe(int sda, int scl, uint8_t addr) {
+  if (display_probe_hook) return display_probe_hook(sda, scl, addr);
+  const unsigned d = 5;
+  auto release = [](int p) { pinMode(p, INPUT_PULLUP); };
+  auto low = [](int p) { digitalWrite(p, LOW); pinMode(p, OUTPUT); };   // latch low first: never drive the line high
+  auto clockHigh = [&]() { release(scl); for (int t = 0; t < 200 && !digitalRead(scl); ++t) delayMicroseconds(d); };
+  release(sda); release(scl); delayMicroseconds(4 * d);
+  if (!digitalRead(sda) || !digitalRead(scl)) { release(sda); release(scl); return false; }   // line held low: nobody to talk to
+  low(sda); delayMicroseconds(d); low(scl); delayMicroseconds(d);                                // START
+  const uint8_t b = (uint8_t)(addr << 1);
+  for (int i = 7; i >= 0; --i) {
+    if ((b >> i) & 1) release(sda); else low(sda);
+    delayMicroseconds(d); clockHigh(); delayMicroseconds(d); low(scl);
+  }
+  release(sda); delayMicroseconds(d); clockHigh(); delayMicroseconds(d);
+  const bool ack = digitalRead(sda) == LOW;                                                       // 9th clock: ACK
+  low(scl); delayMicroseconds(d);
+  low(sda); delayMicroseconds(d); clockHigh(); delayMicroseconds(d); release(sda); delayMicroseconds(d);   // STOP
+  release(scl);
+  return ack;
+}
+static bool displayFindOled(int sda, int scl) {
+  if (sda < 0 || scl < 0) return false;
+  for (uint8_t addr : {(uint8_t)MINESPCLONE_SSD1306_I2C_ADDRESS, (uint8_t)(MINESPCLONE_SSD1306_I2C_ADDRESS ^ 1)}) {
+    if (displayI2cProbe(sda, scl, addr)) { display_oled_sda = (int8_t)sda; display_oled_scl = (int8_t)scl; display_oled_addr = addr; return true; }
+  }
+  return false;
+}
+static void displayUsePins(uint8_t wiring, int sda, int scl) {
+  display_wiring = wiring; display_oled_sda = (int8_t)sda; display_oled_scl = (int8_t)scl;
+  display_oled_addr = MINESPCLONE_SSD1306_I2C_ADDRESS;
+}
+// Decide display_mode and display_wiring. The probes never toggle the TFT's SCK, so a TFT on the bus clocks in
+// nothing even while its CS/DC/MOSI lines are probed. CS is held high for the first three wirings; the I2C-default
+// pair (= CS, DC) goes last. A forced build mode only narrows the choice.
+static void displayDetect() {
+  display_wiring = WIRING_NONE;
+  digitalWrite(LCD_CS, HIGH); pinMode(LCD_CS, OUTPUT);
+  if (displayFindOled(MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_OLED_SPECIAL_SCL)) display_wiring = WIRING_SPI_HEADER;
+  else if (displayFindOled(MINESPCLONE_SSD1306_SDA, MINESPCLONE_SSD1306_SCL)) display_wiring = WIRING_DUAL;
+  else if (displayFindOled(MINESPCLONE_OLED_LEGACY_SDA, MINESPCLONE_OLED_LEGACY_SCL)) display_wiring = WIRING_LEGACY;
+  else if (displayFindOled(MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_OLED_I2C_SCL)) display_wiring = WIRING_I2C_DEFAULT;
+  const uint8_t found = display_wiring;
+#if MINESPCLONE_DISPLAY == 1
+  display_mode = DISPLAY_TFT;
+#elif MINESPCLONE_DISPLAY == 2
+  display_mode = DISPLAY_OLED;                            // forced: OLED only, on whichever pins answered
+  if (found == WIRING_NONE) {
+    if (MINESPCLONE_OLED_I2C_SDA >= 0) displayUsePins(WIRING_I2C_DEFAULT, MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_OLED_I2C_SCL);
+    else displayUsePins(WIRING_SPI_HEADER, MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_OLED_SPECIAL_SCL);
+  }
+#elif MINESPCLONE_DISPLAY == 3
+  display_mode = DISPLAY_DUAL;
+  if (found != WIRING_DUAL) displayUsePins(WIRING_DUAL, MINESPCLONE_SSD1306_SDA, MINESPCLONE_SSD1306_SCL);
+#else
+  display_mode = found == WIRING_NONE ? DISPLAY_TFT : found == WIRING_DUAL ? DISPLAY_DUAL : DISPLAY_OLED;
+#endif
+  Serial.printf("[DISPLAY] %s: SSD1306 %s (SDA %d, SCL %d, 0x%02X)%s%s\n", displayModeName(), displayWiringName(found),
+                (int)display_oled_sda, (int)display_oled_scl, (unsigned)display_oled_addr,
+                displayOled2BitCapable() ? ", 2-bit capable" : "", MINESPCLONE_DISPLAY ? " [forced by build]" : "");
+}
+
 // OledMenuCanvas routes logical pixels through LovyanGFX so setRotation()
 // applies consistently to both splash text and menu graphics.
 static inline void platformOledMenuDrawPixel(void* context, int x, int y, bool on) {
@@ -173,6 +278,7 @@ static inline int platformOledDirectProbe() {
 }
 
 static inline bool platformBeginSsd1306Menu() {
+  oled.configure(display_oled_sda, display_oled_scl, display_oled_addr);   // V63bs: pins found by displayDetect()
   oled_ready = oled.init();
   if (!oled_ready) {
     Serial.println(F("[OLED] LovyanGFX SSD1306 initialization failed"));
@@ -192,6 +298,8 @@ static inline bool platformPresentOledMenu(const uint8_t*, size_t) {
   oled.display(0, 0, 128, 64);
   return true;
 }
+#else
+static bool oled_ready = false;
 #endif
 
 class LGFX_ESP8266_ST7735 : public lgfx::LGFX_Device {
@@ -474,12 +582,15 @@ static void platformLogImpl_P(const char* format_P, ...);
 static void platformLogImpl(const char* format, ...);
 #define platformLog(...) platformLogImpl(__VA_ARGS__)
 #endif
-#if MINESPCLONE_SSD1306_MENU_ONLY
-// OLED-only build: the renderer's RGB565 strips are dithered straight into the 1-bit canvas (device_ui.h).
+#if MINESPCLONE_SSD1306_MENU
+// OLED gameplay (V63bs: chosen at boot): the renderer's RGB565 strips are dithered straight into the 1-bit
+// canvas (device_ui.h). TFT/dual modes push to the LCD as before.
 static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* pixels);
-static inline void platformBeginPixels() {}
-static inline void platformEndPixels() {}
-static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) { oledGameplayPixels(x,y,w,h,pixels); }
+static inline void platformBeginPixels() { if (!output_on_oled) lcd.startWrite(); }
+static inline void platformEndPixels() { if (!output_on_oled) lcd.endWrite(); }
+static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) {
+  if (output_on_oled) oledGameplayPixels(x,y,w,h,pixels); else lcd.pushImage(x,y,w,h,pixels);
+}
 #else
 static inline void platformBeginPixels() { lcd.startWrite(); }
 static inline void platformEndPixels() { lcd.endWrite(); }

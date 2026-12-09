@@ -44,6 +44,24 @@ static inline uint32_t millis() { return g_mock_millis; }
 static inline uint32_t micros() { return g_mock_millis * 1000u; }
 static inline void delay(uint32_t ms) { g_mock_millis += ms; }
 static inline void delayMicroseconds(uint32_t) {}
+// V63bs: GPIO for the display probe. Each pin has a mode and an output latch; the line reads the latch only while
+// the pin is an OUTPUT (else the pull-up, 1). A test can attach a simulated bus device: g_mock_pin_changed runs after
+// every pin change and g_mock_pin_pull[p] = 1 makes that device hold the line low (wired-AND).
+#define INPUT 0
+#define OUTPUT 1
+#define INPUT_PULLUP 2
+#define LOW 0
+#define HIGH 1
+static int g_mock_pin_mode[40] = {}, g_mock_pin_level[40] = {}, g_mock_pin_pull[40] = {};
+static void (*g_mock_pin_changed)() = nullptr;
+static inline int mockPinLine(int p) {
+  if (p < 0 || p >= 40) return 1;
+  const int driven = g_mock_pin_mode[p] == OUTPUT ? g_mock_pin_level[p] : 1;
+  return driven && !g_mock_pin_pull[p];
+}
+static inline void pinMode(int p, int m) { if (p >= 0 && p < 40) { g_mock_pin_mode[p] = m; if (g_mock_pin_changed) g_mock_pin_changed(); } }
+static inline void digitalWrite(int p, int v) { if (p >= 0 && p < 40) { g_mock_pin_level[p] = v ? 1 : 0; if (g_mock_pin_changed) g_mock_pin_changed(); } }
+static inline int digitalRead(int p) { return mockPinLine(p); }
 static inline void yield() {}
 static inline void optimistic_yield(uint32_t) {}
 

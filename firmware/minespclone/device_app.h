@@ -24,23 +24,19 @@ static void appSetup() {
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_DISPLAY_INIT);
 #if MINESPCLONE_SSD1306_MENU
+  displayDetect();                                   // V63bs: OLED on the SPI header, OLED beside a TFT, or TFT only
+#endif
+  output_on_oled = displayOledOnly();
+  outputModeSelectForDisplay();                      // the saved output mode of this display kind
+#if MINESPCLONE_SSD1306_MENU
+  if (displayHasOled()) {
   platformLog("[OLED] Initializing OLED...\n");
   platformHeapTrace("before OLED init");
-  if (platformBeginSsd1306Menu()) {
-    const int direct = platformOledDirectProbe();
-    if (direct != 0) {
-      oled_menu_canvas.bindDirect(oled.framebuffer(), direct == 2);
-      platformLog("[OLED] direct page framebuffer (%s)\n", direct == 2 ? "flip180" : "identity");
-    } else {
-      oled_menu_canvas.bindPixelSink(&oled, platformOledMenuDrawPixel, platformOledMenuClear);
-      platformLog("[OLED] direct probe failed; using per-pixel sink\n");
-    }
-  } else {
-    platformLog("[OLED] SSD1306 unavailable; continuing with remaining display\n");
-  }
+  if (!oledMenuAttachPanel()) platformLog("[OLED] SSD1306 unavailable; continuing with remaining display\n");
   platformHeapTrace("after OLED init");
+  }
 #endif
-#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
+  if (displayHasTft()) {
   platformHeapTrace("before TFT init");
   lcd.init();
   platformHeapTrace("after TFT init");
@@ -48,7 +44,7 @@ static void appSetup() {
   lcd.setSwapBytes(true);
   lcd.fillScreen(rgb565(8, 12, 21));
   platformHeapTrace("after TFT clear");
-#endif
+  }
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_TEXTURE_INIT);
   platformHeapTrace("before textures");
@@ -372,9 +368,7 @@ static void appLoop() {
     platformSerialPrintf("[FPS] %.1f fps | frame %.2f ms avg | min %.2f | max %.2f\n",
                   fps, avg_ms, min_ms, max_ms);
     worldPoolDiagReport();
-#if MINESPCLONE_SSD1306_MENU_ONLY
-    oledGameTimingReport();
-#endif
+    if (displayOledOnly()) oledGameTimingReport();
     // Start both clocks after diagnostics so their serial cost is excluded.
     fps_window_start_us = micros();
     last_frame_us = fps_window_start_us;

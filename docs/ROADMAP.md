@@ -88,6 +88,8 @@ Preserved defaults:
 
 Do not change these defaults without an explicit newer user requirement.
 
+Superseded in V63bs at the owner's request (2026-12-09, "make display adaptable without having to reflash"): `MINESPCLONE_SSD1306_MENU` now defaults to 1 and the display is detected at boot (`MINESPCLONE_DISPLAY = 0`, auto); CS/DC pins unchanged. See `docs/version_history/V63bs_Display_Autodetect.md`.
+
 ## V62 — Sparse Chunk Residency
 
 **Status: Historical roadmap milestone; implementation status should be checked against the current source before declaring every requirement complete.**

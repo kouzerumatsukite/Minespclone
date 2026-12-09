@@ -4,6 +4,7 @@
 // default path costs one predictable branch per hit and nothing else. Dither/brightness/invert for the 1-bit OLED live
 // in device_oled_screens.h; this header only decides what colour each pixel gets.
 #include <stdint.h>
+#include "display_mode.h"
 #ifndef PROGMEM
 #define PROGMEM   // host/native builds keep tables in ordinary memory
 #endif
@@ -28,13 +29,15 @@ enum RenderStyle : uint8_t {
 };
 enum OledDither : uint8_t { DITHER_BLUE = 0, DITHER_BAYER8, DITHER_BAYER4, DITHER_BAYER2, DITHER_THRESHOLD, DITHER_FS };
 
-static constexpr bool OUTPUT_ON_OLED = MINESPCLONE_SSD1306_MENU_ONLY != 0;
-static constexpr uint8_t OUTPUT_MODE_COUNT = OUTPUT_ON_OLED ? 13 : 9;
-static constexpr uint8_t OUTPUT_MODE_DEFAULT = OUTPUT_ON_OLED ? 2 : 0;   // OLED default: 4x4 Bayer
+// output_on_oled lives in display_mode.h (V63bs: decided at boot; host tools still pick it at build time).
+#define OUTPUT_ON_OLED (output_on_oled)
+#define OUTPUT_MODE_COUNT ((uint8_t)(output_on_oled ? 13 : 9))
+#define OUTPUT_MODE_DEFAULT ((uint8_t)(output_on_oled ? 2 : 0))   // OLED default: 4x4 Bayer
 
 static uint8_t render_style = RS_TEXTURE;
 static uint8_t oled_dither = DITHER_BAYER4;
 static uint8_t output_mode = OUTPUT_MODE_DEFAULT;   // index into the TFT or OLED list, persisted in EEPROM
+static uint8_t output_mode_saved_oled = 0xFF, output_mode_saved_tft = 0xFF;   // V63bs: one saved mode per display kind
 static int8_t  oled_brightness = 0;                  // -4..+4 (16 luma levels per step)
 static bool    oled_invert = false;
 
@@ -78,6 +81,13 @@ static void applyOutputMode() {
   }
   if (render_style < RS_VBOUND) edgeRelease();
   if (!(OUTPUT_ON_OLED && oled_dither == DITHER_FS)) fsRelease();
+}
+
+// V63bs: pick the saved mode of the display kind in use (after loadConfig and again after display detection).
+static void outputModeSelectForDisplay() {
+  const uint8_t saved = output_on_oled ? output_mode_saved_oled : output_mode_saved_tft;
+  output_mode = saved < OUTPUT_MODE_COUNT ? saved : OUTPUT_MODE_DEFAULT;
+  applyOutputMode();
 }
 
 static inline uint16_t styleRgb565(unsigned r, unsigned g, unsigned b) {

@@ -16,12 +16,15 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 - **The "1 fps lock" (V63bc capture):** LittleFS was full of session logs (2,072,576 / 2,072,576 B), so region appends failed and the ring shift retried a ~420 ms save every frame. V63bd added a save back-off and failure details; the owner wiped `/logs` (139,264 B used afterwards).
 - **So that it cannot happen again (V63be–V63bk):** a Log Limit (default 256 KB, steps up to the flash size), a 128 KB flash reserve logs cannot touch, a FLASH FULL mode in gameplay (saves paused, edits kept in RAM, HUD warning), quit-time compaction that works with little free flash, and PX1-compressed session logs (~20% of the text size).
 - **/files:** Stage 1 verified on hardware (V63r). Stage 2 (file operations, PX1-compressed transfers, live log view) written and host-tested in V63bm.
-- **Waiting on:** a flash of V63bm and a serial capture (section 5).
+- **Display (V63bs–V63bt):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT), D6/D4 (the current board, OLED only) and D2/D1 (OLED only), else TFT only. The current board needs no rewiring.
+- **Waiting on:** a flash of V63bt and a serial capture (section 5).
 
 ## 2. Active work
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63bt: four OLED wirings from the owner's plan (D7/D6 2-bit capable, D4/D6 dual, D6/D4 legacy, D2/D1), CS held high and SCK never touched while probing; ESP32 dual SCL 22 | firmware | host tests pass (each wiring × address × build mode, swapped-pair check); compile and hardware pending |
+| 🟡 V63bs: display chosen at boot — SSD1306 on MOSI/MISO → OLED only, on SDA 12/SCL 2 → dual, else TFT; `MINESPCLONE_DISPLAY` forces; one output mode saved per display kind | firmware | host tests pass (real probe vs simulated panels, 4 build modes; 0 TFT calls in OLED-only mode; OLED frames identical to V63br); compile and hardware pending |
 | 🟡 V63bp–V63br: new boot splash (V63br: TFT terrain + Nx8 title, OLED cube top brightest) with the version (OLED: canvas + project fonts, iso block, terrain skyline; TFT: iso grass block, version pill) | firmware | host previews; SSD1306 branch first compiled by the firmware build; hardware pending |
 | 🟡 V63bo: /files bundles — small files of a folder in one PX1 request for ZIP and map-JSON exports (`/files/api/bundle`) | firmware + page | host tests pass; transfer speed on the ESP not measured |
 | 🟡 V63bm: /files Stage 2 — rename/copy/move/delete/new folder queued to the main loop and refused while a world runs; PX1-compressed download and upload; View + Follow (live) of the session log | firmware + page | host tests pass (handlers ESP8266/ESP32 + ASan, page JS, routes); page checked in Chrome with mocked replies; compile and hardware pending |
@@ -72,6 +75,7 @@ Levels: source written → host tests → native/WASM build → firmware compile
 | V63bj log limit by flash size | ✅ | ✅ | n/a | ⬜ | ⬜ | ⬜ |
 | V63bk PX1 session logs | ✅ | ✅ (`px1_codec_test` + fuzz, Python cross-check) | n/a | ⬜ | ⬜ | ⬜ |
 | V63bm /files Stage 2 | ✅ | ✅ (handlers ESP8266/ESP32, page JS, routes) | n/a | ⬜ | ⬜ | ⬜ |
+| V63bs–bt display detection | ✅ | ✅ (`display_detect_test`, OLED-only TFT isolation) | n/a | ⬜ | ⬜ | ⬜ |
 | D0 native adapter | ✅ | ✅ | ✅ | n/a | n/a | ✅ |
 | D1 SDL2 presentation | ✅ | ❔ | ✅ | n/a | n/a | 🟡 mostly verified |
 | D2 desktop input | ✅ | ❔ | 🟡 | n/a | n/a | 🟡 WASD and look; mining, placement, Escape unverified |
@@ -102,6 +106,14 @@ Logs and PX1
 - ⬜ Memory during large downloads and exports; concurrent connections.
 - ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network.
 
+Display (V63bs)
+- ⬜ First firmware compile: `LGFX_SSD1306::configure()` calls `Bus_I2C::config()` after construction; matches the constructor's use but not yet built against the real LovyanGFX.
+- ⬜ The bit-banged probe (~100 kHz, address byte only) is tested against a simulated panel, not a real one. GPIO12 is both the header SCL and the dual SDA, so the two probes share a pin; the simulation shows no cross-answer.
+- ⬜ SSD1306 support is now in every build: extra flash, and the `oled` object in RAM on TFT-only boards, not measured.
+- ⬜ No in-menu display override (only the build flag).
+- ⬜ Dual mode puts I2C SCL on GPIO12 (MISO) beside the hardware-SPI TFT; with `pin_miso = -1` LovyanGFX should leave GPIO12 alone, unverified. GPIO2 as dual SDA must idle high at boot (the pull-up does it) and is the onboard LED.
+- ⬜ The ESP32 build of `display_detect_test` does not compile against the host mock (`driver/spi_master.h`); ESP32 pins are untested. V63bt set the ESP32 dual SCL default to 22 (was 2).
+
 Firmware / streaming / rendering
 - 🟡 ESP8266 heap: worlds load and play in the OLED-only build (captures 2026-12-08). The TFT build's world-creation failure (`[Pool] Allocation failed ... heap 10048 B`, 2026-12-08 02:32) has not been re-checked since the RAM savings of V63s–V63y; static DRAM was 60,600 / 81,920 B in the V63r ELF.
 - ⬜ Real LittleFS heap and stack behaviour under load: unmeasured.
@@ -121,14 +133,14 @@ Docs
 
 ## 5. Next up
 
-1. ⬜ **Flash V63bm** (includes V63be–V63bl) and send a capture with:
+1. ⬜ **Flash V63bt** (includes V63be–V63bs) on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
    - the boot `[FLASH] LittleFS used ... (probe N us); log limit ... (max ...)` line,
    - `[LOG-TIME]` during gameplay, and a `[LOG] session closed: T B of text stored as P B PX1 (R%)` line (turn Log to Flash off and on, or reboot),
    - `[FPS]` / `[RENDER-SPLIT]` to confirm PX1 logging costs nothing visible.
 2. ⬜ On the device: Log Settings → Log Storage (Logs Use, Flash Free, lower the limit → DELETE OLD LOGS?), and open a `.px1` session in See Logs.
 3. ⬜ /files Stage 2 on hardware, menu open (no world): New folder, Upload a small and a ~100 KB file, View, Download (compare), Rename, Copy a world folder, Move, Delete; then start a world and check the page turns read-only; Follow (live) the open session while playing.
 4. ⬜ Optional FLASH FULL drill: fill flash with a big upload in a scratch folder, play until the HUD shows FLASH FULL, walk to an edge, quit, then delete the scratch folder.
-5. ⬜ Re-flash the TFT build and retry world creation (heap issue above); compile for ESP32.
+5. ⬜ Flash the same build with the TFT (OLED unplugged → TFT only; OLED on SDA 12/SCL 2 → dual) and retry world creation (heap issue above); compile for ESP32.
 6. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog, bump `MINESPCLONE_VERSION`.
 
 ## 6. Decisions made
@@ -150,6 +162,7 @@ Docs
 - ✅ Sizes in logs and docs are written in one fixed unit (B; KB only where a whole menu uses KB).
 - ✅ Changelog entries carry a WITA time; unknown times are written as "unknown".
 - ✅ 2-bit OLED stays an example until validated on hardware (V63aj).
+- ✅ The display is detected at boot, not chosen by build flag: OLED on MOSI/MISO = OLED only (keeps the 2-bit option), OLED on the old I2C pins = dual (no 2-bit mode), nothing = TFT. No menu override; `MINESPCLONE_DISPLAY` forces a mode at build time (V63bs). V63bt pin plan (owner): D7/D6 OLED only + 2-bit, D4/D6 dual, D2/D1 OLED only, D6/D4 kept as OLED only for the existing board.
 - ✅ The voxel region codec stays as it is: PX1 per chunk was only 1.4% smaller (2.8% with prefilled caches) on the engine's own chunks.
 
 ---
@@ -179,6 +192,8 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63be–bj | Log limit, flash reserve, FLASH FULL mode, low-flash compaction, HUD layout | 🟡 host-validated |
 | V63bk–bl | PX1 session logs, PX1 bench tool | 🟡 host-validated |
 | V63bm | /files Stage 2 | 🟡 host-validated |
+| V63bn–br | PX1 spec and lab, /files bundles, boot splash | 🟡 host-validated |
+| V63bs–bt | Display detected at boot (OLED only / dual / TFT), four OLED wirings | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
 | V65 | Performance lab and world editor | 📝 proposed |
 | V66 | Authoritative ESP world server | 📝 proposed |

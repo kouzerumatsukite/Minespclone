@@ -211,7 +211,7 @@ int main(int argc, char** argv) {
   LittleFS.begin();
   setDefaultConfig(); g_cfg0 = cfg; g_mode0 = renderer_mode; g_plane0 = plane_width; g_seed0 = worldSeed = 0x1234ABCD; g_seed0 = worldSeed;
 
-  P("# Menu characterization snapshot (TFT build: MINESPCLONE_SSD1306_MENU=%d, OLED_MENU_PREVIEW=%d)\n", MINESPCLONE_SSD1306_MENU, MINESPCLONE_OLED_MENU_PREVIEW);
+  P("# Menu characterization snapshot (display=%s, OLED_MENU_PREVIEW=%d)\n", displayModeName(), MINESPCLONE_OLED_MENU_PREVIEW);
 
 #if MINESPCLONE_OLED_MENU_PREVIEW
   oledSection();

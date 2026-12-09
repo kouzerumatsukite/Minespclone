@@ -1,0 +1,160 @@
+// V63bs boot display detection. Runs the real bit-banged I2C probe (device_platform.h) against simulated SSD1306
+// panels wired to the mock GPIO, then checks the chosen mode, pins, address, the TFT chip select and the
+// per-display output mode kept in EEPROM. Build and run from the project root, once per build mode:
+//   for m in 0 1 2 3; do g++ -std=gnu++17 -w -O1 -DMINESPCLONE_DISPLAY=$m -Itests/ui/mock -I. \
+//     tests/cpp/display_detect_test.cpp -o /tmp/display_detect_$m -lm && /tmp/display_detect_$m || break; done
+#define ESP8266 1
+#define ARDUINO_ARCH_ESP8266 1
+#include "../ui/mock/Arduino.h"
+#include "../../firmware/minespclone/device_platform.h"
+#include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/device_session.h"
+#include "../../firmware/minespclone/device_ui.h"
+#include <cstdio>
+
+static int fails = 0;
+#define CHECK(c) do { if (!(c)) { ++fails; std::printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
+
+// One SSD1306 on its own two pins: watches START, clocks in the address byte and pulls SDA low on the 9th clock
+// when the byte is its address with the write bit. It never answers anything else.
+struct SimPanel {
+  int sda = -1, scl = -1; uint8_t addr = 0x3C; bool on = false;
+  int prevSda = 1, prevScl = 1, bits = 0; uint8_t byte = 0; bool active = false, ackPhase = false;
+  int acks = 0, starts = 0;
+  void reset() { prevSda = prevScl = 1; bits = 0; byte = 0; active = ackPhase = false; acks = starts = 0; }
+  void step() {
+    if (!on) return;
+    const int s = mockPinLine(sda), c = mockPinLine(scl);
+    if (prevScl && c && prevSda && !s) { active = true; bits = 0; byte = 0; ackPhase = false; ++starts; }
+    else if (prevScl && c && !prevSda && s) { active = false; if (ackPhase) { g_mock_pin_pull[sda] = 0; ackPhase = false; } }
+    else if (active && !prevScl && c && bits < 8) { byte = (uint8_t)((byte << 1) | s); ++bits; }
+    else if (active && prevScl && !c) {
+      if (ackPhase) { g_mock_pin_pull[sda] = 0; ackPhase = false; active = false; }       // after the ACK clock
+      else if (bits == 8) {
+        if (byte == (uint8_t)(addr << 1)) { g_mock_pin_pull[sda] = 1; ackPhase = true; ++acks; }
+        else active = false;                                                                // not us: NACK
+      }
+    }
+    prevSda = mockPinLine(sda); prevScl = mockPinLine(scl);
+  }
+};
+// One simulated panel per wiring; at most one is switched on per boot (a board has one OLED).
+enum { W_HEADER, W_DUAL, W_LEGACY, W_I2C, W_COUNT };
+static SimPanel panel[W_COUNT];
+static const int PIN_SDA[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_SSD1306_SDA, MINESPCLONE_OLED_LEGACY_SDA, MINESPCLONE_OLED_I2C_SDA};
+static const int PIN_SCL[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SCL, MINESPCLONE_SSD1306_SCL, MINESPCLONE_OLED_LEGACY_SCL, MINESPCLONE_OLED_I2C_SCL};
+static const uint8_t WIRING_OF[W_COUNT] = {WIRING_SPI_HEADER, WIRING_DUAL, WIRING_LEGACY, WIRING_I2C_DEFAULT};
+static const char* const W_NAME[W_COUNT] = {"D7/D6 header", "D4/D6 dual", "D6/D4 legacy", "D2/D1 i2c"};
+// TFT safety: CS may only go low once the other wirings are done (the I2C-default pair is CS/DC and goes last),
+// and the TFT's SCK is never touched.
+static bool cs_seen_low = false, cs_low_early = false, sck_moved = false;
+static int last_line[40];
+static void onPins() {
+  for (SimPanel& p : panel) p.step();
+  if (mockPinLine(LCD_CS) == 0) cs_seen_low = true;
+  for (int p = 0; p < 40; ++p) {
+    const int l = mockPinLine(p);
+    if (l != last_line[p]) {
+      if (cs_seen_low && p != LCD_CS && p != LCD_DC) cs_low_early = true;
+      if (p == LCD_SCK) sck_moved = true;
+      last_line[p] = l;
+    }
+  }
+}
+static int totalAcks() { int n = 0; for (SimPanel& p : panel) n += p.acks; return n; }
+
+static void boot(int wiring, uint8_t addr) {
+  for (int p = 0; p < 40; ++p) { g_mock_pin_mode[p] = INPUT; g_mock_pin_level[p] = 0; g_mock_pin_pull[p] = 0; }
+  for (int w = 0; w < W_COUNT; ++w) {
+    panel[w].reset(); panel[w].on = (w == wiring) && PIN_SDA[w] >= 0; panel[w].addr = addr;
+    panel[w].sda = PIN_SDA[w] < 0 ? 39 : PIN_SDA[w]; panel[w].scl = PIN_SCL[w] < 0 ? 38 : PIN_SCL[w];
+  }
+  display_oled_sda = display_oled_scl = -1; display_oled_addr = 0x3C; cs_seen_low = cs_low_early = sck_moved = false;
+  for (int p = 0; p < 40; ++p) last_line[p] = mockPinLine(p);
+  g_mock_pin_changed = onPins;
+  displayDetect();
+  g_mock_pin_changed = nullptr;
+  for (int p = 0; p < 40; ++p) CHECK(g_mock_pin_pull[p] == 0);      // every simulated panel let go of the bus
+  CHECK(!cs_low_early); CHECK(!sck_moved);
+}
+
+int main() {
+  std::printf("[DETECT] build MINESPCLONE_DISPLAY=%d\n", MINESPCLONE_DISPLAY);
+  for (int w = -1; w < W_COUNT; ++w) {
+    for (uint8_t addr : {(uint8_t)0x3C, (uint8_t)0x3D, (uint8_t)0x27}) {
+      if (w < 0 && addr != 0x3C) continue;
+      if (w >= 0 && PIN_SDA[w] < 0) continue;                        // wiring not probed on this chip
+      boot(w, addr);
+      const bool answers = w >= 0 && addr != 0x27;
+      uint8_t wantWiring = answers ? WIRING_OF[w] : WIRING_NONE;
+      uint8_t want = !answers ? DISPLAY_TFT : WIRING_OF[w] == WIRING_DUAL ? DISPLAY_DUAL : DISPLAY_OLED;
+      int sda = answers ? PIN_SDA[w] : -1, scl = answers ? PIN_SCL[w] : -1; uint8_t wantAddr = answers ? addr : 0x3C;
+#if MINESPCLONE_DISPLAY == 1
+      want = DISPLAY_TFT;
+#elif MINESPCLONE_DISPLAY == 2
+      want = DISPLAY_OLED;
+      if (!answers) { const bool i2c = MINESPCLONE_OLED_I2C_SDA >= 0; wantWiring = i2c ? WIRING_I2C_DEFAULT : WIRING_SPI_HEADER;
+                      sda = i2c ? MINESPCLONE_OLED_I2C_SDA : MINESPCLONE_OLED_SPECIAL_SDA; scl = i2c ? MINESPCLONE_OLED_I2C_SCL : MINESPCLONE_OLED_SPECIAL_SCL; }
+#elif MINESPCLONE_DISPLAY == 3
+      want = DISPLAY_DUAL;
+      if (wantWiring != WIRING_DUAL) { wantWiring = WIRING_DUAL; sda = MINESPCLONE_SSD1306_SDA; scl = MINESPCLONE_SSD1306_SCL; wantAddr = 0x3C; }
+#endif
+      std::printf("[DETECT] %-12s 0x%02X -> %-8s %-24s SDA %2d SCL %2d 0x%02X%s acks %d\n", w < 0 ? "nothing" : W_NAME[w], addr,
+                  displayModeName(), displayWiringName(display_wiring), (int)display_oled_sda, (int)display_oled_scl,
+                  (unsigned)display_oled_addr, displayOled2BitCapable() ? " 2-bit" : "", totalAcks());
+      CHECK(display_mode == want);
+      CHECK(display_wiring == wantWiring);
+      if (want != DISPLAY_TFT) { CHECK(display_oled_sda == sda); CHECK(display_oled_scl == scl); CHECK(display_oled_addr == wantAddr); }
+      CHECK(totalAcks() == (answers ? 1 : 0));                     // exactly the right panel answered, once
+      CHECK(displayOled2BitCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_SPI_HEADER));
+    }
+  }
+  // D4/D6 (dual) and D6/D4 (legacy) are the same two wires swapped: each panel must ignore the other probe.
+  boot(W_LEGACY, 0x3C); CHECK(panel[W_LEGACY].acks == 1 && totalAcks() == 1);
+#if MINESPCLONE_DISPLAY != 3
+  CHECK(display_wiring == WIRING_LEGACY);               // a forced dual build overrides the wiring
+#endif
+  boot(W_DUAL, 0x3C);   CHECK(panel[W_DUAL].acks == 1 && totalAcks() == 1 && display_wiring == WIRING_DUAL);
+
+  // Helper predicates.
+  display_mode = DISPLAY_OLED; CHECK(displayOledOnly() && displayHasOled() && !displayHasTft());
+  display_mode = DISPLAY_DUAL; CHECK(!displayOledOnly() && displayHasOled() && displayHasTft());
+  display_mode = DISPLAY_TFT;  CHECK(!displayOledOnly() && !displayHasOled() && displayHasTft());
+
+  // One saved output mode per display kind: save on the OLED, then on the TFT, and each comes back.
+  setDefaultConfig();
+  display_mode = DISPLAY_OLED; output_on_oled = true;  output_mode = 7; saveConfig();          // OLED: Grid
+  display_mode = DISPLAY_TFT;  output_on_oled = false; loadConfig(); CHECK(output_mode == 0);   // TFT never saved: Normal
+  output_mode = 4; saveConfig();                                                                  // TFT: Raysteps
+  output_on_oled = true;  loadConfig(); CHECK(output_mode == 7);
+  output_on_oled = false; loadConfig(); CHECK(output_mode == 4);
+  // A V63br-era EEPROM (no TFT marker) keeps its OLED mode and gives the TFT the default.
+  EEPROM.write(sizeof(EngineConfig) + 17, 0xFF); EEPROM.commit();
+  output_on_oled = false; loadConfig(); CHECK(output_mode == 0);
+  output_on_oled = true;  loadConfig(); CHECK(output_mode == 7);
+
+  // Dual wiring: menus go to the SSD1306, the game to the TFT (full colour output list), and the OLED is left alone
+  // while playing.
+  {
+    g_fs_root = "/tmp/mock_fs_detect"; system("rm -rf /tmp/mock_fs_detect && mkdir -p /tmp/mock_fs_detect/logs");
+    display_mode = DISPLAY_DUAL; display_wiring = WIRING_DUAL; display_oled_sda = MINESPCLONE_SSD1306_SDA; display_oled_scl = MINESPCLONE_SSD1306_SCL;
+    output_on_oled = displayOledOnly(); outputModeSelectForDisplay();
+    CHECK(!output_on_oled && OUTPUT_MODE_COUNT == 9);
+    CHECK(oledMenuAttachPanel());
+    CHECK(oled.page != nullptr);
+    setDefaultConfig(); initTexturesAndPalette(); fs_ready = true;
+    const int oledBefore = oled.displays;
+    app_state = STATE_MENU_MAIN; menu_dirty = true; g_mock_millis += 500; renderMenuScreen();
+    CHECK(oled.displays > oledBefore);                                  // menu reached the panel
+    CHECK(initNewWorld());
+    app_state = STATE_PLAYING; g_mock_free_heap = 20000;
+    const long lcdBefore = lcd.bus_ops; const int oledPlay = oled.displays;
+    for (int i = 0; i < 3; ++i) { g_mock_millis += 300; renderFrame(12.0f); }
+    std::printf("[DETECT] dual: TFT bus calls during 3 game frames %ld, OLED frames %d\n", lcd.bus_ops - lcdBefore, oled.displays - oledPlay);
+    CHECK(lcd.bus_ops - lcdBefore > 128 * 64);                         // the view went to the TFT
+    CHECK(oled.displays == oledPlay);
+  }
+
+  std::printf(fails ? "[DETECT] %d failed checks\n" : "[DETECT] ok\n", fails);
+  return fails ? 1 : 0;
+}

@@ -47,7 +47,7 @@ static bool stopWorldFromMenu();
 #include "server.h"
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(sizeof(EngineConfig) + 16);
+  EEPROM.begin(sizeof(EngineConfig) + 18);   // V63bs: +16 TFT output mode, +17 its marker
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -74,13 +74,15 @@ static void loadConfig() {
     if ((sb & 0xF0) == 0xA0 && (sb & 0x0F) < STREAM_BUDGET_COUNT) stream_budget_index = sb & 0x0F;
   }
   output_mode = OUTPUT_MODE_DEFAULT; oled_brightness = 0; oled_invert = false;
+  output_mode_saved_oled = 0xFF; output_mode_saved_tft = 0xFF;
   if (EEPROM.read(sizeof(EngineConfig)+14) == 0x5D) {   // display settings saved (bytes +11..+13)
     const uint8_t om = EEPROM.read(sizeof(EngineConfig)+11), br = EEPROM.read(sizeof(EngineConfig)+12);
-    if (om < OUTPUT_MODE_COUNT) output_mode = om;
+    output_mode_saved_oled = om;                         // byte +11 holds the OLED mode (it was the only one before V63bs)
     if (br <= 8) oled_brightness = (int8_t)br - 4;
     oled_invert = EEPROM.read(sizeof(EngineConfig)+13) == 1;
   }
-  applyOutputMode();
+  if (EEPROM.read(sizeof(EngineConfig)+17) == 0x5F) output_mode_saved_tft = EEPROM.read(sizeof(EngineConfig)+16);
+  outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
   platformHeapTrace("config: after region cache");
@@ -117,7 +119,11 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+8,stream_steps_per_tick);
   EEPROM.write(sizeof(EngineConfig)+9,stream_retry_per_tick);
   EEPROM.write(sizeof(EngineConfig)+10,0x5B);
-  EEPROM.write(sizeof(EngineConfig)+11,output_mode);
+  // V63bs: one output mode per display kind, so swapping the panel keeps each one's choice.
+  if (output_on_oled) output_mode_saved_oled = output_mode; else output_mode_saved_tft = output_mode;
+  EEPROM.write(sizeof(EngineConfig)+11,output_mode_saved_oled == 0xFF ? (uint8_t)2 : output_mode_saved_oled);
+  EEPROM.write(sizeof(EngineConfig)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
+  EEPROM.write(sizeof(EngineConfig)+17,0x5F);
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5D);

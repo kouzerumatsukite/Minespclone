@@ -130,23 +130,28 @@ Open **Sketch > Include Library > Manage Libraries...** and install:
 * **`ESPAsyncTCP`** *(required for ESP8266)*
 * **`AsyncTCP`** *(required for ESP32)*
 
-#### Optional: Enable the SSD1306 menu backend
+#### SSD1306 OLED: detected at boot (V63bs, wirings V63bt)
 
-The optional 128x64 SSD1306 menu uses **LovyanGFX `Panel_SSD1306` + `Bus_I2C`**, so it shares the project's graphics library with the ST7735. No Adafruit display libraries are required. Change the existing defaults near the top of `firmware/minespclone/device_platform.h` to:
+One firmware runs on every wiring; nothing needs changing in the source. At boot the firmware sends an I2C address byte (`0x3C`, then `0x3D`) on these pin pairs, in this order, and picks the display mode (Wemos D1 mini):
 
-```cpp
-#define MINESPCLONE_SSD1306_MENU 1
-#define MINESPCLONE_SSD1306_MENU_ONLY 1
-```
+| SSD1306 SDA | SSD1306 SCL | ST7735 | Mode |
+|---|---|---|---|
+| `D7` (GPIO13, MOSI) | `D6` (GPIO12, MISO) | — | **OLED only**, 2-bit mode possible later |
+| `D4` (GPIO2) | `D6` (GPIO12) | `D7` MOSI, `D5` SCK, `D2` CS, `D1` DC | **Dual**: menus on the OLED, game on the TFT |
+| `D6` (GPIO12) | `D4` (GPIO2) | — | **OLED only** (the wiring used before V63bs) |
+| `D2` (GPIO4) | `D1` (GPIO5) | — | **OLED only** (board I2C pins = the TFT's CS/DC) |
+| none answering | | `D7`, `D5`, `D2`, `D1` | **TFT only** |
 
-Reference I2C pins are Wemos D1 mini `SDA=GPIO12 (D6)`, `SCL=GPIO2 (D4)` and classic ESP32 DevKit `SDA=GPIO21`, `SCL=GPIO22`. The ESP8266 defaults avoid the ST7735's `CS=GPIO4` and `DC=GPIO5`; GPIO2 is a boot-strapping pin and must remain pulled high, as it normally is on an I2C bus; on Wemos D1 mini it is also the onboard LED pin. Override `MINESPCLONE_SSD1306_SDA` and `MINESPCLONE_SSD1306_SCL` for other boards. The I2C address defaults to `0x3C`; set `MINESPCLONE_SSD1306_I2C_ADDRESS` to `0x3D` if that is the address used by your module.
+`D2`/`D1` are the D1 mini's I2C pins and also its only free pins with no boot-strap role, which is why the TFT's CS/DC sit there and why that OLED wiring cannot be combined with a TFT. The probes never toggle the TFT's SCK, so a connected TFT ignores them. On a classic ESP32 the OLED-only pins are MOSI `GPIO23` / MISO `GPIO19` and the dual pins `GPIO21` / `GPIO22`. The serial log shows the result, e.g. `[DISPLAY] OLED: SSD1306 on the SPI header (SDA 13, SCL 12, 0x3C), 2-bit capable`, and the splash names the mode.
 
-`MINESPCLONE_SSD1306_MENU_ONLY=1` skips ST7735 initialization and uses the OLED for the menu/splash only. With this flag gameplay also runs on the OLED (since V63ah): the 3D view is cropped to 48 rows (16..63), converted to 1 bit by the selected dither or style (Display Settings > Output Mode), and the yellow band (rows 0..15) is the HUD (`STA`/`AP` address alternating every 4 s, slab slots, selected block, fps, heap). It is host-validated only; the saved-file log viewer is not on the OLED yet. OLED-only builds never interlace. Set `MINESPCLONE_SSD1306_MENU_ONLY=0` when both displays are connected; the OLED gets its compact 128x64 layout while the ST7735 keeps the full four-row menu and diagnostic footer. The default I2C pins are chosen not to overlap the ST7735 pins.
+Build flag `MINESPCLONE_DISPLAY` forces a mode: `0` auto (default), `1` TFT only, `2` OLED only (on `D2`/`D1` if nothing answers), `3` dual. The older `MINESPCLONE_SSD1306_MENU_ONLY=1` still forces OLED only, and `MINESPCLONE_SSD1306_MENU=0` forces TFT only and leaves SSD1306 support out of the build. GPIO2 (`D4`) is a boot-strapping pin and must stay pulled high, as it normally is on an I2C bus; it is also the onboard LED, which may flicker during OLED transfers. Set `MINESPCLONE_SSD1306_I2C_ADDRESS` only if your module uses an address other than `0x3C`/`0x3D`.
+
+The SSD1306 uses **LovyanGFX `Panel_SSD1306` + `Bus_I2C`**; no Adafruit libraries are needed. In OLED-only mode gameplay runs on the OLED (since V63ah): the 3D view is cropped to 48 rows (16..63), converted to 1 bit by the selected dither or style (Display Settings > Output Mode), and the yellow band (rows 0..15) is the HUD (`STA`/`AP` address alternating every 4 s, slab slots, selected block, fps, heap). In dual mode the OLED gets its compact 128x64 menu layout while the ST7735 keeps the game. Each display kind remembers its own output mode.
 
 The SSD1306 canvas binds directly to the 1-bit framebuffer owned by LovyanGFX's `Panel_SSD1306` subclass. The menu renderer writes page-major bytes in place and calls `display(0, 0, 128, 64)` once per menu redraw, avoiding a second 1 KiB framebuffer and a copy.
 
 #### Display Settings and output modes (V63ai)
-Main menu > Display Settings: **Output Mode**, **Interlace** (TFT builds only), and **Brightness** / **Invert** (OLED-only builds). TFT modes: Normal, Grid, Block ID, 1x1x1 Shaded, Raysteps, Depth, Face Axis, Voxel Bounds, Voxel Edges. OLED modes: Blue Noise, 8x8 / 4x4 (default) / 2x2 Bayer, Threshold, Block ID, Shade, Grid, Silhouette, Vox Bounds, Vox Edges, FS Dither, Distance. Raysteps and the edge modes only work in the classic HDDA renderer; FS Dither needs whole-row renderers. Previews: `sh tools/oled_screens_preview.sh`, `sh tools/oled_gameplay_check.sh`, `python3 tools/oled_modes_sheet.py <dir> <out.png>`.
+Main menu > Display Settings: **Output Mode**, **Interlace** (game on the TFT), and **Brightness** / **Invert** (OLED-only mode). TFT modes: Normal, Grid, Block ID, 1x1x1 Shaded, Raysteps, Depth, Face Axis, Voxel Bounds, Voxel Edges. OLED modes: Blue Noise, 8x8 / 4x4 (default) / 2x2 Bayer, Threshold, Block ID, Shade, Grid, Silhouette, Vox Bounds, Vox Edges, FS Dither, Distance. Raysteps and the edge modes only work in the classic HDDA renderer; FS Dither needs whole-row renderers. Previews: `sh tools/oled_screens_preview.sh`, `sh tools/oled_gameplay_check.sh`, `python3 tools/oled_modes_sheet.py <dir> <out.png>`.
 
 #### Experimental 2-bit OLED (V63aj)
 `examples/oled_2bit_test/` is a separate Arduino sketch, not part of the firmware: it drives an SSD1306 from the ESP8266 SPI dual-line FIFO (MOSI = SDA, MISO = SCL) and shows four gray levels with two bit planes at full and half contrast. It has a serial console for sending raw SSD1306 opcodes. See its README; nothing in it has run on hardware.

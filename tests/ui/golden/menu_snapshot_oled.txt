@@ -1,4 +1,4 @@
-# Menu characterization snapshot (TFT build: MINESPCLONE_SSD1306_MENU=0, OLED_MENU_PREVIEW=1)
+# Menu characterization snapshot (display=TFT, OLED_MENU_PREVIEW=1)
 
 ## OLED view (shared descriptions, 2-row marquee)
 [MAIN c0] row1="Open a saved world or set up a world. Choose slot and mode before entering." (263px) row2="" (0px) maxT=139 hash_start=567E9DE6 hash_end=49B9F56F

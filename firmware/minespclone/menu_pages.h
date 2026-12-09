@@ -2,6 +2,7 @@
 // Flash-resident page tables: which items a menu page shows, in order. Names, descriptions and actions are in
 // menu_tft_descriptions.h (one MenuDescriptor per item id). Pages whose list is dynamic (saved log files) are not here.
 #include "menu_database.h"
+#include "display_mode.h"
 
 struct MenuPageDef { uint8_t page; uint8_t count; const MenuItemId* items; };
 
@@ -16,12 +17,10 @@ MENU_ITEMS(menu_items_engine, MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGIO
            MENU_ITEM_ENGINE_STREAM_BUDGET, MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_BACK);
 MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CROSSHAIR,
            MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK);
-#if MINESPCLONE_SSD1306_MENU_ONLY
-// Only the OLED has brightness and invert; interlace is shared (traces every second column/row per frame).
+// Only the OLED game output has brightness and invert; interlace is shared (traces every second column/row per
+// frame). V63bs: both lists exist; menuPageDefFor() picks the TFT one unless the game is on the OLED.
 MENU_ITEMS(menu_items_display, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_INTERLACE, MENU_ITEM_DISPLAY_BRIGHTNESS, MENU_ITEM_DISPLAY_INVERT, MENU_ITEM_DISPLAY_BACK);
-#else
-MENU_ITEMS(menu_items_display, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_INTERLACE, MENU_ITEM_DISPLAY_BACK);
-#endif
+MENU_ITEMS(menu_items_display_tft, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_INTERLACE, MENU_ITEM_DISPLAY_BACK);
 MENU_ITEMS(menu_items_wifi, MENU_ITEM_WIFI_MODE, MENU_ITEM_WIFI_SCAN, MENU_ITEM_WIFI_RECONNECT, MENU_ITEM_WIFI_BACK);
 MENU_ITEMS(menu_items_log, MENU_ITEM_LOG_ENABLED, MENU_ITEM_LOG_RECORD, MENU_ITEM_LOG_WS, MENU_ITEM_LOG_CATEGORIES,
            MENU_ITEM_LOG_SHOW_SESSION, MENU_ITEM_LOG_BROWSE, MENU_ITEM_LOG_STORAGE, MENU_ITEM_LOG_BACK);
@@ -57,7 +56,13 @@ static inline bool menuPageDefFor(MenuPageId page, MenuPageDef& out) {
 #else
     out = menu_page_defs[i];
 #endif
-    if (out.page == (uint8_t)page) return true;
+    if (out.page == (uint8_t)page) {
+      if (page == MENU_PAGE_DISPLAY_SETTINGS && !displayOledOnly()) {
+        out.items = menu_items_display_tft;
+        out.count = (uint8_t)(sizeof(menu_items_display_tft) / sizeof(menu_items_display_tft[0]));
+      }
+      return true;
+    }
   }
   return false;
 }
