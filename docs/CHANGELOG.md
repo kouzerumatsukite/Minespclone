@@ -1,4 +1,13 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ce — fix: Wi-Fi pages flicker, Debug Trace render loop
+**Timestamp:** 2026-12-09 23:56 WITA (UTC+08:00)
+Owner's V63cc capture (TFT, Debug Trace on): on the Wi-Fi scan page the screen kept blinking and the log filled with `[TRACE] Stage: MENU_RENDER` and nothing else. Cause, a feedback loop: every menu render with anything pending logged that trace line; the line went into the on-screen console and set `menu_console_dirty`; that caused the next render. The main menu only repaints its console strip (cheap, but the loop still ran, see the repeated trace lines on Log Settings in the same capture); the Wi-Fi pages repainted the whole screen for any console or status change although they show neither.
+- Wi-Fi pages (scan list, keyboard, connect) redraw only on `menu_dirty` (scan finished, connect state, key press); console/status flags are cleared without drawing.
+- `[TRACE] Stage: MENU_RENDER` is logged only when `menu_dirty` is set; console/status-only renders record the stage quietly. A trace line can no longer cause the render that logs the next one.
+- OLED: a log line no longer forces a full OLED menu redraw (about 22 ms of I2C per line); only the live log viewer, the one OLED screen that shows the console, redraws for new lines.
+Version V63ce. Includes V63cd.
+Validation: source; host `keyboard_layout_test`: on Wi-Fi pages 1 and 2 a log line plus a status update cause 0 TFT calls (a page change still draws); with the OLED, a log line leaves `menu_dirty` clear unless the live log is open. `tests/ui/run.sh` (goldens unchanged), `tests/cpp` set, `oled_gameplay_check.sh`, captures pass. The trace-logging change in `device_app.h` is not covered by a host test. Firmware compile and hardware not run.
+
 # V63cd — fix: crashes from pgm_read_word (keyboard icons, OLED splash)
 **Timestamp:** 2026-12-09 23:50 WITA (UTC+08:00)
 Hardware capture (V63cc, TFT): opening the Wi-Fi keyboard froze the TFT half-way through the backspace icon, then Exception 9 (`epc1=0x4021b0a2`, `excvaddr=0x402880ba`, a flash address), `rst cause:2`. The stack held the icon colour (0xF7DF) and the icon's left x (110 = 106 + 9 − 5): the fault is in `kb::drawIcon`, which read the PROGMEM icon rows with `pgm_read_word` (V63bx). This project already learned in V63aq that `pgm_read_word` faults on its ESP8266 build (`menuDatabaseReadU16` reads two bytes instead); V63bx and V63bq repeated it.

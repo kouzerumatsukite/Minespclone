@@ -300,7 +300,10 @@ static void appLoop() {
 
     const bool menuRenderPending = menu_dirty || menu_status_dirty || menu_console_dirty;
     if (menuRenderPending) {
-      MinespcloneDiag::setStage(MinespcloneDiag::STAGE_MENU_RENDER);
+      // V63ce: logged only for real redraws. A console/status-only render stays quiet, so a trace line cannot
+      // cause the render that logs the next trace line.
+      if (menu_dirty) MinespcloneDiag::setStage(MinespcloneDiag::STAGE_MENU_RENDER);
+      else MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER);
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_MENU_RENDER);
 #if defined(ESP8266)
       MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);

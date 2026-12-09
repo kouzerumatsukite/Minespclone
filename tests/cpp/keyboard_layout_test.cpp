@@ -347,6 +347,25 @@ int main() {
     g_mock_millis += 600; wifiCaretBlinkTick(); CHECK(wifi_caret_shown == 0);
     CHECK(lcd.bus_ops > 0 && lcd.bus_ops < 40);                                       // a 1x9 column, not the screen
   }
+  // 10. V63ce: Wi-Fi pages redraw only on a page change; log lines and status updates do not repaint them (they
+  //     show neither), and on the OLED a log line redraws only while the live log is shown.
+  {
+    app_state = STATE_MENU_WIFI; menu_show_log = false;
+    for (int page : {1, 2}) {
+      wifi_ui_page = (uint8_t)page; wifi_scan_state = 2;
+      menu_dirty = true; lcd.bus_ops = 0; renderMenuScreen(); CHECK(lcd.bus_ops > 0);
+      g_mock_millis += 1;   // same caret phase on page 2
+      wifi_caret_shown = (int8_t)wifiCaretOn(g_mock_millis);
+      menu_console_dirty = true; menu_status_dirty = true; lcd.bus_ops = 0; renderMenuScreen();
+      std::printf("[KB] Wi-Fi page %d: TFT calls after a log line + status update: %ld\n", page, lcd.bus_ops);
+      CHECK(lcd.bus_ops == 0 && !menu_console_dirty && !menu_status_dirty);
+    }
+    const uint8_t savedMode = display_mode; display_mode = DISPLAY_OLED;
+    menu_dirty = false; platformLog("[WIFI] test line\n");
+    CHECK(menu_console_dirty && !menu_dirty);
+    menu_show_log = true; platformLog("[WIFI] test line\n"); CHECK(menu_dirty);
+    menu_show_log = false; menu_dirty = false; display_mode = savedMode;
+  }
   std::printf(fails ? "[KB] %d failed checks\n" : "[KB] ok\n", fails);
   return fails ? 1 : 0;
 }

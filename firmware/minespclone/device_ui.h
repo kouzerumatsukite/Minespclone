@@ -890,8 +890,8 @@ static void platformLogImpl(const char* format, ...) {
   menu_console.print(message);
   menu_console.print("\x1b[0m");
   menu_console_dirty = true;
-  if (menu_show_log) menu_dirty = true;
-  if (menuOnOled()) menu_dirty = true;
+  if (menu_show_log) menu_dirty = true;   // V63ce: the live log is the only screen showing the console; the OLED no
+                                         // longer redraws its whole menu for every line (a Debug Trace feedback loop)
 }
 
 // Items carry no description text of their own: both menus read it from menu_tft_descriptions.h by item ID
@@ -1935,8 +1935,12 @@ static void renderWifiManagerTft() {
 
 static void renderMenuScreenTft() {
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
-    if (!menu_dirty && !menu_status_dirty && !menu_console_dirty) return;
-    menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false;
+    // V63ce: these pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
+    // finished, connect state, key press) redraws them. Before, every log line repainted the whole screen (flicker,
+    // and with Debug Trace a loop: each render logged a trace line that caused the next render).
+    menu_status_dirty = false; menu_console_dirty = false;
+    if (!menu_dirty) return;
+    menu_dirty = false;
     renderWifiManagerTft();
     return;
   }
