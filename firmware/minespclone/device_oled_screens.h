@@ -342,4 +342,51 @@ static inline void renderGameplay(OledMenuCanvas& c, const uint16_t* view, int v
   gameHud(c, h);
 }
 
+// ---- boot splash (V63bq) -------------------------------------------------------------------------------------
+// Yellow band: a small isometric grass block and the title; version right-aligned. Body: subtitle, free heap,
+// and a blocky terrain skyline along the bottom (grass line on top, dithered dirt below).
+struct SplashView { const char* version; int heapKb; const char* target; };
+// 15x14 isometric block, one 16-bit mask per row and face (bit 14 = leftmost pixel). Top face solid (brightest),
+// left face 50% dither, right face 25% dither (V63br).
+static const uint16_t SPLASH_TOP[14] PROGMEM = {0x0080, 0x03E0, 0x0FF8, 0x3FFE, 0x3FFE, 0x0FF8, 0x03E0, 0x0080, 0, 0, 0, 0, 0, 0};
+static const uint16_t SPLASH_LEFT[14] PROGMEM = {0, 0, 0, 0, 0x4000, 0x7000, 0x7C00, 0x7F00, 0x7F80, 0x7F80, 0x7F80, 0x1F80, 0x0780, 0x0180};
+static const uint16_t SPLASH_RIGHT[14] PROGMEM = {0, 0, 0, 0, 0x0001, 0x0007, 0x001F, 0x007F, 0x007F, 0x007F, 0x007F, 0x007C, 0x0070, 0x0040};
+static inline bool splashBit(const uint16_t* t, int x, int y) {
+  return x >= 0 && x < 15 && y >= 0 && y < 14 && ((pgm_read_word(&t[y]) >> (14 - x)) & 1U);
+}
+static void splashBlock(OledMenuCanvas& c, int ox, int oy) {
+  for (int y = 0; y < 14; ++y) for (int x = 0; x < 15; ++x) {
+    bool on = false;
+    // V63br shading: top brightest (solid), left face 50% dither, right face 25% dither.
+    if (splashBit(SPLASH_TOP, x, y)) on = true;
+    else if (splashBit(SPLASH_LEFT, x, y)) on = ((x + y) & 1) == 0;
+    else if (splashBit(SPLASH_RIGHT, x, y)) on = (x & 1) == 0 && (y & 1) == 0;
+    if (on) c.setPixel(ox + x, oy + y, true);
+  }
+}
+static void renderSplash(OledMenuCanvas& c, const SplashView& v) {
+  c.clear();
+  // band (rows 0..15)
+  splashBlock(c, 3, 1);
+  c.drawTextBig(22, 4, "MINESPCLONE");
+  if (v.version) c.drawTextClippedSmall(OLED_MENU_W - OledMenuCanvas::textWidthSmall(v.version) - 2, 5, v.version, true, 40);
+  // body
+  static const char sub[] = "ESP voxel engine";
+  c.drawText((OLED_MENU_W - OledMenuCanvas::textWidth(sub)) / 2, 19, sub);
+  char info[32];
+  snprintf(info, sizeof info, "%s  %d KB free", v.target ? v.target : "", v.heapKb);
+  c.drawTextClippedSmall((OLED_MENU_W - OledMenuCanvas::textWidthSmall(info)) / 2, 30, info, true, OLED_MENU_W);
+  // terrain: 16 columns of 8 px, heights in 4 px steps
+  static const uint8_t h[16] = {3, 3, 4, 4, 3, 2, 2, 3, 4, 5, 5, 4, 3, 3, 4, 3};
+  for (int col = 0; col < 16; ++col) {
+    const int top = 63 - h[col] * 4;
+    for (int y = top; y < 64; ++y) for (int x = col * 8; x < col * 8 + 8; ++x) {
+      const bool grass = y <= top + 1;
+      const bool edge = (col > 0 && x == col * 8 && h[col - 1] * 4 < 63 - y + 1 && h[col - 1] < h[col]) ||
+                        (col < 15 && x == col * 8 + 7 && h[col + 1] < h[col] && 63 - y + 1 > h[col + 1] * 4);
+      c.setPixel(x, y, grass || edge || (y > top + 2 && ((x + y) & 1) == 0));
+    }
+  }
+}
+
 } // namespace deviceOledScreens

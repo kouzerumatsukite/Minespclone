@@ -32,6 +32,7 @@ int main(int argc, char** argv) {
   static char ssids[12][32] = {"HomeNet-5G", "MTsN2-Staff", "Kouzy's Phone", "ESP_AP", "Warung Kopi", "Guest", "Router-7731"};
   static int8_t rssi[12] = {-48, -61, -70, -82, -55, -90, -66};
   static bool locked[12] = {1, 1, 1, 0, 1, 0, 1};
+  { deviceOledScreens::SplashView spv{"V63br", 31, "OLED"}; deviceOledScreens::renderSplash(c, spv); save(c, "0_splash"); }
   ScanView sv{2, 7, 2, ssids, rssi, locked, 0};
   renderScan(c, sv); save(c, "1_scan_list");
   sv.cursor = 8; renderScan(c, sv); save(c, "2_scan_list_end");
@@ -81,6 +82,6 @@ int main(int argc, char** argv) {
     fclose(f);
   }
   output_mode = 0; applyOutputMode();
-  fprintf(stderr, "[OLED-SCREENS] wrote 13 frames to %s/\n", gDir.c_str());
+  fprintf(stderr, "[OLED-SCREENS] wrote 14 frames to %s/\n", gDir.c_str());
   return 0;
 }

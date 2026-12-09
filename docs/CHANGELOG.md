@@ -1,4 +1,19 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63br — splash tweaks: TFT terrain and bigger title, brighter OLED cube top
+**Timestamp:** 2026-12-09 18:40 WITA (UTC+08:00)
+TFT splash: a dim terrain skyline (same 16-column profile as the OLED one, 5 px steps, dark green grass line over speckled dark dirt) fills the bottom behind the last two text lines; "MINESPCLONE" now uses the bigger Nx8 font. OLED splash: the mini isometric cube is shaded top brightest (solid), left face 50% dither, right face 25% dither. Version V63br. Includes V63bq.
+Validation: source; TFT splash rendered from the real `drawSplashScreen()` in the host mock, OLED from `tools/oled_screens_preview.sh` (`0_splash`); UI goldens and `oled_gameplay_check.sh` pass; SSD1306 branch first compiled by the firmware build; hardware not run.
+
+# V63bq — new boot splash (OLED and TFT)
+**Timestamp:** 2026-12-09 18:35 WITA (UTC+08:00)
+OLED: the splash is now drawn with the menu canvas and the project fonts (`deviceOledScreens::renderSplash`, shown with `oledMenuPresent()`), instead of LovyanGFX's built-in font: yellow band with a 15x14 isometric block (outlined top, solid left face, dithered right face, masks in PROGMEM), "MINESPCLONE" in the 8-row font and the version right-aligned; blue body with "ESP voxel engine", "OLED  N KB free" ("OLED+TFT" on dual builds) and a blocky terrain skyline along the bottom. TFT: dark background with a 48 px isometric grass block (speckled grass top, jagged grass fringe, two-tone dirt faces, shadow line), "MINESPCLONE" centred, the version in a green pill, "ESP voxel engine" and "N KB free  loading...". Both read `MINESPCLONE_VERSION`. `drawSplashScreen()` moved below the OLED canvas helpers; `OledMenuCanvas::textWidthBig()` added. The OLED preview tool gains `0_splash`. Version V63bq. Includes V63bp (replaces its splash layout).
+Validation: source; TFT splash rendered from the real `drawSplashScreen()` in the host mock; OLED splash rendered by `tools/oled_screens_preview.sh` (`0_splash`); UI goldens, `oled_gameplay_check.sh` pass. The SSD1306 branch of `drawSplashScreen()` is not compiled on the host (the mock has no I2C panel), so the first firmware compile is its first build; hardware not run.
+
+# V63bp — version in the splash title
+**Timestamp:** 2026-12-09 18:21 WITA (UTC+08:00)
+The boot splash now shows the firmware version in its title: OLED line "MINESPCLONE V63bp" (centred, y=20), TFT "MINESPCLONE V63bp" in place of the stale "Version v61q". Both come from `MINESPCLONE_VERSION`, so they follow every bump. Version V63bp. Includes V63bo.
+Validation: source; host UI tests and `tools/ui_capture.cpp` build (the splash is compiled there but not captured); firmware compile and hardware not run.
+
 # V63bo — /files bundles: many small files in one request
 **Timestamp:** 2026-12-09 18:15 WITA (UTC+08:00)
 Mass downloads (Export ZIP, Export map JSON) no longer make one request per file. New `GET /files/api/bundle?dir=&start=[&small=16384][&max=64][&limit=131072]` streams the regular files of one folder as a single PX1 stream of records (`'F'` u8 name length, name, u32 LE size, data; then `'E'` u32 LE next entry index, 0xFFFFFFFF when the folder is done). Files larger than `small`, sub-folders, and folders with fewer than 3 wanted small files are still fetched one by one; a bundle stops after `max` files or `limit` raw bytes and the page resumes with `start=next`. Small files share one compression window, so they also pack better than one by one (fixture world folder: 6 files, 2,555 B -> 1,367 B in one request). If a bundle fails (e.g. 503 low heap: ~2.7 KB needed) the rest of that folder falls back to single downloads. Route table 15 of 16 used. Also in this archive since V63bn: `docs/PX1_SPEC.md`, the PX lab `rep=` / `short_len=` experiments and their results in DEVELOPMENT.md, and the parked rendering ideas credited to LEST (Jonathan Field). Version V63bo. Includes V63bn.

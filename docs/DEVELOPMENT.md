@@ -1,7 +1,7 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-09 18:15 WITA (UTC+08:00)
-- **Baseline:** V63n tree with V63o–V63bo merged in the owner's working copy; this archive is `Minespclone-V63bo-full.zip`. The owner last flashed **V63bd** (ESP8266, SSD1306 OLED-only build). V63be–V63bo are host-validated only (V63bi, V63bl and V63bn changed only tools or docs).
+- **Last updated:** 2026-12-09 18:40 WITA (UTC+08:00)
+- **Baseline:** V63n tree with V63o–V63br merged in the owner's working copy; this archive is `Minespclone-V63br-full.zip`. The owner last flashed **V63bd** (ESP8266, SSD1306 OLED-only build). V63be–V63br are host-validated only (V63bi, V63bl and V63bn changed only tools or docs).
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -22,6 +22,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63bp–V63br: new boot splash (V63br: TFT terrain + Nx8 title, OLED cube top brightest) with the version (OLED: canvas + project fonts, iso block, terrain skyline; TFT: iso grass block, version pill) | firmware | host previews; SSD1306 branch first compiled by the firmware build; hardware pending |
 | 🟡 V63bo: /files bundles — small files of a folder in one PX1 request for ZIP and map-JSON exports (`/files/api/bundle`) | firmware + page | host tests pass; transfer speed on the ESP not measured |
 | 🟡 V63bm: /files Stage 2 — rename/copy/move/delete/new folder queued to the main loop and refused while a world runs; PX1-compressed download and upload; View + Follow (live) of the session log | firmware + page | host tests pass (handlers ESP8266/ESP32 + ASan, page JS, routes); page checked in Chrome with mocked replies; compile and hardware pending |
 | 🟡 V63bl: `tools/px1_bench.sh` — PX1 cost in engine frames (host: 0.006 frames per 256 B block, 0.023 per KB) | tools | host run; real cost on the ESP comes from `[LOG-TIME]` |

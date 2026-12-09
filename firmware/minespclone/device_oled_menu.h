@@ -282,6 +282,11 @@ public:
     return font_width(text);
   }
 
+  static int textWidthBig(const char* text) {   // V63bq: for centring drawTextBig
+    if (!text || !text[0]) return 0;
+    font_load(&font_kouzuNx8, 1);
+    return font_width(text);
+  }
   static int textWidth(const char* text, int maxChars = 21) {
     if (!text || maxChars <= 0) return 0;
     char limited[64];

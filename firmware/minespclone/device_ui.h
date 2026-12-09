@@ -124,33 +124,7 @@ static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned
 // ============================================================================
 // 8. SPLASH SCREEN & INTERACTIVE ST7735 MENU SYSTEM
 // ============================================================================
-static void drawSplashScreen() {
-#if MINESPCLONE_SSD1306_MENU
-  if (oled_ready) {
-    oled.clearDisplay();
-    oled.setTextSize(1);
-    oled.setTextColor(TFT_WHITE);
-    oled.setCursor(12, 2);  oled.print(F("ESP VOXEL ENGINE"));
-    oled.setCursor(30, 20); oled.print(F("MINESPCLONE"));
-    oled.setCursor(24, 34); oled.print(F("SSD1306 MENU"));
-    char ram[20];
-    platformSnprintf(ram, sizeof(ram), "RAM %u KB", (unsigned)(ESP.getFreeHeap()/1024));
-    oled.setCursor(18, 52); oled.print(ram);
-    oled.display();
-  }
-#endif
-#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
-  const uint16_t bg = rgb565(8, 12, 21);
-  lcd.fillScreen(bg);
-  lcd.fillRect(48, 14, 32, 10, rgb565(34, 197, 94));
-  lcd.fillRect(48, 24, 32, 20, rgb565(138, 76, 24));
-  lcd.drawRect(48, 14, 32, 30, TFT_WHITE);
-  deviceUiDrawText("ESP VOXEL ENGINE", 18, 52, TFT_CYAN, bg);
-  deviceUiDrawText("Version v61q", 16, 65, TFT_GREENYELLOW, bg);
-  deviceUiDrawTextf(14, 96, TFT_LIGHTGREY, bg, "Free DRAM: %u KB", ESP.getFreeHeap() / 1024);
-  deviceUiDrawText("Loading Menu...", 22, 114, TFT_YELLOW, bg);
-#endif
-}
+static void drawSplashScreen();   // V63bq: defined after the OLED menu canvas (uses it)
 
 // Shared TFT menu model: four visible rows, four description lines, and a
 // adaptive description panel, rolling ANSI console, and bottom-pinned STA/AP HUD.
@@ -2305,6 +2279,82 @@ static void oledMenuPresent() {
   }
   lcd.endWrite();
   lcd.drawRect(0, 31, OLED_MENU_W, OLED_MENU_H + 2, TFT_DARKGREY);
+#endif
+}
+
+static void drawSplashScreen() {
+#if MINESPCLONE_SSD1306_MENU
+  // V63bq OLED splash: drawn with the menu canvas (same fonts as every other OLED screen; previewable on the host).
+  if (oled_ready && ensureOledMenuCanvas()) {
+    const deviceOledScreens::SplashView v{MINESPCLONE_VERSION, (int)(ESP.getFreeHeap() / 1024U),
+#if MINESPCLONE_SSD1306_MENU_ONLY
+                                          "OLED"};
+#else
+                                          "OLED+TFT"};
+#endif
+    deviceOledScreens::renderSplash(oled_menu_canvas, v);
+    oledMenuPresent();
+  }
+#endif
+#if !MINESPCLONE_SSD1306_MENU || !MINESPCLONE_SSD1306_MENU_ONLY
+  // V63bq TFT splash: an isometric grass block, the title, a version pill and a status line.
+  const uint16_t bg = rgb565(8, 12, 21);
+  lcd.fillScreen(bg);
+  {
+    const int cx = 64, y0 = 6, half = 24, side = 26;      // top diamond 48x24, faces 26 px tall
+    auto speck = [](int x, int y) { return (unsigned)((x * 31 + y * 17) ^ (x * y)) & 7U; };
+    for (int x = cx - half; x < cx + half; ++x) {
+      const int d = x < cx ? cx - 1 - x : x - cx;          // 0 at the middle columns
+      const int span = half - d;                            // half-height of the diamond at this column
+      const int top = y0 + half / 2 - span / 2, bottom = y0 + half / 2 + span / 2;
+      for (int y = top; y <= bottom; ++y) {                 // grass top
+        const unsigned k = speck(x, y);
+        lcd.drawPixel(x, y, k == 0 ? rgb565(52, 140, 44) : k == 1 ? rgb565(110, 204, 86) : rgb565(78, 172, 62));
+      }
+      const bool left = x < cx;
+      const int fringe = 3 + (int)(speck(x, 1) & 3U);       // jagged grass edge down the side
+      for (int y = bottom + 1; y <= bottom + side; ++y) {
+        const unsigned k = speck(x, y);
+        uint16_t c;
+        if (y - bottom <= fringe) c = left ? rgb565(62, 150, 50) : rgb565(44, 116, 38);
+        else if (left) c = k == 0 ? rgb565(104, 68, 38) : k == 1 ? rgb565(160, 110, 66) : rgb565(134, 90, 52);
+        else c = k == 0 ? rgb565(74, 48, 26) : k == 1 ? rgb565(118, 80, 46) : rgb565(98, 64, 36);
+        lcd.drawPixel(x, y, c);
+      }
+    }
+    lcd.fillRect(cx - 20, y0 + half + side + 2, 40, 1, rgb565(4, 6, 12));   // soft shadow line
+    lcd.fillRect(cx - 14, y0 + half + side + 3, 28, 1, rgb565(4, 6, 12));
+  }
+  {
+    // V63br: dim terrain skyline behind the lower text (same profile as the OLED splash, 8 px columns, 5 px steps).
+    static const uint8_t h[16] = {3, 3, 4, 4, 3, 2, 2, 3, 4, 5, 5, 4, 3, 3, 4, 3};
+    for (int col = 0; col < 16; ++col) {
+      const int top = SCREEN_H - h[col] * 5;
+      for (int y = top; y < SCREEN_H; ++y) for (int x = col * 8; x < col * 8 + 8; ++x) {
+        const unsigned k = (unsigned)((x * 31 + y * 17) ^ (x * y)) & 7U;
+        uint16_t c;
+        if (y < top + 2) c = k == 0 ? rgb565(28, 62, 30) : rgb565(36, 78, 38);            // grass line
+        else c = k == 0 ? rgb565(24, 18, 14) : k == 1 ? rgb565(40, 31, 23) : rgb565(32, 25, 19);   // dirt
+        lcd.drawPixel(x, y, c);
+      }
+    }
+  }
+  {
+    static const char title[] = "MINESPCLONE";
+    font_load(&font_kouzuNx8, 1);
+    const int tw = font_width(title);                       // V63br: title in the bigger Nx8 font
+    menuFontDrawTft(title, (SCREEN_W - tw) / 2, 66, TFT_WHITE, bg, 0, SCREEN_W, &font_kouzuNx8);
+    static const char ver[] = MINESPCLONE_VERSION;
+    const int w = menuFontWidth(ver) + 10, x = (SCREEN_W - w) / 2, y = 80;
+    const uint16_t pill = rgb565(34, 197, 94);
+    lcd.fillRect(x + 1, y, w - 2, 12, pill); lcd.fillRect(x, y + 1, w, 10, pill);
+    deviceUiDrawText(ver, x + 5, y + 2, rgb565(6, 30, 14), pill);
+    static const char sub[] = "ESP voxel engine";
+    deviceUiDrawText(sub, (SCREEN_W - menuFontWidth(sub)) / 2, 98, rgb565(140, 160, 190), bg);
+    char info[32];
+    platformSnprintf(info, sizeof info, "%u KB free  loading...", (unsigned)(ESP.getFreeHeap() / 1024));
+    deviceUiDrawText(info, (SCREEN_W - menuFontWidth(info)) / 2, 112, rgb565(90, 100, 120), bg);
+  }
 #endif
 }
 
