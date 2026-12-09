@@ -1,6 +1,7 @@
 #pragma once
 #include "platform_flash.h"
 #include "route_table.h"
+#include "net_names.h"   // V63ci: AP name/password, mDNS host name
 #if defined(ESP32)
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -18,19 +19,19 @@
 // ESP networking and remote-control UI; include after engine and app state.
 static const char* DEFAULT_STA_SSID = "";
 static const char* DEFAULT_STA_PASS = "";
-static const char* AP_SSID          = "ESP8266-MineCraft";
-static const char* AP_PASS          = "12345678";
+static const char* AP_SSID          = MINESPCLONE_AP_SSID;
+static const char* AP_PASS          = MINESPCLONE_AP_PASS;
 
 static AsyncWebServer http_server(80);
 
 // ---- V63cg: captive portal + DNS on the ESP's own network, mDNS name on both ------------------------------------
 // With "Portal + DNS" on (Wi-Fi Settings, EEPROM byte +18, default on):
 //  * while the AP is up, a DNS server answers every name with the AP address, so a phone that joins the AP sees a
-//    "sign in to network" page (the landing page below) and http://minespclone.local works there too;
-//  * mDNS announces minespclone.local, for computers on the home Wi-Fi (STA side).
+//    "sign in to network" page (the landing page below) and http://<MINESPCLONE_HOSTNAME>.local works there too;
+//  * mDNS announces <MINESPCLONE_HOSTNAME>.local, for computers on the home Wi-Fi (STA side). Names: net_names.h.
 // HTTP requests for any other host name get the landing page (links to /, /files, /admin) from the existing router,
 // so no route is added (the route table is nearly full).
-static const char* NET_HOSTNAME = "minespclone";
+static const char* NET_HOSTNAME = MINESPCLONE_HOSTNAME;
 static bool net_portal_enabled = true;
 static DNSServer net_dns;
 static bool net_dns_running = false, net_mdns_running = false;
@@ -95,14 +96,14 @@ static bool netPortalForeignHost(AsyncWebServerRequest* r) {
   char* colon = strchr(host, ':'); if (colon) *colon = 0;
   if (!host[0]) return false;
   if (!strcmp(host, ws_ctrl.ap_ip_str) || !strcmp(host, ws_ctrl.sta_ip_str)) return false;
-  if (!strcasecmp(host, "minespclone.local") || !strcasecmp(host, "minespclone")) return false;
+  if (!strcasecmp(host, MINESPCLONE_LOCAL_NAME) || !strcasecmp(host, MINESPCLONE_HOSTNAME)) return false;
   return true;
 }
 static void netPortalLanding(AsyncWebServerRequest* r) {
   char b[640];
   snprintf_P(b, sizeof(b), PSTR("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\">"
     "<title>Minespclone</title><body style=\"font:16px system-ui;background:#101827;color:#e2e8f0;padding:16px\">"
-    "<h2>Minespclone %s</h2><p><a style=color:#93c5fd href=\"http://%s/\">Open the controller</a> (user admin)</p>"
+    "<h2>Minespclone %s</h2><p><a style=color:#93c5fd href=\"http://%s/\">Open the controller</a> (user " MINESPCLONE_HTTP_USER ")</p>"
     "<p><a style=color:#93c5fd href=\"http://%s/files\">Files</a> &middot; <a style=color:#93c5fd href=\"http://%s/admin\">Admin</a></p>"
     "<p>On your Wi-Fi: http://%s/ or http://%s.local/</p>"),
     MINESPCLONE_VERSION, ws_ctrl.ap_ip_str, ws_ctrl.ap_ip_str, ws_ctrl.ap_ip_str, ws_ctrl.sta_ip_str, NET_HOSTNAME);
@@ -596,9 +597,7 @@ static void pollWifiStatusAsync() {
 }
 
 // Admin HTTP callbacks only enqueue commands; flash and engine work run in loop().
-#ifndef ADMIN_PASSWORD
-#define ADMIN_PASSWORD "change-this-admin"
-#endif
+// Web login: MINESPCLONE_HTTP_USER / MINESPCLONE_HTTP_PASS in net_names.h (V63cj).
 #if defined(ESP32)
 static portMUX_TYPE adminMux=portMUX_INITIALIZER_UNLOCKED;
 #define ADMIN_LOCK() portENTER_CRITICAL(&adminMux)
@@ -660,7 +659,7 @@ static void serviceAdmin(){
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_DONE);
 }
 static const char ADMIN_HTML[] PROGMEM=R"ADMIN(<!doctype html><html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minespclone V59i Administration</title><style>body{background:#101827;color:#e2e8f0;font:16px system-ui;max-width:680px;margin:auto;padding:16px}section{border:1px solid #475569;border-radius:8px;padding:12px;margin:12px 0}label{display:block;margin:10px 0}input,select,button{font:inherit;padding:7px;margin:4px;max-width:95%}pre{white-space:pre-wrap}a{color:#93c5fd}</style><h1>Minespclone V59i</h1><a href="/">Remote controls</a> · <a href="/bench">Benchmark</a> · <a href="/files">Files</a><pre id="status">Loading...</pre><p id="result" role="status"></p><section><h2>World</h2><label>Slot <select id="slot"><option value="0">1</option><option value="1">2</option><option value="2">3</option></select></label><label>Mode <select id="mode"><option value="0">LCD local</option><option value="1">Server (stats only for now)</option><option value="2">Server + LCD (sync pending)</option></select></label><label>Terrain for new slots <select id="preset"><option value="0">Plains</option><option value="1">Hills</option><option value="2">Mountains</option><option value="3">Superflat</option><option value="4">Riverlands</option><option value="5">Desert</option><option value="6">Snowlands</option><option value="7">Ocean</option><option value="8">Mixed</option></select></label><label>New world seed <input id="seed" type="number" min="0" max="4294967295" value="0"></label><button onclick="el('seed').value=Math.floor(Math.random()*4294967296)">Random seed</button><button onclick="cmd('start',['slot','mode','preset','seed'])">Start / continue</button><button onclick="cmd('save',[])">Save</button><button onclick="cmd('stop',[])">Save &amp; stop</button></section><section><h2>Engine (world stopped)</h2><label>Pool slots (0 = Auto) <input id="pool" type="number" min="0" max="252" value="0"></label><label>Region cache (0 = no reuse, 1 scratch index) <input id="cache" type="number" min="0" max="16" value="2"></label><button onclick="cmd('engine',['pool','cache'])">Apply</button></section><section><h2>Wi-Fi (world stopped)</h2><label>Mode <select id="wifi"><option value="0">AP + STA</option><option value="1">AP</option><option value="2">STA (AP fallback)</option></select></label><label>Station SSID <input id="ssid" maxlength="31" autocomplete="off"></label><label>Station password <input id="pass" type="password" maxlength="31" autocomplete="new-password"></label><p>Existing credentials are never returned. Enter both values to replace them. Blank password means an open network. Changing Wi-Fi may disconnect this page.</p><button onclick="cmd('wifi',['wifi','ssid','pass'])">Apply network</button></section><script>const el=id=>document.getElementById(id);async function poll(){try{let r=await fetch('/admin/status',{cache:'no-store'});if(r.ok){const t=await r.text();el('status').textContent=t.includes('State:')&&!t.includes('<html')?t:'Invalid status response';}}catch(e){el('status').textContent='Disconnected; reconnect to ESP or its fallback AP.'}}async function cmd(action,fields){let b=new URLSearchParams({action});for(let f of fields)b.set(f,el(f).value);try{let r=await fetch('/admin/command',{method:'POST',headers:{'X-Minespclone-Admin':'1'},body:b});el('result').textContent=await r.text();if(action==='wifi'&&r.ok)el('pass').value='';}catch(e){el('result').textContent='Connection lost; check network and status.'}poll()}poll();setInterval(poll,1500);</script></html>)ADMIN";
-static bool adminAuth(AsyncWebServerRequest* r){if(r->authenticate("admin",ADMIN_PASSWORD))return true;r->requestAuthentication();return false;}
+static bool adminAuth(AsyncWebServerRequest* r){if(r->authenticate(MINESPCLONE_HTTP_USER,MINESPCLONE_HTTP_PASS))return true;r->requestAuthentication();return false;}
 #include "device_files.h"  // /files read-only LittleFS browser (needs adminAuth)
 static bool adminNumber(AsyncWebServerRequest* r,const char* key,unsigned max,uint8_t& out){if(!r->hasParam(key,true))return false;String v=r->getParam(key,true)->value();if(!v.length()||v.length()>3)return false;unsigned n=0;for(unsigned i=0;i<v.length();++i){if(v[i]<'0'||v[i]>'9')return false;n=n*10+v[i]-'0';}if(n>max)return false;out=n;return true;}
 static bool adminSeed(AsyncWebServerRequest* r,uint32_t& out){
@@ -816,7 +815,7 @@ static void initWifiAndWebSocket() {
   applyWifiConfig();
   platformHeapTrace("server: before WS auth");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_WS_AUTH);
-  ws_server.setAuthentication("admin",ADMIN_PASSWORD);
+  ws_server.setAuthentication(MINESPCLONE_HTTP_USER,MINESPCLONE_HTTP_PASS);
   platformHeapTrace("server: after WS auth");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_WIFI_WS_EVENT);
   ws_server.onEvent(onAsyncWsEvent);

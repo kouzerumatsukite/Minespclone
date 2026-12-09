@@ -1,4 +1,19 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63cj — web login as #defines
+**Timestamp:** 2026-12-10 00:53 WITA (UTC+08:00)
+The HTTP Basic login (pages `/`, `/admin`, `/bench`, `/files` and the WebSocket) is now `MINESPCLONE_HTTP_USER` ("admin") and `MINESPCLONE_HTTP_PASS` ("change-this-admin") in `net_names.h`, next to the AP name and host name, with a warning to change the password. The user name was a literal "admin" in two places and the password a `#define ADMIN_PASSWORD` in the middle of `server.h`; `ADMIN_PASSWORD` still works as an override (used when `MINESPCLONE_HTTP_PASS` is not set). The captive-portal landing page shows the configured user name (never the password). Version V63cj. Includes V63ci.
+Validation: source; `wifi_menu_test` checks the credentials the HTTP handler and the WebSocket use, the user name on the landing page and that the password is not on it; the renamed build in `tests/ui/run.sh` now also sets `MINESPCLONE_HTTP_USER="kouzy"` and the old `ADMIN_PASSWORD` (both reach the login). `tests/ui/run.sh` passes. Firmware compile and hardware not run.
+
+# V63ci — network names as #defines, AP name in white
+**Timestamp:** 2026-12-10 00:50 WITA (UTC+08:00)
+New `net_names.h`: `MINESPCLONE_AP_SSID` ("ESP8266-MineCraft"), `MINESPCLONE_AP_PASS`, `MINESPCLONE_HOSTNAME` ("minespclone", giving `MINESPCLONE_LOCAL_NAME` = "minespclone.local") and `MINESPCLONE_AP_IP_TEXT` (the ESP core's default AP address, used only in texts). Each can be overridden with -D. The softAP, mDNS, the captive-portal host check and landing page, and the Wi-Fi menu descriptions are built from them (the descriptions by string-literal concatenation, still one PROGMEM string each), so renaming the AP no longer leaves stale text. The AP name is drawn in bright white (`\033[97m`) in the TFT descriptions; addresses stay bright yellow. Version V63ci. Includes V63ch.
+Validation: source; `tests/ui/wifi_menu_test.cpp` now also checks softAP name/password, mDNS name, descriptions and landing page against the defines, and `tests/ui/run.sh` builds it a second time with `MINESPCLONE_AP_SSID="Rename-Test-AP"` and `MINESPCLONE_HOSTNAME="voxelbox"` (passes: the renamed names reach the AP, mDNS, portal and menu text). TFT golden updated (white codes only); OLED golden unchanged. Firmware compile and hardware not run.
+
+# V63ch — addresses highlighted in the Wi-Fi descriptions
+**Timestamp:** 2026-12-10 00:44 WITA (UTC+08:00)
+`192.168.4.1` (AP+STA, AP only) and `minespclone.local` / `http://minespclone.local` (STA only, Portal + DNS) are drawn in bright yellow (`\033[93m`) in the TFT descriptions so they stand out from the cyan heading and grey text. The OLED descriptions are plain text and unchanged. Version V63ch. Includes V63cg.
+Validation: source; TFT golden updated (only those four descriptions), OLED golden unchanged, `tests/ui/run.sh` passes; TFT render checked. Firmware compile and hardware not run.
+
 # V63cg — Wi-Fi Mode page, captive portal + DNS + minespclone.local
 **Timestamp:** 2026-12-10 00:25 WITA (UTC+08:00)
 Owner: a stray press on Wi-Fi Mode switched the mode at once (e.g. to AP only), cutting the browser off the home Wi-Fi and the internet and changing the address to use.

@@ -36,3 +36,5 @@ g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/keyboard_layout_test.cpp -
 "$T/minespclone_keyboard_layout" | tail -1
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu"   # V63cg
 "$T/minespclone_wifi_menu" | tail -1
+g++ -std=gnu++17 -w -O0 -DMINESPCLONE_AP_SSID='"Rename-Test-AP"' -DMINESPCLONE_HOSTNAME='"voxelbox"' -DMINESPCLONE_HTTP_USER='"kouzy"' -DADMIN_PASSWORD='"old-name-still-works"' -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu_renamed"   # V63ci
+"$T/minespclone_wifi_menu_renamed" | tail -2

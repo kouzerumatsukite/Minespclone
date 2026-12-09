@@ -23,6 +23,9 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63cj: web login user/password as `MINESPCLONE_HTTP_USER` / `MINESPCLONE_HTTP_PASS` in `net_names.h` | firmware | host tests incl. a renamed build; compile and hardware pending |
+| 🟡 V63ci: AP name, password and host name in `net_names.h` (#defines, used by firmware and menu text); AP name in white | firmware | host tests incl. a renamed build; compile and hardware pending |
+| 🟡 V63ch: 192.168.4.1 and minespclone.local in bright yellow in the Wi-Fi descriptions (TFT) | firmware | host render; compile and hardware pending |
 | 🟡 V63cg: Wi-Fi Mode as its own page (cursor on the current mode, AP/STA explained); Portal + DNS (captive portal on the AP, minespclone.local via mDNS, landing page for other host names) | firmware | host test `wifi_menu_test`; compile (first DNSServer/mDNS use) and hardware pending; heap cost unknown |
 | ✅ V63bv–V63cd: Wi-Fi keyboard (spatial navigation, one layout table, cursor keys, CLR confirm, blinking caret, icon crash fix) | firmware | **hardware (TFT, V63ce, 2026-12-10)**: icons, SYM layout, caret, CLR arm/clear/timeout, \|← →\|, DONE connects |
 | 🟡 V63ce: Wi-Fi pages no longer repaint on log/status changes (flicker); MENU_RENDER trace only on real redraws (Debug Trace loop); OLED menu not redrawn per log line | firmware | host test; compile and hardware pending |
@@ -118,7 +121,7 @@ Logs and PX1
 - ⬜ The hex view still reads up to 1 KB uncompressed; everything else that moves file contents is PX1.
 - ⬜ A PX1 stream has no checksum; uploads rely on TCP plus the final size check.
 - ⬜ Memory during large downloads and exports; concurrent connections.
-- ⬜ Default admin password is `change-this-admin` (`ADMIN_PASSWORD` in `server.h`): change it before exposing /files on a network.
+- ⬜ Default web password is `change-this-admin` (`MINESPCLONE_HTTP_PASS` in `net_names.h`, V63cj): change it before exposing /files on a network.
 
 Display (V63bs)
 - ⬜ First firmware compile: `LGFX_SSD1306::configure()` calls `Bus_I2C::config()` after construction; matches the constructor's use but not yet built against the real LovyanGFX.
@@ -147,7 +150,7 @@ Docs
 
 ## 5. Next up
 
-1. ⬜ **Flash V63cg**: check the boot lines `[WIFI] Portal + DNS on | AP DNS running | mDNS minespclone.local running` and `[HEAP] portal: after apply` (heap cost). Join ESP8266-MineCraft with a phone (sign-in page?), open http://minespclone.local from a PC on the home Wi-Fi, open Wi-Fi Mode and pick the current mode (nothing changes).
+1. ⬜ **Flash V63cj** (includes V63cg–V63ci): check the boot lines `[WIFI] Portal + DNS on | AP DNS running | mDNS minespclone.local running` and `[HEAP] portal: after apply` (heap cost). Join ESP8266-MineCraft with a phone (sign-in page?), open http://minespclone.local from a PC on the home Wi-Fi, open Wi-Fi Mode and pick the current mode (nothing changes).
 2. ⬜ **OLED retry**: OLED on SDA 12 / SCL 2 (D6/D4), no TFT. Expect `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)` and the splash with no restart (V63cd splash fix). Later try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Send a capture with the boot lines, `[FPS]` / `[RENDER-SPLIT]` / `[LOG-TIME]` during play and a `[LOG] session closed: ... PX1` line.
 3. ⬜ On the device: Log Settings → Log Storage (Logs Use, Flash Free, lower the limit → DELETE OLD LOGS?), and open a `.px1` session in See Logs.
 4. ⬜ /files Stage 2 on hardware, menu open (no world): New folder, Upload a small and a ~100 KB file, View, Download (compare), Rename, Copy a world folder, Move, Delete; then start a world and check the page turns read-only; Follow (live) the open session while playing.
@@ -209,7 +212,7 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63bm | /files Stage 2 | 🟡 host-validated |
 | V63bn–br | PX1 spec and lab, /files bundles, boot splash | 🟡 host-validated |
 | V63bs–bt | Display detected at boot (OLED only / dual / TFT), four OLED wirings | 🟡 TFT detection runs; OLED pending |
-| V63cg | Wi-Fi Mode page, captive portal + DNS + minespclone.local | 🟡 host-validated |
+| V63cg–cj | Wi-Fi Mode page, captive portal + DNS + minespclone.local, highlighted addresses, network names and web login as #defines | 🟡 host-validated |
 | V63bu | px1.h `bit` macro compile fix | ✅ compiled (V63cc) |
 | V63bv–cf | Spatial keyboard navigation, TFT keyboard fixes, one layout table for both displays, password cursor keys (← → \|← →\| del), CLR with confirmation, blinking caret, label position | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |

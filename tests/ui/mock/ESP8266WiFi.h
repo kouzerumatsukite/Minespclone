@@ -1,6 +1,7 @@
 #pragma once
 #include "Arduino.h"
 #include <vector>
+#include <string>
 enum WiFiMode_t { WIFI_OFF = 0, WIFI_STA = 1, WIFI_AP = 2, WIFI_AP_STA = 3 };
 enum WiFiSleepType_t { WIFI_NONE_SLEEP = 0, WIFI_LIGHT_SLEEP = 1, WIFI_MODEM_SLEEP = 2 };
 enum wl_status_t { WL_IDLE_STATUS = 0, WL_NO_SSID_AVAIL = 1, WL_CONNECTED = 3, WL_CONNECT_FAILED = 4, WL_DISCONNECTED = 6 };
@@ -21,7 +22,8 @@ struct MockWiFi {
   std::vector<String> ssids;
   bool mode(WiFiMode_t x) { m = x; return true; }
   WiFiMode_t getMode() { return m; }
-  bool softAP(const char*, const char* = nullptr, int = 1, int = 0, int = 4) { return true; }
+  std::string ap_ssid, ap_pass;   // V63ci: last softAP() arguments
+  bool softAP(const char* n, const char* p = nullptr, int = 1, int = 0, int = 4) { ap_ssid = n ? n : ""; ap_pass = p ? p : ""; return true; }
   IPAddress softAPIP() { return IPAddress(192, 168, 4, 1); }
   IPAddress localIP() { return st == WL_CONNECTED ? IPAddress(192, 168, 100, 90) : IPAddress(); }
   void setSleepMode(WiFiSleepType_t) {}

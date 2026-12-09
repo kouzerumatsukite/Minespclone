@@ -64,7 +64,7 @@
   2 id=35 label="Back" value=- desc="<null>"
 [WIFI] count=5 title="WI-FI SETTINGS"
   0 id=36 label="Wi-Fi Mode" value="AP+STA" desc="<ESC>[36mHow the ESP uses Wi-Fi.<ESC>[0m Opens a list of modes; nothing changes until you pick a different one there."
-  1 id=71 label="Portal + DNS" value="ON" desc="<ESC>[36mPortal + DNS.<ESC>[0m Phones joining ESP8266-MineCraft get a sign-in page with the links; http://minespclone.local works on both networks. Off frees some RAM."
+  1 id=71 label="Portal + DNS" value="ON" desc="<ESC>[36mPortal + DNS.<ESC>[0m Phones joining <ESC>[97mESP8266-MineCraft<ESC>[0m get a sign-in page with the links; <ESC>[93mhttp://minespclone.local<ESC>[0m works on both networks. Off frees some RAM."
   2 id=37 label="Scan Wi-Fi" value=- desc="<ESC>[36mFind nearby<ESC>[0m wireless networks and select one. Enter its password with the TFT keyboard."
   3 id=38 label="Reconnect Wi-Fi" value=- desc="<ESC>[0mRetry the saved station<ESC>[0m connection now. STA/AP status stays visible below."
   4 id=39 label="Back" value=- desc="<null>"
@@ -105,9 +105,9 @@
   0 id=66 label="Keep Old Logs" value=- desc="<ESC>[36mKeep all saved logs<ESC>[0m and the previous limit."
   1 id=67 label="Delete Oldest" value=- desc="<ESC>[36mDelete the oldest session logs<ESC>[0m until the total fits the new limit."
 [WIFI_MODE] count=3 title="WI-FI MODE"
-  0 id=68 label="AP+STA" value="current" desc="<ESC>[36mAP (Access Point) + STA (Station).<ESC>[0m Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-Fi at once. Safest choice."
-  1 id=69 label="AP only" value=- desc="<ESC>[36mAP (Access Point) only.<ESC>[0m Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi: devices joined to it have no internet."
-  2 id=70 label="STA only" value=- desc="<ESC>[36mSTA (Station) only.<ESC>[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or minespclone.local. AP comes back if it cannot connect."
+  0 id=68 label="AP+STA" value="current" desc="<ESC>[36mAP (Access Point) + STA (Station).<ESC>[0m Its own network <ESC>[97mESP8266-MineCraft<ESC>[0m (<ESC>[93m192.168.4.1<ESC>[0m) and your Wi-Fi at once. Safest choice."
+  1 id=69 label="AP only" value=- desc="<ESC>[36mAP (Access Point) only.<ESC>[0m Just its own network <ESC>[97mESP8266-MineCraft<ESC>[0m, <ESC>[93m192.168.4.1<ESC>[0m. Leaves your Wi-Fi: devices joined to it have no internet."
+  2 id=70 label="STA only" value=- desc="<ESC>[36mSTA (Station) only.<ESC>[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or <ESC>[93mminespclone.local<ESC>[0m. AP comes back if it cannot connect."
 
 ## Actions (select = Enter, adj = Left/Right)
 [MAIN cursor 0 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1

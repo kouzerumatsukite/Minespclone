@@ -69,7 +69,7 @@ int main() {
   CHECK(net_portal_enabled);
   CHECK(net_dns.running && net_dns.port == 53 && net_dns.domain == "*" && net_dns.ip == IPAddress(192, 168, 4, 1));
   CHECK(net_dns.err == DNSReplyCode::NoError);
-  CHECK(MDNS.running && MDNS.name == "minespclone" && MDNS.services.size() == 1 && MDNS.services[0] == "http/tcp");
+  CHECK(MDNS.running && MDNS.name == MINESPCLONE_HOSTNAME && MDNS.services.size() == 1 && MDNS.services[0] == "http/tcp");
   cfg.wifi_mode = 2; applyWifiConfig(); CHECK(!net_dns.running && MDNS.running);   // STA only: no AP, no DNS
   cfg.wifi_mode = 0; applyWifiConfig(); CHECK(net_dns.running);
   { const long p0 = net_dns.polls, u0 = MDNS.updates; netPortalService(); CHECK(net_dns.polls == p0 + 1 && MDNS.updates == u0 + 1); }
@@ -77,12 +77,13 @@ int main() {
   // 6. HTTP: other host names get the landing page (OS connectivity checks), this device's names get the routes.
   { auto r = request("connectivitycheck.gstatic.com", "/generate_204");
     CHECK(r.sentCode == 200 && r.sentBody.find("Open the controller") != std::string::npos);
-    CHECK(r.sentBody.find("http://192.168.4.1/") != std::string::npos && r.sentBody.find("minespclone.local") != std::string::npos); }
+    CHECK(r.sentBody.find("http://192.168.4.1/") != std::string::npos && r.sentBody.find(MINESPCLONE_LOCAL_NAME) != std::string::npos); }
   { auto r = request("captive.apple.com", "/hotspot-detect.html"); CHECK(r.sentCode == 200 && r.sentBody.find("Minespclone") != std::string::npos); }
   { auto r = request("192.168.4.1", "/nope"); CHECK(r.sentCode == 404); }                 // own address: normal routing
   { auto r = request("192.168.4.1:80", "/nope"); CHECK(r.sentCode == 404); }
-  { auto r = request("minespclone.local", "/admin"); CHECK(r.sentCode == 200); }
-  { auto r = request("MINESPCLONE.LOCAL", "/nope"); CHECK(r.sentCode == 404); }
+  { auto r = request(MINESPCLONE_LOCAL_NAME, "/admin"); CHECK(r.sentCode == 200); }
+  { std::string up = MINESPCLONE_LOCAL_NAME; for (char& ch : up) ch = (char)toupper((unsigned char)ch);
+    auto r = request(up.c_str(), "/nope"); CHECK(r.sentCode == 404); }
   CHECK((int)msc_routes.n == routes);                                                    // no route added
 
   // 7. The switch: off stops DNS and mDNS (foreign names then get 404), on starts them again; saved in EEPROM.
@@ -95,6 +96,23 @@ int main() {
   CHECK(net_portal_enabled && net_dns.running && MDNS.running);
   loadConfig(); CHECK(net_portal_enabled);
   EEPROM.write(sizeof(EngineConfig) + 18, 0xFF); EEPROM.commit(); loadConfig(); CHECK(net_portal_enabled);   // older EEPROM: on
+
+  // 9. V63ci: names come from net_names.h (run.sh also builds this test with another AP name and host name).
+  CHECK(WiFi.ap_ssid == MINESPCLONE_AP_SSID && WiFi.ap_pass == MINESPCLONE_AP_PASS);
+  CHECK(MDNS.name == MINESPCLONE_HOSTNAME);
+  { app_state = STATE_MENU_WIFI_MODE; DeviceMenuItem items[8] = {}; char values[8][20] = {}; int n = 0;
+    menuBuildItems(items, values, n); menuAssignTftDescriptions(items, n);
+    char d[160]; menuPlainDescription(items[0], d, sizeof d); CHECK(strstr(d, MINESPCLONE_AP_SSID) != nullptr);
+    menuPlainDescription(items[2], d, sizeof d); CHECK(strstr(d, MINESPCLONE_LOCAL_NAME) != nullptr);
+    app_state = STATE_MENU_WIFI; }
+  { auto r = request(MINESPCLONE_LOCAL_NAME, "/nope"); CHECK(r.sentCode == 404); }   // own name: normal routing
+  { auto r = request("example.com", "/"); CHECK(r.sentBody.find(MINESPCLONE_LOCAL_NAME) != std::string::npos); }
+  // V63cj: web login from net_names.h, for HTTP pages and the WebSocket; the landing page names the user.
+  { auto r = request(MINESPCLONE_AP_IP_TEXT, "/admin"); CHECK(r.auth_user == MINESPCLONE_HTTP_USER && r.auth_pass == MINESPCLONE_HTTP_PASS); }
+  CHECK(ws_server.auth_user == MINESPCLONE_HTTP_USER && ws_server.auth_pass == MINESPCLONE_HTTP_PASS);
+  { auto r = request("example.com", "/"); CHECK(r.sentBody.find("(user " MINESPCLONE_HTTP_USER ")") != std::string::npos);
+    CHECK(r.sentBody.find(MINESPCLONE_HTTP_PASS) == std::string::npos); }                // never the password
+  printf("[WIFI-MENU] AP \"%s\", host %s, web user %s\n", MINESPCLONE_AP_SSID, MINESPCLONE_LOCAL_NAME, MINESPCLONE_HTTP_USER);
 
   // 8. The Scan row is found by item, wherever it sits on the page.
   app_state = STATE_MENU_WIFI; CHECK(menuTftItemIdForIndex(menuRowOfItem(MENU_ITEM_WIFI_SCAN)) == MENU_ITEM_WIFI_SCAN);

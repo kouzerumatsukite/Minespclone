@@ -26,7 +26,8 @@ struct AsyncWebServerRequest {
   bool hasParam(const char* k, bool = false) const { return q.count(k) > 0; }
   const Param* getParam(const char* k, bool = false) const { return &q.at(k); }
   bool hasHeader(const char* k) const { return headers.count(k) > 0; }
-  bool authenticate(const char*, const char*) { return authed; }
+  std::string auth_user, auth_pass;   // V63cj: credentials the handler checked
+  bool authenticate(const char* u, const char* p) { auth_user = u; auth_pass = p; return authed; }
   void requestAuthentication() { sentCode = 401; }
   AsyncResponseStream* beginResponseStream(const char* t) { auto* s = new AsyncResponseStream; s->type = t; return s; }
   AsyncWebServerResponse* beginResponse(int c, const char* t, const String& b) { auto* r = new AsyncWebServerResponse; r->code = c; r->type = t; r->body = b.c_str(); return r; }
@@ -71,7 +72,8 @@ struct AsyncWebSocket : AsyncWebHandler {
   std::vector<std::string> sent; size_t clients = 0;
   AsyncWebSocket(const char*) {}
   template<class F> void onEvent(F) {}
-  void setAuthentication(const char*, const char*) {}
+  std::string auth_user, auth_pass;   // V63cj
+  void setAuthentication(const char* u, const char* p) { auth_user = u; auth_pass = p; }
   size_t count() const { return clients; }
   void textAll(const char* m) { sent.push_back(m); }
   void textAll(const String& m) { sent.push_back(m.c_str()); }

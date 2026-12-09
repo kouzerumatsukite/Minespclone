@@ -1,6 +1,7 @@
 #pragma once
 
 // Flash-resident static descriptions for the TFT menu.
+#include "net_names.h"   // V63ci: AP name, host name and address in the Wi-Fi descriptions
 #include "menu_database.h"
 
 #define MENU_TFT_DESC(symbol, text) static const char symbol[] PROGMEM = text
@@ -37,10 +38,10 @@ MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose the voxel traversal stra
 MENU_TFT_DESC(menu_desc_render_packet, "\033[0mRays processed as a single packet. Wide packets need more lane memory.");
 MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mHow the ESP uses Wi-Fi.\033[0m Opens a list of modes; nothing changes until you pick a different one there.");
 // V63cg: Wi-Fi Mode page
-MENU_TFT_DESC(menu_desc_wifi_mode_apsta, "\033[36mAP (Access Point) + STA (Station).\033[0m Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-Fi at once. Safest choice.");
-MENU_TFT_DESC(menu_desc_wifi_mode_ap, "\033[36mAP (Access Point) only.\033[0m Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi: devices joined to it have no internet.");
-MENU_TFT_DESC(menu_desc_wifi_mode_sta, "\033[36mSTA (Station) only.\033[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or minespclone.local. AP comes back if it cannot connect.");
-MENU_TFT_DESC(menu_desc_wifi_portal, "\033[36mPortal + DNS.\033[0m Phones joining ESP8266-MineCraft get a sign-in page with the links; http://minespclone.local works on both networks. Off frees some RAM.");
+MENU_TFT_DESC(menu_desc_wifi_mode_apsta, "\033[36mAP (Access Point) + STA (Station).\033[0m Its own network \033[97m" MINESPCLONE_AP_SSID "\033[0m (\033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m) and your Wi-Fi at once. Safest choice.");
+MENU_TFT_DESC(menu_desc_wifi_mode_ap, "\033[36mAP (Access Point) only.\033[0m Just its own network \033[97m" MINESPCLONE_AP_SSID "\033[0m, \033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m. Leaves your Wi-Fi: devices joined to it have no internet.");
+MENU_TFT_DESC(menu_desc_wifi_mode_sta, "\033[36mSTA (Station) only.\033[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or \033[93m" MINESPCLONE_LOCAL_NAME "\033[0m. AP comes back if it cannot connect.");
+MENU_TFT_DESC(menu_desc_wifi_portal, "\033[36mPortal + DNS.\033[0m Phones joining \033[97m" MINESPCLONE_AP_SSID "\033[0m get a sign-in page with the links; \033[93mhttp://" MINESPCLONE_LOCAL_NAME "\033[0m works on both networks. Off frees some RAM.");
 MENU_TFT_DESC(menu_desc_wifi_scan, "\033[36mFind nearby\033[0m wireless networks and select one. Enter its password with the TFT keyboard.");
 MENU_TFT_DESC(menu_desc_wifi_reconnect, "\033[0mRetry the saved station\033[0m connection now. STA/AP status stays visible below.");
 MENU_TFT_DESC(menu_desc_logs_show, "\033[36mOpen the live rolling console history.\033[36m Arrow keys scroll; Select returns here.");
