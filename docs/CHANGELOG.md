@@ -1,4 +1,13 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63cd — fix: crashes from pgm_read_word (keyboard icons, OLED splash)
+**Timestamp:** 2026-12-09 23:50 WITA (UTC+08:00)
+Hardware capture (V63cc, TFT): opening the Wi-Fi keyboard froze the TFT half-way through the backspace icon, then Exception 9 (`epc1=0x4021b0a2`, `excvaddr=0x402880ba`, a flash address), `rst cause:2`. The stack held the icon colour (0xF7DF) and the icon's left x (110 = 106 + 9 − 5): the fault is in `kb::drawIcon`, which read the PROGMEM icon rows with `pgm_read_word` (V63bx). This project already learned in V63aq that `pgm_read_word` faults on its ESP8266 build (`menuDatabaseReadU16` reads two bytes instead); V63bx and V63bq repeated it.
+- `kb::drawIcon` now reads icon rows with `kb::readU16` (two `pgm_read_byte`); the `pgm_read_word` fallback macro in `keyboard_layout.h` is removed.
+- `splashBit` (the OLED splash cube, V63bq) had the same `pgm_read_word`. The splash is drawn only when an SSD1306 is found, so every boot with an OLED crashed: very likely the owner's "keeps restarting whenever OLED is detected". Same two-byte read now.
+- `tests/ui/run.sh` fails if `pgm_read_word(` appears in `firmware/minespclone` outside `#define` fallbacks and comments (checked by planting one).
+Version V63cd. Includes V63cc.
+Validation: source; host: `tests/ui/run.sh` passes (with the new check), keyboard test passes, OLED splash cube pixel-identical to V63br (only the version text differs); remaining PROGMEM tables added since V63bd checked (log-limit table is in RAM, `/files` page goes through `send_P`). Firmware compile: V63cc compiled and ran on the owner's ESP8266 (TFT); V63cd not yet compiled. Hardware: the crash cause is inferred from the dump and the stack values, not yet confirmed by a V63cd run or by addr2line.
+
 # V63cc — SYM third line spacing, narrower CLR
 **Timestamp:** 2026-12-09 23:10 WITA (UTC+08:00)
 SYM page, owner's spacing: |← moved 2 px right (x 24), ← 1 px right (x 44), →| 1 px left (x 84); → stays at x 64. The four cursor keys are now 1 px apart, with 3 px to shift and to backspace (the different-category keys), instead of 1 px after shift and 2 px elsewhere. CLR shrunk by 4 px, centred (x 84, 19 px), so it sits exactly above →|. Version V63cc. Includes V63cb.

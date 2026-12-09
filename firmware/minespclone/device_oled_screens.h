@@ -343,7 +343,10 @@ static const uint16_t SPLASH_TOP[14] PROGMEM = {0x0080, 0x03E0, 0x0FF8, 0x3FFE, 
 static const uint16_t SPLASH_LEFT[14] PROGMEM = {0, 0, 0, 0, 0x4000, 0x7000, 0x7C00, 0x7F00, 0x7F80, 0x7F80, 0x7F80, 0x1F80, 0x0780, 0x0180};
 static const uint16_t SPLASH_RIGHT[14] PROGMEM = {0, 0, 0, 0, 0x0001, 0x0007, 0x001F, 0x007F, 0x007F, 0x007F, 0x007F, 0x007C, 0x0070, 0x0040};
 static inline bool splashBit(const uint16_t* t, int x, int y) {
-  return x >= 0 && x < 15 && y >= 0 && y < 14 && ((pgm_read_word(&t[y]) >> (14 - x)) & 1U);
+  if (x < 0 || x >= 15 || y < 0 || y >= 14) return false;
+  const uint8_t* p = (const uint8_t*)&t[y];   // two byte reads: pgm_read_word faults on the ESP8266 (V63aq, V63cd)
+  const uint16_t row = (uint16_t)(pgm_read_byte(p) | (pgm_read_byte(p + 1) << 8));
+  return (row >> (14 - x)) & 1U;
 }
 static void splashBlock(OledMenuCanvas& c, int ox, int oy) {
   for (int y = 0; y < 14; ++y) for (int x = 0; x < 15; ++x) {

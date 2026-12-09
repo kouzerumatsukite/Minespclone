@@ -23,6 +23,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63cd: fix Exception 9 on the keyboard (icon rows read with `pgm_read_word`) and the OLED boot loop (same in the splash cube); run.sh refuses `pgm_read_word` | firmware | host; cause inferred from the V63cc dump; V63cd compile and hardware pending |
 | 🟡 V63cc: SYM line 3 gaps 3/1/1/1/3 px, CLR 19 px above →\| | firmware | host test; compile and hardware pending |
 | 🟡 V63cb: CLR on SYM, two presses ("OK?"), disarmed by another key, a move or 3 s | firmware | host test `keyboard_layout_test`; compile and hardware pending |
 | 🟡 V63ca: SYM cursor row ⇧ \|← ← → →\| ⌫ (19 px keys), del above backspace | firmware | host test `keyboard_layout_test`; compile and hardware pending |
@@ -135,14 +136,14 @@ Firmware / streaming / rendering
 
 Tests
 - ⬜ Pre-existing failures: `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `oled_menu_test` (`canvas.pixel(x,39)` assertion), `tests/cpp/native_test.cpp` (`MinespcloneDiag` not declared at `renderer.h:1595`). All predate the V63o merge.
-- ⬜ No ESP toolchain in the container: firmware compiles happen only on the owner's machine. Since V63bu the host mocks define the ESP8266 core's function-like macros (`bit`, `lowByte`, ...) to catch name clashes early.
+- ⬜ No ESP toolchain in the container: firmware compiles happen only on the owner's machine. V63cc was the first build since V63bd to compile and boot (TFT, 2026-12-09 23:44). Since V63bu the host mocks define the ESP8266 core's function-like macros (`bit`, `lowByte`, ...) to catch name clashes early.
 
 Docs
 - ⬜ Changelog timestamps unknown: V63c, V63h, V62v; V61c, V61B, V61 have times without a timezone; V60f–V60j and V61p.3 times disagree with their packages.
 
 ## 5. Next up
 
-1. ⬜ **Compile and flash V63cc** (includes V63be–V63cb; V63bt failed to compile on the `bit` macro). On the TFT keyboard try: Up from the top row → SHOW, Down from `l` → DEL, the bottom row, and the SYM page. If the compile stops again, send the log. Flash it on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
+1. ⬜ **Compile and flash V63cd** (includes V63be–V63cc; V63cc compiled and booted on the TFT, crashed on the keyboard icon). Then retry the OLED wiring: the splash crash is fixed; V63bt failed to compile on the `bit` macro). On the TFT keyboard try: Up from the top row → SHOW, Down from `l` → DEL, the bottom row, and the SYM page. If the compile stops again, send the log. Flash it on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
    - the boot `[FLASH] LittleFS used ... (probe N us); log limit ... (max ...)` line,
    - `[LOG-TIME]` during gameplay, and a `[LOG] session closed: T B of text stored as P B PX1 (R%)` line (turn Log to Flash off and on, or reboot),
    - `[FPS]` / `[RENDER-SPLIT]` to confirm PX1 logging costs nothing visible.

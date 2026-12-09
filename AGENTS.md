@@ -44,3 +44,5 @@ Read PROGMEM tables only with `memcpy_P` or `pgm_read_byte` (16-bit values as tw
 Arduino core macros: the ESP8266 core defines `bit()`, `_BV()`, `lowByte()`, `highByte()`, `bitRead()`/`bitSet()`/`bitClear()`/`bitWrite()` (and `min`/`max`/`abs`/`round`/`constrain`/`sq`/`radians`/`degrees` exist in some cores). Never use these as names of functions, methods or variables in firmware headers (V63bu: `px1::Decoder::bit()` broke the build).
 
 Wi-Fi keyboard: the layout lives only in `firmware/minespclone/keyboard_layout.h` (`kb::KEYS`, line tables per display). Do not add key positions to the renderers or row/column checks to the handler; run `tests/cpp/keyboard_layout_test.cpp` after any layout change.
+
+PROGMEM on the ESP8266: read 16-bit values as two `pgm_read_byte` calls (`kb::readU16`, `menuDatabaseReadU16`). `pgm_read_word` faulted three times (V63aq menu tables, V63bx keyboard icons, V63bq OLED splash); `tests/ui/run.sh` fails if it appears.

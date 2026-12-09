@@ -12,9 +12,6 @@
 #ifndef PROGMEM
 #define PROGMEM
 #endif
-#ifndef pgm_read_word
-#define pgm_read_word(p) (*(const uint16_t*)(p))
-#endif
 #ifndef pgm_read_byte
 #define pgm_read_byte(p) (*(const uint8_t*)(p))
 #endif
@@ -63,6 +60,12 @@ static const char* const ROWS[3][3] = {
   {"1234567890", "@#$%&-+()", "_!?.,;="},
   {"\"'*/:<>[\\]", "^`{|}~", ""}};   // V63bx: [\] moved up to fill SYM's first row
 
+// 16-bit flash read as two byte reads. Never pgm_read_word on the ESP8266 here: it faulted at boot in V63aq and
+// again in V63bx (Exception 9 drawing the backspace icon). See menuDatabaseReadU16.
+static inline uint16_t readU16(const uint16_t* p) {
+  const uint8_t* b = (const uint8_t*)p;
+  return (uint16_t)(pgm_read_byte(b) | (pgm_read_byte(b + 1) << 8));
+}
 static inline Key keyAt(uint8_t i) {
   Key k; const uint8_t* s = (const uint8_t*)&KEYS[i]; uint8_t* d = (uint8_t*)&k;
   for (uint8_t n = 0; n < sizeof(Key); ++n) d[n] = pgm_read_byte(s + n);
@@ -151,7 +154,7 @@ static inline void drawIcon(Span span, uint8_t kind, int cx, int top) {
                        : kind == HOME ? ICON_HOME : ICON_END;
   const int w = kind == BKSP ? 10 : (kind == HOME || kind == END) ? 9 : 7, x0 = cx - w / 2;
   for (int r = 0; r < 7; ++r) {
-    const uint16_t bits = (uint16_t)pgm_read_word(&rows[r]);
+    const uint16_t bits = readU16(&rows[r]);
     for (int c = 0; c < w;) {
       if (!((bits >> (w - 1 - c)) & 1)) { ++c; continue; }
       int e = c; while (e < w && ((bits >> (w - 1 - e)) & 1)) ++e;
