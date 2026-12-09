@@ -11,7 +11,7 @@ let failed=0;const check=(c,m)=>{if(!c){failed++;console.log('FAIL:',m)}};
 const stub=new Proxy(function(){},{get:(t,k)=>k==='style'?{}:k==='insertRow'?()=>({insertCell:()=>stub}):stub,set:()=>true,apply:()=>stub});
 const ctx={document:{getElementById:()=>stub,createElement:()=>stub,querySelectorAll:()=>[]},fetch:async()=>({ok:false,status:0,text:async()=>'stub'}),
  location:{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Blob,TextEncoder,TextDecoder,btoa,console,setTimeout,clearTimeout,Uint8Array,Int32Array,DataView,Math,Set,Promise,Error};
-vm.createContext(ctx);vm.runInContext(script+';this.api={inspectR55,inspectMeta,zipStore,crc32,b64,walk,listDir,collect,sel,px1Encode,px1Decode,PX1Dec,viewStep,getFile}',ctx);
+vm.createContext(ctx);vm.runInContext(script+';this.api={inspectR55,inspectMeta,zipStore,crc32,b64,walk,listDir,collect,sel,px1Encode,px1Decode,PX1Dec,viewStep,getFile,getFiles,parseBundle}',ctx);
 const {inspectR55,inspectMeta,zipStore,walk,listDir,collect,sel}=ctx.api;
 // Export completeness: a fake /files/api/list that pages like the firmware (32 per page).
 function fakeList(n){return async u=>{const q=new URL(u,'http://x'),start=+q.searchParams.get('start')||0,items=[];
@@ -35,7 +35,25 @@ ctx.fetch=fakeList(700);
  console.log('px1 checks done: '+txt.length+' B text, '+cpp.length+' B PX1 ('+Math.round(100*cpp.length/txt.length)+'%)')}
 const done=(async()=>{
  {const raw=new Uint8Array(fs.readFileSync(path.join(__dirname,'px1','sample.txt')));ctx.fetch=async()=>({ok:true,status:200,headers:{get:k=>({'X-PX1':'1','X-File-Size':String(raw.length)})[k]||null},arrayBuffer:async()=>ctx.api.px1Encode(raw).buffer});
-  const got=await ctx.api.getFile('/logs/x.txt');check(got.length===raw.length&&got.every((v,i)=>v===raw[i]),'getFile must decode a PX1 download');ctx.fetch=fakeList(700)}const all=await walk('/big',[]);check(all.length===700,'walk returned '+all.length+' of 700 (silent truncation)');
+  const got=await ctx.api.getFile('/logs/x.txt');check(got.length===raw.length&&got.every((v,i)=>v===raw[i]),'getFile must decode a PX1 download');ctx.fetch=fakeList(700)}
+ // V63bo: mass fetch packs the small files of a folder into one bundle request (PX1 stream of F/E records)
+ {const root=path.join(__dirname,'fixtures'),u32=v=>[v&255,v>>>8&255,v>>>16&255,v>>>24&255];let reqs={bundle:0,download:0},bundleFail=false;
+  const bundleOf=(dir,start,small,max)=>{const names=fs.readdirSync(path.join(root,dir)).sort();const recs=[];let files=0,idx=0,next=0xFFFFFFFF;
+   for(const n of names){const at=idx++;if(at<start)continue;const fp=path.join(root,dir,n),st=fs.statSync(fp);if(st.isDirectory()||st.size>small)continue;
+    if(files>=max){next=at;break}const d=fs.readFileSync(fp),nb=Buffer.from(n);recs.push(70,nb.length,...nb,...u32(d.length),...d);files++}
+   recs.push(69,...u32(next));return ctx.api.px1Encode(Uint8Array.from(recs))};
+  ctx.fetch=async(url)=>{const u=new URL(url,'http://x'),q=k=>u.searchParams.get(k);
+   if(u.pathname==='/files/api/bundle'){reqs.bundle++;if(bundleFail)return{ok:false,status:503,text:async()=>'low heap'};const z=bundleOf(q('dir'),+q('start'),+q('small'),2);
+    return{ok:true,status:200,headers:{get:k=>k==='X-PX1'?'1':null},arrayBuffer:async()=>z.buffer}}
+   if(u.pathname==='/files/api/download'){reqs.download++;const d=new Uint8Array(fs.readFileSync(path.join(root,q('path'))));
+    return{ok:true,status:200,headers:{get:k=>({'X-PX1':'0','X-File-Size':String(d.length)})[k]||null},arrayBuffer:async()=>d.buffer.slice(d.byteOffset,d.byteOffset+d.length)}}
+   throw Error('unexpected '+url)};
+  const list=fs.readdirSync(path.join(root,'w0')).sort().map(n=>({path:'/w0/'+n,size:fs.statSync(path.join(root,'w0',n)).size}));
+  const got=await ctx.api.getFiles(list);let same=list.every(f=>Buffer.compare(Buffer.from(got.get(f.path)),fs.readFileSync(path.join(root,f.path)))===0);
+  check(same&&reqs.download===0&&reqs.bundle>0,'getFiles via bundles: '+JSON.stringify(reqs));console.log('getFiles: '+list.length+' files in '+reqs.bundle+' bundle requests (2 files per bundle in this test)');
+  bundleFail=true;reqs={bundle:0,download:0};const g2=await ctx.api.getFiles(list);check(list.every(f=>g2.has(f.path))&&reqs.download===list.length,'bundle failure falls back to single downloads');
+  let threw=false;try{ctx.api.parseBundle(Uint8Array.from([70,1,65,9,0,0,0,1]))}catch(e){threw=true}check(threw,'truncated bundle must throw');
+  ctx.fetch=fakeList(700)}const all=await walk('/big',[]);check(all.length===700,'walk returned '+all.length+' of 700 (silent truncation)');
  const capped=await listDir('/big',600);check(capped.truncated&&capped.items.length>=600,'display cap not flagged as truncated');
  ctx.fetch=fakeList(5000);let threw=false;try{await walk('/big',[])}catch(e){threw=/Too many entries/.test(e.message)}check(threw,'walk over the hard limit must throw, not truncate');
  ctx.fetch=async()=>({ok:true,status:200,json:async()=>({items:[],more:1})});threw=false;try{await walk('/x',[])}catch(e){threw=/stalled/.test(e.message)}check(threw,'stalled listing must throw');

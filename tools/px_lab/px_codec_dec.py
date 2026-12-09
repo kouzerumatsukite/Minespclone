@@ -45,7 +45,15 @@ class BitReader:
 
 
 class PX1Decoder:
-    def __init__(self, delta_initial: int = 0, prefill: bool = False, symbol_bits: int = 8):
+    def __init__(self, delta_initial: int = 0, prefill: bool = False, symbol_bits: int = 8,
+                 rep: int = 0, rep_shared: bool = False, short_len: bool = False):
+        self.short_len = short_len
+        # rep > 0: experimental repeat-distance cache (see px_codec_enc.encode)
+        self.rep = rep
+        self.rep_bits = (rep - 1).bit_length() if rep else 0
+        self.reps = {False: [], True: []}
+        if rep_shared:
+            self.reps[True] = self.reps[False]
         self.sb = symbol_bits                 # 8 = PX1, 16 = PX2
         self.mask = (1 << symbol_bits) - 1
         self.out: list[int] = []   # symbols: bytes (PX1) or 16-bit words (PX2)
@@ -170,8 +178,22 @@ class PX1Decoder:
                 is_delta = op3 == 0b111
                 count = br.read_stream_count()
                 if count == 1:  # 110_00000 or 111_00000 -> LZ
-                    distance = br.read_lz_vlq()
-                    length = br.read_lz_vlq()
+                    if self.rep:
+                        L = self.reps[is_delta]
+                        if br.read_bits(1):
+                            k = br.read_bits(self.rep_bits)
+                            if k >= len(L):
+                                raise PX1DecodeError(f"repeat-distance index {k} out of range ({len(L)})")
+                            distance = L.pop(k)
+                        else:
+                            distance = br.read_lz_vlq()
+                            if distance in L:
+                                L.remove(distance)
+                        L.insert(0, distance)
+                        del L[self.rep:]
+                    else:
+                        distance = br.read_lz_vlq()
+                    length = br.read_stream_count() if self.short_len else br.read_lz_vlq()
                     if distance > len(self.out):
                         raise PX1DecodeError(f"LZ distance {distance} exceeds history {len(self.out)}")
                     for _ in range(length):

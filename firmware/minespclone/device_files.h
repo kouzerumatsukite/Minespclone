@@ -435,6 +435,122 @@ struct FilesPx1Download {
   }
 };
 
+// ---- bundle: many small files of one folder in ONE PX1 stream ------------------------------------------------
+// GET /files/api/bundle?dir=&start=0[&small=16384][&max=64][&limit=131072]
+// One request instead of one per file (each request costs a TCP/HTTP round trip on the ESP), and the files share
+// one PX1 window, so small similar files compress better together. Decoded content = records:
+//   'F' u8 nameLen, name, u32 LE size, data[size]      a regular file of the folder (size <= small)
+//   'E' u32 LE next                                     end of this bundle; next = entry index to resume from
+//                                                       with start=next, 0xFFFFFFFF = folder finished
+// Entries are taken in directory order from index `start`; sub-folders and files larger than `small` are skipped
+// (the page fetches those one by one). A bundle stops after `max` files or `limit` raw bytes.
+struct FilesDirIter {
+#if defined(ESP32)
+  File d;
+  bool open(const String& p) { d = LittleFS.open(p); return d && d.isDirectory(); }
+  bool next(String& name, bool& dir, uint32_t& size) {
+    File f = d.openNextFile(); if (!f) return false;
+    name = f.name(); const int sl = name.lastIndexOf('/'); if (sl >= 0) name = name.substring(sl + 1);
+    dir = f.isDirectory(); size = dir ? 0 : (uint32_t)f.size(); f.close(); return true;
+  }
+#else
+  Dir d;
+  bool open(const String& p) { if (p != "/" && !LittleFS.exists(p)) return false; d = LittleFS.openDir(p); return true; }
+  bool next(String& name, bool& dir, uint32_t& size) {
+    if (!d.next()) return false;
+    name = d.fileName(); dir = d.isDirectory(); size = dir ? 0 : (uint32_t)d.fileSize(); return true;
+  }
+#endif
+};
+struct FilesBundle {
+  px1::Encoder enc;
+  uint8_t blk[px1::MAX_BLOCK_BYTES];
+  uint16_t blkLen = 0, blkPos = 0;
+  uint8_t magicPos = 0;
+  FilesDirIter it;
+  String dir;
+  uint32_t idx = 0, start = 0, small = 16384, maxFiles = 64, limit = 131072, files = 0, raw = 0;
+  File cur; uint32_t curLeft = 0;
+  uint8_t hdr[2 + 64 + 4]; uint8_t hdrLen = 0, hdrPos = 0;
+  bool ended = false;          // the 'E' record has been queued
+  void endRecord(uint32_t next) {
+    hdr[0] = 'E'; for (int k = 0; k < 4; ++k) hdr[1 + k] = (uint8_t)(next >> (8 * k));
+    hdrLen = 5; hdrPos = 0; ended = true;
+  }
+  // Queue the next record header (or the end record). False when nothing more will come.
+  bool advance() {
+    if (ended) return false;
+    if (files >= maxFiles || raw >= limit) { endRecord(idx); return true; }
+    String name; bool isDir = false; uint32_t size = 0;
+    while (it.next(name, isDir, size)) {
+      const uint32_t at = idx++;
+      if (at < start || isDir || size > small || name.length() > 64 || name.length() == 0) continue;
+      const String path = dir == "/" ? "/" + name : dir + "/" + name;
+      cur = LittleFS.open(path, "r");
+      if (!cur) continue;
+      hdr[0] = 'F'; hdr[1] = (uint8_t)name.length();
+      memcpy(hdr + 2, name.c_str(), name.length());
+      for (int k = 0; k < 4; ++k) hdr[2 + name.length() + k] = (uint8_t)(size >> (8 * k));
+      hdrLen = (uint8_t)(2 + name.length() + 4); hdrPos = 0;
+      curLeft = size; ++files; raw += size;
+      return true;
+    }
+    endRecord(0xFFFFFFFFUL);
+    return true;
+  }
+  // Raw archive bytes for the encoder; 0 = archive complete.
+  uint32_t produce(uint8_t* dst, uint32_t n) {
+    uint32_t got = 0;
+    while (got < n) {
+      if (hdrPos < hdrLen) { const uint32_t k = hdrLen - hdrPos < n - got ? hdrLen - hdrPos : n - got; memcpy(dst + got, hdr + hdrPos, k); hdrPos = (uint8_t)(hdrPos + k); got += k; continue; }
+      if (curLeft) {
+        uint32_t want = curLeft < n - got ? curLeft : n - got;
+        int r = cur.read(dst + got, want);
+        if (r <= 0) { memset(dst + got, 0, want); r = (int)want; }   // file shrank meanwhile: keep the framing
+        got += (uint32_t)r; curLeft -= (uint32_t)r;
+        if (!curLeft) cur.close();
+        continue;
+      }
+      if (!advance()) break;
+    }
+    return got;
+  }
+  size_t fill(uint8_t* out, size_t maxLen) {
+    size_t n = 0;
+    while (n < maxLen) {
+      if (magicPos < sizeof(px1::FILE_MAGIC)) { out[n++] = px1::FILE_MAGIC[magicPos++]; continue; }
+      if (blkPos < blkLen) {
+        size_t k = blkLen - blkPos; if (k > maxLen - n) k = maxLen - n;
+        memcpy(out + n, blk + blkPos, k); n += k; blkPos = (uint16_t)(blkPos + k); continue;
+      }
+      const uint32_t got = produce(enc.buf + enc.hist + enc.pend, enc.space());
+      enc.pend = (uint16_t)(enc.pend + got);
+      if (!enc.pend) break;
+      blkLen = (uint16_t)enc.encodeBlock(blk); blkPos = 0;
+    }
+    return n;
+  }
+};
+static void filesApiBundle(AsyncWebServerRequest* r) {
+  String dir;
+  if (!filesGate(r, "dir", dir)) return;
+  if ((uint32_t)ESP.getFreeHeap() < sizeof(FilesBundle) + FILES_MIN_HEAP) { r->send_P(503, "text/plain", platformFlashP("Low heap for a bundle; fetch files one by one")); return; }
+  FilesBundle* b = new (std::nothrow) FilesBundle();
+  if (!b) { r->send_P(503, "text/plain", platformFlashP("Low heap for a bundle; fetch files one by one")); return; }
+  std::shared_ptr<FilesBundle> sp(b);
+  if (!b->it.open(dir)) { r->send_P(404, "text/plain", platformFlashP("No such directory")); return; }
+  b->dir = dir;
+  b->enc.reset();
+  b->start = (uint32_t)filesNumParam(r, "start", 0, 100000);
+  b->small = (uint32_t)filesNumParam(r, "small", 16384, 1UL << 20);
+  b->maxFiles = (uint32_t)filesNumParam(r, "max", 64, 256);
+  b->limit = (uint32_t)filesNumParam(r, "limit", 131072, 1UL << 20);
+  auto* resp = r->beginChunkedResponse("application/octet-stream", [sp](uint8_t* o, size_t m, size_t) -> size_t { return sp->fill(o, m); });
+  resp->addHeader("Cache-Control", "no-store");
+  resp->addHeader("X-PX1", "1");
+  r->send(resp);
+}
+
 // ---- PX1 upload -----------------------------------------------------------------------------------------------
 static constexpr uint32_t FILES_UPLOAD_MAX_PAYLOAD = 600;   // the page's encoder writes 256 B chunks (<= 263 B)
 static const char FILES_UPLOAD_TMP[] = "/.upload.part";
@@ -701,6 +817,23 @@ async function getBytes(path,off,len){const r=await fetch('/files/api/read?path=
 async function fetchTail(path,off){const r=await fetch('/files/api/download?path='+encodeURIComponent(path)+'&off='+off,{cache:'no-store'});if(!r.ok)throw Error('download '+path+' '+r.status+' '+await r.text());
  const b=new Uint8Array(await r.arrayBuffer());return{px1:r.headers.get('X-PX1')==='1',bytes:b,size:+r.headers.get('X-File-Size')}}
 async function getFile(path){const t=await fetchTail(path,0);return t.px1?px1Decode(t.bytes):t.bytes}
+// ---- mass fetch (V63bo): small files of one folder come as one bundle request (one PX1 stream with all of them),
+// instead of one request each; larger files, lone files and any bundle that fails fall back to getFile().
+const BUNDLE_SMALL=16384,BUNDLE_MIN_FILES=3;
+function parseBundle(u8){const out=[],dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),td=new TextDecoder();let p=0,next=0xFFFFFFFF,ended=false;
+ while(p<u8.length){const t=u8[p];if(t===69){next=dv.getUint32(p+1,true);p+=5;ended=true;break}
+  if(t!==70)throw Error('bad bundle record at '+p);const nl=u8[p+1],size=dv.getUint32(p+2+nl,true);
+  out.push({name:td.decode(u8.subarray(p+2,p+2+nl)),data:u8.slice(p+6+nl,p+6+nl+size)});p+=6+nl+size}
+ if(!ended||p!==u8.length)throw Error('bundle truncated');return {files:out,next}}
+async function getFiles(files,progress){const res=new Map(),byDir=new Map(),dirOf=p=>p.slice(0,p.lastIndexOf('/'))||'/';let requests=0,wire=0;
+ for(const f of files)if(f.size<=BUNDLE_SMALL){const d=dirOf(f.path);if(!byDir.has(d))byDir.set(d,[]);byDir.get(d).push(f)}
+ for(const [dir,list] of byDir){if(list.length<BUNDLE_MIN_FILES)continue;const want=new Set(list.map(f=>f.path));let start=0;
+  try{for(;;){const r=await fetch('/files/api/bundle?dir='+encodeURIComponent(dir)+'&start='+start+'&small='+BUNDLE_SMALL,{cache:'no-store'});
+    if(!r.ok)throw Error('bundle '+r.status);const z=new Uint8Array(await r.arrayBuffer());requests++;wire+=z.length;const b=parseBundle(px1Decode(z));
+    for(const x of b.files){const p=join(dir,x.name);if(want.has(p))res.set(p,x.data)}
+    if(progress)progress(res.size,files.length);if(b.next===0xFFFFFFFF)break;start=b.next}}catch(e){/* the rest of this folder goes one by one */}}
+ for(const f of files)if(!res.has(f.path)){res.set(f.path,await getFile(f.path));requests++;if(progress)progress(res.size,files.length)}
+ getFiles.last={requests,files:files.length};return res}
 async function walk(dir,out){const {items}=await listDir(dir,0);for(const it of items){const p=join(dir,it.n);if(it.d)await walk(p,out);else out.push({path:p,size:it.s})}return out}
 async function show(dir){try{say('Loading...');const {items,meta,truncated}=await listDir(dir,600);cwd=dir;sel.clear();$('all').checked=false;
  items.sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));$('warn').hidden=!meta.running;running=!!meta.running;activeLog=meta.log||'';
@@ -766,14 +899,15 @@ function save(blob,name){const a=document.createElement('a');a.href=URL.createOb
 async function collect(){let files=[];if(sel.size){const picked=[...sel].filter(p=>![...sel].some(q=>q!==p&&p.startsWith(q+'/')));
  for(const p of picked){const st=await getJSON('/files/api/stat?path='+encodeURIComponent(p));if(st.dir)await walk(p,files);else files.push({path:p,size:st.size})}}else await walk(cwd,files);
  const seen=new Set();files=files.filter(f=>!seen.has(f.path)&&seen.add(f.path));return files}
-$('zip').onclick=async()=>{try{const files=await collect();if(!files.length){say('Nothing to export');return}const out=[];let i=0;
- for(const f of files){say(`Fetching ${++i}/${files.length}: ${f.path}`);out.push({name:f.path.slice(1),data:await getFile(f.path)})}
- save(zipStore(out),'minespclone-files.zip');say(`Exported ${out.length} files`)}catch(e){say(String(e))}};
+$('zip').onclick=async()=>{try{const files=await collect();if(!files.length){say('Nothing to export');return}
+ const got=await getFiles(files,(n,t)=>say(`Fetching ${n}/${t}...`)),out=files.map(f=>({name:f.path.slice(1),data:got.get(f.path)}));
+ save(zipStore(out),'minespclone-files.zip');say(`Exported ${out.length} files in ${getFiles.last.requests} requests`)}catch(e){say(String(e))}};
 // ---- map JSON bundle: the format web/map.js already imports (world folder /wN is remapped to /w0)
 function b64(b){let s='';for(let i=0;i<b.length;i+=8192)s+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(s)}
 $('mapjson').onclick=async()=>{try{const m=/^\/w(\d+)$/.exec(cwd);if(!m){say('Open a world folder such as /w0 first');return}
- const files=await walk(cwd,[]),bundle={version:1,files:{}},skipped=[];let i=0;
- for(const f of files){const n=base(f.path);if(n==='meta.bin'||/^r_-?\d+_-?\d+(_(dirty|bak|temp))?\.r55$/.test(n)){say(`Fetching ${++i}: ${f.path}`);bundle.files['/w0/'+n]=b64(await getFile(f.path))}else skipped.push(n)}
+ const all=await walk(cwd,[]),bundle={version:1,files:{}},skipped=[];
+ const files=all.filter(f=>{const n=base(f.path);const ok=n==='meta.bin'||/^r_-?\d+_-?\d+(_(dirty|bak|temp))?\.r55$/.test(n);if(!ok)skipped.push(n);return ok});
+ const got=await getFiles(files,(n,t)=>say(`Fetching ${n}/${t}...`));let i=0;for(const f of files){bundle.files['/w0/'+base(f.path)]=b64(got.get(f.path));i++}
  if(!bundle.files['/w0/meta.bin']){say('No meta.bin in this folder; not a complete world');return}
  save(new Blob([JSON.stringify(bundle)],{type:'application/json'}),`world-w${m[1]}-map.json`);say(`Exported ${i} files for the map${skipped.length?'; skipped '+skipped.join(', '):''}`)}catch(e){say(String(e))}};
 // ---- file operations (queued on the ESP, run by its main loop; refused while a world runs)
@@ -834,5 +968,6 @@ static void fileRoutes() {
   MSC_ROUTE("/files/api/opstatus", HTTP_GET, filesApiOpStatus);
   MSC_ROUTE("/files/api/upload", HTTP_POST, filesApiUpload);   // body: filesUploadBody via MscRouter::handleBody
   MSC_ROUTE("/files/api/logflush", HTTP_POST, filesApiLogFlush);
+  MSC_ROUTE("/files/api/bundle", HTTP_GET, filesApiBundle);        // V63bo: small files of a folder, one PX1 stream
   MSC_ROUTE("/files", HTTP_GET, [](AsyncWebServerRequest* r) { if (adminAuth(r)) r->send_P(200, "text/html", FILES_HTML); });
 }

@@ -23,7 +23,7 @@ static std::string readAll(const std::string&p){std::ifstream f(g_root+p,std::io
 static const char* g_active="";static const char* activeLog(){return g_active;}
 static uint32_t g_cap=0;static bool usage(uint32_t&t,uint32_t&u){if(!g_cap)return false;t=g_cap;u=0;return true;}
 int main(int argc,char**argv){(void)argc;g_root=argv[1];fileRoutes();
- CHECK(msc_routes.n==9);
+ CHECK(msc_routes.n==10);
  {auto r=run("/files/api/nope",{});CHECK(r.sentCode==404);}   // exact-path routes: no page fallback for unknown API paths
  {auto r=run("/files/",{});CHECK(r.sentCode==200);}            // single trailing slash tolerated
  {auto r=run("/files/api/list",{{"dir","/"}});printf("root list: %d %s\n",r.sentCode,r.sentBody.c_str());CHECK(r.sentCode==200);CHECK(r.sentBody.find("\"n\":\"w0\"")!=std::string::npos&&r.sentBody.find("\"running\":1")!=std::string::npos);}
@@ -114,6 +114,28 @@ int main(int argc,char**argv){(void)argc;g_root=argv[1];fileRoutes();
   std::string z((std::istreambuf_iterator<char>(a)),{}),t((std::istreambuf_iterator<char>(b)),{});auto r=upload("/q1/sample.txt",z,t.size());
   CHECK(!z.empty()&&r.sentCode==200&&readAll("/q1/sample.txt")==t);printf("page-encoded upload: %zu B PX1 -> %zu B file\n",z.size(),t.size());}
  {auto r=op({{"op","delete"},{"path","/q1"}});CHECK(r.sentCode==202&&!fs::exists(g_root+"/q1"));}
+ // ---- V63bo: bundle = all small files of a folder in one PX1 stream
+ {auto parse=[&](const std::string& raw,std::map<std::string,std::string>& out,uint32_t& next){size_t p=0;next=0;bool ended=false;
+    while(p<raw.size()){char t=raw[p];if(t=='E'){memcpy(&next,raw.data()+p+1,4);p+=5;ended=true;break;}if(t!='F')return false;
+     uint8_t nl=(uint8_t)raw[p+1];std::string name=raw.substr(p+2,nl);uint32_t sz;memcpy(&sz,raw.data()+p+2+nl,4);out[name]=raw.substr(p+6+nl,sz);p+=6+nl+sz;}
+    return ended&&p==raw.size();};
+  std::map<std::string,std::string> want;size_t wantN=0;for(auto&e:fs::directory_iterator(g_root+"/w0"))if(fs::is_regular_file(e)&&fs::file_size(e)<=16384){want[e.path().filename().string()]=readAll("/w0/"+e.path().filename().string());++wantN;}
+  std::map<std::string,std::string> got;uint32_t next=0;
+  auto b=run("/files/api/bundle",{{"dir","/w0"}});bool err=true;const std::string raw=px1Decode(b.sentBody,&err);
+  CHECK(b.sentCode==200&&!err&&parse(raw,got,next)&&next==0xFFFFFFFFu&&got==want);
+  size_t rawFiles=0;for(auto&kv:want)rawFiles+=kv.second.size();
+  printf("bundle /w0: %zu small files, %zu B of data, %zu B in flight (1 request)\n",wantN,rawFiles,b.sentBody.size());
+  // paging: 2 files per request, resume from next
+  std::map<std::string,std::string> paged;uint32_t start=0;int reqs=0;
+  for(;reqs<100;++reqs){auto q=run("/files/api/bundle",{{"dir","/w0"},{"start",std::to_string(start)},{"max","2"}});uint32_t nx;std::map<std::string,std::string> part;
+   CHECK(parse(px1Decode(q.sentBody),part,nx));CHECK(part.size()<=2);paged.insert(part.begin(),part.end());if(nx==0xFFFFFFFFu)break;CHECK(nx>start);start=nx;}
+  CHECK(paged==want);printf("bundle /w0 paged by 2: %d requests\n",reqs+1);
+  // files over `small` are left out (fetched one by one); sub-folders are skipped
+  auto sm=run("/files/api/bundle",{{"dir","/w0"},{"small","100"}});std::map<std::string,std::string> s2;uint32_t n2;CHECK(parse(px1Decode(sm.sentBody),s2,n2));
+  for(auto&kv:s2)CHECK(kv.second.size()<=100);
+  auto root=run("/files/api/bundle",{{"dir","/"}});std::map<std::string,std::string> s3;uint32_t n3;CHECK(parse(px1Decode(root.sentBody),s3,n3)&&!s3.count("w0"));
+  CHECK(run("/files/api/bundle",{{"dir","/nope"}}).sentCode==404);
+  ESP.g_heap_=FILES_MIN_HEAP+1000;CHECK(run("/files/api/bundle",{{"dir","/w0"}}).sentCode==503);ESP.g_heap_=30000;}
  // ---- live log view: flush request reaches the main loop flag
  files_log_flush_req=false;{auto r=post("/files/api/logflush",{});CHECK(r.sentCode==204&&files_log_flush_req);}
  {auto r=run("/files/api/list",{{"dir","/"}});CHECK(r.sentBody.find("\"log\":\"\"")!=std::string::npos);}

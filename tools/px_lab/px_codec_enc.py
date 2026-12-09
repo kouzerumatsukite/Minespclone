@@ -58,8 +58,17 @@ def to_symbols(data,symbol_bits):
     assert len(data)%2==0, "PX2 input must be a whole number of 16-bit words"
     return [data[i]|(data[i+1]<<8) for i in range(0,len(data),2)]
 def encode(data,window=1024,minm=3,maxraw=256,maxlen=1024,chain=32,delta_initial=0,
-           use_delta=True,use_lru_streams=True,stop_bits=12,prefill=False,stats=None,symbol_bits=8):
+           use_delta=True,use_lru_streams=True,stop_bits=12,prefill=False,stats=None,symbol_bits=8,
+           rep=0,rep_shared=False,short_len=False):
+    # short_len (experimental, changes the bitstream): LZ length coded like a stream count (stored len-1,
+    # 1+4 bits, then 1+6 bits per group): 5 bits up to 16 instead of the 8-bit VLQ.
+    # rep>0 (experimental, changes the bitstream): repeat-distance cache of `rep` entries (a power of two).
+    # Every LZ escape gains a flag bit: 0 = new distance (VLQ), 1 = repeat, followed by log2(rep) index bits.
+    # Lists are move-to-front, one for absolute and one for delta LZ (or one shared list with rep_shared).
     SB=symbol_bits; MASK=(1<<SB)-1
+    LB=(lambda l: count_bits(l)) if short_len else vlq_bits
+    RB=(rep-1).bit_length() if rep else 0
+    LZX=1 if rep else 0              # extra flag bit on every LZ token
     d=to_symbols(data,SB)
     n=len(d)
     dl=[((d[i]-(d[i-1] if i else delta_initial))&MASK) for i in range(n)]
@@ -87,10 +96,10 @@ def encode(data,window=1024,minm=3,maxraw=256,maxlen=1024,chain=32,delta_initial
             while i+r<n and dl[i+r]==dl[i] and r<maxlen: r+=1
             if r>=2: c.append(('rle_del',r,3+count_bits(r)+SB,dl[i]))
         l,dist=lz(d,hab,i)
-        if l>=minm: c.append(('lz_abs',l,8+vlq_bits(dist)+vlq_bits(l),dist))
+        if l>=minm: c.append(('lz_abs',l,8+LZX+vlq_bits(dist)+LB(l),dist))
         if use_delta and i>=1:
             l,dist=lz(dl,hdl,i)
-            if l>=minm: c.append(('lz_del',l,8+vlq_bits(dist)+vlq_bits(l),dist))
+            if l>=minm: c.append(('lz_del',l,8+LZX+vlq_bits(dist)+LB(l),dist))
         best[i]=max(c,key=lambda x:SB*x[1]-x[2],default=None)
         hab.setdefault(tuple(d[i:i+3]),[]).append(i)
         if i>=1: hdl.setdefault(tuple(dl[i:i+3]),[]).append(i)
@@ -107,6 +116,20 @@ def encode(data,window=1024,minm=3,maxraw=256,maxlen=1024,chain=32,delta_initial
             idx.append(L.index(x)); sim.step(d[j]); j+=1
         return idx
 
+    reps={'abs':[], 'del':[]}
+    if rep_shared: reps['del']=reps['abs']
+    def rep_cands(i):
+        out=[]
+        for tag,seq,lo in (('abs',d,0),) + ((('del',dl,1),) if use_delta else ()):
+            for k,dist in enumerate(reps[tag]):
+                if i-dist<lo: continue
+                l=0
+                while i+l<n and seq[i+l]==seq[i-dist+l] and l<maxlen: l+=1
+                if l>=2: out.append(('lz_'+tag,l,8+1+RB+LB(l),dist))
+        return out
+    def lz_bits(tag,dist,l):          # cost of an LZ token with the current lists
+        if rep and dist in reps[tag]: return 8+1+RB+LB(l)
+        return 8+LZX+vlq_bits(dist)+LB(l)
     w=BW(); cache=Caches(delta_initial&MASK,prefill,MASK); lit=[]; i=0
     def flush():
         nonlocal lit
@@ -117,7 +140,11 @@ def encode(data,window=1024,minm=3,maxraw=256,maxlen=1024,chain=32,delta_initial
         lit=[]
     while i<n:
         cands=[]
-        if best[i]: cands.append(best[i])
+        if best[i]:
+            b=best[i]
+            if b[0] in ('lz_abs','lz_del'): b=(b[0],b[1],lz_bits(b[0][3:],b[3],b[1]),b[3])
+            cands.append(b)
+        if rep: cands+=rep_cands(i)
         for delta in ((False,True) if use_delta else (False,)):
             idx=lru_run(cache,i,delta)
             if not idx: continue
@@ -134,7 +161,17 @@ def encode(data,window=1024,minm=3,maxraw=256,maxlen=1024,chain=32,delta_initial
             if kind=='rle_abs': w.put(0b110,3); put_count(w,cov); w.put(arg,SB)
             elif kind=='rle_del': w.put(0b111,3); put_count(w,cov); w.put(arg,SB)
             elif kind in ('lz_abs','lz_del'):
-                w.put(0b110 if kind=='lz_abs' else 0b111,3); w.put(0,1); w.put(0,4); put_vlq(w,arg); put_vlq(w,cov)
+                w.put(0b110 if kind=='lz_abs' else 0b111,3); w.put(0,1); w.put(0,4)
+                tag=kind[3:]
+                if rep:
+                    L=reps[tag]
+                    if arg in L:
+                        w.put(1,1); w.put(L.index(arg),RB); L.remove(arg); bump('rep_hit',1,0)
+                    else:
+                        w.put(0,1); put_vlq(w,arg); bump('rep_new',1,0)
+                    L.insert(0,arg); del L[rep:]
+                else: put_vlq(w,arg)
+                (put_count if short_len else put_vlq)(w,cov)
             elif kind.startswith('lru1_'):
                 w.put(0b0001 if kind.endswith('del') else 0b0000,4); w.put(arg[0],4)
             elif kind.startswith('lrufix_'):

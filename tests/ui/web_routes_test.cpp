@@ -20,7 +20,7 @@ static int req(const char* url, uint16_t method, std::string* body = nullptr, bo
 int main() {
   setDefaultConfig();
   initWifiAndWebSocket();
-  CHECK(msc_routes.n == 14);                              // "/", "/bench", 3 admin, 9 files (V63bm: op, opstatus, upload, logflush)
+  CHECK(msc_routes.n == 15);                              // "/", "/bench", 3 admin, 10 files (V63bm: op, opstatus, upload, logflush; V63bo: bundle)
   CHECK(http_server.handlers.size() == 2);                // websocket + ONE router, not one handler per route
   std::string b;
   CHECK(req("/", HTTP_GET, &b) == 200 && b.find("ESP8266 REMOTE") != std::string::npos);

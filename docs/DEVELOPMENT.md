@@ -1,7 +1,7 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-09 10:45 WITA (UTC+08:00)
-- **Baseline:** V63n tree with V63o–V63bn merged in the owner's working copy; this archive is `Minespclone-V63bn-full.zip`. The owner last flashed **V63bd** (ESP8266, SSD1306 OLED-only build). V63be–V63bn are host-validated only (V63bi, V63bl and V63bn changed only tools or docs).
+- **Last updated:** 2026-12-09 18:15 WITA (UTC+08:00)
+- **Baseline:** V63n tree with V63o–V63bo merged in the owner's working copy; this archive is `Minespclone-V63bo-full.zip`. The owner last flashed **V63bd** (ESP8266, SSD1306 OLED-only build). V63be–V63bo are host-validated only (V63bi, V63bl and V63bn changed only tools or docs).
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -22,6 +22,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63bo: /files bundles — small files of a folder in one PX1 request for ZIP and map-JSON exports (`/files/api/bundle`) | firmware + page | host tests pass; transfer speed on the ESP not measured |
 | 🟡 V63bm: /files Stage 2 — rename/copy/move/delete/new folder queued to the main loop and refused while a world runs; PX1-compressed download and upload; View + Follow (live) of the session log | firmware + page | host tests pass (handlers ESP8266/ESP32 + ASan, page JS, routes); page checked in Chrome with mocked replies; compile and hardware pending |
 | 🟡 V63bl: `tools/px1_bench.sh` — PX1 cost in engine frames (host: 0.006 frames per 256 B block, 0.023 per KB) | tools | host run; real cost on the ESP comes from `[LOG-TIME]` |
 | 🟡 V63bk: PX1-compressed session logs (`session_NNNNNN.px1`, 19.9% of the text on 19 captures), on-the-fly decode in the OLED/TFT log viewers, `tools/px1log.py` | firmware | host tests pass (codec fuzz + ASan, Python cross-check); compile and hardware pending; ~2.6 KB heap while recording |
@@ -94,6 +95,7 @@ Logs and PX1
 - ⬜ Not run on the real ESPAsyncWebServer: chunked responses (PX1 downloads), request bodies (uploads), `handleBody` routing.
 - ⬜ ESP8266 LittleFS: directory rename and `rmdir` after deleting the contents (the code tolerates the core removing empty folders itself).
 - ⬜ Uploads write from the web callback (one at a time, ~1.8 KB heap); a stale upload is dropped after 15 s of silence. Behaviour with two browser tabs uploading is untested.
+- ⬜ Single downloads felt slow (owner, 2026-12-09, version not stated). Suspects: chunked PX1 response vs the old streamed file, `.r55` files that PX1 cannot shrink, 256 B reads. Check with `&px1=0`; possible fix: raw for incompressible types.
 - ⬜ The hex view still reads up to 1 KB uncompressed; everything else that moves file contents is PX1.
 - ⬜ A PX1 stream has no checksum; uploads rely on TCP plus the final size check.
 - ⬜ Memory during large downloads and exports; concurrent connections.
@@ -191,7 +193,7 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | Stage | Scope | Status |
 |---|---|---|
 | 1 | Read-only browse, properties, hex view, R55 and meta.bin inspector, download, ZIP and map-JSON export | ✅ verified on hardware (V63r) |
-| 2 | Rename, copy, move, delete, new folder (only while no world runs); PX1-compressed download and upload; text view with live follow of the session log | 🟡 host-tested (V63bm); compile and hardware pending |
+| 2 | Rename, copy, move, delete, new folder (only while no world runs); PX1-compressed download and upload; text view with live follow of the session log; small files bundled into one request for exports (V63bo) | 🟡 host-tested (V63bm, V63bo); compile and hardware pending |
 | 3 | Format with typed confirmation, ZIP/JSON import with validation, backup and restore | 📝 planned |
 | 4 | Scene import into map.js, integrity scan, folder diff, slot clone, "damage test" action | 📝 ideas |
 
@@ -203,7 +205,20 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | PX1 Python encoder | Greedy encoder with delta LZ/RLE, fixed and adaptive LRU streams, prefill option | ✅ prototype, `tools/px_lab/` |
 | PX1 on device logs | C++ encoder/decoder (`px1.h`), JS port in /files, `tools/px1log.py` | 🟡 V63bk/V63bm host-validated |
 | PX2 | Same bitstream with 16-bit symbols; RGB565 frames 12–26% (PX1 15–33%, gzip 7–14%) | 🟡 Python prototype, `tools/px_lab/px_codec_*.py` |
-| Next ideas | Repeat-distance cache and shorter LZ lengths (LZ is ~76% of PX2's bits on RGB565); `delta_ref = row width` (vertical deltas) as a stream option | 📝 ideas, not started |
+| Repeat-distance cache (`rep=N`, 2026-12-09) | MTF list of recent LZ distances, flag bit + index per LZ token | ✅ measured, not adopted: PX2 RGB565 −0% to +2.2% (only 2–13% of tokens repeat a recent distance; 444 distinct distances in 1240 tokens); PX1 logs −1.7% |
+| Short LZ lengths (`short_len`, 2026-12-09) | LZ length coded like a stream count (5 bits up to 16) instead of 8-bit VLQ | ✅ measured: PX2 RGB565 −8.7% (20.5% → 18.7% of raw); PX1 logs −1.4%; with rep=4 on logs −3.1% |
+| Next ideas | Cheaper LZ distances (distance averages 12.3 bits; 47% are ≤ 128); `delta_ref = row width` (vertical deltas) | 📝 not started |
+
+### Rendering ideas (parked 2026-12-09)
+
+Credit: these ideas come from the README of **LEST** by Jonathan Field, a first-person 3D game for the unmodified Commodore 64 (MIT licence): <https://github.com/needlestack/lest-c64>. Only its README was read; no code was copied. If any of this is implemented, credit LEST in the code comment and the changelog entry too.
+
+| Idea | What | Status |
+|---|---|---|
+| Ray hit hints | Start each column's ray walk from last frame's hit (block + distance), fall back to a full walk when the hint misses (block edit, big turn); measure saved steps with `oled_gameplay_check` | 📝 later |
+| Partial OLED flush | Send only the SSD1306 pages/columns that changed since the last frame (part of the ~22 ms I2C flush when the view is still) | 📝 later |
+| Tile charset for 1-bit output | Pick 8×8 cells from a learned set of edge shapes instead of writing pixels; only fits flat-shaded faces | 📝 later, low priority |
+| Corner casting + interpolation, vertical mirroring | Works for flat 2D mazes; voxel steps, overhangs and top faces break it | ❌ not applicable as is |
 
 ### Desktop (D series)
 
