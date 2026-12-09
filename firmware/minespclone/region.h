@@ -1,6 +1,7 @@
 #pragma once
 #include "platform_flash.h"
 #include "codec.h"
+#include "flash_guard.h"
 // Indexed immutable snapshots and append-only gameplay overlays.
 namespace regionstore {
 static unsigned key(int32_t x,int y,int32_t z){return ((uint32_t(z)&3)*4+(uint32_t(x)&3))*4+y;}
@@ -205,35 +206,48 @@ static int mapRecordStatus(const char* p,unsigned k,bool dirtyFile){
  if(k>=64)return -1;int8_t states[64];mapFileStatuses(p,dirtyFile,states);return states[k];
 }
 using CompactProgressCallback = void (*)(unsigned,unsigned,unsigned,unsigned,int32_t,int32_t,uint16_t);
+// V63be: set by compact() when it skipped a region because flash has no room for the new snapshot. Nothing was
+// written and the region still reads correctly from its snapshot + overlay; compactWorld() retries it later.
+static bool lastCompactDeferred=false;
+static uint32_t lastCompactNeedBytes=0;
 static bool compact(const char* p,unsigned completed=0,unsigned total=0,
                     CompactProgressCallback progress=nullptr,uint16_t* completedColumnMask=nullptr);
+// V63bc+1: why the last append failed (logged by storage.h): 0 ok, 1 key, 2 index, 3 corrupt (not clean, not torn),
+// 4 repair open, 5 repair truncate, 6 size limit, 7 open, 8 size mismatch, 9 write/finish.
+static uint8_t lastAppendFail=0;
+static const char* appendFailName(uint8_t s){
+ switch(s){case 1:return "key";case 2:return "index";case 3:return "corrupt-log";case 4:return "repair-open";
+  case 5:return "repair-trim";case 6:return "size-limit";case 7:return "open";case 8:return "size-mismatch";
+  case 9:return "write";default:return "none";}
+}
 static bool append(const char* p,unsigned k,const uint8_t* raw,uint16_t* storedBytes=nullptr){
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
- char d[64];variant(d,p,"_dirty.r55");if(k>=64)return false;Record r;
- CacheEntry* e=indexDirty(d);if(!e||!e->valid)return false;
+ lastAppendFail=0;
+ char d[64];variant(d,p,"_dirty.r55");if(k>=64){lastAppendFail=1;return false;}Record r;
+ CacheEntry* e=indexDirty(d);if(!e||!e->valid){lastAppendFail=2;return false;}
  // A torn tail is repaired in place by trimming only the incomplete suffix.
  // Appending a record must never trigger a full snapshot compaction.
  if(!e->clean){
-  if(!e->torn)return false;
+  if(!e->torn){lastAppendFail=3;return false;}
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_REPAIR);
-  PlatformFile repair=platformOpen(d,"r+");if(!repair){e->valid=false;return false;}
+  PlatformFile repair=platformOpen(d,"r+");if(!repair){e->valid=false;lastAppendFail=4;return false;}
   const uint32_t validEnd=e->end;
   bool repaired=platformFileSize(repair,d)>=validEnd&&platformFileTruncate(repair,validEnd,d);
   if(repaired)repaired=platformFileSize(repair,d)==validEnd;
   platformFinishWrite(repair,d);
-  if(!repaired){e->valid=false;e->clean=false;return false;}
+  if(!repaired){e->valid=false;e->clean=false;lastAppendFail=5;return false;}
   e->clean=true;e->torn=false;
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_SCAN);
  }
  uint32_t pos=e->end;
  encodeRecord(r,k,raw,platformYield);
- if(pos>0xfffffffeU-10-r.n)return false;
+ if(pos>0xfffffffeU-10-r.n){lastAppendFail=6;return false;}
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_WRITE);
- PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;return false;}if(platformFileSize(f,d)!=pos){platformFileClose(f,d);e->valid=false;return false;}
+ PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;lastAppendFail=7;return false;}if(platformFileSize(f,d)!=pos){platformFileClose(f,d);e->valid=false;lastAppendFail=8;return false;}
  bool ok=platformFileWrite(f,r.h,10,d)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,d)==r.n);
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_FINISH);
  ok=platformFinishWrite(f,d)&&ok;
- if(ok){e->offsets[k]=pos+1;e->end=pos+10+r.n;if(storedBytes)*storedBytes=(uint16_t)(10U+r.n);}else {e->valid=false;if(storedBytes)*storedBytes=0;}platformYield();return ok;}
+ if(ok){e->offsets[k]=pos+1;e->end=pos+10+r.n;if(storedBytes)*storedBytes=(uint16_t)(10U+r.n);}else {e->valid=false;lastAppendFail=9;if(storedBytes)*storedBytes=0;}platformYield();return ok;}
 static int latest(const char* p,const char* d,unsigned k,Record& r){bool clean,torn;int s=dirtyLookup(d,k,r,&clean,&torn);if(!clean&&!torn)return -1;return s==1?s:baseLookup(p,k,r);}
 static uint16_t compactColumnMaskFromTable(const uint8_t* table){
  uint16_t mask=0;
@@ -249,6 +263,7 @@ static uint16_t compactColumnMaskFromTable(const uint8_t* table){
 static bool compact(const char* p,unsigned completed,unsigned total,CompactProgressCallback progress,
                     uint16_t* completedColumnMask){
  if(completedColumnMask)*completedColumnMask=0;
+ lastCompactDeferred=false;lastCompactNeedBytes=0;
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_SCAN);
  CompactWorkspaceLease workspaceLease;
  if(!workspaceLease.acquired())return false;
@@ -272,6 +287,10 @@ static bool compact(const char* p,unsigned completed,unsigned total,CompactProgr
                             progress(completed,total,k+1,workTotal,regionX,regionZ,0));
   }
  );
+ // V63be preflight: the temp snapshot (pos bytes) must fit next to the old snapshot and the overlay, which are
+ // only removed after it is verified. Without room, skip this region untouched instead of failing half-way.
+ lastCompactNeedBytes=pos+MINESPCLONE_COMPACT_MARGIN;
+ if(flashguard::probe()&&flashguard::freeBytes()<lastCompactNeedBytes){lastCompactDeferred=true;return false;}
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_COMPACT_WRITE);
  PlatformFile f=platformOpen(w.temp,"w");if(!f)return false;bool ok=platformFileWrite(f,w.table,HEAD,w.temp)==HEAD;
  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_REGION_COMPACT_WRITE,
@@ -389,50 +408,70 @@ static bool compactOneRegion(const char* dir,int32_t x,int32_t z,uint32_t done,u
 }
 static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
                          CompactProgressCallback progress,
-                         bool (*shouldStop)()=nullptr,bool* cancelled=nullptr){
+                         bool (*shouldStop)()=nullptr,bool* cancelled=nullptr,uint32_t* deferredOut=nullptr){
  if(cancelled)*cancelled=false;
+ if(deferredOut)*deferredOut=0;
  uint32_t total=0;
  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_COUNT,
                          total = dirtyRegionCount(dir));
  if(!total)return true;
  uint32_t done=0;
- // Sorting a bounded list avoids rescanning the entire LittleFS directory once
- // per compacted region. On low-heap devices, fall back to the constant-memory
- // nearest-selection path rather than risking allocation failure or a reset.
- const size_t bytes=size_t(total)*sizeof(DirtyRegionRef);
- const size_t budget=platformFreeHeap()/4U<8192U?platformFreeHeap()/4U:8192U;
- DirtyRegionRef* items=(bytes/sizeof(DirtyRegionRef)==total&&bytes<=budget)?
-   (DirtyRegionRef*)malloc(bytes):nullptr;
- if(items){
-  DirtyRegionCollectContext c={items,total,0,centerX,centerZ,false};
-  MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT,
-                          platformVisitRegionFiles(dir,collectDirtyRegionVisitor,&c));
-  if(!c.overflow&&c.count==total){
-   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_SORT,
-                           sortDirtyRegionRefs(items,total));
-   for(;done<total;++done){
-    if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);return true;}
-    if(!compactOneRegion(dir,items[done].x,items[done].z,done,total,progress)){
-     free(items);return false;
+ // V63be: a region without room for its new snapshot is deferred, not failed. Each compacted region frees its
+ // overlay (and old snapshot), so deferred regions are retried in another pass while the previous pass freed
+ // space. Whatever is still deferred stays as snapshot + overlay, which loads exactly the same.
+ for(unsigned pass=0;;++pass){
+  uint32_t remaining=dirtyRegionCount(dir),deferred=0,compactedThisPass=0;
+  if(!remaining)return true;
+  // Sorting a bounded list avoids rescanning the entire LittleFS directory once
+  // per compacted region. On low-heap devices, fall back to the constant-memory
+  // nearest-selection path rather than risking allocation failure or a reset.
+  const size_t bytes=size_t(remaining)*sizeof(DirtyRegionRef);
+  const size_t budget=platformFreeHeap()/4U<8192U?platformFreeHeap()/4U:8192U;
+  DirtyRegionRef* items=(bytes/sizeof(DirtyRegionRef)==remaining&&bytes<=budget)?
+    (DirtyRegionRef*)malloc(bytes):nullptr;
+  bool listed=false;
+  if(items){
+   DirtyRegionCollectContext c={items,remaining,0,centerX,centerZ,false};
+   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_COLLECT,
+                           platformVisitRegionFiles(dir,collectDirtyRegionVisitor,&c));
+   if(!c.overflow&&c.count==remaining){
+    listed=true;
+    MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_COMPACT_WORLD_SORT,
+                            sortDirtyRegionRefs(items,remaining));
+    for(uint32_t i=0;i<remaining;++i){
+     if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);if(deferredOut)*deferredOut=deferred;return true;}
+     if(!compactOneRegion(dir,items[i].x,items[i].z,done,total,progress)){
+      if(!lastCompactDeferred){free(items);return false;}
+      ++deferred;continue;
+     }
+     ++done;++compactedThisPass;
+     // Cancellation is observed only between regions. The current region's
+     // temp/base/overlay transaction is therefore always left consistent.
+     if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);if(deferredOut)*deferredOut=remaining-i-1+deferred;return true;}
     }
-    // Cancellation is observed only between regions. The current region's
-    // temp/base/overlay transaction is therefore always left consistent.
-    if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);return true;}
    }
-   free(items);return true;
+   free(items);
   }
-  free(items);
+  if(!listed){
+   // Low-memory or changing-directory fallback: preserve nearest-first behavior. It cannot skip a region, so the
+   // first deferral ends compaction (everything left stays readable as snapshot + overlay).
+   char p[64];
+   while(nextDirtyNearest(dir,centerX,centerZ,p,sizeof(p))){
+    if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;return true;}
+    int32_t x=0,z=0;bool dirty=false;
+    if(!parseRegionPath(p,x,z,dirty))return false;
+    if(!compactOneRegion(dir,x,z,done,total,progress)){
+     if(!lastCompactDeferred)return false;
+     if(deferredOut)*deferredOut=dirtyRegionCount(dir);
+     return true;
+    }
+    ++done;
+    if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;return true;}
+   }
+   return true;
+  }
+  if(!deferred)return true;
+  if(!compactedThisPass||pass>=7){if(deferredOut)*deferredOut=deferred;return true;}
  }
- // Low-memory or changing-directory fallback: preserve nearest-first behavior.
- char p[64];
- while(nextDirtyNearest(dir,centerX,centerZ,p,sizeof(p))){
-  if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;return true;}
-  int32_t x=0,z=0;bool dirty=false;
-  if(!parseRegionPath(p,x,z,dirty))return false;
-  if(!compactOneRegion(dir,x,z,done,total,progress))return false;
-  ++done;
-  if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;return true;}
- }
- return done==total;
 }
 }

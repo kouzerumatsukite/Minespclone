@@ -58,6 +58,7 @@ int main(int argc, char** argv) {
   }
   // Real engine frame.
   setDefaultConfig(); initTexturesAndPalette(); fs_ready = true;
+  cfg.interlaced_lcd = false;   // V63bi: one interlaced frame leaves every second column/row black in a still preview
   if (!initNewWorld()) { fprintf(stderr, "initNewWorld failed\n"); return 1; }
   player.yaw = 0.6f; player.pitch = -0.18f;
   memset(native_framebuffer, 0, sizeof(native_framebuffer));
@@ -66,6 +67,8 @@ int main(int argc, char** argv) {
   HudView hv{12, "STA 192.168.1.23", 18, 40, 3, "Stone", 9, false};
   renderGameplay(c, native_framebuffer, 128, VIEW_H, hv); save(c, "11_gameplay");
   hv.net = "AP 192.168.4.1"; hv.slotsUsed = 39; hv.lowHeap = true; hv.fps = 7; hv.heapKb = 8; renderGameplay(c, native_framebuffer, 128, VIEW_H, hv); save(c, "12_gameplay_low_heap");
+  hv.lowHeap = false; hv.fps = 15; hv.heapKb = 14; hv.slotsUsed = 30; hv.alert = "FLASH FULL";
+  renderGameplay(c, native_framebuffer, 128, VIEW_H, hv); save(c, "13_gameplay_flash_full");
   // TFT output modes: the real renderer with each style, colour PPM per mode.
   cfg.interlaced_lcd = false;
   for (int m = 0; m < OUTPUT_MODE_COUNT; ++m) {
@@ -78,6 +81,6 @@ int main(int argc, char** argv) {
     fclose(f);
   }
   output_mode = 0; applyOutputMode();
-  fprintf(stderr, "[OLED-SCREENS] wrote 12 frames to %s/\n", gDir.c_str());
+  fprintf(stderr, "[OLED-SCREENS] wrote 13 frames to %s/\n", gDir.c_str());
   return 0;
 }

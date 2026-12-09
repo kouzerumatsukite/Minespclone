@@ -30,7 +30,9 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_LOG_SETTINGS,
   MENU_PAGE_LOG_FILES,
   MENU_PAGE_LOG_WIPE_CONFIRM,
-  MENU_PAGE_LOG_CATEGORIES
+  MENU_PAGE_LOG_CATEGORIES,
+  MENU_PAGE_LOG_STORAGE,        // V63be
+  MENU_PAGE_LOG_TRIM_CONFIRM    // V63be
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -107,7 +109,16 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOGCAT_OTHER,
   MENU_ITEM_LOGCAT_BACK,
 
-  MENU_ITEM_ENGINE_STREAM_BUDGET   // V63bc
+  MENU_ITEM_ENGINE_STREAM_BUDGET,  // V63bc
+
+  // V63be: Log Storage page (limit, usage, flash free, wipe) and the trim confirmation
+  MENU_ITEM_LOG_STORAGE,
+  MENU_ITEM_LOG_LIMIT,
+  MENU_ITEM_LOG_USAGE,
+  MENU_ITEM_FLASH_FREE,
+  MENU_ITEM_LOG_STORAGE_BACK,
+  MENU_ITEM_LOG_TRIM_CANCEL,
+  MENU_ITEM_LOG_TRIM_CONFIRM
 };
 
 enum MenuAction : uint8_t {
@@ -184,5 +195,5 @@ static inline uint16_t menuDatabaseReadU16(const void* source) {
 static inline MenuPageId menuParamPage(const MenuActionParam& p) { return (MenuPageId)p.value.number; }
 
 static inline bool menuDatabaseIdValid(MenuItemId id) {
-  return id > MENU_ITEM_NONE && id <= MENU_ITEM_ENGINE_STREAM_BUDGET;
+  return id > MENU_ITEM_NONE && id <= MENU_ITEM_LOG_TRIM_CONFIRM;
 }

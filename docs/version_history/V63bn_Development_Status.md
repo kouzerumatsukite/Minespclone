@@ -1,0 +1,6 @@
+# V63bn — DEVELOPMENT.md brought up to date; PX lab prototypes in the repo
+**Timestamp:** 2026-12-09 10:45 WITA (UTC+08:00)
+`docs/DEVELOPMENT.md` rewritten from the current state: a "where things stand" summary (OLED ~2 -> ~15 fps median from the V63ax-V63bc captures, the full-flash cause of the 1 fps lock, the V63be-V63bm safeguards), stale rows fixed (V63ba and V63bd marked as hardware runs, OLED-only gameplay and V63at-V63aw as running on hardware, V63aq confirmed by later boots, "OLED never interlaced" reversed by V63az, V63p/q no longer blocked on a compile), validation rows for V63be-V63bm, open issues for flash/logs/PX1/files Stage 2, a hardware checklist for the next flash, new decisions, and a Codec lab table (PX1, PX2, next ideas). The Python PX prototypes (`px1_decoder.py`, `px1_encoder.py`, `px_codec_enc.py`, `px_codec_dec.py`) move from the scratch area into `tools/px_lab/` with a README. No firmware change apart from the version string. Version V63bn. Includes V63bm.
+Validation: docs; the lab scripts round-trip 8- and 16-bit symbols from their new folder and `px_codec_enc` with 8-bit symbols still matches `px1_encoder` byte for byte.
+
+Files: docs/DEVELOPMENT.md, tools/px_lab/ (new), firmware_version.h.

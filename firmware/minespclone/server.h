@@ -617,6 +617,10 @@ public:
     if (fn) fn(r); else r->send(404);
   }
   bool isRequestHandlerTrivial() const override { return false; }   // like AsyncCallbackWebHandler with an onRequest
+  // V63bm: /files/api/upload streams its PX1 body through here, chunk by chunk, before handleRequest replies.
+  void handleBody(AsyncWebServerRequest* r, uint8_t* data, size_t len, size_t index, size_t total) override {
+    if (strcmp(r->url().c_str(), "/files/api/upload") == 0) filesUploadBody(r, data, len, index, total);
+  }
 };
 static MscRouter msc_router;
 

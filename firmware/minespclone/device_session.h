@@ -14,7 +14,9 @@ enum AppState : uint8_t {
   STATE_MENU_LOG_FILES,
   STATE_MENU_LOG_WIPE_CONFIRM,
   STATE_MENU_DISPLAY,         // appended: earlier values are asserted/used elsewhere
-  STATE_MENU_LOG_CATEGORIES   // V63ba
+  STATE_MENU_LOG_CATEGORIES,  // V63ba
+  STATE_MENU_LOG_STORAGE,     // V63be
+  STATE_MENU_LOG_TRIM_CONFIRM // V63be
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&
@@ -137,6 +139,13 @@ static bool startWorldFromMenu(){
   generatorVersion=CURRENT_GENERATOR;if(!initNewWorld())return false;
  }
  if(!subchunk_pool || active_pool_slots<16)return false;
+ // V63be: fresh flash reading for the save floor / FLASH FULL warning.
+ save_flash_full=false;
+ if(flashguard::probe()){
+  platformLog("[FLASH] world start: free %lu of %lu B (save floor %lu B)\n",(unsigned long)flashguard::freeBytes(),
+              (unsigned long)flashguard::state.total,(unsigned long)MINESPCLONE_FLASH_SAVE_FLOOR);
+  if(!flashguard::savesAllowed())saveEnterFlashFull("free space under floor at world start");
+ }
  ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
  lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;
 }

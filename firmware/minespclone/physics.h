@@ -96,15 +96,22 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
     }
   }
 
+  // V63be: a shift is refused when the outgoing edge holds unsaved edits that cannot be written (flash full,
+  // save back-off). The player then stays inside the loaded window instead of walking off its edge.
+  static const float EDGE_MIN = 2.0f;
   if (player.x < 8.0f) {
     if(shiftWorldRing(-1, 0)) player.x += CHUNK_W;
+    else if (player.x < EDGE_MIN) { player.x = EDGE_MIN; player.vx = 0.0f; }
   } else if (player.x >= active_world_w - 8.0f) {
     if(shiftWorldRing(+1, 0)) player.x -= CHUNK_W;
+    else if (player.x > active_world_w - EDGE_MIN) { player.x = active_world_w - EDGE_MIN; player.vx = 0.0f; }
   }
   if (player.z < 8.0f) {
     if(shiftWorldRing(0, -1)) player.z += CHUNK_W;
+    else if (player.z < EDGE_MIN) { player.z = EDGE_MIN; player.vz = 0.0f; }
   } else if (player.z >= active_world_d - 8.0f) {
     if(shiftWorldRing(0, +1)) player.z -= CHUNK_W;
+    else if (player.z > active_world_d - EDGE_MIN) { player.z = active_world_d - EDGE_MIN; player.vz = 0.0f; }
   }
 
   // Incrementally load all sub-chunks within full render distance (distSq <= 49), closest first

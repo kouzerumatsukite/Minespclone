@@ -13,6 +13,7 @@ enum SeekMode { SeekSet = 0, SeekCur = 1, SeekEnd = 2 };
 #define FILE_WRITE "w"
 #define FILE_APPEND "a"
 static std::string g_fs_root = "/tmp/mock_fs";
+static size_t g_mock_fs_used = 0;   // reported by LittleFS.info() (V63be flash guard tests)
 static inline std::string mockRp(const char* p) { return g_fs_root + (p[0] == '/' ? "" : "/") + p; }
 struct FSInfo { size_t totalBytes = 2072576, usedBytes = 0, blockSize = 4096, pageSize = 256; size_t maxOpenFiles = 5, maxPathLength = 32; };
 class File {
@@ -63,7 +64,7 @@ struct MockLittleFS {
   bool rmdir(const char* p) { return ::rmdir(mockRp(p).c_str()) == 0; }
   bool remove(const char* p) { return ::remove(mockRp(p).c_str()) == 0; }
   bool rename(const char* a, const char* b) { return ::rename(mockRp(a).c_str(), mockRp(b).c_str()) == 0; }
-  bool info(FSInfo& i) { i = FSInfo(); return true; }
+  bool info(FSInfo& i) { i = FSInfo(); i.usedBytes = g_mock_fs_used; return true; }
   size_t usedBytes() { return 0; }
   size_t totalBytes() { return 2072576; }
   Dir openDir(const char* p) { return Dir(mockRp(p)); }

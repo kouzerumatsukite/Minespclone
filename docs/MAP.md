@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-08 19:34:24 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `0f79c29960bf` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-09 10:40:06 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `40c1d61a9657` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -45,28 +45,28 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/engine_config.h` | 1442 | 47 | Compile-time limits and defaults. |
 | `firmware/minespclone/engine.h` | 465 | 23 | Single-translation-unit include order for the engine core. |
 | `firmware/minespclone/generator.h` | 12065 | 233 | Procedural terrain: climate, rivers, shores, caves, trees; generateSubchunk, applyWorldPreset. |
-| `firmware/minespclone/world.h` | 68326 | 1441 | World core: ring window, subchunk pool, residency, chunk streaming, eviction, console commands, ring shift, spawn preload. |
-| `firmware/minespclone/region.h` | 24939 | 439 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
-| `firmware/minespclone/storage.h` | 30199 | 605 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
+| `firmware/minespclone/world.h` | 69368 | 1452 | World core: ring window, subchunk pool, residency, chunk streaming, eviction, console commands, ring shift, spawn preload. |
+| `firmware/minespclone/region.h` | 27574 | 478 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
+| `firmware/minespclone/storage.h` | 37169 | 718 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
-| `firmware/minespclone/physics.h` | 5936 | 138 | Player physics step (movement, collision, jump, free-fly). |
-| `firmware/minespclone/renderer.h` | 80100 | 1677 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
-| `firmware/minespclone/device_platform.h` | 19091 | 470 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
-| `firmware/minespclone/device_session.h` | 8107 | 163 | App states, config load/save, start/stop world from menu. |
-| `firmware/minespclone/device_app.h` | 20413 | 448 | appSetup / appLoop and camera command handling. |
-| `firmware/minespclone/device_ui.h` | 112001 | 2599 | TFT/OLED menu rendering, menu log recorder, Wi-Fi manager UI, splash and save-progress drawing. |
-| `firmware/minespclone/device_diagnostics.h` | 48633 | 1042 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
+| `firmware/minespclone/physics.h` | 6712 | 146 | Player physics step (movement, collision, jump, free-fly). |
+| `firmware/minespclone/renderer.h` | 81058 | 1693 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
+| `firmware/minespclone/device_platform.h` | 19709 | 488 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
+| `firmware/minespclone/device_session.h` | 8952 | 178 | App states, config load/save, start/stop world from menu. |
+| `firmware/minespclone/device_app.h` | 21095 | 460 | appSetup / appLoop and camera command handling. |
+| `firmware/minespclone/device_ui.h` | 135680 | 3050 | TFT/OLED menu rendering, menu log recorder, Wi-Fi manager UI, splash and save-progress drawing. |
+| `firmware/minespclone/device_diagnostics.h` | 48705 | 1042 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/device_font.h` | 3199 | 78 | Device font adapter. |
-| `firmware/minespclone/device_oled_menu.h` | 14242 | 357 | SSD1306 128x64 menu canvas and renderer. |
+| `firmware/minespclone/device_oled_menu.h` | 18742 | 446 | SSD1306 128x64 menu canvas and renderer. |
 | `firmware/minespclone/device_oled_transport.h` | 943 | 21 | OLED framebuffer transport. |
 | `firmware/minespclone/device_ui_keyboard_renderer.h` | 4424 | 102 | Shared on-screen keyboard renderer. |
 | `firmware/minespclone/menu_console.h` | 10456 | 268 | Rolling menu console ring buffer with ANSI colors and history. |
-| `firmware/minespclone/menu_database.h` | 5081 | 174 | Menu page/item IDs, actions, descriptors. |
-| `firmware/minespclone/menu_tft_descriptions.h` | 15961 | 173 | Flash-resident TFT menu descriptions keyed by item ID. |
+| `firmware/minespclone/menu_database.h` | 5867 | 200 | Menu page/item IDs, actions, descriptors. |
+| `firmware/minespclone/menu_tft_descriptions.h` | 21417 | 223 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/fonts.h` | 10113 | 303 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
-| `firmware/minespclone/device_files.h` | 21363 | 312 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
-| `firmware/minespclone/server.h` | 52472 | 803 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
+| `firmware/minespclone/device_files.h` | 53969 | 839 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
+| `firmware/minespclone/server.h` | 52802 | 807 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
@@ -74,23 +74,23 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
 | `web/doc.html` | 13513 | 207 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
 | `tests/cpp/streaming_failure_test.cpp` | 32074 | 590 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
-| `tests/files/handlers_test.cpp` | 4378 | 40 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
-| `tests/ui/ui_harness.cpp` | 19861 | 297 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
-| `tests/ui/run.sh` | 1320 | 22 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
-| `tests/ui/web_routes_test.cpp` | 2940 | 48 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
+| `tests/files/handlers_test.cpp` | 13945 | 121 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
+| `tests/ui/ui_harness.cpp` | 20101 | 299 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
+| `tests/ui/run.sh` | 1702 | 26 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tests/ui/web_routes_test.cpp` | 3710 | 53 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
-| `tests/ui/golden/menu_snapshot_oled.txt` | 10301 | 151 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
+| `tests/ui/golden/menu_snapshot_oled.txt` | 13014 | 167 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
 | `tests/cpp/oled_marquee_state_test.cpp` | 3334 | 62 | Native test for the OLED description split and marquee state machine (device_oled_menu.h). |
-| `tests/ui/golden/menu_snapshot.txt` | 39720 | 383 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
-| `tests/ui/mock/Arduino.h` | 6866 | 137 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
-| `tests/ui/mock/FS.h` | 4368 | 80 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
+| `tests/ui/golden/menu_snapshot.txt` | 55248 | 519 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
+| `tests/ui/mock/Arduino.h` | 6962 | 139 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
+| `tests/ui/mock/FS.h` | 4491 | 81 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
 | `tests/ui/mock/ESP8266WiFi.h` | 2254 | 44 | Mock WiFi and IPAddress. |
-| `tests/ui/mock/ESPAsyncWebServer.h` | 4704 | 75 | Mock AsyncWebServer, AsyncWebSocket and request objects. |
+| `tests/ui/mock/ESPAsyncWebServer.h` | 5332 | 82 | Mock AsyncWebServer, AsyncWebSocket and request objects. |
 | `tests/ui/mock/LovyanGFX.hpp` | 2684 | 49 | Mock LovyanGFX display with a 128x128 RGB565 framebuffer and TFT_* colours. |
-| `tests/files/page_test.js` | 6281 | 50 | Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import. |
+| `tests/files/page_test.js` | 8951 | 68 | Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import. |
 | `tests/cpp/native_test.cpp` | 25730 | 355 | Main native engine regression suite. |
 
-Other files present (not described above): `firmware/minespclone/device_oled_screens.h`, `firmware/minespclone/menu_pages.h`, `firmware/minespclone/platform_flash.h`, `firmware/minespclone/render_output.h`, `firmware/minespclone/route_table.h`, `desktop/build-sdl.sh`, `desktop/build.sh`, `tests/cpp/codec_test.cpp`, `tests/cpp/deferred_verify_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_pages_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled_async_stream_test.cpp`, `tests/cpp/oled_hexcmd_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_phase_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/files/mock.h`, `tests/ui/mock/EEPROM.h`, `tests/ui/mock/ESPAsyncTCP.h`, `tests/ui/mock/LittleFS.h`, `tests/ui/mock/Schedule.h`, `tests/ui/mock/coredecls.h`, `tests/ui/mock/pgmspace.h`, `tests/ui/mock/user_interface.h`, `tools/gen_code_map.py`, `tools/oled_gameplay_check.cpp`, `tools/oled_gameplay_check.sh`, `tools/oled_modes_sheet.py`, `tools/oled_screens_preview.cpp`, `tools/oled_screens_preview.sh`, `tools/output_modes_sheet.py`, `tools/ppm2png.py`, `tools/ui_capture.cpp`, `tools/ui_capture.sh`, `docs/CHANGELOG.md`, `docs/DEVELOPMENT.md`, `docs/MAP.md`, `docs/ROADMAP.md`.
+Other files present (not described above): `firmware/minespclone/device_oled_screens.h`, `firmware/minespclone/firmware_version.h`, `firmware/minespclone/flash_guard.h`, `firmware/minespclone/log_filter.h`, `firmware/minespclone/menu_pages.h`, `firmware/minespclone/platform_flash.h`, `firmware/minespclone/px1.h`, `firmware/minespclone/render_output.h`, `firmware/minespclone/route_table.h`, `desktop/build-sdl.sh`, `desktop/build.sh`, `tests/cpp/codec_test.cpp`, `tests/cpp/deferred_verify_test.cpp`, `tests/cpp/flash_full_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_pages_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled_async_stream_test.cpp`, `tests/cpp/oled_hexcmd_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_phase_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/px1_codec_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/files/mock.h`, `tests/ui/log_filter_test.cpp`, `tests/ui/log_limit_test.cpp`, `tests/ui/oled_direct_test.cpp`, `tests/ui/mock/EEPROM.h`, `tests/ui/mock/ESPAsyncTCP.h`, `tests/ui/mock/LittleFS.h`, `tests/ui/mock/Schedule.h`, `tests/ui/mock/coredecls.h`, `tests/ui/mock/pgmspace.h`, `tests/ui/mock/user_interface.h`, `tools/gen_code_map.py`, `tools/oled_gameplay_check.cpp`, `tools/oled_gameplay_check.sh`, `tools/oled_modes_sheet.py`, `tools/oled_screens_preview.cpp`, `tools/oled_screens_preview.sh`, `tools/output_modes_sheet.py`, `tools/ppm2png.py`, `tools/px1_bench.cpp`, `tools/px1_bench.sh`, `tools/px1_decoder.py`, `tools/px1log.py`, `tools/ui_capture.cpp`, `tools/ui_capture.sh`, `docs/CHANGELOG.md`, `docs/DEVELOPMENT.md`, `docs/MAP.md`, `docs/ROADMAP.md`.
 
 ## Symbol index (files over 6000 bytes)
 
@@ -104,45 +104,49 @@ EngineConfig:7, BenchRequest:30, SweepStats:32, BlockID:96, __attribute__:114, S
 
 fieldSeed:9, riverDistance:17, coastInfluence:27, desertSuitability:32, climateAt:40, riverAvailability:51, carveRegionalRiver:60, terrainHeight:72, shoreType:121, terrainCave:143, generateTrees:154, generateSubchunk:193, applyWorldPreset:226
 
-### `firmware/minespclone/world.h` (1441 lines)
+### `firmware/minespclone/world.h` (1452 lines)
 
-worldNowMs:31, worldFreeHeap:37, StreamStats:49, PoolRecentEviction:79, worldPoolRecordPhysicsRequest:100, worldPoolSlotRecentlyRequestedByPhysics:108, worldPlayerProtectionBounds:120, worldSubChunkProtectsPlayer:139, worldPoolDiagResetWindow:154, worldPoolDiagReset:158, worldPoolDiagRecordLoad:165, worldPoolDiagRecordEviction:182, WorldStallKind:192, worldStallNote:197, worldStallReport:205, worldPoolDiagReport:214, poolTake:227, poolRelease:234, poolResetFree:240, subchunkGetVoxel:260, subchunkRebuildPyramid:266, subchunkSetVoxelRaw:288, getRingColumn:299, chunkFailByte:323, chunkFailSet:331, chunkFailClear:340, chunkFailDropColumn:346, chunkVictimBlock:352, chunkVictimExpire:357, chunkFailResetAll:362, worldLoadProbe:369, worldStreamStatsReport:379, worldPrintChunksStatus:404, worldCommandTokenEq:433, worldPrintCommandHelp:448, worldHandleConsoleCommand:471, rebuildRenderYBounds:550, worldGetVoxel:563, worldSubChunkResidency:584, worldSubChunkIsKnown:591, worldSetVoxel:598, WorldRegionLogEntry:651, worldRegionFileBytes:654, worldLogRegionAccess:659, worldLogSlotEvent:679, releaseWorldMemoryAfterSave:688, subchunkDistSq3D:707, unloadSubChunk:715, LoadResult:735, loadSubChunkResult:748, loadSubChunkResultImpl:758, loadSingleSubChunk:869, worldPreloadSpawnArea:878, evictFarthestSubChunk:988, worldHeapLowWarn:1047, streamRetryOneFailed:1063, update3DChunkStreamingImpl:1096, update3DChunkStreaming:1184, tryAllocatePoolBuffer:1192, resetPoolAndGrid:1209, initNewWorld:1308, continueSavedWorld:1355, shiftWorldRingImpl:1403, shiftWorldRing:1434
+worldNowMs:39, worldFreeHeap:45, StreamStats:57, PoolRecentEviction:87, worldPoolRecordPhysicsRequest:108, worldPoolSlotRecentlyRequestedByPhysics:116, worldPlayerProtectionBounds:128, worldSubChunkProtectsPlayer:147, worldPoolDiagResetWindow:162, worldPoolDiagReset:166, worldPoolDiagRecordLoad:173, worldPoolDiagRecordEviction:190, WorldStallKind:200, worldStallNote:205, worldStallReport:213, worldPoolDiagReport:223, poolTake:236, poolRelease:243, poolResetFree:249, subchunkGetVoxel:269, subchunkRebuildPyramid:275, subchunkSetVoxelRaw:297, getRingColumn:308, chunkFailByte:332, chunkFailSet:340, chunkFailClear:349, chunkFailDropColumn:355, chunkVictimBlock:361, chunkVictimExpire:366, chunkFailResetAll:371, worldLoadProbe:378, worldStreamStatsReport:388, worldPrintChunksStatus:413, worldCommandTokenEq:442, worldPrintCommandHelp:457, worldHandleConsoleCommand:480, rebuildRenderYBounds:559, worldGetVoxel:572, worldSubChunkResidency:593, worldSubChunkIsKnown:600, worldSetVoxel:607, WorldRegionLogEntry:660, worldRegionFileBytes:663, worldLogRegionAccess:668, worldLogSlotEvent:688, releaseWorldMemoryAfterSave:697, subchunkDistSq3D:716, unloadSubChunk:724, LoadResult:744, loadSubChunkResult:757, loadSubChunkResultImpl:767, loadSingleSubChunk:878, worldPreloadSpawnArea:887, evictFarthestSubChunk:997, worldHeapLowWarn:1056, streamRetryOneFailed:1072, update3DChunkStreamingImpl:1105, update3DChunkStreaming:1195, tryAllocatePoolBuffer:1203, resetPoolAndGrid:1220, initNewWorld:1319, continueSavedWorld:1366, shiftWorldRingImpl:1414, shiftWorldRing:1445
 
-### `firmware/minespclone/region.h` (439 lines)
+### `firmware/minespclone/region.h` (478 lines)
 
-regionstore:5, parseRegionPath:10, CacheEntry:30, CacheStats:31, resizeCache:43, RegionReadScratch:67, RegionScratchLock:71, CompactWorkspace:82, CompactWorkspaceLease:93, indexDirty:108, dirtyLookup:133, ScanSource:142, ScanStatus:145, ScanInfo:146, scanDetailedImpl:147, scanDetailed:168, snapshotMapStatuses:175, mapFileStatuses:191, mapRecordStatus:204, compact:208, append:210, compactColumnMaskFromTable:238, DirtyCountContext:321, countDirtyVisitor:322, NearestDirtyContext:326, nearestDirtyVisitor:327, nextDirtyNearest:335, DirtyRegionRef:342, regionDistanceSquared:343, dirtyRegionLess:349, dirtyRegionSiftDown:354, sortDirtyRegionRefs:362, DirtyRegionCollectContext:369, collectDirtyRegionVisitor:370, compactOneRegion:376, compactWorld:390
+regionstore:6, parseRegionPath:11, CacheEntry:31, CacheStats:32, resizeCache:44, RegionReadScratch:68, RegionScratchLock:72, CompactWorkspace:83, CompactWorkspaceLease:94, indexDirty:109, dirtyLookup:134, ScanSource:143, ScanStatus:146, ScanInfo:147, scanDetailedImpl:148, scanDetailed:169, snapshotMapStatuses:176, mapFileStatuses:192, mapRecordStatus:205, compact:213, appendFailName:218, append:223, compactColumnMaskFromTable:252, DirtyCountContext:340, countDirtyVisitor:341, NearestDirtyContext:345, nearestDirtyVisitor:346, nextDirtyNearest:354, DirtyRegionRef:361, regionDistanceSquared:362, dirtyRegionLess:368, dirtyRegionSiftDown:373, sortDirtyRegionRefs:381, DirtyRegionCollectContext:388, collectDirtyRegionVisitor:389, compactOneRegion:395, compactWorld:409
 
-### `firmware/minespclone/storage.h` (605 lines)
+### `firmware/minespclone/storage.h` (718 lines)
 
-getMetaFilePath:17, refreshSavedWorldFlag:21, PendingVerify:35, saveBytesChecksum:40, saveOneDirtySubChunk:45, saveColumnIfDirty:129, verifyPendingSave:149, serviceDirtySaveQueue:179, SaveDiscoveryContext:209, saveDiscoveryVisitor:214, saveProgressDraw:224, saveProgressPaintChunkColumn:232, SaveMapBuildContext:237, saveMapBuildVisitor:238, saveProgressRefresh:269, saveMapPaintRegionRecords:289, saveCompactionProgress:299, saveShouldStopCompaction:340, writeSavedWorldMetaAtomic:345, saveFullWorldStateToFlash:380, deleteSavedWorldSlot:541, readSavedWorldMetaCandidate:552, readSavedWorldMeta:566, readStoredSubchunk:597
+getMetaFilePath:17, refreshSavedWorldFlag:21, PendingVerify:35, saveBytesChecksum:40, saveEnterFlashFull:61, saveFlashGate:71, saveLogFsUsage:88, saveOneDirtySubChunk:97, saveColumnIfDirty:200, verifyPendingSave:220, serviceDirtySaveQueue:256, SaveDiscoveryContext:286, saveDiscoveryVisitor:291, saveProgressDraw:301, saveProgressPaintChunkColumn:309, SaveMapBuildContext:314, saveMapBuildVisitor:315, saveProgressRefresh:346, saveMapPaintRegionRecords:366, saveCompactionProgress:376, saveShouldStopCompaction:417, writeSavedWorldMetaAtomic:422, saveFullWorldStateToFlash:459, saveFullWorldStateToFlashImpl:467, deleteSavedWorldSlot:654, readSavedWorldMetaCandidate:665, readSavedWorldMeta:679, readStoredSubchunk:710
 
-### `firmware/minespclone/renderer.h` (1677 lines)
+### `firmware/minespclone/physics.h` (146 lines)
 
-AtlasByteRow:6, AtlasTable:12, AtlasIndexSequence:18, AtlasMakeIndexSequence:20, atlasGrassGreen:24, atlasDirtBase:27, atlasIntegerSqrt:30, atlasWoodRing:34, atlasWoodTopPixel:38, atlasSidePixel:41, atlasTopPixel:57, renderSky:91, rgb565:99, initTexturesAndPalette:114, hddaEmptySize:153, CubeExit:165, cubeCount8:166, cubeExit8:174, cubeAdvance:192, hddaSkipCube:199, blendSkyFog:237, traceRaySpecialized:260, traceCrosshairRay:441, renderRowStart:473, renderStripsSpecialized:480, sweepOccupancy:565, sweepRange:578, reciprocalRefine:607, reciprocalNoDiv:614, sweepDelta:631, sweepShade:650, sweepAdvance:664, sweepChunkY:669, sweepColumn:690, renderVerticalSweep:893, PlaneLaneStorage:932, PlaneLaneView:942, planeLaneView:950, releasePlaneLanesSoA:965, preparePlaneLanesSoA:978, PlaneLane:994, releasePlaneLanesAoS:1005, preparePlaneLanesAoS:1012, PlaneMask:1026, planeSelectAxis:1039, renderPlaneSweepSoA:1054, renderPlaneSweepAoS:1320, engineRenderViewport:1588
+engineStepPhysics:3
 
-### `firmware/minespclone/device_platform.h` (470 lines)
+### `firmware/minespclone/renderer.h` (1693 lines)
 
-platformHeapTraceP:32, MinespcloneSSD1306Panel:98, LGFX_SSD1306:103, platformOledMenuDrawPixel:144, platformOledMenuClear:153, platformBeginSsd1306Menu:157, platformPresentOledMenu:171, LGFX_ESP8266_ST7735:179, platformSaveUiBegin:227, platformSaveUiProgress:229, platformIoProbe:247, platformOpen:255, platformFileWrite:267, platformFileRead:273, platformFileSize:285, platformFileTruncate:291, platformFileSeek:304, platformFileFlush:310, platformFileClose:315, platformFinishWrite:320, platformExists:325, platformMkdir:331, platformRemoveDirectory:336, platformRemove:368, platformRename:374, platformNextDirty:380, platformVisitRegionFiles:403, platformYield:430, platformSavePollCancel:439, platformBeginPixels:462, platformEndPixels:463
+RenderProf:6, AtlasByteRow:17, AtlasTable:23, AtlasIndexSequence:29, AtlasMakeIndexSequence:31, atlasGrassGreen:35, atlasDirtBase:38, atlasIntegerSqrt:41, atlasWoodRing:45, atlasWoodTopPixel:49, atlasSidePixel:52, atlasTopPixel:68, renderSky:102, rgb565:110, initTexturesAndPalette:125, hddaEmptySize:164, CubeExit:176, cubeCount8:177, cubeExit8:185, cubeAdvance:203, hddaSkipCube:210, blendSkyFog:248, traceRaySpecialized:271, traceCrosshairRay:452, renderRowStart:484, renderStripsSpecialized:491, sweepOccupancy:576, sweepRange:589, reciprocalRefine:618, reciprocalNoDiv:625, sweepDelta:642, sweepShade:661, sweepAdvance:675, sweepChunkY:680, sweepColumn:701, renderVerticalSweep:909, PlaneLaneStorage:948, PlaneLaneView:958, planeLaneView:966, releasePlaneLanesSoA:981, preparePlaneLanesSoA:994, PlaneLane:1010, releasePlaneLanesAoS:1021, preparePlaneLanesAoS:1028, PlaneMask:1042, planeSelectAxis:1055, renderPlaneSweepSoA:1070, renderPlaneSweepAoS:1336, engineRenderViewport:1604
 
-### `firmware/minespclone/device_session.h` (163 lines)
+### `firmware/minespclone/device_platform.h` (488 lines)
 
-AppState:4, BenchCamera:25, loadConfig:45, saveConfig:101, startWorldFromMenu:121, stopWorldFromMenu:137
+platformHeapTraceP:32, MinespcloneSSD1306Panel:98, LGFX_SSD1306:103, platformOledMenuDrawPixel:144, platformOledMenuClear:153, platformOledDirectProbe:159, platformBeginSsd1306Menu:175, platformPresentOledMenu:189, LGFX_ESP8266_ST7735:197, platformSaveUiBegin:245, platformSaveUiProgress:247, platformIoProbe:265, platformOpen:273, platformFileWrite:285, platformFileRead:291, platformFileSize:303, platformFileTruncate:309, platformFileSeek:322, platformFileFlush:328, platformFileClose:333, platformFinishWrite:338, platformExists:343, platformMkdir:349, platformRemoveDirectory:354, platformRemove:386, platformRename:392, platformNextDirty:398, platformVisitRegionFiles:421, platformYield:448, platformSavePollCancel:457, platformBeginPixels:480, platformEndPixels:481
 
-### `firmware/minespclone/device_app.h` (448 lines)
+### `firmware/minespclone/device_session.h` (178 lines)
 
-appSetup:9, clearCameraInput:85, handleCameraCommand:90, appLoop:142
+AppState:4, BenchCamera:28, loadConfig:48, saveConfig:108, startWorldFromMenu:129, stopWorldFromMenu:152
 
-### `firmware/minespclone/device_ui.h` (2599 lines)
+### `firmware/minespclone/device_app.h` (460 lines)
 
-deviceUiDrawText:23, deviceUiDrawTextf:30, saveUiColor:40, saveUiGeometry:47, saveUiDrawTextAndBar:59, platformSaveUiBegin:72, platformSaveUiProgress:87, platformSaveUiClearMap:96, platformSaveUiPaintRect:106, drawSplashScreen:126, DeviceMenuItem:156, menuStatusSync:212, menuContainsIgnoreCase:233, menuLogEnsureDirectory:256, menuLogCloseRecorder:262, menuLogSessionId:270, menuLogStartSession:278, menuLogPersistRecordSetting:318, menuLogSetWs:329, menuLogLoadRecordSetting:341, menuLogSetRecording:358, menuLogAppend:379, menuLogRefreshFiles:392, menuLogRemoveSessions:445, menuLogReadVisualRow:491, menuLogCountVisualRows:512, menuLogRenderSavedFile:537, menuLogViewRows:565, menuLogScrollClamp:574, menuLogOpenSaved:582, menuLogFetchSavedWindow:594, platformLogImpl_P:623, platformLogImpl:625, menuSetItem:673, menuPageForState:683, menuStateForPage:698, menuTftItemIdForIndex:713, menuAssignTftDescriptions:724, menuSetTftDescription:735, menuItemCountForState:740, menuLabelForRow:748, MenuInput:772, MenuSetting:773, menuSettingFor:985, menuBuildItems:997, menuDescriptionBasicColor:1027, menuDescriptionIndexedColor:1038, menuDescriptionApplySgr:1050, menuTftDescriptionChar:1072, menuTftNextWordWidth:1079, menuRenderDescription:1103, menuRenderConsole:1185, menuLogSelectionHint:1229, menuTitleForState:1267, menuRenderDiagFinish:1279, wifiManagerStartScan:1296, wifiManagerPollScan:1316, wifiManagerBeginPassword:1348, wifiManagerConnectCandidate:1365, wifiManagerKeyboardAction:1396, wifiManagerHandleInput:1505, wifiKeyboardTftText:1571, wifiKeyboardTftTextWidth:1574, renderWifiManagerTft:1583, renderMenuScreenTft:1647, menuPlainDescription:1833, oledMenuAnimationTick:1867, ensureOledMenuCanvas:1884, oledMenuPresent:1904, renderOledSpecialScreen:1925, renderOledMenuScreen:1981, renderMenuScreen:2056, menuEnterPage:2101, menuLeavePage:2114, menuRunDescriptorAction:2126, uiTrace:2137, handleMenuAction:2165, updateMenuInput:2245, updatePlayer:2329, renderServerStatsDisplay:2485, renderLcdWorld:2509, oledGameplayPixels:2528, renderOledWorld:2547, renderFrame:2589
+appSetup:9, clearCameraInput:92, handleCameraCommand:97, appLoop:149
+
+### `firmware/minespclone/device_ui.h` (3050 lines)
+
+deviceUiDrawText:24, deviceUiDrawTextf:31, saveUiColor:41, saveUiGeometry:48, saveUiDrawTextAndBar:60, platformSaveUiBegin:73, platformSaveUiProgress:88, platformSaveUiClearMap:97, platformSaveUiPaintRect:107, drawSplashScreen:127, DeviceMenuItem:157, LogPx1Writer:179, logLimitMaxIndex:199, logLimitEffective:208, logLimitBytes:213, menuStatusSync:255, menuContainsIgnoreCase:276, menuLogEnsureDirectory:300, menuLogWriteFile:308, menuLogPx1Drain:315, menuLogRecordWrite:321, menuLogRecordFlush:329, menuLogCloseRecorder:337, menuLogSessionId:352, menuLogStartSession:361, LogUsage:411, menuLogScanUsage:412, menuLogTrimTo:441, menuLogRefreshUsage:458, menuLogPersistRecordSetting:464, menuLogSetWs:475, menuLogSaveOptions:487, menuLogLoadOptions:499, menuLogLoadRecordSetting:521, menuLogSetRecording:546, LogTiming:567, menuLogAppend:570, menuLogRefreshFiles:610, menuLogRemoveSessions:663, LogReader:709, menuLogReadVisualRow:743, menuLogCountVisualRows:764, menuLogRenderSavedFile:789, menuLogViewRows:817, menuLogScrollClamp:826, menuLogOpenSaved:834, menuLogFetchSavedWindow:846, platformLogImpl_P:875, platformLogImpl:877, menuSetItem:932, menuPageForState:942, menuStateForPage:960, menuTftItemIdForIndex:978, menuAssignTftDescriptions:989, menuSetTftDescription:1000, menuItemCountForState:1005, menuLabelForRow:1013, MenuInput:1038, MenuSetting:1039, menuLogToggleCategory:1234, menuLogApplyLimit:1266, menuSettingFor:1369, menuBuildItems:1381, menuDescriptionBasicColor:1411, menuDescriptionIndexedColor:1422, menuDescriptionApplySgr:1434, menuTftDescriptionChar:1456, menuTftNextWordWidth:1463, menuRenderDescription:1487, menuRenderConsole:1569, menuLogSelectionHint:1613, menuTitleForState:1651, menuRenderDiagFinish:1666, wifiManagerStartScan:1683, wifiManagerPollScan:1703, wifiManagerBeginPassword:1735, wifiManagerConnectCandidate:1752, wifiManagerKeyboardAction:1783, wifiManagerHandleInput:1892, wifiKeyboardTftText:1958, wifiKeyboardTftTextWidth:1961, renderWifiManagerTft:1970, renderMenuScreenTft:2034, menuPlainDescription:2220, oledMenuAnimationTick:2254, ensureOledMenuCanvas:2271, oledMenuPresent:2291, renderOledSpecialScreen:2312, renderOledMenuScreen:2368, renderMenuScreen:2443, menuEnterPage:2488, menuLeavePage:2502, menuRunDescriptorAction:2514, uiTrace:2525, handleMenuAction:2553, updateMenuInput:2633, updatePlayer:2717, renderServerStatsDisplay:2873, renderLcdWorld:2897, oledGameplayPixelsImpl:2918, oledGameplayPixels:2937, OledGameTiming:2945, oledGameTimingReport:2947, renderOledWorld:2974, renderFrame:3040
 
 ### `firmware/minespclone/device_diagnostics.h` (1042 lines)
 
 MinespcloneDiag:18, Stage:34, StorageOperation:144, StorageContext:163, Breadcrumb:184, CrashRecord:191, HeapSnapshot:210, ContStackSnapshot:221, StorageOperationRecord:232, ContStackProbeScope:268, checksumWords:299, stageNameP:308, stageName:420, storageOperationNameP:426, storageOperationName:447, storageContextNameP:453, storageContextName:476, storagePathHash:482, writeStorageOperationRecord:492, beginStorageOperation:501, endStorageOperation:526, readStorageOperationRecord:534, readBreadcrumb:543, readCrashRecord:551, readHeapSnapshotAt:562, readHeapSnapshot:570, readAdminPreHeapSnapshot:574, readAdminPostHeapSnapshot:578, readContStackSnapshot:582, contStackProbeIndex:589, recordContStackProbe:600, recordSplashHeapSnapshot:648, recordAdminHeapSnapshot:682, storeStage:710, stageForAppState:733, trackAppState:751, beginBoot:758, custom_crash_callback:873, setStorageContext:1001, setStage:1005, setStageQuiet:1006
 
-### `firmware/minespclone/device_oled_menu.h` (357 lines)
+### `firmware/minespclone/device_oled_menu.h` (446 lines)
 
-pixel:41, OledMenuCanvas:42, OledMenuItem:51, oledMenuFontPixel:211, renderOledMenu:219, oledMarqueeOverflowPx:294, oledMarqueeScrollPx:298, OledMarqueeState:303, oledMarqueeReset:309, oledMarqueeTick:313, oledMenuSplitDescription:335
+pixel:41, OledMenuCanvas:42, OledMenuItem:51, oledMenuFontPixel:300, renderOledMenu:308, oledMarqueeOverflowPx:383, oledMarqueeScrollPx:387, OledMarqueeState:392, oledMarqueeReset:398, oledMarqueeTick:402, oledMenuSplitDescription:424
 
 ### `firmware/minespclone/menu_console.h` (268 lines)
 
@@ -152,13 +156,13 @@ MenuConsole:10
 
 font_1b8p:3, font_1b16p:4, font_1b32p:5, font_2b8p:6, font_2b16p:7, font_2b32p:8, font_setClip:48, font_resetClip:55, font_load:61, isPointerInFlash:86, __attribute__:93, font_drawfunc:103, font_draw:108, font_text:219, font_drawargs:229, font_string:250, font_motionargs:256, font_string_motion:279, font_width:293
 
-### `firmware/minespclone/device_files.h` (312 lines)
+### `firmware/minespclone/device_files.h` (839 lines)
 
-filesPathOk:27, filesParam:42, filesNumParam:47, filesGate:60, filesJsonName:75, filesApiList:89, filesApiStat:146, filesApiRead:161, filesApiDownload:188, join:219, getJSON:221, listDir:223, getBytes:227, getFile:228, walk:229, show:230, hexOpen:244, hexDraw:245, fnv:253, recHash:254, rec:255, inspectR55:259, inspectMeta:266, props:270, crcT:277, zipStore:279, save:286, collect:287, b64:294, fileRoutes:303
+filesPathOk:34, filesParam:49, filesNumParam:54, filesGate:67, filesJsonName:82, filesApiList:96, filesApiStat:156, filesApiRead:171, filesIsActiveLogUnder:211, filesIsDir:218, FilesOp:230, filesTreeSize:234, filesFirstChild:253, filesRemoveTree:269, filesCopyFile:279, filesCopyTree:298, filesServiceOps:323, filesReplyJson:350, filesApiOp:355, filesApiOpStatus:391, filesApiLogFlush:400, FilesPx1Download:407, FilesUpload:441, filesUploadDrop:458, filesUploadBlock:464, filesUploadBody:482, filesApiUpload:532, filesApiDownload:557, lruTouch:638, PX1Dec:639, bit:647, cnt:649, vlq:650, lru:651, px1Decode:663, px1Encode:665, insertTo:668, find:669, lzg:670, put:672, raw:674, lits:675, join:691, getJSON:693, listDir:695, getBytes:699, fetchTail:701, getFile:703, walk:704, show:705, hexOpen:723, hexDraw:724, fnv:732, recHash:733, rec:734, inspectR55:738, inspectMeta:745, props:749, crcT:756, zipStore:758, save:765, collect:766, b64:773, fileOp:780, renameP:785, copyP:786, moveP:787, deleteP:788, download:791, uploadFile:794, viewStep:805, viewPoll:810, viewOpen:817, fileRoutes:826
 
-### `firmware/minespclone/server.h` (803 lines)
+### `firmware/minespclone/server.h` (807 lines)
 
-WsControlState:21, sendCmd:151, remoteLog:153, remoteRenderLog:154, remoteConsoleMaxWidth:159, setRemoteConsoleWidth:160, setRemoteConsoleOpen:161, endRemoteConsoleResize:165, sendRemoteKeyMask:176, selBlk:178, connectWS:183, press:280, release:281, addPreset:346, cameraCmd:358, restoreCamera:363, cameraResult:368, benchSelect:376, nextBench:377, runBench:386, stopBench:395, copyBench:396, benchResult:397, applyWifiConfig:403, pollWifiStatusAsync:464, AdminCommand:537, serviceAdmin:543, adminSeed:592, adminRoutes:596, MscRouter:612, onAsyncWsEvent:623, initWifiAndWebSocket:734, broadcastTelemetry:765
+WsControlState:21, sendCmd:151, remoteLog:153, remoteRenderLog:154, remoteConsoleMaxWidth:159, setRemoteConsoleWidth:160, setRemoteConsoleOpen:161, endRemoteConsoleResize:165, sendRemoteKeyMask:176, selBlk:178, connectWS:183, press:280, release:281, addPreset:346, cameraCmd:358, restoreCamera:363, cameraResult:368, benchSelect:376, nextBench:377, runBench:386, stopBench:395, copyBench:396, benchResult:397, applyWifiConfig:403, pollWifiStatusAsync:464, AdminCommand:537, serviceAdmin:543, adminSeed:592, adminRoutes:596, MscRouter:612, onAsyncWsEvent:627, initWifiAndWebSocket:738, broadcastTelemetry:769
 
 ### `desktop/native_platform.h` (163 lines)
 
@@ -176,6 +180,6 @@ std:36, PlatformFile:41, platformMkdir:51, platformVisitRegionFiles:58, platform
 
 normalizeDocPath:93, resolveRel:101, slugify:112, esc:117, inlineMd:118, fallbackRender:122, flushP:124, closeL:125, postProcess:146, load:169, start:196
 
-### `tests/ui/ui_harness.cpp` (297 lines)
+### `tests/ui/ui_harness.cpp` (299 lines)
 
-esc:28, StateInfo:33, resetWorld:43, dumpCfg:48, snapshotItems:55, oledSection:71, main:204
+esc:29, StateInfo:34, resetWorld:45, dumpCfg:50, snapshotItems:57, oledSection:73, main:206

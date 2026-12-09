@@ -9,6 +9,7 @@
 #include "save_map.h"
 #include "device_font.h"
 #include "device_ui_keyboard_renderer.h"
+#include "px1.h"                // V63bk: PX1 session-log compression
 #include <stdarg.h>
 #include <stdlib.h>  // malloc for the optional OLED preview framebuffer
 
@@ -170,10 +171,48 @@ static bool menu_show_file_log = false;
 static bool menu_log_record_enabled = false;
 static bool menu_log_ws_enabled = true; // live log lines to WebSocket clients (default on)
 static File menu_log_record_file;
+// V63bk: session logs are PX1-compressed (session_NNNNNN.px1, see px1.h). The encoder (~2.6 KB) is allocated only
+// while recording; if that allocation fails the session falls back to plain session_NNNNNN.txt.
+#ifndef MINESPCLONE_LOG_PX1
+#define MINESPCLONE_LOG_PX1 1
+#endif
+struct LogPx1Writer { px1::Encoder enc; uint8_t blk[px1::MAX_BLOCK_BYTES]; };
+static LogPx1Writer* log_px1 = nullptr;
 // Log to Flash interval (seconds, 0 = flush every line); see menuLogAppend.
 static const uint8_t LOG_FLUSH_SECONDS[] = {0, 1, 2, 5, 10, 15, 20, 30, 45, 60};
 static const uint8_t LOG_FLUSH_COUNT = sizeof(LOG_FLUSH_SECONDS);
 static uint8_t log_flush_index = 5;
+// V63be Log Limit: total size of all session_*.txt files. Oldest sessions are deleted to stay under it; a single
+// session that reaches half the limit is closed and a new one started, so the newest half is always kept.
+// V63bi: the list goes past 1024 KB; only steps that fit the LittleFS partition minus the 128 KB log reserve are
+// offered (2 MB partition: up to 1536 KB; unknown size: up to 1024 KB). Indices are stable; opts.cfg v3 stores KB.
+static const uint16_t LOG_LIMIT_KB[] = {32, 64, 128, 256, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384};
+static const uint8_t LOG_LIMIT_COUNT = sizeof(LOG_LIMIT_KB) / sizeof(LOG_LIMIT_KB[0]);
+static const uint8_t LOG_LIMIT_DEFAULT = 3;                 // 256 KB
+static uint8_t log_limit_index = LOG_LIMIT_DEFAULT;
+static uint8_t log_limit_pending = 0xFF;                    // new limit waiting for the trim confirmation
+static uint32_t menu_log_other_bytes = 0;                   // all other session files (refreshed on start/trim)
+static uint32_t menu_log_usage_bytes = 0;                   // cached total for the Log Storage page
+static bool menu_log_reserve_paused = false;                // flash under MINESPCLONE_FLASH_LOG_RESERVE
+static uint32_t menu_log_reserve_probe_ms = 0;
+// Largest index whose limit fits the partition (total minus the log reserve). Never below the 32 KB step.
+static uint8_t logLimitMaxIndex() {
+  uint32_t maxKb = 1024;
+  if (flashguard::state.known)
+    maxKb = flashguard::state.total > MINESPCLONE_FLASH_LOG_RESERVE ? (flashguard::state.total - MINESPCLONE_FLASH_LOG_RESERVE) / 1024UL : 0;
+  uint8_t best = 0;
+  for (uint8_t i = 0; i < LOG_LIMIT_COUNT; ++i) if (LOG_LIMIT_KB[i] <= maxKb) best = i;
+  return best;
+}
+// Effective index: a stored limit larger than this flash allows is used at the largest step that fits.
+static inline uint8_t logLimitEffective(uint8_t index) {
+  if (index >= LOG_LIMIT_COUNT) index = LOG_LIMIT_DEFAULT;
+  const uint8_t m = logLimitMaxIndex();
+  return index > m ? m : index;
+}
+static inline uint32_t logLimitBytes(uint8_t index) {
+  return (uint32_t)LOG_LIMIT_KB[logLimitEffective(index)] * 1024UL;
+}
 static char menu_log_record_path[40] = {};
 static char menu_log_view_path[40] = {};
 static unsigned menu_saved_log_scroll = 0;
@@ -264,22 +303,61 @@ static bool menuLogEnsureDirectory() {
   return LittleFS.mkdir(MENU_LOG_DIR);
 }
 
+static uint32_t menu_log_session_bytes = 0;   // bytes in the open session file (compressed when .px1)
+// Raw write to the open session file; counts toward the log limit and the flash estimate.
+static void menuLogWriteFile(const uint8_t* p, size_t n) {
+  if (!n || !menu_log_record_file) return;
+  menu_log_record_file.write(p, n);
+  menu_log_session_bytes += (uint32_t)n;
+  flashguard::noteWritten((uint32_t)n);
+}
+// Encode whatever text is pending into one PX1 block and write it.
+static void menuLogPx1Drain() {
+  if (!log_px1) return;
+  const uint32_t n = log_px1->enc.encodeBlock(log_px1->blk);
+  if (n) menuLogWriteFile(log_px1->blk, n);
+}
+// Text into the session: through the PX1 encoder (a block is written every 256 B of text) or straight to the file.
+static void menuLogRecordWrite(const uint8_t* s, size_t n) {
+  if (!log_px1) { menuLogWriteFile(s, n); return; }
+  while (n) {
+    const uint32_t k = log_px1->enc.append(s, (uint32_t)n);
+    s += k; n -= k;
+    if (!log_px1->enc.space()) menuLogPx1Drain();
+  }
+}
+static void menuLogRecordFlush() {
+  menuLogPx1Drain();
+  if (menu_log_record_file) menu_log_record_file.flush();
+}
+
+// V63bm: /files shows which session is open (live view) and refuses to delete or move it.
+static const bool files_active_log_hooked = (files_active_log = []() -> const char* { return menu_log_record_path; }, true);
+
 static void menuLogCloseRecorder() {
   if (menu_log_record_file) {
-    menu_log_record_file.flush();
+    menuLogRecordFlush();
     menu_log_record_file.close();
+  }
+  if (log_px1) {
+    const px1::Encoder& e = log_px1->enc;
+    if (e.rawIn) platformSerialPrintf("[LOG] session closed: %lu B of text stored as %lu B PX1 (%lu%%)\n",
+                                      (unsigned long)e.rawIn, (unsigned long)(e.packedOut + sizeof(px1::FILE_MAGIC)),
+                                      (unsigned long)((e.packedOut + sizeof(px1::FILE_MAGIC)) * 100ULL / e.rawIn));
+    free(log_px1); log_px1 = nullptr;
   }
   menu_log_record_path[0] = '\0';
 }
 
 static bool menuLogSessionId(const String& name, uint32_t& id) {
-  if (!name.startsWith("session_") || !name.endsWith(".txt")) return false;
+  if (!name.startsWith("session_") || !(name.endsWith(".txt") || name.endsWith(".px1"))) return false;
   const char* digits = name.c_str() + 8;
   if (!*digits) return false;
   id = (uint32_t)strtoul(digits, nullptr, 10);
   return id != 0;
 }
 
+static uint32_t menuLogTrimTo(uint32_t limitBytes, unsigned* removedOut);
 static bool menuLogStartSession() {
   if (!menuLogEnsureDirectory()) return false;
   menuLogCloseRecorder();
@@ -307,17 +385,80 @@ static bool menuLogStartSession() {
 #endif
   if (maxId >= 999999U) maxId = 0;
   const uint32_t nextId = maxId + 1U;
+#if MINESPCLONE_LOG_PX1
+  log_px1 = (LogPx1Writer*)malloc(sizeof(LogPx1Writer));
+  if (log_px1) log_px1->enc.reset();
+#endif
   platformSnprintf(menu_log_record_path, sizeof(menu_log_record_path),
-           "/logs/session_%06lu.txt", (unsigned long)nextId);
+           "/logs/session_%06lu.%s", (unsigned long)nextId, log_px1 ? "px1" : "txt");
   menu_log_record_file = LittleFS.open(menu_log_record_path, "w");
   if (!menu_log_record_file) {
     menu_log_record_path[0] = '\0';
+    if (log_px1) { free(log_px1); log_px1 = nullptr; }
     return false;
   }
+  menu_log_session_bytes = 0;
+  if (log_px1) menuLogWriteFile(px1::FILE_MAGIC, sizeof(px1::FILE_MAGIC));
   static const char header[] = "\n--- Minespclone " MINESPCLONE_VERSION " session log (built " __DATE__ " " __TIME__ ") ---\n";
-  menu_log_record_file.write((const uint8_t*)header, sizeof(header) - 1U);
-  menu_log_record_file.flush();
+  menuLogRecordWrite((const uint8_t*)header, sizeof(header) - 1U);
+  menuLogRecordFlush();
+  menuLogTrimTo(logLimitBytes(log_limit_index), nullptr);   // also refreshes menu_log_other_bytes
   return true;
+}
+
+// Sum of all session files, plus the oldest one other than the open session. The open file's size comes from
+// menu_log_session_bytes (its directory entry lags until the next flush).
+struct LogUsage { uint32_t total, others, count; uint32_t oldestId; char oldest[40]; };
+static void menuLogScanUsage(LogUsage& u) {
+  memset(&u, 0, sizeof(u));
+  u.oldestId = 0xFFFFFFFFUL;
+  if (!fs_ready || !LittleFS.exists(MENU_LOG_DIR)) return;
+  const char* current = menu_log_record_path[0] ? strrchr(menu_log_record_path, '/') + 1 : nullptr;
+  auto visit = [&](const String& name, uint32_t size) {
+    uint32_t id = 0;
+    if (!menuLogSessionId(name, id)) return;
+    ++u.count;
+    if (current && strcmp(name.c_str(), current) == 0) { u.total += menu_log_session_bytes; return; }
+    u.total += size; u.others += size;
+    if (id < u.oldestId) { u.oldestId = id; platformSnprintf(u.oldest, sizeof(u.oldest), "/logs/%s", name.c_str()); }
+  };
+#if defined(ESP32)
+  File dir = LittleFS.open(MENU_LOG_DIR);
+  if (dir) {
+    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
+      String name = f.path(); const uint32_t size = (uint32_t)f.size(); f.close();
+      const int slash = name.lastIndexOf('/'); if (slash >= 0) name = name.substring(slash + 1);
+      visit(name, size);
+    }
+    dir.close();
+  }
+#else
+  Dir dir = LittleFS.openDir(MENU_LOG_DIR);
+  while (dir.next()) visit(dir.fileName(), (uint32_t)dir.fileSize());
+#endif
+}
+// Delete oldest sessions (never the open one) until the total is at most limitBytes. Returns bytes freed.
+static uint32_t menuLogTrimTo(uint32_t limitBytes, unsigned* removedOut) {
+  uint32_t freed = 0; unsigned removed = 0;
+  for (unsigned guard = 0; guard < 64; ++guard) {
+    LogUsage u; menuLogScanUsage(u);
+    menu_log_other_bytes = u.others; menu_log_usage_bytes = u.total;
+    if (u.total <= limitBytes || !u.oldest[0]) break;
+    const uint32_t before = u.others;
+    if (!LittleFS.remove(u.oldest)) break;
+    LogUsage after; menuLogScanUsage(after);
+    freed += before - after.others; ++removed;
+    menu_log_other_bytes = after.others; menu_log_usage_bytes = after.total;
+    platformSerialPrintf("[LOG] removed old session %s to fit the %lu B log limit\n", u.oldest, (unsigned long)limitBytes);
+  }
+  if (removedOut) *removedOut = removed;
+  if (freed) flashguard::probe();
+  return freed;
+}
+static void menuLogRefreshUsage() {
+  LogUsage u; menuLogScanUsage(u);
+  menu_log_other_bytes = u.others; menu_log_usage_bytes = u.total;
+  flashguard::probe();
 }
 
 static bool menuLogPersistRecordSetting(bool enabled) {
@@ -347,7 +488,9 @@ static bool menuLogSaveOptions() {
   if (!menuLogEnsureDirectory()) return false;
   File f = LittleFS.open(MENU_LOG_OPTS_PATH, "w");
   if (!f) return false;
-  const uint8_t v[4] = {1U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask};
+  const uint16_t kb = LOG_LIMIT_KB[log_limit_index < LOG_LIMIT_COUNT ? log_limit_index : LOG_LIMIT_DEFAULT];
+  const uint8_t v[6] = {3U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask,
+                        (uint8_t)(kb & 0xFF), (uint8_t)(kb >> 8)};
   const bool ok = f.write(v, sizeof v) == sizeof v;
   f.flush();
   f.close();
@@ -357,17 +500,33 @@ static void menuLogLoadOptions() {
   if (!fs_ready || !LittleFS.exists(MENU_LOG_OPTS_PATH)) return;
   File f = LittleFS.open(MENU_LOG_OPTS_PATH, "r");
   if (!f) return;
-  uint8_t v[4] = {};
-  if (f.read(v, sizeof v) == sizeof v && v[0] == 1U) {
+  uint8_t v[6] = {};
+  const int n = f.read(v, sizeof v);
+  // v1 (V63ba): 4 bytes; v2 (V63be): + index into {32,64,128,256,512,1024}; v3 (V63bi): + limit in KB (16-bit LE).
+  if (n >= 4 && v[0] >= 1U && v[0] <= 3U) {
     log_enabled = v[1] != 0;
     log_flush_index = v[2] < LOG_FLUSH_COUNT ? v[2] : 5;
     log_category_mask = v[3];
+    uint16_t kb = 0;
+    if (v[0] == 2U && n >= 5) { static const uint16_t V2_KB[] = {32, 64, 128, 256, 512, 1024}; kb = v[4] < 6 ? V2_KB[v[4]] : 0; }
+    if (v[0] == 3U && n >= 6) kb = (uint16_t)(v[4] | (v[5] << 8));
+    if (kb) {
+      log_limit_index = 0;
+      for (uint8_t i = 0; i < LOG_LIMIT_COUNT; ++i) if (LOG_LIMIT_KB[i] <= kb) log_limit_index = i;
+    }
   }
   f.close();
 }
 
 static void menuLogLoadRecordSetting() {
   menuLogLoadOptions();
+  if (fs_ready && flashguard::probe())
+    platformLog("[FLASH] LittleFS used %lu / %lu B, free %lu B (probe %lu us); log limit %lu B (max %lu B), log reserve %lu B, save floor %lu B\n",
+                (unsigned long)flashguard::state.used, (unsigned long)flashguard::state.total,
+                (unsigned long)flashguard::freeBytes(), (unsigned long)flashguard::state.lastProbeUs,
+                (unsigned long)logLimitBytes(log_limit_index), (unsigned long)LOG_LIMIT_KB[logLimitMaxIndex()] * 1024UL,
+                (unsigned long)MINESPCLONE_FLASH_LOG_RESERVE,
+                (unsigned long)MINESPCLONE_FLASH_SAVE_FLOOR);
   menu_log_ws_enabled = true;
   if (fs_ready && LittleFS.exists(MENU_LOG_WS_SETTING_PATH)) {
     File w = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "r");
@@ -411,14 +570,39 @@ static uint32_t menu_log_last_flush_ms = 0;
 static void menuLogAppend(const char* message) {
   if (!menu_log_record_enabled || !menu_log_record_file || !message || !*message) return;
   const size_t length = strlen(message);
-  if (length) menu_log_record_file.write((const uint8_t*)message, length);
+  // V63be: never let logs take the flash that saves need.
+  if (!flashguard::logsAllowed()) {
+    if (!menu_log_reserve_paused) {
+      menu_log_reserve_paused = true; menu_log_reserve_probe_ms = millis();
+      menuLogRecordFlush();
+      platformSerialPrintf("[LOG] flash log paused: free %lu B is under the %lu B reserve kept for saves\n",
+                           (unsigned long)flashguard::freeBytes(), (unsigned long)MINESPCLONE_FLASH_LOG_RESERVE);
+    }
+    if ((uint32_t)(millis() - menu_log_reserve_probe_ms) < 30000UL) return;
+    menu_log_reserve_probe_ms = millis();
+    flashguard::probe();
+    if (!flashguard::logsAllowed()) return;
+  }
+  if (menu_log_reserve_paused) {
+    menu_log_reserve_paused = false;
+    platformSerialPrintf("[LOG] flash log resumed: free %lu B\n", (unsigned long)flashguard::freeBytes());
+  }
+  menuLogRecordWrite((const uint8_t*)message, length);
+  {
+    const uint32_t limit = logLimitBytes(log_limit_index);
+    if (menu_log_session_bytes >= limit / 2U) {
+      menuLogStartSession();                        // rotate: closes this file, opens the next, trims the oldest
+      return;
+    }
+    if (menu_log_other_bytes + menu_log_session_bytes > limit) menuLogTrimTo(limit, nullptr);
+  }
   const uint32_t now = millis();
   const bool urgent = menuContainsIgnoreCase(message, "error") || menuContainsIgnoreCase(message, "fail") ||
                       menuContainsIgnoreCase(message, "crash");
   const uint32_t flush_ms = (uint32_t)LOG_FLUSH_SECONDS[log_flush_index < LOG_FLUSH_COUNT ? log_flush_index : 5] * 1000UL;
   if (urgent || (uint32_t)(now - menu_log_last_flush_ms) >= flush_ms) {
     ++log_timing.flushes;
-    menu_log_record_file.flush();
+    menuLogRecordFlush();
     menu_log_last_flush_ms = now;
   }
 }
@@ -520,9 +704,43 @@ static bool menuLogRemoveSessions() {
   return true;
 }
 
+// V63bk: saved sessions are read through this, so the viewers handle plain .txt and PX1 .px1 alike. A .px1 file is
+// decoded on the fly (decoder ~1.1 KB, allocated while the file is open); seek(0) restarts the decode.
+struct LogReader {
+  File f;
+  px1::Decoder* d = nullptr;
+  int la = -2;                     // one byte of lookahead for peek(); -2 = empty
+  uint8_t ib[32]; uint8_t in = 0, ipos = 0;
+  static int rd(void* c) {
+    LogReader& r = *(LogReader*)c;
+    if (r.ipos >= r.in) { const int n = r.f.read(r.ib, sizeof r.ib); if (n <= 0) return -1; r.in = (uint8_t)n; r.ipos = 0; }
+    return r.ib[r.ipos++];
+  }
+  bool open(const char* path) {
+    f = LittleFS.open(path, "r");
+    if (!f) return false;
+    const size_t n = strlen(path);
+    if (n > 4 && strcmp(path + n - 4, ".px1") == 0) {
+      d = (px1::Decoder*)malloc(sizeof(px1::Decoder));
+      if (!d) { f.close(); return false; }
+    }
+    restart();
+    return true;
+  }
+  void restart() { la = -2; f.seek(0, SeekSet); in = ipos = 0; if (d) d->begin(rd, this); }
+  int fetch() { return d ? d->get() : f.read(); }
+  int read() { if (la != -2) { const int c = la; la = -2; return c; } return fetch(); }
+  int peek() { if (la == -2) la = fetch(); return la; }
+  bool available() { return peek() >= 0; }
+  void seek(uint32_t, SeekMode) { restart(); }   // the viewers only rewind to 0
+  void close() { if (d) { free(d); d = nullptr; } if (f) f.close(); }
+  explicit operator bool() const { return (bool)f; }
+  ~LogReader() { close(); }
+};
+
 // Read old sessions in fixed-width rows. This avoids allocating a whole-file
 // buffer on the ESP8266 heap.
-static bool menuLogReadVisualRow(File& file, char out[MenuConsole::COLS + 1]) {
+static bool menuLogReadVisualRow(LogReader& file, char out[MenuConsole::COLS + 1]) {
   unsigned col = 0;
   bool got = false;
   while (file.available()) {
@@ -543,7 +761,7 @@ static bool menuLogReadVisualRow(File& file, char out[MenuConsole::COLS + 1]) {
   return got;
 }
 
-static unsigned menuLogCountVisualRows(File& file) {
+static unsigned menuLogCountVisualRows(LogReader& file) {
   if (!file) return 0;
   file.seek(0, SeekSet);
   unsigned rows = 0, col = 0;
@@ -569,7 +787,7 @@ static unsigned menuLogCountVisualRows(File& file) {
 }
 
 static void menuLogRenderSavedFile(unsigned visibleRows) {
-  File file = LittleFS.open(menu_log_view_path, "r");
+  LogReader file; file.open(menu_log_view_path);
   const int hudTop = SCREEN_H - 16;
   lcd.fillRect(0, 17, SCREEN_W, hudTop - 17, TFT_BLACK);
   if (!file) {
@@ -616,7 +834,7 @@ static unsigned menuLogScrollClamp(unsigned scroll, int step, unsigned maxOffset
 static void menuLogOpenSaved(unsigned index) {
   platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "/logs/%s", menu_log_files[index]);
   menu_saved_log_scroll = 0;
-  File selectedLog = LittleFS.open(menu_log_view_path, "r");
+  LogReader selectedLog; selectedLog.open(menu_log_view_path);
   menu_saved_log_total_rows = selectedLog ? menuLogCountVisualRows(selectedLog) : 0U;
   if (selectedLog) selectedLog.close();
   menu_show_file_log = true;
@@ -626,7 +844,7 @@ static void menuLogOpenSaved(unsigned index) {
 // Fetch `rows` visual rows of the open saved log, `scroll` rows back from the end, as trimmed text.
 // Rows containing error/fail/crash set `alert`. Returns false when the file cannot be opened.
 static bool menuLogFetchSavedWindow(unsigned rows, char (*lines)[28], bool* alert, unsigned& scroll, unsigned& maxOffset) {
-  File file = LittleFS.open(menu_log_view_path, "r");
+  LogReader file; file.open(menu_log_view_path);
   for (unsigned r = 0; r < rows; ++r) { lines[r][0] = '\0'; alert[r] = false; }
   maxOffset = 0;
   if (!file) return false;
@@ -734,6 +952,8 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_LOG_FILES: return MENU_PAGE_LOG_FILES;
     case STATE_MENU_LOG_WIPE_CONFIRM: return MENU_PAGE_LOG_WIPE_CONFIRM;
     case STATE_MENU_LOG_CATEGORIES: return MENU_PAGE_LOG_CATEGORIES;
+    case STATE_MENU_LOG_STORAGE: return MENU_PAGE_LOG_STORAGE;
+    case STATE_MENU_LOG_TRIM_CONFIRM: return MENU_PAGE_LOG_TRIM_CONFIRM;
     default: return MENU_PAGE_NONE;
   }
 }
@@ -749,6 +969,8 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_LOG_FILES: return STATE_MENU_LOG_FILES;
     case MENU_PAGE_LOG_WIPE_CONFIRM: return STATE_MENU_LOG_WIPE_CONFIRM;
     case MENU_PAGE_LOG_CATEGORIES: return STATE_MENU_LOG_CATEGORIES;
+    case MENU_PAGE_LOG_STORAGE: return STATE_MENU_LOG_STORAGE;
+    case MENU_PAGE_LOG_TRIM_CONFIRM: return STATE_MENU_LOG_TRIM_CONFIRM;
     default: return STATE_MENU_MAIN;
   }
 }
@@ -803,6 +1025,7 @@ static bool oled_game_clear_pending = true;   // set by every menu frame; gamepl
 static void wifiManagerStartScan();
 static void applyWifiConfig();
 static void menuLeavePage(MenuPageId target);
+static void menuEnterPage(MenuPageId page);
 static inline void menuRedraw() { menu_dirty = true; menu_sync_req = true; }
 
 #if MINESPCLONE_SSD1306_MENU || MINESPCLONE_OLED_MENU_PREVIEW
@@ -1035,7 +1258,62 @@ MENU_ACT(maLgWipeConfirm) {
   if (!in.select) return;
   const bool ok = menuLogRemoveSessions();
   if (ok) platformLog("[LOG] Saved session logs wiped\n"); else platformLog("[LOG] ERROR | Failed to wipe saved logs\n");
-  menuLeavePage(MENU_PAGE_LOG_SETTINGS);
+  menuLogRefreshUsage();
+  menuLeavePage(MENU_PAGE_LOG_STORAGE);
+}
+// V63be Log Storage page. Sizes on this page are all in KB (one unit for the three rows).
+MENU_VAL(mvLgLimit) { return MENU_FMT("%u KB", (unsigned)LOG_LIMIT_KB[logLimitEffective(log_limit_index)]); }
+static void menuLogApplyLimit(uint8_t index) {
+  log_limit_index = index;
+  const bool saved = menuLogSaveOptions();
+  platformLog("[LOG] Log limit %lu B%s\n", (unsigned long)logLimitBytes(index), saved ? "" : " (not saved)");
+}
+MENU_ACT(maLgLimit) {
+  const uint8_t steps = (uint8_t)(logLimitMaxIndex() + 1U);   // only limits that fit this flash
+  const uint8_t cur = logLimitEffective(log_limit_index);
+  const uint8_t next = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
+  menuLogRefreshUsage();
+  if (menu_log_usage_bytes > logLimitBytes(next)) {
+    // Lower than what is stored: ask before deleting anything.
+    log_limit_pending = next;
+    menuEnterPage(MENU_PAGE_LOG_TRIM_CONFIRM);
+    return;
+  }
+  menuLogApplyLimit(next);
+  menuRedraw();
+}
+MENU_VAL(mvLgUsage) { return MENU_FMT("%lu KB", (unsigned long)((menu_log_usage_bytes + 1023UL) / 1024UL)); }
+MENU_ACT(maLgUsage) { if (!in.select) return; menuLogRefreshUsage(); menuRedraw(); }
+MENU_VAL(mvFlashFree) {
+  if (!flashguard::state.known) return "?";
+  return MENU_FMT("%lu KB", (unsigned long)(flashguard::freeBytes() / 1024UL));
+}
+MENU_ACT(maFlashFree) {
+  if (!in.select) return;
+  flashguard::probe();
+  platformLog("[FLASH] LittleFS used %lu / %lu B, free %lu B\n", (unsigned long)flashguard::state.used,
+              (unsigned long)flashguard::state.total, (unsigned long)flashguard::freeBytes());
+  menuRedraw();
+}
+MENU_ACT(maLgTrimCancel) {
+  if (!in.select) return;
+  log_limit_pending = 0xFF;
+  platformLog("[LOG] Log limit unchanged; old logs kept\n");
+  menuLeavePage(MENU_PAGE_LOG_STORAGE);
+}
+MENU_ACT(maLgTrimConfirm) {
+  if (!in.select) return;
+  if (log_limit_pending < LOG_LIMIT_COUNT) {
+    menuLogApplyLimit(log_limit_pending);
+    unsigned removed = 0;
+    const uint32_t freed = menuLogTrimTo(logLimitBytes(log_limit_index), &removed);
+    platformLog("[LOG] Deleted %u old session log(s), freed %lu B; logs now use %lu B\n", removed,
+                (unsigned long)freed, (unsigned long)menu_log_usage_bytes);
+    if (menu_log_usage_bytes > logLimitBytes(log_limit_index))
+      platformLog("[LOG] The open session alone is over the limit; it rolls over to a new file as it grows\n");
+  }
+  log_limit_pending = 0xFF;
+  menuLeavePage(MENU_PAGE_LOG_STORAGE);
 }
 
 static const MenuSetting menu_settings[] PROGMEM = {
@@ -1078,6 +1356,11 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_LOGCAT_DEBUG, mvLcDebug, maLcDebug, nullptr },
   { MENU_ITEM_LOGCAT_OTHER, mvLcOther, maLcOther, nullptr },
   { MENU_ITEM_LOG_WIPE_CONFIRM, nullptr, maLgWipeConfirm, nullptr },
+  { MENU_ITEM_LOG_LIMIT, mvLgLimit, maLgLimit, nullptr },
+  { MENU_ITEM_LOG_USAGE, mvLgUsage, maLgUsage, nullptr },
+  { MENU_ITEM_FLASH_FREE, mvFlashFree, maFlashFree, nullptr },
+  { MENU_ITEM_LOG_TRIM_CANCEL, nullptr, maLgTrimCancel, nullptr },
+  { MENU_ITEM_LOG_TRIM_CONFIRM, nullptr, maLgTrimConfirm, nullptr },
 };
 #undef MENU_VAL
 #undef MENU_ACT
@@ -1375,6 +1658,8 @@ static const char* menuTitleForState() {
          app_state == STATE_MENU_WIFI ? "WI-FI SETTINGS" :
          app_state == STATE_MENU_LOG_SETTINGS ? "LOG SETTINGS" :
          app_state == STATE_MENU_LOG_CATEGORIES ? "LOG CATEGORIES" :
+         app_state == STATE_MENU_LOG_STORAGE ? "LOG STORAGE" :
+         app_state == STATE_MENU_LOG_TRIM_CONFIRM ? "DELETE OLD LOGS?" :
          app_state == STATE_MENU_LOG_FILES ? "SAVED LOGS" : "WIPE LOGS?";
 }
 
@@ -2208,6 +2493,7 @@ static void menuEnterPage(MenuPageId page) {
   } else {
     if (page == MENU_PAGE_WIFI_SETTINGS) wifi_ui_page = 0;
     if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
+    if (page == MENU_PAGE_LOG_STORAGE) menuLogRefreshUsage();
     app_state = menuStateForPage(page);
     menu_cursor = 0;
   }
@@ -2615,7 +2901,9 @@ static void renderLcdWorld(float fps) {
   lcd.drawFastHLine(0, VIEW_H, SCREEN_W, TFT_DARKGREY);
   deviceUiDrawTextf(2, VIEW_H + 1, TFT_GREENYELLOW, TFT_BLACK,
                     "%.1fFPS %2d/%dSL %2dKB", fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024);
-  if (ws_ctrl.client_count > 0) {
+  if (saveFlashFull()) {
+    deviceUiDrawTextf(2, VIEW_H + 9, TFT_RED, TFT_BLACK, "FLASH FULL - quit to save");
+  } else if (ws_ctrl.client_count > 0) {
     deviceUiDrawTextf(2, VIEW_H + 9, TFT_CYAN, TFT_BLACK, "WS:%u X%d Y%d Z%d",
                       ws_ctrl.client_count, (int)floorf(player.x) + stream_offset_x,
                       (int)floorf(player.y), (int)floorf(player.z) + stream_offset_z);
@@ -2730,7 +3018,8 @@ static void renderOledWorld(float fps) {
         platformSnprintf(net, sizeof(net), "STA %s", sta_up ? ws_ctrl.sta_ip_str : "OFFLINE");
       }
       deviceOledScreens::HudView hv{(int)(fps + 0.5f), net, active_pool_slots - poolFreeCount(), active_pool_slots,
-                                    (int)player.selected_block, getBlockName(player.selected_block), (int)(ESP.getFreeHeap() / 1024U), ESP.getFreeHeap() < EMERGENCY_FREE_HEAP_BYTES + 2048U};
+                                    (int)player.selected_block, getBlockName(player.selected_block), (int)(ESP.getFreeHeap() / 1024U), ESP.getFreeHeap() < EMERGENCY_FREE_HEAP_BYTES + 2048U,
+                                    saveFlashFull() ? "FLASH FULL" : nullptr};
       deviceOledScreens::gameHud(oled_menu_canvas, hv);
     }
     if (cfg.show_crosshair) deviceOledScreens::gameCrosshair(oled_menu_canvas);

@@ -10,7 +10,7 @@ python3 -I - "$OUT" <<'PY'
 import sys,glob
 from PIL import Image, ImageDraw
 d=sys.argv[1]
-order=["1_scan_list","2_scan_list_end","3_scanning","8_connecting","4_keyboard_abc","5_keyboard_shift_visible","6_keyboard_123","7_keyboard_join","7b_keyboard_show_selected","9_log_live","10_log_file_scrolled","11_gameplay","12_gameplay_low_heap"]
+order=["1_scan_list","2_scan_list_end","3_scanning","8_connecting","4_keyboard_abc","5_keyboard_shift_visible","6_keyboard_123","7_keyboard_join","7b_keyboard_show_selected","9_log_live","10_log_file_scrolled","11_gameplay","12_gameplay_low_heap","13_gameplay_flash_full"]
 ims=[(n,Image.open(f"{d}/{n}.ppm").convert("RGB")) for n in order]
 w,h=ims[0][1].size
 sh=Image.new("RGB",(w*2+30,(h+22)*7+10),(40,40,50)); dr=ImageDraw.Draw(sh)

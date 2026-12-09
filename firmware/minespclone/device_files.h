@@ -1,4 +1,5 @@
-// device_files.h - /files: read-only LittleFS browser (Stage 1). Included by server.h after adminAuth().
+// device_files.h - /files: LittleFS browser (Stage 1, V63q) with file operations, PX1-compressed transfers and a
+// live log view (Stage 2, V63bm; see the block above filesApiDownload). Included by server.h after adminAuth().
 //
 // Routes (all behind the admin login):
 //   GET /files                      the page (PROGMEM)
@@ -6,13 +7,19 @@
 //   GET /files/api/stat?path=       JSON {size, dir}
 //   GET /files/api/read?path=&off=&len=   raw bytes (<= FILES_READ_MAX) for the hex viewer
 //   GET /files/api/download?path=   the file, streamed from flash
-// Nothing here writes, renames or deletes. Every handler refuses with 503 when free heap is low, so
+// (Stage 1 text) Every handler refuses with 503 when free heap is low, so
 // browsing can never starve the engine. Zipping, JSON bundling and R55 inspection are done by the
 // browser, which keeps this module small.
 #pragma once
 #include "platform_flash.h"
 #include "route_table.h"
+#include "px1.h"
+#include "flash_guard.h"
+#include <memory>
+#include <new>
 
+static bool filesWorldRunning();
+static const char* (*files_active_log)() = nullptr;   // set by device_ui.h: open session log path, "" when none
 static constexpr unsigned FILES_LIST_PAGE = 32;    // entries per list response (bounds heap use)
 static constexpr unsigned FILES_READ_MAX = 1024;   // bytes per read request
 #if defined(ESP8266)
@@ -109,9 +116,12 @@ static void filesApiList(AsyncWebServerRequest* r) {
 
   AsyncResponseStream* s = r->beginResponseStream("application/json");
   s->addHeader("Cache-Control", "no-store");
-  s->printf("{\"total\":%lu,\"used\":%lu,\"heap\":%lu,\"running\":%u,\"start\":%u,\"items\":[",
-            (unsigned long)total, (unsigned long)used, (unsigned long)ESP.getFreeHeap(),
-            (unsigned)(app_state == STATE_PLAYING ? 1U : 0U), start);
+  {
+    const char* lg = files_active_log ? files_active_log() : "";
+    s->printf("{\"total\":%lu,\"used\":%lu,\"heap\":%lu,\"running\":%u,\"log\":\"%s\",\"start\":%u,\"items\":[",
+              (unsigned long)total, (unsigned long)used, (unsigned long)ESP.getFreeHeap(),
+              (unsigned)(filesWorldRunning() ? 1U : 0U), lg ? lg : "", start);
+  }
 
   unsigned index = 0, emitted = 0;
   bool more = false;
@@ -185,15 +195,417 @@ static void filesApiRead(AsyncWebServerRequest* r) {
   r->send(s);
 }
 
+// ===================================================================================================== V63bm
+// Stage 2: file operations, PX1-compressed transfers, live log view.
+//   POST /files/api/op?op=delete|mkdir|move|copy&path=&to=   queue one operation (202); refused while a world runs
+//   GET  /files/api/opstatus                                  {"state":0 idle|1 queued|2 running|3 done,"seq","ok","msg"}
+//   POST /files/api/upload?path=&size=[&overwrite=1]          body = PX1 stream (see px1.h); decoded while it arrives
+//   POST /files/api/logflush                                  ask the main loop to flush the open session log now
+//   GET  /files/api/download?path=[&off=][&px1=0]             PX1 stream of the file from off (X-PX1: 1), or raw
+// Everything that writes is refused while a world is running ("read-only during gameplay"). Operations run in the
+// main loop (filesServiceOps), never in the web callback, so a long copy cannot stall the network task.
+// Uploads write from the web callback, one at a time, into /.upload.part, renamed onto the target at the end.
+
+static bool filesWorldRunning() { return app_state == STATE_PLAYING; }
+static volatile bool files_log_flush_req = false;
+static bool filesIsActiveLogUnder(const String& p) {
+  const char* a = files_active_log ? files_active_log() : nullptr;
+  if (!a || !*a) return false;
+  const size_t n = p.length();
+  if (p == "/") return true;
+  return strncmp(a, p.c_str(), n) == 0 && (a[n] == 0 || a[n] == '/');
+}
+static bool filesIsDir(const String& p) {
+  if (p == "/") return true;
+  File f = LittleFS.open(p, "r");
+  const bool d = f && f.isDirectory();
+  if (f) f.close();
+  return d;
+}
+static String filesParent(const String& p) { const int s = p.lastIndexOf('/'); return s <= 0 ? String("/") : p.substring(0, s); }
+
+// ---- operation queue (one slot) -------------------------------------------------------------------------------
+enum : uint8_t { FOP_IDLE = 0, FOP_QUEUED = 1, FOP_RUNNING = 2, FOP_DONE = 3 };
+enum : uint8_t { FOP_DELETE = 1, FOP_MKDIR, FOP_MOVE, FOP_COPY };
+struct FilesOp { volatile uint8_t state; uint8_t kind; bool ok; uint32_t seq; char a[64], b[64], msg[96]; };
+static FilesOp files_op = {};
+
+// Size of a file or a whole tree (for the free-space check before copying).
+static uint32_t filesTreeSize(const String& p, uint8_t depth = 0) {
+  if (depth > 8) return 0;
+  if (!filesIsDir(p)) { File f = LittleFS.open(p, "r"); const uint32_t s = f ? (uint32_t)f.size() : 0; if (f) f.close(); return s; }
+  uint32_t total = 0;
+#if defined(ESP32)
+  File d = LittleFS.open(p);
+  for (File f = d.openNextFile(); f; f = d.openNextFile()) {
+    String nm = f.name(); const int sl = nm.lastIndexOf('/'); if (sl >= 0) nm = nm.substring(sl + 1);
+    const bool dir = f.isDirectory(); const uint32_t s = (uint32_t)f.size(); f.close();
+    total += dir ? filesTreeSize(p == "/" ? "/" + nm : p + "/" + nm, depth + 1) : s;
+  }
+  d.close();
+#else
+  Dir d = LittleFS.openDir(p);
+  while (d.next()) total += d.isDirectory() ? filesTreeSize(p == "/" ? "/" + d.fileName() : p + "/" + d.fileName(), depth + 1) : (uint32_t)d.fileSize();
+#endif
+  return total;
+}
+// First entry of a directory (name only); false when empty.
+static bool filesFirstChild(const String& dir, String& name) {
+#if defined(ESP32)
+  File d = LittleFS.open(dir);
+  if (!d) return false;
+  File f = d.openNextFile();
+  const bool any = (bool)f;
+  if (any) { name = f.name(); const int sl = name.lastIndexOf('/'); if (sl >= 0) name = name.substring(sl + 1); f.close(); }
+  d.close();
+  return any;
+#else
+  Dir d = LittleFS.openDir(dir);
+  if (!d.next()) return false;
+  name = d.fileName();
+  return true;
+#endif
+}
+static bool filesRemoveTree(const String& p, uint8_t depth = 0) {
+  if (depth > 8) return false;
+  if (!filesIsDir(p)) return LittleFS.remove(p);
+  String child;
+  for (unsigned guard = 0; guard < 4096 && filesFirstChild(p, child); ++guard) {
+    if (!filesRemoveTree(p + "/" + child, depth + 1)) return false;
+    platformYield();
+  }
+  return !LittleFS.exists(p) || LittleFS.rmdir(p);   // ESP8266 LittleFS may drop empty directories by itself
+}
+static bool filesCopyFile(const String& from, const String& to) {
+  File in = LittleFS.open(from, "r");
+  if (!in) return false;
+  File out = LittleFS.open(to, "w");
+  if (!out) { in.close(); return false; }
+  uint8_t buf[256];
+  bool ok = true;
+  for (;;) {
+    const int n = in.read(buf, sizeof buf);
+    if (n <= 0) break;
+    if (out.write(buf, (size_t)n) != (size_t)n) { ok = false; break; }
+    flashguard::noteWritten((uint32_t)n);
+    platformYield();
+  }
+  const bool sizes = ok && out.size() == in.size();
+  out.close(); in.close();
+  if (!sizes) LittleFS.remove(to);
+  return sizes;
+}
+static bool filesCopyTree(const String& from, const String& to, uint8_t depth = 0) {
+  if (depth > 8) return false;
+  if (!filesIsDir(from)) return filesCopyFile(from, to);
+  if (!LittleFS.mkdir(to)) return false;
+  // Collect names first: creating files while a directory iterator is open is not portable.
+  String names[32]; unsigned n = 0, start = 0;
+  for (;;) {
+    n = 0; unsigned idx = 0;
+#if defined(ESP32)
+    File d = LittleFS.open(from);
+    for (File f = d.openNextFile(); f; f = d.openNextFile()) {
+      if (idx++ >= start && n < 32) { String nm = f.name(); const int sl = nm.lastIndexOf('/'); names[n++] = sl >= 0 ? nm.substring(sl + 1) : nm; }
+      f.close();
+    }
+    d.close();
+#else
+    Dir d = LittleFS.openDir(from);
+    while (d.next()) if (idx++ >= start && n < 32) names[n++] = d.fileName();
+#endif
+    for (unsigned i = 0; i < n; ++i) if (!filesCopyTree(from + "/" + names[i], to + "/" + names[i], depth + 1)) return false;
+    if (n < 32) return true;
+    start += n;
+  }
+}
+// Main loop: run the queued operation.
+static void filesServiceOps() {
+  if (files_op.state != FOP_QUEUED) return;
+  files_op.state = FOP_RUNNING;
+  const String a = files_op.a, b = files_op.b;
+  bool ok = false;
+  const char* what = "";
+  if (filesWorldRunning()) { what = "a world started; nothing changed"; }
+  else switch (files_op.kind) {
+    case FOP_DELETE: ok = filesRemoveTree(a); what = ok ? "deleted" : "delete failed (partly removed?)"; break;
+    case FOP_MKDIR: ok = LittleFS.mkdir(a); what = ok ? "folder created" : "mkdir failed"; break;
+    case FOP_MOVE: ok = LittleFS.rename(a, b); what = ok ? "moved" : "move failed"; break;
+    case FOP_COPY: {
+      flashguard::probe();
+      const uint32_t need = filesTreeSize(a);
+      if (flashguard::freeBytes() < need + MINESPCLONE_FLASH_LOG_RESERVE) { what = "not enough free flash (keeps the 128 KB reserve)"; break; }
+      ok = filesCopyTree(a, b);
+      if (!ok) filesRemoveTree(b);
+      what = ok ? "copied" : "copy failed; partial copy removed";
+      break;
+    }
+  }
+  flashguard::probe();
+  files_op.ok = ok;
+  platformSnprintf(files_op.msg, sizeof files_op.msg, "%s: %s", a.c_str(), what);
+  platformLog("[FILES] op %u %s -> %s: %s\n", (unsigned)files_op.kind, a.c_str(), b.c_str(), what);
+  files_op.state = FOP_DONE;
+}
+static void filesReplyJson(AsyncWebServerRequest* r, int code, const char* json) {
+  auto* resp = r->beginResponse(code, "application/json", json);
+  resp->addHeader("Cache-Control", "no-store");
+  r->send(resp);
+}
+static void filesApiOp(AsyncWebServerRequest* r) {
+  String path;
+  if (!filesGate(r, "path", path)) return;
+  if (filesWorldRunning()) { r->send_P(423, "text/plain", platformFlashP("A world is running: files are read-only. Stop it in /admin first.")); return; }
+  if (files_op.state == FOP_QUEUED || files_op.state == FOP_RUNNING) { r->send_P(409, "text/plain", platformFlashP("Another operation is running; retry")); return; }
+  String op, to;
+  filesParam(r, "op", op);
+  uint8_t kind = op == "delete" ? FOP_DELETE : op == "mkdir" ? FOP_MKDIR : op == "move" ? FOP_MOVE : op == "copy" ? FOP_COPY : 0;
+  if (!kind) { r->send_P(400, "text/plain", platformFlashP("Unknown op")); return; }
+  const bool exists = path == "/" || LittleFS.exists(path);
+  if (kind == FOP_MKDIR) {
+    if (exists) { r->send_P(409, "text/plain", platformFlashP("Already exists")); return; }
+    if (!filesIsDir(filesParent(path))) { r->send_P(404, "text/plain", platformFlashP("Parent folder missing")); return; }
+  } else {
+    if (path == "/") { r->send_P(400, "text/plain", platformFlashP("Not on /")); return; }
+    if (!exists) { r->send_P(404, "text/plain", platformFlashP("Not found")); return; }
+    if (kind != FOP_COPY && filesIsActiveLogUnder(path)) { r->send_P(423, "text/plain", platformFlashP("That is (or holds) the session log being recorded")); return; }
+  }
+  if (kind == FOP_MOVE || kind == FOP_COPY) {
+    if (!filesParam(r, "to", to)) { r->send_P(400, "text/plain", platformFlashP("Missing to")); return; }
+    if (to.length() > 1 && to.endsWith("/")) to.remove(to.length() - 1);
+    if (!filesPathOk(to) || to == "/") { r->send_P(400, "text/plain", platformFlashP("Invalid to")); return; }
+    if (LittleFS.exists(to)) { r->send_P(409, "text/plain", platformFlashP("Target exists")); return; }
+    if (!filesIsDir(filesParent(to))) { r->send_P(404, "text/plain", platformFlashP("Target folder missing")); return; }
+    if (to.length() > path.length() && strncmp(to.c_str(), path.c_str(), path.length()) == 0 && to[path.length()] == '/') {
+      r->send_P(400, "text/plain", platformFlashP("Cannot put a folder inside itself")); return;
+    }
+  }
+  files_op.kind = kind; files_op.ok = false; files_op.msg[0] = 0;
+  platformSnprintf(files_op.a, sizeof files_op.a, "%s", path.c_str());
+  platformSnprintf(files_op.b, sizeof files_op.b, "%s", to.c_str());
+  ++files_op.seq;
+  files_op.state = FOP_QUEUED;
+  char b[40]; platformSnprintf(b, sizeof b, "{\"seq\":%lu}", (unsigned long)files_op.seq);
+  filesReplyJson(r, 202, b);
+}
+static void filesApiOpStatus(AsyncWebServerRequest* r) {
+  if (!adminAuth(r)) return;
+  char b[200], m[100]; unsigned n = 0;
+  for (const char* s = files_op.msg; *s && n + 2 < sizeof m; ++s) { if (*s == '"' || *s == '\\') m[n++] = '\\'; m[n++] = *s < 0x20 ? '?' : *s; }
+  m[n] = 0;
+  platformSnprintf(b, sizeof b, "{\"state\":%u,\"seq\":%lu,\"ok\":%u,\"msg\":\"%s\"}", (unsigned)files_op.state,
+                   (unsigned long)files_op.seq, files_op.ok ? 1U : 0U, m);
+  filesReplyJson(r, 200, b);
+}
+static void filesApiLogFlush(AsyncWebServerRequest* r) {
+  if (!adminAuth(r)) return;
+  files_log_flush_req = true;
+  r->send(204);
+}
+
+// ---- PX1 download ---------------------------------------------------------------------------------------------
+struct FilesPx1Download {
+  File f;
+  px1::Encoder enc;
+  uint8_t blk[px1::MAX_BLOCK_BYTES];
+  uint16_t blkLen = 0, blkPos = 0;
+  uint8_t magicPos = 0;
+  bool eof = false;
+  uint32_t rawSent = 0;
+  // Fill up to maxLen bytes of the PX1 stream; 0 = finished.
+  size_t fill(uint8_t* out, size_t maxLen) {
+    size_t n = 0;
+    while (n < maxLen) {
+      if (magicPos < sizeof(px1::FILE_MAGIC)) { out[n++] = px1::FILE_MAGIC[magicPos++]; continue; }
+      if (blkPos < blkLen) {
+        size_t k = blkLen - blkPos; if (k > maxLen - n) k = maxLen - n;
+        memcpy(out + n, blk + blkPos, k); n += k; blkPos = (uint16_t)(blkPos + k); continue;
+      }
+      // Next block: read a full 256 B chunk (or what is left) straight into the encoder's input.
+      while (!eof && enc.space()) {
+        const int got = f.read(enc.buf + enc.hist + enc.pend, enc.space());
+        if (got <= 0) { eof = true; break; }
+        enc.pend = (uint16_t)(enc.pend + got);
+      }
+      if (!enc.pend) break;                       // end of file and nothing pending: stream complete
+      rawSent += enc.pend;
+      blkLen = (uint16_t)enc.encodeBlock(blk); blkPos = 0;
+    }
+    return n;
+  }
+};
+
+// ---- PX1 upload -----------------------------------------------------------------------------------------------
+static constexpr uint32_t FILES_UPLOAD_MAX_PAYLOAD = 600;   // the page's encoder writes 256 B chunks (<= 263 B)
+static const char FILES_UPLOAD_TMP[] = "/.upload.part";
+struct FilesUpload {
+  px1::Decoder dec;
+  uint8_t blk[px1::BLOCK_HEADER + FILES_UPLOAD_MAX_PAYLOAD];
+  uint16_t have = 0, need = px1::BLOCK_HEADER;   // bytes of the current block buffered / needed
+  uint16_t rp = 0;                               // decoder read position in blk
+  uint8_t magic[6]; uint8_t magicHave = 0, mi = 0;
+  File out;
+  uint32_t expect = 0, written = 0;
+  bool failed = false, started = false;
+  char err[64] = "";
+  String target;
+  bool overwrite = false;
+  static int rd(void* c) { FilesUpload& u = *(FilesUpload*)c; if (u.mi < 6) return u.mi < u.magicHave ? u.magic[u.mi++] : -1; return u.rp < u.have ? u.blk[u.rp++] : -1; }
+  void fail(const char* e) { if (!failed) { failed = true; platformSnprintf(err, sizeof err, "%s", e); } }
+};
+static FilesUpload* files_upload = nullptr;
+static uint32_t files_upload_last_ms = 0;
+static void filesUploadDrop() {
+  if (!files_upload) return;
+  if (files_upload->out) files_upload->out.close();
+  LittleFS.remove(FILES_UPLOAD_TMP);
+  delete files_upload; files_upload = nullptr;
+}
+static void filesUploadBlock(FilesUpload& u) {
+  // One complete block is in u.blk: decode its raw bytes and append them.
+  u.rp = 0;
+  u.dec.blockBytes = 0;                 // padding of the previous block lived in the previous buffer
+  uint8_t outb[64]; unsigned on = 0;
+  const uint32_t h = ((uint32_t)u.blk[0] << 16) | ((uint32_t)u.blk[1] << 8) | u.blk[2];
+  const uint32_t raw = ((h >> 11) & 0x1FF) + 1;
+  for (uint32_t i = 0; i < raw; ++i) {
+    const int c = u.dec.get();
+    if (c < 0) { u.fail("PX1 decode error"); return; }
+    outb[on++] = (uint8_t)c;
+    if (on == sizeof outb || i + 1 == raw) {
+      if (u.out.write(outb, on) != on) { u.fail("flash write failed (full?)"); return; }
+      u.written += on; flashguard::noteWritten(on); on = 0;
+    }
+  }
+  if (u.written > u.expect) u.fail("more data than the announced size");
+}
+static void filesUploadBody(AsyncWebServerRequest* r, uint8_t* data, size_t len, size_t index, size_t total) {
+  if (index == 0) {
+    if (files_upload && (uint32_t)(millis() - files_upload_last_ms) < 15000UL) return;   // another upload is live
+    filesUploadDrop();
+    files_upload = new (std::nothrow) FilesUpload();
+    if (!files_upload) return;                                   // reported by the request handler
+    FilesUpload& u = *files_upload;
+    String path;
+    if (!adminAuth(r)) { u.fail("auth"); }
+    else if (filesWorldRunning()) u.fail("A world is running: files are read-only");
+    else if (!filesParam(r, "path", path) || !filesPathOk(path) || path == "/" || path == FILES_UPLOAD_TMP) u.fail("Invalid path");
+    else if (filesIsActiveLogUnder(path)) u.fail("That is the session log being recorded");
+    else if (filesIsDir(path)) u.fail("A folder has that name");
+    else if (!filesIsDir(filesParent(path))) u.fail("Target folder missing");
+    else {
+      u.target = path;
+      u.expect = (uint32_t)filesNumParam(r, "size", 0, 0x7fffffffUL);
+      u.overwrite = r->hasParam("overwrite");
+      if (LittleFS.exists(path) && !u.overwrite) u.fail("Target exists (tick overwrite)");
+      flashguard::probe();
+      if (!u.failed && flashguard::freeBytes() < u.expect + MINESPCLONE_FLASH_LOG_RESERVE) u.fail("Not enough free flash (keeps the 128 KB reserve)");
+      if (!u.failed) { u.out = LittleFS.open(FILES_UPLOAD_TMP, "w"); if (!u.out) u.fail("cannot create temp file"); }
+    }
+    u.started = true;
+  }
+  files_upload_last_ms = millis();
+  if (!files_upload || files_upload->failed) return;
+  FilesUpload& u = *files_upload;
+  for (size_t i = 0; i < len && !u.failed; ++i) {
+    const uint8_t c = data[i];
+    if (u.magicHave < 6) {
+      u.magic[u.magicHave++] = c;
+      if (u.magicHave == 6) {
+        if (memcmp(u.magic, px1::FILE_MAGIC, 6) != 0) { u.fail("not a PX1 stream"); break; }
+        u.dec.begin(FilesUpload::rd, &u);          // reads the 6 magic bytes back through rd()
+        if (u.dec.error) u.fail("bad PX1 header");
+      }
+      continue;
+    }
+    u.blk[u.have++] = c;
+    if (u.have == px1::BLOCK_HEADER) {
+      const uint32_t h = ((uint32_t)u.blk[0] << 16) | ((uint32_t)u.blk[1] << 8) | u.blk[2];
+      if ((h >> 20) != 0xA || (h & 0x7FF) > FILES_UPLOAD_MAX_PAYLOAD) { u.fail("bad PX1 block"); break; }
+      u.need = (uint16_t)(px1::BLOCK_HEADER + (h & 0x7FF));
+    }
+    if (u.have >= px1::BLOCK_HEADER && u.have == u.need) { filesUploadBlock(u); u.have = 0; u.need = px1::BLOCK_HEADER; }
+  }
+  (void)total;
+}
+// Called after the body: finish, rename, reply.
+static void filesApiUpload(AsyncWebServerRequest* r) {
+  if (!adminAuth(r)) return;
+  if (!files_upload) { r->send_P(503, "text/plain", platformFlashP("No upload state (low heap or another upload running)")); return; }
+  FilesUpload& u = *files_upload;
+  if (!u.failed && (u.have || u.magicHave < 6)) u.fail("stream ended mid-block");
+  if (!u.failed && u.written != u.expect) u.fail("size mismatch after decoding");
+  if (u.out) u.out.close();
+  if (!u.failed) {
+    if (LittleFS.exists(u.target) && !LittleFS.remove(u.target)) u.fail("cannot replace the old file");
+    else if (!LittleFS.rename(FILES_UPLOAD_TMP, u.target)) u.fail("rename failed");
+  }
+  char b[128];
+  if (u.failed) {
+    platformSnprintf(b, sizeof b, "Upload failed: %s", u.err);
+    LittleFS.remove(FILES_UPLOAD_TMP);
+    r->send(u.err[0] == 'A' ? 423 : 400, "text/plain", b);
+  } else {
+    platformSnprintf(b, sizeof b, "{\"ok\":1,\"size\":%lu}", (unsigned long)u.written);
+    platformLog("[FILES] uploaded %s (%lu B, PX1 in flight)\n", u.target.c_str(), (unsigned long)u.written);
+    filesReplyJson(r, 200, b);
+  }
+  flashguard::probe();
+  delete files_upload; files_upload = nullptr;
+}
+
 static void filesApiDownload(AsyncWebServerRequest* r) {
   String path;
   if (!filesGate(r, "path", path)) return;
   File f = LittleFS.open(path, "r");
   const bool bad = !f || f.isDirectory();
+  const unsigned long size = bad ? 0 : (unsigned long)f.size();
   if (f) f.close();
   if (bad) { r->send_P(404, "text/plain", platformFlashP("Not a file")); return; }
-  auto* resp = r->beginResponse(LittleFS, path, "application/octet-stream", true);
+  unsigned long off = filesNumParam(r, "off", 0, 0x7fffffffUL);
+  if (off > size) off = size;
+  // V63bm: file contents travel as a PX1 stream (the page decodes it). .px1 logs are already PX1 and go as they
+  // are. If the encoder (~2.6 KB) does not fit in the heap, the raw file is sent and X-PX1 says so.
+  String px; filesParam(r, "px1", px);
+  const bool wantPx1 = !path.endsWith(".px1") && px != "0";
+  if (wantPx1 && (uint32_t)ESP.getFreeHeap() >= sizeof(FilesPx1Download) + FILES_MIN_HEAP) {
+    FilesPx1Download* st = new (std::nothrow) FilesPx1Download();
+    if (st) {
+      st->f = LittleFS.open(path, "r");
+      st->enc.reset();
+      if (st->f && (!off || st->f.seek((uint32_t)off))) {
+        std::shared_ptr<FilesPx1Download> sp(st);
+        auto* resp = r->beginChunkedResponse("application/octet-stream", [sp](uint8_t* b, size_t m, size_t) -> size_t { return sp->fill(b, m); });
+        resp->addHeader("Cache-Control", "no-store");
+        resp->addHeader("X-PX1", "1");
+        resp->addHeader("X-File-Size", String(size));
+        resp->addHeader("X-Offset", String(off));
+        r->send(resp);
+        return;
+      }
+      delete st;
+    }
+  }
+  if (!off) {
+    auto* resp = r->beginResponse(LittleFS, path, "application/octet-stream", true);
+    resp->addHeader("Cache-Control", "no-store");
+    resp->addHeader("X-PX1", "0");
+    resp->addHeader("X-File-Size", String(size));
+    r->send(resp);
+    return;
+  }
+  // Raw tail from an offset (live view of a .px1 log, or the low-heap fallback).
+  struct Tail { File f; };
+  std::shared_ptr<Tail> t(new (std::nothrow) Tail());
+  if (!t) { r->send_P(503, "text/plain", platformFlashP("Low heap; retry")); return; }
+  t->f = LittleFS.open(path, "r");
+  if (!t->f || !t->f.seek((uint32_t)off)) { r->send_P(404, "text/plain", platformFlashP("Not a file")); return; }
+  auto* resp = r->beginChunkedResponse("application/octet-stream", [t](uint8_t* b, size_t m, size_t) -> size_t {
+    const int n = t->f.read(b, m); return n > 0 ? (size_t)n : 0; });
   resp->addHeader("Cache-Control", "no-store");
+  resp->addHeader("X-PX1", "0");
+  resp->addHeader("X-File-Size", String(size));
+  resp->addHeader("X-Offset", String(off));
   r->send(resp);
 }
 
@@ -205,17 +617,77 @@ button{font:inherit;padding:5px 9px;margin:2px}pre{white-space:pre;overflow:auto
 .bar{height:8px;background:#334155;border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:#38bdf8}
 .warn{background:#7c2d12;border-radius:6px;padding:6px;margin:6px 0}.mut{color:#94a3b8}input{font:inherit;padding:4px;width:7em}
 </style></head><body>
-<h2>Files <span class="mut">(read-only)</span></h2><a href="/">Remote controls</a> · <a href="/admin">Administration</a> · <a href="/bench">Benchmark</a>
-<div id="warn" class="warn" hidden>A world is running: files may be mid-write, so reads are a snapshot. Stop the world in /admin for a consistent copy.</div>
+<h2>Files <span class="mut" id="mode"></span></h2><a href="/">Remote controls</a> · <a href="/admin">Administration</a> · <a href="/bench">Benchmark</a>
+<div id="warn" class="warn" hidden>A world is running: files are read-only (no rename, copy, move, delete, new folder or upload), and files may be mid-write, so reads are a snapshot. Stop the world in /admin to change files.</div>
 <section><div id="crumbs"></div><div class="bar"><i id="use"></i></div><div id="fsinfo" class="mut"></div>
 <table><thead><tr><th><input type="checkbox" id="all" style="width:auto"></th><th>Name</th><th class="n">Size</th><th></th></tr></thead><tbody id="rows"></tbody></table>
 <div id="msg" class="mut" role="status"></div>
 <button id="refresh">Refresh</button><button id="up">Up</button>
-<button id="zip">Export ZIP (selected, or this folder)</button><button id="mapjson">Export map JSON (this world folder)</button></section>
+<button id="zip">Export ZIP (selected, or this folder)</button><button id="mapjson">Export map JSON (this world folder)</button>
+<br><button id="mkdir" class="w">New folder</button><button id="upbtn" class="w">Upload files</button><input type="file" id="upfile" multiple hidden>
+<label><input type="checkbox" id="overwrite" style="width:auto"> overwrite</label> <span class="mut">Transfers are PX1-compressed in flight.</span></section>
+<section id="view" hidden><b id="vtitle"></b> <label><input type="checkbox" id="vfollow" style="width:auto"> Follow (live)</label> <button id="vtxt">Save as .txt</button><button id="vclose">Close</button>
+<div id="vinfo" class="mut"></div><pre id="vbody" style="max-height:60vh"></pre></section>
 <section id="info" hidden><b id="ititle"></b><pre id="itext"></pre></section>
 <section id="hex" hidden><b id="htitle"></b> <input id="hoff" value="0"> <button id="hgo">Go</button><button id="hprev">Prev</button><button id="hnext">Next</button><pre id="hbody"></pre></section>
 <script>
-const $=id=>document.getElementById(id);let cwd='/',sel=new Set(),hexPath='',hexOff=0,hexSize=0;
+const $=id=>document.getElementById(id);let cwd='/',sel=new Set(),hexPath='',hexOff=0,hexSize=0,running=false,activeLog='';
+// ---- PX1 (V63bm): same format as firmware px1.h. Stream = "PX1L",1,10 then blocks of a 24-bit header
+// (0xA | raw-1:9 | payload bytes:11) + payload. Decoder state carries across blocks; feed() takes any split.
+const PX1_MAGIC=[80,88,49,76,1,10];
+function lruTouch(c,x){const i=c.indexOf(x);if(i>=0)c.splice(i,1);else if(c.length>=16)c.pop();c.unshift(x)}  // move-to-front, 16 entries
+class PX1Dec{constructor(){this.pend=new Uint8Array(0);this.magic=false;this.hist=new Uint8Array(65536);this.n=0;this.abs=[];this.del=[];this.prev=0;this.init=0;this.raw=0;this.packed=0}
+ feed(chunk){const b=new Uint8Array(this.pend.length+chunk.length);b.set(this.pend);b.set(chunk,this.pend.length);let p=0;const out=[];
+  if(!this.magic){if(b.length<6){this.pend=b;return new Uint8Array(0)}for(let i=0;i<6;i++)if(b[i]!==PX1_MAGIC[i])throw Error('not a PX1 stream');this.magic=true;p=6}
+  while(p+3<=b.length){const h=b[p]<<16|b[p+1]<<8|b[p+2];if(h>>>20!==10)throw Error('bad PX1 block at '+(this.packed+p));const raw=((h>>11)&511)+1,len=h&2047;
+   if(p+3+len>b.length)break;this.block(b.subarray(p+3,p+3+len),raw,out);p+=3+len}
+  this.packed+=p;this.pend=b.slice(p);this.raw+=out.length;return Uint8Array.from(out)}
+ emit(x,out){this.hist[this.n&65535]=x;this.n++;lruTouch(this.abs,x);lruTouch(this.del,(x-this.prev)&255);this.prev=x;out.push(x)}
+ block(pl,raw,out){let bp=0;const end=out.length+raw,S=this;
+  const bit=()=>{if((bp>>3)>=pl.length)throw Error('PX1 block overrun');const v=(pl[bp>>3]>>(7-(bp&7)))&1;bp++;return v};
+  const bits=k=>{let v=0;while(k--)v=v*2+bit();return v};
+  const cnt=()=>{let q=bit(),v=bits(4);while(q){q=bit();v=v*64+bits(6)}return v+1};
+  const vlq=()=>{let v=0;for(;;){const c=bit();v=v*128+bits(7);if(!c)return v+1}};
+  const lru=(d,i)=>{const c=d?S.del:S.abs;if(i>=c.length)throw Error('PX1 LRU index out of range');return d?(S.prev+c[i])&255:c[i]};
+  const put=x=>{if(out.length>=end)throw Error('PX1 op longer than its block');S.emit(x,out)};
+  while(out.length<end){const op=bits(3);
+   if(op===0){const d=bit();put(lru(d,bits(4)))}
+   else if(op===1){for(let k=cnt();k--;)put(bits(8))}
+   else if(op===2||op===3){for(let k=cnt();k--;)put(lru(op===3,bits(4)))}
+   else if(op===4||op===5){for(let g=cnt();g--;){const b0=bit(),b1=bit();let c,w;if(!b0&&!b1){c=2;w=3}else if(!b0){c=3;w=2}else if(!b1){c=6;w=1}else if(!bit()){c=5;w=1}else if(!bit()){c=4;w=1}else{c=1;w=4}
+     while(c--)put(lru(op===5,bits(w)))}}
+   else{const d=op===7,c=cnt();if(c===1){const dist=vlq(),len=vlq();if(dist>S.n||dist>65535)throw Error('PX1 LZ distance out of range');
+     for(let k=0;k<len;k++){const src=S.n-dist,v=S.hist[src&65535];if(d){const bef=src===0?S.init:S.hist[(src-1)&65535];put((S.prev+((v-bef)&255))&255)}else put(v)}}
+    else{const v=bits(8);for(let k=c;k--;)put(d?(S.prev+v)&255:v)}}}}
+ done(){return this.pend.length===0}}
+function px1Decode(bytes){const d=new PX1Dec(),o=d.feed(bytes);if(!d.done())throw Error('PX1 stream ends mid-block');return o}
+// Encoder: port of px1::Encoder (RAW, fixed LRU streams, RLE, LZ; 1024 B window, 128x4 hash, lazy, 256 B blocks).
+function px1Encode(data){const W=1024,CH=256,SETS=128,WAYS=4,MG=8,out=[...PX1_MAGIC];let abs=[],head=new Int32Array(SETS*WAYS).fill(-1);
+ const cb=c=>{let v=c-1,g=0;while(v>>>(4+6*g))g++;return 5+7*g},vg=x=>{let v=x-1,g=1;while(v>>>=7)g++;return g};
+ const hash=i=>(Math.imul(data[i]<<16|data[i+1]<<8|data[i+2],2654435761)>>>20)%SETS;let ins=0;
+ const insertTo=(lim,end)=>{for(;ins<lim&&ins+2<end;ins++){const s=hash(ins)*WAYS;for(let w=WAYS-1;w>0;w--)head[s+w]=head[s+w-1];head[s]=ins}};
+ const find=(i,end)=>{if(i+3>end)return[0,0];const s=hash(i)*WAYS;let best=0,bd=0;for(let w=0;w<WAYS;w++){const c=head[s+w];if(c<0)continue;const d=i-c;if(d<1||d>W)continue;let l=0;while(i+l<end&&data[i+l]===data[c+l])l++;if(l>best||(l===best&&d<bd)){best=l;bd=d}}return best>=4?[best,bd]:[0,0]};
+ const lzg=(l,d)=>8*l-(8+8*vg(d)+8*vg(l))-MG;
+ for(let start=0;start<data.length;start+=CH){const end=Math.min(start+CH,data.length),absBefore=abs.slice();let bits=[];
+  const put=(v,n)=>{for(let k=n-1;k>=0;k--)bits.push((v/2**k|0)&1)};const count=c=>{const v=c-1;let g=0;while(v>>>(4+6*g))g++;put(g?1:0,1);put((v/2**(6*g)|0)&15,4);for(let q=g;q>0;q--){put(q>1?1:0,1);put((v/2**(6*(q-1))|0)&63,6)}};
+  const vlq=x=>{const v=x-1,g=vg(x);for(let i=g;i>0;i--){put(i>1?1:0,1);put((v/2**(7*(i-1))|0)&127,7)}};
+  const raw=(a,b)=>{if(a>=b)return;put(1,3);count(b-a);for(let k=a;k<b;k++)put(data[k],8)};
+  const lits=(a,b)=>{let rf=a,j=a;while(j<b){const sim=abs.slice();let k=0;while(j+k<b&&sim.indexOf(data[j+k])>=0){lruTouch(sim,data[j+k]);k++}
+    if(k>=4&&3+cb(k)+4*k<8*k){raw(rf,j);put(2,3);count(k);for(let q=0;q<k;q++){put(abs.indexOf(data[j+q]),4);lruTouch(abs,data[j+q])}j+=k;rf=j}else{lruTouch(abs,data[j]);j++}}raw(rf,b)};
+  let i=start,lit=start;
+  while(i<end){insertTo(i,end);let kind=0,bl=0,bd=0,bg=0;let run=1;while(i+run<end&&data[i+run]===data[i])run++;
+   if(run>=3){const g=8*run-(3+cb(run)+8)-MG;if(g>bg){kind=1;bl=run;bg=g}}
+   const [l,d]=find(i,end);if(l){const g=lzg(l,d);if(g>bg){kind=2;bl=l;bd=d;bg=g}}
+   if(!kind){i++;continue}
+   if(kind===2&&i+1<end){insertTo(i+1,end);const [l2,d2]=find(i+1,end);if(l2&&lzg(l2,d2)>bg+8){i++;continue}}
+   lits(lit,i);if(kind===1){put(6,3);count(bl);put(data[i],8)}else{put(6,3);put(0,5);vlq(bd);vlq(bl)}
+   for(let k=0;k<bl;k++)lruTouch(abs,data[i+k]);i+=bl;lit=i}
+  lits(lit,end);insertTo(end,end);
+  if(bits.length>8*(3+CH+1)){abs=absBefore;bits=[];raw(start,end);for(let k=start;k<end;k++)lruTouch(abs,data[k])}
+  while(bits.length%8)bits.push(0);const pl=bits.length/8,h=(10<<20)|((end-start-1)<<11)|pl;out.push(h>>>16&255,h>>>8&255,h&255);
+  for(let k=0;k<bits.length;k+=8){let v=0;for(let q=0;q<8;q++)v=v*2+bits[k+q];out.push(v)}}
+ return Uint8Array.from(out)}
+
 const join=(d,n)=>d==='/'?'/'+n:d+'/'+n,base=p=>p.slice(p.lastIndexOf('/')+1);
 const say=t=>{$('msg').textContent=t};
 async function getJSON(u){const r=await fetch(u,{cache:'no-store'});if(!r.ok)throw Error(u+' -> '+r.status+' '+await r.text());return r.json()}
@@ -225,18 +697,25 @@ async function listDir(dir,cap){const out=[];let start=0,meta=null,truncated=fal
  if(!j.more)break;if(!j.items.length)throw Error('Listing stalled in '+dir);start=out.length;
  if(cap&&out.length>=cap){truncated=true;break}if(out.length>=LIST_HARD_MAX)throw Error('Too many entries in '+dir+' (>'+LIST_HARD_MAX+'); refusing to export an incomplete list')}return{items:out,meta,truncated}}
 async function getBytes(path,off,len){const r=await fetch('/files/api/read?path='+encodeURIComponent(path)+'&off='+off+'&len='+len,{cache:'no-store'});if(!r.ok)throw Error('read '+r.status);return{bytes:new Uint8Array(await r.arrayBuffer()),size:+r.headers.get('X-File-Size')}}
-async function getFile(path){const r=await fetch('/files/api/download?path='+encodeURIComponent(path),{cache:'no-store'});if(!r.ok)throw Error('download '+path+' '+r.status);return new Uint8Array(await r.arrayBuffer())}
+// Downloads arrive as a PX1 stream (X-PX1: 1) and are decoded here; .px1 logs and the low-heap fallback come raw.
+async function fetchTail(path,off){const r=await fetch('/files/api/download?path='+encodeURIComponent(path)+'&off='+off,{cache:'no-store'});if(!r.ok)throw Error('download '+path+' '+r.status+' '+await r.text());
+ const b=new Uint8Array(await r.arrayBuffer());return{px1:r.headers.get('X-PX1')==='1',bytes:b,size:+r.headers.get('X-File-Size')}}
+async function getFile(path){const t=await fetchTail(path,0);return t.px1?px1Decode(t.bytes):t.bytes}
 async function walk(dir,out){const {items}=await listDir(dir,0);for(const it of items){const p=join(dir,it.n);if(it.d)await walk(p,out);else out.push({path:p,size:it.s})}return out}
 async function show(dir){try{say('Loading...');const {items,meta,truncated}=await listDir(dir,600);cwd=dir;sel.clear();$('all').checked=false;
- items.sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));$('warn').hidden=!meta.running;
- $('use').style.width=(meta.total?100*meta.used/meta.total:0)+'%';$('fsinfo').textContent=`LittleFS ${meta.used} / ${meta.total} B used · free heap ${meta.heap} B`;
+ items.sort((a,b)=>b.d-a.d||a.n.localeCompare(b.n));$('warn').hidden=!meta.running;running=!!meta.running;activeLog=meta.log||'';
+ $('mode').textContent=running?'(read-only: world running)':'';for(const b of document.querySelectorAll('.w'))b.disabled=running;
+ $('use').style.width=(meta.total?100*meta.used/meta.total:0)+'%';$('fsinfo').textContent=`LittleFS ${meta.used} / ${meta.total} B used · free ${meta.total-meta.used} B · free heap ${meta.heap} B`+(activeLog?` · recording ${activeLog}`:'');
  const c=$('crumbs');c.textContent='';let acc='';const root=document.createElement('a');root.textContent='/';root.onclick=()=>show('/');c.append(root);
  for(const part of dir.split('/').filter(Boolean)){acc+='/'+part;const p=acc,a=document.createElement('a');a.textContent=part;a.onclick=()=>show(p);c.append(' / ',a)}
  const tb=$('rows');tb.textContent='';for(const it of items){const p=join(dir,it.n),tr=tb.insertRow();
   const cb=document.createElement('input');cb.type='checkbox';cb.style.width='auto';cb.onchange=()=>{cb.checked?sel.add(p):sel.delete(p)};tr.insertCell().append(cb);
   const nc=tr.insertCell();if(it.d){const a=document.createElement('a');a.textContent=it.n+'/';a.onclick=()=>show(p);nc.append(a)}else nc.textContent=it.n;
   const sc=tr.insertCell();sc.className='n';sc.textContent=it.d?'':it.s;const ac=tr.insertCell();
-  if(!it.d){for(const [t,f] of [['Props',()=>props(p)],['Hex',()=>hexOpen(p)],['Download',()=>{location.href='/files/api/download?path='+encodeURIComponent(p)}]]){const b=document.createElement('button');b.textContent=t;b.onclick=f;ac.append(b)}}}
+  const acts=it.d?[]:[['View',()=>viewOpen(p)],['Props',()=>props(p)],['Hex',()=>hexOpen(p)],['Download',()=>download(p)]];
+  if(!it.d&&/\.px1$/.test(p))acts.push(['.px1',()=>{location.href='/files/api/download?path='+encodeURIComponent(p)}]);
+  for(const [t,f,w] of [...acts,['Rename',()=>renameP(p),1],['Copy',()=>copyP(p),1],['Move',()=>moveP(p),1],['Delete',()=>deleteP(p,it.d),1]]){
+   const b=document.createElement('button');b.textContent=t;b.onclick=f;if(w){b.className='w';b.disabled=running||(t!=='Copy'&&(p===activeLog||activeLog.startsWith(p+'/')))}ac.append(b)}}
  say(items.length+' entries'+(truncated?' (display capped at 600; exports still include every file)':''))}catch(e){say(String(e))}}
 $('all').onchange=e=>{for(const cb of document.querySelectorAll('#rows input')){if(cb.checked!==e.target.checked)cb.click()}};
 $('refresh').onclick=()=>show(cwd);$('up').onclick=()=>show(cwd.slice(0,cwd.lastIndexOf('/'))||'/');
@@ -297,7 +776,51 @@ $('mapjson').onclick=async()=>{try{const m=/^\/w(\d+)$/.exec(cwd);if(!m){say('Op
  for(const f of files){const n=base(f.path);if(n==='meta.bin'||/^r_-?\d+_-?\d+(_(dirty|bak|temp))?\.r55$/.test(n)){say(`Fetching ${++i}: ${f.path}`);bundle.files['/w0/'+n]=b64(await getFile(f.path))}else skipped.push(n)}
  if(!bundle.files['/w0/meta.bin']){say('No meta.bin in this folder; not a complete world');return}
  save(new Blob([JSON.stringify(bundle)],{type:'application/json'}),`world-w${m[1]}-map.json`);say(`Exported ${i} files for the map${skipped.length?'; skipped '+skipped.join(', '):''}`)}catch(e){say(String(e))}};
+// ---- file operations (queued on the ESP, run by its main loop; refused while a world runs)
+async function fileOp(op,path,to){const q='/files/api/op?op='+op+'&path='+encodeURIComponent(path)+(to?'&to='+encodeURIComponent(to):'');
+ const r=await fetch(q,{method:'POST'});if(r.status!==202){say(op+': '+await r.text());return false}const {seq}=await r.json();
+ for(let i=0;i<600;i++){await new Promise(f=>setTimeout(f,i<5?100:500));const s=await getJSON('/files/api/opstatus');if(s.seq===seq&&s.state===3){say(s.msg);await show(cwd);return !!s.ok}}
+ say(op+': still running; refresh later');return false}
+const parentOf=p=>p.slice(0,p.lastIndexOf('/'))||'/';
+function renameP(p){const n=prompt('New name for '+base(p),base(p));if(n&&n!==base(p)&&!n.includes('/'))fileOp('move',p,join(parentOf(p),n))}
+function copyP(p){const t=prompt('Copy '+p+' to (full path)',p.replace(/(\.[^./]*)?$/,'_copy$1'));if(t)fileOp('copy',p,t)}
+function moveP(p){const d=prompt('Move '+base(p)+' into folder',parentOf(p));if(d)fileOp('move',p,join(d.replace(/\/$/,'')||'/',base(p)))}
+function deleteP(p,dir){if(confirm('Delete '+p+(dir?' and everything inside it':'')+'?'))fileOp('delete',p)}
+$('mkdir').onclick=()=>{const n=prompt('New folder name in '+cwd);if(n&&!n.includes('/'))fileOp('mkdir',join(cwd,n))};
+// Download = the original bytes, PX1 in flight. A .px1 log is saved as its decoded .txt (the ".px1" button keeps it packed).
+async function download(p){try{say('Downloading '+p+'...');const t=await fetchTail(p,0),isLog=/\.px1$/.test(p),b=t.px1||isLog?px1Decode(t.bytes):t.bytes;
+ save(new Blob([b]),isLog?base(p).replace(/\.px1$/,'.txt'):base(p));say(`Downloaded ${base(p)}: ${b.length} B`+(t.px1||isLog?` (${t.bytes.length} B in flight, PX1)`:''))}catch(e){say(String(e))}}
+// ---- upload: compressed here, decoded by the ESP while it writes
+async function uploadFile(f){const data=new Uint8Array(await f.arrayBuffer()),z=px1Encode(data);
+ const q='/files/api/upload?path='+encodeURIComponent(join(cwd,f.name))+'&size='+data.length+($('overwrite').checked?'&overwrite=1':'');
+ const r=await fetch(q,{method:'POST',headers:{'Content-Type':'application/octet-stream'},body:z});
+ return `${f.name}: `+(r.ok?`${data.length} B sent as ${z.length} B PX1`:await r.text())}
+$('upbtn').onclick=()=>$('upfile').click();
+$('upfile').onchange=async e=>{const out=[];for(const f of e.target.files){say('Uploading '+f.name+'...');try{out.push(await uploadFile(f))}catch(x){out.push(f.name+': '+x)}}e.target.value='';await show(cwd);say(out.join(' · '))};
+// ---- text viewer with live follow. A .px1 log is fetched raw from the last offset and fed to one persistent
+// decoder (a block cut mid-way waits for the rest). Other files: each poll returns a fresh PX1 stream of the
+// new tail. Following the session being recorded asks the ESP to flush its log first, so new lines show within
+// about 2 s instead of at the next Log to Flash interval.
+let view=null;
+function viewStep(v,t){let bytes;
+ if(t.px1){bytes=px1Decode(t.bytes);v.off+=bytes.length}          // PX1 of the raw tail: offset counts raw bytes
+ else{bytes=v.dec?v.dec.feed(t.bytes):t.bytes;v.off+=t.bytes.length}  // raw file bytes (a .px1 log, or fallback)
+ v.wire+=t.bytes.length;v.size=t.size;v.text+=v.td.decode(bytes,{stream:true});
+ if(v.text.length>400000)v.text=v.text.slice(-300000);return bytes.length}
+async function viewPoll(v){if(view!==v)return;try{
+  if(v.path===activeLog&&$('vfollow').checked){await fetch('/files/api/logflush',{method:'POST'});await new Promise(f=>setTimeout(f,300))}
+  const t=await fetchTail(v.path,v.off);viewStep(v,t);
+  const body=$('vbody'),atEnd=body.scrollTop+body.clientHeight>=body.scrollHeight-20;body.textContent=v.text;if(atEnd)body.scrollTop=body.scrollHeight;
+  $('vinfo').textContent=`${v.size} B on flash`+(v.dec?` · ${v.dec.raw} B of text (${v.dec.raw?Math.round(100*v.dec.packed/v.dec.raw):0}%)`:'')+` · ${v.wire} B received`+(v.path===activeLog?' · session being recorded':'')}
+ catch(e){$('vinfo').textContent=String(e)}
+ if($('vfollow').checked&&view===v)v.timer=setTimeout(()=>viewPoll(v),2000)}
+function viewOpen(p){if(view&&view.timer)clearTimeout(view.timer);view={path:p,off:0,wire:0,size:0,text:'',td:new TextDecoder(),dec:/\.px1$/.test(p)?new PX1Dec():null};
+ $('view').hidden=false;$('vtitle').textContent=p;$('vbody').textContent='';$('vfollow').checked=p===activeLog;viewPoll(view)}
+$('vfollow').onchange=()=>{if(view){clearTimeout(view.timer);viewPoll(view)}};
+$('vclose').onclick=()=>{if(view)clearTimeout(view.timer);view=null;$('view').hidden=true};
+$('vtxt').onclick=()=>{if(view)save(new Blob([view.text],{type:'text/plain'}),base(view.path).replace(/\.px1$/,'')+'.txt')};
 show('/');
+
 </script></body></html>)FILES";
 
 static void fileRoutes() {
@@ -307,5 +830,9 @@ static void fileRoutes() {
   MSC_ROUTE("/files/api/stat", HTTP_GET, filesApiStat);
   MSC_ROUTE("/files/api/read", HTTP_GET, filesApiRead);
   MSC_ROUTE("/files/api/download", HTTP_GET, filesApiDownload);
+  MSC_ROUTE("/files/api/op", HTTP_POST, filesApiOp);
+  MSC_ROUTE("/files/api/opstatus", HTTP_GET, filesApiOpStatus);
+  MSC_ROUTE("/files/api/upload", HTTP_POST, filesApiUpload);   // body: filesUploadBody via MscRouter::handleBody
+  MSC_ROUTE("/files/api/logflush", HTTP_POST, filesApiLogFlush);
   MSC_ROUTE("/files", HTTP_GET, [](AsyncWebServerRequest* r) { if (adminAuth(r)) r->send_P(200, "text/html", FILES_HTML); });
 }

@@ -1,0 +1,6 @@
+# V63bj — Log Limit steps grow with the flash size
+**Timestamp:** 2026-12-09 07:00 WITA (UTC+08:00)
+Log Limit steps are now 32 / 64 / 128 / 256 / 512 / 768 / 1024 / 1536 / 2048 / 3072 / 4096 / 6144 / 8192 / 12288 / 16384 KB, and the menu only offers the steps that fit the LittleFS partition minus the 128 KB log reserve: a 2 MB partition (2,072,576 B) goes up to 1536 KB, a larger ESP32 partition goes further, and an unknown size stops at 1024 KB. A stored limit larger than the current flash allows is used at the largest step that fits. Default still 256 KB. The 128 KB log reserve and 48 KB save floor are unchanged, so a large log limit still cannot take the space saves need. `/logs/opts.cfg` v3 stores the limit in KB (V63be's v2 index and V63ba's v1 still load). The boot `[FLASH]` line shows `log limit L B (max M B)`. Version V63bj. Includes V63bi.
+Validation: source; host `tests/ui/log_limit_test.cpp` gains case 8 (largest step 1536 KB on the 2 MB mock, wrap from the largest step, clamping of a stored 6144 KB, unknown size up to 1024 KB, v3 round trip, v2 index 5 -> 1024 KB) and passes; UI goldens updated (Log Limit description only); firmware compile and hardware not run.
+
+Files: device_ui.h (LOG_LIMIT_KB, logLimitMaxIndex, logLimitEffective, opts v3, boot line), menu_tft_descriptions.h, firmware_version.h, tests/ui/log_limit_test.cpp, golden files.

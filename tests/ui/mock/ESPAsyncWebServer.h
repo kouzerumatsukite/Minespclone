@@ -4,9 +4,12 @@
 #include <map>
 #include <string>
 #include <vector>
+#include <functional>
+#include <memory>
 enum { HTTP_GET = 1, HTTP_POST = 2 };
 struct Param { String v; const String& value() const { return v; } };
 struct AsyncWebServerResponse { int code = 0; std::string type, body; std::map<std::string, std::string> hdr;
+  std::function<size_t(uint8_t*, size_t, size_t)> chunk;   // V63bm: chunked responses (pumped by send)
   void addHeader(const char* k, const char* v) { hdr[k] = v; } };
 struct AsyncResponseStream : AsyncWebServerResponse {
   size_t write(const uint8_t* b, size_t n) { body.append((const char*)b, n); return n; }
@@ -30,7 +33,10 @@ struct AsyncWebServerRequest {
   template<class FS_, class S_> AsyncWebServerResponse* beginResponse(FS_&, const S_&, const char* t, bool) { auto* r = new AsyncWebServerResponse; r->type = t; return r; }
   void send(int c, const char* = nullptr, const char* b = "") { sentCode = c; sentBody = b; }
   void send(int c, const char*, const String& b) { sentCode = c; sentBody = b.c_str(); }
-  void send(AsyncWebServerResponse* r) { sentCode = r->code; sentBody = r->body; resp = r; }
+  AsyncWebServerResponse* beginChunkedResponse(const char* t, std::function<size_t(uint8_t*, size_t, size_t)> f) { auto* r = new AsyncWebServerResponse; r->code = 200; r->type = t; r->chunk = f; return r; }
+  void send(AsyncWebServerResponse* r) {
+    if (r->chunk) { uint8_t b[128]; size_t i = 0; for (;;) { const size_t n = r->chunk(b, sizeof b, i); if (!n) break; r->body.append((const char*)b, n); i += n; } r->chunk = nullptr; }
+    sentCode = r->code; sentBody = r->body; resp = r; }
   void send_P(int c, const char*, const char* b) { sentCode = c; sentBody = b; }
 };
 typedef void (*ArRequestHandlerFunction)(AsyncWebServerRequest*);
@@ -39,6 +45,7 @@ struct AsyncWebHandler {
   virtual bool canHandle(AsyncWebServerRequest*) const { return false; }   // const, as in ESPAsyncWebServer 3.x
   virtual void handleRequest(AsyncWebServerRequest*) {}
   virtual bool isRequestHandlerTrivial() const { return true; }
+  virtual void handleBody(AsyncWebServerRequest*, uint8_t*, size_t, size_t, size_t) {}
 };
 struct AsyncWebServer {
   std::vector<std::string> order; std::map<std::string, std::function<void(AsyncWebServerRequest*)>> routes; bool started = false;

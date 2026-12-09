@@ -290,7 +290,8 @@ static inline void ditherView(OledMenuCanvas& c, const uint16_t* view, int srcSt
       c.setPixel(x, dstY + y, ditherPixel565(view[(srcRowOffset + y) * srcStride + x], x, dstY + y));
 }
 // net = pre-formatted "STA <ip>" or "AP <ip>" (caller alternates every 4 s); slots = slab pool used/total.
-struct HudView { int fps; const char* net; int slotsUsed; int slotsTotal; int selectedBlock; const char* blockName; int heapKb; bool lowHeap; };
+// alert (V63be): when set, replaces the network line with an inverted warning, e.g. "FLASH FULL".
+struct HudView { int fps; const char* net; int slotsUsed; int slotsTotal; int selectedBlock; const char* blockName; int heapKb; bool lowHeap; const char* alert = nullptr; };
 static inline void gameCrosshair(OledMenuCanvas& c) {
   // 9x9 sprite: '.' = leave the scene untouched, '#' = black, 'o' = white.
   static const char* const SPR[9] = {
@@ -312,23 +313,27 @@ static inline void gameCrosshair(OledMenuCanvas& c) {
       else if (k == 'o') c.fillRect(x0 + x, y0 + y, 1, 1, true);
     }
 }
-// Yellow HUD band (rows 0..15), Nx6 font, two lines at y=1 and y=8.
+// Yellow HUD band (rows 0..15), Nx6 font, two lines at y=1 and y=9, no separator line (V63bg).
+// Inverted boxes (alert rows 0..7, low heap rows 8..15) sit one row above their text and end one row below it.
 // Left: network line (STA/AP alternating) and slab slot usage + selected block. Right: fps and heap (heap inverted when low).
 static inline void gameHud(OledMenuCanvas& c, const HudView& h) {
   c.fillRect(0, 0, OLED_MENU_W, 16, false);
   char t[32];
   const int RIGHT_W = 40;
-  c.drawTextClippedSmall(2, 1, h.net ? h.net : "", true, OLED_MENU_W - RIGHT_W - 4);
+  if (h.alert) {
+    const int aw = OledMenuCanvas::textWidthSmall(h.alert);
+    c.fillRect(0, 0, aw + 4, 8, true);
+    c.drawTextClippedSmall(2, 1, h.alert, false, OLED_MENU_W - RIGHT_W - 4);
+  } else c.drawTextClippedSmall(2, 1, h.net ? h.net : "", true, OLED_MENU_W - RIGHT_W - 4);
   snprintf(t, sizeof(t), "heap %dK", h.heapKb);
   const int w = OledMenuCanvas::textWidthSmall(t);
   snprintf(t, sizeof(t), "Slot %d/%d [%d] %s", h.slotsUsed, h.slotsTotal, h.selectedBlock, h.blockName ? h.blockName : "");
-  c.drawTextClippedSmall(2, 8, t, true, OLED_MENU_W - w - 8);
+  c.drawTextClippedSmall(2, 9, t, true, OLED_MENU_W - w - 8);
   snprintf(t, sizeof(t), "%d fps", h.fps);
   c.drawTextClippedSmall(OLED_MENU_W - OledMenuCanvas::textWidthSmall(t) - 2, 1, t, true, RIGHT_W);
   snprintf(t, sizeof(t), "heap %dK", h.heapKb);
-  if (h.lowHeap) { c.fillRect(OLED_MENU_W - w - 4, 7, w + 3, 8, true); c.drawTextClippedSmall(OLED_MENU_W - w - 2, 8, t, false, RIGHT_W); }
-  else c.drawTextClippedSmall(OLED_MENU_W - w - 2, 8, t, true, RIGHT_W);
-  c.hline(0, 15, OLED_MENU_W, true);
+  if (h.lowHeap) { c.fillRect(OLED_MENU_W - w - 4, 8, w + 3, 8, true); c.drawTextClippedSmall(OLED_MENU_W - w - 2, 9, t, false, RIGHT_W); }
+  else c.drawTextClippedSmall(OLED_MENU_W - w - 2, 9, t, true, RIGHT_W);
 }
 static inline void renderGameplay(OledMenuCanvas& c, const uint16_t* view, int viewStride, int viewRows, const HudView& h, bool crosshair = true) {
   c.clear();

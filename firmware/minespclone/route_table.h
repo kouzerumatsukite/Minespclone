@@ -11,7 +11,7 @@
 class AsyncWebServerRequest;
 typedef void (*MscRouteFn)(AsyncWebServerRequest*);
 
-static constexpr unsigned MSC_MAX_ROUTES = 12;
+static constexpr unsigned MSC_MAX_ROUTES = 16;   // V63bm: +4 /files routes (op, opstatus, upload, logflush)
 
 struct MscRoute {
   const char* path;   // PGM_P on ESP8266 (use MSC_ROUTE)

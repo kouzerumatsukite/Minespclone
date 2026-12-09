@@ -173,6 +173,8 @@ static void appLoop() {
   MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
 #endif
   serviceAdmin();
+  filesServiceOps();                                  // V63bm: queued /files operation (never while playing)
+  if (files_log_flush_req) { files_log_flush_req = false; menuLogRecordFlush(); }   // V63bm: live log view
 #if defined(ESP8266)
   MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_ADMIN_SERVICE,
                               stackProbePrior, stackProbeBaseline);

@@ -1,6 +1,7 @@
 // Host harness that compiles the REAL ESP8266 firmware headers (same include order as minespclone.ino)
 // against mock Arduino/LittleFS/WiFi/web/display headers in tests/ui/mock.
 #define ESP8266 1
+#define MINESPCLONE_VERSION "VTEST"
 #define ARDUINO_ARCH_ESP8266 1
 #include "mock/Arduino.h"
 #include "../../firmware/minespclone/device_platform.h"
@@ -36,12 +37,13 @@ static const StateInfo kStates[] = {
   {STATE_MENU_ENGINE, "ENGINE"}, {STATE_MENU_RENDER, "RENDER"}, {STATE_MENU_DISPLAY, "DISPLAY"}, {STATE_MENU_WIFI, "WIFI"},
   {STATE_MENU_LOG_SETTINGS, "LOG_SETTINGS"}, {STATE_MENU_LOG_FILES, "LOG_FILES"},
   {STATE_MENU_LOG_WIPE_CONFIRM, "LOG_WIPE_CONFIRM"}, {STATE_MENU_LOG_CATEGORIES, "LOG_CATEGORIES"},
+  {STATE_MENU_LOG_STORAGE, "LOG_STORAGE"}, {STATE_MENU_LOG_TRIM_CONFIRM, "LOG_TRIM_CONFIRM"},
 };
 static const char* stateName(int s) { for (auto& k : kStates) if ((int)k.s == s) return k.name; return s == STATE_PLAYING ? "PLAYING" : s == STATE_SPLASH ? "SPLASH" : "?"; }
 
 static EngineConfig g_cfg0; static uint8_t g_mode0, g_plane0; static uint32_t g_seed0;
 static void resetWorld() {
-  cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0;
+  cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; log_limit_index = LOG_LIMIT_DEFAULT; log_limit_pending = 0xFF;
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
   g_mock_millis = 5000; g_mock_free_heap = 20000;
 }

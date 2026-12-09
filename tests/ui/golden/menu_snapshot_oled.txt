@@ -40,9 +40,9 @@
 [LOG_SETTINGS c2] row1="Send live log lines to web clients over the WebSocket. Turn off to save heap and Wi-Fi time. Re" (329px) row2="" (0px) maxT=295 hash_start=CC7653D7 hash_end=BBB449B8
 [LOG_SETTINGS c3] row1="Choose which kinds of lines are logged. Error/fail/crash lines always show." (264px) row2="" (0px) maxT=140 hash_start=7302AB75 hash_end=AA70F58F
 [LOG_SETTINGS c4] row1="Open the live rolling console history. Arrow keys scroll; Select returns here." (265px) row2="" (0px) maxT=141 hash_start=B06A416D hash_end=C8E70CA6
-[LOG_SETTINGS c5] row1="Browse saved session log files on LittleFS. Newest sessions appear first." (257px) row2="" (0px) maxT=133 hash_start=6827D810 hash_end=7F2C7637
-[LOG_SETTINGS c6] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=EA4DA49D hash_end=52AFF9B9
-[LOG_SETTINGS c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=AA0F7F6D hash_end=AA0F7F6D
+[LOG_SETTINGS c5] row1="Browse saved session log files on LittleFS. Newest sessions appear first." (257px) row2="" (0px) maxT=133 hash_start=3732E75F hash_end=C14353E8
+[LOG_SETTINGS c6] row1="Log size limit, flash usage and wiping saved logs." (172px) row2="" (0px) maxT=48 hash_start=1894C740 hash_end=D8B55A2E
+[LOG_SETTINGS c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=963C36FF hash_end=963C36FF
 [LOG_FILES c0] row1="No recorded sessions were found in /logs." (145px) row2="" (0px) maxT=21 hash_start=6AB94FB1 hash_end=FDFE9719
 [LOG_FILES c1] row1="" (0px) row2="" (0px) maxT=0 hash_start=EE92FFA6 hash_end=EE92FFA6
 [LOG_WIPE_CONFIRM c0] row1="Keep all recorded session logs." (108px) row2="" (0px) maxT=0 hash_start=6265A157 hash_end=6265A157
@@ -55,6 +55,13 @@
 [LOG_CATEGORIES c5] row1="[TRACE] [STACK-PROBE] [MEM] [HEAP]: stage trace and memory probes." (259px) row2="" (0px) maxT=135 hash_start=AA01ABB8 hash_end=5C70FC88
 [LOG_CATEGORIES c6] row1="Everything else: UI, Wi-Fi, world/save, commands, untagged lines." (234px) row2="" (0px) maxT=110 hash_start=D78D13AD hash_end=DC84A2B0
 [LOG_CATEGORIES c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=AFDB551A hash_end=AFDB551A
+[LOG_STORAGE c0] row1="Most flash all session logs may use. Steps go up to the flash size minus 128 KB. Oldest session" (333px) row2="" (0px) maxT=425 hash_start=95C3F138 hash_end=550A1607
+[LOG_STORAGE c1] row1="Flash used by saved session logs now. Select to recount." (197px) row2="" (0px) maxT=73 hash_start=4F49E4F8 hash_end=46485C2A
+[LOG_STORAGE c2] row1="Free LittleFS space. Logs stop below 128 KB free and gameplay saves below 48 KB, so the world c" (348px) row2="" (0px) maxT=293 hash_start=0C9713B3 hash_end=CB5446F2
+[LOG_STORAGE c3] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=1995D7C6 hash_end=22191DFE
+[LOG_STORAGE c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=E6C71426 hash_end=E6C71426
+[LOG_TRIM_CONFIRM c0] row1="Keep all saved logs and the previous limit." (146px) row2="" (0px) maxT=22 hash_start=99BEAB74 hash_end=71E150F4
+[LOG_TRIM_CONFIRM c1] row1="Delete the oldest session logs until the total fits the new limit." (219px) row2="" (0px) maxT=95 hash_start=D2441798 hash_end=AFCCDD78
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/145
@@ -154,6 +161,6 @@ five shift states render differently: yes
 [UI] OLED menu | page WI-FI SETTINGS
 [UI] OLED menu | action Scan Wi-Fi
 [UI] OLED menu | Wi-Fi scan list
-[UI] V63bc gameplay started, shown on TFT screen, output mode 0 Normal
+[UI] VTEST gameplay started, shown on TFT screen, output mode 0 Normal
 [UI] gameplay stopped, back in the OLED menu
 [UI] OLED menu | page MINESPCLONE MENU

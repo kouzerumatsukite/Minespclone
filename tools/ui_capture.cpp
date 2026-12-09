@@ -9,6 +9,7 @@
 #define UI_CAPTURE_OLED 0
 #endif
 #define ESP8266 1
+#define MINESPCLONE_VERSION "VTEST"
 #define ARDUINO_ARCH_ESP8266 1
 #include "../tests/ui/mock/Arduino.h"
 #include "../firmware/minespclone/device_platform.h"
@@ -26,6 +27,7 @@ static const StateInfo kStates[] = {
   {STATE_MENU_ENGINE, "ENGINE"}, {STATE_MENU_RENDER, "RENDER"}, {STATE_MENU_DISPLAY, "DISPLAY"}, {STATE_MENU_WIFI, "WIFI"},
   {STATE_MENU_LOG_SETTINGS, "LOG_SETTINGS"}, {STATE_MENU_LOG_FILES, "LOG_FILES"},
   {STATE_MENU_LOG_WIPE_CONFIRM, "LOG_WIPE_CONFIRM"}, {STATE_MENU_LOG_CATEGORIES, "LOG_CATEGORIES"},
+  {STATE_MENU_LOG_STORAGE, "LOG_STORAGE"}, {STATE_MENU_LOG_TRIM_CONFIRM, "LOG_TRIM_CONFIRM"},
 };
 
 static void writePpm(const std::string& path, int scale) {

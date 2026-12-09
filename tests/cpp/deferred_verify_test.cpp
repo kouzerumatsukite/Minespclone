@@ -63,6 +63,31 @@ int main() {
   serviceDirtySaveQueue(400000 + 5000);
   CHECK((getRingColumn(cx, cz).dirty >> sy) & 1U);
   CHECK(!pending_verify.active);
+  // 6. (V63bd) Append fails on a corrupt region log: stage is recorded, saves back off and fail fast, edits stay dirty.
+  freshWorld();
+  save_backoff_active = false; save_fail_count = 0;
+  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_STONE, false));
+  findDirty(cx, cz, sy); CHECK(cx >= 0);
+  {
+    const int32_t gx = (stream_offset_x >> 3) + cx, gz = (stream_offset_z >> 3) + cz;
+    char path[64], d[64]; regionstore::path(path, sizeof(path), cfg.world_slot, gx, gz);
+    regionstore::variant(d, path, "_dirty.r55");
+    const std::string q = std::string("saves") + d;   // native platform maps "/w0/..." to ./saves/w0/...
+    std::FILE* f = std::fopen(q.c_str(), "wb");
+    CHECK(f != nullptr);
+    if (f) { const char junk[40] = "this is not a region record at all...."; std::fwrite(junk, 1, sizeof junk, f); std::fclose(f); }
+    regionstore::invalidateCache();
+  }
+  CHECK(!saveColumnIfDirty(cx, cz));
+  CHECK(regionstore::lastAppendFail == 3);           // corrupt-log
+  CHECK(save_backoff_active && save_fail_count == 1);
+  CHECK(!saveColumnIfDirty(cx, cz));                 // fails fast inside the backoff window, no new attempt
+  CHECK(save_fail_count == 1);
+  CHECK((getRingColumn(cx, cz).dirty >> sy) & 1U);   // edit kept in RAM
+  save_backoff_until_ms = millis() - 1;              // window over: a real attempt again
+  CHECK(!saveColumnIfDirty(cx, cz));
+  CHECK(save_fail_count == 2);
+  save_backoff_active = false;
   std::fprintf(stderr, "[T] deferred verify tests: %s (%d failed checks)\n", g_failures ? "FAIL" : "PASS", g_failures);
   return g_failures ? 1 : 0;
 }

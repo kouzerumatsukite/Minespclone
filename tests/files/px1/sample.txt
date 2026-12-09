@@ -1,0 +1,902 @@
+
+--- Minespclone VTEST session log ---
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (1800)
+[chunk] generated 1,1,7 region 0,0 source=physics in 1837 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 1874 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (1911)
+[chunk] generated 4,0,1 region 0,0 source=physics in 1948 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 1985 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (2022)
+[chunk] generated 7,3,4 region 0,0 source=physics in 2059 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 2096 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2133)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2170 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2207 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2244)
+[chunk] generated 4,1,1 region 0,0 source=physics in 2281 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 2318 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (2355)
+[chunk] generated 7,0,4 region 0,0 source=physics in 2392 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 2429 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (2466)
+[chunk] generated 1,3,7 region 0,0 source=physics in 2503 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 2540 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2577)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2614 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2651 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2688)
+[chunk] generated 7,1,4 region 0,0 source=physics in 1825 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 1862 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (1899)
+[chunk] generated 1,0,7 region 0,0 source=physics in 1936 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 1973 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (2010)
+[chunk] generated 4,3,1 region 0,0 source=physics in 2047 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 2084 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2121)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2158 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2195 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2232)
+[chunk] generated 1,1,7 region 0,0 source=physics in 2269 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 2306 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (2343)
+[chunk] generated 4,0,1 region 0,0 source=physics in 2380 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 2417 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (2454)
+[chunk] generated 7,3,4 region 0,0 source=physics in 2491 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 2528 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2565)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2602 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2639 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2676)
+[chunk] generated 4,1,1 region 0,0 source=physics in 1813 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 1850 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (1887)
+[chunk] generated 7,0,4 region 0,0 source=physics in 1924 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 1961 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (1998)
+[chunk] generated 1,3,7 region 0,0 source=physics in 2035 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 2072 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2109)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2146 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2183 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2220)
+[chunk] generated 7,1,4 region 0,0 source=physics in 2257 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 2294 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (2331)
+[chunk] generated 1,0,7 region 0,0 source=physics in 2368 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 2405 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (2442)
+[chunk] generated 4,3,1 region 0,0 source=physics in 2479 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 2516 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2553)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2590 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2627 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2664)
+[chunk] generated 1,1,7 region 0,0 source=physics in 1801 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 1838 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (1875)
+[chunk] generated 4,0,1 region 0,0 source=physics in 1912 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 1949 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (1986)
+[chunk] generated 7,3,4 region 0,0 source=physics in 2023 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 2060 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2097)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2134 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2171 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2208)
+[chunk] generated 4,1,1 region 0,0 source=physics in 2245 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 2282 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (2319)
+[chunk] generated 7,0,4 region 0,0 source=physics in 2356 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 2393 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (2430)
+[chunk] generated 1,3,7 region 0,0 source=physics in 2467 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 2504 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2541)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2578 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2615 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2652)
+[chunk] generated 7,1,4 region 0,0 source=physics in 2689 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 1826 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (1863)
+[chunk] generated 1,0,7 region 0,0 source=physics in 1900 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 1937 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (1974)
+[chunk] generated 4,3,1 region 0,0 source=physics in 2011 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 2048 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2085)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2122 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2159 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2196)
+[chunk] generated 1,1,7 region 0,0 source=physics in 2233 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 2270 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (2307)
+[chunk] generated 4,0,1 region 0,0 source=physics in 2344 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 2381 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (2418)
+[chunk] generated 7,3,4 region 0,0 source=physics in 2455 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 2492 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2529)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2566 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2603 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2640)
+[chunk] generated 4,1,1 region 0,0 source=physics in 2677 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 1814 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (1851)
+[chunk] generated 7,0,4 region 0,0 source=physics in 1888 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 1925 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (1962)
+[chunk] generated 1,3,7 region 0,0 source=physics in 1999 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 2036 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2073)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2110 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2147 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2184)
+[chunk] generated 7,1,4 region 0,0 source=physics in 2221 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 2258 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (2295)
+[chunk] generated 1,0,7 region 0,0 source=physics in 2332 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 2369 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (2406)
+[chunk] generated 4,3,1 region 0,0 source=physics in 2443 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 2480 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2517)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2554 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2591 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2628)
+[chunk] generated 1,1,7 region 0,0 source=physics in 2665 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 1802 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (1839)
+[chunk] generated 4,0,1 region 0,0 source=physics in 1876 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 1913 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (1950)
+[chunk] generated 7,3,4 region 0,0 source=physics in 1987 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 2024 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2061)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2098 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2135 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2172)
+[chunk] generated 4,1,1 region 0,0 source=physics in 2209 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 2246 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (2283)
+[chunk] generated 7,0,4 region 0,0 source=physics in 2320 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 2357 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (2394)
+[chunk] generated 1,3,7 region 0,0 source=physics in 2431 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 2468 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2505)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2542 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2579 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2616)
+[chunk] generated 7,1,4 region 0,0 source=physics in 2653 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 2690 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (1827)
+[chunk] generated 1,0,7 region 0,0 source=physics in 1864 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 1901 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (1938)
+[chunk] generated 4,3,1 region 0,0 source=physics in 1975 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 2012 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2049)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2086 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2123 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2160)
+[chunk] generated 1,1,7 region 0,0 source=physics in 2197 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 2234 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (2271)
+[chunk] generated 4,0,1 region 0,0 source=physics in 2308 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 2345 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (2382)
+[chunk] generated 7,3,4 region 0,0 source=physics in 2419 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 2456 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2493)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2530 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2567 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2604)
+[chunk] generated 4,1,1 region 0,0 source=physics in 2641 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 2678 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (1815)
+[chunk] generated 7,0,4 region 0,0 source=physics in 1852 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 1889 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (1926)
+[chunk] generated 1,3,7 region 0,0 source=physics in 1963 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 2000 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2037)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2074 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2111 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2148)
+[chunk] generated 7,1,4 region 0,0 source=physics in 2185 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 2222 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (2259)
+[chunk] generated 1,0,7 region 0,0 source=physics in 2296 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 2333 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (2370)
+[chunk] generated 4,3,1 region 0,0 source=physics in 2407 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 2444 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2481)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2518 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2555 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2592)
+[chunk] generated 1,1,7 region 0,0 source=physics in 2629 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 2666 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (1803)
+[chunk] generated 4,0,1 region 0,0 source=physics in 1840 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 1877 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (1914)
+[chunk] generated 7,3,4 region 0,0 source=physics in 1951 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 1988 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2025)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2062 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2099 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2136)
+[chunk] generated 4,1,1 region 0,0 source=physics in 2173 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 2210 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (2247)
+[chunk] generated 7,0,4 region 0,0 source=physics in 2284 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 2321 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (2358)
+[chunk] generated 1,3,7 region 0,0 source=physics in 2395 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 2432 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2469)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2506 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2543 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2580)
+[chunk] generated 7,1,4 region 0,0 source=physics in 2617 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 2654 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (2691)
+[chunk] generated 1,0,7 region 0,0 source=physics in 1828 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 1865 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (1902)
+[chunk] generated 4,3,1 region 0,0 source=physics in 1939 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 1976 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2013)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2050 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2087 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2124)
+[chunk] generated 1,1,7 region 0,0 source=physics in 2161 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 2198 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (2235)
+[chunk] generated 4,0,1 region 0,0 source=physics in 2272 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 2309 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (2346)
+[chunk] generated 7,3,4 region 0,0 source=physics in 2383 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 2420 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (2457)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2494 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2531 us
+[FPS] 3.0 fps | frame 3.0 ms | heap 0 (2568)
+[chunk] generated 4,1,1 region 0,0 source=physics in 2605 us
+[chunk] generated 5,2,8 region 0,0 source=physics in 2642 us
+[FPS] 6.3 fps | frame 6.0 ms | heap 0 (2679)
+[chunk] generated 7,0,4 region 0,0 source=physics in 1816 us
+[chunk] generated 8,1,2 region 0,0 source=physics in 1853 us
+[FPS] 0.2 fps | frame 0.0 ms | heap 0 (1890)
+[chunk] generated 1,3,7 region 0,0 source=physics in 1927 us
+[chunk] generated 2,0,5 region 0,0 source=physics in 1964 us
+[FPS] 3.1 fps | frame 3.0 ms | heap 0 (2001)
+[chunk] generated 4,2,1 region 0,0 source=physics in 2038 us
+[chunk] generated 5,3,8 region 0,0 source=physics in 2075 us
+[FPS] 6.0 fps | frame 6.0 ms | heap 0 (2112)
+[chunk] generated 7,1,4 region 0,0 source=physics in 2149 us
+[chunk] generated 8,2,2 region 0,0 source=physics in 2186 us
+[FPS] 0.3 fps | frame 0.0 ms | heap 0 (2223)
+[chunk] generated 1,0,7 region 0,0 source=physics in 2260 us
+[chunk] generated 2,1,5 region 0,0 source=physics in 2297 us
+[FPS] 3.2 fps | frame 3.0 ms | heap 0 (2334)
+[chunk] generated 4,3,1 region 0,0 source=physics in 2371 us
+[chunk] generated 5,0,8 region 0,0 source=physics in 2408 us
+[FPS] 6.1 fps | frame 6.0 ms | heap 0 (2445)
+[chunk] generated 7,2,4 region 0,0 source=physics in 2482 us
+[chunk] generated 8,3,2 region 0,0 source=physics in 2519 us
+[FPS] 0.0 fps | frame 0.0 ms | heap 0 (2556)
+[chunk] generated 1,1,7 region 0,0 source=physics in 2593 us
+[chunk] generated 2,2,5 region 0,0 source=physics in 2630 us
+[FPS] 3.3 fps | frame 3.0 ms | heap 0 (2667)
+[chunk] generated 4,0,1 region 0,0 source=physics in 1804 us
+[chunk] generated 5,1,8 region 0,0 source=physics in 1841 us
+[FPS] 6.2 fps | frame 6.0 ms | heap 0 (1878)
+[chunk] generated 7,3,4 region 0,0 source=physics in 1915 us
+[chunk] generated 8,0,2 region 0,0 source=physics in 1952 us
+[FPS] 0.1 fps | frame 0.0 ms | heap 0 (1989)
+[chunk] generated 1,2,7 region 0,0 source=physics in 2026 us
+[chunk] generated 2,3,5 region 0,0 source=physics in 2063 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 0 (2100)
+[chunk] generated 4,1,1 region 1,0 source=physics in 2137 us
+[chunk] generated 5,2,8 region 1,0 source=physics in 2174 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 0 (2211)
+[chunk] generated 7,0,4 region 1,0 source=physics in 2248 us
+[chunk] generated 8,1,2 region 1,0 source=physics in 2285 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 0 (2322)
+[chunk] generated 1,3,7 region 1,0 source=physics in 2359 us
+[chunk] generated 2,0,5 region 1,0 source=physics in 2396 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 0 (2433)
+[chunk] generated 4,2,1 region 1,0 source=physics in 2470 us
+[chunk] generated 5,3,8 region 1,0 source=physics in 2507 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 0 (2544)
+[chunk] generated 7,1,4 region 1,0 source=physics in 2581 us
+[chunk] generated 8,2,2 region 1,0 source=physics in 2618 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 0 (2655)
+[chunk] generated 1,0,7 region 1,0 source=physics in 2692 us
+[chunk] generated 2,1,5 region 1,0 source=physics in 1829 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 0 (1866)
+[chunk] generated 4,3,1 region 1,0 source=physics in 1903 us
+[chunk] generated 5,0,8 region 1,0 source=physics in 1940 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 0 (1977)
+[chunk] generated 7,2,4 region 1,0 source=physics in 2014 us
+[chunk] generated 8,3,2 region 1,0 source=physics in 2051 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 0 (2088)
+[chunk] generated 1,1,7 region 1,0 source=physics in 2125 us
+[chunk] generated 2,2,5 region 1,0 source=physics in 2162 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 0 (2199)
+[chunk] generated 4,0,1 region 1,0 source=physics in 2236 us
+[chunk] generated 5,1,8 region 1,0 source=physics in 2273 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 0 (2310)
+[chunk] generated 7,3,4 region 1,0 source=physics in 2347 us
+[chunk] generated 8,0,2 region 1,0 source=physics in 2384 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 0 (2421)
+[chunk] generated 1,2,7 region 1,0 source=physics in 2458 us
+[chunk] generated 2,3,5 region 1,0 source=physics in 2495 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 0 (2532)
+[chunk] generated 4,1,1 region 1,0 source=physics in 2569 us
+[chunk] generated 5,2,8 region 1,0 source=physics in 2606 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 0 (2643)
+[chunk] generated 7,0,4 region 1,0 source=physics in 2680 us
+[chunk] generated 8,1,2 region 1,0 source=physics in 1817 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 0 (1854)
+[chunk] generated 1,3,7 region 1,0 source=physics in 1891 us
+[chunk] generated 2,0,5 region 1,0 source=physics in 1928 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 0 (1965)
+[chunk] generated 4,2,1 region 1,0 source=physics in 2002 us
+[chunk] generated 5,3,8 region 1,0 source=physics in 2039 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 0 (2076)
+[chunk] generated 7,1,4 region 1,0 source=physics in 2113 us
+[chunk] generated 8,2,2 region 1,0 source=physics in 2150 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 0 (2187)
+[chunk] generated 1,0,7 region 1,0 source=physics in 2224 us
+[chunk] generated 2,1,5 region 1,0 source=physics in 2261 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 0 (2298)
+[chunk] generated 4,3,1 region 1,0 source=physics in 2335 us
+[chunk] generated 5,0,8 region 1,0 source=physics in 2372 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 0 (2409)
+[chunk] generated 7,2,4 region 1,0 source=physics in 2446 us
+[chunk] generated 8,3,2 region 1,0 source=physics in 2483 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 0 (2520)
+[chunk] generated 1,1,7 region 1,0 source=physics in 2557 us
+[chunk] generated 2,2,5 region 1,0 source=physics in 2594 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 0 (2631)
+[chunk] generated 4,0,1 region 1,0 source=physics in 2668 us
+[chunk] generated 5,1,8 region 1,0 source=physics in 1805 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 0 (1842)
+[chunk] generated 7,3,4 region 1,0 source=physics in 1879 us
+[chunk] generated 8,0,2 region 1,0 source=physics in 1916 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 0 (1953)
+[chunk] generated 1,2,7 region 1,0 source=physics in 1990 us
+[chunk] generated 2,3,5 region 1,0 source=physics in 2027 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 0 (2064)
+[chunk] generated 4,1,1 region 1,0 source=physics in 2101 us
+[chunk] generated 5,2,8 region 1,0 source=physics in 2138 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 0 (2175)
+[chunk] generated 7,0,4 region 1,0 source=physics in 2212 us
+[chunk] generated 8,1,2 region 1,0 source=physics in 2249 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 0 (2286)
+[chunk] generated 1,3,7 region 1,0 source=physics in 2323 us
+[chunk] generated 2,0,5 region 1,0 source=physics in 2360 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 0 (2397)
+[chunk] generated 4,2,1 region 1,0 source=physics in 2434 us
+[chunk] generated 5,3,8 region 1,0 source=physics in 2471 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 0 (2508)
+[chunk] generated 7,1,4 region 1,0 source=physics in 2545 us
+[chunk] generated 8,2,2 region 1,0 source=physics in 2582 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 0 (2619)
+[chunk] generated 1,0,7 region 1,0 source=physics in 2656 us
+[chunk] generated 2,1,5 region 1,0 source=physics in 2693 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 0 (1830)
+[chunk] generated 4,3,1 region 1,0 source=physics in 1867 us
+[chunk] generated 5,0,8 region 1,0 source=physics in 1904 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 0 (1941)
+[chunk] generated 7,2,4 region 1,0 source=physics in 1978 us
+[chunk] generated 8,3,2 region 1,0 source=physics in 2015 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 0 (2052)
+[chunk] generated 1,1,7 region 1,0 source=physics in 2089 us
+[chunk] generated 2,2,5 region 1,0 source=physics in 2126 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 0 (2163)
+[chunk] generated 4,0,1 region 1,0 source=physics in 2200 us
+[chunk] generated 5,1,8 region 1,0 source=physics in 2237 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 0 (2274)
+[chunk] generated 7,3,4 region 1,0 source=physics in 2311 us
+[chunk] generated 8,0,2 region 1,0 source=physics in 2348 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 0 (2385)
+[chunk] generated 1,2,7 region 1,0 source=physics in 2422 us
+[chunk] generated 2,3,5 region 1,0 source=physics in 2459 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 0 (2496)
+[chunk] generated 4,1,1 region 1,0 source=physics in 2533 us
+[chunk] generated 5,2,8 region 1,0 source=physics in 2570 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 0 (2607)
+[chunk] generated 7,0,4 region 1,0 source=physics in 2644 us
+[chunk] generated 8,1,2 region 1,0 source=physics in 2681 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 0 (1818)
+[chunk] generated 1,3,7 region 1,0 source=physics in 1855 us
+[chunk] generated 2,0,5 region 1,0 source=physics in 1892 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 0 (1929)
+[chunk] generated 4,2,1 region 1,0 source=physics in 1966 us
+[chunk] generated 5,3,8 region 1,0 source=physics in 2003 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 0 (2040)
+[chunk] generated 7,1,4 region 1,0 source=physics in 2077 us
+[chunk] generated 8,2,2 region 1,0 source=physics in 2114 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 0 (2151)
+[chunk] generated 1,0,7 region 1,0 source=physics in 2188 us
+[chunk] generated 2,1,5 region 1,0 source=physics in 2225 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 0 (2262)
+[chunk] generated 4,3,1 region 1,0 source=physics in 2299 us
+[chunk] generated 5,0,8 region 1,0 source=physics in 2336 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 0 (2373)
+[chunk] generated 7,2,4 region 1,0 source=physics in 2410 us
+[chunk] generated 8,3,2 region 1,0 source=physics in 2447 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 0 (2484)
+[chunk] generated 1,1,7 region 1,0 source=physics in 2521 us
+[chunk] generated 2,2,5 region 1,0 source=physics in 2558 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 0 (2595)
+[chunk] generated 4,0,1 region 1,0 source=physics in 2632 us
+[chunk] generated 5,1,8 region 1,0 source=physics in 2669 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 0 (1806)
+[chunk] generated 7,3,4 region 1,0 source=physics in 1843 us
+[chunk] generated 8,0,2 region 1,0 source=physics in 1880 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 0 (1917)
+[chunk] generated 1,2,7 region 1,0 source=physics in 1954 us
+[chunk] generated 2,3,5 region 1,0 source=physics in 1991 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 0 (2028)
+[chunk] generated 4,1,1 region 1,0 source=physics in 2065 us
+[chunk] generated 5,2,8 region 1,0 source=physics in 2102 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 0 (2139)
+[chunk] generated 7,0,4 region 1,0 source=physics in 2176 us
+[chunk] generated 8,1,2 region 1,0 source=physics in 2213 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 1 (2250)
+[chunk] generated 1,3,7 region 1,1 source=physics in 2287 us
+[chunk] generated 2,0,5 region 1,1 source=physics in 2324 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 1 (2361)
+[chunk] generated 4,2,1 region 1,1 source=physics in 2398 us
+[chunk] generated 5,3,8 region 1,1 source=physics in 2435 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 1 (2472)
+[chunk] generated 7,1,4 region 1,1 source=physics in 2509 us
+[chunk] generated 8,2,2 region 1,1 source=physics in 2546 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 1 (2583)
+[chunk] generated 1,0,7 region 1,1 source=physics in 2620 us
+[chunk] generated 2,1,5 region 1,1 source=physics in 2657 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 1 (2694)
+[chunk] generated 4,3,1 region 1,1 source=physics in 1831 us
+[chunk] generated 5,0,8 region 1,1 source=physics in 1868 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 1 (1905)
+[chunk] generated 7,2,4 region 1,1 source=physics in 1942 us
+[chunk] generated 8,3,2 region 1,1 source=physics in 1979 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 1 (2016)
+[chunk] generated 1,1,7 region 1,1 source=physics in 2053 us
+[chunk] generated 2,2,5 region 1,1 source=physics in 2090 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 1 (2127)
+[chunk] generated 4,0,1 region 1,1 source=physics in 2164 us
+[chunk] generated 5,1,8 region 1,1 source=physics in 2201 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 1 (2238)
+[chunk] generated 7,3,4 region 1,1 source=physics in 2275 us
+[chunk] generated 8,0,2 region 1,1 source=physics in 2312 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 1 (2349)
+[chunk] generated 1,2,7 region 1,1 source=physics in 2386 us
+[chunk] generated 2,3,5 region 1,1 source=physics in 2423 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 1 (2460)
+[chunk] generated 4,1,1 region 1,1 source=physics in 2497 us
+[chunk] generated 5,2,8 region 1,1 source=physics in 2534 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 1 (2571)
+[chunk] generated 7,0,4 region 1,1 source=physics in 2608 us
+[chunk] generated 8,1,2 region 1,1 source=physics in 2645 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 1 (2682)
+[chunk] generated 1,3,7 region 1,1 source=physics in 1819 us
+[chunk] generated 2,0,5 region 1,1 source=physics in 1856 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 1 (1893)
+[chunk] generated 4,2,1 region 1,1 source=physics in 1930 us
+[chunk] generated 5,3,8 region 1,1 source=physics in 1967 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 1 (2004)
+[chunk] generated 7,1,4 region 1,1 source=physics in 2041 us
+[chunk] generated 8,2,2 region 1,1 source=physics in 2078 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 1 (2115)
+[chunk] generated 1,0,7 region 1,1 source=physics in 2152 us
+[chunk] generated 2,1,5 region 1,1 source=physics in 2189 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 1 (2226)
+[chunk] generated 4,3,1 region 1,1 source=physics in 2263 us
+[chunk] generated 5,0,8 region 1,1 source=physics in 2300 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 1 (2337)
+[chunk] generated 7,2,4 region 1,1 source=physics in 2374 us
+[chunk] generated 8,3,2 region 1,1 source=physics in 2411 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 1 (2448)
+[chunk] generated 1,1,7 region 1,1 source=physics in 2485 us
+[chunk] generated 2,2,5 region 1,1 source=physics in 2522 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 1 (2559)
+[chunk] generated 4,0,1 region 1,1 source=physics in 2596 us
+[chunk] generated 5,1,8 region 1,1 source=physics in 2633 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 1 (2670)
+[chunk] generated 7,3,4 region 1,1 source=physics in 1807 us
+[chunk] generated 8,0,2 region 1,1 source=physics in 1844 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 1 (1881)
+[chunk] generated 1,2,7 region 1,1 source=physics in 1918 us
+[chunk] generated 2,3,5 region 1,1 source=physics in 1955 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 1 (1992)
+[chunk] generated 4,1,1 region 1,1 source=physics in 2029 us
+[chunk] generated 5,2,8 region 1,1 source=physics in 2066 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 1 (2103)
+[chunk] generated 7,0,4 region 1,1 source=physics in 2140 us
+[chunk] generated 8,1,2 region 1,1 source=physics in 2177 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 1 (2214)
+[chunk] generated 1,3,7 region 1,1 source=physics in 2251 us
+[chunk] generated 2,0,5 region 1,1 source=physics in 2288 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 1 (2325)
+[chunk] generated 4,2,1 region 1,1 source=physics in 2362 us
+[chunk] generated 5,3,8 region 1,1 source=physics in 2399 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 1 (2436)
+[chunk] generated 7,1,4 region 1,1 source=physics in 2473 us
+[chunk] generated 8,2,2 region 1,1 source=physics in 2510 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 1 (2547)
+[chunk] generated 1,0,7 region 1,1 source=physics in 2584 us
+[chunk] generated 2,1,5 region 1,1 source=physics in 2621 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 1 (2658)
+[chunk] generated 4,3,1 region 1,1 source=physics in 2695 us
+[chunk] generated 5,0,8 region 1,1 source=physics in 1832 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 1 (1869)
+[chunk] generated 7,2,4 region 1,1 source=physics in 1906 us
+[chunk] generated 8,3,2 region 1,1 source=physics in 1943 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 1 (1980)
+[chunk] generated 1,1,7 region 1,1 source=physics in 2017 us
+[chunk] generated 2,2,5 region 1,1 source=physics in 2054 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 1 (2091)
+[chunk] generated 4,0,1 region 1,1 source=physics in 2128 us
+[chunk] generated 5,1,8 region 1,1 source=physics in 2165 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 1 (2202)
+[chunk] generated 7,3,4 region 1,1 source=physics in 2239 us
+[chunk] generated 8,0,2 region 1,1 source=physics in 2276 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 1 (2313)
+[chunk] generated 1,2,7 region 1,1 source=physics in 2350 us
+[chunk] generated 2,3,5 region 1,1 source=physics in 2387 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 1 (2424)
+[chunk] generated 4,1,1 region 1,1 source=physics in 2461 us
+[chunk] generated 5,2,8 region 1,1 source=physics in 2498 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 1 (2535)
+[chunk] generated 7,0,4 region 1,1 source=physics in 2572 us
+[chunk] generated 8,1,2 region 1,1 source=physics in 2609 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 1 (2646)
+[chunk] generated 1,3,7 region 1,1 source=physics in 2683 us
+[chunk] generated 2,0,5 region 1,1 source=physics in 1820 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 1 (1857)
+[chunk] generated 4,2,1 region 1,1 source=physics in 1894 us
+[chunk] generated 5,3,8 region 1,1 source=physics in 1931 us
+[FPS] 6.0 fps | frame 6.1 ms | heap 1 (1968)
+[chunk] generated 7,1,4 region 1,1 source=physics in 2005 us
+[chunk] generated 8,2,2 region 1,1 source=physics in 2042 us
+[FPS] 0.3 fps | frame 0.1 ms | heap 1 (2079)
+[chunk] generated 1,0,7 region 1,1 source=physics in 2116 us
+[chunk] generated 2,1,5 region 1,1 source=physics in 2153 us
+[FPS] 3.2 fps | frame 3.1 ms | heap 1 (2190)
+[chunk] generated 4,3,1 region 1,1 source=physics in 2227 us
+[chunk] generated 5,0,8 region 1,1 source=physics in 2264 us
+[FPS] 6.1 fps | frame 6.1 ms | heap 1 (2301)
+[chunk] generated 7,2,4 region 1,1 source=physics in 2338 us
+[chunk] generated 8,3,2 region 1,1 source=physics in 2375 us
+[FPS] 0.0 fps | frame 0.1 ms | heap 1 (2412)
+[chunk] generated 1,1,7 region 1,1 source=physics in 2449 us
+[chunk] generated 2,2,5 region 1,1 source=physics in 2486 us
+[FPS] 3.3 fps | frame 3.1 ms | heap 1 (2523)
+[chunk] generated 4,0,1 region 1,1 source=physics in 2560 us
+[chunk] generated 5,1,8 region 1,1 source=physics in 2597 us
+[FPS] 6.2 fps | frame 6.1 ms | heap 1 (2634)
+[chunk] generated 7,3,4 region 1,1 source=physics in 2671 us
+[chunk] generated 8,0,2 region 1,1 source=physics in 1808 us
+[FPS] 0.1 fps | frame 0.1 ms | heap 1 (1845)
+[chunk] generated 1,2,7 region 1,1 source=physics in 1882 us
+[chunk] generated 2,3,5 region 1,1 source=physics in 1919 us
+[FPS] 3.0 fps | frame 3.1 ms | heap 1 (1956)
+[chunk] generated 4,1,1 region 1,1 source=physics in 1993 us
+[chunk] generated 5,2,8 region 1,1 source=physics in 2030 us
+[FPS] 6.3 fps | frame 6.1 ms | heap 1 (2067)
+[chunk] generated 7,0,4 region 1,1 source=physics in 2104 us
+[chunk] generated 8,1,2 region 1,1 source=physics in 2141 us
+[FPS] 0.2 fps | frame 0.1 ms | heap 1 (2178)
+[chunk] generated 1,3,7 region 1,1 source=physics in 2215 us
+[chunk] generated 2,0,5 region 1,1 source=physics in 2252 us
+[FPS] 3.1 fps | frame 3.1 ms | heap 1 (2289)
+[chunk] generated 4,2,1 region 1,1 source=physics in 2326 us
+[chunk] generated 5,3,8 region 1,1 source=physics in 2363 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (2400)
+[chunk] generated 7,1,4 region 2,1 source=physics in 2437 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 2474 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (2511)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2548 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2585 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2622)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2659 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2696 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (1833)
+[chunk] generated 7,2,4 region 2,1 source=physics in 1870 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 1907 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (1944)
+[chunk] generated 1,1,7 region 2,1 source=physics in 1981 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 2018 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (2055)
+[chunk] generated 4,0,1 region 2,1 source=physics in 2092 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2129 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2166)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2203 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2240 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (2277)
+[chunk] generated 1,2,7 region 2,1 source=physics in 2314 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 2351 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (2388)
+[chunk] generated 4,1,1 region 2,1 source=physics in 2425 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 2462 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (2499)
+[chunk] generated 7,0,4 region 2,1 source=physics in 2536 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 2573 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2610)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2647 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2684 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (1821)
+[chunk] generated 4,2,1 region 2,1 source=physics in 1858 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 1895 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (1932)
+[chunk] generated 7,1,4 region 2,1 source=physics in 1969 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 2006 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (2043)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2080 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2117 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2154)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2191 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2228 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2265)
+[chunk] generated 7,2,4 region 2,1 source=physics in 2302 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 2339 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (2376)
+[chunk] generated 1,1,7 region 2,1 source=physics in 2413 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 2450 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (2487)
+[chunk] generated 4,0,1 region 2,1 source=physics in 2524 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2561 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2598)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2635 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2672 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (1809)
+[chunk] generated 1,2,7 region 2,1 source=physics in 1846 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 1883 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (1920)
+[chunk] generated 4,1,1 region 2,1 source=physics in 1957 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 1994 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (2031)
+[chunk] generated 7,0,4 region 2,1 source=physics in 2068 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 2105 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2142)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2179 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2216 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (2253)
+[chunk] generated 4,2,1 region 2,1 source=physics in 2290 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 2327 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (2364)
+[chunk] generated 7,1,4 region 2,1 source=physics in 2401 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 2438 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (2475)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2512 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2549 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2586)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2623 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2660 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2697)
+[chunk] generated 7,2,4 region 2,1 source=physics in 1834 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 1871 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (1908)
+[chunk] generated 1,1,7 region 2,1 source=physics in 1945 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 1982 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (2019)
+[chunk] generated 4,0,1 region 2,1 source=physics in 2056 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2093 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2130)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2167 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2204 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (2241)
+[chunk] generated 1,2,7 region 2,1 source=physics in 2278 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 2315 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (2352)
+[chunk] generated 4,1,1 region 2,1 source=physics in 2389 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 2426 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (2463)
+[chunk] generated 7,0,4 region 2,1 source=physics in 2500 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 2537 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2574)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2611 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2648 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (2685)
+[chunk] generated 4,2,1 region 2,1 source=physics in 1822 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 1859 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (1896)
+[chunk] generated 7,1,4 region 2,1 source=physics in 1933 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 1970 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (2007)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2044 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2081 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2118)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2155 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2192 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2229)
+[chunk] generated 7,2,4 region 2,1 source=physics in 2266 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 2303 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (2340)
+[chunk] generated 1,1,7 region 2,1 source=physics in 2377 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 2414 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (2451)
+[chunk] generated 4,0,1 region 2,1 source=physics in 2488 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2525 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2562)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2599 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2636 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (2673)
+[chunk] generated 1,2,7 region 2,1 source=physics in 1810 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 1847 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (1884)
+[chunk] generated 4,1,1 region 2,1 source=physics in 1921 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 1958 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (1995)
+[chunk] generated 7,0,4 region 2,1 source=physics in 2032 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 2069 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2106)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2143 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2180 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (2217)
+[chunk] generated 4,2,1 region 2,1 source=physics in 2254 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 2291 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (2328)
+[chunk] generated 7,1,4 region 2,1 source=physics in 2365 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 2402 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (2439)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2476 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2513 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2550)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2587 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2624 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2661)
+[chunk] generated 7,2,4 region 2,1 source=physics in 2698 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 1835 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (1872)
+[chunk] generated 1,1,7 region 2,1 source=physics in 1909 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 1946 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (1983)
+[chunk] generated 4,0,1 region 2,1 source=physics in 2020 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2057 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2094)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2131 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2168 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (2205)
+[chunk] generated 1,2,7 region 2,1 source=physics in 2242 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 2279 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (2316)
+[chunk] generated 4,1,1 region 2,1 source=physics in 2353 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 2390 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (2427)
+[chunk] generated 7,0,4 region 2,1 source=physics in 2464 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 2501 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2538)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2575 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2612 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (2649)
+[chunk] generated 4,2,1 region 2,1 source=physics in 2686 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 1823 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (1860)
+[chunk] generated 7,1,4 region 2,1 source=physics in 1897 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 1934 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (1971)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2008 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2045 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2082)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2119 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2156 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2193)
+[chunk] generated 7,2,4 region 2,1 source=physics in 2230 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 2267 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (2304)
+[chunk] generated 1,1,7 region 2,1 source=physics in 2341 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 2378 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (2415)
+[chunk] generated 4,0,1 region 2,1 source=physics in 2452 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2489 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2526)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2563 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2600 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (2637)
+[chunk] generated 1,2,7 region 2,1 source=physics in 2674 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 1811 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (1848)
+[chunk] generated 4,1,1 region 2,1 source=physics in 1885 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 1922 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (1959)
+[chunk] generated 7,0,4 region 2,1 source=physics in 1996 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 2033 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2070)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2107 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2144 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (2181)
+[chunk] generated 4,2,1 region 2,1 source=physics in 2218 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 2255 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (2292)
+[chunk] generated 7,1,4 region 2,1 source=physics in 2329 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 2366 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (2403)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2440 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2477 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2514)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2551 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2588 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2625)
+[chunk] generated 7,2,4 region 2,1 source=physics in 2662 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 2699 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (1836)
+[chunk] generated 1,1,7 region 2,1 source=physics in 1873 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 1910 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (1947)
+[chunk] generated 4,0,1 region 2,1 source=physics in 1984 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2021 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2058)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2095 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2132 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (2169)
+[chunk] generated 1,2,7 region 2,1 source=physics in 2206 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 2243 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (2280)
+[chunk] generated 4,1,1 region 2,1 source=physics in 2317 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 2354 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (2391)
+[chunk] generated 7,0,4 region 2,1 source=physics in 2428 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 2465 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2502)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2539 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2576 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (2613)
+[chunk] generated 4,2,1 region 2,1 source=physics in 2650 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 2687 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (1824)
+[chunk] generated 7,1,4 region 2,1 source=physics in 1861 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 1898 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (1935)
+[chunk] generated 1,0,7 region 2,1 source=physics in 1972 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2009 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2046)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2083 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2120 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2157)
+[chunk] generated 7,2,4 region 2,1 source=physics in 2194 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 2231 us
+[FPS] 0.0 fps | frame 0.2 ms | heap 1 (2268)
+[chunk] generated 1,1,7 region 2,1 source=physics in 2305 us
+[chunk] generated 2,2,5 region 2,1 source=physics in 2342 us
+[FPS] 3.3 fps | frame 3.2 ms | heap 1 (2379)
+[chunk] generated 4,0,1 region 2,1 source=physics in 2416 us
+[chunk] generated 5,1,8 region 2,1 source=physics in 2453 us
+[FPS] 6.2 fps | frame 6.2 ms | heap 1 (2490)
+[chunk] generated 7,3,4 region 2,1 source=physics in 2527 us
+[chunk] generated 8,0,2 region 2,1 source=physics in 2564 us
+[FPS] 0.1 fps | frame 0.2 ms | heap 1 (2601)
+[chunk] generated 1,2,7 region 2,1 source=physics in 2638 us
+[chunk] generated 2,3,5 region 2,1 source=physics in 2675 us
+[FPS] 3.0 fps | frame 3.2 ms | heap 1 (1812)
+[chunk] generated 4,1,1 region 2,1 source=physics in 1849 us
+[chunk] generated 5,2,8 region 2,1 source=physics in 1886 us
+[FPS] 6.3 fps | frame 6.2 ms | heap 1 (1923)
+[chunk] generated 7,0,4 region 2,1 source=physics in 1960 us
+[chunk] generated 8,1,2 region 2,1 source=physics in 1997 us
+[FPS] 0.2 fps | frame 0.2 ms | heap 1 (2034)
+[chunk] generated 1,3,7 region 2,1 source=physics in 2071 us
+[chunk] generated 2,0,5 region 2,1 source=physics in 2108 us
+[FPS] 3.1 fps | frame 3.2 ms | heap 1 (2145)
+[chunk] generated 4,2,1 region 2,1 source=physics in 2182 us
+[chunk] generated 5,3,8 region 2,1 source=physics in 2219 us
+[FPS] 6.0 fps | frame 6.2 ms | heap 1 (2256)
+[chunk] generated 7,1,4 region 2,1 source=physics in 2293 us
+[chunk] generated 8,2,2 region 2,1 source=physics in 2330 us
+[FPS] 0.3 fps | frame 0.2 ms | heap 1 (2367)
+[chunk] generated 1,0,7 region 2,1 source=physics in 2404 us
+[chunk] generated 2,1,5 region 2,1 source=physics in 2441 us
+[FPS] 3.2 fps | frame 3.2 ms | heap 1 (2478)
+[chunk] generated 4,3,1 region 2,1 source=physics in 2515 us
+[chunk] generated 5,0,8 region 2,1 source=physics in 2552 us
+[FPS] 6.1 fps | frame 6.2 ms | heap 1 (2589)
+[chunk] generated 7,2,4 region 2,1 source=physics in 2626 us
+[chunk] generated 8,3,2 region 2,1 source=physics in 2663 us

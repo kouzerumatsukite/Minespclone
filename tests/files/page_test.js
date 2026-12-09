@@ -10,14 +10,32 @@ const html=/R"FILES\(([\s\S]*)\)FILES";/.exec(hdr)[1],script=/<script>([\s\S]*)<
 let failed=0;const check=(c,m)=>{if(!c){failed++;console.log('FAIL:',m)}};
 const stub=new Proxy(function(){},{get:(t,k)=>k==='style'?{}:k==='insertRow'?()=>({insertCell:()=>stub}):stub,set:()=>true,apply:()=>stub});
 const ctx={document:{getElementById:()=>stub,createElement:()=>stub,querySelectorAll:()=>[]},fetch:async()=>({ok:false,status:0,text:async()=>'stub'}),
- location:{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Blob,TextEncoder,btoa,console,setTimeout,Uint8Array,DataView,Math,Set,Promise};
-vm.createContext(ctx);vm.runInContext(script+';this.api={inspectR55,inspectMeta,zipStore,crc32,b64,walk,listDir,collect,sel}',ctx);
+ location:{},URL:{createObjectURL:()=>'',revokeObjectURL(){}},Blob,TextEncoder,TextDecoder,btoa,console,setTimeout,clearTimeout,Uint8Array,Int32Array,DataView,Math,Set,Promise,Error};
+vm.createContext(ctx);vm.runInContext(script+';this.api={inspectR55,inspectMeta,zipStore,crc32,b64,walk,listDir,collect,sel,px1Encode,px1Decode,PX1Dec,viewStep,getFile}',ctx);
 const {inspectR55,inspectMeta,zipStore,walk,listDir,collect,sel}=ctx.api;
 // Export completeness: a fake /files/api/list that pages like the firmware (32 per page).
 function fakeList(n){return async u=>{const q=new URL(u,'http://x'),start=+q.searchParams.get('start')||0,items=[];
  for(let i=start;i<Math.min(n,start+32);i++)items.push({n:'f'+i,s:1,d:0});return{ok:true,status:200,json:async()=>({total:1,used:1,heap:1,running:0,start,items,more:start+32<n?1:0})}}}
 ctx.fetch=fakeList(700);
-const done=(async()=>{const all=await walk('/big',[]);check(all.length===700,'walk returned '+all.length+' of 700 (silent truncation)');
+// ---- V63bm: PX1 codec in the page (matches firmware px1.h), viewer stepping, PX1 downloads.
+{const {px1Encode,px1Decode,PX1Dec,viewStep}=ctx.api,P=path.join(__dirname,'px1'),txt=new Uint8Array(fs.readFileSync(path.join(P,'sample.txt'))),cpp=new Uint8Array(fs.readFileSync(path.join(P,'sample_cpp.px1')));
+ const eq=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
+ check(eq(px1Decode(cpp),txt),'JS decoder vs firmware encoder output');
+ const js=px1Encode(txt);check(eq(js,cpp),'JS encoder must match the firmware encoder byte for byte ('+js.length+' vs '+cpp.length+' B)');
+ fs.writeFileSync(path.join(require('os').tmpdir(),'files_page_js.px1'),Buffer.from(js));
+ for(const data of [new Uint8Array(0),new Uint8Array(3000).fill(7),Uint8Array.from({length:4000},(_,i)=>(i*131+i*i)&255),Uint8Array.from({length:2000},()=>Math.random()*256|0)])check(eq(px1Decode(px1Encode(data)),data),'round trip '+data.length);
+ let threw=false;try{const b=cpp.slice();b[20]^=0x40;b[6]=0x55;px1Decode(b)}catch(e){threw=true}check(threw,'corrupt block header must throw');
+ threw=false;try{px1Decode(cpp.subarray(0,cpp.length-4))}catch(e){threw=/mid-block/.test(e.message)}check(threw,'torn stream must be reported');
+ // live view of a growing .px1 log: raw tails in any split feed one decoder
+ const v={off:0,wire:0,size:0,text:'',td:new TextDecoder(),dec:new PX1Dec()};for(let p=0;p<cpp.length;){const n=1+Math.floor(Math.random()*400);viewStep(v,{px1:false,bytes:cpp.subarray(p,p+n),size:cpp.length});p+=n}
+ check(v.text===new TextDecoder().decode(txt)&&v.off===cpp.length,'viewer on a growing .px1');
+ // live view of a plain file: each poll is a fresh PX1 stream of the tail from v.off
+ const w={off:0,wire:0,size:0,text:'',td:new TextDecoder(),dec:null};while(w.off<txt.length){const n=1+Math.floor(Math.random()*3000);viewStep(w,{px1:true,bytes:px1Encode(txt.subarray(w.off,w.off+n)),size:txt.length})}
+ check(w.text===new TextDecoder().decode(txt)&&w.wire<txt.length,'viewer on a plain file (wire '+w.wire+' B for '+txt.length+' B)');
+ console.log('px1 checks done: '+txt.length+' B text, '+cpp.length+' B PX1 ('+Math.round(100*cpp.length/txt.length)+'%)')}
+const done=(async()=>{
+ {const raw=new Uint8Array(fs.readFileSync(path.join(__dirname,'px1','sample.txt')));ctx.fetch=async()=>({ok:true,status:200,headers:{get:k=>({'X-PX1':'1','X-File-Size':String(raw.length)})[k]||null},arrayBuffer:async()=>ctx.api.px1Encode(raw).buffer});
+  const got=await ctx.api.getFile('/logs/x.txt');check(got.length===raw.length&&got.every((v,i)=>v===raw[i]),'getFile must decode a PX1 download');ctx.fetch=fakeList(700)}const all=await walk('/big',[]);check(all.length===700,'walk returned '+all.length+' of 700 (silent truncation)');
  const capped=await listDir('/big',600);check(capped.truncated&&capped.items.length>=600,'display cap not flagged as truncated');
  ctx.fetch=fakeList(5000);let threw=false;try{await walk('/big',[])}catch(e){threw=/Too many entries/.test(e.message)}check(threw,'walk over the hard limit must throw, not truncate');
  ctx.fetch=async()=>({ok:true,status:200,json:async()=>({items:[],more:1})});threw=false;try{await walk('/x',[])}catch(e){threw=/stalled/.test(e.message)}check(threw,'stalled listing must throw');

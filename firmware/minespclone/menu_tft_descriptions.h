@@ -55,6 +55,12 @@ MENU_TFT_DESC(menu_desc_logs_wipe, "\033[36mDelete all saved session log\033[0m 
 MENU_TFT_DESC(menu_desc_log_empty, "\033[36mNo recorded sessions\033[0m were found in /logs.");
 MENU_TFT_DESC(menu_desc_log_entry, "\033[36mOpen this saved log in full-screen.\033[0m Arrow to scroll, select to return.");
 MENU_TFT_DESC(menu_desc_wipe_cancel, "\033[36mKeep all recorded\033[0m session logs.");
+MENU_TFT_DESC(menu_desc_logs_storage, "\033[36mLog size limit, flash usage\033[0m and wiping saved logs.");
+MENU_TFT_DESC(menu_desc_log_limit, "\033[36mMost flash all session logs may use.\033[0m Steps go up to the flash size minus 128 KB. Oldest sessions are deleted to stay under it. Lowering it below what is stored asks first.");
+MENU_TFT_DESC(menu_desc_log_usage, "\033[36mFlash used by saved session logs\033[0m now. Select to recount.");
+MENU_TFT_DESC(menu_desc_flash_free, "\033[36mFree LittleFS space.\033[0m Logs stop below 128 KB free and gameplay saves below 48 KB, so the world can always be saved.");
+MENU_TFT_DESC(menu_desc_trim_cancel, "\033[36mKeep all saved logs\033[0m and the previous limit.");
+MENU_TFT_DESC(menu_desc_trim_confirm, "\033[36mDelete the oldest session logs\033[0m until the total fits the new limit.");
 MENU_TFT_DESC(menu_desc_wipe_confirm, "\033[36mPermanently delete all\033[0m saved session logs. The recording setting will remain unchanged.");
 #undef MENU_TFT_DESC
 
@@ -111,6 +117,12 @@ static const char menu_name_wipe_logs[] PROGMEM = "Wipe Logs";
 static const char menu_name_session[] PROGMEM = "Session";
 static const char menu_name_cancel[] PROGMEM = "Cancel";
 static const char menu_name_wipe_all_logs[] PROGMEM = "Wipe All Logs";
+static const char menu_name_log_storage[] PROGMEM = "Log Storage";
+static const char menu_name_log_limit[] PROGMEM = "Log Limit";
+static const char menu_name_log_usage[] PROGMEM = "Logs Use";
+static const char menu_name_flash_free[] PROGMEM = "Flash Free";
+static const char menu_name_keep_old_logs[] PROGMEM = "Keep Old Logs";
+static const char menu_name_delete_oldest[] PROGMEM = "Delete Oldest";
 
 static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_MAIN_PLAY_GAME, menu_name_play_game, menu_desc_main_play, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_PLAY_GAME) },
@@ -154,7 +166,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_LOG_BROWSE, menu_name_see_logs, menu_desc_logs_browse, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_FILES) },
   { MENU_ITEM_LOG_WIPE, menu_name_wipe_logs, menu_desc_logs_wipe, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_WIPE_CONFIRM) },
   { MENU_ITEM_LOG_FILE_ENTRY, menu_name_session, menu_desc_log_entry, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_WIPE_CANCEL, menu_name_cancel, menu_desc_wipe_cancel, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) },
+  { MENU_ITEM_LOG_WIPE_CANCEL, menu_name_cancel, menu_desc_wipe_cancel, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_STORAGE) },
   { MENU_ITEM_LOG_WIPE_CONFIRM, menu_name_wipe_all_logs, menu_desc_wipe_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_PLAY_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
   { MENU_ITEM_NEW_WORLD_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_PLAY_GAME) },
@@ -172,7 +184,14 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_LOGCAT_OLED, menu_name_logcat_oled, menu_desc_logcat_oled, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOGCAT_DEBUG, menu_name_logcat_debug, menu_desc_logcat_debug, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOGCAT_OTHER, menu_name_logcat_other, menu_desc_logcat_other, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOGCAT_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) }
+  { MENU_ITEM_LOGCAT_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) },
+  { MENU_ITEM_LOG_STORAGE, menu_name_log_storage, menu_desc_logs_storage, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_STORAGE) },
+  { MENU_ITEM_LOG_LIMIT, menu_name_log_limit, menu_desc_log_limit, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_USAGE, menu_name_log_usage, menu_desc_log_usage, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_FLASH_FREE, menu_name_flash_free, menu_desc_flash_free, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_STORAGE_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) },
+  { MENU_ITEM_LOG_TRIM_CANCEL, menu_name_keep_old_logs, menu_desc_trim_cancel, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_TRIM_CONFIRM, menu_name_delete_oldest, menu_desc_trim_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {
