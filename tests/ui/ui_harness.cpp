@@ -163,7 +163,11 @@ static void oledSection() {
   {
     resetWorld(); app_state = STATE_MENU_WIFI; wifi_ui_page = 2; wifi_password_input[0] = 0;
     wifi_keyboard_upper = wifi_keyboard_numbers = wifi_keyboard_symbols = wifi_keyboard_lock = false;
-    auto press = [&](int r, int c) { wifi_keyboard_row = r; wifi_keyboard_col = c; wifiManagerKeyboardAction(); };
+    // V63bw: keys are table entries; (2,0) = shift, (3,0) = ?123, (2,c) = third character row column c-1, else (row,col).
+    auto press = [&](int r, int c) {
+      const int i = (r == 2 && c == 0) ? kb::find(kb::SHIFT) : (r == 3 && c == 0) ? kb::find(kb::MODE)
+                  : kb::findChar((uint8_t)r, (uint8_t)(r == 2 ? c - 1 : c));
+      wifi_keyboard_key = (uint8_t)i; wifiManagerKeyboardAction(); };
     auto state = [&](const char* what) { P("%-34s upper=%d lock=%d num=%d sym=%d text=\"%s\"\n", what, wifi_keyboard_upper, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_password_input); };
     press(2, 0); state("shift once"); press(0, 0); state("type q (row 1)"); press(0, 0); state("type q again (one-shot used up)");
     press(2, 0); press(2, 0); state("shift twice = caps lock"); press(1, 0); press(1, 1); press(2, 1); state("a s z (rows 2 and 3)");
@@ -173,7 +177,7 @@ static void oledSection() {
     press(2, 0); state("shift on locked SYM -> 123"); press(3, 0); state("abc");
     // pictures: shift icon states differ
     OledMenuCanvas& cv = oled_menu_canvas; uint32_t h[5];
-    deviceOledScreens::KeyboardView kv{false, false, false, false, 0, 0, "Net", "x"};
+    deviceOledScreens::KeyboardView kv{false, false, false, false, 0, "Net", "x"};
     deviceOledScreens::renderKeyboard(cv, kv); h[0] = fnv(cv.pixels, OLED_MENU_FB_SIZE);
     kv.upper = true; deviceOledScreens::renderKeyboard(cv, kv); h[1] = fnv(cv.pixels, OLED_MENU_FB_SIZE);
     kv.lock = true; deviceOledScreens::renderKeyboard(cv, kv); h[2] = fnv(cv.pixels, OLED_MENU_FB_SIZE);

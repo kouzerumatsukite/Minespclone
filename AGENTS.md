@@ -42,3 +42,5 @@ Page item lists are in `menu_pages.h`; names, descriptions, actions and paramete
 Read PROGMEM tables only with `memcpy_P` or `pgm_read_byte` (16-bit values as two byte reads, as in `fonts.h` and `menuDatabaseReadU16`). `pgm_read_word` on a menu table raised Exception 3 on hardware (V63ak..V63ap) while every host test passed, because the host build defines `PROGMEM` as nothing. Any new flash table needs a hardware boot test before it is called working.
 
 Arduino core macros: the ESP8266 core defines `bit()`, `_BV()`, `lowByte()`, `highByte()`, `bitRead()`/`bitSet()`/`bitClear()`/`bitWrite()` (and `min`/`max`/`abs`/`round`/`constrain`/`sq`/`radians`/`degrees` exist in some cores). Never use these as names of functions, methods or variables in firmware headers (V63bu: `px1::Decoder::bit()` broke the build).
+
+Wi-Fi keyboard: the layout lives only in `firmware/minespclone/keyboard_layout.h` (`kb::KEYS`, line tables per display). Do not add key positions to the renderers or row/column checks to the handler; run `tests/cpp/keyboard_layout_test.cpp` after any layout change.

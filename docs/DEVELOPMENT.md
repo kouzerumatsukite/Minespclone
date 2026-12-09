@@ -23,6 +23,14 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63cc: SYM line 3 gaps 3/1/1/1/3 px, CLR 19 px above →\| | firmware | host test; compile and hardware pending |
+| 🟡 V63cb: CLR on SYM, two presses ("OK?"), disarmed by another key, a move or 3 s | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63ca: SYM cursor row ⇧ \|← ← → →\| ⌫ (19 px keys), del above backspace | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bz: TFT key labels 1 px higher (icons unchanged) | firmware | host render; compile and hardware pending |
+| 🟡 V63by: caret blinks (500/500 ms, restarted by every key press), white on TFT, 2 px taller on OLED, text no longer split at the cursor; TFT blink redraws only the caret column | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bx: password cursor — ← → del keys on SYM (in its empty slots), backspace icon on every page, `[\]` on SYM's first row, keys per page, caret with scrolling on both displays | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bw: keyboard defined once (`keyboard_layout.h`: x/width/line/kind per key, line table per display); OLED uses the TFT arrangement; shift icon on the TFT; line-based navigation identical on both displays | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bv: spatial Wi-Fi keyboard navigation (from the V63k-era branch) on TFT and OLED; TFT keyboard drawing/handler mismatches fixed (DEL, bottom row, SHOW, SYM rows) | firmware | superseded by V63bw's table; compile and hardware pending |
 | 🟡 V63bu: compile fix — `px1::Decoder::bit()` clashed with the ESP8266 core's `bit()` macro (owner's compile of V63bt); renamed `readBit()`, host mocks now define the core macros | firmware | host tests pass; recompile pending (first device compile since V63bd, more errors possible) |
 | 🟡 V63bt: four OLED wirings from the owner's plan (D7/D6 2-bit capable, D4/D6 dual, D6/D4 legacy, D2/D1), CS held high and SCK never touched while probing; ESP32 dual SCL 22 | firmware | host tests pass (each wiring × address × build mode, swapped-pair check); compile and hardware pending |
 | 🟡 V63bs: display chosen at boot — SSD1306 on MOSI/MISO → OLED only, on SDA 12/SCL 2 → dual, else TFT; `MINESPCLONE_DISPLAY` forces; one output mode saved per display kind | firmware | host tests pass (real probe vs simulated panels, 4 build modes; 0 TFT calls in OLED-only mode; OLED frames identical to V63br); compile and hardware pending |
@@ -134,7 +142,7 @@ Docs
 
 ## 5. Next up
 
-1. ⬜ **Compile and flash V63bu** (includes V63be–V63bt; V63bt failed to compile on the `bit` macro). If the compile stops again, send the log. Flash it on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
+1. ⬜ **Compile and flash V63cc** (includes V63be–V63cb; V63bt failed to compile on the `bit` macro). On the TFT keyboard try: Up from the top row → SHOW, Down from `l` → DEL, the bottom row, and the SYM page. If the compile stops again, send the log. Flash it on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
    - the boot `[FLASH] LittleFS used ... (probe N us); log limit ... (max ...)` line,
    - `[LOG-TIME]` during gameplay, and a `[LOG] session closed: T B of text stored as P B PX1 (R%)` line (turn Log to Flash off and on, or reboot),
    - `[FPS]` / `[RENDER-SPLIT]` to confirm PX1 logging costs nothing visible.
@@ -163,6 +171,7 @@ Docs
 - ✅ Sizes in logs and docs are written in one fixed unit (B; KB only where a whole menu uses KB).
 - ✅ Changelog entries carry a WITA time; unknown times are written as "unknown".
 - ✅ 2-bit OLED stays an example until validated on hardware (V63aj).
+- ✅ The Wi-Fi keyboard is one table (`keyboard_layout.h`) shared by TFT and OLED; nothing else holds key positions. Navigation is spatial: next line, nearest x (V63bv–V63bw).
 - ✅ The display is detected at boot, not chosen by build flag: OLED on MOSI/MISO = OLED only (keeps the 2-bit option), OLED on the old I2C pins = dual (no 2-bit mode), nothing = TFT. No menu override; `MINESPCLONE_DISPLAY` forces a mode at build time (V63bs). V63bt pin plan (owner): D7/D6 OLED only + 2-bit, D4/D6 dual, D2/D1 OLED only, D6/D4 kept as OLED only for the existing board.
 - ✅ The voxel region codec stays as it is: PX1 per chunk was only 1.4% smaller (2.8% with prefilled caches) on the engine's own chunks.
 
@@ -196,6 +205,7 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63bn–br | PX1 spec and lab, /files bundles, boot splash | 🟡 host-validated |
 | V63bs–bt | Display detected at boot (OLED only / dual / TFT), four OLED wirings | 🟡 host-validated |
 | V63bu | px1.h `bit` macro compile fix | 🟡 owner compile pending |
+| V63bv–cc | Spatial keyboard navigation, TFT keyboard fixes, one layout table for both displays, password cursor keys (← → \|← →\| del), CLR with confirmation, blinking caret, label position | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
 | V65 | Performance lab and world editor | 📝 proposed |
 | V66 | Authoritative ESP world server | 📝 proposed |

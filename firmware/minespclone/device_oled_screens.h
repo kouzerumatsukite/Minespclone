@@ -3,6 +3,7 @@
 // rows 0..15 are the yellow band (title in menus, HUD in gameplay, separator at y=15), rows 16..63 are the blue body.
 // Pure draw functions over OledMenuCanvas: no globals, so the host preview tool and tests drive them directly.
 // Input semantics stay with the existing handlers (wifiManagerHandleInput, menu log scroll); only drawing lives here.
+#include "keyboard_layout.h"
 #include "device_oled_menu.h"
 
 namespace deviceOledScreens {
@@ -86,82 +87,72 @@ static inline void renderScan(OledMenuCanvas& c, const ScanView& v) {
   }
 }
 
-// ---- Wi-Fi password keyboard (OLED layout; the handler uses the same rows/cols under WIFI_KB_OLED).
-//   row 0: 10 keys   row 1: 9 keys   row 2: shift(col0) + 7 letters + del(col8)
-//   row 3: ?123(col0) SPACE BACK JOIN      row 4: SHOW/HIDE, right end of the password field (reached by moving up from row 0)
-// Title band = network name (page tag on the right). The password field has no outline so the text stays legible.
+// ---- Wi-Fi password keyboard. Layout = keyboard_layout.h (V63bw: the TFT arrangement, shared by both displays);
+// this function only draws it in 1 bit: title band = network name + page tag, password text with caret, keys.
 struct KeyboardView {
   bool upper, numbers, symbols, visible;
-  uint8_t row, col;
+  uint8_t sel;         // index into kb::KEYS
   const char* ssid;
   const char* password;
   bool lock = false;   // caps lock (ABC) or symbol-layer lock (SYM)
+  uint8_t cursor = 0xFF;   // V63bx: caret position in the password (0xFF or past the end = after the last character)
+  bool caretOn = true;     // V63by: blink phase
+  bool clearArmed = false; // V63cb: CLR pressed once, shows "OK?"
 };
 
-static inline void keyCell(OledMenuCanvas& c, int x, int y, int w, const char* label, bool sel) {
-  if (sel) c.fillRect(x, y, w, 9, true);
+static inline void keyCell(OledMenuCanvas& c, int x, int y, int w, int h, const char* label, bool sel) {
+  if (sel) c.fillRect(x, y, w, h, true);
   const int tw = OledMenuCanvas::textWidth(label);
   c.drawText(x + (w - tw) / 2, y + 1, label, !sel);
 }
 
-// Shift icon: hollow up-arrow, filled when shift is active (centred in a w x 9 cell).
-static inline void shiftIcon(OledMenuCanvas& c, int x, int y, int w, bool active, bool sel, bool lock = false) {
-  if (sel) c.fillRect(x, y, w, 9, true);
-  const bool on = !sel;
-  const int cx = x + w / 2, top = y + 1;
-  for (int i = 0; i < 4; ++i) {                // head: rows widen downwards
-    if (active) c.hline(cx - i, top + i, 2 * i + 1, on);
-    else { c.setPixel(cx - i, top + i, on); c.setPixel(cx + i, top + i, on); }
-  }
-  if (!active) c.hline(cx - 3, top + 3, 7, on);
-  const int stemH = lock ? 2 : 3;                // locked: a shorter stem leaves a gap above the lock bar
-  c.fillRect(cx - 1, top + 4, 3, stemH, on);   // stem
-  if (!active) c.fillRect(cx, top + 4, 1, stemH, !on);
-  if (lock) c.hline(cx - 3, y + 8, 7, on);     // lock bar under the arrow
-}
-
 static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
-  static const char* alpha[3] = {"qwertyuiop", "asdfghjkl", "zxcvbnm"};
-  static const char* nums[3] = {"1234567890", "@#$%&-+()", "_!?.,;="};
-  static const char* syms[3] = {"\"'*/:<>", "[\\]^`{|}~", ""};
+  const uint8_t pg = kb::page(k.numbers, k.symbols);
   c.clear();
-  titleBand(c, k.ssid, k.symbols ? "SYM" : k.numbers ? "123" : (k.upper && k.lock) ? "CAPS" : k.upper ? "ABC" : "abc", 11);
-  // Password text: no box. Keeps the tail so the end being typed stays visible; SHOW/HIDE sits at the right end.
+  titleBand(c, k.ssid, pg == kb::PAGE_SYM ? "SYM" : pg == kb::PAGE_NUM ? "123" : (k.upper && k.lock) ? "CAPS" : k.upper ? "ABC" : "abc", 11);
+  const int showIdx = kb::find(kb::SHOW);
+  const int textEnd = showIdx >= 0 ? kb::keyAt((uint8_t)showIdx).x - 4 : 124;
+  // Password text: no box. Scrolled so the cursor stays visible (the tail while typing at the end).
   char shown[40]; const size_t n = strlen(k.password);
   if (k.visible) snprintf(shown, sizeof(shown), "%s", k.password);
   else { const size_t m = n < sizeof(shown) - 1 ? n : sizeof(shown) - 2; memset(shown, '*', m); shown[m] = 0; }
-  int start = 0; while (start < (int)strlen(shown) && OledMenuCanvas::textWidth(shown + start, 40) > 88) ++start;
-  const int endX = c.drawTextClipped(2, 17, shown + start, true, 92);
-  c.fillRect(endX + 1, 18, 1, 7, true);        // caret
-  keyCell(c, 98, 16, 30, k.visible ? "HIDE" : "SHOW", k.row == 4);
-  // Key grid: rows at y=27,36,45; action row at y=54 touches the last pixel row (y=63).
-  const int y0 = 27;
-  const char* rows[3] = {
-    k.symbols ? syms[0] : k.numbers ? nums[0] : alpha[0],
-    k.symbols ? syms[1] : k.numbers ? nums[1] : alpha[1],
-    k.symbols ? syms[2] : k.numbers ? nums[2] : alpha[2]};
-  const bool up = !k.symbols && !k.numbers && k.upper;
-  for (int r = 0; r < 2; ++r) {
-    const int len = (int)strlen(rows[r]), x0 = r == 0 ? 9 : 14;
-    for (int i = 0; i < len; ++i) {
-      char ch[2] = {rows[r][i], 0};
-      if (up) ch[0] = (char)(ch[0] - 'a' + 'A');
-      keyCell(c, x0 + i * 11, y0 + r * 9, 10, ch, k.row == r && k.col == i);
+  const int len = (int)strlen(shown), cur = k.cursor > len ? len : k.cursor, avail = textEnd - 6;
+  const int start = kb::windowStart(shown, cur, avail, [](const char* t, int cnt) { return OledMenuCanvas::textWidth(t, cnt); });
+  const int ty = kb::OLED_LINES.y[0] + 1;
+  // Characters never move for the caret: it sits in the 1 px gap before the character at the cursor, 2 px taller than
+  // the text (upwards) so it is not mistaken for '|'.
+  c.drawTextClipped(2, ty, shown + start, true, textEnd - 2);
+  if (k.caretOn) c.fillRect(1 + OledMenuCanvas::textWidth(shown + start, cur - start), ty - 1, 1, 9, true);
+  for (uint8_t i = 0; i < kb::KEY_COUNT; ++i) {
+    const kb::Key key = kb::keyAt(i);
+    if (!kb::present(key, pg)) continue;
+    const int x = key.x, y = kb::OLED_LINES.y[key.line], w = key.w, h = kb::OLED_LINES.h[key.line];
+    const bool sel = i == k.sel;
+    if (kb::hasIcon(key.kind)) {   // backspace, <- and ->
+      if (sel) c.fillRect(x, y, w, h, true);
+      kb::drawIcon([&](int sx, int sy, int sw, bool) { c.hline(sx, sy, sw, !sel); }, key.kind, x + w / 2, y + (h - 7) / 2);
+      continue;
     }
+    if (key.kind == kb::SHIFT) {   // ABC = capitals, 123 = symbol layer (filled on SYM); bar = locked
+      const bool active = pg == kb::PAGE_ABC ? k.upper : pg == kb::PAGE_SYM;
+      if (sel) c.fillRect(x, y, w, h, true);
+      kb::shiftIcon([&](int sx, int sy, int sw, bool on) { c.hline(sx, sy, sw, on ? !sel : sel); }, x + w / 2, y + 1, active, active && k.lock);
+      continue;
+    }
+    char one[2] = {0, 0};
+    const char* label = one;
+    switch (key.kind) {
+      case kb::CHAR: one[0] = kb::charOf(key, pg, k.upper); break;
+      case kb::FDEL: label = "del"; break;
+      case kb::CLR: label = k.clearArmed ? "OK?" : "CLR"; break;
+      case kb::MODE: label = pg == kb::PAGE_ABC ? "?123" : "abc"; break;
+      case kb::SPACE: label = "SPACE"; break;
+      case kb::BACK: label = "BACK"; break;
+      case kb::DONE: label = "DONE"; break;
+      case kb::SHOW: label = k.visible ? "HIDE" : "SHOW"; break;
+    }
+    keyCell(c, x, y, w, h, label, sel);
   }
-  // The left key is a shift icon on every page: ABC = capitals, 123 = symbol layer (filled on SYM); bar = locked.
-  if (!k.numbers && !k.symbols) shiftIcon(c, 3, y0 + 18, 16, k.upper, k.row == 2 && k.col == 0, k.upper && k.lock);
-  else shiftIcon(c, 3, y0 + 18, 16, k.symbols, k.row == 2 && k.col == 0, k.symbols && k.lock);
-  const int len2 = (int)strlen(rows[2]);
-  for (int i = 0; i < len2; ++i) {
-    char ch[2] = {rows[2][i], 0};
-    if (up) ch[0] = (char)(ch[0] - 'a' + 'A');
-    keyCell(c, 21 + i * 11, y0 + 18, 10, ch, k.row == 2 && k.col == i + 1);
-  }
-  keyCell(c, 100, y0 + 18, 22, "del", k.row == 2 && k.col == 8);
-  static const int ax[4] = {0, 30, 68, 98}, aw[4] = {29, 37, 29, 29};
-  const char* lab[4] = {(k.numbers || k.symbols) ? "abc" : "?123", "SPACE", "BACK", "JOIN"};
-  for (int i = 0; i < 4; ++i) keyCell(c, ax[i], 54, aw[i], lab[i], k.row == 3 && k.col == i);
 }
 
 // ---- Wi-Fi connect status page.
