@@ -34,3 +34,5 @@ for m in 0 1 2 3; do   # V63bs boot display detection, auto and each forced buil
 done
 g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/keyboard_layout_test.cpp -o "$T/minespclone_keyboard_layout" -lm   # V63bv/bw
 "$T/minespclone_keyboard_layout" | tail -1
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu"   # V63cg
+"$T/minespclone_wifi_menu" | tail -1

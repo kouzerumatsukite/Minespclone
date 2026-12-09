@@ -62,6 +62,9 @@
 [LOG_STORAGE c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=E6C71426 hash_end=E6C71426
 [LOG_TRIM_CONFIRM c0] row1="Keep all saved logs and the previous limit." (146px) row2="" (0px) maxT=22 hash_start=99BEAB74 hash_end=71E150F4
 [LOG_TRIM_CONFIRM c1] row1="Delete the oldest session logs until the total fits the new limit." (219px) row2="" (0px) maxT=95 hash_start=D2441798 hash_end=AFCCDD78
+[WIFI_MODE c0] row1="AP (Access Point) + STA (Station). Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-" (352px) row2="" (0px) maxT=316 hash_start=1869FAD2 hash_end=9882D20F
+[WIFI_MODE c1] row1="AP (Access Point) only. Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi:" (350px) row2="" (0px) maxT=352 hash_start=518BC708 hash_end=73394F2D
+[WIFI_MODE c2] row1="STA (Station) only. Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or mines" (329px) row2="" (0px) maxT=375 hash_start=575D7064 hash_end=071E6EC2
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/145

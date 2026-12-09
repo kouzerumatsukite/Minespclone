@@ -16,7 +16,8 @@ enum AppState : uint8_t {
   STATE_MENU_DISPLAY,         // appended: earlier values are asserted/used elsewhere
   STATE_MENU_LOG_CATEGORIES,  // V63ba
   STATE_MENU_LOG_STORAGE,     // V63be
-  STATE_MENU_LOG_TRIM_CONFIRM // V63be
+  STATE_MENU_LOG_TRIM_CONFIRM, // V63be
+  STATE_MENU_WIFI_MODE          // V63cg
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&
@@ -47,7 +48,7 @@ static bool stopWorldFromMenu();
 #include "server.h"
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(sizeof(EngineConfig) + 18);   // V63bs: +16 TFT output mode, +17 its marker
+  EEPROM.begin(sizeof(EngineConfig) + 19);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -82,6 +83,10 @@ static void loadConfig() {
     oled_invert = EEPROM.read(sizeof(EngineConfig)+13) == 1;
   }
   if (EEPROM.read(sizeof(EngineConfig)+17) == 0x5F) output_mode_saved_tft = EEPROM.read(sizeof(EngineConfig)+16);
+  {  // V63cg: Portal + DNS switch, high nibble 0xC0 marks it as written; default on
+    const uint8_t pb = EEPROM.read(sizeof(EngineConfig)+18);
+    net_portal_enabled = (pb & 0xF0) == 0xC0 ? (pb & 1) != 0 : true;
+  }
   outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
@@ -124,6 +129,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+11,output_mode_saved_oled == 0xFF ? (uint8_t)2 : output_mode_saved_oled);
   EEPROM.write(sizeof(EngineConfig)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
   EEPROM.write(sizeof(EngineConfig)+17,0x5F);
+  EEPROM.write(sizeof(EngineConfig)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5D);

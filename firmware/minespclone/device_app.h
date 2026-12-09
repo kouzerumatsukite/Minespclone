@@ -163,6 +163,7 @@ static void appLoop() {
   uiTrace();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WIFI_POLL);
   pollWifiStatusAsync();
+  netPortalService();                                 // V63cg: portal DNS answers, mDNS upkeep
   wifiManagerPollScan();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_ADMIN_SERVICE);
 #if defined(ESP8266)

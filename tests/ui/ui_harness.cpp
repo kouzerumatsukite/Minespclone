@@ -38,6 +38,7 @@ static const StateInfo kStates[] = {
   {STATE_MENU_LOG_SETTINGS, "LOG_SETTINGS"}, {STATE_MENU_LOG_FILES, "LOG_FILES"},
   {STATE_MENU_LOG_WIPE_CONFIRM, "LOG_WIPE_CONFIRM"}, {STATE_MENU_LOG_CATEGORIES, "LOG_CATEGORIES"},
   {STATE_MENU_LOG_STORAGE, "LOG_STORAGE"}, {STATE_MENU_LOG_TRIM_CONFIRM, "LOG_TRIM_CONFIRM"},
+  {STATE_MENU_WIFI_MODE, "WIFI_MODE"},   // V63cg
 };
 static const char* stateName(int s) { for (auto& k : kStates) if ((int)k.s == s) return k.name; return s == STATE_PLAYING ? "PLAYING" : s == STATE_SPLASH ? "SPLASH" : "?"; }
 
@@ -199,7 +200,7 @@ static void oledSection() {
     app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 0; uiTrace();
     handleMenuAction(0, 0, true); uiTrace();                      // live log
     handleMenuAction(0, 0, true); uiTrace();
-    app_state = STATE_MENU_WIFI; menu_cursor = 1; uiTrace(); handleMenuAction(0, 0, true); uiTrace();   // Scan action
+    app_state = STATE_MENU_WIFI; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_WIFI_SCAN); uiTrace(); handleMenuAction(0, 0, true); uiTrace();   // Scan action
     app_state = STATE_PLAYING; uiTrace(); app_state = STATE_MENU_MAIN; uiTrace();
     std::string t = Serial.out; size_t pos = 0;
     while ((pos = t.find("[UI]", pos)) != std::string::npos) { size_t e = t.find('\n', pos); P("%s\n", t.substr(pos, e - pos).c_str()); pos = e == std::string::npos ? t.size() : e; }

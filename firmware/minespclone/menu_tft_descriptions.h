@@ -35,7 +35,12 @@ MENU_TFT_DESC(menu_desc_display_brightness, "\033[0mOLED only: shift image brigh
 MENU_TFT_DESC(menu_desc_display_invert, "\033[0mOLED only: swap lit and dark pixels after dithering.");
 MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory.");
 MENU_TFT_DESC(menu_desc_render_packet, "\033[0mRays processed as a single packet. Wide packets need more lane memory.");
-MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mChoose WiFi operating mode.\033[0m STA connects to other WiFi, AP provides local control access.");
+MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mHow the ESP uses Wi-Fi.\033[0m Opens a list of modes; nothing changes until you pick a different one there.");
+// V63cg: Wi-Fi Mode page
+MENU_TFT_DESC(menu_desc_wifi_mode_apsta, "\033[36mAP (Access Point) + STA (Station).\033[0m Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-Fi at once. Safest choice.");
+MENU_TFT_DESC(menu_desc_wifi_mode_ap, "\033[36mAP (Access Point) only.\033[0m Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi: devices joined to it have no internet.");
+MENU_TFT_DESC(menu_desc_wifi_mode_sta, "\033[36mSTA (Station) only.\033[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or minespclone.local. AP comes back if it cannot connect.");
+MENU_TFT_DESC(menu_desc_wifi_portal, "\033[36mPortal + DNS.\033[0m Phones joining ESP8266-MineCraft get a sign-in page with the links; http://minespclone.local works on both networks. Off frees some RAM.");
 MENU_TFT_DESC(menu_desc_wifi_scan, "\033[36mFind nearby\033[0m wireless networks and select one. Enter its password with the TFT keyboard.");
 MENU_TFT_DESC(menu_desc_wifi_reconnect, "\033[0mRetry the saved station\033[0m connection now. STA/AP status stays visible below.");
 MENU_TFT_DESC(menu_desc_logs_show, "\033[36mOpen the live rolling console history.\033[36m Arrow keys scroll; Select returns here.");
@@ -98,6 +103,10 @@ static const char menu_name_crosshair[] PROGMEM = "Crosshair";
 static const char menu_name_renderer[] PROGMEM = "Renderer";
 static const char menu_name_packet_rays[] PROGMEM = "Packet Rays";
 static const char menu_name_wi_fi_mode[] PROGMEM = "Wi-Fi Mode";
+static const char menu_name_mode_apsta[] PROGMEM = "AP+STA";
+static const char menu_name_mode_ap[] PROGMEM = "AP only";
+static const char menu_name_mode_sta[] PROGMEM = "STA only";
+static const char menu_name_portal[] PROGMEM = "Portal + DNS";
 static const char menu_name_scan_wi_fi[] PROGMEM = "Scan Wi-Fi";
 static const char menu_name_reconnect_wi_fi[] PROGMEM = "Reconnect Wi-Fi";
 static const char menu_name_show_session_log[] PROGMEM = "Show Session Log";
@@ -157,7 +166,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_DISPLAY_BRIGHTNESS, menu_name_brightness, menu_desc_display_brightness, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_INVERT, menu_name_invert, menu_desc_display_invert, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
-  { MENU_ITEM_WIFI_MODE, menu_name_wi_fi_mode, menu_desc_wifi_mode, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_WIFI_MODE, menu_name_wi_fi_mode, menu_desc_wifi_mode, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_WIFI_MODE) },
   { MENU_ITEM_WIFI_SCAN, menu_name_scan_wi_fi, menu_desc_wifi_scan, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_WIFI_RECONNECT, menu_name_reconnect_wi_fi, menu_desc_wifi_reconnect, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_SHOW_SESSION, menu_name_show_session_log, menu_desc_logs_show, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
@@ -191,7 +200,11 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_FLASH_FREE, menu_name_flash_free, menu_desc_flash_free, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_STORAGE_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_SETTINGS) },
   { MENU_ITEM_LOG_TRIM_CANCEL, menu_name_keep_old_logs, menu_desc_trim_cancel, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_LOG_TRIM_CONFIRM, menu_name_delete_oldest, menu_desc_trim_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } }
+  { MENU_ITEM_LOG_TRIM_CONFIRM, menu_name_delete_oldest, menu_desc_trim_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_WIFI_MODE_APSTA, menu_name_mode_apsta, menu_desc_wifi_mode_apsta, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_WIFI_MODE_AP, menu_name_mode_ap, menu_desc_wifi_mode_ap, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_WIFI_MODE_STA, menu_name_mode_sta, menu_desc_wifi_mode_sta, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_WIFI_PORTAL, menu_name_portal, menu_desc_wifi_portal, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {

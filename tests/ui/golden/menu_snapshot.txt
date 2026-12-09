@@ -62,11 +62,12 @@
   0 id=31 label="Output Mode" value="Normal" desc="<ESC>[36mHow pixels are coloured.<ESC>[0m Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles and mono views."
   1 id=32 label="Interlace" value="ON" desc="<ESC>[0mAlternate display lines between passes. Less work per pass; may show artifacts."
   2 id=35 label="Back" value=- desc="<null>"
-[WIFI] count=4 title="WI-FI SETTINGS"
-  0 id=36 label="Wi-Fi Mode" value="AP+STA" desc="<ESC>[36mChoose WiFi operating mode.<ESC>[0m STA connects to other WiFi, AP provides local control access."
-  1 id=37 label="Scan Wi-Fi" value=- desc="<ESC>[36mFind nearby<ESC>[0m wireless networks and select one. Enter its password with the TFT keyboard."
-  2 id=38 label="Reconnect Wi-Fi" value=- desc="<ESC>[0mRetry the saved station<ESC>[0m connection now. STA/AP status stays visible below."
-  3 id=39 label="Back" value=- desc="<null>"
+[WIFI] count=5 title="WI-FI SETTINGS"
+  0 id=36 label="Wi-Fi Mode" value="AP+STA" desc="<ESC>[36mHow the ESP uses Wi-Fi.<ESC>[0m Opens a list of modes; nothing changes until you pick a different one there."
+  1 id=71 label="Portal + DNS" value="ON" desc="<ESC>[36mPortal + DNS.<ESC>[0m Phones joining ESP8266-MineCraft get a sign-in page with the links; http://minespclone.local works on both networks. Off frees some RAM."
+  2 id=37 label="Scan Wi-Fi" value=- desc="<ESC>[36mFind nearby<ESC>[0m wireless networks and select one. Enter its password with the TFT keyboard."
+  3 id=38 label="Reconnect Wi-Fi" value=- desc="<ESC>[0mRetry the saved station<ESC>[0m connection now. STA/AP status stays visible below."
+  4 id=39 label="Back" value=- desc="<null>"
 [LOG_SETTINGS] count=8 title="LOG SETTINGS"
   0 id=50 label="Logging" value="ON" desc="<ESC>[36mMaster log switch.<ESC>[0m OFF silences serial, flash, WebSocket and the console; error/fail/crash lines still show."
   1 id=41 label="Log to Flash" value="OFF" desc="<ESC>[36mRecord logs to flash<ESC>[0m as a session file. The time is how often it is written: longer is faster in game, Instant keeps every line on a crash."
@@ -103,6 +104,10 @@
 [LOG_TRIM_CONFIRM] count=2 title="DELETE OLD LOGS?"
   0 id=66 label="Keep Old Logs" value=- desc="<ESC>[36mKeep all saved logs<ESC>[0m and the previous limit."
   1 id=67 label="Delete Oldest" value=- desc="<ESC>[36mDelete the oldest session logs<ESC>[0m until the total fits the new limit."
+[WIFI_MODE] count=3 title="WI-FI MODE"
+  0 id=68 label="AP+STA" value="current" desc="<ESC>[36mAP (Access Point) + STA (Station).<ESC>[0m Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-Fi at once. Safest choice."
+  1 id=69 label="AP only" value=- desc="<ESC>[36mAP (Access Point) only.<ESC>[0m Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi: devices joined to it have no internet."
+  2 id=70 label="STA only" value=- desc="<ESC>[36mSTA (Station) only.<ESC>[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or minespclone.local. AP comes back if it cannot connect."
 
 ## Actions (select = Enter, adj = Left/Right)
 [MAIN cursor 0 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
@@ -301,7 +306,7 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [DISPLAY cursor 2 adj+] -> state=DISPLAY cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[WIFI cursor 0 select] -> state=WIFI cursor=0 show_log=0 show_file_log=0 dirty=1
+[WIFI cursor 0 select] -> state=WIFI_MODE cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [WIFI cursor 0 adj-] -> state=WIFI cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
@@ -319,11 +324,17 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [WIFI cursor 2 adj+] -> state=WIFI cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
-[WIFI cursor 3 select] -> state=MAIN cursor=4 show_log=0 show_file_log=0 dirty=1
+[WIFI cursor 3 select] -> state=WIFI cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [WIFI cursor 3 adj-] -> state=WIFI cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [WIFI cursor 3 adj+] -> state=WIFI cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI cursor 4 select] -> state=MAIN cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI cursor 4 adj-] -> state=WIFI cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI cursor 4 adj+] -> state=WIFI cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_SETTINGS cursor 0 select] -> state=LOG_SETTINGS cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
@@ -487,6 +498,24 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [LOG_TRIM_CONFIRM cursor 1 adj+] -> state=LOG_TRIM_CONFIRM cursor=1 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 0 select] -> state=WIFI cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 0 adj-] -> state=WIFI_MODE cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 0 adj+] -> state=WIFI_MODE cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 1 select] -> state=WIFI cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 1 adj-] -> state=WIFI_MODE cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 1 adj+] -> state=WIFI_MODE cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 2 select] -> state=WIFI cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 2 adj-] -> state=WIFI_MODE cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[WIFI_MODE cursor 2 adj+] -> state=WIFI_MODE cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 
 ## Cursor wrap
 [MAIN] count=6 up-from-0 -> 5, down-from-last -> 0
@@ -495,13 +524,14 @@
 [ENGINE] count=6 up-from-0 -> 5, down-from-last -> 0
 [RENDER] count=7 up-from-0 -> 6, down-from-last -> 0
 [DISPLAY] count=3 up-from-0 -> 2, down-from-last -> 0
-[WIFI] count=4 up-from-0 -> 3, down-from-last -> 0
+[WIFI] count=5 up-from-0 -> 4, down-from-last -> 0
 [LOG_SETTINGS] count=8 up-from-0 -> 7, down-from-last -> 0
 [LOG_FILES] count=2 up-from-0 -> 1, down-from-last -> 0
 [LOG_WIPE_CONFIRM] count=2 up-from-0 -> 1, down-from-last -> 0
 [LOG_CATEGORIES] count=8 up-from-0 -> 7, down-from-last -> 0
 [LOG_STORAGE] count=5 up-from-0 -> 4, down-from-last -> 0
 [LOG_TRIM_CONFIRM] count=2 up-from-0 -> 1, down-from-last -> 0
+[WIFI_MODE] count=3 up-from-0 -> 2, down-from-last -> 0
 
 ## Render smoke (pixels written to the mock LCD)
 [MAIN] lit_pixels>0=yes
@@ -516,3 +546,4 @@
 [LOG_CATEGORIES] lit_pixels>0=yes
 [LOG_STORAGE] lit_pixels>0=yes
 [LOG_TRIM_CONFIRM] lit_pixels>0=yes
+[WIFI_MODE] lit_pixels>0=yes

@@ -23,6 +23,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63cg: Wi-Fi Mode as its own page (cursor on the current mode, AP/STA explained); Portal + DNS (captive portal on the AP, minespclone.local via mDNS, landing page for other host names) | firmware | host test `wifi_menu_test`; compile (first DNSServer/mDNS use) and hardware pending; heap cost unknown |
+| ✅ V63bv–V63cd: Wi-Fi keyboard (spatial navigation, one layout table, cursor keys, CLR confirm, blinking caret, icon crash fix) | firmware | **hardware (TFT, V63ce, 2026-12-10)**: icons, SYM layout, caret, CLR arm/clear/timeout, \|← →\|, DONE connects |
 | 🟡 V63ce: Wi-Fi pages no longer repaint on log/status changes (flicker); MENU_RENDER trace only on real redraws (Debug Trace loop); OLED menu not redrawn per log line | firmware | host test; compile and hardware pending |
 | 🟡 V63cd: fix Exception 9 on the keyboard (icon rows read with `pgm_read_word`) and the OLED boot loop (same in the splash cube); run.sh refuses `pgm_read_word` | firmware | host; cause inferred from the V63cc dump; V63cd compile and hardware pending |
 | 🟡 V63cc: SYM line 3 gaps 3/1/1/1/3 px, CLR 19 px above →\| | firmware | host test; compile and hardware pending |
@@ -86,7 +88,8 @@ Levels: source written → host tests → native/WASM build → firmware compile
 | V63bj log limit by flash size | ✅ | ✅ | n/a | ⬜ | ⬜ | ⬜ |
 | V63bk PX1 session logs | ✅ | ✅ (`px1_codec_test` + fuzz, Python cross-check) | n/a | ⬜ | ⬜ | ⬜ |
 | V63bm /files Stage 2 | ✅ | ✅ (handlers ESP8266/ESP32, page JS, routes) | n/a | ⬜ | ⬜ | ⬜ |
-| V63bs–bt display detection | ✅ | ✅ (`display_detect_test`, OLED-only TFT isolation) | n/a | ⬜ | ⬜ | ⬜ |
+| V63bs–bt display detection | ✅ | ✅ (`display_detect_test`, OLED-only TFT isolation) | n/a | ✅ ESP8266 (V63cc) | 🟡 TFT-only detected and runs; OLED boot looped (V63cd fix pending) | ⬜ |
+| V63bv–cd Wi-Fi keyboard | ✅ | ✅ (`keyboard_layout_test`) | n/a | ✅ ESP8266 | ✅ TFT | ✅ navigation, editing keys, CLR, caret, connect (2026-12-10) |
 | D0 native adapter | ✅ | ✅ | ✅ | n/a | n/a | ✅ |
 | D1 SDL2 presentation | ✅ | ❔ | ✅ | n/a | n/a | 🟡 mostly verified |
 | D2 desktop input | ✅ | ❔ | 🟡 | n/a | n/a | 🟡 WASD and look; mining, placement, Escape unverified |
@@ -144,15 +147,13 @@ Docs
 
 ## 5. Next up
 
-1. ⬜ **Compile and flash V63ce** (includes V63be–V63cd; V63cc compiled and booted on the TFT, crashed on the keyboard icon). Then retry the OLED wiring: the splash crash is fixed; V63bt failed to compile on the `bit` macro). On the TFT keyboard try: Up from the top row → SHOW, Down from `l` → DEL, the bottom row, and the SYM page. If the compile stops again, send the log. Flash it on the current board (OLED on D6/D4) and check the boot line `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)`. If the compile fails in `LGFX_SSD1306::configure()` or the panel stays dark, send the log. Later, try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Then send a capture with:
-   - the boot `[FLASH] LittleFS used ... (probe N us); log limit ... (max ...)` line,
-   - `[LOG-TIME]` during gameplay, and a `[LOG] session closed: T B of text stored as P B PX1 (R%)` line (turn Log to Flash off and on, or reboot),
-   - `[FPS]` / `[RENDER-SPLIT]` to confirm PX1 logging costs nothing visible.
-2. ⬜ On the device: Log Settings → Log Storage (Logs Use, Flash Free, lower the limit → DELETE OLD LOGS?), and open a `.px1` session in See Logs.
-3. ⬜ /files Stage 2 on hardware, menu open (no world): New folder, Upload a small and a ~100 KB file, View, Download (compare), Rename, Copy a world folder, Move, Delete; then start a world and check the page turns read-only; Follow (live) the open session while playing.
-4. ⬜ Optional FLASH FULL drill: fill flash with a big upload in a scratch folder, play until the HUD shows FLASH FULL, walk to an edge, quit, then delete the scratch folder.
-5. ⬜ Flash the same build with the TFT (OLED unplugged → TFT only; OLED on SDA 12/SCL 2 → dual) and retry world creation (heap issue above); compile for ESP32.
-6. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog, bump `MINESPCLONE_VERSION`.
+1. ⬜ **Flash V63cg**: check the boot lines `[WIFI] Portal + DNS on | AP DNS running | mDNS minespclone.local running` and `[HEAP] portal: after apply` (heap cost). Join ESP8266-MineCraft with a phone (sign-in page?), open http://minespclone.local from a PC on the home Wi-Fi, open Wi-Fi Mode and pick the current mode (nothing changes).
+2. ⬜ **OLED retry**: OLED on SDA 12 / SCL 2 (D6/D4), no TFT. Expect `[DISPLAY] OLED: SSD1306 on the legacy pins (SDA 12, SCL 2, ...)` and the splash with no restart (V63cd splash fix). Later try the other wirings (D7/D6, D2/D1, D4/D6 + TFT). Send a capture with the boot lines, `[FPS]` / `[RENDER-SPLIT]` / `[LOG-TIME]` during play and a `[LOG] session closed: ... PX1` line.
+3. ⬜ On the device: Log Settings → Log Storage (Logs Use, Flash Free, lower the limit → DELETE OLD LOGS?), and open a `.px1` session in See Logs.
+4. ⬜ /files Stage 2 on hardware, menu open (no world): New folder, Upload a small and a ~100 KB file, View, Download (compare), Rename, Copy a world folder, Move, Delete; then start a world and check the page turns read-only; Follow (live) the open session while playing.
+5. ⬜ Optional FLASH FULL drill: fill flash with a big upload in a scratch folder, play until the HUD shows FLASH FULL, walk to an edge, quit, then delete the scratch folder.
+6. ⬜ TFT: retry world creation (heap issue above), now also with Portal + DNS on; compile for ESP32.
+7. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog, bump `MINESPCLONE_VERSION`.
 
 ## 6. Decisions made
 
@@ -173,6 +174,8 @@ Docs
 - ✅ Sizes in logs and docs are written in one fixed unit (B; KB only where a whole menu uses KB).
 - ✅ Changelog entries carry a WITA time; unknown times are written as "unknown".
 - ✅ 2-bit OLED stays an example until validated on hardware (V63aj).
+- ✅ The Wi-Fi mode is changed only on its own page; entering it selects the current mode, so a stray press changes nothing (V63cg).
+- ✅ Portal + DNS is on by default and can be turned off in Wi-Fi Settings; it adds no web route (landing page served by the router for foreign host names) (V63cg).
 - ✅ The Wi-Fi keyboard is one table (`keyboard_layout.h`) shared by TFT and OLED; nothing else holds key positions. Navigation is spatial: next line, nearest x (V63bv–V63bw).
 - ✅ The display is detected at boot, not chosen by build flag: OLED on MOSI/MISO = OLED only (keeps the 2-bit option), OLED on the old I2C pins = dual (no 2-bit mode), nothing = TFT. No menu override; `MINESPCLONE_DISPLAY` forces a mode at build time (V63bs). V63bt pin plan (owner): D7/D6 OLED only + 2-bit, D4/D6 dual, D2/D1 OLED only, D6/D4 kept as OLED only for the existing board.
 - ✅ The voxel region codec stays as it is: PX1 per chunk was only 1.4% smaller (2.8% with prefilled caches) on the engine's own chunks.
@@ -205,9 +208,10 @@ Full detail is in [ROADMAP.md](ROADMAP.md).
 | V63bk–bl | PX1 session logs, PX1 bench tool | 🟡 host-validated |
 | V63bm | /files Stage 2 | 🟡 host-validated |
 | V63bn–br | PX1 spec and lab, /files bundles, boot splash | 🟡 host-validated |
-| V63bs–bt | Display detected at boot (OLED only / dual / TFT), four OLED wirings | 🟡 host-validated |
-| V63bu | px1.h `bit` macro compile fix | 🟡 owner compile pending |
-| V63bv–cc | Spatial keyboard navigation, TFT keyboard fixes, one layout table for both displays, password cursor keys (← → \|← →\| del), CLR with confirmation, blinking caret, label position | 🟡 host-validated |
+| V63bs–bt | Display detected at boot (OLED only / dual / TFT), four OLED wirings | 🟡 TFT detection runs; OLED pending |
+| V63cg | Wi-Fi Mode page, captive portal + DNS + minespclone.local | 🟡 host-validated |
+| V63bu | px1.h `bit` macro compile fix | ✅ compiled (V63cc) |
+| V63bv–cf | Spatial keyboard navigation, TFT keyboard fixes, one layout table for both displays, password cursor keys (← → \|← →\| del), CLR with confirmation, blinking caret, label position | 🟡 host-validated |
 | V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
 | V65 | Performance lab and world editor | 📝 proposed |
 | V66 | Authoritative ESP world server | 📝 proposed |

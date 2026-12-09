@@ -150,6 +150,9 @@ The SSD1306 uses **LovyanGFX `Panel_SSD1306` + `Bus_I2C`**; no Adafruit librarie
 
 The SSD1306 canvas binds directly to the 1-bit framebuffer owned by LovyanGFX's `Panel_SSD1306` subclass. The menu renderer writes page-major bytes in place and calls `display(0, 0, 128, 64)` once per menu redraw, avoiding a second 1 KiB framebuffer and a copy.
 
+#### Wi-Fi Settings (V63cg)
+**Wi-Fi Mode** opens its own page (AP+STA, AP only, STA only); the cursor starts on the current mode and nothing changes until you pick a different one. AP = Access Point: the ESP's own network `ESP8266-MineCraft` (password `12345678`) at http://192.168.4.1/. STA = Station: the ESP joins your Wi-Fi. **Portal + DNS** (on by default): a phone that joins `ESP8266-MineCraft` gets a sign-in page with the links, and http://minespclone.local/ works on both networks (mDNS on the home Wi-Fi; on Android phones mDNS may need a recent version).
+
 #### Display Settings and output modes (V63ai)
 Main menu > Display Settings: **Output Mode**, **Interlace** (game on the TFT), and **Brightness** / **Invert** (OLED-only mode). TFT modes: Normal, Grid, Block ID, 1x1x1 Shaded, Raysteps, Depth, Face Axis, Voxel Bounds, Voxel Edges. OLED modes: Blue Noise, 8x8 / 4x4 (default) / 2x2 Bayer, Threshold, Block ID, Shade, Grid, Silhouette, Vox Bounds, Vox Edges, FS Dither, Distance. Raysteps and the edge modes only work in the classic HDDA renderer; FS Dither needs whole-row renderers. Previews: `sh tools/oled_screens_preview.sh`, `sh tools/oled_gameplay_check.sh`, `python3 tools/oled_modes_sheet.py <dir> <out.png>`.
 

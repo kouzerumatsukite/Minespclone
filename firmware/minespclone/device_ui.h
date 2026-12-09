@@ -921,6 +921,7 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_LOG_CATEGORIES: return MENU_PAGE_LOG_CATEGORIES;
     case STATE_MENU_LOG_STORAGE: return MENU_PAGE_LOG_STORAGE;
     case STATE_MENU_LOG_TRIM_CONFIRM: return MENU_PAGE_LOG_TRIM_CONFIRM;
+    case STATE_MENU_WIFI_MODE: return MENU_PAGE_WIFI_MODE;
     default: return MENU_PAGE_NONE;
   }
 }
@@ -938,6 +939,7 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_LOG_CATEGORIES: return STATE_MENU_LOG_CATEGORIES;
     case MENU_PAGE_LOG_STORAGE: return STATE_MENU_LOG_STORAGE;
     case MENU_PAGE_LOG_TRIM_CONFIRM: return STATE_MENU_LOG_TRIM_CONFIRM;
+    case MENU_PAGE_WIFI_MODE: return STATE_MENU_WIFI_MODE;
     default: return STATE_MENU_MAIN;
   }
 }
@@ -972,6 +974,12 @@ static void menuSetTftDescription(DeviceMenuItem& item, const char* description)
 static int menuItemCountForState() {
   { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return def.count; }
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
+  return 0;
+}
+// V63cg: row of an item on the current page (0 if absent), so code never hard-codes a row number.
+static int menuRowOfItem(MenuItemId id) {
+  const int n = menuItemCountForState();
+  for (int i = 0; i < n; ++i) if (menuTftItemIdForIndex(i) == id) return i;
   return 0;
 }
 
@@ -1148,7 +1156,32 @@ MENU_VAL(mvDpInvert) { (void)b; (void)n; return oled_invert ? "ON" : "OFF"; }
 MENU_ACT(maDpInvert) { (void)in; oled_invert = !oled_invert; saveConfig(); menuRedraw(); }
 // Wi-Fi
 MENU_VAL(mvWfMode) { (void)b; (void)n; return cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only"); }
-MENU_ACT(maWfMode) { cfg.wifi_mode = (cfg.wifi_mode + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); applyWifiConfig(); menuRedraw(); }
+// V63cg: the mode is chosen on its own page (MENU_PAGE_WIFI_MODE); the Wi-Fi Settings row only opens it, so a stray
+// press or left/right there no longer switches the mode. Picking the current mode again just returns.
+static void menuWifiModePick(uint8_t mode) {
+  if (mode != cfg.wifi_mode) {
+    cfg.wifi_mode = mode;
+    saveConfig();
+    platformLog("[WIFI] Mode set to %s\n", mode == 0 ? "AP+STA" : (mode == 1 ? "AP only" : "STA only"));
+    applyWifiConfig();
+  }
+  menuLeavePage(MENU_PAGE_WIFI_SETTINGS);
+}
+MENU_VAL(mvWfMode0) { (void)b; (void)n; return cfg.wifi_mode == 0 ? "current" : nullptr; }
+MENU_VAL(mvWfMode1) { (void)b; (void)n; return cfg.wifi_mode == 1 ? "current" : nullptr; }
+MENU_VAL(mvWfMode2) { (void)b; (void)n; return cfg.wifi_mode == 2 ? "current" : nullptr; }
+MENU_ACT(maWfMode0) { if (in.select) menuWifiModePick(0); }
+MENU_ACT(maWfMode1) { if (in.select) menuWifiModePick(1); }
+MENU_ACT(maWfMode2) { if (in.select) menuWifiModePick(2); }
+// V63cg: captive portal + DNS on the ESP's AP and mDNS name minespclone.local (server.h netPortalApply).
+MENU_VAL(mvWfPortal) { (void)b; (void)n; return net_portal_enabled ? "ON" : "OFF"; }
+MENU_ACT(maWfPortal) {
+  (void)in;
+  net_portal_enabled = !net_portal_enabled;
+  saveConfig();
+  netPortalApply();
+  menuRedraw();
+}
 MENU_ACT(maWfScan) { if (in.select) wifiManagerStartScan(); }
 MENU_ACT(maWfReconnect) { if (in.select) { applyWifiConfig(); menuRedraw(); } }
 // Logs
@@ -1298,7 +1331,11 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_DISPLAY_INTERLACE, mvDpInterlace, maDpInterlace, nullptr },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, mvDpBright, maDpBright, nullptr },
   { MENU_ITEM_DISPLAY_INVERT, mvDpInvert, maDpInvert, nullptr },
-  { MENU_ITEM_WIFI_MODE, mvWfMode, maWfMode, nullptr },
+  { MENU_ITEM_WIFI_MODE, mvWfMode, nullptr, nullptr },
+  { MENU_ITEM_WIFI_PORTAL, mvWfPortal, maWfPortal, nullptr },
+  { MENU_ITEM_WIFI_MODE_APSTA, mvWfMode0, maWfMode0, nullptr },
+  { MENU_ITEM_WIFI_MODE_AP, mvWfMode1, maWfMode1, nullptr },
+  { MENU_ITEM_WIFI_MODE_STA, mvWfMode2, maWfMode2, nullptr },
   { MENU_ITEM_WIFI_SCAN, nullptr, maWfScan, nullptr },
   { MENU_ITEM_WIFI_RECONNECT, nullptr, maWfReconnect, nullptr },
   { MENU_ITEM_LOG_SHOW_SESSION, nullptr, maLgShow, nullptr },
@@ -1598,9 +1635,9 @@ static void menuLogSelectionHint() {
   } else if (app_state == STATE_MENU_ENGINE && menu_cursor == 1) {
     platformLog("[MEM] Region cache: %u | %u B\n",
                 (unsigned)regionstore::configuredCache(), (unsigned)regionstore::cacheBytes());
-  } else if (app_state == STATE_MENU_WIFI && menu_cursor == 0) {
+  } else if (app_state == STATE_MENU_WIFI && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_WIFI_MODE) {
     platformLog("[WIFI] Mode: %s\n", cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP only" : "STA only"));
-  } else if (app_state == STATE_MENU_WIFI && menu_cursor == 2) {
+  } else if (app_state == STATE_MENU_WIFI && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_WIFI_RECONNECT) {
     platformLog("[WIFI] STA: %s\n", ws_ctrl.sta_ip_str);
   }
 }
@@ -1617,6 +1654,7 @@ static const char* menuTitleForState() {
          app_state == STATE_MENU_LOG_CATEGORIES ? "LOG CATEGORIES" :
          app_state == STATE_MENU_LOG_STORAGE ? "LOG STORAGE" :
          app_state == STATE_MENU_LOG_TRIM_CONFIRM ? "DELETE OLD LOGS?" :
+         app_state == STATE_MENU_WIFI_MODE ? "WI-FI MODE" :
          app_state == STATE_MENU_LOG_FILES ? "SAVED LOGS" : "WIPE LOGS?";
 }
 
@@ -1815,7 +1853,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
       WiFi.scanDelete();
       wifi_scan_state = 0;
       wifi_ui_page = 0;
-      menu_cursor = 1;
+      menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN);
       applyWifiConfig();
       menu_dirty = true;
     }
@@ -1831,7 +1869,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     if (select_pressed) {
       if ((unsigned)wifi_scan_cursor < wifi_scan_count) wifiManagerBeginPassword((unsigned)wifi_scan_cursor);
       else if ((unsigned)wifi_scan_cursor == wifi_scan_count) wifiManagerStartScan();
-      else { WiFi.scanDelete(); wifi_ui_page = 0; menu_cursor = 1; applyWifiConfig(); menu_dirty = true; }
+      else { WiFi.scanDelete(); wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); applyWifiConfig(); menu_dirty = true; }
     }
     menu_sync_req = true;
     return;
@@ -1845,7 +1883,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     return;
   }
   if (wifi_ui_page == 3) {
-    if (select_pressed) { wifi_ui_page = 0; menu_cursor = 1; menu_dirty = true; menu_sync_req = true; }
+    if (select_pressed) { wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_dirty = true; menu_sync_req = true; }
     return;
   }
 }
@@ -2490,7 +2528,7 @@ static void menuEnterPage(MenuPageId page) {
     if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
     if (page == MENU_PAGE_LOG_STORAGE) menuLogRefreshUsage();
     app_state = menuStateForPage(page);
-    menu_cursor = 0;
+    menu_cursor = page == MENU_PAGE_WIFI_MODE && cfg.wifi_mode < 3 ? cfg.wifi_mode : 0;   // V63cg: on the current mode
   }
   menu_dirty = true; menu_sync_req = true;
 }

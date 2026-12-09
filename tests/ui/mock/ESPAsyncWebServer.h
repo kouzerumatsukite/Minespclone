@@ -17,7 +17,8 @@ struct AsyncResponseStream : AsyncWebServerResponse {
   size_t printf(const char* f, ...) { va_list a; va_start(a, f); char b[512]; int n = vsnprintf(b, sizeof b, f, a); va_end(a); body += b; return n > 0 ? n : 0; }
   void addHeader(const char* k, const char* v) { hdr[k] = v; } };
 struct AsyncWebServerRequest {
-  std::string url_ = "/"; uint16_t method_ = HTTP_GET;
+  std::string url_ = "/"; uint16_t method_ = HTTP_GET; std::string host_ = "192.168.4.1";   // V63cg: Host header
+  String host() const { return String(host_.c_str()); }
   const String& url() const { static String u; u = String(url_.c_str()); return u; }
   uint16_t method() const { return method_; }
   std::map<std::string, Param> q; std::map<std::string, std::string> headers;

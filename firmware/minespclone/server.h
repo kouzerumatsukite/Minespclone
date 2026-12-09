@@ -9,6 +9,12 @@
 #include <ESPAsyncTCP.h>
 #endif
 #include <ESPAsyncWebServer.h>
+#include <DNSServer.h>
+#if defined(ESP32)
+#include <ESPmDNS.h>
+#else
+#include <ESP8266mDNS.h>
+#endif
 // ESP networking and remote-control UI; include after engine and app state.
 static const char* DEFAULT_STA_SSID = "";
 static const char* DEFAULT_STA_PASS = "";
@@ -16,6 +22,45 @@ static const char* AP_SSID          = "ESP8266-MineCraft";
 static const char* AP_PASS          = "12345678";
 
 static AsyncWebServer http_server(80);
+
+// ---- V63cg: captive portal + DNS on the ESP's own network, mDNS name on both ------------------------------------
+// With "Portal + DNS" on (Wi-Fi Settings, EEPROM byte +18, default on):
+//  * while the AP is up, a DNS server answers every name with the AP address, so a phone that joins the AP sees a
+//    "sign in to network" page (the landing page below) and http://minespclone.local works there too;
+//  * mDNS announces minespclone.local, for computers on the home Wi-Fi (STA side).
+// HTTP requests for any other host name get the landing page (links to /, /files, /admin) from the existing router,
+// so no route is added (the route table is nearly full).
+static const char* NET_HOSTNAME = "minespclone";
+static bool net_portal_enabled = true;
+static DNSServer net_dns;
+static bool net_dns_running = false, net_mdns_running = false;
+static void netPortalApply() {
+  const bool apUp = ((int)WiFi.getMode() & (int)WIFI_AP) != 0;
+  if (net_portal_enabled && apUp && !net_dns_running) {
+    net_dns.setErrorReplyCode(DNSReplyCode::NoError);
+    net_dns_running = net_dns.start(53, "*", WiFi.softAPIP());
+  } else if ((!net_portal_enabled || !apUp) && net_dns_running) {
+    net_dns.stop();
+    net_dns_running = false;
+  }
+  if (net_portal_enabled && !net_mdns_running) {
+    net_mdns_running = MDNS.begin(NET_HOSTNAME);
+    if (net_mdns_running) MDNS.addService("http", "tcp", 80);
+  } else if (!net_portal_enabled && net_mdns_running) {
+    MDNS.end();
+    net_mdns_running = false;
+  }
+  platformLog("[WIFI] Portal + DNS %s | AP DNS %s | mDNS %s.local %s\n", net_portal_enabled ? "on" : "off",
+              net_dns_running ? "running" : "off", NET_HOSTNAME, net_mdns_running ? "running" : "off");
+  platformHeapTrace("portal: after apply");
+}
+static void netPortalService() {
+  if (net_dns_running) net_dns.processNextRequest();
+#if !defined(ESP32)
+  if (net_mdns_running) MDNS.update();
+#endif
+}
+
 static AsyncWebSocket ws_server("/ws");
 static bool ws_console_capture = false;
 struct WsControlState {
@@ -38,6 +83,33 @@ struct WsControlState {
 static WsControlState ws_ctrl = {
   0, 0, 0.0f, 0.0f, false, false, false, {0}, "192.168.4.1", "Disconnected", false, false, 0
 };
+
+// V63cg captive portal HTTP side (DNS/mDNS in netPortalApply above).
+// True for a request addressed to a name that is not this device (an OS connectivity check, any site typed while
+// joined to the AP). Only while the portal DNS is answering.
+static bool netPortalForeignHost(AsyncWebServerRequest* r) {
+  if (!net_dns_running) return false;
+  char host[48];
+  const String h = r->host();
+  platformSnprintf(host, sizeof(host), "%s", h.c_str());
+  char* colon = strchr(host, ':'); if (colon) *colon = 0;
+  if (!host[0]) return false;
+  if (!strcmp(host, ws_ctrl.ap_ip_str) || !strcmp(host, ws_ctrl.sta_ip_str)) return false;
+  if (!strcasecmp(host, "minespclone.local") || !strcasecmp(host, "minespclone")) return false;
+  return true;
+}
+static void netPortalLanding(AsyncWebServerRequest* r) {
+  char b[640];
+  snprintf_P(b, sizeof(b), PSTR("<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width\">"
+    "<title>Minespclone</title><body style=\"font:16px system-ui;background:#101827;color:#e2e8f0;padding:16px\">"
+    "<h2>Minespclone %s</h2><p><a style=color:#93c5fd href=\"http://%s/\">Open the controller</a> (user admin)</p>"
+    "<p><a style=color:#93c5fd href=\"http://%s/files\">Files</a> &middot; <a style=color:#93c5fd href=\"http://%s/admin\">Admin</a></p>"
+    "<p>On your Wi-Fi: http://%s/ or http://%s.local/</p>"),
+    MINESPCLONE_VERSION, ws_ctrl.ap_ip_str, ws_ctrl.ap_ip_str, ws_ctrl.ap_ip_str, ws_ctrl.sta_ip_str, NET_HOSTNAME);
+  auto* resp = r->beginResponse(200, "text/html", String(b));
+  resp->addHeader("Cache-Control", "no-store");
+  r->send(resp);
+}
 
 static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 <!DOCTYPE html>
@@ -455,6 +527,7 @@ static void applyWifiConfig() {
   } else {
     platformLog("[WIFI] STA not configured\n");
   }
+  netPortalApply();   // V63cg: DNS follows the AP; mDNS once
   menu_dirty = true;
   menu_sync_req = true;
   platformHeapTrace("wifi: config complete");
@@ -507,6 +580,7 @@ static void pollWifiStatusAsync() {
       platformSnprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
                ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
       platformLog("[WIFI] AP fallback | %s\n", ws_ctrl.ap_ip_str);
+      netPortalApply();   // V63cg: the AP is up again, so is its DNS
     }
     if (wifi_candidate_pending) {
       wifi_password_input[0] = '\0';
@@ -611,8 +685,11 @@ static void adminRoutes(){
 // One handler for every plain route (V63y). canHandle() is const in the ESPAsyncWebServer 3.x series.
 class MscRouter : public AsyncWebHandler {
 public:
-  bool canHandle(AsyncWebServerRequest* r) const override { return msc_routes.find(r->url().c_str(), (uint16_t)r->method()) != nullptr; }
+  bool canHandle(AsyncWebServerRequest* r) const override {
+    return netPortalForeignHost(r) || msc_routes.find(r->url().c_str(), (uint16_t)r->method()) != nullptr;
+  }
   void handleRequest(AsyncWebServerRequest* r) override {
+    if (netPortalForeignHost(r)) { netPortalLanding(r); return; }   // V63cg: captive portal page
     MscRouteFn fn = msc_routes.find(r->url().c_str(), (uint16_t)r->method());
     if (fn) fn(r); else r->send(404);
   }
