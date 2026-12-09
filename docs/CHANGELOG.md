@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ck — docs: DEVELOPMENT.md header brought up to date
+**Timestamp:** 2026-12-10 01:02 WITA (UTC+08:00)
+Review by the owner's ChatGPT session: the header of `docs/DEVELOPMENT.md` still named the archive `Minespclone-V63br-full.zip`, "last updated 2026-12-09 18:40" and V63bd as the last flash, although every version since updated the tables below it. Header rewritten (version, hardware state: V63ce last flashed on the TFT, OLED re-run pending) and the "Where things stand" summary extended (first compile since V63bd, Wi-Fi work). `tests/ui/run.sh` now fails when the header does not name the version in `firmware_version.h` (checked by running it against the old header). No firmware change. Version V63ck. Includes V63cj.
+
 # V63cj — web login as #defines
 **Timestamp:** 2026-12-10 00:53 WITA (UTC+08:00)
 The HTTP Basic login (pages `/`, `/admin`, `/bench`, `/files` and the WebSocket) is now `MINESPCLONE_HTTP_USER` ("admin") and `MINESPCLONE_HTTP_PASS` ("change-this-admin") in `net_names.h`, next to the AP name and host name, with a warning to change the password. The user name was a literal "admin" in two places and the password a `#define ADMIN_PASSWORD` in the middle of `server.h`; `ADMIN_PASSWORD` still works as an override (used when `MINESPCLONE_HTTP_PASS` is not set). The captive-portal landing page shows the configured user name (never the password). Version V63cj. Includes V63ci.

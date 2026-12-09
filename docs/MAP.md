@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-10 00:54:04 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `efa40e55ea3b` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-10 01:03:45 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `c20f204dd4eb` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -76,7 +76,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `tests/cpp/streaming_failure_test.cpp` | 32074 | 590 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 16315 | 143 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/ui/ui_harness.cpp` | 20449 | 304 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
-| `tests/ui/run.sh` | 3043 | 41 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tests/ui/run.sh` | 3433 | 46 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
 | `tests/ui/web_routes_test.cpp` | 3726 | 53 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
 | `tests/ui/golden/menu_snapshot_oled.txt` | 13549 | 170 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |

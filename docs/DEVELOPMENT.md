@@ -1,7 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-09 18:40 WITA (UTC+08:00)
-- **Baseline:** V63n tree with V63o–V63br merged in the owner's working copy; this archive is `Minespclone-V63br-full.zip`. The owner last flashed **V63bd** (ESP8266, SSD1306 OLED-only build). V63be–V63br are host-validated only (V63bi, V63bl and V63bn changed only tools or docs).
+- **Last updated:** 2026-12-10 01:02 WITA (UTC+08:00)
+- **Version:** **V63ck** (this archive: `Minespclone-V63ck-full.zip`; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63ce** (ESP8266 + ST7735, TFT only, 2026-12-10): compiles, boots, Wi-Fi keyboard validated. The OLED-only board boot-looped on V63cc (splash `pgm_read_word`, fixed in V63cd, not yet re-run). V63cf–V63ck are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -10,14 +11,16 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ---
 
-## 1. Where things stand (2026-12-09)
+## 1. Where things stand (2026-12-10)
 
 - **OLED gameplay speed:** about 2 fps → median about 15 fps (17–20 standing still, ~30 looking at the sky) on the ESP8266 + SSD1306, from V63ax–V63bc hardware captures. Main steps: HUD drawn straight into the page buffer (87 → <1 ms), interlace back on OLED (trace ~50 → ~25 ms), chunk logs off by default categories, Stream Budget (no more 100–189 ms stream ticks).
 - **The "1 fps lock" (V63bc capture):** LittleFS was full of session logs (2,072,576 / 2,072,576 B), so region appends failed and the ring shift retried a ~420 ms save every frame. V63bd added a save back-off and failure details; the owner wiped `/logs` (139,264 B used afterwards).
 - **So that it cannot happen again (V63be–V63bk):** a Log Limit (default 256 KB, steps up to the flash size), a 128 KB flash reserve logs cannot touch, a FLASH FULL mode in gameplay (saves paused, edits kept in RAM, HUD warning), quit-time compaction that works with little free flash, and PX1-compressed session logs (~20% of the text size).
 - **/files:** Stage 1 verified on hardware (V63r). Stage 2 (file operations, PX1-compressed transfers, live log view) written and host-tested in V63bm.
-- **Display (V63bs–V63bt):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT), D6/D4 (the current board, OLED only) and D2/D1 (OLED only), else TFT only. The current board needs no rewiring.
-- **Waiting on:** a flash of V63bt and a serial capture (section 5).
+- **Display (V63bs–V63bt):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT), D6/D4 (the current board, OLED only) and D2/D1 (OLED only), else TFT only. TFT-only detection runs on hardware; OLED pending.
+- **First compile + boot since V63bd (V63cc–V63ce, TFT):** two crash fixes from captures (`pgm_read_word` → two byte reads; Debug Trace render loop), the Wi-Fi keyboard validated end to end.
+- **Wi-Fi (V63cg–V63cj):** Wi-Fi Mode on its own page, captive portal + DNS + `minespclone.local`, network names and web login as `#define`s in `net_names.h`.
+- **Waiting on:** a flash of V63ck (first compile of DNS/mDNS) and the OLED retry (section 5).
 
 ## 2. Active work
 

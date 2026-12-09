@@ -7,6 +7,11 @@
 #   --update rewrites both golden files (review the diff first).
 set -eu
 cd "$(dirname "$0")/../.."
+# V63ck: docs/DEVELOPMENT.md must name the current firmware version in its header (it once said V63br for 20 versions).
+VER=$(sed -n 's/.*#define MINESPCLONE_VERSION "\(V[0-9a-z]*\)".*/\1/p' firmware/minespclone/firmware_version.h)
+if ! head -6 docs/DEVELOPMENT.md | grep -q "\*\*$VER\*\*"; then
+  echo "[DOCS] docs/DEVELOPMENT.md header does not name $VER (firmware_version.h)"; exit 1
+fi
 # V63cd: 16-bit flash reads must be two pgm_read_byte calls; pgm_read_word faulted on the ESP8266 (V63aq boot loop,
 # V63bx keyboard icons, V63bq OLED splash). Fail on any use outside #define fallbacks and comments.
 if grep -rn "pgm_read_word *(" firmware/minespclone/ | grep -v "#define" | grep -v "^[^:]*:[0-9]*: *//" ; then
