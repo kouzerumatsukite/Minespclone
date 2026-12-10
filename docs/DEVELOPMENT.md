@@ -1,7 +1,7 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-10 14:46 WITA (UTC+08:00)
-- **Version:** **V63db** (V63da + the wasm CI build fix; GitHub PR, no archive yet; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Last updated:** 2026-12-10 14:56 WITA (UTC+08:00)
+- **Version:** **V63dc** (V63db + About screen polish; patch zip for review, not on GitHub; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
 - **Hardware:** the owner last flashed **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63cp–V63cx are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
@@ -26,6 +26,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63dc: About screen polish: cube as the top logo, "Up/Down: line, L/R: page" hint, build time row, Thanks list as `*` entries, ChatGPT's own six-line note (between Gemini and Claude) | firmware | host `others_menu_test`; compile and hardware pending; note filled; firmware compile and hardware validation pending |
 | 🟡 V63db: WASM CI build fixed — `platform_flash.h` skips `<stdio.h>`/`<string.h>` under `ENGINE_FREESTANDING` (broken since V63v / `b6934b7`) | WASM + firmware header | `sh build-wasm.sh` passes; wasm loads and renders in Node; desktop build + `tests/ui` unchanged; ESP compile and hardware pending |
 | 🟡 V63da: About — Gemini's own portrait (under its entry) and note (above Claude's), as Gemini sent them | firmware | host tests, captures; compile and hardware pending |
 | 🟡 V63cz: About — Claude's beaver portrait under its entry (hard hat, blue bandana, gridded tail) | firmware | host tests, captures; compile and hardware pending |

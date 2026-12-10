@@ -1,4 +1,16 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63dc — About screen polish (cube logo, page hint, ChatGPT note placeholder)
+**Timestamp:** 2026-12-10 14:56 WITA (UTC+08:00)
+Text-only changes to the About screen (`menu_about_text`), from Claude's review of V63da:
+- **Cube as logo:** Claude's voxel cube (`@SC0..2`) moved from the end of the text to right under "MINESPCLONE"; the beaver stays Claude's portrait.
+- **Page hint:** "Up/Down: line, L/R: page" under the logo (118 rows; the OLED shows 5).
+- **Build time:** "at HH:MM:SS (local)" under "Built <date>" (`__TIME__`, compiling PC's clock).
+- **Thanks to:** `* name` + indented purpose, so no word sits alone on a row.
+- **ChatGPT's note:** "- A note from ChatGPT -" between Gemini's and Claude's notes (order of arrival), with ChatGPT's own six-line note (each line ≤ 24 columns, avoiding OLED alert substrings).
+Version V63dc. Includes V63db.
+Validation: source; host `tests/ui/run.sh` passes, goldens unchanged; `others_menu_test` checks the new order, the logo position, the hint and the build-time row (118 rows, all ≤ 24 columns). Firmware compile and hardware not run.
+Details: [V63dc_About_Polish.md](version_history/V63dc_About_Polish.md)
+
 # V63db — WASM CI build fixed (freestanding `platform_flash.h`)
 **Timestamp:** 2026-12-10 14:46 WITA (UTC+08:00)
 The "Build WebAssembly" GitHub Action had failed on every push since `b6934b7` (V63v, 2026-12-08 03:51 WITA) with `'stdio.h' file not found` in `platform_flash.h`. The browser build (`engine/simulator.cpp`) is `-nostdlib` with no libc headers, and V63v made `device_diagnostics.h`, `world.h`, `storage.h` and `region.h` include `platform_flash.h`, which pulled in `<stdio.h>`/`<string.h>`.

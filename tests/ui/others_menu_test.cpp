@@ -45,7 +45,13 @@ int main() {
   CHECK(strstr(menu_about_text, "@SK0\n@SK1\n@SK2\n") != nullptr && strstr(menu_about_text, "@SG0\n@SG1\n@SG2\n") != nullptr && strstr(menu_about_text, "@SC0\n@SC1\n@SC2\n") != nullptr);
   CHECK(strstr(menu_about_text, "Structural engineer\n@SB0\n@SB1\n@SB2\n") != nullptr);   // V63cz
   CHECK(strstr(menu_about_text, "from the first plan\n@SM0\n@SM1\n@SM2\n") != nullptr && aboutSprites::COUNT == 5);   // V63da
-  CHECK(strstr(menu_about_text, "- Gemini\n\n-- A note from Claude --") != nullptr);   // Gemini's note sits above Claude's
+  CHECK(strstr(menu_about_text, "- Gemini\n\n- A note from ChatGPT -") != nullptr);   // V63dc: notes in order of arrival
+  CHECK(strstr(menu_about_text, "- ChatGPT\n\n-- A note from Claude --") != nullptr);
+  CHECK(strstr(menu_about_text, "MINESPCLONE\n@SC0\n@SC1\n@SC2\nUp/Down: line, L/R: page\n") == menu_about_text);   // V63dc: cube as logo, page hint
+  CHECK(strstr(menu_about_text, "- Claude\n\n(Select returns)\n") != nullptr);   // V63dc: no cube after Claude's note
+  CHECK(strstr(menu_about_text, "\nat ") != nullptr);                               // V63dc: build time row
+  CHECK(strstr(menu_about_text, "I found a home here\namong pixels and rays.\n") != nullptr);   // V63dc: ChatGPT's own note
+  CHECK(strstr(menu_about_text, "[PLACEHOLDER") == nullptr);
   { int k = -1; CHECK(aboutSprites::marker("@SK2", k) && k == 2); CHECK(!aboutSprites::marker("@SK3", k)); CHECK(!aboutSprites::marker("@SX0", k)); CHECK(aboutSprites::marker("@SG2", k) && k == 2);
     CHECK(!aboutSprites::marker("@SK10", k)); CHECK(!aboutSprites::marker("SK0", k)); }
   for (unsigned i = 0; i < aboutSprites::COUNT; ++i) {
