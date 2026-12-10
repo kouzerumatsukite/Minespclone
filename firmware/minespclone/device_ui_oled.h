@@ -117,101 +117,113 @@ static void oledMenuPresent() {
 }
 
 // 1-bit versions of the Wi-Fi manager pages and the live log viewer. Returns true when it drew the frame.
+// V63dw: each special screen is its own non-inlined function, and the menu page (8 items, values, descriptions)
+// is too (renderOledMenuPage). Before, the saved-log viewer ran its file reads on top of the page's unused ~770 B
+// frame and the About arrays; the owner's V63dv capture showed 576 B of stack left while viewing a long log.
+static __attribute__((noinline)) void renderOledWifiPage() {
+  if (wifi_ui_page == 1) {
+    deviceOledScreens::ScanView v{wifi_scan_state, wifi_scan_count, wifi_scan_cursor, wifi_scan_ssids,
+                                  wifi_scan_rssi, wifi_scan_locked, (unsigned)(millis() / 250U)};
+    deviceOledScreens::renderScan(oled_menu_canvas, v);
+  } else if (wifi_ui_page == 2) {
+    deviceOledScreens::KeyboardView v{wifi_keyboard_upper != 0, wifi_keyboard_numbers != 0, wifi_keyboard_symbols != 0,
+                                      wifi_password_visible != 0, wifi_keyboard_key,
+                                      wifi_candidate_ssid, wifi_password_input, wifi_keyboard_lock,
+                                      wifi_password_cursor, wifiCaretOn(millis()), wifi_clear_armed};
+    wifi_caret_shown = (int8_t)v.caretOn;
+    deviceOledScreens::renderKeyboard(oled_menu_canvas, v);
+  } else {
+    deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
+  }
+}
+
+// About only: sprite slices, the logo and the big title rows, then the window itself.
+static __attribute__((noinline)) void renderOledAboutWindow(const char* title, char (*lines)[28], bool* alerts, unsigned maxOffset) {
+  static const unsigned kRows = deviceOledScreens::LOG_ROWS;
+  aboutSprites::Sprite spr[kRows]; bool hasSpr[kRows]; int slice[kRows];   // V63cw: sprite marker rows draw a slice instead
+  for (unsigned r = 0; r < kRows; ++r) {
+    slice[r] = 0; hasSpr[r] = aboutSprites::marker(lines[r], slice[r], spr[r]);
+    if (hasSpr[r]) lines[r][0] = '\0';
+  }
+  int logo[kRows]; char big[kRows][28];                       // V63dd: logo slices and the big title row
+  for (unsigned r = 0; r < kRows; ++r) {
+    logo[r] = menuAboutLogoSlice(lines[r]);
+    const char* t = menuAboutTitle(lines[r]);
+    big[r][0] = '\0';
+    if (t) platformSnprintf(big[r], sizeof(big[r]), "%s", t);
+    if (logo[r] >= 0 || t) lines[r][0] = '\0';
+  }
+  deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
+  deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
+  for (unsigned r = 0; r < kRows; ++r) {
+    if (!hasSpr[r]) continue;
+    const aboutSprites::Sprite& s = spr[r];
+    const int y0 = 18 + (int)r * 9, x0 = (OLED_MENU_W - s.w) / 2;
+    for (int dy = 0; dy < 9 && y0 + dy < OLED_MENU_H; ++dy)
+      for (int bx = 0; bx < s.w; ++bx)
+        if (aboutSprites::oledLit(s, aboutSprites::pixelIndex(s, bx, slice[r] * 9 + dy)))
+          oled_menu_canvas.fillRect(x0 + bx, y0 + dy, 1, 1, true);
+  }
+  for (unsigned r = 0; r < kRows; ++r) {                      // V63dd: 30x28 cube centred in its four 9 px rows
+    const int y = 18 + (int)r * 9;
+    if (logo[r] >= 0)
+      deviceOledScreens::splashBlockScaled(oled_menu_canvas, (OLED_MENU_W - 30) / 2, y - logo[r] * 9 + 4, 2, y, y + 9 < OLED_MENU_H ? y + 9 : OLED_MENU_H);
+    if (big[r][0]) oled_menu_canvas.drawTextBig((OLED_MENU_W - OledMenuCanvas::textWidthBig(big[r])) / 2, y, big[r]);
+  }
+}
+
+static __attribute__((noinline)) void renderOledSavedLog() {
+  static const unsigned kRows = deviceOledScreens::LOG_ROWS;
+  char lines[kRows][28];
+  bool alerts[kRows];
+  unsigned maxOffset = 0;
+  static char title[16];
+  const char* base = strrchr(menu_log_view_path, '/');
+  const char* digits = base ? base + 1 + 8 : "";           // "session_000002.txt" -> "000002"
+  if (menuViewingAbout()) platformSnprintf(title, sizeof(title), "ABOUT");   // V63ct
+  else platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
+  if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
+    platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");
+  if (menuViewingAbout()) { renderOledAboutWindow(title, lines, alerts, maxOffset); return; }
+  deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
+  deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
+}
+
+static __attribute__((noinline)) void renderOledLiveLog() {
+  // 5 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.
+  static const unsigned kRows = deviceOledScreens::LOG_ROWS;
+  char lines[kRows][28];
+  bool alerts[kRows];
+  const unsigned maxOffset = menu_console.maxHistoryOffsetFor(kRows);
+  if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
+  for (unsigned r = 0; r < kRows; ++r) {
+    unsigned n = 0;
+    alerts[r] = false;
+    for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
+      lines[r][n++] = menu_console.windowChar(r, col, menu_history_scroll, kRows);
+      if (menu_console.windowColor(r, col, menu_history_scroll, kRows) != 0xC618) alerts[r] = true;
+    }
+    while (n && lines[r][n - 1] == ' ') --n;
+    lines[r][n] = '\0';
+  }
+  deviceOledScreens::LogWindow w{"LIVE LOG", menu_history_scroll, maxOffset, kRows, lines, alerts};
+  deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
+}
+
 static bool renderOledSpecialScreen() {
   // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
   // over the plain menu page every time it is asked to draw (V63aq).
   const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
   if (!wifiPage && !menu_show_log && !menu_show_file_log) return false;
-  if (wifiPage) {
-    if (wifi_ui_page == 1) {
-      deviceOledScreens::ScanView v{wifi_scan_state, wifi_scan_count, wifi_scan_cursor, wifi_scan_ssids,
-                                    wifi_scan_rssi, wifi_scan_locked, (unsigned)(millis() / 250U)};
-      deviceOledScreens::renderScan(oled_menu_canvas, v);
-    } else if (wifi_ui_page == 2) {
-      deviceOledScreens::KeyboardView v{wifi_keyboard_upper != 0, wifi_keyboard_numbers != 0, wifi_keyboard_symbols != 0,
-                                        wifi_password_visible != 0, wifi_keyboard_key,
-                                        wifi_candidate_ssid, wifi_password_input, wifi_keyboard_lock,
-                                        wifi_password_cursor, wifiCaretOn(millis()), wifi_clear_armed};
-      wifi_caret_shown = (int8_t)v.caretOn;
-      deviceOledScreens::renderKeyboard(oled_menu_canvas, v);
-    } else {
-      deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
-    }
-  } else if (menu_show_file_log) {
-    static const unsigned kRows = deviceOledScreens::LOG_ROWS;
-    char lines[kRows][28];
-    bool alerts[kRows];
-    unsigned maxOffset = 0;
-    static char title[16];
-    const char* base = strrchr(menu_log_view_path, '/');
-    const char* digits = base ? base + 1 + 8 : "";           // "session_000002.txt" -> "000002"
-    if (menuViewingAbout()) platformSnprintf(title, sizeof(title), "ABOUT");   // V63ct
-    else platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
-    if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
-      platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");
-    aboutSprites::Sprite spr[kRows]; bool hasSpr[kRows]; int slice[kRows];   // V63cw: sprite marker rows draw a slice instead
-    for (unsigned r = 0; r < kRows; ++r) {
-      slice[r] = 0; hasSpr[r] = menuViewingAbout() && aboutSprites::marker(lines[r], slice[r], spr[r]);
-      if (hasSpr[r]) lines[r][0] = '\0';
-    }
-    int logo[kRows]; char big[kRows][28];                       // V63dd: logo slices and the big title row
-    for (unsigned r = 0; r < kRows; ++r) {
-      logo[r] = menuViewingAbout() ? menuAboutLogoSlice(lines[r]) : -1;
-      const char* t = menuViewingAbout() ? menuAboutTitle(lines[r]) : nullptr;
-      big[r][0] = '\0';
-      if (t) platformSnprintf(big[r], sizeof(big[r]), "%s", t);
-      if (logo[r] >= 0 || t) lines[r][0] = '\0';
-    }
-    deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
-    deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
-    for (unsigned r = 0; r < kRows; ++r) {
-      if (!hasSpr[r]) continue;
-      const aboutSprites::Sprite& s = spr[r];
-      const int y0 = 18 + (int)r * 9, x0 = (OLED_MENU_W - s.w) / 2;
-      for (int dy = 0; dy < 9 && y0 + dy < OLED_MENU_H; ++dy)
-        for (int bx = 0; bx < s.w; ++bx)
-          if (aboutSprites::oledLit(s, aboutSprites::pixelIndex(s, bx, slice[r] * 9 + dy)))
-            oled_menu_canvas.fillRect(x0 + bx, y0 + dy, 1, 1, true);
-    }
-    for (unsigned r = 0; r < kRows; ++r) {                      // V63dd: 30x28 cube centred in its four 9 px rows
-      const int y = 18 + (int)r * 9;
-      if (logo[r] >= 0)
-        deviceOledScreens::splashBlockScaled(oled_menu_canvas, (OLED_MENU_W - 30) / 2, y - logo[r] * 9 + 4, 2, y, y + 9 < OLED_MENU_H ? y + 9 : OLED_MENU_H);
-      if (big[r][0]) oled_menu_canvas.drawTextBig((OLED_MENU_W - OledMenuCanvas::textWidthBig(big[r])) / 2, y, big[r]);
-    }
-  } else {
-    // 5 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.
-    static const unsigned kRows = deviceOledScreens::LOG_ROWS;
-    char lines[kRows][28];
-    bool alerts[kRows];
-    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(kRows);
-    if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
-    for (unsigned r = 0; r < kRows; ++r) {
-      unsigned n = 0;
-      alerts[r] = false;
-      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-        lines[r][n++] = menu_console.windowChar(r, col, menu_history_scroll, kRows);
-        if (menu_console.windowColor(r, col, menu_history_scroll, kRows) != 0xC618) alerts[r] = true;
-      }
-      while (n && lines[r][n - 1] == ' ') --n;
-      lines[r][n] = '\0';
-    }
-    deviceOledScreens::LogWindow w{"LIVE LOG", menu_history_scroll, maxOffset, kRows, lines, alerts};
-    deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
-  }
+  if (wifiPage) renderOledWifiPage();
+  else if (menu_show_file_log) renderOledSavedLog();
+  else renderOledLiveLog();
   menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false;
   oledMenuPresent();
   return true;
 }
 
-static void renderOledMenuScreen() {
-  oled_game_clear_pending = true;
-  if (!ensureOledMenuCanvas()) {
-    platformLog("[OLED] Menu framebuffer unavailable; using TFT menu\n");
-    if (displayHasTft()) renderMenuScreenTft();
-    return;
-  }
-  if (renderOledSpecialScreen()) return;
+static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the plain menu page, its own stack frame
   DeviceMenuItem sharedItems[8] = {};
   char values[8][20] = {};
   int count = 0;
@@ -273,6 +285,17 @@ static void renderOledMenuScreen() {
                  scroll1, scroll2);
 
   oledMenuPresent();
+}
+
+static void renderOledMenuScreen() {
+  oled_game_clear_pending = true;
+  if (!ensureOledMenuCanvas()) {
+    platformLog("[OLED] Menu framebuffer unavailable; using TFT menu\n");
+    if (displayHasTft()) renderMenuScreenTft();
+    return;
+  }
+  if (renderOledSpecialScreen()) return;
+  renderOledMenuPage();
 }
 
 // OLED gameplay (V63bs: compiled in every build, used when the game is shown on the OLED).

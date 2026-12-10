@@ -785,8 +785,11 @@ MENU_ACT(maLgRecord) {
     else if (enabled) platformLog("[LOG] ERROR | Could not enable file recording\n");
     else platformLog("[LOG] ERROR | Could not disable file recording\n");
   }
-  if (enabled && saved) platformLog("[LOG] Flash flush every %u s\n", (unsigned)LOG_FLUSH_SECONDS[log_flush_index]);
-  else if (enabled) platformLog("[LOG] Flash flush every %u s (not saved)\n", (unsigned)LOG_FLUSH_SECONDS[log_flush_index]);
+  const unsigned sec = (unsigned)LOG_FLUSH_SECONDS[log_flush_index];   // V63dw: 0 = Instant (was "every 0 s")
+  if (enabled && !sec && saved) platformLog("[LOG] Flash flush instant (every line)\n");
+  else if (enabled && !sec) platformLog("[LOG] Flash flush instant (every line) (not saved)\n");
+  else if (enabled && saved) platformLog("[LOG] Flash flush every %u s\n", sec);
+  else if (enabled) platformLog("[LOG] Flash flush every %u s (not saved)\n", sec);
   menuRedraw();
 }
 MENU_VAL(mvLgEnabled) { return log_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }

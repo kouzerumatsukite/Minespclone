@@ -473,51 +473,8 @@ static void renderWifiManagerTft() {
   if (wifi_ui_page != 2) lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
 }
 
-static void renderMenuScreenTft() {
-  if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
-    // V63ce: these pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
-    // finished, connect state, key press) redraws them. Before, every log line repainted the whole screen (flicker,
-    // and with Debug Trace a loop: each render logged a trace line that caused the next render).
-    menu_status_dirty = false; menu_console_dirty = false;
-    if (!menu_dirty) return;
-    menu_dirty = false;
-    renderWifiManagerTft();
-    return;
-  }
-  const uint32_t renderStartedUs = micros();
-  // V63de: the log viewers have no STA/AP footer, so only new log text (live view) redraws them; a status change
-  // alone (IP, client count, free heap) is dropped instead of painting the footer over the last rows.
-  if (menu_show_log || menu_show_file_log) {
-    if (!menu_dirty && menu_show_log && menu_console_dirty) menu_dirty = true;
-    if (!menu_dirty) { menu_status_dirty = false; menu_console_dirty = false; return; }
-  }
-  if (!menu_dirty) {
-    if (menu_status_dirty || menu_console_dirty) {
-      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-      menuRenderConsole(menu_status_dirty, menu_console_dirty,
-                        menu_live_console_top, menu_live_console_rows);
-      menu_status_dirty = false;
-      menu_console_dirty = false;
-      menuRenderDiagFinish(renderStartedUs, platformFlashP("console-only"));
-    }
-    return;
-  }
-  menu_dirty = false;
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PREPARE);
-
-  DeviceMenuItem items[8] = {};
-  char values[8][20] = {};
-  int count = 0;
-  menuBuildItems(items, values, count);
-  menuAssignTftDescriptions(items, count);
-  if (count <= 0) {
-    menuRenderDiagFinish(renderStartedUs, platformFlashP("empty"));
-    return;
-  }
-  if (menu_cursor < 0) menu_cursor = 0;
-  if (menu_cursor >= count) menu_cursor = (int8_t)(count - 1);
-
-  const char* title = menuTitleForState();
+// V63dw: title bar of every TFT menu screen (title left, page text right).
+static __attribute__((noinline)) void menuTftHeader(const char* title, const char* pageText) {
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CLEAR);
   lcd.fillScreen(rgb565(10, 15, 28));
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_HEADER);
@@ -530,53 +487,30 @@ static void renderMenuScreenTft() {
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_TITLE);
   menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30,
                   &font_kouzuNx8);
-  char pageText[12];
-  if (menu_show_log) platformSnprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
-  else if (menuViewingAbout()) {   // V63ct: position from the top, like a page counter
-    const unsigned rows = menuLogViewRows(), total = menu_saved_log_total_rows;
-    const unsigned maxOff = total > rows ? total - rows : 0U;
-    platformSnprintf(pageText, sizeof(pageText), "%u/%u", maxOff - (menu_saved_log_scroll < maxOff ? menu_saved_log_scroll : maxOff) + 1U, maxOff + 1U);
-  }
-  else if (menu_show_file_log) platformSnprintf(pageText, sizeof(pageText), "OLD-%u", menu_saved_log_scroll);
-  else platformSnprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PAGE);
   const int pageWidth = menuFontWidth(pageText);
   menuFontDrawTft(pageText, SCREEN_W - pageWidth - 4, 4, TFT_LIGHTGREY,
                   headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
+}
 
-  if (menu_show_log) {
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-    // V63de: the log viewport runs from the title to the bottom edge; the STA/AP footer is hidden here.
-    const unsigned visibleLogRows = menuLogViewRows();
-    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
-    if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
-    lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);
-    menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
-    for (unsigned row = 0; row < visibleLogRows; ++row) {
-      int x = 4;
-      const int y = 21 + (int)row * 8; // 3px lower for improved Show Log text alignment.
-      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-        const char ch = menu_console.windowChar(row, col, menu_history_scroll, visibleLogRows);
-        const uint16_t color = menu_console.windowColor(row, col, menu_history_scroll, visibleLogRows);
-        const int advance = menuFontCharTftRaw(ch, x, y, color);
-        if (advance > 0) x += advance;
-        if (x >= SCREEN_W - 4) break;
-      }
-    }
-    menuFontEndTft();
-    menu_status_dirty = false;
-    menu_console_dirty = false;
-    menuRenderDiagFinish(renderStartedUs, platformFlashP("log"));
+// V63dw: the plain TFT menu page is its own non-inlined function (8 items + values ~300 B), so the log viewers
+// below no longer read files on top of that unused frame.
+static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs) {
+  DeviceMenuItem items[8] = {};
+  char values[8][20] = {};
+  int count = 0;
+  menuBuildItems(items, values, count);
+  menuAssignTftDescriptions(items, count);
+  if (count <= 0) {
+    menuRenderDiagFinish(renderStartedUs, platformFlashP("empty"));
     return;
   }
-  if (menu_show_file_log) {
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-    menuLogRenderSavedFile(menuLogViewRows());   // V63de: no STA/AP footer
-    menu_status_dirty = false;
-    menu_console_dirty = false;
-    menuRenderDiagFinish(renderStartedUs, platformFlashP("saved-log"));
-    return;
-  }
+  if (menu_cursor < 0) menu_cursor = 0;
+  if (menu_cursor >= count) menu_cursor = (int8_t)(count - 1);
+
+  char pageText[12];
+  platformSnprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
+  menuTftHeader(menuTitleForState(), pageText);
 
   const int visible = 4;
   const int focusRow = menu_scroll_direction > 0 ? 2 : 1;
@@ -650,6 +584,84 @@ static void renderMenuScreenTft() {
   menu_status_dirty = false;
   menu_console_dirty = false;
   menuRenderDiagFinish(renderStartedUs, platformFlashP("full"));
+}
+
+static void renderMenuScreenTft() {
+  if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
+    // V63ce: these pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
+    // finished, connect state, key press) redraws them. Before, every log line repainted the whole screen (flicker,
+    // and with Debug Trace a loop: each render logged a trace line that caused the next render).
+    menu_status_dirty = false; menu_console_dirty = false;
+    if (!menu_dirty) return;
+    menu_dirty = false;
+    renderWifiManagerTft();
+    return;
+  }
+  const uint32_t renderStartedUs = micros();
+  // V63de: the log viewers have no STA/AP footer, so only new log text (live view) redraws them; a status change
+  // alone (IP, client count, free heap) is dropped instead of painting the footer over the last rows.
+  if (menu_show_log || menu_show_file_log) {
+    if (!menu_dirty && menu_show_log && menu_console_dirty) menu_dirty = true;
+    if (!menu_dirty) { menu_status_dirty = false; menu_console_dirty = false; return; }
+  }
+  if (!menu_dirty) {
+    if (menu_status_dirty || menu_console_dirty) {
+      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
+      menuRenderConsole(menu_status_dirty, menu_console_dirty,
+                        menu_live_console_top, menu_live_console_rows);
+      menu_status_dirty = false;
+      menu_console_dirty = false;
+      menuRenderDiagFinish(renderStartedUs, platformFlashP("console-only"));
+    }
+    return;
+  }
+  menu_dirty = false;
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PREPARE);
+  if (menu_show_log || menu_show_file_log) {
+    char pageText[12];
+    if (menu_show_log) platformSnprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
+    else if (menuViewingAbout()) {   // V63ct: position from the top, like a page counter
+      const unsigned rows = menuLogViewRows(), total = menu_saved_log_total_rows;
+      const unsigned maxOff = total > rows ? total - rows : 0U;
+      platformSnprintf(pageText, sizeof(pageText), "%u/%u", maxOff - (menu_saved_log_scroll < maxOff ? menu_saved_log_scroll : maxOff) + 1U, maxOff + 1U);
+    }
+    else platformSnprintf(pageText, sizeof(pageText), "OLD-%u", menu_saved_log_scroll);
+    menuTftHeader(menuTitleForState(), pageText);
+    if (menu_show_log) {
+      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
+      // V63de: the log viewport runs from the title to the bottom edge; the STA/AP footer is hidden here.
+      const unsigned visibleLogRows = menuLogViewRows();
+      const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
+      if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
+      lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);
+      menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
+      for (unsigned row = 0; row < visibleLogRows; ++row) {
+        int x = 4;
+        const int y = 21 + (int)row * 8; // 3px lower for improved Show Log text alignment.
+        for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
+          const char ch = menu_console.windowChar(row, col, menu_history_scroll, visibleLogRows);
+          const uint16_t color = menu_console.windowColor(row, col, menu_history_scroll, visibleLogRows);
+          const int advance = menuFontCharTftRaw(ch, x, y, color);
+          if (advance > 0) x += advance;
+          if (x >= SCREEN_W - 4) break;
+        }
+      }
+      menuFontEndTft();
+      menu_status_dirty = false;
+      menu_console_dirty = false;
+      menuRenderDiagFinish(renderStartedUs, platformFlashP("log"));
+      return;
+    }
+    if (menu_show_file_log) {
+      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
+      menuLogRenderSavedFile(menuLogViewRows());   // V63de: no STA/AP footer
+      menu_status_dirty = false;
+      menu_console_dirty = false;
+      menuRenderDiagFinish(renderStartedUs, platformFlashP("saved-log"));
+      return;
+    }
+  }
+  renderMenuPageTft(renderStartedUs);
 }
 
 
