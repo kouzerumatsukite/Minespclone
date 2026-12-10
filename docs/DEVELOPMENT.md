@@ -1,8 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-10 07:03 WITA (UTC+08:00)
-- **Version:** **V63cr** (this archive: `Minespclone-V63cr-full.zip`; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
-- **Hardware:** the owner last flashed **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63cp–V63cr are host-validated only.
+- **Last updated:** 2026-12-10 10:52 WITA (UTC+08:00)
+- **Version:** **V63da** (this archive: `Minespclone-V63da-full.zip`; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63cp–V63cx are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -20,12 +20,21 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 - **Display (V63bs–V63bt, V63cq):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT) and D2/D1 (I2C default, OLED only; the owner's OLED board); nothing found = TFT only. The pre-V63bs D6/D4 wiring was dropped in V63cq.
 - **First compile + boot since V63bd (V63cc–V63ce, TFT):** two crash fixes from captures (`pgm_read_word` → two byte reads; Debug Trace render loop), the Wi-Fi keyboard validated end to end.
 - **Wi-Fi (V63cg–V63cj):** Wi-Fi Mode on its own page, captive portal + DNS + `minespclone.local`, network names and web login as `#define`s in `net_names.h`.
-- **Waiting on:** a flash of V63cr (PX1 v2 logs and /files transfers; spawn pool regrow with Log to Flash on), the phone captive-portal popup check, and the OLED retry (section 5).
+- **Waiting on:** a flash of V63da (Others page: About, Reset, Experimental resets; PX1 v2 logs and /files transfers; spawn pool regrow with Log to Flash on), the phone captive-portal popup check, and the OLED retry (section 5).
 
 ## 2. Active work
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 V63da: About — Gemini's own portrait (under its entry) and note (above Claude's), as Gemini sent them | firmware | host tests, captures; compile and hardware pending |
+| 🟡 V63cz: About — Claude's beaver portrait under its entry (hard hat, blue bandana, gridded tail) | firmware | host tests, captures; compile and hardware pending |
+| 🟡 V63cy: CutieGPT portrait redrawn from ChatGPT's illustration (blue glasses, happy eyes, star scarf, tilted halo; owner's palette); drawings + generator in `tools/about_sprites/` | firmware + tools | host tests, captures; compile and hardware pending |
+| 🟡 V63cx: About pictures — adds CutieGPT's 24×24 golden fox portrait (glasses, green scarf, star halo) beneath the ChatGPT Companion credit; Kouzy's portrait and Claude's voxel-cube mascot remain | firmware | host: `others_menu_test`; compile and hardware pending |
+| 🟡 V63cw: About pictures — Kouzy's portrait (24×24, from the owner's character sheet, his palette) under "Created by", and Claude's own mascot (a voxel cube in a hard hat, original) replacing the fox; `about_sprites.h` palette sprites (4 bpp) | firmware | host: `others_menu_test`, captures on TFT and OLED; compile and hardware pending |
+| 🟡 V63cv: About screen — "AI collaborators" heading, a Thanks-to section (LovyanGFX, ESPAsyncWebServer/ESPAsyncTCP, LittleFS, the ESP8266/ESP32 cores, LEST by Jonathan Field), and a 32×24 golden fox bitmap at the end (`about_fox.h`) | firmware | host: `others_menu_test`, goldens unchanged; compile and hardware pending |
+| 🟡 V63cu: Experimental page — Reset settings (EEPROM + log options), Reset settings+logs (also every session log), Factory reset (also format LittleFS); each asks on a shared Cancel/Erase page, then restarts | firmware | host: `others_menu_test` (erases exactly each level, Cancel erases nothing), goldens updated; compile and hardware pending (real `LittleFS.format()` time on 2 MB unmeasured) |
+| 🟡 V63ct: main menu **Others** page — About (version, credits, journey, a note from Claude; scrollable on TFT and OLED through the saved-log viewer), Experimental (Back only), Reset (`ESP.restart()` after flushing the log) | firmware | host: `others_menu_test`, goldens updated (main menu 7 rows, two new pages); compile and hardware pending |
+| 🟡 V63cs: `device_ui.h` split (owner's plan) into shared `device_ui.h` + `device_ui_tft.h` + `device_ui_oled.h`, with the log recorder in `device_log.h` and gameplay input in `device_player.h`; OLED menu highlight centred after going back from a submenu or opening a page | firmware | host: `run.sh` incl. goldens and new `menu_back_center_test`, OLED preview/gameplay tools; ESP32 not host-compilable (ESP32-only lines checked by hand); compile and hardware pending |
 | 🟡 V63cr: PX1 format version 2 (PX1-K, owner's layout) replaces v1 in the firmware encoder/decoder, the `/files` page JS (encoder + decoder) and `tools/px1log.py`; every op byte-aligned; v1 logs refused (viewer shows one line, `/files` an error) | firmware + page + tools | host: codec test (ASan, fuzz, v1 refusal, alignment), JS encoder = firmware byte for byte on captures up to 447 KB, handlers + page tests now in `run.sh`; compile and hardware pending |
 | 🟡 V63cq: old-build compatibility removed (owner: no legacy boards, nothing soldered) — D6/D4 OLED probe, pre-seed world metadata, log `opts.cfg` v1/v2, old renderer EEPROM codes, the one-time preset migration | firmware | host tests; compile and hardware pending |
 | 🟡 V63cp: Log to Flash no longer blocks world entry on Auto pool — a spawn preload short of slots releases the PX1 log writer (logging continues as `.txt`), rebuilds the pool and retries; otherwise a clear "Pool too small" line | firmware | host tests (`spawn_pool_retry_test`, `log_limit_test` case 10); compile and hardware pending |

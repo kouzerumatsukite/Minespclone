@@ -160,7 +160,8 @@ struct MockEsp {
   String getResetInfo() { return String("External System"); }
   bool rtcUserMemoryRead(uint32_t, uint32_t*, size_t) { return false; }
   bool rtcUserMemoryWrite(uint32_t, uint32_t*, size_t) { return true; }
-  void restart() {}
+  int restarts = 0;
+  void restart() { ++restarts; }
   void wdtFeed() {}
 };
 static MockEsp ESP;

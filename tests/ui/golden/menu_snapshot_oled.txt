@@ -1,12 +1,13 @@
 # Menu characterization snapshot (display=TFT, OLED_MENU_PREVIEW=1)
 
 ## OLED view (shared descriptions, 2-row marquee)
-[MAIN c0] row1="Open a saved world or set up a world. Choose slot and mode before entering." (263px) row2="" (0px) maxT=139 hash_start=567E9DE6 hash_end=49B9F56F
-[MAIN c1] row1="Tune the sub-chunk and region cache. Controls memory use and streaming capacity." (287px) row2="" (0px) maxT=163 hash_start=E730A834 hash_end=3D0BCC0F
-[MAIN c2] row1="Adjust render and ray traversal settings. Balance image detail against render speed." (289px) row2="" (0px) maxT=165 hash_start=5D5AA089 hash_end=5630DC77
-[MAIN c3] row1="Choose how the world is drawn: output mode, interlacing and, on the OLED, brightness and invert" (334px) row2="" (0px) maxT=212 hash_start=797D197B hash_end=31470876
-[MAIN c4] row1="Configure Wi-Fi mode and reconnect. Network status remains pinned below." (260px) row2="" (0px) maxT=136 hash_start=D743E2F1 hash_end=4B1E2438
-[MAIN c5] row1="Configure log recording, browse saved sessions, or view the live console. Manage stored log fil" (330px) row2="" (0px) maxT=216 hash_start=D800CC61 hash_end=AEAFD547
+[MAIN c0] row1="Open a saved world or set up a world. Choose slot and mode before entering." (263px) row2="" (0px) maxT=139 hash_start=C3209857 hash_end=41A1CAF2
+[MAIN c1] row1="Tune the sub-chunk and region cache. Controls memory use and streaming capacity." (287px) row2="" (0px) maxT=163 hash_start=7F748241 hash_end=F9F0923A
+[MAIN c2] row1="Adjust render and ray traversal settings. Balance image detail against render speed." (289px) row2="" (0px) maxT=165 hash_start=B1AFEAB8 hash_end=868621C6
+[MAIN c3] row1="Choose how the world is drawn: output mode, interlacing and, on the OLED, brightness and invert" (334px) row2="" (0px) maxT=212 hash_start=45F439C6 hash_end=8940D673
+[MAIN c4] row1="Configure Wi-Fi mode and reconnect. Network status remains pinned below." (260px) row2="" (0px) maxT=136 hash_start=8E5471D4 hash_end=4189DBE9
+[MAIN c5] row1="Configure log recording, browse saved sessions, or view the live console. Manage stored log fil" (330px) row2="" (0px) maxT=216 hash_start=08024D1B hash_end=3CD9BA9D
+[MAIN c6] row1="About Minespclone, experimental features, and restarting the board." (236px) row2="" (0px) maxT=112 hash_start=63CB59BD hash_end=B874895C
 [PLAY c0] row1="World session is saved in each slot. Slot is saved in flash." (200px) row2="" (0px) maxT=76 hash_start=623D123E hash_end=4D352897
 [PLAY c1] row1="LCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync." (277px) row2="" (0px) maxT=153 hash_start=9696AE6E hash_end=75D668A4
 [PLAY c2] row1="Load saved world session from choosen slot." (156px) row2="" (0px) maxT=32 hash_start=A7A84144 hash_end=CB0DEA24
@@ -65,6 +66,16 @@
 [WIFI_MODE c0] row1="AP (Access Point) + STA (Station). Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-" (352px) row2="" (0px) maxT=316 hash_start=1869FAD2 hash_end=9882D20F
 [WIFI_MODE c1] row1="AP (Access Point) only. Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi:" (350px) row2="" (0px) maxT=352 hash_start=518BC708 hash_end=73394F2D
 [WIFI_MODE c2] row1="STA (Station) only. Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or mines" (329px) row2="" (0px) maxT=375 hash_start=575D7064 hash_end=071E6EC2
+[OTHERS c0] row1="Version, credits and the story so far. Scroll with up/down; Select returns." (257px) row2="" (0px) maxT=133 hash_start=83724185 hash_end=0339107F
+[OTHERS c1] row1="Features being tried out: settings and factory resets for now." (211px) row2="" (0px) maxT=87 hash_start=58627BC9 hash_end=AB070B4F
+[OTHERS c2] row1="Restart the board now. Frees all memory, for example after a world failed to start. Settings an" (330px) row2="" (0px) maxT=361 hash_start=5C4CF820 hash_end=AC3DFACD
+[OTHERS c3] row1="" (0px) row2="" (0px) maxT=0 hash_start=366A38AE hash_end=366A38AE
+[EXPERIMENTAL c0] row1="All settings to defaults, including the saved Wi-Fi network (reach it again at 192.168.4.1). Wo" (326px) row2="" (0px) maxT=355 hash_start=A20F2307 hash_end=462D4129
+[EXPERIMENTAL c1] row1="Settings to defaults and every session log deleted. Saved worlds stay. Asks first, then restart" (327px) row2="" (0px) maxT=209 hash_start=417C4A7B hash_end=4728E7BB
+[EXPERIMENTAL c2] row1="Erase everything: settings and the whole flash file system (worlds, logs, files), like a fresh " (324px) row2="" (0px) maxT=310 hash_start=735B3C45 hash_end=A4BDD0F8
+[EXPERIMENTAL c3] row1="" (0px) row2="" (0px) maxT=0 hash_start=91ABF50F hash_end=91ABF50F
+[ERASE_CONFIRM c0] row1="Keep everything and go back." (99px) row2="" (0px) maxT=0 hash_start=ECABCC1B hash_end=ECABCC1B
+[ERASE_CONFIRM c1] row1="Cannot be undone. Erases what the title says, then restarts the board." (241px) row2="" (0px) maxT=117 hash_start=E2719AF1 hash_end=FF03B1B8
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/145

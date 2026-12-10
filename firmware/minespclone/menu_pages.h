@@ -8,7 +8,7 @@ struct MenuPageDef { uint8_t page; uint8_t count; const MenuItemId* items; };
 
 #define MENU_ITEMS(sym, ...) static const MenuItemId sym[] PROGMEM = { __VA_ARGS__ }
 MENU_ITEMS(menu_items_main, MENU_ITEM_MAIN_PLAY_GAME, MENU_ITEM_MAIN_ENGINE_SETTINGS, MENU_ITEM_MAIN_RENDER_SETTINGS,
-           MENU_ITEM_MAIN_DISPLAY_SETTINGS, MENU_ITEM_MAIN_WIFI_SETTINGS, MENU_ITEM_MAIN_LOG_SETTINGS);
+           MENU_ITEM_MAIN_DISPLAY_SETTINGS, MENU_ITEM_MAIN_WIFI_SETTINGS, MENU_ITEM_MAIN_LOG_SETTINGS, MENU_ITEM_MAIN_OTHERS);
 MENU_ITEMS(menu_items_play, MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE, MENU_ITEM_PLAY_CONTINUE_WORLD,
            MENU_ITEM_PLAY_NEW_WORLD, MENU_ITEM_PLAY_BACK);
 MENU_ITEMS(menu_items_new_world, MENU_ITEM_NEW_WORLD_PRESET, MENU_ITEM_NEW_WORLD_SEED, MENU_ITEM_NEW_WORLD_HORIZ_SIZE,
@@ -33,6 +33,12 @@ MENU_ITEMS(menu_items_wipe, MENU_ITEM_LOG_WIPE_CANCEL, MENU_ITEM_LOG_WIPE_CONFIR
 MENU_ITEMS(menu_items_log_storage, MENU_ITEM_LOG_LIMIT, MENU_ITEM_LOG_USAGE, MENU_ITEM_FLASH_FREE, MENU_ITEM_LOG_WIPE,
            MENU_ITEM_LOG_STORAGE_BACK);
 MENU_ITEMS(menu_items_log_trim, MENU_ITEM_LOG_TRIM_CANCEL, MENU_ITEM_LOG_TRIM_CONFIRM);
+// V63ct: Others (About opens a scrollable text screen; Reset restarts the board) and an empty Experimental page.
+MENU_ITEMS(menu_items_others, MENU_ITEM_OTHERS_ABOUT, MENU_ITEM_OTHERS_EXPERIMENTAL, MENU_ITEM_OTHERS_RESET, MENU_ITEM_OTHERS_BACK);
+// V63cu: three resets, each through the shared confirmation page (menu_erase_level says which one).
+MENU_ITEMS(menu_items_experimental, MENU_ITEM_EXP_RESET_SETTINGS, MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET,
+           MENU_ITEM_EXPERIMENTAL_BACK);
+MENU_ITEMS(menu_items_erase_confirm, MENU_ITEM_ERASE_CANCEL, MENU_ITEM_ERASE_CONFIRM);
 #undef MENU_ITEMS
 
 #define MENU_PAGE_DEF(p, arr) { (uint8_t)(p), (uint8_t)(sizeof(arr) / sizeof(arr[0])), arr }
@@ -50,6 +56,9 @@ static const MenuPageDef menu_page_defs[] PROGMEM = {
   MENU_PAGE_DEF(MENU_PAGE_LOG_STORAGE, menu_items_log_storage),
   MENU_PAGE_DEF(MENU_PAGE_LOG_TRIM_CONFIRM, menu_items_log_trim),
   MENU_PAGE_DEF(MENU_PAGE_WIFI_MODE, menu_items_wifi_mode),
+  MENU_PAGE_DEF(MENU_PAGE_OTHERS, menu_items_others),
+  MENU_PAGE_DEF(MENU_PAGE_EXPERIMENTAL, menu_items_experimental),
+  MENU_PAGE_DEF(MENU_PAGE_ERASE_CONFIRM, menu_items_erase_confirm),
 };
 #undef MENU_PAGE_DEF
 

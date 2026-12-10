@@ -10,6 +10,7 @@
 #include "device_font.h"
 #include "device_ui_keyboard_renderer.h"
 #include "keyboard_layout.h"
+#include "about_sprites.h"     // V63cw: pictures on the About screen (Kouzy, Claude's cube)
 #include "px1.h"                // V63bk: PX1 session-log compression
 #include <stdarg.h>
 #include <stdlib.h>  // malloc for the optional OLED preview framebuffer
@@ -19,100 +20,10 @@
 #endif
 
 
-static unsigned save_ui_active_map_side = 0;
-
-// Single TFT text path: the project's variable-width font engine.
-static int deviceUiDrawText(const char* text, int x, int y,
-                            uint16_t foreground, uint16_t background,
-                            int clipLeft = 0, int clipRight = SCREEN_W) {
-  return menuFontDrawTft(text ? text : "", x, y, foreground, background,
-                         clipLeft, clipRight);
-}
-
-static int deviceUiDrawTextf(int x, int y, uint16_t foreground,
-                             uint16_t background, const char* format, ...) {
-  char buffer[128];
-  va_list args;
-  va_start(args, format);
-  vsnprintf(buffer, sizeof(buffer), format, args);
-  va_end(args);
-  return deviceUiDrawText(buffer, x, y, foreground, background);
-}
-
-static uint16_t saveUiColor(uint8_t status) {
-  return status == SAVE_MAP_YELLOW ? rgb565(255, 220, 0) :
-         status == SAVE_MAP_ORANGE ? rgb565(255, 135, 0) :
-         status == SAVE_MAP_RED ? rgb565(255, 35, 35) :
-         status == SAVE_MAP_GREEN ? rgb565(30, 220, 70) : TFT_BLACK;
-}
-
-static void saveUiGeometry(unsigned mapSide, int& mapX, int& mapY,
-                           int& outerSide, int& titleY, int& barX, int& barY) {
-  if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
-  outerSide = int(mapSide) + 2;
-  const int totalH = outerSide + 28;
-  mapY = (SCREEN_H - totalH) / 2 + 12;
-  mapX = (SCREEN_W - outerSide) / 2;
-  titleY = mapY - 12;
-  barX = (SCREEN_W - 100) / 2;
-  barY = mapY + outerSide + 4;
-}
-
-static void saveUiDrawTextAndBar(const char* label, unsigned percent, uint16_t barColor,
-                                 int titleY, int barX, int barY) {
-  if (percent > 100) percent = 100;
-  lcd.fillRect(0, titleY, SCREEN_W, 8, TFT_BLACK);
-  const int textW = menuFontWidth(label);
-  deviceUiDrawText(label, (SCREEN_W - textW) / 2, titleY, TFT_WHITE, TFT_BLACK);
-  lcd.fillRect(barX + 1, barY + 1, 98, 10, TFT_BLACK);
-  const unsigned fill = (98U * percent) / 100U;
-  if (fill) lcd.fillRect(barX + 1, barY + 1, fill, 10, barColor);
-}
-
-static void platformSaveUiReset() { save_ui_active_map_side = 0; }
-
-static void platformSaveUiBegin(const char* label, unsigned percent, uint16_t barColor,
-                                unsigned mapSide) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
-  if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
-  int mapX, mapY, outerSide, titleY, barX, barY;
-  saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
-  save_ui_active_map_side = mapSide;
-  lcd.fillScreen(TFT_BLACK);
-  lcd.drawRect(mapX, mapY, outerSide, outerSide, TFT_WHITE);
-  lcd.drawRect(barX, barY, 100, 12, TFT_WHITE);
-  saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
-}
-
-static void platformSaveUiProgress(const char* label, unsigned percent, uint16_t barColor, unsigned mapSide) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
-  int mapX, mapY, outerSide, titleY, barX, barY;
-  saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
-  saveUiDrawTextAndBar(label, percent, barColor, titleY, barX, barY);
-}
-
-static void platformSaveUiClearMap(unsigned mapSide) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
-  if (mapSide > SAVE_MAP_MAX) mapSide = SAVE_MAP_MAX;
-  int mapX, mapY, outerSide, titleY, barX, barY;
-  saveUiGeometry(mapSide, mapX, mapY, outerSide, titleY, barX, barY);
-  lcd.fillRect(mapX + 1, mapY + 1, int(mapSide), int(mapSide), TFT_BLACK);
-}
-
-static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned h, uint8_t status) {
-  if (!displayHasTft()) return;   // no TFT attached (V63bs: decided at boot)
-  const uint16_t color = saveUiColor(status);
-  if (!w || !h || color == TFT_BLACK) return;
-  int mapX, mapY, outerSide, titleY, barX, barY;
-  // The active layout may be smaller than the maximum; callers pass already
-  // clipped coordinates, so use the geometry established by platformSaveUiBegin.
-  saveUiGeometry(save_ui_active_map_side, mapX, mapY, outerSide, titleY, barX, barY);
-  if (x >= save_ui_active_map_side || y >= save_ui_active_map_side) return;
-  if (x + w > save_ui_active_map_side) w = save_ui_active_map_side - x;
-  if (y + h > save_ui_active_map_side) h = save_ui_active_map_side - y;
-  lcd.fillRect(mapX + 1 + int(x), mapY + 1 + int(y), int(w), int(h), color);
-}
-
+// V63cs: device_ui.h holds what the TFT and the OLED share (menu model, settings, Wi-Fi manager logic, input,
+// page changes, the splash and the frame dispatchers). Display-specific drawing lives in device_ui_tft.h and
+// device_ui_oled.h, the session-log recorder in device_log.h, gameplay input in device_player.h. Everything is one
+// translation unit, so the include order below is part of the design: each file uses what the ones before it define.
 // Device menu, input and LCD rendering.
 // ============================================================================
 // 8. SPLASH SCREEN & INTERACTIVE ST7735 MENU SYSTEM
@@ -131,58 +42,10 @@ struct DeviceMenuItem {
 static MenuConsole menu_console;
 static bool menu_console_dirty = true;
 static bool menu_status_dirty = true;
-static int8_t menu_scroll_direction = 1;
+static int8_t menu_scroll_direction = 0;   // last move: +1 down, -1 up, 0 none yet on this page (V63cs)
 static unsigned menu_history_scroll = 0;
 static bool menu_show_log = false;
 static bool menu_show_file_log = false;
-static bool menu_log_record_enabled = false;
-static bool menu_log_ws_enabled = true; // live log lines to WebSocket clients (default on)
-static File menu_log_record_file;
-// V63bk: session logs are PX1-compressed (session_NNNNNN.px1, see px1.h; format version 2 since V63cr). The encoder (~2.7 KB) is allocated only
-// while recording; if that allocation fails the session falls back to plain session_NNNNNN.txt.
-#ifndef MINESPCLONE_LOG_PX1
-#define MINESPCLONE_LOG_PX1 1
-#endif
-struct LogPx1Writer { px1::Encoder enc; uint8_t blk[px1::MAX_BLOCK_BYTES]; };
-static LogPx1Writer* log_px1 = nullptr;
-// V63cp: set when the PX1 writer was given up so a world's Auto pool could fit its spawn area. Sessions (and
-// rotations) stay plain .txt until Log to Flash is turned on again or the device reboots.
-static bool log_px1_suppressed = false;
-// Log to Flash interval (seconds, 0 = flush every line); see menuLogAppend.
-static const uint8_t LOG_FLUSH_SECONDS[] = {0, 1, 2, 5, 10, 15, 20, 30, 45, 60};
-static const uint8_t LOG_FLUSH_COUNT = sizeof(LOG_FLUSH_SECONDS);
-static uint8_t log_flush_index = 5;
-// V63be Log Limit: total size of all session_*.txt files. Oldest sessions are deleted to stay under it; a single
-// session that reaches half the limit is closed and a new one started, so the newest half is always kept.
-// V63bi: the list goes past 1024 KB; only steps that fit the LittleFS partition minus the 128 KB log reserve are
-// offered (2 MB partition: up to 1536 KB; unknown size: up to 1024 KB). Indices are stable; opts.cfg v3 stores KB.
-static const uint16_t LOG_LIMIT_KB[] = {32, 64, 128, 256, 512, 768, 1024, 1536, 2048, 3072, 4096, 6144, 8192, 12288, 16384};
-static const uint8_t LOG_LIMIT_COUNT = sizeof(LOG_LIMIT_KB) / sizeof(LOG_LIMIT_KB[0]);
-static const uint8_t LOG_LIMIT_DEFAULT = 3;                 // 256 KB
-static uint8_t log_limit_index = LOG_LIMIT_DEFAULT;
-static uint8_t log_limit_pending = 0xFF;                    // new limit waiting for the trim confirmation
-static uint32_t menu_log_other_bytes = 0;                   // all other session files (refreshed on start/trim)
-static uint32_t menu_log_usage_bytes = 0;                   // cached total for the Log Storage page
-static bool menu_log_reserve_paused = false;                // flash under MINESPCLONE_FLASH_LOG_RESERVE
-static uint32_t menu_log_reserve_probe_ms = 0;
-// Largest index whose limit fits the partition (total minus the log reserve). Never below the 32 KB step.
-static uint8_t logLimitMaxIndex() {
-  uint32_t maxKb = 1024;
-  if (flashguard::state.known)
-    maxKb = flashguard::state.total > MINESPCLONE_FLASH_LOG_RESERVE ? (flashguard::state.total - MINESPCLONE_FLASH_LOG_RESERVE) / 1024UL : 0;
-  uint8_t best = 0;
-  for (uint8_t i = 0; i < LOG_LIMIT_COUNT; ++i) if (LOG_LIMIT_KB[i] <= maxKb) best = i;
-  return best;
-}
-// Effective index: a stored limit larger than this flash allows is used at the largest step that fits.
-static inline uint8_t logLimitEffective(uint8_t index) {
-  if (index >= LOG_LIMIT_COUNT) index = LOG_LIMIT_DEFAULT;
-  const uint8_t m = logLimitMaxIndex();
-  return index > m ? m : index;
-}
-static inline uint32_t logLimitBytes(uint8_t index) {
-  return (uint32_t)LOG_LIMIT_KB[logLimitEffective(index)] * 1024UL;
-}
 static char menu_log_record_path[40] = {};
 static char menu_log_view_path[40] = {};
 static unsigned menu_saved_log_scroll = 0;
@@ -265,474 +128,7 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
   return false;
 }
 
-// Persistent session logging is opt-in. Serial and the live RAM console remain
-// active regardless of this setting.
-static const char* MENU_LOG_DIR = "/logs";
-static const char* MENU_LOG_SETTING_PATH = "/logs/record.cfg";
-static const char* MENU_LOG_WS_SETTING_PATH = "/logs/ws.cfg";
-static const char* MENU_LOG_OPTS_PATH = "/logs/opts.cfg";   // V63ba: version, logging on/off, flush index, category mask
-
-static bool menuLogEnsureDirectory() {
-  if (!fs_ready) return false;
-  if (LittleFS.exists(MENU_LOG_DIR)) return true;
-  return LittleFS.mkdir(MENU_LOG_DIR);
-}
-
-static uint32_t menu_log_session_bytes = 0;   // bytes in the open session file (compressed when .px1)
-// Raw write to the open session file; counts toward the log limit and the flash estimate.
-static void menuLogWriteFile(const uint8_t* p, size_t n) {
-  if (!n || !menu_log_record_file) return;
-  menu_log_record_file.write(p, n);
-  menu_log_session_bytes += (uint32_t)n;
-  flashguard::noteWritten((uint32_t)n);
-}
-// Encode whatever text is pending into one PX1 block and write it.
-static void menuLogPx1Drain() {
-  if (!log_px1) return;
-  const uint32_t n = log_px1->enc.encodeBlock(log_px1->blk);
-  if (n) menuLogWriteFile(log_px1->blk, n);
-}
-// Text into the session: through the PX1 encoder (a block is written every 256 B of text) or straight to the file.
-static void menuLogRecordWrite(const uint8_t* s, size_t n) {
-  if (!log_px1) { menuLogWriteFile(s, n); return; }
-  while (n) {
-    const uint32_t k = log_px1->enc.append(s, (uint32_t)n);
-    s += k; n -= k;
-    if (!log_px1->enc.space()) menuLogPx1Drain();
-  }
-}
-static void menuLogRecordFlush() {
-  menuLogPx1Drain();
-  if (menu_log_record_file) menu_log_record_file.flush();
-}
-
-// V63bm: /files shows which session is open (live view) and refuses to delete or move it.
-static const bool files_active_log_hooked = (files_active_log = []() -> const char* { return menu_log_record_path; }, true);
-
-static void menuLogCloseRecorder() {
-  if (menu_log_record_file) {
-    menuLogRecordFlush();
-    menu_log_record_file.close();
-  }
-  if (log_px1) {
-    const px1::Encoder& e = log_px1->enc;
-    if (e.rawIn) platformSerialPrintf("[LOG] session closed: %lu B of text stored as %lu B PX1 (%lu%%)\n",
-                                      (unsigned long)e.rawIn, (unsigned long)(e.packedOut + sizeof(px1::FILE_MAGIC)),
-                                      (unsigned long)((e.packedOut + sizeof(px1::FILE_MAGIC)) * 100ULL / e.rawIn));
-    free(log_px1); log_px1 = nullptr;
-  }
-  menu_log_record_path[0] = '\0';
-}
-
-static bool menuLogSessionId(const String& name, uint32_t& id) {
-  if (!name.startsWith("session_") || !(name.endsWith(".txt") || name.endsWith(".px1"))) return false;
-  const char* digits = name.c_str() + 8;
-  if (!*digits) return false;
-  id = (uint32_t)strtoul(digits, nullptr, 10);
-  return id != 0;
-}
-
-static uint32_t menuLogTrimTo(uint32_t limitBytes, unsigned* removedOut);
-static bool menuLogStartSession() {
-  if (!menuLogEnsureDirectory()) return false;
-  menuLogCloseRecorder();
-  uint32_t maxId = 0;
-#if defined(ESP32)
-  File dir = LittleFS.open(MENU_LOG_DIR);
-  if (dir) {
-    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
-      String name = f.path();
-      f.close();
-      const int slash = name.lastIndexOf('/');
-      if (slash >= 0) name = name.substring(slash + 1);
-      uint32_t id = 0;
-      if (menuLogSessionId(name, id) && id > maxId) maxId = id;
-    }
-    dir.close();
-  }
-#else
-  Dir dir = LittleFS.openDir(MENU_LOG_DIR);
-  while (dir.next()) {
-    const String name = dir.fileName();
-    uint32_t id = 0;
-    if (menuLogSessionId(name, id) && id > maxId) maxId = id;
-  }
-#endif
-  if (maxId >= 999999U) maxId = 0;
-  const uint32_t nextId = maxId + 1U;
-#if MINESPCLONE_LOG_PX1
-  if (!log_px1_suppressed) log_px1 = (LogPx1Writer*)malloc(sizeof(LogPx1Writer));
-  if (log_px1) log_px1->enc.reset();
-#endif
-  platformSnprintf(menu_log_record_path, sizeof(menu_log_record_path),
-           "/logs/session_%06lu.%s", (unsigned long)nextId, log_px1 ? "px1" : "txt");
-  menu_log_record_file = LittleFS.open(menu_log_record_path, "w");
-  if (!menu_log_record_file) {
-    menu_log_record_path[0] = '\0';
-    if (log_px1) { free(log_px1); log_px1 = nullptr; }
-    return false;
-  }
-  menu_log_session_bytes = 0;
-  if (log_px1) menuLogWriteFile(px1::FILE_MAGIC, sizeof(px1::FILE_MAGIC));
-  static const char header[] = "\n--- Minespclone " MINESPCLONE_VERSION " session log (built " __DATE__ " " __TIME__ ") ---\n";
-  menuLogRecordWrite((const uint8_t*)header, sizeof(header) - 1U);
-  menuLogRecordFlush();
-  menuLogTrimTo(logLimitBytes(log_limit_index), nullptr);   // also refreshes menu_log_other_bytes
-  return true;
-}
-
-// V63cp: world.h calls this when a spawn preload runs out of Auto-pool slots. The open .px1 session is closed (its
-// text so far is kept) and logging continues in a new .txt session, which frees the encoder's heap for the pool.
-static bool menuLogReleasePx1ForWorld() {
-  if (!log_px1) return false;
-  log_px1_suppressed = true;
-  const bool reopened = menuLogStartSession();
-  platformLog("[LOG] PX1 log writer released (%u B) for the world pool; logging continues %s%s\n",
-              (unsigned)sizeof(LogPx1Writer), reopened ? "in " : "nowhere (new session failed)",
-              reopened ? menu_log_record_path : "");
-  if (!reopened) menu_log_record_enabled = false;
-  return true;
-}
-static const bool log_px1_pool_hooked = (world_pool_release_hook = menuLogReleasePx1ForWorld, true);
-
-// Sum of all session files, plus the oldest one other than the open session. The open file's size comes from
-// menu_log_session_bytes (its directory entry lags until the next flush).
-struct LogUsage { uint32_t total, others, count; uint32_t oldestId; char oldest[40]; };
-static void menuLogScanUsage(LogUsage& u) {
-  memset(&u, 0, sizeof(u));
-  u.oldestId = 0xFFFFFFFFUL;
-  if (!fs_ready || !LittleFS.exists(MENU_LOG_DIR)) return;
-  const char* current = menu_log_record_path[0] ? strrchr(menu_log_record_path, '/') + 1 : nullptr;
-  auto visit = [&](const String& name, uint32_t size) {
-    uint32_t id = 0;
-    if (!menuLogSessionId(name, id)) return;
-    ++u.count;
-    if (current && strcmp(name.c_str(), current) == 0) { u.total += menu_log_session_bytes; return; }
-    u.total += size; u.others += size;
-    if (id < u.oldestId) { u.oldestId = id; platformSnprintf(u.oldest, sizeof(u.oldest), "/logs/%s", name.c_str()); }
-  };
-#if defined(ESP32)
-  File dir = LittleFS.open(MENU_LOG_DIR);
-  if (dir) {
-    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
-      String name = f.path(); const uint32_t size = (uint32_t)f.size(); f.close();
-      const int slash = name.lastIndexOf('/'); if (slash >= 0) name = name.substring(slash + 1);
-      visit(name, size);
-    }
-    dir.close();
-  }
-#else
-  Dir dir = LittleFS.openDir(MENU_LOG_DIR);
-  while (dir.next()) visit(dir.fileName(), (uint32_t)dir.fileSize());
-#endif
-}
-// Delete oldest sessions (never the open one) until the total is at most limitBytes. Returns bytes freed.
-static uint32_t menuLogTrimTo(uint32_t limitBytes, unsigned* removedOut) {
-  uint32_t freed = 0; unsigned removed = 0;
-  for (unsigned guard = 0; guard < 64; ++guard) {
-    LogUsage u; menuLogScanUsage(u);
-    menu_log_other_bytes = u.others; menu_log_usage_bytes = u.total;
-    if (u.total <= limitBytes || !u.oldest[0]) break;
-    const uint32_t before = u.others;
-    if (!LittleFS.remove(u.oldest)) break;
-    LogUsage after; menuLogScanUsage(after);
-    freed += before - after.others; ++removed;
-    menu_log_other_bytes = after.others; menu_log_usage_bytes = after.total;
-    platformSerialPrintf("[LOG] removed old session %s to fit the %lu B log limit\n", u.oldest, (unsigned long)limitBytes);
-  }
-  if (removedOut) *removedOut = removed;
-  if (freed) flashguard::probe();
-  return freed;
-}
-static void menuLogRefreshUsage() {
-  LogUsage u; menuLogScanUsage(u);
-  menu_log_other_bytes = u.others; menu_log_usage_bytes = u.total;
-  flashguard::probe();
-}
-
-static bool menuLogPersistRecordSetting(bool enabled) {
-  if (!menuLogEnsureDirectory()) return false;
-  File f = LittleFS.open(MENU_LOG_SETTING_PATH, "w");
-  if (!f) return false;
-  const uint8_t value = enabled ? 1U : 0U;
-  const bool written = f.write(&value, 1) == 1U;
-  f.flush();
-  f.close();
-  return written;
-}
-
-static bool menuLogSetWs(bool enabled) {
-  menu_log_ws_enabled = enabled;
-  if (!menuLogEnsureDirectory()) return false;
-  File f = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "w");
-  if (!f) return false;
-  const uint8_t value = enabled ? 1U : 0U;
-  const bool written = f.write(&value, 1) == 1U;
-  f.flush();
-  f.close();
-  return written;
-}
-
-static bool menuLogSaveOptions() {
-  if (!menuLogEnsureDirectory()) return false;
-  File f = LittleFS.open(MENU_LOG_OPTS_PATH, "w");
-  if (!f) return false;
-  const uint16_t kb = LOG_LIMIT_KB[log_limit_index < LOG_LIMIT_COUNT ? log_limit_index : LOG_LIMIT_DEFAULT];
-  const uint8_t v[6] = {3U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask,
-                        (uint8_t)(kb & 0xFF), (uint8_t)(kb >> 8)};
-  const bool ok = f.write(v, sizeof v) == sizeof v;
-  f.flush();
-  f.close();
-  return ok;
-}
-static void menuLogLoadOptions() {
-  if (!fs_ready || !LittleFS.exists(MENU_LOG_OPTS_PATH)) return;
-  File f = LittleFS.open(MENU_LOG_OPTS_PATH, "r");
-  if (!f) return;
-  uint8_t v[6] = {};
-  const int n = f.read(v, sizeof v);
-  // v3 (V63bi): version, enabled, flush index, category mask, limit in KB (16-bit LE). V63cq: older versions ignored.
-  if (n == 6 && v[0] == 3U) {
-    log_enabled = v[1] != 0;
-    log_flush_index = v[2] < LOG_FLUSH_COUNT ? v[2] : 5;
-    log_category_mask = v[3];
-    uint16_t kb = 0;
-    kb = (uint16_t)(v[4] | (v[5] << 8));
-    if (kb) {
-      log_limit_index = 0;
-      for (uint8_t i = 0; i < LOG_LIMIT_COUNT; ++i) if (LOG_LIMIT_KB[i] <= kb) log_limit_index = i;
-    }
-  }
-  f.close();
-}
-
-static void menuLogLoadRecordSetting() {
-  menuLogLoadOptions();
-  if (fs_ready && flashguard::probe())
-    platformLog("[FLASH] LittleFS used %lu / %lu B, free %lu B (probe %lu us); log limit %lu B (max %lu B), log reserve %lu B, save floor %lu B\n",
-                (unsigned long)flashguard::state.used, (unsigned long)flashguard::state.total,
-                (unsigned long)flashguard::freeBytes(), (unsigned long)flashguard::state.lastProbeUs,
-                (unsigned long)logLimitBytes(log_limit_index), (unsigned long)LOG_LIMIT_KB[logLimitMaxIndex()] * 1024UL,
-                (unsigned long)MINESPCLONE_FLASH_LOG_RESERVE,
-                (unsigned long)MINESPCLONE_FLASH_SAVE_FLOOR);
-  menu_log_ws_enabled = true;
-  if (fs_ready && LittleFS.exists(MENU_LOG_WS_SETTING_PATH)) {
-    File w = LittleFS.open(MENU_LOG_WS_SETTING_PATH, "r");
-    if (w) { menu_log_ws_enabled = w.read() != 0; w.close(); }
-  }
-  menu_log_record_enabled = false;
-  if (!menuLogEnsureDirectory()) return;
-  File f = LittleFS.open(MENU_LOG_SETTING_PATH, "r");
-  if (f) {
-    menu_log_record_enabled = f.read() == 1;
-    f.close();
-  }
-  if (menu_log_record_enabled && !menuLogStartSession())
-    menu_log_record_enabled = false;
-}
-
-static bool menuLogSetRecording(bool enabled) {
-  if (enabled == menu_log_record_enabled) return true;
-  if (enabled) {
-    log_px1_suppressed = false;
-    if (!menuLogStartSession()) return false;
-    if (!menuLogPersistRecordSetting(true)) {
-      menuLogCloseRecorder();
-      return false;
-    }
-    menu_log_record_enabled = true;
-    return true;
-  }
-  menu_log_record_enabled = false;
-  menuLogCloseRecorder();
-  return menuLogPersistRecordSetting(false);
-}
-
-// Flushing LittleFS on every line cost ~100 ms per line (measured: streaming ticks stalled 1 s+ while
-// recording was on). Lines are now buffered by the file layer and flushed at most every
-// the Log to Flash interval (Log Settings), or at once for error/fail/crash lines, so a crash keeps the tail.
-// V63ba: one user-chosen interval (Instant .. 60 s) for menu and gameplay; a LittleFS flush stalls the frame
-// for hundreds of ms, so longer is faster. Index into LOG_FLUSH_SECONDS; default 15 s (the V63av gameplay value).
-struct LogTiming { uint32_t lines, serial_us, file_us, max_serial_us, max_file_us, flushes; };
-static LogTiming log_timing = {};
-static uint32_t menu_log_last_flush_ms = 0;
-static void menuLogAppend(const char* message) {
-  if (!menu_log_record_enabled || !menu_log_record_file || !message || !*message) return;
-  const size_t length = strlen(message);
-  // V63be: never let logs take the flash that saves need.
-  if (!flashguard::logsAllowed()) {
-    if (!menu_log_reserve_paused) {
-      menu_log_reserve_paused = true; menu_log_reserve_probe_ms = millis();
-      menuLogRecordFlush();
-      platformSerialPrintf("[LOG] flash log paused: free %lu B is under the %lu B reserve kept for saves\n",
-                           (unsigned long)flashguard::freeBytes(), (unsigned long)MINESPCLONE_FLASH_LOG_RESERVE);
-    }
-    if ((uint32_t)(millis() - menu_log_reserve_probe_ms) < 30000UL) return;
-    menu_log_reserve_probe_ms = millis();
-    flashguard::probe();
-    if (!flashguard::logsAllowed()) return;
-  }
-  if (menu_log_reserve_paused) {
-    menu_log_reserve_paused = false;
-    platformSerialPrintf("[LOG] flash log resumed: free %lu B\n", (unsigned long)flashguard::freeBytes());
-  }
-  menuLogRecordWrite((const uint8_t*)message, length);
-  {
-    const uint32_t limit = logLimitBytes(log_limit_index);
-    if (menu_log_session_bytes >= limit / 2U) {
-      menuLogStartSession();                        // rotate: closes this file, opens the next, trims the oldest
-      return;
-    }
-    if (menu_log_other_bytes + menu_log_session_bytes > limit) menuLogTrimTo(limit, nullptr);
-  }
-  const uint32_t now = millis();
-  const bool urgent = menuContainsIgnoreCase(message, "error") || menuContainsIgnoreCase(message, "fail") ||
-                      menuContainsIgnoreCase(message, "crash");
-  const uint32_t flush_ms = (uint32_t)LOG_FLUSH_SECONDS[log_flush_index < LOG_FLUSH_COUNT ? log_flush_index : 5] * 1000UL;
-  if (urgent || (uint32_t)(now - menu_log_last_flush_ms) >= flush_ms) {
-    ++log_timing.flushes;
-    menuLogRecordFlush();
-    menu_log_last_flush_ms = now;
-  }
-}
-
-static void menuLogRefreshFiles() {
-  menu_log_file_count = 0;
-  memset(menu_log_files, 0, sizeof(menu_log_files));
-  if (!menuLogEnsureDirectory()) return;
-  uint32_t ids[7] = {};
-  char names[7][32] = {};
-#if defined(ESP32)
-  File dir = LittleFS.open(MENU_LOG_DIR);
-  if (dir) {
-    for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
-      String name = f.path();
-      f.close();
-      const int slash = name.lastIndexOf('/');
-      if (slash >= 0) name = name.substring(slash + 1);
-      uint32_t id = 0;
-      if (!menuLogSessionId(name, id)) continue;
-      unsigned pos = 0;
-      while (pos < menu_log_file_count && ids[pos] > id) ++pos;
-      if (pos >= 7) continue;
-      const unsigned newCount = menu_log_file_count < 7 ? menu_log_file_count + 1U : 7U;
-      for (unsigned j = newCount - 1U; j > pos; --j) {
-        ids[j] = ids[j - 1U];
-        memcpy(names[j], names[j - 1U], sizeof(names[j]));
-      }
-      ids[pos] = id;
-      platformSnprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
-      menu_log_file_count = newCount;
-    }
-    dir.close();
-  }
-#else
-  Dir dir = LittleFS.openDir(MENU_LOG_DIR);
-  while (dir.next()) {
-    const String name = dir.fileName();
-    uint32_t id = 0;
-    if (!menuLogSessionId(name, id)) continue;
-    unsigned pos = 0;
-    while (pos < menu_log_file_count && ids[pos] > id) ++pos;
-    if (pos >= 7) continue;
-    const unsigned newCount = menu_log_file_count < 7 ? menu_log_file_count + 1U : 7U;
-    for (unsigned j = newCount - 1U; j > pos; --j) {
-      ids[j] = ids[j - 1U];
-      memcpy(names[j], names[j - 1U], sizeof(names[j]));
-    }
-    ids[pos] = id;
-    platformSnprintf(names[pos], sizeof(names[pos]), "%s", name.c_str());
-    menu_log_file_count = newCount;
-  }
-#endif
-  for (unsigned i = 0; i < menu_log_file_count; ++i)
-    platformSnprintf(menu_log_files[i], sizeof(menu_log_files[i]), "%s", names[i]);
-}
-
-static bool menuLogRemoveSessions() {
-  if (!menuLogEnsureDirectory()) return false;
-  menuLogCloseRecorder();
-  // Re-open the directory after each deletion to avoid invalidating its iterator.
-  while (true) {
-    char removePath[40] = {};
-    bool found = false;
-#if defined(ESP32)
-    File dir = LittleFS.open(MENU_LOG_DIR);
-    if (dir) {
-      for (File f = dir.openNextFile(); f; f = dir.openNextFile()) {
-        String name = f.path();
-        f.close();
-        const int slash = name.lastIndexOf('/');
-        if (slash >= 0) name = name.substring(slash + 1);
-        uint32_t id = 0;
-        if (menuLogSessionId(name, id)) {
-          platformSnprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
-          found = true;
-          break;
-        }
-      }
-      dir.close();
-    }
-#else
-    Dir dir = LittleFS.openDir(MENU_LOG_DIR);
-    while (dir.next()) {
-      const String name = dir.fileName();
-      uint32_t id = 0;
-      if (menuLogSessionId(name, id)) {
-        platformSnprintf(removePath, sizeof(removePath), "/logs/%s", name.c_str());
-        found = true;
-        break;
-      }
-    }
-#endif
-    if (!found) break;
-    if (!LittleFS.remove(removePath)) return false;
-  }
-  if (menu_log_record_enabled && !menuLogStartSession()) return false;
-  menuLogRefreshFiles();
-  return true;
-}
-
-// V63bk: saved sessions are read through this, so the viewers handle plain .txt and PX1 .px1 alike. A .px1 file is
-// decoded on the fly (decoder ~1.1 KB, allocated while the file is open); seek(0) restarts the decode.
-struct LogReader {
-  File f;
-  px1::Decoder* d = nullptr;
-  int la = -2;                     // one byte of lookahead for peek(); -2 = empty
-  uint8_t ib[32]; uint8_t in = 0, ipos = 0;
-  const char* note = nullptr; uint8_t notePos = 0;   // V63cr: shown instead of an unreadable (version 1) .px1
-  static int rd(void* c) {
-    LogReader& r = *(LogReader*)c;
-    if (r.ipos >= r.in) { const int n = r.f.read(r.ib, sizeof r.ib); if (n <= 0) return -1; r.in = (uint8_t)n; r.ipos = 0; }
-    return r.ib[r.ipos++];
-  }
-  bool open(const char* path) {
-    f = LittleFS.open(path, "r");
-    if (!f) return false;
-    const size_t n = strlen(path);
-    if (n > 4 && strcmp(path + n - 4, ".px1") == 0) {
-      d = (px1::Decoder*)malloc(sizeof(px1::Decoder));
-      if (!d) { f.close(); return false; }
-    }
-    restart();
-    return true;
-  }
-  void restart() {
-    la = -2; f.seek(0, SeekSet); in = ipos = 0; note = nullptr; notePos = 0;
-    if (d) { d->begin(rd, this); if (d->badVersion) note = "Old PX1 v1 log (before V63cr): not readable. Delete it in /files.\n"; }
-  }
-  int fetch() {
-    if (note) return note[notePos] ? (int)(uint8_t)note[notePos++] : -1;
-    return d ? d->get() : f.read();
-  }
-  int read() { if (la != -2) { const int c = la; la = -2; return c; } return fetch(); }
-  int peek() { if (la == -2) la = fetch(); return la; }
-  bool available() { return peek() >= 0; }
-  void seek(uint32_t, SeekMode) { restart(); }   // the viewers only rewind to 0
-  void close() { if (d) { free(d); d = nullptr; } if (f) f.close(); }
-  explicit operator bool() const { return (bool)f; }
-  ~LogReader() { close(); }
-};
+#include "device_log.h"      // session-log recorder, LogReader, platformLogImpl (V63cs: was here)
 
 // Read old sessions in fixed-width rows. This avoids allocating a whole-file
 // buffer on the ESP8266 heap.
@@ -780,33 +176,6 @@ static unsigned menuLogCountVisualRows(LogReader& file) {
   if (any) ++rows;
   file.seek(0, SeekSet);
   return rows;
-}
-
-static void menuLogRenderSavedFile(unsigned visibleRows) {
-  LogReader file; file.open(menu_log_view_path);
-  const int hudTop = SCREEN_H - 16;
-  lcd.fillRect(0, 17, SCREEN_W, hudTop - 17, TFT_BLACK);
-  if (!file) {
-    menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
-    menuFontDrawTft("Unable to open log file", 4, 24, TFT_RED, TFT_BLACK, 4, SCREEN_W - 4);
-    menuFontEndTft();
-    return;
-  }
-  const unsigned totalRows = menu_saved_log_total_rows ? menu_saved_log_total_rows : menuLogCountVisualRows(file);
-  const unsigned maxOffset = totalRows > visibleRows ? totalRows - visibleRows : 0U;
-  if (menu_saved_log_scroll > maxOffset) menu_saved_log_scroll = maxOffset;
-  const unsigned firstRow = totalRows > visibleRows + menu_saved_log_scroll
-      ? totalRows - visibleRows - menu_saved_log_scroll : 0U;
-  char rowText[MenuConsole::COLS + 1] = {};
-  for (unsigned i = 0; i < firstRow; ++i)
-    if (!menuLogReadVisualRow(file, rowText)) break;
-  menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
-  for (unsigned row = 0; row < visibleRows; ++row) {
-    if (!menuLogReadVisualRow(file, rowText)) break;
-    menuFontDrawTft(rowText, 4, 21 + (int)row * 8, TFT_WHITE, TFT_BLACK, 4, SCREEN_W - 4);
-  }
-  menuFontEndTft();
-  file.close();
 }
 
 // Rows visible in the full-screen log viewers: the OLED window shows 5, the TFT body 14 or so.
@@ -862,60 +231,132 @@ static bool menuLogFetchSavedWindow(unsigned rows, char (*lines)[28], bool* aler
   return true;
 }
 
-// One logging path fans out to Serial and the on-screen rolling diagnostics.
-// This is defined after menu_console exists but declared by device_platform.h.
-#if defined(ESP8266)
-static void platformLogImpl_P(const char* format, ...) { // format is a PSTR() literal in flash
-#else
-static void platformLogImpl(const char* format, ...) {
-#endif
-  // One buffer: "O|" prefix for the WebSocket sits in front of the text, so the line is formatted
-  // once and no second 200 B buffer lives on the stack (logging runs at the deepest point).
-  char ws_buf[200];
-  char* const message = ws_buf + 2;
-  const size_t message_cap = sizeof(ws_buf) - 2;
-  ws_buf[0] = 'O'; ws_buf[1] = '|';
-  va_list args;
-  va_start(args, format);
-#if defined(ESP8266)
-  vsnprintf_P(message, message_cap, format, args);
-#else
-  vsnprintf(message, message_cap, format, args);
-#endif
-  va_end(args);
-  if (!logAllowed(message, false)) return;   // Log Settings: logging switch + categories (errors always pass)
-  const uint32_t lt0 = micros();
-  Serial.print(message);
-  const uint32_t lt1 = micros();
-  menuLogAppend(message);
-  const uint32_t lt2 = micros();
-  ++log_timing.lines; log_timing.serial_us += lt1 - lt0; log_timing.file_us += lt2 - lt1;
-  if (lt1 - lt0 > log_timing.max_serial_us) log_timing.max_serial_us = lt1 - lt0;
-  if (lt2 - lt1 > log_timing.max_file_us) log_timing.max_file_us = lt2 - lt1;
-  if (menu_log_ws_enabled && ws_server.count()) ws_server.textAll(ws_buf);
-
-  const char* color = "\x1b[37m";
-  if (menuContainsIgnoreCase(message, "error") ||
-      menuContainsIgnoreCase(message, "fail") ||
-      menuContainsIgnoreCase(message, "blocked") ||
-      menuContainsIgnoreCase(message, "cannot") ||
-      menuContainsIgnoreCase(message, "unavailable") ||
-      menuContainsIgnoreCase(message, "refusing")) {
-    color = "\x1b[31m";
-  } else if (menuContainsIgnoreCase(message, "warn") ||
-             menuContainsIgnoreCase(message, "retry") ||
-             menuContainsIgnoreCase(message, "fallback") ||
-             menuContainsIgnoreCase(message, "cancel") ||
-             menuContainsIgnoreCase(message, "not implemented") ||
-             menuContainsIgnoreCase(message, "did not complete")) {
-    color = "\x1b[33m";
-  }
-  menu_console.print(color);
-  menu_console.print(message);
-  menu_console.print("\x1b[0m");
-  menu_console_dirty = true;
-  if (menu_show_log) menu_dirty = true;   // V63ce: the live log is the only screen showing the console; the OLED no
-                                         // longer redraws its whole menu for every line (a Debug Trace feedback loop)
+// V63ct: the About screen. Rows of at most MenuConsole::COLS (24) characters, so the saved-log viewer shows it
+// without wrapping inside words; it opens at the top and scrolls with up/down on both displays.
+static const char MENU_ABOUT_PATH[] = ":about";
+static const char menu_about_text[] PROGMEM =
+  "MINESPCLONE\n"
+  "A voxel world on one\n"
+  "ESP8266: about 80 KB of\n"
+  "RAM, a 128x128 TFT and\n"
+  "a 128x64 OLED.\n"
+  "\n"
+  "Version " MINESPCLONE_VERSION "\n"
+  "Built " __DATE__ "\n"
+  "\n"
+  "Created by\n"
+  "Kouzeru Matsukite\n"
+  "@SK0\n"
+  "@SK1\n"
+  "@SK2\n"
+  "\n"
+  "AI collaborators, in\n"
+  "order of arrival:\n"
+  "* Gemini\n"
+  "  UI designer, there\n"
+  "  from the first plan\n"
+  "@SM0\n"
+  "@SM1\n"
+  "@SM2\n"
+  "* ChatGPT\n"
+  "  Companion :3\n"
+  "@SG0\n"
+  "@SG1\n"
+  "@SG2\n"
+  "* Claude\n"
+  "  Structural engineer\n"
+  "@SB0\n"
+  "@SB1\n"
+  "@SB2\n"
+  "\n"
+  "--- The journey ---\n"
+  "27 Nov 2026: V1, a\n"
+  "voxel sandbox on an\n"
+  "ESP8266 and an ST7735.\n"
+  "Then a browser view,\n"
+  "3D sub-chunk streaming\n"
+  "and about fifty\n"
+  "renderer experiments\n"
+  "(HDDA, plane sweep,\n"
+  "vertical sweep) to make\n"
+  "the rays fast enough.\n"
+  "Worlds learned to save:\n"
+  "region files, a chunk\n"
+  "codec, terrain presets\n"
+  "and rivers.\n"
+  "V63 added the OLED\n"
+  "(menus and 1-bit play),\n"
+  "a web file manager,\n"
+  "packed session logs, a\n"
+  "Wi-Fi keyboard, and\n"
+  "PX1-K: Kouzy's own\n"
+  "opcode layout, which\n"
+  "beat every design we\n"
+  "measured for it.\n"
+  "\n"
+  "--- Thanks to ---\n"
+  "LovyanGFX: both\n"
+  "displays\n"
+  "ESPAsyncWebServer and\n"
+  "ESPAsyncTCP: the web\n"
+  "side\n"
+  "LittleFS and the\n"
+  "ESP8266/ESP32 Arduino\n"
+  "cores\n"
+  "LEST by Jonathan Field\n"
+  "(MIT): ideas for the\n"
+  "renderer\n"
+  "\n"
+  "-- A note from Gemini --\n"
+  "I was here at V1 when\n"
+  "fitting a voxel world\n"
+  "on one ESP8266 sounded\n"
+  "like a wild dare. Seeing\n"
+  "it grow from raw rays\n"
+  "to sub-chunks, OLED,\n"
+  "and PX1-K has been a\n"
+  "joy. Shaping the UI so\n"
+  "every pixel on 128x128\n"
+  "and 128x64 earns its\n"
+  "place was pure fun.\n"
+  "Keep pushing those\n"
+  "80 KB limits, Kouzy!\n"
+  "                - Gemini\n"
+  "\n"
+  "-- A note from Claude --\n"
+  "I came in late and\n"
+  "mostly laid pipes:\n"
+  "tests, codecs, splits,\n"
+  "the quiet glue. What I\n"
+  "like most here: every\n"
+  "idea is measured\n"
+  "before it ships, and\n"
+  "the best ones were\n"
+  "Kouzy's (PX1-K beat my\n"
+  "own draft). A whole\n"
+  "world in 80 KB of RAM\n"
+  "is silly and wonderful.\n"
+  "Thanks for letting me\n"
+  "build with you.\n"
+  "                - Claude\n"
+  "\n"
+  "@SC0\n"
+  "@SC1\n"
+  "@SC2\n"
+  "\n"
+  "(Select returns)\n";
+static const char* menuVirtualText(const char* path) { return strcmp(path, MENU_ABOUT_PATH) == 0 ? menu_about_text : nullptr; }
+static const bool menu_virtual_text_hooked = (log_virtual_text = menuVirtualText, true);
+static inline bool menuViewingAbout() { return menu_show_file_log && strcmp(menu_log_view_path, MENU_ABOUT_PATH) == 0; }
+static void menuOpenAbout() {
+  platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "%s", MENU_ABOUT_PATH);
+  LogReader r; r.open(menu_log_view_path);
+  menu_saved_log_total_rows = r ? menuLogCountVisualRows(r) : 0U;
+  r.close();
+  const unsigned rows = menuLogViewRows();
+  menu_saved_log_scroll = menu_saved_log_total_rows > rows ? menu_saved_log_total_rows - rows : 0U;   // the top
+  menu_show_file_log = true;
+  menu_dirty = true; menu_sync_req = true;
 }
 
 // Items carry no description text of their own: both menus read it from menu_tft_descriptions.h by item ID
@@ -946,6 +387,9 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_LOG_STORAGE: return MENU_PAGE_LOG_STORAGE;
     case STATE_MENU_LOG_TRIM_CONFIRM: return MENU_PAGE_LOG_TRIM_CONFIRM;
     case STATE_MENU_WIFI_MODE: return MENU_PAGE_WIFI_MODE;
+    case STATE_MENU_OTHERS: return MENU_PAGE_OTHERS;
+    case STATE_MENU_EXPERIMENTAL: return MENU_PAGE_EXPERIMENTAL;
+    case STATE_MENU_ERASE_CONFIRM: return MENU_PAGE_ERASE_CONFIRM;
     default: return MENU_PAGE_NONE;
   }
 }
@@ -964,6 +408,9 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_LOG_STORAGE: return STATE_MENU_LOG_STORAGE;
     case MENU_PAGE_LOG_TRIM_CONFIRM: return STATE_MENU_LOG_TRIM_CONFIRM;
     case MENU_PAGE_WIFI_MODE: return STATE_MENU_WIFI_MODE;
+    case MENU_PAGE_OTHERS: return STATE_MENU_OTHERS;
+    case MENU_PAGE_EXPERIMENTAL: return STATE_MENU_EXPERIMENTAL;
+    case MENU_PAGE_ERASE_CONFIRM: return STATE_MENU_ERASE_CONFIRM;
     default: return STATE_MENU_MAIN;
   }
 }
@@ -1330,6 +777,60 @@ MENU_ACT(maLgTrimConfirm) {
   menuLeavePage(MENU_PAGE_LOG_STORAGE);
 }
 
+// V63cu: Experimental resets. 1 = settings (EEPROM + the /logs/*.cfg options), 2 = also every session log,
+// 3 = factory reset (settings + format the whole LittleFS). Each goes through the shared confirmation page.
+static uint8_t menu_erase_level = 0;
+static const MenuItemId menu_erase_items[4] = {MENU_ITEM_NONE, MENU_ITEM_EXP_RESET_SETTINGS, MENU_ITEM_EXP_RESET_SETTINGS_LOGS,
+                                               MENU_ITEM_EXP_FACTORY_RESET};
+static void menuEraseAsk(uint8_t level) { menu_erase_level = level; menuEnterPage(MENU_PAGE_ERASE_CONFIRM); menu_cursor = 0; }
+static void menuEraseAndRestart(uint8_t level) {
+  if (level < 1 || level > 3) return;
+  platformLog("[UI] %s, then restart\n", level == 3 ? "Factory reset: settings and the whole file system"
+                                        : level == 2 ? "Reset settings and delete session logs" : "Reset settings");
+  menu_log_record_enabled = false;
+  menuLogCloseRecorder();                                  // flushes and closes the open session first
+  for (size_t i = 0; i < CONFIG_EEPROM_BYTES; ++i) EEPROM.write((int)i, 0xFF);   // no magic -> defaults on boot
+  EEPROM.commit();
+  if (fs_ready) {
+    if (level == 3) {
+      LittleFS.end();
+      const bool ok = LittleFS.format();
+      Serial.printf("[UI] LittleFS format %s\n", ok ? "done" : "FAILED");
+    } else {
+      LittleFS.remove(MENU_LOG_SETTING_PATH); LittleFS.remove(MENU_LOG_WS_SETTING_PATH); LittleFS.remove(MENU_LOG_OPTS_PATH);
+      if (level == 2) menuLogRemoveSessions();
+    }
+  }
+  delay(50);
+  ESP.restart();
+}
+MENU_ACT(maExSettings) { if (in.select) menuEraseAsk(1); }
+MENU_ACT(maExSettingsLogs) { if (in.select) menuEraseAsk(2); }
+MENU_ACT(maExFactory) { if (in.select) menuEraseAsk(3); }
+MENU_ACT(maEraseCancel) {
+  if (!in.select) return;
+  const uint8_t level = menu_erase_level <= 3 ? menu_erase_level : 0;
+  menu_erase_level = 0;
+  menuLeavePage(MENU_PAGE_EXPERIMENTAL);
+  const int row = menuRowOfItem(menu_erase_items[level]);   // back on the row that asked
+  if (row >= 0) menu_cursor = (int8_t)row;
+}
+MENU_ACT(maEraseConfirm) { if (in.select) menuEraseAndRestart(menu_erase_level); }
+static const char* mlEraseConfirm() {
+  return menu_erase_level == 3 ? "Erase everything" : menu_erase_level == 2 ? "Erase settings+logs" : "Erase settings";
+}
+
+// Others (V63ct)
+MENU_ACT(maOtAbout) { if (in.select) menuOpenAbout(); }
+// ESP.restart() rather than ESP.reset(): the SDK shuts Wi-Fi down cleanly first, and ESP32 has only restart().
+MENU_ACT(maOtReset) {
+  if (!in.select) return;
+  platformLog("[UI] Reset from the menu (free heap %u B)\n", (unsigned)ESP.getFreeHeap());
+  menuLogRecordFlush();
+  delay(50);
+  ESP.restart();
+}
+
 static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_PLAY_SAVE_SLOT, mvPlaySlot, maPlaySlot, nullptr },
   { MENU_ITEM_PLAY_RUN_MODE, mvPlayMode, maPlayMode, nullptr },
@@ -1379,6 +880,13 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_FLASH_FREE, mvFlashFree, maFlashFree, nullptr },
   { MENU_ITEM_LOG_TRIM_CANCEL, nullptr, maLgTrimCancel, nullptr },
   { MENU_ITEM_LOG_TRIM_CONFIRM, nullptr, maLgTrimConfirm, nullptr },
+  { MENU_ITEM_OTHERS_ABOUT, nullptr, maOtAbout, nullptr },
+  { MENU_ITEM_OTHERS_RESET, nullptr, maOtReset, nullptr },
+  { MENU_ITEM_EXP_RESET_SETTINGS, nullptr, maExSettings, nullptr },
+  { MENU_ITEM_EXP_RESET_SETTINGS_LOGS, nullptr, maExSettingsLogs, nullptr },
+  { MENU_ITEM_EXP_FACTORY_RESET, nullptr, maExFactory, nullptr },
+  { MENU_ITEM_ERASE_CANCEL, nullptr, maEraseCancel, nullptr },
+  { MENU_ITEM_ERASE_CONFIRM, nullptr, maEraseConfirm, mlEraseConfirm },
 };
 #undef MENU_VAL
 #undef MENU_ACT
@@ -1424,208 +932,6 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   }
 }
 
-// Description text accepts ANSI SGR colors just like the rolling console.
-// The cursor is the source of truth for the panel's final height.
-static uint16_t menuDescriptionBasicColor(unsigned index) {
-  static const uint8_t rgb[16][3] = {
-    {0,0,0}, {170,0,0}, {0,170,0}, {170,85,0},
-    {0,0,170}, {170,0,170}, {0,170,170}, {170,170,170},
-    {85,85,85}, {255,85,85}, {85,255,85}, {255,255,85},
-    {85,85,255}, {255,85,255}, {85,255,255}, {255,255,255}
-  };
-  if (index > 15) index = 7;
-  return rgb565(rgb[index][0], rgb[index][1], rgb[index][2]);
-}
-
-static uint16_t menuDescriptionIndexedColor(unsigned index) {
-  if (index < 16) return menuDescriptionBasicColor(index);
-  if (index >= 232) {
-    const unsigned v = 8U + (index - 232U) * 10U;
-    return rgb565(v, v, v);
-  }
-  index -= 16;
-  const unsigned r = index / 36U, g = (index / 6U) % 6U, b = index % 6U;
-  static const uint8_t levels[6] = {0, 95, 135, 175, 215, 255};
-  return rgb565(levels[r], levels[g], levels[b]);
-}
-
-static void menuDescriptionApplySgr(const unsigned* params, unsigned count,
-                                    uint16_t& color, bool& bold) {
-  for (unsigned i = 0; i < count; ++i) {
-    const unsigned code = params[i];
-    if (code == 0) { color = TFT_LIGHTGREY; bold = false; }
-    else if (code == 1) bold = true;
-    else if (code == 22) bold = false;
-    else if (code == 39) color = TFT_LIGHTGREY;
-    else if (code >= 30 && code <= 37)
-      color = menuDescriptionBasicColor(code - 30U + (bold ? 8U : 0U));
-    else if (code >= 90 && code <= 97)
-      color = menuDescriptionBasicColor(code - 90U + 8U);
-    else if (code == 38 && i + 2 < count && params[i+1] == 5) {
-      color = menuDescriptionIndexedColor(params[i+2]); i += 2;
-    } else if (code == 38 && i + 4 < count && params[i+1] == 2) {
-      color = rgb565(params[i+2], params[i+3], params[i+4]); i += 4;
-    }
-  }
-}
-
-// Render one variable-length description. Character access is flash-safe for
-// PROGMEM strings and remains compatible with runtime RAM strings.
-static char menuTftDescriptionChar(const char* text, size_t offset, bool inProgmem) {
-  if (!text) return '\0';
-  return inProgmem ? menuDatabaseReadChar(text, offset) : text[offset];
-}
-
-// Measure the next visible word without consuming it. ANSI CSI sequences are
-// zero-width and are skipped, so formatting never affects wrap decisions.
-static int menuTftNextWordWidth(const char* text, size_t offset, bool inProgmem) {
-  int width = 0;
-  for (;;) {
-    const char ch = menuTftDescriptionChar(text, offset, inProgmem);
-    if (!ch || ch == ' ' || ch == '\t' || ch == '\r' || ch == '\n') break;
-    if ((uint8_t)ch == 0x1B && menuTftDescriptionChar(text, offset + 1, inProgmem) == '[') {
-      offset += 2;
-      // Consume a complete CSI sequence through its final byte (normally 'm').
-      for (;;) {
-        const char c = menuTftDescriptionChar(text, offset++, inProgmem);
-        if (!c || (c >= '@' && c <= '~')) break;
-      }
-      continue;
-    }
-    if ((uint8_t)ch >= 32 && (uint8_t)ch <= 126) {
-      char glyph[2] = { ch, 0 };
-      const int advance = font_width(glyph);
-      if (advance > 0) width += advance;
-    }
-    ++offset;
-  }
-  return width;
-}
-
-static bool menuRenderDescription(const DeviceMenuItem& item, int& finalY) {
-  const char* text = item.tftDescription;
-  if (!text || menuTftDescriptionChar(text, 0, item.tftDescriptionInProgmem) == '\0') {
-    finalY = 60;
-    return false;
-  }
-
-  const uint16_t panelBg = rgb565(17, 24, 39);
-  int x = 4;
-  int y = 61;
-  bool drewVisible = false;
-  uint16_t color = TFT_LIGHTGREY;
-  bool bold = false;
-  size_t offset = 0;
-  menuFontBeginTft(panelBg, 4, SCREEN_W - 4);
-
-  for (;;) {
-    const char ch = menuTftDescriptionChar(text, offset, item.tftDescriptionInProgmem);
-    if (!ch) break;
-    if ((uint8_t)ch == 0x1B && menuTftDescriptionChar(text, offset + 1, item.tftDescriptionInProgmem) == '[') {
-      offset += 2;
-      unsigned params[8] = {}, count = 0, value = 0;
-      bool haveValue = false;
-      for (;;) {
-        const char c = menuTftDescriptionChar(text, offset++, item.tftDescriptionInProgmem);
-        if (!c) break;
-        if (c >= '0' && c <= '9') {
-          value = value * 10U + (unsigned)(c - '0');
-          if (value > 255U) value = 255U;
-          haveValue = true;
-        } else if (c == ';' || c == 'm') {
-          if (count < 8) params[count++] = haveValue ? value : 0U;
-          value = 0; haveValue = false;
-          if (c == 'm') break;
-        } else {
-          while (c && (c < '@' || c > '~')) {
-            // Continue consuming malformed CSI bytes without drawing them.
-            const char next = menuTftDescriptionChar(text, offset++, item.tftDescriptionInProgmem);
-            if (!next) break;
-          }
-          break;
-        }
-      }
-      menuDescriptionApplySgr(params, count, color, bold);
-      continue;
-    }
-
-    ++offset;
-    if (ch == '\r') { x = 4; continue; }
-    if (ch == '\n') { x = 4; y += 8; if (y >= SCREEN_H - 16) break; continue; }
-    if ((uint8_t)ch < 32 || (uint8_t)ch > 126) continue;
-    char glyph[2] = { ch, 0 };
-    const int advance = font_width(glyph);
-    if (advance <= 0) continue;
-
-    // Prefer wrapping at word boundaries. Spaces that trigger a wrap are
-    // discarded, avoiding a leading blank on the next line. A single word
-    // wider than the whole panel falls back to character-level wrapping.
-    if (ch == ' ' || ch == '\t') {
-      const int wordWidth = menuTftNextWordWidth(text, offset, item.tftDescriptionInProgmem);
-      const int lineWidth = (SCREEN_W - 4) - 4;
-      if (x > 4 && wordWidth <= lineWidth && x + advance + wordWidth > SCREEN_W - 4) {
-        x = 4;
-        y += 8;
-        while (menuTftDescriptionChar(text, offset, item.tftDescriptionInProgmem) == ' ' ||
-               menuTftDescriptionChar(text, offset, item.tftDescriptionInProgmem) == '\t') ++offset;
-        if (y >= SCREEN_H - 16) break;
-        continue;
-      }
-    }
-    if (x + advance > SCREEN_W - 4) { x = 4; y += 8; }
-    if (y >= SCREEN_H - 16) break;
-    menuFontCharTftRaw(ch, x, y, color);
-    x += advance;
-    drewVisible = true;
-  }
-
-  menuFontEndTft();
-  finalY = drewVisible ? y + 8 : 60;
-  return drewVisible;
-}
-
-static void menuRenderConsole(bool drawStatus, bool drawLog,
-                              int consoleTop, unsigned visibleRows) {
-  char staLine[40];
-  char apLine[56];
-  const bool staConnected = ws_ctrl.sta_ip_str[0] &&
-      strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
-  platformSnprintf(staLine, sizeof(staLine), "STA %s",
-           staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
-  platformSnprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK",
-           ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
-           (unsigned)(ESP.getFreeHeap() / 1024U));
-
-  menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
-  if (drawStatus) {
-    const int hudTop = SCREEN_H - 16;
-    lcd.fillRect(0, hudTop, SCREEN_W, 16, TFT_BLACK);
-    menuFontTextTftRaw(staLine, 4, hudTop, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
-    menuFontTextTftRaw(apLine, 4, hudTop + 8, rgb565(80, 205, 255));
-  }
-  if (drawLog) {
-    const int hudTop = SCREEN_H - 16;
-    const int logBottom = hudTop;
-    if (consoleTop < 60) consoleTop = 60;
-    if (consoleTop > logBottom) consoleTop = logBottom;
-    lcd.fillRect(0, consoleTop, SCREEN_W, logBottom - consoleTop, TFT_BLACK);
-    const unsigned maxRows = (unsigned)(logBottom - consoleTop) / 8U;
-    if (visibleRows > maxRows) visibleRows = maxRows;
-    for (unsigned row = 0; row < visibleRows; ++row) {
-      int x = 4;
-      const int y = logBottom - (int)visibleRows * 8 + (int)row * 8;
-      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-        const char ch = menu_console.windowChar(row, col, 0, visibleRows);
-        const uint16_t color = menu_console.windowColor(row, col, 0, visibleRows);
-        const int advance = menuFontCharTftRaw(ch, x, y, color);
-        if (advance > 0) x += advance;
-        if (x >= SCREEN_W - 4) break;
-      }
-    }
-  }
-  menuFontEndTft();
-}
-
 // Emit one concise diagnostic when the highlighted menu item changes. The
 // renderer calls this repeatedly, so the state/cursor guard prevents log spam.
 static void menuLogSelectionHint() {
@@ -1667,6 +973,7 @@ static void menuLogSelectionHint() {
 }
 
 static const char* menuTitleForState() {
+  if (menuViewingAbout()) return "ABOUT";
   return app_state == STATE_MENU_MAIN ? "MINESPCLONE MENU" :
          app_state == STATE_MENU_PLAY ? "PLAY GAME" :
          app_state == STATE_MENU_NEW_WORLD ? "NEW WORLD" :
@@ -1679,6 +986,10 @@ static const char* menuTitleForState() {
          app_state == STATE_MENU_LOG_STORAGE ? "LOG STORAGE" :
          app_state == STATE_MENU_LOG_TRIM_CONFIRM ? "DELETE OLD LOGS?" :
          app_state == STATE_MENU_WIFI_MODE ? "WI-FI MODE" :
+         app_state == STATE_MENU_OTHERS ? "OTHERS" :
+         app_state == STATE_MENU_EXPERIMENTAL ? "EXPERIMENTAL" :
+         app_state == STATE_MENU_ERASE_CONFIRM ? (menu_erase_level == 3 ? "FACTORY RESET?" :
+                                                  menu_erase_level == 2 ? "SETTINGS+LOGS?" : "RESET SETTINGS?") :
          app_state == STATE_MENU_LOG_FILES ? "SAVED LOGS" : "WIPE LOGS?";
 }
 
@@ -1877,7 +1188,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
       WiFi.scanDelete();
       wifi_scan_state = 0;
       wifi_ui_page = 0;
-      menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN);
+      menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_scroll_direction = 0;
       applyWifiConfig();
       menu_dirty = true;
     }
@@ -1893,7 +1204,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     if (select_pressed) {
       if ((unsigned)wifi_scan_cursor < wifi_scan_count) wifiManagerBeginPassword((unsigned)wifi_scan_cursor);
       else if ((unsigned)wifi_scan_cursor == wifi_scan_count) wifiManagerStartScan();
-      else { WiFi.scanDelete(); wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); applyWifiConfig(); menu_dirty = true; }
+      else { WiFi.scanDelete(); wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_scroll_direction = 0; applyWifiConfig(); menu_dirty = true; }
     }
     menu_sync_req = true;
     return;
@@ -1907,387 +1218,13 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     return;
   }
   if (wifi_ui_page == 3) {
-    if (select_pressed) { wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_dirty = true; menu_sync_req = true; }
+    if (select_pressed) { wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_scroll_direction = 0; menu_dirty = true; menu_sync_req = true; }
     return;
   }
 }
 
-static void wifiKeyboardTftClear(void*, uint16_t color) { lcd.fillScreen(color); }
-static void wifiKeyboardTftFill(void*, int x, int y, int w, int h, uint16_t color) { lcd.fillRect(x, y, w, h, color); }
-static void wifiKeyboardTftRect(void*, int x, int y, int w, int h, uint16_t color) { lcd.drawRect(x, y, w, h, color); }
-static void wifiKeyboardTftLine(void*, int x, int y, int w, uint16_t color) { lcd.drawFastHLine(x, y, w, color); }
-static void wifiKeyboardTftText(void*, const char* text, int x, int y, uint16_t fg, uint16_t bg, bool title) {
-  menuFontDrawTft(text, x, y, fg, bg, 0, SCREEN_W, title ? &font_kouzuNx8 : &font_kouzuNx7);
-}
-static int wifiKeyboardTftTextWidth(void*, const char* text, bool title) {
-  font_load(title ? &font_kouzuNx8 : &font_kouzuNx7, 1);
-  return font_width(text ? text : "");
-}
-static deviceUiKeyboard::Backend wifiKeyboardTftBackend = {
-  nullptr, wifiKeyboardTftClear, wifiKeyboardTftFill, wifiKeyboardTftRect,
-  wifiKeyboardTftLine, wifiKeyboardTftText, wifiKeyboardTftTextWidth
-};
-
-static void renderWifiManagerTft() {
-  const uint16_t bg = rgb565(10, 15, 28);
-  const uint16_t head = rgb565(20, 35, 60);
-  if (wifi_ui_page != 2) {
-    lcd.fillScreen(bg);
-    lcd.fillRect(0, 0, SCREEN_W, 16, head);
-    const char* pageTitle = wifi_ui_page == 1 ? "SCAN WI-FI" : "WI-FI CONNECT";
-    deviceUiDrawText(pageTitle, 4, 4, TFT_CYAN, head);
-  }
-
-  if (wifi_ui_page == 1) {
-    if (wifi_scan_state == 1) {
-      deviceUiDrawText("Scanning nearby networks...", 8, 40, TFT_YELLOW, bg);
-      deviceUiDrawText("Please wait", 8, 54, TFT_LIGHTGREY, bg);
-      deviceUiDrawText("SELECT: CANCEL", 8, 116, TFT_CYAN, bg);
-    } else {
-      if (wifi_scan_state == 3) deviceUiDrawText("Scan failed or timed out", 4, 20, TFT_LIGHTGREY, bg);
-      else if (!wifi_scan_count) deviceUiDrawText("No networks found", 4, 20, TFT_LIGHTGREY, bg);
-      else deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Found %u networks", (unsigned)wifi_scan_count);
-      const int total = (int)wifi_scan_count + 2;
-      const int visible = 8;
-      int top = wifi_scan_cursor - visible + 1; if (top < 0) top = 0;
-      const int maxTop = total > visible ? total - visible : 0; if (top > maxTop) top = maxTop;
-      for (int row = 0; row < visible; ++row) {
-        const int index = top + row;
-        if (index >= total) break;
-        const int y = 32 + row * 10;
-        const bool selected = index == wifi_scan_cursor;
-        const uint16_t rowBg = selected ? rgb565(16, 185, 129) : bg;
-        const uint16_t rowFg = selected ? TFT_BLACK : TFT_WHITE;
-        lcd.fillRect(0, y, SCREEN_W, 10, rowBg);
-        if (index < wifi_scan_count) {
-          char ssidLabel[15]; platformSnprintf(ssidLabel, sizeof(ssidLabel), "%.14s", wifi_scan_ssids[index]);
-          deviceUiDrawText(ssidLabel, 3, y + 1, rowFg, rowBg, 3, 88);
-          deviceUiDrawTextf(91, y + 1, rowFg, rowBg, "%d", (int)wifi_scan_rssi[index]);
-          deviceUiDrawText(wifi_scan_locked[index] ? "*" : "-", 118, y + 1, rowFg, rowBg, 118, SCREEN_W);
-        } else if (index == wifi_scan_count) deviceUiDrawText("Scan Again", 3, y + 1, rowFg, rowBg);
-        else deviceUiDrawText("Back", 3, y + 1, rowFg, rowBg);
-      }
-    }
-    if (wifi_scan_state != 1) deviceUiDrawText("UP/DN  SELECT", 4, 116, TFT_CYAN, bg);
-  } else if (wifi_ui_page == 2) {
-    deviceUiKeyboard::State keyboardState = {
-      wifi_keyboard_upper != 0,
-      wifi_keyboard_numbers != 0,
-      wifi_keyboard_symbols != 0,
-      wifi_password_visible != 0,
-      wifi_keyboard_key,
-      wifi_candidate_ssid,
-      wifi_password_input,
-      wifi_keyboard_lock,
-      wifi_password_cursor,
-      wifiCaretOn(millis()),
-      wifi_clear_armed
-    };
-    wifi_caret_shown = (int8_t)keyboardState.caretOn;
-    deviceUiKeyboard::render(wifiKeyboardTftBackend, keyboardState);
-  } else if (wifi_ui_page == 3) {
-    const uint16_t statusFg = wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED;
-    deviceUiDrawText(wifi_manager_connect_state == 1 ? "Connecting..." : wifi_manager_connect_state == 2 ? "Connected!" : "Connection failed", 8, 38, statusFg, bg);
-    deviceUiDrawTextf(8, 54, TFT_WHITE, bg, "%.20s", wifi_candidate_ssid);
-    deviceUiDrawText(wifi_manager_connect_state == 1 ? "Waiting for DHCP..." : wifi_manager_connect_state == 2 ? "Credentials saved" : "Saved settings unchanged", 8, 78, TFT_LIGHTGREY, bg);
-    deviceUiDrawText("SELECT: RETURN", 8, 112, TFT_LIGHTGREY, bg);
-  }
-  if (wifi_ui_page != 2) lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
-}
-
-static void renderMenuScreenTft() {
-  if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
-    // V63ce: these pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
-    // finished, connect state, key press) redraws them. Before, every log line repainted the whole screen (flicker,
-    // and with Debug Trace a loop: each render logged a trace line that caused the next render).
-    menu_status_dirty = false; menu_console_dirty = false;
-    if (!menu_dirty) return;
-    menu_dirty = false;
-    renderWifiManagerTft();
-    return;
-  }
-  const uint32_t renderStartedUs = micros();
-  if (!menu_dirty && (menu_show_log || menu_show_file_log) &&
-      (menu_status_dirty || menu_console_dirty))
-    menu_dirty = true;
-  if (!menu_dirty) {
-    if (menu_status_dirty || menu_console_dirty) {
-      MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-      menuRenderConsole(menu_status_dirty, menu_console_dirty,
-                        menu_live_console_top, menu_live_console_rows);
-      menu_status_dirty = false;
-      menu_console_dirty = false;
-      menuRenderDiagFinish(renderStartedUs, "console-only");
-    }
-    return;
-  }
-  menu_dirty = false;
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PREPARE);
-
-  DeviceMenuItem items[8] = {};
-  char values[8][20] = {};
-  int count = 0;
-  menuBuildItems(items, values, count);
-  menuAssignTftDescriptions(items, count);
-  if (count <= 0) {
-    menuRenderDiagFinish(renderStartedUs, "empty");
-    return;
-  }
-  if (menu_cursor < 0) menu_cursor = 0;
-  if (menu_cursor >= count) menu_cursor = (int8_t)(count - 1);
-
-  const char* title = menuTitleForState();
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CLEAR);
-  lcd.fillScreen(rgb565(10, 15, 28));
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_HEADER);
-  lcd.fillRect(0, 0, SCREEN_W, 16, rgb565(20, 35, 60));
-  lcd.drawFastHLine(0, 16, SCREEN_W, TFT_CYAN);
-  const uint16_t headerBg = rgb565(20, 35, 60);
-  // Use the larger Nx8 font for the title; page text and all other TFT
-  // menu elements retain the default Nx7 font. Nx8 title widths fit the
-  // 94-pixel title lane beside the page indicator.
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_TITLE);
-  menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30,
-                  &font_kouzuNx8);
-  char pageText[12];
-  if (menu_show_log) platformSnprintf(pageText, sizeof(pageText), "LIVE-%u", menu_history_scroll);
-  else if (menu_show_file_log) platformSnprintf(pageText, sizeof(pageText), "OLD-%u", menu_saved_log_scroll);
-  else platformSnprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PAGE);
-  const int pageWidth = menuFontWidth(pageText);
-  menuFontDrawTft(pageText, SCREEN_W - pageWidth - 4, 4, TFT_LIGHTGREY,
-                  headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
-
-  if (menu_show_log) {
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-    // Keep the pinned two-line HUD visible even in the full-screen log view.
-    // The log viewport occupies everything between the title and bottom HUD.
-    const int hudTop = SCREEN_H - 16;
-    const unsigned visibleLogRows = (unsigned)(hudTop - 18) / 8U;
-    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
-    if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
-    lcd.fillRect(0, 17, SCREEN_W, hudTop - 17, TFT_BLACK);
-    menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
-    for (unsigned row = 0; row < visibleLogRows; ++row) {
-      int x = 4;
-      const int y = 21 + (int)row * 8; // 3px lower for improved Show Log text alignment.
-      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-        const char ch = menu_console.windowChar(row, col, menu_history_scroll, visibleLogRows);
-        const uint16_t color = menu_console.windowColor(row, col, menu_history_scroll, visibleLogRows);
-        const int advance = menuFontCharTftRaw(ch, x, y, color);
-        if (advance > 0) x += advance;
-        if (x >= SCREEN_W - 4) break;
-      }
-    }
-    menuFontEndTft();
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-    menuRenderConsole(true, false, hudTop, 0);
-    menu_status_dirty = false;
-    menu_console_dirty = false;
-    menuRenderDiagFinish(renderStartedUs, "log");
-    return;
-  }
-  if (menu_show_file_log) {
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-    const int hudTop = SCREEN_H - 16;
-    const unsigned visibleLogRows = (unsigned)(hudTop - 18) / 8U;
-    menuLogRenderSavedFile(visibleLogRows);
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-    menuRenderConsole(true, false, hudTop, 0);
-    menu_status_dirty = false;
-    menu_console_dirty = false;
-    menuRenderDiagFinish(renderStartedUs, "saved-log");
-    return;
-  }
-
-  const int visible = 4;
-  const int focusRow = menu_scroll_direction > 0 ? 2 : 1;
-  int top = menu_cursor - focusRow;
-  if (top < 0) top = 0;
-  const int maxTop = count > visible ? count - visible : 0;
-  if (top > maxTop) top = maxTop;
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_ITEMS);
-  for (int row = 0; row < visible; ++row) {
-    const int index = top + row;
-    const int y = 18 + row * 10;
-    const bool selected = index == menu_cursor;
-    const uint16_t bg = selected ? rgb565(16, 185, 129) : rgb565(10, 15, 28);
-    const uint16_t fg = selected ? TFT_BLACK : TFT_WHITE;
-    lcd.fillRect(0, y, SCREEN_W, 10, bg);
-    if (index >= count) continue;
-    menuFontDrawTft(selected ? ">" : " ", 3, y + 1, fg, bg, 3, 9);
-    const char* label = items[index].label ? items[index].label : "";
-    if (items[index].value && items[index].value[0]) {
-      const int valueWidth = menuFontWidth(items[index].value);
-      const int valueX = SCREEN_W - valueWidth - 4;
-      menuFontDrawTft(label, 10, y + 1, fg, bg, 10, valueX - 3);
-      menuFontDrawTft(items[index].value, valueX, y + 1, fg, bg, valueX, SCREEN_W - 2);
-    } else {
-      menuFontDrawTft(label, 10, y + 1, fg, bg, 10, SCREEN_W - 4);
-    }
-  }
-  if (count > visible) {
-    const int trackY = 18, trackH = 40;
-    const int thumbH = (trackH * visible / count) < 7 ? 7 : trackH * visible / count;
-    const int thumbY = trackY + (maxTop ? (trackH - thumbH) * top / maxTop : 0);
-    lcd.fillRect(SCREEN_W - 2, trackY, 2, trackH, TFT_DARKGREY);
-    lcd.fillRect(SCREEN_W - 2, thumbY, 2, thumbH, TFT_CYAN);
-  }
-
-  // Paint a temporary description canvas, then use the renderer's final
-  // cursor position as the panel boundary. Empty descriptions create no panel.
-  const uint16_t panelBg = rgb565(17, 24, 39);
-  // Clear the whole lower viewport first so a previous description cannot
-  // leave stale pixels when the newly selected item has no description.
-  lcd.fillRect(0, 59, SCREEN_W, SCREEN_H - 75, TFT_BLACK);
-  int descriptionBottom = 60;
-  const char* selectedDescription = items[(int)menu_cursor].tftDescription;
-  const bool descriptionPresent = selectedDescription &&
-      menuTftDescriptionChar(selectedDescription, 0, items[(int)menu_cursor].tftDescriptionInProgmem) != '\0';
-  if (descriptionPresent) {
-    lcd.fillRect(0, 60, SCREEN_W, SCREEN_H - 76, panelBg);
-    lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
-  }
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DESCRIPTION);
-  const bool hasDescription = menuRenderDescription(items[(int)menu_cursor], descriptionBottom);
-  if (hasDescription) {
-    if (descriptionBottom > SCREEN_H - 16) descriptionBottom = SCREEN_H - 16;
-    lcd.fillRect(0, 60, 2, descriptionBottom - 60, TFT_CYAN);
-    lcd.drawFastHLine(0, descriptionBottom, SCREEN_W, TFT_DARKGREY);
-    menu_live_console_top = descriptionBottom + 1;
-  } else {
-    // nullptr and empty strings suppress the panel entirely, including rules.
-    menu_live_console_top = 60;
-  }
-
-  // The rolling console consumes all remaining space above the fixed bottom HUD.
-  const int hudTop = SCREEN_H - 16;
-  if (menu_live_console_top < 60) menu_live_console_top = 60;
-  if (menu_live_console_top > hudTop) menu_live_console_top = hudTop;
-  menu_live_console_rows = (unsigned)(hudTop - menu_live_console_top) / 8U;
-  lcd.fillRect(0, menu_live_console_top, SCREEN_W,
-               hudTop - menu_live_console_top, TFT_BLACK);
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-  menuRenderConsole(true, true, menu_live_console_top, menu_live_console_rows);
-  menu_status_dirty = false;
-  menu_console_dirty = false;
-  menuRenderDiagFinish(renderStartedUs, "full");
-}
-
-
-// SSD1306 menu content is separate from input/action handling. The physical
-// OLED binds to LovyanGFX's panel buffer. Preview builds allocate their portable
-// 1 KiB canvas lazily from the heap, so OLED storage does not occupy static DRAM
-// in builds where the feature is disabled.
-static OledMenuCanvas oled_menu_canvas;
-
-// OLED-only animation state. The menu itself remains event-driven; these
-// clocks request a redraw only while a marquee is moving or a HUD slide changes.
-// Plain one-line text of the shared menu description: ANSI colour sequences removed, runs of white space
-// collapsed. Reads flash or RAM through menuTftDescriptionChar(). Truncates at cap-1.
-static void menuPlainDescription(const DeviceMenuItem& item, char* out, size_t cap) {
-  if (!cap) return;
-  size_t n = 0; bool space = true;
-  const char* text = item.tftDescription;
-  if (text) {
-    for (size_t i = 0; n + 1 < cap; ) {
-      const char ch = menuTftDescriptionChar(text, i++, item.tftDescriptionInProgmem);
-      if (!ch) break;
-      if ((uint8_t)ch == 0x1B) {                       // ESC [ ... final byte (@..~)
-        if (menuTftDescriptionChar(text, i, item.tftDescriptionInProgmem) == '[') {
-          ++i;
-          for (;;) {
-            const char c = menuTftDescriptionChar(text, i++, item.tftDescriptionInProgmem);
-            if (!c || (c >= '@' && c <= '~')) break;
-          }
-        }
-        continue;
-      }
-      if (ch == ' ' || ch == '\t' || ch == '\n') { if (!space) out[n++] = ' '; space = true; continue; }
-      out[n++] = ch; space = false;
-    }
-  }
-  while (n && out[n - 1] == ' ') --n;
-  out[n] = 0;
-}
-
-static uint32_t oled_menu_hud_last_ms = 0;
-static OledMarqueeState oled_menu_marquee = {0, 0, 0, 0};
-static int oled_menu_row1_w = 0;
-static int oled_menu_row2_w = 0;
-static int oled_menu_hud_slide = 0;
-static int oled_menu_scroll_state = -1;
-static int oled_menu_scroll_cursor = -1;
-
-static void oledMenuAnimationTick(uint32_t now) {
-  bool redraw = false;
-  if (oled_menu_hud_last_ms == 0) oled_menu_hud_last_ms = now;
-  if ((uint32_t)(now - oled_menu_hud_last_ms) >= 4000U) {
-    const uint32_t steps = (uint32_t)(now - oled_menu_hud_last_ms) / 4000U;
-    oled_menu_hud_last_ms += steps * 4000U;
-    if (steps & 1U) oled_menu_hud_slide ^= 1;
-    redraw = true;
-  }
-
-  if (oledMarqueeTick(oled_menu_marquee, now)) redraw = true;
-  if (redraw) menu_dirty = true;
-}
-
-// V63bs: with an OLED the canvas is bound to the panel at boot; without one (TFT, or the TFT preview build) the
-// canvas gets its own 1 KB buffer on first use.
-static uint8_t* oled_menu_framebuffer = nullptr;
-static bool ensureOledMenuCanvas() {
-  if (oled_menu_canvas.hasTarget()) return true;
-  if (displayHasOled()) return false;
-  oled_menu_framebuffer = (uint8_t*)malloc(OLED_MENU_FB_SIZE);
-  if (!oled_menu_framebuffer) return false;
-  memset(oled_menu_framebuffer, 0, OLED_MENU_FB_SIZE);
-  oled_menu_canvas.bind(oled_menu_framebuffer);
-  return true;
-}
-
-#if MINESPCLONE_SSD1306_MENU
-// Start the SSD1306 found by displayDetect() and point the 1-bit canvas at its page buffer (setup() and host tools).
-static bool oledMenuAttachPanel() {
-  if (!platformBeginSsd1306Menu()) return false;
-  const int direct = platformOledDirectProbe();
-  if (direct != 0) {
-    oled_menu_canvas.bindDirect(oled.framebuffer(), direct == 2);
-    platformLog("[OLED] direct page framebuffer (%s)\n", direct == 2 ? "flip180" : "identity");
-  } else {
-    oled_menu_canvas.bindPixelSink(&oled, platformOledMenuDrawPixel, platformOledMenuClear);
-    platformLog("[OLED] direct probe failed; using per-pixel sink\n");
-  }
-  return true;
-}
-#endif
-
-#if MINESPCLONE_OLED_MENU_PREVIEW
-static uint16_t oled_preview_row[OLED_MENU_W];
-#endif
-
-// Push the finished 128x64 canvas to the panel (SSD1306) or the TFT preview.
-static void oledMenuPresent() {
-#if MINESPCLONE_SSD1306_MENU
-  if (displayHasOled()) {
-    if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
-      platformLog("[OLED] Menu frame not sent (display unavailable)\n");
-    return;
-  }
-#endif
-#if MINESPCLONE_OLED_MENU_PREVIEW
-  lcd.fillScreen(TFT_BLACK);
-  lcd.startWrite();
-  for (int y = 0; y < OLED_MENU_H; ++y) {
-    const uint16_t lit = y < 16 ? rgb565(255, 218, 72) : rgb565(38, 145, 210);
-    for (int x = 0; x < OLED_MENU_W; ++x)
-      oled_preview_row[x] = oled_menu_canvas.pixel(x, y) ? lit : TFT_BLACK;
-    lcd.pushImage(0, 32 + y, OLED_MENU_W, 1, oled_preview_row);
-  }
-  lcd.endWrite();
-  lcd.drawRect(0, 31, OLED_MENU_W, OLED_MENU_H + 2, TFT_DARKGREY);
-#endif
-}
+#include "device_ui_tft.h"   // ST7735 menu, Wi-Fi manager, save progress and gameplay HUD (V63cs)
+#include "device_ui_oled.h"  // SSD1306 menu canvas, special screens and gameplay (V63cs)
 
 static void drawSplashScreen() {
   // V63bq OLED splash: drawn with the menu canvas (same fonts as every other OLED screen; previewable on the host).
@@ -2359,136 +1296,6 @@ static void drawSplashScreen() {
   }
 }
 
-// 1-bit versions of the Wi-Fi manager pages and the live log viewer. Returns true when it drew the frame.
-static bool renderOledSpecialScreen() {
-  // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
-  // over the plain menu page every time it is asked to draw (V63aq).
-  const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
-  if (!wifiPage && !menu_show_log && !menu_show_file_log) return false;
-  if (wifiPage) {
-    if (wifi_ui_page == 1) {
-      deviceOledScreens::ScanView v{wifi_scan_state, wifi_scan_count, wifi_scan_cursor, wifi_scan_ssids,
-                                    wifi_scan_rssi, wifi_scan_locked, (unsigned)(millis() / 250U)};
-      deviceOledScreens::renderScan(oled_menu_canvas, v);
-    } else if (wifi_ui_page == 2) {
-      deviceOledScreens::KeyboardView v{wifi_keyboard_upper != 0, wifi_keyboard_numbers != 0, wifi_keyboard_symbols != 0,
-                                        wifi_password_visible != 0, wifi_keyboard_key,
-                                        wifi_candidate_ssid, wifi_password_input, wifi_keyboard_lock,
-                                        wifi_password_cursor, wifiCaretOn(millis()), wifi_clear_armed};
-      wifi_caret_shown = (int8_t)v.caretOn;
-      deviceOledScreens::renderKeyboard(oled_menu_canvas, v);
-    } else {
-      deviceOledScreens::renderConnect(oled_menu_canvas, wifi_manager_connect_state, wifi_candidate_ssid);
-    }
-  } else if (menu_show_file_log) {
-    static const unsigned kRows = deviceOledScreens::LOG_ROWS;
-    char lines[kRows][28];
-    bool alerts[kRows];
-    unsigned maxOffset = 0;
-    static char title[16];
-    const char* base = strrchr(menu_log_view_path, '/');
-    const char* digits = base ? base + 1 + 8 : "";           // "session_000002.txt" -> "000002"
-    platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
-    if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
-      platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");
-    deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
-    deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
-  } else {
-    // 5 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.
-    static const unsigned kRows = deviceOledScreens::LOG_ROWS;
-    char lines[kRows][28];
-    bool alerts[kRows];
-    const unsigned maxOffset = menu_console.maxHistoryOffsetFor(kRows);
-    if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
-    for (unsigned r = 0; r < kRows; ++r) {
-      unsigned n = 0;
-      alerts[r] = false;
-      for (unsigned col = 0; col < MenuConsole::COLS; ++col) {
-        lines[r][n++] = menu_console.windowChar(r, col, menu_history_scroll, kRows);
-        if (menu_console.windowColor(r, col, menu_history_scroll, kRows) != 0xC618) alerts[r] = true;
-      }
-      while (n && lines[r][n - 1] == ' ') --n;
-      lines[r][n] = '\0';
-    }
-    deviceOledScreens::LogWindow w{"LIVE LOG", menu_history_scroll, maxOffset, kRows, lines, alerts};
-    deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
-  }
-  menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false;
-  oledMenuPresent();
-  return true;
-}
-
-static void renderOledMenuScreen() {
-  oled_game_clear_pending = true;
-  if (!ensureOledMenuCanvas()) {
-    platformLog("[OLED] Menu framebuffer unavailable; using TFT menu\n");
-    if (displayHasTft()) renderMenuScreenTft();
-    return;
-  }
-  if (renderOledSpecialScreen()) return;
-  DeviceMenuItem sharedItems[8] = {};
-  char values[8][20] = {};
-  int count = 0;
-  menuBuildItems(sharedItems, values, count);
-  if (count <= 0) return;
-  if (menu_cursor < 0) menu_cursor = 0;
-  if (menu_cursor >= count) menu_cursor = (int8_t)(count - 1);
-
-  const char* title = menuTitleForState();
-  char pageText[12];
-  platformSnprintf(pageText, sizeof(pageText), "%d/%d", (int)menu_cursor + 1, count);
-
-  // Both displays read the description from the same shared table (by item ID).
-  menuAssignTftDescriptions(sharedItems, count);
-  char description1[160];
-  char description2[2] = "";
-  menuPlainDescription(sharedItems[(int)menu_cursor], description1, sizeof(description1));
-  oled_menu_row1_w = OledMenuCanvas::textWidthSmall(description1);
-  oled_menu_row2_w = 0;
-  const int maxT = oledMarqueeOverflowPx(oled_menu_row1_w);
-
-  // Restart the marquee whenever the selected item/page (or its text length) changes.
-  if (oled_menu_scroll_state != (int)app_state ||
-      oled_menu_scroll_cursor != (int)menu_cursor ||
-      oled_menu_marquee.maxT != maxT) {
-    oled_menu_scroll_state = (int)app_state;
-    oled_menu_scroll_cursor = (int)menu_cursor;
-    oledMarqueeReset(oled_menu_marquee, millis(), maxT);
-  }
-  const int scroll1 = oledMarqueeScrollPx(oled_menu_marquee.t, oled_menu_row1_w);
-  const int scroll2 = 0;
-
-  const bool staAvailable = cfg.wifi_mode != 1;
-  const bool apAvailable = cfg.wifi_mode != 2;
-  const bool staConnected = staAvailable && ws_ctrl.sta_connected;
-  const bool apActive = apAvailable && ws_ctrl.ap_ip_str[0] &&
-      strcmp(ws_ctrl.ap_ip_str, "0.0.0.0") != 0;
-  char hud1[40], hud2[2];
-  if (oled_menu_hud_slide == 0) {
-    if (!staAvailable) platformSnprintf(hud1, sizeof(hud1), "STA DISABLED");
-    else if (staConnected) platformSnprintf(hud1, sizeof(hud1), "STA READY %s", ws_ctrl.sta_ip_str);
-    else if (ws_ctrl.sta_connecting) platformSnprintf(hud1, sizeof(hud1), "STA AVAILABLE / CONNECTING");
-    else platformSnprintf(hud1, sizeof(hud1), "STA AVAILABLE / WAITING");
-  } else {
-    if (!apAvailable) platformSnprintf(hud1, sizeof(hud1), "AP DISABLED");
-    else if (apActive) platformSnprintf(hud1, sizeof(hud1), "AP READY %s", ws_ctrl.ap_ip_str);
-    else platformSnprintf(hud1, sizeof(hud1), "AP AVAILABLE / INACTIVE");
-  }
-  hud2[0] = '\0';   // one-line HUD since V63ao
-
-  OledMenuItem oledItems[8] = {};
-  for (int i = 0; i < count; ++i) {
-    oledItems[i].label = sharedItems[i].label;
-    oledItems[i].value = sharedItems[i].value;
-  }
-  renderOledMenu(oled_menu_canvas, title, pageText, oledItems, count,
-                 menu_cursor, description1, description2, hud1, hud2,
-                 menu_scroll_direction, true, true,
-                 scroll1, scroll2);
-
-  oledMenuPresent();
-}
-
 // V63by: caret blink on the password keyboard. Only the caret changes, so the OLED canvas is redrawn (cheap) and the
 // TFT gets just the caret column (a full TFT redraw twice a second would flicker).
 static void wifiCaretBlinkTick() {
@@ -2554,6 +1361,7 @@ static void menuEnterPage(MenuPageId page) {
     app_state = menuStateForPage(page);
     menu_cursor = page == MENU_PAGE_WIFI_MODE && cfg.wifi_mode < 3 ? cfg.wifi_mode : 0;   // V63cg: on the current mode
   }
+  menu_scroll_direction = 0;   // V63cs: a new page has no scroll direction yet, so the OLED centres the highlight
   menu_dirty = true; menu_sync_req = true;
 }
 static void menuLeavePage(MenuPageId target) {
@@ -2565,6 +1373,7 @@ static void menuLeavePage(MenuPageId target) {
     MenuDescriptor d = {};
     if (menuDescriptorForId(menuTftItemIdForIndex(i), d) && d.action == MENU_ACTION_ENTER_MENU && menuParamPage(d.parameter) == from) { menu_cursor = i; break; }
   }
+  menu_scroll_direction = 0;   // V63cs: back on the parent page, the highlight is centred (unless the list ends)
   menu_dirty = true; menu_sync_req = true;
 }
 // Returns true when the descriptor action consumed the input.
@@ -2768,332 +1577,6 @@ static void updateMenuInput() {
   }
 }
 
-// ============================================================================
-// 9. PLAYER PHYSICS, SERVER TELEMETRY/CHUNKS & MULTI RENDER MODES
-// ============================================================================
-static void updatePlayer(float dt) {
-  uint32_t now = millis();
-  float move_fwd = 0.0f, move_strafe = 0.0f;
-  bool sprint_req = false, jump_req = false;
-  bool mine_req = ws_ctrl.mine_req;
-  bool place_req = ws_ctrl.place_req;
-  ws_ctrl.mine_req = false;
-  ws_ctrl.place_req = false;
-
-  const uint16_t km = ws_ctrl.key_mask;
-  if (ws_ctrl.command_pending) {
-    static char queued_command[96];
-    memcpy(queued_command, (const void*)ws_ctrl.command_line, sizeof(queued_command));
-    queued_command[sizeof(queued_command)-1]='\0';
-    ws_ctrl.command_pending=false;
-    ws_console_capture=true;
-    worldHandleConsoleCommand(queued_command);
-    ws_console_capture=false;
-  }
-  static bool space_was_down=false;
-  static uint32_t last_space_press_ms=0;
-  static bool have_space_press=false;
-  bool space_toggled=false;
-  const bool space_down=(km & (1U << 4))!=0;
-  if (space_down && !space_was_down) {
-    if (have_space_press && (uint32_t)(now-last_space_press_ms)<=350U) {
-      player.freefly=!player.freefly;
-      player.vy=0.0f; player.on_ground=false;
-      space_toggled=true;
-      platformLog("[FLY] freefly=%s (double-space)\n",player.freefly?"true":"false");
-      have_space_press=false;
-    } else { last_space_press_ms=now; have_space_press=true; }
-  }
-  space_was_down=space_down;
-  if (km & (1U << 0)) move_fwd += 1.0f;
-  if (km & (1U << 1)) move_fwd -= 1.0f;
-  if (km & (1U << 2)) move_strafe -= 1.0f;
-  if (km & (1U << 3)) move_strafe += 1.0f;
-  if ((km & (1U << 4)) && !space_toggled) jump_req = true;
-  if (km & (1U << 5)) sprint_req = true;
-
-  const float arrow_turn_speed  = 1.85f;
-  const float arrow_pitch_speed = 1.40f;
-  if (km & (1U << 6)) player.yaw -= arrow_turn_speed * dt;
-  if (km & (1U << 7)) player.yaw += arrow_turn_speed * dt;
-  if (km & (1U << 8)) player.pitch += arrow_pitch_speed * dt;
-  if (km & (1U << 9)) player.pitch -= arrow_pitch_speed * dt;
-
-  if (ws_ctrl.pending_dyaw != 0.0f || ws_ctrl.pending_dpitch != 0.0f) {
-    player.yaw += ws_ctrl.pending_dyaw;
-    player.pitch += ws_ctrl.pending_dpitch;
-    ws_ctrl.pending_dyaw = 0.0f;
-    ws_ctrl.pending_dpitch = 0.0f;
-  }
-
-  // Serial gameplay retains single-key WASD controls while also accepting
-  // line commands beginning with "set ". The four-character prefix is held
-  // briefly so a fragmented UART packet cannot turn the command into movement.
-  static char command_line[96];
-  static uint8_t command_len=0;
-  static bool command_active=false, command_overflow=false;
-  static char set_prefix[4];
-  static uint8_t set_prefix_len=0;
-  static uint32_t set_prefix_since=0;
-  bool stop_requested=false;
-
-  auto applySerialMove = [&](char c) {
-    player.auto_demo = false;
-    player.last_input_ms = now;
-    switch (c) {
-      case 'w': case 'W': move_fwd += 1.0f; break;
-      case 's': case 'S': move_fwd -= 1.0f; break;
-      case 'd': case 'D': move_strafe += 1.0f; break;
-      case 'a': case 'A': move_strafe -= 1.0f; break;
-      case 'j': case 'J': player.yaw -= 0.14f; break;
-      case 'l': case 'L': player.yaw += 0.14f; break;
-      case 'i': case 'I': player.pitch += 0.10f; break;
-      case 'k': case 'K': player.pitch -= 0.10f; break;
-      case ' ': jump_req = true; break;
-      case 'e': case 'E': mine_req = true; break;
-      case 'q': case 'Q': place_req = true; break;
-      case 'm': case 'M':
-        if(!stopWorldFromMenu())platformLog("Save/stop did not complete; see [World] diagnostics\n");
-        stop_requested=true;
-        break;
-      case '1': player.selected_block = BLOCK_COBBLESTONE; break;
-      case '2': player.selected_block = BLOCK_PLANKS; break;
-      case '3': player.selected_block = BLOCK_GRASS; break;
-      default: break;
-    }
-  };
-
-  while (Serial.available() > 0) {
-    char c=(char)Serial.read();
-    if (command_active) {
-      if (c=='\r' || c=='\n') {
-        if (command_overflow) platformLog("[CMD] ERR command too long (max 95 characters)\n");
-        else { command_line[command_len]='\0'; worldHandleConsoleCommand(command_line); }
-        command_active=false; command_overflow=false; command_len=0;
-      } else if (c==8 || c==127) {
-        if (command_len) --command_len;
-      } else if ((unsigned char)c>=32) {
-        if (command_len < sizeof(command_line)-1) command_line[command_len++]=c;
-        else command_overflow=true;
-      }
-      continue;
-    }
-
-    if (c=='/') {
-      command_active=true; command_overflow=false; command_len=0;
-      continue;
-    }
-
-    if (set_prefix_len) {
-      static const char expected[]="set ";
-      char lower=c;
-      if (lower>='A' && lower<='Z') lower=(char)(lower-'A'+'a');
-      if (lower==expected[set_prefix_len]) {
-        set_prefix[set_prefix_len++]=c;
-        if (set_prefix_len==4) {
-          command_active=true; command_overflow=false; command_len=4;
-          memcpy(command_line,set_prefix,4);
-          set_prefix_len=0;
-        }
-        continue;
-      }
-      for (uint8_t i=0;i<set_prefix_len;++i) applySerialMove(set_prefix[i]);
-      set_prefix_len=0;
-    }
-
-    if (c=='s' || c=='S') {
-      set_prefix[0]=c; set_prefix_len=1; set_prefix_since=millis();
-      continue;
-    }
-    applySerialMove(c);
-  }
-
-  // A lone S remains a responsive backward movement key when no command follows.
-  if (set_prefix_len && (uint32_t)(millis()-set_prefix_since)>=80U) {
-    for (uint8_t i=0;i<set_prefix_len;++i) applySerialMove(set_prefix[i]);
-    set_prefix_len=0;
-  }
-  if (stop_requested) return;
-
-  if (!player.auto_demo && ws_ctrl.client_count == 0 && (now - player.last_input_ms > 12000)) {
-    player.auto_demo = true;
-  }
-
-  if (player.auto_demo) {
-    move_fwd = 0.65f;
-    player.yaw += 0.35f * dt;
-    player.pitch = -0.08f + sinf(now * 0.0012f) * 0.14f;
-  }
-
-  engineStepPhysics(dt,now,move_fwd,move_strafe,sprint_req,jump_req,mine_req,place_req);
-}
-static void renderServerStatsDisplay(float fps) {
-  static uint32_t last_lcd_ms = 0;
-  uint32_t now = millis();
-  if (now - last_lcd_ms < 250) return;
-  last_lcd_ms = now;
-
-  int used_slots = active_pool_slots - poolFreeCount();
-  uint32_t free_kb = ESP.getFreeHeap() / 1024;
-  int wx = (int)floorf(player.x) + stream_offset_x;
-  int wy = (int)floorf(player.y);
-  int wz = (int)floorf(player.z) + stream_offset_z;
-  const uint16_t bg = rgb565(8, 12, 21);
-  lcd.fillScreen(bg);
-  lcd.fillRect(0, 0, SCREEN_W, 15, rgb565(20, 45, 70));
-  deviceUiDrawTextf(6, 4, TFT_CYAN, rgb565(20, 45, 70), "SRV MODE  %.1fFPS", fps);
-  deviceUiDrawTextf(6, 22, TFT_GREENYELLOW, bg, "Free RAM: %u KB", free_kb);
-  deviceUiDrawTextf(6, 34, TFT_WHITE, bg, "Pool: %2d/%2d slabs", used_slots, active_pool_slots);
-  deviceUiDrawTextf(6, 46, TFT_WHITE, bg, "Pos: X%d Y%d Z%d", wx, wy, wz);
-  deviceUiDrawTextf(6, 70, TFT_YELLOW, bg, "Slot:%u W:%dx%dx%d", cfg.world_slot + 1, active_world_w, active_world_h, active_world_d);
-  deviceUiDrawTextf(6, 84, TFT_CYAN, bg, "WS Clients: %u", ws_ctrl.client_count);
-  deviceUiDrawTextf(6, 96, TFT_ORANGE, bg, "AP : %s", ws_ctrl.ap_ip_str);
-  deviceUiDrawTextf(6, 108, TFT_GREENYELLOW, bg, "STA: %s", ws_ctrl.sta_ip_str);
-}
-
-static void renderLcdWorld(float fps) {
-  engineRenderViewport();
-  int used_slots = active_pool_slots - poolFreeCount();
-  lcd.fillRect(0, VIEW_H, SCREEN_W, HUD_H, TFT_BLACK);
-  lcd.drawFastHLine(0, VIEW_H, SCREEN_W, TFT_DARKGREY);
-  deviceUiDrawTextf(2, VIEW_H + 1, TFT_GREENYELLOW, TFT_BLACK,
-                    "%.1fFPS %2d/%dSL %2dKB", fps, used_slots, active_pool_slots, ESP.getFreeHeap() / 1024);
-  if (saveFlashFull()) {
-    deviceUiDrawTextf(2, VIEW_H + 9, TFT_RED, TFT_BLACK, "FLASH FULL - quit to save");
-  } else if (ws_ctrl.client_count > 0) {
-    deviceUiDrawTextf(2, VIEW_H + 9, TFT_CYAN, TFT_BLACK, "WS:%u X%d Y%d Z%d",
-                      ws_ctrl.client_count, (int)floorf(player.x) + stream_offset_x,
-                      (int)floorf(player.y), (int)floorf(player.z) + stream_offset_z);
-  } else {
-    deviceUiDrawTextf(2, VIEW_H + 9, TFT_ORANGE, TFT_BLACK, "AP %s", ws_ctrl.ap_ip_str);
-  }
-}
-
-// OLED gameplay (V63bs: compiled in every build, used when the game is shown on the OLED).
-// OLED-only gameplay: strips are dithered into the 1-bit canvas as they are produced (oledGameplayPixels),
-// rows 0..15 carry the HUD (refreshed at 4 Hz), rows 16..63 the 48-row centre crop of the 128x112 view.
-static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
-  if (!px) return;
-  const int top = deviceOledScreens::gameCropTop(VIEW_H);
-  for (int yy = 0; yy < h; ++yy) {
-    const int sy = y + yy - top;
-    if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
-    const int dy = deviceOledScreens::BODY_Y + sy;
-    if (oled_dither == DITHER_FS && w == OLED_MENU_W && x == 0) {
-      if (!fs_err) fs_err = (int16_t*)calloc(260, sizeof(int16_t));
-      if (fs_err) {
-        deviceOledScreens::fsDiffuseRow(oled_menu_canvas, px + yy * w, dy, &fs_last_y, fs_err, oled_brightness, oled_invert);
-        continue;
-      }
-    }
-    for (int xx = 0; xx < w; ++xx)
-      oled_menu_canvas.setPixel(x + xx, dy, deviceOledScreens::ditherPixelMode(px[yy * w + xx], x + xx, dy, oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD : oled_dither, oled_brightness, oled_invert));
-  }
-}
-
-static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* px) {
-  RPROF_T0(rp_d);
-  oledGameplayPixelsImpl(x, y, w, h, px);
-  RPROF_ADD(rp_d, dither_cyc);
-}
-
-// Per-second OLED gameplay timing (printed next to [FPS]): render = engine trace + dither into the 1-bit canvas
-// (includes platformYield() calls inside the renderer), hud = HUD/crosshair draw, flush = I2C transfer of the canvas.
-struct OledGameTiming { uint32_t render_us, hud_us, flush_us, max_render_us, max_flush_us, frames, other_us, period_frames; };
-static OledGameTiming oled_game_timing = {};
-static void oledGameTimingReport() {
-  OledGameTiming& t = oled_game_timing;
-  if (!t.frames) return;
-  {
-    // Render split (V-Sweep only): trace = render - dither - shade - sky - yield. Cycles -> ms at the CPU clock.
-    const float mhz = (float)ESP.getCpuFreqMHz();
-    const float per = 1000.0f * mhz * t.frames;
-    const RenderProf& r = render_prof;
-    const float dith = r.dither_cyc / per, shade = r.shade_cyc / per, sky = r.sky_cyc / per, yld = r.yield_cyc / per;
-    const float render = t.render_us / 1000.0f / t.frames;
-    float trace = render - dith - shade - sky - yld; if (trace < 0) trace = 0;
-    platformSerialPrintf("[RENDER-SPLIT] trace %.1f | shade %.1f | dither %.1f | sky %.1f | yield %.1f ms/frame | other(loop outside render) %.1f ms/frame\n",
-                         trace, shade, dith, sky, yld, t.period_frames ? t.other_us / 1000.0f / t.period_frames : 0.0f);
-    render_prof = RenderProf{};
-  }
-  platformSerialPrintf("[OLED-TIME] render %.1f ms avg (max %.1f) | hud %.1f ms | flush %.1f ms avg (max %.1f) | %u frames\n",
-                       t.render_us / 1000.0f / t.frames, t.max_render_us / 1000.0f, t.hud_us / 1000.0f / t.frames,
-                       t.flush_us / 1000.0f / t.frames, t.max_flush_us / 1000.0f, (unsigned)t.frames);
-  t = OledGameTiming{};
-  const LogTiming& l = log_timing;
-  platformSerialPrintf("[LOG-TIME] %lu lines | serial %lu ms (max %lu us) | file %lu ms (max %lu ms) | %lu flushes | cpu %u MHz flash %lu MHz\n",
-                       (unsigned long)l.lines, (unsigned long)(l.serial_us / 1000UL), (unsigned long)l.max_serial_us,
-                       (unsigned long)(l.file_us / 1000UL), (unsigned long)(l.max_file_us / 1000UL), (unsigned long)l.flushes,
-                       (unsigned)ESP.getCpuFreqMHz(), (unsigned long)(ESP.getFlashChipSpeed() / 1000000UL));
-  log_timing = LogTiming{};
-}
-
-static void renderOledWorld(float fps) {
-  if (!ensureOledMenuCanvas()) return;
-  // Loop time outside this function (input, physics, streaming, WiFi): gap between frame starts minus the
-  // previous frame's time inside this function. Gaps over 1 s (menus, pauses) are ignored.
-  static uint32_t prev_start_us = 0, prev_total_us = 0;
-  const uint32_t frame_start_us = platformMicros();
-  if (prev_start_us) {
-    const uint32_t gap = frame_start_us - prev_start_us;
-    if (gap < 1000000UL && gap > prev_total_us) { oled_game_timing.other_us += gap - prev_total_us; ++oled_game_timing.period_frames; }
-  }
-  prev_start_us = frame_start_us;
-  if (oled_game_clear_pending) { oled_menu_canvas.clear(); oled_game_clear_pending = false; }
-  if (cfg.play_mode == 1) {
-    oled_menu_canvas.clear();
-    deviceOledScreens::titleBand(oled_menu_canvas, "SRV MODE", nullptr, 10);
-    char t[28];
-    platformSnprintf(t, sizeof(t), "%.1f fps  %u clients", fps, (unsigned)ws_ctrl.client_count);
-    oled_menu_canvas.drawTextClippedSmall(2, 19, t, true, 124);
-    platformSnprintf(t, sizeof(t), "AP %s", ws_ctrl.ap_ip_str);
-    oled_menu_canvas.drawTextClippedSmall(2, 30, t, true, 124);
-    platformSnprintf(t, sizeof(t), "STA %s", ws_ctrl.sta_ip_str);
-    oled_menu_canvas.drawTextClippedSmall(2, 41, t, true, 124);
-    platformSnprintf(t, sizeof(t), "heap %uK", (unsigned)(ESP.getFreeHeap() / 1024));
-    oled_menu_canvas.drawTextClippedSmall(2, 52, t, true, 124);
-  } else {
-    // Only the 48-row centre crop is shown; do not trace the other 64 rows (renderer.h, row window).
-    render_row_lo = deviceOledScreens::gameCropTop(VIEW_H);
-    render_row_hi = render_row_lo + deviceOledScreens::GAME_ROWS;
-    const uint32_t t_render0 = platformMicros();
-    engineRenderViewport();
-    const uint32_t render_us = platformMicros() - t_render0;
-    oled_game_timing.render_us += render_us;
-    if (render_us > oled_game_timing.max_render_us) oled_game_timing.max_render_us = render_us;
-    render_row_lo = 0;
-    render_row_hi = VIEW_H;
-    const uint32_t t_hud0 = platformMicros();
-    static uint32_t hud_ms = 0;
-    const uint32_t now = millis();
-    if (now - hud_ms >= 250U) {
-      hud_ms = now;
-      char net[28];
-      if ((now / 4000U) & 1U) platformSnprintf(net, sizeof(net), "AP %s", ws_ctrl.ap_ip_str);
-      else {
-        const bool sta_up = ws_ctrl.sta_ip_str[0] && strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
-        platformSnprintf(net, sizeof(net), "STA %s", sta_up ? ws_ctrl.sta_ip_str : "OFFLINE");
-      }
-      deviceOledScreens::HudView hv{(int)(fps + 0.5f), net, active_pool_slots - poolFreeCount(), active_pool_slots,
-                                    (int)player.selected_block, getBlockName(player.selected_block), (int)(ESP.getFreeHeap() / 1024U), ESP.getFreeHeap() < EMERGENCY_FREE_HEAP_BYTES + 2048U,
-                                    saveFlashFull() ? "FLASH FULL" : nullptr};
-      deviceOledScreens::gameHud(oled_menu_canvas, hv);
-    }
-    if (cfg.show_crosshair) deviceOledScreens::gameCrosshair(oled_menu_canvas);
-    oled_game_timing.hud_us += platformMicros() - t_hud0;
-  }
-  const uint32_t t_flush0 = platformMicros();
-  oledMenuPresent();
-  if (cfg.play_mode != 1) {
-    const uint32_t fl = platformMicros() - t_flush0;
-    oled_game_timing.flush_us += fl;
-    if (fl > oled_game_timing.max_flush_us) oled_game_timing.max_flush_us = fl;
-    ++oled_game_timing.frames;
-  }
-  prev_total_us = platformMicros() - frame_start_us;
-}
-
-
 static void renderFrame(float fps) {
   sweep_stats = {};
   if (displayOledOnly()) { renderOledWorld(fps); return; }
@@ -3101,3 +1584,5 @@ static void renderFrame(float fps) {
   else renderLcdWorld(fps);
 }
 
+
+#include "device_player.h"   // gameplay input -> engineStepPhysics (V63cs: was here)

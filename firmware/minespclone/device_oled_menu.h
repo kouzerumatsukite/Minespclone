@@ -336,6 +336,8 @@ static inline int renderOledMenu(OledMenuCanvas& canvas,
   }
   canvas.hline(0, 15, OLED_MENU_W, true);
 
+  // Three rows. scrollDirection 0 (a page just opened or returned to) or +1 (moving down): the highlight sits in the
+  // middle row; -1 (moving up): on the top row. The list ends clamp it either way.
   int top = 0;
   if (itemCount > 3) {
     top = cursor - (scrollDirection >= 0 ? 1 : 0);
