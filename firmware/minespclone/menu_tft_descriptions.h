@@ -97,7 +97,7 @@ static const char menu_name_back[] PROGMEM = "Back";
 static const char menu_name_others[] PROGMEM = "Others";             // V63ct
 static const char menu_name_about[] PROGMEM = "About";
 static const char menu_name_experimental[] PROGMEM = "Experimental";
-static const char menu_name_reset[] PROGMEM = "Reset";
+static const char menu_name_restart[] PROGMEM = "Restart";   // V63dr: was "Reset" (the resets are in Experimental)
 static const char menu_name_px1_window[] PROGMEM = "PX1 window";          // V63dg
 static const char menu_name_px1_table[] PROGMEM = "PX1 table";            // V63dh
 static const char menu_name_px1_bench[] PROGMEM = "Benchmark PX1-K";      // V63dk
@@ -232,7 +232,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_MAIN_OTHERS, menu_name_others, menu_desc_main_others, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OTHERS) },
   { MENU_ITEM_OTHERS_ABOUT, menu_name_about, menu_desc_others_about, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OTHERS_EXPERIMENTAL, menu_name_experimental, menu_desc_others_experimental, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) },
-  { MENU_ITEM_OTHERS_RESET, menu_name_reset, menu_desc_others_reset, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OTHERS_RESET, menu_name_restart, menu_desc_others_reset, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OTHERS_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
   { MENU_ITEM_EXPERIMENTAL_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_OTHERS) },
   { MENU_ITEM_EXP_RESET_SETTINGS, menu_name_reset_settings, menu_desc_exp_reset_settings, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },

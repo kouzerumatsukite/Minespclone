@@ -965,7 +965,7 @@ MENU_ACT(maOtAbout) { if (in.select) menuOpenAbout(); }
 // ESP.restart() rather than ESP.reset(): the SDK shuts Wi-Fi down cleanly first, and ESP32 has only restart().
 MENU_ACT(maOtReset) {
   if (!in.select) return;
-  platformLog("[UI] Reset from the menu (free heap %u B)\n", (unsigned)ESP.getFreeHeap());
+  platformLog("[UI] Restart from the menu (free heap %u B)\n", (unsigned)ESP.getFreeHeap());
   menuLogRecordFlush();
   delay(50);
   ESP.restart();

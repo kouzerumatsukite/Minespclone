@@ -287,6 +287,10 @@ struct ContStackProbeScope {
 
 static uint32_t boot_id = 0;
 static uint32_t current_stage = STAGE_UNKNOWN;
+// V63dr: the last stage printed by [TRACE]. Loud stages alternate with quiet loop stages, so comparing with
+// current_stage printed e.g. MENU_RENDER on every OLED redraw; a loud stage now prints only when it differs from the
+// last one printed. The RTC breadcrumb still follows every change.
+static uint32_t last_logged_stage = 0xFFFFFFFFUL;
 static uint32_t storage_context = STORAGE_CTX_NONE;
 static uint32_t storage_sequence = 0;
 static StorageOperationRecord active_storage_record = {};
@@ -719,7 +723,8 @@ static void storeStage(uint32_t stage, bool emitLog) {
 
   const bool stored = ESP.rtcUserMemoryWrite(
       RTC_STAGE_OFFSET, reinterpret_cast<uint32_t*>(&crumb), sizeof(crumb));
-  if (emitLog) {
+  if (emitLog && (stage != last_logged_stage || !stored)) {
+    last_logged_stage = stage;
     platformSerialPrintf("[TRACE] Stage: %s%s\n", stageName(stage), stored ? "" : " (RTC write failed)");
   }
 }

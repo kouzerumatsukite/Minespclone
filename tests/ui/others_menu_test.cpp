@@ -140,6 +140,13 @@ int main() {
   handleMenuAction(0, 0, true); CHECK(!menu_show_file_log);
   display_mode = DISPLAY_TFT;
 
+  // V63dr: a loud stage that comes back after quiet loop stages is not printed again ([TRACE] MENU_RENDER spam).
+  { using namespace MinespcloneDiag;
+    setStage(STAGE_MENU_MAIN); Serial.out.clear();
+    for (int k = 0; k < 5; ++k) { setStage(STAGE_MENU_RENDER); setStageQuiet(STAGE_LOOP_WS_CLEANUP); }
+    setStage(STAGE_MENU_MAIN); setStage(STAGE_MENU_RENDER);
+    size_t n = 0; for (size_t p = Serial.out.find("[TRACE] Stage: MENU_RENDER"); p != std::string::npos; p = Serial.out.find("[TRACE] Stage: MENU_RENDER", p + 1)) ++n;
+    CHECK(n == 2 && Serial.out.find("[TRACE] Stage: MENU_MAIN") != std::string::npos); }
   printf("[OTHERS] %s (%u About rows, %d failed)\n", fails ? "FAIL" : "ok", (unsigned)newlines, fails);
   return fails ? 1 : 0;
 }

@@ -1,8 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-10 21:51 WITA (UTC+08:00)
-- **Version:** **V63dq** (V63dp + Log storage Scan uses the word scan, and Auto may pick Scan, after the owner's on-device benchmark; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
-- **Hardware:** the owner last flashed **V63dp** (ESP8266, 160 MHz, 2026-12-10 21:40): compiles and runs; Experimental > Benchmark PX1-K completed with every read-back ok, scan-w stable (numbers in the V63dq changelog). Before that **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63dp ran on the ESP8266 (Benchmark PX1-K, 2026-12-10 21:40, below); V63dq is host-validated only.
+- **Last updated:** 2026-12-10 22:08 WITA (UTC+08:00)
+- **Version:** **V63dr** (V63dq + [TRACE] stage lines no longer repeat on every menu redraw; Others > Reset renamed Restart; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63dp** (ESP8266, 160 MHz, 2026-12-10 21:40): compiles and runs; Experimental > Benchmark PX1-K completed with every read-back ok, scan-w stable (numbers in the V63dq changelog). Before that **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63dp ran on the ESP8266 (Benchmark PX1-K, 2026-12-10 21:40, below); V63dq–V63dr are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -20,7 +20,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 - **Display (V63bs–V63bt, V63cq):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT) and D2/D1 (I2C default, OLED only; the owner's OLED board); nothing found = TFT only. The pre-V63bs D6/D4 wiring was dropped in V63cq.
 - **First compile + boot since V63bd (V63cc–V63ce, TFT):** two crash fixes from captures (`pgm_read_word` → two byte reads; Debug Trace render loop), the Wi-Fi keyboard validated end to end.
 - **Wi-Fi (V63cg–V63cj):** Wi-Fi Mode on its own page, captive portal + DNS + `minespclone.local`, network names and web login as `#define`s in `net_names.h`.
-- **Waiting on:** a flash of V63da (Others page: About, Reset, Experimental resets; PX1 v2 logs and /files transfers; spawn pool regrow with Log to Flash on), the phone captive-portal popup check, and the OLED retry (section 5).
+- **Checked on hardware (V63dp, 2026-12-10):** OLED board found on D2/D1 (`SSD1306 on the I2C default pins (SDA 4, SCL 5, 0x3C)`), Experimental > Factory reset (LittleFS formatted to 16 KB used, defaults written, `Software/System restart`), Benchmark PX1-K (format version 3 encode/decode, scan-w).
+- **Waiting on:** a flash of V63dr (Others > Restart, About, the other two Experimental resets; Auto picking Scan; PX1 v3 logs in the viewer and /files; spawn pool regrow with Log to Flash on) and the phone captive-portal popup check.
 
 ## 2. Active work
 
