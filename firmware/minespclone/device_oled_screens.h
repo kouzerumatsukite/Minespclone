@@ -234,7 +234,18 @@ static inline unsigned bayerValue(int x, int y, int bits) {
   }
   return v;
 }
-// mode: 0 blue noise, 1 Bayer 8x8, 2 Bayer 4x4, 3 Bayer 2x2, 4 threshold (matches OledDither in render_output.h).
+// V63dx: 4x2 ordered dither, owner's order (V63dy: revised). Each number is a threshold in eighths of the tone range:
+// a cell turns on once the tone passes rank/8, so 1s light at 1/8, 3s at 3/8, 5s at 5/8, 7s at 7/8.
+//   1 5 7 3        for HDDA / plane (4 wide, 2 tall)
+//   7 3 1 5
+// Each rank appears twice, so a tile shows 0, 2, 4, 6 or 8 dots (5 levels, switch points centred between them).
+// Packed one rank per nibble, cell (col, row) at bit 4 * (row * 4 + col): 1,5,7,3 / 7,3,1,5 -> 0x51373751.
+// Vertical sweep uses the transpose (2 wide, 4 tall): rows 1 7 / 5 3 / 7 1 / 3 5.
+static inline unsigned bayer42Value(int col, int row) {
+  return (0x51373751U >> ((((unsigned)row & 1U) * 4U + ((unsigned)col & 3U)) * 4U)) & 15U;
+}
+// mode: 0 blue noise, 1 Bayer 8x8, 2 Bayer 4x4, 3 Bayer 2x2, 4 threshold, 6 Bayer 4x2, 7 Bayer 2x4 (the 4x2
+// transposed) (matches OledDither in render_output.h).
 // bias: brightness steps of 16 luma levels; invert flips the result. Mild gamma (average of linear and squared)
 // keeps bright sky/grass from clipping to white; threshold mode compares the raw luma.
 static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int bias, bool invert) {
@@ -248,6 +259,9 @@ static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int b
     case 1: on = (((unsigned)t + 1U) >> 2) > bayerValue(x, y, 3); break;
     case 3: on = (((unsigned)t + 1U) >> 6) > bayerValue(x, y, 1); break;
     case 4: on = t >= 128; break;
+    // on once t / 255 passes rank / 8 (rank 7 turns on at tone 224, below the gamma's top tone 254, so white is solid)
+    case 6: on = (unsigned)t * 8U > bayer42Value(x, y) * 255U; break;
+    case 7: on = (unsigned)t * 8U > bayer42Value(y, x) * 255U; break;   // transposed: x picks the row
     default: on = (((unsigned)t + 1U) >> 4) > bayerValue(x, y, 2); break;
   }
   return on != invert;

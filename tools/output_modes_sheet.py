@@ -6,7 +6,7 @@ from PIL import Image, ImageDraw
 tft_dir, oled_dir, out = sys.argv[1:4]
 TFT = ["Normal", "Grid", "Block ID", "1x1x1 Shaded", "Raysteps", "Depth", "Face Axis", "Voxel Bounds", "Voxel Edges"]
 OLED = ["Blue Noise", "8x8 Bayer", "4x4 Bayer", "2x2 Bayer", "Threshold", "Block ID", "Shade", "Grid", "Silhouette",
-        "Vox Bounds", "Vox Edges", "FS Dither", "Distance"]
+        "Vox Bounds", "Vox Edges", "FS Dither", "Distance", "4x2 Bayer"]
 COLS, PAD, LAB = 3, 10, 14
 tw, th = 3 * 128, 3 * 112
 ow, oh = 3 * 128, 3 * 64

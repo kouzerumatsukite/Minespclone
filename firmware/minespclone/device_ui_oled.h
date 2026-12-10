@@ -304,6 +304,9 @@ static void renderOledMenuScreen() {
 static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
   if (!px) return;
   const int top = deviceOledScreens::gameCropTop(VIEW_H);
+  // V63dx: the 4x2 Bayer turns 2x4 (transposed) while V-Sweep renders; read per strip, so a renderer change applies at once.
+  const uint8_t mode = oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD
+                     : (oled_dither == DITHER_BAYER42 && vertical_sweep) ? (uint8_t)DITHER_BAYER24 : oled_dither;
   for (int yy = 0; yy < h; ++yy) {
     const int sy = y + yy - top;
     if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
@@ -316,7 +319,7 @@ static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* p
       }
     }
     for (int xx = 0; xx < w; ++xx)
-      oled_menu_canvas.setPixel(x + xx, dy, deviceOledScreens::ditherPixelMode(px[yy * w + xx], x + xx, dy, oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD : oled_dither, oled_brightness, oled_invert));
+      oled_menu_canvas.setPixel(x + xx, dy, deviceOledScreens::ditherPixelMode(px[yy * w + xx], x + xx, dy, mode, oled_brightness, oled_invert));
   }
 }
 

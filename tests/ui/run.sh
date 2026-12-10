@@ -43,6 +43,8 @@ for m in 0 1 2 3; do   # V63bs boot display detection, auto and each forced buil
 done
 g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/keyboard_layout_test.cpp -o "$T/minespclone_keyboard_layout" -lm   # V63bv/bw
 "$T/minespclone_keyboard_layout" | tail -1
+g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/bayer42_test.cpp -o "$T/minespclone_bayer42"   # V63dx 4x2 Bayer
+"$T/minespclone_bayer42" | tail -1
 g++ -std=gnu++17 -w -O1 -fsanitize=address,undefined tests/cpp/px1_codec_test.cpp -o "$T/minespclone_px1_codec"   # V63cr PX1-K
 "$T/minespclone_px1_codec" > "$T/px1_codec.log" 2>&1 || { cat "$T/px1_codec.log"; exit 1; }
 grep "^\[PX1\] \(ok\|encoder\|table\)" "$T/px1_codec.log"
