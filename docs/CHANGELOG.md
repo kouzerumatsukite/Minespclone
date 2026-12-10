@@ -1,4 +1,12 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63db — WASM CI build fixed (freestanding `platform_flash.h`)
+**Timestamp:** 2026-12-10 14:46 WITA (UTC+08:00)
+The "Build WebAssembly" GitHub Action had failed on every push since `b6934b7` (V63v, 2026-12-08 03:51 WITA) with `'stdio.h' file not found` in `platform_flash.h`. The browser build (`engine/simulator.cpp`) is `-nostdlib` with no libc headers, and V63v made `device_diagnostics.h`, `world.h`, `storage.h` and `region.h` include `platform_flash.h`, which pulled in `<stdio.h>`/`<string.h>`.
+- `platform_flash.h`: under `ENGINE_FREESTANDING` it no longer includes `<stdio.h>`/`<string.h>`; it declares the two libc functions its inline helpers use (`strncpy`, `strcmp`), which the simulator already defines. The simulator's own `snprintf` and `Serial` shim serve the other macros. ESP8266, ESP32 and desktop builds take exactly the same includes as before.
+- `MINESPCLONE_VERSION` → V63db.
+Version V63db. Includes V63da.
+Validation: source; WASM build (`sh build-wasm.sh`, same command as CI) passes; the new `engine.wasm` loads in Node, creates a scene and renders, `console_command_test.js` passes; desktop `native_smoke` builds; `tests/ui/run.sh` gives the same result as V63da (both stop at the same pre-existing `std::out_of_range` in `tests/files/handlers_test.cpp`, the step after PX1). `web/engine.wasm` in the repo is not rebuilt. ESP compile and hardware not run.
+
 # V63da — About: Gemini's own portrait and note
 **Timestamp:** 2026-12-10 10:52 WITA (UTC+08:00)
 The owner asked Gemini to design itself (Claude drafted nothing for it). Gemini sent a 24×24 drawing and a note; both are used as written:

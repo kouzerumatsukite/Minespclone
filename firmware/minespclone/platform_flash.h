@@ -2,8 +2,15 @@
 // V63v: keep string LITERALS in flash on ESP8266. Its DRAM holds .rodata, so a plain "..." literal costs RAM.
 // Every macro takes a string LITERAL (PSTR needs one) and only works inside function bodies.
 // Other targets get the plain C behaviour, so native and ESP32 builds are unchanged.
-#include <stdio.h>
-#include <string.h>
+#if defined(ENGINE_FREESTANDING)
+  // W2a: the wasm build (engine/simulator.cpp) is -nostdlib with no libc headers. It supplies its own
+  // strncpy/strcmp/snprintf and a no-op Serial shim; declare the two string functions the inline helpers below need.
+  #include <stddef.h>
+  extern "C" { char* strncpy(char*, const char*, size_t); int strcmp(const char*, const char*); }
+#else
+  #include <stdio.h>
+  #include <string.h>
+#endif
 #include "firmware_version.h" // MINESPCLONE_VERSION
 #include "log_filter.h"   // V63ba: platformSerialPrintf honours Log Settings (logging switch + categories)
 #if defined(ESP8266)
