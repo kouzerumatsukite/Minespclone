@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-10 14:46:32 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `e6974cbda4c2` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-10 15:10:11 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `455a844b1cd1` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -54,7 +54,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_platform.h` | 25806 | 589 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 10199 | 194 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 21264 | 458 | appSetup / appLoop and camera command handling. |
-| `firmware/minespclone/device_ui.h` | 72591 | 1589 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
+| `firmware/minespclone/device_ui.h` | 72858 | 1597 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
 | `firmware/minespclone/device_ui_tft.h` | 30456 | 650 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
 | `firmware/minespclone/device_ui_oled.h` | 19150 | 389 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
 | `firmware/minespclone/device_log.h` | 26443 | 594 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
@@ -150,9 +150,9 @@ AppState:4, BenchCamera:32, loadConfig:55, saveConfig:119, startWorldFromMenu:14
 
 appSetup:9, clearCameraInput:88, handleCameraCommand:93, appLoop:145
 
-### `firmware/minespclone/device_ui.h` (1589 lines)
+### `firmware/minespclone/device_ui.h` (1597 lines)
 
-DeviceMenuItem:35, menuStatusSync:95, menuContainsIgnoreCase:114, menuLogReadVisualRow:135, menuLogCountVisualRows:156, menuLogViewRows:182, menuLogScrollClamp:188, menuLogOpenSaved:196, menuLogFetchSavedWindow:208, menuOpenAbout:351, menuSetItem:364, menuPageForState:374, menuStateForPage:396, menuTftItemIdForIndex:418, menuAssignTftDescriptions:429, menuSetTftDescription:440, menuItemCountForState:445, menuRowOfItem:451, menuLabelForRow:459, MenuInput:478, MenuSetting:479, menuWifiModePick:632, menuLogToggleCategory:695, menuLogApplyLimit:727, menuEraseAndRestart:786, mlEraseConfirm:819, menuSettingFor:895, menuBuildItems:907, menuLogSelectionHint:937, menuTitleForState:975, menuRenderDiagFinish:996, wifiManagerStartScan:1013, wifiManagerPollScan:1033, wifiManagerBeginPassword:1065, wifiManagerConnectCandidate:1084, wifiKeyboardNavigate:1118, wifiKeyboardType:1124, wifiManagerKeyboardAction:1128, wifiManagerHandleInput:1185, drawSplashScreen:1229, wifiCaretBlinkTick:1301, renderMenuScreen:1319, menuEnterPage:1352, menuLeavePage:1367, menuRunDescriptorAction:1380, uiTrace:1391, handleMenuAction:1419, updateMenuInput:1499, renderFrame:1580
+DeviceMenuItem:35, menuStatusSync:95, menuContainsIgnoreCase:114, menuLogReadVisualRow:135, menuLogCountVisualRows:156, menuLogViewRows:182, menuLogScrollClamp:188, menuLogOpenSaved:196, menuLogFetchSavedWindow:208, menuOpenAbout:359, menuSetItem:372, menuPageForState:382, menuStateForPage:404, menuTftItemIdForIndex:426, menuAssignTftDescriptions:437, menuSetTftDescription:448, menuItemCountForState:453, menuRowOfItem:459, menuLabelForRow:467, MenuInput:486, MenuSetting:487, menuWifiModePick:640, menuLogToggleCategory:703, menuLogApplyLimit:735, menuEraseAndRestart:794, mlEraseConfirm:827, menuSettingFor:903, menuBuildItems:915, menuLogSelectionHint:945, menuTitleForState:983, menuRenderDiagFinish:1004, wifiManagerStartScan:1021, wifiManagerPollScan:1041, wifiManagerBeginPassword:1073, wifiManagerConnectCandidate:1092, wifiKeyboardNavigate:1126, wifiKeyboardType:1132, wifiManagerKeyboardAction:1136, wifiManagerHandleInput:1193, drawSplashScreen:1237, wifiCaretBlinkTick:1309, renderMenuScreen:1327, menuEnterPage:1360, menuLeavePage:1375, menuRunDescriptorAction:1388, uiTrace:1399, handleMenuAction:1427, updateMenuInput:1507, renderFrame:1588
 
 ### `firmware/minespclone/device_ui_tft.h` (650 lines)
 
