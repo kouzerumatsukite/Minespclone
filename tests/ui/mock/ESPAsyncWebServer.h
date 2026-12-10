@@ -15,6 +15,9 @@ struct AsyncResponseStream : AsyncWebServerResponse {
   size_t write(const uint8_t* b, size_t n) { body.append((const char*)b, n); return n; }
   size_t print(const char* c) { body += c; return strlen(c); }
   size_t printf(const char* f, ...) { va_list a; va_start(a, f); char b[512]; int n = vsnprintf(b, sizeof b, f, a); va_end(a); body += b; return n > 0 ? n : 0; }
+  // V63du: the real stream is a Print, so it has the flash overloads too (platformStreamPrintf / platformFlash)
+  size_t print(const __FlashStringHelper* c) { return print((const char*)c); }
+  size_t printf_P(PGM_P f, ...) { va_list a; va_start(a, f); char b[512]; int n = vsnprintf(b, sizeof b, f, a); va_end(a); body += b; return n > 0 ? n : 0; }
   void addHeader(const char* k, const char* v) { hdr[k] = v; } };
 struct AsyncWebServerRequest {
   std::string url_ = "/"; uint16_t method_ = HTTP_GET; std::string host_ = "192.168.4.1";   // V63cg: Host header

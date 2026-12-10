@@ -103,6 +103,8 @@ int main(int argc,char**argv){(void)argc;g_root=argv[1];fileRoutes();
   printf("upload %zu B as %zu B PX1: %d %s\n",content.size(),px1Encode(content).size(),r.sentCode,r.sentBody.c_str());
   auto again=upload("/q1/up.txt",px1Encode("new"),3);CHECK(again.sentCode==400&&readAll("/q1/up.txt")==content);         // exists, no overwrite
   auto ow=upload("/q1/up.txt",px1Encode("new"),3,true);CHECK(ow.sentCode==200&&readAll("/q1/up.txt")=="new");
+  {auto f=upload("/q1",px1Encode("x"),1);CHECK(f.sentCode==400&&f.sentBody.find("A folder has that name")!=std::string::npos);}   // V63du: was 423 (first letter 'A')
+  {auto m=upload("/nodir/x.txt",px1Encode("x"),1);CHECK(m.sentCode==400&&m.sentBody=="Upload failed: Target folder missing");}
   std::string bin;for(int i=0;i<3000;i++)bin+=(char)(i*131+7);auto b=upload("/q1/b.bin",px1Encode(bin),bin.size());CHECK(b.sentCode==200&&readAll("/q1/b.bin")==bin);
   std::string bad=px1Encode(content);bad[40]^=0x55;auto c=upload("/q1/bad.txt",bad,content.size());CHECK(c.sentCode==400&&!fs::exists(g_root+"/q1/bad.txt")&&!fs::exists(g_root+"/.upload.part"));
   const std::string whole=px1Encode(content);auto t=upload("/q1/torn.txt",whole.substr(0,whole.size()-10),content.size());   // V63cr: cut relative (PX1-K packs this into ~150 B)CHECK(t.sentCode==400&&!fs::exists(g_root+"/q1/torn.txt"));

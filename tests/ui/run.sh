@@ -12,6 +12,10 @@ VER=$(sed -n 's/.*#define MINESPCLONE_VERSION "\(V[0-9a-z]*\)".*/\1/p' firmware/
 if ! head -6 docs/DEVELOPMENT.md | grep -q "\*\*$VER\*\*"; then
   echo "[DOCS] docs/DEVELOPMENT.md header does not name $VER (firmware_version.h)"; exit 1
 fi
+# V63du: device_files.h messages stay in flash (plain literals here cost DRAM on the ESP8266)
+if grep -n 'u\.fail("\|what = "\|s->printf("' firmware/minespclone/device_files.h; then
+  echo "[UI] device_files.h: use platformFlashP / platformStreamPrintf for these literals"; exit 1
+fi
 # V63cd: 16-bit flash reads must be two pgm_read_byte calls; pgm_read_word faulted on the ESP8266 (V63aq boot loop,
 # V63bx keyboard icons, V63bq OLED splash). Fail on any use outside #define fallbacks and comments.
 if grep -rn "pgm_read_word *(" firmware/minespclone/ | grep -v "#define" | grep -v "^[^:]*:[0-9]*: *//" ; then

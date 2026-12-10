@@ -1,8 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-10 22:56 WITA (UTC+08:00)
-- **Version:** **V63dt** (V63ds + static RAM quick wins: shared menu hint buffer, Wi-Fi scan list and benchmark buffers on the heap only while used, About sprite table in flash; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
-- **Hardware:** the owner last flashed **V63dp** (ESP8266, 160 MHz, 2026-12-10 21:40): compiles and runs; Experimental > Benchmark PX1-K completed with every read-back ok, scan-w stable (numbers in the V63dq changelog). Before that **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63dp ran on the ESP8266 (Benchmark PX1-K, 2026-12-10 21:40, below); V63dq–V63dt are host-validated only.
+- **Last updated:** 2026-12-10 23:19 WITA (UTC+08:00)
+- **Version:** **V63du** (V63dt + /files messages and JSON formats in flash, upload-onto-folder answers 400 not 423, VTables: Flash recorded as the ESP8266 build setting; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63dp** (ESP8266, 160 MHz, 2026-12-10 21:40): compiles and runs; Experimental > Benchmark PX1-K completed with every read-back ok, scan-w stable (numbers in the V63dq changelog). Before that **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63dp ran on the ESP8266 (Benchmark PX1-K, 2026-12-10 21:40, below); V63dt compiled for the ESP8266 by the owner (2026-12-10 23:10; static RAM 46,868 B, was 52,548 B), not yet run; V63dq–V63ds and V63du are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -198,6 +198,7 @@ Docs
 - ✅ Portal + DNS is on by default and can be turned off in Wi-Fi Settings; it adds no web route (landing page served by the router for foreign host names) (V63cg).
 - ✅ The Wi-Fi keyboard is one table (`keyboard_layout.h`) shared by TFT and OLED; nothing else holds key positions. Navigation is spatial: next line, nearest x (V63bv–V63bw).
 - ✅ The display is detected at boot, not chosen by build flag: OLED on MOSI/MISO = OLED only (keeps the 2-bit option), OLED on the old I2C pins = dual (no 2-bit mode), nothing = TFT. No menu override; `MINESPCLONE_DISPLAY` forces a mode at build time (V63bs). V63bt pin plan (owner): D7/D6 OLED only + 2-bit, D4/D6 dual, D2/D1 OLED only, D6/D4 kept as OLED only for the existing board.
+- ✅ ESP8266 builds use **Tools > VTables: Flash** (`vt=flash`): all 59 vtables (3,460 B) leave DRAM; measured on the owner's V63dt build (V63du).
 - ✅ The voxel region codec stays as it is: PX1 per chunk was only 1.4% smaller (2.8% with prefilled caches) on the engine's own chunks.
 
 ---

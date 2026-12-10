@@ -118,7 +118,7 @@ static void filesApiList(AsyncWebServerRequest* r) {
   s->addHeader("Cache-Control", "no-store");
   {
     const char* lg = files_active_log ? files_active_log() : "";
-    s->printf("{\"total\":%lu,\"used\":%lu,\"heap\":%lu,\"running\":%u,\"log\":\"%s\",\"start\":%u,\"items\":[",
+    platformStreamPrintf(s, "{\"total\":%lu,\"used\":%lu,\"heap\":%lu,\"running\":%u,\"log\":\"%s\",\"start\":%u,\"items\":[",
               (unsigned long)total, (unsigned long)used, (unsigned long)ESP.getFreeHeap(),
               (unsigned)(filesWorldRunning() ? 1U : 0U), lg ? lg : "", start);
   }
@@ -128,10 +128,10 @@ static void filesApiList(AsyncWebServerRequest* r) {
   auto emit = [&](const char* name, unsigned long size, bool isDir) {
     if (index++ < start) return true;
     if (emitted >= FILES_LIST_PAGE) { more = true; return false; }
-    if (emitted++) s->print(",");
-    s->print("{\"n\":\"");
+    if (emitted++) s->print(platformFlash(","));
+    s->print(platformFlash("{\"n\":\""));
     filesJsonName(s, name);
-    s->printf("\",\"s\":%lu,\"d\":%u}", size, isDir ? 1U : 0U);
+    platformStreamPrintf(s, "\",\"s\":%lu,\"d\":%u}", size, isDir ? 1U : 0U);
     return true;
   };
 #if defined(ESP32)
@@ -149,7 +149,7 @@ static void filesApiList(AsyncWebServerRequest* r) {
     if (!emit(nm.c_str(), (unsigned long)d.fileSize(), d.isDirectory())) break;
   }
 #endif
-  s->printf("],\"more\":%u}", more ? 1U : 0U);
+  platformStreamPrintf(s, "],\"more\":%u}", more ? 1U : 0U);
   r->send(s);
 }
 
@@ -325,26 +325,27 @@ static void filesServiceOps() {
   files_op.state = FOP_RUNNING;
   const String a = files_op.a, b = files_op.b;
   bool ok = false;
-  const char* what = "";
-  if (filesWorldRunning()) { what = "a world started; nothing changed"; }
+  const char* what = platformFlashP("");   // V63du: flash strings, copied once below
+  if (filesWorldRunning()) { what = platformFlashP("a world started; nothing changed"); }
   else switch (files_op.kind) {
-    case FOP_DELETE: ok = filesRemoveTree(a); what = ok ? "deleted" : "delete failed (partly removed?)"; break;
-    case FOP_MKDIR: ok = LittleFS.mkdir(a); what = ok ? "folder created" : "mkdir failed"; break;
-    case FOP_MOVE: ok = LittleFS.rename(a, b); what = ok ? "moved" : "move failed"; break;
+    case FOP_DELETE: ok = filesRemoveTree(a); what = ok ? platformFlashP("deleted") : platformFlashP("delete failed (partly removed?)"); break;
+    case FOP_MKDIR: ok = LittleFS.mkdir(a); what = ok ? platformFlashP("folder created") : platformFlashP("mkdir failed"); break;
+    case FOP_MOVE: ok = LittleFS.rename(a, b); what = ok ? platformFlashP("moved") : platformFlashP("move failed"); break;
     case FOP_COPY: {
       flashguard::probe();
       const uint32_t need = filesTreeSize(a);
-      if (flashguard::freeBytes() < need + MINESPCLONE_FLASH_LOG_RESERVE) { what = "not enough free flash (keeps the 128 KB reserve)"; break; }
+      if (flashguard::freeBytes() < need + MINESPCLONE_FLASH_LOG_RESERVE) { what = platformFlashP("not enough free flash (keeps the 128 KB reserve)"); break; }
       ok = filesCopyTree(a, b);
       if (!ok) filesRemoveTree(b);
-      what = ok ? "copied" : "copy failed; partial copy removed";
+      what = ok ? platformFlashP("copied") : platformFlashP("copy failed; partial copy removed");
       break;
     }
   }
   flashguard::probe();
   files_op.ok = ok;
-  platformSnprintf(files_op.msg, sizeof files_op.msg, "%s: %s", a.c_str(), what);
-  platformLog("[FILES] op %u %s -> %s: %s\n", (unsigned)files_op.kind, a.c_str(), b.c_str(), what);
+  char wb[56]; platformFlashCopy(wb, sizeof wb, what);
+  platformSnprintf(files_op.msg, sizeof files_op.msg, "%s: %s", a.c_str(), wb);
+  platformLog("[FILES] op %u %s -> %s: %s\n", (unsigned)files_op.kind, a.c_str(), b.c_str(), wb);
   files_op.state = FOP_DONE;
 }
 static void filesReplyJson(AsyncWebServerRequest* r, int code, const char* json) {
@@ -564,10 +565,12 @@ struct FilesUpload {
   uint32_t expect = 0, written = 0;
   bool failed = false, started = false;
   char err[64] = "";
+  uint16_t errCode = 400;   // V63du: 423 only for "world running" (was any message starting with 'A')
   String target;
   bool overwrite = false;
   static int rd(void* c) { FilesUpload& u = *(FilesUpload*)c; if (u.mi < 6) return u.mi < u.magicHave ? u.magic[u.mi++] : -1; return u.rp < u.have ? u.blk[u.rp++] : -1; }
-  void fail(const char* e) { if (!failed) { failed = true; platformSnprintf(err, sizeof err, "%s", e); } }
+  // V63du: e is a flash string (platformFlashP), so the messages stay out of DRAM.
+  void fail(const char* e, uint16_t code = 400) { if (!failed) { failed = true; errCode = code; platformFlashCopy(err, sizeof err, e); } }
 };
 static FilesUpload* files_upload = nullptr;
 static uint32_t files_upload_last_ms = 0;
@@ -586,14 +589,14 @@ static void filesUploadBlock(FilesUpload& u) {
   const uint32_t raw = ((h >> 11) & 0x1FF) + 1;
   for (uint32_t i = 0; i < raw; ++i) {
     const int c = u.dec.get();
-    if (c < 0) { u.fail("PX1 decode error"); return; }
+    if (c < 0) { u.fail(platformFlashP("PX1 decode error")); return; }
     outb[on++] = (uint8_t)c;
     if (on == sizeof outb || i + 1 == raw) {
-      if (u.out.write(outb, on) != on) { u.fail("flash write failed (full?)"); return; }
+      if (u.out.write(outb, on) != on) { u.fail(platformFlashP("flash write failed (full?)")); return; }
       u.written += on; flashguard::noteWritten(on); on = 0;
     }
   }
-  if (u.written > u.expect) u.fail("more data than the announced size");
+  if (u.written > u.expect) u.fail(platformFlashP("more data than the announced size"));
 }
 static void filesUploadBody(AsyncWebServerRequest* r, uint8_t* data, size_t len, size_t index, size_t total) {
   if (index == 0) {
@@ -603,20 +606,20 @@ static void filesUploadBody(AsyncWebServerRequest* r, uint8_t* data, size_t len,
     if (!files_upload) return;                                   // reported by the request handler
     FilesUpload& u = *files_upload;
     String path;
-    if (!adminAuth(r)) { u.fail("auth"); }
-    else if (filesWorldRunning()) u.fail("A world is running: files are read-only");
-    else if (!filesParam(r, "path", path) || !filesPathOk(path) || path == "/" || path == FILES_UPLOAD_TMP) u.fail("Invalid path");
-    else if (filesIsActiveLogUnder(path)) u.fail("That is the session log being recorded");
-    else if (filesIsDir(path)) u.fail("A folder has that name");
-    else if (!filesIsDir(filesParent(path))) u.fail("Target folder missing");
+    if (!adminAuth(r)) { u.fail(platformFlashP("auth")); }
+    else if (filesWorldRunning()) u.fail(platformFlashP("A world is running: files are read-only"), 423);
+    else if (!filesParam(r, "path", path) || !filesPathOk(path) || path == "/" || path == FILES_UPLOAD_TMP) u.fail(platformFlashP("Invalid path"));
+    else if (filesIsActiveLogUnder(path)) u.fail(platformFlashP("That is the session log being recorded"));
+    else if (filesIsDir(path)) u.fail(platformFlashP("A folder has that name"));
+    else if (!filesIsDir(filesParent(path))) u.fail(platformFlashP("Target folder missing"));
     else {
       u.target = path;
       u.expect = (uint32_t)filesNumParam(r, "size", 0, 0x7fffffffUL);
       u.overwrite = r->hasParam("overwrite");
-      if (LittleFS.exists(path) && !u.overwrite) u.fail("Target exists (tick overwrite)");
+      if (LittleFS.exists(path) && !u.overwrite) u.fail(platformFlashP("Target exists (tick overwrite)"));
       flashguard::probe();
-      if (!u.failed && flashguard::freeBytes() < u.expect + MINESPCLONE_FLASH_LOG_RESERVE) u.fail("Not enough free flash (keeps the 128 KB reserve)");
-      if (!u.failed) { u.out = LittleFS.open(FILES_UPLOAD_TMP, "w"); if (!u.out) u.fail("cannot create temp file"); }
+      if (!u.failed && flashguard::freeBytes() < u.expect + MINESPCLONE_FLASH_LOG_RESERVE) u.fail(platformFlashP("Not enough free flash (keeps the 128 KB reserve)"));
+      if (!u.failed) { u.out = LittleFS.open(FILES_UPLOAD_TMP, "w"); if (!u.out) u.fail(platformFlashP("cannot create temp file")); }
     }
     u.started = true;
   }
@@ -628,16 +631,16 @@ static void filesUploadBody(AsyncWebServerRequest* r, uint8_t* data, size_t len,
     if (u.magicHave < 6) {
       u.magic[u.magicHave++] = c;
       if (u.magicHave == 6) {
-        if (memcmp(u.magic, px1::FILE_MAGIC, 6) != 0) { u.fail("not a PX1 stream"); break; }
+        if (memcmp(u.magic, px1::FILE_MAGIC, 6) != 0) { u.fail(platformFlashP("not a PX1 stream")); break; }
         u.dec.begin(FilesUpload::rd, &u);          // reads the 6 magic bytes back through rd()
-        if (u.dec.error) u.fail("bad PX1 header");
+        if (u.dec.error) u.fail(platformFlashP("bad PX1 header"));
       }
       continue;
     }
     u.blk[u.have++] = c;
     if (u.have == px1::BLOCK_HEADER) {
       const uint32_t h = ((uint32_t)u.blk[0] << 16) | ((uint32_t)u.blk[1] << 8) | u.blk[2];
-      if ((h >> 20) != 0xA || (h & 0x7FF) > FILES_UPLOAD_MAX_PAYLOAD) { u.fail("bad PX1 block"); break; }
+      if ((h >> 20) != 0xA || (h & 0x7FF) > FILES_UPLOAD_MAX_PAYLOAD) { u.fail(platformFlashP("bad PX1 block")); break; }
       u.need = (uint16_t)(px1::BLOCK_HEADER + (h & 0x7FF));
     }
     if (u.have >= px1::BLOCK_HEADER && u.have == u.need) { filesUploadBlock(u); u.have = 0; u.need = px1::BLOCK_HEADER; }
@@ -649,18 +652,18 @@ static void filesApiUpload(AsyncWebServerRequest* r) {
   if (!adminAuth(r)) return;
   if (!files_upload) { r->send_P(503, "text/plain", platformFlashP("No upload state (low heap or another upload running)")); return; }
   FilesUpload& u = *files_upload;
-  if (!u.failed && (u.have || u.magicHave < 6)) u.fail("stream ended mid-block");
-  if (!u.failed && u.written != u.expect) u.fail("size mismatch after decoding");
+  if (!u.failed && (u.have || u.magicHave < 6)) u.fail(platformFlashP("stream ended mid-block"));
+  if (!u.failed && u.written != u.expect) u.fail(platformFlashP("size mismatch after decoding"));
   if (u.out) u.out.close();
   if (!u.failed) {
-    if (LittleFS.exists(u.target) && !LittleFS.remove(u.target)) u.fail("cannot replace the old file");
-    else if (!LittleFS.rename(FILES_UPLOAD_TMP, u.target)) u.fail("rename failed");
+    if (LittleFS.exists(u.target) && !LittleFS.remove(u.target)) u.fail(platformFlashP("cannot replace the old file"));
+    else if (!LittleFS.rename(FILES_UPLOAD_TMP, u.target)) u.fail(platformFlashP("rename failed"));
   }
   char b[128];
   if (u.failed) {
     platformSnprintf(b, sizeof b, "Upload failed: %s", u.err);
     LittleFS.remove(FILES_UPLOAD_TMP);
-    r->send(u.err[0] == 'A' ? 423 : 400, "text/plain", b);
+    r->send(u.errCode, "text/plain", b);
   } else {
     platformSnprintf(b, sizeof b, "{\"ok\":1,\"size\":%lu}", (unsigned long)u.written);
     platformLog("[FILES] uploaded %s (%lu B, PX1 in flight)\n", u.target.c_str(), (unsigned long)u.written);

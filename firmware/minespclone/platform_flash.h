@@ -26,6 +26,8 @@
   // WebSocket text()/textAll() take __FlashStringHelper* in ESPAsyncWebServer. If your library copy lacks that
   // overload, change this ONE macro to String(F(s)) (costs a short-lived heap copy per message).
   #define platformWsFlash(s) F(s)
+  // V63du: printf with a flash format on a Print (AsyncResponseStream, Serial): platformStreamPrintf(s, "fmt", ...)
+  #define platformStreamPrintf(stream, fmt, ...) (stream)->printf_P(PSTR(fmt), ##__VA_ARGS__)
   // flash pointer for APIs that accept PGM_P (send_P, strcmp_P, strncpy_P)
   #define platformFlashP(s) PSTR(s)
   // compare a RAM string with a PGM_P string
@@ -43,6 +45,7 @@
   #define platformFlash(s) (s)
   #define platformWsFlash(s) (s)
   #define platformFlashP(s) (s)
+  #define platformStreamPrintf(stream, fmt, ...) (stream)->printf(fmt, ##__VA_ARGS__)
   static inline int platformStrcmpP(const char* ram, const char* other) { return strcmp(ram, other); }
   static inline void platformFlashCopy(char* dst, size_t cap, const char* src) {
     if (!cap) return; strncpy(dst, src, cap - 1); dst[cap - 1] = 0;
