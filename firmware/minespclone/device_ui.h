@@ -66,7 +66,9 @@ static uint8_t wifi_scan_state = 0; // 0=idle, 1=scanning, 2=complete, 3=failed
 static uint32_t wifi_scan_started_ms = 0;
 static uint8_t wifi_scan_count = 0;
 static int8_t wifi_scan_cursor = 0;
-static char wifi_scan_ssids[12][32] = {};
+// V63dt: allocated when scan results arrive, freed when the scan page closes (was 384 B of static RAM).
+static char (*wifi_scan_ssids)[32] = nullptr;
+static void wifiScanRelease() { free(wifi_scan_ssids); wifi_scan_ssids = nullptr; wifi_scan_count = 0; }
 static int8_t wifi_scan_rssi[12] = {};
 static bool wifi_scan_locked[12] = {};
 // V63bs: the menu is on the OLED whenever one was found (OLED only or dual), or in the TFT preview build.
@@ -456,7 +458,9 @@ static void menuSetTftDescription(DeviceMenuItem& item, const char* description)
 }
 
 // V63di: PX1 window/table rows get a live description: what a session started now would use and the free heap.
-static char menu_px1_hint[2][320];   // longest (both Auto, 7-digit heap) is about 250 chars
+// V63dt: one buffer for every live description (the PX1 rows and the benchmark row); only the row under the cursor
+// gets one, the others keep their flash text. Longest (both Auto, 7-digit heap) is about 250 chars.
+static char menu_dyn_desc[320];
 static const char* menuPx1Hint(uint8_t which) {
   // The open writer is freed before the next session allocates, so it counts as free here.
   const uint32_t freeNow = platformFreeHeap() + (log_px1 ? logPx1WriterBytesOf(*log_px1) : 0U);
@@ -469,7 +473,7 @@ static const char* menuPx1Hint(uint8_t which) {
   const bool autoW = logPx1WindowSetting() == LOG_PX1_WINDOW_AUTO, autoT = logPx1TableSetting() == LOG_PX1_TABLE_AUTO;
   const uint16_t pct = LOG_PX1_PERCENT[wi][ti];
   // V63dn: built in pieces, each optional word its own flash format (no RAM literals as %s arguments).
-  char* const h = menu_px1_hint[which]; const size_t cap = sizeof menu_px1_hint[which]; size_t at = 0;
+  char* const h = menu_dyn_desc; const size_t cap = sizeof menu_dyn_desc; size_t at = 0;
   if (which) platformAppendf(h, cap, at, "\033[36mMemory the compressor uses to find repeats.\033[0m");
   else platformAppendf(h, cap, at, "\033[36mHow far back the log compressor looks.\033[0m");
   if (!px1On) {
@@ -491,40 +495,39 @@ static const char* menuPx1Hint(uint8_t which) {
 }
 
 // V63dk: the benchmark row's description while it runs and after.
-static char menu_px1_bench_hint[160];
 static const char* menuPx1BenchHint() {
   using namespace px1bench;
   switch (st.phase) {
-    case SOURCE: platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint,
+    case SOURCE: platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
                                   "\033[36mCollecting log text\033[0m %lu / %lu B. Stay on this page; select to stop.",
                                   (unsigned long)st.textBytes, (unsigned long)TEXT_BYTES); break;
     case RUN: case VERIFY:
-      if (!st.run) platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint,
+      if (!st.run) platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
                                     "\033[36mRun 1/%u: plain text\033[0m. Stay on this page; select to stop.", (unsigned)RUNS);
       else { uint8_t wi = 0, ti = 0; runConfig(st.run, wi, ti); char tn[8]; size_t at = 0;
-        platformAppendf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, at, "\033[36mRun %u/%u: window %u B, table %s\033[0m",
+        platformAppendf(menu_dyn_desc, sizeof menu_dyn_desc, at, "\033[36mRun %u/%u: window %u B, table %s\033[0m",
                         (unsigned)st.run + 1U, (unsigned)RUNS, (unsigned)LOG_PX1_WINDOWS[wi], runTableName(st.run, tn, sizeof tn));
-        if (st.phase == VERIFY) platformAppendf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, at, ", reading back");
-        platformAppendf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, at, ". Stay on this page; select to stop."); }
+        if (st.phase == VERIFY) platformAppendf(menu_dyn_desc, sizeof menu_dyn_desc, at, ", reading back");
+        platformAppendf(menu_dyn_desc, sizeof menu_dyn_desc, at, ". Stay on this page; select to stop."); }
       break;
-    case DONE: platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint,
+    case DONE: platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
                                 "\033[36mDone.\033[0m Results in /logs/px1bench.txt, on serial and in the session log. Select to run again."); break;
     default: { char why[48]; whyText(st.why, why, sizeof why);
-      if (st.phase == STOPPED) platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, "\033[36mStopped:\033[0m %s. Select to try again.", why);
-      else platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, "\033[36mFailed:\033[0m %s. Select to try again.", why);
+      if (st.phase == STOPPED) platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc, "\033[36mStopped:\033[0m %s. Select to try again.", why);
+      else platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc, "\033[36mFailed:\033[0m %s. Select to try again.", why);
       break; }
   }
-  return menu_px1_bench_hint;
+  return menu_dyn_desc;
 }
 
 static void menuAssignTftDescriptions(DeviceMenuItem* items, int count) {
   for (int i = 0; i < count; ++i) {
     const MenuItemId id = menuTftItemIdForIndex(i);
-    if (id == MENU_ITEM_EXP_PX1_BENCH && px1bench::st.phase != px1bench::IDLE) {
+    if (id == MENU_ITEM_EXP_PX1_BENCH && px1bench::st.phase != px1bench::IDLE && i == (int)menu_cursor) {
       menuSetTftDescription(items[i], menuPx1BenchHint());
       continue;
     }
-    if (id == MENU_ITEM_LOG_PX1_WINDOW || id == MENU_ITEM_LOG_PX1_TABLE) {
+    if ((id == MENU_ITEM_LOG_PX1_WINDOW || id == MENU_ITEM_LOG_PX1_TABLE) && i == (int)menu_cursor) {
       menuSetTftDescription(items[i], menuPx1Hint(id == MENU_ITEM_LOG_PX1_TABLE ? 1U : 0U));
       continue;
     }
@@ -834,7 +837,7 @@ MENU_ACT(maLgWindow) {
   const uint8_t steps = LOG_PX1_WINDOW_COUNT + 1U, cur = logPx1WindowSetting();
   log_px1_window_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
   menuLogSaveOptions();
-  platformLog("[LOG] PX1 window %s\n", mvLgWindow(menu_px1_hint[0], sizeof menu_px1_hint[0]));
+  { char v[16]; platformLog("[LOG] PX1 window %s\n", mvLgWindow(v, sizeof v)); }
   if (menu_log_record_enabled && !log_px1_suppressed) menuLogStartSession();   // also retries PX1 after a .txt fallback
   menuRedraw();
 }
@@ -847,7 +850,7 @@ MENU_ACT(maLgTable) {
   const uint8_t steps = LOG_PX1_TABLE_COUNT + 1U, cur = logPx1TableSetting();
   log_px1_table_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
   menuLogSaveOptions();
-  platformLog("[LOG] PX1 table %s\n", mvLgTable(menu_px1_hint[1], sizeof menu_px1_hint[1]));
+  { char v[16]; platformLog("[LOG] PX1 table %s\n", mvLgTable(v, sizeof v)); }
   if (menu_log_record_enabled && !log_px1_suppressed) menuLogStartSession();
   menuRedraw();
 }
@@ -1178,7 +1181,8 @@ static void wifiManagerPollScan() {
   const int16_t result = (int16_t)WiFi.scanComplete();
   if (result >= 0) {
     wifi_scan_count = 0;
-    const unsigned limit = result > 12 ? 12U : (unsigned)result;
+    if (!wifi_scan_ssids) wifi_scan_ssids = (char (*)[32])malloc(12U * 32U);
+    const unsigned limit = !wifi_scan_ssids ? 0U : result > 12 ? 12U : (unsigned)result;
     for (unsigned i = 0; i < limit; ++i) {
       String name = WiFi.SSID(i);
       if (!name.length()) continue;
@@ -1328,7 +1332,7 @@ static void wifiManagerKeyboardAction() {
 static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed) {
   if (wifi_ui_page == 1 && wifi_scan_state == 1) {
     if (select_pressed) {
-      WiFi.scanDelete();
+      WiFi.scanDelete(); wifiScanRelease();
       wifi_scan_state = 0;
       wifi_ui_page = 0;
       menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_scroll_direction = 0;
@@ -1347,7 +1351,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     if (select_pressed) {
       if ((unsigned)wifi_scan_cursor < wifi_scan_count) wifiManagerBeginPassword((unsigned)wifi_scan_cursor);
       else if ((unsigned)wifi_scan_cursor == wifi_scan_count) wifiManagerStartScan();
-      else { WiFi.scanDelete(); wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_scroll_direction = 0; applyWifiConfig(); menu_dirty = true; }
+      else { WiFi.scanDelete(); wifiScanRelease(); wifi_ui_page = 0; menu_cursor = menuRowOfItem(MENU_ITEM_WIFI_SCAN); menu_scroll_direction = 0; applyWifiConfig(); menu_dirty = true; }
     }
     menu_sync_req = true;
     return;
@@ -1479,7 +1483,7 @@ static void menuEnterPage(MenuPageId page) {
     app_state = STATE_MENU_PLAY;
     menu_cursor = saved_world_exists ? 2 : 3;
   } else {
-    if (page == MENU_PAGE_WIFI_SETTINGS) wifi_ui_page = 0;
+    if (page == MENU_PAGE_WIFI_SETTINGS) { wifi_ui_page = 0; wifiScanRelease(); }
     if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
     if (page == MENU_PAGE_LOG_STORAGE) menuLogRefreshUsage();
     app_state = menuStateForPage(page);
@@ -1689,7 +1693,7 @@ static void updateMenuInput() {
           wifi_password_input[0] = '\0';
           applyWifiConfig();
         }
-        wifi_ui_page = 0;
+        wifi_ui_page = 0; wifiScanRelease();
         app_state = STATE_MENU_MAIN; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
       }
     }

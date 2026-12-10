@@ -9,6 +9,8 @@
 // stays live; leaving the Experimental page or selecting the row again stops it. Logging is paused while it runs.
 // Included by device_ui.h right after device_log.h (single translation unit).
 
+#include <new>
+
 namespace px1bench {
 
 static const uint32_t TEXT_BYTES = 32768;                         // input text per run
@@ -26,7 +28,7 @@ static PathBuf path(PathId id) {
   return b;
 }
 // Why a run stopped or failed (V63dn: a code, turned into text with flash formats when shown).
-enum Why : uint8_t { W_NONE, W_MENU, W_LEFT_PAGE, W_NO_FS, W_NO_FLASH, W_NO_INPUT, W_NO_FILES };
+enum Why : uint8_t { W_NONE, W_MENU, W_LEFT_PAGE, W_NO_FS, W_NO_FLASH, W_NO_INPUT, W_NO_FILES, W_NO_HEAP };
 static void whyText(uint8_t why, char* out, size_t n) {
   switch (why) {
     case W_MENU: platformSnprintf(out, n, "stopped from the menu"); break;
@@ -35,6 +37,7 @@ static void whyText(uint8_t why, char* out, size_t n) {
     case W_NO_FLASH: platformSnprintf(out, n, "not enough free flash"); break;
     case W_NO_INPUT: platformSnprintf(out, n, "cannot create the input file"); break;
     case W_NO_FILES: platformSnprintf(out, n, "cannot open the benchmark files"); break;
+    case W_NO_HEAP: platformSnprintf(out, n, "not enough heap"); break;
     default: if (n) out[0] = '\0'; break;
   }
 }
@@ -66,9 +69,9 @@ struct State {
   uint8_t why;                 // FAILED / STOPPED reason (Why)
 };
 static State st = {};
-static File src_file, out_file;
-static LogReader reader;
-static uint8_t buf[px1::CHUNK];
+// V63dt: the files, the log reader and the copy buffer live only while the benchmark runs (were ~430 B of static RAM).
+struct Work { File src_file, out_file; LogReader reader; uint8_t buf[px1::CHUNK]; };
+static Work* wk = nullptr;
 
 static inline bool running() { return st.phase == SOURCE || st.phase == RUN || st.phase == VERIFY; }
 // Run 1.. -> window, table, word scan (the last LOG_PX1_WINDOW_COUNT runs are Scan with the word scan).
@@ -107,9 +110,13 @@ static size_t syntheticLine(char* out, size_t n) {
 
 static void freeWriter() { if (st.w) { free(st.w); st.w = nullptr; } }
 static void cleanup(bool keepResults) {
-  freeWriter(); reader.close();
-  if (src_file) src_file.close();
-  if (out_file) out_file.close();
+  freeWriter();
+  if (wk) {
+    wk->reader.close();
+    if (wk->src_file) wk->src_file.close();
+    if (wk->out_file) wk->out_file.close();
+    delete wk; wk = nullptr;
+  }
   st.srcOpen = false;
   LittleFS.remove(path(P_SRC)); LittleFS.remove(path(P_OUT)); LittleFS.remove(path(P_RAW));
   if (!keepResults) LittleFS.remove(path(P_RESULT));
@@ -151,8 +158,10 @@ static void start() {
   menu_log_record_enabled = false;
   menuLogRefreshFiles();
   LittleFS.remove(path(P_RESULT));
-  src_file = LittleFS.open(path(P_SRC), "w");
-  if (!src_file) { finish(FAILED, W_NO_INPUT); return; }
+  wk = new (std::nothrow) Work();
+  if (!wk) { finish(FAILED, W_NO_HEAP); return; }
+  wk->src_file = LittleFS.open(path(P_SRC), "w");
+  if (!wk->src_file) { finish(FAILED, W_NO_INPUT); return; }
   st.phase = SOURCE;
   platformSerialPrintf("[PX1B] collecting up to %lu B of log text\n", (unsigned long)TEXT_BYTES);
   menu_dirty = true;
@@ -166,23 +175,23 @@ static void stepSource(uint32_t t0) {
     if (!st.srcOpen) {
       if (st.srcIndex < menu_log_file_count) {
         char path[48]; platformSnprintf(path, sizeof path, "/logs/%s", menu_log_files[st.srcIndex++]);
-        st.srcOpen = reader.open(path);
+        st.srcOpen = wk->reader.open(path);
         continue;
       }
       // No more logs: fill with built-in lines.
       char line[96]; const size_t n = syntheticLine(line, sizeof line);
       const size_t take = n < TEXT_BYTES - st.textBytes ? n : TEXT_BYTES - st.textBytes;
-      src_file.write((const uint8_t*)line, take); st.textBytes += (uint32_t)take;
+      wk->src_file.write((const uint8_t*)line, take); st.textBytes += (uint32_t)take;
       continue;
     }
     size_t n = 0; int c = 0;
-    while (n < sizeof buf && st.textBytes + n < TEXT_BYTES && (c = reader.read()) >= 0) buf[n++] = (uint8_t)c;
-    if (n) { src_file.write(buf, n); st.textBytes += (uint32_t)n; st.fromLogs += (uint32_t)n; }
-    if (c < 0 || !n) { reader.close(); st.srcOpen = false; }
+    while (n < sizeof wk->buf && st.textBytes + n < TEXT_BYTES && (c = wk->reader.read()) >= 0) wk->buf[n++] = (uint8_t)c;
+    if (n) { wk->src_file.write(wk->buf, n); st.textBytes += (uint32_t)n; st.fromLogs += (uint32_t)n; }
+    if (c < 0 || !n) { wk->reader.close(); st.srcOpen = false; }
     platformYield();
   }
   if (st.textBytes < TEXT_BYTES) return;
-  reader.close(); st.srcOpen = false; src_file.close();
+  wk->reader.close(); st.srcOpen = false; wk->src_file.close();
   char line[200];
   platformSnprintf(line, sizeof line,
                    "[PX1B] Minespclone %s, CPU %lu MHz, free heap %lu B, input %lu B (%lu B from %u saved logs, %lu B built-in)\n",
@@ -198,15 +207,15 @@ static void stepSource(uint32_t t0) {
 
 static bool openRun() {
   st.r = Result{};
-  src_file = LittleFS.open(path(P_SRC), "r");
-  if (!src_file) return false;
+  wk->src_file = LittleFS.open(path(P_SRC), "r");
+  if (!wk->src_file) return false;
   st.r.freeBefore = platformFreeHeap();
   if (st.run) {
     uint8_t wi = 0, ti = 0; const bool word = runConfig(st.run, wi, ti);
     st.r.heap = logPx1WriterBytesFor(wi, ti);
     st.w = (LogPx1Writer*)malloc(st.r.heap);
     st.r.freeAfter = platformFreeHeap();
-    if (!st.w) { st.r.allocOk = false; src_file.close(); return true; }
+    if (!st.w) { st.r.allocOk = false; wk->src_file.close(); return true; }
     st.r.allocOk = true;
     st.w->window = LOG_PX1_WINDOWS[wi]; st.w->table = ti;
     // "scan" rows: the byte scan (ways 0); "scan-w" rows: the word scan (ways 1, what Log storage uses since V63dq).
@@ -214,20 +223,20 @@ static bool openRun() {
                      word ? 1U : ti == LOG_PX1_TABLE_SCAN ? 0U : LOG_PX1_TABLES[ti].ways);
     st.w->enc.reset();
     px1::fileHeader(st.w->hdr, st.w->window);
-    out_file = LittleFS.open(path(P_OUT), "w");
-    if (!out_file) return false;
-    out_file.write(st.w->hdr, sizeof st.w->hdr); st.r.out = sizeof st.w->hdr;
+    wk->out_file = LittleFS.open(path(P_OUT), "w");
+    if (!wk->out_file) return false;
+    wk->out_file.write(st.w->hdr, sizeof st.w->hdr); st.r.out = sizeof st.w->hdr;
   } else {
     st.r.allocOk = true; st.r.freeAfter = st.r.freeBefore;
-    out_file = LittleFS.open(path(P_RAW), "w");
-    if (!out_file) return false;
+    wk->out_file = LittleFS.open(path(P_RAW), "w");
+    if (!wk->out_file) return false;
   }
   st.pos = 0;
   return true;
 }
 static void timedWrite(const uint8_t* p, uint32_t n) {
   const uint32_t t = platformMicros();
-  out_file.write(p, n);
+  wk->out_file.write(p, n);
   const uint32_t us = platformMicros() - t;
   st.r.wrUs += us; if (us > st.r.wrMax) st.r.wrMax = us; st.r.out += n;
 }
@@ -244,10 +253,10 @@ static void endRun() {
   if (st.r.allocOk) {
     if (st.w) encodeAndWrite();
     const uint32_t t = platformMicros();
-    out_file.flush(); out_file.close();
+    wk->out_file.flush(); wk->out_file.close();
     st.r.closeUs = platformMicros() - t;
   }
-  src_file.close();
+  wk->src_file.close();
   freeWriter();
   if (st.run && st.r.allocOk) { st.phase = VERIFY; st.pos = 0; return; }
   st.r.verifyOk = !st.run;   // plain text: nothing to decode
@@ -286,17 +295,17 @@ static void reportRun() {
 
 // RUN: one configuration, a few blocks per call. Plain text writes 256 B pieces, as the logger does without PX1.
 static void stepRun(uint32_t t0) {
-  if (st.pos == 0 && !out_file) {
+  if (st.pos == 0 && !wk->out_file) {
     if (!openRun()) { finish(FAILED, W_NO_FILES); return; }
     if (!st.r.allocOk) { reportRun(); return; }
   }
   for (uint16_t k = 0; k < STEP_BLOCKS && (uint32_t)(platformMicros() - t0) < STEP_US; ++k) {
-    const int n = src_file.read(buf, sizeof buf);
+    const int n = wk->src_file.read(wk->buf, sizeof wk->buf);
     if (n <= 0) { endRun(); if (st.phase == RUN) reportRun(); return; }
     st.pos += (uint32_t)n;
-    if (!st.run) { timedWrite(buf, (uint32_t)n); ++st.r.blocks; continue; }
+    if (!st.run) { timedWrite(wk->buf, (uint32_t)n); ++st.r.blocks; continue; }
     for (int i = 0; i < n;) {
-      i += (int)st.w->enc.append(buf + i, (uint32_t)(n - i));
+      i += (int)st.w->enc.append(wk->buf + i, (uint32_t)(n - i));
       if (!st.w->enc.space()) encodeAndWrite();
     }
     platformYield();
@@ -306,20 +315,20 @@ static void stepRun(uint32_t t0) {
 // VERIFY: the PX1 output through LogReader (as the viewer reads it), compared with the input. Timed as a whole.
 static void stepVerify(uint32_t t0) {
   if (st.pos == 0 && !st.srcOpen) {
-    if (!reader.open(path(P_OUT))) { st.r.verifyOk = false; reportRun(); return; }
-    src_file = LittleFS.open(path(P_SRC), "r");
+    if (!wk->reader.open(path(P_OUT))) { st.r.verifyOk = false; reportRun(); return; }
+    wk->src_file = LittleFS.open(path(P_SRC), "r");
     st.srcOpen = true; st.r.verifyOk = true;
   }
   const uint32_t t = platformMicros();
   for (uint16_t k = 0; k < STEP_BLOCKS && (uint32_t)(platformMicros() - t0) < STEP_US; ++k) {
-    const int n = src_file.read(buf, sizeof buf);
+    const int n = wk->src_file.read(wk->buf, sizeof wk->buf);
     if (n <= 0) {
-      if (reader.read() >= 0) st.r.verifyOk = false;   // decoded more than the input
+      if (wk->reader.read() >= 0) st.r.verifyOk = false;   // decoded more than the input
       st.r.verUs += platformMicros() - t;
-      reader.close(); src_file.close(); st.srcOpen = false;
+      wk->reader.close(); wk->src_file.close(); st.srcOpen = false;
       reportRun(); return;
     }
-    for (int i = 0; i < n; ++i) if (reader.read() != buf[i]) st.r.verifyOk = false;
+    for (int i = 0; i < n; ++i) if (wk->reader.read() != wk->buf[i]) st.r.verifyOk = false;
     st.pos += (uint32_t)n;
     platformYield();
   }
@@ -329,6 +338,7 @@ static void stepVerify(uint32_t t0) {
 // Called from loop(). Stops if the user left the Experimental page.
 static void service() {
   if (!running()) return;
+  if (!wk) { finish(FAILED, W_NO_HEAP); return; }
   if (app_state != STATE_MENU_EXPERIMENTAL) { stop(W_LEFT_PAGE); return; }
   const uint32_t t0 = platformMicros();
   if (st.phase == SOURCE) stepSource(t0);

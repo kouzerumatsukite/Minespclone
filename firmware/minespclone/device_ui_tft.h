@@ -164,8 +164,8 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
   for (unsigned row = 0; row < visibleRows; ++row) {
     if (!menuLogReadVisualRow(file, rowText)) break;
     int slice = 0;
-    const aboutSprites::Sprite* spr = menuViewingAbout() ? aboutSprites::marker(rowText, slice) : nullptr;
-    if (spr) { menuAboutSpriteTft(*spr, slice, 21 + (int)row * 8); continue; }   // V63cw
+    aboutSprites::Sprite spr;
+    if (menuViewingAbout() && aboutSprites::marker(rowText, slice, spr)) { menuAboutSpriteTft(spr, slice, 21 + (int)row * 8); continue; }   // V63cw
     if (menuViewingAbout()) {                                                       // V63dd: logo and title rows
       const int logo = menuAboutLogoSlice(rowText);
       if (logo >= 0) { menuAboutLogoTft(logo, 21 + (int)row * 8); continue; }

@@ -244,7 +244,7 @@ static const uint8_t GEMINI_PX[288] PROGMEM = {
 static const uint8_t GEMINI_PAL[22] PROGMEM = { 0xFF, 0xFF, 0xAE, 0xFE, 0xFF, 0x4D, 0x18, 0xE7, 0x4C, 0x7C, 0xFE, 0xBD, 0xEB, 0x91, 0x4D, 0x9D, 0x11, 0xCB, 0x2B, 0x73, 0xFF, 0x98 };   // RGB565, high byte first
 
 struct Sprite { char id; uint8_t w, h, rows, colors; const uint8_t* px; const uint8_t* pal; uint16_t oledMask; };
-static const Sprite SPRITES[] = {
+static const Sprite SPRITES[] PROGMEM = {   // V63dt: table in flash (was ~100 B of DRAM)
   {'K', 24, 24, 3, 14, KOUZY_PX, KOUZY_PAL, 0x4246},
   {'C', 24, 24, 3, 8, CUBE_PX, CUBE_PAL, 0x0086},
   {'G', 24, 24, 3, 11, CUTIE_PX, CUTIE_PAL, 0x088C},
@@ -253,14 +253,16 @@ static const Sprite SPRITES[] = {
 };
 static constexpr unsigned COUNT = sizeof(SPRITES) / sizeof(SPRITES[0]);
 static inline uint8_t readByte(const uint8_t* p, size_t i) { return (uint8_t)menuDatabaseReadChar((const char*)p, i); }
-// Marker "@S<id><k>": returns the sprite (and k in slice), or nullptr for ordinary text.
-static inline const Sprite* marker(const char* line, int& slice) {
-  if (!line || line[0] != '@' || line[1] != 'S' || !line[2] || line[4] != '\0') return nullptr;
+// Marker "@S<id><k>": copies the sprite into out (and k into slice); false for ordinary text. V63dt: the table is in
+// flash, so callers get a copy instead of a pointer.
+static inline bool marker(const char* line, int& slice, Sprite& out) {
+  if (!line || line[0] != '@' || line[1] != 'S' || !line[2] || line[4] != '\0') return false;
+  const int k = line[3] - '0';
   for (unsigned i = 0; i < COUNT; ++i) {
-    const int k = line[3] - '0';
-    if (SPRITES[i].id == line[2] && k >= 0 && k < SPRITES[i].rows) { slice = k; return &SPRITES[i]; }
+    Sprite s; memcpy_P(&s, &SPRITES[i], sizeof s);
+    if (s.id == line[2] && k >= 0 && k < s.rows) { slice = k; out = s; return true; }
   }
-  return nullptr;
+  return false;
 }
 // Palette index of pixel (x, y); 0 outside the sprite or transparent.
 static inline uint8_t pixelIndex(const Sprite& s, int x, int y) {

@@ -177,8 +177,9 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
   if (col.nonempty_mask & (1U << sy)) {
     liveMatches=memcmp(snapshot,subchunk_pool[col.slot_idx[sy]].voxels,sizeof(snapshot))==0;
   } else {
-    static const uint8_t zero[256]={0};
-    liveMatches=memcmp(snapshot,zero,sizeof(snapshot))==0;
+    // V63dt: no 256 B zero table (a plain const array sits in RAM on the ESP8266).
+    liveMatches=true;
+    for (size_t i=0;i<sizeof(snapshot);++i) if (snapshot[i]) { liveMatches=false; break; }
   }
   if (!liveMatches) {
     platformLog("[save] committed older snapshot; retained dirty chunk %ld,%d,%ld\n",

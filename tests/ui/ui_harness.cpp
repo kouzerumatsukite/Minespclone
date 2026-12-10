@@ -150,6 +150,7 @@ static void oledSection() {
   P("\n## OLED special screens through renderMenuScreen\n");
   {
     resetWorld(); app_state = STATE_MENU_WIFI; wifi_ui_page = 1; wifi_scan_state = 2; wifi_scan_count = 2; wifi_scan_cursor = 0;
+    if (!wifi_scan_ssids) wifi_scan_ssids = (char (*)[32])malloc(12U * 32U);   // V63dt: allocated on scan results
     strcpy(wifi_scan_ssids[0], "HomeNet"); strcpy(wifi_scan_ssids[1], "Guest"); wifi_scan_rssi[0] = -50; wifi_scan_rssi[1] = -70; wifi_scan_locked[0] = 1; wifi_scan_locked[1] = 0;
     menu_dirty = true; menu_status_dirty = menu_console_dirty = false;
     renderMenuScreen();

@@ -57,7 +57,7 @@ h='''#pragma once
 namespace aboutSprites {
 '''+a+'\n'+b+'\n'+c+'\n'+d+'\n'+e+f'''
 struct Sprite {{ char id; uint8_t w, h, rows, colors; const uint8_t* px; const uint8_t* pal; uint16_t oledMask; }};
-static const Sprite SPRITES[] = {{
+static const Sprite SPRITES[] PROGMEM = {{   // V63dt: table in flash (was ~100 B of DRAM)
   {{'K', {ka[0]}, {ka[1]}, 3, {ka[4]}, KOUZY_PX, KOUZY_PAL, 0x{ka[3]:04X}}},
   {{'C', {cb[0]}, {cb[1]}, 3, {cb[4]}, CUBE_PX, CUBE_PAL, 0x{cb[3]:04X}}},
   {{'G', {cg[0]}, {cg[1]}, 3, {cg[4]}, CUTIE_PX, CUTIE_PAL, 0x{cg[3]:04X}}},
@@ -66,14 +66,16 @@ static const Sprite SPRITES[] = {{
 }};
 static constexpr unsigned COUNT = sizeof(SPRITES) / sizeof(SPRITES[0]);
 static inline uint8_t readByte(const uint8_t* p, size_t i) {{ return (uint8_t)menuDatabaseReadChar((const char*)p, i); }}
-// Marker "@S<id><k>": returns the sprite (and k in slice), or nullptr for ordinary text.
-static inline const Sprite* marker(const char* line, int& slice) {{
-  if (!line || line[0] != '@' || line[1] != 'S' || !line[2] || line[4] != '\\0') return nullptr;
+// Marker "@S<id><k>": copies the sprite into out (and k into slice); false for ordinary text. V63dt: the table is in
+// flash, so callers get a copy instead of a pointer.
+static inline bool marker(const char* line, int& slice, Sprite& out) {{
+  if (!line || line[0] != '@' || line[1] != 'S' || !line[2] || line[4] != '\\0') return false;
+  const int k = line[3] - '0';
   for (unsigned i = 0; i < COUNT; ++i) {{
-    const int k = line[3] - '0';
-    if (SPRITES[i].id == line[2] && k >= 0 && k < SPRITES[i].rows) {{ slice = k; return &SPRITES[i]; }}
+    Sprite s; memcpy_P(&s, &SPRITES[i], sizeof s);
+    if (s.id == line[2] && k >= 0 && k < s.rows) {{ slice = k; out = s; return true; }}
   }}
-  return nullptr;
+  return false;
 }}
 // Palette index of pixel (x, y); 0 outside the sprite or transparent.
 static inline uint8_t pixelIndex(const Sprite& s, int x, int y) {{

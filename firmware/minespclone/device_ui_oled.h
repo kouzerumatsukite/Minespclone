@@ -149,10 +149,10 @@ static bool renderOledSpecialScreen() {
     else platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
     if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
       platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");
-    const aboutSprites::Sprite* spr[kRows]; int slice[kRows];   // V63cw: sprite marker rows draw a slice instead
+    aboutSprites::Sprite spr[kRows]; bool hasSpr[kRows]; int slice[kRows];   // V63cw: sprite marker rows draw a slice instead
     for (unsigned r = 0; r < kRows; ++r) {
-      slice[r] = 0; spr[r] = menuViewingAbout() ? aboutSprites::marker(lines[r], slice[r]) : nullptr;
-      if (spr[r]) lines[r][0] = '\0';
+      slice[r] = 0; hasSpr[r] = menuViewingAbout() && aboutSprites::marker(lines[r], slice[r], spr[r]);
+      if (hasSpr[r]) lines[r][0] = '\0';
     }
     int logo[kRows]; char big[kRows][28];                       // V63dd: logo slices and the big title row
     for (unsigned r = 0; r < kRows; ++r) {
@@ -165,8 +165,8 @@ static bool renderOledSpecialScreen() {
     deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
     deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
     for (unsigned r = 0; r < kRows; ++r) {
-      if (!spr[r]) continue;
-      const aboutSprites::Sprite& s = *spr[r];
+      if (!hasSpr[r]) continue;
+      const aboutSprites::Sprite& s = spr[r];
       const int y0 = 18 + (int)r * 9, x0 = (OLED_MENU_W - s.w) / 2;
       for (int dy = 0; dy < 9 && y0 + dy < OLED_MENU_H; ++dy)
         for (int bx = 0; bx < s.w; ++bx)

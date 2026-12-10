@@ -55,8 +55,8 @@ int main() {
   CHECK(strstr(menu_about_text, "\nat ") != nullptr);                               // V63dc: build time row
   CHECK(strstr(menu_about_text, "I found a home here\namong pixels and rays.\n") != nullptr);   // V63dc: ChatGPT's own note
   CHECK(strstr(menu_about_text, "[PLACEHOLDER") == nullptr);
-  { int k = -1; CHECK(aboutSprites::marker("@SK2", k) && k == 2); CHECK(!aboutSprites::marker("@SK3", k)); CHECK(!aboutSprites::marker("@SX0", k)); CHECK(aboutSprites::marker("@SG2", k) && k == 2);
-    CHECK(!aboutSprites::marker("@SK10", k)); CHECK(!aboutSprites::marker("SK0", k)); }
+  { int k = -1; aboutSprites::Sprite sp{}; CHECK(aboutSprites::marker("@SK2", k, sp) && k == 2 && sp.id == 'K' && sp.w == 24); CHECK(!aboutSprites::marker("@SK3", k, sp)); CHECK(!aboutSprites::marker("@SX0", k, sp)); CHECK(aboutSprites::marker("@SG2", k, sp) && k == 2 && sp.id == 'G');
+    CHECK(!aboutSprites::marker("@SK10", k, sp)); CHECK(!aboutSprites::marker("SK0", k, sp)); }
   for (unsigned i = 0; i < aboutSprites::COUNT; ++i) {
     const aboutSprites::Sprite& sp = aboutSprites::SPRITES[i];
     CHECK(sp.h <= sp.rows * 8 && sp.w <= 120);

@@ -98,6 +98,7 @@ int main(int argc, char** argv) {
   app_state = STATE_MENU_WIFI; menu_show_log = false;
   strcpy(wifi_candidate_ssid, "HomeNet-5G"); strcpy(wifi_password_input, "Kopi2024");
   wifi_scan_state = 2; wifi_scan_count = 3; wifi_scan_cursor = 1;
+  if (!wifi_scan_ssids) wifi_scan_ssids = (char (*)[32])malloc(12U * 32U);   // V63dt: allocated on scan results
   strcpy(wifi_scan_ssids[0], "HomeNet-5G"); strcpy(wifi_scan_ssids[1], "ESP_AP"); strcpy(wifi_scan_ssids[2], "Warung Kopi");
   wifi_scan_rssi[0] = -48; wifi_scan_rssi[1] = -80; wifi_scan_rssi[2] = -60; wifi_scan_locked[0] = true; wifi_scan_locked[2] = true;
   for (int pg = 1; pg <= 3; ++pg) {
