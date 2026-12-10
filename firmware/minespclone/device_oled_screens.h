@@ -184,7 +184,7 @@ static inline void renderLogWindow(OledMenuCanvas& c, const LogWindow& v) {
   titleBand(c, v.title, right, 12);
   for (unsigned r = 0; r < v.rows && r < LOG_ROWS; ++r) {
     const int y = 18 + (int)r * 9;
-    c.drawTextClippedSmall(1, y, v.lines[r], true, OLED_MENU_W - 6);   // no row highlight; the scrollbar is the only decoration
+    c.drawTextClipped(1, y, v.lines[r], true, OLED_MENU_W - 4);   // V63de: Nx7, the TFT viewer's font; no row highlight
   }
   if (v.maxScroll) {               // thumb: bottom = newest
     const int trackY = BODY_Y, trackH = 48;
@@ -348,16 +348,24 @@ static inline bool splashBit(const uint16_t* t, int x, int y) {
   const uint16_t row = (uint16_t)(pgm_read_byte(p) | (pgm_read_byte(p + 1) << 8));
   return (row >> (14 - x)) & 1U;
 }
-static void splashBlock(OledMenuCanvas& c, int ox, int oy) {
-  for (int y = 0; y < 14; ++y) for (int x = 0; x < 15; ++x) {
-    bool on = false;
-    // V63br shading: top brightest (solid), left face 50% dither, right face 25% dither.
-    if (splashBit(SPLASH_TOP, x, y)) on = true;
-    else if (splashBit(SPLASH_LEFT, x, y)) on = ((x + y) & 1) == 0;
-    else if (splashBit(SPLASH_RIGHT, x, y)) on = (x & 1) == 0 && (y & 1) == 0;
-    if (on) c.setPixel(ox + x, oy + y, true);
+// V63dd: drawn `scale` times bigger (the About logo uses 2), only rows in [yMin, yMax). The dither is taken on the
+// output pixel, so a scaled face keeps the fine 50% / 25% texture instead of growing 2x2 blocks.
+static void splashBlockScaled(OledMenuCanvas& c, int ox, int oy, int scale, int yMin, int yMax) {
+  for (int Y = 0; Y < 14 * scale; ++Y) {
+    const int py = oy + Y;
+    if (py < yMin || py >= yMax) continue;
+    for (int X = 0; X < 15 * scale; ++X) {
+      const int x = X / scale, y = Y / scale, px = ox + X;
+      bool on = false;
+      // V63br shading: top brightest (solid), left face 50% dither, right face 25% dither.
+      if (splashBit(SPLASH_TOP, x, y)) on = true;
+      else if (splashBit(SPLASH_LEFT, x, y)) on = ((px + py) & 1) == ((ox + oy) & 1);
+      else if (splashBit(SPLASH_RIGHT, x, y)) on = ((px - ox) & 1) == 0 && ((py - oy) & 1) == 0;
+      if (on) c.setPixel(px, py, true);
+    }
   }
 }
+static void splashBlock(OledMenuCanvas& c, int ox, int oy) { splashBlockScaled(c, ox, oy, 1, 0, OLED_MENU_H); }
 static void renderSplash(OledMenuCanvas& c, const SplashView& v) {
   c.clear();
   // band (rows 0..15)

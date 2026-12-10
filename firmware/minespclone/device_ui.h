@@ -181,7 +181,7 @@ static unsigned menuLogCountVisualRows(LogReader& file) {
 // Rows visible in the full-screen log viewers: the OLED window shows 5, the TFT body 14 or so.
 static unsigned menuLogViewRows() {
   if (menuOnOled()) return deviceOledScreens::LOG_ROWS;
-  return (unsigned)((SCREEN_H - 16 - 18) / 8);
+  return (unsigned)((SCREEN_H - 18) / 8);   // V63de: no STA/AP footer in the viewers, 13 rows
 }
 
 // New scroll offset after moving `step` rows toward older lines (negative = newer), clamped to 0..maxOffset.
@@ -235,10 +235,12 @@ static bool menuLogFetchSavedWindow(unsigned rows, char (*lines)[28], bool* aler
 // without wrapping inside words; it opens at the top and scrolls with up/down on both displays.
 static const char MENU_ABOUT_PATH[] = ":about";
 static const char menu_about_text[] PROGMEM =
-  "MINESPCLONE\n"
-  "@SC0\n"
-  "@SC1\n"
-  "@SC2\n"
+  "@L0\n"
+  "@L1\n"
+  "@L2\n"
+  "@L3\n"
+  "@TMINESPCLONE\n"
+  "\n"
   "Up/Down: line, L/R: page\n"
   "\n"
   "A voxel world on one\n"
@@ -356,6 +358,18 @@ static const char menu_about_text[] PROGMEM =
 static const char* menuVirtualText(const char* path) { return strcmp(path, MENU_ABOUT_PATH) == 0 ? menu_about_text : nullptr; }
 static const bool menu_virtual_text_hooked = (log_virtual_text = menuVirtualText, true);
 static inline bool menuViewingAbout() { return menu_show_file_log && strcmp(menu_log_view_path, MENU_ABOUT_PATH) == 0; }
+// V63dd: two more About marker rows besides the "@S<id><k>" sprites. "@L<k>" (k = 0..3) is one slice of the splash
+// grass block (TFT) / splash cube (OLED, drawn 2x), four rows tall; "@T<text>" draws <text> centred in the bigger
+// Nx8 font (both displays). Returns -1 / nullptr for any other row.
+static constexpr int MENU_ABOUT_LOGO_ROWS = 4;
+static inline int menuAboutLogoSlice(const char* line) {
+  if (!line || line[0] != '@' || line[1] != 'L' || !line[2] || line[3] != '\0') return -1;
+  const int k = line[2] - '0';
+  return k >= 0 && k < MENU_ABOUT_LOGO_ROWS ? k : -1;
+}
+static inline const char* menuAboutTitle(const char* line) {
+  return line && line[0] == '@' && line[1] == 'T' && line[2] ? line + 2 : nullptr;
+}
 static void menuOpenAbout() {
   platformSnprintf(menu_log_view_path, sizeof(menu_log_view_path), "%s", MENU_ABOUT_PATH);
   LogReader r; r.open(menu_log_view_path);
@@ -1247,29 +1261,7 @@ static void drawSplashScreen() {
   const uint16_t bg = rgb565(8, 12, 21);
   lcd.fillScreen(bg);
   {
-    const int cx = 64, y0 = 6, half = 24, side = 26;      // top diamond 48x24, faces 26 px tall
-    auto speck = [](int x, int y) { return (unsigned)((x * 31 + y * 17) ^ (x * y)) & 7U; };
-    for (int x = cx - half; x < cx + half; ++x) {
-      const int d = x < cx ? cx - 1 - x : x - cx;          // 0 at the middle columns
-      const int span = half - d;                            // half-height of the diamond at this column
-      const int top = y0 + half / 2 - span / 2, bottom = y0 + half / 2 + span / 2;
-      for (int y = top; y <= bottom; ++y) {                 // grass top
-        const unsigned k = speck(x, y);
-        lcd.drawPixel(x, y, k == 0 ? rgb565(52, 140, 44) : k == 1 ? rgb565(110, 204, 86) : rgb565(78, 172, 62));
-      }
-      const bool left = x < cx;
-      const int fringe = 3 + (int)(speck(x, 1) & 3U);       // jagged grass edge down the side
-      for (int y = bottom + 1; y <= bottom + side; ++y) {
-        const unsigned k = speck(x, y);
-        uint16_t c;
-        if (y - bottom <= fringe) c = left ? rgb565(62, 150, 50) : rgb565(44, 116, 38);
-        else if (left) c = k == 0 ? rgb565(104, 68, 38) : k == 1 ? rgb565(160, 110, 66) : rgb565(134, 90, 52);
-        else c = k == 0 ? rgb565(74, 48, 26) : k == 1 ? rgb565(118, 80, 46) : rgb565(98, 64, 36);
-        lcd.drawPixel(x, y, c);
-      }
-    }
-    lcd.fillRect(cx - 20, y0 + half + side + 2, 40, 1, rgb565(4, 6, 12));   // soft shadow line
-    lcd.fillRect(cx - 14, y0 + half + side + 3, 28, 1, rgb565(4, 6, 12));
+    tftGrassBlock(64, 6, 24, 26, 0, SCREEN_H);          // V63dd: same block, now shared with the About logo
   }
   {
     // V63br: dim terrain skyline behind the lower text (same profile as the OLED splash, 8 px columns, 5 px steps).

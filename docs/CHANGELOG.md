@@ -1,4 +1,24 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63de — Log viewers and About: no footer on the TFT, Nx7 text on the OLED
+**Timestamp:** 2026-12-10 15:35 WITA (UTC+08:00)
+Owner request: hide the HUD in About and the log viewers, and use the same font on both displays.
+- **TFT:** the live log ("Show Session Log"), saved sessions and About no longer draw the two-line STA/AP footer; the text runs to the bottom edge, 13 rows instead of 11 (`menuLogViewRows()` = (SCREEN_H − 18) / 8). A status change alone (IP, WS clients, free heap) no longer redraws these screens; new log lines still redraw the live view.
+- **OLED:** `renderLogWindow()` draws its rows in `font_kouzuNx7` (`drawTextClipped`, was Nx6 small), the font the TFT viewer uses. Same 5 rows of 9 px. A 24-column row of wide characters can be clipped at 123 px, as on the TFT (120 px); the widest About row is 101 px.
+Version V63de. Includes V63dd.
+Validation: source; host `tests/ui/run.sh` passes; TFT golden unchanged; OLED golden updated for this change only (the three saved-log viewer hashes; text, scroll limits and alerts unchanged); TFT and OLED About captures checked. Firmware compile and hardware not run.
+Details: [V63de_Viewer_Footer_And_Font.md](version_history/V63de_Viewer_Footer_And_Font.md)
+
+# V63dd — About: splash logo and big title
+**Timestamp:** 2026-12-10 15:26 WITA (UTC+08:00)
+Owner request: a fancier About header, the cube from the splash above "MINESPCLONE" in the bigger font, centred.
+- **Logo:** four marker rows `@L0..@L3` draw the splash block. TFT: the V63bq grass block at 32 px wide (half 16, faces 12, with its shadow), 8 px per row. OLED: the splash cube drawn 2x (30x28), centred in its four 9 px rows; the dither is taken per output pixel, so the faces keep the fine texture.
+- **Title:** `@T<text>` draws the text centred in `font_kouzuNx8` (TFT: `menuFontDrawTft`; OLED: `drawTextBig`). The About text now starts `@L0..3`, `@TMINESPCLONE`, a blank row, then the page hint. On the OLED the first screen is exactly the logo and the title.
+- **Shared code:** the TFT splash block moved into `tftGrassBlock(cx, y0, half, side, yMin, yMax)` in `device_ui_tft.h`; `drawSplashScreen()` calls it with the old numbers (splash framebuffer hash unchanged on host). OLED `splashBlock()` is now `splashBlockScaled(..., 1, ...)`.
+- The cube sprite (`@SC`, Claude's V63cw mascot) is no longer shown; its data is still in `about_sprites.h` (about 300 B of flash) until the owner decides to drop it.
+Version V63dd. Includes V63dc.
+Validation: source; host `tests/ui/run.sh` passes, goldens unchanged; `others_menu_test` checks the new header rows and the two marker parsers; host captures of the TFT and OLED About screens and the TFT splash checked. Firmware compile and hardware not run.
+Details: [V63dd_About_Logo.md](version_history/V63dd_About_Logo.md)
+
 # V63dc — About screen polish (cube logo, page hint, ChatGPT note placeholder)
 **Timestamp:** 2026-12-10 14:56 WITA (UTC+08:00)
 Text-only changes to the About screen (`menu_about_text`), from Claude's review of V63da:
