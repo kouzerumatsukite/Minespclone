@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
   drawSplashScreen();
   const AppState menus[] = {STATE_MENU_MAIN, STATE_MENU_PLAY, STATE_MENU_NEW_WORLD, STATE_MENU_ENGINE, STATE_MENU_RENDER,
                             STATE_MENU_WIFI, STATE_MENU_WIFI_MODE, STATE_MENU_DISPLAY, STATE_MENU_LOG_SETTINGS, STATE_MENU_LOG_FILES,
-                            STATE_MENU_LOG_CATEGORIES, STATE_MENU_LOG_STORAGE};
+                            STATE_MENU_LOG_CATEGORIES, STATE_MENU_LOG_STORAGE, STATE_MENU_OTHERS, STATE_MENU_EXPERIMENTAL, STATE_MENU_ERASE_CONFIRM};
   const int panelFramesBefore = oled.displays;
   for (AppState st : menus) { app_state = st; menu_dirty = true; g_mock_millis += 500; renderMenuScreen(); }
   const int menuFrames = oled.displays - panelFramesBefore;

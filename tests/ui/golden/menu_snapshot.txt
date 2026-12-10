@@ -1,13 +1,14 @@
 # Menu characterization snapshot (display=TFT, OLED_MENU_PREVIEW=0)
 
 ## Items
-[MAIN] count=6 title="MINESPCLONE MENU"
+[MAIN] count=7 title="MINESPCLONE MENU"
   0 id=1 label="Play Game" value=- desc="<ESC>[36mOpen a saved world<ESC>[0m or set up a world. Choose slot and mode before entering."
   1 id=2 label="Engine Settings" value=- desc="<ESC>[0mTune the sub-chunk and region cache. Controls memory use and streaming capacity."
   2 id=3 label="Render Settings" value=- desc="<ESC>[36mAdjust render and ray<ESC>[0m traversal settings. Balance image detail against render speed."
   3 id=4 label="Display Settings" value=- desc="<ESC>[36mChoose how the world is drawn:<ESC>[0m output mode, interlacing and, on the OLED, brightness and invert."
   4 id=5 label="Wi-Fi Settings" value=- desc="<ESC>[36mConfigure Wi-Fi<ESC>[0m mode and reconnect. Network status remains pinned below."
   5 id=6 label="Log Settings" value=- desc="<ESC>[36mConfigure log<ESC>[0m recording, browse saved sessions, or view the live console. Manage stored log files."
+  6 id=72 label="Others" value=- desc="<ESC>[36mAbout Minespclone<ESC>[0m, experimental features, and restarting the board."
 [PLAY saved_world_exists=0] count=5 title="PLAY GAME"
   0 id=7 label="Save Slot" value="Slot 1" desc="<ESC>[36mWorld session<ESC>[0m is saved in each slot. Slot is saved in flash."
   1 id=8 label="Run Mode" value="Server" desc="<ESC>[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync."
@@ -108,6 +109,19 @@
   0 id=68 label="AP+STA" value="current" desc="<ESC>[36mAP (Access Point) + STA (Station).<ESC>[0m Its own network <ESC>[97mESP8266-MineCraft<ESC>[0m (<ESC>[93m192.168.4.1<ESC>[0m) and your Wi-Fi at once. Safest choice."
   1 id=69 label="AP only" value=- desc="<ESC>[36mAP (Access Point) only.<ESC>[0m Just its own network <ESC>[97mESP8266-MineCraft<ESC>[0m, <ESC>[93m192.168.4.1<ESC>[0m. Leaves your Wi-Fi: devices joined to it have no internet."
   2 id=70 label="STA only" value=- desc="<ESC>[36mSTA (Station) only.<ESC>[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or <ESC>[93mminespclone.local<ESC>[0m. AP comes back if it cannot connect."
+[OTHERS] count=4 title="OTHERS"
+  0 id=73 label="About" value=- desc="<ESC>[36mVersion, credits<ESC>[0m and the story so far. Scroll with up/down; Select returns."
+  1 id=74 label="Experimental" value=- desc="<ESC>[36mFeatures being tried out:<ESC>[0m settings and factory resets for now."
+  2 id=75 label="Reset" value=- desc="<ESC>[93mRestart the board now.<ESC>[0m Frees all memory, for example after a world failed to start. Settings and saved worlds stay; the log is flushed first."
+  3 id=76 label="Back" value=- desc="<null>"
+[EXPERIMENTAL] count=4 title="EXPERIMENTAL"
+  0 id=78 label="Reset settings" value=- desc="<ESC>[36mAll settings to defaults<ESC>[0m, including the saved Wi-Fi network (reach it again at <ESC>[93m192.168.4.1<ESC>[0m). Worlds and logs stay. Asks first, then restarts."
+  1 id=79 label="Reset settings+logs" value=- desc="<ESC>[36mSettings to defaults and every session log deleted.<ESC>[0m Saved worlds stay. Asks first, then restarts."
+  2 id=80 label="Factory reset" value=- desc="<ESC>[91mErase everything:<ESC>[0m settings and the whole flash file system (worlds, logs, files), like a fresh flash. Asks first, then restarts."
+  3 id=77 label="Back" value=- desc="<null>"
+[ERASE_CONFIRM] count=2 title="RESET SETTINGS?"
+  0 id=81 label="Cancel" value=- desc="<ESC>[36mKeep everything<ESC>[0m and go back."
+  1 id=82 label="Erase settings" value=- desc="<ESC>[91mCannot be undone.<ESC>[0m Erases what the title says, then restarts the board."
 
 ## Actions (select = Enter, adj = Left/Right)
 [MAIN cursor 0 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
@@ -139,6 +153,11 @@
 [MAIN cursor 5 adj-] -> state=MAIN cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [MAIN cursor 5 adj+] -> state=MAIN cursor=5 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[MAIN cursor 6 select] -> state=OTHERS cursor=0 show_log=0 show_file_log=0 dirty=1
+[MAIN cursor 6 adj-] -> state=MAIN cursor=6 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[MAIN cursor 6 adj+] -> state=MAIN cursor=6 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [PLAY cursor 0 select] -> state=PLAY cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=1 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
@@ -516,9 +535,69 @@
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 [WIFI_MODE cursor 2 adj+] -> state=WIFI_MODE cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 0 select] -> state=OTHERS cursor=0 show_log=0 show_file_log=1 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 0 adj-] -> state=OTHERS cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 0 adj+] -> state=OTHERS cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 1 select] -> state=EXPERIMENTAL cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 1 adj-] -> state=OTHERS cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 1 adj+] -> state=OTHERS cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 2 select] -> state=OTHERS cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 2 adj-] -> state=OTHERS cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 2 adj+] -> state=OTHERS cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 3 select] -> state=MAIN cursor=6 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 3 adj-] -> state=OTHERS cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[OTHERS cursor 3 adj+] -> state=OTHERS cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 0 select] -> state=ERASE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 0 adj-] -> state=EXPERIMENTAL cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 0 adj+] -> state=EXPERIMENTAL cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 1 select] -> state=ERASE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 1 adj-] -> state=EXPERIMENTAL cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 1 adj+] -> state=EXPERIMENTAL cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 2 select] -> state=ERASE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 2 adj-] -> state=EXPERIMENTAL cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 2 adj+] -> state=EXPERIMENTAL cursor=2 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 3 select] -> state=OTHERS cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 3 adj-] -> state=EXPERIMENTAL cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[EXPERIMENTAL cursor 3 adj+] -> state=EXPERIMENTAL cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ERASE_CONFIRM cursor 0 select] -> state=EXPERIMENTAL cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ERASE_CONFIRM cursor 0 adj-] -> state=ERASE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ERASE_CONFIRM cursor 0 adj+] -> state=ERASE_CONFIRM cursor=0 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ERASE_CONFIRM cursor 1 select] -> state=ERASE_CONFIRM cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ERASE_CONFIRM cursor 1 adj-] -> state=ERASE_CONFIRM cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
+[ERASE_CONFIRM cursor 1 adj+] -> state=ERASE_CONFIRM cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=1 preset=0 cols=5 ground=8 water=5 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 seed=1234ABCD
 
 ## Cursor wrap
-[MAIN] count=6 up-from-0 -> 5, down-from-last -> 0
+[MAIN] count=7 up-from-0 -> 6, down-from-last -> 0
 [PLAY] count=5 up-from-0 -> 4, down-from-last -> 0
 [NEW_WORLD] count=7 up-from-0 -> 6, down-from-last -> 0
 [ENGINE] count=6 up-from-0 -> 5, down-from-last -> 0
@@ -532,6 +611,9 @@
 [LOG_STORAGE] count=5 up-from-0 -> 4, down-from-last -> 0
 [LOG_TRIM_CONFIRM] count=2 up-from-0 -> 1, down-from-last -> 0
 [WIFI_MODE] count=3 up-from-0 -> 2, down-from-last -> 0
+[OTHERS] count=4 up-from-0 -> 3, down-from-last -> 0
+[EXPERIMENTAL] count=4 up-from-0 -> 3, down-from-last -> 0
+[ERASE_CONFIRM] count=2 up-from-0 -> 1, down-from-last -> 0
 
 ## Render smoke (pixels written to the mock LCD)
 [MAIN] lit_pixels>0=yes
@@ -547,3 +629,6 @@
 [LOG_STORAGE] lit_pixels>0=yes
 [LOG_TRIM_CONFIRM] lit_pixels>0=yes
 [WIFI_MODE] lit_pixels>0=yes
+[OTHERS] lit_pixels>0=yes
+[EXPERIMENTAL] lit_pixels>0=yes
+[ERASE_CONFIRM] lit_pixels>0=yes

@@ -17,7 +17,10 @@ enum AppState : uint8_t {
   STATE_MENU_LOG_CATEGORIES,  // V63ba
   STATE_MENU_LOG_STORAGE,     // V63be
   STATE_MENU_LOG_TRIM_CONFIRM, // V63be
-  STATE_MENU_WIFI_MODE          // V63cg
+  STATE_MENU_WIFI_MODE,         // V63cg
+  STATE_MENU_OTHERS,            // V63ct
+  STATE_MENU_EXPERIMENTAL,      // V63ct
+  STATE_MENU_ERASE_CONFIRM      // V63cu
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&
@@ -46,9 +49,12 @@ static void saveConfig();
 static bool startWorldFromMenu();
 static bool stopWorldFromMenu();
 #include "server.h"
+// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +18 (V63bs: +16 TFT output mode, +17 its
+// marker; V63cg: +18 portal). V63cu: also what the settings resets erase.
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 19;
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(sizeof(EngineConfig) + 19);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal
+  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");

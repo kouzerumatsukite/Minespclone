@@ -39,6 +39,8 @@ static const StateInfo kStates[] = {
   {STATE_MENU_LOG_WIPE_CONFIRM, "LOG_WIPE_CONFIRM"}, {STATE_MENU_LOG_CATEGORIES, "LOG_CATEGORIES"},
   {STATE_MENU_LOG_STORAGE, "LOG_STORAGE"}, {STATE_MENU_LOG_TRIM_CONFIRM, "LOG_TRIM_CONFIRM"},
   {STATE_MENU_WIFI_MODE, "WIFI_MODE"},   // V63cg
+  {STATE_MENU_OTHERS, "OTHERS"}, {STATE_MENU_EXPERIMENTAL, "EXPERIMENTAL"},   // V63ct
+  {STATE_MENU_ERASE_CONFIRM, "ERASE_CONFIRM"},   // V63cu
 };
 static const char* stateName(int s) { for (auto& k : kStates) if ((int)k.s == s) return k.name; return s == STATE_PLAYING ? "PLAYING" : s == STATE_SPLASH ? "SPLASH" : "?"; }
 
@@ -46,6 +48,7 @@ static EngineConfig g_cfg0; static uint8_t g_mode0, g_plane0; static uint32_t g_
 static void resetWorld() {
   cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; log_limit_index = LOG_LIMIT_DEFAULT; log_limit_pending = 0xFF;
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
+  menu_erase_level = 0;   // V63cu: the reset confirmation never carries over between snapshot actions
   g_mock_millis = 5000; g_mock_free_heap = 20000;
 }
 static void dumpCfg() {

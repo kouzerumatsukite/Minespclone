@@ -11,6 +11,15 @@ MENU_TFT_DESC(menu_desc_main_render, "\033[36mAdjust render and ray\033[0m trave
 MENU_TFT_DESC(menu_desc_main_display, "\033[36mChoose how the world is drawn:\033[0m output mode, interlacing and, on the OLED, brightness and invert.");
 MENU_TFT_DESC(menu_desc_main_wifi, "\033[36mConfigure Wi-Fi\033[0m mode and reconnect. Network status remains pinned below.");
 MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console. Manage stored log files.");
+MENU_TFT_DESC(menu_desc_main_others, "\033[36mAbout Minespclone\033[0m, experimental features, and restarting the board.");
+MENU_TFT_DESC(menu_desc_others_about, "\033[36mVersion, credits\033[0m and the story so far. Scroll with up/down; Select returns.");
+MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m settings and factory resets for now.");
+MENU_TFT_DESC(menu_desc_exp_reset_settings, "\033[36mAll settings to defaults\033[0m, including the saved Wi-Fi network (reach it again at \033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m). Worlds and logs stay. Asks first, then restarts.");
+MENU_TFT_DESC(menu_desc_exp_reset_settings_logs, "\033[36mSettings to defaults and every session log deleted.\033[0m Saved worlds stay. Asks first, then restarts.");
+MENU_TFT_DESC(menu_desc_exp_factory_reset, "\033[91mErase everything:\033[0m settings and the whole flash file system (worlds, logs, files), like a fresh flash. Asks first, then restarts.");
+MENU_TFT_DESC(menu_desc_erase_cancel, "\033[36mKeep everything\033[0m and go back.");
+MENU_TFT_DESC(menu_desc_erase_confirm, "\033[91mCannot be undone.\033[0m Erases what the title says, then restarts the board.");
+MENU_TFT_DESC(menu_desc_others_reset, "\033[93mRestart the board now.\033[0m Frees all memory, for example after a world failed to start. Settings and saved worlds stay; the log is flushed first.");
 MENU_TFT_DESC(menu_desc_play_slot, "\033[36mWorld session\033[0m is saved in each slot. Slot is saved in flash.");
 MENU_TFT_DESC(menu_desc_play_mode, "\033[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync.");
 MENU_TFT_DESC(menu_desc_play_continue, "\033[36mLoad saved world session \033[0m from choosen slot.");
@@ -82,6 +91,14 @@ static const char menu_name_interlace[] PROGMEM = "Interlace";
 static const char menu_name_brightness[] PROGMEM = "Brightness";
 static const char menu_name_invert[] PROGMEM = "Invert";
 static const char menu_name_back[] PROGMEM = "Back";
+static const char menu_name_others[] PROGMEM = "Others";             // V63ct
+static const char menu_name_about[] PROGMEM = "About";
+static const char menu_name_experimental[] PROGMEM = "Experimental";
+static const char menu_name_reset[] PROGMEM = "Reset";
+static const char menu_name_reset_settings[] PROGMEM = "Reset settings";          // V63cu
+static const char menu_name_reset_settings_logs[] PROGMEM = "Reset settings+logs";
+static const char menu_name_factory_reset[] PROGMEM = "Factory reset";
+static const char menu_name_erase[] PROGMEM = "Erase";
 static const char menu_name_save_slot[] PROGMEM = "Save Slot";
 static const char menu_name_run_mode[] PROGMEM = "Run Mode";
 static const char menu_name_continue_world[] PROGMEM = "Continue World";
@@ -205,7 +222,18 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_WIFI_MODE_APSTA, menu_name_mode_apsta, menu_desc_wifi_mode_apsta, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_WIFI_MODE_AP, menu_name_mode_ap, menu_desc_wifi_mode_ap, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_WIFI_MODE_STA, menu_name_mode_sta, menu_desc_wifi_mode_sta, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_WIFI_PORTAL, menu_name_portal, menu_desc_wifi_portal, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } }
+  { MENU_ITEM_WIFI_PORTAL, menu_name_portal, menu_desc_wifi_portal, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_MAIN_OTHERS, menu_name_others, menu_desc_main_others, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OTHERS) },
+  { MENU_ITEM_OTHERS_ABOUT, menu_name_about, menu_desc_others_about, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OTHERS_EXPERIMENTAL, menu_name_experimental, menu_desc_others_experimental, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) },
+  { MENU_ITEM_OTHERS_RESET, menu_name_reset, menu_desc_others_reset, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OTHERS_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },
+  { MENU_ITEM_EXPERIMENTAL_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_OTHERS) },
+  { MENU_ITEM_EXP_RESET_SETTINGS, menu_name_reset_settings, menu_desc_exp_reset_settings, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_EXP_RESET_SETTINGS_LOGS, menu_name_reset_settings_logs, menu_desc_exp_reset_settings_logs, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_EXP_FACTORY_RESET, menu_name_factory_reset, menu_desc_exp_factory_reset, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ERASE_CANCEL, menu_name_cancel, menu_desc_erase_cancel, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ERASE_CONFIRM, menu_name_erase, menu_desc_erase_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {

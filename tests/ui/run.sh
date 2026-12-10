@@ -51,6 +51,10 @@ if command -v node >/dev/null 2>&1; then node tests/files/page_test.js | tail -1
 g++ -std=gnu++17 -w -O1 tests/cpp/spawn_pool_retry_test.cpp -o "$T/minespclone_spawn_pool_retry" -lm   # V63cp
 (cd "$T" && ./minespclone_spawn_pool_retry > spawn_pool.log 2>&1) || { cat "$T/spawn_pool.log"; exit 1; }
 grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/others_menu_test.cpp -o "$T/minespclone_others"   # V63ct
+"$T/minespclone_others" | tail -1
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/menu_back_center_test.cpp -o "$T/minespclone_menu_back"   # V63cs
+"$T/minespclone_menu_back" | tail -1
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu"   # V63cg
 "$T/minespclone_wifi_menu" | tail -1
 g++ -std=gnu++17 -w -O0 -DMINESPCLONE_AP_SSID='"Rename-Test-AP"' -DMINESPCLONE_HOSTNAME='"voxelbox"' -DMINESPCLONE_HTTP_USER='"kouzy"' -DADMIN_PASSWORD='"old-name-still-works"' -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu_renamed"   # V63ci

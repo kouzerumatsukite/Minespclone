@@ -1,4 +1,93 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63da — About: Gemini's own portrait and note
+**Timestamp:** 2026-12-10 10:52 WITA (UTC+08:00)
+The owner asked Gemini to design itself (Claude drafted nothing for it). Gemini sent a 24×24 drawing and a note; both are used as written:
+- **Portrait** (`tools/about_sprites/gemini.txt`, sprite id `M`, markers `@SM0..2` under "* Gemini / UI designer, there from the first plan"): a celestial chibi with a blue-to-pink hair gradient, sapphire eyes, a floating 4-point star crest and a star emblem on its collar, using colours already in the generator's table. Regenerated with `gen_about_sprites.py`; the pixel and palette bytes match the hex Gemini computed by hand exactly, and so does its OLED mask (0x023A).
+- **"A note from Gemini"**, 15 rows, above Claude's note (all rows within 24 columns, no OLED alert words).
+All four collaborators now have a portrait. The About text is 100 rows on the TFT.
+Version V63da. Includes V63cz.
+Validation: source; host `tests/ui/run.sh` passes, goldens unchanged; `others_menu_test` checks the markers under Gemini's entry, five sprites, and the note order; TFT and OLED captures checked. Firmware compile and hardware not run.
+
+# V63cz — About: Claude as a beaver
+**Timestamp:** 2026-12-10 10:14 WITA (UTC+08:00)
+Owner asked how Claude would draw itself as a furry, then said to add it. A **beaver** (it builds things, keeps them standing and fusses over how water flows through them): chestnut fur, cream muzzle and chest, two front teeth, the voxel cube's yellow hard hat and a bandana in the cube's blue, and a flat tail with a graph-paper grid. 24×24 under "* Claude / Structural engineer" (markers `@SB0..2`), matching CutieGPT under Companion; the cube stays at the end of the note. Drawing in `tools/about_sprites/beaver.txt`, regenerated with `gen_about_sprites.py` (three new colours in its palette table).
+Version V63cz. Includes V63cy.
+Validation: source; host `tests/ui/run.sh` passes, goldens unchanged; `others_menu_test` checks the new markers sit under Claude's entry and that there are four sprites; TFT and OLED captures checked. Firmware compile and hardware not run.
+
+# V63cy — About: CutieGPT redrawn from ChatGPT's illustration
+**Timestamp:** 2026-12-10 10:08 WITA (UTC+08:00)
+ChatGPT's V63cx portrait was meant to look like a small Kouzy (its illustration shows Kouzy hugging CutieGPT), but at 24×24 it was nearly identical to Kouzy's portrait and used placeholder colours (pure magenta `#FF00FF`, pure yellow, `#31DA31`) with little lit on the OLED. Redrawn from the illustration, with the owner's agreement:
+- **CutieGPT**: blue-rimmed glasses (Kouzy's are black), happy closed eyes, cream cheek fluff, an open smile, a dark green scarf with a yellow star, and the halo tilted with its star on the side. Colours from the owner's palette, plus blue for the glasses and a deeper pink for the tongue. The OLED lights the outline, glasses, scarf shade and halo.
+- `Sprite` gains a `colors` field; the test checks every index against it (replacing V63cx's per-sprite constant).
+- New `tools/about_sprites/`: the three drawings as text (one character per pixel) and `gen_about_sprites.py`, which regenerates `about_sprites.h` (checked: same output for the Kouzy and cube sprites).
+- Docs: the V63cx CHANGELOG entry moved below the release marker, and its timestamp marked as unknown.
+Version V63cy. Includes V63cx.
+Validation: source; host `tests/ui/run.sh` passes (V63cx archive also passes it here: the ASan problem it reported was its environment), goldens unchanged; TFT and OLED captures checked. Firmware compile and hardware not run.
+
+# V63cx — About: CutieGPT's companion portrait
+**Timestamp:** 2026-12-10 07:35 WITA (UTC+08:00) as written by ChatGPT; it cannot be right (V63cw was 08:09), the real time is unknown. Entry moved below the release marker in V63cy.
+Owner supplied the V63cw archive and invited ChatGPT to add its own portrait to the About screen.
+- Added an original 24×24 CutieGPT mascot sprite: golden fox, glasses, green scarf, star halo and pink accents; 4 bits per pixel in flash with RGB565 palette and OLED lit mask.
+- Added three `@SG0..2` marker rows beneath the existing `ChatGPT / Companion :3` credit, between Gemini and Claude's entry. Existing portraits and collaborator order remain unchanged.
+- Extended `others_menu_test` to require the new marker and validate sprite coverage and OLED mask through the shared sprite table.
+Version V63cx. Includes V63cw.
+Validation: source + host tests; firmware compile and hardware pending.
+
+# V63cw — About: Kouzy's portrait and Claude's mascot
+**Timestamp:** 2026-12-10 08:09 WITA (UTC+08:00)
+Owner: shared his character sheet (golden fox, glasses, green scarf, star halo, 16-colour palette) and gave the V63cv fox to Claude as its own mascot. Since a golden fox is the owner's look, and Claude's real logo is Anthropic's brand mark, Claude drew an original mascot instead: a blue voxel cube in a yellow hard hat (the "structural engineer", made of what Minespclone renders).
+- **Kouzy**: 24×24 portrait under "Created by Kouzeru Matsukite", in colours from his palette (gold shades, pink inner ears, black glasses with brown eyes, green scarf, yellow halo and star).
+- **Claude's cube**: 24×24 at the end of the note, replacing the fox.
+- `about_sprites.h` replaces `about_fox.h`: palette sprites, 4 bits per pixel (index 0 = transparent), palettes as RGB565 byte pairs, an OLED lit mask per sprite (outlines, glasses, scarf shade and halo for Kouzy; outline and eyes for the cube). Marker rows are now `@S<id><k>` (`@SK0..2`, `@SC0..2`). 288 B of pixels + palette per sprite in flash; no RAM besides a 2-entry table.
+Version V63cw. Includes V63cv.
+Validation: source; host `tests/ui/run.sh` passes, goldens unchanged; `others_menu_test` checks the markers, parsing, and each sprite's coverage and OLED mask; TFT and OLED captures checked. Firmware compile and hardware not run.
+
+# V63cv — About: AI collaborators, Thanks to, and a fox
+**Timestamp:** 2026-12-10 08:01 WITA (UTC+08:00)
+From ChatGPT's review of the About screen, agreed by the owner:
+- The helper list is headed **"AI collaborators, in order of arrival"**, which keeps the owner's authorship and the AIs' assistance apart. Titles unchanged (ChatGPT asked to stay "Companion :3").
+- New **Thanks to** section: LovyanGFX (both displays), ESPAsyncWebServer and ESPAsyncTCP (the web side), LittleFS and the ESP8266/ESP32 Arduino cores, and LEST by Jonathan Field (MIT), whose README gave ideas for the renderer (already credited in DEVELOPMENT.md).
+- A **golden fox** at the end. ASCII art did not survive the proportional fonts (checked on both screens), so it is a 32×24 bitmap in `about_fox.h` with two layers: body (gold on the TFT, lit on the OLED) and white (cheeks, chest, tail tip; white on the TFT, dark on the OLED). The About text holds three marker rows `@FOX0`..`@FOX2`; the viewers draw an 8-row (TFT) or 9-row (OLED) slice of the bitmap on each, only while the About screen is open. 192 B of flash for the bitmap.
+Version V63cv. Includes V63cu.
+Validation: source; host `tests/ui/run.sh` passes, goldens unchanged; `others_menu_test` also checks the marker rows and that the two bitmap layers never overlap; TFT and OLED rendering checked on host captures. Firmware compile and hardware not run.
+
+# V63cu — Experimental: three resets with confirmation
+**Timestamp:** 2026-12-10 07:51 WITA (UTC+08:00)
+Owner request: a factory reset under Experimental, then "all three" levels. The Experimental page now lists:
+| Row | Erases | Keeps |
+|---|---|---|
+| Reset settings | EEPROM settings (incl. the saved Wi-Fi network: reach the board at 192.168.4.1 afterwards) and the log options `/logs/record.cfg`, `ws.cfg`, `opts.cfg` | worlds, session logs, other files |
+| Reset settings+logs | the above, plus every session log | worlds, other files |
+| Factory reset | settings, plus `LittleFS.format()` (worlds, logs, every file) | nothing |
+Each opens one shared confirmation page (`MENU_PAGE_ERASE_CONFIRM`) titled "RESET SETTINGS?", "SETTINGS+LOGS?" or "FACTORY RESET?", with Cancel first (the cursor starts there) and "Erase settings" / "Erase settings+logs" / "Erase everything". Cancel returns to the row that asked. Erase logs what it does, closes the session log, fills the settings EEPROM bytes with 0xFF (`CONFIG_EEPROM_BYTES`, now one named constant also used by `EEPROM.begin`; a blank EEPROM boots with defaults), removes the files or formats, then `ESP.restart()`. Left/right on Erase do nothing.
+Version V63cu. Includes V63ct.
+Validation: source; host `tests/ui/run.sh` passes with goldens updated for this change only; `others_menu_test` covers each level on a mock file system (exactly the listed files go, EEPROM blank, one restart, format only for factory reset), titles and Erase labels, Cancel erasing nothing; screens checked for title fit on TFT and OLED. The UI snapshot harness resets the pending level between actions, so no snapshot step can erase. Firmware compile and hardware not run; how long `LittleFS.format()` takes on the 2 MB partition is unmeasured (the screen does not change while it runs).
+
+# V63ct — Others page: About, Experimental, Reset
+**Timestamp:** 2026-12-10 07:41 WITA (UTC+08:00)
+Owner request: a way to restart without pulling power (for example after a world failed to start and left memory fragmented), plus an About page. The main menu gains **Others** (last row):
+- **About** opens a scrollable text screen: version and build date, "Created by Kouzeru Matsukite", the three AI helpers in order of arrival (Gemini — UI designer, there from the first plan; ChatGPT — Companion :3; Claude — Structural engineer), the project's journey from V1 (27 Nov 2026) to PX1-K, and a short note from Claude. It reuses the saved-log viewer: `LogReader` now reads a built-in flash text for paths starting with `:` (`log_virtual_text` hook), so TFT and OLED both show it with up/down scrolling; it opens at the top and Select returns. Rows are at most 24 characters, so nothing wraps inside a word (the test checks it). TFT header shows the position (`1/55`), OLED the usual offset.
+- **Experimental**: an empty page with Back, for later.
+- **Reset**: Select logs `[UI] Reset from the menu (free heap ...)`, flushes the session log, then calls `ESP.restart()`. `restart()` rather than `reset()`: the SDK shuts Wi-Fi down cleanly first, and ESP32 has only `restart()`. Left/right do nothing on that row.
+New ids are appended (`MENU_PAGE_OTHERS`, `MENU_PAGE_EXPERIMENTAL`, `STATE_MENU_OTHERS`, `STATE_MENU_EXPERIMENTAL`, six `MENU_ITEM_` ids), so saved values and earlier ids keep their numbers. The mock `ESP.restart()` counts calls.
+Version V63ct. Includes V63cs.
+Validation: source; host `tests/ui/run.sh` passes with goldens updated for this change only (main menu now 7 rows, OTHERS and EXPERIMENTAL pages; OLED main-menu hashes change with the "1/7" page counter); new `others_menu_test` (main row, About text fits 24 columns and opens at the top on TFT and OLED, scrolling limits, Experimental Back, Reset only on Select, Back returns to the Others row); `tools/oled_gameplay_check.sh` passes with the two new pages. Firmware compile and hardware not run.
+
+# V63cs — device_ui.h split; OLED highlight centred after going back
+**Timestamp:** 2026-12-10 07:23 WITA (UTC+08:00)
+**Split (owner's plan):** `device_ui.h` (3,105 lines) now holds only what both displays share; the rest moved, unchanged, into files by what they drive. One translation unit, so the include order is part of the design (each file uses what the ones before define):
+| File | Lines | Contents |
+|---|---|---|
+| `device_ui.h` | 1,387 | menu model and settings table, page changes, Wi-Fi manager logic, saved-log viewer logic, input, splash, frame/menu dispatchers |
+| `device_log.h` | 578 | Log to Flash state and limits, PX1 writer, sessions, trimming, options, `LogReader`, `platformLogImpl` |
+| `device_ui_tft.h` | 632 | save progress screen, descriptions and console, saved-log page, Wi-Fi manager and keyboard, menu screen, gameplay HUD |
+| `device_ui_oled.h` | 373 | menu canvas, panel and TFT preview, special screens, menu screen, OLED-only gameplay |
+| `device_player.h` | 162 | gameplay input to `engineStepPhysics` |
+Every original line is in exactly one of the five files (checked); only the file headers and the include lines are new. The existing helpers (`device_oled_menu.h`, `device_oled_screens.h`, `device_ui_keyboard_renderer.h`, `menu_*.h`) are unchanged.
+**OLED menu (owner report):** after going back from a submenu, the highlight could sit on the top row instead of the middle. The 3-row OLED window follows the last move (down: middle row, up: top row), and that direction carried over into the next page. Opening a page, going back, and returning from the Wi-Fi scan/password screens now reset it (`menu_scroll_direction = 0`), so the highlight is centred unless the list ends. Moving up and down within a page behaves as before. The TFT uses the same value: after a page change its focus row is 1 of 4.
+Version V63cs. Includes V63cr.
+Validation: source; host `tests/ui/run.sh` passes (TFT and OLED goldens unchanged; new `menu_back_center_test`: 7 submenu rows on four pages, fails on V63cr and passes now), `tools/oled_gameplay_check.sh` and `tools/oled_screens_preview.sh` run. ESP32 builds cannot be compiled on the host; their device_ui lines (Wi-Fi API differences) were checked by hand. Firmware compile and hardware not run. Not touched: `tools/device_ui_canvas_preview.cpp` already failed to build before this version; `tools/_splash_tmp.cpp` looks like a leftover temp file.
+
 # V63cr — PX1 format version 2 (PX1-K) replaces version 1
 **Timestamp:** 2026-12-10 07:03 WITA (UTC+08:00)
 The owner's PX1-K layout is now the only PX1 format, in all four implementations: firmware `px1.h` (encoder + decoder), the `/files` page JS (decoder for downloads and the live log view, encoder for uploads), and `tools/px1log.py` (now a self-contained decoder; `tools/px1_decoder.py` removed). Header `"PX1L" 2 10`. Ops: `000` relative LZ (Δ8 + count), `001` RAW, `010` LRU stream (even counts), `011` pair slot (32 recent distance/length pairs), `10` short LZ (dist 9 + len 5), `110` RLE / long LZ, `111` continue at the last distance; count groups 1 + 7 bits, so every op is a whole number of bytes and blocks need no padding. Owner rules: no shared dictionary or tables; no version 1 compatibility.

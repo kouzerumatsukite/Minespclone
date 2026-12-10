@@ -33,7 +33,10 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_LOG_CATEGORIES,
   MENU_PAGE_LOG_STORAGE,        // V63be
   MENU_PAGE_LOG_TRIM_CONFIRM,   // V63be
-  MENU_PAGE_WIFI_MODE           // V63cg
+  MENU_PAGE_WIFI_MODE,          // V63cg
+  MENU_PAGE_OTHERS,             // V63ct: About, Experimental, Reset
+  MENU_PAGE_EXPERIMENTAL,       // V63ct
+  MENU_PAGE_ERASE_CONFIRM       // V63cu: shared Cancel / Erase page for the three resets
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -124,7 +127,20 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_WIFI_MODE_APSTA,
   MENU_ITEM_WIFI_MODE_AP,
   MENU_ITEM_WIFI_MODE_STA,
-  MENU_ITEM_WIFI_PORTAL
+  MENU_ITEM_WIFI_PORTAL,
+  // V63ct: Others page
+  MENU_ITEM_MAIN_OTHERS,
+  MENU_ITEM_OTHERS_ABOUT,
+  MENU_ITEM_OTHERS_EXPERIMENTAL,
+  MENU_ITEM_OTHERS_RESET,
+  MENU_ITEM_OTHERS_BACK,
+  MENU_ITEM_EXPERIMENTAL_BACK,
+  // V63cu: Experimental resets and their confirmation
+  MENU_ITEM_EXP_RESET_SETTINGS,
+  MENU_ITEM_EXP_RESET_SETTINGS_LOGS,
+  MENU_ITEM_EXP_FACTORY_RESET,
+  MENU_ITEM_ERASE_CANCEL,
+  MENU_ITEM_ERASE_CONFIRM
 };
 
 enum MenuAction : uint8_t {

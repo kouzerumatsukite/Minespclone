@@ -1,4 +1,5 @@
 #pragma once
+#include <cstdlib>
 // Host-backed LittleFS mock (rooted at g_fs_root) with the File/Dir/FSInfo surface the firmware uses.
 #include <string>
 #include <vector>
@@ -59,6 +60,9 @@ public:
 };
 struct MockLittleFS {
   bool begin() { ::mkdir(g_fs_root.c_str(), 0755); return true; }
+  int formats = 0;                                   // V63cu: factory reset test
+  void end() {}
+  bool format() { ++formats; return std::system(("rm -rf '" + g_fs_root + "' && mkdir -p '" + g_fs_root + "'").c_str()) == 0; }
   bool exists(const char* p) { struct stat st; return stat(mockRp(p).c_str(), &st) == 0; }
   bool mkdir(const char* p) { return ::mkdir(mockRp(p).c_str(), 0755) == 0; }
   bool rmdir(const char* p) { return ::rmdir(mockRp(p).c_str()) == 0; }
