@@ -79,6 +79,43 @@ int main() {
   CHECK(!initNewWorld());
   CHECK(g_release_calls == 0);
 
+  // 8. V63ds: a manual pool whose cap is bigger than the heap allowed (owner: cap 28, got 20 with Log to Flash on) is
+  //    regrown like an Auto pool once the hook frees heap, up to its cap.
+  freshBoot(true);
+  cfg.max_pool_slots = (uint8_t)(used + RESERVED_EDIT_SLOTS + 7);
+  g_heap = heapForSlots(used + RESERVED_EDIT_SLOTS - 1); g_test_heap_hook = heapHook;
+  world_pool_release_hook = releaseHook; g_release_to = heapForSlots(60);
+  CHECK(initNewWorld());
+  CHECK(g_release_calls == 1);
+  CHECK(active_pool_slots == (int)cfg.max_pool_slots);   // up to the cap, not past it
+
+  // 9. V63ds: a New World that fails keeps the world that was in the slot (was: deleted before the preload).
+  freshBoot(true);
+  CHECK(initNewWorld());                                  // world A, saved
+  const uint32_t seedA = worldSeed;
+  CHECK(std::filesystem::exists("saves/w0/meta.bin"));
+  free(subchunk_pool); subchunk_pool = nullptr; allocated_pool_capacity = 0; active_pool_slots = 0;
+  g_test_heap_hook = nullptr; world_pool_release_hook = nullptr; regionstore::invalidateCache();
+  // World B (another seed): measure its spawn needs in slot 1, then try it in slot 0 one slot short.
+  cfg.world_slot = 1; worldSeed = seedA ^ 0x5A5A5A5AU;
+  CHECK(initNewWorld());
+  const int usedB = active_pool_slots - poolFreeCount();
+  free(subchunk_pool); subchunk_pool = nullptr; allocated_pool_capacity = 0; active_pool_slots = 0; regionstore::invalidateCache();
+  cfg.world_slot = 0; worldSeed = seedA ^ 0x5A5A5A5AU;
+  g_heap = heapForSlots(usedB + RESERVED_EDIT_SLOTS - 1 < 16 ? 16 : usedB + RESERVED_EDIT_SLOTS - 1); g_test_heap_hook = heapHook;
+  CHECK(!initNewWorld());
+  CHECK(!world_ignore_stored_regions);
+  CHECK(std::filesystem::exists("saves/w0/meta.bin"));    // A is still on flash ...
+  g_test_heap_hook = nullptr;
+  { SavedWorldMeta m = {}; CHECK(readSavedWorldMeta(m) && m.seed == seedA); }
+  CHECK(continueSavedWorld());                            // ... and continues
+  CHECK(worldSeed == seedA);
+  // And a New World that succeeds replaces it: the old seed is gone from the slot.
+  free(subchunk_pool); subchunk_pool = nullptr; allocated_pool_capacity = 0; active_pool_slots = 0; regionstore::invalidateCache();
+  worldSeed = seedA ^ 0x5A5A5A5AU;
+  CHECK(initNewWorld());
+  { SavedWorldMeta m = {}; CHECK(readSavedWorldMeta(m) && m.seed == (seedA ^ 0x5A5A5A5AU)); }
+
   std::filesystem::remove_all("saves");
   if (fails) { std::fprintf(stderr, "[SPAWN-POOL] %d failed\n", fails); return 1; }
   std::printf("[SPAWN-POOL] ok\n");

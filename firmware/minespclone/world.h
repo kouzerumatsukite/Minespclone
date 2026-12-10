@@ -753,6 +753,9 @@ enum LoadResult : uint8_t {
 // Generate or load exactly one 8x8x8 subchunk. State transitions are:
 // UNLOADED -> LOADING -> RESIDENT_EMPTY / RESIDENT_DATA.
 // Any failed attempt returns to UNLOADED so the scheduler can retry later.
+// V63ds: while a new world's spawn area is preloaded, the slot's stored region files (the world being replaced) are
+// ignored, so they can stay on flash until the new world is ready; a failed New World leaves the old save intact.
+static bool world_ignore_stored_regions = false;
 static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source);
 static LoadResult loadSubChunkResult(int cx, int sy, int cz, const char *request_source = "stream") {
 #ifdef MINESPCLONE_STREAM_STATS_ON
@@ -773,10 +776,10 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
 
   const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
   const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
-  worldLogRegionAccess(gx,gz);
+  if (!world_ignore_stored_regions) worldLogRegionAccess(gx,gz);
   const uint32_t loadStarted=platformMicros();
   regionstore::ScanInfo scanInfo={};
-  if (fs_ready) {
+  if (fs_ready && !world_ignore_stored_regions) {
     uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
 #ifdef MINESPCLONE_STREAM_STATS_ON
     worldLoadProbe(); // right after the storage read returned (file closed, logging not yet done)
@@ -1327,8 +1330,11 @@ static bool resetPoolAndGrid() {
 
 // V63cp: the spawn preload ran out of slots on an Auto pool. Ask the device layer to free heap, rebuild the pool
 // from scratch (nothing in it is dirty yet: the world has not started) and report whether a retry can do better.
+// V63ds: also a manual pool that got fewer slots than its cap because heap ran out (owner's capture: cap 28, got 20
+// with Log to Flash on); a manual pool that already has its cap cannot grow, so it is left alone.
 static bool worldRegrowPoolForSpawn() {
-  if (!spawn_preload_pool_short || cfg.max_pool_slots || !world_pool_release_hook) return false;
+  if (!spawn_preload_pool_short || !world_pool_release_hook) return false;
+  if (cfg.max_pool_slots && active_pool_slots >= (int)cfg.max_pool_slots) return false;
   const int before = active_pool_slots;
   if (!world_pool_release_hook()) return false;
   free(subchunk_pool); subchunk_pool = nullptr; allocated_pool_capacity = 0; active_pool_slots = 0;
@@ -1350,10 +1356,10 @@ static bool worldPreloadSpawnWithRetry(const char* source, const char* retrySour
 static bool initNewWorld() {
   world_chunks_frozen=false;
   if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
-  // Pool allocation is the only fallible prerequisite that must happen before
-  // deleting the previous slot. A failed allocation leaves its save untouched.
+  // A failed allocation or spawn preload leaves the previous save untouched (V63ds: the slot is deleted only once
+  // the new spawn area is resident; until then its stored regions are ignored, not read).
   if(!resetPoolAndGrid()) return false;
-  deleteSavedWorldSlot(cfg.world_slot);
+  world_ignore_stored_regions = true;
   stream_offset_x = 0;
   stream_offset_z = 0;
   ring_origin_cx  = 0;
@@ -1371,7 +1377,8 @@ static bool initNewWorld() {
 
   // Resolve the spawn safety area before any gameplay or physics can run.
   if (!worldPreloadSpawnWithRetry("new-world", "new-world-retry")) {
-    platformLog("[World] New world initialization blocked: spawn preload incomplete; retry from menu\n");
+    world_ignore_stored_regions = false;
+    platformLog("[World] New world initialization blocked: spawn preload incomplete; retry from menu (the previous save in this slot is kept)\n");
     return false;
   }
 
@@ -1387,9 +1394,13 @@ static bool initNewWorld() {
   if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
   // The ground scan may adjust spawn height; verify the final body band too.
   if (!worldPreloadSpawnWithRetry("new-world-final", "new-world-final-retry")) {
-    platformLog("[World] New world initialization blocked: final spawn preload incomplete; retry from menu\n");
+    world_ignore_stored_regions = false;
+    platformLog("[World] New world initialization blocked: final spawn preload incomplete; retry from menu (the previous save in this slot is kept)\n");
     return false;
   }
+  // The new spawn area is resident and nothing of it came from flash: now the old save can go.
+  deleteSavedWorldSlot(cfg.world_slot);
+  world_ignore_stored_regions = false;
   if(!saveFullWorldStateToFlash()) platformLog("[World] Initial save failed; world remains active in RAM\n");
   return true;
 }

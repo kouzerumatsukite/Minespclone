@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-10 22:08:45 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `9ddb8ea09747` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-10 22:35:54 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `7e1052fc9ccb` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -45,7 +45,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/engine_config.h` | 1442 | 47 | Compile-time limits and defaults. |
 | `firmware/minespclone/engine.h` | 465 | 23 | Single-translation-unit include order for the engine core. |
 | `firmware/minespclone/generator.h` | 12065 | 233 | Procedural terrain: climate, rivers, shores, caves, trees; generateSubchunk, applyWorldPreset. |
-| `firmware/minespclone/world.h` | 71359 | 1483 | World core: ring window, subchunk pool, residency, chunk streaming, eviction, console commands, ring shift, spawn preload. |
+| `firmware/minespclone/world.h` | 72372 | 1494 | World core: ring window, subchunk pool, residency, chunk streaming, eviction, console commands, ring shift, spawn preload. |
 | `firmware/minespclone/region.h` | 27574 | 478 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
 | `firmware/minespclone/storage.h` | 37107 | 718 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
@@ -119,9 +119,9 @@ EngineConfig:7, BenchRequest:30, SweepStats:32, BlockID:96, __attribute__:114, S
 
 fieldSeed:9, riverDistance:17, coastInfluence:27, desertSuitability:32, climateAt:40, riverAvailability:51, carveRegionalRiver:60, terrainHeight:72, shoreType:121, terrainCave:143, generateTrees:154, generateSubchunk:193, applyWorldPreset:226
 
-### `firmware/minespclone/world.h` (1483 lines)
+### `firmware/minespclone/world.h` (1494 lines)
 
-worldNowMs:39, worldFreeHeap:45, StreamStats:57, PoolRecentEviction:87, worldPoolRecordPhysicsRequest:108, worldPoolSlotRecentlyRequestedByPhysics:116, worldPlayerProtectionBounds:128, worldSubChunkProtectsPlayer:147, worldPoolDiagResetWindow:162, worldPoolDiagReset:166, worldPoolDiagRecordLoad:173, worldPoolDiagRecordEviction:190, WorldStallKind:200, worldStallNote:205, worldStallReport:213, worldPoolDiagReport:223, poolTake:236, poolRelease:243, poolResetFree:249, subchunkGetVoxel:269, subchunkRebuildPyramid:275, subchunkSetVoxelRaw:297, getRingColumn:308, chunkFailByte:332, chunkFailSet:340, chunkFailClear:349, chunkFailDropColumn:355, chunkVictimBlock:361, chunkVictimExpire:366, chunkFailResetAll:371, worldLoadProbe:378, worldStreamStatsReport:388, worldPrintChunksStatus:413, worldCommandTokenEq:442, worldPrintCommandHelp:457, worldHandleConsoleCommand:480, rebuildRenderYBounds:559, worldGetVoxel:572, worldSubChunkResidency:593, worldSubChunkIsKnown:600, worldSetVoxel:607, WorldRegionLogEntry:660, worldRegionFileBytes:663, worldLogRegionAccess:668, worldLogSlotEvent:688, releaseWorldMemoryAfterSave:697, subchunkDistSq3D:716, unloadSubChunk:724, LoadResult:744, loadSubChunkResult:757, loadSubChunkResultImpl:767, loadSingleSubChunk:878, worldPreloadSpawnArea:893, evictFarthestSubChunk:1006, worldHeapLowWarn:1065, streamRetryOneFailed:1081, update3DChunkStreamingImpl:1114, update3DChunkStreaming:1204, tryAllocatePoolBuffer:1212, resetPoolAndGrid:1229, worldRegrowPoolForSpawn:1330, worldPreloadSpawnWithRetry:1340, initNewWorld:1350, continueSavedWorld:1397, shiftWorldRingImpl:1445, shiftWorldRing:1476
+worldNowMs:39, worldFreeHeap:45, StreamStats:57, PoolRecentEviction:87, worldPoolRecordPhysicsRequest:108, worldPoolSlotRecentlyRequestedByPhysics:116, worldPlayerProtectionBounds:128, worldSubChunkProtectsPlayer:147, worldPoolDiagResetWindow:162, worldPoolDiagReset:166, worldPoolDiagRecordLoad:173, worldPoolDiagRecordEviction:190, WorldStallKind:200, worldStallNote:205, worldStallReport:213, worldPoolDiagReport:223, poolTake:236, poolRelease:243, poolResetFree:249, subchunkGetVoxel:269, subchunkRebuildPyramid:275, subchunkSetVoxelRaw:297, getRingColumn:308, chunkFailByte:332, chunkFailSet:340, chunkFailClear:349, chunkFailDropColumn:355, chunkVictimBlock:361, chunkVictimExpire:366, chunkFailResetAll:371, worldLoadProbe:378, worldStreamStatsReport:388, worldPrintChunksStatus:413, worldCommandTokenEq:442, worldPrintCommandHelp:457, worldHandleConsoleCommand:480, rebuildRenderYBounds:559, worldGetVoxel:572, worldSubChunkResidency:593, worldSubChunkIsKnown:600, worldSetVoxel:607, WorldRegionLogEntry:660, worldRegionFileBytes:663, worldLogRegionAccess:668, worldLogSlotEvent:688, releaseWorldMemoryAfterSave:697, subchunkDistSq3D:716, unloadSubChunk:724, LoadResult:744, loadSubChunkResult:760, loadSubChunkResultImpl:770, loadSingleSubChunk:881, worldPreloadSpawnArea:896, evictFarthestSubChunk:1009, worldHeapLowWarn:1068, streamRetryOneFailed:1084, update3DChunkStreamingImpl:1117, update3DChunkStreaming:1207, tryAllocatePoolBuffer:1215, resetPoolAndGrid:1232, worldRegrowPoolForSpawn:1335, worldPreloadSpawnWithRetry:1346, initNewWorld:1356, continueSavedWorld:1408, shiftWorldRingImpl:1456, shiftWorldRing:1487
 
 ### `firmware/minespclone/region.h` (478 lines)
 
