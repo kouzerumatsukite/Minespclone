@@ -5,8 +5,13 @@
 // Input semantics stay with the existing handlers (wifiManagerHandleInput, menu log scroll); only drawing lives here.
 #include "keyboard_layout.h"
 #include "device_oled_menu.h"
+#include "platform_flash.h"   // V63dv: fixed texts in flash
 
 namespace deviceOledScreens {
+// V63dv: a fixed text kept in flash, copied into one shared buffer right before it is drawn. Use one OLED_P per call
+// (a second one in the same expression would overwrite the first).
+static char oled_txt[26];
+#define OLED_P(s) (platformFlashCopy(oled_txt, sizeof oled_txt, platformFlashP(s)), (const char*)oled_txt)
 
 static constexpr int BODY_Y = 16;   // first blue row
 
@@ -50,19 +55,19 @@ struct ScanView {
 static inline void renderScan(OledMenuCanvas& c, const ScanView& v) {
   c.clear();
   char right[12];
-  if (v.state == 2 && v.count) snprintf(right, sizeof(right), "%u found", v.count); else right[0] = 0;
-  titleBand(c, "WI-FI SCAN", right, 10);
+  if (v.state == 2 && v.count) platformSnprintf(right, sizeof(right), "%u found", v.count); else right[0] = 0;
+  titleBand(c, OLED_P("WI-FI SCAN"), right, 10);
   if (v.state == 1) {
-    char line[24] = "Scanning";
+    char line[24]; platformFlashCopy(line, sizeof line, platformFlashP("Scanning"));
     const unsigned dots = (v.tick / 4) % 4;
     for (unsigned i = 0; i < dots; ++i) strcat(line, ".");
     c.drawText(8, 24, line, true);
-    c.drawTextClippedSmall(8, 36, "Please wait", true, 110);
-    c.drawTextClippedSmall(8, 53, "OK: cancel", true, 110);
+    c.drawTextClippedSmall(8, 36, OLED_P("Please wait"), true, 110);
+    c.drawTextClippedSmall(8, 53, OLED_P("OK: cancel"), true, 110);
     return;
   }
   const bool empty = v.state == 3 || !v.count;
-  if (empty) c.drawTextClippedSmall(2, 18, v.state == 3 ? "Scan failed / timed out" : "No networks found", true, 124);
+  if (empty) c.drawTextClippedSmall(2, 18, v.state == 3 ? OLED_P("Scan failed / timed out") : OLED_P("No networks found"), true, 124);
   const int total = (int)v.count + 2, visible = empty ? 3 : 4;
   const int y0 = empty ? 28 : BODY_Y;
   int top = v.cursor - visible + 1; if (top < 0) top = 0;
@@ -77,7 +82,7 @@ static inline void renderScan(OledMenuCanvas& c, const ScanView& v) {
       if (v.locked[i]) lockIcon(c, 91, y + 3, fg);
       rssiBars(c, 102, y + 9, v.rssi[i], fg);
     } else {
-      c.drawTextClipped(2, y + 2, (unsigned)i == v.count ? "Scan Again" : "Back", fg, 100);
+      c.drawTextClipped(2, y + 2, (unsigned)i == v.count ? OLED_P("Scan Again") : OLED_P("Back"), fg, 100);
     }
   }
   if (total > visible) {   // right-edge scroll thumb
@@ -109,7 +114,7 @@ static inline void keyCell(OledMenuCanvas& c, int x, int y, int w, int h, const 
 static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
   const uint8_t pg = kb::page(k.numbers, k.symbols);
   c.clear();
-  titleBand(c, k.ssid, pg == kb::PAGE_SYM ? "SYM" : pg == kb::PAGE_NUM ? "123" : (k.upper && k.lock) ? "CAPS" : k.upper ? "ABC" : "abc", 11);
+  titleBand(c, k.ssid, pg == kb::PAGE_SYM ? OLED_P("SYM") : pg == kb::PAGE_NUM ? OLED_P("123") : (k.upper && k.lock) ? OLED_P("CAPS") : k.upper ? OLED_P("ABC") : OLED_P("abc"), 11);
   const int showIdx = kb::find(kb::SHOW);
   const int textEnd = showIdx >= 0 ? kb::keyAt((uint8_t)showIdx).x - 4 : 124;
   // Password text: no box. Scrolled so the cursor stays visible (the tail while typing at the end).
@@ -143,13 +148,13 @@ static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
     const char* label = one;
     switch (key.kind) {
       case kb::CHAR: one[0] = kb::charOf(key, pg, k.upper); break;
-      case kb::FDEL: label = "del"; break;
-      case kb::CLR: label = k.clearArmed ? "OK?" : "CLR"; break;
-      case kb::MODE: label = pg == kb::PAGE_ABC ? "?123" : "abc"; break;
-      case kb::SPACE: label = "SPACE"; break;
-      case kb::BACK: label = "BACK"; break;
-      case kb::DONE: label = "DONE"; break;
-      case kb::SHOW: label = k.visible ? "HIDE" : "SHOW"; break;
+      case kb::FDEL: label = OLED_P("del"); break;
+      case kb::CLR: label = k.clearArmed ? OLED_P("OK?") : OLED_P("CLR"); break;
+      case kb::MODE: label = pg == kb::PAGE_ABC ? OLED_P("?123") : OLED_P("abc"); break;
+      case kb::SPACE: label = OLED_P("SPACE"); break;
+      case kb::BACK: label = OLED_P("BACK"); break;
+      case kb::DONE: label = OLED_P("DONE"); break;
+      case kb::SHOW: label = k.visible ? OLED_P("HIDE") : OLED_P("SHOW"); break;
     }
     keyCell(c, x, y, w, h, label, sel);
   }
@@ -158,11 +163,11 @@ static inline void renderKeyboard(OledMenuCanvas& c, const KeyboardView& k) {
 // ---- Wi-Fi connect status page.
 static inline void renderConnect(OledMenuCanvas& c, int state, const char* ssid) {
   c.clear();
-  titleBand(c, "WI-FI CONNECT", nullptr, 14);
-  c.drawText(4, 21, state == 1 ? "Connecting..." : state == 2 ? "Connected!" : "Failed", true);
+  titleBand(c, OLED_P("WI-FI CONNECT"), nullptr, 14);
+  c.drawText(4, 21, state == 1 ? OLED_P("Connecting...") : state == 2 ? OLED_P("Connected!") : OLED_P("Failed"), true);
   c.drawTextClippedSmall(4, 32, ssid, true, 120);
-  c.drawTextClippedSmall(4, 42, state == 1 ? "Waiting for DHCP" : state == 2 ? "Credentials saved" : "Settings unchanged", true, 120);
-  c.drawTextClippedSmall(4, 55, "OK: return", true, 120);
+  c.drawTextClippedSmall(4, 42, state == 1 ? OLED_P("Waiting for DHCP") : state == 2 ? OLED_P("Credentials saved") : OLED_P("Settings unchanged"), true, 120);
+  c.drawTextClippedSmall(4, 55, OLED_P("OK: return"), true, 120);
 }
 
 // ---- Log viewer: 5 body rows of 9 px, up to 24 console columns. Alert rows are drawn inverted.
@@ -180,7 +185,7 @@ static constexpr unsigned LOG_ROWS = 5;
 static inline void renderLogWindow(OledMenuCanvas& c, const LogWindow& v) {
   c.clear();
   char right[16];
-  if (v.scroll == 0) snprintf(right, sizeof(right), "END"); else snprintf(right, sizeof(right), "-%u", v.scroll);
+  if (v.scroll == 0) platformSnprintf(right, sizeof(right), "END"); else platformSnprintf(right, sizeof(right), "-%u", v.scroll);
   titleBand(c, v.title, right, 12);
   for (unsigned r = 0; r < v.rows && r < LOG_ROWS; ++r) {
     const int y = 18 + (int)r * 9;
@@ -285,7 +290,7 @@ static inline void ditherView(OledMenuCanvas& c, const uint16_t* view, int srcSt
 struct HudView { int fps; const char* net; int slotsUsed; int slotsTotal; int selectedBlock; const char* blockName; int heapKb; bool lowHeap; const char* alert = nullptr; };
 static inline void gameCrosshair(OledMenuCanvas& c) {
   // 9x9 sprite: '.' = leave the scene untouched, '#' = black, 'o' = white.
-  static const char* const SPR[9] = {
+  static const char SPR[9][10] PROGMEM = {   // V63dv: in flash (was 9 RAM strings + a pointer table)
     "...###...",
     "...#o#...",
     "...#o#...",
@@ -299,7 +304,7 @@ static inline void gameCrosshair(OledMenuCanvas& c) {
   const int x0 = OLED_MENU_W / 2 - 4, y0 = BODY_Y + GAME_ROWS / 2 - 4;
   for (int y = 0; y < 9; y++)
     for (int x = 0; x < 9; x++) {
-      const char k = SPR[y][x];
+      const char k = (char)pgm_read_byte(&SPR[y][x]);
       if (k == '#') c.fillRect(x0 + x, y0 + y, 1, 1, false);
       else if (k == 'o') c.fillRect(x0 + x, y0 + y, 1, 1, true);
     }
@@ -316,13 +321,13 @@ static inline void gameHud(OledMenuCanvas& c, const HudView& h) {
     c.fillRect(0, 0, aw + 4, 8, true);
     c.drawTextClippedSmall(2, 1, h.alert, false, OLED_MENU_W - RIGHT_W - 4);
   } else c.drawTextClippedSmall(2, 1, h.net ? h.net : "", true, OLED_MENU_W - RIGHT_W - 4);
-  snprintf(t, sizeof(t), "heap %dK", h.heapKb);
+  platformSnprintf(t, sizeof(t), "heap %dK", h.heapKb);
   const int w = OledMenuCanvas::textWidthSmall(t);
-  snprintf(t, sizeof(t), "Slot %d/%d [%d] %s", h.slotsUsed, h.slotsTotal, h.selectedBlock, h.blockName ? h.blockName : "");
+  platformSnprintf(t, sizeof(t), "Slot %d/%d [%d] %s", h.slotsUsed, h.slotsTotal, h.selectedBlock, h.blockName ? h.blockName : "");
   c.drawTextClippedSmall(2, 9, t, true, OLED_MENU_W - w - 8);
-  snprintf(t, sizeof(t), "%d fps", h.fps);
+  platformSnprintf(t, sizeof(t), "%d fps", h.fps);
   c.drawTextClippedSmall(OLED_MENU_W - OledMenuCanvas::textWidthSmall(t) - 2, 1, t, true, RIGHT_W);
-  snprintf(t, sizeof(t), "heap %dK", h.heapKb);
+  platformSnprintf(t, sizeof(t), "heap %dK", h.heapKb);
   if (h.lowHeap) { c.fillRect(OLED_MENU_W - w - 4, 8, w + 3, 8, true); c.drawTextClippedSmall(OLED_MENU_W - w - 2, 9, t, false, RIGHT_W); }
   else c.drawTextClippedSmall(OLED_MENU_W - w - 2, 9, t, true, RIGHT_W);
 }
@@ -370,13 +375,13 @@ static void renderSplash(OledMenuCanvas& c, const SplashView& v) {
   c.clear();
   // band (rows 0..15)
   splashBlock(c, 3, 1);
-  c.drawTextBig(22, 4, "MINESPCLONE");
+  c.drawTextBig(22, 4, OLED_P("MINESPCLONE"));
   if (v.version) c.drawTextClippedSmall(OLED_MENU_W - OledMenuCanvas::textWidthSmall(v.version) - 2, 5, v.version, true, 40);
   // body
-  static const char sub[] = "ESP voxel engine";
+  const char* sub = OLED_P("ESP voxel engine");
   c.drawText((OLED_MENU_W - OledMenuCanvas::textWidth(sub)) / 2, 19, sub);
   char info[32];
-  snprintf(info, sizeof info, "%s  %d KB free", v.target ? v.target : "", v.heapKb);
+  platformSnprintf(info, sizeof info, "%s  %d KB free", v.target ? v.target : "", v.heapKb);
   c.drawTextClippedSmall((OLED_MENU_W - OledMenuCanvas::textWidthSmall(info)) / 2, 30, info, true, OLED_MENU_W);
   // terrain: 16 columns of 8 px, heights in 4 px steps
   static const uint8_t h[16] = {3, 3, 4, 4, 3, 2, 2, 3, 4, 5, 5, 4, 3, 3, 4, 3};

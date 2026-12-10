@@ -58,9 +58,13 @@ static bool save_flash_full = false;
 static uint32_t save_flash_full_probe_ms = 0;
 static bool save_quit_mode = false;
 static bool saveFlashFull() { return save_flash_full; }
-static void saveEnterFlashFull(const char* why) {
+// V63dv: fixed save-screen texts stay in flash; SAVE_UI_P copies one into this buffer right before it is drawn.
+static char save_ui_text[28];
+#define SAVE_UI_P(s) (platformFlashCopy(save_ui_text, sizeof save_ui_text, platformFlashP(s)), save_ui_text)
+static void saveEnterFlashFull(const char* whyP) {   // V63dv: whyP is a flash string (platformFlashP)
   if (save_flash_full) return;
   save_flash_full = true;
+  char why[24]; platformFlashCopy(why, sizeof why, whyP);
   save_flash_full_probe_ms = millis() + MINESPCLONE_FLASH_FULL_PROBE_MS;
   platformLog("[save] FLASH FULL (%s): free %lu B of %lu B, floor %lu B. Saves paused, edits kept in RAM, "
               "chunks with unsaved edits stay loaded. Quit to the menu to save and compact.\n",
@@ -81,7 +85,7 @@ static bool saveFlashGate() {
   }
   if (!flashguard::savesAllowed()) {
     flashguard::probe();                      // the cached estimate may be stale; decide on a fresh reading
-    if (!flashguard::savesAllowed()) { saveEnterFlashFull("free space under floor"); return false; }
+    if (!flashguard::savesAllowed()) { saveEnterFlashFull(platformFlashP("free space under floor")); return false; }
   }
   return true;
 }
@@ -140,7 +144,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
     ++save_fail_count;
     save_backoff_active = true; save_backoff_until_ms = millis() + MINESPCLONE_SAVE_BACKOFF_MS;
     // V63be: a failure with flash (nearly) full is not a 5 s glitch: switch to flash-full mode.
-    if (!save_quit_mode && flashguard::probe() && !flashguard::savesAllowed()) saveEnterFlashFull("append failed");
+    if (!save_quit_mode && flashguard::probe() && !flashguard::savesAllowed()) saveEnterFlashFull(platformFlashP("append failed"));
     platformLog("[save] failed chunk %ld,%d,%ld region %ld,%ld reason=append stage=%s in %lu ms | flash used %lu / %lu B | fail #%lu, saves paused %lu s\n",
       (long)gx,sy,(long)gz,(long)rx,(long)rz,regionstore::appendFailName(regionstore::lastAppendFail),
       (unsigned long)((platformMicros()-started)/1000UL),(unsigned long)fsUsed,(unsigned long)fsTotal,
@@ -480,7 +484,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   const int32_t playerRegionX=regionstore::regionCoord(playerChunkX);
   const int32_t playerRegionZ=regionstore::regionCoord(playerChunkZ);
   save_progress_layout=saveMapLayout(playerRegionX,playerRegionZ,playerRegionX,playerRegionZ);
-  platformSaveUiBegin("Preparing save...0%",0,SAVE_UI_RED,save_progress_layout.side);
+  platformSaveUiBegin(SAVE_UI_P("Preparing save...0%"),0,SAVE_UI_RED,save_progress_layout.side);
 
   // Lightweight filename-only pass: count every candidate and find the dirty
   // region bounds. The next pass reads each file's map state exactly once.
@@ -501,7 +505,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     discovery.minZ=discovery.maxZ=playerRegionZ;
   }
   save_progress_layout=saveMapLayout(discovery.minX,discovery.minZ,discovery.maxX,discovery.maxZ);
-  platformSaveUiBegin("Preparing save...0%",0,SAVE_UI_RED,save_progress_layout.side);
+  platformSaveUiBegin(SAVE_UI_P("Preparing save...0%"),0,SAVE_UI_RED,save_progress_layout.side);
 
   // Detailed scan: progressively populate orange overlay cells over the black
   // historical-snapshot background and advance the red preparation bar.
@@ -515,7 +519,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
   }
-  if(!discovery.files)saveProgressDraw("Preparing save...100%",100,SAVE_UI_RED);
+  if(!discovery.files)saveProgressDraw(SAVE_UI_P("Preparing save...100%"),100,SAVE_UI_RED);
 
   // V63be: low flash at quit. Writing the RAM edits needs room, and an overlay that has been compacted
   // into its snapshot frees most of its space, so compact the on-disk overlays FIRST. Only on-disk state is
@@ -523,13 +527,13 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   if(release_world_memory_after_flush&&dirtyColumns&&flashguard::probe()&&
      (save_flash_full||flashguard::freeBytes()<MINESPCLONE_FLASH_LOG_RESERVE)){
     const uint32_t before=flashguard::freeBytes();
-    saveProgressDraw("Low flash: compacting...",0,SAVE_UI_RED);
+    saveProgressDraw(SAVE_UI_P("Low flash: compacting..."),0,SAVE_UI_RED);
     uint32_t deferred=0;bool stopped=false;
     const bool ok=regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,nullptr,nullptr,&stopped,&deferred);
     flashguard::probe();
     platformLog("[save] low flash before quit flush: pre-compaction %s, free %lu -> %lu B, %lu region(s) left\n",
                 ok?"done":"FAILED",(unsigned long)before,(unsigned long)flashguard::freeBytes(),(unsigned long)deferred);
-    saveProgressDraw("Preparing save...100%",100,SAVE_UI_RED);
+    saveProgressDraw(SAVE_UI_P("Preparing save...100%"),100,SAVE_UI_RED);
   }
 
   // Saving phase starts only after discovery is complete. Flush resident dirty
@@ -553,7 +557,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
       const bool full=flashguard::probe()&&flashguard::freeBytes()<MINESPCLONE_FLASH_SAVE_FLOOR;
       if(full)platformLog("[save] quit save stopped: flash full (free %lu B). The game stays open with all edits in RAM.\n",
                           (unsigned long)flashguard::freeBytes());
-      platformSaveUiProgress(full?"FLASH FULL - SAVE FAILED":"SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
+      platformSaveUiProgress(full?SAVE_UI_P("FLASH FULL - SAVE FAILED"):SAVE_UI_P("SAVE FAILED - RETRY"),save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
       return false;
     }
     const int32_t gx=(stream_offset_x>>3)+bestX,gz=(stream_offset_z>>3)+bestZ;
@@ -598,13 +602,13 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   meta.px=player.x;meta.py=player.y;meta.pz=player.z;
   meta.yaw=player.yaw;meta.pitch=player.pitch;
   char path[32];getMetaFilePath(path,sizeof(path),cfg.world_slot);
-  saveProgressDraw("Saving metadata...",50,SAVE_UI_GREEN);
+  saveProgressDraw(SAVE_UI_P("Saving metadata..."),50,SAVE_UI_GREEN);
   static bool metaSaved=false;
   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_META_ATOMIC,
                           metaSaved = writeSavedWorldMetaAtomic(meta));
   if(!metaSaved){
     platformSavePollCancel(false);
-    platformSaveUiProgress("META SAVE FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("META SAVE FAILED - RETRY"),save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
     return false;
   }
   saved_world_exists=true;
@@ -634,18 +638,18 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     compacted = regionstore::compactWorld(dir_path,playerRegionX,playerRegionZ,saveCompactionProgress,
                                           saveShouldStopCompaction,&compactionCancelled,&compactDeferred));
   if(!compacted){
-    platformSaveUiProgress("COMPACTION FAILED - RETRY",save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("COMPACTION FAILED - RETRY"),save_progress_overall,SAVE_UI_RED,save_progress_layout.side);
     return false;
   }
   if(compactionCancelled){
-    platformSaveUiProgress("Saved - compaction paused",100,SAVE_UI_GREEN,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("Saved - compaction paused"),100,SAVE_UI_GREEN,save_progress_layout.side);
     return true;
   }
   if(compactDeferred){
     // V63be: the world is saved (overlays + metadata); only the clean-up of some regions waits for free space.
     platformLog("[save] saved; %lu region(s) not compacted: not enough free flash for the new snapshot (needed %lu B, free %lu B). They load normally and are retried at the next quit.\n",
                 (unsigned long)compactDeferred,(unsigned long)regionstore::lastCompactNeedBytes,(unsigned long)flashguard::freeBytes());
-    platformSaveUiProgress("Saved - low flash",100,SAVE_UI_GREEN,save_progress_layout.side);
+    platformSaveUiProgress(SAVE_UI_P("Saved - low flash"),100,SAVE_UI_GREEN,save_progress_layout.side);
     return true;
   }
   saveProgressRefresh(100,false);

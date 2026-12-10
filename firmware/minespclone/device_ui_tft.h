@@ -12,15 +12,21 @@ static int deviceUiDrawText(const char* text, int x, int y,
                          clipLeft, clipRight);
 }
 
-static int deviceUiDrawTextf(int x, int y, uint16_t foreground,
-                             uint16_t background, const char* format, ...) {
+// V63dv: the format is a flash string; call it through the deviceUiDrawTextf macro below with a literal format.
+static int deviceUiDrawTextfP(int x, int y, uint16_t foreground,
+                              uint16_t background, const char* format, ...) {
   char buffer[128];
   va_list args;
   va_start(args, format);
+#if defined(ESP8266)
+  vsnprintf_P(buffer, sizeof(buffer), format, args);
+#else
   vsnprintf(buffer, sizeof(buffer), format, args);
+#endif
   va_end(args);
   return deviceUiDrawText(buffer, x, y, foreground, background);
 }
+#define deviceUiDrawTextf(x, y, fg, bg, fmt, ...) deviceUiDrawTextfP((x), (y), (fg), (bg), platformFlashP(fmt), ##__VA_ARGS__)
 
 static uint16_t saveUiColor(uint8_t status) {
   return status == SAVE_MAP_YELLOW ? rgb565(255, 220, 0) :
@@ -148,7 +154,8 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
   lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);   // V63de: the viewer runs to the bottom (no footer)
   if (!file) {
     menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
-    menuFontDrawTft("Unable to open log file", 4, 24, TFT_RED, TFT_BLACK, 4, SCREEN_W - 4);
+    char t[24]; platformFlashCopy(t, sizeof t, platformFlashP("Unable to open log file"));
+    menuFontDrawTft(t, 4, 24, TFT_RED, TFT_BLACK, 4, SCREEN_W - 4);
     menuFontEndTft();
     return;
   }
@@ -401,18 +408,18 @@ static void renderWifiManagerTft() {
   if (wifi_ui_page != 2) {
     lcd.fillScreen(bg);
     lcd.fillRect(0, 0, SCREEN_W, 16, head);
-    const char* pageTitle = wifi_ui_page == 1 ? "SCAN WI-FI" : "WI-FI CONNECT";
-    deviceUiDrawText(pageTitle, 4, 4, TFT_CYAN, head);
+    if (wifi_ui_page == 1) deviceUiDrawTextf(4, 4, TFT_CYAN, head, "SCAN WI-FI");
+    else deviceUiDrawTextf(4, 4, TFT_CYAN, head, "WI-FI CONNECT");
   }
 
   if (wifi_ui_page == 1) {
     if (wifi_scan_state == 1) {
-      deviceUiDrawText("Scanning nearby networks...", 8, 40, TFT_YELLOW, bg);
-      deviceUiDrawText("Please wait", 8, 54, TFT_LIGHTGREY, bg);
-      deviceUiDrawText("SELECT: CANCEL", 8, 116, TFT_CYAN, bg);
+      deviceUiDrawTextf(8, 40, TFT_YELLOW, bg, "Scanning nearby networks...");
+      deviceUiDrawTextf(8, 54, TFT_LIGHTGREY, bg, "Please wait");
+      deviceUiDrawTextf(8, 116, TFT_CYAN, bg, "SELECT: CANCEL");
     } else {
-      if (wifi_scan_state == 3) deviceUiDrawText("Scan failed or timed out", 4, 20, TFT_LIGHTGREY, bg);
-      else if (!wifi_scan_count) deviceUiDrawText("No networks found", 4, 20, TFT_LIGHTGREY, bg);
+      if (wifi_scan_state == 3) deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Scan failed or timed out");
+      else if (!wifi_scan_count) deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "No networks found");
       else deviceUiDrawTextf(4, 20, TFT_LIGHTGREY, bg, "Found %u networks", (unsigned)wifi_scan_count);
       const int total = (int)wifi_scan_count + 2;
       const int visible = 8;
@@ -431,11 +438,11 @@ static void renderWifiManagerTft() {
           deviceUiDrawText(ssidLabel, 3, y + 1, rowFg, rowBg, 3, 88);
           deviceUiDrawTextf(91, y + 1, rowFg, rowBg, "%d", (int)wifi_scan_rssi[index]);
           deviceUiDrawText(wifi_scan_locked[index] ? "*" : "-", 118, y + 1, rowFg, rowBg, 118, SCREEN_W);
-        } else if (index == wifi_scan_count) deviceUiDrawText("Scan Again", 3, y + 1, rowFg, rowBg);
-        else deviceUiDrawText("Back", 3, y + 1, rowFg, rowBg);
+        } else if (index == wifi_scan_count) deviceUiDrawTextf(3, y + 1, rowFg, rowBg, "Scan Again");
+        else deviceUiDrawTextf(3, y + 1, rowFg, rowBg, "Back");
       }
     }
-    if (wifi_scan_state != 1) deviceUiDrawText("UP/DN  SELECT", 4, 116, TFT_CYAN, bg);
+    if (wifi_scan_state != 1) deviceUiDrawTextf(4, 116, TFT_CYAN, bg, "UP/DN  SELECT");
   } else if (wifi_ui_page == 2) {
     deviceUiKeyboard::State keyboardState = {
       wifi_keyboard_upper != 0,
@@ -454,10 +461,14 @@ static void renderWifiManagerTft() {
     deviceUiKeyboard::render(wifiKeyboardTftBackend, keyboardState);
   } else if (wifi_ui_page == 3) {
     const uint16_t statusFg = wifi_manager_connect_state == 1 ? TFT_YELLOW : wifi_manager_connect_state == 2 ? TFT_GREEN : TFT_RED;
-    deviceUiDrawText(wifi_manager_connect_state == 1 ? "Connecting..." : wifi_manager_connect_state == 2 ? "Connected!" : "Connection failed", 8, 38, statusFg, bg);
+    if (wifi_manager_connect_state == 1) deviceUiDrawTextf(8, 38, statusFg, bg, "Connecting...");
+    else if (wifi_manager_connect_state == 2) deviceUiDrawTextf(8, 38, statusFg, bg, "Connected!");
+    else deviceUiDrawTextf(8, 38, statusFg, bg, "Connection failed");
     deviceUiDrawTextf(8, 54, TFT_WHITE, bg, "%.20s", wifi_candidate_ssid);
-    deviceUiDrawText(wifi_manager_connect_state == 1 ? "Waiting for DHCP..." : wifi_manager_connect_state == 2 ? "Credentials saved" : "Saved settings unchanged", 8, 78, TFT_LIGHTGREY, bg);
-    deviceUiDrawText("SELECT: RETURN", 8, 112, TFT_LIGHTGREY, bg);
+    if (wifi_manager_connect_state == 1) deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Waiting for DHCP...");
+    else if (wifi_manager_connect_state == 2) deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Credentials saved");
+    else deviceUiDrawTextf(8, 78, TFT_LIGHTGREY, bg, "Saved settings unchanged");
+    deviceUiDrawTextf(8, 112, TFT_LIGHTGREY, bg, "SELECT: RETURN");
   }
   if (wifi_ui_page != 2) lcd.drawFastHLine(0, 126, SCREEN_W, TFT_DARKGREY);
 }
@@ -487,7 +498,7 @@ static void renderMenuScreenTft() {
                         menu_live_console_top, menu_live_console_rows);
       menu_status_dirty = false;
       menu_console_dirty = false;
-      menuRenderDiagFinish(renderStartedUs, "console-only");
+      menuRenderDiagFinish(renderStartedUs, platformFlashP("console-only"));
     }
     return;
   }
@@ -500,7 +511,7 @@ static void renderMenuScreenTft() {
   menuBuildItems(items, values, count);
   menuAssignTftDescriptions(items, count);
   if (count <= 0) {
-    menuRenderDiagFinish(renderStartedUs, "empty");
+    menuRenderDiagFinish(renderStartedUs, platformFlashP("empty"));
     return;
   }
   if (menu_cursor < 0) menu_cursor = 0;
@@ -555,7 +566,7 @@ static void renderMenuScreenTft() {
     menuFontEndTft();
     menu_status_dirty = false;
     menu_console_dirty = false;
-    menuRenderDiagFinish(renderStartedUs, "log");
+    menuRenderDiagFinish(renderStartedUs, platformFlashP("log"));
     return;
   }
   if (menu_show_file_log) {
@@ -563,7 +574,7 @@ static void renderMenuScreenTft() {
     menuLogRenderSavedFile(menuLogViewRows());   // V63de: no STA/AP footer
     menu_status_dirty = false;
     menu_console_dirty = false;
-    menuRenderDiagFinish(renderStartedUs, "saved-log");
+    menuRenderDiagFinish(renderStartedUs, platformFlashP("saved-log"));
     return;
   }
 
@@ -638,7 +649,7 @@ static void renderMenuScreenTft() {
   menuRenderConsole(true, true, menu_live_console_top, menu_live_console_rows);
   menu_status_dirty = false;
   menu_console_dirty = false;
-  menuRenderDiagFinish(renderStartedUs, "full");
+  menuRenderDiagFinish(renderStartedUs, platformFlashP("full"));
 }
 
 

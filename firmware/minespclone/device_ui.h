@@ -578,20 +578,22 @@ struct MenuSetting {
   MenuItemId id;
   const char* (*value)(char* buf, size_t cap);   // text shown at the right of the row, or nullptr
   void (*act)(const MenuInput& in);              // adjust / execute; nullptr when the row has no behaviour of its own
-  const char* (*label)();                        // optional dynamic label; nullptr = descriptor name
+  const char* (*label)(char* buf, size_t cap);   // optional dynamic label (V63dv: written into buf); nullptr = descriptor name
 };
 
 #define MENU_VAL(name) static const char* name(char* b, size_t n)
 #define MENU_ACT(name) static void name(const MenuInput& in)
 #define MENU_FMT(...) (platformSnprintf(b, n, __VA_ARGS__), b)
+// V63dv: a fixed value or label kept in flash, copied into the row's buffer (a plain literal costs DRAM on the ESP8266)
+#define MENU_STR(s) (platformFlashCopy(b, n, platformFlashP(s)), b)
 
 // Play
 MENU_VAL(mvPlaySlot) { return MENU_FMT("Slot %u", (unsigned)cfg.world_slot + 1U); }
 MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); refreshSavedWorldFlag(); menuRedraw(); }
-MENU_VAL(mvPlayMode) { (void)b; (void)n; return cfg.play_mode == 0 ? "LCD Only" : (cfg.play_mode == 2 ? "LCD+Srv" : "Server"); }
+MENU_VAL(mvPlayMode) { return cfg.play_mode == 0 ? MENU_STR("LCD Only") : (cfg.play_mode == 2 ? MENU_STR("LCD+Srv") : MENU_STR("Server")); }
 MENU_ACT(maPlayMode) { cfg.play_mode = (cfg.play_mode + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); menuRedraw(); }
 MENU_ACT(maPlayContinue) { if (in.select && !startWorldFromMenu()) platformLog("Cannot start world\n"); }
-static const char* mlPlayContinue() { return saved_world_exists ? nullptr : "Continue (New)"; }
+MENU_VAL(mlPlayContinue) { return saved_world_exists ? nullptr : MENU_STR("Continue (New)"); }
 // New World
 MENU_VAL(mvNwPreset) { return MENU_FMT("%.12s", terrainName(cfg.world_preset)); }
 MENU_ACT(maNwPreset) { applyWorldPreset((cfg.world_preset + (in.delta > 0 ? 1 : PRESET_COUNT-1)) % PRESET_COUNT); menuRedraw(); }
@@ -648,7 +650,8 @@ MENU_ACT(maEnPool) {
   const unsigned requested_bytes = cfg.max_pool_slots ? (unsigned)cfg.max_pool_slots * slot_bytes : 0U;
   if (previous_slots != cfg.max_pool_slots) {
     if (cfg.max_pool_slots)
-      platformLog("[CONFIG] Slab Pool: %s -> %u slots\n", previous_slots ? "Manual" : "Auto", (unsigned)cfg.max_pool_slots);
+      { if (previous_slots) platformLog("[CONFIG] Slab Pool: Manual -> %u slots\n", (unsigned)cfg.max_pool_slots);
+        else platformLog("[CONFIG] Slab Pool: Auto -> %u slots\n", (unsigned)cfg.max_pool_slots); }
     else
       platformLog("[CONFIG] Slab Pool: Manual -> Auto\n");
     if (cfg.max_pool_slots)
@@ -692,12 +695,12 @@ MENU_VAL(mvRnFov) { return MENU_FMT("%u%%", (unsigned)cfg.fov_pct); }
 MENU_ACT(maRnFov) { int f = (int)cfg.fov_pct + in.delta * 4; if (f < 56) f = 96; if (f > 96) f = 56; cfg.fov_pct = (uint8_t)f; saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnSteps) { return MENU_FMT("%u", (unsigned)cfg.max_ray_steps); }
 MENU_ACT(maRnSteps) { int s = (int)cfg.max_ray_steps + in.delta * 4; if (s < 24) s = 56; if (s > 56) s = 24; cfg.max_ray_steps = (uint8_t)s; saveConfig(); menuRedraw(); }
-static const char* mlRnSteps() { return renderer_mode == 1 ? "Max Depth" : nullptr; }
-MENU_VAL(mvRnFog) { (void)b; (void)n; return cfg.fog_enabled ? "ON" : "OFF"; }
+MENU_VAL(mlRnSteps) { return renderer_mode == 1 ? MENU_STR("Max Depth") : nullptr; }
+MENU_VAL(mvRnFog) { return cfg.fog_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnFog) { (void)in; cfg.fog_enabled = !cfg.fog_enabled; saveConfig(); menuRedraw(); }
-MENU_VAL(mvRnCross) { (void)b; (void)n; return cfg.show_crosshair ? "ON" : "OFF"; }
+MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
-MENU_VAL(mvRnRenderer) { (void)b; (void)n; return renderer_mode == 3 ? "Plane AoS" : renderer_mode == 2 ? "Plane SoA" : renderer_mode == 1 ? "V-Sweep" : "HDDA"; }
+MENU_VAL(mvRnRenderer) { return renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") : renderer_mode == 1 ? MENU_STR("V-Sweep") : MENU_STR("HDDA"); }
 MENU_ACT(maRnRenderer) {
   renderer_mode = (renderer_mode + (in.delta < 0 ? 3U : 1U)) % 4U;
   vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menuRedraw();
@@ -717,33 +720,35 @@ MENU_ACT(maDpOutput) {
   applyOutputMode(); lcd_interlace_phase = 0; saveConfig(); menuRedraw();
   oled_game_clear_pending = true;
 }
-MENU_VAL(mvDpInterlace) { (void)b; (void)n; return cfg.interlaced_lcd ? "ON" : "OFF"; }
+MENU_VAL(mvDpInterlace) { return cfg.interlaced_lcd ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maDpInterlace) { (void)in; cfg.interlaced_lcd = !cfg.interlaced_lcd; saveConfig(); menuRedraw(); }
 MENU_VAL(mvDpBright) { return MENU_FMT("%+d", (int)oled_brightness); }
 MENU_ACT(maDpBright) { int v = (int)oled_brightness + in.delta; if (v < -4) v = 4; if (v > 4) v = -4; oled_brightness = (int8_t)v; saveConfig(); menuRedraw(); }
-MENU_VAL(mvDpInvert) { (void)b; (void)n; return oled_invert ? "ON" : "OFF"; }
+MENU_VAL(mvDpInvert) { return oled_invert ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maDpInvert) { (void)in; oled_invert = !oled_invert; saveConfig(); menuRedraw(); }
 // Wi-Fi
-MENU_VAL(mvWfMode) { (void)b; (void)n; return cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP Only" : "STA Only"); }
+MENU_VAL(mvWfMode) { return cfg.wifi_mode == 0 ? MENU_STR("AP+STA") : (cfg.wifi_mode == 1 ? MENU_STR("AP Only") : MENU_STR("STA Only")); }
 // V63cg: the mode is chosen on its own page (MENU_PAGE_WIFI_MODE); the Wi-Fi Settings row only opens it, so a stray
 // press or left/right there no longer switches the mode. Picking the current mode again just returns.
 static void menuWifiModePick(uint8_t mode) {
   if (mode != cfg.wifi_mode) {
     cfg.wifi_mode = mode;
     saveConfig();
-    platformLog("[WIFI] Mode set to %s\n", mode == 0 ? "AP+STA" : (mode == 1 ? "AP only" : "STA only"));
+    if (mode == 0) platformLog("[WIFI] Mode set to AP+STA\n");
+    else if (mode == 1) platformLog("[WIFI] Mode set to AP only\n");
+    else platformLog("[WIFI] Mode set to STA only\n");
     applyWifiConfig();
   }
   menuLeavePage(MENU_PAGE_WIFI_SETTINGS);
 }
-MENU_VAL(mvWfMode0) { (void)b; (void)n; return cfg.wifi_mode == 0 ? "current" : nullptr; }
-MENU_VAL(mvWfMode1) { (void)b; (void)n; return cfg.wifi_mode == 1 ? "current" : nullptr; }
-MENU_VAL(mvWfMode2) { (void)b; (void)n; return cfg.wifi_mode == 2 ? "current" : nullptr; }
+MENU_VAL(mvWfMode0) { return cfg.wifi_mode == 0 ? MENU_STR("current") : nullptr; }
+MENU_VAL(mvWfMode1) { return cfg.wifi_mode == 1 ? MENU_STR("current") : nullptr; }
+MENU_VAL(mvWfMode2) { return cfg.wifi_mode == 2 ? MENU_STR("current") : nullptr; }
 MENU_ACT(maWfMode0) { if (in.select) menuWifiModePick(0); }
 MENU_ACT(maWfMode1) { if (in.select) menuWifiModePick(1); }
 MENU_ACT(maWfMode2) { if (in.select) menuWifiModePick(2); }
 // V63cg: captive portal + DNS on the ESP's AP and mDNS name minespclone.local (server.h netPortalApply).
-MENU_VAL(mvWfPortal) { (void)b; (void)n; return net_portal_enabled ? "ON" : "OFF"; }
+MENU_VAL(mvWfPortal) { return net_portal_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maWfPortal) {
   (void)in;
   net_portal_enabled = !net_portal_enabled;
@@ -762,9 +767,9 @@ MENU_ACT(maLgShow) {
 }
 // Log to Flash: OFF, Instant, 1s .. 60s (flush interval while recording). Position 0 = OFF, k = LOG_FLUSH_SECONDS[k-1].
 MENU_VAL(mvLgRecord) {
-  if (!menu_log_record_enabled) return "OFF";
+  if (!menu_log_record_enabled) return MENU_STR("OFF");
   const unsigned sec = LOG_FLUSH_SECONDS[log_flush_index < LOG_FLUSH_COUNT ? log_flush_index : 5];
-  return sec ? MENU_FMT("%us", sec) : "Instant";
+  return sec ? MENU_FMT("%us", sec) : MENU_STR("Instant");
 }
 MENU_ACT(maLgRecord) {
   const int positions = LOG_FLUSH_COUNT + 1;
@@ -774,19 +779,24 @@ MENU_ACT(maLgRecord) {
   if (enabled) log_flush_index = (uint8_t)(next - 1);
   const bool saved = menuLogSaveOptions();
   if (enabled != menu_log_record_enabled) {
-    if (menuLogSetRecording(enabled)) platformLog("[LOG] File recording %s\n", enabled ? "enabled" : "disabled");
-    else platformLog("[LOG] ERROR | Could not %s file recording\n", enabled ? "enable" : "disable");
+    const bool ok = menuLogSetRecording(enabled);
+    if (ok && enabled) platformLog("[LOG] File recording enabled\n");
+    else if (ok) platformLog("[LOG] File recording disabled\n");
+    else if (enabled) platformLog("[LOG] ERROR | Could not enable file recording\n");
+    else platformLog("[LOG] ERROR | Could not disable file recording\n");
   }
-  if (enabled) platformLog("[LOG] Flash flush every %u s%s\n", (unsigned)LOG_FLUSH_SECONDS[log_flush_index], saved ? "" : " (not saved)");
+  if (enabled && saved) platformLog("[LOG] Flash flush every %u s\n", (unsigned)LOG_FLUSH_SECONDS[log_flush_index]);
+  else if (enabled) platformLog("[LOG] Flash flush every %u s (not saved)\n", (unsigned)LOG_FLUSH_SECONDS[log_flush_index]);
   menuRedraw();
 }
-MENU_VAL(mvLgEnabled) { (void)b; (void)n; return log_enabled ? "ON" : "OFF"; }
+MENU_VAL(mvLgEnabled) { return log_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maLgEnabled) {
   (void)in;
   if (log_enabled) platformLog("[LOG] Logging disabled (error lines still shown)\n");
   log_enabled = !log_enabled;
   const bool saved = menuLogSaveOptions();
-  if (log_enabled) platformLog("[LOG] Logging enabled%s\n", saved ? "" : " (not saved)");
+  if (log_enabled && saved) platformLog("[LOG] Logging enabled\n");
+  else if (log_enabled) platformLog("[LOG] Logging enabled (not saved)\n");
   menuRedraw();
 }
 // One checkbox per LogCategory (log_filter.h).
@@ -796,7 +806,7 @@ static void menuLogToggleCategory(uint8_t cat) {
   menuRedraw();
 }
 #define LOGCAT_ROW(fn, cat) \
-  MENU_VAL(mvLc##fn) { (void)b; (void)n; return (log_category_mask & (1U << (cat))) ? "[x]" : "[ ]"; } \
+  MENU_VAL(mvLc##fn) { return (log_category_mask & (1U << (cat))) ? MENU_STR("[x]") : MENU_STR("[ ]"); } \
   MENU_ACT(maLc##fn) { (void)in; menuLogToggleCategory(cat); }
 LOGCAT_ROW(Chunk, LOGCAT_CHUNK)
 LOGCAT_ROW(Slot, LOGCAT_SLOT)
@@ -806,11 +816,12 @@ LOGCAT_ROW(Oled, LOGCAT_OLED)
 LOGCAT_ROW(Debug, LOGCAT_DEBUG)
 LOGCAT_ROW(Other, LOGCAT_OTHER)
 #undef LOGCAT_ROW
-MENU_VAL(mvLgWs) { (void)b; (void)n; return menu_log_ws_enabled ? "ON" : "OFF"; }
+MENU_VAL(mvLgWs) { return menu_log_ws_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maLgWs) {
   const bool enabled = !menu_log_ws_enabled;
   const bool saved = menuLogSetWs(enabled);
-  platformLog("[LOG] WebSocket logging %s%s\n", enabled ? "enabled" : "disabled", saved ? "" : " (not saved)");
+  if (enabled) platformLog("[LOG] WebSocket logging enabled%s\n", saved ? "" : " (not saved)");
+  else platformLog("[LOG] WebSocket logging disabled%s\n", saved ? "" : " (not saved)");
   menuRedraw();
 }
 MENU_ACT(maLgWipeConfirm) {
@@ -910,8 +921,9 @@ static const MenuItemId menu_erase_items[4] = {MENU_ITEM_NONE, MENU_ITEM_EXP_RES
 static void menuEraseAsk(uint8_t level) { menu_erase_level = level; menuEnterPage(MENU_PAGE_ERASE_CONFIRM); menu_cursor = 0; }
 static void menuEraseAndRestart(uint8_t level) {
   if (level < 1 || level > 3) return;
-  platformLog("[UI] %s, then restart\n", level == 3 ? "Factory reset: settings and the whole file system"
-                                        : level == 2 ? "Reset settings and delete session logs" : "Reset settings");
+  if (level == 3) platformLog("[UI] Factory reset: settings and the whole file system, then restart\n");
+  else if (level == 2) platformLog("[UI] Reset settings and delete session logs, then restart\n");
+  else platformLog("[UI] Reset settings, then restart\n");
   menu_log_record_enabled = false;
   menuLogCloseRecorder();                                  // flushes and closes the open session first
   for (size_t i = 0; i < CONFIG_EEPROM_BYTES; ++i) EEPROM.write((int)i, 0xFF);   // no magic -> defaults on boot
@@ -959,8 +971,8 @@ MENU_ACT(maEraseCancel) {
   if (row >= 0) menu_cursor = (int8_t)row;
 }
 MENU_ACT(maEraseConfirm) { if (in.select) menuEraseAndRestart(menu_erase_level); }
-static const char* mlEraseConfirm() {
-  return menu_erase_level == 3 ? "Erase everything" : menu_erase_level == 2 ? "Erase settings+logs" : "Erase settings";
+MENU_VAL(mlEraseConfirm) {
+  return menu_erase_level == 3 ? MENU_STR("Erase everything") : menu_erase_level == 2 ? MENU_STR("Erase settings+logs") : MENU_STR("Erase settings");
 }
 
 // Others (V63ct)
@@ -1054,13 +1066,15 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
   count = menuItemCountForState();
   if (app_state == STATE_MENU_LOG_FILES) {
     if (!menu_log_file_count) {
-      menuSetItem(items[0], "No Saved Logs", nullptr);
+      platformFlashCopy(menu_label_pool[0], sizeof(menu_label_pool[0]), platformFlashP("No Saved Logs"));
+      menuSetItem(items[0], menu_label_pool[0], nullptr);
       menuSetItem(items[1], menuLabelForRow(1), nullptr);
     } else {
       for (unsigned i = 0; i < menu_log_file_count; ++i) {
         const char* digits = menu_log_files[i] + 8;
         platformSnprintf(values[i], sizeof(values[i]), "#%.6s", digits);
-        menuSetItem(items[i], "Session", values[i]);
+        platformFlashCopy(menu_label_pool[i & 7], sizeof(menu_label_pool[0]), platformFlashP("Session"));
+        menuSetItem(items[i], menu_label_pool[i & 7], values[i]);
       }
       menuSetItem(items[menu_log_file_count], menuLabelForRow((int)menu_log_file_count), nullptr);
     }
@@ -1072,7 +1086,7 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     MenuSetting st;
     if (menuSettingFor(menuTftItemIdForIndex(i), st)) {
       if (st.value) value = st.value(values[i], sizeof(values[i]));
-      if (st.label) label = st.label();
+      if (st.label) label = st.label(menu_label_pool[i & 7], sizeof(menu_label_pool[0]));
     }
     menuSetItem(items[i], label ? label : menuLabelForRow(i), value);
   }
@@ -1112,34 +1126,40 @@ static void menuLogSelectionHint() {
     platformLog("[MEM] Region cache: %u | %u B\n",
                 (unsigned)regionstore::configuredCache(), (unsigned)regionstore::cacheBytes());
   } else if (app_state == STATE_MENU_WIFI && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_WIFI_MODE) {
-    platformLog("[WIFI] Mode: %s\n", cfg.wifi_mode == 0 ? "AP+STA" : (cfg.wifi_mode == 1 ? "AP only" : "STA only"));
+    if (cfg.wifi_mode == 0) platformLog("[WIFI] Mode: AP+STA\n");
+    else if (cfg.wifi_mode == 1) platformLog("[WIFI] Mode: AP only\n");
+    else platformLog("[WIFI] Mode: STA only\n");
   } else if (app_state == STATE_MENU_WIFI && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_WIFI_RECONNECT) {
     platformLog("[WIFI] STA: %s\n", ws_ctrl.sta_ip_str);
   }
 }
 
-static const char* menuTitleForState() {
-  if (menuViewingAbout()) return "ABOUT";
-  return app_state == STATE_MENU_MAIN ? "MINESPCLONE MENU" :
-         app_state == STATE_MENU_PLAY ? "PLAY GAME" :
-         app_state == STATE_MENU_NEW_WORLD ? "NEW WORLD" :
-         app_state == STATE_MENU_ENGINE ? "ENGINE SETTINGS" :
-         app_state == STATE_MENU_RENDER ? "RENDER SETTINGS" :
-         app_state == STATE_MENU_DISPLAY ? "DISPLAY SETTINGS" :
-         app_state == STATE_MENU_WIFI ? "WI-FI SETTINGS" :
-         app_state == STATE_MENU_LOG_SETTINGS ? "LOG SETTINGS" :
-         app_state == STATE_MENU_LOG_CATEGORIES ? "LOG CATEGORIES" :
-         app_state == STATE_MENU_LOG_STORAGE ? "LOG STORAGE" :
-         app_state == STATE_MENU_LOG_TRIM_CONFIRM ? "DELETE OLD LOGS?" :
-         app_state == STATE_MENU_WIFI_MODE ? "WI-FI MODE" :
-         app_state == STATE_MENU_OTHERS ? "OTHERS" :
-         app_state == STATE_MENU_EXPERIMENTAL ? "EXPERIMENTAL" :
-         app_state == STATE_MENU_ERASE_CONFIRM ? (menu_erase_level == 3 ? "FACTORY RESET?" :
-                                                  menu_erase_level == 2 ? "SETTINGS+LOGS?" : "RESET SETTINGS?") :
-         app_state == STATE_MENU_LOG_FILES ? "SAVED LOGS" : "WIPE LOGS?";
+static const char* menuTitleForState() {   // V63dv: titles in flash, copied into one buffer
+  static char t[18];
+  const char* p;
+  if (menuViewingAbout()) p = platformFlashP("ABOUT");
+  else p = app_state == STATE_MENU_MAIN ? platformFlashP("MINESPCLONE MENU") :
+         app_state == STATE_MENU_PLAY ? platformFlashP("PLAY GAME") :
+         app_state == STATE_MENU_NEW_WORLD ? platformFlashP("NEW WORLD") :
+         app_state == STATE_MENU_ENGINE ? platformFlashP("ENGINE SETTINGS") :
+         app_state == STATE_MENU_RENDER ? platformFlashP("RENDER SETTINGS") :
+         app_state == STATE_MENU_DISPLAY ? platformFlashP("DISPLAY SETTINGS") :
+         app_state == STATE_MENU_WIFI ? platformFlashP("WI-FI SETTINGS") :
+         app_state == STATE_MENU_LOG_SETTINGS ? platformFlashP("LOG SETTINGS") :
+         app_state == STATE_MENU_LOG_CATEGORIES ? platformFlashP("LOG CATEGORIES") :
+         app_state == STATE_MENU_LOG_STORAGE ? platformFlashP("LOG STORAGE") :
+         app_state == STATE_MENU_LOG_TRIM_CONFIRM ? platformFlashP("DELETE OLD LOGS?") :
+         app_state == STATE_MENU_WIFI_MODE ? platformFlashP("WI-FI MODE") :
+         app_state == STATE_MENU_OTHERS ? platformFlashP("OTHERS") :
+         app_state == STATE_MENU_EXPERIMENTAL ? platformFlashP("EXPERIMENTAL") :
+         app_state == STATE_MENU_ERASE_CONFIRM ? (menu_erase_level == 3 ? platformFlashP("FACTORY RESET?") :
+                                                  menu_erase_level == 2 ? platformFlashP("SETTINGS+LOGS?") : platformFlashP("RESET SETTINGS?")) :
+         app_state == STATE_MENU_LOG_FILES ? platformFlashP("SAVED LOGS") : platformFlashP("WIPE LOGS?");
+  platformFlashCopy(t, sizeof t, p);
+  return t;
 }
 
-static void menuRenderDiagFinish(uint32_t startedUs, const char* kind) {
+static void menuRenderDiagFinish(uint32_t startedUs, const char* kindP) {   // V63dv: kindP is a flash string
   const uint32_t elapsedUs = (uint32_t)(micros() - startedUs);
   static uint32_t maxElapsedUs = 0;
   static uint32_t lastReportMs = 0;
@@ -1148,6 +1168,7 @@ static void menuRenderDiagFinish(uint32_t startedUs, const char* kind) {
   // Keep the diagnostic quiet during rapidly refreshed log/status views while
   // still reporting unusually slow draws immediately.
   if ((uint32_t)(nowMs - lastReportMs) >= 1000U || elapsedUs >= 50000U) {
+    char kind[14]; platformFlashCopy(kind, sizeof kind, kindP);
     platformSerialPrintf("[MENU-RENDER] %s total=%lu us max=%lu us heap=%u\n",
                   kind, (unsigned long)elapsedUs, (unsigned long)maxElapsedUs,
                   (unsigned)ESP.getFreeHeap());
@@ -1540,7 +1561,9 @@ static void uiTrace() {
   if (prev == (int)STATE_PLAYING && seen_play) platformLog("[UI] gameplay stopped, back in the %s menu\n", UI_MENU_KIND);
   if (menu_show_log) platformLog("[UI] %s menu | viewing live log\n", UI_MENU_KIND);
   else if (menu_show_file_log) platformLog("[UI] %s menu | viewing saved log %s (%u rows)\n", UI_MENU_KIND, menu_log_view_path, menu_saved_log_total_rows);
-  else if (kind >= 3) platformLog("[UI] %s menu | %s\n", UI_MENU_KIND, kind == 3 ? "Wi-Fi scan list" : kind == 4 ? "Wi-Fi password keyboard" : "Wi-Fi connecting");
+  else if (kind == 3) platformLog("[UI] %s menu | Wi-Fi scan list\n", UI_MENU_KIND);
+  else if (kind == 4) platformLog("[UI] %s menu | Wi-Fi password keyboard\n", UI_MENU_KIND);
+  else if (kind > 4) platformLog("[UI] %s menu | Wi-Fi connecting\n", UI_MENU_KIND);
   else platformLog("[UI] %s menu | page %s\n", UI_MENU_KIND, title);
 }
 

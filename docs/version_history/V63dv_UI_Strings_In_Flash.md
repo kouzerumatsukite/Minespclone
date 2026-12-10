@@ -1,0 +1,10 @@
+# V63dv — UI Strings In Flash
+**Timestamp:** 2026-12-10 23:38 WITA (UTC+08:00)
+The owner's V63du build (`.map`/`.elf`, 2026-12-10 23:33): .rodata 10,988 → 10,208 B (−780 B; estimate was ~680 B), .bss and .data unchanged; static RAM 46,868 → 46,088 B. This version continues the string sweep through the next four files (literals still in DRAM per the V63dt ELF: `device_ui.h` 714 B, `device_ui_tft.h` 456 B, `device_oled_screens.h` 428 B, `storage.h` 259 B).
+- `device_ui.h`: `MENU_STR("…")` copies a fixed row value into the row's buffer (ON/OFF, modes, renderer names, "current", "[x]"…). Dynamic labels (`MenuSetting::label`) now take a buffer too, filled into `menu_label_pool[row]` ("Continue (New)", "Max Depth", the erase labels; "No Saved Logs", "Session"). `menuTitleForState` copies the page title from flash into an 18 B buffer. Log lines that passed literals through `%s` (Wi-Fi mode, recording on/off, "(not saved)", pool Manual/Auto, the three resets, Wi-Fi sub-screens) are split into one flash format per case; the text written is unchanged. `menuRenderDiagFinish` takes a flash name.
+- `storage.h`: save-screen texts via `SAVE_UI_P("…")` (one 28 B buffer); `saveEnterFlashFull` takes a flash reason.
+- `device_ui_tft.h`: `deviceUiDrawTextf` is a macro over `deviceUiDrawTextfP` with a flash format (`vsnprintf_P` on the ESP8266); fixed Wi-Fi manager texts are drawn through it; "Unable to open log file" is copied before drawing.
+- `device_oled_screens.h`: includes `platform_flash.h`; `OLED_P("…")` (one 26 B buffer, one use per call) for the Wi-Fi scan/connect/keyboard texts and the splash; `platformSnprintf` for its formats; the 9×9 crosshair is a `PROGMEM` char table read with `pgm_read_byte`.
+- Estimated saving about 1.65 KB (1,719 B of literals, minus 72 B of new buffers); the next `.map` gives the number.
+- Checks: TFT and OLED goldens unchanged; `tools/ui_capture.sh` (83 TFT and 146 OLED menu frames) and `tools/oled_screens_preview.sh` (46 screens) render pixel-identical before and after the change.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP.
