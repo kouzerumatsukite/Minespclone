@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-10 20:57:31 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `00ee0101f76c` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-10 21:51:33 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `b7db81f80345` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -57,9 +57,9 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_ui.h` | 79769 | 1713 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
 | `firmware/minespclone/device_ui_tft.h` | 33217 | 687 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
 | `firmware/minespclone/device_ui_oled.h` | 20055 | 403 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
-| `firmware/minespclone/device_log.h` | 35004 | 712 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
+| `firmware/minespclone/device_log.h` | 34944 | 711 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
 | `firmware/minespclone/device_player.h` | 6186 | 163 | Gameplay input to engineStepPhysics (V63cs). |
-| `firmware/minespclone/device_px1_bench.h` | 16532 | 338 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
+| `firmware/minespclone/device_px1_bench.h` | 16703 | 340 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
 | `firmware/minespclone/device_diagnostics.h` | 48705 | 1042 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/device_font.h` | 3199 | 78 | Device font adapter. |
@@ -94,7 +94,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
 | `tests/ui/golden/menu_snapshot_oled.txt` | 15802 | 184 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
 | `tests/cpp/oled_marquee_state_test.cpp` | 3334 | 62 | Native test for the OLED description split and marquee state machine (device_oled_menu.h). |
-| `tests/ui/golden/menu_snapshot.txt` | 70990 | 656 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
+| `tests/ui/golden/menu_snapshot.txt` | 71102 | 656 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
 | `tests/ui/mock/Arduino.h` | 8706 | 168 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
 | `tests/ui/mock/FS.h` | 4736 | 85 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
 | `tests/ui/mock/ESP8266WiFi.h` | 2388 | 46 | Mock WiFi and IPAddress. |
@@ -163,17 +163,17 @@ deviceUiDrawText:8, deviceUiDrawTextf:15, saveUiColor:25, saveUiGeometry:32, sav
 
 menuPlainDescription:15, oledMenuAnimationTick:49, ensureOledMenuCanvas:66, oledMenuAttachPanel:78, oledMenuPresent:97, renderOledSpecialScreen:120, renderOledMenuScreen:207, oledGameplayPixelsImpl:281, oledGameplayPixels:300, OledGameTiming:308, oledGameTimingReport:310, renderOledWorld:337
 
-### `firmware/minespclone/device_log.h` (712 lines)
+### `firmware/minespclone/device_log.h` (711 lines)
 
-LogPx1Table:25, logPx1TableName:29, LogPx1Writer:48, logPx1WriterBytesFor:55, logPx1WriterBytesOf:60, logPx1Choose:67, logPx1FormatBytes:87, logLimitMaxIndex:114, logLimitEffective:123, logLimitBytes:128, menuLogEnsureDirectory:138, menuLogWriteFile:146, menuLogPx1Drain:153, menuLogRecordWrite:164, menuLogRecordFlush:172, menuLogCloseRecorder:180, menuLogSessionId:200, menuLogStartSession:209, menuLogReleasePx1ForWorld:280, LogUsage:295, menuLogScanUsage:296, menuLogTrimTo:325, menuLogRefreshUsage:342, menuLogPersistRecordSetting:348, menuLogSetWs:359, menuLogSaveOptions:371, menuLogLoadOptions:383, menuLogLoadRecordSetting:411, menuLogSetRecording:436, LogTiming:458, menuLogAppend:461, menuLogRefreshFiles:501, menuLogRemoveSessions:554, LogReader:605, platformLogImpl_P:659, platformLogImpl:661
+LogPx1Table:25, logPx1TableName:29, LogPx1Writer:48, logPx1WriterBytesFor:55, logPx1WriterBytesOf:60, logPx1Choose:67, logPx1FormatBytes:86, logLimitMaxIndex:113, logLimitEffective:122, logLimitBytes:127, menuLogEnsureDirectory:137, menuLogWriteFile:145, menuLogPx1Drain:152, menuLogRecordWrite:163, menuLogRecordFlush:171, menuLogCloseRecorder:179, menuLogSessionId:199, menuLogStartSession:208, menuLogReleasePx1ForWorld:279, LogUsage:294, menuLogScanUsage:295, menuLogTrimTo:324, menuLogRefreshUsage:341, menuLogPersistRecordSetting:347, menuLogSetWs:358, menuLogSaveOptions:370, menuLogLoadOptions:382, menuLogLoadRecordSetting:410, menuLogSetRecording:435, LogTiming:457, menuLogAppend:460, menuLogRefreshFiles:500, menuLogRemoveSessions:553, LogReader:604, platformLogImpl_P:658, platformLogImpl:660
 
 ### `firmware/minespclone/device_player.h` (163 lines)
 
 updatePlayer:7
 
-### `firmware/minespclone/device_px1_bench.h` (338 lines)
+### `firmware/minespclone/device_px1_bench.h` (340 lines)
 
-px1bench:12, PathId:16, PathBuf:17, path:18, Why:29, whyText:30, Phase:46, Result:48, State:55, runConfig:75, runTableName:81, resultLine:87, syntheticLine:93, cleanup:109, finish:118, start:142, stepSource:164, openRun:199, timedWrite:226, encodeAndWrite:232, endRun:241, reportRun:254, stepRun:286, stepVerify:305, service:328
+px1bench:12, PathId:16, PathBuf:17, path:18, Why:29, whyText:30, Phase:46, Result:48, State:55, runConfig:75, runTableName:81, resultLine:87, syntheticLine:93, cleanup:109, finish:118, start:142, stepSource:164, openRun:199, timedWrite:228, encodeAndWrite:234, endRun:243, reportRun:256, stepRun:288, stepVerify:307, service:330
 
 ### `firmware/minespclone/device_diagnostics.h` (1042 lines)
 

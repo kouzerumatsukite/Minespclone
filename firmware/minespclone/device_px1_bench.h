@@ -209,7 +209,9 @@ static bool openRun() {
     if (!st.w) { st.r.allocOk = false; src_file.close(); return true; }
     st.r.allocOk = true;
     st.w->window = LOG_PX1_WINDOWS[wi]; st.w->table = ti;
-    st.w->enc.attach((uint8_t*)(st.w + 1), st.w->window, LOG_PX1_TABLES[ti].sets, word ? 1U : LOG_PX1_TABLES[ti].ways);
+    // "scan" rows: the byte scan (ways 0); "scan-w" rows: the word scan (ways 1, what Log storage uses since V63dq).
+    st.w->enc.attach((uint8_t*)(st.w + 1), st.w->window, LOG_PX1_TABLES[ti].sets,
+                     word ? 1U : ti == LOG_PX1_TABLE_SCAN ? 0U : LOG_PX1_TABLES[ti].ways);
     st.w->enc.reset();
     px1::fileHeader(st.w->hdr, st.w->window);
     out_file = LittleFS.open(path(P_OUT), "w");

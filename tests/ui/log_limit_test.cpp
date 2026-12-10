@@ -185,17 +185,16 @@ int main() {
       bool anyFits = false;
       for (uint8_t w = 0; w < LOG_PX1_WINDOW_COUNT; ++w) for (uint8_t t = 0; t < LOG_PX1_TABLE_COUNT; ++t) {
         const uint32_t b = logPx1WriterBytesFor(w, t);
-        if (t == LOG_PX1_TABLE_SCAN) continue;   // Auto never picks Scan
         if (b <= budget) { anyFits = true; CHECK(LOG_PX1_PERCENT[wi][ti] <= LOG_PX1_PERCENT[w][t]); }
       }
-      CHECK(anyFits ? bytes <= budget : (wi == 0 && ti == 1)); CHECK(on == anyFits);
+      CHECK(anyFits ? bytes <= budget : (wi == 0 && ti == LOG_PX1_TABLE_SCAN)); CHECK(on == anyFits);   // V63dq: Scan is the smallest writer
       std::printf("[LOG-LIMIT] auto at %lu B free: window %u B, table %u B, writer %lu B\n", (unsigned long)heap,
                   (unsigned)LOG_PX1_WINDOWS[wi], (unsigned)LOG_PX1_TABLES[ti].bytes, (unsigned long)bytes);
     }
-    { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 200000); CHECK(wi == 3 && ti == 3); }   // plenty: the best of all
+    { uint8_t wi = 0, ti = 9; logPx1Choose(wi, ti, 200000); CHECK(wi == 3 && ti == LOG_PX1_TABLE_SCAN); }   // plenty: the best of all (V63dq: 2048 + Scan)
     log_px1_window_index = 1;                                  // window fixed at 512 B, table Auto
-    { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 200000); CHECK(wi == 1 && ti == 3);
-      CHECK(logPx1Choose(wi, ti, 1000) && wi == 1 && ti == 1); }   // a fixed half records PX1 even on a low heap
+    { uint8_t wi = 0, ti = 9; logPx1Choose(wi, ti, 200000); CHECK(wi == 1 && ti == LOG_PX1_TABLE_SCAN);
+      ti = 9; CHECK(logPx1Choose(wi, ti, 1000) && wi == 1 && ti == LOG_PX1_TABLE_SCAN); }   // a fixed half records PX1 even on a low heap
     log_px1_window_index = LOG_PX1_WINDOW_AUTO; log_px1_table_index = 1;   // table fixed at 256 B, window Auto
     { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 200000); CHECK(wi == 3 && ti == 1); }
     log_px1_table_index = LOG_PX1_TABLE_AUTO;
@@ -207,8 +206,8 @@ int main() {
     CHECK(std::string(menuPx1Hint(0)).find("plain text") != std::string::npos);   // the menu says so
     g_mock_free_heap = 30000;
     { const std::string h = menuPx1Hint(1); std::printf("[LOG-LIMIT] hint: %s\n", h.c_str() + 5);
-      char u[40]; logPx1FormatBytes(u, sizeof u, logPx1WriterBytesFor(2, 2)); const std::string uses = std::string("Uses ") + u + " B heap";
-      CHECK(h.find(uses) != std::string::npos && h.find("window 1024 B auto, table 512 B auto") != std::string::npos
+      char u[40]; logPx1FormatBytes(u, sizeof u, logPx1WriterBytesFor(2, LOG_PX1_TABLE_SCAN)); const std::string uses = std::string("Uses ") + u + " B heap";
+      CHECK(h.find(uses) != std::string::npos && h.find("window 1024 B auto, table scan auto") != std::string::npos
             && h.find("Free heap 30,000 B; Auto takes at most 2,500 B") != std::string::npos); }
     log_px1_window_index = 2; log_px1_table_index = 2;
     { const std::string h = menuPx1Hint(0); std::printf("[LOG-LIMIT] hint: %s\n", h.c_str() + 5);
@@ -220,6 +219,7 @@ int main() {
       const std::string h = menuPx1Hint(1); std::printf("[LOG-LIMIT] hint: %s\n", h.c_str() + 5);
       CHECK(h.find("table scan)") != std::string::npos && h.find("12.1%") != std::string::npos && h.find("more CPU") != std::string::npos); }
     { CHECK(menuLogStartSession() && log_px1 && log_px1->table == LOG_PX1_TABLE_SCAN);
+      CHECK(log_px1->enc.sets == 0 && log_px1->enc.ways == 1);   // V63dq: Scan from the menu is the word scan
       const std::string path = menu_log_record_path; std::string text;
       for (int i = 0; i < 300; ++i) { char line[80]; snprintf(line, sizeof line, "[SCAN] chunk %d,%d region %d slot %d\n", i % 9, i % 4, i % 3, i * 7 % 20); menuLogAppend(line); text += line; }
       CHECK(log_px1->blocks > 0);

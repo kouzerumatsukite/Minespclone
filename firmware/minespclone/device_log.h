@@ -20,10 +20,10 @@ static const uint8_t LOG_PX1_WINDOW_DEFAULT = LOG_PX1_WINDOW_AUTO;
 static uint8_t log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;
 // V63dh: match-finder table for new sessions (Log Storage > PX1 table). Same format, only the log size changes.
 // V63di: index LOG_PX1_TABLE_COUNT means Auto (the default). V63dj: index 0 is Scan (no table, every distance tried):
-// the smallest logs and no table heap, at more CPU per block; Auto does not pick it (encode times are printed per
-// session so it can be measured first).
+// the smallest logs and no table heap, at more CPU per block. V63dq: Scan uses the word scan (ways 1: same output,
+// 23-47% less encode time on the ESP8266 in the owner's benchmark), and Auto may pick it.
 struct LogPx1Table { uint16_t bytes; uint16_t sets; uint8_t ways; };
-static const LogPx1Table LOG_PX1_TABLES[] = {{0, 0, 0}, {256, 64, 2}, {512, 128, 2}, {1024, 128, 4}};
+static const LogPx1Table LOG_PX1_TABLES[] = {{0, 0, 1}, {256, 64, 2}, {512, 128, 2}, {1024, 128, 4}};
 static const uint8_t LOG_PX1_TABLE_SCAN = 0;
 // Table name into the caller's buffer ("scan", "256 B", ...); V63dn: built from flash formats, no RAM literals.
 static inline const char* logPx1TableName(uint8_t ti, char* out, size_t n) {
@@ -72,7 +72,6 @@ static bool logPx1Choose(uint8_t& wi, uint8_t& ti, uint32_t freeHeap) {
     if (ws != LOG_PX1_WINDOW_AUTO && w != ws) continue;
     for (uint8_t t = 0; t < LOG_PX1_TABLE_COUNT; ++t) {
       if (ts != LOG_PX1_TABLE_AUTO && t != ts) continue;
-      if (ts == LOG_PX1_TABLE_AUTO && t == LOG_PX1_TABLE_SCAN) continue;   // Auto: hashed tables only (V63dj)
       const uint32_t bytes = logPx1WriterBytesFor(w, t);
       if (sw < 0 || bytes < logPx1WriterBytesFor((uint8_t)sw, (uint8_t)st)) { sw = w; st = t; }
       if (bytes <= budget && (bw < 0 || LOG_PX1_PERCENT[w][t] < LOG_PX1_PERCENT[bw][bt])) { bw = w; bt = t; }
