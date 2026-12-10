@@ -28,6 +28,7 @@ P={
 'firmware/minespclone/device_ui_oled.h':('cpp','SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay.'),
 'firmware/minespclone/device_log.h':('cpp','Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl.'),
 'firmware/minespclone/device_player.h':('cpp','Gameplay input to engineStepPhysics (V63cs).'),
+'firmware/minespclone/device_px1_bench.h':('cpp','Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk).'),
 'firmware/minespclone/device_diagnostics.h':('cpp','RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing.'),
 'firmware/minespclone/device_scheduler_diagnostics.h':('none','Scheduler diagnostics hooks.'),
 'firmware/minespclone/device_font.h':('none','Device font adapter.'),

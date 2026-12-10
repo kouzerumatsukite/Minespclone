@@ -1,1 +1,3 @@
 *.r55
+# V63df: the /files handler test needs its region-file fixtures in the repo
+!tests/files/fixtures/**/*.r55

@@ -1,0 +1,9 @@
+# V63dp — PX1 Speedups
+**Timestamp:** 2026-12-10 20:57 WITA (UTC+08:00)
+The owner asked to compare v1 / v2 / v3 encode speed (host, 1024 B window, 128×4 table, best of 5): logs 22.7 / 36.8 / 44.7 ns/B encode, 21.7 / 11.9 / 15.3 decode; voxels Plains 7.5 / 29.1 / 44.5 encode; Mountains 20.7 / 64.8 / 94.1. Then a QOI-style hashed pair index (pairs stored at hash(first 3 copied bytes)) was tried in the lab: 1.5–2.5× faster encode, ~25% faster decode, but bigger output than v2 on voxels and most of v3's gain lost on logs (15.0–15.2% vs 14.43%; same-prefix log lines and air/stone runs collide). Not taken; encoder/decoder-only work instead, **byte-identical output** (checked on the 21 captures and three voxel presets at five settings):
+- `PairList`: each pair packed in one 32-bit word (`d(k)`, `l(k)` accessors), found with one compare per entry and moved to the front with one `memmove`. Same size (256 B), same order.
+- Encoder pair check: skips pairs that cannot beat the best so far, tests the first byte first, compares only the pair's length (was a full `lenAt` measure per pair).
+- `Lru::find`: 4 entries per 32-bit word with an exact SWAR byte test (the first hit is the lowest index; valid only below `n`).
+- Relative search: first byte tested before the full measure.
+- Host result, v3 before → after: logs encode 45 → 41–42 ns/B, decode 15.2–15.7 → 11.6–11.7 (v2: 11.9); voxels Plains encode 45–59 → 29 (v2: 29–31); Mountains 95 → 78 (v2: 64–76). Profile (callgrind) before: main loop 31%, `lenAt` 17%, LRU 27% (find + touch). The ESP8266 runs one instruction at a time, so the word-wise LRU lookup should matter more there than on the host; not measured.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0; JS still byte-identical to the C++ encoder). Firmware compile and hardware not run.

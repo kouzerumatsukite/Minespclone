@@ -134,10 +134,116 @@ int main() {
   writeFile("session_000900.txt", 0);
   { std::ofstream f(root + "/logs/session_000900.txt"); f << "old plain log\nline two\n"; }
   { LogReader r; CHECK(r.open("/logs/session_000900.txt")); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c; CHECK(got == "old plain log\nline two\n"); }
+  // V63dg: each PX1 window: the session header names it, the viewer reads it back, the option survives a reload,
+  // and the writer takes window + CHUNK bytes of history.
+  log_px1_table_index = 3;   // V63di: fixed 1024 B table (the default is Auto)
+  for (uint8_t wi = 0; wi < LOG_PX1_WINDOW_COUNT; ++wi) {
+    log_px1_window_index = wi; CHECK(menuLogSaveOptions());
+    log_px1_window_index = LOG_PX1_WINDOW_DEFAULT; menuLogLoadOptions(); CHECK(log_px1_window_index == wi);
+    CHECK(menuLogStartSession() && log_px1 && log_px1->window == LOG_PX1_WINDOWS[wi]);
+    const std::string path = menu_log_record_path;
+    std::string text;
+    for (int i = 0; i < 120; ++i) { char line[64]; snprintf(line, sizeof line, "[WIN] line %d window %u abcdefgh\n", i, (unsigned)LOG_PX1_WINDOWS[wi]); menuLogAppend(line); text += line; }
+    CHECK(menuLogStartSession());                                           // closes the one above
+    { std::ifstream f(root + path, std::ios::binary); std::string b((std::istreambuf_iterator<char>(f)), {});
+      CHECK(b.size() > 6 && (uint8_t)b[5] == px1::windowLog2(LOG_PX1_WINDOWS[wi])); }
+    { LogReader r; CHECK(r.open(path.c_str())); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c;
+      CHECK(got.find(text) != std::string::npos); }
+    CHECK(logPx1WriterBytesFor(wi, 3) == sizeof(LogPx1Writer) + 1024U + LOG_PX1_WINDOWS[wi] + px1::CHUNK);
+  }
+  { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v3[6] = {3, 1, 5, (char)0x7F, 0, 1}; f.write(v3, 6); }
+  log_px1_window_index = 0; menuLogLoadOptions(); CHECK(log_px1_window_index == LOG_PX1_WINDOW_DEFAULT);   // v3: default window
+  log_px1_window_index = 2;
+  // V63dh: each table size at a 1024 B window: the writer takes table + window + CHUNK, the log reads back, the option is
+  // saved (v5) and a v4 file keeps the default table.
+  for (uint8_t ti = 0; ti < LOG_PX1_TABLE_COUNT; ++ti) {
+    log_px1_window_index = 2; log_px1_table_index = ti; CHECK(menuLogSaveOptions());
+    log_px1_table_index = LOG_PX1_TABLE_DEFAULT; menuLogLoadOptions(); CHECK(log_px1_table_index == ti);
+    CHECK(LOG_PX1_TABLES[ti].bytes == 2U * LOG_PX1_TABLES[ti].sets * LOG_PX1_TABLES[ti].ways);
+    CHECK(logPx1WriterBytesFor(2, ti) == sizeof(LogPx1Writer) + LOG_PX1_TABLES[ti].bytes + 1024U + px1::CHUNK);
+    CHECK(menuLogStartSession() && log_px1 && log_px1->table == ti);
+    const std::string path = menu_log_record_path;
+    std::string text;
+    for (int i = 0; i < 150; ++i) { char line[64]; snprintf(line, sizeof line, "[TBL] line %d table %u pos %d\n", i, (unsigned)ti, i * 7 % 13); menuLogAppend(line); text += line; }
+    CHECK(menuLogStartSession());
+    LogReader r; CHECK(r.open(path.c_str())); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c;
+    CHECK(got.find(text) != std::string::npos);
+  }
+  { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v4[7] = {4, 1, 5, (char)0x7F, 0, 1, 1}; f.write(v4, 7); }
+  log_px1_table_index = 0; menuLogLoadOptions();
+  CHECK(log_px1_table_index == LOG_PX1_TABLE_DEFAULT && log_px1_window_index == 1);   // v4: its window, default table
+  log_px1_table_index = LOG_PX1_TABLE_DEFAULT; log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;
+  // V63di: Auto. The choice is the smallest log among the combinations within free heap / AUTO_DIV, else the smallest
+  // writer; a fixed half stays fixed. A session started on Auto uses that choice; v6 saves Auto.
+  {
+    CHECK(log_px1_window_index == LOG_PX1_WINDOW_AUTO && log_px1_table_index == LOG_PX1_TABLE_AUTO);
+    const uint32_t heaps[] = {3000, 15000, 20000, 30000, 40000, 60000, 200000};
+    for (uint32_t heap : heaps) {
+      uint8_t wi = 9, ti = 9; const bool on = logPx1Choose(wi, ti, heap);
+      CHECK(wi < LOG_PX1_WINDOW_COUNT && ti < LOG_PX1_TABLE_COUNT);
+      const uint32_t budget = logPx1AutoBudget(heap), bytes = logPx1WriterBytesFor(wi, ti);
+      bool anyFits = false;
+      for (uint8_t w = 0; w < LOG_PX1_WINDOW_COUNT; ++w) for (uint8_t t = 0; t < LOG_PX1_TABLE_COUNT; ++t) {
+        const uint32_t b = logPx1WriterBytesFor(w, t);
+        if (t == LOG_PX1_TABLE_SCAN) continue;   // Auto never picks Scan
+        if (b <= budget) { anyFits = true; CHECK(LOG_PX1_PERCENT[wi][ti] <= LOG_PX1_PERCENT[w][t]); }
+      }
+      CHECK(anyFits ? bytes <= budget : (wi == 0 && ti == 1)); CHECK(on == anyFits);
+      std::printf("[LOG-LIMIT] auto at %lu B free: window %u B, table %u B, writer %lu B\n", (unsigned long)heap,
+                  (unsigned)LOG_PX1_WINDOWS[wi], (unsigned)LOG_PX1_TABLES[ti].bytes, (unsigned long)bytes);
+    }
+    { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 200000); CHECK(wi == 3 && ti == 3); }   // plenty: the best of all
+    log_px1_window_index = 1;                                  // window fixed at 512 B, table Auto
+    { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 200000); CHECK(wi == 1 && ti == 3);
+      CHECK(logPx1Choose(wi, ti, 1000) && wi == 1 && ti == 1); }   // a fixed half records PX1 even on a low heap
+    log_px1_window_index = LOG_PX1_WINDOW_AUTO; log_px1_table_index = 1;   // table fixed at 256 B, window Auto
+    { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 200000); CHECK(wi == 3 && ti == 1); }
+    log_px1_table_index = LOG_PX1_TABLE_AUTO;
+    g_mock_free_heap = 40000;
+    CHECK(menuLogStartSession() && log_px1);
+    { uint8_t wi = 0, ti = 0; logPx1Choose(wi, ti, 40000); CHECK(log_px1->window == LOG_PX1_WINDOWS[wi] && log_px1->table == ti); }
+    g_mock_free_heap = 3000;                                   // both Auto, nothing fits: plain .txt session
+    CHECK(menuLogStartSession() && !log_px1 && std::string(menu_log_record_path).find(".txt") != std::string::npos);
+    CHECK(std::string(menuPx1Hint(0)).find("plain text") != std::string::npos);   // the menu says so
+    g_mock_free_heap = 30000;
+    { const std::string h = menuPx1Hint(1); std::printf("[LOG-LIMIT] hint: %s\n", h.c_str() + 5);
+      char u[40]; logPx1FormatBytes(u, sizeof u, logPx1WriterBytesFor(2, 2)); const std::string uses = std::string("Uses ") + u + " B heap";
+      CHECK(h.find(uses) != std::string::npos && h.find("window 1024 B auto, table 512 B auto") != std::string::npos
+            && h.find("Free heap 30,000 B; Auto takes at most 2,500 B") != std::string::npos); }
+    log_px1_window_index = 2; log_px1_table_index = 2;
+    { const std::string h = menuPx1Hint(0); std::printf("[LOG-LIMIT] hint: %s\n", h.c_str() + 5);
+      CHECK(h.find("(window 1024 B, table 512 B)") != std::string::npos && h.find("Auto takes") == std::string::npos); }
+    // V63dj: Scan, picked by hand: no table in the writer, the log reads back, hint and value say Scan, v7 keeps it.
+    log_px1_window_index = 3; log_px1_table_index = LOG_PX1_TABLE_SCAN;
+    CHECK(logPx1WriterBytesFor(3, LOG_PX1_TABLE_SCAN) == sizeof(LogPx1Writer) + 2048U + px1::CHUNK);
+    { char vb[16]; CHECK(std::string(mvLgTable(vb, sizeof vb)) == "Scan");
+      const std::string h = menuPx1Hint(1); std::printf("[LOG-LIMIT] hint: %s\n", h.c_str() + 5);
+      CHECK(h.find("table scan)") != std::string::npos && h.find("12.1%") != std::string::npos && h.find("more CPU") != std::string::npos); }
+    { CHECK(menuLogStartSession() && log_px1 && log_px1->table == LOG_PX1_TABLE_SCAN);
+      const std::string path = menu_log_record_path; std::string text;
+      for (int i = 0; i < 300; ++i) { char line[80]; snprintf(line, sizeof line, "[SCAN] chunk %d,%d region %d slot %d\n", i % 9, i % 4, i % 3, i * 7 % 20); menuLogAppend(line); text += line; }
+      CHECK(log_px1->blocks > 0);
+      CHECK(menuLogStartSession());
+      LogReader r; CHECK(r.open(path.c_str())); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c;
+      CHECK(got.find(text) != std::string::npos); }
+    CHECK(menuLogSaveOptions()); log_px1_table_index = 1; menuLogLoadOptions(); CHECK(log_px1_table_index == LOG_PX1_TABLE_SCAN);
+    { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v6[8] = {6, 1, 5, (char)0x7F, 0, 1, 2, 1}; f.write(v6, 8); }
+    menuLogLoadOptions(); CHECK(log_px1_window_index == 2 && log_px1_table_index == 2);   // v6 512 B table -> index 2
+    { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v6[8] = {6, 1, 5, (char)0x7F, 0, 1, 4, 3}; f.write(v6, 8); }
+    menuLogLoadOptions(); CHECK(log_px1_window_index == LOG_PX1_WINDOW_AUTO && log_px1_table_index == LOG_PX1_TABLE_AUTO);
+    log_px1_window_index = LOG_PX1_WINDOW_AUTO; log_px1_table_index = LOG_PX1_TABLE_AUTO;
+    g_mock_free_heap = 20000;
+    CHECK(menuLogSaveOptions());
+    log_px1_window_index = 0; log_px1_table_index = 0; menuLogLoadOptions();
+    CHECK(log_px1_window_index == LOG_PX1_WINDOW_AUTO && log_px1_table_index == LOG_PX1_TABLE_AUTO);
+    { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v5[8] = {5, 1, 5, (char)0x7F, 0, 1, 4, 3}; f.write(v5, 8); }
+    log_px1_window_index = 0; log_px1_table_index = 0; menuLogLoadOptions();   // v5 has no Auto: out of range = default
+    CHECK(log_px1_window_index == LOG_PX1_WINDOW_DEFAULT && log_px1_table_index == LOG_PX1_TABLE_DEFAULT);
+  }
   // V63cr: a version 1 .px1 (before PX1-K) is not decoded; the viewers show one line saying so.
   { std::ofstream f(root + "/logs/session_000901.px1", std::ios::binary); const char v1[10] = {'P','X','1','L',1,10,(char)0xA0,0,1,0x21}; f.write(v1, 10); }
   { LogReader r; CHECK(r.open("/logs/session_000901.px1")); std::string got; int c; while ((c = r.read()) >= 0) got += (char)c;
-    CHECK(got.find("Old PX1 v1 log") == 0 && got.back() == '\n'); r.seek(0, SeekSet); CHECK(r.read() == 'O'); }
+    CHECK(got.find("Old PX1 log") == 0 && got.back() == '\n'); r.seek(0, SeekSet); CHECK(r.read() == 'O'); }
   fprintf(stderr, "[LOG-LIMIT] %s (%d failed checks)\n", fails ? "FAIL" : "ok", fails);
   return fails ? 1 : 0;
 }

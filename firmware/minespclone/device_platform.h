@@ -229,9 +229,17 @@ static void displayDetect() {
 #else
   display_mode = found == WIRING_NONE ? DISPLAY_TFT : found == WIRING_DUAL ? DISPLAY_DUAL : DISPLAY_OLED;
 #endif
-  Serial.printf("[DISPLAY] %s: SSD1306 %s (SDA %d, SCL %d, 0x%02X)%s%s\n", displayModeName(), displayWiringName(found),
-                (int)display_oled_sda, (int)display_oled_scl, (unsigned)display_oled_addr,
-                displayOled2BitCapable() ? ", 2-bit capable" : "", MINESPCLONE_DISPLAY ? " [forced by build]" : "");
+  // V63dn: built from flash formats (the wiring names and suffixes were RAM literals on the ESP8266).
+  char d[112]; size_t at = 0;
+  platformAppendf(d, sizeof d, at, "%s: SSD1306 ", displayModeName());
+  if (found == WIRING_SPI_HEADER) platformAppendf(d, sizeof d, at, "on the SPI header");
+  else if (found == WIRING_DUAL) platformAppendf(d, sizeof d, at, "on the dual pins");
+  else if (found == WIRING_I2C_DEFAULT) platformAppendf(d, sizeof d, at, "on the I2C default pins");
+  else platformAppendf(d, sizeof d, at, "not found");
+  platformAppendf(d, sizeof d, at, " (SDA %d, SCL %d, 0x%02X)", (int)display_oled_sda, (int)display_oled_scl, (unsigned)display_oled_addr);
+  if (displayOled2BitCapable()) platformAppendf(d, sizeof d, at, ", 2-bit capable");
+  if (MINESPCLONE_DISPLAY) platformAppendf(d, sizeof d, at, " [forced by build]");
+  platformSerialPrintf("[DISPLAY] %s\n", d);
 }
 
 // OledMenuCanvas routes logical pixels through LovyanGFX so setRotation()

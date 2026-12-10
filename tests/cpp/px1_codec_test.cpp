@@ -30,6 +30,18 @@ static std::vector<uint8_t> encode(const std::vector<uint8_t>& d, unsigned flush
   uint32_t n = e.encodeBlock(blk); out.insert(out.end(), blk, blk + n);
   return out;
 }
+// V63dg: the same with a runtime window on an EncoderCore (as the log writer does), header announcing it.
+// V63dh: and a runtime match-finder table (sets x ways).
+static std::vector<uint8_t> encodeWindow(const std::vector<uint8_t>& d, uint32_t window, uint32_t sets = PX1_HASH_SETS, uint32_t ways = PX1_HASH_WAYS) {
+  static px1::EncoderCore e; alignas(2) static uint8_t store[px1::EncoderCore::storageBytes(px1::MAX_WINDOW, 256, 8)];
+  e.attach(store, window, sets, ways); e.reset();
+  uint8_t hdr[6]; px1::fileHeader(hdr, window);
+  std::vector<uint8_t> out(hdr, hdr + 6);
+  uint8_t blk[px1::MAX_BLOCK_BYTES];
+  for (size_t k = 0; k < d.size();) { k += e.append(&d[k], (uint32_t)(d.size() - k)); if (!e.space()) { uint32_t n = e.encodeBlock(blk); out.insert(out.end(), blk, blk + n); } }
+  uint32_t n = e.encodeBlock(blk); out.insert(out.end(), blk, blk + n);
+  return out;
+}
 static std::vector<uint8_t> decode(const std::vector<uint8_t>& p, bool* err = nullptr) {
   src = p; rp = 0; static px1::Decoder d; d.begin(rdf, nullptr);
   std::vector<uint8_t> o; int c; while ((c = d.get()) >= 0) o.push_back((uint8_t)c);
@@ -55,8 +67,48 @@ int main(int argc, char** argv) {
       if (t == 0 && fl == 300) { FILE* o = std::fopen("/tmp/px1_codec_test.px1", "wb"); std::fwrite(p.data(), 1, p.size(), o); std::fclose(o);
         FILE* q = std::fopen("/tmp/px1_codec_test.txt", "wb"); std::fwrite(inputs[0].data(), 1, inputs[0].size(), q); std::fclose(q); }
     }
+  // V63dg: every window round-trips, the header names it, bigger windows never do worse on the synthetic log, and a
+  // stream may not use a distance beyond its header's window.
+  { size_t prev = SIZE_MAX;
+    for (uint32_t w : {256u, 512u, 1024u, 2048u}) {
+      const auto p = encodeWindow(inputs[0], w);
+      bool err = true; CHECK(decode(p, &err) == inputs[0] && !err);
+      CHECK(p[5] == px1::windowLog2(w) && (1u << p[5]) == w);
+      CHECK(p.size() <= prev); prev = p.size();
+      std::printf("[PX1] window %4u B: %zu -> %zu B\n", (unsigned)w, inputs[0].size(), p.size());
+      { char name[48]; std::snprintf(name, sizeof name, "/tmp/px1_codec_w%u.px1", (unsigned)w);   // for the Python and JS
+        FILE* o = std::fopen(name, "wb"); std::fwrite(p.data(), 1, p.size(), o); std::fclose(o); }   // decoders (run.sh)
+      if (w == 2048) {   // V63do: the far layout read as a 1024 B (near layout) stream must not come out the same
+        auto q = p; q[5] = 10; bool e2 = false; const auto back = decode(q, &e2);
+        CHECK(e2 || back != inputs[0]);   // read as a 1024 B stream, a distance over 1024 must be refused
+      }
+    }
+    std::vector<uint8_t> bad(px1::FILE_MAGIC, px1::FILE_MAGIC + 6); bad[5] = 12; bool e3 = false;
+    CHECK(decode(bad, &e3).empty() && e3); }
+  // V63dh: the log writer's tables round-trip; the default table on an EncoderCore matches the fixed Encoder (and so the
+  // /files page's JS port) byte for byte; each bigger table is not more than 2% worse than the one before.
+  { const auto ref = encode(inputs[0], 0), core = encodeWindow(inputs[0], px1::ENC_WINDOW);
+    CHECK(ref == core);
+    const uint32_t tables[4][2] = {{64, 2}, {128, 2}, {128, 4}, {0, 0}};   // V63dj: 0x0 = Scan, no table
+    size_t prev = 0;
+    // V63dl: the word scan (sets 0, ways 1) gives exactly the byte scan's output, at every window, on every input here.
+    { std::vector<std::vector<uint8_t>> ins = inputs; std::mt19937 rng(77); std::vector<uint8_t> r, l4;
+      for (int i = 0; i < 4096; ++i) { r.push_back((uint8_t)rng()); l4.push_back((uint8_t)('a' + rng() % 4)); }
+      ins.push_back(r); ins.push_back(l4);
+      for (auto& in : ins) if (in.size() > 16384) in.resize(16384);   // enough to fill every window, quick under ASan
+      for (uint32_t w : {256u, 512u, 1024u, 2048u}) for (const auto& in : ins) CHECK(encodeWindow(in, w, 0, 0) == encodeWindow(in, w, 0, 1)); }
+    for (auto& t : tables) {
+      const auto p = encodeWindow(inputs[0], 1024, t[0], t[1]); bool err = false;
+      CHECK(decode(p, &err) == inputs[0] && !err);
+      std::printf("[PX1] table %ux%u (%u B): %zu B\n", t[0], t[1], 2 * t[0] * t[1], p.size());
+      if (prev) CHECK(p.size() <= prev + prev / 50);
+      prev = p.size();
+    }
+  }
   CHECK(g_unaligned == 0);                                      // every op ended on a byte boundary
-  // V63cr: a version 1 stream (pre-V63cr log) is refused at the header, flagged as a version mismatch.
+  // V63cr / V63do: a version 1 or 2 stream (logs before V63do) is refused at the header, flagged as a version mismatch.
+  { auto p2 = encode(inputs[1], 0); p2[4] = 2; bool e2 = false; CHECK(decode(p2, &e2).empty() && e2);
+    src = p2; rp = 0; static px1::Decoder d2; d2.begin(rdf, nullptr); CHECK(d2.badVersion && d2.get() < 0); }
   { auto p = encode(inputs[1], 0); p[4] = 1; bool err = false; CHECK(decode(p, &err).empty() && err);
     src = p; rp = 0; static px1::Decoder d; d.begin(rdf, nullptr); CHECK(d.badVersion && d.get() < 0);
     p[4] = 2; p[0] = 'Q'; src = p; rp = 0; d.begin(rdf, nullptr); CHECK(!d.badVersion && d.error); }

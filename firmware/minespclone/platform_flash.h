@@ -48,3 +48,12 @@
     if (!cap) return; strncpy(dst, src, cap - 1); dst[cap - 1] = 0;
   }
 #endif
+
+// V63dn: append to buf[0..cap) at pos with a flash format (pos stays <= cap). Lets a message be built in pieces, so
+// optional words are formats of their own instead of RAM literals passed as %s (ESP8266 keeps those in RAM).
+#define platformAppendf(buf, cap, pos, ...) do { \
+    if ((size_t)(pos) < (size_t)(cap)) { \
+      const int _an = platformSnprintf((buf) + (pos), (size_t)(cap) - (size_t)(pos), __VA_ARGS__); \
+      if (_an > 0) (pos) += (size_t)_an; \
+      if ((size_t)(pos) > (size_t)(cap)) (pos) = (cap); \
+    } } while (0)

@@ -56,11 +56,13 @@
 [LOG_CATEGORIES c5] row1="[TRACE] [STACK-PROBE] [MEM] [HEAP]: stage trace and memory probes." (259px) row2="" (0px) maxT=135 hash_start=AA01ABB8 hash_end=5C70FC88
 [LOG_CATEGORIES c6] row1="Everything else: UI, Wi-Fi, world/save, commands, untagged lines." (234px) row2="" (0px) maxT=110 hash_start=D78D13AD hash_end=DC84A2B0
 [LOG_CATEGORIES c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=AFDB551A hash_end=AFDB551A
-[LOG_STORAGE c0] row1="Most flash all session logs may use. Steps go up to the flash size minus 128 KB. Oldest session" (333px) row2="" (0px) maxT=425 hash_start=95C3F138 hash_end=550A1607
-[LOG_STORAGE c1] row1="Flash used by saved session logs now. Select to recount." (197px) row2="" (0px) maxT=73 hash_start=4F49E4F8 hash_end=46485C2A
-[LOG_STORAGE c2] row1="Free LittleFS space. Logs stop below 128 KB free and gameplay saves below 48 KB, so the world c" (348px) row2="" (0px) maxT=293 hash_start=0C9713B3 hash_end=CB5446F2
-[LOG_STORAGE c3] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=1995D7C6 hash_end=22191DFE
-[LOG_STORAGE c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=E6C71426 hash_end=E6C71426
+[LOG_STORAGE c0] row1="Most flash all session logs may use. Steps go up to the flash size minus 128 KB. Oldest session" (333px) row2="" (0px) maxT=425 hash_start=A521DE01 hash_end=B2AD2B82
+[LOG_STORAGE c1] row1="How far back the log compressor looks. Uses 1,648 B heap while recording (window 512 B auto, ta" (343px) row2="" (0px) maxT=445 hash_start=DF1E4337 hash_end=397164E2
+[LOG_STORAGE c2] row1="Memory the compressor uses to find repeats. Uses 1,648 B heap while recording (window 512 B aut" (345px) row2="" (0px) maxT=445 hash_start=F9FF9DB6 hash_end=03CCB61D
+[LOG_STORAGE c3] row1="Flash used by saved session logs now. Select to recount." (197px) row2="" (0px) maxT=73 hash_start=5BA82D9C hash_end=4BA9139E
+[LOG_STORAGE c4] row1="Free LittleFS space. Logs stop below 128 KB free and gameplay saves below 48 KB, so the world c" (348px) row2="" (0px) maxT=293 hash_start=35B9C05B hash_end=6A69D7DA
+[LOG_STORAGE c5] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=F7AD8656 hash_end=BCB7F2CE
+[LOG_STORAGE c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=E4D269B6 hash_end=E4D269B6
 [LOG_TRIM_CONFIRM c0] row1="Keep all saved logs and the previous limit." (146px) row2="" (0px) maxT=22 hash_start=99BEAB74 hash_end=71E150F4
 [LOG_TRIM_CONFIRM c1] row1="Delete the oldest session logs until the total fits the new limit." (219px) row2="" (0px) maxT=95 hash_start=D2441798 hash_end=AFCCDD78
 [WIFI_MODE c0] row1="AP (Access Point) + STA (Station). Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-" (352px) row2="" (0px) maxT=316 hash_start=1869FAD2 hash_end=9882D20F
@@ -70,10 +72,11 @@
 [OTHERS c1] row1="Features being tried out: settings and factory resets for now." (211px) row2="" (0px) maxT=87 hash_start=58627BC9 hash_end=AB070B4F
 [OTHERS c2] row1="Restart the board now. Frees all memory, for example after a world failed to start. Settings an" (330px) row2="" (0px) maxT=361 hash_start=5C4CF820 hash_end=AC3DFACD
 [OTHERS c3] row1="" (0px) row2="" (0px) maxT=0 hash_start=366A38AE hash_end=366A38AE
-[EXPERIMENTAL c0] row1="All settings to defaults, including the saved Wi-Fi network (reach it again at 192.168.4.1). Wo" (326px) row2="" (0px) maxT=355 hash_start=A20F2307 hash_end=462D4129
-[EXPERIMENTAL c1] row1="Settings to defaults and every session log deleted. Saved worlds stay. Asks first, then restart" (327px) row2="" (0px) maxT=209 hash_start=417C4A7B hash_end=4728E7BB
-[EXPERIMENTAL c2] row1="Erase everything: settings and the whole flash file system (worlds, logs, files), like a fresh " (324px) row2="" (0px) maxT=310 hash_start=735B3C45 hash_end=A4BDD0F8
-[EXPERIMENTAL c3] row1="" (0px) row2="" (0px) maxT=0 hash_start=91ABF50F hash_end=91ABF50F
+[EXPERIMENTAL c0] row1="Times every log option on this board. Plain text and each PX1 window and table on 32 KB of your" (333px) row2="" (0px) maxT=428 hash_start=937C8014 hash_end=9866B06A
+[EXPERIMENTAL c1] row1="All settings to defaults, including the saved Wi-Fi network (reach it again at 192.168.4.1). Wo" (326px) row2="" (0px) maxT=355 hash_start=9F8EC6F4 hash_end=E66295DE
+[EXPERIMENTAL c2] row1="Settings to defaults and every session log deleted. Saved worlds stay. Asks first, then restart" (327px) row2="" (0px) maxT=209 hash_start=F9A076BC hash_end=D3574878
+[EXPERIMENTAL c3] row1="Erase everything: settings and the whole flash file system (worlds, logs, files), like a fresh " (324px) row2="" (0px) maxT=310 hash_start=8BB5A589 hash_end=EADA1A8C
+[EXPERIMENTAL c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=5704A467 hash_end=5704A467
 [ERASE_CONFIRM c0] row1="Keep everything and go back." (99px) row2="" (0px) maxT=0 hash_start=ECABCC1B hash_end=ECABCC1B
 [ERASE_CONFIRM c1] row1="Cannot be undone. Erases what the title says, then restarts the board." (241px) row2="" (0px) maxT=117 hash_start=E2719AF1 hash_end=FF03B1B8
 

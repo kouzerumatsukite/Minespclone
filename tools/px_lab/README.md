@@ -83,3 +83,28 @@ The firmware's `px1.h` is format version 2 (PX1-K) since V63cr. The generators a
 `px1_dict_gen.py`, `px1_k_gen.py`) patch `px1_v1.h`, a frozen copy of the version 1 firmware codec, so every lab
 result stays reproducible.
 
+## PX1-4n branch (V63dm): every LZ distance a multiple of 4
+
+- `px1_4n_gen.py` generates `px1_4n.h` (namespace `px1n`, stream version 3 of the lab, not the firmware's version 3) from
+  `px1_v2.h` (V63do: frozen copy of the version 2 firmware codec):
+  short LZ holds d/4 - 1 (reaches 2048 B), long LZ d/4, relative LZ in 4-byte steps, hash keyed by position mod 4,
+  Scan tries every 4th distance. The firmware is not changed.
+- `px1_4n_bench.cpp`: firmware codec against the 4n branch on the same captures, every 4n output decoded back.
+
+```
+python3 tools/px_lab/px1_4n_gen.py
+g++ -std=gnu++17 -O2 -Itools/px_lab tools/px_lab/px1_4n_bench.cpp -o /tmp/px4n && /tmp/px4n captures...
+```
+
+Result on the 21 captures (2,873,283 B), % of the text, any distance → 4n:
+
+| Window | Scan | 256 B table | 512 B table | 1024 B table |
+|---|---|---|---|---|
+| 256 | 30.15 → 42.47 | 31.54 → 42.98 | 30.84 → 42.64 | 30.24 → 42.50 |
+| 512 | 17.56 → 34.92 | 20.23 → 37.98 | 18.60 → 35.92 | 17.88 → 35.22 |
+| 1024 | 14.33 → 27.21 | 18.55 → 36.55 | 15.64 → 30.66 | 14.77 → 28.52 |
+| 2048 | 12.73 → 20.28 | 17.85 → 36.54 | 14.34 → 29.14 | 13.35 → 24.63 |
+
+Logs repeat at arbitrary byte offsets (line lengths vary), so only about one repeat in four sits a multiple of 4
+away; the longer short-LZ reach does not make up for it. Host encode time does not drop either: fewer matches leave
+more positions to scan. Not adopted.

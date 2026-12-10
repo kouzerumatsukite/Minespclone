@@ -1,4 +1,143 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63dp — PX1 v3 speed-ups (same output)
+**Timestamp:** 2026-12-10 20:57 WITA (UTC+08:00)
+The owner asked to compare v1 / v2 / v3 encode speed (host, 1024 B window, 128×4 table, best of 5): logs 22.7 / 36.8 / 44.7 ns/B encode, 21.7 / 11.9 / 15.3 decode; voxels Plains 7.5 / 29.1 / 44.5 encode; Mountains 20.7 / 64.8 / 94.1. Then a QOI-style hashed pair index (pairs stored at hash(first 3 copied bytes)) was tried in the lab: 1.5–2.5× faster encode, ~25% faster decode, but bigger output than v2 on voxels and most of v3's gain lost on logs (15.0–15.2% vs 14.43%; same-prefix log lines and air/stone runs collide). Not taken; encoder/decoder-only work instead, **byte-identical output** (checked on the 21 captures and three voxel presets at five settings):
+- `PairList`: each pair packed in one 32-bit word (`d(k)`, `l(k)` accessors), found with one compare per entry and moved to the front with one `memmove`. Same size (256 B), same order.
+- Encoder pair check: skips pairs that cannot beat the best so far, tests the first byte first, compares only the pair's length (was a full `lenAt` measure per pair).
+- `Lru::find`: 4 entries per 32-bit word with an exact SWAR byte test (the first hit is the lowest index; valid only below `n`).
+- Relative search: first byte tested before the full measure.
+- Host result, v3 before → after: logs encode 45 → 41–42 ns/B, decode 15.2–15.7 → 11.6–11.7 (v2: 11.9); voxels Plains encode 45–59 → 29 (v2: 29–31); Mountains 95 → 78 (v2: 64–76). Profile (callgrind) before: main loop 31%, `lenAt` 17%, LRU 27% (find + touch). The ESP8266 runs one instruction at a time, so the word-wise LRU lookup should matter more there than on the host; not measured.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0; JS still byte-identical to the C++ encoder). Firmware compile and hardware not run.
+# V63do — PX1 format version 3 (hybrid: two op layouts picked by the window)
+**Timestamp:** 2026-12-10 19:59 WITA (UTC+08:00)
+From the owner's op-by-op session (RLE as LZ at distance 1, tiny `110` ops, long LZ length-first, every short-LZ split, short LZ without long LZ, uses for the freed `110`), the owner chose the hybrid: the stream's window (header byte 5, already there) selects the layout, so nothing is added to the stream.
+- **Near layout** (window 256 / 512 / 1024 B): short LZ `10` + 14 bits split as log2(window) distance bits / the rest length (8/6, 9/5, 10/4); `110sssss` = pair slots 32..63; 64 pairs. No long LZ: a longer match is cut to the short op's longest length and continue (`111`) carries it on.
+- **Far layout** (2048 B): short LZ 9/5; `110` = long LZ, distance in count form (`110qdddd qddddddd`) then VLQ length: 2 bytes up to distance 16, 3 up to 2048 (was 4); 32 pairs.
+- **No RLE** in either: a run is a literal and LZ at distance 1.
+- Result on the 21 captures, % of the text, v2 → v3: 256 Scan 30.15 → 29.70; 512 Scan 17.56 → 17.29; 1024 Scan 14.33 → 13.89; **1024 + 1024 B table (default) 14.77 → 14.43**; 2048 Scan 12.73 → 12.18; 2048 + 1024 B table 13.35 → 13.08. All outputs decoded back exactly.
+- Cost: +128 B in the log writer and in each decoder (64 pairs; the firmware always reserves 64); host encode +17% with the hashed table, +4% with Scan; decode unchanged.
+- `px1.h`: `VERSION 3`, `Layout::forWindow`, `PairList` with a runtime capacity, `EncoderCore::usableLen` / member `shortOk` / `lzCost`, decoder layout from the header. RLE kind removed from the encoder and decoder.
+- `/files` page JS: `px1Layout`, decoder for both layouts, encoder ported to the near layout (1024 B), still byte-identical to `px1::Encoder` (`sample_cpp.px1` regenerated with the C++ encoder; `page_test.js` checks it). `tools/px1log.py`: both layouts.
+- Old logs: a version 1 or 2 `.px1` shows "Old PX1 log (format before V63do): not readable. Delete it in /files." (now a flash string); `px1log.py` and the page refuse it with a message.
+- `LOG_PX1_PERCENT` (Auto's choice and the menu hints) re-measured for version 3.
+- Lab: `tools/px_lab/px1_v2.h` is a frozen copy of the version 2 codec; `px1_4n_gen.py` and `px1_4n_bench.cpp` now build on it (results unchanged).
+- `docs/PX1_SPEC.md`: rewritten for version 3 (layout table, ops, worked examples re-checked with `px1log.py` for both layouts, section 11 with the lab history).
+- Tests: `px1_codec_test` refuses version 2 as well as 1, writes a stream per window; `run.sh` decodes all four (both layouts) with Python and JS and compares; `px1_window_js_test.js` also checks the version-2 refusal; `log_limit_test` updated for the new note and percentages. Goldens: writer +128 B, new percentages in the hints.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run. **Download any version 2 `.px1` logs you want before flashing.**
+# V63dn — string literals out of RAM (ESP8266)
+**Timestamp:** 2026-12-10 17:46 WITA (UTC+08:00)
+The owner asked where the firmware's debug strings live. Formats given to `platformLog`, `platformSerialPrintf`, `platformSnprintf` and `MENU_FMT` are `PSTR()` (flash) and menu texts are `PROGMEM`; the formatted text is on the stack only during the call. But a plain literal that is not a format (a `%s` argument, a path, a `static const char x[]`) stays in RAM for the whole run on the ESP8266. Those were moved to flash:
+- `platform_flash.h`: `platformAppendf(buf, cap, pos, "fmt", ...)`, append with a flash format, so optional words are formats of their own instead of `cond ? "word" : ""` arguments. (`%S` for flash-string arguments is not used: not documented for the ESP8266 core, and it means a wide string on host and ESP32.)
+- PX1 log settings: `logPx1TableName(ti, buf, n)` builds "scan" / "N B" in the caller's buffer (was a RAM table); the session-start serial line and both PX1 menu hints are built with `platformAppendf`.
+- Session log header: `PROGMEM`, copied to the stack with `platformFlashCopy` for the write.
+- Benchmark PX1-K: file paths from `px1bench::path(id)` (stack buffer), stop/fail reasons are codes (`Why`) turned into text with flash formats, the column-header line and ok/MISMATCH are formats, `runTableName` writes to a buffer.
+- Splash title, version and subtitle: `PROGMEM` + `platformFlashCopy`.
+- The two raw `Serial.printf` calls (LittleFS format result, display detection) now use `platformSerialPrintf`; the display line is built with `platformAppendf` (its wiring names and suffixes were RAM literals).
+- Estimated RAM saved: about 0.9 KB of `.rodata` (not measured: needs an ESP8266 build's map file). Not covered: the rest of the firmware's non-format literals (`device_files.h`, `server.h`, `world.h` and others have some); a full audit is a separate job.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0; the host build defines `ESP8266`, so the `PSTR`/`snprintf_P` macro path compiles and runs against the mock). Firmware compile and hardware not run.
+# V63dm — PX1-4n lab branch (distances in 4-byte steps), not adopted
+**Timestamp:** 2026-12-10 17:32 WITA (UTC+08:00)
+The owner asked for a branch copy of the encoder where every PX1 distance is a multiple of 4 (short LZ then reaches 2048 B, and the scan tries a quarter of the distances).
+- `tools/px_lab/px1_4n_gen.py` generates `tools/px_lab/px1_4n.h` (namespace `px1n`, stream version 3) from the firmware's `px1.h`: short LZ field d/4 − 1, long LZ VLQ of d/4, relative LZ in 4-byte steps (encoder ±8 steps), `lenAt` refuses d % 4 ≠ 0, the hash table is keyed by (prefix, position mod 4), Scan steps by 4, word scan off. Decoder changed to match. Firmware untouched.
+- `tools/px_lab/px1_4n_bench.cpp`: firmware codec vs 4n on the 21 captures at every window × table, every output decoded back (all exact).
+- Result, % of the text, any distance → 4n: Scan 30.15 → 42.47 (256), 17.56 → 34.92 (512), 14.33 → 27.21 (1024), 12.73 → 20.28 (2048); 1024 B table at 1024: 14.77 → 28.52. Logs repeat at arbitrary byte offsets, so only about one repeat in four is 4n away; the longer short-LZ reach does not make up for it, and host encode time does not drop (fewer matches leave more positions to scan). Not adopted; table in `tools/px_lab/README.md`.
+- `firmware_version.h` bumped to V63dm per the per-version rule; firmware code unchanged.
+- Validation: lab bench (round trips exact) + `tests/ui/run.sh` rc=0.
+# V63dl — PX1 Scan: word scan (benchmark-only)
+**Timestamp:** 2026-12-10 17:25 WITA (UTC+08:00)
+The owner asked whether Scan compares per byte or per dword, then to try a word version and measure it.
+- Answer: per byte, every distance, nearest first; most distances fail on the first byte, so it is about one byte load per distance. A plain 32-bit load at `buf + i - d` cannot be used on the ESP8266 (unaligned loads fault).
+- Tried in the lab (`/tmp`, not kept): a rolling 24-bit word (one load and shift per distance). Identical output, but slower on the host (each step waits for the last) and about the same instruction count on the LX106, so dropped.
+- Kept: **word scan**, `EncoderCore::scanWords`, selected by `sets == 0 && ways == 1`. Aligned 32-bit loads (`memcpy` + `__builtin_assume_aligned`), an exact SWAR zero-byte test against the first byte repeated 4 times, then only the hits are checked, highest address first. So candidates and their order are the byte scan's, and the output is identical. Host: same speed (the compiler already vectorises the byte loop). LX106 cycle model on the 21 captures, per byte of text: 676 → 403 at 1024 B, 1,085 → 644 at 2048 B (about 40% less); about 14% of words hold the first byte. Not measured on the ESP.
+- Benchmark PX1-K: 4 more runs, "scan-w" at each window (21 runs), so the board decides. Menu Scan still uses the byte scan.
+- Tests: `px1_codec_test` checks word scan output == byte scan output at every window on every test input plus 4 KB random and 4-letter text (inputs capped at 16 KB); `px1_bench_test` expects 21 runs, 20 read-backs ok, and scan-w size == scan size at each window. Lab check before that: identical on the 21 captures + 3 stress inputs × 4 windows, ASan clean.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run (the aligned-load path is the part to watch on the ESP).
+# V63dk — Experimental > Benchmark PX1-K (on-device)
+**Timestamp:** 2026-12-10 16:59 WITA (UTC+08:00)
+The owner asked for a benchmark of every PX1 option on the real hardware, covering not just encode time and heap but also flash write time, with the results to send back.
+- New `device_px1_bench.h` (namespace `px1bench`, included after `device_log.h`), first row of Others > Experimental: **Benchmark PX1-K**. Select starts it, selecting again stops it, leaving the page stops it. Value: Run / Text / n/17 / Done / Stopped / Failed; the description shows the current step, then where the results are.
+- Steps: Log to Flash is paused (the open session is closed and becomes input); up to 32,768 B of text is copied from the newest session logs through `LogReader` into `/logs/px1bench_src.txt`, topped up with built-in log-like lines if needed. Then 17 runs: plain text, and each window (256 / 512 / 1024 / 2048 B) × table (Scan / 256 / 512 / 1024 B). Each run allocates the same `LogPx1Writer` as a session, reads the input 256 B at a time, and times `encodeBlock` and each `File::write` separately (average and worst per block), plus the final flush+close. Every PX1 output is then read back through `LogReader` and compared with the input (timed). Work is spread over `loop()` calls (at most 15 ms or 16 blocks per call, `platformYield` between blocks), so the menu stays live.
+- Results: `/logs/px1bench.txt` (header with version, CPU MHz, free heap and input makeup, then one line per run: output B and %, writer heap with free heap before/after the malloc, encode avg/max us, write avg/max us + close us, read-back us and ok/MISMATCH). Progress lines go to serial; when done, the file is replayed through `platformLog`, so it lands in the new session log too. Temporary files are removed; logging resumes as it was. It refuses to start with less free flash than 64 KB + the log reserve.
+- `device_app.h`: `px1bench::service()` after `filesServiceOps()`.
+- Tests: new `tests/ui/px1_bench_test.cpp` (ASan): a full run on a recorded session plus built-in text (17 lines, all 16 read-backs ok, Scan ≤ 1024 B table at every window, temporary files gone, logging resumed with the results in the new session), stop by leaving the page, stop by selecting again, run with logging off. `others_menu_test` updated for the new row. `run.sh` now uses `set -o pipefail`: `others_menu_test` had been failing behind `| tail -1` while the suite still passed. Goldens: Experimental has 5 rows.
+- Host timings in the test are 0 (the mock clock does not move inside a step); the numbers only mean something on the board.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run.
+# V63dj — PX1 Scan table option (no hash table)
+**Timestamp:** 2026-12-10 16:42 WITA (UTC+08:00)
+The owner asked how a hash-table-less encoder would do, especially at small windows, and then to add it ("flash write is slow anyway, so cpu use better trade"). Bench on the 21 captures with `px1.h`, findMatch trying every distance in the window (nearest first), round trips exact, % of the text:
+
+| Window | Scan (0 B) | 64×2 | 128×2 | 128×4 | Scan compares per byte (logs / random) | Worst 256 B block (steps) |
+|---|---|---|---|---|---|---|
+| 256 | **30.15** | 31.54 | 30.84 | 30.24 | 71 / 253 | 59,421 |
+| 512 | **17.56** | 20.23 | 18.60 | 17.88 | 76 / 506 | 118,297 |
+| 1024 | **14.33** | 18.55 | 15.64 | 14.77 | 113 / 1,008 | 236,569 |
+| 2048 | **12.73** | 17.85 | 14.34 | 13.35 | 181 / 2,000 | 473,113 |
+
+Scan gives the smallest logs at every window and needs no table: 1024 B window + Scan is about 1.8 KB of writer for 14.33%, against 2.8 KB for 14.77% with the 1024 B table. Host time is 2–3.5× the hashed encoder (about 0.09–0.12 us per byte of logs); an ESP8266 estimate at about 6 cycles per compare and 160 MHz is about 1–2 ms per 256 B block for logs at 1024–2048 B, worst blocks around 9–18 ms. Not measured on the ESP yet.
+- `px1.h`: `sets == 0` selects the scan in `findMatch` (3-byte check, then extend; stops early once a match reaches the end of the input); `insertUpTo` keeps no table. `tableBytes(0, 0)` is 0. Format and decoders unchanged.
+- `device_log.h`: `LOG_PX1_TABLES[0]` is Scan (`LOG_PX1_TABLE_SCAN`), `LOG_PX1_PERCENT` gained its column, `logPx1TableName`. Auto still picks only hashed tables, until ESP encode times are in. The writer times each block (`encUs`, `encMaxUs`, `blocks`); the session-closed serial line now gives window, table and `encode N us/block avg, M us max (K blocks)`.
+- `opts.cfg` v7: table index 0 is Scan; v5/v6 table indices are shifted by one on load.
+- Menu: PX1 table cycles Scan / 256 / 512 / 1024 B / Auto; value "Scan"; the live hint adds "Scan tries every distance: no table, more CPU per block."
+- Tests: `px1_codec_test` round-trips Scan (synthetic log at 1024 B: 38,802 B vs 40,204 B with 128×4); `log_limit_test` records and reads back a Scan session at 2048 B, checks writer size (no table), value, hint, v7 round trip, v6 index shift, and that Auto never picks Scan. Goldens: writer +8 B for the timing fields.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run.
+# V63di — PX1 window/table Auto and heap hints
+**Timestamp:** 2026-12-10 16:27 WITA (UTC+08:00)
+The owner asked for a hint of the heap a change will use, and for an Auto option.
+- **Auto** (after the largest size on both rows, and the new default): when a session starts, the writer gets at most free heap / `MINESPCLONE_LOG_PX1_AUTO_DIV` (12). Among the window × table combinations that fit (the other row's value if it is not Auto), it takes the one with the smallest log in the V63dh bench (`LOG_PX1_PERCENT`). If nothing fits: with both on Auto the session is plain `.txt`, so a low heap is left alone; with one fixed, the smallest writer for it. Host picks: 15,000 B free → .txt; 20,000 → 512 B window + 256 B table (1,512 B); 30,000 → 1024 + 512 (2,280 B); 40,000 → 2048 + 512 (3,304 B); 60,000 and up → 2048 + 1024 (3,816 B).
+- **Hints:** the PX1 window and PX1 table rows get a live description (TFT box, OLED marquee): the heap a session started now would take, the window and table it would use (marked auto), the log size from the bench, the free heap (the open writer counted as free) and Auto's cap. In the plain-text case it says so. The static descriptions remain as the fallback.
+- Serial: each PX1 session prints its window, table (auto marked), writer bytes and free heap.
+- `opts.cfg` v6 (8 B) can store Auto; v3–v5 load with Auto for what they lack or hold out of range.
+- `menuSetTftDescription` (unused since it was added) now serves the live rows; `logPx1WriterBytesOf` replaces the two copies of the writer-size sum; `logPx1WindowIndex`/`logPx1TableIndex`/`logPx1WriterBytes` became `logPx1WindowSetting`/`logPx1TableSetting`/`logPx1WriterBytesFor`.
+- Tests (`log_limit_test`): Auto's choice at seven heaps checked against every combination within the budget, fixed halves, a session on Auto using the choice, the plain-text case and its hint, both hint texts, v6 round trip, v5 fallback. The fixed-size loops now pin the other row. Goldens: the two PX1 rows show Auto and the live text.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run. The Auto divisor and the plain-text cut-off are untested on the ESP's real heap: watch the `[LOG] PX1 window … free heap` line.
+# V63dh — selectable PX1 match-finder table
+**Timestamp:** 2026-12-10 16:15 WITA (UTC+08:00)
+The owner asked where the rest of the PX1 writer's heap goes (512 B window: table 1,024 B, window 512 B, block buffer 263 B, input chunk 256 B, pair slots 130 B, the rest under 70 B) and then for the table size as a setting. Bench on the 21 captures (2,873,283 B of text, `px1.h`, round trips exact), % of the text:
+
+| Table | Bytes | 256 B | 512 B | 1024 B | 2048 B window |
+|---|---|---|---|---|---|
+| 32×4 | 256 | 31.74 | 22.04 | 21.36 | 21.23 |
+| 64×2 | 256 | 31.54 | 20.23 | 18.55 | 17.85 |
+| 64×4 | 512 | 30.51 | 18.45 | 15.79 | 14.96 |
+| 128×2 | 512 | 30.84 | 18.60 | 15.64 | 14.34 |
+| 128×4 | 1,024 | 30.24 | 17.88 | 14.77 | 13.35 |
+| 64×8 | 1,024 | 30.19 | 17.79 | 14.68 | 13.34 |
+| 256×4 | 2,048 | 30.18 | 17.77 | 14.61 | 13.10 |
+
+Offered: 64×2 (256 B), 128×2 (512 B), 128×4 (1,024 B, default, as before). At equal heap a bigger window beats a bigger table; 32 sets is too few for any window; 256×4 buys 0.2% for another 1 KB.
+- `px1.h`: `EncoderCore` takes the table at runtime: `attach(storage, window, sets, ways)` puts the table first in the storage, `storageBytes(window, sets, ways)`, `tableBytes`. The set index is `& (sets - 1)` (sets must be a power of two, same result as the old `%`). The fixed `Encoder` keeps a `PX1_HASH_SETS × PX1_HASH_WAYS` table inside, so `/files` output and the JS port are unchanged.
+- `device_log.h`: `LOG_PX1_TABLES`, `log_px1_table_index`, `logPx1WriterBytesFor(window, table)`; the writer records its table for the release message. `opts.cfg` v5 (8 B) adds the table index; v3 and v4 files keep the default table.
+- Menu: Log storage > **PX1 table** (`MENU_ITEM_LOG_PX1_TABLE`, id 84), cycles 256 / 512 / 1024 B, saves options and starts a new session while recording. The PX1 window description now says its heap figures are for the 1024 B table.
+- Writer heap (host build, 64-bit pointers; the ESP is a little smaller), windows 256 / 512 / 1024 / 2048 B: 256 B table 1,256 / 1,512 / 2,024 / 3,048 B; 512 B table 1,512 / 1,768 / 2,280 / 3,304 B; 1024 B table 2,024 / 2,280 / 2,792 / 3,816 B.
+- Tests: `px1_codec_test` checks the default table on an `EncoderCore` gives the same bytes as `Encoder`, and that all three tables round-trip (synthetic log at 1024 B: 49,351 / 42,902 / 40,204 B); `log_limit_test` records a session with each table, reads it back, checks the writer size, the saved option and the v4 fallback. Goldens: Log storage has one more row.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run.
+# V63dg — selectable PX1 log window
+**Timestamp:** 2026-12-10 16:01 WITA (UTC+08:00)
+The owner asked for the PX1 window to be settable (256, 512, 1024, 2048 B) after a benchmark. Benchmark on the 21 captured logs (all round trips exact):
+
+| Window | Log size (of text) | Writer heap while recording | Decoder |
+|---|---|---|---|
+| 256 B | 30.24% | 1,975 B | 1,232 B (old ring) |
+| 512 B | 17.88% | 2,231 B | 1,232 B |
+| 1024 B | 14.77% | 2,743 B | 1,232 B |
+| 2048 B | 13.35% | 3,767 B | 2,256 B |
+
+Encode speed is about the same for all four. 1024 B stays the default.
+- `px1.h`: `MIN_WINDOW` 256, `MAX_WINDOW` 2048. `EncoderCore` takes its history buffer and window at runtime (`attach`); `Encoder` keeps the fixed 1024 B store for `/files`. Header byte 5 is log2(window), 8..11; the decoder reads it, checks LZ distances against it and keeps a 2048 B ring (now 2,256 B, allocated only while reading a log or an upload).
+- `device_log.h`: `LogPx1Writer` is one malloc of struct + window + CHUNK. `opts.cfg` v4 (7 B) stores the window index; v3 files load with the default. The pool-release message sizes the writer before the session restarts.
+- Menu: Log storage > **PX1 window** (`MENU_ITEM_LOG_PX1_WINDOW`, id 83), cycles 256 / 512 / 1024 / 2048 B, saves options and starts a new log session when recording.
+- `/files` JS decoder and `tools/px1log.py` read the window from the header (8..11).
+- Tests: `px1_codec_test` round-trips all four windows, checks header byte and size order, refuses a forged header and window 4096; Python and `tests/files/px1_window_js_test.js` decode the 2048 B stream byte-exact; `log_limit_test` records a session at every window, reads it back through `LogReader`, checks the saved option and v3 fallback. OLED/TFT goldens: Log storage has one more row.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run.
+# V63df — /files handler test fixtures back in git
+**Timestamp:** 2026-12-10 15:49 WITA (UTC+08:00)
+V63db reported `tests/ui/run.sh` stopping in `tests/files/handlers_test.cpp` with `std::out_of_range` (`substr(100)` on a 48 B string) and called it pre-existing. Cause: `.gitignore` has `*.r55`, which also matched the five region-file fixtures in `tests/files/fixtures/w0/`. They never reached the repo, so any checkout from git has only `meta.bin` (48 B), and the test, which picks the largest file there, ran its offset-100 checks on it. Working copies built from the owner's first full archive still had the fixtures, which is why the suite passed there through V63da.
+- `.gitignore`: `!tests/files/fixtures/**/*.r55` after `*.r55` (checked in a scratch repo: the fixtures are tracked, other `.r55` files stay ignored).
+- The five fixtures (`r_0_0`, `r_0_1`, `r_1_0`, `r_1_1`, `r_2_0_dirty`, 296–848 B) restored from the earlier archive.
+- `handlers_test.cpp`: if no fixture is over 100 B it now fails with a message naming the missing `.r55` fixtures instead of throwing.
+Version V63df. Includes V63de. Firmware unchanged except the version string.
+Validation: source; host `tests/ui/run.sh` passes end to end again (with the fixtures; without them the handler test now fails with the message). Firmware compile and hardware not run. After committing, `git status` should list the five `.r55` files as new.
+
 # V63de — Log viewers and About: no footer on the TFT, Nx7 text on the OLED
 **Timestamp:** 2026-12-10 15:35 WITA (UTC+08:00)
 Owner request: hide the HUD in About and the log viewers, and use the same font on both displays.

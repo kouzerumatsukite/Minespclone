@@ -48,6 +48,8 @@ int main(int argc,char**argv){(void)argc;g_root=argv[1];fileRoutes();
  {std::string big,bigName;for(auto&e:fs::directory_iterator(g_root+"/w0"))if(fs::is_regular_file(e.path())&&fs::file_size(e.path())>big.size()){std::ifstream f(e.path(),std::ios::binary);big.assign(std::istreambuf_iterator<char>(f),{});bigName=e.path().filename().string();}
   CHECK(!big.empty());const std::string bp="/w0/"+bigName;
   std::string got;for(unsigned long off=0;off<big.size();off+=1024){auto r=run("/files/api/read",{{"path",bp},{"off",std::to_string(off)},{"len","99999"}});got+=r.sentBody;}
+  // V63df: the offset checks below need a file over 100 B; the .r55 fixtures were missing from git (ignored by *.r55).
+  if(big.size()<=100){fprintf(stderr,"FAIL: fixtures/w0 has no file over 100 B (largest %s, %zu B): are the .r55 region fixtures missing? See .gitignore.\n",bigName.c_str(),big.size());return 1;}
   CHECK(got==big);printf("paged read of %s (%zu B) reassembled ok\n",bigName.c_str(),big.size());
   auto d=run("/files/api/download",{{"path",bp},{"px1","0"}});CHECK(d.sentBody==big&&d.resp->hdr["download"]=="1"&&d.resp->hdr["X-PX1"]=="0");
   // V63bm: default download is a PX1 stream of the file, also from an offset

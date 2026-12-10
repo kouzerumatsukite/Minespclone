@@ -6,12 +6,89 @@
 static bool menu_log_record_enabled = false;
 static bool menu_log_ws_enabled = true; // live log lines to WebSocket clients (default on)
 static File menu_log_record_file;
-// V63bk: session logs are PX1-compressed (session_NNNNNN.px1, see px1.h; format version 2 since V63cr). The encoder (~2.7 KB) is allocated only
+// V63bk: session logs are PX1-compressed (session_NNNNNN.px1, see px1.h; format version 3 since V63do, version 2 since V63cr). The encoder (~2.7 KB) is allocated only
 // while recording; if that allocation fails the session falls back to plain session_NNNNNN.txt.
 #ifndef MINESPCLONE_LOG_PX1
 #define MINESPCLONE_LOG_PX1 1
 #endif
-struct LogPx1Writer { px1::Encoder enc; uint8_t blk[px1::MAX_BLOCK_BYTES]; };
+// V63dg: PX1 window for new sessions (Log Storage > PX1 window). Bigger: smaller logs, more heap while recording.
+// V63di: index LOG_PX1_WINDOW_COUNT means Auto (the default), see logPx1Choose.
+static const uint16_t LOG_PX1_WINDOWS[] = {256, 512, 1024, 2048};
+static const uint8_t LOG_PX1_WINDOW_COUNT = sizeof(LOG_PX1_WINDOWS) / sizeof(LOG_PX1_WINDOWS[0]);
+static const uint8_t LOG_PX1_WINDOW_AUTO = LOG_PX1_WINDOW_COUNT;
+static const uint8_t LOG_PX1_WINDOW_DEFAULT = LOG_PX1_WINDOW_AUTO;
+static uint8_t log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;
+// V63dh: match-finder table for new sessions (Log Storage > PX1 table). Same format, only the log size changes.
+// V63di: index LOG_PX1_TABLE_COUNT means Auto (the default). V63dj: index 0 is Scan (no table, every distance tried):
+// the smallest logs and no table heap, at more CPU per block; Auto does not pick it (encode times are printed per
+// session so it can be measured first).
+struct LogPx1Table { uint16_t bytes; uint16_t sets; uint8_t ways; };
+static const LogPx1Table LOG_PX1_TABLES[] = {{0, 0, 0}, {256, 64, 2}, {512, 128, 2}, {1024, 128, 4}};
+static const uint8_t LOG_PX1_TABLE_SCAN = 0;
+// Table name into the caller's buffer ("scan", "256 B", ...); V63dn: built from flash formats, no RAM literals.
+static inline const char* logPx1TableName(uint8_t ti, char* out, size_t n) {
+  if (ti == LOG_PX1_TABLE_SCAN) platformSnprintf(out, n, "scan");
+  else if (ti < sizeof(LOG_PX1_TABLES) / sizeof(LOG_PX1_TABLES[0])) platformSnprintf(out, n, "%u B", (unsigned)LOG_PX1_TABLES[ti].bytes);
+  else platformSnprintf(out, n, "?");
+  return out;
+}
+static const uint8_t LOG_PX1_TABLE_COUNT = sizeof(LOG_PX1_TABLES) / sizeof(LOG_PX1_TABLES[0]);
+static const uint8_t LOG_PX1_TABLE_AUTO = LOG_PX1_TABLE_COUNT;
+static const uint8_t LOG_PX1_TABLE_DEFAULT = LOG_PX1_TABLE_AUTO;
+static uint8_t log_px1_table_index = LOG_PX1_TABLE_DEFAULT;
+// Log size in hundredths of a percent of the text, [window][table]: host bench, 21 captures, 2,873,283 B
+// (V63do, format version 3).
+static const uint16_t LOG_PX1_PERCENT[LOG_PX1_WINDOW_COUNT][LOG_PX1_TABLE_COUNT] = {
+  {2970, 3090, 3026, 2979}, {1729, 1966, 1824, 1758}, {1389, 1792, 1528, 1443}, {1218, 1780, 1420, 1308}};
+// Auto gives the writer at most 1/MINESPCLONE_LOG_PX1_AUTO_DIV of the free heap when a session starts.
+#ifndef MINESPCLONE_LOG_PX1_AUTO_DIV
+#define MINESPCLONE_LOG_PX1_AUTO_DIV 12
+#endif
+// The writer is one allocation: this struct, then the encoder's storage (table, then window + CHUNK bytes).
+struct LogPx1Writer {
+  px1::EncoderCore enc; uint8_t blk[px1::MAX_BLOCK_BYTES]; uint8_t hdr[6]; uint16_t window; uint8_t table;
+  uint32_t encUs, encMaxUs, blocks;   // V63dj: encode time, for the session-closed line
+};
+// Settings, Auto included (0..COUNT).
+static inline uint8_t logPx1WindowSetting() { return log_px1_window_index <= LOG_PX1_WINDOW_AUTO ? log_px1_window_index : LOG_PX1_WINDOW_DEFAULT; }
+static inline uint8_t logPx1TableSetting() { return log_px1_table_index <= LOG_PX1_TABLE_AUTO ? log_px1_table_index : LOG_PX1_TABLE_DEFAULT; }
+static inline uint32_t logPx1WriterBytesFor(uint8_t wi, uint8_t ti) {
+  const LogPx1Table& t = LOG_PX1_TABLES[ti < LOG_PX1_TABLE_COUNT ? ti : LOG_PX1_TABLE_COUNT - 1U];
+  return (uint32_t)sizeof(LogPx1Writer) +
+         px1::EncoderCore::storageBytes(LOG_PX1_WINDOWS[wi < LOG_PX1_WINDOW_COUNT ? wi : LOG_PX1_WINDOW_COUNT - 1U], t.sets, t.ways);
+}
+static inline uint32_t logPx1WriterBytesOf(const LogPx1Writer& w) {
+  return (uint32_t)sizeof(LogPx1Writer) + px1::EncoderCore::storageBytes(w.window, LOG_PX1_TABLES[w.table].sets, LOG_PX1_TABLES[w.table].ways);
+}
+static inline uint32_t logPx1AutoBudget(uint32_t freeHeap) { return freeHeap / MINESPCLONE_LOG_PX1_AUTO_DIV; }
+// Window and table a session started now would use. Auto parts: the smallest log among the combinations that fit the
+// budget (with the other setting fixed if it is not Auto); if none fits, the smallest writer. Returns false when both
+// are Auto and nothing fits: the session is then plain .txt, so a low heap is left alone.
+static bool logPx1Choose(uint8_t& wi, uint8_t& ti, uint32_t freeHeap) {
+  const uint8_t ws = logPx1WindowSetting(), ts = logPx1TableSetting();
+  const uint32_t budget = logPx1AutoBudget(freeHeap);
+  int bw = -1, bt = -1; int sw = -1, st = -1;
+  for (uint8_t w = 0; w < LOG_PX1_WINDOW_COUNT; ++w) {
+    if (ws != LOG_PX1_WINDOW_AUTO && w != ws) continue;
+    for (uint8_t t = 0; t < LOG_PX1_TABLE_COUNT; ++t) {
+      if (ts != LOG_PX1_TABLE_AUTO && t != ts) continue;
+      if (ts == LOG_PX1_TABLE_AUTO && t == LOG_PX1_TABLE_SCAN) continue;   // Auto: hashed tables only (V63dj)
+      const uint32_t bytes = logPx1WriterBytesFor(w, t);
+      if (sw < 0 || bytes < logPx1WriterBytesFor((uint8_t)sw, (uint8_t)st)) { sw = w; st = t; }
+      if (bytes <= budget && (bw < 0 || LOG_PX1_PERCENT[w][t] < LOG_PX1_PERCENT[bw][bt])) { bw = w; bt = t; }
+    }
+  }
+  const bool fits = bw >= 0;
+  if (!fits) { bw = sw; bt = st; }
+  wi = (uint8_t)bw; ti = (uint8_t)bt;
+  return fits || ws != LOG_PX1_WINDOW_AUTO || ts != LOG_PX1_TABLE_AUTO;
+}
+// Hint for the menu: what the current settings use, e.g. "2,280 B now, 17,400 B free" (with commas, fixed unit B).
+static void logPx1FormatBytes(char* out, size_t n, uint32_t v) {
+  if (v >= 1000000UL) platformSnprintf(out, n, "%lu,%03lu,%03lu", (unsigned long)(v / 1000000UL), (unsigned long)(v / 1000UL % 1000UL), (unsigned long)(v % 1000UL));
+  else if (v >= 1000UL) platformSnprintf(out, n, "%lu,%03lu", (unsigned long)(v / 1000UL), (unsigned long)(v % 1000UL));
+  else platformSnprintf(out, n, "%lu", (unsigned long)v);
+}
 static LogPx1Writer* log_px1 = nullptr;
 // V63cp: set when the PX1 writer was given up so a world's Auto pool could fit its spawn area. Sessions (and
 // rotations) stay plain .txt until Log to Flash is turned on again or the device reboots.
@@ -75,8 +152,13 @@ static void menuLogWriteFile(const uint8_t* p, size_t n) {
 // Encode whatever text is pending into one PX1 block and write it.
 static void menuLogPx1Drain() {
   if (!log_px1) return;
+  const uint32_t t0 = platformMicros();
   const uint32_t n = log_px1->enc.encodeBlock(log_px1->blk);
-  if (n) menuLogWriteFile(log_px1->blk, n);
+  if (n) {
+    const uint32_t us = platformMicros() - t0;
+    log_px1->encUs += us; ++log_px1->blocks; if (us > log_px1->encMaxUs) log_px1->encMaxUs = us;
+    menuLogWriteFile(log_px1->blk, n);
+  }
 }
 // Text into the session: through the PX1 encoder (a block is written every 256 B of text) or straight to the file.
 static void menuLogRecordWrite(const uint8_t* s, size_t n) {
@@ -101,10 +183,15 @@ static void menuLogCloseRecorder() {
     menu_log_record_file.close();
   }
   if (log_px1) {
-    const px1::Encoder& e = log_px1->enc;
-    if (e.rawIn) platformSerialPrintf("[LOG] session closed: %lu B of text stored as %lu B PX1 (%lu%%)\n",
+    const px1::EncoderCore& e = log_px1->enc;
+    char tn[8];
+    if (e.rawIn) platformSerialPrintf("[LOG] session closed: %lu B of text stored as %lu B PX1 (%lu%%); window %u B, table %s; "
+                                      "encode %lu us/block avg, %lu us max (%lu blocks)\n",
                                       (unsigned long)e.rawIn, (unsigned long)(e.packedOut + sizeof(px1::FILE_MAGIC)),
-                                      (unsigned long)((e.packedOut + sizeof(px1::FILE_MAGIC)) * 100ULL / e.rawIn));
+                                      (unsigned long)((e.packedOut + sizeof(px1::FILE_MAGIC)) * 100ULL / e.rawIn),
+                                      (unsigned)log_px1->window, logPx1TableName(log_px1->table, tn, sizeof tn),
+                                      (unsigned long)(log_px1->blocks ? log_px1->encUs / log_px1->blocks : 0UL),
+                                      (unsigned long)log_px1->encMaxUs, (unsigned long)log_px1->blocks);
     free(log_px1); log_px1 = nullptr;
   }
   menu_log_record_path[0] = '\0';
@@ -147,8 +234,18 @@ static bool menuLogStartSession() {
   if (maxId >= 999999U) maxId = 0;
   const uint32_t nextId = maxId + 1U;
 #if MINESPCLONE_LOG_PX1
-  if (!log_px1_suppressed) log_px1 = (LogPx1Writer*)malloc(sizeof(LogPx1Writer));
-  if (log_px1) log_px1->enc.reset();
+  if (!log_px1_suppressed) {
+    uint8_t wi = 0, ti = 0;
+    if (logPx1Choose(wi, ti, platformFreeHeap())) log_px1 = (LogPx1Writer*)malloc(logPx1WriterBytesFor(wi, ti));
+    else platformSerialPrintf("[LOG] PX1 auto: %lu B free heap is too little, this session is plain text\n", (unsigned long)platformFreeHeap());
+    if (log_px1) {
+      log_px1->window = LOG_PX1_WINDOWS[wi]; log_px1->table = ti;
+      log_px1->enc.attach((uint8_t*)(log_px1 + 1), log_px1->window, LOG_PX1_TABLES[ti].sets, LOG_PX1_TABLES[ti].ways);
+      log_px1->enc.reset();
+      log_px1->encUs = log_px1->encMaxUs = log_px1->blocks = 0;
+      px1::fileHeader(log_px1->hdr, log_px1->window);
+    }
+  }
 #endif
   platformSnprintf(menu_log_record_path, sizeof(menu_log_record_path),
            "/logs/session_%06lu.%s", (unsigned long)nextId, log_px1 ? "px1" : "txt");
@@ -159,8 +256,19 @@ static bool menuLogStartSession() {
     return false;
   }
   menu_log_session_bytes = 0;
-  if (log_px1) menuLogWriteFile(px1::FILE_MAGIC, sizeof(px1::FILE_MAGIC));
-  static const char header[] = "\n--- Minespclone " MINESPCLONE_VERSION " session log (built " __DATE__ " " __TIME__ ") ---\n";
+  if (log_px1) {
+    menuLogWriteFile(log_px1->hdr, sizeof(log_px1->hdr));
+    char tn[8], line[120]; size_t at = 0;
+    platformAppendf(line, sizeof line, at, "[LOG] PX1 window %u B", (unsigned)log_px1->window);
+    if (logPx1WindowSetting() == LOG_PX1_WINDOW_AUTO) platformAppendf(line, sizeof line, at, " (auto)");
+    platformAppendf(line, sizeof line, at, ", table %s", logPx1TableName(log_px1->table, tn, sizeof tn));
+    if (logPx1TableSetting() == LOG_PX1_TABLE_AUTO) platformAppendf(line, sizeof line, at, " (auto)");
+    platformSerialPrintf("%s: writer %lu B, free heap %lu B\n", line, (unsigned long)logPx1WriterBytesOf(*log_px1),
+                         (unsigned long)platformFreeHeap());
+  }
+  // V63dn: kept in flash, copied to the stack for the write.
+  static const char header_P[] PROGMEM = "\n--- Minespclone " MINESPCLONE_VERSION " session log (built " __DATE__ " " __TIME__ ") ---\n";
+  char header[sizeof header_P]; platformFlashCopy(header, sizeof header, header_P);
   menuLogRecordWrite((const uint8_t*)header, sizeof(header) - 1U);
   menuLogRecordFlush();
   menuLogTrimTo(logLimitBytes(log_limit_index), nullptr);   // also refreshes menu_log_other_bytes
@@ -171,10 +279,11 @@ static bool menuLogStartSession() {
 // text so far is kept) and logging continues in a new .txt session, which frees the encoder's heap for the pool.
 static bool menuLogReleasePx1ForWorld() {
   if (!log_px1) return false;
+  const unsigned writerBytes = (unsigned)logPx1WriterBytesOf(*log_px1);
   log_px1_suppressed = true;
   const bool reopened = menuLogStartSession();
   platformLog("[LOG] PX1 log writer released (%u B) for the world pool; logging continues %s%s\n",
-              (unsigned)sizeof(LogPx1Writer), reopened ? "in " : "nowhere (new session failed)",
+              writerBytes, reopened ? "in " : "nowhere (new session failed)",
               reopened ? menu_log_record_path : "");
   if (!reopened) menu_log_record_enabled = false;
   return true;
@@ -264,8 +373,8 @@ static bool menuLogSaveOptions() {
   File f = LittleFS.open(MENU_LOG_OPTS_PATH, "w");
   if (!f) return false;
   const uint16_t kb = LOG_LIMIT_KB[log_limit_index < LOG_LIMIT_COUNT ? log_limit_index : LOG_LIMIT_DEFAULT];
-  const uint8_t v[6] = {3U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask,
-                        (uint8_t)(kb & 0xFF), (uint8_t)(kb >> 8)};
+  const uint8_t v[8] = {7U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask,
+                        (uint8_t)(kb & 0xFF), (uint8_t)(kb >> 8), logPx1WindowSetting(), logPx1TableSetting()};
   const bool ok = f.write(v, sizeof v) == sizeof v;
   f.flush();
   f.close();
@@ -275,10 +384,17 @@ static void menuLogLoadOptions() {
   if (!fs_ready || !LittleFS.exists(MENU_LOG_OPTS_PATH)) return;
   File f = LittleFS.open(MENU_LOG_OPTS_PATH, "r");
   if (!f) return;
-  uint8_t v[6] = {};
+  uint8_t v[8] = {};
   const int n = f.read(v, sizeof v);
   // v3 (V63bi): version, enabled, flush index, category mask, limit in KB (16-bit LE). V63cq: older versions ignored.
-  if (n == 6 && v[0] == 3U) {
+  // v4 (V63dg): + PX1 window index. v5 (V63dh): + PX1 table index. v6 (V63di): either may be Auto (= its count).
+  // Older files keep the defaults (Auto) for what they lack.
+  // v7 (V63dj): Scan added as table 0, so v5/v6 table indices shift by one (v5 had no Auto).
+  if ((n == 6 && v[0] == 3U) || (n == 7 && v[0] == 4U) || (n == 8 && v[0] >= 5U && v[0] <= 7U)) {
+    const uint8_t autoOk = v[0] >= 6U ? 1U : 0U;
+    log_px1_window_index = (n >= 7 && v[6] < LOG_PX1_WINDOW_COUNT + autoOk) ? v[6] : LOG_PX1_WINDOW_DEFAULT;
+    const uint8_t t = (n == 8 && v[0] < 7U) ? (uint8_t)(v[7] + 1U) : v[7];
+    log_px1_table_index = (n == 8 && t <= LOG_PX1_TABLE_COUNT && (autoOk || t < LOG_PX1_TABLE_COUNT)) ? t : LOG_PX1_TABLE_DEFAULT;
     log_enabled = v[1] != 0;
     log_flush_index = v[2] < LOG_FLUSH_COUNT ? v[2] : 5;
     log_category_mask = v[3];
@@ -484,6 +600,8 @@ static bool menuLogRemoveSessions() {
 // V63ct: a path starting with ':' names a text built into the firmware (the About screen) instead of a file; the
 // UI sets this hook to map such a path to a flash string. LogReader then reads that string, so every viewer works.
 static const char* (*log_virtual_text)(const char* path) = nullptr;
+// V63do: shown for a .px1 of an older format version (v1 before V63cr, v2 before V63do). Flash text.
+static const char LOG_OLD_PX1_NOTE[] PROGMEM = "Old PX1 log (format before V63do): not readable. Delete it in /files.\n";
 struct LogReader {
   File f;
   px1::Decoder* d = nullptr;
@@ -516,7 +634,7 @@ struct LogReader {
   void restart() {
     if (isVirtual) { la = -2; notePos = 0; return; }
     la = -2; f.seek(0, SeekSet); in = ipos = 0; note = nullptr; notePos = 0; noteFlash = false;
-    if (d) { d->begin(rd, this); if (d->badVersion) note = "Old PX1 v1 log (before V63cr): not readable. Delete it in /files.\n"; }
+    if (d) { d->begin(rd, this); if (d->badVersion) { note = LOG_OLD_PX1_NOTE; noteFlash = true; } }
   }
   int fetch() {
     if (note) {

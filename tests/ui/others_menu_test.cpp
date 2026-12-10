@@ -76,10 +76,10 @@ int main() {
   CHECK(!menu_show_file_log && app_state == STATE_MENU_OTHERS && !menuViewingAbout());
   renderMenuScreen();                                               // draws without the viewer
 
-  // 3. Experimental: three resets and Back (V63cu); Back returns to Others on the Experimental row.
+  // 3. Experimental: Benchmark PX1-K (V63dk), three resets and Back (V63cu); Back returns to Others on the Experimental row.
   menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_EXPERIMENTAL); handleMenuAction(0, 0, true);
-  CHECK(app_state == STATE_MENU_EXPERIMENTAL && menuItemCountForState() == 4 && menuTftItemIdForIndex(3) == MENU_ITEM_EXPERIMENTAL_BACK);
-  menu_cursor = 3; handleMenuAction(0, 0, true);
+  CHECK(app_state == STATE_MENU_EXPERIMENTAL && menuItemCountForState() == 5 && menuTftItemIdForIndex(0) == MENU_ITEM_EXP_PX1_BENCH && menuTftItemIdForIndex(4) == MENU_ITEM_EXPERIMENTAL_BACK);   // V63dk: + Benchmark PX1-K
+  menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXPERIMENTAL_BACK); handleMenuAction(0, 0, true);
   CHECK(app_state == STATE_MENU_OTHERS && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OTHERS_EXPERIMENTAL);
 
   // 3b. Each reset asks first: its own title and Erase label; Cancel erases nothing and returns to the row that asked.

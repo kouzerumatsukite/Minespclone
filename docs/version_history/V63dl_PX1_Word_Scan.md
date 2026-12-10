@@ -1,0 +1,9 @@
+# V63dl — PX1 Word Scan
+**Timestamp:** 2026-12-10 17:25 WITA (UTC+08:00)
+The owner asked whether Scan compares per byte or per dword, then to try a word version and measure it.
+- Answer: per byte, every distance, nearest first; most distances fail on the first byte, so it is about one byte load per distance. A plain 32-bit load at `buf + i - d` cannot be used on the ESP8266 (unaligned loads fault).
+- Tried in the lab (`/tmp`, not kept): a rolling 24-bit word (one load and shift per distance). Identical output, but slower on the host (each step waits for the last) and about the same instruction count on the LX106, so dropped.
+- Kept: **word scan**, `EncoderCore::scanWords`, selected by `sets == 0 && ways == 1`. Aligned 32-bit loads (`memcpy` + `__builtin_assume_aligned`), an exact SWAR zero-byte test against the first byte repeated 4 times, then only the hits are checked, highest address first. So candidates and their order are the byte scan's, and the output is identical. Host: same speed (the compiler already vectorises the byte loop). LX106 cycle model on the 21 captures, per byte of text: 676 → 403 at 1024 B, 1,085 → 644 at 2048 B (about 40% less); about 14% of words hold the first byte. Not measured on the ESP.
+- Benchmark PX1-K: 4 more runs, "scan-w" at each window (21 runs), so the board decides. Menu Scan still uses the byte scan.
+- Tests: `px1_codec_test` checks word scan output == byte scan output at every window on every test input plus 4 KB random and 4-letter text (inputs capped at 16 KB); `px1_bench_test` expects 21 runs, 20 read-backs ok, and scan-w size == scan size at each window. Lab check before that: identical on the 21 captures + 3 stress inputs × 4 windows, ASan clean.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Firmware compile and hardware not run (the aligned-load path is the part to watch on the ESP).

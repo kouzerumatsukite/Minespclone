@@ -72,6 +72,9 @@ MENU_TFT_DESC(menu_desc_log_entry, "\033[36mOpen this saved log in full-screen.\
 MENU_TFT_DESC(menu_desc_wipe_cancel, "\033[36mKeep all recorded\033[0m session logs.");
 MENU_TFT_DESC(menu_desc_logs_storage, "\033[36mLog size limit, flash usage\033[0m and wiping saved logs.");
 MENU_TFT_DESC(menu_desc_log_limit, "\033[36mMost flash all session logs may use.\033[0m Steps go up to the flash size minus 128 KB. Oldest sessions are deleted to stay under it. Lowering it below what is stored asks first.");
+MENU_TFT_DESC(menu_desc_log_px1_window, "\033[36mHow far back the log compressor looks.\033[0m 256 / 512 / 1024 / 2048 B or Auto. Bigger: smaller logs, more heap while recording. A change starts a new session.");
+MENU_TFT_DESC(menu_desc_px1_bench, "\033[36mTimes every log option on this board.\033[0m Plain text and each PX1 window and table on 32 KB of your newest logs: size, heap, encode and flash write time. Results in /logs/px1bench.txt.");
+MENU_TFT_DESC(menu_desc_log_px1_table, "\033[36mMemory the compressor uses to find repeats.\033[0m Scan (no table, more CPU), 256 / 512 / 1024 B or Auto. Bigger: smaller logs, more heap while recording. A change starts a new session.");
 MENU_TFT_DESC(menu_desc_log_usage, "\033[36mFlash used by saved session logs\033[0m now. Select to recount.");
 MENU_TFT_DESC(menu_desc_flash_free, "\033[36mFree LittleFS space.\033[0m Logs stop below 128 KB free and gameplay saves below 48 KB, so the world can always be saved.");
 MENU_TFT_DESC(menu_desc_trim_cancel, "\033[36mKeep all saved logs\033[0m and the previous limit.");
@@ -95,6 +98,9 @@ static const char menu_name_others[] PROGMEM = "Others";             // V63ct
 static const char menu_name_about[] PROGMEM = "About";
 static const char menu_name_experimental[] PROGMEM = "Experimental";
 static const char menu_name_reset[] PROGMEM = "Reset";
+static const char menu_name_px1_window[] PROGMEM = "PX1 window";          // V63dg
+static const char menu_name_px1_table[] PROGMEM = "PX1 table";            // V63dh
+static const char menu_name_px1_bench[] PROGMEM = "Benchmark PX1-K";      // V63dk
 static const char menu_name_reset_settings[] PROGMEM = "Reset settings";          // V63cu
 static const char menu_name_reset_settings_logs[] PROGMEM = "Reset settings+logs";
 static const char menu_name_factory_reset[] PROGMEM = "Factory reset";
@@ -233,7 +239,10 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_EXP_RESET_SETTINGS_LOGS, menu_name_reset_settings_logs, menu_desc_exp_reset_settings_logs, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_EXP_FACTORY_RESET, menu_name_factory_reset, menu_desc_exp_factory_reset, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ERASE_CANCEL, menu_name_cancel, menu_desc_erase_cancel, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_ERASE_CONFIRM, menu_name_erase, menu_desc_erase_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } }
+  { MENU_ITEM_ERASE_CONFIRM, menu_name_erase, menu_desc_erase_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_PX1_WINDOW, menu_name_px1_window, menu_desc_log_px1_window, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_PX1_TABLE, menu_name_px1_table, menu_desc_log_px1_table, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_EXP_PX1_BENCH, menu_name_px1_bench, menu_desc_px1_bench, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {

@@ -49,6 +49,10 @@ static void resetWorld() {
   cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; log_limit_index = LOG_LIMIT_DEFAULT; log_limit_pending = 0xFF;
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
   menu_erase_level = 0;   // V63cu: the reset confirmation never carries over between snapshot actions
+  log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;   // V63dg
+  log_px1_table_index = LOG_PX1_TABLE_DEFAULT;     // V63dh
+  if (px1bench::running()) px1bench::cleanup(false);   // V63dk
+  px1bench::st = px1bench::State{};
   g_mock_millis = 5000; g_mock_free_heap = 20000;
 }
 static void dumpCfg() {

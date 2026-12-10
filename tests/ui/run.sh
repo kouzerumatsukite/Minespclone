@@ -5,7 +5,7 @@
 #     OLED menu -> tests/ui/golden/menu_snapshot_oled.txt  (shared descriptions, 2-row marquee, framebuffer hashes)
 #     web routes -> tests/ui/web_routes_test.cpp (real initWifiAndWebSocket(), one router handler)
 #   --update rewrites both golden files (review the diff first).
-set -eu
+set -euo pipefail   # V63dk: pipefail, so a failing test piped into tail stops the run
 cd "$(dirname "$0")/../.."
 # V63ck: docs/DEVELOPMENT.md must name the current firmware version in its header (it once said V63br for 20 versions).
 VER=$(sed -n 's/.*#define MINESPCLONE_VERSION "\(V[0-9a-z]*\)".*/\1/p' firmware/minespclone/firmware_version.h)
@@ -41,7 +41,16 @@ g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/keyboard_layout_test.cpp -
 "$T/minespclone_keyboard_layout" | tail -1
 g++ -std=gnu++17 -w -O1 -fsanitize=address,undefined tests/cpp/px1_codec_test.cpp -o "$T/minespclone_px1_codec"   # V63cr PX1-K
 "$T/minespclone_px1_codec" > "$T/px1_codec.log" 2>&1 || { cat "$T/px1_codec.log"; exit 1; }
-grep "^\[PX1\] \(ok\|encoder\)" "$T/px1_codec.log"
+grep "^\[PX1\] \(ok\|encoder\|table\)" "$T/px1_codec.log"
+# V63dg: a stream per window through the Python and JS decoders (V63do: 256-1024 B are the near layout, 2048 B the far).
+for w in 256 512 1024 2048; do
+  python3 -I tools/px1log.py /tmp/px1_codec_w$w.px1 "$T/w$w.txt" 2>/dev/null && cmp -s "$T/w$w.txt" /tmp/px1_codec_test.txt \
+    || { echo "[PX1-PY] FAIL: $w B window stream"; exit 1; }
+  if command -v node >/dev/null 2>&1; then node tests/files/px1_window_js_test.js /tmp/px1_codec_w$w.px1 /tmp/px1_codec_test.txt > "$T/pxjs.log" \
+    || { cat "$T/pxjs.log"; exit 1; }; fi
+done
+echo "[PX1-PY] ok (256 / 512 / 1024 / 2048 B windows)"
+if command -v node >/dev/null 2>&1; then echo "[PX1-JS] ok (256 / 512 / 1024 / 2048 B windows)"; fi
 # V63cr: /files handlers (PX1 downloads/uploads/bundles) and the page's JS PX1 codec (byte-for-byte vs the firmware).
 rm -rf "$T/files_root" && cp -r tests/files/fixtures "$T/files_root"
 g++ -std=gnu++17 -w -O1 -Itests/files -DTESTS_FILES_DIR="\"$PWD/tests/files\"" tests/files/handlers_test.cpp -o "$T/minespclone_files_handlers"
@@ -52,7 +61,11 @@ g++ -std=gnu++17 -w -O1 tests/cpp/spawn_pool_retry_test.cpp -o "$T/minespclone_s
 (cd "$T" && ./minespclone_spawn_pool_retry > spawn_pool.log 2>&1) || { cat "$T/spawn_pool.log"; exit 1; }
 grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/others_menu_test.cpp -o "$T/minespclone_others"   # V63ct
-"$T/minespclone_others" | tail -1
+"$T/minespclone_others" > "$T/others.log" 2>&1 || { cat "$T/others.log"; exit 1; }   # V63dk: a failure stops the run
+tail -1 "$T/others.log"
+g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/px1_bench_test.cpp -o "$T/minespclone_px1_bench"   # V63dk
+"$T/minespclone_px1_bench" > "$T/px1_bench.log" 2>&1 || { cat "$T/px1_bench.log"; exit 1; }
+tail -1 "$T/px1_bench.log"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/menu_back_center_test.cpp -o "$T/minespclone_menu_back"   # V63cs
 "$T/minespclone_menu_back" | tail -1
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu"   # V63cg

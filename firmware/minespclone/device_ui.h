@@ -129,6 +129,7 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
 }
 
 #include "device_log.h"      // session-log recorder, LogReader, platformLogImpl (V63cs: was here)
+#include "device_px1_bench.h" // V63dk: Experimental > Benchmark PX1-K
 
 // Read old sessions in fixed-width rows. This avoids allocating a whole-file
 // buffer on the ESP8266 heap.
@@ -448,9 +449,86 @@ static MenuItemId menuTftItemIdForIndex(int index) {
   }
 }
 
+// Runtime-generated descriptions use ordinary RAM and the same TFT renderer.
+static void menuSetTftDescription(DeviceMenuItem& item, const char* description) {
+  item.tftDescription = description;
+  item.tftDescriptionInProgmem = false;
+}
+
+// V63di: PX1 window/table rows get a live description: what a session started now would use and the free heap.
+static char menu_px1_hint[2][320];   // longest (both Auto, 7-digit heap) is about 250 chars
+static const char* menuPx1Hint(uint8_t which) {
+  // The open writer is freed before the next session allocates, so it counts as free here.
+  const uint32_t freeNow = platformFreeHeap() + (log_px1 ? logPx1WriterBytesOf(*log_px1) : 0U);
+  uint8_t wi = 0, ti = 0;
+  const bool px1On = logPx1Choose(wi, ti, freeNow);
+  char heap[16], freeB[16], budget[16];
+  logPx1FormatBytes(heap, sizeof heap, logPx1WriterBytesFor(wi, ti));
+  logPx1FormatBytes(freeB, sizeof freeB, freeNow);
+  logPx1FormatBytes(budget, sizeof budget, logPx1AutoBudget(freeNow));
+  const bool autoW = logPx1WindowSetting() == LOG_PX1_WINDOW_AUTO, autoT = logPx1TableSetting() == LOG_PX1_TABLE_AUTO;
+  const uint16_t pct = LOG_PX1_PERCENT[wi][ti];
+  // V63dn: built in pieces, each optional word its own flash format (no RAM literals as %s arguments).
+  char* const h = menu_px1_hint[which]; const size_t cap = sizeof menu_px1_hint[which]; size_t at = 0;
+  if (which) platformAppendf(h, cap, at, "\033[36mMemory the compressor uses to find repeats.\033[0m");
+  else platformAppendf(h, cap, at, "\033[36mHow far back the log compressor looks.\033[0m");
+  if (!px1On) {
+    platformAppendf(h, cap, at, " Auto: free heap %s B is too little (smallest writer %s B, Auto takes at most %s B), so "
+                                "logs are plain text for now. Pick a size to record PX1 anyway.", freeB, heap, budget);
+    return h;
+  }
+  char tn[8];
+  platformAppendf(h, cap, at, " Uses %s B heap while recording (window %u B", heap, (unsigned)LOG_PX1_WINDOWS[wi]);
+  if (autoW) platformAppendf(h, cap, at, " auto");
+  platformAppendf(h, cap, at, ", table %s", logPx1TableName(ti, tn, sizeof tn));
+  if (autoT) platformAppendf(h, cap, at, " auto");
+  platformAppendf(h, cap, at, "), logs about %u.%u%% of the text.", (unsigned)(pct / 100U), (unsigned)(pct / 10U % 10U));
+  if (ti == LOG_PX1_TABLE_SCAN) platformAppendf(h, cap, at, " Scan tries every distance: no table, more CPU per block.");
+  platformAppendf(h, cap, at, " Free heap %s B", freeB);
+  if (autoW || autoT) platformAppendf(h, cap, at, "; Auto takes at most %s B", budget);
+  platformAppendf(h, cap, at, ". A change starts a new session.");
+  return h;
+}
+
+// V63dk: the benchmark row's description while it runs and after.
+static char menu_px1_bench_hint[160];
+static const char* menuPx1BenchHint() {
+  using namespace px1bench;
+  switch (st.phase) {
+    case SOURCE: platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint,
+                                  "\033[36mCollecting log text\033[0m %lu / %lu B. Stay on this page; select to stop.",
+                                  (unsigned long)st.textBytes, (unsigned long)TEXT_BYTES); break;
+    case RUN: case VERIFY:
+      if (!st.run) platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint,
+                                    "\033[36mRun 1/%u: plain text\033[0m. Stay on this page; select to stop.", (unsigned)RUNS);
+      else { uint8_t wi = 0, ti = 0; runConfig(st.run, wi, ti); char tn[8]; size_t at = 0;
+        platformAppendf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, at, "\033[36mRun %u/%u: window %u B, table %s\033[0m",
+                        (unsigned)st.run + 1U, (unsigned)RUNS, (unsigned)LOG_PX1_WINDOWS[wi], runTableName(st.run, tn, sizeof tn));
+        if (st.phase == VERIFY) platformAppendf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, at, ", reading back");
+        platformAppendf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, at, ". Stay on this page; select to stop."); }
+      break;
+    case DONE: platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint,
+                                "\033[36mDone.\033[0m Results in /logs/px1bench.txt, on serial and in the session log. Select to run again."); break;
+    default: { char why[48]; whyText(st.why, why, sizeof why);
+      if (st.phase == STOPPED) platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, "\033[36mStopped:\033[0m %s. Select to try again.", why);
+      else platformSnprintf(menu_px1_bench_hint, sizeof menu_px1_bench_hint, "\033[36mFailed:\033[0m %s. Select to try again.", why);
+      break; }
+  }
+  return menu_px1_bench_hint;
+}
+
 static void menuAssignTftDescriptions(DeviceMenuItem* items, int count) {
   for (int i = 0; i < count; ++i) {
-    items[i].tftDescription = menuTftDescriptionForId(menuTftItemIdForIndex(i));
+    const MenuItemId id = menuTftItemIdForIndex(i);
+    if (id == MENU_ITEM_EXP_PX1_BENCH && px1bench::st.phase != px1bench::IDLE) {
+      menuSetTftDescription(items[i], menuPx1BenchHint());
+      continue;
+    }
+    if (id == MENU_ITEM_LOG_PX1_WINDOW || id == MENU_ITEM_LOG_PX1_TABLE) {
+      menuSetTftDescription(items[i], menuPx1Hint(id == MENU_ITEM_LOG_PX1_TABLE ? 1U : 0U));
+      continue;
+    }
+    items[i].tftDescription = menuTftDescriptionForId(id);
     items[i].tftDescriptionInProgmem = items[i].tftDescription != nullptr;
     // The empty log-list state has its own concise runtime context.
     if (app_state == STATE_MENU_LOG_FILES && !menu_log_file_count && i == 0)
@@ -458,11 +536,6 @@ static void menuAssignTftDescriptions(DeviceMenuItem* items, int count) {
   }
 }
 
-// Runtime-generated descriptions use ordinary RAM and the same TFT renderer.
-static void menuSetTftDescription(DeviceMenuItem& item, const char* description) {
-  item.tftDescription = description;
-  item.tftDescriptionInProgmem = false;
-}
 
 static int menuItemCountForState() {
   { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return def.count; }
@@ -751,6 +824,33 @@ static void menuLogApplyLimit(uint8_t index) {
   const bool saved = menuLogSaveOptions();
   platformLog("[LOG] Log limit %lu B%s\n", (unsigned long)logLimitBytes(index), saved ? "" : " (not saved)");
 }
+// V63dg: PX1 window; a change saves the options and, while a PX1 session is open, starts a new one with it.
+// V63di: Auto (after 2048 B) picks per session; the row's description shows what it would take now.
+MENU_VAL(mvLgWindow) {
+  const uint8_t ws = logPx1WindowSetting();
+  return ws == LOG_PX1_WINDOW_AUTO ? MENU_FMT("Auto") : MENU_FMT("%u B", (unsigned)LOG_PX1_WINDOWS[ws]);
+}
+MENU_ACT(maLgWindow) {
+  const uint8_t steps = LOG_PX1_WINDOW_COUNT + 1U, cur = logPx1WindowSetting();
+  log_px1_window_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
+  menuLogSaveOptions();
+  platformLog("[LOG] PX1 window %s\n", mvLgWindow(menu_px1_hint[0], sizeof menu_px1_hint[0]));
+  if (menu_log_record_enabled && !log_px1_suppressed) menuLogStartSession();   // also retries PX1 after a .txt fallback
+  menuRedraw();
+}
+// V63dh: PX1 match-finder table, same handling as the window.
+MENU_VAL(mvLgTable) {
+  const uint8_t ts = logPx1TableSetting();
+  return ts == LOG_PX1_TABLE_AUTO ? MENU_FMT("Auto") : ts == LOG_PX1_TABLE_SCAN ? MENU_FMT("Scan") : MENU_FMT("%u B", (unsigned)LOG_PX1_TABLES[ts].bytes);
+}
+MENU_ACT(maLgTable) {
+  const uint8_t steps = LOG_PX1_TABLE_COUNT + 1U, cur = logPx1TableSetting();
+  log_px1_table_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
+  menuLogSaveOptions();
+  platformLog("[LOG] PX1 table %s\n", mvLgTable(menu_px1_hint[1], sizeof menu_px1_hint[1]));
+  if (menu_log_record_enabled && !log_px1_suppressed) menuLogStartSession();
+  menuRedraw();
+}
 MENU_ACT(maLgLimit) {
   const uint8_t steps = (uint8_t)(logLimitMaxIndex() + 1U);   // only limits that fit this flash
   const uint8_t cur = logLimitEffective(log_limit_index);
@@ -817,7 +917,7 @@ static void menuEraseAndRestart(uint8_t level) {
     if (level == 3) {
       LittleFS.end();
       const bool ok = LittleFS.format();
-      Serial.printf("[UI] LittleFS format %s\n", ok ? "done" : "FAILED");
+      if (ok) platformSerialPrintf("[UI] LittleFS format done\n"); else platformSerialPrintf("[UI] LittleFS format FAILED\n");
     } else {
       LittleFS.remove(MENU_LOG_SETTING_PATH); LittleFS.remove(MENU_LOG_WS_SETTING_PATH); LittleFS.remove(MENU_LOG_OPTS_PATH);
       if (level == 2) menuLogRemoveSessions();
@@ -825,6 +925,24 @@ static void menuEraseAndRestart(uint8_t level) {
   }
   delay(50);
   ESP.restart();
+}
+// V63dk: start or stop the on-device PX1 benchmark (px1bench::service does the work from loop()).
+MENU_VAL(mvExPx1Bench) {
+  using namespace px1bench;
+  switch (st.phase) {
+    case SOURCE: return MENU_FMT("Text");
+    case RUN: case VERIFY: return MENU_FMT("%u/%u", (unsigned)st.run + 1U, (unsigned)RUNS);
+    case DONE: return MENU_FMT("Done");
+    case FAILED: return MENU_FMT("Failed");
+    case STOPPED: return MENU_FMT("Stopped");
+    default: return MENU_FMT("Run");
+  }
+}
+MENU_ACT(maExPx1Bench) {
+  if (!in.select) return;
+  if (px1bench::running()) px1bench::stop(px1bench::W_MENU);
+  else px1bench::start();
+  menuRedraw();
 }
 MENU_ACT(maExSettings) { if (in.select) menuEraseAsk(1); }
 MENU_ACT(maExSettingsLogs) { if (in.select) menuEraseAsk(2); }
@@ -898,12 +1016,15 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_LOGCAT_OTHER, mvLcOther, maLcOther, nullptr },
   { MENU_ITEM_LOG_WIPE_CONFIRM, nullptr, maLgWipeConfirm, nullptr },
   { MENU_ITEM_LOG_LIMIT, mvLgLimit, maLgLimit, nullptr },
+  { MENU_ITEM_LOG_PX1_WINDOW, mvLgWindow, maLgWindow, nullptr },
+  { MENU_ITEM_LOG_PX1_TABLE, mvLgTable, maLgTable, nullptr },
   { MENU_ITEM_LOG_USAGE, mvLgUsage, maLgUsage, nullptr },
   { MENU_ITEM_FLASH_FREE, mvFlashFree, maFlashFree, nullptr },
   { MENU_ITEM_LOG_TRIM_CANCEL, nullptr, maLgTrimCancel, nullptr },
   { MENU_ITEM_LOG_TRIM_CONFIRM, nullptr, maLgTrimConfirm, nullptr },
   { MENU_ITEM_OTHERS_ABOUT, nullptr, maOtAbout, nullptr },
   { MENU_ITEM_OTHERS_RESET, nullptr, maOtReset, nullptr },
+  { MENU_ITEM_EXP_PX1_BENCH, mvExPx1Bench, maExPx1Bench, nullptr },
   { MENU_ITEM_EXP_RESET_SETTINGS, nullptr, maExSettings, nullptr },
   { MENU_ITEM_EXP_RESET_SETTINGS_LOGS, nullptr, maExSettingsLogs, nullptr },
   { MENU_ITEM_EXP_FACTORY_RESET, nullptr, maExFactory, nullptr },
@@ -1278,16 +1399,19 @@ static void drawSplashScreen() {
     }
   }
   {
-    static const char title[] = "MINESPCLONE";
+    static const char title_P[] PROGMEM = "MINESPCLONE";        // V63dn: flash, copied to the stack to draw
+    char title[sizeof title_P]; platformFlashCopy(title, sizeof title, title_P);
     font_load(&font_kouzuNx8, 1);
     const int tw = font_width(title);                       // V63br: title in the bigger Nx8 font
     menuFontDrawTft(title, (SCREEN_W - tw) / 2, 66, TFT_WHITE, bg, 0, SCREEN_W, &font_kouzuNx8);
-    static const char ver[] = MINESPCLONE_VERSION;
+    static const char ver_P[] PROGMEM = MINESPCLONE_VERSION;
+    char ver[sizeof ver_P]; platformFlashCopy(ver, sizeof ver, ver_P);
     const int w = menuFontWidth(ver) + 10, x = (SCREEN_W - w) / 2, y = 80;
     const uint16_t pill = rgb565(34, 197, 94);
     lcd.fillRect(x + 1, y, w - 2, 12, pill); lcd.fillRect(x, y + 1, w, 10, pill);
     deviceUiDrawText(ver, x + 5, y + 2, rgb565(6, 30, 14), pill);
-    static const char sub[] = "ESP voxel engine";
+    static const char sub_P[] PROGMEM = "ESP voxel engine";
+    char sub[sizeof sub_P]; platformFlashCopy(sub, sizeof sub, sub_P);
     deviceUiDrawText(sub, (SCREEN_W - menuFontWidth(sub)) / 2, 98, rgb565(140, 160, 190), bg);
     char info[32];
     platformSnprintf(info, sizeof info, "%u KB free  loading...", (unsigned)(ESP.getFreeHeap() / 1024));
