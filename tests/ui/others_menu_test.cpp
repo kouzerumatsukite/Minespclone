@@ -37,17 +37,20 @@ int main() {
   unsigned newlines = 0; for (size_t i = 0; menu_about_text[i]; ++i) newlines += menu_about_text[i] == '\n';
   CHECK(menu_saved_log_total_rows == newlines);                     // one visual row per text line
   { size_t len = 0; for (size_t i = 0; menu_about_text[i]; ++i) { if (menu_about_text[i] == '\n') { CHECK(len <= 24); len = 0; } else ++len; } }
-  CHECK(firstVisibleRow() == "MINESPCLONE");
+  CHECK(firstVisibleRow() == "@L0");
   CHECK(strstr(menu_about_text, "Version " MINESPCLONE_VERSION) != nullptr);
   for (const char* w : {"Kouzeru Matsukite", "Gemini", "ChatGPT", "Claude"}) CHECK(strstr(menu_about_text, w) != nullptr);
   for (const char* w : {"rror", "ail", "rash"}) CHECK(strstr(menu_about_text, w) == nullptr);   // OLED would mark the row red
   // V63cw: About pictures: three marker rows each, markers parse, palettes cover every index used.
-  CHECK(strstr(menu_about_text, "@SK0\n@SK1\n@SK2\n") != nullptr && strstr(menu_about_text, "@SG0\n@SG1\n@SG2\n") != nullptr && strstr(menu_about_text, "@SC0\n@SC1\n@SC2\n") != nullptr);
+  CHECK(strstr(menu_about_text, "@SK0\n@SK1\n@SK2\n") != nullptr && strstr(menu_about_text, "@SG0\n@SG1\n@SG2\n") != nullptr);
   CHECK(strstr(menu_about_text, "Structural engineer\n@SB0\n@SB1\n@SB2\n") != nullptr);   // V63cz
   CHECK(strstr(menu_about_text, "from the first plan\n@SM0\n@SM1\n@SM2\n") != nullptr && aboutSprites::COUNT == 5);   // V63da
   CHECK(strstr(menu_about_text, "- Gemini\n\n- A note from ChatGPT -") != nullptr);   // V63dc: notes in order of arrival
   CHECK(strstr(menu_about_text, "- ChatGPT\n\n-- A note from Claude --") != nullptr);
-  CHECK(strstr(menu_about_text, "MINESPCLONE\n@SC0\n@SC1\n@SC2\nUp/Down: line, L/R: page\n") == menu_about_text);   // V63dc: cube as logo, page hint
+  CHECK(strstr(menu_about_text, "@L0\n@L1\n@L2\n@L3\n@TMINESPCLONE\n\nUp/Down: line, L/R: page\n") == menu_about_text);   // V63dd: splash cube logo, big title, page hint
+  CHECK(menuAboutLogoSlice("@L0") == 0 && menuAboutLogoSlice("@L3") == 3 && menuAboutLogoSlice("@L4") == -1 && menuAboutLogoSlice("@L10") == -1 && menuAboutLogoSlice("L0") == -1);
+  CHECK(menuAboutTitle("@TMINESPCLONE") && strcmp(menuAboutTitle("@TMINESPCLONE"), "MINESPCLONE") == 0 && !menuAboutTitle("@T") && !menuAboutTitle("MINESPCLONE"));
+  CHECK(strstr(menu_about_text, "@SC") == nullptr);                  // V63dd: the cube sprite is no longer shown
   CHECK(strstr(menu_about_text, "- Claude\n\n(Select returns)\n") != nullptr);   // V63dc: no cube after Claude's note
   CHECK(strstr(menu_about_text, "\nat ") != nullptr);                               // V63dc: build time row
   CHECK(strstr(menu_about_text, "I found a home here\namong pixels and rays.\n") != nullptr);   // V63dc: ChatGPT's own note
@@ -64,9 +67,9 @@ int main() {
     CHECK(maxIdx <= sp.colors && sp.colors <= 15);
   }
   handleMenuAction(+1, 0, false); handleMenuAction(+1, 0, false);
-  CHECK(firstVisibleRow() != "MINESPCLONE");                        // down scrolls toward the end
+  CHECK(firstVisibleRow() != "@L0");                        // down scrolls toward the end
   handleMenuAction(-1, 0, false); handleMenuAction(-1, 0, false); handleMenuAction(-1, 0, false);
-  CHECK(firstVisibleRow() == "MINESPCLONE");                        // and up stops at the top
+  CHECK(firstVisibleRow() == "@L0");                        // and up stops at the top
   for (int i = 0; i < 200; ++i) handleMenuAction(+1, 0, false);
   CHECK(menu_saved_log_scroll == 0);                                // the end
   handleMenuAction(0, 0, true);
@@ -132,7 +135,7 @@ int main() {
   // 6. On the OLED (5-row window) About also opens at the top and draws.
   display_mode = DISPLAY_OLED; app_state = STATE_MENU_OTHERS; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_ABOUT);
   handleMenuAction(0, 0, true);
-  CHECK(menuLogViewRows() == deviceOledScreens::LOG_ROWS && firstVisibleRow() == "MINESPCLONE");
+  CHECK(menuLogViewRows() == deviceOledScreens::LOG_ROWS && firstVisibleRow() == "@L0");
   renderMenuScreen();
   handleMenuAction(0, 0, true); CHECK(!menu_show_file_log);
   display_mode = DISPLAY_TFT;

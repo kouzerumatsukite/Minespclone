@@ -154,6 +154,14 @@ static bool renderOledSpecialScreen() {
       slice[r] = 0; spr[r] = menuViewingAbout() ? aboutSprites::marker(lines[r], slice[r]) : nullptr;
       if (spr[r]) lines[r][0] = '\0';
     }
+    int logo[kRows]; char big[kRows][28];                       // V63dd: logo slices and the big title row
+    for (unsigned r = 0; r < kRows; ++r) {
+      logo[r] = menuViewingAbout() ? menuAboutLogoSlice(lines[r]) : -1;
+      const char* t = menuViewingAbout() ? menuAboutTitle(lines[r]) : nullptr;
+      big[r][0] = '\0';
+      if (t) platformSnprintf(big[r], sizeof(big[r]), "%s", t);
+      if (logo[r] >= 0 || t) lines[r][0] = '\0';
+    }
     deviceOledScreens::LogWindow w{title, menu_saved_log_scroll, maxOffset, kRows, lines, alerts};
     deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
     for (unsigned r = 0; r < kRows; ++r) {
@@ -164,6 +172,12 @@ static bool renderOledSpecialScreen() {
         for (int bx = 0; bx < s.w; ++bx)
           if (aboutSprites::oledLit(s, aboutSprites::pixelIndex(s, bx, slice[r] * 9 + dy)))
             oled_menu_canvas.fillRect(x0 + bx, y0 + dy, 1, 1, true);
+    }
+    for (unsigned r = 0; r < kRows; ++r) {                      // V63dd: 30x28 cube centred in its four 9 px rows
+      const int y = 18 + (int)r * 9;
+      if (logo[r] >= 0)
+        deviceOledScreens::splashBlockScaled(oled_menu_canvas, (OLED_MENU_W - 30) / 2, y - logo[r] * 9 + 4, 2, y, y + 9 < OLED_MENU_H ? y + 9 : OLED_MENU_H);
+      if (big[r][0]) oled_menu_canvas.drawTextBig((OLED_MENU_W - OledMenuCanvas::textWidthBig(big[r])) / 2, y, big[r]);
     }
   } else {
     // 5 rows x 24 columns from the shared MenuConsole window; red cells mark an alert row.

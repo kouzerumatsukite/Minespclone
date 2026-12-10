@@ -96,6 +96,44 @@ static void platformSaveUiPaintRect(unsigned x, unsigned y, unsigned w, unsigned
   lcd.fillRect(mapX + 1 + int(x), mapY + 1 + int(y), int(w), int(h), color);
 }
 
+// V63bq splash grass block, as a function (V63dd) so the About logo can reuse it: top diamond 2*half wide and half
+// tall at (cx, y0), faces `side` px tall, two shadow lines under it. Only rows in [yMin, yMax) are drawn, so a marker
+// row can draw its own 8-pixel slice. The splash calls it with half 24, side 26 (pixel-identical to V63br).
+static void tftGrassBlock(int cx, int y0, int half, int side, int yMin, int yMax) {
+  auto speck = [](int x, int y) { return (unsigned)((x * 31 + y * 17) ^ (x * y)) & 7U; };
+  auto px = [&](int x, int y, uint16_t c) { if (y >= yMin && y < yMax) lcd.drawPixel(x, y, c); };
+  for (int x = cx - half; x < cx + half; ++x) {
+    const int d = x < cx ? cx - 1 - x : x - cx;          // 0 at the middle columns
+    const int span = half - d;                            // half-height of the diamond at this column
+    const int top = y0 + half / 2 - span / 2, bottom = y0 + half / 2 + span / 2;
+    for (int y = top; y <= bottom; ++y) {                 // grass top
+      const unsigned k = speck(x, y);
+      px(x, y, k == 0 ? rgb565(52, 140, 44) : k == 1 ? rgb565(110, 204, 86) : rgb565(78, 172, 62));
+    }
+    const bool left = x < cx;
+    const int fringe = 3 + (int)(speck(x, 1) & 3U);       // jagged grass edge down the side
+    for (int y = bottom + 1; y <= bottom + side; ++y) {
+      const unsigned k = speck(x, y);
+      uint16_t c;
+      if (y - bottom <= fringe) c = left ? rgb565(62, 150, 50) : rgb565(44, 116, 38);
+      else if (left) c = k == 0 ? rgb565(104, 68, 38) : k == 1 ? rgb565(160, 110, 66) : rgb565(134, 90, 52);
+      else c = k == 0 ? rgb565(74, 48, 26) : k == 1 ? rgb565(118, 80, 46) : rgb565(98, 64, 36);
+      px(x, y, c);
+    }
+  }
+  const int s1 = half * 5 / 6, s2 = half * 7 / 12;         // 20 and 14 for the splash's half 24
+  for (int x = cx - s1; x < cx + s1; ++x) px(x, y0 + half + side + 2, rgb565(4, 6, 12));   // soft shadow line
+  for (int x = cx - s2; x < cx + s2; ++x) px(x, y0 + half + side + 3, rgb565(4, 6, 12));
+}
+// V63dd: About logo, marker row k of MENU_ABOUT_LOGO_ROWS (rows of 8 px): a 32 px wide block, 32 rows with its shadow.
+static void menuAboutLogoTft(int k, int y) { tftGrassBlock(SCREEN_W / 2, y - k * 8, 16, 12, y, y + 8); }
+// V63dd: About title row: text centred in the Nx8 font.
+static void menuAboutTitleTft(const char* text, int y) {
+  font_load(&font_kouzuNx8, 1);
+  const int tw = font_width(text);
+  menuFontDrawTft(text, (SCREEN_W - tw) / 2, y, TFT_WHITE, TFT_BLACK, 0, SCREEN_W, &font_kouzuNx8);
+}
+
 // V63cw: one 8-pixel slice (marker row k) of an About sprite, centred, in its own palette.
 static void menuAboutSpriteTft(const aboutSprites::Sprite& s, int k, int y) {
   const int x0 = (SCREEN_W - s.w) / 2;
@@ -107,8 +145,7 @@ static void menuAboutSpriteTft(const aboutSprites::Sprite& s, int k, int y) {
 }
 static void menuLogRenderSavedFile(unsigned visibleRows) {
   LogReader file; file.open(menu_log_view_path);
-  const int hudTop = SCREEN_H - 16;
-  lcd.fillRect(0, 17, SCREEN_W, hudTop - 17, TFT_BLACK);
+  lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);   // V63de: the viewer runs to the bottom (no footer)
   if (!file) {
     menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
     menuFontDrawTft("Unable to open log file", 4, 24, TFT_RED, TFT_BLACK, 4, SCREEN_W - 4);
@@ -129,6 +166,11 @@ static void menuLogRenderSavedFile(unsigned visibleRows) {
     int slice = 0;
     const aboutSprites::Sprite* spr = menuViewingAbout() ? aboutSprites::marker(rowText, slice) : nullptr;
     if (spr) { menuAboutSpriteTft(*spr, slice, 21 + (int)row * 8); continue; }   // V63cw
+    if (menuViewingAbout()) {                                                       // V63dd: logo and title rows
+      const int logo = menuAboutLogoSlice(rowText);
+      if (logo >= 0) { menuAboutLogoTft(logo, 21 + (int)row * 8); continue; }
+      if (const char* t = menuAboutTitle(rowText)) { menuAboutTitleTft(t, 21 + (int)row * 8); continue; }
+    }
     menuFontDrawTft(rowText, 4, 21 + (int)row * 8, TFT_WHITE, TFT_BLACK, 4, SCREEN_W - 4);
   }
   menuFontEndTft();
@@ -432,9 +474,12 @@ static void renderMenuScreenTft() {
     return;
   }
   const uint32_t renderStartedUs = micros();
-  if (!menu_dirty && (menu_show_log || menu_show_file_log) &&
-      (menu_status_dirty || menu_console_dirty))
-    menu_dirty = true;
+  // V63de: the log viewers have no STA/AP footer, so only new log text (live view) redraws them; a status change
+  // alone (IP, client count, free heap) is dropped instead of painting the footer over the last rows.
+  if (menu_show_log || menu_show_file_log) {
+    if (!menu_dirty && menu_show_log && menu_console_dirty) menu_dirty = true;
+    if (!menu_dirty) { menu_status_dirty = false; menu_console_dirty = false; return; }
+  }
   if (!menu_dirty) {
     if (menu_status_dirty || menu_console_dirty) {
       MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
@@ -490,13 +535,11 @@ static void renderMenuScreenTft() {
 
   if (menu_show_log) {
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-    // Keep the pinned two-line HUD visible even in the full-screen log view.
-    // The log viewport occupies everything between the title and bottom HUD.
-    const int hudTop = SCREEN_H - 16;
-    const unsigned visibleLogRows = (unsigned)(hudTop - 18) / 8U;
+    // V63de: the log viewport runs from the title to the bottom edge; the STA/AP footer is hidden here.
+    const unsigned visibleLogRows = menuLogViewRows();
     const unsigned maxOffset = menu_console.maxHistoryOffsetFor(visibleLogRows);
     if (menu_history_scroll > maxOffset) menu_history_scroll = maxOffset;
-    lcd.fillRect(0, 17, SCREEN_W, hudTop - 17, TFT_BLACK);
+    lcd.fillRect(0, 17, SCREEN_W, SCREEN_H - 17, TFT_BLACK);
     menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 4);
     for (unsigned row = 0; row < visibleLogRows; ++row) {
       int x = 4;
@@ -510,8 +553,6 @@ static void renderMenuScreenTft() {
       }
     }
     menuFontEndTft();
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-    menuRenderConsole(true, false, hudTop, 0);
     menu_status_dirty = false;
     menu_console_dirty = false;
     menuRenderDiagFinish(renderStartedUs, "log");
@@ -519,11 +560,7 @@ static void renderMenuScreenTft() {
   }
   if (menu_show_file_log) {
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_LOG);
-    const int hudTop = SCREEN_H - 16;
-    const unsigned visibleLogRows = (unsigned)(hudTop - 18) / 8U;
-    menuLogRenderSavedFile(visibleLogRows);
-    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_CONSOLE);
-    menuRenderConsole(true, false, hudTop, 0);
+    menuLogRenderSavedFile(menuLogViewRows());   // V63de: no STA/AP footer
     menu_status_dirty = false;
     menu_console_dirty = false;
     menuRenderDiagFinish(renderStartedUs, "saved-log");

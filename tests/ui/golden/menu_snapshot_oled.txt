@@ -105,7 +105,7 @@ files=3
     "l8 and a very long line"
     "that wraps past 24 colum"
     "ns"
-    hash=5BBAE7E6
+    hash=D467FD3B
     scroll after up=1
     scroll after 3 ups=3 (max 7)
     scroll after left (page)=5
@@ -118,7 +118,7 @@ files=3
     ""
     ""
     ""
-    hash=6B5925AA
+    hash=373CB388
     scroll after up=0
     scroll after 3 ups=0 (max 0)
     scroll after left (page)=0
@@ -131,7 +131,7 @@ files=3
     "log ---"
     "[LOG] a"
     ""
-    hash=D9C21449
+    hash=77D2D04F
     scroll after up=0
     scroll after 3 ups=0 (max 0)
     scroll after left (page)=0
