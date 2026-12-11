@@ -1,4 +1,27 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ey — Fix: Exception (9) on the tuning HUD's "Release at" row (unaligned literal copy)
+**Timestamp:** 2026-12-11 19:24 WITA (UTC+08:00)
+Hardware: the owner's crash capture (V63ew, I2C 4-bit, Park) with the matching ELF.
+- **Decoded:** `Exception (9)` LoadStoreAlignment, `epc1=0x40235fbd`, which is `oled2::demoDrawInto` → `rowText` at oled_2bit_core.h:625 in V63ew, `snprintf(value, vn, "start")` for **Release at** in Park mode. `excvaddr=0x3ffe9a51` is that "start": the linker had merged it into the tail of "…world start" (`.rodata` at 0x3ffe9a51, an odd address), while GCC expanded the format-less `snprintf` into an inline copy with 16/32-bit loads. The live stack held the "Release at" label. Entering that row in Park ("start" is Park's default) crashed every time.
+- **Fix:** new `text_copy.h` with `textCopy` / `textAppend`: noinline copies that read the source one byte at a time.
+  - All literal copies that GCC could expand go through them: the 7 format-less `snprintf`s in the tuning HUD, `strcpy` ×2 (device_diagnostics.h), `strncpy` "Disabled" (server.h), `memcpy` ".r55" (region.h, itself a merged tail of "_dirty.r55"), `strcat` "." (device_oled_screens.h).
+- **Guard:** `tests/ui/run.sh` now fails on any `snprintf` without format arguments, or `strcpy` / `strcat` / `strncpy` / `memcpy` with a non-empty string literal, in the firmware (as it already does for `pgm_read_word`).
+- Validation: source + host tests (`tests/ui/run.sh` rc=0, guard passing). The root cause is confirmed from the ELF on hardware; the fix itself is not yet compiled for the ESP or run on hardware.
+# V63ex — Display offset (D3h) and Start line (40h–7Fh) rows; Mux low unlocked to 1..64
+**Timestamp:** 2026-12-11 19:17 WITA (UTC+08:00)
+The owner asked for Set Display Offset and Set Display Start Line in the tuning demo, and for the whole low-mux range.
+- New HUD rows after Beam:
+  - **Disp offset**: 0..63, shown as "12 (D3 0C)".
+  - **Start line**: 0..63, shown as "12 (4C)".
+  - Both auto-repeat and are sent with the session setup (`setupCommands` now: D5, D9, DB, C0/C8, `D3 o`, `40|s`; 10 commands). Changing either re-sends the setup and rebuilds the streams.
+- The C8h low-mux start line is now relative to the base start line: `40 | (base + 64 − N)`. Every head, unpark and I2C restore goes back to `40 | base` instead of 40h. The panel model check (each parked row shows its full-mux row) holds for every base and every N.
+- **Mux low** is unlocked: **1..64 rows** (`A8 00`..`A8 3F`; the datasheet calls 0..14 invalid, the owner had found 1 row does not work). It wraps 1 ↔ 64; at 64 the "low" mux is the full mux.
+- Back to 1-bit without a re-init now also sends `D3 00` (with `A8 3F 40 C0`); a full re-init restores everything anyway (the clean list has `D3 00` and `40`).
+- `Settings` +2 bytes (26 B): `disp_offset`, `start_line`. /oled2.cfg version 7; version 6 (24 B) and version 2..5 (22 B) files load with the new fields at 0.
+- Tests:
+  - `oled2_stream_test`: row texts, wraps, repeat, setup bytes, the relative low-mux start line over a grid of bases and N (1..64), Mux low wrap 1↔64 and the "64 rows A8 3F" text, clamping. The session, setup and head-builder expectations are updated for the 10-command setup and the start-line byte argument.
+  - `oled2_menu_test`: version 7 header; the ASan sweep covers the new rows.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
 # V63ew — Write order: native, pages forward, pages reversed
 **Timestamp:** 2026-12-11 18:36 WITA (UTC+08:00)
 The owner saw no difference between the two write orders and asked for three: the native write, page by page in the same direction, and page by page reversed. That way paging itself can be compared separately from the direction.

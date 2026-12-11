@@ -21,6 +21,13 @@ fi
 if grep -rn "pgm_read_word *(" firmware/minespclone/ | grep -v "#define" | grep -v "^[^:]*:[0-9]*: *//" ; then
   echo "[PGM] pgm_read_word used in firmware: use two pgm_read_byte reads"; exit 1
 fi
+# V63ey: a string literal can be merged into the tail of a longer one at an odd address, and GCC expands a copy of a
+# literal (snprintf without format arguments, strcpy, strcat, strncpy, memcpy) into 16/32-bit loads: Exception (9) in
+# V63ew's tuning HUD. Use textCopy / textAppend (text_copy.h) for literal copies.
+if grep -rnE '\bsnprintf\([^;]*, *"[^"%]*"\)|\b(strcpy|strcat|strncpy|memcpy)\([^;]*"[^"]+"' firmware/minespclone/*.h firmware/minespclone/*.ino 2>/dev/null \
+   | grep -v "^[^:]*:[0-9]*: *//" | grep -v "text_copy.h" ; then
+  echo "[TEXT] literal copied with snprintf/strcpy/strcat/strncpy/memcpy: use textCopy / textAppend"; exit 1
+fi
 T="${TMPDIR:-/tmp}"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/ui_harness.cpp -o "$T/minespclone_ui_harness"
 g++ -std=gnu++17 -w -O0 -DMINESPCLONE_OLED_MENU_PREVIEW=1 -Itests/ui/mock -I. tests/ui/ui_harness.cpp -o "$T/minespclone_ui_harness_oled"

@@ -162,19 +162,19 @@ int main() {
     sda_high_bit = (uint8_t)order; tablesInit();
     Settings d = settingsDefault(); uint8_t cmds[SESSION_CMDS_MAX];
     const unsigned n = sessionCommands(d, cmds);
-    CHECK(n == SSD1306_CLEAN_LEN + 7 && n <= SESSION_CMDS_MAX);
+    CHECK(n == SSD1306_CLEAN_LEN + 10 && n <= SESSION_CMDS_MAX);
     for (int i = 0; i < 6; ++i) CHECK(cmds[i] == 0xE3);                  // V63em: NOP padding first
-    CHECK(cmds[6] == 0x2E && cmds[7] == 0x23 && cmds[8] == 0x00 && cmds[9] == 0xD6 && cmds[10] == 0x00 && cmds[n - 8] == 0xAF);
-    uint8_t setup[8]; CHECK(setupCommands(d, setup) == 7 && setup[6] == 0xC8);   // V63en: + COM scan                          // the clean list's timing = the defaults
+    CHECK(cmds[6] == 0x2E && cmds[7] == 0x23 && cmds[8] == 0x00 && cmds[9] == 0xD6 && cmds[10] == 0x00 && cmds[n - 11] == 0xAF);
+    uint8_t setup[12]; CHECK(setupCommands(d, setup) == 10 && setup[6] == 0xC8 && setup[7] == 0xD3 && setup[8] == 0 && setup[9] == 0x40);   // V63en/V63ex                          // the clean list's timing = the defaults
     bool sameTiming = false;
     for (unsigned i = 0; i + 5 < SSD1306_CLEAN_LEN; ++i) if (!memcmp(cmds + i, setup, 6)) sameTiming = true;
-    CHECK(sameTiming && !memcmp(cmds + SSD1306_CLEAN_LEN, setup, 7));
+    CHECK(sameTiming && !memcmp(cmds + SSD1306_CLEAN_LEN, setup, 10));
     static uint8_t sbuf[320]; const uint16_t len = buildCommands(sbuf, sizeof sbuf, 0x3C, cmds, n);
     CHECK(len > 0 && len <= 320);
     Slave sl; sl.feed(sbuf, len);
     CHECK(sl.tx.size() == 1 && sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
     if (sl.tx.size() == 1) { vector<uint8_t> want = {0x78, 0x00}; want.insert(want.end(), cmds, cmds + n); CHECK(sl.tx[0] == want); }
-    d.mux_low = 3; d.precharge1 = 2; const unsigned n2 = sessionCommands(d, cmds); CHECK(n2 == n && cmds[n2 - 4] == 0xF2);
+    d.mux_low = 3; d.precharge1 = 2; const unsigned n2 = sessionCommands(d, cmds); CHECK(n2 == n && cmds[n2 - 7] == 0xF2);
   }
   // V63em: START hold, STOP setup and bus-free time meet the SSD1306 minimums (0.6 / 0.6 / 1.3 us) at every SPI clock,
   // the transactions still decode to the same bytes, and every stream piece fits its buffer.
@@ -229,7 +229,7 @@ int main() {
     CHECK(rowAdjust(R_SCAN, 1, t, true) == (CH_SETUP | CH_DRAW) && t.scan_flip == 0);
     rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(v6, "Up (C0)") == 0);
     uint8_t sc[8]; setupCommands(t, sc); CHECK(sc[6] == 0xC0);
-    CHECK(!rowRepeats(R_SCAN) && rowStep(R_VCOMH, 1, t) == R_SCAN && rowStep(R_SCAN, 1, t) == R_WORDER && rowStep(R_WORDER, 1, t) == R_RESET);
+    CHECK(!rowRepeats(R_SCAN) && rowStep(R_VCOMH, 1, t) == R_SCAN && rowStep(R_SCAN, 1, t) == R_OFFSET && rowStep(R_START, 1, t) == R_WORDER && rowStep(R_WORDER, 1, t) == R_RESET);
   }
 
   // V63ep: the low-mux phase shows each parked COM its own full-mux row. Panel model (datasheet Table 10-2): with C8h,
@@ -261,7 +261,7 @@ int main() {
       sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
       PlaneStream st; st.nplanes = 2;
       static uint8_t hh[2][HEAD_CAP], tt[TAIL_CAP], pp[64], mm[48];
-      for (int k = 0; k < 2; ++k) { st.head[k] = hh[k]; st.headLen[k] = buildHead(hh[k], HEAD_CAP, 0x3C, contrast[k], true, true); }
+      for (int k = 0; k < 2; ++k) { st.head[k] = hh[k]; st.headLen[k] = buildHead(hh[k], HEAD_CAP, 0x3C, contrast[k], true, 0x40); }
       st.tail = tt; st.tailLen = buildTail(tt, TAIL_CAP); st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
       const uint8_t lo[2] = {0xA8, 0x01}, sl1[1] = {0x7E};
       st.pre = pp; st.preLen = buildCommands(pp, sizeof pp, 0x3C, lo, 2); st.pre_after = park; st.resetPark();
@@ -289,7 +289,7 @@ int main() {
     }
   }
   { sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
-    static uint8_t hb2[HEAD_CAP]; const uint16_t hl = buildHead(hb2, HEAD_CAP, 0x3C, 77, true, true);
+    static uint8_t hb2[HEAD_CAP]; const uint16_t hl = buildHead(hb2, HEAD_CAP, 0x3C, 77, true, 0x40);
     Slave sl; sl.feed(hb2, hl);
     vector<uint8_t> want = {0x78, 0x00, 0xA8, 0x3F, 0x40, 0x81, 77, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7};
     CHECK(hl && sl.tx.size() == 2 && sl.tx[0] == want && sl.violations == 0);
@@ -394,7 +394,7 @@ int main() {
       sda_high_bit = 0; tablesInit(); phaseTiming(1000000UL);
       PlaneStream st; st.nplanes = 1; const bool pw = rel < 8;
       static uint8_t hc[HEAD_CAP], tl[TAIL_CAP], phb[8][PAGE_HDR_CAP], ub[72];
-      st.head[0] = hc; st.headLen[0] = pw ? 0 : buildHeadCommands(hc, HEAD_CAP, 0x3C, 99, true, false);
+      st.head[0] = hc; st.headLen[0] = pw ? 0 : buildHeadCommands(hc, HEAD_CAP, 0x3C, 99, true, 0);
       st.tail = tl; st.tailLen = buildTail(tl, TAIL_CAP); st.plane[0][0] = P[0][0];
       for (uint8_t pg = 0; pg < 8; ++pg) { st.pageHdr[pg] = phb[pg]; st.pageHdrLen[pg] = buildPageHeader(phb[pg], PAGE_HDR_CAP, 0x3C, pg); CHECK(st.pageHdrLen[pg]); }
       st.paged = true; st.page_rev = rev; st.release_page = (uint8_t)rel;
@@ -446,9 +446,9 @@ int main() {
     phaseTiming(SPI_CLOCKS[ci]); sda_high_bit = 0; tablesInit();
     static uint8_t b[512];
     for (uint8_t pg = 0; pg < 8; ++pg) { const uint16_t n = buildPageHeader(b, sizeof b, 0x3C, pg); CHECK(n && n <= PAGE_HDR_CAP); }
-    uint16_t n = buildHeadCommands(b, sizeof b, 0x3C, 200, true, true); CHECK(n && n <= HEAD_CAP);
+    uint16_t n = buildHeadCommands(b, sizeof b, 0x3C, 200, true, 0x40); CHECK(n && n <= HEAD_CAP);
     n = buildDataHead(b, sizeof b, 0x3C); CHECK(n && n <= HEAD_CAP);
-    n = buildHead(b, sizeof b, 0x3C, 200, true, true); CHECK(n && n <= HEAD_CAP);
+    n = buildHead(b, sizeof b, 0x3C, 200, true, 0x40); CHECK(n && n <= HEAD_CAP);
     const uint8_t u[5] = {0x81, 200, 0xA8, 0x3F, 0x40}; n = buildCommands(b, sizeof b, 0x3C, u, 5); CHECK(n && n <= 72);
     const uint8_t sl[1] = {0x7E}; n = buildCommands(b, sizeof b, 0x3C, sl, 1); CHECK(n && n <= 48);
     const uint8_t lo[2] = {0xA8, 0x0F}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && n <= 64);
@@ -465,6 +465,28 @@ int main() {
     st.begin(false, 1); uint8_t chunk[64]; size_t c, total = 0; int guard = 0;
     while ((c = st.next(chunk, 64, 0)) != 0 && guard++ < 100000) total += c;
     CHECK(st.finished && guard < 100000 && total > 7000);
+  }
+
+  // V63ex: Disp offset and Start line rows, sent with the setup; Mux low unlocked to 1..64; the C8h low-mux start line
+  // is relative to the base start line (panel model as for V63ep, with S0 the base: full mux shows RAM 63 - k + S0).
+  { Settings t = settingsDefault(); char lb[24], vb[24];
+    rowText(R_OFFSET, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(lb, "Disp offset") == 0 && strcmp(vb, "0 (D3 00)") == 0);
+    CHECK(rowAdjust(R_OFFSET, -1, t, true) == (CH_SETUP | CH_HEADS) && t.disp_offset == 63);
+    rowText(R_START, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(lb, "Start line") == 0 && strcmp(vb, "0 (40)") == 0);
+    rowAdjust(R_START, 1, t, true); CHECK(t.start_line == 1 && baseStartLine(t) == 0x41); rowText(R_START, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(vb, "1 (41)") == 0);
+    uint8_t sc[12]; CHECK(setupCommands(t, sc) == 10 && sc[7] == 0xD3 && sc[8] == 63 && sc[9] == 0x41);
+    CHECK(rowRepeats(R_OFFSET) && rowRepeats(R_START));
+    t.mux_low = 2; rowAdjust(R_MUX_LOW, -1, t, true); CHECK(t.mux_low == 1); rowAdjust(R_MUX_LOW, -1, t, true); CHECK(t.mux_low == 64);
+    rowText(R_MUX_LOW, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(vb, "64 rows A8 3F") == 0);
+    t.mux_low = 1; uint8_t lc[2]; lowMuxCommands(t, lc); CHECK(lc[1] == 0x00);
+    for (int S0 = 0; S0 < 64; S0 += 7)
+      for (uint8_t nlow = 1; nlow <= 64; nlow += 9) {
+        t.start_line = (uint8_t)S0; t.mux_low = nlow; const int S = lowStartLine(t) & 63; bool same = true;
+        for (int k = 0; k < nlow; ++k) if (((nlow - 1 - k + S) & 63) != ((63 - k + S0) & 63)) same = false;
+        CHECK(same);
+      }
+    Settings bad = settingsDefault(); bad.mux_low = 0; bad.disp_offset = 200; bad.start_line = 99; settingsClamp(bad);
+    CHECK(bad.mux_low == 2 && bad.disp_offset == (200 & 63) && bad.start_line == (99 & 63));
   }
 
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits
@@ -536,11 +558,11 @@ int main() {
   // Setup command transaction decodes exactly.
   { sda_high_bit = 0; tablesInit();
     Settings s = settingsDefault(); s.osc = 0xF; s.divider = 2; s.precharge1 = 2; s.precharge2 = 3; s.vcomh = 1;
-    uint8_t cmds[8]; const unsigned nc = setupCommands(s, cmds);
+    uint8_t cmds[12]; const unsigned nc = setupCommands(s, cmds);
     uint8_t out[128]; const uint16_t len = buildCommands(out, sizeof out, 0x3C, cmds, nc);
     Slave sl; sl.feed(out, len);
     CHECK(sl.tx.size() == 1);
-    const vector<uint8_t> want = {0x78, 0x00, 0xD5, 0xF1, 0xD9, 0x32, 0xDB, 0x20, 0xC8};
+    const vector<uint8_t> want = {0x78, 0x00, 0xD5, 0xF1, 0xD9, 0x32, 0xDB, 0x20, 0xC8, 0xD3, 0x00, 0x40};
     CHECK(sl.tx.size() == 1 && sl.tx[0] == want);
   }
   // Levels: 0 and 255 solid at every depth, the mean rises with the tone, every level reachable.
@@ -617,7 +639,7 @@ int main() {
       CHECK(muxHoldStep(2000, 1) == 2500 && muxHoldStep(2500, -1) == 2000 && muxHoldStep(2000, -1) == 1950 && muxHoldStep(0, -1) == MUX_HOLD_MAX && muxHoldStep(MUX_HOLD_MAX, 1) == 0);
       Settings h = s; h.scan_flip = 0; h.mux_hold_us = 11500; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "11.5 ms") == 0);
       h.mux_hold_us = 400; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "400 us") == 0); }
-    rowAdjust(R_MUX_LOW, -1, s, true); CHECK(s.mux_low == 16); rowAdjust(R_MUX_LOW, 1, s, true); CHECK(s.mux_low == 2);
+    rowAdjust(R_MUX_LOW, -1, s, true); CHECK(s.mux_low == 1); rowAdjust(R_MUX_LOW, 1, s, true); CHECK(s.mux_low == 2);   // V63ex: 1..64
     for (int i = 0; i < 40; ++i) rowAdjust(R_MUX_HOLD, 1, s, true); CHECK(s.mux_hold_us <= MUX_HOLD_MAX);
     { char l2[24], v2[24]; s.mux_low = 2; rowText(R_MUX_LOW, s, true, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "2 rows A8 01") == 0);
       rowText(R_MUX, s, false, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "Pulse") == 0); }
@@ -633,7 +655,7 @@ int main() {
     rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
     Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
     CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_t10 <= PLANE_T10_MAX);
-    CHECK(bad.mux_sync <= MUX_PARK && bad.mux_low >= 2 && bad.mux_low <= 16 && bad.mux_hold_us <= MUX_HOLD_MAX);
+    CHECK(bad.mux_sync <= MUX_PARKW && bad.mux_low >= 1 && bad.mux_low <= 64 && bad.mux_hold_us <= MUX_HOLD_MAX);
   }
   printf("[OLED2] one plane = %zu stream bytes: %.1f ms at the 400 kHz default, %.1f ms at 2 MHz, %.1f ms at 8 MHz\n", onePlane, onePlane * 4 / 400.0, onePlane * 4 / 2000.0, onePlane * 4 / 8000.0);
   printf("oled2_stream_test: %s (%d failed)\n", fails ? "FAIL" : "ok", fails);

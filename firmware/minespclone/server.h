@@ -1,4 +1,5 @@
 #pragma once
+#include "text_copy.h"   // V63ey: literal copies without unaligned loads
 #include "platform_flash.h"
 #include "route_table.h"
 #include "net_names.h"   // V63ci: AP name/password, mDNS host name
@@ -508,7 +509,7 @@ static void applyWifiConfig() {
     platformSnprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
              ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
   } else {
-    strncpy(ws_ctrl.ap_ip_str, "Disabled", sizeof(ws_ctrl.ap_ip_str));
+    textCopy(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "Disabled");
   }
 
   ws_ctrl.sta_connected  = false;

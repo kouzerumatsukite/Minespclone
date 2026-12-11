@@ -1,4 +1,5 @@
 #pragma once
+#include "text_copy.h"   // V63ey: literal copies without unaligned loads
 
 // ESP8266 crash forensics:
 // - RTC breadcrumbs survive watchdog/software resets more reliably than RAM.
@@ -853,8 +854,8 @@ static void beginBoot() {
   if (havePrevious && readStorageOperationRecord(storage) && storage.bootId == previous.bootId) {
     const char* phase = storage.phase == STORAGE_PHASE_BEGIN ? "IN-FLIGHT" : "COMPLETED";
     char resultText[16];
-    if (storage.result == STORAGE_RESULT_UNKNOWN) strcpy(resultText, "unknown");
-    else if (storage.result == STORAGE_RESULT_ERROR) strcpy(resultText, "error(-1)");
+    if (storage.result == STORAGE_RESULT_UNKNOWN) textCopy(resultText, sizeof resultText, "unknown");
+    else if (storage.result == STORAGE_RESULT_ERROR) textCopy(resultText, sizeof resultText, "error(-1)");
     else platformSnprintf(resultText, sizeof(resultText), "%lu", (unsigned long)storage.result);
     platformSerialPrintf("[STORAGE] Last op: %s | context=%s | op=%s | requested=%lu | result=%s | elapsed=%lu us | t=%lu ms | path=%s | hash=%08lx\n",
                   phase, storageContextName(storage.context), storageOperationName(storage.operation),

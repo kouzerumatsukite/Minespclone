@@ -1,4 +1,5 @@
 #pragma once
+#include "text_copy.h"   // V63ey: literal copies without unaligned loads
 // 128x64 1-bit adaptations of the Wi-Fi manager, log viewer and gameplay frame for the two-colour panel:
 // rows 0..15 are the yellow band (title in menus, HUD in gameplay, separator at y=15), rows 16..63 are the blue body.
 // Pure draw functions over OledMenuCanvas: no globals, so the host preview tool and tests drive them directly.
@@ -60,7 +61,7 @@ static inline void renderScan(OledMenuCanvas& c, const ScanView& v) {
   if (v.state == 1) {
     char line[24]; platformFlashCopy(line, sizeof line, platformFlashP("Scanning"));
     const unsigned dots = (v.tick / 4) % 4;
-    for (unsigned i = 0; i < dots; ++i) strcat(line, ".");
+    for (unsigned i = 0; i < dots; ++i) textAppend(line, sizeof line, ".");
     c.drawText(8, 24, line, true);
     c.drawTextClippedSmall(8, 36, OLED_P("Please wait"), true, 110);
     c.drawTextClippedSmall(8, 53, OLED_P("OK: cancel"), true, 110);

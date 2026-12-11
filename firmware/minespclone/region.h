@@ -1,4 +1,5 @@
 #pragma once
+#include "text_copy.h"   // V63ey: literal copies without unaligned loads
 #include "platform_flash.h"
 #include "codec.h"
 #include "flash_guard.h"
@@ -349,7 +350,7 @@ static void nearestDirtyVisitor(const char* p,void* context){
  const int64_t dx=int64_t(x)-c.cx,dz=int64_t(z)-c.cz;const uint64_t d=uint64_t(dx*dx)+uint64_t(dz*dz);
  if(c.found&&(d>c.best||(d==c.best&&(z>c.bz||(z==c.bz&&x>=c.bx)))))return;
  const size_t n=strlen(p);if(n<10||n>=sizeof(c.path)||strcmp(p+n-10,"_dirty.r55")!=0)return;
- memcpy(c.path,p,n-10);memcpy(c.path+n-10,".r55",5);c.best=d;c.bx=x;c.bz=z;c.found=true;
+ memcpy(c.path,p,n-10);textCopy(c.path+n-10,sizeof(c.path)-(n-10),".r55");c.best=d;c.bx=x;c.bz=z;c.found=true;
 }
 static bool nextDirtyNearest(const char* dir,int32_t centerX,int32_t centerZ,char* out,size_t cap){
  NearestDirtyContext c={centerX,centerZ,0,0,UINT64_MAX,false,{0}};platformVisitRegionFiles(dir,nearestDirtyVisitor,&c);

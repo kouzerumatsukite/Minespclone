@@ -134,7 +134,7 @@ int main() {
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 6 && h[4] == 24); f.close(); } }
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 7 && h[4] == 26); f.close(); } }
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
   // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the 400 kHz default;

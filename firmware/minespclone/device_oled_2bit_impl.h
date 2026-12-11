@@ -224,18 +224,18 @@ static bool buildStreams() {
     stream.head[k] = stream_buf + k * HEAD_CAP;
     if (relStyle) {                                      // V63es/V63eu: addressing only; contrast + mux in the unpark
       stream.headLen[k] = paged ? 0 : buildDataHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr);   // V63et: pages address themselves
-      const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
+      const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, baseStartLine(cur)};   // V63ex: base start line
       uint8_t* ub = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + k * UNPARK_CAP;
       stream.unpark[k] = ub;
       stream.unparkLen[k] = buildCommands(ub, UNPARK_CAP, addr, u, cur.scan_flip ? 5 : 4);
       if (!stream.unparkLen[k]) return false;
     } else if (paged) {                                  // V63et: commands only, the pages follow
       stream.headLen[k] = buildHeadCommands(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
-                                            cur.scan_flip && muxLowUsed(cur));
+                                            (uint8_t)(cur.scan_flip && muxLowUsed(cur) ? baseStartLine(cur) : 0));
       stream.unparkLen[k] = 0;
     } else {
       stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
-                                    cur.scan_flip && muxLowUsed(cur));   // V63ep: start line 0 again after the low-mux phase
+                                    (uint8_t)(cur.scan_flip && muxLowUsed(cur) ? baseStartLine(cur) : 0));   // V63ep/V63ex: base start line again after the low-mux phase
       stream.unparkLen[k] = 0;
     }
     if (!stream.headLen[k] && !(paged && relStyle)) return false;
@@ -382,7 +382,7 @@ static void sessionStop(bool reinitPanel = true) {
   const uint32_t planes = planesTotal();
 #if MINESPCLONE_SSD1306_MENU
   if (!reinitPanel && cur.transport == T_I2C) {         // V63ek/V63en: full mux and the library's scan for 1-bit
-    const uint8_t back[4] = {0xA8, 0x3F, 0x40, 0xC0}; i2cCommands(back, 4);   // V63ep: + start line 0
+    const uint8_t back[6] = {0xA8, 0x3F, 0x40, 0xC0, 0xD3, 0x00}; i2cCommands(back, 6);   // V63ep/V63ex: + start line, offset 0
   }
 #endif
   if (cur.transport != T_I2C) spiClose();
@@ -450,7 +450,7 @@ static void present() {
         if (relStyle) {}                                // V63es/V63eu: contrast and full mux come with the release
         else if (cur.mux_sync == MUX_OFF) { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
         else if (cur.scan_flip && muxLowUsed(cur)) {   // V63ep: full mux and start line 0 again
-          const uint8_t c[5] = {0xA8, 0x3F, 0x40, 0x81, cur.contrast[k]}; i2cCommands(c, 5);
+          const uint8_t c[5] = {0xA8, 0x3F, baseStartLine(cur), 0x81, cur.contrast[k]}; i2cCommands(c, 5);
         } else { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
         // V63er: a hidden plane goes out black except its HUD pages (the bytes are kept aside and put back).
         const bool hide = !((showMaskFor(show_mask, cur.bits) >> k) & 1);   // V63ev: within the bit depth
@@ -463,7 +463,7 @@ static void present() {
         // 8-row band per page); the unpark goes before write slot release_page.
         const bool paged = cur.write_rev != WM_NATIVE || (relStyle && rp < 8);   // V63ew
         bool unparked = false; uint32_t tu = 0;
-        const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
+        const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, baseStartLine(cur)};   // V63ex
         if (!paged) oled.display(0, 0, 128, 64);
         else
           for (uint8_t j = 0; j < 8; ++j) {
@@ -519,7 +519,8 @@ static void settingsLoad() {
   if (!f) return;
   uint8_t h[5]; Settings s = settingsDefault();         // V63et: fields a shorter (older) file lacks keep defaults
   const bool hdr = f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' &&
-                   ((h[2] >= 2 && h[2] <= 5 && h[4] == SETTINGS_V5_SIZE) || (h[2] == 6 && h[4] == sizeof(Settings)));
+                   ((h[2] >= 2 && h[2] <= 5 && h[4] == SETTINGS_V5_SIZE) || (h[2] == 6 && h[4] == SETTINGS_V6_SIZE) ||
+                    (h[2] == 7 && h[4] == sizeof(Settings)));   // V63ex: version 7
   if (hdr && f.read((uint8_t*)&s, h[4]) == (int)h[4]) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
     if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
@@ -532,7 +533,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 6, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63et: version 6 (24 B)
+  const uint8_t h[5] = {'O', '2', 7, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ex: version 7 (26 B)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
