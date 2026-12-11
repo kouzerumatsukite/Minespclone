@@ -137,6 +137,48 @@ int main() {
   CHECK(!oled2::sessionActive() && oled_menu_canvas.pixels == oled.framebuffer());
   selectRow(MENU_ITEM_OLED2_GAMEPLAY); CHECK(!oled2::gameplay);
 
+  // ---- V63ec: game demos ------------------------------------------------------------------------------------------
+  {
+    initTexturesAndPalette();
+    const PlayerState p0 = player;
+    CHECK(subchunk_pool == nullptr);
+    selectRow(MENU_ITEM_OLED2_DEMO);
+    oled2::demo_row = oled2::R_DEMO;
+    while (oled2::live.demo != oled2::D_GAME_LIVE) key(0, 1, false);
+    oled2::service();
+    CHECK(oled2::game_world && subchunk_pool != nullptr && active_pool_slots <= 24);
+    CHECK(oled2::game_renders >= 1);
+    { bool seen[8] = {}; int kinds = 0; for (int y = 16; y < 64; ++y) for (int x = 0; x < 128; ++x) { const unsigned l = levelAt(x, y); if (!seen[l]) { seen[l] = true; ++kinds; } } CHECK(kinds >= 2); }
+    { const uint32_t r0 = oled2::game_renders, f0 = oled2::demo_frame; const float y0 = player.yaw;
+      oled2::service(); oled2::service();
+      CHECK(oled2::game_renders == r0 + 2 && oled2::demo_frame == f0 + 2 && player.yaw != y0); }
+    // Screenshot: a new spot, rendered once; HUD moves do not render again; a new bit depth does.
+    key(0, 1, false); oled2::service();
+    CHECK(oled2::live.demo == oled2::D_GAME_SHOT && oled2::game_world && oled2::game_world_demo == oled2::D_GAME_SHOT);
+    { const uint32_t r1 = oled2::game_renders;
+      oled2::service(); oled2::service(); key(1, 0, false); oled2::service(); key(-1, 0, false); oled2::service();
+      CHECK(oled2::game_renders == r1);
+      oled2::demo_row = oled2::R_BITS; key(0, 1, false); oled2::service();
+      CHECK(oled2::cur.bits == 4 || oled2::cur.bits == 3);
+      CHECK(oled2::game_renders > r1); oled2::demo_row = oled2::R_DEMO; }
+    // Another demo: the demo world is released and the player is back.
+    key(0, 1, false); oled2::service();
+    CHECK(oled2::live.demo == oled2::D_BANDS && !oled2::game_world && subchunk_pool == nullptr);
+    CHECK(player.x == p0.x && player.z == p0.z && player.yaw == p0.yaw);
+    // Many random spots: every one loads (or falls back to the centre).
+    { int ok = 0; for (uint32_t i = 0; i < 30; ++i) { oled2::game_rng = i * 7919U + 1U; ok += oled2::gameWorldBegin(oled2::D_GAME_SHOT); oled2::gameWorldEnd(); }
+      CHECK(ok == 30); CHECK(subchunk_pool == nullptr && player.x == p0.x); }
+    // Failure (a world already in memory): the body says so, nothing is touched.
+    static SubChunk fake[1]; subchunk_pool = fake;
+    key(0, -1, false); key(0, -1, false); oled2::service();
+    CHECK(oled2::live.demo == oled2::D_GAME_LIVE && !oled2::game_world && oled2::game_failed_demo == oled2::D_GAME_LIVE);
+    CHECK(subchunk_pool == fake);
+    { int lit = 0; for (int y = 28; y < 48; ++y) for (int x = 0; x < 128; ++x) lit += levelAt(x, y) != 0; CHECK(lit > 60); }
+    subchunk_pool = nullptr;
+    key(0, 0, true); key(0, 1, false); key(0, 0, true);                                // prompt, No
+    CHECK(!oled2::demoActive() && !oled2::game_world && subchunk_pool == nullptr);
+  }
+
   display_mode = DISPLAY_DUAL; CHECK(!oled2::sessionBegin(oled2::saved, true)); display_mode = DISPLAY_OLED;
   system("rm -rf /tmp/mock_fs_oled2");
   printf("[OLED2-MENU] %s (%d failed)\n", fails ? "FAIL" : "ok", fails);

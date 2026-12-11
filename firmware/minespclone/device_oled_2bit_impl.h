@@ -53,7 +53,14 @@ static Planes planesOf(uint8_t set) {
   return p;
 }
 // Double buffering draws into the set the ISR is not showing; single buffering draws into the shown one (tearing).
-static Planes drawPlanes() { return planesOf(nsets == 2 ? (uint8_t)(stream.set ^ 1) : 0); }
+// draw_override: the game demos render into a chosen set (the game renderer's pixels go through drawPlanes()).
+static int8_t draw_override = -1;
+static Planes drawPlanes() {
+  if (draw_override >= 0) return planesOf((uint8_t)draw_override);
+  return planesOf(nsets == 2 ? (uint8_t)(stream.set ^ 1) : 0);
+}
+static uint8_t shot_valid = 0;                          // screenshot demo: bit per plane set already rendered
+static uint8_t game_clear = 0;                          // game demos: plane sets still holding another picture
 static void clearAllPlanes() { for (uint8_t s = 0; s < nsets; ++s) planesOf(s).clear(); }
 static uint32_t cyclesPerUs() {
 #if OLED2_SPI_HW
@@ -231,6 +238,8 @@ static bool sessionStart(const Settings& want) {
     if (!buildStreams() || !spiOpen()) { freeBuffers(); platformLog("[OLED2] SPI transport could not start\n"); return false; }
   }
   active = true;
+  shot_valid = 0;                                       // new planes: the screenshot demo renders again
+  game_clear = 3;
   sendSetup();
   planes_sent = 0; frames_drawn = 0; stat_ms = millis(); stat_planes = 0; stat_frames = 0; plane_rate = frame_rate = 0.0f;
   platformLog("[OLED2] %u-bit on: %s, contrast %u/%u/%u/%u, D5 %02X D9 %02X DB %02X, plane time %u us, free %u B\n",
@@ -353,14 +362,111 @@ static bool demo_dirty = true;
 static uint32_t demo_frame = 0, demo_last_cycle = 0;
 static Settings demo_before;                           // restored by "No"
 
-static void demoDrawInto(const Planes& p) {
+// ---- V63ec: game demos ("Live game": the renderer in real time with a turning camera; "Screenshot": one frame at a
+// random spot, rendered again only when the planes change, e.g. a new bit depth). They use a demo world generated in
+// RAM: stored regions are ignored (nothing is read from or written to the save slot), the pool is capped at 24 slots
+// so the planes still fit, and it is released when the demo moves on. It is refused while a world is in memory.
+static bool game_world = false, game_pool_owned = false;
+static uint8_t game_world_demo = 0xFF, game_failed_demo = 0xFF, game_last_demo = 0xFF;
+static float game_yaw0 = 0.0f;
+static uint32_t game_renders = 0;                       // frames the game renderer drew (tests)
+static uint32_t game_rng = 1;
+static PlayerState game_saved_player;
+static uint32_t gameRand() { game_rng = game_rng * 1664525UL + 1013904223UL; return game_rng >> 8; }
+
+static void gameWorldEnd() {
+  if (game_pool_owned) { releaseWorldMemoryAfterSave(); player = game_saved_player; }
+  world_ignore_stored_regions = false;
+  game_world = false; game_pool_owned = false; game_world_demo = 0xFF;
+}
+static bool gameWorldBegin(uint8_t demoId) {
+  gameWorldEnd();
+  if (subchunk_pool) { platformLog("[OLED2] game demo: a world is in memory, not starting the demo world\n"); return false; }
+  game_saved_player = player;
+  game_rng ^= micros() * 2654435761UL;
+  world_chunks_frozen = false;
+  world_ignore_stored_regions = true;                   // never read the save slot (and generated chunks are not dirty)
+  const uint8_t prevSlots = cfg.max_pool_slots;
+  cfg.max_pool_slots = 24;                              // 3x3 spawn area + edit reserve; leaves heap for the planes
+  const bool pool = resetPoolAndGrid();
+  cfg.max_pool_slots = prevSlots;
+  game_pool_owned = pool;
+  if (!pool) { platformLog("[OLED2] game demo: no pool (free %u B)\n", (unsigned)ESP.getFreeHeap()); gameWorldEnd(); return false; }
+  stream_offset_x = 0; stream_offset_z = 0; ring_origin_cx = 0; ring_origin_cz = 0;
+  // A random spot in the middle half of the world (the spawn area must fit inside it); after three misses, the centre.
+  bool loaded = false;
+  for (int attempt = 0; attempt < 4 && !loaded; ++attempt) {
+    const int mx = active_world_w / 4, mz = active_world_d / 4, spanX = active_world_w - 2 * mx, spanZ = active_world_d - 2 * mz;
+    if (attempt < 3 && spanX > 0 && spanZ > 0) {
+      player.x = (float)(mx + (int)(gameRand() % (uint32_t)spanX)) + 0.5f;
+      player.z = (float)(mz + (int)(gameRand() % (uint32_t)spanZ)) + 0.5f;
+    } else { player.x = active_world_w * 0.5f + 0.5f; player.z = active_world_d * 0.5f + 0.5f; }
+    player.y = (float)(terrainHeight((int)player.x, (int)player.z) + 1);
+    if (generatorVersion >= 4 && (cfg.world_preset == 7 || cfg.world_preset == 8) && player.y <= cfg.water_level) player.y = cfg.water_level + 1;
+    player.vy = 0.0f; player.on_ground = true; player.noclip = false; player.freefly = false;
+    loaded = worldPreloadSpawnArea("oled-demo");
+  }
+  if (!loaded) { platformLog("[OLED2] game demo: spawn area not loaded\n"); gameWorldEnd(); return false; }
+  const int sx = (int)floorf(player.x), sz = (int)floorf(player.z);
+  for (int y = active_world_h - 1; y >= 0; y--) {
+    const uint8_t b = worldGetVoxel(sx, y, sz);
+    if (b != BLOCK_AIR && b != BLOCK_WATER) { player.y = (float)(y + 1); break; }
+  }
+  game_yaw0 = (float)(gameRand() % 6283U) * 0.001f;
+  player.yaw = game_yaw0; player.pitch = -0.22f;
+  if (renderer_mode >= 2) preparePlaneLanes(plane_width);
+  game_world = true; game_world_demo = demoId; game_clear = 3;
+  platformLog("[OLED2] game demo world at %.1f, %.1f, %.1f (%d pool slots, free %u B)\n", player.x, player.y, player.z,
+              active_pool_slots, (unsigned)ESP.getFreeHeap());
+  return true;
+}
+static void drawBodyText(const Planes& p, const char* line1, const char* line2) {
+  clearRows(p, HUD_ROWS, 64);
+  for (int k = 0; k < p.n; ++k) {
+    p.c[k]->drawTextClippedSmall(4, 30, line1, true, 120);
+    if (line2) p.c[k]->drawTextClippedSmall(4, 40, line2, true, 120);
+  }
+}
+static void gameBody(uint8_t set, const Planes& p) {
+  if (live.demo != game_world_demo && game_failed_demo != live.demo && !gameWorldBegin(live.demo)) game_failed_demo = live.demo;
+  if (!game_world || game_world_demo != live.demo) {
+    drawBodyText(p, live.demo == D_GAME_LIVE ? "Realtime game demo failed" : "Screenshot demo failed", "(see the [OLED2] log line)");
+    return;
+  }
+  if (live.demo == D_GAME_SHOT && (shot_valid & (1U << set))) return;   // keep the frame already in these planes
+  player.yaw = game_yaw0 + (live.demo == D_GAME_LIVE ? (float)demo_frame * 0.03f : 0.0f);
+  // Live: like gameplay, an interlaced frame only redraws every other row, so the planes are cleared only when the
+  // demo world starts (game_clear). Screenshot: one complete frame, so interlacing is off for it.
+  const bool shot = live.demo == D_GAME_SHOT;
+  if (shot || (game_clear & (1U << set))) { clearRows(p, HUD_ROWS, 64); game_clear &= (uint8_t)~(1U << set); }
+  const bool interlace = cfg.interlaced_lcd;
+  if (shot) cfg.interlaced_lcd = false;
+  render_row_lo = deviceOledScreens::gameCropTop(VIEW_H);
+  render_row_hi = render_row_lo + deviceOledScreens::GAME_ROWS;
+  draw_override = (int8_t)set;
+  engineRenderViewport();
+  draw_override = -1;
+  render_row_lo = 0; render_row_hi = VIEW_H;
+  cfg.interlaced_lcd = interlace;
+  ++game_renders;
+  if (live.demo == D_GAME_SHOT) shot_valid |= (uint8_t)(1U << set);
+}
+
+static void demoDrawInto(uint8_t set) {
+  const Planes p = planesOf(set);
+  if (live.demo != game_last_demo) {                    // another demo picked: game world goes, a failure may be retried
+    gameWorldEnd();
+    game_failed_demo = 0xFF; shot_valid = 0; game_last_demo = live.demo;
+  }
   char label[24], value[24], status[34];
   rowText(demo_row, live, spiAvailable(), label, sizeof label, value, sizeof value);
   snprintf(status, sizeof status, "%s %ub %.0fpl/s %.0ffps", cur.transport == T_SPI_ASYNC ? "ASY" : cur.transport == T_SPI ? "SPI" : "I2C",
            (unsigned)cur.bits, plane_rate, frame_rate);
   drawHud(p, label, value, status);
-  drawDemoBody(p, live.demo, demo_frame);
+  if (demoIsGame(live.demo)) gameBody(set, p);
+  else drawDemoBody(p, live.demo, demo_frame);
 }
+static uint8_t drawSet() { return nsets == 2 ? (uint8_t)(stream.set ^ 1) : 0; }
 
 // V63eb: "Apply settings?" is an ordinary 1-bit screen. The grey session is stopped and the panel set up again first,
 // so the question stays readable even when the settings being tried made the picture unreadable.
@@ -385,14 +491,14 @@ static void drawPrompt() {
   c.drawTextClippedSmall(2, 55, dialog_sel == 0 ? "Save, back to the menu" : dialog_sel == 1 ? "Drop changes, back to menu" : "Back to the demo", true, 124);
   oledMenuPresent();                                    // normal 1-bit flush (no grey session runs now)
 }
-static void demoDrawAllSets() { for (uint8_t s = 0; s < nsets; ++s) demoDrawInto(planesOf(s)); }
+static void demoDrawAllSets() { for (uint8_t s = 0; s < nsets; ++s) demoDrawInto(s); }
 
 static bool demoStart() {
   if (demo) return true;
   settingsLoad();
   if (active) sessionEnd();
   live = saved; demo_before = saved;
-  demo_row = R_DEMO; dialog = false; dialog_sel = 0; demo_frame = 0;
+  demo_row = R_DEMO; dialog = false; dialog_sel = 0; demo_frame = 0; game_last_demo = 0xFF;
   if (!sessionBegin(live, true)) return false;
   demoDrawAllSets();
   present();
@@ -404,6 +510,7 @@ static void demoExit(bool keep) {
   if (keep) { saved = live; settingsSave(); }
   else live = saved;
   if (active) sessionStop();
+  gameWorldEnd();                                       // V63ec: the demo world is never kept
   demo = false; dialog = false;
   menu_dirty = true;
   if (keep) platformLog("[OLED2] demo closed, settings applied\n"); else platformLog("[OLED2] demo closed, changes dropped\n");
@@ -478,7 +585,7 @@ static void service() {
   if (async && nsets == 2 && stream.swap_req) draw = false;                     // the drawn set is not shown yet
   if (async && nsets == 1 && moves && !demo_dirty && stream.cycles_done == demo_last_cycle) draw = false;   // 1 step per cycle
   if (draw) {
-    demoDrawInto(drawPlanes());
+    demoDrawInto(drawSet());
     if (moves) ++demo_frame;
     ++frames_drawn;
     demo_last_cycle = stream.cycles_done;
