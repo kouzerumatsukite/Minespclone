@@ -21,10 +21,17 @@ struct SimPanel {
   int sda = -1, scl = -1; uint8_t addr = 0x3C; bool on = false;
   int prevSda = 1, prevScl = 1, bits = 0; uint8_t byte = 0; bool active = false, ackPhase = false;
   int acks = 0, starts = 0;
-  void reset() { prevSda = prevScl = 1; bits = 0; byte = 0; active = ackPhase = false; acks = starts = 0; }
+  int stuck = 0;                    // V63em: holds SDA low for this many more SCL rising edges (a panel stuck mid-byte)
+  void reset() { prevSda = prevScl = 1; bits = 0; byte = 0; active = ackPhase = false; acks = starts = 0; stuck = 0; }
   void step() {
     if (!on) return;
     const int s = mockPinLine(sda), c = mockPinLine(scl);
+    if (stuck > 0) {
+      if (!prevScl && c) --stuck;
+      g_mock_pin_pull[sda] = stuck > 0 ? 1 : 0;
+      prevSda = mockPinLine(sda); prevScl = mockPinLine(scl);
+      return;
+    }
     if (prevScl && c && prevSda && !s) { active = true; bits = 0; byte = 0; ackPhase = false; ++starts; }
     else if (prevScl && c && !prevSda && s) { active = false; if (ackPhase) { g_mock_pin_pull[sda] = 0; ackPhase = false; } }
     else if (active && !prevScl && c && bits < 8) { byte = (uint8_t)((byte << 1) | s); ++bits; }
@@ -154,6 +161,25 @@ int main() {
     std::printf("[DETECT] dual: TFT bus calls during 3 game frames %ld, OLED frames %d\n", lcd.bus_ops - lcdBefore, oled.displays - oledPlay);
     CHECK(lcd.bus_ops - lcdBefore > 128 * 64);                         // the view went to the TFT
     CHECK(oled.displays == oledPlay);
+  }
+
+  // V63em: bus recovery. A panel stuck mid-byte (SDA held low) is freed with at most 9 clocks and a STOP, after which
+  // it answers the probe; one that never lets go is reported, and no line is left driven.
+  {
+    boot(W_HEADER, 0x3C);
+    SimPanel& p = panel[W_HEADER];
+    const int sda = PIN_SDA[W_HEADER], scl = PIN_SCL[W_HEADER];
+    g_mock_pin_changed = onPins;
+    p.reset(); p.stuck = 5; g_mock_pin_pull[sda] = 1;
+    CHECK(!displayI2cProbe(sda, scl, 0x3C));               // the probe alone gives up on a held line
+    CHECK(displayI2cRecover(sda, scl) && p.stuck == 0 && g_mock_pin_pull[sda] == 0);
+    CHECK(displayI2cProbe(sda, scl, 0x3C) && p.acks == 1);
+    p.reset(); CHECK(displayI2cRecover(sda, scl));         // a free bus: just a STOP
+    p.stuck = 9; g_mock_pin_pull[sda] = 1; CHECK(displayI2cRecover(sda, scl) && p.stuck == 0);   // 9 clocks is the limit
+    p.stuck = 100; g_mock_pin_pull[sda] = 1; CHECK(!displayI2cRecover(sda, scl) && p.stuck == 91);
+    g_mock_pin_changed = nullptr;
+    p.stuck = 0; g_mock_pin_pull[sda] = 0;
+    CHECK(g_mock_pin_mode[sda] != OUTPUT && g_mock_pin_mode[scl] != OUTPUT);   // released (pull-ups) afterwards
   }
 
   std::printf(fails ? "[DETECT] %d failed checks\n" : "[DETECT] ok\n", fails);

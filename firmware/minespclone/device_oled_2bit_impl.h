@@ -36,8 +36,8 @@ static uint32_t stat_ms = 0, stat_planes = 0, stat_frames = 0;
 static float plane_rate = 0.0f, frame_rate = 0.0f;
 static bool spi_open = false;
 static bool settings_loaded = false;
-static const uint16_t PRE_CAP = 48;                    // mux pulse transaction (SPI)
-static const uint16_t SETUP_CAP = 256;                 // V63el: clean state + setup transaction (SPI; was 96)
+static const uint16_t PRE_CAP = 64;                    // mux pulse transaction (SPI; V63em: was 48)
+static const uint16_t SETUP_CAP = 320;                 // V63el/V63em: clean state + setup transaction (SPI)
 
 static bool spiAvailable() {
 #if OLED2_SPI_HW
@@ -191,6 +191,8 @@ static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
 static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
+  phaseTiming(SPI_CLOCKS[cur.spi_clock & 7]);            // V63em: START/STOP/idle to the datasheet minimums
+  stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
   for (int k = 0; k < cur.bits; ++k) {
     stream.head[k] = stream_buf + k * HEAD_CAP;
     stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF);
@@ -228,6 +230,24 @@ static void freeBuffers() {
   free(stream_buf); stream_buf = nullptr; setup_stream = nullptr;
 }
 
+// V63em: the SPI transports never read an ACK (they drive the ACK slot low themselves), so each SPI session first
+// checks once, with a real bit-banged I2C probe on the same pins, that the panel answers its address. Before that,
+// a bus recovery frees a panel stuck mid-byte. On failure the pins go back to the library (re-init) and grey mode
+// is refused.
+static bool panelAcks() {
+#if MINESPCLONE_SSD1306_MENU
+  const bool freed = displayI2cRecover(display_oled_sda, display_oled_scl);
+  const bool ack = freed && displayI2cProbe(display_oled_sda, display_oled_scl, display_oled_addr);
+  if (ack) return true;
+  platformLog("[OLED2] ERROR | panel did not answer 0x%02X on SDA %d / SCL %d; SPI grey mode refused\n",
+              (unsigned)display_oled_addr, (int)display_oled_sda, (int)display_oled_scl);
+  if (!freed) platformLog("[OLED2] (the bus stayed held low after 9 recovery clocks)\n");
+  oledMenuReattach();
+  return false;
+#else
+  return true;
+#endif
+}
 static bool sessionStart(const Settings& want) {
 #if MINESPCLONE_SSD1306_MENU
   if (!displayOledOnly() || !oled_ready || !oled_menu_canvas.pixels) {
@@ -239,6 +259,7 @@ static bool sessionStart(const Settings& want) {
     platformLog("[OLED2] SPI transport needs the OLED on D7/D6 (SPI header); using I2C\n");
     cur.transport = T_I2C;
   }
+  if (cur.transport != T_I2C && !panelAcks()) return false;   // V63em: the one real handshake before dual SPI
   nsets = (cur.transport == T_SPI_ASYNC && cur.double_buf) ? 2 : 1;
   bufs[0][0] = oled_menu_canvas.pixels;
   bool ok = true;
@@ -281,6 +302,7 @@ static bool sessionStart(const Settings& want) {
     platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, %s buffering\n",
                 (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 1000UL), (unsigned long)(spiI2cRate(SPI_CLOCKS[cur.spi_clock & 7]) / 1000UL),
                 cur.sda_swap ? "swapped" : "normal", nsets == 2 ? "double" : "single");
+  platformLog("[OLED2] beam %s\n", cur.scan_flip ? "top-down (C8h, planes mirrored)" : "library scan (C0h)");   // V63en
   if (cur.mux_sync == MUX_PARK) platformLog("[OLED2] mux park after each plane: A8 %02X (%u rows); next plane >= %u us later with A8 3F\n",
                                             (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
   else if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
@@ -299,8 +321,8 @@ static void sessionStop(bool reinitPanel = true) {
   if (!active) return;
   const uint32_t planes = planesTotal();
 #if MINESPCLONE_SSD1306_MENU
-  if (!reinitPanel && cur.transport == T_I2C && cur.mux_sync == MUX_PARK) {   // V63ek: un-park (full mux) for 1-bit
-    const uint8_t full[2] = {0xA8, 0x3F}; i2cCommands(full, 2);
+  if (!reinitPanel && cur.transport == T_I2C) {         // V63ek/V63en: full mux and the library's scan for 1-bit
+    const uint8_t back[3] = {0xA8, 0x3F, 0xC0}; i2cCommands(back, 3);
   }
 #endif
   if (cur.transport != T_I2C) spiClose();
@@ -354,7 +376,9 @@ static void present() {
         }
         if (cur.mux_sync != MUX_OFF) { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
         else { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
+        if (cur.scan_flip) mirrorPlane(fb);            // V63en: C8h scan: send the plane mirrored ...
         oled.display(0, 0, 128, 64);
+        if (cur.scan_flip) mirrorPlane(fb);            // ... and restore the drawing buffer
         if (cur.mux_sync == MUX_PARK) { i2cCommands(low, 2); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
         holdUntil(t0, planeUs(cur));
@@ -384,7 +408,7 @@ static void updateRate(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- settings file ---------------------------------------
-// /oled2.cfg: 'O' '2', version (4 since V63ei; 3: plane time was in us), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
+// /oled2.cfg: 'O' '2', version (5 since V63en; 4: scan_flip was padding; 3: plane time was in us), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
 // (defaults), so a V63ea..V63ec file is dropped once. A version 2 file (V63ed..V63eg) keeps everything except the SPI
 // speed: its index meant the old clock list, and those speeds were never usable (wrong line order), so it starts at
 // the new 400 kHz default.
@@ -395,10 +419,11 @@ static void settingsLoad() {
   File f = LittleFS.open(CFG_PATH, "r");
   if (!f) return;
   uint8_t h[5]; Settings s;
-  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] >= 2 && h[2] <= 4 && h[4] == sizeof(Settings) &&
+  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] >= 2 && h[2] <= 5 && h[4] == sizeof(Settings) &&
       f.read((uint8_t*)&s, sizeof s) == (int)sizeof s) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
     if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
+    if (h[2] <= 4) s.scan_flip = settingsDefault().scan_flip;     // V63en: was a padding byte
     settingsClamp(s); saved = s; live = s; gameplay = h[3] != 0;
   }
   f.close();
@@ -407,7 +432,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 4, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ei: version 4 (plane time 10 us)
+  const uint8_t h[5] = {'O', '2', 5, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63en: version 5 (scan_flip)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");

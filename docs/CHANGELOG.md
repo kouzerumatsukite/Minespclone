@@ -1,4 +1,34 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63en — Beam direction: top-down scan (C8h) with mirrored planes
+**Timestamp:** 2026-12-11 15:36 WITA (UTC+08:00)
+With a slow divider the owner watched the beam scan from bottom to top, with the low-mux rows at the bottom rather than under the HUD, and asked to flip the beam order while keeping every pixel in place.
+- New tuning-demo row **Beam** (before Reset defaults): **Down (C8)**, the new default, or **Up (C0)**, the library's own scan, as before.
+  - Down sends `C8h` (COM scan reversed), which mirrors the image vertically, so each plane is mirrored before it is sent and pixels land where they were drawn.
+  - The beam now runs top-to-bottom and ends at the low-mux rows, so in Park mode a frame finishes exactly where the panel parks. A mux ratio change only reverses the order within COM0..N−1, so the parked rows stay the same COM pins (bottom).
+  - Toggling it applies at once (setup re-sent, planes redrawn); it does not auto-repeat.
+- Sending mirrored:
+  - I2C: the plane in the drawing buffer is mirrored in place before `display()` and restored after (512 byte swaps with a 16-entry bit-reverse table).
+  - SPI / SPI Async: `PlaneStream::vflip` reads each data byte from its mirrored position (`mirrorByteAt`) while streaming, so no extra buffer.
+- `setupCommands` now ends with `C0h`/`C8h` (7 commands). An I2C restart without panel init sends `A8 3F C0` so 1-bit drawing is back on the library's scan; a full re-init restores it anyway.
+- `Settings::scan_flip` uses the former padding byte (`static_assert(sizeof(Settings) == 22)`). /oled2.cfg version 5; older files get the default, since that byte was padding.
+- Tests:
+  - `oled2_stream_test`: `mirrorPlane` maps every pixel (x, y) to (x, 63−y) and undoes itself; `mirrorByteAt` agrees with it; `rev8` checked for all 256 values. A `vflip` stream decodes to exactly the mirrored plane. The Beam row texts, toggle (setup + draw), `C0h`/`C8h` in the setup, no repeat and its place in the row order are covered, and the setup and session command lists are updated.
+  - `oled2_menu_test`: the I2C plane is sent mirrored (and the drawing buffer restored); version 5 header; old files get the default.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+# V63em — Loose-handshake safety nets: NOP padding, one real ACK per SPI session, bus recovery, datasheet START/STOP timing
+**Timestamp:** 2026-12-11 15:28 WITA (UTC+08:00)
+The SPI transports use a loose handshake: in the ACK slot they drive SDA low themselves and never read it. That is electrically safe with this panel (it only ever pulls SDA low and never stretches SCL), and the datasheet notes that ACK often cannot reach a valid low on these modules anyway. The cost is no error detection: a desync goes unnoticed, which is how the fade mode crept in. The owner agreed to three safety nets, plus a timing fix from the SSD1306 Rev 1.5 I2C table.
+- **NOP padding.** `ssd1306_clean.h` now starts with 6 × `E3`. A STOP resets the I2C receiver but not a command still waiting for its parameters; the longest one (`26h/27h` scroll setup) takes 6. So a half-received command eats the NOPs, and the clean list is parsed from its first real byte. With nothing pending, they do nothing. The list is 28 B.
+- **One real handshake per SPI session.** `oled2::panelAcks()` runs before every SPI / SPI Async session (start or restart):
+  - a bus recovery, then the bit-banged probe `displayI2cProbe` on the panel's own pins, which reads the ACK;
+  - no answer: the error goes to the log, the pins go back to the library (re-init), and grey mode is refused instead of streaming blind.
+- **Bus recovery** (`displayI2cRecover`, device_platform.h; the I2C spec's bus clear): if SDA is held low, clock SCL with SDA released, up to 9 pulses, then send a STOP. It never drives a line high, and gives up if SCL is held low or SDA stays low. It also runs before every library init (`platformBeginSsd1306Menu`). It resets a stuck I2C receiver; the clean list then resets the modes.
+- **START/STOP timing to the datasheet** (`phaseTiming`, set from the SPI clock when the streams are built). START hold ≥ 0.6 µs, STOP setup ≥ 0.6 µs and bus-free time ≥ 1.3 µs are now stretched to whole phases. 400 kHz is unchanged (1 phase each). At 2 MHz they are 2/2/3 phases, at 16 MHz 10/10/21; the cost is a few stream bytes per transaction. Data bits stay 3 phases (99 % of the stream), so above ~1.2 MHz the bit cycle (2.5 µs min) and, from 4 MHz, the SDA hold (0.3 µs min) remain faster than the datasheet, as before.
+  - Buffers grew to fit 16 MHz: head 128 → 160 B per plane, tail 4 → 16 B, pulse 48 → 64 B, setup 256 → 320 B (heap, SPI sessions only).
+- Tests:
+  - `oled2_stream_test`, at all 8 SPI clocks: the setup and two pulse/head/plane/tail cycles decode to the same 7 transactions with no I2C violations, nothing overflows, and every START hold, STOP setup and bus-free gap meets 0.6 / 0.6 / 1.3 µs. 400 kHz gives 1/1/1. It also checks the NOP padding.
+  - `display_detect_test`: a simulated panel stuck for 5 clocks fails the plain probe, is freed by the recovery (pull released) and then ACKs. A free bus only gets a STOP; 9 stuck clocks is the limit; one stuck for 100 is reported after exactly 9 clocks, with both lines released.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware; `panelAcks()` only runs on the ESP8266 SPI path.
 # V63el — Clean SSD1306 state on every init and every grey session
 **Timestamp:** 2026-12-11 15:14 WITA (UTC+08:00)
 The owner asked whether a "fading opcode" was sent by accident, supplied the SSD1306 datasheet Rev 1.5, and asked to protect against any quirk and always restart clean. The firmware never sends `23h` (Set Fade Out and Blinking, added in Rev 1.2 along with `D6h` Zoom In). But the module has no reset pin, so any mode a stray byte switched on (the most likely source: garbage on the bus with the swapped dual-SPI lines before V63eg) stays until power-off. The library's init does not cover the Rev 1.2+ commands.

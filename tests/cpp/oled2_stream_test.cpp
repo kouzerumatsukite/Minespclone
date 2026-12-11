@@ -16,6 +16,32 @@ using namespace oled2;
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { ++fails; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
+// V63em: I2C timing in phases. Collects every START hold (SDA fell with SCL high -> SCL falls), STOP setup (SCL rose
+// -> SDA rises with SCL high) and bus-free time (STOP -> next START, both high) seen in a phase stream.
+struct Timing {
+  int psda = 1, pscl = 1, highSince = 0, n = 0, startAt = -1, stopAt = -1;
+  int minHstart = 1 << 30, minSstop = 1 << 30, minFree = 1 << 30, starts = 0, stops = 0;
+  bool inStart = false;
+  void phase(int sda, int scl) {
+    if (scl && !pscl) highSince = n;
+    if (scl && pscl && psda && !sda) {                     // START
+      ++starts; inStart = true; startAt = n;
+      if (stopAt >= 0 && n - stopAt < minFree) minFree = n - stopAt;
+    }
+    if (inStart && !scl) { if (n - startAt < minHstart) minHstart = n - startAt; inStart = false; }
+    if (scl && pscl && !psda && sda) {                     // STOP
+      ++stops; stopAt = n;
+      if (n - highSince < minSstop) minSstop = n - highSince;
+    }
+    psda = sda; pscl = scl; ++n;
+  }
+  void feed(const uint8_t* b, size_t len) {
+    for (size_t i = 0; i < len; ++i) for (int p = 0; p < 4; ++p) {
+      const int v = (b[i] >> (6 - 2 * p)) & 3;
+      phase(sda_high_bit ? (v >> 1) : (v & 1), sda_high_bit ? (v & 1) : (v >> 1));
+    }
+  }
+};
 struct Slave {
   int psda = 1, pscl = 1; bool in = false; int bits = 0; unsigned cur = 0;
   vector<vector<uint8_t>> tx; vector<int> acks; int violations = 0;
@@ -136,19 +162,76 @@ int main() {
     sda_high_bit = (uint8_t)order; tablesInit();
     Settings d = settingsDefault(); uint8_t cmds[SESSION_CMDS_MAX];
     const unsigned n = sessionCommands(d, cmds);
-    CHECK(n == SSD1306_CLEAN_LEN + 6 && n <= SESSION_CMDS_MAX);
-    CHECK(cmds[0] == 0x2E && cmds[1] == 0x23 && cmds[2] == 0x00 && cmds[3] == 0xD6 && cmds[4] == 0x00 && cmds[n - 7] == 0xAF);
-    uint8_t setup[6]; setupCommands(d, setup);                          // the clean list's timing = the defaults
+    CHECK(n == SSD1306_CLEAN_LEN + 7 && n <= SESSION_CMDS_MAX);
+    for (int i = 0; i < 6; ++i) CHECK(cmds[i] == 0xE3);                  // V63em: NOP padding first
+    CHECK(cmds[6] == 0x2E && cmds[7] == 0x23 && cmds[8] == 0x00 && cmds[9] == 0xD6 && cmds[10] == 0x00 && cmds[n - 8] == 0xAF);
+    uint8_t setup[8]; CHECK(setupCommands(d, setup) == 7 && setup[6] == 0xC8);   // V63en: + COM scan                          // the clean list's timing = the defaults
     bool sameTiming = false;
     for (unsigned i = 0; i + 5 < SSD1306_CLEAN_LEN; ++i) if (!memcmp(cmds + i, setup, 6)) sameTiming = true;
-    CHECK(sameTiming && !memcmp(cmds + SSD1306_CLEAN_LEN, setup, 6));
-    static uint8_t sbuf[256]; const uint16_t len = buildCommands(sbuf, sizeof sbuf, 0x3C, cmds, n);
-    CHECK(len > 0 && len <= 256);
+    CHECK(sameTiming && !memcmp(cmds + SSD1306_CLEAN_LEN, setup, 7));
+    static uint8_t sbuf[320]; const uint16_t len = buildCommands(sbuf, sizeof sbuf, 0x3C, cmds, n);
+    CHECK(len > 0 && len <= 320);
     Slave sl; sl.feed(sbuf, len);
     CHECK(sl.tx.size() == 1 && sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
     if (sl.tx.size() == 1) { vector<uint8_t> want = {0x78, 0x00}; want.insert(want.end(), cmds, cmds + n); CHECK(sl.tx[0] == want); }
-    d.mux_low = 3; d.precharge1 = 2; const unsigned n2 = sessionCommands(d, cmds); CHECK(n2 == n && cmds[n2 - 3] == 0xF2);
+    d.mux_low = 3; d.precharge1 = 2; const unsigned n2 = sessionCommands(d, cmds); CHECK(n2 == n && cmds[n2 - 4] == 0xF2);
   }
+  // V63em: START hold, STOP setup and bus-free time meet the SSD1306 minimums (0.6 / 0.6 / 1.3 us) at every SPI clock,
+  // the transactions still decode to the same bytes, and every stream piece fits its buffer.
+  for (uint8_t ci = 0; ci < 8; ++ci) {
+    const uint32_t clk = SPI_CLOCKS[ci]; const double ph = 1e9 / clk;
+    phaseTiming(clk); sda_high_bit = 0; tablesInit();
+    static uint8_t hb[2][HEAD_CAP], tb[TAIL_CAP], pb[64], sb[320];
+    const uint16_t h0 = buildHead(hb[0], HEAD_CAP, 0x3C, 200, true), h1 = buildHead(hb[1], HEAD_CAP, 0x3C, 100, true);
+    const uint16_t tl = buildTail(tb, TAIL_CAP);
+    const uint8_t pulse[2] = {0xA8, 0x01}; const uint16_t pl = buildCommands(pb, sizeof pb, 0x3C, pulse, 2);
+    uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(settingsDefault(), cmds);
+    const uint16_t sl = buildCommands(sb, sizeof sb, 0x3C, cmds, nc);
+    CHECK(h0 && h1 && tl && pl && sl);                     // nothing overflowed
+    PlaneStream st; st.nplanes = 2; st.head[0] = hb[0]; st.head[1] = hb[1]; st.headLen[0] = h0; st.headLen[1] = h1;
+    st.tail = tb; st.tailLen = tl; st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+    st.pre = pb; st.preLen = pl; st.pre_hold_cycles = 0;
+    Slave slv; Timing tm; tm.feed(sb, sl); slv.feed(sb, sl);
+    st.begin(false, 2); uint8_t chunk[64]; size_t c;
+    while ((c = st.next(chunk, 64, 0)) != 0) { slv.feed(chunk, c); tm.feed(chunk, c); }
+    CHECK(slv.tx.size() == 7 && slv.violations == 0);     // setup + 2 x (pulse, head, data)
+    if (slv.tx.size() == 7) { CHECK(planeIs(slv.tx, 2, 200, true, P[0][0]) && planeIs(slv.tx, 5, 100, true, P[0][1])); }
+    CHECK(tm.starts == 7 && tm.stops == 7);
+    CHECK(tm.minHstart * ph >= 600.0 - 1e-6 && tm.minSstop * ph >= 600.0 - 1e-6 && tm.minFree * ph >= 1300.0 - 1e-6);
+    if (ci == 0) CHECK(t_hstart == 1 && t_sstop == 1 && t_idle == 1);          // 400 kHz: as before V63em
+  }
+  phaseTiming(400000UL);
+
+  // V63en: vertical mirror. mirrorPlane moves pixel (x, y) to (x, 63 - y) and undoes itself; a vflip stream sends
+  // exactly the mirrored plane; the Beam row toggles C0h/C8h.
+  { static uint8_t a[1024], m[1024]; for (int i = 0; i < 1024; ++i) a[i] = (uint8_t)rand();
+    memcpy(m, a, 1024); mirrorPlane(m);
+    auto px = [](const uint8_t* b, int x, int y) { return (b[(y >> 3) * 128 + x] >> (y & 7)) & 1; };
+    bool ok = true;
+    for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) if (px(m, x, 63 - y) != px(a, x, y)) ok = false;
+    CHECK(ok);
+    for (int i = 0; i < 1024; ++i) if (mirrorByteAt(a, (uint16_t)i) != m[i]) ok = false;
+    CHECK(ok);
+    mirrorPlane(m); CHECK(!memcmp(m, a, 1024));
+    for (int b = 0; b < 256; ++b) { int r = 0; for (int k = 0; k < 8; ++k) r |= ((b >> k) & 1) << (7 - k); if (rev8((uint8_t)b) != r) ok = false; }
+    CHECK(ok);
+    mirrorPlane(m);                                        // m = the mirrored image again
+    sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
+    PlaneStream st; st.nplanes = 1;
+    static uint8_t hb1[HEAD_CAP], tb1[TAIL_CAP];
+    st.head[0] = hb1; st.headLen[0] = buildHead(hb1, HEAD_CAP, 0x3C, 255, false);
+    st.tail = tb1; st.tailLen = buildTail(tb1, TAIL_CAP); st.plane[0][0] = a; st.vflip = true;
+    Slave sl; st.begin(false, 1); uint8_t chunk[64]; size_t c;
+    while ((c = st.next(chunk, 64, 0)) != 0) sl.feed(chunk, c);
+    CHECK(sl.tx.size() == 2 && planeIs(sl.tx, 0, 255, false, m) && sl.violations == 0);
+    Settings t = settingsDefault(); CHECK(t.scan_flip == 1); char l6[24], v6[24];
+    rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(l6, "Beam") == 0 && strcmp(v6, "Down (C8)") == 0);
+    CHECK(rowAdjust(R_SCAN, 1, t, true) == (CH_SETUP | CH_DRAW) && t.scan_flip == 0);
+    rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(v6, "Up (C0)") == 0);
+    uint8_t sc[8]; setupCommands(t, sc); CHECK(sc[6] == 0xC0);
+    CHECK(!rowRepeats(R_SCAN) && rowStep(R_VCOMH, 1, t) == R_SCAN && rowStep(R_SCAN, 1, t) == R_RESET);
+  }
+
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits
   // pre_hold_cycles from the park (time between blocking sends counts), the first plane of a session does not wait.
   for (int order = 1; order >= 0; --order) {
@@ -222,7 +305,7 @@ int main() {
     uint8_t out[128]; const uint16_t len = buildCommands(out, sizeof out, 0x3C, cmds, nc);
     Slave sl; sl.feed(out, len);
     CHECK(sl.tx.size() == 1);
-    const vector<uint8_t> want = {0x78, 0x00, 0xD5, 0xF1, 0xD9, 0x32, 0xDB, 0x20};
+    const vector<uint8_t> want = {0x78, 0x00, 0xD5, 0xF1, 0xD9, 0x32, 0xDB, 0x20, 0xC8};
     CHECK(sl.tx.size() == 1 && sl.tx[0] == want);
   }
   // Levels: 0 and 255 solid at every depth, the mean rises with the tone, every level reachable.

@@ -194,6 +194,26 @@ static bool displayI2cProbe(int sda, int scl, uint8_t addr) {
   release(scl);
   return ack;
 }
+// V63em: I2C bus recovery (the I2C spec's "bus clear"): a device stuck mid-byte holds SDA low; clock SCL with SDA
+// released, up to 9 pulses, until it lets go, then send a STOP. This resets the device's I2C receiver only, not its
+// registers (ssd1306_clean.h does those). Never drives a line high. Returns false if SCL is held low or SDA stays
+// low after 9 clocks.
+static bool displayI2cRecover(int sda, int scl) {
+  if (sda < 0 || scl < 0) return false;
+  if (display_probe_hook) return true;                  // tests that fake the probe have no pins to recover
+  const unsigned d = 5;
+  auto release = [](int p) { pinMode(p, INPUT_PULLUP); };
+  auto low = [](int p) { digitalWrite(p, LOW); pinMode(p, OUTPUT); };
+  release(sda); release(scl); delayMicroseconds(4 * d);
+  if (!digitalRead(scl)) return false;                  // clock held low: nothing to do from here
+  for (int i = 0; i < 9 && !digitalRead(sda); ++i) {
+    low(scl); delayMicroseconds(d); release(scl); delayMicroseconds(d);
+  }
+  if (!digitalRead(sda)) return false;
+  low(scl); delayMicroseconds(d); low(sda); delayMicroseconds(d);       // STOP: SDA low -> high while SCL high
+  release(scl); delayMicroseconds(d); release(sda); delayMicroseconds(4 * d);
+  return digitalRead(sda) && digitalRead(scl);
+}
 static bool displayFindOled(int sda, int scl) {
   if (sda < 0 || scl < 0) return false;
   for (uint8_t addr : {(uint8_t)MINESPCLONE_SSD1306_I2C_ADDRESS, (uint8_t)(MINESPCLONE_SSD1306_I2C_ADDRESS ^ 1)}) {
@@ -288,6 +308,7 @@ static inline void platformSsd1306Clean() {
 
 static inline bool platformBeginSsd1306Menu() {
   oled.configure(display_oled_sda, display_oled_scl, display_oled_addr);   // V63bs: pins found by displayDetect()
+  displayI2cRecover(display_oled_sda, display_oled_scl);                     // V63em: free a stuck bus first
   oled_ready = oled.init();
   if (!oled_ready) {
     Serial.println(F("[OLED] LovyanGFX SSD1306 initialization failed"));

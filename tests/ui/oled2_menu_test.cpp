@@ -131,16 +131,17 @@ int main() {
   oled2::demo_row = oled2::R_BITS; key(0, 1, false); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 4); f.close(); } }
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 5); f.close(); } }
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
   // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the 400 kHz default;
   // V63ei: its plane time (us) becomes 10 us units.
   { oled2::Settings v2 = oled2::saved; v2.spi_clock = 4; v2.transport = oled2::T_SPI; v2.plane_t10 = 11500;   // 11500 us in the old units
+    v2.scan_flip = 0;                                                            // V63en: padding in old files -> default
     File f = LittleFS.open(oled2::CFG_PATH, "w"); const bool gp = oled2::gameplay; const uint8_t h[5] = {'O', '2', 2, (uint8_t)(gp ? 1 : 0), (uint8_t)sizeof v2};
     f.write(h, 5); f.write((const uint8_t*)&v2, sizeof v2); f.close();
     oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
-    CHECK(oled2::saved.bits == 3 && oled2::saved.transport == oled2::T_SPI && oled2::saved.spi_clock == oled2::SPI_CLOCK_DEFAULT && oled2::saved.plane_t10 == 1150);
+    CHECK(oled2::saved.bits == 3 && oled2::saved.transport == oled2::T_SPI && oled2::saved.spi_clock == oled2::SPI_CLOCK_DEFAULT && oled2::saved.plane_t10 == 1150 && oled2::saved.scan_flip == 1);
     CHECK(oled2::SPI_CLOCKS[oled2::SPI_CLOCK_DEFAULT] == 400000UL && oled2::gameplay == gp);
     oled2::saved.transport = oled2::T_I2C; oled2::saved.plane_t10 = 0; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
 
@@ -220,6 +221,7 @@ int main() {
     CHECK(oled2::live.mux_sync == oled2::MUX_PARK && oled2::cur.mux_sync == oled2::MUX_PARK);
     { oled2::service(); oled.ncmds = 0; const int d6 = oled.displays; oled2::present();
       const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + nb && oled.ncmds == nb * 6);
+      CHECK(oled2::cur.scan_flip == 1 && oled.first_at[d6 & 255] == oled2::rev8(oled_menu_canvas.pixels[7 * 128]));   // V63en: sent mirrored
       for (int k = 0; k < nb && oled.ncmds == nb * 6; ++k) {
         const uint8_t* c = oled.cmds + k * 6;
         CHECK(c[0] == 0xA8 && c[1] == 0x3F && c[2] == 0x81 && c[3] == oled2::cur.contrast[k] && c[4] == 0xA8 && c[5] == 0x01);

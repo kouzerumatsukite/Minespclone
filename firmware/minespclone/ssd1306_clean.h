@@ -18,6 +18,10 @@
 // inverted), the timing/drive defaults (= oled2 settingsDefault(): D5 80, D9 F1, DB 40) and display ON.
 // Remap, COM scan, COM pins and the charge pump stay as the library's init set them.
 static const uint8_t SSD1306_CLEAN_CMDS[] PROGMEM = {
+  // V63em: 6 x NOP first. A STOP resets the I2C receiver but not a command still waiting for its parameters; the
+  // longest command (26h/27h scroll setup) takes 6, so any half-received command eats these and the real list
+  // below is parsed from its first byte. With nothing pending they do nothing.
+  0xE3, 0xE3, 0xE3, 0xE3, 0xE3, 0xE3,
   0x2E,                    // deactivate scroll
   0x23, 0x00,              // fade out / blinking off
   0xD6, 0x00,              // zoom in off
