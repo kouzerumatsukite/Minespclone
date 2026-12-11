@@ -42,10 +42,16 @@ struct Timing {
     }
   }
 };
+// V63fd: the panel's ACK is modelled: it pulls SDA low (wired-AND) from the SCL fall after a byte's 8th bit until the
+// SCL fall after the ACK clock, as a real SSD1306 does. A STOP sent while it still holds SDA low is never seen (the
+// V63fb capture: SDA stuck low through every STOP block, transactions running together).
 struct Slave {
-  int psda = 1, pscl = 1; bool in = false; int bits = 0; unsigned cur = 0;
+  int psda = 1, pscl = 1; bool in = false; int bits = 0; unsigned cur = 0; bool pull = false, next_pull = false;
   vector<vector<uint8_t>> tx; vector<int> acks; int violations = 0;
   void phase(int sda, int scl) {
+    pull = next_pull;                                    // it reacts one phase after the SCL fall (its hold time)
+    if (pscl && !scl) next_pull = in && bits == 8;
+    if (pull) sda = 0;
     if (scl && pscl && sda != psda) { if (!sda) { in = true; bits = 0; cur = 0; tx.emplace_back(); } else in = false; }
     else if (sda != psda && scl != pscl) ++violations;
     if (!pscl && scl && in) { if (bits < 8) { cur = (cur << 1) | sda; ++bits; } else { tx.back().push_back((uint8_t)cur); acks.push_back(sda); bits = 0; cur = 0; } }

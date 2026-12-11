@@ -80,7 +80,8 @@ static void phaseTiming(uint32_t clockHz) {
 //     (0,H) (0,H)                    the previous ACK's clock-high (or (1,H) (0,H) = idle + START for the first byte)
 //     8 x [(p,L) (b,L) (b,H)]        p = previous bit (SDA held while SCL falls), bit b set up, clock high
 //     (b0,L) (0,L)                   ACK slot set up: SDA low (the panel pulls it low too), SCL low
-//   STOP block: (0,H) x k (the ACK clock-high + STOP setup), then (1,H) (STOP, bus free); more idle blocks if needed.
+//   STOP block: (0,H) the ACK clock, (0,L) the panel releases SDA, (0,H) x STOP setup, then (1,H) (STOP, bus free);
+//   more idle blocks if needed.
 // SCL high is one phase per bit and the START hold one phase: within the datasheet up to a 1.6 MHz SPI clock, beyond it
 // as fast as the bits themselves (as before). STOP setup and bus-free time still follow phaseTiming.
 static const uint8_t BLOCK = 7;                         // stream bytes per block; chunks are whole blocks
@@ -103,7 +104,10 @@ struct PhaseWriter {
     push(p, 0); push(0, 0);
   }
   void stop() {                                          // after a byte unit (SDA low, SCL low)
-    uint8_t ks = t_sstop < 1 ? 1 : t_sstop; if (ks > 4 * BLOCK - 1) ks = 4 * BLOCK - 1;
+    // V63fd: the last ACK's clock, then SCL low so the panel lets go of SDA, then the STOP. Without the low phase
+    // the panel still held SDA low (its ACK) and no STOP ever reached it (V63fb capture).
+    push(0, 1); push(0, 0);
+    uint8_t ks = t_sstop < 1 ? 1 : t_sstop; if (ks > 4 * BLOCK - 3) ks = 4 * BLOCK - 3;
     for (uint8_t i = 0; i < ks; ++i) push(0, 1);
     int freeN = 1;                                       // the next START unit's leading idle phase
     while (k || (n % BLOCK)) { push(1, 1); ++freeN; }
