@@ -310,6 +310,10 @@ static uint32_t checksumWords(const uint32_t* words, size_t count) {
   return h;
 }
 
+// V63fh (SRAM hunt): GCC turns these switches into pointer tables in .rodata, i.e. DRAM on the ESP8266
+// (CSWTCH: 424 + 68 + 60 B in the V63ff build). Compiled as plain branches the tables are gone; the texts are in flash.
+#pragma GCC push_options
+#pragma GCC optimize("no-tree-switch-conversion")
 static const char* stageNameP(uint32_t stage) {
   switch (stage) {
     case STAGE_BOOT: return platformFlashP("BOOT");
@@ -477,6 +481,8 @@ static const char* storageContextNameP(uint32_t context) {
     default: return platformFlashP("NONE");
   }
 }
+
+#pragma GCC pop_options
 
 static const char* storageContextName(uint32_t context) {
   static char buf[32]; // single caller per printf; one buffer per table

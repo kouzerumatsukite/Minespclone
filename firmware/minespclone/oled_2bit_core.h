@@ -30,6 +30,12 @@
     #define PROGMEM
   #endif
   #define OLED2_RB(p) (*(const uint8_t*)(p))
+  #ifndef PSTR                                       // V63fh: host builds without the Arduino mock
+    #define PSTR(s) (s)
+  #endif
+  #ifndef snprintf_P
+    #define snprintf_P snprintf
+  #endif
 #endif
 
 namespace oled2 {
@@ -41,6 +47,15 @@ static inline void copyP(char* dst, size_t n, const char* src) {
   for (; i + 1 < n; ++i) { const char c = (char)OLED2_RB(src + i); if (!c) break; dst[i] = c; }
   dst[i] = '\0';
 }
+// V63fh: append a flash string (bounded by n, the whole buffer).
+static inline void appendP(char* dst, size_t n, const char* src) {
+  size_t at = 0; while (at + 1 < n && dst[at]) ++at;
+  copyP(dst + at, n - at, src);
+}
+// V63fh: a short-lived RAM copy of a flash text, for calls that read the bytes directly (drawing, %s arguments):
+// FT("Yes") lives until the end of the statement. Texts in FT/PSTR cost no DRAM (the SRAM hunt).
+struct FlashText { char s[48]; explicit FlashText(const char* p) { copyP(s, sizeof s, p); } const char* c() const { return s; } };
+#define FT(str) (oled2::FlashText(PSTR(str)).c())
 static const int HUD_ROWS = 16;              // the yellow band: settings line + status line, always white
 
 // ---------------------------------------------------------------- I2C phase encoding ---------------------------------
@@ -430,17 +445,18 @@ enum Transport : uint8_t { T_I2C = 0, T_SPI, T_SPI_ASYNC, T_COUNT };
 // V63ff: every clock the ESP8266's SPI can make exactly, 80 MHz / n: the owner asked for all of them (80/2..80/5 and
 // up). Index = Settings::spi_clock (settings version 8; version 3..7 files used the 8-entry V63eh list, see OLD_CLOCK).
 static const uint8_t SPI_CLOCK_COUNT = 29;
-static const uint8_t SPI_DIVS[SPI_CLOCK_COUNT] = {200, 160, 100, 80, 64, 50, 40, 32, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
+static const uint8_t SPI_DIVS[SPI_CLOCK_COUNT] PROGMEM = {   // V63fh: flash (was 29 B of DRAM)
+                                                 200, 160, 100, 80, 64, 50, 40, 32, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
                                                   10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
-static const uint32_t SPI_CLOCKS[SPI_CLOCK_COUNT] = {
+static const uint32_t SPI_CLOCKS[SPI_CLOCK_COUNT] PROGMEM = {   // V63fh: flash; the firmware divides instead (spiClockHz)
   80000000UL / 200, 80000000UL / 160, 80000000UL / 100, 80000000UL / 80, 80000000UL / 64, 80000000UL / 50, 80000000UL / 40,
   80000000UL / 32, 80000000UL / 25, 80000000UL / 20, 80000000UL / 19, 80000000UL / 18, 80000000UL / 17, 80000000UL / 16,
   80000000UL / 15, 80000000UL / 14, 80000000UL / 13, 80000000UL / 12, 80000000UL / 11, 80000000UL / 10, 80000000UL / 9,
   80000000UL / 8, 80000000UL / 7, 80000000UL / 6, 80000000UL / 5, 80000000UL / 4, 80000000UL / 3, 80000000UL / 2, 80000000UL};
-static const uint8_t SPI_CLOCK_DEFAULT = 0;              // 400 kHz (80/200)
+static const uint8_t SPI_CLOCK_DEFAULT = 21;             // V63fg: 10 MHz (80/8): the owner's panel received up to 11.43 MHz
 static const uint8_t OLD_CLOCK[8] = {0, 2, 3, 4, 6, 9, 19, 24};   // V63eh index -> this list (same frequencies)
-static inline uint32_t spiClockHz(uint8_t i) { return SPI_CLOCKS[i < SPI_CLOCK_COUNT ? i : SPI_CLOCK_COUNT - 1]; }
-static inline uint8_t spiClockDiv(uint8_t i) { return SPI_DIVS[i < SPI_CLOCK_COUNT ? i : SPI_CLOCK_COUNT - 1]; }
+static inline uint8_t spiClockDiv(uint8_t i) { return OLED2_RB(&SPI_DIVS[i < SPI_CLOCK_COUNT ? i : SPI_CLOCK_COUNT - 1]); }
+static inline uint32_t spiClockHz(uint8_t i) { return 80000000UL / spiClockDiv(i); }
 static inline uint32_t spiI2cRate(uint32_t clock) { return (uint32_t)((uint64_t)clock * 9U / 28U); }
 static const uint8_t VCOMH_CODES[4] = {0x00, 0x20, 0x30, 0x40};
 // V63ew write modes (Settings::write_rev keeps its V63et encoding: 1 was "Reversed"):
@@ -646,69 +662,76 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
                                                    "SPI speed", "SPI lines", "Buffering", "Plane time", "Mux sync",
                                                    "Mux low", "Mux hold", "Precharge 1", "Precharge 2", "Osc freq",
                                                    "Divider", "VCOMH", "Beam", "Disp offset", "Start line", "Write order", "Release at", "Reset defaults"};
-  if (r < R_COUNT) copyP(label, ln, LABELS[r]); else textCopy(label, ln, "?");
+  if (r < R_COUNT) copyP(label, ln, LABELS[r]); else copyP(label, ln, PSTR("?"));
+  // V63fh: every text and format below lives in flash (PSTR); %s arguments are RAM copies.
   const bool spi = s.transport != T_I2C;
   switch (r) {
-    case R_DEMO: { char nm[14]; copyP(nm, sizeof nm, DEMO_NAMES[s.demo % D_COUNT]); snprintf(value, vn, "%u %s", (unsigned)s.demo, nm); break; }
-    case R_BITS: snprintf(value, vn, "%u bit", (unsigned)s.bits); break;
-    case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: snprintf(value, vn, "%u", (unsigned)s.contrast[r - R_PLANE0]); break;
-    case R_TRANSPORT: snprintf(value, vn, "%s", s.transport == T_SPI ? "SPI" : s.transport == T_SPI_ASYNC ? "SPI async" : spiOk ? "I2C" : "I2C only"); break;
+    case R_DEMO: { char nm[14]; copyP(nm, sizeof nm, DEMO_NAMES[s.demo % D_COUNT]); snprintf_P(value, vn, PSTR("%u %s"), (unsigned)s.demo, nm); break; }
+    case R_BITS: snprintf_P(value, vn, PSTR("%u bit"), (unsigned)s.bits); break;
+    case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.contrast[r - R_PLANE0]); break;
+    case R_TRANSPORT: copyP(value, vn, s.transport == T_SPI ? PSTR("SPI") : s.transport == T_SPI_ASYNC ? PSTR("SPI async") : spiOk ? PSTR("I2C") : PSTR("I2C only")); break;
     case R_SPI_CLOCK:
-      if (!spi) { textCopy(value, vn, "n/a"); break; }
+      if (!spi) { copyP(value, vn, PSTR("n/a")); break; }
       { const uint32_t hz = spiClockHz(s.spi_clock);   // "400 kHz", "1.25 MHz", "3.2 MHz", "26.67 MHz", "40 MHz"
-        if (hz < 1000000UL) { snprintf(value, vn, "%lu kHz", (unsigned long)(hz / 1000UL)); break; }
+        if (hz < 1000000UL) { snprintf_P(value, vn, PSTR("%lu kHz"), (unsigned long)(hz / 1000UL)); break; }
         const uint32_t c = (hz + 5000UL) / 10000UL;      // hundredths of a MHz, rounded
-        if (c % 100U == 0) snprintf(value, vn, "%lu MHz", (unsigned long)(c / 100U));
-        else if (c % 10U == 0) snprintf(value, vn, "%lu.%lu MHz", (unsigned long)(c / 100U), (unsigned long)(c % 100U / 10U));
-        else snprintf(value, vn, "%lu.%02lu MHz", (unsigned long)(c / 100U), (unsigned long)(c % 100U)); }
+        if (c % 100U == 0) snprintf_P(value, vn, PSTR("%lu MHz"), (unsigned long)(c / 100U));
+        else if (c % 10U == 0) snprintf_P(value, vn, PSTR("%lu.%lu MHz"), (unsigned long)(c / 100U), (unsigned long)(c % 100U / 10U));
+        else snprintf_P(value, vn, PSTR("%lu.%02lu MHz"), (unsigned long)(c / 100U), (unsigned long)(c % 100U)); }
       break;
-    case R_LINES: snprintf(value, vn, "%s", spi ? (s.sda_swap ? "Swapped" : "Normal") : "n/a"); break;
-    case R_BUFFER: snprintf(value, vn, "%s", s.transport == T_SPI_ASYNC ? (s.double_buf ? "Double" : "Single") : "n/a"); break;
+    case R_LINES: copyP(value, vn, spi ? (s.sda_swap ? PSTR("Swapped") : PSTR("Normal")) : PSTR("n/a")); break;
+    case R_BUFFER: copyP(value, vn, s.transport == T_SPI_ASYNC ? (s.double_buf ? PSTR("Double") : PSTR("Single")) : PSTR("n/a")); break;
     case R_PLANE_TIME:                                  // "free", "11.50 ms", "250.0 ms"
-      if (!s.plane_t10) textCopy(value, vn, "free");
-      else if (s.plane_t10 < 10000U) snprintf(value, vn, "%u.%02u ms", (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U));
-      else snprintf(value, vn, "%u.%u ms", (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U / 10U));
+      if (!s.plane_t10) copyP(value, vn, PSTR("free"));
+      else if (s.plane_t10 < 10000U) snprintf_P(value, vn, PSTR("%u.%02u ms"), (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U));
+      else snprintf_P(value, vn, PSTR("%u.%u ms"), (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U / 10U));
       break;
-    case R_SCAN: snprintf(value, vn, "%s", s.scan_flip ? "Down (C8)" : "Up (C0)"); break;   // V63en
-    case R_OFFSET: snprintf(value, vn, "%u (D3 %02X)", (unsigned)s.disp_offset, (unsigned)s.disp_offset); break;   // V63ex
-    case R_START: snprintf(value, vn, "%u (%02X)", (unsigned)s.start_line, (unsigned)baseStartLine(s)); break;
+    case R_SCAN: copyP(value, vn, s.scan_flip ? PSTR("Down (C8)") : PSTR("Up (C0)")); break;   // V63en
+    case R_OFFSET: snprintf_P(value, vn, PSTR("%u (D3 %02X)"), (unsigned)s.disp_offset, (unsigned)s.disp_offset); break;   // V63ex
+    case R_START: snprintf_P(value, vn, PSTR("%u (%02X)"), (unsigned)s.start_line, (unsigned)baseStartLine(s)); break;
     case R_WORDER: {                                    // V63ew: named by where the write starts on the glass
       // Beam Down: RAM page 0 is at the top; Beam Up: at the bottom. Native and forward pages start there.
       const bool startTop = s.scan_flip ? s.write_rev != WM_PAGES_REV : s.write_rev == WM_PAGES_REV;
-      snprintf(value, vn, "%s %s", startTop ? "Top" : "Bottom", s.write_rev == WM_NATIVE ? "native" : "pages");
+      copyP(value, vn, startTop ? PSTR("Top ") : PSTR("Bottom "));
+      appendP(value, vn, s.write_rev == WM_NATIVE ? PSTR("native") : PSTR("pages"));
       break;
     }
     case R_RELEASE: {                                   // V63eu: in Park, "start" (0) .. page 7; "end" only in Park+write
       const uint8_t r = releasePage(s);
-      if (r >= 8) textCopy(value, vn, "end");
-      else if (r == 0) textCopy(value, vn, "start");   // V63ey: this one faulted (Exception 9)
-      else snprintf(value, vn, "page %u", (unsigned)r);
+      if (r >= 8) copyP(value, vn, PSTR("end"));
+      else if (r == 0) copyP(value, vn, PSTR("start"));   // V63ey: this one faulted (Exception 9) as a RAM literal
+      else snprintf_P(value, vn, PSTR("page %u"), (unsigned)r);
       break;
     }
     case R_SHOW: {                                                   // V63er: "5 (0,2)" = planes 0 and 2 shown
       const uint8_t m = showMaskFor(show_mask, s.bits);              // V63ev: only planes of this bit depth
-      int at = snprintf(value, vn, "%u (", (unsigned)m);
+      int at = snprintf_P(value, vn, PSTR("%u ("), (unsigned)m);
       bool first = true;
       for (unsigned k = 0; k < MAX_PLANES && at > 0 && at < (int)vn; ++k)
-        if ((m >> k) & 1) { at += snprintf(value + at, vn - at, first ? "%u" : ",%u", k); first = false; }
-      if (at > 0 && at < (int)vn) textCopy(value + at, vn - at, ")");
+        if ((m >> k) & 1) {
+          at += first ? snprintf_P(value + at, vn - at, PSTR("%u"), k) : snprintf_P(value + at, vn - at, PSTR(",%u"), k);
+          first = false;
+        }
+      if (at > 0 && at < (int)vn) copyP(value + at, vn - at, PSTR(")"));
       break;
     }
-    case R_MUX: snprintf(value, vn, "%s", s.mux_sync == MUX_PARKW ? "Park+write" : s.mux_sync == MUX_PARK ? "Park" : s.mux_sync == MUX_PULSE ? "Pulse" : s.mux_sync == MUX_REWRITE ? "Rewrite" : "Off"); break;
-    case R_MUX_LOW: snprintf(value, vn, "%u rows A8 %02X", (unsigned)s.mux_low, (unsigned)(s.mux_low - 1)); break;
+    case R_MUX: copyP(value, vn, s.mux_sync == MUX_PARKW ? PSTR("Park+write") : s.mux_sync == MUX_PARK ? PSTR("Park") : s.mux_sync == MUX_PULSE ? PSTR("Pulse") :
+                                 s.mux_sync == MUX_REWRITE ? PSTR("Rewrite") : PSTR("Off")); break;
+    case R_MUX_LOW: snprintf_P(value, vn, PSTR("%u rows A8 %02X"), (unsigned)s.mux_low, (unsigned)(s.mux_low - 1)); break;
     case R_MUX_HOLD: {
       // V63eq: "!" = too short for the C8h start line (the beam cannot wrap within the hold): the parked rows ghost.
-      const char* warn = (s.scan_flip && muxLowUsed(s) && !startLineWaitUs(s)) ? " !" : "";
-      if (s.mux_hold_us < 10000U) snprintf(value, vn, "%u us%s", (unsigned)s.mux_hold_us, warn);
-      else snprintf(value, vn, "%u.%u ms%s", (unsigned)(s.mux_hold_us / 1000U), (unsigned)(s.mux_hold_us % 1000U / 100U), warn);
+      const bool warn = s.scan_flip && muxLowUsed(s) && !startLineWaitUs(s);
+      if (s.mux_hold_us < 10000U) snprintf_P(value, vn, PSTR("%u us"), (unsigned)s.mux_hold_us);
+      else snprintf_P(value, vn, PSTR("%u.%u ms"), (unsigned)(s.mux_hold_us / 1000U), (unsigned)(s.mux_hold_us % 1000U / 100U));
+      if (warn) appendP(value, vn, PSTR(" !"));
       break;
     }
-    case R_PRE1: snprintf(value, vn, "%u", (unsigned)s.precharge1); break;
-    case R_PRE2: snprintf(value, vn, "%u", (unsigned)s.precharge2); break;
-    case R_OSC: snprintf(value, vn, "%u", (unsigned)s.osc); break;
-    case R_DIVIDER: snprintf(value, vn, "1/%u ~%uHz", (unsigned)s.divider, refreshEstimateHz(s)); break;
-    case R_VCOMH: snprintf(value, vn, "%02X", (unsigned)VCOMH_CODES[s.vcomh & 3]); break;
-    default: textCopy(value, vn, "L/R"); break;
+    case R_PRE1: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.precharge1); break;
+    case R_PRE2: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.precharge2); break;
+    case R_OSC: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.osc); break;
+    case R_DIVIDER: snprintf_P(value, vn, PSTR("1/%u ~%uHz"), (unsigned)s.divider, refreshEstimateHz(s)); break;
+    case R_VCOMH: snprintf_P(value, vn, PSTR("%02X"), (unsigned)VCOMH_CODES[s.vcomh & 3]); break;
+    default: copyP(value, vn, PSTR("L/R")); break;
   }
 }
 // What a change needs from the session.

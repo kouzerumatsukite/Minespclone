@@ -723,7 +723,7 @@ int main() {
       static const char* want[SPI_CLOCK_COUNT] = {"400 kHz", "500 kHz", "800 kHz", "1 MHz", "1.25 MHz", "1.6 MHz", "2 MHz", "2.5 MHz",
         "3.2 MHz", "4 MHz", "4.21 MHz", "4.44 MHz", "4.71 MHz", "5 MHz", "5.33 MHz", "5.71 MHz", "6.15 MHz", "6.67 MHz", "7.27 MHz",
         "8 MHz", "8.89 MHz", "10 MHz", "11.43 MHz", "13.33 MHz", "16 MHz", "20 MHz", "26.67 MHz", "40 MHz", "80 MHz"};
-      Settings t = settingsDefault(); CHECK(t.spi_clock == 0 && SPI_CLOCKS[t.spi_clock] == 400000UL); t.transport = T_SPI;
+      Settings t = settingsDefault(); CHECK(t.spi_clock == 21 && SPI_CLOCKS[t.spi_clock] == 10000000UL); t.transport = T_SPI;   // V63fg default
       for (uint8_t i = 0; i < SPI_CLOCK_COUNT; ++i) {
         t.spi_clock = i; char l3[24], v3[24]; rowText(R_SPI_CLOCK, t, true, l3, sizeof l3, v3, sizeof v3);
         CHECK(strcmp(v3, want[i]) == 0 && SPI_CLOCKS[i] == 80000000UL / SPI_DIVS[i]);

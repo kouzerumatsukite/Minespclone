@@ -52,7 +52,11 @@ static bool spiAvailable() {
 }
 static bool sessionActive() { return active; }
 static bool demoActive() { return demo; }
-static const char* transportName(uint8_t t) { return t == T_SPI ? "SPI" : t == T_SPI_ASYNC ? "SPI async" : "I2C"; }
+// V63fh: flash text copied to a RAM buffer (one use per statement).
+static const char* transportName(uint8_t t) {
+  static char b[12]; copyP(b, sizeof b, t == T_SPI ? PSTR("SPI") : t == T_SPI_ASYNC ? PSTR("SPI async") : PSTR("I2C")); return b;
+}
+static const char DIALOG_OPT[3][7] PROGMEM = {"Yes", "No", "Cancel"};   // V63fh: was a pointer table + RAM texts
 static Planes planesOf(uint8_t set) {
   Planes p; p.n = cur.bits;
   for (int k = 0; k < p.n; ++k) p.c[k] = &canv[set & 1][k];
@@ -357,8 +361,8 @@ static bool sessionStart(const Settings& want) {
   if (cur.transport != T_I2C)
     platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, %s buffering\n",
                 (unsigned long)(spiClockHz(cur.spi_clock) / 1000UL), (unsigned long)(spiI2cRate(spiClockHz(cur.spi_clock)) / 1000UL),
-                cur.sda_swap ? "swapped" : "normal", nsets == 2 ? "double" : "single");
-  platformLog("[OLED2] beam %s\n", cur.scan_flip ? "top-down (C8h, planes mirrored)" : "library scan (C0h)");   // V63en
+                cur.sda_swap ? FT("swapped") : FT("normal"), nsets == 2 ? FT("double") : FT("single"));
+  platformLog("[OLED2] beam %s\n", cur.scan_flip ? FT("top-down (C8h, planes mirrored)") : FT("library scan (C0h)"));   // V63en
   if (cur.scan_flip && muxLowUsed(cur)) {               // V63eq
     if (startLineWaitUs(cur))
       platformLog("[OLED2] start line %02X sent %lu us after each low mux\n", (unsigned)lowStartLine(cur), (unsigned long)startLineWaitUs(cur));
@@ -373,7 +377,7 @@ static bool sessionStart(const Settings& want) {
                                             (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
   else if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
                                              (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
-  else platformLog("[OLED2] mux sync %s\n", cur.mux_sync == MUX_REWRITE ? "rewrite (A8 3F before each plane)" : "off");
+  else platformLog("[OLED2] mux sync %s\n", cur.mux_sync == MUX_REWRITE ? FT("rewrite (A8 3F before each plane)") : FT("off"));
   return true;
 #else
   (void)want;
@@ -573,12 +577,12 @@ static bool probeStart() {
 #if MINESPCLONE_SSD1306_MENU
   OledMenuCanvas& c = oled_menu_canvas;
   c.clear();
-  deviceOledScreens::titleBand(c, "SPI PROBE", nullptr);
-  c.drawTextClippedSmall(2, 18, "D5 SCK   D7 MOSI = SDA", true, 124);
-  c.drawTextClippedSmall(2, 27, "D6 MISO = SCL   1 MHz", true, 124);
-  c.drawTextClippedSmall(2, 36, "Every 1 ms: A B C bursts", true, 124);
-  c.drawTextClippedSmall(2, 45, "(see the serial log)", true, 124);
-  c.drawTextClippedSmall(2, 55, "Any key stops (60 s max)", true, 124);
+  deviceOledScreens::titleBand(c, FT("SPI PROBE"), nullptr);   // V63fh: texts in flash
+  c.drawTextClippedSmall(2, 18, FT("D5 SCK   D7 MOSI = SDA"), true, 124);
+  c.drawTextClippedSmall(2, 27, FT("D6 MISO = SCL   1 MHz"), true, 124);
+  c.drawTextClippedSmall(2, 36, FT("Every 1 ms: A B C bursts"), true, 124);
+  c.drawTextClippedSmall(2, 45, FT("(see the serial log)"), true, 124);
+  c.drawTextClippedSmall(2, 55, FT("Any key stops (60 s max)"), true, 124);
   oledMenuPresent();                                    // last picture before the SPI takes the pins
 #endif
 #if OLED2_SPI_HW
@@ -683,7 +687,7 @@ static void drawBodyText(const Planes& p, const char* line1, const char* line2) 
 static void gameBody(uint8_t set, const Planes& p) {
   if (live.demo != game_world_demo && game_failed_demo != live.demo && !gameWorldBegin(live.demo)) game_failed_demo = live.demo;
   if (!game_world || game_world_demo != live.demo) {
-    drawBodyText(p, live.demo == D_GAME_LIVE ? "Realtime game demo failed" : "Screenshot demo failed", "(see the [OLED2] log line)");
+    drawBodyText(p, live.demo == D_GAME_LIVE ? FT("Realtime game demo failed") : FT("Screenshot demo failed"), FT("(see the [OLED2] log line)"));
     return;
   }
   if (live.demo == D_GAME_SHOT && (shot_valid & (1U << set))) return;   // keep the frame already in these planes
@@ -713,7 +717,7 @@ static void demoDrawInto(uint8_t set) {
   }
   char label[24], value[24], status[34];
   rowText(demo_row, live, spiAvailable(), label, sizeof label, value, sizeof value);
-  snprintf(status, sizeof status, "%s %ub %.0fpl/s %.0ffps", cur.transport == T_SPI_ASYNC ? "ASY" : cur.transport == T_SPI ? "SPI" : "I2C",
+  snprintf_P(status, sizeof status, PSTR("%s %ub %.0fpl/s %.0ffps"), cur.transport == T_SPI_ASYNC ? FT("ASY") : cur.transport == T_SPI ? FT("SPI") : FT("I2C"),
            (unsigned)cur.bits, plane_rate, frame_rate);
   drawHud(p, label, value, status);
   if (demoIsGame(live.demo)) gameBody(set, p);
@@ -726,22 +730,23 @@ static uint8_t drawSet() { return nsets == 2 ? (uint8_t)(stream.set ^ 1) : 0; }
 static void drawPrompt() {
   OledMenuCanvas& c = oled_menu_canvas;
   c.clear();
-  deviceOledScreens::titleBand(c, "APPLY SETTINGS?", nullptr);
+  deviceOledScreens::titleBand(c, FT("APPLY SETTINGS?"), nullptr);   // V63fh: texts and formats in flash
   char a[40], b[40];
-  int n = snprintf(a, sizeof a, "%ub %s ", (unsigned)live.bits, transportName(live.transport));
-  for (int k = 0; k < live.bits && n > 0 && n < (int)sizeof a; ++k) n += snprintf(a + n, sizeof a - n, k ? "/%u" : "%u", (unsigned)live.contrast[k]);
-  snprintf(b, sizeof b, "D5 %02X D9 %02X DB %02X %s", (unsigned)((live.osc << 4) | (live.divider - 1)),
-           (unsigned)((live.precharge2 << 4) | live.precharge1), (unsigned)VCOMH_CODES[live.vcomh & 3], live.plane_t10 ? "hold" : "free");
+  int n = snprintf_P(a, sizeof a, PSTR("%ub %s "), (unsigned)live.bits, transportName(live.transport));
+  for (int k = 0; k < live.bits && n > 0 && n < (int)sizeof a; ++k)
+    n += k ? snprintf_P(a + n, sizeof a - n, PSTR("/%u"), (unsigned)live.contrast[k]) : snprintf_P(a + n, sizeof a - n, PSTR("%u"), (unsigned)live.contrast[k]);
+  snprintf_P(b, sizeof b, PSTR("D5 %02X D9 %02X DB %02X %s"), (unsigned)((live.osc << 4) | (live.divider - 1)),
+             (unsigned)((live.precharge2 << 4) | live.precharge1), (unsigned)VCOMH_CODES[live.vcomh & 3], live.plane_t10 ? FT("hold") : FT("free"));
   c.drawTextClippedSmall(2, 19, a, true, 124);
   c.drawTextClippedSmall(2, 28, b, true, 124);
-  static const char* const OPT[3] = {"Yes", "No", "Cancel"};
   static const int OX[3] = {6, 44, 80};
   for (int i = 0; i < 3; ++i) {
-    const int w = OledMenuCanvas::textWidthSmall(OPT[i]) + 6;
+    char o[8]; copyP(o, sizeof o, DIALOG_OPT[i]);
+    const int w = OledMenuCanvas::textWidthSmall(o) + 6;
     if (i == dialog_sel) c.fillRect(OX[i] - 3, 39, w, 10, true);
-    c.drawTextClippedSmall(OX[i], 40, OPT[i], i != dialog_sel, w);
+    c.drawTextClippedSmall(OX[i], 40, o, i != dialog_sel, w);
   }
-  c.drawTextClippedSmall(2, 55, dialog_sel == 0 ? "Save, back to the menu" : dialog_sel == 1 ? "Drop changes, back to menu" : "Back to the demo", true, 124);
+  c.drawTextClippedSmall(2, 55, dialog_sel == 0 ? FT("Save, back to the menu") : dialog_sel == 1 ? FT("Drop changes, back to menu") : FT("Back to the demo"), true, 124);
   oledMenuPresent();                                    // normal 1-bit flush (no grey session runs now)
 }
 static void demoDrawAllSets() { for (uint8_t s = 0; s < nsets; ++s) demoDrawInto(s); }
@@ -820,11 +825,12 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
   if (!demo) return;
   if (dialog) {
     if (repeat) return;                                 // V63ej: the Apply dialog does not auto-repeat
-    static const char* const OPT[3] = {"Yes", "No", "Cancel"};
+    char opt[8];
     if (adj) { dialog_sel = (uint8_t)((dialog_sel + (adj < 0 ? 2 : 1)) % 3); drawPrompt();
-               platformLog("[OLED2] lab dialog: %s\n", OPT[dialog_sel]); }   // V63ez
+               copyP(opt, sizeof opt, DIALOG_OPT[dialog_sel]); platformLog("[OLED2] lab dialog: %s\n", opt); }   // V63ez
     if (select) {
-      platformLog("[OLED2] lab dialog chosen: %s\n", OPT[dialog_sel]);
+      copyP(opt, sizeof opt, DIALOG_OPT[dialog_sel]);
+      platformLog("[OLED2] lab dialog chosen: %s\n", opt);
       if (dialog_sel == 0) { demoExit(true); return; }
       if (dialog_sel == 1) { live = demo_before; demoExit(false); return; }
       dialog = false;                                   // Cancel: back to the grey demo where it was
@@ -851,7 +857,7 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     const uint8_t row = demo_row;
     const uint8_t ch = rowAdjust(demo_row, vd, live, spiAvailable(), repeat);
     rowText(row, live, spiAvailable(), lb, sizeof lb, after, sizeof after);
-    platformLog("[OLED2] lab %s: %s -> %s%s\n", lb, before, after, repeat ? " (held)" : "");
+    platformLog("[OLED2] lab %s: %s -> %s%s\n", lb, before, after, repeat ? FT(" (held)") : "");
     if (!rowVisible(demo_row, live)) demo_row = rowStep(demo_row, -1, live);   // e.g. fewer bits hid this plane row
     demoApply(ch);
     demo_dirty = true;

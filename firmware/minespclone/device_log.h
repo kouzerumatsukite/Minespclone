@@ -684,25 +684,27 @@ static void platformLogImpl(const char* format, ...) {
   if (lt2 - lt1 > log_timing.max_file_us) log_timing.max_file_us = lt2 - lt1;
   if (menu_log_ws_enabled && ws_server.count()) ws_server.textAll(ws_buf);
 
-  const char* color = "\x1b[37m";
-  if (menuContainsIgnoreCase(message, "error") ||
-      menuContainsIgnoreCase(message, "fail") ||
-      menuContainsIgnoreCase(message, "blocked") ||
-      menuContainsIgnoreCase(message, "cannot") ||
-      menuContainsIgnoreCase(message, "unavailable") ||
-      menuContainsIgnoreCase(message, "refusing")) {
-    color = "\x1b[31m";
-  } else if (menuContainsIgnoreCase(message, "warn") ||
-             menuContainsIgnoreCase(message, "retry") ||
-             menuContainsIgnoreCase(message, "fallback") ||
-             menuContainsIgnoreCase(message, "cancel") ||
-             menuContainsIgnoreCase(message, "not implemented") ||
-             menuContainsIgnoreCase(message, "did not complete")) {
-    color = "\x1b[33m";
-  }
+  // V63fh (SRAM hunt): keywords and colour codes in flash (were 165 B of DRAM).
+  static const char RED_WORDS[] PROGMEM = "error\0fail\0blocked\0cannot\0unavailable\0refusing\0";
+  static const char YELLOW_WORDS[] PROGMEM = "warn\0retry\0fallback\0cancel\0not implemented\0did not complete\0";
+  auto hasAnyP = [](const char* text, const char* list) {
+    char w[20];
+    for (const char* p = list; pgm_read_byte(p); ) {
+      size_t n = 0;
+      while (n + 1 < sizeof w && (w[n] = (char)pgm_read_byte(p + n)) != 0) ++n;
+      w[n] = 0;
+      if (menuContainsIgnoreCase(text, w)) return true;
+      while (pgm_read_byte(p)) ++p;
+      ++p;
+    }
+    return false;
+  };
+  char color[8];
+  strcpy_P(color, hasAnyP(message, RED_WORDS) ? PSTR("\x1b[31m") : hasAnyP(message, YELLOW_WORDS) ? PSTR("\x1b[33m") : PSTR("\x1b[37m"));
   menu_console.print(color);
   menu_console.print(message);
-  menu_console.print("\x1b[0m");
+  strcpy_P(color, PSTR("\x1b[0m"));
+  menu_console.print(color);
   menu_console_dirty = true;
   if (menu_show_log) menu_dirty = true;   // V63ce: the live log is the only screen showing the console; the OLED no
                                          // longer redraws its whole menu for every line (a Debug Trace feedback loop)
