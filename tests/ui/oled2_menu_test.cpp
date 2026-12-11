@@ -259,6 +259,10 @@ int main() {
       bool ok = oled.displays == d9 + 8 * oled2::cur.bits;
       for (int j = 0; j < 8 && ok; ++j) ok = oled.disp_y[(d9 + j) & 255] == 56 - 8 * j && oled.disp_h[(d9 + j) & 255] == 8;
       CHECK(ok);
+      oled2::cur.write_rev = oled2::WM_PAGES_FWD; const int dfw = oled.displays; oled2::present();   // V63ew: pages 0..7
+      ok = oled.displays == dfw + 8 * oled2::cur.bits;
+      for (int j = 0; j < 8 && ok; ++j) ok = oled.disp_y[(dfw + j) & 255] == 8 * j;
+      CHECK(ok);
       oled2::cur.mux_sync = oled2::MUX_PARKW; oled2::cur.write_rev = 0; oled2::cur.release_page = 3; oled2::present();
       oled.ncmds = 0; const int da = oled.displays; oled2::present();
       int at81 = -1; for (int i = 0; i < oled.ncmds; ++i) if (oled.cmds[i] == 0x81) { at81 = i; break; }
@@ -280,6 +284,17 @@ int main() {
       CHECK(oled.first_at[d7 & 255] == (page0Hud ? before[0] : 0));                 // plane 0 hidden
       CHECK(memcmp(fb, before, 1024) == 0);
       oled2::show_mask = 15; oled2::cur = oled2::live; }
+    // Sweep: every row, every mux mode, both write orders: step each value up and down and render (ASan build).
+    for (uint8_t mm = 0; mm <= oled2::MUX_PARKW; ++mm)
+      for (int wr = 0; wr <= 2; ++wr) {
+        oled2::live.mux_sync = mm; oled2::live.write_rev = (uint8_t)wr; oled2::demoApply(oled2::CH_HEADS);   // 0..2
+        for (int i = 0; i < 2 * oled2::R_COUNT; ++i) {
+          row(1); oled2::service();
+          if (oled2::demo_row == oled2::R_TRANSPORT || oled2::demo_row == oled2::R_RESET || oled2::demo_row == oled2::R_DEMO) continue;
+          val(1); oled2::service(); val(-1); oled2::service();
+        }
+      }
+    oled2::live = oled2::saved; oled2::demoApply(oled2::CH_HEADS);
     key(0, 0, true); key(0, 1, false); key(0, 0, true);                              // prompt, No
     CHECK(!oled2::demoActive() && oled2::show_mask == 15);
     CHECK(menuRowRepeats(MENU_ITEM_RENDER_FOV) && menuRowRepeats(MENU_ITEM_DISPLAY_BRIGHTNESS));

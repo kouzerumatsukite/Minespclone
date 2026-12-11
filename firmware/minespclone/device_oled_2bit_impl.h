@@ -206,13 +206,13 @@ static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
   phaseTiming(SPI_CLOCKS[cur.spi_clock & 7]);            // V63em: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
-  stream.show_mask = show_mask; stream.hud_pages = hudPages();   // V63er
+  stream.show_mask = showMaskFor(show_mask, cur.bits); stream.hud_pages = hudPages();   // V63er/V63ev
   // V63et: page by page for a reversed write order or an early Park+write release.
   // V63eu: Park also takes a late release (contrast + full mux after page r of the write, no show wait).
   const uint8_t rp = releasePage(cur);
   const bool relStyle = cur.mux_sync == MUX_PARKW || (cur.mux_sync == MUX_PARK && rp > 0);
-  const bool paged = cur.write_rev || (relStyle && rp < 8);
-  stream.paged = paged; stream.page_rev = cur.write_rev != 0;
+  const bool paged = cur.write_rev != WM_NATIVE || (relStyle && rp < 8);   // V63ew: forward pages too
+  stream.paged = paged; stream.page_rev = cur.write_rev == WM_PAGES_REV;
   stream.release_page = relStyle ? rp : 8;
   if (paged)
     for (uint8_t p = 0; p < 8; ++p) {
@@ -453,7 +453,7 @@ static void present() {
           const uint8_t c[5] = {0xA8, 0x3F, 0x40, 0x81, cur.contrast[k]}; i2cCommands(c, 5);
         } else { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
         // V63er: a hidden plane goes out black except its HUD pages (the bytes are kept aside and put back).
-        const bool hide = !((show_mask >> k) & 1);
+        const bool hide = !((showMaskFor(show_mask, cur.bits) >> k) & 1);   // V63ev: within the bit depth
         if (hide && !mask_scratch) mask_scratch = (uint8_t*)malloc(PLANE_BYTES);
         const uint8_t hp = hudPages();
         if (hide && mask_scratch)
@@ -461,14 +461,14 @@ static void present() {
         if (cur.scan_flip) mirrorPlane(fb);            // V63en: C8h scan: send the plane mirrored ...
         // V63et: page by page for a reversed order or an early Park+write release (LovyanGFX display() of one
         // 8-row band per page); the unpark goes before write slot release_page.
-        const bool paged = cur.write_rev || (relStyle && rp < 8);
+        const bool paged = cur.write_rev != WM_NATIVE || (relStyle && rp < 8);   // V63ew
         bool unparked = false; uint32_t tu = 0;
         const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
         if (!paged) oled.display(0, 0, 128, 64);
         else
           for (uint8_t j = 0; j < 8; ++j) {
             if (relStyle && j == rp) { i2cCommands(u, cur.scan_flip ? 5 : 4); tu = micros(); unparked = true; }
-            const uint8_t pg = cur.write_rev ? (uint8_t)(7 - j) : j;
+            const uint8_t pg = cur.write_rev == WM_PAGES_REV ? (uint8_t)(7 - j) : j;
             oled.display(0, pg * 8, 128, 8);
           }
         if (cur.scan_flip) mirrorPlane(fb);            // ... and restore the drawing buffer
@@ -781,8 +781,14 @@ static void demoApply(uint8_t ch) {
   if (ch & (CH_HEADS | CH_SETUP)) {
     if (async) spiAsyncStop();
     const uint8_t transport = cur.transport, bits = cur.bits, buf = cur.double_buf;
+    const Settings before = cur;
     cur = live; cur.transport = transport; cur.bits = bits; cur.double_buf = buf;
-    if (transport != T_I2C) buildStreams();
+    // V63ev: a stream that cannot be built (a buffer too small for these settings) must never be streamed: keep the
+    // previous settings instead (a half-built page list crashed the SPI interrupt).
+    if (transport != T_I2C && !buildStreams()) {
+      platformLog("[OLED2] ERROR | these settings do not fit the stream buffers; kept the previous ones\n");
+      cur = before; live = before; live.transport = transport; buildStreams();
+    }
     if (ch & CH_SETUP) sendSetup();
   } else {
     const uint8_t transport = cur.transport, bits = cur.bits, buf = cur.double_buf;

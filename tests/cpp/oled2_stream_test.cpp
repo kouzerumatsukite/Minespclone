@@ -297,13 +297,20 @@ int main() {
 
   // V63er: Show plane. The mask row (1..15, wraps, repeats, not saved), its text, and the stream: a hidden plane is sent
   // black except its HUD pages, for both page layouts and with or without the C8h mirror.
-  { Settings t = settingsDefault(); char l8[24], v8[24];
+  { Settings t = settingsDefault(); t.bits = 4; char l8[24], v8[24];
     show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(l8, "Show plane") == 0 && strcmp(v8, "15 (0,1,2,3)") == 0);
     CHECK(rowAdjust(R_SHOW, 1, t, true) == CH_HEADS && show_mask == 1);
     rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "1 (0)") == 0);
     rowAdjust(R_SHOW, -1, t, true); CHECK(show_mask == 15); show_mask = 5;
     rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "5 (0,2)") == 0);
     CHECK(rowRepeats(R_SHOW));
+    // V63ev: the mask follows the bit depth: at 2 bits only 1..3, planes beyond dropped, none left = all.
+    t.bits = 2; show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "3 (0,1)") == 0);
+    rowAdjust(R_SHOW, 1, t, true); CHECK(show_mask == 1); rowAdjust(R_SHOW, -1, t, true); CHECK(show_mask == 3);
+    show_mask = 4; CHECK(showMaskFor(show_mask, 2) == 3 && showMaskFor(6, 2) == 2 && showMaskFor(8, 3) == 7);
+    t.bits = 4; show_mask = 12; rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 3 && show_mask == 4);
+    rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 2 && show_mask == 3);    // plane 2 gone: all of the 2 planes
+    show_mask = 5;
     static uint8_t a[1024], m[1024]; for (int i = 0; i < 1024; ++i) a[i] = (uint8_t)(rand() | 1);
     memcpy(m, a, 1024); mirrorPlane(m);
     for (uint8_t hp : {(uint8_t)0x03, (uint8_t)0xC0})
@@ -409,19 +416,55 @@ int main() {
     }
   phaseTiming(400000UL);
   { Settings t = settingsDefault(); char la[24], va[24];
-    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Write order") == 0 && strcmp(va, "Normal") == 0);
-    CHECK(rowAdjust(R_WORDER, 1, t, true) == CH_HEADS && t.write_rev == 1); rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Reversed") == 0);
+    // V63ew: three modes, named by where the write starts (Beam Down: RAM page 0 at the top).
+    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Write order") == 0 && strcmp(va, "Top native") == 0);
+    CHECK(rowAdjust(R_WORDER, 1, t, true) == CH_HEADS && t.write_rev == WM_PAGES_FWD);
+    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Top pages") == 0);
+    rowAdjust(R_WORDER, 1, t, true); CHECK(t.write_rev == WM_PAGES_REV);
+    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Bottom pages") == 0);
+    rowAdjust(R_WORDER, 1, t, true); CHECK(t.write_rev == WM_NATIVE);
+    rowAdjust(R_WORDER, -1, t, true); CHECK(t.write_rev == WM_PAGES_REV);
+    t.scan_flip = 0; rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Top pages") == 0);   // Beam Up: reversed starts at the top
+    t.write_rev = WM_NATIVE; rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Bottom native") == 0);
+    t.scan_flip = 1; t.write_rev = WM_PAGES_REV;
     CHECK(!rowVisible(R_RELEASE, t)); t.mux_sync = MUX_PARKW; CHECK(rowVisible(R_RELEASE, t) && rowStep(R_WORDER, 1, t) == R_RELEASE);
     rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Release at") == 0 && strcmp(va, "end") == 0);
     rowAdjust(R_RELEASE, -1, t, true); rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(t.release_page == 7 && strcmp(va, "page 7") == 0);
     rowAdjust(R_RELEASE, 1, t, true); rowAdjust(R_RELEASE, 1, t, true); CHECK(t.release_page == 0 && rowRepeats(R_RELEASE));
-    Settings bad = settingsDefault(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == 1 && bad.release_page == 8);
+    Settings bad = settingsDefault(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == WM_NATIVE && bad.release_page == 8);
     // V63eu: Park takes the release too: "start" (0, as before) .. page 7; the default "end" reads as start there.
     Settings pk = settingsDefault(); pk.mux_sync = MUX_PARK; CHECK(rowVisible(R_RELEASE, pk) && releasePage(pk) == 0);
     rowText(R_RELEASE, pk, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "start") == 0);
     rowAdjust(R_RELEASE, -1, pk, true); CHECK(releasePage(pk) == 7);
     rowAdjust(R_RELEASE, 1, pk, true); CHECK(releasePage(pk) == 0); rowAdjust(R_RELEASE, 1, pk, true); CHECK(releasePage(pk) == 1);
     rowText(R_RELEASE, pk, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "page 1") == 0);
+  }
+
+  // V63ev: every SPI stream piece fits its buffer at every clock (a page header overflowed 96 B at 16 MHz and the
+  // half-built page list crashed the stream).
+  for (uint8_t ci = 0; ci < 8; ++ci) {
+    phaseTiming(SPI_CLOCKS[ci]); sda_high_bit = 0; tablesInit();
+    static uint8_t b[512];
+    for (uint8_t pg = 0; pg < 8; ++pg) { const uint16_t n = buildPageHeader(b, sizeof b, 0x3C, pg); CHECK(n && n <= PAGE_HDR_CAP); }
+    uint16_t n = buildHeadCommands(b, sizeof b, 0x3C, 200, true, true); CHECK(n && n <= HEAD_CAP);
+    n = buildDataHead(b, sizeof b, 0x3C); CHECK(n && n <= HEAD_CAP);
+    n = buildHead(b, sizeof b, 0x3C, 200, true, true); CHECK(n && n <= HEAD_CAP);
+    const uint8_t u[5] = {0x81, 200, 0xA8, 0x3F, 0x40}; n = buildCommands(b, sizeof b, 0x3C, u, 5); CHECK(n && n <= 72);
+    const uint8_t sl[1] = {0x7E}; n = buildCommands(b, sizeof b, 0x3C, sl, 1); CHECK(n && n <= 48);
+    const uint8_t lo[2] = {0xA8, 0x0F}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && n <= 64);
+    n = buildTail(b, sizeof b); CHECK(n && n <= TAIL_CAP);
+    uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(settingsDefault(), cmds);
+    n = buildCommands(b, sizeof b, 0x3C, cmds, nc); CHECK(n && n <= 320);
+  }
+  // A page list with a missing header (length 0) is skipped, not read past.
+  { phaseTiming(400000UL); sda_high_bit = 0; tablesInit();
+    PlaneStream st; st.nplanes = 1; static uint8_t tl2[TAIL_CAP], ph2[8][PAGE_HDR_CAP];
+    st.tail = tl2; st.tailLen = buildTail(tl2, TAIL_CAP); st.plane[0][0] = P[0][0];
+    for (uint8_t pg = 0; pg < 8; ++pg) { st.pageHdr[pg] = ph2[pg]; st.pageHdrLen[pg] = pg == 3 ? 0 : buildPageHeader(ph2[pg], PAGE_HDR_CAP, 0x3C, pg); }
+    st.pageHdr[3] = nullptr; st.paged = true;
+    st.begin(false, 1); uint8_t chunk[64]; size_t c, total = 0; int guard = 0;
+    while ((c = st.next(chunk, 64, 0)) != 0 && guard++ < 100000) total += c;
+    CHECK(st.finished && guard < 100000 && total > 7000);
   }
 
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits

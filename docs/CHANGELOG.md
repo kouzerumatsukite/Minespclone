@@ -1,4 +1,30 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ew — Write order: native, pages forward, pages reversed
+**Timestamp:** 2026-12-11 18:36 WITA (UTC+08:00)
+The owner saw no difference between the two write orders and asked for three: the native write, page by page in the same direction, and page by page reversed. That way paging itself can be compared separately from the direction.
+- **Write order** now cycles through three modes, each named by where the write starts on the glass:
+  - **native**: one transaction, RAM page 0..7, as before;
+  - **pages** forward: page by page, 0..7 (same direction as native, but with a command transaction per page);
+  - **pages** reversed: page by page, 7..0.
+  - With Beam Down, RAM page 0 is at the top, so the rows read "Top native", "Top pages", "Bottom pages". With Beam Up the start flips: "Bottom native", "Bottom pages", "Top pages".
+- Encoding kept: `Settings::write_rev` 0 = native, 1 = pages reversed (V63et's "Reversed"), 2 = pages forward (`WriteMode`). Saved files keep their meaning; no format change.
+- I2C (one `display()` band per page) and SPI (`PlaneStream::paged`, `page_rev`) both handle the forward page mode.
+- Why the two orders could look alike: when the write is slower than the scan (I2C: ~2.9 ms per page vs ~1.4 ms of scan per page), the beam crosses the write front in either direction, so the bleed pattern moves but does not go away. Only a write faster than the scan, or Park+write, removes it.
+- Tests: `oled2_stream_test` checks the three row texts for both beams, the cycle and reverse cycle, and the clamp. `oled2_menu_test` checks that I2C forward pages are sent as bands y = 0..56, and the ASan sweep covers all three modes.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+# V63ev — Show plane limited to the bit depth; stream-safety fixes after a reported crash
+**Timestamp:** 2026-12-11 18:25 WITA (UTC+08:00)
+The owner reported: Show plane offers masks beyond the current bit depth, and a crash while navigating the tuning rows around Write order → Reset (the Release at area).
+- **Show plane** now follows the bit depth (`showMaskFor`): 1..2^bits−1 (at 2 bits: 1..3), shown only with the planes that exist ("3 (0,1)"). Changing Bit depth drops planes beyond the new depth; if none is left, all are shown. Sending (I2C and SPI) uses the same filtered mask.
+- **Crash: not reproduced on the host**. An AddressSanitizer + UBSan build of the tuning-demo test now sweeps every row in every Mux sync mode with both write orders, stepping each value up and down and rendering: no fault. That covers the I2C transport only; the SPI path runs only on the ESP8266. The following could crash the SPI path and are fixed:
+  - `demoApply` ignored a failed `buildStreams()`, so a half-built stream (for example a page list with missing headers) could go to the SPI interrupt. Now the previous settings are kept and the error is logged.
+  - The page loop now skips a missing (zero-length) page header or tail instead of reading past it.
+  - Page-header buffer 96 → 128 B. The worst case is 95 B at 16 MHz, so this one did not overflow, but there is margin now.
+  - If it still crashes, the serial output (the exception number and the `epc1` / stack lines) plus the transport and Mux sync mode would pin it down.
+- Tests:
+  - `oled2_stream_test`: the Show plane range at 2 bits, the wrap 1..3, and Bit depth changes trimming the mask (12 → 4 at 3 bits → all at 2 bits). Every SPI stream piece fits its buffer at all 8 clocks (page headers, command-only and data heads, unpark, start line, low mux, tail, setup). A page list with a missing header finishes without reading past it.
+  - `oled2_menu_test`: the full row/value sweep (also run under ASan/UBSan, clean).
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
 # V63eu — Release at in Park mode; tuning demo keys: Left/Right = row, Up/Down = value
 **Timestamp:** 2026-12-11 17:57 WITA (UTC+08:00)
 The owner wants **Release at** in Park mode (that is what it is for: race the beam without Park+write's waits) and the tuning demo's keys swapped to match the HUD's "<" ">" markers.
