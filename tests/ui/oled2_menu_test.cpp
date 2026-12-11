@@ -74,7 +74,9 @@ int main() {
   key(1, 0, false); CHECK(oled2::demo_row == oled2::R_DEMO);
   key(0, 1, false); CHECK(oled2::live.demo == oled2::D_GRADIENT);                 // demo 1
   key(1, 0, false); CHECK(oled2::demo_row == oled2::R_BITS);
-  key(0, 1, false); CHECK(oled2::cur.bits == 3 && oled2::sessionActive());        // restart with 3 planes
+  { const int i0 = oled.inits;
+    key(0, 1, false); CHECK(oled2::cur.bits == 3 && oled2::sessionActive());      // restart with 3 planes
+    CHECK(oled.inits == i0); }                                                   // V63eb: I2C restart keeps the panel
   { const int d2 = oled.displays; oled2::service(); CHECK(oled.displays == d2 + 3); CHECK(oled.bright_at[(d2 + 2) & 255] == 64); }
   key(1, 0, false); key(1, 0, false); CHECK(oled2::demo_row == oled2::R_PLANE1);
   key(0, -1, false); CHECK(oled2::live.contrast[1] == 120 && oled2::cur.contrast[1] == 120);
@@ -93,10 +95,18 @@ int main() {
   oled2::demo_row = oled2::R_DEMO; while (oled2::live.demo != oled2::D_MOTION_RIGHT) key(0, 1, false);
   { const uint32_t f0 = oled2::demo_frame; oled2::service(); oled2::service(); CHECK(oled2::demo_frame == f0 + 2); }
 
-  // ---- Select -> dialog; Cancel goes back to the demo ----------------------------------------------------------------
-  key(0, 0, true); CHECK(oled2::dialog && oled2::dialog_sel == 0);
+  // ---- Select -> plain 1-bit prompt (grey session stopped, panel set up again); Cancel goes back to the demo ---------
+  { const int i1 = oled.inits, d6 = oled.displays;
+    key(0, 0, true);
+    CHECK(oled2::dialog && oled2::dialog_sel == 0 && oled2::demoActive() && !oled2::sessionActive());
+    CHECK(oled.inits == i1 + 1 && oled_menu_canvas.pixels == oled.framebuffer());
+    CHECK(oled.displays > d6 && oled.bright_at[(oled.displays - 1) & 255] == oled.bright);   // one plain 1-bit frame
+    int lit = 0; for (int y = 0; y < 64; ++y) for (int x = 0; x < 128; ++x) lit += oled_menu_canvas.pixel(x, y);
+    CHECK(lit > 200);                                                            // title, summary and options drawn
+    menu_dirty = true; const int d7 = oled.displays; renderMenuScreen(); CHECK(oled.displays == d7);   // menu still blocked
+  }
   key(0, 1, false); key(0, 1, false); CHECK(oled2::dialog_sel == 2);
-  key(0, 0, true); CHECK(!oled2::dialog && oled2::demoActive());
+  key(0, 0, true); CHECK(!oled2::dialog && oled2::demoActive() && oled2::sessionActive() && oled2::cur.bits == 2);
   // No: changes dropped, back to the menu, panel set up again.
   key(0, 0, true); key(0, 1, false); CHECK(oled2::dialog_sel == 1);
   key(0, 0, true);

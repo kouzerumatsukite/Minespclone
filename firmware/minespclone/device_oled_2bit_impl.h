@@ -249,16 +249,19 @@ static bool sessionStart(const Settings& want) {
 #endif
 }
 static uint32_t planesTotal() { return cur.transport == T_SPI_ASYNC ? stream.planes_done : planes_sent; }
-static void sessionStop() {
+// reinitPanel: run the LovyanGFX panel init again (contrast, timing, addressing and, after SPI, the I2C pins), as
+// needed before anything 1-bit is drawn. The demo skips it when it only restarts with other planes on I2C/SPI.
+static void sessionStop(bool reinitPanel = true) {
   if (!active) return;
   const uint32_t planes = planesTotal();
   if (cur.transport != T_I2C) spiClose();
   active = false;
   freeBuffers();
 #if MINESPCLONE_SSD1306_MENU
-  oledMenuReattach();                                   // LovyanGFX init again: contrast, timing, addressing, I2C pins
+  if (reinitPanel) oledMenuReattach();
 #endif
-  platformLog("[OLED2] grey mode off after %lu planes; panel re-initialised\n", (unsigned long)planes);
+  if (reinitPanel) platformLog("[OLED2] grey mode off after %lu planes; panel re-initialised for 1-bit\n", (unsigned long)planes);
+  else platformLog("[OLED2] grey mode restarting after %lu planes\n", (unsigned long)planes);
 }
 static bool sessionBegin(const Settings& s, bool forDemo) {
   if (active) return true;
@@ -352,18 +355,35 @@ static Settings demo_before;                           // restored by "No"
 
 static void demoDrawInto(const Planes& p) {
   char label[24], value[24], status[34];
-  if (dialog) {
-    snprintf(label, sizeof label, "Apply settings?");
-    value[0] = '\0';
-    snprintf(status, sizeof status, "%sYes%s %sNo%s %sCancel%s", dialog_sel == 0 ? "[" : " ", dialog_sel == 0 ? "]" : " ",
-             dialog_sel == 1 ? "[" : " ", dialog_sel == 1 ? "]" : " ", dialog_sel == 2 ? "[" : " ", dialog_sel == 2 ? "]" : " ");
-  } else {
-    rowText(demo_row, live, spiAvailable(), label, sizeof label, value, sizeof value);
-    snprintf(status, sizeof status, "%s %ub %.0fpl/s %.0ffps", cur.transport == T_SPI_ASYNC ? "ASY" : cur.transport == T_SPI ? "SPI" : "I2C",
-             (unsigned)cur.bits, plane_rate, frame_rate);
-  }
-  drawHud(p, label, value, status, !dialog);
+  rowText(demo_row, live, spiAvailable(), label, sizeof label, value, sizeof value);
+  snprintf(status, sizeof status, "%s %ub %.0fpl/s %.0ffps", cur.transport == T_SPI_ASYNC ? "ASY" : cur.transport == T_SPI ? "SPI" : "I2C",
+           (unsigned)cur.bits, plane_rate, frame_rate);
+  drawHud(p, label, value, status);
   drawDemoBody(p, live.demo, demo_frame);
+}
+
+// V63eb: "Apply settings?" is an ordinary 1-bit screen. The grey session is stopped and the panel set up again first,
+// so the question stays readable even when the settings being tried made the picture unreadable.
+static void drawPrompt() {
+  OledMenuCanvas& c = oled_menu_canvas;
+  c.clear();
+  deviceOledScreens::titleBand(c, "APPLY SETTINGS?", nullptr);
+  char a[40], b[40];
+  int n = snprintf(a, sizeof a, "%ub %s ", (unsigned)live.bits, transportName(live.transport));
+  for (int k = 0; k < live.bits && n > 0 && n < (int)sizeof a; ++k) n += snprintf(a + n, sizeof a - n, k ? "/%u" : "%u", (unsigned)live.contrast[k]);
+  snprintf(b, sizeof b, "D5 %02X D9 %02X DB %02X %s", (unsigned)((live.osc << 4) | (live.divider - 1)),
+           (unsigned)((live.precharge2 << 4) | live.precharge1), (unsigned)VCOMH_CODES[live.vcomh & 3], live.plane_us ? "hold" : "free");
+  c.drawTextClippedSmall(2, 19, a, true, 124);
+  c.drawTextClippedSmall(2, 28, b, true, 124);
+  static const char* const OPT[3] = {"Yes", "No", "Cancel"};
+  static const int OX[3] = {6, 44, 80};
+  for (int i = 0; i < 3; ++i) {
+    const int w = OledMenuCanvas::textWidthSmall(OPT[i]) + 6;
+    if (i == dialog_sel) c.fillRect(OX[i] - 3, 39, w, 10, true);
+    c.drawTextClippedSmall(OX[i], 40, OPT[i], i != dialog_sel, w);
+  }
+  c.drawTextClippedSmall(2, 55, dialog_sel == 0 ? "Save, back to the menu" : dialog_sel == 1 ? "Drop changes, back to menu" : "Back to the demo", true, 124);
+  oledMenuPresent();                                    // normal 1-bit flush (no grey session runs now)
 }
 static void demoDrawAllSets() { for (uint8_t s = 0; s < nsets; ++s) demoDrawInto(planesOf(s)); }
 
@@ -379,16 +399,20 @@ static bool demoStart() {
   demo_dirty = false;
   return true;
 }
+// Leave the demo for the menu (the prompt already stopped the grey session and set the panel up for 1-bit).
 static void demoExit(bool keep) {
   if (keep) { saved = live; settingsSave(); }
   else live = saved;
-  sessionEnd();
+  if (active) sessionStop();
+  demo = false; dialog = false;
+  menu_dirty = true;
   if (keep) platformLog("[OLED2] demo closed, settings applied\n"); else platformLog("[OLED2] demo closed, changes dropped\n");
 }
 // Apply a settings change to the running demo session.
 static void demoApply(uint8_t ch) {
   if (ch & CH_RESTART) {
-    sessionStop();
+    // Only going from SPI back to I2C needs the LovyanGFX init (it takes the pins back); other restarts keep the panel.
+    sessionStop(cur.transport != T_I2C && live.transport == T_I2C);
     if (!sessionStart(live)) {                         // e.g. not enough heap for 4 planes: back to what ran before
       live.bits = cur.bits; live.transport = cur.transport; live.double_buf = cur.double_buf;
       platformLog("[OLED2] change not possible, kept the previous setup\n");
@@ -415,16 +439,22 @@ static void demoApply(uint8_t ch) {
 static void demoInput(int nav, int adj, bool select) {
   if (!demo) return;
   if (dialog) {
-    if (adj) dialog_sel = (uint8_t)((dialog_sel + (adj < 0 ? 2 : 1)) % 3);
+    if (adj) { dialog_sel = (uint8_t)((dialog_sel + (adj < 0 ? 2 : 1)) % 3); drawPrompt(); }
     if (select) {
       if (dialog_sel == 0) { demoExit(true); return; }
       if (dialog_sel == 1) { live = demo_before; demoExit(false); return; }
-      dialog = false;
+      dialog = false;                                   // Cancel: back to the grey demo where it was
+      if (!sessionStart(live)) { platformLog("[OLED2] demo could not restart\n"); demoExit(false); return; }
+      demoDrawAllSets(); present(); demo_dirty = false;
     }
-    demo_dirty = true;
     return;
   }
-  if (select) { dialog = true; dialog_sel = 0; demo_dirty = true; return; }
+  if (select) {                                         // V63eb: ask in plain 1-bit
+    dialog = true; dialog_sel = 0;
+    sessionStop();
+    drawPrompt();
+    return;
+  }
   if (nav) { demo_row = rowStep(demo_row, nav, live); demo_dirty = true; }
   if (adj) {
     const uint8_t ch = rowAdjust(demo_row, adj, live, spiAvailable());

@@ -178,12 +178,16 @@ struct Planes {
 static void clearRows(const Planes& p, int y0, int y1) { for (int y = y0; y < y1; ++y) for (int x = 0; x < 128; ++x) p.white(x, y, false); }
 
 // Test pictures in rows HUD_ROWS..63. frame = frames drawn so far (motion moves 1 px per frame).
+// V63ec: D_GAME_LIVE / D_GAME_SHOT are drawn by the device (the game renderer); drawDemoBody leaves them black.
 enum Demo : uint8_t { D_BANDS = 0, D_GRADIENT, D_GRADIENT_LEFT, D_GRADIENT_RIGHT, D_MOTION_LEFT, D_MOTION_RIGHT,
-                      D_MOTION_GRADIENT, D_PLANE_BARS, D_COUNT };
+                      D_MOTION_GRADIENT, D_PLANE_BARS, D_GAME_LIVE, D_GAME_SHOT, D_COUNT };
 static const char DEMO_NAMES[D_COUNT][14] PROGMEM = {"Shade bands", "Gradient", "Grad left", "Grad right", "Motion left",
-                                                     "Motion right", "Motion+grad", "Plane bars"};
-static inline bool demoMoves(uint8_t d) { return d >= D_GRADIENT_LEFT && d <= D_MOTION_GRADIENT; }
+                                                     "Motion right", "Motion+grad", "Plane bars", "Live game",
+                                                     "Screenshot"};
+static inline bool demoIsGame(uint8_t d) { return d == D_GAME_LIVE || d == D_GAME_SHOT; }
+static inline bool demoMoves(uint8_t d) { return (d >= D_GRADIENT_LEFT && d <= D_MOTION_GRADIENT) || d == D_GAME_LIVE; }
 static void drawDemoBody(const Planes& p, uint8_t demo, uint32_t frame) {
+  if (demoIsGame(demo)) { clearRows(p, HUD_ROWS, 64); return; }
   const unsigned top = p.top();
   const int y0 = HUD_ROWS, H = 64 - HUD_ROWS;
   for (int y = y0; y < 64; ++y)
