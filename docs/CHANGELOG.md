@@ -1,4 +1,31 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63eg — Dual SPI line order fixed (measured): high bit of each pair on MISO/SCL
+**Timestamp:** 2026-12-11 13:50 WITA (UTC+08:00)
+The owner's zoomed analyzer capture (D0 SDA/MOSI, D1 SCL/MISO, D2 SCK) shows the clock and data on the wrong lines. **SDA** carried a perfectly regular square wave, one period per 4 SCK pulses (2 µs at 2 MHz), which is the I2C clock pattern. **SCL** carried the irregular data. So the ESP8266 dual write puts the high bit of each 2-bit pair on **MISO** and the low bit on **MOSI**, the opposite of the order the code assumed. The panel was getting clock as data and data as clock.
+- `sda_high_bit` now defaults to 0, and "SPI Lines: Normal" means low bit on MOSI/SDA, the measured order. "Swapped" keeps the old order. The mapping lives in `sdaHighBitFor()` (oled_2bit_core.h), so it is host-tested. A saved /oled2.cfg with "Normal" now gets the correct order; anyone who had saved "Swapped" should set Normal again.
+- The SPI Probe comment notes the measured order.
+- Burst length confirms 2 bits per clock: 64 bytes in ~127 µs at 2 MHz (256 clocks).
+- Tests: `oled2_stream_test` checks that the defaults give Normal = SDA carries the low bit, and Swapped = high bit. The existing stream tests already decode both orders.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware; please re-capture (SCL should now be the regular wave).
+# V63ef — Dual SPI confirmed; no more dead time between FIFO chunks
+**Timestamp:** 2026-12-11 13:46 WITA (UTC+08:00)
+The owner's logic analyzer capture of the dual-SPI transport (D0 SDA/MOSI, D1 SCL/MISO, D2 SCK) shows **dual mode works**: both MOSI and MISO carry data during each SCK burst, and both lines hold their level between bursts. Each burst lasts ~127 µs, which matches 64 bytes in 256 clocks at 2 MHz (2 bits per clock). But a new burst starts only every ~258 µs: ~130 µs of dead time after each chunk, so a plane took about twice as long as it should (~29 ms instead of ~14.6 ms at 2 MHz), more than two panel refreshes, so it still tore.
+- Cause: the SPI Async timer fires one chunk + 4 µs after the last fire, but the ISR built the chunk (`PlaneStream::next`, 9 expanded bytes) *before* loading the FIFO, so the transfer started late. The next fire found the SPI still busy and skipped a whole period. The blocking SPI path also built each chunk only after the previous one finished.
+- Fix: `ChunkPrefetch` (oled_2bit_core.h). The next chunk is built right after the current one is loaded, while it clocks out; when the SPI goes idle the prebuilt chunk is loaded at once. The prebuilt chunk is timestamped with when it will start on the wire, so the mux hold and plane hold still count from the wire. The timer ISR waits up to 30 µs for the SPI to go idle instead of losing a period to interrupt jitter. Expected: chunks back to back, ~14.6 ms per plane at 2 MHz (~3.6 ms at 8 MHz).
+- Tests: `oled2_stream_test` drives `ChunkPrefetch` the way `spiPump` does (a chunk takes D ticks on the wire): same 6 transactions for 2 planes with the mux pulse, both line orders, no I2C violations, exactly one wire gap ≥ the hold per plane and no other dead time.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware; please re-capture.
+# V63ee — OLED Special Mode: SPI Probe for a logic analyzer
+**Timestamp:** 2026-12-11 13:22 WITA (UTC+08:00)
+The owner has a logic analyzer and wants to check whether the ESP8266's dual-line SPI write actually works (the SPI transports rely on it; it has never been measured).
+- New row **Experimental > OLED Special Mode > SPI Probe** (Run; "n/a" without the D7/D6 wiring or off the ESP8266). It shows the wiring on the panel ("SPI PROBE": D5 SCK, D7 MOSI = SDA, D6 MISO = SCL, 1 MHz, "Any key stops (60 s max)"), then the SPI takes the pins and repeats three bursts every 1 ms at 1 MHz, 50 µs apart:
+  - **A** dual mode, 4 × `E4` (pairs 11 10 01 00): 16 SCK pulses if the length register counts 2 bits per clock in dual mode (32 if not). The line toggling on every clock carries the low bit of each pair, the one toggling every second clock the high bit → SPI Lines Normal (high bit on MOSI/SDA) or Swapped. MISO never moving = dual mode does not drive it.
+  - **B** dual mode, 1 × `1B` (pairs 00 01 10 11): ends with both lines high. The gap after A shows whether the lines hold low between transfers, the gap after B whether they hold high (they must hold for the I2C stream between FIFO chunks).
+  - **C** single mode, 1 × `A5`: 8 clocks, MOSI 1 0 1 0 0 1 0 1, MISO not driven (reference).
+  - Any key (or 60 s) stops it: dual bit cleared, `SPI.end()`, LovyanGFX panel init again. The menu does not draw while it runs. The serial log lists the bursts and what to look for.
+- The second check needs no new code: Tuning Demo with Transport SPI at 1 MHz and the analyzer's I2C decoder on D7 (SDA) / D6 (SCL) should show writes to 0x3C (`00 A8 01`, `00 A8 3F 81 FF 20 00 21 00 7F 22 00 07`, `40` + 1024 bytes) if the whole path works.
+- Burst constants in `oled_2bit_core.h` (`PROBE_*`); the probe in `device_oled_2bit_impl.h`. A drawing of the expected traces for both bit orders was sent with this version (spi_probe_expected.png, not in the repo).
+- Tests: `oled2_menu_test` — the page has 4 rows; SPI Probe says n/a on the host and selecting it changes nothing (no panel init, no state). The SPI register path only runs on the ESP8266.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP.
 # V63ed — OLED tuning demo: real mux pulse (vsync trick), also on I2C
 **Timestamp:** 2026-12-11 12:12 WITA (UTC+08:00)
 The owner saw tearing in the demo and asked whether the mux trick was used. It was not, really: V63dz–V63ec only re-wrote `A8 3F` before each plane, and only on the SPI transports (Mux sync said n/a on I2C). The trick is a pulse: drop the mux ratio to a few rows for a moment so the row counter wraps, then restore 64 rows, so the frame restarts with the plane. The owner notes the panel needs at least 2 rows (mux 0, i.e. 1 row, does not work); the datasheet only lists 16..64.

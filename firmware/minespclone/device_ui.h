@@ -999,6 +999,11 @@ MENU_ACT(maO2Gameplay) {
   menuRedraw();
 }
 MENU_VAL(mvO2Demo) { return MENU_STR("Run"); }
+MENU_VAL(mvO2Probe) { return oled2::spiAvailable() ? MENU_STR("Run") : MENU_STR("n/a"); }   // V63ee
+MENU_ACT(maO2Probe) {
+  if (!in.select) return;
+  if (!oled2::probeStart()) menuRedraw();
+}
 MENU_ACT(maO2Demo) {
   if (!in.select) return;
   if (!oled2::demoStart()) { platformLog("[OLED2] demo could not start\n"); menuRedraw(); }
@@ -1076,6 +1081,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_ERASE_CONFIRM, nullptr, maEraseConfirm, mlEraseConfirm },
   { MENU_ITEM_OLED2_GAMEPLAY, mvO2Gameplay, maO2Gameplay, nullptr },
   { MENU_ITEM_OLED2_DEMO, mvO2Demo, maO2Demo, nullptr },
+  { MENU_ITEM_OLED2_PROBE, mvO2Probe, maO2Probe, nullptr },
 };
 #undef MENU_VAL
 #undef MENU_ACT
@@ -1499,7 +1505,7 @@ static void wifiCaretBlinkTick() {
 
 static void renderMenuScreen() {
   // V63dz: the 2-bit demo owns the OLED until a key is pressed; any 2-bit gameplay session ends on the first menu frame.
-  if (oled2::demoActive()) { menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false; return; }
+  if (oled2::demoActive() || oled2::probeActive()) { menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false; return; }
   if (oled2::sessionActive()) oled2::sessionEnd();
   const bool oledMenu = menuOnOled();
   wifiCaretBlinkTick();
@@ -1603,6 +1609,7 @@ static void uiTrace() {
 }
 
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
+  if (oled2::probeActive()) { oled2::probeStop(); menuRedraw(); return; }   // V63ee: any key stops the SPI probe
   if (oled2::demoActive()) {   // V63ea: the tuning demo takes every key (Select asks Apply settings? Yes/No/Cancel)
     oled2::demoInput(nav_dir, adj_dir, select_pressed);
     if (!oled2::demoActive()) menuRedraw();

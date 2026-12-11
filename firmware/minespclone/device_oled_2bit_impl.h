@@ -89,15 +89,25 @@ static IRAM_ATTR void spiLoad(const uint8_t* bytes, size_t n) {
   SPI1U1 = (SPI1U1 & ~(SPIMMOSI << SPILMOSI)) | (((uint32_t)(n * 8 - 1) & SPIMMOSI) << SPILMOSI);
   SPI1CMD |= SPIBUSY;
 }
-// Loads the next chunk when the SPI is idle. Returns false once the stream is finished (holding still returns true).
+static ChunkPrefetch spi_next;                          // V63ef: built while the previous chunk is on the wire
+static uint32_t spi_chunk_cycles = 0;                   // CPU cycles one full chunk takes on the wire
+// Loads the next chunk when the SPI is idle, then builds the one after it. Returns false once the stream is finished
+// (holding still returns true).
 static IRAM_ATTR bool spiPump() {
   if (SPI1CMD & SPIBUSY) return true;
-  uint8_t chunk[64];
-  const size_t n = stream.next(chunk, 64, ESP.getCycleCount());
-  if (n) { spiLoad(chunk, n); return true; }
-  return !stream.finished;
+  const uint32_t now = ESP.getCycleCount();
+  spi_next.fill(stream, now);                           // nothing prebuilt (start, or a hold was pending): build now
+  if (!spi_next.n) return !stream.finished;
+  spiLoad(spi_next.buf, spi_next.n);
+  spi_next.n = 0;
+  spi_next.fill(stream, now + spi_chunk_cycles);        // next chunk starts when this one ends
+  return true;
 }
 static IRAM_ATTR void spiTimerIsr() {
+  // The timer period is a chunk + 4 us, so the SPI is normally idle here; interrupt jitter can leave a few us, so
+  // wait (bounded) instead of skipping a whole period.
+  const uint32_t t0 = ESP.getCycleCount();
+  while ((SPI1CMD & SPIBUSY) && (uint32_t)(ESP.getCycleCount() - t0) < 30UL * (F_CPU / 1000000UL)) {}
   if (!spiPump()) { timer1_disable(); spi_async_running = false; }
 }
 static void spiWaitIdle() { while (SPI1CMD & SPIBUSY) {} }
@@ -135,9 +145,14 @@ static void spiClose() {
 }
 // One chunk of 64 stream bytes = 256 phases = 256 SPI clocks in dual mode; the timer fires a little after.
 static uint32_t spiChunkUs() { return 256UL * 1000000UL / SPI_CLOCKS[cur.spi_clock & 7] + 4UL; }
+static void spiPrepare() {
+  spi_next.reset();
+  spi_chunk_cycles = (256UL * 1000000UL / SPI_CLOCKS[cur.spi_clock & 7]) * (F_CPU / 1000000UL);
+}
 static void spiAsyncStart() {
   if (spi_async_running) return;
   stream.begin(true, 0);
+  spiPrepare();
   spi_async_running = true;
   timer1_attachInterrupt(spiTimerIsr);
   timer1_enable(TIM_DIV1, TIM_EDGE, TIM_LOOP);
@@ -145,6 +160,7 @@ static void spiAsyncStart() {
 }
 static void spiSendAll() {
   stream.begin(false, stream.nplanes);
+  spiPrepare();
   while (spiPump()) {}
   spiWaitIdle();
 }
@@ -238,7 +254,7 @@ static bool sessionStart(const Settings& want) {
   for (int s = 0; s < nsets; ++s)
     for (int k = 0; k < cur.bits; ++k) { canv[s][k].bindDirect(bufs[s][k], oled_menu_canvas.flip180); if (!(s == 0 && k == 0)) canv[s][k].clear(); }
   if (cur.transport != T_I2C) {
-    sda_high_bit = cur.sda_swap ? 0 : 1;
+    sda_high_bit = sdaHighBitFor(cur);
     tablesInit();
     for (int s = 0; s < 2; ++s) for (int k = 0; k < MAX_PLANES; ++k) stream.plane[s][k] = bufs[s < nsets ? s : 0][k];
     stream.set = 0; stream.swap_req = false; stream.planes_done = 0; stream.cycles_done = 0;
@@ -368,6 +384,66 @@ static bool settingsSave() {
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
   return ok;
+}
+
+// ---------------------------------------------------------------- SPI probe (V63ee) -----------------------------------
+// OLED Special Mode > SPI Probe: shows the wiring on the panel, then the SPI owns D5/D6/D7 and repeats bursts A, B, C
+// (oled_2bit_core.h) every 1 ms at 1 MHz until any key (or 60 s); then the LovyanGFX panel init runs again.
+static bool probe = false;
+static uint32_t probe_t0 = 0, probe_last = 0, probe_rounds = 0;
+static bool probeActive() { return probe; }
+static void probeStop() {
+  if (!probe) return;
+#if OLED2_SPI_HW
+  spiWaitIdle();
+  SPI1U &= ~(1u << 12);
+  SPI.end();
+#endif
+  probe = false;
+#if MINESPCLONE_SSD1306_MENU
+  oledMenuReattach();
+#endif
+  menu_dirty = true;
+  platformLog("[OLED2] SPI probe stopped after %lu rounds; panel re-initialised\n", (unsigned long)probe_rounds);
+}
+static bool probeStart() {
+  if (!spiAvailable()) { platformLog("[OLED2] SPI probe needs an ESP8266 with the OLED on D7/D6 (SPI header)\n"); return false; }
+  if (active) sessionEnd();
+#if MINESPCLONE_SSD1306_MENU
+  OledMenuCanvas& c = oled_menu_canvas;
+  c.clear();
+  deviceOledScreens::titleBand(c, "SPI PROBE", nullptr);
+  c.drawTextClippedSmall(2, 18, "D5 SCK   D7 MOSI = SDA", true, 124);
+  c.drawTextClippedSmall(2, 27, "D6 MISO = SCL   1 MHz", true, 124);
+  c.drawTextClippedSmall(2, 36, "Every 1 ms: A B C bursts", true, 124);
+  c.drawTextClippedSmall(2, 45, "(see the serial log)", true, 124);
+  c.drawTextClippedSmall(2, 55, "Any key stops (60 s max)", true, 124);
+  oledMenuPresent();                                    // last picture before the SPI takes the pins
+#endif
+#if OLED2_SPI_HW
+  SPI.begin();
+  SPI.setFrequency(PROBE_CLOCK);
+  SPI.setDataMode(SPI_MODE0);
+  SPI.setBitOrder(MSBFIRST);
+#endif
+  probe = true; probe_t0 = millis(); probe_last = micros(); probe_rounds = 0;
+  platformLog("[OLED2] SPI probe: SCK D5 (GPIO14), MOSI D7 (GPIO13, SDA), MISO D6 (GPIO12, SCL), 1 MHz, every 1 ms:\n");
+  platformLog("[OLED2]   A dual 4x E4 (pairs 11 10 01 00): 16 clocks if 2 bits/clock; the line toggling every clock = low bit\n");
+  platformLog("[OLED2]   B dual 1x 1B (pairs 00 01 10 11): ends high; gap after A shows the low hold, after B the high hold\n");
+  platformLog("[OLED2]   C single 1x A5: 8 clocks, MOSI 10100101, MISO idle (reference)\n");
+  return true;
+}
+static void probeService() {
+  if (!probe) return;
+  if (millis() - probe_t0 > PROBE_MAX_MS) { probeStop(); return; }
+  if ((uint32_t)(micros() - probe_last) < PROBE_PERIOD_US) return;
+  probe_last = micros();
+#if OLED2_SPI_HW
+  SPI1U |= (1u << 12);  spiSendRaw(PROBE_A, sizeof PROBE_A); delayMicroseconds(PROBE_GAP_US);
+  spiSendRaw(PROBE_B, sizeof PROBE_B); delayMicroseconds(PROBE_GAP_US);
+  SPI1U &= ~(1u << 12); spiSendRaw(PROBE_C, sizeof PROBE_C);
+#endif
+  ++probe_rounds;
 }
 
 // ---------------------------------------------------------------- tuning demo -----------------------------------------
@@ -589,6 +665,7 @@ static void demoInput(int nav, int adj, bool select) {
 
 // From loop(): demo frames and refresh, and the planes/s log for any session.
 static void service() {
+  probeService();
   if (!active) return;
   const uint32_t now = millis();
   const float before = frame_rate;

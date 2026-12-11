@@ -128,6 +128,37 @@ int main() {
     for (uint32_t w : waits) CHECK(w >= 480);              // hold 500 measured from the pulse's last byte (10-step clock)
     CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
   }
+  // V63eg: the measured ESP8266 order (high bit of each pair on MISO = SCL) is the default and "Normal".
+  { Settings d = settingsDefault(); CHECK(d.sda_swap == 0 && sdaHighBitFor(d) == 0); d.sda_swap = 1; CHECK(sdaHighBitFor(d) == 1); }
+  // V63ef ChunkPrefetch, driven the way spiPump drives it: a chunk takes D ticks on the wire, the next one is built
+  // when the previous is loaded (timestamped with its start). Same transactions, and the pulse hold still holds on
+  // the wire, and every other chunk follows the previous one with no dead time.
+  for (int order = 1; order >= 0; --order) {
+    sda_high_bit = (uint8_t)order; tablesInit();
+    PlaneStream st; st.nplanes = 2;
+    for (int k = 0; k < 2; ++k) { st.head[k] = buf + k * HEAD_CAP; st.headLen[k] = buildHead(buf + k * HEAD_CAP, HEAD_CAP, 0x3C, contrast[k], true); }
+    st.tail = buf + MAX_PLANES * HEAD_CAP; st.tailLen = buildTail(buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
+    st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+    static uint8_t pre2[48]; const uint8_t pulse[2] = {0xA8, 0x01};
+    st.pre = pre2; st.preLen = buildCommands(pre2, sizeof pre2, 0x3C, pulse, 2);
+    st.pre_hold_cycles = 500;
+    const uint32_t D = 128;                                // ticks per chunk on the wire
+    Slave sl; st.begin(false, 2); ChunkPrefetch pf; uint32_t now = 0, busyUntil = 0, lastLoad = 0;
+    size_t loads = 0, holds = 0, stalls = 0;
+    for (int guard = 0; guard < 2000000 && (pf.n || !st.finished); ++guard, now += 4) {
+      if (now < busyUntil) continue;                       // SPI busy
+      pf.fill(st, now);
+      if (!pf.n) continue;
+      if (loads) { const uint32_t g = now - lastLoad; if (g >= 500) ++holds; else if (g > D) ++stalls; }
+      lastLoad = now;
+      sl.feed(pf.buf, pf.n); ++loads; busyUntil = now + D;
+      pf.n = 0; pf.fill(st, busyUntil);
+    }
+    CHECK(st.finished && !pf.n && loads > 200 && sl.tx.size() == 6);
+    for (int k = 0; k < 2 && sl.tx.size() == 6; ++k) CHECK(planeIs(sl.tx, 3 * k + 1, contrast[k], true, P[0][k]));
+    CHECK(holds == 2 && stalls == 0);                       // one wire gap >= the hold per plane, otherwise back to back
+    CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
+  }
   // Setup command transaction decodes exactly.
   { sda_high_bit = 0; tablesInit();
     Settings s = settingsDefault(); s.osc = 0xF; s.divider = 2; s.precharge1 = 2; s.precharge2 = 3; s.vcomh = 1;

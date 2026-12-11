@@ -50,7 +50,11 @@ int main() {
   app_state = STATE_MENU_EXPERIMENTAL;
   CHECK(rowOf(MENU_ITEM_EXP_OLED_SPECIAL) == 1);
   selectRow(MENU_ITEM_EXP_OLED_SPECIAL);
-  CHECK(app_state == STATE_MENU_OLED_SPECIAL && menuItemCountForState() == 3);
+  CHECK(app_state == STATE_MENU_OLED_SPECIAL && menuItemCountForState() == 4);
+  // V63ee: SPI Probe needs the D7/D6 wiring (and an ESP8266): here it says n/a and does nothing.
+  { char b[20]; CHECK(strcmp(mvO2Probe(b, sizeof b), "n/a") == 0);
+    const int i0 = oled.inits; selectRow(MENU_ITEM_OLED2_PROBE);
+    CHECK(!oled2::probeActive() && oled.inits == i0 && app_state == STATE_MENU_OLED_SPECIAL); }
   { char t[20]; strncpy(t, menuTitleForState(), sizeof t); CHECK(strcmp(t, "OLED SPECIAL") == 0); }
 
   // ---- demo start (defaults: 2 bit, I2C, 255/128) -------------------------------------------------------------------

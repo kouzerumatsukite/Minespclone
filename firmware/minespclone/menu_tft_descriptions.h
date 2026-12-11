@@ -17,6 +17,7 @@ MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\
 // V63dz/V63ea: OLED Special Mode
 MENU_TFT_DESC(menu_desc_exp_oled_special, "\033[36mOLED grey levels:\033[0m 1 to 4 bit planes shown in turn at their own contrast. The menu stays 1-bit. Tune in the demo; gameplay uses the applied settings.");
 MENU_TFT_DESC(menu_desc_oled2_gameplay, "\033[36mDraw the game in grey levels\033[0m with the settings applied in the tuning demo (bit depth, transport, timing). Each extra plane uses 1 KB of heap while playing.");
+MENU_TFT_DESC(menu_desc_oled2_probe, "\033[36mFor a logic analyzer\033[0m on D5 (SCK), D7 (MOSI/SDA), D6 (MISO/SCL): known SPI bursts every 1 ms at 1 MHz, dual and single mode. The panel goes blank meanwhile. Any key stops.");
 MENU_TFT_DESC(menu_desc_oled2_demo, "\033[36mTest pictures with live tuning.\033[0m Up/down pick a setting, left/right change it, Select asks to apply: Yes saves, No drops the changes, Cancel goes back to the demo.");
 MENU_TFT_DESC(menu_desc_exp_reset_settings, "\033[36mAll settings to defaults\033[0m, including the saved Wi-Fi network (reach it again at \033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m). Worlds and logs stay. Asks first, then restarts.");
 MENU_TFT_DESC(menu_desc_exp_reset_settings_logs, "\033[36mSettings to defaults and every session log deleted.\033[0m Saved worlds stay. Asks first, then restarts.");
@@ -108,6 +109,7 @@ static const char menu_name_px1_bench[] PROGMEM = "Benchmark PX1-K";      // V63
 static const char menu_name_oled_special[] PROGMEM = "OLED Special Mode";  // V63dz
 static const char menu_name_oled2_gameplay[] PROGMEM = "Grey Gameplay";
 static const char menu_name_oled2_demo[] PROGMEM = "Tuning Demo";
+static const char menu_name_oled2_probe[] PROGMEM = "SPI Probe";             // V63ee
 static const char menu_name_reset_settings[] PROGMEM = "Reset settings";          // V63cu
 static const char menu_name_reset_settings_logs[] PROGMEM = "Reset settings+logs";
 static const char menu_name_factory_reset[] PROGMEM = "Factory reset";
@@ -253,7 +255,8 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_EXP_OLED_SPECIAL, menu_name_oled_special, menu_desc_exp_oled_special, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OLED_SPECIAL) },
   { MENU_ITEM_OLED2_GAMEPLAY, menu_name_oled2_gameplay, menu_desc_oled2_gameplay, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_DEMO, menu_name_oled2_demo, menu_desc_oled2_demo, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_OLED2_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) }
+  { MENU_ITEM_OLED2_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) },
+  { MENU_ITEM_OLED2_PROBE, menu_name_oled2_probe, menu_desc_oled2_probe, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {

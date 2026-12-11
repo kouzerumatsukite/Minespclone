@@ -27,7 +27,10 @@ static bool demoActive();
 static bool demoStart();
 static void demoInput(int nav, int adj, bool select);
 static void service();
-static bool spiAvailable();                   // SPI transports need the OLED on the SPI header (D7/D6) and an ESP8266
+static bool spiAvailable();
+static bool probeActive();                    // V63ee: SPI Probe running (the SPI owns the OLED pins)
+static bool probeStart();
+static void probeStop();                   // SPI transports need the OLED on the SPI header (D7/D6) and an ESP8266
 static void settingsLoad();
 static bool settingsSave();
 static const char* transportName(uint8_t t);

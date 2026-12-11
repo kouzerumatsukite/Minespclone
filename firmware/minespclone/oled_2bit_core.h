@@ -42,9 +42,11 @@ static inline void copyP(char* dst, size_t n, const char* src) {
 static const int HUD_ROWS = 16;              // the yellow band: settings line + status line, always white
 
 // ---------------------------------------------------------------- I2C phase encoding ---------------------------------
-// Which bit of a 2-bit phase pair drives SDA. The ESP8266's dual-line bit order on MOSI/MISO is not confirmed, so the
-// demo can swap it ("SPI Lines"). The wiring is fixed: GPIO13 (MOSI) = SDA, GPIO12 (MISO) = SCL.
-static uint8_t sda_high_bit = 1;
+// Which bit of a 2-bit phase pair drives SDA. The wiring is fixed: GPIO13 (MOSI) = SDA, GPIO12 (MISO) = SCL.
+// V63eg: the owner's logic analyzer showed the ESP8266 dual write puts the HIGH bit of each pair on MISO and the low
+// bit on MOSI (with the old high-on-MOSI order the clock pattern came out on SDA and the data on SCL). So 0 is the
+// default ("SPI Lines: Normal"); "Swapped" stays as an escape hatch.
+static uint8_t sda_high_bit = 0;
 static inline uint8_t pairOf(int sda, int scl) {
   return sda_high_bit ? (uint8_t)(((sda & 1) << 1) | (scl & 1)) : (uint8_t)(((scl & 1) << 1) | (sda & 1));
 }
@@ -161,6 +163,15 @@ struct PlaneStream {
   }
 };
 
+// V63ef: the next FIFO chunk, built while the current one is still clocking out, so the SPI is reloaded within a few
+// cycles of going idle (the logic analyzer showed ~130 us dead time after every 128 us chunk at 2 MHz without it).
+// `startsAt` is when the chunk will begin to send, so mux/plane holds keep counting from the wire, not from the build.
+struct ChunkPrefetch {
+  uint8_t buf[64]; uint8_t n = 0;
+  void reset() { n = 0; }
+  OLED2_ISR void fill(PlaneStream& s, uint32_t startsAt) { if (!n) n = (uint8_t)s.next(buf, sizeof buf, startsAt); }
+};
+
 // ---------------------------------------------------------------- levels and drawing ----------------------------------
 static const uint8_t BAYER4[16] = {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 // N-bit level 0..2^N-1 of a tone 0..255, with a 4x4 ordered dither between neighbouring levels.
@@ -245,6 +256,18 @@ static void drawHud(const Planes& p, const char* label, const char* value, const
   }
 }
 
+// ---------------------------------------------------------------- SPI probe (V63ee) -----------------------------------
+// Raw bursts for a logic analyzer on D5 (SCK), D7 (MOSI = SDA) and D6 (MISO = SCL), repeated every PROBE_PERIOD_US:
+//   A  dual mode, 4 x 0xE4 = pairs 11 10 01 00 per byte. 16 SCK pulses if the length register counts bits as 2 per
+//      clock in dual mode (32 if it counts clocks). The line that toggles on every clock carries the low bit of each
+//      pair; the one that toggles every second clock carries the high bit (measured, V63eg: high bit on MISO/SCL = "SPI Lines: Normal").
+//      If MISO never moves, dual mode does not drive it.
+//   B  dual mode, 1 x 0x1B = pairs 00 01 10 11: ends with both lines high; watch them in the gap that follows (do they
+//      hold, float or drop?). A ended with both low, so the gap after A shows the low hold.
+//   C  single mode (dual off), 1 x 0xA5: 8 clocks, MOSI 1 0 1 0 0 1 0 1, MISO not driven. The reference.
+static const uint32_t PROBE_CLOCK = 1000000UL, PROBE_PERIOD_US = 1000UL, PROBE_GAP_US = 50UL, PROBE_MAX_MS = 60000UL;
+static const uint8_t PROBE_A[4] = {0xE4, 0xE4, 0xE4, 0xE4}, PROBE_B[1] = {0x1B}, PROBE_C[1] = {0xA5};
+
 // ---------------------------------------------------------------- settings --------------------------------------------
 // Saved in /oled2.cfg only when the demo's "Apply settings?" is answered Yes; gameplay uses the saved copy.
 enum Transport : uint8_t { T_I2C = 0, T_SPI, T_SPI_ASYNC, T_COUNT };
@@ -268,6 +291,8 @@ static Settings settingsDefault() {
   s.mux_low = 2; s.mux_hold_us = 400;
   return s;
 }
+// V63eg: "SPI Lines" setting -> which pair bit drives SDA. Normal (0) = low bit on MOSI/SDA, as measured on the ESP8266.
+static inline uint8_t sdaHighBitFor(const Settings& s) { return s.sda_swap ? 1 : 0; }
 static void settingsClamp(Settings& s) {
   const Settings d = settingsDefault();
   if (s.demo >= D_COUNT) s.demo = d.demo;
