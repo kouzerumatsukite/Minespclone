@@ -137,6 +137,28 @@ static uint16_t buildDataHead(uint8_t* out, uint16_t cap, uint8_t addr7) {
   phaseHold(w);
   return w.overflow ? 0 : w.n;
 }
+// V63et page-by-page writes: one page's header (horizontal mode, full width, that page only, then the data START);
+// the page then ends with the normal tail (STOP). The plane head becomes a command-only transaction (headCommands).
+static const uint16_t PAGE_HDR_CAP = 96;
+static uint16_t buildPageHeader(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t page) {
+  PhaseWriter w; w.reset(out, cap);
+  w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
+  const uint8_t cmds[] = {0x20, 0x00, 0x21, 0, 127, 0x22, page, page};
+  for (uint8_t c : cmds) w.byte(c);
+  w.stop(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x40);
+  phaseHold(w);
+  return w.overflow ? 0 : w.n;
+}
+// The plane head as a command transaction only (no data START), for page-by-page writes.
+static uint16_t buildHeadCommands(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t contrast, bool muxSync, bool startLine0) {
+  PhaseWriter w; w.reset(out, cap);
+  w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
+  if (muxSync) { w.byte(0xA8); w.byte(0x3F); }
+  if (startLine0) w.byte(0x40);
+  w.byte(0x81); w.byte(contrast);
+  w.stop(); phaseHold(w);
+  return w.overflow ? 0 : w.n;
+}
 static uint16_t buildTail(uint8_t* out, uint16_t cap) {
   PhaseWriter w; w.reset(out, cap); w.stop(); phaseHold(w);
   return w.overflow ? 0 : w.n;
@@ -195,6 +217,11 @@ struct PlaneStream {
   // show_cycles of display before the park (pre_after) transaction.
   const uint8_t* unpark[MAX_PLANES] = {}; uint16_t unparkLen[MAX_PLANES] = {}, up = 0;
   uint32_t show_cycles = 0, show_t0 = 0; bool show_done = false;
+  // V63et page-by-page: paged = 8 page transactions per plane (pageHdr[p] + 128 data bytes + tail) in the order
+  // RAM page 0..7, or 7..0 with page_rev; the unpark (if any) goes before write slot release_page (8 = after all).
+  bool paged = false, page_rev = false; uint8_t release_page = 8;
+  const uint8_t* pageHdr[8] = {}; uint16_t pageHdrLen[8] = {};
+  uint8_t pj = 0, pphase = 0; uint16_t ph = 0, px = 0;
   uint8_t nplanes = 2, cur = 0, set = 0;
   uint16_t hp = 0, dp = 0, tp = 0, pp = 0;
   volatile bool swap_req = false;
@@ -204,7 +231,7 @@ struct PlaneStream {
   uint32_t hold_cycles = 0, plane_t0 = 0;
   bool started = false, holding = false, finished = false;
   void begin(bool looping, uint8_t planes) {
-    up = 0; show_done = false;
+    up = 0; show_done = false; pj = 0; pphase = 0; ph = 0; px = 0;
     cur = 0; hp = dp = tp = pp = 0; pre_done = false; planes_left = planes; loop = looping; finished = false; started = false; holding = false;
     if (!pre_after) { mp = 0; mid_done = false; }        // a park's pending start line survives between sends
   }
@@ -222,17 +249,29 @@ struct PlaneStream {
       }
       else if (preLen && !pre_done && (!pre_after || parked)) { if ((uint32_t)(now - pre_t0) < pre_hold_cycles) break; pre_done = true; }
       else if (hp < headLen[cur]) out[n++] = head[cur][hp++];
-      else if (dp < PLANE_BYTES) {
+      else if (paged && pj < 8) {                       // V63et: page by page
+        const uint8_t pg = page_rev ? (uint8_t)(7 - pj) : pj;
+        if (pphase == 0 && pj == release_page && up < unparkLen[cur]) { out[n++] = unpark[cur][up++]; if (up == unparkLen[cur]) show_t0 = now; }
+        else if (pphase == 0) { out[n++] = pageHdr[pg][ph++]; if (ph == pageHdrLen[pg]) { pphase = 1; ph = 0; } }
+        else if (pphase == 1) {
+          if (max - n < 7) break;
+          const uint16_t i = (uint16_t)(pg * 128U + px);
+          expandByte(planeByte(plane[set][cur], i, vflip, ((show_mask >> cur) & 1) != 0, hud_pages), out + n); n += 7;
+          if (++px == 128) { pphase = 2; px = 0; }
+        }
+        else { out[n++] = tail[ph++]; if (ph == tailLen) { pphase = 0; ph = 0; ++pj; } }
+      }
+      else if (!paged && dp < PLANE_BYTES) {
         if (max - n < 7) break;
         expandByte(planeByte(plane[set][cur], dp, vflip, ((show_mask >> cur) & 1) != 0, hud_pages), out + n); n += 7; ++dp;
       }
-      else if (tp < tailLen) out[n++] = tail[tp++];
+      else if (!paged && tp < tailLen) out[n++] = tail[tp++];
       else if (up < unparkLen[cur]) { out[n++] = unpark[cur][up++]; if (up == unparkLen[cur]) show_t0 = now; }
       else if (unparkLen[cur] && !show_done) { if ((uint32_t)(now - show_t0) < show_cycles) break; show_done = true; }
       else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; mp = 0; mid_done = false; } }
       else {
         ++planes_done;
-        hp = dp = tp = pp = 0; pre_done = false; started = false; up = 0; show_done = false;
+        hp = dp = tp = pp = 0; pre_done = false; started = false; up = 0; show_done = false; pj = 0; pphase = 0; ph = 0; px = 0;
         if (!pre_after) { mp = 0; mid_done = false; }
         if (++cur >= nplanes) { cur = 0; ++cycles_done; if (swap_req) { set ^= 1; swap_req = false; } }
         if (!loop) { if (planes_left) --planes_left; if (!planes_left) { finished = true; break; } }
@@ -369,8 +408,13 @@ struct Settings {
   // C8h it runs top-to-bottom and ends at those rows. Uses the former padding byte: sizeof(Settings) is unchanged.
   uint8_t scan_flip;
   uint16_t mux_hold_us;
+  // V63et: write order (0 = the panel's own: RAM page 0 first, 1 = reversed: page 7 first, sent page by page; the
+  // SSD1306 has no decrementing page mode) and, for Park+write, the page count after which the panel is released
+  // (0..8, 8 = after the whole plane). Appended: /oled2.cfg version 6 (older files are 22 bytes).
+  uint8_t write_rev, release_page;
 };
-static_assert(sizeof(Settings) == 22, "Settings layout is saved in /oled2.cfg");
+static_assert(sizeof(Settings) == 24, "Settings layout is saved in /oled2.cfg");
+static const uint8_t SETTINGS_V5_SIZE = 22;              // V63et: version 2..5 files
 // V63es: PARKW "Park+write": the plane is written while the panel is parked, then contrast + full mux in one go,
 // at least one whole scan shown, park again; each scan shows exactly one plane at its own brightness (no bleed).
 enum MuxMode : uint8_t { MUX_OFF = 0, MUX_REWRITE, MUX_PULSE, MUX_PARK, MUX_PARKW };   // V63ek: PARK, V63es: PARKW
@@ -399,6 +443,7 @@ static Settings settingsDefault() {
   s.transport = T_I2C; s.spi_clock = SPI_CLOCK_DEFAULT; s.sda_swap = 0; s.double_buf = 0; s.plane_t10 = 0;
   s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.divider = 1; s.vcomh = 3;
   s.mux_low = 2; s.mux_hold_us = 400; s.scan_flip = 1;   // V63en: top-down beam by default
+  s.write_rev = 0; s.release_page = 8;                  // V63et
   return s;
 }
 // V63eg: "SPI Lines" setting -> which pair bit drives SDA. Normal (0) = low bit on MOSI/SDA, as measured on the ESP8266.
@@ -481,6 +526,7 @@ static void settingsClamp(Settings& s) {
   if (s.precharge1 < 1 || s.precharge1 > 15) s.precharge1 = d.precharge1;
   if (s.precharge2 < 1 || s.precharge2 > 15) s.precharge2 = d.precharge2;
   if (s.divider < 1 || s.divider > 16) s.divider = d.divider;
+  s.write_rev &= 1; if (s.release_page > 8) s.release_page = d.release_page;   // V63et
 }
 // Panel setup commands for these settings (display clock, pre-charge, VCOMH). Returns the count.
 static unsigned setupCommands(const Settings& s, uint8_t* out) {
@@ -510,10 +556,11 @@ static uint8_t show_mask = 15;
 // HUD rows. Plane brightness rows exist only for planes in use; SPI rows say n/a on the I2C transport.
 enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3, R_SHOW, R_TRANSPORT, R_SPI_CLOCK, R_LINES,
                      R_BUFFER, R_PLANE_TIME, R_MUX, R_MUX_LOW, R_MUX_HOLD, R_PRE1, R_PRE2, R_OSC, R_DIVIDER, R_VCOMH,
-                     R_SCAN, R_RESET, R_COUNT };   // V63en: R_SCAN
+                     R_SCAN, R_WORDER, R_RELEASE, R_RESET, R_COUNT };   // V63en: R_SCAN, V63et: R_WORDER, R_RELEASE
 static inline bool rowVisible(uint8_t r, const Settings& s) {
   if (r >= R_PLANE0 && r <= R_PLANE3) return (unsigned)(r - R_PLANE0) < s.bits;
   if (r == R_MUX_LOW || r == R_MUX_HOLD) return muxLowUsed(s);
+  if (r == R_RELEASE) return s.mux_sync == MUX_PARKW;   // V63et
   return true;
 }
 static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visible row, wrapping
@@ -524,7 +571,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
   static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Show plane", "Transport",
                                                    "SPI speed", "SPI lines", "Buffering", "Plane time", "Mux sync",
                                                    "Mux low", "Mux hold", "Precharge 1", "Precharge 2", "Osc freq",
-                                                   "Divider", "VCOMH", "Beam", "Reset defaults"};
+                                                   "Divider", "VCOMH", "Beam", "Write order", "Release at", "Reset defaults"};
   if (r < R_COUNT) copyP(label, ln, LABELS[r]); else snprintf(label, ln, "?");
   const bool spi = s.transport != T_I2C;
   switch (r) {
@@ -547,6 +594,8 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
       else snprintf(value, vn, "%u.%u ms", (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U / 10U));
       break;
     case R_SCAN: snprintf(value, vn, "%s", s.scan_flip ? "Down (C8)" : "Up (C0)"); break;   // V63en
+    case R_WORDER: snprintf(value, vn, "%s", s.write_rev ? "Reversed" : "Normal"); break;   // V63et
+    case R_RELEASE: if (s.release_page >= 8) snprintf(value, vn, "end"); else snprintf(value, vn, "page %u", (unsigned)s.release_page); break;
     case R_SHOW: {                                                   // V63er: "5 (0,2)" = planes 0 and 2 shown
       int at = snprintf(value, vn, "%u (", (unsigned)show_mask);
       bool first = true;
@@ -576,7 +625,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
 enum Change : uint8_t { CH_NONE = 0, CH_DRAW = 1, CH_HEADS = 2, CH_SETUP = 4, CH_RESTART = 8 };
 // V63ej: rows that may auto-repeat while Left/Right is held (cheap to apply; no panel restart, demo world or toggle).
 static inline bool rowRepeats(uint8_t r) {
-  return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_SHOW || r == R_PLANE_TIME || r == R_MUX_LOW || r == R_MUX_HOLD ||
+  return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_SHOW || r == R_RELEASE || r == R_PLANE_TIME || r == R_MUX_LOW || r == R_MUX_HOLD ||
          r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER;
 }
 // V63ej: plane brightness steps by 1 per press; while held it speeds up (repeat = how many repeats so far).
@@ -595,6 +644,8 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
     case R_TRANSPORT: s.transport = spiOk ? (uint8_t)wrap(s.transport + d, 0, T_COUNT - 1) : (uint8_t)T_I2C; return CH_RESTART;
     case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, 7); return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_SCAN: s.scan_flip ^= 1; return CH_SETUP | CH_DRAW;   // V63en: C0h/C8h, planes mirrored to match
+    case R_WORDER: s.write_rev ^= 1; return CH_HEADS;            // V63et
+    case R_RELEASE: s.release_page = (uint8_t)wrap(s.release_page + d, 0, 8); return CH_HEADS;
     case R_SHOW: show_mask = (uint8_t)wrap(show_mask + d, 1, 15); return CH_HEADS;   // V63er (not saved)
     case R_LINES: s.sda_swap ^= 1; return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;

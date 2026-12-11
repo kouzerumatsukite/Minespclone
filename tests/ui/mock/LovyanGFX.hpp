@@ -53,10 +53,12 @@ struct LGFX_Device {
   uint8_t getBrightness() const { return brightness_cfg; }
   // V63ea: SSD1306 commands; 0x81 x sets `bright` like the panel's contrast. cmds keeps the last 256 bytes sent.
   uint8_t cmds[256] = {}; int ncmds = 0; bool contrast_next = false;
-  void writeCommand(uint8_t c) { cmds[ncmds++ & 255] = c; ++bus_ops; if (contrast_next) { bright = c; contrast_next = false; } else if (c == 0x81) contrast_next = true; }
+  int cmd_disp[256] = {};                              // V63et: displays so far when each command was written
+  void writeCommand(uint8_t c) { cmd_disp[ncmds & 255] = displays; cmds[ncmds++ & 255] = c; ++bus_ops; if (contrast_next) { bright = c; contrast_next = false; } else if (c == 0x81) contrast_next = true; }
   void noteDisplay() { bright_at[displays & 255] = bright; first_at[displays & 255] = page ? page[0] : 0; ++displays; ++bus_ops; }
   void display() { noteDisplay(); }
-  void display(int, int, int, int) { noteDisplay(); }
+  int disp_y[256] = {}, disp_h[256] = {};               // V63et: band of each display(x, y, w, h)
+  void display(int, int y, int, int h) { disp_y[displays & 255] = y; disp_h[displays & 255] = h; noteDisplay(); }
   void startWrite() { ++bus_ops; } void endWrite() { ++bus_ops; }
   int width() const { return W; } int height() const { return H; }
   void px(int x, int y, uint16_t c) {

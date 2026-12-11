@@ -38,7 +38,9 @@ static bool spi_open = false;
 static bool settings_loaded = false;
 static const uint16_t PRE_CAP = 64;                    // mux pulse transaction (SPI; V63em: was 48)
 static const uint16_t UNPARK_CAP = 72;                 // V63es: Park+write unpark transaction per plane (SPI)
-static const uint16_t MID_CAP = 48;                    // V63eq: the delayed start-line transaction (SPI)
+static const uint16_t MID_CAP = 48;
+// V63et: everything before the optional page headers in stream_buf
+#define STREAM_FIXED (MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP)                    // V63eq: the delayed start-line transaction (SPI)
 static const uint16_t SETUP_CAP = 320;                 // V63el/V63em: clean state + setup transaction (SPI)
 
 static bool spiAvailable() {
@@ -205,21 +207,35 @@ static bool buildStreams() {
   phaseTiming(SPI_CLOCKS[cur.spi_clock & 7]);            // V63em: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
   stream.show_mask = show_mask; stream.hud_pages = hudPages();   // V63er
+  // V63et: page by page for a reversed write order or an early Park+write release.
+  const bool paged = cur.write_rev || (cur.mux_sync == MUX_PARKW && cur.release_page < 8);
+  stream.paged = paged; stream.page_rev = cur.write_rev != 0;
+  stream.release_page = cur.mux_sync == MUX_PARKW ? cur.release_page : 8;
+  if (paged)
+    for (uint8_t p = 0; p < 8; ++p) {
+      uint8_t* pb = stream_buf + STREAM_FIXED + p * PAGE_HDR_CAP;
+      stream.pageHdr[p] = pb; stream.pageHdrLen[p] = buildPageHeader(pb, PAGE_HDR_CAP, addr, p);
+      if (!stream.pageHdrLen[p]) return false;
+    }
   for (int k = 0; k < cur.bits; ++k) {
     stream.head[k] = stream_buf + k * HEAD_CAP;
     if (cur.mux_sync == MUX_PARKW) {                     // V63es: addressing only; contrast + mux in the unpark
-      stream.headLen[k] = buildDataHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr);
+      stream.headLen[k] = paged ? 0 : buildDataHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr);   // V63et: pages address themselves
       const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
       uint8_t* ub = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + k * UNPARK_CAP;
       stream.unpark[k] = ub;
       stream.unparkLen[k] = buildCommands(ub, UNPARK_CAP, addr, u, cur.scan_flip ? 5 : 4);
       if (!stream.unparkLen[k]) return false;
+    } else if (paged) {                                  // V63et: commands only, the pages follow
+      stream.headLen[k] = buildHeadCommands(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
+                                            cur.scan_flip && muxLowUsed(cur));
+      stream.unparkLen[k] = 0;
     } else {
       stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
                                     cur.scan_flip && muxLowUsed(cur));   // V63ep: start line 0 again after the low-mux phase
       stream.unparkLen[k] = 0;
     }
-    if (!stream.headLen[k]) return false;
+    if (!stream.headLen[k] && !(paged && cur.mux_sync == MUX_PARKW)) return false;
   }
   stream.tail = stream_buf + MAX_PLANES * HEAD_CAP;
   stream.tailLen = buildTail(stream_buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
@@ -301,7 +317,7 @@ static bool sessionStart(const Settings& want) {
       ok = bufs[s][k] != nullptr;
     }
   if (ok && cur.transport != T_I2C) {
-    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP);
+    stream_buf = (uint8_t*)malloc(STREAM_FIXED + 8 * PAGE_HDR_CAP);   // V63et: + page headers (768 B)
     ok = stream_buf != nullptr;
   }
   if (!ok) {
@@ -438,13 +454,24 @@ static void present() {
         if (hide && mask_scratch)
           for (unsigned pg = 0; pg < 8; ++pg) if (!((hp >> pg) & 1)) { memcpy(mask_scratch + pg * 128, fb + pg * 128, 128); memset(fb + pg * 128, 0, 128); }
         if (cur.scan_flip) mirrorPlane(fb);            // V63en: C8h scan: send the plane mirrored ...
-        oled.display(0, 0, 128, 64);
+        // V63et: page by page for a reversed order or an early Park+write release (LovyanGFX display() of one
+        // 8-row band per page); the unpark goes before write slot release_page.
+        const bool paged = cur.write_rev || (pw && cur.release_page < 8);
+        bool unparked = false; uint32_t tu = 0;
+        const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
+        if (!paged) oled.display(0, 0, 128, 64);
+        else
+          for (uint8_t j = 0; j < 8; ++j) {
+            if (pw && j == cur.release_page) { i2cCommands(u, cur.scan_flip ? 5 : 4); tu = micros(); unparked = true; }
+            const uint8_t pg = cur.write_rev ? (uint8_t)(7 - j) : j;
+            oled.display(0, pg * 8, 128, 8);
+          }
         if (cur.scan_flip) mirrorPlane(fb);            // ... and restore the drawing buffer
         if (hide && mask_scratch)
           for (unsigned pg = 0; pg < 8; ++pg) if (!((hp >> pg) & 1)) memcpy(fb + pg * 128, mask_scratch + pg * 128, 128);
         if (pw) {                                       // V63es: unpark with this plane's contrast, show, park again
-          const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40}; i2cCommands(u, cur.scan_flip ? 5 : 4);
-          holdUntil(micros(), parkwShowUs(cur));
+          if (!unparked) { i2cCommands(u, cur.scan_flip ? 5 : 4); tu = micros(); }
+          holdUntil(tu, parkwShowUs(cur));
         }
         if (cur.mux_sync == MUX_PARK || pw) { i2cCommands(low, nl); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
@@ -475,7 +502,7 @@ static void updateRate(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- settings file ---------------------------------------
-// /oled2.cfg: 'O' '2', version (5 since V63en; 4: scan_flip was padding; 3: plane time was in us), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
+// /oled2.cfg: 'O' '2', version (6 since V63et: 24 B, write order + release page; 5 since V63en; 4: scan_flip was padding; 3: plane time was in us), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
 // (defaults), so a V63ea..V63ec file is dropped once. A version 2 file (V63ed..V63eg) keeps everything except the SPI
 // speed: its index meant the old clock list, and those speeds were never usable (wrong line order), so it starts at
 // the new 400 kHz default.
@@ -485,9 +512,10 @@ static void settingsLoad() {
   if (!fs_ready) return;
   File f = LittleFS.open(CFG_PATH, "r");
   if (!f) return;
-  uint8_t h[5]; Settings s;
-  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] >= 2 && h[2] <= 5 && h[4] == sizeof(Settings) &&
-      f.read((uint8_t*)&s, sizeof s) == (int)sizeof s) {
+  uint8_t h[5]; Settings s = settingsDefault();         // V63et: fields a shorter (older) file lacks keep defaults
+  const bool hdr = f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' &&
+                   ((h[2] >= 2 && h[2] <= 5 && h[4] == SETTINGS_V5_SIZE) || (h[2] == 6 && h[4] == sizeof(Settings)));
+  if (hdr && f.read((uint8_t*)&s, h[4]) == (int)h[4]) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
     if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
     if (h[2] <= 4) s.scan_flip = settingsDefault().scan_flip;     // V63en: was a padding byte
@@ -499,7 +527,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 5, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63en: version 5 (scan_flip)
+  const uint8_t h[5] = {'O', '2', 6, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63et: version 6 (24 B)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");

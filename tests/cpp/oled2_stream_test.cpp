@@ -229,7 +229,7 @@ int main() {
     CHECK(rowAdjust(R_SCAN, 1, t, true) == (CH_SETUP | CH_DRAW) && t.scan_flip == 0);
     rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(v6, "Up (C0)") == 0);
     uint8_t sc[8]; setupCommands(t, sc); CHECK(sc[6] == 0xC0);
-    CHECK(!rowRepeats(R_SCAN) && rowStep(R_VCOMH, 1, t) == R_SCAN && rowStep(R_SCAN, 1, t) == R_RESET);
+    CHECK(!rowRepeats(R_SCAN) && rowStep(R_VCOMH, 1, t) == R_SCAN && rowStep(R_SCAN, 1, t) == R_WORDER && rowStep(R_WORDER, 1, t) == R_RESET);
   }
 
   // V63ep: the low-mux phase shows each parked COM its own full-mux row. Panel model (datasheet Table 10-2): with C8h,
@@ -378,6 +378,44 @@ int main() {
       }
       CHECK(ok);
     }
+  }
+
+  // V63et page by page: head commands, then 8 x (page header with 22 p p, that page's 128 bytes), in RAM order 0..7
+  // or 7..0; with Park+write the unpark goes before write slot release_page.
+  for (int rev = 0; rev <= 1; ++rev)
+    for (int rel = 0; rel <= 8; rel += 4) {
+      sda_high_bit = 0; tablesInit(); phaseTiming(1000000UL);
+      PlaneStream st; st.nplanes = 1; const bool pw = rel < 8;
+      static uint8_t hc[HEAD_CAP], tl[TAIL_CAP], phb[8][PAGE_HDR_CAP], ub[72];
+      st.head[0] = hc; st.headLen[0] = pw ? 0 : buildHeadCommands(hc, HEAD_CAP, 0x3C, 99, true, false);
+      st.tail = tl; st.tailLen = buildTail(tl, TAIL_CAP); st.plane[0][0] = P[0][0];
+      for (uint8_t pg = 0; pg < 8; ++pg) { st.pageHdr[pg] = phb[pg]; st.pageHdrLen[pg] = buildPageHeader(phb[pg], PAGE_HDR_CAP, 0x3C, pg); CHECK(st.pageHdrLen[pg]); }
+      st.paged = true; st.page_rev = rev; st.release_page = (uint8_t)rel;
+      if (pw) { const uint8_t u[4] = {0x81, 99, 0xA8, 0x3F}; st.unpark[0] = ub; st.unparkLen[0] = buildCommands(ub, sizeof ub, 0x3C, u, 4); st.show_cycles = 0; }
+      Slave sl; st.begin(false, 1); uint8_t chunk[64]; size_t c;
+      while ((c = st.next(chunk, 64, 0)) != 0) sl.feed(chunk, c);
+      CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
+      const vector<uint8_t> unTx = {0x78, 0x00, 0x81, 99, 0xA8, 0x3F};
+      size_t i = 0; bool ok = sl.tx.size() == 1u + 16u;
+      if (ok && !pw) { ok = sl.tx[0] == vector<uint8_t>({0x78, 0x00, 0xA8, 0x3F, 0x81, 99}); ++i; }
+      for (int j = 0; j < 8 && ok; ++j) {
+        if (pw && j == rel) { ok = sl.tx[i] == unTx; ++i; }
+        const uint8_t pg = rev ? (uint8_t)(7 - j) : (uint8_t)j;
+        ok = ok && sl.tx[i] == vector<uint8_t>({0x78, 0x00, 0x20, 0x00, 0x21, 0, 127, 0x22, pg, pg}); ++i;
+        ok = ok && sl.tx[i].size() == 130 && sl.tx[i][1] == 0x40 && !memcmp(sl.tx[i].data() + 2, P[0][0] + pg * 128, 128); ++i;
+      }
+      if (ok && pw && rel == 8) { ok = sl.tx[i] == unTx; ++i; }
+      CHECK(ok && i == sl.tx.size());
+    }
+  phaseTiming(400000UL);
+  { Settings t = settingsDefault(); char la[24], va[24];
+    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Write order") == 0 && strcmp(va, "Normal") == 0);
+    CHECK(rowAdjust(R_WORDER, 1, t, true) == CH_HEADS && t.write_rev == 1); rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Reversed") == 0);
+    CHECK(!rowVisible(R_RELEASE, t)); t.mux_sync = MUX_PARKW; CHECK(rowVisible(R_RELEASE, t) && rowStep(R_WORDER, 1, t) == R_RELEASE);
+    rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Release at") == 0 && strcmp(va, "end") == 0);
+    rowAdjust(R_RELEASE, -1, t, true); rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(t.release_page == 7 && strcmp(va, "page 7") == 0);
+    rowAdjust(R_RELEASE, 1, t, true); rowAdjust(R_RELEASE, 1, t, true); CHECK(t.release_page == 0 && rowRepeats(R_RELEASE));
+    Settings bad = settingsDefault(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == 1 && bad.release_page == 8);
   }
 
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits

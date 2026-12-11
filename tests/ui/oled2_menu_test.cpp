@@ -131,17 +131,19 @@ int main() {
   oled2::demo_row = oled2::R_BITS; key(0, 1, false); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 5); f.close(); } }
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 6 && h[4] == 24); f.close(); } }
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
   // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the 400 kHz default;
   // V63ei: its plane time (us) becomes 10 us units.
   { oled2::Settings v2 = oled2::saved; v2.spi_clock = 4; v2.transport = oled2::T_SPI; v2.plane_t10 = 11500;   // 11500 us in the old units
     v2.scan_flip = 0;                                                            // V63en: padding in old files -> default
-    File f = LittleFS.open(oled2::CFG_PATH, "w"); const bool gp = oled2::gameplay; const uint8_t h[5] = {'O', '2', 2, (uint8_t)(gp ? 1 : 0), (uint8_t)sizeof v2};
-    f.write(h, 5); f.write((const uint8_t*)&v2, sizeof v2); f.close();
+    v2.write_rev = 1; v2.release_page = 3;                                      // V63et: not in a 22-byte file
+    File f = LittleFS.open(oled2::CFG_PATH, "w"); const bool gp = oled2::gameplay; const uint8_t h[5] = {'O', '2', 2, (uint8_t)(gp ? 1 : 0), oled2::SETTINGS_V5_SIZE};
+    f.write(h, 5); f.write((const uint8_t*)&v2, oled2::SETTINGS_V5_SIZE); f.close();
     oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
-    CHECK(oled2::saved.bits == 3 && oled2::saved.transport == oled2::T_SPI && oled2::saved.spi_clock == oled2::SPI_CLOCK_DEFAULT && oled2::saved.plane_t10 == 1150 && oled2::saved.scan_flip == 1);
+    CHECK(oled2::saved.bits == 3 && oled2::saved.transport == oled2::T_SPI && oled2::saved.spi_clock == oled2::SPI_CLOCK_DEFAULT && oled2::saved.plane_t10 == 1150 && oled2::saved.scan_flip == 1 &&
+          oled2::saved.write_rev == 0 && oled2::saved.release_page == 8);
     CHECK(oled2::SPI_CLOCKS[oled2::SPI_CLOCK_DEFAULT] == 400000UL && oled2::gameplay == gp);
     oled2::saved.transport = oled2::T_I2C; oled2::saved.plane_t10 = 0; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
 
@@ -247,6 +249,17 @@ int main() {
         CHECK(c[0] == 0x7E && c[1] == 0x81 && c[2] == oled2::cur.contrast[k] && c[3] == 0xA8 && c[4] == 0x3F && c[5] == 0x40 &&
               c[6] == 0xA8 && c[7] == 0x01);
       }
+      oled2::cur = oled2::live; }
+    // V63et: I2C page by page: reversed order writes bands 56..0; a Park+write release at page 3 unparks after 3 bands.
+    { oled2::cur.mux_sync = oled2::MUX_OFF; oled2::cur.write_rev = 1;
+      const int d9 = oled.displays; oled2::present();
+      bool ok = oled.displays == d9 + 8 * oled2::cur.bits;
+      for (int j = 0; j < 8 && ok; ++j) ok = oled.disp_y[(d9 + j) & 255] == 56 - 8 * j && oled.disp_h[(d9 + j) & 255] == 8;
+      CHECK(ok);
+      oled2::cur.mux_sync = oled2::MUX_PARKW; oled2::cur.write_rev = 0; oled2::cur.release_page = 3; oled2::present();
+      oled.ncmds = 0; const int da = oled.displays; oled2::present();
+      int at81 = -1; for (int i = 0; i < oled.ncmds; ++i) if (oled.cmds[i] == 0x81) { at81 = i; break; }
+      CHECK(at81 >= 0 && oled.cmd_disp[at81] == da + 3 && oled.disp_y[(da + 3) & 255] == 24);
       oled2::cur = oled2::live; }
     // V63er: Show plane on I2C: a hidden plane is sent black outside the HUD pages, the drawing buffer comes back intact,
     // and the mask is not kept after the demo.
