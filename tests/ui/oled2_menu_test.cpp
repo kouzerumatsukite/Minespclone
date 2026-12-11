@@ -60,6 +60,7 @@ int main() {
   CHECK(oled.displays == d0 + 2);
   CHECK(oled.bright_at[d0 & 255] == 255 && oled.bright_at[(d0 + 1) & 255] == 128);
   CHECK(sentCommand(0xD5, 0x80) && sentCommand(0xD9, 0xF1) && sentCommand(0xDB, 0x40));
+  CHECK(sentCommand(0xA8, 0x01) && sentCommand(0xA8, 0x3F));                     // V63ed: mux pulse on I2C too
   for (int b = 0; b < 4; ++b) CHECK(levelAt(b * 32 + 16, 40) == (unsigned)b);    // shade bands
   CHECK(levelAt(10, 3) == 0 || levelAt(10, 3) == 3);                             // HUD rows are white or black only
   { int lit = 0; for (int y = 0; y < 16; ++y) for (int x = 0; x < 128; ++x) { const unsigned l = levelAt(x, y); CHECK(l == 0 || l == 3); lit += l == 3; } CHECK(lit > 40); }
@@ -122,7 +123,7 @@ int main() {
   oled2::demo_row = oled2::R_BITS; key(0, 1, false); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 1); f.close(); } }
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 2); f.close(); } }
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
 

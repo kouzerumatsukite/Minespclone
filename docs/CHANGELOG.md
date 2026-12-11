@@ -1,4 +1,14 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ed — OLED tuning demo: real mux pulse (vsync trick), also on I2C
+**Timestamp:** 2026-12-11 12:12 WITA (UTC+08:00)
+The owner saw tearing in the demo and asked whether the mux trick was used. It was not, really: V63dz–V63ec only re-wrote `A8 3F` before each plane, and only on the SPI transports (Mux sync said n/a on I2C). The trick is a pulse: drop the mux ratio to a few rows for a moment so the row counter wraps, then restore 64 rows, so the frame restarts with the plane. The owner notes the panel needs at least 2 rows (mux 0, i.e. 1 row, does not work); the datasheet only lists 16..64.
+- **Mux sync** (demo HUD): Off / Rewrite (`A8 3F` before each plane, the old behaviour) / **Pulse** (new default). Pulse, before each plane: `A8 (rows - 1)`, wait **Mux hold**, then `A8 3F` with the plane's contrast and addressing.
+  - New rows, shown only in Pulse mode: **Mux low** 2..16 rows (default 2 = `A8 01`), **Mux hold** 0..2000 µs in 50 µs steps (default 400 µs: a 2-row scan at the default timing is about 2 × 180 µs, so the counter wraps at least once).
+  - Applies to every transport now. I2C: `A8 xx`, `delayMicroseconds(hold)`, then `A8 3F 81 cc` before `display()`. SPI / SPI async: the pulse is its own command transaction at the start of each plane, and the stream holds (CPU cycle count, like Plane time) before the head; the hold runs from when the pulse bytes are queued, so it includes up to one FIFO chunk still shifting out.
+- `/oled2.cfg` version 2 (the settings grew): a V63ea..V63ec file is ignored once and the defaults load (with Mux Pulse); Apply saves version 2.
+- `[OLED2]` session log describes the mux mode on every transport (`mux pulse before each plane: A8 01 (2 rows), hold 400 us, then A8 3F`).
+- Tests: `oled2_stream_test` — pulse mode decodes as [addr 00 A8 01], head with A8 3F, data, per plane, both line orders, and the head waits at least the hold after the pulse; mux rows (default Pulse/2/400, low and hold rows only in Pulse, ranges, texts), clamp of bad values. `oled2_menu_test` — the I2C demo sends A8 01 and A8 3F; the file is version 2.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP. Whether the pulse removes the tear on this panel is for the board to tell: try Pulse vs Off on Motion left/right, then Mux hold (shorter until it breaks).
 # V63ec — OLED tuning demo: Live game and Screenshot demos
 **Timestamp:** 2026-12-11 09:16 WITA (UTC+08:00)
 Owner request: a gameplay demo rendered in real time (no game control, the demo HUD still works), "Realtime game demo failed" if it cannot start, and a screenshot of random gameplay rendered once and refreshed when the bit depth changes.

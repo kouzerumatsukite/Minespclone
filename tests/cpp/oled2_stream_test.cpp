@@ -102,6 +102,32 @@ int main() {
     }
     CHECK(starts.size() == 2 && starts[1] - starts[0] >= 1000);
   }
+  // V63ed: mux pulse. Per plane: [addr 00 A8 01] (2 rows), then the head (A8 3F, contrast, addressing), then data;
+  // the head does not start until the hold has passed since the pulse was queued.
+  for (int order = 1; order >= 0; --order) {
+    sda_high_bit = (uint8_t)order; tablesInit();
+    PlaneStream st; st.nplanes = 2;
+    for (int k = 0; k < 2; ++k) { st.head[k] = buf + k * HEAD_CAP; st.headLen[k] = buildHead(buf + k * HEAD_CAP, HEAD_CAP, 0x3C, contrast[k], true); }
+    st.tail = buf + MAX_PLANES * HEAD_CAP; st.tailLen = buildTail(buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
+    st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+    static uint8_t pre[48]; const uint8_t pulse[2] = {0xA8, 0x01};
+    st.pre = pre; st.preLen = buildCommands(pre, sizeof pre, 0x3C, pulse, 2); CHECK(st.preLen > 0 && st.preLen <= 48);
+    st.pre_hold_cycles = 500;
+    Slave sl; st.begin(false, 2); uint8_t chunk[64]; uint32_t now = 0; vector<uint32_t> waits; uint32_t blockedSince = 0; bool blocked = false;
+    while (!st.finished) {
+      const size_t c = st.next(chunk, 64, now);
+      sl.feed(chunk, c);
+      if (!c && !blocked) { blocked = true; blockedSince = now; }
+      if (c && blocked) { waits.push_back(now - blockedSince); blocked = false; }
+      now += 10;
+    }
+    CHECK(sl.tx.size() == 6);
+    const vector<uint8_t> pulseTx = {0x78, 0x00, 0xA8, 0x01};
+    for (int k = 0; k < 2 && sl.tx.size() == 6; ++k) { CHECK(sl.tx[3 * k] == pulseTx); CHECK(planeIs(sl.tx, 3 * k + 1, contrast[k], true, P[0][k])); }
+    CHECK(waits.size() >= 2);
+    for (uint32_t w : waits) CHECK(w >= 480);              // hold 500 measured from the pulse's last byte (10-step clock)
+    CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
+  }
   // Setup command transaction decodes exactly.
   { sda_high_bit = 0; tablesInit();
     Settings s = settingsDefault(); s.osc = 0xF; s.divider = 2; s.precharge1 = 2; s.precharge2 = 3; s.vcomh = 1;
@@ -159,12 +185,22 @@ int main() {
     s.divider = 16; rowAdjust(R_DIVIDER, 1, s, true); CHECK(s.divider == 1);
     s.plane_us = 0; rowAdjust(R_PLANE_TIME, -1, s, true); CHECK(s.plane_us == 20000);
     s.demo = D_PLANE_BARS; s.bits = 3; rowAdjust(R_RESET, 1, s, true); CHECK(s.bits == 2 && s.demo == D_PLANE_BARS);
+    // V63ed mux rows: default Pulse, 2 rows, 400 us; low/hold rows only in Pulse; low 2..16; hold 0..2000.
+    CHECK(s.mux_sync == MUX_PULSE && s.mux_low == 2 && s.mux_hold_us == 400);
+    CHECK(rowStep(R_MUX, 1, s) == R_MUX_LOW && rowStep(R_MUX_LOW, 1, s) == R_MUX_HOLD);
+    rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_REWRITE && rowStep(R_MUX, 1, s) == R_PRE1);
+    rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PULSE);
+    rowAdjust(R_MUX_LOW, -1, s, true); CHECK(s.mux_low == 16); rowAdjust(R_MUX_LOW, 1, s, true); CHECK(s.mux_low == 2);
+    for (int i = 0; i < 40; ++i) rowAdjust(R_MUX_HOLD, 1, s, true); CHECK(s.mux_hold_us <= 2000);
+    { char l2[24], v2[24]; s.mux_low = 2; rowText(R_MUX_LOW, s, true, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "2 rows A8 01") == 0);
+      rowText(R_MUX, s, false, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "Pulse") == 0); }
     char l[24], v[24];
     s = settingsDefault(); rowText(R_DIVIDER, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(l, "Divider") == 0 && strcmp(v, "1/1 ~87Hz") == 0);
     rowText(R_SPI_CLOCK, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "n/a") == 0);
     rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
     Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
     CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_us <= 20000);
+    CHECK(bad.mux_sync <= MUX_PULSE && bad.mux_low >= 2 && bad.mux_low <= 16 && bad.mux_hold_us <= 2000);
   }
   printf("[OLED2] one plane = %zu stream bytes: %.1f ms at a 2 MHz phase clock, %.1f ms at 8 MHz\n", onePlane, onePlane * 4 / 2000.0, onePlane * 4 / 8000.0);
   printf("oled2_stream_test: %s (%d failed)\n", fails ? "FAIL" : "ok", fails);

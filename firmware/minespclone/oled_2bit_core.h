@@ -114,18 +114,21 @@ static uint16_t buildTail(uint8_t* out, uint16_t cap) {
 }
 
 // ---------------------------------------------------------------- plane stream ----------------------------------------
-// [head k][1024 data bytes of plane k][tail] for k = 0..nplanes-1, then again: either a fixed number of planes
+// [pre][wait][head k][1024 data bytes of plane k][tail] for k = 0..nplanes-1, then again: either a fixed number of planes
 // (blocking sends) or until stopped (asynchronous refresh). Two plane sets: at the end of a full cycle the stream
 // switches to the other set if swap_req is set (double buffering). hold_cycles > 0 holds each plane until that many
-// clock cycles have passed since it started (the "plane time" / vsync setting). next() fills a chunk of up to max bytes
+// clock cycles have passed since it started (the "plane time" / vsync setting). pre (optional, V63ed) is the mux pulse:
+// a command transaction setting a tiny mux ratio, then pre_hold_cycles of waiting before the head (which restores
+// A8 3F), so the panel's row counter wraps and the frame restarts with the plane. next() fills a chunk of up to max bytes
 // (max >= 7) and returns 0 both when finished and while holding; check `finished`.
 static const uint16_t PLANE_BYTES = 1024;
 struct PlaneStream {
   const uint8_t* head[MAX_PLANES] = {}; uint16_t headLen[MAX_PLANES] = {};
   const uint8_t* plane[2][MAX_PLANES] = {};
   const uint8_t* tail = nullptr; uint16_t tailLen = 0;
+  const uint8_t* pre = nullptr; uint16_t preLen = 0; uint32_t pre_hold_cycles = 0, pre_t0 = 0; bool pre_done = false;
   uint8_t nplanes = 2, cur = 0, set = 0;
-  uint16_t hp = 0, dp = 0, tp = 0;
+  uint16_t hp = 0, dp = 0, tp = 0, pp = 0;
   volatile bool swap_req = false;
   volatile bool loop = false;
   volatile uint8_t planes_left = 0;
@@ -133,7 +136,7 @@ struct PlaneStream {
   uint32_t hold_cycles = 0, plane_t0 = 0;
   bool started = false, holding = false, finished = false;
   void begin(bool looping, uint8_t planes) {
-    cur = 0; hp = dp = tp = 0; planes_left = planes; loop = looping; finished = false; started = false; holding = false;
+    cur = 0; hp = dp = tp = pp = 0; pre_done = false; planes_left = planes; loop = looping; finished = false; started = false; holding = false;
   }
   void requestStop() { planes_left = 1; loop = false; }   // ends after the plane in progress (a whole transaction)
   OLED2_ISR size_t next(uint8_t* out, size_t max, uint32_t now) {
@@ -141,12 +144,14 @@ struct PlaneStream {
     while (n < max && !finished) {
       if (holding) { if ((uint32_t)(now - plane_t0) < hold_cycles) break; holding = false; }
       if (!started) { started = true; plane_t0 = now; }
-      if (hp < headLen[cur]) out[n++] = head[cur][hp++];
+      if (pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) pre_t0 = now; }
+      else if (preLen && !pre_done) { if ((uint32_t)(now - pre_t0) < pre_hold_cycles) break; pre_done = true; }
+      else if (hp < headLen[cur]) out[n++] = head[cur][hp++];
       else if (dp < PLANE_BYTES) { if (max - n < 7) break; expandByte(plane[set][cur][dp], out + n); n += 7; ++dp; }
       else if (tp < tailLen) out[n++] = tail[tp++];
       else {
         ++planes_done;
-        hp = dp = tp = 0; started = false;
+        hp = dp = tp = pp = 0; pre_done = false; started = false;
         if (++cur >= nplanes) { cur = 0; ++cycles_done; if (swap_req) { set ^= 1; swap_req = false; } }
         if (!loop) { if (planes_left) --planes_left; if (!planes_left) { finished = true; break; } }
         if (hold_cycles) { holding = true; break; }
@@ -249,13 +254,18 @@ struct Settings {
   uint8_t demo, bits, contrast[MAX_PLANES], transport, spi_clock, sda_swap, double_buf;
   uint16_t plane_us;                                     // 0 = as fast as the transport goes
   uint8_t mux_sync, precharge1, precharge2, osc, divider, vcomh;
+  // V63ed: mux_sync 0 off, 1 rewrite A8 3F before each plane, 2 pulse: A8 (mux_low - 1), wait mux_hold_us, then A8 3F.
+  uint8_t mux_low;                                       // rows during the pulse, 2..16 (owner: 2 works, 1 does not)
+  uint16_t mux_hold_us;
 };
+enum MuxMode : uint8_t { MUX_OFF = 0, MUX_REWRITE, MUX_PULSE };
 static Settings settingsDefault() {
   Settings s;
   s.demo = D_BANDS; s.bits = 2;
   s.contrast[0] = 255; s.contrast[1] = 128; s.contrast[2] = 64; s.contrast[3] = 32;
   s.transport = T_I2C; s.spi_clock = 1; s.sda_swap = 0; s.double_buf = 0; s.plane_us = 0;
-  s.mux_sync = 1; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.divider = 1; s.vcomh = 3;
+  s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.divider = 1; s.vcomh = 3;
+  s.mux_low = 2; s.mux_hold_us = 400;
   return s;
 }
 static void settingsClamp(Settings& s) {
@@ -263,7 +273,10 @@ static void settingsClamp(Settings& s) {
   if (s.demo >= D_COUNT) s.demo = d.demo;
   if (s.bits < 1 || s.bits > MAX_PLANES) s.bits = d.bits;
   if (s.transport >= T_COUNT) s.transport = d.transport;
-  s.spi_clock &= 7; s.sda_swap &= 1; s.double_buf &= 1; s.mux_sync &= 1; s.vcomh &= 3; s.osc &= 15;
+  s.spi_clock &= 7; s.sda_swap &= 1; s.double_buf &= 1; s.vcomh &= 3; s.osc &= 15;
+  if (s.mux_sync > MUX_PULSE) s.mux_sync = d.mux_sync;
+  if (s.mux_low < 2 || s.mux_low > 16) s.mux_low = d.mux_low;
+  if (s.mux_hold_us > 2000) s.mux_hold_us = d.mux_hold_us;
   if (s.plane_us > 20000) s.plane_us = 20000;
   if (s.precharge1 < 1 || s.precharge1 > 15) s.precharge1 = d.precharge1;
   if (s.precharge2 < 1 || s.precharge2 > 15) s.precharge2 = d.precharge2;
@@ -284,9 +297,12 @@ static unsigned refreshEstimateHz(const Settings& s) {
 
 // HUD rows. Plane brightness rows exist only for planes in use; SPI rows say n/a on the I2C transport.
 enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3, R_TRANSPORT, R_SPI_CLOCK, R_LINES,
-                     R_BUFFER, R_PLANE_TIME, R_MUX, R_PRE1, R_PRE2, R_OSC, R_DIVIDER, R_VCOMH, R_RESET, R_COUNT };
+                     R_BUFFER, R_PLANE_TIME, R_MUX, R_MUX_LOW, R_MUX_HOLD, R_PRE1, R_PRE2, R_OSC, R_DIVIDER, R_VCOMH,
+                     R_RESET, R_COUNT };
 static inline bool rowVisible(uint8_t r, const Settings& s) {
-  return !(r >= R_PLANE0 && r <= R_PLANE3) || (unsigned)(r - R_PLANE0) < s.bits;
+  if (r >= R_PLANE0 && r <= R_PLANE3) return (unsigned)(r - R_PLANE0) < s.bits;
+  if (r == R_MUX_LOW || r == R_MUX_HOLD) return s.mux_sync == MUX_PULSE;
+  return true;
 }
 static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visible row, wrapping
   for (int i = 0; i < R_COUNT; ++i) { r = (uint8_t)((r + (dir < 0 ? R_COUNT - 1 : 1)) % R_COUNT); if (rowVisible(r, s)) return r; }
@@ -295,7 +311,8 @@ static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visibl
 static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_t ln, char* value, size_t vn) {
   static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Transport",
                                                    "SPI speed", "SPI lines", "Buffering", "Plane time", "Mux sync",
-                                                   "Precharge 1", "Precharge 2", "Osc freq", "Divider", "VCOMH", "Reset defaults"};
+                                                   "Mux low", "Mux hold", "Precharge 1", "Precharge 2", "Osc freq",
+                                                   "Divider", "VCOMH", "Reset defaults"};
   if (r < R_COUNT) copyP(label, ln, LABELS[r]); else snprintf(label, ln, "?");
   const bool spi = s.transport != T_I2C;
   switch (r) {
@@ -307,7 +324,9 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_LINES: snprintf(value, vn, "%s", spi ? (s.sda_swap ? "Swapped" : "Normal") : "n/a"); break;
     case R_BUFFER: snprintf(value, vn, "%s", s.transport == T_SPI_ASYNC ? (s.double_buf ? "Double" : "Single") : "n/a"); break;
     case R_PLANE_TIME: if (s.plane_us) snprintf(value, vn, "%u us", (unsigned)s.plane_us); else snprintf(value, vn, "free"); break;
-    case R_MUX: snprintf(value, vn, "%s", spi ? (s.mux_sync ? "On" : "Off") : "n/a"); break;
+    case R_MUX: snprintf(value, vn, "%s", s.mux_sync == MUX_PULSE ? "Pulse" : s.mux_sync == MUX_REWRITE ? "Rewrite" : "Off"); break;
+    case R_MUX_LOW: snprintf(value, vn, "%u rows A8 %02X", (unsigned)s.mux_low, (unsigned)(s.mux_low - 1)); break;
+    case R_MUX_HOLD: snprintf(value, vn, "%u us", (unsigned)s.mux_hold_us); break;
     case R_PRE1: snprintf(value, vn, "%u", (unsigned)s.precharge1); break;
     case R_PRE2: snprintf(value, vn, "%u", (unsigned)s.precharge2); break;
     case R_OSC: snprintf(value, vn, "%u", (unsigned)s.osc); break;
@@ -334,7 +353,9 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk) {
     case R_LINES: s.sda_swap ^= 1; return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
     case R_PLANE_TIME: { int v = (int)s.plane_us + d * 250; if (v < 0) v = 20000; if (v > 20000) v = 0; s.plane_us = (uint16_t)v; return CH_HEADS; }
-    case R_MUX: s.mux_sync ^= 1; return CH_HEADS;
+    case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PULSE); return CH_HEADS;
+    case R_MUX_LOW: s.mux_low = (uint8_t)wrap(s.mux_low + d, 2, 16); return CH_HEADS;
+    case R_MUX_HOLD: { int v = (int)s.mux_hold_us + d * 50; if (v < 0) v = 2000; if (v > 2000) v = 0; s.mux_hold_us = (uint16_t)v; return CH_HEADS; }
     case R_PRE1: s.precharge1 = (uint8_t)wrap(s.precharge1 + d, 1, 15); return CH_SETUP;
     case R_PRE2: s.precharge2 = (uint8_t)wrap(s.precharge2 + d, 1, 15); return CH_SETUP;
     case R_OSC: s.osc = (uint8_t)wrap(s.osc + d, 0, 15); return CH_SETUP;

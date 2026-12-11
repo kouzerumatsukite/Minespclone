@@ -36,6 +36,7 @@ static uint32_t stat_ms = 0, stat_planes = 0, stat_frames = 0;
 static float plane_rate = 0.0f, frame_rate = 0.0f;
 static bool spi_open = false;
 static bool settings_loaded = false;
+static const uint16_t PRE_CAP = 48;                    // mux pulse transaction (SPI)
 
 static bool spiAvailable() {
 #if OLED2_SPI_HW
@@ -172,7 +173,7 @@ static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
   for (int k = 0; k < cur.bits; ++k) {
     stream.head[k] = stream_buf + k * HEAD_CAP;
-    stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != 0);
+    stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF);
     if (!stream.headLen[k]) return false;
   }
   stream.tail = stream_buf + MAX_PLANES * HEAD_CAP;
@@ -180,6 +181,12 @@ static bool buildStreams() {
   uint8_t cmds[8]; const unsigned nc = setupCommands(cur, cmds);
   setup_stream = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP;
   setup_len = buildCommands(setup_stream, 96, addr, cmds, nc);
+  // V63ed: mux pulse before each plane: A8 (rows - 1) now, the head's A8 3F after the hold.
+  uint8_t* pre = setup_stream + 96;
+  const uint8_t pulse[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
+  stream.pre = pre;
+  stream.preLen = cur.mux_sync == MUX_PULSE ? buildCommands(pre, PRE_CAP, addr, pulse, 2) : 0;
+  stream.pre_hold_cycles = (uint32_t)cur.mux_hold_us * cyclesPerUs();
   stream.nplanes = cur.bits;
   stream.hold_cycles = (uint32_t)cur.plane_us * cyclesPerUs();
   return stream.tailLen && setup_len;
@@ -220,7 +227,7 @@ static bool sessionStart(const Settings& want) {
       ok = bufs[s][k] != nullptr;
     }
   if (ok && cur.transport != T_I2C) {
-    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + 96);
+    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + 96 + PRE_CAP);
     ok = stream_buf != nullptr;
   }
   if (!ok) {
@@ -248,9 +255,12 @@ static bool sessionStart(const Settings& want) {
               (unsigned)((cur.precharge2 << 4) | cur.precharge1), (unsigned)VCOMH_CODES[cur.vcomh & 3],
               (unsigned)cur.plane_us, (unsigned)ESP.getFreeHeap());
   if (cur.transport != T_I2C)
-    platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, mux sync %s, %s buffering\n",
+    platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, %s buffering\n",
                 (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 1000UL), (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 3000UL),
-                cur.sda_swap ? "swapped" : "normal", cur.mux_sync ? "on" : "off", nsets == 2 ? "double" : "single");
+                cur.sda_swap ? "swapped" : "normal", nsets == 2 ? "double" : "single");
+  if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
+                                             (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
+  else platformLog("[OLED2] mux sync %s\n", cur.mux_sync == MUX_REWRITE ? "rewrite (A8 3F before each plane)" : "off");
   return true;
 #else
   (void)want;
@@ -298,8 +308,13 @@ static void present() {
       for (int k = 0; k < cur.bits; ++k) {
         const uint32_t t0 = micros();
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
-        const uint8_t c[2] = {0x81, cur.contrast[k]};
-        i2cCommands(c, 2);
+        if (cur.mux_sync == MUX_PULSE) {                // V63ed: mux pulse, then restore with the contrast
+          const uint8_t low[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
+          i2cCommands(low, 2);
+          delayMicroseconds(cur.mux_hold_us);
+        }
+        if (cur.mux_sync != MUX_OFF) { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
+        else { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
         oled.display(0, 0, 128, 64);
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
         holdUntil(t0, cur.plane_us);
@@ -329,7 +344,8 @@ static void updateRate(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- settings file ---------------------------------------
-// /oled2.cfg: 'O' '2', version, gameplay flag, sizeof(Settings), Settings. Anything else is ignored (defaults).
+// /oled2.cfg: 'O' '2', version (2 since V63ed), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
+// (defaults), so a V63ea..V63ec file is dropped once.
 static void settingsLoad() {
   if (settings_loaded) return;
   settings_loaded = true;
@@ -337,7 +353,7 @@ static void settingsLoad() {
   File f = LittleFS.open(CFG_PATH, "r");
   if (!f) return;
   uint8_t h[5]; Settings s;
-  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 1 && h[4] == sizeof(Settings) &&
+  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 2 && h[4] == sizeof(Settings) &&
       f.read((uint8_t*)&s, sizeof s) == (int)sizeof s) {
     settingsClamp(s); saved = s; live = s; gameplay = h[3] != 0;
   }
@@ -347,7 +363,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 1, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};
+  const uint8_t h[5] = {'O', '2', 2, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ed: version 2 (mux pulse)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
