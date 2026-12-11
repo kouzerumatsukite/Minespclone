@@ -37,6 +37,9 @@ static bool sentCommand(uint8_t a, uint8_t b) {   // the pair a b appears in the
   return false;
 }
 static void key(int nav, int adj, bool sel) { handleMenuAction(nav, adj, sel); }
+// V63eu: in the tuning demo Left/Right pick the row and Up/Down change the value (Up = +1).
+static void row(int d) { handleMenuAction(0, d, false); }
+static void val(int d) { handleMenuAction(-d, 0, false); }
 
 int main() {
   g_fs_root = "/tmp/mock_fs_oled2"; system("rm -rf /tmp/mock_fs_oled2 && mkdir -p /tmp/mock_fs_oled2");
@@ -79,29 +82,29 @@ int main() {
 
   // ---- HUD: up/down move rows and wrap, left/right change the value ------------------------------------------------
   CHECK(oled2::demo_row == oled2::R_DEMO);
-  key(-1, 0, false); CHECK(oled2::demo_row == oled2::R_RESET);                   // up from the first row wraps
-  key(1, 0, false); CHECK(oled2::demo_row == oled2::R_DEMO);
-  key(0, 1, false); CHECK(oled2::live.demo == oled2::D_GRADIENT);                 // demo 1
-  key(1, 0, false); CHECK(oled2::demo_row == oled2::R_BITS);
+  row(-1); CHECK(oled2::demo_row == oled2::R_RESET);                   // up from the first row wraps
+  row(1); CHECK(oled2::demo_row == oled2::R_DEMO);
+  val(1); CHECK(oled2::live.demo == oled2::D_GRADIENT);                 // demo 1
+  row(1); CHECK(oled2::demo_row == oled2::R_BITS);
   { const int i0 = oled.inits;
-    key(0, 1, false); CHECK(oled2::cur.bits == 3 && oled2::sessionActive());      // restart with 3 planes
+    val(1); CHECK(oled2::cur.bits == 3 && oled2::sessionActive());      // restart with 3 planes
     CHECK(oled.inits == i0); }                                                   // V63eb: I2C restart keeps the panel
   { const int d2 = oled.displays; oled2::service(); CHECK(oled.displays == d2 + 3); CHECK(oled.bright_at[(d2 + 2) & 255] == 64); }
-  key(1, 0, false); key(1, 0, false); CHECK(oled2::demo_row == oled2::R_PLANE1);
-  key(0, -1, false); CHECK(oled2::live.contrast[1] == 127 && oled2::cur.contrast[1] == 127);   // V63ej: 1 per press
+  row(1); row(1); CHECK(oled2::demo_row == oled2::R_PLANE1);
+  val(-1); CHECK(oled2::live.contrast[1] == 127 && oled2::cur.contrast[1] == 127);   // V63ej: 1 per press
   { const int d3 = oled.displays; oled2::service(); CHECK(oled.bright_at[(d3 + 1) & 255] == 127); }
-  for (int i = 0; i < 20 && oled2::demo_row != oled2::R_PRE1; ++i) key(1, 0, false);
+  for (int i = 0; i < 20 && oled2::demo_row != oled2::R_PRE1; ++i) row(1);
   CHECK(oled2::demo_row == oled2::R_PRE1);
-  oled.ncmds = 0; key(0, 1, false); CHECK(oled2::cur.precharge1 == 2 && sentCommand(0xD9, 0xF2));
+  oled.ncmds = 0; val(1); CHECK(oled2::cur.precharge1 == 2 && sentCommand(0xD9, 0xF2));
   // Fewer bits hide a plane row the cursor is on: it moves to a visible row.
   oled2::demo_row = oled2::R_PLANE2; key(0, 0, false);
-  oled2::demo_row = oled2::R_BITS; key(0, -1, false); key(0, -1, false);         // 3 -> 2 -> 1 bit
+  oled2::demo_row = oled2::R_BITS; val(-1); val(-1);         // 3 -> 2 -> 1 bit
   CHECK(oled2::cur.bits == 1);
-  oled2::demo_row = oled2::R_PLANE2; key(0, 1, false);                           // row hidden: adjust lands elsewhere
+  oled2::demo_row = oled2::R_PLANE2; val(1);                           // row hidden: adjust lands elsewhere
   CHECK(oled2::rowVisible(oled2::demo_row, oled2::live));
-  oled2::demo_row = oled2::R_BITS; key(0, 1, false); CHECK(oled2::cur.bits == 2);
+  oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 2);
   // Moving demo: blocking transport draws a new frame each pass.
-  oled2::demo_row = oled2::R_DEMO; while (oled2::live.demo != oled2::D_MOTION_RIGHT) key(0, 1, false);
+  oled2::demo_row = oled2::R_DEMO; while (oled2::live.demo != oled2::D_MOTION_RIGHT) val(1);
   { const uint32_t f0 = oled2::demo_frame; oled2::service(); oled2::service(); CHECK(oled2::demo_frame == f0 + 2); }
 
   // ---- Select -> plain 1-bit prompt (grey session stopped, panel set up again); Cancel goes back to the demo ---------
@@ -128,7 +131,7 @@ int main() {
 
   // Yes: saved to the file and used for gameplay.
   selectRow(MENU_ITEM_OLED2_DEMO);
-  oled2::demo_row = oled2::R_BITS; key(0, 1, false); CHECK(oled2::cur.bits == 3);
+  oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
   { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 6 && h[4] == 24); f.close(); } }
@@ -165,7 +168,7 @@ int main() {
     CHECK(subchunk_pool == nullptr);
     selectRow(MENU_ITEM_OLED2_DEMO);
     oled2::demo_row = oled2::R_DEMO;
-    while (oled2::live.demo != oled2::D_GAME_LIVE) key(0, 1, false);
+    while (oled2::live.demo != oled2::D_GAME_LIVE) val(1);
     oled2::service();
     CHECK(oled2::game_world && subchunk_pool != nullptr && active_pool_slots <= 24);
     CHECK(oled2::game_renders >= 1);
@@ -174,16 +177,16 @@ int main() {
       oled2::service(); oled2::service();
       CHECK(oled2::game_renders == r0 + 2 && oled2::demo_frame == f0 + 2 && player.yaw != y0); }
     // Screenshot: a new spot, rendered once; HUD moves do not render again; a new bit depth does.
-    key(0, 1, false); oled2::service();
+    val(1); oled2::service();
     CHECK(oled2::live.demo == oled2::D_GAME_SHOT && oled2::game_world && oled2::game_world_demo == oled2::D_GAME_SHOT);
     { const uint32_t r1 = oled2::game_renders;
-      oled2::service(); oled2::service(); key(1, 0, false); oled2::service(); key(-1, 0, false); oled2::service();
+      oled2::service(); oled2::service(); row(1); oled2::service(); row(-1); oled2::service();
       CHECK(oled2::game_renders == r1);
-      oled2::demo_row = oled2::R_BITS; key(0, 1, false); oled2::service();
+      oled2::demo_row = oled2::R_BITS; val(1); oled2::service();
       CHECK(oled2::cur.bits == 4 || oled2::cur.bits == 3);
       CHECK(oled2::game_renders > r1); oled2::demo_row = oled2::R_DEMO; }
     // Another demo: the demo world is released and the player is back.
-    key(0, 1, false); oled2::service();
+    val(1); oled2::service();
     CHECK(oled2::live.demo == oled2::D_BANDS && !oled2::game_world && subchunk_pool == nullptr);
     CHECK(player.x == p0.x && player.z == p0.z && player.yaw == p0.yaw);
     // Many random spots: every one loads (or falls back to the centre).
@@ -191,7 +194,7 @@ int main() {
       CHECK(ok == 30); CHECK(subchunk_pool == nullptr && player.x == p0.x); }
     // Failure (a world already in memory): the body says so, nothing is touched.
     static SubChunk fake[1]; subchunk_pool = fake;
-    key(0, -1, false); key(0, -1, false); oled2::service();
+    val(-1); val(-1); oled2::service();
     CHECK(oled2::live.demo == oled2::D_GAME_LIVE && !oled2::game_world && oled2::game_failed_demo == oled2::D_GAME_LIVE);
     CHECK(subchunk_pool == fake);
     { int lit = 0; for (int y = 28; y < 48; ++y) for (int x = 0; x < 128; ++x) lit += levelAt(x, y) != 0; CHECK(lit > 60); }
@@ -206,20 +209,20 @@ int main() {
     tick(0, 200);
     selectRow(MENU_ITEM_OLED2_DEMO); CHECK(oled2::demoActive());
     oled2::demo_row = oled2::R_PLANE1; const int c0 = oled2::live.contrast[1];
-    tick(1u << 3, 100); CHECK(oled2::live.contrast[1] == c0 + 1);                   // press: +1
-    tick(1u << 3, 300); CHECK(oled2::live.contrast[1] == c0 + 1);                   // held 300 ms: no repeat yet
-    for (int i = 0; i < 9; ++i) tick(1u << 3, 100);                                // 400..1200 ms: 8 repeats
+    tick(1u << 0, 100); CHECK(oled2::live.contrast[1] == c0 + 1);                   // press: +1
+    tick(1u << 0, 300); CHECK(oled2::live.contrast[1] == c0 + 1);                   // held 300 ms: no repeat yet
+    for (int i = 0; i < 9; ++i) tick(1u << 0, 100);                                // 400..1200 ms: 8 repeats
     const int c1 = oled2::live.contrast[1]; CHECK(c1 == c0 + 1 + 7 * 1 + 1 * 4);   // repeats at 500..1200 ms: 7 x1, then x4
-    tick(0, 100); tick(1u << 2, 100); CHECK(oled2::live.contrast[1] == c1 - 1);      // fresh press: 1 again
+    tick(0, 100); tick(1u << 1, 100); CHECK(oled2::live.contrast[1] == c1 - 1);      // fresh press: 1 again
     tick(0, 100);
     oled2::demo_row = oled2::R_BITS; const uint8_t b0 = oled2::live.bits;           // Bit depth: once per press
-    tick(1u << 2, 100); const uint8_t b1 = oled2::live.bits; CHECK(b1 != b0);
-    for (int i = 0; i < 12; ++i) tick(1u << 2, 100);
+    tick(1u << 1, 100); const uint8_t b1 = oled2::live.bits; CHECK(b1 != b0);
+    for (int i = 0; i < 12; ++i) tick(1u << 1, 100);
     CHECK(oled2::live.bits == b1);
     tick(0, 100);
     // V63ek Park on I2C: each plane is A8 3F + contrast, the plane, then A8 01 (parked until the next plane).
     oled2::demo_row = oled2::R_MUX;
-    for (int i = 0; i < 4 && oled2::live.mux_sync != oled2::MUX_PARK; ++i) key(0, 1, false);
+    for (int i = 0; i < 4 && oled2::live.mux_sync != oled2::MUX_PARK; ++i) val(1);
     CHECK(oled2::live.mux_sync == oled2::MUX_PARK && oled2::cur.mux_sync == oled2::MUX_PARK);
     { oled2::service(); oled.ncmds = 0; const int d6 = oled.displays; oled2::present();
       // V63ep/V63eq: with the C8h beam the head also resets the start line; the park is A8 01 alone. The default
@@ -260,6 +263,12 @@ int main() {
       oled.ncmds = 0; const int da = oled.displays; oled2::present();
       int at81 = -1; for (int i = 0; i < oled.ncmds; ++i) if (oled.cmds[i] == 0x81) { at81 = i; break; }
       CHECK(at81 >= 0 && oled.cmd_disp[at81] == da + 3 && oled.disp_y[(da + 3) & 255] == 24);
+      // V63eu: Park with release 2: no command before the first page; the unpark after 2 bands; the park after the plane.
+      oled2::cur.mux_sync = oled2::MUX_PARK; oled2::cur.release_page = 2; oled2::present();
+      oled.ncmds = 0; const int db = oled.displays; oled2::present();
+      at81 = -1; for (int i = 0; i < oled.ncmds; ++i) if (oled.cmds[i] == 0x81) { at81 = i; break; }
+      CHECK(at81 >= 0 && oled.cmd_disp[at81] == db + 2 && oled.cmds[at81 + 2] == 0xA8 && oled.cmds[at81 + 3] == 0x3F);
+      CHECK(oled.cmd_disp[0] == db + 2);                                   // nothing was sent before the first band
       oled2::cur = oled2::live; }
     // V63er: Show plane on I2C: a hidden plane is sent black outside the HUD pages, the drawing buffer comes back intact,
     // and the mask is not kept after the demo.

@@ -416,6 +416,12 @@ int main() {
     rowAdjust(R_RELEASE, -1, t, true); rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(t.release_page == 7 && strcmp(va, "page 7") == 0);
     rowAdjust(R_RELEASE, 1, t, true); rowAdjust(R_RELEASE, 1, t, true); CHECK(t.release_page == 0 && rowRepeats(R_RELEASE));
     Settings bad = settingsDefault(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == 1 && bad.release_page == 8);
+    // V63eu: Park takes the release too: "start" (0, as before) .. page 7; the default "end" reads as start there.
+    Settings pk = settingsDefault(); pk.mux_sync = MUX_PARK; CHECK(rowVisible(R_RELEASE, pk) && releasePage(pk) == 0);
+    rowText(R_RELEASE, pk, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "start") == 0);
+    rowAdjust(R_RELEASE, -1, pk, true); CHECK(releasePage(pk) == 7);
+    rowAdjust(R_RELEASE, 1, pk, true); CHECK(releasePage(pk) == 0); rowAdjust(R_RELEASE, 1, pk, true); CHECK(releasePage(pk) == 1);
+    rowText(R_RELEASE, pk, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "page 1") == 0);
   }
 
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits

@@ -208,9 +208,12 @@ static bool buildStreams() {
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
   stream.show_mask = show_mask; stream.hud_pages = hudPages();   // V63er
   // V63et: page by page for a reversed write order or an early Park+write release.
-  const bool paged = cur.write_rev || (cur.mux_sync == MUX_PARKW && cur.release_page < 8);
+  // V63eu: Park also takes a late release (contrast + full mux after page r of the write, no show wait).
+  const uint8_t rp = releasePage(cur);
+  const bool relStyle = cur.mux_sync == MUX_PARKW || (cur.mux_sync == MUX_PARK && rp > 0);
+  const bool paged = cur.write_rev || (relStyle && rp < 8);
   stream.paged = paged; stream.page_rev = cur.write_rev != 0;
-  stream.release_page = cur.mux_sync == MUX_PARKW ? cur.release_page : 8;
+  stream.release_page = relStyle ? rp : 8;
   if (paged)
     for (uint8_t p = 0; p < 8; ++p) {
       uint8_t* pb = stream_buf + STREAM_FIXED + p * PAGE_HDR_CAP;
@@ -219,7 +222,7 @@ static bool buildStreams() {
     }
   for (int k = 0; k < cur.bits; ++k) {
     stream.head[k] = stream_buf + k * HEAD_CAP;
-    if (cur.mux_sync == MUX_PARKW) {                     // V63es: addressing only; contrast + mux in the unpark
+    if (relStyle) {                                      // V63es/V63eu: addressing only; contrast + mux in the unpark
       stream.headLen[k] = paged ? 0 : buildDataHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr);   // V63et: pages address themselves
       const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
       uint8_t* ub = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + k * UNPARK_CAP;
@@ -235,7 +238,7 @@ static bool buildStreams() {
                                     cur.scan_flip && muxLowUsed(cur));   // V63ep: start line 0 again after the low-mux phase
       stream.unparkLen[k] = 0;
     }
-    if (!stream.headLen[k] && !(paged && cur.mux_sync == MUX_PARKW)) return false;
+    if (!stream.headLen[k] && !(paged && relStyle)) return false;
   }
   stream.tail = stream_buf + MAX_PLANES * HEAD_CAP;
   stream.tailLen = buildTail(stream_buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
@@ -428,6 +431,8 @@ static void present() {
         const uint32_t slw = startLineWaitUs(cur);      // V63eq: C8h start line, one frame after the low mux
         const uint8_t sl[1] = {lowStartLine(cur)};
         const bool pw = cur.mux_sync == MUX_PARKW;      // V63es Park+write
+        const uint8_t rp = releasePage(cur);            // V63eu: Park with a late release too
+        const bool relStyle = pw || (cur.mux_sync == MUX_PARK && rp > 0);
         if (pw && i2c_parked) {                         // the beam must have finished its frame before the write
           holdUntil(i2c_park_us, parkwGapUs(cur));
           if (cur.scan_flip) i2cCommands(sl, 1);
@@ -442,7 +447,7 @@ static void present() {
           if (slw) { holdUntil(i2c_park_us, slw); i2cCommands(sl, 1); }
           holdUntil(i2c_park_us, cur.mux_hold_us);
         }
-        if (pw) {}                                      // V63es: contrast and full mux only after the write
+        if (relStyle) {}                                // V63es/V63eu: contrast and full mux come with the release
         else if (cur.mux_sync == MUX_OFF) { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
         else if (cur.scan_flip && muxLowUsed(cur)) {   // V63ep: full mux and start line 0 again
           const uint8_t c[5] = {0xA8, 0x3F, 0x40, 0x81, cur.contrast[k]}; i2cCommands(c, 5);
@@ -456,13 +461,13 @@ static void present() {
         if (cur.scan_flip) mirrorPlane(fb);            // V63en: C8h scan: send the plane mirrored ...
         // V63et: page by page for a reversed order or an early Park+write release (LovyanGFX display() of one
         // 8-row band per page); the unpark goes before write slot release_page.
-        const bool paged = cur.write_rev || (pw && cur.release_page < 8);
+        const bool paged = cur.write_rev || (relStyle && rp < 8);
         bool unparked = false; uint32_t tu = 0;
         const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
         if (!paged) oled.display(0, 0, 128, 64);
         else
           for (uint8_t j = 0; j < 8; ++j) {
-            if (pw && j == cur.release_page) { i2cCommands(u, cur.scan_flip ? 5 : 4); tu = micros(); unparked = true; }
+            if (relStyle && j == rp) { i2cCommands(u, cur.scan_flip ? 5 : 4); tu = micros(); unparked = true; }
             const uint8_t pg = cur.write_rev ? (uint8_t)(7 - j) : j;
             oled.display(0, pg * 8, 128, 8);
           }
@@ -805,10 +810,13 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     drawPrompt();
     return;
   }
-  if (nav) { demo_row = rowStep(demo_row, nav, live); demo_dirty = true; }
-  if (adj && repeat && !rowRepeats(demo_row)) adj = 0;   // V63ej: held Left/Right repeats only cheap rows
-  if (adj) {
-    const uint8_t ch = rowAdjust(demo_row, adj, live, spiAvailable(), repeat);
+  // V63eu: Left/Right pick the HUD row (the "<" ">" on the HUD), Up/Down change its value (Up = +1).
+  const int rowDir = adj, valDir = -nav;
+  if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; }
+  int vd = valDir;
+  if (vd && repeat && !rowRepeats(demo_row)) vd = 0;    // V63ej: a held key repeats only cheap rows
+  if (vd) {
+    const uint8_t ch = rowAdjust(demo_row, vd, live, spiAvailable(), repeat);
     if (!rowVisible(demo_row, live)) demo_row = rowStep(demo_row, -1, live);   // e.g. fewer bits hid this plane row
     demoApply(ch);
     demo_dirty = true;

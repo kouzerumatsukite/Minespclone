@@ -490,6 +490,13 @@ static uint32_t startLineDelayUs(const Settings& s) {    // the wait itself, wha
   if (s.osc < 8) w *= 2U;
   return w;
 }
+// V63eu: the release slot in effect: the unpark (contrast + full mux) goes before write slot r (pages already
+// written); 8 = after the whole plane (Park+write only). Park unparks right before the write by default (0, "start",
+// as before V63et) and parks right after it, so "end" would never show the plane: Park takes 0..7, 8 reads as 0.
+static inline uint8_t releasePage(const Settings& s) {
+  if (s.mux_sync == MUX_PARK) return s.release_page >= 8 ? 0 : s.release_page;
+  return s.release_page > 8 ? 8 : s.release_page;
+}
 // V63es Park+write: the gap from the park request to the next flush: the beam must have finished its frame (park
 // takes effect at its end) before the write starts; Mux hold can only make it longer.
 static uint32_t parkwGapUs(const Settings& s) {
@@ -560,7 +567,7 @@ enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3,
 static inline bool rowVisible(uint8_t r, const Settings& s) {
   if (r >= R_PLANE0 && r <= R_PLANE3) return (unsigned)(r - R_PLANE0) < s.bits;
   if (r == R_MUX_LOW || r == R_MUX_HOLD) return muxLowUsed(s);
-  if (r == R_RELEASE) return s.mux_sync == MUX_PARKW;   // V63et
+  if (r == R_RELEASE) return s.mux_sync == MUX_PARKW || s.mux_sync == MUX_PARK;   // V63et, V63eu: Park too
   return true;
 }
 static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visible row, wrapping
@@ -595,7 +602,13 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
       break;
     case R_SCAN: snprintf(value, vn, "%s", s.scan_flip ? "Down (C8)" : "Up (C0)"); break;   // V63en
     case R_WORDER: snprintf(value, vn, "%s", s.write_rev ? "Reversed" : "Normal"); break;   // V63et
-    case R_RELEASE: if (s.release_page >= 8) snprintf(value, vn, "end"); else snprintf(value, vn, "page %u", (unsigned)s.release_page); break;
+    case R_RELEASE: {                                   // V63eu: in Park, "start" (0) .. page 7; "end" only in Park+write
+      const uint8_t r = releasePage(s);
+      if (r >= 8) snprintf(value, vn, "end");
+      else if (r == 0) snprintf(value, vn, "start");
+      else snprintf(value, vn, "page %u", (unsigned)r);
+      break;
+    }
     case R_SHOW: {                                                   // V63er: "5 (0,2)" = planes 0 and 2 shown
       int at = snprintf(value, vn, "%u (", (unsigned)show_mask);
       bool first = true;
@@ -645,7 +658,7 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
     case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, 7); return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_SCAN: s.scan_flip ^= 1; return CH_SETUP | CH_DRAW;   // V63en: C0h/C8h, planes mirrored to match
     case R_WORDER: s.write_rev ^= 1; return CH_HEADS;            // V63et
-    case R_RELEASE: s.release_page = (uint8_t)wrap(s.release_page + d, 0, 8); return CH_HEADS;
+    case R_RELEASE: s.release_page = (uint8_t)wrap(releasePage(s) + d, 0, s.mux_sync == MUX_PARK ? 7 : 8); return CH_HEADS;
     case R_SHOW: show_mask = (uint8_t)wrap(show_mask + d, 1, 15); return CH_HEADS;   // V63er (not saved)
     case R_LINES: s.sda_swap ^= 1; return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
