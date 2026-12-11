@@ -186,7 +186,7 @@ static inline void renderLogWindow(OledMenuCanvas& c, const LogWindow& v) {
   c.clear();
   char right[16];
   if (v.scroll == 0) platformSnprintf(right, sizeof(right), "END"); else platformSnprintf(right, sizeof(right), "-%u", v.scroll);
-  titleBand(c, v.title, right, 12);
+  titleBand(c, v.title, right, 20);   // V63eo: "Minespclone Vxxyy" in About (was 12)
   for (unsigned r = 0; r < v.rows && r < LOG_ROWS; ++r) {
     const int y = 18 + (int)r * 9;
     c.drawTextClipped(1, y, v.lines[r], true, OLED_MENU_W - 4);   // V63de: Nx7, the TFT viewer's font; no row highlight

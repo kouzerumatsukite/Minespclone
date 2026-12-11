@@ -220,11 +220,13 @@ int main() {
     for (int i = 0; i < 4 && oled2::live.mux_sync != oled2::MUX_PARK; ++i) key(0, 1, false);
     CHECK(oled2::live.mux_sync == oled2::MUX_PARK && oled2::cur.mux_sync == oled2::MUX_PARK);
     { oled2::service(); oled.ncmds = 0; const int d6 = oled.displays; oled2::present();
-      const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + nb && oled.ncmds == nb * 6);
+      // V63ep: with the C8h beam the head also resets the start line and the park sets it to 64 - 2 = 62 (7Eh).
+      const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + nb && oled.ncmds == nb * 8);
       CHECK(oled2::cur.scan_flip == 1 && oled.first_at[d6 & 255] == oled2::rev8(oled_menu_canvas.pixels[7 * 128]));   // V63en: sent mirrored
-      for (int k = 0; k < nb && oled.ncmds == nb * 6; ++k) {
-        const uint8_t* c = oled.cmds + k * 6;
-        CHECK(c[0] == 0xA8 && c[1] == 0x3F && c[2] == 0x81 && c[3] == oled2::cur.contrast[k] && c[4] == 0xA8 && c[5] == 0x01);
+      for (int k = 0; k < nb && oled.ncmds == nb * 8; ++k) {
+        const uint8_t* c = oled.cmds + k * 8;
+        CHECK(c[0] == 0xA8 && c[1] == 0x3F && c[2] == 0x40 && c[3] == 0x81 && c[4] == oled2::cur.contrast[k] &&
+              c[5] == 0xA8 && c[6] == 0x01 && c[7] == 0x7E);
       } }
     key(0, 0, true); key(0, 1, false); key(0, 0, true);                              // prompt, No
     CHECK(!oled2::demoActive());

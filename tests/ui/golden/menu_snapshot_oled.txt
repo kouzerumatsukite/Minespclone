@@ -1,13 +1,13 @@
 # Menu characterization snapshot (display=TFT, OLED_MENU_PREVIEW=1)
 
 ## OLED view (shared descriptions, 2-row marquee)
-[MAIN c0] row1="Open a saved world or set up a world. Choose slot and mode before entering." (263px) row2="" (0px) maxT=139 hash_start=C3209857 hash_end=41A1CAF2
-[MAIN c1] row1="Tune the sub-chunk and region cache. Controls memory use and streaming capacity." (287px) row2="" (0px) maxT=163 hash_start=7F748241 hash_end=F9F0923A
-[MAIN c2] row1="Adjust render and ray traversal settings. Balance image detail against render speed." (289px) row2="" (0px) maxT=165 hash_start=B1AFEAB8 hash_end=868621C6
-[MAIN c3] row1="Choose how the world is drawn: output mode, interlacing and, on the OLED, brightness and invert" (334px) row2="" (0px) maxT=212 hash_start=45F439C6 hash_end=8940D673
-[MAIN c4] row1="Configure Wi-Fi mode and reconnect. Network status remains pinned below." (260px) row2="" (0px) maxT=136 hash_start=8E5471D4 hash_end=4189DBE9
-[MAIN c5] row1="Configure log recording, browse saved sessions, or view the live console. Manage stored log fil" (330px) row2="" (0px) maxT=216 hash_start=08024D1B hash_end=3CD9BA9D
-[MAIN c6] row1="About Minespclone, experimental features, and restarting the board." (236px) row2="" (0px) maxT=112 hash_start=63CB59BD hash_end=B874895C
+[MAIN c0] row1="Open a saved world or set up a world. Choose slot and mode before entering." (263px) row2="" (0px) maxT=139 hash_start=35B148FD hash_end=F9B65738
+[MAIN c1] row1="Tune the sub-chunk and region cache. Controls memory use and streaming capacity." (287px) row2="" (0px) maxT=163 hash_start=4D9FEAA7 hash_end=0DE19514
+[MAIN c2] row1="Adjust render and ray traversal settings. Balance image detail against render speed." (289px) row2="" (0px) maxT=165 hash_start=6B62A266 hash_end=AFB1B9F4
+[MAIN c3] row1="Choose how the world is drawn: output mode, interlacing and, on the OLED, brightness and invert" (334px) row2="" (0px) maxT=212 hash_start=B25382AC hash_end=84083D61
+[MAIN c4] row1="Configure Wi-Fi mode and reconnect. Network status remains pinned below." (260px) row2="" (0px) maxT=136 hash_start=20D5DA26 hash_end=81474D4F
+[MAIN c5] row1="Configure log recording, browse saved sessions, or view the live console. Manage stored log fil" (330px) row2="" (0px) maxT=216 hash_start=C437F22D hash_end=E247F233
+[MAIN c6] row1="About Minespclone, experimental features, and restarting the board." (236px) row2="" (0px) maxT=112 hash_start=C8118087 hash_end=4EF05DA6
 [PLAY c0] row1="World session is saved in each slot. Slot is saved in flash." (200px) row2="" (0px) maxT=76 hash_start=623D123E hash_end=4D352897
 [PLAY c1] row1="LCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync." (277px) row2="" (0px) maxT=153 hash_start=9696AE6E hash_end=75D668A4
 [PLAY c2] row1="Load saved world session from choosen slot." (156px) row2="" (0px) maxT=32 hash_start=A7A84144 hash_end=CB0DEA24
@@ -169,7 +169,7 @@ five shift states render differently: yes
 
 ## UI trace (serial)
 [UI] boot: menu on OLED, gameplay output on TFT
-[UI] OLED menu | page MINESPCLONE MENU
+[UI] OLED menu | page Minespclone  VTEST
 [UI] OLED menu | page PLAY GAME
 [UI] OLED menu | page ENGINE SETTINGS
 [UI] OLED menu | setting Chunk Steps: 4/tick -> 5/tick
@@ -180,4 +180,4 @@ five shift states render differently: yes
 [UI] OLED menu | Wi-Fi scan list
 [UI] VTEST gameplay started, shown on TFT screen, output mode 0 Normal
 [UI] gameplay stopped, back in the OLED menu
-[UI] OLED menu | page MINESPCLONE MENU
+[UI] OLED menu | page Minespclone  VTEST

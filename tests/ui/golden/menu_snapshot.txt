@@ -1,7 +1,7 @@
 # Menu characterization snapshot (display=TFT, OLED_MENU_PREVIEW=0)
 
 ## Items
-[MAIN] count=7 title="MINESPCLONE MENU"
+[MAIN] count=7 title="Minespclone  VTEST"
   0 id=1 label="Play Game" value=- desc="<ESC>[36mOpen a saved world<ESC>[0m or set up a world. Choose slot and mode before entering."
   1 id=2 label="Engine Settings" value=- desc="<ESC>[0mTune the sub-chunk and region cache. Controls memory use and streaming capacity."
   2 id=3 label="Render Settings" value=- desc="<ESC>[36mAdjust render and ray<ESC>[0m traversal settings. Balance image detail against render speed."

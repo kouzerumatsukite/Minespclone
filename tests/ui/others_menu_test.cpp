@@ -33,7 +33,7 @@ int main() {
 
   // 2. About: opens at the top, every row fits 24 columns (no row wraps), scrolls, Select returns to Others.
   menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_ABOUT); handleMenuAction(0, 0, true);
-  CHECK(menuViewingAbout() && strcmp(menuTitleForState(), "ABOUT") == 0);
+  CHECK(menuViewingAbout() && strcmp(menuTitleForState(), "Minespclone " MINESPCLONE_VERSION) == 0);   // V63eo
   unsigned newlines = 0; for (size_t i = 0; menu_about_text[i]; ++i) newlines += menu_about_text[i] == '\n';
   CHECK(menu_saved_log_total_rows == newlines);                     // one visual row per text line
   { size_t len = 0; for (size_t i = 0; menu_about_text[i]; ++i) { if (menu_about_text[i] == '\n') { CHECK(len <= 24); len = 0; } else ++len; } }

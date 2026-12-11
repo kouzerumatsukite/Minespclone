@@ -195,7 +195,8 @@ static bool buildStreams() {
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
   for (int k = 0; k < cur.bits; ++k) {
     stream.head[k] = stream_buf + k * HEAD_CAP;
-    stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF);
+    stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
+                                  cur.scan_flip && muxLowUsed(cur));   // V63ep: start line 0 again after the low-mux phase
     if (!stream.headLen[k]) return false;
   }
   stream.tail = stream_buf + MAX_PLANES * HEAD_CAP;
@@ -205,9 +206,9 @@ static bool buildStreams() {
   setup_len = buildCommands(setup_stream, SETUP_CAP, addr, cmds, nc);
   // V63ed: mux pulse before each plane: A8 (rows - 1) now, the head's A8 3F after the hold.
   uint8_t* pre = setup_stream + SETUP_CAP;
-  const uint8_t pulse[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
+  uint8_t pulse[3]; const unsigned np = lowMuxCommands(cur, pulse);   // V63ep: + start line with the C8h scan
   stream.pre = pre;
-  stream.preLen = muxLowUsed(cur) ? buildCommands(pre, PRE_CAP, addr, pulse, 2) : 0;
+  stream.preLen = muxLowUsed(cur) ? buildCommands(pre, PRE_CAP, addr, pulse, np) : 0;
   stream.pre_after = cur.mux_sync == MUX_PARK;          // V63ek: park after each plane instead of a pulse before it
   stream.resetPark();
   stream.pre_hold_cycles = (uint32_t)cur.mux_hold_us * cyclesPerUs();
@@ -322,7 +323,7 @@ static void sessionStop(bool reinitPanel = true) {
   const uint32_t planes = planesTotal();
 #if MINESPCLONE_SSD1306_MENU
   if (!reinitPanel && cur.transport == T_I2C) {         // V63ek/V63en: full mux and the library's scan for 1-bit
-    const uint8_t back[3] = {0xA8, 0x3F, 0xC0}; i2cCommands(back, 3);
+    const uint8_t back[4] = {0xA8, 0x3F, 0x40, 0xC0}; i2cCommands(back, 4);   // V63ep: + start line 0
   }
 #endif
   if (cur.transport != T_I2C) spiClose();
@@ -367,19 +368,21 @@ static void present() {
       for (int k = 0; k < cur.bits; ++k) {
         const uint32_t t0 = micros();
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
-        const uint8_t low[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
+        uint8_t low[3]; const unsigned nl = lowMuxCommands(cur, low);   // V63ep: + start line with the C8h scan
         if (cur.mux_sync == MUX_PULSE) {                // V63ed: mux pulse, then restore with the contrast
-          i2cCommands(low, 2);
+          i2cCommands(low, nl);
           holdUntil(micros(), cur.mux_hold_us);
         } else if (cur.mux_sync == MUX_PARK && i2c_parked) {
           holdUntil(i2c_park_us, cur.mux_hold_us);      // V63ek: parked since the last plane; game time counts too
         }
-        if (cur.mux_sync != MUX_OFF) { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
-        else { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
+        if (cur.mux_sync == MUX_OFF) { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
+        else if (cur.scan_flip && muxLowUsed(cur)) {   // V63ep: full mux and start line 0 again
+          const uint8_t c[5] = {0xA8, 0x3F, 0x40, 0x81, cur.contrast[k]}; i2cCommands(c, 5);
+        } else { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
         if (cur.scan_flip) mirrorPlane(fb);            // V63en: C8h scan: send the plane mirrored ...
         oled.display(0, 0, 128, 64);
         if (cur.scan_flip) mirrorPlane(fb);            // ... and restore the drawing buffer
-        if (cur.mux_sync == MUX_PARK) { i2cCommands(low, 2); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
+        if (cur.mux_sync == MUX_PARK) { i2cCommands(low, nl); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
         holdUntil(t0, planeUs(cur));
         ++planes_sent;

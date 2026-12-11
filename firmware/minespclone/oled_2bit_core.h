@@ -116,10 +116,11 @@ static uint16_t buildCommands(uint8_t* out, uint16_t cap, uint8_t addr7, const u
 // Head of one plane: command transaction (optional mux re-write, contrast, horizontal addressing over the whole panel),
 // then START + address + 0x40 (data follows).
 static const uint16_t HEAD_CAP = 160, TAIL_CAP = 16;   // V63em: room for stretched START/STOP (was 128, 4)
-static uint16_t buildHead(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t contrast, bool muxSync) {
+static uint16_t buildHead(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t contrast, bool muxSync, bool startLine0 = false) {
   PhaseWriter w; w.reset(out, cap);
   w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
   if (muxSync) { w.byte(0xA8); w.byte(0x3F); }
+  if (startLine0) w.byte(0x40);                          // V63ep: back to start line 0 after a C8h low-mux phase
   const uint8_t cmds[] = {0x81, contrast, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7};
   for (uint8_t c : cmds) w.byte(c);
   w.stop(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x40);
@@ -383,6 +384,17 @@ static inline uint16_t planeTimeStep(uint16_t t10, int dir) {
   return t10;
 }
 static inline bool muxLowUsed(const Settings& s) { return s.mux_sync == MUX_PULSE || s.mux_sync == MUX_PARK; }
+// V63ep: the low-mux transaction (pulse or park). With the C8h scan, MUX N shows RAM rows N-1..0 on COM0..N-1,
+// which (planes mirrored) is the top of the picture: the owner saw the HUD ghosted into the bottom 16 rows at
+// Mux low 16. A display start line of 64 - N makes those COMs show RAM rows 63..64-N, the same rows they show at
+// full mux, so the parked rows keep their own content. The head restores start line 0 (buildHead startLine0).
+// With the library's C0h scan the low-mux rows already match (COM k shows RAM row k): no start line is sent.
+static unsigned lowMuxCommands(const Settings& s, uint8_t* out) {
+  out[0] = 0xA8; out[1] = (uint8_t)(s.mux_low - 1);
+  if (!s.scan_flip) return 2;
+  out[2] = (uint8_t)(0x40 | ((64U - s.mux_low) & 63U));
+  return 3;
+}
 static void settingsClamp(Settings& s) {
   const Settings d = settingsDefault();
   if (s.demo >= D_COUNT) s.demo = d.demo;

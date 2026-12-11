@@ -186,10 +186,10 @@ static __attribute__((noinline)) void renderOledSavedLog() {
   char lines[kRows][28];
   bool alerts[kRows];
   unsigned maxOffset = 0;
-  static char title[16];
+  static char title[24];                                    // V63eo: room for "Minespclone Vxxyy"
   const char* base = strrchr(menu_log_view_path, '/');
   const char* digits = base ? base + 1 + 8 : "";           // "session_000002.txt" -> "000002"
-  if (menuViewingAbout()) platformSnprintf(title, sizeof(title), "ABOUT");   // V63ct
+  if (menuViewingAbout()) platformSnprintf(title, sizeof(title), "Minespclone " MINESPCLONE_VERSION);   // V63eo (was "ABOUT")
   else platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
   if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
     platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");

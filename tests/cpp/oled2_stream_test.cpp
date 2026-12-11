@@ -232,6 +232,25 @@ int main() {
     CHECK(!rowRepeats(R_SCAN) && rowStep(R_VCOMH, 1, t) == R_SCAN && rowStep(R_SCAN, 1, t) == R_RESET);
   }
 
+  // V63ep: the low-mux phase shows each parked COM its own full-mux row. Panel model (datasheet Table 10-2): with C8h,
+  // MUX N and start line S, COM k (k < N) shows RAM row (N - 1 - k + S) mod 64; at full mux, RAM row 63 - k.
+  { Settings t = settingsDefault();
+    for (uint8_t nlow = 2; nlow <= 16; ++nlow) {
+      t.mux_low = nlow; t.scan_flip = 1; uint8_t c[3]; CHECK(lowMuxCommands(t, c) == 3);
+      CHECK(c[0] == 0xA8 && c[1] == nlow - 1 && (c[2] & 0xC0) == 0x40);
+      const int S = c[2] & 63; bool same = true;
+      for (int k = 0; k < nlow; ++k) if (((nlow - 1 - k + S) & 63) != 63 - k) same = false;
+      CHECK(same);
+      t.scan_flip = 0; CHECK(lowMuxCommands(t, c) == 2 && c[1] == nlow - 1);   // C0h: COM k shows row k either way
+    }
+    t.mux_low = 16; t.scan_flip = 1; uint8_t c[3]; lowMuxCommands(t, c); CHECK(c[2] == 0x70);   // the owner's Mux low 16
+    sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
+    static uint8_t hb2[HEAD_CAP]; const uint16_t hl = buildHead(hb2, HEAD_CAP, 0x3C, 77, true, true);
+    Slave sl; sl.feed(hb2, hl);
+    vector<uint8_t> want = {0x78, 0x00, 0xA8, 0x3F, 0x40, 0x81, 77, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7};
+    CHECK(hl && sl.tx.size() == 2 && sl.tx[0] == want && sl.violations == 0);
+  }
+
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits
   // pre_hold_cycles from the park (time between blocking sends counts), the first plane of a session does not wait.
   for (int order = 1; order >= 0; --order) {

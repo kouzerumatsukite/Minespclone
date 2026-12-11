@@ -1172,10 +1172,10 @@ static void menuLogSelectionHint() {
 }
 
 static const char* menuTitleForState() {   // V63dv: titles in flash, copied into one buffer
-  static char t[18];
+  static char t[24];   // V63eo: "Minespclone  V63eo" (main), "Minespclone V63eo" (About): the running version at a glance
   const char* p;
-  if (menuViewingAbout()) p = platformFlashP("ABOUT");
-  else p = app_state == STATE_MENU_MAIN ? platformFlashP("MINESPCLONE MENU") :
+  if (menuViewingAbout()) p = platformFlashP("Minespclone " MINESPCLONE_VERSION);
+  else p = app_state == STATE_MENU_MAIN ? platformFlashP("Minespclone  " MINESPCLONE_VERSION) :
          app_state == STATE_MENU_PLAY ? platformFlashP("PLAY GAME") :
          app_state == STATE_MENU_NEW_WORLD ? platformFlashP("NEW WORLD") :
          app_state == STATE_MENU_ENGINE ? platformFlashP("ENGINE SETTINGS") :
