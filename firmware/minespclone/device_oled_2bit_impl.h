@@ -36,12 +36,12 @@ static uint32_t stat_ms = 0, stat_planes = 0, stat_frames = 0;
 static float plane_rate = 0.0f, frame_rate = 0.0f;
 static bool spi_open = false;
 static bool settings_loaded = false;
-static const uint16_t PRE_CAP = 64;                    // mux pulse transaction (SPI; V63em: was 48)
-static const uint16_t UNPARK_CAP = 72;                 // V63es: Park+write unpark transaction per plane (SPI)
-static const uint16_t MID_CAP = 48;
+static const uint16_t PRE_CAP = 96;                    // mux pulse transaction (SPI; V63fa: 4-phase command bits)
+static const uint16_t UNPARK_CAP = 112;                // V63es: Park+write unpark transaction per plane (SPI)
+static const uint16_t MID_CAP = 80;
 // V63et: everything before the optional page headers in stream_buf
 #define STREAM_FIXED (MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP)                    // V63eq: the delayed start-line transaction (SPI)
-static const uint16_t SETUP_CAP = 320;                 // V63el/V63em: clean state + setup transaction (SPI)
+static const uint16_t SETUP_CAP = 480;                 // V63el/V63em/V63fa: clean state + setup transaction (SPI)
 
 static bool spiAvailable() {
 #if OLED2_SPI_HW

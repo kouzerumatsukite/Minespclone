@@ -169,8 +169,8 @@ int main() {
     bool sameTiming = false;
     for (unsigned i = 0; i + 5 < SSD1306_CLEAN_LEN; ++i) if (!memcmp(cmds + i, setup, 6)) sameTiming = true;
     CHECK(sameTiming && !memcmp(cmds + SSD1306_CLEAN_LEN, setup, 10));
-    static uint8_t sbuf[320]; const uint16_t len = buildCommands(sbuf, sizeof sbuf, 0x3C, cmds, n);
-    CHECK(len > 0 && len <= 320);
+    static uint8_t sbuf[480]; const uint16_t len = buildCommands(sbuf, sizeof sbuf, 0x3C, cmds, n);
+    CHECK(len > 0 && len <= 480);   // V63fa: 4-phase command bits
     Slave sl; sl.feed(sbuf, len);
     CHECK(sl.tx.size() == 1 && sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
     if (sl.tx.size() == 1) { vector<uint8_t> want = {0x78, 0x00}; want.insert(want.end(), cmds, cmds + n); CHECK(sl.tx[0] == want); }
@@ -181,7 +181,7 @@ int main() {
   for (uint8_t ci = 0; ci < 8; ++ci) {
     const uint32_t clk = SPI_CLOCKS[ci]; const double ph = 1e9 / clk;
     phaseTiming(clk); sda_high_bit = 0; tablesInit();
-    static uint8_t hb[2][HEAD_CAP], tb[TAIL_CAP], pb[64], sb[320];
+    static uint8_t hb[2][HEAD_CAP], tb[TAIL_CAP], pb[96], sb[480];
     const uint16_t h0 = buildHead(hb[0], HEAD_CAP, 0x3C, 200, true), h1 = buildHead(hb[1], HEAD_CAP, 0x3C, 100, true);
     const uint16_t tl = buildTail(tb, TAIL_CAP);
     const uint8_t pulse[2] = {0xA8, 0x01}; const uint16_t pl = buildCommands(pb, sizeof pb, 0x3C, pulse, 2);
@@ -449,12 +449,12 @@ int main() {
     uint16_t n = buildHeadCommands(b, sizeof b, 0x3C, 200, true, 0x40); CHECK(n && n <= HEAD_CAP);
     n = buildDataHead(b, sizeof b, 0x3C); CHECK(n && n <= HEAD_CAP);
     n = buildHead(b, sizeof b, 0x3C, 200, true, 0x40); CHECK(n && n <= HEAD_CAP);
-    const uint8_t u[5] = {0x81, 200, 0xA8, 0x3F, 0x40}; n = buildCommands(b, sizeof b, 0x3C, u, 5); CHECK(n && n <= 72);
-    const uint8_t sl[1] = {0x7E}; n = buildCommands(b, sizeof b, 0x3C, sl, 1); CHECK(n && n <= 48);
-    const uint8_t lo[2] = {0xA8, 0x0F}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && n <= 64);
+    const uint8_t u[5] = {0x81, 200, 0xA8, 0x3F, 0x40}; n = buildCommands(b, sizeof b, 0x3C, u, 5); CHECK(n && n <= 112);
+    const uint8_t sl[1] = {0x7E}; n = buildCommands(b, sizeof b, 0x3C, sl, 1); CHECK(n && n <= 80);
+    const uint8_t lo[2] = {0xA8, 0x0F}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && n <= 96);
     n = buildTail(b, sizeof b); CHECK(n && n <= TAIL_CAP);
     uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(settingsDefault(), cmds);
-    n = buildCommands(b, sizeof b, 0x3C, cmds, nc); CHECK(n && n <= 320);
+    n = buildCommands(b, sizeof b, 0x3C, cmds, nc); CHECK(n && n <= 480);
   }
   // A page list with a missing header (length 0) is skipped, not read past.
   { phaseTiming(400000UL); sda_high_bit = 0; tablesInit();
@@ -488,6 +488,49 @@ int main() {
     Settings bad = settingsDefault(); bad.mux_low = 0; bad.disp_offset = 200; bad.start_line = 99; settingsClamp(bad);
     CHECK(bad.mux_low == 2 && bad.disp_offset == (200 & 63) && bad.start_line == (99 & 63));
   }
+
+  // V63fa: every command stream byte and every 7-byte data unit ends with SCL high, so the SCL float-high between FIFO transfers (MISO released, pull-up)
+  // never adds a clock. Checked for every builder and data byte at every clock and both line orders, and end to end:
+  // streams decoded with an SCL-high gap (as on the wire) after every 64-byte chunk give the same transactions.
+  for (int order = 0; order <= 1; ++order)
+    for (uint8_t ci = 0; ci < 8; ci += 3) {
+      sda_high_bit = (uint8_t)order; tablesInit(); phaseTiming(SPI_CLOCKS[ci]);
+      auto sclOf = [](uint8_t v) { const uint8_t p = v & 3; return sda_high_bit ? (p & 1) : ((p >> 1) & 1); };
+      auto allHigh = [&](const uint8_t* b, size_t n) { for (size_t i = 0; i < n; ++i) if (!sclOf(b[i])) return false; return true; };
+      static uint8_t b[512]; uint16_t n;
+      n = buildHead(b, sizeof b, 0x3C, 77, true, 0x40); CHECK(n && allHigh(b, n));
+      n = buildHeadCommands(b, sizeof b, 0x3C, 77, true, 0x40); CHECK(n && allHigh(b, n));
+      n = buildDataHead(b, sizeof b, 0x3C); CHECK(n && allHigh(b, n));
+      n = buildPageHeader(b, sizeof b, 0x3C, 5); CHECK(n && allHigh(b, n));
+      n = buildTail(b, sizeof b); CHECK(n && allHigh(b, n));
+      const uint8_t lo[2] = {0xA8, 0x01}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && allHigh(b, n));
+      bool ok = true; uint8_t e[7];
+      for (int v = 0; v < 256; ++v) { expandByte((uint8_t)v, e); if (!sclOf(e[6])) ok = false; }   // chunks split data only between bytes
+      CHECK(ok);
+      for (int mode = 0; mode < 3; ++mode) {                // plain, pulse with start line, paged park + release
+        PlaneStream st; st.nplanes = 2;
+        static uint8_t hh[2][HEAD_CAP], tl[TAIL_CAP], pk[96], ml[80], ub[2][112], phb[8][PAGE_HDR_CAP];
+        for (int k = 0; k < 2; ++k) {
+          if (mode == 2) { st.headLen[k] = 0; const uint8_t u[5] = {0x81, contrast[k], 0xA8, 0x3F, 0x40};
+                           st.unpark[k] = ub[k]; st.unparkLen[k] = buildCommands(ub[k], 112, 0x3C, u, 5); }
+          else { st.head[k] = hh[k]; st.headLen[k] = buildHead(hh[k], HEAD_CAP, 0x3C, contrast[k], mode == 1, mode == 1 ? 0x40 : 0); }
+        }
+        st.tail = tl; st.tailLen = buildTail(tl, TAIL_CAP); st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+        if (mode >= 1) { st.pre = pk; st.preLen = buildCommands(pk, sizeof pk, 0x3C, lo, 2); const uint8_t s7[1] = {0x7E};
+                         st.mid = ml; st.midLen = buildCommands(ml, sizeof ml, 0x3C, s7, 1); st.pre_after = mode == 2; }
+        if (mode == 2) { st.paged = true; st.release_page = 3;
+                         for (uint8_t pg = 0; pg < 8; ++pg) { st.pageHdr[pg] = phb[pg]; st.pageHdrLen[pg] = buildPageHeader(phb[pg], PAGE_HDR_CAP, 0x3C, pg); } }
+        Slave plain, gapped; st.begin(false, 2); uint8_t chunk[64]; size_t c; bool high = true;
+        while ((c = st.next(chunk, 64, 0)) != 0) {
+          if (!sclOf(chunk[c - 1])) high = false;            // where the transfer ends
+          plain.feed(chunk, c); gapped.feed(chunk, c);
+          const int sda = gapped.psda; for (int g = 0; g < 3; ++g) gapped.phase(sda, 1);   // MISO released: SCL floats high
+        }
+        CHECK(high && plain.tx.size() >= 4 && plain.violations == 0);
+        CHECK(gapped.tx == plain.tx && gapped.violations == 0);
+      }
+    }
+  sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
 
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits
   // pre_hold_cycles from the park (time between blocking sends counts), the first plane of a session does not wait.
