@@ -333,7 +333,7 @@ def main():
             spl = planes(sent); sets = last_set(spl)
             if sets: rowsets.append(('SPI sent %.0f-%.0f ms' % (s0 / 1e6, s1 / 1e6), sets))
             # what the panel stored: replay its own decode, snapshot at the end of each sent plane
-            P = Panel(); ends = sorted((pl['t1'], pl['c']) for pl in spl); got = {}; j = 0
+            P = Panel(); ends = sorted((pl['t1'], pl['c']) for pl in spl if len(pl['pages']) == 8); got = {}; j = 0   # complete planes only
             for t0, t1, b in tx:
                 while j < len(ends) and ends[j][0] < t0:
                     got[ends[j][1]] = {'pages': {p: P.snapshot()[p] for p in range(8)}}; j += 1
