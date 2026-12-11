@@ -67,72 +67,69 @@ static void phaseTiming(uint32_t clockHz) {
   const uint8_t freeN = phasesFor(1300, clockHz);       // STOP's trailing idle + the next START's leading idle
   t_idle = (uint8_t)(freeN > 1 ? freeN - 1 : 1);
 }
-// V63fa: every stream byte (4 phases) ends with SCL high. Between two FIFO transfers the ESP8266 stops driving MISO
-// (= SCL) and the pull-up takes it high, ~2.75 us after the last clock (the owner's logic-analyzer capture, V63ez,
-// 400 kHz: an SCL rise in nearly every gap between chunks, falling again when the next chunk starts). A chunk that
-// ended with SCL low therefore got an extra clock pulse in every gap: bit slips and flipped low bits. If every
-// byte ends with SCL high, the gap only stretches a clock-high phase, which I2C allows, and a chunk may end at
-// any byte. MOSI (= SDA) keeps its level between transfers.
-// Command transactions: each bit is one group of 4 phases (prev SDA, SCL low), (b, low), (b, high), (b, high); the
-// ACK group the same with SDA held low by us; START, STOP and the bus-free time are padded to whole groups with
-// SCL high. Data bytes (expandByte): 28 phases = 7 bytes: (0,low), 8 x [(b,low),(b,high),(b,low)], (0,low),
-// (0,high), (0,high) - they start from an ACK-high state and end in one.
+// V63fb: the stream is made of 7-byte blocks (28 phases), and FIFO chunks are cut only between blocks.
+// The owner's captures (V63ez, V63fa, 400 kHz) show what the ESP8266 does at the end of every FIFO transfer: on the
+// trailing SCK fall both lines go LOW (MOSI and MISO shift out 0), about 3 us later MISO (= SCL) is released and the
+// pull-up takes it high, and the next transfer drives it again. So every gap adds: SDA -> 0, SCL low, then SCL high.
+// V63ea..V63ez ended chunks in the middle of bytes, V63fa ended them with SCL high (then pulled low and released =
+// one extra clock): both slip bits. A gap is harmless only where the stream itself is "SDA 0, SCL low" and its next
+// phase is "SDA 0, SCL high" (the gap's SCL rise is then the intended one, and if the gap is too short to float, the
+// next chunk drives it), or where the bus is idle (a stray START/STOP with no byte).
+// Every block boundary is one of those two, and the chunker only cuts at block boundaries:
+//   byte unit (any I2C byte: address, control, command or data), 28 phases:
+//     (0,H) (0,H)                    the previous ACK's clock-high (or (1,H) (0,H) = idle + START for the first byte)
+//     8 x [(p,L) (b,L) (b,H)]        p = previous bit (SDA held while SCL falls), bit b set up, clock high
+//     (b0,L) (0,L)                   ACK slot set up: SDA low (the panel pulls it low too), SCL low
+//   STOP block: (0,H) x k (the ACK clock-high + STOP setup), then (1,H) (STOP, bus free); more idle blocks if needed.
+// SCL high is one phase per bit and the START hold one phase: within the datasheet up to a 1.6 MHz SPI clock, beyond it
+// as fast as the bits themselves (as before). STOP setup and bus-free time still follow phaseTiming.
+static const uint8_t BLOCK = 7;                         // stream bytes per block; chunks are whole blocks
 struct PhaseWriter {
   uint8_t* out = nullptr; uint16_t cap = 0, n = 0;
-  uint8_t acc = 0, k = 0, last = 3, sda = 1; bool overflow = false;
-  void reset(uint8_t* o, uint16_t c) { out = o; cap = c; n = 0; acc = 0; k = 0; last = pairOf(1, 1); sda = 1; overflow = false; }
+  uint8_t acc = 0, k = 0, last = 3; bool overflow = false, pendingStart = false;
+  void reset(uint8_t* o, uint16_t c) { out = o; cap = c; n = 0; acc = 0; k = 0; last = pairOf(1, 1); overflow = false; pendingStart = false; }
   void push(int d, int scl) {
     const uint8_t v = pairOf(d, scl);
-    acc = (uint8_t)(acc | (v << (6 - 2 * k))); last = v; sda = (uint8_t)(d & 1);
+    acc = (uint8_t)(acc | (v << (6 - 2 * k))); last = v;
     if (++k == 4) { if (n < cap) out[n++] = acc; else overflow = true; acc = 0; k = 0; }
   }
-  void padHigh() { while (k) push(sda, 1); }           // finish the group with SCL high (callers are at SCL high)
-  void idle()  { padHigh(); for (int i = 0; i < 4; ++i) push(1, 1); }
-  void start() {                                         // from idle: SDA falls with SCL high, held t_hstart
-    padHigh(); push(1, 1);
-    for (uint8_t i = 0; i < t_hstart; ++i) push(0, 1);
-    padHigh();
-  }
-  void stop() {                                          // from an ACK-high state (SDA low, SCL high)
-    for (uint8_t i = 0; i < t_sstop; ++i) push(0, 1);
-    push(1, 1);                                          // STOP
-    for (uint8_t i = 0; i < t_idle; ++i) push(1, 1);
-    padHigh();
-  }
-  void sendBit(int b) { push(sda, 0); push(b, 0); push(b, 1); push(b, 1); }
+  void idleBlock() { for (int i = 0; i < 4 * BLOCK; ++i) push(1, 1); }
+  void idle() {}                                         // blocks already end idle (STOP) or start from idle
+  void start() { pendingStart = true; }                  // the next byte unit begins with the START
   void byte(uint8_t v) {
-    for (int i = 7; i >= 0; --i) sendBit((v >> i) & 1);
-    sendBit(0);                                              // ACK slot: SDA held low by us, clock high
+    if (pendingStart) { push(1, 1); push(0, 1); pendingStart = false; } else { push(0, 1); push(0, 1); }
+    int p = 0;
+    for (int i = 7; i >= 0; --i) { const int b = (v >> i) & 1; push(p, 0); push(b, 0); push(b, 1); p = b; }
+    push(p, 0); push(0, 0);
+  }
+  void stop() {                                          // after a byte unit (SDA low, SCL low)
+    uint8_t ks = t_sstop < 1 ? 1 : t_sstop; if (ks > 4 * BLOCK - 1) ks = 4 * BLOCK - 1;
+    for (uint8_t i = 0; i < ks; ++i) push(0, 1);
+    int freeN = 1;                                       // the next START unit's leading idle phase
+    while (k || (n % BLOCK)) { push(1, 1); ++freeN; }
+    while (freeN < t_idle + 1) { idleBlock(); freeN += 4 * BLOCK; }
   }
 };
-// Kept for callers: everything is already whole groups.
-static inline void phaseHold(PhaseWriter& w) { w.padHigh(); }
-static uint8_t data_head[2], nibA[16][3], nibB[8][3];
+static inline void phaseHold(PhaseWriter&) {}            // everything is whole blocks
+// expandByte tables: the 7 stream bytes of a byte unit depend on bit pairs (see the layout above):
+// o0: b7, o1: b7 b6, o2: b6 b5, o3: b4 b3, o4: b3 b2, o5: b2 b1, o6: b0.
+static uint8_t u0[2], u1[4], u2[4], u3[4], u4[4], u5[4], u6[2];
 // Rebuild after sda_high_bit changes.
 static void tablesInit() {
-  auto pack = [](const uint8_t* ph, uint8_t* out, int nbytes) {
-    for (int i = 0; i < nbytes; ++i) out[i] = (uint8_t)((ph[4 * i] << 6) | (ph[4 * i + 1] << 4) | (ph[4 * i + 2] << 2) | ph[4 * i + 3]);
-  };
-  for (int b = 0; b < 2; ++b) {                          // (0,low) then bit 7
-    const uint8_t ph[4] = {pairOf(0, 0), pairOf(b, 0), pairOf(b, 1), pairOf(b, 0)};
-    pack(ph, &data_head[b], 1);
-  }
-  for (int v = 0; v < 16; ++v) {                         // bits 6..3
-    uint8_t ph[12]; int n = 0;
-    for (int i = 3; i >= 0; --i) { const int b = (v >> i) & 1; ph[n++] = pairOf(b, 0); ph[n++] = pairOf(b, 1); ph[n++] = pairOf(b, 0); }
-    pack(ph, nibA[v], 3);
-  }
-  for (int v = 0; v < 8; ++v) {                          // bits 2..0, then the ACK slot ending with SCL high
-    uint8_t ph[12]; int n = 0;
-    for (int i = 2; i >= 0; --i) { const int b = (v >> i) & 1; ph[n++] = pairOf(b, 0); ph[n++] = pairOf(b, 1); ph[n++] = pairOf(b, 0); }
-    ph[n++] = pairOf(0, 0); ph[n++] = pairOf(0, 1); ph[n++] = pairOf(0, 1);
-    pack(ph, nibB[v], 3);
+  uint8_t o[BLOCK];
+  auto unit = [&](uint8_t v) { PhaseWriter w; w.reset(o, BLOCK); w.byte(v); };
+  for (int i = 0; i < 2; ++i) { unit((uint8_t)(i << 7)); u0[i] = o[0]; unit((uint8_t)i); u6[i] = o[6]; }
+  for (int i = 0; i < 4; ++i) {
+    unit((uint8_t)(i << 6)); u1[i] = o[1];
+    unit((uint8_t)(i << 5)); u2[i] = o[2];
+    unit((uint8_t)(i << 3)); u3[i] = o[3];
+    unit((uint8_t)(i << 2)); u4[i] = o[4];
+    unit((uint8_t)(i << 1)); u5[i] = o[5];
   }
 }
 OLED2_ISR static inline void expandByte(uint8_t v, uint8_t* o) {
-  o[0] = data_head[v >> 7];
-  const uint8_t* a = nibA[(v >> 3) & 15]; const uint8_t* b = nibB[v & 7];
-  o[1] = a[0]; o[2] = a[1]; o[3] = a[2]; o[4] = b[0]; o[5] = b[1]; o[6] = b[2];
+  o[0] = u0[v >> 7]; o[1] = u1[v >> 6]; o[2] = u2[(v >> 5) & 3]; o[3] = u3[(v >> 3) & 3];
+  o[4] = u4[(v >> 2) & 3]; o[5] = u5[(v >> 1) & 3]; o[6] = u6[v & 1];
 }
 // One command transaction (control byte 0x00). Returns stream bytes, 0 if cap is too small.
 static uint16_t buildCommands(uint8_t* out, uint16_t cap, uint8_t addr7, const uint8_t* cmds, unsigned count) {
@@ -144,7 +141,7 @@ static uint16_t buildCommands(uint8_t* out, uint16_t cap, uint8_t addr7, const u
 }
 // Head of one plane: command transaction (optional mux re-write, contrast, horizontal addressing over the whole panel),
 // then START + address + 0x40 (data follows).
-static const uint16_t HEAD_CAP = 256, TAIL_CAP = 16;   // V63em/V63fa: 4-phase command bits (was 160, 4)
+static const uint16_t HEAD_CAP = 224, TAIL_CAP = 63;   // V63fb: 7-byte units (head <= 2 STARTs + 17 bytes + STOP)
 // V63ex: startLineCmd = the 40h..7Fh command to restore the base start line after a low-mux phase (0 = none).
 static uint16_t buildHead(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t contrast, bool muxSync, uint8_t startLineCmd = 0) {
   PhaseWriter w; w.reset(out, cap);
@@ -169,7 +166,7 @@ static uint16_t buildDataHead(uint8_t* out, uint16_t cap, uint8_t addr7) {
 }
 // V63et page-by-page writes: one page's header (horizontal mode, full width, that page only, then the data START);
 // the page then ends with the normal tail (STOP). The plane head becomes a command-only transaction (headCommands).
-static const uint16_t PAGE_HDR_CAP = 160;              // V63ev/V63fa: 4-phase command bits
+static const uint16_t PAGE_HDR_CAP = 112;              // V63fb: 12 byte units + STOP block(s)
 static uint16_t buildPageHeader(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t page) {
   PhaseWriter w; w.reset(out, cap);
   w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
@@ -268,6 +265,7 @@ struct PlaneStream {
   void resetPark() { parked = false; pre_t0 = 0; mp = 0; mid_done = false; }
   void requestStop() { planes_left = 1; loop = false; }   // ends after the plane in progress (a whole transaction)
   OLED2_ISR size_t next(uint8_t* out, size_t max, uint32_t now) {
+    max -= max % BLOCK;                                  // V63fb: chunks end only between blocks
     size_t n = 0;
     while (n < max && !finished) {
       if (holding) { if ((uint32_t)(now - plane_t0) < hold_cycles) break; holding = false; }

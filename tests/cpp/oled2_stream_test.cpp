@@ -197,7 +197,9 @@ int main() {
     CHECK(slv.tx.size() == 7 && slv.violations == 0);     // setup + 2 x (pulse, head, data)
     if (slv.tx.size() == 7) { CHECK(planeIs(slv.tx, 2, 200, true, P[0][0]) && planeIs(slv.tx, 5, 100, true, P[0][1])); }
     CHECK(tm.starts == 7 && tm.stops == 7);
-    CHECK(tm.minHstart * ph >= 600.0 - 1e-6 && tm.minSstop * ph >= 600.0 - 1e-6 && tm.minFree * ph >= 1300.0 - 1e-6);
+    // V63fb: the START hold is one phase (inside the first byte unit): within 0.6 us up to 1.6 MHz.
+    CHECK((tm.minHstart * ph >= 600.0 - 1e-6 || SPI_CLOCKS[ci] > 1600000UL) && tm.minHstart >= 1);
+    CHECK(tm.minSstop * ph >= 600.0 - 1e-6 && tm.minFree * ph >= 1300.0 - 1e-6);
     if (ci == 0) CHECK(t_hstart == 1 && t_sstop == 1 && t_idle == 1);          // 400 kHz: as before V63em
   }
   phaseTiming(400000UL);
@@ -489,30 +491,44 @@ int main() {
     CHECK(bad.mux_low == 2 && bad.disp_offset == (200 & 63) && bad.start_line == (99 & 63));
   }
 
-  // V63fa: every command stream byte and every 7-byte data unit ends with SCL high, so the SCL float-high between FIFO transfers (MISO released, pull-up)
-  // never adds a clock. Checked for every builder and data byte at every clock and both line orders, and end to end:
-  // streams decoded with an SCL-high gap (as on the wire) after every 64-byte chunk give the same transactions.
+  // V63fb: the stream is whole 7-byte blocks and every block boundary is safe for the ESP8266's FIFO gap (captures
+  // V63ez/V63fa: on the trailing SCK fall both lines go low, then SCL floats high, then the next chunk drives it):
+  // either "SDA 0 SCL low | SDA 0 SCL high" (inside an ACK) or "idle | idle". Checked for every builder at several
+  // clocks and both line orders, and end to end: streams decoded with that gap after every chunk (both edge orders,
+  // with and without the float) give exactly the same transactions (stray empty START/STOPs ignored).
   for (int order = 0; order <= 1; ++order)
     for (uint8_t ci = 0; ci < 8; ci += 3) {
       sda_high_bit = (uint8_t)order; tablesInit(); phaseTiming(SPI_CLOCKS[ci]);
-      auto sclOf = [](uint8_t v) { const uint8_t p = v & 3; return sda_high_bit ? (p & 1) : ((p >> 1) & 1); };
-      auto allHigh = [&](const uint8_t* b, size_t n) { for (size_t i = 0; i < n; ++i) if (!sclOf(b[i])) return false; return true; };
+      auto pairAt = [](const uint8_t* b, size_t phase, int& sda, int& scl) {
+        const uint8_t v = (b[phase / 4] >> (6 - 2 * (phase % 4))) & 3;
+        sda = sda_high_bit ? (v >> 1) : (v & 1); scl = sda_high_bit ? (v & 1) : (v >> 1);
+      };
+      auto safe = [&](const uint8_t* b, size_t n) {        // every block boundary inside b, and b's end
+        if (n % BLOCK) return false;
+        for (size_t e = BLOCK; e <= n; e += BLOCK) {
+          int ls, lc, ns = 1, nc = 1; pairAt(b, e * 4 - 1, ls, lc);
+          if (e < n) pairAt(b, e * 4, ns, nc); else if (!ls) { ns = 0; nc = 1; }   // the end: a data unit or a START follows
+          const bool ack = !ls && !lc && !ns && nc, idle = ls && lc && ns && nc;
+          if (!ack && !idle) return false;
+        }
+        return true;
+      };
       static uint8_t b[512]; uint16_t n;
-      n = buildHead(b, sizeof b, 0x3C, 77, true, 0x40); CHECK(n && allHigh(b, n));
-      n = buildHeadCommands(b, sizeof b, 0x3C, 77, true, 0x40); CHECK(n && allHigh(b, n));
-      n = buildDataHead(b, sizeof b, 0x3C); CHECK(n && allHigh(b, n));
-      n = buildPageHeader(b, sizeof b, 0x3C, 5); CHECK(n && allHigh(b, n));
-      n = buildTail(b, sizeof b); CHECK(n && allHigh(b, n));
-      const uint8_t lo[2] = {0xA8, 0x01}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && allHigh(b, n));
-      bool ok = true; uint8_t e[7];
-      for (int v = 0; v < 256; ++v) { expandByte((uint8_t)v, e); if (!sclOf(e[6])) ok = false; }   // chunks split data only between bytes
-      CHECK(ok);
+      n = buildHead(b, sizeof b, 0x3C, 77, true, 0x40); CHECK(n && safe(b, n));
+      n = buildHeadCommands(b, sizeof b, 0x3C, 77, true, 0x40); CHECK(n && safe(b, n));
+      n = buildDataHead(b, sizeof b, 0x3C); CHECK(n && safe(b, n));
+      n = buildPageHeader(b, sizeof b, 0x3C, 5); CHECK(n && safe(b, n));
+      n = buildTail(b, sizeof b); CHECK(n && safe(b, n));
+      const uint8_t lo[2] = {0xA8, 0x01}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && safe(b, n));
+      bool same = true; uint8_t e[7], u[7];
+      for (int v = 0; v < 256; ++v) { expandByte((uint8_t)v, e); PhaseWriter w; w.reset(u, 7); w.byte((uint8_t)v); if (memcmp(e, u, 7)) same = false; }
+      CHECK(same);                                          // tables == the writer's byte unit
       for (int mode = 0; mode < 3; ++mode) {                // plain, pulse with start line, paged park + release
         PlaneStream st; st.nplanes = 2;
         static uint8_t hh[2][HEAD_CAP], tl[TAIL_CAP], pk[96], ml[80], ub[2][112], phb[8][PAGE_HDR_CAP];
         for (int k = 0; k < 2; ++k) {
-          if (mode == 2) { st.headLen[k] = 0; const uint8_t u[5] = {0x81, contrast[k], 0xA8, 0x3F, 0x40};
-                           st.unpark[k] = ub[k]; st.unparkLen[k] = buildCommands(ub[k], 112, 0x3C, u, 5); }
+          if (mode == 2) { st.headLen[k] = 0; const uint8_t uc[5] = {0x81, contrast[k], 0xA8, 0x3F, 0x40};
+                           st.unpark[k] = ub[k]; st.unparkLen[k] = buildCommands(ub[k], 112, 0x3C, uc, 5); }
           else { st.head[k] = hh[k]; st.headLen[k] = buildHead(hh[k], HEAD_CAP, 0x3C, contrast[k], mode == 1, mode == 1 ? 0x40 : 0); }
         }
         st.tail = tl; st.tailLen = buildTail(tl, TAIL_CAP); st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
@@ -520,14 +536,21 @@ int main() {
                          st.mid = ml; st.midLen = buildCommands(ml, sizeof ml, 0x3C, s7, 1); st.pre_after = mode == 2; }
         if (mode == 2) { st.paged = true; st.release_page = 3;
                          for (uint8_t pg = 0; pg < 8; ++pg) { st.pageHdr[pg] = phb[pg]; st.pageHdrLen[pg] = buildPageHeader(phb[pg], PAGE_HDR_CAP, 0x3C, pg); } }
-        Slave plain, gapped; st.begin(false, 2); uint8_t chunk[64]; size_t c; bool high = true;
+        Slave plain, g[4]; st.begin(false, 2); uint8_t chunk[64]; size_t c; bool whole = true; int idleEnds = 0;
         while ((c = st.next(chunk, 64, 0)) != 0) {
-          if (!sclOf(chunk[c - 1])) high = false;            // where the transfer ends
-          plain.feed(chunk, c); gapped.feed(chunk, c);
-          const int sda = gapped.psda; for (int g = 0; g < 3; ++g) gapped.phase(sda, 1);   // MISO released: SCL floats high
+          if (c % BLOCK || !safe(chunk, c)) whole = false;
+          plain.feed(chunk, c); if (plain.psda && plain.pscl) ++idleEnds;
+          for (int m = 0; m < 4; ++m) {                    // the gap: both lines to 0 (SDA first or SCL first), then the float
+            Slave& q = g[m]; q.feed(chunk, c);
+            if (m & 1) { q.phase(0, q.pscl); q.phase(0, 0); } else { q.phase(q.psda, 0); q.phase(0, 0); }
+            if (m & 2) q.phase(0, 1);
+          }
         }
-        CHECK(high && plain.tx.size() >= 4 && plain.violations == 0);
-        CHECK(gapped.tx == plain.tx && gapped.violations == 0);
+        auto real = [](const Slave& q) { vector<vector<uint8_t>> r; for (auto& t : q.tx) if (!t.empty()) r.push_back(t); return r; };
+        CHECK(whole && plain.tx.size() >= 4 && plain.violations == 0);
+        // Without the float (a gap shorter than ~3 us) an idle boundary rises both lines at once into the next START
+        // unit: harmless on an idle bus (a STOP or nothing), so only those are allowed.
+        for (int m = 0; m < 4; ++m) CHECK(real(g[m]) == real(plain) && g[m].violations <= ((m & 2) ? 0 : idleEnds));
       }
     }
   sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);

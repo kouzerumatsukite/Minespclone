@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-11 19:56:02 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `24fca4275c89` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-11 21:04:06 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `1bf154f22cd6` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -61,8 +61,8 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_player.h` | 6186 | 163 | Gameplay input to engineStepPhysics (V63cs). |
 | `firmware/minespclone/device_px1_bench.h` | 17312 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
 | `firmware/minespclone/device_oled_2bit.h` | 2133 | 38 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
-| `firmware/minespclone/device_oled_2bit_impl.h` | 47509 | 877 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
-| `firmware/minespclone/oled_2bit_core.h` | 49569 | 749 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
+| `firmware/minespclone/device_oled_2bit_impl.h` | 47751 | 878 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
+| `firmware/minespclone/oled_2bit_core.h` | 50088 | 747 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
 | `firmware/minespclone/device_diagnostics.h` | 49526 | 1051 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/device_font.h` | 3199 | 78 | Device font adapter. |
@@ -178,13 +178,13 @@ updatePlayer:7
 
 px1bench:14, PathId:18, PathBuf:19, path:20, Why:31, whyText:32, Phase:49, Result:51, State:58, Work:73, runConfig:78, runTableName:84, resultLine:90, syntheticLine:96, cleanup:112, finish:125, start:149, stepSource:173, openRun:208, timedWrite:237, encodeAndWrite:243, endRun:252, reportRun:265, stepRun:297, stepVerify:316, service:339
 
-### `firmware/minespclone/device_oled_2bit_impl.h` (877 lines)
+### `firmware/minespclone/device_oled_2bit_impl.h` (878 lines)
 
-oled2:25, spiAvailable:46, planesOf:56, drawPlanes:64, cyclesPerUs:71, nowCycles:78, spiLoad:89, spiPump:101, spiTimerIsr:111, spiWaitIdle:118, spiSendRaw:119, spiOpen:123, spiAsyncStop:134, spiClose:143, spiPrepare:153, spiAsyncStart:157, spiSendAll:166, i2cCommands:184, hudPages:194, buildStreams:205, sendSetup:267, freeBuffers:273, panelAcks:287, sessionStart:301, sessionStop:380, sessionBegin:397, sessionEnd:403, holdUntil:412, present:421, updateRate:498, settingsLoad:514, settingsSave:532, probeStop:549, probeStart:563, probeService:590, gameWorldEnd:623, gameWorldBegin:628, drawBodyText:669, gameBody:676, demoDrawInto:701, drawPrompt:719, demoStart:743, demoExit:758, demoApply:769, labLogRow:804, demoInput:809, service:852
+oled2:25, spiAvailable:46, planesOf:56, drawPlanes:64, cyclesPerUs:71, nowCycles:78, spiLoad:89, spiPump:102, spiTimerIsr:112, spiWaitIdle:119, spiSendRaw:120, spiOpen:124, spiAsyncStop:135, spiClose:144, spiPrepare:154, spiAsyncStart:158, spiSendAll:167, i2cCommands:185, hudPages:195, buildStreams:206, sendSetup:268, freeBuffers:274, panelAcks:288, sessionStart:302, sessionStop:381, sessionBegin:398, sessionEnd:404, holdUntil:413, present:422, updateRate:499, settingsLoad:515, settingsSave:533, probeStop:550, probeStart:564, probeService:591, gameWorldEnd:624, gameWorldBegin:629, drawBodyText:670, gameBody:677, demoDrawInto:702, drawPrompt:720, demoStart:744, demoExit:759, demoApply:770, labLogRow:805, demoInput:810, service:853
 
-### `firmware/minespclone/oled_2bit_core.h` (749 lines)
+### `firmware/minespclone/oled_2bit_core.h` (747 lines)
 
-oled2:35, copyP:38, pairOf:52, phasesFor:60, phaseTiming:64, PhaseWriter:80, tablesInit:112, expandByte:132, buildCommands:138, buildHead:149, buildDataHead:161, buildPageHeader:173, buildHeadCommands:183, buildTail:192, mirrorByteAt:201, planeByte:205, mirrorPlane:211, PlaneStream:228, ChunkPrefetch:321, levelOf:330, Planes:338, Demo:350, drawDemoBody:357, drawHud:398, Transport:425, WriteMode:434, Settings:435, MuxMode:460, muxHoldStep:465, settingsDefault:479, planeTimeStep:496, lowMuxCommands:518, startLineDelayUs:530, releasePage:539, parkwGapUs:545, parkwShowUs:552, startLineWaitUs:560, settingsClamp:566, setupCommands:583, sessionCommands:596, refreshEstimateHz:602, showMaskFor:610, Row:616, rowVisible:619, rowStep:625, rowText:629, Change:698, rowRepeats:700, rowAdjust:706
+oled2:35, copyP:38, pairOf:52, phasesFor:60, phaseTiming:64, PhaseWriter:87, phaseHold:113, tablesInit:118, expandByte:130, buildCommands:135, buildHead:146, buildDataHead:158, buildPageHeader:170, buildHeadCommands:180, buildTail:189, mirrorByteAt:198, planeByte:202, mirrorPlane:208, PlaneStream:225, ChunkPrefetch:319, levelOf:328, Planes:336, Demo:348, drawDemoBody:355, drawHud:396, Transport:423, WriteMode:432, Settings:433, MuxMode:458, muxHoldStep:463, settingsDefault:477, planeTimeStep:494, lowMuxCommands:516, startLineDelayUs:528, releasePage:537, parkwGapUs:543, parkwShowUs:550, startLineWaitUs:558, settingsClamp:564, setupCommands:581, sessionCommands:594, refreshEstimateHz:600, showMaskFor:608, Row:614, rowVisible:617, rowStep:623, rowText:627, Change:696, rowRepeats:698, rowAdjust:704
 
 ### `firmware/minespclone/device_diagnostics.h` (1051 lines)
 

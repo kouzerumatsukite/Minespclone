@@ -87,10 +87,11 @@ static uint32_t nowCycles() {
 #if OLED2_SPI_HW
 static volatile bool spi_async_running = false;
 static IRAM_ATTR void spiLoad(const uint8_t* bytes, size_t n) {
-  uint32_t fifo[16];
-  uint8_t* f = (uint8_t*)fifo;
+  uint32_t fifo[16] = {};                               // V63fb: the bits after the chunk are 0 (both lines low), so
+  uint8_t* f = (uint8_t*)fifo;                          // the trailing-edge state is the same whatever the FIFO held
   for (size_t i = 0; i < n; ++i) f[i] = bytes[i];
-  for (size_t i = 0; i < (n + 3) / 4; ++i) (&SPI1W0)[i] = fifo[i];
+  const size_t words = (n + 3) / 4;
+  for (size_t i = 0; i < words + (words < 16 ? 1 : 0); ++i) (&SPI1W0)[i] = fifo[i];
   SPI1U1 = (SPI1U1 & ~(SPIMMOSI << SPILMOSI)) | (((uint32_t)(n * 8 - 1) & SPIMMOSI) << SPILMOSI);
   SPI1CMD |= SPIBUSY;
 }
@@ -117,7 +118,7 @@ static IRAM_ATTR void spiTimerIsr() {
 }
 static void spiWaitIdle() { while (SPI1CMD & SPIBUSY) {} }
 static void spiSendRaw(const uint8_t* b, size_t n) {
-  for (size_t i = 0; i < n; i += 64) { spiWaitIdle(); spiLoad(b + i, n - i < 64 ? n - i : 64); }
+  for (size_t i = 0; i < n; i += 63) { spiWaitIdle(); spiLoad(b + i, n - i < 63 ? n - i : 63); }   // V63fb: whole blocks
   spiWaitIdle();
 }
 static bool spiOpen() {
@@ -126,7 +127,7 @@ static bool spiOpen() {
   SPI.setDataMode(SPI_MODE0);
   SPI.setBitOrder(MSBFIRST);
   SPI1U |= (1u << 12);                                  // SPI_FWRITE_DUAL: MOSI and MISO both carry data
-  uint8_t idle[4]; PhaseWriter w; w.reset(idle, sizeof idle); for (int i = 0; i < 16; ++i) w.idle();
+  uint8_t idle[BLOCK]; PhaseWriter w; w.reset(idle, sizeof idle); w.idleBlock();
   spiSendRaw(idle, sizeof idle);                        // bus idle (both lines high) before the first START
   spi_open = true;
   return true;
@@ -152,7 +153,7 @@ static void spiClose() {
 static uint32_t spiChunkUs() { return 256UL * 1000000UL / SPI_CLOCKS[cur.spi_clock & 7] + 4UL; }
 static void spiPrepare() {
   spi_next.reset();
-  spi_chunk_cycles = (256UL * 1000000UL / SPI_CLOCKS[cur.spi_clock & 7]) * (F_CPU / 1000000UL);
+  spi_chunk_cycles = (252UL * 1000000UL / SPI_CLOCKS[cur.spi_clock & 7]) * (F_CPU / 1000000UL);
 }
 static void spiAsyncStart() {
   if (spi_async_running) return;
