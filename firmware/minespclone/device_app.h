@@ -6,6 +6,22 @@
 // ============================================================================
 static uint32_t splash_start_ms = 0;
 
+#if MINESPCLONE_GEN_JOBS && defined(ESP32) && !defined(MINESPCLONE_HOST_MOCK)
+// V63fn: the terrain generation worker on core 0 (the loop, renderer and window run on core 1). Low priority, so
+// Wi-Fi and the grey-mode SPI task come first; it sleeps until genJobSubmit() wakes it (or 20 ms passes).
+static TaskHandle_t world_gen_task = nullptr;
+static void worldGenTask(void*) {
+  for (;;) { ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(20)); while (genJobRunOne()) {} }
+}
+static void worldGenWake() { if (world_gen_task) xTaskNotifyGive(world_gen_task); }
+static void worldGenWorkerStart() {
+  if (world_gen_task) return;
+  if (xTaskCreatePinnedToCore(worldGenTask, "worldgen", 6144, nullptr, 1, &world_gen_task, 0) == pdPASS) {
+    world_gen_wake = worldGenWake; world_gen_async = true;
+    platformLog("[WORLD] generation worker on core 0 (loop on core %d), %d jobs\n", (int)xPortGetCoreID(), GEN_JOB_COUNT);
+  } else platformLog("[WORLD] generation worker not started; generating inline\n");
+}
+#endif
 static void appSetup() {
   Serial.begin(115200);
   delay(100);
@@ -56,6 +72,9 @@ static void appSetup() {
   initWifiAndWebSocket();
   platformHeapTrace("after WiFi/server");
 
+#if MINESPCLONE_GEN_JOBS && defined(ESP32) && !defined(MINESPCLONE_HOST_MOCK)
+  worldGenWorkerStart();                                // V63fn
+#endif
   app_state = STATE_SPLASH;
   splash_start_ms = millis();
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_DRAW);

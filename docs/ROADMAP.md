@@ -215,6 +215,23 @@ Current validation status:
 
 Do not describe V63p as hardware-validated.
 
+## ESP32 track (Lolin32) — added 2026-12-12
+
+The classic ESP32 (the owner's Lolin32: two cores, ~320 KB DRAM) gets the ESP8266's grey-mode tricks and uses its second core. Its hardware I2C did not go faster for the owner, so the SSD1306 grey modes use dual SPI there as well.
+
+Milestones (status lives in DEVELOPMENT.md §7, "ESP32"):
+- **E0 — First build and boot.** The ESP32 build has not been compiled in the V63 series; fix the build, check display detection, menus, worlds, saves.
+- **E1 — Grey SPI by DMA (V63fm).** VSPI dual output, whole-plane DMA chunks, async task; validate with logic-analyzer captures (`tools/analyzer_decode.py`) and find the panel's clock limit.
+- **E2 — Terrain generation on core 0 (V63fn).** Generation jobs: the streaming tick queues, a core-0 task generates, the render core commits. Pure CPU work only; flash access stays on the render core.
+- **E3 — Per-core timing.** Measure render, worker and Wi-Fi time per frame before moving more work.
+- **E4 — More streaming work on core 0.** Record decoding, pyramid rebuilds, save encoding, with the same job/commit pattern.
+- **E5 — Bigger worlds.** More pool slots, a wider window and view distance on the ESP32's RAM.
+- **E6 — Rendering on both cores.** Split the column renderer if E3 shows room on core 0.
+- **E7 — SPI Probe port** (spi_master version of the ESP8266 register probe).
+- **E8 — Other ESP32s.** S3 shares the dual-core work (PSRAM for a bigger pool); C3 is single core: grey SPI only.
+
+Rules carried over from the ESP8266 work: the 7-byte block framing and STOP-after-ACK-release apply to every SPI grey transport; anything the worker core produces is committed by the render core; the ESP8266 keeps its single-core paths unchanged.
+
 # 4. Parallel Desktop Development — D-Series
 
 The desktop track is an independent migration and integration effort.

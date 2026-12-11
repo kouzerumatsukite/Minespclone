@@ -17,9 +17,18 @@
 // binds the menu canvas to its buffer again.
 #if defined(ESP8266) && MINESPCLONE_SSD1306_MENU && !defined(MINESPCLONE_HOST_MOCK)
 #define OLED2_SPI_HW 1                                 // real ESP8266: SPI FIFO + Timer1 transports
+#define OLED2_SPI_8266 1
+#define OLED2_SPI_ESP32 0
 #include <SPI.h>
+#elif defined(ESP32) && MINESPCLONE_SSD1306_MENU && !defined(MINESPCLONE_HOST_MOCK)
+#define OLED2_SPI_HW 1                                 // V63fm: ESP32 (Lolin32): VSPI dual output by DMA + a task
+#define OLED2_SPI_8266 0
+#define OLED2_SPI_ESP32 1
+#include <driver/spi_master.h>
 #else
 #define OLED2_SPI_HW 0
+#define OLED2_SPI_8266 0
+#define OLED2_SPI_ESP32 0
 #endif
 
 namespace oled2 {
@@ -88,7 +97,7 @@ static uint32_t nowCycles() {
 }
 
 // ---------------------------------------------------------------- SPI FIFO (ESP8266) ----------------------------------
-#if OLED2_SPI_HW
+#if OLED2_SPI_8266
 static volatile bool spi_async_running = false;
 static IRAM_ATTR void spiLoad(const uint8_t* bytes, size_t n) {
   uint32_t fifo[16] = {};                               // V63fb: the bits after the chunk are 0 (both lines low), so
@@ -179,6 +188,129 @@ static void spiSendAll() {
   // V63ei: during a long plane-time hold the SPI is idle and nothing is pending: yield then (watchdog, Wi-Fi).
   while (spiPump()) { if (stream.holding && !spi_next.n && !(SPI1CMD & SPIBUSY)) yield(); }
   spiWaitIdle();
+}
+#elif OLED2_SPI_ESP32
+// ---------------------------------------------------------------- SPI DMA (ESP32, V63fm) ------------------------------
+// The same phase stream (7-byte blocks, oled_2bit_core.h) on the classic ESP32's VSPI in dual-output half-duplex mode:
+// SCK 18, MOSI 23 = SDA, MISO 19 = SCL (the "SPI header" wiring of displayDetect, IOMUX pins: any 80 MHz / n clock).
+// Chunks are up to 4032 bytes (576 blocks, ~16k phases) sent by DMA, two in flight, so the only gaps are between
+// transactions; every chunk still ends at a block boundary, which is what makes a gap harmless (V63fb/V63fd).
+// "SPI async" runs the stream in a FreeRTOS task on core 0; "SPI" runs the same loop in the caller.
+// Holds (plane time, mux park, start line) are timed from when each chunk will reach the wire, as on the ESP8266.
+static const size_t ESP_CHUNK = 4032;                   // multiple of BLOCK (7), under the 4092-byte DMA descriptor
+static spi_device_handle_t spi_dev = nullptr;
+static uint8_t* spi_dma[2] = {nullptr, nullptr};
+static volatile bool spi_async_running = false;
+static TaskHandle_t spi_task = nullptr;
+static uint32_t spi_cyc_per_byte = 0;                   // CPU cycles one stream byte (4 phases) takes on the wire
+static uint32_t spi_wire_end = 0;                       // cycle count when the queued data will have left
+static uint8_t spi_inflight = 0, spi_slot = 0;
+static spi_transaction_t spi_tr[2];
+static void spiWaitOne() {
+  spi_transaction_t* r = nullptr;
+  if (spi_inflight && spi_device_get_trans_result(spi_dev, &r, portMAX_DELAY) == ESP_OK) --spi_inflight;
+}
+static void spiWaitIdle() { while (spi_inflight) spiWaitOne(); }
+static void spiQueue(const uint8_t* b, size_t n) {
+  if (spi_inflight == 2) spiWaitOne();
+  spi_transaction_t& t = spi_tr[spi_slot]; memset(&t, 0, sizeof t);
+  t.flags = SPI_TRANS_MODE_DIO;                         // both data lines out: 2 bits per clock
+  t.length = n * 8; t.tx_buffer = b;
+  if (spi_device_queue_trans(spi_dev, &t, portMAX_DELAY) == ESP_OK) ++spi_inflight;
+  spi_slot ^= 1;
+}
+static void spiSendRaw(const uint8_t* b, size_t n) {   // blocking (setup stream); whole blocks per transaction
+  spiWaitIdle();
+  for (size_t i = 0; i < n; ) {
+    const size_t m = n - i < ESP_CHUNK ? n - i : ESP_CHUNK;
+    memcpy(spi_dma[spi_slot], b + i, m); spiQueue(spi_dma[spi_slot], m); spiWaitIdle(); i += m;
+  }
+}
+static bool spiOpen() {
+  if (!spi_dma[0]) for (int k = 0; k < 2; ++k) spi_dma[k] = (uint8_t*)heap_caps_malloc(ESP_CHUNK, MALLOC_CAP_DMA);
+  if (!spi_dma[0] || !spi_dma[1]) { platformLog("[OLED2] ERROR | no DMA memory for the SPI transport\n"); return false; }
+  spi_bus_config_t bus; memset(&bus, 0, sizeof bus);
+  bus.mosi_io_num = MINESPCLONE_OLED_SPECIAL_SDA; bus.miso_io_num = MINESPCLONE_OLED_SPECIAL_SCL; bus.sclk_io_num = LCD_SCK;
+  bus.quadwp_io_num = -1; bus.quadhd_io_num = -1; bus.max_transfer_sz = (int)ESP_CHUNK;
+  if (spi_bus_initialize(SPI3_HOST, &bus, SPI_DMA_CH_AUTO) != ESP_OK) { platformLog("[OLED2] ERROR | VSPI bus init failed\n"); return false; }
+  spi_device_interface_config_t dev; memset(&dev, 0, sizeof dev);
+  dev.mode = 0; dev.clock_speed_hz = (int)spiClockHz(cur.spi_clock); dev.spics_io_num = -1; dev.queue_size = 2;
+  dev.flags = SPI_DEVICE_HALFDUPLEX;                    // needed for dual output
+  if (spi_bus_add_device(SPI3_HOST, &dev, &spi_dev) != ESP_OK) {
+    spi_bus_free(SPI3_HOST); platformLog("[OLED2] ERROR | VSPI device add failed\n"); return false;
+  }
+  platformLog("[OLED2] SPI clock 80 MHz / %u requested, VSPI runs %d Hz (DMA, dual output, SCK %d MOSI/SDA %d MISO/SCL %d)\n",
+              (unsigned)spiClockDiv(cur.spi_clock), spi_get_actual_clock(80000000, (int)spiClockHz(cur.spi_clock), 128),
+              (int)LCD_SCK, (int)MINESPCLONE_OLED_SPECIAL_SDA, (int)MINESPCLONE_OLED_SPECIAL_SCL);
+  spi_inflight = 0; spi_slot = 0;
+  uint8_t idle[BLOCK]; PhaseWriter w; w.reset(idle, sizeof idle); w.idleBlock();
+  spiSendRaw(idle, sizeof idle);                        // bus idle (both lines high) before the first START
+  spi_open = true;
+  return true;
+}
+static void spiPrepare() {
+  spi_cyc_per_byte = (uint32_t)((uint64_t)4U * ESP.getCpuFreqMHz() * 1000000ULL / spiClockHz(cur.spi_clock));
+  spi_wire_end = ESP.getCycleCount();
+}
+// Runs the stream until it finishes (or is stopped): fill the free DMA buffer with whole blocks, timed from when it
+// will start on the wire, and queue it. While a hold has nothing to send it spins briefly, blocking every 2 ms so the
+// core's idle task (and the task watchdog) still run.
+static void spiRun() {
+  uint32_t spin_since = 0;
+  while (!stream.finished) {
+    if (spi_inflight == 2) spiWaitOne();
+    const uint32_t now = ESP.getCycleCount();
+    const uint32_t start = (int32_t)(spi_wire_end - now) > 0 ? spi_wire_end : now;
+    const size_t n = stream.next(spi_dma[spi_slot], ESP_CHUNK, start);
+    if (!n) {
+      if (stream.finished) break;
+      if (!spin_since) spin_since = now;
+      if ((uint32_t)(now - spin_since) > 2000UL * ESP.getCpuFreqMHz()) { vTaskDelay(1); spin_since = 0; }
+      else delayMicroseconds(20);
+      continue;
+    }
+    spin_since = 0;
+    spi_wire_end = start + (uint32_t)n * spi_cyc_per_byte;
+    spiQueue(spi_dma[spi_slot], n);
+  }
+  spiWaitIdle();
+}
+static void spiTask(void*) {
+  spiRun();
+  spi_async_running = false;
+  spi_task = nullptr;
+  vTaskDelete(nullptr);
+}
+static void spiAsyncStart() {
+  if (spi_async_running) return;
+  stream.begin(true, 0);
+  spiPrepare();
+  spi_async_running = true;
+  if (xTaskCreatePinnedToCore(spiTask, "oled2spi", 4096, nullptr, 2, &spi_task, 0) != pdPASS) {
+    spi_async_running = false; platformLog("[OLED2] ERROR | SPI task not started\n");
+  }
+}
+static void spiAsyncStop() {
+  if (!spi_async_running) return;
+  stream.requestStop();
+  const uint32_t t0 = millis();
+  while (spi_async_running && millis() - t0 < 300U) delay(1);
+  if (spi_async_running && spi_task) { vTaskDelete(spi_task); spi_task = nullptr; spi_async_running = false; }
+  spiWaitIdle();
+}
+static void spiClose() {
+  if (!spi_open) return;
+  spiAsyncStop();
+  spiWaitIdle();
+  if (spi_dev) { spi_bus_remove_device(spi_dev); spi_dev = nullptr; }
+  spi_bus_free(SPI3_HOST);
+  lgfx::i2c::release(0);                                // so the panel init that follows sets the I2C pins up again
+  spi_open = false;
+}
+static void spiSendAll() {
+  stream.begin(false, stream.nplanes);
+  spiPrepare();
+  spiRun();
 }
 #else
 static volatile bool spi_async_running = false;
@@ -564,9 +696,10 @@ static bool settingsSave() {
 static bool probe = false;
 static uint32_t probe_t0 = 0, probe_last = 0, probe_rounds = 0;
 static bool probeActive() { return probe; }
+static bool probeAvailable() { return spiAvailable() && OLED2_SPI_8266; }   // V63fm: the probe drives ESP8266 registers
 static void probeStop() {
   if (!probe) return;
-#if OLED2_SPI_HW
+#if OLED2_SPI_8266
   spiWaitIdle();
   SPI1U &= ~(1u << 12);
   SPI.end();
@@ -579,7 +712,7 @@ static void probeStop() {
   platformLog("[OLED2] SPI probe stopped after %lu rounds; panel re-initialised\n", (unsigned long)probe_rounds);
 }
 static bool probeStart() {
-  if (!spiAvailable()) { platformLog("[OLED2] SPI probe needs an ESP8266 with the OLED on D7/D6 (SPI header)\n"); return false; }
+  if (!spiAvailable() || !OLED2_SPI_8266) { platformLog("[OLED2] SPI probe needs an ESP8266 with the OLED on D7/D6 (SPI header)\n"); return false; }
   if (active) sessionEnd();
 #if MINESPCLONE_SSD1306_MENU
   OledMenuCanvas& c = oled_menu_canvas;
@@ -592,7 +725,7 @@ static bool probeStart() {
   c.drawTextClippedSmall(2, 55, FT("Any key stops (60 s max)"), true, 124);
   oledMenuPresent();                                    // last picture before the SPI takes the pins
 #endif
-#if OLED2_SPI_HW
+#if OLED2_SPI_8266
   SPI.begin();
   SPI.setFrequency(PROBE_CLOCK);
   SPI.setDataMode(SPI_MODE0);
@@ -610,7 +743,7 @@ static void probeService() {
   if (millis() - probe_t0 > PROBE_MAX_MS) { probeStop(); return; }
   if ((uint32_t)(micros() - probe_last) < PROBE_PERIOD_US) return;
   probe_last = micros();
-#if OLED2_SPI_HW
+#if OLED2_SPI_8266
   SPI1U |= (1u << 12);  spiSendRaw(PROBE_A, sizeof PROBE_A); delayMicroseconds(PROBE_GAP_US);
   spiSendRaw(PROBE_B, sizeof PROBE_B); delayMicroseconds(PROBE_GAP_US);
   SPI1U &= ~(1u << 12); spiSendRaw(PROBE_C, sizeof PROBE_C);

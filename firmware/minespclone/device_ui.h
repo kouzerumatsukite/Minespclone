@@ -999,7 +999,7 @@ MENU_ACT(maO2Gameplay) {
   menuRedraw();
 }
 MENU_VAL(mvO2Demo) { return MENU_STR("Run"); }
-MENU_VAL(mvO2Probe) { return oled2::spiAvailable() ? MENU_STR("Run") : MENU_STR("n/a"); }   // V63ee
+MENU_VAL(mvO2Probe) { return oled2::probeAvailable() ? MENU_STR("Run") : MENU_STR("n/a"); }   // V63ee
 MENU_ACT(maO2Probe) {
   if (!in.select) return;
   if (!oled2::probeStart()) menuRedraw();

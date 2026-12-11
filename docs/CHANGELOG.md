@@ -1,4 +1,59 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63fo — Docs: ESP32 (Lolin32) roadmap
+**Timestamp:** 2026-12-12 01:18 WITA (UTC+08:00)
+Owner's request: the ESP32 future plans in the roadmap and DEVELOPMENT.md.
+- `docs/DEVELOPMENT.md` §7 Roadmap: new "ESP32 (Lolin32)" table with status per step.
+  - E0: first build and boot (the ESP32 build has not been compiled in this series).
+  - E1: grey SPI by DMA (V63fm). E2: terrain generation on core 0 (V63fn).
+  - E3: per-core timing. E4: more streaming work on core 0 (record decode, pyramid, save encoding).
+  - E5: bigger worlds on the ESP32's RAM. E6: rendering on both cores.
+  - E7: SPI Probe port. E8: S3/C3.
+- §5 Next up gets "ESP32 step E0" (compile and boot V63fn on the Lolin32).
+- `docs/ROADMAP.md`: an "ESP32 track" section with the same milestones and the rules carried over: block framing + STOP fix for every SPI grey transport, worker results committed by the render core, ESP8266 paths unchanged.
+- No firmware change apart from the version string. Validation: `tests/ui/run.sh` rc=0.
+# V63fn — ESP32: terrain generation on the second core (generation jobs), steps 1–2 of the owner's dual-core plan
+**Timestamp:** 2026-12-12 01:13 WITA (UTC+08:00)
+Owner's request: on the dual-core ESP32 (Lolin32), stream chunks on one core while the other renders.
+- **What moved:** terrain generation, the pure CPU part of chunk streaming.
+  - The streaming tick (physics) still picks the nearest missing sub-chunk and reads stored chunks itself, since flash access stalls both cores' caches anyway.
+  - When a sub-chunk has to be generated, it stays LOADING and a job (global chunk coordinates + world epoch) is queued (4 jobs).
+  - The worker generates into the job's own SubChunk (voxels + pyramid). It never touches the window, the pool or the files.
+  - The next streaming tick commits finished jobs on the render core: pool slot, residency, logs. This is the same code as inline generation (`worldCommitGenerated`, factored out of `loadSubChunkResultImpl`).
+- **Safety rules:**
+  - Sub-chunks around the player's body (the physics protection box) are still generated at once, so the ground under the player never waits on the queue.
+  - Only the per-tick streaming call (`update3DChunkStreamingTick`, used by physics) may queue. Spawn preload, camera restore and the demos stay synchronous.
+  - A full queue ends the tick early; the next tick goes on.
+  - Stale results are dropped: another world (the epoch; `resetPoolAndGrid` bumps it and waits for a running job), a chunk that left the window, or one already resident.
+  - A chunk that left and came back joins its existing job, and a finished result is used even if the chunk is UNLOADED again.
+  - Generation failures from the worker mark the chunk failed, as inline failures do; the retry lane treats a queued retry like a busy one.
+- **ESP32 worker** (`device_app.h`): a FreeRTOS task "worldgen" on core 0, priority 1, so Wi-Fi and the grey SPI task come first. The loop, renderer and window stay on core 1. It sleeps until a job is queued (task notify, or 20 ms).
+- **Stats:** `[STREAM] worker gen queued / reused / committed / stale / busy | worker total ms and max µs per job | queue-to-commit max µs` in the stream report.
+- **ESP8266 unchanged:** `MINESPCLONE_GEN_JOBS` is 0 there (no queue, no extra RAM). The ESP32 has 4 jobs, about 1.4 KB.
+- Tests (new `tests/cpp/gen_jobs_test.cpp`, in `run.sh`):
+  - With jobs run by hand: the queue fills to 4 and stops; the window ends identical voxel for voxel to inline generation, with the same free slots and consistent pool accounting.
+  - Ring shifts with jobs pending/done: nothing stays LOADING, no slot leaks, the window equals inline generation.
+  - A new world drops all jobs. A re-queued chunk joins its job. Without a worker nothing is queued.
+  - Three rounds with a real second thread as the worker (one with a shift while it works): same world as inline.
+  - `streaming_failure_test` passes with jobs compiled in.
+- Step 3 of the plan (per-core frame timing) is partly here (worker busy time, queue-to-commit time); the render-side split comes with the first hardware numbers.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). The ESP32 code (task, notify) is not compiled or run here.
+# V63fm — SPI grey transports on the ESP32 (Lolin32): VSPI dual output by DMA
+**Timestamp:** 2026-12-12 00:06 WITA (UTC+08:00)
+Owner's request: the dual-SPI trick on the classic ESP32 (Lolin32). The owner found the ESP32's I2C slower and unable to go higher.
+- **Wiring:** the ESP32 "SPI header" wiring that displayDetect already knows (OLED only): SCK 18, MOSI 23 = SDA, MISO 19 = SCL. These are VSPI's IOMUX pins, so every 80 MHz / n clock of the SPI Clock row is available.
+- **Transport:**
+  - ESP-IDF `spi_master` on SPI3_HOST (VSPI), half-duplex, `SPI_TRANS_MODE_DIO`: both lines carry data, 2 bits per clock, the same pair layout as the ESP8266's dual write. The "SPI Lines" setting still swaps them if the ESP32 puts the bits the other way round.
+  - The same phase stream (7-byte blocks, V63fb–V63fd framing). Chunks are up to 4,032 B (576 blocks, ~16k clocks) from two DMA buffers, two transactions in flight. So the only gaps are between DMA transactions, and each one ends at a block boundary, which keeps a gap harmless if the ESP32 releases MISO like the ESP8266 does.
+  - **SPI async:** a FreeRTOS task on core 0 runs the stream. **SPI:** the same loop runs in the caller.
+  - Holds (plane time, mux park, start line) are timed from when each chunk will reach the wire (cycle counts).
+  - While a hold has nothing to send, the loop waits 20 µs at a time and blocks for a tick every 2 ms, so the idle task and the watchdog still run.
+- **On close:** the VSPI device and bus are freed and LovyanGFX's I2C port 0 is released, so the panel init that follows takes 23/19 back for I2C.
+- The log shows the clock VSPI really runs (`spi_get_actual_clock`).
+- The ESP8266 code is unchanged. **SPI Probe** stays ESP8266-only: it drives ESP8266 registers, so the menu reads n/a on the ESP32 (`probeAvailable()`).
+- Validation: the ESP8266 path is unchanged (`tests/ui/run.sh` rc=0). The ESP32 block passes a host syntax check against stubbed IDF types, but it is **not compiled with the ESP32 core and not run on hardware**. As before, the ESP32 build is not host-compilable. To check on the Lolin32:
+  - it compiles;
+  - the `[OLED2] SPI clock … VSPI runs … Hz` line appears;
+  - a logic-analyzer capture decodes with `tools/analyzer_decode.py`: SCK on 18, SDA on 23, SCL on 19.
 # V63fl — I2C speed in the tuning lab (100 kHz … 2 MHz)
 **Timestamp:** 2026-12-11 23:43 WITA (UTC+08:00)
 Owner's request: an adjustable I2C speed, like the SPI clock.

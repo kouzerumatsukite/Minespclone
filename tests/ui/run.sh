@@ -74,6 +74,9 @@ g++ -std=gnu++17 -w -O1 -Itests/files -DTESTS_FILES_DIR="\"$PWD/tests/files\"" t
 "$T/minespclone_files_handlers" "$T/files_root" > "$T/files_handlers.log" 2>&1 || { cat "$T/files_handlers.log"; exit 1; }
 tail -1 "$T/files_handlers.log"
 if command -v node >/dev/null 2>&1; then node tests/files/page_test.js | tail -1; else echo "[files page] node not found: page_test.js skipped"; fi
+g++ -std=gnu++17 -w -O1 -pthread tests/cpp/gen_jobs_test.cpp -o "$T/minespclone_gen_jobs" -lm   # V63fn generation worker jobs
+mkdir -p "$T/gen_jobs" && (cd "$T/gen_jobs" && ../minespclone_gen_jobs > gen_jobs.log 2> gen_jobs.err) || { cat "$T/gen_jobs/gen_jobs.err"; exit 1; }
+grep "^\[G\]" "$T/gen_jobs/gen_jobs.err"
 g++ -std=gnu++17 -w -O1 tests/cpp/spawn_pool_retry_test.cpp -o "$T/minespclone_spawn_pool_retry" -lm   # V63cp
 (cd "$T" && ./minespclone_spawn_pool_retry > spawn_pool.log 2>&1) || { cat "$T/spawn_pool.log"; exit 1; }
 grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
