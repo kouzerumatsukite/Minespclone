@@ -92,6 +92,9 @@ int main() {
   { const int d2 = oled.displays; oled2::service(); CHECK(oled.displays == d2 + 3); CHECK(oled.bright_at[(d2 + 2) & 255] == 64); }
   row(1); row(1); CHECK(oled2::demo_row == oled2::R_PLANE1);
   val(-1); CHECK(oled2::live.contrast[1] == 127 && oled2::cur.contrast[1] == 127);   // V63ej: 1 per press
+  // V63ez: every lab move is logged: the row with its value, and each value change before -> after.
+  CHECK(Serial.out.find("[OLED2] lab row: Plane 1 = 128") != std::string::npos);
+  CHECK(Serial.out.find("[OLED2] lab Plane 1: 128 -> 127") != std::string::npos);
   { const int d3 = oled.displays; oled2::service(); CHECK(oled.bright_at[(d3 + 1) & 255] == 127); }
   for (int i = 0; i < 20 && oled2::demo_row != oled2::R_PRE1; ++i) row(1);
   CHECK(oled2::demo_row == oled2::R_PRE1);
@@ -118,6 +121,7 @@ int main() {
     menu_dirty = true; const int d7 = oled.displays; renderMenuScreen(); CHECK(oled.displays == d7);   // menu still blocked
   }
   key(0, 1, false); key(0, 1, false); CHECK(oled2::dialog_sel == 2);
+  CHECK(Serial.out.find("[OLED2] lab: Apply settings?") != std::string::npos && Serial.out.find("[OLED2] lab dialog: Cancel") != std::string::npos);
   key(0, 0, true); CHECK(!oled2::dialog && oled2::demoActive() && oled2::sessionActive() && oled2::cur.bits == 2);
   // No: changes dropped, back to the menu, panel set up again.
   key(0, 0, true); key(0, 1, false); CHECK(oled2::dialog_sel == 1);

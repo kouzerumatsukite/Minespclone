@@ -739,6 +739,7 @@ static void drawPrompt() {
 }
 static void demoDrawAllSets() { for (uint8_t s = 0; s < nsets; ++s) demoDrawInto(s); }
 
+static void labLogRow();
 static bool demoStart() {
   if (demo) return true;
   settingsLoad();
@@ -750,6 +751,7 @@ static bool demoStart() {
   demoDrawAllSets();
   present();
   demo_dirty = false;
+  labLogRow();                                          // V63ez: where the cursor starts
   return true;
 }
 // Leave the demo for the menu (the prompt already stopped the grey session and set the panel up for 1-bit).
@@ -797,12 +799,22 @@ static void demoApply(uint8_t ch) {
   }
   demo_dirty = true;
 }
+// V63ez: the tuning demo ("lab") logs every move: the row the cursor is on with its value, every value change
+// (before -> after, "(held)" for auto-repeats), the Apply dialog's choices.
+static void labLogRow() {
+  char lb[24], v[24];
+  rowText(demo_row, live, spiAvailable(), lb, sizeof lb, v, sizeof v);
+  platformLog("[OLED2] lab row: %s = %s\n", lb, v);
+}
 static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
   if (!demo) return;
   if (dialog) {
     if (repeat) return;                                 // V63ej: the Apply dialog does not auto-repeat
-    if (adj) { dialog_sel = (uint8_t)((dialog_sel + (adj < 0 ? 2 : 1)) % 3); drawPrompt(); }
+    static const char* const OPT[3] = {"Yes", "No", "Cancel"};
+    if (adj) { dialog_sel = (uint8_t)((dialog_sel + (adj < 0 ? 2 : 1)) % 3); drawPrompt();
+               platformLog("[OLED2] lab dialog: %s\n", OPT[dialog_sel]); }   // V63ez
     if (select) {
+      platformLog("[OLED2] lab dialog chosen: %s\n", OPT[dialog_sel]);
       if (dialog_sel == 0) { demoExit(true); return; }
       if (dialog_sel == 1) { live = demo_before; demoExit(false); return; }
       dialog = false;                                   // Cancel: back to the grey demo where it was
@@ -812,6 +824,7 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     return;
   }
   if (select) {                                         // V63eb: ask in plain 1-bit
+    platformLog("[OLED2] lab: Apply settings? (Yes/No/Cancel)\n");   // V63ez
     dialog = true; dialog_sel = 0;
     sessionStop();
     drawPrompt();
@@ -819,11 +832,16 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
   }
   // V63eu: Left/Right pick the HUD row (the "<" ">" on the HUD), Up/Down change its value (Up = +1).
   const int rowDir = adj, valDir = -nav;
-  if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; }
+  if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; labLogRow(); }   // V63ez: logged
   int vd = valDir;
   if (vd && repeat && !rowRepeats(demo_row)) vd = 0;    // V63ej: a held key repeats only cheap rows
   if (vd) {
+    char lb[24], before[24], after[24];                 // V63ez: every value change goes to the log
+    rowText(demo_row, live, spiAvailable(), lb, sizeof lb, before, sizeof before);
+    const uint8_t row = demo_row;
     const uint8_t ch = rowAdjust(demo_row, vd, live, spiAvailable(), repeat);
+    rowText(row, live, spiAvailable(), lb, sizeof lb, after, sizeof after);
+    platformLog("[OLED2] lab %s: %s -> %s%s\n", lb, before, after, repeat ? " (held)" : "");
     if (!rowVisible(demo_row, live)) demo_row = rowStep(demo_row, -1, live);   // e.g. fewer bits hid this plane row
     demoApply(ch);
     demo_dirty = true;
