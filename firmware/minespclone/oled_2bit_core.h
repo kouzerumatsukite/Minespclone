@@ -271,7 +271,11 @@ static const uint8_t PROBE_A[4] = {0xE4, 0xE4, 0xE4, 0xE4}, PROBE_B[1] = {0x1B},
 // ---------------------------------------------------------------- settings --------------------------------------------
 // Saved in /oled2.cfg only when the demo's "Apply settings?" is answered Yes; gameplay uses the saved copy.
 enum Transport : uint8_t { T_I2C = 0, T_SPI, T_SPI_ASYNC, T_COUNT };
-static const uint32_t SPI_CLOCKS[8] = {1000000UL, 2000000UL, 4000000UL, 5000000UL, 8000000UL, 10000000UL, 16000000UL, 20000000UL};
+// V63eh: slower choices, 400 kHz default (the owner found 2 MHz too fast). A data byte + ACK is 28 phases (one per
+// SPI clock in dual mode), so the I2C bit rate is about clock * 9 / 28: 400 kHz -> ~129 kHz, 1.25 MHz -> ~400 kHz.
+static const uint32_t SPI_CLOCKS[8] = {400000UL, 800000UL, 1000000UL, 1250000UL, 2000000UL, 4000000UL, 8000000UL, 16000000UL};
+static const uint8_t SPI_CLOCK_DEFAULT = 0;
+static inline uint32_t spiI2cRate(uint32_t clock) { return (uint32_t)((uint64_t)clock * 9U / 28U); }
 static const uint8_t VCOMH_CODES[4] = {0x00, 0x20, 0x30, 0x40};
 struct Settings {
   uint8_t demo, bits, contrast[MAX_PLANES], transport, spi_clock, sda_swap, double_buf;
@@ -286,7 +290,7 @@ static Settings settingsDefault() {
   Settings s;
   s.demo = D_BANDS; s.bits = 2;
   s.contrast[0] = 255; s.contrast[1] = 128; s.contrast[2] = 64; s.contrast[3] = 32;
-  s.transport = T_I2C; s.spi_clock = 1; s.sda_swap = 0; s.double_buf = 0; s.plane_us = 0;
+  s.transport = T_I2C; s.spi_clock = SPI_CLOCK_DEFAULT; s.sda_swap = 0; s.double_buf = 0; s.plane_us = 0;
   s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.divider = 1; s.vcomh = 3;
   s.mux_low = 2; s.mux_hold_us = 400;
   return s;
@@ -345,7 +349,13 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_BITS: snprintf(value, vn, "%u bit", (unsigned)s.bits); break;
     case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: snprintf(value, vn, "%u", (unsigned)s.contrast[r - R_PLANE0]); break;
     case R_TRANSPORT: snprintf(value, vn, "%s", s.transport == T_SPI ? "SPI" : s.transport == T_SPI_ASYNC ? "SPI async" : spiOk ? "I2C" : "I2C only"); break;
-    case R_SPI_CLOCK: if (spi) snprintf(value, vn, "%lu MHz", (unsigned long)(SPI_CLOCKS[s.spi_clock & 7] / 1000000UL)); else snprintf(value, vn, "n/a"); break;
+    case R_SPI_CLOCK:
+      if (!spi) { snprintf(value, vn, "n/a"); break; }
+      { const uint32_t k = SPI_CLOCKS[s.spi_clock & 7] / 1000UL;      // "400 kHz", "1.25 MHz", "2 MHz"
+        if (k < 1000UL) snprintf(value, vn, "%lu kHz", (unsigned long)k);
+        else if (k % 1000UL) snprintf(value, vn, "%lu.%02lu MHz", (unsigned long)(k / 1000UL), (unsigned long)(k % 1000UL / 10UL));
+        else snprintf(value, vn, "%lu MHz", (unsigned long)(k / 1000UL)); }
+      break;
     case R_LINES: snprintf(value, vn, "%s", spi ? (s.sda_swap ? "Swapped" : "Normal") : "n/a"); break;
     case R_BUFFER: snprintf(value, vn, "%s", s.transport == T_SPI_ASYNC ? (s.double_buf ? "Double" : "Single") : "n/a"); break;
     case R_PLANE_TIME: if (s.plane_us) snprintf(value, vn, "%u us", (unsigned)s.plane_us); else snprintf(value, vn, "free"); break;

@@ -272,7 +272,7 @@ static bool sessionStart(const Settings& want) {
               (unsigned)cur.plane_us, (unsigned)ESP.getFreeHeap());
   if (cur.transport != T_I2C)
     platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, %s buffering\n",
-                (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 1000UL), (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 3000UL),
+                (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 1000UL), (unsigned long)(spiI2cRate(SPI_CLOCKS[cur.spi_clock & 7]) / 1000UL),
                 cur.sda_swap ? "swapped" : "normal", nsets == 2 ? "double" : "single");
   if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
                                              (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
@@ -360,8 +360,10 @@ static void updateRate(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- settings file ---------------------------------------
-// /oled2.cfg: 'O' '2', version (2 since V63ed), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
-// (defaults), so a V63ea..V63ec file is dropped once.
+// /oled2.cfg: 'O' '2', version (3 since V63eh), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
+// (defaults), so a V63ea..V63ec file is dropped once. A version 2 file (V63ed..V63eg) keeps everything except the SPI
+// speed: its index meant the old clock list, and those speeds were never usable (wrong line order), so it starts at
+// the new 400 kHz default.
 static void settingsLoad() {
   if (settings_loaded) return;
   settings_loaded = true;
@@ -369,8 +371,9 @@ static void settingsLoad() {
   File f = LittleFS.open(CFG_PATH, "r");
   if (!f) return;
   uint8_t h[5]; Settings s;
-  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 2 && h[4] == sizeof(Settings) &&
+  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && (h[2] == 2 || h[2] == 3) && h[4] == sizeof(Settings) &&
       f.read((uint8_t*)&s, sizeof s) == (int)sizeof s) {
+    if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
     settingsClamp(s); saved = s; live = s; gameplay = h[3] != 0;
   }
   f.close();
@@ -379,7 +382,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 2, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ed: version 2 (mux pulse)
+  const uint8_t h[5] = {'O', '2', 3, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63eh: version 3 (clock list)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");

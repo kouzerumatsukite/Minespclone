@@ -228,12 +228,18 @@ int main() {
     char l[24], v[24];
     s = settingsDefault(); rowText(R_DIVIDER, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(l, "Divider") == 0 && strcmp(v, "1/1 ~87Hz") == 0);
     rowText(R_SPI_CLOCK, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "n/a") == 0);
+    { // V63eh clock list, default 400 kHz
+      static const char* want[8] = {"400 kHz", "800 kHz", "1 MHz", "1.25 MHz", "2 MHz", "4 MHz", "8 MHz", "16 MHz"};
+      Settings t = settingsDefault(); CHECK(t.spi_clock == 0 && SPI_CLOCKS[t.spi_clock] == 400000UL); t.transport = T_SPI;
+      for (uint8_t i = 0; i < 8; ++i) { t.spi_clock = i; char l3[24], v3[24]; rowText(R_SPI_CLOCK, t, true, l3, sizeof l3, v3, sizeof v3); CHECK(strcmp(v3, want[i]) == 0); }
+      CHECK(spiI2cRate(400000UL) / 1000 == 128 && spiI2cRate(1250000UL) / 1000 == 401);
+      t.spi_clock = 0; CHECK(rowAdjust(R_SPI_CLOCK, -1, t, true) == CH_RESTART && t.spi_clock == 7); }
     rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
     Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
     CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_us <= 20000);
     CHECK(bad.mux_sync <= MUX_PULSE && bad.mux_low >= 2 && bad.mux_low <= 16 && bad.mux_hold_us <= 2000);
   }
-  printf("[OLED2] one plane = %zu stream bytes: %.1f ms at a 2 MHz phase clock, %.1f ms at 8 MHz\n", onePlane, onePlane * 4 / 2000.0, onePlane * 4 / 8000.0);
+  printf("[OLED2] one plane = %zu stream bytes: %.1f ms at the 400 kHz default, %.1f ms at 2 MHz, %.1f ms at 8 MHz\n", onePlane, onePlane * 4 / 400.0, onePlane * 4 / 2000.0, onePlane * 4 / 8000.0);
   printf("oled2_stream_test: %s (%d failed)\n", fails ? "FAIL" : "ok", fails);
   return fails ? 1 : 0;
 }

@@ -127,9 +127,17 @@ int main() {
   oled2::demo_row = oled2::R_BITS; key(0, 1, false); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 2); f.close(); } }
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 3); f.close(); } }
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
+  // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the 400 kHz default.
+  { oled2::Settings v2 = oled2::saved; v2.spi_clock = 4; v2.transport = oled2::T_SPI;
+    File f = LittleFS.open(oled2::CFG_PATH, "w"); const bool gp = oled2::gameplay; const uint8_t h[5] = {'O', '2', 2, (uint8_t)(gp ? 1 : 0), (uint8_t)sizeof v2};
+    f.write(h, 5); f.write((const uint8_t*)&v2, sizeof v2); f.close();
+    oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
+    CHECK(oled2::saved.bits == 3 && oled2::saved.transport == oled2::T_SPI && oled2::saved.spi_clock == oled2::SPI_CLOCK_DEFAULT);
+    CHECK(oled2::SPI_CLOCKS[oled2::SPI_CLOCK_DEFAULT] == 400000UL && oled2::gameplay == gp);
+    oled2::saved.transport = oled2::T_I2C; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
 
   // Gameplay toggle (saved) and a session with the saved settings, ended by the first menu frame.
   selectRow(MENU_ITEM_OLED2_GAMEPLAY);
