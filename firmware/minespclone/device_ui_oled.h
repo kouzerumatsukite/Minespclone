@@ -74,10 +74,12 @@ static bool ensureOledMenuCanvas() {
 }
 
 #if MINESPCLONE_SSD1306_MENU
+static int oled_direct_mode = 0;   // V63dz: platformOledDirectProbe() result at boot (0 sink, 1 identity, 2 flip180)
 // Start the SSD1306 found by displayDetect() and point the 1-bit canvas at its page buffer (setup() and host tools).
 static bool oledMenuAttachPanel() {
   if (!platformBeginSsd1306Menu()) return false;
   const int direct = platformOledDirectProbe();
+  oled_direct_mode = direct;
   if (direct != 0) {
     oled_menu_canvas.bindDirect(oled.framebuffer(), direct == 2);
     platformLog("[OLED] direct page framebuffer (%s)\n", direct == 2 ? "flip180" : "identity");
@@ -86,6 +88,12 @@ static bool oledMenuAttachPanel() {
     platformLog("[OLED] direct probe failed; using per-pixel sink\n");
   }
   return true;
+}
+// V63dz: after a 2-bit session: run the LovyanGFX panel init again (contrast, addressing, I2C pins after the SPI
+// transport) and bind the menu canvas to its page buffer again (the pointer may change).
+static void oledMenuReattach() {
+  if (!platformBeginSsd1306Menu()) { platformLog("[OLED] panel re-init failed after 2-bit mode\n"); return; }
+  if (oled_direct_mode != 0) oled_menu_canvas.bindDirect(oled.framebuffer(), oled_direct_mode == 2);
 }
 #endif
 
@@ -96,6 +104,7 @@ static uint16_t oled_preview_row[OLED_MENU_W];
 // Push the finished 128x64 canvas to the panel (SSD1306) or the TFT preview.
 static void oledMenuPresent() {
 #if MINESPCLONE_SSD1306_MENU
+  if (oled2::sessionActive()) { oled2::present(); return; }   // V63dz: 2-bit planes (demo or gameplay)
   if (displayHasOled()) {
     if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
       platformLog("[OLED] Menu frame not sent (display unavailable)\n");
@@ -304,6 +313,20 @@ static void renderOledMenuScreen() {
 static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
   if (!px) return;
   const int top = deviceOledScreens::gameCropTop(VIEW_H);
+  if (oled2::sessionActive()) {   // V63dz: 2-bit gameplay, every output mode dithered to 4 levels (bit 1 -> H, bit 0 -> L)
+    OledMenuCanvas& lo = oled2::loCanvas();
+    for (int yy = 0; yy < h; ++yy) {
+      const int sy = y + yy - top;
+      if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
+      const int dy = deviceOledScreens::BODY_Y + sy;
+      for (int xx = 0; xx < w; ++xx) {
+        unsigned lv = oled2::levelOf((unsigned)deviceOledScreens::ditherTone(px[yy * w + xx], oled_brightness), x + xx, dy);
+        if (oled_invert) lv = 3U - lv;
+        oled2::setLevel(oled_menu_canvas, lo, x + xx, dy, lv);
+      }
+    }
+    return;
+  }
   // V63dx: the 4x2 Bayer turns 2x4 (transposed) while V-Sweep renders; read per strip, so a renderer change applies at once.
   const uint8_t mode = oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD
                      : (oled_dither == DITHER_BAYER42 && vertical_sweep) ? (uint8_t)DITHER_BAYER24 : oled_dither;
@@ -371,7 +394,16 @@ static void renderOledWorld(float fps) {
     if (gap < 1000000UL && gap > prev_total_us) { oled_game_timing.other_us += gap - prev_total_us; ++oled_game_timing.period_frames; }
   }
   prev_start_us = frame_start_us;
-  if (oled_game_clear_pending) { oled_menu_canvas.clear(); oled_game_clear_pending = false; }
+  // V63dz: 2-bit gameplay starts with the first frame (and again after a toggle if it could not start).
+  if (oled2::gameplay && !oled2::sessionActive() && !oled2::gameplay_failed && cfg.play_mode != 1) {
+    if (oled2::sessionBegin(oled2::transport, false)) oled_game_clear_pending = true;
+    else oled2::gameplay_failed = true;
+  }
+  if (oled_game_clear_pending) {
+    oled_menu_canvas.clear();
+    if (oled2::sessionActive()) oled2::loCanvas().clear();
+    oled_game_clear_pending = false;
+  }
   if (cfg.play_mode == 1) {
     oled_menu_canvas.clear();
     deviceOledScreens::titleBand(oled_menu_canvas, "SRV MODE", nullptr, 10);
@@ -410,8 +442,12 @@ static void renderOledWorld(float fps) {
                                     (int)player.selected_block, getBlockName(player.selected_block), (int)(ESP.getFreeHeap() / 1024U), ESP.getFreeHeap() < EMERGENCY_FREE_HEAP_BYTES + 2048U,
                                     saveFlashFull() ? "FLASH FULL" : nullptr};
       deviceOledScreens::gameHud(oled_menu_canvas, hv);
+      if (oled2::sessionActive()) deviceOledScreens::gameHud(oled2::loCanvas(), hv);   // HUD white = level 3
     }
-    if (cfg.show_crosshair) deviceOledScreens::gameCrosshair(oled_menu_canvas);
+    if (cfg.show_crosshair) {
+      deviceOledScreens::gameCrosshair(oled_menu_canvas);
+      if (oled2::sessionActive()) deviceOledScreens::gameCrosshair(oled2::loCanvas());
+    }
     oled_game_timing.hud_us += platformMicros() - t_hud0;
   }
   const uint32_t t_flush0 = platformMicros();
@@ -425,4 +461,4 @@ static void renderOledWorld(float fps) {
   prev_total_us = platformMicros() - frame_start_us;
 }
 
-
+#include "device_oled_2bit_impl.h"   // V63dz: 2-bit sessions (needs the canvas and oledMenuReattach above)

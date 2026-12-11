@@ -11,6 +11,7 @@
 #include <deque>
 #include <algorithm>
 #include <functional>
+#define MINESPCLONE_HOST_MOCK 1   // V63dz: lets firmware keep register-level code (SPI FIFO, Timer1) out of host builds
 #define PROGMEM
 #define IRAM_ATTR
 #define ICACHE_RAM_ATTR

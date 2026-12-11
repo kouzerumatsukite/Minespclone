@@ -69,7 +69,7 @@
 [WIFI_MODE c1] row1="AP (Access Point) only. Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi:" (350px) row2="" (0px) maxT=352 hash_start=518BC708 hash_end=73394F2D
 [WIFI_MODE c2] row1="STA (Station) only. Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or mines" (329px) row2="" (0px) maxT=375 hash_start=575D7064 hash_end=071E6EC2
 [OTHERS c0] row1="Version, credits and the story so far. Scroll with up/down; Select returns." (257px) row2="" (0px) maxT=133 hash_start=2C3C9070 hash_end=2DB1DD9E
-[OTHERS c1] row1="Features being tried out: settings and factory resets for now." (211px) row2="" (0px) maxT=87 hash_start=62053CC0 hash_end=FC2E6FBA
+[OTHERS c1] row1="Features being tried out: the PX1 benchmark, OLED 2-bit mode (OLED boards), settings and factor" (341px) row2="" (0px) maxT=247 hash_start=7582BB0B hash_end=3F40A4B5
 [OTHERS c2] row1="Restart the board now. Frees all memory, for example after a world failed to start. Settings an" (330px) row2="" (0px) maxT=361 hash_start=0FF6AA1D hash_end=14CCD4CC
 [OTHERS c3] row1="" (0px) row2="" (0px) maxT=0 hash_start=5BF1BE6B hash_end=5BF1BE6B
 [EXPERIMENTAL c0] row1="Times every log option on this board. Plain text and each PX1 window and table on 32 KB of your" (333px) row2="" (0px) maxT=428 hash_start=937C8014 hash_end=9866B06A

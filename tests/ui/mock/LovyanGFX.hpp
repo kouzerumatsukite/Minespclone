@@ -46,8 +46,12 @@ struct LGFX_Device {
   bool init() { ++inits; ++bus_ops; return page ? g_ssd1306_present : true; }
   void setRotation(int r) { rot = r; ++bus_ops; } void setSwapBytes(bool b) { swap = b; }
   void setAutoDisplay(bool) {}
-  void display() { ++displays; ++bus_ops; }
-  void display(int, int, int, int) { ++displays; ++bus_ops; }
+  // V63dz: contrast (SSD1306 0x81) and, per display() call, the contrast in effect and the first page byte sent.
+  uint8_t bright = 0xCF; uint8_t bright_at[256] = {}; uint8_t first_at[256] = {};
+  void setBrightness(uint8_t b) { bright = b; ++bus_ops; }
+  void noteDisplay() { bright_at[displays & 255] = bright; first_at[displays & 255] = page ? page[0] : 0; ++displays; ++bus_ops; }
+  void display() { noteDisplay(); }
+  void display(int, int, int, int) { noteDisplay(); }
   void startWrite() { ++bus_ops; } void endWrite() { ++bus_ops; }
   int width() const { return W; } int height() const { return H; }
   void px(int x, int y, uint16_t c) {

@@ -45,6 +45,10 @@ g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/keyboard_layout_test.cpp -
 "$T/minespclone_keyboard_layout" | tail -1
 g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/bayer42_test.cpp -o "$T/minespclone_bayer42"   # V63dx 4x2 Bayer
 "$T/minespclone_bayer42" | tail -1
+g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/oled2_stream_test.cpp -o "$T/minespclone_oled2_stream"   # V63dz 2-bit stream
+"$T/minespclone_oled2_stream" | tail -1
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/oled2_menu_test.cpp -o "$T/minespclone_oled2_menu"   # V63dz OLED Special Mode
+"$T/minespclone_oled2_menu"
 g++ -std=gnu++17 -w -O1 -fsanitize=address,undefined tests/cpp/px1_codec_test.cpp -o "$T/minespclone_px1_codec"   # V63cr PX1-K
 "$T/minespclone_px1_codec" > "$T/px1_codec.log" 2>&1 || { cat "$T/px1_codec.log"; exit 1; }
 grep "^\[PX1\] \(ok\|encoder\|table\)" "$T/px1_codec.log"

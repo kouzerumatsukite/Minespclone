@@ -38,6 +38,11 @@ MENU_ITEMS(menu_items_others, MENU_ITEM_OTHERS_ABOUT, MENU_ITEM_OTHERS_EXPERIMEN
 // V63cu: three resets, each through the shared confirmation page (menu_erase_level says which one).
 MENU_ITEMS(menu_items_experimental, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_RESET_SETTINGS, MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET,
            MENU_ITEM_EXPERIMENTAL_BACK);
+// V63dz: on OLED-only boards Experimental also has OLED Special Mode (menuPageDefFor picks this list).
+MENU_ITEMS(menu_items_experimental_oled, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_OLED_SPECIAL, MENU_ITEM_EXP_RESET_SETTINGS,
+           MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET, MENU_ITEM_EXPERIMENTAL_BACK);
+MENU_ITEMS(menu_items_oled_special, MENU_ITEM_OLED2_GAMEPLAY, MENU_ITEM_OLED2_DEMO, MENU_ITEM_OLED2_TRANSPORT,
+           MENU_ITEM_OLED2_SPI_CLOCK, MENU_ITEM_OLED2_LINES, MENU_ITEM_OLED2_CONTRAST, MENU_ITEM_OLED2_BACK);
 MENU_ITEMS(menu_items_erase_confirm, MENU_ITEM_ERASE_CANCEL, MENU_ITEM_ERASE_CONFIRM);
 #undef MENU_ITEMS
 
@@ -59,6 +64,7 @@ static const MenuPageDef menu_page_defs[] PROGMEM = {
   MENU_PAGE_DEF(MENU_PAGE_OTHERS, menu_items_others),
   MENU_PAGE_DEF(MENU_PAGE_EXPERIMENTAL, menu_items_experimental),
   MENU_PAGE_DEF(MENU_PAGE_ERASE_CONFIRM, menu_items_erase_confirm),
+  MENU_PAGE_DEF(MENU_PAGE_OLED_SPECIAL, menu_items_oled_special),
 };
 #undef MENU_PAGE_DEF
 
@@ -73,6 +79,10 @@ static inline bool menuPageDefFor(MenuPageId page, MenuPageDef& out) {
       if (page == MENU_PAGE_DISPLAY_SETTINGS && !displayOledOnly()) {
         out.items = menu_items_display_tft;
         out.count = (uint8_t)(sizeof(menu_items_display_tft) / sizeof(menu_items_display_tft[0]));
+      }
+      if (page == MENU_PAGE_EXPERIMENTAL && displayOledOnly()) {
+        out.items = menu_items_experimental_oled;
+        out.count = (uint8_t)(sizeof(menu_items_experimental_oled) / sizeof(menu_items_experimental_oled[0]));
       }
       return true;
     }

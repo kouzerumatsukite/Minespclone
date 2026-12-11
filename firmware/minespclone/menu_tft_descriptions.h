@@ -13,7 +13,15 @@ MENU_TFT_DESC(menu_desc_main_wifi, "\033[36mConfigure Wi-Fi\033[0m mode and reco
 MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console. Manage stored log files.");
 MENU_TFT_DESC(menu_desc_main_others, "\033[36mAbout Minespclone\033[0m, experimental features, and restarting the board.");
 MENU_TFT_DESC(menu_desc_others_about, "\033[36mVersion, credits\033[0m and the story so far. Scroll with up/down; Select returns.");
-MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m settings and factory resets for now.");
+MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m the PX1 benchmark, OLED 2-bit mode (OLED boards), settings and factory resets.");
+// V63dz: OLED Special Mode
+MENU_TFT_DESC(menu_desc_exp_oled_special, "\033[36mOLED 2-bit mode:\033[0m four grey levels from two planes shown in turn at different contrast. The menu stays 1-bit. Not saved: a restart turns it off.");
+MENU_TFT_DESC(menu_desc_oled2_gameplay, "\033[36mDraw the game in 2-bit\033[0m (4 grey levels, every output mode) with the transport below. Uses 1 KB more heap while playing.");
+MENU_TFT_DESC(menu_desc_oled2_demo, "\033[36mGradient test:\033[0m four grey bands and a dithered ramp, with planes per second on top. Any key returns.");
+MENU_TFT_DESC(menu_desc_oled2_transport, "\033[36mI2C:\033[0m the normal driver, works everywhere but slow. \033[36mSPI\033[0m / \033[36mSPI Async\033[0m (OLED on D7/D6 only): I2C made by the SPI FIFO; Async keeps swapping planes while the game renders. Untested on hardware.");
+MENU_TFT_DESC(menu_desc_oled2_spi_clock, "\033[36mSPI phase clock.\033[0m The I2C bit rate is a third of it. Raise it until the picture breaks, then step back.");
+MENU_TFT_DESC(menu_desc_oled2_lines, "\033[36mWhich SPI bit drives SDA.\033[0m Try Swapped if SPI shows nothing or garbage (the ESP8266 dual-line bit order is unconfirmed).");
+MENU_TFT_DESC(menu_desc_oled2_contrast, "\033[36mContrast of the dim plane\033[0m (bit 0). The bright plane uses CF. Tune in the demo until the four bands step evenly.");
 MENU_TFT_DESC(menu_desc_exp_reset_settings, "\033[36mAll settings to defaults\033[0m, including the saved Wi-Fi network (reach it again at \033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m). Worlds and logs stay. Asks first, then restarts.");
 MENU_TFT_DESC(menu_desc_exp_reset_settings_logs, "\033[36mSettings to defaults and every session log deleted.\033[0m Saved worlds stay. Asks first, then restarts.");
 MENU_TFT_DESC(menu_desc_exp_factory_reset, "\033[91mErase everything:\033[0m settings and the whole flash file system (worlds, logs, files), like a fresh flash. Asks first, then restarts.");
@@ -101,6 +109,13 @@ static const char menu_name_restart[] PROGMEM = "Restart";   // V63dr: was "Rese
 static const char menu_name_px1_window[] PROGMEM = "PX1 window";          // V63dg
 static const char menu_name_px1_table[] PROGMEM = "PX1 table";            // V63dh
 static const char menu_name_px1_bench[] PROGMEM = "Benchmark PX1-K";      // V63dk
+static const char menu_name_oled_special[] PROGMEM = "OLED Special Mode";  // V63dz
+static const char menu_name_oled2_gameplay[] PROGMEM = "2-bit Gameplay";
+static const char menu_name_oled2_demo[] PROGMEM = "2-bit Demo";
+static const char menu_name_oled2_transport[] PROGMEM = "Transport";
+static const char menu_name_oled2_spi_clock[] PROGMEM = "SPI Clock";
+static const char menu_name_oled2_lines[] PROGMEM = "SPI Lines";
+static const char menu_name_oled2_contrast[] PROGMEM = "Dim Contrast";
 static const char menu_name_reset_settings[] PROGMEM = "Reset settings";          // V63cu
 static const char menu_name_reset_settings_logs[] PROGMEM = "Reset settings+logs";
 static const char menu_name_factory_reset[] PROGMEM = "Factory reset";
@@ -242,7 +257,15 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_ERASE_CONFIRM, menu_name_erase, menu_desc_erase_confirm, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_PX1_WINDOW, menu_name_px1_window, menu_desc_log_px1_window, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_PX1_TABLE, menu_name_px1_table, menu_desc_log_px1_table, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_EXP_PX1_BENCH, menu_name_px1_bench, menu_desc_px1_bench, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } }
+  { MENU_ITEM_EXP_PX1_BENCH, menu_name_px1_bench, menu_desc_px1_bench, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_EXP_OLED_SPECIAL, menu_name_oled_special, menu_desc_exp_oled_special, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OLED_SPECIAL) },
+  { MENU_ITEM_OLED2_GAMEPLAY, menu_name_oled2_gameplay, menu_desc_oled2_gameplay, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OLED2_DEMO, menu_name_oled2_demo, menu_desc_oled2_demo, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OLED2_TRANSPORT, menu_name_oled2_transport, menu_desc_oled2_transport, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OLED2_SPI_CLOCK, menu_name_oled2_spi_clock, menu_desc_oled2_spi_clock, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OLED2_LINES, menu_name_oled2_lines, menu_desc_oled2_lines, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OLED2_CONTRAST, menu_name_oled2_contrast, menu_desc_oled2_contrast, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OLED2_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) }
 };
 
 static const char* menuTftDescriptionForId(MenuItemId id) {

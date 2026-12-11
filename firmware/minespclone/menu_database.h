@@ -36,7 +36,8 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_WIFI_MODE,          // V63cg
   MENU_PAGE_OTHERS,             // V63ct: About, Experimental, Reset
   MENU_PAGE_EXPERIMENTAL,       // V63ct
-  MENU_PAGE_ERASE_CONFIRM       // V63cu: shared Cancel / Erase page for the three resets
+  MENU_PAGE_ERASE_CONFIRM,      // V63cu: shared Cancel / Erase page for the three resets
+  MENU_PAGE_OLED_SPECIAL        // V63dz: Experimental > OLED Special Mode
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -143,7 +144,16 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_ERASE_CONFIRM,
   MENU_ITEM_LOG_PX1_WINDOW,     // V63dg
   MENU_ITEM_LOG_PX1_TABLE,      // V63dh
-  MENU_ITEM_EXP_PX1_BENCH       // V63dk
+  MENU_ITEM_EXP_PX1_BENCH,      // V63dk
+  // V63dz: OLED Special Mode (OLED-only boards)
+  MENU_ITEM_EXP_OLED_SPECIAL,
+  MENU_ITEM_OLED2_GAMEPLAY,
+  MENU_ITEM_OLED2_DEMO,
+  MENU_ITEM_OLED2_TRANSPORT,
+  MENU_ITEM_OLED2_SPI_CLOCK,
+  MENU_ITEM_OLED2_LINES,
+  MENU_ITEM_OLED2_CONTRAST,
+  MENU_ITEM_OLED2_BACK
 };
 
 enum MenuAction : uint8_t {
