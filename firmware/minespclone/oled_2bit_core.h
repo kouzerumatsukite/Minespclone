@@ -15,6 +15,7 @@
 #include <string.h>
 #include <stdio.h>
 #include "device_oled_menu.h"
+#include "ssd1306_clean.h"                // V63el: clean controller state before every grey session
 
 #ifndef OLED2_ISR
 #define OLED2_ISR
@@ -362,6 +363,14 @@ static unsigned setupCommands(const Settings& s, uint8_t* out) {
   out[2] = 0xD9; out[3] = (uint8_t)((s.precharge2 << 4) | s.precharge1);
   out[4] = 0xDB; out[5] = VCOMH_CODES[s.vcomh & 3];
   return 6;
+}
+// V63el: what a grey session sends before its first plane: the clean-state list (fade/zoom/scroll off, 64 MUX, no
+// offset, start line 0, A4/A6, timing defaults, display ON), then this session's D5/D9/DB. Returns the count
+// (SSD1306_CLEAN_LEN + 6); out must hold SESSION_CMDS_MAX.
+static const unsigned SESSION_CMDS_MAX = SSD1306_CLEAN_LEN + 8;
+static unsigned sessionCommands(const Settings& s, uint8_t* out) {
+  for (unsigned i = 0; i < SSD1306_CLEAN_LEN; ++i) out[i] = OLED2_RB(SSD1306_CLEAN_CMDS + i);
+  return SSD1306_CLEAN_LEN + setupCommands(s, out + SSD1306_CLEAN_LEN);
 }
 // Panel refresh estimate: Fosc / (divider x (P1 + P2 + 50) x 64 rows), with the datasheet's typical Fosc of about
 // 370 kHz at the default oscillator setting 8 (other settings: the same formula, so only a rough guide).

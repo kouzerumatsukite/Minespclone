@@ -130,6 +130,25 @@ int main() {
   }
   // V63eg: the measured ESP8266 order (high bit of each pair on MISO = SCL) is the default and "Normal".
   { Settings d = settingsDefault(); CHECK(d.sda_swap == 0 && sdaHighBitFor(d) == 0); d.sda_swap = 1; CHECK(sdaHighBitFor(d) == 1); }
+  // V63el: every grey session first sends the clean-state list (fade/zoom/scroll off, geometry, timing, display on),
+  // then its own D5/D9/DB, in one command transaction that decodes cleanly and fits the 256-byte SPI setup buffer.
+  for (int order = 1; order >= 0; --order) {
+    sda_high_bit = (uint8_t)order; tablesInit();
+    Settings d = settingsDefault(); uint8_t cmds[SESSION_CMDS_MAX];
+    const unsigned n = sessionCommands(d, cmds);
+    CHECK(n == SSD1306_CLEAN_LEN + 6 && n <= SESSION_CMDS_MAX);
+    CHECK(cmds[0] == 0x2E && cmds[1] == 0x23 && cmds[2] == 0x00 && cmds[3] == 0xD6 && cmds[4] == 0x00 && cmds[n - 7] == 0xAF);
+    uint8_t setup[6]; setupCommands(d, setup);                          // the clean list's timing = the defaults
+    bool sameTiming = false;
+    for (unsigned i = 0; i + 5 < SSD1306_CLEAN_LEN; ++i) if (!memcmp(cmds + i, setup, 6)) sameTiming = true;
+    CHECK(sameTiming && !memcmp(cmds + SSD1306_CLEAN_LEN, setup, 6));
+    static uint8_t sbuf[256]; const uint16_t len = buildCommands(sbuf, sizeof sbuf, 0x3C, cmds, n);
+    CHECK(len > 0 && len <= 256);
+    Slave sl; sl.feed(sbuf, len);
+    CHECK(sl.tx.size() == 1 && sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
+    if (sl.tx.size() == 1) { vector<uint8_t> want = {0x78, 0x00}; want.insert(want.end(), cmds, cmds + n); CHECK(sl.tx[0] == want); }
+    d.mux_low = 3; d.precharge1 = 2; const unsigned n2 = sessionCommands(d, cmds); CHECK(n2 == n && cmds[n2 - 3] == 0xF2);
+  }
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits
   // pre_hold_cycles from the park (time between blocking sends counts), the first plane of a session does not wait.
   for (int order = 1; order >= 0; --order) {

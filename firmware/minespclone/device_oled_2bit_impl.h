@@ -37,6 +37,7 @@ static float plane_rate = 0.0f, frame_rate = 0.0f;
 static bool spi_open = false;
 static bool settings_loaded = false;
 static const uint16_t PRE_CAP = 48;                    // mux pulse transaction (SPI)
+static const uint16_t SETUP_CAP = 256;                 // V63el: clean state + setup transaction (SPI; was 96)
 
 static bool spiAvailable() {
 #if OLED2_SPI_HW
@@ -197,11 +198,11 @@ static bool buildStreams() {
   }
   stream.tail = stream_buf + MAX_PLANES * HEAD_CAP;
   stream.tailLen = buildTail(stream_buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
-  uint8_t cmds[8]; const unsigned nc = setupCommands(cur, cmds);
+  uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(cur, cmds);   // V63el: clean state + setup
   setup_stream = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP;
-  setup_len = buildCommands(setup_stream, 96, addr, cmds, nc);
+  setup_len = buildCommands(setup_stream, SETUP_CAP, addr, cmds, nc);
   // V63ed: mux pulse before each plane: A8 (rows - 1) now, the head's A8 3F after the hold.
-  uint8_t* pre = setup_stream + 96;
+  uint8_t* pre = setup_stream + SETUP_CAP;
   const uint8_t pulse[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
   stream.pre = pre;
   stream.preLen = muxLowUsed(cur) ? buildCommands(pre, PRE_CAP, addr, pulse, 2) : 0;
@@ -213,7 +214,7 @@ static bool buildStreams() {
   return stream.tailLen && setup_len;
 }
 static void sendSetup() {
-  if (cur.transport == T_I2C) { uint8_t cmds[8]; const unsigned n = setupCommands(cur, cmds); i2cCommands(cmds, n); }
+  if (cur.transport == T_I2C) { uint8_t cmds[SESSION_CMDS_MAX]; const unsigned n = sessionCommands(cur, cmds); i2cCommands(cmds, n); }   // V63el
   else spiSendRaw(setup_stream, setup_len);
 }
 
@@ -248,7 +249,7 @@ static bool sessionStart(const Settings& want) {
       ok = bufs[s][k] != nullptr;
     }
   if (ok && cur.transport != T_I2C) {
-    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + 96 + PRE_CAP);
+    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP);
     ok = stream_buf != nullptr;
   }
   if (!ok) {

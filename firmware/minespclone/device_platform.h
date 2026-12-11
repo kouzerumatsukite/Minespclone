@@ -275,6 +275,17 @@ static inline int platformOledDirectProbe() {
   return mode;
 }
 
+// V63el: clean controller state on every init; the command list lives in ssd1306_clean.h (shared with oled2).
+#include "ssd1306_clean.h"
+static inline void platformSsd1306Clean() {
+  uint8_t c[sizeof(SSD1306_CLEAN_CMDS)];
+  memcpy_P(c, SSD1306_CLEAN_CMDS, sizeof c);
+  oled.startWrite();
+  for (unsigned i = 0; i < sizeof c; ++i) oled.writeCommand(c[i]);
+  oled.endWrite();
+  oled.setBrightness(oled.getBrightness());            // the library's own contrast (grey planes change 81h)
+}
+
 static inline bool platformBeginSsd1306Menu() {
   oled.configure(display_oled_sda, display_oled_scl, display_oled_addr);   // V63bs: pins found by displayDetect()
   oled_ready = oled.init();
@@ -282,11 +293,12 @@ static inline bool platformBeginSsd1306Menu() {
     Serial.println(F("[OLED] LovyanGFX SSD1306 initialization failed"));
     return false;
   }
+  platformSsd1306Clean();                               // V63el: clean state on every init (boot and re-init)
   oled.setAutoDisplay(false);
   oled.setRotation(2);
   oled.fillScreen(0);
   oled.display();
-  Serial.println(F("[OLED] LovyanGFX SSD1306 initialized"));
+  Serial.println(F("[OLED] LovyanGFX SSD1306 initialized (scroll, fade, zoom off; geometry and timing reset)"));
   return true;
 }
 

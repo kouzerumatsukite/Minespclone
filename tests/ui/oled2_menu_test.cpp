@@ -65,6 +65,10 @@ int main() {
   CHECK(oled.bright_at[d0 & 255] == 255 && oled.bright_at[(d0 + 1) & 255] == 128);
   CHECK(sentCommand(0xD5, 0x80) && sentCommand(0xD9, 0xF1) && sentCommand(0xDB, 0x40));
   CHECK(sentCommand(0xA8, 0x01) && sentCommand(0xA8, 0x3F));                     // V63ed: mux pulse on I2C too
+  { bool clean = false;                                                          // V63el: clean state first
+    for (int i = 0; i + 5 < oled.ncmds && i < 250; ++i)
+      if (oled.cmds[i] == 0x2E && oled.cmds[i + 1] == 0x23 && oled.cmds[i + 2] == 0x00 && oled.cmds[i + 3] == 0xD6 && oled.cmds[i + 4] == 0x00) clean = true;
+    CHECK(clean); }
   for (int b = 0; b < 4; ++b) CHECK(levelAt(b * 32 + 16, 40) == (unsigned)b);    // shade bands
   CHECK(levelAt(10, 3) == 0 || levelAt(10, 3) == 3);                             // HUD rows are white or black only
   { int lit = 0; for (int y = 0; y < 16; ++y) for (int x = 0; x < 128; ++x) { const unsigned l = levelAt(x, y); CHECK(l == 0 || l == 3); lit += l == 3; } CHECK(lit > 40); }
@@ -227,6 +231,12 @@ int main() {
     CHECK(oled2::rowRepeats(oled2::R_PLANE0) && oled2::rowRepeats(oled2::R_PLANE_TIME) && !oled2::rowRepeats(oled2::R_TRANSPORT) &&
           !oled2::rowRepeats(oled2::R_DEMO) && !oled2::rowRepeats(oled2::R_RESET));
   }
+
+  // V63el: every panel (re)init cleans the controller state and restores the library contrast.
+  { oled.ncmds = 0; oled.bright = 33; oled.brightness_cfg = 127; CHECK(platformBeginSsd1306Menu());
+    CHECK(oled.ncmds >= (int)SSD1306_CLEAN_LEN && oled.bright == 127);
+    uint8_t want[SSD1306_CLEAN_LEN]; memcpy_P(want, SSD1306_CLEAN_CMDS, sizeof want);
+    CHECK(memcmp(oled.cmds, want, sizeof want) == 0); }
 
   display_mode = DISPLAY_DUAL; CHECK(!oled2::sessionBegin(oled2::saved, true)); display_mode = DISPLAY_OLED;
   system("rm -rf /tmp/mock_fs_oled2");
