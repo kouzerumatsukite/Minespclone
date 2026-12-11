@@ -3,7 +3,7 @@
 import sys
 from PIL import Image, ImageDraw, ImageFont
 d_in, out = sys.argv[1:3]
-OLED = ["Blue Noise", "8x8 Bayer", "4x4 Bayer", "2x2 Bayer", "Threshold", "Block ID", "Shade", "Grid", "Silhouette",
+OLED = ["Blue Noise", "4x4 Bayer", "2x2 Bayer", "Threshold", "Block ID", "Shade", "Grid", "Silhouette",
         "Vox Bounds", "Vox Edges", "FS Dither", "Distance", "4x2 Bayer"]
 COLS, PAD, LAB, S = 3, 12, 34, 3
 FONT = ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf', 24)

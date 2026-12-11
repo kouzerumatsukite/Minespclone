@@ -421,7 +421,11 @@ static void drawHud(const Planes& p, const char* label, const char* value, const
     const int vw = OledMenuCanvas::textWidthSmall(value);
     if (value[0]) c.drawTextClippedSmall(122 - vw, 1, value, true, vw + 1);
     if (arrows) c.drawTextClippedSmall(124, 1, ">", true, 4);
-    if (status) c.drawTextClippedSmall(0, 9, status, true, 128);
+    if (status) c.drawTextClippedSmall(0, 9, status, true, arrows ? 114 : 128);
+    if (arrows) {                                       // V63fj: up/down hint under the value: Up/Down change it
+      for (int r = 0; r < 3; ++r)
+        for (int dx = -r; dx <= r; ++dx) { c.setPixel(118 + dx, 11 + r, true); c.setPixel(125 + dx, 13 - r, true); }
+    }
   }
 }
 
@@ -481,8 +485,21 @@ struct Settings {
   // V63ex: Set Display Offset (D3h, 0..63) and the base Display Start Line (40h..7Fh, 0..63), sent with the setup;
   // the C8h low-mux start line is taken relative to start_line. /oled2.cfg version 7 (26 B).
   uint8_t disp_offset, start_line;
+  // V63fi: Show plane as a full byte (bit k = plane k shown), saved and used in gameplay too. Only the bits below the
+  // bit depth apply (showMaskFor); the row changes only those, so a deeper bit depth gets its old planes back.
+  // /oled2.cfg version 9 (28 B; the spare byte keeps the size even).
+  // V63fl: i2c_clock (I2C_CLOCKS index) took the spare byte: /oled2.cfg version 10, same 28 B.
+  uint8_t show_mask, i2c_clock;
 };
-static_assert(sizeof(Settings) == 26, "Settings layout is saved in /oled2.cfg");
+static_assert(sizeof(Settings) == 28, "Settings layout is saved in /oled2.cfg");
+// V63fl: I2C transport speeds (LovyanGFX's I2C on the ESP8266), 400 kHz default as before.
+static const uint8_t I2C_CLOCK_COUNT = 12, I2C_CLOCK_DEFAULT = 3;
+static const uint16_t I2C_CLOCKS_KHZ[I2C_CLOCK_COUNT] PROGMEM = {100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500, 2000};
+static inline uint32_t i2cClockHz(uint8_t i) {
+  const uint8_t* p = (const uint8_t*)&I2C_CLOCKS_KHZ[i < I2C_CLOCK_COUNT ? i : I2C_CLOCK_DEFAULT];   // two byte reads (no pgm_read_word)
+  return (uint32_t)(OLED2_RB(p) | (OLED2_RB(p + 1) << 8)) * 1000UL;
+}
+static const uint8_t SETTINGS_V8_SIZE = 26;              // V63fi: version 7..8 files
 static const uint8_t SETTINGS_V6_SIZE = 24;              // V63ex: version 6 files
 static const uint8_t SETTINGS_V5_SIZE = 22;              // V63et: version 2..5 files
 // V63es: PARKW "Park+write": the plane is written while the panel is parked, then contrast + full mux in one go,
@@ -507,14 +524,19 @@ static inline uint16_t muxHoldStep(uint16_t v, int dir) {
   return v;
 }
 static Settings settingsDefault() {
+  // V63fk: the owner's tuned setup as the default (a better first impression): 2 bits, 10 ms planes (100 planes/s)
+  // against a ~105 Hz panel (osc 15, divider 1), the HUD rows as the park area (mux 16, display offset 16, start line
+  // 48: the 16 parked rows are the HUD, which is the same in every plane), page writes from the bottom (SH1106-friendly)
+  // released at page 4, precharge 2/3, VCOMH 00, beam up (C0h), the Plane bars demo.
   Settings s;
-  s.demo = D_BANDS; s.bits = 2;
+  s.demo = D_PLANE_BARS; s.bits = 2;
   s.contrast[0] = 255; s.contrast[1] = 128; s.contrast[2] = 64; s.contrast[3] = 32;
-  s.transport = T_I2C; s.spi_clock = SPI_CLOCK_DEFAULT; s.sda_swap = 0; s.double_buf = 0; s.plane_t10 = 0;
-  s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.divider = 1; s.vcomh = 3;
-  s.mux_low = 2; s.mux_hold_us = 400; s.scan_flip = 1;   // V63en: top-down beam by default
-  s.write_rev = 0; s.release_page = 8;                  // V63et
-  s.disp_offset = 0; s.start_line = 0;                  // V63ex
+  s.transport = T_I2C; s.spi_clock = SPI_CLOCK_DEFAULT; s.sda_swap = 0; s.double_buf = 0; s.plane_t10 = 1000;
+  s.mux_sync = MUX_PARK; s.precharge1 = 2; s.precharge2 = 3; s.osc = 15; s.divider = 1; s.vcomh = 0;
+  s.mux_low = 16; s.mux_hold_us = 400; s.scan_flip = 0;
+  s.write_rev = WM_PAGES_FWD; s.release_page = 4;       // "Bottom pages" with the beam up
+  s.disp_offset = 16; s.start_line = 48;
+  s.show_mask = 0xFF; s.i2c_clock = I2C_CLOCK_DEFAULT;  // V63fi: every plane shown; V63fl: I2C 400 kHz
   return s;
 }
 // V63eg: "SPI Lines" setting -> which pair bit drives SDA. Normal (0) = low bit on MOSI/SDA, as measured on the ESP8266.
@@ -595,6 +617,7 @@ static uint32_t startLineWaitUs(const Settings& s) {
 }
 static void settingsClamp(Settings& s) {
   const Settings d = settingsDefault();
+  if (s.i2c_clock >= I2C_CLOCK_COUNT) s.i2c_clock = d.i2c_clock;   // V63fl (every show_mask byte is valid)
   if (s.demo >= D_COUNT) s.demo = d.demo;
   if (s.bits < 1 || s.bits > MAX_PLANES) s.bits = d.bits;
   if (s.transport >= T_COUNT) s.transport = d.transport;
@@ -636,7 +659,6 @@ static unsigned refreshEstimateHz(const Settings& s) {
 
 // V63er: tuning-demo "Show plane" mask (bit k = plane k shown, 1..15). Not part of Settings and never saved: it
 // starts at 15 (all) with every demo and outside the demo it stays 15.
-static uint8_t show_mask = 15;
 // V63ev: the mask as it applies at this bit depth: 1 .. 2^bits - 1 (planes beyond the depth dropped; none left = all).
 static inline uint8_t showMaskFor(uint8_t m, uint8_t bits) {
   const uint8_t all = (uint8_t)((1U << bits) - 1U);
@@ -644,7 +666,7 @@ static inline uint8_t showMaskFor(uint8_t m, uint8_t bits) {
   return m ? m : all;
 }
 // HUD rows. Plane brightness rows exist only for planes in use; SPI rows say n/a on the I2C transport.
-enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3, R_SHOW, R_TRANSPORT, R_SPI_CLOCK, R_LINES,
+enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3, R_SHOW, R_TRANSPORT, R_I2C_CLOCK, R_SPI_CLOCK, R_LINES,
                      R_BUFFER, R_PLANE_TIME, R_MUX, R_MUX_LOW, R_MUX_HOLD, R_PRE1, R_PRE2, R_OSC, R_DIVIDER, R_VCOMH,
                      R_SCAN, R_OFFSET, R_START, R_WORDER, R_RELEASE, R_RESET, R_COUNT };   // V63ex: R_OFFSET, R_START   // V63en: R_SCAN, V63et: R_WORDER, R_RELEASE
 static inline bool rowVisible(uint8_t r, const Settings& s) {
@@ -658,7 +680,7 @@ static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visibl
   return r;
 }
 static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_t ln, char* value, size_t vn) {
-  static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Show plane", "Transport",
+  static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Show plane", "Transport", "I2C speed",
                                                    "SPI speed", "SPI lines", "Buffering", "Plane time", "Mux sync",
                                                    "Mux low", "Mux hold", "Precharge 1", "Precharge 2", "Osc freq",
                                                    "Divider", "VCOMH", "Beam", "Disp offset", "Start line", "Write order", "Release at", "Reset defaults"};
@@ -678,6 +700,13 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
         if (c % 100U == 0) snprintf_P(value, vn, PSTR("%lu MHz"), (unsigned long)(c / 100U));
         else if (c % 10U == 0) snprintf_P(value, vn, PSTR("%lu.%lu MHz"), (unsigned long)(c / 100U), (unsigned long)(c % 100U / 10U));
         else snprintf_P(value, vn, PSTR("%lu.%02lu MHz"), (unsigned long)(c / 100U), (unsigned long)(c % 100U)); }
+      break;
+    case R_I2C_CLOCK:                                   // V63fl
+      if (spi) copyP(value, vn, PSTR("n/a"));
+      else { const uint32_t k = i2cClockHz(s.i2c_clock) / 1000UL;
+             if (k < 1000UL) snprintf_P(value, vn, PSTR("%lu kHz"), (unsigned long)k);
+             else if (k % 1000UL) snprintf_P(value, vn, PSTR("%lu.%lu MHz"), (unsigned long)(k / 1000UL), (unsigned long)(k % 1000UL / 100UL));
+             else snprintf_P(value, vn, PSTR("%lu MHz"), (unsigned long)(k / 1000UL)); }
       break;
     case R_LINES: copyP(value, vn, spi ? (s.sda_swap ? PSTR("Swapped") : PSTR("Normal")) : PSTR("n/a")); break;
     case R_BUFFER: copyP(value, vn, s.transport == T_SPI_ASYNC ? (s.double_buf ? PSTR("Double") : PSTR("Single")) : PSTR("n/a")); break;
@@ -704,7 +733,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
       break;
     }
     case R_SHOW: {                                                   // V63er: "5 (0,2)" = planes 0 and 2 shown
-      const uint8_t m = showMaskFor(show_mask, s.bits);              // V63ev: only planes of this bit depth
+      const uint8_t m = showMaskFor(s.show_mask, s.bits);            // V63ev: only planes of this bit depth
       int at = snprintf_P(value, vn, PSTR("%u ("), (unsigned)m);
       bool first = true;
       for (unsigned k = 0; k < MAX_PLANES && at > 0 && at < (int)vn; ++k)
@@ -739,7 +768,7 @@ enum Change : uint8_t { CH_NONE = 0, CH_DRAW = 1, CH_HEADS = 2, CH_SETUP = 4, CH
 // V63ej: rows that may auto-repeat while Left/Right is held (cheap to apply; no panel restart, demo world or toggle).
 static inline bool rowRepeats(uint8_t r) {
   return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_SHOW || r == R_RELEASE || r == R_OFFSET || r == R_START || r == R_PLANE_TIME || r == R_MUX_LOW || r == R_MUX_HOLD ||
-         r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER || r == R_SPI_CLOCK;
+         r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER || r == R_SPI_CLOCK || r == R_I2C_CLOCK;
 }
 // V63ej: plane brightness steps by 1 per press; while held it speeds up (repeat = how many repeats so far).
 static inline unsigned contrastStep(uint16_t repeat) { return repeat < 8U ? 1U : (repeat < 20U ? 4U : 16U); }
@@ -750,7 +779,6 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
     case R_DEMO: s.demo = (uint8_t)wrap(s.demo + d, 0, D_COUNT - 1); return CH_DRAW;
     case R_BITS:
       s.bits = (uint8_t)wrap(s.bits + d, 1, MAX_PLANES);
-      show_mask = showMaskFor(show_mask, s.bits);        // V63ev: keep Show plane within the new bit depth
       return CH_RESTART;
     case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: {
       int v = s.contrast[r - R_PLANE0] + d * (int)contrastStep(repeat);   // V63ej: was 8 per press
@@ -758,6 +786,7 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
       s.contrast[r - R_PLANE0] = (uint8_t)v; return CH_HEADS;
     }
     case R_TRANSPORT: s.transport = spiOk ? (uint8_t)wrap(s.transport + d, 0, T_COUNT - 1) : (uint8_t)T_I2C; return CH_RESTART;
+    case R_I2C_CLOCK: s.i2c_clock = (uint8_t)wrap(s.i2c_clock + d, 0, I2C_CLOCK_COUNT - 1); return s.transport == T_I2C ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63fl
     case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, SPI_CLOCK_COUNT - 1); return s.transport != T_I2C ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63ff: re-init the panel at each clock
     case R_SCAN: s.scan_flip ^= 1; return CH_SETUP | CH_DRAW;   // V63en: C0h/C8h, planes mirrored to match
     case R_WORDER: {                                    // V63ew: native -> pages forward -> pages reversed
@@ -766,7 +795,11 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
       return CH_HEADS;
     }
     case R_RELEASE: s.release_page = (uint8_t)wrap(releasePage(s) + d, 0, s.mux_sync == MUX_PARK ? 7 : 8); return CH_HEADS;
-    case R_SHOW: show_mask = (uint8_t)wrap(showMaskFor(show_mask, s.bits) + d, 1, (1 << s.bits) - 1); return CH_HEADS;   // V63er/V63ev
+    case R_SHOW: {                                      // V63er/V63ev; V63fi: only the bits of this depth change
+      const uint8_t all = (uint8_t)((1U << s.bits) - 1U);
+      s.show_mask = (uint8_t)((s.show_mask & ~all) | wrap(showMaskFor(s.show_mask, s.bits) + d, 1, all));
+      return CH_HEADS;
+    }
     case R_LINES: s.sda_swap ^= 1; return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
     case R_PLANE_TIME: s.plane_t10 = planeTimeStep(s.plane_t10, d); return CH_HEADS;

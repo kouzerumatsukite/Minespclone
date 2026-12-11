@@ -29,13 +29,16 @@ enum RenderStyle : uint8_t {
 };
 // V63dx: DITHER_BAYER42 is the 4x2 matrix (4 wide, 2 tall) for HDDA and the plane renderers; DITHER_BAYER24 is the same
 // matrix transposed (2 wide, 4 tall), used instead while V-Sweep renders. Only DITHER_BAYER42 is an output mode.
-enum OledDither : uint8_t { DITHER_BLUE = 0, DITHER_BAYER8, DITHER_BAYER4, DITHER_BAYER2, DITHER_THRESHOLD, DITHER_FS,
+// V63fj: the 8x8 Bayer is gone (owner); its value 1 stays unused so the numbers keep matching ditherPixelMode.
+enum OledDither : uint8_t { DITHER_BLUE = 0, DITHER_BAYER4 = 2, DITHER_BAYER2, DITHER_THRESHOLD, DITHER_FS,
                             DITHER_BAYER42, DITHER_BAYER24 };
 
 // output_on_oled lives in display_mode.h (V63bs: decided at boot; host tools still pick it at build time).
 #define OUTPUT_ON_OLED (output_on_oled)
-#define OUTPUT_MODE_COUNT ((uint8_t)(output_on_oled ? 14 : 9))
-#define OUTPUT_MODE_DEFAULT ((uint8_t)(output_on_oled ? 2 : 0))   // OLED default: 4x4 Bayer
+#define OUTPUT_MODE_COUNT ((uint8_t)(output_on_oled ? 13 : 9))
+#define OUTPUT_MODE_DEFAULT ((uint8_t)(output_on_oled ? 1 : 0))   // OLED default: 4x4 Bayer (V63fj: index 1)
+// V63fj: OLED mode index saved before 8x8 Bayer was removed (EEPROM marker 0x5D) -> the list below (marker 0x5E).
+static inline uint8_t outputModeFromV1(uint8_t old) { return old == 0 ? 0 : old == 1 ? 1 : (uint8_t)(old - 1); }
 
 static uint8_t render_style = RS_TEXTURE;
 static uint8_t oled_dither = DITHER_BAYER4;
@@ -46,16 +49,16 @@ static bool    oled_invert = false;
 
 static const char output_names_tft[9][13] PROGMEM = {
   "Normal", "Grid", "Block ID", "1x1x1 Shaded", "Raysteps", "Depth", "Face Axis", "Voxel Bounds", "Voxel Edges"};
-// V63dx: "4x2 Bayer" is appended (index 13) so the saved output mode of every existing board keeps its meaning.
-static const char output_names_oled[14][11] PROGMEM = {
-  "Blue Noise", "8x8 Bayer", "4x4 Bayer", "2x2 Bayer", "Threshold", "Block ID", "Shade", "Grid", "Silhouette", "Vox Bounds", "Vox Edges", "FS Dither", "Distance",
+// V63dx: "4x2 Bayer" was appended. V63fj: "8x8 Bayer" (was index 1) removed; saved indexes are converted on load.
+static const char output_names_oled[13][11] PROGMEM = {
+  "Blue Noise", "4x4 Bayer", "2x2 Bayer", "Threshold", "Block ID", "Shade", "Grid", "Silhouette", "Vox Bounds", "Vox Edges", "FS Dither", "Distance",
   "4x2 Bayer"};
 
 static void outputModeName(uint8_t mode, char* out, unsigned cap) {
   if (!cap) return;
   const char* src = nullptr;
   unsigned len = 0;
-  if (OUTPUT_ON_OLED) { if (mode < 14) { src = output_names_oled[mode]; len = 11; } }
+  if (OUTPUT_ON_OLED) { if (mode < 13) { src = output_names_oled[mode]; len = 11; } }
   else if (mode < 9) { src = output_names_tft[mode]; len = 13; }
   unsigned i = 0;
   if (src) for (; i < len && i + 1 < cap; ++i) { const char c = (char)platformReadByte((const uint8_t*)src + i); if (!c) break; out[i] = c; }
@@ -72,12 +75,13 @@ static void edgeRelease();   // frees the pixel-neighbour rows used by the edge 
 static void applyOutputMode() {
   if (output_mode >= OUTPUT_MODE_COUNT) output_mode = OUTPUT_MODE_DEFAULT;
   if (OUTPUT_ON_OLED) {
-    static const uint8_t style[14]  = {RS_TEXTURE, RS_TEXTURE, RS_TEXTURE, RS_TEXTURE, RS_TEXTURE,
+    // V63fj: Block ID, Shade and Distance used the 8x8 Bayer; they use the 4x4 now.
+    static const uint8_t style[13]  = {RS_TEXTURE, RS_TEXTURE, RS_TEXTURE, RS_TEXTURE,
                                        RS_BLOCK_GRAY, RS_SHADE_GRAY, RS_GRID_MONO, RS_SILHOUETTE, RS_VBOUND, RS_VEDGE,
                                        RS_TEXTURE, RS_DEPTH, RS_TEXTURE};
-    static const uint8_t dither[14] = {DITHER_BLUE, DITHER_BAYER8, DITHER_BAYER4, DITHER_BAYER2, DITHER_THRESHOLD,
-                                       DITHER_BAYER8, DITHER_BAYER8, DITHER_THRESHOLD, DITHER_THRESHOLD,
-                                       DITHER_THRESHOLD, DITHER_THRESHOLD, DITHER_FS, DITHER_BAYER8, DITHER_BAYER42};
+    static const uint8_t dither[13] = {DITHER_BLUE, DITHER_BAYER4, DITHER_BAYER2, DITHER_THRESHOLD,
+                                       DITHER_BAYER4, DITHER_BAYER4, DITHER_THRESHOLD, DITHER_THRESHOLD,
+                                       DITHER_THRESHOLD, DITHER_THRESHOLD, DITHER_FS, DITHER_BAYER4, DITHER_BAYER42};
     render_style = style[output_mode];
     oled_dither = dither[output_mode];
   } else {

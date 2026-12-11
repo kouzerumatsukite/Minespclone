@@ -140,6 +140,15 @@ int main() {
   EEPROM.write(sizeof(EngineConfig) + 17, 0xFF); EEPROM.commit();
   output_on_oled = false; loadConfig(); CHECK(output_mode == 0);
   output_on_oled = true;  loadConfig(); CHECK(output_mode == 7);
+  // V63fj: an EEPROM from before 8x8 Bayer was removed (marker 0x5D) is converted: 8x8 -> 4x4, later modes one down.
+  CHECK(EEPROM.read(sizeof(EngineConfig) + 14) == 0x5E);
+  for (int old = 0; old < 14; ++old) {
+    EEPROM.write(sizeof(EngineConfig) + 14, 0x5D); EEPROM.write(sizeof(EngineConfig) + 11, (uint8_t)old); EEPROM.commit();
+    output_on_oled = true; loadConfig();
+    CHECK(output_mode == (old == 0 ? 0 : old == 1 ? 1 : old - 1));
+  }
+  { char nm[16]; output_mode = 1; outputModeName(1, nm, sizeof nm); CHECK(strcmp(nm, "4x4 Bayer") == 0);
+    outputModeName(12, nm, sizeof nm); CHECK(strcmp(nm, "4x2 Bayer") == 0); CHECK(OUTPUT_MODE_COUNT == 13 && OUTPUT_MODE_DEFAULT == 1); }
 
   // Dual wiring: menus go to the SSD1306, the game to the TFT (full colour output list), and the OLED is left alone
   // while playing.

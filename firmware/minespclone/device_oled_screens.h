@@ -245,8 +245,8 @@ static inline unsigned bayerValue(int x, int y, int bits) {
 static inline unsigned bayer42Value(int col, int row) {
   return (0x51373751U >> ((((unsigned)row & 1U) * 4U + ((unsigned)col & 3U)) * 4U)) & 15U;
 }
-// mode: 0 blue noise, 1 Bayer 8x8, 2 Bayer 4x4, 3 Bayer 2x2, 4 threshold, 6 Bayer 4x2, 7 Bayer 2x4 (the 4x2
-// transposed) (matches OledDither in render_output.h).
+// mode: 0 blue noise, 2 Bayer 4x4, 3 Bayer 2x2, 4 threshold, 6 Bayer 4x2, 7 Bayer 2x4 (the 4x2 transposed)
+// (matches OledDither in render_output.h; V63fj: 1, the 8x8 Bayer, is gone).
 // bias: brightness steps of 16 luma levels; invert flips the result. Mild gamma (average of linear and squared)
 // keeps bright sky/grass from clipping to white; threshold mode compares the raw luma.
 static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int bias, bool invert) {
@@ -257,7 +257,6 @@ static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int b
   bool on;
   switch (mode) {
     case 0: on = (unsigned)t > platformReadByte(blueNoise16 + ((y & 15) << 4) + (x & 15)); break;
-    case 1: on = (((unsigned)t + 1U) >> 2) > bayerValue(x, y, 3); break;
     case 3: on = (((unsigned)t + 1U) >> 6) > bayerValue(x, y, 1); break;
     case 4: on = t >= 128; break;
     // on once t / 255 passes rank / 8 (rank 7 turns on at tone 224, below the gamma's top tone 254, so white is solid)
@@ -266,6 +265,31 @@ static inline bool ditherPixelMode(uint16_t p, int x, int y, uint8_t mode, int b
     default: on = (((unsigned)t + 1U) >> 4) > bayerValue(x, y, 2); break;
   }
   return on != invert;
+}
+// V63fj: grey (OLED Special Mode) with the output mode's own dither. A tone falls between two of the 2^bits levels;
+// the fraction past the lower one is compared with the mode's threshold at (x, y), so each mode puts its pattern
+// between every pair of neighbouring levels: threshold = 4 plain bands at 2 bits, 2x2 Bayer = 4 thresholds between
+// levels, 4x4 = 16, 4x2 / 2x4 = 4 (ranks 1, 3, 5, 7 in eighths), blue noise = 256. Threshold compares the raw luma,
+// the others the mild gamma, as in ditherPixelMode. (Error diffusion has its own row function.)
+static inline unsigned greyThreshold(uint8_t mode, int x, int y) {
+  switch (mode) {
+    case 0: return platformReadByte(blueNoise16 + ((y & 15) << 4) + (x & 15));
+    case 3: return bayerValue(x, y, 1) * 64U + 32U;
+    case 4: return 127U;
+    case 6: return bayer42Value(x, y) * 32U;
+    case 7: return bayer42Value(y, x) * 32U;
+    default: return bayerValue(x, y, 2) * 16U + 8U;
+  }
+}
+static inline unsigned greyLevelMode(uint16_t p, int x, int y, uint8_t mode, int bias, unsigned bits) {
+  const unsigned l = luma565(p);
+  int t = (int)(mode == 4 ? l : (l + ((l * l) >> 8)) >> 1) + bias * 16;
+  if (t < 0) t = 0;
+  if (t > 255) t = 255;
+  const unsigned top = (1U << bits) - 1U, v = (unsigned)t * top;
+  unsigned lv = v / 255U;
+  if (lv < top && (v % 255U) * 256U / 255U > greyThreshold(mode, x, y)) ++lv;
+  return lv;
 }
 // Tone (0..255, mild gamma) plus brightness bias, shared by the error-diffusion path.
 static inline int ditherTone(uint16_t p, int bias) {

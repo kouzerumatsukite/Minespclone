@@ -216,7 +216,7 @@ static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
   phaseTiming(spiClockHz(cur.spi_clock));            // V63em: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
-  stream.show_mask = showMaskFor(show_mask, cur.bits); stream.hud_pages = hudPages();   // V63er/V63ev
+  stream.show_mask = showMaskFor(cur.show_mask, cur.bits); stream.hud_pages = hudPages();   // V63er/V63ev
   // V63et: page by page for a reversed write order or an early Park+write release.
   // V63eu: Park also takes a late release (contrast + full mux after page r of the write, no show wait).
   const uint8_t rp = releasePage(cur);
@@ -320,6 +320,10 @@ static bool sessionStart(const Settings& want) {
     cur.transport = T_I2C;
   }
   if (cur.transport != T_I2C && !panelAcks()) return false;   // V63em: the one real handshake before dual SPI
+  if (cur.transport == T_I2C) {                         // V63fl: the lab's I2C speed for this session
+    oled.setI2cHz(i2cClockHz(cur.i2c_clock));
+    platformLog("[OLED2] I2C clock %lu kHz\n", (unsigned long)(i2cClockHz(cur.i2c_clock) / 1000UL));
+  }
   nsets = (cur.transport == T_SPI_ASYNC && cur.double_buf) ? 2 : 1;
   bufs[0][0] = oled_menu_canvas.pixels;
   bool ok = true;
@@ -396,6 +400,7 @@ static void sessionStop(bool reinitPanel = true) {
   }
 #endif
   if (cur.transport != T_I2C) spiClose();
+  oled.setI2cHz(MINESPCLONE_SSD1306_I2C_HZ);            // V63fl: menus at the normal 400 kHz again
   active = false;
   freeBuffers();
 #if MINESPCLONE_SSD1306_MENU
@@ -463,7 +468,7 @@ static void present() {
           const uint8_t c[5] = {0xA8, 0x3F, baseStartLine(cur), 0x81, cur.contrast[k]}; i2cCommands(c, 5);
         } else { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
         // V63er: a hidden plane goes out black except its HUD pages (the bytes are kept aside and put back).
-        const bool hide = !((showMaskFor(show_mask, cur.bits) >> k) & 1);   // V63ev: within the bit depth
+        const bool hide = !((showMaskFor(cur.show_mask, cur.bits) >> k) & 1);   // V63ev: within the bit depth
         if (hide && !mask_scratch) mask_scratch = (uint8_t*)malloc(PLANE_BYTES);
         const uint8_t hp = hudPages();
         if (hide && mask_scratch)
@@ -530,10 +535,12 @@ static void settingsLoad() {
   uint8_t h[5]; Settings s = settingsDefault();         // V63et: fields a shorter (older) file lacks keep defaults
   const bool hdr = f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' &&
                    ((h[2] >= 2 && h[2] <= 5 && h[4] == SETTINGS_V5_SIZE) || (h[2] == 6 && h[4] == SETTINGS_V6_SIZE) ||
-                    ((h[2] == 7 || h[2] == 8) && h[4] == sizeof(Settings)));   // V63ex: version 7; V63ff: 8 (clock list)
+                    ((h[2] == 7 || h[2] == 8) && h[4] == SETTINGS_V8_SIZE) ||   // V63fi: no Show plane yet (all shown)
+                    ((h[2] == 9 || h[2] == 10) && h[4] == sizeof(Settings)));   // V63ex: 7; V63ff: 8 (clock list); V63fi: 9 (Show plane); V63fl: 10
   if (hdr && f.read((uint8_t*)&s, h[4]) == (int)h[4]) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
     else if (h[2] <= 7) s.spi_clock = OLD_CLOCK[s.spi_clock & 7];   // V63ff: the 8-entry list -> the same frequency
+    if (h[2] == 9) s.i2c_clock = I2C_CLOCK_DEFAULT;     // V63fl: was the spare byte (0)
     if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
     if (h[2] <= 4) s.scan_flip = settingsDefault().scan_flip;     // V63en: was a padding byte
     settingsClamp(s); saved = s; live = s; gameplay = h[3] != 0;
@@ -544,7 +551,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 8, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ff: version 8 (26 B, clock list)
+  const uint8_t h[5] = {'O', '2', 10, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63fl: version 10 (28 B, I2C speed)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
@@ -739,12 +746,14 @@ static void drawPrompt() {
              (unsigned)((live.precharge2 << 4) | live.precharge1), (unsigned)VCOMH_CODES[live.vcomh & 3], live.plane_t10 ? FT("hold") : FT("free"));
   c.drawTextClippedSmall(2, 19, a, true, 124);
   c.drawTextClippedSmall(2, 28, b, true, 124);
-  static const int OX[3] = {6, 44, 80};
+  // V63fj: the choices in the bigger Nx7 font, centred as one row with 8 px between the boxes.
+  char o[3][8]; int w[3], total = 0;
+  for (int i = 0; i < 3; ++i) { copyP(o[i], sizeof o[i], DIALOG_OPT[i]); w[i] = OledMenuCanvas::textWidth(o[i]) + 6; total += w[i]; }
+  int x = (OLED_MENU_W - total - 2 * 8) / 2;
   for (int i = 0; i < 3; ++i) {
-    char o[8]; copyP(o, sizeof o, DIALOG_OPT[i]);
-    const int w = OledMenuCanvas::textWidthSmall(o) + 6;
-    if (i == dialog_sel) c.fillRect(OX[i] - 3, 39, w, 10, true);
-    c.drawTextClippedSmall(OX[i], 40, o, i != dialog_sel, w);
+    if (i == dialog_sel) c.fillRect(x, 38, w[i], 11, true);
+    c.drawTextClipped(x + 3, 39, o[i], i != dialog_sel, w[i] - 3);
+    x += w[i] + 8;
   }
   c.drawTextClippedSmall(2, 55, dialog_sel == 0 ? FT("Save, back to the menu") : dialog_sel == 1 ? FT("Drop changes, back to menu") : FT("Back to the demo"), true, 124);
   oledMenuPresent();                                    // normal 1-bit flush (no grey session runs now)
@@ -757,7 +766,6 @@ static bool demoStart() {
   settingsLoad();
   if (active) sessionEnd();
   live = saved; demo_before = saved;
-  show_mask = 15;                                       // V63er: every demo starts with all planes shown
   demo_row = R_DEMO; dialog = false; dialog_sel = 0; demo_frame = 0; game_last_demo = 0xFF;
   if (!sessionBegin(live, true)) return false;
   demoDrawAllSets();
@@ -772,7 +780,6 @@ static void demoExit(bool keep) {
   else live = saved;
   if (active) sessionStop();
   gameWorldEnd();                                       // V63ec: the demo world is never kept
-  show_mask = 15;                                       // V63er: never outside the demo
   demo = false; dialog = false;
   menu_dirty = true;
   if (keep) platformLog("[OLED2] demo closed, settings applied\n"); else platformLog("[OLED2] demo closed, changes dropped\n");
@@ -784,7 +791,7 @@ static void demoApply(uint8_t ch) {
     // change (the owner's request: a panel confused by a too-fast clock starts clean). Other restarts keep the panel.
     const bool reinit = (cur.transport != T_I2C && live.transport == T_I2C) || (ch & CH_REINIT);
     sessionStop(reinit);
-    if (ch & CH_REINIT) platformLog("[OLED2] SPI clock changed: panel re-initialised\n");
+    if (ch & CH_REINIT) platformLog("[OLED2] %s clock changed: panel re-initialised\n", live.transport == T_I2C ? FT("I2C") : FT("SPI"));
     if (!sessionStart(live)) {                         // e.g. not enough heap for 4 planes: back to what ran before
       live.bits = cur.bits; live.transport = cur.transport; live.double_buf = cur.double_buf;
       platformLog("[OLED2] change not possible, kept the previous setup\n");

@@ -310,27 +310,51 @@ static void renderOledMenuScreen() {
 // OLED gameplay (V63bs: compiled in every build, used when the game is shown on the OLED).
 // OLED-only gameplay: strips are dithered into the 1-bit canvas as they are produced (oledGameplayPixels),
 // rows 0..15 carry the HUD (refreshed at 4 Hz), rows 16..63 the 48-row centre crop of the 128x112 view.
+// V63fj: Floyd-Steinberg to the 2^N grey levels (FS Dither in grey gameplay): the same carry rules as fsDiffuseRow,
+// the error measured against the nearest level instead of black/white.
+static void greyDiffuseRow(const oled2::Planes& planes, const uint16_t* px, int y, int* lastY, int16_t* err, int bias, bool invert) {
+  int16_t* cur = err; int16_t* next = err + 130;
+  if (y <= *lastY) { for (int i = 0; i < 260; ++i) err[i] = 0; }
+  else for (int i = 0; i < 130; ++i) { cur[i] = next[i]; next[i] = 0; }
+  *lastY = y;
+  const int top = (int)planes.top();
+  for (int x = 0; x < OLED_MENU_W; ++x) {
+    const int v = deviceOledScreens::ditherTone(px[x], bias) + cur[x + 1];
+    int lv = (v * top + 127) / 255; if (v < 0) lv = 0; if (lv > top) lv = top; if (lv < 0) lv = 0;
+    const int e = v - lv * 255 / top;
+    cur[x + 2] += (int16_t)(e * 7 / 16);
+    next[x] += (int16_t)(e * 3 / 16);
+    next[x + 1] += (int16_t)(e * 5 / 16);
+    next[x + 2] += (int16_t)(e / 16);
+    planes.set(x, y, (unsigned)(invert ? top - lv : lv));
+  }
+}
 static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
   if (!px) return;
   const int top = deviceOledScreens::gameCropTop(VIEW_H);
+  // V63dx: the 4x2 Bayer turns 2x4 (transposed) while V-Sweep renders; read per strip, so a renderer change applies at once.
+  const uint8_t mode = oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD
+                     : (oled_dither == DITHER_BAYER42 && vertical_sweep) ? (uint8_t)DITHER_BAYER24 : oled_dither;
   if (oled2::sessionActive()) {   // V63dz/V63ea: grey gameplay, every output mode dithered to 2^N levels over N planes
+    // V63fj: with the output mode's own dither between neighbouring levels (was always the 4x4 Bayer).
     const oled2::Planes planes = oled2::drawPlanes();
     const unsigned topLevel = planes.top();
     for (int yy = 0; yy < h; ++yy) {
       const int sy = y + yy - top;
       if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
       const int dy = deviceOledScreens::BODY_Y + sy;
+      if (oled_dither == DITHER_FS && w == OLED_MENU_W && x == 0) {
+        if (!fs_err) fs_err = (int16_t*)calloc(260, sizeof(int16_t));
+        if (fs_err) { greyDiffuseRow(planes, px + yy * w, dy, &fs_last_y, fs_err, oled_brightness, oled_invert); continue; }
+      }
       for (int xx = 0; xx < w; ++xx) {
-        unsigned lv = oled2::levelOf((unsigned)deviceOledScreens::ditherTone(px[yy * w + xx], oled_brightness), planes.n, x + xx, dy);
+        unsigned lv = deviceOledScreens::greyLevelMode(px[yy * w + xx], x + xx, dy, mode, oled_brightness, planes.n);
         if (oled_invert) lv = topLevel - lv;
         planes.set(x + xx, dy, lv);
       }
     }
     return;
   }
-  // V63dx: the 4x2 Bayer turns 2x4 (transposed) while V-Sweep renders; read per strip, so a renderer change applies at once.
-  const uint8_t mode = oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD
-                     : (oled_dither == DITHER_BAYER42 && vertical_sweep) ? (uint8_t)DITHER_BAYER24 : oled_dither;
   for (int yy = 0; yy < h; ++yy) {
     const int sy = y + yy - top;
     if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;

@@ -172,7 +172,9 @@ def compare(new, base, top):
     for k in sorted(set(new['dram']) | set(base['dram'])):
         a, b = base['dram'].get(k, 0), new['dram'].get(k, 0)
         if a != b: print('   %-10s %6d -> %6d (%+d)' % (k, a, b, b - a))
-    def key(it): return (it['obj'], it['kind'], it['name'] if it['kind'] != 'string' else it['name'] + '/str')
+    def key(it):                                     # switch tables are renumbered every build: compare them as one item
+        n = 'CSWTCH (all switch tables)' if it['name'].startswith('CSWTCH') else it['name']
+        return (it['obj'], it['kind'], n if it['kind'] != 'string' else n + '/str')
     ca, cb = collections.Counter(), collections.Counter()
     for it in base['items']: ca[key(it)] += it['size']
     for it in new['items']: cb[key(it)] += it['size']

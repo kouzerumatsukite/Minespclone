@@ -130,6 +130,7 @@ public:
   void configure(int sda, int scl, uint8_t addr) {
     auto bcfg = _bus_instance.config();
     bcfg.pin_sda = sda; bcfg.pin_scl = scl; bcfg.i2c_addr = addr;
+    bcfg.freq_write = (int)i2c_hz;                         // V63fl: adjustable (OLED Special Mode I2C speed)
     _bus_instance.config(bcfg);
     _panel_instance.setBus(&_bus_instance);
   }
@@ -163,6 +164,9 @@ public:
   }
 
   uint8_t* framebuffer() { return _panel_instance.framebuffer(); }
+  // V63fl: I2C write clock. LovyanGFX passes it with every transaction, so it applies from the next one.
+  uint32_t i2c_hz = MINESPCLONE_SSD1306_I2C_HZ;
+  void setI2cHz(uint32_t hz) { i2c_hz = hz; auto b = _bus_instance.config(); b.freq_write = (int)hz; _bus_instance.config(b); }
 };
 
 static LGFX_SSD1306 oled;

@@ -53,6 +53,39 @@ int main() {
   }
   for (int k = 0; k <= 8; k += 2) CHECK(band[k] > 0);
   std::printf("bayer42_test: grey inputs per dot count 0/2/4/6/8: %d %d %d %d %d\n", band[0], band[2], band[4], band[6], band[8]);
+  // V63fj: grey levels with each output mode's dither. For a grey between two neighbouring levels, a tile shows only
+  // those two levels, the share of the upper one never falls as the grey rises, and the number of different shares
+  // (thresholds) per step is the mode's: threshold 1 (plain bands), 2x2 Bayer 4, 4x4 Bayer 16, 4x2 / 2x4 4.
+  for (unsigned bits = 1; bits <= 4; ++bits) {
+    const unsigned top = (1U << bits) - 1U;
+    struct M { uint8_t mode; int w, h, steps; } ms[] = {{4, 4, 4, 1}, {3, 2, 2, 4}, {2, 4, 4, 16}, {6, 4, 2, 4}, {7, 2, 4, 4}};
+    for (const M& m : ms) {
+      int prevLo = 0, prevUp = 0, shares = 0, prevShare = -1; bool ok = true;
+      for (unsigned g = 0; g < 256; ++g) {
+        unsigned lo = 99, hi = 0; int up = 0;
+        for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) {
+          const unsigned lv = deviceOledScreens::greyLevelMode(gray565(g), c, r, m.mode, 0, bits);
+          if (lv < lo) lo = lv; if (lv > hi) hi = lv;
+        }
+        if (hi > lo + 1 || hi > top) ok = false;
+        for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) up += deviceOledScreens::greyLevelMode(gray565(g), c, r, m.mode, 0, bits) > lo;
+        if ((int)lo < prevLo || ((int)lo == prevLo && up < prevUp && hi != lo)) ok = false;
+        if (lo == 0 && hi <= 1) { const int share = hi == lo ? (lo ? m.w * m.h : 0) : up; if (share != prevShare && share > 0 && share < m.w * m.h) ++shares; prevShare = share; }
+        prevLo = (int)lo; prevUp = hi == lo ? 0 : up;
+      }
+      CHECK(ok);
+      CHECK(deviceOledScreens::greyLevelMode(gray565(0), 1, 1, m.mode, 0, bits) == 0 && deviceOledScreens::greyLevelMode(gray565(255), 1, 1, m.mode, 0, bits) == top);
+      if (bits <= 2) CHECK(shares == m.steps - 1);         // partial tiles between level 0 and 1 (deeper: fewer grey inputs per step)
+    }
+    // threshold: exactly 2^bits plain bands, no pattern
+    unsigned seen = 0;
+    for (unsigned g = 0; g < 256; ++g) {
+      const unsigned lv = deviceOledScreens::greyLevelMode(gray565(g), 0, 0, 4, 0, bits);
+      for (int r = 0; r < 4; ++r) for (int c = 0; c < 4; ++c) CHECK(deviceOledScreens::greyLevelMode(gray565(g), c, r, 4, 0, bits) == lv);
+      seen |= 1U << lv;
+    }
+    CHECK(seen == (1U << (top + 1)) - 1U);
+  }
   if (fails) { std::printf("bayer42_test: %d failed\n", fails); return 1; }
   std::printf("bayer42_test: ok\n");
   return 0;

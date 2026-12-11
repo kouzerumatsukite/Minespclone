@@ -83,9 +83,11 @@ static void loadConfig() {
   }
   output_mode = OUTPUT_MODE_DEFAULT; oled_brightness = 0; oled_invert = false;
   output_mode_saved_oled = 0xFF; output_mode_saved_tft = 0xFF;
-  if (EEPROM.read(sizeof(EngineConfig)+14) == 0x5D) {   // display settings saved (bytes +11..+13)
+  const uint8_t dmark = EEPROM.read(sizeof(EngineConfig)+14);
+  if (dmark == 0x5D || dmark == 0x5E) {                 // display settings saved (bytes +11..+13)
     const uint8_t om = EEPROM.read(sizeof(EngineConfig)+11), br = EEPROM.read(sizeof(EngineConfig)+12);
-    output_mode_saved_oled = om;                         // byte +11 holds the OLED mode (it was the only one before V63bs)
+    // byte +11 holds the OLED mode (it was the only one before V63bs); V63fj: 0x5D = the list with 8x8 Bayer
+    output_mode_saved_oled = dmark == 0x5D ? outputModeFromV1(om) : om;
     if (br <= 8) oled_brightness = (int8_t)br - 4;
     oled_invert = EEPROM.read(sizeof(EngineConfig)+13) == 1;
   }
@@ -132,13 +134,13 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+10,0x5B);
   // V63bs: one output mode per display kind, so swapping the panel keeps each one's choice.
   if (output_on_oled) output_mode_saved_oled = output_mode; else output_mode_saved_tft = output_mode;
-  EEPROM.write(sizeof(EngineConfig)+11,output_mode_saved_oled == 0xFF ? (uint8_t)2 : output_mode_saved_oled);
+  EEPROM.write(sizeof(EngineConfig)+11,output_mode_saved_oled == 0xFF ? (uint8_t)1 : output_mode_saved_oled);   // V63fj: 4x4 Bayer
   EEPROM.write(sizeof(EngineConfig)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
   EEPROM.write(sizeof(EngineConfig)+17,0x5F);
   EEPROM.write(sizeof(EngineConfig)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
-  EEPROM.write(sizeof(EngineConfig)+14,0x5D);
+  EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer
   EEPROM.write(sizeof(EngineConfig)+15,(uint8_t)(0xA0 | (stream_budget_index & 0x0F)));
   EEPROM.put(0, cfg);
   EEPROM.commit();

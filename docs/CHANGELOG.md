@@ -1,4 +1,85 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63fl — I2C speed in the tuning lab (100 kHz … 2 MHz)
+**Timestamp:** 2026-12-11 23:43 WITA (UTC+08:00)
+Owner's request: an adjustable I2C speed, like the SPI clock.
+- **New row "I2C speed"**, right after Transport: 100, 200, 300, 400, 500, 600, 700, 800 kHz, 1, 1.2, 1.5, 2 MHz.
+  - The default is 400 kHz, as before. It reads "n/a" on the SPI transports. Holding Up/Down repeats.
+- **Each change re-initialises the panel** (I2C transport), as the SPI Clock does: full LovyanGFX init, then the session starts at the new speed. Serial: `[OLED2] I2C clock … kHz`, and `[OLED2] I2C clock changed: panel re-initialised`.
+- **Where it applies:** grey sessions on the I2C transport, both the demo and gameplay with the saved settings. When a session ends, the menus get the normal 400 kHz back.
+  - It works through LovyanGFX's bus config (`LGFX_SSD1306::setI2cHz`). LovyanGFX passes the frequency with every transaction, so it takes effect at once.
+  - How fast the ESP8266's software I2C and the panel really go is for the hardware to show; the HUD's planes/s will tell.
+- `Settings::i2c_clock` uses the former spare byte: `/oled2.cfg` version 10, same 28 B. Version 9 files (spare = 0) load with 400 kHz; out-of-range values clamp to it.
+- Tests:
+  - `oled2_stream_test`: the 12 labels and their order, the default, n/a on SPI, wrap, restart + re-init flags, repeat, row order, clamp.
+  - `oled2_menu_test`: a v9 file gets 400 kHz; a session at 1 MHz sets the bus to 1 MHz and logs it; the bus is back at 400 kHz after the session.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0); not compiled for the ESP here.
+# V63fk — The owner's tuned grey setup is the default (a better first impression)
+**Timestamp:** 2026-12-11 23:35 WITA (UTC+08:00)
+Owner's settings, now `settingsDefault()` (new boards, Reset defaults, and fields an older `/oled2.cfg` lacks):
+
+| Setting | Default | Was |
+|---|---|---|
+| Demo | 7 Plane bars | 0 Shade bands |
+| Bit depth | 2 bit (little flicker at 100 Hz) | 2 bit |
+| Plane time | 10.00 ms = 100 planes/s | free |
+| Osc freq / Divider | 15 / 1 → ~105 Hz, close to the plane rate | 8 / 1 (~87 Hz) |
+| Mux sync | Park, 16 rows (A8 0F) | Pulse, 2 rows |
+| Disp offset / Start line | 16 (D3 10) / 48 | 0 / 0 |
+| Write order | Bottom pages (page by page; SH1106-compatible) | Top native |
+| Release at | page 4 (the middle) | end |
+| Precharge 1 / 2 | 2 / 3 | 1 / 15 |
+| VCOMH | 00 (brightness steps look right to the owner) | 40 |
+| Beam | Up (C0) | Down (C8) |
+
+- **The HUD is the park area.** Mux 16 with display offset 16 and start line 48 makes the 16 parked rows the HUD. The HUD has the same bits in every plane, so a plane mismatch never shows there.
+- Unchanged: transport I2C (SPI Clock 10 MHz when SPI is picked), contrasts 255/128/64/32, mux hold 400 µs, Show plane all, single buffer.
+- Tests:
+  - `oled2_stream_test`: every default field, and each row's text (e.g. "7 Plane bars", "10.00 ms", "Park", "16 rows A8 0F", "16 (D3 10)", "Bottom pages", "page 4", "00", "Up (C0)"; Divider reads "1/1 ~105Hz"). The defaults survive the clamp.
+  - `oled2_menu_test`: a grey session with the defaults runs and parks at A8 0F.
+  - The older checks now start from the V63fj defaults (`oldDefaults()` in both tests), so they still cover what they were written for.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0); not compiled for the ESP here.
+# V63fj — Grey gameplay follows the output mode's dither; 8x8 Bayer removed; bigger Apply choices; ▲▼ hint in the lab HUD
+**Timestamp:** 2026-12-11 23:06 WITA (UTC+08:00)
+Owner's requests.
+- **Grey (OLED Special Mode) uses each output mode's own dither between neighbouring grey levels.** Before, every mode was dithered with the 4x4 Bayer.
+  - A tone falls between two of the 2^N levels, and the fraction past the lower level is compared with the mode's threshold at (x, y) (`deviceOledScreens::greyLevelMode`).
+  - **Threshold:** plain bands, 4 at 2 bits.
+  - **2x2 Bayer:** 4 thresholds between each pair of levels. **4x4 Bayer:** 16.
+  - **4x2 / 2x4 Bayer** (transposed while V-Sweep renders, as on 1-bit): 4, at ranks 1, 3, 5, 7 eighths.
+  - **Blue Noise:** 256.
+  - **FS Dither:** Floyd–Steinberg to the nearest of the 2^N levels (`greyDiffuseRow`, same carry rules as the 1-bit rows).
+  - Threshold compares the raw luma, the others the mild gamma, both as on 1-bit. Brightness and Invert apply.
+  - The style modes (Block ID, Shade, Grid, Silhouette, Vox Bounds/Edges, Distance) use their dither the same way.
+- **8x8 Bayer removed** from the OLED output modes (13 now):
+  - Blue Noise, 4x4 Bayer, 2x2 Bayer, Threshold, Block ID, Shade, Grid, Silhouette, Vox Bounds, Vox Edges, FS Dither, Distance, 4x2 Bayer. The default stays 4x4 Bayer (index 1).
+  - Block ID, Shade and Distance used the 8x8 and now use the 4x4.
+  - Saved settings: EEPROM display marker 0x5E for the new list. A 0x5D (old list) index is converted on load: 8x8 → 4x4, later modes one down.
+  - `tools/oled_modes_sheet.py` and `output_modes_sheet.py` name lists updated.
+- **Apply settings? dialog:** Yes / No / Cancel in the KouzuNx7 font (was Nx6), centred as one row with 8 px between the boxes; the selected box is 11 px tall.
+- **Tuning HUD:** a small ▲ ▼ at the right end of the second line, under the value, hints that Up/Down change it (the status text is clipped 14 px earlier). The Apply dialog's HUD has none.
+- SRAM: the V63fi build (owner's map) measures 44,576 B static DRAM (+4 against V63fh: the Show plane byte in the four Settings copies).
+- Tests:
+  - `bayer42_test`: for 1..4 bits and every mode, a tile only mixes two neighbouring levels and never steps back as the grey rises, black/white are solid, and threshold makes exactly 2^N plain bands. At 1..2 bits the partial tiles per step are 2x2: 3, 4x4: 15, 4x2/2x4: 3.
+  - `oled2_menu_test`: grey FS rows average to their tone (±6 of 255) at 4 greys.
+  - `display_detect_test`: every old (0x5D) index converts, names and count are checked, saves write 0x5E.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0); dialog and HUD checked on a host render; not compiled for the ESP here.
+# V63fi — Show plane saved as a full byte and used in gameplay; V63fh's SRAM saving measured (−1,712 B)
+**Timestamp:** 2026-12-11 22:47 WITA (UTC+08:00)
+Owner's request: keep Show plane as a whole byte so going back to a deeper bit depth doesn't lose the choice, and bring it to gameplay to watch single bitplanes in game.
+- **Show plane is now a setting** (`Settings::show_mask`, bit k = plane k shown, default 0xFF):
+  - It is saved with "Apply settings? Yes" and used by gameplay grey mode on every transport.
+  - The demo no longer resets it to "all" at start or exit.
+- **Only the low bits apply:** a bit depth of N uses bits 0..N−1 (none of them set = all shown, as before). The Show plane row changes only those bits; the rest of the byte stays as it was.
+  - Changing Bit depth no longer touches the mask. Example: planes 0,2,3 chosen at 4 bits → drop to 2 bits (shows 0,1) → back to 4 bits gives 0,2,3 again.
+- `/oled2.cfg` version 9, 28 B (show_mask + a spare byte; the struct stays an even size). Version 7..8 files (26 B) load with every plane shown; older ones as before.
+- **SRAM, measured:** the owner's V63fh build (ELF + map) against V63ff, with `tools/sram_report.py`:
+  - static DRAM 46,284 → **44,572 B (−1,712 B)**;
+  - .rodata −1,736 B: switch tables −552, lab texts −369/−139/−137/−124/−105, log colouring −143, SPI tables −145;
+  - .bss +24, of which +12 is `transportName`'s buffer;
+  - flash +6,120 B; IRAM unchanged.
+- `tools/sram_report.py --base` compares all switch tables (CSWTCH) as one item, since GCC renumbers them in every build.
+- Tests: mask byte default, row on low bits only, bit-depth round trip keeps the planes, clamp, file v7 → v9 and v9 round trip; I2C hidden-plane path reads the session's mask.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0); not compiled for the ESP here.
 # V63fh — SRAM hunt, round 1: `tools/sram_report.py` and about 1.6 KB of DRAM moved to flash (estimate)
 **Timestamp:** 2026-12-11 22:28 WITA (UTC+08:00)
 Input: the owner's V63ff build (`minespclone.ino.elf` + `.map`).

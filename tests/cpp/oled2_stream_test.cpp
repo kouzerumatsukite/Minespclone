@@ -77,6 +77,13 @@ static bool planeIs(const vector<vector<uint8_t>>& tx, size_t i, uint8_t contras
   return memcmp(tx[i + 1].data() + 2, plane, 1024) == 0;
 }
 
+// V63fk: the defaults these tests were written against (V63fj); settingsDefault() is now the owner's tuned setup.
+static Settings oldDefaults() {
+  Settings s = settingsDefault();
+  s.demo = D_BANDS; s.plane_t10 = 0; s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.vcomh = 3;
+  s.mux_low = 2; s.scan_flip = 1; s.write_rev = 0; s.release_page = 8; s.disp_offset = 0; s.start_line = 0;
+  return s;
+}
 int main() {
   srand(7);
   static uint8_t P[2][MAX_PLANES][1024];
@@ -161,12 +168,12 @@ int main() {
     CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
   }
   // V63eg: the measured ESP8266 order (high bit of each pair on MISO = SCL) is the default and "Normal".
-  { Settings d = settingsDefault(); CHECK(d.sda_swap == 0 && sdaHighBitFor(d) == 0); d.sda_swap = 1; CHECK(sdaHighBitFor(d) == 1); }
+  { Settings d = oldDefaults(); CHECK(d.sda_swap == 0 && sdaHighBitFor(d) == 0); d.sda_swap = 1; CHECK(sdaHighBitFor(d) == 1); }
   // V63el: every grey session first sends the clean-state list (fade/zoom/scroll off, geometry, timing, display on),
   // then its own D5/D9/DB, in one command transaction that decodes cleanly and fits the 256-byte SPI setup buffer.
   for (int order = 1; order >= 0; --order) {
     sda_high_bit = (uint8_t)order; tablesInit();
-    Settings d = settingsDefault(); uint8_t cmds[SESSION_CMDS_MAX];
+    Settings d = oldDefaults(); uint8_t cmds[SESSION_CMDS_MAX];
     const unsigned n = sessionCommands(d, cmds);
     CHECK(n == SSD1306_CLEAN_LEN + 10 && n <= SESSION_CMDS_MAX);
     for (int i = 0; i < 6; ++i) CHECK(cmds[i] == 0xE3);                  // V63em: NOP padding first
@@ -191,7 +198,7 @@ int main() {
     const uint16_t h0 = buildHead(hb[0], HEAD_CAP, 0x3C, 200, true), h1 = buildHead(hb[1], HEAD_CAP, 0x3C, 100, true);
     const uint16_t tl = buildTail(tb, TAIL_CAP);
     const uint8_t pulse[2] = {0xA8, 0x01}; const uint16_t pl = buildCommands(pb, sizeof pb, 0x3C, pulse, 2);
-    uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(settingsDefault(), cmds);
+    uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(oldDefaults(), cmds);
     const uint16_t sl = buildCommands(sb, sizeof sb, 0x3C, cmds, nc);
     CHECK(h0 && h1 && tl && pl && sl);                     // nothing overflowed
     PlaneStream st; st.nplanes = 2; st.head[0] = hb[0]; st.head[1] = hb[1]; st.headLen[0] = h0; st.headLen[1] = h1;
@@ -233,7 +240,7 @@ int main() {
     Slave sl; st.begin(false, 1); uint8_t chunk[64]; size_t c;
     while ((c = st.next(chunk, 64, 0)) != 0) sl.feed(chunk, c);
     CHECK(sl.tx.size() == 2 && planeIs(sl.tx, 0, 255, false, m) && sl.violations == 0);
-    Settings t = settingsDefault(); CHECK(t.scan_flip == 1); char l6[24], v6[24];
+    Settings t = oldDefaults(); CHECK(t.scan_flip == 1); char l6[24], v6[24];
     rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(l6, "Beam") == 0 && strcmp(v6, "Down (C8)") == 0);
     CHECK(rowAdjust(R_SCAN, 1, t, true) == (CH_SETUP | CH_DRAW) && t.scan_flip == 0);
     rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(v6, "Up (C0)") == 0);
@@ -244,7 +251,7 @@ int main() {
   // V63ep: the low-mux phase shows each parked COM its own full-mux row. Panel model (datasheet Table 10-2): with C8h,
   // MUX N and start line S, COM k (k < N) shows RAM row (N - 1 - k + S) mod 64; at full mux, RAM row 63 - k.
   // V63eq: the start line is its own transaction, one estimated frame after the low mux (startLineWaitUs).
-  { Settings t = settingsDefault();
+  { Settings t = oldDefaults();
     for (uint8_t nlow = 2; nlow <= 16; ++nlow) {
       t.mux_low = nlow; t.scan_flip = 1; uint8_t c[2]; CHECK(lowMuxCommands(t, c) == 2 && c[0] == 0xA8 && c[1] == nlow - 1);
       const uint8_t sl = lowStartLine(t); CHECK((sl & 0xC0) == 0x40);
@@ -253,14 +260,14 @@ int main() {
       CHECK(same);
     }
     t.mux_low = 16; CHECK(lowStartLine(t) == 0x70);                             // the owner's Mux low 16
-    t = settingsDefault(); t.mux_sync = MUX_PARK;                               // ~87 Hz: one frame ~11.5 ms
+    t = oldDefaults(); t.mux_sync = MUX_PARK;                               // ~87 Hz: one frame ~11.5 ms
     t.mux_hold_us = 400; CHECK(startLineWaitUs(t) == 0);                        // too short for the beam to wrap
     t.mux_hold_us = 20000; const uint32_t w = startLineWaitUs(t);
     CHECK(w > 1000000UL / refreshEstimateHz(t) && w < 20000);                   // more than one frame, within the hold
     t.scan_flip = 0; CHECK(startLineWaitUs(t) == 0); t.scan_flip = 1;
     t.mux_sync = MUX_REWRITE; CHECK(startLineWaitUs(t) == 0); t.mux_sync = MUX_PARK;
     t.osc = 4; CHECK(startLineWaitUs(t) == 0 || startLineWaitUs(t) >= 2 * (w - 200) - 2);
-    char l7[24], v7[24]; t = settingsDefault(); t.mux_sync = MUX_PARK;
+    char l7[24], v7[24]; t = oldDefaults(); t.mux_sync = MUX_PARK;
     rowText(R_MUX_HOLD, t, true, l7, sizeof l7, v7, sizeof v7); CHECK(strcmp(v7, "400 us !") == 0);   // flagged: too short
     t.mux_hold_us = 20000; rowText(R_MUX_HOLD, t, true, l7, sizeof l7, v7, sizeof v7); CHECK(strcmp(v7, "20.0 ms") == 0);
     t.scan_flip = 0; t.mux_hold_us = 400; rowText(R_MUX_HOLD, t, true, l7, sizeof l7, v7, sizeof v7); CHECK(strcmp(v7, "400 us") == 0);
@@ -304,22 +311,51 @@ int main() {
     CHECK(hl && sl.tx.size() == 2 && sl.tx[0] == want && sl.violations == 0);
   }
 
-  // V63er: Show plane. The mask row (1..15, wraps, repeats, not saved), its text, and the stream: a hidden plane is sent
+  // V63fl: I2C speed row: 12 speeds 100 kHz..2 MHz, 400 kHz default, n/a on SPI, re-init on change, repeats.
+  { Settings t = settingsDefault(); char la[24], va[24];
+    static const char* want[I2C_CLOCK_COUNT] = {"100 kHz", "200 kHz", "300 kHz", "400 kHz", "500 kHz", "600 kHz", "700 kHz", "800 kHz",
+                                                "1 MHz", "1.2 MHz", "1.5 MHz", "2 MHz"};
+    CHECK(t.i2c_clock == I2C_CLOCK_DEFAULT && i2cClockHz(t.i2c_clock) == 400000UL);
+    for (uint8_t i = 0; i < I2C_CLOCK_COUNT; ++i) { t.i2c_clock = i; rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va);
+      CHECK(strcmp(la, "I2C speed") == 0 && strcmp(va, want[i]) == 0); if (i) CHECK(i2cClockHz(i) > i2cClockHz(i - 1)); }
+    t.i2c_clock = 0; CHECK(rowAdjust(R_I2C_CLOCK, -1, t, true) == (CH_RESTART | CH_REINIT) && t.i2c_clock == I2C_CLOCK_COUNT - 1);
+    CHECK(rowRepeats(R_I2C_CLOCK) && rowStep(R_TRANSPORT, 1, t) == R_I2C_CLOCK && rowStep(R_I2C_CLOCK, 1, t) == R_SPI_CLOCK);
+    t.transport = T_SPI; rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "n/a") == 0);
+    CHECK(rowAdjust(R_I2C_CLOCK, 1, t, true) == CH_NONE); }
+  // V63fk: the owner's tuned setup is the default; each row reads as the owner set it.
+  { const Settings d = settingsDefault(); char l9[24], v9[24];
+    CHECK(d.bits == 2 && d.demo == D_PLANE_BARS && d.plane_t10 == 1000 && d.osc == 15 && d.divider == 1 && d.mux_sync == MUX_PARK &&
+          d.mux_low == 16 && d.disp_offset == 16 && d.start_line == 48 && d.write_rev == WM_PAGES_FWD && d.release_page == 4 &&
+          d.precharge1 == 2 && d.precharge2 == 3 && d.vcomh == 0 && d.scan_flip == 0 && d.transport == T_I2C && d.show_mask == 0xFF);
+    struct { uint8_t r; const char* v; } want[] = {{R_DEMO, "7 Plane bars"}, {R_BITS, "2 bit"}, {R_PLANE_TIME, "10.00 ms"}, {R_MUX, "Park"},
+      {R_MUX_LOW, "16 rows A8 0F"}, {R_OFFSET, "16 (D3 10)"}, {R_WORDER, "Bottom pages"}, {R_RELEASE, "page 4"},
+      {R_PRE1, "2"}, {R_PRE2, "3"}, {R_OSC, "15"}, {R_VCOMH, "00"}, {R_SCAN, "Up (C0)"}};
+    for (auto& w : want) { rowText(w.r, d, true, l9, sizeof l9, v9, sizeof v9); CHECK(strcmp(v9, w.v) == 0); if (strcmp(v9, w.v)) printf("  row %u: %s\n", (unsigned)w.r, v9); }
+    rowText(R_START, d, true, l9, sizeof l9, v9, sizeof v9); CHECK(strncmp(v9, "48 (", 4) == 0);
+    rowText(R_DIVIDER, d, true, l9, sizeof l9, v9, sizeof v9); printf("  default divider row: %s, plane rate %u/s\n", v9, 100000U / d.plane_t10);
+    Settings c = d; settingsClamp(c); CHECK(!memcmp(&c, &d, sizeof c));     // the defaults survive the clamp
+  }
+  // V63er: Show plane. The mask row (1..15, wraps, repeats), its text, and the stream: a hidden plane is sent
   // black except its HUD pages, for both page layouts and with or without the C8h mirror.
-  { Settings t = settingsDefault(); t.bits = 4; char l8[24], v8[24];
-    show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(l8, "Show plane") == 0 && strcmp(v8, "15 (0,1,2,3)") == 0);
-    CHECK(rowAdjust(R_SHOW, 1, t, true) == CH_HEADS && show_mask == 1);
+  // V63fi: the mask is a saved full byte; a bit depth uses its low bits and the row changes only those.
+  { Settings t = oldDefaults(); t.bits = 4; char l8[24], v8[24];
+    CHECK(t.show_mask == 0xFF);
+    t.show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(l8, "Show plane") == 0 && strcmp(v8, "15 (0,1,2,3)") == 0);
+    CHECK(rowAdjust(R_SHOW, 1, t, true) == CH_HEADS && t.show_mask == 1);
     rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "1 (0)") == 0);
-    rowAdjust(R_SHOW, -1, t, true); CHECK(show_mask == 15); show_mask = 5;
+    rowAdjust(R_SHOW, -1, t, true); CHECK(t.show_mask == 15); t.show_mask = 5;
     rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "5 (0,2)") == 0);
     CHECK(rowRepeats(R_SHOW));
-    // V63ev: the mask follows the bit depth: at 2 bits only 1..3, planes beyond dropped, none left = all.
-    t.bits = 2; show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "3 (0,1)") == 0);
-    rowAdjust(R_SHOW, 1, t, true); CHECK(show_mask == 1); rowAdjust(R_SHOW, -1, t, true); CHECK(show_mask == 3);
-    show_mask = 4; CHECK(showMaskFor(show_mask, 2) == 3 && showMaskFor(6, 2) == 2 && showMaskFor(8, 3) == 7);
-    t.bits = 4; show_mask = 12; rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 3 && show_mask == 4);
-    rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 2 && show_mask == 3);    // plane 2 gone: all of the 2 planes
-    show_mask = 5;
+    // V63ev: at 2 bits only the low 2 bits count (none left = all).
+    t.bits = 2; t.show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "3 (0,1)") == 0);
+    rowAdjust(R_SHOW, 1, t, true); CHECK(t.show_mask == 13); rowAdjust(R_SHOW, -1, t, true); CHECK(t.show_mask == 15);   // V63fi: bits 2,3 kept
+    CHECK(showMaskFor(4, 2) == 3 && showMaskFor(6, 2) == 2 && showMaskFor(8, 3) == 7);
+    // V63fi: changing the bit depth leaves the mask alone, so going back up restores the planes chosen before.
+    t.bits = 4; t.show_mask = 0xF8 | 4; rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 3 && t.show_mask == (0xF8 | 4));
+    rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 2 && t.show_mask == (0xF8 | 4) && showMaskFor(t.show_mask, 2) == 3);
+    rowAdjust(R_SHOW, 1, t, true); CHECK(t.show_mask == 0xFD);                // 2 bits: 3 -> 1; bits 2..7 untouched
+    rowAdjust(R_BITS, 1, t, true); rowAdjust(R_BITS, 1, t, true); CHECK(t.bits == 4 && showMaskFor(t.show_mask, 4) == 13);   // planes 0, 2, 3
+    { Settings b = t; b.i2c_clock = 77; b.show_mask = 0; settingsClamp(b); CHECK(b.i2c_clock == I2C_CLOCK_DEFAULT && showMaskFor(b.show_mask, 4) == 15); }
     static uint8_t a[1024], m[1024]; for (int i = 0; i < 1024; ++i) a[i] = (uint8_t)(rand() | 1);
     memcpy(m, a, 1024); mirrorPlane(m);
     for (uint8_t hp : {(uint8_t)0x03, (uint8_t)0xC0})
@@ -343,12 +379,11 @@ int main() {
     while ((c = st.next(chunk, 64, 0)) != 0) sl.feed(chunk, c);
     static uint8_t hid[1024]; memset(hid, 0, 1024); memcpy(hid + 6 * 128, a + 6 * 128, 256);
     CHECK(sl.tx.size() == 4 && planeIs(sl.tx, 0, contrast[0], false, hid) && planeIs(sl.tx, 2, contrast[1], false, a));
-    show_mask = 15;
   }
 
   // V63es Park+write. Timing helpers, then the stream: data head (addressing only), plane, unpark (contrast, full mux,
   // start line 0), at least show_cycles, park (A8 01), then the start line and the next data no sooner than the gap.
-  { Settings t = settingsDefault(); t.mux_sync = MUX_PARKW;
+  { Settings t = oldDefaults(); t.mux_sync = MUX_PARKW;
     const uint32_t frame = 1000000UL / refreshEstimateHz(t);
     CHECK(parkwGapUs(t) > frame && parkwGapUs(t) >= t.mux_hold_us);              // park lands at the frame's end first
     CHECK(parkwShowUs(t) > frame * (t.mux_low + 2) / 64 && parkwShowUs(t) < frame);   // past row N, inside one frame
@@ -424,7 +459,7 @@ int main() {
       CHECK(ok && i == sl.tx.size());
     }
   phaseTiming(400000UL);
-  { Settings t = settingsDefault(); char la[24], va[24];
+  { Settings t = oldDefaults(); char la[24], va[24];
     // V63ew: three modes, named by where the write starts (Beam Down: RAM page 0 at the top).
     rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Write order") == 0 && strcmp(va, "Top native") == 0);
     CHECK(rowAdjust(R_WORDER, 1, t, true) == CH_HEADS && t.write_rev == WM_PAGES_FWD);
@@ -440,9 +475,9 @@ int main() {
     rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Release at") == 0 && strcmp(va, "end") == 0);
     rowAdjust(R_RELEASE, -1, t, true); rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(t.release_page == 7 && strcmp(va, "page 7") == 0);
     rowAdjust(R_RELEASE, 1, t, true); rowAdjust(R_RELEASE, 1, t, true); CHECK(t.release_page == 0 && rowRepeats(R_RELEASE));
-    Settings bad = settingsDefault(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == WM_NATIVE && bad.release_page == 8);
+    Settings bad = oldDefaults(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == WM_NATIVE && bad.release_page == settingsDefault().release_page);
     // V63eu: Park takes the release too: "start" (0, as before) .. page 7; the default "end" reads as start there.
-    Settings pk = settingsDefault(); pk.mux_sync = MUX_PARK; CHECK(rowVisible(R_RELEASE, pk) && releasePage(pk) == 0);
+    Settings pk = oldDefaults(); pk.mux_sync = MUX_PARK; CHECK(rowVisible(R_RELEASE, pk) && releasePage(pk) == 0);
     rowText(R_RELEASE, pk, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "start") == 0);
     rowAdjust(R_RELEASE, -1, pk, true); CHECK(releasePage(pk) == 7);
     rowAdjust(R_RELEASE, 1, pk, true); CHECK(releasePage(pk) == 0); rowAdjust(R_RELEASE, 1, pk, true); CHECK(releasePage(pk) == 1);
@@ -462,7 +497,7 @@ int main() {
     const uint8_t sl[1] = {0x7E}; n = buildCommands(b, sizeof b, 0x3C, sl, 1); CHECK(n && n <= 80);
     const uint8_t lo[2] = {0xA8, 0x0F}; n = buildCommands(b, sizeof b, 0x3C, lo, 2); CHECK(n && n <= 96);
     n = buildTail(b, sizeof b); CHECK(n && n <= TAIL_CAP);
-    uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(settingsDefault(), cmds);
+    uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(oldDefaults(), cmds);
     n = buildCommands(b, sizeof b, 0x3C, cmds, nc); CHECK(n && n <= 480);
   }
   // A page list with a missing header (length 0) is skipped, not read past.
@@ -478,7 +513,7 @@ int main() {
 
   // V63ex: Disp offset and Start line rows, sent with the setup; Mux low unlocked to 1..64; the C8h low-mux start line
   // is relative to the base start line (panel model as for V63ep, with S0 the base: full mux shows RAM 63 - k + S0).
-  { Settings t = settingsDefault(); char lb[24], vb[24];
+  { Settings t = oldDefaults(); char lb[24], vb[24];
     rowText(R_OFFSET, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(lb, "Disp offset") == 0 && strcmp(vb, "0 (D3 00)") == 0);
     CHECK(rowAdjust(R_OFFSET, -1, t, true) == (CH_SETUP | CH_HEADS) && t.disp_offset == 63);
     rowText(R_START, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(lb, "Start line") == 0 && strcmp(vb, "0 (40)") == 0);
@@ -494,8 +529,8 @@ int main() {
         for (int k = 0; k < nlow; ++k) if (((nlow - 1 - k + S) & 63) != ((63 - k + S0) & 63)) same = false;
         CHECK(same);
       }
-    Settings bad = settingsDefault(); bad.mux_low = 0; bad.disp_offset = 200; bad.start_line = 99; settingsClamp(bad);
-    CHECK(bad.mux_low == 2 && bad.disp_offset == (200 & 63) && bad.start_line == (99 & 63));
+    Settings bad = oldDefaults(); bad.mux_low = 0; bad.disp_offset = 200; bad.start_line = 99; settingsClamp(bad);
+    CHECK(bad.mux_low == settingsDefault().mux_low && bad.disp_offset == (200 & 63) && bad.start_line == (99 & 63));
   }
 
   // V63fb: the stream is whole 7-byte blocks and every block boundary is safe for the ESP8266's FIFO gap (captures
@@ -630,7 +665,7 @@ int main() {
   }
   // Setup command transaction decodes exactly.
   { sda_high_bit = 0; tablesInit();
-    Settings s = settingsDefault(); s.osc = 0xF; s.divider = 2; s.precharge1 = 2; s.precharge2 = 3; s.vcomh = 1;
+    Settings s = oldDefaults(); s.osc = 0xF; s.divider = 2; s.precharge1 = 2; s.precharge2 = 3; s.vcomh = 1;
     uint8_t cmds[12]; const unsigned nc = setupCommands(s, cmds);
     uint8_t out[128]; const uint16_t len = buildCommands(out, sizeof out, 0x3C, cmds, nc);
     Slave sl; sl.feed(out, len);
@@ -672,7 +707,7 @@ int main() {
     }
   }
   // HUD rows: plane rows follow the bit depth; up/down wrap past Reset defaults; adjustments stay in range.
-  { Settings s = settingsDefault(); s.bits = 1;
+  { Settings s = oldDefaults(); s.bits = 1;
     uint8_t r = R_RESET; r = rowStep(r, 1, s); CHECK(r == R_DEMO);
     r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_SHOW);                 // planes 1..3 hidden at 1 bit (V63er: then Show plane)
     s.bits = 3; r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_PLANE1); r = rowStep(r, 1, s); CHECK(r == R_PLANE2); r = rowStep(r, 1, s); CHECK(r == R_SHOW);
@@ -681,7 +716,7 @@ int main() {
     CHECK(contrastStep(0) == 1 && contrastStep(7) == 1 && contrastStep(8) == 4 && contrastStep(19) == 4 && contrastStep(20) == 16);
     s.contrast[1] = 10; rowAdjust(R_PLANE1, -1, s, true, 30); CHECK(s.contrast[1] == 0); rowAdjust(R_PLANE1, 1, s, true, 9); CHECK(s.contrast[1] == 4);
     for (int i = 0; i < 300; ++i) rowAdjust(R_PLANE1, -1, s, true); CHECK(s.contrast[1] == 0);
-    s = settingsDefault(); rowAdjust(R_TRANSPORT, 1, s, false); CHECK(s.transport == T_I2C);
+    s = oldDefaults(); rowAdjust(R_TRANSPORT, 1, s, false); CHECK(s.transport == T_I2C);
     rowAdjust(R_TRANSPORT, 1, s, true); CHECK(s.transport == T_SPI); rowAdjust(R_TRANSPORT, -1, s, true); rowAdjust(R_TRANSPORT, -1, s, true); CHECK(s.transport == T_SPI_ASYNC);
     s.bits = 4; rowAdjust(R_BITS, 1, s, true); CHECK(s.bits == 1);
     s.precharge1 = 15; rowAdjust(R_PRE1, 1, s, true); CHECK(s.precharge1 == 1);
@@ -694,13 +729,13 @@ int main() {
       CHECK(t == 0 && ups == 80 + 80 + 80 + 1);
       CHECK(planeTimeStep(2000, 1) == 2100 && planeTimeStep(2100, -1) == 2000 && planeTimeStep(2000, -1) == 1975);
       CHECK(planeTimeStep(10000, 1) == 10500 && planeTimeStep(10000, -1) == 9900 && planeTimeStep(1150, 1) == 1175 && planeTimeStep(1163, -1) == 1150);
-      char l4[24], v4[24]; Settings u = settingsDefault();
+      char l4[24], v4[24]; Settings u = oldDefaults();
       u.plane_t10 = 1150; rowText(R_PLANE_TIME, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "11.50 ms") == 0);
       u.plane_t10 = 25000; rowText(R_PLANE_TIME, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "250.0 ms") == 0);
       u.plane_t10 = 0; rowText(R_PLANE_TIME, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "free") == 0); }
     s.demo = D_PLANE_BARS; s.bits = 3; rowAdjust(R_RESET, 1, s, true); CHECK(s.bits == 2 && s.demo == D_PLANE_BARS);
     // V63ed mux rows: default Pulse, 2 rows, 400 us; low/hold rows only in Pulse; low 2..16; hold 0..2000.
-    CHECK(s.mux_sync == MUX_PULSE && s.mux_low == 2 && s.mux_hold_us == 400);
+    s = oldDefaults(); CHECK(s.mux_sync == MUX_PULSE && s.mux_low == 2 && s.mux_hold_us == 400);   // V63fk: from the old defaults
     CHECK(rowStep(R_MUX, 1, s) == R_MUX_LOW && rowStep(R_MUX_LOW, 1, s) == R_MUX_HOLD);
     rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_REWRITE && rowStep(R_MUX, 1, s) == R_PRE1);
     rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PULSE);
@@ -717,13 +752,13 @@ int main() {
     { char l2[24], v2[24]; s.mux_low = 2; rowText(R_MUX_LOW, s, true, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "2 rows A8 01") == 0);
       rowText(R_MUX, s, false, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "Pulse") == 0); }
     char l[24], v[24];
-    s = settingsDefault(); rowText(R_DIVIDER, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(l, "Divider") == 0 && strcmp(v, "1/1 ~87Hz") == 0);
+    s = oldDefaults(); rowText(R_DIVIDER, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(l, "Divider") == 0 && strcmp(v, "1/1 ~87Hz") == 0);
     rowText(R_SPI_CLOCK, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "n/a") == 0);
     { // V63ff: every 80 MHz / n clock, ascending, default 400 kHz; the old list's indexes map to the same frequency
       static const char* want[SPI_CLOCK_COUNT] = {"400 kHz", "500 kHz", "800 kHz", "1 MHz", "1.25 MHz", "1.6 MHz", "2 MHz", "2.5 MHz",
         "3.2 MHz", "4 MHz", "4.21 MHz", "4.44 MHz", "4.71 MHz", "5 MHz", "5.33 MHz", "5.71 MHz", "6.15 MHz", "6.67 MHz", "7.27 MHz",
         "8 MHz", "8.89 MHz", "10 MHz", "11.43 MHz", "13.33 MHz", "16 MHz", "20 MHz", "26.67 MHz", "40 MHz", "80 MHz"};
-      Settings t = settingsDefault(); CHECK(t.spi_clock == 21 && SPI_CLOCKS[t.spi_clock] == 10000000UL); t.transport = T_SPI;   // V63fg default
+      Settings t = oldDefaults(); CHECK(t.spi_clock == 21 && SPI_CLOCKS[t.spi_clock] == 10000000UL); t.transport = T_SPI;   // V63fg default
       for (uint8_t i = 0; i < SPI_CLOCK_COUNT; ++i) {
         t.spi_clock = i; char l3[24], v3[24]; rowText(R_SPI_CLOCK, t, true, l3, sizeof l3, v3, sizeof v3);
         CHECK(strcmp(v3, want[i]) == 0 && SPI_CLOCKS[i] == 80000000UL / SPI_DIVS[i]);
