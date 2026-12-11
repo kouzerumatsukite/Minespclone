@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-11 15:56:55 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `82372ec61577` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-11 16:17:32 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `15d1aaf7bfa3` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -61,8 +61,8 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_player.h` | 6186 | 163 | Gameplay input to engineStepPhysics (V63cs). |
 | `firmware/minespclone/device_px1_bench.h` | 17312 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
 | `firmware/minespclone/device_oled_2bit.h` | 2133 | 38 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
-| `firmware/minespclone/device_oled_2bit_impl.h` | 38207 | 750 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
-| `firmware/minespclone/oled_2bit_core.h` | 33303 | 528 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
+| `firmware/minespclone/device_oled_2bit_impl.h` | 39559 | 771 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
+| `firmware/minespclone/oled_2bit_core.h` | 35625 | 558 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
 | `firmware/minespclone/device_diagnostics.h` | 49410 | 1050 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/device_font.h` | 3199 | 78 | Device font adapter. |
@@ -178,13 +178,13 @@ updatePlayer:7
 
 px1bench:14, PathId:18, PathBuf:19, path:20, Why:31, whyText:32, Phase:49, Result:51, State:58, Work:73, runConfig:78, runTableName:84, resultLine:90, syntheticLine:96, cleanup:112, finish:125, start:149, stepSource:173, openRun:208, timedWrite:237, encodeAndWrite:243, endRun:252, reportRun:265, stepRun:297, stepVerify:316, service:339
 
-### `firmware/minespclone/device_oled_2bit_impl.h` (750 lines)
+### `firmware/minespclone/device_oled_2bit_impl.h` (771 lines)
 
-oled2:25, spiAvailable:42, planesOf:52, drawPlanes:60, cyclesPerUs:67, nowCycles:74, spiLoad:85, spiPump:97, spiTimerIsr:107, spiWaitIdle:114, spiSendRaw:115, spiOpen:119, spiAsyncStop:130, spiClose:139, spiPrepare:149, spiAsyncStart:153, spiSendAll:162, i2cCommands:180, buildStreams:192, sendSetup:219, freeBuffers:225, panelAcks:238, sessionStart:252, sessionStop:321, sessionBegin:338, sessionEnd:344, holdUntil:353, present:362, updateRate:402, settingsLoad:418, settingsSave:434, probeStop:451, probeStart:465, probeService:492, gameWorldEnd:525, gameWorldBegin:530, drawBodyText:571, gameBody:578, demoDrawInto:603, drawPrompt:621, demoStart:644, demoExit:657, demoApply:667, demoInput:694, service:725
+oled2:25, spiAvailable:43, planesOf:53, drawPlanes:61, cyclesPerUs:68, nowCycles:75, spiLoad:86, spiPump:98, spiTimerIsr:108, spiWaitIdle:115, spiSendRaw:116, spiOpen:120, spiAsyncStop:131, spiClose:140, spiPrepare:150, spiAsyncStart:154, spiSendAll:163, i2cCommands:181, buildStreams:193, sendSetup:226, freeBuffers:232, panelAcks:245, sessionStart:259, sessionStop:335, sessionBegin:352, sessionEnd:358, holdUntil:367, present:376, updateRate:423, settingsLoad:439, settingsSave:455, probeStop:472, probeStart:486, probeService:513, gameWorldEnd:546, gameWorldBegin:551, drawBodyText:592, gameBody:599, demoDrawInto:624, drawPrompt:642, demoStart:665, demoExit:678, demoApply:688, demoInput:715, service:746
 
-### `firmware/minespclone/oled_2bit_core.h` (528 lines)
+### `firmware/minespclone/oled_2bit_core.h` (558 lines)
 
-oled2:34, copyP:37, pairOf:51, phasesFor:59, phaseTiming:63, PhaseWriter:69, phaseHold:87, tablesInit:94, expandByte:104, buildCommands:109, buildHead:119, buildTail:130, mirrorByteAt:139, mirrorPlane:143, PlaneStream:160, ChunkPrefetch:213, levelOf:222, Planes:230, Demo:242, drawDemoBody:249, drawHud:290, Transport:317, Settings:324, MuxMode:338, muxHoldStep:343, settingsDefault:357, planeTimeStep:372, lowMuxCommands:392, settingsClamp:398, setupCommands:413, sessionCommands:424, refreshEstimateHz:430, Row:435, rowVisible:438, rowStep:443, rowText:447, Change:489, rowRepeats:491, rowAdjust:497
+oled2:34, copyP:37, pairOf:51, phasesFor:59, phaseTiming:63, PhaseWriter:69, phaseHold:87, tablesInit:94, expandByte:104, buildCommands:109, buildHead:119, buildTail:130, mirrorByteAt:139, mirrorPlane:143, PlaneStream:160, ChunkPrefetch:223, levelOf:232, Planes:240, Demo:252, drawDemoBody:259, drawHud:300, Transport:327, Settings:334, MuxMode:348, muxHoldStep:353, settingsDefault:367, planeTimeStep:382, lowMuxCommands:403, startLineDelayUs:414, startLineWaitUs:420, settingsClamp:425, setupCommands:440, sessionCommands:451, refreshEstimateHz:457, Row:462, rowVisible:465, rowStep:470, rowText:474, Change:519, rowRepeats:521, rowAdjust:527
 
 ### `firmware/minespclone/device_diagnostics.h` (1050 lines)
 

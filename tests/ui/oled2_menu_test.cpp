@@ -220,14 +220,23 @@ int main() {
     for (int i = 0; i < 4 && oled2::live.mux_sync != oled2::MUX_PARK; ++i) key(0, 1, false);
     CHECK(oled2::live.mux_sync == oled2::MUX_PARK && oled2::cur.mux_sync == oled2::MUX_PARK);
     { oled2::service(); oled.ncmds = 0; const int d6 = oled.displays; oled2::present();
-      // V63ep: with the C8h beam the head also resets the start line and the park sets it to 64 - 2 = 62 (7Eh).
-      const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + nb && oled.ncmds == nb * 8);
+      // V63ep/V63eq: with the C8h beam the head also resets the start line; the park is A8 01 alone. The default
+      // 400 us hold is too short for the delayed start line, so none is sent.
+      const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + nb && oled.ncmds == nb * 7);
       CHECK(oled2::cur.scan_flip == 1 && oled.first_at[d6 & 255] == oled2::rev8(oled_menu_canvas.pixels[7 * 128]));   // V63en: sent mirrored
+      for (int k = 0; k < nb && oled.ncmds == nb * 7; ++k) {
+        const uint8_t* c = oled.cmds + k * 7;
+        CHECK(c[0] == 0xA8 && c[1] == 0x3F && c[2] == 0x40 && c[3] == 0x81 && c[4] == oled2::cur.contrast[k] &&
+              c[5] == 0xA8 && c[6] == 0x01);
+      }
+      // A 20 ms hold: before each plane (already parked) the start line 7Eh goes out, then full mux + line 0.
+      oled2::cur.mux_hold_us = 20000; oled.ncmds = 0; oled2::present();
+      CHECK(oled.ncmds == nb * 8);
       for (int k = 0; k < nb && oled.ncmds == nb * 8; ++k) {
         const uint8_t* c = oled.cmds + k * 8;
-        CHECK(c[0] == 0xA8 && c[1] == 0x3F && c[2] == 0x40 && c[3] == 0x81 && c[4] == oled2::cur.contrast[k] &&
-              c[5] == 0xA8 && c[6] == 0x01 && c[7] == 0x7E);
-      } }
+        CHECK(c[0] == 0x7E && c[1] == 0xA8 && c[2] == 0x3F && c[3] == 0x40 && c[6] == 0xA8 && c[7] == 0x01);
+      }
+      oled2::cur.mux_hold_us = oled2::live.mux_hold_us; }
     key(0, 0, true); key(0, 1, false); key(0, 0, true);                              // prompt, No
     CHECK(!oled2::demoActive());
     CHECK(menuRowRepeats(MENU_ITEM_RENDER_FOV) && menuRowRepeats(MENU_ITEM_DISPLAY_BRIGHTNESS));

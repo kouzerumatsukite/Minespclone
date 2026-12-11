@@ -37,6 +37,7 @@ static float plane_rate = 0.0f, frame_rate = 0.0f;
 static bool spi_open = false;
 static bool settings_loaded = false;
 static const uint16_t PRE_CAP = 64;                    // mux pulse transaction (SPI; V63em: was 48)
+static const uint16_t MID_CAP = 48;                    // V63eq: the delayed start-line transaction (SPI)
 static const uint16_t SETUP_CAP = 320;                 // V63el/V63em: clean state + setup transaction (SPI)
 
 static bool spiAvailable() {
@@ -206,9 +207,15 @@ static bool buildStreams() {
   setup_len = buildCommands(setup_stream, SETUP_CAP, addr, cmds, nc);
   // V63ed: mux pulse before each plane: A8 (rows - 1) now, the head's A8 3F after the hold.
   uint8_t* pre = setup_stream + SETUP_CAP;
-  uint8_t pulse[3]; const unsigned np = lowMuxCommands(cur, pulse);   // V63ep: + start line with the C8h scan
+  uint8_t pulse[2]; const unsigned np = lowMuxCommands(cur, pulse);
   stream.pre = pre;
   stream.preLen = muxLowUsed(cur) ? buildCommands(pre, PRE_CAP, addr, pulse, np) : 0;
+  // V63eq: with the C8h beam, the start line follows one frame later (after the beam has wrapped into the parked rows).
+  const uint32_t slw = stream.preLen ? startLineWaitUs(cur) : 0;
+  const uint8_t sl[1] = {lowStartLine(cur)};
+  stream.mid = pre + PRE_CAP;
+  stream.midLen = slw ? buildCommands(pre + PRE_CAP, MID_CAP, addr, sl, 1) : 0;
+  stream.mid_wait_cycles = slw * cyclesPerUs();
   stream.pre_after = cur.mux_sync == MUX_PARK;          // V63ek: park after each plane instead of a pulse before it
   stream.resetPark();
   stream.pre_hold_cycles = (uint32_t)cur.mux_hold_us * cyclesPerUs();
@@ -271,7 +278,7 @@ static bool sessionStart(const Settings& want) {
       ok = bufs[s][k] != nullptr;
     }
   if (ok && cur.transport != T_I2C) {
-    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP);
+    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP);
     ok = stream_buf != nullptr;
   }
   if (!ok) {
@@ -304,6 +311,13 @@ static bool sessionStart(const Settings& want) {
                 (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 1000UL), (unsigned long)(spiI2cRate(SPI_CLOCKS[cur.spi_clock & 7]) / 1000UL),
                 cur.sda_swap ? "swapped" : "normal", nsets == 2 ? "double" : "single");
   platformLog("[OLED2] beam %s\n", cur.scan_flip ? "top-down (C8h, planes mirrored)" : "library scan (C0h)");   // V63en
+  if (cur.scan_flip && muxLowUsed(cur)) {               // V63eq
+    if (startLineWaitUs(cur))
+      platformLog("[OLED2] start line %02X sent %lu us after each low mux\n", (unsigned)lowStartLine(cur), (unsigned long)startLineWaitUs(cur));
+    else
+      platformLog("[OLED2] Mux hold %u us is shorter than the frame wait (%lu us): no start line, parked rows show the top rows\n",
+                  (unsigned)cur.mux_hold_us, (unsigned long)startLineDelayUs(cur));
+  }
   if (cur.mux_sync == MUX_PARK) platformLog("[OLED2] mux park after each plane: A8 %02X (%u rows); next plane >= %u us later with A8 3F\n",
                                             (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
   else if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
@@ -368,12 +382,19 @@ static void present() {
       for (int k = 0; k < cur.bits; ++k) {
         const uint32_t t0 = micros();
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
-        uint8_t low[3]; const unsigned nl = lowMuxCommands(cur, low);   // V63ep: + start line with the C8h scan
+        uint8_t low[2]; const unsigned nl = lowMuxCommands(cur, low);
+        const uint32_t slw = startLineWaitUs(cur);      // V63eq: C8h start line, one frame after the low mux
+        const uint8_t sl[1] = {lowStartLine(cur)};
         if (cur.mux_sync == MUX_PULSE) {                // V63ed: mux pulse, then restore with the contrast
+          const uint32_t tp = micros();
           i2cCommands(low, nl);
-          holdUntil(micros(), cur.mux_hold_us);
+          if (slw) { holdUntil(tp, slw); i2cCommands(sl, 1); }
+          holdUntil(tp, cur.mux_hold_us);
         } else if (cur.mux_sync == MUX_PARK && i2c_parked) {
-          holdUntil(i2c_park_us, cur.mux_hold_us);      // V63ek: parked since the last plane; game time counts too
+          // V63ek: parked since the last plane; game time counts too. V63eq: the start line once the frame is over
+          // (with game time in between it often goes out just before the unpark).
+          if (slw) { holdUntil(i2c_park_us, slw); i2cCommands(sl, 1); }
+          holdUntil(i2c_park_us, cur.mux_hold_us);
         }
         if (cur.mux_sync == MUX_OFF) { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
         else if (cur.scan_flip && muxLowUsed(cur)) {   // V63ep: full mux and start line 0 again

@@ -234,17 +234,61 @@ int main() {
 
   // V63ep: the low-mux phase shows each parked COM its own full-mux row. Panel model (datasheet Table 10-2): with C8h,
   // MUX N and start line S, COM k (k < N) shows RAM row (N - 1 - k + S) mod 64; at full mux, RAM row 63 - k.
+  // V63eq: the start line is its own transaction, one estimated frame after the low mux (startLineWaitUs).
   { Settings t = settingsDefault();
     for (uint8_t nlow = 2; nlow <= 16; ++nlow) {
-      t.mux_low = nlow; t.scan_flip = 1; uint8_t c[3]; CHECK(lowMuxCommands(t, c) == 3);
-      CHECK(c[0] == 0xA8 && c[1] == nlow - 1 && (c[2] & 0xC0) == 0x40);
-      const int S = c[2] & 63; bool same = true;
+      t.mux_low = nlow; t.scan_flip = 1; uint8_t c[2]; CHECK(lowMuxCommands(t, c) == 2 && c[0] == 0xA8 && c[1] == nlow - 1);
+      const uint8_t sl = lowStartLine(t); CHECK((sl & 0xC0) == 0x40);
+      const int S = sl & 63; bool same = true;
       for (int k = 0; k < nlow; ++k) if (((nlow - 1 - k + S) & 63) != 63 - k) same = false;
       CHECK(same);
-      t.scan_flip = 0; CHECK(lowMuxCommands(t, c) == 2 && c[1] == nlow - 1);   // C0h: COM k shows row k either way
     }
-    t.mux_low = 16; t.scan_flip = 1; uint8_t c[3]; lowMuxCommands(t, c); CHECK(c[2] == 0x70);   // the owner's Mux low 16
-    sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
+    t.mux_low = 16; CHECK(lowStartLine(t) == 0x70);                             // the owner's Mux low 16
+    t = settingsDefault(); t.mux_sync = MUX_PARK;                               // ~87 Hz: one frame ~11.5 ms
+    t.mux_hold_us = 400; CHECK(startLineWaitUs(t) == 0);                        // too short for the beam to wrap
+    t.mux_hold_us = 20000; const uint32_t w = startLineWaitUs(t);
+    CHECK(w > 1000000UL / refreshEstimateHz(t) && w < 20000);                   // more than one frame, within the hold
+    t.scan_flip = 0; CHECK(startLineWaitUs(t) == 0); t.scan_flip = 1;
+    t.mux_sync = MUX_REWRITE; CHECK(startLineWaitUs(t) == 0); t.mux_sync = MUX_PARK;
+    t.osc = 4; CHECK(startLineWaitUs(t) == 0 || startLineWaitUs(t) >= 2 * (w - 200) - 2);
+    char l7[24], v7[24]; t = settingsDefault(); t.mux_sync = MUX_PARK;
+    rowText(R_MUX_HOLD, t, true, l7, sizeof l7, v7, sizeof v7); CHECK(strcmp(v7, "400 us !") == 0);   // flagged: too short
+    t.mux_hold_us = 20000; rowText(R_MUX_HOLD, t, true, l7, sizeof l7, v7, sizeof v7); CHECK(strcmp(v7, "20.0 ms") == 0);
+    t.scan_flip = 0; t.mux_hold_us = 400; rowText(R_MUX_HOLD, t, true, l7, sizeof l7, v7, sizeof v7); CHECK(strcmp(v7, "400 us") == 0);
+    // The stream: pulse, then the start line only after mid_wait, then the head after the hold; and a park keeps a
+    // pending start line across blocking sends.
+    for (int park = 0; park <= 1; ++park) {
+      sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
+      PlaneStream st; st.nplanes = 2;
+      static uint8_t hh[2][HEAD_CAP], tt[TAIL_CAP], pp[64], mm[48];
+      for (int k = 0; k < 2; ++k) { st.head[k] = hh[k]; st.headLen[k] = buildHead(hh[k], HEAD_CAP, 0x3C, contrast[k], true, true); }
+      st.tail = tt; st.tailLen = buildTail(tt, TAIL_CAP); st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+      const uint8_t lo[2] = {0xA8, 0x01}, sl1[1] = {0x7E};
+      st.pre = pp; st.preLen = buildCommands(pp, sizeof pp, 0x3C, lo, 2); st.pre_after = park; st.resetPark();
+      st.mid = mm; st.midLen = buildCommands(mm, sizeof mm, 0x3C, sl1, 1); st.mid_wait_cycles = 300; st.pre_hold_cycles = 500;
+      Slave sl; uint8_t chunk[64]; uint32_t now = 0; vector<uint32_t> txAt; size_t seen = 0;
+      for (int send = 0; send < 2; ++send) {
+        st.begin(false, 2);
+        while (!st.finished) {
+          const size_t c = st.next(chunk, 64, now); sl.feed(chunk, c);
+          while (seen < sl.tx.size()) { txAt.push_back(now); ++seen; }
+          now += 10;
+        }
+        now += 100;                                     // "game" time between sends
+      }
+      const vector<uint8_t> loTx = {0x78, 0x00, 0xA8, 0x01}, slTx = {0x78, 0x00, 0x7E};
+      // Pulse: 4 x (low, start line, head, data). Park: 4 x (head, data, low) + a start line before planes 2..4.
+      CHECK(sl.tx.size() == (park ? 15u : 16u) && sl.violations == 0);
+      bool order = true; uint32_t lastLow = 0;
+      for (size_t i = 0; i < sl.tx.size(); ++i) {
+        if (sl.tx[i] == loTx) lastLow = txAt[i];
+        else if (sl.tx[i] == slTx) { if (txAt[i] - lastLow < 300 || i == 0 || sl.tx[i - 1] != loTx) order = false; }
+      }
+      CHECK(order);
+      int nsl = 0; for (auto& t2 : sl.tx) nsl += t2 == slTx; CHECK(nsl == (park ? 3 : 4));
+    }
+  }
+  { sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
     static uint8_t hb2[HEAD_CAP]; const uint16_t hl = buildHead(hb2, HEAD_CAP, 0x3C, 77, true, true);
     Slave sl; sl.feed(hb2, hl);
     vector<uint8_t> want = {0x78, 0x00, 0xA8, 0x3F, 0x40, 0x81, 77, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7};
@@ -396,7 +440,7 @@ int main() {
       rowText(R_MUX, s, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "Park") == 0);
       rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_OFF); rowAdjust(R_MUX, -1, s, true); rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_PULSE);
       CHECK(muxHoldStep(2000, 1) == 2500 && muxHoldStep(2500, -1) == 2000 && muxHoldStep(2000, -1) == 1950 && muxHoldStep(0, -1) == MUX_HOLD_MAX && muxHoldStep(MUX_HOLD_MAX, 1) == 0);
-      Settings h = s; h.mux_hold_us = 11500; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "11.5 ms") == 0);
+      Settings h = s; h.scan_flip = 0; h.mux_hold_us = 11500; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "11.5 ms") == 0);
       h.mux_hold_us = 400; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "400 us") == 0); }
     rowAdjust(R_MUX_LOW, -1, s, true); CHECK(s.mux_low == 16); rowAdjust(R_MUX_LOW, 1, s, true); CHECK(s.mux_low == 2);
     for (int i = 0; i < 40; ++i) rowAdjust(R_MUX_HOLD, 1, s, true); CHECK(s.mux_hold_us <= MUX_HOLD_MAX);

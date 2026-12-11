@@ -168,6 +168,10 @@ struct PlaneStream {
   // resetPark() at session start.
   bool pre_after = false, parked = false;
   bool vflip = false;                                    // V63en: send each plane mirrored vertically (C8h scan)
+  // V63eq: a second low-mux transaction (the C8h start line), sent mid_wait_cycles after the low-mux one: a start
+  // line takes effect at once, a mux ratio only when the scan wraps, so it must wait until the beam has finished the
+  // frame (sent with the mux, it shifted the rest of that frame: the owner saw the picture shake up and down).
+  const uint8_t* mid = nullptr; uint16_t midLen = 0, mp = 0; uint32_t mid_wait_cycles = 0; bool mid_done = false;
   uint8_t nplanes = 2, cur = 0, set = 0;
   uint16_t hp = 0, dp = 0, tp = 0, pp = 0;
   volatile bool swap_req = false;
@@ -178,8 +182,9 @@ struct PlaneStream {
   bool started = false, holding = false, finished = false;
   void begin(bool looping, uint8_t planes) {
     cur = 0; hp = dp = tp = pp = 0; pre_done = false; planes_left = planes; loop = looping; finished = false; started = false; holding = false;
+    if (!pre_after) { mp = 0; mid_done = false; }        // a park's pending start line survives between sends
   }
-  void resetPark() { parked = false; pre_t0 = 0; }
+  void resetPark() { parked = false; pre_t0 = 0; mp = 0; mid_done = false; }
   void requestStop() { planes_left = 1; loop = false; }   // ends after the plane in progress (a whole transaction)
   OLED2_ISR size_t next(uint8_t* out, size_t max, uint32_t now) {
     size_t n = 0;
@@ -187,6 +192,10 @@ struct PlaneStream {
       if (holding) { if ((uint32_t)(now - plane_t0) < hold_cycles) break; holding = false; }
       if (!started) { started = true; plane_t0 = now; }
       if (!pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) pre_t0 = now; }
+      else if (midLen && !mid_done && !pre_done && (pre_after ? parked : pp == preLen)) {
+        if (mp == 0 && (uint32_t)(now - pre_t0) < mid_wait_cycles) break;   // beam still finishing the frame
+        out[n++] = mid[mp++]; if (mp == midLen) mid_done = true;
+      }
       else if (preLen && !pre_done && (!pre_after || parked)) { if ((uint32_t)(now - pre_t0) < pre_hold_cycles) break; pre_done = true; }
       else if (hp < headLen[cur]) out[n++] = head[cur][hp++];
       else if (dp < PLANE_BYTES) {
@@ -194,10 +203,11 @@ struct PlaneStream {
         expandByte(vflip ? mirrorByteAt(plane[set][cur], dp) : plane[set][cur][dp], out + n); n += 7; ++dp;
       }
       else if (tp < tailLen) out[n++] = tail[tp++];
-      else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; } }
+      else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; mp = 0; mid_done = false; } }
       else {
         ++planes_done;
         hp = dp = tp = pp = 0; pre_done = false; started = false;
+        if (!pre_after) { mp = 0; mid_done = false; }
         if (++cur >= nplanes) { cur = 0; ++cycles_done; if (swap_req) { set ^= 1; swap_req = false; } }
         if (!loop) { if (planes_left) --planes_left; if (!planes_left) { finished = true; break; } }
         if (hold_cycles) { holding = true; break; }
@@ -389,11 +399,28 @@ static inline bool muxLowUsed(const Settings& s) { return s.mux_sync == MUX_PULS
 // Mux low 16. A display start line of 64 - N makes those COMs show RAM rows 63..64-N, the same rows they show at
 // full mux, so the parked rows keep their own content. The head restores start line 0 (buildHead startLine0).
 // With the library's C0h scan the low-mux rows already match (COM k shows RAM row k): no start line is sent.
+// V63eq: the start line is no longer in this transaction (see startLineWaitUs).
 static unsigned lowMuxCommands(const Settings& s, uint8_t* out) {
   out[0] = 0xA8; out[1] = (uint8_t)(s.mux_low - 1);
-  if (!s.scan_flip) return 2;
-  out[2] = (uint8_t)(0x40 | ((64U - s.mux_low) & 63U));
-  return 3;
+  return 2;
+}
+static inline uint8_t lowStartLine(const Settings& s) { return (uint8_t)(0x40 | ((64U - s.mux_low) & 63U)); }
+static unsigned refreshEstimateHz(const Settings& s);
+// V63eq: a start-line change shows at once; a smaller mux ratio only when the scan reaches its end. So the C8h start
+// line goes out one (estimated) frame after the low mux, once the beam has wrapped into the parked rows. The frame
+// estimate is rough (the datasheet's 370 kHz at oscillator 8, +-10 %), so: x1.25, doubled below oscillator 8, plus
+// 200 us. 0 = do not send it: the Mux hold is too short for the beam to wrap (the parked rows then show the HUD
+// ghost again, but nothing shakes). Rows the start line affects: lowMuxCommands' note above.
+static uint32_t startLineDelayUs(const Settings& s) {    // the wait itself, whatever the hold
+  const unsigned hz = refreshEstimateHz(s);
+  uint32_t w = (uint32_t)(1250000UL / (hz ? hz : 1U)) + 200U;
+  if (s.osc < 8) w *= 2U;
+  return w;
+}
+static uint32_t startLineWaitUs(const Settings& s) {
+  if (!s.scan_flip || !muxLowUsed(s)) return 0;
+  const uint32_t w = startLineDelayUs(s);
+  return w < s.mux_hold_us ? w : 0U;
 }
 static void settingsClamp(Settings& s) {
   const Settings d = settingsDefault();
@@ -473,10 +500,13 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_SCAN: snprintf(value, vn, "%s", s.scan_flip ? "Down (C8)" : "Up (C0)"); break;   // V63en
     case R_MUX: snprintf(value, vn, "%s", s.mux_sync == MUX_PARK ? "Park" : s.mux_sync == MUX_PULSE ? "Pulse" : s.mux_sync == MUX_REWRITE ? "Rewrite" : "Off"); break;
     case R_MUX_LOW: snprintf(value, vn, "%u rows A8 %02X", (unsigned)s.mux_low, (unsigned)(s.mux_low - 1)); break;
-    case R_MUX_HOLD:
-      if (s.mux_hold_us < 10000U) snprintf(value, vn, "%u us", (unsigned)s.mux_hold_us);
-      else snprintf(value, vn, "%u.%u ms", (unsigned)(s.mux_hold_us / 1000U), (unsigned)(s.mux_hold_us % 1000U / 100U));
+    case R_MUX_HOLD: {
+      // V63eq: "!" = too short for the C8h start line (the beam cannot wrap within the hold): the parked rows ghost.
+      const char* warn = (s.scan_flip && muxLowUsed(s) && !startLineWaitUs(s)) ? " !" : "";
+      if (s.mux_hold_us < 10000U) snprintf(value, vn, "%u us%s", (unsigned)s.mux_hold_us, warn);
+      else snprintf(value, vn, "%u.%u ms%s", (unsigned)(s.mux_hold_us / 1000U), (unsigned)(s.mux_hold_us % 1000U / 100U), warn);
       break;
+    }
     case R_PRE1: snprintf(value, vn, "%u", (unsigned)s.precharge1); break;
     case R_PRE2: snprintf(value, vn, "%u", (unsigned)s.precharge2); break;
     case R_OSC: snprintf(value, vn, "%u", (unsigned)s.osc); break;
