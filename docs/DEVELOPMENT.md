@@ -1,8 +1,8 @@
 # DEVELOPMENT: current status and roadmap
 
-- **Last updated:** 2026-12-11 07:10 WITA (UTC+08:00)
-- **Version:** **V63dz** (V63dy + Experimental > OLED Special Mode: 2-bit demo and gameplay over I2C, SPI or SPI Async (Timer1), RAM-only settings; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
-- **Hardware:** the owner last flashed **V63dp** (ESP8266, 160 MHz, 2026-12-10 21:40): compiles and runs; Experimental > Benchmark PX1-K completed with every read-back ok, scan-w stable (numbers in the V63dq changelog). Before that **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63dp ran on the ESP8266 (Benchmark PX1-K, 2026-12-10 21:40, below); V63dt–V63dv compiled for the ESP8266 by the owner (static RAM 52,548 → 46,868 → 46,088 → 44,256 B); V63dv also ran (2026-12-11 06:12: gameplay, Log to Flash, viewers, Benchmark PX1-K). V63dq–V63ds and V63dw–V63dz are host-validated only.
+- **Last updated:** 2026-12-11 07:44 WITA (UTC+08:00)
+- **Version:** **V63ea** (V63dz + OLED tuning demo: 1-4 bit planes, 8 test pictures incl. motion, live HUD settings, Apply Yes/No/Cancel saving to /oled2.cfg; Grey Gameplay uses the applied settings; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63dp** (ESP8266, 160 MHz, 2026-12-10 21:40): compiles and runs; Experimental > Benchmark PX1-K completed with every read-back ok, scan-w stable (numbers in the V63dq changelog). Before that **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63dp ran on the ESP8266 (Benchmark PX1-K, 2026-12-10 21:40, below); V63dt–V63dv compiled for the ESP8266 by the owner (static RAM 52,548 → 46,868 → 46,088 → 44,256 B); V63dv also ran (2026-12-11 06:12: gameplay, Log to Flash, viewers, Benchmark PX1-K). V63dq–V63ds and V63dw–V63ea are host-validated only.
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
 Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
@@ -156,7 +156,7 @@ Firmware / streaming / rendering
 - ⬜ Output modes: Raysteps and the edge modes only work in the HDDA renderer; FS Dither needs whole-row strips; edge modes use 768 B transient heap.
 - ⬜ OLED I2C flush is ~22.4 ms per frame at 400 kHz (datasheet limit), now the largest fixed cost after the trace.
 - ⬜ 2-bit OLED experiment (V63aj): SPI dual-mode bit count, line hold between FIFO chunks, 3 MHz I2C tolerance, contrast banding, VSYNC trick.
-- ⬜ V63dz OLED Special Mode on the board: I2C demo (bands visible?), then SPI at 1-2 MHz (Lines Normal/Swapped), SPI Async, then 2-bit gameplay; `[OLED2]` planes/s lines; the menu must come back normal after each.
+- ⬜ V63ea OLED tuning demo on the board: compile (LovyanGFX `writeCommand`), I2C demo first (bands, plane bars, motion), then SPI at 1-2 MHz (Lines Normal/Swapped), SPI async single vs double buffering on Motion, plane time, precharge/osc/divider; Apply Yes/No; Grey Gameplay; the menu must come back normal after each.
 - 🟡 Menu still special-cases the dynamic saved-log list and its open-file branch.
 
 Tests
@@ -194,7 +194,7 @@ Docs
 - ✅ `MINESPCLONE_VERSION` (`firmware_version.h`) is bumped with every delivered version, including tool- or docs-only ones; host goldens use "VTEST".
 - ✅ Sizes in logs and docs are written in one fixed unit (B; KB only where a whole menu uses KB).
 - ✅ Changelog entries carry a WITA time; unknown times are written as "unknown".
-- ✅ 2-bit OLED stays an example until validated on hardware (V63aj). V63dz: the owner asked for it in the firmware as Experimental > OLED Special Mode, every transport selectable, settings in RAM only (a restart is back to 1-bit).
+- ✅ 2-bit OLED stays an example until validated on hardware (V63aj). V63dz: the owner asked for it in the firmware as Experimental > OLED Special Mode, every transport selectable. V63ea: tuned in a demo with a live HUD; saved to /oled2.cfg only after "Apply settings? Yes"; the menu itself never uses grey modes.
 - ✅ The Wi-Fi mode is changed only on its own page; entering it selects the current mode, so a stray press changes nothing (V63cg).
 - ✅ Portal + DNS is on by default and can be turned off in Wi-Fi Settings; it adds no web route (landing page served by the router for foreign host names) (V63cg).
 - ✅ The Wi-Fi keyboard is one table (`keyboard_layout.h`) shared by TFT and OLED; nothing else holds key positions. Navigation is spatial: next line, nearest x (V63bv–V63bw).

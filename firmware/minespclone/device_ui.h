@@ -941,6 +941,7 @@ static void menuEraseAndRestart(uint8_t level) {
       if (ok) platformSerialPrintf("[UI] LittleFS format done\n"); else platformSerialPrintf("[UI] LittleFS format FAILED\n");
     } else {
       LittleFS.remove(MENU_LOG_SETTING_PATH); LittleFS.remove(MENU_LOG_WS_SETTING_PATH); LittleFS.remove(MENU_LOG_OPTS_PATH);
+      LittleFS.remove(oled2::CFG_PATH);                     // V63ea: grey-mode settings
       if (level == 2) menuLogRemoveSessions();
     }
   }
@@ -981,44 +982,26 @@ MENU_VAL(mlEraseConfirm) {
   return menu_erase_level == 3 ? MENU_STR("Erase everything") : menu_erase_level == 2 ? MENU_STR("Erase settings+logs") : MENU_STR("Erase settings");
 }
 
-// V63dz: OLED Special Mode (Experimental, OLED-only boards). Values are RAM-only (a restart turns 2-bit off).
-MENU_VAL(mvO2Gameplay) { return oled2::gameplay ? (oled2::gameplay_failed ? MENU_STR("ON (failed)") : MENU_STR("ON")) : MENU_STR("OFF"); }
+// V63dz/V63ea: OLED Special Mode (Experimental, OLED-only boards). The grey-mode settings are tuned in the demo.
+MENU_VAL(mvO2Gameplay) {
+  oled2::settingsLoad();
+  if (!oled2::gameplay) return MENU_STR("OFF");
+  if (oled2::gameplay_failed) return MENU_STR("ON (failed)");
+  return MENU_FMT("ON %ub %s", (unsigned)oled2::saved.bits, oled2::saved.transport == oled2::T_SPI_ASYNC ? "ASY" : oled2::saved.transport == oled2::T_SPI ? "SPI" : "I2C");
+}
 MENU_ACT(maO2Gameplay) {
   (void)in;
+  oled2::settingsLoad();
   oled2::gameplay = !oled2::gameplay; oled2::gameplay_failed = false;
-  if (oled2::gameplay) platformLog("[OLED2] 2-bit gameplay on (%s)\n", oled2::transportName(oled2::transport));
-  else platformLog("[OLED2] 2-bit gameplay off\n");
+  oled2::settingsSave();
+  if (oled2::gameplay) platformLog("[OLED2] grey gameplay on (%u-bit, %s)\n", (unsigned)oled2::saved.bits, oled2::transportName(oled2::saved.transport));
+  else platformLog("[OLED2] grey gameplay off\n");
   menuRedraw();
 }
-MENU_VAL(mvO2Demo) { (void)b; (void)n; return MENU_STR("Run"); }
+MENU_VAL(mvO2Demo) { return MENU_STR("Run"); }
 MENU_ACT(maO2Demo) {
   if (!in.select) return;
   if (!oled2::demoStart()) { platformLog("[OLED2] demo could not start\n"); menuRedraw(); }
-}
-MENU_VAL(mvO2Transport) {
-  if (oled2::transport == oled2::T_SPI) return MENU_STR("SPI");
-  if (oled2::transport == oled2::T_SPI_ASYNC) return MENU_STR("SPI Async");
-  return MENU_STR("I2C");
-}
-MENU_ACT(maO2Transport) {
-  const unsigned count = oled2::spiAvailable() ? (unsigned)oled2::T_COUNT : 1U;
-  oled2::transport = (uint8_t)((oled2::transport + (in.delta < 0 ? count - 1U : 1U)) % count);
-  oled2::gameplay_failed = false;
-  menuRedraw();
-}
-MENU_VAL(mvO2Clock) {
-  if (!oled2::spiAvailable()) return MENU_STR("n/a");
-  return MENU_FMT("%lu MHz", (unsigned long)(oled2::SPI_CLOCKS[oled2::spi_clock_index & 3] / 1000000UL));
-}
-MENU_ACT(maO2Clock) { oled2::spi_clock_index = (uint8_t)((oled2::spi_clock_index + (in.delta < 0 ? 3U : 1U)) & 3U); menuRedraw(); }
-MENU_VAL(mvO2Lines) { return oled2::sda_high_bit ? MENU_STR("Normal") : MENU_STR("Swapped"); }
-MENU_ACT(maO2Lines) { (void)in; oled2::sda_high_bit ^= 1U; menuRedraw(); }
-MENU_VAL(mvO2Contrast) { return MENU_FMT("%02X", (unsigned)oled2::contrast_lo); }
-MENU_ACT(maO2Contrast) {
-  int v = (int)oled2::contrast_lo + (in.delta < 0 ? -0x10 : 0x10);
-  if (v < 0x08) v = 0xC8; if (v > 0xC8) v = 0x08;
-  oled2::contrast_lo = (uint8_t)v;
-  menuRedraw();
 }
 
 // Others (V63ct)
@@ -1093,10 +1076,6 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_ERASE_CONFIRM, nullptr, maEraseConfirm, mlEraseConfirm },
   { MENU_ITEM_OLED2_GAMEPLAY, mvO2Gameplay, maO2Gameplay, nullptr },
   { MENU_ITEM_OLED2_DEMO, mvO2Demo, maO2Demo, nullptr },
-  { MENU_ITEM_OLED2_TRANSPORT, mvO2Transport, maO2Transport, nullptr },
-  { MENU_ITEM_OLED2_SPI_CLOCK, mvO2Clock, maO2Clock, nullptr },
-  { MENU_ITEM_OLED2_LINES, mvO2Lines, maO2Lines, nullptr },
-  { MENU_ITEM_OLED2_CONTRAST, mvO2Contrast, maO2Contrast, nullptr },
 };
 #undef MENU_VAL
 #undef MENU_ACT
@@ -1624,7 +1603,11 @@ static void uiTrace() {
 }
 
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
-  if (oled2::demoActive()) { oled2::demoStop(); menuRedraw(); return; }   // V63dz: any key leaves the 2-bit demo
+  if (oled2::demoActive()) {   // V63ea: the tuning demo takes every key (Select asks Apply settings? Yes/No/Cancel)
+    oled2::demoInput(nav_dir, adj_dir, select_pressed);
+    if (!oled2::demoActive()) menuRedraw();
+    return;
+  }
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
     wifiManagerHandleInput(nav_dir, adj_dir, select_pressed);
     return;

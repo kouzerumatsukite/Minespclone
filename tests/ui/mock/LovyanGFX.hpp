@@ -49,6 +49,9 @@ struct LGFX_Device {
   // V63dz: contrast (SSD1306 0x81) and, per display() call, the contrast in effect and the first page byte sent.
   uint8_t bright = 0xCF; uint8_t bright_at[256] = {}; uint8_t first_at[256] = {};
   void setBrightness(uint8_t b) { bright = b; ++bus_ops; }
+  // V63ea: SSD1306 commands; 0x81 x sets `bright` like the panel's contrast. cmds keeps the last 256 bytes sent.
+  uint8_t cmds[256] = {}; int ncmds = 0; bool contrast_next = false;
+  void writeCommand(uint8_t c) { cmds[ncmds++ & 255] = c; ++bus_ops; if (contrast_next) { bright = c; contrast_next = false; } else if (c == 0x81) contrast_next = true; }
   void noteDisplay() { bright_at[displays & 255] = bright; first_at[displays & 255] = page ? page[0] : 0; ++displays; ++bus_ops; }
   void display() { noteDisplay(); }
   void display(int, int, int, int) { noteDisplay(); }

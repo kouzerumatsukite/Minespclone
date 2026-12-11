@@ -313,16 +313,17 @@ static void renderOledMenuScreen() {
 static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
   if (!px) return;
   const int top = deviceOledScreens::gameCropTop(VIEW_H);
-  if (oled2::sessionActive()) {   // V63dz: 2-bit gameplay, every output mode dithered to 4 levels (bit 1 -> H, bit 0 -> L)
-    OledMenuCanvas& lo = oled2::loCanvas();
+  if (oled2::sessionActive()) {   // V63dz/V63ea: grey gameplay, every output mode dithered to 2^N levels over N planes
+    const oled2::Planes planes = oled2::drawPlanes();
+    const unsigned topLevel = planes.top();
     for (int yy = 0; yy < h; ++yy) {
       const int sy = y + yy - top;
       if (sy < 0 || sy >= deviceOledScreens::GAME_ROWS) continue;
       const int dy = deviceOledScreens::BODY_Y + sy;
       for (int xx = 0; xx < w; ++xx) {
-        unsigned lv = oled2::levelOf((unsigned)deviceOledScreens::ditherTone(px[yy * w + xx], oled_brightness), x + xx, dy);
-        if (oled_invert) lv = 3U - lv;
-        oled2::setLevel(oled_menu_canvas, lo, x + xx, dy, lv);
+        unsigned lv = oled2::levelOf((unsigned)deviceOledScreens::ditherTone(px[yy * w + xx], oled_brightness), planes.n, x + xx, dy);
+        if (oled_invert) lv = topLevel - lv;
+        planes.set(x + xx, dy, lv);
       }
     }
     return;
@@ -394,14 +395,15 @@ static void renderOledWorld(float fps) {
     if (gap < 1000000UL && gap > prev_total_us) { oled_game_timing.other_us += gap - prev_total_us; ++oled_game_timing.period_frames; }
   }
   prev_start_us = frame_start_us;
-  // V63dz: 2-bit gameplay starts with the first frame (and again after a toggle if it could not start).
+  // V63dz/V63ea: grey gameplay starts with the first frame, with the settings saved from the tuning demo (and again
+  // after a toggle if it could not start, e.g. not enough heap for the planes).
   if (oled2::gameplay && !oled2::sessionActive() && !oled2::gameplay_failed && cfg.play_mode != 1) {
-    if (oled2::sessionBegin(oled2::transport, false)) oled_game_clear_pending = true;
+    oled2::settingsLoad();
+    if (oled2::sessionBegin(oled2::saved, false)) oled_game_clear_pending = true;
     else oled2::gameplay_failed = true;
   }
   if (oled_game_clear_pending) {
-    oled_menu_canvas.clear();
-    if (oled2::sessionActive()) oled2::loCanvas().clear();
+    if (oled2::sessionActive()) oled2::clearAllPlanes(); else oled_menu_canvas.clear();
     oled_game_clear_pending = false;
   }
   if (cfg.play_mode == 1) {
@@ -430,7 +432,7 @@ static void renderOledWorld(float fps) {
     const uint32_t t_hud0 = platformMicros();
     static uint32_t hud_ms = 0;
     const uint32_t now = millis();
-    if (now - hud_ms >= 250U) {
+    if (now - hud_ms >= 250U || oled2::sessionActive()) {   // grey: every frame (double buffering swaps the planes)
       hud_ms = now;
       char net[28];
       if ((now / 4000U) & 1U) platformSnprintf(net, sizeof(net), "AP %s", ws_ctrl.ap_ip_str);
@@ -441,12 +443,16 @@ static void renderOledWorld(float fps) {
       deviceOledScreens::HudView hv{(int)(fps + 0.5f), net, active_pool_slots - poolFreeCount(), active_pool_slots,
                                     (int)player.selected_block, getBlockName(player.selected_block), (int)(ESP.getFreeHeap() / 1024U), ESP.getFreeHeap() < EMERGENCY_FREE_HEAP_BYTES + 2048U,
                                     saveFlashFull() ? "FLASH FULL" : nullptr};
-      deviceOledScreens::gameHud(oled_menu_canvas, hv);
-      if (oled2::sessionActive()) deviceOledScreens::gameHud(oled2::loCanvas(), hv);   // HUD white = level 3
+      if (oled2::sessionActive()) {                      // HUD white = every plane lit
+        const oled2::Planes planes = oled2::drawPlanes();
+        for (int k = 0; k < planes.n; ++k) deviceOledScreens::gameHud(*planes.c[k], hv);
+      } else deviceOledScreens::gameHud(oled_menu_canvas, hv);
     }
     if (cfg.show_crosshair) {
-      deviceOledScreens::gameCrosshair(oled_menu_canvas);
-      if (oled2::sessionActive()) deviceOledScreens::gameCrosshair(oled2::loCanvas());
+      if (oled2::sessionActive()) {
+        const oled2::Planes planes = oled2::drawPlanes();
+        for (int k = 0; k < planes.n; ++k) deviceOledScreens::gameCrosshair(*planes.c[k]);
+      } else deviceOledScreens::gameCrosshair(oled_menu_canvas);
     }
     oled_game_timing.hud_us += platformMicros() - t_hud0;
   }

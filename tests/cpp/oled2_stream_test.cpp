@@ -1,15 +1,18 @@
-// V63dz: OLED 2-bit core (firmware/minespclone/oled_2bit_core.h). The SPI-FIFO phase stream is decoded back into
-// I2C transactions by a model slave, for both line orders (SPI Lines Normal / Swapped):
-//   each plane = command transaction [addr, 0x00, (A8 3F), 81 contrast, 20 00, 21 00 7F, 22 00 07] + data transaction
-//   [addr, 0x40, the plane's 1024 bytes]; H at CF then L at the dim contrast; looping alternates until requestStop(),
-//   which ends after a complete plane; chunks never exceed the 64-byte FIFO; SDA changes only while SCL is low except
-//   at START/STOP; every ACK slot is low. Also the 2-bit tone mapping.
+// V63dz/V63ea: OLED grey-mode core (firmware/minespclone/oled_2bit_core.h).
+// Stream: the SPI-FIFO phase stream is decoded back into I2C transactions by a model slave, for 1..4 planes, both line
+// orders, with and without the mux re-write: per plane a command transaction [addr, 0x00, (A8 3F), 81 contrast, 20 00,
+// 21 00 7F, 22 00 07] and a data transaction [addr, 0x40, the plane's 1024 bytes], planes in order with their own
+// contrast; looping cycles until requestStop(), which ends after a whole plane; double buffering switches sets only
+// between full cycles; plane time holds each plane; chunks never exceed the 64-byte FIFO; every ACK low; SDA changes
+// only while SCL is low except at START/STOP; a setup command transaction decodes exactly.
+// Levels, demos and the HUD settings logic are checked too.
 //   g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/oled2_stream_test.cpp -o /tmp/t && /tmp/t
 #include <cstdio>
 #include <cstdlib>
 #include <vector>
 #include "../../firmware/minespclone/oled_2bit_core.h"
 using namespace std;
+using namespace oled2;
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { ++fails; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 
@@ -18,81 +21,152 @@ struct Slave {
   vector<vector<uint8_t>> tx; vector<int> acks; int violations = 0;
   void phase(int sda, int scl) {
     if (scl && pscl && sda != psda) { if (!sda) { in = true; bits = 0; cur = 0; tx.emplace_back(); } else in = false; }
-    else if (sda != psda && scl != pscl) ++violations;          // SDA and SCL changing in the same phase
+    else if (sda != psda && scl != pscl) ++violations;
     if (!pscl && scl && in) { if (bits < 8) { cur = (cur << 1) | sda; ++bits; } else { tx.back().push_back((uint8_t)cur); acks.push_back(sda); bits = 0; cur = 0; } }
     psda = sda; pscl = scl;
   }
   void feed(const uint8_t* b, size_t n) {
     for (size_t i = 0; i < n; ++i) for (int p = 0; p < 4; ++p) {
       const int v = (b[i] >> (6 - 2 * p)) & 3;
-      phase(oled2::sda_high_bit ? (v >> 1) : (v & 1), oled2::sda_high_bit ? (v & 1) : (v >> 1));
+      phase(sda_high_bit ? (v >> 1) : (v & 1), sda_high_bit ? (v & 1) : (v >> 1));
     }
   }
 };
-
-static void checkPlane(const vector<vector<uint8_t>>& tx, size_t i, uint8_t addr8, uint8_t contrast, bool mux, const uint8_t* plane) {
-  CHECK(i + 1 < tx.size());
-  if (i + 1 >= tx.size()) return;
-  vector<uint8_t> want = {addr8, 0x00};
-  if (mux) { want.push_back(0xA8); want.push_back(0x3F); }
-  for (uint8_t c : {0x81, (int)contrast, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7}) want.push_back((uint8_t)c);
-  CHECK(tx[i] == want);
-  CHECK(tx[i + 1].size() == 2 + 1024 && tx[i + 1][0] == addr8 && tx[i + 1][1] == 0x40);
-  if (tx[i + 1].size() == 2 + 1024) CHECK(memcmp(tx[i + 1].data() + 2, plane, 1024) == 0);
+static vector<uint8_t> headBytes(uint8_t addr8, uint8_t contrast, bool mux) {
+  vector<uint8_t> w = {addr8, 0x00};
+  if (mux) { w.push_back(0xA8); w.push_back(0x3F); }
+  for (int c : {0x81, (int)contrast, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7}) w.push_back((uint8_t)c);
+  return w;
+}
+static bool planeIs(const vector<vector<uint8_t>>& tx, size_t i, uint8_t contrast, bool mux, const uint8_t* plane) {
+  if (i + 1 >= tx.size()) return false;
+  if (tx[i] != headBytes(0x78, contrast, mux)) return false;
+  if (tx[i + 1].size() != 2 + 1024 || tx[i + 1][0] != 0x78 || tx[i + 1][1] != 0x40) return false;
+  return memcmp(tx[i + 1].data() + 2, plane, 1024) == 0;
 }
 
 int main() {
   srand(7);
-  static uint8_t H[1024], L[1024];
-  for (int i = 0; i < 1024; ++i) { H[i] = (uint8_t)rand(); L[i] = (uint8_t)rand(); }
-  for (int order = 1; order >= 0; --order) {
-    for (int mux = 0; mux <= 1; ++mux) {
-      oled2::sda_high_bit = (uint8_t)order;
-      oled2::tablesInit();
-      static uint8_t buf[2 * oled2::HEAD_CAP + oled2::TAIL_CAP];
-      oled2::PlaneStream st;
-      st.head[0] = buf; st.head[1] = buf + oled2::HEAD_CAP; st.tail = buf + 2 * oled2::HEAD_CAP;
-      st.headLen[0] = oled2::buildHead(buf, oled2::HEAD_CAP, 0x3C, 0xCF, mux);
-      st.headLen[1] = oled2::buildHead(buf + oled2::HEAD_CAP, oled2::HEAD_CAP, 0x3C, 0x68, mux);
-      st.tailLen = oled2::buildTail(buf + 2 * oled2::HEAD_CAP, oled2::TAIL_CAP);
-      CHECK(st.headLen[0] && st.headLen[1] && st.tailLen);
-      st.plane[0] = H; st.plane[1] = L;
-
-      // Blocking pass: exactly H then L.
-      { Slave s; st.begin(false, 2); uint8_t chunk[64]; size_t n, total = 0, mx = 0;
-        while ((n = st.next(chunk, 64)) != 0) { s.feed(chunk, n); total += n; if (n > mx) mx = n; }
-        CHECK(mx <= 64);
-        CHECK(s.tx.size() == 4);
-        checkPlane(s.tx, 0, 0x78, 0xCF, mux, H);
-        checkPlane(s.tx, 2, 0x78, 0x68, mux, L);
-        for (int a : s.acks) CHECK(a == 0);
-        CHECK(s.violations == 0);
-        CHECK(st.planes_done == 2);
-        if (order == 1 && mux == 1)
-          printf("[OLED2] one plane = %zu stream bytes; at a 2 MHz phase clock %.1f ms (%.0f planes/s), at 8 MHz %.1f ms\n",
-                 total / 2, total / 2 * 4 / 2000.0, 2000000.0 / (total / 2 * 4), total / 2 * 4 / 8000.0);
+  static uint8_t P[2][MAX_PLANES][1024];
+  for (auto& s : P) for (auto& p : s) for (auto& b : p) b = (uint8_t)rand();
+  const uint8_t contrast[4] = {255, 128, 64, 32};
+  static uint8_t buf[MAX_PLANES * HEAD_CAP + TAIL_CAP];
+  size_t onePlane = 0;
+  for (int order = 1; order >= 0; --order)
+    for (int mux = 0; mux <= 1; ++mux)
+      for (int n = 1; n <= MAX_PLANES; ++n) {
+        sda_high_bit = (uint8_t)order; tablesInit();
+        PlaneStream st; st.nplanes = (uint8_t)n;
+        for (int k = 0; k < n; ++k) { st.head[k] = buf + k * HEAD_CAP; st.headLen[k] = buildHead(buf + k * HEAD_CAP, HEAD_CAP, 0x3C, contrast[k], mux); CHECK(st.headLen[k]); }
+        st.tail = buf + MAX_PLANES * HEAD_CAP; st.tailLen = buildTail(buf + MAX_PLANES * HEAD_CAP, TAIL_CAP); CHECK(st.tailLen);
+        for (int s = 0; s < 2; ++s) for (int k = 0; k < MAX_PLANES; ++k) st.plane[s][k] = P[s][k];
+        // Blocking pass: exactly planes 0..n-1.
+        { Slave sl; st.begin(false, (uint8_t)n); uint8_t chunk[64]; size_t c, total = 0, mx = 0;
+          while ((c = st.next(chunk, 64, 0)) != 0) { sl.feed(chunk, c); total += c; if (c > mx) mx = c; }
+          CHECK(st.finished && mx <= 64 && sl.tx.size() == (size_t)(2 * n));
+          for (int k = 0; k < n; ++k) CHECK(planeIs(sl.tx, 2 * k, contrast[k], mux, P[0][k]));
+          for (int a : sl.acks) CHECK(a == 0);
+          CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
+          if (n == 1 && mux) onePlane = total;
+        }
+        // Looping with a set swap requested mid-way: set 0 until the cycle ends, then set 1; stop ends on a whole plane.
+        { Slave sl; st.set = 0; st.swap_req = false; st.planes_done = 0; st.cycles_done = 0; st.begin(true, 0);
+          uint8_t chunk[64]; size_t c; int chunks = 0; uint32_t swapAtPlane = 0;
+          while ((c = st.next(chunk, 64, 0)) != 0) {
+            sl.feed(chunk, c); ++chunks;
+            if (chunks == 150) { st.swap_req = true; swapAtPlane = st.planes_done; }
+            if (chunks == 900) st.requestStop();
+          }
+          const size_t planes = sl.tx.size() / 2;
+          CHECK(sl.tx.size() % 2 == 0 && planes == st.planes_done && planes >= 4);
+          // planes before the end of the cycle that was running when the swap was asked come from set 0
+          const size_t firstSet1 = ((swapAtPlane / n) + 1) * n;
+          for (size_t i = 0; i < planes; ++i) CHECK(planeIs(sl.tx, 2 * i, contrast[i % n], mux, P[i < firstSet1 ? 0 : 1][i % n]));
+          CHECK(st.set == 1 && !st.swap_req);
+          CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
+        }
       }
-      // Looping: keeps alternating; requestStop() ends after a complete plane.
-      { Slave s; st.planes_done = 0; st.begin(true, 0); uint8_t chunk[64]; size_t n; int chunks = 0;
-        while ((n = st.next(chunk, 64)) != 0) { s.feed(chunk, n); if (++chunks == 400) st.requestStop(); }
-        const size_t planes = s.tx.size() / 2;
-        CHECK(s.tx.size() % 2 == 0 && planes >= 3);
-        for (size_t p = 0; p < planes; ++p) checkPlane(s.tx, 2 * p, 0x78, (p & 1) ? 0x68 : 0xCF, mux, (p & 1) ? L : H);
-        CHECK(st.planes_done == planes);
-        CHECK(s.violations == 0 && s.psda == 1 && s.pscl == 1);   // ends on STOP, bus idle
+  // Plane time: with hold 1000 "cycles", a plane cannot start before 1000 have passed since the previous one started.
+  { sda_high_bit = 1; tablesInit();
+    PlaneStream st; st.nplanes = 2;
+    for (int k = 0; k < 2; ++k) { st.head[k] = buf + k * HEAD_CAP; st.headLen[k] = buildHead(buf + k * HEAD_CAP, HEAD_CAP, 0x3C, contrast[k], true); }
+    st.tail = buf + MAX_PLANES * HEAD_CAP; st.tailLen = buildTail(st.tail == nullptr ? buf : buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
+    st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+    st.hold_cycles = 1000; st.begin(false, 2);
+    uint8_t chunk[64]; uint32_t now = 0; vector<uint32_t> starts; uint32_t lastDone = 0; bool startedPlane = false;
+    while (!st.finished) {
+      const size_t c = st.next(chunk, 64, now);
+      if (c && !startedPlane) { starts.push_back(now); startedPlane = true; }
+      if (st.planes_done != lastDone) { lastDone = st.planes_done; startedPlane = false; }
+      now += 7;
+    }
+    CHECK(starts.size() == 2 && starts[1] - starts[0] >= 1000);
+  }
+  // Setup command transaction decodes exactly.
+  { sda_high_bit = 0; tablesInit();
+    Settings s = settingsDefault(); s.osc = 0xF; s.divider = 2; s.precharge1 = 2; s.precharge2 = 3; s.vcomh = 1;
+    uint8_t cmds[8]; const unsigned nc = setupCommands(s, cmds);
+    uint8_t out[128]; const uint16_t len = buildCommands(out, sizeof out, 0x3C, cmds, nc);
+    Slave sl; sl.feed(out, len);
+    CHECK(sl.tx.size() == 1);
+    const vector<uint8_t> want = {0x78, 0x00, 0xD5, 0xF1, 0xD9, 0x32, 0xDB, 0x20};
+    CHECK(sl.tx.size() == 1 && sl.tx[0] == want);
+  }
+  // Levels: 0 and 255 solid at every depth, the mean rises with the tone, every level reachable.
+  for (unsigned bits = 1; bits <= 4; ++bits) {
+    const unsigned top = (1U << bits) - 1U;
+    double prev = -1; vector<bool> seen(top + 1, false);
+    for (unsigned t = 0; t < 256; ++t) {
+      double sum = 0;
+      for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) { const unsigned lv = levelOf(t, bits, x, y); CHECK(lv <= top); seen[lv] = true; sum += lv; }
+      CHECK(sum / 16 >= prev - 1e-9); prev = sum / 16;
+    }
+    for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) { CHECK(levelOf(0, bits, x, y) == 0); CHECK(levelOf(255, bits, x, y) == top); }
+    for (bool b : seen) CHECK(b);
+  }
+  // Demos on N planes: bands step 0..top, motion strip pair (black then white) moves 1 px per frame, plane bars.
+  { static uint8_t fb[MAX_PLANES][1024]; OledMenuCanvas cv[MAX_PLANES];
+    for (unsigned bits = 1; bits <= 4; ++bits) {
+      Planes p; p.n = (uint8_t)bits; for (int k = 0; k < (int)bits; ++k) { cv[k].bind(fb[k]); p.c[k] = &cv[k]; }
+      auto lv = [&](int x, int y) { unsigned v = 0; for (int k = 0; k < p.n; ++k) v = (v << 1) | (p.c[k]->pixel(x, y) ? 1U : 0U); return v; };
+      p.clear(); drawDemoBody(p, D_BANDS, 0);
+      const unsigned bands = 1U << bits;
+      for (unsigned b = 0; b < bands; ++b) CHECK(lv((int)(b * 128 / bands + 64 / bands), 40) == b);
+      CHECK(lv(0, 40) == p.top() && lv(64, HUD_ROWS) == p.top());
+      for (int f = 0; f < 3; ++f) {
+        p.clear(); drawDemoBody(p, D_MOTION_RIGHT, (uint32_t)f);
+        CHECK(lv(f, 40) == 0 && lv(f + 1, 40) == p.top());       // pair at x = frame (and every 32 px)
+        CHECK(lv(32 + f, 30) == 0 && lv(33 + f, 30) == p.top());
+        p.clear(); drawDemoBody(p, D_MOTION_LEFT, (uint32_t)f);
+        CHECK(lv((128 - f) % 128, 40) == 0);
       }
+      p.clear(); drawDemoBody(p, D_PLANE_BARS, 0);
+      for (unsigned k = 0; k < bits; ++k) CHECK(lv((int)((2 * k + 1) * 64 / (bits + 1)), 60) == (1U << (bits - 1 - k)));
+      CHECK(lv(127, 60) == p.top());
     }
   }
-  // Tone -> level: 0 and 255 are solid, the mean level rises with the tone, every level is reachable.
-  oled2::sda_high_bit = 1;
-  double prev = -1; bool seen[4] = {};
-  for (unsigned t = 0; t < 256; t += 5) {
-    double sum = 0;
-    for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) { const unsigned lv = oled2::levelOf(t, x, y); seen[lv] = true; sum += lv; }
-    CHECK(sum / 16 >= prev); prev = sum / 16;
+  // HUD rows: plane rows follow the bit depth; up/down wrap past Reset defaults; adjustments stay in range.
+  { Settings s = settingsDefault(); s.bits = 1;
+    uint8_t r = R_RESET; r = rowStep(r, 1, s); CHECK(r == R_DEMO);
+    r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_TRANSPORT);            // planes 1..3 hidden at 1 bit
+    s.bits = 3; r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_PLANE1); r = rowStep(r, 1, s); CHECK(r == R_PLANE2); r = rowStep(r, 1, s); CHECK(r == R_TRANSPORT);
+    for (int i = 0; i < 40; ++i) rowAdjust(R_PLANE0, 1, s, true); CHECK(s.contrast[0] == 255);
+    for (int i = 0; i < 40; ++i) rowAdjust(R_PLANE1, -1, s, true); CHECK(s.contrast[1] == 0);
+    s = settingsDefault(); rowAdjust(R_TRANSPORT, 1, s, false); CHECK(s.transport == T_I2C);
+    rowAdjust(R_TRANSPORT, 1, s, true); CHECK(s.transport == T_SPI); rowAdjust(R_TRANSPORT, -1, s, true); rowAdjust(R_TRANSPORT, -1, s, true); CHECK(s.transport == T_SPI_ASYNC);
+    s.bits = 4; rowAdjust(R_BITS, 1, s, true); CHECK(s.bits == 1);
+    s.precharge1 = 15; rowAdjust(R_PRE1, 1, s, true); CHECK(s.precharge1 == 1);
+    s.divider = 16; rowAdjust(R_DIVIDER, 1, s, true); CHECK(s.divider == 1);
+    s.plane_us = 0; rowAdjust(R_PLANE_TIME, -1, s, true); CHECK(s.plane_us == 20000);
+    s.demo = D_PLANE_BARS; s.bits = 3; rowAdjust(R_RESET, 1, s, true); CHECK(s.bits == 2 && s.demo == D_PLANE_BARS);
+    char l[24], v[24];
+    s = settingsDefault(); rowText(R_DIVIDER, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(l, "Divider") == 0 && strcmp(v, "1/1 ~87Hz") == 0);
+    rowText(R_SPI_CLOCK, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "n/a") == 0);
+    rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
+    Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
+    CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_us <= 20000);
   }
-  for (int y = 0; y < 4; ++y) for (int x = 0; x < 4; ++x) { CHECK(oled2::levelOf(0, x, y) == 0); CHECK(oled2::levelOf(255, x, y) == 3); }
-  for (bool b : seen) CHECK(b);
+  printf("[OLED2] one plane = %zu stream bytes: %.1f ms at a 2 MHz phase clock, %.1f ms at 8 MHz\n", onePlane, onePlane * 4 / 2000.0, onePlane * 4 / 8000.0);
   printf("oled2_stream_test: %s (%d failed)\n", fails ? "FAIL" : "ok", fails);
   return fails ? 1 : 0;
 }
