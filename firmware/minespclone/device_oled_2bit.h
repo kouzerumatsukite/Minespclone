@@ -25,7 +25,7 @@ static Planes drawPlanes();                   // planes to draw the next frame i
 static void clearAllPlanes();
 static bool demoActive();
 static bool demoStart();
-static void demoInput(int nav, int adj, bool select);
+static void demoInput(int nav, int adj, bool select, uint16_t repeat = 0);   // repeat: 0 = key press, n = n-th auto-repeat
 static void service();
 static bool spiAvailable();
 static bool probeActive();                    // V63ee: SPI Probe running (the SPI owns the OLED pins)

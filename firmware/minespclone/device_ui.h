@@ -1608,10 +1608,24 @@ static void uiTrace() {
   else platformLog("[UI] %s menu | page %s\n", UI_MENU_KIND, title);
 }
 
+// V63ej: 0 for a fresh key press, n for the n-th auto-repeat of a held key (Up/Down and, since V63ej, Left/Right).
+static uint16_t menu_key_repeat = 0;
+// Settings rows whose Left/Right may auto-repeat: numeric steppers. Toggles, cycles of heavy choices (output mode,
+// renderer, cache size) and actions do not repeat; a held key there acts once.
+static bool menuRowRepeats(MenuItemId id) {
+  switch (id) {
+    case MENU_ITEM_NEW_WORLD_SEED: case MENU_ITEM_NEW_WORLD_HORIZ_SIZE: case MENU_ITEM_NEW_WORLD_GROUND_HEIGHT:
+    case MENU_ITEM_NEW_WORLD_WATER_LEVEL: case MENU_ITEM_ENGINE_SLAB_POOL: case MENU_ITEM_ENGINE_CHUNK_STEPS:
+    case MENU_ITEM_ENGINE_RETRY_STEPS: case MENU_ITEM_RENDER_FOV: case MENU_ITEM_RENDER_RAY_STEPS:
+    case MENU_ITEM_DISPLAY_BRIGHTNESS: return true;
+    default: return false;
+  }
+}
+
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (oled2::probeActive()) { oled2::probeStop(); menuRedraw(); return; }   // V63ee: any key stops the SPI probe
   if (oled2::demoActive()) {   // V63ea: the tuning demo takes every key (Select asks Apply settings? Yes/No/Cancel)
-    oled2::demoInput(nav_dir, adj_dir, select_pressed);
+    oled2::demoInput(nav_dir, adj_dir, select_pressed, menu_key_repeat);
     if (!oled2::demoActive()) menuRedraw();
     return;
   }
@@ -1666,6 +1680,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     menu_sync_req = true;
   }
 
+  if (adj_dir != 0 && menu_key_repeat && !menuRowRepeats(menuTftItemIdForIndex(menu_cursor))) adj_dir = 0;   // V63ej
   if (adj_dir == 0 && !select_pressed) return;
   int delta = (adj_dir != 0) ? adj_dir : 1;
 
@@ -1700,6 +1715,9 @@ static void updateMenuInput() {
   static uint32_t nav_hold_start_ms = 0;
   static uint32_t nav_repeat_ms = 0;
   static int8_t nav_hold_dir = 0;
+  static uint32_t adj_hold_start_ms = 0, adj_repeat_ms = 0;   // V63ej: Left/Right repeat too
+  static int8_t adj_hold_dir = 0;
+  static uint16_t repeats = 0;
   uint32_t now = millis();
 
   int nav_dir = 0, adj_dir = 0;
@@ -1726,14 +1744,31 @@ static void updateMenuInput() {
   // 500ms hold. Subsequent repeats run at 75ms intervals.
   if (rising & ((1U << 0) | (1U << 8))) nav_dir = -1;
   if (rising & ((1U << 1) | (1U << 9))) nav_dir = +1;
+  bool nav_repeated = false;
   if (nav_dir == 0 && heldDir != 0 && nav_hold_start_ms != 0 &&
       (uint32_t)(now - nav_hold_start_ms) >= 500U &&
       (uint32_t)(now - nav_repeat_ms) >= 75U) {
     nav_dir = heldDir;
     nav_repeat_ms = now;
+    nav_repeated = true;
   }
   if (rising & ((1U << 2) | (1U << 6))) adj_dir = -1;
   if (rising & ((1U << 3) | (1U << 7))) adj_dir = +1;
+  // V63ej: Left/Right auto-repeat like Up/Down (500 ms hold, then every 75 ms), everywhere the menu takes keys:
+  // settings, log viewers (a page per step), the Wi-Fi keyboard, the OLED tuning demo. handleMenuAction filters
+  // the rows where a repeat would be harmful (toggles, actions, panel restarts).
+  const bool leftHeld = (km & ((1U << 2) | (1U << 6))) != 0;
+  const bool rightHeld = (km & ((1U << 3) | (1U << 7))) != 0;
+  const int8_t adjHeld = leftHeld == rightHeld ? 0 : (leftHeld ? -1 : 1);
+  if (adjHeld == 0) { adj_hold_dir = 0; adj_hold_start_ms = 0; adj_repeat_ms = 0; }
+  else if (adjHeld != adj_hold_dir) { adj_hold_dir = adjHeld; adj_hold_start_ms = now; adj_repeat_ms = now; }
+  bool repeated = false;
+  if (adj_dir == 0 && adjHeld != 0 && adj_hold_start_ms != 0 &&
+      (uint32_t)(now - adj_hold_start_ms) >= 500U && (uint32_t)(now - adj_repeat_ms) >= 75U) {
+    adj_dir = adjHeld;
+    adj_repeat_ms = now;
+    repeated = true;
+  }
   if (rising & (1U << 4)) sel = true;
 
   if (Serial.available() > 0) {
@@ -1771,7 +1806,12 @@ static void updateMenuInput() {
 
   if ((nav_dir != 0 || adj_dir != 0 || sel) && (now - last_nav_ms > 90)) {
     last_nav_ms = now;
+    // V63ej: count consecutive auto-repeats (lets the tuning demo speed up plane brightness); a fresh press resets.
+    const bool rep = (repeated || nav_repeated) && (rising & 0x3DFU) == 0;   // no fresh key in this event
+    repeats = rep ? (uint16_t)(repeats < 60000U ? repeats + 1U : repeats) : 0U;
+    menu_key_repeat = repeats;
     handleMenuAction(nav_dir, adj_dir, sel);
+    menu_key_repeat = 0;
   }
 }
 

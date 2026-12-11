@@ -130,6 +130,43 @@ int main() {
   }
   // V63eg: the measured ESP8266 order (high bit of each pair on MISO = SCL) is the default and "Normal".
   { Settings d = settingsDefault(); CHECK(d.sda_swap == 0 && sdaHighBitFor(d) == 0); d.sda_swap = 1; CHECK(sdaHighBitFor(d) == 1); }
+  // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits
+  // pre_hold_cycles from the park (time between blocking sends counts), the first plane of a session does not wait.
+  for (int order = 1; order >= 0; --order) {
+    sda_high_bit = (uint8_t)order; tablesInit();
+    PlaneStream st; st.nplanes = 2;
+    for (int k = 0; k < 2; ++k) { st.head[k] = buf + k * HEAD_CAP; st.headLen[k] = buildHead(buf + k * HEAD_CAP, HEAD_CAP, 0x3C, contrast[k], true); }
+    st.tail = buf + MAX_PLANES * HEAD_CAP; st.tailLen = buildTail(buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
+    st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+    static uint8_t pre3[48]; const uint8_t pulse[2] = {0xA8, 0x01};
+    st.pre = pre3; st.preLen = buildCommands(pre3, sizeof pre3, 0x3C, pulse, 2); st.pre_after = true; st.resetPark();
+    st.pre_hold_cycles = 500;
+    const vector<uint8_t> parkTx = {0x78, 0x00, 0xA8, 0x01};
+    Slave sl; uint8_t chunk[64]; uint32_t now = 0; vector<uint32_t> waits; uint32_t blockedSince = 0; bool blocked = false;
+    for (int send = 0; send < 2; ++send) {               // two blocking sends of 2 planes, 300 ticks of "game" between
+      st.begin(false, 2);
+      bool firstChunk = true;
+      while (!st.finished) {
+        const size_t c = st.next(chunk, 64, now);
+        sl.feed(chunk, c);
+        if (send == 0 && firstChunk) CHECK(c > 0);         // nothing parked yet: no wait before the first plane
+        firstChunk = false;
+        if (!c && !blocked) { blocked = true; blockedSince = now; }
+        if (c && blocked) { waits.push_back(now - blockedSince); blocked = false; }
+        now += 10;
+      }
+      if (blocked) blocked = false;
+      now += 300;
+    }
+    CHECK(sl.tx.size() == 12);                             // 4 planes x (plane, park)
+    for (int k = 0; k < 4 && sl.tx.size() == 12; ++k) { CHECK(planeIs(sl.tx, 3 * k, contrast[k & 1], true, P[0][k & 1])); CHECK(sl.tx[3 * k + 2] == parkTx); }
+    CHECK(st.parked && waits.size() == 3);                 // between planes 1-2, 3-4 (full), and 2-3 (rest after the game time)
+    if (waits.size() == 3) {                               // the park hold, measured from the park's chunk (10-tick clock)
+      CHECK(waits[0] >= 480 && waits[2] >= 480);             // planes 1-2 and 3-4: the whole hold
+      CHECK(waits[1] >= 150 && waits[1] < 300);              // plane 2-3: only what the 300-tick gap left
+    }
+    CHECK(sl.violations == 0 && sl.psda == 1 && sl.pscl == 1);
+  }
   // V63ef ChunkPrefetch, driven the way spiPump drives it: a chunk takes D ticks on the wire, the next one is built
   // when the previous is loaded (timestamped with its start). Same transactions, and the pulse hold still holds on
   // the wire, and every other chunk follows the previous one with no dead time.
@@ -207,22 +244,41 @@ int main() {
     uint8_t r = R_RESET; r = rowStep(r, 1, s); CHECK(r == R_DEMO);
     r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_TRANSPORT);            // planes 1..3 hidden at 1 bit
     s.bits = 3; r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_PLANE1); r = rowStep(r, 1, s); CHECK(r == R_PLANE2); r = rowStep(r, 1, s); CHECK(r == R_TRANSPORT);
-    for (int i = 0; i < 40; ++i) rowAdjust(R_PLANE0, 1, s, true); CHECK(s.contrast[0] == 255);
-    for (int i = 0; i < 40; ++i) rowAdjust(R_PLANE1, -1, s, true); CHECK(s.contrast[1] == 0);
+    for (int i = 0; i < 300; ++i) rowAdjust(R_PLANE0, 1, s, true); CHECK(s.contrast[0] == 255);   // V63ej: 1 per press
+    CHECK(contrastStep(0) == 1 && contrastStep(7) == 1 && contrastStep(8) == 4 && contrastStep(19) == 4 && contrastStep(20) == 16);
+    s.contrast[1] = 10; rowAdjust(R_PLANE1, -1, s, true, 30); CHECK(s.contrast[1] == 0); rowAdjust(R_PLANE1, 1, s, true, 9); CHECK(s.contrast[1] == 4);
+    for (int i = 0; i < 300; ++i) rowAdjust(R_PLANE1, -1, s, true); CHECK(s.contrast[1] == 0);
     s = settingsDefault(); rowAdjust(R_TRANSPORT, 1, s, false); CHECK(s.transport == T_I2C);
     rowAdjust(R_TRANSPORT, 1, s, true); CHECK(s.transport == T_SPI); rowAdjust(R_TRANSPORT, -1, s, true); rowAdjust(R_TRANSPORT, -1, s, true); CHECK(s.transport == T_SPI_ASYNC);
     s.bits = 4; rowAdjust(R_BITS, 1, s, true); CHECK(s.bits == 1);
     s.precharge1 = 15; rowAdjust(R_PRE1, 1, s, true); CHECK(s.precharge1 == 1);
     s.divider = 16; rowAdjust(R_DIVIDER, 1, s, true); CHECK(s.divider == 1);
-    s.plane_us = 0; rowAdjust(R_PLANE_TIME, -1, s, true); CHECK(s.plane_us == 20000);
+    s.plane_t10 = 0; rowAdjust(R_PLANE_TIME, -1, s, true); CHECK(s.plane_t10 == PLANE_T10_MAX && planeUs(s) == 500000UL);
+    rowAdjust(R_PLANE_TIME, 1, s, true); CHECK(s.plane_t10 == 0);
+    { // V63ei steps: 0.25 ms to 20 ms, 1 ms to 100 ms, 5 ms to 500 ms; up then down returns to the same marks
+      uint16_t t = 0; int ups = 0; uint16_t prev = 0;
+      do { prev = t; t = planeTimeStep(t, 1); ++ups; CHECK(t == 0 || t > prev); } while (t && ups < 1000);
+      CHECK(t == 0 && ups == 80 + 80 + 80 + 1);
+      CHECK(planeTimeStep(2000, 1) == 2100 && planeTimeStep(2100, -1) == 2000 && planeTimeStep(2000, -1) == 1975);
+      CHECK(planeTimeStep(10000, 1) == 10500 && planeTimeStep(10000, -1) == 9900 && planeTimeStep(1150, 1) == 1175 && planeTimeStep(1163, -1) == 1150);
+      char l4[24], v4[24]; Settings u = settingsDefault();
+      u.plane_t10 = 1150; rowText(R_PLANE_TIME, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "11.50 ms") == 0);
+      u.plane_t10 = 25000; rowText(R_PLANE_TIME, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "250.0 ms") == 0);
+      u.plane_t10 = 0; rowText(R_PLANE_TIME, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "free") == 0); }
     s.demo = D_PLANE_BARS; s.bits = 3; rowAdjust(R_RESET, 1, s, true); CHECK(s.bits == 2 && s.demo == D_PLANE_BARS);
     // V63ed mux rows: default Pulse, 2 rows, 400 us; low/hold rows only in Pulse; low 2..16; hold 0..2000.
     CHECK(s.mux_sync == MUX_PULSE && s.mux_low == 2 && s.mux_hold_us == 400);
     CHECK(rowStep(R_MUX, 1, s) == R_MUX_LOW && rowStep(R_MUX_LOW, 1, s) == R_MUX_HOLD);
     rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_REWRITE && rowStep(R_MUX, 1, s) == R_PRE1);
     rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PULSE);
+    { char l5[24], v5[24]; rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARK && rowStep(R_MUX, 1, s) == R_MUX_LOW);   // V63ek
+      rowText(R_MUX, s, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "Park") == 0);
+      rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_OFF); rowAdjust(R_MUX, -1, s, true); rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_PULSE);
+      CHECK(muxHoldStep(2000, 1) == 2500 && muxHoldStep(2500, -1) == 2000 && muxHoldStep(2000, -1) == 1950 && muxHoldStep(0, -1) == MUX_HOLD_MAX && muxHoldStep(MUX_HOLD_MAX, 1) == 0);
+      Settings h = s; h.mux_hold_us = 11500; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "11.5 ms") == 0);
+      h.mux_hold_us = 400; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "400 us") == 0); }
     rowAdjust(R_MUX_LOW, -1, s, true); CHECK(s.mux_low == 16); rowAdjust(R_MUX_LOW, 1, s, true); CHECK(s.mux_low == 2);
-    for (int i = 0; i < 40; ++i) rowAdjust(R_MUX_HOLD, 1, s, true); CHECK(s.mux_hold_us <= 2000);
+    for (int i = 0; i < 40; ++i) rowAdjust(R_MUX_HOLD, 1, s, true); CHECK(s.mux_hold_us <= MUX_HOLD_MAX);
     { char l2[24], v2[24]; s.mux_low = 2; rowText(R_MUX_LOW, s, true, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "2 rows A8 01") == 0);
       rowText(R_MUX, s, false, l2, sizeof l2, v2, sizeof v2); CHECK(strcmp(v2, "Pulse") == 0); }
     char l[24], v[24];
@@ -236,8 +292,8 @@ int main() {
       t.spi_clock = 0; CHECK(rowAdjust(R_SPI_CLOCK, -1, t, true) == CH_RESTART && t.spi_clock == 7); }
     rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
     Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
-    CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_us <= 20000);
-    CHECK(bad.mux_sync <= MUX_PULSE && bad.mux_low >= 2 && bad.mux_low <= 16 && bad.mux_hold_us <= 2000);
+    CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_t10 <= PLANE_T10_MAX);
+    CHECK(bad.mux_sync <= MUX_PARK && bad.mux_low >= 2 && bad.mux_low <= 16 && bad.mux_hold_us <= MUX_HOLD_MAX);
   }
   printf("[OLED2] one plane = %zu stream bytes: %.1f ms at the 400 kHz default, %.1f ms at 2 MHz, %.1f ms at 8 MHz\n", onePlane, onePlane * 4 / 400.0, onePlane * 4 / 2000.0, onePlane * 4 / 8000.0);
   printf("oled2_stream_test: %s (%d failed)\n", fails ? "FAIL" : "ok", fails);

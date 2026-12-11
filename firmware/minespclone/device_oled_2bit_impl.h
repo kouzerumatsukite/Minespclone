@@ -161,7 +161,8 @@ static void spiAsyncStart() {
 static void spiSendAll() {
   stream.begin(false, stream.nplanes);
   spiPrepare();
-  while (spiPump()) {}
+  // V63ei: during a long plane-time hold the SPI is idle and nothing is pending: yield then (watchdog, Wi-Fi).
+  while (spiPump()) { if (stream.holding && !spi_next.n && !(SPI1CMD & SPIBUSY)) yield(); }
   spiWaitIdle();
 }
 #else
@@ -184,6 +185,8 @@ static void i2cCommands(const uint8_t* c, unsigned n) {
   (void)c; (void)n;
 #endif
 }
+static bool i2c_parked = false;                         // V63ek: I2C Park state (time of the last park)
+static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
 static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
@@ -201,10 +204,12 @@ static bool buildStreams() {
   uint8_t* pre = setup_stream + 96;
   const uint8_t pulse[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
   stream.pre = pre;
-  stream.preLen = cur.mux_sync == MUX_PULSE ? buildCommands(pre, PRE_CAP, addr, pulse, 2) : 0;
+  stream.preLen = muxLowUsed(cur) ? buildCommands(pre, PRE_CAP, addr, pulse, 2) : 0;
+  stream.pre_after = cur.mux_sync == MUX_PARK;          // V63ek: park after each plane instead of a pulse before it
+  stream.resetPark();
   stream.pre_hold_cycles = (uint32_t)cur.mux_hold_us * cyclesPerUs();
   stream.nplanes = cur.bits;
-  stream.hold_cycles = (uint32_t)cur.plane_us * cyclesPerUs();
+  stream.hold_cycles = planeUs(cur) * cyclesPerUs();          // 500 ms * 160 = 80 M cycles: fits
   return stream.tailLen && setup_len;
 }
 static void sendSetup() {
@@ -264,17 +269,20 @@ static bool sessionStart(const Settings& want) {
   shot_valid = 0;                                       // new planes: the screenshot demo renders again
   game_clear = 3;
   sendSetup();
+  i2c_parked = false;                                   // V63ek
   planes_sent = 0; frames_drawn = 0; stat_ms = millis(); stat_planes = 0; stat_frames = 0; plane_rate = frame_rate = 0.0f;
-  platformLog("[OLED2] %u-bit on: %s, contrast %u/%u/%u/%u, D5 %02X D9 %02X DB %02X, plane time %u us, free %u B\n",
+  platformLog("[OLED2] %u-bit on: %s, contrast %u/%u/%u/%u, D5 %02X D9 %02X DB %02X, plane time %lu us, free %u B\n",
               (unsigned)cur.bits, transportName(cur.transport), (unsigned)cur.contrast[0], (unsigned)cur.contrast[1],
               (unsigned)cur.contrast[2], (unsigned)cur.contrast[3], (unsigned)((cur.osc << 4) | (cur.divider - 1)),
               (unsigned)((cur.precharge2 << 4) | cur.precharge1), (unsigned)VCOMH_CODES[cur.vcomh & 3],
-              (unsigned)cur.plane_us, (unsigned)ESP.getFreeHeap());
+              (unsigned long)planeUs(cur), (unsigned)ESP.getFreeHeap());
   if (cur.transport != T_I2C)
     platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, %s buffering\n",
                 (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 1000UL), (unsigned long)(spiI2cRate(SPI_CLOCKS[cur.spi_clock & 7]) / 1000UL),
                 cur.sda_swap ? "swapped" : "normal", nsets == 2 ? "double" : "single");
-  if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
+  if (cur.mux_sync == MUX_PARK) platformLog("[OLED2] mux park after each plane: A8 %02X (%u rows); next plane >= %u us later with A8 3F\n",
+                                            (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
+  else if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
                                              (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
   else platformLog("[OLED2] mux sync %s\n", cur.mux_sync == MUX_REWRITE ? "rewrite (A8 3F before each plane)" : "off");
   return true;
@@ -289,6 +297,11 @@ static uint32_t planesTotal() { return cur.transport == T_SPI_ASYNC ? stream.pla
 static void sessionStop(bool reinitPanel = true) {
   if (!active) return;
   const uint32_t planes = planesTotal();
+#if MINESPCLONE_SSD1306_MENU
+  if (!reinitPanel && cur.transport == T_I2C && cur.mux_sync == MUX_PARK) {   // V63ek: un-park (full mux) for 1-bit
+    const uint8_t full[2] = {0xA8, 0x3F}; i2cCommands(full, 2);
+  }
+#endif
   if (cur.transport != T_I2C) spiClose();
   active = false;
   freeBuffers();
@@ -312,7 +325,14 @@ static void sessionEnd() {
 }
 
 // Wait until `period` us have passed since t0 (blocking transports' plane time).
-static void holdUntil(uint32_t t0, uint32_t period) { while (period && (uint32_t)(micros() - t0) < period) {} }
+// V63ei: plane times reach 500 ms, so long waits yield (Wi-Fi, watchdog); the last 2 ms spin for accuracy.
+static void holdUntil(uint32_t t0, uint32_t period) {
+#ifdef MINESPCLONE_HOST_MOCK
+  (void)t0; (void)period; return;                       // the host mock clock does not run by itself
+#endif
+  uint32_t el;
+  while (period && (el = (uint32_t)(micros() - t0)) < period) { if (period - el > 2000U) yield(); }
+}
 
 // Send / refresh the planes (called where the 1-bit path would flush the canvas).
 static void present() {
@@ -324,16 +344,19 @@ static void present() {
       for (int k = 0; k < cur.bits; ++k) {
         const uint32_t t0 = micros();
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
+        const uint8_t low[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
         if (cur.mux_sync == MUX_PULSE) {                // V63ed: mux pulse, then restore with the contrast
-          const uint8_t low[2] = {0xA8, (uint8_t)(cur.mux_low - 1)};
           i2cCommands(low, 2);
-          delayMicroseconds(cur.mux_hold_us);
+          holdUntil(micros(), cur.mux_hold_us);
+        } else if (cur.mux_sync == MUX_PARK && i2c_parked) {
+          holdUntil(i2c_park_us, cur.mux_hold_us);      // V63ek: parked since the last plane; game time counts too
         }
         if (cur.mux_sync != MUX_OFF) { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
         else { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
         oled.display(0, 0, 128, 64);
+        if (cur.mux_sync == MUX_PARK) { i2cCommands(low, 2); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
-        holdUntil(t0, cur.plane_us);
+        holdUntil(t0, planeUs(cur));
         ++planes_sent;
       }
       break;
@@ -360,7 +383,7 @@ static void updateRate(uint32_t now) {
 }
 
 // ---------------------------------------------------------------- settings file ---------------------------------------
-// /oled2.cfg: 'O' '2', version (3 since V63eh), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
+// /oled2.cfg: 'O' '2', version (4 since V63ei; 3: plane time was in us), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
 // (defaults), so a V63ea..V63ec file is dropped once. A version 2 file (V63ed..V63eg) keeps everything except the SPI
 // speed: its index meant the old clock list, and those speeds were never usable (wrong line order), so it starts at
 // the new 400 kHz default.
@@ -371,9 +394,10 @@ static void settingsLoad() {
   File f = LittleFS.open(CFG_PATH, "r");
   if (!f) return;
   uint8_t h[5]; Settings s;
-  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && (h[2] == 2 || h[2] == 3) && h[4] == sizeof(Settings) &&
+  if (f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] >= 2 && h[2] <= 4 && h[4] == sizeof(Settings) &&
       f.read((uint8_t*)&s, sizeof s) == (int)sizeof s) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
+    if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
     settingsClamp(s); saved = s; live = s; gameplay = h[3] != 0;
   }
   f.close();
@@ -382,7 +406,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 3, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63eh: version 3 (clock list)
+  const uint8_t h[5] = {'O', '2', 4, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ei: version 4 (plane time 10 us)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
@@ -573,7 +597,7 @@ static void drawPrompt() {
   int n = snprintf(a, sizeof a, "%ub %s ", (unsigned)live.bits, transportName(live.transport));
   for (int k = 0; k < live.bits && n > 0 && n < (int)sizeof a; ++k) n += snprintf(a + n, sizeof a - n, k ? "/%u" : "%u", (unsigned)live.contrast[k]);
   snprintf(b, sizeof b, "D5 %02X D9 %02X DB %02X %s", (unsigned)((live.osc << 4) | (live.divider - 1)),
-           (unsigned)((live.precharge2 << 4) | live.precharge1), (unsigned)VCOMH_CODES[live.vcomh & 3], live.plane_us ? "hold" : "free");
+           (unsigned)((live.precharge2 << 4) | live.precharge1), (unsigned)VCOMH_CODES[live.vcomh & 3], live.plane_t10 ? "hold" : "free");
   c.drawTextClippedSmall(2, 19, a, true, 124);
   c.drawTextClippedSmall(2, 28, b, true, 124);
   static const char* const OPT[3] = {"Yes", "No", "Cancel"};
@@ -638,9 +662,10 @@ static void demoApply(uint8_t ch) {
   }
   demo_dirty = true;
 }
-static void demoInput(int nav, int adj, bool select) {
+static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
   if (!demo) return;
   if (dialog) {
+    if (repeat) return;                                 // V63ej: the Apply dialog does not auto-repeat
     if (adj) { dialog_sel = (uint8_t)((dialog_sel + (adj < 0 ? 2 : 1)) % 3); drawPrompt(); }
     if (select) {
       if (dialog_sel == 0) { demoExit(true); return; }
@@ -658,8 +683,9 @@ static void demoInput(int nav, int adj, bool select) {
     return;
   }
   if (nav) { demo_row = rowStep(demo_row, nav, live); demo_dirty = true; }
+  if (adj && repeat && !rowRepeats(demo_row)) adj = 0;   // V63ej: held Left/Right repeats only cheap rows
   if (adj) {
-    const uint8_t ch = rowAdjust(demo_row, adj, live, spiAvailable());
+    const uint8_t ch = rowAdjust(demo_row, adj, live, spiAvailable(), repeat);
     if (!rowVisible(demo_row, live)) demo_row = rowStep(demo_row, -1, live);   // e.g. fewer bits hid this plane row
     demoApply(ch);
     demo_dirty = true;

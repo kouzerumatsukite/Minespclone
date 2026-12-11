@@ -129,6 +129,11 @@ struct PlaneStream {
   const uint8_t* plane[2][MAX_PLANES] = {};
   const uint8_t* tail = nullptr; uint16_t tailLen = 0;
   const uint8_t* pre = nullptr; uint16_t preLen = 0; uint32_t pre_hold_cycles = 0, pre_t0 = 0; bool pre_done = false;
+  // V63ek "Park": the mux-low transaction goes right AFTER each plane (pre_after). The panel keeps scanning that
+  // plane to the end of its frame, then wraps into the tiny mux and waits there. The next plane starts once
+  // pre_hold_cycles have passed since the park. `parked` survives begin() (blocking sends park between frames too);
+  // resetPark() at session start.
+  bool pre_after = false, parked = false;
   uint8_t nplanes = 2, cur = 0, set = 0;
   uint16_t hp = 0, dp = 0, tp = 0, pp = 0;
   volatile bool swap_req = false;
@@ -140,17 +145,19 @@ struct PlaneStream {
   void begin(bool looping, uint8_t planes) {
     cur = 0; hp = dp = tp = pp = 0; pre_done = false; planes_left = planes; loop = looping; finished = false; started = false; holding = false;
   }
+  void resetPark() { parked = false; pre_t0 = 0; }
   void requestStop() { planes_left = 1; loop = false; }   // ends after the plane in progress (a whole transaction)
   OLED2_ISR size_t next(uint8_t* out, size_t max, uint32_t now) {
     size_t n = 0;
     while (n < max && !finished) {
       if (holding) { if ((uint32_t)(now - plane_t0) < hold_cycles) break; holding = false; }
       if (!started) { started = true; plane_t0 = now; }
-      if (pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) pre_t0 = now; }
-      else if (preLen && !pre_done) { if ((uint32_t)(now - pre_t0) < pre_hold_cycles) break; pre_done = true; }
+      if (!pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) pre_t0 = now; }
+      else if (preLen && !pre_done && (!pre_after || parked)) { if ((uint32_t)(now - pre_t0) < pre_hold_cycles) break; pre_done = true; }
       else if (hp < headLen[cur]) out[n++] = head[cur][hp++];
       else if (dp < PLANE_BYTES) { if (max - n < 7) break; expandByte(plane[set][cur][dp], out + n); n += 7; ++dp; }
       else if (tp < tailLen) out[n++] = tail[tp++];
+      else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; } }
       else {
         ++planes_done;
         hp = dp = tp = pp = 0; pre_done = false; started = false;
@@ -279,34 +286,72 @@ static inline uint32_t spiI2cRate(uint32_t clock) { return (uint32_t)((uint64_t)
 static const uint8_t VCOMH_CODES[4] = {0x00, 0x20, 0x30, 0x40};
 struct Settings {
   uint8_t demo, bits, contrast[MAX_PLANES], transport, spi_clock, sda_swap, double_buf;
-  uint16_t plane_us;                                     // 0 = as fast as the transport goes
+  uint16_t plane_t10;                                    // V63ei: minimum plane time in 10 us units, 0 = free (was plane_us)
   uint8_t mux_sync, precharge1, precharge2, osc, divider, vcomh;
   // V63ed: mux_sync 0 off, 1 rewrite A8 3F before each plane, 2 pulse: A8 (mux_low - 1), wait mux_hold_us, then A8 3F.
+  // V63ek: 3 park: A8 3F + plane, then A8 (mux_low - 1) right after it; the next plane waits mux_hold_us from the park.
   uint8_t mux_low;                                       // rows during the pulse, 2..16 (owner: 2 works, 1 does not)
   uint16_t mux_hold_us;
 };
-enum MuxMode : uint8_t { MUX_OFF = 0, MUX_REWRITE, MUX_PULSE };
+enum MuxMode : uint8_t { MUX_OFF = 0, MUX_REWRITE, MUX_PULSE, MUX_PARK };   // V63ek: PARK
+// V63ek: mux hold up to 20 ms (in Park mode it may need to cover the rest of a frame, ~11.5 ms at 87 Hz):
+// 50 us steps to 2 ms, then 500 us; 0 <-> 20 ms wrap.
+static const uint16_t MUX_HOLD_MAX = 20000;
+static inline bool muxLowUsed(const struct Settings& s);
+static inline uint16_t muxHoldStep(uint16_t v, int dir) {
+  if (dir > 0) {
+    if (v >= MUX_HOLD_MAX) return 0;
+    const uint16_t st = v < 2000U ? 50U : 500U;
+    const uint32_t n = ((uint32_t)v / st + 1U) * st;
+    return (uint16_t)(n > MUX_HOLD_MAX ? MUX_HOLD_MAX : n);
+  }
+  if (dir < 0) {
+    if (!v) return MUX_HOLD_MAX;
+    const uint16_t st = v <= 2000U ? 50U : 500U;
+    return (uint16_t)(v % st ? v - v % st : v - st);
+  }
+  return v;
+}
 static Settings settingsDefault() {
   Settings s;
   s.demo = D_BANDS; s.bits = 2;
   s.contrast[0] = 255; s.contrast[1] = 128; s.contrast[2] = 64; s.contrast[3] = 32;
-  s.transport = T_I2C; s.spi_clock = SPI_CLOCK_DEFAULT; s.sda_swap = 0; s.double_buf = 0; s.plane_us = 0;
+  s.transport = T_I2C; s.spi_clock = SPI_CLOCK_DEFAULT; s.sda_swap = 0; s.double_buf = 0; s.plane_t10 = 0;
   s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.divider = 1; s.vcomh = 3;
   s.mux_low = 2; s.mux_hold_us = 400;
   return s;
 }
 // V63eg: "SPI Lines" setting -> which pair bit drives SDA. Normal (0) = low bit on MOSI/SDA, as measured on the ESP8266.
 static inline uint8_t sdaHighBitFor(const Settings& s) { return s.sda_swap ? 1 : 0; }
+// V63ei: plane time up to 500 ms (slow frame rates, e.g. to watch a plane lock with a low mux). Steps get coarser
+// with the value: 0.25 ms below 20 ms, 1 ms below 100 ms, 5 ms above; free <-> 500 ms wrap.
+static const uint16_t PLANE_T10_MAX = 50000;            // 500 ms
+static inline uint32_t planeUs(const Settings& s) { return (uint32_t)s.plane_t10 * 10UL; }
+static inline uint16_t planeTimeStep(uint16_t t10, int dir) {
+  if (dir > 0) {
+    if (t10 >= PLANE_T10_MAX) return 0;
+    const uint16_t st = t10 < 2000U ? 25U : (t10 < 10000U ? 100U : 500U);
+    const uint32_t v = ((uint32_t)t10 / st + 1U) * st;   // up to the next step mark
+    return (uint16_t)(v > PLANE_T10_MAX ? PLANE_T10_MAX : v);
+  }
+  if (dir < 0) {
+    if (!t10) return PLANE_T10_MAX;
+    const uint16_t st = t10 <= 2000U ? 25U : (t10 <= 10000U ? 100U : 500U);
+    return (uint16_t)(t10 % st ? t10 - t10 % st : t10 - st);
+  }
+  return t10;
+}
+static inline bool muxLowUsed(const Settings& s) { return s.mux_sync == MUX_PULSE || s.mux_sync == MUX_PARK; }
 static void settingsClamp(Settings& s) {
   const Settings d = settingsDefault();
   if (s.demo >= D_COUNT) s.demo = d.demo;
   if (s.bits < 1 || s.bits > MAX_PLANES) s.bits = d.bits;
   if (s.transport >= T_COUNT) s.transport = d.transport;
   s.spi_clock &= 7; s.sda_swap &= 1; s.double_buf &= 1; s.vcomh &= 3; s.osc &= 15;
-  if (s.mux_sync > MUX_PULSE) s.mux_sync = d.mux_sync;
+  if (s.mux_sync > MUX_PARK) s.mux_sync = d.mux_sync;
   if (s.mux_low < 2 || s.mux_low > 16) s.mux_low = d.mux_low;
-  if (s.mux_hold_us > 2000) s.mux_hold_us = d.mux_hold_us;
-  if (s.plane_us > 20000) s.plane_us = 20000;
+  if (s.mux_hold_us > MUX_HOLD_MAX) s.mux_hold_us = d.mux_hold_us;
+  if (s.plane_t10 > PLANE_T10_MAX) s.plane_t10 = PLANE_T10_MAX;
   if (s.precharge1 < 1 || s.precharge1 > 15) s.precharge1 = d.precharge1;
   if (s.precharge2 < 1 || s.precharge2 > 15) s.precharge2 = d.precharge2;
   if (s.divider < 1 || s.divider > 16) s.divider = d.divider;
@@ -330,7 +375,7 @@ enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3,
                      R_RESET, R_COUNT };
 static inline bool rowVisible(uint8_t r, const Settings& s) {
   if (r >= R_PLANE0 && r <= R_PLANE3) return (unsigned)(r - R_PLANE0) < s.bits;
-  if (r == R_MUX_LOW || r == R_MUX_HOLD) return s.mux_sync == MUX_PULSE;
+  if (r == R_MUX_LOW || r == R_MUX_HOLD) return muxLowUsed(s);
   return true;
 }
 static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visible row, wrapping
@@ -358,10 +403,17 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
       break;
     case R_LINES: snprintf(value, vn, "%s", spi ? (s.sda_swap ? "Swapped" : "Normal") : "n/a"); break;
     case R_BUFFER: snprintf(value, vn, "%s", s.transport == T_SPI_ASYNC ? (s.double_buf ? "Double" : "Single") : "n/a"); break;
-    case R_PLANE_TIME: if (s.plane_us) snprintf(value, vn, "%u us", (unsigned)s.plane_us); else snprintf(value, vn, "free"); break;
-    case R_MUX: snprintf(value, vn, "%s", s.mux_sync == MUX_PULSE ? "Pulse" : s.mux_sync == MUX_REWRITE ? "Rewrite" : "Off"); break;
+    case R_PLANE_TIME:                                  // "free", "11.50 ms", "250.0 ms"
+      if (!s.plane_t10) snprintf(value, vn, "free");
+      else if (s.plane_t10 < 10000U) snprintf(value, vn, "%u.%02u ms", (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U));
+      else snprintf(value, vn, "%u.%u ms", (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U / 10U));
+      break;
+    case R_MUX: snprintf(value, vn, "%s", s.mux_sync == MUX_PARK ? "Park" : s.mux_sync == MUX_PULSE ? "Pulse" : s.mux_sync == MUX_REWRITE ? "Rewrite" : "Off"); break;
     case R_MUX_LOW: snprintf(value, vn, "%u rows A8 %02X", (unsigned)s.mux_low, (unsigned)(s.mux_low - 1)); break;
-    case R_MUX_HOLD: snprintf(value, vn, "%u us", (unsigned)s.mux_hold_us); break;
+    case R_MUX_HOLD:
+      if (s.mux_hold_us < 10000U) snprintf(value, vn, "%u us", (unsigned)s.mux_hold_us);
+      else snprintf(value, vn, "%u.%u ms", (unsigned)(s.mux_hold_us / 1000U), (unsigned)(s.mux_hold_us % 1000U / 100U));
+      break;
     case R_PRE1: snprintf(value, vn, "%u", (unsigned)s.precharge1); break;
     case R_PRE2: snprintf(value, vn, "%u", (unsigned)s.precharge2); break;
     case R_OSC: snprintf(value, vn, "%u", (unsigned)s.osc); break;
@@ -372,14 +424,21 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
 }
 // What a change needs from the session.
 enum Change : uint8_t { CH_NONE = 0, CH_DRAW = 1, CH_HEADS = 2, CH_SETUP = 4, CH_RESTART = 8 };
-static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk) {
+// V63ej: rows that may auto-repeat while Left/Right is held (cheap to apply; no panel restart, demo world or toggle).
+static inline bool rowRepeats(uint8_t r) {
+  return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_PLANE_TIME || r == R_MUX_LOW || r == R_MUX_HOLD ||
+         r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER;
+}
+// V63ej: plane brightness steps by 1 per press; while held it speeds up (repeat = how many repeats so far).
+static inline unsigned contrastStep(uint16_t repeat) { return repeat < 8U ? 1U : (repeat < 20U ? 4U : 16U); }
+static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t repeat = 0) {
   const int d = dir < 0 ? -1 : 1;
   auto wrap = [](int v, int lo, int hi) { return v < lo ? hi : v > hi ? lo : v; };
   switch (r) {
     case R_DEMO: s.demo = (uint8_t)wrap(s.demo + d, 0, D_COUNT - 1); return CH_DRAW;
     case R_BITS: s.bits = (uint8_t)wrap(s.bits + d, 1, MAX_PLANES); return CH_RESTART;
     case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: {
-      int v = s.contrast[r - R_PLANE0] + d * 8;
+      int v = s.contrast[r - R_PLANE0] + d * (int)contrastStep(repeat);   // V63ej: was 8 per press
       if (v > 255) v = 255; if (v < 0) v = 0;
       s.contrast[r - R_PLANE0] = (uint8_t)v; return CH_HEADS;
     }
@@ -387,10 +446,10 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk) {
     case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, 7); return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_LINES: s.sda_swap ^= 1; return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
-    case R_PLANE_TIME: { int v = (int)s.plane_us + d * 250; if (v < 0) v = 20000; if (v > 20000) v = 0; s.plane_us = (uint16_t)v; return CH_HEADS; }
-    case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PULSE); return CH_HEADS;
+    case R_PLANE_TIME: s.plane_t10 = planeTimeStep(s.plane_t10, d); return CH_HEADS;
+    case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PARK); return CH_HEADS;
     case R_MUX_LOW: s.mux_low = (uint8_t)wrap(s.mux_low + d, 2, 16); return CH_HEADS;
-    case R_MUX_HOLD: { int v = (int)s.mux_hold_us + d * 50; if (v < 0) v = 2000; if (v > 2000) v = 0; s.mux_hold_us = (uint16_t)v; return CH_HEADS; }
+    case R_MUX_HOLD: s.mux_hold_us = muxHoldStep(s.mux_hold_us, d); return CH_HEADS;
     case R_PRE1: s.precharge1 = (uint8_t)wrap(s.precharge1 + d, 1, 15); return CH_SETUP;
     case R_PRE2: s.precharge2 = (uint8_t)wrap(s.precharge2 + d, 1, 15); return CH_SETUP;
     case R_OSC: s.osc = (uint8_t)wrap(s.osc + d, 0, 15); return CH_SETUP;

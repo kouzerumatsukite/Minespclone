@@ -84,8 +84,8 @@ int main() {
     CHECK(oled.inits == i0); }                                                   // V63eb: I2C restart keeps the panel
   { const int d2 = oled.displays; oled2::service(); CHECK(oled.displays == d2 + 3); CHECK(oled.bright_at[(d2 + 2) & 255] == 64); }
   key(1, 0, false); key(1, 0, false); CHECK(oled2::demo_row == oled2::R_PLANE1);
-  key(0, -1, false); CHECK(oled2::live.contrast[1] == 120 && oled2::cur.contrast[1] == 120);
-  { const int d3 = oled.displays; oled2::service(); CHECK(oled.bright_at[(d3 + 1) & 255] == 120); }
+  key(0, -1, false); CHECK(oled2::live.contrast[1] == 127 && oled2::cur.contrast[1] == 127);   // V63ej: 1 per press
+  { const int d3 = oled.displays; oled2::service(); CHECK(oled.bright_at[(d3 + 1) & 255] == 127); }
   for (int i = 0; i < 20 && oled2::demo_row != oled2::R_PRE1; ++i) key(1, 0, false);
   CHECK(oled2::demo_row == oled2::R_PRE1);
   oled.ncmds = 0; key(0, 1, false); CHECK(oled2::cur.precharge1 == 2 && sentCommand(0xD9, 0xF2));
@@ -127,17 +127,18 @@ int main() {
   oled2::demo_row = oled2::R_BITS; key(0, 1, false); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 3); f.close(); } }
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 4); f.close(); } }
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
-  // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the 400 kHz default.
-  { oled2::Settings v2 = oled2::saved; v2.spi_clock = 4; v2.transport = oled2::T_SPI;
+  // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the 400 kHz default;
+  // V63ei: its plane time (us) becomes 10 us units.
+  { oled2::Settings v2 = oled2::saved; v2.spi_clock = 4; v2.transport = oled2::T_SPI; v2.plane_t10 = 11500;   // 11500 us in the old units
     File f = LittleFS.open(oled2::CFG_PATH, "w"); const bool gp = oled2::gameplay; const uint8_t h[5] = {'O', '2', 2, (uint8_t)(gp ? 1 : 0), (uint8_t)sizeof v2};
     f.write(h, 5); f.write((const uint8_t*)&v2, sizeof v2); f.close();
     oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
-    CHECK(oled2::saved.bits == 3 && oled2::saved.transport == oled2::T_SPI && oled2::saved.spi_clock == oled2::SPI_CLOCK_DEFAULT);
+    CHECK(oled2::saved.bits == 3 && oled2::saved.transport == oled2::T_SPI && oled2::saved.spi_clock == oled2::SPI_CLOCK_DEFAULT && oled2::saved.plane_t10 == 1150);
     CHECK(oled2::SPI_CLOCKS[oled2::SPI_CLOCK_DEFAULT] == 400000UL && oled2::gameplay == gp);
-    oled2::saved.transport = oled2::T_I2C; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
+    oled2::saved.transport = oled2::T_I2C; oled2::saved.plane_t10 = 0; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
 
   // Gameplay toggle (saved) and a session with the saved settings, ended by the first menu frame.
   selectRow(MENU_ITEM_OLED2_GAMEPLAY);
@@ -190,6 +191,41 @@ int main() {
     subchunk_pool = nullptr;
     key(0, 0, true); key(0, 1, false); key(0, 0, true);                                // prompt, No
     CHECK(!oled2::demoActive() && !oled2::game_world && subchunk_pool == nullptr);
+  }
+
+  // V63ej: held Left/Right auto-repeats (after 500 ms, then every 75 ms, events >= 90 ms apart); plane brightness
+  // steps by 1 and speeds up while held (x1 for 7 repeats, then x4, then x16); rows that restart things do not repeat.
+  { auto tick = [](uint16_t mask, uint32_t ms) { ws_ctrl.key_mask = mask; g_mock_millis += ms; updateMenuInput(); };
+    tick(0, 200);
+    selectRow(MENU_ITEM_OLED2_DEMO); CHECK(oled2::demoActive());
+    oled2::demo_row = oled2::R_PLANE1; const int c0 = oled2::live.contrast[1];
+    tick(1u << 3, 100); CHECK(oled2::live.contrast[1] == c0 + 1);                   // press: +1
+    tick(1u << 3, 300); CHECK(oled2::live.contrast[1] == c0 + 1);                   // held 300 ms: no repeat yet
+    for (int i = 0; i < 9; ++i) tick(1u << 3, 100);                                // 400..1200 ms: 8 repeats
+    const int c1 = oled2::live.contrast[1]; CHECK(c1 == c0 + 1 + 7 * 1 + 1 * 4);   // repeats at 500..1200 ms: 7 x1, then x4
+    tick(0, 100); tick(1u << 2, 100); CHECK(oled2::live.contrast[1] == c1 - 1);      // fresh press: 1 again
+    tick(0, 100);
+    oled2::demo_row = oled2::R_BITS; const uint8_t b0 = oled2::live.bits;           // Bit depth: once per press
+    tick(1u << 2, 100); const uint8_t b1 = oled2::live.bits; CHECK(b1 != b0);
+    for (int i = 0; i < 12; ++i) tick(1u << 2, 100);
+    CHECK(oled2::live.bits == b1);
+    tick(0, 100);
+    // V63ek Park on I2C: each plane is A8 3F + contrast, the plane, then A8 01 (parked until the next plane).
+    oled2::demo_row = oled2::R_MUX;
+    for (int i = 0; i < 4 && oled2::live.mux_sync != oled2::MUX_PARK; ++i) key(0, 1, false);
+    CHECK(oled2::live.mux_sync == oled2::MUX_PARK && oled2::cur.mux_sync == oled2::MUX_PARK);
+    { oled2::service(); oled.ncmds = 0; const int d6 = oled.displays; oled2::present();
+      const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + nb && oled.ncmds == nb * 6);
+      for (int k = 0; k < nb && oled.ncmds == nb * 6; ++k) {
+        const uint8_t* c = oled.cmds + k * 6;
+        CHECK(c[0] == 0xA8 && c[1] == 0x3F && c[2] == 0x81 && c[3] == oled2::cur.contrast[k] && c[4] == 0xA8 && c[5] == 0x01);
+      } }
+    key(0, 0, true); key(0, 1, false); key(0, 0, true);                              // prompt, No
+    CHECK(!oled2::demoActive());
+    CHECK(menuRowRepeats(MENU_ITEM_RENDER_FOV) && menuRowRepeats(MENU_ITEM_DISPLAY_BRIGHTNESS));
+    CHECK(!menuRowRepeats(MENU_ITEM_OLED2_GAMEPLAY) && !menuRowRepeats(MENU_ITEM_OLED2_DEMO));
+    CHECK(oled2::rowRepeats(oled2::R_PLANE0) && oled2::rowRepeats(oled2::R_PLANE_TIME) && !oled2::rowRepeats(oled2::R_TRANSPORT) &&
+          !oled2::rowRepeats(oled2::R_DEMO) && !oled2::rowRepeats(oled2::R_RESET));
   }
 
   display_mode = DISPLAY_DUAL; CHECK(!oled2::sessionBegin(oled2::saved, true)); display_mode = DISPLAY_OLED;

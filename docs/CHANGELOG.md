@@ -1,4 +1,42 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ek — Mux sync "Park": mux low right after each flush
+**Timestamp:** 2026-12-11 14:52 WITA (UTC+08:00)
+The owner's idea: a new mux ratio only takes effect when the scan row passes it. So `A8 01` sent while the beam is lower down lets the beam finish the current frame; it then wraps into the 2-row mux and stays there. Sending the low mux right after each flush (mux low → wait → mux high → flush → mux low) parks the panel after every plane. The plane in the buffer is scanned to the end, and the next plane starts from row 0 once the mux goes high again. The owner confirmed on the analyzer that mux sync really does act as a simulated vsync. Accepted risk: the beam can still be mid-flush, which tears at a consistent place.
+- **Mux sync: Park** (new, after Pulse; Off → Rewrite → Pulse → Park → Off). Per plane: `A8 3F` + contrast + addressing, the 1024 B, then `A8 (Mux low − 1)`. The next plane waits until **Mux hold** has passed since that park. Time spent outside the transfer (game frame, blocking sends) counts, so it often waits nothing. The first plane of a session does not wait.
+  - I2C: `present()` parks after `display()`. On a restart without panel init, `sessionStop` sends `A8 3F` so 1-bit drawing is never stuck at 2 rows.
+  - SPI / SPI Async: `PlaneStream::pre_after` puts the mux-low transaction after the tail. `parked` survives `begin()` (blocking sends), and `resetPark()` runs at session start.
+  - Plane time holds happen while parked (dark), unlike Pulse.
+- **Mux hold** now goes to **20 ms** (was 2 ms): 50 µs steps to 2 ms, then 500 µs, wrapping between 0 and 20 ms; shown as "400 us" / "11.5 ms". In Park mode it should cover the rest of a frame (up to ~11.5 ms at the default 87 Hz) for the beam to be sure to wrap before the next plane.
+- The Pulse I2C wait uses `holdUntil` (yields above 2 ms) instead of `delayMicroseconds`. On host builds `holdUntil` returns at once (the mock clock does not run).
+- Tests:
+  - `oled2_stream_test` decodes Park over two blocking sends: every plane is followed by the `78 00 A8 01` park; the first plane does not wait; the waits between planes are the full hold, except after the 300-tick "game" gap, which only waits the rest. Both line orders, no I2C violations.
+  - It also covers the Park row text and wrap, the `muxHoldStep` steps/wrap, and the hold texts.
+  - `oled2_menu_test` checks the I2C Park command order per plane (`A8 3F 81 c`, plane, `A8 01`).
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+# V63ej — Finer plane brightness; Left/Right auto-repeat across the menu
+**Timestamp:** 2026-12-11 14:42 WITA (UTC+08:00)
+The owner asked for finer plane brightness control, and for holding Left/Right to repeat everywhere in the menu UI, the log viewers included.
+- **Plane brightness** (tuning demo, Plane 0..3) now steps by **1** per press (was 8). While held it speeds up: ×1 for the first 7 repeats, then ×4, then ×16 from the 20th, so 0→255 still takes about 3 s. A fresh press starts at 1 again (`contrastStep`).
+- **Left/Right auto-repeat** works like Up/Down already did: the first press acts at once, then repeats start after a 500 ms hold, every 75 ms (the existing ≥90 ms gap between menu events applies). It works everywhere the menu takes keys: settings rows, the live and saved log viewers (one page per step), the Wi-Fi keyboard and the OLED tuning demo.
+  - Held keys act once only where repeating would be harmful:
+    - menu settings repeat only on numeric rows (`menuRowRepeats`: seed, world size, ground, water, slab pool, chunk steps, retry steps, FOV, ray steps, brightness). Toggles, mode cycles (output mode, renderer, cache size…) and actions act once;
+    - in the tuning demo, repeats apply to plane brightness, plane time, mux low/hold, precharge 1/2, osc freq and divider (`rowRepeats`). Demo, bit depth, transport, SPI speed/lines, buffering, mux mode and reset act once, because they restart the panel, start the demo world, or are toggles;
+    - the Apply dialog does not repeat.
+  - `menu_key_repeat` (0 = press, n = n-th repeat) reaches `handleMenuAction` and `oled2::demoInput`.
+- Tests:
+  - `oled2_menu_test` holds keys through `updateMenuInput` with the mock clock: a press gives +1, nothing before 500 ms, 8 repeats from 500 to 1200 ms give 7×1 + 1×4, a fresh press gives 1 again, and holding Bit depth changes it once. It also checks the repeat allowlists, and the existing brightness step expects 127.
+  - `oled2_stream_test` checks `contrastStep`, the clamping at both ends with fast steps, and 1 per press.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+# V63ei — Plane time up to 500 ms (slow frame rates to try locking with a low mux)
+**Timestamp:** 2026-12-11 14:36 WITA (UTC+08:00)
+The owner wants a bigger Plane time range: slower frame rates make it easier to see whether each plane locks to the panel scan with the low-mux pulse.
+- **Plane time**: free, then 0.25 ms steps up to 20 ms, 1 ms steps up to 100 ms, 5 ms steps up to **500 ms**. Left from free wraps to 500 ms; right past 500 ms wraps back to free. Shown as "11.50 ms" / "250.0 ms". Moving off a step mark (e.g. a migrated 11.63 ms) snaps to the next mark.
+  - Stored as `Settings::plane_t10` in 10 µs units (was `plane_us`, max 20,000 µs), so the Settings size is unchanged. `planeUs()` / `planeTimeStep()` live in oled_2bit_core.h.
+  - 2-bit at 500 ms per plane is one full grey frame per second; 4-bit is 2 s.
+- Long waits no longer block the ESP: the I2C path's `holdUntil` yields while more than 2 ms remain (the last 2 ms spin, for accuracy). The blocking SPI path yields while the stream is holding and the FIFO is empty. SPI Async was already non-blocking. Plane holds are cycle counts (500 ms × 160 MHz = 80 M cycles, fits in 32 bits).
+- /oled2.cfg version 4. Version 2/3 files convert their plane time from µs to 10 µs units (V63eh's version 2 rule for the SPI speed still applies).
+- Tests: `oled2_stream_test` checks the step sequence (241 steps from free back to free, every value increasing), the boundaries (20 ms, 100 ms), the snapping, the wrap, the 500 ms limit and the row texts. `oled2_menu_test` checks the version 4 header and the µs → 10 µs conversion.
+- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
 # V63eh — SPI speed: slower choices, 400 kHz default
 **Timestamp:** 2026-12-11 14:09 WITA (UTC+08:00)
 The owner found the 2 MHz SPI phase clock too fast and asked for 400 kHz as the default.
