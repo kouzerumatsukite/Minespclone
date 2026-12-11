@@ -1,4 +1,39 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ft — TFT footer: URL line only while the name resolves
+**Timestamp:** 2026-12-12 07:02 WITA (UTC+08:00)
+Owner's request: show http://minespclone.local only when DNS is active; otherwise show "DNS inactive".
+- `device_ui.h`: `tftNameLinkOk()` = `net_dns_running || (net_mdns_running && ws_ctrl.sta_connected)`. The DNS catch-all answers the name on the AP; mDNS answers it on the home Wi-Fi.
+- `device_ui_tft.h`: footer page 2 shows the URL in yellow when the check holds, else `DNS inactive` in red.
+- `menuStatusSync` repaints the footer when the check changes.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; host preview frames (DNS on / off); firmware compile and hardware run: not done.
+
+# V63fs — TFT footer: URL line in yellow
+**Timestamp:** 2026-12-12 06:55 WITA (UTC+08:00)
+Owner's request: make the link (http://minespclone.local) yellow in the TFT footer.
+- `device_ui_tft.h`: on page 2 the URL line is `TFT_YELLOW`; the STA/AP lines keep their colours.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; host preview frames (`tft_footer_preview_V63fs.png`); firmware compile and hardware run: not done.
+
+# V63fr — TFT menu footer: rotating two-line status with heap
+**Timestamp:** 2026-12-12 06:52 WITA (UTC+08:00)
+Owner's request: fit the four OLED status lines (STA, AP, URL, clients + heap) on the TFT, as a rotating two-line footer.
+- `device_ui.h`: `tftStatusPageTick` flips the footer page every 4 s; `menuStatusSync` marks the footer dirty on each flip.
+- `device_ui_tft.h` (`menuRenderConsole`): page 0 = `STA READY: <ip>` / `STA OFFLINE` and `AP READY: <ip>` / `AP OFFLINE`; page 1 = `http://minespclone.local` and `Client: N  Heap free: NKB` (falls back to `Cli: N  Heap: NKB` when `menuFontWidth` says it is wider than 152 px). The old `WS:n FREE:nK` text is gone (replaced by page 1).
+- STA is tested with `ws_ctrl.sta_connected`, as on the OLED.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; host preview frames rendered with the mock LCD (`/home/claude/out/tft_footer_preview_V63fr.png`); firmware compile and hardware run: not done.
+
+# V63fq — Grey lab HUD: free heap
+**Timestamp:** 2026-12-12 06:36 WITA (UTC+08:00)
+Owner's request: free heap visible in the OLED grey lab (gameplay already shows it).
+- `device_oled_2bit_impl.h` (`demoDrawInto`): the HUD status line ends with the free heap in KB, e.g. `SPI 2b 120pl/s 24fps 23K`; if wider than 114 px the units shorten to `120p 24f`.
+- Validation: source; host tests `tests/ui/run.sh` `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
+# V63fp — OLED menu HUD: 4-slide status slideshow with heap
+**Timestamp:** 2026-12-12 06:30 WITA (UTC+08:00)
+Owner's request: see the free heap on the OLED; slideshow of STA, AP, URL and clients + heap.
+- `device_ui_oled.h`: the bottom HUD line now cycles every 4 s through 4 slides: `STA READY: <ip>`, `AP READY: <ip>`, `http://minespclone.local`, `Client: N  Heap free: NKB` (falls back to `Cli: N  Heap: NKB` if wider than 124 px). STA/AP slides keep their DISABLED / CONNECTING / WAITING / INACTIVE texts.
+- Slide index = (index + elapsed steps) mod 4 (was a 2-way toggle).
+- Validation: source, host tests (`tests/ui/run.sh`) `tests/ui/run.sh` rc=0 (OLED golden hash updated for the added colon); firmware compile and hardware run: not done.
+
 # V63fo — Docs: ESP32 (Lolin32) roadmap
 **Timestamp:** 2026-12-12 01:18 WITA (UTC+08:00)
 Owner's request: the ESP32 future plans in the roadmap and DEVELOPMENT.md.

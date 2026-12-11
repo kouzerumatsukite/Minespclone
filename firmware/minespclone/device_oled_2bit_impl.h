@@ -857,8 +857,14 @@ static void demoDrawInto(uint8_t set) {
   }
   char label[24], value[24], status[34];
   rowText(demo_row, live, spiAvailable(), label, sizeof label, value, sizeof value);
-  snprintf_P(status, sizeof status, PSTR("%s %ub %.0fpl/s %.0ffps"), cur.transport == T_SPI_ASYNC ? FT("ASY") : cur.transport == T_SPI ? FT("SPI") : FT("I2C"),
-           (unsigned)cur.bits, plane_rate, frame_rate);
+  {                                                     // V63fq: free heap at the end of the status line (shorter units if too wide)
+    const unsigned heapK = (unsigned)(ESP.getFreeHeap() / 1024U);
+    snprintf_P(status, sizeof status, PSTR("%s %ub %.0fpl/s %.0ffps %uK"), cur.transport == T_SPI_ASYNC ? FT("ASY") : cur.transport == T_SPI ? FT("SPI") : FT("I2C"),
+             (unsigned)cur.bits, plane_rate, frame_rate, heapK);
+    if (OledMenuCanvas::textWidthSmall(status) > 114)
+      snprintf_P(status, sizeof status, PSTR("%s %ub %.0fp %.0ff %uK"), cur.transport == T_SPI_ASYNC ? FT("ASY") : cur.transport == T_SPI ? FT("SPI") : FT("I2C"),
+               (unsigned)cur.bits, plane_rate, frame_rate, heapK);
+  }
   drawHud(p, label, value, status);
   if (demoIsGame(live.demo)) gameBody(set, p);
   else drawDemoBody(p, live.demo, demo_frame);

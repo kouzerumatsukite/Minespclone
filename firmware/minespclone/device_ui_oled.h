@@ -43,6 +43,7 @@ static OledMarqueeState oled_menu_marquee = {0, 0, 0, 0};
 static int oled_menu_row1_w = 0;
 static int oled_menu_row2_w = 0;
 static int oled_menu_hud_slide = 0;
+static const uint32_t OLED_MENU_HUD_SLIDES = 4;   // V63fp: STA, AP, URL, clients + heap
 static int oled_menu_scroll_state = -1;
 static int oled_menu_scroll_cursor = -1;
 
@@ -52,7 +53,7 @@ static void oledMenuAnimationTick(uint32_t now) {
   if ((uint32_t)(now - oled_menu_hud_last_ms) >= 4000U) {
     const uint32_t steps = (uint32_t)(now - oled_menu_hud_last_ms) / 4000U;
     oled_menu_hud_last_ms += steps * 4000U;
-    if (steps & 1U) oled_menu_hud_slide ^= 1;
+    oled_menu_hud_slide = (int)(((uint32_t)oled_menu_hud_slide + steps) % OLED_MENU_HUD_SLIDES);   // V63fp: 4 slides
     redraw = true;
   }
 
@@ -273,13 +274,21 @@ static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the pla
   char hud1[40], hud2[2];
   if (oled_menu_hud_slide == 0) {
     if (!staAvailable) platformSnprintf(hud1, sizeof(hud1), "STA DISABLED");
-    else if (staConnected) platformSnprintf(hud1, sizeof(hud1), "STA READY %s", ws_ctrl.sta_ip_str);
+    else if (staConnected) platformSnprintf(hud1, sizeof(hud1), "STA READY: %s", ws_ctrl.sta_ip_str);
     else if (ws_ctrl.sta_connecting) platformSnprintf(hud1, sizeof(hud1), "STA AVAILABLE / CONNECTING");
     else platformSnprintf(hud1, sizeof(hud1), "STA AVAILABLE / WAITING");
-  } else {
+  } else if (oled_menu_hud_slide == 1) {
     if (!apAvailable) platformSnprintf(hud1, sizeof(hud1), "AP DISABLED");
-    else if (apActive) platformSnprintf(hud1, sizeof(hud1), "AP READY %s", ws_ctrl.ap_ip_str);
+    else if (apActive) platformSnprintf(hud1, sizeof(hud1), "AP READY: %s", ws_ctrl.ap_ip_str);
     else platformSnprintf(hud1, sizeof(hud1), "AP AVAILABLE / INACTIVE");
+  } else if (oled_menu_hud_slide == 2) {
+    platformSnprintf(hud1, sizeof(hud1), "http://%s.local", MINESPCLONE_HOSTNAME);
+  } else {
+    platformSnprintf(hud1, sizeof(hud1), "Client: %u  Heap free: %uKB",
+                     (unsigned)ws_ctrl.client_count, (unsigned)(ESP.getFreeHeap() / 1024U));
+    if (OledMenuCanvas::textWidthSmall(hud1) > OLED_MENU_W - 4)   // too wide for 124 px: shorter wording
+      platformSnprintf(hud1, sizeof(hud1), "Cli: %u  Heap: %uKB",
+                       (unsigned)ws_ctrl.client_count, (unsigned)(ESP.getFreeHeap() / 1024U));
   }
   hud2[0] = '\0';   // one-line HUD since V63ao
 

@@ -142,7 +142,7 @@ files=3
     scroll after down at 0=0
     after select: show_file_log=0 path=""
 [live] show_log=0
-    live hash=06C74CC7
+    live hash=91F7891F
     after select: show_log=0
 
 ## OLED special screens through renderMenuScreen

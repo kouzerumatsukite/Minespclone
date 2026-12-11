@@ -346,22 +346,35 @@ static bool menuRenderDescription(const DeviceMenuItem& item, int& finalY) {
 
 static void menuRenderConsole(bool drawStatus, bool drawLog,
                               int consoleTop, unsigned visibleRows) {
-  char staLine[40];
-  char apLine[56];
-  const bool staConnected = ws_ctrl.sta_ip_str[0] &&
-      strcmp(ws_ctrl.sta_ip_str, "0.0.0.0") != 0;
-  platformSnprintf(staLine, sizeof(staLine), "STA %s",
-           staConnected ? ws_ctrl.sta_ip_str : "OFFLINE");
-  platformSnprintf(apLine, sizeof(apLine), "AP %s WS:%u FREE:%uK",
-           ws_ctrl.ap_ip_str, (unsigned)ws_ctrl.client_count,
-           (unsigned)(ESP.getFreeHeap() / 1024U));
+  char line1[40];
+  char line2[40];
+  const bool staConnected = ws_ctrl.sta_connected;   // same test as the OLED HUD (V63fr)
+  const bool apActive = ws_ctrl.ap_ip_str[0] &&
+      strcmp(ws_ctrl.ap_ip_str, "0.0.0.0") != 0;
+  const unsigned freeK = (unsigned)(ESP.getFreeHeap() / 1024U);
+  const int maxW = SCREEN_W - 8;   // text starts at x=4, clipped at the right edge
+  if (tft_status_page == 0) {
+    if (staConnected) platformSnprintf(line1, sizeof(line1), "STA READY: %s", ws_ctrl.sta_ip_str);
+    else platformSnprintf(line1, sizeof(line1), "STA OFFLINE");
+    if (apActive) platformSnprintf(line2, sizeof(line2), "AP READY: %s", ws_ctrl.ap_ip_str);
+    else platformSnprintf(line2, sizeof(line2), "AP OFFLINE");
+  } else {
+    // V63ft: the .local name resolves only while the DNS catch-all runs (AP side) or mDNS runs with STA connected.
+    if (tftNameLinkOk()) platformSnprintf(line1, sizeof(line1), "http://%s.local", MINESPCLONE_HOSTNAME);
+    else platformSnprintf(line1, sizeof(line1), "DNS inactive");
+    platformSnprintf(line2, sizeof(line2), "Client: %u  Heap free: %uKB", (unsigned)ws_ctrl.client_count, freeK);
+    if (menuFontWidth(line2) > maxW)   // measured with the real font; shorter wording if it does not fit
+      platformSnprintf(line2, sizeof(line2), "Cli: %u  Heap: %uKB", (unsigned)ws_ctrl.client_count, freeK);
+  }
 
   menuFontBeginTft(TFT_BLACK, 4, SCREEN_W - 1);
   if (drawStatus) {
     const int hudTop = SCREEN_H - 16;
     lcd.fillRect(0, hudTop, SCREEN_W, 16, TFT_BLACK);
-    menuFontTextTftRaw(staLine, 4, hudTop, staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90));
-    menuFontTextTftRaw(apLine, 4, hudTop + 8, rgb565(80, 205, 255));
+    const uint16_t c1 = tft_status_page == 0 ? (staConnected ? rgb565(80, 230, 110) : rgb565(255, 90, 90))
+                                            : (tftNameLinkOk() ? TFT_YELLOW : rgb565(255, 90, 90));   // V63fs: the URL line is yellow
+    menuFontTextTftRaw(line1, 4, hudTop, c1);
+    menuFontTextTftRaw(line2, 4, hudTop + 8, rgb565(80, 205, 255));
   }
   if (drawLog) {
     const int hudTop = SCREEN_H - 16;

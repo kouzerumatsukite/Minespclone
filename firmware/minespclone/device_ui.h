@@ -92,9 +92,30 @@ static bool wifi_keyboard_symbols = false;
 static bool wifi_keyboard_lock = false;   // caps lock on ABC, symbol-layer lock on SYM (shift pressed twice)
 static bool wifi_password_visible = false;
 
+// V63fr: the two-line footer rotates like the OLED HUD: page 0 = STA + AP, page 1 = URL + clients and heap.
+// Each page is 4 s. The footer is repainted only when the page flips (menuStatusSync sets the dirty flag).
+// V63ft: the http://<host>.local line is only true while the name resolves: DNS catch-all on the AP, or mDNS on STA.
+static bool tftNameLinkOk() {
+  return net_dns_running || (net_mdns_running && ws_ctrl.sta_connected);
+}
+static const uint32_t TFT_STATUS_PAGE_MS = 4000U;
+static int tft_status_page = 0;
+static uint32_t tft_status_page_ms = 0;
+static bool tftStatusPageTick(uint32_t now) {
+  if (tft_status_page_ms == 0) tft_status_page_ms = now;
+  if ((uint32_t)(now - tft_status_page_ms) < TFT_STATUS_PAGE_MS) return false;
+  tft_status_page_ms += TFT_STATUS_PAGE_MS;
+  tft_status_page ^= 1;
+  return true;
+}
+
 // Keep network state out of the rolling log. Only mark the menu dirty when a
 // pinned field changes; heap is quantized to KB to avoid noisy redraws.
 static bool menuStatusSync() {
+  static bool last_link_ok = false;
+  const bool link_ok = tftNameLinkOk();
+  if (link_ok != last_link_ok) { last_link_ok = link_ok; menu_status_dirty = true; }   // V63ft: repaint the URL line
+  if (tftStatusPageTick(millis())) menu_status_dirty = true;   // V63fr: footer page flips every 4 s
   const unsigned free_kb = ESP.getFreeHeap() / 1024U;
   const unsigned clients = (unsigned)ws_ctrl.client_count;
   const bool changed = !menu_status_snapshot_valid ||
