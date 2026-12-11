@@ -184,7 +184,7 @@ int main() {
   }
   // V63em: START hold, STOP setup and bus-free time meet the SSD1306 minimums (0.6 / 0.6 / 1.3 us) at every SPI clock,
   // the transactions still decode to the same bytes, and every stream piece fits its buffer.
-  for (uint8_t ci = 0; ci < 8; ++ci) {
+  for (uint8_t ci = 0; ci < SPI_CLOCK_COUNT; ++ci) {     // V63ff: all 29 clocks, 400 kHz .. 80 MHz
     const uint32_t clk = SPI_CLOCKS[ci]; const double ph = 1e9 / clk;
     phaseTiming(clk); sda_high_bit = 0; tablesInit();
     static uint8_t hb[2][HEAD_CAP], tb[TAIL_CAP], pb[96], sb[480];
@@ -205,7 +205,8 @@ int main() {
     CHECK(tm.starts == 7 && tm.stops == 7);
     // V63fb: the START hold is one phase (inside the first byte unit): within 0.6 us up to 1.6 MHz.
     CHECK((tm.minHstart * ph >= 600.0 - 1e-6 || SPI_CLOCKS[ci] > 1600000UL) && tm.minHstart >= 1);
-    CHECK(tm.minSstop * ph >= 600.0 - 1e-6 && tm.minFree * ph >= 1300.0 - 1e-6);
+    // STOP setup fits one block up to 40 MHz; at 80 MHz it is capped (25 phases, 0.31 us), the bus-free time never is.
+    CHECK((tm.minSstop * ph >= 600.0 - 1e-6 || clk > 40000000UL) && tm.minFree * ph >= 1300.0 - 1e-6);
     if (ci == 0) CHECK(t_hstart == 1 && t_sstop == 1 && t_idle == 1);          // 400 kHz: as before V63em
   }
   phaseTiming(400000UL);
@@ -450,7 +451,7 @@ int main() {
 
   // V63ev: every SPI stream piece fits its buffer at every clock (a page header overflowed 96 B at 16 MHz and the
   // half-built page list crashed the stream).
-  for (uint8_t ci = 0; ci < 8; ++ci) {
+  for (uint8_t ci = 0; ci < SPI_CLOCK_COUNT; ++ci) {
     phaseTiming(SPI_CLOCKS[ci]); sda_high_bit = 0; tablesInit();
     static uint8_t b[512];
     for (uint8_t pg = 0; pg < 8; ++pg) { const uint16_t n = buildPageHeader(b, sizeof b, 0x3C, pg); CHECK(n && n <= PAGE_HDR_CAP); }
@@ -503,7 +504,7 @@ int main() {
   // clocks and both line orders, and end to end: streams decoded with that gap after every chunk (both edge orders,
   // with and without the float) give exactly the same transactions (stray empty START/STOPs ignored).
   for (int order = 0; order <= 1; ++order)
-    for (uint8_t ci = 0; ci < 8; ci += 3) {
+    for (uint8_t ci = 0; ci < SPI_CLOCK_COUNT; ci += 4) {
       sda_high_bit = (uint8_t)order; tablesInit(); phaseTiming(SPI_CLOCKS[ci]);
       auto pairAt = [](const uint8_t* b, size_t phase, int& sda, int& scl) {
         const uint8_t v = (b[phase / 4] >> (6 - 2 * (phase % 4))) & 3;
@@ -718,12 +719,23 @@ int main() {
     char l[24], v[24];
     s = settingsDefault(); rowText(R_DIVIDER, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(l, "Divider") == 0 && strcmp(v, "1/1 ~87Hz") == 0);
     rowText(R_SPI_CLOCK, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "n/a") == 0);
-    { // V63eh clock list, default 400 kHz
-      static const char* want[8] = {"400 kHz", "800 kHz", "1 MHz", "1.25 MHz", "2 MHz", "4 MHz", "8 MHz", "16 MHz"};
+    { // V63ff: every 80 MHz / n clock, ascending, default 400 kHz; the old list's indexes map to the same frequency
+      static const char* want[SPI_CLOCK_COUNT] = {"400 kHz", "500 kHz", "800 kHz", "1 MHz", "1.25 MHz", "1.6 MHz", "2 MHz", "2.5 MHz",
+        "3.2 MHz", "4 MHz", "4.21 MHz", "4.44 MHz", "4.71 MHz", "5 MHz", "5.33 MHz", "5.71 MHz", "6.15 MHz", "6.67 MHz", "7.27 MHz",
+        "8 MHz", "8.89 MHz", "10 MHz", "11.43 MHz", "13.33 MHz", "16 MHz", "20 MHz", "26.67 MHz", "40 MHz", "80 MHz"};
       Settings t = settingsDefault(); CHECK(t.spi_clock == 0 && SPI_CLOCKS[t.spi_clock] == 400000UL); t.transport = T_SPI;
-      for (uint8_t i = 0; i < 8; ++i) { t.spi_clock = i; char l3[24], v3[24]; rowText(R_SPI_CLOCK, t, true, l3, sizeof l3, v3, sizeof v3); CHECK(strcmp(v3, want[i]) == 0); }
+      for (uint8_t i = 0; i < SPI_CLOCK_COUNT; ++i) {
+        t.spi_clock = i; char l3[24], v3[24]; rowText(R_SPI_CLOCK, t, true, l3, sizeof l3, v3, sizeof v3);
+        CHECK(strcmp(v3, want[i]) == 0 && SPI_CLOCKS[i] == 80000000UL / SPI_DIVS[i]);
+        if (i) CHECK(SPI_CLOCKS[i] > SPI_CLOCKS[i - 1]);
+      }
+      static const uint32_t old[8] = {400000UL, 800000UL, 1000000UL, 1250000UL, 2000000UL, 4000000UL, 8000000UL, 16000000UL};
+      for (int i = 0; i < 8; ++i) CHECK(SPI_CLOCKS[OLD_CLOCK[i]] == old[i]);
       CHECK(spiI2cRate(400000UL) / 1000 == 128 && spiI2cRate(1250000UL) / 1000 == 401);
-      t.spi_clock = 0; CHECK(rowAdjust(R_SPI_CLOCK, -1, t, true) == CH_RESTART && t.spi_clock == 7); }
+      t.spi_clock = 0; CHECK(rowAdjust(R_SPI_CLOCK, -1, t, true) == (CH_RESTART | CH_REINIT) && t.spi_clock == SPI_CLOCK_COUNT - 1);
+      CHECK(rowAdjust(R_SPI_CLOCK, 1, t, true) == (CH_RESTART | CH_REINIT) && t.spi_clock == 0 && rowRepeats(R_SPI_CLOCK));
+      t.transport = T_I2C; CHECK(rowAdjust(R_SPI_CLOCK, 1, t, true) == CH_NONE);
+      t.spi_clock = 200; settingsClamp(t); CHECK(t.spi_clock == SPI_CLOCK_COUNT - 1); }
     rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
     Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
     CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_t10 <= PLANE_T10_MAX);

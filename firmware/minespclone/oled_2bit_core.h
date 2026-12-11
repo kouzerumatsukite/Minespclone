@@ -59,7 +59,7 @@ static inline uint8_t pairOf(int sda, int scl) {
 static uint8_t t_hstart = 1, t_sstop = 1, t_idle = 1;
 static inline uint8_t phasesFor(uint32_t ns, uint32_t clockHz) {
   const uint32_t n = (uint32_t)(((uint64_t)ns * clockHz + 999999999ULL) / 1000000000ULL);
-  return (uint8_t)(n < 1 ? 1 : (n > 60 ? 60 : n));
+  return (uint8_t)(n < 1 ? 1 : (n > 200 ? 200 : n));   // V63ff: up to 80 MHz (was 60)
 }
 static void phaseTiming(uint32_t clockHz) {
   t_hstart = phasesFor(600, clockHz);
@@ -170,7 +170,7 @@ static uint16_t buildDataHead(uint8_t* out, uint16_t cap, uint8_t addr7) {
 }
 // V63et page-by-page writes: one page's header (horizontal mode, full width, that page only, then the data START);
 // the page then ends with the normal tail (STOP). The plane head becomes a command-only transaction (headCommands).
-static const uint16_t PAGE_HDR_CAP = 112;              // V63fb: 12 byte units + STOP block(s)
+static const uint16_t PAGE_HDR_CAP = 140;              // V63fb: 12 byte units + STOP block(s); V63ff: 5 at 80 MHz
 static uint16_t buildPageHeader(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t page) {
   PhaseWriter w; w.reset(out, cap);
   w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
@@ -427,8 +427,20 @@ static const uint8_t PROBE_A[4] = {0xE4, 0xE4, 0xE4, 0xE4}, PROBE_B[1] = {0x1B},
 enum Transport : uint8_t { T_I2C = 0, T_SPI, T_SPI_ASYNC, T_COUNT };
 // V63eh: slower choices, 400 kHz default (the owner found 2 MHz too fast). A data byte + ACK is 28 phases (one per
 // SPI clock in dual mode), so the I2C bit rate is about clock * 9 / 28: 400 kHz -> ~129 kHz, 1.25 MHz -> ~400 kHz.
-static const uint32_t SPI_CLOCKS[8] = {400000UL, 800000UL, 1000000UL, 1250000UL, 2000000UL, 4000000UL, 8000000UL, 16000000UL};
-static const uint8_t SPI_CLOCK_DEFAULT = 0;
+// V63ff: every clock the ESP8266's SPI can make exactly, 80 MHz / n: the owner asked for all of them (80/2..80/5 and
+// up). Index = Settings::spi_clock (settings version 8; version 3..7 files used the 8-entry V63eh list, see OLD_CLOCK).
+static const uint8_t SPI_CLOCK_COUNT = 29;
+static const uint8_t SPI_DIVS[SPI_CLOCK_COUNT] = {200, 160, 100, 80, 64, 50, 40, 32, 25, 20, 19, 18, 17, 16, 15, 14, 13, 12, 11,
+                                                  10, 9, 8, 7, 6, 5, 4, 3, 2, 1};
+static const uint32_t SPI_CLOCKS[SPI_CLOCK_COUNT] = {
+  80000000UL / 200, 80000000UL / 160, 80000000UL / 100, 80000000UL / 80, 80000000UL / 64, 80000000UL / 50, 80000000UL / 40,
+  80000000UL / 32, 80000000UL / 25, 80000000UL / 20, 80000000UL / 19, 80000000UL / 18, 80000000UL / 17, 80000000UL / 16,
+  80000000UL / 15, 80000000UL / 14, 80000000UL / 13, 80000000UL / 12, 80000000UL / 11, 80000000UL / 10, 80000000UL / 9,
+  80000000UL / 8, 80000000UL / 7, 80000000UL / 6, 80000000UL / 5, 80000000UL / 4, 80000000UL / 3, 80000000UL / 2, 80000000UL};
+static const uint8_t SPI_CLOCK_DEFAULT = 0;              // 400 kHz (80/200)
+static const uint8_t OLD_CLOCK[8] = {0, 2, 3, 4, 6, 9, 19, 24};   // V63eh index -> this list (same frequencies)
+static inline uint32_t spiClockHz(uint8_t i) { return SPI_CLOCKS[i < SPI_CLOCK_COUNT ? i : SPI_CLOCK_COUNT - 1]; }
+static inline uint8_t spiClockDiv(uint8_t i) { return SPI_DIVS[i < SPI_CLOCK_COUNT ? i : SPI_CLOCK_COUNT - 1]; }
 static inline uint32_t spiI2cRate(uint32_t clock) { return (uint32_t)((uint64_t)clock * 9U / 28U); }
 static const uint8_t VCOMH_CODES[4] = {0x00, 0x20, 0x30, 0x40};
 // V63ew write modes (Settings::write_rev keeps its V63et encoding: 1 was "Reversed"):
@@ -570,7 +582,8 @@ static void settingsClamp(Settings& s) {
   if (s.demo >= D_COUNT) s.demo = d.demo;
   if (s.bits < 1 || s.bits > MAX_PLANES) s.bits = d.bits;
   if (s.transport >= T_COUNT) s.transport = d.transport;
-  s.spi_clock &= 7; s.sda_swap &= 1; s.double_buf &= 1; s.scan_flip &= 1; s.vcomh &= 3; s.osc &= 15;
+  if (s.spi_clock >= SPI_CLOCK_COUNT) s.spi_clock = SPI_CLOCK_COUNT - 1;
+  s.sda_swap &= 1; s.double_buf &= 1; s.scan_flip &= 1; s.vcomh &= 3; s.osc &= 15;
   if (s.mux_sync > MUX_PARKW) s.mux_sync = d.mux_sync;
   if (s.mux_low < 1 || s.mux_low > 64) s.mux_low = d.mux_low;   // V63ex: 1..64
   s.disp_offset &= 63; s.start_line &= 63;
@@ -642,10 +655,12 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_TRANSPORT: snprintf(value, vn, "%s", s.transport == T_SPI ? "SPI" : s.transport == T_SPI_ASYNC ? "SPI async" : spiOk ? "I2C" : "I2C only"); break;
     case R_SPI_CLOCK:
       if (!spi) { textCopy(value, vn, "n/a"); break; }
-      { const uint32_t k = SPI_CLOCKS[s.spi_clock & 7] / 1000UL;      // "400 kHz", "1.25 MHz", "2 MHz"
-        if (k < 1000UL) snprintf(value, vn, "%lu kHz", (unsigned long)k);
-        else if (k % 1000UL) snprintf(value, vn, "%lu.%02lu MHz", (unsigned long)(k / 1000UL), (unsigned long)(k % 1000UL / 10UL));
-        else snprintf(value, vn, "%lu MHz", (unsigned long)(k / 1000UL)); }
+      { const uint32_t hz = spiClockHz(s.spi_clock);   // "400 kHz", "1.25 MHz", "3.2 MHz", "26.67 MHz", "40 MHz"
+        if (hz < 1000000UL) { snprintf(value, vn, "%lu kHz", (unsigned long)(hz / 1000UL)); break; }
+        const uint32_t c = (hz + 5000UL) / 10000UL;      // hundredths of a MHz, rounded
+        if (c % 100U == 0) snprintf(value, vn, "%lu MHz", (unsigned long)(c / 100U));
+        else if (c % 10U == 0) snprintf(value, vn, "%lu.%lu MHz", (unsigned long)(c / 100U), (unsigned long)(c % 100U / 10U));
+        else snprintf(value, vn, "%lu.%02lu MHz", (unsigned long)(c / 100U), (unsigned long)(c % 100U)); }
       break;
     case R_LINES: snprintf(value, vn, "%s", spi ? (s.sda_swap ? "Swapped" : "Normal") : "n/a"); break;
     case R_BUFFER: snprintf(value, vn, "%s", s.transport == T_SPI_ASYNC ? (s.double_buf ? "Double" : "Single") : "n/a"); break;
@@ -697,11 +712,11 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
   }
 }
 // What a change needs from the session.
-enum Change : uint8_t { CH_NONE = 0, CH_DRAW = 1, CH_HEADS = 2, CH_SETUP = 4, CH_RESTART = 8 };
+enum Change : uint8_t { CH_NONE = 0, CH_DRAW = 1, CH_HEADS = 2, CH_SETUP = 4, CH_RESTART = 8, CH_REINIT = 16 };   // V63ff: REINIT = full panel init too
 // V63ej: rows that may auto-repeat while Left/Right is held (cheap to apply; no panel restart, demo world or toggle).
 static inline bool rowRepeats(uint8_t r) {
   return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_SHOW || r == R_RELEASE || r == R_OFFSET || r == R_START || r == R_PLANE_TIME || r == R_MUX_LOW || r == R_MUX_HOLD ||
-         r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER;
+         r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER || r == R_SPI_CLOCK;
 }
 // V63ej: plane brightness steps by 1 per press; while held it speeds up (repeat = how many repeats so far).
 static inline unsigned contrastStep(uint16_t repeat) { return repeat < 8U ? 1U : (repeat < 20U ? 4U : 16U); }
@@ -720,7 +735,7 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
       s.contrast[r - R_PLANE0] = (uint8_t)v; return CH_HEADS;
     }
     case R_TRANSPORT: s.transport = spiOk ? (uint8_t)wrap(s.transport + d, 0, T_COUNT - 1) : (uint8_t)T_I2C; return CH_RESTART;
-    case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, 7); return s.transport != T_I2C ? CH_RESTART : CH_NONE;
+    case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, SPI_CLOCK_COUNT - 1); return s.transport != T_I2C ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63ff: re-init the panel at each clock
     case R_SCAN: s.scan_flip ^= 1; return CH_SETUP | CH_DRAW;   // V63en: C0h/C8h, planes mirrored to match
     case R_WORDER: {                                    // V63ew: native -> pages forward -> pages reversed
       static const uint8_t NEXT[3] = {WM_PAGES_FWD, WM_NATIVE, WM_PAGES_REV}, PREV[3] = {WM_PAGES_REV, WM_PAGES_FWD, WM_NATIVE};

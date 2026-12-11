@@ -123,7 +123,11 @@ static void spiSendRaw(const uint8_t* b, size_t n) {
 }
 static bool spiOpen() {
   SPI.begin();
-  SPI.setFrequency(SPI_CLOCKS[cur.spi_clock & 7]);
+  SPI.setFrequency(spiClockHz(cur.spi_clock));          // an exact 80 MHz / n (V63ff), so the core finds it exactly
+  { const uint32_t r = SPI1CLK;                          // V63ff: what the hardware really runs
+    const uint32_t div = (r & 0x80000000UL) ? 1UL : (((r >> 18) & 0x1FFFUL) + 1UL) * (((r >> 12) & 0x3FUL) + 1UL);
+    platformLog("[OLED2] SPI clock 80 MHz / %u requested, SPI1CLK %08lX = 80 MHz / %lu = %lu Hz\n", (unsigned)spiClockDiv(cur.spi_clock),
+                (unsigned long)r, (unsigned long)div, (unsigned long)(80000000UL / div)); }
   SPI.setDataMode(SPI_MODE0);
   SPI.setBitOrder(MSBFIRST);
   SPI1U |= (1u << 12);                                  // SPI_FWRITE_DUAL: MOSI and MISO both carry data
@@ -150,10 +154,11 @@ static void spiClose() {
   spi_open = false;
 }
 // One chunk of 64 stream bytes = 256 phases = 256 SPI clocks in dual mode; the timer fires a little after.
-static uint32_t spiChunkUs() { return 256UL * 1000000UL / SPI_CLOCKS[cur.spi_clock & 7] + 4UL; }
+// V63ff: at least 20 us (as at 16 MHz before): faster clocks finish a chunk sooner but the interrupt rate stays bounded.
+static uint32_t spiChunkUs() { const uint32_t us = 252UL * 1000000UL / spiClockHz(cur.spi_clock) + 4UL; return us < 20UL ? 20UL : us; }
 static void spiPrepare() {
   spi_next.reset();
-  spi_chunk_cycles = (252UL * 1000000UL / SPI_CLOCKS[cur.spi_clock & 7]) * (F_CPU / 1000000UL);
+  spi_chunk_cycles = (uint32_t)((uint64_t)252U * (F_CPU / 1000000UL) * 1000000ULL / spiClockHz(cur.spi_clock));
 }
 static void spiAsyncStart() {
   if (spi_async_running) return;
@@ -205,7 +210,7 @@ static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
 static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
-  phaseTiming(SPI_CLOCKS[cur.spi_clock & 7]);            // V63em: START/STOP/idle to the datasheet minimums
+  phaseTiming(spiClockHz(cur.spi_clock));            // V63em: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
   stream.show_mask = showMaskFor(show_mask, cur.bits); stream.hud_pages = hudPages();   // V63er/V63ev
   // V63et: page by page for a reversed write order or an early Park+write release.
@@ -351,7 +356,7 @@ static bool sessionStart(const Settings& want) {
               (unsigned long)planeUs(cur), (unsigned)ESP.getFreeHeap());
   if (cur.transport != T_I2C)
     platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, %s buffering\n",
-                (unsigned long)(SPI_CLOCKS[cur.spi_clock & 7] / 1000UL), (unsigned long)(spiI2cRate(SPI_CLOCKS[cur.spi_clock & 7]) / 1000UL),
+                (unsigned long)(spiClockHz(cur.spi_clock) / 1000UL), (unsigned long)(spiI2cRate(spiClockHz(cur.spi_clock)) / 1000UL),
                 cur.sda_swap ? "swapped" : "normal", nsets == 2 ? "double" : "single");
   platformLog("[OLED2] beam %s\n", cur.scan_flip ? "top-down (C8h, planes mirrored)" : "library scan (C0h)");   // V63en
   if (cur.scan_flip && muxLowUsed(cur)) {               // V63eq
@@ -521,9 +526,10 @@ static void settingsLoad() {
   uint8_t h[5]; Settings s = settingsDefault();         // V63et: fields a shorter (older) file lacks keep defaults
   const bool hdr = f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' &&
                    ((h[2] >= 2 && h[2] <= 5 && h[4] == SETTINGS_V5_SIZE) || (h[2] == 6 && h[4] == SETTINGS_V6_SIZE) ||
-                    (h[2] == 7 && h[4] == sizeof(Settings)));   // V63ex: version 7
+                    ((h[2] == 7 || h[2] == 8) && h[4] == sizeof(Settings)));   // V63ex: version 7; V63ff: 8 (clock list)
   if (hdr && f.read((uint8_t*)&s, h[4]) == (int)h[4]) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
+    else if (h[2] <= 7) s.spi_clock = OLD_CLOCK[s.spi_clock & 7];   // V63ff: the 8-entry list -> the same frequency
     if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
     if (h[2] <= 4) s.scan_flip = settingsDefault().scan_flip;     // V63en: was a padding byte
     settingsClamp(s); saved = s; live = s; gameplay = h[3] != 0;
@@ -534,7 +540,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 7, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ex: version 7 (26 B)
+  const uint8_t h[5] = {'O', '2', 8, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63ff: version 8 (26 B, clock list)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
@@ -769,8 +775,11 @@ static void demoExit(bool keep) {
 // Apply a settings change to the running demo session.
 static void demoApply(uint8_t ch) {
   if (ch & CH_RESTART) {
-    // Only going from SPI back to I2C needs the LovyanGFX init (it takes the pins back); other restarts keep the panel.
-    sessionStop(cur.transport != T_I2C && live.transport == T_I2C);
+    // Going from SPI back to I2C needs the LovyanGFX init (it takes the pins back); V63ff: so does every SPI clock
+    // change (the owner's request: a panel confused by a too-fast clock starts clean). Other restarts keep the panel.
+    const bool reinit = (cur.transport != T_I2C && live.transport == T_I2C) || (ch & CH_REINIT);
+    sessionStop(reinit);
+    if (ch & CH_REINIT) platformLog("[OLED2] SPI clock changed: panel re-initialised\n");
     if (!sessionStart(live)) {                         // e.g. not enough heap for 4 planes: back to what ran before
       live.bits = cur.bits; live.transport = cur.transport; live.double_buf = cur.double_buf;
       platformLog("[OLED2] change not possible, kept the previous setup\n");
