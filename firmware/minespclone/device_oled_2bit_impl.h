@@ -37,6 +37,7 @@ static float plane_rate = 0.0f, frame_rate = 0.0f;
 static bool spi_open = false;
 static bool settings_loaded = false;
 static const uint16_t PRE_CAP = 64;                    // mux pulse transaction (SPI; V63em: was 48)
+static const uint16_t UNPARK_CAP = 72;                 // V63es: Park+write unpark transaction per plane (SPI)
 static const uint16_t MID_CAP = 48;                    // V63eq: the delayed start-line transaction (SPI)
 static const uint16_t SETUP_CAP = 320;                 // V63el/V63em: clean state + setup transaction (SPI)
 
@@ -187,6 +188,15 @@ static void i2cCommands(const uint8_t* c, unsigned n) {
   (void)c; (void)n;
 #endif
 }
+// V63er: buffer pages holding the 16 HUD rows (the canvas may be stored rotated 180 degrees: then pages 6-7).
+static uint8_t hudPages() {
+#if MINESPCLONE_SSD1306_MENU
+  return oled_menu_canvas.flip180 ? 0xC0 : 0x03;
+#else
+  return 0x03;
+#endif
+}
+static uint8_t* mask_scratch = nullptr;                 // V63er: I2C: the hidden plane's non-HUD bytes, while sent black
 static bool i2c_parked = false;                         // V63ek: I2C Park state (time of the last park)
 static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
@@ -194,10 +204,21 @@ static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
   phaseTiming(SPI_CLOCKS[cur.spi_clock & 7]);            // V63em: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
+  stream.show_mask = show_mask; stream.hud_pages = hudPages();   // V63er
   for (int k = 0; k < cur.bits; ++k) {
     stream.head[k] = stream_buf + k * HEAD_CAP;
-    stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
-                                  cur.scan_flip && muxLowUsed(cur));   // V63ep: start line 0 again after the low-mux phase
+    if (cur.mux_sync == MUX_PARKW) {                     // V63es: addressing only; contrast + mux in the unpark
+      stream.headLen[k] = buildDataHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr);
+      const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40};
+      uint8_t* ub = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + k * UNPARK_CAP;
+      stream.unpark[k] = ub;
+      stream.unparkLen[k] = buildCommands(ub, UNPARK_CAP, addr, u, cur.scan_flip ? 5 : 4);
+      if (!stream.unparkLen[k]) return false;
+    } else {
+      stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
+                                    cur.scan_flip && muxLowUsed(cur));   // V63ep: start line 0 again after the low-mux phase
+      stream.unparkLen[k] = 0;
+    }
     if (!stream.headLen[k]) return false;
   }
   stream.tail = stream_buf + MAX_PLANES * HEAD_CAP;
@@ -216,11 +237,12 @@ static bool buildStreams() {
   stream.mid = pre + PRE_CAP;
   stream.midLen = slw ? buildCommands(pre + PRE_CAP, MID_CAP, addr, sl, 1) : 0;
   stream.mid_wait_cycles = slw * cyclesPerUs();
-  stream.pre_after = cur.mux_sync == MUX_PARK;          // V63ek: park after each plane instead of a pulse before it
+  stream.pre_after = cur.mux_sync == MUX_PARK || cur.mux_sync == MUX_PARKW;   // V63ek: park after each plane
   stream.resetPark();
-  stream.pre_hold_cycles = (uint32_t)cur.mux_hold_us * cyclesPerUs();
+  stream.pre_hold_cycles = (cur.mux_sync == MUX_PARKW ? parkwGapUs(cur) : (uint32_t)cur.mux_hold_us) * cyclesPerUs();
+  stream.show_cycles = cur.mux_sync == MUX_PARKW ? parkwShowUs(cur) * cyclesPerUs() : 0;   // V63es
   stream.nplanes = cur.bits;
-  stream.hold_cycles = planeUs(cur) * cyclesPerUs();          // 500 ms * 160 = 80 M cycles: fits
+  stream.hold_cycles = cur.mux_sync == MUX_PARKW ? 0 : planeUs(cur) * cyclesPerUs();   // V63es: PW shows via show_cycles; 500 ms * 160 = 80 M cycles fits
   return stream.tailLen && setup_len;
 }
 static void sendSetup() {
@@ -236,6 +258,7 @@ static void freeBuffers() {
       bufs[s][k] = nullptr; canv[s][k].pixels = nullptr;
     }
   free(stream_buf); stream_buf = nullptr; setup_stream = nullptr;
+  free(mask_scratch); mask_scratch = nullptr;
 }
 
 // V63em: the SPI transports never read an ACK (they drive the ACK slot low themselves), so each SPI session first
@@ -278,7 +301,7 @@ static bool sessionStart(const Settings& want) {
       ok = bufs[s][k] != nullptr;
     }
   if (ok && cur.transport != T_I2C) {
-    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP);
+    stream_buf = (uint8_t*)malloc(MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP);
     ok = stream_buf != nullptr;
   }
   if (!ok) {
@@ -318,7 +341,10 @@ static bool sessionStart(const Settings& want) {
       platformLog("[OLED2] Mux hold %u us is shorter than the frame wait (%lu us): no start line, parked rows show the top rows\n",
                   (unsigned)cur.mux_hold_us, (unsigned long)startLineDelayUs(cur));
   }
-  if (cur.mux_sync == MUX_PARK) platformLog("[OLED2] mux park after each plane: A8 %02X (%u rows); next plane >= %u us later with A8 3F\n",
+  if (cur.mux_sync == MUX_PARKW)                        // V63es
+    platformLog("[OLED2] park+write: plane written parked, then 81 c + A8 3F, shown %lu us, A8 %02X, next write %lu us later\n",
+                (unsigned long)parkwShowUs(cur), (unsigned)(cur.mux_low - 1), (unsigned long)parkwGapUs(cur));
+  else if (cur.mux_sync == MUX_PARK) platformLog("[OLED2] mux park after each plane: A8 %02X (%u rows); next plane >= %u us later with A8 3F\n",
                                             (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
   else if (cur.mux_sync == MUX_PULSE) platformLog("[OLED2] mux pulse before each plane: A8 %02X (%u rows), hold %u us, then A8 3F\n",
                                              (unsigned)(cur.mux_low - 1), (unsigned)cur.mux_low, (unsigned)cur.mux_hold_us);
@@ -385,7 +411,11 @@ static void present() {
         uint8_t low[2]; const unsigned nl = lowMuxCommands(cur, low);
         const uint32_t slw = startLineWaitUs(cur);      // V63eq: C8h start line, one frame after the low mux
         const uint8_t sl[1] = {lowStartLine(cur)};
-        if (cur.mux_sync == MUX_PULSE) {                // V63ed: mux pulse, then restore with the contrast
+        const bool pw = cur.mux_sync == MUX_PARKW;      // V63es Park+write
+        if (pw && i2c_parked) {                         // the beam must have finished its frame before the write
+          holdUntil(i2c_park_us, parkwGapUs(cur));
+          if (cur.scan_flip) i2cCommands(sl, 1);
+        } else if (cur.mux_sync == MUX_PULSE) {         // V63ed: mux pulse, then restore with the contrast
           const uint32_t tp = micros();
           i2cCommands(low, nl);
           if (slw) { holdUntil(tp, slw); i2cCommands(sl, 1); }
@@ -396,16 +426,29 @@ static void present() {
           if (slw) { holdUntil(i2c_park_us, slw); i2cCommands(sl, 1); }
           holdUntil(i2c_park_us, cur.mux_hold_us);
         }
-        if (cur.mux_sync == MUX_OFF) { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
+        if (pw) {}                                      // V63es: contrast and full mux only after the write
+        else if (cur.mux_sync == MUX_OFF) { const uint8_t c[2] = {0x81, cur.contrast[k]}; i2cCommands(c, 2); }
         else if (cur.scan_flip && muxLowUsed(cur)) {   // V63ep: full mux and start line 0 again
           const uint8_t c[5] = {0xA8, 0x3F, 0x40, 0x81, cur.contrast[k]}; i2cCommands(c, 5);
         } else { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
+        // V63er: a hidden plane goes out black except its HUD pages (the bytes are kept aside and put back).
+        const bool hide = !((show_mask >> k) & 1);
+        if (hide && !mask_scratch) mask_scratch = (uint8_t*)malloc(PLANE_BYTES);
+        const uint8_t hp = hudPages();
+        if (hide && mask_scratch)
+          for (unsigned pg = 0; pg < 8; ++pg) if (!((hp >> pg) & 1)) { memcpy(mask_scratch + pg * 128, fb + pg * 128, 128); memset(fb + pg * 128, 0, 128); }
         if (cur.scan_flip) mirrorPlane(fb);            // V63en: C8h scan: send the plane mirrored ...
         oled.display(0, 0, 128, 64);
         if (cur.scan_flip) mirrorPlane(fb);            // ... and restore the drawing buffer
-        if (cur.mux_sync == MUX_PARK) { i2cCommands(low, nl); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
+        if (hide && mask_scratch)
+          for (unsigned pg = 0; pg < 8; ++pg) if (!((hp >> pg) & 1)) memcpy(fb + pg * 128, mask_scratch + pg * 128, 128);
+        if (pw) {                                       // V63es: unpark with this plane's contrast, show, park again
+          const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, 0x40}; i2cCommands(u, cur.scan_flip ? 5 : 4);
+          holdUntil(micros(), parkwShowUs(cur));
+        }
+        if (cur.mux_sync == MUX_PARK || pw) { i2cCommands(low, nl); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
         if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
-        holdUntil(t0, planeUs(cur));
+        if (!pw) holdUntil(t0, planeUs(cur));           // V63es: Park+write uses Plane time as its show time
         ++planes_sent;
       }
       break;
@@ -667,6 +710,7 @@ static bool demoStart() {
   settingsLoad();
   if (active) sessionEnd();
   live = saved; demo_before = saved;
+  show_mask = 15;                                       // V63er: every demo starts with all planes shown
   demo_row = R_DEMO; dialog = false; dialog_sel = 0; demo_frame = 0; game_last_demo = 0xFF;
   if (!sessionBegin(live, true)) return false;
   demoDrawAllSets();
@@ -680,6 +724,7 @@ static void demoExit(bool keep) {
   else live = saved;
   if (active) sessionStop();
   gameWorldEnd();                                       // V63ec: the demo world is never kept
+  show_mask = 15;                                       // V63er: never outside the demo
   demo = false; dialog = false;
   menu_dirty = true;
   if (keep) platformLog("[OLED2] demo closed, settings applied\n"); else platformLog("[OLED2] demo closed, changes dropped\n");

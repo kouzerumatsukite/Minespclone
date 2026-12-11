@@ -237,8 +237,29 @@ int main() {
         CHECK(c[0] == 0x7E && c[1] == 0xA8 && c[2] == 0x3F && c[3] == 0x40 && c[6] == 0xA8 && c[7] == 0x01);
       }
       oled2::cur.mux_hold_us = oled2::live.mux_hold_us; }
+    // V63es: Park+write on I2C: per plane the write first (no command before it once parked, apart from the start
+    // line), then contrast + full mux + start line 0, then the park.
+    { oled2::cur.mux_sync = oled2::MUX_PARKW; oled2::cur.scan_flip = 1; oled2::present();   // first round parks the panel
+      oled.ncmds = 0; const int d8 = oled.displays; oled2::present();
+      const int nb = oled2::cur.bits; CHECK(oled.displays == d8 + nb && oled.ncmds == nb * 8);
+      for (int k = 0; k < nb && oled.ncmds == nb * 8; ++k) {
+        const uint8_t* c = oled.cmds + k * 8;
+        CHECK(c[0] == 0x7E && c[1] == 0x81 && c[2] == oled2::cur.contrast[k] && c[3] == 0xA8 && c[4] == 0x3F && c[5] == 0x40 &&
+              c[6] == 0xA8 && c[7] == 0x01);
+      }
+      oled2::cur = oled2::live; }
+    // V63er: Show plane on I2C: a hidden plane is sent black outside the HUD pages, the drawing buffer comes back intact,
+    // and the mask is not kept after the demo.
+    { oled2::cur.scan_flip = 0; oled2::cur.mux_sync = oled2::MUX_OFF;
+      uint8_t* fb = oled_menu_canvas.pixels; for (int i = 0; i < 1024; ++i) fb[i] = (uint8_t)(i * 7 + 1) | 1;
+      static uint8_t before[1024]; memcpy(before, fb, 1024);
+      oled2::show_mask = 2; const int d7 = oled.displays; oled2::present();
+      const bool page0Hud = oled2::hudPages() & 1;
+      CHECK(oled.first_at[d7 & 255] == (page0Hud ? before[0] : 0));                 // plane 0 hidden
+      CHECK(memcmp(fb, before, 1024) == 0);
+      oled2::show_mask = 15; oled2::cur = oled2::live; }
     key(0, 0, true); key(0, 1, false); key(0, 0, true);                              // prompt, No
-    CHECK(!oled2::demoActive());
+    CHECK(!oled2::demoActive() && oled2::show_mask == 15);
     CHECK(menuRowRepeats(MENU_ITEM_RENDER_FOV) && menuRowRepeats(MENU_ITEM_DISPLAY_BRIGHTNESS));
     CHECK(!menuRowRepeats(MENU_ITEM_OLED2_GAMEPLAY) && !menuRowRepeats(MENU_ITEM_OLED2_DEMO));
     CHECK(oled2::rowRepeats(oled2::R_PLANE0) && oled2::rowRepeats(oled2::R_PLANE_TIME) && !oled2::rowRepeats(oled2::R_TRANSPORT) &&

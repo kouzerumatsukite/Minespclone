@@ -295,6 +295,91 @@ int main() {
     CHECK(hl && sl.tx.size() == 2 && sl.tx[0] == want && sl.violations == 0);
   }
 
+  // V63er: Show plane. The mask row (1..15, wraps, repeats, not saved), its text, and the stream: a hidden plane is sent
+  // black except its HUD pages, for both page layouts and with or without the C8h mirror.
+  { Settings t = settingsDefault(); char l8[24], v8[24];
+    show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(l8, "Show plane") == 0 && strcmp(v8, "15 (0,1,2,3)") == 0);
+    CHECK(rowAdjust(R_SHOW, 1, t, true) == CH_HEADS && show_mask == 1);
+    rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "1 (0)") == 0);
+    rowAdjust(R_SHOW, -1, t, true); CHECK(show_mask == 15); show_mask = 5;
+    rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "5 (0,2)") == 0);
+    CHECK(rowRepeats(R_SHOW));
+    static uint8_t a[1024], m[1024]; for (int i = 0; i < 1024; ++i) a[i] = (uint8_t)(rand() | 1);
+    memcpy(m, a, 1024); mirrorPlane(m);
+    for (uint8_t hp : {(uint8_t)0x03, (uint8_t)0xC0})
+      for (int vf = 0; vf <= 1; ++vf) {
+        bool ok = true;
+        for (uint16_t i = 0; i < 1024; ++i) {
+          const uint8_t full = vf ? m[i] : a[i];
+          if (planeByte(a, i, vf, true, hp) != full) ok = false;
+          const uint16_t src = vf ? (uint16_t)(((7 - (i >> 7)) << 7) | (i & 127)) : i;
+          const bool hud = (hp >> (src >> 7)) & 1;
+          if (planeByte(a, i, vf, false, hp) != (hud ? full : 0)) ok = false;
+        }
+        CHECK(ok);
+      }
+    sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
+    PlaneStream st; st.nplanes = 2; static uint8_t h3[2][HEAD_CAP], t3[TAIL_CAP];
+    for (int k = 0; k < 2; ++k) { st.head[k] = h3[k]; st.headLen[k] = buildHead(h3[k], HEAD_CAP, 0x3C, contrast[k], false); }
+    st.tail = t3; st.tailLen = buildTail(t3, TAIL_CAP); st.plane[0][0] = a; st.plane[0][1] = a;
+    st.show_mask = 2; st.hud_pages = 0xC0;                 // plane 0 hidden, plane 1 shown
+    Slave sl; st.begin(false, 2); uint8_t chunk[64]; size_t c;
+    while ((c = st.next(chunk, 64, 0)) != 0) sl.feed(chunk, c);
+    static uint8_t hid[1024]; memset(hid, 0, 1024); memcpy(hid + 6 * 128, a + 6 * 128, 256);
+    CHECK(sl.tx.size() == 4 && planeIs(sl.tx, 0, contrast[0], false, hid) && planeIs(sl.tx, 2, contrast[1], false, a));
+    show_mask = 15;
+  }
+
+  // V63es Park+write. Timing helpers, then the stream: data head (addressing only), plane, unpark (contrast, full mux,
+  // start line 0), at least show_cycles, park (A8 01), then the start line and the next data no sooner than the gap.
+  { Settings t = settingsDefault(); t.mux_sync = MUX_PARKW;
+    const uint32_t frame = 1000000UL / refreshEstimateHz(t);
+    CHECK(parkwGapUs(t) > frame && parkwGapUs(t) >= t.mux_hold_us);              // park lands at the frame's end first
+    CHECK(parkwShowUs(t) > frame * (t.mux_low + 2) / 64 && parkwShowUs(t) < frame);   // past row N, inside one frame
+    t.plane_t10 = 3000; CHECK(parkwShowUs(t) == 30000);                          // Plane time, if longer, sets it
+    t.plane_t10 = 0; t.mux_hold_us = 20000; CHECK(parkwGapUs(t) == 20000);
+    CHECK(startLineWaitUs(t) == parkwGapUs(t)); char l9[24], v9[24];
+    t.mux_hold_us = 400; rowText(R_MUX_HOLD, t, true, l9, sizeof l9, v9, sizeof v9); CHECK(strcmp(v9, "400 us") == 0);   // never "!"
+    for (int vf = 0; vf <= 1; ++vf) {
+      sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
+      PlaneStream st; st.nplanes = 2;
+      static uint8_t dh[2][HEAD_CAP], ub[2][72], tl[TAIL_CAP], pk[64], ml[48];
+      for (int k = 0; k < 2; ++k) {
+        st.head[k] = dh[k]; st.headLen[k] = buildDataHead(dh[k], HEAD_CAP, 0x3C);
+        const uint8_t u[5] = {0x81, contrast[k], 0xA8, 0x3F, 0x40};
+        st.unpark[k] = ub[k]; st.unparkLen[k] = buildCommands(ub[k], 72, 0x3C, u, vf ? 5 : 4); CHECK(st.unparkLen[k]);
+      }
+      st.tail = tl; st.tailLen = buildTail(tl, TAIL_CAP); st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+      const uint8_t lo[2] = {0xA8, 0x01}, s7[1] = {0x7E};
+      st.pre = pk; st.preLen = buildCommands(pk, sizeof pk, 0x3C, lo, 2); st.pre_after = true; st.resetPark();
+      st.mid = ml; st.midLen = vf ? buildCommands(ml, sizeof ml, 0x3C, s7, 1) : 0; st.mid_wait_cycles = 600;
+      st.pre_hold_cycles = 600; st.show_cycles = 300; st.hold_cycles = 0;
+      Slave sl; uint8_t chunk[64]; uint32_t now = 0; vector<uint32_t> at; size_t seen = 0;
+      st.begin(false, 4);
+      while (!st.finished) {
+        const size_t c = st.next(chunk, 64, now); sl.feed(chunk, c);
+        while (seen < sl.tx.size()) { at.push_back(now); ++seen; }
+        now += 10;
+      }
+      const vector<uint8_t> addrTx = {0x78, 0x00, 0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7}, parkTx = {0x78, 0x00, 0xA8, 0x01},
+                            slTx = {0x78, 0x00, 0x7E};
+      // per plane: addressing, data, unpark, park; with C8h a start line before planes 2..4
+      CHECK(sl.tx.size() == (vf ? 19u : 16u) && sl.violations == 0);
+      size_t i = 0; bool ok = true; uint32_t lastPark = 0, unparkAt = 0;
+      for (int pl = 0; pl < 4 && ok; ++pl) {
+        if (pl) {
+          if (vf) { ok = ok && sl.tx[i] == slTx && at[i] - lastPark >= 600; ++i; }
+        }
+        ok = ok && sl.tx[i] == addrTx && (pl == 0 || at[i] - lastPark >= 600); ++i;
+        ok = ok && sl.tx[i].size() == 2 + 1024 && sl.tx[i][1] == 0x40 && !memcmp(sl.tx[i].data() + 2, P[0][pl & 1], 1024); ++i;
+        vector<uint8_t> want = {0x78, 0x00, 0x81, contrast[pl & 1], 0xA8, 0x3F}; if (vf) want.push_back(0x40);
+        ok = ok && sl.tx[i] == want; unparkAt = at[i]; ++i;
+        ok = ok && sl.tx[i] == parkTx && at[i] - unparkAt >= 300; lastPark = at[i]; ++i;
+      }
+      CHECK(ok);
+    }
+  }
+
   // V63ek Park: each plane is head + data + tail, then the A8 01 park transaction; the next head waits
   // pre_hold_cycles from the park (time between blocking sends counts), the first plane of a session does not wait.
   for (int order = 1; order >= 0; --order) {
@@ -407,8 +492,9 @@ int main() {
   // HUD rows: plane rows follow the bit depth; up/down wrap past Reset defaults; adjustments stay in range.
   { Settings s = settingsDefault(); s.bits = 1;
     uint8_t r = R_RESET; r = rowStep(r, 1, s); CHECK(r == R_DEMO);
-    r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_TRANSPORT);            // planes 1..3 hidden at 1 bit
-    s.bits = 3; r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_PLANE1); r = rowStep(r, 1, s); CHECK(r == R_PLANE2); r = rowStep(r, 1, s); CHECK(r == R_TRANSPORT);
+    r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_SHOW);                 // planes 1..3 hidden at 1 bit (V63er: then Show plane)
+    s.bits = 3; r = R_PLANE0; r = rowStep(r, 1, s); CHECK(r == R_PLANE1); r = rowStep(r, 1, s); CHECK(r == R_PLANE2); r = rowStep(r, 1, s); CHECK(r == R_SHOW);
+    CHECK(rowStep(R_SHOW, 1, s) == R_TRANSPORT);
     for (int i = 0; i < 300; ++i) rowAdjust(R_PLANE0, 1, s, true); CHECK(s.contrast[0] == 255);   // V63ej: 1 per press
     CHECK(contrastStep(0) == 1 && contrastStep(7) == 1 && contrastStep(8) == 4 && contrastStep(19) == 4 && contrastStep(20) == 16);
     s.contrast[1] = 10; rowAdjust(R_PLANE1, -1, s, true, 30); CHECK(s.contrast[1] == 0); rowAdjust(R_PLANE1, 1, s, true, 9); CHECK(s.contrast[1] == 4);
@@ -438,7 +524,9 @@ int main() {
     rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PULSE);
     { char l5[24], v5[24]; rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARK && rowStep(R_MUX, 1, s) == R_MUX_LOW);   // V63ek
       rowText(R_MUX, s, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "Park") == 0);
-      rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_OFF); rowAdjust(R_MUX, -1, s, true); rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_PULSE);
+      rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARKW && rowStep(R_MUX, 1, s) == R_MUX_LOW);   // V63es
+      rowText(R_MUX, s, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "Park+write") == 0);
+      rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_OFF); rowAdjust(R_MUX, -1, s, true); rowAdjust(R_MUX, -1, s, true); rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_PULSE);
       CHECK(muxHoldStep(2000, 1) == 2500 && muxHoldStep(2500, -1) == 2000 && muxHoldStep(2000, -1) == 1950 && muxHoldStep(0, -1) == MUX_HOLD_MAX && muxHoldStep(MUX_HOLD_MAX, 1) == 0);
       Settings h = s; h.scan_flip = 0; h.mux_hold_us = 11500; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "11.5 ms") == 0);
       h.mux_hold_us = 400; rowText(R_MUX_HOLD, h, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "400 us") == 0); }

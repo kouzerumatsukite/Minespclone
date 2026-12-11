@@ -127,6 +127,16 @@ static uint16_t buildHead(uint8_t* out, uint16_t cap, uint8_t addr7, uint8_t con
   phaseHold(w);
   return w.overflow ? 0 : w.n;
 }
+// V63es Park+write: the head without contrast or mux (addressing only, harmless while parked), then the data START.
+static uint16_t buildDataHead(uint8_t* out, uint16_t cap, uint8_t addr7) {
+  PhaseWriter w; w.reset(out, cap);
+  w.idle(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x00);
+  const uint8_t cmds[] = {0x20, 0x00, 0x21, 0, 127, 0x22, 0, 7};
+  for (uint8_t c : cmds) w.byte(c);
+  w.stop(); w.start(); w.byte((uint8_t)(addr7 << 1)); w.byte(0x40);
+  phaseHold(w);
+  return w.overflow ? 0 : w.n;
+}
 static uint16_t buildTail(uint8_t* out, uint16_t cap) {
   PhaseWriter w; w.reset(out, cap); w.stop(); phaseHold(w);
   return w.overflow ? 0 : w.n;
@@ -138,6 +148,12 @@ OLED2_ISR static inline uint8_t rev8(uint8_t b) { return (uint8_t)((REV4[b & 15]
 // Byte i of the mirrored image, read from the unmirrored buffer.
 OLED2_ISR static inline uint8_t mirrorByteAt(const uint8_t* buf, uint16_t i) {
   return rev8(buf[(uint16_t)(((7U - (i >> 7)) << 7) | (i & 127U))]);
+}
+// V63er: byte i as sent: mirrored or not, and black unless the plane is shown or the byte lies in a HUD page.
+OLED2_ISR static inline uint8_t planeByte(const uint8_t* buf, uint16_t i, bool vflip, bool shown, uint8_t hudPages) {
+  const uint16_t src = vflip ? (uint16_t)(((7U - (i >> 7)) << 7) | (i & 127U)) : i;
+  if (!shown && !((hudPages >> (src >> 7)) & 1)) return 0;
+  return vflip ? rev8(buf[src]) : buf[src];
 }
 // In place (an involution: applying it twice restores the buffer).
 static void mirrorPlane(uint8_t* buf) {
@@ -172,6 +188,13 @@ struct PlaneStream {
   // line takes effect at once, a mux ratio only when the scan wraps, so it must wait until the beam has finished the
   // frame (sent with the mux, it shifted the rest of that frame: the owner saw the picture shake up and down).
   const uint8_t* mid = nullptr; uint16_t midLen = 0, mp = 0; uint32_t mid_wait_cycles = 0; bool mid_done = false;
+  // V63er "Show plane": bit k set = plane k shown; a hidden plane is sent black except its HUD pages (hud_pages: bit p
+  // = buffer page p holds HUD rows), so the HUD stays readable while one plane is isolated.
+  uint8_t show_mask = 15, hud_pages = 0;
+  // V63es Park+write: after each plane's data, its unpark transaction (contrast, full mux, start line 0), then
+  // show_cycles of display before the park (pre_after) transaction.
+  const uint8_t* unpark[MAX_PLANES] = {}; uint16_t unparkLen[MAX_PLANES] = {}, up = 0;
+  uint32_t show_cycles = 0, show_t0 = 0; bool show_done = false;
   uint8_t nplanes = 2, cur = 0, set = 0;
   uint16_t hp = 0, dp = 0, tp = 0, pp = 0;
   volatile bool swap_req = false;
@@ -181,6 +204,7 @@ struct PlaneStream {
   uint32_t hold_cycles = 0, plane_t0 = 0;
   bool started = false, holding = false, finished = false;
   void begin(bool looping, uint8_t planes) {
+    up = 0; show_done = false;
     cur = 0; hp = dp = tp = pp = 0; pre_done = false; planes_left = planes; loop = looping; finished = false; started = false; holding = false;
     if (!pre_after) { mp = 0; mid_done = false; }        // a park's pending start line survives between sends
   }
@@ -200,13 +224,15 @@ struct PlaneStream {
       else if (hp < headLen[cur]) out[n++] = head[cur][hp++];
       else if (dp < PLANE_BYTES) {
         if (max - n < 7) break;
-        expandByte(vflip ? mirrorByteAt(plane[set][cur], dp) : plane[set][cur][dp], out + n); n += 7; ++dp;
+        expandByte(planeByte(plane[set][cur], dp, vflip, ((show_mask >> cur) & 1) != 0, hud_pages), out + n); n += 7; ++dp;
       }
       else if (tp < tailLen) out[n++] = tail[tp++];
+      else if (up < unparkLen[cur]) { out[n++] = unpark[cur][up++]; if (up == unparkLen[cur]) show_t0 = now; }
+      else if (unparkLen[cur] && !show_done) { if ((uint32_t)(now - show_t0) < show_cycles) break; show_done = true; }
       else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; mp = 0; mid_done = false; } }
       else {
         ++planes_done;
-        hp = dp = tp = pp = 0; pre_done = false; started = false;
+        hp = dp = tp = pp = 0; pre_done = false; started = false; up = 0; show_done = false;
         if (!pre_after) { mp = 0; mid_done = false; }
         if (++cur >= nplanes) { cur = 0; ++cycles_done; if (swap_req) { set ^= 1; swap_req = false; } }
         if (!loop) { if (planes_left) --planes_left; if (!planes_left) { finished = true; break; } }
@@ -345,7 +371,9 @@ struct Settings {
   uint16_t mux_hold_us;
 };
 static_assert(sizeof(Settings) == 22, "Settings layout is saved in /oled2.cfg");
-enum MuxMode : uint8_t { MUX_OFF = 0, MUX_REWRITE, MUX_PULSE, MUX_PARK };   // V63ek: PARK
+// V63es: PARKW "Park+write": the plane is written while the panel is parked, then contrast + full mux in one go,
+// at least one whole scan shown, park again; each scan shows exactly one plane at its own brightness (no bleed).
+enum MuxMode : uint8_t { MUX_OFF = 0, MUX_REWRITE, MUX_PULSE, MUX_PARK, MUX_PARKW };   // V63ek: PARK, V63es: PARKW
 // V63ek: mux hold up to 20 ms (in Park mode it may need to cover the rest of a frame, ~11.5 ms at 87 Hz):
 // 50 us steps to 2 ms, then 500 us; 0 <-> 20 ms wrap.
 static const uint16_t MUX_HOLD_MAX = 20000;
@@ -393,7 +421,7 @@ static inline uint16_t planeTimeStep(uint16_t t10, int dir) {
   }
   return t10;
 }
-static inline bool muxLowUsed(const Settings& s) { return s.mux_sync == MUX_PULSE || s.mux_sync == MUX_PARK; }
+static inline bool muxLowUsed(const Settings& s) { return s.mux_sync == MUX_PULSE || s.mux_sync == MUX_PARK || s.mux_sync == MUX_PARKW; }
 // V63ep: the low-mux transaction (pulse or park). With the C8h scan, MUX N shows RAM rows N-1..0 on COM0..N-1,
 // which (planes mirrored) is the top of the picture: the owner saw the HUD ghosted into the bottom 16 rows at
 // Mux low 16. A display start line of 64 - N makes those COMs show RAM rows 63..64-N, the same rows they show at
@@ -417,8 +445,26 @@ static uint32_t startLineDelayUs(const Settings& s) {    // the wait itself, wha
   if (s.osc < 8) w *= 2U;
   return w;
 }
+// V63es Park+write: the gap from the park request to the next flush: the beam must have finished its frame (park
+// takes effect at its end) before the write starts; Mux hold can only make it longer.
+static uint32_t parkwGapUs(const Settings& s) {
+  const uint32_t w = startLineDelayUs(s);
+  return w > s.mux_hold_us ? w : (uint32_t)s.mux_hold_us;
+}
+// V63es Park+write: how long a plane stays unparked before the park request. A smaller mux applies at once while
+// the beam is above row N (it would cut the frame) and at the frame's end once past it, so the request waits until
+// the beam is past row N + 2: every plane then shows whole scans. Plane time, if longer, sets it.
+static uint32_t parkwShowUs(const Settings& s) {
+  const unsigned hz = refreshEstimateHz(s);
+  uint32_t f = (uint32_t)(1250000UL / (hz ? hz : 1U));   // a frame, x1.25
+  if (s.osc < 8) f *= 2U;
+  const uint32_t pastN = f * (uint32_t)(s.mux_low + 2U) / 64U + 300U;
+  const uint32_t pt = planeUs(s);
+  return pt > pastN ? pt : pastN;
+}
 static uint32_t startLineWaitUs(const Settings& s) {
   if (!s.scan_flip || !muxLowUsed(s)) return 0;
+  if (s.mux_sync == MUX_PARKW) return parkwGapUs(s);      // V63es: always long enough (see parkwGapUs)
   const uint32_t w = startLineDelayUs(s);
   return w < s.mux_hold_us ? w : 0U;
 }
@@ -428,7 +474,7 @@ static void settingsClamp(Settings& s) {
   if (s.bits < 1 || s.bits > MAX_PLANES) s.bits = d.bits;
   if (s.transport >= T_COUNT) s.transport = d.transport;
   s.spi_clock &= 7; s.sda_swap &= 1; s.double_buf &= 1; s.scan_flip &= 1; s.vcomh &= 3; s.osc &= 15;
-  if (s.mux_sync > MUX_PARK) s.mux_sync = d.mux_sync;
+  if (s.mux_sync > MUX_PARKW) s.mux_sync = d.mux_sync;
   if (s.mux_low < 2 || s.mux_low > 16) s.mux_low = d.mux_low;
   if (s.mux_hold_us > MUX_HOLD_MAX) s.mux_hold_us = d.mux_hold_us;
   if (s.plane_t10 > PLANE_T10_MAX) s.plane_t10 = PLANE_T10_MAX;
@@ -458,8 +504,11 @@ static unsigned refreshEstimateHz(const Settings& s) {
   return (unsigned)(370000UL / ((unsigned long)s.divider * (s.precharge1 + s.precharge2 + 50U) * 64UL));
 }
 
+// V63er: tuning-demo "Show plane" mask (bit k = plane k shown, 1..15). Not part of Settings and never saved: it
+// starts at 15 (all) with every demo and outside the demo it stays 15.
+static uint8_t show_mask = 15;
 // HUD rows. Plane brightness rows exist only for planes in use; SPI rows say n/a on the I2C transport.
-enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3, R_TRANSPORT, R_SPI_CLOCK, R_LINES,
+enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3, R_SHOW, R_TRANSPORT, R_SPI_CLOCK, R_LINES,
                      R_BUFFER, R_PLANE_TIME, R_MUX, R_MUX_LOW, R_MUX_HOLD, R_PRE1, R_PRE2, R_OSC, R_DIVIDER, R_VCOMH,
                      R_SCAN, R_RESET, R_COUNT };   // V63en: R_SCAN
 static inline bool rowVisible(uint8_t r, const Settings& s) {
@@ -472,7 +521,7 @@ static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visibl
   return r;
 }
 static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_t ln, char* value, size_t vn) {
-  static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Transport",
+  static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Show plane", "Transport",
                                                    "SPI speed", "SPI lines", "Buffering", "Plane time", "Mux sync",
                                                    "Mux low", "Mux hold", "Precharge 1", "Precharge 2", "Osc freq",
                                                    "Divider", "VCOMH", "Beam", "Reset defaults"};
@@ -498,7 +547,15 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
       else snprintf(value, vn, "%u.%u ms", (unsigned)(s.plane_t10 / 100U), (unsigned)(s.plane_t10 % 100U / 10U));
       break;
     case R_SCAN: snprintf(value, vn, "%s", s.scan_flip ? "Down (C8)" : "Up (C0)"); break;   // V63en
-    case R_MUX: snprintf(value, vn, "%s", s.mux_sync == MUX_PARK ? "Park" : s.mux_sync == MUX_PULSE ? "Pulse" : s.mux_sync == MUX_REWRITE ? "Rewrite" : "Off"); break;
+    case R_SHOW: {                                                   // V63er: "5 (0,2)" = planes 0 and 2 shown
+      int at = snprintf(value, vn, "%u (", (unsigned)show_mask);
+      bool first = true;
+      for (unsigned k = 0; k < MAX_PLANES && at > 0 && at < (int)vn; ++k)
+        if ((show_mask >> k) & 1) { at += snprintf(value + at, vn - at, first ? "%u" : ",%u", k); first = false; }
+      if (at > 0 && at < (int)vn) snprintf(value + at, vn - at, ")");
+      break;
+    }
+    case R_MUX: snprintf(value, vn, "%s", s.mux_sync == MUX_PARKW ? "Park+write" : s.mux_sync == MUX_PARK ? "Park" : s.mux_sync == MUX_PULSE ? "Pulse" : s.mux_sync == MUX_REWRITE ? "Rewrite" : "Off"); break;
     case R_MUX_LOW: snprintf(value, vn, "%u rows A8 %02X", (unsigned)s.mux_low, (unsigned)(s.mux_low - 1)); break;
     case R_MUX_HOLD: {
       // V63eq: "!" = too short for the C8h start line (the beam cannot wrap within the hold): the parked rows ghost.
@@ -519,7 +576,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
 enum Change : uint8_t { CH_NONE = 0, CH_DRAW = 1, CH_HEADS = 2, CH_SETUP = 4, CH_RESTART = 8 };
 // V63ej: rows that may auto-repeat while Left/Right is held (cheap to apply; no panel restart, demo world or toggle).
 static inline bool rowRepeats(uint8_t r) {
-  return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_PLANE_TIME || r == R_MUX_LOW || r == R_MUX_HOLD ||
+  return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_SHOW || r == R_PLANE_TIME || r == R_MUX_LOW || r == R_MUX_HOLD ||
          r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER;
 }
 // V63ej: plane brightness steps by 1 per press; while held it speeds up (repeat = how many repeats so far).
@@ -538,10 +595,11 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
     case R_TRANSPORT: s.transport = spiOk ? (uint8_t)wrap(s.transport + d, 0, T_COUNT - 1) : (uint8_t)T_I2C; return CH_RESTART;
     case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, 7); return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_SCAN: s.scan_flip ^= 1; return CH_SETUP | CH_DRAW;   // V63en: C0h/C8h, planes mirrored to match
+    case R_SHOW: show_mask = (uint8_t)wrap(show_mask + d, 1, 15); return CH_HEADS;   // V63er (not saved)
     case R_LINES: s.sda_swap ^= 1; return s.transport != T_I2C ? CH_RESTART : CH_NONE;
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
     case R_PLANE_TIME: s.plane_t10 = planeTimeStep(s.plane_t10, d); return CH_HEADS;
-    case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PARK); return CH_HEADS;
+    case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PARKW); return CH_HEADS;
     case R_MUX_LOW: s.mux_low = (uint8_t)wrap(s.mux_low + d, 2, 16); return CH_HEADS;
     case R_MUX_HOLD: s.mux_hold_us = muxHoldStep(s.mux_hold_us, d); return CH_HEADS;
     case R_PRE1: s.precharge1 = (uint8_t)wrap(s.precharge1 + d, 1, 15); return CH_SETUP;
