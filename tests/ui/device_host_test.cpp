@@ -45,6 +45,15 @@ int main(int argc, char** argv) {
     CHECK((b[sizeof(EngineConfig) + 18] & 0xF0) == 0xC0 && (b[sizeof(EngineConfig) + 18] & 1) == (net_portal_enabled ? 1 : 0));
     press(16); }
 
+  // 3b. V63gr: Experimental > Demo mode cycles Auto -> Always -> Off -> Auto with Select, saved at EEPROM +20.
+  { app_state = STATE_MENU_EXPERIMENTAL; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXP_DEMO_MODE); menu_dirty = true; run(60);
+    CHECK(demo_mode == DEMO_AUTO);
+    press(16); CHECK(demo_mode == DEMO_ALWAYS);
+    FILE* f = fopen((dir + "/eeprom.bin").c_str(), "rb"); uint8_t b[sizeof(EngineConfig) + 21] = {};
+    CHECK(f && fread(b, 1, sizeof b, f) == sizeof b); if (f) fclose(f);
+    CHECK(b[sizeof(EngineConfig) + 20] == 0xE1);
+    press(16); CHECK(demo_mode == DEMO_OFF); press(16); CHECK(demo_mode == DEMO_AUTO); }
+
   // 4. On the OLED: grey gameplay on (Experimental > OLED Special Mode > Grey Gameplay).
   if (mode == 1) { app_state = STATE_MENU_OLED_SPECIAL; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OLED2_GAMEPLAY); menu_dirty = true; run(60); press(8); }
 
@@ -57,6 +66,18 @@ int main(int argc, char** argv) {
   const auto before = frame();
   devhost::look(600, 0); run(400);
   { const auto after = frame(); int diff = 0; for (int i = gy0 * 128; i < gy1 * 128; ++i) diff += before[i] != after[i]; CHECK(diff > 500); }
+
+  // 5b. V63gr: the demo camera. Auto: on after 12 s idle, and the desktop keys / mouse end it (before V63gr they
+  //     did not, so the desktop and browser simulators stayed in the demo). Always: input does not end it. Off: never.
+  CHECK(!player.auto_demo);
+  run(13000); CHECK(player.auto_demo);
+  press(1); CHECK(!player.auto_demo);                  // W
+  run(13000); CHECK(player.auto_demo);
+  devhost::look(10, 0); run(40); CHECK(!player.auto_demo);
+  demo_mode = DEMO_ALWAYS; run(100); CHECK(player.auto_demo);
+  press(1); CHECK(player.auto_demo);
+  demo_mode = DEMO_OFF; run(13000); CHECK(!player.auto_demo);
+  demo_mode = DEMO_AUTO; devhost::look(1, 0); run(40);
 
   // 6. Grey OLED: several brightness levels; dropping plane 1's contrast to 0 changes the picture, and only where
   //    plane 1 has a pixel.

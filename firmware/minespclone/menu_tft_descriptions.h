@@ -19,7 +19,8 @@ MENU_TFT_DESC(menu_desc_log_recompress_all, "\033[36mRecompress every .px1 log\0
 MENU_TFT_DESC(menu_desc_log_uncompress_all, "\033[36mTurn every .px1 log back into plain .txt.\033[0m Needs more flash; stops before the 128 KB log reserve.");
 MENU_TFT_DESC(menu_desc_others_memory, "\033[36mLive heap monitor:\033[0m free heap, largest free block and the lowest free heap, as bars against the most free heap seen. Left/Right reset; Select returns.");
 MENU_TFT_DESC(menu_desc_others_about, "\033[36mVersion, credits\033[0m and the story so far. Scroll with up/down; Select returns.");
-MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m the PX1 benchmark, USB keyboard, OLED 2-bit mode (OLED boards), settings and factory resets.");
+MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m the PX1 benchmark, USB keyboard, demo mode, OLED 2-bit mode (OLED boards), settings and factory resets.");
+MENU_TFT_DESC(menu_desc_exp_demo_mode, "\033[36mDemo camera in gameplay.\033[0m \033[97mAuto\033[0m: walks on its own after 12 s without input. \033[97mAlways\033[0m: always walks. \033[97mOff\033[0m: never.");
 MENU_TFT_DESC(menu_desc_exp_usb_host, "\033[36mUSB keyboard / mouse (ESP8266).\033[0m D+ to \033[97mD8\033[0m, D- to \033[97mD3\033[0m, 5 V and GND. Low-speed devices only. WASD, arrows, Space, Shift, E/Q, M, 1-3; mouse looks.");
 // V63dz/V63ea: OLED Special Mode
 MENU_TFT_DESC(menu_desc_exp_oled_special, "\033[36mOLED grey levels:\033[0m 1 to 4 bit planes shown in turn at their own contrast. The menu stays 1-bit. Tune in the demo; gameplay uses the applied settings.");
@@ -120,6 +121,7 @@ static const char menu_name_px1_window[] PROGMEM = "PX1 window";          // V63
 static const char menu_name_px1_table[] PROGMEM = "PX1 table";            // V63dh
 static const char menu_name_px1_bench[] PROGMEM = "Benchmark PX1-K";      // V63dk
 static const char menu_name_usb_host[] PROGMEM = "USB keyboard";          // V63gm
+static const char menu_name_demo_mode[] PROGMEM = "Demo mode";            // V63gr
 static const char menu_name_oled_special[] PROGMEM = "OLED Special Mode";  // V63dz
 static const char menu_name_oled2_gameplay[] PROGMEM = "Grey Gameplay";
 static const char menu_name_oled2_demo[] PROGMEM = "Tuning Demo";
@@ -274,6 +276,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_LOG_PX1_TABLE, menu_name_px1_table, menu_desc_log_px1_table, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_EXP_PX1_BENCH, menu_name_px1_bench, menu_desc_px1_bench, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_EXP_USB_HOST, menu_name_usb_host, menu_desc_exp_usb_host, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_EXP_DEMO_MODE, menu_name_demo_mode, menu_desc_exp_demo_mode, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_EXP_OLED_SPECIAL, menu_name_oled_special, menu_desc_exp_oled_special, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OLED_SPECIAL) },
   { MENU_ITEM_OLED2_GAMEPLAY, menu_name_oled2_gameplay, menu_desc_oled2_gameplay, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_DEMO, menu_name_oled2_demo, menu_desc_oled2_demo, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },

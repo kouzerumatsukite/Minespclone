@@ -162,7 +162,11 @@ static void updatePlayer(float dt) {
   }
   if (stop_requested) return;
 
-  if (!player.auto_demo && ws_ctrl.client_count == 0 && (now - player.last_input_ms > 12000)) {
+  // V63gr: Others > Experimental > Demo mode. Auto: on after 12 s without input and no web client, off at the next
+  // input (as before). Always: input moves you for a frame, then the demo carries on. Off: never.
+  if (demo_mode == DEMO_ALWAYS) player.auto_demo = true;
+  else if (demo_mode == DEMO_OFF) player.auto_demo = false;
+  else if (!player.auto_demo && ws_ctrl.client_count == 0 && (now - player.last_input_ms > 12000)) {
     player.auto_demo = true;
   }
 
