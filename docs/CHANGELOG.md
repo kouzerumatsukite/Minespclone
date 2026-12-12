@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gt — Roadmap brought up to date; V64 chunk residency plan (docs only)
+**Timestamp:** 2026-12-13 00:01 WITA (UTC+08:00)
+ROADMAP.md status parts checked against the source and DEVELOPMENT.md; V64 written as milestones R0–R7 (metrics, unknown is not air, column summaries, view-aware loading and eviction, ring-shift pre-save, two experiments). No code changed.
+Details: [V63gt_Roadmap_V64_Plan.md](version_history/V63gt_Roadmap_V64_Plan.md)
+
 # V63gs — Grey OLED: Mux high row (planes on 16..64 rows)
 **Timestamp:** 2026-12-12 23:26 WITA (UTC+08:00)
 New tuning row Mux high (16..64, default 64, saved, /oled2.cfg v11): planes use A8 (N-1) with offset / start line moved so they skip the parked rows; 48 rows scan 4/3 as often.
