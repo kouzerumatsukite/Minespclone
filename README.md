@@ -23,9 +23,9 @@ At the time of writing the streaming and `/files` work (V63o, V63p, V63q) is mer
 ## Components
 
 * `engine/` — WebAssembly bridge (`simulator.cpp`)
-* `web/` — Browser simulator (`simulator.html`, `lab.js`, `scene.js`, `engine.wasm`), map inspector (`map.html`), and the live status page (`status.html`)
+* `web/` — Device simulator (`simulator.html`: the whole firmware UI, built with Emscripten from `sim_main.cpp`), render lab (`renderlab.html`, `lab.js`, `scene.js`, `engine.wasm`), map inspector (`map.html`), and the live status page (`status.html`)
 * `firmware/` — ESP8266 / ESP32 firmware and the shared engine headers (`firmware/minespclone/minespclone.ino`)
-* `desktop/` — Native adapter and SDL2 desktop frontend (see `desktop/README.md`)
+* `desktop/` — Native adapter, the SDL2 renderer window, and the SDL2 device window with the firmware UI (`device_sdl.cpp` over `device_host.h`; see `desktop/README.md`)
 * `tests/` — Automated C++ and JavaScript test suites (`cpp/`, `javascript/`, `files/` for the `/files` handlers and page)
 * `tools/` — Helper scripts, including `gen_code_map.py` (regenerates `docs/MAP.md`) and the OLED preview tools
 * `examples/` — Standalone experiments (`oled_2bit_test`)
@@ -60,7 +60,9 @@ python3 -m http.server 8000
 - Double click `build-wasm.bat`
 - Double click `run-webserver.bat`
 
-Open **`http://localhost:8000/web/simulator.html`** in your browser *(use **Ctrl+Shift+R** after rebuilding to bypass cached `.wasm`)*.
+Open **`http://localhost:8000/web/renderlab.html`** for the render lab *(use **Ctrl+Shift+R** after rebuilding to bypass cached `.wasm`)*.
+
+**Device simulator (the firmware UI in the browser, V63gn):** needs [Emscripten](https://emscripten.org) (`em++` on PATH, e.g. `source ./emsdk_env.sh`). Run `sh build-sim.sh` (or `build-sim.bat`), which writes `web/sim.js` + `web/sim.wasm`, then open **`http://localhost:8000/web/simulator.html`**. It runs the same code as the desktop device window: TFT, OLED (with grey gameplay) or both, worlds and settings kept in the browser.
 
 ---
 

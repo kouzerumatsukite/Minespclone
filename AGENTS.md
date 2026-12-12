@@ -14,7 +14,7 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - `firmware/minespclone/`: engine and ESP firmware. Single translation unit, include order set in `minespclone.ino` and `engine.h`.
 - `desktop/`: native adapter and SDL2 frontend.
 - `engine/simulator.cpp`: WASM adapter used by `web/`.
-- `web/`: browser simulator and map inspector.
+- `web/`: device simulator (`simulator.html` + `sim_main.cpp`, Emscripten, the firmware UI via `desktop/device_host.h`), render lab (`renderlab.html`) and map inspector.
 - `tests/cpp`, `tests/javascript`: regression tests.
 - `docs/CHANGELOG.md` and `docs/version_history/`: release notes.
 - `docs/DEVELOPMENT.md`: live status board (also shown at `web/status.html`). `docs/ROADMAP.md`: vision and plans. `docs/MAP.md`: code index.

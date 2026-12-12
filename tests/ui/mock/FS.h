@@ -16,6 +16,25 @@ enum SeekMode { SeekSet = 0, SeekCur = 1, SeekEnd = 2 };
 static std::string g_fs_root = "/tmp/mock_fs";
 static size_t g_mock_fs_used = 0;   // reported by LittleFS.info() (V63be flash guard tests)
 static inline std::string mockRp(const char* p) { return g_fs_root + (p[0] == '/' ? "" : "/") + p; }
+// V63gn: the desktop / web device builds (desktop/device_host.h) use this layer too: no shell, and MinGW's mkdir
+// takes one argument.
+static inline int mockMkdir(const std::string& p) {
+#if defined(_WIN32)
+  return ::mkdir(p.c_str());
+#else
+  return ::mkdir(p.c_str(), 0755);
+#endif
+}
+static inline void mockRemoveTree(const std::string& p) {
+  struct stat st;
+  if (stat(p.c_str(), &st) != 0) return;
+  if (S_ISDIR(st.st_mode)) {
+    std::vector<std::string> names;
+    if (DIR* d = opendir(p.c_str())) { while (dirent* e = readdir(d)) if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..")) names.push_back(e->d_name); closedir(d); }
+    for (const std::string& n : names) mockRemoveTree(p + "/" + n);
+    ::rmdir(p.c_str());
+  } else ::remove(p.c_str());
+}
 struct FSInfo { size_t totalBytes = 2072576, usedBytes = 0, blockSize = 4096, pageSize = 256; size_t maxOpenFiles = 5, maxPathLength = 32; };
 class File {
   FILE* f_ = nullptr; std::string path_; bool dir_ = false;
@@ -59,15 +78,20 @@ public:
   void close() {}
 };
 struct MockLittleFS {
-  bool begin() { ::mkdir(g_fs_root.c_str(), 0755); return true; }
+  bool begin() { mockMkdir(g_fs_root); return true; }
   int formats = 0;                                   // V63cu: factory reset test
   void end() {}
-  bool format() { ++formats; return std::system(("rm -rf '" + g_fs_root + "' && mkdir -p '" + g_fs_root + "'").c_str()) == 0; }
+  bool format() { ++formats; mockRemoveTree(g_fs_root); return mockMkdir(g_fs_root) == 0; }
   bool exists(const char* p) { struct stat st; return stat(mockRp(p).c_str(), &st) == 0; }
-  bool mkdir(const char* p) { return ::mkdir(mockRp(p).c_str(), 0755) == 0; }
+  bool mkdir(const char* p) { return mockMkdir(mockRp(p)) == 0; }
   bool rmdir(const char* p) { return ::rmdir(mockRp(p).c_str()) == 0; }
   bool remove(const char* p) { return ::remove(mockRp(p).c_str()) == 0; }
-  bool rename(const char* a, const char* b) { return ::rename(mockRp(a).c_str(), mockRp(b).c_str()) == 0; }
+  bool rename(const char* a, const char* b) {
+#if defined(_WIN32)
+    ::remove(mockRp(b).c_str());                     // LittleFS replaces the target; Windows rename() does not
+#endif
+    return ::rename(mockRp(a).c_str(), mockRp(b).c_str()) == 0;
+  }
   bool info(FSInfo& i) { i = FSInfo(); i.usedBytes = g_mock_fs_used; return true; }
   size_t usedBytes() { return 0; }
   size_t totalBytes() { return 2072576; }

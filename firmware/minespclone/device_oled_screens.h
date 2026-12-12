@@ -242,6 +242,12 @@ static inline unsigned bayerValue(int x, int y, int bits) {
 // Each rank appears twice, so a tile shows 0, 2, 4, 6 or 8 dots (5 levels, switch points centred between them).
 // Packed one rank per nibble, cell (col, row) at bit 4 * (row * 4 + col): 1,5,7,3 / 7,3,1,5 -> 0x51373751.
 // Vertical sweep uses the transpose (2 wide, 4 tall): rows 1 7 / 5 3 / 7 1 / 3 5.
+// Why the transpose (V63gq, owner's design): interlace. HDDA and the plane renderers interlace by row (even rows one
+// frame, odd rows the next); V-Sweep draws columns and interlaces by column. Each row of 1 5 7 3 / 7 3 1 5 holds all
+// four thresholds, so each row field is a complete 5-level dither on its own and a field drawn at another moment
+// (camera turning) still shows the right tone. Read by columns the same matrix splits into {1, 7} and {5, 3}: one
+// field would get only the extreme thresholds, the other only the middle ones, and mid tones would comb / shimmer
+// between fields. So the matrix's 2-long side always runs along the interlace direction: 4x2 for rows, 2x4 for columns.
 static inline unsigned bayer42Value(int col, int row) {
   return (0x51373751U >> ((((unsigned)row & 1U) * 4U + ((unsigned)col & 3U)) * 4U)) & 15U;
 }

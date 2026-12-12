@@ -1,0 +1,2921 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minespclone V61B · Virtual Laboratory</title>
+<style>
+  :root {
+    --bg: #0f161e;
+    --surface: #16202a;
+    --surface-2: #1d2a37;
+    --border: #2b3c4e;
+    --border-hi: #3f5770;
+    --text: #e6edf3;
+    --muted: #8fa3b8;
+    --accent: #68b8b2;
+    --accent-hover: #7ecbc5;
+    --accent-bg: rgba(104, 184, 178, 0.14);
+    --warn: #e0a856;
+    --danger: #ff786b;
+    --radius: 8px;
+    --screen-width: 512px;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 20px 24px 48px;
+    font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+
+  .app {
+    max-width: 1640px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .scaled-content {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  /* Header */
+  header.topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+  .title-group {
+    flex: 1 1 320px;
+    min-width: 0;
+  }
+  .title-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 16px;
+  }
+  .title-group h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .badge {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-bg);
+    color: var(--accent);
+    border: 1px solid rgba(104, 184, 178, 0.35);
+  }
+  .title-group p {
+    margin: 4px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 12px;
+    border-radius: var(--radius);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: #9dd9ff;
+    text-decoration: none;
+    font-weight: 500;
+    font-size: 13px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .nav-link:hover {
+    background: var(--surface-2);
+    border-color: var(--border-hi);
+  }
+
+  /* Panels */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 14px;
+  }
+
+  .section-heading { margin: 0 0 10px; font-size: 15px; font-weight: 600; }
+
+  /* Toolbar Grid */
+  .toolbar-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+  }
+  .control-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding-right: 12px;
+    border-right: 1px solid var(--border);
+  }
+  .control-group:last-child {
+    border-right: none;
+    padding-right: 0;
+  }
+
+  label.field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  label.field span.lbl {
+    font-weight: 500;
+  }
+  label.check {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text);
+    font-size: 13.5px;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  button, input[type="number"], select {
+    font: inherit;
+    font-size: 13px;
+    color: var(--text);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    height: 32px;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  input[type="number"] {
+    width: 112px;
+    font-variant-numeric: tabular-nums;
+  }
+  input#pairs {
+    width: 64px;
+  }
+  button {
+    cursor: pointer;
+    font-weight: 500;
+    white-space: nowrap;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+  }
+  button svg {
+    width: 16px;
+    height: 16px;
+    flex-shrink: 0;
+  }
+  button:hover:not(:disabled) {
+    background: #243444;
+    border-color: var(--border-hi);
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  button.primary {
+    background: var(--accent-bg);
+    border-color: rgba(104, 184, 178, 0.45);
+    color: #b7ece8;
+  }
+  button.primary:hover:not(:disabled) {
+    background: rgba(104, 184, 178, 0.24);
+    border-color: var(--accent);
+  }
+  button[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+    color: #ffffff;
+    box-shadow: 0 0 0 1px rgba(104, 184, 178, 0.25);
+  }
+  input[type="checkbox"] {
+    accent-color: var(--accent);
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    cursor: pointer;
+  }
+
+  /* Playground Controls Container */
+  #playControls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .play-btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+  }
+  .play-btn-row button {
+    height: 38px;
+    padding: 0 14px;
+    font-size: 14px;
+    border-radius: 7px;
+    background: #18222c;
+  }
+  .play-btn-row button:hover:not(:disabled) {
+    background: #22303e;
+  }
+  .play-btn-row button[aria-pressed="true"] {
+    background: var(--accent-bg);
+    border-color: var(--accent);
+  }
+  .play-btn-row label.check {
+    padding: 0 6px;
+    height: 38px;
+  }
+
+  /* Console workspace column — fills full browser height on desktop, compact on mobile */
+  #wsConsole {
+    grid-column: 1;
+    grid-row: 1;
+    position: relative;
+    z-index: 1;
+    align-self: stretch;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 0;
+    max-height: calc(100vh - 24px);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    overflow: hidden;
+  }
+  #wsConsole[hidden] { display: none; }
+  @media (min-width: 961px) {
+    #playLayout.console-open:not(.solo) #wsConsole {
+      position: sticky;
+      top: 12px;
+      bottom: 12px;
+      height: calc(100vh - 24px);
+      align-self: center;
+    }
+  }
+
+  .console-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .console-title-wrap {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 8px;
+    min-width: 0;
+  }
+  .console-copy-group {
+    display: inline-flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .console-title-wrap .badge {
+    flex-shrink: 0;
+  }
+  .console-title-wrap h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .console-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    margin-left: auto;
+    gap: 4px;
+    min-width: 0;
+  }
+  .console-icon-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border-radius: 6px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .console-action-btn {
+    width: auto;
+    min-width: 0;
+    padding: 0 7px;
+    font: 11px/1 system-ui, sans-serif;
+    white-space: nowrap;
+  }
+  .console-icon-btn:hover {
+    color: var(--text);
+    border-color: var(--border-hi);
+  }
+  .console-icon-btn[aria-pressed="true"] {
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: rgba(104, 184, 178, 0.45);
+  }
+  .console-icon-btn svg {
+    width: 14px;
+    height: 14px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  #wsConsoleOutput {
+    flex: 1;
+    min-height: 140px;
+    margin: 0;
+    padding: 8px 10px;
+    background: #0b1118;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    overflow: auto;
+    position: relative;
+    font: 12px/18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: #cfe0f0;
+    overflow-anchor: none;
+    scrollbar-gutter: stable;
+  }
+  .console-virtual-spacer { width: 1px; pointer-events: none; }
+  .console-virtual-rows { position: relative; }
+  .console-line {
+    height: 20px;
+    line-height: 18px;
+    padding: 1px 0;
+    white-space: pre;
+    overflow: hidden;
+    text-overflow: clip;
+  }
+  .console-line .ts {
+    color: #5f748a;
+    margin-right: 6px;
+  }
+  .console-line.lvl-CMD { color: #8ad8d2; font-weight: 600; }
+  .console-line.lvl-SYSTEM { color: var(--muted); font-style: italic; }
+  .console-line.lvl-WARN { color: var(--warn); }
+  .console-line.lvl-ERROR { color: var(--danger); }
+
+  #wsConsoleSuggestions {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+  }
+  #wsConsoleSuggestions:empty { display: none; }
+  #wsConsoleSuggestions button {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--accent);
+    background: var(--accent-bg);
+    border-color: rgba(104, 184, 178, 0.35);
+  }
+
+  .console-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .console-command-field {
+    flex: 1;
+    min-width: 0;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 0 10px;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    background: #0b1118;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .console-command-field:focus-within {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(104, 184, 178, 0.18);
+  }
+  .console-command-prefix {
+    color: var(--accent);
+    font: 600 14px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    user-select: none;
+  }
+  .console-toolbar input {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    padding: 0;
+    border: 0 !important;
+    outline: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--text);
+    font: 13px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  .console-toolbar input::placeholder { color: var(--muted); opacity: 0.75; }
+  .console-send-btn {
+    height: 36px;
+    padding: 0 12px;
+    flex-shrink: 0;
+  }
+
+  #consoleSplitter {
+    grid-column: 2;
+    grid-row: 1;
+    display: none;
+    align-self: stretch;
+    height: auto;
+    max-height: calc(100vh - 64px);
+    cursor: col-resize;
+    touch-action: none;
+    border-radius: 6px;
+    background: linear-gradient(90deg, transparent 0 2px, var(--border) 2px 4px, transparent 4px);
+  }
+  @media (min-width: 961px) {
+    #playLayout.console-open:not(.solo) #consoleSplitter {
+      position: sticky;
+      top: 32px;
+      bottom: 32px;
+      height: calc(100vh - 64px);
+    }
+  }
+  #consoleSplitter:hover, #consoleSplitter.dragging {
+    background: linear-gradient(90deg, transparent 0 1px, var(--accent) 1px 5px, transparent 5px);
+  }
+  #playLayout.console-open {
+    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
+    gap: 10px;
+    align-items: start;
+  }
+  #playLayout.console-open.solo {
+    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
+    align-items: stretch;
+  }
+  #playLayout.console-open #wsConsole {
+    display: flex;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open #consoleSplitter {
+    display: block;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open:not(.solo) .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+    max-width: var(--screen-width);
+    justify-self: center;
+    align-self: start;
+    position: static;
+  }
+  #playLayout.console-open:not(.solo) #rayLab {
+    grid-column: 3;
+    grid-row: 2;
+    min-width: 0;
+    width: 100%;
+    align-self: start;
+  }
+  #playLayout.console-open.solo .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+    max-width: var(--screen-width);
+    justify-self: center;
+  }
+  #playLayout.console-open #wsConsole {
+    display: flex;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open #consoleSplitter {
+    display: block;
+    grid-row: 1 / span 2;
+  }
+  #playLayout.console-open:not(.solo) .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+    max-width: var(--screen-width);
+    justify-self: center;
+    align-self: start;
+    position: static;
+  }
+  #playLayout.console-open:not(.solo) #rayLab {
+    grid-column: 3;
+    grid-row: 2;
+    min-width: 0;
+    width: 100%;
+    align-self: start;
+  }
+  #playLayout.console-open.solo .viewport-card {
+    grid-column: 3;
+    grid-row: 1;
+    min-width: 0;
+  }
+
+  /* When console width leaves less than --screen-width, wrap viewport below console */
+  @media (min-width: 961px) {
+    #playLayout.console-open.console-wrapped {
+      grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
+      align-items: start;
+    }
+    #playLayout.console-open.console-wrapped #wsConsole {
+      position: relative;
+      top: auto;
+      bottom: auto;
+      height: calc(100vh - 24px);
+      max-height: calc(100vh - 24px);
+      min-height: 240px;
+      grid-column: 1;
+      grid-row: 1;
+    }
+    #playLayout.console-open.console-wrapped #consoleSplitter {
+      position: relative;
+      top: auto;
+      bottom: auto;
+      height: calc(100vh - 64px);
+      max-height: calc(100vh - 64px);
+      min-height: 200px;
+      align-self: stretch;
+      grid-column: 2;
+      grid-row: 1;
+    }
+    #playLayout.console-open.console-wrapped .viewport-card,
+    #playLayout.console-open.console-wrapped:not(.solo) .viewport-card,
+    #playLayout.console-open.console-wrapped.solo .viewport-card {
+      grid-column: 1 / -1;
+      grid-row: 2;
+      width: 100%;
+      max-width: var(--screen-width);
+      justify-self: center;
+      position: static;
+    }
+    #playLayout.console-open.console-wrapped #rayLab,
+    #playLayout.console-open.console-wrapped:not(.solo) #rayLab {
+      grid-column: 1 / -1;
+      grid-row: 3;
+      width: 100%;
+    }
+  }
+
+  .play-slider-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 2px 4px;
+  }
+  .play-slider-bar label.slider-lbl {
+    color: var(--muted);
+    font-size: 13.5px;
+    white-space: nowrap;
+  }
+  .play-slider-bar input[type="range"] {
+    flex: 1;
+    min-width: 140px;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 22px;
+    background: #23303d;
+    border-radius: 999px;
+    padding: 0 3px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .play-slider-bar input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  .play-slider-bar input[type="range"]::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  #sizeLabel {
+    min-width: 52px;
+    text-align: right;
+    color: var(--muted);
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Status Bar */
+  .status-strip {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px 16px;
+    padding: 8px 14px;
+    background: #121a23;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    font-size: 13px;
+  }
+  #status {
+    margin: 0;
+    color: var(--accent);
+    font-weight: 500;
+  }
+  #liveStatus {
+    margin: 0;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  #playHint {
+    margin: 0;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  .status-message { flex: 1; min-width: 0; }
+  #status { display: inline; font-weight: 700; }
+  .play-slider-bar { flex-wrap: wrap; }
+  .screen-size-controls { display: flex; align-items: center; gap: 12px; flex: 1 1 250px; min-width: 0; }
+  .screen-size-controls input[type="range"] { min-width: 60px; }
+  .ui-scale-controls { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-width: 0; }
+  .ui-scale-controls label.slider-lbl { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .ui-scale-controls input[type="range"] {
+    flex: 1;
+    width: auto;
+    min-width: 60px;
+    -webkit-appearance: none;
+    appearance: none;
+    height: 20px;
+    background: #23303d;
+    border-radius: 999px;
+    padding: 0 3px;
+    border: 1px solid var(--border);
+    cursor: pointer;
+  }
+  .ui-scale-controls input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  .ui-scale-controls input[type="range"]::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.45);
+    cursor: pointer;
+  }
+  #uiScaleLabel { width: 58px; min-width: 52px; height: 28px; padding: 3px 6px; text-align: right; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+  .play-slider-bar button { flex-shrink: 0; height: 38px; }
+  #plotToggle[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
+  #plotToggle:active, #pause:active { transform: translateY(1px); }
+
+  /* Main Viewport + Inspector Workspace — vertically centered viewport */
+  /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
+  #playLayout {
+    display: grid;
+    grid-template-columns: minmax(256px, var(--screen-width)) minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+  }
+  #playLayout.solo {
+    grid-template-columns: minmax(256px, var(--screen-width));
+    justify-content: center;
+  }
+  .viewport-card {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    align-self: start;
+    width: 100%;
+  }
+  /* Match the console's two-edge sticky behavior: hold the nearer viewport
+     edge while scrolling, then release when the inspector's row runs out. */
+  @media (min-width: 961px) {
+    #playLayout:not(.solo):not(.inspector-wrapped) .viewport-card:not(.touch-layout) {
+      position: sticky;
+      top: 12px;
+      bottom: 12px;
+      align-self: center;
+    }
+  }
+  #outputMode option[hidden] { display: none; }
+  .card-header {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px 10px;
+  }
+  .renderer-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;}
+  .interaction-modes {display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:7px;background:var(--bg);max-width:100%;}
+  .interaction-modes[hidden] {display:none!important;}
+  .interaction-modes button {height:28px;padding:0 8px;gap:5px;border:1px solid transparent;background:transparent;color:var(--muted);box-shadow:none;font-size:12px;}
+  .interaction-modes button[aria-pressed="true"] {background:var(--accent-bg);color:var(--accent);border-color:transparent;box-shadow:none;}
+  .interaction-modes button svg {width:14px;height:14px;}
+  .interaction-modes button:focus-visible {outline:2px solid var(--accent);outline-offset:1px;}
+  .viewport-card #renderStats {flex-basis:100%;text-align:right;}
+  .viewport-card .card-header select {min-width:0;max-width:100%;}
+  .viewport-card .card-header label.field {min-width:0;max-width:100%;}
+  .card-header h2 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  #renderStats {
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  #view {
+    display: block;
+    width: 100%;
+    aspect-ratio: 128 / 112;
+    image-rendering: pixelated;
+    background: #0a0f14;
+    border: 1px solid var(--border-hi);
+    border-radius: 6px;
+    touch-action: none;
+  }
+
+  #rayLab {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    align-self: center;
+  }
+  #rayLab[hidden] {
+    display: none;
+  }
+  .inspector-desc {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+  }
+  .inspector-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 10px;
+    background: #111820;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  #rayPlot {
+    display: block;
+    width: auto;
+    height: auto;
+    cursor: crosshair;
+  }
+  .ray-workspace {display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;container:ray-workspace / inline-size;}
+  .ray-canvas-wrap {flex:1 1 440px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;}
+  .ray-scroll {overflow:hidden;height:clamp(440px,65vh,720px);border:1px solid var(--border-hi);border-radius:6px;background:#0d141c;overscroll-behavior:contain;}
+  .ray-zoom {display:flex;flex-wrap:wrap;align-items:center;gap:8px;color:var(--muted);font-size:12px;}
+  .ray-zoom input {flex:1 1 0;min-width:0;margin:0;accent-color:var(--accent);}
+  #rayZoomValue {flex:0 0 100px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+  .ray-zoom button[aria-pressed="true"] {color:var(--accent);border-color:var(--accent);}
+  .ray-zoom button {padding:4px 8px;font-size:12px;}
+  #rayDetails {flex:1 1 260px;min-width:0;padding:12px;background:#111820;border:1px solid var(--border);border-radius:6px;display:grid;gap:10px;}
+  .ray-head {display:flex;justify-content:space-between;align-items:center;gap:8px;color:var(--accent);font-size:13px;font-weight:600;}
+  .ray-meta {font-size:12px;color:var(--muted);}
+  .ray-stats {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+  .ray-stat[hidden] {display:none!important;}
+  .ray-stat {min-width:0;display:grid;gap:3px;}
+  .ray-stat span:first-child {font-size:11px;color:var(--muted);}
+  .ray-stat span:last-child {font-size:18px;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;}
+  .ray-section {border-top:1px solid var(--border);padding-top:9px;display:grid;gap:7px;}
+  .ray-visit {display:grid;grid-template-columns:24px minmax(0,1fr) 32px;gap:8px;align-items:center;font-size:12px;font-variant-numeric:tabular-nums;}
+  .ray-bar {height:7px;border-radius:4px;background:#253541;overflow:hidden;}
+  .ray-bar span {display:block;height:100%;width:0;background:currentColor;border-radius:4px;}
+  .ray-hit {display:flex;justify-content:space-between;gap:8px;font-size:12px;flex-wrap:wrap;}
+  .ray-hit span:first-child {color:var(--muted);}
+  .ray-hit span:last-child {font-variant-numeric:tabular-nums;}
+  @media(max-width:700px){.ray-canvas-wrap,#rayDetails{flex-basis:100%;}.ray-scroll{height:clamp(320px,55vh,520px);}}
+  .ray-table-heading {display:none;}
+  .ray-outcome {display:grid;align-content:start;gap:10px;min-width:0;}
+  /* Match the actual flex wrap: 440px plot + 260px details + 12px gap. */
+  @container ray-workspace (width < 712px) {
+    .ray-canvas-wrap, #rayDetails {flex-basis:100%;}
+    #rayDetails {grid-template-columns:minmax(0,1fr);gap:8px;}
+    #rayDetails > .ray-head, #rayDetails > .ray-meta,
+    #rayDetails > .legend {grid-column:1/-1;}
+    #rayDetails > #raySliceInfo, #rayDetails > #rayPixelInfo {margin:0;}
+    #rayDetails .ray-table-heading {display:block;font-size:12px;color:var(--accent);font-weight:600;margin-bottom:3px;}
+    #rayDetails .ray-stats, #rayDetails .ray-section {
+      grid-template-columns:minmax(0,1fr);align-content:start;gap:0;
+      border:0;padding:0;
+    }
+    #rayDetails .ray-result-table {border-top:1px solid var(--border);padding-top:8px;}
+    #rayDetails .ray-stat, #rayDetails .ray-hit {
+      display:grid;grid-template-columns:minmax(0,1fr) minmax(0,max-content);align-items:center;
+      gap:8px;min-height:24px;padding:3px 0;border-bottom:1px solid var(--border);
+    }
+    #rayDetails .ray-stat:last-child, #rayDetails .ray-hit:last-child {border-bottom:none;}
+    #rayDetails .ray-stat span:first-child, #rayDetails .ray-hit span:first-child {font-size:12px;}
+    #rayDetails .ray-stat span:last-child, #rayDetails .ray-hit span:last-child {
+      font-size:13px;font-weight:600;text-align:right;overflow-wrap:anywhere;min-width:0;
+    }
+    #rayDetails .ray-visit {min-height:24px;}
+    #rayDetails .ray-section > .ray-meta {color:var(--accent);font-weight:600;margin-bottom:3px;}
+    #rayDetails .ray-outcome {border-top:1px solid var(--border);padding-top:8px;gap:8px;}
+  }
+  @container ray-workspace (450px <= width < 712px) {
+    #rayDetails {grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px;align-items:start;}
+    #rayDetails > #raySliceInfo {grid-column:1;}
+    #rayDetails > #rayPixelInfo {grid-column:2;text-align:right;}
+    #rayDetails .ray-outcome {border-top:0;border-left:1px solid var(--border);padding:0 0 0 12px;}
+  }
+  /* A mobile viewport forces wrapping even when the workspace is wide. */
+  @media(max-width:700px){
+    #rayDetails .ray-outcome {min-width:0;}
+  }
+  .legend {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+
+  .limit-sliders { display:grid; grid-template-columns: repeat(auto-fit,minmax(240px,1fr)); gap:12px 24px; margin:12px 0; }
+  .limit-slider { display:grid; grid-template-columns: 1fr auto; gap:6px 12px; align-items:center; color:var(--muted); font-size:13px; }
+  .limit-slider input[type="range"] { grid-column:1; grid-row:2; width:100%; min-width:0; accent-color:var(--accent); cursor:pointer; margin:0; }
+  .limit-slider input[type="number"] {width:78px; grid-column:2; grid-row:2; min-width:44px; text-align:right; font-variant-numeric:tabular-nums; color:var(--text); }
+
+  /* Metrics & Profiling Grid */
+  .metrics-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 16px;
+    align-items: start;
+  }
+  .metrics-grid h2 {
+    margin: 0 0 8px;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .metrics-grid p.sub {
+    margin: 0 0 10px;
+    color: var(--muted);
+    font-size: 12.5px;
+  }
+
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+  }
+  th {
+    color: var(--muted);
+    font-weight: 600;
+    background: #121a23;
+  }
+  td:first-child, th:first-child {
+    text-align: left;
+  }
+  tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  #hist h3 {
+    margin: 10px 0 4px;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  .hist-row {
+    display: grid;
+    grid-template-columns: 110px 1fr;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-variant-numeric: tabular-nums;
+    margin: 2px 0;
+  }
+  .bar-track {
+    background: #10171f;
+    border-radius: 3px;
+    height: 10px;
+    overflow: hidden;
+  }
+  .bar {
+    display: block;
+    background: var(--accent);
+    height: 100%;
+    border-radius: 3px;
+  }
+
+  pre#profile {
+    margin: 0;
+    background: #10171f;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 10px 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    line-height: 1.5;
+    max-height: 360px;
+    overflow: auto;
+    color: #cfe0f0;
+  }
+
+  footer.footnote {
+    color: var(--muted);
+    font-size: 12px;
+    text-align: center;
+    padding-top: 4px;
+  }
+
+  @media (min-width: 1201px) {
+    #playLayout.console-open:not(.solo) {
+      grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, var(--screen-width)) minmax(280px, 1fr);
+      align-items: start;
+    }
+    #playLayout.console-open:not(.solo) #wsConsole,
+    #playLayout.console-open:not(.solo) #consoleSplitter {
+      grid-row: 1;
+    }
+    #playLayout.console-open:not(.solo) .viewport-card {
+      max-width: none;
+      justify-self: stretch;
+    }
+    #playLayout.console-open:not(.solo) #rayLab {
+      grid-column: 4;
+      grid-row: 1;
+    }
+  }
+
+  @media (max-width: 960px) {
+    #playLayout,#playLayout.console-open,#playLayout.console-open.solo{grid-template-columns:minmax(0,1fr);gap:12px}
+    #playLayout.console-open #wsConsole{grid-column:1;grid-row:1;height:clamp(240px, 42vh, 360px);min-height:240px;max-height:42vh}
+    #playLayout.console-open #consoleSplitter{display:none}
+    #playLayout.console-open .viewport-card,#playLayout.console-open:not(.solo) .viewport-card{grid-column:1;grid-row:2;max-width:var(--screen-width);justify-self:center}
+    #playLayout.console-open #rayLab,#playLayout.console-open:not(.solo) #rayLab{grid-column:1;grid-row:3}
+    .viewport-card {
+      max-width: var(--screen-width);
+      margin: 0 auto;
+    }
+    .control-group {
+      border-right: none;
+      padding-right: 0;
+    }
+  }
+  #touchControls[hidden]{display:none!important}
+  /* Two-thumb layout: movement stays on the left, all five actions on the right. */
+  #touchControls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:190px;gap:8px;touch-action:none;user-select:none}
+  #joystick{grid-column:1;grid-row:1;width:100%;height:190px;min-width:0;position:relative;touch-action:none;background:var(--bg);border:1px solid var(--border-hi);border-radius:12px;overflow:visible}
+  #joyBase{position:absolute;left:50%;top:50%;width:90px;height:90px;transform:translate(-50%,-50%);border:1px solid var(--border-hi);border-radius:50%;pointer-events:none}
+  #stick{position:absolute;left:50%;top:50%;width:46px;height:46px;border-radius:50%;background:var(--accent);transform:translate(-50%,-50%);pointer-events:none}
+  .touchSides{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:6px;min-width:0;min-height:0}
+  .touchStack{display:contents}
+  .touchStack button{min-width:0;width:100%;height:100%;min-height:0;padding:0 6px;font-size:clamp(12px,3.2vw,16px);font-weight:600;touch-action:none}
+  #touchPick{grid-column:1;grid-row:1}
+  #touchMine{grid-column:2;grid-row:1}
+  #touchPlace{grid-column:1;grid-row:2}
+  #touchJump{grid-column:2;grid-row:2}
+  #touchSneak{grid-column:1 / -1;grid-row:3}
+  #heldBlock{color:var(--accent);font-size:13px}
+  @media(max-width:960px){#playLayout.solo{grid-template-columns:minmax(0,1fr)}.metrics-grid{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+
+  /* Keep the heat scale adjacent to the viewport in both input layouts. */
+  .viewport-card > .card-header { order: 0; }
+  .viewport-card > #view { order: 1; }
+  .viewport-card > #metricLegend, .viewport-card > #visitRGBLegend { order: 2; }
+  .viewport-card > #metricPanel { order: 3; }
+  .viewport-card > #heldBlock { order: 4; }
+  .viewport-card > #touchControls { order: 5; }
+  .viewport-card > #blockPalette { order: 6; }
+  .viewport-card.touch-layout > #metricPanel { order: 1; }
+  .viewport-card.touch-layout > #metricLegend { order: 2; }
+  .viewport-card.touch-layout > #view { order: 3; }
+  #blockPalette{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:100%;}
+  /* Scalar diagnostic inspector; scoped to avoid changing gameplay controls. */
+  #metricLegend, #metricPanel { font-size:12px; color:var(--muted); min-width:0; }
+  #metricLegend { display:grid; gap:8px; padding:4px 0 0; }
+  #metricLegend[hidden], #metricPanel[hidden] { display:none!important; }
+  .metric-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:600; }
+  .metric-palette { display:flex; padding:2px; gap:2px; border:1px solid var(--border); border-radius:7px; background:var(--bg); }
+  .metric-palette button { height:24px; padding:0 12px; border:1px solid transparent; background:transparent; color:var(--muted); font-size:11px; box-shadow:none; }
+  .metric-palette button[aria-pressed=true] { color:var(--accent); background:var(--accent-bg); border-color:transparent; box-shadow:none; }
+  #metricGradient { display:block; width:100%; height:12px; padding:0; border:1px solid var(--border-hi); border-radius:4px; background:linear-gradient(to right,#000,#fff); }
+  .metric-row { display:grid; grid-template-columns:46px minmax(0,1fr) 44px 56px; align-items:center; gap:8px; min-height:26px; }
+  .metric-value { color:var(--text); text-align:right; font-variant-numeric:tabular-nums; }
+  .metric-auto { display:flex; align-items:center; gap:5px; justify-content:flex-end; cursor:pointer; }
+  #metricAuto { width:13px; height:13px; }
+  #metricGammaReset { justify-self:end; width:26px; height:26px; padding:0; color:var(--muted); background:transparent; font-size:17px; }
+  .metric-row input[type=range] { appearance:none; -webkit-appearance:none; width:100%; min-width:0; margin:0; height:24px; background:transparent; cursor:pointer; }
+  .metric-row input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:4px; background:linear-gradient(to right,var(--accent) 0 var(--metric-fill,0%),var(--border) var(--metric-fill,0%) 100%); }
+  .metric-row input[type=range]::-moz-range-track { height:4px; border-radius:4px; background:var(--border); }
+  .metric-row input[type=range]::-moz-range-progress { height:4px; border-radius:4px; background:var(--accent); }
+  .metric-row input[type=range]::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:13px; height:13px; margin-top:-4.5px; border:1px solid var(--accent-hover); border-radius:50%; background:var(--accent); }
+  .metric-row input[type=range]::-moz-range-thumb { width:11px; height:11px; border:1px solid var(--accent-hover); border-radius:50%; background:var(--accent); }
+  .metric-row input[type=range]:disabled { opacity:.38; cursor:default; }
+  #metricGradient:disabled {opacity:1;cursor:default;}
+  .metric-palette button:disabled[aria-pressed=true] {opacity:1;}
+  #metricLegend :focus-visible { outline:2px solid var(--accent); outline-offset:3px; }
+  #metricPanel { display:grid; gap:6px; padding-top:8px; border-top:1px solid var(--border); }
+  .metric-stats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+  .metric-stats > div { display:grid; gap:1px; }
+  .metric-stats > div > span:first-child { font-size:10px; text-transform:uppercase; letter-spacing:.06em; }
+  .metric-stats > div > span:last-child { font-size:17px; font-weight:600; color:var(--text); font-variant-numeric:tabular-nums; }
+  #metricHist { width:100%; height:40px; display:block; border-bottom:1px solid var(--border); }
+  #metricDescription { font-size:11px; line-height:1.4; }
+  @media(max-width:400px) { .metric-row { grid-template-columns:40px minmax(0,1fr) 38px 50px; gap:5px; } }
+
+  /* Responsive ray toolbar: equal-height tiles, whole-group wrapping. */
+  .inspector-controls {gap:10px 14px;align-items:stretch;}
+  .ray-tool-group {min-width:0;display:flex;flex-direction:column;gap:5px;flex:1 1 0;}
+  .ray-tool-group.axis-group {flex:0 0 96px;}
+  .ray-tool-group.grid-group {flex:1 1 180px;}
+  .ray-tool-group.overlay-group {flex:1.35 1 248px;}
+  .ray-tool-label {font-size:11px;color:var(--muted);font-weight:500;}
+  .ray-tool-tiles {display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;}
+  .axis-group .ray-tool-tiles {grid-template-columns:repeat(2,minmax(0,1fr));}
+  .ray-tile {position:relative;min-width:0;cursor:pointer;}
+  .ray-tile input {position:absolute;opacity:0;width:100%;height:100%;margin:0;inset:0;cursor:pointer;}
+  .ray-tile span {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;height:54px;padding:3px 2px;border:1px solid var(--border);border-radius:6px;background:var(--surface-2);color:var(--muted);font-size:11px;white-space:nowrap;}
+  .ray-tile svg {width:17px;height:17px;flex:none;}
+  .ray-tile input:checked + span {color:var(--accent);background:var(--accent-bg);border-color:var(--accent);}
+  .ray-tile input:hover + span {border-color:var(--border-hi);}
+  .ray-tile input:focus-visible + span {outline:2px solid var(--accent);outline-offset:2px;}
+  .axis-group select {position:absolute;width:1px;height:1px;opacity:0;pointer-events:none;}
+  @media(max-width:400px){.ray-tool-group.axis-group {flex:1 1 100%;}}
+
+  /* Scene and world setup share a row whenever space permits. */
+  .setup-workspace { display:flex; flex-wrap:wrap; gap:16px; align-items:stretch; }
+  .setup-workspace > .panel { flex:1 1 540px; min-width:0; }
+  .setup-workspace > .panel:first-child { flex-basis:620px; }
+  .setup-workspace .control-group { min-width:0; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="title-group">
+      <div class="title-row">
+        <h1>Minespclone V61B<span class="badge">WASM Lab</span></h1>
+        <div class="ui-scale-controls">
+          <label class="slider-lbl" for="uiScale">UI scale</label>
+          <input type="range" id="uiScale" min="50" max="125" step="5" value="100">
+          <input id="uiScaleLabel" aria-label="UI scale percentage" type="number" min="50" max="125" step="5" value="75">
+        </div>
+      </div>
+      <p>Shared C++ engine · WebAssembly virtual laboratory</p>
+    </div>
+    <a class="nav-link" href="map.html">Open world map laboratory →</a>
+  </header>
+
+  <div class="scaled-content">
+  <div class="setup-workspace">
+  <section class="panel" aria-labelledby="sceneHeading">
+    <h2 class="section-heading" id="sceneHeading">Scene management</h2>
+    <div class="toolbar-groups">
+      <div class="control-group">
+        <select id="sceneList" aria-label="Saved scenes"><option value="">Working world</option></select>
+        <button id="saveScene" disabled>Save scene</button>
+        <button id="copyScene" disabled>Copy scene</button>
+        <button id="importScene" disabled>Import code</button>
+        <button id="importFile" disabled>Import file</button>
+        <button id="exportArchive" disabled>Export archive</button>
+        <input id="sceneFile" type="file" accept=".mescene,.json,.txt,application/octet-stream" hidden>
+        <button id="reload" disabled>Load scene</button>
+        <button id="deleteScene" disabled>Delete scene</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="worldHeading">
+    <h2 class="section-heading" id="worldHeading">World generation</h2>
+    <div class="toolbar-groups">
+      <div class="control-group">
+        <label class="field"><span class="lbl">Terrain</span>
+          <select id="preset">
+            <option value="0">Plains</option>
+            <option value="1">Hills</option>
+            <option value="2">Mountains</option>
+            <option value="3">Superflat</option>
+            <option value="4">Riverlands</option>
+            <option value="5">Desert</option>
+            <option value="6">Snowlands</option>
+            <option value="7">Ocean</option>
+            <option value="8">Mixed</option>
+          </select>
+        </label>
+        <label class="field"><span class="lbl">Seed</span>
+          <input id="seed" type="number" min="0" max="4294967295" step="1" value="0">
+        </label>
+        <button id="randomSeed">Random seed</button>
+        <label class="field"><span class="lbl">Generator</span>
+          <select id="generator">
+            <option value="7" selected>V59i</option>
+            <option value="6">V59h</option>
+            <option value="5">V59g</option>
+            <option value="4">V59f</option>
+            <option value="3">V59e</option>
+            <option value="2">V59d</option>
+            <option value="1">V59c</option>
+            <option value="0">V59b legacy</option>
+          </select>
+        </label>
+        <button id="reset" class="primary" disabled>Generate new world</button>
+      </div>
+
+    </div>
+  </section>
+
+  </div>
+
+  <div class="status-strip">
+    <div class="status-message"><p id="status" role="status">Loading WASM…</p> <span id="playHint"></span></div>
+    <p id="liveStatus">Live</p>
+  </div>
+
+  <div class="play-slider-bar" aria-label="Playground controls">
+      <button id="consoleToggle" type="button" aria-expanded="false">Show console</button>
+      <button id="pause">
+        <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <line x1="10" y1="9" x2="10" y2="15"></line>
+          <line x1="14" y1="9" x2="14" y2="15"></line>
+        </svg>
+        <span id="pauseText">Pause game</span>
+      </button>
+    <div class="screen-size-controls">
+    <label class="slider-lbl" for="screenSize">Screen size</label>
+    <input type="range" id="screenSize" min="256" max="960" step="16" value="512">
+    <input id="sizeLabel" aria-label="Screen size in pixels" type="number" min="256" max="960" step="16" value="512">
+    </div>
+    <input type="checkbox" id="showPlot" checked hidden>
+    <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab">Show ray slice plot</button>
+  </div>
+
+  <div id="playLayout">
+    <section id="wsConsole" class="panel" hidden aria-label="Simulator console">
+      <div class="console-header">
+        <div class="console-title-wrap">
+          <h2>Console</h2>
+          <span id="wsConsoleStatus" class="badge" role="status">Local WASM</span>
+          <span class="console-copy-group">
+            <button class="console-icon-btn console-action-btn" id="wsConsoleCopyVisible" type="button" title="Copy visible lines" aria-label="Copy visible lines">Copy view</button>
+            <button class="console-icon-btn console-action-btn" id="wsConsoleCopyAll" type="button" title="Copy complete history" aria-label="Copy complete history">Copy all</button>
+            <button class="console-icon-btn console-action-btn" id="wsConsoleDownload" type="button" title="Download complete history" aria-label="Download complete history">TXT</button>
+          </span>
+        </div>
+        <div class="console-actions">
+          <button class="console-icon-btn" id="wsConsoleTimestamp" type="button" aria-pressed="true" title="Toggle timestamps" aria-label="Toggle timestamps">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 1.8"/></svg>
+          </button>
+          <button class="console-icon-btn" id="wsConsoleAutoscroll" type="button" aria-pressed="true" title="Toggle autoscroll" aria-label="Toggle autoscroll">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v12m-4-4 4 4 4-4M5 20h14"/></svg>
+          </button>
+          <button class="console-icon-btn" id="wsConsoleClear" type="button" title="Clear console" aria-label="Clear console">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7"/></svg>
+          </button>
+          <button class="console-icon-btn" id="wsConsoleClose" type="button" title="Close console" aria-label="Close console">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+          </button>
+        </div>
+      </div>
+      <form id="wsConsoleForm" class="console-toolbar">
+        <label class="console-command-field" for="wsConsoleCommand">
+          <span class="console-command-prefix">/</span>
+          <input id="wsConsoleCommand" type="text" maxlength="95" autocomplete="off" spellcheck="false" placeholder="help, tp, set…" aria-label="Console command">
+        </label>
+        <button class="primary console-send-btn" type="submit" title="Run command">Run</button>
+      </form>
+      <div id="wsConsoleSuggestions"></div>
+      <div id="wsConsoleOutput" role="log" aria-live="polite"></div>
+    </section>
+    <div id="consoleSplitter" role="separator" aria-label="Resize console" aria-orientation="vertical" tabindex="0"></div>
+    <div class="panel viewport-card">
+      <div class="card-header">
+        <h2 id="viewportTitle">Viewport (128 × 112 RGB565)</h2>
+        <div class="renderer-controls">
+        <label class="field"><span class="lbl">Renderer</span>
+          <select id="mode">
+            <option value="0,4">HDDA</option>
+            <option value="1,4">Vertical Sweep 4</option>
+<option value="1,8">Vertical Sweep 8</option>
+<option value="1,16">Vertical Sweep 16</option>
+<option value="1,32">Vertical Sweep 32</option>
+<option value="1,64">Vertical Sweep 64</option>
+<option value="1,128">Vertical Sweep 128</option>
+<option value="3,4">Plane AoS 4</option>
+<option value="3,8">Plane AoS 8</option>
+<option value="3,16">Plane AoS 16</option>
+<option value="3,32">Plane AoS 32</option>
+<option value="3,64">Plane AoS 64</option>
+<option value="3,128">Plane AoS 128</option>
+<option value="2,4">Plane SoA 4</option>
+<option value="2,8">Plane SoA 8</option>
+<option value="2,16" selected>Plane SoA 16</option>
+<option value="2,32">Plane SoA 32</option>
+<option value="2,64">Plane SoA 64</option>
+<option value="2,128">Plane SoA 128</option>
+</select>
+        </label>
+        </div>
+        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Voxel boundaries</option><option value="28">Voxel edges</option><option value="29">Face wireframe</option><option value="30">Normal map (global)</option><option value="31">Normal map (local)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
+        <div id="interactionModes" class="interaction-modes" role="group" aria-label="Viewport interaction">
+      <button id="playMode" type="button" aria-pressed="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="6" y="3" width="12" height="18" rx="6"></rect>
+          <line x1="12" y1="7" x2="12" y2="11"></line>
+        </svg>
+        <span>Play</span>
+      </button>
+      <button id="selectMode" type="button" aria-pressed="false" title="Click to select ray plot">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"></circle>
+          <line x1="12" y1="2" x2="12" y2="6"></line>
+          <line x1="12" y1="18" x2="12" y2="22"></line>
+          <line x1="2" y1="12" x2="6" y2="12"></line>
+          <line x1="18" y1="12" x2="22" y2="12"></line>
+        </svg>
+        <span>Select ray</span>
+      </button>
+        </div>
+        <span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
+      </div>
+<div id="visitRGBLegend" hidden style="font-size:12px;color:var(--muted)"><span style="color:#aaa">Gray: 1³ (⅓)</span> · <span style="color:#ff6666">R: 2³</span> · <span style="color:#70d780">G: 4³</span> · <span style="color:#88aaff">B: 8³</span> (⅔ each)<div id="visitRGBScale"></div></div>
+<div id="metricPanel" hidden>
+  <canvas id="metricHist" width="256" height="48" aria-label="Counter histogram"></canvas>
+    <div id="metricStats" class="metric-stats">
+    <div><span>Min</span><span id="metricMin">0</span></div>
+    <div><span>Mean</span><span id="metricMean">0.00</span></div>
+    <div><span>Max</span><span id="metricPeak">0</span></div>
+  </div>
+  <div id="metricDescription">Selected max and gamma. Weighted cost is an estimate, not CPU cycles.</div>
+</div>
+<div id="metricLegend" hidden>
+  <div class="metric-heading">
+    <span>Visualization</span>
+    <div class="metric-palette" role="group" aria-label="Color palette">
+      <button id="metricGray" type="button" aria-pressed="true">Gray</button>
+      <button id="metricHeat" type="button" aria-pressed="false">Heat</button>
+    </div>
+  </div>
+  <button id="metricGradient" type="button" title="Toggle grayscale / heatmap" aria-label="Toggle grayscale / heatmap"></button>
+  <div class="metric-row">
+    <label for="metricMax">Range</label>
+    <input id="metricMax" type="range" min="1" max="255" value="255">
+    <span id="metricScale" class="metric-value">255</span>
+    <label class="metric-auto"><input id="metricAuto" type="checkbox" title="Automatic maximum">Auto</label>
+  </div>
+  <div class="metric-row">
+    <label for="metricGamma">Gamma</label>
+    <input id="metricGamma" type="range" min="0.2" max="5" step="0.1" value="1">
+    <span id="metricGammaValue" class="metric-value">1.0</span>
+    <button id="metricGammaReset" type="button" title="Reset gamma" aria-label="Reset gamma">↺</button>
+  </div>
+</div>
+      <canvas id="view" width="128" height="112"></canvas>
+      <div id="heldBlock">Selected block: Cobblestone</div>
+      <div id="blockPalette" aria-label="Choose placement block"></div>
+      <div id="touchControls" hidden>
+        <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
+        <div class="touchSides">
+          <div class="touchStack touchLeft">
+            <button id="touchPick">Copy</button>
+            <button id="touchMine">Mine</button>
+            <button id="touchPlace">Place</button>
+          </div>
+          <div class="touchStack touchRight">
+            <button id="touchJump">Jump</button>
+            <button id="touchSneak">Sneak</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <section id="rayLab" class="panel">
+      <div class="card-header">
+        <h2 id="rayTraceTitle">Ray slice inspector · HDDA reference</h2><label class="field">Trace <select id="rayTraceSource"><option value="auto" selected>Follow renderer</option><option value="hdda">HDDA reference</option><option value="sweep">Y-Sweep native</option><option value="plane">Plane Sweep native</option></select></label>
+      </div>
+      <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover anywhere in the plot to select the closest ray direction, even beyond its hit. Hover a pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock. Left-drag to pan; wheel to zoom.</p>
+      <div class="inspector-controls">
+        <div class="ray-tool-group axis-group" role="group" aria-label="Slice axis"><div class="ray-tool-label">Slice axis</div><select id="rayAxis" tabindex="-1" aria-hidden="true"><option>Y</option><option>X</option></select><div class="ray-tool-tiles"><label class="ray-tile"><input type="radio" name="rayAxisTile" value="X" aria-label="X axis"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-4-4 4 4-4 4"/></svg>X</span></label><label class="ray-tile"><input type="radio" name="rayAxisTile" value="Y" checked aria-label="Y axis"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V4m-4 4 4-4 4 4"/></svg>Y</span></label></div></div>
+        <div class="ray-tool-group grid-group" role="group" aria-label="World grid"><div class="ray-tool-label">World grid</div><div class="ray-tool-tiles"><label class="ray-tile"><input type="checkbox" id="rayGrid" checked aria-label="1×1"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/></svg>1×1</span></label><label class="ray-tile"><input type="checkbox" id="rayGrid2" aria-label="2×2"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M12.0 3v18M3 12.0h18"/></svg>2×2</span></label><label class="ray-tile"><input type="checkbox" id="rayGrid4" aria-label="4×4"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M7.5 3v18M3 7.5h18"/><path d="M12.0 3v18M3 12.0h18"/><path d="M16.5 3v18M3 16.5h18"/></svg>4×4</span></label><label class="ray-tile"><input type="checkbox" id="rayGrid8" aria-label="8×8"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><path d="M7.5 3v18M3 7.5h18"/><path d="M12.0 3v18M3 12.0h18"/><path d="M16.5 3v18M3 16.5h18"/></svg>8×8</span></label></div></div>
+        <div class="ray-tool-group overlay-group" role="group" aria-label="Traversal overlays"><div class="ray-tool-label">Traversal overlays</div><div class="ray-tool-tiles"><label class="ray-tile"><input type="checkbox" id="rayHierarchy" checked aria-label="Hierarchy"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 5 3-5 3-5-3 5-3zM7 5v6l5 3 5-3V5M12 8v6M7 11l-5 3v5l5 3 5-3v-5M2 14l5 3 5-3M7 17v5M17 11l5 3v5l-5 3-5-3M12 14l5 3 5-3M17 17v5"/></svg>Hierarchy</span></label><label class="ray-tile"><input type="checkbox" id="raySteps" checked aria-label="Steps"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3c-2 0-3 2-2 5l2 5c1 2 4 1 4-1L8 6C8 4 7 3 5 3ZM15 10c-2 0-3 2-2 5l2 5c1 2 4 1 4-1l-1-6c0-2-1-3-3-3Z"/></svg>Steps</span></label><label class="ray-tile"><input type="checkbox" id="rayLines" checked aria-label="Rays"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20 20 3M12 3h8v8M3 20 21 13M3 20l7-17"/></svg>Rays</span></label><label class="ray-tile"><input type="checkbox" id="rayHits" checked aria-label="Hits"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Hits</span></label></div></div>
+      </div>
+      <button id="unlockRay" disabled>Unlock selected ray</button>
+      <div class="ray-workspace">
+        <div class="ray-canvas-wrap">
+          <div id="rayScroll" class="ray-scroll" tabindex="0" aria-label="Ray plot: left drag to pan, click to lock or unlock, wheel to zoom"><canvas id="rayPlot" width="900" height="540"></canvas></div>
+          <div class="ray-zoom"><label for="rayZoom">Zoom</label><input id="rayZoom" type="range" min="0.25" max="32" step="0.25" value="6"><span id="rayZoomValue">6 px/voxel</span><button id="rayAutoZoom" type="button" aria-pressed="true">Autozoom</button></div>
+        </div>
+        <div id="rayDetails">
+          <div class="ray-head"><span>Selected ray</span><span id="rayLockState" class="ray-meta">Unlocked</span></div>
+          <div id="raySliceInfo" class="ray-meta">—</div>
+          <div id="rayPixelInfo" class="ray-meta">Hover a ray or a pixel on the selected slice</div>
+          <div class="ray-stats">
+            <span class="ray-table-heading">Traversal counters</span>
+            <div class="ray-stat"><span id="rayLabelSteps">Traversal steps</span><span id="rayStatSteps">—</span></div>
+            <div class="ray-stat"><span>Weighted cost</span><span id="rayStatCost">—</span></div>
+            <div class="ray-stat"><span>Material reads</span><span id="rayStatReads">—</span></div>
+            <div class="ray-stat"><span id="rayLabelDescents">Descents</span><span id="rayStatDescents">—</span></div>
+            <div class="ray-stat"><span id="rayLabelExits">Completed exits</span><span id="rayStatExits">—</span></div>
+            <div class="ray-stat"><span id="rayLabelSkips">Skip calls</span><span id="rayStatSkips">—</span></div>
+            <div class="ray-stat" id="rayPacketsRow" hidden><span>Packet tests (shared)</span><span id="rayStatPackets">—</span></div>
+            <div class="ray-stat" id="rayRejectsRow" hidden><span>Packet rejects (shared)</span><span id="rayStatRejects">—</span></div>
+            <div class="ray-stat" id="rayColumnsRow" hidden><span>Column probes (shared)</span><span id="rayStatColumns">—</span></div>
+            <div class="ray-stat" id="rayCacheRow" hidden><span>Cache hits</span><span id="rayStatCache">—</span></div>
+            <div class="ray-stat" id="rayCacheMissRow" hidden><span>Cache misses</span><span id="rayStatCacheMiss">—</span></div>
+            <div class="ray-stat" id="rayReuseRow" hidden><span>Empty-region reuse</span><span id="rayStatReuse">—</span></div>
+            <div class="ray-stat" id="rayPlanesRow" hidden><span>Active lane plane visits</span><span id="rayStatPlanes">—</span></div>
+          </div>
+          <div class="ray-outcome">
+          <div class="ray-section"><span class="ray-meta" id="rayHierarchyTitle">Hierarchy visits</span>
+            <div class="ray-visit" style="color:#c1a9ee"><span id="rayLevel1">1³</span><div class="ray-bar"><span id="rayBar1"></span></div><span id="rayVisit1">—</span></div>
+            <div class="ray-visit" style="color:#6d9bd5"><span id="rayLevel2">2³</span><div class="ray-bar"><span id="rayBar2"></span></div><span id="rayVisit2">—</span></div>
+            <div class="ray-visit" style="color:#368985"><span id="rayLevel4">4³</span><div class="ray-bar"><span id="rayBar4"></span></div><span id="rayVisit4">—</span></div>
+            <div class="ray-visit" style="color:#a98b4e"><span id="rayLevel8">8³</span><div class="ray-bar"><span id="rayBar8"></span></div><span id="rayVisit8">—</span></div>
+          </div>
+          <div class="ray-section ray-result-table">
+            <span class="ray-table-heading">Hit details</span>
+            <div class="ray-hit"><span>Result</span><span id="rayHitResult">—</span></div>
+            <div class="ray-hit"><span>Hit position</span><span id="rayHitPosition">—</span></div>
+            <div class="ray-hit"><span>Material</span><span id="rayHitMaterial">—</span></div>
+            <div class="ray-hit"><span>Hit distance</span><span id="rayHitDistance">—</span></div>
+          </div>
+          </div>
+          <small class="legend" id="rayMaskInfo" hidden></small><small class="legend" id="rayTraceNote">HDDA reference · Weighted cost is an estimate, not CPU cycles.</small>
+        </div>
+      </div>
+      <small class="legend" id="rayPlotLegend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
+    </section>
+  </div>
+
+  <section class="panel" aria-label="Browser engine limits">
+    <div class="card-header"><h2>Live engine limits</h2><span id="limitInfo" class="legend"></span></div>
+    <div class="limit-sliders">
+      <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="255" step="1" value="255" disabled><input id="maxStepsValue" aria-label="Exact maxSteps value" type="number" min="1" max="255" step="1" value="255"></label>
+      <label class="limit-slider" for="maxSlots"><span>Max pool slots</span><input id="maxSlots" type="range" min="16" max="3844" step="1" value="2048" disabled><input id="maxSlotsValue" aria-label="Exact maxSlots value" type="number" min="16" max="3844" step="1" value="2048"></label>
+      <label class="limit-slider" for="worldCols"><span>World window (chunks/side; 31 = 3,844 subchunks)</span><input id="worldCols" type="range" min="4" max="31" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="31" step="1" value="31"></label>
+    </div>
+    <div class="limit-sliders">
+      <label class="limit-slider" for="fov"><span>FOV scale (%)</span><input id="fov" type="range" min="56" max="96" step="1" value="72"><input id="fovValue" aria-label="Exact fov value" type="number" min="56" max="96" step="1" value="72"></label>
+    </div>
+    <div class="toolbar-groups" style="margin:10px 0">
+      <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
+      <label class="check"><input id="crosshair" type="checkbox" checked> Show crosshair</label>
+      <label class="check"><input id="interlace" type="checkbox" checked> Interlaced rendering</label>
+    </div>
+    <small id="limitPending" class="legend">Ray steps update instantly; pool and window resize automatically after a brief drag pause. Diagnostic output uses HDDA; ray steps count traversal budget events, not elapsed time.</small>
+  </section>
+  <section class="panel" aria-label="Benchmark controls">
+    <div class="card-header"><h2>Benchmark controls</h2></div>
+    <div class="toolbar-groups">
+      <div class="control-group">
+        <label class="field"><span class="lbl">Full frames</span>
+          <input id="pairs" type="number" min="1" max="100" value="5">
+        </label>
+        <button id="render" disabled>Render</button>
+        <button id="compare" disabled>Compare all</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="metrics-grid">
+    <section class="panel">
+      <h2>Renderer benchmark</h2>
+      <p class="sub">Checksum and parity against HDDA reference pass.</p>
+      <table>
+        <thead>
+          <tr><th>Renderer</th><th>Checksum</th><th>Host ms/pass</th><th>Pixel match</th></tr>
+        </thead>
+        <tbody id="results"></tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+      <h2>Iterative cube event histogram</h2>
+      <p class="sub">Counts per full frame (two interlaced passes or one full pass), including interrupted exits. 8³ shows fallback only.</p>
+      <div id="hist"></div>
+    </section>
+
+    <section class="panel">
+      <h2>Profile totals</h2>
+      <p class="sub">Raw engine counters from last benchmark run.</p>
+      <pre id="profile"></pre>
+    </section>
+  </div>
+
+  <footer class="footnote">Host timing is not ESP8266 timing. Laboratory storage is separate from device saves.</footer>
+  </div>
+</div>
+
+<script src="lab.js"></script>
+<script src="scene.js"></script>
+<script>
+/* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
+let originalRayPlotLegend;
+function createRayInspector(lab) {
+  const $ = id => document.getElementById(id);
+  const screen = $('view'), plot = $('rayPlot');
+  const sc = screen.getContext('2d'), pc = plot.getContext('2d');
+  const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+  const norm = a => { const n = Math.hypot(...a) || 1; return a.map(x => x / n); };
+  const sub = (a, b) => a.map((x, i) => x - b[i] * dot(a, b));
+
+  let rays = [], pixels = null, index = 56, chosen = -1, rayLocked = false;
+  let plotHover = null, nativeTrace = false, planeTrace = false, traceWidth = 16;
+  const hddaLegend = originalRayPlotLegend ??= $('rayPlotLegend').innerHTML;
+  function syncTraceLabels() {
+    
+    $('rayTraceTitle').textContent = 'Ray slice inspector · '+(nativeTrace?'Y-Sweep native':planeTrace?(/^[3],/.test($('mode').value)?'Plane AoS ':'Plane SoA ')+traceWidth+' native':'HDDA reference');
+    for(const [id,normal,native] of [['Steps','Traversal steps','XZ boundary events'],['Descents','Descents','Finer XZ probes'],['Exits','Completed exits','XZ macro exits'],['Skips','Skip calls','XZ skip attempts']]) $('rayLabel'+id).textContent=nativeTrace?native:normal;
+    for(const id of ['Packets','Rejects','Columns']) $('ray'+id+'Row').hidden=!nativeTrace;
+    for(const id of ['Cache','CacheMiss','Reuse','Planes']) $('ray'+id+'Row').hidden=!planeTrace;
+    $('rayHierarchyTitle').textContent=nativeTrace?'Interval / XZ mask probes':'Hierarchy visits';
+    [1,2,4,8].forEach(n=> $('rayLevel'+n).textContent=nativeTrace?(n===1?'I':n+'²'):n+'³');
+    $('rayTraceNote').textContent=nativeTrace?'Y-Sweep native · Shared events credited to unresolved rays; cost is a heuristic, not cycles.':'HDDA reference · Weighted cost is an estimate, not CPU cycles.';
+    if(nativeTrace) $('rayPlotLegend').textContent='Native Y-Sweep: colored outlines = rejected XZ mask regions (not empty XYZ cubes). Colored probe dots = 2²/4²/8² mask tests; teal = fine column probes; purple = ray interval tests; orange = packet rejects; blue = packet tests; gold = XZ boundary events on the selected ray. Red/orange = hits. Miss paths end at the last processed slab boundary, not an exact world-exit intersection.';
+    else if(planeTrace) $('rayPlotLegend').textContent='Native Plane: outlines = actual skipped empty cubes; hierarchy-colored dots (gold on selected ray) = completed exits; gray = ordinary boundaries; blue = cache hits; teal = reused empty proofs; purple = physical occupancy queries; orange = lane visits to active major planes. Plane visits count only executing lanes, not unique shared planes. Miss paths end at the last processed boundary.';
+    else $('rayPlotLegend').innerHTML=hddaLegend;
+    if(planeTrace) $('rayTraceNote').textContent='Native Plane '+traceWidth+' · Cache and empty-region reuse count actual lane operations. Weighted cost is a heuristic, not CPU cycles; it excludes explicit cache-operation costs.';
+  }
+  $('rayTraceSource').onchange=()=>refreshLive();
+  let basis = [], origin = [], scale = 6, offset = 0, ends = [], regions = [];
+  const scroll = $('rayScroll');
+  let viewWidth = 0, viewHeight = 0, extentX = 1, extentY = 1, minX = 0;
+  let panX = 0, panY = 0, autoZoom = true, panDrag = null;
+  const clamp = (v,lo,hi) => Math.max(lo,Math.min(hi,v));
+  function setAuto(on) {
+    autoZoom = on;
+    $('rayAutoZoom').setAttribute('aria-pressed',String(on));
+  }
+  function homePlot() { panX = panY = 0; draw(); }
+  function sizePlot() {
+    const w = scroll.clientWidth || 900, h = scroll.clientHeight || 540;
+    viewWidth = w; viewHeight = h;
+    if (autoZoom) {
+      // Fit the slice using the camera as the anchor: keep the camera at the
+      // natural left-middle origin and choose the largest scale that still
+      // fits the forward extent and the vertical spread.
+      const forwardExtent = Math.max(1, extentX);
+      scale = Math.max(0.01, Math.min(32, (w - 64) / forwardExtent, (h - 60) / (2 * extentY)));
+      panX = 0;
+      panY = 0;
+    }
+    // Never allow panning beyond the bounds of the slice (plus margin).
+    panX = clamp(panX, Math.min(0,w-32-extentX*scale-32), Math.max(0,-minX*scale));
+    const limitY = Math.max(0,extentY*scale+30-h/2);
+    panY = clamp(panY,-limitY,limitY);
+    if (plot.width !== w) plot.width = w;
+    if (plot.height !== h) plot.height = h;
+    plot.style.width = w+'px'; plot.style.height = h+'px';
+    offset = h/2 + panY;
+    $('rayZoom').value = clamp(scale,.25,32);
+    $('rayZoomValue').textContent = Number(scale.toFixed(2))+' px/voxel';
+  }
+  $('rayZoom').oninput = () => { setAuto(false); scale = +$('rayZoom').value; homePlot(); };
+  $('rayAutoZoom').onclick = () => { setAuto(!autoZoom); draw(); };
+  plot.onwheel = e => {
+    e.preventDefault();
+    if (!rays.length) return;
+    const [x,y] = pixel(e,plot), old = scale;
+    setAuto(false);
+    const delta = e.deltaY * (e.deltaMode===1?16:e.deltaMode===2?viewHeight:1);
+    scale = clamp(old*Math.exp(-delta*.0015),Math.min(.25,old),32);
+    panX = x-32-(x-32-panX)*scale/old;
+    panY = y-viewHeight/2-(y-viewHeight/2-panY)*scale/old;
+    draw();
+  };
+  plot.oncontextmenu = e => e.preventDefault();
+  const panThreshold = 4; // CSS pixels; distinguish a click from a drag.
+  plot.onpointerdown = e => {
+    if ((e.button !== 0 && e.button !== 2) || panDrag || !rays.length) return;
+    e.preventDefault();
+    panDrag = {id:e.pointerId, button:e.button, x:e.clientX, y:e.clientY, moved:false};
+    plot.setPointerCapture(e.pointerId);
+  };
+  function movePan(e) {
+    if (!panDrag || panDrag.id !== e.pointerId) return;
+    const dx=e.clientX-panDrag.x, dy=e.clientY-panDrag.y;
+    if (!panDrag.moved && Math.hypot(dx,dy)<panThreshold) return;
+    if (!panDrag.moved) {
+      panDrag.moved=true; setAuto(false); plot.style.cursor='grabbing';
+      plotHover=null;
+    }
+    panX+=dx; panY+=dy;
+    panDrag.x=e.clientX; panDrag.y=e.clientY; draw();
+  }
+  function stopPan(e, commitClick=false) {
+    if (!panDrag || panDrag.id!==e.pointerId) return;
+    if (commitClick) movePan(e);
+    const click=commitClick && !panDrag.moved && panDrag.button===0;
+    panDrag=null; plot.style.cursor='crosshair';
+    if(plot.hasPointerCapture(e.pointerId)) plot.releasePointerCapture(e.pointerId);
+    if(click) toggleRayLock(e);
+  }
+  plot.onpointerup = e => stopPan(e,true);
+  plot.onpointercancel = plot.onlostpointercapture = e => stopPan(e);
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(()=>draw()).observe(scroll);
+
+  const axis = () => $('rayAxis').value;
+  const count = () => axis() === 'Y' ? 128 : 112;
+  const pos = (r, e) => r.dir.map((v, i) => r.origin[i] + v * e.t);
+  const uv = p => p.map((v, i) => v - origin[i]);
+  const project = p => { const a = uv(p); return [dot(a, basis[0]), dot(a, basis[1])]; };
+  const xy = p => [32 + panX + p[0] * scale, offset - p[1] * scale];
+
+  function line(a, b, color, width = 1) {
+    pc.strokeStyle = color;
+    pc.lineWidth = width;
+    pc.beginPath();
+    pc.moveTo(...a);
+    pc.lineTo(...b);
+    pc.stroke();
+  }
+
+  function point(p, color, size) {
+    pc.fillStyle = color;
+    pc.beginPath();
+    pc.arc(...p, size, 0, Math.PI * 2);
+    pc.fill();
+  }
+
+  function screenDraw() {
+    if (!pixels) return;
+    sc.putImageData(pixels, 0, 0);
+    if (!$('showPlot').checked) return;
+    sc.fillStyle = '#ffd36a55';
+    if (axis() === 'Y') sc.fillRect(0, index, 128, 1);
+    else sc.fillRect(index, 0, 1, 112);
+    if (chosen >= 0 && rays[chosen]) {
+      sc.fillStyle = '#fff';
+      const r = rays[chosen];
+      sc.fillRect(r.x, r.y, 1, 1);
+    }
+  }
+
+  function clip(poly, a, b, c) {
+    const out = [];
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i], q = poly[(i + 1) % poly.length];
+      const d = a * p[0] + b * p[1] - c;
+      const e = a * q[0] + b * q[1] - c;
+      if (d <= 1e-8) out.push(p);
+      if ((d > 1e-8) !== (e > 1e-8)) {
+        const t = d / (d - e);
+        out.push(p.map((v, j) => v + (q[j] - v) * t));
+      }
+    }
+    return out;
+  }
+
+  function cube(cell, s, prismHeight=0) {
+    let p = [[-1000, -1000], [1000, -1000], [1000, 1000], [-1000, 1000]];
+    for (let k = 0; k < 3; k++) {
+      const lo = prismHeight&&k===1?0:Math.floor(cell[k] / s) * s;
+      const hi = prismHeight&&k===1?prismHeight:lo+s;
+      const a = basis[0][k], b = basis[1][k];
+      p = clip(p, a, b, hi - origin[k]);
+      p = clip(p, -a, -b, origin[k] - lo);
+    }
+    return p;
+  }
+
+  function rebuild() {
+    const n = count();
+    index = Math.max(0, Math.min(axis() === 'Y' ? 111 : 127, index));
+    const source=$('rayTraceSource').value;
+    nativeTrace=source==='sweep'||(source==='auto'&&$('mode').value.startsWith('1,'));
+    planeTrace=source==='plane'||(source==='auto'&&/^[23],/.test($('mode').value));
+    traceWidth=/^[23],/.test($('mode').value)?+$('mode').value.split(',')[1]:16;
+    syncTraceLabels();
+    rays = nativeTrace ? lab.traceSweepSlice(axis(),index,0,$('mode').value.startsWith('1,')?+$('mode').value.split(',')[1]:32) : planeTrace ? lab.tracePlaneSlice(axis(),index,traceWidth,+$('mode').value.split(',')[0]) : Array.from({ length: n }, (_, i) =>
+      lab.traceRay(axis() === 'Y' ? i : index, axis() === 'Y' ? index : i)
+    );
+    chosen = Math.min(chosen, n - 1);
+    origin = rays[0].origin;
+    const a = rays[0].dir, b = rays[n - 1].dir;
+    basis = [norm(a.map((v, i) => v + b[i])), []];
+    basis[1] = norm(sub(b.map((v, i) => v - a[i]), basis[0]));
+    if (axis() === 'X') basis[1] = basis[1].map(v => -v);
+
+    ends = rays.map(r => project(pos(r, r.events[r.events.length - 1])));
+    let maxX = 1, maxY = 1;
+    for (const p of ends) {
+      maxX = Math.max(maxX, p[0]);
+      maxY = Math.max(maxY, Math.abs(p[1]));
+    }
+    extentX = maxX; extentY = maxY; minX = 0;
+
+    const unique = new Map();
+    for (const r of rays) {
+      for (const e of r.events) {
+        if ((nativeTrace?e.kind===5:e.kind===1) && e.value) {
+          const s = e.value;
+          const key = s + ':' + e.cell.map(v => Math.floor(v / s)).join(',');
+          if (!unique.has(key)) unique.set(key, { s, poly: cube(e.cell, s, nativeTrace?r.worldHeight:0) });
+        }
+      }
+    }
+    regions = [...unique.values()];
+    if(!nativeTrace) for (const region of regions) for (const p of region.poly) {
+      extentX = Math.max(extentX, p[0]); minX = Math.min(minX,p[0]);
+      extentY = Math.max(extentY, Math.abs(p[1]));
+    }
+    draw();
+  }
+
+  function draw() {
+    if (!rays.length) return;
+    sizePlot();
+    pc.fillStyle = '#0d141c';
+    pc.fillRect(0, 0, plot.width, plot.height);
+
+    for (const [spacing, id, color] of [[1, 'rayGrid', '#222f3c'], [2, 'rayGrid2', '#2b3b48'], [4, 'rayGrid4', '#334653'], [8, 'rayGrid8', '#40535f']]) {
+      if (!$(id).checked || scale * spacing < 3) continue;
+      const bounds = [
+        [(-32-panX) / scale, (offset - plot.height) / scale],
+        [(plot.width - 32-panX) / scale, (offset - plot.height) / scale],
+        [(plot.width - 32-panX) / scale, offset / scale],
+        [(-32-panX) / scale, offset / scale]
+      ];
+      for (let k = 0; k < 3; k++) {
+        const a = basis[0][k], b = basis[1][k];
+        if (Math.hypot(a, b) < 1e-7) continue;
+        const vals = bounds.map(p => origin[k] + a * p[0] + b * p[1]);
+        for (let n = Math.ceil(Math.min(...vals) / spacing) * spacing; n <= Math.floor(Math.max(...vals)); n += spacing) {
+          const pts = [];
+          for (let j = 0; j < 4; j++) {
+            const p = bounds[j], q = bounds[(j + 1) % 4];
+            const d = vals[j] - n, e = vals[(j + 1) % 4] - n;
+            if (d * e <= 0 && Math.abs(d - e) > 1e-8) {
+              const t = d / (d - e);
+              pts.push(p.map((v, i) => v + (q[i] - v) * t));
+            }
+          }
+          if (pts.length >= 2) line(xy(pts[0]), xy(pts[1]), color, 0.6);
+        }
+      }
+    }
+
+    // OKLCH lightness ladder (0.78, 0.68, 0.58, 0.48), converted to sRGB.
+    const colors = { 1: '#c1a9ee', 2: '#6d9bd5', 4: '#368985', 8: '#705a2c' };
+    if ($('rayHierarchy').checked) for (const { s, poly } of [...regions].sort((a,b)=>b.s-a.s)) {
+      if (poly.length < 3) continue;
+      pc.strokeStyle = colors[s];
+      pc.lineWidth = 1;
+      pc.beginPath();
+      poly.forEach((p, i) => (i ? pc.lineTo(...xy(p)) : pc.moveTo(...xy(p))));
+      pc.closePath();
+      pc.stroke();
+    }
+
+    const start = xy([0, 0]);
+    // Extend the angular hover guide to the plot boundary, behind the true ray.
+    if (plotHover && !rayLocked && rays[chosen]) {
+      const r = rays[chosen];
+      const dx = dot(r.dir, basis[0]), dy = -dot(r.dir, basis[1]);
+      const tx = dx > 0 ? (plot.width-start[0])/dx : dx < 0 ? -start[0]/dx : Infinity;
+      const ty = dy > 0 ? (plot.height-start[1])/dy : dy < 0 ? -start[1]/dy : Infinity;
+      const t = Math.min(tx, ty);
+      if (Number.isFinite(t) && t > 0) {
+        line(start, [start[0]+dx*t, start[1]+dy*t], '#ffe08a40', 1.5);
+      }
+    }
+    function drawRay(r, i, selected) {
+      const end = xy(ends[i]);
+      if (selected || $('rayLines').checked) {
+        line(start, end, selected ? '#ffe08a' : '#6ab8ee66', selected ? 2 : 1);
+      }
+      for (const e of r.events) {
+        if (e.kind === 2 && (selected || $('raySteps').checked)) {
+          point(xy(project(pos(r, e))), selected ? '#ffe08a' : colors[e.value] || '#7dc8ff', selected ? 3 : 1.6);
+        }
+        if(nativeTrace && (selected || $('raySteps').checked) && ((e.kind>=4 && e.kind<=8)||e.kind===10)){
+          const color=e.kind===4||e.kind===5?colors[e.value]:e.kind===6?'#7dc8ff':e.kind===7?'#ffb64b':e.kind===8?'#c1a9ee':'#68b8b2';
+          // Shared operations may coincide at the same depth; the counters remain authoritative.
+          if(selected && e.kind===8){const stop=Math.min(e.end,r.events.at(-1).t);if(stop>e.t)line(xy(project(pos(r,e))),xy(project(pos(r,{t:stop}))), '#c1a9ee',3);}
+          point(xy(project(pos(r,e))),color,selected?2.8:1.35);
+        }
+        if(planeTrace && (selected || $('raySteps').checked) && e.kind>=11 && e.kind<=15){
+          const color={11:'#7dc8ff',12:'#68b8b2',13:'#c1a9ee',14:'#e0a856',15:'#a1abb4'}[e.kind];
+          point(xy(project(pos(r,e))),color,selected?2.8:1.35);
+        }
+        if (e.kind === 3 && (selected || $('rayHits').checked)) {
+          point(xy(project(pos(r, e))), selected ? '#ffb64b' : '#ff786b', selected ? 5 : 3);
+        }
+      }
+    }
+
+    rays.forEach((r, i) => { if (i !== chosen) drawRay(r, i, false); });
+    if (chosen >= 0 && rays[chosen]) drawRay(rays[chosen], chosen, true);
+
+    point(start, '#fff', 4);
+    pc.fillStyle = '#d0e0ee';
+    pc.font = '13px system-ui';
+    pc.fillText('Camera', 8+panX, offset - 10);
+    pc.fillText('1 voxel = ' + scale.toFixed(1) + ' px', 10, 20);
+    screenDraw();
+
+    const r = rays[chosen];
+    $('raySliceInfo').textContent = axis() + ' = ' + index + ' · ' + rays.length + ' rays';
+    $('rayLockState').textContent = rayLocked ? 'Locked' : 'Unlocked';
+    $('rayPixelInfo').textContent = r ? `Pixel (${r.x}, ${r.y})` : 'Hover a ray or a pixel on the selected slice';
+    const c = r && r.counters;
+    const values = {Steps:r?.steps, Cost:c ? c[0]+2*c[1]+3*c[2]+4*c[3]+2*c[4]+2*c[5]+c[6] : null,
+      Reads:c?.[5], Descents:c?.[4], Exits:c?.[6], Skips:c?.[7], Packets:c?.[10], Rejects:c?.[11], Columns:c?.[12], Cache:c?.[8], CacheMiss:c&&planeTrace?c[3]+c[9]:null, Reuse:c?.[9], Planes:r&&planeTrace?r.events.filter(e=>e.kind===14).length:null};
+    for (const [key,value] of Object.entries(values)) $('rayStat'+key).textContent = value == null ? '—' : String(value);
+    const peak = c ? Math.max(1,...c.slice(0,4)) : 1;
+    [1,2,4,8].forEach((n,i)=>{
+      $('rayVisit'+n).textContent = c ? String(c[i]) : '—';
+      $('rayBar'+n).style.width = (c ? 100*c[i]/peak : 0)+'%';
+    });
+    const e = r?.events.at(-1), hit = e?.kind === 3;
+    const maskEvent=nativeTrace&&r?.events.findLast(e=>e.kind===10||e.kind===4||e.kind===5);
+    $('rayMaskInfo').hidden=!maskEvent;
+    $('rayMaskInfo').textContent=maskEvent?`Last sampled Y mask: 0x${maskEvent.mask.toString(16).padStart(8,'0')} · XZ (${maskEvent.cell[0]}, ${maskEvent.cell[2]})`:'';
+    $('rayHitResult').textContent = r ? (r.truncated?'Trace truncated':hit ? 'Hit' : 'Miss') : '—';
+    $('rayHitPosition').textContent = hit ? e.cell.join(', ') : '—';
+    $('rayHitMaterial').textContent = hit ? String(e.value) : '—';
+    $('rayHitDistance').textContent = hit ? (e.t*Math.hypot(...r.dir)).toFixed(2)+' blocks' : '—';
+  }
+
+  function pixel(e, cv) {
+    const r = cv.getBoundingClientRect();
+    return [
+      (e.clientX - r.left) * cv.width / r.width,
+      (e.clientY - r.top) * cv.height / r.height
+    ];
+  }
+
+  let dragging = null, pending = null, queued = false;
+  function selectPixel(e, drag) {
+    if (rayLocked && !drag) return;
+    if (drag && rayLocked) { rayLocked = false; $('unlockRay').disabled = true; }
+    const [x, y] = pixel(e, screen).map(Math.floor);
+    const next = Math.max(0, Math.min(axis() === 'Y' ? 111 : 127, axis() === 'Y' ? y : x));
+    const ray = Math.max(0, Math.min(count() - 1, axis() === 'Y' ? x : y));
+    if (drag && next !== index) {
+      index = next;
+      rebuild();
+    }
+    const nextChosen = drag || next === index ? ray : -1;
+    if (chosen !== nextChosen) {
+      chosen = nextChosen;
+      draw();
+    }
+  }
+
+  function flush() {
+    queued = false;
+    if (pending) {
+      const e = pending;
+      pending = null;
+      selectPixel(e, true);
+    }
+  }
+
+  screen.onpointerdown = e => {
+    if (e.button !== 0 || !window.playgroundSelecting()) return;
+    e.preventDefault();
+    dragging = e.pointerId;
+    screen.setPointerCapture(e.pointerId);
+    selectPixel(e, true);
+  };
+  screen.onpointermove = e => {
+    if (!rays.length || !window.playgroundSelecting()) return;
+    if (dragging === e.pointerId) {
+      pending = { clientX: e.clientX, clientY: e.clientY };
+      if (!queued) {
+        queued = true;
+        requestAnimationFrame(flush);
+      }
+    } else if (dragging === null) {
+      selectPixel(e, false);
+    }
+  };
+  screen.onpointerup = e => {
+    if (dragging !== e.pointerId) return;
+    pending = null;
+    selectPixel(e, true);
+    // Commit the final viewport selection on release, including touch/drag.
+    if (chosen >= 0 && rays[chosen]) {
+      rayLocked = true;
+      $('unlockRay').disabled = false;
+      draw();
+    }
+    dragging = null;
+    if (screen.hasPointerCapture(e.pointerId)) screen.releasePointerCapture(e.pointerId);
+  };
+  screen.onpointercancel = screen.onlostpointercapture = () => {
+    dragging = null;
+    pending = null;
+  };
+
+  function nearestRay(e) {
+    if (!rays.length) return -1;
+    const p = pixel(e, plot), a = xy([0, 0]);
+    const dx = p[0]-a[0], dy = p[1]-a[1], len = Math.hypot(dx,dy);
+    if (len < 1e-6) return chosen >= 0 ? chosen : Math.floor(rays.length/2);
+    let best = -Infinity, next = -1;
+    rays.forEach((r,i) => {
+      const u=dot(r.dir,basis[0]), v=-dot(r.dir,basis[1]);
+      const score=(dx*u+dy*v)/(len*(Math.hypot(u,v)||1));
+      if(score>best){best=score;next=i;}
+    });
+    return next;
+  }
+  plot.onpointermove = e => {
+    if (panDrag && panDrag.id===e.pointerId) {
+      movePan(e); return;
+    }
+    if (rayLocked || panDrag) return;
+    const wasHover = plotHover;
+    plotHover = true;
+    const next = nearestRay(e);
+    if (next >= 0 && (next !== chosen || !wasHover)) { chosen = next; draw(); }
+  };
+  plot.onpointerleave = () => { plotHover = null; if (!rayLocked) draw(); };
+  function toggleRayLock(e) {
+    if (rayLocked) { rayLocked = false; }
+    else { const next = nearestRay(e); if (next < 0) return; chosen = next; rayLocked = true; }
+    $('unlockRay').disabled = !rayLocked; draw();
+  }
+  $('unlockRay').onclick = () => { rayLocked = false; $('unlockRay').disabled = true; draw(); };
+
+  const axisTiles = document.querySelectorAll('input[name="rayAxisTile"]');
+  function syncAxisTiles() { for (const tile of axisTiles) tile.checked = tile.value === $('rayAxis').value; }
+  for (const tile of axisTiles) tile.onchange = () => {
+    if (!tile.checked) return;
+    $('rayAxis').value = tile.value;
+    $('rayAxis').onchange();
+  };
+  syncAxisTiles();
+  $('rayAxis').onchange = () => {
+    syncAxisTiles();
+    if (pixels) {
+      index = axis() === 'Y' ? 56 : 64;
+      chosen = -1; rayLocked = false; $('unlockRay').disabled = true;
+      rebuild();
+    }
+  };
+  for (const id of ['rayGrid', 'rayGrid2', 'rayGrid4', 'rayGrid8', 'rayHierarchy', 'raySteps', 'rayLines', 'rayHits']) {
+    $(id).onchange = draw;
+  }
+
+  return {
+    refresh(r, trace = true) {
+      pixels = sc.createImageData(128, 112);
+      if (r.rgba) pixels.data.set(new Uint8Array(r.pixels.buffer, r.pixels.byteOffset, r.pixels.byteLength));
+      else r.pixels.forEach((v, i) =>
+        pixels.data.set([
+          Math.round((v >> 11) * 255 / 31),
+          Math.round(((v >> 5) & 63) * 255 / 63),
+          Math.round((v & 31) * 255 / 31),
+          255
+        ], i * 4)
+      );
+      if (trace) rebuild();
+      else screenDraw();
+    },
+    selection: () => ({axis:axis(),index,chosen,rayLocked}),
+    restoreSelection(v) { $('rayAxis').value=v.axis; syncAxisTiles(); index=v.index; chosen=v.chosen; rayLocked=!!v.rayLocked; $('unlockRay').disabled=!rayLocked; },
+    redraw: draw
+  };
+}
+</script>
+<script>
+const $ = id => document.getElementById(id);
+let lab, rayInspector, wasmBytes;
+const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
+const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","uiScale":"75","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
+const snapshotIds=['outputMode','mode','screenSize','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
+function sceneKeys(){return SceneCodec.namedKeys(localStorage);}
+function refreshScenes(selected=''){
+  const list=$('sceneList'); list.replaceChildren();
+  for(const [key,name] of [['','Working world'],...sceneKeys().map(k=>[k,k.slice(scenePrefix.length)])]){
+    const opt=document.createElement('option');opt.value=key;opt.textContent=name;list.append(opt);
+  }
+  list.value=selected; $('deleteScene').disabled=sceneBusy||!list.value;
+}
+function worldFiles(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(worldPrefix))out[k.slice(worldPrefix.length)]=localStorage.getItem(k);}return out;}
+function replaceWorld(files){for(const k of Object.keys(worldFiles()))localStorage.removeItem(worldPrefix+k);for(const [k,v] of Object.entries(files))localStorage.setItem(worldPrefix+k,v);}
+function bootstrapDefaultScene(){if(Object.keys(worldFiles()).length)return null;replaceWorld(embeddedDefaultScene.files);return embeddedDefaultScene;}
+function applySceneSnapshot(data){if(Array.isArray(data.render))lab.renderOptions(...data.render);
+  if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v;}
+  if(data.block)lab.block(data.block);if(data.ray)rayInspector.restoreSelection(data.ray);
+  $('screenSize').oninput();$('uiScale').oninput();$('showPlot').onchange();}
+function captureScene(){
+  if(resizeTimer!==null)applyLiveLimits(true);
+  if(!lab.saveScene())throw Error('World save failed');
+  const ui={};for(const id of snapshotIds){const el=$(id);ui[id]=el.type==='checkbox'?el.checked:el.value;}
+  return {version:1,files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui};
+}
+let sceneBusy=false;
+const sceneActionIds=['saveScene','copyScene','importScene','importFile','exportArchive','reload','deleteScene'];
+async function sceneTask(fn){if(sceneBusy||!lab)return;sceneBusy=true;for(const id of sceneActionIds)$(id).disabled=true;try{await fn();}catch(e){$('status').textContent='Scene operation failed: '+e.message;}finally{sceneBusy=false;for(const id of sceneActionIds)$(id).disabled=false;$('deleteScene').disabled=!$('sceneList').value;}}
+async function transportLab(){return createLab(wasmBytes,SceneCodec.memoryStorage());}
+async function capturePortable(){return SceneCodec.fromLegacy(captureScene(),wasmBytes,createLab);}
+async function copyScene(){return sceneTask(async()=>{
+  const scene=await capturePortable(),result=await SceneCodec.encode(scene,await transportLab()),text=result.code;
+  try{await navigator.clipboard.writeText(text);$('status').textContent=`Scene copied · ${result.encoding} · ${text.length} characters · ${result.count} changed chunks`;}
+  catch(e){const dialog=document.createElement('dialog'),area=document.createElement('textarea'),close=document.createElement('button');area.value=text;area.style.cssText='width:min(75vw,700px);height:45vh';close.textContent='Close';close.onclick=()=>dialog.close();dialog.onclose=()=>dialog.remove();dialog.append(area,close);document.body.append(dialog);dialog.showModal();area.select();}
+});}
+async function importSceneData(input){return sceneTask(async()=>{
+ const scene=await SceneCodec.decode(input,wasmBytes,createLab);
+ const name=prompt('Name for imported scene:','Imported scene');if(!name||!name.trim())return;
+ const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
+ const result=await SceneCodec.encode(scene,await transportLab());localStorage.setItem(key,result.code);refreshScenes(key);
+ $('status').textContent=`Imported ${scene.kind} as compact scene · ${result.code.length} characters. Click Load scene to open it.`;
+});}
+function importScene(){const text=prompt('Paste a Minespclone compact scene code or legacy JSON:');if(text!==null)importSceneData(text);}
+async function saveNamedScene(){return sceneTask(async()=>{
+ const name=prompt('Scene name:', $('sceneList').value.slice(scenePrefix.length)||'');if(name===null||!name.trim())return;
+ const key=scenePrefix+name.trim();if(localStorage.getItem(key)!==null&&!confirm('Overwrite this scene?'))return;
+ const result=await SceneCodec.encode(await capturePortable(),await transportLab());localStorage.setItem(key,result.code);refreshScenes(key);$('status').textContent=`Saved ${name.trim()} · ${result.encoding} · ${result.code.length} characters`;
+});}
+async function exportArchive(){return sceneTask(async()=>{
+ const scene=await capturePortable(),w=scene.world,x=w.origin[0]/8,z=w.origin[1]/8;
+ const value=prompt('Archive bounds in SUBCHUNK coordinates (x0,z0,x1,z1, inclusive). All 32 Y blocks are included.',[x,z,x+w.columns-1,z+w.columns-1].join(','));if(value===null)return;
+ const values=value.split(',').map(v=>Number(v.trim()));if(values.length!==4||value.split(',').some(v=>!v.trim()))throw Error('Enter four integer chunk coordinates');
+ const [x0,z0,x1,z1]=values,bounds={x0,z0,x1,z1};const n=SceneCodec.validateBounds(bounds);
+ if(!confirm(`Export ${n} complete subchunks (${n*512} voxels) from this region?`))return;
+ $('status').textContent='Building full voxel archive…';const result=await SceneCodec.encode(scene,await transportLab(),{archive:bounds});SceneCodec.downloadArchive(result,'minespclone-world');$('status').textContent=`Archive exported · ${result.count} subchunks · ${result.bytes.length+4} bytes`;
+});}
+async function loadNamedScene(){
+ const key=$('sceneList').value;setPaused(true);
+ if(!key){if(!lab.scene(false))throw Error('No saved laboratory world');return;}
+ // Stage and validate all chunks before touching the working world's storage.
+ const scene=await SceneCodec.decode(localStorage.getItem(key),wasmBytes,createLab),data=SceneCodec.toLegacy(scene,await transportLab());
+ const previous=lab;const before=captureScene().files;
+ if(resizeTimer!==null){clearTimeout(resizeTimer);resizeTimer=null;}
+ try{replaceWorld(data.files);const next=await createLab(wasmBytes,localStorage);if(!next.scene(false))throw Error('Scene world could not be loaded');
+    if(!next.limits(...data.limits)||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
+    lab=next;if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
+    for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
+    $('screenSize').oninput();$('uiScale').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
+ }catch(e){lab=previous;rayInspector=createRayInspector(lab);try{replaceWorld(before);}catch(rollback){throw Error('Load failed and storage rollback failed: '+rollback.message);}throw e;}
+}
+window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(scenePrefix))refreshScenes($('sceneList').value);});
+
+const names = ['HDDA', 'Vertical Sweep', 'Plane SoA', 'Plane AoS'];
+const fields = [
+  'rows', 'rejectedRows', 'rays', 'visits', 'cacheHits', 'cacheMisses', 'emptyReuse',
+  ...Array.from({ length: 9 }, (_, i) => 'size' + i),
+  'fast8', 'fallback8', 'iterativeEvents', 'batchedEvents',
+  'planeIterations', 'planesSkipped', 'hits', 'initUs', 'traverseUs', 'lcdUs'
+];
+
+function draw(r, n) {
+  const ctx = $('view').getContext('2d'), im = ctx.createImageData(128, 112);
+  r.pixels.forEach((v, i) => {
+    im.data[i * 4] = Math.round((v >> 11) * 255 / 31);
+    im.data[i * 4 + 1] = Math.round(((v >> 5) & 63) * 255 / 63);
+    im.data[i * 4 + 2] = Math.round((v & 31) * 255 / 31);
+    im.data[i * 4 + 3] = 255;
+  });
+  ctx.putImageData(im, 0, 0);
+  $('profile').textContent = fields.map((k, i) => k + ': ' + r.profile[i]).join('\n');
+
+  $('hist').replaceChildren();
+  for (const s of [2, 4, 8]) {
+    const a = r.histogram.slice(s * 23, s * 23 + 23), max = Math.max(1, ...a);
+    const h = document.createElement('h3');
+    h.textContent = s + '³';
+    $('hist').append(h);
+    a.forEach((v, i) => {
+      if (!v) return;
+      const row = document.createElement('div');
+      row.className = 'hist-row';
+      const lbl = document.createElement('span');
+      lbl.textContent = i + ' events: ' + (v / n).toFixed(1);
+      const track = document.createElement('div');
+      track.className = 'bar-track';
+      const bar = document.createElement('span');
+      bar.className = 'bar';
+      bar.style.width = (v / max * 100) + '%';
+      track.append(bar);
+      row.append(lbl, track);
+      $('hist').append(row);
+    });
+  }
+}
+
+function run(all) {
+  if (resizeTimer !== null) applyLiveLimits(true);
+  setPaused(true);
+  try {
+    const n = Math.max(1, Math.min(100, Math.trunc(Number($('pairs').value) || 1)));
+    const modes = all ? [[0,4], ...[1,3,2].flatMap(m=>[4,8,16,32,64,128].map(w=>[m,w]))] : [$('mode').value.split(',').map(Number)];
+    $('results').replaceChildren();
+    let ref;
+    for (const [m, w] of modes) {
+      const r = lab.render(m, w, n);
+      if (m === 0) ref = r.pixels;
+      const match = m >= 2 && ref
+        ? (r.pixels.every((v, i) => v === ref[i]) ? 'Exact' : 'Mismatch')
+        : m === 1 ? 'Other projection' : m === 0 ? 'Reference' : 'Not compared';
+      const tr = document.createElement('tr');
+      for (const val of [names[m] + (m !== 0 ? ' ' + w : ''), r.checksum, r.msPerPass.toFixed(3), match]) {
+        const td = document.createElement('td');
+        td.textContent = val;
+        tr.append(td);
+      }
+      $('results').append(tr);
+      draw(r, n);
+    }
+    refreshLive();
+    $('status').textContent = 'Benchmark complete; playground paused.';
+  } catch (e) {
+    $('status').textContent = String(e);
+  }
+}
+
+let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null;
+const blockNames=['Air','Bedrock','Stone','Dirt','Grass','Sand','Water','Wood','Leaves','Cobblestone','Planks','Cloud','Snow','Ice'];
+
+// Local WASM console. Remote-device transport remains a separate backend in the
+// remote-control page; this panel never sends simulator commands over WebSocket.
+const consoleEntries = [];
+let consoleShowTime = true, consoleAutoScroll = true;
+const consoleHistory = [];
+let consoleHistoryIndex = 0;
+const CONSOLE_ROW_HEIGHT = 20;
+const CONSOLE_OVERSCAN = 8;
+let consoleRenderQueued = false;
+
+const commandPaths = () => lab ? Array.from({ length: lab.commandPathCount() }, (_, i) => lab.commandPath(i)) : [];
+const consoleStamp = () => new Date().toLocaleTimeString();
+const consoleAtBottom = out => out.scrollHeight - out.clientHeight - out.scrollTop < 36;
+
+function consoleAppendBatch(items) {
+  if (!items.length) return;
+  const out = $('wsConsoleOutput');
+  const follow = consoleAutoScroll && consoleAtBottom(out);
+  for (const item of items) {
+    consoleEntries.push({ time: consoleStamp(), line: String(item.line), level: item.level || 'INFO' });
+  }
+  consoleRender(follow);
+}
+
+function consoleAppend(line, level = 'INFO') {
+  consoleAppendBatch([{ line, level }]);
+}
+
+let consoleRawSeen = 0;
+function consolePoll() {
+  if (!lab || $('wsConsole').hidden) return;
+  const raw = lab.consoleRead();
+  if (raw.length < consoleRawSeen) consoleRawSeen = 0;
+  if (raw.length > consoleRawSeen) {
+    const fresh = raw.slice(consoleRawSeen);
+    consoleRawSeen = raw.length;
+    const items = fresh.split('\n').filter(Boolean).map(row => ({
+      line: row,
+      level: /error|fail|blocked/i.test(row) ? 'ERROR' : /warn/i.test(row) ? 'WARN' : 'INFO'
+    }));
+    consoleAppendBatch(items);
+  }
+}
+setInterval(consolePoll, 250);
+
+function consoleRender(forceBottom = false) {
+  const out = $('wsConsoleOutput');
+  const oldTop = out.scrollTop;
+  const wasBottom = consoleAtBottom(out);
+  const total = consoleEntries.length;
+  const viewportRows = Math.ceil((out.clientHeight || 300) / CONSOLE_ROW_HEIGHT);
+  const first = Math.max(0, Math.floor(oldTop / CONSOLE_ROW_HEIGHT) - CONSOLE_OVERSCAN);
+  const last = Math.min(total, first + viewportRows + CONSOLE_OVERSCAN * 2);
+  const top = document.createElement('div');
+  top.className = 'console-virtual-spacer';
+  top.style.height = (first * CONSOLE_ROW_HEIGHT) + 'px';
+  const rows = document.createElement('div');
+  rows.className = 'console-virtual-rows';
+  for (let i = first; i < last; i++) {
+    const e = consoleEntries[i];
+    const row = document.createElement('div');
+    row.className = 'console-line lvl-' + e.level;
+    row.dataset.index = String(i);
+    if (consoleShowTime) {
+      const ts = document.createElement('span');
+      ts.className = 'ts';
+      ts.textContent = e.time;
+      row.append(ts);
+    }
+    row.append(document.createTextNode(e.line));
+    rows.append(row);
+  }
+  const bottom = document.createElement('div');
+  bottom.className = 'console-virtual-spacer';
+  bottom.style.height = (Math.max(0, total - last) * CONSOLE_ROW_HEIGHT) + 'px';
+  out.replaceChildren(top, rows, bottom);
+  if (forceBottom || (consoleAutoScroll && wasBottom)) {
+    out.scrollTop = out.scrollHeight;
+  } else {
+    out.scrollTop = oldTop;
+  }
+}
+
+function consoleQueueRender() {
+  if (consoleRenderQueued) return;
+  consoleRenderQueued = true;
+  requestAnimationFrame(() => {
+    consoleRenderQueued = false;
+    consoleRender(false);
+  });
+}
+
+function consoleSuggestions(value) {
+  let q = value.trim().replace(/^\/+/, '').toLowerCase();
+  const helpMode = q.startsWith('help ');
+  if (helpMode) q = q.slice(5);
+  const box = $('wsConsoleSuggestions');
+  box.textContent = '';
+  const matches = !q && !helpMode
+    ? ['help', 'set', 'tp']
+    : commandPaths().filter(x => x !== 'help' && (x.startsWith(q) || x.startsWith(q + ' '))).slice(0, 6);
+  for (const item of matches) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    const full = (helpMode ? 'help ' : '') + item;
+    b.textContent = '/' + full;
+    b.onclick = () => {
+      $('wsConsoleCommand').value = '/' + full + ' ';
+      $('wsConsoleCommand').focus();
+    };
+    box.append(b);
+  }
+}
+
+function consoleExecute(line) {
+  if (!lab) {
+    consoleAppend('Engine is not ready', 'ERROR');
+    return;
+  }
+  if (!line.startsWith('/')) line = '/' + line;
+  consoleAppend('> ' + line, 'CMD');
+  if (!lab.command(line)) {
+    consoleAppend('Command rejected or engine is not initialized', 'ERROR');
+    return;
+  }
+  const result = lab.consoleRead();
+  if (result) {
+    consoleRawSeen = result.length;
+    const items = result.trimEnd().split('\n').filter(Boolean).map(row => ({
+      line: row,
+      level: row.includes('ERR') ? 'ERROR' : 'INFO'
+    }));
+    consoleAppendBatch(items);
+  }
+}
+
+function setConsoleOpen(open) {
+  const panel = $('wsConsole');
+  panel.hidden = !open;
+  $('playLayout').classList.toggle('console-open', open);
+  $('consoleToggle').setAttribute('aria-expanded', String(open));
+  $('consoleToggle').textContent = open ? 'Hide console' : 'Show console';
+  checkConsoleWrap();
+  if (open) {
+    consolePoll();
+    consoleRender(consoleAutoScroll);
+    $('wsConsoleCommand').focus();
+  }
+}
+
+$('consoleToggle').onclick = () => setConsoleOpen($('wsConsole').hidden);
+$('wsConsoleClose').onclick = () => setConsoleOpen(false);
+
+const consoleSplitter = $('consoleSplitter'), playLayout = $('playLayout');
+let consoleDrag = false;
+function getConsoleMaxWidth() {
+  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
+  const layoutWidth = playLayout.getBoundingClientRect().width / s;
+  return Math.max(260, layoutWidth - 18);
+}
+function checkConsoleWrap() {
+  if ($('wsConsole').hidden || innerWidth <= 960) {
+    playLayout.classList.remove('console-wrapped');
+    return;
+  }
+  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
+  const layoutWidth = playLayout.getBoundingClientRect().width / s;
+  const maxW = getConsoleMaxWidth();
+  const currentW = parseFloat(playLayout.style.getPropertyValue('--console-width')) || 340;
+  if (currentW > maxW) {
+    playLayout.style.setProperty('--console-width', maxW + 'px');
+  }
+  const effectiveConsoleW = Math.min(maxW, Math.max(260, currentW));
+  const screenW = parseFloat(playLayout.style.getPropertyValue('--screen-width')) || Number($('screenSize')?.value) || 512;
+  const remaining = layoutWidth - effectiveConsoleW - 8 - 10;
+  playLayout.classList.toggle('console-wrapped', remaining < screenW);
+}
+function setConsoleWidth(clientX) {
+  const r = playLayout.getBoundingClientRect();
+  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
+  const maxW = getConsoleMaxWidth();
+  const w = Math.max(260, Math.min(maxW, (clientX - r.left) / s));
+  playLayout.style.setProperty('--console-width', w + 'px');
+  consoleSplitter.setAttribute('aria-valuenow', String(Math.round(w)));
+  checkConsoleWrap();
+}
+consoleSplitter.addEventListener('pointerdown', e => {
+  if (innerWidth <= 960) return;
+  consoleDrag = true;
+  consoleSplitter.classList.add('dragging');
+  consoleSplitter.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+consoleSplitter.addEventListener('pointermove', e => { if (consoleDrag) setConsoleWidth(e.clientX); });
+function endConsoleDrag() {
+  consoleDrag = false;
+  consoleSplitter.classList.remove('dragging');
+}
+consoleSplitter.addEventListener('pointerup', endConsoleDrag);
+consoleSplitter.addEventListener('pointercancel', endConsoleDrag);
+consoleSplitter.addEventListener('keydown', e => {
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    const maxW = getConsoleMaxWidth();
+    const current = parseFloat(getComputedStyle(playLayout).getPropertyValue('--console-width')) || 340;
+    playLayout.style.setProperty('--console-width', Math.max(260, Math.min(maxW, current + (e.key === 'ArrowRight' ? 16 : -16))) + 'px');
+    checkConsoleWrap();
+  }
+});
+window.addEventListener('resize', checkConsoleWrap);
+
+$('wsConsoleTimestamp').onclick = () => {
+  consoleShowTime = !consoleShowTime;
+  $('wsConsoleTimestamp').setAttribute('aria-pressed', String(consoleShowTime));
+  consoleRender(false);
+};
+$('wsConsoleClear').onclick = () => {
+  consoleEntries.length = 0;
+  consoleRender(false);
+};
+const consoleFormatEntry = e => (consoleShowTime ? `[${e.time}] ` : '') + e.line;
+let consoleStatusTimer = null;
+function setConsoleStatusFlash(label) {
+  const badge = $('wsConsoleStatus');
+  if (!badge) return;
+  badge.textContent = label;
+  clearTimeout(consoleStatusTimer);
+  consoleStatusTimer = setTimeout(() => { badge.textContent = 'Local WASM'; }, 1400);
+}
+async function consoleCopyEntries(entries) {
+  if (!entries.length) {
+    setConsoleStatusFlash('Nothing to copy');
+    return;
+  }
+  const text = entries.map(consoleFormatEntry).join('\n');
+  try {
+    await navigator.clipboard.writeText(text);
+    setConsoleStatusFlash('Copied ' + entries.length);
+  } catch (err) {
+    setConsoleStatusFlash('Copy unavailable');
+  }
+}
+$('wsConsoleCopyVisible').onclick = () => {
+  const out = $('wsConsoleOutput');
+  const first = Math.max(0, Math.floor(out.scrollTop / CONSOLE_ROW_HEIGHT));
+  const count = Math.ceil(out.clientHeight / CONSOLE_ROW_HEIGHT);
+  consoleCopyEntries(consoleEntries.slice(first, first + count));
+};
+$('wsConsoleCopyAll').onclick = () => consoleCopyEntries(consoleEntries);
+$('wsConsoleDownload').onclick = () => {
+  const blob = new Blob([consoleEntries.map(consoleFormatEntry).join('\n') + '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'minespclone-console.txt'; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+$('wsConsoleOutput').addEventListener('scroll', consoleQueueRender, { passive: true });
+
+$('wsConsoleAutoscroll').onclick = () => {
+  consoleAutoScroll = !consoleAutoScroll;
+  $('wsConsoleAutoscroll').setAttribute('aria-pressed', String(consoleAutoScroll));
+  if (consoleAutoScroll) $('wsConsoleOutput').scrollTop = $('wsConsoleOutput').scrollHeight;
+};
+$('wsConsoleCommand').addEventListener('input', e => consoleSuggestions(e.target.value));
+$('wsConsoleForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const input = $('wsConsoleCommand'), line = input.value.trim();
+  if (!line) return;
+  consoleHistory.push(line);
+  if (consoleHistory.length > 80) consoleHistory.shift();
+  consoleHistoryIndex = consoleHistory.length;
+  consoleExecute(line);
+  input.value = '';
+  $('wsConsoleSuggestions').textContent = '';
+});
+$('wsConsoleCommand').addEventListener('keydown', e => {
+  if (e.key === 'Tab') {
+    const first = $('wsConsoleSuggestions').querySelector('button');
+    if (first) {
+      e.preventDefault();
+      first.click();
+    }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    consoleHistoryIndex = Math.max(0, consoleHistoryIndex - 1);
+    e.currentTarget.value = consoleHistory[consoleHistoryIndex] || '';
+    consoleSuggestions(e.currentTarget.value);
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    consoleHistoryIndex = Math.min(consoleHistory.length, consoleHistoryIndex + 1);
+    e.currentTarget.value = consoleHistory[consoleHistoryIndex] || '';
+    consoleSuggestions(e.currentTarget.value);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === '/' && locked() && $('wsConsole').hidden) {
+    e.preventDefault();
+    document.exitPointerLock();
+    setConsoleOpen(true);
+  }
+}, true);
+consoleAppend('Local WASM console ready. Type /help for commands.', 'SYSTEM');
+
+let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,jumpId=null,jumpPending=false,sneakId=null;
+const blockButtons=[];for(let i=1;i<blockNames.length;i++){const b=document.createElement('button'),c=document.createElement('canvas');b.type='button';b.title=blockNames[i];b.setAttribute('aria-label',blockNames[i]);c.width=c.height=16;b.append(c);b.onclick=()=>{if(lab){lab.block(i);syncBlock();}};$('blockPalette').append(b);blockButtons.push({b,c,id:i});}
+function paintPalette(){for(const {c,id} of blockButtons){const ctx=c.getContext('2d'),im=ctx.createImageData(16,16);for(let i=0;i<256;i++){const v=lab.texture(id,i);im.data.set([Math.round((v>>11)*255/31),Math.round(((v>>5)&63)*255/63),Math.round((v&31)*255/31),255],i*4);}ctx.putImageData(im,0,0);}}
+function syncBlock(){if(!lab)return;const id=lab.block();$('heldBlock').textContent='Selected block: '+blockNames[id];for(const p of blockButtons)p.b.setAttribute('aria-pressed',String(p.id===id));}
+function touchPlaying(){return touchActive&&!selecting&&!paused&&!locked();}
+function resetJoy(){joyId=null;joyF=joyS=0;$('joyBase').style.left=$('joyBase').style.top='50%';$('stick').style.transform='translate(-50%,-50%)';}
+function resetTouch(){resetJoy();lookId=jumpId=sneakId=null;jumpPending=false;}
+function revealTouch(e){if(e.pointerType==='touch'){touchActive=true;$('touchControls').hidden=false;$('view').parentElement.classList.add('touch-layout');syncControls();}}
+document.addEventListener('pointerdown',revealTouch,true);
+let joyX=0,joyY=0;
+function joystickMove(e){const radius=36;let x=(e.clientX-joyX)/radius,y=(e.clientY-joyY)/radius;const len=Math.max(1,Math.hypot(x,y));x/=len;y/=len;joyS=x;joyF=-y;$('stick').style.transform=`translate(calc(-50% + ${x*radius}px),calc(-50% + ${y*radius}px))`;}
+$('joystick').onpointerdown=e=>{if(!touchPlaying()||joyId!==null)return;e.preventDefault();joyId=e.pointerId;joyX=e.clientX;joyY=e.clientY;const r=$('joystick').getBoundingClientRect();$('joyBase').style.left=(joyX-r.left)+'px';$('joyBase').style.top=(joyY-r.top)+'px';$('joystick').setPointerCapture(joyId);joystickMove(e);};
+$('joystick').onpointermove=e=>{if(e.pointerId===joyId)joystickMove(e);};
+$('joystick').onpointerup=$('joystick').onpointercancel=$('joystick').onlostpointercapture=e=>{if(e.pointerId===joyId)resetJoy();};
+$('touchJump').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();jumpPending=true;jumpId=e.pointerId;$('touchJump').setPointerCapture(jumpId);};
+$('touchJump').onpointerup=$('touchJump').onpointercancel=$('touchJump').onlostpointercapture=e=>{if(e.pointerId===jumpId)jumpId=null;};
+$('touchSneak').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();sneakId=e.pointerId;$('touchSneak').setPointerCapture(sneakId);};
+$('touchSneak').onpointerup=$('touchSneak').onpointercancel=$('touchSneak').onlostpointercapture=e=>{if(e.pointerId===sneakId)sneakId=null;};
+for(const [id,bit] of [['touchMine',1],['touchPlace',2],['touchPick',4]])$(id).onpointerdown=e=>{if(touchPlaying()){e.preventDefault();actions|=bit;}};
+const locked = () => document.pointerLockElement === $('view');
+window.playgroundSelecting = () => selecting && !locked() && $('showPlot').checked;
+
+function clearInput() {
+  keys.clear();
+  resetTouch();
+  dx = dy = actions = 0;
+}
+
+function syncControls() {
+  $('pauseText').textContent = paused ? 'Resume game' : 'Pause game';
+  $('pauseIcon').innerHTML = paused
+    ? '<circle cx="12" cy="12" r="9"></circle><polygon points="10 8 16 12 10 16 10 8" fill="currentColor" stroke="none"></polygon>'
+    : '<circle cx="12" cy="12" r="9"></circle><line x1="10" y1="9" x2="10" y2="15"></line><line x1="14" y1="9" x2="14" y2="15"></line>';
+  $('playMode').setAttribute('aria-pressed', String(!selecting));
+  $('plotToggle').setAttribute('aria-pressed', String($('showPlot').checked));
+  $('interactionModes').hidden = !$('showPlot').checked;
+  $('selectMode').setAttribute('aria-pressed', String(selecting));
+  $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
+  $('playHint').textContent = locked()
+    ? 'WASD · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
+    : selecting
+      ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
+      : touchActive ? 'Drag viewport to look · joystick to walk · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+}
+
+function setPaused(v) {
+  paused = v;
+  clearInput();
+  if (v && locked()) document.exitPointerLock();
+  syncControls();
+}
+
+let metricHeatmap = false;
+
+const metricStops = [
+  [30, 70, 255],
+  [0, 220, 255],
+  [30, 220, 70],
+  [255, 220, 0],
+  [255, 40, 20]
+];
+
+// Cache the full 16-bit counter domain for the active scale and gamma.
+// Unlike an 8-bit normalized LUT, this preserves small nonzero counts at large caps.
+const metricLUT = new Float32Array(65536);
+let metricLUTCap = -1, metricLUTGamma = -1;
+function updateMetricLUT(cap, gamma) {
+  if (cap === metricLUTCap && gamma === metricLUTGamma) return;
+  metricLUTCap = cap; metricLUTGamma = gamma;
+  const end = Math.min(65535, Math.ceil(cap));
+  for (let i = 0; i <= end; i++)
+    metricLUT[i] = Math.pow(Math.min(1, i / cap), 1 / gamma);
+  metricLUT.fill(1, end + 1);
+}
+function metricColor(v, cap) {
+  const t = metricLUT[v];
+
+  if (!metricHeatmap) {
+    const g = Math.round(t * 255);
+    return (0xff000000 | g | g << 8 | g << 16) >>> 0;
+  }
+
+  const p = t * 4;
+  const i = Math.min(3, Math.floor(p));
+  const f = p - i;
+  const a = metricStops[i];
+  const b = metricStops[i + 1];
+
+  const r = Math.round(a[0] + (b[0] - a[0]) * f);
+  const g = Math.round(a[1] + (b[1] - a[1]) * f);
+  const bl = Math.round(a[2] + (b[2] - a[2]) * f);
+
+  return (0xff000000 | r | g << 8 | bl << 16) >>> 0;
+}
+
+function selectMetricPalette(heat) {
+  metricHeatmap = heat;
+  $('metricGray').setAttribute('aria-pressed', String(!heat));
+  $('metricHeat').setAttribute('aria-pressed', String(heat));
+  refreshLive();
+}
+$('metricGradient').onclick = () => selectMetricPalette(!metricHeatmap);
+$('metricGray').onclick = () => selectMetricPalette(false);
+$('metricHeat').onclick = () => selectMetricPalette(true);
+
+$('metricMax').oninput = refreshLive;
+$('metricGamma').oninput = refreshLive;
+$('metricGammaReset').onclick = () => {
+  $('metricGamma').value = '1';
+  refreshLive();
+};
+
+$('metricAuto').onchange = () => {
+  $('metricMax').disabled = $('metricAuto').checked;
+  refreshLive();
+};
+
+function recolorMetric(result, frame, distance=false) {
+  const unit = distance ? 64 : 1;
+  const cap = $('metricAuto').checked
+    ? Math.max(1, frame.summary[1])
+    : +$('metricMax').value * unit;
+
+  const crosshair = $('crosshair').checked;
+
+  $('metricScale').textContent = distance ? (cap/unit).toFixed(2) : cap;
+  const gamma = Math.max(0.2, Math.min(5, +$('metricGamma').value || 1));
+  $('metricGammaValue').textContent = gamma.toFixed(1);
+  $('metricMax').style.setProperty('--metric-fill', `${100 * (+$('metricMax').value - 1) / 254}%`);
+  $('metricGamma').style.setProperty('--metric-fill', `${100 * (gamma - 0.2) / 4.8}%`);
+  updateMetricLUT(cap, gamma);
+  // Show the same transfer function as the viewport along the legend.
+  const stops = Array.from({length: 33}, (_, i) => {
+    const rgb = metricColor(Math.round(i * cap / 32), cap);
+    return `rgb(${rgb & 255},${(rgb >>> 8) & 255},${(rgb >>> 16) & 255}) ${i * 100 / 32}%`;
+  });
+  $('metricGradient').style.background = `linear-gradient(to right,${stops.join(',')})`;
+
+  for (let i = 0; i < frame.values.length; i++) {
+    const x = i % 128;
+    const y = i >> 7;
+
+    if (crosshair &&
+        ((x === 64 && Math.abs(y - 56) <= 3) ||
+         (y === 56 && Math.abs(x - 64) <= 3))) {
+      continue;
+    }
+
+    result.pixels[i] = distance && frame.values[i]===65535 ? 0xff1c140c : metricColor(frame.values[i], cap);
+  }
+
+  // Histogram follows the selected visualization scale.
+  const histogram = new Uint32Array(32);
+
+  for (const v of frame.values) {
+    if(distance && v===65535)continue;
+    histogram[Math.min(31, Math.floor(v * 31 / cap))]++;
+  }
+
+  return histogram;
+}
+
+// RGB visits retain their four-channel mapping. Range and gamma operate on
+// each raw count before the fine-level gray contribution is mixed in.
+function recolorVisitRGB(result, values) {
+  let lo=65535, hi=0, sum=0;
+  for(const v of values){lo=Math.min(lo,v);hi=Math.max(hi,v);sum+=v;}
+  const cap=$('metricAuto').checked?Math.max(1,hi):+$('metricMax').value;
+  const gamma=Math.max(.2,Math.min(5,+$('metricGamma').value||1));
+  updateMetricLUT(cap,gamma);
+  $('metricScale').textContent=cap;
+  $('metricGammaValue').textContent=gamma.toFixed(1);
+  $('metricMax').style.setProperty('--metric-fill',`${100*(+$('metricMax').value-1)/254}%`);
+  $('metricGamma').style.setProperty('--metric-fill',`${100*(gamma-.2)/4.8}%`);
+  const stops=Array.from({length:33},(_,i)=>{const g=Math.round(255*Math.pow(i/32,1/gamma));return `rgb(${g},${g},${g}) ${i*100/32}%`;});
+  $('metricGradient').style.background=`linear-gradient(to right,${stops.join(',')})`;
+  const histogram=new Uint32Array(32);
+  for(const v of values)histogram[Math.min(31,Math.floor(v*31/cap))]++;
+  for(let i=0;i<result.pixels.length;i++){
+    const x=i%128,y=i>>7;
+    if($('crosshair').checked&&((x===64&&Math.abs(y-56)<=3)||(y===56&&Math.abs(x-64)<=3)))continue;
+    const j=i*4;
+    const mix=k=>gamma===1?Math.floor(255*(Math.min(cap,values[j])+2*Math.min(cap,values[j+k]))/(3*cap)):Math.floor(255*(metricLUT[values[j]]+2*metricLUT[values[j+k]])/3);
+    result.pixels[i]=(0xff000000|mix(1)|mix(2)<<8|mix(3)<<16)>>>0;
+  }
+  $('metricMin').textContent=lo; $('metricMean').textContent=(sum/values.length).toFixed(2); $('metricPeak').textContent=hi;
+  $('visitRGBScale').textContent=`Shared scale: 0–${cap} visits per level · Statistics pool all four counters. Not CPU cycles.`;
+  return histogram;
+}
+
+function refreshLive() {
+  if (!lab || !rayInspector) return;
+  const [m, w] = $('mode').value.split(',').map(Number);
+  const trace = $('showPlot').checked;
+  const menu=$('outputMode');
+  const labels={26:m===1?'RGB hierarchy visits (XZ / ray tests)':'RGB hierarchy visits',8:m===1?'XZ boundary events (shared)':'Ray boundary events',9:m===1?'XZ hierarchy probes (shared)':'Hierarchy visits (2³ + 4³ + 8³)',10:m===1?'8×8 XZ mask probes':'8³ hierarchy visits',11:m===1?'4×4 XZ mask probes':'4³ hierarchy visits',12:m===1?'2×2 XZ mask probes':'2³ hierarchy visits',13:m===1?'Individual ray interval tests':'1³ fine voxel visits',15:m===1?'Completed XZ macro exits':'Completed cube exits',17:m===1?'Finer XZ hierarchy probes':'Hierarchy descents',18:m===1?'XZ hierarchy + ray interval tests':'All level visits',19:m===1?'XZ macro skip attempts':'Empty cube skip calls'};
+  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.hidden=opt.disabled=((n>=4&&n<=6)||n===25)?m!==0:(n===20||n===21)?m<2:n>=22&&n<=24?m!==1:false;}
+  if(menu.selectedOptions[0]?.disabled || !menu.selectedOptions.length)menu.value='0';
+  const output=+menu.value,nativeOutput=m!==0&&!(output>=4&&output<=6);
+  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m>=2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
+  if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,rgba:true,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
+  $('viewportTitle').textContent=`Viewport (128 × 112 ${output?'RGB888':'RGB565'})`;
+  const isNormalMap = output === 30 || output === 31;
+  $('metricPanel').hidden = (output < 8 && output !== 1) || output === 25 || (output >= 27 && output <= 31);
+  const rgbVisits=output===26;
+  for(const id of ['metricGray','metricHeat','metricGradient']) $(id).disabled=rgbVisits;
+  $('metricGray').setAttribute('aria-pressed',String(rgbVisits||!metricHeatmap));
+  $('metricHeat').setAttribute('aria-pressed',String(!rgbVisits&&metricHeatmap));
+  $('metricLegend').hidden=$('metricPanel').hidden;
+  $('visitRGBLegend').hidden=output!==26;
+  if (output===1||(output >= 8 && output <= 24)||rgbVisits) {
+  let histogram;
+  if(rgbVisits){
+    histogram=recolorVisitRGB(lastResult,lab.visitRGBFrame());
+    $('metricDescription').textContent=(m===1?'Gray = individual intervals; RGB = shared XZ probes. ':'Gray = fine visits; RGB = hierarchy visits. ')+'Histogram and statistics pool all four channels. Gamma applies before mixing.';
+  }else{
+    const d=lab.metricFrame(), [lo,hi,sum]=d.summary;
+    histogram=recolorMetric(lastResult,d,output===1);
+    if(output===1){
+      const count=histogram.reduce((a,b)=>a+b,0);
+      $('metricMin').textContent=count?(lo/64).toFixed(2):'—';
+      $('metricMean').textContent=count?(sum/count/64).toFixed(2):'—';
+      $('metricPeak').textContent=count?(hi/64).toFixed(2):'—';
+      $('metricDescription').textContent=`Hit distance in blocks · ${count} hits · ${14336-count} misses excluded from statistics. Dark background = miss.`;
+    }else{
+      $('metricMin').textContent=lo;
+      $('metricMean').textContent=(sum/14336).toFixed(2);
+      $('metricPeak').textContent=hi;
+    }
+  }
+
+  const c = $('metricHist').getContext('2d');
+  const mx = Math.max(1, ...histogram);
+
+  c.clearRect(0, 0, 256, 48);
+  c.fillStyle = '#68b8b2';
+
+  histogram.forEach((v, i) =>
+    c.fillRect(i * 8, 48 - 48 * v / mx, 7, 48 * v / mx)
+  );
+}
+  rayInspector.refresh(lastResult, trace);
+  $('liveStatus').textContent = paused ? 'Paused' : 'Live';
+  const [steps,requested,cols,capacity,used] = lab.limitInfo();
+  $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
+  $('renderStats').textContent =
+    (output?(nativeOutput?names[m]+(m!==0?' '+w:'')+' native diagnostic':'HDDA reference diagnostic'):names[m] + (m !== 0 ? ' ' + w : '')) +
+    ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms';
+}
+
+const limitIds = ['maxSteps','maxSlots','worldCols'];
+let resizeTimer = null;
+function labelLimits() {
+  for (const id of limitIds) $(id+'Value').value = $(id).value;
+}
+function syncLimits() {
+  const values = lab.limitInfo();
+  limitIds.forEach((id,i)=>$(id).value=values[i]);
+  labelLimits();
+}
+function applyLiveLimits(resize) {
+  if (!lab) return;
+  if (resize && resizeTimer !== null) { clearTimeout(resizeTimer); resizeTimer=null; }
+  try {
+    const actual=lab.limitInfo();
+    const wanted=limitIds.map(id=>Number($(id).value));
+    const values=resize ? wanted : [wanted[0],actual[1],actual[2]];
+    if (!values.every(Number.isInteger) || !lab.limits(...values)) throw Error('Invalid limits or world save failed');
+    if (resize) { syncLimits(); $('limitPending').textContent='Limits applied automatically.'; }
+    refreshLive(); rememberPreferences();
+  } catch(e) {
+    if (resizeTimer !== null) { clearTimeout(resizeTimer); resizeTimer=null; }
+    syncLimits(); $('limitPending').textContent='Limit change failed: '+String(e);
+    $('status').textContent=String(e);
+  }
+}
+$('maxSteps').oninput = () => { labelLimits(); applyLiveLimits(false); };
+for (const id of ['maxSlots','worldCols']) {
+  $(id).oninput = () => {
+    labelLimits();
+    if (!lab) return;
+    if (resizeTimer !== null) clearTimeout(resizeTimer);
+    $('limitPending').textContent='Resizing automatically…';
+    resizeTimer=setTimeout(()=>{resizeTimer=null;applyLiveLimits(true);},180);
+  };
+  $(id).onchange = () => { if(resizeTimer !== null) applyLiveLimits(true); };
+}
+function tick(t) {
+  requestAnimationFrame(tick);
+  if (!lab || sceneBusy) return;
+  const elapsed = last ? Math.min(0.1, (t - last) / 1000) : 0;
+  last = t;
+  if (paused) return;
+  if (t - lastFrame < 33) return;
+  const dt = lastFrame ? Math.min(0.1, (t - lastFrame) / 1000) : elapsed;
+  lastFrame = t;
+  let mask = 0;
+  if (locked()) {
+    for (const [k, b] of [['KeyW', 1], ['KeyS', 2], ['KeyA', 4], ['KeyD', 8], ['Space', 16], ['ShiftLeft', 32], ['ShiftRight', 32]]) {
+      if (keys.has(k)) mask |= b;
+    }
+  }
+  try {
+    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;if(sneakId!==null)mask|=32;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,joyF,joyS); }
+    else lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
+    if(actions&4)syncBlock();
+    dx = dy = actions = 0;
+    refreshLive();
+  } catch (e) {
+    setPaused(true);
+    $('status').textContent = String(e);
+  }
+}
+
+$('playMode').onclick = () => { selecting = false; syncControls(); };
+$('selectMode').onclick = () => {
+  selecting = true;
+  if (locked()) document.exitPointerLock();
+  clearInput();
+  syncControls();
+};
+$('pause').onclick = () => { setPaused(!paused); lastFrame = 0; refreshLive(); };
+$('plotToggle').onclick = () => {
+  $('showPlot').checked = !$('showPlot').checked;
+  $('showPlot').onchange();
+  rememberPreferences();
+};
+$('showPlot').onchange = () => {
+  $('rayLab').hidden = !$('showPlot').checked;
+  $('playLayout').classList.toggle('solo', !$('showPlot').checked);
+  if (!$('showPlot').checked) selecting = false;
+  syncControls();
+  refreshLive();
+};
+$('screenSize').oninput = () => {
+  $('playLayout').style.setProperty('--screen-width', $('screenSize').value + 'px');
+  $('sizeLabel').value = $('screenSize').value;
+  checkConsoleWrap();
+  rememberPreferences();
+};
+function applyUiScale(pct) {
+  const s = Math.max(0.5, Math.min(1.25, (Number(pct) || 100) / 100));
+  const target = document.querySelector('.scaled-content');
+  if ('zoom' in target.style) {
+    target.style.zoom = s === 1 ? '' : String(s);
+    target.style.transform = '';
+    target.style.transformOrigin = '';
+    target.style.width = '';
+  } else {
+    target.style.transform = s === 1 ? '' : `scale(${s})`;
+    target.style.transformOrigin = 'top left';
+    target.style.width = s === 1 ? '' : (100 / s) + '%';
+  }
+  window.dispatchEvent(new Event('resize'));
+  if (rayInspector) rayInspector.redraw();
+}
+$('uiScale').oninput = () => {
+  $('uiScaleLabel').value = $('uiScale').value;
+  applyUiScale($('uiScale').value);
+  rememberPreferences();
+};
+$('mode').onchange = $('outputMode').onchange = () => refreshLive();
+// Keep sticky enabled only while the inspector remains beside the viewport.
+if (typeof ResizeObserver !== 'undefined') {
+  const card = $('view').parentElement, rayLab = $('rayLab');
+  const fitViewport = () => {
+    const wrapped = !rayLab.hidden && rayLab.getBoundingClientRect().top >= card.getBoundingClientRect().bottom - 4;
+    playLayout.classList.toggle('inspector-wrapped', wrapped);
+  };
+  new ResizeObserver(fitViewport).observe(card);
+  new ResizeObserver(fitViewport).observe(rayLab);
+  window.addEventListener('resize', fitViewport);
+  fitViewport();
+}
+function syncRenderOptions(){
+  const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
+  $('fov').value=f; $('fovValue').value=f;
+  $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
+}
+function applyRenderOptions(){
+  if(!lab)return;
+  lab.renderOptions(+$('fov').value,$('fog').checked,$('crosshair').checked,$('interlace').checked);
+  syncRenderOptions(); refreshLive(); rememberPreferences();
+}
+$('fov').oninput=applyRenderOptions;
+for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptions;
+
+$('view').addEventListener('pointerdown', e => {
+  if (selecting || paused || !lab) return;
+  if(e.pointerType==='touch'){if(lookId===null){e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;$('view').setPointerCapture(lookId);}return;}
+  if (locked()) {
+    if (e.button === 0) actions |= 1;
+    if (e.button === 2) actions |= 2;
+    if (e.button === 1) {e.preventDefault();actions |= 4;}
+    return;
+  }
+  if (e.button === 0) {
+    try {
+      const p = $('view').requestPointerLock();
+      if (p && p.catch) p.catch(err => { $('status').textContent = String(err); });
+    } catch (err) {
+      $('status').textContent = String(err);
+    }
+  }
+});
+$('view').addEventListener('pointermove',e=>{if(touchPlaying()&&e.pointerId===lookId){dx+=e.clientX-lookX;dy+=e.clientY-lookY;lookX=e.clientX;lookY=e.clientY;}});
+for(const type of ['pointerup','pointercancel','lostpointercapture'])$('view').addEventListener(type,e=>{if(e.pointerId===lookId)lookId=null;});
+$('view').addEventListener('wheel',e=>{if(!locked()||paused||!lab||!e.deltaY)return;e.preventDefault();lab.block(1+(lab.block()-1+(e.deltaY>0?1:12))%13);syncBlock();},{passive:false});
+$('view').addEventListener('auxclick',e=>{if(e.button===1)e.preventDefault();});
+$('view').addEventListener('contextmenu', e => e.preventDefault());
+document.addEventListener('pointerlockchange', () => { clearInput(); syncControls(); });
+document.addEventListener('pointerlockerror', () => { $('status').textContent = 'Pointer lock failed; click viewport again.'; });
+document.addEventListener('mousemove', e => { if (locked() && !paused) { dx += e.movementX || 0; dy += e.movementY || 0; } });
+document.addEventListener('keydown', e => {
+  if (locked() && !paused && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
+    keys.add(e.code);
+    e.preventDefault();
+  }
+});
+document.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', clearInput);
+document.addEventListener('visibilitychange', clearInput);
+syncControls();
+
+const preferencesKey='minespclone:lab-preferences:v1';
+let restoringPreferences=true;
+function rememberPreferences(){
+ if(!lab||!rayInspector||restoringPreferences)return;
+ try{const ui={};for(const id of snapshotIds){const e=$(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
+ localStorage.setItem(preferencesKey,JSON.stringify({limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
+}
+function readPreferences(){try{return JSON.parse(localStorage.getItem(preferencesKey)||'null');}catch(e){return null;}}
+function restorePreferences(data){
+ if(!data)return;
+ applySceneSnapshot(data);
+}
+function saveWorkingState(){if(!lab||restoringPreferences||sceneBusy)return;try{if(resizeTimer!==null)applyLiveLimits(true);rememberPreferences();if(!lab.saveScene())throw Error('World save failed');}catch(e){$('status').textContent=String(e);}}
+window.addEventListener('pagehide',saveWorkingState);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorkingState();});
+document.addEventListener('change',rememberPreferences);
+// Numeric inputs share the same live handlers as their range controls.
+for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSlotsValue'],['worldCols','worldColsValue'],['fov','fovValue'],['screenSize','sizeLabel'],['uiScale','uiScaleLabel']]){
+ const r=$(rangeId),n=$(numberId);
+ n.oninput=()=>{if(n.value===''||!n.validity.valid)return;r.value=n.value;r.oninput();};
+ n.onchange=()=>{if(n.value!==''){r.value=Math.max(+r.min,Math.min(+r.max,Math.round(+n.value)));r.oninput();if(r.onchange)r.onchange();}n.value=r.value;rememberPreferences();};
+}
+(async () => {
+  try {
+    wasmBytes = await (await fetch('engine.wasm')).arrayBuffer();
+    lab = await createLab(wasmBytes, localStorage);
+    const saved=readPreferences();
+    const bootScene=!saved?bootstrapDefaultScene():null;
+    if (!lab.scene(false)) {
+      if(bootScene) throw Error('Embedded default scene failed to load');
+      lab.seed(0,7);lab.preset(4);if(!lab.scene(true))throw Error('Initial Riverlands generation failed');
+    }
+    const limits=saved&&Array.isArray(saved.limits)?saved.limits:(bootScene&&Array.isArray(bootScene.limits)?bootScene.limits:[255,2048,31]);
+    if(!lab.limits(...limits))throw Error('Could not apply startup limits');
+    rayInspector = createRayInspector(lab);
+    paintPalette();
+    $('seed').value = lab.worldSeed();
+    $('generator').value = lab.generator();
+    $('preset').value = lab.activePreset();
+    for (const id of ['reload', 'saveScene', 'copyScene', 'importScene', 'importFile', 'exportArchive', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
+
+    $('randomSeed').onclick = () => {
+      $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
+      $('generator').selectedIndex = 0;
+    };
+    refreshScenes();
+    $('sceneList').onchange=()=>{$('deleteScene').disabled=sceneBusy||!$('sceneList').value;};
+    $('saveScene').onclick=saveNamedScene;
+    $('copyScene').onclick=copyScene;
+    $('importScene').onclick=importScene;
+    $('exportArchive').onclick=exportArchive;
+    $('importFile').onclick=()=>$('sceneFile').click();
+    $('sceneFile').onchange=async()=>{const f=$('sceneFile').files[0];$('sceneFile').value='';if(f)try{if(f.size>32*1024*1024)throw Error('Scene file is too large');await importSceneData(await f.arrayBuffer());}catch(e){$('status').textContent=e.message;}};
+    $('deleteScene').onclick=()=>{const key=$('sceneList').value;if(key&&confirm('Delete scene '+key.slice(scenePrefix.length)+'?')){localStorage.removeItem(key);refreshScenes();$('status').textContent='Scene deleted.';}};
+    $('reload').onclick = () => sceneTask(async () => {
+      try {
+        await loadNamedScene();
+        $('seed').value = lab.worldSeed();
+        $('generator').value = lab.generator();
+        $('preset').value = lab.activePreset();
+        syncLimits(); syncRenderOptions(); syncBlock(); refreshLive(); rememberPreferences();
+      } catch (e) {
+        $('status').textContent = String(e);
+      }
+    });
+    $('reset').onclick = () => {
+      if(sceneBusy)return;
+      if (confirm('Generate a new world using the selected terrain, seed and generator? This replaces the working world. Named saved scenes will remain available.')) {
+        try {
+          const s = Number($('seed').value);
+          if ($('seed').value === '' || !Number.isInteger(s) || s < 0 || s > 4294967295) {
+            throw Error('Invalid seed');
+          }
+          if (+$('generator').value === 0) $('seed').value = 0;
+          lab.seed(s, +$('generator').value);
+          lab.preset(+$('preset').value);
+          if (!lab.scene(true)) throw Error('Preset requires a newer generator');
+          refreshLive(); rememberPreferences();
+        } catch (e) {
+          $('status').textContent = String(e);
+        }
+      }
+    };
+    $('render').onclick = () => run(false);
+    $('compare').onclick = () => run(true);
+
+    // Android starts with tracing disabled, even when the featured scene or
+    // previous session had the inspector open. Users can enable it manually.
+    const androidStartup = /Android/i.test(navigator.userAgent || '') || navigator.userAgentData?.platform === 'Android';
+    const startupSnapshot = saved || bootScene;
+    if (androidStartup) {
+      $('showPlot').checked = false;
+      if (startupSnapshot) applySceneSnapshot({...startupSnapshot, ui: {...startupSnapshot.ui, showPlot: false}});
+      else { $('uiScale').oninput(); $('showPlot').onchange(); }
+    } else if(saved) restorePreferences(saved); else if(bootScene) applySceneSnapshot(bootScene); else $('uiScale').oninput();
+    syncLimits(); syncRenderOptions(); syncBlock(); refreshLive(); restoringPreferences=false; rememberPreferences();
+    $('status').textContent = 'Playground ready.';
+    requestAnimationFrame(tick);
+  } catch (e) {
+    $('status').textContent = String(e) + ' — serve this folder over HTTP.';
+  }
+})();
+</script>
+</body>
+</html>

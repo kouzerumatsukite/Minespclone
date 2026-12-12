@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gq — Why the 4x2 Bayer is transposed under V-Sweep, documented
+**Timestamp:** 2026-12-12 22:19 WITA (UTC+08:00)
+Comment and DEVELOPMENT note: each 4x2 row holds all four thresholds, so each interlace field (rows for HDDA / plane, columns for V-Sweep) is a complete dither.
+Details: [V63gq_Bayer_Transpose_Reason.md](version_history/V63gq_Bayer_Transpose_Reason.md)
+
 # V63gp — Tuning demo: Checker (gamma / linearity chart)
 **Timestamp:** 2026-12-12 21:43 WITA (UTC+08:00)
 OLED tuning demo 10 "Checker": per inner grey level a solid box inside a checkerboard of its two neighbour levels; tune contrasts until the boxes vanish.

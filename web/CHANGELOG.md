@@ -2,6 +2,8 @@
 
 This file tracks the browser-facing simulator (`web/simulator.html`) independently from firmware and renderer changes. The uploaded standalone HTML from the earlier conversation is an older V61B-era snapshot; the current source of truth is the HTML included in this archive.
 
+**V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
+
 ## Current archived UI — 2026-12-05
 
 ### Workspace and layout

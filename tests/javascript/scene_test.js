@@ -1,7 +1,7 @@
 const assert=require('assert/strict'),fs=require('fs'),zlib=require('zlib'),{createLab}=require('./lab'),S=require('./scene');
 (async()=>{
 const wasm=fs.readFileSync('engine.wasm'),mk=()=>createLab(wasm,S.memoryStorage()),lab=await mk();
-const legacy=JSON.parse(fs.readFileSync('simulator.html','utf8').match(/const embeddedDefaultScene=(.*);/)[1]);
+const legacy=JSON.parse(fs.readFileSync('renderlab.html','utf8').match(/const embeddedDefaultScene=(.*);/)[1]);
 const scene=await S.fromLegacy(legacy,wasm,createLab);assert.equal(scene.chunks.size,1);assert.equal(scene.world.generator,7);assert.equal(scene.world.seed,1652417071);S.configure(lab,scene.world);
 // Include negative world coordinates, explicit air and a few edits.
 const raw=lab.chunk(-5,1,-3).raw;raw[7]=0x99;raw[12]=0x44;scene.chunks.set('-5,1,-3',raw);scene.chunks.set('-5,0,-3',new Uint8Array(256));
