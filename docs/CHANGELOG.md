@@ -1,752 +1,284 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gi — Changelog: summaries only
+**Timestamp:** 2026-12-12 17:59 WITA (UTC+08:00)
+Changelog entries that duplicated their version file are now summaries with a Details link (78 entries); the rule is in DEVELOPMENT.md.
+Details: [V63gi_Changelog_Summaries.md](version_history/V63gi_Changelog_Summaries.md)
+
 # V63gh — OLED Memory view menu stays out of the yellow band
 **Timestamp:** 2026-12-12 16:18 WITA (UTC+08:00)
 Owner's report (V63gg preview): the OLED Select menu box reached into the yellow band (rows 0..15).
-- The OLED menu shows 4 rows at a time (box 43 px, rows 19..63, top border at row 19); the rest scroll with the cursor as before. It was 5 rows (53 px, from row 10). The TFT keeps 7.
-- Test: the box's top border is below row 16; the window follows the cursor with 4 rows. Preview: `oled_menu_V63gh.png`.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63gh_OLED_Menu_Band.md](version_history/V63gh_OLED_Menu_Band.md)
 
 # V63gg — Memory view: print to log, menu polish
 **Timestamp:** 2026-12-12 15:50 WITA (UTC+08:00)
 Owner's requests: drop the colon in "Peak free:", make the OLED menu highlight one pixel taller, and print Memory view to the log (current page or all pages) from the Select menu.
-- Every page's Select menu now has **Print page to log** and **Print all to log**. One line per row: `[MEMVIEW] <page> | <label> = <value>, <pct>%` (text rows without the %), after a header line with the version and uptime. The [MEMVIEW] tag is not a filtered category, so it always reaches the log.
-- "Peak free" without the colon (the only label that had one).
-- OLED menu highlight is 10 px tall (was 9).
-- The Log page menu has 8 rows now, so both menus scroll: at most 7 rows on the TFT and 5 on the OLED, the window follows the cursor, a thumb shows the position.
-- Tests: `others_menu_test` checks the Heap menu order, Print page (Heap lines only) and Print all (every page), the label text, and the Log menu window at the end and after wrapping. Preview: `memory_view_menu_V63gg.png`.
-- Review fixes (second Claude's review of V63ge): the Firmware page used `ESP.getFlashChipRealSize()`, which the ESP32 core lacks: now `platformFlashChipSize()` (ESP32: `getFlashChipSize()`). Same kind of break, older: `platformHeapTraceP` called `getMaxFreeBlockSize()` on ESP32 too: now `getMaxAllocHeap()` there. The Heap page shows "This view" (the rows the view keeps on the heap while open, about 650 B), since the free and lowest numbers include them. DEVELOPMENT.md "Next up" no longer starts with the stale "Flash V63cj" item.
-- IRAM check against the owner's V63ga map: `_text_end − _text_start` = 32,437 B, the section sizes give 32,435 B (2 B of alignment); still to compare on the board.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63gg_Memory_View_Print.md](version_history/V63gg_Memory_View_Print.md)
 
 # V63gf — Convert logs: compress / recompress / uncompress with progress bars
 **Timestamp:** 2026-12-12 15:38 WITA (UTC+08:00)
-Owner's request (step 3 of 3): compress all, compress selected, recompress, uncompress; a progress screen with an all-files line ("done/total" files, bytes, %) and a current-file line (bytes processed / total, %); stacked bars [1] output written, [2] source read, [3] total (grey).
-- New `device_log_convert.h` (`logconv`): a job runs a slice per loop (15 ms or 48 chunks). Each file goes to `/logs/convert_tmp.px1|.txt`; PX1 output is decoded back and checked (text length + FNV-1a) before the original is removed and the new file takes its name (same session number, new extension). Recompress keeps the original when the new file is not smaller. The open session is never touched; a damaged or version-1 .px1 is skipped; the job stops before flash drops under the 128 KB log reserve. PX1 choice for the job: the smallest output whose writer fits a third of the free heap.
-- Menu: Log storage > **Convert logs** (new page): Compress all, Compress selected, Recompress all, Uncompress all, Back. "Compress selected" opens Saved logs in pick mode (title PICK A LOG): a .txt is compressed, a .px1 recompressed. Saved logs now show each file's extension.
-- Memory view > Log page Select menu: the same four actions (the view closes, the progress screen opens).
-- Progress screen (TFT and OLED): op and PX1 window, all files n/total with bytes and %, current file with bytes and %, stacked bars (OLED: solid / checkered / track line), output written; then Done / Stopped / Failed with the reason, total in -> out, kept and skipped. Select stops the job, then closes the screen.
-- Fix during development: a page holds at most 8 rows (fixed arrays in the menu builder); Log storage with the four rows had 11 and overflowed the stack in the host harness, hence the sub-page.
-- New AppState `STATE_MENU_LOG_CONVERT` (20; diagnostics mapping updated).
-- Tests: new `tests/ui/log_convert_test.cpp` (in run.sh): compress all, recompress with less heap (keeps originals that do not shrink), uncompress all (same bytes), picked file only, cancel mid-file (original kept, no temp file), start from Memory view, nothing-to-do result, open session untouched; also clean under ASan/UBSan. Snapshots updated. Preview: `log_convert_preview_V63gf.png`.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Log storage > Convert logs (and Memory view > Log): compress all, compress selected, recompress, uncompress, with a progress screen of stacked bars (output, read, total); each file is checked before the original goes.
+Details: [V63gf_Log_Convert.md](version_history/V63gf_Log_Convert.md)
 
 # V63ge — PX1 window "Off": plain text logs, no compressor heap
 **Timestamp:** 2026-12-12 15:24 WITA (UTC+08:00)
 Owner's request (step 2 of 3): make logs plain .txt to free the compressor's heap.
-- Log storage > PX1 window now cycles 256 / 512 / 1024 / 2048 B, Auto, **Off**. Off: every new session is `/logs/session_NNNNNN.txt`, no PX1 writer is allocated (`logPx1Choose` returns false; the serial log says "PX1 window Off: this session is plain text").
-- The live hint on the row says so with the free heap; the static description mentions Off. Memory view > Log shows the window setting.
-- `/logs/opts.cfg` version 8 can store Off (index count + 1); v3–v7 files load as before and cannot carry Off.
-- Next: V63gf log compress / recompress / uncompress with the progress screen.
-- Tests: `log_limit_test` saves and reloads Off, checks a session is .txt with no writer and its text, and that a v7 file with the Off index falls back to Auto; menu snapshot updated for the new description.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63ge_PX1_Window_Off.md](version_history/V63ge_PX1_Window_Off.md)
 
 # V63gd — Memory view: six pages, scroll, per-page menu
 **Timestamp:** 2026-12-12 15:16 WITA (UTC+08:00)
 Owner's request: Left/Right switch pages of memory use by category, each page scrollable, % and bytes; Select opens a small menu with the page's own options (Heap: reset peak/lowest).
-- New `device_mem_view.h` (included after `device_ui_oled.h`). Pages: Heap, World pool, Log, Display, Render, Firmware. Header "MEMORY VIEW" + "n/6", caption "< page >", rows below; Up/Down scroll (scrollbar when a page does not fit).
-  - Heap: free heap, largest block, lowest free (bars vs the peak free heap), peak, stack, fragmentation, heap total.
-  - World pool: chunk pool bytes, slots used, slot size, region cache, grey reserve (bars vs the heap total).
-  - Log: format (PX1 / Text), PX1 writer, console history, logs on flash, flash free.
-  - Display: grey session (bits, transport), grey planes, SPI stream, SPI DMA (ESP32), grey total, OLED preview framebuffer.
-  - Render: edge buffers, dither errors (heap); strip, palette, sweep, columns (static sizes).
-  - Firmware: version, build date/time, sketch (bar vs sketch + free sketch space), flash chip, LittleFS used, IRAM used/free, DRAM static, heap total, CPU MHz.
-- Select: page menu (Heap: Reset peak/lowest; every page: Close Memory view, Cancel). Up/Down move, Select runs, Left/Right close it.
-- Allocation bars use the heap total (`platformHeapTotal`: 0x3FFFC000 − `_heap_start` on the ESP8266); IRAM and DRAM static come from the linker symbols (`_text_start/_text_end`, `_data_start/_heap_start`).
-- The rows (about 650 B) are on the heap only while Memory view is open; no static DRAM added. `MenuConsole::heapBytes`, `oled2::heapPlaneBytes/heapStreamBytes/heapDmaBytes` added.
-- Next: V63ge PX1 window "Off" (text logs), V63gf log compress / recompress / uncompress with progress bars.
-- Tests: `others_menu_test` walks all 6 pages on both displays (rows valid, scroll to the end and back, draw), the menu (reset, cancel, close by Left/Right, close Memory view frees the rows); also clean under ASan/UBSan. Preview: `memory_view_pages_V63gd.png`.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63gd_Memory_View_Pages.md](version_history/V63gd_Memory_View_Pages.md)
 
 # V63gc — Memory view layout (owner's tweaks)
 **Timestamp:** 2026-12-12 14:46 WITA (UTC+08:00)
-- Title "MEMORY VIEW" on both displays.
-- OLED rows use the TFT's names (Free heap, Largest block, Lowest free): name left, value right-aligned before the %, % at the right edge; bottom line "Stack N B" left, "Frag N%" right (was "Stk").
-- TFT: "Peak free:" left with its value right-aligned; "Stack N B" left, "Frag N%" right-aligned.
-- Host preview: `memory_view_preview_V63gc.png`.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Title "MEMORY VIEW"; the OLED uses the TFT's row names; values and Frag right-aligned on both displays.
+Details: [V63gc_Memory_View_Layout.md](version_history/V63gc_Memory_View_Layout.md)
 
 # V63gb — Memory diagnostics crash fix (Exception 3) + rename
 **Timestamp:** 2026-12-12 13:40 WITA (UTC+08:00)
-Owner's hardware run of V63ga: opening Others > Memory diag rebooted the board with Exception (3), EPC1 0x40218bb9 in `deviceOledScreens::titleBand`, EXCVADDR 0x402b4d30 = `renderOledMemDiag()::__pstr__` (decoded with the owner's V63ga .elf).
-- Cause: V63ga passed flash strings (`platformFlashP`) straight to the text drawing code (OLED `titleBand`, `drawTextClipped`; TFT `menuTftHeader`, `menuFontTextTftRaw`), which reads RAM byte by byte; a byte read from flash faults on the ESP8266. On the host flash and RAM are the same memory, so the tests passed.
-- Fix: every such text is copied to a stack buffer with `platformFlashCopy` first (OLED and TFT).
-- New lint in `tests/ui/run.sh`: fails on a flash string passed straight to a RAM text function, or a table of `platformFlashP` pointers. It flags all 5 V63ga lines.
-- Menu item renamed "Memory diagnostics" (owner's request); screen titles are "MEMORY".
-- Owner's V63ga map: DRAM static 44,564 B (−4 B vs the old build); IRAM 32,435 B of 32,768 B (+352 B: **333 B free**); flash +4,424 B.
-- Validation: source; host tests `tests/ui/run.sh` rc=0 (lint passes, snapshots updated for the new name); firmware compile and hardware run: not done for V63gb.
+Opening Memory diag crashed V63ga with Exception (3): flash strings were drawn as RAM text. Fixed by copying them first, plus a run.sh lint; menu item renamed "Memory diagnostics".
+Details: [V63gb_Memory_Diag_Fix.md](version_history/V63gb_Memory_Diag_Fix.md)
 
 # V63ga — Others > Memory diag (live heap monitor)
 **Timestamp:** 2026-12-12 11:53 WITA (UTC+08:00)
 Owner's request: a realtime heap monitor in Others > Memory diag, with bars and % of the most free heap.
-- New menu item `MENU_ITEM_OTHERS_MEMORY` ("Memory diag", after About). Select opens it; Left/Right reset peak and lowest to the current value; Select returns.
-- Shows free heap, largest free block and lowest free heap, each in B with a bar and % of the peak free heap (the most seen since boot or the last reset), plus peak, free stack (loop task) and heap fragmentation. Refreshed every 250 ms.
-- `memDiagTrack()` runs at the top of every `appLoop`, so the lowest value also catches dips during gameplay.
-- TFT: header + 3 coloured bars; every refresh repaints only the values and bars (no header redraw, no flicker). OLED: title band with the peak, then Free / Block / Low rows with 3 px bars and a Stack / Frag line.
-- `device_platform.h`: `platformMaxFreeBlock`, `platformHeapFragPct`, `platformFreeStack` (ESP8266 calls; ESP32: `getMaxAllocHeap`, fragmentation from free vs largest block, task stack high-water mark).
-- Tests: `others_menu_test` opens, tracks, refreshes, resets and closes the diag on TFT and OLED; menu snapshots updated for the new row. Host preview: `memory_diag_preview_V63ga.png`.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63ga_Memory_Diag.md](version_history/V63ga_Memory_Diag.md)
 
 # V63fz — SPI stream buffer 2,539 B → 1,778 B
 **Timestamp:** 2026-12-12 11:36 WITA (UTC+08:00)
 Owner picked option 3 (shrink the grey stream buffer).
-- The 480 B setup slot is gone: `sendSetup` builds the clean state + setup on the stack (133 B) and sends it as 3-5 transactions of up to 12 command bytes, cut only between commands (`ssd1306CommandLen`, `setupChunkLen`). It is sent only at session start and on setup changes.
-- Every slot is now its real worst case at 80 MHz (the START/STOP/idle holds grow with the clock): head 84 B, tail 35, mux pulse 63, start line 56, unpark 84, page header 119. Caps moved to `oled_2bit_core.h`.
-- Bug fixed (from V63fw): the 63 B head slot was too small at 40 and 80 MHz with the mux pulse and start line (70/84 B), so those settings were refused ("do not fit the stream buffers"). Both are above the panel's 11.43 MHz limit.
-- Correction: the unpark is sent with every plane (Park/Park+write), so it stays in the buffer; I had said otherwise.
-- Heap: stream buffer 1,778 B (−761 B). 4-bit SPI: 4,082 B single, 7,410 B async double (plus allocator overhead).
-- Tests: every slot fits at every listed SPI clock; the setup chunks cover the list, cut at command boundaries, and reach a simulated panel as the same command bytes.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; OLED tests clean under ASan/UBSan; firmware compile and hardware run: not done.
+Details: [V63fz_Stream_Buffer_Shrink.md](version_history/V63fz_Stream_Buffer_Shrink.md)
 
 # V63fy — HUD pages written only when they change
 **Timestamp:** 2026-12-12 09:32 WITA (UTC+08:00)
 Owner's idea: the HUD is the same in every plane and changes slowly, so the panel RAM can keep it; each plane writes only its 6 game pages.
-- `device_oled_2bit_impl.h`: `hudChanged()` = FNV-1a over plane 0's HUD pages, compared with the last HUD sent (reset at each session start). I2C: HUD pages are skipped unless they changed, and then only plane 0 writes them. Blocking SPI: `hud_req` for the next send. Async SPI: `hud_req` (single buffer) or `hud_on_swap` (double buffer: sent with the first plane of the new set).
-- `oled_2bit_core.h` (`PlaneStream`): `hud_skip`, `hud_now`, `hud_req`, `hud_on_swap`; a skipped page sends nothing (no header, no data); a request is used by one plane only. Mirrored (C8h) the HUD lies in RAM pages 6-7.
-- Effect: 25 % less plane data while the HUD is still (6 of 8 pages); 1,024 B less per 4-bit cycle (4 planes × 256 B).
-- Note: with Park/Park+write the release page still counts the 8 write slots, but the two HUD slots now take no time, so a release lands earlier on the clock than before; it may need retuning.
-- Tests: stream (HUD pages only on request, once, both mirror states; hud_on_swap after the swap); I2C (8+6+6.. pages when changed, 6 per plane otherwise, no HUD page sent). Older order/timing checks use a test-only hook (`OLED2_TEST_HUD_HOOK`) that writes the HUD with every plane as before.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; OLED tests clean under ASan/UBSan; firmware compile and hardware run: not done.
+Details: [V63fy_HUD_Pages_On_Change.md](version_history/V63fy_HUD_Pages_On_Change.md)
 
 # V63fx — Grey planes 1..3 hold only the game pages (shared HUD)
 **Timestamp:** 2026-12-12 09:19 WITA (UTC+08:00)
 Owner's idea: the HUD is white or black, so it is the same in every plane; keep it once.
-- Layout per set: plane 0 = full 1,024 B (HUD + game; set 0's is the panel buffer), planes 1..3 = 768 B (6 game pages). The HUD pages are buffer pages 0-1 (6-7 when the canvas is stored rotated).
-- `device_oled_menu.h`: `OledMenuCanvas` page window (`bindPages`, `pageIn`, `pageRow`): writes outside it are dropped, reads give black; `bindDirect` = all 8 pages as before.
-- `oled_2bit_core.h`: `GAME_PAGES`/`GAME_PLANE_BYTES`; `PlaneStream::byteAt` reads a sliced plane's HUD pages from plane 0 of the same set (`sliced`, `game_lo`).
-- `device_oled_2bit_impl.h`: planes 1.. allocated at 768 B and bound to the game pages; SPI streams mark them sliced; I2C swaps only the game pages into the panel buffer, so the HUD pages stay plane 0's.
-- Heap: 2-bit −256 B, 3-bit −512 B, 4-bit −768 B (single buffer); double buffer saves twice that (set 1 keeps a full plane 0 so its HUD cannot tear). The grey gameplay pool reserve follows (2-bit I2C: 784 B, 4-bit I2C: 2,352 B).
-- Tests: sliced stream bytes equal full-plane bytes (both HUD positions, mirrored or not, show masks); windowed canvas drops HUD writes and stays inside 768 B; the menu test reads HUD levels from plane 0. Found by an ASan run: an old 8-byte buffer for the 10 setup commands in the stream test (test-only, fixed).
-- Validation: source; host tests `tests/ui/run.sh` rc=0; OLED tests also clean under ASan/UBSan; firmware compile and hardware run: not done.
+Details: [V63fx_Shared_HUD_Planes.md](version_history/V63fx_Shared_HUD_Planes.md)
 
 # V63fw — Write order: page by page only ("native" removed)
 **Timestamp:** 2026-12-12 09:05 WITA (UTC+08:00)
 Owner's request: remove the Top/Bottom native write order so every plane is written page by page.
-- `oled_2bit_core.h`: Write order row toggles between forward and reversed pages only. Value 0 (native) from an old /oled2.cfg is clamped to forward pages (same page order); no file version change. `WM_NATIVE` renamed `WM_OLD_NATIVE`.
-- `device_oled_2bit_impl.h`: SPI always builds a paged stream; I2C always sends 8 page writes per plane.
-- SPI heads are now commands only (≤ 56 B), so their slots shrink from 224 B to 63 B: stream buffer 3,183 B → 2,539 B (−644 B), which also lowers the grey gameplay pool reserve for SPI.
-- `buildHead`/`buildDataHead` and the non-paged PlaneStream mode stay in the core for the host stream tests only; the firmware no longer uses them.
-- Tests updated: write-order row texts and steps, old native clamps to forward, I2C display counts (8 per plane).
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63fw_Write_Order_Pages_Only.md](version_history/V63fw_Write_Order_Pages_Only.md)
 
 # V63fv — Show plane on I2C without the 1 KB scratch
 **Timestamp:** 2026-12-12 08:53 WITA (UTC+08:00)
 Owner's note: Show plane only changes what is sent, not the canvas, so the 1,024 B heap scratch is not needed.
-- `device_oled_2bit_impl.h`: a hidden plane on I2C is now always sent page by page; each non-HUD page goes out black through one 128 B stack copy (save, clear, send, restore), so the canvas keeps its pixels and `mask_scratch` is gone. With C8h scan (mirrored) the HUD pages are taken at the other end.
-- `gameplayHeapReserve()` no longer adds the scratch (4-bit I2C with a hidden plane: 3,120 B instead of 4,160 B).
-- Stale comment fixed: the page headers are 8 × 140 = 1,120 B (stream buffer 3,183 B).
-- Cost: a hidden plane sent with the single-call write order now takes 8 page writes (extra page-address commands).
-- Test: `tests/ui/oled2_menu_test.cpp` also checks a mirrored hidden plane.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63fv_ShowPlane_No_Scratch.md](version_history/V63fv_ShowPlane_No_Scratch.md)
 
 # V63fu — Pool leaves room for grey OLED gameplay
 **Timestamp:** 2026-12-12 07:21 WITA (UTC+08:00)
-Owner's report: with grey gameplay on, Play Game > Continue sized the pool first (Auto: all heap minus the 9,728 B floor on the ESP8266); the grey planes and stream buffer were allocated on the first gameplay frame out of that floor, so grey failed ("ON (failed)") or pushed streaming into swap mode.
-- `world.h`: `world_pool_display_reserve_hook`; `resetPoolAndGrid` asks it before sizing the pool and adds the bytes to the Auto-target reserve and to the floor `tryAllocatePoolBuffer` keeps (manual pool sizes too). Logs `[Pool] holding N B for grey OLED gameplay`.
-- `device_oled_2bit_impl.h`: `gameplayHeapReserve()`: 0 unless the OLED-only display, grey gameplay on, not server mode and no grey session running (the lab's game demo already has its buffers). Otherwise (sets × bits − 1) planes of 1,024 B, + stream buffer for SPI, + hidden-plane scratch for I2C with Show plane hiding a plane, + ESP32 DMA chunks if not allocated yet; 16 B allocator overhead per block. A world start clears an earlier "ON (failed)" (fresh try).
-- Examples: 2-bit I2C 1,040 B; 4-bit I2C 3,120 B.
-- Test: `tests/ui/oled2_menu_test.cpp` checks the reserve per case and that an Auto pool gets fewer slots with grey gameplay on.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+With grey gameplay on, the world pool took the heap before the grey buffers were allocated; the pool now holds back what the grey session will need.
+Details: [V63fu_Pool_Grey_Reserve.md](version_history/V63fu_Pool_Grey_Reserve.md)
 
 # V63ft — TFT footer: URL line only while the name resolves
 **Timestamp:** 2026-12-12 07:02 WITA (UTC+08:00)
 Owner's request: show http://minespclone.local only when DNS is active; otherwise show "DNS inactive".
-- `device_ui.h`: `tftNameLinkOk()` = `net_dns_running || (net_mdns_running && ws_ctrl.sta_connected)`. The DNS catch-all answers the name on the AP; mDNS answers it on the home Wi-Fi.
-- `device_ui_tft.h`: footer page 2 shows the URL in yellow when the check holds, else `DNS inactive` in red.
-- `menuStatusSync` repaints the footer when the check changes.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; host preview frames (DNS on / off); firmware compile and hardware run: not done.
+Details: [V63ft_TFT_Link_When_Resolves.md](version_history/V63ft_TFT_Link_When_Resolves.md)
 
 # V63fs — TFT footer: URL line in yellow
 **Timestamp:** 2026-12-12 06:55 WITA (UTC+08:00)
 Owner's request: make the link (http://minespclone.local) yellow in the TFT footer.
-- `device_ui_tft.h`: on page 2 the URL line is `TFT_YELLOW`; the STA/AP lines keep their colours.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; host preview frames (`tft_footer_preview_V63fs.png`); firmware compile and hardware run: not done.
+Details: [V63fs_TFT_Link_Yellow.md](version_history/V63fs_TFT_Link_Yellow.md)
 
 # V63fr — TFT menu footer: rotating two-line status with heap
 **Timestamp:** 2026-12-12 06:52 WITA (UTC+08:00)
 Owner's request: fit the four OLED status lines (STA, AP, URL, clients + heap) on the TFT, as a rotating two-line footer.
-- `device_ui.h`: `tftStatusPageTick` flips the footer page every 4 s; `menuStatusSync` marks the footer dirty on each flip.
-- `device_ui_tft.h` (`menuRenderConsole`): page 0 = `STA READY: <ip>` / `STA OFFLINE` and `AP READY: <ip>` / `AP OFFLINE`; page 1 = `http://minespclone.local` and `Client: N  Heap free: NKB` (falls back to `Cli: N  Heap: NKB` when `menuFontWidth` says it is wider than 152 px). The old `WS:n FREE:nK` text is gone (replaced by page 1).
-- STA is tested with `ws_ctrl.sta_connected`, as on the OLED.
-- Validation: source; host tests `tests/ui/run.sh` rc=0; host preview frames rendered with the mock LCD (`/home/claude/out/tft_footer_preview_V63fr.png`); firmware compile and hardware run: not done.
+Details: [V63fr_TFT_Footer_Rotate.md](version_history/V63fr_TFT_Footer_Rotate.md)
 
 # V63fq — Grey lab HUD: free heap
 **Timestamp:** 2026-12-12 06:36 WITA (UTC+08:00)
 Owner's request: free heap visible in the OLED grey lab (gameplay already shows it).
-- `device_oled_2bit_impl.h` (`demoDrawInto`): the HUD status line ends with the free heap in KB, e.g. `SPI 2b 120pl/s 24fps 23K`; if wider than 114 px the units shorten to `120p 24f`.
-- Validation: source; host tests `tests/ui/run.sh` `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+Details: [V63fq_Lab_HUD_Heap.md](version_history/V63fq_Lab_HUD_Heap.md)
 
 # V63fp — OLED menu HUD: 4-slide status slideshow with heap
 **Timestamp:** 2026-12-12 06:30 WITA (UTC+08:00)
 Owner's request: see the free heap on the OLED; slideshow of STA, AP, URL and clients + heap.
-- `device_ui_oled.h`: the bottom HUD line now cycles every 4 s through 4 slides: `STA READY: <ip>`, `AP READY: <ip>`, `http://minespclone.local`, `Client: N  Heap free: NKB` (falls back to `Cli: N  Heap: NKB` if wider than 124 px). STA/AP slides keep their DISABLED / CONNECTING / WAITING / INACTIVE texts.
-- Slide index = (index + elapsed steps) mod 4 (was a 2-way toggle).
-- Validation: source, host tests (`tests/ui/run.sh`) `tests/ui/run.sh` rc=0 (OLED golden hash updated for the added colon); firmware compile and hardware run: not done.
+Details: [V63fp_OLED_HUD_Slideshow.md](version_history/V63fp_OLED_HUD_Slideshow.md)
 
 # V63fo — Docs: ESP32 (Lolin32) roadmap
 **Timestamp:** 2026-12-12 01:18 WITA (UTC+08:00)
 Owner's request: the ESP32 future plans in the roadmap and DEVELOPMENT.md.
-- `docs/DEVELOPMENT.md` §7 Roadmap: new "ESP32 (Lolin32)" table with status per step.
-  - E0: first build and boot (the ESP32 build has not been compiled in this series).
-  - E1: grey SPI by DMA (V63fm). E2: terrain generation on core 0 (V63fn).
-  - E3: per-core timing. E4: more streaming work on core 0 (record decode, pyramid, save encoding).
-  - E5: bigger worlds on the ESP32's RAM. E6: rendering on both cores.
-  - E7: SPI Probe port. E8: S3/C3.
-- §5 Next up gets "ESP32 step E0" (compile and boot V63fn on the Lolin32).
-- `docs/ROADMAP.md`: an "ESP32 track" section with the same milestones and the rules carried over: block framing + STOP fix for every SPI grey transport, worker results committed by the render core, ESP8266 paths unchanged.
-- No firmware change apart from the version string. Validation: `tests/ui/run.sh` rc=0.
+Details: [V63fo_ESP32_Roadmap.md](version_history/V63fo_ESP32_Roadmap.md)
+
 # V63fn — ESP32: terrain generation on the second core (generation jobs), steps 1–2 of the owner's dual-core plan
 **Timestamp:** 2026-12-12 01:13 WITA (UTC+08:00)
 Owner's request: on the dual-core ESP32 (Lolin32), stream chunks on one core while the other renders.
-- **What moved:** terrain generation, the pure CPU part of chunk streaming.
-  - The streaming tick (physics) still picks the nearest missing sub-chunk and reads stored chunks itself, since flash access stalls both cores' caches anyway.
-  - When a sub-chunk has to be generated, it stays LOADING and a job (global chunk coordinates + world epoch) is queued (4 jobs).
-  - The worker generates into the job's own SubChunk (voxels + pyramid). It never touches the window, the pool or the files.
-  - The next streaming tick commits finished jobs on the render core: pool slot, residency, logs. This is the same code as inline generation (`worldCommitGenerated`, factored out of `loadSubChunkResultImpl`).
-- **Safety rules:**
-  - Sub-chunks around the player's body (the physics protection box) are still generated at once, so the ground under the player never waits on the queue.
-  - Only the per-tick streaming call (`update3DChunkStreamingTick`, used by physics) may queue. Spawn preload, camera restore and the demos stay synchronous.
-  - A full queue ends the tick early; the next tick goes on.
-  - Stale results are dropped: another world (the epoch; `resetPoolAndGrid` bumps it and waits for a running job), a chunk that left the window, or one already resident.
-  - A chunk that left and came back joins its existing job, and a finished result is used even if the chunk is UNLOADED again.
-  - Generation failures from the worker mark the chunk failed, as inline failures do; the retry lane treats a queued retry like a busy one.
-- **ESP32 worker** (`device_app.h`): a FreeRTOS task "worldgen" on core 0, priority 1, so Wi-Fi and the grey SPI task come first. The loop, renderer and window stay on core 1. It sleeps until a job is queued (task notify, or 20 ms).
-- **Stats:** `[STREAM] worker gen queued / reused / committed / stale / busy | worker total ms and max µs per job | queue-to-commit max µs` in the stream report.
-- **ESP8266 unchanged:** `MINESPCLONE_GEN_JOBS` is 0 there (no queue, no extra RAM). The ESP32 has 4 jobs, about 1.4 KB.
-- Tests (new `tests/cpp/gen_jobs_test.cpp`, in `run.sh`):
-  - With jobs run by hand: the queue fills to 4 and stops; the window ends identical voxel for voxel to inline generation, with the same free slots and consistent pool accounting.
-  - Ring shifts with jobs pending/done: nothing stays LOADING, no slot leaks, the window equals inline generation.
-  - A new world drops all jobs. A re-queued chunk joins its job. Without a worker nothing is queued.
-  - Three rounds with a real second thread as the worker (one with a shift while it works): same world as inline.
-  - `streaming_failure_test` passes with jobs compiled in.
-- Step 3 of the plan (per-core frame timing) is partly here (worker busy time, queue-to-commit time); the render-side split comes with the first hardware numbers.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). The ESP32 code (task, notify) is not compiled or run here.
+Details: [V63fn_ESP32_Gen_Worker.md](version_history/V63fn_ESP32_Gen_Worker.md)
+
 # V63fm — SPI grey transports on the ESP32 (Lolin32): VSPI dual output by DMA
 **Timestamp:** 2026-12-12 00:06 WITA (UTC+08:00)
 Owner's request: the dual-SPI trick on the classic ESP32 (Lolin32). The owner found the ESP32's I2C slower and unable to go higher.
-- **Wiring:** the ESP32 "SPI header" wiring that displayDetect already knows (OLED only): SCK 18, MOSI 23 = SDA, MISO 19 = SCL. These are VSPI's IOMUX pins, so every 80 MHz / n clock of the SPI Clock row is available.
-- **Transport:**
-  - ESP-IDF `spi_master` on SPI3_HOST (VSPI), half-duplex, `SPI_TRANS_MODE_DIO`: both lines carry data, 2 bits per clock, the same pair layout as the ESP8266's dual write. The "SPI Lines" setting still swaps them if the ESP32 puts the bits the other way round.
-  - The same phase stream (7-byte blocks, V63fb–V63fd framing). Chunks are up to 4,032 B (576 blocks, ~16k clocks) from two DMA buffers, two transactions in flight. So the only gaps are between DMA transactions, and each one ends at a block boundary, which keeps a gap harmless if the ESP32 releases MISO like the ESP8266 does.
-  - **SPI async:** a FreeRTOS task on core 0 runs the stream. **SPI:** the same loop runs in the caller.
-  - Holds (plane time, mux park, start line) are timed from when each chunk will reach the wire (cycle counts).
-  - While a hold has nothing to send, the loop waits 20 µs at a time and blocks for a tick every 2 ms, so the idle task and the watchdog still run.
-- **On close:** the VSPI device and bus are freed and LovyanGFX's I2C port 0 is released, so the panel init that follows takes 23/19 back for I2C.
-- The log shows the clock VSPI really runs (`spi_get_actual_clock`).
-- The ESP8266 code is unchanged. **SPI Probe** stays ESP8266-only: it drives ESP8266 registers, so the menu reads n/a on the ESP32 (`probeAvailable()`).
-- Validation: the ESP8266 path is unchanged (`tests/ui/run.sh` rc=0). The ESP32 block passes a host syntax check against stubbed IDF types, but it is **not compiled with the ESP32 core and not run on hardware**. As before, the ESP32 build is not host-compilable. To check on the Lolin32:
-  - it compiles;
-  - the `[OLED2] SPI clock … VSPI runs … Hz` line appears;
-  - a logic-analyzer capture decodes with `tools/analyzer_decode.py`: SCK on 18, SDA on 23, SCL on 19.
+Details: [V63fm_ESP32_SPI_DMA.md](version_history/V63fm_ESP32_SPI_DMA.md)
+
 # V63fl — I2C speed in the tuning lab (100 kHz … 2 MHz)
 **Timestamp:** 2026-12-11 23:43 WITA (UTC+08:00)
 Owner's request: an adjustable I2C speed, like the SPI clock.
-- **New row "I2C speed"**, right after Transport: 100, 200, 300, 400, 500, 600, 700, 800 kHz, 1, 1.2, 1.5, 2 MHz.
-  - The default is 400 kHz, as before. It reads "n/a" on the SPI transports. Holding Up/Down repeats.
-- **Each change re-initialises the panel** (I2C transport), as the SPI Clock does: full LovyanGFX init, then the session starts at the new speed. Serial: `[OLED2] I2C clock … kHz`, and `[OLED2] I2C clock changed: panel re-initialised`.
-- **Where it applies:** grey sessions on the I2C transport, both the demo and gameplay with the saved settings. When a session ends, the menus get the normal 400 kHz back.
-  - It works through LovyanGFX's bus config (`LGFX_SSD1306::setI2cHz`). LovyanGFX passes the frequency with every transaction, so it takes effect at once.
-  - How fast the ESP8266's software I2C and the panel really go is for the hardware to show; the HUD's planes/s will tell.
-- `Settings::i2c_clock` uses the former spare byte: `/oled2.cfg` version 10, same 28 B. Version 9 files (spare = 0) load with 400 kHz; out-of-range values clamp to it.
-- Tests:
-  - `oled2_stream_test`: the 12 labels and their order, the default, n/a on SPI, wrap, restart + re-init flags, repeat, row order, clamp.
-  - `oled2_menu_test`: a v9 file gets 400 kHz; a session at 1 MHz sets the bus to 1 MHz and logs it; the bus is back at 400 kHz after the session.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0); not compiled for the ESP here.
+Details: [V63fl_I2C_Speed.md](version_history/V63fl_I2C_Speed.md)
+
 # V63fk — The owner's tuned grey setup is the default (a better first impression)
 **Timestamp:** 2026-12-11 23:35 WITA (UTC+08:00)
 Owner's settings, now `settingsDefault()` (new boards, Reset defaults, and fields an older `/oled2.cfg` lacks):
+Details: [V63fk_Owner_Defaults.md](version_history/V63fk_Owner_Defaults.md)
 
-| Setting | Default | Was |
-|---|---|---|
-| Demo | 7 Plane bars | 0 Shade bands |
-| Bit depth | 2 bit (little flicker at 100 Hz) | 2 bit |
-| Plane time | 10.00 ms = 100 planes/s | free |
-| Osc freq / Divider | 15 / 1 → ~105 Hz, close to the plane rate | 8 / 1 (~87 Hz) |
-| Mux sync | Park, 16 rows (A8 0F) | Pulse, 2 rows |
-| Disp offset / Start line | 16 (D3 10) / 48 | 0 / 0 |
-| Write order | Bottom pages (page by page; SH1106-compatible) | Top native |
-| Release at | page 4 (the middle) | end |
-| Precharge 1 / 2 | 2 / 3 | 1 / 15 |
-| VCOMH | 00 (brightness steps look right to the owner) | 40 |
-| Beam | Up (C0) | Down (C8) |
-
-- **The HUD is the park area.** Mux 16 with display offset 16 and start line 48 makes the 16 parked rows the HUD. The HUD has the same bits in every plane, so a plane mismatch never shows there.
-- Unchanged: transport I2C (SPI Clock 10 MHz when SPI is picked), contrasts 255/128/64/32, mux hold 400 µs, Show plane all, single buffer.
-- Tests:
-  - `oled2_stream_test`: every default field, and each row's text (e.g. "7 Plane bars", "10.00 ms", "Park", "16 rows A8 0F", "16 (D3 10)", "Bottom pages", "page 4", "00", "Up (C0)"; Divider reads "1/1 ~105Hz"). The defaults survive the clamp.
-  - `oled2_menu_test`: a grey session with the defaults runs and parks at A8 0F.
-  - The older checks now start from the V63fj defaults (`oldDefaults()` in both tests), so they still cover what they were written for.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0); not compiled for the ESP here.
 # V63fj — Grey gameplay follows the output mode's dither; 8x8 Bayer removed; bigger Apply choices; ▲▼ hint in the lab HUD
 **Timestamp:** 2026-12-11 23:06 WITA (UTC+08:00)
 Owner's requests.
-- **Grey (OLED Special Mode) uses each output mode's own dither between neighbouring grey levels.** Before, every mode was dithered with the 4x4 Bayer.
-  - A tone falls between two of the 2^N levels, and the fraction past the lower level is compared with the mode's threshold at (x, y) (`deviceOledScreens::greyLevelMode`).
-  - **Threshold:** plain bands, 4 at 2 bits.
-  - **2x2 Bayer:** 4 thresholds between each pair of levels. **4x4 Bayer:** 16.
-  - **4x2 / 2x4 Bayer** (transposed while V-Sweep renders, as on 1-bit): 4, at ranks 1, 3, 5, 7 eighths.
-  - **Blue Noise:** 256.
-  - **FS Dither:** Floyd–Steinberg to the nearest of the 2^N levels (`greyDiffuseRow`, same carry rules as the 1-bit rows).
-  - Threshold compares the raw luma, the others the mild gamma, both as on 1-bit. Brightness and Invert apply.
-  - The style modes (Block ID, Shade, Grid, Silhouette, Vox Bounds/Edges, Distance) use their dither the same way.
-- **8x8 Bayer removed** from the OLED output modes (13 now):
-  - Blue Noise, 4x4 Bayer, 2x2 Bayer, Threshold, Block ID, Shade, Grid, Silhouette, Vox Bounds, Vox Edges, FS Dither, Distance, 4x2 Bayer. The default stays 4x4 Bayer (index 1).
-  - Block ID, Shade and Distance used the 8x8 and now use the 4x4.
-  - Saved settings: EEPROM display marker 0x5E for the new list. A 0x5D (old list) index is converted on load: 8x8 → 4x4, later modes one down.
-  - `tools/oled_modes_sheet.py` and `output_modes_sheet.py` name lists updated.
-- **Apply settings? dialog:** Yes / No / Cancel in the KouzuNx7 font (was Nx6), centred as one row with 8 px between the boxes; the selected box is 11 px tall.
-- **Tuning HUD:** a small ▲ ▼ at the right end of the second line, under the value, hints that Up/Down change it (the status text is clipped 14 px earlier). The Apply dialog's HUD has none.
-- SRAM: the V63fi build (owner's map) measures 44,576 B static DRAM (+4 against V63fh: the Show plane byte in the four Settings copies).
-- Tests:
-  - `bayer42_test`: for 1..4 bits and every mode, a tile only mixes two neighbouring levels and never steps back as the grey rises, black/white are solid, and threshold makes exactly 2^N plain bands. At 1..2 bits the partial tiles per step are 2x2: 3, 4x4: 15, 4x2/2x4: 3.
-  - `oled2_menu_test`: grey FS rows average to their tone (±6 of 255) at 4 greys.
-  - `display_detect_test`: every old (0x5D) index converts, names and count are checked, saves write 0x5E.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0); dialog and HUD checked on a host render; not compiled for the ESP here.
+Details: [V63fj_Grey_Dither_Modes.md](version_history/V63fj_Grey_Dither_Modes.md)
+
 # V63fi — Show plane saved as a full byte and used in gameplay; V63fh's SRAM saving measured (−1,712 B)
 **Timestamp:** 2026-12-11 22:47 WITA (UTC+08:00)
 Owner's request: keep Show plane as a whole byte so going back to a deeper bit depth doesn't lose the choice, and bring it to gameplay to watch single bitplanes in game.
-- **Show plane is now a setting** (`Settings::show_mask`, bit k = plane k shown, default 0xFF):
-  - It is saved with "Apply settings? Yes" and used by gameplay grey mode on every transport.
-  - The demo no longer resets it to "all" at start or exit.
-- **Only the low bits apply:** a bit depth of N uses bits 0..N−1 (none of them set = all shown, as before). The Show plane row changes only those bits; the rest of the byte stays as it was.
-  - Changing Bit depth no longer touches the mask. Example: planes 0,2,3 chosen at 4 bits → drop to 2 bits (shows 0,1) → back to 4 bits gives 0,2,3 again.
-- `/oled2.cfg` version 9, 28 B (show_mask + a spare byte; the struct stays an even size). Version 7..8 files (26 B) load with every plane shown; older ones as before.
-- **SRAM, measured:** the owner's V63fh build (ELF + map) against V63ff, with `tools/sram_report.py`:
-  - static DRAM 46,284 → **44,572 B (−1,712 B)**;
-  - .rodata −1,736 B: switch tables −552, lab texts −369/−139/−137/−124/−105, log colouring −143, SPI tables −145;
-  - .bss +24, of which +12 is `transportName`'s buffer;
-  - flash +6,120 B; IRAM unchanged.
-- `tools/sram_report.py --base` compares all switch tables (CSWTCH) as one item, since GCC renumbers them in every build.
-- Tests: mask byte default, row on low bits only, bit-depth round trip keeps the planes, clamp, file v7 → v9 and v9 round trip; I2C hidden-plane path reads the session's mask.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0); not compiled for the ESP here.
+Details: [V63fi_Show_Plane_Saved.md](version_history/V63fi_Show_Plane_Saved.md)
+
 # V63fh — SRAM hunt, round 1: `tools/sram_report.py` and about 1.6 KB of DRAM moved to flash (estimate)
 **Timestamp:** 2026-12-11 22:28 WITA (UTC+08:00)
 Input: the owner's V63ff build (`minespclone.ino.elf` + `.map`).
-- **V63ff's static DRAM:** 46,284 B of 81,920 B (.bss 34,144, .rodata 9,488, .data 2,592, .noinit 60), which leaves about 35.6 KB for the heap before the SDK/WiFi take their share.
-  - The sketch's own part is 13,525 B: bss 7,837, string literals 3,030, other rodata 1,739, data 919.
-  - The WiFi SDK's buffers are about 18 KB of the rest and fixed.
-  - IRAM: 32,079 of 32,768 B (689 B free).
-- **New `tools/sram_report.py`** (standard library + binutils `nm`/`c++filt`):
-  - `python3 tools/sram_report.py build.zip [--base older.zip]`, where the zip holds the `.elf` and `.map`.
-  - It reports DRAM by section and by object/library, the sketch's biggest DRAM items, every string literal group still in DRAM with its text, and every switch table (CSWTCH) with the function that uses it.
-  - `--base` shows what changed between two builds.
-- **Moved to flash in this round** (sizes from the V63ff map; the real saving is measured on the next build):
-  - Switch tables (−552 B): `stageNameP`, `storageOperationNameP`, `storageContextNameP`. GCC had turned their `switch`es into pointer tables in .rodata = DRAM (CSWTCH 424 + 68 + 60 B). They are now compiled with `#pragma GCC optimize("no-tree-switch-conversion")` (push/pop around those three functions only). Their texts were already in flash.
-  - Tuning-lab HUD texts (−369 B): `oled2::rowText` values and formats are `PSTR` + `snprintf_P`/`copyP`/`appendP`.
-  - Lab screens and logs (−519 B):
-    - `drawPrompt` (Apply dialog; Yes/No/Cancel is now one PROGMEM table shared with the dialog log);
-    - the SPI Probe screen; `demoDrawInto`;
-    - the `sessionStart` log choices;
-    - `transportName` (flash text, RAM copy).
-    - `FT("…")` is a new helper: a statement-long RAM copy of a flash text for drawing calls and `%s` arguments.
-  - Log colouring (−165 B): `device_log.h`'s red/yellow keyword lists and ANSI codes are in flash.
-  - SPI clock tables (−145 B): `SPI_DIVS`/`SPI_CLOCKS` are PROGMEM; the firmware computes 80 MHz / n.
-- **Next candidates** (from the report):
-  - string literals: block/terrain/region-status names 386 B, the TFT keyboard screen 132 B, the WebSocket/console/admin handlers 300 B;
-  - bss: `regionReadScratch` 536, `sweep_slope`/`sweep_inv_slope` 896, `menu_dyn_desc` 320, `pool_slot_physics_tick` 288, `strip_buf` 256, `palette_lut` 256;
-  - the LGFX `lcd` and `oled` objects, 456 B each (both always allocated).
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). The savings are estimates from the map; the next build's ELF + map (`sram_report.py new.zip --base old.zip`) will show the real numbers. Not compiled for the ESP here.
+Details: [V63fh_SRAM_Hunt_Round1.md](version_history/V63fh_SRAM_Hunt_Round1.md)
+
 # V63fg — SPI Clock default 10 MHz (owner's panel receives up to 11.43 MHz)
 **Timestamp:** 2026-12-11 22:13 WITA (UTC+08:00)
 Hardware (owner, V63ff): the SPI transport works, and the panel still receives at **11.43 MHz** (80/7, I2C ≈ 3.7 MHz). The next step up, 13.33 MHz, failed.
-- The SPI Clock default is now **10 MHz** (80/8), one step below that edge, for margin across panels and temperature (was 400 kHz).
-  - This affects new settings, Reset in the lab, and version 2 files (whose old clock index is dropped).
-  - Saved version 3..8 files keep their clock. The default transport stays I2C.
-- Tests: the default value is checked in `oled2_stream_test` and in the settings-file migration test.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0); the 11.43 MHz limit is the owner's hardware result; 10 MHz as a default not run on hardware yet.
+Details: [V63fg_SPI_Default_10MHz.md](version_history/V63fg_SPI_Default_10MHz.md)
+
 # V63ff — SPI Clock: every exact 80 MHz / n clock (400 kHz … 80 MHz); each clock change re-initialises the panel
 **Timestamp:** 2026-12-11 22:01 WITA (UTC+08:00)
 Owner's request, after V63fd's SPI transport was confirmed at 400 kHz: offer every SPI clock the ESP8266 can make (80/2, 80/3, 80/4, 80/5 …) and re-init the display at each clock change.
-- **SPI Clock row**: 29 choices, all exact divisions of the 80 MHz SPI base clock, ascending:
-  - 400 kHz (/200), 500 kHz (/160), 800 kHz (/100), 1 MHz (/80), 1.25 MHz (/64), 1.6 MHz (/50), 2 MHz (/40), 2.5 MHz (/32), 3.2 MHz (/25);
-  - then every 80/n from 4 MHz (/20) through 4.21, 4.44, 4.71, 5, 5.33, 5.71, 6.15, 6.67, 7.27, 8, 8.89, 10, 11.43, 13.33, 16, 20, 26.67 and 40 MHz (/2), up to 80 MHz (/1).
-  - Values show rounded to 0.01 MHz. Holding Up/Down now repeats on this row.
-- On open the firmware logs what the hardware really runs: `[OLED2] SPI clock 80 MHz / n requested, SPI1CLK xxxxxxxx = 80 MHz / n = … Hz`.
-- **Each SPI Clock change re-initialises the panel** (while an SPI transport is selected):
-  - the session stops with the full LovyanGFX init (as when going back to I2C);
-  - then the usual start: bus recovery, ACK probe, clean state, setup.
-  - A panel confused by a too-fast clock starts clean at the next one. Serial: `[OLED2] SPI clock changed: panel re-initialised`.
-- **Settings file version 8** (same 26 B):
-  - version 3..7 files map their old 8-entry clock index to the same frequency in the new list (400k, 800k, 1M, 1.25M, 2M, 4M, 8M, 16M);
-  - version 2 files still start at 400 kHz.
-- **Timing at high clocks:**
-  - phase counts are now capped at 200 (was 60), so the bus-free time meets 1.3 µs at every clock, up to 5 STOP/idle blocks at 80 MHz;
-  - STOP setup meets 0.6 µs up to 40 MHz and is capped at 25 phases (0.31 µs) at 80 MHz;
-  - data bits (one phase high) and the START hold are as fast as the clock above 1.6 MHz, as before. The SSD1306's I2C is specified for 400 kHz, so expect the panel to stop following somewhere up the list. That is what the list is for.
-  - Page-header buffers grew from 112 to 140 B each (+224 B heap for SPI sessions).
-- **Async refresh:**
-  - the timer period is one 63-byte chunk (252 clocks) + 4 µs, at least 20 µs, so the interrupt rate stays where 16 MHz had it;
-  - the chunk time used for holds is now computed for 252 clocks without rounding at fractional clocks.
-- Tests:
-  - every clock's label, exact value and order; the old-index mapping; wrap, repeat and change flags (restart + re-init);
-  - clamp of bad values; version 7 → 8 file migration;
-  - the timing and buffer-size checks over all 29 clocks, and the gap/ACK models over every 4th clock.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not compiled for the ESP or run on hardware yet.
+Details: [V63ff_All_SPI_Clocks.md](version_history/V63ff_All_SPI_Clocks.md)
+
 # V63fe — Hardware: V63fd's SPI transport confirmed by capture (100 % of transactions intact); decoder snapshot fix
 **Timestamp:** 2026-12-11 21:41 WITA (UTC+08:00)
 Hardware: the owner's fourth capture (V63fd, 5.6 s: I2C, then SPI async at 400 kHz), decoded with `tools/analyzer_decode.py`.
-- **The SPI transport works.** The panel's own decode matches what the ESP sent: **961 of 961** transactions arrive intact.
-  - 426 page writes of 128 B, pages 7→0, release, park `A8 0F`, contrasts FF/80/40/20.
-  - Only 2 empty START/STOPs, both from idle-boundary gaps, which the panel ignores.
-  - The rebuilt panel RAM shows the same test screen as the I2C transport, plane by plane.
-- Gap behaviour unchanged and handled:
-  - 6818 chunks (6806 of 252 clocks); 6706 end at "SDA 0, SCL low" and 110 at idle.
-  - SCL floats high in every gap, about 4 µs after the last clock.
-- Speed at a 400 kHz SPI clock: the HUD shows 12 planes/s on SPI against 59 on I2C. Faster SPI clocks are the next thing to try.
-- `tools/analyzer_decode.py`: the "panel got" pictures snapshot the panel RAM only at the end of complete (8-page) sent planes. A plane cut off at the end of the capture had mixed two planes into one picture.
-- Validation: V63fd's SPI transport on hardware (this capture, 400 kHz, Park + Release at page 4, pages reversed); other SPI clocks and modes not yet captured. V63fe itself: source + host tests (`tests/ui/run.sh` rc=0); firmware unchanged apart from the version string.
+Details: [V63fe_SPI_Confirmed_By_Capture.md](version_history/V63fe_SPI_Confirmed_By_Capture.md)
+
 # V63fd — Fix: STOP after the panel lets go of SDA (V63fb capture: no STOP reached the panel)
 **Timestamp:** 2026-12-11 21:31 WITA (UTC+08:00)
 Hardware: the owner's third capture (V63fb, SPI async, 400 kHz, 0.88 s), decoded with `tools/analyzer_decode.py`.
-- **The V63fb block framing works.** 624 of 635 chunks end at "SDA 0, SCL low" as designed. SCL floats high in every gap (about 4 µs after the last clock) and the next chunk continues from there. Data bytes now arrive intact: whole pages decode cleanly, and the panel's RAM shows clean blocks of the test screen.
-- **But no STOP ever happened.** Every STOP block went from the last ACK's clock-high straight to SDA high (V63fa introduced this). The panel still pulls SDA low for its ACK until SCL falls, so SDA stayed low through the whole STOP block and through the next START unit's idle phase.
-  - So the panel never saw a STOP or a new START. Transactions ran together: data of 698–974 B, page headers taken as pixel data, 454 empty transactions at the panel.
-  - The picture is clean blocks written to the wrong places.
-- **Fix:** the STOP block is now (0,H) the last ACK's clock, (0,L) SCL low so the panel releases SDA, (0,H) × STOP setup, then (1,H) STOP and bus free. The block boundaries stay as in V63fb.
-- **Tests:** the host I2C slave model in `oled2_stream_test` now ACKs like the real panel. It pulls SDA low (wired-AND) one phase after the SCL fall following a byte's 8th bit, until the SCL fall after the ACK clock. With V63fb's STOP the test fails (239 checks: transactions merge); with V63fd every stream, timing and gap test passes, including the 4 gap models.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). The cause is confirmed from the hardware capture; not compiled for the ESP or run on hardware yet.
+Details: [V63fd_STOP_After_ACK_Release.md](version_history/V63fd_STOP_After_ACK_Release.md)
+
 # V63fc — Tools: logic-analyzer decoder and picture rebuild (`tools/analyzer_decode.py`, `tools/un7z.py`)
 **Timestamp:** 2026-12-11 21:14 WITA (UTC+08:00)
 The scripts used to read the owner's two captures (V63fa, V63fb) are now in the repo, so the next capture doesn't need them rewritten. Standard library only (no numpy/OpenCV/Pillow).
-- `python3 tools/analyzer_decode.py digital.7z [-o out.png] [--rot180] [--scale 3] [--list N]`
-  - Input: the analyzer's CSV export (Saleae "Export Raw Data": SDA, SCL, optional SCK; absolute ISO or relative-seconds timestamps), plain or inside a `.zip` / `.7z`.
-  - Splits the capture into SPI segments (SCK toggling) and I2C segments (SCK idle).
-  - Decodes I2C two ways in SPI segments: **panel got** (SDA/SCL as on the wire) and **sent** (SDA/SCL sampled just before each SCK rise = the stream as the ESP clocked it out, without the gap glitches).
-  - Rebuilds the pictures:
-    - replays the transactions into a simulated SSD1306 RAM;
-    - groups the data writes into planes (pages from the `22 p p` headers, inferred from the page order where a header is corrupt);
-    - labels each plane by its `81` contrast, repairing lost labels from the contrast cycle;
-    - stacks the last complete set into a grey picture.
-  - "Panel got" is the panel RAM, snapshotted at the end of each sent plane.
-  - Report:
-    - the transaction mix per segment;
-    - SPI clock and chunk lengths;
-    - gap lengths, the (SDA, SCL) state after each chunk's trailing SCK fall and whether SCL floats high in the gap;
-    - how many sent transactions reached the panel intact;
-    - empty START/STOPs and line changes at the same instant.
-  - Writes one PNG: a row per segment (grey + each plane; for SPI both "sent" and "panel got"). `--rot180` turns the pictures upright for the lab's C8h/mirrored writes.
-- `python3 tools/un7z.py archive.7z out_dir`: minimal 7z extractor (LZMA, LZMA2, copy; no BCJ, no encryption), also used by the decoder for `.7z` input.
-- Checked on both captures:
-  - V63ez capture: I2C clean; SPI 112 of 449 sent transactions intact (25 %), 9 empty START/STOPs.
-  - V63fa capture: I2C clean; SPI 10 of 270 intact (4 %), 1556 empty START/STOPs, SCL rising in 1912 of 1912 gaps about 4.0 µs after the last clock.
-  - The rebuilt pictures match the earlier hand-made ones.
-- No firmware change apart from the version string. Validation: source + host tests (`tests/ui/run.sh` rc=0) + the tool run on both captures here. V63fb is still not compiled for the ESP or run on hardware.
+Details: [V63fc_Analyzer_Decode_Tool.md](version_history/V63fc_Analyzer_Decode_Tool.md)
+
 # V63fb — Fix: SPI chunks cut only between 7-byte blocks that survive the ESP8266's end-of-transfer glitch
 **Timestamp:** 2026-12-11 21:03 WITA (UTC+08:00)
-Hardware: the owner's second capture (V63fa, SPI async, 400 kHz, 1.76 s), decoded here. V63fa did **not** fix the SPI transport: the panel still received mostly garbage. That capture shows the whole end-of-transfer behaviour; V63fa had a wrong model of it.
-- **What the ESP8266 does after every FIFO transfer** (1910 of 1911 gaps):
-  - On the trailing SCK fall both MOSI and MISO go **low**.
-  - About 3 µs later MISO (= SCL) is released and the pull-up takes it high.
-  - The next transfer drives it again.
-- So every gap is: SDA → 0, SCL low, SCL high. V63fa ended chunks with SCL high, so the gap still added a full extra clock (low, then high again). The slips now hit other bits: the panel's late ACKs pull SDA low inside the next byte (`21`'s last bit, STOP seen after `20 00`), and the panel decoded 1556 empty transactions.
-- **Fix: the stream is built from 7-byte blocks (28 phases), and chunks end only between blocks (63 B).** Every block boundary is one of two kinds:
-  - **Inside an ACK:** the stream is at "SDA 0, SCL low" and the next phase is "SDA 0, SCL high". The gap's own SCL rise is then the intended clock (and if a gap is too short to float, the next chunk makes the same rise). Its SDA 0 is the ACK, which the panel also pulls low.
-  - **Bus idle** (after a STOP): a stray START and STOP with no byte, which the panel ignores.
-- **Block layout:**
-  - Byte unit, for every I2C byte (address, control, command, data): (0,H)(0,H) = the previous ACK's clock-high, or (1,H)(0,H) = idle + START for the first byte; then 8 × [(prev,L)(b,L)(b,H)]; then (b0,L)(0,L).
-  - STOP block: (0,H) × STOP setup, then (1,H) to the block end, plus idle blocks if the bus-free time needs them.
-  - `expandByte` uses 7 small tables (24 B, indexed by bit pairs) that equal the writer's byte unit for all 256 values.
-- **FIFO load:** the bits after the chunk are written as 0, so the trailing-edge state is the same whatever the FIFO held before. `spiSendRaw` sends 63-byte pieces and the bus-idle preamble is one block.
-- **Timing:**
-  - The START hold is one phase (inside the first unit) and SCL high is one phase per bit: within the datasheet up to a 1.6 MHz SPI clock, beyond it as fast as the bits themselves (as before).
-  - STOP setup and bus-free time still follow the clock (V63em). The 3-phase data bits make one plane 7280 stream bytes, as before.
-- **Tests (`oled2_stream_test`):**
-  - Every builder's output is whole blocks with only safe boundaries, at several clocks and both line orders. The tables match the writer.
-  - Plain, pulse/start-line and paged park/release streams are decoded with the **measured gap after every chunk**, modelled 4 ways (both edge orders, with and without the float). They decode to exactly the same transactions. Line changes at the same instant happen only at idle boundaries without the float, where they are harmless.
-  - The V63em timing test now allows the one-phase START hold above 1.6 MHz.
-- The capture's SPI part decodes, as sent (sampled before each SCK rise), to the same test screen as its I2C part, apart from the panel's ACK pull-downs. What the panel stored is still torn, as in the first capture (`capture2_decoded.png`).
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). The gap behaviour is taken from the hardware capture; the fix is not compiled for the ESP and not run on hardware yet.
+Hardware: the owner's second capture (V63fa, SPI async, 400 kHz, 1.76 s), decoded here.
+Details: [V63fb_SPI_Block_Framing.md](version_history/V63fb_SPI_Block_Framing.md)
+
 # V63fa — Fix: SPI transports corrupted by SCL floating high between FIFO chunks (found in the owner's capture)
 **Timestamp:** 2026-12-11 19:55 WITA (UTC+08:00)
 Hardware: the owner's logic-analyzer export (`digital.csv`, 8 MS/s, SDA/SCL/SCK, 3.59 s), decoded here.
-- **I2C transport part (0–1.5 s): clean.**
-  - 1615 transactions decode correctly. It ran Park with Release at page 4: per page `21 00 7F 22 p p` + 128 B (LovyanGFX's band writes, pages 0..7 in order, so `display(0, 8·p, 128, 8)` does address memory pages as assumed), the release `81 c A8 3F` after page 3, and the park `A8 0F`.
-  - Contrast cycle FF/80/40/20 (4-bit); 16.0 ms per plane.
-  - LovyanGFX's I2C changes SDA within one sample (≤125 ns) of SCL falling, below the datasheet's 0.3 µs hold, but it decodes and the panel accepts it.
-- **SPI transport part (1.5–3.6 s, 400 kHz): 378 of 515 transactions arrived corrupted.** Examples: `21→20`, `7F→7E`, `81→80`, `3F→3E`, `0F→0E`, 129-byte data transactions.
-  - Cause: between two FIFO transfers the ESP8266 stops driving MISO (= SCL), and the pull-up takes it **high about 2.75 µs after the last clock**, until the next transfer drives it again (~8.8 µs). The capture has such an SCL rise in nearly every gap.
-  - Chunks used to end on an ACK phase with SCL low, so every gap added a clock pulse: bit slips and flipped low bits. The earlier V63ee probe bursts all ended high, so it did not show there.
-- **Fix:** every point where a FIFO transfer can end now has SCL high, so the float-high only stretches a clock-high phase (valid I2C). MOSI (= SDA) keeps its level between transfers.
-  - Command transactions (PhaseWriter): each bit is one 4-phase group — (SDA unchanged, SCL low), (bit, low), (bit, high), (bit, high) — and so is the ACK slot. START, STOP and the bus-free time are padded to whole groups with SCL high. Command bits are 4 phases instead of 3 (commands are ~1 % of the stream).
-  - Data bytes (`expandByte`, still 7 stream bytes = 28 phases): (0,low), 8 × [(b,low),(b,high),(b,low)], (0,low), (0,high), (0,high). They start and end in the ACK-high state; chunks split data only between bytes. Tables: `data_head[2]`, `nibA[16][3]`, `nibB[8][3]` (74 B).
-  - The SDA hold after every SCL fall is still at least one phase; START/STOP/bus-free still meet the datasheet minimums (V63em timing test, all clocks).
-  - SPI buffers grew for the longer command transactions (heap, SPI sessions only): head 160 → 256 B per plane, page header 128 → 160, unpark 72 → 112, pulse 64 → 96, start line 48 → 80, setup 320 → 480.
-- Tests: `oled2_stream_test` checks, at several clocks and both line orders, that every command builder's bytes and every data unit end with SCL high. It also runs a plain, a pulse/start-line and a paged park/release stream with **a simulated SCL-high gap after every 64-byte chunk**: they decode to exactly the same transactions with no I2C violations. All earlier stream, decode and timing tests pass with the new encoding.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). The cause is confirmed from the hardware capture; the fix is not yet compiled for the ESP or run on hardware. A new capture of the SPI transport should decode cleanly.
+Details: [V63fa_SPI_Gap_SCL_Float.md](version_history/V63fa_SPI_Gap_SCL_Float.md)
+
 # V63ez — Serial trace of every move in the tuning demo ("lab")
 **Timestamp:** 2026-12-11 19:32 WITA (UTC+08:00)
 The owner asked for every navigation in the experiment menu to be tracked on the serial port.
-- The tuning demo now logs:
-  - the row the cursor starts on, and every row it moves to, with its value: `[OLED2] lab row: Plane 1 = 128`;
-  - every value change, before → after, with "(held)" for auto-repeats: `[OLED2] lab Plane 1: 128 -> 127`;
-  - the Apply dialog: when it opens (`[OLED2] lab: Apply settings? (Yes/No/Cancel)`), each highlighted choice (`[OLED2] lab dialog: Cancel`) and the one chosen (`[OLED2] lab dialog chosen: …`).
-  - These come on top of the existing lines: menu pages (`[UI]`), session start/settings, `demo closed, …`, and planes/s every 2 s.
-- The log goes through `platformLog`, so it also appears in the on-screen log and saved logs, and follows the Log Settings switches. A held key logs each repeat (about 11 lines/s).
-- Tests: `oled2_menu_test` checks the row and value-change lines and the dialog lines in the captured serial output.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63ez_Lab_Trace.md](version_history/V63ez_Lab_Trace.md)
+
 # V63ey — Fix: Exception (9) on the tuning HUD's "Release at" row (unaligned literal copy)
 **Timestamp:** 2026-12-11 19:24 WITA (UTC+08:00)
 Hardware: the owner's crash capture (V63ew, I2C 4-bit, Park) with the matching ELF.
-- **Decoded:** `Exception (9)` LoadStoreAlignment, `epc1=0x40235fbd`, which is `oled2::demoDrawInto` → `rowText` at oled_2bit_core.h:625 in V63ew, `snprintf(value, vn, "start")` for **Release at** in Park mode. `excvaddr=0x3ffe9a51` is that "start": the linker had merged it into the tail of "…world start" (`.rodata` at 0x3ffe9a51, an odd address), while GCC expanded the format-less `snprintf` into an inline copy with 16/32-bit loads. The live stack held the "Release at" label. Entering that row in Park ("start" is Park's default) crashed every time.
-- **Fix:** new `text_copy.h` with `textCopy` / `textAppend`: noinline copies that read the source one byte at a time.
-  - All literal copies that GCC could expand go through them: the 7 format-less `snprintf`s in the tuning HUD, `strcpy` ×2 (device_diagnostics.h), `strncpy` "Disabled" (server.h), `memcpy` ".r55" (region.h, itself a merged tail of "_dirty.r55"), `strcat` "." (device_oled_screens.h).
-- **Guard:** `tests/ui/run.sh` now fails on any `snprintf` without format arguments, or `strcpy` / `strcat` / `strncpy` / `memcpy` with a non-empty string literal, in the firmware (as it already does for `pgm_read_word`).
-- Validation: source + host tests (`tests/ui/run.sh` rc=0, guard passing). The root cause is confirmed from the ELF on hardware; the fix itself is not yet compiled for the ESP or run on hardware.
+Details: [V63ey_Unaligned_Literal_Fix.md](version_history/V63ey_Unaligned_Literal_Fix.md)
+
 # V63ex — Display offset (D3h) and Start line (40h–7Fh) rows; Mux low unlocked to 1..64
 **Timestamp:** 2026-12-11 19:17 WITA (UTC+08:00)
 The owner asked for Set Display Offset and Set Display Start Line in the tuning demo, and for the whole low-mux range.
-- New HUD rows after Beam:
-  - **Disp offset**: 0..63, shown as "12 (D3 0C)".
-  - **Start line**: 0..63, shown as "12 (4C)".
-  - Both auto-repeat and are sent with the session setup (`setupCommands` now: D5, D9, DB, C0/C8, `D3 o`, `40|s`; 10 commands). Changing either re-sends the setup and rebuilds the streams.
-- The C8h low-mux start line is now relative to the base start line: `40 | (base + 64 − N)`. Every head, unpark and I2C restore goes back to `40 | base` instead of 40h. The panel model check (each parked row shows its full-mux row) holds for every base and every N.
-- **Mux low** is unlocked: **1..64 rows** (`A8 00`..`A8 3F`; the datasheet calls 0..14 invalid, the owner had found 1 row does not work). It wraps 1 ↔ 64; at 64 the "low" mux is the full mux.
-- Back to 1-bit without a re-init now also sends `D3 00` (with `A8 3F 40 C0`); a full re-init restores everything anyway (the clean list has `D3 00` and `40`).
-- `Settings` +2 bytes (26 B): `disp_offset`, `start_line`. /oled2.cfg version 7; version 6 (24 B) and version 2..5 (22 B) files load with the new fields at 0.
-- Tests:
-  - `oled2_stream_test`: row texts, wraps, repeat, setup bytes, the relative low-mux start line over a grid of bases and N (1..64), Mux low wrap 1↔64 and the "64 rows A8 3F" text, clamping. The session, setup and head-builder expectations are updated for the 10-command setup and the start-line byte argument.
-  - `oled2_menu_test`: version 7 header; the ASan sweep covers the new rows.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63ex_Offset_StartLine_MuxRange.md](version_history/V63ex_Offset_StartLine_MuxRange.md)
+
 # V63ew — Write order: native, pages forward, pages reversed
 **Timestamp:** 2026-12-11 18:36 WITA (UTC+08:00)
-The owner saw no difference between the two write orders and asked for three: the native write, page by page in the same direction, and page by page reversed. That way paging itself can be compared separately from the direction.
-- **Write order** now cycles through three modes, each named by where the write starts on the glass:
-  - **native**: one transaction, RAM page 0..7, as before;
-  - **pages** forward: page by page, 0..7 (same direction as native, but with a command transaction per page);
-  - **pages** reversed: page by page, 7..0.
-  - With Beam Down, RAM page 0 is at the top, so the rows read "Top native", "Top pages", "Bottom pages". With Beam Up the start flips: "Bottom native", "Bottom pages", "Top pages".
-- Encoding kept: `Settings::write_rev` 0 = native, 1 = pages reversed (V63et's "Reversed"), 2 = pages forward (`WriteMode`). Saved files keep their meaning; no format change.
-- I2C (one `display()` band per page) and SPI (`PlaneStream::paged`, `page_rev`) both handle the forward page mode.
-- Why the two orders could look alike: when the write is slower than the scan (I2C: ~2.9 ms per page vs ~1.4 ms of scan per page), the beam crosses the write front in either direction, so the bleed pattern moves but does not go away. Only a write faster than the scan, or Park+write, removes it.
-- Tests: `oled2_stream_test` checks the three row texts for both beams, the cycle and reverse cycle, and the clamp. `oled2_menu_test` checks that I2C forward pages are sent as bands y = 0..56, and the ASan sweep covers all three modes.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+The owner saw no difference between the two write orders and asked for three: the native write, page by page in the same direction, and page by page reversed.
+Details: [V63ew_Write_Modes.md](version_history/V63ew_Write_Modes.md)
+
 # V63ev — Show plane limited to the bit depth; stream-safety fixes after a reported crash
 **Timestamp:** 2026-12-11 18:25 WITA (UTC+08:00)
 The owner reported: Show plane offers masks beyond the current bit depth, and a crash while navigating the tuning rows around Write order → Reset (the Release at area).
-- **Show plane** now follows the bit depth (`showMaskFor`): 1..2^bits−1 (at 2 bits: 1..3), shown only with the planes that exist ("3 (0,1)"). Changing Bit depth drops planes beyond the new depth; if none is left, all are shown. Sending (I2C and SPI) uses the same filtered mask.
-- **Crash: not reproduced on the host**. An AddressSanitizer + UBSan build of the tuning-demo test now sweeps every row in every Mux sync mode with both write orders, stepping each value up and down and rendering: no fault. That covers the I2C transport only; the SPI path runs only on the ESP8266. The following could crash the SPI path and are fixed:
-  - `demoApply` ignored a failed `buildStreams()`, so a half-built stream (for example a page list with missing headers) could go to the SPI interrupt. Now the previous settings are kept and the error is logged.
-  - The page loop now skips a missing (zero-length) page header or tail instead of reading past it.
-  - Page-header buffer 96 → 128 B. The worst case is 95 B at 16 MHz, so this one did not overflow, but there is margin now.
-  - If it still crashes, the serial output (the exception number and the `epc1` / stack lines) plus the transport and Mux sync mode would pin it down.
-- Tests:
-  - `oled2_stream_test`: the Show plane range at 2 bits, the wrap 1..3, and Bit depth changes trimming the mask (12 → 4 at 3 bits → all at 2 bits). Every SPI stream piece fits its buffer at all 8 clocks (page headers, command-only and data heads, unpark, start line, low mux, tail, setup). A page list with a missing header finishes without reading past it.
-  - `oled2_menu_test`: the full row/value sweep (also run under ASan/UBSan, clean).
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63ev_Show_Plane_Depth_Safety.md](version_history/V63ev_Show_Plane_Depth_Safety.md)
+
 # V63eu — Release at in Park mode; tuning demo keys: Left/Right = row, Up/Down = value
 **Timestamp:** 2026-12-11 17:57 WITA (UTC+08:00)
 The owner wants **Release at** in Park mode (that is what it is for: race the beam without Park+write's waits) and the tuning demo's keys swapped to match the HUD's "<" ">" markers.
-- **Release at** now shows in **Park** as well as Park+write.
-  - In Park: **start** (the default, same as before: contrast + full mux right before the write) or **page 1..7**. With a page, the plane is written parked page by page, released (`81 c A8 3F [40]`) after that many pages, and parked again right after the write.
-  - "end" exists only in Park+write: Park parks right after the write, so "end" would never show the plane. A saved "end" reads as "start" in Park (`releasePage`).
-  - Park+write is unchanged: page 0..7 or end.
-- **Keys in the tuning demo:** **Left/Right** choose the HUD row, **Up/Down** change its value (Up = +1). A held Up/Down auto-repeats on the same rows as before (plane brightness still speeds up). The Apply dialog still uses Left/Right for Yes/No/Cancel.
-- I2C and SPI both follow the same release logic (`relStyle`: Park+write, or Park with page ≥ 1).
-- Tests:
-  - `oled2_stream_test`: Park release values (start, wrap to 7, page 1) and the "end" → start reading.
-  - `oled2_menu_test`: all tuning-demo keys go through the new mapping (row/value helpers, held Up/Down for repeat and acceleration, held Down on Bit depth acts once). I2C Park with release 2 sends nothing before the first page, then the unpark after exactly 2 pages.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63eu_Park_Release_Keys.md](version_history/V63eu_Park_Release_Keys.md)
+
 # V63et — Write order (reversed, page by page) and Park+write "Release at page x"
 **Timestamp:** 2026-12-11 17:44 WITA (UTC+08:00)
-Hardware: the owner confirmed on the panel that V63es Park+write removes the plane bleed, but it is slow because of the waiting. They asked for a bottom-to-top flush order (natively if possible, otherwise page by page) and, with paging, a "release the low mux at page x" option.
-- **Natively?** No. All three SSD1306 addressing modes (horizontal, vertical, page) only increment the page or column, so a reversed order needs one transaction per page (`22 p p`). The cost is 8 short command transactions per plane, a few % of the stream.
-  - Note: with both Beam settings the native order already runs with the beam, from the end where the beam starts after a release. Beam Down: RAM page 0 is at the top and the beam runs top to bottom. Beam Up: RAM page 0 is at the bottom and the beam runs bottom to top.
-- New tuning-demo row **Write order**: **Normal** (RAM page 0 first) or **Reversed** (page 7 first, page by page).
-- New row **Release at** (Park+write only): **page 0..7** or **end** (default).
-  - Unpark (`81 c A8 3F [40]`) after that many pages of the plane are written, instead of after all of them. The beam then starts while the rest is still being written, so the release must be late enough that the write stays ahead of the beam.
-  - Rough guide at the default ~87 Hz (≈1.4 ms per page of scan): I2C (~2.9 ms per page) needs about page 5 or later; SPI at 4 MHz or faster (≤0.9 ms per page) works from page 0 or 1.
-- Page-by-page sending:
-  - SPI / SPI Async: `PlaneStream::paged`. Each page is a header (`20 00 21 00 7F 22 p p`, then the data START), 128 data bytes and the tail. The plane head becomes a command-only transaction (`buildHeadCommands`), or nothing in Park+write, and the unpark goes before write slot `release_page`. The 8 page headers take 768 B of heap per SPI session.
-  - I2C: one LovyanGFX `display(0, 8·p, 128, 8)` per page in the chosen order, with the unpark between pages. The band coordinates are assumed to be panel-memory pages; unverified on hardware (if LovyanGFX rotates them, the order comes out reversed the other way).
-- `Settings` grows by 2 bytes (24 B): `write_rev`, `release_page`. /oled2.cfg version 6; version 2..5 files (22 B) load with the new fields at their defaults.
-- Tests:
-  - `oled2_stream_test`: paged streams in both orders, plain and Park+write with the release at page 0, 4 and end, decode to the exact transactions: page headers with the right `22 p p`, each page's 128 bytes from the right place, the unpark in the right slot; no I2C violations. Row texts, visibility (Release at only in Park+write), the wrap, repeat and clamping are also covered.
-  - `oled2_menu_test`: I2C reversed order sends bands y = 56..0 of height 8; Park+write with release 3 unparks after exactly 3 bands. A 22-byte version 2 file loads with the new fields at their defaults; the version 6 header is 24 B.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware (V63es Park+write itself: confirmed by the owner on the panel).
+Hardware: the owner confirmed on the panel that V63es Park+write removes the plane bleed, but it is slow because of the waiting.
+Details: [V63et_Write_Order_Release.md](version_history/V63et_Write_Order_Release.md)
+
 # V63es — Mux sync "Park+write": no plane bleed within a scan
 **Timestamp:** 2026-12-11 17:01 WITA (UTC+08:00)
 The owner sees planes bleed into each other within a single scan, between their brightnesses. Three causes:
-1. `81h` takes effect at once while the panel's RAM still holds the previous plane until the flush overwrites it;
-2. a flush is longer than a scan, so the beam overtakes the write;
-3. a contrast change in the middle of a scan.
+Details: [V63es_Park_Write.md](version_history/V63es_Park_Write.md)
 
-Park+write avoids all three by writing only while the panel is parked.
-- New **Mux sync: Park+write** (after Park: Off → Rewrite → Pulse → Park → Park+write → Off). Per plane:
-  1. wait until the beam has finished the frame after the last park;
-  2. with Beam Down, the start line `40|(64−N)`;
-  3. **write the plane while parked**: the head is addressing only (`20 00 21 00 7F 22 00 07`), no contrast or mux;
-  4. **unpark**: `81 c`, `A8 3F` (+ `40` with Beam Down), all after the write;
-  5. stay unparked long enough for the beam to pass row N+2;
-  6. **park** with `A8 (N−1)`, which then takes effect at the end of that scan.
-  - Each scan shows exactly one plane, written completely, at its own brightness. **Plane time**, if longer, sets the show time (whole extra scans).
-- Timing helpers: `parkwGapUs` (park → next write) is 1.25 estimated frames + 200 µs (doubled below oscillator 8), or Mux hold if longer. `parkwShowUs` (unpark → park request) is (N+2)/64 of a 1.25× frame + 300 µs, or Plane time if longer.
-- Cost: the panel is dark while each plane is written (I2C ~23 ms, SPI 400 kHz ~73 ms, 4 MHz ~7 ms), so it is dimmer and flickers more on slow transports.
-- Applies to I2C, SPI and SPI Async.
-  - SPI: `buildDataHead` plus a per-plane unpark transaction (`PlaneStream::unpark`, 72 B each, 288 B more heap) and `show_cycles`. The park and the start line reuse the Park path (`pre_after`, `mid`).
-  - The plane-time hold (`hold_cycles`) is 0 in this mode.
-- The Mux hold row never shows "!" here (the start line always has time).
-- Tests:
-  - `oled2_stream_test`: gap more than a frame and at least Mux hold; show time past row N+2 and inside one frame, or Plane time. A 4-plane Park+write stream, with and without Beam Down, decodes to the exact order: [start line], addressing, data, `81 c A8 3F [40]`, `A8 01`. The next write comes at least the gap after the park, the park at least the show time after the unpark; no I2C violations. Mux row wrap and text.
-  - `oled2_menu_test`: I2C Park+write sends `7E` (start line), the plane, `81 c A8 3F 40`, `A8 01` per plane.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
 # V63er — Tuning demo: Show plane (isolate planes)
 **Timestamp:** 2026-12-11 16:54 WITA (UTC+08:00)
 The owner wants to isolate planes: a bitwise mask, 1..15, where 1 shows plane 1 only and the rest are blacked out.
-- New HUD row **Show plane** (right after the plane brightness rows): 1..15, wraps, auto-repeats when held.
-  - Bit k shows plane k. The HUD's plane rows count from 0, so 1 = Plane 0, 2 = Plane 1, 4 = Plane 2, 8 = Plane 3; the value reads e.g. "5 (0,2)".
-  - Bits beyond the current bit depth do nothing.
-- A hidden plane is still sent, with its usual timing, brightness and mux handling, but black below the HUD. The 16 HUD rows stay, so the settings line stays readable. The timing of the remaining planes is unchanged, so what you see is exactly that plane's share of the real picture.
-  - I2C: the hidden plane's non-HUD pages are set aside in a 1 KB scratch buffer (allocated on first use in the session, freed with it), zeroed, sent, and put back.
-  - SPI / SPI Async: `planeByte` returns 0 outside the HUD pages while streaming (no copy). It also handles the C8h mirror and both canvas layouts (HUD in buffer pages 0–1, or 6–7 when the canvas is stored rotated).
-- The mask is a demo-only diagnostic: not part of Settings, never saved, 15 at every demo start and outside the demo (gameplay always shows all planes).
-- Tests:
-  - `oled2_stream_test`: row text ("15 (0,1,2,3)", "1 (0)", "5 (0,2)"), the wrap 15↔1, repeat. `planeByte` for both HUD layouts, mirrored or not, shown or hidden, against the reference. A 2-plane stream with plane 0 hidden decodes to its HUD pages only and plane 1 unchanged. Row order: Show plane follows the visible plane rows.
-  - `oled2_menu_test`: I2C with plane 0 hidden sends it black outside the HUD; the drawing buffer is restored exactly; the mask is back to 15 after the demo.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63er_Show_Plane.md](version_history/V63er_Show_Plane.md)
+
 # V63eq — Beam Down without the shake: start line one frame after the low mux
 **Timestamp:** 2026-12-11 16:17 WITA (UTC+08:00)
-With V63ep's Beam Down the owner saw the picture shake up and down. Cause: V63ep sent the start line (`40h|64−N`) in the same transaction as the low mux. A smaller mux ratio only takes effect when the scan reaches its end (the owner's observation), but a start line takes effect at once. So the rest of the frame being scanned was shown shifted by N rows, every plane.
-- The start line is now its own transaction, sent one estimated frame after the low mux, once the beam has wrapped into the parked rows:
-  - pulse: `A8 (N−1)`, wait, `40|(64−N)`, rest of the hold, then the head `A8 3F 40 …`;
-  - park: the plane, `A8 (N−1)`, wait, `40|(64−N)`, then the next head after the hold.
-- The wait (`startLineDelayUs`) is the panel refresh estimate (`refreshEstimateHz`: the datasheet's 370 kHz at oscillator 8, ±10 %) × 1.25 + 200 µs, doubled below oscillator 8. At the defaults that is ~14.6 ms.
-- If **Mux hold** is shorter than that wait, no start line is sent at all. The parked rows then show the top rows again (the V63en ghost), but nothing shakes. The Mux hold row shows a **"!"** in that case (e.g. "400 us !"), and the session log says which applies and the wait needed.
-- SPI / SPI Async: `PlaneStream::mid` / `midLen` / `mid_wait_cycles` (48 B more heap). A park's pending start line survives between blocking sends.
-- I2C: the same order with `holdUntil`. In Park mode with game time between frames, the start line often goes out just before the unpark (the CPU is busy drawing meanwhile), so the parked rows can ghost during that time; the SPI Async transport times it exactly.
-- Tests:
-  - `oled2_stream_test`, with the panel model, for every Mux low 2..16: the start line maps each parked row to its full-mux row. The wait is longer than a frame and within the hold, and is 0 for a 400 µs hold, Beam Up, Rewrite and Off; it doubles at oscillator < 8. "!" appears only when the hold is too short.
-  - A pulse and a park stream over two blocking sends: start lines only right after a low mux and at least `mid_wait` later, 4 for pulse, 3 for park (one per gap between parks), no I2C violations.
-  - `oled2_menu_test`, I2C Park: with a 400 µs hold no start line is sent; with 20 ms, `7E` precedes each unpark.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+With V63ep's Beam Down the owner saw the picture shake up and down.
+Details: [V63eq_Delayed_Start_Line.md](version_history/V63eq_Delayed_Start_Line.md)
+
 # V63ep — No HUD ghost in the parked rows with the top-down beam
 **Timestamp:** 2026-12-11 15:56 WITA (UTC+08:00)
-The owner's photo (Mux low 16, Beam Down (C8)) shows the yellow HUD a second time, upright, in the bottom 16 rows. That is exactly the datasheet's remapped-scan behaviour (Table 10-2): with C8h and MUX N, COM k shows RAM row N−1−k. Because the planes are mirrored for C8h, those RAM rows hold the top of the picture, and COM0..N−1 are the physical bottom rows. So during every low-mux phase (pulse or park) the bottom N rows showed the HUD instead of their own content. With the library's C0h scan the low-mux rows already match (COM k shows row k), which is why it never showed before V63en.
-- With Beam Down, the low-mux transaction now also sets display start line 64 − N (`lowMuxCommands`): `A8 (N−1) 40|(64−N)`, e.g. `A8 0F 70` for Mux low 16 and `A8 01 7E` for 2. COM k then shows RAM row 63−k, the same row as at full mux, so the parked rows keep their own picture.
-- The head that restores full mux also restores start line 0: `A8 3F 40` (SPI `buildHead(…, startLine0)`, I2C command list). An I2C restart without panel init sends `A8 3F 40 C0`; a full re-init restores both anyway.
-- Beam Up (C0h) is unchanged (no start-line commands).
-- Tests:
-  - `oled2_stream_test` models the panel per the datasheet (C8h, MUX N, start line S: COM k shows RAM (N−1−k+S) mod 64). For every Mux low 2..16, every parked COM shows its full-mux row (63−k); the owner's 16 gives `70h`; C0h sends no start line. The head with the start-line reset decodes to `78 00 A8 3F 40 81 c 20 00 21 00 7F 22 00 07`.
-  - `oled2_menu_test`: I2C Park with Beam Down sends `A8 3F 40 81 c`, the plane, `A8 01 7E` per plane.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+The owner's photo (Mux low 16, Beam Down (C8)) shows the yellow HUD a second time, upright, in the bottom 16 rows.
+Details: [V63ep_Low_Mux_Start_Line.md](version_history/V63ep_Low_Mux_Start_Line.md)
+
 # V63eo — Running version in the menu titles
 **Timestamp:** 2026-12-11 15:42 WITA (UTC+08:00)
 The owner wants to see which version is running without navigating anywhere or restarting the board.
-- Main menu title: **"Minespclone  Vxxyy"** (two spaces; was "MINESPCLONE MENU").
-- Others > About title: **"Minespclone Vxxyy"** (was "ABOUT"), on the OLED and in the TFT header.
-- Both come from `MINESPCLONE_VERSION`, built into the flash string, so they follow every release automatically. The title buffer grew from 18 to 24 B (`menuTitleForState`), and so did the OLED About/saved-log title (16 → 24 B). The log-window title band allows 20 characters (was 12; "LOG #000002" still fits).
-- Fit on the 128 px OLED: the main title is 98 px with the "1/7" counter at the right; the About title is 95 px, still clear of a "-120" scroll offset (rendered and checked).
-- Tests: `others_menu_test` expects the new About title. Both UI goldens were regenerated; the only changes are the main-menu title (`Minespclone  VTEST` with the harness version) and the main page's framebuffer hashes.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63eo_Version_In_Titles.md](version_history/V63eo_Version_In_Titles.md)
+
 # V63en — Beam direction: top-down scan (C8h) with mirrored planes
 **Timestamp:** 2026-12-11 15:36 WITA (UTC+08:00)
-With a slow divider the owner watched the beam scan from bottom to top, with the low-mux rows at the bottom rather than under the HUD, and asked to flip the beam order while keeping every pixel in place.
-- New tuning-demo row **Beam** (before Reset defaults): **Down (C8)**, the new default, or **Up (C0)**, the library's own scan, as before.
-  - Down sends `C8h` (COM scan reversed), which mirrors the image vertically, so each plane is mirrored before it is sent and pixels land where they were drawn.
-  - The beam now runs top-to-bottom and ends at the low-mux rows, so in Park mode a frame finishes exactly where the panel parks. A mux ratio change only reverses the order within COM0..N−1, so the parked rows stay the same COM pins (bottom).
-  - Toggling it applies at once (setup re-sent, planes redrawn); it does not auto-repeat.
-- Sending mirrored:
-  - I2C: the plane in the drawing buffer is mirrored in place before `display()` and restored after (512 byte swaps with a 16-entry bit-reverse table).
-  - SPI / SPI Async: `PlaneStream::vflip` reads each data byte from its mirrored position (`mirrorByteAt`) while streaming, so no extra buffer.
-- `setupCommands` now ends with `C0h`/`C8h` (7 commands). An I2C restart without panel init sends `A8 3F C0` so 1-bit drawing is back on the library's scan; a full re-init restores it anyway.
-- `Settings::scan_flip` uses the former padding byte (`static_assert(sizeof(Settings) == 22)`). /oled2.cfg version 5; older files get the default, since that byte was padding.
-- Tests:
-  - `oled2_stream_test`: `mirrorPlane` maps every pixel (x, y) to (x, 63−y) and undoes itself; `mirrorByteAt` agrees with it; `rev8` checked for all 256 values. A `vflip` stream decodes to exactly the mirrored plane. The Beam row texts, toggle (setup + draw), `C0h`/`C8h` in the setup, no repeat and its place in the row order are covered, and the setup and session command lists are updated.
-  - `oled2_menu_test`: the I2C plane is sent mirrored (and the drawing buffer restored); version 5 header; old files get the default.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+The panel can scan top-down (C8h); the planes are sent mirrored so every pixel stays in place, and the low-mux rows move under the HUD.
+Details: [V63en_Beam_Direction.md](version_history/V63en_Beam_Direction.md)
+
 # V63em — Loose-handshake safety nets: NOP padding, one real ACK per SPI session, bus recovery, datasheet START/STOP timing
 **Timestamp:** 2026-12-11 15:28 WITA (UTC+08:00)
-The SPI transports use a loose handshake: in the ACK slot they drive SDA low themselves and never read it. That is electrically safe with this panel (it only ever pulls SDA low and never stretches SCL), and the datasheet notes that ACK often cannot reach a valid low on these modules anyway. The cost is no error detection: a desync goes unnoticed, which is how the fade mode crept in. The owner agreed to three safety nets, plus a timing fix from the SSD1306 Rev 1.5 I2C table.
-- **NOP padding.** `ssd1306_clean.h` now starts with 6 × `E3`. A STOP resets the I2C receiver but not a command still waiting for its parameters; the longest one (`26h/27h` scroll setup) takes 6. So a half-received command eats the NOPs, and the clean list is parsed from its first real byte. With nothing pending, they do nothing. The list is 28 B.
-- **One real handshake per SPI session.** `oled2::panelAcks()` runs before every SPI / SPI Async session (start or restart):
-  - a bus recovery, then the bit-banged probe `displayI2cProbe` on the panel's own pins, which reads the ACK;
-  - no answer: the error goes to the log, the pins go back to the library (re-init), and grey mode is refused instead of streaming blind.
-- **Bus recovery** (`displayI2cRecover`, device_platform.h; the I2C spec's bus clear): if SDA is held low, clock SCL with SDA released, up to 9 pulses, then send a STOP. It never drives a line high, and gives up if SCL is held low or SDA stays low. It also runs before every library init (`platformBeginSsd1306Menu`). It resets a stuck I2C receiver; the clean list then resets the modes.
-- **START/STOP timing to the datasheet** (`phaseTiming`, set from the SPI clock when the streams are built). START hold ≥ 0.6 µs, STOP setup ≥ 0.6 µs and bus-free time ≥ 1.3 µs are now stretched to whole phases. 400 kHz is unchanged (1 phase each). At 2 MHz they are 2/2/3 phases, at 16 MHz 10/10/21; the cost is a few stream bytes per transaction. Data bits stay 3 phases (99 % of the stream), so above ~1.2 MHz the bit cycle (2.5 µs min) and, from 4 MHz, the SDA hold (0.3 µs min) remain faster than the datasheet, as before.
-  - Buffers grew to fit 16 MHz: head 128 → 160 B per plane, tail 4 → 16 B, pulse 48 → 64 B, setup 256 → 320 B (heap, SPI sessions only).
-- Tests:
-  - `oled2_stream_test`, at all 8 SPI clocks: the setup and two pulse/head/plane/tail cycles decode to the same 7 transactions with no I2C violations, nothing overflows, and every START hold, STOP setup and bus-free gap meets 0.6 / 0.6 / 1.3 µs. 400 kHz gives 1/1/1. It also checks the NOP padding.
-  - `display_detect_test`: a simulated panel stuck for 5 clocks fails the plain probe, is freed by the recovery (pull released) and then ACKs. A free bus only gets a STOP; 9 stuck clocks is the limit; one stuck for 100 is reported after exactly 9 clocks, with both lines released.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware; `panelAcks()` only runs on the ESP8266 SPI path.
+The SPI transports use a loose handshake: in the ACK slot they drive SDA low themselves and never read it.
+Details: [V63em_Handshake_Safety.md](version_history/V63em_Handshake_Safety.md)
+
 # V63el — Clean SSD1306 state on every init and every grey session
 **Timestamp:** 2026-12-11 15:14 WITA (UTC+08:00)
-The owner asked whether a "fading opcode" was sent by accident, supplied the SSD1306 datasheet Rev 1.5, and asked to protect against any quirk and always restart clean. The firmware never sends `23h` (Set Fade Out and Blinking, added in Rev 1.2 along with `D6h` Zoom In). But the module has no reset pin, so any mode a stray byte switched on (the most likely source: garbage on the bus with the swapped dual-SPI lines before V63eg) stays until power-off. The library's init does not cover the Rev 1.2+ commands.
-- New `ssd1306_clean.h`: one PROGMEM command list, 22 B. In order:
-  - `2E` (scroll off; RAM access is prohibited while scrolling);
-  - `23 00` (fade/blink off), `D6 00` (zoom off);
-  - `A8 3F`, `D3 00`, `40` (64 MUX, no offset, start line 0);
-  - `A3 00 40` (full vertical-scroll area);
-  - `A4` (display follows RAM), `A6` (normal, not inverse);
-  - `D5 80`, `D9 F1`, `DB 40` (timing/drive = the grey-mode defaults);
-  - `AF` (display ON).
-  - Remap, COM scan, COM pins and the charge pump stay as the library's init sets them.
-- **Every panel init** (`platformBeginSsd1306Menu`: boot, the return to 1-bit after a grey session, after the SPI Probe) sends the list right after `oled.init()`, then re-applies the library's own contrast (`setBrightness(getBrightness())`), because grey planes leave `81h` at the last plane's value.
-- **Every grey session** sends it before its own D5/D9/DB, in the same command transaction (`sessionCommands`): over I2C on the I2C transport, inside the setup stream on SPI / SPI Async. The SPI setup buffer grew from 96 to 256 B (28 commands encode to well under 256 phase bytes).
-- Tests:
-  - `oled2_stream_test`: the session command list starts with the clean list and ends with the session's timing, and the list's timing equals the defaults. It encodes into one transaction (both line orders) that decodes to exactly `78 00` + the 28 commands with no I2C violations, within 256 B.
-  - `oled2_menu_test`: an I2C session start sends the clean list; `platformBeginSsd1306Menu` sends it first and restores the library contrast.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware. A power cycle clears any mode set before this version; from now on, every init clears it too.
+The owner asked whether a "fading opcode" was sent by accident, supplied the SSD1306 datasheet Rev 1.5, and asked to protect against any quirk and always restart clean.
+Details: [V63el_SSD1306_Clean_State.md](version_history/V63el_SSD1306_Clean_State.md)
+
 # V63ek — Mux sync "Park": mux low right after each flush
 **Timestamp:** 2026-12-11 14:52 WITA (UTC+08:00)
-The owner's idea: a new mux ratio only takes effect when the scan row passes it. So `A8 01` sent while the beam is lower down lets the beam finish the current frame; it then wraps into the 2-row mux and stays there. Sending the low mux right after each flush (mux low → wait → mux high → flush → mux low) parks the panel after every plane. The plane in the buffer is scanned to the end, and the next plane starts from row 0 once the mux goes high again. The owner confirmed on the analyzer that mux sync really does act as a simulated vsync. Accepted risk: the beam can still be mid-flush, which tears at a consistent place.
-- **Mux sync: Park** (new, after Pulse; Off → Rewrite → Pulse → Park → Off). Per plane: `A8 3F` + contrast + addressing, the 1024 B, then `A8 (Mux low − 1)`. The next plane waits until **Mux hold** has passed since that park. Time spent outside the transfer (game frame, blocking sends) counts, so it often waits nothing. The first plane of a session does not wait.
-  - I2C: `present()` parks after `display()`. On a restart without panel init, `sessionStop` sends `A8 3F` so 1-bit drawing is never stuck at 2 rows.
-  - SPI / SPI Async: `PlaneStream::pre_after` puts the mux-low transaction after the tail. `parked` survives `begin()` (blocking sends), and `resetPark()` runs at session start.
-  - Plane time holds happen while parked (dark), unlike Pulse.
-- **Mux hold** now goes to **20 ms** (was 2 ms): 50 µs steps to 2 ms, then 500 µs, wrapping between 0 and 20 ms; shown as "400 us" / "11.5 ms". In Park mode it should cover the rest of a frame (up to ~11.5 ms at the default 87 Hz) for the beam to be sure to wrap before the next plane.
-- The Pulse I2C wait uses `holdUntil` (yields above 2 ms) instead of `delayMicroseconds`. On host builds `holdUntil` returns at once (the mock clock does not run).
-- Tests:
-  - `oled2_stream_test` decodes Park over two blocking sends: every plane is followed by the `78 00 A8 01` park; the first plane does not wait; the waits between planes are the full hold, except after the 300-tick "game" gap, which only waits the rest. Both line orders, no I2C violations.
-  - It also covers the Park row text and wrap, the `muxHoldStep` steps/wrap, and the hold texts.
-  - `oled2_menu_test` checks the I2C Park command order per plane (`A8 3F 81 c`, plane, `A8 01`).
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+The owner's idea: a new mux ratio only takes effect when the scan row passes it.
+Details: [V63ek_Mux_Park.md](version_history/V63ek_Mux_Park.md)
+
 # V63ej — Finer plane brightness; Left/Right auto-repeat across the menu
 **Timestamp:** 2026-12-11 14:42 WITA (UTC+08:00)
 The owner asked for finer plane brightness control, and for holding Left/Right to repeat everywhere in the menu UI, the log viewers included.
-- **Plane brightness** (tuning demo, Plane 0..3) now steps by **1** per press (was 8). While held it speeds up: ×1 for the first 7 repeats, then ×4, then ×16 from the 20th, so 0→255 still takes about 3 s. A fresh press starts at 1 again (`contrastStep`).
-- **Left/Right auto-repeat** works like Up/Down already did: the first press acts at once, then repeats start after a 500 ms hold, every 75 ms (the existing ≥90 ms gap between menu events applies). It works everywhere the menu takes keys: settings rows, the live and saved log viewers (one page per step), the Wi-Fi keyboard and the OLED tuning demo.
-  - Held keys act once only where repeating would be harmful:
-    - menu settings repeat only on numeric rows (`menuRowRepeats`: seed, world size, ground, water, slab pool, chunk steps, retry steps, FOV, ray steps, brightness). Toggles, mode cycles (output mode, renderer, cache size…) and actions act once;
-    - in the tuning demo, repeats apply to plane brightness, plane time, mux low/hold, precharge 1/2, osc freq and divider (`rowRepeats`). Demo, bit depth, transport, SPI speed/lines, buffering, mux mode and reset act once, because they restart the panel, start the demo world, or are toggles;
-    - the Apply dialog does not repeat.
-  - `menu_key_repeat` (0 = press, n = n-th repeat) reaches `handleMenuAction` and `oled2::demoInput`.
-- Tests:
-  - `oled2_menu_test` holds keys through `updateMenuInput` with the mock clock: a press gives +1, nothing before 500 ms, 8 repeats from 500 to 1200 ms give 7×1 + 1×4, a fresh press gives 1 again, and holding Bit depth changes it once. It also checks the repeat allowlists, and the existing brightness step expects 127.
-  - `oled2_stream_test` checks `contrastStep`, the clamping at both ends with fast steps, and 1 per press.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63ej_Key_Repeat_Fine_Brightness.md](version_history/V63ej_Key_Repeat_Fine_Brightness.md)
+
 # V63ei — Plane time up to 500 ms (slow frame rates to try locking with a low mux)
 **Timestamp:** 2026-12-11 14:36 WITA (UTC+08:00)
 The owner wants a bigger Plane time range: slower frame rates make it easier to see whether each plane locks to the panel scan with the low-mux pulse.
-- **Plane time**: free, then 0.25 ms steps up to 20 ms, 1 ms steps up to 100 ms, 5 ms steps up to **500 ms**. Left from free wraps to 500 ms; right past 500 ms wraps back to free. Shown as "11.50 ms" / "250.0 ms". Moving off a step mark (e.g. a migrated 11.63 ms) snaps to the next mark.
-  - Stored as `Settings::plane_t10` in 10 µs units (was `plane_us`, max 20,000 µs), so the Settings size is unchanged. `planeUs()` / `planeTimeStep()` live in oled_2bit_core.h.
-  - 2-bit at 500 ms per plane is one full grey frame per second; 4-bit is 2 s.
-- Long waits no longer block the ESP: the I2C path's `holdUntil` yields while more than 2 ms remain (the last 2 ms spin, for accuracy). The blocking SPI path yields while the stream is holding and the FIFO is empty. SPI Async was already non-blocking. Plane holds are cycle counts (500 ms × 160 MHz = 80 M cycles, fits in 32 bits).
-- /oled2.cfg version 4. Version 2/3 files convert their plane time from µs to 10 µs units (V63eh's version 2 rule for the SPI speed still applies).
-- Tests: `oled2_stream_test` checks the step sequence (241 steps from free back to free, every value increasing), the boundaries (20 ms, 100 ms), the snapping, the wrap, the 500 ms limit and the row texts. `oled2_menu_test` checks the version 4 header and the µs → 10 µs conversion.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63ei_Plane_Time_500ms.md](version_history/V63ei_Plane_Time_500ms.md)
+
 # V63eh — SPI speed: slower choices, 400 kHz default
 **Timestamp:** 2026-12-11 14:09 WITA (UTC+08:00)
 The owner found the 2 MHz SPI phase clock too fast and asked for 400 kHz as the default.
-- **SPI speed** choices are now 400 kHz, 800 kHz, 1 MHz, 1.25 MHz, 2 MHz, 4 MHz, 8 MHz and 16 MHz; the default is **400 kHz**. The old list was 1–20 MHz with 2 MHz as the default.
-  - Each SPI clock is one I2C phase in dual mode, and a data byte + ACK is 28 phases, so the I2C bit rate is about clock × 9 / 28: 400 kHz → ~129 kHz, 1.25 MHz → ~400 kHz (standard Fast mode), 2 MHz → ~640 kHz.
-  - The HUD shows "400 kHz" / "1.25 MHz" / "2 MHz"; the session log line shows the I2C estimate (`spiI2cRate`).
-  - One plane takes ~72.8 ms at 400 kHz, so 2-bit grey will flicker there. 1.25 MHz (~23 ms per plane) matches what the I2C transport achieves.
-- /oled2.cfg version 3. A version 2 file (V63ed..V63eg) keeps every setting except the SPI speed: its index referred to the old list, so it starts at the 400 kHz default.
-- Tests: `oled2_stream_test` checks the 8 row texts, the 400 kHz default, the I2C estimate and the wrap. `oled2_menu_test` checks the version 3 header and the version 2 migration (settings kept, speed reset, gameplay flag kept).
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware.
+Details: [V63eh_SPI_Speed_400k.md](version_history/V63eh_SPI_Speed_400k.md)
+
 # V63eg — Dual SPI line order fixed (measured): high bit of each pair on MISO/SCL
 **Timestamp:** 2026-12-11 13:50 WITA (UTC+08:00)
-The owner's zoomed analyzer capture (D0 SDA/MOSI, D1 SCL/MISO, D2 SCK) shows the clock and data on the wrong lines. **SDA** carried a perfectly regular square wave, one period per 4 SCK pulses (2 µs at 2 MHz), which is the I2C clock pattern. **SCL** carried the irregular data. So the ESP8266 dual write puts the high bit of each 2-bit pair on **MISO** and the low bit on **MOSI**, the opposite of the order the code assumed. The panel was getting clock as data and data as clock.
-- `sda_high_bit` now defaults to 0, and "SPI Lines: Normal" means low bit on MOSI/SDA, the measured order. "Swapped" keeps the old order. The mapping lives in `sdaHighBitFor()` (oled_2bit_core.h), so it is host-tested. A saved /oled2.cfg with "Normal" now gets the correct order; anyone who had saved "Swapped" should set Normal again.
-- The SPI Probe comment notes the measured order.
-- Burst length confirms 2 bits per clock: 64 bytes in ~127 µs at 2 MHz (256 clocks).
-- Tests: `oled2_stream_test` checks that the defaults give Normal = SDA carries the low bit, and Swapped = high bit. The existing stream tests already decode both orders.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware; please re-capture (SCL should now be the regular wave).
+The analyzer capture showed clock and data on swapped lines; the high bit of each pair now goes on MISO (SCL), as measured.
+Details: [V63eg_SPI_Line_Order.md](version_history/V63eg_SPI_Line_Order.md)
+
 # V63ef — Dual SPI confirmed; no more dead time between FIFO chunks
 **Timestamp:** 2026-12-11 13:46 WITA (UTC+08:00)
-The owner's logic analyzer capture of the dual-SPI transport (D0 SDA/MOSI, D1 SCL/MISO, D2 SCK) shows **dual mode works**: both MOSI and MISO carry data during each SCK burst, and both lines hold their level between bursts. Each burst lasts ~127 µs, which matches 64 bytes in 256 clocks at 2 MHz (2 bits per clock). But a new burst starts only every ~258 µs: ~130 µs of dead time after each chunk, so a plane took about twice as long as it should (~29 ms instead of ~14.6 ms at 2 MHz), more than two panel refreshes, so it still tore.
-- Cause: the SPI Async timer fires one chunk + 4 µs after the last fire, but the ISR built the chunk (`PlaneStream::next`, 9 expanded bytes) *before* loading the FIFO, so the transfer started late. The next fire found the SPI still busy and skipped a whole period. The blocking SPI path also built each chunk only after the previous one finished.
-- Fix: `ChunkPrefetch` (oled_2bit_core.h). The next chunk is built right after the current one is loaded, while it clocks out; when the SPI goes idle the prebuilt chunk is loaded at once. The prebuilt chunk is timestamped with when it will start on the wire, so the mux hold and plane hold still count from the wire. The timer ISR waits up to 30 µs for the SPI to go idle instead of losing a period to interrupt jitter. Expected: chunks back to back, ~14.6 ms per plane at 2 MHz (~3.6 ms at 8 MHz).
-- Tests: `oled2_stream_test` drives `ChunkPrefetch` the way `spiPump` does (a chunk takes D ticks on the wire): same 6 transactions for 2 planes with the mux pulse, both line orders, no I2C violations, exactly one wire gap ≥ the hold per plane and no other dead time.
-- Validation: source + host tests (`tests/ui/run.sh` rc=0). Not yet compiled for the ESP or run on hardware; please re-capture.
+The owner's logic analyzer capture of the dual-SPI transport (D0 SDA/MOSI, D1 SCL/MISO, D2 SCK) shows **dual mode works**: both MOSI and MISO carry data during each SCK burst, and both lines hold their level between bursts.
+Details: [V63ef_SPI_Chunk_Prefetch.md](version_history/V63ef_SPI_Chunk_Prefetch.md)
+
 # V63ee — OLED Special Mode: SPI Probe for a logic analyzer
 **Timestamp:** 2026-12-11 13:22 WITA (UTC+08:00)
 The owner has a logic analyzer and wants to check whether the ESP8266's dual-line SPI write actually works (the SPI transports rely on it; it has never been measured).
@@ -1401,115 +933,107 @@ Validation: source; host `tests/cpp/display_detect_test.cpp` (the real bit-bange
 
 # V63br — splash tweaks: TFT terrain and bigger title, brighter OLED cube top
 **Timestamp:** 2026-12-09 18:40 WITA (UTC+08:00)
-TFT splash: a dim terrain skyline (same 16-column profile as the OLED one, 5 px steps, dark green grass line over speckled dark dirt) fills the bottom behind the last two text lines; "MINESPCLONE" now uses the bigger Nx8 font. OLED splash: the mini isometric cube is shaded top brightest (solid), left face 50% dither, right face 25% dither. Version V63br. Includes V63bq.
-Validation: source; TFT splash rendered from the real `drawSplashScreen()` in the host mock, OLED from `tools/oled_screens_preview.sh` (`0_splash`); UI goldens and `oled_gameplay_check.sh` pass; SSD1306 branch first compiled by the firmware build; hardware not run.
+TFT splash: a dim terrain skyline (same 16-column profile as the OLED one, 5 px steps, dark green grass line over speckled dark dirt) fills the bottom behind the last two text lines; "MINESPCLONE" now uses the bigger Nx8 font.
+Details: [V63br_Splash_Tweaks.md](version_history/V63br_Splash_Tweaks.md)
 
 # V63bq — new boot splash (OLED and TFT)
 **Timestamp:** 2026-12-09 18:35 WITA (UTC+08:00)
-OLED: the splash is now drawn with the menu canvas and the project fonts (`deviceOledScreens::renderSplash`, shown with `oledMenuPresent()`), instead of LovyanGFX's built-in font: yellow band with a 15x14 isometric block (outlined top, solid left face, dithered right face, masks in PROGMEM), "MINESPCLONE" in the 8-row font and the version right-aligned; blue body with "ESP voxel engine", "OLED  N KB free" ("OLED+TFT" on dual builds) and a blocky terrain skyline along the bottom. TFT: dark background with a 48 px isometric grass block (speckled grass top, jagged grass fringe, two-tone dirt faces, shadow line), "MINESPCLONE" centred, the version in a green pill, "ESP voxel engine" and "N KB free  loading...". Both read `MINESPCLONE_VERSION`. `drawSplashScreen()` moved below the OLED canvas helpers; `OledMenuCanvas::textWidthBig()` added. The OLED preview tool gains `0_splash`. Version V63bq. Includes V63bp (replaces its splash layout).
-Validation: source; TFT splash rendered from the real `drawSplashScreen()` in the host mock; OLED splash rendered by `tools/oled_screens_preview.sh` (`0_splash`); UI goldens, `oled_gameplay_check.sh` pass. The SSD1306 branch of `drawSplashScreen()` is not compiled on the host (the mock has no I2C panel), so the first firmware compile is its first build; hardware not run.
+New boot splash on both displays, drawn with the menu canvas and the project fonts instead of LovyanGFX's built-in font.
+Details: [V63bq_Splash_Redesign.md](version_history/V63bq_Splash_Redesign.md)
 
 # V63bp — version in the splash title
 **Timestamp:** 2026-12-09 18:21 WITA (UTC+08:00)
-The boot splash now shows the firmware version in its title: OLED line "MINESPCLONE V63bp" (centred, y=20), TFT "MINESPCLONE V63bp" in place of the stale "Version v61q". Both come from `MINESPCLONE_VERSION`, so they follow every bump. Version V63bp. Includes V63bo.
-Validation: source; host UI tests and `tools/ui_capture.cpp` build (the splash is compiled there but not captured); firmware compile and hardware not run.
+The boot splash now shows the firmware version in its title: OLED line "MINESPCLONE V63bp" (centred, y=20), TFT "MINESPCLONE V63bp" in place of the stale "Version v61q".
+Details: [V63bp_Splash_Version.md](version_history/V63bp_Splash_Version.md)
 
 # V63bo — /files bundles: many small files in one request
 **Timestamp:** 2026-12-09 18:15 WITA (UTC+08:00)
-Mass downloads (Export ZIP, Export map JSON) no longer make one request per file. New `GET /files/api/bundle?dir=&start=[&small=16384][&max=64][&limit=131072]` streams the regular files of one folder as a single PX1 stream of records (`'F'` u8 name length, name, u32 LE size, data; then `'E'` u32 LE next entry index, 0xFFFFFFFF when the folder is done). Files larger than `small`, sub-folders, and folders with fewer than 3 wanted small files are still fetched one by one; a bundle stops after `max` files or `limit` raw bytes and the page resumes with `start=next`. Small files share one compression window, so they also pack better than one by one (fixture world folder: 6 files, 2,555 B -> 1,367 B in one request). If a bundle fails (e.g. 503 low heap: ~2.7 KB needed) the rest of that folder falls back to single downloads. Route table 15 of 16 used. Also in this archive since V63bn: `docs/PX1_SPEC.md`, the PX lab `rep=` / `short_len=` experiments and their results in DEVELOPMENT.md, and the parked rendering ideas credited to LEST (Jonathan Field). Version V63bo. Includes V63bn.
-Validation: source; host `tests/files/handlers_test.cpp` (whole folder in one bundle equals the files, paging by 2 resumes correctly, `small` filter, sub-folders skipped, 404, 503 on low heap; ESP8266 and ESP32 variants, ASan/UBSan) passes; `tests/files/page_test.js` (getFiles through bundles with no single downloads, fallback to single downloads on 503, truncated bundle rejected) passes; `web_routes_test` (15 routes) passes; firmware compile and hardware not run. Transfer speed on the ESP is not measured.
+Mass downloads (Export ZIP, Export map JSON) no longer make one request per file.
+Details: [V63bo_Files_Bundles.md](version_history/V63bo_Files_Bundles.md)
 
 # V63bn — DEVELOPMENT.md brought up to date; PX lab prototypes in the repo
 **Timestamp:** 2026-12-09 10:45 WITA (UTC+08:00)
-`docs/DEVELOPMENT.md` rewritten from the current state: a "where things stand" summary (OLED ~2 -> ~15 fps median from the V63ax-V63bc captures, the full-flash cause of the 1 fps lock, the V63be-V63bm safeguards), stale rows fixed (V63ba and V63bd marked as hardware runs, OLED-only gameplay and V63at-V63aw as running on hardware, V63aq confirmed by later boots, "OLED never interlaced" reversed by V63az, V63p/q no longer blocked on a compile), validation rows for V63be-V63bm, open issues for flash/logs/PX1/files Stage 2, a hardware checklist for the next flash, new decisions, and a Codec lab table (PX1, PX2, next ideas). The Python PX prototypes (`px1_decoder.py`, `px1_encoder.py`, `px_codec_enc.py`, `px_codec_dec.py`) move from the scratch area into `tools/px_lab/` with a README. No firmware change apart from the version string. Version V63bn. Includes V63bm.
-Validation: docs; the lab scripts round-trip 8- and 16-bit symbols from their new folder and `px_codec_enc` with 8-bit symbols still matches `px1_encoder` byte for byte.
+DEVELOPMENT.md rewritten from the current state, and the PX lab prototypes added to the repo.
+Details: [V63bn_Development_Status.md](version_history/V63bn_Development_Status.md)
 
 # V63bm — /files Stage 2: file operations, PX1 transfers, live log view
 **Timestamp:** 2026-12-09 10:35 WITA (UTC+08:00)
-(1) **File operations**, refused with 423 while a world is running (the page greys the buttons and shows "read-only: world running"): Rename, Copy, Move, Delete (folders recursively), New folder. `POST /files/api/op` validates and queues one operation (202), the main loop runs it (`filesServiceOps()` in appLoop) and `GET /files/api/opstatus` reports the result, so a long copy never runs inside the web callback. Guards: no target overwrite, no folder into itself, nothing on `/`, the session log being recorded (and its folder) cannot be deleted or moved, a copy must leave the 128 KB flash reserve free, and an operation queued just before a world starts does nothing. (2) **PX1 in flight**: `GET /files/api/download` now sends a PX1 stream of the file (`X-PX1: 1`, encoder ~2.6 KB on the heap for the transfer; falls back to raw with `X-PX1: 0` if that does not fit); `.px1` logs go as they are. `POST /files/api/upload?path=&size=[&overwrite=1]` takes a PX1 body that the page encodes; the ESP decodes it block by block while it arrives (decoder + one block, ~1.8 KB), writes `/.upload.part` and renames it onto the target only if the decoded size matches. Torn, corrupted or non-PX1 bodies are rejected and leave nothing behind. The page's JS encoder produces exactly the firmware encoder's bytes. (3) **View** (any file as text) with **Follow (live)**: a `.px1` log is fetched from the last offset as raw PX1 into one persistent decoder; other files as a fresh PX1 stream of the new tail; following the open session first posts `/files/api/logflush`, which makes the main loop flush the log, so lines appear within about 2 s. **Download** of a `.px1` log saves the decoded text (the `.px1` button keeps it packed); ZIP and map-JSON exports also use PX1 downloads. The file list shows free space and which session is being recorded. Route table 12 -> 16 entries (14 used). Version V63bm. Includes V63bl.
-Validation: source; host `tests/files/handlers_test.cpp` (ESP8266 and ESP32 variants; PX1 download incl. offset, raw fallback, .px1 as is; every operation and guard, busy queue, world started after queueing, reserve check; uploads: good, overwrite rules, binary, corrupted, torn, size mismatch, not PX1, empty, active log, page-encoded sample) passes, also under ASan/UBSan; `tests/files/page_test.js` (JS decoder on firmware output, JS encoder byte-identical to firmware, round trips, corrupt/torn detection, live viewer on a growing .px1 split anywhere and on a plain file, getFile decoding) passes; `tests/ui/web_routes_test.cpp` (14 routes, op POST-only, 423 while playing, logflush flag) passes; UI goldens unchanged; page checked in Chrome with mocked endpoints; firmware compile and hardware not run. Not covered on hardware: chunked responses and request bodies on the real ESPAsyncWebServer, LittleFS directory rename/rmdir behaviour on the ESP8266 core.
+Details: [V63bm_Files_Stage2.md](version_history/V63bm_Files_Stage2.md)
 
 # V63bl — PX1 timing reference against one engine frame
 **Timestamp:** 2026-12-09 10:20 WITA (UTC+08:00)
-New `tools/px1_bench.sh [log files...]` (host, -O2) times `engineRenderViewport` (default renderer and OLED output, interlace off and on) and the PX1 log encoder/decoder on the same machine, and prints the encode/decode cost in frames, so it can be scaled by the device's own [RENDER-SPLIT] render time. Host result on the 19 captures (2,855,076 B): frame 0.95-0.97 ms with interlace (1.86-1.99 ms without); encode 5.5 us per 256 B block = 22 us/KB = 0.023 frames per KB; decode 22-28 us/KB = 0.022-0.029 frames per KB. Scaled by a ~50 ms interlaced render on the ESP8266: about 0.3 ms per 256 B block, about 1.2 ms per KB of log text, and about 1.1-1.5 ms per KB when the viewer decodes. Rough: the renderer and the codec do different kinds of work, so treat this as an estimate until the device prints [LOG-TIME]. Tool-only change; firmware the same as V63bk apart from the version string. Version V63bl.
-Validation: tool built and run twice on the host (numbers above); firmware compile and hardware not run.
+New `tools/px1_bench.sh`: times one engine frame against the PX1 log encoder and decoder on the same machine.
+Details: [V63bl_PX1_Bench.md](version_history/V63bl_PX1_Bench.md)
 
 # V63bk — session logs are PX1-compressed on flash
 **Timestamp:** 2026-12-09 07:20 WITA (UTC+08:00)
-New sessions are written as `/logs/session_NNNNNN.px1` with the owner's PX1 bitstream (`px1.h`). Measured on the 19 serial captures on hand (2,855,076 B of log text): 566,796 B, 19.9% of the original (7%-52% per capture), so the default 256 KB Log Limit now holds roughly 1.2 MB of text. The limit, the rollover at half the limit, Logs Use and the 128 KB log reserve all count compressed bytes on flash.
-Format: `PX1L` + version 1 + log2(window)=10, then blocks of 24-bit header (0xA | raw length - 1 | payload bytes) + PX1 payload padded to a byte. Text is encoded in 256 B chunks; a block also ends at every log flush (the Log to Flash interval, or at once for error/fail/crash lines), so a crash still keeps everything up to the last flush and a torn last block only loses itself. The LZ window and both LRU caches carry over between blocks. The encoder uses RAW, fixed 4-bit LRU streams, RLE and LZ (1024 B window, 128 x 4-way hash of 3-byte prefixes, lazy matching); the decoder implements every PX1 op.
-RAM: the encoder (2,344 B) plus a 263 B block buffer are allocated while recording, i.e. about 2.6 KB of heap for as long as Log to Flash is on; if that allocation fails the session falls back to plain `.txt`. The OLED/TFT saved-log viewers read `.txt` and `.px1` through one reader that decodes on the fly (decoder 1,120 B, only while a log is open). Old `.txt` sessions still list, open, count toward the limit and get trimmed. Web `/files` downloads the raw `.px1` for now; `tools/px1log.py` (with `tools/px1_decoder.py`, the owner's decoder) turns it back into text. When a session closes, serial shows `[LOG] session closed: T B of text stored as P B PX1 (R%)`. Build with `-DMINESPCLONE_LOG_PX1=0` for plain text. Version V63bk. Includes V63bj.
-Validation: source; host `tests/cpp/px1_codec_test.cpp` (new: round trips of synthetic logs, spaces, random bytes and given files with flushes after every line / every 300 B / never, torn tail keeps the earlier blocks, 4,000 corrupted or random streams end cleanly; passes under ASan/UBSan); every capture round-trips through the C++ encoder/decoder and decodes identically with the owner's Python decoder (`tools/px1log.py`); `tests/ui/log_limit_test.cpp` updated (sessions are .px1, compressed-byte limit, viewer reader round trip incl. rewind, old .txt still readable) and passes; UI goldens unchanged; firmware compile and hardware not run. Encode time per 256 B block on the ESP8266 and viewer speed on a large .px1 are unmeasured.
+New sessions are written as `/logs/session_NNNNNN.px1` with the owner's PX1 bitstream (`px1.h`).
+Details: [V63bk_PX1_Session_Logs.md](version_history/V63bk_PX1_Session_Logs.md)
 
 # V63bj — Log Limit steps grow with the flash size
 **Timestamp:** 2026-12-09 07:00 WITA (UTC+08:00)
-Log Limit steps are now 32 / 64 / 128 / 256 / 512 / 768 / 1024 / 1536 / 2048 / 3072 / 4096 / 6144 / 8192 / 12288 / 16384 KB, and the menu only offers the steps that fit the LittleFS partition minus the 128 KB log reserve: a 2 MB partition (2,072,576 B) goes up to 1536 KB, a larger ESP32 partition goes further, and an unknown size stops at 1024 KB. A stored limit larger than the current flash allows is used at the largest step that fits. Default still 256 KB. The 128 KB log reserve and 48 KB save floor are unchanged, so a large log limit still cannot take the space saves need. `/logs/opts.cfg` v3 stores the limit in KB (V63be's v2 index and V63ba's v1 still load). The boot `[FLASH]` line shows `log limit L B (max M B)`. Version V63bj. Includes V63bi.
-Validation: source; host `tests/ui/log_limit_test.cpp` gains case 8 (largest step 1536 KB on the 2 MB mock, wrap from the largest step, clamping of a stored 6144 KB, unknown size up to 1024 KB, v3 round trip, v2 index 5 -> 1024 KB) and passes; UI goldens updated (Log Limit description only); firmware compile and hardware not run.
+Log Limit offers 32 KB … 16384 KB, only the steps that fit the LittleFS partition.
+Details: [V63bj_Log_Limit_By_Flash.md](version_history/V63bj_Log_Limit_By_Flash.md)
 
 # V63bi — OLED screen preview renders full frames (interlace off)
 **Timestamp:** 2026-12-09 06:41 WITA (UTC+08:00)
-`tools/oled_screens_preview.cpp` rendered its gameplay frames with the default config, where interlace is on, so a single still frame had every second line black. The preview now switches interlace off before rendering (`11_gameplay`, `12_gameplay_low_heap`, `13_gameplay_flash_full` and the TFT mode frames). Tool-only change; firmware code is the same as V63bh apart from the version string. Version V63bi. Includes V63bh.
-Validation: host preview regenerated and checked; firmware compile and hardware not run.
+`tools/oled_screens_preview.cpp` rendered its gameplay frames with the default config, where interlace is on, so a single still frame had every second line black.
+Details: [V63bi_Preview_No_Interlace.md](version_history/V63bi_Preview_No_Interlace.md)
 
 # V63bh — low-heap HUD box: rows 8..15
 **Timestamp:** 2026-12-09 06:38 WITA (UTC+08:00)
-OLED gameplay HUD: the inverted low-heap box is one row shorter and one row lower, rows 8..15 (was 7..15), so it no longer touches the top text row. Text positions unchanged (y=1 / y=9). Version V63bh. Includes V63bg.
-Validation: source; host OLED preview checked (`12_gameplay_low_heap`); UI goldens and `oled_gameplay_check.sh` pass; firmware compile and hardware not run.
+OLED gameplay HUD: the inverted low-heap box is one row shorter and one row lower, rows 8..15 (was 7..15), so it no longer touches the top text row.
+Details: [V63bh_HUD_Heap_Box.md](version_history/V63bh_HUD_Heap_Box.md)
 
 # V63bg — HUD: separator line removed, both text rows one pixel lower, boxes one row taller
 **Timestamp:** 2026-12-09 06:36 WITA (UTC+08:00)
-OLED gameplay HUD: the line at row 15 is gone; the top row (network / FLASH FULL, fps) is drawn at y=1 and the second row (slots, block, heap) at y=9. The inverted boxes keep their top edge and grow one row down: FLASH FULL rows 0..7 (was 0..6), low-heap rows 7..15 (was 7..14). Version V63bg. Includes V63bf (whose y=0 top row this replaces).
-Validation: source; host OLED preview checked (`12_gameplay_low_heap`, `13_gameplay_flash_full`); UI goldens and `oled_gameplay_check.sh` pass; firmware compile and hardware not run.
+OLED gameplay HUD: the line at row 15 is gone; the top row (network / FLASH FULL, fps) is drawn at y=1 and the second row (slots, block, heap) at y=9.
+Details: [V63bg_HUD_No_Separator.md](version_history/V63bg_HUD_No_Separator.md)
 
 # V63bf — HUD top line one pixel higher
 **Timestamp:** 2026-12-09 06:32 WITA (UTC+08:00)
-OLED gameplay HUD: the top line (network or FLASH FULL alert on the left, fps on the right) is drawn at y=0 instead of y=1. The alert's inverted box keeps its size (rows 0..6), so it now has one dark row below the text instead of one above. Second line unchanged (y=8). Version V63bf. Includes V63be.
-Validation: source; host OLED preview checked (`13_gameplay_flash_full`); UI goldens, `log_limit_test` and `oled_gameplay_check.sh` pass; firmware compile and hardware not run.
+OLED gameplay HUD: the top line (network or FLASH FULL alert on the left, fps on the right) is drawn at y=0 instead of y=1.
+Details: [V63bf_HUD_Top_Line.md](version_history/V63bf_HUD_Top_Line.md)
 
 # V63be — Log Limit with trim confirmation, FLASH FULL mode in gameplay, low-flash quit compaction
 **Timestamp:** 2026-12-09 06:20 WITA (UTC+08:00)
-After V63bd the cause was confirmed: session logs had filled LittleFS (2,072,576 / 2,072,576 B used), so every region append failed. Three changes so that cannot repeat and so a full flash is survivable:
-(1) **Log Storage** page (Log Settings > Log Storage, replaces the Wipe Logs row there): **Log Limit** 32 / 64 / 128 / 256 / 512 / 1024 KB, default 256 KB, total of all `session_*.txt`; **Logs Use** and **Flash Free** (KB, select to recount); **Wipe Logs** (moved here). Oldest sessions are deleted to stay under the limit, and a session that reaches half the limit rolls over to a new file, so the newest half is always kept. Lowering the limit below what is stored opens **DELETE OLD LOGS?** with *Keep Old Logs* (limit unchanged) or *Delete Oldest*. Logs also stop writing while free flash is under 128 KB (`MINESPCLONE_FLASH_LOG_RESERVE`), re-checked every 30 s. Stored in `/logs/opts.cfg` v2 (5th byte); v1 files still load.
-(2) **FLASH FULL mode**: when free flash is under 48 KB (`MINESPCLONE_FLASH_SAVE_FLOOR`), or an append fails with flash that low, gameplay saves stop without touching flash (free space re-read every 10 s), the HUD shows an inverted **FLASH FULL** (TFT: red "FLASH FULL - quit to save"), and `[save] FLASH FULL (...)` is logged once. Edits stay in RAM: a ring shift whose outgoing edge has unsaved edits is refused and the player is kept 2 blocks inside the loaded window (new clamp in physics.h); clean edges still shift and load normally, and dirty chunks are never evicted.
-(3) **Quit with low flash**: the quit save may use the space under the floor. If free flash is under 128 KB it first compacts the existing on-disk overlays ("Low flash: compacting...") to free room for flushing the RAM edits. Each region's compaction now checks first that its new snapshot (+12 KB margin) fits; if not, the region is skipped untouched (still loads from snapshot + overlay) and retried in a later pass after other regions freed space, up to 8 passes. Skipped regions no longer fail the quit: "Saved - low flash" and `[save] saved; N region(s) not compacted ...`. Free flash is read with `LittleFS.info()` (`flash_guard.h`), cached and refreshed every 16 KB written, after failures, at boot (`[FLASH] LittleFS used U / T B, free F B (probe N us) ...`) and at world start.
-Version V63be. Includes V63bd.
-Validation: source; host `tests/cpp/flash_full_test.cpp` (new: gate refuses saves under the floor without writing, recovery after the probe interval, quit save in flash-full mode with pre-compaction, compaction deferral leaves no temp file and data readable, two-pass compaction where freeing one region lets the other fit, nothing-fits case keeps both regions readable) passes; `tests/ui/log_limit_test.cpp` (new: confirm page, keep, delete oldest, raise without confirm, rollover at half the limit, reserve pause/resume, opts v1/v2) passes; UI goldens regenerated (Log Settings row 6 is now Log Storage, two new pages); `deferred_verify_test`, `streaming_failure_test`, `save_map_test`, `oled_gameplay_check.sh` pass; OLED preview gains `13_gameplay_flash_full`; firmware compile and hardware not run. `LittleFS.info()` cost on the ESP8266 is unmeasured (printed in the boot line).
+After V63bd the cause was confirmed: session logs had filled LittleFS (2,072,576 / 2,072,576 B used), so every region append failed.
+Details: [V63be_Flash_Full_Guard.md](version_history/V63be_Flash_Full_Guard.md)
 
 # V63bd — save failures no longer lock the game at 1 fps; failure stage and flash usage logged
 **Timestamp:** 2026-12-09 00:30 WITA (UTC+08:00)
-V63bc capture: after `[save] failed chunk ... reason=append` the game fell to 0.6-0.9 fps for minutes. Ring shift (and eviction) must save the outgoing dirty column first; the save failed, the shift was refused, and it was retried every frame, each attempt re-indexing the region log for ~420 ms (`ring-shift took 398-756 ms`, `evict took 423-440 ms`). The earlier unexplained ~510 ms frames line up with background autosaves (`[save] committed older snapshot ...`).
-Changes: (1) after an append failure, saves fail fast for 5 s (`MINESPCLONE_SAVE_BACKOFF_MS`) without touching flash; edits stay dirty in RAM and are retried after the pause, so a broken region costs one ~420 ms frame per 5 s instead of every frame. (2) The failure line now says why and how full flash is: `reason=append stage=<key|index|corrupt-log|repair-open|repair-trim|size-limit|open|size-mismatch|write> in N ms | flash used U / T B | fail #n, saves paused 5 s`. (3) `[save] slow append ... took N ms` and `[save] slow verify ... took N ms` for any save step of 100 ms or more, to confirm the 510 ms autosave frames. (4) UI host goldens pin `MINESPCLONE_VERSION` to "VTEST" so they stop changing every release. Version V63bd. Includes V63bc.
-Validation: source; host `tests/cpp/deferred_verify_test.cpp` gains case 6 (corrupt region log: stage=corrupt-log recorded, back-off active, second save fails fast without a new attempt, chunk stays dirty, retry after the window) and passes; `streaming_failure_test`, UI goldens and `tools/oled_gameplay_check.sh` pass; firmware compile and hardware not run. Root cause of the append failure on the device is not yet known (flash full is the main suspect; the new line will show it).
+V63bc capture: after `[save] failed chunk ... reason=append` the game fell to 0.6-0.9 fps for minutes.
+Details: [V63bd_Save_Failure_Backoff.md](version_history/V63bd_Save_Failure_Backoff.md)
 
 # V63bc — Stream Budget: time limit for chunk loads per game tick
 **Timestamp:** 2026-12-09 00:05 WITA (UTC+08:00)
-V63bb capture: 24 `stream-tick took 100-189 ms` stalls; the slow seconds (7-11 fps) all line up with them. A tick runs up to Chunk Steps (4) loads and some chunks take 33-45 ms to generate, so 3-4 of them stack into one frame. New Engine Settings item **Stream Budget**: Off / 5 / 10 / 15 / 20 / 30 / 50 ms, default 15 ms. After the first load of a physics tick, no further load starts once the budget is used, so the rest waits for the next frame. One load always runs (streaming never stops); a single heavy chunk can still take ~45 ms. Camera-restore relocation keeps no limit. `[STALL] window` now ends with `(n=…, K cut by budget)`. Saved in EEPROM byte +15 (0xA0 | index). Version string bumped to V63bc. Includes V63bb.
-Validation: source; UI goldens regenerated (Engine page gains one row; ids appended); `tools/oled_gameplay_check.sh` passes; the budget cut itself is not exercised on host (mock micros() only advances with millis()); firmware compile and hardware not run. Expected effect: fewer 100+ ms ticks, slower world fill while moving.
+V63bb capture: 24 `stream-tick took 100-189 ms` stalls; the slow seconds (7-11 fps) all line up with them.
+Details: [V63bc_Stream_Budget.md](version_history/V63bc_Stream_Budget.md)
 
 # V63bb — firmware version in the logs
 **Timestamp:** 2026-12-08 23:55 WITA (UTC+08:00)
-New `firmware_version.h` (`MINESPCLONE_VERSION`, bumped with every delivered version). The version appears in `[BOOT] Minespclone V63bb (built <date> <time>) | Reset reason: ...`, `[ESP8266] Minespclone V63bb | Initializing ...`, `[ESP8266] V63bb Ready! ...`, every flash session log header, and `[UI] V63bb gameplay started ...`, so each capture or saved log names its build. The build date/time tells apart two flashes of the same version. Includes V63ba.
-Validation: source; UI goldens pass (OLED golden updated for the gameplay-start line only); `tools/oled_gameplay_check.sh` passes; firmware compile and hardware not run.
+New `firmware_version.h` (`MINESPCLONE_VERSION`, bumped with every delivered version).
+Details: [V63bb_Version_In_Logs.md](version_history/V63bb_Version_In_Logs.md)
 
 # V63ba — Log Settings: logging switch, flash flush interval, log categories
 **Timestamp:** 2026-12-08 23:40 WITA (UTC+08:00)
-V63az capture: per-chunk lines (`[slot]` `[pool]` `[chunk]`) cost 85-139 ms of serial time per second while moving, and the menu prints `[TRACE] Stage: MENU_RENDER` every frame. Log Settings now has: **Logging** ON/OFF (master switch for serial, flash, WebSocket and the on-screen console); **Log to Flash** OFF / Instant / 1s / 2s / 5s / 10s / 15s / 20s / 30s / 45s / 60s (replaces Record Logs; the time is the flush interval, used in menu and gameplay; default 15 s); **Log Categories** page with checkboxes Chunk, Slot, Pool, FPS / Timing, OLED, Debug Trace, Other. A line's category comes from its leading `[tag]` (`log_filter.h`); lines containing error / fail / crash always pass, even with Logging OFF. The filter covers both `platformLog` and `platformSerialPrintf`, so `[TRACE]`, `[STACK-PROBE]`, `[FPS]`, `[OLED-TIME]` and friends are switchable too. Settings persist in `/logs/opts.cfg`; defaults keep earlier behaviour (all on). Page order: Logging, Log to Flash, Log to WebSocket, Log Categories, Show Session Log, See Logs, Wipe Logs, Back. Includes V63az.
-Validation: source; host `tests/ui/log_filter_test.cpp` (tag mapping, mask, switch, error bypass) passes; UI goldens regenerated (diff limited to the Log Settings page, the new Log Categories page and shifted cursors); `tools/oled_gameplay_check.sh` passes; firmware compile and hardware not run.
+V63az capture: per-chunk lines (`[slot]` `[pool]` `[chunk]`) cost 85-139 ms of serial time per second while moving, and the menu prints `[TRACE] Stage: MENU_RENDER` every frame.
+Details: [V63ba_Log_Settings.md](version_history/V63ba_Log_Settings.md)
 
 # V63az — interlace is available on the OLED again
 **Timestamp:** 2026-12-08 23:15 WITA (UTC+08:00)
-`loadConfig` forced `cfg.interlaced_lcd = false` on every boot in OLED-only builds, so the Display > Interlace toggle was overwritten at each start. The override is removed: the toggle now persists. V-Sweep traces every second column per frame (phase alternates, the canvas keeps the other columns), which should roughly halve the ~50 ms trace. The OLED Display page had no Interlace entry (`menu_pages.h` listed only Output Mode, Brightness, Invert); it now lists Output Mode, Interlace, Brightness, Invert. A config saved by earlier OLED builds holds OFF; switch Display > Interlace to ON once. Includes V63ay.
-Validation: source; host `tools/oled_gameplay_check.sh` new check: two interlaced frames (phase 0 then 1) of a static view equal one full frame for V-Sweep in all output modes, and for HDDA/plane sweeps in all modes except Vox Edges (HDDA) and FS Dither, which depend on neighbouring rows and are inherently different when rows are skipped; UI goldens pass; firmware compile and hardware not run. Gain and moving-camera look unmeasured.
+`loadConfig` forced `cfg.interlaced_lcd = false` on every boot in OLED-only builds, so the Display > Interlace toggle was overwritten at each start.
+Details: [V63az_OLED_Interlace.md](version_history/V63az_OLED_Interlace.md)
 
 # V63ay — `[RENDER-SPLIT]`: where the frame time goes
 **Timestamp:** 2026-12-08 22:55 WITA (UTC+08:00)
-V63ax capture: HUD 87 -> 0.3-0.9 ms, render median 75 ms, flush 22.4 ms, but `[FPS]` frame time (~135 ms median) is well above render+HUD+flush. New line after each `[OLED-TIME]`: `[RENDER-SPLIT] trace | shade | dither | sky | yield ms/frame | other(loop outside render) ms/frame`. shade/sky/yield/dither are measured with the CPU cycle counter inside V-Sweep (`RPROF_*` macros in renderer.h, OLED-only builds; about 1 ms/frame overhead), trace = render minus those four, "other" = gap between frame starts minus time spent in the previous `renderOledWorld` (input, physics, streaming, WiFi). Other renderers report dither only. Includes V63ax.
-Validation: source; host `tools/oled_gameplay_check.sh` and UI goldens pass (print path compiled, host Serial mock discards output); firmware compile and hardware not run. Instrumentation cost on hardware unmeasured.
+V63ax capture: HUD 87 -> 0.3-0.9 ms, render median 75 ms, flush 22.4 ms, but `[FPS]` frame time (~135 ms median) is well above render+HUD+flush.
+Details: [V63ay_Render_Split.md](version_history/V63ay_Render_Split.md)
 
 # V63ax — HUD and fonts draw straight into the SSD1306 page framebuffer
 **Timestamp:** 2026-12-08 22:30 WITA (UTC+08:00)
-The ~87 ms HUD was per-pixel LovyanGFX `drawPixel` calls (function pointer + RGB565 + rotation per pixel). `OledMenuCanvas` can now bind the panel's own page buffer (`bindDirect(fb, flip180)`): `fillRect`/`hline` write whole page columns with one mask per 8-row page, and the 1 byte/column fonts (LSB = top row, same as the page layout) are shifted by `y&7` and OR-ed into at most two page bytes per glyph column (`blitGlyph`/`blitString`; used by `drawText`, `drawTextBig`, `drawTextClipped`, `drawTextClippedSmall`, `drawTextMarqueeSmall`). Rotation 2 is handled by mirroring (bit-reversed glyph columns). `setPixel` (dither, 6144 calls/frame) is also direct now. At boot `platformOledDirectProbe()` draws one pixel through LovyanGFX and checks where it lands; unknown layout falls back to the old pixel sink, and the log prints `[OLED] direct page framebuffer (flip180|identity)` or `direct probe failed`. Includes V63aw.
-Validation: source; host `tests/ui/oled_direct_test.cpp` (1200 random rect/hline/text ops, identity and flip180, pixel-identical to the sink path) and UI goldens unchanged; `tools/oled_gameplay_check.sh` passes; firmware compile and hardware not run. HUD gain unmeasured until the next `[OLED-TIME]` capture.
+The ~87 ms HUD was per-pixel LovyanGFX `drawPixel` calls (function pointer + RGB565 + rotation per pixel).
+Details: [V63ax_Direct_Page_HUD.md](version_history/V63ax_Direct_Page_HUD.md)
 
 # V63aw — V-Sweep (column renderer) now honours the 48-row OLED window
 **Timestamp:** 2026-12-08 21:58 WITA (UTC+08:00)
@@ -1523,14 +1047,13 @@ Validation: source; host `tools/oled_gameplay_check.sh` and UI goldens pass; fir
 
 # V63au — serial `[OLED-TIME]`: render time vs flush time
 **Timestamp:** 2026-12-08 19:52 WITA (UTC+08:00)
-New once-per-second line printed right after `[FPS]` in OLED-only builds: `[OLED-TIME] render X ms avg (max Y) | hud Z ms | flush W ms avg (max V) | N frames`. `render` = engine trace plus dithering into the 1-bit canvas (the time to write pixels into the buffer; it includes the `platformYield()` calls inside the renderer, so Wi-Fi work shows up here); `hud` = HUD and crosshair draw; `flush` = the I2C transfer of the canvas to the SSD1306 (`oledMenuPresent`). Server mode is not counted. Includes V63at (48-row render window).
-Validation: source; host `tools/oled_gameplay_check.sh` and UI goldens pass; firmware compile and hardware not run.
+New once-per-second line printed right after `[FPS]` in OLED-only builds: `[OLED-TIME] render X ms avg (max Y) | hud Z ms | flush W ms avg (max V) | N frames`.
+Details: [V63au_OLED_Timing_Log.md](version_history/V63au_OLED_Timing_Log.md)
 
 # V63at — OLED gameplay: trace only the 48 visible rows (fps)
 **Timestamp:** 2026-12-08 19:45 WITA (UTC+08:00)
-Measured on hardware (V63ar): about 1.8 fps in 4x4 Bayer, about 1.2 fps in Vox Bounds, around 440 ms per frame with no chunk streaming. The OLED shows a 48-row centre crop of the 112-row view, but all 112 rows were traced and 64 were discarded in `oledGameplayPixels`. New row window `render_row_lo/hi` in `renderer.h`: `renderOledWorld` sets it to the visible rows (32..79) around `engineRenderViewport()` and restores it afterwards. HDDA (`renderStripsSpecialized`) and both plane sweeps (SoA, AoS) start and stop inside the window; the projection, FOV and image are unchanged. Edge styles (Vox Bounds/Edges) trace one extra row above the window so the first visible row keeps its top edge. V-Sweep still produces every row (it resolves whole columns); it is not the default. TFT builds never set the window and are unchanged.
-Rays per frame drop from 14336 to 6144 (43%). Host timing of HDDA 4x4 Bayer, indicative only: 2.17 ms to 1.03 ms per frame (2.1x). ESP8266 gain not measured; the ~30-50 ms per chunk generation and stream-tick stalls (up to ~300 ms) are untouched.
-Validation: source; host `tools/oled_gameplay_check.sh` now also renders every output mode with renderers 0, 2 and 3, once with the window and once with the full frame, and compares the visible canvas rows (identical); UI goldens unchanged; cpp menu/oled tests pass. Native/WASM, firmware compile and hardware: not run.
+Measured on hardware (V63ar): about 1.8 fps in 4x4 Bayer, about 1.2 fps in Vox Bounds, around 440 ms per frame with no chunk streaming.
+Details: [V63at_OLED_Row_Window.md](version_history/V63at_OLED_Row_Window.md)
 
 # V63as — keyboard: shift typed lowercase on rows 1-2; caps lock; shift icon on 123/SYM
 **Timestamp:** 2026-12-08 18:30 WITA (UTC+08:00)
