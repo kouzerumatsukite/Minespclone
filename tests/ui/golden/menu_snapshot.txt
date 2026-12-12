@@ -98,7 +98,7 @@
   7 id=59 label="Back" value=- desc="<null>"
 [LOG_STORAGE] count=7 title="LOG STORAGE"
   0 id=62 label="Log Limit" value="256 KB" desc="<ESC>[36mMost flash all session logs may use.<ESC>[0m Steps go up to the flash size minus 128 KB. Oldest sessions are deleted to stay under it. Lowering it below what is stored asks first."
-  1 id=83 label="PX1 window" value="Auto" desc="<ESC>[36mHow far back the log compressor looks.<ESC>[0m 256 / 512 / 1024 / 2048 B or Auto. Bigger: smaller logs, more heap while recording. A change starts a new session."
+  1 id=83 label="PX1 window" value="Auto" desc="<ESC>[36mHow far back the log compressor looks.<ESC>[0m 256 / 512 / 1024 / 2048 B, Auto, or Off (plain .txt logs, no compressor heap). Bigger: smaller logs, more heap while recording. A change starts a new session."
   2 id=84 label="PX1 table" value="Auto" desc="<ESC>[36mMemory the compressor uses to find repeats.<ESC>[0m Scan (no table, more CPU), 256 / 512 / 1024 B or Auto. Bigger: smaller logs, more heap while recording. A change starts a new session."
   3 id=63 label="Logs Use" value="0 KB" desc="<ESC>[36mFlash used by saved session logs<ESC>[0m now. Select to recount."
   4 id=64 label="Flash Free" value="?" desc="<ESC>[36mFree LittleFS space.<ESC>[0m Logs stop below 128 KB free and gameplay saves below 48 KB, so the world can always be saved."

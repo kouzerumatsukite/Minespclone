@@ -220,37 +220,7 @@ static __attribute__((noinline)) void renderOledLiveLog() {
   deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
 }
 
-// V63ga: Memory diag on the OLED: title band, then 4 rows of 12 px in the body (text + a 3 px bar for the first three).
-static void renderOledMemDiag() {
-  OledMenuCanvas& c = oled_menu_canvas;
-  const MemDiag d = memDiagSample();
-  c.clear();
-  char right[12]; platformSnprintf(right, sizeof(right), "%u B", (unsigned)d.peak);   // peak free heap
-  // V63gb: the drawing code reads RAM; a flash (PSTR) string passed straight in crashed the board (Exception 3).
-  char title[8]; platformFlashCopy(title, sizeof title, platformFlashP("MEMORY"));
-  deviceOledScreens::titleBand(c, title, right, 10);
-  char names[3][6];
-  platformFlashCopy(names[0], sizeof names[0], platformFlashP("Free"));
-  platformFlashCopy(names[1], sizeof names[1], platformFlashP("Block"));
-  platformFlashCopy(names[2], sizeof names[2], platformFlashP("Low"));
-  const uint32_t vals[3] = {d.free, d.block, d.low};
-  char t[28];
-  for (int r = 0; r < 3; ++r) {
-    const int y = 17 + r * 12;
-    const unsigned pct = memDiagPct(vals[r], d.peak);
-    c.drawTextClipped(1, y, names[r], true, 34);
-    platformSnprintf(t, sizeof(t), "%u B", (unsigned)vals[r]);
-    c.drawTextClipped(34, y, t, true, 62);
-    platformSnprintf(t, sizeof(t), "%u%%", pct);
-    c.drawTextClipped(OLED_MENU_W - OledMenuCanvas::textWidth(t) - 1, y, t, true, 30);
-    const int w = (int)((OLED_MENU_W - 2) * (pct > 100U ? 100U : pct) / 100U);
-    c.hline(1, y + 10, OLED_MENU_W - 2, true);                     // track
-    c.fillRect(1, y + 8, w, 3, true);                               // bar
-  }
-  platformSnprintf(t, sizeof(t), "Stk %u B  Frag %u%%", (unsigned)d.stack, (unsigned)d.frag);
-  c.drawTextClipped(1, 17 + 3 * 12, t, true, OLED_MENU_W - 2);
-}
-
+static void renderOledMemDiag();                        // V63gd: Memory view, device_mem_view.h
 static bool renderOledSpecialScreen() {
   // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
   // over the plain menu page every time it is asked to draw (V63aq).

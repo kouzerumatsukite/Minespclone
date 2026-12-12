@@ -17,6 +17,8 @@ static const uint16_t LOG_PX1_WINDOWS[] = {256, 512, 1024, 2048};
 static const uint8_t LOG_PX1_WINDOW_COUNT = sizeof(LOG_PX1_WINDOWS) / sizeof(LOG_PX1_WINDOWS[0]);
 static const uint8_t LOG_PX1_WINDOW_AUTO = LOG_PX1_WINDOW_COUNT;
 static const uint8_t LOG_PX1_WINDOW_DEFAULT = LOG_PX1_WINDOW_AUTO;
+// V63ge: Off = no compression: sessions are plain .txt and the compressor takes no heap.
+static const uint8_t LOG_PX1_WINDOW_OFF = LOG_PX1_WINDOW_COUNT + 1U;
 static uint8_t log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;
 // V63dh: match-finder table for new sessions (Log Storage > PX1 table). Same format, only the log size changes.
 // V63di: index LOG_PX1_TABLE_COUNT means Auto (the default). V63dj: index 0 is Scan (no table, every distance tried):
@@ -50,7 +52,8 @@ struct LogPx1Writer {
   uint32_t encUs, encMaxUs, blocks;   // V63dj: encode time, for the session-closed line
 };
 // Settings, Auto included (0..COUNT).
-static inline uint8_t logPx1WindowSetting() { return log_px1_window_index <= LOG_PX1_WINDOW_AUTO ? log_px1_window_index : LOG_PX1_WINDOW_DEFAULT; }
+static inline uint8_t logPx1WindowSetting() { return log_px1_window_index <= LOG_PX1_WINDOW_OFF ? log_px1_window_index : LOG_PX1_WINDOW_DEFAULT; }
+static inline bool logPx1Off() { return logPx1WindowSetting() == LOG_PX1_WINDOW_OFF; }   // V63ge
 static inline uint8_t logPx1TableSetting() { return log_px1_table_index <= LOG_PX1_TABLE_AUTO ? log_px1_table_index : LOG_PX1_TABLE_DEFAULT; }
 static inline uint32_t logPx1WriterBytesFor(uint8_t wi, uint8_t ti) {
   const LogPx1Table& t = LOG_PX1_TABLES[ti < LOG_PX1_TABLE_COUNT ? ti : LOG_PX1_TABLE_COUNT - 1U];
@@ -66,6 +69,7 @@ static inline uint32_t logPx1AutoBudget(uint32_t freeHeap) { return freeHeap / M
 // are Auto and nothing fits: the session is then plain .txt, so a low heap is left alone.
 static bool logPx1Choose(uint8_t& wi, uint8_t& ti, uint32_t freeHeap) {
   const uint8_t ws = logPx1WindowSetting(), ts = logPx1TableSetting();
+  if (ws == LOG_PX1_WINDOW_OFF) { wi = 0; ti = LOG_PX1_TABLE_SCAN; return false; }   // V63ge: plain text by choice
   const uint32_t budget = logPx1AutoBudget(freeHeap);
   int bw = -1, bt = -1; int sw = -1, st = -1;
   for (uint8_t w = 0; w < LOG_PX1_WINDOW_COUNT; ++w) {
@@ -236,6 +240,7 @@ static bool menuLogStartSession() {
   if (!log_px1_suppressed) {
     uint8_t wi = 0, ti = 0;
     if (logPx1Choose(wi, ti, platformFreeHeap())) log_px1 = (LogPx1Writer*)malloc(logPx1WriterBytesFor(wi, ti));
+    else if (logPx1Off()) platformSerialPrintf("[LOG] PX1 window Off: this session is plain text\n");
     else platformSerialPrintf("[LOG] PX1 auto: %lu B free heap is too little, this session is plain text\n", (unsigned long)platformFreeHeap());
     if (log_px1) {
       log_px1->window = LOG_PX1_WINDOWS[wi]; log_px1->table = ti;
@@ -372,7 +377,7 @@ static bool menuLogSaveOptions() {
   File f = LittleFS.open(MENU_LOG_OPTS_PATH, "w");
   if (!f) return false;
   const uint16_t kb = LOG_LIMIT_KB[log_limit_index < LOG_LIMIT_COUNT ? log_limit_index : LOG_LIMIT_DEFAULT];
-  const uint8_t v[8] = {7U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask,
+  const uint8_t v[8] = {8U, (uint8_t)(log_enabled ? 1U : 0U), log_flush_index, log_category_mask,
                         (uint8_t)(kb & 0xFF), (uint8_t)(kb >> 8), logPx1WindowSetting(), logPx1TableSetting()};
   const bool ok = f.write(v, sizeof v) == sizeof v;
   f.flush();
@@ -389,9 +394,10 @@ static void menuLogLoadOptions() {
   // v4 (V63dg): + PX1 window index. v5 (V63dh): + PX1 table index. v6 (V63di): either may be Auto (= its count).
   // Older files keep the defaults (Auto) for what they lack.
   // v7 (V63dj): Scan added as table 0, so v5/v6 table indices shift by one (v5 had no Auto).
-  if ((n == 6 && v[0] == 3U) || (n == 7 && v[0] == 4U) || (n == 8 && v[0] >= 5U && v[0] <= 7U)) {
-    const uint8_t autoOk = v[0] >= 6U ? 1U : 0U;
-    log_px1_window_index = (n >= 7 && v[6] < LOG_PX1_WINDOW_COUNT + autoOk) ? v[6] : LOG_PX1_WINDOW_DEFAULT;
+  // v8 (V63ge): the window may be Off (= its count + 1).
+  if ((n == 6 && v[0] == 3U) || (n == 7 && v[0] == 4U) || (n == 8 && v[0] >= 5U && v[0] <= 8U)) {
+    const uint8_t autoOk = v[0] >= 6U ? 1U : 0U, offOk = v[0] >= 8U ? 1U : 0U;
+    log_px1_window_index = (n >= 7 && v[6] < LOG_PX1_WINDOW_COUNT + autoOk + offOk) ? v[6] : LOG_PX1_WINDOW_DEFAULT;
     const uint8_t t = (n == 8 && v[0] < 7U) ? (uint8_t)(v[7] + 1U) : v[7];
     log_px1_table_index = (n == 8 && t <= LOG_PX1_TABLE_COUNT && (autoOk || t < LOG_PX1_TABLE_COUNT)) ? t : LOG_PX1_TABLE_DEFAULT;
     log_enabled = v[1] != 0;

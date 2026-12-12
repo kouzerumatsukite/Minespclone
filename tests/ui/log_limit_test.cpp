@@ -151,6 +151,18 @@ int main() {
       CHECK(got.find(text) != std::string::npos); }
     CHECK(logPx1WriterBytesFor(wi, 3) == sizeof(LogPx1Writer) + 1024U + LOG_PX1_WINDOWS[wi] + px1::CHUNK);
   }
+  // V63ge: window Off: the option survives a reload (v8), sessions are plain .txt with no writer, Auto/fixed still work
+  // after it, and an older file version cannot carry Off.
+  { log_px1_window_index = LOG_PX1_WINDOW_OFF; CHECK(menuLogSaveOptions());
+    log_px1_window_index = LOG_PX1_WINDOW_DEFAULT; menuLogLoadOptions(); CHECK(log_px1_window_index == LOG_PX1_WINDOW_OFF && logPx1Off());
+    uint8_t wi = 9, ti = 9; CHECK(!logPx1Choose(wi, ti, 200000) && wi == 0 && ti == LOG_PX1_TABLE_SCAN);
+    CHECK(menuLogStartSession() && !log_px1);
+    const std::string path = menu_log_record_path; CHECK(path.size() > 4 && path.substr(path.size() - 4) == ".txt");
+    menuLogAppend("[OFF] plain line\n"); CHECK(menuLogStartSession());
+    { std::ifstream f(root + path, std::ios::binary); std::string b((std::istreambuf_iterator<char>(f)), {}); CHECK(b.find("[OFF] plain line") != std::string::npos); }
+    { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v7[8] = {7, 1, 5, (char)0x7F, 0, 1, (char)LOG_PX1_WINDOW_OFF, 0}; f.write(v7, 8); }
+    log_px1_window_index = 1; menuLogLoadOptions(); CHECK(log_px1_window_index == LOG_PX1_WINDOW_DEFAULT);   // v7 has no Off
+    log_px1_window_index = 3; }
   { std::ofstream f(root + "/logs/opts.cfg", std::ios::binary); const char v3[6] = {3, 1, 5, (char)0x7F, 0, 1}; f.write(v3, 6); }
   log_px1_window_index = 0; menuLogLoadOptions(); CHECK(log_px1_window_index == LOG_PX1_WINDOW_DEFAULT);   // v3: default window
   log_px1_window_index = 2;

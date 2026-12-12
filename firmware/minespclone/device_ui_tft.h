@@ -599,60 +599,7 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
   menuRenderDiagFinish(renderStartedUs, platformFlashP("full"));
 }
 
-// V63ga: Memory diag on the TFT. Full paint on menu_dirty; every 250 ms only the values and bars (mem_diag_dirty), each
-// drawn over its own background, so nothing flickers.
-static void memDiagDrawTftValues() {
-  const MemDiag d = memDiagSample();
-  const uint16_t bg = rgb565(10, 15, 28), track = rgb565(40, 48, 64);
-  char names[3][16];                                    // V63gb: RAM copies (the font code reads RAM, not flash)
-  platformFlashCopy(names[0], sizeof names[0], platformFlashP("Free heap"));
-  platformFlashCopy(names[1], sizeof names[1], platformFlashP("Largest block"));
-  platformFlashCopy(names[2], sizeof names[2], platformFlashP("Lowest free"));
-  const uint32_t vals[3] = {d.free, d.block, d.low};
-  const uint16_t cols[3] = {rgb565(80, 230, 110), rgb565(80, 205, 255), rgb565(255, 170, 60)};
-  char t[32];
-  for (int r = 0; r < 3; ++r) {
-    const int y = 21 + r * 24;
-    const unsigned pct = memDiagPct(vals[r], d.peak);
-    lcd.fillRect(0, y, SCREEN_W, 9, bg);
-    menuFontBeginTft(bg, 4, SCREEN_W - 4);
-    menuFontTextTftRaw(names[r], 4, y, TFT_WHITE);
-    platformSnprintf(t, sizeof(t), "%u%%", pct);
-    menuFontTextTftRaw(t, SCREEN_W - 4 - menuFontWidth(t), y, cols[r]);
-    menuFontEndTft();
-    lcd.fillRect(0, y + 9, SCREEN_W, 9, bg);
-    menuFontBeginTft(bg, 4, SCREEN_W - 4);
-    platformSnprintf(t, sizeof(t), "%u B", (unsigned)vals[r]);
-    menuFontTextTftRaw(t, 4, y + 9, cols[r]);
-    menuFontEndTft();
-    const int bx = 4, bw = SCREEN_W - 8, fw = (int)((uint32_t)bw * (pct > 100U ? 100U : pct) / 100U);
-    if (fw > 0) lcd.fillRect(bx, y + 18, fw, 4, cols[r]);
-    if (fw < bw) lcd.fillRect(bx + fw, y + 18, bw - fw, 4, track);
-  }
-  lcd.fillRect(0, 93, SCREEN_W, 18, bg);
-  menuFontBeginTft(bg, 4, SCREEN_W - 4);
-  platformSnprintf(t, sizeof(t), "Peak free: %u B", (unsigned)d.peak);
-  menuFontTextTftRaw(t, 4, 93, TFT_WHITE);
-  platformSnprintf(t, sizeof(t), "Stack %u B  Frag %u%%", (unsigned)d.stack, (unsigned)d.frag);
-  menuFontTextTftRaw(t, 4, 102, rgb565(170, 170, 190));
-  menuFontEndTft();
-}
-static void renderMemDiagTft() {
-  if (menu_dirty) {
-    menu_dirty = false;
-    char title[12], live[6], hint[24];                  // V63gb: RAM copies
-    platformFlashCopy(title, sizeof title, platformFlashP("MEMORY"));
-    platformFlashCopy(live, sizeof live, platformFlashP("LIVE"));
-    platformFlashCopy(hint, sizeof hint, platformFlashP("</>: reset  SEL: back"));
-    menuTftHeader(title, live);
-    menuFontBeginTft(rgb565(10, 15, 28), 4, SCREEN_W - 4);
-    menuFontTextTftRaw(hint, 4, 117, rgb565(110, 120, 140));
-    menuFontEndTft();
-    memDiagDrawTftValues();
-  } else if (mem_diag_dirty) memDiagDrawTftValues();
-  mem_diag_dirty = false; menu_status_dirty = false; menu_console_dirty = false;
-}
-
+static void renderMemDiagTft();                         // V63gd: Memory view, device_mem_view.h
 static void renderMenuScreenTft() {
   if (menu_show_mem_diag) { renderMemDiagTft(); return; }   // V63ga
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {

@@ -99,6 +99,9 @@ static bool wifi_password_visible = false;
 // value also catches dips while playing. Left/Right reset peak and lowest to the current value.
 static bool menu_show_mem_diag = false;
 static bool mem_diag_dirty = false;                    // TFT: repaint the values only (no header, no flicker)
+// V63gd: Memory view pages (device_mem_view.h): page, first visible row, the Select menu and its cursor.
+static uint8_t mem_view_page = 0, mem_view_top = 0, mem_view_menu_cursor = 0;
+static bool mem_view_menu = false;
 static uint32_t mem_peak_free = 0, mem_low_free = 0xFFFFFFFFUL;
 struct MemDiag { uint32_t free, block, low, peak, stack; uint8_t frag; };
 static inline void memDiagTrack() {
@@ -117,6 +120,7 @@ static inline unsigned memDiagPct(uint32_t v, uint32_t peak) { return peak ? (un
 static void memDiagReset() { mem_peak_free = 0; mem_low_free = 0xFFFFFFFFUL; memDiagTrack(); }
 static void menuOpenMemDiag() {
   menu_show_mem_diag = true; mem_diag_dirty = false;
+  mem_view_page = 0; mem_view_top = 0; mem_view_menu = false; mem_view_menu_cursor = 0;
   menu_dirty = true; menu_sync_req = true;
   const MemDiag d = memDiagSample();
   platformLog("[MEM] diag open: free %u B, block %u B, lowest %u B, peak %u B, frag %u%%\n",
@@ -537,6 +541,10 @@ static const char* menuPx1Hint(uint8_t which) {
   char* const h = menu_dyn_desc; const size_t cap = sizeof menu_dyn_desc; size_t at = 0;
   if (which) platformAppendf(h, cap, at, "\033[36mMemory the compressor uses to find repeats.\033[0m");
   else platformAppendf(h, cap, at, "\033[36mHow far back the log compressor looks.\033[0m");
+  if (logPx1Off()) {                                   // V63ge
+    platformAppendf(h, cap, at, " Window is Off: logs are plain text (.txt), the compressor takes no heap (%s B free).", freeB);
+    return h;
+  }
   if (!px1On) {
     platformAppendf(h, cap, at, " Auto: free heap %s B is too little (smallest writer %s B, Auto takes at most %s B), so "
                                 "logs are plain text for now. Pick a size to record PX1 anyway.", freeB, heap, budget);
@@ -906,10 +914,10 @@ static void menuLogApplyLimit(uint8_t index) {
 // V63di: Auto (after 2048 B) picks per session; the row's description shows what it would take now.
 MENU_VAL(mvLgWindow) {
   const uint8_t ws = logPx1WindowSetting();
-  return ws == LOG_PX1_WINDOW_AUTO ? MENU_FMT("Auto") : MENU_FMT("%u B", (unsigned)LOG_PX1_WINDOWS[ws]);
+  return ws == LOG_PX1_WINDOW_OFF ? MENU_FMT("Off") : ws == LOG_PX1_WINDOW_AUTO ? MENU_FMT("Auto") : MENU_FMT("%u B", (unsigned)LOG_PX1_WINDOWS[ws]);
 }
 MENU_ACT(maLgWindow) {
-  const uint8_t steps = LOG_PX1_WINDOW_COUNT + 1U, cur = logPx1WindowSetting();
+  const uint8_t steps = LOG_PX1_WINDOW_COUNT + 2U, cur = logPx1WindowSetting();   // V63ge: 256..2048, Auto, Off
   log_px1_window_index = (uint8_t)((cur + (in.delta < 0 ? steps - 1U : 1U)) % steps);
   menuLogSaveOptions();
   { char v[16]; platformLog("[LOG] PX1 window %s\n", mvLgWindow(v, sizeof v)); }
@@ -1491,6 +1499,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
 
 #include "device_ui_tft.h"   // ST7735 menu, Wi-Fi manager, save progress and gameplay HUD (V63cs)
 #include "device_ui_oled.h"  // SSD1306 menu canvas, special screens and gameplay (V63cs)
+#include "device_mem_view.h" // V63gd: Others > Memory view pages
 
 static void drawSplashScreen() {
   // V63bq OLED splash: drawn with the menu canvas (same fonts as every other OLED screen; previewable on the host).
@@ -1695,11 +1704,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     return;
   }
   const int max_items = menuItemCountForState();
-  if (menu_show_mem_diag) {                            // V63ga: Select leaves, Left/Right reset peak and lowest
-    if (select_pressed) { menu_show_mem_diag = false; mem_diag_dirty = false; menu_dirty = true; menu_sync_req = true; }
-    else if (adj_dir != 0) { memDiagReset(); menu_dirty = true; platformLog("[MEM] diag: peak and lowest reset\n"); }
-    return;
-  }
+  if (menu_show_mem_diag) { memViewInput(nav_dir, adj_dir, select_pressed); return; }   // V63gd: pages, scroll, menu
 
   // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
   if (menu_show_log) {

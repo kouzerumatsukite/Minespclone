@@ -427,6 +427,24 @@ static bool hudChanged(const uint8_t* plane0) {
   hud_sent_sum = h; hud_sent_valid = true;
   return true;
 }
+// V63gd: Memory view > Display: what a grey session holds on the heap right now.
+static uint32_t heapPlaneBytes() {
+  uint32_t n = 0;
+  for (int s = 0; s < 2; ++s) for (int k = 0; k < MAX_PLANES; ++k)
+    if (bufs[s][k] && !(s == 0 && k == 0)) n += planeAllocBytes(k);   // set 0 plane 0 is the menu canvas
+  return n;
+}
+static uint32_t heapStreamBytes() { return stream_buf ? (uint32_t)(STREAM_FIXED + 8 * PAGE_HDR_CAP) : 0U; }
+static uint32_t heapDmaBytes() {
+#if OLED2_SPI_ESP32
+  return spi_dma[0] ? 2U * ESP_CHUNK : 0U;
+#else
+  return 0;
+#endif
+}
+static bool sessionRunning() { return active; }
+static uint8_t sessionBits() { return cur.bits; }
+static uint8_t sessionTransport() { return cur.transport; }
 static void freeBuffers() {
   for (int s = 0; s < 2; ++s)
     for (int k = 0; k < MAX_PLANES; ++k) {

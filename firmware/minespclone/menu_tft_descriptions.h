@@ -78,7 +78,7 @@ MENU_TFT_DESC(menu_desc_log_entry, "\033[36mOpen this saved log in full-screen.\
 MENU_TFT_DESC(menu_desc_wipe_cancel, "\033[36mKeep all recorded\033[0m session logs.");
 MENU_TFT_DESC(menu_desc_logs_storage, "\033[36mLog size limit, flash usage\033[0m and wiping saved logs.");
 MENU_TFT_DESC(menu_desc_log_limit, "\033[36mMost flash all session logs may use.\033[0m Steps go up to the flash size minus 128 KB. Oldest sessions are deleted to stay under it. Lowering it below what is stored asks first.");
-MENU_TFT_DESC(menu_desc_log_px1_window, "\033[36mHow far back the log compressor looks.\033[0m 256 / 512 / 1024 / 2048 B or Auto. Bigger: smaller logs, more heap while recording. A change starts a new session.");
+MENU_TFT_DESC(menu_desc_log_px1_window, "\033[36mHow far back the log compressor looks.\033[0m 256 / 512 / 1024 / 2048 B, Auto, or Off (plain .txt logs, no compressor heap). Bigger: smaller logs, more heap while recording. A change starts a new session.");
 MENU_TFT_DESC(menu_desc_px1_bench, "\033[36mTimes every log option on this board.\033[0m Plain text and each PX1 window and table on 32 KB of your newest logs: size, heap, encode and flash write time. Results in /logs/px1bench.txt.");
 MENU_TFT_DESC(menu_desc_log_px1_table, "\033[36mMemory the compressor uses to find repeats.\033[0m Scan (no table, more CPU), 256 / 512 / 1024 B or Auto. Bigger: smaller logs, more heap while recording. A change starts a new session.");
 MENU_TFT_DESC(menu_desc_log_usage, "\033[36mFlash used by saved session logs\033[0m now. Select to recount.");

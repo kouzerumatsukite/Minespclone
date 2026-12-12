@@ -152,13 +152,34 @@ int main() {
     { const MemDiag d = memDiagSample(); CHECK(d.peak == 30000 && d.low == 20000 && d.free == 25000 && memDiagPct(d.free, d.peak) == 83);
       CHECK(memDiagPct(d.block, d.peak) == 82 && d.stack == 3000 && d.frag == 2); }
     renderMenuScreen(); CHECK(!menu_dirty);
-    handleMenuAction(1, 0, false); CHECK(menu_show_mem_diag);          // up/down: stays
     g_mock_millis += 300; menuStatusSync(); CHECK(oled ? menu_dirty : mem_diag_dirty);
     renderMenuScreen(); CHECK(!mem_diag_dirty);
-    handleMenuAction(0, +1, false);                                      // reset to the current value
+    // V63gd: Left/Right switch pages (wrapping); every page builds rows and draws; Up/Down scroll within it.
+    for (int p = 0; p < MEM_VIEW_PAGES; ++p) {
+      CHECK(mem_view_page == p && mem_view_top == 0);
+      MemRowList* L = memViewRows(); CHECK(L != nullptr);
+      if (L) { memViewBuild(mem_view_page, *L); CHECK(L->n > 0 && L->n <= MEM_ROWS_MAX);
+               bool fit = true; for (int i = 0; i < L->n; ++i) fit &= L->r[i].pct >= -1 && L->r[i].pct <= 100 && strlen(L->r[i].label) > 0; CHECK(fit);
+               const int maxTop = memViewMaxTop(*L, oled ? MEM_OLED_BODY_H : MEM_TFT_BODY_H, oled != 0);
+               for (int k = 0; k < 20; ++k) handleMenuAction(1, 0, false);
+               CHECK(mem_view_top == maxTop);
+               renderMenuScreen();
+               for (int k = 0; k < 20; ++k) handleMenuAction(-1, 0, false);
+               CHECK(mem_view_top == 0); }
+      menu_dirty = true; renderMenuScreen();
+      handleMenuAction(0, +1, false); CHECK(menu_dirty);
+    }
+    CHECK(mem_view_page == 0);
+    handleMenuAction(0, -1, false); CHECK(mem_view_page == MEM_VIEW_PAGES - 1); handleMenuAction(0, +1, false);
+    // Select opens the page menu: Heap has Reset peak/lowest, Close, Cancel.
+    handleMenuAction(0, 0, true); CHECK(mem_view_menu && mem_view_menu_cursor == 0); renderMenuScreen();
+    handleMenuAction(0, 0, true); CHECK(!mem_view_menu && menu_show_mem_diag);   // Reset
     { const MemDiag d = memDiagSample(); CHECK(d.peak == 25000 && d.low == 25000); }
-    renderMenuScreen();
-    handleMenuAction(0, 0, true); CHECK(!menu_show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty);
+    handleMenuAction(0, 0, true); handleMenuAction(1, 0, false); handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == 2);
+    handleMenuAction(0, 0, true); CHECK(!mem_view_menu && menu_show_mem_diag);   // Cancel
+    handleMenuAction(0, 0, true); handleMenuAction(0, 1, false); CHECK(!mem_view_menu && mem_view_page == 0);   // Left/Right close the menu
+    handleMenuAction(0, 0, true); handleMenuAction(1, 0, false); renderMenuScreen();
+    handleMenuAction(0, 0, true); CHECK(!menu_show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty && mem_view_rows == nullptr);   // Close
     renderMenuScreen();
   }
   if (oled_menu_canvas.pixels) { bool any = false; for (int i = 0; i < 1024; ++i) any |= oled_menu_canvas.pixels[i] != 0; CHECK(any); }

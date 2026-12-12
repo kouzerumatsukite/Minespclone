@@ -1,4 +1,39 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ge — PX1 window "Off": plain text logs, no compressor heap
+**Timestamp:** 2026-12-12 15:24 WITA (UTC+08:00)
+Owner's request (step 2 of 3): make logs plain .txt to free the compressor's heap.
+- Log storage > PX1 window now cycles 256 / 512 / 1024 / 2048 B, Auto, **Off**. Off: every new session is `/logs/session_NNNNNN.txt`, no PX1 writer is allocated (`logPx1Choose` returns false; the serial log says "PX1 window Off: this session is plain text").
+- The live hint on the row says so with the free heap; the static description mentions Off. Memory view > Log shows the window setting.
+- `/logs/opts.cfg` version 8 can store Off (index count + 1); v3–v7 files load as before and cannot carry Off.
+- Next: V63gf log compress / recompress / uncompress with the progress screen.
+- Tests: `log_limit_test` saves and reloads Off, checks a session is .txt with no writer and its text, and that a v7 file with the Off index falls back to Auto; menu snapshot updated for the new description.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
+# V63gd — Memory view: six pages, scroll, per-page menu
+**Timestamp:** 2026-12-12 15:16 WITA (UTC+08:00)
+Owner's request: Left/Right switch pages of memory use by category, each page scrollable, % and bytes; Select opens a small menu with the page's own options (Heap: reset peak/lowest).
+- New `device_mem_view.h` (included after `device_ui_oled.h`). Pages: Heap, World pool, Log, Display, Render, Firmware. Header "MEMORY VIEW" + "n/6", caption "< page >", rows below; Up/Down scroll (scrollbar when a page does not fit).
+  - Heap: free heap, largest block, lowest free (bars vs the peak free heap), peak, stack, fragmentation, heap total.
+  - World pool: chunk pool bytes, slots used, slot size, region cache, grey reserve (bars vs the heap total).
+  - Log: format (PX1 / Text), PX1 writer, console history, logs on flash, flash free.
+  - Display: grey session (bits, transport), grey planes, SPI stream, SPI DMA (ESP32), grey total, OLED preview framebuffer.
+  - Render: edge buffers, dither errors (heap); strip, palette, sweep, columns (static sizes).
+  - Firmware: version, build date/time, sketch (bar vs sketch + free sketch space), flash chip, LittleFS used, IRAM used/free, DRAM static, heap total, CPU MHz.
+- Select: page menu (Heap: Reset peak/lowest; every page: Close Memory view, Cancel). Up/Down move, Select runs, Left/Right close it.
+- Allocation bars use the heap total (`platformHeapTotal`: 0x3FFFC000 − `_heap_start` on the ESP8266); IRAM and DRAM static come from the linker symbols (`_text_start/_text_end`, `_data_start/_heap_start`).
+- The rows (about 650 B) are on the heap only while Memory view is open; no static DRAM added. `MenuConsole::heapBytes`, `oled2::heapPlaneBytes/heapStreamBytes/heapDmaBytes` added.
+- Next: V63ge PX1 window "Off" (text logs), V63gf log compress / recompress / uncompress with progress bars.
+- Tests: `others_menu_test` walks all 6 pages on both displays (rows valid, scroll to the end and back, draw), the menu (reset, cancel, close by Left/Right, close Memory view frees the rows); also clean under ASan/UBSan. Preview: `memory_view_pages_V63gd.png`.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
+# V63gc — Memory view layout (owner's tweaks)
+**Timestamp:** 2026-12-12 14:46 WITA (UTC+08:00)
+- Title "MEMORY VIEW" on both displays.
+- OLED rows use the TFT's names (Free heap, Largest block, Lowest free): name left, value right-aligned before the %, % at the right edge; bottom line "Stack N B" left, "Frag N%" right (was "Stk").
+- TFT: "Peak free:" left with its value right-aligned; "Stack N B" left, "Frag N%" right-aligned.
+- Host preview: `memory_view_preview_V63gc.png`.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
 # V63gb — Memory diagnostics crash fix (Exception 3) + rename
 **Timestamp:** 2026-12-12 13:40 WITA (UTC+08:00)
 Owner's hardware run of V63ga: opening Others > Memory diag rebooted the board with Exception (3), EPC1 0x40218bb9 in `deviceOledScreens::titleBand`, EXCVADDR 0x402b4d30 = `renderOledMemDiag()::__pstr__` (decoded with the owner's V63ga .elf).

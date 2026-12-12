@@ -155,6 +155,9 @@ struct MockEsp {
   uint32_t getMaxFreeBlockSize() { return g_mock_free_heap > 600 ? g_mock_free_heap - 300 : g_mock_free_heap; }
   uint8_t getHeapFragmentation() { return 2; }
   uint32_t getFreeContStack() { return 3000; }
+  uint32_t getSketchSize() { return 812016u; }             // V63gd: Memory view > Firmware
+  uint32_t getFreeSketchSpace() { return 1282048u; }
+  uint32_t getFlashChipRealSize() { return 4194304u; }
   void resetFreeContStack() {}
   uint32_t getCycleCount() { return g_mock_millis * 80000u; }
   String getResetReason() { return String("External System"); }

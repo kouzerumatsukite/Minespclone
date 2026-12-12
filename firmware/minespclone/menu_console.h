@@ -21,6 +21,7 @@ public:
 
   // Allocate the rolling history only when the first output arrives: one 768-byte plane of characters
   // (bit 7 = alert colour).
+  size_t heapBytes() const { return storage_ ? STORAGE_BYTES : 0U; }   // V63gd: Memory view > Log
   bool ensureStorage() {
     if (storage_) return true;
     uint8_t* block = (uint8_t*)malloc(STORAGE_BYTES);

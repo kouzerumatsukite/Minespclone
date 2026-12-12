@@ -600,6 +600,46 @@ static inline uint8_t platformHeapFragPct() {
   return ESP.getHeapFragmentation();
 #endif
 }
+// V63gd: Memory view > Firmware. Section sizes from the linker symbols (ESP8266), sketch and flash sizes.
+// 0 = not known on this platform (the page shows n/a).
+#if defined(ESP8266) && !defined(MINESPCLONE_HOST_MOCK)
+extern "C" char _text_start[], _text_end[], _data_start[], _heap_start[];
+#endif
+static inline uint32_t platformIramUsed() {
+#if defined(ESP8266) && !defined(MINESPCLONE_HOST_MOCK)
+  return (uint32_t)(_text_end - _text_start);
+#elif defined(MINESPCLONE_HOST_MOCK)
+  return 32435U;
+#else
+  return 0;
+#endif
+}
+static inline uint32_t platformIramTotal() {
+#if defined(MMU_IRAM_SIZE)
+  return MMU_IRAM_SIZE;
+#else
+  return 32768U;
+#endif
+}
+static inline uint32_t platformDramStatic() {      // data + rodata + bss: what the firmware takes before the heap
+#if defined(ESP8266) && !defined(MINESPCLONE_HOST_MOCK)
+  return (uint32_t)(_heap_start - _data_start);
+#elif defined(MINESPCLONE_HOST_MOCK)
+  return 44576U;
+#else
+  return 0;
+#endif
+}
+static inline uint32_t platformDramTotal() { return 81920U; }   // ESP8266 user DRAM 0x3FFE8000..0x3FFFC000
+static inline uint32_t platformHeapTotal() {       // the whole heap region (free + in use)
+#if defined(ESP32)
+  return ESP.getHeapSize();
+#elif defined(ESP8266) && !defined(MINESPCLONE_HOST_MOCK)
+  return (uint32_t)(0x3FFFC000UL - (uintptr_t)_heap_start);
+#else
+  return 37344U;
+#endif
+}
 static inline uint32_t platformFreeStack() {
 #if defined(ESP32)
   return (uint32_t)uxTaskGetStackHighWaterMark(nullptr);   // lowest free stack of this task so far (bytes on ESP32)
