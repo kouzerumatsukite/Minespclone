@@ -94,6 +94,8 @@ Superseded in V63bs at the owner's request (2026-12-09, "make display adaptable 
 
 **Status: Historical roadmap milestone; implementation status should be checked against the current source before declaring every requirement complete.**
 
+What the source shows (checked 2026-12-12 for the V64 plan, not a requirement-by-requirement audit): `types.h` has the four residency states per subchunk (UNLOADED, LOADING, RESIDENT_EMPTY, RESIDENT_DATA) packed into one byte per column; `world.h` keeps occupied subchunks in a fixed slab pool (344 B per slot, one allocation) and known-empty ones without a slot, in a toroidal ring window of columns. V64 (section 8) builds on this.
+
 Purpose:
 - Introduce sparse chunk/subchunk residency.
 - Avoid requiring the entire world to remain resident in memory.
@@ -103,7 +105,7 @@ SSD1306 support was explicitly treated as a prerequisite before advancing to V62
 
 ## V63 — Streaming and Persistence
 
-**Status: Active development line**
+**Status: Active development line; main is at V63gs (2026-12-12 23:26 WITA). The live state of every V63 version is in [DEVELOPMENT.md](DEVELOPMENT.md); this section keeps only the milestones that shaped the plan.**
 
 Core responsibilities:
 - Cooperative chunk loading and generation.
@@ -122,9 +124,9 @@ Earlier V63 work included:
 - Free-fly controls.
 - Touch controls.
 
-### V63n — Last known merged baseline
+### V63n — Last archive baseline
 
-**Status: Last known full-project baseline**
+**Status: Historical. The last full-project ZIP baseline; since then the GitHub repository (`kouzerumatsukite/Minespclone`, branch `main`) is the source of truth, and versions land there as merged pull requests.**
 
 Features consolidated into this baseline included:
 - TFT preview and interface work.
@@ -144,7 +146,7 @@ The roadmap update consolidated independent Desktop and WASM development tracks 
 
 ### V63o — Streaming Failure Handling
 
-**Status: Patch implementation reported and tested natively**
+**Status: Compiled for the ESP8266 and running in every flashed build since the V63o–q merge (worlds load and stream); the retry lane has not been seen working on hardware yet. ESP32 compile pending.**
 **Timestamp:** 2026-12-07 21:10 WITA (UTC+08:00; patch ZIP build time)
 
 Purpose:
@@ -174,7 +176,7 @@ Claude reported native regression tests under ASan/UBSan passing.
 
 ### V63p — Streaming Scale and Diagnostics
 
-**Status: Candidate patch, merged into the tree; hardware validation pending**
+**Status: Merged, compiled for the ESP8266 and running in the flashed builds; its diagnostics (`MINESPCLONE_STREAM_STATS`) and failure recovery have not been seen on hardware, so it is not hardware-validated**
 **Timestamp:** 2026-12-07 22:29 WITA (UTC+08:00; patch ZIP build time)
 
 Purpose:
@@ -208,8 +210,9 @@ Current validation status:
 - Retry cap verified in source.
 - I/O heap sampling verified in source.
 - Native tests reported passing by Claude.
-- ESP8266 compilation: pending.
-- ESP32 compilation: pending.
+- ESP8266 compilation: done (V63o–q merge; DEVELOPMENT.md §2, §3).
+- Runs on hardware: yes, as part of every flashed build since; the stats lines and the retry lane have not been seen in a capture.
+- ESP32 compilation: pending (ESP32 track E0).
 - Physical heap and stack measurements: pending.
 - Actual LittleFS behavior and hardware stress: pending.
 
@@ -229,6 +232,10 @@ Milestones (status lives in DEVELOPMENT.md §7, "ESP32"):
 - **E6 — Rendering on both cores.** Split the column renderer if E3 shows room on core 0.
 - **E7 — SPI Probe port** (spi_master version of the ESP8266 register probe).
 - **E8 — Other ESP32s.** S3 shares the dual-core work (PSRAM for a bigger pool); C3 is single core: grey SPI only.
+
+State on 2026-12-12 (V63gs): nothing of the ESP32 build has been compiled yet. E1 has a host syntax check only, E2 has host tests (`gen_jobs_test`, with a real second thread), E3–E8 are plans. E0 waits on the owner's Lolin32.
+
+V64 (section 8) applies to the ESP32 as well: its load order and eviction must also work with E2's queued generation (`LOAD_QUEUED`), and E5's bigger pool is where its gains will be easiest to see.
 
 Rules carried over from the ESP8266 work: the 7-byte block framing and STOP-after-ACK-release apply to every SPI grey transport; anything the worker core produces is committed by the render core; the ESP8266 keeps its single-core paths unchanged.
 
@@ -275,6 +282,12 @@ Integrate persistent world behavior with the native desktop environment.
 
 Develop the desktop-specific UI and related interaction workflows.
 
+## Device simulator (V63gn, V63gr) — outside the D numbering
+
+**Status: Source; host tests pass; the native SDL2 build compiles and runs on Linux (V63gr, dummy video driver for 5 s); not yet tried interactively or on Windows**
+
+`desktop/device_host.h` runs the whole firmware UI (splash, menus, settings, Memory view, logs, saves, gameplay, grey OLED mixed by plane contrast) on a PC; `desktop/device_sdl.cpp` is its SDL2 window. It is separate from the render-only SDL2 frontend that D0–D3 describe, and it has not been given a D number; it may cover part of D4 (persistence) and D5 (desktop UI) once validated, which the owner decides.
+
 Important:
 Desktop milestones must distinguish native compilation, automated tests, and actual interactive application validation.
 
@@ -304,6 +317,14 @@ Do not invent milestones or retroactively assign existing work to these stages.
 
 Further browser roadmap milestones must be documented before assigning their numbers.
 
+Open question for the owner: `docs/version_history/W2_SHARED_CONSOLE.md` (2026-12-05) describes the shared command console as "W2", and the changelog's timeline table lists "W2 shared console", while the changelog's track summary says that work is not labeled W2. Until the owner settles it, W2 stays undocumented here.
+
+## Browser device simulator (V63gn) — outside the W numbering
+
+**Status: Source; `web/sim_main.cpp` compile-checked with g++ and clang; the WASM build (`build-sim.sh`, Emscripten) has not been run, so `web/simulator.html` has not been tried in a browser**
+
+`web/simulator.html` is now the device simulator (the same firmware UI as the desktop one, worlds kept in IndexedDB); the former render simulator is `web/renderlab.html`. The W0/W1 builds (`build-wasm.sh`, render lab) are unchanged.
+
 # 6. Cross-Cutting Display and Interface Development
 
 These features interact with multiple execution environments.
@@ -320,7 +341,18 @@ Historical work includes:
 
 ## SSD1306 OLED
 
-Preserve the 128×64 layout and configuration defaults specified under V61.
+Preserve the 128×64 layout and configuration defaults specified under V61 (as superseded in V63bs).
+
+Since V61 (details in DEVELOPMENT.md and the changelog):
+- The display is detected at boot (V63bs–V63bt, V63cq): OLED only on D7/D6 (grey capable) or D2/D1, OLED + TFT on D4/D6, otherwise TFT.
+- OLED-only gameplay runs on a real SSD1306 (median ~15 fps after the V63ax–V63bc speed work, from hardware captures).
+- Grey (multi-bit) OLED is in the firmware since V63dz: see section 11b.
+
+## Input devices
+
+- Wi-Fi keyboard on TFT and OLED: validated on the TFT (V63bv–V63cd, 2026-12-10).
+- Web controller and remote console over WebSocket.
+- USB keyboard / mouse host (V63gm): bit-banged low-speed USB on D8 (D+) / D3 (D-), Others > Experimental, off by default. Host tests only; not yet run on the board.
 
 ## Simulator and Remote Console
 
@@ -340,8 +372,8 @@ Console and interface work may benefit Desktop and Browser environments independ
 
 # 7. V63q — Filesystem Browser and Workbench
 
-**Status: Stage 1 implementation, merged into the tree; hardware validation pending**
-**Timestamp:** 2026-12-07 23:34 WITA (UTC+08:00; patch ZIP build time)
+**Status: Stage 1 verified on hardware (V63r: browse, properties, hex, download, ZIP). Stage 2 written and host-tested (V63bm, V63bo); its firmware compile and hardware run are pending. Stages 3–4 planned.**
+**Timestamp:** 2026-12-07 23:34 WITA (UTC+08:00; patch ZIP build time of Stage 1)
 
 V63q is a supporting-tools development branch.
 
@@ -364,7 +396,7 @@ Planned functionality includes:
 
 ## Stage 1 — Read-Only Filesystem Browser
 
-**Status: Implemented; host tests reported passing; real ESP build pending**
+**Status: Compiled for the ESP8266; browse, properties, hex view, download and ZIP export verified on hardware (V63r, after the route-order fix). The R55 / `meta.bin` inspectors and the map-JSON export on a large world have not been checked on hardware.**
 
 Current functionality:
 - Browse filesystem directories.
@@ -405,61 +437,131 @@ A boundary issue with exactly 608 entries was found in review and is fixed: the 
 
 Other review items:
 - Verify compacted/indexed R55 snapshots, not only dirty overlays.
-- Test actual `Dir` and `File` APIs against the installed ESP8266 Arduino core.
-- Verify `beginResponse(LittleFS, ...)` compatibility with the actual ESPAsyncWebServer version.
+- ✅ `Dir` and `File` APIs against the installed ESP8266 Arduino core (compiled and browsed on hardware, V63r).
+- ✅ File downloads through the real ESPAsyncWebServer (V63r). Chunked PX1 downloads and uploads (Stage 2) are still untested there.
 - Measure memory consumption for large downloads and exports.
 - Avoid duplicate paths when selecting both a directory and one of its children.
 - Validate large-world exports in a real browser.
 
 Host/mock tests are not equivalent to ESP firmware compilation or hardware validation.
 
-## Future Filesystem Workbench Stages
+## Later Filesystem Workbench Stages
 
-These are planned directions, not completed features.
+Numbering follows DEVELOPMENT.md §7 ("/files workbench").
 
-Potential later stages:
+- **Stage 2 — file operations and compressed transfers (V63bm, V63bo): written, host-tested.** Rename, copy, move, delete and new folder, queued to the main loop and refused while a world runs; PX1-compressed download and upload; text view with live follow of the session log; small files of a folder bundled into one request for exports. Firmware compile and the hardware walk-through (DEVELOPMENT.md §5) pending.
+- **Stage 3 — planned.** Format with a typed confirmation, ZIP / JSON world import with validation, backup and restore. Overlaps V67 (world import/export).
+- **Stage 4 — ideas.** Scene import into map.js, integrity scan, folder diff, slot clone, a "damage test" action.
 
-1. File operations:
-   - Copy.
-   - Move.
-   - Rename.
-   - Delete.
-   - Directory creation.
-   - Controlled formatting.
+Stages 3 and 4 should receive explicit scope and validation criteria before implementation.
 
-2. Import/export:
-   - ZIP import and extraction.
-   - ZIP export.
-   - JSON world interchange.
-   - Scene import/export.
+# 8. V64 — Intelligent Chunk Residency (next plan) and the proposed V65–V72
 
-3. World inspection:
-   - Inspect region and subchunk records.
-   - Inspect metadata.
-   - Visualize world structure.
-   - Import scenes for map inspection.
+## V64 — Intelligent Chunk Residency and Hierarchy
 
-4. Additional maintenance tools:
-   - Storage diagnostics.
-   - File consistency checks.
-   - Backup and restore workflows.
+**Status: 📝 Plan, written 2026-12-13 (V63gt, docs only). Owner's decision (2026-12-12): V64 is the next line after the roadmap update. No V64 code exists yet.**
 
-These stages should receive explicit scope and validation criteria before implementation.
+The original proposal (visibility-aware priorities, hierarchical traversal and skipping, demand-driven loading, renderer/world coordination, smarter residency) is kept; below it is turned into milestones R0–R7 that fit the current code and the ESP8266's RAM. Release versions continue as V64a, V64b, ... in the order milestones are delivered; R-numbers name the milestones, not releases (like E0–E8 for the ESP32).
 
-# 8. Historical Proposed V64–V72 Roadmap
+### Where residency stands at V63gs (read from the source)
+
+- **Window:** a toroidal ring of `cols_xz × cols_xz` columns (default 5, ESP8266 maximum 6), each 8×8 blocks and 4 subchunks of 8³ tall (32 blocks). 100 subchunks at 5×5, 144 at 6×6. The ring shifts one column row when the player comes within 8 blocks of an edge (`physics.h` → `shiftWorldRing`); the outgoing row is saved (if dirty) and unloaded synchronously.
+- **Pool:** one `malloc` of `SubChunk` slabs, 344 B each (256 B of 4-bit voxels + 88 B of occupancy pyramid: `vertical_mask`, `y4`, `y2`, `l3`, `y_summary`). Auto sizing leaves 9,728 B free on the ESP8266 (8 KB streaming floor + 1.5 KB) plus the grey-OLED reserve. On the owner's board an Auto pool got 20 slots with Log to Flash on (DEVELOPMENT.md §4). Known-empty subchunks take no slot (`RESIDENT_EMPTY`).
+- **Load order:** `update3DChunkStreamingImpl` picks, per step, the nearest `UNLOADED` subchunk by 3D distance from the player's subchunk, scanning the whole window; up to `stream_steps_per_tick` (default 4) steps per physics tick within the Stream Budget (default 15 ms). It ignores where the camera looks. A heavy generated subchunk costs 33–45 ms on the ESP8266 (V63bc comment). The generator runs the full 64-column terrain pass even for subchunks that end up all air.
+- **Eviction:** only when free slots reach the edit reserve (4): the farthest occupied subchunk by 3D distance, excluding the player's collision envelope and slots physics touched in the last 2 s, and only if it is farther than the subchunk being loaded. A dirty victim saves its whole column first.
+- **Renderer coordination:** none. All renderers (HDDA, V-Sweep, Plane SoA/AoS) read `nonempty_mask`, so an `UNLOADED` or `LOADING` subchunk is drawn as air: missing ground shows sky or terrain behind it, and nothing tells the streamer what the frame actually needed.
+- **Diagnostics already there:** `[POOL]` (loads, evictions, recent reloads, thrash %), `[STALL]` (evict / ring shift / stream tick worst times), `MINESPCLONE_STREAM_STATS`, the Memory view's World pool page.
+
+### Goals
+
+1. The subchunks the frame needs are resident first, and the ones it does not need are evicted first.
+2. Missing data is never drawn as air.
+3. Less work per subchunk: no generator run for subchunks that are certainly empty.
+4. Fewer frame stalls from evictions and ring shifts.
+5. No storage-format change: existing worlds load unchanged. No change to physics or to V63o/p failure handling (`streaming_failure_test` keeps passing at every step).
+
+### Milestones
+
+Each milestone is its own release, testable alone, with its RAM cost stated for the ESP8266 (6×6 window, 144-slot maximum) and checked with `tools/sram_report.py`. ESP32 figures are larger only through `MAX_COLS_XZ` / `MAX_POOL_SLOTS`.
+
+| Step | What | Touches | RAM (ESP8266) | Status |
+|---|---|---|---|---|
+| R0 | Residency metrics (baseline) | world.h, renderers (counters), Memory view World pool page, host scripted-camera test | ~60 B | 📝 next |
+| R1 | Unknown is not air | renderer.h (all four renderers), render_output.h, engine settings | 18 B demand bitmap + 1 setting byte | 📝 |
+| R2 | Column summaries and empty prediction | world.h (ring shift / reset), generator.h (read-only), streaming | 72 B | 📝 |
+| R3 | View- and demand-aware load order | world.h `update3DChunkStreamingImpl` | a few bytes | 📝 |
+| R4 | Visibility-aware eviction | world.h `evictFarthestSubChunk`, renderers (touch bits) | 36 B touch bitmaps | 📝 |
+| R5 | Ring-shift coordination | storage.h `serviceDirtySaveQueue`, world.h, physics.h | a few bytes | 📝 |
+| R6 | Shared uniform slabs (measure first) | world.h, storage.h save path, `worldSetVoxel` | 344 B per shared kind, if adopted | 📝 experiment |
+| R7 | Hierarchy above the subchunk (measure first) | renderer.h, world.h | ≤ 20 B | 📝 experiment |
+
+**R0 — Residency metrics (baseline).** Measure before changing anything, so every later step has numbers to beat.
+- Per frame, count rays (HDDA, Plane) or columns (V-Sweep) that crossed an `UNLOADED` / `LOADING` subchunk ("holes"), and keep a 144-bit "touched by the renderer" bitmap per pool slot.
+- Report holes per frame, touched slots, time from a ring shift until the new edge is filled, and time to fill the view after a 180° turn: one `[RESIDENCY]` line with the `[POOL]` report, and on the Memory view's World pool page.
+- Host: a new scripted-camera test (walk straight across several ring shifts, turn 180°, dig down) on the native build, with the owner's pool sizes (20 and 28 slots) and the default 5×5 window. It prints the same numbers and becomes the benchmark for R1–R5.
+- Hardware: flash R0 with V63 behaviour unchanged, play the same path, keep the capture as the baseline.
+
+**R1 — Unknown is not air.** Rays that reach a subchunk whose residency is not `RESIDENT_*` stop there and draw the fog colour (on the OLED, the fog level of the current output mode), instead of passing through.
+- Each such hit sets that subchunk's bit in an 18-byte demand bitmap (6×6×4), cleared each frame after the streamer reads it (R3).
+- A setting, "Unknown chunks: Air / Fog", keeps the old look for comparison; Air stays the default until the owner has seen Fog on the board.
+- Physics is unchanged (unknown still reads as non-solid there; the spawn and collision protection already keep the player's envelope loaded).
+- Renderer-only change, kept apart from streaming changes as section 9 asks.
+- Validation: host pictures of a half-loaded window (`/set chunks freeze true` after a partial load) for every renderer, on TFT and OLED (`oled_gameplay_check.sh`, goldens updated only for this intended change); fps with Benchmark and `[RENDER-SPLIT]` before and after, since V-Sweep and Plane read one more byte per column.
+
+**R2 — Column summaries and empty prediction.** When a column enters the window (world start, continue, ring shift), compute its terrain height range from `terrainHeight()` for its 64 columns: 2 bytes per column, 72 B for the window, one column per streaming step so a ring shift does not stall.
+- Empty prediction: a subchunk whose bottom is above the water level and above the highest terrain of the column and its eight neighbours plus the tallest possible tree (trunk up to 7, leaves 2 above, reach 4 blocks; no trees at height 25 and above) is set to `RESIDENT_EMPTY` without running the generator. Stored records are still read first, so edited subchunks keep their data. Edge columns, whose neighbours are outside the window, are predicted only from their own range with a full margin, or not at all.
+- Surface subchunks (those holding a column's top) are known before generation, for R3.
+- Validation: a host test that compares the prediction with `generateSubchunk` for every preset, every generator version (0–7) and several seeds over a large area: a predicted-empty subchunk that the generator fills is a failure, whatever the count. Host timing of a sky subchunk vs a surface one; on hardware, stream-tick times in `[STALL]` against the R0 capture.
+
+**R3 — View- and demand-aware load order.** The nearest-first scan becomes a priority scan in the same single pass over the window:
+1. the protection bubble (player body, the subchunk below, the movement lead);
+2. subchunks the renderer asked for (R1 demand bits);
+3. subchunks inside the view cone (yaw ± half FOV plus a margin, integer dot product in the XZ plane), surface subchunks (R2) before others;
+4. everything else.
+Within a class, nearest first. The retry lane, the Stream Budget, the soft-low heap mode and `LOAD_QUEUED` (ESP32 worker) are unchanged.
+- Validation: the R0 test must show fewer holes per frame and faster fill after a turn and after a shift; `streaming_failure_test` and `spawn_pool_retry_test` pass unchanged.
+
+**R4 — Visibility-aware eviction.** The renderer marks every pool slot it reads; two alternating bitmaps (18 B each) mean "touched in the last N frames". Victim order:
+1. never the protection envelope or a slot physics asked for recently (as now);
+2. not touched lately and outside the view cone;
+3. clean before dirty (a dirty victim saves its whole column, which can stall a frame);
+4. lowest R3 class, then farthest.
+A load may evict only a victim of a lower class than itself (it replaces "strictly farther than the candidate"), so two subchunks cannot swap places every tick.
+- Validation: the R0 test with a 20-slot pool shows lower `interval-thrash` and fewer recent reloads; on hardware, `[POOL]` thrash % and `[STALL] evict` against the R0 capture.
+
+**R5 — Ring-shift coordination.** Today a shift saves dirty outgoing columns synchronously (`[STALL] shift`).
+- When the player moves toward an edge, `serviceDirtySaveQueue` saves the columns of the opposite (outgoing) edge first instead of its round-robin, so they are clean by the time the shift comes.
+- The incoming edge's summaries (R2) are computed in the steps after the shift.
+- FLASH FULL and the save back-off keep priority: a shift that cannot save is still refused, as in V63be.
+- Validation: host test that a prepared shift performs no save; `[STALL] shift` maximum on hardware against the R0 capture.
+
+**R6 — Shared uniform slabs (experiment).** Many subchunks may be one block all through (stone deep down, water in oceans).
+- Measure first: count uniform subchunks per preset with a host tool.
+- If they are common, such a subchunk points at one shared read-only slab per block kind instead of taking a pool slot; the first edit copies it into a real slot (copy-on-write). The slot index encoding has room on the ESP8266 (slots ≤ 144 of 255 values).
+- Storage format unchanged: a uniform subchunk is saved like any other.
+- Adopt only if the measured pool gain is worth the shared slabs' RAM and the copy-on-write risk.
+
+**R7 — Hierarchy above the subchunk (experiment).** An empty bitmap per 2×2-column group and Y slab (a 3×3×4 grid at 6×6) would let HDDA and V-Sweep skip 16 blocks at once. The step limit already counts every cell boundary, so this saves time, not reach. Measure with Benchmark and `TRAVERSAL_PROFILE` on the ESP8266, and adopt only if frames get faster. It may move to V65 (performance laboratory).
+
+### Order and exit criteria
+
+- Order: R0 → R1 → R2 → R3 → R4 → R5. R6 and R7 are measured when convenient and adopted only on numbers.
+- R0 should be flashed before R1 so the hardware baseline is V63 behaviour.
+- V64 is done when, on the ESP8266 with the owner's pool size, the R0 path shows fewer holes per frame, faster fill after turns and shifts, lower thrash and no worse fps or stall maxima than the R0 baseline, with every existing host test passing.
+- Each step is reported at the validation levels of section 10.
+
+### Out of scope for V64
+
+- Storage format changes (R55 records, `meta.bin`).
+- Physics changes.
+- New renderers; R1 only changes how unknown data is drawn.
+- Bigger windows or pools: those belong to the ESP32 track (E5). V64 has to work at both sizes.
+
+## Proposed V65–V72
 
 IMPORTANT: These are carry-forward roadmap proposals, not changelog-confirmed completed milestones.
 
 They should remain future goals unless the repository proves otherwise.
-
-## V64 — Intelligent Chunk Residency and Hierarchy
-
-Proposed areas:
-- Visibility-aware chunk priorities.
-- Hierarchical traversal and skipping.
-- Demand-driven loading.
-- Better renderer/world coordination.
-- Smarter residency decisions.
 
 ## V65 — Performance Laboratory and World Editor
 
@@ -486,6 +588,8 @@ Proposed direction:
 - World synchronization foundation.
 - Compatibility with scene and world interchange formats.
 
+Overlaps /files Stage 3 (ZIP / JSON world import, backup and restore).
+
 ## V68 — WebGL Gameplay
 
 Proposed direction:
@@ -501,6 +605,8 @@ Proposed direction:
 
 Proposed direction:
 - RGB565-oriented compression and transfer work.
+
+A Python PX2 prototype exists (`tools/px_lab/`, RGB565 frames at 12–26% of raw; DEVELOPMENT.md "Codec lab").
 
 ## V71 — ESP-to-Browser Framebuffer Streaming
 
@@ -629,42 +735,53 @@ Preserve the SSD1306 defaults and pin mappings listed in the V61 section unless 
 
 This is a summary only. The live status board is [DEVELOPMENT.md](DEVELOPMENT.md) (also rendered at `web/status.html`); the code index is [MAP.md](MAP.md).
 
+Updated 2026-12-13 for V63gt (main was at V63gs).
+
 | Track | Latest known state | Next priority |
 |---|---|---|
-| V firmware | V63p candidate | ESP8266 compile and hardware validation |
-| V63q tools | Stage 1 filesystem browser, merged into the tree | ESP compile and hardware test |
-| D desktop | D3 partial | Input/runtime validation |
-| W browser | W1 implemented | Manual browser validation |
-| Display/UI | Historical integrations in V63n | Continue target-specific work |
-| V64–V72 | Proposed roadmap | Define scope when ready |
+| V firmware | V63gs on main. Last runs on the board: V63dp and V63dv (2026-12-10/11, ESP8266); most later work is host-validated only, except the grey OLED parts the owner confirmed (Park+write V63es, SPI transport V63fd/V63ff up to 11.43 MHz). Exact state: DEVELOPMENT.md header | Flash the current version (DEVELOPMENT.md §5, item 1) |
+| V63o–q streaming | Compiled for the ESP8266 and running; retry lane and stream stats not seen on hardware | A capture with `MINESPCLONE_STREAM_STATS` |
+| /files | Stage 1 verified on hardware (V63r); Stage 2 host-tested (V63bm, V63bo) | Stage 2 walk-through on the board (§5, item 4) |
+| ESP32 (Lolin32) | E1/E2 written, never compiled | E0: first build and boot |
+| D desktop | D3 partial; device simulator (V63gn) builds and runs with SDL2 on Linux (V63gr) | Input / runtime validation; try the device simulator interactively |
+| W browser | W1 implemented; browser device simulator (V63gn) not built yet | Manual browser check; first Emscripten build of `build-sim.sh` |
+| Display/UI | Boot-time display detection, OLED-only gameplay, grey OLED in the firmware (section 11b), USB keyboard host (V63gm, host only) | Hardware checks listed in DEVELOPMENT.md §5 |
+| V64 | Plan written (section 8): R0–R7 | R0: residency metrics and a hardware baseline |
+| V65–V72 | Proposed roadmap | Define scope when ready |
 
 ## Immediate work priorities
 
-### Priority 1 — V63p hardware validation
-- Compile with diagnostics disabled.
-- Compile with `MINESPCLONE_STREAM_STATS` enabled.
-- Verify ESP8266 API compatibility.
-- Flash and inspect boot logs.
-- Measure free heap and stack.
-- Test chunk loading and failure recovery.
-- Test LittleFS behavior under actual storage load.
+The ordered list is DEVELOPMENT.md §5 ("Next up"); in short:
 
-### Priority 2 — V63q Stage 1
-- ✅ 600-entry display-cap boundary corrected and tested (608 and 609 entries).
-- ✅ Export completeness tested against a fake paginated listing.
-- Compile against actual ESP libraries.
-- Test browser download and export behavior.
-- Validate actual R55 inspection.
+### Priority 1 — Hardware runs of the current version
+- Flash the current version: Memory view pages, log conversion, grey gameplay start, Mux high 48 with Mux low 16, USB keyboard on D8/D3.
+- OLED retry on the D2/D1 board (boot lines, `[FPS]`, `[RENDER-SPLIT]`, `[LOG-TIME]`).
+- A capture with `MINESPCLONE_STREAM_STATS` for V63p.
 
-### Priority 3 — Desktop and Browser
+### Priority 2 — /files Stage 2 and the ESP32
+- /files Stage 2 walk-through on the board (no world running, then read-only during play).
+- ESP32 E0: first compile and boot on the Lolin32.
+
+### Priority 3 — V64 R0
+- Residency metrics and the scripted-camera host test; flash R0 for a V63-behaviour baseline before R1 changes anything.
+
+### Priority 4 — Desktop and Browser
 Continue their independent milestone validation without assuming that firmware validation proves native or WASM correctness.
 
-# 11b. Display experiments (V63ah-V63aj)
+# 11b. Display experiments (V63ah onward)
 
-- OLED gameplay path, Display Settings and 13 OLED output modes exist and are host-validated; hardware pending.
+- OLED gameplay path, Display Settings and the OLED output modes: OLED-only gameplay runs on hardware; fps per output mode not compared yet.
 - Candidate light modes not built yet: height, chunk map, directional light, texel grid, temporal dither.
-- Experimental 2-bit OLED (`examples/oled_2bit_test/`): I2C generated by the SPI dual-line FIFO, two bit planes at full and half contrast, asynchronous Timer1 refill, optional `0xA8` re-write as a VSYNC trick. Promote it into the firmware only after hardware validation (bit order, line hold between chunks, I2C speed tolerance, contrast banding).
-- Not started: saved-file log viewer on the OLED; table-driven menu refactor.
+- **Grey (multi-bit) OLED is in the firmware**, no longer only an example. The owner asked for it in V63dz as Others > Experimental > OLED Special Mode (OLED-only boards). Since then:
+  - 1–4 bit planes, each at its own contrast; transports I2C, SPI (I2C generated by the dual-line SPI FIFO, 7-byte blocks) and SPI Async (Timer1);
+  - a tuning demo with a live HUD, saved to `/oled2.cfg` only after "Apply settings? Yes" (V63ea);
+  - Mux sync "Park" and "Park+write" as a vsync, with HUD rows parked, and Mux high 16..64 (V63gs);
+  - grey gameplay with the 4x2 Bayer shade (V63go);
+  - the owner's settings as the defaults (V63fk).
+- Confirmed on the owner's hardware: Park+write (V63es); the SPI transport by logic-analyzer capture at 400 kHz (V63fd) and by the owner up to 11.43 MHz (V63ff, V63fg).
+- Not yet confirmed on hardware: Mux high (V63gs), grey gameplay since the V63fu–V63fy RAM changes, the newest tuning demos.
+- `examples/oled_2bit_test/` stays for its own host tests.
+- Done since: OLED saved-log viewer (V63an–V63ao) and the table-driven menu (V63ak–V63am).
 
 # 12. Core Project Principle
 
