@@ -1048,6 +1048,10 @@ static bool spawn_preload_pool_short = false;
 // Set by the device layer: frees heap it holds (the PX1 log writer) so an Auto pool can grow. Returns true if it
 // freed something. Called only when a spawn preload ran out of slots on an Auto pool.
 static bool (*world_pool_release_hook)() = nullptr;
+// V63fu: set by the device layer: heap the display will take on the first gameplay frame (grey OLED planes and stream
+// buffer), so the pool leaves it free instead of the grey session eating the streaming floor (or failing to start).
+static uint32_t (*world_pool_display_reserve_hook)() = nullptr;
+static uint32_t pool_display_reserve = 0;   // bytes held back by the current resetPoolAndGrid (0 when no hook)
 
 // Resolve a compact safety bubble before gameplay is allowed to start.
 // The 3x3 horizontal area includes every terrain-surface subchunk sampled at
@@ -1392,7 +1396,7 @@ static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
   out = nullptr;
   if (slots < 1) return false;
   const size_t bytes = (size_t)slots * sizeof(SubChunk);
-  const size_t floor = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES;
+  const size_t floor = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;   // V63fu: + grey OLED
   if ((size_t)worldFreeHeap() < bytes + floor) return false;
 
   SubChunk *candidate = (SubChunk *)malloc(bytes);
@@ -1415,7 +1419,10 @@ static bool resetPoolAndGrid() {
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
   // ESP8266's restored 8 KiB floor is shared by allocation and emergency
   // streaming checks; other targets retain their previous allocation floors.
-  const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES;
+  pool_display_reserve = world_pool_display_reserve_hook ? world_pool_display_reserve_hook() : 0U;   // V63fu
+  if (pool_display_reserve)
+    platformLog("[Pool] holding %u B for grey OLED gameplay\n", (unsigned)pool_display_reserve);
+  const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;
   const size_t available = (size_t)worldFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
   int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
   if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;

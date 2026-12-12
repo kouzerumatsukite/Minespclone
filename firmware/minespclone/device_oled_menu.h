@@ -64,6 +64,9 @@ public:
   // Page framebuffer rotated 180 degrees (the physical SSD1306 is mounted with setRotation(2)). Logical (x,y)
   // then lives at physical (W-1-x, H-1-y). Only meaningful together with `pixels`.
   bool flip180 = false;
+  // V63fx: buffer pages page_lo..page_hi exist (the grey planes 1..3 hold only the game pages, the HUD pages are
+  // plane 0's). `pixels` points at page page_lo; writes outside the window are dropped, reads give black.
+  uint8_t page_lo = 0, page_hi = (uint8_t)(OLED_MENU_H / 8 - 1);
 
   OledMenuCanvas()
       : pixels(nullptr), pixelContext(nullptr), drawPixelFn(nullptr), clearFn(nullptr) {}
@@ -72,8 +75,11 @@ public:
   void bind(uint8_t* framebuffer) { bindDirect(framebuffer, false); }
   // Draw straight into an SSD1306 page buffer (byte = 8 vertically stacked pixels, LSB on top). flip=true when
   // the buffer is the rotation-2 panel buffer of the physical display.
-  void bindDirect(uint8_t* framebuffer, bool flip) {
+  void bindDirect(uint8_t* framebuffer, bool flip) { bindPages(framebuffer, flip, 0, (uint8_t)(OLED_MENU_H / 8 - 1)); }
+  // V63fx: a buffer holding only buffer pages lo..hi (128 B each, page lo first).
+  void bindPages(uint8_t* framebuffer, bool flip, uint8_t lo, uint8_t hi) {
     flip180 = flip;
+    page_lo = lo; page_hi = hi;
     pixels = framebuffer;
     pixelContext = nullptr;
     drawPixelFn = nullptr;
@@ -89,17 +95,20 @@ public:
     clearFn = clearDisplay;
   }
   bool hasTarget() const { return pixels || (pixelContext && drawPixelFn); }
+  inline bool pageIn(int page) const { return (unsigned)(page - page_lo) <= (unsigned)(page_hi - page_lo); }
+  inline uint8_t* pageRow(int page) const { return pixels + (size_t)(page - page_lo) * OLED_MENU_W; }
+  size_t bytes() const { return (size_t)(page_hi - page_lo + 1) * OLED_MENU_W; }
 
   void clear() {
-    if (pixels) memset(pixels, 0, OLED_MENU_FB_SIZE);
+    if (pixels) memset(pixels, 0, bytes());
     else if (pixelContext && clearFn) clearFn(pixelContext);
   }
 
   bool pixel(int x, int y) const {
     if (!pixels || (unsigned)x >= OLED_MENU_W || (unsigned)y >= OLED_MENU_H) return false;
     if (flip180) { x = OLED_MENU_W - 1 - x; y = OLED_MENU_H - 1 - y; }
-    const size_t i = (size_t)(y >> 3) * OLED_MENU_W + (unsigned)x;
-    return (pixels[i] & (uint8_t)(1U << (y & 7))) != 0;
+    if (!pageIn(y >> 3)) return false;
+    return (pageRow(y >> 3)[x] & (uint8_t)(1U << (y & 7))) != 0;
   }
 
   void setPixel(int x, int y, bool on = true) {
@@ -107,10 +116,11 @@ public:
     if (pixels) {
       int px = x, py = y;
       if (flip180) { px = OLED_MENU_W - 1 - x; py = OLED_MENU_H - 1 - y; }
-      const size_t i = (size_t)(py >> 3) * OLED_MENU_W + (unsigned)px;
+      if (!pageIn(py >> 3)) return;
+      uint8_t& b = pageRow(py >> 3)[px];
       const uint8_t mask = (uint8_t)(1U << (py & 7));
-      if (on) pixels[i] |= mask;
-      else pixels[i] &= (uint8_t)~mask;
+      if (on) b |= mask;
+      else b &= (uint8_t)~mask;
     } else if (pixelContext && drawPixelFn) {
       drawPixelFn(pixelContext, x, y, on);
     }
@@ -127,11 +137,13 @@ public:
       // Whole page columns at once: one mask per 8-row page instead of one read-modify-write per pixel.
       int px0 = x0, px1 = x1, py0 = y0, py1 = y1;
       if (flip180) { px0 = OLED_MENU_W - x1; px1 = OLED_MENU_W - x0; py0 = OLED_MENU_H - y1; py1 = OLED_MENU_H - y0; }
-      for (int page = py0 >> 3; page <= ((py1 - 1) >> 3); ++page) {
+      const int pFirst = (py0 >> 3) > page_lo ? (py0 >> 3) : page_lo;
+      const int pLast = ((py1 - 1) >> 3) < page_hi ? ((py1 - 1) >> 3) : page_hi;
+      for (int page = pFirst; page <= pLast; ++page) {
         const int top = py0 > page * 8 ? py0 : page * 8;
         const int bot = py1 < page * 8 + 8 ? py1 : page * 8 + 8;
         const uint8_t mask = (uint8_t)(((1U << (bot - top)) - 1U) << (top & 7));
-        uint8_t* row = pixels + (size_t)page * OLED_MENU_W;
+        uint8_t* row = pageRow(page);
         if (on) for (int px = px0; px < px1; ++px) row[px] |= mask;
         else for (int px = px0; px < px1; ++px) row[px] &= (uint8_t)~mask;
       }
@@ -157,8 +169,8 @@ public:
   }
   bool canBlit() const { return pixels && font_bytesize == 1 && font_bitdepth == 1 && font_xstrip == 1; }
   inline void pageOr(int page, int col, uint8_t m, bool on) {
-    if (!m || (unsigned)page >= (OLED_MENU_H >> 3)) return;
-    uint8_t& b = pixels[(size_t)page * OLED_MENU_W + col];
+    if (!m || !pageIn(page)) return;
+    uint8_t& b = pageRow(page)[col];
     if (on) b |= m; else b &= (uint8_t)~m;
   }
   // Draws one glyph at integer (ox, oy) inside the font clip window; returns its advance like font_draw().

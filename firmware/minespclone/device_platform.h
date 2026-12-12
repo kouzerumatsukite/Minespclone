@@ -584,6 +584,29 @@ static void platformVisitRegionFiles(const char* dir,PlatformRegionVisitor visit
 }
 
 static inline uint32_t platformFreeHeap() { return ESP.getFreeHeap(); }
+// V63ga: Memory diag. Largest single block malloc can still get, heap fragmentation (%), free stack of the loop task.
+static inline uint32_t platformMaxFreeBlock() {
+#if defined(ESP32)
+  return ESP.getMaxAllocHeap();
+#else
+  return ESP.getMaxFreeBlockSize();
+#endif
+}
+static inline uint8_t platformHeapFragPct() {
+#if defined(ESP32)
+  const uint32_t f = ESP.getFreeHeap(), b = ESP.getMaxAllocHeap();
+  return f ? (uint8_t)(100U - (uint32_t)((uint64_t)b * 100U / f)) : 0;
+#else
+  return ESP.getHeapFragmentation();
+#endif
+}
+static inline uint32_t platformFreeStack() {
+#if defined(ESP32)
+  return (uint32_t)uxTaskGetStackHighWaterMark(nullptr);   // lowest free stack of this task so far (bytes on ESP32)
+#else
+  return ESP.getFreeContStack();
+#endif
+}
 static inline uint32_t platformMicros() { return micros(); }
 // ESP8266 yield() panics when called outside the Arduino continuation (CONT),
 // which can happen when filesystem work is reached from an SDK SYS callback.

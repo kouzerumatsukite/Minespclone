@@ -244,7 +244,7 @@ int main() {
     rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(l6, "Beam") == 0 && strcmp(v6, "Down (C8)") == 0);
     CHECK(rowAdjust(R_SCAN, 1, t, true) == (CH_SETUP | CH_DRAW) && t.scan_flip == 0);
     rowText(R_SCAN, t, true, l6, sizeof l6, v6, sizeof v6); CHECK(strcmp(v6, "Up (C0)") == 0);
-    uint8_t sc[8]; setupCommands(t, sc); CHECK(sc[6] == 0xC0);
+    uint8_t sc[10]; CHECK(setupCommands(t, sc) == 10 && sc[6] == 0xC0);   // V63fx: 10 commands (the buffer was 8)
     CHECK(!rowRepeats(R_SCAN) && rowStep(R_VCOMH, 1, t) == R_SCAN && rowStep(R_SCAN, 1, t) == R_OFFSET && rowStep(R_START, 1, t) == R_WORDER && rowStep(R_WORDER, 1, t) == R_RESET);
   }
 
@@ -370,6 +370,27 @@ int main() {
         }
         CHECK(ok);
       }
+    // V63fx: planes 1..3 holding only the game pages (HUD pages read from plane 0) send exactly what full planes send.
+    { static uint8_t F[MAX_PLANES][1024], S[MAX_PLANES][GAME_PLANE_BYTES];
+      for (uint8_t hp : {(uint8_t)0x03, (uint8_t)0xC0}) {
+        const uint8_t lo = (hp & 1) ? 2 : 0;
+        for (int k = 0; k < MAX_PLANES; ++k) for (int i = 0; i < 1024; ++i) F[k][i] = (uint8_t)rand();
+        for (int k = 1; k < MAX_PLANES; ++k) for (int pg = 0; pg < 8; ++pg) if ((hp >> pg) & 1) memcpy(F[k] + pg * 128, F[0] + pg * 128, 128);
+        for (int k = 1; k < MAX_PLANES; ++k) memcpy(S[k], F[k] + lo * 128, GAME_PLANE_BYTES);
+        for (int vf = 0; vf <= 1; ++vf)
+          for (uint8_t mask : {(uint8_t)15, (uint8_t)5, (uint8_t)2}) {
+            PlaneStream full, cut;
+            full.vflip = cut.vflip = vf; full.hud_pages = cut.hud_pages = hp; full.show_mask = cut.show_mask = mask;
+            for (int k = 0; k < MAX_PLANES; ++k) { full.plane[0][k] = F[k]; cut.plane[0][k] = k ? S[k] : F[0]; }
+            cut.sliced = 0x0E; cut.game_lo = lo;
+            bool ok = true;
+            for (uint8_t k = 0; k < MAX_PLANES; ++k) {
+              full.cur = cut.cur = k;
+              for (uint16_t i = 0; i < 1024; ++i) if (full.byteAt(i) != cut.byteAt(i)) ok = false;
+            }
+            CHECK(ok);
+          }
+      } }
     sda_high_bit = 0; tablesInit(); phaseTiming(400000UL);
     PlaneStream st; st.nplanes = 2; static uint8_t h3[2][HEAD_CAP], t3[TAIL_CAP];
     for (int k = 0; k < 2; ++k) { st.head[k] = h3[k]; st.headLen[k] = buildHead(h3[k], HEAD_CAP, 0x3C, contrast[k], false); }
@@ -458,24 +479,97 @@ int main() {
       if (ok && pw && rel == 8) { ok = sl.tx[i] == unTx; ++i; }
       CHECK(ok && i == sl.tx.size());
     }
+  // V63fy: hud_skip: the HUD pages go out only with the plane after a request (hud_req, or hud_on_swap once the set
+  // swaps); otherwise every plane writes just its 6 game pages. Mirrored (vflip) the HUD sits in RAM pages 6-7.
+  for (int vf = 0; vf <= 1; ++vf)
+    for (int req = 0; req <= 1; ++req) {
+      sda_high_bit = 0; tablesInit(); phaseTiming(1000000UL);
+      PlaneStream st; st.nplanes = 2; st.vflip = vf; st.hud_pages = 0x03; st.hud_skip = true; st.hud_req = req;
+      static uint8_t hc2[2][HEAD_CAP], tl2[TAIL_CAP], phb2[8][PAGE_HDR_CAP];
+      const uint8_t con[2] = {99, 50};
+      for (int k = 0; k < 2; ++k) { st.head[k] = hc2[k]; st.headLen[k] = buildHeadCommands(hc2[k], HEAD_CAP, 0x3C, con[k], true, 0); st.plane[0][k] = P[0][k]; }
+      st.tail = tl2; st.tailLen = buildTail(tl2, TAIL_CAP);
+      for (uint8_t pg = 0; pg < 8; ++pg) { st.pageHdr[pg] = phb2[pg]; st.pageHdrLen[pg] = buildPageHeader(phb2[pg], PAGE_HDR_CAP, 0x3C, pg); }
+      st.paged = true;
+      Slave sl; st.begin(false, 4); uint8_t chunk[64]; size_t c;   // 4 planes: two full cycles
+      while ((c = st.next(chunk, 64, 0)) != 0) sl.feed(chunk, c);
+      CHECK(sl.violations == 0);
+      // pages written per plane, in order
+      vector<vector<uint8_t>> pages; for (const auto& t : sl.tx) {
+        if (t.size() == 6 && t[2] == 0xA8) pages.push_back({});
+        else if (t.size() == 10 && t[7] == 0x22 && !pages.empty()) pages.back().push_back(t[8]);
+      }
+      const vector<uint8_t> game = vf ? vector<uint8_t>{0, 1, 2, 3, 4, 5} : vector<uint8_t>{2, 3, 4, 5, 6, 7};
+      CHECK(pages.size() == 4);
+      if (pages.size() == 4) {
+        CHECK(pages[0] == (req ? vector<uint8_t>{0, 1, 2, 3, 4, 5, 6, 7} : game));   // the request is used once
+        CHECK(pages[1] == game && pages[2] == game && pages[3] == game);
+      }
+      CHECK(!st.hud_req && !st.hud_now);
+    }
+  { // hud_on_swap waits for the swap, then the first plane of the new set writes the HUD pages
+    sda_high_bit = 0; tablesInit(); phaseTiming(1000000UL);
+    PlaneStream st; st.nplanes = 1; st.hud_pages = 0x03; st.hud_skip = true;
+    static uint8_t hc3[HEAD_CAP], tl3[TAIL_CAP], phb3[8][PAGE_HDR_CAP];
+    st.head[0] = hc3; st.headLen[0] = buildHeadCommands(hc3, HEAD_CAP, 0x3C, 99, true, 0);
+    st.plane[0][0] = P[0][0]; st.plane[1][0] = P[1][0]; st.tail = tl3; st.tailLen = buildTail(tl3, TAIL_CAP);
+    for (uint8_t pg = 0; pg < 8; ++pg) { st.pageHdr[pg] = phb3[pg]; st.pageHdrLen[pg] = buildPageHeader(phb3[pg], PAGE_HDR_CAP, 0x3C, pg); }
+    st.paged = true; st.hud_on_swap = true;
+    Slave sl; st.begin(false, 3); uint8_t chunk[64]; size_t c; int planesSeen = 0; bool swapped = false;
+    while ((c = st.next(chunk, 64, 0)) != 0) { sl.feed(chunk, c); if (!swapped && st.planes_done == 1) { st.swap_req = true; swapped = true; } (void)planesSeen; }
+    vector<int> perPlane; for (const auto& t : sl.tx) { if (t.size() == 6 && t[2] == 0xA8) perPlane.push_back(0); else if (t.size() == 10 && t[7] == 0x22 && !perPlane.empty()) ++perPlane.back(); }
+    CHECK(perPlane.size() == 3);
+    if (perPlane.size() == 3) CHECK(perPlane[0] == 6 && perPlane[1] == 6 && perPlane[2] == 8);   // swap after plane 2 -> plane 3 has the HUD
+    CHECK(st.set == 1 && !st.hud_on_swap);
+  }
+  // V63fz: every stream slot holds its transaction at every listed SPI clock (the holds grow with the clock), and the
+  // session setup goes out as whole commands in transactions of <= SETUP_CHUNK_CMDS bytes that add up to the full list.
+  { static uint8_t big[1024]; bool ok = true; const uint8_t five[5] = {0x81, 255, 0xA8, 0x3F, 0x40}, two[2] = {0xA8, 0x01};
+    Settings st = settingsDefault(); st.scan_flip = 1; uint8_t cm[SESSION_CMDS_MAX]; const unsigned n = sessionCommands(st, cm);
+    for (uint8_t ci = 0; ci < SPI_CLOCK_COUNT; ++ci) {
+      phaseTiming(spiClockHz(ci));
+      const unsigned head = buildHeadCommands(big, sizeof big, 0x3C, 255, true, 0x70);
+      unsigned ph = 0; for (uint8_t pg = 0; pg < 8; ++pg) { const unsigned x = buildPageHeader(big, sizeof big, 0x3C, pg); if (x > ph) ph = x; }
+      ok = ok && head && head <= SHEAD_CAP && buildTail(big, sizeof big) <= TAIL_CAP && ph <= PAGE_HDR_CAP &&
+           buildCommands(big, sizeof big, 0x3C, two, 2) <= PRE_CAP && buildCommands(big, sizeof big, 0x3C, two, 1) <= MID_CAP &&
+           buildCommands(big, sizeof big, 0x3C, five, 5) <= UNPARK_CAP;
+      for (unsigned i = 0; i < n && ok; ) {
+        const unsigned m = setupChunkLen(cm, n, i);
+        ok = m > 0 && m <= SETUP_CHUNK_CMDS && buildCommands(big, SETUP_CHUNK_CAP, 0x3C, cm + i, m) != 0;
+        i += m;
+      }
+    }
+    CHECK(ok);
+    // cut only between commands: replay the list command by command and check every cut lands on a boundary
+    unsigned cuts = 0, covered = 0; bool bounds = true;
+    for (unsigned i = 0; i < n; ) { const unsigned m = setupChunkLen(cm, n, i);
+      unsigned j = i; while (j < i + m) j += ssd1306CommandLen(cm[j]); bounds = bounds && j == i + m; i += m; covered += m; ++cuts; }
+    CHECK(bounds && covered == n && cuts >= 3 && cuts <= 5);
+    // the commands reach the panel unchanged when the transactions are sent one after another
+    sda_high_bit = 0; tablesInit(); phaseTiming(10000000UL); Slave sl; vector<uint8_t> got;
+    for (unsigned i = 0; i < n; ) { const unsigned m = setupChunkLen(cm, n, i); const uint16_t L = buildCommands(big, SETUP_CHUNK_CAP, 0x3C, cm + i, m); sl.feed(big, L); i += m; }
+    for (const auto& tx : sl.tx) if (tx.size() > 2 && tx[0] == 0x78 && tx[1] == 0x00) got.insert(got.end(), tx.begin() + 2, tx.end());
+    CHECK(sl.violations == 0 && got == vector<uint8_t>(cm, cm + n));
+  }
   phaseTiming(400000UL);
   { Settings t = oldDefaults(); char la[24], va[24];
-    // V63ew: three modes, named by where the write starts (Beam Down: RAM page 0 at the top).
-    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Write order") == 0 && strcmp(va, "Top native") == 0);
-    CHECK(rowAdjust(R_WORDER, 1, t, true) == CH_HEADS && t.write_rev == WM_PAGES_FWD);
-    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Top pages") == 0);
-    rowAdjust(R_WORDER, 1, t, true); CHECK(t.write_rev == WM_PAGES_REV);
+    // V63ew: named by where the write starts (Beam Down: RAM page 0 at the top). V63fw: pages forward / reversed only;
+    // an old "native" (0) reads and steps like forward.
+    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Write order") == 0 && strcmp(va, "Top pages") == 0);
+    CHECK(rowAdjust(R_WORDER, 1, t, true) == CH_HEADS && t.write_rev == WM_PAGES_REV);
     rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Bottom pages") == 0);
-    rowAdjust(R_WORDER, 1, t, true); CHECK(t.write_rev == WM_NATIVE);
+    rowAdjust(R_WORDER, 1, t, true); CHECK(t.write_rev == WM_PAGES_FWD);
+    rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Top pages") == 0);
     rowAdjust(R_WORDER, -1, t, true); CHECK(t.write_rev == WM_PAGES_REV);
     t.scan_flip = 0; rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Top pages") == 0);   // Beam Up: reversed starts at the top
-    t.write_rev = WM_NATIVE; rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Bottom native") == 0);
+    t.write_rev = WM_PAGES_FWD; rowText(R_WORDER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "Bottom pages") == 0);
     t.scan_flip = 1; t.write_rev = WM_PAGES_REV;
     CHECK(!rowVisible(R_RELEASE, t)); t.mux_sync = MUX_PARKW; CHECK(rowVisible(R_RELEASE, t) && rowStep(R_WORDER, 1, t) == R_RELEASE);
     rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(la, "Release at") == 0 && strcmp(va, "end") == 0);
     rowAdjust(R_RELEASE, -1, t, true); rowText(R_RELEASE, t, true, la, sizeof la, va, sizeof va); CHECK(t.release_page == 7 && strcmp(va, "page 7") == 0);
     rowAdjust(R_RELEASE, 1, t, true); rowAdjust(R_RELEASE, 1, t, true); CHECK(t.release_page == 0 && rowRepeats(R_RELEASE));
-    Settings bad = oldDefaults(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == WM_NATIVE && bad.release_page == settingsDefault().release_page);
+    { Settings old = oldDefaults(); old.write_rev = WM_OLD_NATIVE; settingsClamp(old); CHECK(old.write_rev == WM_PAGES_FWD); }   // V63fw
+    Settings bad = oldDefaults(); bad.write_rev = 7; bad.release_page = 99; settingsClamp(bad); CHECK(bad.write_rev == WM_PAGES_FWD && bad.release_page == settingsDefault().release_page);
     // V63eu: Park takes the release too: "start" (0, as before) .. page 7; the default "end" reads as start there.
     Settings pk = oldDefaults(); pk.mux_sync = MUX_PARK; CHECK(rowVisible(R_RELEASE, pk) && releasePage(pk) == 0);
     rowText(R_RELEASE, pk, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "start") == 0);

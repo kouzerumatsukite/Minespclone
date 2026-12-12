@@ -12,6 +12,7 @@ MENU_TFT_DESC(menu_desc_main_display, "\033[36mChoose how the world is drawn:\03
 MENU_TFT_DESC(menu_desc_main_wifi, "\033[36mConfigure Wi-Fi\033[0m mode and reconnect. Network status remains pinned below.");
 MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console. Manage stored log files.");
 MENU_TFT_DESC(menu_desc_main_others, "\033[36mAbout Minespclone\033[0m, experimental features, and restarting the board.");
+MENU_TFT_DESC(menu_desc_others_memory, "\033[36mLive heap monitor:\033[0m free heap, largest free block and the lowest free heap, as bars against the most free heap seen. Left/Right reset; Select returns.");
 MENU_TFT_DESC(menu_desc_others_about, "\033[36mVersion, credits\033[0m and the story so far. Scroll with up/down; Select returns.");
 MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m the PX1 benchmark, OLED 2-bit mode (OLED boards), settings and factory resets.");
 // V63dz/V63ea: OLED Special Mode
@@ -101,6 +102,7 @@ static const char menu_name_invert[] PROGMEM = "Invert";
 static const char menu_name_back[] PROGMEM = "Back";
 static const char menu_name_others[] PROGMEM = "Others";             // V63ct
 static const char menu_name_about[] PROGMEM = "About";
+static const char menu_name_memory[] PROGMEM = "Memory diag";
 static const char menu_name_experimental[] PROGMEM = "Experimental";
 static const char menu_name_restart[] PROGMEM = "Restart";   // V63dr: was "Reset" (the resets are in Experimental)
 static const char menu_name_px1_window[] PROGMEM = "PX1 window";          // V63dg
@@ -240,6 +242,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_WIFI_PORTAL, menu_name_portal, menu_desc_wifi_portal, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_MAIN_OTHERS, menu_name_others, menu_desc_main_others, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OTHERS) },
   { MENU_ITEM_OTHERS_ABOUT, menu_name_about, menu_desc_others_about, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_OTHERS_MEMORY, menu_name_memory, menu_desc_others_memory, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OTHERS_EXPERIMENTAL, menu_name_experimental, menu_desc_others_experimental, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) },
   { MENU_ITEM_OTHERS_RESET, menu_name_restart, menu_desc_others_reset, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OTHERS_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_MAIN) },

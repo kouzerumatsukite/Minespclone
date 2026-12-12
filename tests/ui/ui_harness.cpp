@@ -48,6 +48,7 @@ static EngineConfig g_cfg0; static uint8_t g_mode0, g_plane0; static uint32_t g_
 static void resetWorld() {
   cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; log_limit_index = LOG_LIMIT_DEFAULT; log_limit_pending = 0xFF;
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
+  menu_show_mem_diag = false;   // V63ga
   menu_erase_level = 0;   // V63cu: the reset confirmation never carries over between snapshot actions
   log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;   // V63dg
   log_px1_table_index = LOG_PX1_TABLE_DEFAULT;     // V63dh
@@ -272,6 +273,7 @@ int main(int argc, char** argv) {
         handleMenuAction(a.nav, a.adj, a.sel);
         P("[%s cursor %d %s] -> state=%s cursor=%d show_log=%d show_file_log=%d dirty=%d\n", st.name, c, a.name, stateName(app_state), (int)menu_cursor,
           (int)menu_show_log, (int)menu_show_file_log, (int)menu_dirty);
+        if (menu_show_mem_diag) P("    mem_diag=1\n");   // V63ga
         if (a.adj || (st.s != STATE_MENU_MAIN)) dumpCfg();
         if (st.s == STATE_MENU_LOG_WIPE_CONFIRM && c == 1 && a.sel) { system(("mkdir -p " + root + "/logs").c_str()); { std::ofstream(root + "/logs/session_000001.txt") << "x\n"; } }
       }

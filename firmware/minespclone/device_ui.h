@@ -94,6 +94,40 @@ static bool wifi_password_visible = false;
 
 // V63fr: the two-line footer rotates like the OLED HUD: page 0 = STA + AP, page 1 = URL + clients and heap.
 // Each page is 4 s. The footer is repainted only when the page flips (menuStatusSync sets the dirty flag).
+// V63ga: Memory diag (Others). Free heap, largest free block and the lowest free heap seen, as bars against the most
+// free heap seen (peak), refreshed 4 times a second. memDiagTrack runs every loop (menu and gameplay), so the lowest
+// value also catches dips while playing. Left/Right reset peak and lowest to the current value.
+static bool menu_show_mem_diag = false;
+static bool mem_diag_dirty = false;                    // TFT: repaint the values only (no header, no flicker)
+static uint32_t mem_peak_free = 0, mem_low_free = 0xFFFFFFFFUL;
+struct MemDiag { uint32_t free, block, low, peak, stack; uint8_t frag; };
+static inline void memDiagTrack() {
+  const uint32_t f = platformFreeHeap();
+  if (f > mem_peak_free) mem_peak_free = f;
+  if (f < mem_low_free) mem_low_free = f;
+}
+static MemDiag memDiagSample() {
+  memDiagTrack();
+  MemDiag d;
+  d.free = platformFreeHeap(); d.block = platformMaxFreeBlock(); d.frag = platformHeapFragPct();
+  d.low = mem_low_free; d.peak = mem_peak_free ? mem_peak_free : 1U; d.stack = platformFreeStack();
+  return d;
+}
+static inline unsigned memDiagPct(uint32_t v, uint32_t peak) { return peak ? (unsigned)((uint64_t)v * 100U / peak) : 0U; }
+static void memDiagReset() { mem_peak_free = 0; mem_low_free = 0xFFFFFFFFUL; memDiagTrack(); }
+static void menuOpenMemDiag() {
+  menu_show_mem_diag = true; mem_diag_dirty = false;
+  menu_dirty = true; menu_sync_req = true;
+  const MemDiag d = memDiagSample();
+  platformLog("[MEM] diag open: free %u B, block %u B, lowest %u B, peak %u B, frag %u%%\n",
+              (unsigned)d.free, (unsigned)d.block, (unsigned)d.low, (unsigned)d.peak, (unsigned)d.frag);
+}
+static bool memDiagTick(uint32_t now) {               // true every 250 ms while the diag is open
+  static uint32_t last = 0;
+  if ((uint32_t)(now - last) < 250U) return false;
+  last = now;
+  return true;
+}
 // V63ft: the http://<host>.local line is only true while the name resolves: DNS catch-all on the AP, or mDNS on STA.
 static bool tftNameLinkOk() {
   return net_dns_running || (net_mdns_running && ws_ctrl.sta_connected);
@@ -112,6 +146,9 @@ static bool tftStatusPageTick(uint32_t now) {
 // Keep network state out of the rolling log. Only mark the menu dirty when a
 // pinned field changes; heap is quantized to KB to avoid noisy redraws.
 static bool menuStatusSync() {
+  if (menu_show_mem_diag && memDiagTick(millis())) {   // V63ga: live values
+    if (menuOnOled()) menu_dirty = true; else mem_diag_dirty = true;
+  }
   static bool last_link_ok = false;
   const bool link_ok = tftNameLinkOk();
   if (link_ok != last_link_ok) { last_link_ok = link_ok; menu_status_dirty = true; }   // V63ft: repaint the URL line
@@ -1032,6 +1069,7 @@ MENU_ACT(maO2Demo) {
 
 // Others (V63ct)
 MENU_ACT(maOtAbout) { if (in.select) menuOpenAbout(); }
+MENU_ACT(maOtMemory) { if (in.select) menuOpenMemDiag(); }   // V63ga
 // ESP.restart() rather than ESP.reset(): the SDK shuts Wi-Fi down cleanly first, and ESP32 has only restart().
 MENU_ACT(maOtReset) {
   if (!in.select) return;
@@ -1093,6 +1131,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_LOG_TRIM_CANCEL, nullptr, maLgTrimCancel, nullptr },
   { MENU_ITEM_LOG_TRIM_CONFIRM, nullptr, maLgTrimConfirm, nullptr },
   { MENU_ITEM_OTHERS_ABOUT, nullptr, maOtAbout, nullptr },
+  { MENU_ITEM_OTHERS_MEMORY, nullptr, maOtMemory, nullptr },
   { MENU_ITEM_OTHERS_RESET, nullptr, maOtReset, nullptr },
   { MENU_ITEM_EXP_PX1_BENCH, mvExPx1Bench, maExPx1Bench, nullptr },
   { MENU_ITEM_EXP_RESET_SETTINGS, nullptr, maExSettings, nullptr },
@@ -1603,7 +1642,7 @@ static void uiTrace() {
   static int last_state = -1;
   static int last_kind = -1;
   static bool seen_play = false;
-  const int kind = menu_show_log ? 1 : (menu_show_file_log ? 2 : (app_state == STATE_MENU_WIFI && wifi_ui_page ? 2 + wifi_ui_page : 0));
+  const int kind = menu_show_mem_diag ? 9 : menu_show_log ? 1 : (menu_show_file_log ? 2 : (app_state == STATE_MENU_WIFI && wifi_ui_page ? 2 + wifi_ui_page : 0));
   if (last_state < 0) {
     platformLog("[UI] boot: menu on %s, gameplay output on %s\n", UI_MENU_KIND, UI_GAME_SCREEN);
   }
@@ -1621,7 +1660,8 @@ static void uiTrace() {
   }
   const char* const title = menuTitleForState();
   if (prev == (int)STATE_PLAYING && seen_play) platformLog("[UI] gameplay stopped, back in the %s menu\n", UI_MENU_KIND);
-  if (menu_show_log) platformLog("[UI] %s menu | viewing live log\n", UI_MENU_KIND);
+  if (menu_show_mem_diag) platformLog("[UI] %s menu | Memory diag\n", UI_MENU_KIND);
+  else if (menu_show_log) platformLog("[UI] %s menu | viewing live log\n", UI_MENU_KIND);
   else if (menu_show_file_log) platformLog("[UI] %s menu | viewing saved log %s (%u rows)\n", UI_MENU_KIND, menu_log_view_path, menu_saved_log_total_rows);
   else if (kind == 3) platformLog("[UI] %s menu | Wi-Fi scan list\n", UI_MENU_KIND);
   else if (kind == 4) platformLog("[UI] %s menu | Wi-Fi password keyboard\n", UI_MENU_KIND);
@@ -1655,6 +1695,11 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     return;
   }
   const int max_items = menuItemCountForState();
+  if (menu_show_mem_diag) {                            // V63ga: Select leaves, Left/Right reset peak and lowest
+    if (select_pressed) { menu_show_mem_diag = false; mem_diag_dirty = false; menu_dirty = true; menu_sync_req = true; }
+    else if (adj_dir != 0) { memDiagReset(); menu_dirty = true; platformLog("[MEM] diag: peak and lowest reset\n"); }
+    return;
+  }
 
   // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
   if (menu_show_log) {

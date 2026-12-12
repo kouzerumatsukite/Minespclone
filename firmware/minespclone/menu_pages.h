@@ -34,7 +34,7 @@ MENU_ITEMS(menu_items_log_storage, MENU_ITEM_LOG_LIMIT, MENU_ITEM_LOG_PX1_WINDOW
            MENU_ITEM_LOG_STORAGE_BACK);
 MENU_ITEMS(menu_items_log_trim, MENU_ITEM_LOG_TRIM_CANCEL, MENU_ITEM_LOG_TRIM_CONFIRM);
 // V63ct: Others (About opens a scrollable text screen; Reset restarts the board) and an empty Experimental page.
-MENU_ITEMS(menu_items_others, MENU_ITEM_OTHERS_ABOUT, MENU_ITEM_OTHERS_EXPERIMENTAL, MENU_ITEM_OTHERS_RESET, MENU_ITEM_OTHERS_BACK);
+MENU_ITEMS(menu_items_others, MENU_ITEM_OTHERS_ABOUT, MENU_ITEM_OTHERS_MEMORY, MENU_ITEM_OTHERS_EXPERIMENTAL, MENU_ITEM_OTHERS_RESET, MENU_ITEM_OTHERS_BACK);
 // V63cu: three resets, each through the shared confirmation page (menu_erase_level says which one).
 MENU_ITEMS(menu_items_experimental, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_RESET_SETTINGS, MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET,
            MENU_ITEM_EXPERIMENTAL_BACK);

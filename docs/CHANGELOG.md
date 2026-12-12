@@ -1,4 +1,76 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63ga — Others > Memory diag (live heap monitor)
+**Timestamp:** 2026-12-12 11:53 WITA (UTC+08:00)
+Owner's request: a realtime heap monitor in Others > Memory diag, with bars and % of the most free heap.
+- New menu item `MENU_ITEM_OTHERS_MEMORY` ("Memory diag", after About). Select opens it; Left/Right reset peak and lowest to the current value; Select returns.
+- Shows free heap, largest free block and lowest free heap, each in B with a bar and % of the peak free heap (the most seen since boot or the last reset), plus peak, free stack (loop task) and heap fragmentation. Refreshed every 250 ms.
+- `memDiagTrack()` runs at the top of every `appLoop`, so the lowest value also catches dips during gameplay.
+- TFT: header + 3 coloured bars; every refresh repaints only the values and bars (no header redraw, no flicker). OLED: title band with the peak, then Free / Block / Low rows with 3 px bars and a Stack / Frag line.
+- `device_platform.h`: `platformMaxFreeBlock`, `platformHeapFragPct`, `platformFreeStack` (ESP8266 calls; ESP32: `getMaxAllocHeap`, fragmentation from free vs largest block, task stack high-water mark).
+- Tests: `others_menu_test` opens, tracks, refreshes, resets and closes the diag on TFT and OLED; menu snapshots updated for the new row. Host preview: `memory_diag_preview_V63ga.png`.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
+# V63fz — SPI stream buffer 2,539 B → 1,778 B
+**Timestamp:** 2026-12-12 11:36 WITA (UTC+08:00)
+Owner picked option 3 (shrink the grey stream buffer).
+- The 480 B setup slot is gone: `sendSetup` builds the clean state + setup on the stack (133 B) and sends it as 3-5 transactions of up to 12 command bytes, cut only between commands (`ssd1306CommandLen`, `setupChunkLen`). It is sent only at session start and on setup changes.
+- Every slot is now its real worst case at 80 MHz (the START/STOP/idle holds grow with the clock): head 84 B, tail 35, mux pulse 63, start line 56, unpark 84, page header 119. Caps moved to `oled_2bit_core.h`.
+- Bug fixed (from V63fw): the 63 B head slot was too small at 40 and 80 MHz with the mux pulse and start line (70/84 B), so those settings were refused ("do not fit the stream buffers"). Both are above the panel's 11.43 MHz limit.
+- Correction: the unpark is sent with every plane (Park/Park+write), so it stays in the buffer; I had said otherwise.
+- Heap: stream buffer 1,778 B (−761 B). 4-bit SPI: 4,082 B single, 7,410 B async double (plus allocator overhead).
+- Tests: every slot fits at every listed SPI clock; the setup chunks cover the list, cut at command boundaries, and reach a simulated panel as the same command bytes.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; OLED tests clean under ASan/UBSan; firmware compile and hardware run: not done.
+
+# V63fy — HUD pages written only when they change
+**Timestamp:** 2026-12-12 09:32 WITA (UTC+08:00)
+Owner's idea: the HUD is the same in every plane and changes slowly, so the panel RAM can keep it; each plane writes only its 6 game pages.
+- `device_oled_2bit_impl.h`: `hudChanged()` = FNV-1a over plane 0's HUD pages, compared with the last HUD sent (reset at each session start). I2C: HUD pages are skipped unless they changed, and then only plane 0 writes them. Blocking SPI: `hud_req` for the next send. Async SPI: `hud_req` (single buffer) or `hud_on_swap` (double buffer: sent with the first plane of the new set).
+- `oled_2bit_core.h` (`PlaneStream`): `hud_skip`, `hud_now`, `hud_req`, `hud_on_swap`; a skipped page sends nothing (no header, no data); a request is used by one plane only. Mirrored (C8h) the HUD lies in RAM pages 6-7.
+- Effect: 25 % less plane data while the HUD is still (6 of 8 pages); 1,024 B less per 4-bit cycle (4 planes × 256 B).
+- Note: with Park/Park+write the release page still counts the 8 write slots, but the two HUD slots now take no time, so a release lands earlier on the clock than before; it may need retuning.
+- Tests: stream (HUD pages only on request, once, both mirror states; hud_on_swap after the swap); I2C (8+6+6.. pages when changed, 6 per plane otherwise, no HUD page sent). Older order/timing checks use a test-only hook (`OLED2_TEST_HUD_HOOK`) that writes the HUD with every plane as before.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; OLED tests clean under ASan/UBSan; firmware compile and hardware run: not done.
+
+# V63fx — Grey planes 1..3 hold only the game pages (shared HUD)
+**Timestamp:** 2026-12-12 09:19 WITA (UTC+08:00)
+Owner's idea: the HUD is white or black, so it is the same in every plane; keep it once.
+- Layout per set: plane 0 = full 1,024 B (HUD + game; set 0's is the panel buffer), planes 1..3 = 768 B (6 game pages). The HUD pages are buffer pages 0-1 (6-7 when the canvas is stored rotated).
+- `device_oled_menu.h`: `OledMenuCanvas` page window (`bindPages`, `pageIn`, `pageRow`): writes outside it are dropped, reads give black; `bindDirect` = all 8 pages as before.
+- `oled_2bit_core.h`: `GAME_PAGES`/`GAME_PLANE_BYTES`; `PlaneStream::byteAt` reads a sliced plane's HUD pages from plane 0 of the same set (`sliced`, `game_lo`).
+- `device_oled_2bit_impl.h`: planes 1.. allocated at 768 B and bound to the game pages; SPI streams mark them sliced; I2C swaps only the game pages into the panel buffer, so the HUD pages stay plane 0's.
+- Heap: 2-bit −256 B, 3-bit −512 B, 4-bit −768 B (single buffer); double buffer saves twice that (set 1 keeps a full plane 0 so its HUD cannot tear). The grey gameplay pool reserve follows (2-bit I2C: 784 B, 4-bit I2C: 2,352 B).
+- Tests: sliced stream bytes equal full-plane bytes (both HUD positions, mirrored or not, show masks); windowed canvas drops HUD writes and stays inside 768 B; the menu test reads HUD levels from plane 0. Found by an ASan run: an old 8-byte buffer for the 10 setup commands in the stream test (test-only, fixed).
+- Validation: source; host tests `tests/ui/run.sh` rc=0; OLED tests also clean under ASan/UBSan; firmware compile and hardware run: not done.
+
+# V63fw — Write order: page by page only ("native" removed)
+**Timestamp:** 2026-12-12 09:05 WITA (UTC+08:00)
+Owner's request: remove the Top/Bottom native write order so every plane is written page by page.
+- `oled_2bit_core.h`: Write order row toggles between forward and reversed pages only. Value 0 (native) from an old /oled2.cfg is clamped to forward pages (same page order); no file version change. `WM_NATIVE` renamed `WM_OLD_NATIVE`.
+- `device_oled_2bit_impl.h`: SPI always builds a paged stream; I2C always sends 8 page writes per plane.
+- SPI heads are now commands only (≤ 56 B), so their slots shrink from 224 B to 63 B: stream buffer 3,183 B → 2,539 B (−644 B), which also lowers the grey gameplay pool reserve for SPI.
+- `buildHead`/`buildDataHead` and the non-paged PlaneStream mode stay in the core for the host stream tests only; the firmware no longer uses them.
+- Tests updated: write-order row texts and steps, old native clamps to forward, I2C display counts (8 per plane).
+- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
+# V63fv — Show plane on I2C without the 1 KB scratch
+**Timestamp:** 2026-12-12 08:53 WITA (UTC+08:00)
+Owner's note: Show plane only changes what is sent, not the canvas, so the 1,024 B heap scratch is not needed.
+- `device_oled_2bit_impl.h`: a hidden plane on I2C is now always sent page by page; each non-HUD page goes out black through one 128 B stack copy (save, clear, send, restore), so the canvas keeps its pixels and `mask_scratch` is gone. With C8h scan (mirrored) the HUD pages are taken at the other end.
+- `gameplayHeapReserve()` no longer adds the scratch (4-bit I2C with a hidden plane: 3,120 B instead of 4,160 B).
+- Stale comment fixed: the page headers are 8 × 140 = 1,120 B (stream buffer 3,183 B).
+- Cost: a hidden plane sent with the single-call write order now takes 8 page writes (extra page-address commands).
+- Test: `tests/ui/oled2_menu_test.cpp` also checks a mirrored hidden plane.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
+# V63fu — Pool leaves room for grey OLED gameplay
+**Timestamp:** 2026-12-12 07:21 WITA (UTC+08:00)
+Owner's report: with grey gameplay on, Play Game > Continue sized the pool first (Auto: all heap minus the 9,728 B floor on the ESP8266); the grey planes and stream buffer were allocated on the first gameplay frame out of that floor, so grey failed ("ON (failed)") or pushed streaming into swap mode.
+- `world.h`: `world_pool_display_reserve_hook`; `resetPoolAndGrid` asks it before sizing the pool and adds the bytes to the Auto-target reserve and to the floor `tryAllocatePoolBuffer` keeps (manual pool sizes too). Logs `[Pool] holding N B for grey OLED gameplay`.
+- `device_oled_2bit_impl.h`: `gameplayHeapReserve()`: 0 unless the OLED-only display, grey gameplay on, not server mode and no grey session running (the lab's game demo already has its buffers). Otherwise (sets × bits − 1) planes of 1,024 B, + stream buffer for SPI, + hidden-plane scratch for I2C with Show plane hiding a plane, + ESP32 DMA chunks if not allocated yet; 16 B allocator overhead per block. A world start clears an earlier "ON (failed)" (fresh try).
+- Examples: 2-bit I2C 1,040 B; 4-bit I2C 3,120 B.
+- Test: `tests/ui/oled2_menu_test.cpp` checks the reserve per case and that an Auto pool gets fewer slots with grey gameplay on.
+- Validation: source; host tests `tests/ui/run.sh` rc=0; firmware compile and hardware run: not done.
+
 # V63ft — TFT footer: URL line only while the name resolves
 **Timestamp:** 2026-12-12 07:02 WITA (UTC+08:00)
 Owner's request: show http://minespclone.local only when DNS is active; otherwise show "DNS inactive".

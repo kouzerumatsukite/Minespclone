@@ -28,7 +28,7 @@ int main() {
   const int n = menuItemCountForState();
   CHECK(menuTftItemIdForIndex(n - 1) == MENU_ITEM_MAIN_OTHERS);
   menu_cursor = (int8_t)(n - 1); handleMenuAction(0, 0, true);
-  CHECK(app_state == STATE_MENU_OTHERS && menuItemCountForState() == 4);
+  CHECK(app_state == STATE_MENU_OTHERS && menuItemCountForState() == 5);   // V63ga: + Memory diag
   CHECK(strcmp(menuTitleForState(), "OTHERS") == 0);
 
   // 2. About: opens at the top, every row fits 24 columns (no row wraps), scrolls, Select returns to Others.
@@ -139,6 +139,30 @@ int main() {
   renderMenuScreen();
   handleMenuAction(0, 0, true); CHECK(!menu_show_file_log);
   display_mode = DISPLAY_TFT;
+
+  // 7. V63ga: Memory diag: opens from Others, tracks peak / lowest free heap, Left/Right reset them, Select leaves;
+  //    draws on both displays and refreshes every 250 ms while open.
+  for (int oled = 0; oled <= 1; ++oled) {
+    display_mode = oled ? DISPLAY_OLED : DISPLAY_TFT;
+    app_state = STATE_MENU_OTHERS; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_MEMORY);
+    CHECK(menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OTHERS_MEMORY);
+    g_mock_free_heap = 30000; memDiagReset();
+    g_mock_free_heap = 20000; memDiagTrack(); g_mock_free_heap = 25000;
+    handleMenuAction(0, 0, true); CHECK(menu_show_mem_diag && menu_dirty);
+    { const MemDiag d = memDiagSample(); CHECK(d.peak == 30000 && d.low == 20000 && d.free == 25000 && memDiagPct(d.free, d.peak) == 83);
+      CHECK(memDiagPct(d.block, d.peak) == 82 && d.stack == 3000 && d.frag == 2); }
+    renderMenuScreen(); CHECK(!menu_dirty);
+    handleMenuAction(1, 0, false); CHECK(menu_show_mem_diag);          // up/down: stays
+    g_mock_millis += 300; menuStatusSync(); CHECK(oled ? menu_dirty : mem_diag_dirty);
+    renderMenuScreen(); CHECK(!mem_diag_dirty);
+    handleMenuAction(0, +1, false);                                      // reset to the current value
+    { const MemDiag d = memDiagSample(); CHECK(d.peak == 25000 && d.low == 25000); }
+    renderMenuScreen();
+    handleMenuAction(0, 0, true); CHECK(!menu_show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty);
+    renderMenuScreen();
+  }
+  if (oled_menu_canvas.pixels) { bool any = false; for (int i = 0; i < 1024; ++i) any |= oled_menu_canvas.pixels[i] != 0; CHECK(any); }
+  display_mode = DISPLAY_TFT; g_mock_free_heap = 20000;
 
   // V63dr: a loud stage that comes back after quiet loop stages is not printed again ([TRACE] MENU_RENDER spam).
   { using namespace MinespcloneDiag;

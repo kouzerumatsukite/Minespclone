@@ -7,6 +7,7 @@
 //   g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/oled2_menu_test.cpp -o /tmp/oled2 && /tmp/oled2
 #define ESP8266 1
 #define ARDUINO_ARCH_ESP8266 1
+#define OLED2_TEST_HUD_HOOK 1   // V63fy: lets the order/timing checks write the HUD pages with every plane
 #include "mock/Arduino.h"
 #include "../../firmware/minespclone/device_platform.h"
 #include "../../firmware/minespclone/engine.h"
@@ -29,7 +30,8 @@ static void selectRow(MenuItemId id) {
 static unsigned levelAt(int x, int y) {
   const oled2::Planes p = oled2::planesOf(0);
   unsigned v = 0;
-  for (int k = 0; k < p.n; ++k) v = (v << 1) | (p.c[k]->pixel(x, y) ? 1U : 0U);
+  // V63fx: HUD rows exist only in plane 0; every plane sends plane 0's HUD pages, so the level there is that bit in all planes.
+  for (int k = 0; k < p.n; ++k) v = (v << 1) | ((y < oled2::HUD_ROWS ? p.c[0] : p.c[k])->pixel(x, y) ? 1U : 0U);
   return v;
 }
 static bool sentCommand(uint8_t a, uint8_t b) {   // the pair a b appears in the mock's command log
@@ -69,11 +71,12 @@ int main() {
 
   // ---- demo start (defaults: 2 bit, I2C, 255/128) -------------------------------------------------------------------
   oled2::saved = oldDefaults(); oled2::live = oled2::saved; oled2::settings_loaded = true;   // V63fk: see oldDefaults()
+  oled2::test_hud_every_plane = true;                                   // V63fy: the HUD-skip checks turn it off
   const int inits0 = oled.inits, d0 = oled.displays; oled.ncmds = 0;
   selectRow(MENU_ITEM_OLED2_DEMO);
   CHECK(oled2::demoActive() && oled2::sessionActive() && oled2::cur.bits == 2);
-  CHECK(oled.displays == d0 + 2);
-  CHECK(oled.bright_at[d0 & 255] == 255 && oled.bright_at[(d0 + 1) & 255] == 128);
+  CHECK(oled.displays == d0 + 2 * 8);                                    // V63fw: 8 page writes per plane
+  CHECK(oled.bright_at[d0 & 255] == 255 && oled.bright_at[(d0 + 8) & 255] == 128);
   CHECK(sentCommand(0xD5, 0x80) && sentCommand(0xD9, 0xF1) && sentCommand(0xDB, 0x40));
   CHECK(sentCommand(0xA8, 0x01) && sentCommand(0xA8, 0x3F));                     // V63ed: mux pulse on I2C too
   { bool clean = false;                                                          // V63el: clean state first
@@ -97,7 +100,7 @@ int main() {
   // The menu does not draw over it; a service pass refreshes both planes.
   menu_dirty = true; const int d1 = oled.displays; renderMenuScreen();
   CHECK(!menu_dirty && oled.displays == d1);
-  oled2::service(); CHECK(oled.displays == d1 + 2);
+  oled2::service(); CHECK(oled.displays == d1 + 2 * 8);
 
   // ---- HUD: up/down move rows and wrap, left/right change the value ------------------------------------------------
   CHECK(oled2::demo_row == oled2::R_DEMO);
@@ -108,13 +111,13 @@ int main() {
   { const int i0 = oled.inits;
     val(1); CHECK(oled2::cur.bits == 3 && oled2::sessionActive());      // restart with 3 planes
     CHECK(oled.inits == i0); }                                                   // V63eb: I2C restart keeps the panel
-  { const int d2 = oled.displays; oled2::service(); CHECK(oled.displays == d2 + 3); CHECK(oled.bright_at[(d2 + 2) & 255] == 64); }
+  { const int d2 = oled.displays; oled2::service(); CHECK(oled.displays == d2 + 3 * 8); CHECK(oled.bright_at[(d2 + 16) & 255] == 64); }
   row(1); row(1); CHECK(oled2::demo_row == oled2::R_PLANE1);
   val(-1); CHECK(oled2::live.contrast[1] == 127 && oled2::cur.contrast[1] == 127);   // V63ej: 1 per press
   // V63ez: every lab move is logged: the row with its value, and each value change before -> after.
   CHECK(Serial.out.find("[OLED2] lab row: Plane 1 = 128") != std::string::npos);
   CHECK(Serial.out.find("[OLED2] lab Plane 1: 128 -> 127") != std::string::npos);
-  { const int d3 = oled.displays; oled2::service(); CHECK(oled.bright_at[(d3 + 1) & 255] == 127); }
+  { const int d3 = oled.displays; oled2::service(); CHECK(oled.bright_at[(d3 + 8) & 255] == 127); }
   for (int i = 0; i < 20 && oled2::demo_row != oled2::R_PRE1; ++i) row(1);
   CHECK(oled2::demo_row == oled2::R_PRE1);
   oled.ncmds = 0; val(1); CHECK(oled2::cur.precharge1 == 2 && sentCommand(0xD9, 0xF2));
@@ -212,7 +215,7 @@ int main() {
   { char b[24]; CHECK(strcmp(mvO2Gameplay(b, sizeof b), "ON 3b I2C") == 0); }
   oled2::gameplay = false; oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::gameplay);
   CHECK(oled2::sessionBegin(oled2::saved, false) && oled2::cur.bits == 3 && !oled2::demoActive());
-  { const int d5 = oled.displays; oledMenuPresent(); CHECK(oled.displays == d5 + 3); }   // 1-bit flush -> 3 planes
+  { const int d5 = oled.displays; oledMenuPresent(); CHECK(oled.displays == d5 + 3 * 8); }   // 1-bit flush -> 3 planes, 8 pages each
   menu_dirty = true; renderMenuScreen();
   CHECK(!oled2::sessionActive() && oled_menu_canvas.pixels == oled.framebuffer());
   selectRow(MENU_ITEM_OLED2_GAMEPLAY); CHECK(!oled2::gameplay);
@@ -283,7 +286,7 @@ int main() {
     { oled2::service(); oled.ncmds = 0; const int d6 = oled.displays; oled2::present();
       // V63ep/V63eq: with the C8h beam the head also resets the start line; the park is A8 01 alone. The default
       // 400 us hold is too short for the delayed start line, so none is sent.
-      const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + nb && oled.ncmds == nb * 7);
+      const int nb = oled2::cur.bits; CHECK(oled.displays == d6 + 8 * nb && oled.ncmds == nb * 7);
       CHECK(oled2::cur.scan_flip == 1 && oled.first_at[d6 & 255] == oled2::rev8(oled_menu_canvas.pixels[7 * 128]));   // V63en: sent mirrored
       for (int k = 0; k < nb && oled.ncmds == nb * 7; ++k) {
         const uint8_t* c = oled.cmds + k * 7;
@@ -302,7 +305,7 @@ int main() {
     // line), then contrast + full mux + start line 0, then the park.
     { oled2::cur.mux_sync = oled2::MUX_PARKW; oled2::cur.scan_flip = 1; oled2::present();   // first round parks the panel
       oled.ncmds = 0; const int d8 = oled.displays; oled2::present();
-      const int nb = oled2::cur.bits; CHECK(oled.displays == d8 + nb && oled.ncmds == nb * 8);
+      const int nb = oled2::cur.bits; CHECK(oled.displays == d8 + 8 * nb && oled.ncmds == nb * 8);
       for (int k = 0; k < nb && oled.ncmds == nb * 8; ++k) {
         const uint8_t* c = oled.cmds + k * 8;
         CHECK(c[0] == 0x7E && c[1] == 0x81 && c[2] == oled2::cur.contrast[k] && c[3] == 0xA8 && c[4] == 0x3F && c[5] == 0x40 &&
@@ -319,7 +322,7 @@ int main() {
       ok = oled.displays == dfw + 8 * oled2::cur.bits;
       for (int j = 0; j < 8 && ok; ++j) ok = oled.disp_y[(dfw + j) & 255] == 8 * j;
       CHECK(ok);
-      oled2::cur.mux_sync = oled2::MUX_PARKW; oled2::cur.write_rev = 0; oled2::cur.release_page = 3; oled2::present();
+      oled2::cur.mux_sync = oled2::MUX_PARKW; oled2::cur.write_rev = oled2::WM_PAGES_FWD; oled2::cur.release_page = 3; oled2::present();
       oled.ncmds = 0; const int da = oled.displays; oled2::present();
       int at81 = -1; for (int i = 0; i < oled.ncmds; ++i) if (oled.cmds[i] == 0x81) { at81 = i; break; }
       CHECK(at81 >= 0 && oled.cmd_disp[at81] == da + 3 && oled.disp_y[(da + 3) & 255] == 24);
@@ -339,7 +342,28 @@ int main() {
       const bool page0Hud = oled2::hudPages() & 1;
       CHECK(oled.first_at[d7 & 255] == (page0Hud ? before[0] : 0));                 // plane 0 hidden
       CHECK(memcmp(fb, before, 1024) == 0);
+      // V63fv: mirrored (C8h) too: pages go out one by one, the HUD pages are at the other end, buffer intact.
+      oled2::cur.scan_flip = 1; oled2::cur.write_rev = oled2::WM_PAGES_FWD; const int d8 = oled.displays; oled2::present();
+      CHECK(oled.displays >= d8 + 8);
+      { const uint8_t hp0 = oled2::hudPages(); const bool mirroredPage0Hud = (hp0 & 0x80) != 0;
+        CHECK(mirroredPage0Hud || oled.first_at[d8 & 255] == 0); }
+      CHECK(memcmp(fb, before, 1024) == 0);
       oled2::cur = oled2::live; }
+    // V63fy: I2C writes the HUD pages only when they changed (with plane 0); otherwise 6 game pages per plane.
+    { oled2::test_hud_every_plane = false; oled2::cur.scan_flip = 0; oled2::cur.mux_sync = oled2::MUX_OFF; oled2::cur.write_rev = oled2::WM_PAGES_FWD;
+      oled2::cur.show_mask = 0xFF;
+      const int nb = oled2::cur.bits; const uint8_t hp = oled2::hudPages();
+      oled2::hud_sent_valid = false; int d = oled.displays; oled2::present();
+      CHECK(oled.displays == d + 8 + 6 * (nb - 1));
+      d = oled.displays; oled2::present();                               // HUD unchanged: no HUD page at all
+      bool noHud = oled.displays == d + 6 * nb;
+      for (int i = d; i < oled.displays && noHud; ++i) noHud = !((hp >> (oled.disp_y[i & 255] / 8)) & 1);
+      CHECK(noHud);
+      const bool was = oled_menu_canvas.pixel(3, 3); oled_menu_canvas.setPixel(3, 3, !was);   // a HUD pixel changes
+      d = oled.displays; oled2::present(); CHECK(oled.displays == d + 8 + 6 * (nb - 1));
+      d = oled.displays; oled2::present(); CHECK(oled.displays == d + 6 * nb);
+      oled_menu_canvas.setPixel(3, 3, was);
+      oled2::test_hud_every_plane = true; oled2::cur = oled2::live; }
     // Sweep: every row, every mux mode, both write orders: step each value up and down and render (ASan build).
     for (uint8_t mm = 0; mm <= oled2::MUX_PARKW; ++mm)
       for (int wr = 0; wr <= 2; ++wr) {
@@ -364,6 +388,46 @@ int main() {
     CHECK(oled.ncmds >= (int)SSD1306_CLEAN_LEN && oled.bright == 127);
     uint8_t want[SSD1306_CLEAN_LEN]; memcpy_P(want, SSD1306_CLEAN_CMDS, sizeof want);
     CHECK(memcmp(oled.cmds, want, sizeof want) == 0); }
+
+  // V63fx: a canvas over game pages only: HUD-page writes are dropped, reads there are black, game rows land in place.
+  { static uint8_t g[oled2::GAME_PLANE_BYTES + 2]; g[oled2::GAME_PLANE_BYTES] = 0xA5; g[oled2::GAME_PLANE_BYTES + 1] = 0x5A;
+    for (int flip = 0; flip <= 1; ++flip) {
+      OledMenuCanvas c; const uint8_t lo = flip ? 0 : 2;
+      c.bindPages(g, flip != 0, lo, (uint8_t)(lo + oled2::GAME_PAGES - 1)); c.clear();
+      c.fillRect(0, 0, 128, 64, true); c.setPixel(5, 3, true); c.drawTextClippedSmall(0, 1, "HUD TEXT", true, 128);
+      CHECK(!c.pixel(5, 3) && !c.pixel(0, 15) && c.pixel(0, 16) && c.pixel(127, 63));
+      bool allSet = true; for (unsigned i = 0; i < oled2::GAME_PLANE_BYTES; ++i) allSet &= g[i] == 0xFF; CHECK(allSet);
+      CHECK(g[oled2::GAME_PLANE_BYTES] == 0xA5 && g[oled2::GAME_PLANE_BYTES + 1] == 0x5A);   // nothing past the 768 B
+      c.clear(); CHECK(g[0] == 0 && g[oled2::GAME_PLANE_BYTES - 1] == 0 && g[oled2::GAME_PLANE_BYTES] == 0xA5);
+    } }
+
+  // V63fu: the pool leaves room for grey gameplay's buffers (they are allocated on the first gameplay frame).
+  {
+    CHECK(!oled2::sessionActive() && subchunk_pool == nullptr);
+    const oled2::Settings keepSaved = oled2::saved; const bool keepGp = oled2::gameplay;
+    const EngineConfig keepCfg = cfg; const uint32_t keepHeap = g_mock_free_heap;
+    oled2::settings_loaded = true; cfg.play_mode = 0;
+    oled2::saved = oled2::settingsDefault(); oled2::saved.transport = oled2::T_I2C; oled2::saved.show_mask = 0xFF;
+    oled2::gameplay = false; CHECK(oled2::gameplayHeapReserve() == 0);
+    oled2::gameplay = true; oled2::gameplay_failed = true;
+    oled2::saved.bits = 2; CHECK(oled2::gameplayHeapReserve() == 1U * (oled2::GAME_PLANE_BYTES + 16U));   // V63fx: 768 B planes
+    CHECK(!oled2::gameplay_failed);                                    // a world start is a fresh try
+    oled2::saved.bits = 4; CHECK(oled2::gameplayHeapReserve() == 3U * (oled2::GAME_PLANE_BYTES + 16U));
+    oled2::saved.show_mask = 0x01; CHECK(oled2::gameplayHeapReserve() == 3U * (oled2::GAME_PLANE_BYTES + 16U));   // V63fv: no hidden-plane scratch
+    oled2::saved.show_mask = 0xFF; oled2::saved.bits = 2;
+    cfg.play_mode = 1; CHECK(oled2::gameplayHeapReserve() == 0); cfg.play_mode = 0;          // server mode: no grey
+    display_mode = DISPLAY_DUAL; CHECK(oled2::gameplayHeapReserve() == 0); display_mode = DISPLAY_OLED;
+    // Auto pool: fewer slots with grey gameplay on, and the reserve is what it held back.
+    cfg.max_pool_slots = 0; cfg.cols_xz = 5;
+    g_mock_free_heap = (uint32_t)(POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + 30U * sizeof(SubChunk) + 64U);
+    oled2::gameplay = false; CHECK(resetPoolAndGrid()); const int plain = active_pool_slots; CHECK(pool_display_reserve == 0);
+    releaseWorldMemoryAfterSave();
+    oled2::gameplay = true; CHECK(resetPoolAndGrid()); const int grey = active_pool_slots;
+    CHECK(pool_display_reserve == oled2::GAME_PLANE_BYTES + 16U);
+    CHECK(grey < plain && (size_t)(plain - grey) * sizeof(SubChunk) >= pool_display_reserve - 64U);
+    releaseWorldMemoryAfterSave();
+    oled2::saved = keepSaved; oled2::gameplay = keepGp; oled2::gameplay_failed = false; cfg = keepCfg; g_mock_free_heap = keepHeap;
+  }
 
   display_mode = DISPLAY_DUAL; CHECK(!oled2::sessionBegin(oled2::saved, true)); display_mode = DISPLAY_OLED;
   system("rm -rf /tmp/mock_fs_oled2");

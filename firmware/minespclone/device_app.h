@@ -162,6 +162,7 @@ static void handleCameraCommand() {
 }
 
 static void appLoop() {
+  memDiagTrack();                                       // V63ga: peak / lowest free heap for Memory diag
   static uint32_t last_ms = millis();
   static uint32_t last_frame_us = 0;
 #if defined(ESP8266)

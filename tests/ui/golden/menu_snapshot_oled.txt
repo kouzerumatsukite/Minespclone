@@ -68,10 +68,11 @@
 [WIFI_MODE c0] row1="AP (Access Point) + STA (Station). Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-" (352px) row2="" (0px) maxT=316 hash_start=1869FAD2 hash_end=9882D20F
 [WIFI_MODE c1] row1="AP (Access Point) only. Just its own network ESP8266-MineCraft, 192.168.4.1. Leaves your Wi-Fi:" (350px) row2="" (0px) maxT=352 hash_start=518BC708 hash_end=73394F2D
 [WIFI_MODE c2] row1="STA (Station) only. Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or mines" (329px) row2="" (0px) maxT=375 hash_start=575D7064 hash_end=071E6EC2
-[OTHERS c0] row1="Version, credits and the story so far. Scroll with up/down; Select returns." (257px) row2="" (0px) maxT=133 hash_start=2C3C9070 hash_end=2DB1DD9E
-[OTHERS c1] row1="Features being tried out: the PX1 benchmark, OLED 2-bit mode (OLED boards), settings and factor" (341px) row2="" (0px) maxT=247 hash_start=7582BB0B hash_end=3F40A4B5
-[OTHERS c2] row1="Restart the board now. Frees all memory, for example after a world failed to start. Settings an" (330px) row2="" (0px) maxT=361 hash_start=0FF6AA1D hash_end=14CCD4CC
-[OTHERS c3] row1="" (0px) row2="" (0px) maxT=0 hash_start=5BF1BE6B hash_end=5BF1BE6B
+[OTHERS c0] row1="Version, credits and the story so far. Scroll with up/down; Select returns." (257px) row2="" (0px) maxT=133 hash_start=6397A16A hash_end=A15211C4
+[OTHERS c1] row1="Live heap monitor: free heap, largest free block and the lowest free heap, as bars against the " (326px) row2="" (0px) maxT=391 hash_start=02583ABA hash_end=1F44A49B
+[OTHERS c2] row1="Features being tried out: the PX1 benchmark, OLED 2-bit mode (OLED boards), settings and factor" (341px) row2="" (0px) maxT=247 hash_start=CCC166AA hash_end=E888D8FC
+[OTHERS c3] row1="Restart the board now. Frees all memory, for example after a world failed to start. Settings an" (330px) row2="" (0px) maxT=361 hash_start=C7FA5351 hash_end=D9B2E320
+[OTHERS c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=22DB5EFB hash_end=22DB5EFB
 [EXPERIMENTAL c0] row1="Times every log option on this board. Plain text and each PX1 window and table on 32 KB of your" (333px) row2="" (0px) maxT=428 hash_start=937C8014 hash_end=9866B06A
 [EXPERIMENTAL c1] row1="All settings to defaults, including the saved Wi-Fi network (reach it again at 192.168.4.1). Wo" (326px) row2="" (0px) maxT=355 hash_start=9F8EC6F4 hash_end=E66295DE
 [EXPERIMENTAL c2] row1="Settings to defaults and every session log deleted. Saved worlds stay. Asks first, then restart" (327px) row2="" (0px) maxT=209 hash_start=F9A076BC hash_end=D3574878

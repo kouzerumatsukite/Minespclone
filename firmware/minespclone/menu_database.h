@@ -150,7 +150,8 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_OLED2_GAMEPLAY,
   MENU_ITEM_OLED2_DEMO,
   MENU_ITEM_OLED2_BACK,
-  MENU_ITEM_OLED2_PROBE         // V63ee
+  MENU_ITEM_OLED2_PROBE,        // V63ee
+  MENU_ITEM_OTHERS_MEMORY       // V63ga: Memory diag
 };
 
 enum MenuAction : uint8_t {

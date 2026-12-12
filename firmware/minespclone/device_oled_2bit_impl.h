@@ -37,20 +37,14 @@ static Settings cur = settingsDefault();               // settings of the runnin
 static uint8_t nsets = 1;
 static uint8_t* bufs[2][MAX_PLANES] = {};               // bufs[0][0] = panel buffer (not owned)
 static OledMenuCanvas canv[2][MAX_PLANES];
-static uint8_t* stream_buf = nullptr;                   // heads, tail and setup stream (SPI transports)
-static uint8_t* setup_stream = nullptr; static uint16_t setup_len = 0;
+static uint8_t* stream_buf = nullptr;                   // heads, tail, mux and unpark transactions, page headers (SPI)
 static PlaneStream stream;
 static uint32_t planes_sent = 0, frames_drawn = 0;     // blocking transports count planes here (async: stream.planes_done)
 static uint32_t stat_ms = 0, stat_planes = 0, stat_frames = 0;
 static float plane_rate = 0.0f, frame_rate = 0.0f;
 static bool spi_open = false;
 static bool settings_loaded = false;
-static const uint16_t PRE_CAP = 96;                    // mux pulse transaction (SPI; V63fa: 4-phase command bits)
-static const uint16_t UNPARK_CAP = 112;                // V63es: Park+write unpark transaction per plane (SPI)
-static const uint16_t MID_CAP = 80;
-// V63et: everything before the optional page headers in stream_buf
-#define STREAM_FIXED (MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP)                    // V63eq: the delayed start-line transaction (SPI)
-static const uint16_t SETUP_CAP = 480;                 // V63el/V63em/V63fa: clean state + setup transaction (SPI)
+#define STREAM_FIXED (MAX_PLANES * SHEAD_CAP + TAIL_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP)
 
 static bool spiAvailable() {
 #if OLED2_SPI_HW
@@ -340,7 +334,6 @@ static uint8_t hudPages() {
   return 0x03;
 #endif
 }
-static uint8_t* mask_scratch = nullptr;                 // V63er: I2C: the hidden plane's non-HUD bytes, while sent black
 static bool i2c_parked = false;                         // V63ek: I2C Park state (time of the last park)
 static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
@@ -353,42 +346,33 @@ static bool buildStreams() {
   // V63eu: Park also takes a late release (contrast + full mux after page r of the write, no show wait).
   const uint8_t rp = releasePage(cur);
   const bool relStyle = cur.mux_sync == MUX_PARKW || (cur.mux_sync == MUX_PARK && rp > 0);
-  const bool paged = cur.write_rev != WM_NATIVE || (relStyle && rp < 8);   // V63ew: forward pages too
-  stream.paged = paged; stream.page_rev = cur.write_rev == WM_PAGES_REV;
+  stream.paged = true; stream.page_rev = cur.write_rev == WM_PAGES_REV;   // V63fw: always page by page
   stream.release_page = relStyle ? rp : 8;
-  if (paged)
-    for (uint8_t p = 0; p < 8; ++p) {
+  for (uint8_t p = 0; p < 8; ++p) {
       uint8_t* pb = stream_buf + STREAM_FIXED + p * PAGE_HDR_CAP;
       stream.pageHdr[p] = pb; stream.pageHdrLen[p] = buildPageHeader(pb, PAGE_HDR_CAP, addr, p);
       if (!stream.pageHdrLen[p]) return false;
     }
   for (int k = 0; k < cur.bits; ++k) {
-    stream.head[k] = stream_buf + k * HEAD_CAP;
-    if (relStyle) {                                      // V63es/V63eu: addressing only; contrast + mux in the unpark
-      stream.headLen[k] = paged ? 0 : buildDataHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr);   // V63et: pages address themselves
+    stream.head[k] = stream_buf + k * SHEAD_CAP;
+    if (relStyle) {                                      // V63es/V63eu: contrast + mux in the unpark; pages address themselves
+      stream.headLen[k] = 0;
       const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, baseStartLine(cur)};   // V63ex: base start line
-      uint8_t* ub = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP + SETUP_CAP + PRE_CAP + MID_CAP + k * UNPARK_CAP;
+      uint8_t* ub = stream_buf + MAX_PLANES * SHEAD_CAP + TAIL_CAP + PRE_CAP + MID_CAP + k * UNPARK_CAP;
       stream.unpark[k] = ub;
       stream.unparkLen[k] = buildCommands(ub, UNPARK_CAP, addr, u, cur.scan_flip ? 5 : 4);
       if (!stream.unparkLen[k]) return false;
-    } else if (paged) {                                  // V63et: commands only, the pages follow
-      stream.headLen[k] = buildHeadCommands(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
-                                            (uint8_t)(cur.scan_flip && muxLowUsed(cur) ? baseStartLine(cur) : 0));
-      stream.unparkLen[k] = 0;
-    } else {
-      stream.headLen[k] = buildHead(stream_buf + k * HEAD_CAP, HEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
-                                    (uint8_t)(cur.scan_flip && muxLowUsed(cur) ? baseStartLine(cur) : 0));   // V63ep/V63ex: base start line again after the low-mux phase
+    } else {                                             // V63et: commands only, the pages follow
+      stream.headLen[k] = buildHeadCommands(stream_buf + k * SHEAD_CAP, SHEAD_CAP, addr, cur.contrast[k], cur.mux_sync != MUX_OFF,
+                                            (uint8_t)(cur.scan_flip && muxLowUsed(cur) ? baseStartLine(cur) : 0));   // V63ep/V63ex
       stream.unparkLen[k] = 0;
     }
-    if (!stream.headLen[k] && !(paged && relStyle)) return false;
+    if (!stream.headLen[k] && !relStyle) return false;
   }
-  stream.tail = stream_buf + MAX_PLANES * HEAD_CAP;
-  stream.tailLen = buildTail(stream_buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
-  uint8_t cmds[SESSION_CMDS_MAX]; const unsigned nc = sessionCommands(cur, cmds);   // V63el: clean state + setup
-  setup_stream = stream_buf + MAX_PLANES * HEAD_CAP + TAIL_CAP;
-  setup_len = buildCommands(setup_stream, SETUP_CAP, addr, cmds, nc);
+  stream.tail = stream_buf + MAX_PLANES * SHEAD_CAP;
+  stream.tailLen = buildTail(stream_buf + MAX_PLANES * SHEAD_CAP, TAIL_CAP);
   // V63ed: mux pulse before each plane: A8 (rows - 1) now, the head's A8 3F after the hold.
-  uint8_t* pre = setup_stream + SETUP_CAP;
+  uint8_t* pre = stream_buf + MAX_PLANES * SHEAD_CAP + TAIL_CAP;
   uint8_t pulse[2]; const unsigned np = lowMuxCommands(cur, pulse);
   stream.pre = pre;
   stream.preLen = muxLowUsed(cur) ? buildCommands(pre, PRE_CAP, addr, pulse, np) : 0;
@@ -404,22 +388,52 @@ static bool buildStreams() {
   stream.show_cycles = cur.mux_sync == MUX_PARKW ? parkwShowUs(cur) * cyclesPerUs() : 0;   // V63es
   stream.nplanes = cur.bits;
   stream.hold_cycles = cur.mux_sync == MUX_PARKW ? 0 : planeUs(cur) * cyclesPerUs();   // V63es: PW shows via show_cycles; 500 ms * 160 = 80 M cycles fits
-  return stream.tailLen && setup_len;
+  return stream.tailLen != 0;
 }
 static void sendSetup() {
-  if (cur.transport == T_I2C) { uint8_t cmds[SESSION_CMDS_MAX]; const unsigned n = sessionCommands(cur, cmds); i2cCommands(cmds, n); }   // V63el
-  else spiSendRaw(setup_stream, setup_len);
+  uint8_t cmds[SESSION_CMDS_MAX]; const unsigned n = sessionCommands(cur, cmds);   // V63el: clean state + setup
+  if (cur.transport == T_I2C) { i2cCommands(cmds, n); return; }
+  uint8_t tx[SETUP_CHUNK_CAP];                          // V63fz: built here, a few transactions instead of one 480 B slot
+  for (unsigned i = 0; i < n; ) {
+    const unsigned m = setupChunkLen(cmds, n, i);
+    const uint16_t len = buildCommands(tx, sizeof tx, display_oled_addr, cmds + i, m);
+    if (!len) { platformLog("[OLED2] ERROR | setup transaction too long\n"); return; }
+    spiSendRaw(tx, len);
+    i += m;
+  }
 }
 
 // ---------------------------------------------------------------- sessions --------------------------------------------
+// V63fx: first buffer page of the game area (the HUD pages are 0-1, or 6-7 when the canvas is stored rotated).
+static uint8_t gamePageLo() { return (hudPages() & 1) ? 2 : 0; }
+// Plane k of a set: plane 0 is a full page buffer (it carries the HUD), planes 1.. only the game pages.
+static uint16_t planeAllocBytes(int k) { return k == 0 ? PLANE_BYTES : GAME_PLANE_BYTES; }
+// V63fy: the HUD pages are written only when they changed (FNV-1a over plane 0's HUD pages, compared with the last
+// HUD sent); otherwise the panel RAM keeps them and each plane writes just its 6 game pages.
+#ifdef OLED2_TEST_HUD_HOOK
+static bool test_hud_every_plane = false;              // host tests of plane order/timing: HUD pages with every plane
+#define OLED2_HUD_EVERY_PLANE test_hud_every_plane
+#else
+#define OLED2_HUD_EVERY_PLANE false
+#endif
+static uint32_t hud_sent_sum = 0;
+static bool hud_sent_valid = false;                    // false: the next present writes the HUD pages
+static bool hudChanged(const uint8_t* plane0) {
+  const uint8_t hp = hudPages();
+  uint32_t h = 2166136261UL;
+  for (uint8_t pg = 0; pg < 8; ++pg)
+    if ((hp >> pg) & 1) for (unsigned i = 0; i < 128; ++i) h = (h ^ plane0[pg * 128U + i]) * 16777619UL;
+  if (hud_sent_valid && h == hud_sent_sum) return false;
+  hud_sent_sum = h; hud_sent_valid = true;
+  return true;
+}
 static void freeBuffers() {
   for (int s = 0; s < 2; ++s)
     for (int k = 0; k < MAX_PLANES; ++k) {
       if (bufs[s][k] && !(s == 0 && k == 0)) free(bufs[s][k]);
       bufs[s][k] = nullptr; canv[s][k].pixels = nullptr;
     }
-  free(stream_buf); stream_buf = nullptr; setup_stream = nullptr;
-  free(mask_scratch); mask_scratch = nullptr;
+  free(stream_buf); stream_buf = nullptr;
 }
 
 // V63em: the SPI transports never read an ACK (they drive the ACK slot low themselves), so each SPI session first
@@ -462,11 +476,11 @@ static bool sessionStart(const Settings& want) {
   for (int s = 0; s < nsets && ok; ++s)
     for (int k = 0; k < cur.bits && ok; ++k) {
       if (s == 0 && k == 0) continue;
-      bufs[s][k] = (uint8_t*)calloc(PLANE_BYTES, 1);
+      bufs[s][k] = (uint8_t*)calloc(planeAllocBytes(k), 1);   // V63fx: 768 B for planes 1..
       ok = bufs[s][k] != nullptr;
     }
   if (ok && cur.transport != T_I2C) {
-    stream_buf = (uint8_t*)malloc(STREAM_FIXED + 8 * PAGE_HDR_CAP);   // V63et: + page headers (768 B)
+    stream_buf = (uint8_t*)malloc(STREAM_FIXED + 8 * PAGE_HDR_CAP);   // V63et: + page headers (8 x 119 B since V63fz; stream buffer 1,778 B since V63fz)
     ok = stream_buf != nullptr;
   }
   if (!ok) {
@@ -475,14 +489,21 @@ static bool sessionStart(const Settings& want) {
     return false;
   }
   for (int s = 0; s < nsets; ++s)
-    for (int k = 0; k < cur.bits; ++k) { canv[s][k].bindDirect(bufs[s][k], oled_menu_canvas.flip180); if (!(s == 0 && k == 0)) canv[s][k].clear(); }
+    for (int k = 0; k < cur.bits; ++k) {
+      if (k == 0) canv[s][k].bindDirect(bufs[s][k], oled_menu_canvas.flip180);
+      else canv[s][k].bindPages(bufs[s][k], oled_menu_canvas.flip180, gamePageLo(), (uint8_t)(gamePageLo() + GAME_PAGES - 1));   // V63fx
+      if (!(s == 0 && k == 0)) canv[s][k].clear();
+    }
   if (cur.transport != T_I2C) {
     sda_high_bit = sdaHighBitFor(cur);
     tablesInit();
     for (int s = 0; s < 2; ++s) for (int k = 0; k < MAX_PLANES; ++k) stream.plane[s][k] = bufs[s < nsets ? s : 0][k];
+    stream.sliced = (uint8_t)(((1U << cur.bits) - 1U) & ~1U); stream.game_lo = gamePageLo();   // V63fx: planes 1.. are game pages only
+    stream.hud_skip = true; stream.hud_req = false; stream.hud_on_swap = false;   // V63fy
     stream.set = 0; stream.swap_req = false; stream.planes_done = 0; stream.cycles_done = 0;
     if (!buildStreams() || !spiOpen()) { freeBuffers(); platformLog("[OLED2] SPI transport could not start\n"); return false; }
   }
+  hud_sent_valid = false;                               // V63fy: the first present writes the HUD pages
   active = true;
   shot_valid = 0;                                       // new planes: the screenshot demo renders again
   game_clear = 3;
@@ -571,9 +592,11 @@ static void present() {
   switch (cur.transport) {
     case T_I2C: {
       uint8_t* fb = bufs[0][0];
+      const bool sendHud = hudChanged(fb);              // V63fy: HUD pages only when they changed (with plane 0)
       for (int k = 0; k < cur.bits; ++k) {
         const uint32_t t0 = micros();
-        if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
+        if (k) { uint8_t* g = fb + gamePageLo() * 128U;   // V63fx: swap the game pages only; the HUD pages stay plane 0's
+                 for (unsigned i = 0; i < GAME_PLANE_BYTES; ++i) { const uint8_t t = g[i]; g[i] = bufs[0][k][i]; bufs[0][k][i] = t; } }
         uint8_t low[2]; const unsigned nl = lowMuxCommands(cur, low);
         const uint32_t slw = startLineWaitUs(cur);      // V63eq: C8h start line, one frame after the low mux
         const uint8_t sl[1] = {lowStartLine(cur)};
@@ -601,40 +624,45 @@ static void present() {
         } else { const uint8_t c[4] = {0xA8, 0x3F, 0x81, cur.contrast[k]}; i2cCommands(c, 4); }
         // V63er: a hidden plane goes out black except its HUD pages (the bytes are kept aside and put back).
         const bool hide = !((showMaskFor(cur.show_mask, cur.bits) >> k) & 1);   // V63ev: within the bit depth
-        if (hide && !mask_scratch) mask_scratch = (uint8_t*)malloc(PLANE_BYTES);
-        const uint8_t hp = hudPages();
-        if (hide && mask_scratch)
-          for (unsigned pg = 0; pg < 8; ++pg) if (!((hp >> pg) & 1)) { memcpy(mask_scratch + pg * 128, fb + pg * 128, 128); memset(fb + pg * 128, 0, 128); }
         if (cur.scan_flip) mirrorPlane(fb);            // V63en: C8h scan: send the plane mirrored ...
-        // V63et: page by page for a reversed order or an early Park+write release (LovyanGFX display() of one
-        // 8-row band per page); the unpark goes before write slot release_page.
-        const bool paged = cur.write_rev != WM_NATIVE || (relStyle && rp < 8);   // V63ew
+        // V63fv: a hidden plane goes out black except its HUD pages, page by page through one 128 B stack page, so
+        // the canvas keeps its pixels and no 1 KB heap scratch is needed. HUD pages swap ends when mirrored.
+        const uint8_t hp0 = hudPages();
+        const uint8_t hp = cur.scan_flip ? (uint8_t)(((hp0 & 0x03) << 6) | ((hp0 & 0xC0) >> 6) | (hp0 & 0x3C)) : hp0;
+        // V63et/V63fw: always page by page (LovyanGFX display() of one 8-row band per page); the unpark goes before
+        // write slot release_page.
         bool unparked = false; uint32_t tu = 0;
         const uint8_t u[5] = {0x81, cur.contrast[k], 0xA8, 0x3F, baseStartLine(cur)};   // V63ex
-        if (!paged) oled.display(0, 0, 128, 64);
-        else
-          for (uint8_t j = 0; j < 8; ++j) {
+        for (uint8_t j = 0; j < 8; ++j) {
             if (relStyle && j == rp) { i2cCommands(u, cur.scan_flip ? 5 : 4); tu = micros(); unparked = true; }
             const uint8_t pg = cur.write_rev == WM_PAGES_REV ? (uint8_t)(7 - j) : j;
-            oled.display(0, pg * 8, 128, 8);
+            if (((hp >> pg) & 1) && !(sendHud && k == 0) && !OLED2_HUD_EVERY_PLANE) continue;   // V63fy: the panel RAM keeps the HUD
+            if (hide && !((hp >> pg) & 1)) {
+              uint8_t keep[128]; uint8_t* page = fb + pg * 128;
+              memcpy(keep, page, 128); memset(page, 0, 128);
+              oled.display(0, pg * 8, 128, 8);
+              memcpy(page, keep, 128);
+            } else oled.display(0, pg * 8, 128, 8);
           }
         if (cur.scan_flip) mirrorPlane(fb);            // ... and restore the drawing buffer
-        if (hide && mask_scratch)
-          for (unsigned pg = 0; pg < 8; ++pg) if (!((hp >> pg) & 1)) memcpy(fb + pg * 128, mask_scratch + pg * 128, 128);
         if (pw) {                                       // V63es: unpark with this plane's contrast, show, park again
           if (!unparked) { i2cCommands(u, cur.scan_flip ? 5 : 4); tu = micros(); }
           holdUntil(tu, parkwShowUs(cur));
         }
         if (cur.mux_sync == MUX_PARK || pw) { i2cCommands(low, nl); i2c_park_us = micros(); i2c_parked = true; }   // V63ek
-        if (k) for (unsigned i = 0; i < PLANE_BYTES; ++i) { const uint8_t t = fb[i]; fb[i] = bufs[0][k][i]; bufs[0][k][i] = t; }
+        if (k) { uint8_t* g = fb + gamePageLo() * 128U;   // V63fx: swap the game pages only; the HUD pages stay plane 0's
+                 for (unsigned i = 0; i < GAME_PLANE_BYTES; ++i) { const uint8_t t = g[i]; g[i] = bufs[0][k][i]; bufs[0][k][i] = t; } }
         if (!pw) holdUntil(t0, planeUs(cur));           // V63es: Park+write uses Plane time as its show time
         ++planes_sent;
       }
       break;
     }
-    case T_SPI: spiSendAll(); planes_sent += cur.bits; break;
+    case T_SPI: stream.hud_req = hudChanged(bufs[0][0]); spiSendAll(); planes_sent += cur.bits; break;   // V63fy
     default:
-      if (nsets == 2) stream.swap_req = true;           // show the set just drawn at the end of this cycle
+      if (nsets == 2) {                                 // show the set just drawn at the end of this cycle
+        if (hudChanged(bufs[stream.set ^ 1][0])) stream.hud_on_swap = true;   // V63fy: its HUD goes out after the swap
+        stream.swap_req = true;
+      } else if (hudChanged(bufs[0][0])) stream.hud_req = true;
       if (!spi_async_running) spiAsyncStart();
       break;
   }
@@ -652,6 +680,34 @@ static void updateRate(uint32_t now) {
               transportName(cur.transport), (unsigned)cur.bits, plane_rate, plane_rate / cur.bits, frame_rate,
               (unsigned)ESP.getFreeHeap());
 }
+
+// V63fu: heap a grey gameplay session will take on its first frame, asked by resetPoolAndGrid before it sizes the
+// pool (world_pool_display_reserve_hook). 0 when no grey gameplay will start: not the OLED-only display, grey gameplay
+// off, server mode, or a grey session already running (the lab's game demo: its buffers are already allocated).
+// A world start is a fresh try, so an earlier "ON (failed)" is cleared here.
+static void settingsLoad();
+static uint32_t gameplayHeapReserve() {
+#if MINESPCLONE_SSD1306_MENU
+  if (active || !displayOledOnly() || cfg.play_mode == 1) return 0;
+  settingsLoad();
+  if (!gameplay) return 0;
+  gameplay_failed = false;
+  Settings s = saved; settingsClamp(s);
+  const bool spi = s.transport != T_I2C && spiAvailable();
+  const uint32_t sets = (spi && s.transport == T_SPI_ASYNC && s.double_buf) ? 2U : 1U;
+  const uint32_t ALLOC_OVERHEAD = 16U;                  // per-block allocator header and alignment
+  // V63fx: plane 0 of set 0 is the menu canvas; plane 0 of set 1 is a full buffer; planes 1.. are game pages only.
+  uint32_t bytes = sets * (s.bits - 1U) * (GAME_PLANE_BYTES + ALLOC_OVERHEAD) + (sets - 1U) * (PLANE_BYTES + ALLOC_OVERHEAD);
+  if (spi) bytes += STREAM_FIXED + 8U * PAGE_HDR_CAP + ALLOC_OVERHEAD;
+#if OLED2_SPI_ESP32
+  if (spi && !spi_dma[0]) bytes += 2U * (ESP_CHUNK + ALLOC_OVERHEAD);
+#endif
+  return bytes;
+#else
+  return 0;
+#endif
+}
+static const bool gameplay_reserve_hooked = (world_pool_display_reserve_hook = gameplayHeapReserve, true);
 
 // ---------------------------------------------------------------- settings file ---------------------------------------
 // /oled2.cfg: 'O' '2', version (6 since V63et: 24 B, write order + release page; 5 since V63en; 4: scan_flip was padding; 3: plane time was in us), gameplay flag, sizeof(Settings), Settings. Anything else is ignored
