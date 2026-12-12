@@ -1075,6 +1075,14 @@ MENU_ACT(maExUsbHost) {
   saveConfig();
   menuRedraw();
 }
+// V63gr: demo camera in gameplay: Auto (after 12 s idle, as before), Always, Off.
+MENU_VAL(mvExDemoMode) { return demo_mode == DEMO_ALWAYS ? MENU_STR("Always") : demo_mode == DEMO_OFF ? MENU_STR("Off") : MENU_STR("Auto"); }
+MENU_ACT(maExDemoMode) {
+  demo_mode = (uint8_t)((demo_mode + (in.delta > 0 ? 1 : DEMO_MODE_COUNT - 1)) % DEMO_MODE_COUNT);
+  player.auto_demo = demo_mode == DEMO_ALWAYS; player.last_input_ms = millis();
+  saveConfig();
+  menuRedraw();
+}
 MENU_ACT(maExSettings) { if (in.select) menuEraseAsk(1); }
 MENU_ACT(maExSettingsLogs) { if (in.select) menuEraseAsk(2); }
 MENU_ACT(maExFactory) { if (in.select) menuEraseAsk(3); }
@@ -1190,6 +1198,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_OTHERS_RESET, nullptr, maOtReset, nullptr },
   { MENU_ITEM_EXP_PX1_BENCH, mvExPx1Bench, maExPx1Bench, nullptr },
   { MENU_ITEM_EXP_USB_HOST, mvExUsbHost, maExUsbHost, nullptr },
+  { MENU_ITEM_EXP_DEMO_MODE, mvExDemoMode, maExDemoMode, nullptr },
   { MENU_ITEM_EXP_RESET_SETTINGS, nullptr, maExSettings, nullptr },
   { MENU_ITEM_EXP_RESET_SETTINGS_LOGS, nullptr, maExSettingsLogs, nullptr },
   { MENU_ITEM_EXP_FACTORY_RESET, nullptr, maExFactory, nullptr },

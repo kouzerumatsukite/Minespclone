@@ -109,13 +109,15 @@ static void step(uint32_t now_ms) {
 static bool needRestart() { return ESP.restarts != restarts_at_boot; }
 
 // ---- input, as the web controller sends it (server.h): key bits, look, mine / place / menu, block.
-static void setKeys(uint16_t mask) { ws_ctrl.key_mask = mask; player.last_input_ms = millis(); }
+// V63gr: input also ends the demo camera, as any web socket message does in server.h (it never did here).
+static void userInput() { player.auto_demo = false; player.last_input_ms = millis(); }
+static void setKeys(uint16_t mask) { ws_ctrl.key_mask = mask; if (mask) userInput(); else player.last_input_ms = millis(); }
 static void look(int dx, int dy) {                     // like pointer lock: dx right, dy up, already scaled
   if (app_state != STATE_PLAYING) return;
-  ws_ctrl.pending_dyaw += dx * 0.001f; ws_ctrl.pending_dpitch += dy * 0.001f;
+  ws_ctrl.pending_dyaw += dx * 0.001f; ws_ctrl.pending_dpitch += dy * 0.001f; userInput();
 }
-static void mine() { if (app_state == STATE_PLAYING) ws_ctrl.mine_req = true; }
-static void place() { if (app_state == STATE_PLAYING) ws_ctrl.place_req = true; }
+static void mine() { if (app_state == STATE_PLAYING) { ws_ctrl.mine_req = true; userInput(); } }
+static void place() { if (app_state == STATE_PLAYING) { ws_ctrl.place_req = true; userInput(); } }
 static void menu() {                                   // M: in play the pause menu, in menus back to the main menu
   if (app_state == STATE_PLAYING) { AdminCommand c = {}; c.action = 6; queueAdmin(c); }
   else Serial.in.push_back('m');

@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gr — Others > Experimental > Demo mode (Auto / Always / Off); desktop input ends the demo
+**Timestamp:** 2026-12-12 22:46 WITA (UTC+08:00)
+Desktop and browser simulator keys / mouse now end the demo camera (they never did); new Demo mode row, saved at EEPROM +20, Auto by default.
+Details: [V63gr_Demo_Mode.md](version_history/V63gr_Demo_Mode.md)
+
 # V63gq — Why the 4x2 Bayer is transposed under V-Sweep, documented
 **Timestamp:** 2026-12-12 22:19 WITA (UTC+08:00)
 Comment and DEVELOPMENT note: each 4x2 row holds all four thresholds, so each interlace field (rows for HDDA / plane, columns for V-Sweep) is a complete dither.
