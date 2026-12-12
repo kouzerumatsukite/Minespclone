@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gu — V64 plan revised: Spatially Aware Chunk Residency, ray-driven demand (docs only)
+**Timestamp:** 2026-12-13 00:11 WITA (UTC+08:00)
+Owner's revision of ROADMAP §8: R3 loads protection bubble, then explicit and ray-driven demand (each ray asks only for the first unloaded subchunk it meets), then the view cone, then the rest; R1 and R3 kept separate. No code changed.
+Details: [V63gu_V64_Ray_Demand.md](version_history/V63gu_V64_Ray_Demand.md)
+
 # V63gt — Roadmap brought up to date; V64 chunk residency plan (docs only)
 **Timestamp:** 2026-12-13 00:01 WITA (UTC+08:00)
 ROADMAP.md status parts checked against the source and DEVELOPMENT.md; V64 written as milestones R0–R7 (metrics, unknown is not air, column summaries, view-aware loading and eviction, ring-shift pre-save, two experiments). No code changed.
