@@ -28,6 +28,15 @@ if grep -rnE '\bsnprintf\([^;]*, *"[^"%]*"\)|\b(strcpy|strcat|strncpy|memcpy)\([
    | grep -v "^[^:]*:[0-9]*: *//" | grep -v "text_copy.h" ; then
   echo "[TEXT] literal copied with snprintf/strcpy/strcat/strncpy/memcpy: use textCopy / textAppend"; exit 1
 fi
+# V63gb: the drawing code reads its text from RAM; a flash string (platformFlashP / PSTR) handed straight to it is a
+# byte read from flash on the ESP8266: Exception (3) in V63ga's Memory diag. Copy it first (platformFlashCopy, OLED_P).
+if grep -rnE '\b(titleBand|drawText[A-Za-z]*|blitString|menuFontText[A-Za-z]*|menuFontDrawTft|menuFontWidth|menuTftHeader|textWidth[A-Za-z]*)\([^;]*(platformFlashP|PSTR)\(' \
+     firmware/minespclone/*.h 2>/dev/null | grep -v "^[^:]*:[0-9]*: *//" | grep -v "OLED_P(" ; then
+  echo "[PGM] flash string passed to a RAM text function: copy it with platformFlashCopy first"; exit 1
+fi
+if grep -rnE '(const char\* *(const)? *[a-z_]+\[[0-9]*\] *= *\{ *platformFlashP)' firmware/minespclone/*.h 2>/dev/null; then
+  echo "[PGM] table of flash strings used as RAM text: copy each with platformFlashCopy"; exit 1
+fi
 T="${TMPDIR:-/tmp}"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/ui_harness.cpp -o "$T/minespclone_ui_harness"
 g++ -std=gnu++17 -w -O0 -DMINESPCLONE_OLED_MENU_PREVIEW=1 -Itests/ui/mock -I. tests/ui/ui_harness.cpp -o "$T/minespclone_ui_harness_oled"

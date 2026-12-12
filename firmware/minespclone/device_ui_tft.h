@@ -604,7 +604,10 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
 static void memDiagDrawTftValues() {
   const MemDiag d = memDiagSample();
   const uint16_t bg = rgb565(10, 15, 28), track = rgb565(40, 48, 64);
-  const char* const names[3] = {platformFlashP("Free heap"), platformFlashP("Largest block"), platformFlashP("Lowest free")};
+  char names[3][16];                                    // V63gb: RAM copies (the font code reads RAM, not flash)
+  platformFlashCopy(names[0], sizeof names[0], platformFlashP("Free heap"));
+  platformFlashCopy(names[1], sizeof names[1], platformFlashP("Largest block"));
+  platformFlashCopy(names[2], sizeof names[2], platformFlashP("Lowest free"));
   const uint32_t vals[3] = {d.free, d.block, d.low};
   const uint16_t cols[3] = {rgb565(80, 230, 110), rgb565(80, 205, 255), rgb565(255, 170, 60)};
   char t[32];
@@ -637,9 +640,13 @@ static void memDiagDrawTftValues() {
 static void renderMemDiagTft() {
   if (menu_dirty) {
     menu_dirty = false;
-    menuTftHeader(platformFlashP("MEMORY DIAG"), platformFlashP("LIVE"));
+    char title[12], live[6], hint[24];                  // V63gb: RAM copies
+    platformFlashCopy(title, sizeof title, platformFlashP("MEMORY"));
+    platformFlashCopy(live, sizeof live, platformFlashP("LIVE"));
+    platformFlashCopy(hint, sizeof hint, platformFlashP("</>: reset  SEL: back"));
+    menuTftHeader(title, live);
     menuFontBeginTft(rgb565(10, 15, 28), 4, SCREEN_W - 4);
-    menuFontTextTftRaw(platformFlashP("</>: reset  SEL: back"), 4, 117, rgb565(110, 120, 140));
+    menuFontTextTftRaw(hint, 4, 117, rgb565(110, 120, 140));
     menuFontEndTft();
     memDiagDrawTftValues();
   } else if (mem_diag_dirty) memDiagDrawTftValues();

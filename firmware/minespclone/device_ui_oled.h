@@ -226,8 +226,13 @@ static void renderOledMemDiag() {
   const MemDiag d = memDiagSample();
   c.clear();
   char right[12]; platformSnprintf(right, sizeof(right), "%u B", (unsigned)d.peak);   // peak free heap
-  deviceOledScreens::titleBand(c, platformFlashP("MEMORY"), right, 10);
-  const char* const names[3] = {platformFlashP("Free"), platformFlashP("Block"), platformFlashP("Low")};
+  // V63gb: the drawing code reads RAM; a flash (PSTR) string passed straight in crashed the board (Exception 3).
+  char title[8]; platformFlashCopy(title, sizeof title, platformFlashP("MEMORY"));
+  deviceOledScreens::titleBand(c, title, right, 10);
+  char names[3][6];
+  platformFlashCopy(names[0], sizeof names[0], platformFlashP("Free"));
+  platformFlashCopy(names[1], sizeof names[1], platformFlashP("Block"));
+  platformFlashCopy(names[2], sizeof names[2], platformFlashP("Low"));
   const uint32_t vals[3] = {d.free, d.block, d.low};
   char t[28];
   for (int r = 0; r < 3; ++r) {

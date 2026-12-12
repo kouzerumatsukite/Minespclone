@@ -1660,7 +1660,7 @@ static void uiTrace() {
   }
   const char* const title = menuTitleForState();
   if (prev == (int)STATE_PLAYING && seen_play) platformLog("[UI] gameplay stopped, back in the %s menu\n", UI_MENU_KIND);
-  if (menu_show_mem_diag) platformLog("[UI] %s menu | Memory diag\n", UI_MENU_KIND);
+  if (menu_show_mem_diag) platformLog("[UI] %s menu | Memory diagnostics\n", UI_MENU_KIND);
   else if (menu_show_log) platformLog("[UI] %s menu | viewing live log\n", UI_MENU_KIND);
   else if (menu_show_file_log) platformLog("[UI] %s menu | viewing saved log %s (%u rows)\n", UI_MENU_KIND, menu_log_view_path, menu_saved_log_total_rows);
   else if (kind == 3) platformLog("[UI] %s menu | Wi-Fi scan list\n", UI_MENU_KIND);
