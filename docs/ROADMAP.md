@@ -455,11 +455,13 @@ Numbering follows DEVELOPMENT.md §7 ("/files workbench").
 
 Stages 3 and 4 should receive explicit scope and validation criteria before implementation.
 
-# 8. V64 — Intelligent Chunk Residency (next plan) and the proposed V65–V72
+# 8. V64 — Spatially Aware Chunk Residency (next plan) and the proposed V65–V72
 
-## V64 — Intelligent Chunk Residency and Hierarchy
+## V64 — Spatially Aware Chunk Residency
 
-**Status: 📝 Plan, written 2026-12-13 (V63gt, docs only). Owner's decision (2026-12-12): V64 is the next line after the roadmap update. No V64 code exists yet.**
+**Status: 📝 Plan, written 2026-12-13 (V63gt, docs only), revised the same night with the owner's ray-driven demand rule (V63gu, docs only). Owner's decision (2026-12-12): V64 is the next line after the roadmap update. No V64 code exists yet.**
+
+V63 gives reliable chunk residency and persistence. V64 makes residency respond to what the engine actually needs to see and interact with: the renderer becomes a source of demand, not only a consumer of loaded world data.
 
 The original proposal (visibility-aware priorities, hierarchical traversal and skipping, demand-driven loading, renderer/world coordination, smarter residency) is kept; below it is turned into milestones R0–R7 that fit the current code and the ESP8266's RAM. Release versions continue as V64a, V64b, ... in the order milestones are delivered; R-numbers name the milestones, not releases (like E0–E8 for the ESP32).
 
@@ -486,14 +488,16 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 
 | Step | What | Touches | RAM (ESP8266) | Status |
 |---|---|---|---|---|
-| R0 | Residency metrics (baseline) | world.h, renderers (counters), Memory view World pool page, host scripted-camera test | ~60 B | 📝 next |
-| R1 | Unknown is not air | renderer.h (all four renderers), render_output.h, engine settings | 18 B demand bitmap + 1 setting byte | 📝 |
-| R2 | Column summaries and empty prediction | world.h (ring shift / reset), generator.h (read-only), streaming | 72 B | 📝 |
-| R3 | View- and demand-aware load order | world.h `update3DChunkStreamingImpl` | a few bytes | 📝 |
-| R4 | Visibility-aware eviction | world.h `evictFarthestSubChunk`, renderers (touch bits) | 36 B touch bitmaps | 📝 |
-| R5 | Ring-shift coordination | storage.h `serviceDirtySaveQueue`, world.h, physics.h | a few bytes | 📝 |
-| R6 | Shared uniform slabs (measure first) | world.h, storage.h save path, `worldSetVoxel` | 344 B per shared kind, if adopted | 📝 experiment |
-| R7 | Hierarchy above the subchunk (measure first) | renderer.h, world.h | ≤ 20 B | 📝 experiment |
+| R0 | Residency metrics and hardware baseline, flashed before behaviour changes | world.h, renderers (counters), Memory view World pool page, host scripted-camera test | ~60 B | 📝 next |
+| R1 | Unknown is not air: unloaded subchunks stop rendering as air; Air / Fog setting, Air default | renderer.h (all four renderers), render_output.h, engine settings | 18 B | 📝 |
+| R2 | Column summaries and empty prediction; exhaustive host test against every preset and generator version | world.h (ring shift / reset), generator.h (read-only), streaming | 72 B | 📝 |
+| R3 | View- and demand-aware load order: protection bubble, explicit and ray-driven demand, view cone, the rest | world.h `update3DChunkStreamingImpl`, renderers (ray requests) | TBD | 📝 |
+| R4 | Visibility-aware eviction: clean before dirty, never below the class being loaded | world.h `evictFarthestSubChunk`, renderers (touch bits) | 36 B | 📝 |
+| R5 | Ring-shift coordination: save the outgoing edge ahead of the shift | storage.h `serviceDirtySaveQueue`, world.h, physics.h | TBD | 📝 |
+| R6 | Shared uniform slabs (measure-first experiment) | world.h, storage.h save path, `worldSetVoxel` | TBD | 📝 experiment |
+| R7 | Hierarchy above the subchunk (measure-first experiment) | renderer.h, world.h | TBD | 📝 experiment |
+
+**Validation principle.** R0 sets the hardware baseline before any behaviour changes. Every later milestone measures its actual ESP8266 RAM cost (`tools/sram_report.py`, the Memory view) and is validated on the host and on the board as fits it; the figures above are estimates until then. R6 and R7 are adopted only if measurements show their complexity and memory cost are worth it.
 
 **R0 — Residency metrics (baseline).** Measure before changing anything, so every later step has numbers to beat.
 - Per frame, count rays (HDDA, Plane) or columns (V-Sweep) that crossed an `UNLOADED` / `LOADING` subchunk ("holes"), and keep a 144-bit "touched by the renderer" bitmap per pool slot.
@@ -501,9 +505,10 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 - Host: a new scripted-camera test (walk straight across several ring shifts, turn 180°, dig down) on the native build, with the owner's pool sizes (20 and 28 slots) and the default 5×5 window. It prints the same numbers and becomes the benchmark for R1–R5.
 - Hardware: flash R0 with V63 behaviour unchanged, play the same path, keep the capture as the baseline.
 
-**R1 — Unknown is not air.** Rays that reach a subchunk whose residency is not `RESIDENT_*` stop there and draw the fog colour (on the OLED, the fog level of the current output mode), instead of passing through.
-- Each such hit sets that subchunk's bit in an 18-byte demand bitmap (6×6×4), cleared each frame after the streamer reads it (R3).
-- A setting, "Unknown chunks: Air / Fog", keeps the old look for comparison; Air stays the default until the owner has seen Fog on the board.
+**R1 — Unknown is not air.** The renderers learn to recognise unloaded space. A ray (or V-Sweep column) that reaches a subchunk whose residency is not `RESIDENT_*` treats it as unknown: with the setting on Fog it stops there and draws the fog colour (on the OLED, the fog level of the current output mode) instead of passing through.
+- A setting, "Unknown chunks: Air / Fog", keeps the old look for comparison; Air stays the default until the owner has seen Fog on the board. With Air, rays still pass through unknown subchunks as today, but they now know they crossed one.
+- Each frame, the subchunks where rays first met unknown space are recorded in an 18-byte bitmap (6×6×4), which R0's hole count uses and R3 turns into load requests.
+- R1 does not change what gets loaded: it is only about drawing and recognising unknown space. Loading in response to it is R3, a separate milestone.
 - Physics is unchanged (unknown still reads as non-solid there; the spawn and collision protection already keep the player's envelope loaded).
 - Renderer-only change, kept apart from streaming changes as section 9 asks.
 - Validation: host pictures of a half-loaded window (`/set chunks freeze true` after a partial load) for every renderer, on TFT and OLED (`oled_gameplay_check.sh`, goldens updated only for this intended change); fps with Benchmark and `[RENDER-SPLIT]` before and after, since V-Sweep and Plane read one more byte per column.
@@ -513,15 +518,28 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 - Surface subchunks (those holding a column's top) are known before generation, for R3.
 - Validation: a host test that compares the prediction with `generateSubchunk` for every preset, every generator version (0–7) and several seeds over a large area: a predicted-empty subchunk that the generator fills is a failure, whatever the count. Host timing of a sky subchunk vs a surface one; on hardware, stream-tick times in `[STALL]` against the R0 capture.
 
-**R3 — View- and demand-aware load order.** The nearest-first scan becomes a priority scan in the same single pass over the window:
-1. the protection bubble (player body, the subchunk below, the movement lead);
-2. subchunks the renderer asked for (R1 demand bits);
-3. subchunks inside the view cone (yaw ± half FOV plus a margin, integer dot product in the XZ plane), surface subchunks (R2) before others;
-4. everything else.
-Within a class, nearest first. The retry lane, the Stream Budget, the soft-low heap mode and `LOAD_QUEUED` (ESP32 worker) are unchanged.
-- Validation: the R0 test must show fewer holes per frame and faster fill after a turn and after a shift; `streaming_failure_test` and `spawn_pool_retry_test` pass unchanged.
+**R3 — View- and demand-aware load order.** The nearest-first scan becomes a priority scan in the same single pass over the window, fed by two kinds of demand.
 
-**R4 — Visibility-aware eviction.** The renderer marks every pool slot it reads; two alternating bitmaps (18 B each) mean "touched in the last N frames". Victim order:
+*Explicit demand:*
+- the protection bubble around the player (body, the subchunk below, the movement lead);
+- subchunks other engine systems ask for (physics, edits, spawn, teleport).
+
+*Ray-driven demand:*
+- the renderer's rays traverse subchunks in spatial order; when a ray meets an unloaded subchunk, it requests that subchunk;
+- each ray requests **only the first unloaded subchunk it meets** in a traversal, never farther ones along the same ray, even with Unknown chunks set to Air where the ray goes on;
+- once the nearer subchunk is loaded, later traversals reach the next unloaded one and request it. Loading moves outwards along the rays without flooding the scheduler with distant requests.
+
+Priority order, nearest first within each class:
+1. **Player protection bubble:** keeps nearby gameplay safe.
+2. **Explicit and ray-driven demand:** loads what gameplay and rendering actually need.
+3. **Camera view cone** (yaw ± half FOV plus a margin, integer dot product in the XZ plane), surface subchunks (R2) before others: prepares the visible surroundings.
+4. **Remaining subchunks:** background residency work.
+
+The retry lane, the Stream Budget, the soft-low heap mode and `LOAD_QUEUED` (ESP32 worker) are unchanged.
+- R1 and R3 stay separate milestones that complement each other: R1 lets the renderer recognise unloaded space, R3 makes what it found a demand signal.
+- Validation: the R0 test must show fewer holes per frame and faster fill after a turn and after a shift; a host test that a ray requests only the first unloaded subchunk on its path; `streaming_failure_test` and `spawn_pool_retry_test` pass unchanged. RAM measured on the ESP8266.
+
+**R4 — Visibility-aware eviction.** The renderer marks every pool slot it reads; two alternating bitmaps (18 B each, 36 B) mean "touched in the last N frames". Victim order:
 1. never the protection envelope or a slot physics asked for recently (as now);
 2. not touched lately and outside the view cone;
 3. clean before dirty (a dirty victim saves its whole column, which can stall a frame);
