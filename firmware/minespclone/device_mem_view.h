@@ -160,7 +160,9 @@ static const uint8_t MEM_ACT_COMPRESS = 4, MEM_ACT_PICK = 5, MEM_ACT_RECOMPRESS 
 static const uint8_t MEM_ACT_PRINT_PAGE = 8, MEM_ACT_PRINT_ALL = 9;   // V63gg: every page
 static const uint8_t MEM_ACTS_MAX = 10;
 // The menu box shows at most this many rows and scrolls with the cursor.
-static const int MEM_MENU_VIS_TFT = 7, MEM_MENU_VIS_OLED = 5;
+// V63gh: OLED 4 rows (3 + 4 x 10 = 43 px from row 20): the box stays in the blue body (rows 16..63), never the
+// yellow band (rows 0..15); 5 rows were 53 px and reached row 10.
+static const int MEM_MENU_VIS_TFT = 7, MEM_MENU_VIS_OLED = 4;
 static int memMenuFirst(int n, int vis) {
   if (n <= vis) return 0;
   const int c = mem_view_menu_cursor;

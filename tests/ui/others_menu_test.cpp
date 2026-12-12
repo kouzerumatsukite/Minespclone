@@ -190,8 +190,11 @@ int main() {
       // The Log page menu has 8 rows: the box shows a window and follows the cursor to the end and back (wraps).
       mem_view_page = 2; handleMenuAction(0, 0, true);
       for (int k = 0; k < 7; ++k) { handleMenuAction(1, 0, false); renderMenuScreen(); }
-      CHECK(mem_view_menu_cursor == 7 && memMenuFirst(8, oled ? MEM_MENU_VIS_OLED : MEM_MENU_VIS_TFT) == (oled ? 3 : 1));
-      handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == 0 && memMenuFirst(8, 5) == 0);
+      { const int vis = oled ? MEM_MENU_VIS_OLED : MEM_MENU_VIS_TFT;
+        CHECK(mem_view_menu_cursor == 7 && memMenuFirst(8, vis) == 8 - vis);
+        handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == 0 && memMenuFirst(8, vis) == 0); }
+      // V63gh: on the OLED the menu box never reaches the yellow band (rows 0..15).
+      if (oled) CHECK(63 - (3 + MEM_MENU_VIS_OLED * 10) - 1 >= 16);       // the box's top border row is below the band
       handleMenuAction(0, 1, false); mem_view_page = 0; menu_dirty = true;
       pick(3); CHECK(!menu_show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty && mem_view_rows == nullptr); }   // Close
     renderMenuScreen();
