@@ -718,8 +718,23 @@
   }
   #uiScaleLabel { width: 58px; min-width: 52px; height: 28px; padding: 3px 6px; text-align: right; color: var(--muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
   .play-slider-bar button { flex-shrink: 0; height: 38px; }
-  #plotToggle[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
-  #plotToggle:active, #pause:active { transform: translateY(1px); }
+  #plotToggle[aria-pressed="true"], #chunkToggle[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
+  #plotToggle:active, #chunkToggle:active, #pause:active { transform: translateY(1px); }
+  /* V63gv chunk inspector: full-width panel under the viewport and ray inspector. */
+  #chunkLab { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; min-width: 0; }
+  #chunkLab[hidden] { display: none; }
+  #chunkLab .chunk-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 12px; align-items: start; }
+  #chunkCanvas { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 70vh; background: #0b1118; border: 1px solid var(--border-hi); border-radius: 6px; touch-action: none; cursor: grab; }
+  #chunkCanvas:active { cursor: grabbing; }
+  #chunkLegend { display: flex; flex-direction: column; gap: 4px; }
+  #chunkLegend .chunk-key { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; height: auto; min-height: 28px; padding: 4px 8px; text-align: left; font-size: 12.5px; }
+  #chunkLegend .chunk-key[aria-pressed="false"] { opacity: .45; }
+  #chunkLegend .chunk-swatch { width: 14px; height: 14px; border-radius: 3px; box-sizing: border-box; }
+  #chunkLegend .chunk-key.mark .chunk-swatch { border: 2px solid; background: transparent; }
+  #chunkLegend .chunk-key-count { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #chunkDetails { margin: 0; color: var(--muted); font-size: 12.5px; white-space: pre-line; font-variant-numeric: tabular-nums; }
+  .chunk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+  @media (max-width: 960px) { #chunkLab .chunk-body { grid-template-columns: minmax(0, 1fr); } }
 
   /* Main Viewport + Inspector Workspace — vertically centered viewport */
   /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
@@ -1203,7 +1218,8 @@
     <input id="sizeLabel" aria-label="Screen size in pixels" type="number" min="256" max="960" step="16" value="512">
     </div>
     <input type="checkbox" id="showPlot" checked hidden>
-    <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab">Show ray slice plot</button>
+    <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab" title="Show or hide the ray inspector">Ray inspector</button>
+    <button type="button" id="chunkToggle" aria-pressed="false" aria-controls="chunkLab" title="Show or hide the chunk inspector">Chunk inspector</button>
   </div>
 
   <div id="playLayout">
@@ -1347,7 +1363,7 @@
 
     <section id="rayLab" class="panel">
       <div class="card-header">
-        <h2 id="rayTraceTitle">Ray slice inspector · HDDA reference</h2><label class="field">Trace <select id="rayTraceSource"><option value="auto" selected>Follow renderer</option><option value="hdda">HDDA reference</option><option value="sweep">Y-Sweep native</option><option value="plane">Plane Sweep native</option></select></label>
+        <h2 id="rayTraceTitle">Ray inspector · HDDA reference</h2><label class="field">Trace <select id="rayTraceSource"><option value="auto" selected>Follow renderer</option><option value="hdda">HDDA reference</option><option value="sweep">Y-Sweep native</option><option value="plane">Plane Sweep native</option></select></label>
       </div>
       <p class="inspector-desc">Click or drag across the viewport to select a row (Y) or column (X) and its ray. Hover anywhere in the plot to select the closest ray direction, even beyond its hit. Hover a pixel on the selected slice to isolate its path. Click the plot to lock a ray; click again to unlock. Left-drag to pan; wheel to zoom.</p>
       <div class="inspector-controls">
@@ -1402,6 +1418,21 @@
       <small class="legend" id="rayPlotLegend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
     </section>
   </div>
+  <section id="chunkLab" class="panel" hidden aria-label="Chunk inspector">
+    <div class="card-header">
+      <h2>Chunk inspector · streaming window residency</h2>
+      <div class="chunk-tools">
+        <label><input type="checkbox" id="chunkFollow"> Turn with player</label>
+        <button type="button" id="chunkReset" title="Put the camera back behind the player">Reset view</button>
+      </div>
+    </div>
+    <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. Click a legend row to hide or show that state.</p>
+    <div class="chunk-body">
+      <canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas>
+      <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
+    </div>
+    <p id="chunkDetails"></p>
+  </section>
 
   <section class="panel" aria-label="Browser engine limits">
     <div class="card-header"><h2>Live engine limits</h2><span id="limitInfo" class="legend"></span></div>
@@ -1463,6 +1494,7 @@
 </div>
 
 <script src="lab.js"></script>
+<script src="chunk_inspector.js"></script>
 <script src="scene.js"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
@@ -1480,7 +1512,7 @@ function createRayInspector(lab) {
   const hddaLegend = originalRayPlotLegend ??= $('rayPlotLegend').innerHTML;
   function syncTraceLabels() {
     
-    $('rayTraceTitle').textContent = 'Ray slice inspector · '+(nativeTrace?'Y-Sweep native':planeTrace?(/^[3],/.test($('mode').value)?'Plane AoS ':'Plane SoA ')+traceWidth+' native':'HDDA reference');
+    $('rayTraceTitle').textContent = 'Ray inspector · '+(nativeTrace?'Y-Sweep native':planeTrace?(/^[3],/.test($('mode').value)?'Plane AoS ':'Plane SoA ')+traceWidth+' native':'HDDA reference');
     for(const [id,normal,native] of [['Steps','Traversal steps','XZ boundary events'],['Descents','Descents','Finer XZ probes'],['Exits','Completed exits','XZ macro exits'],['Skips','Skip calls','XZ skip attempts']]) $('rayLabel'+id).textContent=nativeTrace?native:normal;
     for(const id of ['Packets','Rejects','Columns']) $('ray'+id+'Row').hidden=!nativeTrace;
     for(const id of ['Cache','CacheMiss','Reuse','Planes']) $('ray'+id+'Row').hidden=!planeTrace;
@@ -1939,7 +1971,7 @@ function createRayInspector(lab) {
 </script>
 <script>
 const $ = id => document.getElementById(id);
-let lab, rayInspector, wasmBytes;
+let lab, rayInspector, wasmBytes, chunkInspector = null;
 const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
 const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","uiScale":"75","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
 const snapshotIds=['outputMode','mode','screenSize','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
@@ -2632,6 +2664,7 @@ function refreshLive() {
   );
 }
   rayInspector.refresh(lastResult, trace);
+  if (chunkInspector && !$('chunkLab').hidden) chunkInspector.refresh();
   $('liveStatus').textContent = paused ? 'Paused' : 'Live';
   const [steps,requested,cols,capacity,used] = lab.limitInfo();
   $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
@@ -2717,6 +2750,25 @@ $('plotToggle').onclick = () => {
   $('showPlot').onchange();
   rememberPreferences();
 };
+// V63gv chunk inspector. The engine proxy follows scene reloads, which replace `lab`.
+const chunkVisibleKey = 'minespclone:chunk-inspector:visible';
+function setChunkInspectorVisible(show) {
+  $('chunkLab').hidden = !show;
+  $('chunkToggle').setAttribute('aria-pressed', String(show));
+  try { localStorage.setItem(chunkVisibleKey, show ? '1' : '0'); } catch (e) {}
+  if (show && chunkInspector) chunkInspector.refresh(true);
+}
+function setupChunkInspector() {
+  if (chunkInspector || typeof createChunkInspector !== 'function') return;
+  chunkInspector = createChunkInspector({ chunkInspect: () => lab && lab.chunkInspect ? lab.chunkInspect() : null },
+    { canvas: $('chunkCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow') }, localStorage);
+  $('chunkReset').onclick = () => chunkInspector.resetView();
+  window.addEventListener('resize', () => { if (!$('chunkLab').hidden) chunkInspector.redraw(); });
+  let show = false;
+  try { show = localStorage.getItem(chunkVisibleKey) === '1'; } catch (e) {}
+  setChunkInspectorVisible(show);
+}
+$('chunkToggle').onclick = () => setChunkInspectorVisible($('chunkLab').hidden);
 $('showPlot').onchange = () => {
   $('rayLab').hidden = !$('showPlot').checked;
   $('playLayout').classList.toggle('solo', !$('showPlot').checked);
@@ -2849,6 +2901,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
     const limits=saved&&Array.isArray(saved.limits)?saved.limits:(bootScene&&Array.isArray(bootScene.limits)?bootScene.limits:[255,2048,31]);
     if(!lab.limits(...limits))throw Error('Could not apply startup limits');
     rayInspector = createRayInspector(lab);
+    setupChunkInspector();
     paintPalette();
     $('seed').value = lab.worldSeed();
     $('generator').value = lab.generator();
