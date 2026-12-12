@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gs — Grey OLED: Mux high row (planes on 16..64 rows)
+**Timestamp:** 2026-12-12 23:26 WITA (UTC+08:00)
+New tuning row Mux high (16..64, default 64, saved, /oled2.cfg v11): planes use A8 (N-1) with offset / start line moved so they skip the parked rows; 48 rows scan 4/3 as often.
+Details: [V63gs_Mux_High.md](version_history/V63gs_Mux_High.md)
+
 # V63gr — Others > Experimental > Demo mode (Auto / Always / Off); desktop input ends the demo
 **Timestamp:** 2026-12-12 22:46 WITA (UTC+08:00)
 Desktop and browser simulator keys / mouse now end the demo camera (they never did); new Demo mode row, saved at EEPROM +20, Auto by default.
