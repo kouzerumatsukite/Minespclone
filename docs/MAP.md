@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-12 15:39:09 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `548fe66ae7e3` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-12 15:54:55 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `d4b9dc0962cf` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -51,7 +51,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/physics.h` | 6762 | 146 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/renderer.h` | 81281 | 1694 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
-| `firmware/minespclone/device_platform.h` | 30907 | 697 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
+| `firmware/minespclone/device_platform.h` | 31252 | 708 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 10591 | 199 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 22852 | 481 | appSetup / appLoop and camera command handling. |
 | `firmware/minespclone/device_ui.h` | 94623 | 1950 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
@@ -142,9 +142,9 @@ engineStepPhysics:3
 
 RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasSidePixel:53, atlasTopPixel:69, renderSky:103, rgb565:111, initTexturesAndPalette:126, hddaEmptySize:165, CubeExit:177, cubeCount8:178, cubeExit8:186, cubeAdvance:204, hddaSkipCube:211, blendSkyFog:249, traceRaySpecialized:272, traceCrosshairRay:453, renderRowStart:485, renderStripsSpecialized:492, sweepOccupancy:577, sweepRange:590, reciprocalRefine:619, reciprocalNoDiv:626, sweepDelta:643, sweepShade:662, sweepAdvance:676, sweepChunkY:681, sweepColumn:702, renderVerticalSweep:910, PlaneLaneStorage:949, PlaneLaneView:959, planeLaneView:967, releasePlaneLanesSoA:982, preparePlaneLanesSoA:995, PlaneLane:1011, releasePlaneLanesAoS:1022, preparePlaneLanesAoS:1029, PlaneMask:1043, planeSelectAxis:1056, renderPlaneSweepSoA:1071, renderPlaneSweepAoS:1337, engineRenderViewport:1605
 
-### `firmware/minespclone/device_platform.h` (697 lines)
+### `firmware/minespclone/device_platform.h` (708 lines)
 
-platformHeapTraceP:31, MinespcloneSSD1306Panel:120, LGFX_SSD1306:125, displayI2cProbe:180, displayI2cRecover:205, displayFindOled:221, displayUsePins:228, displayDetect:235, platformOledMenuDrawPixel:271, platformOledMenuClear:280, platformOledDirectProbe:286, platformSsd1306Clean:304, platformBeginSsd1306Menu:313, platformPresentOledMenu:330, LGFX_ESP8266_ST7735:340, platformSaveUiBegin:388, platformSaveUiProgress:390, platformIoProbe:408, platformOpen:416, platformFileWrite:428, platformFileRead:434, platformFileSize:446, platformFileTruncate:452, platformFileSeek:465, platformFileFlush:471, platformFileClose:476, platformFinishWrite:481, platformExists:486, platformMkdir:492, platformRemoveDirectory:497, platformRemove:529, platformRename:535, platformNextDirty:541, platformVisitRegionFiles:564, platformMaxFreeBlock:588, platformHeapFragPct:595, platformIramUsed:608, platformIramTotal:617, platformDramStatic:624, platformHeapTotal:634, platformFreeStack:643, platformYield:654, platformSavePollCancel:663, platformPixels:689
+platformHeapTraceP:31, MinespcloneSSD1306Panel:124, LGFX_SSD1306:129, displayI2cProbe:184, displayI2cRecover:209, displayFindOled:225, displayUsePins:232, displayDetect:239, platformOledMenuDrawPixel:275, platformOledMenuClear:284, platformOledDirectProbe:290, platformSsd1306Clean:308, platformBeginSsd1306Menu:317, platformPresentOledMenu:334, LGFX_ESP8266_ST7735:344, platformSaveUiBegin:392, platformSaveUiProgress:394, platformIoProbe:412, platformOpen:420, platformFileWrite:432, platformFileRead:438, platformFileSize:450, platformFileTruncate:456, platformFileSeek:469, platformFileFlush:475, platformFileClose:480, platformFinishWrite:485, platformExists:490, platformMkdir:496, platformRemoveDirectory:501, platformRemove:533, platformRename:539, platformNextDirty:545, platformVisitRegionFiles:568, platformMaxFreeBlock:592, platformHeapFragPct:599, platformIramUsed:612, platformIramTotal:621, platformDramStatic:628, platformHeapTotal:638, platformFlashChipSize:647, platformFreeStack:654, platformYield:665, platformSavePollCancel:674, platformPixels:700
 
 ### `firmware/minespclone/device_session.h` (199 lines)
 

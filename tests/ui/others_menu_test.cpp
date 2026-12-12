@@ -175,11 +175,25 @@ int main() {
     handleMenuAction(0, 0, true); CHECK(mem_view_menu && mem_view_menu_cursor == 0); renderMenuScreen();
     handleMenuAction(0, 0, true); CHECK(!mem_view_menu && menu_show_mem_diag);   // Reset
     { const MemDiag d = memDiagSample(); CHECK(d.peak == 25000 && d.low == 25000); }
-    handleMenuAction(0, 0, true); handleMenuAction(1, 0, false); handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == 2);
-    handleMenuAction(0, 0, true); CHECK(!mem_view_menu && menu_show_mem_diag);   // Cancel
-    handleMenuAction(0, 0, true); handleMenuAction(0, 1, false); CHECK(!mem_view_menu && mem_view_page == 0);   // Left/Right close the menu
-    handleMenuAction(0, 0, true); handleMenuAction(1, 0, false); renderMenuScreen();
-    handleMenuAction(0, 0, true); CHECK(!menu_show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty && mem_view_rows == nullptr);   // Close
+    // V63gg: the menu is Reset, Print page, Print all, Close, Cancel; Up/Down move (wrapping), the box scrolls.
+    { uint8_t acts[MEM_ACTS_MAX]; const int n = memViewMenuItems(0, acts);
+      CHECK(n == 5 && acts[1] == MEM_ACT_PRINT_PAGE && acts[2] == MEM_ACT_PRINT_ALL && acts[3] == MEM_ACT_CLOSE && acts[4] == MEM_ACT_CANCEL);
+      auto pick = [&](int idx) { handleMenuAction(0, 0, true); for (int k = 0; k < idx; ++k) handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == idx); renderMenuScreen(); handleMenuAction(0, 0, true); };
+      Serial.out.clear(); pick(1);                                                   // Print page
+      CHECK(Serial.out.find("[MEMVIEW] Heap | Free heap = 25000 B, ") != std::string::npos && Serial.out.find("[MEMVIEW] World pool") == std::string::npos);
+      CHECK(Serial.out.find("Peak free = ") != std::string::npos && Serial.out.find("Peak free:") == std::string::npos);
+      Serial.out.clear(); pick(2);                                                   // Print all
+      CHECK(Serial.out.find("[MEMVIEW] Firmware | Version = ") != std::string::npos && Serial.out.find("[MEMVIEW] Log | ") != std::string::npos);
+      CHECK(!mem_view_menu && menu_show_mem_diag);
+      pick(4); CHECK(!mem_view_menu && menu_show_mem_diag);                          // Cancel
+      handleMenuAction(0, 0, true); handleMenuAction(0, 1, false); CHECK(!mem_view_menu && mem_view_page == 0);   // Left/Right close the menu
+      // The Log page menu has 8 rows: the box shows a window and follows the cursor to the end and back (wraps).
+      mem_view_page = 2; handleMenuAction(0, 0, true);
+      for (int k = 0; k < 7; ++k) { handleMenuAction(1, 0, false); renderMenuScreen(); }
+      CHECK(mem_view_menu_cursor == 7 && memMenuFirst(8, oled ? MEM_MENU_VIS_OLED : MEM_MENU_VIS_TFT) == (oled ? 3 : 1));
+      handleMenuAction(1, 0, false); CHECK(mem_view_menu_cursor == 0 && memMenuFirst(8, 5) == 0);
+      handleMenuAction(0, 1, false); mem_view_page = 0; menu_dirty = true;
+      pick(3); CHECK(!menu_show_mem_diag && app_state == STATE_MENU_OTHERS && menu_dirty && mem_view_rows == nullptr); }   // Close
     renderMenuScreen();
   }
   if (oled_menu_canvas.pixels) { bool any = false; for (int i = 0; i < 1024; ++i) any |= oled_menu_canvas.pixels[i] != 0; CHECK(any); }

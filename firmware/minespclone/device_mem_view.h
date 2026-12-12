@@ -66,10 +66,11 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     L.bar(platformFlashP("Free heap"), d.free, d.peak, MEM_C_GREEN);
     L.bar(platformFlashP("Largest block"), d.block, d.peak, MEM_C_CYAN);
     L.bar(platformFlashP("Lowest free"), d.low, d.peak, MEM_C_ORANGE);
-    L.bytes(platformFlashP("Peak free:"), d.peak, MEM_C_WHITE);
+    L.bytes(platformFlashP("Peak free"), d.peak, MEM_C_WHITE);
     L.bytes(platformFlashP("Stack"), d.stack);
     MemRow* m = L.text(platformFlashP("Frag")); if (m) platformSnprintf(m->value, sizeof m->value, "%u%%", (unsigned)d.frag);
     L.bytes(platformFlashP("Heap total"), heapTotal);
+    L.bytes(platformFlashP("This view"), (uint32_t)sizeof(MemRowList));   // V63gg: its rows are in the numbers above while open
   } else if (page == 1) {                              // World pool: bars against the heap total
     const uint32_t poolBytes = (uint32_t)allocated_pool_capacity * (uint32_t)sizeof(SubChunk);
     if (!subchunk_pool) { MemRow* m = L.text(platformFlashP("No world loaded"), MEM_C_WHITE); (void)m; }
@@ -124,7 +125,7 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     if (m) platformFlashCopy(m->value, sizeof m->value, platformFlashP(__DATE__ " " __TIME__));
     const uint32_t sketch = ESP.getSketchSize(), space = ESP.getFreeSketchSpace();
     L.bar(platformFlashP("Sketch"), sketch, sketch + space, MEM_C_GREEN);
-    L.bytes(platformFlashP("Flash chip"), ESP.getFlashChipRealSize());
+    L.bytes(platformFlashP("Flash chip"), platformFlashChipSize());
     if (flashguard::state.known) L.bar(platformFlashP("LittleFS used"), flashguard::state.used, flashguard::state.total, MEM_C_CYAN);
     const uint32_t iram = platformIramUsed(), dram = platformDramStatic();
     if (iram) {
@@ -156,11 +157,20 @@ static const int MEM_OLED_BODY_Y = 26, MEM_OLED_BODY_H = 38; // caption row at 1
 // ---- the per-page menu (Select)
 static const uint8_t MEM_ACT_RESET = 1, MEM_ACT_CLOSE = 2, MEM_ACT_CANCEL = 3;
 static const uint8_t MEM_ACT_COMPRESS = 4, MEM_ACT_PICK = 5, MEM_ACT_RECOMPRESS = 6, MEM_ACT_UNCOMPRESS = 7;   // V63gf: Log page
-static const uint8_t MEM_ACTS_MAX = 8;
+static const uint8_t MEM_ACT_PRINT_PAGE = 8, MEM_ACT_PRINT_ALL = 9;   // V63gg: every page
+static const uint8_t MEM_ACTS_MAX = 10;
+// The menu box shows at most this many rows and scrolls with the cursor.
+static const int MEM_MENU_VIS_TFT = 7, MEM_MENU_VIS_OLED = 5;
+static int memMenuFirst(int n, int vis) {
+  if (n <= vis) return 0;
+  const int c = mem_view_menu_cursor;
+  return c < vis ? 0 : (c - vis + 1 > n - vis ? n - vis : c - vis + 1);
+}
 static int memViewMenuItems(uint8_t page, uint8_t* acts) {
   int n = 0;
   if (page == 0) acts[n++] = MEM_ACT_RESET;
   if (page == 2) { acts[n++] = MEM_ACT_COMPRESS; acts[n++] = MEM_ACT_PICK; acts[n++] = MEM_ACT_RECOMPRESS; acts[n++] = MEM_ACT_UNCOMPRESS; }
+  acts[n++] = MEM_ACT_PRINT_PAGE; acts[n++] = MEM_ACT_PRINT_ALL;
   acts[n++] = MEM_ACT_CLOSE; acts[n++] = MEM_ACT_CANCEL;
   return n;
 }
@@ -171,6 +181,8 @@ static const char* memViewActNameP(uint8_t a) {
   if (a == MEM_ACT_PICK) return platformFlashP("Compress selected");
   if (a == MEM_ACT_RECOMPRESS) return platformFlashP("Recompress all");
   if (a == MEM_ACT_UNCOMPRESS) return platformFlashP("Uncompress all");
+  if (a == MEM_ACT_PRINT_PAGE) return platformFlashP("Print page to log");
+  if (a == MEM_ACT_PRINT_ALL) return platformFlashP("Print all to log");
   return platformFlashP("Cancel");
 }
 
@@ -223,19 +235,25 @@ static void memViewDrawBodyTft() {
 }
 static void memViewDrawMenuTft() {
   uint8_t acts[MEM_ACTS_MAX]; const int n = memViewMenuItems(mem_view_page, acts);
-  const int bx = 10, bw = SCREEN_W - 20, bh = 8 + n * 12, by = n > 4 ? 32 : 40;
+  const int vis = n < MEM_MENU_VIS_TFT ? n : MEM_MENU_VIS_TFT, first = memMenuFirst(n, vis);
+  const int bx = 10, bw = SCREEN_W - 20, bh = 8 + vis * 12, by = vis > 4 ? 24 : 40;
   const uint16_t box = rgb565(20, 35, 60);
   lcd.fillRect(bx, by, bw, bh, box);
   lcd.drawRect(bx, by, bw, bh, TFT_CYAN);
   char name[24];
-  for (int i = 0; i < n; ++i) {
-    const int y = by + 4 + i * 12;
+  for (int v = 0; v < vis; ++v) {
+    const int i = first + v, y = by + 4 + v * 12;
     const bool sel = i == mem_view_menu_cursor;
-    if (sel) lcd.fillRect(bx + 2, y - 1, bw - 4, 11, rgb565(40, 90, 140));
+    if (sel) lcd.fillRect(bx + 2, y - 1, bw - 4 - (n > vis ? 4 : 0), 11, rgb565(40, 90, 140));
     platformFlashCopy(name, sizeof name, memViewActNameP(acts[i]));
-    menuFontBeginTft(sel ? rgb565(40, 90, 140) : box, bx + 2, bx + bw - 2);
+    menuFontBeginTft(sel ? rgb565(40, 90, 140) : box, bx + 2, bx + bw - 6);
     menuFontTextTftRaw(name, bx + 6, y, sel ? TFT_WHITE : rgb565(170, 170, 190));
     menuFontEndTft();
+  }
+  if (n > vis) {                                        // scroll thumb inside the box
+    const int th = (bh - 4) * vis / n, ty = by + 2 + (bh - 4 - th) * first / (n - vis);
+    lcd.fillRect(bx + bw - 5, by + 2, 2, bh - 4, rgb565(40, 48, 64));
+    lcd.fillRect(bx + bw - 5, ty, 2, th, TFT_CYAN);
   }
 }
 static void memViewDrawCaptionTft() {
@@ -311,18 +329,43 @@ static void renderOledMemDiag() {
   }
   if (mem_view_menu) {                                  // the page menu, a framed box over the body
     uint8_t acts[MEM_ACTS_MAX]; const int n = memViewMenuItems(mem_view_page, acts);
-    const int rh = n > 4 ? 9 : 10, bh = 3 + n * rh, by = 63 - bh;
+    const int vis = n < MEM_MENU_VIS_OLED ? n : MEM_MENU_VIS_OLED, first = memMenuFirst(n, vis);
+    const int rh = 10, bh = 3 + vis * rh, by = 63 - bh;
     c.fillRect(4, by - 1, OLED_MENU_W - 8, bh + 1, false);
     c.fillRect(4, by - 1, OLED_MENU_W - 8, 1, true); c.fillRect(4, 63, OLED_MENU_W - 8, 1, true);
     c.fillRect(4, by - 1, 1, bh + 1, true); c.fillRect(OLED_MENU_W - 5, by - 1, 1, bh + 1, true);
-    for (int i = 0; i < n; ++i) {
-      const int ry = by + 1 + i * rh;
+    const int hw = OLED_MENU_W - 12 - (n > vis ? 3 : 0);
+    for (int v = 0; v < vis; ++v) {
+      const int i = first + v, ry = by + 1 + v * rh;
       const bool sel = i == mem_view_menu_cursor;
-      if (sel) c.fillRect(6, ry, OLED_MENU_W - 12, rh - 1, true);
+      if (sel) c.fillRect(6, ry, hw, rh, true);          // V63gg: one pixel taller (was rh - 1)
       platformFlashCopy(name, sizeof name, memViewActNameP(acts[i]));
-      c.drawTextClipped(9, ry + 1, name, !sel, OLED_MENU_W - 18);
+      c.drawTextClipped(9, ry + 1, name, !sel, hw - 4);
+    }
+    if (n > vis) {                                      // scroll thumb
+      const int th = (bh - 2) * vis / n, ty = by + (bh - 2 - th) * first / (n - vis);
+      c.fillRect(OLED_MENU_W - 8, by, 1, bh - 1, true);
+      c.fillRect(OLED_MENU_W - 9, ty, 2, th, true);
     }
   }
+}
+
+// V63gg: print Memory view to the log: one line per row, "[MEMVIEW] <page> | <label> = <value>, <pct>%".
+static void memViewPrintPage(uint8_t page, MemRowList& L) {
+  memViewBuild(page, L);
+  char pname[24]; platformFlashCopy(pname, sizeof pname, memViewPageNameP(page));
+  for (int i = 0; i < L.n; ++i) {
+    const MemRow& r = L.r[i];
+    if (r.pct >= 0) platformLog("[MEMVIEW] %s | %s = %s, %d%%\n", pname, r.label, r.value, (int)r.pct);
+    else if (r.value[0]) platformLog("[MEMVIEW] %s | %s = %s\n", pname, r.label, r.value);
+    else platformLog("[MEMVIEW] %s | %s\n", pname, r.label);
+  }
+}
+static void memViewPrint(bool all) {
+  MemRowList* LP = memViewRows(); if (!LP) return;
+  platformLog("[MEMVIEW] ---- Memory view " MINESPCLONE_VERSION ", uptime %lu s ----\n", (unsigned long)(millis() / 1000UL));
+  if (all) { for (uint8_t p = 0; p < MEM_VIEW_PAGES; ++p) memViewPrintPage(p, *LP); }
+  else memViewPrintPage(mem_view_page, *LP);
 }
 
 // ---- input (from handleMenuAction)
@@ -335,6 +378,7 @@ static void memViewInput(int nav_dir, int adj_dir, bool select_pressed) {
       const uint8_t a = acts[mem_view_menu_cursor < n ? mem_view_menu_cursor : n - 1];
       mem_view_menu = false; menu_dirty = true;
       if (a == MEM_ACT_RESET) { memDiagReset(); platformLog("[MEM] view: peak and lowest reset\n"); }
+      else if (a == MEM_ACT_PRINT_PAGE || a == MEM_ACT_PRINT_ALL) memViewPrint(a == MEM_ACT_PRINT_ALL);   // V63gg
       else if (a == MEM_ACT_CLOSE) { menu_show_mem_diag = false; mem_diag_dirty = false; menu_sync_req = true; memViewFreeRows(); }
       else if (a == MEM_ACT_COMPRESS || a == MEM_ACT_RECOMPRESS || a == MEM_ACT_UNCOMPRESS) {   // V63gf
         memViewFreeRows();

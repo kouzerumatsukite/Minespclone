@@ -35,7 +35,11 @@ static inline void platformHeapTraceP(const char* label_pgm) {
   platformSerialPrintf("[HEAP] %-24s free=%u maxBlock=%u\n",
                 label,
                 (unsigned)ESP.getFreeHeap(),
+#if defined(ESP32)
+                (unsigned)ESP.getMaxAllocHeap());   // V63gg: the ESP32 core has no getMaxFreeBlockSize
+#else
                 (unsigned)ESP.getMaxFreeBlockSize());
+#endif
 #else
   (void)label_pgm;
 #endif
@@ -638,6 +642,13 @@ static inline uint32_t platformHeapTotal() {       // the whole heap region (fre
   return (uint32_t)(0x3FFFC000UL - (uintptr_t)_heap_start);
 #else
   return 37344U;
+#endif
+}
+static inline uint32_t platformFlashChipSize() {    // V63gg: the ESP32 core has no getFlashChipRealSize
+#if defined(ESP32)
+  return ESP.getFlashChipSize();
+#else
+  return ESP.getFlashChipRealSize();
 #endif
 }
 static inline uint32_t platformFreeStack() {
