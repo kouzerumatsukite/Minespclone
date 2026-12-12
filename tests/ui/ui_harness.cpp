@@ -51,6 +51,7 @@ static void resetWorld() {
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
   menu_show_mem_diag = false;   // V63ga
   logconv::cancel(); logconv::st = logconv::State{}; log_pick_mode = false;   // V63gf
+  usbhost::end(); usb_host_enabled = false;   // V63gm: the Experimental row turns the host on
   menu_erase_level = 0;   // V63cu: the reset confirmation never carries over between snapshot actions
   log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;   // V63dg
   log_px1_table_index = LOG_PX1_TABLE_DEFAULT;     // V63dh

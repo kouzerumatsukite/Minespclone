@@ -1057,6 +1057,24 @@ MENU_ACT(maExPx1Bench) {
   else px1bench::start();
   menuRedraw();
 }
+// V63gm: USB keyboard / mouse host. The value says what it found: OFF, ON (looking), KEYB, MOUSE, KB+MS.
+MENU_VAL(mvExUsbHost) {
+  switch (usbhost::state()) {
+    case 0: return MENU_STR("OFF");
+    case 1: return MENU_STR("ON");
+    case 2: return MENU_STR("KEYB");
+    case 3: return MENU_STR("MOUSE");
+    default: return MENU_STR("KB+MS");
+  }
+}
+MENU_ACT(maExUsbHost) {
+  (void)in;
+  usb_host_enabled = !usb_host_enabled;
+  if (usb_host_enabled) { if (!usbhost::begin()) usb_host_enabled = false; }
+  else usbhost::end();
+  saveConfig();
+  menuRedraw();
+}
 MENU_ACT(maExSettings) { if (in.select) menuEraseAsk(1); }
 MENU_ACT(maExSettingsLogs) { if (in.select) menuEraseAsk(2); }
 MENU_ACT(maExFactory) { if (in.select) menuEraseAsk(3); }
@@ -1171,6 +1189,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_OTHERS_MEMORY, nullptr, maOtMemory, nullptr },
   { MENU_ITEM_OTHERS_RESET, nullptr, maOtReset, nullptr },
   { MENU_ITEM_EXP_PX1_BENCH, mvExPx1Bench, maExPx1Bench, nullptr },
+  { MENU_ITEM_EXP_USB_HOST, mvExUsbHost, maExUsbHost, nullptr },
   { MENU_ITEM_EXP_RESET_SETTINGS, nullptr, maExSettings, nullptr },
   { MENU_ITEM_EXP_RESET_SETTINGS_LOGS, nullptr, maExSettingsLogs, nullptr },
   { MENU_ITEM_EXP_FACTORY_RESET, nullptr, maExFactory, nullptr },
@@ -1846,7 +1865,8 @@ static void updateMenuInput() {
   int nav_dir = 0, adj_dir = 0;
   bool sel = false;
 
-  uint16_t km = ws_ctrl.key_mask;
+  uint16_t km = ws_ctrl.key_mask | usbhost::keys();     // V63gm: a USB keyboard works like the web one
+  { int32_t dx, dy; usbhost::takeMouse(dx, dy); (void)usbhost::takePresses(); }   // not used in menus: drop them
   uint16_t rising = km & ~prev_ws_mask;
   prev_ws_mask = km;
 

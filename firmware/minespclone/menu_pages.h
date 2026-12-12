@@ -38,10 +38,10 @@ MENU_ITEMS(menu_items_log_trim, MENU_ITEM_LOG_TRIM_CANCEL, MENU_ITEM_LOG_TRIM_CO
 // V63ct: Others (About opens a scrollable text screen; Reset restarts the board) and an empty Experimental page.
 MENU_ITEMS(menu_items_others, MENU_ITEM_OTHERS_ABOUT, MENU_ITEM_OTHERS_MEMORY, MENU_ITEM_OTHERS_EXPERIMENTAL, MENU_ITEM_OTHERS_RESET, MENU_ITEM_OTHERS_BACK);
 // V63cu: three resets, each through the shared confirmation page (menu_erase_level says which one).
-MENU_ITEMS(menu_items_experimental, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_RESET_SETTINGS, MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET,
+MENU_ITEMS(menu_items_experimental, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_USB_HOST, MENU_ITEM_EXP_RESET_SETTINGS, MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET,
            MENU_ITEM_EXPERIMENTAL_BACK);
 // V63dz: on OLED-only boards Experimental also has OLED Special Mode (menuPageDefFor picks this list).
-MENU_ITEMS(menu_items_experimental_oled, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_OLED_SPECIAL, MENU_ITEM_EXP_RESET_SETTINGS,
+MENU_ITEMS(menu_items_experimental_oled, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_OLED_SPECIAL, MENU_ITEM_EXP_USB_HOST, MENU_ITEM_EXP_RESET_SETTINGS,
            MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET, MENU_ITEM_EXPERIMENTAL_BACK);
 // V63ea: every grey-mode setting is adjusted inside the tuning demo (its HUD); the page only has these.
 MENU_ITEMS(menu_items_oled_special, MENU_ITEM_OLED2_GAMEPLAY, MENU_ITEM_OLED2_DEMO, MENU_ITEM_OLED2_PROBE, MENU_ITEM_OLED2_BACK);

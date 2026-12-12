@@ -71,14 +71,15 @@
 [WIFI_MODE c2] row1="STA (Station) only. Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or mines" (329px) row2="" (0px) maxT=375 hash_start=575D7064 hash_end=071E6EC2
 [OTHERS c0] row1="Version, credits and the story so far. Scroll with up/down; Select returns." (257px) row2="" (0px) maxT=133 hash_start=6FC3C6C3 hash_end=9BEBCDB9
 [OTHERS c1] row1="Live heap monitor: free heap, largest free block and the lowest free heap, as bars against the " (326px) row2="" (0px) maxT=391 hash_start=E6F08147 hash_end=309B2152
-[OTHERS c2] row1="Features being tried out: the PX1 benchmark, OLED 2-bit mode (OLED boards), settings and factor" (341px) row2="" (0px) maxT=247 hash_start=9B888CB2 hash_end=33E98254
+[OTHERS c2] row1="Features being tried out: the PX1 benchmark, USB keyboard, OLED 2-bit mode (OLED boards), setti" (344px) row2="" (0px) maxT=300 hash_start=9B888CB2 hash_end=33E98254
 [OTHERS c3] row1="Restart the board now. Frees all memory, for example after a world failed to start. Settings an" (330px) row2="" (0px) maxT=361 hash_start=C7FA5351 hash_end=D9B2E320
 [OTHERS c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=22DB5EFB hash_end=22DB5EFB
-[EXPERIMENTAL c0] row1="Times every log option on this board. Plain text and each PX1 window and table on 32 KB of your" (333px) row2="" (0px) maxT=428 hash_start=937C8014 hash_end=9866B06A
-[EXPERIMENTAL c1] row1="All settings to defaults, including the saved Wi-Fi network (reach it again at 192.168.4.1). Wo" (326px) row2="" (0px) maxT=355 hash_start=9F8EC6F4 hash_end=E66295DE
-[EXPERIMENTAL c2] row1="Settings to defaults and every session log deleted. Saved worlds stay. Asks first, then restart" (327px) row2="" (0px) maxT=209 hash_start=F9A076BC hash_end=D3574878
-[EXPERIMENTAL c3] row1="Erase everything: settings and the whole flash file system (worlds, logs, files), like a fresh " (324px) row2="" (0px) maxT=310 hash_start=8BB5A589 hash_end=EADA1A8C
-[EXPERIMENTAL c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=5704A467 hash_end=5704A467
+[EXPERIMENTAL c0] row1="Times every log option on this board. Plain text and each PX1 window and table on 32 KB of your" (333px) row2="" (0px) maxT=428 hash_start=A0B1E446 hash_end=F3246614
+[EXPERIMENTAL c1] row1="USB keyboard / mouse (ESP8266). D+ to D8, D- to D3, 5 V and GND. Low-speed devices only. WASD, " (356px) row2="" (0px) maxT=403 hash_start=30FBED87 hash_end=22393019
+[EXPERIMENTAL c2] row1="All settings to defaults, including the saved Wi-Fi network (reach it again at 192.168.4.1). Wo" (326px) row2="" (0px) maxT=355 hash_start=57A27D84 hash_end=FC65896E
+[EXPERIMENTAL c3] row1="Settings to defaults and every session log deleted. Saved worlds stay. Asks first, then restart" (327px) row2="" (0px) maxT=209 hash_start=2AA18314 hash_end=740E3920
+[EXPERIMENTAL c4] row1="Erase everything: settings and the whole flash file system (worlds, logs, files), like a fresh " (324px) row2="" (0px) maxT=310 hash_start=ACBCB5D1 hash_end=D03345E4
+[EXPERIMENTAL c5] row1="" (0px) row2="" (0px) maxT=0 hash_start=E73602F3 hash_end=E73602F3
 [ERASE_CONFIRM c0] row1="Keep everything and go back." (99px) row2="" (0px) maxT=0 hash_start=ECABCC1B hash_end=ECABCC1B
 [ERASE_CONFIRM c1] row1="Cannot be undone. Erases what the title says, then restarts the board." (241px) row2="" (0px) maxT=117 hash_start=E2719AF1 hash_end=FF03B1B8
 [LOG_CONVERT c0] row1="Compress every plain .txt log into PX1 with the best window that fits the heap now. Each file i" (325px) row2="" (0px) maxT=422 hash_start=9DF56F34 hash_end=1152B9FA

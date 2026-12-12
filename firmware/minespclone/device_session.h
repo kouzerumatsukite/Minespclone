@@ -51,13 +51,15 @@ static uint8_t wifi_manager_connect_state = 0;
 static void saveConfig();
 static bool startWorldFromMenu();
 static bool stopWorldFromMenu();
+#include "usb_host.h"   // V63gm: bit-banged USB keyboard / mouse (Others > Experimental > USB keyboard)
+static bool usb_host_enabled = false;                 // V63gm: EEPROM +19 (0xD0 | on), off by default
 #include "server.h"
-// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +18 (V63bs: +16 TFT output mode, +17 its
-// marker; V63cg: +18 portal). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 19;
+// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +19 (V63bs: +16 TFT output mode, +17 its
+// marker; V63cg: +18 portal; V63gm: +19 USB host). V63cu: also what the settings resets erase.
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 20;
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal
+  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -96,6 +98,10 @@ static void loadConfig() {
   {  // V63cg: Portal + DNS switch, high nibble 0xC0 marks it as written; default on
     const uint8_t pb = EEPROM.read(sizeof(EngineConfig)+18);
     net_portal_enabled = (pb & 0xF0) == 0xC0 ? (pb & 1) != 0 : true;
+  }
+  {  // V63gm: USB host switch, high nibble 0xD0 marks it as written; default off
+    const uint8_t ub = EEPROM.read(sizeof(EngineConfig)+19);
+    usb_host_enabled = (ub & 0xF0) == 0xD0 && (ub & 1) != 0;
   }
   outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
@@ -139,6 +145,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
   EEPROM.write(sizeof(EngineConfig)+17,0x5F);
   EEPROM.write(sizeof(EngineConfig)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
+  EEPROM.write(sizeof(EngineConfig)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer

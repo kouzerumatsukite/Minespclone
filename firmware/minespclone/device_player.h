@@ -13,7 +13,21 @@ static void updatePlayer(float dt) {
   ws_ctrl.mine_req = false;
   ws_ctrl.place_req = false;
 
-  const uint16_t km = ws_ctrl.key_mask;
+  const uint16_t km = ws_ctrl.key_mask | usbhost::keys();   // V63gm: USB keyboard keys = the web controller's bits
+  {  // V63gm: USB keyboard presses and mouse, mapped like the web controller (E/Q or buttons, M/Esc, 1-3, look)
+    const uint8_t up = usbhost::takePresses();
+    int32_t mdx, mdy; usbhost::takeMouse(mdx, mdy);
+    if (!camera_hold) {
+      if (up & usbls::PRESS_MINE) mine_req = true;
+      if (up & usbls::PRESS_PLACE) place_req = true;
+      if (up & usbls::PRESS_MENU) { AdminCommand c = {}; c.action = 6; queueAdmin(c); }
+      if (up & usbls::PRESS_BLOCK1) player.selected_block = BLOCK_COBBLESTONE;
+      if (up & usbls::PRESS_BLOCK2) player.selected_block = BLOCK_PLANKS;
+      if (up & usbls::PRESS_BLOCK3) player.selected_block = BLOCK_GRASS;
+      if (mdx || mdy) { player.yaw += (float)mdx * 0.0032f; player.pitch -= (float)mdy * 0.0028f; }   // as L:dx,dy
+    }
+    if (up || mdx || mdy || usbhost::keys()) { player.auto_demo = false; player.last_input_ms = now; }
+  }
   if (ws_ctrl.command_pending) {
     static char queued_command[96];
     memcpy(queued_command, (const void*)ws_ctrl.command_line, sizeof(queued_command));

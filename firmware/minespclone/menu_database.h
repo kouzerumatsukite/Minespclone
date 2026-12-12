@@ -159,7 +159,8 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOG_RECOMPRESS_ALL,
   MENU_ITEM_LOG_UNCOMPRESS_ALL,
   MENU_ITEM_LOG_CONVERT,        // Log storage row that opens the page
-  MENU_ITEM_LOG_CONVERT_BACK
+  MENU_ITEM_LOG_CONVERT_BACK,
+  MENU_ITEM_EXP_USB_HOST        // V63gm: USB keyboard / mouse on/off
 };
 
 enum MenuAction : uint8_t {

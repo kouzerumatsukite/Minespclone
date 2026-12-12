@@ -95,6 +95,12 @@ grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/others_menu_test.cpp -o "$T/minespclone_others"   # V63ct
 "$T/minespclone_others" > "$T/others.log" 2>&1 || { cat "$T/others.log"; exit 1; }   # V63dk: a failure stops the run
 tail -1 "$T/others.log"
+g++ -std=gnu++17 -Wall -Wextra -Werror -O0 -fsanitize=address,undefined -I. tests/ui/usb_ls_test.cpp -o "$T/minespclone_usb_ls"   # V63gm
+"$T/minespclone_usb_ls" > "$T/usb_ls.log" 2>&1 || { cat "$T/usb_ls.log"; exit 1; }
+tail -2 "$T/usb_ls.log"
+g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/usb_menu_test.cpp -o "$T/minespclone_usb_menu"   # V63gm
+"$T/minespclone_usb_menu" > "$T/usb_menu.log" 2>&1 || { cat "$T/usb_menu.log"; exit 1; }
+tail -1 "$T/usb_menu.log"
 g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/px1_bench_test.cpp -o "$T/minespclone_px1_bench"   # V63dk
 "$T/minespclone_px1_bench" > "$T/px1_bench.log" 2>&1 || { cat "$T/px1_bench.log"; exit 1; }
 tail -1 "$T/px1_bench.log"

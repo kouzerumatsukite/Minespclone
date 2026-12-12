@@ -82,6 +82,8 @@ static void appSetup() {
   platformHeapTrace("after splash draw");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_IDLE);
 
+  if (usb_host_enabled && !usbhost::begin()) usb_host_enabled = false;   // V63gm: saved on
+
   platformLog("[ESP8266] " MINESPCLONE_VERSION " Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
               ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
 }
@@ -192,6 +194,7 @@ static void appLoop() {
   serviceAdmin();
   filesServiceOps();                                  // V63bm: queued /files operation (never while playing)
   logconv::service();                                 // V63gf: log compress / recompress / uncompress, a slice per loop
+  usbhost::service();                                 // V63gm: USB keyboard / mouse (one transaction per tick)
   px1bench::service();                                // V63dk: Experimental > Benchmark PX1-K, a step per loop
   oled2::service();                                   // V63dz: 2-bit demo refresh / plane-rate log
   if (files_log_flush_req) { files_log_flush_req = false; menuLogRecordFlush(); }   // V63bm: live log view

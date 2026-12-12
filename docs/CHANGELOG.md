@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gm — USB keyboard / mouse host; font code out of IRAM
+**Timestamp:** 2026-12-12 19:47 WITA (UTC+08:00)
+Others > Experimental > USB keyboard: a bit-banged low-speed USB host on D8 (D+) / D3 (D-), off by default; keys and mouse map like the web controller. font_draw / font_text leave IRAM (~1.6 KB).
+Details: [V63gm_USB_Host.md](version_history/V63gm_USB_Host.md)
+
 # V63gl — Memory view OLED: body in line with the title
 **Timestamp:** 2026-12-12 18:22 WITA (UTC+08:00)
 On the OLED, Memory view labels and bars start at x 4, the title's x (was 1).

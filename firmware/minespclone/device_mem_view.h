@@ -77,6 +77,7 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     MemRow* m = L.text(platformFlashP("Frag")); if (m) platformSnprintf(m->value, sizeof m->value, "%u%%", (unsigned)d.frag);
     L.bytes(platformFlashP("Heap total"), heapTotal);
     L.bytes(platformFlashP("This view"), (uint32_t)sizeof(MemRowList));   // V63gg: its rows are in the numbers above while open
+    L.bytes(platformFlashP("USB host"), usbhost::mem ? (uint32_t)sizeof(usbhost::Mem) : 0U);   // V63gm: heap while on
   } else if (page == 1) {                              // World pool: bars against the heap total
     const uint32_t poolBytes = (uint32_t)allocated_pool_capacity * (uint32_t)sizeof(SubChunk);
     if (!subchunk_pool) { MemRow* m = L.text(platformFlashP("No world loaded"), MEM_C_WHITE); (void)m; }

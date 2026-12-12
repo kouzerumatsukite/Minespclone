@@ -78,7 +78,8 @@ int main() {
 
   // 3. Experimental: Benchmark PX1-K (V63dk), three resets and Back (V63cu); Back returns to Others on the Experimental row.
   menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_OTHERS_EXPERIMENTAL); handleMenuAction(0, 0, true);
-  CHECK(app_state == STATE_MENU_EXPERIMENTAL && menuItemCountForState() == 5 && menuTftItemIdForIndex(0) == MENU_ITEM_EXP_PX1_BENCH && menuTftItemIdForIndex(4) == MENU_ITEM_EXPERIMENTAL_BACK);   // V63dk: + Benchmark PX1-K
+  CHECK(app_state == STATE_MENU_EXPERIMENTAL && menuItemCountForState() == 6 && menuTftItemIdForIndex(0) == MENU_ITEM_EXP_PX1_BENCH && menuTftItemIdForIndex(5) == MENU_ITEM_EXPERIMENTAL_BACK);   // V63dk: + Benchmark PX1-K
+  CHECK(menuTftItemIdForIndex(1) == MENU_ITEM_EXP_USB_HOST);       // V63gm: USB keyboard
   menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXPERIMENTAL_BACK); handleMenuAction(0, 0, true);
   CHECK(app_state == STATE_MENU_OTHERS && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OTHERS_EXPERIMENTAL);
 
