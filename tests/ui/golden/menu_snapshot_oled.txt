@@ -56,13 +56,14 @@
 [LOG_CATEGORIES c5] row1="[TRACE] [STACK-PROBE] [MEM] [HEAP]: stage trace and memory probes." (259px) row2="" (0px) maxT=135 hash_start=AA01ABB8 hash_end=5C70FC88
 [LOG_CATEGORIES c6] row1="Everything else: UI, Wi-Fi, world/save, commands, untagged lines." (234px) row2="" (0px) maxT=110 hash_start=D78D13AD hash_end=DC84A2B0
 [LOG_CATEGORIES c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=AFDB551A hash_end=AFDB551A
-[LOG_STORAGE c0] row1="Most flash all session logs may use. Steps go up to the flash size minus 128 KB. Oldest session" (333px) row2="" (0px) maxT=425 hash_start=A521DE01 hash_end=B2AD2B82
-[LOG_STORAGE c1] row1="How far back the log compressor looks. Uses 1,392 B heap while recording (window 512 B auto, ta" (343px) row2="" (0px) maxT=437 hash_start=DF1E4337 hash_end=082BDD5E
-[LOG_STORAGE c2] row1="Memory the compressor uses to find repeats. Uses 1,392 B heap while recording (window 512 B aut" (345px) row2="" (0px) maxT=438 hash_start=F9FF9DB6 hash_end=2BB0EC98
-[LOG_STORAGE c3] row1="Flash used by saved session logs now. Select to recount." (197px) row2="" (0px) maxT=73 hash_start=5BA82D9C hash_end=4BA9139E
-[LOG_STORAGE c4] row1="Free LittleFS space. Logs stop below 128 KB free and gameplay saves below 48 KB, so the world c" (348px) row2="" (0px) maxT=293 hash_start=35B9C05B hash_end=6A69D7DA
-[LOG_STORAGE c5] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=F7AD8656 hash_end=BCB7F2CE
-[LOG_STORAGE c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=E4D269B6 hash_end=E4D269B6
+[LOG_STORAGE c0] row1="Most flash all session logs may use. Steps go up to the flash size minus 128 KB. Oldest session" (333px) row2="" (0px) maxT=425 hash_start=BDF00224 hash_end=3275B083
+[LOG_STORAGE c1] row1="How far back the log compressor looks. Uses 1,392 B heap while recording (window 512 B auto, ta" (343px) row2="" (0px) maxT=437 hash_start=745C4E8E hash_end=E9871167
+[LOG_STORAGE c2] row1="Memory the compressor uses to find repeats. Uses 1,392 B heap while recording (window 512 B aut" (345px) row2="" (0px) maxT=438 hash_start=1D1CEF9F hash_end=E59410FD
+[LOG_STORAGE c3] row1="Flash used by saved session logs now. Select to recount." (197px) row2="" (0px) maxT=73 hash_start=EF6B0A61 hash_end=1E18A92F
+[LOG_STORAGE c4] row1="Free LittleFS space. Logs stop below 128 KB free and gameplay saves below 48 KB, so the world c" (348px) row2="" (0px) maxT=293 hash_start=A9CC8423 hash_end=C22C9242
+[LOG_STORAGE c5] row1="Compress, recompress or uncompress saved logs, with a progress screen. The log being recorded i" (339px) row2="" (0px) maxT=271 hash_start=BEB2C19A hash_end=46A6CBEE
+[LOG_STORAGE c6] row1="Delete all saved session log files. A confirmation is required before wiping." (261px) row2="" (0px) maxT=137 hash_start=CEF704DC hash_end=232CC77C
+[LOG_STORAGE c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=14D6EA3C hash_end=14D6EA3C
 [LOG_TRIM_CONFIRM c0] row1="Keep all saved logs and the previous limit." (146px) row2="" (0px) maxT=22 hash_start=99BEAB74 hash_end=71E150F4
 [LOG_TRIM_CONFIRM c1] row1="Delete the oldest session logs until the total fits the new limit." (219px) row2="" (0px) maxT=95 hash_start=D2441798 hash_end=AFCCDD78
 [WIFI_MODE c0] row1="AP (Access Point) + STA (Station). Its own network ESP8266-MineCraft (192.168.4.1) and your Wi-" (352px) row2="" (0px) maxT=316 hash_start=1869FAD2 hash_end=9882D20F
@@ -80,6 +81,11 @@
 [EXPERIMENTAL c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=5704A467 hash_end=5704A467
 [ERASE_CONFIRM c0] row1="Keep everything and go back." (99px) row2="" (0px) maxT=0 hash_start=ECABCC1B hash_end=ECABCC1B
 [ERASE_CONFIRM c1] row1="Cannot be undone. Erases what the title says, then restarts the board." (241px) row2="" (0px) maxT=117 hash_start=E2719AF1 hash_end=FF03B1B8
+[LOG_CONVERT c0] row1="Compress every plain .txt log into PX1 with the best window that fits the heap now. Each file i" (325px) row2="" (0px) maxT=422 hash_start=9DF56F34 hash_end=1152B9FA
+[LOG_CONVERT c1] row1="Pick one saved log: a .txt is compressed, a .px1 is recompressed with the best window that fits" (326px) row2="" (0px) maxT=220 hash_start=C6C14AB9 hash_end=8915667A
+[LOG_CONVERT c2] row1="Recompress every .px1 log with the best window and table that fit the heap now. A file is repla" (327px) row2="" (0px) maxT=307 hash_start=D945ECE9 hash_end=0AACAC31
+[LOG_CONVERT c3] row1="Turn every .px1 log back into plain .txt. Needs more flash; stops before the 128 KB log reserve" (328px) row2="" (0px) maxT=206 hash_start=C888DEE3 hash_end=A8865B3D
+[LOG_CONVERT c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=69C1C514 hash_end=69C1C514
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/145

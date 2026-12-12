@@ -37,7 +37,8 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_OTHERS,             // V63ct: About, Experimental, Reset
   MENU_PAGE_EXPERIMENTAL,       // V63ct
   MENU_PAGE_ERASE_CONFIRM,      // V63cu: shared Cancel / Erase page for the three resets
-  MENU_PAGE_OLED_SPECIAL        // V63dz: Experimental > OLED Special Mode
+  MENU_PAGE_OLED_SPECIAL,       // V63dz: Experimental > OLED Special Mode
+  MENU_PAGE_LOG_CONVERT         // V63gf: Log storage > Convert logs
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -151,7 +152,14 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_OLED2_DEMO,
   MENU_ITEM_OLED2_BACK,
   MENU_ITEM_OLED2_PROBE,        // V63ee
-  MENU_ITEM_OTHERS_MEMORY       // V63ga: Memory diag
+  MENU_ITEM_OTHERS_MEMORY,      // V63ga: Memory diag
+  // V63gf: Log storage > log conversion
+  MENU_ITEM_LOG_COMPRESS_ALL,
+  MENU_ITEM_LOG_COMPRESS_PICK,
+  MENU_ITEM_LOG_RECOMPRESS_ALL,
+  MENU_ITEM_LOG_UNCOMPRESS_ALL,
+  MENU_ITEM_LOG_CONVERT,        // Log storage row that opens the page
+  MENU_ITEM_LOG_CONVERT_BACK
 };
 
 enum MenuAction : uint8_t {

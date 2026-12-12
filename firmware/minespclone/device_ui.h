@@ -149,7 +149,12 @@ static bool tftStatusPageTick(uint32_t now) {
 
 // Keep network state out of the rolling log. Only mark the menu dirty when a
 // pinned field changes; heap is quantized to KB to avoid noisy redraws.
+static bool logConvVisible();                           // V63gf: device_log_convert.h (included below)
 static bool menuStatusSync() {
+  {                                                    // V63gf: the conversion screen redraws 5 times a second
+    static uint32_t conv_ms = 0;
+    if (logConvVisible() && (uint32_t)(millis() - conv_ms) >= 200U) { conv_ms = millis(); menu_dirty = true; }
+  }
   if (menu_show_mem_diag && memDiagTick(millis())) {   // V63ga: live values
     if (menuOnOled()) menu_dirty = true; else mem_diag_dirty = true;
   }
@@ -194,6 +199,8 @@ static bool menuContainsIgnoreCase(const char* text, const char* needle) {
 
 #include "device_log.h"      // session-log recorder, LogReader, platformLogImpl (V63cs: was here)
 #include "device_px1_bench.h" // V63dk: Experimental > Benchmark PX1-K
+#include "device_log_convert.h" // V63gf: compress / recompress / uncompress saved logs
+static bool logConvVisible() { return logconv::visible(); }
 #include "device_oled_2bit.h"   // V63dz: Experimental > OLED Special Mode (settings; implementation after device_ui_oled.h)
 
 // Read old sessions in fixed-width rows. This avoids allocating a whole-file
@@ -474,6 +481,7 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_LOG_CATEGORIES: return MENU_PAGE_LOG_CATEGORIES;
     case STATE_MENU_LOG_STORAGE: return MENU_PAGE_LOG_STORAGE;
     case STATE_MENU_LOG_TRIM_CONFIRM: return MENU_PAGE_LOG_TRIM_CONFIRM;
+    case STATE_MENU_LOG_CONVERT: return MENU_PAGE_LOG_CONVERT;   // V63gf
     case STATE_MENU_WIFI_MODE: return MENU_PAGE_WIFI_MODE;
     case STATE_MENU_OTHERS: return MENU_PAGE_OTHERS;
     case STATE_MENU_EXPERIMENTAL: return MENU_PAGE_EXPERIMENTAL;
@@ -496,6 +504,7 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_LOG_CATEGORIES: return STATE_MENU_LOG_CATEGORIES;
     case MENU_PAGE_LOG_STORAGE: return STATE_MENU_LOG_STORAGE;
     case MENU_PAGE_LOG_TRIM_CONFIRM: return STATE_MENU_LOG_TRIM_CONFIRM;
+    case MENU_PAGE_LOG_CONVERT: return STATE_MENU_LOG_CONVERT;   // V63gf
     case MENU_PAGE_WIFI_MODE: return STATE_MENU_WIFI_MODE;
     case MENU_PAGE_OTHERS: return STATE_MENU_OTHERS;
     case MENU_PAGE_EXPERIMENTAL: return STATE_MENU_EXPERIMENTAL;
@@ -896,6 +905,22 @@ MENU_ACT(maLgWs) {
   else platformLog("[LOG] WebSocket logging disabled%s\n", saved ? "" : " (not saved)");
   menuRedraw();
 }
+// V63gf: log conversion. "Compress selected" opens Saved logs in pick mode: Select on a file converts it.
+static bool log_pick_mode = false;
+static void menuLogConvert(uint8_t op) {
+  menu_show_mem_diag = false; mem_view_menu = false;      // the progress screen replaces Memory view
+  logconv::start((logconv::Op)op);
+  menuRedraw();
+}
+static void menuLogPickStart() {
+  menu_show_mem_diag = false; mem_view_menu = false;
+  log_pick_mode = true;
+  menuEnterPage(MENU_PAGE_LOG_FILES);
+}
+MENU_ACT(maLgCompressAll) { if (in.select) menuLogConvert(logconv::OP_COMPRESS); }
+MENU_ACT(maLgCompressPick) { if (in.select) menuLogPickStart(); }
+MENU_ACT(maLgRecompressAll) { if (in.select) menuLogConvert(logconv::OP_RECOMPRESS); }
+MENU_ACT(maLgUncompressAll) { if (in.select) menuLogConvert(logconv::OP_UNCOMPRESS); }
 MENU_ACT(maLgWipeConfirm) {
   if (!in.select) return;
   const bool ok = menuLogRemoveSessions();
@@ -1135,6 +1160,10 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_LOG_PX1_WINDOW, mvLgWindow, maLgWindow, nullptr },
   { MENU_ITEM_LOG_PX1_TABLE, mvLgTable, maLgTable, nullptr },
   { MENU_ITEM_LOG_USAGE, mvLgUsage, maLgUsage, nullptr },
+  { MENU_ITEM_LOG_COMPRESS_ALL, nullptr, maLgCompressAll, nullptr },      // V63gf
+  { MENU_ITEM_LOG_COMPRESS_PICK, nullptr, maLgCompressPick, nullptr },
+  { MENU_ITEM_LOG_RECOMPRESS_ALL, nullptr, maLgRecompressAll, nullptr },
+  { MENU_ITEM_LOG_UNCOMPRESS_ALL, nullptr, maLgUncompressAll, nullptr },
   { MENU_ITEM_FLASH_FREE, mvFlashFree, maFlashFree, nullptr },
   { MENU_ITEM_LOG_TRIM_CANCEL, nullptr, maLgTrimCancel, nullptr },
   { MENU_ITEM_LOG_TRIM_CONFIRM, nullptr, maLgTrimConfirm, nullptr },
@@ -1177,7 +1206,8 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     } else {
       for (unsigned i = 0; i < menu_log_file_count; ++i) {
         const char* digits = menu_log_files[i] + 8;
-        platformSnprintf(values[i], sizeof(values[i]), "#%.6s", digits);
+        const size_t nl = strlen(menu_log_files[i]);   // V63gf: the extension shows which logs are compressed
+        platformSnprintf(values[i], sizeof(values[i]), "#%.6s %s", digits, nl > 3 ? menu_log_files[i] + nl - 3 : "");
         platformFlashCopy(menu_label_pool[i & 7], sizeof(menu_label_pool[0]), platformFlashP("Session"));
         menuSetItem(items[i], menu_label_pool[i & 7], values[i]);
       }
@@ -1254,13 +1284,14 @@ static const char* menuTitleForState() {   // V63dv: titles in flash, copied int
          app_state == STATE_MENU_LOG_CATEGORIES ? platformFlashP("LOG CATEGORIES") :
          app_state == STATE_MENU_LOG_STORAGE ? platformFlashP("LOG STORAGE") :
          app_state == STATE_MENU_LOG_TRIM_CONFIRM ? platformFlashP("DELETE OLD LOGS?") :
+         app_state == STATE_MENU_LOG_CONVERT ? platformFlashP("CONVERT LOGS") :
          app_state == STATE_MENU_WIFI_MODE ? platformFlashP("WI-FI MODE") :
          app_state == STATE_MENU_OTHERS ? platformFlashP("OTHERS") :
          app_state == STATE_MENU_EXPERIMENTAL ? platformFlashP("EXPERIMENTAL") :
          app_state == STATE_MENU_OLED_SPECIAL ? platformFlashP("OLED SPECIAL") :
          app_state == STATE_MENU_ERASE_CONFIRM ? (menu_erase_level == 3 ? platformFlashP("FACTORY RESET?") :
                                                   menu_erase_level == 2 ? platformFlashP("SETTINGS+LOGS?") : platformFlashP("RESET SETTINGS?")) :
-         app_state == STATE_MENU_LOG_FILES ? platformFlashP("SAVED LOGS") : platformFlashP("WIPE LOGS?");
+         app_state == STATE_MENU_LOG_FILES ? (log_pick_mode ? platformFlashP("PICK A LOG") : platformFlashP("SAVED LOGS")) : platformFlashP("WIPE LOGS?");
   platformFlashCopy(t, sizeof t, p);
   return t;
 }
@@ -1704,6 +1735,10 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     return;
   }
   const int max_items = menuItemCountForState();
+  if (logconv::visible()) {                            // V63gf: progress / result screen: Select stops or closes
+    if (select_pressed) { if (logconv::running()) logconv::cancel(); else logconv::dismiss(); menuRedraw(); }
+    return;
+  }
   if (menu_show_mem_diag) { memViewInput(nav_dir, adj_dir, select_pressed); return; }   // V63gd: pages, scroll, menu
 
   // Dedicated full-screen log viewer: arrows scroll history; Space/select exits.
@@ -1755,6 +1790,23 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (adj_dir == 0 && !select_pressed) return;
   int delta = (adj_dir != 0) ? adj_dir : 1;
 
+  if (app_state == STATE_MENU_LOG_FILES && log_pick_mode && select_pressed) {   // V63gf: pick a log to convert
+    const int fileCount = (int)menu_log_file_count;
+    if (menu_cursor >= 0 && menu_cursor < fileCount) {
+      const char* name = menu_log_files[menu_cursor];
+      uint32_t id = 0;
+      if (menuLogSessionId(String(name), id)) {
+        const size_t nl = strlen(name);
+        const bool px1 = nl > 4 && strcmp(name + nl - 4, ".px1") == 0;
+        logconv::start(px1 ? logconv::OP_RECOMPRESS : logconv::OP_COMPRESS, true, id);
+      }
+      menuRedraw();
+    } else {
+      log_pick_mode = false; menuLeavePage(MENU_PAGE_LOG_CONVERT);
+      const int row = menuRowOfItem(MENU_ITEM_LOG_COMPRESS_PICK); if (row >= 0) menu_cursor = (int8_t)row;
+    }
+    return;
+  }
   if (menuRunDescriptorAction(select_pressed)) return;
   if (app_state == STATE_MENU_MAIN) return;
   if (app_state == STATE_MENU_LOG_FILES) {

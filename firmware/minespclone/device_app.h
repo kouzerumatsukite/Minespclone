@@ -191,6 +191,7 @@ static void appLoop() {
 #endif
   serviceAdmin();
   filesServiceOps();                                  // V63bm: queued /files operation (never while playing)
+  logconv::service();                                 // V63gf: log compress / recompress / uncompress, a slice per loop
   px1bench::service();                                // V63dk: Experimental > Benchmark PX1-K, a step per loop
   oled2::service();                                   // V63dz: 2-bit demo refresh / plane-rate log
   if (files_log_flush_req) { files_log_flush_req = false; menuLogRecordFlush(); }   // V63bm: live log view

@@ -53,6 +53,9 @@ g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/ui/oled_direct_test.cpp -o "$T
 "$T/minespclone_oled_direct"
 g++ -std=gnu++17 -w -O1 tests/ui/log_filter_test.cpp -o "$T/minespclone_log_filter" && "$T/minespclone_log_filter"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/log_limit_test.cpp -o "$T/minespclone_log_limit" && "$T/minespclone_log_limit"
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/log_convert_test.cpp -o "$T/minespclone_log_convert"   # V63gf
+"$T/minespclone_log_convert" > "$T/log_convert.out" 2>&1 || { grep -v "^\[LOG\]\|^\[UI\]" "$T/log_convert.out" | tail -20; exit 1; }
+grep "LOG-CONVERT\]" "$T/log_convert.out"
 for m in 0 1 2 3; do   # V63bs boot display detection, auto and each forced build mode
   g++ -std=gnu++17 -w -O1 -DMINESPCLONE_DISPLAY=$m -Itests/ui/mock -I. tests/cpp/display_detect_test.cpp -o "$T/minespclone_display_detect_$m" -lm
   "$T/minespclone_display_detect_$m" | tail -1

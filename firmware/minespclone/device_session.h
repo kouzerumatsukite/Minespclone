@@ -21,13 +21,14 @@ enum AppState : uint8_t {
   STATE_MENU_OTHERS,            // V63ct
   STATE_MENU_EXPERIMENTAL,      // V63ct
   STATE_MENU_ERASE_CONFIRM,     // V63cu
-  STATE_MENU_OLED_SPECIAL       // V63dz
+  STATE_MENU_OLED_SPECIAL,      // V63dz
+  STATE_MENU_LOG_CONVERT        // V63gf
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&
               STATE_MENU_RENDER==5 && STATE_MENU_WIFI==6 && STATE_PLAYING==7,
               "Update device_diagnostics.h AppState-to-stage mapping");
-static_assert(STATE_MENU_OLED_SPECIAL == 19, "New AppState: add it to stageForAppState() in device_diagnostics.h");
+static_assert(STATE_MENU_LOG_CONVERT == 20, "New AppState: add it to stageForAppState() in device_diagnostics.h");
 // Diagnostics must be available before server.h is included below.
 #include "device_diagnostics.h"
 // Camera messages are queued by WS and applied at the frame boundary.

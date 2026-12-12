@@ -221,12 +221,14 @@ static __attribute__((noinline)) void renderOledLiveLog() {
 }
 
 static void renderOledMemDiag();                        // V63gd: Memory view, device_mem_view.h
+static void renderLogConvOled();                        // V63gf: log conversion screen
 static bool renderOledSpecialScreen() {
   // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
   // over the plain menu page every time it is asked to draw (V63aq).
   const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
-  if (!wifiPage && !menu_show_log && !menu_show_file_log && !menu_show_mem_diag) return false;
-  if (menu_show_mem_diag) renderOledMemDiag();          // V63ga
+  if (!wifiPage && !menu_show_log && !menu_show_file_log && !menu_show_mem_diag && !logconv::visible()) return false;
+  if (logconv::visible()) renderLogConvOled();          // V63gf
+  else if (menu_show_mem_diag) renderOledMemDiag();     // V63ga
   else if (wifiPage) renderOledWifiPage();
   else if (menu_show_file_log) renderOledSavedLog();
   else renderOledLiveLog();

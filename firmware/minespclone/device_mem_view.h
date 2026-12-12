@@ -155,15 +155,22 @@ static const int MEM_OLED_BODY_Y = 26, MEM_OLED_BODY_H = 38; // caption row at 1
 
 // ---- the per-page menu (Select)
 static const uint8_t MEM_ACT_RESET = 1, MEM_ACT_CLOSE = 2, MEM_ACT_CANCEL = 3;
+static const uint8_t MEM_ACT_COMPRESS = 4, MEM_ACT_PICK = 5, MEM_ACT_RECOMPRESS = 6, MEM_ACT_UNCOMPRESS = 7;   // V63gf: Log page
+static const uint8_t MEM_ACTS_MAX = 8;
 static int memViewMenuItems(uint8_t page, uint8_t* acts) {
   int n = 0;
   if (page == 0) acts[n++] = MEM_ACT_RESET;
+  if (page == 2) { acts[n++] = MEM_ACT_COMPRESS; acts[n++] = MEM_ACT_PICK; acts[n++] = MEM_ACT_RECOMPRESS; acts[n++] = MEM_ACT_UNCOMPRESS; }
   acts[n++] = MEM_ACT_CLOSE; acts[n++] = MEM_ACT_CANCEL;
   return n;
 }
 static const char* memViewActNameP(uint8_t a) {
   if (a == MEM_ACT_RESET) return platformFlashP("Reset peak/lowest");
   if (a == MEM_ACT_CLOSE) return platformFlashP("Close Memory view");
+  if (a == MEM_ACT_COMPRESS) return platformFlashP("Compress all");
+  if (a == MEM_ACT_PICK) return platformFlashP("Compress selected");
+  if (a == MEM_ACT_RECOMPRESS) return platformFlashP("Recompress all");
+  if (a == MEM_ACT_UNCOMPRESS) return platformFlashP("Uncompress all");
   return platformFlashP("Cancel");
 }
 
@@ -215,8 +222,8 @@ static void memViewDrawBodyTft() {
   }
 }
 static void memViewDrawMenuTft() {
-  uint8_t acts[4]; const int n = memViewMenuItems(mem_view_page, acts);
-  const int bx = 10, bw = SCREEN_W - 20, bh = 8 + n * 12, by = 40;
+  uint8_t acts[MEM_ACTS_MAX]; const int n = memViewMenuItems(mem_view_page, acts);
+  const int bx = 10, bw = SCREEN_W - 20, bh = 8 + n * 12, by = n > 4 ? 32 : 40;
   const uint16_t box = rgb565(20, 35, 60);
   lcd.fillRect(bx, by, bw, bh, box);
   lcd.drawRect(bx, by, bw, bh, TFT_CYAN);
@@ -303,15 +310,15 @@ static void renderOledMemDiag() {
     c.fillRect(126, MEM_OLED_BODY_Y + (MEM_OLED_BODY_H - th) * mem_view_top / maxTop, 2, th, true);
   }
   if (mem_view_menu) {                                  // the page menu, a framed box over the body
-    uint8_t acts[4]; const int n = memViewMenuItems(mem_view_page, acts);
-    const int bh = 3 + n * 10, by = 63 - bh;
+    uint8_t acts[MEM_ACTS_MAX]; const int n = memViewMenuItems(mem_view_page, acts);
+    const int rh = n > 4 ? 9 : 10, bh = 3 + n * rh, by = 63 - bh;
     c.fillRect(4, by - 1, OLED_MENU_W - 8, bh + 1, false);
     c.fillRect(4, by - 1, OLED_MENU_W - 8, 1, true); c.fillRect(4, 63, OLED_MENU_W - 8, 1, true);
     c.fillRect(4, by - 1, 1, bh + 1, true); c.fillRect(OLED_MENU_W - 5, by - 1, 1, bh + 1, true);
     for (int i = 0; i < n; ++i) {
-      const int ry = by + 1 + i * 10;
+      const int ry = by + 1 + i * rh;
       const bool sel = i == mem_view_menu_cursor;
-      if (sel) c.fillRect(6, ry, OLED_MENU_W - 12, 9, true);
+      if (sel) c.fillRect(6, ry, OLED_MENU_W - 12, rh - 1, true);
       platformFlashCopy(name, sizeof name, memViewActNameP(acts[i]));
       c.drawTextClipped(9, ry + 1, name, !sel, OLED_MENU_W - 18);
     }
@@ -321,7 +328,7 @@ static void renderOledMemDiag() {
 // ---- input (from handleMenuAction)
 static void memViewInput(int nav_dir, int adj_dir, bool select_pressed) {
   if (mem_view_menu) {
-    uint8_t acts[4]; const int n = memViewMenuItems(mem_view_page, acts);
+    uint8_t acts[MEM_ACTS_MAX]; const int n = memViewMenuItems(mem_view_page, acts);
     if (nav_dir) { mem_view_menu_cursor = (uint8_t)((mem_view_menu_cursor + n + (nav_dir > 0 ? 1 : -1)) % n); menu_dirty = true; }
     else if (adj_dir) { mem_view_menu = false; menu_dirty = true; }
     else if (select_pressed) {
@@ -329,6 +336,10 @@ static void memViewInput(int nav_dir, int adj_dir, bool select_pressed) {
       mem_view_menu = false; menu_dirty = true;
       if (a == MEM_ACT_RESET) { memDiagReset(); platformLog("[MEM] view: peak and lowest reset\n"); }
       else if (a == MEM_ACT_CLOSE) { menu_show_mem_diag = false; mem_diag_dirty = false; menu_sync_req = true; memViewFreeRows(); }
+      else if (a == MEM_ACT_COMPRESS || a == MEM_ACT_RECOMPRESS || a == MEM_ACT_UNCOMPRESS) {   // V63gf
+        memViewFreeRows();
+        menuLogConvert(a == MEM_ACT_COMPRESS ? logconv::OP_COMPRESS : a == MEM_ACT_RECOMPRESS ? logconv::OP_RECOMPRESS : logconv::OP_UNCOMPRESS);
+      } else if (a == MEM_ACT_PICK) { memViewFreeRows(); menuLogPickStart(); }
     }
     return;
   }
@@ -347,5 +358,125 @@ static void memViewInput(int nav_dir, int adj_dir, bool select_pressed) {
     const int t = (int)mem_view_top + (nav_dir > 0 ? 1 : -1);
     const uint8_t nt = (uint8_t)(t < 0 ? 0 : t > maxTop ? maxTop : t);
     if (nt != mem_view_top) { mem_view_top = nt; if (oled) menu_dirty = true; else mem_diag_dirty = true; }
+  }
+}
+
+// ---- V63gf: log conversion progress / result screen (both displays).
+// Bars are stacked: [1] output written (green), [2] source read (cyan), [3] the rest of the total (grey track).
+// For uncompress the output is bigger than the source, so only [2] and [3] are drawn and the output is in the text.
+struct ConvBar { uint32_t out, done, total; };
+static ConvBar convAll() {
+  const bool cur = logconv::st.step != logconv::S_NEXT && logconv::running();
+  return { logconv::st.allOut + (cur ? logconv::st.fileOut : 0U), logconv::st.allInDone + (cur ? logconv::st.fileInPos : 0U), logconv::st.allIn };
+}
+static ConvBar convFile() { return { logconv::st.fileOut, logconv::st.fileInPos, logconv::st.fileIn }; }
+static unsigned convPct(uint32_t a, uint32_t b) { return b ? (unsigned)((uint64_t)(a > b ? b : a) * 100U / b) : 100U; }
+static const char* convOpNameP() {
+  return logconv::st.op == logconv::OP_UNCOMPRESS ? platformFlashP("Uncompressing") :
+         logconv::st.op == logconv::OP_RECOMPRESS ? platformFlashP("Recompressing") : platformFlashP("Compressing");
+}
+static void convStackTft(int x, int y, int w, int h, const ConvBar& b) {
+  const uint32_t t = b.total ? b.total : 1U;
+  const uint32_t done = b.done > t ? t : b.done;
+  const uint32_t out = logconv::st.op == logconv::OP_UNCOMPRESS ? 0U : (b.out > done ? done : b.out);
+  const int wDone = (int)((uint64_t)w * done / t), wOut = (int)((uint64_t)w * out / t);
+  if (wOut > 0) lcd.fillRect(x, y, wOut, h, rgb565(80, 230, 110));
+  if (wDone > wOut) lcd.fillRect(x + wOut, y, wDone - wOut, h, rgb565(80, 205, 255));
+  if (w > wDone) lcd.fillRect(x + wDone, y, w - wDone, h, rgb565(70, 78, 96));
+}
+static void convStackOled(OledMenuCanvas& c, int x, int y, int w, int h, const ConvBar& b) {
+  const uint32_t t = b.total ? b.total : 1U;
+  const uint32_t done = b.done > t ? t : b.done;
+  const uint32_t out = logconv::st.op == logconv::OP_UNCOMPRESS ? 0U : (b.out > done ? done : b.out);
+  const int wDone = (int)((uint64_t)w * done / t), wOut = (int)((uint64_t)w * out / t);
+  c.fillRect(x, y + h - 1, w, 1, true);                                    // [3] total: the track line
+  c.fillRect(x, y, wOut, h, true);                                         // [1] output: solid
+  for (int i = wOut; i < wDone; ++i) for (int j = 0; j < h - 1; ++j)       // [2] read: checkered
+    if (((i + j) & 1) == 0) c.setPixel(x + i, y + j, true);
+}
+static void renderLogConvTft() {
+  const uint16_t bg = rgb565(10, 15, 28), green = rgb565(80, 230, 110), cyan = rgb565(80, 205, 255), grey = rgb565(170, 170, 190);
+  char title[16], right[12], t[40], name[24];
+  platformFlashCopy(title, sizeof title, platformFlashP("LOG CONVERT"));
+  platformSnprintf(right, sizeof right, "%u/%u", (unsigned)logconv::st.filesDone, (unsigned)logconv::st.filesTotal);
+  menuTftHeader(title, right);
+  menuFontBeginTft(bg, 4, SCREEN_W - 4);
+  platformFlashCopy(name, sizeof name, convOpNameP());
+  if (logconv::st.op != logconv::OP_UNCOMPRESS)
+    platformSnprintf(t, sizeof t, "%s, PX1 %u B", name, (unsigned)LOG_PX1_WINDOWS[logconv::st.window]);
+  else platformSnprintf(t, sizeof t, "%s to .txt", name);
+  menuFontTextTftRaw(t, 4, 20, TFT_WHITE);
+  const ConvBar a = convAll();
+  platformSnprintf(t, sizeof t, "All files %u/%u", (unsigned)logconv::st.filesDone, (unsigned)logconv::st.filesTotal);
+  menuFontTextTftRaw(t, 4, 31, TFT_WHITE);
+  platformSnprintf(t, sizeof t, "%u%%", convPct(a.done, a.total));
+  menuFontTextTftRaw(t, SCREEN_W - 4 - menuFontWidth(t), 31, cyan);
+  platformSnprintf(t, sizeof t, "%lu / %lu B", (unsigned long)a.done, (unsigned long)a.total);
+  menuFontTextTftRaw(t, 4, 40, cyan);
+  menuFontEndTft();
+  convStackTft(4, 49, SCREEN_W - 8, 5, a);
+  menuFontBeginTft(bg, 4, SCREEN_W - 4);
+  if (logconv::running()) {
+    const ConvBar f = convFile();
+    platformSnprintf(t, sizeof t, "session_%06lu.%s", (unsigned long)logconv::st.fileId, logconv::srcPx1() ? "px1" : "txt");
+    menuFontTextTftRaw(t, 4, 59, TFT_WHITE);
+    platformSnprintf(t, sizeof t, "%u%%", convPct(f.done, f.total));
+    menuFontTextTftRaw(t, SCREEN_W - 4 - menuFontWidth(t), 59, cyan);
+    platformSnprintf(t, sizeof t, "%lu / %lu B", (unsigned long)f.done, (unsigned long)f.total);
+    menuFontTextTftRaw(t, 4, 68, cyan);
+    menuFontEndTft();
+    convStackTft(4, 77, SCREEN_W - 8, 5, f);
+    menuFontBeginTft(bg, 4, SCREEN_W - 4);
+    platformSnprintf(t, sizeof t, "Written %lu B", (unsigned long)a.out);
+    menuFontTextTftRaw(t, 4, 88, green);
+    if (logconv::st.step == logconv::S_VERIFY) { platformFlashCopy(name, sizeof name, platformFlashP("checking")); menuFontTextTftRaw(name, SCREEN_W - 4 - menuFontWidth(name), 88, grey); }
+  } else {
+    char why[32]; logconv::whyText(logconv::st.why, why, sizeof why);
+    platformFlashCopy(name, sizeof name, logconv::st.phase == logconv::DONE ? platformFlashP("Done") :
+                                         logconv::st.phase == logconv::STOPPED ? platformFlashP("Stopped") : platformFlashP("Failed"));
+    menuFontTextTftRaw(name, 4, 59, logconv::st.phase == logconv::DONE ? green : rgb565(255, 90, 90));
+    if (why[0]) menuFontTextTftRaw(why, 4, 68, grey);
+    platformSnprintf(t, sizeof t, "%lu B -> %lu B", (unsigned long)logconv::st.allInDone, (unsigned long)logconv::st.allOut);
+    menuFontTextTftRaw(t, 4, 79, green);
+    platformSnprintf(t, sizeof t, "kept %u, skipped %u", (unsigned)logconv::st.kept, (unsigned)logconv::st.skipped);
+    menuFontTextTftRaw(t, 4, 88, grey);
+  }
+  platformFlashCopy(name, sizeof name, logconv::running() ? platformFlashP("SEL: stop") : platformFlashP("SEL: close"));
+  menuFontTextTftRaw(name, 4, 117, rgb565(110, 120, 140));
+  menuFontEndTft();
+}
+static void renderLogConvOled() {
+  OledMenuCanvas& c = oled_menu_canvas;
+  c.clear();
+  char title[16], right[12], t[40], name[24];
+  platformFlashCopy(title, sizeof title, platformFlashP("LOG CONVERT"));
+  platformSnprintf(right, sizeof right, "%u/%u", (unsigned)logconv::st.filesDone, (unsigned)logconv::st.filesTotal);
+  deviceOledScreens::titleBand(c, title, right, 11);
+  const ConvBar a = convAll();
+  platformSnprintf(t, sizeof t, "All %lu/%lu B", (unsigned long)a.done, (unsigned long)a.total);
+  c.drawTextClipped(1, 17, t, true, 100);
+  platformSnprintf(t, sizeof t, "%u%%", convPct(a.done, a.total));
+  c.drawTextClipped(OLED_MENU_W - 1 - OledMenuCanvas::textWidth(t), 17, t, true, 30);
+  convStackOled(c, 1, 26, OLED_MENU_W - 2, 4, a);
+  if (logconv::running()) {
+    const ConvBar f = convFile();
+    platformSnprintf(t, sizeof t, "#%06lu %lu/%lu B", (unsigned long)logconv::st.fileId, (unsigned long)f.done, (unsigned long)f.total);
+    c.drawTextClipped(1, 33, t, true, 104);
+    platformSnprintf(t, sizeof t, "%u%%", convPct(f.done, f.total));
+    c.drawTextClipped(OLED_MENU_W - 1 - OledMenuCanvas::textWidth(t), 33, t, true, 30);
+    convStackOled(c, 1, 42, OLED_MENU_W - 2, 4, f);
+    platformFlashCopy(name, sizeof name, convOpNameP());
+    platformSnprintf(t, sizeof t, "%s %lu B", name, (unsigned long)a.out);
+    c.drawTextClipped(1, 50, t, true, OLED_MENU_W - 2);
+  } else {
+    char why[32]; logconv::whyText(logconv::st.why, why, sizeof why);
+    platformFlashCopy(name, sizeof name, logconv::st.phase == logconv::DONE ? platformFlashP("Done") :
+                                         logconv::st.phase == logconv::STOPPED ? platformFlashP("Stopped") : platformFlashP("Failed"));
+    platformSnprintf(t, sizeof t, "%s %lu -> %lu B", name, (unsigned long)logconv::st.allInDone, (unsigned long)logconv::st.allOut);
+    c.drawTextClipped(1, 33, t, true, OLED_MENU_W - 2);
+    if (why[0]) c.drawTextClipped(1, 42, why, true, OLED_MENU_W - 2);
+    else { platformSnprintf(t, sizeof t, "kept %u, skipped %u", (unsigned)logconv::st.kept, (unsigned)logconv::st.skipped); c.drawTextClipped(1, 42, t, true, OLED_MENU_W - 2); }
+    platformFlashCopy(name, sizeof name, platformFlashP("SEL: close"));
+    c.drawTextClipped(1, 52, name, true, OLED_MENU_W - 2);
   }
 }

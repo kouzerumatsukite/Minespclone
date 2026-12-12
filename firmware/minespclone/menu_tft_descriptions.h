@@ -12,6 +12,11 @@ MENU_TFT_DESC(menu_desc_main_display, "\033[36mChoose how the world is drawn:\03
 MENU_TFT_DESC(menu_desc_main_wifi, "\033[36mConfigure Wi-Fi\033[0m mode and reconnect. Network status remains pinned below.");
 MENU_TFT_DESC(menu_desc_main_logs, "\033[36mConfigure log\033[0m recording, browse saved sessions, or view the live console. Manage stored log files.");
 MENU_TFT_DESC(menu_desc_main_others, "\033[36mAbout Minespclone\033[0m, experimental features, and restarting the board.");
+MENU_TFT_DESC(menu_desc_log_convert, "\033[36mCompress, recompress or uncompress saved logs,\033[0m with a progress screen. The log being recorded is never touched.");
+MENU_TFT_DESC(menu_desc_log_compress_all, "\033[36mCompress every plain .txt log\033[0m into PX1 with the best window that fits the heap now. Each file is checked before the original is removed. Select on the progress screen stops.");
+MENU_TFT_DESC(menu_desc_log_compress_pick, "\033[36mPick one saved log:\033[0m a .txt is compressed, a .px1 is recompressed with the best window that fits now.");
+MENU_TFT_DESC(menu_desc_log_recompress_all, "\033[36mRecompress every .px1 log\033[0m with the best window and table that fit the heap now. A file is replaced only when it gets smaller.");
+MENU_TFT_DESC(menu_desc_log_uncompress_all, "\033[36mTurn every .px1 log back into plain .txt.\033[0m Needs more flash; stops before the 128 KB log reserve.");
 MENU_TFT_DESC(menu_desc_others_memory, "\033[36mLive heap monitor:\033[0m free heap, largest free block and the lowest free heap, as bars against the most free heap seen. Left/Right reset; Select returns.");
 MENU_TFT_DESC(menu_desc_others_about, "\033[36mVersion, credits\033[0m and the story so far. Scroll with up/down; Select returns.");
 MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m the PX1 benchmark, OLED 2-bit mode (OLED boards), settings and factory resets.");
@@ -103,6 +108,11 @@ static const char menu_name_back[] PROGMEM = "Back";
 static const char menu_name_others[] PROGMEM = "Others";             // V63ct
 static const char menu_name_about[] PROGMEM = "About";
 static const char menu_name_memory[] PROGMEM = "Memory diagnostics";
+static const char menu_name_compress_all[] PROGMEM = "Compress all";       // V63gf
+static const char menu_name_convert_logs[] PROGMEM = "Convert logs";
+static const char menu_name_compress_pick[] PROGMEM = "Compress selected";
+static const char menu_name_recompress_all[] PROGMEM = "Recompress all";
+static const char menu_name_uncompress_all[] PROGMEM = "Uncompress all";
 static const char menu_name_experimental[] PROGMEM = "Experimental";
 static const char menu_name_restart[] PROGMEM = "Restart";   // V63dr: was "Reset" (the resets are in Experimental)
 static const char menu_name_px1_window[] PROGMEM = "PX1 window";          // V63dg
@@ -208,6 +218,12 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_LOG_RECORD, menu_name_record_logs, menu_desc_logs_record, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_WS, menu_name_log_to_websocket, menu_desc_logs_ws, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_BROWSE, menu_name_see_logs, menu_desc_logs_browse, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_FILES) },
+  { MENU_ITEM_LOG_CONVERT, menu_name_convert_logs, menu_desc_log_convert, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_CONVERT) },
+  { MENU_ITEM_LOG_CONVERT_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_STORAGE) },
+  { MENU_ITEM_LOG_COMPRESS_ALL, menu_name_compress_all, menu_desc_log_compress_all, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_COMPRESS_PICK, menu_name_compress_pick, menu_desc_log_compress_pick, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_RECOMPRESS_ALL, menu_name_recompress_all, menu_desc_log_recompress_all, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_LOG_UNCOMPRESS_ALL, menu_name_uncompress_all, menu_desc_log_uncompress_all, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_WIPE, menu_name_wipe_logs, menu_desc_logs_wipe, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_LOG_WIPE_CONFIRM) },
   { MENU_ITEM_LOG_FILE_ENTRY, menu_name_session, menu_desc_log_entry, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_LOG_WIPE_CANCEL, menu_name_cancel, menu_desc_wipe_cancel, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_LOG_STORAGE) },

@@ -41,6 +41,7 @@ static const StateInfo kStates[] = {
   {STATE_MENU_WIFI_MODE, "WIFI_MODE"},   // V63cg
   {STATE_MENU_OTHERS, "OTHERS"}, {STATE_MENU_EXPERIMENTAL, "EXPERIMENTAL"},   // V63ct
   {STATE_MENU_ERASE_CONFIRM, "ERASE_CONFIRM"},   // V63cu
+  {STATE_MENU_LOG_CONVERT, "LOG_CONVERT"},       // V63gf
 };
 static const char* stateName(int s) { for (auto& k : kStates) if ((int)k.s == s) return k.name; return s == STATE_PLAYING ? "PLAYING" : s == STATE_SPLASH ? "SPLASH" : "?"; }
 
@@ -49,6 +50,7 @@ static void resetWorld() {
   cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; log_limit_index = LOG_LIMIT_DEFAULT; log_limit_pending = 0xFF;
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
   menu_show_mem_diag = false;   // V63ga
+  logconv::cancel(); logconv::st = logconv::State{}; log_pick_mode = false;   // V63gf
   menu_erase_level = 0;   // V63cu: the reset confirmation never carries over between snapshot actions
   log_px1_window_index = LOG_PX1_WINDOW_DEFAULT;   // V63dg
   log_px1_table_index = LOG_PX1_TABLE_DEFAULT;     // V63dh

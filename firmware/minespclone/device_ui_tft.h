@@ -600,7 +600,13 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
 }
 
 static void renderMemDiagTft();                         // V63gd: Memory view, device_mem_view.h
+static void renderLogConvTft();                         // V63gf: log conversion screen, device_mem_view.h
 static void renderMenuScreenTft() {
+  if (logconv::visible()) {                             // V63gf: full repaint 5 times a second while it runs
+    menu_status_dirty = false; menu_console_dirty = false; mem_diag_dirty = false;
+    if (!menu_dirty) return;
+    menu_dirty = false; renderLogConvTft(); return;
+  }
   if (menu_show_mem_diag) { renderMemDiagTft(); return; }   // V63ga
   if (app_state == STATE_MENU_WIFI && wifi_ui_page != 0) {
     // V63ce: these pages show neither the console nor the status footer, so only a page change (menu_dirty: scan
