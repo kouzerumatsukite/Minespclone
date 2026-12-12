@@ -1,4 +1,9 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gv — Render lab: Chunk inspector (3D residency view); ray plot renamed Ray inspector
+**Timestamp:** 2026-12-13 00:28 WITA (UTC+08:00)
+New Chunk inspector panel in `renderlab.html`: the streaming window's subchunks in 3D around the player, coloured by engine residency (unloaded, loading, known air, has blocks, load failed; dirty and save-victim outlines), wheel zoom, drag orbit, right drag pan. New WASM exports `labChunkInspect` / `labChunkInspectCells`; "Show ray slice plot" is now "Ray inspector".
+Details: [V63gv_Chunk_Inspector.md](version_history/V63gv_Chunk_Inspector.md)
+
 # V63gu — V64 plan revised: Spatially Aware Chunk Residency, ray-driven demand (docs only)
 **Timestamp:** 2026-12-13 00:11 WITA (UTC+08:00)
 Owner's revision of ROADMAP §8: R3 loads protection bubble, then explicit and ray-driven demand (each ray asks only for the first unloaded subchunk it meets), then the view cone, then the rest; R1 and R3 kept separate. No code changed.

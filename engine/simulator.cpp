@@ -340,6 +340,38 @@ extern "C" int labLimits(int steps,int slots,int cols){
 }
 extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==1?browserPoolSlots:field==2?active_cols_xz:field==3?active_pool_slots:field==4?active_pool_slots-poolFreeCount():0;}
 
+// V63gv chunk inspector snapshot for renderlab.html (web/chunk_inspector.js).
+// labChunkInspect() fills and returns a 16-word header; labChunkInspectCells() returns one uint16 per
+// window subchunk, index (cz*cols+cx)*subY+sy in window-local chunk coords (the ones player.x>>3 uses).
+// Header: 0 layout version (1), 1 cols, 2 subY, 3 pool slots, 4 pool used, 5/6 stream offset x/z (voxels),
+//   7 failed subchunks, 8 streamer frozen, 9..13 player x,y,z,yaw,pitch (float bits), 14 freefly, 15 reserved.
+// Cell bits: 0-1 SubChunkResidency, 2 dirty (unsaved edit), 3 last load failed (slow retry lane),
+//   4 column held as a failed save victim, 5 voxel slab allocated (nonempty), 6-7 reserved,
+//   8-15 reserved for V64 residency flags (ray-requested, predicted empty, ...): set them in chunkInspectCell().
+static int32_t chunkInspectHeader[16];
+static uint16_t chunkInspectCells[MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y];
+static uint16_t chunkInspectCell(int cx,int sy,int cz){
+ const ChunkColumn &col=getRingColumn(cx,cz);
+ uint16_t v=(uint16_t)chunkSubChunkResidency(col,sy);
+ if((col.dirty>>sy)&1U)v|=1U<<2;
+ const uint8_t fail=chunkFailByte(cx,cz);
+ if((fail>>sy)&1U)v|=1U<<3;
+ if(fail&FAILBIT_VICTIM)v|=1U<<4;
+ if((col.nonempty_mask>>sy)&1U)v|=1U<<5;
+ return v;
+}
+extern "C" uint16_t* labChunkInspectCells(){return chunkInspectCells;}
+extern "C" int32_t* labChunkInspect(){
+ int32_t *h=chunkInspectHeader;memset(h,0,sizeof(chunkInspectHeader));h[0]=1;
+ if(!subchunk_pool)return h;
+ h[1]=active_cols_xz;h[2]=active_sub_y;h[3]=active_pool_slots;h[4]=active_pool_slots-poolFreeCount();
+ h[5]=stream_offset_x;h[6]=stream_offset_z;h[7]=world_fail_count;h[8]=world_chunks_frozen?1:0;
+ const float f[5]={player.x,player.y,player.z,player.yaw,player.pitch};memcpy(h+9,f,sizeof f);h[14]=player.freefly?1:0;
+ for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy)
+  chunkInspectCells[(cz*active_cols_xz+cx)*active_sub_y+sy]=chunkInspectCell(cx,sy,cz);
+ return h;
+}
+
 extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(fov<56||fov>96)return 0;cfg.fov_pct=fov;cfg.fog_enabled=fog!=0;cfg.show_crosshair=crosshair!=0;cfg.interlaced_lcd=interlace!=0;return 1;}
 extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}
 extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash();}

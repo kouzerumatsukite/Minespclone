@@ -73,6 +73,8 @@ clang++ \
     -Wl,--export=labSweepTraceCounters \
     -Wl,--export=labSweepTraceSteps \
     -Wl,--export=labVisitRGBCounts \
+    -Wl,--export=labChunkInspect \
+    -Wl,--export=labChunkInspectCells \
     engine/simulator.cpp \
     -o web/engine.wasm
 	
