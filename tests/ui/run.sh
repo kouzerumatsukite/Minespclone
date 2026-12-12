@@ -101,6 +101,17 @@ tail -2 "$T/usb_ls.log"
 g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/usb_menu_test.cpp -o "$T/minespclone_usb_menu"   # V63gm
 "$T/minespclone_usb_menu" > "$T/usb_menu.log" 2>&1 || { cat "$T/usb_menu.log"; exit 1; }
 tail -1 "$T/usb_menu.log"
+g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/ui/device_host_test.cpp -o "$T/minespclone_device_host"   # V63gn
+for m in 0 1 2; do
+  "$T/minespclone_device_host" $m "$T/device_host_$m" > "$T/device_host_$m.log" 2>&1 || { cat "$T/device_host_$m.log"; exit 1; }
+  tail -1 "$T/device_host_$m.log"
+done
+g++ -std=gnu++17 -w -O0 -Itests/ui/sdl_stub -Itests/ui/mock -I. -c desktop/device_sdl.cpp -o "$T/device_sdl.o"   # V63gn: compile check
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. -c web/sim_main.cpp -o "$T/sim_main.o"                              # V63gn: compile check
+echo "[DEVICE-HOST] device_sdl.cpp and sim_main.cpp compile"
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/shade_mode_test.cpp -o "$T/minespclone_shade"   # V63go
+"$T/minespclone_shade" > "$T/shade.log" 2>&1 || { cat "$T/shade.log"; exit 1; }
+tail -1 "$T/shade.log"
 g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/px1_bench_test.cpp -o "$T/minespclone_px1_bench"   # V63dk
 "$T/minespclone_px1_bench" > "$T/px1_bench.log" 2>&1 || { cat "$T/px1_bench.log"; exit 1; }
 tail -1 "$T/px1_bench.log"

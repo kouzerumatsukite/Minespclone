@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-12 19:53:14 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `58a74221bd25` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-12 21:44:04 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `ab4a5faa5a60` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -62,7 +62,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_px1_bench.h` | 17312 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
 | `firmware/minespclone/device_oled_2bit.h` | 2220 | 39 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
 | `firmware/minespclone/device_oled_2bit_impl.h` | 61273 | 1113 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
-| `firmware/minespclone/oled_2bit_core.h` | 60491 | 880 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
+| `firmware/minespclone/oled_2bit_core.h` | 61574 | 895 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
 | `firmware/minespclone/device_diagnostics.h` | 49882 | 1057 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/device_font.h` | 3199 | 78 | Device font adapter. |
@@ -79,7 +79,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
 | `engine/simulator.cpp` | 50492 | 621 | WASM adapter and lab/diagnostic exports used by the browser. |
-| `web/simulator.html` | 135972 | 2921 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
+| `web/simulator.html` | 10463 | 188 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 29865 | 1041 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67002 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
 | `web/scene.js` | 17394 | 68 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
@@ -87,19 +87,19 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `web/ray_inspector.js` | 6214 | 27 | createRayInspector: ray plot panel. |
 | `web/preview.js` | 2761 | 12 | Preview helper. |
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
-| `web/doc.html` | 13513 | 207 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
+| `web/doc.html` | 13580 | 208 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
 | `web/index.html` | 354 | 12 | Web entry page. |
 | `tests/cpp/streaming_failure_test.cpp` | 32074 | 590 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17023 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/ui/ui_harness.cpp` | 21379 | 317 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
-| `tests/ui/run.sh` | 9416 | 113 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tests/ui/run.sh` | 10263 | 124 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
 | `tests/ui/web_routes_test.cpp` | 3726 | 53 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
 | `tests/ui/golden/menu_snapshot_oled.txt` | 17249 | 192 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
 | `tests/cpp/oled_marquee_state_test.cpp` | 3334 | 62 | Native test for the OLED description split and marquee state machine (device_oled_menu.h). |
 | `tests/ui/golden/menu_snapshot.txt` | 78031 | 716 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
 | `tests/ui/mock/Arduino.h` | 9027 | 172 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
-| `tests/ui/mock/FS.h` | 4736 | 85 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
+| `tests/ui/mock/FS.h` | 5583 | 109 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
 | `tests/ui/mock/ESP8266WiFi.h` | 2388 | 46 | Mock WiFi and IPAddress. |
 | `tests/ui/mock/ESPAsyncWebServer.h` | 5993 | 88 | Mock AsyncWebServer, AsyncWebSocket and request objects. |
 | `tests/ui/mock/LovyanGFX.hpp` | 5622 | 84 | Mock LovyanGFX display with a 128x128 RGB565 framebuffer and TFT_* colours. |
@@ -108,7 +108,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `build-wasm.sh` | 2277 | 78 | Build the WASM simulator. |
 | `run-webserver.bat` | 100 | 4 | Serve the web/ folder locally. |
 
-Other files present (not described above): `firmware/minespclone/about_sprites.h`, `firmware/minespclone/device_log_convert.h`, `firmware/minespclone/device_mem_view.h`, `firmware/minespclone/device_oled_screens.h`, `firmware/minespclone/display_mode.h`, `firmware/minespclone/firmware_version.h`, `firmware/minespclone/flash_guard.h`, `firmware/minespclone/keyboard_layout.h`, `firmware/minespclone/log_filter.h`, `firmware/minespclone/menu_pages.h`, `firmware/minespclone/net_names.h`, `firmware/minespclone/platform_flash.h`, `firmware/minespclone/px1.h`, `firmware/minespclone/render_output.h`, `firmware/minespclone/route_table.h`, `firmware/minespclone/ssd1306_clean.h`, `firmware/minespclone/text_copy.h`, `firmware/minespclone/usb_host.h`, `firmware/minespclone/usb_ls.h`, `desktop/README.md`, `desktop/build-sdl.bat`, `desktop/build-sdl.sh`, `desktop/build.bat`, `desktop/build.sh`, `desktop/run_cmd_here.bat`, `web/CHANGELOG.md`, `web/engine.wasm`, `web/volume_gl.js`, `tests/cpp/bayer42_test.cpp`, `tests/cpp/codec_test.cpp`, `tests/cpp/deferred_verify_test.cpp`, `tests/cpp/display_detect_test.cpp`, `tests/cpp/flash_full_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/gen_jobs_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/keyboard_layout_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_pages_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled2_stream_test.cpp`, `tests/cpp/oled_async_stream_test.cpp`, `tests/cpp/oled_hexcmd_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_phase_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/px1_codec_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/cpp/spawn_pool_retry_test.cpp`, `tests/files/mock.h`, `tests/files/px1_window_js_test.js`, `tests/ui/log_convert_test.cpp`, `tests/ui/log_filter_test.cpp`, `tests/ui/log_limit_test.cpp`, `tests/ui/menu_back_center_test.cpp`, `tests/ui/oled2_menu_test.cpp`, `tests/ui/oled_direct_test.cpp` ....
+Other files present (not described above): `firmware/minespclone/about_sprites.h`, `firmware/minespclone/device_log_convert.h`, `firmware/minespclone/device_mem_view.h`, `firmware/minespclone/device_oled_screens.h`, `firmware/minespclone/display_mode.h`, `firmware/minespclone/firmware_version.h`, `firmware/minespclone/flash_guard.h`, `firmware/minespclone/keyboard_layout.h`, `firmware/minespclone/log_filter.h`, `firmware/minespclone/menu_pages.h`, `firmware/minespclone/net_names.h`, `firmware/minespclone/platform_flash.h`, `firmware/minespclone/px1.h`, `firmware/minespclone/render_output.h`, `firmware/minespclone/route_table.h`, `firmware/minespclone/ssd1306_clean.h`, `firmware/minespclone/text_copy.h`, `firmware/minespclone/usb_host.h`, `firmware/minespclone/usb_ls.h`, `desktop/README.md`, `desktop/build-device-sdl.bat`, `desktop/build-device-sdl.sh`, `desktop/build-sdl.bat`, `desktop/build-sdl.sh`, `desktop/build.bat`, `desktop/build.sh`, `desktop/device_host.h`, `desktop/device_sdl.cpp`, `desktop/run_cmd_here.bat`, `web/CHANGELOG.md`, `web/engine.wasm`, `web/renderlab.html`, `web/sim_main.cpp`, `web/volume_gl.js`, `tests/cpp/bayer42_test.cpp`, `tests/cpp/codec_test.cpp`, `tests/cpp/deferred_verify_test.cpp`, `tests/cpp/display_detect_test.cpp`, `tests/cpp/flash_full_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/gen_jobs_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/keyboard_layout_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_pages_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled2_stream_test.cpp`, `tests/cpp/oled_async_stream_test.cpp`, `tests/cpp/oled_hexcmd_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_phase_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/px1_codec_test.cpp`, `tests/cpp/save_map_test.cpp`, `tests/cpp/spawn_pool_retry_test.cpp`, `tests/files/mock.h`, `tests/files/px1_window_js_test.js` ....
 
 ## Symbol index (files over 6000 bytes)
 
@@ -182,9 +182,9 @@ px1bench:14, PathId:18, PathBuf:19, path:20, Why:31, whyText:32, Phase:49, Resul
 
 oled2:34, spiAvailable:49, transportName:59, planesOf:63, drawPlanes:71, cyclesPerUs:78, nowCycles:85, spiLoad:96, spiPump:109, spiTimerIsr:119, spiWaitIdle:126, spiSendRaw:127, spiOpen:131, spiAsyncStop:146, spiClose:155, spiPrepare:166, spiAsyncStart:170, spiSendAll:179, spiWaitOne:203, spiQueue:208, spiRun:252, spiTask:272, i2cCommands:320, hudPages:330, buildStreams:340, sendSetup:393, hudChanged:421, heapPlaneBytes:431, heapDmaBytes:438, freeBuffers:448, panelAcks:461, sessionStart:475, sessionStop:565, sessionBegin:583, sessionEnd:589, holdUntil:598, present:607, updateRate:691, gameplayHeapReserve:707, settingsLoad:735, settingsSave:756, probeStop:774, probeStart:788, probeService:815, gameWorldEnd:848, gameWorldBegin:853, drawBodyText:894, gameBody:901, demoDrawInto:926, drawPrompt:950, demoStart:977, demoExit:991, demoApply:1001, labLogRow:1039, demoInput:1044, service:1088
 
-### `firmware/minespclone/oled_2bit_core.h` (880 lines)
+### `firmware/minespclone/oled_2bit_core.h` (895 lines)
 
-oled2:41, copyP:44, appendP:51, FlashText:57, pairOf:67, phasesFor:75, phaseTiming:79, PhaseWriter:103, phaseHold:132, tablesInit:137, expandByte:149, buildCommands:154, buildHead:167, buildDataHead:179, buildPageHeader:201, buildHeadCommands:211, buildTail:220, mirrorByteAt:229, planeByte:233, mirrorPlane:239, PlaneStream:259, ChunkPrefetch:376, levelOf:385, Planes:393, Demo:405, drawDemoBody:412, drawHud:453, Transport:484, WriteMode:507, Settings:508, i2cClockHz:537, MuxMode:546, muxHoldStep:551, settingsDefault:565, planeTimeStep:587, lowMuxCommands:609, startLineDelayUs:621, releasePage:630, parkwGapUs:636, parkwShowUs:643, startLineWaitUs:651, settingsClamp:657, setupCommands:677, ssd1306CommandLen:692, setupChunkLen:701, sessionCommands:710, refreshEstimateHz:716, showMaskFor:723, Row:729, rowVisible:732, rowStep:738, rowText:742, Change:827, rowRepeats:829, rowAdjust:835
+oled2:41, copyP:44, appendP:51, FlashText:57, pairOf:67, phasesFor:75, phaseTiming:79, PhaseWriter:103, phaseHold:132, tablesInit:137, expandByte:149, buildCommands:154, buildHead:167, buildDataHead:179, buildPageHeader:201, buildHeadCommands:211, buildTail:220, mirrorByteAt:229, planeByte:233, mirrorPlane:239, PlaneStream:259, ChunkPrefetch:376, levelOf:385, Planes:393, Demo:405, drawDemoBody:412, drawHud:468, Transport:499, WriteMode:522, Settings:523, i2cClockHz:552, MuxMode:561, muxHoldStep:566, settingsDefault:580, planeTimeStep:602, lowMuxCommands:624, startLineDelayUs:636, releasePage:645, parkwGapUs:651, parkwShowUs:658, startLineWaitUs:666, settingsClamp:672, setupCommands:692, ssd1306CommandLen:707, setupChunkLen:716, sessionCommands:725, refreshEstimateHz:731, showMaskFor:738, Row:744, rowVisible:747, rowStep:753, rowText:757, Change:842, rowRepeats:844, rowAdjust:850
 
 ### `firmware/minespclone/device_diagnostics.h` (1057 lines)
 
@@ -226,9 +226,9 @@ presentFramebuffer:29, resizeEventWatcher:45, main:61
 
 std:36, PlatformFile:41, platformMkdir:51, platformVisitRegionFiles:58, platformSaveUiBegin:61, platformSaveUiProgress:62, platformSaveUiClearMap:63, platformSaveUiPaintRect:64, platformSaveUiReset:65, platformYield:68, BrowserSerialShim:74, sscanf:77, platformLog:99, platformBeginPixels:113, LabRayEvent:115, NativeRay:128, SweepTraceEvent:148, sweepTraceBegin:156, sweepTraceEvent:161, sweepTraceEnd:166, planeTraceRow:181, planeTraceEvent:186, saveConfig:196, labChunk:230, labStoredChunk:242, labAnalyzeRaw:248, labStorageTest:257, labTraceRay:274, labStepAnalog:294, labCommandRun:319, labLimits:328, labSweepTraceSlice:347, labPlaneTraceSlice:358, fog888:391, metricFor:401, heatColor:407, diagnosticShade:410, DiagnosticCube:416, representative:418, entryAxis:425, occupancyColor:432, hierarchyRGB:439, renderVisitRGB:446, wirePlane:459, wireColor:465, renderWireframe:475, faceWireEdge:489, normalMapColor:495, renderNormalMap:504, localNormalMapColor:513, renderLocalNormalMap:538, renderFaceWireframe:545, distanceSample:553, finishDistance:558, labDiagnostic:567, labNativeDiagnostic:605
 
-### `web/simulator.html` (2921 lines)
+### `web/simulator.html` (188 lines)
 
-createRayInspector:1470, dot:1474, sub:1476, syncTraceLabels:1481, clamp:1500, setAuto:1501, homePlot:1505, sizePlot:1506, movePan:1550, stopPan:1561, axis:1573, count:1574, pos:1575, line:1580, point:1589, screenDraw:1596, clip:1610, cube:1625, rebuild:1637, draw:1681, drawRay:1738, pixel:1796, selectPixel:1805, flush:1822, nearestRay:1868, toggleRayLock:1892, syncAxisTiles:1900, sceneKeys:1946, refreshScenes:1947, worldFiles:1954, replaceWorld:1955, bootstrapDefaultScene:1956, applySceneSnapshot:1957, captureScene:1961, sceneTask:1969, transportLab:1970, capturePortable:1971, copyScene:1972, importSceneData:1977, importScene:1984, saveNamedScene:1985, exportArchive:1990, loadNamedScene:1998, run:2057, commandPaths:2100, consoleStamp:2101, consoleAppendBatch:2104, consoleAppend:2114, consolePoll:2119, consoleRender:2135, consoleQueueRender:2173, consoleSuggestions:2182, full:2194, consoleExecute:2204, setConsoleOpen:2226, getConsoleMaxWidth:2245, checkConsoleWrap:2250, setConsoleWidth:2267, endConsoleDrag:2284, setConsoleStatusFlash:2312, consoleCopyEntries:2319, paintPalette:2395, syncBlock:2396, touchPlaying:2397, resetJoy:2398, resetTouch:2399, revealTouch:2400, joystickMove:2403, locked:2412, clearInput:2415, syncControls:2421, setPaused:2438, updateMetricLUT:2459, metricColor:2467, selectMetricPalette:2488, recolorMetric:2510, recolorVisitRGB:2557, refreshLive:2583, labelLimits:2645, syncLimits:2648, applyLiveLimits:2653, tick:2680, applyUiScale:2733, fitViewport:2758, syncRenderOptions:2767, applyRenderOptions:2772, rememberPreferences:2819, readPreferences:2824, restorePreferences:2825, saveWorkingState:2829
+say:78, applyZoom:84, sync:108, restart:113, frame:139
 
 ### `web/map.js` (1631 lines)
 
@@ -246,9 +246,9 @@ createLab:2, mem:4, keys:6, chunkStats:21
 
 createRayInspector:2, dot:4, axis:6, pos:7, line:11, point:12, screenDraw:13, clip:15, cube:16, rebuild:17, draw:18, pixel:23
 
-### `web/doc.html` (207 lines)
+### `web/doc.html` (208 lines)
 
-normalizeDocPath:93, resolveRel:101, slugify:112, esc:117, inlineMd:118, fallbackRender:122, flushP:124, closeL:125, postProcess:146, load:169, start:196
+normalizeDocPath:94, resolveRel:102, slugify:113, esc:118, inlineMd:119, fallbackRender:123, flushP:125, closeL:126, postProcess:147, load:170, start:197
 
 ### `tests/ui/ui_harness.cpp` (317 lines)
 

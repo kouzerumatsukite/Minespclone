@@ -246,7 +246,7 @@ int main() {
       CHECK(oled2::game_renders > r1); oled2::demo_row = oled2::R_DEMO; }
     // Another demo: the demo world is released and the player is back.
     val(1); oled2::service();
-    CHECK(oled2::live.demo == oled2::D_BANDS && !oled2::game_world && subchunk_pool == nullptr);
+    CHECK(oled2::live.demo == oled2::D_CHECKER && !oled2::game_world && subchunk_pool == nullptr);   // V63gp: Checker after Screenshot
     CHECK(player.x == p0.x && player.z == p0.z && player.yaw == p0.yaw);
     // Many random spots: every one loads (or falls back to the centre).
     { int ok = 0; for (uint32_t i = 0; i < 30; ++i) { oled2::game_rng = i * 7919U + 1U; ok += oled2::gameWorldBegin(oled2::D_GAME_SHOT); oled2::gameWorldEnd(); }

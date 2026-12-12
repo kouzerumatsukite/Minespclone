@@ -798,6 +798,18 @@ int main() {
       p.clear(); drawDemoBody(p, D_PLANE_BARS, 0);
       for (unsigned k = 0; k < bits; ++k) CHECK(lv((int)((2 * k + 1) * 64 / (bits + 1)), 60) == (1U << (bits - 1 - k)));
       CHECK(lv(127, 60) == p.top());
+      // V63gp Checker: per inner level L a checkerboard of L-1 / L+1 around a solid L box; 1 bit: a plain checkerboard.
+      p.clear(); drawDemoBody(p, D_CHECKER, 0);
+      if (bits == 1) { CHECK(lv(0, 40) == 0 && lv(1, 40) == 1 && lv(1, 41) == 0); }
+      else {
+        const unsigned cols = p.top() - 1U;
+        for (unsigned c = 0; c < cols; ++c) {
+          const int x0 = (int)(c * 128U / cols), x1 = (int)((c + 1U) * 128U / cols), mid = (x0 + x1) / 2;
+          CHECK(lv(mid, 40) == c + 1U);                                   // the box
+          for (int x = x0 + 1; x <= x0 + 2; ++x)                          // checkerboard of c / c+2 around it
+            CHECK(lv(x, HUD_ROWS + 1) == (((x ^ (HUD_ROWS + 1)) & 1) ? c + 2U : c));
+        }
+      }
     }
   }
   // HUD rows: plane rows follow the bit depth; up/down wrap past Reset defaults; adjustments stay in range.

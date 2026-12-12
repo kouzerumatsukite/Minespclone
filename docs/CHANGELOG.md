@@ -1,4 +1,19 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gp — Tuning demo: Checker (gamma / linearity chart)
+**Timestamp:** 2026-12-12 21:43 WITA (UTC+08:00)
+OLED tuning demo 10 "Checker": per inner grey level a solid box inside a checkerboard of its two neighbour levels; tune contrasts until the boxes vanish.
+Details: [V63gp_Checker_Demo.md](version_history/V63gp_Checker_Demo.md)
+
+# V63go — OLED Shade: 4x2 Bayer, one level per face
+**Timestamp:** 2026-12-12 21:31 WITA (UTC+08:00)
+Shade uses the 4x2 Bayer (2x4 under V-Sweep) with exact face levels: top solid, X side 6/8, Z side 4/8, bottom 2/8, sky black.
+Details: [V63go_Shade_4x2.md](version_history/V63go_Shade_4x2.md)
+
+# V63gn — Device UI on the desktop (SDL2) and in the browser; render lab renamed
+**Timestamp:** 2026-12-12 20:36 WITA (UTC+08:00)
+desktop/device_sdl.cpp and web/simulator.html (Emscripten) run the whole firmware UI through desktop/device_host.h, TFT / OLED / both, grey OLED mixed by plane contrast with gamma; the old simulator.html is now renderlab.html.
+Details: [V63gn_Device_Simulator.md](version_history/V63gn_Device_Simulator.md)
+
 # V63gm — USB keyboard / mouse host; font code out of IRAM
 **Timestamp:** 2026-12-12 19:47 WITA (UTC+08:00)
 Others > Experimental > USB keyboard: a bit-banged low-speed USB host on D8 (D+) / D3 (D-), off by default; keys and mouse map like the web controller. font_draw / font_text leave IRAM (~1.6 KB).

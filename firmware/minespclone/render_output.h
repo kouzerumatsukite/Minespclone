@@ -76,11 +76,12 @@ static void applyOutputMode() {
   if (output_mode >= OUTPUT_MODE_COUNT) output_mode = OUTPUT_MODE_DEFAULT;
   if (OUTPUT_ON_OLED) {
     // V63fj: Block ID, Shade and Distance used the 8x8 Bayer; they use the 4x4 now.
+    // V63go: Shade uses the 4x2 Bayer (2x4 while V-Sweep renders, as the 4x2 output mode), with exact face levels.
     static const uint8_t style[13]  = {RS_TEXTURE, RS_TEXTURE, RS_TEXTURE, RS_TEXTURE,
                                        RS_BLOCK_GRAY, RS_SHADE_GRAY, RS_GRID_MONO, RS_SILHOUETTE, RS_VBOUND, RS_VEDGE,
                                        RS_TEXTURE, RS_DEPTH, RS_TEXTURE};
     static const uint8_t dither[13] = {DITHER_BLUE, DITHER_BAYER4, DITHER_BAYER2, DITHER_THRESHOLD,
-                                       DITHER_BAYER4, DITHER_BAYER4, DITHER_THRESHOLD, DITHER_THRESHOLD,
+                                       DITHER_BAYER4, DITHER_BAYER42, DITHER_THRESHOLD, DITHER_THRESHOLD,
                                        DITHER_THRESHOLD, DITHER_THRESHOLD, DITHER_FS, DITHER_BAYER4, DITHER_BAYER42};
     render_style = style[output_mode];
     oled_dither = dither[output_mode];
@@ -109,6 +110,10 @@ static const uint8_t style_block_rgb[14][3] PROGMEM = {
   {0,0,0}, {55,60,70}, {145,150,160}, {132,81,40}, {55,190,65}, {238,205,80}, {20,150,235},
   {105,60,25}, {20,110,45}, {100,105,120}, {205,140,65}, {215,220,230}, {255,255,255}, {155,220,250}};
 static const uint8_t style_face_mul[4] = {255, 210, 174, 134};   // top, X side, Z side, bottom
+// V63go: OLED Shade, one 4x2 Bayer level per face (of 0, 2, 4, 6, 8 dots in 8): top 8 (solid), X side 6, Z side 4,
+// bottom 2; the sky stays black (renderSky). Each grey is the centre of its level's tone band after the dither's
+// mild gamma, so the level holds at brightness -1..+1 (top and X side also at +2).
+static const uint8_t style_shade_oled[4] = {255, 200, 152, 88};
 
 static inline uint16_t styleBlockColor(uint8_t block, unsigned mul) {
   const uint8_t* c = style_block_rgb[block < 14 ? block : 0];
@@ -140,7 +145,7 @@ static inline uint16_t renderStyleHit(uint8_t block, uint8_t shade, int axis, in
     case RS_BLOCK_ID: return styleBlockColor(block, 255);
     case RS_BLOCK_GRAY: return styleGray565(styleBlockGray(block));
     case RS_SHADED: return styleBlockColor(block, style_face_mul[shade & 3]);
-    case RS_SHADE_GRAY: return styleGray565(style_face_mul[shade & 3]);
+    case RS_SHADE_GRAY: return styleGray565(style_shade_oled[shade & 3]);
     case RS_STEPS: return styleHeat(maxSteps > 0 ? (unsigned)steps * 255U / (unsigned)maxSteps : 0U);
     case RS_DEPTH: {
       const unsigned cells = (unsigned)(dist_fp >> 20);   // dist_fp is Q12.20 cells

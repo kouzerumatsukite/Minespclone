@@ -403,10 +403,10 @@ static void clearRows(const Planes& p, int y0, int y1) { for (int y = y0; y < y1
 // Test pictures in rows HUD_ROWS..63. frame = frames drawn so far (motion moves 1 px per frame).
 // V63ec: D_GAME_LIVE / D_GAME_SHOT are drawn by the device (the game renderer); drawDemoBody leaves them black.
 enum Demo : uint8_t { D_BANDS = 0, D_GRADIENT, D_GRADIENT_LEFT, D_GRADIENT_RIGHT, D_MOTION_LEFT, D_MOTION_RIGHT,
-                      D_MOTION_GRADIENT, D_PLANE_BARS, D_GAME_LIVE, D_GAME_SHOT, D_COUNT };
+                      D_MOTION_GRADIENT, D_PLANE_BARS, D_GAME_LIVE, D_GAME_SHOT, D_CHECKER, D_COUNT };   // V63gp: Checker
 static const char DEMO_NAMES[D_COUNT][14] PROGMEM = {"Shade bands", "Gradient", "Grad left", "Grad right", "Motion left",
                                                      "Motion right", "Motion+grad", "Plane bars", "Live game",
-                                                     "Screenshot"};
+                                                     "Screenshot", "Checker"};
 static inline bool demoIsGame(uint8_t d) { return d == D_GAME_LIVE || d == D_GAME_SHOT; }
 static inline bool demoMoves(uint8_t d) { return (d >= D_GRADIENT_LEFT && d <= D_MOTION_GRADIENT) || d == D_GAME_LIVE; }
 static void drawDemoBody(const Planes& p, uint8_t demo, uint32_t frame) {
@@ -436,6 +436,21 @@ static void drawDemoBody(const Planes& p, uint8_t demo, uint32_t frame) {
           const int s = demo == D_MOTION_RIGHT ? (int)(frame & 31U) : -(int)(frame & 31U);
           const int u = ((x - s) % 32 + 32) % 32;
           if (u == 0) lv = 0; else if (u == 1) lv = top;
+          break;
+        }
+        case D_CHECKER: {
+          // V63gp: gamma / linearity chart. One column per inner level L (1..top-1): a 1-px checkerboard of levels L-1
+          // and L+1 (its light is exactly halfway between them) with a solid L box in the middle. Tune the plane
+          // contrasts until each box disappears into its checkerboard: then every level sits halfway between its
+          // neighbours, i.e. the steps are even in light. At 1 bit there is no inner level: a plain 0 / 1 checkerboard.
+          const bool odd = ((x ^ y) & 1) != 0;
+          if (top < 2) { lv = odd ? top : 0U; break; }
+          const unsigned cols = top - 1U;
+          const unsigned c = (unsigned)x * cols / 128U, L = c + 1U;
+          const int cx0 = (int)(c * 128U / cols), cx1 = (int)((c + 1U) * 128U / cols);
+          const int bw = (cx1 - cx0) / 2, bx0 = cx0 + (cx1 - cx0 - bw) / 2;
+          const bool box = x >= bx0 && x < bx0 + bw && y >= y0 + H / 4 && y < y0 + H - H / 4;
+          lv = box ? L : (odd ? L + 1U : L - 1U);
           break;
         }
         default: {                                       // plane bars: bar k lit in plane k only, then all planes
