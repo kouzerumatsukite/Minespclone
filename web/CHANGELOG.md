@@ -4,6 +4,9 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63gw — 2026-12-13 01:10 WITA
+- Chunk inspector has a **Canvas 2D / WebGL** renderer selector. WebGL batches projected face fills and outlines into GPU draws; Canvas 2D remains the fallback. Camera controls, hover details, legend and engine snapshot data are unchanged.
+
 ## V63gv — 2026-12-13 00:28 WITA
 - The "Show ray slice plot" button is now **Ray inspector**; a **Chunk inspector** button beside it opens a full-width 3D view of the streaming window's subchunks around the player, coloured by residency (see `docs/version_history/V63gv_Chunk_Inspector.md`). Wheel zooms, left drag orbits and tilts, right drag / middle drag / Shift + drag pans, double click resets.
 

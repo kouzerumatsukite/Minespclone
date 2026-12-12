@@ -1,3 +1,8 @@
+# V63gw — Render lab: WebGL backend for Chunk inspector
+**Timestamp:** 2026-12-13 01:10 WITA (UTC+08:00)
+Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches projected residency faces, outlines and state colours into GPU triangle/line draws; Canvas 2D remains the fallback. Engine snapshot API and firmware are unchanged.
+Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
+
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
 # V63gv — Render lab: Chunk inspector (3D residency view); ray plot renamed Ray inspector
 **Timestamp:** 2026-12-13 00:28 WITA (UTC+08:00)

@@ -24,13 +24,44 @@ const MARKS=[
 ];
 const STORAGE_KEY='minespclone:chunk-inspector:v1', CHUNK=8, INSET=.45, EYE=1.62;
 
+function hexRGBA(hex,a){return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255,a];}
+function glQuad(out,q,color,alpha){const c=hexRGBA(color,alpha),ids=[0,1,2,0,2,3];for(const i of ids)out.push(q[i][0],q[i][1],...c);}
+function glQuadLines(out,q,color,alpha){const c=hexRGBA(color,alpha);for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)&3];out.push(a[0],a[1],...c,b[0],b[1],...c);}}
+function createWebGLRenderer(canvas){
+  if(!canvas||!canvas.getContext)return null;
+  let gl=null;try{gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false})||canvas.getContext('experimental-webgl');}catch(e){}
+  if(!gl)return null;
+  const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
+  try{
+    const vs=compile(gl.VERTEX_SHADER,'attribute vec2 a_pos; attribute vec4 a_color; varying vec4 v_color; void main(){gl_Position=vec4(a_pos,0.0,1.0);v_color=a_color;}');
+    const fs=compile(gl.FRAGMENT_SHADER,'precision mediump float; varying vec4 v_color; void main(){gl_FragColor=v_color;}');
+    const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+    const buffer=gl.createBuffer(),pos=gl.getAttribLocation(program,'a_pos'),col=gl.getAttribLocation(program,'a_color');
+    function draw(batch,w,h){
+      const dpr=(typeof window!=='undefined'?window.devicePixelRatio:1)||1;
+      const width=Math.max(1,Math.round(w)),height=Math.max(1,Math.round(h));
+      if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
+      gl.viewport(0,0,width,height);gl.clearColor(11/255,17/255,24/255,1);gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+      gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(col);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,24,0);gl.vertexAttribPointer(col,4,gl.FLOAT,false,24,8);
+      const send=(arr,mode)=>{if(!arr.length)return;const data=new Float32Array(arr),clip=new Float32Array(data.length);for(let i=0;i<data.length;i+=6){clip[i]=data[i]/width*2-1;clip[i+1]=1-data[i+1]/height*2;clip[i+2]=data[i+2];clip[i+3]=data[i+3];clip[i+4]=data[i+4];clip[i+5]=data[i+5];}gl.bufferData(gl.ARRAY_BUFFER,clip,gl.DYNAMIC_DRAW);gl.drawArrays(mode,0,clip.length/6);};
+      send(batch.tri,gl.TRIANGLES);send(batch.lines,gl.LINES);
+    }
+    return {draw};
+  }catch(e){return null;}
+}
+
 function createChunkInspector(lab,els,storage){
-  const {canvas,legend,details,follow}=els;
+  const {canvas,glCanvas,legend,details,follow,renderer}=els;
   const ctx=canvas.getContext('2d');
+  const glState=createWebGLRenderer(glCanvas);
+  let renderMode='2d';
   const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,hidden:{}};
   let snap=null,lastPull=0,centers=[],hover=-1,drag=null,missing=false,counts={};
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
   if(follow)follow.checked=view.follow;
+  if(renderer){renderer.value='2d';renderer.disabled=!glState;renderer.onchange=()=>{renderMode=renderer.value==='webgl'&&glState?'webgl':'2d';if(glCanvas)glCanvas.style.display=renderMode==='webgl'?'block':'none';canvas.style.background=renderMode==='webgl'?'transparent':'#0b1118';draw();};}
+  if(glCanvas)glCanvas.style.display='none';
   const save=()=>{try{storage&&storage.setItem(STORAGE_KEY,JSON.stringify(view));}catch(e){}};
 
   const stateOf=v=>{for(let i=0;i<STATES.length;i++)if(STATES[i].test(v))return i;return STATES.length-1;};
@@ -72,10 +103,13 @@ function createChunkInspector(lab,els,storage){
 
   function draw(){
     resize();
-    ctx.fillStyle='#0b1118';ctx.fillRect(0,0,canvas.width,canvas.height);
+    const useGL=renderMode==='webgl'&&glState;
+    if(ctx.clearRect)ctx.clearRect(0,0,canvas.width,canvas.height);else ctx.fillRect(0,0,canvas.width,canvas.height);
+    if(!useGL){ctx.fillStyle='#0b1118';ctx.fillRect(0,0,canvas.width,canvas.height);}
     if(!snap||!snap.cols){ctx.fillStyle='#9aa8b6';ctx.font='14px system-ui';ctx.fillText(missing?'This engine.wasm has no chunk inspector export. Rebuild it with build-wasm.sh.':'No world loaded.',16,28);centers=[];return;}
     const cam=camera(),n=snap.cols,sy=snap.subY,cells=snap.cells,scale=(root.devicePixelRatio||1);
     const fills=STATES.map(makePath),edges=STATES.map(makePath),marks=MARKS.map(makePath);
+    const glBatch=useGL?{tri:[],lines:[]}:null;
     counts={};for(const s of STATES)counts[s.id]=0;for(const m of MARKS)counts[m.id]=0;
     centers=[];
     // Window footprint on the ground plane.
@@ -87,13 +121,14 @@ function createChunkInspector(lab,els,storage){
       if(view.hidden[STATES[s].id])continue;
       const lo=[cx*CHUNK+INSET,y*CHUNK+INSET,cz*CHUNK+INSET],hi=[cx*CHUNK+CHUNK-INSET,y*CHUNK+CHUNK-INSET,cz*CHUNK+CHUNK-INSET];
       const faces=boxFaces(cam,lo,hi);if(!faces)continue;
-      for(const q of faces){if(STATES[s].fill)quad(fills[s],q);quad(edges[s],q);}
-      MARKS.forEach((m,i)=>{if(m.test(v)&&!view.hidden[m.id])for(const q of faces)quad(marks[i],q);});
+      for(const q of faces){if(useGL){if(STATES[s].fill)glQuad(glBatch.tri,q,STATES[s].color,STATES[s].fill);glQuadLines(glBatch.lines,q,STATES[s].color,STATES[s].edge);}else{if(STATES[s].fill)quad(fills[s],q);quad(edges[s],q);}}
+      MARKS.forEach((m,i)=>{if(m.test(v)&&!view.hidden[m.id])for(const q of faces){if(useGL)glQuadLines(glBatch.lines,q,m.color,1);else quad(marks[i],q);}});
       const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
     }
     // Back to front by state: unloaded first so loaded chunks read on top.
-    for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}ctx.strokeStyle=rgba(st.color,st.edge);ctx.lineWidth=scale;ctx.stroke(edges[s]);}
-    MARKS.forEach((m,i)=>{ctx.strokeStyle=m.color;ctx.lineWidth=2*scale;ctx.stroke(marks[i]);});
+    if(useGL)glState.draw(glBatch,canvas.width,canvas.height);
+    else {for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}ctx.strokeStyle=rgba(st.color,st.edge);ctx.lineWidth=scale;ctx.stroke(edges[s]);}
+    MARKS.forEach((m,i)=>{ctx.strokeStyle=m.color;ctx.lineWidth=2*scale;ctx.stroke(marks[i]);});}
     drawPlayer(cam,scale);
     if(hover>=0&&centers[hover]){const c=centers[hover],faces=boxFaces(cam,[c.cx*CHUNK,c.sy*CHUNK,c.cz*CHUNK],[c.cx*CHUNK+CHUNK,c.sy*CHUNK+CHUNK,c.cz*CHUNK+CHUNK]);if(faces){ctx.strokeStyle='#ffffff';ctx.lineWidth=2*scale;ctx.beginPath();for(const q of faces)quad(ctx,q);ctx.stroke();}}
     updateLegend();updateDetails();
@@ -183,7 +218,7 @@ function createChunkInspector(lab,els,storage){
       if(s&&Number.isNaN(view.yaw))view.yaw=s.player.yaw+Math.PI;
       draw();
     },
-    redraw:draw, resetView,
+    redraw:draw, resetView, rendererAvailable:!!glState, renderer:()=>renderMode,
     snapshot:()=>snap, view:()=>({...view,hidden:{...view.hidden}}), counts:()=>({...counts}),
     hover:i=>{hover=i;draw();return centers[i]||null;},
   };

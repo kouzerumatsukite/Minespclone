@@ -17,7 +17,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   const after=lab.chunkInspect();assert(after.player.x!==s.player.x||after.player.z!==s.player.z,'player moved');
   // Canvas wiring with a stub context.
   let fills=0,strokes=0;const ctx={fillRect(){},fillText(){},beginPath(){},moveTo(){},lineTo(){},closePath(){},stroke(){strokes++},fill(){fills++},arc(){},setLineDash(){}};
-  const canvas={width:960,height:600,getContext:()=>ctx,getBoundingClientRect(){return {left:0,top:0,width:960,height:600}}};
+  const canvas={width:960,height:600,style:{},getContext:()=>ctx,getBoundingClientRect(){return {left:0,top:0,width:960,height:600}}};
   const details={textContent:''},follow={checked:false};
   const ins=createChunkInspector(lab,{canvas,details,follow},storage);
   ins.refresh(true);
@@ -34,6 +34,15 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   // Hover reports a chunk.
   const c=ins.hover(0);assert(c);assert(details.textContent.includes('window cell'));
   ins.resetView();assert.equal(ins.view().panX,0);
+  // WebGL path: a tiny mock verifies context creation, batched uploads and renderer selection.
+  const calls={draw:0,upload:0};
+  const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,ARRAY_BUFFER:5,DYNAMIC_DRAW:6,FLOAT:7,BLEND:8,SRC_ALPHA:9,ONE_MINUS_SRC_ALPHA:10,COLOR_BUFFER_BIT:11,TRIANGLES:12,LINES:13,
+    createShader:()=>({}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>'',createProgram:()=>({}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>'',createBuffer:()=>({}),getAttribLocation:(_,n)=>n==='a_pos'?0:1,viewport(){},clearColor(){},clear(){},enable(){},blendFunc(){},useProgram(){},bindBuffer(){},enableVertexAttribArray(){},vertexAttribPointer(){},bufferData(){calls.upload++},drawArrays(){calls.draw++}};
+  const glCanvas={width:960,height:600,style:{},getContext:()=>gl};
+  const renderer={value:'2d',disabled:false};
+  const layered=createChunkInspector(lab,{canvas,glCanvas,details:{textContent:''},renderer},storage);
+  assert(layered.rendererAvailable);renderer.value='webgl';renderer.onchange();layered.refresh(true);
+  assert.equal(layered.renderer(),'webgl');assert(calls.upload>=1&&calls.draw>=1,'WebGL batches are uploaded and drawn');
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
   console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, hover, persistence`);

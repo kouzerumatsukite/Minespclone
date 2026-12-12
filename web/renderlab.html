@@ -724,7 +724,10 @@
   #chunkLab { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; min-width: 0; }
   #chunkLab[hidden] { display: none; }
   #chunkLab .chunk-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 12px; align-items: start; }
-  #chunkCanvas { display: block; width: 100%; aspect-ratio: 16 / 10; max-height: 70vh; background: #0b1118; border: 1px solid var(--border-hi); border-radius: 6px; touch-action: none; cursor: grab; }
+  #chunkView { position: relative; min-width: 0; width: 100%; aspect-ratio: 16 / 10; max-height: 70vh; background: #0b1118; border: 1px solid var(--border-hi); border-radius: 6px; overflow: hidden; }
+  #chunkCanvas, #chunkGLCanvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+  #chunkCanvas { background: #0b1118; }
+  #chunkGLCanvas { display: none; pointer-events: none; }
   #chunkCanvas:active { cursor: grabbing; }
   #chunkLegend { display: flex; flex-direction: column; gap: 4px; }
   #chunkLegend .chunk-key { display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; gap: 8px; align-items: center; height: auto; min-height: 28px; padding: 4px 8px; text-align: left; font-size: 12.5px; }
@@ -1423,12 +1426,13 @@
       <h2>Chunk inspector · streaming window residency</h2>
       <div class="chunk-tools">
         <label><input type="checkbox" id="chunkFollow"> Turn with player</label>
+        <label>Renderer <select id="chunkRenderer"><option value="2d">Canvas 2D</option><option value="webgl">WebGL</option></select></label>
         <button type="button" id="chunkReset" title="Put the camera back behind the player">Reset view</button>
       </div>
     </div>
     <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. Click a legend row to hide or show that state.</p>
     <div class="chunk-body">
-      <canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas>
+      <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
       <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
     </div>
     <p id="chunkDetails"></p>
@@ -2761,7 +2765,7 @@ function setChunkInspectorVisible(show) {
 function setupChunkInspector() {
   if (chunkInspector || typeof createChunkInspector !== 'function') return;
   chunkInspector = createChunkInspector({ chunkInspect: () => lab && lab.chunkInspect ? lab.chunkInspect() : null },
-    { canvas: $('chunkCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow') }, localStorage);
+    { canvas: $('chunkCanvas'), glCanvas: $('chunkGLCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow'), renderer: $('chunkRenderer') }, localStorage);
   $('chunkReset').onclick = () => chunkInspector.resetView();
   window.addEventListener('resize', () => { if (!$('chunkLab').hidden) chunkInspector.redraw(); });
   let show = false;
