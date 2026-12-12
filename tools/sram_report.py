@@ -4,6 +4,7 @@
   python3 tools/sram_report.py minespclone.ino.zip            (a zip with the .elf and .map, or the .elf; the .map next to it)
   python3 tools/sram_report.py new.zip --base old.zip         (what changed between two builds)
   python3 tools/sram_report.py build.zip --top 60 --strings 40
+  python3 tools/sram_report.py build.zip --csv dram.csv        (every DRAM item, one row each: V63gj)
 
 DRAM (0x3FFE8000..0x3FFFFFFF, 96 KB, the first 80 KB usable by the sketch) holds .data, .noinit, .rodata and .bss;
 whatever is left is the heap the SDK, WiFi and the sketch's malloc share. Everything static in DRAM is reported:
@@ -188,12 +189,33 @@ def compare(new, base, top):
         if v > 0: print('  %+6d B  %-6s %s  [%s]' % (v, k[1], k[2][:80], k[0][:30]))
 
 
+def group_of(obj):
+    """Who owns an item: the sketch, the ESP8266 SDK (Wi-Fi etc.), the Arduino core, or a library."""
+    if obj.startswith('minespclone'): return 'sketch'
+    m = re.match(r'(lib[\w-]+)\.a\(', obj)
+    if m: return 'sdk ' + m.group(1)[3:].split('-')[0] if m.group(1) in ('libpp', 'libnet80211', 'libwpa', 'libphy', 'libmain', 'liblwip2-536-feat', 'libcrypto', 'libwpa2', 'libwps', 'libespnow', 'libsmartconfig', 'libairkiss', 'libbearssl') else 'libc/libm/gcc'
+    if obj.startswith('core.a('): return 'arduino core'
+    return 'library'
+
+
+def write_csv(r, path):
+    import csv
+    with open(path, 'w', newline='') as f:
+        w = csv.writer(f)
+        w.writerow(['size_B', 'kind', 'owner', 'object', 'name', 'text', 'address', 'section'])
+        for it in sorted(r['items'], key=lambda x: -x['size']):
+            w.writerow([it['size'], it['kind'], group_of(it['obj']), it['obj'], it['name'], it.get('text', ''), '0x%08x' % it['addr'], it['sec']])
+    print('wrote %d DRAM items (%d B) to %s' % (len(r['items']), sum(i['size'] for i in r['items']), path))
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('build'); ap.add_argument('--base', help='an older build to compare with')
     ap.add_argument('--top', type=int, default=30); ap.add_argument('--strings', type=int, default=25)
+    ap.add_argument('--csv', help='write every DRAM item to this CSV file')
     a = ap.parse_args()
     r = analyse(a.build); report(r, a.top, a.strings)
+    if a.csv: write_csv(r, a.csv)
     if a.base: compare(r, analyse(a.base), a.top)
 
 

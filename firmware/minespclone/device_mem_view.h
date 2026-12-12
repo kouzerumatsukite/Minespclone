@@ -58,6 +58,12 @@ static const char* memViewPageNameP(uint8_t p) {
   return platformFlashP("Firmware");
 }
 
+// V63gk: the title band shows the page's own name in capitals ("HEAP", "WORLD POOL"...), not "MEMORY VIEW".
+static void memViewTitle(char* out, size_t n) {
+  platformFlashCopy(out, n, memViewPageNameP(mem_view_page));
+  for (char* q = out; *q; ++q) if (*q >= 'a' && *q <= 'z') *q = (char)(*q - 'a' + 'A');
+}
+
 static void memViewBuild(uint8_t page, MemRowList& L) {
   const uint32_t heapTotal = platformHeapTotal();
   L.n = 0;
@@ -151,8 +157,10 @@ static int memViewMaxTop(const MemRowList& L, int avail, bool oled) {
   while (i > 0) { const int rh = memRowHeight(L.r[i - 1], oled); if (h + rh > avail) break; h += rh; --i; }
   return i;
 }
-static const int MEM_TFT_BODY_Y = 30, MEM_TFT_BODY_H = 84;   // caption row at 20, hint at 117
-static const int MEM_OLED_BODY_Y = 26, MEM_OLED_BODY_H = 38; // caption row at 17
+// V63gk: no "< page >" caption row any more (the title names the page), so the body starts right under the header.
+static const int MEM_TFT_BODY_Y = 21, MEM_TFT_BODY_H = 93;   // hint at 117
+static const int MEM_OLED_BODY_Y = 18, MEM_OLED_BODY_H = 46; // rows 18..63, under the yellow band
+static const int MEM_OLED_LEFT = 4;   // V63gl: labels and bars start at x 4, the title's x (titleBand draws at 4; was 1)
 
 // ---- the per-page menu (Select)
 static const uint8_t MEM_ACT_RESET = 1, MEM_ACT_CLOSE = 2, MEM_ACT_CANCEL = 3;
@@ -258,25 +266,14 @@ static void memViewDrawMenuTft() {
     lcd.fillRect(bx + bw - 5, ty, 2, th, TFT_CYAN);
   }
 }
-static void memViewDrawCaptionTft() {
-  const uint16_t bg = rgb565(10, 15, 28);
-  char name[24], cap[32];
-  platformFlashCopy(name, sizeof name, memViewPageNameP(mem_view_page));
-  platformSnprintf(cap, sizeof cap, "< %s >", name);
-  lcd.fillRect(0, 19, SCREEN_W, 10, bg);
-  menuFontBeginTft(bg, 4, SCREEN_W - 4);
-  menuFontTextTftRaw(cap, (SCREEN_W - menuFontWidth(cap)) / 2, 20, TFT_CYAN);
-  menuFontEndTft();
-}
 static void renderMemDiagTft() {
   if (menu_dirty) {
     menu_dirty = false;
-    char title[12], pg[8], hint[24];
-    platformFlashCopy(title, sizeof title, platformFlashP("MEMORY VIEW"));
+    char title[16], pg[8], hint[24];
+    memViewTitle(title, sizeof title);
     platformSnprintf(pg, sizeof pg, "%u/%u", (unsigned)(mem_view_page + 1), (unsigned)MEM_VIEW_PAGES);
     platformFlashCopy(hint, sizeof hint, platformFlashP("</>: page  SEL: menu"));
     menuTftHeader(title, pg);
-    memViewDrawCaptionTft();
     menuFontBeginTft(rgb565(10, 15, 28), 4, SCREEN_W - 4);
     menuFontTextTftRaw(hint, 4, 117, rgb565(110, 120, 140));
     menuFontEndTft();
@@ -294,13 +291,10 @@ static void renderOledMemDiag() {
   if (!LP) return;
   MemRowList& L = *LP;
   memViewBuild(mem_view_page, L);
-  char title[12], pg[8], name[24], cap[32];
-  platformFlashCopy(title, sizeof title, platformFlashP("MEMORY VIEW"));
+  char title[16], pg[8], name[24];
+  memViewTitle(title, sizeof title);
   platformSnprintf(pg, sizeof pg, "%u/%u", (unsigned)(mem_view_page + 1), (unsigned)MEM_VIEW_PAGES);
   deviceOledScreens::titleBand(c, title, pg, 11);
-  platformFlashCopy(name, sizeof name, memViewPageNameP(mem_view_page));
-  platformSnprintf(cap, sizeof cap, "< %s >", name);
-  c.drawTextClipped((OLED_MENU_W - OledMenuCanvas::textWidth(cap)) / 2, 17, cap, true, OLED_MENU_W);
   const int maxTop = memViewMaxTop(L, MEM_OLED_BODY_H, true);
   if (mem_view_top > maxTop) mem_view_top = (uint8_t)maxTop;
   const int vis = memViewFitFrom(L, mem_view_top, MEM_OLED_BODY_H, true);
@@ -310,15 +304,15 @@ static void renderOledMemDiag() {
   char t[8];
   for (int i = mem_view_top; i < mem_view_top + vis; ++i) {
     const MemRow& r = L.r[i];
-    c.drawTextClipped(1, y, r.label, true, 70);
+    c.drawTextClipped(MEM_OLED_LEFT, y, r.label, true, 70);
     if (r.pct >= 0) {
       platformSnprintf(t, sizeof t, "%d%%", (int)r.pct);
       const int pw = OledMenuCanvas::textWidth(t);
       c.drawTextClipped(right - pw, y, t, true, 30);
       c.drawTextClipped(right - pw - 4 - OledMenuCanvas::textWidth(r.value), y, r.value, true, 50);
-      const int bw = right - 1;
-      c.hline(1, y + 10, bw, true);
-      c.fillRect(1, y + 8, bw * r.pct / 100, 3, true);
+      const int bw = right - MEM_OLED_LEFT;
+      c.hline(MEM_OLED_LEFT, y + 10, bw, true);
+      c.fillRect(MEM_OLED_LEFT, y + 8, bw * r.pct / 100, 3, true);
     } else {
       c.drawTextClipped(right - OledMenuCanvas::textWidth(r.value), y, r.value, true, 90);
     }

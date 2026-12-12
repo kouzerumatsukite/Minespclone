@@ -1,4 +1,19 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V63gl — Memory view OLED: body in line with the title
+**Timestamp:** 2026-12-12 18:22 WITA (UTC+08:00)
+On the OLED, Memory view labels and bars start at x 4, the title's x (was 1).
+Details: [V63gl_MemView_OLED_Indent.md](version_history/V63gl_MemView_OLED_Indent.md)
+
+# V63gk — Memory view: page name as the title
+**Timestamp:** 2026-12-12 18:12 WITA (UTC+08:00)
+Each Memory view page shows its own name as the title (HEAP, WORLD POOL, ...); the repeated "< page >" caption row is gone and the body uses its space.
+Details: [V63gk_MemView_Titles.md](version_history/V63gk_MemView_Titles.md)
+
+# V63gj — `sram_report.py --csv`: every DRAM item
+**Timestamp:** 2026-12-12 18:05 WITA (UTC+08:00)
+The SRAM report can write every static DRAM item to a CSV (owner, kind, name, object, string text); V63gh's 1,078 items are in a shared Sheet.
+Details: [V63gj_SRAM_CSV.md](version_history/V63gj_SRAM_CSV.md)
+
 # V63gi — Changelog: summaries only
 **Timestamp:** 2026-12-12 17:59 WITA (UTC+08:00)
 Changelog entries that duplicated their version file are now summaries with a Details link (78 entries); the rule is in DEVELOPMENT.md.
