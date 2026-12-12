@@ -525,6 +525,7 @@ int main() {
   // V63fz: every stream slot holds its transaction at every listed SPI clock (the holds grow with the clock), and the
   // session setup goes out as whole commands in transactions of <= SETUP_CHUNK_CMDS bytes that add up to the full list.
   { static uint8_t big[1024]; bool ok = true; const uint8_t five[5] = {0x81, 255, 0xA8, 0x3F, 0x40}, two[2] = {0xA8, 0x01};
+    const uint8_t seven[7] = {0x81, 255, 0xA8, 0x2F, 0xD3, 0x10, 0x40}, three[3] = {0xD3, 0x10, 0x70};   // V63gs: Mux high slots
     Settings st = settingsDefault(); st.scan_flip = 1; uint8_t cm[SESSION_CMDS_MAX]; const unsigned n = sessionCommands(st, cm);
     for (uint8_t ci = 0; ci < SPI_CLOCK_COUNT; ++ci) {
       phaseTiming(spiClockHz(ci));
@@ -532,7 +533,9 @@ int main() {
       unsigned ph = 0; for (uint8_t pg = 0; pg < 8; ++pg) { const unsigned x = buildPageHeader(big, sizeof big, 0x3C, pg); if (x > ph) ph = x; }
       ok = ok && head && head <= SHEAD_CAP && buildTail(big, sizeof big) <= TAIL_CAP && ph <= PAGE_HDR_CAP &&
            buildCommands(big, sizeof big, 0x3C, two, 2) <= PRE_CAP && buildCommands(big, sizeof big, 0x3C, two, 1) <= MID_CAP &&
-           buildCommands(big, sizeof big, 0x3C, five, 5) <= UNPARK_CAP;
+           buildCommands(big, sizeof big, 0x3C, five, 5) <= UNPARK_CAP &&
+           buildCommands(big, sizeof big, 0x3C, seven, 7) <= UNPARK_CAP && buildCommands(big, sizeof big, 0x3C, seven, 7) <= SHEAD_CAP &&
+           buildCommands(big, sizeof big, 0x3C, three, 3) <= MID_CAP;
       for (unsigned i = 0; i < n && ok; ) {
         const unsigned m = setupChunkLen(cm, n, i);
         ok = m > 0 && m <= SETUP_CHUNK_CMDS && buildCommands(big, SETUP_CHUNK_CAP, 0x3C, cm + i, m) != 0;
@@ -625,6 +628,85 @@ int main() {
       }
     Settings bad = oldDefaults(); bad.mux_low = 0; bad.disp_offset = 200; bad.start_line = 99; settingsClamp(bad);
     CHECK(bad.mux_low == settingsDefault().mux_low && bad.disp_offset == (200 & 63) && bad.start_line == (99 & 63));
+  }
+
+  // V63gs: Mux high. The row (16..64, A8 N-1), Mux low kept at or below it, the clamp, the setup, the refresh estimate.
+  { Settings t = settingsDefault(); char lb[24], vb[24];
+    CHECK(t.mux_high == 64 && !muxHighCut(t) && planeOffset(t) == t.disp_offset && planeStartLine(t) == baseStartLine(t));
+    rowText(R_MUX_HIGH, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(lb, "Mux high") == 0 && strcmp(vb, "64 rows A8 3F") == 0);
+    CHECK(rowVisible(R_MUX_HIGH, t) && rowRepeats(R_MUX_HIGH));
+    t.mux_sync = MUX_OFF; CHECK(rowVisible(R_MUX_HIGH, t)); t.mux_sync = MUX_PARK;   // every mux mode shows planes on it
+    CHECK(rowAdjust(R_MUX_HIGH, 1, t, true) == (CH_SETUP | CH_HEADS) && t.mux_high == MUX_HIGH_MIN);   // 64 -> 16 (wrap)
+    CHECK(t.mux_low == 16);
+    rowAdjust(R_MUX_HIGH, -1, t, true); CHECK(t.mux_high == 64);
+    for (int i = 0; i < 16; ++i) rowAdjust(R_MUX_HIGH, -1, t, true);
+    CHECK(t.mux_high == 48); rowText(R_MUX_HIGH, t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(vb, "48 rows A8 2F") == 0);
+    t.mux_low = 40; rowAdjust(R_MUX_HIGH, 1, t, true); CHECK(t.mux_high == 49 && t.mux_low == 40);
+    for (int i = 0; i < 20; ++i) rowAdjust(R_MUX_HIGH, -1, t, true);
+    CHECK(t.mux_high == 29 && t.mux_low == 29);                                    // Mux low follows Mux high down
+    rowAdjust(R_MUX_LOW, 1, t, true); CHECK(t.mux_low == 1);                       // and wraps at it
+    rowAdjust(R_MUX_LOW, -1, t, true); CHECK(t.mux_low == 29);
+    Settings bad = settingsDefault(); bad.mux_high = 0; settingsClamp(bad); CHECK(bad.mux_high == 64);
+    bad.mux_high = 15; settingsClamp(bad); CHECK(bad.mux_high == 64);
+    bad.mux_high = 20; bad.mux_low = 30; settingsClamp(bad); CHECK(bad.mux_high == 20 && bad.mux_low == 20);
+    // setup: offset and start line for the plane, then A8 (N-1) after the clean list's 64 rows
+    Settings u = settingsDefault(); u.mux_high = 48; uint8_t sc[12];
+    CHECK(setupCommands(u, sc) == 12 && sc[7] == 0xD3 && sc[8] == 0 && sc[9] == 0x40 && sc[10] == 0xA8 && sc[11] == 0x2F);
+    CHECK(SESSION_CMDS_MAX >= SSD1306_CLEAN_LEN + 12);
+    const unsigned h64 = refreshEstimateHz(settingsDefault()), h48 = refreshEstimateHz(u);
+    CHECK(h48 > h64 && h48 * 3 >= h64 * 4 - 3 && h48 * 3 <= h64 * 4 + 3);          // 4/3 of the 64-row rate
+    rowText(R_DIVIDER, u, true, lb, sizeof lb, vb, sizeof vb); printf("  Mux high 48: divider row %s (64 rows: ~%uHz)\n", vb, h64);
+    // owner's setup (Park, C0h, offset 16, start 48) at 48 rows: the planes skip the 16 parked (HUD) rows
+    uint8_t pc[5], lr[3];
+    CHECK(planeMuxCommands(u, pc) == 5 && pc[0] == 0xA8 && pc[1] == 0x2F && pc[2] == 0xD3 && pc[3] == 0x00 && pc[4] == 0x40);
+    CHECK(lowRestoreCommands(u, lr) == 3 && lr[0] == 0xD3 && lr[1] == 16 && lr[2] == 0x70);
+    CHECK(lowRestoreNeeded(u) && !lowRestoreNeeded(settingsDefault()));
+    // Beam Up: the park's mapping goes with the park (A8 0F D3 10 70), so there is no delayed transaction and no
+    // minimum Mux hold.
+    uint8_t lm[5];
+    CHECK(lowMapWithPark(u) && lowMuxCommands(u, lm) == 5 && lm[0] == 0xA8 && lm[1] == 0x0F && lm[2] == 0xD3 && lm[3] == 16 && lm[4] == 0x70);
+    u.mux_hold_us = 400; CHECK(startLineWaitUs(u) == 0);
+    rowText(R_MUX_HOLD, u, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(vb, "400 us") == 0);
+    u.mux_hold_us = 20000; CHECK(startLineWaitUs(u) == 0);
+    // Beam Down: the mapping still waits a frame (V63eq), now with D3 D in front.
+    Settings d = u; d.scan_flip = 1; CHECK(!lowMapWithPark(d) && lowMuxCommands(d, lm) == 2 && startLineWaitUs(d) > 0);
+    CHECK(lowRestoreCommands(d, lr) == 3 && lr[0] == 0xD3 && lr[1] == 16 && lr[2] == lowStartLine(d));
+    d.mux_hold_us = 400; rowText(R_MUX_HOLD, d, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(vb, "400 us !") == 0);
+    Settings u64 = u; u64.mux_high = 64; CHECK(!lowMapWithPark(u64) && lowMuxCommands(u64, lm) == 2);
+    Settings w = u; w.mux_sync = MUX_REWRITE; CHECK(planeMuxCommands(w, pc) == 2 && pc[1] == 0x2F && !lowRestoreNeeded(w));
+    w.mux_sync = MUX_OFF; CHECK(planeMuxCommands(w, pc) == 0);
+    Settings f64 = oldDefaults(); f64.mux_sync = MUX_PARK;                          // C8h at 64 rows: as before V63gs
+    CHECK(planeMuxCommands(f64, pc) == 3 && pc[0] == 0xA8 && pc[1] == 0x3F && pc[2] == baseStartLine(f64));
+    CHECK(lowRestoreCommands(f64, lr) == 1 && lr[0] == lowStartLine(f64));
+    // Park+write waits until the beam is past the parked rows of a Mux-high frame
+    Settings pw = u; pw.mux_sync = MUX_PARKW; pw.plane_t10 = 0; Settings pw64 = pw; pw64.mux_high = 64;
+    CHECK(parkwShowUs(pw) > 300 && parkwShowUs(pw) <= parkwShowUs(pw64));
+    // The row model (datasheet: D3 D moves COM D to COM 0; ROW r = RAM r + S): C0h COM c <- ROW (c + D), C8h COM c
+    // <- ROW N-1-((c + D) & 63), lit while (c + D) & 63 < N. For every scan, offset, start line, Mux high and Mux low:
+    // planes and park show each COM's full-scan RAM row; the planes light exactly the full scan's last N rows; with
+    // Mux low = 64 - N the two light every row once.
+    auto ramAt = [](int flip, int N, int D, int S, int c, bool& lit) {
+      const int j = (c + D) & 63; lit = j < N; const int row = flip ? N - 1 - j : j; return (row + S) & 63; };
+    bool allOk = true; int cases = 0;
+    for (int flip = 0; flip <= 1; ++flip)
+      for (int D = 0; D < 64; D += 5) for (int S0 = 0; S0 < 64; S0 += 7)
+        for (int H = MUX_HIGH_MIN; H <= 64; H += 4) for (int L = 1; L <= H; L += 5) {
+          Settings m = settingsDefault(); m.scan_flip = (uint8_t)flip; m.disp_offset = (uint8_t)D; m.start_line = (uint8_t)S0;
+          m.mux_high = (uint8_t)H; m.mux_low = (uint8_t)L; ++cases;
+          const int Dp = planeOffset(m), Sp = planeStartLine(m) & 63, Sl = lowStartLine(m) & 63;
+          int litPlane = 0; bool cover = true;
+          for (int c = 0; c < 64; ++c) {
+            bool b; const int base = ramAt(flip, 64, D, S0, c, b);
+            bool lp, ll; const int rp = ramAt(flip, H, Dp, Sp, c, lp), rl = ramAt(flip, L, D, Sl, c, ll);
+            if (lp && rp != base) allOk = false;
+            if (ll && rl != base) allOk = false;
+            if (lp) { ++litPlane; if (((c + D) & 63) < 64 - H) allOk = false; }   // lit = past the first 64 - H rows
+            if (L == 64 - H && lp == ll) cover = false;
+          }
+          if (litPlane != H) allOk = false;
+          if (L == 64 - H && !cover) allOk = false;
+        }
+    CHECK(allOk); printf("  Mux high row model: %d cases\n", cases);
   }
 
   // V63fb: the stream is whole 7-byte blocks and every block boundary is safe for the ESP8266's FIFO gap (captures
@@ -842,12 +924,12 @@ int main() {
     s.demo = D_PLANE_BARS; s.bits = 3; rowAdjust(R_RESET, 1, s, true); CHECK(s.bits == 2 && s.demo == D_PLANE_BARS);
     // V63ed mux rows: default Pulse, 2 rows, 400 us; low/hold rows only in Pulse; low 2..16; hold 0..2000.
     s = oldDefaults(); CHECK(s.mux_sync == MUX_PULSE && s.mux_low == 2 && s.mux_hold_us == 400);   // V63fk: from the old defaults
-    CHECK(rowStep(R_MUX, 1, s) == R_MUX_LOW && rowStep(R_MUX_LOW, 1, s) == R_MUX_HOLD);
-    rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_REWRITE && rowStep(R_MUX, 1, s) == R_PRE1);
+    CHECK(rowStep(R_MUX, 1, s) == R_MUX_HIGH && rowStep(R_MUX_HIGH, 1, s) == R_MUX_LOW && rowStep(R_MUX_LOW, 1, s) == R_MUX_HOLD);   // V63gs: Mux high first
+    rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_REWRITE && rowStep(R_MUX, 1, s) == R_MUX_HIGH && rowStep(R_MUX_HIGH, 1, s) == R_PRE1);
     rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PULSE);
-    { char l5[24], v5[24]; rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARK && rowStep(R_MUX, 1, s) == R_MUX_LOW);   // V63ek
+    { char l5[24], v5[24]; rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARK && rowStep(R_MUX_HIGH, 1, s) == R_MUX_LOW);   // V63ek
       rowText(R_MUX, s, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "Park") == 0);
-      rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARKW && rowStep(R_MUX, 1, s) == R_MUX_LOW);   // V63es
+      rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARKW && rowStep(R_MUX_HIGH, 1, s) == R_MUX_LOW);   // V63es
       rowText(R_MUX, s, true, l5, sizeof l5, v5, sizeof v5); CHECK(strcmp(v5, "Park+write") == 0);
       rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_OFF); rowAdjust(R_MUX, -1, s, true); rowAdjust(R_MUX, -1, s, true); rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_PULSE);
       CHECK(muxHoldStep(2000, 1) == 2500 && muxHoldStep(2500, -1) == 2000 && muxHoldStep(2000, -1) == 1950 && muxHoldStep(0, -1) == MUX_HOLD_MAX && muxHoldStep(MUX_HOLD_MAX, 1) == 0);

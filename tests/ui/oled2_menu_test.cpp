@@ -160,7 +160,7 @@ int main() {
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 10 && h[4] == 28); f.close(); } }
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 11 && h[4] == 30); f.close(); } }   // V63gs: version 11, 30 B
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
   // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the default (10 MHz since V63fg);
@@ -194,8 +194,8 @@ int main() {
   // V63fl: a version 9 file (spare byte 0) loads with the 400 kHz I2C default; a session uses its I2C speed and the
   // menus get 400 kHz back afterwards.
   { oled2::Settings v9 = oled2::saved; v9.i2c_clock = 0;
-    File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 9, (uint8_t)(oled2::gameplay ? 1 : 0), (uint8_t)sizeof v9};
-    f.write(h, 5); f.write((const uint8_t*)&v9, sizeof v9); f.close();
+    File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 9, (uint8_t)(oled2::gameplay ? 1 : 0), oled2::SETTINGS_V10_SIZE};   // V63gs: 28 B files
+    f.write(h, 5); f.write((const uint8_t*)&v9, oled2::SETTINGS_V10_SIZE); f.close();
     oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
     CHECK(oled2::saved.i2c_clock == oled2::I2C_CLOCK_DEFAULT);
     oled2::Settings fast = oled2::saved; fast.i2c_clock = 8;
@@ -312,6 +312,52 @@ int main() {
               c[6] == 0xA8 && c[7] == 0x01);
       }
       oled2::cur = oled2::live; }
+    // V63gs: Mux high 48 with the owner's Park (Beam Up, offset 16, start 48, Mux low 16) on I2C: once parked, each
+    // plane is A8 2F D3 00 40 + contrast, then the park with its own mapping, A8 0F D3 10 70.
+    { oled2::cur.mux_sync = oled2::MUX_PARK; oled2::cur.scan_flip = 0; oled2::cur.mux_high = 48; oled2::cur.mux_low = 16;
+      oled2::cur.disp_offset = 16; oled2::cur.start_line = 48; oled2::cur.mux_hold_us = 20000; oled2::cur.release_page = 0;
+      oled2::present(); oled.ncmds = 0; oled2::present();
+      const int nb = oled2::cur.bits; CHECK(oled.ncmds == nb * 12);
+      for (int k = 0; k < nb && oled.ncmds == nb * 12; ++k) {
+        const uint8_t* c = oled.cmds + k * 12;
+        CHECK(c[0] == 0xA8 && c[1] == 0x2F && c[2] == 0xD3 && c[3] == 0 && c[4] == 0x40 && c[5] == 0x81 &&
+              c[6] == oled2::cur.contrast[k] && c[7] == 0xA8 && c[8] == 0x0F && c[9] == 0xD3 && c[10] == 16 && c[11] == 0x70);
+      }
+      // Park+write: the unpark carries the same mapping after the contrast.
+      oled2::cur.mux_sync = oled2::MUX_PARKW; oled2::cur.release_page = 8; oled2::present(); oled.ncmds = 0; oled2::present();
+      CHECK(oled.ncmds == nb * 12);
+      for (int k = 0; k < nb && oled.ncmds == nb * 12; ++k) {
+        const uint8_t* c = oled.cmds + k * 12;
+        CHECK(c[0] == 0x81 && c[1] == oled2::cur.contrast[k] && c[2] == 0xA8 && c[3] == 0x2F && c[4] == 0xD3 && c[5] == 0 &&
+              c[6] == 0x40 && c[7] == 0xA8 && c[8] == 0x0F && c[9] == 0xD3 && c[10] == 16 && c[11] == 0x70);
+      }
+      // Mux sync Off: nothing per plane but the contrast (the setup holds A8 2F, D3 00, 40).
+      oled2::cur.mux_sync = oled2::MUX_OFF; oled.ncmds = 0; oled2::present();
+      CHECK(oled.ncmds == nb * 2 && oled.cmds[0] == 0x81);
+      oled.ncmds = 0; oled2::sendSetup(); CHECK(sentCommand(0xA8, 0x2F) && sentCommand(0xD3, 0x00));
+      oled2::cur = oled2::live; }
+    // V63gs: the SPI stream slots for the same setup (host: buildStreams only, no SPI): head, unpark and the park hold
+    // exactly those commands (no delayed transaction with Beam Up), and the 7-command slots fit at the fastest clock.
+    { uint8_t* keep = oled2::stream_buf; static uint8_t sb[4096]; oled2::stream_buf = sb;
+      const oled2::Settings back = oled2::cur;
+      oled2::cur.mux_high = 48; oled2::cur.mux_low = 16; oled2::cur.scan_flip = 0; oled2::cur.disp_offset = 16; oled2::cur.start_line = 48;
+      oled2::cur.mux_hold_us = 20000; oled2::cur.spi_clock = oled2::SPI_CLOCK_COUNT - 1;   // 80 MHz: the longest holds
+      static uint8_t want[128]; const uint8_t addr = display_oled_addr;
+      for (int mode = 0; mode < 2; ++mode) {
+        oled2::cur.mux_sync = mode ? oled2::MUX_PARKW : oled2::MUX_PARK; oled2::cur.release_page = mode ? 8 : 0;
+        CHECK(oled2::buildStreams());
+        for (int k = 0; k < oled2::cur.bits; ++k) {
+          const uint8_t* got = mode ? oled2::stream.unpark[k] : oled2::stream.head[k];
+          const uint16_t gotLen = mode ? oled2::stream.unparkLen[k] : oled2::stream.headLen[k];
+          const uint8_t hc[7] = {0xA8, 0x2F, 0xD3, 0x00, 0x40, 0x81, oled2::cur.contrast[k]};
+          const uint8_t uc[7] = {0x81, oled2::cur.contrast[k], 0xA8, 0x2F, 0xD3, 0x00, 0x40};
+          const uint16_t n = oled2::buildCommands(want, sizeof want, addr, mode ? uc : hc, 7);
+          CHECK(n && gotLen == n && memcmp(got, want, n) == 0);
+        }
+        const uint8_t lc[5] = {0xA8, 0x0F, 0xD3, 16, 0x70}; const uint16_t n = oled2::buildCommands(want, sizeof want, addr, lc, 5);
+        CHECK(n && oled2::stream.preLen == n && memcmp(oled2::stream.pre, want, n) == 0 && oled2::stream.midLen == 0);
+      }
+      oled2::cur = back; oled2::stream_buf = keep; }
     // V63et: I2C page by page: reversed order writes bands 56..0; a Park+write release at page 3 unparks after 3 bands.
     { oled2::cur.mux_sync = oled2::MUX_OFF; oled2::cur.write_rev = 1;
       const int d9 = oled.displays; oled2::present();
