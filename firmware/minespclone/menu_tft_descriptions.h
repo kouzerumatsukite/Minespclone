@@ -50,6 +50,7 @@ MENU_TFT_DESC(menu_desc_engine_retry, "\033[36mRetries of failed chunks per tick
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
 MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
+MENU_TFT_DESC(menu_desc_render_unknown, "\033[36mChunks not loaded yet.\033[0m \033[97mAir\033[0m: see through them to what lies behind. \033[97mFog\033[0m: they stop the view in the sky color, so the world never looks hollow.");   // V64b
 MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
 MENU_TFT_DESC(menu_desc_render_crosshair, "\033[0mShow the aim marker at screen center. Useful for targeting and mining blocks.");
 MENU_TFT_DESC(menu_desc_display_output, "\033[36mHow pixels are coloured.\033[0m Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles and mono views.");
@@ -148,6 +149,7 @@ static const char menu_name_retry_steps[] PROGMEM = "Retry Steps";
 static const char menu_name_fov[] PROGMEM = "FOV";
 static const char menu_name_ray_steps[] PROGMEM = "Ray Steps";
 static const char menu_name_fog[] PROGMEM = "Fog";
+static const char menu_name_unknown[] PROGMEM = "Unknown chunks";   // V64b
 static const char menu_name_crosshair[] PROGMEM = "Crosshair";
 static const char menu_name_renderer[] PROGMEM = "Renderer";
 static const char menu_name_packet_rays[] PROGMEM = "Packet Rays";
@@ -207,6 +209,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_RENDER_FOV, menu_name_fov, menu_desc_render_fov, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RAY_STEPS, menu_name_ray_steps, menu_desc_render_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_FOG, menu_name_fog, menu_desc_render_fog, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_UNKNOWN, menu_name_unknown, menu_desc_render_unknown, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_CROSSHAIR, menu_name_crosshair, menu_desc_render_crosshair, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RENDERER, menu_name_renderer, menu_desc_render_renderer, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_PACKET_RAYS, menu_name_packet_rays, menu_desc_render_packet, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },

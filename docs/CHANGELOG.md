@@ -4,6 +4,11 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64b — V64 R1: unknown is not air (Settings > Render > Unknown chunks Air / Fog)
+**Timestamp:** 2026-12-13 14:40 WITA (UTC+08:00)
+With Fog, all four renderers stop at the first unloaded subchunk and draw the sky colour instead of seeing through; Air (default) draws as before. Each frame records the first unloaded subchunk every ray meets (18 B bitmap, `first-unknown=` in `[RESIDENCY]`, Chunk inspector bit 8) for R3. +18 B DRAM, +76 B IRAM (probe build).
+Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
+
 # V64a — V64 R0: residency metrics (holes, touched slots, shift and turn fill), behaviour unchanged
 **Timestamp:** 2026-12-13 14:10 WITA (UTC+08:00)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.

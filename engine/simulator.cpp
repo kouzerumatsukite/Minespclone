@@ -347,7 +347,8 @@ extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==
 //   7 failed subchunks, 8 streamer frozen, 9..13 player x,y,z,yaw,pitch (float bits), 14 freefly, 15 reserved.
 // Cell bits: 0-1 SubChunkResidency, 2 dirty (unsaved edit), 3 last load failed (slow retry lane),
 //   4 column held as a failed save victim, 5 voxel slab allocated (nonempty), 6-7 reserved,
-//   8-15 reserved for V64 residency flags (ray-requested, predicted empty, ...): set them in chunkInspectCell().
+//   8 V64b: rays met this unloaded subchunk first in the last frame (R3 loads these first);
+//   9-15 reserved for V64 residency flags (ray-requested, predicted empty, ...): set them in chunkInspectCell().
 static int32_t chunkInspectHeader[16];
 static uint16_t chunkInspectCells[MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y];
 static uint16_t chunkInspectCell(int cx,int sy,int cz){
@@ -358,6 +359,7 @@ static uint16_t chunkInspectCell(int cx,int sy,int cz){
  if((fail>>sy)&1U)v|=1U<<3;
  if(fail&FAILBIT_VICTIM)v|=1U<<4;
  if((col.nonempty_mask>>sy)&1U)v|=1U<<5;
+ if(resFirstUnknownAt(cx,cz,sy))v|=1U<<8;   // V64b (R1): a ray met this unloaded subchunk first last frame
  return v;
 }
 extern "C" uint16_t* labChunkInspectCells(){return chunkInspectCells;}

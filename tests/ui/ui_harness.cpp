@@ -60,10 +60,11 @@ static void resetWorld() {
   g_mock_millis = 5000; g_mock_free_heap = 20000;
 }
 static void dumpCfg() {
-  P("    cfg slot=%u mode=%u preset=%u cols=%u ground=%u water=%u pool=%u fov=%u steps=%u fog=%u cross=%u interlace=%u rmode=%u plane=%u seed=%08lX\n",
+  P("    cfg slot=%u mode=%u preset=%u cols=%u ground=%u water=%u pool=%u fov=%u steps=%u fog=%u cross=%u interlace=%u rmode=%u plane=%u unk=%u seed=%08lX\n",
     (unsigned)cfg.world_slot, (unsigned)cfg.play_mode, (unsigned)cfg.world_preset, (unsigned)cfg.cols_xz, (unsigned)cfg.base_ground,
     (unsigned)cfg.water_level, (unsigned)cfg.max_pool_slots, (unsigned)cfg.fov_pct, (unsigned)cfg.max_ray_steps, (unsigned)cfg.fog_enabled,
-    (unsigned)cfg.show_crosshair, (unsigned)cfg.interlaced_lcd, (unsigned)renderer_mode, (unsigned)plane_width, (unsigned long)worldSeed);
+    (unsigned)cfg.show_crosshair, (unsigned)cfg.interlaced_lcd, (unsigned)renderer_mode, (unsigned)plane_width,
+    (unsigned)unknown_fog, (unsigned long)worldSeed);   // V64b: unk = Unknown chunks Fog
 }
 
 static void snapshotItems(const char* label) {

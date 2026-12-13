@@ -39,6 +39,14 @@ struct ResidencyMetrics {
 };
 static ResidencyMetrics res_metrics = {};
 static uint8_t res_touched[MINESPCLONE_RESIDENCY_METRICS ? (MAX_POOL_SLOTS + 7) / 8 : 1];
+// V64b (R1): Render > Unknown Chunks. 0 Air: rays pass through unloaded subchunks (the V63 look). 1 Fog: rays stop
+// at the first unloaded subchunk and draw the sky / fog colour. Not part of the metrics switch.
+static uint8_t unknown_fog = 0;
+// V64b (R1): subchunks where screen rays first met unloaded space in the last frame, window-local (cx, cz, sy),
+// one bit each (18 B on the ESP8266). R3 turns them into load requests. Cleared each frame and on a ring shift.
+static constexpr unsigned RES_FIRST_BITS = (unsigned)MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;
+static uint8_t res_first_unknown[(RES_FIRST_BITS + 7) / 8];
+static uint16_t res_first_unknown_count = 0;   // set bits after the last frame
 static constexpr uint32_t RES_TURN_WINDOW_MS = 2000UL;  // a turn must happen within this time
 static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts as "turned around"
 
@@ -54,6 +62,21 @@ static inline uint8_t resColumnUnknownMask(const ChunkColumn &col) {
   uint8_t m = 0;
   for (int sy = 0; sy < active_sub_y; ++sy) if (((r >> (2 * sy + 1)) & 1U) == 0U) m |= (uint8_t)(1U << sy);
   return m;
+}
+// Bits 8*sy..8*sy+7 set for every unloaded subchunk of the column (the 32-row layout of sweepOccupancy()).
+static inline uint32_t resColumnUnknownRows(const ChunkColumn &col) {
+  const uint8_t m = resColumnUnknownMask(col);
+  uint32_t rows = 0;
+  for (int sy = 0; sy < MAX_SUB_Y; ++sy) if (m & (1U << sy)) rows |= 0xFFUL << (sy * 8);
+  return rows;
+}
+static inline void resNoteFirstUnknown(int cx, int cz, int sy) {
+  const unsigned i = ((unsigned)cz * MAX_COLS_XZ + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  res_first_unknown[i >> 3] |= (uint8_t)(1U << (i & 7));
+}
+static inline bool resFirstUnknownAt(int cx, int cz, int sy) {
+  const unsigned i = ((unsigned)cz * MAX_COLS_XZ + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  return (res_first_unknown[i >> 3] >> (i & 7)) & 1U;
 }
 static inline void resTouchSlot(PoolSlot slot) {
 #if MINESPCLONE_RESIDENCY_METRICS
@@ -87,6 +110,7 @@ static inline void resTouchColumn(const ChunkColumn &col) {
 
 // ---- frame, shift and streaming hooks ----------------------------------------------------------------------
 static void resFrameBegin() {
+  memset(res_first_unknown, 0, sizeof(res_first_unknown));
 #if MINESPCLONE_RESIDENCY_METRICS
   res_metrics.frame_holes = 0;
   memset(res_touched, 0, sizeof(res_touched));
@@ -100,6 +124,11 @@ static unsigned resTouchedCount() {
 }
 
 static void resFrameEnd(uint32_t now) {
+  {
+    unsigned n = 0;
+    for (unsigned i = 0; i < sizeof(res_first_unknown); ++i) n += (unsigned)__builtin_popcount(res_first_unknown[i]);
+    res_first_unknown_count = (uint16_t)n;
+  }
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   m.last_holes = m.frame_holes;
@@ -166,6 +195,8 @@ static void resStreamTickEnd(uint32_t now) {
 
 // Called after a successful ring shift. new_local is the incoming edge's local column (X shift) or row (Z shift).
 static void resNoteShift(int axis, int new_local, uint32_t now) {
+  memset(res_first_unknown, 0, sizeof(res_first_unknown));   // window-local positions moved
+  res_first_unknown_count = 0;
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   if (m.shift_axis) ++m.shift_unfilled;            // the previous edge was still filling
@@ -182,15 +213,18 @@ static void resReset() {
   res_metrics = ResidencyMetrics{};
   res_metrics.turn_ref_yaw = player.yaw;
   memset(res_touched, 0, sizeof(res_touched));
+  memset(res_first_unknown, 0, sizeof(res_first_unknown));
+  res_first_unknown_count = 0;
 }
 
 static void resReport(bool reset_window) {
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   const unsigned avg10 = m.win_frames ? (unsigned)((m.win_holes_sum * 10UL + m.win_frames / 2) / m.win_frames) : 0U;
-  platformSerialPrintf("[RESIDENCY] frames=%lu holes/frame avg=%u.%u max=%u last=%u frames-with-holes=%lu touched=%u max=%u\n",
+  platformSerialPrintf("[RESIDENCY] frames=%lu holes/frame avg=%u.%u max=%u last=%u frames-with-holes=%lu touched=%u max=%u first-unknown=%u unknown-fog=%u\n",
     (unsigned long)m.win_frames, avg10 / 10U, avg10 % 10U, (unsigned)m.win_holes_max, (unsigned)m.last_holes,
-    (unsigned long)m.win_frames_with_holes, (unsigned)m.last_touched, (unsigned)m.win_touched_max);
+    (unsigned long)m.win_frames_with_holes, (unsigned)m.last_touched, (unsigned)m.win_touched_max,
+    (unsigned)res_first_unknown_count, (unsigned)unknown_fog);
   platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u\n",
     (unsigned long)m.shift_fill_last_ms, (unsigned long)m.shift_fill_max_ms, (unsigned)m.shift_filled,
     (unsigned)m.shift_unfilled, (unsigned)(m.shift_axis != 0),

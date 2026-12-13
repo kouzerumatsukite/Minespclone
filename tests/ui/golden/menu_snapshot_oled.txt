@@ -26,13 +26,14 @@
 [ENGINE c3] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=C7DCBB1B hash_end=6F3F1690
 [ENGINE c4] row1="Retries of failed chunks per tick. Taken from the load steps. 0 turns retries off. Default 2." (315px) row2="" (0px) maxT=191 hash_start=53DD3B5F hash_end=A385FE2D
 [ENGINE c5] row1="" (0px) row2="" (0px) maxT=0 hash_start=38CA9D67 hash_end=38CA9D67
-[RENDER c0] row1="Changes camera projection. Wider view shows more surroundings." (225px) row2="" (0px) maxT=101 hash_start=E9C495A1 hash_end=9A444A6C
-[RENDER c1] row1="Higher values trace rays farther. More work per pixel; lower is faster." (242px) row2="" (0px) maxT=118 hash_start=3FE2A2A3 hash_end=BA62E406
-[RENDER c2] row1="Blend distant land into the sky color. A visual depth cue; geometry stays the same." (285px) row2="" (0px) maxT=161 hash_start=BF47CE8E hash_end=AD22EA8A
-[RENDER c3] row1="Show the aim marker at screen center. Useful for targeting and mining blocks." (269px) row2="" (0px) maxT=145 hash_start=01206226 hash_end=DE59F892
-[RENDER c4] row1="Choose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory." (325px) row2="" (0px) maxT=201 hash_start=BB24B163 hash_end=2725F2BE
-[RENDER c5] row1="Rays processed as a single packet. Wide packets need more lane memory." (252px) row2="" (0px) maxT=128 hash_start=F06B9743 hash_end=CFABA072
-[RENDER c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=28D3582B hash_end=28D3582B
+[RENDER c0] row1="Changes camera projection. Wider view shows more surroundings." (225px) row2="" (0px) maxT=101 hash_start=5055503C hash_end=0F38C7AD
+[RENDER c1] row1="Higher values trace rays farther. More work per pixel; lower is faster." (242px) row2="" (0px) maxT=118 hash_start=4AC62572 hash_end=2D006633
+[RENDER c2] row1="Blend distant land into the sky color. A visual depth cue; geometry stays the same." (285px) row2="" (0px) maxT=161 hash_start=7A68579F hash_end=1C411E97
+[RENDER c3] row1="Chunks not loaded yet. Air: see through them to what lies behind. Fog: they stop the view in th" (321px) row2="" (0px) maxT=353 hash_start=657D30E7 hash_end=85A67913
+[RENDER c4] row1="Show the aim marker at screen center. Useful for targeting and mining blocks." (269px) row2="" (0px) maxT=145 hash_start=1DDB30D5 hash_end=FC247CED
+[RENDER c5] row1="Choose the voxel traversal strategy. Renderer mode controls pitch, caching, and lane memory." (325px) row2="" (0px) maxT=201 hash_start=C835614F hash_end=D9D5D8BA
+[RENDER c6] row1="Rays processed as a single packet. Wide packets need more lane memory." (252px) row2="" (0px) maxT=128 hash_start=3C747417 hash_end=5FD4B256
+[RENDER c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=4C4226EF hash_end=4C4226EF
 [DISPLAY c0] row1="How pixels are coloured. Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles a" (345px) row2="" (0px) maxT=273 hash_start=457306F2 hash_end=8A2BD2BF
 [DISPLAY c1] row1="Alternate display lines between passes. Less work per pass; may show artifacts." (281px) row2="" (0px) maxT=157 hash_start=A07AF06C hash_end=1BF1C918
 [DISPLAY c2] row1="" (0px) row2="" (0px) maxT=0 hash_start=865D67DA hash_end=865D67DA
@@ -90,24 +91,24 @@
 [LOG_CONVERT c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=69C1C514 hash_end=69C1C514
 
 ## Marquee timeline (RENDER page, cursor 3)
-  +   0ms phase=0 t=0/145
-  + 500ms phase=0 t=0/145
-  +1000ms phase=0 t=0/145
-  +1500ms phase=1 t=10/145
-  +2000ms phase=1 t=26/145
-  +2500ms phase=1 t=43/145
-  +3000ms phase=1 t=60/145
-  +3500ms phase=1 t=76/145
-  +4000ms phase=1 t=93/145
-  +4500ms phase=1 t=110/145
-  +5000ms phase=1 t=126/145
-  +5500ms phase=1 t=143/145
-  +6000ms phase=2 t=145/145
-  +6500ms phase=2 t=145/145
-  +7000ms phase=2 t=145/145
-  +7500ms phase=0 t=0/145
-  +8000ms phase=0 t=0/145
-  redraws in 8000 ms: 148
+  +   0ms phase=0 t=0/353
+  + 500ms phase=0 t=0/353
+  +1000ms phase=0 t=0/353
+  +1500ms phase=1 t=10/353
+  +2000ms phase=1 t=26/353
+  +2500ms phase=1 t=43/353
+  +3000ms phase=1 t=60/353
+  +3500ms phase=1 t=76/353
+  +4000ms phase=1 t=93/353
+  +4500ms phase=1 t=110/353
+  +5000ms phase=1 t=126/353
+  +5500ms phase=1 t=143/353
+  +6000ms phase=1 t=160/353
+  +6500ms phase=1 t=176/353
+  +7000ms phase=1 t=193/353
+  +7500ms phase=1 t=210/353
+  +8000ms phase=1 t=226/353
+  redraws in 8000 ms: 228
 
 ## OLED log viewers
 files=3

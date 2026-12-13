@@ -21,6 +21,7 @@ const STATES=[
 const MARKS=[
   {id:'dirty', label:'Unsaved edit',          color:'#ff9f43', test:v=>(v&4)!==0},
   {id:'victim',label:'Column save failed',    color:'#d17bff', test:v=>(v&16)!==0},
+  {id:'rayfirst',label:'Rays met it first (V64b)', color:'#ffffff', test:v=>(v&256)!==0},
 ];
 const STORAGE_KEY='minespclone:chunk-inspector:v1', CHUNK=8, INSET=.45, EYE=1.62;
 

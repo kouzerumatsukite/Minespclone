@@ -154,6 +154,68 @@ static void holeCountsPerRenderer() {
   renderer_mode = 0; vertical_sweep = false; cfg.interlaced_lcd = true;
 }
 
+// V64b (R1): Unknown chunks = Fog stops every renderer at unloaded space, Air keeps the old look, and each ray
+// marks only the first unloaded subchunk it meets (R3 will load those first).
+static unsigned frameHash(unsigned *differs, const uint16_t *other) {
+  unsigned h = 2166136261u, d = 0;
+  for (int i = 0; i < 128 * 128; ++i) { h = (h ^ native_framebuffer[i]) * 16777619u; if (other && other[i] != native_framebuffer[i]) ++d; }
+  if (differs) *differs = d;
+  return h;
+}
+static void writePpm(const char *name) {   // 128x128 RGB565 framebuffer as a PPM, for looking at Air / Fog by eye
+  FILE *f = std::fopen(name, "wb");
+  if (!f) return;
+  std::fprintf(f, "P6\n128 128\n255\n");
+  for (int i = 0; i < 128 * 128; ++i) {
+    const uint16_t c = native_framebuffer[i];
+    const unsigned char rgb[3] = { (unsigned char)((c >> 11) << 3), (unsigned char)(((c >> 5) & 63) << 2), (unsigned char)((c & 31) << 3) };
+    std::fwrite(rgb, 1, 3, f);
+  }
+  std::fclose(f);
+}
+static void unknownFog() {
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.6f)) >> 3;
+  static uint16_t air[128 * 128];
+  for (int mode = 0; mode < 4; ++mode) {   // HDDA, V-Sweep, Plane SoA, Plane AoS
+    renderer_mode = (uint8_t)mode; vertical_sweep = mode == 1;
+    if (mode >= 2) CHECK(preparePlaneLanes(plane_width));
+    cfg.interlaced_lcd = false;
+    player.yaw = 0.0f; player.pitch = 0.0f;
+    // All loaded: Fog and Air draw the same frame.
+    unknown_fog = 0; engineRenderViewport(); std::memcpy(air, native_framebuffer, sizeof(air));
+    unknown_fog = 1; engineRenderViewport();
+    unsigned sameDiff = 0; frameHash(&sameDiff, air);
+    CHECK(sameDiff == 0);
+    // Two unloaded subchunks in a row ahead (+X) at eye height.
+    world_chunks_frozen = true;
+    CHECK(unloadSubChunk(pcx + 1, psy, pcz));
+    CHECK(unloadSubChunk(pcx + 2, psy, pcz));
+    unknown_fog = 0; engineRenderViewport(); std::memcpy(air, native_framebuffer, sizeof(air));
+    char name[32];
+    std::snprintf(name, sizeof name, "unknown_r%d_air.ppm", mode); writePpm(name);
+    const bool airFirst = resFirstUnknownAt(pcx + 1, pcz, psy), airSecond = resFirstUnknownAt(pcx + 2, pcz, psy);
+    const unsigned airFirstCount = res_first_unknown_count;
+    unknown_fog = 1; engineRenderViewport();
+    unsigned fogDiff = 0; frameHash(&fogDiff, air);
+    std::snprintf(name, sizeof name, "unknown_r%d_fog.ppm", mode); writePpm(name);
+    const bool fogFirst = resFirstUnknownAt(pcx + 1, pcz, psy), fogSecond = resFirstUnknownAt(pcx + 2, pcz, psy);
+    std::fprintf(stderr, "[RESPATH] fog %-9s same-when-loaded=%s pixels-changed=%u first-unknown air=%u fog=%u "
+                 "first=%d/%d second=%d/%d\n", rendererName(), sameDiff == 0 ? "yes" : "no", fogDiff,
+                 airFirstCount, (unsigned)res_first_unknown_count, airFirst, fogFirst, airSecond, fogSecond);
+    CHECK(fogDiff > 0);               // Fog hides what Air showed through the hole
+    CHECK(airFirst && fogFirst);      // the first unloaded subchunk is requested in both modes
+    CHECK(!airSecond && !fogSecond);  // the one behind it is not
+    world_chunks_frozen = false;
+    for (int i = 0; i < 40; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    CHECK(worldSubChunkIsKnown(pcx + 1, psy, pcz) && worldSubChunkIsKnown(pcx + 2, psy, pcz));
+  }
+  unknown_fog = 0;
+  releasePlaneLanes();
+  renderer_mode = 0; vertical_sweep = false; cfg.interlaced_lcd = true;
+}
+
 // The shift timer closes when the incoming edge is resident, and counts an edge that never filled.
 static void shiftTimer() {
   CHECK(newWorld(0));
@@ -179,6 +241,7 @@ int main() {
                (unsigned)(sizeof(res_metrics) + sizeof(res_touched)), (unsigned)sizeof(res_metrics),
                (unsigned)sizeof(res_touched), MAX_POOL_SLOTS);
   holeCountsPerRenderer();
+  unknownFog();
   shiftTimer();
   for (int pool : {104, 28, 20}) runPath(pool);
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);

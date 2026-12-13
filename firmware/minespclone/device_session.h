@@ -56,12 +56,13 @@ static bool usb_host_enabled = false;                 // V63gm: EEPROM +19 (0xD0
 enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT = 3 };
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
 #include "server.h"
-// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +19 (V63bs: +16 TFT output mode, +17 its
-// marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 21;
+// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +21 (V63bs: +16 TFT output mode, +17 its
+// marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog).
+// V63cu: also what the settings resets erase.
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 22;
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo
+  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo; V64b: +21 unknown
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -109,6 +110,10 @@ static void loadConfig() {
     const uint8_t db = EEPROM.read(sizeof(EngineConfig)+20);
     demo_mode = ((db & 0xF0) == 0xE0 && (db & 0x0F) < DEMO_MODE_COUNT) ? (uint8_t)(db & 0x0F) : (uint8_t)DEMO_AUTO;
   }
+  {  // V64b (R1): unknown chunks Air / Fog, high nibble 0x90 marks it as written; erased or unknown = Air (the old look)
+    const uint8_t kb = EEPROM.read(sizeof(EngineConfig)+21);
+    unknown_fog = ((kb & 0xF0) == 0x90 && (kb & 0x0F) < 2) ? (uint8_t)(kb & 0x0F) : (uint8_t)0;
+  }
   outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
@@ -153,6 +158,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));   // V63gr
+  EEPROM.write(sizeof(EngineConfig)+21,(uint8_t)(0x90 | (unknown_fog & 1)));      // V64b (R1)
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer
