@@ -1,5 +1,5 @@
 # V64b — V64 R1: unknown is not air (Unknown chunks Air / Fog)
-**Timestamp:** 2026-12-13 14:40 WITA (UTC+08:00)
+**Timestamp:** 2026-12-13 14:25 WITA (UTC+08:00)
 Second milestone of V64 (ROADMAP §8, R1). The renderers now recognise unloaded space. Nothing loads differently:
 asking for what the rays found is R3.
 

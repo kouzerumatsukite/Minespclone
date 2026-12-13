@@ -216,6 +216,47 @@ static void unknownFog() {
   renderer_mode = 0; vertical_sweep = false; cfg.interlaced_lcd = true;
 }
 
+// V64c (R2): every window column gets a summary within a few ticks, sky subchunks above it are set empty from it,
+// and a stored record (an edit up in the sky) still wins over the prediction.
+static void predictedEmpty() {
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  const int cols = active_cols_xz * active_cols_xz;
+  CHECK(resSummaryCount() == cols);
+  const unsigned streamed = res_predicted;
+  // A column whose top subchunk is predicted empty.
+  int ex = -1, ez = -1;
+  const int sky = active_sub_y - 1;
+  for (int cz = 0; cz < active_cols_xz && ex < 0; ++cz) for (int cx = 1; cx < active_cols_xz && ex < 0; ++cx)   // not column 0: it leaves on the shift below
+    if (resPredictEmpty(cx, sky, cz) && resPredictEmpty((cx + 1) % active_cols_xz, sky, cz)) { ex = cx; ez = cz; }
+  CHECK(ex >= 0);
+  if (ex < 0) return;
+  const int ox = (ex + 1) % active_cols_xz;
+  // Unedited: unload and reload, it comes back empty without the generator.
+  CHECK(unloadSubChunk(ox, sky, ez));
+  const unsigned before = res_predicted;
+  CHECK(loadSubChunkResult(ox, sky, ez, "test") == LOAD_OK);
+  CHECK(res_predicted == before + 1);
+  CHECK(chunkSubChunkResidency(getRingColumn(ox, ez), sky) == SUBCHUNK_RESIDENT_EMPTY);
+  // Edited: a block placed up in the sky, saved and unloaded, loads back from storage.
+  const int x = ex * 8 + 3, y = sky * 8 + 5, z = ez * 8 + 4;
+  CHECK(worldSetVoxel(x, y, z, BLOCK_STONE));
+  CHECK(unloadSubChunk(ex, sky, ez));            // saves the dirty column first
+  CHECK(worldGetVoxel(x, y, z) == BLOCK_AIR);    // unloaded reads as air
+  const unsigned before2 = res_predicted;
+  CHECK(loadSubChunkResult(ex, sky, ez, "test") == LOAD_OK);
+  CHECK(res_predicted == before2);               // not predicted: the stored record was read
+  CHECK(worldGetVoxel(x, y, z) == BLOCK_STONE);
+  // A ring shift keeps the summaries of the columns that stay and recomputes only the new edge.
+  CHECK(shiftWorldRing(1, 0));
+  CHECK(resSummaryCount() == cols - active_cols_xz);
+  for (int i = 0; i < 40; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  CHECK(resSummaryCount() == cols);
+  std::fprintf(stderr, "[RESPATH] predict summaries=%d/%d predicted-while-streaming=%u stored-edit-kept=%s\n",
+               resSummaryCount(), cols, streamed, worldGetVoxel(x - 8, y, z) == BLOCK_STONE ? "yes" : "no");
+  CHECK(worldGetVoxel(x - 8, y, z) == BLOCK_STONE);   // the edit, one column over after the +X shift
+}
+
 // The shift timer closes when the incoming edge is resident, and counts an edge that never filled.
 static void shiftTimer() {
   CHECK(newWorld(0));
@@ -242,6 +283,7 @@ int main() {
                (unsigned)sizeof(res_touched), MAX_POOL_SLOTS);
   holeCountsPerRenderer();
   unknownFog();
+  predictedEmpty();
   shiftTimer();
   for (int pool : {104, 28, 20}) runPath(pool);
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);

@@ -1017,6 +1017,16 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
     }
   }
 
+  if (resPredictEmpty(cx, sy, cz)) {   // V64c (R2): above anything the generator can place here, no stored record
+    col.slot_idx[sy]=INVALID_SLOT;
+    col.nonempty_mask &= (uint8_t)~(1U<<sy);
+    chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
+    worldPoolDiagRecordLoad(gx, sy, gz);
+    ++res_predicted;
+    platformLog("[chunk] predicted-empty %ld,%d,%ld region %ld,%ld source=%s in %lu us\n",
+      (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,(unsigned long)(platformMicros()-loadStarted));
+    return LOAD_OK;
+  }
 #if MINESPCLONE_GEN_JOBS
   // V63fn: a streaming tick may hand the generation to the worker (another core). The chunks around the player's
   // body are still generated here, at once, so physics never waits on the queue for the ground it stands on.
@@ -1074,6 +1084,7 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
   if (body_hi < body_lo) body_hi = body_lo;
 
   spawn_preload_pool_short = false;
+  for (int i = 0; i < active_cols_xz * active_cols_xz; ++i) resSummaryStep(center_cx, center_cz);   // V64c: all at once while loading
   unsigned required_total = 0;
   unsigned loaded_data = 0;
   unsigned loaded_empty = 0;
@@ -1290,6 +1301,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
   int pcx = ((int)floorf(player.x)) >> 3;
   int psy = ((int)floorf(player.y + 1.0f)) >> 3;
   int pcz = ((int)floorf(player.z)) >> 3;
+  resSummaryStep(pcx, pcz);   // V64c (R2): one column summary per tick
 
   // Low heap: the voxel pool is ONE allocation, so evicting slots cannot hand heap back.
   // Three zones: free >= EMERGENCY_FREE_HEAP_BYTES normal; STREAM_HARD_FREE_HEAP_BYTES <= free <
@@ -1659,7 +1671,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
       getRingColumn(new_cx, cz).residency = 0;
       chunkFailDropColumn(new_cx, cz);
     }
-    resNoteShift(1, new_cx, worldNowMs());   // V64a
+    resNoteShift(1, new_cx, dcx > 0 ? 1 : -1, worldNowMs());   // V64a
   }
   if (dcz != 0) {
     int outgoing_cz = (dcz > 0) ? 0 : (active_cols_xz - 1);
@@ -1674,7 +1686,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
       getRingColumn(cx, new_cz).residency = 0;
       chunkFailDropColumn(cx, new_cz);
     }
-    resNoteShift(2, new_cz, worldNowMs());   // V64a
+    resNoteShift(2, new_cz, dcz > 0 ? 1 : -1, worldNowMs());   // V64a
   }
   return true;
 }

@@ -93,6 +93,8 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     if (m) platformSnprintf(m->value, sizeof m->value, "%u (max %u)", (unsigned)rm.last_holes, (unsigned)rm.win_holes_max);
     m = L.text(platformFlashP("First unknown"));   // V64b (R1): unloaded subchunks the rays met first
     if (m) platformSnprintf(m->value, sizeof m->value, "%u", (unsigned)res_first_unknown_count);
+    m = L.text(platformFlashP("Predicted empty"));   // V64c (R2): subchunks set empty from column summaries
+    if (m) platformSnprintf(m->value, sizeof m->value, "%u (%d/%d col)", (unsigned)res_predicted, resSummaryCount(), active_cols_xz * active_cols_xz);
     m = L.text(platformFlashP("Touched slots"));
     if (m) platformSnprintf(m->value, sizeof m->value, "%u", (unsigned)rm.last_touched);
     m = L.text(platformFlashP("Shift fill"));
@@ -106,7 +108,8 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
       else platformSnprintf(m->value, sizeof m->value, "%lu ms (max %lu)", (unsigned long)rm.turn_fill_last_ms, (unsigned long)rm.turn_fill_max_ms);
     }
     L.bytes(platformFlashP("Metrics (static)"), (uint32_t)(sizeof(res_metrics) + sizeof(res_touched)
-                                                           + sizeof(res_first_unknown) + sizeof(res_first_unknown_count)));
+                                                           + sizeof(res_first_unknown) + sizeof(res_first_unknown_count)
+                                                           + sizeof(res_col_sum) + sizeof(res_sum_key) + sizeof(res_predicted)));
   } else if (page == 2) {                              // Log
     const uint32_t writer = log_px1 ? logPx1WriterBytesOf(*log_px1) : 0U;
     MemRow* m = L.text(platformFlashP("Format"), MEM_C_WHITE);

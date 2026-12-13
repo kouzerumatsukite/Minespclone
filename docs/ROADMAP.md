@@ -490,7 +490,7 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 |---|---|---|---|---|
 | R0 | Residency metrics and hardware baseline, flashed before behaviour changes | world.h, renderers (counters), Memory view World pool page, host scripted-camera test | ~60 B; measured +90 B DRAM, +636 B IRAM | 🟡 V64a, host-tested; hardware baseline pending |
 | R1 | Unknown is not air: unloaded subchunks stop rendering as air; Air / Fog setting, Air default | renderer.h (all four renderers), render_output.h, engine settings | 18 B; measured +18 B DRAM, +76 B IRAM | 🟡 V64b, host-tested |
-| R2 | Column summaries and empty prediction; exhaustive host test against every preset and generator version | world.h (ring shift / reset), generator.h (read-only), streaming | 72 B | 📝 |
+| R2 | Column summaries and empty prediction; exhaustive host test against every preset and generator version | world.h (ring shift / reset), generator.h (read-only), streaming | 72 B; measured +78 B DRAM, 0 IRAM | 🟡 V64c, host-tested (0 wrong of 1.09 M subchunks) |
 | R3 | View- and demand-aware load order: protection bubble, explicit and ray-driven demand, view cone, the rest | world.h `update3DChunkStreamingImpl`, renderers (ray requests) | TBD | 📝 |
 | R4 | Visibility-aware eviction: clean before dirty, never below the class being loaded | world.h `evictFarthestSubChunk`, renderers (touch bits) | 36 B | 📝 |
 | R5 | Ring-shift coordination: save the outgoing edge ahead of the shift | storage.h `serviceDirtySaveQueue`, world.h, physics.h | TBD | 📝 |

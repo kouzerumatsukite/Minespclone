@@ -4,8 +4,13 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
-# V64b — V64 R1: unknown is not air (Settings > Render > Unknown chunks Air / Fog)
+# V64c — V64 R2: column summaries and empty prediction
 **Timestamp:** 2026-12-13 14:40 WITA (UTC+08:00)
+Each window column keeps its lowest terrain and the highest block the generator can place (terrain, water, trees reaching in); sky subchunks above that load as empty without the generator, after the storage read so edits stay. Checked against the generator for every preset and version: 0 wrong of 1.09 million subchunks, 75 % of empty ones caught. +78 B DRAM, 0 IRAM (probe build).
+Details: [V64c_Empty_Prediction.md](version_history/V64c_Empty_Prediction.md)
+
+# V64b — V64 R1: unknown is not air (Settings > Render > Unknown chunks Air / Fog)
+**Timestamp:** 2026-12-13 14:25 WITA (UTC+08:00)
 With Fog, all four renderers stop at the first unloaded subchunk and draw the sky colour instead of seeing through; Air (default) draws as before. Each frame records the first unloaded subchunk every ray meets (18 B bitmap, `first-unknown=` in `[RESIDENCY]`, Chunk inspector bit 8) for R3. +18 B DRAM, +76 B IRAM (probe build).
 Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
 

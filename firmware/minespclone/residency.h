@@ -47,6 +47,14 @@ static uint8_t unknown_fog = 0;
 static constexpr unsigned RES_FIRST_BITS = (unsigned)MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;
 static uint8_t res_first_unknown[(RES_FIRST_BITS + 7) / 8];
 static uint16_t res_first_unknown_count = 0;   // set bits after the last frame
+// V64c (R2): per window column, the lowest terrain of its 64 block columns and the highest block the generator can
+// place in it (terrain, water, trees reaching in from 4 blocks around). Same physical ring index as world_cols, so a
+// ring shift only invalidates the incoming edge. A subchunk whose bottom is above `top` is empty without generating.
+struct ResColumnSummary { uint8_t low, top; };
+static constexpr uint8_t RES_SUM_NONE = 0xFF;   // top: not computed yet
+static ResColumnSummary res_col_sum[MAX_COLS_XZ][MAX_COLS_XZ];
+static uint32_t res_sum_key = 0;                // world and window placement the summaries were computed for
+static uint16_t res_predicted = 0;              // subchunks set empty from a summary since the world started
 static constexpr uint32_t RES_TURN_WINDOW_MS = 2000UL;  // a turn must happen within this time
 static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts as "turned around"
 
@@ -193,10 +201,13 @@ static void resStreamTickEnd(uint32_t now) {
 #endif
 }
 
-// Called after a successful ring shift. new_local is the incoming edge's local column (X shift) or row (Z shift).
-static void resNoteShift(int axis, int new_local, uint32_t now) {
+static void resSummaryShift(int axis, int new_local, int delta);
+// Called after a successful ring shift. new_local is the incoming edge's local column (X shift) or row (Z shift),
+// delta the shift (+1 / -1) on that axis.
+static void resNoteShift(int axis, int new_local, int delta, uint32_t now) {
   memset(res_first_unknown, 0, sizeof(res_first_unknown));   // window-local positions moved
   res_first_unknown_count = 0;
+  resSummaryShift(axis, new_local, delta);
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   if (m.shift_axis) ++m.shift_unfilled;            // the previous edge was still filling
@@ -215,8 +226,11 @@ static void resReset() {
   memset(res_touched, 0, sizeof(res_touched));
   memset(res_first_unknown, 0, sizeof(res_first_unknown));
   res_first_unknown_count = 0;
+  memset(res_col_sum, 0xFF, sizeof(res_col_sum));   // V64c
+  res_sum_key = 0; res_predicted = 0;
 }
 
+static int resSummaryCount();
 static void resReport(bool reset_window) {
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
@@ -225,13 +239,106 @@ static void resReport(bool reset_window) {
     (unsigned long)m.win_frames, avg10 / 10U, avg10 % 10U, (unsigned)m.win_holes_max, (unsigned)m.last_holes,
     (unsigned long)m.win_frames_with_holes, (unsigned)m.last_touched, (unsigned)m.win_touched_max,
     (unsigned)res_first_unknown_count, (unsigned)unknown_fog);
-  platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u\n",
+  platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u predicted-empty=%u summaries=%u\n",
     (unsigned long)m.shift_fill_last_ms, (unsigned long)m.shift_fill_max_ms, (unsigned)m.shift_filled,
     (unsigned)m.shift_unfilled, (unsigned)(m.shift_axis != 0),
     (unsigned long)m.turn_fill_last_ms, (unsigned long)m.turn_fill_max_ms, (unsigned)m.turns,
-    (unsigned)m.turn_unfilled, (unsigned)m.turn_active);
+    (unsigned)m.turn_unfilled, (unsigned)m.turn_active, (unsigned)res_predicted, (unsigned)resSummaryCount());
   if (!reset_window) return;
   m.win_frames = m.win_holes_sum = m.win_frames_with_holes = 0;
   m.win_holes_max = m.win_touched_max = 0;
 #endif
+}
+
+// ---- V64c (R2): column summaries and empty prediction ------------------------------------------------------------
+static inline ResColumnSummary &resSummary(int cx, int cz) {   // window-local column, physical ring slot
+  int rx = (cx + ring_origin_cx) % active_cols_xz, rz = (cz + ring_origin_cz) % active_cols_xz;
+  if (rx < 0) rx += active_cols_xz;
+  if (rz < 0) rz += active_cols_xz;
+  return res_col_sum[rz][rx];
+}
+// Everything a summary depends on: where the window sits (offset, ring origin, size) and the world's generator inputs.
+static uint32_t resSummaryKeyAt(int32_t ox, int32_t oz, int rcx, int rcz) {
+  uint32_t h = 2166136261u;
+  const uint32_t parts[6] = { (uint32_t)ox, (uint32_t)oz,
+    (uint32_t)rcx | ((uint32_t)rcz << 8) | ((uint32_t)active_cols_xz << 16) | ((uint32_t)active_world_h << 24),
+    worldSeed, (uint32_t)cfg.world_preset | ((uint32_t)generatorVersion << 8) | ((uint32_t)cfg.water_level << 16)
+               | ((uint32_t)cfg.base_ground << 24), (uint32_t)active_sub_y };
+  for (unsigned i = 0; i < 6; ++i) h = (h ^ parts[i]) * 16777619u;
+  return h | 1U;   // 0 means "nothing computed"
+}
+static inline uint32_t resSummaryKey() { return resSummaryKeyAt(stream_offset_x, stream_offset_z, ring_origin_cx, ring_origin_cz); }
+
+// Lowest terrain and highest possible block of the 8x8 block columns starting at world (bx, bz). Mirrors what
+// generateSubchunk() can place above the terrain, erring high: water up to the water level, a v2+ tree from any
+// candidate origin within 4 blocks (trunk + 2 crown, no density or climate test), a v0/v1 tree 6 above.
+static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
+  int low = 255, high = 0;
+  for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x) {
+    const int h = terrainHeight((int)bx + x, (int)bz + z);
+    if (h < low) low = h;
+    if (h > high) high = h;
+  }
+  int top = high;
+  if (cfg.world_preset != 3) {
+    if (cfg.water_level > top) top = cfg.water_level;
+    if (generatorVersion >= 2) {
+      const int radius = 4;
+      for (int cz = noiseCell((int)bz - radius, 8); cz <= noiseCell((int)bz + 7 + radius, 8); ++cz)
+        for (int cx = noiseCell((int)bx - radius, 8); cx <= noiseCell((int)bx + 7 + radius, 8); ++cx) {
+          const uint32_t pos = hash2d(cx, cz, fieldSeed(2003));
+          const int wx = cx * 8 + int(pos & 7), wz = cz * 8 + int((pos >> 3) & 7);
+          if (wx < bx - radius || wx > bx + 7 + radius || wz < bz - radius || wz > bz + 7 + radius) continue;
+          const int h = terrainHeight(wx, wz);
+          if (h >= 25 || h <= cfg.water_level + 1) continue;   // treeAllowed() needs both
+          int trunk = 3 + int(hash2d(wx, wz, fieldSeed(2005)) % 5);
+          if (h + trunk + 2 >= active_world_h) trunk = active_world_h - h - 3;
+          if (trunk < 3) continue;
+          if (h + trunk + 2 > top) top = h + trunk + 2;
+        }
+    } else if (high + 6 > top) top = high + 6;
+  }
+  if (top > 254) top = 254;
+  return ResColumnSummary{ (uint8_t)low, (uint8_t)top };
+}
+
+static int resSummaryCount() {
+  int n = 0;
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)
+    if (resSummary(cx, cz).top != RES_SUM_NONE) ++n;
+  return n;
+}
+
+// One column per streaming tick, nearest the player first, so a ring shift does not stall on 5..6 columns at once.
+static void resSummaryStep(int pcx, int pcz) {
+  const uint32_t key = resSummaryKey();
+  if (key != res_sum_key) { memset(res_col_sum, 0xFF, sizeof(res_col_sum)); res_sum_key = key; }
+  int best = -1, bestCx = 0, bestCz = 0;
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
+    if (resSummary(cx, cz).top != RES_SUM_NONE) continue;
+    const int d = (cx - pcx) * (cx - pcx) + (cz - pcz) * (cz - pcz);
+    if (best < 0 || d < best) { best = d; bestCx = cx; bestCz = cz; }
+  }
+  if (best < 0) return;
+  resSummary(bestCx, bestCz) = resComputeColumnSummary(stream_offset_x + bestCx * 8, stream_offset_z + bestCz * 8);
+}
+
+// The incoming edge's summaries belong to the outgoing columns: drop them, keep the rest if they were current.
+static void resSummaryShift(int axis, int new_local, int delta) {
+  const int n = active_cols_xz;
+  const int32_t ox = stream_offset_x - (axis == 1 ? delta * 8 : 0), oz = stream_offset_z - (axis == 2 ? delta * 8 : 0);
+  const int rcx = axis == 1 ? ((ring_origin_cx - delta) % n + n) % n : ring_origin_cx;
+  const int rcz = axis == 2 ? ((ring_origin_cz - delta) % n + n) % n : ring_origin_cz;
+  if (res_sum_key != resSummaryKeyAt(ox, oz, rcx, rcz)) return;   // already stale: the next step starts over
+  for (int i = 0; i < n; ++i) {
+    ResColumnSummary &s = axis == 1 ? resSummary(new_local, i) : resSummary(i, new_local);
+    s.low = s.top = RES_SUM_NONE;
+  }
+  res_sum_key = resSummaryKey();
+}
+
+// True when subchunk sy of window column (cx, cz) can be set RESIDENT_EMPTY without running the generator.
+static inline bool resPredictEmpty(int cx, int sy, int cz) {
+  const ResColumnSummary &s = resSummary(cx, cz);
+  return s.top != RES_SUM_NONE && sy * 8 > (int)s.top && res_sum_key == resSummaryKey();
 }
