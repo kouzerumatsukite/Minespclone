@@ -231,6 +231,7 @@ static void worldStallReport() {
   for (int i=0;i<STALL_KINDS;++i) world_stall_max_us[i]=world_stall_count[i]=world_stall_total_us[i]=0;
 }
 
+static void resReport(bool reset_window = true);   // V64a, residency.h
 static void worldPoolDiagReport() {
   const uint32_t loads = pool_diag_window_loads;
   const uint32_t reloads = pool_diag_window_reloads;
@@ -240,6 +241,7 @@ static void worldPoolDiagReport() {
     used, poolFreeCount(), active_pool_slots,
     (unsigned long)pool_diag_loads, (unsigned long)pool_diag_evictions,
     (unsigned long)pool_diag_recent_reloads, thrash);
+  resReport();
   worldStreamStatsReport();
   worldStallReport();
   worldPoolDiagResetWindow();
@@ -323,6 +325,7 @@ static inline ChunkColumn &getRingColumn(int cx, int cz) {
   if (rz < 0) rz += active_cols_xz;
   return world_cols[rz][rx];
 }
+#include "residency.h"   // V64a (R0): residency metrics; needs getRingColumn()
 
 // ---- Load-failure state: per column, O(1), independent of how many chunks fail ----------------------
 // world_fail[][] mirrors world_cols[][] (same physical ring index), so a ring shift clears exactly the
@@ -450,6 +453,7 @@ static void worldPrintChunksStatus() {
     (unsigned long)platformFreeHeap(),player.x,player.y,player.z);
   platformLog("[CHUNKS] load-failed=%u retry-interval=%lu ms victim-blocks=%u\n",
     (unsigned)world_fail_count,(unsigned long)world_retry_interval_ms,(unsigned)world_victim_blocks);
+  resReport(false);
   worldStreamStatsReport();
 }
 
@@ -1376,6 +1380,7 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
   const uint32_t t0 = platformMicros();
   update3DChunkStreamingImpl(max_loads_per_tick, request_source, budget_us);
   worldStallNote(STALL_TICK, platformMicros()-t0, max_loads_per_tick, poolFreeCount());
+  resStreamTickEnd(worldNowMs());   // V64a: closes the ring-shift fill timer
 }
 // V63fn: the per-tick streaming call (physics): with a worker, finished generation jobs are committed first and new
 // ones may be queued. Every other caller (spawn preload, camera restore, demos) stays synchronous.
@@ -1414,6 +1419,7 @@ static bool resetPoolAndGrid() {
   worldGenJobsReset();                                  // V63fn: no result of the old world may land in the new one
 #endif
   chunkFailResetAll();
+  resReset();                                           // V64a: residency metrics start over with the world
   memset(world_region_log_seen,0,sizeof(world_region_log_seen));world_region_log_next=0;
   cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
@@ -1653,6 +1659,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
       getRingColumn(new_cx, cz).residency = 0;
       chunkFailDropColumn(new_cx, cz);
     }
+    resNoteShift(1, new_cx, worldNowMs());   // V64a
   }
   if (dcz != 0) {
     int outgoing_cz = (dcz > 0) ? 0 : (active_cols_xz - 1);
@@ -1667,6 +1674,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
       getRingColumn(cx, new_cz).residency = 0;
       chunkFailDropColumn(cx, new_cz);
     }
+    resNoteShift(2, new_cz, worldNowMs());   // V64a
   }
   return true;
 }

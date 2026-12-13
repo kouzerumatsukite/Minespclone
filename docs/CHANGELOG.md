@@ -4,6 +4,11 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64a — V64 R0: residency metrics (holes, touched slots, shift and turn fill), behaviour unchanged
+**Timestamp:** 2026-12-13 14:10 WITA (UTC+08:00)
+`[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
+Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
+
 # V63gv — Render lab: Chunk inspector (3D residency view); ray plot renamed Ray inspector
 **Timestamp:** 2026-12-13 00:28 WITA (UTC+08:00)
 New Chunk inspector panel in `renderlab.html`: the streaming window's subchunks in 3D around the player, coloured by engine residency (unloaded, loading, known air, has blocks, load failed; dirty and save-victim outlines), wheel zoom, drag orbit, right drag pan. New WASM exports `labChunkInspect` / `labChunkInspectCells`; "Show ray slice plot" is now "Ray inspector".

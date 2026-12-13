@@ -1,0 +1,179 @@
+// V64a (R0): scripted-camera residency benchmark. The same path for every V64 step, so R1-R5 have numbers to beat:
+//   settle at spawn, walk straight +X across several ring shifts, turn 180 degrees, walk back, dig straight down.
+// Runs the real physics step (ring shifts, streaming tick, crosshair), then renders a frame (HDDA, Interlace on,
+// as on the board), on the host clock (80 ms per frame, about the ESP8266 HDDA frame time).
+// Pool sizes: the owner's 20 and 28 slots, plus a 104-slot pool (whole 5x5 window) as the control,
+// default 5x5 window. Prints one [RESPATH] line per phase and pool; the checks only cover the metric machinery.
+//   g++ -std=c++17 -O1 tests/cpp/residency_path_test.cpp -o residency_path_test -lm
+// Run from a scratch directory (it creates and wipes ./saves). Engine chatter goes to stdout; results to stderr.
+#define MINESPCLONE_TEST_HOOKS 1
+#include "../../desktop/native_platform.h"
+#include "../../firmware/minespclone/engine.h"
+#include <filesystem>
+
+static int g_fail = 0;
+#define CHECK(c) do { if (!(c)) { ++g_fail; std::fprintf(stderr, "[RESPATH] FAIL line %d: %s\n", __LINE__, #c); } } while (0)
+
+static uint32_t g_now = 1000000;
+static uint32_t nowHook() { return g_now; }
+static const uint32_t FRAME_MS = 80;
+
+static bool newWorld(int poolSlots) {
+  g_test_now_hook = nullptr;
+  std::filesystem::remove_all("saves"); std::filesystem::create_directories("saves");
+  regionstore::invalidateCache();
+  setDefaultConfig(); cfg.max_pool_slots = (uint8_t)poolSlots;
+  worldSeed = 1;   // preset 0, seed 1: the spawn area fits a 20-slot pool (16 data slots + 4 kept for edits)
+  renderer_mode = 0; vertical_sweep = false;
+  initTexturesAndPalette(); fs_ready = true;
+  const bool ok = initNewWorld();
+  g_now = 1000000; g_test_now_hook = nowHook;
+  player.yaw = 0.0f; player.pitch = -0.12f;
+  resReset();
+  return ok;
+}
+
+static int groundY() {
+  const int gx = stream_offset_x + (int)player.x, gz = stream_offset_z + (int)player.z;
+  int h = terrainHeight(gx, gz);
+  if (h < cfg.water_level) h = cfg.water_level;
+  return h + 1;
+}
+
+struct PhaseStats {
+  unsigned frames = 0, framesWithHoles = 0, holesMax = 0, touchedMax = 0;
+  uint64_t holes = 0;
+  uint32_t loads0 = 0, evict0 = 0, reloads0 = 0, filled0 = 0, unfilled0 = 0;
+  void begin() {
+    *this = PhaseStats{};
+    loads0 = pool_diag_loads; evict0 = pool_diag_evictions; reloads0 = pool_diag_recent_reloads;
+    filled0 = res_metrics.shift_filled; unfilled0 = res_metrics.shift_unfilled;
+  }
+  void frame() {
+    ++frames; holes += res_metrics.last_holes;
+    if (res_metrics.last_holes) ++framesWithHoles;
+    if (res_metrics.last_holes > holesMax) holesMax = res_metrics.last_holes;
+    if (res_metrics.last_touched > touchedMax) touchedMax = res_metrics.last_touched;
+  }
+};
+
+// One frame: physics (with shifts and streaming), then render.
+static void frame(PhaseStats& st, float fwd, bool walkOnGround, bool mine) {
+  g_now += FRAME_MS;
+  if (walkOnGround) player.y = (float)groundY();
+  engineStepPhysics(FRAME_MS / 1000.0f, g_now, fwd, 0.0f, false, false, mine, false);
+  if (walkOnGround) player.y = (float)groundY();
+  engineRenderViewport();
+  st.frame();
+}
+
+static void report(int pool, const char* phase, const PhaseStats& st) {
+  const uint32_t loads = pool_diag_loads - st.loads0, ev = pool_diag_evictions - st.evict0;
+  const uint32_t reloads = pool_diag_recent_reloads - st.reloads0;
+  const unsigned avg10 = st.frames ? (unsigned)((st.holes * 10 + st.frames / 2) / st.frames) : 0;
+  std::fprintf(stderr,
+    "[RESPATH] pool=%d %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
+    "loads=%u evictions=%u recent-reloads=%u thrash=%u%% shift-fill filled=%u unfilled=%u last=%lu max=%lu ms "
+    "turn-fill last=%lu ms turns=%u\n",
+    pool, phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
+    (unsigned)loads, (unsigned)ev, (unsigned)reloads, loads ? (unsigned)(reloads * 100 / loads) : 0,
+    (unsigned)(res_metrics.shift_filled - st.filled0), (unsigned)(res_metrics.shift_unfilled - st.unfilled0),
+    (unsigned long)res_metrics.shift_fill_last_ms, (unsigned long)res_metrics.shift_fill_max_ms,
+    (unsigned long)res_metrics.turn_fill_last_ms, (unsigned)res_metrics.turns);
+}
+
+static void runPath(int pool) {
+  if (!newWorld(pool)) { std::fprintf(stderr, "[RESPATH] pool=%d: new world failed\n", pool); ++g_fail; return; }
+  player.freefly = true; player.noclip = true;   // walk: follow the terrain height, never blocked
+  PhaseStats st;
+  st.begin(); for (int i = 0; i < 40; ++i) frame(st, 0.0f, true, false); report(pool, "settle", st);
+  st.begin(); for (int i = 0; i < 100; ++i) frame(st, 1.0f, true, false); report(pool, "walk", st);
+  const uint16_t turns0 = res_metrics.turns;
+  st.begin();
+  for (int i = 0; i < 4; ++i) { player.yaw += 3.14159265f / 4; frame(st, 0.0f, true, false); }
+  for (int i = 0; i < 60; ++i) frame(st, 0.0f, true, false);
+  report(pool, "turn", st);
+  CHECK(res_metrics.turns == turns0 + 1);
+  st.begin(); for (int i = 0; i < 50; ++i) frame(st, 1.0f, true, false); report(pool, "back", st);
+  // Dig down: normal physics (gravity, collision); every 4th frame the block under the feet is mined, as a
+  // player digging a 1x1 shaft would, down to the layer above bedrock.
+  player.freefly = false; player.noclip = false; player.pitch = -1.25f;
+  const float y0 = player.y;
+  st.begin();
+  for (int i = 0; i < 160; ++i) {
+    if ((i & 3) == 0 && player.on_ground) {
+      const int bx = (int)floorf(player.x), by = (int)floorf(player.y + 0.01f) - 1, bz = (int)floorf(player.z);
+      if (by >= 2) worldSetVoxel(bx, by, bz, BLOCK_AIR, false);
+    }
+    frame(st, 0.0f, false, false);
+  }
+  report(pool, "dig", st);
+  std::fprintf(stderr, "[RESPATH] pool=%d dig went from y=%.1f to y=%.1f\n", pool, y0, player.y);
+  CHECK(player.y < y0 - 3.0f);
+  resReport();   // the serial line as the board prints it (stdout)
+}
+
+// Each renderer counts a hole when a subchunk in view is not resident, and none when everything is.
+static void holeCountsPerRenderer() {
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  int unknown = 0;
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)
+    for (int sy = 0; sy < active_sub_y; ++sy) if (!worldSubChunkIsKnown(cx, sy, cz)) ++unknown;
+  CHECK(unknown == 0);
+  const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.6f)) >> 3;
+  for (int mode = 0; mode < 3; ++mode) {
+    renderer_mode = (uint8_t)mode; vertical_sweep = mode == 1;
+    if (mode == 2) CHECK(preparePlaneLanes(plane_width));
+    cfg.interlaced_lcd = false;
+    player.yaw = 0.0f; player.pitch = -0.12f;
+    engineRenderViewport();
+    const unsigned full = res_metrics.last_holes, touched = res_metrics.last_touched;
+    // Unload the subchunk in front of the eye (+X) at eye height.
+    world_chunks_frozen = true;
+    CHECK(unloadSubChunk(pcx + 1, psy, pcz));
+    engineRenderViewport();
+    const unsigned holes = res_metrics.last_holes;
+    std::fprintf(stderr, "[RESPATH] renderer %-9s holes all-loaded=%u one-unloaded=%u touched=%u\n",
+                 rendererName(), full, holes, touched);
+    CHECK(full == 0);
+    CHECK(holes > 0);
+    CHECK(touched > 0);
+    world_chunks_frozen = false;
+    for (int i = 0; i < 20; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    CHECK(worldSubChunkIsKnown(pcx + 1, psy, pcz));
+  }
+  releasePlaneLanes();
+  renderer_mode = 0; vertical_sweep = false; cfg.interlaced_lcd = true;
+}
+
+// The shift timer closes when the incoming edge is resident, and counts an edge that never filled.
+static void shiftTimer() {
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  CHECK(shiftWorldRing(+1, 0));
+  CHECK(res_metrics.shift_axis == 1);
+  g_now += 100; update3DChunkStreaming(1, "stream");
+  CHECK(res_metrics.shift_axis == 1);              // one load cannot fill a 5x4 edge
+  for (int i = 0; i < 100 && res_metrics.shift_axis; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  CHECK(res_metrics.shift_axis == 0 && res_metrics.shift_filled == 1);
+  CHECK(res_metrics.shift_fill_last_ms >= 200);
+  world_chunks_frozen = true;                      // nothing loads: the next edge stays unfilled
+  CHECK(shiftWorldRing(0, +1));
+  CHECK(shiftWorldRing(0, +1));
+  CHECK(res_metrics.shift_unfilled == 1);
+  world_chunks_frozen = false;
+  std::fprintf(stderr, "[RESPATH] shift timer: filled after %lu ms, unfilled counted %u\n",
+               (unsigned long)res_metrics.shift_fill_last_ms, (unsigned)res_metrics.shift_unfilled);
+}
+
+int main() {
+  std::fprintf(stderr, "[RESPATH] metrics RAM: %u B (ResidencyMetrics %u B + touched bitmap %u B for %d slots)\n",
+               (unsigned)(sizeof(res_metrics) + sizeof(res_touched)), (unsigned)sizeof(res_metrics),
+               (unsigned)sizeof(res_touched), MAX_POOL_SLOTS);
+  holeCountsPerRenderer();
+  shiftTimer();
+  for (int pool : {104, 28, 20}) runPath(pool);
+  std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);
+  return g_fail ? 1 : 0;
+}

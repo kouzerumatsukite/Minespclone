@@ -306,6 +306,9 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
   const int ylo = (!out_hit && stepY<0) ? render_ylo : 0;
   const int yhi = (!out_hit && stepY>0) ? render_yhi : (vy > WORLD_H_CONST-1 ? vy : WORLD_H_CONST-1);
+  // V64a (R0) residency metrics: one hole per ray, not for the crosshair ray (its slots count as touched).
+  bool res_hole = out_hit != nullptr;
+  PoolSlot res_last = INVALID_SLOT;
   LAB_RAY_EVENT(0, vx, vy, vz, 0, 0);
   // Outer loop: advance one horizontal Y-layer (vy = const) at a time
   while (steps_used < max_steps &&
@@ -325,8 +328,14 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
       if (use_hdda) {
         LAB_COUNT(3);
-        const int size = ((col.nonempty_mask >> sy) & 1U)
-            ? hddaEmptySize(subchunk_pool[col.slot_idx[sy]], vx & 7, ly, vz & 7) : 8;
+        int size = 8;
+        if ((col.nonempty_mask >> sy) & 1U) {
+          const PoolSlot slot = col.slot_idx[sy];
+          if (slot != res_last) { res_last = slot; resTouchSlot(slot); }
+          size = hddaEmptySize(subchunk_pool[slot], vx & 7, ly, vz & 7);
+        } else if (MINESPCLONE_RESIDENCY_METRICS && !res_hole && resColumnUnknown(col, sy)) {
+          res_hole = true; resNoteHole();
+        }
         PROF(if(!out_hit) {++prof.visits; ++prof.size[size];});
         if (sweep_diagnostics && !out_hit) ++sweep_stats.chunk_tests;
         LAB_RAY_EVENT(1, vx, vy, vz, dist_fp, size);
@@ -731,6 +740,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   const int32_t depthLimit = max_steps * FP_ONE;
   int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
   uint8_t yieldCounter = 0;
+  bool res_hole = false;   // V64a (R0): this screen column already counted as a hole
   while (enter < depthLimit && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d) {
@@ -787,6 +797,19 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const bool xWins = bx < bz;
           const int32_t boundary = xWins ? bx : bz;
           const int32_t end = boundary < depthLimit ? boundary : depthLimit;
+          if (MINESPCLONE_RESIDENCY_METRICS && level == 0) {   // V64a (R0): a new 8x8 column; count a hole when a pending ray crosses unknown space
+            resTouchColumn(col);
+            const uint8_t unknown = res_hole ? 0 : resColumnUnknownMask(col);
+            if (unknown) {
+              uint32_t bits = 0;
+              for (int u = 0; u < 4; ++u) if (unknown & (1U << u)) bits |= 0xFFU << (u * 8);
+              const int64_t lowA = eye36 + (int64_t)sweep_slope[last]*enter, lowB = eye36 + (int64_t)sweep_slope[last]*end;
+              const int64_t highA = eye36 + (int64_t)sweep_slope[first]*enter, highB = eye36 + (int64_t)sweep_slope[first]*end;
+              const int lo = (int)(((lowA < lowB ? lowA : lowB)-1)>>36);
+              const int hi = (int)((highA > highB ? highA : highB)>>36);
+              if (bits & sweepRange(lo,hi)) { res_hole = true; resNoteHole(); }
+            }
+          }
           bool reject = !chunkY;
           if (!reject) {
             const int64_t lowA = eye36 + (int64_t)sweep_slope[last]*enter;
@@ -1092,6 +1115,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     return t>=inf-delta?inf:t+delta;
   };
   for(int py=renderRowStart(start,stride);py<render_row_hi;py+=stride) {
+    uint32_t res_hole_lanes[(SCREEN_W+31)/32]={};   // V64a (R0): lanes of this row that met unknown space
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
@@ -1141,6 +1165,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
         int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
+        bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
         memset(cache,0xff,sizeof(cache));
         uint8_t yieldCounter=0;
@@ -1181,10 +1206,11 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
                   LAB_COUNT(3);
+                  if(sc && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
                   const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,lanes.t[i],size,lanes.t[i],0);
                   PROF(++prof.size[size]);
-                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=MINESPCLONE_RESIDENCY_METRICS && !sc && resColumnUnknown(*col,y>>3);}
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
                 // hddaEmptySize()==0 already proves this voxel occupied.
@@ -1211,6 +1237,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
+                if(emptyUnknown) res_hole_lanes[(base+i)>>5]|=1U<<((base+i)&31);
                 LAB_PLANE_TRACE_EVENT(1,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
@@ -1322,6 +1349,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 #if TRAVERSAL_PROFILE
     const uint32_t lcdStart=platformMicros();
 #endif
+    for(unsigned w=0;w<(SCREEN_W+31)/32;++w) if(res_hole_lanes[w]) resAddHoles((unsigned)__builtin_popcount(res_hole_lanes[w]));
     platformBeginPixels();
     platformPixels(0,py,SCREEN_W,1,strip_buf);
     platformEndPixels();
@@ -1358,6 +1386,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     return t>=inf-delta?inf:t+delta;
   };
   for(int py=renderRowStart(start,stride);py<render_row_hi;py+=stride) {
+    uint32_t res_hole_lanes[(SCREEN_W+31)/32]={};   // V64a (R0): lanes of this row that met unknown space
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy, bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     LAB_PLANE_TRACE_ROW(py,ox,oy,oz,bx,dy,bz,rx,rz);
@@ -1408,6 +1437,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
         int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
         // A cached proven-empty 3D region can be reused across lanes.
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
+        bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
         memset(cache,0xff,sizeof(cache));
         uint8_t yieldCounter=0;
@@ -1449,10 +1479,11 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
                   LAB_COUNT(3);
+                  if(sc && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
                   const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
                   PROF(++prof.size[size]);
-                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;}
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=MINESPCLONE_RESIDENCY_METRICS && !sc && resColumnUnknown(*col,y>>3);}
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
                 // hddaEmptySize()==0 already proves this voxel occupied.
@@ -1479,6 +1510,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
+                if(emptyUnknown) res_hole_lanes[(base+i)>>5]|=1U<<((base+i)&31);
                 LAB_PLANE_TRACE_EVENT(1,x,y,z,a.t,emptySize,a.t,0);
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
@@ -1590,6 +1622,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 #if TRAVERSAL_PROFILE
     const uint32_t lcdStart=platformMicros();
 #endif
+    for(unsigned w=0;w<(SCREEN_W+31)/32;++w) if(res_hole_lanes[w]) resAddHoles((unsigned)__builtin_popcount(res_hole_lanes[w]));
     platformBeginPixels();
     platformPixels(0,py,SCREEN_W,1,strip_buf);
     platformEndPixels();
@@ -1603,6 +1636,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 
 
 static void engineRenderViewport() {
+  resFrameBegin();   // V64a (R0)
   rebuildRenderYBounds();
   const float cp = cosf(player.pitch);
   const float sp = sinf(player.pitch);
@@ -1690,4 +1724,5 @@ static void engineRenderViewport() {
     }
   }
   lcd_interlace_phase ^= 1;
+  resFrameEnd(worldNowMs());   // V64a (R0)
 }

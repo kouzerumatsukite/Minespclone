@@ -488,7 +488,7 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 
 | Step | What | Touches | RAM (ESP8266) | Status |
 |---|---|---|---|---|
-| R0 | Residency metrics and hardware baseline, flashed before behaviour changes | world.h, renderers (counters), Memory view World pool page, host scripted-camera test | ~60 B | 📝 next |
+| R0 | Residency metrics and hardware baseline, flashed before behaviour changes | world.h, renderers (counters), Memory view World pool page, host scripted-camera test | ~60 B; measured +90 B DRAM, +636 B IRAM | 🟡 V64a, host-tested; hardware baseline pending |
 | R1 | Unknown is not air: unloaded subchunks stop rendering as air; Air / Fog setting, Air default | renderer.h (all four renderers), render_output.h, engine settings | 18 B | 📝 |
 | R2 | Column summaries and empty prediction; exhaustive host test against every preset and generator version | world.h (ring shift / reset), generator.h (read-only), streaming | 72 B | 📝 |
 | R3 | View- and demand-aware load order: protection bubble, explicit and ray-driven demand, view cone, the rest | world.h `update3DChunkStreamingImpl`, renderers (ray requests) | TBD | 📝 |
