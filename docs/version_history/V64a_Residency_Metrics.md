@@ -46,9 +46,9 @@ unloaded, and the shift timer (filled / unfilled). Baseline (V63 behaviour):
 
 | Pool | Walk holes/frame avg / max | Evictions | Shift fill | Turn fill |
 |---|---|---|---|---|
-| 104 | 110.0 / 2140 | 0 | 320 ms, 4 filled | 0 ms |
-| 28 | 661.5 / 3330 | 16 | 0 filled, 4 unfilled | 5,840 ms |
-| 20 | 2289.4 / 7168 | 15 | 0 filled, 4 unfilled | 6,960 ms |
+| 104 | 108.2 / 2130 | 0 | 320 ms, 4 filled | 0 ms |
+| 28 | 657.4 / 3209 | 16 | 0 filled, 4 unfilled | 5,920 ms |
+| 20 | 2284.3 / 7168 | 15 | 0 filled, 4 unfilled | 6,960 ms |
 
 ## Hardware
 Not yet flashed. Flash V64a before V64b so the capture is V63 behaviour.
