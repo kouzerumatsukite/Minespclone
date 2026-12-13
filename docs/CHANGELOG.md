@@ -4,6 +4,11 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64d — V64 R3: view- and demand-aware load order (Settings > Engine > Load Order)
+**Timestamp:** 2026-12-13 14:50 WITA (UTC+08:00)
+Streaming loads the protection bubble first, then the subchunks the rays met first (each ray asks only for the first unloaded one on its path), then the view cone with surface subchunks first, then the rest; nearest first inside each. Host benchmark: fewer holes per frame in every phase (28 slots: walk 165 → 105, back 359 → 126). Nearest keeps the V63 order for comparison. Loads outside the bubble no longer get the physics eviction protection. +10 B DRAM, −5 B IRAM (probe build).
+Details: [V64d_Load_Order.md](version_history/V64d_Load_Order.md)
+
 # V64c — V64 R2: column summaries and empty prediction
 **Timestamp:** 2026-12-13 14:40 WITA (UTC+08:00)
 Each window column keeps its lowest terrain and the highest block the generator can place (terrain, water, trees reaching in); sky subchunks above that load as empty without the generator, after the storage read so edits stay. Checked against the generator for every preset and version: 0 wrong of 1.09 million subchunks, 75 % of empty ones caught. +78 B DRAM, 0 IRAM (probe build).

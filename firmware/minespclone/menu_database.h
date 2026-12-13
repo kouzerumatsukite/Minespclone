@@ -162,7 +162,8 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOG_CONVERT_BACK,
   MENU_ITEM_EXP_USB_HOST,       // V63gm: USB keyboard / mouse on/off
   MENU_ITEM_EXP_DEMO_MODE,      // V63gr: Demo mode Auto / Always / Off
-  MENU_ITEM_RENDER_UNKNOWN      // V64b (R1): Unknown chunks Air / Fog
+  MENU_ITEM_RENDER_UNKNOWN,     // V64b (R1): Unknown chunks Air / Fog
+  MENU_ITEM_ENGINE_LOAD_ORDER   // V64d (R3): Load order View / Nearest
 };
 
 enum MenuAction : uint8_t {

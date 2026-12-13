@@ -26,6 +26,9 @@ static int active_world_h = 32;
 // Per-tick streaming budgets, set from the Engine Settings menu and saved in EEPROM.
 static uint8_t stream_steps_per_tick = STREAM_STEPS_DEFAULT;   // load attempts per physics tick
 static uint8_t stream_retry_per_tick = STREAM_RETRY_DEFAULT;   // of those, failed-chunk retries (0 = off)
+// V64d (R3): Engine > Load order. 1 View (default): protection bubble, ray demand, view cone, rest, nearest first
+// within each. 0 Nearest: the V63 nearest-first order, kept to compare on the board. EEPROM +22.
+static uint8_t stream_order_view = 1;
 // V63bc: time budget per physics streaming tick. After the first load, no further load starts once this much
 // time has passed, so a tick cannot stack 3-4 heavy (33-45 ms) chunk generations into one 100-190 ms frame.
 // One load always runs, so streaming never stops; one heavy chunk can still take ~45 ms on its own.
@@ -120,7 +123,7 @@ static inline void worldPoolRecordPhysicsRequest(PoolSlot slot,
                                                   const char *request_source) {
   if (slot >= active_pool_slots || !request_source ||
       strcmp(request_source, "physics") != 0) return;
-  pool_slot_physics_tick[slot] = (uint16_t)(millis() / 100UL);
+  pool_slot_physics_tick[slot] = (uint16_t)(worldNowMs() / 100UL);   // V64d: the world clock, as the check uses
   pool_slot_physics_valid[slot >> 5] |= 1UL << (slot & 31);
 }
 
@@ -1194,7 +1197,7 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
   worldPlayerProtectionBounds(protect_min_x, protect_max_x,
                               protect_min_y, protect_max_y,
                               protect_min_z, protect_max_z);
-  const uint32_t now_ms = millis();
+  const uint32_t now_ms = worldNowMs();   // V64d: was millis(); the same clock on the board, the test clock on the host
   chunkVictimExpire(worldNowMs());
 
   for (int cz = 0; cz < active_cols_xz; cz++) {
@@ -1294,6 +1297,70 @@ static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_
 // 2. Evicts farthest-first only in emergencies, excluding the active collision
 //    envelope and chunks recently requested by physics.
 // 3. If every possible victim is protected, streaming pauses rather than churn.
+// V64d (R3): what the priority scan needs, computed once per streaming tick.
+//  - the protection bubble: the body box of worldPlayerProtectionBounds(), plus the subchunk under the feet and where
+//    the body will be in RES_LEAD_S seconds at the current speed (at most one subchunk ahead);
+//  - the view cone per window column: yaw +- (horizontal half FOV + 0.35 rad), integer dot product in XZ; the
+//    3x3 columns around the player always count, so turning in place finds them ready;
+//  - whether the column summaries (R2) are valid, for "surface first" inside the cone.
+static constexpr float RES_LEAD_S       = 0.5f;
+static constexpr float RES_CONE_MARGIN_COS = 0.93937271f;   // margin 0.35 rad (~20 degrees) beyond the screen edge
+static constexpr float RES_CONE_MARGIN_SIN = 0.34289781f;
+struct StreamOrder {
+  int bmin_x, bmax_x, bmin_y, bmax_y, bmin_z, bmax_z;
+  bool summaries;
+  uint8_t cone[MAX_COLS_XZ * MAX_COLS_XZ];
+};
+static void streamOrderPrepare(StreamOrder &o, int pcx, int pcz) {
+  worldPlayerProtectionBounds(o.bmin_x, o.bmax_x, o.bmin_y, o.bmax_y, o.bmin_z, o.bmax_z);
+  o.bmin_y -= CHUNK_W;                              // the subchunk below the feet
+  if (o.bmin_y < 0) o.bmin_y = 0;
+  float lx = player.vx * RES_LEAD_S, lz = player.vz * RES_LEAD_S;
+  if (lx > CHUNK_W) lx = CHUNK_W;
+  if (lx < -CHUNK_W) lx = -CHUNK_W;
+  if (lz > CHUNK_W) lz = CHUNK_W;
+  if (lz < -CHUNK_W) lz = -CHUNK_W;
+  if (lx < 0) o.bmin_x += (int)floorf(lx); else o.bmax_x -= (int)floorf(-lx);   // -floor(-x) = ceil(x)
+  if (lz < 0) o.bmin_z += (int)floorf(lz); else o.bmax_z -= (int)floorf(-lz);
+  if (o.bmin_x < 0) o.bmin_x = 0;
+  if (o.bmin_z < 0) o.bmin_z = 0;
+  if (o.bmax_x >= active_world_w) o.bmax_x = active_world_w - 1;
+  if (o.bmax_z >= active_world_d) o.bmax_z = active_world_d - 1;
+  o.summaries = res_sum_key == resSummaryKey();
+  // Cone: column centre c relative to the eye, forward f (Q10). In the cone when the angle between them is at most
+  // half: dot >= |c| * cos(half), squared in 64 bits (no sqrt). half may pass 90 degrees with a wide FOV.
+  // cos(atan(t) + m) = (cos m - t sin m) / sqrt(1 + t^2), t = tan of the horizontal half FOV.
+  const float t = cfg.fov_pct * 0.01f * (float)SCREEN_W / (float)VIEW_H;
+  const float ch = (RES_CONE_MARGIN_COS - t * RES_CONE_MARGIN_SIN) / sqrtf(1.0f + t * t);
+  const int64_t c2 = (int64_t)(ch * ch * 1048576.0f);           // cos^2 in Q20
+  const int32_t fx = (int32_t)(cosf(player.yaw) * 1024.0f), fz = (int32_t)(sinf(player.yaw) * 1024.0f);
+  const int32_t ex = (int32_t)(player.x * 2.0f), ez = (int32_t)(player.z * 2.0f);   // half blocks
+  for (int cz = 0; cz < active_cols_xz; ++cz) {
+    for (int cx = 0; cx < active_cols_xz; ++cx) {
+      uint8_t in = 1;
+      if (cx < pcx - 1 || cx > pcx + 1 || cz < pcz - 1 || cz > pcz + 1) {
+        const int32_t dx = cx * (CHUNK_W * 2) + CHUNK_W - ex, dz = cz * (CHUNK_W * 2) + CHUNK_W - ez;
+        const int64_t dot = (int64_t)dx * fx + (int64_t)dz * fz;   // |c| * cos(angle), Q10
+        const int64_t lhs = dot * dot;                                 // Q20
+        const int64_t rhs = ((int64_t)dx * dx + (int64_t)dz * dz) * c2; // |c|^2 cos^2(half), Q20
+        in = ch >= 0.0f ? (uint8_t)(dot > 0 && lhs >= rhs) : (uint8_t)(dot >= 0 || lhs <= rhs);
+      }
+      o.cone[cz * MAX_COLS_XZ + cx] = in;
+    }
+  }
+}
+static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int cz) {
+  if (worldSubChunkProtectsPlayer(cx, sy, cz, o.bmin_x, o.bmax_x, o.bmin_y, o.bmax_y, o.bmin_z, o.bmax_z))
+    return RES_CLASS_BUBBLE;
+  if (resFirstUnknownAt(cx, cz, sy)) return RES_CLASS_DEMAND;
+  if (!o.cone[cz * MAX_COLS_XZ + cx]) return RES_CLASS_REST;
+  if (!o.summaries) return RES_CLASS_CONE_SURFACE;                // no summary yet: treat as surface
+  const ResColumnSummary &s = resSummary(cx, cz);
+  if (s.top == RES_SUM_NONE) return RES_CLASS_CONE_SURFACE;
+  return (sy * CHUNK_W <= (int)s.top && sy * CHUNK_W + CHUNK_W - 1 >= (int)s.low) ? RES_CLASS_CONE_SURFACE
+                                                                                 : RES_CLASS_CONE;
+}
+
 static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *request_source, uint32_t budget_us) {
   // Freeze suppresses both ordinary loads and this streamer's emergency evictions.
   // Explicit saves and ring-window lifecycle operations remain available.
@@ -1322,6 +1389,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
   int retry_budget = soft_low || stream_retry_per_tick == 0 ? 0 :
     (stream_retry_per_tick < (max_loads_per_tick > 1 ? max_loads_per_tick - 1 : 1) ? (int)stream_retry_per_tick : (max_loads_per_tick > 1 ? max_loads_per_tick - 1 : 1));
 
+  StreamOrder order;
+  if (stream_order_view) streamOrderPrepare(order, pcx, pcz);
+
   const uint32_t tick_t0 = platformMicros();
   for (int step = 0; step < max_loads_per_tick; step++) {
     if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) break;
@@ -1339,8 +1409,11 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
       continue;
     }
 
+    // V64d (R3): one pass, smallest (class, distance) wins. Nearest order uses class 0 for everything.
+    uint32_t best_key = 0xFFFFFFFFUL;
     int best_d2 = 0x7FFFFFFF;
     int best_cx = -1, best_sy = -1, best_cz = -1;
+    uint8_t best_class = RES_CLASS_REST;
 
     for (int cz = 0; cz < active_cols_xz; cz++) {
       for (int cx = 0; cx < active_cols_xz; cx++) {
@@ -1349,9 +1422,13 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
           if (chunkSubChunkResidency(col, sy) == SUBCHUNK_UNLOADED) {
             // Failed chunks wait in the slow retry lane; they never compete for the fast path.
             if (world_fail_count && chunkFailed(cx, sy, cz)) continue;
-            int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
-            if (d2 < best_d2) {
+            const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
+            const uint8_t k = stream_order_view ? streamOrderClass(order, cx, sy, cz) : (uint8_t)RES_CLASS_REST;
+            const uint32_t key = ((uint32_t)k << 24) | (uint32_t)d2;
+            if (key < best_key) {
+              best_key = key;
               best_d2 = d2;
+              best_class = k;
               best_cx = cx;
               best_sy = sy;
               best_cz = cz;
@@ -1374,16 +1451,23 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
     if ((step & 15)==0) platformYield();
     STREAM_STAT(steps_total); STREAM_STAT(steps_healthy);
-    const LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, request_source);
+    // V64d (R3): with View order, only the protection bubble is something physics asked for. A load further out in
+    // the physics tick is logged as "physics-ahead" and does not get the physics eviction protection, so far view
+    // cone loads can never lock the pool against the bubble.
+    const char *load_source = request_source;
+    if (stream_order_view && best_class != RES_CLASS_BUBBLE && request_source && strcmp(request_source, "physics") == 0)
+      load_source = "physics-ahead";
+    LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);
     if (result == LOAD_POOL_FULL) {
       // Only a genuine pool shortage may evict (strictly farther than this candidate).
       if (evictFarthestSubChunk(pcx, psy, pcz, best_d2, "load-fallback", request_source)) {
         STREAM_STAT(evict_load_fallback);
-        loadSubChunkResult(best_cx, best_sy, best_cz, request_source);
+        result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);
       } else {
         break;
       }
     }
+    if (result == LOAD_OK && res_class_loads[best_class] != 0xFFFFU) ++res_class_loads[best_class];   // V64d
     // BUSY / STORAGE / DECODE / GEN failures never evict: the failure table backs the chunk off and
     // the next iteration moves on to the next-nearest unloaded subchunk.
   }

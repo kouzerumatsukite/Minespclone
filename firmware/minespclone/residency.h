@@ -55,6 +55,11 @@ static constexpr uint8_t RES_SUM_NONE = 0xFF;   // top: not computed yet
 static ResColumnSummary res_col_sum[MAX_COLS_XZ][MAX_COLS_XZ];
 static uint32_t res_sum_key = 0;                // world and window placement the summaries were computed for
 static uint16_t res_predicted = 0;              // subchunks set empty from a summary since the world started
+// V64d (R3): load order classes (lower loads first; nearest first within a class) and loads per class since the
+// world started, for [RESIDENCY] and the Memory view (10 B).
+enum : uint8_t { RES_CLASS_BUBBLE = 0, RES_CLASS_DEMAND, RES_CLASS_CONE_SURFACE, RES_CLASS_CONE, RES_CLASS_REST,
+                 RES_CLASS_COUNT };
+static uint16_t res_class_loads[RES_CLASS_COUNT];
 static constexpr uint32_t RES_TURN_WINDOW_MS = 2000UL;  // a turn must happen within this time
 static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts as "turned around"
 
@@ -228,6 +233,7 @@ static void resReset() {
   res_first_unknown_count = 0;
   memset(res_col_sum, 0xFF, sizeof(res_col_sum));   // V64c
   res_sum_key = 0; res_predicted = 0;
+  memset(res_class_loads, 0, sizeof(res_class_loads));   // V64d
 }
 
 static int resSummaryCount();
@@ -244,6 +250,10 @@ static void resReport(bool reset_window) {
     (unsigned)m.shift_unfilled, (unsigned)(m.shift_axis != 0),
     (unsigned long)m.turn_fill_last_ms, (unsigned long)m.turn_fill_max_ms, (unsigned)m.turns,
     (unsigned)m.turn_unfilled, (unsigned)m.turn_active, (unsigned)res_predicted, (unsigned)resSummaryCount());
+  platformSerialPrintf("[RESIDENCY] load-order=%s loads bubble=%u demand=%u cone-surface=%u cone=%u rest=%u\n",
+    stream_order_view ? "view" : "nearest", (unsigned)res_class_loads[RES_CLASS_BUBBLE],
+    (unsigned)res_class_loads[RES_CLASS_DEMAND], (unsigned)res_class_loads[RES_CLASS_CONE_SURFACE],
+    (unsigned)res_class_loads[RES_CLASS_CONE], (unsigned)res_class_loads[RES_CLASS_REST]);
   if (!reset_window) return;
   m.win_frames = m.win_holes_sum = m.win_frames_with_holes = 0;
   m.win_holes_max = m.win_touched_max = 0;

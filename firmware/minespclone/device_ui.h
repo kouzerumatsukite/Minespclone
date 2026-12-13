@@ -769,6 +769,9 @@ MENU_ACT(maEnRetry) {
   menuRedraw();
 }
 // Render
+MENU_VAL(mvEnOrder) { return stream_order_view ? MENU_STR("View") : MENU_STR("Nearest"); }   // V64d (R3)
+MENU_ACT(maEnOrder) { (void)in; stream_order_view = stream_order_view ? 0 : 1; saveConfig(); menuRedraw();
+  platformLog("[CONFIG] Load order: %s\n", stream_order_view ? "view" : "nearest"); }
 MENU_VAL(mvRnFov) { return MENU_FMT("%u%%", (unsigned)cfg.fov_pct); }
 MENU_ACT(maRnFov) { int f = (int)cfg.fov_pct + in.delta * 4; if (f < 56) f = 96; if (f > 96) f = 56; cfg.fov_pct = (uint8_t)f; saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnSteps) { return MENU_FMT("%u", (unsigned)cfg.max_ray_steps); }
@@ -1155,6 +1158,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_ENGINE_CHUNK_STEPS, mvEnSteps, maEnSteps, nullptr },
   { MENU_ITEM_ENGINE_STREAM_BUDGET, mvEnBudget, maEnBudget, nullptr },
   { MENU_ITEM_ENGINE_RETRY_STEPS, mvEnRetry, maEnRetry, nullptr },
+  { MENU_ITEM_ENGINE_LOAD_ORDER, mvEnOrder, maEnOrder, nullptr },
   { MENU_ITEM_RENDER_FOV, mvRnFov, maRnFov, nullptr },
   { MENU_ITEM_RENDER_RAY_STEPS, mvRnSteps, maRnSteps, mlRnSteps },
   { MENU_ITEM_RENDER_FOG, mvRnFog, maRnFog, nullptr },

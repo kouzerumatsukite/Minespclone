@@ -95,6 +95,11 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     if (m) platformSnprintf(m->value, sizeof m->value, "%u", (unsigned)res_first_unknown_count);
     m = L.text(platformFlashP("Predicted empty"));   // V64c (R2): subchunks set empty from column summaries
     if (m) platformSnprintf(m->value, sizeof m->value, "%u (%d/%d col)", (unsigned)res_predicted, resSummaryCount(), active_cols_xz * active_cols_xz);
+    m = L.text(platformFlashP("Loads b/d/v/r"));   // V64d (R3): loads per class: bubble, demand, view cone, rest
+    if (m) platformSnprintf(m->value, sizeof m->value, "%s%u/%u/%u/%u", stream_order_view ? "" : "N ",
+      (unsigned)res_class_loads[RES_CLASS_BUBBLE], (unsigned)res_class_loads[RES_CLASS_DEMAND],
+      (unsigned)(res_class_loads[RES_CLASS_CONE_SURFACE] + res_class_loads[RES_CLASS_CONE]),
+      (unsigned)res_class_loads[RES_CLASS_REST]);
     m = L.text(platformFlashP("Touched slots"));
     if (m) platformSnprintf(m->value, sizeof m->value, "%u", (unsigned)rm.last_touched);
     m = L.text(platformFlashP("Shift fill"));
@@ -109,7 +114,8 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     }
     L.bytes(platformFlashP("Metrics (static)"), (uint32_t)(sizeof(res_metrics) + sizeof(res_touched)
                                                            + sizeof(res_first_unknown) + sizeof(res_first_unknown_count)
-                                                           + sizeof(res_col_sum) + sizeof(res_sum_key) + sizeof(res_predicted)));
+                                                           + sizeof(res_col_sum) + sizeof(res_sum_key) + sizeof(res_predicted)
+                                                           + sizeof(res_class_loads)));
   } else if (page == 2) {                              // Log
     const uint32_t writer = log_px1 ? logPx1WriterBytesOf(*log_px1) : 0U;
     MemRow* m = L.text(platformFlashP("Format"), MEM_C_WHITE);

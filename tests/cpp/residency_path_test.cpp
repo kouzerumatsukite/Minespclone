@@ -72,10 +72,10 @@ static void report(int pool, const char* phase, const PhaseStats& st) {
   const uint32_t reloads = pool_diag_recent_reloads - st.reloads0;
   const unsigned avg10 = st.frames ? (unsigned)((st.holes * 10 + st.frames / 2) / st.frames) : 0;
   std::fprintf(stderr,
-    "[RESPATH] pool=%d %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
+    "[RESPATH] pool=%d%s %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
     "loads=%u evictions=%u recent-reloads=%u thrash=%u%% shift-fill filled=%u unfilled=%u last=%lu max=%lu ms "
     "turn-fill last=%lu ms turns=%u\n",
-    pool, phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
+    pool, stream_order_view ? "" : " nearest", phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
     (unsigned)loads, (unsigned)ev, (unsigned)reloads, loads ? (unsigned)(reloads * 100 / loads) : 0,
     (unsigned)(res_metrics.shift_filled - st.filled0), (unsigned)(res_metrics.shift_unfilled - st.unfilled0),
     (unsigned long)res_metrics.shift_fill_last_ms, (unsigned long)res_metrics.shift_fill_max_ms,
@@ -258,6 +258,54 @@ static void predictedEmpty() {
 }
 
 // The shift timer closes when the incoming edge is resident, and counts an edge that never filled.
+// V64d (R3): with Load order View, a subchunk the rays asked for loads before an equally near one behind the player,
+// the protection bubble loads before both, and once the first unloaded subchunk on a ray is in, the next frame asks
+// for the one behind it. Load order Nearest keeps the V63 order (the one behind, earlier in the scan, first).
+static void loadOrder() {
+  for (int view = 1; view >= 0; --view) {
+    CHECK(newWorld(0));
+    stream_order_view = (uint8_t)view;
+    for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.0f)) >> 3;
+    CHECK(pcx >= 1 && pcx + 2 < active_cols_xz);
+    player.yaw = 0.0f; player.pitch = 0.0f; cfg.interlaced_lcd = false;
+    world_chunks_frozen = true;
+    CHECK(unloadSubChunk(pcx - 1, psy, pcz));        // behind the player
+    CHECK(unloadSubChunk(pcx + 1, psy, pcz));        // ahead, same distance, first unloaded on the rays
+    CHECK(unloadSubChunk(pcx + 2, psy, pcz));        // behind that one on the same rays
+    const int feet = ((int)floorf(player.y)) >> 3, below = feet > 0 ? feet - 1 : 0;
+    // View only: the subchunk under the feet (bubble) is as near as the one behind and must still come first.
+    const bool belowUnloaded = view && unloadSubChunk(pcx, below, pcz);
+    engineRenderViewport();
+    CHECK(resFirstUnknownAt(pcx + 1, pcz, psy));
+    CHECK(!resFirstUnknownAt(pcx + 2, pcz, psy));
+    world_chunks_frozen = false;
+    const uint16_t bubble0 = res_class_loads[RES_CLASS_BUBBLE], demand0 = res_class_loads[RES_CLASS_DEMAND];
+    if (belowUnloaded) {
+      g_now += 100; update3DChunkStreaming(1, "stream");
+      CHECK(worldSubChunkIsKnown(pcx, below, pcz));
+      CHECK(res_class_loads[RES_CLASS_BUBBLE] == bubble0 + 1);
+    }
+    g_now += 100; update3DChunkStreaming(1, "stream");
+    const bool aheadFirst = worldSubChunkIsKnown(pcx + 1, psy, pcz), behindFirst = worldSubChunkIsKnown(pcx - 1, psy, pcz);
+    world_chunks_frozen = true; engineRenderViewport(); world_chunks_frozen = false;
+    const bool nextAsked = resFirstUnknownAt(pcx + 2, pcz, psy);
+    std::fprintf(stderr, "[RESPATH] load order %-7s bubble-first=%s then ahead=%d behind=%d next-on-ray-asked=%d "
+                 "loads bubble=%u demand=%u\n", view ? "view" : "nearest", belowUnloaded ? "yes" : "n/a",
+                 aheadFirst, behindFirst, nextAsked, (unsigned)(res_class_loads[RES_CLASS_BUBBLE] - bubble0),
+                 (unsigned)(res_class_loads[RES_CLASS_DEMAND] - demand0));
+    if (view) {
+      CHECK(aheadFirst && !behindFirst && res_class_loads[RES_CLASS_DEMAND] == demand0 + 1);
+      CHECK(nextAsked);                                // the request moved outwards along the rays
+    } else {
+      CHECK(behindFirst && !aheadFirst);
+    }
+    for (int i = 0; i < 40; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    CHECK(worldSubChunkIsKnown(pcx - 1, psy, pcz) && worldSubChunkIsKnown(pcx + 2, psy, pcz));
+  }
+  stream_order_view = 1; cfg.interlaced_lcd = true;
+}
+
 static void shiftTimer() {
   CHECK(newWorld(0));
   for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
@@ -284,8 +332,13 @@ int main() {
   holeCountsPerRenderer();
   unknownFog();
   predictedEmpty();
+  loadOrder();
   shiftTimer();
   for (int pool : {104, 28, 20}) runPath(pool);
+  // V64d (R3): the same path with Load order Nearest (the V63 order), for comparison on every run.
+  stream_order_view = 0;
+  for (int pool : {28, 20}) runPath(pool);
+  stream_order_view = 1;
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);
   return g_fail ? 1 : 0;
 }
