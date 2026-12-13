@@ -44,8 +44,9 @@ static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts a
 
 // ---- renderer hooks (hot paths: keep tiny) -----------------------------------------------------------------
 // True when subchunk sy of the column is not RESIDENT_EMPTY / RESIDENT_DATA (bit 1 of its 2-bit state).
+// Layers at or above the world height (a free-fly camera above the world) are never unknown.
 static inline bool resColumnUnknown(const ChunkColumn &col, int sy) {
-  return ((col.residency >> (2 * sy + 1)) & 1U) == 0U;
+  return sy < active_sub_y && ((col.residency >> (2 * sy + 1)) & 1U) == 0U;
 }
 // Bits of the subchunks of a column that are not resident (bit sy).
 static inline uint8_t resColumnUnknownMask(const ChunkColumn &col) {

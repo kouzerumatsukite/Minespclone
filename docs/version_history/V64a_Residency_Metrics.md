@@ -6,7 +6,8 @@ measures, so the V63 behaviour can be captured on the board as the baseline for 
 ## What is measured (`firmware/minespclone/residency.h`)
 - **Holes per frame**: screen rays (HDDA, Plane SoA / AoS) or screen columns (V-Sweep) that crossed a subchunk that
   is not resident (`UNLOADED` or `LOADING`), counted once per ray / column. HDDA counts in `traceRaySpecialized` when
-  a ray reaches an empty-mask subchunk whose residency is not `RESIDENT_*`; the crosshair ray is not counted. The
+  a ray reaches an empty-mask subchunk whose residency is not `RESIDENT_*`; the crosshair ray is not counted. Layers at or
+  above the world height (a free-fly camera over the world) never count. The
   Plane renderers mark lanes that jump through an unknown empty region and add the row's popcount; V-Sweep counts a
   column when its pending rays overlap the unknown subchunks of a new 8x8 column.
 - **Touched slots**: pool slots the renderer read this frame (144-bit bitmap on the ESP8266, 18 B). HDDA and Plane

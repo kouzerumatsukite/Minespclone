@@ -129,13 +129,20 @@ static void holeCountsPerRenderer() {
     player.yaw = 0.0f; player.pitch = -0.12f;
     engineRenderViewport();
     const unsigned full = res_metrics.last_holes, touched = res_metrics.last_touched;
+    // A free-fly eye above the world: the layers over the world height are not unloaded space.
+    const float keepY = player.y;
+    player.y = (float)active_world_h + 12.0f; player.pitch = 0.0f;
+    engineRenderViewport();
+    const unsigned above = res_metrics.last_holes;
+    CHECK(above == 0);
+    player.y = keepY; player.pitch = -0.12f;
     // Unload the subchunk in front of the eye (+X) at eye height.
     world_chunks_frozen = true;
     CHECK(unloadSubChunk(pcx + 1, psy, pcz));
     engineRenderViewport();
     const unsigned holes = res_metrics.last_holes;
-    std::fprintf(stderr, "[RESPATH] renderer %-9s holes all-loaded=%u one-unloaded=%u touched=%u\n",
-                 rendererName(), full, holes, touched);
+    std::fprintf(stderr, "[RESPATH] renderer %-9s holes all-loaded=%u above-world=%u one-unloaded=%u touched=%u\n",
+                 rendererName(), full, above, holes, touched);
     CHECK(full == 0);
     CHECK(holes > 0);
     CHECK(touched > 0);
