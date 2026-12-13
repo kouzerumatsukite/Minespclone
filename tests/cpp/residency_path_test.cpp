@@ -306,6 +306,61 @@ static void loadOrder() {
   stream_order_view = 1; cfg.interlaced_lcd = true;
 }
 
+// V64e (R4): with Load Order View and a full pool, background (rest) loads never evict, a victim that is neither on
+// screen lately nor in the view cone goes first, and a clean one before a dirty one.
+static void evictOrder() {
+  CHECK(newWorld(28));
+  stream_order_view = 1; cfg.interlaced_lcd = false; player.yaw = 0.0f; player.pitch = -0.12f;
+  for (int i = 0; i < 60; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); engineRenderViewport(); }
+  CHECK(poolFreeCount() <= EMERGENCY_MIN_FREE_SLOTS + 1);
+  const int pcx = ((int)floorf(player.x)) >> 3, pcz = ((int)floorf(player.z)) >> 3;
+  const int psy = ((int)floorf(player.y + 1.0f)) >> 3;
+  StreamOrder o; streamOrderPrepare(o, pcx, pcz);
+  // Victims a demand load may take: loaded, not seen lately, ranked below demand, outside the protection envelope.
+  int pminx, pmaxx, pminy, pmaxy, pminz, pmaxz;
+  worldPlayerProtectionBounds(pminx, pmaxx, pminy, pmaxy, pminz, pmaxz);
+  int victims = 0, idle = 0, keep_cx = -1, keep_cz = -1;
+  bool victim_col[MAX_COLS_XZ][MAX_COLS_XZ] = {};
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
+    const ChunkColumn &col = getRingColumn(cx, cz);
+    for (int sy = 0; sy < active_sub_y; ++sy) if ((col.nonempty_mask >> sy) & 1U) {
+      const uint8_t k = streamOrderClass(o, cx, sy, cz);
+      if (resSlotSeen(col.slot_idx[sy]) || k <= RES_CLASS_DEMAND) continue;
+      if (worldSubChunkProtectsPlayer(cx, sy, cz, pminx, pmaxx, pminy, pmaxy, pminz, pmaxz)) continue;
+      ++victims; victim_col[cx][cz] = true; keep_cx = cx; keep_cz = cz;
+      if (k == RES_CLASS_REST) ++idle;
+    }
+  }
+  const int used0 = active_pool_slots - poolFreeCount();
+  CHECK(!evictForLoad(o, pcx, psy, pcz, RES_CLASS_REST, 0, "test", "test"));   // background never evicts
+  CHECK(active_pool_slots - poolFreeCount() == used0);
+  // Clean before dirty: with no idle victim, edit every victim column but one; the victim must come from that one.
+  int dirtied = 0;
+  if (idle == 0 && victims > 0)
+    for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)
+      if (victim_col[cx][cz] && !(cx == keep_cx && cz == keep_cz)) {
+        const ChunkColumn &col = getRingColumn(cx, cz);
+        for (int sy = 0; sy < active_sub_y; ++sy) if ((col.nonempty_mask >> sy) & 1U) {
+          worldSetVoxel(cx * 8 + 3, sy * 8 + 3, cz * 8 + 3, BLOCK_STONE, false);   // an edit marks the column dirty
+          if (getRingColumn(cx, cz).dirty) ++dirtied;
+          break;
+        }
+      }
+  const uint8_t keep_mask0 = keep_cx >= 0 ? getRingColumn(keep_cx, keep_cz).nonempty_mask : 0;
+  const uint16_t unseen0 = res_evict_unseen, dirty0 = res_evict_dirty, seen0 = res_evict_seen;
+  const bool ev = evictForLoad(o, pcx, psy, pcz, RES_CLASS_DEMAND, 0, "test", "test");
+  std::fprintf(stderr, "[RESPATH] evict order: victims=%d idle=%d dirtied=%d, demand load evicted=%d unseen=%u dirty=%u seen=%u\n",
+               victims, idle, dirtied, ev, (unsigned)(res_evict_unseen - unseen0), (unsigned)(res_evict_dirty - dirty0),
+               (unsigned)(res_evict_seen - seen0));
+  CHECK(victims > 0 && ev);
+  CHECK(res_evict_unseen == unseen0 + 1 && res_evict_seen == seen0);   // an unseen one went
+  if (dirtied > 0) {
+    CHECK(res_evict_dirty == dirty0);                                   // a clean one went...
+    CHECK(getRingColumn(keep_cx, keep_cz).nonempty_mask != keep_mask0); // ...from the one clean victim column
+  }
+  cfg.interlaced_lcd = true;
+}
+
 static void shiftTimer() {
   CHECK(newWorld(0));
   for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
@@ -333,6 +388,7 @@ int main() {
   unknownFog();
   predictedEmpty();
   loadOrder();
+  evictOrder();
   shiftTimer();
   for (int pool : {104, 28, 20}) runPath(pool);
   // V64d (R3): the same path with Load order Nearest (the V63 order), for comparison on every run.

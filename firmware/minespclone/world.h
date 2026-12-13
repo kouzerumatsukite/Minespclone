@@ -795,6 +795,7 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
     const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
     worldPoolRecordPhysicsRequest(slot, request_source);
+    resSlotLoaded(slot);   // V64e (R4)
     platformLog("[chunk] generated %ld,%d,%ld region %ld,%ld source=%s recent_reload=%u in %lu us\n",
       (long)gx,sy,(long)gz,(long)rx,(long)rz,request_source,recent_reload ? 1U : 0U,
       (unsigned long)(platformMicros()-loadStarted));
@@ -1002,6 +1003,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
           chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
           const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
           worldPoolRecordPhysicsRequest(slot, request_source);
+          resSlotLoaded(slot);   // V64e (R4)
           platformLog("[chunk] loaded %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B, %s) source=%s recent_reload=%u in %lu us\n",
             (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)scanInfo.storedBytes,
             scanInfo.source==regionstore::SCAN_SOURCE_OVERLAY?"overlay":scanInfo.source==regionstore::SCAN_SOURCE_BACKUP?"backup":"snapshot",
@@ -1361,6 +1363,74 @@ static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int
                                                                                  : RES_CLASS_CONE;
 }
 
+// V64e (R4): eviction with Load Order View. A load of class c at distance d may only take the slot of a subchunk
+// that ranks below it: a higher class (lower priority), or the same class and strictly farther. So two subchunks
+// cannot take each other's slot every tick. A slot the renderer read lately ranks as demand. Never the protection
+// envelope or a slot physics asked for lately.
+// Among the allowed victims, the first to go: not seen by the renderer lately and outside the view cone; then clean
+// before dirty (a dirty victim saves its whole column); then the lowest class; then the farthest.
+static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_t cand_class, int cand_d2,
+                         const char *reason, const char *request_source) {
+  // Background work (class rest) only fills free slots: trading one rest subchunk for another is pure churn.
+  // (Measured: stopping the view cone from evicting too removes the reloads but doubles the holes while walking.)
+  if (cand_class >= RES_CLASS_REST) return false;
+  int best_cx = -1, best_sy = -1, best_cz = -1;
+  uint32_t best_rank = 0;
+  bool best_seen = false, best_dirty = false;
+  int protect_min_x, protect_max_x, protect_min_y, protect_max_y, protect_min_z, protect_max_z;
+  worldPlayerProtectionBounds(protect_min_x, protect_max_x, protect_min_y, protect_max_y, protect_min_z, protect_max_z);
+  const uint32_t now_ms = worldNowMs();
+  chunkVictimExpire(now_ms);
+  for (int cz = 0; cz < active_cols_xz; cz++) {
+    for (int cx = 0; cx < active_cols_xz; cx++) {
+      const ChunkColumn &col = getRingColumn(cx, cz);
+      if (col.nonempty_mask == 0) continue;
+      if (chunkVictimBlocked(cx, cz)) { STREAM_STAT(victim_skips); continue; }
+      const bool dirty = col.dirty != 0;
+      for (int sy = 0; sy < active_sub_y; sy++) {
+        if (!((col.nonempty_mask >> sy) & 1U)) continue;
+        if (worldSubChunkProtectsPlayer(cx, sy, cz, protect_min_x, protect_max_x, protect_min_y, protect_max_y,
+                                        protect_min_z, protect_max_z)) continue;
+        const PoolSlot slot = col.slot_idx[sy];
+        if (worldPoolSlotRecentlyRequestedByPhysics(slot, now_ms)) continue;
+        uint8_t k = streamOrderClass(o, cx, sy, cz);
+        if (k == RES_CLASS_BUBBLE) continue;
+        // On screen lately counts as demand: only a nearer demand load may take its slot, so what is drawn is not
+        // traded for other things on screen every tick (the walk-up converges, since nearer always wins).
+        const bool seen = resSlotSeen(slot);
+        if (seen && k > RES_CLASS_DEMAND) k = RES_CLASS_DEMAND;
+        const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
+        if (k < cand_class || (k == cand_class && d2 <= cand_d2)) continue;   // ranks above or level with the load
+        const bool idle = !seen && k == RES_CLASS_REST;
+        // Larger rank goes first: idle, clean, class, distance (d2 < 2^20 in any window).
+        const uint32_t rank = ((uint32_t)idle << 31) | ((uint32_t)!dirty << 30) | ((uint32_t)k << 24) | (uint32_t)d2;
+        if (best_cx < 0 || rank > best_rank) {
+          best_rank = rank; best_cx = cx; best_sy = sy; best_cz = cz; best_seen = seen; best_dirty = dirty;
+        }
+      }
+    }
+  }
+  if (best_cx < 0) return false;
+  const int32_t gx = (stream_offset_x >> 3) + best_cx, gz = (stream_offset_z >> 3) + best_cz;
+  const uint32_t evict_t0 = platformMicros();
+  const bool released = unloadSubChunk(best_cx, best_sy, best_cz);
+  worldStallNote(STALL_EVICT, platformMicros() - evict_t0, best_cx, best_cz);
+  if (released) {
+    worldPoolDiagRecordEviction(gx, best_sy, gz);
+    if (best_seen) { if (res_evict_seen != 0xFFFFU) ++res_evict_seen; }
+    else if (res_evict_unseen != 0xFFFFU) ++res_evict_unseen;
+    if (best_dirty && res_evict_dirty != 0xFFFFU) ++res_evict_dirty;
+    platformLog("[pool] evicted chunk %ld,%d,%ld reason=%s request=%s class=%u seen=%u dirty=%u for class=%u free=%d/%d\n",
+      (long)gx, best_sy, (long)gz, reason, request_source, (unsigned)((best_rank >> 24) & 0x3FU), best_seen ? 1U : 0U,
+      best_dirty ? 1U : 0U, (unsigned)cand_class, poolFreeCount(), active_pool_slots);
+  } else {
+    chunkVictimBlock(best_cx, best_cz); STREAM_STAT(evict_blocked);
+    platformLog("[pool] eviction blocked chunk %ld,%d,%ld reason=%s request=%s\n",
+      (long)gx, best_sy, (long)gz, reason, request_source);
+  }
+  return released;
+}
+
 static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *request_source, uint32_t budget_us) {
   // Freeze suppresses both ordinary loads and this streamer's emergency evictions.
   // Explicit saves and ring-window lifecycle operations remain available.
@@ -1443,7 +1513,10 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
     int free_count = poolFreeCount();
     if (free_count <= EMERGENCY_MIN_FREE_SLOTS) {
-      if (!evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source)) {
+      const bool evicted = stream_order_view
+        ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "pool-reserve", request_source)   // V64e (R4)
+        : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source);
+      if (!evicted) {
         break; // Pool is full and no loaded sub-chunk is farther than this candidate
       }
       STREAM_STAT(evict_pool_reserve);
@@ -1460,7 +1533,8 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);
     if (result == LOAD_POOL_FULL) {
       // Only a genuine pool shortage may evict (strictly farther than this candidate).
-      if (evictFarthestSubChunk(pcx, psy, pcz, best_d2, "load-fallback", request_source)) {
+      if (stream_order_view ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "load-fallback", request_source)
+                            : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "load-fallback", request_source)) {
         STREAM_STAT(evict_load_fallback);
         result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);
       } else {

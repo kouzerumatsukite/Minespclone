@@ -38,7 +38,24 @@ struct ResidencyMetrics {
   uint32_t turn_fill_last_ms, turn_fill_max_ms;
 };
 static ResidencyMetrics res_metrics = {};
-static uint8_t res_touched[MINESPCLONE_RESIDENCY_METRICS ? (MAX_POOL_SLOTS + 7) / 8 : 1];
+// Always present since V64e: R4 eviction builds on it (the metrics switch only drops the counts).
+static uint8_t res_touched[(MAX_POOL_SLOTS + 7) / 8];
+// V64e (R4): "touched lately". The frame bitmap is ORed into res_seen[res_seen_cur] at each frame end; every
+// RES_SEEN_FRAMES frames the other one is cleared and becomes current, so a slot counts as seen when the renderer read
+// it within the last 8..16 frames. A slot that just loaded counts as seen too (grace until it has been drawn).
+// The halves also turn over after RES_SEEN_MAX_MS without frames (menus, no display), so "seen" never sticks.
+// 2 x 18 B on the ESP8266.
+static constexpr uint8_t RES_SEEN_FRAMES = 8;
+static constexpr uint32_t RES_SEEN_MAX_MS = 1000;
+static uint8_t res_seen[2][(MAX_POOL_SLOTS + 7) / 8];
+static uint8_t res_seen_cur = 0, res_seen_frames = 0;
+static uint32_t res_seen_turn_ms = 0;
+static void resSeenTurn(uint32_t now) {
+  res_seen_frames = 0; res_seen_turn_ms = now;
+  res_seen_cur ^= 1U;
+  memset(res_seen[res_seen_cur], 0, sizeof(res_seen[0]));
+}
+static uint16_t res_evict_unseen = 0, res_evict_seen = 0, res_evict_dirty = 0;   // view-order evictions since start
 // V64b (R1): Render > Unknown Chunks. 0 Air: rays pass through unloaded subchunks (the V63 look). 1 Fog: rays stop
 // at the first unloaded subchunk and draw the sky / fog colour. Not part of the metrics switch.
 static uint8_t unknown_fog = 0;
@@ -92,11 +109,13 @@ static inline bool resFirstUnknownAt(int cx, int cz, int sy) {
   return (res_first_unknown[i >> 3] >> (i & 7)) & 1U;
 }
 static inline void resTouchSlot(PoolSlot slot) {
-#if MINESPCLONE_RESIDENCY_METRICS
   res_touched[slot >> 3] |= (uint8_t)(1U << (slot & 7));
-#else
-  (void)slot;
-#endif
+}
+static inline bool resSlotSeen(PoolSlot slot) {   // V64e (R4)
+  return ((res_seen[0][slot >> 3] | res_seen[1][slot >> 3]) >> (slot & 7)) & 1U;
+}
+static inline void resSlotLoaded(PoolSlot slot) {   // V64e (R4): a fresh load counts as seen
+  if (slot < MAX_POOL_SLOTS) res_seen[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));
 }
 static inline void resNoteHole() {
 #if MINESPCLONE_RESIDENCY_METRICS
@@ -113,20 +132,16 @@ static inline void resAddHoles(unsigned n) {
 }
 // Marks every data slot of a column (V-Sweep reads them all when it enters the column).
 static inline void resTouchColumn(const ChunkColumn &col) {
-#if MINESPCLONE_RESIDENCY_METRICS
   uint32_t bits = col.nonempty_mask;
   while (bits) { const int sy = __builtin_ctz(bits); bits &= bits - 1; resTouchSlot(col.slot_idx[sy]); }
-#else
-  (void)col;
-#endif
 }
 
 // ---- frame, shift and streaming hooks ----------------------------------------------------------------------
 static void resFrameBegin() {
   memset(res_first_unknown, 0, sizeof(res_first_unknown));
+  memset(res_touched, 0, sizeof(res_touched));
 #if MINESPCLONE_RESIDENCY_METRICS
   res_metrics.frame_holes = 0;
-  memset(res_touched, 0, sizeof(res_touched));
 #endif
 }
 
@@ -141,6 +156,11 @@ static void resFrameEnd(uint32_t now) {
     unsigned n = 0;
     for (unsigned i = 0; i < sizeof(res_first_unknown); ++i) n += (unsigned)__builtin_popcount(res_first_unknown[i]);
     res_first_unknown_count = (uint16_t)n;
+  }
+  {  // V64e (R4): fold this frame into "seen lately", rotate every RES_SEEN_FRAMES frames
+    uint8_t *seen = res_seen[res_seen_cur];
+    for (unsigned i = 0; i < sizeof(res_touched); ++i) seen[i] |= res_touched[i];
+    if (++res_seen_frames >= RES_SEEN_FRAMES || (uint32_t)(now - res_seen_turn_ms) >= RES_SEEN_MAX_MS) resSeenTurn(now);
   }
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
@@ -190,6 +210,7 @@ static int resShiftEdgeMissing() {
 
 // Called after the streamer ran (every physics tick): closes the shift timer once the edge is resident.
 static void resStreamTickEnd(uint32_t now) {
+  if ((uint32_t)(now - res_seen_turn_ms) >= RES_SEEN_MAX_MS) resSeenTurn(now);   // V64e: no frames lately
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   if (!m.shift_axis) return;
@@ -234,6 +255,8 @@ static void resReset() {
   memset(res_col_sum, 0xFF, sizeof(res_col_sum));   // V64c
   res_sum_key = 0; res_predicted = 0;
   memset(res_class_loads, 0, sizeof(res_class_loads));   // V64d
+  memset(res_seen, 0, sizeof(res_seen)); res_seen_cur = 0; res_seen_frames = 0; res_seen_turn_ms = 0;   // V64e
+  res_evict_unseen = res_evict_seen = res_evict_dirty = 0;
 }
 
 static int resSummaryCount();
@@ -250,10 +273,11 @@ static void resReport(bool reset_window) {
     (unsigned)m.shift_unfilled, (unsigned)(m.shift_axis != 0),
     (unsigned long)m.turn_fill_last_ms, (unsigned long)m.turn_fill_max_ms, (unsigned)m.turns,
     (unsigned)m.turn_unfilled, (unsigned)m.turn_active, (unsigned)res_predicted, (unsigned)resSummaryCount());
-  platformSerialPrintf("[RESIDENCY] load-order=%s loads bubble=%u demand=%u cone-surface=%u cone=%u rest=%u\n",
+  platformSerialPrintf("[RESIDENCY] load-order=%s loads bubble=%u demand=%u cone-surface=%u cone=%u rest=%u evict unseen=%u seen=%u dirty=%u\n",
     stream_order_view ? "view" : "nearest", (unsigned)res_class_loads[RES_CLASS_BUBBLE],
     (unsigned)res_class_loads[RES_CLASS_DEMAND], (unsigned)res_class_loads[RES_CLASS_CONE_SURFACE],
-    (unsigned)res_class_loads[RES_CLASS_CONE], (unsigned)res_class_loads[RES_CLASS_REST]);
+    (unsigned)res_class_loads[RES_CLASS_CONE], (unsigned)res_class_loads[RES_CLASS_REST],
+    (unsigned)res_evict_unseen, (unsigned)res_evict_seen, (unsigned)res_evict_dirty);
   if (!reset_window) return;
   m.win_frames = m.win_holes_sum = m.win_frames_with_holes = 0;
   m.win_holes_max = m.win_touched_max = 0;

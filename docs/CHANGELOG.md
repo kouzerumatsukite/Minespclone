@@ -4,6 +4,10 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64e — V64 R4: eviction keeps what is on screen
+**Timestamp:** 2026-12-13 15:00 WITA (UTC+08:00)
+With Load Order View, a full pool now gives up a subchunk nobody has drawn lately before one on screen, a clean one before an edited one, and never one that ranks at or above the load that needs the slot; background loads only fill free slots. Host benchmark at 28 slots: the turned view fills in 0.8 s (never before), turn holes per frame 801 → 126, settle 62 → 37. Load Order Nearest keeps the V63 loading and eviction. +48 B DRAM, +5 B IRAM (probe build).
+Details: [V64e_Visibility_Eviction.md](version_history/V64e_Visibility_Eviction.md)
 # V64d — V64 R3: view- and demand-aware load order (Settings > Engine > Load Order)
 **Timestamp:** 2026-12-13 14:50 WITA (UTC+08:00)
 Streaming loads the protection bubble first, then the subchunks the rays met first (each ray asks only for the first unloaded one on its path), then the view cone with surface subchunks first, then the rest; nearest first inside each. Host benchmark: fewer holes per frame in every phase (28 slots: walk 165 → 105, back 359 → 126). Nearest keeps the V63 order for comparison. Loads outside the bubble no longer get the physics eviction protection. +10 B DRAM, −5 B IRAM (probe build).
