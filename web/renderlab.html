@@ -595,6 +595,10 @@
       grid-row: 3;
       width: 100%;
     }
+    #playLayout.console-open.console-wrapped #chunkLab {
+      grid-column: 1 / -1;
+      grid-row: 4;
+    }
   }
 
   .play-slider-bar {
@@ -720,10 +724,13 @@
   .play-slider-bar button { flex-shrink: 0; height: 38px; }
   #plotToggle[aria-pressed="true"], #chunkToggle[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); }
   #plotToggle:active, #chunkToggle:active, #pause:active { transform: translateY(1px); }
-  /* V63gv chunk inspector: full-width panel under the viewport and ray inspector. */
-  #chunkLab { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; min-width: 0; }
+  /* V63gx chunk inspector: a third panel in #playLayout, beside the viewport and the ray inspector
+     while they fit, wrapping below otherwise; its legend moves under the view when the panel is narrow. */
+  #chunkLab { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
   #chunkLab[hidden] { display: none; }
-  #chunkLab .chunk-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(200px, 260px); gap: 12px; align-items: start; }
+  #chunkLab .chunk-body { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+  #chunkLab .chunk-body > #chunkView { flex: 999 1 360px; }
+  #chunkLab .chunk-body > #chunkLegend { flex: 1 1 200px; max-width: 100%; }
   #chunkView { position: relative; min-width: 0; width: 100%; aspect-ratio: 16 / 10; max-height: 70vh; background: #0b1118; border: 1px solid var(--border-hi); border-radius: 6px; overflow: hidden; }
   #chunkCanvas, #chunkGLCanvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
   #chunkCanvas { background: #0b1118; }
@@ -737,20 +744,27 @@
   #chunkLegend .chunk-key-count { color: var(--muted); font-variant-numeric: tabular-nums; }
   #chunkDetails { margin: 0; color: var(--muted); font-size: 12.5px; white-space: pre-line; font-variant-numeric: tabular-nums; }
   .chunk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
-  @media (max-width: 960px) { #chunkLab .chunk-body { grid-template-columns: minmax(0, 1fr); } }
 
   /* Main Viewport + Inspector Workspace — vertically centered viewport */
   /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
+  /* V63gx: without the console the viewport, Ray inspector and Chunk inspector sit side by side
+     and wrap only when the row runs out of room. The console layouts below stay on the grid. */
   #playLayout {
-    display: grid;
-    grid-template-columns: minmax(256px, var(--screen-width)) minmax(0, 1fr);
+    display: flex;
+    flex-wrap: wrap;
     gap: 16px;
-    align-items: start;
+    align-items: flex-start;
   }
+  #playLayout > .viewport-card { flex: 0 0 var(--screen-width, 512px); min-width: 256px; max-width: 100%; }
+  #playLayout > #rayLab { flex: 1 1 440px; }
+  #playLayout > #chunkLab { flex: 1 1 480px; align-self: flex-start; }
+  #playLayout > #rayLab, #playLayout > #chunkLab { min-width: min(100%, 340px); }
   #playLayout.solo {
-    grid-template-columns: minmax(256px, var(--screen-width));
     justify-content: center;
   }
+  #playLayout.console-open { display: grid; }
+  #playLayout.console-open > .viewport-card { min-width: 0; }
+  #playLayout.console-open #chunkLab { grid-column: 3 / -1; grid-row: 3; width: 100%; }
   .viewport-card {
     display: flex;
     flex-direction: column;
@@ -1017,6 +1031,10 @@
       grid-column: 4;
       grid-row: 1;
     }
+    #playLayout.console-open:not(.solo):not(.console-wrapped) #chunkLab {
+      grid-column: 3 / -1;
+      grid-row: 2;
+    }
   }
 
   @media (max-width: 960px) {
@@ -1025,6 +1043,7 @@
     #playLayout.console-open #consoleSplitter{display:none}
     #playLayout.console-open .viewport-card,#playLayout.console-open:not(.solo) .viewport-card{grid-column:1;grid-row:2;max-width:var(--screen-width);justify-self:center}
     #playLayout.console-open #rayLab,#playLayout.console-open:not(.solo) #rayLab{grid-column:1;grid-row:3}
+    #playLayout.console-open #chunkLab{grid-column:1;grid-row:4}
     .viewport-card {
       max-width: var(--screen-width);
       margin: 0 auto;
@@ -1420,23 +1439,23 @@
       </div>
       <small class="legend" id="rayPlotLegend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
     </section>
-  </div>
-  <section id="chunkLab" class="panel" hidden aria-label="Chunk inspector">
-    <div class="card-header">
-      <h2>Chunk inspector · streaming window residency</h2>
-      <div class="chunk-tools">
-        <label><input type="checkbox" id="chunkFollow"> Turn with player</label>
-        <label>Renderer <select id="chunkRenderer"><option value="2d">Canvas 2D</option><option value="webgl">WebGL</option></select></label>
-        <button type="button" id="chunkReset" title="Put the camera back behind the player">Reset view</button>
+    <section id="chunkLab" class="panel" hidden aria-label="Chunk inspector">
+      <div class="card-header">
+        <h2>Chunk inspector · streaming window residency</h2>
+        <div class="chunk-tools">
+          <label><input type="checkbox" id="chunkFollow"> Turn with player</label>
+          <label>Renderer <select id="chunkRenderer" title=""><option value="webgl">WebGL</option><option value="2d">Canvas 2D</option></select></label>
+          <button type="button" id="chunkReset" title="Put the camera back behind the player">Reset view</button>
+        </div>
       </div>
-    </div>
-    <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. Click a legend row to hide or show that state.</p>
-    <div class="chunk-body">
-      <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
-      <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
-    </div>
-    <p id="chunkDetails"></p>
-  </section>
+      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. Click a legend row to hide or show that state.</p>
+      <div class="chunk-body">
+        <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
+        <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
+      </div>
+      <p id="chunkDetails"></p>
+    </section>
+  </div>
 
   <section class="panel" aria-label="Browser engine limits">
     <div class="card-header"><h2>Live engine limits</h2><span id="limitInfo" class="legend"></span></div>
@@ -2756,8 +2775,13 @@ $('plotToggle').onclick = () => {
 };
 // V63gv chunk inspector. The engine proxy follows scene reloads, which replace `lab`.
 const chunkVisibleKey = 'minespclone:chunk-inspector:visible';
+// The viewport is centred alone ("solo") only while both inspectors are hidden.
+function syncSoloLayout() {
+  $('playLayout').classList.toggle('solo', $('rayLab').hidden && $('chunkLab').hidden);
+}
 function setChunkInspectorVisible(show) {
   $('chunkLab').hidden = !show;
+  syncSoloLayout();
   $('chunkToggle').setAttribute('aria-pressed', String(show));
   try { localStorage.setItem(chunkVisibleKey, show ? '1' : '0'); } catch (e) {}
   if (show && chunkInspector) chunkInspector.refresh(true);
@@ -2768,6 +2792,8 @@ function setupChunkInspector() {
     { canvas: $('chunkCanvas'), glCanvas: $('chunkGLCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow'), renderer: $('chunkRenderer') }, localStorage);
   $('chunkReset').onclick = () => chunkInspector.resetView();
   window.addEventListener('resize', () => { if (!$('chunkLab').hidden) chunkInspector.redraw(); });
+  // The panel shares its row with the viewport and ray inspector, so its size also changes when they do.
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!$('chunkLab').hidden) chunkInspector.redraw(); }).observe($('chunkView'));
   let show = false;
   try { show = localStorage.getItem(chunkVisibleKey) === '1'; } catch (e) {}
   setChunkInspectorVisible(show);
@@ -2775,7 +2801,7 @@ function setupChunkInspector() {
 $('chunkToggle').onclick = () => setChunkInspectorVisible($('chunkLab').hidden);
 $('showPlot').onchange = () => {
   $('rayLab').hidden = !$('showPlot').checked;
-  $('playLayout').classList.toggle('solo', !$('showPlot').checked);
+  syncSoloLayout();
   if (!$('showPlot').checked) selecting = false;
   syncControls();
   refreshLive();
@@ -2808,15 +2834,18 @@ $('uiScale').oninput = () => {
   rememberPreferences();
 };
 $('mode').onchange = $('outputMode').onchange = () => refreshLive();
-// Keep sticky enabled only while the inspector remains beside the viewport.
+// Keep sticky enabled only while every shown inspector stays in the viewport's row: a sticky viewport
+// would slide over a panel that wrapped onto the next row.
 if (typeof ResizeObserver !== 'undefined') {
-  const card = $('view').parentElement, rayLab = $('rayLab');
+  const card = $('view').parentElement, rayLab = $('rayLab'), chunkLab = $('chunkLab');
   const fitViewport = () => {
-    const wrapped = !rayLab.hidden && rayLab.getBoundingClientRect().top >= card.getBoundingClientRect().bottom - 4;
+    const bottom = card.getBoundingClientRect().bottom - 4;
+    const wrapped = [rayLab, chunkLab].some(p => !p.hidden && p.getBoundingClientRect().top >= bottom);
     playLayout.classList.toggle('inspector-wrapped', wrapped);
   };
   new ResizeObserver(fitViewport).observe(card);
   new ResizeObserver(fitViewport).observe(rayLab);
+  new ResizeObserver(fitViewport).observe(chunkLab);
   window.addEventListener('resize', fitViewport);
   fitViewport();
 }
