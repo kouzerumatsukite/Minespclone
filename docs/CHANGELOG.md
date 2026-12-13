@@ -4,6 +4,10 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64f — V64 R5: the next ring shift's edge is saved ahead
+**Timestamp:** 2026-12-13 15:10 WITA (UTC+08:00)
+Off the centre column, the background save queue saves the edits on the edge the next ring shift will drop before its round-robin, so the shift itself has nothing left to write (host test: 2 edits, saved 1.8 s ahead, 0 saves inside the shift instead of 2). FLASH FULL and the save back-off still refuse the shift as before. `[RESIDENCY]` shows edge-presaves and shift-saves. +2 B DRAM, 0 IRAM (probe build).
+Details: [V64f_Shift_Presave.md](version_history/V64f_Shift_Presave.md)
 # V64e — V64 R4: eviction keeps what is on screen
 **Timestamp:** 2026-12-13 15:00 WITA (UTC+08:00)
 With Load Order View, a full pool now gives up a subchunk nobody has drawn lately before one on screen, a clean one before an edited one, and never one that ranks at or above the load that needs the slot; background loads only fill free slots. Host benchmark at 28 slots: the turned view fills in 0.8 s (never before), turn holes per frame 801 → 126, settle 62 → 37. Load Order Nearest keeps the V63 loading and eviction. +48 B DRAM, +5 B IRAM (probe build).

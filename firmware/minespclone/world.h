@@ -1818,7 +1818,11 @@ static bool continueSavedWorld() {
 static bool shiftWorldRingImpl(int dcx, int dcz) {
   if (dcx != 0) {
     int outgoing_cx = (dcx > 0) ? 0 : (active_cols_xz - 1);
-    for(int cz=0;cz<active_cols_xz;++cz) if(!saveColumnIfDirty(outgoing_cx,cz))return false;
+    for(int cz=0;cz<active_cols_xz;++cz) {
+      const unsigned dirty = (unsigned)__builtin_popcount(getRingColumn(outgoing_cx,cz).dirty);   // V64f (R5)
+      if(!saveColumnIfDirty(outgoing_cx,cz))return false;
+      res_shift_saves = (uint16_t)(res_shift_saves + dirty > 0xFFFFU ? 0xFFFFU : res_shift_saves + dirty);
+    }
     for (int cz = 0; cz < active_cols_xz; cz++) {
       for (int sy = 0; sy < active_sub_y; sy++) unloadSubChunk(outgoing_cx, sy, cz);
     }
@@ -1833,7 +1837,11 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
   }
   if (dcz != 0) {
     int outgoing_cz = (dcz > 0) ? 0 : (active_cols_xz - 1);
-    for(int cx=0;cx<active_cols_xz;++cx) if(!saveColumnIfDirty(cx,outgoing_cz))return false;
+    for(int cx=0;cx<active_cols_xz;++cx) {
+      const unsigned dirty = (unsigned)__builtin_popcount(getRingColumn(cx,outgoing_cz).dirty);   // V64f (R5)
+      if(!saveColumnIfDirty(cx,outgoing_cz))return false;
+      res_shift_saves = (uint16_t)(res_shift_saves + dirty > 0xFFFFU ? 0xFFFFU : res_shift_saves + dirty);
+    }
     for (int cx = 0; cx < active_cols_xz; cx++) {
       for (int sy = 0; sy < active_sub_y; sy++) unloadSubChunk(cx, sy, outgoing_cz);
     }

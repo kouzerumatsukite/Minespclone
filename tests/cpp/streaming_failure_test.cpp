@@ -345,6 +345,38 @@ static void victimSaveFailure() {
   CHECK(!chunkSubChunkIsResident(getRingColumn(bcx, bcz), bsy));        // eventually evicted and saved
 }
 
+// V64f (R5): off the centre column, the background save queue cleans the edge the next shift drops first, so the
+// shift itself saves nothing; without that preparation the same shift saves the edits synchronously.
+static void edgePresave() {
+  for (int prepared = 0; prepared < 2; ++prepared) {
+    newWorld(0); tick(100);
+    const int n = active_cols_xz, mid = n / 2, e = n - 1;   // player heads for -X: the +X edge goes out
+    player.x = 12.0f; player.z = (float)(mid * 8 + 4);
+    const int sy = ((int)(player.y + 1.0f)) >> 3;
+    CHECK(worldSetVoxel(e * 8 + 2, sy * 8 + 2, 1 * 8 + 2, BLOCK_STONE, false));
+    CHECK(worldSetVoxel(e * 8 + 2, sy * 8 + 2, 3 * 8 + 2, BLOCK_STONE, false));
+    CHECK(worldSetVoxel(mid * 8 + 2, sy * 8 + 2, 0 * 8 + 2, BLOCK_STONE, false));   // not on the edge
+    CHECK(getRingColumn(e, 1).dirty && getRingColumn(e, 3).dirty && getRingColumn(mid, 0).dirty);
+    const uint16_t pre0 = res_edge_presaves, shift0 = res_shift_saves;
+    int ms = 0;
+    if (prepared) {
+      while ((getRingColumn(e, 1).dirty || getRingColumn(e, 3).dirty) && ms < 20000) {
+        g_now += 50; ms += 50; serviceDirtySaveQueue(g_now);
+      }
+      CHECK(!getRingColumn(e, 1).dirty && !getRingColumn(e, 3).dirty);
+      CHECK(getRingColumn(mid, 0).dirty);                       // the round-robin column waited its turn
+    }
+    const int32_t ox = stream_offset_x;
+    CHECK(shiftWorldRing(-1, 0));
+    CHECK(stream_offset_x == ox - CHUNK_W);
+    std::fprintf(stderr, "[T]   %s: edge clean after %d ms, edge presaves=%u, saves inside the shift=%u\n",
+                 prepared ? "prepared" : "unprepared", ms, (unsigned)(res_edge_presaves - pre0),
+                 (unsigned)(res_shift_saves - shift0));
+    if (prepared) { CHECK(res_edge_presaves - pre0 == 2); CHECK(res_shift_saves == shift0); }
+    else CHECK(res_shift_saves - shift0 == 2);
+  }
+}
+
 // Genuine pool exhaustion must still evict, and must still respect the edit reserve.
 static void poolExhaustion() {
   newWorld(40);
@@ -562,6 +594,7 @@ int main() {
     {"soft-low heap: swap mode keeps loading, 1 per tick", heapSoft},
     {"failed victim save: no retry storm, next victim used", victimSaveFailure},
     {"pool exhaustion still evicts and keeps the edit reserve", poolExhaustion},
+    {"prepared ring shift: the outgoing edge is saved ahead, the shift saves nothing", edgePresave},
     {"stress: 8 nearest chunks fail (storage)", stressNearest8},
     {"stress: 16 nearest chunks fail (storage)", stressNearest16},
     {"stress: 32 nearest chunks fail (storage)", stressNearest32},

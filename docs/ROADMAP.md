@@ -493,7 +493,7 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 | R2 | Column summaries and empty prediction; exhaustive host test against every preset and generator version | world.h (ring shift / reset), generator.h (read-only), streaming | 72 B; measured +78 B DRAM, 0 IRAM | 🟡 V64c, host-tested (0 wrong of 1.09 M subchunks) |
 | R3 | View- and demand-aware load order: protection bubble, explicit and ray-driven demand, view cone, the rest | world.h `update3DChunkStreamingImpl`, renderers (ray requests) | measured +10 B DRAM, −5 B IRAM | 🟡 V64d, host-tested (holes per frame lower in every benchmark phase) |
 | R4 | Visibility-aware eviction: clean before dirty, never below the class being loaded | world.h `evictFarthestSubChunk`, renderers (touch bits) | 36 B | 📝 |
-| R5 | Ring-shift coordination: save the outgoing edge ahead of the shift | storage.h `serviceDirtySaveQueue`, world.h, physics.h | TBD | 📝 |
+| R5 | Ring-shift coordination: save the outgoing edge ahead of the shift | storage.h `serviceDirtySaveQueue`, world.h, physics.h | measured +2 B DRAM, 0 IRAM | 🟡 V64f, host-tested (a prepared shift saves nothing) |
 | R6 | Shared uniform slabs (measure-first experiment) | world.h, storage.h save path, `worldSetVoxel` | TBD | 📝 experiment |
 | R7 | Hierarchy above the subchunk (measure-first experiment) | renderer.h, world.h | TBD | 📝 experiment |
 

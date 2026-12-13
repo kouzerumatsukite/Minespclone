@@ -56,6 +56,8 @@ static void resSeenTurn(uint32_t now) {
   memset(res_seen[res_seen_cur], 0, sizeof(res_seen[0]));
 }
 static uint16_t res_evict_unseen = 0, res_evict_seen = 0, res_evict_dirty = 0;   // view-order evictions since start
+// V64f (R5): background saves of the edge the next ring shift drops, and subchunks a shift still had to save itself.
+static uint16_t res_edge_presaves = 0, res_shift_saves = 0;
 // V64b (R1): Render > Unknown Chunks. 0 Air: rays pass through unloaded subchunks (the V63 look). 1 Fog: rays stop
 // at the first unloaded subchunk and draw the sky / fog colour. Not part of the metrics switch.
 static uint8_t unknown_fog = 0;
@@ -257,6 +259,7 @@ static void resReset() {
   memset(res_class_loads, 0, sizeof(res_class_loads));   // V64d
   memset(res_seen, 0, sizeof(res_seen)); res_seen_cur = 0; res_seen_frames = 0; res_seen_turn_ms = 0;   // V64e
   res_evict_unseen = res_evict_seen = res_evict_dirty = 0;
+  res_edge_presaves = res_shift_saves = 0;   // V64f
 }
 
 static int resSummaryCount();
@@ -268,11 +271,12 @@ static void resReport(bool reset_window) {
     (unsigned long)m.win_frames, avg10 / 10U, avg10 % 10U, (unsigned)m.win_holes_max, (unsigned)m.last_holes,
     (unsigned long)m.win_frames_with_holes, (unsigned)m.last_touched, (unsigned)m.win_touched_max,
     (unsigned)res_first_unknown_count, (unsigned)unknown_fog);
-  platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u predicted-empty=%u summaries=%u\n",
+  platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u predicted-empty=%u summaries=%u edge-presaves=%u shift-saves=%u\n",
     (unsigned long)m.shift_fill_last_ms, (unsigned long)m.shift_fill_max_ms, (unsigned)m.shift_filled,
     (unsigned)m.shift_unfilled, (unsigned)(m.shift_axis != 0),
     (unsigned long)m.turn_fill_last_ms, (unsigned long)m.turn_fill_max_ms, (unsigned)m.turns,
-    (unsigned)m.turn_unfilled, (unsigned)m.turn_active, (unsigned)res_predicted, (unsigned)resSummaryCount());
+    (unsigned)m.turn_unfilled, (unsigned)m.turn_active, (unsigned)res_predicted, (unsigned)resSummaryCount(),
+    (unsigned)res_edge_presaves, (unsigned)res_shift_saves);
   platformSerialPrintf("[RESIDENCY] load-order=%s loads bubble=%u demand=%u cone-surface=%u cone=%u rest=%u evict unseen=%u seen=%u dirty=%u\n",
     stream_order_view ? "view" : "nearest", (unsigned)res_class_loads[RES_CLASS_BUBBLE],
     (unsigned)res_class_loads[RES_CLASS_DEMAND], (unsigned)res_class_loads[RES_CLASS_CONE_SURFACE],
