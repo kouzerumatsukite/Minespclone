@@ -494,8 +494,8 @@ Each milestone is its own release, testable alone, with its RAM cost stated for 
 | R3 | View- and demand-aware load order: protection bubble, explicit and ray-driven demand, view cone, the rest | world.h `update3DChunkStreamingImpl`, renderers (ray requests) | measured +10 B DRAM, −5 B IRAM | 🟡 V64d, host-tested (holes per frame lower in every benchmark phase) |
 | R4 | Visibility-aware eviction: clean before dirty, never below the class being loaded | world.h `evictFarthestSubChunk`, renderers (touch bits) | 36 B | 📝 |
 | R5 | Ring-shift coordination: save the outgoing edge ahead of the shift | storage.h `serviceDirtySaveQueue`, world.h, physics.h | measured +2 B DRAM, 0 IRAM | 🟡 V64f, host-tested (a prepared shift saves nothing) |
-| R6 | Shared uniform slabs (measure-first experiment) | world.h, storage.h save path, `worldSetVoxel` | TBD | 📝 experiment |
-| R7 | Hierarchy above the subchunk (measure-first experiment) | renderer.h, world.h | TBD | 📝 experiment |
+| R6 | Shared uniform slabs (measure-first experiment) | world.h, storage.h save path, `worldSetVoxel` | TBD | ⛔ not adopted (V64g: 0.5 % of subchunks are uniform) |
+| R7 | Hierarchy above the subchunk (measure-first experiment) | renderer.h, world.h | TBD | ⛔ not adopted on host numbers (V64g: −0.2..−4.7 % model ray steps); board profile optional, may move to V65 |
 
 **Validation principle.** R0 sets the hardware baseline before any behaviour changes. Every later milestone measures its actual ESP8266 RAM cost (`tools/sram_report.py`, the Memory view) and is validated on the host and on the board as fits it; the figures above are estimates until then. R6 and R7 are adopted only if measurements show their complexity and memory cost are worth it.
 

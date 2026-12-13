@@ -4,6 +4,10 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64g — V64 R6 and R7 measured on the host: neither adopted
+**Timestamp:** 2026-12-13 15:25 WITA (UTC+08:00)
+`tests/cpp/residency_experiments.cpp` measures both experiments. R6: only 0.5 % of generated subchunks are one block kind all through (0.2 of 55 data subchunks in a 5x5 spawn window), so shared uniform slabs would save almost no pool slots. R7: a 16-block skip over empty 2x2-column groups cuts 6..35 % of the empty-space steps in a model ray march, but only 0.2..4.7 % of all steps. Firmware unchanged apart from the version.
+Details: [V64g_R6_R7_Measurements.md](version_history/V64g_R6_R7_Measurements.md)
 # V64f — V64 R5: the next ring shift's edge is saved ahead
 **Timestamp:** 2026-12-13 15:10 WITA (UTC+08:00)
 Off the centre column, the background save queue saves the edits on the edge the next ring shift will drop before its round-robin, so the shift itself has nothing left to write (host test: 2 edits, saved 1.8 s ahead, 0 saves inside the shift instead of 2). FLASH FULL and the save back-off still refuse the shift as before. `[RESIDENCY]` shows edge-presaves and shift-saves. +2 B DRAM, 0 IRAM (probe build).
