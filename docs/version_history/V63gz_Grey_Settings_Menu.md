@@ -1,10 +1,9 @@
 # V63gz — Grey Settings: the grey tuning rows as an ordinary menu page
 
-**Timestamp:** 2026-12-14 08:20 WITA (UTC+08:00)
+**Timestamp:** 2026-12-14 08:35 WITA (UTC+08:00)
 
 The owner asked for a way to change the grey OLED tuning without entering grayscale mode, from the ordinary menu UI,
-with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63gx (Mux high per plane, PR 13);
-V63gy is left free because V63gx was claimed twice (PR 12 and PR 13).
+with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63gy (Mux high per plane, PR 13).
 
 ## Menu
 - **Others > Experimental > OLED Special Mode > Grey Settings** (new, between Tuning Demo and SPI Probe).
