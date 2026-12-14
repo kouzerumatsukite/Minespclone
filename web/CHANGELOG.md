@@ -4,6 +4,9 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63ha — 2026-12-14 08:29 WITA
+- Chunk inspector: **Fills** and **Outlines** toggle buttons, and a **cutaway** like the map page's: Cut (Off / Keep lower side / Keep upper side / Slice only), Axis (X / Y / Z) and an Index slider showing the chunk coordinate. Moving the slider while Cut is off turns on "Keep lower side". All saved with the view.
+
 ## V63gx — 2026-12-14 07:54 WITA
 - Chunk inspector: **WebGL is the default** and now draws real 3D on the GPU (instanced cubes, projection and face culling in the shader); Canvas 2D is the fallback when WebGL is unavailable, fails or loses its context, and can still be chosen. The choice is remembered.
 - The viewport, **Ray inspector** and **Chunk inspector** sit side by side and wrap only when there is no room; the chunk legend moves under the view when its panel is narrow.
