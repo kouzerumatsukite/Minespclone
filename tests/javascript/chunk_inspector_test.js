@@ -1,4 +1,4 @@
-// V63gv chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
+// V63gv/V63gx chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
 // Run from web/ (node ../tests/javascript/chunk_inspector_test.js) or with the web files beside it.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=fs.existsSync(path.join(__dirname,'lab.js'))?__dirname:path.join(__dirname,'../../web');
@@ -34,15 +34,44 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   // Hover reports a chunk.
   const c=ins.hover(0);assert(c);assert(details.textContent.includes('window cell'));
   ins.resetView();assert.equal(ins.view().panX,0);
-  // WebGL path: a tiny mock verifies context creation, batched uploads and renderer selection.
-  const calls={draw:0,upload:0};
-  const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,ARRAY_BUFFER:5,DYNAMIC_DRAW:6,FLOAT:7,BLEND:8,SRC_ALPHA:9,ONE_MINUS_SRC_ALPHA:10,COLOR_BUFFER_BIT:11,TRIANGLES:12,LINES:13,
-    createShader:()=>({}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>'',createProgram:()=>({}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>'',createBuffer:()=>({}),getAttribLocation:(_,n)=>n==='a_pos'?0:1,viewport(){},clearColor(){},clear(){},enable(){},blendFunc(){},useProgram(){},bindBuffer(){},enableVertexAttribArray(){},vertexAttribPointer(){},bufferData(){calls.upload++},drawArrays(){calls.draw++}};
-  const glCanvas={width:960,height:600,style:{},getContext:()=>gl};
-  const renderer={value:'2d',disabled:false};
-  const layered=createChunkInspector(lab,{canvas,glCanvas,details:{textContent:''},renderer},storage);
-  assert(layered.rendererAvailable);renderer.value='webgl';renderer.onchange();layered.refresh(true);
-  assert.equal(layered.renderer(),'webgl');assert(calls.upload>=1&&calls.draw>=1,'WebGL batches are uploaded and drawn');
+  // WebGL path (V63gx): a mock WebGL 2 context records what is drawn. WebGL is the default renderer.
+  function mockGL(){
+    const rec={draws:[],uniforms:{},uploads:0,listeners:{}};
+    const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,ARRAY_BUFFER:5,DYNAMIC_DRAW:6,STATIC_DRAW:14,FLOAT:7,BLEND:8,SRC_ALPHA:9,ONE_MINUS_SRC_ALPHA:10,COLOR_BUFFER_BIT:11,TRIANGLES:12,LINES:13,DEPTH_TEST:15,CULL_FACE:16,
+      createShader:()=>({}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>'',createProgram:()=>({}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>'',
+      createBuffer:()=>({}),bindBuffer(){},bufferData(t,d){rec.uploads++;rec.last=d;},getAttribLocation:(_,n)=>({a_pos:0,a_normal:1,a_cell:2})[n],getUniformLocation:(_,n)=>n,
+      viewport(){},clearColor(){},clear(){},enable(){},disable(){},blendFunc(){},useProgram(){},enableVertexAttribArray(){},vertexAttribPointer(){},vertexAttribDivisor(){},
+      uniformMatrix4fv(l,t,m){rec.uniforms[l]=m},uniform3f(l,...v){rec.uniforms[l]=v},uniform1f(l,v){rec.uniforms[l]=v},uniform4f(l,...v){rec.uniforms[l]=v},
+      drawArraysInstanced(mode,first,count,n){rec.draws.push({mode,first,count,n,size:rec.uniforms.u_size,color:rec.uniforms.u_color});}};
+    const canvas={width:960,height:600,style:{},getContext:k=>k==='webgl2'?gl:null,addEventListener(t,f){rec.listeners[t]=f;}};
+    return {rec,canvas};
+  }
+  const {rec,canvas:glCanvas}=mockGL(),m2=new Map(),storage2={getItem:k=>m2.get(k)??null,setItem:(k,v)=>m2.set(k,String(v))};
+  const opt={disabled:false,textContent:'WebGL'},renderer={value:'2d',querySelector:()=>opt};
+  const canvas2={...canvas,style:{}},layered=createChunkInspector(lab,{canvas:canvas2,glCanvas,details:{textContent:''},renderer},storage2);
+  layered.refresh(true);
+  assert(layered.rendererAvailable);assert.equal(layered.renderer(),'webgl','WebGL is the default');assert.equal(renderer.value,'webgl');
+  assert.equal(glCanvas.style.display,'block');assert.equal(canvas2.style.background,'transparent');
+  assert(rec.draws.length>=3,'footprint plus state draws');
+  const cnt=layered.counts(),boxes=rec.draws.filter(d=>d.mode===12).reduce((a,d)=>a+d.n,0);
+  assert.equal(boxes,cnt.data+cnt.empty+cnt.failed+cnt.loading,'one instanced filled box per visible cell with a fill');
+  // The shader's matrix puts a cell centre where the 2D overlay (picking, hover) projects it.
+  const mtx=rec.uniforms.u_viewProj,c0=layered.hover(5);assert(c0);
+  const w=[c0.cx*8+4,c0.sy*8+4,c0.cz*8+4,1],clip=[0,1,2,3].map(r=>w.reduce((a,v,c)=>a+mtx[c*4+r]*v,0));
+  const sx=(clip[0]/clip[3]+1)/2*canvas2.width,sy=(1-clip[1]/clip[3])/2*canvas2.height;
+  assert(Math.abs(sx-c0.x)<1e-3&&Math.abs(sy-c0.y)<1e-3,`GL projection matches the 2D camera (${sx},${sy}) vs (${c0.x},${c0.y})`);
+  assert(clip[2]/clip[3]>-1&&clip[2]/clip[3]<1,'cell centre lies inside the depth range');
+  // Choosing Canvas 2D is remembered; switching back draws with WebGL again.
+  renderer.value='2d';renderer.onchange();assert.equal(layered.renderer(),'2d');assert.equal(glCanvas.style.display,'none');
+  assert(JSON.parse(m2.get('minespclone:chunk-inspector:v1')).renderer==='2d');
+  renderer.value='webgl';renderer.onchange();assert.equal(layered.renderer(),'webgl');
+  // Losing the WebGL context falls back to Canvas 2D; a restored context switches back.
+  rec.listeners.webglcontextlost({preventDefault(){}});assert.equal(layered.renderer(),'2d');assert(opt.disabled);
+  rec.listeners.webglcontextrestored();assert.equal(layered.renderer(),'webgl');assert(!opt.disabled);
+  // No WebGL at all: Canvas 2D, and the WebGL option is marked unavailable.
+  const opt2={disabled:false,textContent:''},sel2={value:'webgl',querySelector:()=>opt2};
+  const noGL=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:{style:{},getContext:()=>null,addEventListener(){}},details:{textContent:''},renderer:sel2},null);
+  noGL.refresh(true);assert.equal(noGL.renderer(),'2d');assert(opt2.disabled);assert.equal(sel2.value,'2d');
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
   console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, hover, persistence`);
