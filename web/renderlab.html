@@ -744,6 +744,13 @@
   #chunkLegend .chunk-key-count { color: var(--muted); font-variant-numeric: tabular-nums; }
   #chunkDetails { margin: 0; color: var(--muted); font-size: 12.5px; white-space: pre-line; font-variant-numeric: tabular-nums; }
   .chunk-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 12.5px; }
+  .chunk-seg { display: inline-flex; gap: 2px; padding: 2px; border: 1px solid var(--border); border-radius: 7px; background: var(--bg); }
+  .chunk-seg button { height: 30px; padding: 0 12px; font-size: 12.5px; }
+  .chunk-seg button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
+  .chunk-seg button[aria-pressed="false"] { opacity: .6; }
+  .chunk-cut-index { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; }
+  .chunk-cut-index input[type="range"] { flex: 1 1 auto; min-width: 100px; }
+  #chunkCutLabel { min-width: 7ch; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   /* Main Viewport + Inspector Workspace — vertically centered viewport */
   /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
@@ -1448,7 +1455,16 @@
           <button type="button" id="chunkReset" title="Put the camera back behind the player">Reset view</button>
         </div>
       </div>
-      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. Click a legend row to hide or show that state.</p>
+      <div class="chunk-tools chunk-cut" role="group" aria-label="Chunk inspector display">
+        <div class="chunk-seg" role="group" aria-label="Box parts">
+          <button type="button" id="chunkFills" aria-pressed="true" title="Show or hide the filled box faces">Fills</button>
+          <button type="button" id="chunkEdges" aria-pressed="true" title="Show or hide the box outlines">Outlines</button>
+        </div>
+        <label>Cut <select id="chunkCutMode"><option value="none">Off</option><option value="low">Keep lower side</option><option value="high">Keep upper side</option><option value="plane">Slice only</option></select></label>
+        <label>Axis <select id="chunkCutAxis"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></label>
+        <label class="chunk-cut-index">Index <input type="range" id="chunkCutIndex" min="0" max="30" step="1" value="0" aria-describedby="chunkCutLabel"><span id="chunkCutLabel"></span></label>
+      </div>
+      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, and Cut keeps one side of a plane (or one slice) along X, Y or Z.</p>
       <div class="chunk-body">
         <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
         <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
@@ -2789,7 +2805,8 @@ function setChunkInspectorVisible(show) {
 function setupChunkInspector() {
   if (chunkInspector || typeof createChunkInspector !== 'function') return;
   chunkInspector = createChunkInspector({ chunkInspect: () => lab && lab.chunkInspect ? lab.chunkInspect() : null },
-    { canvas: $('chunkCanvas'), glCanvas: $('chunkGLCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow'), renderer: $('chunkRenderer') }, localStorage);
+    { canvas: $('chunkCanvas'), glCanvas: $('chunkGLCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow'), renderer: $('chunkRenderer'),
+      fillsToggle: $('chunkFills'), edgesToggle: $('chunkEdges'), cutMode: $('chunkCutMode'), cutAxis: $('chunkCutAxis'), cutIndex: $('chunkCutIndex'), cutLabel: $('chunkCutLabel') }, localStorage);
   $('chunkReset').onclick = () => chunkInspector.resetView();
   window.addEventListener('resize', () => { if (!$('chunkLab').hidden) chunkInspector.redraw(); });
   // The panel shares its row with the viewport and ray inspector, so its size also changes when they do.

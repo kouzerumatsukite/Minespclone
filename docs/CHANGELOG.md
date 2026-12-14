@@ -4,6 +4,11 @@
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63ha — Render lab: Chunk inspector Fills / Outlines buttons and a cutaway slider
+**Timestamp:** 2026-12-14 08:29 WITA (UTC+08:00)
+Chunk inspector gains Fills and Outlines toggle buttons and a cutaway like map.html's: Cut (Off, Keep lower side, Keep upper side, Slice only), Axis (X, Y, Z) and an Index slider, so a crowded window can be cut open. Both renderers; settings saved with the view. Engine, `engine.wasm` and firmware behaviour unchanged. (V63gy and V63gz are taken by open PRs 13 and 14.)
+Details: [V63ha_Chunk_Inspector_Cutaway.md](version_history/V63ha_Chunk_Inspector_Cutaway.md)
+
 # V63gx — Render lab: Chunk inspector WebGL finished and on by default; panels side by side
 **Timestamp:** 2026-12-14 07:54 WITA (UTC+08:00)
 The Chunk inspector's WebGL mode now renders in 3D on the GPU: one shared cube drawn instanced per state, projected and face-culled in the vertex shader with the same camera as Canvas 2D. WebGL is the default; Canvas 2D is used when chosen, when WebGL can't start, or when its context is lost. In `renderlab.html` the viewport, Ray inspector and Chunk inspector sit side by side and wrap only when the row runs out of room. Engine, `engine.wasm` and firmware behaviour unchanged.
