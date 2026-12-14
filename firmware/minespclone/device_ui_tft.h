@@ -539,14 +539,15 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
     const uint16_t bg = selected ? rgb565(16, 185, 129) : rgb565(10, 15, 28);
     const uint16_t fg = selected ? TFT_BLACK : TFT_WHITE;
     lcd.fillRect(0, y, SCREEN_W, 10, bg);
-    if (index >= count) continue;
+    if (index >= count || index < menu_window_base || index >= menu_window_base + MENU_WINDOW) continue;
+    const DeviceMenuItem& item = items[index - menu_window_base];   // V63gz: items[] is a window of the page
     menuFontDrawTft(selected ? ">" : " ", 3, y + 1, fg, bg, 3, 9);
-    const char* label = items[index].label ? items[index].label : "";
-    if (items[index].value && items[index].value[0]) {
-      const int valueWidth = menuFontWidth(items[index].value);
+    const char* label = item.label ? item.label : "";
+    if (item.value && item.value[0]) {
+      const int valueWidth = menuFontWidth(item.value);
       const int valueX = SCREEN_W - valueWidth - 4;
       menuFontDrawTft(label, 10, y + 1, fg, bg, 10, valueX - 3);
-      menuFontDrawTft(items[index].value, valueX, y + 1, fg, bg, valueX, SCREEN_W - 2);
+      menuFontDrawTft(item.value, valueX, y + 1, fg, bg, valueX, SCREEN_W - 2);
     } else {
       menuFontDrawTft(label, 10, y + 1, fg, bg, 10, SCREEN_W - 4);
     }
@@ -566,15 +567,15 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
   // leave stale pixels when the newly selected item has no description.
   lcd.fillRect(0, 59, SCREEN_W, SCREEN_H - 75, TFT_BLACK);
   int descriptionBottom = 60;
-  const char* selectedDescription = items[(int)menu_cursor].tftDescription;
+  const char* selectedDescription = items[(int)menu_cursor - menu_window_base].tftDescription;
   const bool descriptionPresent = selectedDescription &&
-      menuTftDescriptionChar(selectedDescription, 0, items[(int)menu_cursor].tftDescriptionInProgmem) != '\0';
+      menuTftDescriptionChar(selectedDescription, 0, items[(int)menu_cursor - menu_window_base].tftDescriptionInProgmem) != '\0';
   if (descriptionPresent) {
     lcd.fillRect(0, 60, SCREEN_W, SCREEN_H - 76, panelBg);
     lcd.drawFastHLine(0, 59, SCREEN_W, TFT_DARKGREY);
   }
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_DESCRIPTION);
-  const bool hasDescription = menuRenderDescription(items[(int)menu_cursor], descriptionBottom);
+  const bool hasDescription = menuRenderDescription(items[(int)menu_cursor - menu_window_base], descriptionBottom);
   if (hasDescription) {
     if (descriptionBottom > SCREEN_H - 16) descriptionBottom = SCREEN_H - 16;
     lcd.fillRect(0, 60, 2, descriptionBottom - 60, TFT_CYAN);

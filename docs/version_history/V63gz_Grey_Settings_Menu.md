@@ -1,0 +1,48 @@
+# V63gz — Grey Settings: the grey tuning rows as an ordinary menu page
+
+**Timestamp:** 2026-12-14 08:20 WITA (UTC+08:00)
+
+The owner asked for a way to change the grey OLED tuning without entering grayscale mode, from the ordinary menu UI,
+with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63gx (Mux high per plane, PR 13);
+V63gy is left free because V63gx was claimed twice (PR 12 and PR 13).
+
+## Menu
+- **Others > Experimental > OLED Special Mode > Grey Settings** (new, between Tuning Demo and SPI Probe).
+- The page lists the tuning demo's rows (`oled2::Row`) in the demo's order, with the demo's own labels and values
+  (`oled2::rowText`), then **Apply settings** and **Back**. Rows appear and disappear exactly as in the demo: the
+  per-plane rows follow Bit depth, Mux low / hold follow Mux sync, the SPI rows show `n/a` without the SPI pins.
+  A row added to the demo shows up here with no menu change.
+- **Left / Right** (and Select, as Right) change the working copy (`oled2::live`) through `oled2::rowAdjust`, the
+  same function the demo uses; held keys repeat only on the rows the demo repeats (`oled2::rowRepeats`). Nothing is
+  sent to the panel and no grey session starts: the normal menu keeps running.
+- **Apply settings** copies the working copy to the applied settings and saves `/oled2.cfg` (value `Save` when
+  something changed, `saved` otherwise). Gameplay and the Tuning Demo then start from it.
+- **Back** (or leaving the page any other way) drops changes that were not applied (value `drops changes`) and logs
+  `[OLED2] Grey Settings closed, changes dropped`.
+- Each change logs `[UI] GREY SETTINGS menu | setting <row>: <old> -> <new>`.
+
+## Long pages
+The OLED and TFT renderers hold 8 rows. Grey Settings has up to ~30, so `menuBuildItems` now builds a window of 8
+rows around the cursor (`menu_window_base`, cursor − 3 clamped to the page). Both renderers index their items from
+that base; the OLED page counter still shows the full count (`9/29`). Pages of 8 rows or fewer have base 0, so every
+other page draws as before.
+
+## Code
+- `menu_database.h`: `MENU_PAGE_OLED2_SETTINGS`, items `MENU_ITEM_OLED2_SETTINGS`, `_SET_ROW`, `_SET_APPLY`,
+  `_SET_BACK`. `device_session.h`: `STATE_MENU_OLED2_SETTINGS` (21).
+- `device_oled_2bit.h`: `oled2::menuRowCount`, `menuRowAt`, `menuIndexOfRow` (visible rows in `rowStep` order),
+  `liveChanged`.
+- `device_ui.h`: dynamic page (like Log files), the window, `menuO2SettingRow`, Apply / Back.
+- `device_ui_tft.h`, `device_ui_oled.h`: items read from `menu_window_base`.
+
+## Cost
+- DRAM: +4 B (`menu_window_base`); the names and descriptions are in flash. No IRAM code added. Not built for the
+  ESP8266 yet, so these are counted from the source, not measured.
+
+## Tests
+- New `tests/ui/oled2_settings_menu_test.cpp` (ASan / UBSan, in `tests/ui/run.sh`): same rows and texts as the demo,
+  window and both renderers at every cursor, wrap, Left/Right change `live` only with no panel commands, log line,
+  held repeat, bit depth 2→1→3 hides and shows the plane rows, Mux sync Off hides Mux low / hold, Apply saves and
+  reads back, Back drops changes, the Tuning Demo starts from the applied values, short pages keep base 0.
+- `oled2_menu_test`: OLED Special Mode has 5 rows.
+- Host only: not compiled for the ESP8266, not run on the board.

@@ -43,8 +43,9 @@ MENU_ITEMS(menu_items_experimental, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_USB_H
 // V63dz: on OLED-only boards Experimental also has OLED Special Mode (menuPageDefFor picks this list).
 MENU_ITEMS(menu_items_experimental_oled, MENU_ITEM_EXP_PX1_BENCH, MENU_ITEM_EXP_OLED_SPECIAL, MENU_ITEM_EXP_USB_HOST, MENU_ITEM_EXP_DEMO_MODE, MENU_ITEM_EXP_RESET_SETTINGS,
            MENU_ITEM_EXP_RESET_SETTINGS_LOGS, MENU_ITEM_EXP_FACTORY_RESET, MENU_ITEM_EXPERIMENTAL_BACK);
-// V63ea: every grey-mode setting is adjusted inside the tuning demo (its HUD); the page only has these.
-MENU_ITEMS(menu_items_oled_special, MENU_ITEM_OLED2_GAMEPLAY, MENU_ITEM_OLED2_DEMO, MENU_ITEM_OLED2_PROBE, MENU_ITEM_OLED2_BACK);
+// V63ea: every grey-mode setting is adjusted inside the tuning demo (its HUD); V63gz: or on Grey Settings, the same
+// rows as an ordinary menu page (a dynamic page, so not listed here: see menuTftItemIdForIndex).
+MENU_ITEMS(menu_items_oled_special, MENU_ITEM_OLED2_GAMEPLAY, MENU_ITEM_OLED2_DEMO, MENU_ITEM_OLED2_SETTINGS, MENU_ITEM_OLED2_PROBE, MENU_ITEM_OLED2_BACK);
 MENU_ITEMS(menu_items_erase_confirm, MENU_ITEM_ERASE_CANCEL, MENU_ITEM_ERASE_CONFIRM);
 #undef MENU_ITEMS
 

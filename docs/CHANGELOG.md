@@ -1,3 +1,8 @@
+# V63gz — Grey Settings: grey tuning rows in the ordinary menu
+**Timestamp:** 2026-12-14 08:20 WITA (UTC+08:00)
+OLED Special Mode > Grey Settings lists the tuning demo's own rows (shared list, no duplicates) as a normal menu page: Left/Right change them without entering grey mode, Apply saves /oled2.cfg, Back drops changes; long menu pages now scroll as an 8-row window.
+Details: [V63gz_Grey_Settings_Menu.md](version_history/V63gz_Grey_Settings_Menu.md)
+
 # V63gx — Grey OLED: Mux high per plane
 **Timestamp:** 2026-12-14 08:10 WITA (UTC+08:00)
 Mux high is now one row per plane (Mux high 0..3), so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v12.
