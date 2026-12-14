@@ -1,7 +1,12 @@
-# V63gx — Grey OLED: Mux high per plane
-**Timestamp:** 2026-12-14 08:10 WITA (UTC+08:00)
+# V63gy — Grey OLED: Mux high per plane
+**Timestamp:** 2026-12-14 08:30 WITA (UTC+08:00)
 Mux high is now one row per plane (Mux high 0..3), so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v12.
-Details: [V63gx_Mux_High_Per_Plane.md](version_history/V63gx_Mux_High_Per_Plane.md)
+Details: [V63gy_Mux_High_Per_Plane.md](version_history/V63gy_Mux_High_Per_Plane.md)
+
+# V63gx — Render lab: Chunk inspector WebGL finished and on by default; panels side by side
+**Timestamp:** 2026-12-14 07:54 WITA (UTC+08:00)
+The Chunk inspector's WebGL mode now renders in 3D on the GPU: one shared cube drawn instanced per state, projected and face-culled in the vertex shader with the same camera as Canvas 2D. WebGL is the default; Canvas 2D is used when chosen, when WebGL can't start, or when its context is lost. In `renderlab.html` the viewport, Ray inspector and Chunk inspector sit side by side and wrap only when the row runs out of room. Engine, `engine.wasm` and firmware behaviour unchanged.
+Details: [V63gx_Chunk_Inspector_WebGL_Layout.md](version_history/V63gx_Chunk_Inspector_WebGL_Layout.md)
 
 # V63gw — Render lab: WebGL backend for Chunk inspector
 **Timestamp:** 2026-12-13 01:10 WITA (UTC+08:00)

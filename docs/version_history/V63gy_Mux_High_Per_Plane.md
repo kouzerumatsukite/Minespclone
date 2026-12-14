@@ -1,4 +1,4 @@
-# V63gx — Grey OLED: Mux high per plane
+# V63gy — Grey OLED: Mux high per plane
 
 **Timestamp:** 2026-12-14 08:10 WITA (UTC+08:00)
 

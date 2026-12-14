@@ -1,6 +1,7 @@
 /* Chunk inspector (V63gv): third-person 3D view of the streaming window, one box per subchunk,
  * coloured by its residency state. State comes from the engine: lab.chunkInspect() reads
- * labChunkInspect()/labChunkInspectCells() in engine/simulator.cpp. Canvas 2D only, no libraries.
+ * labChunkInspect()/labChunkInspectCells() in engine/simulator.cpp. Draws with WebGL (instanced cubes,
+ * V63gx) by default and falls back to Canvas 2D; the player, hover and text stay on a 2D overlay. No libraries.
  *
  * Controls: wheel zooms, left drag orbits (horizontal; vertical drag tilts), right drag,
  * middle drag or Shift + left drag pans, double click resets the view.
@@ -25,43 +26,119 @@ const MARKS=[
 const STORAGE_KEY='minespclone:chunk-inspector:v1', CHUNK=8, INSET=.45, EYE=1.62;
 
 function hexRGBA(hex,a){return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255,a];}
-function glQuad(out,q,color,alpha){const c=hexRGBA(color,alpha),ids=[0,1,2,0,2,3];for(const i of ids)out.push(q[i][0],q[i][1],...c);}
-function glQuadLines(out,q,color,alpha){const c=hexRGBA(color,alpha);for(let i=0;i<4;i++){const a=q[i],b=q[(i+1)&3];out.push(a[0],a[1],...c,b[0],b[1],...c);}}
+
+/* WebGL renderer (V63gx). The GPU does the 3D work: one shared unit cube (fill triangles and
+ * face outlines, each vertex carrying its face normal) is drawn instanced, once per state, at every
+ * cell of that state; the vertex shader applies the same camera as the Canvas 2D path and drops the
+ * faces that look away from the eye, so a box shows the same up-to-three faces as in 2D. No depth
+ * test: states are drawn back to front (unloaded first), exactly like the 2D layering.
+ * Needs WebGL 2, or WebGL 1 with ANGLE_instanced_arrays; otherwise it returns null and the
+ * inspector stays on Canvas 2D. */
+const GL_VS='attribute vec3 a_pos;attribute vec3 a_normal;attribute vec3 a_cell;'+
+  'uniform mat4 u_viewProj;uniform vec3 u_eye;uniform float u_size;uniform float u_inset;uniform float u_cull;'+
+  'void main(){vec3 w=a_cell+vec3(u_inset)+a_pos*u_size;'+
+  'if(u_cull>0.5&&dot(a_normal,u_eye-w)<=0.0){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}'+
+  'gl_Position=u_viewProj*vec4(w,1.0);}';
+const GL_FS='precision mediump float;uniform vec4 u_color;void main(){gl_FragColor=u_color;}';
+// Unit cube faces (normal + 4 corners), then: 36 fill vertices, 48 outline vertices, 8 footprint vertices.
+function glTemplate(){
+  const out=[],faces=[];
+  for(let a=0;a<3;a++)for(let side=0;side<2;side++){
+    const u=(a+1)%3,v=(a+2)%3,n=[0,0,0];n[a]=side?1:-1;
+    const corner=(i,j)=>{const p=[0,0,0];p[a]=side;p[u]=i;p[v]=j;return p;};
+    faces.push({n,q:[corner(0,0),corner(1,0),corner(1,1),corner(0,1)]});
+  }
+  for(const f of faces)for(const i of [0,1,2,0,2,3])out.push(...f.q[i],...f.n);
+  for(const f of faces)for(let i=0;i<4;i++)out.push(...f.q[i],...f.n,...f.q[(i+1)&3],...f.n);
+  const sq=[[0,0,0],[1,0,0],[1,0,1],[0,0,1]];
+  for(let i=0;i<4;i++)out.push(...sq[i],0,0,0,...sq[(i+1)&3],0,0,0);
+  return {data:new Float32Array(out),tri:[0,36],lines:[36,48],foot:[84,8]};
+}
+// Column-major matrix matching camera().project: x = cx + f·(v·right)/z, y = cy − f·(v·up)/z.
+function glViewProj(cam,w,h,far){
+  const N=.2,F=Math.max(far,N*4),A=(F+N)/(F-N),B=-2*F*N/(F-N),e=cam.eye;
+  const d=(a)=>-(a[0]*e[0]+a[1]*e[1]+a[2]*e[2]),sx=2*cam.f/w,sy=2*cam.f/h,R=cam.right,U=cam.up,W=cam.fwd;
+  const rows=[[sx*R[0],sx*R[1],sx*R[2],sx*d(R)],[sy*U[0],sy*U[1],sy*U[2],sy*d(U)],
+    [A*W[0],A*W[1],A*W[2],A*d(W)+B],[W[0],W[1],W[2],d(W)]];
+  const m=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)m[c*4+r]=rows[r][c];return m;
+}
 function createWebGLRenderer(canvas){
   if(!canvas||!canvas.getContext)return null;
-  let gl=null;try{gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:false})||canvas.getContext('experimental-webgl');}catch(e){}
-  if(!gl)return null;
-  const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
+  const opts={alpha:false,antialias:true,depth:false,preserveDrawingBuffer:false};
+  let gl=null,inst=null;
+  try{gl=canvas.getContext('webgl2',opts);}catch(e){gl=null;}
+  if(gl&&gl.drawArraysInstanced)inst={divisor:(i,d)=>gl.vertexAttribDivisor(i,d),draw:(m,f,c,n)=>gl.drawArraysInstanced(m,f,c,n)};
+  else{
+    try{gl=canvas.getContext('webgl',opts)||canvas.getContext('experimental-webgl',opts);}catch(e){gl=null;}
+    const ext=gl&&gl.getExtension&&gl.getExtension('ANGLE_instanced_arrays');
+    if(ext)inst={divisor:(i,d)=>ext.vertexAttribDivisorANGLE(i,d),draw:(m,f,c,n)=>ext.drawArraysInstancedANGLE(m,f,c,n)};
+  }
+  if(!gl||!inst)return null;
   try{
-    const vs=compile(gl.VERTEX_SHADER,'attribute vec2 a_pos; attribute vec4 a_color; varying vec4 v_color; void main(){gl_Position=vec4(a_pos,0.0,1.0);v_color=a_color;}');
-    const fs=compile(gl.FRAGMENT_SHADER,'precision mediump float; varying vec4 v_color; void main(){gl_FragColor=v_color;}');
-    const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
-    const buffer=gl.createBuffer(),pos=gl.getAttribLocation(program,'a_pos'),col=gl.getAttribLocation(program,'a_color');
-    function draw(batch,w,h){
-      const dpr=(typeof window!=='undefined'?window.devicePixelRatio:1)||1;
-      const width=Math.max(1,Math.round(w)),height=Math.max(1,Math.round(h));
-      if(canvas.width!==width||canvas.height!==height){canvas.width=width;canvas.height=height;}
-      gl.viewport(0,0,width,height);gl.clearColor(11/255,17/255,24/255,1);gl.clear(gl.COLOR_BUFFER_BIT);
-      gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-      gl.enableVertexAttribArray(pos);gl.enableVertexAttribArray(col);gl.vertexAttribPointer(pos,2,gl.FLOAT,false,24,0);gl.vertexAttribPointer(col,4,gl.FLOAT,false,24,8);
-      const send=(arr,mode)=>{if(!arr.length)return;const data=new Float32Array(arr),clip=new Float32Array(data.length);for(let i=0;i<data.length;i+=6){clip[i]=data[i]/width*2-1;clip[i+1]=1-data[i+1]/height*2;clip[i+2]=data[i+2];clip[i+3]=data[i+3];clip[i+4]=data[i+4];clip[i+5]=data[i+5];}gl.bufferData(gl.ARRAY_BUFFER,clip,gl.DYNAMIC_DRAW);gl.drawArrays(mode,0,clip.length/6);};
-      send(batch.tri,gl.TRIANGLES);send(batch.lines,gl.LINES);
-    }
-    return {draw};
-  }catch(e){return null;}
+    const compile=(type,src)=>{const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));return sh;};
+    const program=gl.createProgram();gl.attachShader(program,compile(gl.VERTEX_SHADER,GL_VS));gl.attachShader(program,compile(gl.FRAGMENT_SHADER,GL_FS));
+    gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+    const T=glTemplate(),tpl=gl.createBuffer(),cells=gl.createBuffer();
+    gl.bindBuffer(gl.ARRAY_BUFFER,tpl);gl.bufferData(gl.ARRAY_BUFFER,T.data,gl.STATIC_DRAW);
+    const A={pos:gl.getAttribLocation(program,'a_pos'),normal:gl.getAttribLocation(program,'a_normal'),cell:gl.getAttribLocation(program,'a_cell')};
+    const U={};for(const k of ['viewProj','eye','size','inset','cull','color'])U[k]=gl.getUniformLocation(program,'u_'+k);
+    const api={lost:false,webgl2:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,
+    /* scene: {cam, far, groups:[{cells:Float32Array (xyz per box), kind:'tri'|'lines'|'foot', color:[r,g,b,a], size, inset, cull}]} */
+    draw(scene){
+      const w=canvas.width,h=canvas.height;
+      gl.viewport(0,0,w,h);gl.clearColor(11/255,17/255,24/255,1);gl.clear(gl.COLOR_BUFFER_BIT);
+      if(!scene||!scene.groups.length)return;
+      let total=0;for(const g of scene.groups)total+=g.cells.length;
+      const all=new Float32Array(total);let off=0;for(const g of scene.groups){g.off=off;all.set(g.cells,off);off+=g.cells.length;}
+      gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(program);
+      gl.uniformMatrix4fv(U.viewProj,false,glViewProj(scene.cam,w,h,scene.far));gl.uniform3f(U.eye,scene.cam.eye[0],scene.cam.eye[1],scene.cam.eye[2]);
+      gl.bindBuffer(gl.ARRAY_BUFFER,tpl);
+      gl.enableVertexAttribArray(A.pos);gl.vertexAttribPointer(A.pos,3,gl.FLOAT,false,24,0);inst.divisor(A.pos,0);
+      gl.enableVertexAttribArray(A.normal);gl.vertexAttribPointer(A.normal,3,gl.FLOAT,false,24,12);inst.divisor(A.normal,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,cells);gl.bufferData(gl.ARRAY_BUFFER,all,gl.DYNAMIC_DRAW);
+      gl.enableVertexAttribArray(A.cell);inst.divisor(A.cell,1);
+      for(const g of scene.groups){
+        const n=g.cells.length/3;if(!n)continue;
+        gl.vertexAttribPointer(A.cell,3,gl.FLOAT,false,12,g.off*4);
+        gl.uniform1f(U.size,g.size);gl.uniform1f(U.inset,g.inset);gl.uniform1f(U.cull,g.cull===false?0:1);gl.uniform4f(U.color,g.color[0],g.color[1],g.color[2],g.color[3]);
+        const r=T[g.kind];inst.draw(g.kind==='tri'?gl.TRIANGLES:gl.LINES,r[0],r[1],n);
+      }
+      inst.divisor(A.cell,0);
+    }};
+    return api;
+  }catch(e){if(root.console&&root.console.warn)root.console.warn('Chunk inspector: WebGL setup failed, using Canvas 2D.',e);return null;}
 }
 
 function createChunkInspector(lab,els,storage){
   const {canvas,glCanvas,legend,details,follow,renderer}=els;
   const ctx=canvas.getContext('2d');
-  const glState=createWebGLRenderer(glCanvas);
-  let renderMode='2d';
-  const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,hidden:{}};
+  let glState=null,glNote='';
+  const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,renderer:'webgl',hidden:{}};
   let snap=null,lastPull=0,centers=[],hover=-1,drag=null,missing=false,counts={};
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
+  if(view.renderer!=='2d')view.renderer='webgl';
   if(follow)follow.checked=view.follow;
-  if(renderer){renderer.value='2d';renderer.disabled=!glState;renderer.onchange=()=>{renderMode=renderer.value==='webgl'&&glState?'webgl':'2d';if(glCanvas)glCanvas.style.display=renderMode==='webgl'?'block':'none';canvas.style.background=renderMode==='webgl'?'transparent':'#0b1118';draw();};}
-  if(glCanvas)glCanvas.style.display='none';
+  // WebGL is the default; Canvas 2D is used when it is chosen, or when WebGL can't start or its context is lost.
+  const useGL=()=>view.renderer==='webgl'&&!!glState&&!glState.lost;
+  function startGL(){glState=createWebGLRenderer(glCanvas);glNote=glState?'':(glCanvas?'WebGL is not available in this browser':'');syncRenderer();}
+  function syncRenderer(){
+    const gl=useGL();
+    if(glCanvas&&glCanvas.style)glCanvas.style.display=gl?'block':'none';
+    if(canvas.style)canvas.style.background=gl?'transparent':'#0b1118';
+    if(renderer){
+      renderer.value=gl?'webgl':'2d';
+      const opt=renderer.querySelector&&renderer.querySelector('option[value="webgl"]');
+      const ok=!!glState&&!glState.lost;
+      if(opt){opt.disabled=!ok;opt.textContent=ok?'WebGL':'WebGL (unavailable)';}
+      renderer.title=glNote?glNote+'; drawing with Canvas 2D.':'';
+    }
+  }
+  if(renderer)renderer.onchange=()=>{view.renderer=renderer.value==='2d'?'2d':'webgl';save();syncRenderer();draw();};
+  if(glCanvas&&glCanvas.addEventListener){
+    glCanvas.addEventListener('webglcontextlost',e=>{if(e&&e.preventDefault)e.preventDefault();if(glState)glState.lost=true;glNote='WebGL context lost';syncRenderer();draw();});
+    glCanvas.addEventListener('webglcontextrestored',()=>{startGL();draw();});
+  }
   const save=()=>{try{storage&&storage.setItem(STORAGE_KEY,JSON.stringify(view));}catch(e){}};
 
   const stateOf=v=>{for(let i=0;i<STATES.length;i++)if(STATES[i].test(v))return i;return STATES.length-1;};
@@ -103,32 +180,55 @@ function createChunkInspector(lab,els,storage){
 
   function draw(){
     resize();
-    const useGL=renderMode==='webgl'&&glState;
-    if(ctx.clearRect)ctx.clearRect(0,0,canvas.width,canvas.height);else ctx.fillRect(0,0,canvas.width,canvas.height);
-    if(!useGL){ctx.fillStyle='#0b1118';ctx.fillRect(0,0,canvas.width,canvas.height);}
-    if(!snap||!snap.cols){ctx.fillStyle='#9aa8b6';ctx.font='14px system-ui';ctx.fillText(missing?'This engine.wasm has no chunk inspector export. Rebuild it with build-wasm.sh.':'No world loaded.',16,28);centers=[];return;}
+    const gl=useGL();
+    if(gl&&glCanvas&&(glCanvas.width!==canvas.width||glCanvas.height!==canvas.height)){glCanvas.width=canvas.width;glCanvas.height=canvas.height;}
+    if(ctx.clearRect)ctx.clearRect(0,0,canvas.width,canvas.height);
+    if(!gl){ctx.fillStyle='#0b1118';ctx.fillRect(0,0,canvas.width,canvas.height);}
+    if(!snap||!snap.cols){
+      if(gl)tryGL(null);
+      ctx.fillStyle='#9aa8b6';ctx.font='14px system-ui';ctx.fillText(missing?'This engine.wasm has no chunk inspector export. Rebuild it with build-wasm.sh.':'No world loaded.',16,28);centers=[];return;
+    }
     const cam=camera(),n=snap.cols,sy=snap.subY,cells=snap.cells,scale=(root.devicePixelRatio||1);
-    const fills=STATES.map(makePath),edges=STATES.map(makePath),marks=MARKS.map(makePath);
-    const glBatch=useGL?{tri:[],lines:[]}:null;
     counts={};for(const s of STATES)counts[s.id]=0;for(const m of MARKS)counts[m.id]=0;
     centers=[];
-    // Window footprint on the ground plane.
-    const foot=[[0,0,0],[n*CHUNK,0,0],[n*CHUNK,0,n*CHUNK],[0,0,n*CHUNK]].map(q=>cam.project(q));
-    if(foot.every(Boolean)){ctx.strokeStyle='#2a3a4a';ctx.lineWidth=scale;ctx.beginPath();foot.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.stroke();}
-    for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
-      const v=cells[(cz*n+cx)*sy+y],s=stateOf(v);counts[STATES[s].id]++;
-      MARKS.forEach(m=>{if(m.test(v))counts[m.id]++;});
-      if(view.hidden[STATES[s].id])continue;
-      const lo=[cx*CHUNK+INSET,y*CHUNK+INSET,cz*CHUNK+INSET],hi=[cx*CHUNK+CHUNK-INSET,y*CHUNK+CHUNK-INSET,cz*CHUNK+CHUNK-INSET];
-      const faces=boxFaces(cam,lo,hi);if(!faces)continue;
-      for(const q of faces){if(useGL){if(STATES[s].fill)glQuad(glBatch.tri,q,STATES[s].color,STATES[s].fill);glQuadLines(glBatch.lines,q,STATES[s].color,STATES[s].edge);}else{if(STATES[s].fill)quad(fills[s],q);quad(edges[s],q);}}
-      MARKS.forEach((m,i)=>{if(m.test(v)&&!view.hidden[m.id])for(const q of faces){if(useGL)glQuadLines(glBatch.lines,q,m.color,1);else quad(marks[i],q);}});
-      const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
+    if(gl){
+      // GPU path: only the box positions per state go to the GPU; projection and face culling run in the shader.
+      const per=STATES.map(()=>[]),perMark=MARKS.map(()=>[]);
+      for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
+        const v=cells[(cz*n+cx)*sy+y],s=stateOf(v);counts[STATES[s].id]++;
+        MARKS.forEach((m,i)=>{if(m.test(v)){counts[m.id]++;if(!view.hidden[m.id]&&!view.hidden[STATES[s].id])perMark[i].push(cx*CHUNK,y*CHUNK,cz*CHUNK);}});
+        if(view.hidden[STATES[s].id])continue;
+        per[s].push(cx*CHUNK,y*CHUNK,cz*CHUNK);
+        const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
+      }
+      const size=CHUNK-2*INSET,groups=[{kind:'foot',cells:new Float32Array([0,0,0]),color:hexRGBA('#2a3a4a',1),size:n*CHUNK,inset:0,cull:false}];
+      for(let s=STATES.length-1;s>=0;s--){
+        const st=STATES[s],at=new Float32Array(per[s]);if(!at.length)continue;
+        if(st.fill)groups.push({kind:'tri',cells:at,color:hexRGBA(st.color,st.fill),size,inset:INSET});
+        groups.push({kind:'lines',cells:at,color:hexRGBA(st.color,st.edge),size,inset:INSET});
+      }
+      // Marks: two outlines, as GL lines are one pixel wide where Canvas 2D draws them two pixels wide.
+      MARKS.forEach((m,i)=>{const at=new Float32Array(perMark[i]);if(!at.length)return;for(const k of [INSET,INSET*.6])groups.push({kind:'lines',cells:at,color:hexRGBA(m.color,1),size:CHUNK-2*k,inset:k});});
+      if(!tryGL({cam,far:view.dist*2+n*CHUNK*3,groups}))return draw();
+    }else{
+      const fills=STATES.map(makePath),edges=STATES.map(makePath),marks=MARKS.map(makePath);
+      // Window footprint on the ground plane.
+      const foot=[[0,0,0],[n*CHUNK,0,0],[n*CHUNK,0,n*CHUNK],[0,0,n*CHUNK]].map(q=>cam.project(q));
+      if(foot.every(Boolean)){ctx.strokeStyle='#2a3a4a';ctx.lineWidth=scale;ctx.beginPath();foot.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.stroke();}
+      for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
+        const v=cells[(cz*n+cx)*sy+y],s=stateOf(v);counts[STATES[s].id]++;
+        MARKS.forEach(m=>{if(m.test(v))counts[m.id]++;});
+        if(view.hidden[STATES[s].id])continue;
+        const lo=[cx*CHUNK+INSET,y*CHUNK+INSET,cz*CHUNK+INSET],hi=[cx*CHUNK+CHUNK-INSET,y*CHUNK+CHUNK-INSET,cz*CHUNK+CHUNK-INSET];
+        const faces=boxFaces(cam,lo,hi);if(!faces)continue;
+        for(const q of faces){if(STATES[s].fill)quad(fills[s],q);quad(edges[s],q);}
+        MARKS.forEach((m,i)=>{if(m.test(v)&&!view.hidden[m.id])for(const q of faces)quad(marks[i],q);});
+        const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
+      }
+      // Back to front by state: unloaded first so loaded chunks read on top.
+      for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}ctx.strokeStyle=rgba(st.color,st.edge);ctx.lineWidth=scale;ctx.stroke(edges[s]);}
+      MARKS.forEach((m,i)=>{ctx.strokeStyle=m.color;ctx.lineWidth=2*scale;ctx.stroke(marks[i]);});
     }
-    // Back to front by state: unloaded first so loaded chunks read on top.
-    if(useGL)glState.draw(glBatch,canvas.width,canvas.height);
-    else {for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}ctx.strokeStyle=rgba(st.color,st.edge);ctx.lineWidth=scale;ctx.stroke(edges[s]);}
-    MARKS.forEach((m,i)=>{ctx.strokeStyle=m.color;ctx.lineWidth=2*scale;ctx.stroke(marks[i]);});}
     drawPlayer(cam,scale);
     if(hover>=0&&centers[hover]){const c=centers[hover],faces=boxFaces(cam,[c.cx*CHUNK,c.sy*CHUNK,c.cz*CHUNK],[c.cx*CHUNK+CHUNK,c.sy*CHUNK+CHUNK,c.cz*CHUNK+CHUNK]);if(faces){ctx.strokeStyle='#ffffff';ctx.lineWidth=2*scale;ctx.beginPath();for(const q of faces)quad(ctx,q);ctx.stroke();}}
     updateLegend();updateDetails();
@@ -173,7 +273,7 @@ function createChunkInspector(lab,els,storage){
   function updateDetails(){
     if(!details)return;
     const s=snap,p=s.player,gx=Math.floor(p.x/CHUNK)+(s.offsetX>>3),gz=Math.floor(p.z/CHUNK)+(s.offsetZ>>3);
-    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'');
+    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''));
     const c=centers[hover];
     if(c)text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
     else text+='\nHover a chunk for its state. Wheel zooms, drag orbits, right drag or Shift + drag pans, double click resets.';
@@ -208,6 +308,13 @@ function createChunkInspector(lab,els,storage){
     const py=snap?snap.player.yaw+Math.PI:0;view.yaw+=follow.checked?-py:py;view.follow=follow.checked;save();draw();
   };
 
+  // A GL error drops back to Canvas 2D for this page; returns false so the caller redraws in 2D.
+  function tryGL(scene){
+    try{glState.draw(scene);return true;}
+    catch(e){if(root.console&&root.console.warn)root.console.warn('Chunk inspector: WebGL draw failed, using Canvas 2D.',e);glState=null;glNote='WebGL failed';syncRenderer();return false;}
+  }
+  startGL();
+
   function resetView(){view.yaw=snap&&!view.follow?snap.player.yaw+Math.PI:0;view.pitch=.62;view.dist=0;view.panX=view.panZ=0;save();draw();}
   if(!(view.dist>0)&&!view.follow){view.yaw=NaN;} // first use: start behind the player
   return {
@@ -218,7 +325,7 @@ function createChunkInspector(lab,els,storage){
       if(s&&Number.isNaN(view.yaw))view.yaw=s.player.yaw+Math.PI;
       draw();
     },
-    redraw:draw, resetView, rendererAvailable:!!glState, renderer:()=>renderMode,
+    redraw:draw, resetView, get rendererAvailable(){return !!glState&&!glState.lost;}, renderer:()=>useGL()?'webgl':'2d',
     snapshot:()=>snap, view:()=>({...view,hidden:{...view.hidden}}), counts:()=>({...counts}),
     hover:i=>{hover=i;draw();return centers[i]||null;},
   };
