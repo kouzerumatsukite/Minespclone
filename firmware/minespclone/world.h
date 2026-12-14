@@ -187,7 +187,7 @@ static void worldPoolDiagReset() {
 static bool worldPoolDiagRecordLoad(int32_t gx, int sy, int32_t gz) {
   ++pool_diag_loads;
   ++pool_diag_window_loads;
-  const uint32_t now = millis();
+  const uint32_t now = worldNowMs();   // V64h: the scheduler's clock (the same as millis() on the board)
   for (unsigned i = 0; i < sizeof(pool_recent_evictions)/sizeof(pool_recent_evictions[0]); ++i) {
     PoolRecentEviction &entry = pool_recent_evictions[i];
     if (entry.valid && entry.gx == gx && entry.gz == gz && entry.sy == sy &&
@@ -204,8 +204,20 @@ static bool worldPoolDiagRecordLoad(int32_t gx, int sy, int32_t gz) {
 static void worldPoolDiagRecordEviction(int32_t gx, int sy, int32_t gz) {
   PoolRecentEviction &entry = pool_recent_evictions[pool_recent_eviction_next++ & 7U];
   entry.gx = gx; entry.gz = gz; entry.sy = (int8_t)sy;
-  entry.when_ms = millis(); entry.valid = 1;
+  entry.when_ms = worldNowMs(); entry.valid = 1;
   ++pool_diag_evictions;
+}
+
+// V64h: true when this subchunk was evicted within the last `within_ms`. Read-only (a reload still counts once).
+#ifndef RES_PREFETCH_COOLDOWN_MS
+#define RES_PREFETCH_COOLDOWN_MS 6000UL
+#endif
+static bool worldPoolRecentlyEvicted(int32_t gx, int sy, int32_t gz, uint32_t now, uint32_t within_ms) {
+  for (unsigned i = 0; i < sizeof(pool_recent_evictions)/sizeof(pool_recent_evictions[0]); ++i) {
+    const PoolRecentEviction &e = pool_recent_evictions[i];
+    if (e.valid && e.gx == gx && e.gz == gz && e.sy == sy && (uint32_t)(now - e.when_ms) <= within_ms) return true;
+  }
+  return false;
 }
 
 static void worldStreamStatsReport();
@@ -1484,6 +1496,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     int best_d2 = 0x7FFFFFFF;
     int best_cx = -1, best_sy = -1, best_cz = -1;
     uint8_t best_class = RES_CLASS_REST;
+    const uint32_t now_cd = worldNowMs();
 
     for (int cz = 0; cz < active_cols_xz; cz++) {
       for (int cx = 0; cx < active_cols_xz; cx++) {
@@ -1495,6 +1508,11 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
             const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
             const uint8_t k = stream_order_view ? streamOrderClass(order, cx, sy, cz) : (uint8_t)RES_CLASS_REST;
             const uint32_t key = ((uint32_t)k << 24) | (uint32_t)d2;
+            // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago; only the
+            // bubble or a ray asking for it again does. Stops evict/prefetch ping-pong on small pools.
+            if (key < best_key && k > RES_CLASS_DEMAND && stream_order_view &&
+                worldPoolRecentlyEvicted((stream_offset_x >> 3) + cx, sy, (stream_offset_z >> 3) + cz, now_cd,
+                                         RES_PREFETCH_COOLDOWN_MS)) continue;
             if (key < best_key) {
               best_key = key;
               best_d2 = d2;

@@ -4,6 +4,10 @@ Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches proje
 Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64h — V64 tuning: prefetch leaves recently evicted subchunks alone
+**Timestamp:** 2026-12-14 07:57 WITA (UTC+08:00)
+With Load Order View, the view cone and the rest no longer load a subchunk the full pool evicted in the last 6 s; the bubble and ray demand still load at once. Host benchmark at 20 slots: walking reloads 18 % → 0 % and holes per frame 126 → 120; at 28 slots nothing gets worse. A full turn at 20 slots still cannot fill: the view needs about 30 data subchunks and the pool holds 16. 0 B DRAM, 0 B IRAM (probe build).
+Details: [V64h_Prefetch_Cooldown.md](version_history/V64h_Prefetch_Cooldown.md)
 # V64g — V64 R6 and R7 measured on the host: neither adopted
 **Timestamp:** 2026-12-13 15:25 WITA (UTC+08:00)
 `tests/cpp/residency_experiments.cpp` measures both experiments. R6: only 0.5 % of generated subchunks are one block kind all through (0.2 of 55 data subchunks in a 5x5 spawn window), so shared uniform slabs would save almost no pool slots. R7: a 16-block skip over empty 2x2-column groups cuts 6..35 % of the empty-space steps in a model ray march, but only 0.2..4.7 % of all steps. Firmware unchanged apart from the version.
