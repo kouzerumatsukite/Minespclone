@@ -547,9 +547,11 @@ struct Settings {
   // V63gs: Mux high = the rows a plane is shown on (A8 mux_high-1 where 64 / A8 3F was fixed), 16..64, 64 default.
   // Below 64 the planes skip the 64 - N rows where Mux low parks (with the owner's setup: the HUD rows); see
   // planeOffset / planeStartLine. /oled2.cfg version 11 (30 B; the spare byte keeps the size even).
-  uint8_t mux_high, spare;
+  // V63gw: one Mux high per plane (the owner: plane 0 on all 64 rows with the HUD, planes 1..3 on the 48 game rows).
+  // /oled2.cfg version 12 (32 B; a version 11 file gives every plane its one Mux high).
+  uint8_t mux_high[MAX_PLANES];
 };
-static_assert(sizeof(Settings) == 30, "Settings layout is saved in /oled2.cfg");
+static_assert(sizeof(Settings) == 32, "Settings layout is saved in /oled2.cfg");
 // V63fl: I2C transport speeds (LovyanGFX's I2C on the ESP8266), 400 kHz default as before.
 static const uint8_t I2C_CLOCK_COUNT = 12, I2C_CLOCK_DEFAULT = 3;
 static const uint16_t I2C_CLOCKS_KHZ[I2C_CLOCK_COUNT] PROGMEM = {100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500, 2000};
@@ -557,6 +559,7 @@ static inline uint32_t i2cClockHz(uint8_t i) {
   const uint8_t* p = (const uint8_t*)&I2C_CLOCKS_KHZ[i < I2C_CLOCK_COUNT ? i : I2C_CLOCK_DEFAULT];   // two byte reads (no pgm_read_word)
   return (uint32_t)(OLED2_RB(p) | (OLED2_RB(p + 1) << 8)) * 1000UL;
 }
+static const uint8_t SETTINGS_V11_SIZE = 30;             // V63gw: version 11 files (one Mux high for every plane)
 static const uint8_t SETTINGS_V10_SIZE = 28;             // V63gs: version 9..10 files (no Mux high: 64)
 static const uint8_t SETTINGS_V8_SIZE = 26;              // V63fi: version 7..8 files
 static const uint8_t SETTINGS_V6_SIZE = 24;              // V63ex: version 6 files
@@ -599,7 +602,7 @@ static Settings settingsDefault() {
   s.write_rev = WM_PAGES_FWD; s.release_page = 4;       // "Bottom pages" with the beam up
   s.disp_offset = 16; s.start_line = 48;
   s.show_mask = 0xFF; s.i2c_clock = I2C_CLOCK_DEFAULT;  // V63fi: every plane shown; V63fl: I2C 400 kHz
-  s.mux_high = MUX_HIGH_MAX; s.spare = 0;               // V63gs: the full 64 rows, as before
+  for (unsigned k = 0; k < MAX_PLANES; ++k) s.mux_high[k] = MUX_HIGH_MAX;   // V63gs: the full 64 rows, as before
   return s;
 }
 // V63eg: "SPI Lines" setting -> which pair bit drives SDA. Normal (0) = low bit on MOSI/SDA, as measured on the ESP8266.
@@ -622,10 +625,34 @@ static inline uint16_t planeTimeStep(uint16_t t10, int dir) {
   }
   return t10;
 }
+// V63gw: Mux high per plane. "Cut" = some plane in use (below the bit depth) has fewer than 64 rows; "mixed" = the
+// planes in use differ, so each plane sends its own mux, offset and start line even with Mux sync Off.
+static inline uint8_t muxHighOf(const Settings& s, unsigned k) {
+  const uint8_t h = s.mux_high[k < MAX_PLANES ? k : 0];
+  return h >= MUX_HIGH_MIN && h <= MUX_HIGH_MAX ? h : MUX_HIGH_MAX;
+}
+static inline bool muxHighCut(const Settings& s) {
+  for (unsigned k = 0; k < s.bits && k < MAX_PLANES; ++k) if (muxHighOf(s, k) < MUX_HIGH_MAX) return true;
+  return false;
+}
+static inline bool muxHighMixed(const Settings& s) {
+  for (unsigned k = 1; k < s.bits && k < MAX_PLANES; ++k) if (muxHighOf(s, k) != muxHighOf(s, 0)) return true;
+  return false;
+}
+static inline uint8_t muxHighMax(const Settings& s) {    // the slowest frame (timing waits)
+  uint8_t m = muxHighOf(s, 0);
+  for (unsigned k = 1; k < s.bits && k < MAX_PLANES; ++k) if (muxHighOf(s, k) > m) m = muxHighOf(s, k);
+  return m;
+}
+static inline uint8_t muxHighMin(const Settings& s) {
+  uint8_t m = muxHighOf(s, 0);
+  for (unsigned k = 1; k < s.bits && k < MAX_PLANES; ++k) if (muxHighOf(s, k) < m) m = muxHighOf(s, k);
+  return m;
+}
 static inline bool muxLowUsed(const Settings& s) { return s.mux_sync == MUX_PULSE || s.mux_sync == MUX_PARK || s.mux_sync == MUX_PARKW; }
 // lowRestoreNeeded: see planeOffset (V63gs).
-static inline bool lowRestoreNeeded(const Settings& s) { return muxLowUsed(s) && (s.scan_flip || s.mux_high < 64); }
-static inline bool lowMapWithPark(const Settings& s) { return muxLowUsed(s) && !s.scan_flip && s.mux_high < 64; }
+static inline bool lowRestoreNeeded(const Settings& s) { return muxLowUsed(s) && (s.scan_flip || muxHighCut(s)); }
+static inline bool lowMapWithPark(const Settings& s) { return muxLowUsed(s) && !s.scan_flip && muxHighCut(s); }
 // V63ep: the low-mux transaction (pulse or park). With the C8h scan, MUX N shows RAM rows N-1..0 on COM0..N-1,
 // which (planes mirrored) is the top of the picture: the owner saw the HUD ghosted into the bottom 16 rows at
 // Mux low 16. A display start line of 64 - N makes those COMs show RAM rows 63..64-N, the same rows they show at
@@ -656,11 +683,10 @@ static inline uint8_t lowStartLine(const Settings& s) {
 // light every row once. Row model (datasheet: D3 D moves COM D to COM 0; ROW r = RAM r + S):
 //   C0h: COM c <- ROW (c + D) & 63.  C8h: COM c <- ROW N-1-((c + D) & 63).  Checked in tests/cpp/oled2_stream_test.cpp.
 // At H = 64 every value below equals the base one, so nothing changes for saved setups.
-static inline bool muxHighCut(const Settings& s) { return s.mux_high < MUX_HIGH_MAX; }
-static inline uint8_t muxHighCmd(const Settings& s) { return (uint8_t)(s.mux_high - 1U); }
-static inline uint8_t planeOffset(const Settings& s) { return (uint8_t)((s.disp_offset + s.mux_high) & 63U); }
-static inline uint8_t planeStartLine(const Settings& s) {
-  return (uint8_t)(0x40 | ((s.start_line + (s.scan_flip ? 0U : 64U - s.mux_high)) & 63U));
+static inline uint8_t muxHighCmd(const Settings& s, unsigned k) { return (uint8_t)(muxHighOf(s, k) - 1U); }
+static inline uint8_t planeOffset(const Settings& s, unsigned k) { return (uint8_t)((s.disp_offset + muxHighOf(s, k)) & 63U); }
+static inline uint8_t planeStartLine(const Settings& s, unsigned k) {
+  return (uint8_t)(0x40 | ((s.start_line + (s.scan_flip ? 0U : 64U - muxHighOf(s, k))) & 63U));
 }
 // V63gs: a low-mux phase needs its own row mapping (start line, and the base offset under Mux high): C8h (V63ep) or Mux
 // high below 64. With C8h it goes out one frame after the low mux (V63eq: startLineWaitUs, the mid transaction), with
@@ -673,15 +699,17 @@ static unsigned lowRestoreCommands(const Settings& s, uint8_t* out) {
   out[n++] = lowStartLine(s);
   return n;
 }
-// Plane phase: A8 (H-1), and after a low-mux phase that changed the mapping, [D3 D+H] (Mux high < 64) + the plane's
-// start line. Empty with Mux sync Off (the setup already holds them). Up to 5 bytes.
-static unsigned planeMuxCommands(const Settings& s, uint8_t* out) {
-  if (s.mux_sync == MUX_OFF) return 0;
+// Plane k's phase: A8 (H-1), and after a low-mux phase that changed the mapping or when the planes' Mux high differ
+// (V63gw), [D3 D+H] (some plane below 64) + the plane's start line. Empty with Mux sync Off and one Mux high for all
+// (the setup already holds them). Up to 5 bytes.
+static unsigned planeMuxCommands(const Settings& s, unsigned k, uint8_t* out) {
+  const bool mixed = muxHighMixed(s);
+  if (s.mux_sync == MUX_OFF && !mixed) return 0;
   unsigned n = 0;
-  out[n++] = 0xA8; out[n++] = muxHighCmd(s);
-  if (lowRestoreNeeded(s)) {
-    if (muxHighCut(s)) { out[n++] = 0xD3; out[n++] = planeOffset(s); }
-    out[n++] = planeStartLine(s);
+  out[n++] = 0xA8; out[n++] = muxHighCmd(s, k);
+  if (lowRestoreNeeded(s) || mixed) {
+    if (muxHighCut(s)) { out[n++] = 0xD3; out[n++] = planeOffset(s, k); }
+    out[n++] = planeStartLine(s, k);
   }
   return n;
 }
@@ -717,7 +745,7 @@ static uint32_t parkwShowUs(const Settings& s) {
   const unsigned hz = refreshEstimateHz(s);
   uint32_t f = (uint32_t)(1250000UL / (hz ? hz : 1U));   // a frame, x1.25
   if (s.osc < 8) f *= 2U;
-  const uint32_t pastN = f * (uint32_t)(s.mux_low + 2U) / (s.mux_high ? s.mux_high : 64U) + 300U;   // V63gs: a frame is Mux high rows
+  const uint32_t pastN = f * (uint32_t)(s.mux_low + 2U) / muxHighMax(s) + 300U;   // V63gs: a frame is Mux high rows (V63gw: the tallest)
   const uint32_t pt = planeUs(s);
   return pt > pastN ? pt : pastN;
 }
@@ -736,9 +764,9 @@ static void settingsClamp(Settings& s) {
   if (s.spi_clock >= SPI_CLOCK_COUNT) s.spi_clock = SPI_CLOCK_COUNT - 1;
   s.sda_swap &= 1; s.double_buf &= 1; s.scan_flip &= 1; s.vcomh &= 3; s.osc &= 15;
   if (s.mux_sync > MUX_PARKW) s.mux_sync = d.mux_sync;
-  if (s.mux_high < MUX_HIGH_MIN || s.mux_high > MUX_HIGH_MAX) s.mux_high = d.mux_high;   // V63gs
-  if (s.mux_low < 1 || s.mux_low > 64) s.mux_low = d.mux_low;   // V63ex: 1..64
-  if (s.mux_low > s.mux_high) s.mux_low = s.mux_high;   // V63gs: the park is never taller than the plane
+  for (unsigned k = 0; k < MAX_PLANES; ++k)             // V63gs; V63gw: per plane
+    if (s.mux_high[k] < MUX_HIGH_MIN || s.mux_high[k] > MUX_HIGH_MAX) s.mux_high[k] = MUX_HIGH_MAX;
+  if (s.mux_low < 1 || s.mux_low > 64) s.mux_low = d.mux_low;   // V63ex: 1..64 (V63gw: no longer capped at Mux high)
   s.disp_offset &= 63; s.start_line &= 63;
   if (s.mux_hold_us > MUX_HOLD_MAX) s.mux_hold_us = d.mux_hold_us;
   if (s.plane_t10 > PLANE_T10_MAX) s.plane_t10 = PLANE_T10_MAX;
@@ -754,10 +782,10 @@ static unsigned setupCommands(const Settings& s, uint8_t* out) {
   out[2] = 0xD9; out[3] = (uint8_t)((s.precharge2 << 4) | s.precharge1);
   out[4] = 0xDB; out[5] = VCOMH_CODES[s.vcomh & 3];
   out[6] = s.scan_flip ? 0xC8 : 0xC0;                    // V63en: COM scan direction (the library's init uses C0h)
-  out[7] = 0xD3; out[8] = planeOffset(s);                // V63ex: display offset (V63gs: for Mux high, = the base at 64)
-  out[9] = planeStartLine(s);                            // V63ex: display start line (V63gs: idem)
-  if (!muxHighCut(s)) return 10;
-  out[10] = 0xA8; out[11] = muxHighCmd(s);               // V63gs: the clean list set 64 rows
+  out[7] = 0xD3; out[8] = planeOffset(s, 0);             // V63ex: display offset (V63gs: for Mux high, = the base at 64)
+  out[9] = planeStartLine(s, 0);                         // V63ex: display start line (V63gs: idem; V63gw: plane 0's)
+  if (muxHighOf(s, 0) >= MUX_HIGH_MAX) return 10;
+  out[10] = 0xA8; out[11] = muxHighCmd(s, 0);            // V63gs: the clean list set 64 rows
   return 12;
 }
 // V63el: what a grey session sends before its first plane: the clean-state list (fade/zoom/scroll off, 64 MUX, no
@@ -790,11 +818,13 @@ static unsigned sessionCommands(const Settings& s, uint8_t* out) {
 }
 // Panel refresh estimate: Fosc / (divider x (P1 + P2 + 50) x Mux high rows), with the datasheet's typical Fosc of about
 // 370 kHz at the default oscillator setting 8 (other settings: the same formula, so only a rough guide).
-// V63gs: Mux high rows (was 64): 48 rows scan 4/3 as often.
-static unsigned refreshEstimateHz(const Settings& s) {
-  const unsigned long rows = s.mux_high >= 1 && s.mux_high <= 64 ? s.mux_high : 64UL;
+// V63gs: Mux high rows (was 64): 48 rows scan 4/3 as often. V63gw: per plane; without rows, the tallest plane's
+// (the slowest frame, which the timing waits must cover).
+static unsigned refreshEstimateHz(const Settings& s, unsigned rows) {
+  if (rows < 1 || rows > 64) rows = 64;
   return (unsigned)(370000UL / ((unsigned long)s.divider * (s.precharge1 + s.precharge2 + 50U) * rows));
 }
+static unsigned refreshEstimateHz(const Settings& s) { return refreshEstimateHz(s, muxHighMax(s)); }
 
 // V63er: tuning-demo "Show plane" mask (bit k = plane k shown, 1..15). Not part of Settings and never saved: it
 // starts at 15 (all) with every demo and outside the demo it stays 15.
@@ -806,10 +836,12 @@ static inline uint8_t showMaskFor(uint8_t m, uint8_t bits) {
 }
 // HUD rows. Plane brightness rows exist only for planes in use; SPI rows say n/a on the I2C transport.
 enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3, R_SHOW, R_TRANSPORT, R_I2C_CLOCK, R_SPI_CLOCK, R_LINES,
-                     R_BUFFER, R_PLANE_TIME, R_MUX, R_MUX_HIGH, R_MUX_LOW, R_MUX_HOLD, R_PRE1, R_PRE2, R_OSC, R_DIVIDER, R_VCOMH,
-                     R_SCAN, R_OFFSET, R_START, R_WORDER, R_RELEASE, R_RESET, R_COUNT };   // V63gs: R_MUX_HIGH; V63ex: R_OFFSET, R_START   // V63en: R_SCAN, V63et: R_WORDER, R_RELEASE
+                     R_BUFFER, R_PLANE_TIME, R_MUX, R_MUX_HIGH, R_MUX_HIGH1, R_MUX_HIGH2, R_MUX_HIGH3, R_MUX_LOW, R_MUX_HOLD, R_PRE1,
+                     R_PRE2, R_OSC, R_DIVIDER, R_VCOMH,
+                     R_SCAN, R_OFFSET, R_START, R_WORDER, R_RELEASE, R_RESET, R_COUNT };   // V63gs: R_MUX_HIGH (V63gw: plane 0's, 1..3 after it); V63ex: R_OFFSET, R_START   // V63en: R_SCAN, V63et: R_WORDER, R_RELEASE
 static inline bool rowVisible(uint8_t r, const Settings& s) {
   if (r >= R_PLANE0 && r <= R_PLANE3) return (unsigned)(r - R_PLANE0) < s.bits;
+  if (r >= R_MUX_HIGH && r <= R_MUX_HIGH3) return (unsigned)(r - R_MUX_HIGH) < s.bits;   // V63gw
   if (r == R_MUX_LOW || r == R_MUX_HOLD) return muxLowUsed(s);
   if (r == R_RELEASE) return s.mux_sync == MUX_PARKW || s.mux_sync == MUX_PARK;   // V63et, V63eu: Park too
   return true;
@@ -821,7 +853,7 @@ static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visibl
 static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_t ln, char* value, size_t vn) {
   static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Show plane", "Transport", "I2C speed",
                                                    "SPI speed", "SPI lines", "Buffering", "Plane time", "Mux sync",
-                                                   "Mux high", "Mux low", "Mux hold", "Precharge 1", "Precharge 2", "Osc freq",
+                                                   "Mux high 0", "Mux high 1", "Mux high 2", "Mux high 3", "Mux low", "Mux hold", "Precharge 1", "Precharge 2", "Osc freq",
                                                    "Divider", "VCOMH", "Beam", "Disp offset", "Start line", "Write order", "Release at", "Reset defaults"};
   if (r < R_COUNT) copyP(label, ln, LABELS[r]); else copyP(label, ln, PSTR("?"));
   // V63fh: every text and format below lives in flash (PSTR); %s arguments are RAM copies.
@@ -885,7 +917,8 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     }
     case R_MUX: copyP(value, vn, s.mux_sync == MUX_PARKW ? PSTR("Park+write") : s.mux_sync == MUX_PARK ? PSTR("Park") : s.mux_sync == MUX_PULSE ? PSTR("Pulse") :
                                  s.mux_sync == MUX_REWRITE ? PSTR("Rewrite") : PSTR("Off")); break;
-    case R_MUX_HIGH: snprintf_P(value, vn, PSTR("%u rows A8 %02X"), (unsigned)s.mux_high, (unsigned)muxHighCmd(s)); break;   // V63gs
+    case R_MUX_HIGH: case R_MUX_HIGH1: case R_MUX_HIGH2: case R_MUX_HIGH3:   // V63gs; V63gw: per plane
+      snprintf_P(value, vn, PSTR("%u rows A8 %02X"), (unsigned)muxHighOf(s, r - R_MUX_HIGH), (unsigned)muxHighCmd(s, r - R_MUX_HIGH)); break;
     case R_MUX_LOW: snprintf_P(value, vn, PSTR("%u rows A8 %02X"), (unsigned)s.mux_low, (unsigned)(s.mux_low - 1)); break;
     case R_MUX_HOLD: {
       // V63eq: "!" = too short for the C8h start line (the beam cannot wrap within the hold): the parked rows ghost.
@@ -898,7 +931,10 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_PRE1: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.precharge1); break;
     case R_PRE2: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.precharge2); break;
     case R_OSC: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.osc); break;
-    case R_DIVIDER: snprintf_P(value, vn, PSTR("1/%u ~%uHz"), (unsigned)s.divider, refreshEstimateHz(s)); break;
+    case R_DIVIDER:                                     // V63gw: "1/1 ~105-140Hz" when the planes' Mux high differ
+      if (muxHighMixed(s)) snprintf_P(value, vn, PSTR("1/%u ~%u-%uHz"), (unsigned)s.divider, refreshEstimateHz(s), refreshEstimateHz(s, muxHighMin(s)));
+      else snprintf_P(value, vn, PSTR("1/%u ~%uHz"), (unsigned)s.divider, refreshEstimateHz(s));
+      break;
     case R_VCOMH: snprintf_P(value, vn, PSTR("%02X"), (unsigned)VCOMH_CODES[s.vcomh & 3]); break;
     default: copyP(value, vn, PSTR("L/R")); break;
   }
@@ -907,7 +943,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
 enum Change : uint8_t { CH_NONE = 0, CH_DRAW = 1, CH_HEADS = 2, CH_SETUP = 4, CH_RESTART = 8, CH_REINIT = 16 };   // V63ff: REINIT = full panel init too
 // V63ej: rows that may auto-repeat while Left/Right is held (cheap to apply; no panel restart, demo world or toggle).
 static inline bool rowRepeats(uint8_t r) {
-  return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_SHOW || r == R_RELEASE || r == R_OFFSET || r == R_START || r == R_PLANE_TIME || r == R_MUX_HIGH || r == R_MUX_LOW || r == R_MUX_HOLD ||
+  return (r >= R_PLANE0 && r <= R_PLANE3) || r == R_SHOW || r == R_RELEASE || r == R_OFFSET || r == R_START || r == R_PLANE_TIME || (r >= R_MUX_HIGH && r <= R_MUX_HIGH3) || r == R_MUX_LOW || r == R_MUX_HOLD ||
          r == R_PRE1 || r == R_PRE2 || r == R_OSC || r == R_DIVIDER || r == R_SPI_CLOCK || r == R_I2C_CLOCK;
 }
 // V63ej: plane brightness steps by 1 per press; while held it speeds up (repeat = how many repeats so far).
@@ -942,11 +978,12 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
     case R_PLANE_TIME: s.plane_t10 = planeTimeStep(s.plane_t10, d); return CH_HEADS;
     case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PARKW); return CH_HEADS;
-    case R_MUX_HIGH:                                    // V63gs: 16..64, Mux low follows it down
-      s.mux_high = (uint8_t)wrap(s.mux_high + d, MUX_HIGH_MIN, MUX_HIGH_MAX);
-      if (s.mux_low > s.mux_high) s.mux_low = s.mux_high;
+    case R_MUX_HIGH: case R_MUX_HIGH1: case R_MUX_HIGH2: case R_MUX_HIGH3: {   // V63gs: 16..64; V63gw: per plane
+      uint8_t& h = s.mux_high[r - R_MUX_HIGH];
+      h = (uint8_t)wrap(h + d, MUX_HIGH_MIN, MUX_HIGH_MAX);
       return CH_SETUP | CH_HEADS;
-    case R_MUX_LOW: s.mux_low = (uint8_t)wrap(s.mux_low + d, 1, s.mux_high); return CH_HEADS;   // V63ex: 1..64; V63gs: up to Mux high
+    }
+    case R_MUX_LOW: s.mux_low = (uint8_t)wrap(s.mux_low + d, 1, 64); return CH_HEADS;   // V63ex: 1..64 (V63gw: not capped)
     case R_OFFSET: s.disp_offset = (uint8_t)wrap(s.disp_offset + d, 0, 63); return CH_SETUP | CH_HEADS;   // V63ex
     case R_START: s.start_line = (uint8_t)wrap(s.start_line + d, 0, 63); return CH_SETUP | CH_HEADS;
     case R_MUX_HOLD: s.mux_hold_us = muxHoldStep(s.mux_hold_us, d); return CH_HEADS;
