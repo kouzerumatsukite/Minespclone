@@ -6,6 +6,9 @@
  * Controls: wheel zooms, left drag orbits (horizontal; vertical drag tilts), right drag,
  * middle drag or Shift + left drag pans, double click resets the view.
  *
+ * Fills / Outlines buttons and a map.html-style cutaway (axis, keep lower / upper side or one slice, index slider)
+ * thin out the view (V63ha).
+ *
  * Adding a state (V64): set a free bit (8..15) in chunkInspectCell() in engine/simulator.cpp,
  * then add a row to STATES (a fill colour) or MARKS (an outline drawn on top), placed by priority.
  */
@@ -111,13 +114,15 @@ function createWebGLRenderer(canvas){
 }
 
 function createChunkInspector(lab,els,storage){
-  const {canvas,glCanvas,legend,details,follow,renderer}=els;
+  const {canvas,glCanvas,legend,details,follow,renderer,fillsToggle,edgesToggle,cutMode,cutAxis,cutIndex,cutLabel}=els;
   const ctx=canvas.getContext('2d');
   let glState=null,glNote='';
-  const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,renderer:'webgl',hidden:{}};
+  const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,renderer:'webgl',fills:true,edges:true,cut:'none',cutAxis:'z',cutIndex:0,hidden:{}};
   let snap=null,lastPull=0,centers=[],hover=-1,drag=null,missing=false,counts={};
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
   if(view.renderer!=='2d')view.renderer='webgl';
+  if(!['none','low','high','plane'].includes(view.cut))view.cut='none';
+  if(!['x','y','z'].includes(view.cutAxis))view.cutAxis='z';
   if(follow)follow.checked=view.follow;
   // WebGL is the default; Canvas 2D is used when it is chosen, or when WebGL can't start or its context is lost.
   const useGL=()=>view.renderer==='webgl'&&!!glState&&!glState.lost;
@@ -142,6 +147,15 @@ function createChunkInspector(lab,els,storage){
   const save=()=>{try{storage&&storage.setItem(STORAGE_KEY,JSON.stringify(view));}catch(e){}};
 
   const stateOf=v=>{for(let i=0;i<STATES.length;i++)if(STATES[i].test(v))return i;return STATES.length-1;};
+  // Cutaway (V63ha), as in map.html: keep the cells on one side of a plane across X, Y or Z, or only that plane.
+  const cutMax=()=>snap&&snap.cols?(view.cutAxis==='y'?snap.subY:snap.cols)-1:0;
+  // The cut as a chunk coordinate in the world (X and Z add the streaming offset), e.g. "Z 16".
+  function cutWorld(){const k=Math.max(0,Math.min(cutMax(),view.cutIndex|0)),off=snap?(view.cutAxis==='x'?snap.offsetX>>3:view.cutAxis==='z'?snap.offsetZ>>3:0):0;return `${view.cutAxis.toUpperCase()} ${k+off}`;}
+  function kept(cx,y,cz){
+    if(view.cut==='none')return true;
+    const i=view.cutAxis==='x'?cx:view.cutAxis==='y'?y:cz,k=Math.max(0,Math.min(cutMax(),view.cutIndex|0));
+    return view.cut==='low'?i<=k:view.cut==='high'?i>=k:i===k;
+  }
   const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
   const norm=a=>{const n=Math.hypot(a[0],a[1],a[2])||1;return [a[0]/n,a[1]/n,a[2]/n];};
@@ -196,16 +210,16 @@ function createChunkInspector(lab,els,storage){
       const per=STATES.map(()=>[]),perMark=MARKS.map(()=>[]);
       for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
         const v=cells[(cz*n+cx)*sy+y],s=stateOf(v);counts[STATES[s].id]++;
-        MARKS.forEach((m,i)=>{if(m.test(v)){counts[m.id]++;if(!view.hidden[m.id]&&!view.hidden[STATES[s].id])perMark[i].push(cx*CHUNK,y*CHUNK,cz*CHUNK);}});
-        if(view.hidden[STATES[s].id])continue;
+        MARKS.forEach((m,i)=>{if(m.test(v)){counts[m.id]++;if(!view.hidden[m.id]&&!view.hidden[STATES[s].id]&&kept(cx,y,cz))perMark[i].push(cx*CHUNK,y*CHUNK,cz*CHUNK);}});
+        if(view.hidden[STATES[s].id]||!kept(cx,y,cz))continue;
         per[s].push(cx*CHUNK,y*CHUNK,cz*CHUNK);
         const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
       }
       const size=CHUNK-2*INSET,groups=[{kind:'foot',cells:new Float32Array([0,0,0]),color:hexRGBA('#2a3a4a',1),size:n*CHUNK,inset:0,cull:false}];
       for(let s=STATES.length-1;s>=0;s--){
         const st=STATES[s],at=new Float32Array(per[s]);if(!at.length)continue;
-        if(st.fill)groups.push({kind:'tri',cells:at,color:hexRGBA(st.color,st.fill),size,inset:INSET});
-        groups.push({kind:'lines',cells:at,color:hexRGBA(st.color,st.edge),size,inset:INSET});
+        if(st.fill&&view.fills)groups.push({kind:'tri',cells:at,color:hexRGBA(st.color,st.fill),size,inset:INSET});
+        if(view.edges||!st.fill)groups.push({kind:'lines',cells:at,color:hexRGBA(st.color,view.edges?st.edge:st.edge*.5),size,inset:INSET});
       }
       // Marks: two outlines, as GL lines are one pixel wide where Canvas 2D draws them two pixels wide.
       MARKS.forEach((m,i)=>{const at=new Float32Array(perMark[i]);if(!at.length)return;for(const k of [INSET,INSET*.6])groups.push({kind:'lines',cells:at,color:hexRGBA(m.color,1),size:CHUNK-2*k,inset:k});});
@@ -218,7 +232,7 @@ function createChunkInspector(lab,els,storage){
       for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
         const v=cells[(cz*n+cx)*sy+y],s=stateOf(v);counts[STATES[s].id]++;
         MARKS.forEach(m=>{if(m.test(v))counts[m.id]++;});
-        if(view.hidden[STATES[s].id])continue;
+        if(view.hidden[STATES[s].id]||!kept(cx,y,cz))continue;
         const lo=[cx*CHUNK+INSET,y*CHUNK+INSET,cz*CHUNK+INSET],hi=[cx*CHUNK+CHUNK-INSET,y*CHUNK+CHUNK-INSET,cz*CHUNK+CHUNK-INSET];
         const faces=boxFaces(cam,lo,hi);if(!faces)continue;
         for(const q of faces){if(STATES[s].fill)quad(fills[s],q);quad(edges[s],q);}
@@ -226,12 +240,12 @@ function createChunkInspector(lab,els,storage){
         const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
       }
       // Back to front by state: unloaded first so loaded chunks read on top.
-      for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}ctx.strokeStyle=rgba(st.color,st.edge);ctx.lineWidth=scale;ctx.stroke(edges[s]);}
+      for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill&&view.fills){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}if(view.edges||!st.fill){ctx.strokeStyle=rgba(st.color,view.edges?st.edge:st.edge*.5);ctx.lineWidth=scale;ctx.stroke(edges[s]);}}
       MARKS.forEach((m,i)=>{ctx.strokeStyle=m.color;ctx.lineWidth=2*scale;ctx.stroke(marks[i]);});
     }
     drawPlayer(cam,scale);
     if(hover>=0&&centers[hover]){const c=centers[hover],faces=boxFaces(cam,[c.cx*CHUNK,c.sy*CHUNK,c.cz*CHUNK],[c.cx*CHUNK+CHUNK,c.sy*CHUNK+CHUNK,c.cz*CHUNK+CHUNK]);if(faces){ctx.strokeStyle='#ffffff';ctx.lineWidth=2*scale;ctx.beginPath();for(const q of faces)quad(ctx,q);ctx.stroke();}}
-    updateLegend();updateDetails();
+    updateLegend();updateDetails();syncControls();
   }
 
   function drawPlayer(cam,scale){
@@ -273,7 +287,7 @@ function createChunkInspector(lab,els,storage){
   function updateDetails(){
     if(!details)return;
     const s=snap,p=s.player,gx=Math.floor(p.x/CHUNK)+(s.offsetX>>3),gz=Math.floor(p.z/CHUNK)+(s.offsetZ>>3);
-    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''));
+    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`);
     const c=centers[hover];
     if(c)text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
     else text+='\nHover a chunk for its state. Wheel zooms, drag orbits, right drag or Shift + drag pans, double click resets.';
@@ -303,6 +317,26 @@ function createChunkInspector(lab,els,storage){
   canvas.ondblclick=()=>resetView();
   const wheel=e=>{if(e.preventDefault)e.preventDefault();if(!snap||!snap.cols)return;const span=snap.cols*CHUNK;view.dist=Math.max(4,Math.min(span*4,(view.dist||span*.7)*Math.exp((e.deltaY||0)*.0012)));save();draw();};
   if(canvas.addEventListener)canvas.addEventListener('wheel',wheel,{passive:false});else canvas.onwheel=wheel;
+  // Fills / Outlines toggle buttons. With both off a state with no fill (unloaded) still shows faint outlines.
+  function syncControls(){
+    if(fillsToggle&&fillsToggle.setAttribute)fillsToggle.setAttribute('aria-pressed',String(view.fills));
+    if(edgesToggle&&edgesToggle.setAttribute)edgesToggle.setAttribute('aria-pressed',String(view.edges));
+    if(cutMode)cutMode.value=view.cut;
+    if(cutAxis)cutAxis.value=view.cutAxis;
+    const max=cutMax();view.cutIndex=Math.max(0,Math.min(max,view.cutIndex|0));
+    if(cutIndex){cutIndex.min='0';cutIndex.max=String(max);cutIndex.value=String(view.cutIndex);}
+    if(cutLabel)cutLabel.textContent=snap&&snap.cols?cutWorld()+(view.cut==='none'?' (off)':''):'';
+  }
+  if(fillsToggle)fillsToggle.onclick=()=>{view.fills=!view.fills;save();syncControls();draw();};
+  if(edgesToggle)edgesToggle.onclick=()=>{view.edges=!view.edges;save();syncControls();draw();};
+  if(cutMode)cutMode.onchange=()=>{view.cut=cutMode.value;save();syncControls();draw();};
+  if(cutAxis)cutAxis.onchange=()=>{
+    // Keep the cut near the player's cell on the new axis.
+    view.cutAxis=cutAxis.value;
+    if(snap&&snap.cols){const p=snap.player;view.cutIndex=view.cutAxis==='x'?Math.floor(p.x/CHUNK):view.cutAxis==='y'?Math.floor((p.y+1)/CHUNK):Math.floor(p.z/CHUNK);}
+    save();syncControls();draw();
+  };
+  if(cutIndex)cutIndex.oninput=()=>{view.cutIndex=+cutIndex.value|0;if(view.cut==='none')view.cut='low';save();syncControls();draw();};
   if(follow)follow.onchange=()=>{
     // Keep the camera where it is while switching between a free orbit and one that turns with the player.
     const py=snap?snap.player.yaw+Math.PI:0;view.yaw+=follow.checked?-py:py;view.follow=follow.checked;save();draw();

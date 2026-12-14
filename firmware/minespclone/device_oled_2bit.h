@@ -36,24 +36,26 @@ static void settingsLoad();
 static bool settingsSave();
 static const char* transportName(uint8_t t);
 
-// V63gz: Grey Settings, the tuning rows as an ordinary menu page (OLED Special Mode > Grey Settings), so they can be
+// V63hd: Grey Settings, the tuning rows as an ordinary menu page (OLED Special Mode > Grey Settings), so they can be
 // changed without starting grey mode. The page walks the same row list as the demo HUD (rowVisible / rowText /
 // rowAdjust in oled_2bit_core.h): a row added there shows on both, with nothing to keep in step here. Like the demo
 // it edits `live`; Apply settings saves it (saved = live, /oled2.cfg), Back drops what was not applied.
+// V63hd: like the demo, the page shows one list at a time: the main list (PAGE_MAIN) or plane k's page (V63hc rows).
+static uint8_t menu_page = PAGE_MAIN;
 static int menuRowCount() {                   // rows shown for the current settings (fewer bits hide plane rows)
   int n = 0;
-  for (uint8_t r = 0; r < R_COUNT; ++r) n += rowVisible(r, live) ? 1 : 0;
+  for (uint8_t r = 0; r < R_COUNT; ++r) n += rowVisible(r, live, menu_page) ? 1 : 0;
   return n;
 }
 static uint8_t menuRowAt(int index) {         // the index-th shown row, R_COUNT past the end
   for (uint8_t r = 0; r < R_COUNT; ++r)
-    if (rowVisible(r, live) && index-- == 0) return r;
+    if (rowVisible(r, live, menu_page) && index-- == 0) return r;
   return R_COUNT;
 }
 static int menuIndexOfRow(uint8_t row) {      // where a row is in the list; -1 when it is hidden
   int i = 0;
   for (uint8_t r = 0; r < R_COUNT; ++r) {
-    if (!rowVisible(r, live)) continue;
+    if (!rowVisible(r, live, menu_page)) continue;
     if (r == row) return i;
     ++i;
   }

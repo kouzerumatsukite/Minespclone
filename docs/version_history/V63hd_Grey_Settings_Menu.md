@@ -1,9 +1,9 @@
-# V63gz — Grey Settings: the grey tuning rows as an ordinary menu page
+# V63hd — Grey Settings: the grey tuning rows as an ordinary menu page
 
-**Timestamp:** 2026-12-14 08:35 WITA (UTC+08:00)
+**Timestamp:** 2026-12-14 14:15 WITA (UTC+08:00)
 
 The owner asked for a way to change the grey OLED tuning without entering grayscale mode, from the ordinary menu UI,
-with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63gy (Mux high per plane, PR 13).
+with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63hc (plane pages, PR 13). First written as V63hd; renumbered after V63ha, V63hb and V63hc.
 
 ## Menu
 - **Others > Experimental > OLED Special Mode > Grey Settings** (new, between Tuning Demo and SPI Probe).
@@ -19,6 +19,14 @@ with the list shared with the tuning demo's menu so nothing is duplicated. Built
 - **Back** (or leaving the page any other way) drops changes that were not applied (value `drops changes`) and logs
   `[OLED2] Grey Settings closed, changes dropped`.
 - Each change logs `[UI] GREY SETTINGS menu | setting <row>: <old> -> <new>`.
+
+## Plane pages (V63hc)
+- The main list shows **Plane k rows** like the demo. Left/Right (or Select) on it opens **PLANE k ROWS**: that plane's
+  Mux high, Offset and Start nudges and Back, read from the same V63hc page rows as the demo (`rowVisible(r, s, k)`,
+  `rowOpenTarget`). A plane's page has no Apply / Back items; its own Back row (or Left/Right on it) returns to
+  Plane k rows on the main list. Up/Down wrap within the page. A held key never flips pages.
+- Leaving Grey Settings, or opening it again, starts on the main list. Apply and Back on the main list cover the
+  page changes too.
 
 ## Tuning demo keys (owner's ask)
 - In the tuning demo **Up/Down now pick the row** (Down = next) and **Left/Right change its value** (Right = +1),
@@ -36,19 +44,19 @@ other page draws as before.
 ## Code
 - `menu_database.h`: `MENU_PAGE_OLED2_SETTINGS`, items `MENU_ITEM_OLED2_SETTINGS`, `_SET_ROW`, `_SET_APPLY`,
   `_SET_BACK`. `device_session.h`: `STATE_MENU_OLED2_SETTINGS` (21).
-- `device_oled_2bit.h`: `oled2::menuRowCount`, `menuRowAt`, `menuIndexOfRow` (visible rows in `rowStep` order),
-  `liveChanged`.
+- `device_oled_2bit.h`: `oled2::menu_page`, `menuRowCount`, `menuRowAt`, `menuIndexOfRow` (visible rows of that page in
+  `rowStep` order), `liveChanged`.
 - `device_ui.h`: dynamic page (like Log files), the window, `menuO2SettingRow`, Apply / Back.
 - `device_ui_tft.h`, `device_ui_oled.h`: items read from `menu_window_base`.
 
 ## Cost
-- DRAM: +4 B (`menu_window_base`); the names and descriptions are in flash. No IRAM code added. Not built for the
+- DRAM: +5 B (`menu_window_base`, `oled2::menu_page`); the names and descriptions are in flash. No IRAM code added. Not built for the
   ESP8266 yet, so these are counted from the source, not measured.
 
 ## Tests
 - New `tests/ui/oled2_settings_menu_test.cpp` (ASan / UBSan, in `tests/ui/run.sh`): same rows and texts as the demo,
   window and both renderers at every cursor, wrap, Left/Right change `live` only with no panel commands, log line,
-  held repeat, bit depth 2→1→3 hides and shows the plane rows, Mux sync Off hides Mux low / hold, Apply saves and
+  held repeat, bit depth 2→1→3 hides and shows the plane rows, Mux sync Off hides Mux low / hold, plane pages open / adjust / wrap / Back, Apply saves and
   reads back, Back drops changes, the Tuning Demo starts from the applied values, short pages keep base 0.
 - `oled2_menu_test`: OLED Special Mode has 5 rows; demo key helpers and the held-key test use the new keys.
 - Host only: not compiled for the ESP8266, not run on the board.

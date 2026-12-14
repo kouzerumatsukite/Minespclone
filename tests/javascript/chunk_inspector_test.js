@@ -68,6 +68,30 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   // Losing the WebGL context falls back to Canvas 2D; a restored context switches back.
   rec.listeners.webglcontextlost({preventDefault(){}});assert.equal(layered.renderer(),'2d');assert(opt.disabled);
   rec.listeners.webglcontextrestored();assert.equal(layered.renderer(),'webgl');assert(!opt.disabled);
+  // V63ha: Fills / Outlines toggles and the cutaway thin out what is drawn.
+  {
+    const {rec:r3,canvas:gc3}=mockGL(),m3=new Map(),st3={getItem:k=>m3.get(k)??null,setItem:(k,v)=>m3.set(k,String(v))};
+    const btn=()=>({attrs:{},setAttribute(k,v){this.attrs[k]=v}});
+    const fillsT=btn(),edgesT=btn(),cutMode={value:'none'},cutAxis={value:'z'},cutIndex={value:'0'},cutLabel={textContent:''};
+    const ci=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:gc3,details:{textContent:''},fillsToggle:fillsT,edgesToggle:edgesT,cutMode,cutAxis,cutIndex,cutLabel},st3);
+    ci.refresh(true);
+    const snap3=ci.snapshot(),n=snap3.cols,sy=snap3.subY,inst=(kind)=>{const d=r3.draws.slice(-drawsLast);return d.filter(x=>x.mode===kind).reduce((a,x)=>a+x.n,0);};
+    let drawsLast=0;const redraw=()=>{const before=r3.draws.length;ci.redraw();drawsLast=r3.draws.length-before;};
+    redraw();const allFilled=inst(12);assert(allFilled>0);assert.equal(fillsT.attrs['aria-pressed'],'true');
+    fillsT.onclick();redraw();assert.equal(inst(12),0,'Fills off draws no filled faces');assert.equal(fillsT.attrs['aria-pressed'],'false');
+    fillsT.onclick();edgesT.onclick();redraw();assert.equal(inst(12),allFilled,'fills back');
+    const lineBoxes=inst(13);edgesT.onclick();redraw();assert(inst(13)>lineBoxes,'Outlines on draws more outline boxes');
+    // Slice only at Y = 0: just the bottom layer is left.
+    const cells=snap3.cells,filledAt=f=>{let c=0;for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){const v=cells[(cz*n+cx)*sy+y];if((v&8)||(v&3)>=1)if(f(cx,y,cz))c++;}return c;};
+    cutAxis.value='y';cutAxis.onchange();cutMode.value='plane';cutMode.onchange();cutIndex.value='0';cutIndex.oninput();redraw();
+    assert.equal(inst(12),filledAt((x,y)=>y===0),'Slice only keeps one layer');assert(cutLabel.textContent.startsWith('Y 0'));
+    cutAxis.value='z';cutAxis.onchange();cutMode.value='low';cutMode.onchange();cutIndex.value='2';cutIndex.oninput();redraw();
+    assert.equal(inst(12),filledAt((x,y,z)=>z<=2),'Keep lower side along Z');assert.equal(cutIndex.max,String(n-1));
+    cutMode.value='high';cutMode.onchange();redraw();assert.equal(inst(12),filledAt((x,y,z)=>z>=2),'Keep upper side along Z');
+    // Moving the slider while Cut is off turns the cut on.
+    cutMode.value='none';cutMode.onchange();cutIndex.value='1';cutIndex.oninput();assert.equal(cutMode.value,'low');
+    assert.equal(JSON.parse(m3.get('minespclone:chunk-inspector:v1')).cutIndex,1,'cut is saved with the view');
+  }
   // No WebGL at all: Canvas 2D, and the WebGL option is marked unavailable.
   const opt2={disabled:false,textContent:''},sel2={value:'webgl',querySelector:()=>opt2};
   const noGL=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:{style:{},getContext:()=>null,addEventListener(){}},details:{textContent:''},renderer:sel2},null);

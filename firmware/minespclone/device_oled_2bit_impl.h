@@ -358,7 +358,7 @@ static bool buildStreams() {
     if (relStyle) {                                      // V63es/V63eu: contrast + mux in the unpark; pages address themselves
       stream.headLen[k] = 0;
       // V63ex: base start line; V63gs: 81 c, then A8 (Mux high - 1) [D3 offset] [start line] (planeMuxCommands)
-      uint8_t u[7] = {0x81, cur.contrast[k]}; const unsigned nu = 2 + planeMuxCommands(cur, k, u + 2);   // V63gw: plane k's
+      uint8_t u[7] = {0x81, cur.contrast[k]}; const unsigned nu = 2 + planeMuxCommands(cur, k, u + 2);   // V63hc: plane k's
       uint8_t* ub = stream_buf + MAX_PLANES * SHEAD_CAP + TAIL_CAP + PRE_CAP + MID_CAP + k * UNPARK_CAP;
       stream.unpark[k] = ub;
       stream.unparkLen[k] = buildCommands(ub, UNPARK_CAP, addr, u, nu);
@@ -540,11 +540,11 @@ static bool sessionStart(const Settings& want) {
                 (unsigned long)(spiClockHz(cur.spi_clock) / 1000UL), (unsigned long)(spiI2cRate(spiClockHz(cur.spi_clock)) / 1000UL),
                 cur.sda_swap ? FT("swapped") : FT("normal"), nsets == 2 ? FT("double") : FT("single"));
   platformLog("[OLED2] beam %s\n", cur.scan_flip ? FT("top-down (C8h, planes mirrored)") : FT("library scan (C0h)"));   // V63en
-  if (muxHighCut(cur))                                  // V63gs; V63gw: per plane
+  if (planeMapMoved(cur))                               // V63gs; V63hc: per plane, with the nudges
     for (unsigned k = 0; k < cur.bits; ++k)
-      platformLog("[OLED2] plane %u: mux high %u rows (A8 %02X), offset %u, start line %02X; refresh ~%u Hz\n", k,
-                  (unsigned)muxHighOf(cur, k), (unsigned)muxHighCmd(cur, k), (unsigned)planeOffset(cur, k),
-                  (unsigned)planeStartLine(cur, k), refreshEstimateHz(cur, muxHighOf(cur, k)));
+      platformLog("[OLED2] plane %u: mux high %u rows (A8 %02X), offset %u (%+d), start line %02X (%+d); refresh ~%u Hz\n", k,
+                  (unsigned)muxHighOf(cur, k), (unsigned)muxHighCmd(cur, k), (unsigned)planeOffset(cur, k), (int)adjSigned(cur.offset_adj[k]),
+                  (unsigned)planeStartLine(cur, k), (int)adjSigned(cur.start_adj[k]), refreshEstimateHz(cur, muxHighOf(cur, k)));
   if (lowMapWithPark(cur))                              // V63gs
     platformLog("[OLED2] park mapping D3 %02X %02X sent with each low mux\n", (unsigned)cur.disp_offset, (unsigned)baseStartLine(cur));
   if (cur.scan_flip && muxLowUsed(cur)) {               // V63eq
@@ -648,7 +648,7 @@ static void present() {
         }
         if (relStyle) {}                                // V63es/V63eu: contrast and full mux come with the release
         else {                                          // V63ep: full mux and start line again; V63gs: Mux high + offset
-          // (Mux sync Off: only the contrast, unless the planes' Mux high differ, V63gw)
+          // (Mux sync Off: only the contrast, unless the planes' Mux high differ, V63hc)
           uint8_t c[7]; unsigned nc = planeMuxCommands(cur, k, c); c[nc++] = 0x81; c[nc++] = cur.contrast[k]; i2cCommands(c, nc);
         }
         // V63er: a hidden plane goes out black except its HUD pages (the bytes are kept aside and put back).
@@ -661,7 +661,7 @@ static void present() {
         // V63et/V63fw: always page by page (LovyanGFX display() of one 8-row band per page); the unpark goes before
         // write slot release_page.
         bool unparked = false; uint32_t tu = 0;
-        uint8_t u[7] = {0x81, cur.contrast[k]}; const unsigned nu = 2 + planeMuxCommands(cur, k, u + 2);   // V63ex; V63gs; V63gw
+        uint8_t u[7] = {0x81, cur.contrast[k]}; const unsigned nu = 2 + planeMuxCommands(cur, k, u + 2);   // V63ex; V63gs; V63hc
         for (uint8_t j = 0; j < 8; ++j) {
             if (relStyle && j == rp) { i2cCommands(u, nu); tu = micros(); unparked = true; }
             const uint8_t pg = cur.write_rev == WM_PAGES_REV ? (uint8_t)(7 - j) : j;
@@ -754,13 +754,14 @@ static void settingsLoad() {
                    ((h[2] >= 2 && h[2] <= 5 && h[4] == SETTINGS_V5_SIZE) || (h[2] == 6 && h[4] == SETTINGS_V6_SIZE) ||
                     ((h[2] == 7 || h[2] == 8) && h[4] == SETTINGS_V8_SIZE) ||   // V63fi: no Show plane yet (all shown)
                     ((h[2] == 9 || h[2] == 10) && h[4] == SETTINGS_V10_SIZE) ||   // V63gs: no Mux high yet (64)
-                    (h[2] == 11 && h[4] == SETTINGS_V11_SIZE) ||   // V63gw: one Mux high for all planes
-                    (h[2] == 12 && h[4] == sizeof(Settings)));   // V63ex: 7; V63ff: 8 (clock list); V63fi: 9 (Show plane); V63fl: 10; V63gs: 11; V63gw: 12
+                    (h[2] == 11 && h[4] == SETTINGS_V11_SIZE) ||   // V63hc: one Mux high for all planes
+                    (h[2] == 12 && h[4] == SETTINGS_V12_SIZE) ||   // V63hc: no per-plane nudges yet (0)
+                    (h[2] == 13 && h[4] == sizeof(Settings)));   // V63ex: 7; V63ff: 8 (clock list); V63fi: 9 (Show plane); V63fl: 10; V63gs: 11; V63hc: 12, 13
   if (hdr && f.read((uint8_t*)&s, h[4]) == (int)h[4]) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
     else if (h[2] <= 7) s.spi_clock = OLD_CLOCK[s.spi_clock & 7];   // V63ff: the 8-entry list -> the same frequency
     if (h[2] == 9) s.i2c_clock = I2C_CLOCK_DEFAULT;     // V63fl: was the spare byte (0)
-    if (h[2] == 11) for (unsigned k = 1; k < MAX_PLANES; ++k) s.mux_high[k] = s.mux_high[0];   // V63gw: [1] was the spare byte
+    if (h[2] == 11) for (unsigned k = 1; k < MAX_PLANES; ++k) s.mux_high[k] = s.mux_high[0];   // V63hc: [1] was the spare byte
     if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
     if (h[2] <= 4) s.scan_flip = settingsDefault().scan_flip;     // V63en: was a padding byte
     settingsClamp(s); saved = s; live = s; gameplay = h[3] != 0;
@@ -771,7 +772,7 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 12, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63gw: version 12 (32 B, Mux high per plane)
+  const uint8_t h[5] = {'O', '2', 13, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63hc: version 13 (40 B, Mux high and nudges per plane)
   const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
@@ -1080,10 +1081,14 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     drawPrompt();
     return;
   }
-  // V63gz (owner): Up/Down pick the HUD row (Down = next, the hint under the value), Left/Right change its value
+  // V63hd (owner): Up/Down pick the HUD row (Down = next, the hint under the value), Left/Right change its value
   // (Right = +1, the "<" ">" around the value), as on the Grey Settings menu page. Before: V63eu had them swapped.
   const int rowDir = nav, valDir = adj;
   if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; labLogRow(); }   // V63ez: logged
+  if (valDir && !repeat && rowOpenTarget(demo_row) < R_COUNT) {   // V63hc: Left/Right open a plane's page, or go Back (V63hd keys)
+    demo_row = rowOpenTarget(demo_row); demo_dirty = true; labLogRow();
+    return;
+  }
   int vd = valDir;
   if (vd && repeat && !rowRepeats(demo_row)) vd = 0;    // V63ej: a held key repeats only cheap rows
   if (vd) {
@@ -1093,7 +1098,7 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     const uint8_t ch = rowAdjust(demo_row, vd, live, spiAvailable(), repeat);
     rowText(row, live, spiAvailable(), lb, sizeof lb, after, sizeof after);
     platformLog("[OLED2] lab %s: %s -> %s%s\n", lb, before, after, repeat ? FT(" (held)") : "");
-    if (!rowVisible(demo_row, live)) demo_row = rowStep(demo_row, -1, live);   // e.g. fewer bits hid this plane row
+    if (!rowVisible(demo_row, live, rowPage(demo_row))) demo_row = rowStep(demo_row, -1, live);   // e.g. fewer bits hid this plane row
     demoApply(ch);
     demo_dirty = true;
   }

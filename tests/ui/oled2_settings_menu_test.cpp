@@ -1,4 +1,4 @@
-// V63gz: OLED Special Mode > Grey Settings. The tuning demo's rows (oled2::Row) as an ordinary menu page: the same
+// V63hd: OLED Special Mode > Grey Settings. The tuning demo's rows (oled2::Row) as an ordinary menu page: the same
 // list in the same order with the demo's own labels and values, Left/Right change `live` only (no grey session),
 // held keys repeat only where the demo repeats, rows hide and show with the bit depth, Apply saves to /oled2.cfg (the
 // demo then starts from it), Back drops what was not applied. The page is longer than the 8 rows the renderers hold,
@@ -112,13 +112,42 @@ int main() {
   menu_cursor = (int8_t)rowOfSetting(oled2::R_BITS);
   const int bitsRow = menu_cursor, n2 = oled2::menuRowCount();
   handleMenuAction(0, -1, false);                                       // 2 -> 1 bit: Plane 1 hides
-  // (PR 13: each plane also has its own Mux high row, which follows the bit depth the same way.)
-  CHECK(oled2::live.bits == 1 && oled2::menuRowCount() == n2 - 2 && menuItemCountForState() == n2);   // Plane 1, Mux high 1
+  // (each plane also has its own "Plane k rows" row, V63hc, which follows the bit depth the same way.)
+  CHECK(oled2::live.bits == 1 && oled2::menuRowCount() == n2 - 2 && menuItemCountForState() == n2);   // Plane 1, Plane 1 rows
   CHECK(menu_cursor == bitsRow && oled2::menuRowAt(menu_cursor) == oled2::R_BITS && rowOfSetting(oled2::R_PLANE1) < 0);
-  CHECK(rowOfSetting(oled2::R_MUX_HIGH1) < 0);
+  CHECK(rowOfSetting(oled2::R_PSUB1) < 0);
   handleMenuAction(0, 1, false); handleMenuAction(0, 1, false);         // 1 -> 3 bits: Plane 1 and 2 show
   CHECK(oled2::live.bits == 3 && oled2::menuRowCount() == n2 + 2 && rowOfSetting(oled2::R_PLANE2) > bitsRow);
-  CHECK(rowOfSetting(oled2::R_MUX_HIGH2) > rowOfSetting(oled2::R_MUX_HIGH1) && rowOfSetting(oled2::R_MUX_HIGH1) > 0);
+  CHECK(rowOfSetting(oled2::R_PSUB2) > rowOfSetting(oled2::R_PSUB1) && rowOfSetting(oled2::R_PSUB1) > 0);
+  for (uint8_t r = oled2::R_PAGE; r < oled2::R_COUNT; ++r) CHECK(rowOfSetting(r) < 0);   // page rows: not on the main list
+
+  // ---- V63hd: "Plane k rows" opens plane k's page (Mux high, Offset, Start, Back), like the demo ---------------------
+  { const int psub = rowOfSetting(oled2::R_PSUB1); menu_cursor = (int8_t)psub;
+    { Built b = build(); CHECK(itemLabel(b, psub) == "Plane 1 rows"); }
+    handleMenuAction(0, 1, false);                                      // Right opens the page
+    CHECK(oled2::menu_page == 1 && app_state == STATE_MENU_OLED2_SETTINGS);
+    CHECK(oled2::menuRowAt(menu_cursor) == oled2::rowMuxHigh(1) && menu_cursor == 0);
+    CHECK(menuItemCountForState() == oled2::PG_ROWS && menuTftItemIdForIndex(oled2::PG_ROWS) == MENU_ITEM_NONE);   // no Apply / Back items
+    CHECK(std::string(menuTitleForState()) == "PLANE 1 ROWS");
+    CHECK(Serial.out.find("menu | open Plane 1 rows") != std::string::npos);
+    { Built b = build(); CHECK(b.count == oled2::PG_ROWS); for (int i = 0; i < b.count; ++i) {
+        char lb[24], v[24]; oled2::rowText(oled2::menuRowAt(i), oled2::live, oled2::spiAvailable(), lb, sizeof lb, v, sizeof v);
+        CHECK(itemLabel(b, i) == lb && itemValue(b, i) == v); } }
+    const uint8_t mh = oled2::live.mux_high[1];
+    handleMenuAction(0, -1, false);                                     // Left: Mux high 1 - 1, live only
+    CHECK(oled2::live.mux_high[1] != mh && oled2::menu_page == 1 && menu_cursor == 0);
+    oled2::live.mux_high[1] = mh;
+    handleMenuAction(1, 0, false); handleMenuAction(1, 0, false); handleMenuAction(1, 0, false);   // down to Back
+    CHECK(oled2::menuRowAt(menu_cursor) == oled2::pageRow(1, oled2::PG_BACK));
+    handleMenuAction(1, 0, false); CHECK(menu_cursor == 0);              // the page wraps on itself
+    handleMenuAction(-1, 0, false);
+    handleMenuAction(0, 0, true);                                       // Select on Back: main list, on Plane 1 rows
+    CHECK(oled2::menu_page == oled2::PAGE_MAIN && menu_cursor == psub && std::string(menuTitleForState()) == "GREY SETTINGS");
+    // leaving Grey Settings from a page's parent and coming back starts on the main list
+    handleMenuAction(0, 1, false); CHECK(oled2::menu_page == 1);
+    menuLeavePage(MENU_PAGE_OLED_SPECIAL); CHECK(oled2::menu_page == oled2::PAGE_MAIN);
+    selectRow(MENU_ITEM_OLED2_SETTINGS); CHECK(app_state == STATE_MENU_OLED2_SETTINGS && oled2::menu_page == oled2::PAGE_MAIN);
+    oled2::live.bits = 3; }
   // Mux sync Off hides Mux low / Mux hold (as in the HUD).
   { oled2::live.mux_sync = oled2::MUX_OFF; CHECK(rowOfSetting(oled2::R_MUX_LOW) < 0 && rowOfSetting(oled2::R_MUX_HOLD) < 0);
     oled2::live.mux_sync = oled2::MUX_PARK; CHECK(rowOfSetting(oled2::R_MUX_LOW) > 0); }
