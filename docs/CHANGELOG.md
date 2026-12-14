@@ -1,7 +1,12 @@
-# V63gy — Grey OLED: Mux high per plane, plane pages with offset and start line nudges
-**Timestamp:** 2026-12-14 08:50 WITA (UTC+08:00)
+# V63hc — Grey OLED: Mux high per plane, plane pages with offset and start line nudges
+**Timestamp:** 2026-12-14 08:55 WITA (UTC+08:00)
 Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
-Details: [V63gy_Mux_High_Per_Plane.md](version_history/V63gy_Mux_High_Per_Plane.md)
+Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
+
+# V63ha — Render lab: Chunk inspector Fills / Outlines buttons and a cutaway slider
+**Timestamp:** 2026-12-14 08:29 WITA (UTC+08:00)
+Chunk inspector gains Fills and Outlines toggle buttons and a cutaway like map.html's: Cut (Off, Keep lower side, Keep upper side, Slice only), Axis (X, Y, Z) and an Index slider, so a crowded window can be cut open. Both renderers; settings saved with the view. Engine, `engine.wasm` and firmware behaviour unchanged. (V63gy and V63gz are taken by open PRs 13 and 14.)
+Details: [V63ha_Chunk_Inspector_Cutaway.md](version_history/V63ha_Chunk_Inspector_Cutaway.md)
 
 # V63gx — Render lab: Chunk inspector WebGL finished and on by default; panels side by side
 **Timestamp:** 2026-12-14 07:54 WITA (UTC+08:00)

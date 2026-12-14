@@ -128,7 +128,7 @@ int main() {
   oled2::demo_row = oled2::R_PLANE2; val(1);                           // row hidden: adjust lands elsewhere
   CHECK(oled2::rowVisible(oled2::demo_row, oled2::live));
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 2);
-  // V63gy: a plane's page. A value key on "Plane 1 rows" opens it (logged), Left/Right stay on the page, a nudge goes
+  // V63hc: a plane's page. A value key on "Plane 1 rows" opens it (logged), Left/Right stay on the page, a nudge goes
   // out with plane 1's commands, a value key on Back returns to "Plane 1 rows".
   oled2::demo_row = oled2::R_PSUB1; val(1);
   CHECK(oled2::demo_row == oled2::rowMuxHigh(1) && Serial.out.find("[OLED2] lab row: P1 Mux high") != std::string::npos);
@@ -172,7 +172,7 @@ int main() {
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 13 && h[4] == 40); f.close(); } }   // V63gy: version 13, 40 B
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 13 && h[4] == 40); f.close(); } }   // V63hc: version 13, 40 B
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
   // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the default (10 MHz since V63fg);
@@ -215,7 +215,7 @@ int main() {
     CHECK(Serial.out.find("[OLED2] I2C clock 1000 kHz") != std::string::npos);
     oled2::sessionEnd(); CHECK(oled.i2c_hz == 400000UL && !oled2::sessionActive());
     oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
-  // V63gy: a version 11 file (one Mux high, then the spare byte) gives every plane that Mux high.
+  // V63hc: a version 11 file (one Mux high, then the spare byte) gives every plane that Mux high.
   { oled2::Settings v11 = oled2::saved; v11.mux_high[0] = 48; v11.mux_high[1] = 0;
     File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 11, (uint8_t)(oled2::gameplay ? 1 : 0), oled2::SETTINGS_V11_SIZE};
     f.write(h, 5); f.write((const uint8_t*)&v11, oled2::SETTINGS_V11_SIZE); f.close();
@@ -223,7 +223,7 @@ int main() {
     oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
     CHECK(oled2::saved.mux_high[0] == 48 && oled2::saved.mux_high[1] == 48 && oled2::saved.mux_high[2] == 48 && oled2::saved.mux_high[3] == 48);
     oled2::saved = keep; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
-  // V63gy: a version 12 file (Mux high per plane, no nudges) keeps its Mux highs, nudges 0.
+  // V63hc: a version 12 file (Mux high per plane, no nudges) keeps its Mux highs, nudges 0.
   { oled2::Settings v12 = oled2::saved; v12.mux_high[0] = 64; v12.mux_high[1] = 48; v12.offset_adj[1] = 5; v12.start_adj[2] = 7;
     File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 12, (uint8_t)(oled2::gameplay ? 1 : 0), oled2::SETTINGS_V12_SIZE};
     f.write(h, 5); f.write((const uint8_t*)&v12, oled2::SETTINGS_V12_SIZE); f.close();
@@ -363,7 +363,7 @@ int main() {
       oled2::cur.mux_sync = oled2::MUX_OFF; oled.ncmds = 0; oled2::present();
       CHECK(oled.ncmds == nb * 2 && oled.cmds[0] == 0x81);
       oled.ncmds = 0; oled2::sendSetup(); CHECK(sentCommand(0xA8, 0x2F) && sentCommand(0xD3, 0x00));
-      // V63gy: plane 0 on all 64 rows (game + HUD), the others on 48. Park: plane 0 is A8 3F D3 10 70 + contrast, the
+      // V63hc: plane 0 on all 64 rows (game + HUD), the others on 48. Park: plane 0 is A8 3F D3 10 70 + contrast, the
       // others A8 2F D3 00 40 + contrast, each then parked; Mux sync Off sends the same per plane without the park.
       oled2::cur.mux_high[0] = 64; oled2::cur.mux_sync = oled2::MUX_PARK; oled2::cur.release_page = 0;
       oled2::present(); oled.ncmds = 0; oled2::present();

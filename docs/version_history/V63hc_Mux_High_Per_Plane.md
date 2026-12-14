@@ -1,4 +1,4 @@
-# V63gy — Grey OLED: Mux high per plane, plane pages with offset and start line nudges
+# V63hc — Grey OLED: Mux high per plane, plane pages with offset and start line nudges
 
 **Timestamp:** 2026-12-14 08:50 WITA (UTC+08:00)
 
