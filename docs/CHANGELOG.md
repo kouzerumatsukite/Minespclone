@@ -1,13 +1,18 @@
-# V63gw — Render lab: WebGL backend for Chunk inspector
-**Timestamp:** 2026-12-13 01:10 WITA (UTC+08:00)
-Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches projected residency faces, outlines and state colours into GPU triangle/line draws; Canvas 2D remains the fallback. Engine snapshot API and firmware are unchanged.
-Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
-
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
 # V64a — V64 R0: residency metrics (holes, touched slots, shift and turn fill), behaviour unchanged
 **Timestamp:** 2026-12-13 14:10 WITA (UTC+08:00)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
+
+# V63gx — Render lab: Chunk inspector WebGL finished and on by default; panels side by side
+**Timestamp:** 2026-12-14 07:54 WITA (UTC+08:00)
+The Chunk inspector's WebGL mode now renders in 3D on the GPU: one shared cube drawn instanced per state, projected and face-culled in the vertex shader with the same camera as Canvas 2D. WebGL is the default; Canvas 2D is used when chosen, when WebGL can't start, or when its context is lost. In `renderlab.html` the viewport, Ray inspector and Chunk inspector sit side by side and wrap only when the row runs out of room. Engine, `engine.wasm` and firmware behaviour unchanged.
+Details: [V63gx_Chunk_Inspector_WebGL_Layout.md](version_history/V63gx_Chunk_Inspector_WebGL_Layout.md)
+
+# V63gw — Render lab: WebGL backend for Chunk inspector
+**Timestamp:** 2026-12-13 01:10 WITA (UTC+08:00)
+Chunk inspector gains a Canvas 2D / WebGL renderer selector. WebGL batches projected residency faces, outlines and state colours into GPU triangle/line draws; Canvas 2D remains the fallback. Engine snapshot API and firmware are unchanged.
+Details: [V63gw_Chunk_Inspector_WebGL.md](version_history/V63gw_Chunk_Inspector_WebGL.md)
 
 # V63gv — Render lab: Chunk inspector (3D residency view); ray plot renamed Ray inspector
 **Timestamp:** 2026-12-13 00:28 WITA (UTC+08:00)

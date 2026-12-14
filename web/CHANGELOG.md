@@ -4,6 +4,10 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63gx — 2026-12-14 07:54 WITA
+- Chunk inspector: **WebGL is the default** and now draws real 3D on the GPU (instanced cubes, projection and face culling in the shader); Canvas 2D is the fallback when WebGL is unavailable, fails or loses its context, and can still be chosen. The choice is remembered.
+- The viewport, **Ray inspector** and **Chunk inspector** sit side by side and wrap only when there is no room; the chunk legend moves under the view when its panel is narrow.
+
 ## V63gw — 2026-12-13 01:10 WITA
 - Chunk inspector has a **Canvas 2D / WebGL** renderer selector. WebGL batches projected face fills and outlines into GPU draws; Canvas 2D remains the fallback. Camera controls, hover details, legend and engine snapshot data are unchanged.
 
