@@ -4,6 +4,9 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63hb — 2026-12-14 08:37 WITA
+- Chunk inspector on touch screens: **pinch to zoom**, **two-finger drag to pan**; one finger orbits as before.
+
 ## V63ha — 2026-12-14 08:29 WITA
 - Chunk inspector: **Fills** and **Outlines** toggle buttons, and a **cutaway** like the map page's: Cut (Off / Keep lower side / Keep upper side / Slice only), Axis (X / Y / Z) and an Index slider showing the chunk coordinate. Moving the slider while Cut is off turns on "Keep lower side". All saved with the view.
 
