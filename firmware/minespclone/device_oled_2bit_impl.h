@@ -1080,8 +1080,9 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     drawPrompt();
     return;
   }
-  // V63eu: Left/Right pick the HUD row (the "<" ">" on the HUD), Up/Down change its value (Up = +1).
-  const int rowDir = adj, valDir = -nav;
+  // V63gz (owner): Up/Down pick the HUD row (Down = next, the hint under the value), Left/Right change its value
+  // (Right = +1, the "<" ">" around the value), as on the Grey Settings menu page. Before: V63eu had them swapped.
+  const int rowDir = nav, valDir = adj;
   if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; labLogRow(); }   // V63ez: logged
   int vd = valDir;
   if (vd && repeat && !rowRepeats(demo_row)) vd = 0;    // V63ej: a held key repeats only cheap rows

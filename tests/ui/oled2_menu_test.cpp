@@ -39,9 +39,9 @@ static bool sentCommand(uint8_t a, uint8_t b) {   // the pair a b appears in the
   return false;
 }
 static void key(int nav, int adj, bool sel) { handleMenuAction(nav, adj, sel); }
-// V63eu: in the tuning demo Left/Right pick the row and Up/Down change the value (Up = +1).
-static void row(int d) { handleMenuAction(0, d, false); }
-static void val(int d) { handleMenuAction(-d, 0, false); }
+// V63gz: in the tuning demo Up/Down pick the row (Down = next) and Left/Right change the value (Right = +1).
+static void row(int d) { handleMenuAction(d, 0, false); }
+static void val(int d) { handleMenuAction(0, d, false); }
 
 // V63fk: the defaults these tests were written against (V63fj); settingsDefault() is now the owner's tuned setup.
 static oled2::Settings oldDefaults() {
@@ -272,19 +272,20 @@ int main() {
 
   // V63ej: held Left/Right auto-repeats (after 500 ms, then every 75 ms, events >= 90 ms apart); plane brightness
   // steps by 1 and speeds up while held (x1 for 7 repeats, then x4, then x16); rows that restart things do not repeat.
+  // V63gz: Left/Right change the value in the demo (Right = +1, Left = -1).
   { auto tick = [](uint16_t mask, uint32_t ms) { ws_ctrl.key_mask = mask; g_mock_millis += ms; updateMenuInput(); };
     tick(0, 200);
     selectRow(MENU_ITEM_OLED2_DEMO); CHECK(oled2::demoActive());
     oled2::demo_row = oled2::R_PLANE1; const int c0 = oled2::live.contrast[1];
-    tick(1u << 0, 100); CHECK(oled2::live.contrast[1] == c0 + 1);                   // press: +1
-    tick(1u << 0, 300); CHECK(oled2::live.contrast[1] == c0 + 1);                   // held 300 ms: no repeat yet
-    for (int i = 0; i < 9; ++i) tick(1u << 0, 100);                                // 400..1200 ms: 8 repeats
+    tick(1u << 3, 100); CHECK(oled2::live.contrast[1] == c0 + 1);                   // press: +1
+    tick(1u << 3, 300); CHECK(oled2::live.contrast[1] == c0 + 1);                   // held 300 ms: no repeat yet
+    for (int i = 0; i < 9; ++i) tick(1u << 3, 100);                                // 400..1200 ms: 8 repeats
     const int c1 = oled2::live.contrast[1]; CHECK(c1 == c0 + 1 + 7 * 1 + 1 * 4);   // repeats at 500..1200 ms: 7 x1, then x4
-    tick(0, 100); tick(1u << 1, 100); CHECK(oled2::live.contrast[1] == c1 - 1);      // fresh press: 1 again
+    tick(0, 100); tick(1u << 2, 100); CHECK(oled2::live.contrast[1] == c1 - 1);      // fresh press: 1 again
     tick(0, 100);
     oled2::demo_row = oled2::R_BITS; const uint8_t b0 = oled2::live.bits;           // Bit depth: once per press
-    tick(1u << 1, 100); const uint8_t b1 = oled2::live.bits; CHECK(b1 != b0);
-    for (int i = 0; i < 12; ++i) tick(1u << 1, 100);
+    tick(1u << 2, 100); const uint8_t b1 = oled2::live.bits; CHECK(b1 != b0);
+    for (int i = 0; i < 12; ++i) tick(1u << 2, 100);
     CHECK(oled2::live.bits == b1);
     tick(0, 100);
     // V63ek Park on I2C: each plane is A8 3F + contrast, the plane, then A8 01 (parked until the next plane).

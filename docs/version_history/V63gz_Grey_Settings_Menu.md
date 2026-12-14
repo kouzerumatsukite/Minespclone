@@ -20,6 +20,13 @@ with the list shared with the tuning demo's menu so nothing is duplicated. Built
   `[OLED2] Grey Settings closed, changes dropped`.
 - Each change logs `[UI] GREY SETTINGS menu | setting <row>: <old> -> <new>`.
 
+## Tuning demo keys (owner's ask)
+- In the tuning demo **Up/Down now pick the row** (Down = next) and **Left/Right change its value** (Right = +1),
+  the same keys as on the Grey Settings page. Before (V63eu) Left/Right picked the row and Up/Down changed the value.
+- The HUD's `<` `>` now bracket the value (`label   <value>`); the up/down hint under the value now stands for the row.
+- Held keys: a held Left/Right repeats the value on the rows that repeat (plane brightness speeds up as before); a
+  held Up/Down repeats the row move. The Apply dialog keeps Left/Right for Yes / No / Cancel.
+
 ## Long pages
 The OLED and TFT renderers hold 8 rows. Grey Settings has up to ~30, so `menuBuildItems` now builds a window of 8
 rows around the cursor (`menu_window_base`, cursor − 3 clamped to the page). Both renderers index their items from
@@ -43,5 +50,5 @@ other page draws as before.
   window and both renderers at every cursor, wrap, Left/Right change `live` only with no panel commands, log line,
   held repeat, bit depth 2→1→3 hides and shows the plane rows, Mux sync Off hides Mux low / hold, Apply saves and
   reads back, Back drops changes, the Tuning Demo starts from the applied values, short pages keep base 0.
-- `oled2_menu_test`: OLED Special Mode has 5 rows.
+- `oled2_menu_test`: OLED Special Mode has 5 rows; demo key helpers and the held-key test use the new keys.
 - Host only: not compiled for the ESP8266, not run on the board.

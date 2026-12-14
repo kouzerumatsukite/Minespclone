@@ -1,6 +1,6 @@
 # V63gz — Grey Settings: grey tuning rows in the ordinary menu
 **Timestamp:** 2026-12-14 08:35 WITA (UTC+08:00)
-OLED Special Mode > Grey Settings lists the tuning demo's own rows (shared list, no duplicates) as a normal menu page: Left/Right change them without entering grey mode, Apply saves /oled2.cfg, Back drops changes; long menu pages now scroll as an 8-row window.
+OLED Special Mode > Grey Settings lists the tuning demo's own rows (shared list, no duplicates) as a normal menu page: Left/Right change them without entering grey mode, Apply saves /oled2.cfg, Back drops changes; long menu pages now scroll as an 8-row window. Tuning demo keys: Up/Down pick the row, Left/Right change the value.
 Details: [V63gz_Grey_Settings_Menu.md](version_history/V63gz_Grey_Settings_Menu.md)
 
 # V63gy — Grey OLED: Mux high per plane
