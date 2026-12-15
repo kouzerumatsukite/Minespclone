@@ -105,11 +105,13 @@ static inline uint16_t styleRgb565(unsigned r, unsigned g, unsigned b) {
 }
 static inline uint16_t styleGray565(unsigned g) { return styleRgb565(g, g, g); }
 
-// Same 14-entry block colours as the browser lab's diagnostic palette (engine/simulator.cpp), indexed by block id.
+// V63hi: the render lab Chunk inspector's block colours (map.html's palette), indexed by block id; the browser lab's
+// diagnostic outputs (engine/simulator.cpp) use the same 16-entry list.
 static const uint8_t style_block_rgb[14][3] PROGMEM = {
-  {0,0,0}, {55,60,70}, {145,150,160}, {132,81,40}, {55,190,65}, {238,205,80}, {20,150,235},
-  {105,60,25}, {20,110,45}, {100,105,120}, {205,140,65}, {215,220,230}, {255,255,255}, {155,220,250}};
-static const uint8_t style_face_mul[4] = {255, 210, 174, 134};   // top, X side, Z side, bottom
+  {23,43,69}, {67,71,78}, {129,134,139}, {151,108,69}, {113,165,77}, {215,195,140}, {67,140,194},
+  {150,100,49}, {78,139,67}, {162,162,162}, {189,149,100}, {238,238,240}, {238,247,255}, {163,216,238}};
+static const uint8_t style_face_mul[4] = {255, 210, 174, 134};   // top, X side, Z side, bottom (Axis style)
+static const uint8_t style_block_mul[4] = {255, 199, 230, 140};  // V63hi: inspector face shades 1, .78, .9, .55
 // V63go: OLED Shade, one 4x2 Bayer level per face (of 0, 2, 4, 6, 8 dots in 8): top 8 (solid), X side 6, Z side 4,
 // bottom 2; the sky stays black (renderSky). Each grey is the centre of its level's tone band after the dither's
 // mild gamma, so the level holds at brightness -1..+1 (top and X side also at +2).
@@ -139,12 +141,12 @@ static inline uint16_t renderStyleHit(uint8_t block, uint8_t shade, int axis, in
   switch (render_style) {
     case RS_GRID: {
       const bool edge = tu == 0 || tu == 15 || tv == 0 || tv == 15;     // 1/16 of a voxel face, as faceWireEdge()
-      return edge ? styleBlockColor(block, style_face_mul[shade & 3]) : (uint16_t)0;
+      return edge ? styleBlockColor(block, style_block_mul[shade & 3]) : (uint16_t)0;
     }
     case RS_GRID_MONO: return (tu == 0 || tu == 15 || tv == 0 || tv == 15) ? (uint16_t)0xFFFF : (uint16_t)0;
     case RS_BLOCK_ID: return styleBlockColor(block, 255);
     case RS_BLOCK_GRAY: return styleGray565(styleBlockGray(block));
-    case RS_SHADED: return styleBlockColor(block, style_face_mul[shade & 3]);
+    case RS_SHADED: return styleBlockColor(block, style_block_mul[shade & 3]);
     case RS_SHADE_GRAY: return styleGray565(style_shade_oled[shade & 3]);
     case RS_STEPS: return styleHeat(maxSteps > 0 ? (unsigned)steps * 255U / (unsigned)maxSteps : 0U);
     case RS_DEPTH: {
@@ -158,7 +160,7 @@ static inline uint16_t renderStyleHit(uint8_t block, uint8_t shade, int axis, in
     }
     case RS_SILHOUETTE: return 0xFFFF;
     case RS_VBOUND: case RS_VEDGE:   // edge styles need the classic ray renderer; other renderers show flat shaded blocks
-      return OUTPUT_ON_OLED ? (uint16_t)0xFFFF : styleBlockColor(block, style_face_mul[shade & 3]);
+      return OUTPUT_ON_OLED ? (uint16_t)0xFFFF : styleBlockColor(block, style_block_mul[shade & 3]);
     default: return 0;
   }
 }
@@ -189,7 +191,7 @@ static inline uint16_t styleEdgeHit(uint8_t block, uint8_t shade, int axis, int 
   style_hit_key = styleFaceKey(vx, vy, vz, axis, sign);
   const uint32_t d = (uint32_t)dist_fp >> 13;                 // Q7 cells, saturated
   style_hit_dist = d > 0xFFFEU ? 0xFFFEU : (uint16_t)d;
-  return OUTPUT_ON_OLED ? (uint16_t)0xFFFF : styleBlockColor(block, style_face_mul[shade & 3]);
+  return OUTPUT_ON_OLED ? (uint16_t)0xFFFF : styleBlockColor(block, style_block_mul[shade & 3]);
 }
 static inline bool edgeDiffers(uint32_t a, uint32_t b) {
   return render_style == RS_VBOUND ? a != b : stylePlaneOf(a) != stylePlaneOf(b);
