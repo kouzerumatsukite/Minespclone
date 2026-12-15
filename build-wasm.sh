@@ -75,6 +75,7 @@ clang++ \
     -Wl,--export=labVisitRGBCounts \
     -Wl,--export=labChunkInspect \
     -Wl,--export=labChunkInspectCells \
+    -Wl,--export=labChunkVoxels \
     engine/simulator.cpp \
     -o web/engine.wasm
 	

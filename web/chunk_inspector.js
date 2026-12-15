@@ -10,6 +10,9 @@
  * Fills / Outlines buttons and a map.html-style cutaway (axis, keep lower / upper side or one slice, index slider)
  * thin out the view (V63ha).
  *
+ * Blocks (V63he): draws the blocks inside loaded subchunks as voxels, like map.html's volumetric view. Only faces
+ * next to air (or the cut) are kept, one GPU instance per face; no greedy meshing yet. WebGL only.
+ *
  * Adding a state (V64): set a free bit (8..15) in chunkInspectCell() in engine/simulator.cpp,
  * then add a row to STATES (a fill colour) or MARKS (an outline drawn on top), placed by priority.
  */
@@ -29,6 +32,11 @@ const MARKS=[
 ];
 const STORAGE_KEY='minespclone:chunk-inspector:v1', CHUNK=8, INSET=.45, EYE=1.62;
 
+// Block colours by block id, the same table as map.html's volumetric view (web/map.js).
+const BLOCK_COLORS=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#eeeef0','#eef7ff','#a3d8ee','#d6c944','#ecedf1'];
+// Voxel faces: normal and shade (top brightest, bottom darkest), as in web/volume_gl.js.
+const VOX_DIRS=[{n:[0,1,0],shade:1},{n:[0,-1,0],shade:.55},{n:[1,0,0],shade:.78},{n:[-1,0,0],shade:.78},{n:[0,0,1],shade:.9},{n:[0,0,-1],shade:.9}];
+const VOX_MAX_FACES=1500000, VOX_PULL_MS=500;
 function hexRGBA(hex,a){return [parseInt(hex.slice(1,3),16)/255,parseInt(hex.slice(3,5),16)/255,parseInt(hex.slice(5,7),16)/255,a];}
 
 /* WebGL renderer (V63gx). The GPU does the 3D work: one shared unit cube (fill triangles and
@@ -44,6 +52,22 @@ const GL_VS='attribute vec3 a_pos;attribute vec3 a_normal;attribute vec3 a_cell;
   'if(u_cull>0.5&&dot(a_normal,u_eye-w)<=0.0){gl_Position=vec4(2.0,2.0,2.0,1.0);return;}'+
   'gl_Position=u_viewProj*vec4(w,1.0);}';
 const GL_FS='precision mediump float;uniform vec4 u_color;void main(){gl_FragColor=u_color;}';
+// Blocks (V63he): one instance per visible voxel face; the template is a unit quad for each of the 6 directions.
+const VOX_VS='attribute vec3 a_pos;attribute vec2 a_uv;attribute vec3 a_vox;attribute vec3 a_col;uniform mat4 u_viewProj;'+
+  'varying vec3 v_col;varying vec2 v_uv;void main(){v_col=a_col;v_uv=a_uv;gl_Position=u_viewProj*vec4(a_vox+a_pos,1.0);}';
+const VOX_FS='precision mediump float;varying vec3 v_col;varying vec2 v_uv;void main(){'+
+  'float e=min(min(v_uv.x,1.0-v_uv.x),min(v_uv.y,1.0-v_uv.y));gl_FragColor=vec4(v_col*(1.0-.22*(1.0-smoothstep(.015,.07,e))),1.0);}';
+// 6 vertices (xyz, uv) per direction, in VOX_DIRS order, each face on the voxel's side facing n.
+function voxTemplate(){
+  const out=[];
+  for(const d of VOX_DIRS){
+    const a=d.n.findIndex(v=>v!==0),side=d.n[a]>0?1:0,u=(a+1)%3,v=(a+2)%3;
+    const corner=(i,j)=>{const p=[0,0,0];p[a]=side;p[u]=i;p[v]=j;return [...p,i,j];};
+    const q=[corner(0,0),corner(1,0),corner(1,1),corner(0,1)];
+    for(const i of [0,1,2,0,2,3])out.push(...q[i]);
+  }
+  return new Float32Array(out);
+}
 // Unit cube faces (normal + 4 corners), then: 36 fill vertices, 48 outline vertices, 8 footprint vertices.
 function glTemplate(){
   const out=[],faces=[];
@@ -68,7 +92,7 @@ function glViewProj(cam,w,h,far){
 }
 function createWebGLRenderer(canvas){
   if(!canvas||!canvas.getContext)return null;
-  const opts={alpha:false,antialias:true,depth:false,preserveDrawingBuffer:false};
+  const opts={alpha:false,antialias:true,depth:true,preserveDrawingBuffer:false};
   let gl=null,inst=null;
   try{gl=canvas.getContext('webgl2',opts);}catch(e){gl=null;}
   if(gl&&gl.drawArraysInstanced)inst={divisor:(i,d)=>gl.vertexAttribDivisor(i,d),draw:(m,f,c,n)=>gl.drawArraysInstanced(m,f,c,n)};
@@ -86,17 +110,48 @@ function createWebGLRenderer(canvas){
     gl.bindBuffer(gl.ARRAY_BUFFER,tpl);gl.bufferData(gl.ARRAY_BUFFER,T.data,gl.STATIC_DRAW);
     const A={pos:gl.getAttribLocation(program,'a_pos'),normal:gl.getAttribLocation(program,'a_normal'),cell:gl.getAttribLocation(program,'a_cell')};
     const U={};for(const k of ['viewProj','eye','size','inset','cull','color'])U[k]=gl.getUniformLocation(program,'u_'+k);
+    // Blocks program, built the first time blocks are drawn.
+    let vox=null;
+    function voxSetup(){
+      const p=gl.createProgram();gl.attachShader(p,compile(gl.VERTEX_SHADER,VOX_VS));gl.attachShader(p,compile(gl.FRAGMENT_SHADER,VOX_FS));
+      gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+      const t=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,t);gl.bufferData(gl.ARRAY_BUFFER,voxTemplate(),gl.STATIC_DRAW);
+      vox={program:p,tpl:t,faces:gl.createBuffer(),version:-1,dirs:[],
+        A:{pos:gl.getAttribLocation(p,'a_pos'),uv:gl.getAttribLocation(p,'a_uv'),vox:gl.getAttribLocation(p,'a_vox'),col:gl.getAttribLocation(p,'a_col')},
+        viewProj:gl.getUniformLocation(p,'u_viewProj')};
+    }
+    // mesh: {version, data:Float32Array (x,y,z,r,g,b per face, grouped by direction), dirs:[{off,count}] in faces}
+    function drawVoxels(mesh,viewProj){
+      if(!vox)voxSetup();
+      gl.useProgram(vox.program);gl.uniformMatrix4fv(vox.viewProj,false,viewProj);
+      gl.bindBuffer(gl.ARRAY_BUFFER,vox.faces);
+      if(vox.version!==mesh.version){gl.bufferData(gl.ARRAY_BUFFER,mesh.data,gl.STATIC_DRAW);vox.version=mesh.version;}
+      const A=vox.A;
+      gl.enableVertexAttribArray(A.vox);inst.divisor(A.vox,1);gl.enableVertexAttribArray(A.col);inst.divisor(A.col,1);
+      gl.bindBuffer(gl.ARRAY_BUFFER,vox.tpl);
+      gl.enableVertexAttribArray(A.pos);gl.vertexAttribPointer(A.pos,3,gl.FLOAT,false,20,0);inst.divisor(A.pos,0);
+      gl.enableVertexAttribArray(A.uv);gl.vertexAttribPointer(A.uv,2,gl.FLOAT,false,20,12);inst.divisor(A.uv,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER,vox.faces);
+      mesh.dirs.forEach((d,i)=>{if(!d.count)return;
+        gl.vertexAttribPointer(A.vox,3,gl.FLOAT,false,24,d.off*24);gl.vertexAttribPointer(A.col,3,gl.FLOAT,false,24,d.off*24+12);
+        inst.draw(gl.TRIANGLES,i*6,6,d.count);});
+      inst.divisor(A.vox,0);inst.divisor(A.col,0);gl.disableVertexAttribArray(A.vox);gl.disableVertexAttribArray(A.col);gl.disableVertexAttribArray(A.uv);
+    }
     const api={lost:false,webgl2:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,
     /* scene: {cam, far, groups:[{cells:Float32Array (xyz per box), kind:'tri'|'lines'|'foot', color:[r,g,b,a], size, inset, cull}]} */
     draw(scene){
       const w=canvas.width,h=canvas.height;
-      gl.viewport(0,0,w,h);gl.clearColor(11/255,17/255,24/255,1);gl.clear(gl.COLOR_BUFFER_BIT);
+      gl.viewport(0,0,w,h);gl.clearColor(11/255,17/255,24/255,1);gl.depthMask(true);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       if(!scene||!scene.groups.length)return;
+      const vp=glViewProj(scene.cam,w,h,scene.far),blocks=scene.voxels&&scene.voxels.data.length>0;
+      // Blocks first, opaque with depth; boxes and outlines then test against them without writing depth.
+      if(blocks){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);drawVoxels(scene.voxels,vp);}
       let total=0;for(const g of scene.groups)total+=g.cells.length;
       const all=new Float32Array(total);let off=0;for(const g of scene.groups){g.off=off;all.set(g.cells,off);off+=g.cells.length;}
-      gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
+      if(blocks)gl.depthMask(false);else gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
       gl.useProgram(program);
-      gl.uniformMatrix4fv(U.viewProj,false,glViewProj(scene.cam,w,h,scene.far));gl.uniform3f(U.eye,scene.cam.eye[0],scene.cam.eye[1],scene.cam.eye[2]);
+      gl.uniformMatrix4fv(U.viewProj,false,vp);gl.uniform3f(U.eye,scene.cam.eye[0],scene.cam.eye[1],scene.cam.eye[2]);
       gl.bindBuffer(gl.ARRAY_BUFFER,tpl);
       gl.enableVertexAttribArray(A.pos);gl.vertexAttribPointer(A.pos,3,gl.FLOAT,false,24,0);inst.divisor(A.pos,0);
       gl.enableVertexAttribArray(A.normal);gl.vertexAttribPointer(A.normal,3,gl.FLOAT,false,24,12);inst.divisor(A.normal,0);
@@ -108,18 +163,21 @@ function createWebGLRenderer(canvas){
         gl.uniform1f(U.size,g.size);gl.uniform1f(U.inset,g.inset);gl.uniform1f(U.cull,g.cull===false?0:1);gl.uniform4f(U.color,g.color[0],g.color[1],g.color[2],g.color[3]);
         const r=T[g.kind];inst.draw(g.kind==='tri'?gl.TRIANGLES:gl.LINES,r[0],r[1],n);
       }
-      inst.divisor(A.cell,0);
+      inst.divisor(A.cell,0);gl.depthMask(true);
     }};
     return api;
   }catch(e){if(root.console&&root.console.warn)root.console.warn('Chunk inspector: WebGL setup failed, using Canvas 2D.',e);return null;}
 }
 
 function createChunkInspector(lab,els,storage){
-  const {canvas,glCanvas,legend,details,follow,renderer,fillsToggle,edgesToggle,cutMode,cutAxis,cutIndex,cutLabel}=els;
+  const {canvas,glCanvas,legend,details,follow,renderer,fillsToggle,edgesToggle,blocksToggle,cutMode,cutAxis,cutIndex,cutLabel}=els;
   const ctx=canvas.getContext('2d');
   let glState=null,glNote='';
-  const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,renderer:'webgl',fills:true,edges:true,cut:'none',cutAxis:'z',cutIndex:0,hidden:{}};
+  const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,renderer:'webgl',fills:true,edges:true,blocks:false,cut:'none',cutAxis:'z',cutIndex:0,hidden:{}};
   let snap=null,lastPull=0,centers=[],hover=-1,drag=null,missing=false,counts={};
+  // Blocks (V63he): voxel ids per data cell, the face mesh built from them, and when they were last read.
+  let voxCells=null,voxMesh=null,voxKey='',voxPull=-1e9,voxVersion=0,voxNote='';
+  const hasVoxels=()=>!!lab.chunkVoxels;
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
   if(view.renderer!=='2d')view.renderer='webgl';
   if(!['none','low','high','plane'].includes(view.cut))view.cut='none';
@@ -156,6 +214,55 @@ function createChunkInspector(lab,els,storage){
     if(view.cut==='none')return true;
     const i=view.cutAxis==='x'?cx:view.cutAxis==='y'?y:cz,k=Math.max(0,Math.min(cutMax(),view.cutIndex|0));
     return view.cut==='low'?i<=k:view.cut==='high'?i>=k:i===k;
+  }
+  // Blocks (V63he). pullVoxels() reads every data subchunk's 512 block ids from the engine (at most every
+  // VOX_PULL_MS, or at once when asked) and hashes them; ensureVoxMesh() rebuilds the face list only when the
+  // window, the blocks or the cut changed. A face is kept where the next voxel is air, outside the window,
+  // in a subchunk that isn't loaded with data, or on the far side of the cut.
+  function pullVoxels(force){
+    if(!view.blocks||!hasVoxels()||!snap||!snap.cols)return;
+    const t=root.performance?root.performance.now():Date.now(),base=`${snap.cols}x${snap.subY}@${snap.offsetX},${snap.offsetZ}`;
+    if(!force&&voxCells&&voxCells.base===base&&t-voxPull<VOX_PULL_MS)return;
+    voxPull=t;
+    const n=snap.cols,sy=snap.subY,arr=new Array(n*n*sy).fill(null);let h=2166136261>>>0;
+    for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
+      const i=(cz*n+cx)*sy+y,v=snap.cells[i];if((v&3)!==3)continue;
+      const a=lab.chunkVoxels(cx,y,cz);if(!a)continue;arr[i]=a;
+      h=Math.imul(h^i,16777619);for(let k=0;k<512;k++)h=Math.imul(h^a[k],16777619);
+    }
+    voxCells={base,arr,hash:h>>>0};
+  }
+  function ensureVoxMesh(){
+    if(!view.blocks||!voxCells){voxMesh=null;voxKey='';return;}
+    const k=Math.max(0,Math.min(cutMax(),view.cutIndex|0));
+    const key=`${voxCells.base}|${voxCells.hash}|${view.cut==='none'?'none':view.cut+view.cutAxis+k}`;
+    if(key===voxKey&&voxMesh)return;
+    voxKey=key;voxMesh=buildVoxMesh();
+  }
+  function buildVoxMesh(){
+    const n=snap.cols,sy=snap.subY,W=n*CHUNK,H=sy*CHUNK,vis=voxCells.arr.slice();
+    for(let i=0;i<vis.length;i++)if(vis[i]){const y=i%sy,c=(i-y)/sy,cx=c%n,cz=(c-cx)/n;if(!kept(cx,y,cz))vis[i]=null;}
+    const at=(x,y,z)=>{if(x<0||y<0||z<0||x>=W||y>=H||z>=W)return 0;const a=vis[((z>>3)*n+(x>>3))*sy+(y>>3)];return a?a[((y&7)*8+(z&7))*8+(x&7)]:0;};
+    const shades=BLOCK_COLORS.map(c=>{const r=hexRGBA(c,1);return VOX_DIRS.map(d=>[r[0]*d.shade,r[1]*d.shade,r[2]*d.shade]);});
+    const out=VOX_DIRS.map(()=>({a:new Float32Array(6*4096),n:0}));
+    let faces=0,capped=false;
+    outer:for(let i=0;i<vis.length;i++){
+      const a=vis[i];if(!a)continue;
+      const y0=(i%sy)*CHUNK,c=(i-i%sy)/sy,x0=(c%n)*CHUNK,z0=((c-c%n)/n)*CHUNK;
+      for(let ly=0;ly<8;ly++)for(let lz=0;lz<8;lz++)for(let lx=0;lx<8;lx++){
+        const id=a[(ly*8+lz)*8+lx];if(!id)continue;
+        const x=x0+lx,y=y0+ly,z=z0+lz,col=shades[id&15];
+        for(let d=0;d<6;d++){
+          const nv=VOX_DIRS[d].n;if(at(x+nv[0],y+nv[1],z+nv[2]))continue;
+          if(faces>=VOX_MAX_FACES){capped=true;break outer;}
+          const o=out[d];if(o.n+6>o.a.length){const b=new Float32Array(o.a.length*2);b.set(o.a);o.a=b;}
+          const c3=col[d];o.a[o.n++]=x;o.a[o.n++]=y;o.a[o.n++]=z;o.a[o.n++]=c3[0];o.a[o.n++]=c3[1];o.a[o.n++]=c3[2];faces++;
+        }
+      }
+    }
+    const data=new Float32Array(faces*6),dirs=[];let off=0;
+    for(const o of out){data.set(o.a.subarray(0,o.n),off*6);dirs.push({off,count:o.n/6});off+=o.n/6;}
+    return {version:++voxVersion,data,dirs,faces,capped};
   }
   const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -216,15 +323,18 @@ function createChunkInspector(lab,els,storage){
         per[s].push(cx*CHUNK,y*CHUNK,cz*CHUNK);
         const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
       }
+      const blocks=view.blocks&&hasVoxels();
+      if(blocks){if(!voxCells)pullVoxels(true);ensureVoxMesh();}
       const size=CHUNK-2*INSET,groups=[{kind:'foot',cells:new Float32Array([0,0,0]),color:hexRGBA('#2a3a4a',1),size:n*CHUNK,inset:0,cull:false}];
       for(let s=STATES.length-1;s>=0;s--){
         const st=STATES[s],at=new Float32Array(per[s]);if(!at.length)continue;
-        if(st.fill&&view.fills)groups.push({kind:'tri',cells:at,color:hexRGBA(st.color,st.fill),size,inset:INSET});
+        // With Blocks on, the blocks themselves show the loaded-with-blocks cells, so their box fill is left out.
+        if(st.fill&&view.fills&&!(blocks&&st.id==='data'))groups.push({kind:'tri',cells:at,color:hexRGBA(st.color,st.fill),size,inset:INSET});
         if(view.edges||!st.fill)groups.push({kind:'lines',cells:at,color:hexRGBA(st.color,view.edges?st.edge:st.edge*.5),size,inset:INSET});
       }
       // Marks: two outlines, as GL lines are one pixel wide where Canvas 2D draws them two pixels wide.
       MARKS.forEach((m,i)=>{const at=new Float32Array(perMark[i]);if(!at.length)return;for(const k of [INSET,INSET*.6])groups.push({kind:'lines',cells:at,color:hexRGBA(m.color,1),size:CHUNK-2*k,inset:k});});
-      if(!tryGL({cam,far:view.dist*2+n*CHUNK*3,groups}))return draw();
+      if(!tryGL({cam,far:view.dist*2+n*CHUNK*3,groups,voxels:blocks?voxMesh:null}))return draw();
     }else{
       const fills=STATES.map(makePath),edges=STATES.map(makePath),marks=MARKS.map(makePath);
       // Window footprint on the ground plane.
@@ -285,10 +395,16 @@ function createChunkInspector(lab,els,storage){
   }
 
   function describe(v){const s=STATES[stateOf(v)].label,m=MARKS.filter(k=>k.test(v)).map(k=>k.label.toLowerCase());return s+(m.length?' · '+m.join(', '):'');}
+  function blocksText(){
+    if(!view.blocks)return '';
+    if(!hasVoxels())return ' · blocks: this engine.wasm has no block export';
+    if(!useGL())return ' · blocks need WebGL';
+    return voxMesh?` · blocks: ${voxMesh.faces.toLocaleString('en-US')} faces`+(voxMesh.capped?` (stopped at ${VOX_MAX_FACES.toLocaleString('en-US')}; use Cut)`:''):'';
+  }
   function updateDetails(){
     if(!details)return;
     const s=snap,p=s.player,gx=Math.floor(p.x/CHUNK)+(s.offsetX>>3),gz=Math.floor(p.z/CHUNK)+(s.offsetZ>>3);
-    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`);
+    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`)+blocksText();
     const c=centers[hover];
     if(c)text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
     else text+='\nHover a chunk for its state. Wheel or pinch zooms, drag orbits, right drag, Shift + drag or two fingers pan, double click resets.';
@@ -355,6 +471,8 @@ function createChunkInspector(lab,els,storage){
   function syncControls(){
     if(fillsToggle&&fillsToggle.setAttribute)fillsToggle.setAttribute('aria-pressed',String(view.fills));
     if(edgesToggle&&edgesToggle.setAttribute)edgesToggle.setAttribute('aria-pressed',String(view.edges));
+    if(blocksToggle&&blocksToggle.setAttribute){blocksToggle.setAttribute('aria-pressed',String(view.blocks));blocksToggle.disabled=!hasVoxels();
+      blocksToggle.title=!hasVoxels()?'This engine.wasm has no block export; rebuild it with build-wasm.sh':useGL()?'Draw the blocks inside loaded chunks':'Blocks need the WebGL renderer';}
     if(cutMode)cutMode.value=view.cut;
     if(cutAxis)cutAxis.value=view.cutAxis;
     const max=cutMax();view.cutIndex=Math.max(0,Math.min(max,view.cutIndex|0));
@@ -363,6 +481,11 @@ function createChunkInspector(lab,els,storage){
   }
   if(fillsToggle)fillsToggle.onclick=()=>{view.fills=!view.fills;save();syncControls();draw();};
   if(edgesToggle)edgesToggle.onclick=()=>{view.edges=!view.edges;save();syncControls();draw();};
+  if(blocksToggle)blocksToggle.onclick=()=>{
+    view.blocks=!view.blocks;save();
+    if(view.blocks)pullVoxels(true);else{voxCells=voxMesh=null;voxKey='';}
+    syncControls();draw();
+  };
   if(cutMode)cutMode.onchange=()=>{view.cut=cutMode.value;save();syncControls();draw();};
   if(cutAxis)cutAxis.onchange=()=>{
     // Keep the cut near the player's cell on the new axis.
@@ -391,11 +514,13 @@ function createChunkInspector(lab,els,storage){
       if(!force&&t-lastPull<90)return;lastPull=t;
       const s=lab.chunkInspect?lab.chunkInspect():null;missing=!s;snap=s;
       if(s&&Number.isNaN(view.yaw))view.yaw=s.player.yaw+Math.PI;
+      if(s&&view.blocks&&useGL())pullVoxels(!!force);
       draw();
     },
     redraw:draw, resetView, get rendererAvailable(){return !!glState&&!glState.lost;}, renderer:()=>useGL()?'webgl':'2d',
     snapshot:()=>snap, view:()=>({...view,hidden:{...view.hidden}}), counts:()=>({...counts}),
     hover:i=>{hover=i;draw();return centers[i]||null;},
+    blocks:()=>voxMesh?{faces:voxMesh.faces,capped:voxMesh.capped,dirs:voxMesh.dirs.map(d=>d.count),version:voxMesh.version}:null,
   };
 }
 const api={createChunkInspector,CHUNK_INSPECTOR_STATES:STATES,CHUNK_INSPECTOR_MARKS:MARKS};
