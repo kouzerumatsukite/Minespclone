@@ -150,12 +150,12 @@ function createWebGLRenderer(canvas){
         const r=voxSliceRange(d.sign,eye[d.axis],d.slices.length-1),first=d.slices[r[0]],n=r[1]>r[0]?d.slices[r[1]]-first:0;if(n<=0)return;
         const o=(d.off+first)*B;
         gl.vertexAttribPointer(A.vox,3,gl.FLOAT,false,B,o);gl.vertexAttribPointer(A.size,3,gl.FLOAT,false,B,o+12);gl.vertexAttribPointer(A.col,3,gl.FLOAT,false,B,o+24);
-        inst.draw(gl.TRIANGLES,i*6,6,n);drawn+=n;});
+        inst.draw(gl.TRIANGLES,i*6,6,n);api.drawCalls++;drawn+=n;});
       for(const k of ['vox','size','col']){inst.divisor(A[k],0);gl.disableVertexAttribArray(A[k]);}
       for(const k of ['uv','u','v'])gl.disableVertexAttribArray(A[k]);
       return drawn;
     }
-    const api={lost:false,voxDrawn:0,webgl2:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,
+    const api={lost:false,voxDrawn:0,drawCalls:0,webgl2:typeof WebGL2RenderingContext!=='undefined'&&gl instanceof WebGL2RenderingContext,
     /* scene: {cam, far, groups:[{cells:Float32Array (xyz per box), kind:'tri'|'lines'|'foot', color:[r,g,b,a], size, inset, cull}]} */
     draw(scene){
       const w=canvas.width,h=canvas.height;
@@ -163,7 +163,7 @@ function createWebGLRenderer(canvas){
       if(!scene||!scene.groups.length)return;
       const vp=glViewProj(scene.cam,w,h,scene.far),blocks=scene.voxels&&scene.voxels.data.length>0;
       // Blocks first, opaque with depth; boxes and outlines then test against them without writing depth.
-      api.voxDrawn=0;
+      api.voxDrawn=0;api.drawCalls=0;
       if(blocks){gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.BLEND);api.voxDrawn=drawVoxels(scene.voxels,vp,scene.cam.eye,scene.grid!==false);}
       let total=0;for(const g of scene.groups)total+=g.cells.length;
       const all=new Float32Array(total);let off=0;for(const g of scene.groups){g.off=off;all.set(g.cells,off);off+=g.cells.length;}
@@ -180,7 +180,7 @@ function createWebGLRenderer(canvas){
         const n=g.cells.length/3;if(!n)continue;
         gl.vertexAttribPointer(A.cell,3,gl.FLOAT,false,12,g.off*4);
         gl.uniform1f(U.size,g.size);gl.uniform1f(U.inset,g.inset);gl.uniform1f(U.cull,g.cull===false?0:1);gl.uniform4f(U.color,g.color[0],g.color[1],g.color[2],g.color[3]);
-        const r=T[g.kind];inst.draw(g.kind==='tri'?gl.TRIANGLES:gl.LINES,r[0],r[1],n);
+        const r=T[g.kind];inst.draw(g.kind==='tri'?gl.TRIANGLES:gl.LINES,r[0],r[1],n);api.drawCalls++;
       }
       inst.divisor(A.cell,0);gl.depthMask(true);
     }};
@@ -436,8 +436,10 @@ function createChunkInspector(lab,els,storage){
     if(!view.blocks)return '';
     if(!hasVoxels())return ' · blocks: this engine.wasm has no block export';
     if(!useGL())return ' · blocks need WebGL';
-    const f=v=>v.toLocaleString('en-US'),drawn=glState&&glState.voxDrawn||0;
-    return voxMesh?` · blocks: ${f(voxMesh.exposed)} faces merged to ${f(voxMesh.faces)}, ${f(drawn)} facing you`+(voxMesh.capped?` (stopped at ${f(VOX_MAX_FACES)}; use Cut)`:''):'';
+    // Pipeline counters, live per frame: block faces → merged rectangles → rectangles drawn after back-face culling,
+    // and the frame's draw calls (blocks, boxes and outlines together).
+    const f=v=>v.toLocaleString('en-US'),drawn=glState&&glState.voxDrawn||0,calls=glState&&glState.drawCalls||0;
+    return voxMesh?` · blocks: ${f(voxMesh.exposed)} faces · ${f(voxMesh.faces)} rects merged · ${f(voxMesh.faces-drawn)} culled · ${f(drawn)} rects drawn · ${f(calls)} draw calls`+(voxMesh.capped?` (stopped at ${f(VOX_MAX_FACES)}; use Cut)`:''):'';
   }
   function updateDetails(){
     if(!details)return;
@@ -561,7 +563,7 @@ function createChunkInspector(lab,els,storage){
     snapshot:()=>snap, view:()=>({...view,hidden:{...view.hidden}}), counts:()=>({...counts}),
     hover:i=>{hover=i;draw();return centers[i]||null;},
     blocks:()=>voxMesh?{faces:voxMesh.faces,exposed:voxMesh.exposed,capped:voxMesh.capped,dirs:voxMesh.dirs.map(d=>d.count),version:voxMesh.version,
-      drawn:glState&&glState.voxDrawn||0,quads:voxMesh.data,slices:voxMesh.dirs.map(d=>({axis:d.axis,sign:d.sign,slices:d.slices}))}:null,
+      drawn:glState&&glState.voxDrawn||0,drawCalls:glState&&glState.drawCalls||0,quads:voxMesh.data,slices:voxMesh.dirs.map(d=>({axis:d.axis,sign:d.sign,slices:d.slices}))}:null,
   };
 }
 const api={createChunkInspector,CHUNK_INSPECTOR_STATES:STATES,CHUNK_INSPECTOR_MARKS:MARKS,chunkInspectorSliceRange:voxSliceRange};
