@@ -1,4 +1,4 @@
-// V63gv/V63gx/V63hb chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
+// V63gv/V63gx/V63hb/V63he chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
 // Run from web/ (node ../tests/javascript/chunk_inspector_test.js) or with the web files beside it.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=fs.existsSync(path.join(__dirname,'lab.js'))?__dirname:path.join(__dirname,'../../web');
@@ -53,10 +53,10 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   // WebGL path (V63gx): a mock WebGL 2 context records what is drawn. WebGL is the default renderer.
   function mockGL(){
     const rec={draws:[],uniforms:{},uploads:0,listeners:{}};
-    const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,ARRAY_BUFFER:5,DYNAMIC_DRAW:6,STATIC_DRAW:14,FLOAT:7,BLEND:8,SRC_ALPHA:9,ONE_MINUS_SRC_ALPHA:10,COLOR_BUFFER_BIT:11,TRIANGLES:12,LINES:13,DEPTH_TEST:15,CULL_FACE:16,
+    const gl={VERTEX_SHADER:1,FRAGMENT_SHADER:2,COMPILE_STATUS:3,LINK_STATUS:4,ARRAY_BUFFER:5,DYNAMIC_DRAW:6,STATIC_DRAW:14,FLOAT:7,BLEND:8,SRC_ALPHA:9,ONE_MINUS_SRC_ALPHA:10,COLOR_BUFFER_BIT:11,DEPTH_BUFFER_BIT:17,LEQUAL:18,TRIANGLES:12,LINES:13,DEPTH_TEST:15,CULL_FACE:16,
       createShader:()=>({}),shaderSource(){},compileShader(){},getShaderParameter:()=>true,getShaderInfoLog:()=>'',createProgram:()=>({}),attachShader(){},linkProgram(){},getProgramParameter:()=>true,getProgramInfoLog:()=>'',
       createBuffer:()=>({}),bindBuffer(){},bufferData(t,d){rec.uploads++;rec.last=d;},getAttribLocation:(_,n)=>({a_pos:0,a_normal:1,a_cell:2})[n],getUniformLocation:(_,n)=>n,
-      viewport(){},clearColor(){},clear(){},enable(){},disable(){},blendFunc(){},useProgram(){},enableVertexAttribArray(){},vertexAttribPointer(){},vertexAttribDivisor(){},
+      viewport(){},clearColor(){},clear(){},enable(){},disable(){},blendFunc(){},depthMask(){},depthFunc(){},useProgram(){},enableVertexAttribArray(){},disableVertexAttribArray(){},vertexAttribPointer(){},vertexAttribDivisor(){},
       uniformMatrix4fv(l,t,m){rec.uniforms[l]=m},uniform3f(l,...v){rec.uniforms[l]=v},uniform1f(l,v){rec.uniforms[l]=v},uniform4f(l,...v){rec.uniforms[l]=v},
       drawArraysInstanced(mode,first,count,n){rec.draws.push({mode,first,count,n,size:rec.uniforms.u_size,color:rec.uniforms.u_color});}};
     const canvas={width:960,height:600,style:{},getContext:k=>k==='webgl2'?gl:null,addEventListener(t,f){rec.listeners[t]=f;}};
@@ -108,11 +108,40 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     cutMode.value='none';cutMode.onchange();cutIndex.value='1';cutIndex.oninput();assert.equal(cutMode.value,'low');
     assert.equal(JSON.parse(m3.get('minespclone:chunk-inspector:v1')).cutIndex,1,'cut is saved with the view');
   }
+  // V63he: Blocks draws one instanced quad per block face that touches air, the cut or an unloaded neighbour.
+  {
+    const {rec:r4,canvas:gl4}=mockGL(),m4=new Map(),st4={getItem:k=>m4.get(k)??null,setItem:(k,v)=>m4.set(k,String(v))};
+    const blocksBtn={attrs:{},setAttribute(k,v){this.attrs[k]=v},disabled:false},cutMode={value:'none'},cutAxis={value:'z'},cutIndex={value:'0'};
+    const ins4=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:gl4,details:{textContent:''},blocksToggle:blocksBtn,cutMode,cutAxis,cutIndex},st4);
+    ins4.refresh(true);assert.equal(ins4.blocks(),null,'blocks are off by default');assert.equal(blocksBtn.attrs['aria-pressed'],'false');assert(!blocksBtn.disabled);
+    const snap4=ins4.snapshot(),n=snap4.cols,sy=snap4.subY;
+    // Reference: count exposed faces straight from lab.chunkVoxels.
+    const vox=new Map();for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){const v=snap4.cells[(cz*n+cx)*sy+y];if((v&3)===3){const a=lab.chunkVoxels(cx,y,cz);if(a)vox.set(`${cx},${y},${cz}`,a);}}
+    assert(vox.size>0,'some data subchunks have blocks');
+    const faces=(keep)=>{const at=(x,y,z)=>{const a=vox.get(`${x>>3},${y>>3},${z>>3}`);if(x<0||y<0||z<0||!a||!keep(x>>3,y>>3,z>>3))return 0;return a[((y&7)*8+(z&7))*8+(x&7)];};let f=0;
+      for(const k of vox.keys()){const [cx,cy,cz]=k.split(',').map(Number);if(!keep(cx,cy,cz))continue;for(let y=0;y<8;y++)for(let z=0;z<8;z++)for(let x=0;x<8;x++){const X=cx*8+x,Y=cy*8+y,Z=cz*8+z;if(!at(X,Y,Z))continue;for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])if(!at(X+d[0],Y+d[1],Z+d[2]))f++;}}return f;};
+    r4.draws.length=0;blocksBtn.onclick();
+    const b=ins4.blocks();assert(b&&b.faces>0);assert.equal(b.faces,faces(()=>true),'every block face next to air, and no other');assert.equal(blocksBtn.attrs['aria-pressed'],'true');
+    const quads=r4.draws.filter(d=>d.count===6&&d.first%6===0&&d.mode===12);
+    assert.equal(quads.reduce((a,d)=>a+d.n,0),b.faces,'one instanced quad per face');
+    const cnt4=ins4.counts(),boxes4=r4.draws.filter(d=>d.mode===12&&d.count===36).reduce((a,d)=>a+d.n,0);
+    assert.equal(boxes4,cnt4.empty+cnt4.failed+cnt4.loading,'with Blocks on, data boxes keep only their outlines');
+    // Nothing changed: the mesh is reused.
+    ins4.refresh(true);assert.equal(ins4.blocks().version,b.version,'unchanged blocks are not rebuilt');
+    // The cut opens the blocks: slice only at Y 0.
+    cutAxis.value='y';cutAxis.onchange();cutMode.value='plane';cutMode.onchange();cutIndex.value='0';cutIndex.oninput();ins4.redraw();
+    assert.equal(ins4.blocks().faces,faces((x,y,z)=>y===0),'cut faces show');assert(ins4.blocks().version>b.version);
+    assert.equal(JSON.parse(m4.get('minespclone:chunk-inspector:v1')).blocks,true,'Blocks is saved with the view');
+    blocksBtn.onclick();assert.equal(ins4.blocks(),null,'Blocks off frees the mesh');
+    // An old engine.wasm without the block export: the button is disabled.
+    const old={chunkInspect:()=>lab.chunkInspect()},btn2={attrs:{},setAttribute(k,v){this.attrs[k]=v},disabled:false};
+    createChunkInspector(old,{canvas:{...canvas,style:{}},details:{textContent:''},blocksToggle:btn2},null).refresh(true);assert(btn2.disabled);
+  }
   // No WebGL at all: Canvas 2D, and the WebGL option is marked unavailable.
   const opt2={disabled:false,textContent:''},sel2={value:'webgl',querySelector:()=>opt2};
   const noGL=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:{style:{},getContext:()=>null,addEventListener(){}},details:{textContent:''},renderer:sel2},null);
   noGL.refresh(true);assert.equal(noGL.renderer(),'2d');assert(opt2.disabled);assert.equal(sel2.value,'2d');
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
-  console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, hover, persistence`);
+  console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, blocks, hover, persistence`);
 })().catch(e=>{console.error(e);process.exitCode=1});
