@@ -35,6 +35,11 @@ Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63hj — Natural texture colours
+**Timestamp:** 2026-12-15 21:20 WITA (UTC+08:00)
+The textured view's 32-colour palette is retuned to natural, less saturated tones: grey bedrock / stone / cobblestone, brown dirt and bark, olive grass and leaves, pale sand, deep blue water, tan planks. Sky, ice, cloud and snow stay close to before; palette entries 27–31 (not used by textures) are unchanged. Textures, atlases and the shading factors are unchanged, only the colours. Firmware (`renderer.h` `base_rgb`) and `engine.wasm` rebuilt.
+Details: [V63hj_Natural_Texture_Colours.md](version_history/V63hj_Natural_Texture_Colours.md)
+
 # V63hi — Diagnostic outputs and firmware render styles in the Chunk inspector's block colours
 **Timestamp:** 2026-12-15 21:04 WITA (UTC+08:00)
 The viewport's diagnostic outputs that colour blocks by type now use the Chunk inspector's palette (map.html's colours) and its face shades: top 1, X side .78, Z side .9, bottom .55. That covers 1×1×1 to 8×8×8 shaded occupancy, Flat block ID, Hierarchy RGB's grey part, Voxel boundaries / edges and Face wireframe, on every renderer. The firmware's own render styles (TFT Block ID, 1×1×1 Shaded, Grid lines, voxel boundary / edge fallbacks) use the same colours and shades; Axis, Steps, Depth and the OLED grey styles are unchanged. The normal textured output is unchanged. Engine (`engine/simulator.cpp`, lab diagnostics only) and `engine.wasm` rebuilt; firmware `render_output.h` palette changed (TFT only).
