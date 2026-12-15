@@ -4,6 +4,9 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63hh — 2026-12-15 19:47 WITA
+- Chunk inspector: **Blocks** now draws in **Canvas 2D** too (it was blank), face by face like map.html, farthest voxels first; info line shows faces · culled · off screen · faces drawn · fills.
+
 ## V63hg — 2026-12-15 18:21 WITA
 - Chunk inspector info line, live with Blocks on: **faces · rects merged · culled · rects drawn · draw calls**; `chunk_inspector.js` loads with a version query so the browser fetches the new one.
 
