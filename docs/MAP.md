@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-15 21:21:58 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `0e5829e823cc` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-15 21:29:36 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `029110eeae07` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -50,7 +50,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/storage.h` | 37732 | 723 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/physics.h` | 6762 | 146 | Player physics step (movement, collision, jump, free-fly). |
-| `firmware/minespclone/renderer.h` | 84058 | 1729 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
+| `firmware/minespclone/renderer.h` | 84406 | 1732 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
 | `firmware/minespclone/device_platform.h` | 31252 | 708 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 11752 | 213 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 23057 | 484 | appSetup / appLoop and camera command handling. |
@@ -138,9 +138,9 @@ getMetaFilePath:17, refreshSavedWorldFlag:21, PendingVerify:35, saveBytesChecksu
 
 engineStepPhysics:3
 
-### `firmware/minespclone/renderer.h` (1729 lines)
+### `firmware/minespclone/renderer.h` (1732 lines)
 
-RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasSidePixel:53, atlasTopPixel:69, renderSky:103, rgb565:111, initTexturesAndPalette:126, hddaEmptySize:165, CubeExit:177, cubeCount8:178, cubeExit8:186, cubeAdvance:204, hddaSkipCube:211, blendSkyFog:249, traceRaySpecialized:272, traceCrosshairRay:462, renderRowStart:494, renderStripsSpecialized:501, sweepOccupancy:586, sweepRange:599, reciprocalRefine:628, reciprocalNoDiv:635, sweepDelta:652, sweepShade:671, sweepAdvance:685, sweepChunkY:690, sweepColumn:711, renderVerticalSweep:933, PlaneLaneStorage:972, PlaneLaneView:982, planeLaneView:990, releasePlaneLanesSoA:1005, preparePlaneLanesSoA:1018, PlaneLane:1034, releasePlaneLanesAoS:1045, preparePlaneLanesAoS:1052, PlaneMask:1066, planeSelectAxis:1079, renderPlaneSweepSoA:1094, renderPlaneSweepAoS:1365, engineRenderViewport:1638
+RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasSidePixel:53, atlasTopPixel:69, renderSky:103, rgb565:111, initTexturesAndPalette:129, hddaEmptySize:168, CubeExit:180, cubeCount8:181, cubeExit8:189, cubeAdvance:207, hddaSkipCube:214, blendSkyFog:252, traceRaySpecialized:275, traceCrosshairRay:465, renderRowStart:497, renderStripsSpecialized:504, sweepOccupancy:589, sweepRange:602, reciprocalRefine:631, reciprocalNoDiv:638, sweepDelta:655, sweepShade:674, sweepAdvance:688, sweepChunkY:693, sweepColumn:714, renderVerticalSweep:936, PlaneLaneStorage:975, PlaneLaneView:985, planeLaneView:993, releasePlaneLanesSoA:1008, preparePlaneLanesSoA:1021, PlaneLane:1037, releasePlaneLanesAoS:1048, preparePlaneLanesAoS:1055, PlaneMask:1069, planeSelectAxis:1082, renderPlaneSweepSoA:1097, renderPlaneSweepAoS:1368, engineRenderViewport:1641
 
 ### `firmware/minespclone/device_platform.h` (708 lines)
 
