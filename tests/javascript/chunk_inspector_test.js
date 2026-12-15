@@ -1,4 +1,4 @@
-// V63gv/V63gx chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
+// V63gv/V63gx/V63hb chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
 // Run from web/ (node ../tests/javascript/chunk_inspector_test.js) or with the web files beside it.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=fs.existsSync(path.join(__dirname,'lab.js'))?__dirname:path.join(__dirname,'../../web');
@@ -31,6 +31,22 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   canvas.onpointerdown({button:2,clientX:100,clientY:100});canvas.onpointermove({clientX:140,clientY:100});canvas.onpointerup();
   const v2=ins.view();assert(v2.panX!==0||v2.panZ!==0);
   assert(JSON.parse(storage.getItem('minespclone:chunk-inspector:v1')).panX===v2.panX);
+  // V63hb touch: two fingers spreading apart zoom in, moving together pans, lifting one keeps orbiting without a jump.
+  {
+    const t=(id,x,y)=>({pointerId:id,button:0,clientX:x,clientY:y});
+    const d0=ins.view().dist,y0=ins.view().yaw;
+    canvas.onpointerdown(t(1,400,300));canvas.onpointerdown(t(2,500,300));
+    canvas.onpointermove(t(2,600,300));canvas.onpointerup(t(2,600,300));
+    const z=ins.view();assert(Math.abs(z.dist-d0/2)<1e-6*d0,'pinch to twice the spread halves the distance');assert.equal(z.yaw,y0,'pinch does not orbit');
+    canvas.onpointermove(t(1,430,300));assert(ins.view().yaw!==y0,'remaining finger orbits');
+    canvas.onpointerup(t(1,430,300));
+    const px=ins.view().panX,pz=ins.view().panZ,dz=ins.view().dist;
+    canvas.onpointerdown(t(3,300,300));canvas.onpointerdown(t(4,400,300));
+    canvas.onpointermove(t(3,350,340));canvas.onpointermove(t(4,450,340));
+    canvas.onpointerup(t(3,350,340));canvas.onpointerup(t(4,450,340));
+    const pv=ins.view();assert(pv.panX!==px||pv.panZ!==pz,'two-finger drag pans');assert(Math.abs(pv.dist-dz)<1e-6*dz,'same spread keeps zoom');
+    assert.equal(JSON.parse(storage.getItem('minespclone:chunk-inspector:v1')).dist,pv.dist,'pinch zoom is saved');
+  }
   // Hover reports a chunk.
   const c=ins.hover(0);assert(c);assert(details.textContent.includes('window cell'));
   ins.resetView();assert.equal(ins.view().panX,0);
@@ -98,5 +114,5 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   noGL.refresh(true);assert.equal(noGL.renderer(),'2d');assert(opt2.disabled);assert.equal(sel2.value,'2d');
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
-  console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, hover, persistence`);
+  console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, hover, persistence`);
 })().catch(e=>{console.error(e);process.exitCode=1});
