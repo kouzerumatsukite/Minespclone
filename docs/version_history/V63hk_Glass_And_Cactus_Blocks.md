@@ -1,7 +1,7 @@
 # V63hk — Glass and cactus blocks
 
 **Timestamp:** 2026-12-15 21:30 WITA (UTC+08:00)
-**Based on:** V63hj (PR 22, natural texture colours), which is stacked on V63hi (PR 21). Merge 21 and 22 first.
+**Based on:** V63hj (main after PRs 21 and 22).
 
 ## What changed
 - Two new block types take the last free 4-bit ids: **14 Glass** and **15 Cactus** (`BLOCK_GLASS`, `BLOCK_CACTUS`, `BLOCK_COUNT` 14 → 16). Voxels stay 4 bits; a 17th type needs a wider voxel format.
