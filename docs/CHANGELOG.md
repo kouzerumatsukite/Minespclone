@@ -4,6 +4,11 @@
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63hf — Render lab: Chunk inspector merged block faces, back-face culling, Grid toggle
+**Timestamp:** 2026-12-15 18:09 WITA (UTC+08:00)
+The Blocks view merges same-block faces into rectangles (greedy meshing; a 31×4×31 window goes from 174,898 faces to about 22,700), draws only the slices of faces that can face the camera (about 13,300 of them in the same test), and gets a **Grid** button for the lines between blocks, which still show one per block on merged faces. Render lab only; engine, `engine.wasm` and firmware unchanged.
+Details: [V63hf_Chunk_Inspector_Greedy_Faces.md](version_history/V63hf_Chunk_Inspector_Greedy_Faces.md)
+
 # V63he — Render lab: Chunk inspector Blocks view
 **Timestamp:** 2026-12-15 17:49 WITA (UTC+08:00)
 A **Blocks** button draws the blocks inside loaded subchunks as voxels, coloured like map.html's volumetric view, with only the faces next to air, unloaded neighbours or the cut (one GPU instance per face, no greedy meshing yet). WebGL only. New WASM export `labChunkVoxels`; game and firmware behaviour unchanged. (V63hc and V63hd are taken by open PRs 13 and 14.)
