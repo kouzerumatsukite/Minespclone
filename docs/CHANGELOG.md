@@ -3,6 +3,11 @@
 Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
 Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
 
+# V63hf — Render lab: Chunk inspector merged block faces, back-face culling, Grid toggle
+**Timestamp:** 2026-12-15 18:09 WITA (UTC+08:00)
+The Blocks view merges same-block faces into rectangles (greedy meshing; a 31×4×31 window goes from 174,898 faces to about 22,700), draws only the slices of faces that can face the camera (about 13,300 of them in the same test), and gets a **Grid** button for the lines between blocks, which still show one per block on merged faces. Render lab only; engine, `engine.wasm` and firmware unchanged.
+Details: [V63hf_Chunk_Inspector_Greedy_Faces.md](version_history/V63hf_Chunk_Inspector_Greedy_Faces.md)
+
 # V63he — Render lab: Chunk inspector Blocks view
 **Timestamp:** 2026-12-15 17:49 WITA (UTC+08:00)
 A **Blocks** button draws the blocks inside loaded subchunks as voxels, coloured like map.html's volumetric view, with only the faces next to air, unloaded neighbours or the cut (one GPU instance per face, no greedy meshing yet). WebGL only. New WASM export `labChunkVoxels`; game and firmware behaviour unchanged. (V63hc and V63hd are taken by open PRs 13 and 14.)
