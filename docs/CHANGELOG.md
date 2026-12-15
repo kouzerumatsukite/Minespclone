@@ -8,6 +8,11 @@ Details: [V63hd_Grey_Settings_Menu.md](version_history/V63hd_Grey_Settings_Menu.
 Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
 Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
 
+# V63hh — Render lab: Chunk inspector blocks in Canvas 2D
+**Timestamp:** 2026-12-15 19:47 WITA (UTC+08:00)
+With Blocks on, the Canvas 2D renderer drew no blocks, so the view looked blank. It now draws them: single block faces like map.html, painted voxel by voxel with the voxels farther from the camera on each axis first, an order that is exact for a voxel grid, so faces overlap the way a ray cast sees them. Faces that cross the near plane are cut at it. With Grid off, runs of one colour share a fill (full 31×4×31 window: 63,154 faces drawn in 17,823 fills instead of 63,154). Render lab only; engine, `engine.wasm` and firmware unchanged.
+Details: [V63hh_Chunk_Inspector_2D_Blocks.md](version_history/V63hh_Chunk_Inspector_2D_Blocks.md)
+
 # V63hg — Render lab: Chunk inspector block pipeline counters
 **Timestamp:** 2026-12-15 18:21 WITA (UTC+08:00)
 With Blocks on, the Chunk inspector's info line shows the pipeline live: "blocks: N faces · M rects merged · C culled · K rects drawn · D draw calls" (full 31×4×31 test window: 174,898 · 22,691 · 9,348 · 13,343 · 9), and `renderlab.html` loads `chunk_inspector.js` with a version query so a new release is not served from the browser cache. Render lab only; engine, `engine.wasm` and firmware unchanged.
