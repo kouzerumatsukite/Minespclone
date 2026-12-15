@@ -4,6 +4,11 @@
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63hg — Render lab: Chunk inspector block pipeline counters
+**Timestamp:** 2026-12-15 18:21 WITA (UTC+08:00)
+With Blocks on, the Chunk inspector's info line shows the pipeline live: "blocks: N faces · M rects merged · C culled · K rects drawn · D draw calls" (full 31×4×31 test window: 174,898 · 22,691 · 9,348 · 13,343 · 9), and `renderlab.html` loads `chunk_inspector.js` with a version query so a new release is not served from the browser cache. Render lab only; engine, `engine.wasm` and firmware unchanged.
+Details: [V63hg_Chunk_Inspector_Drawn_Faces.md](version_history/V63hg_Chunk_Inspector_Drawn_Faces.md)
+
 # V63hf — Render lab: Chunk inspector merged block faces, back-face culling, Grid toggle
 **Timestamp:** 2026-12-15 18:09 WITA (UTC+08:00)
 The Blocks view merges same-block faces into rectangles (greedy meshing; a 31×4×31 window goes from 174,898 faces to about 22,700), draws only the slices of faces that can face the camera (about 13,300 of them in the same test), and gets a **Grid** button for the lines between blocks, which still show one per block on merged faces. Render lab only; engine, `engine.wasm` and firmware unchanged.
