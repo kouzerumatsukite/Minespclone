@@ -1,3 +1,8 @@
+# V63hi — Diagnostic outputs and firmware render styles in the Chunk inspector's block colours
+**Timestamp:** 2026-12-15 21:04 WITA (UTC+08:00)
+The viewport's diagnostic outputs that colour blocks by type now use the Chunk inspector's palette (map.html's colours) and its face shades: top 1, X side .78, Z side .9, bottom .55. That covers 1×1×1 to 8×8×8 shaded occupancy, Flat block ID, Hierarchy RGB's grey part, Voxel boundaries / edges and Face wireframe, on every renderer. The firmware's own render styles (TFT Block ID, 1×1×1 Shaded, Grid lines, voxel boundary / edge fallbacks) use the same colours and shades; Axis, Steps, Depth and the OLED grey styles are unchanged. The normal textured output is unchanged. Engine (`engine/simulator.cpp`, lab diagnostics only) and `engine.wasm` rebuilt; firmware `render_output.h` palette changed (TFT only).
+Details: [V63hi_Diagnostic_Inspector_Colours.md](version_history/V63hi_Diagnostic_Inspector_Colours.md)
+
 # V63hh — Render lab: Chunk inspector blocks in Canvas 2D
 **Timestamp:** 2026-12-15 19:47 WITA (UTC+08:00)
 With Blocks on, the Canvas 2D renderer drew no blocks, so the view looked blank. It now draws them: single block faces like map.html, painted voxel by voxel with the voxels farther from the camera on each axis first, an order that is exact for a voxel grid, so faces overlap the way a ray cast sees them. Faces that cross the near plane are cut at it. With Grid off, runs of one colour share a fill (full 31×4×31 window: 63,154 faces drawn in 17,823 fills instead of 63,154). Render lab only; engine, `engine.wasm` and firmware unchanged.
