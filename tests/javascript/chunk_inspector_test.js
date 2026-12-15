@@ -1,4 +1,4 @@
-// V63gv/V63gx/V63hb/V63he/V63hf/V63hg chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
+// V63gv/V63gx/V63hb/V63he/V63hf/V63hg/V63hh chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
 // Run from web/ (node ../tests/javascript/chunk_inspector_test.js) or with the web files beside it.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=fs.existsSync(path.join(__dirname,'lab.js'))?__dirname:path.join(__dirname,'../../web');
@@ -167,6 +167,49 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   const opt2={disabled:false,textContent:''},sel2={value:'webgl',querySelector:()=>opt2};
   const noGL=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:{style:{},getContext:()=>null,addEventListener(){}},details:{textContent:''},renderer:sel2},null);
   noGL.refresh(true);assert.equal(noGL.renderer(),'2d');assert(opt2.disabled);assert.equal(sel2.value,'2d');
+  // V63hh: Canvas 2D draws the blocks too, one face at a time, farthest voxels first on every axis.
+  {
+    const CW=192,CH=120,BC=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#eeeef0','#eef7ff','#a3d8ee','#d6c944','#ecedf1'],SHD=[1,.55,.78,.78,.9,.9];
+    const SH=BC.map(c=>SHD.map(k=>`rgb(${[1,3,5].map(o=>Math.round(parseInt(c.slice(o,o+2),16)/255*k*255)).join(',')})`));
+    let faces5=[],cur=null,nfill=0;
+    const ctx5={beginPath(){cur=[]},moveTo(x,y){if(cur)cur.push([x,y])},lineTo(x,y){if(cur)cur.push([x,y])},closePath(){},fill(p){nfill++;if(!p&&cur&&cur.length>=3&&/^rgb\(/.test(this.fillStyle))faces5.push({pts:cur,c:this.fillStyle});},
+      stroke(){},clearRect(){},fillRect(){},fillText(){},setLineDash(){},arc(){}};
+    const c5={width:CW,height:CH,style:{},getContext:()=>ctx5,getBoundingClientRect(){return {left:0,top:0,width:CW,height:CH}}};
+    const m5=new Map(),st5={getItem:k=>m5.get(k)??null,setItem:(k,v)=>m5.set(k,String(v))},det5={textContent:''};
+    const bb5={setAttribute(){},disabled:false},gb5={setAttribute(){},disabled:false};
+    const ins5=createChunkInspector(lab,{canvas:c5,glCanvas:null,details:det5,blocksToggle:bb5,gridToggle:gb5},st5);
+    ins5.refresh(true);faces5=[];bb5.onclick();
+    assert.equal(ins5.renderer(),'2d');const b5=ins5.blocks(),f2=b5.faces2D;assert(f2&&f2.drawn>0,'2D draws block faces');
+    // Facing faces = the merged rectangles on the slices that face the eye, counted as single faces.
+    let facing=0,k5=0;b5.slices.forEach((d,di)=>{const [lo,hi]=chunkInspectorSliceRange(d.sign,f2.eye[d.axis],d.slices.length-1);
+      for(let q=0;q<b5.dirs[di];q++,k5++){const o=k5*9,sl=b5.quads[o+d.axis];if(sl>=lo&&sl<hi)facing+=b5.quads[o+3]*b5.quads[o+4]*b5.quads[o+5];}});
+    assert.equal(f2.faces,facing,'2D keeps the same facing faces as WebGL');assert(f2.drawn<=f2.faces);
+    assert.equal(faces5.length,f2.drawn,'with Grid on, one fill per face');
+    const L=v=>v.toLocaleString('en-US');assert(det5.textContent.includes(`${L(f2.drawn)} faces drawn`),'2D counters: '+det5.textContent);
+    // Painter order: the picture matches a ray cast through the same blocks, pixel by pixel.
+    const s5=ins5.snapshot(),n5=s5.cols,W=n5*8,H=s5.subY*8,vol=new Uint8Array(W*H*W);
+    for(let cz=0;cz<n5;cz++)for(let cx=0;cx<n5;cx++)for(let y=0;y<s5.subY;y++){const v=s5.cells[(cz*n5+cx)*s5.subY+y];if((v&3)!==3)continue;const a=lab.chunkVoxels(cx,y,cz);if(!a)continue;
+      for(let ly=0;ly<8;ly++)for(let lz=0;lz<8;lz++)for(let lx=0;lx<8;lx++)vol[((y*8+ly)*W+cz*8+lz)*W+cx*8+lx]=a[(ly*8+lz)*8+lx];}
+    const img=new Array(CW*CH).fill(null),inside=(p,x,y)=>{let sg=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length],c=(b[0]-a[0])*(y-a[1])-(b[1]-a[1])*(x-a[0]);if(c>1e-9)sg|=1;else if(c<-1e-9)sg|=2;}return sg!==3;};
+    for(const f of faces5){const xs=f.pts.map(p=>p[0]),ys=f.pts.map(p=>p[1]);
+      for(let y=Math.max(0,Math.floor(Math.min(...ys)));y<=Math.min(CH-1,Math.ceil(Math.max(...ys)));y++)for(let x=Math.max(0,Math.floor(Math.min(...xs)));x<=Math.min(CW-1,Math.ceil(Math.max(...xs)));x++)if(inside(f.pts,x+.5,y+.5))img[y*CW+x]=f.c;}
+    const e=f2.eye,v5=ins5.view(),p5=s5.player,tgt=[p5.x+v5.panX,0,p5.z+v5.panZ];tgt[1]=e[1]-v5.dist*Math.sin(v5.pitch);
+    const nrm=a=>{const l=Math.hypot(...a);return a.map(v=>v/l);},fwd=nrm(tgt.map((t,i)=>t-e[i])),right=nrm([-fwd[2],0,fwd[0]]),up=[right[1]*fwd[2]-right[2]*fwd[1],right[2]*fwd[0]-right[0]*fwd[2],right[0]*fwd[1]-right[1]*fwd[0]],fl=Math.min(CW,CH)*1.1;
+    let compared=0,wrong=0;
+    for(let py=0;py<CH;py++)for(let px=0;px<CW;px++){
+      const sx=(px+.5-CW/2)/fl,sy=-(py+.5-CH/2)/fl,d=[0,1,2].map(i=>fwd[i]+sx*right[i]+sy*up[i]);
+      let t0=0,t1=1e9;for(let i=0;i<3;i++){const lim=i===1?H:W;if(Math.abs(d[i])<1e-12){if(e[i]<0||e[i]>lim)t0=t1=0;continue;}let a=(0-e[i])/d[i],b=(lim-e[i])/d[i];if(a>b)[a,b]=[b,a];t0=Math.max(t0,a);t1=Math.min(t1,b);}
+      if(!(t0<t1))continue;
+      const c=[0,1,2].map(i=>Math.min((i===1?H:W)-1,Math.max(0,Math.floor(e[i]+d[i]*(t0+1e-7))))),step=d.map(v=>v>0?1:-1),tD=d.map(v=>Math.abs(1/v)),tN=[0,1,2].map(i=>((d[i]>0?c[i]+1:c[i])-e[i])/d[i]);
+      let face=[0,1,2].filter(i=>Math.abs(d[i])>=1e-12).reduce((best,i)=>{const tt=((d[i]>0?0:(i===1?H:W))-e[i])/d[i];return tt>best[1]?[i,tt]:best;},[-1,-1e9])[0],hit=null;
+      for(let k=0;k<4*W;k++){const id=vol[(c[1]*W+c[2])*W+c[0]];if(id){hit=SH[id&15][face===1?(d[1]>0?1:0):face===0?(d[0]>0?3:2):(d[2]>0?5:4)];break;}
+        const i=tN[0]<tN[1]?(tN[0]<tN[2]?0:2):(tN[1]<tN[2]?1:2);c[i]+=step[i];if(c[i]<0||c[i]>=(i===1?H:W))break;tN[i]+=tD[i];face=i;}
+      const got=img[py*CW+px];if(hit&&got){compared++;if(hit!==got)wrong++;}
+    }
+    assert(compared>CW*CH/4,`enough block pixels compared (${compared})`);assert(wrong<=compared*.002,`2D blocks overlap like a ray cast (${wrong} of ${compared} pixels differ)`);
+    // Grid off: runs of one colour share a fill.
+    gb5.onclick();const g5=ins5.blocks().faces2D;assert.equal(g5.drawn,f2.drawn);assert(g5.fills<g5.drawn/2,`fewer fills without the grid (${g5.fills} for ${g5.drawn} faces)`);
+  }
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
   console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, blocks, hover, persistence`);
