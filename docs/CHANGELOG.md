@@ -3,6 +3,11 @@
 Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
 Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
 
+# V63he — Render lab: Chunk inspector Blocks view
+**Timestamp:** 2026-12-15 17:49 WITA (UTC+08:00)
+A **Blocks** button draws the blocks inside loaded subchunks as voxels, coloured like map.html's volumetric view, with only the faces next to air, unloaded neighbours or the cut (one GPU instance per face, no greedy meshing yet). WebGL only. New WASM export `labChunkVoxels`; game and firmware behaviour unchanged. (V63hc and V63hd are taken by open PRs 13 and 14.)
+Details: [V63he_Chunk_Inspector_Blocks.md](version_history/V63he_Chunk_Inspector_Blocks.md)
+
 # V63hb — Render lab: Chunk inspector pinch-to-zoom and two-finger pan
 **Timestamp:** 2026-12-14 08:37 WITA (UTC+08:00)
 On a touch screen the Chunk inspector now zooms with a pinch and pans with a two-finger drag; one finger still orbits, and lifting one finger after a pinch carries on orbiting without a jump. Mouse controls unchanged. Engine, `engine.wasm` and firmware behaviour unchanged.
