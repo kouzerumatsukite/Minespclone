@@ -5,7 +5,7 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
 ## V63hi — 2026-12-15 21:04 WITA
-- Viewport outputs **N×N×N shaded occupancy**, Flat block ID, Hierarchy RGB and the voxel wireframes use the Chunk inspector's block colours and face shades.
+- Viewport outputs **N×N×N shaded occupancy**, Flat block ID, Hierarchy RGB and the voxel wireframes use the Chunk inspector's block colours and face shades; so do the device's own TFT render styles.
 
 ## V63hh — 2026-12-15 19:47 WITA
 - Chunk inspector: **Blocks** now draws in **Canvas 2D** too (it was blank), face by face like map.html, farthest voxels first; info line shows faces · culled · off screen · faces drawn · fills.
