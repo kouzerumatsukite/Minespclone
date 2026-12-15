@@ -236,12 +236,19 @@ static void testConstexprTextureAtlases(){
     expectedTop[BLOCK_CLOUD][idx]=23;
     expectedSide[BLOCK_SNOW][idx]=expectedTop[BLOCK_SNOW][idx]=(n&7)==0?22:26;
     expectedSide[BLOCK_ICE][idx]=expectedTop[BLOCK_ICE][idx]=(n&3)==0?25:24;
+    // V63hk: glass (frame, pane, two glints) and cactus (ribs with spines; rim, body, core with flecks on top).
+    const bool edge=x==0||x==15||y==0||y==15;
+    const bool glint=((x+y==6||x+y==7)&&x>=2&&x<=6)||(x+y==13&&x>=7&&x<=10);
+    expectedSide[BLOCK_GLASS][idx]=expectedTop[BLOCK_GLASS][idx]=edge?22:glint?26:25;
+    const uint32_t c=hash2d(x,y,91);
+    expectedSide[BLOCK_CACTUS][idx]=(x&3)==0?27:(x&3)==2?((c&7)==0?10:29):28;
+    expectedTop[BLOCK_CACTUS][idx]=edge?27:(x<3||x>12||y<3||y>12)?28:((c&7)==0?10:29);
   }
   for(unsigned b=0;b<BLOCK_COUNT;++b)for(unsigned i=0;i<256;++i){
     assert(tex_atlas[b][i]==expectedSide[b][i]);
     assert(top_atlas[b][i]==expectedTop[b][i]);
   }
-  puts("Texture atlases: constexpr side/top tables match all 7,168 legacy pixel values");
+  puts("Texture atlases: constexpr side/top tables match all 8,192 pixel values");
 }
 
 int main(){

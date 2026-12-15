@@ -4,6 +4,9 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63hk — 2026-12-15 21:30 WITA
+- New blocks **Glass** (14) and **Cactus** (15) in the block palette, the Chunk inspector and map.html; keys 4 and 5 pick them in the device simulator (after `sim.wasm` is rebuilt).
+
 ## V63hj — 2026-12-15 21:20 WITA
 - Normal textured view in **natural colours**: the texture palette is less saturated (olive grass, brown dirt, grey stone, pale sand, deep blue water, tan planks).
 

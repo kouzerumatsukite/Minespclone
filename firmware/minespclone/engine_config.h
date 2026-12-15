@@ -15,6 +15,8 @@ static const char* getBlockName(uint8_t id) {
     case BLOCK_CLOUD:       return "CLOUD";
     case BLOCK_SNOW: return "SNOW";
     case BLOCK_ICE: return "ICE";
+    case BLOCK_GLASS: return "GLASS";
+    case BLOCK_CACTUS: return "CACTUS";
     default:                return "SKY";
   }
 }

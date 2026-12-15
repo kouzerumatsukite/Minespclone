@@ -449,7 +449,7 @@ static int metricValue(int mode){return metricFor(mode,rayStepsUsed,rayCounters)
 
 
 // V63hi: the render lab Chunk inspector's block colours (map.html's palette), one per 4-bit block id.
-static const uint8_t diagnosticColors[16][3]={{23,43,69},{67,71,78},{129,134,139},{151,108,69},{113,165,77},{215,195,140},{67,140,194},{150,100,49},{78,139,67},{162,162,162},{189,149,100},{238,238,240},{238,247,255},{163,216,238},{214,201,68},{236,237,241}};
+static const uint8_t diagnosticColors[16][3]={{23,43,69},{67,71,78},{129,134,139},{151,108,69},{113,165,77},{215,195,140},{67,140,194},{150,100,49},{78,139,67},{162,162,162},{189,149,100},{238,238,240},{238,247,255},{163,216,238},{196,230,232},{52,110,70}};   // V63hk: 14 glass, 15 cactus
 static uint32_t heatColor(float u){
  if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}return rgba(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));
 }
