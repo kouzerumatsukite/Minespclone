@@ -8,6 +8,11 @@ Details: [V63hd_Grey_Settings_Menu.md](version_history/V63hd_Grey_Settings_Menu.
 Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
 Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
 
+# V63hj — Natural texture colours
+**Timestamp:** 2026-12-15 21:20 WITA (UTC+08:00)
+The textured view's 32-colour palette is retuned to natural, less saturated tones: grey bedrock / stone / cobblestone, brown dirt and bark, olive grass and leaves, pale sand, deep blue water, tan planks. Sky, ice, cloud and snow stay close to before; palette entries 27–31 (not used by textures) are unchanged. Textures, atlases and the shading factors are unchanged, only the colours. Firmware (`renderer.h` `base_rgb`) and `engine.wasm` rebuilt.
+Details: [V63hj_Natural_Texture_Colours.md](version_history/V63hj_Natural_Texture_Colours.md)
+
 # V63hi — Diagnostic outputs and firmware render styles in the Chunk inspector's block colours
 **Timestamp:** 2026-12-15 21:04 WITA (UTC+08:00)
 The viewport's diagnostic outputs that colour blocks by type now use the Chunk inspector's palette (map.html's colours) and its face shades: top 1, X side .78, Z side .9, bottom .55. That covers 1×1×1 to 8×8×8 shaded occupancy, Flat block ID, Hierarchy RGB's grey part, Voxel boundaries / edges and Face wireframe, on every renderer. The firmware's own render styles (TFT Block ID, 1×1×1 Shaded, Grid lines, voxel boundary / edge fallbacks) use the same colours and shades; Axis, Steps, Depth and the OLED grey styles are unchanged. The normal textured output is unchanged. Engine (`engine/simulator.cpp`, lab diagnostics only) and `engine.wasm` rebuilt; firmware `render_output.h` palette changed (TFT only).
