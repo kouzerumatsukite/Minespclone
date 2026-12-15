@@ -446,13 +446,15 @@ case 8:return steps;case 9:return s[1]+s[2]+s[3];case 10:return s[3];case 11:ret
 static int metricValue(int mode){return metricFor(mode,rayStepsUsed,rayCounters);}
 
 
-static const uint8_t diagnosticColors[14][3]={{0,0,0},{55,60,70},{145,150,160},{132,81,40},{55,190,65},{238,205,80},{20,150,235},{105,60,25},{20,110,45},{100,105,120},{205,140,65},{215,220,230},{255,255,255},{155,220,250}};
+// V63hi: the render lab Chunk inspector's block colours (map.html's palette), one per 4-bit block id.
+static const uint8_t diagnosticColors[16][3]={{23,43,69},{67,71,78},{129,134,139},{151,108,69},{113,165,77},{215,195,140},{67,140,194},{150,100,49},{78,139,67},{162,162,162},{189,149,100},{238,238,240},{238,247,255},{163,216,238},{214,201,68},{236,237,241}};
 static uint32_t heatColor(float u){
  if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}return rgba(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));
 }
 static uint32_t diagnosticShade(int block,int axis,int dirY,int t,bool shaded){
- const auto &c=diagnosticColors[block];int shade=axis==1?(dirY<0?0:3):axis==0?1:2;
- const int mul[4]={255,210,174,134};int m=shaded?mul[shade]:255;uint32_t color=rgba(c[0]*m/255,c[1]*m/255,c[2]*m/255);return cfg.fog_enabled?fog888(color,t,dirY):color;
+ const auto &c=diagnosticColors[block&15];int shade=axis==1?(dirY<0?0:3):axis==0?1:2;
+ // Face shades as in the Chunk inspector: top 1, X side .78, Z side .9, bottom .55 (per mille, rounded).
+ const int mul[4]={1000,780,900,550};int m=shaded?mul[shade]:1000;uint32_t color=rgba((c[0]*m+500)/1000,(c[1]*m+500)/1000,(c[2]*m+500)/1000);return cfg.fog_enabled?fog888(color,t,dirY):color;
 }
 static uint32_t diagnosticFlatTexture(int pal,int t,int dy){uint32_t c=palette888(pal);return cfg.fog_enabled?fog888(c,t,dy):c;}
 // Cache a representative material for each aligned occupied cube in this frame.
@@ -506,9 +508,9 @@ static uint32_t wirePlane(uint32_t key,const NativeRay &r){
  return 1u+((cell+(d<0?1u:0u))<<3)+unsigned(axis)*2+(d<0?1u:0u);
 }
 static uint32_t wireColor(const NativeRay &r){
- const auto &c=diagnosticColors[r.block];
+ const auto &c=diagnosticColors[r.block&15];
  const int shade=r.axis==1?(r.dy<0?0:3):r.axis==0?1:2;
- const int mul[4]={255,210,174,134};
+ const int mul[4]={255,199,230,140};   // Chunk inspector face shades: 1, .78, .9, .55 of 255
  float dx=r.dx/65536.f,dy=r.dy/65536.f,dz=r.dz/65536.f;
  float d=r.t/1048576.f*sqrtf(dx*dx+dy*dy+dz*dz);
  float f=1.f; if(cfg.fog_enabled){float end=cfg.max_ray_steps,start=end*.25f;if(d>start)f=1.f-(d-start)/(end-start);if(f<0)f=0;}
