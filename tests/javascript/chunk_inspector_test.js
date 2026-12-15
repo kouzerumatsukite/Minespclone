@@ -1,4 +1,4 @@
-// V63gv/V63gx/V63hb/V63he/V63hf chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
+// V63gv/V63gx/V63hb/V63he/V63hf/V63hg chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
 // Run from web/ (node ../tests/javascript/chunk_inspector_test.js) or with the web files beside it.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=fs.existsSync(path.join(__dirname,'lab.js'))?__dirname:path.join(__dirname,'../../web');
@@ -111,9 +111,9 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   // V63he: Blocks draws the block faces that touch air, the cut or an unloaded neighbour.
   // V63hf: same-block faces are merged into rectangles, back-facing slices are skipped, and Grid toggles the lines.
   {
-    const {rec:r4,canvas:gl4}=mockGL(),m4=new Map(),st4={getItem:k=>m4.get(k)??null,setItem:(k,v)=>m4.set(k,String(v))};
+    const {rec:r4,canvas:gl4}=mockGL(),det4={textContent:''},m4=new Map(),st4={getItem:k=>m4.get(k)??null,setItem:(k,v)=>m4.set(k,String(v))};
     const blocksBtn={attrs:{},setAttribute(k,v){this.attrs[k]=v},disabled:false},gridBtn={attrs:{},setAttribute(k,v){this.attrs[k]=v},disabled:false},cutMode={value:'none'},cutAxis={value:'z'},cutIndex={value:'0'};
-    const ins4=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:gl4,details:{textContent:''},blocksToggle:blocksBtn,gridToggle:gridBtn,cutMode,cutAxis,cutIndex},st4);
+    const ins4=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:gl4,details:det4,blocksToggle:blocksBtn,gridToggle:gridBtn,cutMode,cutAxis,cutIndex},st4);
     ins4.refresh(true);assert.equal(ins4.blocks(),null,'blocks are off by default');assert.equal(blocksBtn.attrs['aria-pressed'],'false');assert(!blocksBtn.disabled);assert(gridBtn.disabled,'Grid waits for Blocks');
     const snap4=ins4.snapshot(),n=snap4.cols,sy=snap4.subY;
     // Reference: count exposed faces straight from lab.chunkVoxels.
@@ -143,9 +143,13 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     for(const e of [-3.5,0,0.5,4,7.25,8,31.9,40])for(const sign of [1,-1]){const [lo,hi]=chunkInspectorSliceRange(sign,e,32);
       for(let sl=0;sl<32;sl++){const plane=sign>0?sl+1:sl,facing=sign>0?e>plane:e<plane;assert.equal(sl>=lo&&sl<hi,facing,`slice ${sl} sign ${sign} eye ${e}`);}}
     const quads=r4.draws.filter(d=>d.count===6&&d.first%6===0&&d.mode===12);
-    const drawn=quads.reduce((a,d)=>a+d.n,0);assert.equal(drawn,b.drawn);assert(drawn>0&&drawn<b.faces,`culling skips back faces (${drawn} of ${b.faces})`);
+    const drawn=quads.reduce((a,d)=>a+d.n,0);assert.equal(drawn,b.drawn);
+    const L=v=>v.toLocaleString('en-US');assert(det4.textContent.includes(`blocks: ${L(b.exposed)} faces · ${L(b.faces)} rects merged · ${L(b.faces-b.drawn)} culled · ${L(b.drawn)} rects drawn · ${L(b.drawCalls)} draw calls`),'details show the pipeline counters: '+det4.textContent);
+    assert(drawn>0&&drawn<b.faces,`culling skips back faces (${drawn} of ${b.faces})`);
     const cnt4=ins4.counts(),boxes4=r4.draws.filter(d=>d.mode===12&&d.count===36).reduce((a,d)=>a+d.n,0);
     assert.equal(boxes4,cnt4.empty+cnt4.failed+cnt4.loading,'with Blocks on, data boxes keep only their outlines');
+    {const before=r4.draws.length;ins4.redraw();const calls=r4.draws.length-before;assert(calls>0);assert.equal(ins4.blocks().drawCalls,calls,'draw calls count one frame');
+     assert(det4.textContent.includes(`${L(calls)} draw calls`),'live counters after a redraw');}
     assert.equal(r4.uniforms.u_grid,1,'Grid on by default');gridBtn.onclick();assert.equal(r4.uniforms.u_grid,0,'Grid off');
     assert.equal(JSON.parse(m4.get('minespclone:chunk-inspector:v1')).grid,false,'Grid is saved');gridBtn.onclick();
     // Nothing changed: the mesh is reused.
