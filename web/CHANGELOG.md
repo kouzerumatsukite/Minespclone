@@ -4,6 +4,9 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63he — 2026-12-15 17:49 WITA
+- Chunk inspector: **Blocks** button draws the blocks inside loaded chunks, like map.html's volumetric view, and works with the cut. WebGL only. Data boxes keep only their outlines while it is on.
+
 ## V63hb — 2026-12-14 08:37 WITA
 - Chunk inspector on touch screens: **pinch to zoom**, **two-finger drag to pan**; one finger orbits as before.
 

@@ -363,6 +363,17 @@ static uint16_t chunkInspectCell(int cx,int sy,int cz){
  return v;
 }
 extern "C" uint16_t* labChunkInspectCells(){return chunkInspectCells;}
+// V63he: the blocks of one window subchunk for the inspector's Blocks view, 512 block ids at
+// index (y*8+z)*8+x, or null when the subchunk is not resident with data (same rule as worldGetVoxel).
+static uint8_t chunkInspectVoxels[512];
+extern "C" uint8_t* labChunkVoxels(int cx,int sy,int cz){
+ if(!subchunk_pool||(unsigned)cx>=(unsigned)active_cols_xz||(unsigned)cz>=(unsigned)active_cols_xz||(unsigned)sy>=(unsigned)active_sub_y)return nullptr;
+ const ChunkColumn &col=getRingColumn(cx,cz);
+ if(chunkSubChunkResidency(col,sy)!=SUBCHUNK_RESIDENT_DATA||((col.nonempty_mask>>sy)&1U)==0)return nullptr;
+ const SubChunk *sc=&subchunk_pool[col.slot_idx[sy]];
+ for(int y=0;y<8;++y)for(int z=0;z<8;++z)for(int x=0;x<8;++x)chunkInspectVoxels[(y*8+z)*8+x]=subchunkGetVoxel(sc,x,y,z);
+ return chunkInspectVoxels;
+}
 extern "C" int32_t* labChunkInspect(){
  int32_t *h=chunkInspectHeader;memset(h,0,sizeof(chunkInspectHeader));h[0]=1;
  if(!subchunk_pool)return h;
