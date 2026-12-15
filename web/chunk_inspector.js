@@ -11,9 +11,9 @@
  * thin out the view (V63ha).
  *
  * Blocks (V63he): draws the blocks inside loaded subchunks as voxels, like map.html's volumetric view. Only faces
- * next to air (or the cut) are kept. WebGL only. V63hf merges same-block faces into rectangles (greedy meshing),
+ * next to air (or the cut) are kept. V63hf merges same-block faces into rectangles (greedy meshing) for WebGL,
  * draws only the slices of faces that can face the camera (back-face culling), and adds a Grid toggle for the
- * per-block lines.
+ * per-block lines. V63hh draws them in Canvas 2D too, as single faces in back-to-front voxel order (drawVoxels2D).
  *
  * Adding a state (V64): set a free bit (8..15) in chunkInspectCell() in engine/simulator.cpp,
  * then add a row to STATES (a fill colour) or MARKS (an outline drawn on top), placed by priority.
@@ -196,7 +196,7 @@ function createChunkInspector(lab,els,storage){
   const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,renderer:'webgl',fills:true,edges:true,blocks:false,grid:true,cut:'none',cutAxis:'z',cutIndex:0,hidden:{}};
   let snap=null,lastPull=0,centers=[],hover=-1,drag=null,missing=false,counts={};
   // Blocks (V63he): voxel ids per data cell, the face mesh built from them, and when they were last read.
-  let voxCells=null,voxMesh=null,voxKey='',voxPull=-1e9,voxVersion=0,voxNote='';
+  let voxCells=null,voxMesh=null,voxKey='',voxPull=-1e9,voxVersion=0,voxNote='',vox2D=null;
   const hasVoxels=()=>!!lab.chunkVoxels;
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
   if(view.renderer!=='2d')view.renderer='webgl';
@@ -300,7 +300,7 @@ function createChunkInspector(lab,els,storage){
       slices[da]=faces-off;
       dirs.push({off,count:faces-off,axis:a,sign,slices});
     }
-    return {version:++voxVersion,data:buf.slice(0,len),dirs,faces,exposed,capped};
+    return {version:++voxVersion,data:buf.slice(0,len),dirs,faces,exposed,capped,vol,W,H,yLo,yHi,exp:null};
   }
   const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
   const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
@@ -327,6 +327,70 @@ function createChunkInspector(lab,els,storage){
     if(e[1]<lo[1])faces.push([0,1,5,4]);else if(e[1]>hi[1])faces.push([2,3,7,6]);
     if(e[2]<lo[2])faces.push([0,1,3,2]);else if(e[2]>hi[2])faces.push([4,5,7,6]);
     return faces.map(f=>f.map(i=>P[i]));
+  }
+  // Blocks in Canvas 2D (V63hh). Merged rectangles can't be sorted back to front reliably (a big floor rectangle and
+  // a small wall on it each lie partly nearer the eye), so 2D draws single block faces, as map.html does, but in
+  // an order that is exact for a voxel grid: on every axis, the voxels farther from the eye come first. A voxel can
+  // only hide one that lies, on each axis, on its far side, so that order always paints the hidden one first.
+  // exp holds, per voxel, the exposed faces as bits in VOX_DIRS order; it is built once per mesh.
+  const FACE_CORNERS=[[2,3,7,6],[0,1,5,4],[1,3,7,5],[0,2,6,4],[4,5,7,6],[0,1,3,2]];
+  let shade2D=null;
+  function voxExposure(m){
+    const {W,H,vol}=m,exp=new Uint8Array(vol.length);
+    for(let y=Math.max(0,m.yLo);y<=m.yHi;y++)for(let z=0;z<W;z++)for(let x=0,i=(y*W+z)*W;x<W;x++,i++){
+      if(!vol[i])continue;
+      exp[i]=(y+1>=H||!vol[i+W*W]?1:0)|(y<1||!vol[i-W*W]?2:0)|(x+1>=W||!vol[i+1]?4:0)|(x<1||!vol[i-1]?8:0)|(z+1>=W||!vol[i+W]?16:0)|(z<1||!vol[i-W]?32:0);
+    }
+    return exp;
+  }
+  function drawVoxels2D(cam,grid){
+    const m=voxMesh,st={drawn:0,fills:0,faces:0,eye:[...cam.eye]};if(!m||!m.vol||m.yHi<m.yLo)return st;
+    if(!m.exp)m.exp=voxExposure(m);
+    if(!shade2D)shade2D=BLOCK_COLORS.map(c=>{const r=hexRGBA(c,1);return VOX_DIRS.map(d=>`rgb(${Math.round(r[0]*d.shade*255)},${Math.round(r[1]*d.shade*255)},${Math.round(r[2]*d.shade*255)})`);});
+    const {W,vol,exp}=m,e=cam.eye,R=cam.right,U=cam.up,F=cam.fwd,f=cam.f,ox=cam.cx,oy=cam.cy,cw=canvas.width,ch=canvas.height,scale=(root.devicePixelRatio||1);
+    const order=(lo,hi,ev)=>{const a=[];for(let i=lo;i<hi;i++)a.push(i);return a.sort((p,q)=>Math.abs(q+.5-ev)-Math.abs(p+.5-ev));};
+    const xs=order(0,W,e[0]),ys=order(m.yLo,m.yHi+1,e[1]),zs=order(0,W,e[2]);
+    // Eye-space offsets of the 8 corners of a unit voxel (corner bit 1 = +x, 2 = +y, 4 = +z).
+    const K=[];for(let c=0;c<8;c++){const d=[c&1,(c>>1)&1,(c>>2)&1];K.push([dot(d,R),dot(d,U),dot(d,F)]);}
+    const P=new Float64Array(16),E=new Float64Array(24),ok=new Int8Array(8),NEAR=.2;
+    // A face that crosses the near plane is cut at it (in eye space), so blocks right by the camera still cover what is behind them.
+    const clipNear=q=>{const out=[];for(let k=0;k<4;k++){const a=q[k],b=q[(k+1)&3],za=E[a*3+2],zb=E[b*3+2];
+      if(za>=NEAR)out.push([ox+f*E[a*3]/za,oy-f*E[a*3+1]/za]);
+      if((za>=NEAR)!==(zb>=NEAR)){const t=(NEAR-za)/(zb-za),X=E[a*3]+t*(E[b*3]-E[a*3]),Y=E[a*3+1]+t*(E[b*3+1]-E[a*3+1]);out.push([ox+f*X/NEAR,oy-f*Y/NEAR]);}}
+      return out;};
+    let path=null,color='';
+    const flush=()=>{if(!path)return;ctx.fillStyle=color;ctx.fill(path);ctx.strokeStyle=color;ctx.lineWidth=.75*scale;ctx.stroke(path);st.fills++;path=null;};
+    ctx.lineJoin='round';
+    for(const y of ys)for(const z of zs){const row=(y*W+z)*W;for(const x of xs){
+      const i=row+x,bits=exp[i];if(!bits)continue;
+      // Faces that look at the eye: +n is seen from beyond the voxel's far side, −n from before its near side.
+      const vis=bits&((e[1]>y+1?1:0)|(e[1]<y?2:0)|(e[0]>x+1?4:0)|(e[0]<x?8:0)|(e[2]>z+1?16:0)|(e[2]<z?32:0));
+      if(!vis)continue;
+      st.faces+=(vis&1)+(vis>>1&1)+(vis>>2&1)+(vis>>3&1)+(vis>>4&1)+(vis>>5&1);
+      const vx=x-e[0],vy=y-e[1],vz=z-e[2],bx=vx*R[0]+vy*R[1]+vz*R[2],by=vx*U[0]+vy*U[1]+vz*U[2],bz=vx*F[0]+vy*F[1]+vz*F[2];
+      for(let c=0;c<8;c++){const X=bx+K[c][0],Y=by+K[c][1],zz=bz+K[c][2];E[c*3]=X;E[c*3+1]=Y;E[c*3+2]=zz;ok[c]=zz>=NEAR?1:0;if(ok[c]){P[c*2]=ox+f*X/zz;P[c*2+1]=oy-f*Y/zz;}}
+      const id=vol[i]&15;
+      for(let d=0;d<6;d++){
+        if(!(vis&(1<<d)))continue;const q=FACE_CORNERS[d];
+        const nIn=ok[q[0]]+ok[q[1]]+ok[q[2]]+ok[q[3]];if(!nIn)continue;
+        const pts=nIn===4?[[P[q[0]*2],P[q[0]*2+1]],[P[q[1]*2],P[q[1]*2+1]],[P[q[2]*2],P[q[2]*2+1]],[P[q[3]*2],P[q[3]*2+1]]]:clipNear(q);
+        let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const [px,py] of pts){if(px<x0)x0=px;if(px>x1)x1=px;if(py<y0)y0=py;if(py>y1)y1=py;}
+        if(x1<0||x0>cw||y1<0||y0>ch)continue;
+        const col=shade2D[id][d];st.drawn++;
+        if(grid){
+          // Grid lines go on each face before the next one is painted, so nearer faces cover them.
+          ctx.beginPath();ctx.moveTo(pts[0][0],pts[0][1]);for(let k=1;k<pts.length;k++)ctx.lineTo(pts[k][0],pts[k][1]);ctx.closePath();
+          ctx.fillStyle=col;ctx.fill();ctx.strokeStyle=col;ctx.lineWidth=.75*scale;ctx.stroke();ctx.strokeStyle='rgba(0,0,0,.24)';ctx.stroke();st.fills++;
+        }else{
+          // Without the grid, runs of faces of one colour share one path: overlaps within it are the same colour.
+          if(path&&col!==color)flush();
+          if(!path){path=makePath();color=col;}
+          path.moveTo(pts[0][0],pts[0][1]);for(let k=1;k<pts.length;k++)path.lineTo(pts[k][0],pts[k][1]);path.closePath();
+        }
+      }
+    }}
+    flush();
+    return st;
   }
   const quad=(path,q)=>{path.moveTo(q[0][0],q[0][1]);for(let i=1;i<4;i++)path.lineTo(q[i][0],q[i][1]);path.closePath();};
   const makePath=()=>typeof Path2D!=='undefined'?new Path2D():{ops:0,moveTo(){this.ops++},lineTo(){},closePath(){}};
@@ -374,6 +438,8 @@ function createChunkInspector(lab,els,storage){
       MARKS.forEach((m,i)=>{const at=new Float32Array(perMark[i]);if(!at.length)return;for(const k of [INSET,INSET*.6])groups.push({kind:'lines',cells:at,color:hexRGBA(m.color,1),size:CHUNK-2*k,inset:k});});
       if(!tryGL({cam,far:view.dist*2+n*CHUNK*3,groups,voxels:blocks?voxMesh:null,grid:view.grid}))return draw();
     }else{
+      const blocks=view.blocks&&hasVoxels();
+      if(blocks){if(!voxCells)pullVoxels(true);ensureVoxMesh();vox2D=drawVoxels2D(cam,view.grid!==false);}else vox2D=null;
       const fills=STATES.map(makePath),edges=STATES.map(makePath),marks=MARKS.map(makePath);
       // Window footprint on the ground plane.
       const foot=[[0,0,0],[n*CHUNK,0,0],[n*CHUNK,0,n*CHUNK],[0,0,n*CHUNK]].map(q=>cam.project(q));
@@ -389,7 +455,7 @@ function createChunkInspector(lab,els,storage){
         const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
       }
       // Back to front by state: unloaded first so loaded chunks read on top.
-      for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill&&view.fills){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}if(view.edges||!st.fill){ctx.strokeStyle=rgba(st.color,view.edges?st.edge:st.edge*.5);ctx.lineWidth=scale;ctx.stroke(edges[s]);}}
+      for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill&&view.fills&&!(blocks&&st.id==='data')){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}if(view.edges||!st.fill){ctx.strokeStyle=rgba(st.color,view.edges?st.edge:st.edge*.5);ctx.lineWidth=scale;ctx.stroke(edges[s]);}}
       MARKS.forEach((m,i)=>{ctx.strokeStyle=m.color;ctx.lineWidth=2*scale;ctx.stroke(marks[i]);});
     }
     drawPlayer(cam,scale);
@@ -436,10 +502,15 @@ function createChunkInspector(lab,els,storage){
   function blocksText(){
     if(!view.blocks)return '';
     if(!hasVoxels())return ' · blocks: this engine.wasm has no block export';
-    if(!useGL())return ' · blocks need WebGL';
+    const f=v=>v.toLocaleString('en-US');
+    if(!useGL()){
+      // Canvas 2D draws single faces (see drawVoxels2D), so its counters are faces, not rectangles.
+      const r=vox2D||{faces:0,drawn:0,fills:0};
+      return voxMesh?` · blocks: ${f(voxMesh.exposed)} faces · ${f(voxMesh.exposed-r.faces)} culled · ${f(r.faces-r.drawn)} off screen · ${f(r.drawn)} faces drawn · ${f(r.fills)} fills`+(voxMesh.capped?` (stopped at ${f(VOX_MAX_FACES)}; use Cut)`:''):'';
+    }
     // Pipeline counters, live per frame: block faces → merged rectangles → rectangles drawn after back-face culling,
     // and the frame's draw calls (blocks, boxes and outlines together).
-    const f=v=>v.toLocaleString('en-US'),drawn=glState&&glState.voxDrawn||0,calls=glState&&glState.drawCalls||0;
+    const drawn=glState&&glState.voxDrawn||0,calls=glState&&glState.drawCalls||0;
     return voxMesh?` · blocks: ${f(voxMesh.exposed)} faces · ${f(voxMesh.faces)} rects merged · ${f(voxMesh.faces-drawn)} culled · ${f(drawn)} rects drawn · ${f(calls)} draw calls`+(voxMesh.capped?` (stopped at ${f(VOX_MAX_FACES)}; use Cut)`:''):'';
   }
   function updateDetails(){
@@ -513,7 +584,7 @@ function createChunkInspector(lab,els,storage){
     if(fillsToggle&&fillsToggle.setAttribute)fillsToggle.setAttribute('aria-pressed',String(view.fills));
     if(edgesToggle&&edgesToggle.setAttribute)edgesToggle.setAttribute('aria-pressed',String(view.edges));
     if(blocksToggle&&blocksToggle.setAttribute){blocksToggle.setAttribute('aria-pressed',String(view.blocks));blocksToggle.disabled=!hasVoxels();
-      blocksToggle.title=!hasVoxels()?'This engine.wasm has no block export; rebuild it with build-wasm.sh':useGL()?'Draw the blocks inside loaded chunks':'Blocks need the WebGL renderer';}
+      blocksToggle.title=!hasVoxels()?'This engine.wasm has no block export; rebuild it with build-wasm.sh':'Draw the blocks inside loaded chunks';}
     if(gridToggle&&gridToggle.setAttribute){gridToggle.setAttribute('aria-pressed',String(view.grid));gridToggle.disabled=!view.blocks||!hasVoxels();}
     if(cutMode)cutMode.value=view.cut;
     if(cutAxis)cutAxis.value=view.cutAxis;
@@ -557,14 +628,14 @@ function createChunkInspector(lab,els,storage){
       if(!force&&t-lastPull<90)return;lastPull=t;
       const s=lab.chunkInspect?lab.chunkInspect():null;missing=!s;snap=s;
       if(s&&Number.isNaN(view.yaw))view.yaw=s.player.yaw+Math.PI;
-      if(s&&view.blocks&&useGL())pullVoxels(!!force);
+      if(s&&view.blocks)pullVoxels(!!force);
       draw();
     },
     redraw:draw, resetView, get rendererAvailable(){return !!glState&&!glState.lost;}, renderer:()=>useGL()?'webgl':'2d',
     snapshot:()=>snap, view:()=>({...view,hidden:{...view.hidden}}), counts:()=>({...counts}),
     hover:i=>{hover=i;draw();return centers[i]||null;},
     blocks:()=>voxMesh?{faces:voxMesh.faces,exposed:voxMesh.exposed,capped:voxMesh.capped,dirs:voxMesh.dirs.map(d=>d.count),version:voxMesh.version,
-      drawn:glState&&glState.voxDrawn||0,drawCalls:glState&&glState.drawCalls||0,quads:voxMesh.data,slices:voxMesh.dirs.map(d=>({axis:d.axis,sign:d.sign,slices:d.slices}))}:null,
+      drawn:useGL()?glState.voxDrawn||0:vox2D?vox2D.drawn:0,drawCalls:useGL()?glState.drawCalls||0:vox2D?vox2D.fills:0,faces2D:useGL()?null:vox2D&&{...vox2D},quads:voxMesh.data,slices:voxMesh.dirs.map(d=>({axis:d.axis,sign:d.sign,slices:d.slices}))}:null,
   };
 }
 const api={createChunkInspector,CHUNK_INSPECTOR_STATES:STATES,CHUNK_INSPECTOR_MARKS:MARKS,chunkInspectorSliceRange:voxSliceRange};
