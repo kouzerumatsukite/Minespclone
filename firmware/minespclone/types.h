@@ -108,7 +108,9 @@ enum BlockID : uint8_t {
   BLOCK_CLOUD       = 11,
   BLOCK_SNOW        = 12,
   BLOCK_ICE         = 13,
-  BLOCK_COUNT       = 14
+  BLOCK_GLASS       = 14,   // V63hk: the last two 4-bit ids; a 17th block type needs a wider voxel format
+  BLOCK_CACTUS      = 15,
+  BLOCK_COUNT       = 16
 };
 
 struct __attribute__((aligned(4))) SubChunk {
