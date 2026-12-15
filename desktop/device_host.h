@@ -126,6 +126,8 @@ static void block(int n) {
   if (n == 1) player.selected_block = BLOCK_COBBLESTONE;
   else if (n == 2) player.selected_block = BLOCK_PLANKS;
   else if (n == 3) player.selected_block = BLOCK_GRASS;
+  else if (n == 4) player.selected_block = BLOCK_GLASS;    // V63hk
+  else if (n == 5) player.selected_block = BLOCK_CACTUS;
 }
 static void serialType(const char* s) { while (*s) Serial.in.push_back(*s++); }   // the serial console
 

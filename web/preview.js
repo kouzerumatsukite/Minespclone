@@ -1,7 +1,7 @@
 // Actual procedural terrain preview, not a mock-up. Run node preview.js [output-folder].
 const {createLab}=require('./lab.js'),fs=require('fs'),path=require('path');const out=process.argv[2]||'.';
 const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};
-const palette=['172b45','43474e','81868b','976c45','71a54d','d7c38c','438cc2','966431','4e8b43','a2a2a2','bd9564','eeeef0','eef7ff','a3d8ee'].map(x=>parseInt(x,16));
+const palette=['172b45','43474e','81868b','976c45','71a54d','d7c38c','438cc2','966431','4e8b43','a2a2a2','bd9564','eeeef0','eef7ff','a3d8ee','c4e6e8','346e46'].map(x=>parseInt(x,16));
 function ppm(name,w,h,buf){fs.writeFileSync(path.join(out,name+'.ppm'),Buffer.concat([Buffer.from(`P6\n${w} ${h}\n255\n`),buf]));}
 (async()=>{const lab=await createLab(fs.readFileSync(__dirname+'/engine.wasm'),storage),seed=123456789;lab.mapSeed(seed,7);lab.mapPreset(8);
  const n=512,span=4096,ox=-2048,oz=-2048,cls=Buffer.alloc(n*n),atlas=Buffer.alloc(n*n*3),counts=[0,0,0,0];const cols=[[100,160,77],[225,195,126],[235,245,255],[53,131,182]];for(let z=0;z<n;z++)for(let x=0;x<n;x++){let v=lab.field(5,ox+x*8,oz+z*8);cls[z*n+x]=v;counts[v]++;atlas.set(cols[v],(z*n+x)*3);}ppm('mixed_atlas',n,n,atlas);

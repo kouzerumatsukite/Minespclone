@@ -169,7 +169,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   noGL.refresh(true);assert.equal(noGL.renderer(),'2d');assert(opt2.disabled);assert.equal(sel2.value,'2d');
   // V63hh: Canvas 2D draws the blocks too, one face at a time, farthest voxels first on every axis.
   {
-    const CW=192,CH=120,BC=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#eeeef0','#eef7ff','#a3d8ee','#d6c944','#ecedf1'],SHD=[1,.55,.78,.78,.9,.9];
+    const CW=192,CH=120,BC=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#eeeef0','#eef7ff','#a3d8ee','#c4e6e8','#346e46'],SHD=[1,.55,.78,.78,.9,.9];
     const SH=BC.map(c=>SHD.map(k=>`rgb(${[1,3,5].map(o=>Math.round(parseInt(c.slice(o,o+2),16)/255*k*255)).join(',')})`));
     let faces5=[],cur=null,nfill=0;
     const ctx5={beginPath(){cur=[]},moveTo(x,y){if(cur)cur.push([x,y])},lineTo(x,y){if(cur)cur.push([x,y])},closePath(){},fill(p){nfill++;if(!p&&cur&&cur.length>=3&&/^rgb\(/.test(this.fillStyle))faces5.push({pts:cur,c:this.fillStyle});},

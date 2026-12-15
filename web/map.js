@@ -73,8 +73,8 @@
     canvas = $('map');
     let ctx = canvas.getContext('2d');
     const screenCtx = ctx;
-    const colors = ['#172b45', '#43474e', '#81868b', '#976c45', '#71a54d', '#d7c38c', '#438cc2', '#966431', '#4e8b43', '#a2a2a2', '#bd9564', '#eeeef0', '#eef7ff', '#a3d8ee', '#d6c944', '#ecedf1'];
-    const names = ['Air', 'Bedrock', 'Stone', 'Dirt', 'Grass', 'Sand', 'Water', 'Wood', 'Leaves', 'Cobblestone', 'Planks', 'Cloud', 'Snow', 'Ice', 'ID 14', 'ID 15'];
+    const colors = ['#172b45', '#43474e', '#81868b', '#976c45', '#71a54d', '#d7c38c', '#438cc2', '#966431', '#4e8b43', '#a2a2a2', '#bd9564', '#eeeef0', '#eef7ff', '#a3d8ee', '#c4e6e8', '#346e46'];
+    const names = ['Air', 'Bedrock', 'Stone', 'Dirt', 'Grass', 'Sand', 'Water', 'Wood', 'Leaves', 'Cobblestone', 'Planks', 'Cloud', 'Snow', 'Ice', 'Glass', 'Cactus'];
     let voxelHover = null;
     let wasmBytes,
     imported = null,

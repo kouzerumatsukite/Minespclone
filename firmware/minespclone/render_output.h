@@ -107,9 +107,10 @@ static inline uint16_t styleGray565(unsigned g) { return styleRgb565(g, g, g); }
 
 // V63hi: the render lab Chunk inspector's block colours (map.html's palette), indexed by block id; the browser lab's
 // diagnostic outputs (engine/simulator.cpp) use the same 16-entry list.
-static const uint8_t style_block_rgb[14][3] PROGMEM = {
+static const uint8_t style_block_rgb[16][3] PROGMEM = {
   {23,43,69}, {67,71,78}, {129,134,139}, {151,108,69}, {113,165,77}, {215,195,140}, {67,140,194},
-  {150,100,49}, {78,139,67}, {162,162,162}, {189,149,100}, {238,238,240}, {238,247,255}, {163,216,238}};
+  {150,100,49}, {78,139,67}, {162,162,162}, {189,149,100}, {238,238,240}, {238,247,255}, {163,216,238},
+  {196,230,232}, {52,110,70}};   // V63hk: 14 glass, 15 cactus
 static const uint8_t style_face_mul[4] = {255, 210, 174, 134};   // top, X side, Z side, bottom (Axis style)
 static const uint8_t style_block_mul[4] = {255, 199, 230, 140};  // V63hi: inspector face shades 1, .78, .9, .55
 // V63go: OLED Shade, one 4x2 Bayer level per face (of 0, 2, 4, 6, 8 dots in 8): top 8 (solid), X side 6, Z side 4,
@@ -118,11 +119,14 @@ static const uint8_t style_block_mul[4] = {255, 199, 230, 140};  // V63hi: inspe
 static const uint8_t style_shade_oled[4] = {255, 200, 152, 88};
 
 static inline uint16_t styleBlockColor(uint8_t block, unsigned mul) {
-  const uint8_t* c = style_block_rgb[block < 14 ? block : 0];
+  const uint8_t* c = style_block_rgb[block & 15];
   return styleRgb565(platformReadByte(c) * mul / 255U, platformReadByte(c + 1) * mul / 255U, platformReadByte(c + 2) * mul / 255U);
 }
-// Unique gray per block id (1..13 -> 13 distinct levels 40..220, stepped by 5 mod 13 so neighbouring ids differ clearly).
-static inline unsigned styleBlockGray(uint8_t block) { return 40U + (((unsigned)block * 5U) % 13U) * 15U; }
+// Unique gray per block id (1..13 -> 13 distinct levels 40..220, stepped by 5 mod 13 so neighbouring ids differ clearly;
+// V63hk: 14 glass and 15 cactus take the two levels above, 235 and 250).
+static inline unsigned styleBlockGray(uint8_t block) {
+  return block >= 14 ? 235U + ((unsigned)block - 14U) * 15U : 40U + (((unsigned)block * 5U) % 13U) * 15U;
+}
 
 // 0..255 -> blue / cyan / green / yellow / red.
 static inline uint16_t styleHeat(unsigned u) {
