@@ -161,7 +161,7 @@
     if (e.code === 'KeyE') { M._sim_mine(); e.preventDefault(); return; }
     if (e.code === 'KeyQ') { M._sim_place(); e.preventDefault(); return; }
     if (e.code === 'KeyM' && !e.repeat) { M._sim_menu(); e.preventDefault(); return; }
-    if (/^Digit[123]$/.test(e.code)) { M._sim_block(+e.code.slice(5)); return; }
+    if (/^Digit[1-5]$/.test(e.code)) { M._sim_block(+e.code.slice(5)); return; }
     const b = KEY_BITS[e.code];
     if (b) { e.preventDefault(); if (!e.repeat) { keys |= b; M._sim_keys(keys); } }
   });
