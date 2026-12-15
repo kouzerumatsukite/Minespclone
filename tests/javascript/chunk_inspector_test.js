@@ -1,8 +1,8 @@
-// V63gv/V63gx/V63hb/V63he chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
+// V63gv/V63gx/V63hb/V63he/V63hf chunk inspector: real WASM residency snapshot + canvas controls with a stub 2D context.
 // Run from web/ (node ../tests/javascript/chunk_inspector_test.js) or with the web files beside it.
 const fs=require('fs'),path=require('path'),assert=require('assert');
 const dir=fs.existsSync(path.join(__dirname,'lab.js'))?__dirname:path.join(__dirname,'../../web');
-const {createLab}=require(path.join(dir,'lab.js')),{createChunkInspector,CHUNK_INSPECTOR_STATES}=require(path.join(dir,'chunk_inspector.js'));
+const {createLab}=require(path.join(dir,'lab.js')),{createChunkInspector,CHUNK_INSPECTOR_STATES,chunkInspectorSliceRange}=require(path.join(dir,'chunk_inspector.js'));
 const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,String(v)),removeItem:k=>m.delete(k)};
 (async()=>{
   const lab=await createLab(fs.readFileSync(path.join(dir,'engine.wasm')),storage);
@@ -108,29 +108,51 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     cutMode.value='none';cutMode.onchange();cutIndex.value='1';cutIndex.oninput();assert.equal(cutMode.value,'low');
     assert.equal(JSON.parse(m3.get('minespclone:chunk-inspector:v1')).cutIndex,1,'cut is saved with the view');
   }
-  // V63he: Blocks draws one instanced quad per block face that touches air, the cut or an unloaded neighbour.
+  // V63he: Blocks draws the block faces that touch air, the cut or an unloaded neighbour.
+  // V63hf: same-block faces are merged into rectangles, back-facing slices are skipped, and Grid toggles the lines.
   {
     const {rec:r4,canvas:gl4}=mockGL(),m4=new Map(),st4={getItem:k=>m4.get(k)??null,setItem:(k,v)=>m4.set(k,String(v))};
-    const blocksBtn={attrs:{},setAttribute(k,v){this.attrs[k]=v},disabled:false},cutMode={value:'none'},cutAxis={value:'z'},cutIndex={value:'0'};
-    const ins4=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:gl4,details:{textContent:''},blocksToggle:blocksBtn,cutMode,cutAxis,cutIndex},st4);
-    ins4.refresh(true);assert.equal(ins4.blocks(),null,'blocks are off by default');assert.equal(blocksBtn.attrs['aria-pressed'],'false');assert(!blocksBtn.disabled);
+    const blocksBtn={attrs:{},setAttribute(k,v){this.attrs[k]=v},disabled:false},gridBtn={attrs:{},setAttribute(k,v){this.attrs[k]=v},disabled:false},cutMode={value:'none'},cutAxis={value:'z'},cutIndex={value:'0'};
+    const ins4=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:gl4,details:{textContent:''},blocksToggle:blocksBtn,gridToggle:gridBtn,cutMode,cutAxis,cutIndex},st4);
+    ins4.refresh(true);assert.equal(ins4.blocks(),null,'blocks are off by default');assert.equal(blocksBtn.attrs['aria-pressed'],'false');assert(!blocksBtn.disabled);assert(gridBtn.disabled,'Grid waits for Blocks');
     const snap4=ins4.snapshot(),n=snap4.cols,sy=snap4.subY;
     // Reference: count exposed faces straight from lab.chunkVoxels.
     const vox=new Map();for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){const v=snap4.cells[(cz*n+cx)*sy+y];if((v&3)===3){const a=lab.chunkVoxels(cx,y,cz);if(a)vox.set(`${cx},${y},${cz}`,a);}}
     assert(vox.size>0,'some data subchunks have blocks');
     const faces=(keep)=>{const at=(x,y,z)=>{const a=vox.get(`${x>>3},${y>>3},${z>>3}`);if(x<0||y<0||z<0||!a||!keep(x>>3,y>>3,z>>3))return 0;return a[((y&7)*8+(z&7))*8+(x&7)];};let f=0;
       for(const k of vox.keys()){const [cx,cy,cz]=k.split(',').map(Number);if(!keep(cx,cy,cz))continue;for(let y=0;y<8;y++)for(let z=0;z<8;z++)for(let x=0;x<8;x++){const X=cx*8+x,Y=cy*8+y,Z=cz*8+z;if(!at(X,Y,Z))continue;for(const d of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]])if(!at(X+d[0],Y+d[1],Z+d[2]))f++;}}return f;};
+    const DIRS=[[0,1,0],[0,-1,0],[1,0,0],[-1,0,0],[0,0,1],[0,0,-1]];
+    const faceSet=()=>{const set=new Set(),at=(x,y,z)=>{const a=vox.get(`${x>>3},${y>>3},${z>>3}`);if(x<0||y<0||z<0||!a)return 0;return a[((y&7)*8+(z&7))*8+(x&7)];};
+      for(const k of vox.keys()){const [cx,cy,cz]=k.split(',').map(Number);for(let y=0;y<8;y++)for(let z=0;z<8;z++)for(let x=0;x<8;x++){const X=cx*8+x,Y=cy*8+y,Z=cz*8+z,id=at(X,Y,Z);if(!id)continue;
+        DIRS.forEach((d,i)=>{if(!at(X+d[0],Y+d[1],Z+d[2]))set.add(`${i},${X},${Y},${Z},${id&15}`);});}}return set;};
     r4.draws.length=0;blocksBtn.onclick();
-    const b=ins4.blocks();assert(b&&b.faces>0);assert.equal(b.faces,faces(()=>true),'every block face next to air, and no other');assert.equal(blocksBtn.attrs['aria-pressed'],'true');
+    const b=ins4.blocks();assert(b&&b.exposed>0);assert.equal(b.exposed,faces(()=>true),'every block face next to air, and no other');assert.equal(blocksBtn.attrs['aria-pressed'],'true');
+    assert(!gridBtn.disabled);assert.equal(gridBtn.attrs['aria-pressed'],'true');
+    // Merging: every merged rectangle covers only exposed faces of one block colour, and together they cover each exactly once.
+    const ref=faceSet(),seen=new Set(),ids=new Set();let k=0;
+    b.slices.forEach((d,di)=>{for(let q=0;q<b.dirs[di];q++,k++){const o=k*9,p=[...b.quads.subarray(o,o+3)],sz=[...b.quads.subarray(o+3,o+6)],u=(d.axis+1)%3,v=(d.axis+2)%3;
+      assert.equal(sz[d.axis],1);
+      for(let i=0;i<sz[u];i++)for(let j=0;j<sz[v];j++){const c=[...p];c[u]+=i;c[v]+=j;const key=`${di},${c[0]},${c[1]},${c[2]}`;
+        const hit=[...Array(16).keys()].find(id=>ref.has(`${key},${id}`));assert(hit!==undefined,'merged face is an exposed face '+key);assert(!seen.has(key),'covered once '+key);seen.add(key);
+        ids.add(hit);}
+      assert.equal(ids.size,1,'one block colour per merged rectangle');ids.clear();}});
+    assert.equal(seen.size,b.exposed,'merged rectangles cover all exposed faces');
+    assert(b.faces<b.exposed/2,`merging cuts the faces a lot (${b.exposed} → ${b.faces})`);
+    // Back-face culling: only slices that can face the camera are drawn.
+    // The slice range keeps exactly the faces whose plane the eye is in front of.
+    for(const e of [-3.5,0,0.5,4,7.25,8,31.9,40])for(const sign of [1,-1]){const [lo,hi]=chunkInspectorSliceRange(sign,e,32);
+      for(let sl=0;sl<32;sl++){const plane=sign>0?sl+1:sl,facing=sign>0?e>plane:e<plane;assert.equal(sl>=lo&&sl<hi,facing,`slice ${sl} sign ${sign} eye ${e}`);}}
     const quads=r4.draws.filter(d=>d.count===6&&d.first%6===0&&d.mode===12);
-    assert.equal(quads.reduce((a,d)=>a+d.n,0),b.faces,'one instanced quad per face');
+    const drawn=quads.reduce((a,d)=>a+d.n,0);assert.equal(drawn,b.drawn);assert(drawn>0&&drawn<b.faces,`culling skips back faces (${drawn} of ${b.faces})`);
     const cnt4=ins4.counts(),boxes4=r4.draws.filter(d=>d.mode===12&&d.count===36).reduce((a,d)=>a+d.n,0);
     assert.equal(boxes4,cnt4.empty+cnt4.failed+cnt4.loading,'with Blocks on, data boxes keep only their outlines');
+    assert.equal(r4.uniforms.u_grid,1,'Grid on by default');gridBtn.onclick();assert.equal(r4.uniforms.u_grid,0,'Grid off');
+    assert.equal(JSON.parse(m4.get('minespclone:chunk-inspector:v1')).grid,false,'Grid is saved');gridBtn.onclick();
     // Nothing changed: the mesh is reused.
     ins4.refresh(true);assert.equal(ins4.blocks().version,b.version,'unchanged blocks are not rebuilt');
     // The cut opens the blocks: slice only at Y 0.
     cutAxis.value='y';cutAxis.onchange();cutMode.value='plane';cutMode.onchange();cutIndex.value='0';cutIndex.oninput();ins4.redraw();
-    assert.equal(ins4.blocks().faces,faces((x,y,z)=>y===0),'cut faces show');assert(ins4.blocks().version>b.version);
+    assert.equal(ins4.blocks().exposed,faces((x,y,z)=>y===0),'cut faces show');assert(ins4.blocks().version>b.version);
     assert.equal(JSON.parse(m4.get('minespclone:chunk-inspector:v1')).blocks,true,'Blocks is saved with the view');
     blocksBtn.onclick();assert.equal(ins4.blocks(),null,'Blocks off frees the mesh');
     // An old engine.wasm without the block export: the button is disabled.
