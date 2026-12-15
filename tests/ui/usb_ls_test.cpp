@@ -121,6 +121,8 @@ int main() {
     const uint8_t roll[8] = {0, 0, 1, 1, 1, 1, 1, 1}; hidKeyboard(h, roll, 8); CHECK(h.keys == KEYBIT_W);   // ignored
     const uint8_t r3[8] = {0, 0, 0x29, 0x1F, 0x52, 0, 0, 0}; hidKeyboard(h, r3, 8);
     CHECK(h.keys == KEYBIT_UP && h.presses == (PRESS_MENU | PRESS_BLOCK2));
+    h.presses = 0; const uint8_t r4[8] = {0, 0, 0x21, 0x22, 0, 0, 0, 0}; hidKeyboard(h, r4, 8);   // V63hk: 4 glass, 5 cactus
+    CHECK(h.presses == (PRESS_BLOCK4 | PRESS_BLOCK5));
     const uint8_t m1[4] = {1, 5, (uint8_t)-3, 0}; hidMouse(h, m1, 4);
     const uint8_t m2[4] = {3, (uint8_t)-2, 1, 0}; hidMouse(h, m2, 4);
     CHECK(h.mouse_dx == 3 && h.mouse_dy == -2 && (h.presses & (PRESS_MINE | PRESS_PLACE)) == (PRESS_MINE | PRESS_PLACE)); }

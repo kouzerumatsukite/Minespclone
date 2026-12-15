@@ -6,7 +6,7 @@
 //   ./desktop/minespclone_device.exe [--tft | --oled | --dual] [--data DIR]
 //
 // Keys (as the web controller): W A S D move / menu up-down-adjust, arrows turn / menu, Space or Enter jump /
-// select, Shift sprint, E mine, Q place, M menu, 1-3 block. Click the window to capture the mouse: move looks,
+// select, Shift sprint, E mine, Q place, M menu, 1-5 block (4 glass, 5 cactus). Click the window to capture the mouse: move looks,
 // left = mine, right = place; Esc lets the mouse go. F2 switches TFT / OLED / both (a restart, like swapping the
 // panel). F12 or closing the window quits. The device's serial log goes to this console.
 // Data (worlds, logs, settings) lives in DIR, default ./device_data, so it survives restarts.
@@ -90,7 +90,7 @@ int main(int argc, char** argv) {
         else if (k == SDLK_e) devhost::mine();
         else if (k == SDLK_q) devhost::place();
         else if (k == SDLK_m) devhost::menu();
-        else if (k >= SDLK_1 && k <= SDLK_3) devhost::block((int)(k - SDLK_0));
+        else if (k >= SDLK_1 && k <= SDLK_5) devhost::block((int)(k - SDLK_0));
         else if (uint16_t b = keyBit(k)) { keys |= b; devhost::setKeys(keys); }
       } else if (e.type == SDL_KEYUP) {
         if (uint16_t b = keyBit(e.key.keysym.sym)) { keys &= (uint16_t)~b; devhost::setKeys(keys); }
