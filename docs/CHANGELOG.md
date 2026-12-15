@@ -35,6 +35,11 @@ Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63hb — Render lab: Chunk inspector pinch-to-zoom and two-finger pan
+**Timestamp:** 2026-12-14 08:37 WITA (UTC+08:00)
+On a touch screen the Chunk inspector now zooms with a pinch and pans with a two-finger drag; one finger still orbits, and lifting one finger after a pinch carries on orbiting without a jump. Mouse controls unchanged. Engine, `engine.wasm` and firmware behaviour unchanged.
+Details: [V63hb_Chunk_Inspector_Touch.md](version_history/V63hb_Chunk_Inspector_Touch.md)
+
 # V63ha — Render lab: Chunk inspector Fills / Outlines buttons and a cutaway slider
 **Timestamp:** 2026-12-14 08:29 WITA (UTC+08:00)
 Chunk inspector gains Fills and Outlines toggle buttons and a cutaway like map.html's: Cut (Off, Keep lower side, Keep upper side, Slice only), Axis (X, Y, Z) and an Index slider, so a crowded window can be cut open. Both renderers; settings saved with the view. Engine, `engine.wasm` and firmware behaviour unchanged. (V63gy and V63gz are taken by open PRs 13 and 14.)

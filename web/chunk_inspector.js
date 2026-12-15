@@ -4,7 +4,8 @@
  * V63gx) by default and falls back to Canvas 2D; the player, hover and text stay on a 2D overlay. No libraries.
  *
  * Controls: wheel zooms, left drag orbits (horizontal; vertical drag tilts), right drag,
- * middle drag or Shift + left drag pans, double click resets the view.
+ * middle drag or Shift + left drag pans, double click resets the view. On touch: one finger orbits, two fingers
+ * pinch to zoom and drag together to pan (V63hb).
  *
  * Fills / Outlines buttons and a map.html-style cutaway (axis, keep lower / upper side or one slice, index slider)
  * thin out the view (V63ha).
@@ -291,32 +292,65 @@ function createChunkInspector(lab,els,storage){
     let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`);
     const c=centers[hover];
     if(c)text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
-    else text+='\nHover a chunk for its state. Wheel zooms, drag orbits, right drag or Shift + drag pans, double click resets.';
+    else text+='\nHover a chunk for its state. Wheel or pinch zooms, drag orbits, right drag, Shift + drag or two fingers pan, double click resets.';
     details.textContent=text;
   }
 
   function pick(x,y){let best=-1,bd=18*(root.devicePixelRatio||1);centers.forEach((c,i)=>{const d=Math.hypot(c.x-x,c.y-y);if(d<bd-1e-6||(best>=0&&Math.abs(d-bd)<1e-6&&c.z<centers[best].z)){bd=d;best=i;}});return best;}
   function local(e){const r=canvas.getBoundingClientRect();return [(e.clientX-r.left)*canvas.width/(r.width||canvas.width),(e.clientY-r.top)*canvas.height/(r.height||canvas.height)];}
 
-  canvas.onpointerdown=e=>{const pan=e.button===1||e.button===2||e.shiftKey;drag={x:e.clientX,y:e.clientY,pan};if(canvas.setPointerCapture&&e.pointerId!==undefined)try{canvas.setPointerCapture(e.pointerId);}catch(err){}if(e.preventDefault)e.preventDefault();};
+  // Pointers: one pointer orbits (or pans with right / middle button or Shift); two touching pointers pinch to
+  // zoom and drag together to pan (V63hb). Lifting one finger after a pinch continues from where it is, no jump.
+  const pointers=new Map();let pinch=null;
+  function panBy(dx,dy){
+    // Pan along the ground, in screen directions, at a speed that keeps the target under the cursor.
+    const cam=camera(),k=view.dist/(cam.f/(root.devicePixelRatio||1));
+    const r=norm([cam.right[0],0,cam.right[2]]),fw=norm([cam.fwd[0],0,cam.fwd[2]]);
+    view.panX-=(r[0]*dx-fw[0]*dy)*k;view.panZ-=(r[2]*dx-fw[2]*dy)*k;
+  }
+  function zoomTo(d){const span=snap.cols*CHUNK;view.dist=Math.max(4,Math.min(span*4,d));}
+  function pinchState(){const [a,b]=[...pointers.values()];return {d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};}
+  function startPinch(){const p=pinchState();pinch={d0:p.d,dist0:view.dist||(snap&&snap.cols?snap.cols*CHUNK*.7:40),mx:p.mx,my:p.my};drag=null;}
+  canvas.onpointerdown=e=>{
+    const id=e.pointerId===undefined?0:e.pointerId;
+    pointers.set(id,{x:e.clientX,y:e.clientY});
+    if(canvas.setPointerCapture&&e.pointerId!==undefined)try{canvas.setPointerCapture(e.pointerId);}catch(err){}
+    if(e.preventDefault)e.preventDefault();
+    if(pointers.size>=2){if(snap&&snap.cols)startPinch();return;}
+    const pan=e.button===1||e.button===2||e.shiftKey;drag={x:e.clientX,y:e.clientY,pan};
+  };
   canvas.onpointermove=e=>{
+    const id=e.pointerId===undefined?0:e.pointerId;
+    if(pointers.has(id))pointers.set(id,{x:e.clientX,y:e.clientY});
+    if(pinch&&pointers.size>=2&&snap&&snap.cols){
+      const p=pinchState();
+      zoomTo(pinch.dist0*pinch.d0/p.d);
+      panBy(p.mx-pinch.mx,p.my-pinch.my);pinch.mx=p.mx;pinch.my=p.my;
+      draw();return;
+    }
     if(drag&&snap&&snap.cols){
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
-      if(drag.pan){
-        // Pan along the ground, in screen directions, at a speed that keeps the target under the cursor.
-        const cam=camera(),k=view.dist/(cam.f/(root.devicePixelRatio||1));
-        const r=norm([cam.right[0],0,cam.right[2]]),fw=norm([cam.fwd[0],0,cam.fwd[2]]);
-        view.panX-=(r[0]*dx-fw[0]*dy)*k;view.panZ-=(r[2]*dx-fw[2]*dy)*k;
-      }else{view.yaw+=dx*.008;view.pitch=Math.max(.05,Math.min(1.5,view.pitch+dy*.006));}
+      if(drag.pan)panBy(dx,dy);
+      else{view.yaw+=dx*.008;view.pitch=Math.max(.05,Math.min(1.5,view.pitch+dy*.006));}
       draw();return;
     }
     if(!snap)return;const [x,y]=local(e),h=pick(x,y);if(h!==hover){hover=h;draw();}
   };
-  canvas.onpointerup=canvas.onpointercancel=()=>{if(drag){drag=null;save();}};
+  canvas.onpointerup=canvas.onpointercancel=e=>{
+    const id=e&&e.pointerId!==undefined?e.pointerId:0;
+    pointers.delete(id);
+    if(pinch&&pointers.size<2){
+      pinch=null;
+      // One finger left: carry on orbiting from where it is now.
+      const rest=[...pointers.values()][0];drag=rest?{x:rest.x,y:rest.y,pan:false}:null;
+      save();return;
+    }
+    if(pointers.size===0&&drag){drag=null;save();}
+  };
   canvas.onpointerleave=()=>{if(!drag&&hover>=0){hover=-1;draw();}};
   canvas.oncontextmenu=e=>{if(e.preventDefault)e.preventDefault();};
   canvas.ondblclick=()=>resetView();
-  const wheel=e=>{if(e.preventDefault)e.preventDefault();if(!snap||!snap.cols)return;const span=snap.cols*CHUNK;view.dist=Math.max(4,Math.min(span*4,(view.dist||span*.7)*Math.exp((e.deltaY||0)*.0012)));save();draw();};
+  const wheel=e=>{if(e.preventDefault)e.preventDefault();if(!snap||!snap.cols)return;zoomTo((view.dist||snap.cols*CHUNK*.7)*Math.exp((e.deltaY||0)*.0012));save();draw();};
   if(canvas.addEventListener)canvas.addEventListener('wheel',wheel,{passive:false});else canvas.onwheel=wheel;
   // Fills / Outlines toggle buttons. With both off a state with no fill (unloaded) still shows faint outlines.
   function syncControls(){
