@@ -175,7 +175,8 @@ static inline void classify(const Xfer& x, bool cap_timeout, const uint16_t* run
 // gameplay read a USB keyboard exactly like the browser one.
 enum : uint16_t { KEYBIT_W = 1, KEYBIT_S = 2, KEYBIT_A = 4, KEYBIT_D = 8, KEYBIT_JUMP = 16, KEYBIT_SPRINT = 32,
                   KEYBIT_LEFT = 64, KEYBIT_RIGHT = 128, KEYBIT_UP = 256, KEYBIT_DOWN = 512 };
-enum : uint8_t { PRESS_MINE = 1, PRESS_PLACE = 2, PRESS_MENU = 4, PRESS_BLOCK1 = 8, PRESS_BLOCK2 = 16, PRESS_BLOCK3 = 32 };
+enum : uint8_t { PRESS_MINE = 1, PRESS_PLACE = 2, PRESS_MENU = 4, PRESS_BLOCK1 = 8, PRESS_BLOCK2 = 16, PRESS_BLOCK3 = 32,
+                 PRESS_BLOCK4 = 64, PRESS_BLOCK5 = 128 };   // V63hk: 4 glass, 5 cactus
 struct HidState {
   uint16_t keys;                                      // held keys, KEYBIT_*
   uint8_t presses;                                    // PRESS_* since the input side last took them
@@ -196,6 +197,7 @@ static inline uint8_t hidPressBit(uint8_t usage) {
     case 0x08: return PRESS_MINE;    case 0x14: return PRESS_PLACE;  // E, Q
     case 0x10: case 0x29: return PRESS_MENU;                          // M, Esc
     case 0x1E: return PRESS_BLOCK1;  case 0x1F: return PRESS_BLOCK2; case 0x20: return PRESS_BLOCK3;
+    case 0x21: return PRESS_BLOCK4;  case 0x22: return PRESS_BLOCK5;                                  // V63hk: 4, 5
     default: return 0;
   }
 }

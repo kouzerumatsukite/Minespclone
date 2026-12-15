@@ -50,6 +50,22 @@ static constexpr unsigned atlasWoodRing(unsigned x, unsigned y) {
 static constexpr uint8_t atlasWoodTopPixel(unsigned x, unsigned y) {
   return atlasWoodRing(x, y) % 3U == 0 ? 13 : ((atlasWoodRing(x, y) & 1U) ? 20 : 21);
 }
+// V63hk: glass = light frame (22), pale blue pane (25), two white glints (26). Opaque to rays: the tracers stop at the
+// first occupied voxel, so glass looks like glass but does not show the world behind it (same as water and leaves).
+static constexpr bool atlasEdge(unsigned x, unsigned y) { return x == 0 || x == 15 || y == 0 || y == 15; }
+static constexpr uint8_t atlasGlassPixel(unsigned x, unsigned y) {
+  return atlasEdge(x, y) ? 22 :
+         (((x + y) == 6 || (x + y) == 7) && x >= 2 && x <= 6) || ((x + y) == 13 && x >= 7 && x <= 10) ? 26 : 25;
+}
+// V63hk: cactus side = vertical ribs (groove 27, body 28, ridge 29) with sparse pale spines (10) on the ridges;
+// top = dark rim (27), body (28), lighter core (29) with a few pale flecks (10).
+static constexpr uint8_t atlasCactusSidePixel(unsigned x, unsigned y) {
+  return (x & 3U) == 0 ? 27 : (x & 3U) == 2 ? ((hash2d(x, y, 91) & 7U) == 0 ? 10 : 29) : 28;
+}
+static constexpr uint8_t atlasCactusTopPixel(unsigned x, unsigned y) {
+  return atlasEdge(x, y) ? 27 :
+         (x < 3 || x > 12 || y < 3 || y > 12) ? 28 : ((hash2d(x, y, 91) & 7U) == 0 ? 10 : 29);
+}
 static constexpr uint8_t atlasSidePixel(unsigned block, unsigned x, unsigned y) {
   return block == BLOCK_AIR ? 24 :
          block == BLOCK_BEDROCK ? ((hash2d(x, y, 42) & 3U) == 0 ? 0 : ((hash2d(x, y, 42) & 1U) ? 1 : 2)) :
@@ -64,16 +80,20 @@ static constexpr uint8_t atlasSidePixel(unsigned block, unsigned x, unsigned y) 
          block == BLOCK_PLANKS ? (((y % 4U) == 0 || x == ((y / 4U) * 7U) % 16U) ? 13 : ((hash2d(x, y, 42) & 1U) ? 20 : 21)) :
          block == BLOCK_CLOUD ? (y > 11 ? 22 : 23) :
          block == BLOCK_SNOW ? ((hash2d(x, y, 42) & 7U) == 0 ? 22 : 26) :
-         block == BLOCK_ICE ? ((hash2d(x, y, 42) & 3U) == 0 ? 25 : 24) : 0;
+         block == BLOCK_ICE ? ((hash2d(x, y, 42) & 3U) == 0 ? 25 : 24) :
+         block == BLOCK_GLASS ? atlasGlassPixel(x, y) :
+         block == BLOCK_CACTUS ? atlasCactusSidePixel(x, y) : 0;
 }
 static constexpr uint8_t atlasTopPixel(unsigned block, unsigned x, unsigned y) {
   return block == BLOCK_GRASS ? atlasGrassGreen(x, y) :
          block == BLOCK_DIRT ? atlasDirtBase(x, y) :
          block == BLOCK_WOOD ? atlasWoodTopPixel(x, y) :
          block == BLOCK_CLOUD ? 23 :
+         block == BLOCK_CACTUS ? atlasCactusTopPixel(x, y) :
          block == BLOCK_BEDROCK || block == BLOCK_STONE || block == BLOCK_SAND ||
          block == BLOCK_WATER || block == BLOCK_LEAVES || block == BLOCK_COBBLESTONE ||
-         block == BLOCK_PLANKS || block == BLOCK_SNOW || block == BLOCK_ICE ? atlasSidePixel(block, x, y) : 0;
+         block == BLOCK_PLANKS || block == BLOCK_SNOW || block == BLOCK_ICE || block == BLOCK_GLASS ?
+         atlasSidePixel(block, x, y) : 0;
 }
 
 template<size_t Block, size_t... I>
@@ -114,7 +134,8 @@ static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
 
 // V63hj: natural, less saturated texture colours (owner: the old ones looked weird). Index roles: 0-2 bedrock,
 // 2-3 stone, 4-5 dirt, 6-8 grass, 9-10 sand, 11-12 water, 13-14 bark (13 also wood rings / plank seams), 15-17 leaves,
-// 18-19 cobblestone, 20-21 wood top / planks, 22-23 cloud, 24-25 sky (and ice), 26 snow, 27-31 unused by textures.
+// 18-19 cobblestone, 20-21 wood top / planks, 22-23 cloud, 24-25 sky (and ice), 26 snow, 27-29 cactus (V63hk: groove,
+// body, ridge; a cooler green than leaves), 30-31 unused by textures. Glass reuses 22 (frame), 25 (pane), 26 (glints).
 static constexpr uint8_t base_rgb[32][3] = {
     {  40,  40,  44 }, {  62,  62,  66 }, {  96,  96,  98 }, { 126, 126, 126 },
     { 106,  76,  50 }, { 132,  95,  63 }, {  74, 118,  44 }, {  94, 144,  54 },
@@ -122,8 +143,8 @@ static constexpr uint8_t base_rgb[32][3] = {
     {  70, 120, 194 }, {  80,  58,  35 }, { 108,  82,  52 }, {  42,  88,  34 },
     {  58, 110,  44 }, {  78, 130,  54 }, { 116, 116, 114 }, { 140, 140, 136 },
     { 172, 138,  88 }, { 190, 156, 104 }, { 222, 228, 234 }, { 242, 245, 249 },
-    { 135, 206, 250 }, { 186, 230, 253 }, { 248, 250, 252 }, { 250, 204,  21 },
-    {  30,  41,  59 }, {  51,  65,  85 }, {  16, 185, 129 }, { 244,  63,  94 },
+    { 135, 206, 250 }, { 186, 230, 253 }, { 248, 250, 252 }, {  36,  84,  56 },
+    {  52, 110,  70 }, {  74, 136,  88 }, {  16, 185, 129 }, { 244,  63,  94 },
   };
 
 static void initTexturesAndPalette() {

@@ -8,6 +8,11 @@ Details: [V63hd_Grey_Settings_Menu.md](version_history/V63hd_Grey_Settings_Menu.
 Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
 Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
 
+# V63hk — Glass and cactus blocks
+**Timestamp:** 2026-12-15 21:30 WITA (UTC+08:00)
+Two new blocks take the last free 4-bit ids: 14 Glass (framed pale pane with glints) and 15 Cactus (ribbed cooler green with spines; palette entries 27–29). Keys 4 and 5 select them (serial, web controller, USB keyboard, SDL2, simulator); render lab palette, Chunk inspector, map.html and TFT styles have their colours. Glass is opaque to rays; no cactus in world generation yet. Firmware, `engine.wasm` rebuilt.
+Details: [V63hk_Glass_And_Cactus_Blocks.md](version_history/V63hk_Glass_And_Cactus_Blocks.md)
+
 # V63hj — Natural texture colours
 **Timestamp:** 2026-12-15 21:20 WITA (UTC+08:00)
 The textured view's 32-colour palette is retuned to natural, less saturated tones: grey bedrock / stone / cobblestone, brown dirt and bark, olive grass and leaves, pale sand, deep blue water, tan planks. Sky, ice, cloud and snow stay close to before; palette entries 27–31 (not used by textures) are unchanged. Textures, atlases and the shading factors are unchanged, only the colours. Firmware (`renderer.h` `base_rgb`) and `engine.wasm` rebuilt.

@@ -14,7 +14,7 @@ static void updatePlayer(float dt) {
   ws_ctrl.place_req = false;
 
   const uint16_t km = ws_ctrl.key_mask | usbhost::keys();   // V63gm: USB keyboard keys = the web controller's bits
-  {  // V63gm: USB keyboard presses and mouse, mapped like the web controller (E/Q or buttons, M/Esc, 1-3, look)
+  {  // V63gm: USB keyboard presses and mouse, mapped like the web controller (E/Q or buttons, M/Esc, 1-5, look)
     const uint8_t up = usbhost::takePresses();
     int32_t mdx, mdy; usbhost::takeMouse(mdx, mdy);
     if (!camera_hold) {
@@ -24,6 +24,8 @@ static void updatePlayer(float dt) {
       if (up & usbls::PRESS_BLOCK1) player.selected_block = BLOCK_COBBLESTONE;
       if (up & usbls::PRESS_BLOCK2) player.selected_block = BLOCK_PLANKS;
       if (up & usbls::PRESS_BLOCK3) player.selected_block = BLOCK_GRASS;
+      if (up & usbls::PRESS_BLOCK4) player.selected_block = BLOCK_GLASS;    // V63hk
+      if (up & usbls::PRESS_BLOCK5) player.selected_block = BLOCK_CACTUS;
       if (mdx || mdy) { player.yaw += (float)mdx * 0.0032f; player.pitch -= (float)mdy * 0.0028f; }   // as L:dx,dy
     }
     if (up || mdx || mdy || usbhost::keys()) { player.auto_demo = false; player.last_input_ms = now; }
@@ -106,6 +108,8 @@ static void updatePlayer(float dt) {
       case '1': player.selected_block = BLOCK_COBBLESTONE; break;
       case '2': player.selected_block = BLOCK_PLANKS; break;
       case '3': player.selected_block = BLOCK_GRASS; break;
+      case '4': player.selected_block = BLOCK_GLASS; break;    // V63hk
+      case '5': player.selected_block = BLOCK_CACTUS; break;
       default: break;
     }
   };

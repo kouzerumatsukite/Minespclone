@@ -206,6 +206,8 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
     <button id="b1" class="active" onclick="selBlk(1)">1:Cobble</button>
     <button id="b2" onclick="selBlk(2)">2:Plank</button>
     <button id="b3" onclick="selBlk(3)">3:Grass</button>
+    <button id="b4" onclick="selBlk(4)">4:Glass</button>
+    <button id="b5" onclick="selBlk(5)">5:Cactus</button>
     <button onclick="sendCmd('A:MENU')" style="border-color:#22d3ee;color:#67e8f9">MENU [M]</button>
   </div>
 </main>
@@ -250,7 +252,7 @@ document.getElementById('remoteClear').onclick=()=>{remoteLogs.length=0;remoteRe
 function sendRemoteKeyMask() { sendCmd('K:' + remoteKeyMask); }
 
 function selBlk(n) {
-  [1, 2, 3].forEach(i => document.getElementById('b' + i).classList.toggle('active', i === n));
+  [1, 2, 3, 4, 5].forEach(i => document.getElementById('b' + i).classList.toggle('active', i === n));
   sendCmd('B:' + n);
 }
 
@@ -328,6 +330,8 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit1') { selBlk(1); return; }
   if (e.code === 'Digit2') { selBlk(2); return; }
   if (e.code === 'Digit3') { selBlk(3); return; }
+  if (e.code === 'Digit4') { selBlk(4); return; }
+  if (e.code === 'Digit5') { selBlk(5); return; }
   const bit = KEY_BITS[e.code];
   if (bit) {
     e.preventDefault();
@@ -803,6 +807,8 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         if (b == 1) player.selected_block = BLOCK_COBBLESTONE;
         else if (b == 2) player.selected_block = BLOCK_PLANKS;
         else if (b == 3) player.selected_block = BLOCK_GRASS;
+        else if (b == 4) player.selected_block = BLOCK_GLASS;    // V63hk
+        else if (b == 5) player.selected_block = BLOCK_CACTUS;
       }
       break;
     }
