@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-16 20:05:53 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `4588323bcb96` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-16 20:33:14 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `ec2b6ddadf51` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -50,7 +50,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/storage.h` | 37732 | 723 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/physics.h` | 6823 | 147 | Player physics step (movement, collision, jump, free-fly). |
-| `firmware/minespclone/renderer.h` | 98540 | 1930 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
+| `firmware/minespclone/renderer.h` | 98633 | 1930 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
 | `firmware/minespclone/device_platform.h` | 31252 | 708 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 12221 | 220 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 23057 | 484 | appSetup / appLoop and camera command handling. |
@@ -140,7 +140,7 @@ engineStepPhysics:3
 
 ### `firmware/minespclone/renderer.h` (1930 lines)
 
-RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasGlassPixel:56, atlasCactusSidePixel:62, atlasCactusTopPixel:65, atlasSidePixel:69, atlasTopPixel:87, renderSky:123, cloudCoarse:149, cloudFine:154, cloudMapRow:160, CloudMap:164, cloudRgb565:173, cloudChannel:176, cloudFadeEntry:179, CloudFade:183, cloudDriftStep:195, cloudFrameSetup:202, __attribute__:211, cloudCell:221, cloudShade:224, rgb565:299, initTexturesAndPalette:322, hddaEmptySize:361, CubeExit:373, cubeCount8:374, cubeExit8:382, cubeAdvance:400, hddaSkipCube:407, blendSkyFog:445, traceRaySpecialized:468, traceCrosshairRay:650, renderRowStart:687, renderStripsSpecialized:694, sweepOccupancy:783, sweepRange:796, reciprocalRefine:825, reciprocalNoDiv:832, sweepDelta:849, sweepShade:868, sweepAdvance:882, sweepChunkY:887, sweepColumn:908, renderVerticalSweep:1125, PlaneLaneStorage:1170, PlaneLaneView:1180, planeLaneView:1188, releasePlaneLanesSoA:1203, preparePlaneLanesSoA:1216, PlaneLane:1232, releasePlaneLanesAoS:1243, preparePlaneLanesAoS:1250, PlaneMask:1264, planeSelectAxis:1277, renderPlaneSweepSoA:1292, renderPlaneSweepAoS:1565, engineRenderViewport:1840
+RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasGlassPixel:56, atlasCactusSidePixel:62, atlasCactusTopPixel:65, atlasSidePixel:69, atlasTopPixel:87, renderSky:123, cloudCoarse:149, cloudFine:154, cloudMapRow:160, CloudMap:164, cloudRgb565:173, cloudChannel:176, cloudFadeEntry:179, CloudFade:183, cloudDriftStep:195, cloudFrameSetup:202, __attribute__:211, rgb565:299, initTexturesAndPalette:322, hddaEmptySize:361, CubeExit:373, cubeCount8:374, cubeExit8:382, cubeAdvance:400, hddaSkipCube:407, blendSkyFog:445, traceRaySpecialized:468, traceCrosshairRay:650, renderRowStart:687, renderStripsSpecialized:694, sweepOccupancy:783, sweepRange:796, reciprocalRefine:825, reciprocalNoDiv:832, sweepDelta:849, sweepShade:868, sweepAdvance:882, sweepChunkY:887, sweepColumn:908, renderVerticalSweep:1125, PlaneLaneStorage:1170, PlaneLaneView:1180, planeLaneView:1188, releasePlaneLanesSoA:1203, preparePlaneLanesSoA:1216, PlaneLane:1232, releasePlaneLanesAoS:1243, preparePlaneLanesAoS:1250, PlaneMask:1264, planeSelectAxis:1277, renderPlaneSweepSoA:1292, renderPlaneSweepAoS:1565, engineRenderViewport:1840
 
 ### `firmware/minespclone/device_platform.h` (708 lines)
 

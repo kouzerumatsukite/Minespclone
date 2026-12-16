@@ -207,7 +207,7 @@ static inline void cloudFrameSetup() {
 // ray doesn't reach the layer before CLOUD_FAR. inv is the renderer's reciprocal of the Y slope with invFrac
 // fraction bits: HDDA / plane sweeps 2^36/|dy| (20), V-Sweep 2^32/|slope| (16). Height is kept to 1/16 block,
 // which moves a far cloud edge by well under a block. Also sets cloud_thick_t, the parameter across the slab.
-static inline void cloudSetThick(uint32_t inv12) { cloud_thick_t = (int32_t)((CLOUD_THICK * inv12) >> 4); }   // Q12 >> 4 = Q8
+static inline __attribute__((always_inline)) void cloudSetThick(uint32_t inv12) { cloud_thick_t = (int32_t)((CLOUD_THICK * inv12) >> 4); }   // Q12 >> 4 = Q8
 static __attribute__((noinline)) int32_t ENGINE_IRAM cloudRayT(int32_t eyeY, int32_t dy, uint32_t inv, int invFrac) {
   if (dy <= 0) return 0;
   const uint32_t inv12 = inv >> (invFrac - 12);                       // Q12
@@ -218,10 +218,10 @@ static __attribute__((noinline)) int32_t ENGINE_IRAM cloudRayT(int32_t eyeY, int
   cloudSetThick(inv12);
   return t < ((uint32_t)CLOUD_FAR << 8) ? (int32_t)t : 0;
 }
-static inline bool cloudCell(int32_t cx, int32_t cz) {
+static inline __attribute__((always_inline)) bool cloudCell(int32_t cx, int32_t cz) {
   return (platformReadWord(&cloud_map.rows[cz & 31]) >> (cx & 31)) & 1u;
 }
-static inline uint16_t cloudShade(int face, int32_t t, int32_t slope) {
+static inline __attribute__((always_inline)) uint16_t cloudShade(int face, int32_t t, int32_t slope) {
   const int32_t near = CLOUD_NEAR << 8;
   return (uint16_t)platformReadWord(&cloud_fade.c[face * 16 + (slope > 7500 ? 0 : 8) + (t <= near ? 0 : (t - near) >> 11)]);
 }

@@ -26,12 +26,21 @@
 - The cloud block id 11 is still not placed anywhere.
 - V-Sweep and the plane sweeps fill the sky before tracing, so they also compute clouds for upward pixels that terrain later covers.
 - `sim.wasm` (device simulator) not rebuilt: no Emscripten here, so the simulator still shows V63hn's clouds.
-- Not built for ESP8266/ESP32 here (no toolchain).
+- Not run on an ESP8266 or ESP32. The bare-metal ESP8266 target (`nosdk8266`) builds; the Arduino firmware build was not tried here.
 
 ## Cost
 
 Estimates, not device measurements:
-- **Code:** about 2.6 KB more, RISC-V rv32imc `-O2` build of the engine as a stand-in (no Xtensa compiler here): `cloudSkyFancy` 408 B, `cloudSky` 140 B, `cloudSkyRow` 120 B, `cloudRayT` 88 B, the rest in the renderer copies and the menu row. On ESP8266 the cloud functions are IRAM. **RAM:** 17 B. **Flash data:** 384 B (map 128 B, colours 256 B). **Stack:** 224 B in V-Sweep.
+- **ESP8266 build** (`nosdk8266`, `MAIN_MHZ=160`, `-Os`, Ubuntu `gcc-xtensa-lx106` 13.2; linking needs the `__umulsidi3` ROM trampoline from PR 26), compared with V63ho on main (V63hn clouds):
+
+  | | V63ho (main) | V63hp | Change |
+  |---|---|---|---|
+  | IRAM `.text` | 3,388 B | 4,524 B | +1,136 B |
+  | IROM `.irom0.text` | 352,000 B | 349,880 B | −2,120 B |
+  | `.bss` | 8,576 B | 8,024 B | −552 B |
+  | 64-bit multiply call sites (`__umulsidi3` / `__muldi3`) | 298 | 278 | −20 |
+
+  The cloud functions in IRAM: `cloudSkyFancy` 447 B, `cloudSkyRow` 395 B, `cloudSky` 172 B, `cloudRayT` 74 B; none calls a 64-bit multiply. V63hn's cloud code is in flash (`skyCloudMakeRow` 741 B with 10 64-bit multiply calls, `skyCloudTraceFancy` 498 B with 4, the row samplers, plus extra arguments in every `traceRaySpecialized` copy). `cloudCell`, `cloudShade` and `cloudSetThick` are forced inline: under `-Os` GCC left them as calls into flash from the IRAM pixel code. The Fast row loop is about 25 instructions per pixel in IRAM, with the map word read only when the row crosses into another map row; V63hn's Fast sampler is about 35 instructions plus a call to its cell test, in flash. **Flash data:** 384 B (map 128 B, colours 256 B). **Stack:** 224 B in V-Sweep.
 - **Host instruction counts** (native build under callgrind, 128x112 textured frames, extra instructions per frame over Off): Fast +0.3 to +0.6 M, Fancy +0.9 to +1.8 M, depending on renderer and how much sky is in view. Fancy costs about 2.5 to 3.5 times Fast per sky pixel.
 - **ESP8266 guess:** Fast about 1–2 ms per full frame with half the view looking up at 160 MHz, Fancy about 3–5 ms; less on the OLED's 48-row crop. V-Sweep's sky fill is counted in the OLED gameplay profile (`sky`), so a flash shows the real number there.
 
