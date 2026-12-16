@@ -1,3 +1,8 @@
+# V63hr — Sky clouds: lighter 32-bit Fast / Fancy (replaces V63hn's clouds)
+**Timestamp:** 2026-12-16 20:50 WITA (UTC+08:00)
+The V63hn cloud renderer is replaced by a lighter one with the same Off / Fast / Fancy setting. Clouds sit 6 blocks above the world top in all four renderers (texture output). Fast is a flat layer; Fancy is blocky 3D clouds, 4 blocks thick, with a darker underside and shaded sides. Everything is 32-bit (no 64-bit multiplies, which are library calls on the ESP8266), map and faded colours are in flash, and clouds stay anchored to the world. The Render > Clouds row now saves at settings byte +23 instead of +21, which open PR 11 (V64) uses. Clouds drift east at 0.64 blocks per second, moved by game time in the physics step, and whole sky rows step across the cloud map with adds. Render lab "Sky clouds" select. Firmware and `engine.wasm` rebuilt; `sim.wasm` still has V63hn's clouds until it is rebuilt.
+Details: [V63hr_Sky_Clouds.md](version_history/V63hr_Sky_Clouds.md)
+
 # V63hq — nosdk8266 links again (`__umulsidi3` ROM trampoline)
 **Timestamp:** 2026-12-16 20:00 WITA (UTC+08:00)
 The bare-metal ESP8266 build on main stopped at the link step: picolibc calls `__umulsidi3` with `call0`, which cannot reach mask ROM. One `ROM_TRAMP __umulsidi3, 0x4000dcf0` line in `nosdk8266/rom_trampolines.S` fixes it; the ELF links at `MAIN_MHZ=160` (IRAM 3,388 B, DRAM 9,552 B, free heap ~64.7 KiB, IROM 352,000 B). README host test command now compiles LittleFS, and the READMEs and V63ho note describe LittleFS instead of the `NosdkFlashFS` draft that was never committed. Not flashed.

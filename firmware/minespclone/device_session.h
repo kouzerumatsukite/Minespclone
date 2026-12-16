@@ -57,8 +57,9 @@ enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT =
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
 #include "server.h"
 // EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +19 (V63bs: +16 TFT output mode, +17 its
-// marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 22;
+// marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V63hr: +23 sky clouds). V63cu: also what
+// the settings resets erase.
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 24;
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
   EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo
@@ -109,8 +110,9 @@ static void loadConfig() {
     const uint8_t db = EEPROM.read(sizeof(EngineConfig)+20);
     demo_mode = ((db & 0xF0) == 0xE0 && (db & 0x0F) < DEMO_MODE_COUNT) ? (uint8_t)(db & 0x0F) : (uint8_t)DEMO_AUTO;
   }
-  {  // Sky cloud mode: byte +21, high nibble 0xF0 marks it as written (0=Off, 1=Fast, 2=Fancy); default Fast
-    const uint8_t cb = EEPROM.read(sizeof(EngineConfig)+21);
+  {  // V63hr: sky clouds at +23 (+21/+22 are left to V64's R1/R3 settings); high nibble 0xF0 marks it as
+     // written (0 Off, 1 Fast, 2 Fancy), default Fast
+    const uint8_t cb = EEPROM.read(sizeof(EngineConfig)+23);
     sky_cloud_mode = ((cb & 0xF0) == 0xF0 && (cb & 0x0F) < CLOUD_MODE_COUNT) ? (uint8_t)(cb & 0x0F) : (uint8_t)CLOUD_FAST;
   }
   outputModeSelectForDisplay();
@@ -157,7 +159,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));   // V63gr
-  EEPROM.write(sizeof(EngineConfig)+21,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));
+  EEPROM.write(sizeof(EngineConfig)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer

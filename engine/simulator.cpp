@@ -284,10 +284,11 @@ extern "C" int labTraceRay(int px,int py){
  const int step=dy>=0?1:-1;const unsigned ad=dy>=0?dy:-dy;
  const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
  memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
+ cloudFrameSetup();cloud_row_t=cloudsActive()&&delta!=0x07ffffffL?cloudRayT(oy,dy,(uint32_t)delta,20):0;   // V63hr: same clouds as the frame row
  #define TRACE(H) (cfg.fog_enabled?traceRaySpecialized<H,true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<H,false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr))
  rayInfo[6]=cfg.world_h==16?TRACE(16):cfg.world_h==24?TRACE(24):TRACE(32);
  #undef TRACE
- rayCapture=false;rayInfo[7]=rayStepsUsed;renderer_mode=prev;return rayCount;
+ rayCapture=false;cloud_row_t=0;rayInfo[7]=rayStepsUsed;renderer_mode=prev;return rayCount;
 }
 
 // Browser playground: use the same collision, streaming and block-edit code as firmware.
@@ -385,6 +386,7 @@ extern "C" int32_t* labChunkInspect(){
 
 extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(fov<56||fov>96)return 0;cfg.fov_pct=fov;cfg.fog_enabled=fog!=0;cfg.show_crosshair=crosshair!=0;cfg.interlaced_lcd=interlace!=0;return 1;}
 extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}
+extern "C" int labSkyClouds(int mode){if(mode>=0&&mode<CLOUD_MODE_COUNT)sky_cloud_mode=(uint8_t)mode;return sky_cloud_mode;}   // V63hr: 0 Off, 1 Fast, 2 Fancy; <0 only reads
 extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash();}
 
 extern "C" int labSweepTraceSlice(int axis,int index,int width){
