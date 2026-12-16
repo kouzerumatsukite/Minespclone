@@ -1,3 +1,8 @@
+# V63hq — nosdk8266 links again (`__umulsidi3` ROM trampoline)
+**Timestamp:** 2026-12-16 20:00 WITA (UTC+08:00)
+The bare-metal ESP8266 build on main stopped at the link step: picolibc calls `__umulsidi3` with `call0`, which cannot reach mask ROM. One `ROM_TRAMP __umulsidi3, 0x4000dcf0` line in `nosdk8266/rom_trampolines.S` fixes it; the ELF links at `MAIN_MHZ=160` (IRAM 3,388 B, DRAM 9,552 B, free heap ~64.7 KiB, IROM 352,000 B). README host test command now compiles LittleFS. Not flashed.
+Details: [V63hq_Nosdk8266_Umulsidi3_Trampoline.md](version_history/V63hq_Nosdk8266_Umulsidi3_Trampoline.md)
+
 # V63ho — Experimental bare-metal ESP8266 target (`nosdk8266`)
 **Timestamp:** 2026-12-16 04:15 WITA (UTC+08:00)
 Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (55.38 KiB free DRAM heap at boot, 3.2 KiB IRAM used), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and a new crash-safe 2 MiB raw SPI flash sector filesystem (`NosdkFlashFS` with ping-pong CRC32 superblocks and host unit tests). Cross-compiled and linked cleanly (`MAIN_MHZ=160`); not yet flashed or tested on real ESP8266 hardware.

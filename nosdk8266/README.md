@@ -62,7 +62,10 @@ After flashing, open a serial monitor at **115200 baud** (Arduino Serial Monitor
 sudo apt-get install gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf
 
 # Run host unit test for NosdkFlashFS (4 MiB simulated SPI flash + crash recovery)
-g++ -std=gnu++17 -O2 -Wall -Inosdk8266/shim nosdk8266/test_flash_fs.cpp -o /tmp/test_flash_fs && /tmp/test_flash_fs
+gcc -O2 -Inosdk8266/littlefs -c nosdk8266/littlefs/lfs.c -o /tmp/lfs.o
+gcc -O2 -Inosdk8266/littlefs -c nosdk8266/littlefs/lfs_util.c -o /tmp/lfs_util.o
+g++ -std=gnu++17 -O2 -Wall -Inosdk8266/shim -Inosdk8266/littlefs nosdk8266/test_flash_fs.cpp \
+  /tmp/lfs.o /tmp/lfs_util.o -o /tmp/test_flash_fs && /tmp/test_flash_fs
 
 # Cross-compile & link bare-metal ESP8266 ELF (replace 160 with any valid MAIN_MHZ)
 MAIN_MHZ=160 ./nosdk8266/build-nosdk.sh
