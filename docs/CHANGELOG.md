@@ -1,3 +1,8 @@
+# V63hn — Sky clouds with Fast/Fancy toggle and horizon fade
+**Timestamp:** 2026-12-16 03:40 WITA (UTC+08:00)
+Added a procedural sky cloud layer reusing each renderer's per-row Y reciprocal (zero per-pixel divides) with a 3-way **Clouds** setting (**Off**, **Fast** flat layer, **Fancy** extruded 3D clouds) in **Render Settings** and EEPROM, plus a 16-step per-row RGB565 horizon fade to prevent shimmer on grazing rays. Added host benchmark (`tests/cpp/sky_clouds_bench.cpp`), updated UI snapshot goldens, and rebuilt `web/sim.js` + `web/sim.wasm`.
+Details: [V63hn_Sky_Clouds.md](version_history/V63hn_Sky_Clouds.md)
+
 # V63hm — Simulator IDBFS export fix & `sim-nosdk` WASI host
 **Timestamp:** 2026-12-16 02:45 WITA (UTC+08:00)
 Fixed `build-sim.sh` and `build-sim.bat` to export `IDBFS` in `EXPORTED_RUNTIME_METHODS` so `/data` persistence mounts cleanly in `web/simulator.html`, and added `web/sim-nosdk.js` (browser-side `wasi_snapshot_preview1` + IndexedDB `/data` host), `web/simulator.html?nosdk=1` support, `docs/SIM_NOSDK.md`, and Node tests (`tests/javascript/sim_nosdk_test.js`).
