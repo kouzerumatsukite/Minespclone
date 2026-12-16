@@ -1,6 +1,6 @@
 # Minespclone `nosdk8266` (Bare-Metal ESP8266 Experimental Target)
 
-Bare-metal ESP8266 target for Minespclone built on the bare-metal boot and PLL overclocking techniques from Charles Lohr's [`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266): no Espressif NonOS SDK, no Wi-Fi/LwIP stack, full 80 KiB DRAM available to the engine (**~55.4 KiB free heap at boot**), real hardware drivers for the ST7735 TFT + bit-banged USB low-speed host, and a raw SPI flash sector filesystem (`NosdkFlashFS`) for persistent worlds.
+Bare-metal ESP8266 target for Minespclone built on the bare-metal boot and PLL overclocking techniques from Charles Lohr's [`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266): no Espressif NonOS SDK, no Wi-Fi/LwIP stack, full 80 KiB DRAM available to the engine (**~64.7 KiB free heap at boot** in the V63hq 160 MHz build), real hardware drivers for the ST7735 TFT + bit-banged USB low-speed host, and upstream LittleFS v2.9.3 on raw SPI flash for persistent worlds.
 
 ## Supported Frequencies (`MAIN_MHZ`)
 
@@ -61,8 +61,11 @@ After flashing, open a serial monitor at **115200 baud** (Arduino Serial Monitor
 ```bash
 sudo apt-get install gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf
 
-# Run host unit test for NosdkFlashFS (4 MiB simulated SPI flash + crash recovery)
-g++ -std=gnu++17 -O2 -Wall -Inosdk8266/shim nosdk8266/test_flash_fs.cpp -o /tmp/test_flash_fs && /tmp/test_flash_fs
+# Run host unit test for LittleFS over the simulated 4 MiB SPI flash
+gcc -O2 -Inosdk8266/littlefs -c nosdk8266/littlefs/lfs.c -o /tmp/lfs.o
+gcc -O2 -Inosdk8266/littlefs -c nosdk8266/littlefs/lfs_util.c -o /tmp/lfs_util.o
+g++ -std=gnu++17 -O2 -Wall -Inosdk8266/shim -Inosdk8266/littlefs nosdk8266/test_flash_fs.cpp \
+  /tmp/lfs.o /tmp/lfs_util.o -o /tmp/test_flash_fs && /tmp/test_flash_fs
 
 # Cross-compile & link bare-metal ESP8266 ELF (replace 160 with any valid MAIN_MHZ)
 MAIN_MHZ=160 ./nosdk8266/build-nosdk.sh
@@ -85,16 +88,18 @@ esptool.py --chip esp8266 --port /dev/ttyUSB0 --baud 460800 write_flash \
 - **UART0 Serial (`nosdk_boot.c`, `shim/Arduino.h`)**: Direct UART0 FIFO TX/RX at 115200 baud.
 - **RTC User Memory (`shim/Arduino.h`)**: Direct `0x60001200` word read/write.
 - **EEPROM (`shim/EEPROM.h`)**: 4 KiB flash sector backed by ROM `SPIRead` / `SPIEraseSector` / `SPIWrite` (at `0x3FB000`).
-- **Persistent World Storage (`shim/FS.h`, `NosdkFlashFS`)**: Raw SPI flash sector filesystem at `0x200000..0x3F7FFF` (504 × 4 KiB sectors = 2,016 KiB on 4 MiB flash):
-  - 2 ping-pong CRC32-protected superblocks (`0x200000`, `0x201000`) so power loss mid-commit falls back to the previous intact superblock.
-  - 502-sector FAT (`2,008 KiB` usable data) + 64 file/dir entries, supporting multi-sector `.r55` region files, `seek`, `"a"` append, `"r+"` + `truncate`, atomic `rename`, `remove`, `mkdir`/`rmdir`, `openDir`, and `format`.
-  - Uses 8 KiB static `.bss` (4 KiB superblock + 4 KiB sector write cache), zero heap allocations during file I/O.
+- **Persistent World Storage (`shim/FS.h`, `littlefs/`)**: upstream LittleFS v2.9.3 (BSD-3-Clause) on raw SPI flash at `0x200000..0x3F7FFF` (504 × 4 KiB blocks = 2,016 KiB on 4 MiB flash; EEPROM at `0x3FB000` and RF calibration untouched):
+  - Read / program / cache size 256 B, lookahead 16 B, `block_cycles` 500 (wear leveling across the whole area).
+  - Copy-on-write metadata, so power loss mid-write keeps the last committed state.
+  - No fixed file count, real directories; `.r55` region files, `seek`, `"a"` append, `"r+"` + `truncate`, `rename`, `remove`, `mkdir`, `openDir`, `format`.
+  - RAM: the `LittleFS` object is 744 B of `.bss`; each open file allocates a 428 B `File::Impl` (256 B cache) on the heap. LittleFS code is about 16 KB of flash.
+  - An earlier draft used a custom `NosdkFlashFS` (ping-pong superblocks, 64-entry FAT, 8 KiB `.bss`); it was replaced by LittleFS before V63ho was committed and its code is not in the repository.
 
 **Stubbed (adapted from `tests/mock/`):**
 - `ESP8266WiFi`, `ESPAsyncWebServer`, `ESPAsyncTCP`, `DNSServer`, `ESP8266mDNS` (no-op stubs; zero Wi-Fi RAM overhead).
 
 ## Notes & Verification Status
-- **Host tests:** `nosdk8266/test_flash_fs.cpp` passed against a 4 MiB simulated SPI flash model (auto-format, multi-sector R/W, seek, append, truncate, atomic rename, dir listing, remount persistence, and superblock corruption recovery).
+- **Host tests:** `nosdk8266/test_flash_fs.cpp` passes against a 4 MiB simulated SPI NOR flash (4-byte alignment enforced): auto-format on blank flash, multi-sector write/read, append + `r+` overwrite + `truncate`, `rename` + `openDir`, 80 files in one directory, remount persistence.
 - **Xtensa cross-compile & link:** `minespclone_nosdk.elf` compiled and linked cleanly on Linux (`MAIN_MHZ=160`); `build-nosdk.bat` has not been executed on a Windows host yet.
 - **Hardware:** **Not yet flashed or tested on real ESP8266 hardware.**
 - `rom_trampolines.S` places 2-instruction `movi a8, ROM_ADDR; jx a8` tail-call trampolines in `irom0_0_seg` so Debian's `picolibc` (compiled without `-mlongcalls`) can reach ESP8266 mask ROM math routines via short `call0`.
