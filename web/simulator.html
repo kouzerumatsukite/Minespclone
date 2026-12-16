@@ -95,25 +95,97 @@
     </aside>
   </main>
 </div>
-<script src="sim.js"></script>
 <script>
-(() => {
-  const $ = id => document.getElementById(id);
+(async () => {
   const params = new URLSearchParams(location.search);
-  const screenKind = Math.max(0, Math.min(2, parseInt(params.get('screen') || localStorage.getItem('minespclone:sim:screen') || '0', 10) || 0));
-  let zoom = parseInt(localStorage.getItem('minespclone:sim:zoom') || '5', 10) || 5;
-  const canvas = $('screen'), ctx = canvas.getContext('2d'), logEl = $('log'), status = $('status');
+  const embeddedWasmB64 = typeof window.__MINESPCLONE_WASM_B64__ === 'string' ? window.__MINESPCLONE_WASM_B64__ : null;
+  const isStandalone = !!embeddedWasmB64;
+  const useNoSdk = isStandalone ? !!window.__MINESPCLONE_NOSDK__ : params.get('nosdk') === '1';
+
+  const decodeBase64 = (b64) => {
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  };
+  const storeGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+  const storeSet = (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} };
+
+  if (typeof createSim !== 'function') {
+    await new Promise((res) => {
+      const sc = document.createElement('script');
+      sc.src = useNoSdk ? 'sim-nosdk.js' : 'sim.js';
+      sc.onload = res;
+      sc.onerror = res;
+      document.head.appendChild(sc);
+    });
+  }
+
+  const $ = id => document.getElementById(id);
+  const isTouchDevice = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0) || window.matchMedia('(pointer: coarse)').matches;
+  let screenKind = Math.max(0, Math.min(2, parseInt(params.get('screen') || storeGet('minespclone:sim:screen', '0'), 10) || 0));
+  let ramProfile = Math.max(0, Math.min(2, parseInt(params.get('ram') || storeGet('minespclone:sim:ram', '0'), 10) || 0));
+  const savedZoom = storeGet('minespclone:sim:zoom', 'fit');
+  let zoom = (savedZoom === 'fit' || savedZoom === '3' || savedZoom === '4' || savedZoom === '5') ? savedZoom : 'fit';
+  let touchVisible = isTouchDevice;
+
+  const screenBox = $('screenBox'), canvas = $('screen'), ctx = canvas.getContext('2d'), logEl = $('log'), status = $('status');
   const say = (t, warn) => { status.textContent = t; status.classList.toggle('warn', !!warn); };
 
-  for (const b of document.querySelectorAll('[data-screen]')) {
-    b.classList.toggle('on', +b.dataset.screen === screenKind);
-    b.onclick = () => { localStorage.setItem('minespclone:sim:screen', b.dataset.screen); restart(+b.dataset.screen); };
-  }
-  const applyZoom = () => {
-    canvas.style.width = canvas.width * zoom + 'px'; canvas.style.height = canvas.height * zoom + 'px';
-    for (const b of document.querySelectorAll('[data-zoom]')) b.classList.toggle('on', +b.dataset.zoom === zoom);
+  const setTouchVisible = (v) => {
+    touchVisible = !!v;
+    $('touchControls').hidden = !touchVisible;
+    $('touchBlocks').hidden = !touchVisible;
+    $('toggleTouch').classList.toggle('on', touchVisible);
   };
-  for (const b of document.querySelectorAll('[data-zoom]')) b.onclick = () => { zoom = +b.dataset.zoom; localStorage.setItem('minespclone:sim:zoom', zoom); applyZoom(); };
+  $('toggleTouch').onclick = () => setTouchVisible(!touchVisible);
+  document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch' && !touchVisible) setTouchVisible(true); }, true);
+  setTouchVisible(touchVisible);
+
+  const noSdkBtn = $('toggleNoSdk');
+  noSdkBtn.classList.toggle('on', useNoSdk);
+  if (isStandalone) {
+    noSdkBtn.disabled = true;
+    noSdkBtn.title = useNoSdk
+      ? 'Packaged with WASI sim-nosdk.js (re-package without --nosdk for Emscripten)'
+      : 'Packaged with Emscripten sim.js (re-package with --nosdk for WASI)';
+  } else {
+    noSdkBtn.onclick = async () => {
+      if (restarting) return;
+      restarting = true;
+      say(useNoSdk ? 'Switching to Emscripten sim.js…' : 'Switching to WASI sim-nosdk.js…');
+      await sync(false);
+      const next = new URLSearchParams(location.search);
+      next.set('screen', screenKind);
+      if (useNoSdk) next.delete('nosdk'); else next.set('nosdk', '1');
+      location.search = next.toString();
+    };
+  }
+
+  const applyScreenButtons = () => {
+    for (const b of document.querySelectorAll('[data-screen]')) {
+      b.classList.toggle('on', +b.dataset.screen === screenKind);
+    }
+    for (const b of document.querySelectorAll('[data-ram]')) {
+      b.classList.toggle('on', +b.dataset.ram === ramProfile);
+    }
+  };
+  const applyZoom = () => {
+    const isFit = zoom === 'fit';
+    screenBox.classList.toggle('fit', isFit);
+    if (isFit) {
+      canvas.style.width = '';
+      canvas.style.height = '';
+    } else {
+      const z = parseInt(zoom, 10) || 4;
+      canvas.style.width = canvas.width * z + 'px';
+      canvas.style.height = canvas.height * z + 'px';
+    }
+    for (const b of document.querySelectorAll('[data-zoom]')) b.classList.toggle('on', b.dataset.zoom === zoom);
+  };
+  for (const b of document.querySelectorAll('[data-zoom]')) {
+    b.onclick = () => { zoom = b.dataset.zoom; storeSet('minespclone:sim:zoom', zoom); applyZoom(); };
+  }
 
   const logLines = [];
   const appendLog = text => {
@@ -128,61 +200,186 @@
   $('clearLog').onclick = () => { logLines.length = 0; logEl.textContent = ''; };
 
   if (typeof createSim !== 'function') {
-    say('sim.js is not built yet. Build it with Emscripten: bash build-sim.sh (or build-sim.bat), then reload. The renderer lab is on renderlab.html.', true);
+    say(useNoSdk ? 'sim-nosdk.js failed to load. Build sim-nosdk.wasm with: bash build_sim_nosdk.sh' : 'sim.js is not built yet. Build it with Emscripten: bash build-sim.sh (or build-sim.bat), then reload. The renderer lab is on renderlab.html.', true);
     return;
   }
 
-  let M = null, FS = null, syncing = false, restarting = false;
+  const wasmBytes = embeddedWasmB64 ? decodeBase64(embeddedWasmB64) : null;
+  let M = null, FS = null, useIdbfs = false, syncing = false, restarting = false, bootGen = 0, rafId = 0, syncTimer = 0;
+  let kbKeys = 0, joyKeys = 0, touchBtnKeys = 0;
+  const pushKeys = () => { if (M) M._sim_keys(kbKeys | joyKeys | touchBtnKeys); };
+
   const sync = (populate) => new Promise(res => {
-    if (!FS) return res();
+    if (!FS || !useIdbfs) return res();
     syncing = true;
-    FS.syncfs(populate, err => { syncing = false; if (err) console.warn('IndexedDB sync', err); res(); });
+    try {
+      FS.syncfs(populate, err => { syncing = false; if (err) console.warn('IndexedDB sync', err); res(); });
+    } catch (e) {
+      syncing = false; useIdbfs = false; res();
+    }
   });
-  async function restart(kind) {
+
+  async function boot(kind) {
+    const gen = ++bootGen;
+    if (rafId) cancelAnimationFrame(rafId);
+    if (syncTimer) clearInterval(syncTimer);
+    await sync(false);
+    screenKind = kind;
+    storeSet('minespclone:sim:screen', kind);
+    applyScreenButtons();
+    say('Loading…');
+    M = null; FS = null; useIdbfs = false;
+
+    try {
+      const opts = { print: t => appendLog(t + '\n'), printErr: t => console.warn(t) };
+      if (wasmBytes) opts.wasmBinary = wasmBytes.slice();
+      const mod = await createSim(opts);
+      if (gen !== bootGen) return;
+      M = mod; FS = M.FS;
+      try { FS.mkdir('/data'); } catch {}
+      const idbfs = FS.filesystems?.IDBFS ?? M.IDBFS;
+      if (idbfs) {
+        try {
+          FS.mount(idbfs, {}, '/data');
+          useIdbfs = true;
+          await sync(true);
+        } catch (e) {
+          useIdbfs = false;
+          console.warn('IDBFS unavailable, falling back to in-memory /data:', e);
+        }
+      }
+      if (gen !== bootGen) return;
+      M._sim_set_ram_profile?.(ramProfile);
+      M._sim_boot(screenKind, performance.now());
+      canvas.width = M._sim_width(); canvas.height = M._sim_height(); applyZoom();
+      const img = ctx.createImageData(canvas.width, canvas.height);
+      const ramLabel = ['ESP8266 WiFi (31K)', 'ESP8266 NoWiFi (65K)', 'ESP32 (320K)'][ramProfile];
+      const label = ['TFT 128×128', 'OLED 128×64', 'OLED + TFT'][screenKind] + ' · ' + ramLabel;
+      say(label + (touchVisible ? ' · drag screen to look · joystick & buttons below' : ' · click the screen for the mouse, keys as listed'));
+      if (useIdbfs) {
+        syncTimer = setInterval(() => { if (!syncing && !restarting && gen === bootGen) sync(false); }, 5000);
+      }
+
+      const frame = () => {
+        if (restarting || gen !== bootGen || !M) return;
+        M._sim_step(performance.now());
+        const logPtr = M._sim_take_log();
+        if (logPtr) appendLog(M.UTF8ToString(logPtr));
+        const ptr = M._sim_frame();
+        img.data.set(M.HEAPU8.subarray(ptr, ptr + img.data.length));
+        ctx.putImageData(img, 0, 0);
+        if (M._sim_need_restart()) { restart(screenKind); return; }
+        rafId = requestAnimationFrame(frame);
+      };
+      rafId = requestAnimationFrame(frame);
+      if (!isTouchDevice) canvas.focus();
+    } catch (e) {
+      say('Could not start the simulator: ' + e, true);
+    }
+  }
+
+  async function restart(kind, nextRam = ramProfile) {
+    ramProfile = nextRam;
+    storeSet('minespclone:sim:ram', ramProfile);
+    if (isStandalone) { boot(kind); return; }
     if (restarting) return; restarting = true;
     say('Restarting…');
     await sync(false);
-    const p = new URLSearchParams(location.search); p.set('screen', kind);
+    const p = new URLSearchParams(location.search); p.set('screen', kind); p.set('ram', ramProfile); if (useNoSdk) p.set('nosdk', '1');
     location.search = p.toString();
   }
+
+  for (const b of document.querySelectorAll('[data-screen]')) {
+    b.onclick = () => { storeSet('minespclone:sim:screen', b.dataset.screen); restart(+b.dataset.screen, ramProfile); };
+  }
+  for (const b of document.querySelectorAll('[data-ram]')) {
+    b.onclick = () => { restart(screenKind, +b.dataset.ram); };
+  }
+  $('backMenu').onclick = () => { if (M) M._sim_menu(); };
   $('wipe').onclick = async () => {
     if (!confirm('Erase the simulated flash (worlds, logs) and settings kept in this browser?')) return;
+    try { indexedDB.deleteDatabase('/data'); } catch {}
+    if (isStandalone) { boot(screenKind); return; }
     restarting = true;
-    indexedDB.deleteDatabase('/data');
     location.reload();
   };
+  addEventListener('pagehide', () => sync(false));
 
-  createSim({ print: t => appendLog(t + '\n'), printErr: t => console.warn(t) }).then(async mod => {
-    M = mod; FS = M.FS;
-    FS.mkdir('/data');
-    FS.mount(FS.filesystems.IDBFS, {}, '/data');
-    await sync(true);
-    M._sim_boot(screenKind, performance.now());
-    canvas.width = M._sim_width(); canvas.height = M._sim_height(); applyZoom();
-    const img = ctx.createImageData(canvas.width, canvas.height);
-    say(['TFT 128×128', 'OLED 128×64', 'OLED + TFT'][screenKind] + ' · click the screen for the mouse, keys as listed');
-    setInterval(() => { if (!syncing && !restarting) sync(false); }, 5000);
-    addEventListener('pagehide', () => sync(false));
+  // ---- Touch joystick (ported from renderlab.html)
+  let joyId = null, joyX = 0, joyY = 0;
+  function resetJoy() {
+    joyId = null;
+    joyKeys = 0;
+    pushKeys();
+    $('joyBase').style.left = $('joyBase').style.top = '50%';
+    $('stick').style.transform = 'translate(-50%,-50%)';
+  }
+  function joystickMove(e) {
+    const radius = 36;
+    let x = (e.clientX - joyX) / radius, y = (e.clientY - joyY) / radius;
+    const len = Math.max(1, Math.hypot(x, y));
+    x /= len; y /= len;
+    $('stick').style.transform = `translate(calc(-50% + ${x * radius}px),calc(-50% + ${y * radius}px))`;
+    const dz = 0.28;
+    let mask = 0;
+    if (-y > dz) mask |= 1;
+    if (y > dz) mask |= 2;
+    if (-x > dz) mask |= 4;
+    if (x > dz) mask |= 8;
+    if (mask !== joyKeys) { joyKeys = mask; pushKeys(); }
+  }
+  $('joystick').onpointerdown = e => {
+    if (joyId !== null) return;
+    e.preventDefault();
+    joyId = e.pointerId; joyX = e.clientX; joyY = e.clientY;
+    const r = $('joystick').getBoundingClientRect();
+    $('joyBase').style.left = (joyX - r.left) + 'px';
+    $('joyBase').style.top = (joyY - r.top) + 'px';
+    $('joystick').setPointerCapture(joyId);
+    joystickMove(e);
+  };
+  $('joystick').onpointermove = e => { if (e.pointerId === joyId) joystickMove(e); };
+  $('joystick').onpointerup = $('joystick').onpointercancel = $('joystick').onlostpointercapture = e => {
+    if (e.pointerId === joyId) resetJoy();
+  };
 
-    const frame = () => {
-      if (restarting) return;
-      M._sim_step(performance.now());
-      const logPtr = M._sim_take_log();
-      if (logPtr) appendLog(M.UTF8ToString(logPtr));
-      const ptr = M._sim_frame();
-      img.data.set(M.HEAPU8.subarray(ptr, ptr + img.data.length));
-      ctx.putImageData(img, 0, 0);
-      if (M._sim_need_restart()) { restart(screenKind); return; }
-      requestAnimationFrame(frame);
+  function bindHoldButton(id, bit) {
+    const el = $(id);
+    let pid = null;
+    const end = e => {
+      if (e.pointerId !== pid) return;
+      pid = null; touchBtnKeys &= ~bit; el.classList.remove('pressed'); pushKeys();
     };
-    requestAnimationFrame(frame);
-    canvas.focus();
-  }).catch(e => say('Could not start the simulator: ' + e, true));
+    el.onpointerdown = e => {
+      e.preventDefault(); pid = e.pointerId; el.setPointerCapture(pid);
+      touchBtnKeys |= bit; el.classList.add('pressed'); pushKeys();
+    };
+    el.onpointerup = el.onpointercancel = el.onlostpointercapture = end;
+  }
+  bindHoldButton('touchJump', 16);
+  bindHoldButton('touchSneak', 32);
+
+  function bindTapButton(id, fn) {
+    const el = $(id);
+    el.onpointerdown = e => { e.preventDefault(); el.classList.add('pressed'); if (M) fn(); };
+    el.onpointerup = el.onpointercancel = el.onpointerleave = () => el.classList.remove('pressed');
+  }
+  bindTapButton('touchPick', () => M._sim_pick?.());
+  bindTapButton('touchMine', () => M._sim_mine());
+  bindTapButton('touchPlace', () => M._sim_place());
+
+  for (const b of document.querySelectorAll('#touchBlocks [data-block]')) {
+    b.onpointerdown = e => {
+      e.preventDefault();
+      for (const o of document.querySelectorAll('#touchBlocks [data-block]')) o.classList.remove('on');
+      b.classList.add('on');
+      if (M) M._sim_block(+b.dataset.block);
+    };
+  }
 
   // ---- input (as the web controller: server.h KEY_BITS)
   const KEY_BITS = { KeyW:1, KeyS:2, KeyA:4, KeyD:8, Space:16, Enter:16, NumpadEnter:16, ShiftLeft:32, ShiftRight:32,
                      ArrowLeft:64, ArrowRight:128, ArrowUp:256, ArrowDown:512 };
-  let keys = 0;
   const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
   addEventListener('keydown', e => {
     if (!M || typing(e) || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -191,24 +388,55 @@
     if (e.code === 'KeyM' && !e.repeat) { M._sim_menu(); e.preventDefault(); return; }
     if (/^Digit[1-5]$/.test(e.code)) { M._sim_block(+e.code.slice(5)); return; }
     const b = KEY_BITS[e.code];
-    if (b) { e.preventDefault(); if (!e.repeat) { keys |= b; M._sim_keys(keys); } }
+    if (b) { e.preventDefault(); if (!e.repeat) { kbKeys |= b; pushKeys(); } }
   });
-  addEventListener('keyup', e => { const b = KEY_BITS[e.code]; if (M && b) { keys &= ~b; M._sim_keys(keys); } });
-  addEventListener('blur', () => { keys = 0; if (M) M._sim_keys(0); });
-  canvas.addEventListener('mousedown', e => {
+  addEventListener('keyup', e => { const b = KEY_BITS[e.code]; if (M && b) { kbKeys &= ~b; pushKeys(); } });
+  addEventListener('blur', () => { kbKeys = 0; touchBtnKeys = 0; resetJoy(); lookId = null; pushKeys(); });
+
+  let lookId = null, lookX = 0, lookY = 0;
+  canvas.addEventListener('pointerdown', e => {
+    canvas.focus();
     if (!M) return;
-    if (document.pointerLockElement !== canvas) { canvas.requestPointerLock?.(); return; }
-    if (e.button === 0) M._sim_mine(); else if (e.button === 2) M._sim_place();
+    if (e.pointerType === 'touch') {
+      if (lookId === null) {
+        e.preventDefault(); lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
+        canvas.setPointerCapture(lookId);
+      }
+      return;
+    }
+    if (document.pointerLockElement === canvas) {
+      if (e.button === 0) M._sim_mine(); else if (e.button === 2) M._sim_place();
+      return;
+    }
+    try { canvas.requestPointerLock?.(); } catch {}
+    if (e.button === 0) {
+      lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
+      canvas.setPointerCapture(lookId);
+    } else if (e.button === 2) {
+      M._sim_place();
+    }
   });
+  canvas.addEventListener('pointermove', e => {
+    if (!M) return;
+    if (document.pointerLockElement === canvas) {
+      M._sim_look(Math.round(e.movementX * 3.2), Math.round(-e.movementY * 2.8));
+    } else if (e.pointerId === lookId) {
+      const dx = e.clientX - lookX, dy = e.clientY - lookY;
+      lookX = e.clientX; lookY = e.clientY;
+      M._sim_look(Math.round(dx * 3.6), Math.round(-dy * 3.2));
+    }
+  });
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, e => { if (e.pointerId === lookId) lookId = null; });
+  }
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('mousemove', e => {
-    if (M && document.pointerLockElement === canvas) M._sim_look(Math.round(e.movementX * 3.2), Math.round(-e.movementY * 2.8));
-  });
   $('serialIn').addEventListener('keydown', e => {
     if (e.key !== 'Enter' || !M) return;
     const text = e.target.value + '\n'; e.target.value = '';
     M.ccall('sim_serial', null, ['string'], [text]);
   });
+
+  boot(screenKind);
 })();
 </script>
 </body>

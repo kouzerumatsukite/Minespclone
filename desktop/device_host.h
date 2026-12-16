@@ -21,6 +21,9 @@
 #define ESP8266 1
 #define ARDUINO_ARCH_ESP8266 1
 #endif
+#ifndef SIM_UNLOCKED_RAM
+#define SIM_UNLOCKED_RAM 1
+#endif
 #include "../tests/ui/mock/Arduino.h"
 #include "../firmware/minespclone/device_platform.h"
 #include "../firmware/minespclone/engine.h"
@@ -33,6 +36,26 @@
 namespace devhost {
 
 enum Screen : uint8_t { SCREEN_TFT = 0, SCREEN_OLED, SCREEN_DUAL };
+enum RamProfile : uint8_t { RAM_ESP8266_WIFI = 0, RAM_ESP8266_NOWIFI = 1, RAM_ESP32 = 2 };
+static RamProfile ram_profile = RAM_ESP8266_WIFI;
+
+static void applyRamProfile(RamProfile p) {
+  ram_profile = (p <= RAM_ESP32) ? p : RAM_ESP8266_WIFI;
+  if (ram_profile == RAM_ESP32) {
+    g_mock_free_heap = 327680;       // ~320 KiB free DRAM (unlocked ESP32 target)
+    sim_active_max_cols_xz = 16;
+    sim_active_max_pool_slots = 1024;
+  } else if (ram_profile == RAM_ESP8266_NOWIFI) {
+    g_mock_free_heap = 66208;        // measured nosdk8266 free DRAM heap at boot
+    sim_active_max_cols_xz = 6;
+    sim_active_max_pool_slots = 144;
+  } else {
+    g_mock_free_heap = 31000;        // stock ESP8266 + NonOS SDK + Wi-Fi/LwIP
+    sim_active_max_cols_xz = 6;
+    sim_active_max_pool_slots = 144;
+  }
+}
+static void setRamProfile(RamProfile p) { applyRamProfile(p); }
 
 // One SSD1306 on two mock pins: ACKs its address during the boot probe (bit-banged I2C), nothing else.
 struct SimPanel {
@@ -86,7 +109,7 @@ static void boot(Screen s, const char* data_dir, uint32_t now_ms) {
   eeprom_path = root + "/eeprom.bin";
   if (FILE* f = fopen(eeprom_path.c_str(), "rb")) { (void)!fread(EEPROM.mem, 1, sizeof EEPROM.mem, f); fclose(f); }
   memcpy(eeprom_saved, EEPROM.mem, sizeof eeprom_saved);
-  g_mock_free_heap = 31000;                            // about what a TFT board has free in the menus
+  applyRamProfile(ram_profile);
   g_mock_millis = 1000; clock_base = now_ms; clock_set = true;
   for (int p = 0; p < 40; ++p) { g_mock_pin_mode[p] = INPUT; g_mock_pin_level[p] = 0; g_mock_pin_pull[p] = 0; }
   sim_panel = SimPanel();
@@ -95,6 +118,7 @@ static void boot(Screen s, const char* data_dir, uint32_t now_ms) {
   g_mock_pin_changed = onPins;
   restarts_at_boot = ESP.restarts;
   appSetup();
+  if (cfg.cols_xz > activeMaxColsXZ()) { cfg.cols_xz = (uint8_t)activeMaxColsXZ(); saveConfig(); }
   flushSerial(); saveEeprom();
 }
 
@@ -118,6 +142,7 @@ static void look(int dx, int dy) {                     // like pointer lock: dx 
 }
 static void mine() { if (app_state == STATE_PLAYING) { ws_ctrl.mine_req = true; userInput(); } }
 static void place() { if (app_state == STATE_PLAYING) { ws_ctrl.place_req = true; userInput(); } }
+static void pick() { if (app_state == STATE_PLAYING && player.target.hit && player.target.block_id != BLOCK_AIR && player.target.block_id != BLOCK_WATER && player.target.block_id != BLOCK_BEDROCK) { player.selected_block = player.target.block_id; userInput(); } }
 static void menu() {                                   // M: in play the pause menu, in menus back to the main menu
   if (app_state == STATE_PLAYING) { AdminCommand c = {}; c.action = 6; queueAdmin(c); }
   else Serial.in.push_back('m');

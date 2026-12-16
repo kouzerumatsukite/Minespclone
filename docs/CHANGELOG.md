@@ -1,3 +1,8 @@
+# V63hm — Simulator IDBFS export fix & `sim-nosdk` WASI host
+**Timestamp:** 2026-12-16 02:45 WITA (UTC+08:00)
+Fixed `build-sim.sh` and `build-sim.bat` to export `IDBFS` in `EXPORTED_RUNTIME_METHODS` so `/data` persistence mounts cleanly in `web/simulator.html`, and added `web/sim-nosdk.js` (browser-side `wasi_snapshot_preview1` + IndexedDB `/data` host), `web/simulator.html?nosdk=1` support, `docs/SIM_NOSDK.md`, and Node tests (`tests/javascript/sim_nosdk_test.js`).
+Details: [V63hm_Simulator_Idbfs_And_Sim_Nosdk.md](version_history/V63hm_Simulator_Idbfs_And_Sim_Nosdk.md)
+
 # V63hl — Web HTML/CSS decoupling cleanup
 **Timestamp:** 2026-12-16 02:30 WITA (UTC+08:00)
 Extracted inline `<style>` blocks from `web/doc.html`, `web/map.html`, `web/renderlab.html`, and `web/simulator.html` into a shared `web/theme.css` plus per-page stylesheets (`web/doc.css`, `web/map.css`, `web/renderlab.css`, `web/simulator.css`), removing ~1,900 lines of inline CSS with no visual or engine changes.
