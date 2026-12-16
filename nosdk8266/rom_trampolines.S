@@ -46,3 +46,4 @@ ROM_TRAMP __udivdi3,     0x4000d310
 ROM_TRAMP __udivsi3,     0x4000e21c
 ROM_TRAMP __umoddi3,     0x4000d770
 ROM_TRAMP __umodsi3,     0x4000e268
+ROM_TRAMP __umulsidi3,   0x4000dcf0

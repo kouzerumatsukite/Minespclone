@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-16 19:39:44 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `f59f5be66016` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-16 20:49:35 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `f59f5be66016` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
