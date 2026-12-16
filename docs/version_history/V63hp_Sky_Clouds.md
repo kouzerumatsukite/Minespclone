@@ -1,7 +1,7 @@
-# V63hl — Sky clouds: Off / Fast / Fancy
+# V63hp — Sky clouds: lighter 32-bit Fast / Fancy
 
-**Timestamp:** 2026-12-16 18:25 WITA (UTC+08:00)
-**Based on:** V63hk (main after PR 23)
+**Timestamp:** 2026-12-16 19:45 WITA (UTC+08:00)
+**Based on:** V63ho (main after PR 25). Replaces the V63hn cloud renderer; the setting, menu row and `sky_cloud_mode` / `CLOUD_*` names stay the same, so `tests/cpp/sky_clouds_bench.cpp` still builds.
 
 ## What changed
 
@@ -15,15 +15,15 @@
 - Colours: 4 faces x 2 sky colours x 8 fade steps, built at compile time from the palette (`cloud_fade`, 256 B in flash, no RAM). Clouds blend into the sky between ray parameter 48 and 112 blocks and stop past 112; this also hides shimmer near the horizon.
 - Where: HDDA per-ray miss and whole-sky rows; V-Sweep's sky pre-fill; both plane sweeps' whole-sky rows and lane pre-fill. `cloudSky`, `cloudSkyFancy`, `cloudSkyRow` and `cloudRayT` are single `ENGINE_IRAM` functions shared by all renderer copies. Single rays (crosshair, lab `traceRay`) see the same clouds as the frame.
 - Only the textured output (`RS_TEXTURE`); diagnostic and edge styles are unchanged.
-- Device: **Render > Clouds** row (Off / Fast / Fancy) after Fog, TFT and OLED menus. Saved in the settings at byte `sizeof(EngineConfig) + 23` with marker `0xF0` (default Fast when unset). Bytes +21 and +22 are left free for open PR 11 (V64), which uses them.
+- Device: **Render > Clouds** row (Off / Fast / Fancy) after Fog, TFT and OLED menus. Saved in the settings at byte `sizeof(EngineConfig) + 23` with marker `0xF0` (default Fast when unset). V63hn saved it at +21; +21 and +22 are left free for open PR 11 (V64), which uses them, so a V63hn setting is not carried over (it goes back to Fast once).
 - Render lab: "Sky clouds" is a select (Off / Fast / Fancy); `lab.skyClouds(mode)` (`true` / `false` still work).
 
 ## Not done
 
-- Clouds don't move (no drift). No view from above the layer (a ray only sees clouds on its way up).
+- Clouds don't move (V63hn's drift is dropped: it moved the map with the clock, which makes frames differ run to run). No view from above the layer (a ray only sees clouds on its way up).
 - The cloud block id 11 is still not placed anywhere.
 - V-Sweep and the plane sweeps fill the sky before tracing, so they also compute clouds for upward pixels that terrain later covers.
-- `sim.wasm` (device simulator) not rebuilt: no Emscripten here.
+- `sim.wasm` (device simulator) not rebuilt: no Emscripten here, so the simulator still shows V63hn's clouds.
 - Not built for ESP8266/ESP32 here (no toolchain).
 
 ## Cost

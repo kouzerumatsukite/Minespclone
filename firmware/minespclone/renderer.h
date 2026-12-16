@@ -124,7 +124,7 @@ static inline uint16_t renderSky(int32_t slope) {
   return render_style == RS_TEXTURE ? palette_lut[0][slope > 7500 ? 24 : 25] : (uint16_t)0;
 }
 
-// V63hl: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
+// V63hp: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
 // up. The ray parameter to the layer depends only on the ray's Y direction, which every renderer already has per
 // screen row with its reciprocal (no camera roll), so the layer needs no division: one multiply gives the parameter,
 // two more give where the ray meets the layer, then one bit test in a 32x32 map (128 B of flash, 4x4-block cells,
@@ -627,7 +627,7 @@ static uint16_t traceCrosshairRay(
   const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
-  // V63hl: a single ray sees the same clouds as the frame's row for that direction.
+  // V63hp: a single ray sees the same clouds as the frame's row for that direction.
   cloudFrameSetup();
   cloud_row_t = cloudsActive() && deltaDistY != 0x07FFFFFFL ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
   uint16_t color;
@@ -886,7 +886,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   for (int py = row_lo; py < row_hi; ++py) {
     pending[py >> 5] |= 1U << (py & 31);
     const uint16_t sky = renderSky(sweep_slope[py]);
-    const int32_t ct = cloud_t ? cloud_t[py] : 0;   // V63hl: per-row ray parameter, built once per frame
+    const int32_t ct = cloud_t ? cloud_t[py] : 0;   // V63hp: per-row ray parameter, built once per frame
     if (ct) { cloudSetThick(sweep_inv_slope[py] >> 4); dst[py] = cloudSky(sky, ct, sweep_slope[py], ox, oz, dx, dz); }
     else dst[py] = sky;
   }
@@ -1096,7 +1096,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
     const uint32_t a = d < 0 ? -d : d;
     sweep_inv_slope[y] = a > 1 ? (uint32_t)((1ULL<<32)/a) : (a ? 0xffffffffU : 0);
   }
-  // V63hl: the ray parameter to the cloud layer depends only on the row, so build it once per frame (224 B of
+  // V63hp: the ray parameter to the cloud layer depends only on the row, so build it once per frame (224 B of
   // stack, fits uint16: below CLOUD_FAR << 8) instead of once per pixel in every column.
   uint16_t cloud_t[VIEW_H];
   const bool clouds = cloudsActive();
@@ -1797,7 +1797,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 
 
 static void engineRenderViewport() {
-  cloudFrameSetup();   // V63hl: clouds anchored to world coordinates
+  cloudFrameSetup();   // V63hp: clouds anchored to world coordinates
   rebuildRenderYBounds();
   const float cp = cosf(player.pitch);
   const float sp = sinf(player.pitch);

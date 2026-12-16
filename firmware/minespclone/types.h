@@ -45,6 +45,10 @@ static constexpr int STRIP_LINES  = 1;
 static constexpr int MAX_COLS_XZ = 31;
 static constexpr int MAX_POOL_SLOTS = 3844;
 using PoolSlot = uint16_t;
+#elif defined(SIM_UNLOCKED_RAM)
+static constexpr int MAX_COLS_XZ = 16;
+static constexpr int MAX_POOL_SLOTS = 1024;
+using PoolSlot = uint16_t;
 #elif defined(ESP8266) || defined(ENGINE_SMALL_POOL)
 static constexpr int MAX_COLS_XZ = 6;
 static constexpr int MAX_POOL_SLOTS = 144;
@@ -53,6 +57,15 @@ using PoolSlot = uint8_t;
 static constexpr int MAX_COLS_XZ = 16;
 static constexpr int MAX_POOL_SLOTS = 1024;
 using PoolSlot = uint16_t;
+#endif
+#if defined(SIM_UNLOCKED_RAM)
+static int sim_active_max_cols_xz = 6;
+static int sim_active_max_pool_slots = 144;
+static inline int activeMaxColsXZ() { return sim_active_max_cols_xz; }
+static inline int activeMaxPoolSlots() { return sim_active_max_pool_slots; }
+#else
+static inline int activeMaxColsXZ() { return MAX_COLS_XZ; }
+static inline int activeMaxPoolSlots() { return MAX_POOL_SLOTS; }
 #endif
 static constexpr PoolSlot INVALID_SLOT = (PoolSlot)~PoolSlot(0);
 static constexpr int MAX_MANUAL_POOL = MAX_POOL_SLOTS < 252 ? MAX_POOL_SLOTS : 252;

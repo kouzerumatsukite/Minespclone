@@ -4,7 +4,7 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
-## V63hl — 2026-12-16 18:25 WITA
+## V63hp — 2026-12-16 19:45 WITA
 - **Sky clouds** select (under Enable fog): Off, Fast (a flat cloud layer) or Fancy (blocky 3D clouds), in every renderer's textured view. Fast by default; not saved with the scene.
 
 ## V63hk — 2026-12-15 21:30 WITA

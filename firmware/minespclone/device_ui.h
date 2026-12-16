@@ -680,8 +680,9 @@ MENU_ACT(maNwSeed) { worldSeed += in.delta; if (in.select) worldSeed = deriveSee
 MENU_VAL(mvNwSize) { return MENU_FMT("%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U); }
 MENU_ACT(maNwSize) {
   cfg.cols_xz += in.delta;
-  if (cfg.cols_xz < 4) cfg.cols_xz = MAX_COLS_XZ;
-  if (cfg.cols_xz > MAX_COLS_XZ) cfg.cols_xz = 4;
+  const int max_cols = activeMaxColsXZ();
+  if (cfg.cols_xz < 4) cfg.cols_xz = (uint8_t)max_cols;
+  if (cfg.cols_xz > max_cols) cfg.cols_xz = 4;
   menuRedraw();
 }
 MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }

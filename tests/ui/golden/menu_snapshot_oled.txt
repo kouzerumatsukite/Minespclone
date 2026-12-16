@@ -8,18 +8,18 @@
 [MAIN c4] row1="Configure Wi-Fi mode and reconnect. Network status remains pinned below." (260px) row2="" (0px) maxT=136 hash_start=20D5DA26 hash_end=81474D4F
 [MAIN c5] row1="Configure log recording, browse saved sessions, or view the live console. Manage stored log fil" (330px) row2="" (0px) maxT=216 hash_start=C437F22D hash_end=E247F233
 [MAIN c6] row1="About Minespclone, experimental features, and restarting the board." (236px) row2="" (0px) maxT=112 hash_start=C8118087 hash_end=4EF05DA6
-[PLAY c0] row1="World session is saved in each slot. Slot is saved in flash." (200px) row2="" (0px) maxT=76 hash_start=623D123E hash_end=4D352897
-[PLAY c1] row1="LCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync." (277px) row2="" (0px) maxT=153 hash_start=9696AE6E hash_end=75D668A4
-[PLAY c2] row1="Load saved world session from choosen slot." (156px) row2="" (0px) maxT=32 hash_start=A7A84144 hash_end=CB0DEA24
+[PLAY c0] row1="World session is saved in each slot. Slot is saved in flash." (200px) row2="" (0px) maxT=76 hash_start=98792966 hash_end=C6E7D04F
+[PLAY c1] row1="LCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync." (277px) row2="" (0px) maxT=153 hash_start=1950E29A hash_end=A4A46628
+[PLAY c2] row1="Load saved world session from choosen slot." (156px) row2="" (0px) maxT=32 hash_start=2569820C hash_end=D849D7FC
 [PLAY c3] row1="Create new world. The selected slot will be replaced on start." (215px) row2="" (0px) maxT=91 hash_start=1B6489E1 hash_end=24566247
 [PLAY c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=ABC48324 hash_end=ABC48324
-[NEW_WORLD c0] row1="Choose the preset of terrain generation. Changes terrain shape and features." (263px) row2="" (0px) maxT=139 hash_start=163474A2 hash_end=D2432349
-[NEW_WORLD c1] row1="Deterministic seed. Same seed and version reproduce the same generated terrain." (278px) row2="" (0px) maxT=154 hash_start=2033C040 hash_end=B43F2465
-[NEW_WORLD c2] row1="Set the loaded world window width and depth. Larger windows use more pool memory." (296px) row2="" (0px) maxT=172 hash_start=448E3FBA hash_end=5CAA7A46
-[NEW_WORLD c3] row1="Set the base terrain height in blocks. Affects land height and sky room." (245px) row2="" (0px) maxT=121 hash_start=55CF1440 hash_end=B722BAF6
-[NEW_WORLD c4] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=35B6301D hash_end=CD75040E
-[NEW_WORLD c5] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=8DF3CAE5 hash_end=4FCAE5A6
-[NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=FDD529AE hash_end=FDD529AE
+[NEW_WORLD c0] row1="Choose the preset of terrain generation. Changes terrain shape and features." (263px) row2="" (0px) maxT=139 hash_start=C7FB75A7 hash_end=0F3D08B0
+[NEW_WORLD c1] row1="Deterministic seed. Same seed and version reproduce the same generated terrain." (278px) row2="" (0px) maxT=154 hash_start=0D03AC29 hash_end=86149014
+[NEW_WORLD c2] row1="Set the loaded world window width and depth. Larger windows use more pool memory." (296px) row2="" (0px) maxT=172 hash_start=1FA5B902 hash_end=07FC928E
+[NEW_WORLD c3] row1="Set the base terrain height in blocks. Affects land height and sky room." (245px) row2="" (0px) maxT=121 hash_start=B9D187E8 hash_end=F07B4D1E
+[NEW_WORLD c4] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=747B4227 hash_end=CD262FE0
+[NEW_WORLD c5] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=EE4B97B1 hash_end=258679EA
+[NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=A3A4A4F2 hash_end=A3A4A4F2
 [ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins." (298px) row2="" (0px) maxT=174 hash_start=4483C295 hash_end=A3CE0C19
 [ENGINE c1] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=9FADBB3D hash_end=59309C34
 [ENGINE c2] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=0844E781 hash_end=B393626A

@@ -1,0 +1,213 @@
+// Bare-metal ESP8266 boot, PLL overclock (from cnlohr/nosdk8266), flash cache enable,
+// UART0 console, Timer0 (CCOMPARE0) ISR plumbing for usb_host.h, and heap sbrk.
+#include <stdint.h>
+#include <stddef.h>
+#include <sys/types.h>
+
+#ifndef MAIN_MHZ
+#define MAIN_MHZ 160
+#endif
+
+// ESP8266 Boot ROM symbols (provided by nosdk8266/ld/rom_addresses.ld)
+extern void rom_i2c_writeReg(uint8_t block, uint8_t host_id, uint8_t reg_add, uint8_t data);
+extern void Cache_Read_Enable(uint32_t odd_even, uint32_t mb_count, uint32_t no_idea);
+extern void Cache_Read_Disable(void);
+extern void uart_div_modify(uint8_t uart_no, uint32_t div);
+extern void ets_isr_attach(int i, void (*func)(void*), void* arg);
+extern void ets_isr_unmask(uint32_t unmask);
+extern void ets_isr_mask(uint32_t mask);
+extern void software_reset(void);
+extern int  SPIRead(uint32_t addr, void* dst, uint32_t size);
+extern int  SPIWrite(uint32_t addr, const void* src, uint32_t size);
+extern int  SPIEraseSector(uint32_t sector);
+
+extern uint32_t _bss_start, _bss_end;
+extern uint8_t  _heap_start, _heap_end;
+extern void (*__init_array_start[])(void);
+extern void (*__init_array_end[])(void);
+
+extern void setup(void);
+extern void loop(void);
+
+static volatile uint32_t* const DPORT_REG  = (volatile uint32_t*)0x3FF00000;
+static volatile uint32_t* const UART0_REG  = (volatile uint32_t*)0x60000000;
+static volatile uint32_t* const IOMUX_REG  = (volatile uint32_t*)0x60000800;
+
+uint32_t nosdk_cpu_mhz = MAIN_MHZ;
+
+// ---- UART0 raw TX/RX (IRAM-safe) ----------------------------------------------------------
+void __attribute__((section(".iram.text"))) nosdk_uart_putc(char c) {
+  while (((UART0_REG[0x1C / 4] >> 16) & 0xFFu) >= 126u) {}
+  UART0_REG[0] = (uint8_t)c;
+}
+
+int __attribute__((section(".iram.text"))) nosdk_uart_available(void) {
+  return (int)(UART0_REG[0x1C / 4] & 0xFFu);
+}
+
+int __attribute__((section(".iram.text"))) nosdk_uart_getc(void) {
+  if ((UART0_REG[0x1C / 4] & 0xFFu) == 0u) return -1;
+  return (int)(UART0_REG[0] & 0xFFu);
+}
+
+// ---- Flash sector helpers (IRAM + IRQ-masked while flash cache is disabled) ---------------
+int __attribute__((section(".iram.text"))) nosdk_flash_read(uint32_t addr, void* dst, uint32_t size) {
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  Cache_Read_Disable();
+  int rc = SPIRead(addr, dst, size);
+  Cache_Read_Enable(0, 0, 1);
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+  return rc;
+}
+
+int __attribute__((section(".iram.text"))) nosdk_flash_write_sector(uint32_t sector, const void* src, uint32_t size) {
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  Cache_Read_Disable();
+  int rc = SPIEraseSector(sector);
+  if (rc == 0) rc = SPIWrite(sector * 4096u, src, size);
+  Cache_Read_Enable(0, 0, 1);
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+  return rc;
+}
+
+int __attribute__((section(".iram.text"))) nosdk_flash_write(uint32_t addr, const void* src, uint32_t size) {
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  Cache_Read_Disable();
+  int rc = SPIWrite(addr, src, size);
+  Cache_Read_Enable(0, 0, 1);
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+  return rc;
+}
+
+int __attribute__((section(".iram.text"))) nosdk_flash_erase_sector(uint32_t sector) {
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  Cache_Read_Disable();
+  int rc = SPIEraseSector(sector);
+  Cache_Read_Enable(0, 0, 1);
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+  return rc;
+}
+
+// ---- Xtensa Timer0 (CCOMPARE0, IRQ 6) for usb_host.h --------------------------------------
+static void (*nosdk_t0_cb)(void) = 0;
+
+static void __attribute__((section(".iram.text"))) nosdk_t0_trampoline(void* arg) {
+  (void)arg;
+  if (nosdk_t0_cb) nosdk_t0_cb();
+}
+
+void __attribute__((section(".iram.text"))) nosdk_timer0_init(void) {
+  ets_isr_attach(6, nosdk_t0_trampoline, 0);
+}
+
+void __attribute__((section(".iram.text"))) nosdk_timer0_attach(void (*fn)(void)) {
+  nosdk_t0_cb = fn;
+  ets_isr_unmask(1u << 6);
+}
+
+void __attribute__((section(".iram.text"))) nosdk_timer0_detach(void) {
+  ets_isr_mask(1u << 6);
+  nosdk_t0_cb = 0;
+}
+
+// ---- Heap sbrk over the full 80 KiB DRAM --------------------------------------------------
+static uint8_t* heap_brk = 0;
+
+void* _sbrk(ptrdiff_t incr) {
+  if (!heap_brk) heap_brk = &_heap_start;
+  uint8_t* prev = heap_brk;
+  uint8_t* next = prev + incr;
+  if (next > &_heap_end || next < &_heap_start) return (void*)-1;
+  heap_brk = next;
+  return prev;
+}
+
+uint32_t nosdk_free_heap_bytes(void) {
+  uint8_t* cur = heap_brk ? heap_brk : &_heap_start;
+  return (cur < &_heap_end) ? (uint32_t)(&_heap_end - cur) : 0u;
+}
+
+// Minimal picolibc stdio hook (routes printf/stdout to UART0)
+int _write(int fd, const void* buf, size_t count) {
+  (void)fd;
+  const char* s = (const char*)buf;
+  for (size_t i = 0; i < count; ++i) nosdk_uart_putc(s[i]);
+  return (int)count;
+}
+
+// Minimal weak POSIX syscall stubs so both picolibc and Arduino's newlib link cleanly
+int __attribute__((weak)) _close(int fd) { (void)fd; return -1; }
+int __attribute__((weak)) _lseek(int fd, int ptr, int dir) { (void)fd; (void)ptr; (void)dir; return 0; }
+int __attribute__((weak)) _read(int fd, char* ptr, int len) { (void)fd; (void)ptr; (void)len; return 0; }
+int __attribute__((weak)) _fstat(int fd, void* st) { (void)fd; (void)st; return 0; }
+int __attribute__((weak)) _isatty(int fd) { (void)fd; return 1; }
+void __attribute__((weak)) _exit(int status) { (void)status; for (;;) {} }
+
+void nosdk_reboot(void) {
+  software_reset();
+  for (;;) {}
+}
+
+// ---- PLL setup (cnlohr/nosdk8266) + flash cache + C++ ctors + setup()/loop() --------------
+static void __attribute__((section(".iram.text"))) nosdk_init_clocks(void) {
+  uint32_t periph_mhz = 80;
+#if MAIN_MHZ == 52
+  periph_mhz = 52;
+#elif MAIN_MHZ == 80
+  rom_i2c_writeReg(103, 4, 1, 0x88);
+  rom_i2c_writeReg(103, 4, 2, 0x91);
+  periph_mhz = 80;
+#elif MAIN_MHZ == 115
+  rom_i2c_writeReg(103, 4, 1, 0x88);
+  rom_i2c_writeReg(103, 4, 2, 0x11);
+  periph_mhz = 115;
+#elif MAIN_MHZ == 160
+  rom_i2c_writeReg(103, 4, 1, 0x88);
+  rom_i2c_writeReg(103, 4, 2, 0x91);
+  DPORT_REG[0x14 / 4] |= 0x01u;
+  periph_mhz = 80;
+#elif MAIN_MHZ == 173
+  rom_i2c_writeReg(103, 4, 1, 0x88);
+  rom_i2c_writeReg(103, 4, 2, 0xA1);
+  periph_mhz = 173;
+#elif MAIN_MHZ == 231
+  rom_i2c_writeReg(103, 4, 1, 0x88);
+  rom_i2c_writeReg(103, 4, 2, 0x11);
+  DPORT_REG[0x14 / 4] |= 0x01u;
+  periph_mhz = 115;
+#elif MAIN_MHZ == 320
+  rom_i2c_writeReg(103, 4, 1, 0xC8);
+  rom_i2c_writeReg(103, 4, 2, 0x91);
+  DPORT_REG[0x14 / 4] |= 0x01u;
+  periph_mhz = 160;
+#else
+#error "Unsupported MAIN_MHZ (use 52, 80, 115, 160, 173, 231, or 320)"
+#endif
+  // Configure U0TXD pin function and 115200 baud
+  IOMUX_REG[0x18 / 4] = (IOMUX_REG[0x18 / 4] & ~0x130u);
+  uart_div_modify(0, (periph_mhz * 1000000u) / 115200u);
+}
+
+void __attribute__((section(".nosdk.entry"), noreturn)) nosdk_entry(void) {
+  // Zero .bss before touching any static C/C++ globals
+  for (uint32_t* p = &_bss_start; p < &_bss_end; ++p) *p = 0;
+
+  nosdk_init_clocks();
+
+  // Map SPI flash (0x40210000..) into the 32 KiB instruction cache
+  Cache_Read_Enable(0, 0, 1);
+
+  // Run C++ global constructors
+  for (void (**ctor)(void) = __init_array_start; ctor < __init_array_end; ++ctor) {
+    if (*ctor) (*ctor)();
+  }
+
+  setup();
+  for (;;) {
+    loop();
+  }
+}
