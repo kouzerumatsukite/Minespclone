@@ -1,11 +1,16 @@
-# V63hp — Sky clouds: lighter 32-bit Fast / Fancy (replaces V63hn's clouds)
-**Timestamp:** 2026-12-16 19:45 WITA (UTC+08:00)
+# V63hr — Sky clouds: lighter 32-bit Fast / Fancy (replaces V63hn's clouds)
+**Timestamp:** 2026-12-16 20:50 WITA (UTC+08:00)
 The V63hn cloud renderer is replaced by a lighter one with the same Off / Fast / Fancy setting. Clouds sit 6 blocks above the world top in all four renderers (texture output). Fast is a flat layer; Fancy is blocky 3D clouds, 4 blocks thick, with a darker underside and shaded sides. Everything is 32-bit (no 64-bit multiplies, which are library calls on the ESP8266), map and faded colours are in flash, and clouds stay anchored to the world. The Render > Clouds row now saves at settings byte +23 instead of +21, which open PR 11 (V64) uses. Clouds drift east at 0.64 blocks per second, moved by game time in the physics step, and whole sky rows step across the cloud map with adds. Render lab "Sky clouds" select. Firmware and `engine.wasm` rebuilt; `sim.wasm` still has V63hn's clouds until it is rebuilt.
-Details: [V63hp_Sky_Clouds.md](version_history/V63hp_Sky_Clouds.md)
+Details: [V63hr_Sky_Clouds.md](version_history/V63hr_Sky_Clouds.md)
+
+# V63hq — nosdk8266 links again (`__umulsidi3` ROM trampoline)
+**Timestamp:** 2026-12-16 20:00 WITA (UTC+08:00)
+The bare-metal ESP8266 build on main stopped at the link step: picolibc calls `__umulsidi3` with `call0`, which cannot reach mask ROM. One `ROM_TRAMP __umulsidi3, 0x4000dcf0` line in `nosdk8266/rom_trampolines.S` fixes it; the ELF links at `MAIN_MHZ=160` (IRAM 3,388 B, DRAM 9,552 B, free heap ~64.7 KiB, IROM 352,000 B). README host test command now compiles LittleFS, and the READMEs and V63ho note describe LittleFS instead of the `NosdkFlashFS` draft that was never committed. Not flashed.
+Details: [V63hq_Nosdk8266_Umulsidi3_Trampoline.md](version_history/V63hq_Nosdk8266_Umulsidi3_Trampoline.md)
 
 # V63ho — Experimental bare-metal ESP8266 target (`nosdk8266`)
 **Timestamp:** 2026-12-16 04:15 WITA (UTC+08:00)
-Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (55.38 KiB free DRAM heap at boot, 3.2 KiB IRAM used), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and a new crash-safe 2 MiB raw SPI flash sector filesystem (`NosdkFlashFS` with ping-pong CRC32 superblocks and host unit tests). Cross-compiled and linked cleanly (`MAIN_MHZ=160`); not yet flashed or tested on real ESP8266 hardware.
+Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (free heap measured in V63hq: ~64.7 KiB at 160 MHz), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and upstream LittleFS v2.9.3 on 2 MiB of raw SPI flash (host unit tests). Linking failed on `__umulsidi3` until V63hq; not yet flashed or tested on real ESP8266 hardware.
 Details: [V63ho_Nosdk8266_Target.md](version_history/V63ho_Nosdk8266_Target.md)
 
 # V63hn — Sky clouds with Fast/Fancy toggle and horizon fade

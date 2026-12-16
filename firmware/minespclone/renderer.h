@@ -124,7 +124,7 @@ static inline uint16_t renderSky(int32_t slope) {
   return render_style == RS_TEXTURE ? palette_lut[0][slope > 7500 ? 24 : 25] : (uint16_t)0;
 }
 
-// V63hp: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
+// V63hr: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
 // up. The ray parameter to the layer depends only on the ray's Y direction, which every renderer already has per
 // screen row with its reciprocal (no camera roll), so the layer needs no division: one multiply gives the parameter,
 // two more give where the ray meets the layer, then one bit test in a 32x32 map (128 B of flash, 4x4-block cells,
@@ -208,7 +208,7 @@ static inline void cloudFrameSetup() {
 // fraction bits: HDDA / plane sweeps 2^36/|dy| (20), V-Sweep 2^32/|slope| (16). Height is kept to 1/16 block,
 // which moves a far cloud edge by well under a block. Also sets cloud_thick_t, the parameter across the slab.
 static inline __attribute__((always_inline)) void cloudSetThick(uint32_t inv12) { cloud_thick_t = (int32_t)((CLOUD_THICK * inv12) >> 4); }   // Q12 >> 4 = Q8
-// In flash (V63hp): runs once per screen row, not per pixel, so IRAM is kept for the pixel loops.
+// In flash (V63hr): runs once per screen row, not per pixel, so IRAM is kept for the pixel loops.
 static __attribute__((noinline)) int32_t cloudRayT(int32_t eyeY, int32_t dy, uint32_t inv, int invFrac) {
   if (dy <= 0) return 0;
   const uint32_t inv12 = inv >> (invFrac - 12);                       // Q12
@@ -229,7 +229,7 @@ static inline __attribute__((always_inline)) uint16_t cloudShade(int face, int32
 // Fancy: (x, z) is where the ray enters the slab's bottom face (Q20). Walk the 4x4-block cells the ray crosses on
 // its way to the top face; the first cloud cell gives its underside (entry cell) or the side the ray came through.
 // The walk runs in Q8 blocks so every product fits 32 bits; picking which side comes first needs no more.
-// In flash (V63hp): Fancy is an option and its cell walk is the largest cloud function, so it stays out of IRAM.
+// In flash (V63hr): Fancy is an option and its cell walk is the largest cloud function, so it stays out of IRAM.
 static __attribute__((noinline)) uint16_t cloudSkyFancy(uint16_t sky, int32_t t, int32_t slope,
     int32_t x, int32_t z, int32_t dx12, int32_t dz12) {
   const int sh = FP_SHIFT + CLOUD_CELL_SHIFT;
@@ -662,7 +662,7 @@ static uint16_t traceCrosshairRay(
   const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
-  // V63hp: a single ray sees the same clouds as the frame's row for that direction.
+  // V63hr: a single ray sees the same clouds as the frame's row for that direction.
   cloudFrameSetup();
   cloud_row_t = cloudsActive() && deltaDistY != 0x07FFFFFFL ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
   uint16_t color;
@@ -918,7 +918,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   const int row_lo = render_row_lo, row_hi = render_row_hi;
   int remaining = row_hi - row_lo;
   RPROF_T0(rp_sky);
-  // V63hp: per-row ray parameter, built once per frame. A column has one direction, so Fast is done here in
+  // V63hr: per-row ray parameter, built once per frame. A column has one direction, so Fast is done here in
   // line: one 32-bit multiply-add per axis and a bit test; Fancy goes through cloudSky.
   const bool fancy = sky_cloud_mode == CLOUD_FANCY;
   const int32_t cx0 = ox + cloud_origin_x, cz0 = oz + cloud_origin_z, dx12 = dx >> 4, dz12 = dz >> 4;
@@ -1137,7 +1137,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
     const uint32_t a = d < 0 ? -d : d;
     sweep_inv_slope[y] = a > 1 ? (uint32_t)((1ULL<<32)/a) : (a ? 0xffffffffU : 0);
   }
-  // V63hp: the ray parameter to the cloud layer depends only on the row, so build it once per frame (224 B of
+  // V63hr: the ray parameter to the cloud layer depends only on the row, so build it once per frame (224 B of
   // stack, fits uint16: below CLOUD_FAR << 8) instead of once per pixel in every column.
   uint16_t cloud_t[VIEW_H];
   const bool clouds = cloudsActive();
@@ -1335,7 +1335,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     } else {
     const int32_t firstY=first(oy,dy,ddy);
     const uint16_t rowSky=renderSky(dy);
-    // V63hp: the sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
+    // V63hr: the sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
     if(cloudT) cloudSkyRow(strip_buf,SCREEN_W,rowSky,cloudT,dy,ox,oz,bx,bz,rx,rz);
     else for(int px=0;px<SCREEN_W;++px) strip_buf[px]=rowSky;
     for(int base=0;base<SCREEN_W;base+=width) {
@@ -1608,7 +1608,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     } else {
     const int32_t firstY=first(oy,dy,ddy);
     const uint16_t rowSky=renderSky(dy);
-    // V63hp: the sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
+    // V63hr: the sky under the row is filled once, before the lanes (hits overwrite it); clouds step along the row
     if(cloudT) cloudSkyRow(strip_buf,SCREEN_W,rowSky,cloudT,dy,ox,oz,bx,bz,rx,rz);
     else for(int px=0;px<SCREEN_W;++px) strip_buf[px]=rowSky;
     for(int base=0;base<SCREEN_W;base+=width) {
@@ -1842,7 +1842,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 
 
 static void engineRenderViewport() {
-  cloudFrameSetup();   // V63hp: clouds anchored to world coordinates
+  cloudFrameSetup();   // V63hr: clouds anchored to world coordinates
   rebuildRenderYBounds();
   const float cp = cosf(player.pitch);
   const float sp = sinf(player.pitch);

@@ -1,7 +1,7 @@
-# V63hp — Sky clouds: lighter 32-bit Fast / Fancy
+# V63hr — Sky clouds: lighter 32-bit Fast / Fancy
 
-**Timestamp:** 2026-12-16 19:45 WITA (UTC+08:00)
-**Based on:** V63ho (main after PR 25). Replaces the V63hn cloud renderer; the setting, menu row and `sky_cloud_mode` / `CLOUD_*` names stay the same, so `tests/cpp/sky_clouds_bench.cpp` still builds.
+**Timestamp:** 2026-12-16 20:50 WITA (UTC+08:00)
+**Based on:** V63hq (main after PR 26). Replaces the V63hn cloud renderer; the setting, menu row and `sky_cloud_mode` / `CLOUD_*` names stay the same, so `tests/cpp/sky_clouds_bench.cpp` still builds.
 
 ## What changed
 
@@ -31,9 +31,9 @@
 ## Cost
 
 Estimates, not device measurements:
-- **ESP8266 build** (`nosdk8266`, `MAIN_MHZ=160`, `-Os`, Ubuntu `gcc-xtensa-lx106` 13.2; linking needs the `__umulsidi3` ROM trampoline from PR 26), compared with V63ho on main (V63hn clouds):
+- **ESP8266 build** (`nosdk8266`, `MAIN_MHZ=160`, `-Os`, Ubuntu `gcc-xtensa-lx106` 13.2), compared with V63hq on main (V63hn clouds; V63hq changes only the ROM trampoline):
 
-  | | V63ho (main) | V63hp | Change |
+  | | V63hq (main) | V63hr | Change |
   |---|---|---|---|
   | IRAM `.text` | 3,388 B | 3,940 B | +552 B |
   | IROM `.irom0.text` | 352,000 B | 350,424 B | −1,576 B |
@@ -55,7 +55,7 @@ Estimates, not device measurements:
 
 Same world, 128x112 textured frames, native build under callgrind, extra million instructions per frame over Off:
 
-| Pitch | Renderer | V63hn Fast | V63hp Fast | V63hn Fancy | V63hp Fancy |
+| Pitch | Renderer | V63hn Fast | V63hr Fast | V63hn Fancy | V63hr Fancy |
 |---|---|---|---|---|---|
 | 0.72 (mostly sky) | HDDA | 0.35 | 0.47 | 1.52 | 1.64 |
 | | V-Sweep | 0.48 | 0.31 | 2.15 | 1.96 |
@@ -64,4 +64,4 @@ Same world, 128x112 textured frames, native build under callgrind, extra million
 | | V-Sweep | 0.33 | 0.21 | 1.60 | 1.18 |
 | | Plane SoA / AoS | 0.22 | 0.25 | 1.09 | 0.97 |
 
-64-bit multiplies executed per frame on top of Off: V63hn about 360–560 in Fast and 11,000–15,000 in Fancy in HDDA and the plane sweeps, and in V-Sweep at the horizon about 19,000 (Fast) and 48,000 (Fancy); V63hp none. On the PC the two are close (V63hn's rows step with adds too); on the ESP8266 each 64-bit multiply is a library call of roughly 30–40 cycles, a guess not yet measured on the board.
+64-bit multiplies executed per frame on top of Off: V63hn about 360–560 in Fast and 11,000–15,000 in Fancy in HDDA and the plane sweeps, and in V-Sweep at the horizon about 19,000 (Fast) and 48,000 (Fancy); V63hr none. On the PC the two are close (V63hn's rows step with adds too); on the ESP8266 each 64-bit multiply is a library call of roughly 30–40 cycles, a guess not yet measured on the board.
