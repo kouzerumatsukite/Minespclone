@@ -1430,14 +1430,15 @@ static bool resetPoolAndGrid() {
     platformLog("[Pool] holding %u B for grey OLED gameplay\n", (unsigned)pool_display_reserve);
   const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;
   const size_t available = (size_t)worldFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
+  const int max_pool = activeMaxPoolSlots();
   int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
-  if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
+  if(limit > max_pool) limit = max_pool;
   int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
 #ifdef ENGINE_BROWSER_LIMITS
   target = browserPoolSlots;
 #endif
   if(target > limit) target=limit;
-  if(target > MAX_POOL_SLOTS) target=MAX_POOL_SLOTS;
+  if(target > max_pool) target=max_pool;
 
   // Allocate before touching the current pool or world grid. If a resize fails,
   // retain a usable existing pool rather than converting a working world to 0/0.

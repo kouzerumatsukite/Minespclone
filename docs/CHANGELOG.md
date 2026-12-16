@@ -4,6 +4,26 @@
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63ho — Experimental bare-metal ESP8266 target (`nosdk8266`)
+**Timestamp:** 2026-12-16 04:15 WITA (UTC+08:00)
+Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (55.38 KiB free DRAM heap at boot, 3.2 KiB IRAM used), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and a new crash-safe 2 MiB raw SPI flash sector filesystem (`NosdkFlashFS` with ping-pong CRC32 superblocks and host unit tests). Cross-compiled and linked cleanly (`MAIN_MHZ=160`); not yet flashed or tested on real ESP8266 hardware.
+Details: [V63ho_Nosdk8266_Target.md](version_history/V63ho_Nosdk8266_Target.md)
+
+# V63hn — Sky clouds with Fast/Fancy toggle and horizon fade
+**Timestamp:** 2026-12-16 03:40 WITA (UTC+08:00)
+Added a procedural sky cloud layer reusing each renderer's per-row Y reciprocal (zero per-pixel divides) with a 3-way **Clouds** setting (**Off**, **Fast** flat layer, **Fancy** extruded 3D clouds) in **Render Settings** and EEPROM, plus a 16-step per-row RGB565 horizon fade to prevent shimmer on grazing rays. Added host benchmark (`tests/cpp/sky_clouds_bench.cpp`), updated UI snapshot goldens, and rebuilt `web/sim.js` + `web/sim.wasm`.
+Details: [V63hn_Sky_Clouds.md](version_history/V63hn_Sky_Clouds.md)
+
+# V63hm — Simulator IDBFS export fix & `sim-nosdk` WASI host
+**Timestamp:** 2026-12-16 02:45 WITA (UTC+08:00)
+Fixed `build-sim.sh` and `build-sim.bat` to export `IDBFS` in `EXPORTED_RUNTIME_METHODS` so `/data` persistence mounts cleanly in `web/simulator.html`, and added `web/sim-nosdk.js` (browser-side `wasi_snapshot_preview1` + IndexedDB `/data` host), `web/simulator.html?nosdk=1` support, `docs/SIM_NOSDK.md`, and Node tests (`tests/javascript/sim_nosdk_test.js`).
+Details: [V63hm_Simulator_Idbfs_And_Sim_Nosdk.md](version_history/V63hm_Simulator_Idbfs_And_Sim_Nosdk.md)
+
+# V63hl — Web HTML/CSS decoupling cleanup
+**Timestamp:** 2026-12-16 02:30 WITA (UTC+08:00)
+Extracted inline `<style>` blocks from `web/doc.html`, `web/map.html`, `web/renderlab.html`, and `web/simulator.html` into a shared `web/theme.css` plus per-page stylesheets (`web/doc.css`, `web/map.css`, `web/renderlab.css`, `web/simulator.css`), removing ~1,900 lines of inline CSS with no visual or engine changes.
+Details: [V63hl_Web_Html_Css_Decoupling.md](version_history/V63hl_Web_Html_Css_Decoupling.md)
+
 # V63hk — Glass and cactus blocks
 **Timestamp:** 2026-12-15 21:30 WITA (UTC+08:00)
 Two new blocks take the last free 4-bit ids: 14 Glass (framed pale pane with glints) and 15 Cactus (ribbed cooler green with spines; palette entries 27–29). Keys 4 and 5 select them (serial, web controller, USB keyboard, SDL2, simulator); render lab palette, Chunk inspector, map.html and TFT styles have their colours. Glass is opaque to rays; no cactus in world generation yet. Firmware, `engine.wasm` rebuilt.
