@@ -23,6 +23,8 @@ The trampoline is the same two-instruction `movi a8, addr; jx a8` tail call as t
 The nosdk8266 README's host test command also failed to link since the move to LittleFS v2.9.3; it now compiles
 `littlefs/lfs.c` and `lfs_util.c` with the test.
 
+Docs corrected: the root README, `nosdk8266/README.md`, the V63ho note and its changelog entry still described a custom `NosdkFlashFS` (ping-pong CRC32 superblocks, 64-entry FAT, 8 KiB `.bss`). That was an earlier draft; the committed code is upstream LittleFS v2.9.3, and the FlashFS code is not in the repository or the V63ho patch. The docs now describe LittleFS, and the V63ho memory figures are marked as measured on an earlier build.
+
 `MINESPCLONE_VERSION` is now V63hq (it was still V63hk on main after PR 25). V63hp is taken by open PR 24.
 
 ## Build summary (`MAIN_MHZ=160`, Ubuntu 24.04, `gcc-xtensa-lx106`, `picolibc-xtensa-lx106-elf` 1.8.6-2)
@@ -32,7 +34,7 @@ The nosdk8266 README's host test command also failed to link since the move to L
 - IROM (`.irom0.text`): 352,000 / 983,040 B (343.8 KiB)
 
 ## Verification
-- **Source written:** one trampoline line, README test command, docs.
+- **Source written:** one trampoline line, README test command, docs (LittleFS described instead of `NosdkFlashFS`).
 - **Host tests:** `bash tests/ui/run.sh` passes; `nosdk8266/test_flash_fs.cpp` passes with LittleFS v2.9.3.
 - **Firmware compile (nosdk8266 Xtensa):** compiles and links to `minespclone_nosdk.elf` at 160 MHz (cloud build).
 - **Arduino ESP8266 firmware compile, runs on hardware, validated on hardware:** not done; the nosdk8266 ELF has never been flashed.
