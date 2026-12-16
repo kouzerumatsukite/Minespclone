@@ -208,7 +208,8 @@ static inline void cloudFrameSetup() {
 // fraction bits: HDDA / plane sweeps 2^36/|dy| (20), V-Sweep 2^32/|slope| (16). Height is kept to 1/16 block,
 // which moves a far cloud edge by well under a block. Also sets cloud_thick_t, the parameter across the slab.
 static inline __attribute__((always_inline)) void cloudSetThick(uint32_t inv12) { cloud_thick_t = (int32_t)((CLOUD_THICK * inv12) >> 4); }   // Q12 >> 4 = Q8
-static __attribute__((noinline)) int32_t ENGINE_IRAM cloudRayT(int32_t eyeY, int32_t dy, uint32_t inv, int invFrac) {
+// In flash (V63hp): runs once per screen row, not per pixel, so IRAM is kept for the pixel loops.
+static __attribute__((noinline)) int32_t cloudRayT(int32_t eyeY, int32_t dy, uint32_t inv, int invFrac) {
   if (dy <= 0) return 0;
   const uint32_t inv12 = inv >> (invFrac - 12);                       // Q12
   if (inv12 >= ((uint32_t)CLOUD_FAR << 12)) return 0;                 // flatter than 1/112: past CLOUD_FAR
@@ -228,7 +229,8 @@ static inline __attribute__((always_inline)) uint16_t cloudShade(int face, int32
 // Fancy: (x, z) is where the ray enters the slab's bottom face (Q20). Walk the 4x4-block cells the ray crosses on
 // its way to the top face; the first cloud cell gives its underside (entry cell) or the side the ray came through.
 // The walk runs in Q8 blocks so every product fits 32 bits; picking which side comes first needs no more.
-static __attribute__((noinline)) uint16_t ENGINE_IRAM cloudSkyFancy(uint16_t sky, int32_t t, int32_t slope,
+// In flash (V63hp): Fancy is an option and its cell walk is the largest cloud function, so it stays out of IRAM.
+static __attribute__((noinline)) uint16_t cloudSkyFancy(uint16_t sky, int32_t t, int32_t slope,
     int32_t x, int32_t z, int32_t dx12, int32_t dz12) {
   const int sh = FP_SHIFT + CLOUD_CELL_SHIFT;
   int32_t cx = x >> sh, cz = z >> sh;
@@ -265,6 +267,13 @@ static __attribute__((noinline)) uint16_t ENGINE_IRAM cloudSky(uint16_t sky, int
   if (!cloudCell(x >> (FP_SHIFT + CLOUD_CELL_SHIFT), z >> (FP_SHIFT + CLOUD_CELL_SHIFT))) return sky;
   return cloudShade(CLOUD_FACE_FLAT, t, slope);
 }
+// Fancy row, in flash with the cell walk: the walk dominates, so two 32-bit multiplies per pixel are fine here.
+static __attribute__((noinline)) void cloudSkyRowFancy(uint16_t *dst, int n, uint16_t sky, int32_t t, int32_t slope,
+    int32_t ox, int32_t oz, int32_t dx, int32_t dz, int32_t stepX, int32_t stepZ) {
+  const int32_t bx = ox + cloud_origin_x, bz = oz + cloud_origin_z;
+  for (int i = 0; i < n; ++i, dx += stepX, dz += stepZ)
+    dst[i] = cloudSkyFancy(sky, t, slope, bx + (dx >> 4) * t, bz + (dz >> 4) * t, dx >> 4, dz >> 4);
+}
 // A whole sky row (no terrain on it) with clouds; one shared copy for every row renderer.
 static __attribute__((noinline)) void ENGINE_IRAM cloudSkyRow(uint16_t *dst, int n, uint16_t sky, int32_t t, int32_t slope,
     int32_t ox, int32_t oz, int32_t dx, int32_t dz, int32_t stepX, int32_t stepZ) {
@@ -275,12 +284,7 @@ static __attribute__((noinline)) void ENGINE_IRAM cloudSkyRow(uint16_t *dst, int
   int32_t x = ox + cloud_origin_x + (dx >> 4) * t, z = oz + cloud_origin_z + (dz >> 4) * t;   // Q20
   int32_t rx = dx & 15, rz = dz & 15;
   const int sh = FP_SHIFT + CLOUD_CELL_SHIFT;
-  if (sky_cloud_mode == CLOUD_FANCY) {   // the cell walk dominates here; two 32-bit multiplies per pixel are fine
-    const int32_t bx = ox + cloud_origin_x, bz = oz + cloud_origin_z;
-    for (int i = 0; i < n; ++i, dx += stepX, dz += stepZ)
-      dst[i] = cloudSkyFancy(sky, t, slope, bx + (dx >> 4) * t, bz + (dz >> 4) * t, dx >> 4, dz >> 4);
-    return;
-  }
+  if (sky_cloud_mode == CLOUD_FANCY) { cloudSkyRowFancy(dst, n, sky, t, slope, ox, oz, dx, dz, stepX, stepZ); return; }
   const uint16_t c = cloudShade(CLOUD_FACE_FLAT, t, slope);
   int32_t mz = z >> sh;
   uint32_t bits = platformReadWord(&cloud_map.rows[mz & 31]);
