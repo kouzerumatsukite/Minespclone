@@ -27,7 +27,7 @@ static int active_world_h = 32;
 static uint8_t stream_steps_per_tick = STREAM_STEPS_DEFAULT;   // load attempts per physics tick
 static uint8_t stream_retry_per_tick = STREAM_RETRY_DEFAULT;   // of those, failed-chunk retries (0 = off)
 // V64d (R3): Engine > Load order. 1 View (default): protection bubble, ray demand, view cone, rest, nearest first
-// within each. 0 Nearest: the V63 nearest-first order, kept to compare on the board. EEPROM +22.
+// within each. 0 Nearest: the V63 nearest-first order, kept to compare on the board. EEPROM +23 (V63hn took +21).
 static uint8_t stream_order_view = 1;
 // V63bc: time budget per physics streaming tick. After the first load, no further load starts once this much
 // time has passed, so a tick cannot stack 3-4 heavy (33-45 ms) chunk generations into one 100-190 ms frame.
@@ -1618,14 +1618,15 @@ static bool resetPoolAndGrid() {
     platformLog("[Pool] holding %u B for grey OLED gameplay\n", (unsigned)pool_display_reserve);
   const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;
   const size_t available = (size_t)worldFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
+  const int max_pool = activeMaxPoolSlots();
   int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
-  if(limit > MAX_POOL_SLOTS) limit = MAX_POOL_SLOTS;
+  if(limit > max_pool) limit = max_pool;
   int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
 #ifdef ENGINE_BROWSER_LIMITS
   target = browserPoolSlots;
 #endif
   if(target > limit) target=limit;
-  if(target > MAX_POOL_SLOTS) target=MAX_POOL_SLOTS;
+  if(target > max_pool) target=max_pool;
 
   // Allocate before touching the current pool or world grid. If a resize fails,
   // retain a usable existing pool rather than converting a working world to 0/0.

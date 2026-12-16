@@ -201,6 +201,12 @@ The firmware enables `MINESPCLONE_FONT_ASSETS_MINIMAL` and includes only the Nx7
 
 ---
 
+##### Option C: Experimental Bare-Metal ESP8266 (`nosdk8266`, no SDK / no Wi-Fi)
+
+For an SDK-free ESP8266 build with ~55 KiB free DRAM heap, real HSPI ST7735 + USB host ISR, raw SPI flash world storage (`NosdkFlashFS`), and selectable `MAIN_MHZ` (`52`, `80`, `115`, `160`, `173`, `231`, `320` MHz), see **[nosdk8266/README.md](nosdk8266/README.md)** (`nosdk8266\build-nosdk.bat` on Windows or `./nosdk8266/build-nosdk.sh` on Linux/WSL2).
+
+---
+
 ### 4. How to Launch & Connect
 
 1. **Power On & Boot:**
@@ -241,3 +247,9 @@ Since V63bm the page also changes files, but only while no world is running (dur
 * **Project history:** [docs/CHANGELOG.md](docs/CHANGELOG.md) — every entry carries a WITA timestamp (UTC+08:00); per-release notes are in `docs/version_history/`
 * **For AI assistants and coding agents:** [AGENTS.md](AGENTS.md)
 * **On GitHub Pages:** `web/doc.html?f=docs/ROADMAP.md` shows any of these Markdown files with GitHub-style formatting (`?f=README`, `?f=MAP`, `?f=CHANGELOG` also work); `web/status.html` opens the status board and reloads it every minute.
+
+* **Experimental bare-metal ESP8266 target (`nosdk8266`):** [nosdk8266/README.md](nosdk8266/README.md) — SDK-free ESP8266 build with 55 KiB+ free heap, real HSPI ST7735 + USB host ISR, and raw SPI flash world storage (`NosdkFlashFS`)
+
+## Credits
+
+* **Charles Lohr (`cnlohr`) — [`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266)** (MIT License, Copyright (c) 2016 CNLohr): bare-metal ESP8266 boot approach, ROM symbol address table (`nosdk8266/ld/rom_addresses.ld`), and PLL clock/overclock register sequences (`nosdk8266/nosdk_boot.c`).

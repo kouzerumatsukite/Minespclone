@@ -680,8 +680,9 @@ MENU_ACT(maNwSeed) { worldSeed += in.delta; if (in.select) worldSeed = deriveSee
 MENU_VAL(mvNwSize) { return MENU_FMT("%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U); }
 MENU_ACT(maNwSize) {
   cfg.cols_xz += in.delta;
-  if (cfg.cols_xz < 4) cfg.cols_xz = MAX_COLS_XZ;
-  if (cfg.cols_xz > MAX_COLS_XZ) cfg.cols_xz = 4;
+  const int max_cols = activeMaxColsXZ();
+  if (cfg.cols_xz < 4) cfg.cols_xz = (uint8_t)max_cols;
+  if (cfg.cols_xz > max_cols) cfg.cols_xz = 4;
   menuRedraw();
 }
 MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }
@@ -779,6 +780,11 @@ MENU_ACT(maRnSteps) { int s = (int)cfg.max_ray_steps + in.delta * 4; if (s < 24)
 MENU_VAL(mlRnSteps) { return renderer_mode == 1 ? MENU_STR("Max Depth") : nullptr; }
 MENU_VAL(mvRnFog) { return cfg.fog_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnFog) { (void)in; cfg.fog_enabled = !cfg.fog_enabled; saveConfig(); menuRedraw(); }
+MENU_VAL(mvRnClouds) { return sky_cloud_mode == CLOUD_FANCY ? MENU_STR("Fancy") : sky_cloud_mode == CLOUD_FAST ? MENU_STR("Fast") : MENU_STR("Off"); }
+MENU_ACT(maRnClouds) {
+  sky_cloud_mode = (uint8_t)((sky_cloud_mode + (in.delta < 0 ? CLOUD_MODE_COUNT - 1 : 1)) % CLOUD_MODE_COUNT);
+  saveConfig(); menuRedraw();
+}
 MENU_VAL(mvRnUnknown) { return unknown_fog ? MENU_STR("Fog") : MENU_STR("Air"); }   // V64b (R1)
 MENU_ACT(maRnUnknown) { (void)in; unknown_fog = unknown_fog ? 0 : 1; saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
@@ -1162,6 +1168,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_FOV, mvRnFov, maRnFov, nullptr },
   { MENU_ITEM_RENDER_RAY_STEPS, mvRnSteps, maRnSteps, mlRnSteps },
   { MENU_ITEM_RENDER_FOG, mvRnFog, maRnFog, nullptr },
+  { MENU_ITEM_RENDER_CLOUDS, mvRnClouds, maRnClouds, nullptr },
   { MENU_ITEM_RENDER_UNKNOWN, mvRnUnknown, maRnUnknown, nullptr },
   { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },

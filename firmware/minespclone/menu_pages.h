@@ -6,7 +6,10 @@
 
 struct MenuPageDef { uint8_t page; uint8_t count; const MenuItemId* items; };
 
-#define MENU_ITEMS(sym, ...) static const MenuItemId sym[] PROGMEM = { __VA_ARGS__ }
+// V64h (V63ho merge): menuBuildItems fills items[8] / values[8][20], so a page holds at most 8 rows. Sky clouds
+// (V63hn) and Unknown chunks (V64b) made Render 9 rows and overran the stack; this check catches that at compile time.
+#define MENU_ITEMS(sym, ...) static const MenuItemId sym[] PROGMEM = { __VA_ARGS__ }; \
+  static_assert(sizeof(sym) / sizeof(sym[0]) <= 8, #sym " has more than 8 rows")
 MENU_ITEMS(menu_items_main, MENU_ITEM_MAIN_PLAY_GAME, MENU_ITEM_MAIN_ENGINE_SETTINGS, MENU_ITEM_MAIN_RENDER_SETTINGS,
            MENU_ITEM_MAIN_DISPLAY_SETTINGS, MENU_ITEM_MAIN_WIFI_SETTINGS, MENU_ITEM_MAIN_LOG_SETTINGS, MENU_ITEM_MAIN_OTHERS);
 MENU_ITEMS(menu_items_play, MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE, MENU_ITEM_PLAY_CONTINUE_WORLD,
@@ -14,9 +17,11 @@ MENU_ITEMS(menu_items_play, MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE, M
 MENU_ITEMS(menu_items_new_world, MENU_ITEM_NEW_WORLD_PRESET, MENU_ITEM_NEW_WORLD_SEED, MENU_ITEM_NEW_WORLD_HORIZ_SIZE,
            MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, MENU_ITEM_NEW_WORLD_WATER_LEVEL, MENU_ITEM_NEW_WORLD_START, MENU_ITEM_NEW_WORLD_BACK);
 MENU_ITEMS(menu_items_engine, MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGION_CACHE, MENU_ITEM_ENGINE_CHUNK_STEPS,
-           MENU_ITEM_ENGINE_STREAM_BUDGET, MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_LOAD_ORDER, MENU_ITEM_ENGINE_BACK);
-MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_UNKNOWN,
-           MENU_ITEM_RENDER_CROSSHAIR, MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK);
+           MENU_ITEM_ENGINE_STREAM_BUDGET, MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_LOAD_ORDER, MENU_ITEM_RENDER_UNKNOWN,
+           MENU_ITEM_ENGINE_BACK);   // V64h: Unknown chunks moved here from Render (8-row page limit) beside Load order
+MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CLOUDS,
+           MENU_ITEM_RENDER_CROSSHAIR, MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS,
+           MENU_ITEM_RENDER_BACK);
 // Only the OLED game output has brightness and invert; interlace is shared (traces every second column/row per
 // frame). V63bs: both lists exist; menuPageDefFor() picks the TFT one unless the game is on the OLED.
 MENU_ITEMS(menu_items_display, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_INTERLACE, MENU_ITEM_DISPLAY_BRIGHTNESS, MENU_ITEM_DISPLAY_INVERT, MENU_ITEM_DISPLAY_BACK);

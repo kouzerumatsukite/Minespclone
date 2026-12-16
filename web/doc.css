@@ -1,0 +1,33 @@
+/* Page-specific styles for web/doc.html (shared theme in theme.css) */
+
+.app { max-width: 1100px; }
+.panel { padding: 20px 24px; }
+#err { color: var(--danger); margin: 0 0 12px; }
+#err:empty { display: none; }
+/* document typography */
+#out { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+#out > :first-child { margin-top: 0; }
+#out h1, #out h2, #out h3, #out h4 { line-height: 1.25; margin: 1.6em 0 .6em; font-weight: 650; letter-spacing: -0.01em; }
+#out h1 { font-size: 1.7em; padding-bottom: .3em; border-bottom: 1px solid var(--border); margin-top: 0; }
+#out h2 { font-size: 1.35em; padding-bottom: .25em; border-bottom: 1px solid var(--border); }
+#out h3 { font-size: 1.12em; color: var(--accent); }
+#out h4 { font-size: 1em; color: var(--muted); }
+#out p, #out ul, #out ol, #out pre, #out table, #out blockquote { margin: 0 0 14px; }
+#out ul, #out ol { padding-left: 1.6em; }
+#out li + li { margin-top: .25em; }
+#out a { color: var(--link); text-decoration: none; }
+#out a:hover { text-decoration: underline; color: var(--accent-hover); }
+#out strong { color: #fff; }
+#out hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
+#out code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
+#out pre { background: var(--bg-deep); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; overflow: auto; }
+#out pre code { background: none; border: 0; padding: 0; font-size: 12.5px; }
+#out blockquote { margin-left: 0; padding: 2px 14px; border-left: 3px solid var(--accent); color: var(--muted); background: var(--accent-bg); border-radius: 0 var(--radius) var(--radius) 0; }
+#out img { max-width: 100%; border-radius: 6px; }
+#out table { border-collapse: collapse; display: block; overflow-x: auto; width: max-content; max-width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
+#out th, #out td { padding: 7px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+#out th { color: var(--muted); font-weight: 600; background: var(--surface-subtle); border-bottom-color: var(--border-hi); white-space: nowrap; }
+#out tbody tr:hover td { background: rgba(104, 184, 178, 0.05); }
+#out input[type=checkbox] { margin-right: 6px; accent-color: var(--accent); }
+#out details { margin: 0 0 14px; } #out summary { cursor: pointer; color: var(--accent); }
+@media (max-width: 640px) { body { padding: 14px 12px 36px; } .panel { padding: 14px; } #out { font-size: 14.5px; } }

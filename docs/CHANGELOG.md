@@ -1,7 +1,7 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
 # V64h — V64 tuning: prefetch leaves recently evicted subchunks alone
 **Timestamp:** 2026-12-14 07:57 WITA (UTC+08:00)
-With Load Order View, the view cone and the rest no longer load a subchunk the full pool evicted in the last 6 s; the bubble and ray demand still load at once. Host benchmark at 20 slots: walking reloads 18 % → 0 % and holes per frame 126 → 120; at 28 slots nothing gets worse. A full turn at 20 slots still cannot fill: the view needs about 30 data subchunks and the pool holds 16. 0 B DRAM, 0 B IRAM (probe build).
+With Load Order View, the view cone and the rest no longer load a subchunk the full pool evicted in the last 6 s; the bubble and ray demand still load at once. Host benchmark at 20 slots: walking reloads 18 % → 0 % and holes per frame 126 → 120; at 28 slots nothing gets worse. A full turn at 20 slots still cannot fill: the view needs about 30 data subchunks and the pool holds 16. 0 B DRAM, 0 B IRAM (probe build). After the V63hn merge, Unknown chunks is under Settings > Engine (Render would have had 9 rows) and the two V64 settings bytes are +22 and +23.
 Details: [V64h_Prefetch_Cooldown.md](version_history/V64h_Prefetch_Cooldown.md)
 # V64g — V64 R6 and R7 measured on the host: neither adopted
 **Timestamp:** 2026-12-13 15:25 WITA (UTC+08:00)
@@ -25,7 +25,7 @@ Details: [V64d_Load_Order.md](version_history/V64d_Load_Order.md)
 Each window column keeps its lowest terrain and the highest block the generator can place (terrain, water, trees reaching in); sky subchunks above that load as empty without the generator, after the storage read so edits stay. Checked against the generator for every preset and version: 0 wrong of 1.09 million subchunks, 75 % of empty ones caught. +78 B DRAM, 0 IRAM (probe build).
 Details: [V64c_Empty_Prediction.md](version_history/V64c_Empty_Prediction.md)
 
-# V64b — V64 R1: unknown is not air (Settings > Render > Unknown chunks Air / Fog)
+# V64b — V64 R1: unknown is not air (Settings > Engine > Unknown chunks Air / Fog)
 **Timestamp:** 2026-12-13 14:25 WITA (UTC+08:00)
 With Fog, all four renderers stop at the first unloaded subchunk and draw the sky colour instead of seeing through; Air (default) draws as before. Each frame records the first unloaded subchunk every ray meets (18 B bitmap, `first-unknown=` in `[RESIDENCY]`, Chunk inspector bit 8) for R3. +18 B DRAM, +76 B IRAM (probe build).
 Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
@@ -34,6 +34,26 @@ Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
 **Timestamp:** 2026-12-13 14:10 WITA (UTC+08:00)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
+
+# V63ho — Experimental bare-metal ESP8266 target (`nosdk8266`)
+**Timestamp:** 2026-12-16 04:15 WITA (UTC+08:00)
+Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (55.38 KiB free DRAM heap at boot, 3.2 KiB IRAM used), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and a new crash-safe 2 MiB raw SPI flash sector filesystem (`NosdkFlashFS` with ping-pong CRC32 superblocks and host unit tests). Cross-compiled and linked cleanly (`MAIN_MHZ=160`); not yet flashed or tested on real ESP8266 hardware.
+Details: [V63ho_Nosdk8266_Target.md](version_history/V63ho_Nosdk8266_Target.md)
+
+# V63hn — Sky clouds with Fast/Fancy toggle and horizon fade
+**Timestamp:** 2026-12-16 03:40 WITA (UTC+08:00)
+Added a procedural sky cloud layer reusing each renderer's per-row Y reciprocal (zero per-pixel divides) with a 3-way **Clouds** setting (**Off**, **Fast** flat layer, **Fancy** extruded 3D clouds) in **Render Settings** and EEPROM, plus a 16-step per-row RGB565 horizon fade to prevent shimmer on grazing rays. Added host benchmark (`tests/cpp/sky_clouds_bench.cpp`), updated UI snapshot goldens, and rebuilt `web/sim.js` + `web/sim.wasm`.
+Details: [V63hn_Sky_Clouds.md](version_history/V63hn_Sky_Clouds.md)
+
+# V63hm — Simulator IDBFS export fix & `sim-nosdk` WASI host
+**Timestamp:** 2026-12-16 02:45 WITA (UTC+08:00)
+Fixed `build-sim.sh` and `build-sim.bat` to export `IDBFS` in `EXPORTED_RUNTIME_METHODS` so `/data` persistence mounts cleanly in `web/simulator.html`, and added `web/sim-nosdk.js` (browser-side `wasi_snapshot_preview1` + IndexedDB `/data` host), `web/simulator.html?nosdk=1` support, `docs/SIM_NOSDK.md`, and Node tests (`tests/javascript/sim_nosdk_test.js`).
+Details: [V63hm_Simulator_Idbfs_And_Sim_Nosdk.md](version_history/V63hm_Simulator_Idbfs_And_Sim_Nosdk.md)
+
+# V63hl — Web HTML/CSS decoupling cleanup
+**Timestamp:** 2026-12-16 02:30 WITA (UTC+08:00)
+Extracted inline `<style>` blocks from `web/doc.html`, `web/map.html`, `web/renderlab.html`, and `web/simulator.html` into a shared `web/theme.css` plus per-page stylesheets (`web/doc.css`, `web/map.css`, `web/renderlab.css`, `web/simulator.css`), removing ~1,900 lines of inline CSS with no visual or engine changes.
+Details: [V63hl_Web_Html_Css_Decoupling.md](version_history/V63hl_Web_Html_Css_Decoupling.md)
 
 # V63hk — Glass and cactus blocks
 **Timestamp:** 2026-12-15 21:30 WITA (UTC+08:00)

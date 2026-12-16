@@ -4,8 +4,8 @@ Second milestone of V64 (ROADMAP §8, R1). The renderers now recognise unloaded 
 asking for what the rays found is R3.
 
 ## What changed
-- **Setting:** Settings > Render > **Unknown chunks: Air / Fog** (below Fog). Air is the default and draws exactly as
-  V64a (host OLED gameplay pictures identical, 13 of 13). Saved at EEPROM +21 as `0x90 | value`; an erased or
+- **Setting:** Settings > Engine > **Unknown chunks: Air / Fog** (below Load order; it was under Render > Fog until the V63hn merge made Render 9 rows, one over the 8-row page limit). Air is the default and draws exactly as
+  V64a (host OLED gameplay pictures identical, 13 of 13). Saved at EEPROM +22 (first +21; V63hn took +21 for sky clouds) as `0x90 | value`; an erased or
   unknown byte reads as Air. `CONFIG_EEPROM_BYTES` grows by one byte.
 - **Fog:** a ray that reaches a subchunk whose residency is not `RESIDENT_*` stops there and draws the sky colour for
   its slope (`renderSky`, the same colour distance fog blends into), so a half-loaded window never looks hollow:
@@ -40,6 +40,6 @@ one behind it. The same test writes `unknown_r<mode>_air.ppm` / `_fog.ppm` pictu
 benchmark numbers are identical to V64a's. UI goldens updated for the new row (and `unk=` on the config dump lines).
 
 ## Hardware
-Not yet flashed. To check on the board: Settings > Render > Unknown chunks, switch to Fog, walk across a ring
+Not yet flashed. To check on the board: Settings > Engine > Unknown chunks, switch to Fog, walk across a ring
 shift and turn 180° on a small pool (holes become sky-coloured fog rather than see-through); compare
 `[RENDER-SPLIT]` / Benchmark fps with Air.

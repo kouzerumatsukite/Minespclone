@@ -23,6 +23,7 @@ static bool newWorld(int poolSlots) {
   std::filesystem::remove_all("saves"); std::filesystem::create_directories("saves");
   regionstore::invalidateCache();
   setDefaultConfig(); cfg.max_pool_slots = (uint8_t)poolSlots;
+  applyWorldPreset(0); cfg.play_mode = 1;   // V63hn moved the defaults to Riverlands and play mode 0; the benchmark keeps the preset it was measured on
   worldSeed = 1;   // preset 0, seed 1: the spawn area fits a 20-slot pool (16 data slots + 4 kept for edits)
   renderer_mode = 0; vertical_sweep = false;
   initTexturesAndPalette(); fs_ready = true;

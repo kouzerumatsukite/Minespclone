@@ -63,9 +63,11 @@ clang++ \
   -Wl,--export=sim_block \
   -Wl,--export=sim_serial \
   -Wl,--export=sim_take_log \
+  -Wl,--export=malloc \
+  -Wl,--export=free \
+  -Wl,--export=__wasm_call_ctors \
   web/sim_main.cpp \
   -o web/sim-nosdk.wasm
 
 echo "Built web/sim-nosdk.wasm with upstream LLVM/Clang + WASI sysroot."
-echo "Note: this is a WASI module, not yet a drop-in browser replacement for sim.js."
-echo "A JS WASI host and persistent /data storage bridge are still required."
+echo "Serve the repo root and open web/simulator.html?nosdk=1 (uses web/sim-nosdk.js)."
