@@ -1487,7 +1487,7 @@
     </div>
     <div class="toolbar-groups" style="margin:10px 0">
       <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
-      <label class="check"><input id="skyClouds" type="checkbox" checked> Sky clouds</label>
+      <label class="check">Sky clouds <select id="skyClouds" aria-label="Sky clouds"><option value="0">Off</option><option value="1" selected>Fast</option><option value="2">Fancy</option></select></label>
       <label class="check"><input id="crosshair" type="checkbox" checked> Show crosshair</label>
       <label class="check"><input id="interlace" type="checkbox" checked> Interlaced rendering</label>
     </div>
@@ -2874,12 +2874,12 @@ function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
   $('fov').value=f; $('fovValue').value=f;
   $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
-  if(lab.skyClouds) $('skyClouds').checked=lab.skyClouds();
+  if(lab.skyClouds) $('skyClouds').value=String(lab.skyClouds());
 }
 function applyRenderOptions(){
   if(!lab)return;
   lab.renderOptions(+$('fov').value,$('fog').checked,$('crosshair').checked,$('interlace').checked);
-  if(lab.skyClouds) lab.skyClouds($('skyClouds').checked);
+  if(lab.skyClouds) lab.skyClouds(+$('skyClouds').value);
   syncRenderOptions(); refreshLive(); rememberPreferences();
 }
 $('fov').oninput=applyRenderOptions;

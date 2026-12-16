@@ -124,18 +124,25 @@ static inline uint16_t renderSky(int32_t slope) {
   return render_style == RS_TEXTURE ? palette_lut[0][slope > 7500 ? 24 : 25] : (uint16_t)0;
 }
 
-// V63hl: sky clouds. A flat layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the
-// world going up. The ray parameter to the layer depends only on the ray's Y direction, which every renderer
-// already has per screen row with its reciprocal (no camera roll), so the layer needs no division: one multiply
-// gives the parameter, two more give where the ray meets the layer, then one bit test in a 32x32 map (128 B of
-// flash, 4x4-block cells, repeats every 128 blocks). Clouds fade into the sky between CLOUD_NEAR and CLOUD_FAR
-// (ray parameter in blocks) through an 8-step colour table, which also hides shimmer near the horizon.
-// Texture output only; sky_clouds = false gives the old sky.
-static bool sky_clouds = true;
+// V63hl: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
+// up. The ray parameter to the layer depends only on the ray's Y direction, which every renderer already has per
+// screen row with its reciprocal (no camera roll), so the layer needs no division: one multiply gives the parameter,
+// two more give where the ray meets the layer, then one bit test in a 32x32 map (128 B of flash, 4x4-block cells,
+// repeats every 128 blocks). Clouds fade into the sky between CLOUD_NEAR and CLOUD_FAR (ray parameter in blocks)
+// through an 8-step colour table in flash, which also hides shimmer near the horizon.
+// Modes: Off (plain sky), Fast (flat layer) and Fancy (a slab CLOUD_THICK blocks deep: the ray is followed from the
+// bottom face to the top face across the 4x4 cells, so a cloud shows its underside or an X / Z side in its own
+// shade). Everything stays 32-bit: the ESP8266 has no high-word multiply, so a 64-bit product is a library call.
+// The map is anchored to world coordinates (stream offset), so clouds don't jump when the world recentres.
+// Texture output only.
+enum : uint8_t { CLOUD_OFF = 0, CLOUD_FAST = 1, CLOUD_FANCY = 2, CLOUD_MODE_COUNT = 3 };
+static uint8_t sky_cloud_mode = CLOUD_FAST;
 static constexpr int CLOUD_GAP = 6;
+static constexpr int CLOUD_THICK = 4;           // Fancy slab depth in blocks (one cell)
 static constexpr int CLOUD_CELL_SHIFT = 2;
 static constexpr int32_t CLOUD_NEAR = 48, CLOUD_FAR = 112;   // CLOUD_FAR - CLOUD_NEAR = 8 fade steps of 8 blocks
 static_assert(CLOUD_FAR - CLOUD_NEAR == 64, "cloud fade uses 8 steps of 8 blocks");
+static_assert((CLOUD_FAR << 8) < 65536, "V-Sweep keeps the per-row cloud parameter in uint16");
 static constexpr int cloudLattice(int x, int y, int n) { return int(hash2d(x & (n - 1), y & (n - 1), 77) & 255); }
 static constexpr int cloudLerp(int a, int b, int t, int n) { return a * (n - t) + b * t; }
 // Two octaves of value noise on the 32x32 map: an 8x8 lattice (weight 2) and a 16x16 lattice (weight 1).
@@ -158,15 +165,39 @@ struct CloudMap { uint32_t rows[32]; };
 template<size_t... I>
 static constexpr CloudMap makeCloudMap(AtlasIndexSequence<I...>) { return CloudMap{{cloudMapRow(int(I))...}}; }
 static constexpr CloudMap cloud_map ENGINE_FLASH = makeCloudMap(typename AtlasMakeIndexSequence<32>::type());
-static uint16_t cloud_fade[2][8];   // [sky colour 24 / 25][fade step], filled with the palette
+// Faded colours in flash: [face][sky colour 24 / 25][fade step], one per 32-bit word (flash reads are 32-bit).
+// Faces: flat layer, Fancy underside, Fancy X side, Fancy Z side (shades of cloud colour 23).
+enum : uint8_t { CLOUD_FACE_FLAT = 0, CLOUD_FACE_UNDER = 1, CLOUD_FACE_X = 2, CLOUD_FACE_Z = 3 };
+static constexpr int cloud_face_shade[4] = { 256, 206, 238, 224 };
+static constexpr uint8_t base_rgb_cloud[3][3] = { { 242, 245, 249 }, { 135, 206, 250 }, { 186, 230, 253 } };   // base_rgb 23, 24, 25
+static constexpr uint32_t cloudRgb565(int r, int g, int b) {
+  return ((uint32_t)(r & 0xF8) << 8) | ((uint32_t)(g & 0xFC) << 3) | ((uint32_t)b >> 3);
+}
+static constexpr int cloudChannel(int face, int sky, int step, int ch) {
+  return ((((int)base_rgb_cloud[0][ch] * cloud_face_shade[face]) >> 8) * (8 - step) + (int)base_rgb_cloud[1 + sky][ch] * step) >> 3;
+}
+static constexpr uint32_t cloudFadeEntry(int i) {   // i = face * 16 + sky * 8 + step
+  return cloudRgb565(cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 0), cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 1),
+                     cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 2));
+}
+struct CloudFade { uint32_t c[64]; };
+template<size_t... I>
+static constexpr CloudFade makeCloudFade(AtlasIndexSequence<I...>) { return CloudFade{{cloudFadeEntry(int(I))...}}; }
+static constexpr CloudFade cloud_fade ENGINE_FLASH = makeCloudFade(typename AtlasMakeIndexSequence<64>::type());
 static int32_t cloud_row_t = 0;     // HDDA: ray parameter to the layer for the row being traced, 0 = none
+static int32_t cloud_thick_t = 0;   // Fancy: ray parameter across the slab for the latest cloudRayT (Q8)
+static int32_t cloud_origin_x = 0, cloud_origin_z = 0;   // world anchor (stream offset mod 128 blocks), Q20
 
-static inline bool cloudsActive() { return sky_clouds && render_style == RS_TEXTURE; }
+static inline bool cloudsActive() { return sky_cloud_mode != CLOUD_OFF && render_style == RS_TEXTURE; }
+static inline void cloudFrameSetup() {
+  cloud_origin_x = (stream_offset_x & 127) << FP_SHIFT;
+  cloud_origin_z = (stream_offset_z & 127) << FP_SHIFT;
+}
 // Ray parameter to the cloud layer for a ray going up, in Q8 blocks (same scale as the renderer's t), or 0 when the
 // ray doesn't reach the layer before CLOUD_FAR. inv is the renderer's reciprocal of the Y slope with invFrac
-// fraction bits: HDDA / plane sweeps 2^36/|dy| (20), V-Sweep 2^32/|slope| (16). 32-bit only: the ESP8266 has no
-// high-word multiply, so a 64-bit product costs a library call. Height is kept to 1/16 block, which moves a far
-// cloud edge by well under a block.
+// fraction bits: HDDA / plane sweeps 2^36/|dy| (20), V-Sweep 2^32/|slope| (16). Height is kept to 1/16 block,
+// which moves a far cloud edge by well under a block. Also sets cloud_thick_t, the parameter across the slab.
+static inline void cloudSetThick(uint32_t inv12) { cloud_thick_t = (int32_t)((CLOUD_THICK * inv12) >> 4); }   // Q12 >> 4 = Q8
 static __attribute__((noinline)) int32_t ENGINE_IRAM cloudRayT(int32_t eyeY, int32_t dy, uint32_t inv, int invFrac) {
   if (dy <= 0) return 0;
   const uint32_t inv12 = inv >> (invFrac - 12);                       // Q12
@@ -174,16 +205,55 @@ static __attribute__((noinline)) int32_t ENGINE_IRAM cloudRayT(int32_t eyeY, int
   const int32_t h = ((active_world_h + CLOUD_GAP) << 4) - (eyeY >> (FP_SHIFT - 4));   // Q4 blocks
   if (h <= 0 || h > 1023) return 0;
   const uint32_t t = ((uint32_t)h * inv12) >> 8;                       // Q4 * Q12 >> 8 = Q8
+  cloudSetThick(inv12);
   return t < ((uint32_t)CLOUD_FAR << 8) ? (int32_t)t : 0;
+}
+static inline bool cloudCell(int32_t cx, int32_t cz) {
+  return (platformReadWord(&cloud_map.rows[cz & 31]) >> (cx & 31)) & 1u;
+}
+static inline uint16_t cloudShade(int face, int32_t t, int32_t slope) {
+  const int32_t near = CLOUD_NEAR << 8;
+  return (uint16_t)platformReadWord(&cloud_fade.c[face * 16 + (slope > 7500 ? 0 : 8) + (t <= near ? 0 : (t - near) >> 11)]);
+}
+// Fancy: (x, z) is where the ray enters the slab's bottom face (Q20). Walk the 4x4-block cells the ray crosses on
+// its way to the top face; the first cloud cell gives its underside (entry cell) or the side the ray came through.
+// The walk runs in Q8 blocks so every product fits 32 bits; picking which side comes first needs no more.
+static __attribute__((noinline)) uint16_t ENGINE_IRAM cloudSkyFancy(uint16_t sky, int32_t t, int32_t slope,
+    int32_t x, int32_t z, int32_t dx12, int32_t dz12) {
+  const int sh = FP_SHIFT + CLOUD_CELL_SHIFT;
+  int32_t cx = x >> sh, cz = z >> sh;
+  if (cloudCell(cx, cz)) return cloudShade(CLOUD_FACE_UNDER, t, slope);
+  int32_t seg = cloud_thick_t;                                          // Q8 across the slab
+  const int32_t tmax = (CLOUD_FAR + 16) << 8;
+  if (t + seg > tmax) seg = tmax - t;                                   // keeps the products below in 32 bits
+  const int32_t ex = (x + dx12 * seg) >> sh, ez = (z + dz12 * seg) >> sh;
+  int32_t rx = ex > cx ? ex - cx : cx - ex, rz = ez > cz ? ez - cz : cz - ez;   // X / Z cell edges crossed
+  if (!(rx | rz)) return sky;
+  const int32_t sx = dx12 >= 0 ? 1 : -1, sz = dz12 >= 0 ? 1 : -1;
+  const int32_t ax = ((dx12 >= 0 ? dx12 : -dx12) * (seg >> 4)) >> 8;   // Q12 * Q4 >> 8 = Q8 blocks across the slab
+  const int32_t az = ((dz12 >= 0 ? dz12 : -dz12) * (seg >> 4)) >> 8;
+  const int32_t cell = 1 << (8 + CLOUD_CELL_SHIFT);                   // 4 blocks in Q8
+  const int32_t fx = (x >> (FP_SHIFT - 8)) & (cell - 1), fz = (z >> (FP_SHIFT - 8)) & (cell - 1);
+  // Distance to the next X / Z cell edge, cross-multiplied so the two compare without dividing.
+  int32_t nx = (sx > 0 ? cell - fx : fx) * az, nz = (sz > 0 ? cell - fz : fz) * ax;
+  for (int i = 0; i < 8 && (rx | rz); ++i) {
+    if (rx && (!rz || nx <= nz)) {
+      cx += sx; --rx; nx += cell * az;
+      if (cloudCell(cx, cz)) return cloudShade(CLOUD_FACE_X, t, slope);
+    } else {
+      cz += sz; --rz; nz += cell * ax;
+      if (cloudCell(cx, cz)) return cloudShade(CLOUD_FACE_Z, t, slope);
+    }
+  }
+  return sky;
 }
 // Sky pixel with clouds: (dx, dz) is the ray's X/Z direction in Q16 with the same scale as t (Q8 from cloudRayT).
 static __attribute__((noinline)) uint16_t ENGINE_IRAM cloudSky(uint16_t sky, int32_t t, int32_t slope, int32_t ox, int32_t oz, int32_t dx, int32_t dz) {
-  const int32_t x = ox + (dx >> 4) * t;                                // Q12 * Q8 = Q20
-  const int32_t z = oz + (dz >> 4) * t;
-  const uint32_t row = platformReadWord(&cloud_map.rows[(z >> (FP_SHIFT + CLOUD_CELL_SHIFT)) & 31]);
-  if (!((row >> ((x >> (FP_SHIFT + CLOUD_CELL_SHIFT)) & 31)) & 1u)) return sky;
-  const int32_t near = CLOUD_NEAR << 8;
-  return cloud_fade[slope > 7500 ? 0 : 1][t <= near ? 0 : (t - near) >> 11];   // 8 steps of 8 blocks
+  const int32_t x = ox + cloud_origin_x + (dx >> 4) * t;               // Q12 * Q8 = Q20
+  const int32_t z = oz + cloud_origin_z + (dz >> 4) * t;
+  if (sky_cloud_mode == CLOUD_FANCY) return cloudSkyFancy(sky, t, slope, x, z, dx >> 4, dz >> 4);
+  if (!cloudCell(x >> (FP_SHIFT + CLOUD_CELL_SHIFT), z >> (FP_SHIFT + CLOUD_CELL_SHIFT))) return sky;
+  return cloudShade(CLOUD_FACE_FLAT, t, slope);
 }
 // A whole sky row (no terrain on it) with clouds; one shared copy for every row renderer.
 static __attribute__((noinline)) void ENGINE_IRAM cloudSkyRow(uint16_t *dst, int n, uint16_t sky, int32_t t, int32_t slope,
@@ -214,6 +284,10 @@ static constexpr uint8_t base_rgb[32][3] = {
     {  52, 110,  70 }, {  74, 136,  88 }, {  16, 185, 129 }, { 244,  63,  94 },
   };
 
+static_assert(base_rgb[23][0] == base_rgb_cloud[0][0] && base_rgb[23][1] == base_rgb_cloud[0][1] && base_rgb[23][2] == base_rgb_cloud[0][2] &&
+              base_rgb[24][0] == base_rgb_cloud[1][0] && base_rgb[24][2] == base_rgb_cloud[1][2] &&
+              base_rgb[25][0] == base_rgb_cloud[2][0] && base_rgb[25][2] == base_rgb_cloud[2][2], "cloud colours follow base_rgb");
+
 static void initTexturesAndPalette() {
   const uint8_t shade_mul[4] = { 255, 210, 174, 134 };
   for (int s = 0; s < 4; s++) {
@@ -224,12 +298,6 @@ static void initTexturesAndPalette() {
       palette_lut[s][c] = rgb565(r, g, b);
     }
   }
-  // V63hl: cloud colour fading to each sky colour in 8 steps (step 7 is 1/8 cloud).
-  for (int k = 0; k < 2; ++k)
-    for (int a = 0; a < 8; ++a) {
-      const uint8_t *c = base_rgb[23], *s = base_rgb[24 + k];
-      cloud_fade[k][a] = rgb565((c[0] * (8 - a) + s[0] * a) >> 3, (c[1] * (8 - a) + s[1] * a) >> 3, (c[2] * (8 - a) + s[2] * a) >> 3);
-    }
 }
 
 // ============================================================================
@@ -560,6 +628,7 @@ static uint16_t traceCrosshairRay(
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
   // V63hl: a single ray sees the same clouds as the frame's row for that direction.
+  cloudFrameSetup();
   cloud_row_t = cloudsActive() && deltaDistY != 0x07FFFFFFL ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
   uint16_t color;
   if (cfg.world_h == 16) {
@@ -807,19 +876,19 @@ static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int
 
 static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
-                        uint16_t *dst, int max_steps, bool fog) {
+                        uint16_t *dst, int max_steps, bool fog, const uint16_t *cloud_t) {
   uint32_t pending[(VIEW_H + 31) / 32] = {};
   // Only rows inside the row window are resolved; rows outside never become pending, so the march
   // ends as soon as the visible rows are done (OLED gameplay shows a 48-row crop of the view).
   const int row_lo = render_row_lo, row_hi = render_row_hi;
   int remaining = row_hi - row_lo;
   RPROF_T0(rp_sky);
-  const bool clouds = cloudsActive();
   for (int py = row_lo; py < row_hi; ++py) {
     pending[py >> 5] |= 1U << (py & 31);
     const uint16_t sky = renderSky(sweep_slope[py]);
-    const int32_t ct = clouds ? cloudRayT(oy, sweep_slope[py], sweep_inv_slope[py], 16) : 0;
-    dst[py] = ct ? cloudSky(sky, ct, sweep_slope[py], ox, oz, dx, dz) : sky;
+    const int32_t ct = cloud_t ? cloud_t[py] : 0;   // V63hl: per-row ray parameter, built once per frame
+    if (ct) { cloudSetThick(sweep_inv_slope[py] >> 4); dst[py] = cloudSky(sky, ct, sweep_slope[py], ox, oz, dx, dz); }
+    else dst[py] = sky;
   }
   RPROF_ADD(rp_sky, sky_cyc);
   LAB_SWEEP_TRACE_BEGIN(ox,oy,oz,dx,dz,sweep_slope);
@@ -1027,6 +1096,12 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
     const uint32_t a = d < 0 ? -d : d;
     sweep_inv_slope[y] = a > 1 ? (uint32_t)((1ULL<<32)/a) : (a ? 0xffffffffU : 0);
   }
+  // V63hl: the ray parameter to the cloud layer depends only on the row, so build it once per frame (224 B of
+  // stack, fits uint16: below CLOUD_FAR << 8) instead of once per pixel in every column.
+  uint16_t cloud_t[VIEW_H];
+  const bool clouds = cloudsActive();
+  if (clouds)
+    for (int y=0; y<VIEW_H; ++y) cloud_t[y] = (uint16_t)cloudRayT(ey, sweep_slope[y], sweep_inv_slope[y], 16);
   const int step = cfg.interlaced_lcd ? 2 : 1;
   const int start = cfg.interlaced_lcd ? (lcd_interlace_phase & 1) : 0;
   const int32_t rightX = (int32_t)(-sy*2.0f*fov*aspect/SCREEN_W*65536.0f);
@@ -1036,7 +1111,7 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
     if (!LAB_SWEEP_TRACE_COLUMN_ENABLED(x)) continue;
     LAB_SWEEP_COLUMN(x);
-    sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled);
+    sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled,clouds?cloud_t:nullptr);
     if (cfg.show_crosshair) {
       if (x == SCREEN_W/2) {
         for (int y=VIEW_H/2-3; y<=VIEW_H/2+3; ++y) strip_buf[y]=0xFFFF;
@@ -1722,6 +1797,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 
 
 static void engineRenderViewport() {
+  cloudFrameSetup();   // V63hl: clouds anchored to world coordinates
   rebuildRenderYBounds();
   const float cp = cosf(player.pitch);
   const float sp = sinf(player.pitch);

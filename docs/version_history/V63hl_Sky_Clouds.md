@@ -1,35 +1,40 @@
-# V63hl — Sky clouds (prototype)
+# V63hl — Sky clouds: Off / Fast / Fancy
 
-**Timestamp:** 2026-12-16 14:25 WITA (UTC+08:00)
+**Timestamp:** 2026-12-16 18:25 WITA (UTC+08:00)
 **Based on:** V63hk (main after PR 23)
 
 ## What changed
 
-- `renderer.h`: a flat cloud layer `CLOUD_GAP` (6) blocks above the world top, seen from below. A ray that leaves the world going up gets the layer colour where it crosses the layer and the cloud map is set; otherwise the old sky.
-- The ray parameter to the layer is `height / dy`. Every renderer already has the reciprocal of the Y slope per screen row (no camera roll): `deltaDistY` (HDDA), `sweepDelta(dy)` (plane sweeps, Newton reciprocal without division), `sweep_inv_slope` (V-Sweep). So `cloudRayT` is one 32-bit multiply, and `cloudSky` is two multiply-adds and a bit test per sky pixel. No 64-bit products (the ESP8266 has no high-word multiply): the height is kept to 1/16 block and the parameter to 1/256 block, which moves a far cloud edge by well under a block.
-- Cloud map: 32x32 bits built at compile time (two octaves of value noise, about a third covered), `ENGINE_FLASH`, 128 B. 4x4-block cells, repeating every 128 blocks.
-- Fade: clouds blend into the sky colour in 8 steps between ray parameter 48 and 112 blocks (`cloud_fade[2][8]`, 32 B RAM, filled with the palette), and stop past 112. This also hides shimmer near the horizon; rays flatter than 1/112 never get clouds.
-- Where: HDDA per-ray miss (row value in `cloud_row_t`) and whole-sky rows; V-Sweep's sky pre-fill; both plane sweeps' whole-sky rows and lane pre-fill. `cloudSky`, `cloudSkyRow` and `cloudRayT` are single `ENGINE_IRAM` functions shared by all renderer copies. Single rays (crosshair, lab `traceRay`) get the same clouds as the frame.
-- Only the textured output (`RS_TEXTURE`); diagnostic and edge styles are unchanged. `sky_clouds` (default on) switches it off; it is not saved in the config.
-- Render lab: "Sky clouds" checkbox under Enable fog (`labSkyClouds`, `lab.skyClouds()`); `lab.js` loaded with a version query.
+- `renderer.h`: clouds in the sky, `CLOUD_GAP` (6) blocks above the world top, seen from below. A ray that leaves the world going up gets cloud colour where it meets a cloud; otherwise the old sky. Three modes in `sky_cloud_mode`:
+  - **Off:** plain sky, as before V63hl.
+  - **Fast** (default): one flat layer. Per sky pixel: two multiply-adds and one bit test.
+  - **Fancy:** blocky 3D clouds, a slab `CLOUD_THICK` (4) blocks thick. The ray walks the 4x4-block cells it crosses inside the slab (at most 8 steps); the first cloud cell shows its underside (darker) or the X / Z side the ray came through (two lighter shades).
+- The ray parameter to the layer is `height / dy`. Every renderer already has the reciprocal of the Y slope per screen row (no camera roll): `deltaDistY` (HDDA), `sweepDelta(dy)` (plane sweeps, Newton reciprocal without division), `sweep_inv_slope` (V-Sweep). So `cloudRayT` is one 32-bit multiply. Nothing in the cloud code uses a 64-bit product (the ESP8266 has no high-word multiply, so those are library calls): height is kept to 1/16 block, the parameter to 1/256 block, and Fancy walks the cells in 1/256 block.
+- V-Sweep builds the per-row ray parameter once per frame (`cloud_t[VIEW_H]`, 224 B of stack in `renderVerticalSweep`) instead of once per pixel in every column.
+- Cloud map: 32x32 bits built at compile time (two octaves of value noise, about a third covered), `ENGINE_FLASH`, 128 B. 4x4-block cells, repeating every 128 blocks. The map is anchored to world coordinates (`stream_offset_x/z`), so clouds stay put when the streaming window recentres.
+- Colours: 4 faces x 2 sky colours x 8 fade steps, built at compile time from the palette (`cloud_fade`, 256 B in flash, no RAM). Clouds blend into the sky between ray parameter 48 and 112 blocks and stop past 112; this also hides shimmer near the horizon.
+- Where: HDDA per-ray miss and whole-sky rows; V-Sweep's sky pre-fill; both plane sweeps' whole-sky rows and lane pre-fill. `cloudSky`, `cloudSkyFancy`, `cloudSkyRow` and `cloudRayT` are single `ENGINE_IRAM` functions shared by all renderer copies. Single rays (crosshair, lab `traceRay`) see the same clouds as the frame.
+- Only the textured output (`RS_TEXTURE`); diagnostic and edge styles are unchanged.
+- Device: **Render > Clouds** row (Off / Fast / Fancy) after Fog, TFT and OLED menus. Saved in the settings at byte `sizeof(EngineConfig) + 23` with marker `0xF0` (default Fast when unset). Bytes +21 and +22 are left free for open PR 11 (V64), which uses them.
+- Render lab: "Sky clouds" is a select (Off / Fast / Fancy); `lab.skyClouds(mode)` (`true` / `false` still work).
 
 ## Not done
 
-- No device menu row yet (needs a config field and menu entries); clouds are always on in firmware.
-- Clouds don't move; no drift with time.
-- The cloud block id 11 is still not placed anywhere, so it is free to reuse.
-- V-Sweep and the plane sweeps fill the sky before tracing, so they also compute clouds for upward pixels that terrain later covers. V-Sweep computes the ray parameter per pixel (one multiply) because a per-row table would cost 224 B of RAM.
+- Clouds don't move (no drift). No view from above the layer (a ray only sees clouds on its way up).
+- The cloud block id 11 is still not placed anywhere.
+- V-Sweep and the plane sweeps fill the sky before tracing, so they also compute clouds for upward pixels that terrain later covers.
 - `sim.wasm` (device simulator) not rebuilt: no Emscripten here.
 - Not built for ESP8266/ESP32 here (no toolchain).
 
 ## Cost
 
 Estimates, not device measurements:
-- **Code:** about 1.7 KB more (RISC-V rv32imc `-O2` build of the engine as a stand-in, since no Xtensa compiler is available): 300 B for the three shared functions, about 85 B in each of the 12 row-loop copies (6 HDDA, 6 plane sweep), about 55 B in each HDDA ray miss copy. On ESP8266 this is IRAM. **RAM:** 37 B. **Flash data:** 128 B.
-- **Per sky pixel:** `cloudSky` is 16 instructions when the map bit is clear and 34 when a cloud is drawn (RISC-V), plus the call; V-Sweep adds `cloudRayT` per pixel. Roughly 20–45 cycles per upward sky pixel, so about 1–2 ms per full 128x112 frame with half the view looking up at 160 MHz, less on the OLED's 48-row crop. V-Sweep's sky fill is already counted in the OLED gameplay profile (`sky`), so a flash shows the real number there.
-- **Host (wasm in Node, same scene, median of 15):** +0.01 to +0.10 ms on 3.5–5 ms HDDA and plane frames; +0.05 to +0.08 ms on V-Sweep's 0.1–0.6 ms frames.
+- **Code:** about 2.6 KB more, RISC-V rv32imc `-O2` build of the engine as a stand-in (no Xtensa compiler here): `cloudSkyFancy` 408 B, `cloudSky` 140 B, `cloudSkyRow` 120 B, `cloudRayT` 88 B, the rest in the renderer copies and the menu row. On ESP8266 the cloud functions are IRAM. **RAM:** 17 B. **Flash data:** 384 B (map 128 B, colours 256 B). **Stack:** 224 B in V-Sweep.
+- **Host instruction counts** (native build under callgrind, 128x112 textured frames, extra instructions per frame over Off): Fast +0.3 to +0.6 M, Fancy +0.9 to +1.8 M, depending on renderer and how much sky is in view. Fancy costs about 2.5 to 3.5 times Fast per sky pixel.
+- **ESP8266 guess:** Fast about 1–2 ms per full frame with half the view looking up at 160 MHz, Fancy about 3–5 ms; less on the OLED's 48-row crop. V-Sweep's sky fill is counted in the OLED gameplay profile (`sky`), so a flash shows the real number there.
 
 ## Tests
 
-- `tests/ui/run.sh`: pass.
-- JavaScript suite: same pass/fail set as V63hk. `ray_test` and `test_hierarchy` compare single traced rays with the frame; single rays now get the row's clouds too.
+- `tests/ui/run.sh`: pass (menu snapshots updated for the Clouds row).
+- JavaScript suite: same pass/fail set as V63hk.
+- Native frame hashes are the same before and after the V-Sweep per-row table, in every renderer and mode.

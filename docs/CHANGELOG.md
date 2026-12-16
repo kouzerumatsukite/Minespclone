@@ -1,6 +1,6 @@
-# V63hl — Sky clouds (prototype)
-**Timestamp:** 2026-12-16 14:25 WITA (UTC+08:00)
-A flat cloud layer 6 blocks above the world top, drawn where an upward ray leaves the world, in all four renderers (HDDA, V-Sweep, Plane SoA/AoS), texture output only. It reuses each renderer's per-row Y reciprocal, so there is no division and only 32-bit multiplies; clouds come from a 32x32 bit map in flash (4-block cells, 128 B) and fade into the sky between 48 and 112 blocks. Render lab "Sky clouds" checkbox; on by default, not saved, no device menu row yet. Block id 11 (Cloud) is still unused. Firmware and `engine.wasm` rebuilt.
+# V63hl — Sky clouds: Off / Fast / Fancy
+**Timestamp:** 2026-12-16 18:25 WITA (UTC+08:00)
+Clouds 6 blocks above the world top, in all four renderers (HDDA, V-Sweep, Plane SoA/AoS), texture output only. Fast is a flat layer; Fancy is blocky 3D clouds, 4 blocks thick, with a darker underside and shaded sides. Both reuse each renderer's per-row Y reciprocal, so there is no division and only 32-bit multiplies; the 32x32 cloud map (4-block cells) and the faded colours are in flash, and clouds stay anchored to the world. Device menu Render > Clouds (Off / Fast / Fancy, default Fast), saved at settings byte +23 (+21 and +22 left to V64). Render lab "Sky clouds" select. Block id 11 (Cloud) is still unused. Firmware and `engine.wasm` rebuilt.
 Details: [V63hl_Sky_Clouds.md](version_history/V63hl_Sky_Clouds.md)
 
 # V63hk — Glass and cactus blocks
