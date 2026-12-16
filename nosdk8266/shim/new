@@ -1,0 +1,21 @@
+#pragma once
+#include <stddef.h>
+#include <stdlib.h>
+
+namespace std {
+struct nothrow_t { explicit nothrow_t() = default; };
+static constexpr nothrow_t nothrow{};
+}
+
+inline void* operator new(size_t n) { return malloc(n ? n : 1); }
+inline void* operator new[](size_t n) { return malloc(n ? n : 1); }
+inline void* operator new(size_t n, const std::nothrow_t&) noexcept { return malloc(n ? n : 1); }
+inline void* operator new[](size_t n, const std::nothrow_t&) noexcept { return malloc(n ? n : 1); }
+inline void  operator delete(void* p) noexcept { free(p); }
+inline void  operator delete[](void* p) noexcept { free(p); }
+inline void  operator delete(void* p, size_t) noexcept { free(p); }
+inline void  operator delete[](void* p, size_t) noexcept { free(p); }
+inline void* operator new(size_t, void* p) noexcept { return p; }
+inline void* operator new[](size_t, void* p) noexcept { return p; }
+inline void  operator delete(void*, void*) noexcept {}
+inline void  operator delete[](void*, void*) noexcept {}

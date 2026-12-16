@@ -29,10 +29,10 @@ static void setDefaultConfig() {
 #else
   cfg.max_pool_slots = 40; // keep reference lab stable
 #endif
-  cfg.play_mode      = 1;
+  cfg.play_mode      = 0;
   cfg.world_slot     = 0;
   cfg.cols_xz = 5;
-  applyWorldPreset(0);
+  applyWorldPreset(4);
 #if defined(ESP32)
   cfg.cols_xz = 12; // larger default for new configurations
 #endif

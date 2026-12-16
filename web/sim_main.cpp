@@ -18,6 +18,10 @@ static void simLog(const char* text, size_t n) {
 }
 
 extern "C" {
+// ram_profile: 0 ESP8266 WiFi (31K), 1 ESP8266 NoWiFi (55K), 2 ESP32 (320K, up to 16x16 chunks / 1024 slots).
+EMSCRIPTEN_KEEPALIVE void sim_set_ram_profile(int profile) {
+  devhost::setRamProfile((devhost::RamProfile)(profile < 0 || profile > 2 ? 0 : profile));
+}
 // screen: 0 TFT, 1 OLED, 2 OLED + TFT. now_ms: performance.now().
 EMSCRIPTEN_KEEPALIVE void sim_boot(int screen, double now_ms) {
   devhost::log_sink = simLog;
@@ -38,6 +42,7 @@ EMSCRIPTEN_KEEPALIVE void sim_keys(int mask) { devhost::setKeys((uint16_t)mask);
 EMSCRIPTEN_KEEPALIVE void sim_look(int dx, int dy) { devhost::look(dx, dy); }
 EMSCRIPTEN_KEEPALIVE void sim_mine() { devhost::mine(); }
 EMSCRIPTEN_KEEPALIVE void sim_place() { devhost::place(); }
+EMSCRIPTEN_KEEPALIVE void sim_pick() { devhost::pick(); }
 EMSCRIPTEN_KEEPALIVE void sim_menu() { devhost::menu(); }
 EMSCRIPTEN_KEEPALIVE void sim_block(int n) { devhost::block(n); }
 EMSCRIPTEN_KEEPALIVE void sim_serial(const char* text) { devhost::serialType(text); }

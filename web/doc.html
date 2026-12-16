@@ -3,62 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Minespclone docs</title>
+<title>Minespclone · Docs</title>
 <!-- Markdown viewer for GitHub Pages, styled like renderlab.html and map.html.
      Usage: doc.html?f=docs/ROADMAP.md   (short names work: ?f=ROADMAP, ?f=README)
             doc.html?f=docs/DEVELOPMENT.md&refresh=60   (reload every 60 s)
      Renders with marked (jsDelivr) and sanitizes with DOMPurify. If those cannot load (offline),
      it falls back to a small built-in renderer (headings, tables, lists, code, links). -->
-<style>
-  :root {
-    --bg: #0f161e; --surface: #16202a; --surface-2: #1d2a37; --border: #2b3c4e; --border-hi: #3f5770;
-    --text: #e6edf3; --muted: #8fa3b8; --accent: #68b8b2; --accent-hover: #7ecbc5;
-    --accent-bg: rgba(104, 184, 178, 0.14); --warn: #e0a856; --danger: #ff786b; --radius: 8px;
-    color-scheme: dark;
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; padding: 20px 24px 48px; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  .app { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
-  header.topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
-  .title-group { flex: 1 1 320px; min-width: 0; }
-  .title-group h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
-  .badge { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; padding: 2px 8px; border-radius: 999px; background: var(--accent-bg); color: var(--accent); border: 1px solid rgba(104, 184, 178, 0.35); }
-  .title-group p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
-  nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-  .nav-link, #reload { display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: var(--radius); background: var(--surface); border: 1px solid var(--border); color: #9dd9ff; text-decoration: none; font: inherit; font-weight: 500; font-size: 13px; cursor: pointer; transition: border-color .15s, background .15s; }
-  .nav-link:hover, #reload:hover { background: var(--surface-2); border-color: var(--border-hi); }
-  .nav-link.active { background: var(--accent-bg); border-color: rgba(104, 184, 178, 0.45); color: var(--accent); }
-  .panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px 24px; }
-  #err { color: var(--danger); margin: 0 0 12px; }
-  #err:empty { display: none; }
-  /* document typography */
-  #out { font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
-  #out > :first-child { margin-top: 0; }
-  #out h1, #out h2, #out h3, #out h4 { line-height: 1.25; margin: 1.6em 0 .6em; font-weight: 650; letter-spacing: -0.01em; }
-  #out h1 { font-size: 1.7em; padding-bottom: .3em; border-bottom: 1px solid var(--border); margin-top: 0; }
-  #out h2 { font-size: 1.35em; padding-bottom: .25em; border-bottom: 1px solid var(--border); }
-  #out h3 { font-size: 1.12em; color: var(--accent); }
-  #out h4 { font-size: 1em; color: var(--muted); }
-  #out p, #out ul, #out ol, #out pre, #out table, #out blockquote { margin: 0 0 14px; }
-  #out ul, #out ol { padding-left: 1.6em; }
-  #out li + li { margin-top: .25em; }
-  #out a { color: #9dd9ff; text-decoration: none; }
-  #out a:hover { text-decoration: underline; color: var(--accent-hover); }
-  #out strong { color: #fff; }
-  #out hr { border: 0; border-top: 1px solid var(--border); margin: 1.6em 0; }
-  #out code { font: 12.5px/1.4 ui-monospace, SFMono-Regular, Consolas, Menlo, monospace; background: var(--surface-2); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; }
-  #out pre { background: #0b1219; border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; overflow: auto; }
-  #out pre code { background: none; border: 0; padding: 0; font-size: 12.5px; }
-  #out blockquote { margin-left: 0; padding: 2px 14px; border-left: 3px solid var(--accent); color: var(--muted); background: var(--accent-bg); border-radius: 0 var(--radius) var(--radius) 0; }
-  #out img { max-width: 100%; border-radius: 6px; }
-  #out table { border-collapse: collapse; display: block; overflow-x: auto; width: max-content; max-width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }
-  #out th, #out td { padding: 7px 11px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
-  #out th { color: var(--muted); font-weight: 600; background: #121a23; border-bottom-color: var(--border-hi); white-space: nowrap; }
-  #out tbody tr:hover td { background: rgba(104, 184, 178, 0.05); }
-  #out input[type=checkbox] { margin-right: 6px; accent-color: var(--accent); }
-  #out details { margin: 0 0 14px; } #out summary { cursor: pointer; color: var(--accent); }
-  @media (max-width: 640px) { body { padding: 14px 12px 36px; } .panel { padding: 14px; } #out { font-size: 14.5px; } }
-</style>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="doc.css">
 </head>
 <body>
 <div class="app">
@@ -74,9 +26,9 @@
       <a class="nav-link" data-doc="docs/MAP.md" href="doc.html?f=docs/MAP.md">Code map</a>
       <a class="nav-link" data-doc="docs/CHANGELOG.md" href="doc.html?f=docs/CHANGELOG.md">Changelog</a>
       <a class="nav-link" data-doc="AGENTS.md" href="doc.html?f=AGENTS.md">Agents</a>
-      <a class="nav-link" href="simulator.html">Simulator →</a>
-      <a class="nav-link" href="renderlab.html">Render Lab →</a>
-      <button id="reload" type="button">Reload</button>
+      <button id="reload" class="nav-link" type="button">Reload</button>
+      <span class="nav-sep" aria-hidden="true"></span>
+      <a class="nav-link" href="simulator.html">Simulator</a><a class="nav-link" href="renderlab.html">Render Lab</a><a class="nav-link" href="map.html">Map</a><a class="nav-link active" aria-current="page" href="doc.html">Docs</a>
     </nav>
   </header>
   <section class="panel">
