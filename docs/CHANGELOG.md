@@ -1,3 +1,8 @@
+# V63ho — Experimental bare-metal ESP8266 target (`nosdk8266`)
+**Timestamp:** 2026-12-16 04:15 WITA (UTC+08:00)
+Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (55.38 KiB free DRAM heap at boot, 3.2 KiB IRAM used), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and a new crash-safe 2 MiB raw SPI flash sector filesystem (`NosdkFlashFS` with ping-pong CRC32 superblocks and host unit tests). Cross-compiled and linked cleanly (`MAIN_MHZ=160`); not yet flashed or tested on real ESP8266 hardware.
+Details: [V63ho_Nosdk8266_Target.md](version_history/V63ho_Nosdk8266_Target.md)
+
 # V63hn — Sky clouds with Fast/Fancy toggle and horizon fade
 **Timestamp:** 2026-12-16 03:40 WITA (UTC+08:00)
 Added a procedural sky cloud layer reusing each renderer's per-row Y reciprocal (zero per-pixel divides) with a 3-way **Clouds** setting (**Off**, **Fast** flat layer, **Fancy** extruded 3D clouds) in **Render Settings** and EEPROM, plus a 16-step per-row RGB565 horizon fade to prevent shimmer on grazing rays. Added host benchmark (`tests/cpp/sky_clouds_bench.cpp`), updated UI snapshot goldens, and rebuilt `web/sim.js` + `web/sim.wasm`.
