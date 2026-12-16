@@ -1,3 +1,8 @@
+# V63hl — Sky clouds (prototype)
+**Timestamp:** 2026-12-16 14:25 WITA (UTC+08:00)
+A flat cloud layer 6 blocks above the world top, drawn where an upward ray leaves the world, in all four renderers (HDDA, V-Sweep, Plane SoA/AoS), texture output only. It reuses each renderer's per-row Y reciprocal, so there is no division and only 32-bit multiplies; clouds come from a 32x32 bit map in flash (4-block cells, 128 B) and fade into the sky between 48 and 112 blocks. Render lab "Sky clouds" checkbox; on by default, not saved, no device menu row yet. Block id 11 (Cloud) is still unused. Firmware and `engine.wasm` rebuilt.
+Details: [V63hl_Sky_Clouds.md](version_history/V63hl_Sky_Clouds.md)
+
 # V63hk — Glass and cactus blocks
 **Timestamp:** 2026-12-15 21:30 WITA (UTC+08:00)
 Two new blocks take the last free 4-bit ids: 14 Glass (framed pale pane with glints) and 15 Cactus (ribbed cooler green with spines; palette entries 27–29). Keys 4 and 5 select them (serial, web controller, USB keyboard, SDL2, simulator); render lab palette, Chunk inspector, map.html and TFT styles have their colours. Glass is opaque to rays; no cactus in world generation yet. Firmware, `engine.wasm` rebuilt.

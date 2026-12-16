@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-15 21:28:52 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `0250cd28c08c` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-16 14:22:20 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `80a9d96fee29` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -50,7 +50,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/storage.h` | 37732 | 723 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/physics.h` | 6762 | 146 | Player physics step (movement, collision, jump, free-fly). |
-| `firmware/minespclone/renderer.h` | 83084 | 1718 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
+| `firmware/minespclone/renderer.h` | 90040 | 1813 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
 | `firmware/minespclone/device_platform.h` | 31252 | 708 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 11752 | 213 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 23057 | 484 | appSetup / appLoop and camera command handling. |
@@ -78,12 +78,12 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
-| `engine/simulator.cpp` | 53674 | 666 | WASM adapter and lab/diagnostic exports used by the browser. |
+| `engine/simulator.cpp` | 53926 | 668 | WASM adapter and lab/diagnostic exports used by the browser. |
 | `web/simulator.html` | 10463 | 188 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 29865 | 1041 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67003 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
 | `web/scene.js` | 17394 | 68 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
-| `web/lab.js` | 8663 | 25 | createLab: wrapper around the WASM exports. |
+| `web/lab.js` | 8736 | 25 | createLab: wrapper around the WASM exports. |
 | `web/ray_inspector.js` | 6214 | 27 | createRayInspector: ray plot panel. |
 | `web/preview.js` | 2779 | 12 | Preview helper. |
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
@@ -105,7 +105,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `tests/ui/mock/LovyanGFX.hpp` | 5622 | 84 | Mock LovyanGFX display with a 128x128 RGB565 framebuffer and TFT_* colours. |
 | `tests/files/page_test.js` | 11306 | 86 | Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import. |
 | `tests/cpp/native_test.cpp` | 26247 | 362 | Main native engine regression suite. |
-| `build-wasm.sh` | 2386 | 81 | Build the WASM simulator. |
+| `build-wasm.sh` | 2418 | 82 | Build the WASM simulator. |
 | `run-webserver.bat` | 100 | 4 | Serve the web/ folder locally. |
 
 Other files present (not described above): `firmware/minespclone/about_sprites.h`, `firmware/minespclone/device_log_convert.h`, `firmware/minespclone/device_mem_view.h`, `firmware/minespclone/device_oled_screens.h`, `firmware/minespclone/display_mode.h`, `firmware/minespclone/firmware_version.h`, `firmware/minespclone/flash_guard.h`, `firmware/minespclone/keyboard_layout.h`, `firmware/minespclone/log_filter.h`, `firmware/minespclone/menu_pages.h`, `firmware/minespclone/net_names.h`, `firmware/minespclone/platform_flash.h`, `firmware/minespclone/px1.h`, `firmware/minespclone/render_output.h`, `firmware/minespclone/route_table.h`, `firmware/minespclone/ssd1306_clean.h`, `firmware/minespclone/text_copy.h`, `firmware/minespclone/usb_host.h`, `firmware/minespclone/usb_ls.h`, `desktop/README.md`, `desktop/build-device-sdl.bat`, `desktop/build-device-sdl.sh`, `desktop/build-sdl.bat`, `desktop/build-sdl.sh`, `desktop/build.bat`, `desktop/build.sh`, `desktop/device_host.h`, `desktop/device_sdl.cpp`, `desktop/run_cmd_here.bat`, `web/CHANGELOG.md`, `web/chunk_inspector.js`, `web/engine.wasm`, `web/renderlab.html`, `web/sim.js`, `web/sim.wasm`, `web/sim_main.cpp`, `web/volume_gl.js`, `tests/cpp/bayer42_test.cpp`, `tests/cpp/codec_test.cpp`, `tests/cpp/deferred_verify_test.cpp`, `tests/cpp/display_detect_test.cpp`, `tests/cpp/flash_full_test.cpp`, `tests/cpp/font_adapter_test.cpp`, `tests/cpp/gen_jobs_test.cpp`, `tests/cpp/heap_probe_test.cpp`, `tests/cpp/keyboard_layout_test.cpp`, `tests/cpp/menu_console_test.cpp`, `tests/cpp/menu_database_test.cpp`, `tests/cpp/menu_pages_test.cpp`, `tests/cpp/menu_tft_descriptors_test.cpp`, `tests/cpp/noise_test.cpp`, `tests/cpp/oled2_stream_test.cpp`, `tests/cpp/oled_async_stream_test.cpp`, `tests/cpp/oled_hexcmd_test.cpp`, `tests/cpp/oled_marquee_test.cpp`, `tests/cpp/oled_menu_test.cpp`, `tests/cpp/oled_phase_test.cpp`, `tests/cpp/oled_transport_test.cpp`, `tests/cpp/px1_codec_test.cpp`, `tests/cpp/save_map_test.cpp` ....
@@ -138,9 +138,9 @@ getMetaFilePath:17, refreshSavedWorldFlag:21, PendingVerify:35, saveBytesChecksu
 
 engineStepPhysics:3
 
-### `firmware/minespclone/renderer.h` (1718 lines)
+### `firmware/minespclone/renderer.h` (1813 lines)
 
-RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasGlassPixel:56, atlasCactusSidePixel:62, atlasCactusTopPixel:65, atlasSidePixel:69, atlasTopPixel:87, renderSky:123, rgb565:131, initTexturesAndPalette:150, hddaEmptySize:189, CubeExit:201, cubeCount8:202, cubeExit8:210, cubeAdvance:228, hddaSkipCube:235, blendSkyFog:273, traceRaySpecialized:296, traceCrosshairRay:477, renderRowStart:509, renderStripsSpecialized:516, sweepOccupancy:601, sweepRange:614, reciprocalRefine:643, reciprocalNoDiv:650, sweepDelta:667, sweepShade:686, sweepAdvance:700, sweepChunkY:705, sweepColumn:726, renderVerticalSweep:934, PlaneLaneStorage:973, PlaneLaneView:983, planeLaneView:991, releasePlaneLanesSoA:1006, preparePlaneLanesSoA:1019, PlaneLane:1035, releasePlaneLanesAoS:1046, preparePlaneLanesAoS:1053, PlaneMask:1067, planeSelectAxis:1080, renderPlaneSweepSoA:1095, renderPlaneSweepAoS:1361, engineRenderViewport:1629
+RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasGlassPixel:56, atlasCactusSidePixel:62, atlasCactusTopPixel:65, atlasSidePixel:69, atlasTopPixel:87, renderSky:123, cloudCoarse:142, cloudFine:147, cloudMapRow:153, CloudMap:157, __attribute__:170, rgb565:198, initTexturesAndPalette:217, hddaEmptySize:262, CubeExit:274, cubeCount8:275, cubeExit8:283, cubeAdvance:301, hddaSkipCube:308, blendSkyFog:346, traceRaySpecialized:369, traceCrosshairRay:551, renderRowStart:587, renderStripsSpecialized:594, sweepOccupancy:683, sweepRange:696, reciprocalRefine:725, reciprocalNoDiv:732, sweepDelta:749, sweepShade:768, sweepAdvance:782, sweepChunkY:787, sweepColumn:808, renderVerticalSweep:1019, PlaneLaneStorage:1058, PlaneLaneView:1068, planeLaneView:1076, releasePlaneLanesSoA:1091, preparePlaneLanesSoA:1104, PlaneLane:1120, releasePlaneLanesAoS:1131, preparePlaneLanesAoS:1138, PlaneMask:1152, planeSelectAxis:1165, renderPlaneSweepSoA:1180, renderPlaneSweepAoS:1451, engineRenderViewport:1724
 
 ### `firmware/minespclone/device_platform.h` (708 lines)
 
@@ -222,9 +222,9 @@ millis:33, micros:38, NativeSerial:44, nativePath:52, PlatformFile:58, platformO
 
 presentFramebuffer:29, resizeEventWatcher:45, main:61
 
-### `engine/simulator.cpp` (666 lines)
+### `engine/simulator.cpp` (668 lines)
 
-std:36, PlatformFile:41, platformMkdir:51, platformVisitRegionFiles:58, platformSaveUiBegin:61, platformSaveUiProgress:62, platformSaveUiClearMap:63, platformSaveUiPaintRect:64, platformSaveUiReset:65, platformYield:68, BrowserSerialShim:74, sscanf:77, platformLog:99, platformBeginPixels:113, LabRayEvent:115, NativeRay:128, SweepTraceEvent:148, sweepTraceBegin:156, sweepTraceEvent:161, sweepTraceEnd:166, planeTraceRow:181, planeTraceEvent:186, saveConfig:196, labChunk:230, labStoredChunk:242, labAnalyzeRaw:248, labStorageTest:257, labTraceRay:274, labStepAnalog:294, labCommandRun:319, labLimits:328, chunkInspectCell:353, labChunkVoxels:367, labChunkInspect:375, labSweepTraceSlice:390, labPlaneTraceSlice:401, fog888:434, metricFor:444, heatColor:451, diagnosticShade:454, DiagnosticCube:461, representative:463, entryAxis:470, occupancyColor:477, hierarchyRGB:484, renderVisitRGB:491, wirePlane:504, wireColor:510, renderWireframe:520, faceWireEdge:534, normalMapColor:540, renderNormalMap:549, localNormalMapColor:558, renderLocalNormalMap:583, renderFaceWireframe:590, distanceSample:598, finishDistance:603, labDiagnostic:612, labNativeDiagnostic:650
+std:36, PlatformFile:41, platformMkdir:51, platformVisitRegionFiles:58, platformSaveUiBegin:61, platformSaveUiProgress:62, platformSaveUiClearMap:63, platformSaveUiPaintRect:64, platformSaveUiReset:65, platformYield:68, BrowserSerialShim:74, sscanf:77, platformLog:99, platformBeginPixels:113, LabRayEvent:115, NativeRay:128, SweepTraceEvent:148, sweepTraceBegin:156, sweepTraceEvent:161, sweepTraceEnd:166, planeTraceRow:181, planeTraceEvent:186, saveConfig:196, labChunk:230, labStoredChunk:242, labAnalyzeRaw:248, labStorageTest:257, labTraceRay:274, labStepAnalog:295, labCommandRun:320, labLimits:329, chunkInspectCell:354, labChunkVoxels:368, labChunkInspect:376, labSweepTraceSlice:392, labPlaneTraceSlice:403, fog888:436, metricFor:446, heatColor:453, diagnosticShade:456, DiagnosticCube:463, representative:465, entryAxis:472, occupancyColor:479, hierarchyRGB:486, renderVisitRGB:493, wirePlane:506, wireColor:512, renderWireframe:522, faceWireEdge:536, normalMapColor:542, renderNormalMap:551, localNormalMapColor:560, renderLocalNormalMap:585, renderFaceWireframe:592, distanceSample:600, finishDistance:605, labDiagnostic:614, labNativeDiagnostic:652
 
 ### `web/simulator.html` (188 lines)
 

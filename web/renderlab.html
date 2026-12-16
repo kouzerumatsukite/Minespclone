@@ -1487,6 +1487,7 @@
     </div>
     <div class="toolbar-groups" style="margin:10px 0">
       <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
+      <label class="check"><input id="skyClouds" type="checkbox" checked> Sky clouds</label>
       <label class="check"><input id="crosshair" type="checkbox" checked> Show crosshair</label>
       <label class="check"><input id="interlace" type="checkbox" checked> Interlaced rendering</label>
     </div>
@@ -1534,7 +1535,7 @@
   </div>
 </div>
 
-<script src="lab.js"></script>
+<script src="lab.js?v=V63hl"></script><!-- V63hl: version query so the sky clouds toggle is not served from an old cached copy -->
 <script src="chunk_inspector.js?v=V63hk"></script><!-- version query: a new release is not served from the browser cache -->
 <script src="scene.js"></script>
 <script>
@@ -2873,14 +2874,16 @@ function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
   $('fov').value=f; $('fovValue').value=f;
   $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
+  if(lab.skyClouds) $('skyClouds').checked=lab.skyClouds();
 }
 function applyRenderOptions(){
   if(!lab)return;
   lab.renderOptions(+$('fov').value,$('fog').checked,$('crosshair').checked,$('interlace').checked);
+  if(lab.skyClouds) lab.skyClouds($('skyClouds').checked);
   syncRenderOptions(); refreshLive(); rememberPreferences();
 }
 $('fov').oninput=applyRenderOptions;
-for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptions;
+for(const id of ['fog','skyClouds','crosshair','interlace']) $(id).onchange=applyRenderOptions;
 
 $('view').addEventListener('pointerdown', e => {
   if (selecting || paused || !lab) return;
