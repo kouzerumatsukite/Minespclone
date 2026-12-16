@@ -3,9 +3,14 @@
 Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
 Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
 
+# V63hq — nosdk8266 links again (`__umulsidi3` ROM trampoline)
+**Timestamp:** 2026-12-16 20:00 WITA (UTC+08:00)
+The bare-metal ESP8266 build on main stopped at the link step: picolibc calls `__umulsidi3` with `call0`, which cannot reach mask ROM. One `ROM_TRAMP __umulsidi3, 0x4000dcf0` line in `nosdk8266/rom_trampolines.S` fixes it; the ELF links at `MAIN_MHZ=160` (IRAM 3,388 B, DRAM 9,552 B, free heap ~64.7 KiB, IROM 352,000 B). README host test command now compiles LittleFS, and the READMEs and V63ho note describe LittleFS instead of the `NosdkFlashFS` draft that was never committed. Not flashed.
+Details: [V63hq_Nosdk8266_Umulsidi3_Trampoline.md](version_history/V63hq_Nosdk8266_Umulsidi3_Trampoline.md)
+
 # V63ho — Experimental bare-metal ESP8266 target (`nosdk8266`)
 **Timestamp:** 2026-12-16 04:15 WITA (UTC+08:00)
-Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (55.38 KiB free DRAM heap at boot, 3.2 KiB IRAM used), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and a new crash-safe 2 MiB raw SPI flash sector filesystem (`NosdkFlashFS` with ping-pong CRC32 superblocks and host unit tests). Cross-compiled and linked cleanly (`MAIN_MHZ=160`); not yet flashed or tested on real ESP8266 hardware.
+Added an experimental bare-metal ESP8266 target under `nosdk8266/` built on the boot and PLL overclocking work of Charles Lohr ([`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266), MIT License). Compiles and links the real firmware headers without the Espressif NonOS SDK, Wi-Fi, or LwIP stack (free heap measured in V63hq: ~64.7 KiB at 160 MHz), keeping real hardware drivers for the ST7735 HSPI TFT, bit-banged USB low-speed host (IRAM Timer0 ISR), UART0, RTC memory, 4 KiB flash EEPROM, and upstream LittleFS v2.9.3 on 2 MiB of raw SPI flash (host unit tests). Linking failed on `__umulsidi3` until V63hq; not yet flashed or tested on real ESP8266 hardware.
 Details: [V63ho_Nosdk8266_Target.md](version_history/V63ho_Nosdk8266_Target.md)
 
 # V63hn — Sky clouds with Fast/Fancy toggle and horizon fade

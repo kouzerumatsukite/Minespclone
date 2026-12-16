@@ -14,21 +14,24 @@ Added an experimental bare-metal ESP8266 target under `nosdk8266/` that compiles
   - **USB low-speed host:** `firmware/minespclone/usb_host.h` (`MINESPCLONE_USB_HW = 1`, D+ `GPIO15`, D- `GPIO0`, Xtensa `CCOMPARE0` Timer0 ISR) linked directly into IRAM (`0x4010xxxx`).
   - **ST7735 128×128 TFT:** direct HSPI register driver (`nosdk8266/shim/LovyanGFX.hpp`, `SCK=14`, `MOSI=13`, `CS=4`, `DC=5`, `RST=16`).
   - **UART0 Serial, RTC user memory (`0x60001200`), and 4 KiB flash-sector EEPROM (`0x3FB000`).**
-- **Persistent world storage (`nosdk8266/shim/FS.h`, `NosdkFlashFS`):**
-  - Raw SPI flash sector filesystem at `0x200000..0x3F7FFF` (2,016 KiB on 4 MiB flash) with two ping-pong CRC32 superblocks (`0x200000`, `0x201000`), a 502-sector linked FAT (2,008 KiB usable data), 64 file/dir entries, and a single 4 KiB sector write cache (8 KiB total `.bss`, zero heap allocations).
+- **Persistent world storage (`nosdk8266/shim/FS.h`, `nosdk8266/littlefs/`):**
+  - Upstream LittleFS v2.9.3 on raw SPI flash at `0x200000..0x3F7FFF` (504 × 4 KiB blocks, 2,016 KiB on 4 MiB flash), 256 B read / program / cache, 16 B lookahead, wear leveling. (Corrected in V63hq: this note first described a custom `NosdkFlashFS` that was replaced by LittleFS before commit; its code is not in the repository.)
 - **Network shims:** `ESP8266WiFi`, `ESPAsyncWebServer`, `ESPAsyncTCP`, `DNSServer`, and `ESP8266mDNS` are no-op shims adapted from `tests/mock/` so Wi-Fi/LwIP consume 0 B of RAM.
 - **Build & test tooling:** `nosdk8266/build-nosdk.sh` (prints IRAM/DRAM/IROM/free-heap summary and invokes `esptool.py elf2image` if installed) and `nosdk8266/test_flash_fs.cpp`.
 
 ## Linked Memory Footprint (`MAIN_MHZ=160`)
+
+Corrected in V63hq: the figures below were measured on an earlier build, most likely the `NosdkFlashFS` draft (its `.bss` is about 9.5 KB larger). The committed LittleFS build (with the V63hq link fix) measures IRAM 3,388 B, DRAM 9,552 B (`.data` 976, `.bss` 8,576), free heap 66,224 B, IROM 352,000 B.
+
 - **IRAM (`.text`):** 3,260 / 32,768 B (9.9%)
 - **DRAM (`.data + .bss`):** 19,064 / 81,920 B (`.data` = 1,012 B, `.bss` = 18,048 B)
 - **DRAM free heap:** 56,712 B (55.38 KiB) contiguous at boot (6 KiB stack reserved)
 - **Flash (`.irom0.text`):** 334,664 / 983,040 B (326.8 KiB)
 
 ## Verification Status
-- **Source written:** `nosdk8266/` target, `NosdkFlashFS`, build script, docs.
-- **Host tests:** `nosdk8266/test_flash_fs.cpp` passed against a 4 MiB simulated SPI flash model (auto-format, 4-byte alignment checks, multi-sector R/W, `seek`, append, `truncate`, atomic `rename`, `openDir`, remount persistence, and ping-pong superblock corruption recovery).
-- **Xtensa cross-compile & link:** `minespclone_nosdk.elf` compiled and linked cleanly with `xtensa-lx106-elf-g++` (`MAIN_MHZ=160`); IRAM placement of `usbhost::tick` and `usbhost::sendLevels` and ELF `PT_LOAD` segments verified via `nm` and `readelf -l`.
+- **Source written:** `nosdk8266/` target, LittleFS wrapper (`shim/FS.h`), build script, docs.
+- **Host tests:** `nosdk8266/test_flash_fs.cpp` passes with LittleFS over a 4 MiB simulated SPI flash (auto-format, 4-byte alignment checks, multi-sector R/W, append, `r+` + `truncate`, `rename`, `openDir`, 80 files, remount persistence).
+- **Xtensa cross-compile & link:** as committed, the link failed on `__umulsidi3` (fixed in V63hq); the draft `minespclone_nosdk.elf` compiled and linked cleanly with `xtensa-lx106-elf-g++` (`MAIN_MHZ=160`); IRAM placement of `usbhost::tick` and `usbhost::sendLevels` and ELF `PT_LOAD` segments verified via `nm` and `readelf -l`.
 - **Hardware:** Not yet flashed or tested on real ESP8266 hardware.
 
 ## Credits
