@@ -8,64 +8,92 @@
      browser: web/sim_main.cpp over desktop/device_host.h, the same code as the desktop window
      (desktop/device_sdl.cpp). Built with Emscripten: build-sim.sh / build-sim.bat -> web/sim.js + web/sim.wasm.
      The renderer laboratory that used to be this page is renderlab.html. -->
-<style>
-  :root { --bg:#0f161e; --surface:#16202a; --border:#2b3c4e; --text:#e6edf3; --muted:#8fa3b8; --accent:#68b8b2; --warn:#e0a856; }
-  * { box-sizing: border-box; }
-  body { margin:0; padding:20px 24px 40px; background:var(--bg); color:var(--text); font:14px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif; }
-  header { display:flex; flex-wrap:wrap; gap:12px; align-items:baseline; margin-bottom:14px; }
-  h1 { font-size:18px; margin:0; }
-  nav a { color:var(--accent); margin-right:14px; text-decoration:none; }
-  .wrap { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
-  .screen { background:#000; border:1px solid var(--border); border-radius:8px; padding:12px; }
-  canvas { display:block; image-rendering:pixelated; image-rendering:crisp-edges; cursor:crosshair; outline:none; }
-  .side { flex:1; min-width:300px; max-width:640px; display:flex; flex-direction:column; gap:12px; }
-  .card { background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:12px; }
-  .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-  button { background:#1d2a37; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 10px; cursor:pointer; font:inherit; }
-  button.on { border-color:var(--accent); color:var(--accent); }
-  #log { height:300px; overflow:auto; margin:0; font:12px/1.35 ui-monospace,Consolas,monospace; white-space:pre-wrap; color:#c9d6e2; }
-  input[type=text] { flex:1; background:#0f161e; color:var(--text); border:1px solid var(--border); border-radius:6px; padding:5px 8px; font:12px ui-monospace,Consolas,monospace; }
-  kbd { background:#0f161e; border:1px solid var(--border); border-radius:4px; padding:0 4px; font-size:12px; }
-  .muted { color:var(--muted); }
-  #status.warn { color:var(--warn); }
-  table { border-collapse:collapse; } td { padding:1px 10px 1px 0; vertical-align:top; }
-</style>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="simulator.css">
 </head>
 <body>
-<header>
-  <h1>Minespclone · Device Simulator</h1>
-  <nav><a href="renderlab.html">Render Lab →</a><a href="map.html">Map →</a><a href="doc.html">Docs →</a></nav>
-</header>
-<div class="wrap">
-  <div class="screen"><canvas id="screen" width="128" height="128" tabindex="0"></canvas></div>
-  <div class="side">
-    <div class="card">
-      <div class="row">
-        <span class="muted">Display</span>
-        <button data-screen="0">TFT</button><button data-screen="1">OLED</button><button data-screen="2">OLED + TFT</button>
-        <span class="muted">Zoom</span><button data-zoom="3">3×</button><button data-zoom="4">4×</button><button data-zoom="5">5×</button>
+<div class="app">
+  <header class="topbar">
+    <div class="title-group">
+      <div class="title-row">
+        <h1>Minespclone<span class="badge">Simulator</span></h1>
       </div>
-      <p id="status" class="muted" style="margin:8px 0 0">Loading…</p>
+      <p>ESP8266 / SSD1306 / ST7735 firmware running in the browser</p>
     </div>
-    <div class="card">
-      <table>
-        <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>move · in menus: up / adjust / down</td></tr>
-        <tr><td><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></td><td>turn · in menus: adjust / move</td></tr>
-        <tr><td><kbd>Space</kbd> <kbd>Enter</kbd></td><td>jump (twice: fly) · in menus: select</td></tr>
-        <tr><td><kbd>Shift</kbd></td><td>sprint</td></tr>
-        <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>mine / place</td></tr>
-        <tr><td><kbd>M</kbd></td><td>menu</td></tr>
-        <tr><td><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd></td><td>block</td></tr>
-        <tr><td>click</td><td>capture the mouse: look around, left / right button mine / place, <kbd>Esc</kbd> to let go</td></tr>
-      </table>
-      <p class="muted" style="margin:8px 0 0">Worlds, logs and settings are kept in this browser (IndexedDB). Grey OLED: Experimental &gt; OLED Special Mode &gt; Grey Gameplay (OLED display); each plane's contrast shows in the picture.</p>
-    </div>
-    <div class="card">
-      <div class="row" style="justify-content:space-between"><b>Serial</b><span class="row"><button id="clearLog">Clear</button><button id="wipe">Erase saved data</button></span></div>
-      <pre id="log"></pre>
-      <div class="row"><input id="serialIn" type="text" placeholder="type to the device's serial (e.g. SSID=MyNet), Enter sends"></div>
-    </div>
-  </div>
+    <nav><a class="nav-link active" aria-current="page" href="simulator.html">Simulator</a><a class="nav-link" href="renderlab.html">Render Lab</a><a class="nav-link" href="map.html">Map</a><a class="nav-link" href="doc.html">Docs</a></nav>
+  </header>
+  <main class="wrap">
+    <section class="stage">
+      <div class="toolbar">
+        <div class="toolbar-row">
+          <div class="group">
+            <span class="label">Display</span>
+            <button data-screen="0">TFT</button><button data-screen="1">OLED</button><button data-screen="2">OLED + TFT</button>
+          </div>
+          <div class="group">
+            <span class="label">RAM</span>
+            <button data-ram="0">ESP8266 WiFi</button><button data-ram="1">ESP8266 NoWiFi</button><button data-ram="2">ESP32</button>
+          </div>
+          <div class="group">
+            <span class="label">Zoom</span>
+            <button data-zoom="fit">Fit</button><button data-zoom="3">3×</button><button data-zoom="4">4×</button><button data-zoom="5">5×</button>
+          </div>
+          <div class="group">
+            <button id="backMenu" type="button" title="Save &amp; return to main menu (M)">Back to Menu</button>
+            <button id="toggleTouch" type="button">Touch</button>
+            <button id="toggleNoSdk" type="button" title="Toggle WASI sim-nosdk.js runtime (?nosdk=1)">NoSDK</button>
+          </div>
+        </div>
+        <p id="status" class="muted">Loading…</p>
+      </div>
+      <div class="screen fit" id="screenBox"><canvas id="screen" width="128" height="128" tabindex="0"></canvas></div>
+      <div id="touchControls" hidden>
+        <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
+        <div class="touchSides">
+          <div class="touchStack touchLeft">
+            <button id="touchPick" type="button">Copy</button>
+            <button id="touchMine" type="button">Mine</button>
+            <button id="touchPlace" type="button">Place</button>
+          </div>
+          <div class="touchStack touchRight">
+            <button id="touchJump" type="button">Jump / OK</button>
+            <button id="touchSneak" type="button">Sneak</button>
+          </div>
+        </div>
+      </div>
+      <div id="touchBlocks" hidden>
+        <button type="button" data-block="1">1</button>
+        <button type="button" data-block="2">2</button>
+        <button type="button" data-block="3">3</button>
+        <button type="button" data-block="4">4</button>
+        <button type="button" data-block="5">5</button>
+      </div>
+    </section>
+    <aside class="side">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">Serial Console</span>
+          <div class="row"><button id="clearLog">Clear</button><button id="wipe">Erase saved data</button></div>
+        </div>
+        <pre id="log"></pre>
+        <div class="row"><input id="serialIn" type="text" placeholder="type to the device's serial (e.g. SSID=MyNet), Enter sends"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><span class="card-title">Controls</span></div>
+        <table>
+          <tr><td><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></td><td>move · in menus: up / adjust / down</td></tr>
+          <tr><td><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd></td><td>turn · in menus: adjust / move</td></tr>
+          <tr><td><kbd>Space</kbd> <kbd>Enter</kbd></td><td>jump (twice: fly) · in menus: select</td></tr>
+          <tr><td><kbd>Shift</kbd></td><td>sprint</td></tr>
+          <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>mine / place</td></tr>
+          <tr><td><kbd>M</kbd></td><td>menu (or use <b>Back to Menu</b> in toolbar)</td></tr>
+          <tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>block</td></tr>
+          <tr><td>click / touch</td><td>drag or capture mouse to look · Touch button toggles on-screen joystick &amp; actions</td></tr>
+        </table>
+        <p class="note">Worlds, logs and settings are kept in this browser (IndexedDB). Grey OLED: Experimental &gt; OLED Special Mode &gt; Grey Gameplay (OLED display).</p>
+      </div>
+    </aside>
+  </main>
 </div>
 <script src="sim.js"></script>
 <script>

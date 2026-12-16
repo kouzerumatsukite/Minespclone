@@ -1,3 +1,8 @@
+# V63hl — Web HTML/CSS decoupling cleanup
+**Timestamp:** 2026-12-16 02:30 WITA (UTC+08:00)
+Extracted inline `<style>` blocks from `web/doc.html`, `web/map.html`, `web/renderlab.html`, and `web/simulator.html` into a shared `web/theme.css` plus per-page stylesheets (`web/doc.css`, `web/map.css`, `web/renderlab.css`, `web/simulator.css`), removing ~1,900 lines of inline CSS with no visual or engine changes.
+Details: [V63hl_Web_Html_Css_Decoupling.md](version_history/V63hl_Web_Html_Css_Decoupling.md)
+
 # V63hk — Glass and cactus blocks
 **Timestamp:** 2026-12-15 21:30 WITA (UTC+08:00)
 Two new blocks take the last free 4-bit ids: 14 Glass (framed pale pane with glints) and 15 Cactus (ribbed cooler green with spines; palette entries 27–29). Keys 4 and 5 select them (serial, web controller, USB keyboard, SDL2, simulator); render lab palette, Chunk inspector, map.html and TFT styles have their colours. Glass is opaque to rays; no cactus in world generation yet. Firmware, `engine.wasm` rebuilt.
