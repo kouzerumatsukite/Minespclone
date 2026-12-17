@@ -627,8 +627,9 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
           const PoolSlot slot = col.slot_idx[sy];
           if (slot != res_last) { res_last = slot; resTouchSlot(slot); }
           size = hddaEmptySize(subchunk_pool[slot], vx & 7, ly, vz & 7);
-        } else if (MINESPCLONE_RESIDENCY_METRICS && !res_hole && resColumnUnknown(col, sy)) {
-          res_hole = true; resNoteHole();
+        } else if (resColumnUnknown(col, sy)) {   // V64b (R1): unloaded space
+          if (!res_hole) { res_hole = true; resNoteHole(); resNoteFirstUnknown(cx, cz, sy); }
+          if (unknown_fog && !out_hit) goto ray_miss;   // Fog: stop here, sky / fog colour
         }
         PROF(if(!out_hit) {++prof.visits; ++prof.size[size];});
         if (sweep_diagnostics && !out_hit) ++sweep_stats.chunk_tests;
@@ -1086,6 +1087,9 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
         if (!remaining) break;
       }
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
+      // V64b (R1): rows of unloaded subchunks; with Unknown Chunks = Fog they behave as solid and draw the sky colour.
+      const uint32_t unknownRows = resColumnUnknownRows(col);
+      const uint32_t fogRows = unknown_fog ? unknownRows : 0U;
       {
         bool jumped = false;
         constexpr int levels = 3;
@@ -1096,7 +1100,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           cachedX[level] = cx; cachedZ[level] = cz;
           LAB_SWEEP_PENDING(pending,3-level,1);
           if(level)LAB_SWEEP_PENDING(pending,4,1);
-          const uint32_t chunkY = sweepChunkY(col,size,vx&7,vz&7);
+          const uint32_t chunkY = sweepChunkY(col,size,vx&7,vz&7) | fogRows;   // V64b: Fog stops rays in unknown space
           if (sweep_diagnostics) ++sweep_stats.chunk_tests;
           const int nx = sx > 0 ? size-(vx&(size-1)) : (vx&(size-1))+1;
           const int nz = sz > 0 ? size-(vz&(size-1)) : (vz&(size-1))+1;
@@ -1105,17 +1109,19 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const bool xWins = bx < bz;
           const int32_t boundary = xWins ? bx : bz;
           const int32_t end = boundary < depthLimit ? boundary : depthLimit;
-          if (MINESPCLONE_RESIDENCY_METRICS && level == 0) {   // V64a (R0): a new 8x8 column; count a hole when a pending ray crosses unknown space
+          if (level == 0) {   // V64a (R0): a new 8x8 column; count a hole when a pending ray crosses unknown space
             resTouchColumn(col);
-            const uint8_t unknown = res_hole ? 0 : resColumnUnknownMask(col);
-            if (unknown) {
-              uint32_t bits = 0;
-              for (int u = 0; u < 4; ++u) if (unknown & (1U << u)) bits |= 0xFFU << (u * 8);
+            const uint32_t bits = res_hole ? 0 : unknownRows;
+            if (bits) {
               const int64_t lowA = eye36 + (int64_t)sweep_slope[last]*enter, lowB = eye36 + (int64_t)sweep_slope[last]*end;
               const int64_t highA = eye36 + (int64_t)sweep_slope[first]*enter, highB = eye36 + (int64_t)sweep_slope[first]*end;
               const int lo = (int)(((lowA < lowB ? lowA : lowB)-1)>>36);
               const int hi = (int)((highA > highB ? highA : highB)>>36);
-              if (bits & sweepRange(lo,hi)) { res_hole = true; resNoteHole(); }
+              const uint32_t met = bits & sweepRange(lo,hi);
+              if (met) {   // V64b (R1): the column's first unknown subchunks for R3
+                res_hole = true; resNoteHole();
+                for (int u = 0; u < MAX_SUB_Y; ++u) if (met & (0xFFUL << (u * 8))) resNoteFirstUnknown(vx >> 3, vz >> 3, u);
+              }
             }
           }
           bool reject = !chunkY;
@@ -1155,7 +1161,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
       }
       if (sweep_diagnostics) ++sweep_stats.fine_cells;
       LAB_SWEEP_PENDING(pending,12,1);
-      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7);
+      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) | fogRows;
       LAB_SWEEP_TRACE_EVENT(pending,10,vx,0,vz,enter,1,exit,occ);
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
@@ -1214,6 +1220,12 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
               hitAxis = 1;
               u = ox + (int32_t)(((int64_t)dx*t)>>16);
               v = oz + (int32_t)(((int64_t)dz*t)>>16);
+            }
+            if ((fogRows >> vy) & 1U) {   // V64b (R1): reached unloaded space with Fog on
+              dst[py] = renderSky(slope);
+              pending[word] &= ~(1U<<bit);
+              --remaining;
+              continue;
             }
             const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
             const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
@@ -1531,7 +1543,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                   const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,lanes.t[i],size,lanes.t[i],0);
                   PROF(++prof.size[size]);
-                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=MINESPCLONE_RESIDENCY_METRICS && !sc && resColumnUnknown(*col,y>>3);}
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!sc && resColumnUnknown(*col,y>>3);}
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
                 // hddaEmptySize()==0 already proves this voxel occupied.
@@ -1558,7 +1570,11 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
-                if(emptyUnknown) res_hole_lanes[(base+i)>>5]|=1U<<((base+i)&31);
+                if(emptyUnknown) {   // V64b (R1): first unknown subchunk of this lane; Fog stops the lane here
+                  const uint32_t laneBit=1U<<((base+i)&31); uint32_t &laneWord=res_hole_lanes[(base+i)>>5];
+                  if(!(laneWord&laneBit)) {laneWord|=laneBit; resNoteFirstUnknown(x>>3,z>>3,y>>3);}
+                  if(unknown_fog) {pending.clear(i); break;}   // strip_buf already holds the sky colour
+                }
                 LAB_PLANE_TRACE_EVENT(1,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;
@@ -1811,7 +1827,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                   const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
                   PROF(++prof.size[size]);
-                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=MINESPCLONE_RESIDENCY_METRICS && !sc && resColumnUnknown(*col,y>>3);}
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!sc && resColumnUnknown(*col,y>>3);}
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
                 // hddaEmptySize()==0 already proves this voxel occupied.
@@ -1838,7 +1854,11 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               if(Jump && emptySize>1 && (x&~(emptySize-1))==emptyX &&
                  (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ) {
                 LAB_COUNT(7);
-                if(emptyUnknown) res_hole_lanes[(base+i)>>5]|=1U<<((base+i)&31);
+                if(emptyUnknown) {   // V64b (R1): first unknown subchunk of this lane; Fog stops the lane here
+                  const uint32_t laneBit=1U<<((base+i)&31); uint32_t &laneWord=res_hole_lanes[(base+i)>>5];
+                  if(!(laneWord&laneBit)) {laneWord|=laneBit; resNoteFirstUnknown(x>>3,z>>3,y>>3);}
+                  if(unknown_fog) {pending.clear(i); break;}   // strip_buf already holds the sky colour
+                }
                 LAB_PLANE_TRACE_EVENT(1,x,y,z,a.t,emptySize,a.t,0);
                 const int em=xm?emptyX:emptyZ, en=xm?emptyZ:emptyX;
                 bool batched=false;

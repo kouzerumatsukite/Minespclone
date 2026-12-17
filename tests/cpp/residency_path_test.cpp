@@ -10,6 +10,7 @@
 #include "../../desktop/native_platform.h"
 #include "../../firmware/minespclone/engine.h"
 #include <filesystem>
+#include <cstring>
 
 static int g_fail = 0;
 #define CHECK(c) do { if (!(c)) { ++g_fail; std::fprintf(stderr, "[RESPATH] FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -68,15 +69,24 @@ static void frame(PhaseStats& st, float fwd, bool walkOnGround, bool mine) {
   st.frame();
 }
 
+// V64i: which chunk loading switches are off, for the report line.
+static const char* featureTag() {
+  static char t[48]; t[0] = 0;
+  static const struct { uint8_t f; const char* n; } k[] = {{RES_F_DEMAND, "demand"}, {RES_F_PREDICT, "predict"},
+    {RES_F_EVICT_VIEW, "evict"}, {RES_F_PRESAVE, "presave"}, {RES_F_COOLDOWN, "cooldown"}};
+  for (auto& e : k) if (!(res_features & e.f)) { std::strcat(t, " -"); std::strcat(t, e.n); }
+  return t;
+}
+
 static void report(int pool, const char* phase, const PhaseStats& st) {
   const uint32_t loads = pool_diag_loads - st.loads0, ev = pool_diag_evictions - st.evict0;
   const uint32_t reloads = pool_diag_recent_reloads - st.reloads0;
   const unsigned avg10 = st.frames ? (unsigned)((st.holes * 10 + st.frames / 2) / st.frames) : 0;
   std::fprintf(stderr,
-    "[RESPATH] pool=%d %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
+    "[RESPATH] pool=%d%s%s %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
     "loads=%u evictions=%u recent-reloads=%u thrash=%u%% shift-fill filled=%u unfilled=%u last=%lu max=%lu ms "
     "turn-fill last=%lu ms turns=%u\n",
-    pool, phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
+    pool, stream_order_view ? "" : " nearest", res_features == RES_F_ALL ? "" : featureTag(), phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
     (unsigned)loads, (unsigned)ev, (unsigned)reloads, loads ? (unsigned)(reloads * 100 / loads) : 0,
     (unsigned)(res_metrics.shift_filled - st.filled0), (unsigned)(res_metrics.shift_unfilled - st.unfilled0),
     (unsigned long)res_metrics.shift_fill_last_ms, (unsigned long)res_metrics.shift_fill_max_ms,
@@ -155,7 +165,265 @@ static void holeCountsPerRenderer() {
   renderer_mode = 0; vertical_sweep = false; cfg.interlaced_lcd = true;
 }
 
+// V64b (R1): Unknown chunks = Fog stops every renderer at unloaded space, Air keeps the old look, and each ray
+// marks only the first unloaded subchunk it meets (R3 will load those first).
+static unsigned frameHash(unsigned *differs, const uint16_t *other) {
+  unsigned h = 2166136261u, d = 0;
+  for (int i = 0; i < 128 * 128; ++i) { h = (h ^ native_framebuffer[i]) * 16777619u; if (other && other[i] != native_framebuffer[i]) ++d; }
+  if (differs) *differs = d;
+  return h;
+}
+static void writePpm(const char *name) {   // 128x128 RGB565 framebuffer as a PPM, for looking at Air / Fog by eye
+  FILE *f = std::fopen(name, "wb");
+  if (!f) return;
+  std::fprintf(f, "P6\n128 128\n255\n");
+  for (int i = 0; i < 128 * 128; ++i) {
+    const uint16_t c = native_framebuffer[i];
+    const unsigned char rgb[3] = { (unsigned char)((c >> 11) << 3), (unsigned char)(((c >> 5) & 63) << 2), (unsigned char)((c & 31) << 3) };
+    std::fwrite(rgb, 1, 3, f);
+  }
+  std::fclose(f);
+}
+static void unknownFog() {
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.6f)) >> 3;
+  static uint16_t air[128 * 128];
+  for (int mode = 0; mode < 4; ++mode) {   // HDDA, V-Sweep, Plane SoA, Plane AoS
+    renderer_mode = (uint8_t)mode; vertical_sweep = mode == 1;
+    if (mode >= 2) CHECK(preparePlaneLanes(plane_width));
+    cfg.interlaced_lcd = false;
+    player.yaw = 0.0f; player.pitch = 0.0f;
+    // All loaded: Fog and Air draw the same frame.
+    unknown_fog = 0; engineRenderViewport(); std::memcpy(air, native_framebuffer, sizeof(air));
+    unknown_fog = 1; engineRenderViewport();
+    unsigned sameDiff = 0; frameHash(&sameDiff, air);
+    CHECK(sameDiff == 0);
+    // Two unloaded subchunks in a row ahead (+X) at eye height.
+    world_chunks_frozen = true;
+    CHECK(unloadSubChunk(pcx + 1, psy, pcz));
+    CHECK(unloadSubChunk(pcx + 2, psy, pcz));
+    unknown_fog = 0; engineRenderViewport(); std::memcpy(air, native_framebuffer, sizeof(air));
+    char name[32];
+    std::snprintf(name, sizeof name, "unknown_r%d_air.ppm", mode); writePpm(name);
+    const bool airFirst = resFirstUnknownAt(pcx + 1, pcz, psy), airSecond = resFirstUnknownAt(pcx + 2, pcz, psy);
+    const unsigned airFirstCount = res_first_unknown_count;
+    unknown_fog = 1; engineRenderViewport();
+    unsigned fogDiff = 0; frameHash(&fogDiff, air);
+    std::snprintf(name, sizeof name, "unknown_r%d_fog.ppm", mode); writePpm(name);
+    const bool fogFirst = resFirstUnknownAt(pcx + 1, pcz, psy), fogSecond = resFirstUnknownAt(pcx + 2, pcz, psy);
+    std::fprintf(stderr, "[RESPATH] fog %-9s same-when-loaded=%s pixels-changed=%u first-unknown air=%u fog=%u "
+                 "first=%d/%d second=%d/%d\n", rendererName(), sameDiff == 0 ? "yes" : "no", fogDiff,
+                 airFirstCount, (unsigned)res_first_unknown_count, airFirst, fogFirst, airSecond, fogSecond);
+    CHECK(fogDiff > 0);               // Fog hides what Air showed through the hole
+    CHECK(airFirst && fogFirst);      // the first unloaded subchunk is requested in both modes
+    CHECK(!airSecond && !fogSecond);  // the one behind it is not
+    world_chunks_frozen = false;
+    for (int i = 0; i < 40; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    CHECK(worldSubChunkIsKnown(pcx + 1, psy, pcz) && worldSubChunkIsKnown(pcx + 2, psy, pcz));
+  }
+  unknown_fog = 0;
+  releasePlaneLanes();
+  renderer_mode = 0; vertical_sweep = false; cfg.interlaced_lcd = true;
+}
+
+// V64c (R2): every window column gets a summary within a few ticks, sky subchunks above it are set empty from it,
+// and a stored record (an edit up in the sky) still wins over the prediction.
+static void predictedEmpty() {
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  const int cols = active_cols_xz * active_cols_xz;
+  CHECK(resSummaryCount() == cols);
+  const unsigned streamed = res_predicted;
+  // A column whose top subchunk is predicted empty.
+  int ex = -1, ez = -1;
+  const int sky = active_sub_y - 1;
+  for (int cz = 0; cz < active_cols_xz && ex < 0; ++cz) for (int cx = 1; cx < active_cols_xz && ex < 0; ++cx)   // not column 0: it leaves on the shift below
+    if (resPredictEmpty(cx, sky, cz) && resPredictEmpty((cx + 1) % active_cols_xz, sky, cz)) { ex = cx; ez = cz; }
+  CHECK(ex >= 0);
+  if (ex < 0) return;
+  const int ox = (ex + 1) % active_cols_xz;
+  // Unedited: unload and reload, it comes back empty without the generator.
+  CHECK(unloadSubChunk(ox, sky, ez));
+  const unsigned before = res_predicted;
+  CHECK(loadSubChunkResult(ox, sky, ez, "test") == LOAD_OK);
+  CHECK(res_predicted == before + 1);
+  CHECK(chunkSubChunkResidency(getRingColumn(ox, ez), sky) == SUBCHUNK_RESIDENT_EMPTY);
+  // Edited: a block placed up in the sky, saved and unloaded, loads back from storage.
+  const int x = ex * 8 + 3, y = sky * 8 + 5, z = ez * 8 + 4;
+  CHECK(worldSetVoxel(x, y, z, BLOCK_STONE));
+  CHECK(unloadSubChunk(ex, sky, ez));            // saves the dirty column first
+  CHECK(worldGetVoxel(x, y, z) == BLOCK_AIR);    // unloaded reads as air
+  const unsigned before2 = res_predicted;
+  CHECK(loadSubChunkResult(ex, sky, ez, "test") == LOAD_OK);
+  CHECK(res_predicted == before2);               // not predicted: the stored record was read
+  CHECK(worldGetVoxel(x, y, z) == BLOCK_STONE);
+  // A ring shift keeps the summaries of the columns that stay and recomputes only the new edge.
+  CHECK(shiftWorldRing(1, 0));
+  CHECK(resSummaryCount() == cols - active_cols_xz);
+  for (int i = 0; i < 40; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  CHECK(resSummaryCount() == cols);
+  std::fprintf(stderr, "[RESPATH] predict summaries=%d/%d predicted-while-streaming=%u stored-edit-kept=%s\n",
+               resSummaryCount(), cols, streamed, worldGetVoxel(x - 8, y, z) == BLOCK_STONE ? "yes" : "no");
+  CHECK(worldGetVoxel(x - 8, y, z) == BLOCK_STONE);   // the edit, one column over after the +X shift
+}
+
 // The shift timer closes when the incoming edge is resident, and counts an edge that never filled.
+// V64d (R3): with Load order View, a subchunk the rays asked for loads before an equally near one behind the player,
+// the protection bubble loads before both, and once the first unloaded subchunk on a ray is in, the next frame asks
+// for the one behind it. Load order Nearest keeps the V63 order (the one behind, earlier in the scan, first).
+static void loadOrder() {
+  for (int view = 1; view >= 0; --view) {
+    CHECK(newWorld(0));
+    stream_order_view = (uint8_t)view;
+    for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.0f)) >> 3;
+    CHECK(pcx >= 1 && pcx + 2 < active_cols_xz);
+    player.yaw = 0.0f; player.pitch = 0.0f; cfg.interlaced_lcd = false;
+    world_chunks_frozen = true;
+    CHECK(unloadSubChunk(pcx - 1, psy, pcz));        // behind the player
+    CHECK(unloadSubChunk(pcx + 1, psy, pcz));        // ahead, same distance, first unloaded on the rays
+    CHECK(unloadSubChunk(pcx + 2, psy, pcz));        // behind that one on the same rays
+    const int feet = ((int)floorf(player.y)) >> 3, below = feet > 0 ? feet - 1 : 0;
+    // View only: the subchunk under the feet (bubble) is as near as the one behind and must still come first.
+    const bool belowUnloaded = view && unloadSubChunk(pcx, below, pcz);
+    engineRenderViewport();
+    CHECK(resFirstUnknownAt(pcx + 1, pcz, psy));
+    CHECK(!resFirstUnknownAt(pcx + 2, pcz, psy));
+    world_chunks_frozen = false;
+    const uint16_t bubble0 = res_class_loads[RES_CLASS_BUBBLE], demand0 = res_class_loads[RES_CLASS_DEMAND];
+    if (belowUnloaded) {
+      g_now += 100; update3DChunkStreaming(1, "stream");
+      CHECK(worldSubChunkIsKnown(pcx, below, pcz));
+      CHECK(res_class_loads[RES_CLASS_BUBBLE] == bubble0 + 1);
+    }
+    g_now += 100; update3DChunkStreaming(1, "stream");
+    const bool aheadFirst = worldSubChunkIsKnown(pcx + 1, psy, pcz), behindFirst = worldSubChunkIsKnown(pcx - 1, psy, pcz);
+    world_chunks_frozen = true; engineRenderViewport(); world_chunks_frozen = false;
+    const bool nextAsked = resFirstUnknownAt(pcx + 2, pcz, psy);
+    std::fprintf(stderr, "[RESPATH] load order %-7s bubble-first=%s then ahead=%d behind=%d next-on-ray-asked=%d "
+                 "loads bubble=%u demand=%u\n", view ? "view" : "nearest", belowUnloaded ? "yes" : "n/a",
+                 aheadFirst, behindFirst, nextAsked, (unsigned)(res_class_loads[RES_CLASS_BUBBLE] - bubble0),
+                 (unsigned)(res_class_loads[RES_CLASS_DEMAND] - demand0));
+    if (view) {
+      CHECK(aheadFirst && !behindFirst && res_class_loads[RES_CLASS_DEMAND] == demand0 + 1);
+      CHECK(nextAsked);                                // the request moved outwards along the rays
+    } else {
+      CHECK(behindFirst && !aheadFirst);
+    }
+    for (int i = 0; i < 40; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    CHECK(worldSubChunkIsKnown(pcx - 1, psy, pcz) && worldSubChunkIsKnown(pcx + 2, psy, pcz));
+  }
+  stream_order_view = 1; cfg.interlaced_lcd = true;
+}
+
+// V64e (R4): with Load Order View and a full pool, background (rest) loads never evict, a victim that is neither on
+// screen lately nor in the view cone goes first, and a clean one before a dirty one.
+static void evictOrder() {
+  CHECK(newWorld(28));
+  stream_order_view = 1; cfg.interlaced_lcd = false; player.yaw = 0.0f; player.pitch = -0.12f;
+  for (int i = 0; i < 60; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); engineRenderViewport(); }
+  CHECK(poolFreeCount() <= EMERGENCY_MIN_FREE_SLOTS + 1);
+  const int pcx = ((int)floorf(player.x)) >> 3, pcz = ((int)floorf(player.z)) >> 3;
+  const int psy = ((int)floorf(player.y + 1.0f)) >> 3;
+  StreamOrder o; streamOrderPrepare(o, pcx, pcz);
+  // Victims a demand load may take: loaded, not seen lately, ranked below demand, outside the protection envelope.
+  int pminx, pmaxx, pminy, pmaxy, pminz, pmaxz;
+  worldPlayerProtectionBounds(pminx, pmaxx, pminy, pmaxy, pminz, pmaxz);
+  int victims = 0, idle = 0, keep_cx = -1, keep_cz = -1;
+  bool victim_col[MAX_COLS_XZ][MAX_COLS_XZ] = {};
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
+    const ChunkColumn &col = getRingColumn(cx, cz);
+    for (int sy = 0; sy < active_sub_y; ++sy) if ((col.nonempty_mask >> sy) & 1U) {
+      const uint8_t k = streamOrderClass(o, cx, sy, cz);
+      if (resSlotSeen(col.slot_idx[sy]) || k <= RES_CLASS_DEMAND) continue;
+      if (worldSubChunkProtectsPlayer(cx, sy, cz, pminx, pmaxx, pminy, pmaxy, pminz, pmaxz)) continue;
+      ++victims; victim_col[cx][cz] = true; keep_cx = cx; keep_cz = cz;
+      if (k == RES_CLASS_REST) ++idle;
+    }
+  }
+  const int used0 = active_pool_slots - poolFreeCount();
+  CHECK(!evictForLoad(o, pcx, psy, pcz, RES_CLASS_REST, 0, "test", "test"));   // background never evicts
+  CHECK(active_pool_slots - poolFreeCount() == used0);
+  // Clean before dirty: with no idle victim, edit every victim column but one; the victim must come from that one.
+  int dirtied = 0;
+  if (idle == 0 && victims > 0)
+    for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)
+      if (victim_col[cx][cz] && !(cx == keep_cx && cz == keep_cz)) {
+        const ChunkColumn &col = getRingColumn(cx, cz);
+        for (int sy = 0; sy < active_sub_y; ++sy) if ((col.nonempty_mask >> sy) & 1U) {
+          worldSetVoxel(cx * 8 + 3, sy * 8 + 3, cz * 8 + 3, BLOCK_STONE, false);   // an edit marks the column dirty
+          if (getRingColumn(cx, cz).dirty) ++dirtied;
+          break;
+        }
+      }
+  const uint8_t keep_mask0 = keep_cx >= 0 ? getRingColumn(keep_cx, keep_cz).nonempty_mask : 0;
+  const uint16_t unseen0 = res_evict_unseen, dirty0 = res_evict_dirty, seen0 = res_evict_seen;
+  const bool ev = evictForLoad(o, pcx, psy, pcz, RES_CLASS_DEMAND, 0, "test", "test");
+  std::fprintf(stderr, "[RESPATH] evict order: victims=%d idle=%d dirtied=%d, demand load evicted=%d unseen=%u dirty=%u seen=%u\n",
+               victims, idle, dirtied, ev, (unsigned)(res_evict_unseen - unseen0), (unsigned)(res_evict_dirty - dirty0),
+               (unsigned)(res_evict_seen - seen0));
+  CHECK(victims > 0 && ev);
+  CHECK(res_evict_unseen == unseen0 + 1 && res_evict_seen == seen0);   // an unseen one went
+  if (dirtied > 0) {
+    CHECK(res_evict_dirty == dirty0);                                   // a clean one went...
+    CHECK(getRingColumn(keep_cx, keep_cz).nonempty_mask != keep_mask0); // ...from the one clean victim column
+  }
+  cfg.interlaced_lcd = true;
+}
+
+// V64i: each Chunk Loading switch turns off its part only.
+static void featureSwitches() {
+  // Predict empty off: a predictable sky subchunk is generated, not predicted.
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  const int sky = active_sub_y - 1;
+  int ex = -1, ez = -1;
+  for (int cz = 0; cz < active_cols_xz && ex < 0; ++cz) for (int cx = 0; cx < active_cols_xz && ex < 0; ++cx)
+    if (resPredictEmpty(cx, sky, cz)) { ex = cx; ez = cz; }
+  CHECK(ex >= 0);
+  if (ex >= 0) {
+    res_features = RES_F_ALL & ~RES_F_PREDICT;
+    CHECK(unloadSubChunk(ex, sky, ez));
+    const unsigned p0 = res_predicted;
+    CHECK(loadSubChunkResult(ex, sky, ez, "test") == LOAD_OK);
+    CHECK(res_predicted == p0);                                    // generated, not predicted
+    CHECK(worldSubChunkIsKnown(ex, sky, ez));
+    res_features = RES_F_ALL;
+    CHECK(unloadSubChunk(ex, sky, ez));
+    CHECK(loadSubChunkResult(ex, sky, ez, "test") == LOAD_OK);
+    CHECK(res_predicted == p0 + 1);                                // back on: predicted again
+  }
+  // Ray demand off: the first unloaded subchunk on the rays is still marked, but ranks as view cone / rest.
+  const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.0f)) >> 3;
+  player.yaw = 0.0f; player.pitch = 0.0f; cfg.interlaced_lcd = false;
+  world_chunks_frozen = true;
+  CHECK(unloadSubChunk(pcx + 1, psy, pcz));
+  engineRenderViewport();
+  world_chunks_frozen = false;
+  CHECK(resFirstUnknownAt(pcx + 1, pcz, psy));
+  StreamOrder o; streamOrderPrepare(o, pcx, pcz);
+  CHECK(streamOrderClass(o, pcx + 1, psy, pcz) == RES_CLASS_DEMAND);
+  res_features = RES_F_ALL & ~RES_F_DEMAND;
+  CHECK(streamOrderClass(o, pcx + 1, psy, pcz) > RES_CLASS_DEMAND);
+  res_features = RES_F_ALL; cfg.interlaced_lcd = true;
+  // Edge pre-save off: an edit at the outgoing edge waits for the shift instead of a background save.
+  for (int off = 1; off >= 0; --off) {
+    CHECK(newWorld(0));
+    for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    res_features = off ? (uint8_t)(RES_F_ALL & ~RES_F_PRESAVE) : (uint8_t)RES_F_ALL;
+    player.x = (float)((active_cols_xz / 2 + 1) * 8 + 4);   // east of the centre column: a +X shift drops column 0
+    const int x = 2, z = (active_cols_xz / 2) * 8 + 2, y = groundY() + 1;
+    CHECK(worldSetVoxel(x, y, z, BLOCK_STONE, false));
+    const uint16_t pre0 = res_edge_presaves;
+    for (int i = 0; i < 60; ++i) { g_now += 100; serviceDirtySaveQueue(g_now); }
+    std::fprintf(stderr, "[RESPATH] edge pre-save %s: background edge saves %u\n", off ? "off" : "on ",
+                 (unsigned)(res_edge_presaves - pre0));
+    if (off) CHECK(res_edge_presaves == pre0); else CHECK(res_edge_presaves > pre0);
+  }
+  res_features = RES_F_ALL;
+}
+
 static void shiftTimer() {
   CHECK(newWorld(0));
   for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
@@ -180,8 +448,23 @@ int main() {
                (unsigned)(sizeof(res_metrics) + sizeof(res_touched)), (unsigned)sizeof(res_metrics),
                (unsigned)sizeof(res_touched), MAX_POOL_SLOTS);
   holeCountsPerRenderer();
+  unknownFog();
+  predictedEmpty();
+  loadOrder();
+  evictOrder();
   shiftTimer();
   for (int pool : {104, 28, 20}) runPath(pool);
+  // V64d (R3): the same path with Load order Nearest (the V63 order), for comparison on every run.
+  stream_order_view = 0;
+  for (int pool : {28, 20}) runPath(pool);
+  stream_order_view = 1;
+  // V64i: the 20-slot path with one Chunk Loading switch off at a time, then all five off.
+  for (uint8_t f : {RES_F_DEMAND, RES_F_PREDICT, RES_F_EVICT_VIEW, RES_F_PRESAVE, RES_F_COOLDOWN, RES_F_ALL}) {
+    res_features = (uint8_t)(RES_F_ALL & ~f);
+    runPath(20);
+  }
+  res_features = RES_F_ALL;
+  featureSwitches();   // last: its edits are saved, so earlier runs keep their baselines
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);
   return g_fail ? 1 : 0;
 }

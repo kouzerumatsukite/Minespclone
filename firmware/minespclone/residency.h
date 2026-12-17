@@ -38,7 +38,59 @@ struct ResidencyMetrics {
   uint32_t turn_fill_last_ms, turn_fill_max_ms;
 };
 static ResidencyMetrics res_metrics = {};
-static uint8_t res_touched[MINESPCLONE_RESIDENCY_METRICS ? (MAX_POOL_SLOTS + 7) / 8 : 1];
+// Always present since V64e: R4 eviction builds on it (the metrics switch only drops the counts).
+static uint8_t res_touched[(MAX_POOL_SLOTS + 7) / 8];
+// V64e (R4): "touched lately". The frame bitmap is ORed into res_seen[res_seen_cur] at each frame end; every
+// RES_SEEN_FRAMES frames the other one is cleared and becomes current, so a slot counts as seen when the renderer read
+// it within the last 8..16 frames. A slot that just loaded counts as seen too (grace until it has been drawn).
+// The halves also turn over after RES_SEEN_MAX_MS without frames (menus, no display), so "seen" never sticks.
+// 2 x 18 B on the ESP8266.
+static constexpr uint8_t RES_SEEN_FRAMES = 8;
+static constexpr uint32_t RES_SEEN_MAX_MS = 1000;
+static uint8_t res_seen[2][(MAX_POOL_SLOTS + 7) / 8];
+static uint8_t res_seen_cur = 0, res_seen_frames = 0;
+static uint32_t res_seen_turn_ms = 0;
+static void resSeenTurn(uint32_t now) {
+  res_seen_frames = 0; res_seen_turn_ms = now;
+  res_seen_cur ^= 1U;
+  memset(res_seen[res_seen_cur], 0, sizeof(res_seen[0]));
+}
+static uint16_t res_evict_unseen = 0, res_evict_seen = 0, res_evict_dirty = 0;   // view-order evictions since start
+// V64f (R5): background saves of the edge the next ring shift drops, and subchunks a shift still had to save itself.
+static uint16_t res_edge_presaves = 0, res_shift_saves = 0;
+// V64b (R1): Render > Unknown Chunks. 0 Air: rays pass through unloaded subchunks (the V63 look). 1 Fog: rays stop
+// at the first unloaded subchunk and draw the sky / fog colour. Not part of the metrics switch.
+static uint8_t unknown_fog = 0;
+// V64i: one switch per V64 loading feature (Settings > Engine > Chunk Loading, renderlab Chunk inspector buttons).
+// All on by default. A switch that is off puts back the V63 behaviour for that part only; Load order and Unknown
+// chunks keep their own settings.
+enum : uint8_t {
+  RES_F_DEMAND = 1,      // R3: a ray's first unloaded subchunk is a load request (class DEMAND)
+  RES_F_PREDICT = 2,     // R2: subchunks above everything the generator can place load as empty without it
+  RES_F_EVICT_VIEW = 4,  // R4: a full pool evicts unseen / off-cone / clean first (off: farthest, as Nearest)
+  RES_F_PRESAVE = 8,     // R5: background saves of the edge the next ring shift drops
+  RES_F_COOLDOWN = 16,   // V64h: view cone / rest prefetch skips what was evicted in the last few seconds
+  RES_F_ALL = 31
+};
+static uint8_t res_features = RES_F_ALL;
+// V64b (R1): subchunks where screen rays first met unloaded space in the last frame, window-local (cx, cz, sy),
+// one bit each (18 B on the ESP8266). R3 turns them into load requests. Cleared each frame and on a ring shift.
+static constexpr unsigned RES_FIRST_BITS = (unsigned)MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;
+static uint8_t res_first_unknown[(RES_FIRST_BITS + 7) / 8];
+static uint16_t res_first_unknown_count = 0;   // set bits after the last frame
+// V64c (R2): per window column, the lowest terrain of its 64 block columns and the highest block the generator can
+// place in it (terrain, water, trees reaching in from 4 blocks around). Same physical ring index as world_cols, so a
+// ring shift only invalidates the incoming edge. A subchunk whose bottom is above `top` is empty without generating.
+struct ResColumnSummary { uint8_t low, top; };
+static constexpr uint8_t RES_SUM_NONE = 0xFF;   // top: not computed yet
+static ResColumnSummary res_col_sum[MAX_COLS_XZ][MAX_COLS_XZ];
+static uint32_t res_sum_key = 0;                // world and window placement the summaries were computed for
+static uint16_t res_predicted = 0;              // subchunks set empty from a summary since the world started
+// V64d (R3): load order classes (lower loads first; nearest first within a class) and loads per class since the
+// world started, for [RESIDENCY] and the Memory view (10 B).
+enum : uint8_t { RES_CLASS_BUBBLE = 0, RES_CLASS_DEMAND, RES_CLASS_CONE_SURFACE, RES_CLASS_CONE, RES_CLASS_REST,
+                 RES_CLASS_COUNT };
+static uint16_t res_class_loads[RES_CLASS_COUNT];
 static constexpr uint32_t RES_TURN_WINDOW_MS = 2000UL;  // a turn must happen within this time
 static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts as "turned around"
 
@@ -55,12 +107,29 @@ static inline uint8_t resColumnUnknownMask(const ChunkColumn &col) {
   for (int sy = 0; sy < active_sub_y; ++sy) if (((r >> (2 * sy + 1)) & 1U) == 0U) m |= (uint8_t)(1U << sy);
   return m;
 }
+// Bits 8*sy..8*sy+7 set for every unloaded subchunk of the column (the 32-row layout of sweepOccupancy()).
+static inline uint32_t resColumnUnknownRows(const ChunkColumn &col) {
+  const uint8_t m = resColumnUnknownMask(col);
+  uint32_t rows = 0;
+  for (int sy = 0; sy < MAX_SUB_Y; ++sy) if (m & (1U << sy)) rows |= 0xFFUL << (sy * 8);
+  return rows;
+}
+static inline void resNoteFirstUnknown(int cx, int cz, int sy) {
+  const unsigned i = ((unsigned)cz * MAX_COLS_XZ + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  res_first_unknown[i >> 3] |= (uint8_t)(1U << (i & 7));
+}
+static inline bool resFirstUnknownAt(int cx, int cz, int sy) {
+  const unsigned i = ((unsigned)cz * MAX_COLS_XZ + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  return (res_first_unknown[i >> 3] >> (i & 7)) & 1U;
+}
 static inline void resTouchSlot(PoolSlot slot) {
-#if MINESPCLONE_RESIDENCY_METRICS
   res_touched[slot >> 3] |= (uint8_t)(1U << (slot & 7));
-#else
-  (void)slot;
-#endif
+}
+static inline bool resSlotSeen(PoolSlot slot) {   // V64e (R4)
+  return ((res_seen[0][slot >> 3] | res_seen[1][slot >> 3]) >> (slot & 7)) & 1U;
+}
+static inline void resSlotLoaded(PoolSlot slot) {   // V64e (R4): a fresh load counts as seen
+  if (slot < MAX_POOL_SLOTS) res_seen[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));
 }
 static inline void resNoteHole() {
 #if MINESPCLONE_RESIDENCY_METRICS
@@ -77,19 +146,16 @@ static inline void resAddHoles(unsigned n) {
 }
 // Marks every data slot of a column (V-Sweep reads them all when it enters the column).
 static inline void resTouchColumn(const ChunkColumn &col) {
-#if MINESPCLONE_RESIDENCY_METRICS
   uint32_t bits = col.nonempty_mask;
   while (bits) { const int sy = __builtin_ctz(bits); bits &= bits - 1; resTouchSlot(col.slot_idx[sy]); }
-#else
-  (void)col;
-#endif
 }
 
 // ---- frame, shift and streaming hooks ----------------------------------------------------------------------
 static void resFrameBegin() {
+  memset(res_first_unknown, 0, sizeof(res_first_unknown));
+  memset(res_touched, 0, sizeof(res_touched));
 #if MINESPCLONE_RESIDENCY_METRICS
   res_metrics.frame_holes = 0;
-  memset(res_touched, 0, sizeof(res_touched));
 #endif
 }
 
@@ -100,6 +166,16 @@ static unsigned resTouchedCount() {
 }
 
 static void resFrameEnd(uint32_t now) {
+  {
+    unsigned n = 0;
+    for (unsigned i = 0; i < sizeof(res_first_unknown); ++i) n += (unsigned)__builtin_popcount(res_first_unknown[i]);
+    res_first_unknown_count = (uint16_t)n;
+  }
+  {  // V64e (R4): fold this frame into "seen lately", rotate every RES_SEEN_FRAMES frames
+    uint8_t *seen = res_seen[res_seen_cur];
+    for (unsigned i = 0; i < sizeof(res_touched); ++i) seen[i] |= res_touched[i];
+    if (++res_seen_frames >= RES_SEEN_FRAMES || (uint32_t)(now - res_seen_turn_ms) >= RES_SEEN_MAX_MS) resSeenTurn(now);
+  }
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   m.last_holes = m.frame_holes;
@@ -148,6 +224,7 @@ static int resShiftEdgeMissing() {
 
 // Called after the streamer ran (every physics tick): closes the shift timer once the edge is resident.
 static void resStreamTickEnd(uint32_t now) {
+  if ((uint32_t)(now - res_seen_turn_ms) >= RES_SEEN_MAX_MS) resSeenTurn(now);   // V64e: no frames lately
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   if (!m.shift_axis) return;
@@ -164,8 +241,13 @@ static void resStreamTickEnd(uint32_t now) {
 #endif
 }
 
-// Called after a successful ring shift. new_local is the incoming edge's local column (X shift) or row (Z shift).
-static void resNoteShift(int axis, int new_local, uint32_t now) {
+static void resSummaryShift(int axis, int new_local, int delta);
+// Called after a successful ring shift. new_local is the incoming edge's local column (X shift) or row (Z shift),
+// delta the shift (+1 / -1) on that axis.
+static void resNoteShift(int axis, int new_local, int delta, uint32_t now) {
+  memset(res_first_unknown, 0, sizeof(res_first_unknown));   // window-local positions moved
+  res_first_unknown_count = 0;
+  resSummaryShift(axis, new_local, delta);
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   if (m.shift_axis) ++m.shift_unfilled;            // the previous edge was still filling
@@ -182,22 +264,131 @@ static void resReset() {
   res_metrics = ResidencyMetrics{};
   res_metrics.turn_ref_yaw = player.yaw;
   memset(res_touched, 0, sizeof(res_touched));
+  memset(res_first_unknown, 0, sizeof(res_first_unknown));
+  res_first_unknown_count = 0;
+  memset(res_col_sum, 0xFF, sizeof(res_col_sum));   // V64c
+  res_sum_key = 0; res_predicted = 0;
+  memset(res_class_loads, 0, sizeof(res_class_loads));   // V64d
+  memset(res_seen, 0, sizeof(res_seen)); res_seen_cur = 0; res_seen_frames = 0; res_seen_turn_ms = 0;   // V64e
+  res_evict_unseen = res_evict_seen = res_evict_dirty = 0;
+  res_edge_presaves = res_shift_saves = 0;   // V64f
 }
 
+static int resSummaryCount();
 static void resReport(bool reset_window) {
 #if MINESPCLONE_RESIDENCY_METRICS
   ResidencyMetrics &m = res_metrics;
   const unsigned avg10 = m.win_frames ? (unsigned)((m.win_holes_sum * 10UL + m.win_frames / 2) / m.win_frames) : 0U;
-  platformSerialPrintf("[RESIDENCY] frames=%lu holes/frame avg=%u.%u max=%u last=%u frames-with-holes=%lu touched=%u max=%u\n",
+  platformSerialPrintf("[RESIDENCY] frames=%lu holes/frame avg=%u.%u max=%u last=%u frames-with-holes=%lu touched=%u max=%u first-unknown=%u unknown-fog=%u\n",
     (unsigned long)m.win_frames, avg10 / 10U, avg10 % 10U, (unsigned)m.win_holes_max, (unsigned)m.last_holes,
-    (unsigned long)m.win_frames_with_holes, (unsigned)m.last_touched, (unsigned)m.win_touched_max);
-  platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u\n",
+    (unsigned long)m.win_frames_with_holes, (unsigned)m.last_touched, (unsigned)m.win_touched_max,
+    (unsigned)res_first_unknown_count, (unsigned)unknown_fog);
+  platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u predicted-empty=%u summaries=%u edge-presaves=%u shift-saves=%u\n",
     (unsigned long)m.shift_fill_last_ms, (unsigned long)m.shift_fill_max_ms, (unsigned)m.shift_filled,
     (unsigned)m.shift_unfilled, (unsigned)(m.shift_axis != 0),
     (unsigned long)m.turn_fill_last_ms, (unsigned long)m.turn_fill_max_ms, (unsigned)m.turns,
-    (unsigned)m.turn_unfilled, (unsigned)m.turn_active);
+    (unsigned)m.turn_unfilled, (unsigned)m.turn_active, (unsigned)res_predicted, (unsigned)resSummaryCount(),
+    (unsigned)res_edge_presaves, (unsigned)res_shift_saves);
+  platformSerialPrintf("[RESIDENCY] load-order=%s loads bubble=%u demand=%u cone-surface=%u cone=%u rest=%u evict unseen=%u seen=%u dirty=%u\n",
+    stream_order_view ? "view" : "nearest", (unsigned)res_class_loads[RES_CLASS_BUBBLE],
+    (unsigned)res_class_loads[RES_CLASS_DEMAND], (unsigned)res_class_loads[RES_CLASS_CONE_SURFACE],
+    (unsigned)res_class_loads[RES_CLASS_CONE], (unsigned)res_class_loads[RES_CLASS_REST],
+    (unsigned)res_evict_unseen, (unsigned)res_evict_seen, (unsigned)res_evict_dirty);
   if (!reset_window) return;
   m.win_frames = m.win_holes_sum = m.win_frames_with_holes = 0;
   m.win_holes_max = m.win_touched_max = 0;
 #endif
+}
+
+// ---- V64c (R2): column summaries and empty prediction ------------------------------------------------------------
+static inline ResColumnSummary &resSummary(int cx, int cz) {   // window-local column, physical ring slot
+  int rx = (cx + ring_origin_cx) % active_cols_xz, rz = (cz + ring_origin_cz) % active_cols_xz;
+  if (rx < 0) rx += active_cols_xz;
+  if (rz < 0) rz += active_cols_xz;
+  return res_col_sum[rz][rx];
+}
+// Everything a summary depends on: where the window sits (offset, ring origin, size) and the world's generator inputs.
+static uint32_t resSummaryKeyAt(int32_t ox, int32_t oz, int rcx, int rcz) {
+  uint32_t h = 2166136261u;
+  const uint32_t parts[6] = { (uint32_t)ox, (uint32_t)oz,
+    (uint32_t)rcx | ((uint32_t)rcz << 8) | ((uint32_t)active_cols_xz << 16) | ((uint32_t)active_world_h << 24),
+    worldSeed, (uint32_t)cfg.world_preset | ((uint32_t)generatorVersion << 8) | ((uint32_t)cfg.water_level << 16)
+               | ((uint32_t)cfg.base_ground << 24), (uint32_t)active_sub_y };
+  for (unsigned i = 0; i < 6; ++i) h = (h ^ parts[i]) * 16777619u;
+  return h | 1U;   // 0 means "nothing computed"
+}
+static inline uint32_t resSummaryKey() { return resSummaryKeyAt(stream_offset_x, stream_offset_z, ring_origin_cx, ring_origin_cz); }
+
+// Lowest terrain and highest possible block of the 8x8 block columns starting at world (bx, bz). Mirrors what
+// generateSubchunk() can place above the terrain, erring high: water up to the water level, a v2+ tree from any
+// candidate origin within 4 blocks (trunk + 2 crown, no density or climate test), a v0/v1 tree 6 above.
+static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
+  int low = 255, high = 0;
+  for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x) {
+    const int h = terrainHeight((int)bx + x, (int)bz + z);
+    if (h < low) low = h;
+    if (h > high) high = h;
+  }
+  int top = high;
+  if (cfg.world_preset != 3) {
+    if (cfg.water_level > top) top = cfg.water_level;
+    if (generatorVersion >= 2) {
+      const int radius = 4;
+      for (int cz = noiseCell((int)bz - radius, 8); cz <= noiseCell((int)bz + 7 + radius, 8); ++cz)
+        for (int cx = noiseCell((int)bx - radius, 8); cx <= noiseCell((int)bx + 7 + radius, 8); ++cx) {
+          const uint32_t pos = hash2d(cx, cz, fieldSeed(2003));
+          const int wx = cx * 8 + int(pos & 7), wz = cz * 8 + int((pos >> 3) & 7);
+          if (wx < bx - radius || wx > bx + 7 + radius || wz < bz - radius || wz > bz + 7 + radius) continue;
+          const int h = terrainHeight(wx, wz);
+          if (h >= 25 || h <= cfg.water_level + 1) continue;   // treeAllowed() needs both
+          int trunk = 3 + int(hash2d(wx, wz, fieldSeed(2005)) % 5);
+          if (h + trunk + 2 >= active_world_h) trunk = active_world_h - h - 3;
+          if (trunk < 3) continue;
+          if (h + trunk + 2 > top) top = h + trunk + 2;
+        }
+    } else if (high + 6 > top) top = high + 6;
+  }
+  if (top > 254) top = 254;
+  return ResColumnSummary{ (uint8_t)low, (uint8_t)top };
+}
+
+static int resSummaryCount() {
+  int n = 0;
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)
+    if (resSummary(cx, cz).top != RES_SUM_NONE) ++n;
+  return n;
+}
+
+// One column per streaming tick, nearest the player first, so a ring shift does not stall on 5..6 columns at once.
+static void resSummaryStep(int pcx, int pcz) {
+  const uint32_t key = resSummaryKey();
+  if (key != res_sum_key) { memset(res_col_sum, 0xFF, sizeof(res_col_sum)); res_sum_key = key; }
+  int best = -1, bestCx = 0, bestCz = 0;
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
+    if (resSummary(cx, cz).top != RES_SUM_NONE) continue;
+    const int d = (cx - pcx) * (cx - pcx) + (cz - pcz) * (cz - pcz);
+    if (best < 0 || d < best) { best = d; bestCx = cx; bestCz = cz; }
+  }
+  if (best < 0) return;
+  resSummary(bestCx, bestCz) = resComputeColumnSummary(stream_offset_x + bestCx * 8, stream_offset_z + bestCz * 8);
+}
+
+// The incoming edge's summaries belong to the outgoing columns: drop them, keep the rest if they were current.
+static void resSummaryShift(int axis, int new_local, int delta) {
+  const int n = active_cols_xz;
+  const int32_t ox = stream_offset_x - (axis == 1 ? delta * 8 : 0), oz = stream_offset_z - (axis == 2 ? delta * 8 : 0);
+  const int rcx = axis == 1 ? ((ring_origin_cx - delta) % n + n) % n : ring_origin_cx;
+  const int rcz = axis == 2 ? ((ring_origin_cz - delta) % n + n) % n : ring_origin_cz;
+  if (res_sum_key != resSummaryKeyAt(ox, oz, rcx, rcz)) return;   // already stale: the next step starts over
+  for (int i = 0; i < n; ++i) {
+    ResColumnSummary &s = axis == 1 ? resSummary(new_local, i) : resSummary(i, new_local);
+    s.low = s.top = RES_SUM_NONE;
+  }
+  res_sum_key = resSummaryKey();
+}
+
+// True when subchunk sy of window column (cx, cz) can be set RESIDENT_EMPTY without running the generator.
+static inline bool resPredictEmpty(int cx, int sy, int cz) {
+  const ResColumnSummary &s = resSummary(cx, cz);
+  return s.top != RES_SUM_NONE && sy * 8 > (int)s.top && res_sum_key == resSummaryKey();
 }

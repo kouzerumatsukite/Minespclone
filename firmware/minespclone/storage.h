@@ -258,6 +258,31 @@ static bool verifyPendingSave() {
   return true;
 }
 
+// V64f (R5): the window edge the next ring shift drops, on the axis whose shift is nearer. Off the centre column the
+// player is heading for one side; the shift then saves whatever is still dirty on the far edge synchronously
+// (`[STALL] shift`), so the background queue cleans that edge first. Returns false when no edge column is dirty.
+static bool saveQueueEdgeColumn(int &out_cx, int &out_cz) {
+  const int n = active_cols_xz, mid = n / 2;
+  if (n < 3) return false;
+  const float px = player.x, pz = player.z;
+  const int pcx = ((int)floorf(px)) >> 3, pcz = ((int)floorf(pz)) >> 3;
+  // Distance to each axis's shift line (physics.h shifts at 8 blocks from either side) and the edge it would drop.
+  const float w = (float)active_world_w, d = (float)active_world_d;
+  int ex = -1, ez = -1; float dx = 1e9f, dz = 1e9f;
+  if (pcx < mid) { ex = n - 1; dx = px - 8.0f; } else if (pcx > (n - 1) / 2) { ex = 0; dx = (w - 8.0f) - px; }
+  if (pcz < mid) { ez = n - 1; dz = pz - 8.0f; } else if (pcz > (n - 1) / 2) { ez = 0; dz = (d - 8.0f) - pz; }
+  for (int pass = 0; pass < 2; ++pass) {
+    const bool xAxis = (pass == 0) == (dx <= dz);
+    const int e = xAxis ? ex : ez;
+    if (e < 0) continue;
+    for (int i = 0; i < n; ++i) {
+      const int cx = xAxis ? e : i, cz = xAxis ? i : e;
+      if (getRingColumn(cx, cz).dirty) { out_cx = cx; out_cz = cz; return true; }
+    }
+  }
+  return false;
+}
+
 static bool serviceDirtySaveQueue(uint32_t nowMs) {
   if (!fs_ready || !subchunk_pool || active_cols_xz<=0) return false;
   if (pending_verify.active) {                      // finish the previous save before starting another
@@ -265,6 +290,16 @@ static bool serviceDirtySaveQueue(uint32_t nowMs) {
     return verifyPendingSave();
   }
   if ((uint32_t)(nowMs-dirty_save_last_ms) < MINESPCLONE_DIRTY_SAVE_INTERVAL_MS) return false;
+  {  // V64f (R5): the outgoing edge first; FLASH FULL and the back-off still refuse inside saveOneDirtySubChunk
+    int ecx, ecz;
+    if ((res_features & RES_F_PRESAVE) && saveQueueEdgeColumn(ecx, ecz)) {
+      dirty_save_last_ms=nowMs;
+      const int saved=saveOneDirtySubChunk(ecx,ecz,true);
+      if (pending_verify.active) pending_verify.dueMs=nowMs+MINESPCLONE_VERIFY_DELAY_MS;
+      if (saved>0 && res_edge_presaves != 0xFFFFU) ++res_edge_presaves;
+      return saved>0;
+    }
+  }
   const unsigned columns=(unsigned)active_cols_xz*(unsigned)active_cols_xz;
   for (unsigned n=0; n<columns; ++n) {
     const unsigned index=(dirty_save_cursor+n)%columns;

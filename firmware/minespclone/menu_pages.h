@@ -6,7 +6,10 @@
 
 struct MenuPageDef { uint8_t page; uint8_t count; const MenuItemId* items; };
 
-#define MENU_ITEMS(sym, ...) static const MenuItemId sym[] PROGMEM = { __VA_ARGS__ }
+// V64h (V63ho merge): menuBuildItems fills items[8] / values[8][20], so a page holds at most 8 rows. Sky clouds
+// (V63hn) and Unknown chunks (V64b) made Render 9 rows and overran the stack; this check catches that at compile time.
+#define MENU_ITEMS(sym, ...) static const MenuItemId sym[] PROGMEM = { __VA_ARGS__ }; \
+  static_assert(sizeof(sym) / sizeof(sym[0]) <= 8, #sym " has more than 8 rows")
 MENU_ITEMS(menu_items_main, MENU_ITEM_MAIN_PLAY_GAME, MENU_ITEM_MAIN_ENGINE_SETTINGS, MENU_ITEM_MAIN_RENDER_SETTINGS,
            MENU_ITEM_MAIN_DISPLAY_SETTINGS, MENU_ITEM_MAIN_WIFI_SETTINGS, MENU_ITEM_MAIN_LOG_SETTINGS, MENU_ITEM_MAIN_OTHERS);
 MENU_ITEMS(menu_items_play, MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE, MENU_ITEM_PLAY_CONTINUE_WORLD,
@@ -14,7 +17,10 @@ MENU_ITEMS(menu_items_play, MENU_ITEM_PLAY_SAVE_SLOT, MENU_ITEM_PLAY_RUN_MODE, M
 MENU_ITEMS(menu_items_new_world, MENU_ITEM_NEW_WORLD_PRESET, MENU_ITEM_NEW_WORLD_SEED, MENU_ITEM_NEW_WORLD_HORIZ_SIZE,
            MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, MENU_ITEM_NEW_WORLD_WATER_LEVEL, MENU_ITEM_NEW_WORLD_START, MENU_ITEM_NEW_WORLD_BACK);
 MENU_ITEMS(menu_items_engine, MENU_ITEM_ENGINE_SLAB_POOL, MENU_ITEM_ENGINE_REGION_CACHE, MENU_ITEM_ENGINE_CHUNK_STEPS,
-           MENU_ITEM_ENGINE_STREAM_BUDGET, MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_BACK);
+           MENU_ITEM_ENGINE_STREAM_BUDGET, MENU_ITEM_ENGINE_RETRY_STEPS, MENU_ITEM_ENGINE_CHUNK_LOADING, MENU_ITEM_ENGINE_BACK);
+// V64i: Load order and Unknown chunks (on Engine since V64h) join the V64 switches on their own page.
+MENU_ITEMS(menu_items_chunk_loading, MENU_ITEM_ENGINE_LOAD_ORDER, MENU_ITEM_RENDER_UNKNOWN, MENU_ITEM_CL_DEMAND,
+           MENU_ITEM_CL_PREDICT, MENU_ITEM_CL_EVICT, MENU_ITEM_CL_PRESAVE, MENU_ITEM_CL_COOLDOWN, MENU_ITEM_CL_BACK);
 // V63ht: Texture cache joins Render (pages hold 8 rows), Crosshair moves to Display.
 MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CLOUDS, MENU_ITEM_RENDER_TEX_CACHE,
            MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK);
@@ -56,6 +62,7 @@ static const MenuPageDef menu_page_defs[] PROGMEM = {
   MENU_PAGE_DEF(MENU_PAGE_PLAY_GAME, menu_items_play),
   MENU_PAGE_DEF(MENU_PAGE_NEW_WORLD, menu_items_new_world),
   MENU_PAGE_DEF(MENU_PAGE_ENGINE_SETTINGS, menu_items_engine),
+  MENU_PAGE_DEF(MENU_PAGE_CHUNK_LOADING, menu_items_chunk_loading),   // V64i
   MENU_PAGE_DEF(MENU_PAGE_RENDER_SETTINGS, menu_items_render),
   MENU_PAGE_DEF(MENU_PAGE_DISPLAY_SETTINGS, menu_items_display),
   MENU_PAGE_DEF(MENU_PAGE_WIFI_SETTINGS, menu_items_wifi),

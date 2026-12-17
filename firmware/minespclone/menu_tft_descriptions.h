@@ -51,9 +51,18 @@ MENU_TFT_DESC(menu_desc_engine_pool, "\033[0mMaximum resident 8x8x8 sub-chunk sl
 MENU_TFT_DESC(menu_desc_engine_steps, "\033[36mChunk loads per game tick.\033[0m Higher fills the world faster but each tick takes longer. Default 4.");
 MENU_TFT_DESC(menu_desc_engine_budget, "\033[36mTime limit for chunk loads per game tick.\033[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms.");
 MENU_TFT_DESC(menu_desc_engine_retry, "\033[36mRetries of failed chunks per tick.\033[0m Taken from the load steps. 0 turns retries off. Default 2.");
+MENU_TFT_DESC(menu_desc_engine_order, "\033[36mWhich chunks load first.\033[0m \033[97mView\033[0m: around you, then what the screen is waiting for, then ahead. \033[97mNearest\033[0m: the old nearest-first order, to compare.");   // V64d
+// V64i: Engine Settings > Chunk Loading
+MENU_TFT_DESC(menu_desc_engine_chunk_loading, "\033[36mHow chunks load and leave memory.\033[0m Load order, unknown chunks, and an On / Off switch for each newer loading part, to compare.");
+MENU_TFT_DESC(menu_desc_cl_demand, "\033[36mRay demand.\033[0m The first unloaded chunk a screen ray meets loads right after the ones around you. \033[97mOff\033[0m: the screen asks for nothing.");
+MENU_TFT_DESC(menu_desc_cl_predict, "\033[36mPredict empty.\033[0m Chunks above anything the world can place load as empty air without the generator. \033[97mOff\033[0m: every chunk is generated.");
+MENU_TFT_DESC(menu_desc_cl_evict, "\033[36mView eviction.\033[0m A full pool drops chunks not seen lately and outside the view first, clean before edited. \033[97mOff\033[0m: the farthest goes, as Nearest.");
+MENU_TFT_DESC(menu_desc_cl_presave, "\033[36mEdge pre-save.\033[0m Edits near the window edge are saved in the background before moving drops them, so a move saves less at once.");
+MENU_TFT_DESC(menu_desc_cl_cooldown, "\033[36mPrefetch pause.\033[0m What a full pool just dropped is not loaded back ahead for 6 s, unless you or the screen need it. Stops load / drop loops.");
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
 MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
+MENU_TFT_DESC(menu_desc_render_unknown, "\033[36mChunks not loaded yet.\033[0m \033[97mAir\033[0m: see through them to what lies behind. \033[97mFog\033[0m: they stop the view in the sky color, so the world never looks hollow.");   // V64b
 MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
 MENU_TFT_DESC(menu_desc_render_clouds, "\033[0mSky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds).");
 MENU_TFT_DESC(menu_desc_render_tex_cache, "\033[36mRAM kept for recently used texture pixels.\033[0m Off reads flash for every textured pixel. More RAM, fewer flash reads (host hits: 320 B 92%, 640 B 98%, 960 B 99.5%, 1280 B 99.9%) but less heap for the world. Same picture.");
@@ -158,6 +167,14 @@ static const char menu_name_fov[] PROGMEM = "FOV";
 static const char menu_name_ray_steps[] PROGMEM = "Ray Steps";
 static const char menu_name_fog[] PROGMEM = "Fog";
 static const char menu_name_clouds[] PROGMEM = "Clouds";
+static const char menu_name_unknown[] PROGMEM = "Unknown chunks";   // V64b
+static const char menu_name_load_order[] PROGMEM = "Load Order";    // V64d
+static const char menu_name_chunk_loading[] PROGMEM = "Chunk Loading";   // V64i
+static const char menu_name_cl_demand[] PROGMEM = "Ray Demand";
+static const char menu_name_cl_predict[] PROGMEM = "Predict Empty";
+static const char menu_name_cl_evict[] PROGMEM = "View Evict";
+static const char menu_name_cl_presave[] PROGMEM = "Edge Pre-save";
+static const char menu_name_cl_cooldown[] PROGMEM = "Prefetch Pause";
 static const char menu_name_crosshair[] PROGMEM = "Crosshair";
 static const char menu_name_tex_cache[] PROGMEM = "Texture Cache";
 static const char menu_name_renderer[] PROGMEM = "Renderer";
@@ -215,10 +232,19 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_ENGINE_CHUNK_STEPS, menu_name_chunk_steps, menu_desc_engine_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_STREAM_BUDGET, menu_name_stream_budget, menu_desc_engine_budget, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_RETRY_STEPS, menu_name_retry_steps, menu_desc_engine_retry, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_LOAD_ORDER, menu_name_load_order, menu_desc_engine_order, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_ENGINE_CHUNK_LOADING, menu_name_chunk_loading, menu_desc_engine_chunk_loading, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_CHUNK_LOADING) },   // V64i
+  { MENU_ITEM_CL_DEMAND, menu_name_cl_demand, menu_desc_cl_demand, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_CL_PREDICT, menu_name_cl_predict, menu_desc_cl_predict, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_CL_EVICT, menu_name_cl_evict, menu_desc_cl_evict, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_CL_PRESAVE, menu_name_cl_presave, menu_desc_cl_presave, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_CL_COOLDOWN, menu_name_cl_cooldown, menu_desc_cl_cooldown, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_CL_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_ENGINE_SETTINGS) },
   { MENU_ITEM_RENDER_FOV, menu_name_fov, menu_desc_render_fov, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RAY_STEPS, menu_name_ray_steps, menu_desc_render_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_FOG, menu_name_fog, menu_desc_render_fog, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_CLOUDS, menu_name_clouds, menu_desc_render_clouds, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_UNKNOWN, menu_name_unknown, menu_desc_render_unknown, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_TEX_CACHE, menu_name_tex_cache, menu_desc_render_tex_cache, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_CROSSHAIR, menu_name_crosshair, menu_desc_render_crosshair, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RENDERER, menu_name_renderer, menu_desc_render_renderer, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },

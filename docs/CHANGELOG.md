@@ -1,4 +1,39 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64i — Chunk Loading switches: each V64 loading part on or off
+**Timestamp:** 2026-12-17 18:35 WITA (UTC+08:00)
+New Settings > Engine > Chunk Loading page: Load Order and Unknown chunks move there, with On / Off rows for Ray Demand, Predict Empty, View Evict, Edge Pre-save and Prefetch Pause (saved at settings byte +25, all on by default). The render lab's Chunk inspector gets the same seven switches as toggle buttons (`labResFeatures`). Host benchmark at 20 slots: Ray Demand off raises walking holes per frame 118 → 794, View Evict off 118 → 223. +1 B DRAM.
+Details: [V64i_Chunk_Loading_Switches.md](version_history/V64i_Chunk_Loading_Switches.md)
+# V64h — V64 tuning: prefetch leaves recently evicted subchunks alone
+**Timestamp:** 2026-12-14 07:57 WITA (UTC+08:00)
+With Load Order View, the view cone and the rest no longer load a subchunk the full pool evicted in the last 6 s; the bubble and ray demand still load at once. Host benchmark at 20 slots: walking reloads 18 % → 0 % and holes per frame 126 → 120; at 28 slots nothing gets worse. A full turn at 20 slots still cannot fill: the view needs about 30 data subchunks and the pool holds 16. 0 B DRAM, 0 B IRAM (probe build). Since the sky clouds merge, Unknown chunks is under Settings > Engine (Render would have had 9 rows); the two V64 settings bytes are +21 and +22, clouds +23.
+Details: [V64h_Prefetch_Cooldown.md](version_history/V64h_Prefetch_Cooldown.md)
+# V64g — V64 R6 and R7 measured on the host: neither adopted
+**Timestamp:** 2026-12-13 15:25 WITA (UTC+08:00)
+`tests/cpp/residency_experiments.cpp` measures both experiments. R6: only 0.5 % of generated subchunks are one block kind all through (0.2 of 55 data subchunks in a 5x5 spawn window), so shared uniform slabs would save almost no pool slots. R7: a 16-block skip over empty 2x2-column groups cuts 6..35 % of the empty-space steps in a model ray march, but only 0.2..4.7 % of all steps. Firmware unchanged apart from the version.
+Details: [V64g_R6_R7_Measurements.md](version_history/V64g_R6_R7_Measurements.md)
+# V64f — V64 R5: the next ring shift's edge is saved ahead
+**Timestamp:** 2026-12-13 15:10 WITA (UTC+08:00)
+Off the centre column, the background save queue saves the edits on the edge the next ring shift will drop before its round-robin, so the shift itself has nothing left to write (host test: 2 edits, saved 1.8 s ahead, 0 saves inside the shift instead of 2). FLASH FULL and the save back-off still refuse the shift as before. `[RESIDENCY]` shows edge-presaves and shift-saves. +2 B DRAM, 0 IRAM (probe build).
+Details: [V64f_Shift_Presave.md](version_history/V64f_Shift_Presave.md)
+# V64e — V64 R4: eviction keeps what is on screen
+**Timestamp:** 2026-12-13 15:00 WITA (UTC+08:00)
+With Load Order View, a full pool now gives up a subchunk nobody has drawn lately before one on screen, a clean one before an edited one, and never one that ranks at or above the load that needs the slot; background loads only fill free slots. Host benchmark at 28 slots: the turned view fills in 0.8 s (never before), turn holes per frame 801 → 126, settle 62 → 37. Load Order Nearest keeps the V63 loading and eviction. +48 B DRAM, +5 B IRAM (probe build).
+Details: [V64e_Visibility_Eviction.md](version_history/V64e_Visibility_Eviction.md)
+# V64d — V64 R3: view- and demand-aware load order (Settings > Engine > Load Order)
+**Timestamp:** 2026-12-13 14:50 WITA (UTC+08:00)
+Streaming loads the protection bubble first, then the subchunks the rays met first (each ray asks only for the first unloaded one on its path), then the view cone with surface subchunks first, then the rest; nearest first inside each. Host benchmark: fewer holes per frame in every phase (28 slots: walk 165 → 105, back 359 → 126). Nearest keeps the V63 order for comparison. Loads outside the bubble no longer get the physics eviction protection. +10 B DRAM, −5 B IRAM (probe build).
+Details: [V64d_Load_Order.md](version_history/V64d_Load_Order.md)
+
+# V64c — V64 R2: column summaries and empty prediction
+**Timestamp:** 2026-12-13 14:40 WITA (UTC+08:00)
+Each window column keeps its lowest terrain and the highest block the generator can place (terrain, water, trees reaching in); sky subchunks above that load as empty without the generator, after the storage read so edits stay. Checked against the generator for every preset and version: 0 wrong of 1.09 million subchunks, 75 % of empty ones caught. +78 B DRAM, 0 IRAM (probe build).
+Details: [V64c_Empty_Prediction.md](version_history/V64c_Empty_Prediction.md)
+
+# V64b — V64 R1: unknown is not air (Settings > Engine > Unknown chunks Air / Fog)
+**Timestamp:** 2026-12-13 14:25 WITA (UTC+08:00)
+With Fog, all four renderers stop at the first unloaded subchunk and draw the sky colour instead of seeing through; Air (default) draws as before. Each frame records the first unloaded subchunk every ray meets (18 B bitmap, `first-unknown=` in `[RESIDENCY]`, Chunk inspector bit 8) for R3. +18 B DRAM, +76 B IRAM (probe build).
+Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
+
 # V64a — V64 R0: residency metrics (holes, touched slots, shift and turn fill), behaviour unchanged
 **Timestamp:** 2026-12-13 14:10 WITA (UTC+08:00)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.

@@ -210,7 +210,24 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     // Grid off: runs of one colour share a fill.
     gb5.onclick();const g5=ins5.blocks().faces2D;assert.equal(g5.drawn,f2.drawn);assert(g5.fills<g5.drawn/2,`fewer fills without the grid (${g5.fills} for ${g5.drawn} faces)`);
   }
+  // V64i: Chunk loading switch buttons flip one engine bit each and follow the engine's state.
+  {
+    assert(lab.resFeatures,'lab.resFeatures export');
+    const m0=lab.resFeatures();assert.equal(m0,0b1111110,'defaults: Air, View order, all five V64 parts on');
+    const mkBtn=bit=>{const a={};return {dataset:{bit:String(bit)},disabled:false,title:'',setAttribute:(k,v)=>{a[k]=v;},attr:a};};
+    const btns=[0,1,2,3,4,5,6].map(mkBtn),feat={querySelectorAll:()=>btns};
+    const ci=createChunkInspector(lab,{canvas:{...canvas,style:{}},details:{textContent:''},features:feat},storage);
+    ci.refresh(true);
+    btns.forEach(b=>assert.equal(b.attr['aria-pressed'],String(((m0>>+b.dataset.bit)&1)===1),'button '+b.dataset.bit+' shows the engine bit'));
+    btns[3].onclick();assert.equal(lab.resFeatures(),m0^8,'Predict empty off');assert.equal(btns[3].attr['aria-pressed'],'false');
+    btns[0].onclick();assert.equal(lab.resFeatures()&1,1,'Unknown as fog on');
+    for(let i=0;i<20;i++)lab.step(.05,0,0,1,0);   // the engine keeps running with parts off
+    lab.resFeatures(m0);ci.refresh(true);assert.equal(btns[3].attr['aria-pressed'],'true');assert.equal(ci.features(),m0);
+    // An engine.wasm without the export: the buttons are disabled.
+    const old=[mkBtn(2)];createChunkInspector({chunkInspect:()=>null},{canvas:{...canvas,style:{}},details:{textContent:''},features:{querySelectorAll:()=>old}},null).refresh(true);
+    assert(old[0].disabled&&old[0].attr['aria-pressed']==='false');
+  }
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
-  console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, blocks, hover, persistence`);
+  console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, blocks, hover, persistence, chunk loading switches`);
 })().catch(e=>{console.error(e);process.exitCode=1});
