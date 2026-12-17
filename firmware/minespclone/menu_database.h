@@ -162,7 +162,8 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_LOG_CONVERT_BACK,
   MENU_ITEM_EXP_USB_HOST,       // V63gm: USB keyboard / mouse on/off
   MENU_ITEM_EXP_DEMO_MODE,      // V63gr: Demo mode Auto / Always / Off
-  MENU_ITEM_RENDER_CLOUDS       // Sky clouds: Off / Fast / Fancy
+  MENU_ITEM_RENDER_CLOUDS,      // Sky clouds: Off / Fast / Fancy
+  MENU_ITEM_RENDER_TEX_CACHE    // V63ht: texture cache On / Off
 };
 
 enum MenuAction : uint8_t {

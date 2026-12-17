@@ -52,6 +52,7 @@ MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m W
 MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
 MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
 MENU_TFT_DESC(menu_desc_render_clouds, "\033[0mSky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds).");
+MENU_TFT_DESC(menu_desc_render_tex_cache, "\033[36mRAM kept for recently used texture pixels.\033[0m Off reads flash for every textured pixel. More RAM, fewer flash reads (host hits: 320 B 92%, 640 B 98%, 960 B 99.5%, 1280 B 99.9%) but less heap for the world. Same picture.");
 MENU_TFT_DESC(menu_desc_render_crosshair, "\033[0mShow the aim marker at screen center. Useful for targeting and mining blocks.");
 MENU_TFT_DESC(menu_desc_display_output, "\033[36mHow pixels are coloured.\033[0m Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles and mono views.");
 MENU_TFT_DESC(menu_desc_display_interlace, "\033[0mAlternate display lines between passes. Less work per pass; may show artifacts.");
@@ -151,6 +152,7 @@ static const char menu_name_ray_steps[] PROGMEM = "Ray Steps";
 static const char menu_name_fog[] PROGMEM = "Fog";
 static const char menu_name_clouds[] PROGMEM = "Clouds";
 static const char menu_name_crosshair[] PROGMEM = "Crosshair";
+static const char menu_name_tex_cache[] PROGMEM = "Texture Cache";
 static const char menu_name_renderer[] PROGMEM = "Renderer";
 static const char menu_name_packet_rays[] PROGMEM = "Packet Rays";
 static const char menu_name_wi_fi_mode[] PROGMEM = "Wi-Fi Mode";
@@ -210,6 +212,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_RENDER_RAY_STEPS, menu_name_ray_steps, menu_desc_render_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_FOG, menu_name_fog, menu_desc_render_fog, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_CLOUDS, menu_name_clouds, menu_desc_render_clouds, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_TEX_CACHE, menu_name_tex_cache, menu_desc_render_tex_cache, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_CROSSHAIR, menu_name_crosshair, menu_desc_render_crosshair, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RENDERER, menu_name_renderer, menu_desc_render_renderer, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_PACKET_RAYS, menu_name_packet_rays, menu_desc_render_packet, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
