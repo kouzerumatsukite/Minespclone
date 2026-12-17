@@ -3,7 +3,7 @@
 // the firmware makes (the grey OLED's dual-SPI transport, device_oled_2bit_impl.h).
 // V64m: was all no-op stubs, so on OLED-only boards GPIO12/13/14 never switched to HSPI and nothing was sent.
 #include <stdint.h>
-#include "Arduino.h"
+#include <Arduino.h>   // VNEXT: <> so the nonos8266 build (nonos8266/shim first on -I) gets its own Arduino.h, not nosdk8266's
 #define SPI_MODE0 0x00
 #define LSBFIRST  0
 #define MSBFIRST  1
