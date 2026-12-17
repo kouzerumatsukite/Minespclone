@@ -782,6 +782,15 @@ MENU_ACT(maRnClouds) {
   sky_cloud_mode = (uint8_t)((sky_cloud_mode + (in.delta < 0 ? CLOUD_MODE_COUNT - 1 : 1)) % CLOUD_MODE_COUNT);
   saveConfig(); menuRedraw();
 }
+// V63ht: Texture Cache Off / 320 B / 640 B / 960 B / 1280 B (0..4 ways of 64 four-texel words); the value shows
+// what was allocated, so a size the heap can't give shows the smaller one that was used.
+MENU_VAL(mvRnTexCache) {
+  return texel_cache_ways ? MENU_FMT("%u B", texelCacheBytes(texel_cache_ways)) : MENU_STR("Off");
+}
+MENU_ACT(maRnTexCache) {
+  texel_cache_ways = (uint8_t)((texel_cache_ways + (in.delta < 0 ? TEXEL_CACHE_MAX_WAYS : 1U)) % (TEXEL_CACHE_MAX_WAYS + 1U));
+  texelCacheApply(); saveConfig(); menuRedraw();
+}
 MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnRenderer) { return renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") : renderer_mode == 1 ? MENU_STR("V-Sweep") : MENU_STR("HDDA"); }
@@ -1163,6 +1172,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_RAY_STEPS, mvRnSteps, maRnSteps, mlRnSteps },
   { MENU_ITEM_RENDER_FOG, mvRnFog, maRnFog, nullptr },
   { MENU_ITEM_RENDER_CLOUDS, mvRnClouds, maRnClouds, nullptr },
+  { MENU_ITEM_RENDER_TEX_CACHE, mvRnTexCache, maRnTexCache, nullptr },
   { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
   { MENU_ITEM_RENDER_PACKET_RAYS, mvRnPacket, maRnPacket, nullptr },
