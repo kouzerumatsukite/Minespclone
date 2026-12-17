@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-17 18:05:54 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `ebfe15f35ce9` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-17 18:15:16 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `a35e6042f8e8` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -63,7 +63,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_oled_2bit.h` | 2220 | 39 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
 | `firmware/minespclone/device_oled_2bit_impl.h` | 64137 | 1142 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
 | `firmware/minespclone/oled_2bit_core.h` | 78302 | 1116 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
-| `firmware/minespclone/device_diagnostics.h` | 49882 | 1057 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
+| `firmware/minespclone/device_diagnostics.h` | 49907 | 1058 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/device_font.h` | 3199 | 78 | Device font adapter. |
 | `firmware/minespclone/device_oled_menu.h` | 19999 | 465 | SSD1306 128x64 menu canvas and renderer. |
@@ -186,9 +186,9 @@ oled2:34, spiAvailable:49, transportName:59, planesOf:63, drawPlanes:71, cyclesP
 
 oled2:41, copyP:44, appendP:51, FlashText:57, pairOf:67, phasesFor:75, phaseTiming:79, PhaseWriter:103, phaseHold:132, tablesInit:137, expandByte:149, buildCommands:154, buildHead:167, buildDataHead:179, buildPageHeader:201, buildHeadCommands:211, buildTail:220, mirrorByteAt:229, planeByte:233, mirrorPlane:239, PlaneStream:259, ChunkPrefetch:380, levelOf:389, Planes:397, Demo:409, drawDemoBody:416, drawHud:472, Transport:503, WriteMode:526, Settings:527, i2cClockHz:569, MuxMode:582, muxHoldStep:590, settingsDefault:604, planeTimeStep:627, planeT10Of:644, planeTimeOwn:649, planeTimeStepOf:654, muxHighOf:661, muxHighCut:665, muxHighMixed:669, muxHighMax:673, muxHighMin:678, offsetAdjUsed:688, startAdjUsed:692, planeMapPerPlane:698, lowMuxCommands:719, lowStartLine:727, planeOffset:740, planeStartLine:744, lowRestoreCommands:753, planeMuxCommands:763, startLineDelayUs:780, releasePage:789, parkwGapUs:795, parkwShowUs:802, startLineWaitUs:811, settingsClamp:817, setupCommands:841, ssd1306CommandLen:858, setupChunkLen:867, sessionCommands:876, refreshEstimateHz:884, showMaskFor:893, Row:899, PageItem:910, rowOpenTarget:919, rowVisible:926, rowStep:936, planeTimeText:942, rowText:947, Change:1052, rowRepeats:1054, rowAdjust:1060
 
-### `firmware/minespclone/device_diagnostics.h` (1057 lines)
+### `firmware/minespclone/device_diagnostics.h` (1058 lines)
 
-MinespcloneDiag:19, Stage:35, StorageOperation:145, StorageContext:164, Breadcrumb:185, CrashRecord:192, HeapSnapshot:211, ContStackSnapshot:222, StorageOperationRecord:233, ContStackProbeScope:269, checksumWords:304, stageNameP:317, stageName:429, storageOperationNameP:435, storageOperationName:456, storageContextNameP:462, storageContextName:487, storagePathHash:493, writeStorageOperationRecord:503, beginStorageOperation:512, endStorageOperation:537, readStorageOperationRecord:545, readBreadcrumb:554, readCrashRecord:562, readHeapSnapshotAt:573, readHeapSnapshot:581, readAdminPreHeapSnapshot:585, readAdminPostHeapSnapshot:589, readContStackSnapshot:593, contStackProbeIndex:600, recordContStackProbe:611, recordSplashHeapSnapshot:659, recordAdminHeapSnapshot:693, storeStage:721, stageForAppState:745, trackAppState:766, beginBoot:773, custom_crash_callback:888, setStorageContext:1016, setStage:1020, setStageQuiet:1021
+MinespcloneDiag:19, Stage:35, StorageOperation:145, StorageContext:164, Breadcrumb:185, CrashRecord:192, HeapSnapshot:211, ContStackSnapshot:222, StorageOperationRecord:233, ContStackProbeScope:269, checksumWords:304, stageNameP:317, stageName:429, storageOperationNameP:435, storageOperationName:456, storageContextNameP:462, storageContextName:487, storagePathHash:493, writeStorageOperationRecord:503, beginStorageOperation:512, endStorageOperation:537, readStorageOperationRecord:545, readBreadcrumb:554, readCrashRecord:562, readHeapSnapshotAt:573, readHeapSnapshot:581, readAdminPreHeapSnapshot:585, readAdminPostHeapSnapshot:589, readContStackSnapshot:593, contStackProbeIndex:600, recordContStackProbe:611, recordSplashHeapSnapshot:659, recordAdminHeapSnapshot:693, storeStage:721, stageForAppState:745, trackAppState:766, beginBoot:773, custom_crash_callback:888, setStorageContext:1017, setStage:1021, setStageQuiet:1022
 
 ### `firmware/minespclone/device_oled_menu.h` (465 lines)
 
