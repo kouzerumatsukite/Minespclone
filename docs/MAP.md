@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-17 18:15:16 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `a35e6042f8e8` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-17 18:24:01 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `da3b848a1b38` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -52,26 +52,26 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/physics.h` | 6823 | 147 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/renderer.h` | 108398 | 2078 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
 | `firmware/minespclone/device_platform.h` | 32037 | 721 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
-| `firmware/minespclone/device_session.h` | 13715 | 237 | App states, config load/save, start/stop world from menu. |
+| `firmware/minespclone/device_session.h` | 13759 | 238 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 23205 | 487 | appSetup / appLoop and camera command handling. |
-| `firmware/minespclone/device_ui.h` | 101522 | 2108 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
-| `firmware/minespclone/device_ui_tft.h` | 36209 | 731 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
-| `firmware/minespclone/device_ui_oled.h` | 26551 | 508 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
+| `firmware/minespclone/device_ui.h` | 107511 | 2198 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
+| `firmware/minespclone/device_ui_tft.h` | 36399 | 732 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
+| `firmware/minespclone/device_ui_oled.h` | 26953 | 512 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
 | `firmware/minespclone/device_log.h` | 35608 | 719 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
 | `firmware/minespclone/device_player.h` | 9347 | 231 | Gameplay input to engineStepPhysics (V63cs). |
 | `firmware/minespclone/device_px1_bench.h` | 17312 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
-| `firmware/minespclone/device_oled_2bit.h` | 2220 | 39 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
-| `firmware/minespclone/device_oled_2bit_impl.h` | 64137 | 1142 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
-| `firmware/minespclone/oled_2bit_core.h` | 78302 | 1116 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
-| `firmware/minespclone/device_diagnostics.h` | 49907 | 1058 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
+| `firmware/minespclone/device_oled_2bit.h` | 3625 | 66 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
+| `firmware/minespclone/device_oled_2bit_impl.h` | 64277 | 1143 | OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
+| `firmware/minespclone/oled_2bit_core.h` | 78642 | 1121 | OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested). |
+| `firmware/minespclone/device_diagnostics.h` | 49946 | 1059 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/device_font.h` | 3199 | 78 | Device font adapter. |
 | `firmware/minespclone/device_oled_menu.h` | 19999 | 465 | SSD1306 128x64 menu canvas and renderer. |
 | `firmware/minespclone/device_oled_transport.h` | 943 | 21 | OLED framebuffer transport. |
 | `firmware/minespclone/device_ui_keyboard_renderer.h` | 6030 | 130 | Shared on-screen keyboard renderer. |
 | `firmware/minespclone/menu_console.h` | 10555 | 269 | Rolling menu console ring buffer with ANSI colors and history. |
-| `firmware/minespclone/menu_database.h` | 7883 | 247 | Menu page/item IDs, actions, descriptors. |
-| `firmware/minespclone/menu_tft_descriptions.h` | 34981 | 325 | Flash-resident TFT menu descriptions keyed by item ID. |
+| `firmware/minespclone/menu_database.h` | 8313 | 253 | Menu page/item IDs, actions, descriptors. |
+| `firmware/minespclone/menu_tft_descriptions.h` | 36538 | 336 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/fonts.h` | 10338 | 305 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
 | `firmware/minespclone/device_files.h` | 64559 | 988 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
 | `firmware/minespclone/server.h` | 64743 | 923 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
@@ -92,7 +92,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `tests/cpp/streaming_failure_test.cpp` | 34044 | 623 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17023 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/ui/ui_harness.cpp` | 21518 | 318 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
-| `tests/ui/run.sh` | 11259 | 133 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tests/ui/run.sh` | 11573 | 136 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
 | `tests/ui/web_routes_test.cpp` | 3726 | 53 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
 | `tests/ui/golden/menu_snapshot_oled.txt` | 18155 | 197 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
@@ -146,25 +146,25 @@ RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIn
 
 platformHeapTraceP:31, MinespcloneSSD1306Panel:124, LGFX_SSD1306:129, displayI2cProbe:184, displayI2cRecover:209, displayFindOled:225, displayUsePins:232, displayReclaimOledPins:240, displayDetect:252, platformOledMenuDrawPixel:288, platformOledMenuClear:297, platformOledDirectProbe:303, platformSsd1306Clean:321, platformBeginSsd1306Menu:330, platformPresentOledMenu:347, LGFX_ESP8266_ST7735:357, platformSaveUiBegin:405, platformSaveUiProgress:407, platformIoProbe:425, platformOpen:433, platformFileWrite:445, platformFileRead:451, platformFileSize:463, platformFileTruncate:469, platformFileSeek:482, platformFileFlush:488, platformFileClose:493, platformFinishWrite:498, platformExists:503, platformMkdir:509, platformRemoveDirectory:514, platformRemove:546, platformRename:552, platformNextDirty:558, platformVisitRegionFiles:581, platformMaxFreeBlock:605, platformHeapFragPct:612, platformIramUsed:625, platformIramTotal:634, platformDramStatic:641, platformHeapTotal:651, platformFlashChipSize:660, platformFreeStack:667, platformYield:678, platformSavePollCancel:687, platformPixels:713
 
-### `firmware/minespclone/device_session.h` (237 lines)
+### `firmware/minespclone/device_session.h` (238 lines)
 
-AppState:4, BenchCamera:35, loadConfig:63, saveConfig:156, startWorldFromMenu:188, stopWorldFromMenu:211
+AppState:4, BenchCamera:36, loadConfig:64, saveConfig:157, startWorldFromMenu:189, stopWorldFromMenu:212
 
 ### `firmware/minespclone/device_app.h` (487 lines)
 
 worldGenTask:13, worldGenWorkerStart:17, appSetup:25, clearCameraInput:112, handleCameraCommand:117, appLoop:169
 
-### `firmware/minespclone/device_ui.h` (2108 lines)
+### `firmware/minespclone/device_ui.h` (2198 lines)
 
-DeviceMenuItem:35, MemDiag:106, memDiagTrack:107, memDiagSample:112, menuOpenMemDiag:121, memDiagTick:129, tftNameLinkOk:136, tftStatusPageTick:142, menuStatusSync:153, menuContainsIgnoreCase:183, menuLogReadVisualRow:208, menuLogCountVisualRows:229, menuLogViewRows:255, menuLogScrollClamp:261, menuLogOpenSaved:269, menuLogFetchSavedWindow:281, menuAboutLogoSlice:438, menuAboutTitle:443, menuOpenAbout:446, menuSetItem:459, menuPageForState:469, menuStateForPage:493, menuTftItemIdForIndex:517, menuSetTftDescription:529, menuPx1Hint:538, menuPx1BenchHint:576, menuAssignTftDescriptions:601, menuItemCountForState:621, menuRowOfItem:627, menuLabelForRow:635, MenuInput:654, MenuSetting:655, menuWifiModePick:831, menuLogToggleCategory:904, menuLogConvert:930, menuLogPickStart:935, menuLogApplyLimit:953, menuEraseAndRestart:1039, menuSettingFor:1239, menuBuildItems:1251, menuLogSelectionHint:1284, menuTitleForState:1324, menuRenderDiagFinish:1351, wifiManagerStartScan:1369, wifiManagerPollScan:1389, wifiManagerBeginPassword:1422, wifiManagerConnectCandidate:1441, wifiKeyboardNavigate:1475, wifiKeyboardType:1481, wifiManagerKeyboardAction:1485, wifiManagerHandleInput:1542, drawSplashScreen:1587, wifiCaretBlinkTick:1640, renderMenuScreen:1658, menuEnterPage:1694, menuLeavePage:1709, menuRunDescriptorAction:1722, uiTrace:1733, menuRowRepeats:1768, handleMenuAction:1778, activeSerialKeyMask:1890, dispatchSerialRemotePacket:1894, updateMenuInput:1957, renderFrame:2099
+DeviceMenuItem:35, MemDiag:106, memDiagTrack:107, memDiagSample:112, menuOpenMemDiag:121, memDiagTick:129, tftNameLinkOk:136, tftStatusPageTick:142, menuStatusSync:153, menuContainsIgnoreCase:183, menuLogReadVisualRow:208, menuLogCountVisualRows:229, menuLogViewRows:255, menuLogScrollClamp:261, menuLogOpenSaved:269, menuLogFetchSavedWindow:281, menuAboutLogoSlice:438, menuAboutTitle:443, menuOpenAbout:446, menuSetItem:459, menuPageForState:469, menuStateForPage:494, menuTftItemIdForIndex:519, menuSetTftDescription:537, menuPx1Hint:546, menuPx1BenchHint:584, menuWindowBaseFor:613, menuAssignTftDescriptions:619, menuItemCountForState:640, menuRowOfItem:647, menuLabelForRow:655, MenuInput:674, MenuSetting:675, menuWifiModePick:851, menuLogToggleCategory:924, menuLogConvert:950, menuLogPickStart:955, menuLogApplyLimit:973, menuEraseAndRestart:1059, menuSettingFor:1273, menuBuildItems:1285, menuLogSelectionHint:1328, menuTitleForState:1368, menuRenderDiagFinish:1398, wifiManagerStartScan:1416, wifiManagerPollScan:1436, wifiManagerBeginPassword:1469, wifiManagerConnectCandidate:1488, wifiKeyboardNavigate:1522, wifiKeyboardType:1528, wifiManagerKeyboardAction:1532, wifiManagerHandleInput:1589, drawSplashScreen:1634, wifiCaretBlinkTick:1687, renderMenuScreen:1705, menuEnterPage:1741, menuLeavePage:1757, menuRunDescriptorAction:1775, uiTrace:1786, menuRowRepeats:1821, menuCursorRepeats:1832, menuO2SettingRow:1840, handleMenuAction:1867, activeSerialKeyMask:1980, dispatchSerialRemotePacket:1984, updateMenuInput:2047, renderFrame:2189
 
-### `firmware/minespclone/device_ui_tft.h` (731 lines)
+### `firmware/minespclone/device_ui_tft.h` (732 lines)
 
-deviceUiDrawText:8, deviceUiDrawTextfP:16, saveUiColor:31, saveUiGeometry:38, saveUiDrawTextAndBar:50, platformSaveUiBegin:63, platformSaveUiProgress:76, platformSaveUiClearMap:83, platformSaveUiPaintRect:91, tftGrassBlock:108, menuAboutTitleTft:137, menuAboutSpriteTft:144, menuLogRenderSavedFile:152, menuDescriptionBasicColor:189, menuDescriptionIndexedColor:200, menuDescriptionApplySgr:212, menuTftDescriptionChar:234, menuTftNextWordWidth:241, menuRenderDescription:265, menuRenderConsole:347, wifiKeyboardTftText:406, wifiKeyboardTftTextWidth:409, renderWifiManagerTft:418, __attribute__:490, renderMenuScreenTft:604, renderServerStatsDisplay:689, renderLcdWorld:713
+deviceUiDrawText:8, deviceUiDrawTextfP:16, saveUiColor:31, saveUiGeometry:38, saveUiDrawTextAndBar:50, platformSaveUiBegin:63, platformSaveUiProgress:76, platformSaveUiClearMap:83, platformSaveUiPaintRect:91, tftGrassBlock:108, menuAboutTitleTft:137, menuAboutSpriteTft:144, menuLogRenderSavedFile:152, menuDescriptionBasicColor:189, menuDescriptionIndexedColor:200, menuDescriptionApplySgr:212, menuTftDescriptionChar:234, menuTftNextWordWidth:241, menuRenderDescription:265, menuRenderConsole:347, wifiKeyboardTftText:406, wifiKeyboardTftTextWidth:409, renderWifiManagerTft:418, __attribute__:490, renderMenuScreenTft:605, renderServerStatsDisplay:690, renderLcdWorld:714
 
-### `firmware/minespclone/device_ui_oled.h` (508 lines)
+### `firmware/minespclone/device_ui_oled.h` (512 lines)
 
-menuPlainDescription:15, oledMenuAnimationTick:50, ensureOledMenuCanvas:67, oledMenuAttachPanel:80, oledMenuReattach:95, oledMenuPresent:106, __attribute__:133, renderOledSpecialScreen:225, renderOledMenuScreen:312, greyDiffuseRow:328, oledGameplayPixelsImpl:345, oledGameplayPixels:387, OledGameTiming:395, oledGameTimingReport:397, renderOledWorld:424
+menuPlainDescription:15, oledMenuAnimationTick:50, ensureOledMenuCanvas:67, oledMenuAttachPanel:80, oledMenuReattach:95, oledMenuPresent:106, __attribute__:133, renderOledSpecialScreen:225, renderOledMenuScreen:316, greyDiffuseRow:332, oledGameplayPixelsImpl:349, oledGameplayPixels:391, OledGameTiming:399, oledGameTimingReport:401, renderOledWorld:428
 
 ### `firmware/minespclone/device_log.h` (719 lines)
 
@@ -178,17 +178,17 @@ updatePlayer:7
 
 px1bench:14, PathId:18, PathBuf:19, path:20, Why:31, whyText:32, Phase:49, Result:51, State:58, Work:73, runConfig:78, runTableName:84, resultLine:90, syntheticLine:96, cleanup:112, finish:125, start:149, stepSource:173, openRun:208, timedWrite:237, encodeAndWrite:243, endRun:252, reportRun:265, stepRun:297, stepVerify:316, service:339
 
-### `firmware/minespclone/device_oled_2bit_impl.h` (1142 lines)
+### `firmware/minespclone/device_oled_2bit_impl.h` (1143 lines)
 
-oled2:34, spiAvailable:49, transportName:59, planesOf:63, drawPlanes:71, cyclesPerUs:78, nowCycles:85, spiLoad:96, spiPump:109, spiTimerIsr:119, spiWaitIdle:126, spiSendRaw:127, spiOpen:131, spiAsyncStop:146, spiClose:155, spiPrepare:166, spiAsyncStart:170, spiSendAll:179, spiWaitOne:203, spiQueue:208, spiRun:252, spiTask:272, i2cCommands:320, hudPages:330, buildStreams:340, sendSetup:400, hudChanged:428, heapPlaneBytes:438, heapDmaBytes:445, freeBuffers:455, panelAcks:468, sessionStart:482, sessionStop:585, sessionBegin:603, sessionEnd:609, holdUntil:618, present:627, updateRate:711, gameplayHeapReserve:727, settingsLoad:755, settingsSave:781, probeStop:799, probeStart:813, probeService:840, gameWorldEnd:873, gameWorldBegin:878, drawBodyText:919, gameBody:926, demoDrawInto:951, drawPrompt:975, demoStart:1002, demoExit:1016, demoApply:1026, labLogRow:1064, demoInput:1069, service:1117
+oled2:34, spiAvailable:49, transportName:59, planesOf:63, drawPlanes:71, cyclesPerUs:78, nowCycles:85, spiLoad:96, spiPump:109, spiTimerIsr:119, spiWaitIdle:126, spiSendRaw:127, spiOpen:131, spiAsyncStop:146, spiClose:155, spiPrepare:166, spiAsyncStart:170, spiSendAll:179, spiWaitOne:203, spiQueue:208, spiRun:252, spiTask:272, i2cCommands:320, hudPages:330, buildStreams:340, sendSetup:400, hudChanged:428, heapPlaneBytes:438, heapDmaBytes:445, freeBuffers:455, panelAcks:468, sessionStart:482, sessionStop:585, sessionBegin:603, sessionEnd:609, holdUntil:618, present:627, updateRate:711, gameplayHeapReserve:727, settingsLoad:755, settingsSave:781, probeStop:799, probeStart:813, probeService:840, gameWorldEnd:873, gameWorldBegin:878, drawBodyText:919, gameBody:926, demoDrawInto:951, drawPrompt:975, demoStart:1002, demoExit:1016, demoApply:1026, labLogRow:1064, demoInput:1069, service:1118
 
-### `firmware/minespclone/oled_2bit_core.h` (1116 lines)
+### `firmware/minespclone/oled_2bit_core.h` (1121 lines)
 
-oled2:41, copyP:44, appendP:51, FlashText:57, pairOf:67, phasesFor:75, phaseTiming:79, PhaseWriter:103, phaseHold:132, tablesInit:137, expandByte:149, buildCommands:154, buildHead:167, buildDataHead:179, buildPageHeader:201, buildHeadCommands:211, buildTail:220, mirrorByteAt:229, planeByte:233, mirrorPlane:239, PlaneStream:259, ChunkPrefetch:380, levelOf:389, Planes:397, Demo:409, drawDemoBody:416, drawHud:472, Transport:503, WriteMode:526, Settings:527, i2cClockHz:569, MuxMode:582, muxHoldStep:590, settingsDefault:604, planeTimeStep:627, planeT10Of:644, planeTimeOwn:649, planeTimeStepOf:654, muxHighOf:661, muxHighCut:665, muxHighMixed:669, muxHighMax:673, muxHighMin:678, offsetAdjUsed:688, startAdjUsed:692, planeMapPerPlane:698, lowMuxCommands:719, lowStartLine:727, planeOffset:740, planeStartLine:744, lowRestoreCommands:753, planeMuxCommands:763, startLineDelayUs:780, releasePage:789, parkwGapUs:795, parkwShowUs:802, startLineWaitUs:811, settingsClamp:817, setupCommands:841, ssd1306CommandLen:858, setupChunkLen:867, sessionCommands:876, refreshEstimateHz:884, showMaskFor:893, Row:899, PageItem:910, rowOpenTarget:919, rowVisible:926, rowStep:936, planeTimeText:942, rowText:947, Change:1052, rowRepeats:1054, rowAdjust:1060
+oled2:41, copyP:44, appendP:51, FlashText:57, pairOf:67, phasesFor:75, phaseTiming:79, PhaseWriter:103, phaseHold:132, tablesInit:137, expandByte:149, buildCommands:154, buildHead:167, buildDataHead:179, buildPageHeader:201, buildHeadCommands:211, buildTail:220, mirrorByteAt:229, planeByte:233, mirrorPlane:239, PlaneStream:259, ChunkPrefetch:380, levelOf:389, Planes:397, Demo:409, drawDemoBody:416, drawHud:473, Transport:508, WriteMode:531, Settings:532, i2cClockHz:574, MuxMode:587, muxHoldStep:595, settingsDefault:609, planeTimeStep:632, planeT10Of:649, planeTimeOwn:654, planeTimeStepOf:659, muxHighOf:666, muxHighCut:670, muxHighMixed:674, muxHighMax:678, muxHighMin:683, offsetAdjUsed:693, startAdjUsed:697, planeMapPerPlane:703, lowMuxCommands:724, lowStartLine:732, planeOffset:745, planeStartLine:749, lowRestoreCommands:758, planeMuxCommands:768, startLineDelayUs:785, releasePage:794, parkwGapUs:800, parkwShowUs:807, startLineWaitUs:816, settingsClamp:822, setupCommands:846, ssd1306CommandLen:863, setupChunkLen:872, sessionCommands:881, refreshEstimateHz:889, showMaskFor:898, Row:904, PageItem:915, rowOpenTarget:924, rowVisible:931, rowStep:941, planeTimeText:947, rowText:952, Change:1057, rowRepeats:1059, rowAdjust:1065
 
-### `firmware/minespclone/device_diagnostics.h` (1058 lines)
+### `firmware/minespclone/device_diagnostics.h` (1059 lines)
 
-MinespcloneDiag:19, Stage:35, StorageOperation:145, StorageContext:164, Breadcrumb:185, CrashRecord:192, HeapSnapshot:211, ContStackSnapshot:222, StorageOperationRecord:233, ContStackProbeScope:269, checksumWords:304, stageNameP:317, stageName:429, storageOperationNameP:435, storageOperationName:456, storageContextNameP:462, storageContextName:487, storagePathHash:493, writeStorageOperationRecord:503, beginStorageOperation:512, endStorageOperation:537, readStorageOperationRecord:545, readBreadcrumb:554, readCrashRecord:562, readHeapSnapshotAt:573, readHeapSnapshot:581, readAdminPreHeapSnapshot:585, readAdminPostHeapSnapshot:589, readContStackSnapshot:593, contStackProbeIndex:600, recordContStackProbe:611, recordSplashHeapSnapshot:659, recordAdminHeapSnapshot:693, storeStage:721, stageForAppState:745, trackAppState:766, beginBoot:773, custom_crash_callback:888, setStorageContext:1017, setStage:1021, setStageQuiet:1022
+MinespcloneDiag:19, Stage:35, StorageOperation:145, StorageContext:164, Breadcrumb:185, CrashRecord:192, HeapSnapshot:211, ContStackSnapshot:222, StorageOperationRecord:233, ContStackProbeScope:269, checksumWords:304, stageNameP:317, stageName:429, storageOperationNameP:435, storageOperationName:456, storageContextNameP:462, storageContextName:487, storagePathHash:493, writeStorageOperationRecord:503, beginStorageOperation:512, endStorageOperation:537, readStorageOperationRecord:545, readBreadcrumb:554, readCrashRecord:562, readHeapSnapshotAt:573, readHeapSnapshot:581, readAdminPreHeapSnapshot:585, readAdminPostHeapSnapshot:589, readContStackSnapshot:593, contStackProbeIndex:600, recordContStackProbe:611, recordSplashHeapSnapshot:659, recordAdminHeapSnapshot:693, storeStage:721, stageForAppState:745, trackAppState:767, beginBoot:774, custom_crash_callback:889, setStorageContext:1018, setStage:1022, setStageQuiet:1023
 
 ### `firmware/minespclone/device_oled_menu.h` (465 lines)
 
@@ -198,9 +198,9 @@ pixel:41, OledMenuCanvas:42, OledMenuItem:51, oledMenuFontPixel:317, renderOledM
 
 MenuConsole:10
 
-### `firmware/minespclone/menu_database.h` (247 lines)
+### `firmware/minespclone/menu_database.h` (253 lines)
 
-MenuPageId:21, MenuItemId:45, MenuAction:171, MenuParamType:179, MenuActionParam:192, MenuDescriptor:199, menuDatabaseRead:210, menuDatabaseReadChar:221, menuDatabaseReadU16:229, menuDatabaseIdValid:244
+MenuPageId:21, MenuItemId:46, MenuAction:177, MenuParamType:185, MenuActionParam:198, MenuDescriptor:205, menuDatabaseRead:216, menuDatabaseReadChar:227, menuDatabaseReadU16:235, menuDatabaseIdValid:250
 
 ### `firmware/minespclone/fonts.h` (305 lines)
 
