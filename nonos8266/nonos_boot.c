@@ -301,7 +301,7 @@ static const uint8_t __attribute__((aligned(4))) ICACHE_RODATA_ATTR g_phy_init_d
 static uint8_t g_spoof_phy_init_data = 0;
 extern SpiFlashOpResult __real_spi_flash_read(uint32 src_addr, uint32* des_addr, uint32 size);
 
-SpiFlashOpResult __attribute__((section(".iram.text")))
+SpiFlashOpResult __attribute__((section(".iram.text.__wrap_spi_flash_read")))
 __wrap_spi_flash_read(uint32 src_addr, uint32* des_addr, uint32 size) {
   if (g_spoof_phy_init_data && size == 128u) {
     const uint32_t* src = (const uint32_t*)g_phy_init_data;

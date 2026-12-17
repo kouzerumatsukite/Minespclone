@@ -5,3 +5,4 @@
 web/prebuilt/
 0001-minespclone-esp8266-suite.patch
 Minespclone.zip
+*.patch
