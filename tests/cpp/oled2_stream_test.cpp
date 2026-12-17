@@ -141,6 +141,28 @@ int main() {
     }
     CHECK(starts.size() == 2 && starts[1] - starts[0] >= 1000);
   }
+  // V63hu: per-plane time. Plane 0 holds 5000, plane 1 2000 (from its own start), looping; hold_cycles is ignored.
+  { sda_high_bit = 1; tablesInit();
+    PlaneStream st; st.nplanes = 2;
+    for (int k = 0; k < 2; ++k) { st.head[k] = buf + k * HEAD_CAP; st.headLen[k] = buildHead(buf + k * HEAD_CAP, HEAD_CAP, 0x3C, contrast[k], true); }
+    st.tail = buf + MAX_PLANES * HEAD_CAP; st.tailLen = buildTail(buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
+    st.plane[0][0] = P[0][0]; st.plane[0][1] = P[0][1];
+    st.hold_cycles = 100; st.per_plane_time = true; st.hold_k[0] = 5000; st.hold_k[1] = 2000; st.begin(false, 5);
+    uint8_t chunk[64]; uint32_t now = 0; vector<uint32_t> starts; uint32_t lastDone = 0; bool startedPlane = false;
+    while (!st.finished) {
+      const size_t c = st.next(chunk, 64, now);
+      if (c && !startedPlane) { starts.push_back(now); startedPlane = true; }
+      if (st.planes_done != lastDone) { lastDone = st.planes_done; startedPlane = false; }
+      now += 7;
+    }
+    CHECK(starts.size() == 5);
+    bool ok = starts.size() == 5;
+    for (size_t i = 1; ok && i < starts.size(); ++i) {
+      const uint32_t gap = starts[i] - starts[i - 1], want = (i - 1) % 2 ? 2000 : 5000;
+      ok = gap >= want && gap < want + 100;
+    }
+    CHECK(ok); printf("  per-plane time: plane gaps %u, %u, %u, %u\n", starts[1] - starts[0], starts[2] - starts[1], starts[3] - starts[2], starts[4] - starts[3]);
+  }
   // V63ed: mux pulse. Per plane: [addr 00 A8 01] (2 rows), then the head (A8 3F, contrast, addressing), then data;
   // the head does not start until the hold has passed since the pulse was queued.
   for (int order = 1; order >= 0; --order) {
@@ -426,6 +448,7 @@ int main() {
       st.pre = pk; st.preLen = buildCommands(pk, sizeof pk, 0x3C, lo, 2); st.pre_after = true; st.resetPark();
       st.mid = ml; st.midLen = vf ? buildCommands(ml, sizeof ml, 0x3C, s7, 1) : 0; st.mid_wait_cycles = 600;
       st.pre_hold_cycles = 600; st.show_cycles = 300; st.hold_cycles = 0;
+      st.per_plane_time = vf != 0; st.show_k[0] = 300; st.show_k[1] = 900;   // V63hu: with C8h, plane 1 shows longer
       Slave sl; uint8_t chunk[64]; uint32_t now = 0; vector<uint32_t> at; size_t seen = 0;
       st.begin(false, 4);
       while (!st.finished) {
@@ -446,7 +469,7 @@ int main() {
         ok = ok && sl.tx[i].size() == 2 + 1024 && sl.tx[i][1] == 0x40 && !memcmp(sl.tx[i].data() + 2, P[0][pl & 1], 1024); ++i;
         vector<uint8_t> want = {0x78, 0x00, 0x81, contrast[pl & 1], 0xA8, 0x3F}; if (vf) want.push_back(0x40);
         ok = ok && sl.tx[i] == want; unparkAt = at[i]; ++i;
-        ok = ok && sl.tx[i] == parkTx && at[i] - unparkAt >= 300; lastPark = at[i]; ++i;
+        ok = ok && sl.tx[i] == parkTx && at[i] - unparkAt >= (vf && (pl & 1) ? 900u : 300u); lastPark = at[i]; ++i;
       }
       CHECK(ok);
     }
@@ -630,14 +653,14 @@ int main() {
     CHECK(bad.mux_low == settingsDefault().mux_low && bad.disp_offset == (200 & 63) && bad.start_line == (99 & 63));
   }
 
-  // V63gs: Mux high. The row (16..64, A8 N-1), the clamp, the setup, the refresh estimate. V63hc: one per plane.
+  // V63gs: Mux high. The row (16..64, A8 N-1), the clamp, the setup, the refresh estimate. V63hu: one per plane.
   { auto setAll = [](Settings& m, int H) { for (unsigned k = 0; k < MAX_PLANES; ++k) m.mux_high[k] = (uint8_t)H; };
     Settings t = settingsDefault(); char lb[24], vb[24];
     CHECK(t.mux_high[0] == 64 && t.mux_high[3] == 64 && !muxHighCut(t) && !muxHighMixed(t));
     CHECK(planeOffset(t, 0) == t.disp_offset && planeStartLine(t, 0) == baseStartLine(t));
     rowText(rowMuxHigh(0), t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(lb, "P0 Mux high") == 0 && strcmp(vb, "64 rows A8 3F") == 0);
     rowText(rowMuxHigh(3), t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(lb, "P3 Mux high") == 0);
-    // V63hc: the main list shows "Plane k rows" for the planes in use; each opens its page
+    // V63hu: the main list shows "Plane k rows" for the planes in use; each opens its page
     CHECK(rowVisible(R_PSUB0, t) && rowVisible(R_PSUB1, t) && !rowVisible(R_PSUB2, t) && !rowVisible(R_PSUB3, t));   // 2 bit
     CHECK(!rowVisible(rowMuxHigh(0), t) && rowVisible(rowMuxHigh(0), t, 0) && rowVisible(rowMuxHigh(1), t, 1) && !rowVisible(rowMuxHigh(2), t, 2));
     CHECK(rowRepeats(rowMuxHigh(0)) && rowRepeats(rowMuxHigh(3)) && !rowRepeats(R_PSUB0) && !rowRepeats(pageRow(1, PG_BACK)));
@@ -648,7 +671,7 @@ int main() {
     CHECK(t.mux_high[1] == 48); rowText(rowMuxHigh(1), t, true, lb, sizeof lb, vb, sizeof vb); CHECK(strcmp(vb, "48 rows A8 2F") == 0);
     CHECK(muxHighCut(t) && muxHighMixed(t) && muxHighMax(t) == 64 && muxHighMin(t) == 48);
     t.bits = 1; CHECK(!muxHighCut(t) && !muxHighMixed(t)); t.bits = 2;              // only planes in use count
-    t.mux_low = 60; rowAdjust(R_MUX_LOW, 1, t, true); CHECK(t.mux_low == 61);       // V63hc: Mux low no longer capped
+    t.mux_low = 60; rowAdjust(R_MUX_LOW, 1, t, true); CHECK(t.mux_low == 61);       // V63hu: Mux low no longer capped
     rowAdjust(R_MUX_LOW, -1, t, true); t.mux_low = 64; rowAdjust(R_MUX_LOW, 1, t, true); CHECK(t.mux_low == 1);
     Settings bad = settingsDefault(); bad.mux_high[0] = 0; bad.mux_high[2] = 15; bad.mux_high[3] = 70; bad.mux_high[1] = 20; bad.mux_low = 30;
     settingsClamp(bad); CHECK(bad.mux_high[0] == 64 && bad.mux_high[1] == 20 && bad.mux_high[2] == 64 && bad.mux_high[3] == 64 && bad.mux_low == 30);
@@ -685,7 +708,7 @@ int main() {
     // Park+write waits until the beam is past the parked rows of the tallest plane's frame
     Settings pw = u; pw.mux_sync = MUX_PARKW; pw.plane_t10 = 0; Settings pw64 = pw; setAll(pw64, 64);
     CHECK(parkwShowUs(pw) > 300 && parkwShowUs(pw) <= parkwShowUs(pw64));
-    // V63hc: the owner's mix, plane 0 on all 64 rows (game + HUD), planes 1..3 on the 48 game rows. Each plane sends
+    // V63hu: the owner's mix, plane 0 on all 64 rows (game + HUD), planes 1..3 on the 48 game rows. Each plane sends
     // its own mux, offset and start line, also with Mux sync Off; the timing waits use the tallest (64-row) frame.
     Settings x = settingsDefault(); x.bits = 4; setAll(x, 48); x.mux_high[0] = 64;
     CHECK(muxHighMixed(x) && muxHighCut(x) && muxHighMax(x) == 64 && muxHighMin(x) == 48);
@@ -705,7 +728,7 @@ int main() {
     // The row model (datasheet: D3 D moves COM D to COM 0; ROW r = RAM r + S): C0h COM c <- ROW (c + D), C8h COM c
     // <- ROW N-1-((c + D) & 63), lit while (c + D) & 63 < N. For every scan, offset, start line, Mux high and Mux low:
     // planes and park show each COM's full-scan RAM row; the planes light exactly the full scan's last N rows; with
-    // Mux low = 64 - N the two light every row once. V63hc: checked on plane 1 next to a 64-row plane 0, which must
+    // Mux low = 64 - N the two light every row once. V63hu: checked on plane 1 next to a 64-row plane 0, which must
     // light every row with its full-scan RAM row.
     auto ramAt = [](int flip, int N, int D, int S, int c, bool& lit) {
       const int j = (c + D) & 63; lit = j < N; const int row = flip ? N - 1 - j : j; return (row + S) & 63; };
@@ -733,7 +756,7 @@ int main() {
         }
     CHECK(allOk); printf("  Mux high row model: %d cases\n", cases);
 
-    // V63hc: plane pages. "Plane k rows" opens plane k's page (Mux high, Offset, Start, Back); Left/Right stay on the
+    // V63hu: plane pages. "Plane k rows" opens plane k's page (Mux high, Offset, Start, Back); Left/Right stay on the
     // page; Back returns to "Plane k rows". The summary shows the plane's rows, offset and start line.
     Settings g = x; char lg[24], vg[24];
     rowText(R_PSUB0, g, true, lg, sizeof lg, vg, sizeof vg); CHECK(strcmp(lg, "Plane 0 rows") == 0 && strcmp(vg, "64 D3 10 70") == 0);
@@ -741,7 +764,8 @@ int main() {
     CHECK(rowOpenTarget(R_PSUB2) == rowMuxHigh(2) && rowOpenTarget(pageRow(2, PG_BACK)) == R_PSUB2 && rowOpenTarget(R_MUX) == R_COUNT &&
           rowOpenTarget(pageRow(2, PG_OFFSET)) == R_COUNT && rowAdjust(R_PSUB2, 1, g, true) == CH_NONE && rowAdjust(pageRow(2, PG_BACK), 1, g, true) == CH_NONE);
     CHECK(rowStep(rowMuxHigh(2), 1, g) == pageRow(2, PG_OFFSET) && rowStep(pageRow(2, PG_OFFSET), 1, g) == pageRow(2, PG_START) &&
-          rowStep(pageRow(2, PG_START), 1, g) == pageRow(2, PG_BACK) && rowStep(pageRow(2, PG_BACK), 1, g) == rowMuxHigh(2) &&
+          rowStep(pageRow(2, PG_START), 1, g) == pageRow(2, PG_TIME) && rowStep(pageRow(2, PG_TIME), 1, g) == pageRow(2, PG_BACK) &&
+          rowStep(pageRow(2, PG_BACK), 1, g) == rowMuxHigh(2) &&
           rowStep(rowMuxHigh(2), -1, g) == pageRow(2, PG_BACK));
     rowText(pageRow(2, PG_OFFSET), g, true, lg, sizeof lg, vg, sizeof vg); CHECK(strcmp(lg, "P2 Offset") == 0 && strcmp(vg, "+0 (D3 00)") == 0);
     rowText(pageRow(2, PG_START), g, true, lg, sizeof lg, vg, sizeof vg); CHECK(strcmp(lg, "P2 Start") == 0 && strcmp(vg, "+0 (40)") == 0);
@@ -772,6 +796,26 @@ int main() {
     Settings qd = q; qd.scan_flip = 1; CHECK(lowRestoreCommands(qd, lr) == 1 && lr[0] == lowStartLine(qd));   // C8h: no D3 (offset unmoved)
     Settings bad2 = settingsDefault(); bad2.offset_adj[1] = 200; bad2.start_adj[3] = 99; settingsClamp(bad2);
     CHECK(bad2.offset_adj[1] == (200 & 63) && bad2.start_adj[3] == (99 & 63));
+    // V63hu: the page's Time row. "same" follows Plane time; from "same" a step starts at Plane time; below free and
+    // above 500 ms it goes back to "same". Only the plane's own time changes, and Plane time shows "*" while one does.
+    { Settings t = settingsDefault(); t.bits = 2; char lt[24], vt[24];
+      CHECK(t.plane_t10k[0] == PT_SAME && t.plane_t10k[3] == PT_SAME && !planeTimeOwn(t) && planeUsOf(t, 1) == 10000 && rowRepeats(pageRow(1, PG_TIME)));
+      rowText(pageRow(1, PG_TIME), t, true, lt, sizeof lt, vt, sizeof vt); CHECK(strcmp(lt, "P1 Time") == 0 && strcmp(vt, "same 10.00 ms") == 0);
+      CHECK(rowAdjust(pageRow(1, PG_TIME), 1, t, true) == CH_HEADS && t.plane_t10k[1] == 1025 && t.plane_t10k[0] == PT_SAME && planeUsOf(t, 1) == 10250 && planeUsOf(t, 0) == 10000);
+      rowText(pageRow(1, PG_TIME), t, true, lt, sizeof lt, vt, sizeof vt); CHECK(strcmp(vt, "10.25 ms") == 0);
+      rowText(R_PLANE_TIME, t, true, lt, sizeof lt, vt, sizeof vt); CHECK(planeTimeOwn(t) && strcmp(vt, "10.00 ms *") == 0);
+      t.plane_t10 = 400; CHECK(planeUsOf(t, 0) == 4000 && planeUsOf(t, 1) == 10250);   // Plane time moves only "same" planes
+      t.plane_t10k[1] = 25; rowAdjust(pageRow(1, PG_TIME), -1, t, true); CHECK(t.plane_t10k[1] == 0 && planeUsOf(t, 1) == 0);
+      rowText(pageRow(1, PG_TIME), t, true, lt, sizeof lt, vt, sizeof vt); CHECK(strcmp(vt, "free") == 0);
+      rowAdjust(pageRow(1, PG_TIME), -1, t, true); CHECK(t.plane_t10k[1] == PT_SAME && !planeTimeOwn(t));
+      rowAdjust(pageRow(1, PG_TIME), -1, t, true); CHECK(t.plane_t10k[1] == 375);   // from "same": Plane time - 0.25 ms
+      t.plane_t10k[1] = PLANE_T10_MAX; rowAdjust(pageRow(1, PG_TIME), 1, t, true); CHECK(t.plane_t10k[1] == PT_SAME);
+      t.plane_t10k[3] = 700; CHECK(!planeTimeOwn(t));                                // plane 3 is beyond the bit depth
+      // Park+write shows each plane at least its own time.
+      Settings w = t; w.mux_sync = MUX_PARKW; w.plane_t10 = 0; w.plane_t10k[1] = 3000;
+      CHECK(parkwShowUs(w, 1) == 30000 && parkwShowUs(w, 0) == parkwShowUs(w) && parkwShowUs(w, 0) < 30000);
+      Settings bad3 = settingsDefault(); bad3.plane_t10k[2] = 60000; bad3.plane_t10k[1] = 50000; settingsClamp(bad3);
+      CHECK(bad3.plane_t10k[2] == PT_SAME && bad3.plane_t10k[1] == 50000); }
   }
 
   // V63fb: the stream is whole 7-byte blocks and every block boundary is safe for the ESP8266's FIFO gap (captures
@@ -990,8 +1034,8 @@ int main() {
     // V63ed mux rows: default Pulse, 2 rows, 400 us; low/hold rows only in Pulse; low 2..16; hold 0..2000.
     s = oldDefaults(); CHECK(s.mux_sync == MUX_PULSE && s.mux_low == 2 && s.mux_hold_us == 400);   // V63fk: from the old defaults
     CHECK(rowStep(R_MUX, 1, s) == R_PSUB0 && rowStep(R_PSUB0, 1, s) == R_PSUB1 && rowStep(R_PSUB1, 1, s) == R_MUX_LOW &&
-          rowStep(R_MUX_LOW, 1, s) == R_MUX_HOLD);   // V63gs: Mux high first; V63hc: one plane page row per plane (2 bit)
-    CHECK(rowStep(R_RESET, 1, s) == R_DEMO && rowStep(R_DEMO, -1, s) == R_RESET);   // V63hc: the page rows are not on the main list
+          rowStep(R_MUX_LOW, 1, s) == R_MUX_HOLD);   // V63gs: Mux high first; V63hu: one plane page row per plane (2 bit)
+    CHECK(rowStep(R_RESET, 1, s) == R_DEMO && rowStep(R_DEMO, -1, s) == R_RESET);   // V63hu: the page rows are not on the main list
     rowAdjust(R_MUX, -1, s, true); CHECK(s.mux_sync == MUX_REWRITE && rowStep(R_MUX, 1, s) == R_PSUB0 && rowStep(R_PSUB1, 1, s) == R_PRE1);
     rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PULSE);
     { char l5[24], v5[24]; rowAdjust(R_MUX, 1, s, true); CHECK(s.mux_sync == MUX_PARK && rowStep(R_PSUB1, 1, s) == R_MUX_LOW);   // V63ek

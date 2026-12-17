@@ -1,7 +1,7 @@
-# V63hc — Grey OLED: Mux high per plane, plane pages with offset and start line nudges
-**Timestamp:** 2026-12-14 08:55 WITA (UTC+08:00)
-Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
-Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
+# V63hu — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
+**Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)
+Each plane has its own page (Plane k rows): Mux high, offset and start line nudges on top of the worked-out values, and its own Plane time (or "same", following Plane time), so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows, each held as long as it needs; /oled2.cfg v14. (First opened as V63hc.)
+Details: [V63hu_Plane_Pages.md](version_history/V63hu_Plane_Pages.md)
 
 # V63hs — `nonos8266` target, HSPI+ST7735 emulator patch, Web Flasher/Builder, Home & Doc Navigator
 **Timestamp:** 2026-12-17 00:27 WITA (UTC+08:00)
