@@ -121,62 +121,90 @@ static uint16_t palette_lut[4][32];
 // V63ht: texel cache. Every textured pixel used to read its palette index straight from the 8 KB atlases in flash
 // (tex_atlas / top_atlas): on the ESP8266 each read goes through the 32 KB flash cache that the code shares, and a
 // miss refills a whole line over SPI. Like the plane sweep's voxel cache, a small table in RAM now keeps the texels
-// on screen. An entry holds one 4-texel word of a face (4 neighbouring u in one row) and a tag: face (top * 16 +
-// block) and the word bits the set number leaves out. A hit returns exactly the flash byte.
-// Set = word & mask: textures tile, so every grass block on screen shares the same sets. Two ways per set, way 0 the
-// most recently used: a view usually shows 2 or 3 faces (grass top + dirt side + stone ...), and with one way those
-// faces evicted each other's words at the same set every frame. On the test views 2 ways cut misses about 4x (91.5%
-// -> 98.2% hits on 72 views); one way with 128 entries and a hashed set reached 97.4%, 4-texel words in 2x2 or
-// column order and wider 8-texel entries were no better. The tracers inline only the way-0 test; way 1 and the
-// flash refill sit in texelCacheSlow().
-// TEXEL_CACHE_BITS 6 = 64 sets x 2 ways = two whole faces: 512 B words + 128 B tags of DRAM.
-#ifndef TEXEL_CACHE_BITS
-#define TEXEL_CACHE_BITS 6
-#endif
+// on screen. An entry holds one 4-texel word of a face (4 neighbouring u in one row) and a tag, the face (top * 16 +
+// block). A hit returns exactly the flash byte.
+// 64 sets: set = word index (0..63) of the face. Textures tile, so every grass block on screen shares the same sets.
+// Each set has 1..4 ways, way 0 the most recently used (exact LRU): a view usually shows 2-4 faces (grass top + dirt
+// side + stone ...), and with one way those faces evicted each other's words every frame. Hits on 72 host views:
+// 1 way 91.5 %, 2 ways 98.2 %, 3 ways 99.5 %, 4 ways 99.9 %. (Hashed sets, 2x2 / column words and 8-texel entries
+// were tried and were no better for the same RAM.)
+// Render > Texture Cache picks Off / 1..4 ways (EEPROM +24, default 2 ways = 640 B). The table is on the heap, so Off
+// and smaller sizes give the RAM back (the world pool is sized from free heap when a world starts). The tracers
+// inline only the way-0 test; the other ways and the flash refill sit in texelCacheSlow().
 #ifndef TEXEL_CACHE_STATS
 #define TEXEL_CACHE_STATS 0
 #endif
-static_assert(TEXEL_CACHE_BITS >= 2 && TEXEL_CACHE_BITS <= 6, "texel cache tag must fit 7 bits");
-#define TEXEL_CACHE_SETS (1U << TEXEL_CACHE_BITS)
-static uint32_t texel_cache_word[2][TEXEL_CACHE_SETS];   // [way][set]
-static uint8_t texel_cache_tag[2][TEXEL_CACHE_SETS];     // 0xFF = empty (real tags are below 128)
+#define TEXEL_CACHE_SETS 64U
+enum : uint8_t { TEXEL_CACHE_MAX_WAYS = 4, TEXEL_CACHE_DEFAULT_WAYS = 2 };
+static uint8_t texel_cache_ways = TEXEL_CACHE_DEFAULT_WAYS;   // wanted (menu / EEPROM); 0 = Off
+static uint8_t texel_cache_live_ways = 0;                     // allocated
+static uint32_t* texel_cache_word = nullptr;   // [way * 64 + set]
+static uint8_t* texel_cache_tag = nullptr;     // [way * 64 + set], 0xFF = empty (real tags are below 32); null = Off
 #if TEXEL_CACHE_STATS
-static uint32_t texel_cache_hits = 0, texel_cache_hits_way1 = 0, texel_cache_misses = 0;
+static uint32_t texel_cache_hits = 0, texel_cache_hits_later = 0, texel_cache_misses = 0;
 #define TEXEL_CACHE_COUNT(v) (++(v))
 #else
 #define TEXEL_CACHE_COUNT(v) ((void)0)
 #endif
-static inline void texelCacheReset() { memset(texel_cache_tag, 0xff, sizeof(texel_cache_tag)); }
-// Way 0 missed. A way-1 hit swaps the two ways (way 0 stays the most recently used); a miss moves way 0 to way 1
-// and reads the 4-texel word from flash into way 0 (4 byte reads: the atlas rows are not 4-byte aligned).
+static inline unsigned texelCacheBytes(unsigned ways) { return ways * TEXEL_CACHE_SETS * 5U; }
+static inline void texelCacheReset() {
+  if (texel_cache_tag) memset(texel_cache_tag, 0xff, texel_cache_live_ways * TEXEL_CACHE_SETS);
+}
+// (Re)allocate for texel_cache_ways. If the heap can't give that much, fewer ways (down to Off) are used and
+// texel_cache_ways says so.
+static void texelCacheApply() {
+  if (texel_cache_ways > TEXEL_CACHE_MAX_WAYS) texel_cache_ways = TEXEL_CACHE_DEFAULT_WAYS;
+  if (texel_cache_tag && texel_cache_live_ways == texel_cache_ways) return;
+  free(texel_cache_word);
+  texel_cache_word = nullptr; texel_cache_tag = nullptr; texel_cache_live_ways = 0;
+  for (unsigned ways = texel_cache_ways; ways > 0; --ways) {
+    uint32_t* mem = (uint32_t*)malloc(texelCacheBytes(ways));
+    if (!mem) continue;
+    texel_cache_word = mem;
+    texel_cache_tag = (uint8_t*)(mem + ways * TEXEL_CACHE_SETS);
+    texel_cache_live_ways = (uint8_t)ways;
+    break;
+  }
+  if (texel_cache_live_ways != texel_cache_ways)
+    platformLog("[RENDER] texture cache: %u ways wanted, %u fit in the heap\n", (unsigned)texel_cache_ways,
+                (unsigned)texel_cache_live_ways);
+  texel_cache_ways = texel_cache_live_ways;
+  texelCacheReset();
+}
+// Way 0 missed. A hit in way k moves it to way 0 (ways 0..k-1 shift down one); a miss drops the last way, shifts the
+// rest down and reads the 4-texel word from flash into way 0 (4 byte reads: the atlas rows are not 4-byte aligned).
 static uint32_t __attribute__((noinline)) texelCacheSlow(const uint8_t *src, unsigned set, unsigned tag) {
-  const uint32_t w0 = texel_cache_word[0][set];
-  const uint8_t t0 = texel_cache_tag[0][set];
+  unsigned k = 1;
+  const unsigned n = texel_cache_live_ways;
+  while (k < n && texel_cache_tag[k * TEXEL_CACHE_SETS + set] != tag) ++k;
   uint32_t w;
-  if (texel_cache_tag[1][set] == tag) {
-    TEXEL_CACHE_COUNT(texel_cache_hits_way1);
-    w = texel_cache_word[1][set];
+  if (k < n) {
+    TEXEL_CACHE_COUNT(texel_cache_hits_later);
+    w = texel_cache_word[k * TEXEL_CACHE_SETS + set];
   } else {
     TEXEL_CACHE_COUNT(texel_cache_misses);
+    k = n - 1;
     w = (uint32_t)platformReadByte(src) | ((uint32_t)platformReadByte(src + 1) << 8) |
         ((uint32_t)platformReadByte(src + 2) << 16) | ((uint32_t)platformReadByte(src + 3) << 24);
   }
-  texel_cache_word[1][set] = w0;
-  texel_cache_tag[1][set] = t0;
-  texel_cache_word[0][set] = w;
-  texel_cache_tag[0][set] = (uint8_t)tag;
+  for (; k > 0; --k) {
+    texel_cache_word[k * TEXEL_CACHE_SETS + set] = texel_cache_word[(k - 1) * TEXEL_CACHE_SETS + set];
+    texel_cache_tag[k * TEXEL_CACHE_SETS + set] = texel_cache_tag[(k - 1) * TEXEL_CACHE_SETS + set];
+  }
+  texel_cache_word[set] = w;
+  texel_cache_tag[set] = (uint8_t)tag;
   return w;
 }
 // texel = (v << 4) | u inside the 16x16 face.
 static inline __attribute__((always_inline)) uint8_t texelRead(unsigned block, bool top, unsigned texel) {
-  const unsigned face = (top ? 16U : 0U) | block;
-  const unsigned word = texel >> 2;
-  const unsigned set = word & (TEXEL_CACHE_SETS - 1U);
-  const unsigned tag = (face << (6 - TEXEL_CACHE_BITS)) | (word >> TEXEL_CACHE_BITS);
+  const uint8_t* tags = texel_cache_tag;
+  if (!tags) return platformReadByte((top ? top_atlas : tex_atlas).ptr(block, texel));   // Off
+  const unsigned tag = (top ? 16U : 0U) | block;
+  const unsigned set = texel >> 2;
   uint32_t w;
-  if (texel_cache_tag[0][set] == tag) {
+  if (tags[set] == tag) {
     TEXEL_CACHE_COUNT(texel_cache_hits);
-    w = texel_cache_word[0][set];
+    w = texel_cache_word[set];
   } else {
     w = texelCacheSlow((top ? top_atlas : tex_atlas).ptr(block, texel & ~3U), set, tag);
   }
@@ -388,6 +416,7 @@ static_assert(base_rgb[23][0] == base_rgb_cloud[0][0] && base_rgb[23][1] == base
               base_rgb[25][0] == base_rgb_cloud[2][0] && base_rgb[25][2] == base_rgb_cloud[2][2], "cloud colours follow base_rgb");
 
 static void initTexturesAndPalette() {
+  texelCacheApply();   // V63ht: allocate the texture cache (Render > Texture Cache)
   texelCacheReset();
   const uint8_t shade_mul[4] = { 255, 210, 174, 134 };
   for (int s = 0; s < 4; s++) {
