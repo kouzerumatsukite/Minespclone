@@ -1,7 +1,7 @@
----
-title: nosdk32 bare-metal ESP32 target, Arduino-ESP32 core 2.x builds, emulator merged images
-summary: New nosdk32/ bare-metal classic ESP32 target (240/160/80 MHz app images @ 0x10000) and esp32_core2_* PlatformIO envs (espressif32 6.9 / core 2.0.17); Pages CI builds both plus 4 MB merged nosdk32 images, and the web flasher lists them. nosdk32 now switches the PLL to its build MHz (bootloader leaves 80). nosdk32 cross-compiles; core 2.x and hardware untested.
----
+# V64l — nosdk32 bare-metal ESP32 target, Arduino-ESP32 core 2.x builds, emulator merged images
+
+**Timestamp:** 2026-12-17 23:18 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Owner patch made against ced7b94, applied on top of main (V64k) with a 3-way merge: main already had
 `huge_app.csv` for the 3.x ESP32 envs, so that hunk was already in place. Patch file had LF endings.
 

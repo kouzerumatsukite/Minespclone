@@ -1,3 +1,8 @@
+# V64l — nosdk32 bare-metal ESP32 target, Arduino-ESP32 core 2.x builds, emulator merged images
+**Timestamp:** 2026-12-17 23:18 WITA (UTC+08:00)
+New nosdk32/ bare-metal classic ESP32 target (240/160/80 MHz app images @ 0x10000) and esp32_core2_* PlatformIO envs (espressif32 6.9 / core 2.0.17); Pages CI builds both plus 4 MB merged nosdk32 images, and the web flasher lists them. nosdk32 now switches the PLL to its build MHz (bootloader leaves 80). nosdk32 cross-compiles; core 2.x and hardware untested.
+Details: [V64l_nosdk32-core2-ci.md](version_history/V64l_nosdk32-core2-ci.md)
+
 # V64k — AGENTS.md and DEVELOPMENT.md follow the changelog fragment workflow
 **Timestamp:** 2026-12-17 20:40 WITA (UTC+08:00)
 Docs only. AGENTS.md's rules and DEVELOPMENT.md's intro and checklist no longer tell agents to edit docs/CHANGELOG.md, docs/version_history/ or MINESPCLONE_VERSION by hand; they point to docs/changes/ instead.
