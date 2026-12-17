@@ -164,6 +164,7 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_EXP_USB_HOST,       // V63gm: USB keyboard / mouse on/off
   MENU_ITEM_EXP_DEMO_MODE,      // V63gr: Demo mode Auto / Always / Off
   MENU_ITEM_RENDER_CLOUDS,      // Sky clouds: Off / Fast / Fancy
+  MENU_ITEM_RENDER_TEX_CACHE,   // V63ht: texture cache On / Off
   // V63hw: Grey Settings page. Its rows are the tuning demo's rows (oled2::Row), so they share one item id.
   MENU_ITEM_OLED2_SETTINGS,     // OLED Special Mode row that opens the page
   MENU_ITEM_OLED2_SET_ROW,      // any tuning row (which one: oled2::menuRowAt)
