@@ -1,4 +1,4 @@
-// V63hv: OLED Special Mode > Grey Settings. The tuning demo's rows (oled2::Row) as an ordinary menu page: the same
+// V63hw: OLED Special Mode > Grey Settings. The tuning demo's rows (oled2::Row) as an ordinary menu page: the same
 // list in the same order with the demo's own labels and values, Left/Right change `live` only (no grey session),
 // held keys repeat only where the demo repeats, rows hide and show with the bit depth, Apply saves to /oled2.cfg (the
 // demo then starts from it), Back drops what was not applied. The page is longer than the 8 rows the renderers hold,
@@ -112,7 +112,7 @@ int main() {
   menu_cursor = (int8_t)rowOfSetting(oled2::R_BITS);
   const int bitsRow = menu_cursor, n2 = oled2::menuRowCount();
   handleMenuAction(0, -1, false);                                       // 2 -> 1 bit: Plane 1 hides
-  // (each plane also has its own "Plane k rows" row, V63hu, which follows the bit depth the same way.)
+  // (each plane also has its own "Plane k rows" row, V63hv, which follows the bit depth the same way.)
   CHECK(oled2::live.bits == 1 && oled2::menuRowCount() == n2 - 2 && menuItemCountForState() == n2);   // Plane 1, Plane 1 rows
   CHECK(menu_cursor == bitsRow && oled2::menuRowAt(menu_cursor) == oled2::R_BITS && rowOfSetting(oled2::R_PLANE1) < 0);
   CHECK(rowOfSetting(oled2::R_PSUB1) < 0);
@@ -121,7 +121,7 @@ int main() {
   CHECK(rowOfSetting(oled2::R_PSUB2) > rowOfSetting(oled2::R_PSUB1) && rowOfSetting(oled2::R_PSUB1) > 0);
   for (uint8_t r = oled2::R_PAGE; r < oled2::R_COUNT; ++r) CHECK(rowOfSetting(r) < 0);   // page rows: not on the main list
 
-  // ---- V63hv: "Plane k rows" opens plane k's page (Mux high, Offset, Start, Time, Back), like the demo ---------------------
+  // ---- V63hw: "Plane k rows" opens plane k's page (Mux high, Offset, Start, Time, Back), like the demo ---------------------
   { const int psub = rowOfSetting(oled2::R_PSUB1); menu_cursor = (int8_t)psub;
     { Built b = build(); CHECK(itemLabel(b, psub) == "Plane 1 rows"); }
     handleMenuAction(0, 1, false);                                      // Right opens the page

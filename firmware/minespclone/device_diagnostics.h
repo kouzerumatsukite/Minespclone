@@ -756,7 +756,7 @@ static uint32_t stageForAppState(uint8_t state) {
     case 6: return STAGE_MENU_WIFI;
     case 7: return STAGE_GAMEPLAY;
     // 8..21: the log, display, Wi-Fi mode, Others, Experimental, confirm, OLED special, (V63gf) convert-logs and
-    // (V63hv) Grey Settings pages
+    // (V63hw) Grey Settings pages
     // (V63dw: 11..18 were missing and traced as "UNKNOWN"; device_session.h asserts the last value).
     case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18: case 19: case 20: case 21:
       return STAGE_MENU_MAIN;

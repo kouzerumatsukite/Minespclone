@@ -1,9 +1,9 @@
-# V63hv — Grey Settings: the grey tuning rows as an ordinary menu page
+# V63hw — Grey Settings: the grey tuning rows as an ordinary menu page
 
 **Timestamp:** 2026-12-17 15:21 WITA (UTC+08:00)
 
 The owner asked for a way to change the grey OLED tuning without entering grayscale mode, from the ordinary menu UI,
-with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63hu (plane pages, PR 13). First written as V63gz, then V63hd; renumbered to V63hv after main moved on and PR 13 became V63hu.
+with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63hv (plane pages, PR 13). First written as V63gz, then V63hd; renumbered to V63hw after main moved on and PR 13 became V63hv.
 
 ## Menu
 - **Others > Experimental > OLED Special Mode > Grey Settings** (new, between Tuning Demo and SPI Probe).
@@ -20,9 +20,9 @@ with the list shared with the tuning demo's menu so nothing is duplicated. Built
   `[OLED2] Grey Settings closed, changes dropped`.
 - Each change logs `[UI] GREY SETTINGS menu | setting <row>: <old> -> <new>`.
 
-## Plane pages (V63hu)
+## Plane pages (V63hv)
 - The main list shows **Plane k rows** like the demo. Left/Right (or Select) on it opens **PLANE k ROWS**: that plane's
-  Mux high, Offset and Start nudges, Plane time and Back, read from the same V63hu page rows as the demo (`rowVisible(r, s, k)`,
+  Mux high, Offset and Start nudges, Plane time and Back, read from the same V63hv page rows as the demo (`rowVisible(r, s, k)`,
   `rowOpenTarget`). A plane's page has no Apply / Back items; its own Back row (or Left/Right on it) returns to
   Plane k rows on the main list. Up/Down wrap within the page. A held key never flips pages.
 - Leaving Grey Settings, or opening it again, starts on the main list. Apply and Back on the main list cover the

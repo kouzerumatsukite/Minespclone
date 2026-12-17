@@ -1091,11 +1091,11 @@ static void demoInput(int nav, int adj, bool select, uint16_t repeat) {
     drawPrompt();
     return;
   }
-  // V63hv (owner): Up/Down pick the HUD row (Down = next, the hint under the value), Left/Right change its value
+  // V63hw (owner): Up/Down pick the HUD row (Down = next, the hint under the value), Left/Right change its value
   // (Right = +1, the "<" ">" around the value), as on the Grey Settings menu page. Before: V63eu had them swapped.
   const int rowDir = nav, valDir = adj;
   if (rowDir) { demo_row = rowStep(demo_row, rowDir, live); demo_dirty = true; labLogRow(); }   // V63ez: logged
-  if (valDir && !repeat && rowOpenTarget(demo_row) < R_COUNT) {   // V63hu: Left/Right open a plane's page, or go Back (V63hv keys)
+  if (valDir && !repeat && rowOpenTarget(demo_row) < R_COUNT) {   // V63hv: Left/Right open a plane's page, or go Back (V63hw keys)
     demo_row = rowOpenTarget(demo_row); demo_dirty = true; labLogRow();
     return;
   }

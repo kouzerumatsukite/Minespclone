@@ -1,7 +1,7 @@
-# V63hv — Grey Settings: grey tuning rows in the ordinary menu; demo keys Up/Down = row, Left/Right = value
+# V63hw — Grey Settings: grey tuning rows in the ordinary menu; demo keys Up/Down = row, Left/Right = value
 **Timestamp:** 2026-12-17 15:21 WITA (UTC+08:00)
 OLED Special Mode > Grey Settings lists the tuning demo's own rows and plane pages (shared list, no duplicates) as a normal menu page: Left/Right change them without entering grey mode, Apply saves /oled2.cfg, Back drops changes; long menu pages scroll as an 8-row window. Tuning demo keys: Up/Down pick the row, Left/Right change the value.
-Details: [V63hv_Grey_Settings_Menu.md](version_history/V63hv_Grey_Settings_Menu.md)
+Details: [V63hw_Grey_Settings_Menu.md](version_history/V63hw_Grey_Settings_Menu.md)
 
 # V63hu — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
 **Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)

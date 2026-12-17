@@ -540,7 +540,7 @@ static __attribute__((noinline)) void renderMenuPageTft(uint32_t renderStartedUs
     const uint16_t fg = selected ? TFT_BLACK : TFT_WHITE;
     lcd.fillRect(0, y, SCREEN_W, 10, bg);
     if (index >= count || index < menu_window_base || index >= menu_window_base + MENU_WINDOW) continue;
-    const DeviceMenuItem& item = items[index - menu_window_base];   // V63hv: items[] is a window of the page
+    const DeviceMenuItem& item = items[index - menu_window_base];   // V63hw: items[] is a window of the page
     menuFontDrawTft(selected ? ">" : " ", 3, y + 1, fg, bg, 3, 9);
     const char* label = item.label ? item.label : "";
     if (item.value && item.value[0]) {
