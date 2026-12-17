@@ -10,6 +10,7 @@ int main() {
   expect(logCategoryOf("[pool] evicted", false) == LOGCAT_POOL, "pool");
   expect(logCategoryOf("[POOL] used=35", false) == LOGCAT_POOL, "POOL");
   expect(logCategoryOf("[Pool] 39/39", false) == LOGCAT_POOL, "Pool");
+  expect(logCategoryOf("[RESIDENCY] frames=10", false) == LOGCAT_POOL, "residency");   // V64a
   expect(logCategoryOf("[FPS] 12 fps", false) == LOGCAT_FPS, "fps");
   expect(logCategoryOf("[RENDER-SPLIT] trace", false) == LOGCAT_FPS, "split");
   expect(logCategoryOf("[OLED-TIME] render", false) == LOGCAT_OLED, "oled-time");

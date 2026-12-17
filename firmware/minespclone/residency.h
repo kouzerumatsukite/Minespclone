@@ -1,0 +1,203 @@
+#pragma once
+// V64 R0 (V64a): residency metrics. Measures, without changing any behaviour, how well the loaded window
+// matches what the renderer needs, so every later V64 step (R1-R5) has numbers to beat:
+//  - holes: rays (HDDA, Plane) or screen columns (V-Sweep) that crossed an UNLOADED / LOADING subchunk in a
+//    frame (one interlaced field when Interlace is on). Each ray / column counts once, however many unknown
+//    subchunks it crossed.
+//  - touched: pool slots the renderer read this frame (one bit per slot).
+//  - shift fill: ms from a ring shift until every subchunk of the incoming edge is resident.
+//  - turn fill: ms from a turn of 150 degrees or more (within 2 s) until a frame has no holes.
+// Reported as one [RESIDENCY] line with [POOL], in /set chunks status, and on the Memory view's World pool page.
+// Included from world.h right after getRingColumn(). The renderer hot paths only use the inline helpers below;
+// the per-frame and per-shift work lives in ordinary (flash) functions.
+// RAM on the ESP8266: sizeof(ResidencyMetrics) + (MAX_POOL_SLOTS + 7) / 8 bytes (see the V64a changelog entry).
+
+#ifndef MINESPCLONE_RESIDENCY_METRICS
+#define MINESPCLONE_RESIDENCY_METRICS 1
+#endif
+
+struct ResidencyMetrics {
+  // current frame
+  uint16_t frame_holes;
+  // last finished frame (kept for the Memory view and the turn timer)
+  uint16_t last_holes, last_touched;
+  // window since the last [RESIDENCY] report
+  uint16_t win_holes_max, win_touched_max;
+  uint32_t win_frames, win_holes_sum, win_frames_with_holes;
+  // ring-shift fill: the incoming edge, as a global column index on one axis
+  int32_t shift_edge;          // global cx (axis 1) or cz (axis 2)
+  uint32_t shift_ms;           // when the shift happened
+  uint32_t shift_fill_last_ms, shift_fill_max_ms;
+  uint16_t shift_filled, shift_unfilled;
+  uint8_t shift_axis;          // 0 none pending, 1 X edge, 2 Z edge
+  // 180-degree turn fill
+  bool turn_active;
+  uint16_t turns, turn_unfilled;
+  float turn_ref_yaw;
+  uint32_t turn_ref_ms, turn_start_ms;
+  uint32_t turn_fill_last_ms, turn_fill_max_ms;
+};
+static ResidencyMetrics res_metrics = {};
+static uint8_t res_touched[MINESPCLONE_RESIDENCY_METRICS ? (MAX_POOL_SLOTS + 7) / 8 : 1];
+static constexpr uint32_t RES_TURN_WINDOW_MS = 2000UL;  // a turn must happen within this time
+static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts as "turned around"
+
+// ---- renderer hooks (hot paths: keep tiny) -----------------------------------------------------------------
+// True when subchunk sy of the column is not RESIDENT_EMPTY / RESIDENT_DATA (bit 1 of its 2-bit state).
+// Layers at or above the world height (a free-fly camera above the world) are never unknown.
+static inline bool resColumnUnknown(const ChunkColumn &col, int sy) {
+  return sy < active_sub_y && ((col.residency >> (2 * sy + 1)) & 1U) == 0U;
+}
+// Bits of the subchunks of a column that are not resident (bit sy).
+static inline uint8_t resColumnUnknownMask(const ChunkColumn &col) {
+  const uint8_t r = col.residency;
+  uint8_t m = 0;
+  for (int sy = 0; sy < active_sub_y; ++sy) if (((r >> (2 * sy + 1)) & 1U) == 0U) m |= (uint8_t)(1U << sy);
+  return m;
+}
+static inline void resTouchSlot(PoolSlot slot) {
+#if MINESPCLONE_RESIDENCY_METRICS
+  res_touched[slot >> 3] |= (uint8_t)(1U << (slot & 7));
+#else
+  (void)slot;
+#endif
+}
+static inline void resNoteHole() {
+#if MINESPCLONE_RESIDENCY_METRICS
+  if (res_metrics.frame_holes != 0xFFFFU) ++res_metrics.frame_holes;
+#endif
+}
+static inline void resAddHoles(unsigned n) {
+#if MINESPCLONE_RESIDENCY_METRICS
+  const unsigned v = res_metrics.frame_holes + n;
+  res_metrics.frame_holes = (uint16_t)(v > 0xFFFFU ? 0xFFFFU : v);
+#else
+  (void)n;
+#endif
+}
+// Marks every data slot of a column (V-Sweep reads them all when it enters the column).
+static inline void resTouchColumn(const ChunkColumn &col) {
+#if MINESPCLONE_RESIDENCY_METRICS
+  uint32_t bits = col.nonempty_mask;
+  while (bits) { const int sy = __builtin_ctz(bits); bits &= bits - 1; resTouchSlot(col.slot_idx[sy]); }
+#else
+  (void)col;
+#endif
+}
+
+// ---- frame, shift and streaming hooks ----------------------------------------------------------------------
+static void resFrameBegin() {
+#if MINESPCLONE_RESIDENCY_METRICS
+  res_metrics.frame_holes = 0;
+  memset(res_touched, 0, sizeof(res_touched));
+#endif
+}
+
+static unsigned resTouchedCount() {
+  unsigned n = 0;
+  for (unsigned i = 0; i < sizeof(res_touched); ++i) n += (unsigned)__builtin_popcount(res_touched[i]);
+  return n;
+}
+
+static void resFrameEnd(uint32_t now) {
+#if MINESPCLONE_RESIDENCY_METRICS
+  ResidencyMetrics &m = res_metrics;
+  m.last_holes = m.frame_holes;
+  m.last_touched = (uint16_t)resTouchedCount();
+  ++m.win_frames;
+  m.win_holes_sum += m.last_holes;
+  if (m.last_holes) ++m.win_frames_with_holes;
+  if (m.last_holes > m.win_holes_max) m.win_holes_max = m.last_holes;
+  if (m.last_touched > m.win_touched_max) m.win_touched_max = m.last_touched;
+  // Turn timer: a yaw change of RES_TURN_RAD or more inside RES_TURN_WINDOW_MS starts it; the first frame
+  // without holes stops it.
+  float d = player.yaw - m.turn_ref_yaw;
+  while (d > 3.14159265f) d -= 6.2831853f;
+  while (d < -3.14159265f) d += 6.2831853f;
+  if (d >= RES_TURN_RAD || d <= -RES_TURN_RAD) {
+    if (m.turn_active) ++m.turn_unfilled;          // the previous turn never filled
+    m.turn_active = true; m.turn_start_ms = now; ++m.turns;
+    m.turn_ref_yaw = player.yaw; m.turn_ref_ms = now;
+  } else if ((uint32_t)(now - m.turn_ref_ms) > RES_TURN_WINDOW_MS) {
+    m.turn_ref_yaw = player.yaw; m.turn_ref_ms = now;
+  }
+  if (m.turn_active && m.last_holes == 0) {
+    const uint32_t ms = now - m.turn_start_ms;
+    m.turn_fill_last_ms = ms;
+    if (ms > m.turn_fill_max_ms) m.turn_fill_max_ms = ms;
+    m.turn_active = false;
+  }
+#else
+  (void)now;
+#endif
+}
+
+// Number of non-resident subchunks on the pending incoming edge; -1 when the edge left the window.
+static int resShiftEdgeMissing() {
+  const ResidencyMetrics &m = res_metrics;
+  const int32_t base = m.shift_axis == 1 ? (stream_offset_x >> 3) : (stream_offset_z >> 3);
+  const int32_t local = m.shift_edge - base;
+  if (local < 0 || local >= active_cols_xz) return -1;
+  int missing = 0;
+  for (int i = 0; i < active_cols_xz; ++i) {
+    const ChunkColumn &col = m.shift_axis == 1 ? getRingColumn((int)local, i) : getRingColumn(i, (int)local);
+    for (int sy = 0; sy < active_sub_y; ++sy) if (resColumnUnknown(col, sy)) ++missing;
+  }
+  return missing;
+}
+
+// Called after the streamer ran (every physics tick): closes the shift timer once the edge is resident.
+static void resStreamTickEnd(uint32_t now) {
+#if MINESPCLONE_RESIDENCY_METRICS
+  ResidencyMetrics &m = res_metrics;
+  if (!m.shift_axis) return;
+  const int missing = resShiftEdgeMissing();
+  if (missing < 0) { ++m.shift_unfilled; m.shift_axis = 0; return; }
+  if (missing) return;
+  const uint32_t ms = now - m.shift_ms;
+  m.shift_fill_last_ms = ms;
+  if (ms > m.shift_fill_max_ms) m.shift_fill_max_ms = ms;
+  ++m.shift_filled;
+  m.shift_axis = 0;
+#else
+  (void)now;
+#endif
+}
+
+// Called after a successful ring shift. new_local is the incoming edge's local column (X shift) or row (Z shift).
+static void resNoteShift(int axis, int new_local, uint32_t now) {
+#if MINESPCLONE_RESIDENCY_METRICS
+  ResidencyMetrics &m = res_metrics;
+  if (m.shift_axis) ++m.shift_unfilled;            // the previous edge was still filling
+  m.shift_axis = (uint8_t)axis;
+  m.shift_edge = (axis == 1 ? (stream_offset_x >> 3) : (stream_offset_z >> 3)) + new_local;
+  m.shift_ms = now;
+#else
+  (void)axis; (void)new_local; (void)now;
+#endif
+}
+
+// New world, continue, pool rebuild: forget timers and window counts.
+static void resReset() {
+  res_metrics = ResidencyMetrics{};
+  res_metrics.turn_ref_yaw = player.yaw;
+  memset(res_touched, 0, sizeof(res_touched));
+}
+
+static void resReport(bool reset_window) {
+#if MINESPCLONE_RESIDENCY_METRICS
+  ResidencyMetrics &m = res_metrics;
+  const unsigned avg10 = m.win_frames ? (unsigned)((m.win_holes_sum * 10UL + m.win_frames / 2) / m.win_frames) : 0U;
+  platformSerialPrintf("[RESIDENCY] frames=%lu holes/frame avg=%u.%u max=%u last=%u frames-with-holes=%lu touched=%u max=%u\n",
+    (unsigned long)m.win_frames, avg10 / 10U, avg10 % 10U, (unsigned)m.win_holes_max, (unsigned)m.last_holes,
+    (unsigned long)m.win_frames_with_holes, (unsigned)m.last_touched, (unsigned)m.win_touched_max);
+  platformSerialPrintf("[RESIDENCY] shift-fill last=%lu max=%lu ms filled=%u unfilled=%u filling=%u turn-fill last=%lu max=%lu ms turns=%u unfilled=%u filling=%u\n",
+    (unsigned long)m.shift_fill_last_ms, (unsigned long)m.shift_fill_max_ms, (unsigned)m.shift_filled,
+    (unsigned)m.shift_unfilled, (unsigned)(m.shift_axis != 0),
+    (unsigned long)m.turn_fill_last_ms, (unsigned long)m.turn_fill_max_ms, (unsigned)m.turns,
+    (unsigned)m.turn_unfilled, (unsigned)m.turn_active);
+  if (!reset_window) return;
+  m.win_frames = m.win_holes_sum = m.win_frames_with_holes = 0;
+  m.win_holes_max = m.win_touched_max = 0;
+#endif
+}

@@ -12,7 +12,7 @@
 enum LogCategory : uint8_t {
   LOGCAT_CHUNK = 0,  // [chunk] [region] [CHUNKS] [STREAM]
   LOGCAT_SLOT,       // [slot]
-  LOGCAT_POOL,       // [pool] [Pool] [POOL]
+  LOGCAT_POOL,       // [pool] [Pool] [POOL] [RESIDENCY]
   LOGCAT_FPS,        // [FPS] [STALL] [RENDER-SPLIT] [LOG-TIME] [MENU-RENDER]
   LOGCAT_OLED,       // [OLED] [OLED-TIME]
   LOGCAT_DEBUG,      // [TRACE] [STACK-PROBE] [MEM] [MEM-ADMIN] [HEAP]
@@ -29,7 +29,7 @@ static const char LOG_TAG_TABLE[]
 #if defined(ESP8266)
   PROGMEM
 #endif
-  = "0chunk,0region,0chunks,0stream,1slot,2pool,3fps,3stall,3render-split,3log-time,3menu-render,"
+  = "0chunk,0region,0chunks,0stream,1slot,2pool,2residency,3fps,3stall,3render-split,3log-time,3menu-render,"
     "4oled,4oled-time,5trace,5stack-probe,5mem,5mem-admin,5heap,";
 
 static inline char logReadChar(const char* s, size_t i, bool flash) {
