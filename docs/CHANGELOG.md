@@ -1,3 +1,8 @@
+# V64n — Arduino-ESP32 core 2.x envs build with C++17
+**Timestamp:** 2026-12-18 06:01 WITA (UTC+08:00)
+esp32_core2_* envs now pass -std=gnu++17 (core 2.x defaults to gnu++11), fixing the first Pages build of V64l, which failed in the core 2.x job and so skipped the whole Pages deploy.
+Details: [V64n_esp32-core2-cxx17.md](version_history/V64n_esp32-core2-cxx17.md)
+
 # V64m — nosdk8266 SPI and Timer1 for the grey OLED
 **Timestamp:** 2026-12-17 23:56 WITA (UTC+08:00)
 nosdk8266 shim gets real HSPI setup (SPI.h), the right SPI1CLK address (0x118, also for the TFT) and FRC1 Timer1, so the grey OLED's SPI and SPI async transports run; emulator-checked at 2 and 4 bit, not flashed.
