@@ -1,6 +1,6 @@
 # V63ht — Texel cache: texture colours from a small RAM cache
-**Timestamp:** 2026-12-17 14:24 WITA (UTC+08:00)
-Textured pixels no longer read their palette index from the flash atlases one byte at a time: `texelRead()` keeps a 64-slot direct-mapped cache in DRAM (like the plane sweep's voxel cache), each slot one 4-texel word of a face plus its tag, used by HDDA and by `sweepShade` (V-Sweep, Plane SoA / AoS). Pictures unchanged; 92.5 % hits on the host test views. ESP8266 Arduino build: IRAM +4 B, BSS +320 B (at most one world pool slot), flash code +528 B. Host tests and firmware compile only; not flashed.
+**Timestamp:** 2026-12-17 15:20 WITA (UTC+08:00)
+Textured pixels no longer read their palette index from the flash atlases one byte at a time: `texelRead()` keeps a small cache in DRAM (like the plane sweep's voxel cache), 64 sets × 2 ways, each entry one 4-texel word of a face plus its tag, used by HDDA and by `sweepShade` (V-Sweep, Plane SoA / AoS). Two ways hold two faces at once: 98.2 % hits over 72 host views (one way: 91.5 %), worst warm frame 1,029 misses (was 2,534). Pictures unchanged. ESP8266 Arduino build: IRAM +4 B, BSS +640 B (one or two world pool slots), flash code +608 B. Host tests and firmware compile only; not flashed.
 Details: [V63ht_Texel_Cache.md](version_history/V63ht_Texel_Cache.md)
 
 # V63hs — `nonos8266` target, HSPI+ST7735 emulator patch, Web Flasher/Builder, Home & Doc Navigator

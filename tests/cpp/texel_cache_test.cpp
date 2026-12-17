@@ -29,7 +29,8 @@ static void testExact() {
     CHECK(texelRead(b, t != 0, i) == atlasByte(b, t != 0, i));
   }
   // No real entry may look empty.
-  for (unsigned i = 0; i < (1U << TEXEL_CACHE_BITS); ++i) CHECK(texel_cache_tag[i] < 128U);
+  for (unsigned w = 0; w < 2; ++w)
+    for (unsigned i = 0; i < TEXEL_CACHE_SETS; ++i) CHECK(texel_cache_tag[w][i] < 128U);
 }
 
 static void renderFrame(int mode) {
@@ -58,9 +59,9 @@ int main() {
   static uint16_t first[SCREEN_W * VIEW_H];
   const char *names[4] = { "HDDA", "V-Sweep", "Plane SoA", "Plane AoS" };
   const float views[][2] = { {0.65f, 0.30f}, {0.65f, -0.35f}, {2.10f, 0.05f}, {4.00f, -0.80f}, {5.30f, 0.15f} };
-  std::printf("texel cache: %u slots of 4 texels (%u B)\n", 1U << TEXEL_CACHE_BITS,
+  std::printf("texel cache: %u sets x 2 ways of 4 texels (%u B)\n", TEXEL_CACHE_SETS,
               (unsigned)(sizeof(texel_cache_word) + sizeof(texel_cache_tag)));
-  uint64_t allHits = 0, allMiss = 0;
+  uint64_t allHits = 0, allMiss = 0, allWay1 = 0;
   for (const auto &v : views) {
     player.yaw = v[0]; player.pitch = v[1];
     for (int mode = 0; mode < 4; ++mode) {
@@ -68,12 +69,13 @@ int main() {
       renderFrame(mode);                       // cold frame
       std::memcpy(first, native_framebuffer, sizeof(first));
 #if TEXEL_CACHE_STATS
-      texel_cache_hits = texel_cache_misses = 0;
+      texel_cache_hits = texel_cache_hits_way1 = texel_cache_misses = 0;
 #endif
       renderFrame(mode);                       // warm frame, as in gameplay
       CHECK(std::memcmp(first, native_framebuffer, sizeof(first)) == 0);
 #if TEXEL_CACHE_STATS
-      const uint32_t h = texel_cache_hits, m = texel_cache_misses;
+      const uint32_t h = texel_cache_hits + texel_cache_hits_way1, m = texel_cache_misses;
+      allWay1 += texel_cache_hits_way1;
       allHits += h; allMiss += m;
       std::printf("  yaw %.2f pitch %+.2f %-9s hash %08x  reads %6u  hit %5.1f%%  misses %5u\n", v[0], v[1], names[mode],
                   (unsigned)frameHash(), (unsigned)(h + m), h + m ? 100.0 * h / (h + m) : 0.0, (unsigned)m);
@@ -83,8 +85,31 @@ int main() {
     }
   }
 #if TEXEL_CACHE_STATS
-  std::printf("all views: %.1f%% hits (%llu reads)\n", allHits + allMiss ? 100.0 * allHits / (allHits + allMiss) : 0.0,
-              (unsigned long long)(allHits + allMiss));
+  std::printf("all views: %.1f%% hits (%llu reads, %.1f%% of hits in way 1)\n",
+              allHits + allMiss ? 100.0 * allHits / (allHits + allMiss) : 0.0, (unsigned long long)(allHits + allMiss),
+              allHits ? 100.0 * allWay1 / allHits : 0.0);
+  // Wider check: 12 yaws x 3 pitches at the spawn and 5 blocks higher, warm frames, all renderers.
+  {
+    const float y0 = player.y;
+    uint64_t hits = 0, miss = 0;
+    uint32_t worst = 0;
+    for (int up = 0; up < 2; ++up)
+      for (int yi = 0; yi < 12; ++yi)
+        for (int pi = 0; pi < 3; ++pi) {
+          player.y = y0 + up * 5; player.yaw = yi * 0.5236f + 0.1f; player.pitch = (pi - 1) * 0.45f;
+          for (int mode = 0; mode < 4; ++mode) {
+            texelCacheReset();
+            renderFrame(mode);
+            texel_cache_hits = texel_cache_hits_way1 = texel_cache_misses = 0;
+            renderFrame(mode);
+            hits += texel_cache_hits + texel_cache_hits_way1; miss += texel_cache_misses;
+            if (texel_cache_misses > worst) worst = texel_cache_misses;
+          }
+        }
+    player.y = y0;
+    std::printf("72 views x 4 renderers: %.1f%% hits, %llu misses, worst frame %u misses\n",
+                100.0 * hits / (hits + miss), (unsigned long long)miss, (unsigned)worst);
+  }
 #endif
   releasePlaneLanes();
   if (subchunk_pool) { std::free(subchunk_pool); subchunk_pool = nullptr; }
