@@ -5,7 +5,7 @@
 - **Hardware:** the owner last flashed **V63dp** (ESP8266, 160 MHz, 2026-12-10 21:40): compiles and runs; Experimental > Benchmark PX1-K completed with every read-back ok, scan-w stable (numbers in the V63dq changelog). Before that **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63dp ran on the ESP8266 (Benchmark PX1-K, 2026-12-10 21:40, below); V63dt–V63dv compiled for the ESP8266 by the owner (static RAM 52,548 → 46,868 → 46,088 → 44,256 B); V63dv also ran (2026-12-11 06:12: gameplay, Log to Flash, viewers, Benchmark PX1-K). V63dq–V63ds and V63dw–V63hx are host-validated only; the `nosdk8266` target (V63ho, V63hq, V63hr) is firmware-compiled and linked in a cloud build only, never flashed (V63ff's SPI transport and clock list confirmed by the owner up to 11.43 MHz) (except V63fd's SPI transport, confirmed by the owner's capture at 400 kHz) (V63es Park+write: confirmed on the owner's panel).
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 
-Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing. A changelog entry is a summary only (heading, timestamp, one or two lines, `Details:` link); the full text goes in `docs/version_history/`.
+Edit this file often and delete stale lines. Finished work goes in a changelog fragment, `docs/changes/<name>.md` (format in `docs/changes/README.md`): its summary becomes the `docs/CHANGELOG.md` entry and its body the `docs/version_history/` note when the PR is merged. Use WITA times, and write "unknown" instead of guessing.
 
 Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 planned or proposed · ⛔ blocked
 
@@ -211,7 +211,7 @@ Docs
 5. ⬜ Optional FLASH FULL drill: fill flash with a big upload in a scratch folder, play until the HUD shows FLASH FULL, walk to an edge, quit, then delete the scratch folder.
 6. ⬜ TFT: retry world creation (heap issue above), now also with Portal + DNS on; compile for ESP32.
 7. ⬜ **ESP32 (Lolin32), step E0:** compile and boot the current version with the ESP32 core (V63gg removed two ESP8266-only calls from shared code: `getFlashChipRealSize`, `getMaxFreeBlockSize`); send the build errors or the boot log (`[DISPLAY]`, `[WORLD] generation worker`), then E1/E2 (see the ESP32 table in the roadmap).
-8. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog, bump `MINESPCLONE_VERSION`.
+8. ⬜ After any code change: update this file and add a changelog fragment in `docs/changes/`; the version bump, changelog entry and `docs/MAP.md` are done on merge (see `docs/changes/README.md`).
 
 ## 6. Decisions made
 
