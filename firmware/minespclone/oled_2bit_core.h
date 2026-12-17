@@ -469,7 +469,7 @@ static void drawDemoBody(const Planes& p, uint8_t demo, uint32_t frame) {
 }
 
 // HUD (rows 0..15), white in every plane: line 1 = "label   <value>" (arrows off for the Apply dialog), line 2 = status.
-// V63hy: the "<" ">" bracket the value (Left/Right change it); the up/down hint under it means Up/Down pick the row.
+// V63ia: the "<" ">" bracket the value (Left/Right change it); the up/down hint under it means Up/Down pick the row.
 static void drawHud(const Planes& p, const char* label, const char* value, const char* status, bool arrows = true) {
   clearRows(p, 0, HUD_ROWS);
   const int vw = OledMenuCanvas::textWidthSmall(value);
@@ -484,7 +484,7 @@ static void drawHud(const Planes& p, const char* label, const char* value, const
     if (value[0]) c.drawTextClippedSmall(vx, 1, value, true, vw + 1);
     if (arrows) c.drawTextClippedSmall(124, 1, ">", true, 4);
     if (status) c.drawTextClippedSmall(0, 9, status, true, arrows ? 114 : 128);
-    if (arrows) {                                       // V63fj: up/down hint under the value (V63hy: Up/Down = row)
+    if (arrows) {                                       // V63fj: up/down hint under the value (V63ia: Up/Down = row)
       for (int r = 0; r < 3; ++r)
         for (int dx = -r; dx <= r; ++dx) { c.setPixel(118 + dx, 11 + r, true); c.setPixel(125 + dx, 13 - r, true); }
     }

@@ -36,11 +36,11 @@ static void settingsLoad();
 static bool settingsSave();
 static const char* transportName(uint8_t t);
 
-// V63hy: Grey Settings, the tuning rows as an ordinary menu page (OLED Special Mode > Grey Settings), so they can be
+// V63ia: Grey Settings, the tuning rows as an ordinary menu page (OLED Special Mode > Grey Settings), so they can be
 // changed without starting grey mode. The page walks the same row list as the demo HUD (rowVisible / rowText /
 // rowAdjust in oled_2bit_core.h): a row added there shows on both, with nothing to keep in step here. Like the demo
 // it edits `live`; Apply settings saves it (saved = live, /oled2.cfg), Back drops what was not applied.
-// V63hy: like the demo, the page shows one list at a time: the main list (PAGE_MAIN) or plane k's page (V63hv rows).
+// V63ia: like the demo, the page shows one list at a time: the main list (PAGE_MAIN) or plane k's page (V63hv rows).
 static uint8_t menu_page = PAGE_MAIN;
 static int menuRowCount() {                   // rows shown for the current settings (fewer bits hide plane rows)
   int n = 0;
