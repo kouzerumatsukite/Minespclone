@@ -28,8 +28,8 @@ calls `SPI.begin()` on the dual wiring (the grey mode's SPI transports run only 
 - `esp8266emu` (fork at `946c5d2`), 6 s from power on, dual wiring and TFT:
   - before: `ssd1306_data_bytes` 2,048, OLED picture black
   - after: 52,576 bytes, the OLED shows the live main menu; TFT shows its page as before
-- ESP8266 Arduino core 3.1.2, d1_mini 160 MHz, 4M2M: IRAM 32,047 B and BSS 34,456 B unchanged, IROM +144 B
-  (805,588 → 805,732 B).
+- ESP8266 Arduino core 3.1.2, d1_mini 160 MHz, 4M2M, against V63hv: IRAM 31,999 B and BSS 34,528 B unchanged,
+  IROM +256 B (809,500 → 809,756 B).
 - Dual wiring with the New World key script from `AGENTS.md` (25 s): the OLED followed every menu press up to Start New World (22,528 data bytes), then gameplay ran on the TFT.
 - `nosdk8266` still builds (`MAIN_MHZ=160`); the fix is ESP8266 Arduino only.
 - Host UI tests pass. Not flashed.
