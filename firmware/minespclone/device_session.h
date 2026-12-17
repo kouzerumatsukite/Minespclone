@@ -56,13 +56,13 @@ static bool usb_host_enabled = false;                 // V63gm: EEPROM +19 (0xD0
 enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT = 3 };
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
 #include "server.h"
-// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +23 (V63bs: +16 TFT output mode, +17 its
+// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +24 (V63bs: +16 TFT output mode, +17 its
 // marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
-// load order; V63hr: +23 sky clouds). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 24;
+// load order; V63hr: +23 sky clouds; V63ht: +24 texture cache). V63cu: also what the settings resets erase.
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 25;
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo; V63hn: +21 clouds; V64b: +22 unknown; V64d: +23 order
+  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo; V64b: +21 unknown; V64d: +22 order; V63hr: +23 clouds; V63ht: +24 texture cache
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -123,6 +123,12 @@ static void loadConfig() {
     const uint8_t ob = EEPROM.read(sizeof(EngineConfig)+22);
     stream_order_view = ((ob & 0xF0) == 0xA0 && (ob & 0x0F) < 2) ? (uint8_t)(ob & 0x0F) : (uint8_t)1;
   }
+  {  // V63ht: texture cache ways at +24 (0 Off, 1..4), high nibble 0x60 marks it as written; default 2 ways.
+     // initTexturesAndPalette() allocates it after this.
+    const uint8_t tb = EEPROM.read(sizeof(EngineConfig)+24);
+    texel_cache_ways = ((tb & 0xF0) == 0x60 && (tb & 0x0F) <= TEXEL_CACHE_MAX_WAYS) ? (uint8_t)(tb & 0x0F)
+                                                                                    : (uint8_t)TEXEL_CACHE_DEFAULT_WAYS;
+  }
   outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
@@ -170,6 +176,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+21,(uint8_t)(0x90 | (unknown_fog & 1)));      // V64b (R1)
   EEPROM.write(sizeof(EngineConfig)+22,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
   EEPROM.write(sizeof(EngineConfig)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
+  EEPROM.write(sizeof(EngineConfig)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));   // V63ht
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer

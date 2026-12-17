@@ -127,3 +127,6 @@ g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/m
 "$T/minespclone_wifi_menu" | tail -1
 g++ -std=gnu++17 -w -O0 -DMINESPCLONE_AP_SSID='"Rename-Test-AP"' -DMINESPCLONE_HOSTNAME='"voxelbox"' -DMINESPCLONE_HTTP_USER='"kouzy"' -DADMIN_PASSWORD='"old-name-still-works"' -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu_renamed"   # V63ci
 "$T/minespclone_wifi_menu_renamed" | tail -2
+g++ -std=gnu++17 -w -O1 -DTEXEL_CACHE_STATS=1 tests/cpp/texel_cache_test.cpp -o "$T/minespclone_texel_cache"   # V63ht
+"$T/minespclone_texel_cache" > "$T/texel_cache.log" 2>&1 || { grep -v "^\[" "$T/texel_cache.log" | tail -20; exit 1; }
+grep "all views\|texel_cache_test" "$T/texel_cache.log"
