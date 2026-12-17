@@ -68,7 +68,7 @@ g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/oled2_stream_test.cpp -o "
 "$T/minespclone_oled2_stream" | tail -1
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/oled2_menu_test.cpp -o "$T/minespclone_oled2_menu"   # V63dz OLED Special Mode
 "$T/minespclone_oled2_menu"
-g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/oled2_settings_menu_test.cpp -o "$T/minespclone_oled2_settings"   # V63hd Grey Settings page
+g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/oled2_settings_menu_test.cpp -o "$T/minespclone_oled2_settings"   # V63hv Grey Settings page
 "$T/minespclone_oled2_settings" > "$T/oled2_settings.log" 2>&1 || { cat "$T/oled2_settings.log"; exit 1; }
 tail -1 "$T/oled2_settings.log"
 g++ -std=gnu++17 -w -O1 -fsanitize=address,undefined tests/cpp/px1_codec_test.cpp -o "$T/minespclone_px1_codec"   # V63cr PX1-K

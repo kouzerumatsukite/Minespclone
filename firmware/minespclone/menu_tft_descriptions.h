@@ -26,7 +26,7 @@ MENU_TFT_DESC(menu_desc_exp_usb_host, "\033[36mUSB keyboard / mouse (ESP8266).\0
 MENU_TFT_DESC(menu_desc_exp_oled_special, "\033[36mOLED grey levels:\033[0m 1 to 4 bit planes shown in turn at their own contrast. The menu stays 1-bit. Tune in the demo; gameplay uses the applied settings.");
 MENU_TFT_DESC(menu_desc_oled2_gameplay, "\033[36mDraw the game in grey levels\033[0m with the settings applied in the tuning demo (bit depth, transport, timing). Each extra plane uses 1 KB of heap while playing.");
 MENU_TFT_DESC(menu_desc_oled2_probe, "\033[36mFor a logic analyzer\033[0m on D5 (SCK), D7 (MOSI/SDA), D6 (MISO/SCL): known SPI bursts every 1 ms at 1 MHz, dual and single mode. The panel goes blank meanwhile. Any key stops.");
-MENU_TFT_DESC(menu_desc_oled2_settings, "\033[36mThe tuning rows as a plain menu\033[0m, without starting grey mode: the same list as the demo HUD. Left/Right change a row; Apply settings saves them for the demo and grey gameplay.");   // V63hd
+MENU_TFT_DESC(menu_desc_oled2_settings, "\033[36mThe tuning rows as a plain menu\033[0m, without starting grey mode: the same list as the demo HUD. Left/Right change a row; Apply settings saves them for the demo and grey gameplay.");   // V63hv
 MENU_TFT_DESC(menu_desc_oled2_set_row, "\033[36mGrey mode setting\033[0m (the same row as in the Tuning Demo HUD). Left/Right change it. Nothing is sent to the panel here; Apply settings saves it.");
 MENU_TFT_DESC(menu_desc_oled2_set_apply, "\033[36mSave these settings\033[0m to /oled2.cfg: the Tuning Demo starts from them and grey gameplay uses them.");
 MENU_TFT_DESC(menu_desc_oled2_set_back, "\033[36mBack to OLED Special Mode.\033[0m Changes not applied are dropped.");
@@ -131,8 +131,8 @@ static const char menu_name_oled_special[] PROGMEM = "OLED Special Mode";  // V6
 static const char menu_name_oled2_gameplay[] PROGMEM = "Grey Gameplay";
 static const char menu_name_oled2_demo[] PROGMEM = "Tuning Demo";
 static const char menu_name_oled2_probe[] PROGMEM = "SPI Probe";             // V63ee
-static const char menu_name_oled2_settings[] PROGMEM = "Grey Settings";      // V63hd
-static const char menu_name_oled2_set_row[] PROGMEM = "Setting";             // V63hd: the row's own label is shown
+static const char menu_name_oled2_settings[] PROGMEM = "Grey Settings";      // V63hv
+static const char menu_name_oled2_set_row[] PROGMEM = "Setting";             // V63hv: the row's own label is shown
 static const char menu_name_oled2_set_apply[] PROGMEM = "Apply settings";
 static const char menu_name_reset_settings[] PROGMEM = "Reset settings";          // V63cu
 static const char menu_name_reset_settings_logs[] PROGMEM = "Reset settings+logs";
@@ -292,7 +292,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_OLED2_DEMO, menu_name_oled2_demo, menu_desc_oled2_demo, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) },
   { MENU_ITEM_OLED2_PROBE, menu_name_oled2_probe, menu_desc_oled2_probe, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_OLED2_SETTINGS, menu_name_oled2_settings, menu_desc_oled2_settings, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OLED2_SETTINGS) },   // V63hd
+  { MENU_ITEM_OLED2_SETTINGS, menu_name_oled2_settings, menu_desc_oled2_settings, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OLED2_SETTINGS) },   // V63hv
   { MENU_ITEM_OLED2_SET_ROW, menu_name_oled2_set_row, menu_desc_oled2_set_row, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_SET_APPLY, menu_name_oled2_set_apply, menu_desc_oled2_set_apply, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_SET_BACK, menu_name_back, menu_desc_oled2_set_back, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_OLED_SPECIAL) }

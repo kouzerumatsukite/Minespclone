@@ -1,12 +1,12 @@
-# V63hd — Grey Settings: grey tuning rows in the ordinary menu; demo keys Up/Down = row, Left/Right = value
-**Timestamp:** 2026-12-14 14:15 WITA (UTC+08:00)
+# V63hv — Grey Settings: grey tuning rows in the ordinary menu; demo keys Up/Down = row, Left/Right = value
+**Timestamp:** 2026-12-17 15:21 WITA (UTC+08:00)
 OLED Special Mode > Grey Settings lists the tuning demo's own rows and plane pages (shared list, no duplicates) as a normal menu page: Left/Right change them without entering grey mode, Apply saves /oled2.cfg, Back drops changes; long menu pages scroll as an 8-row window. Tuning demo keys: Up/Down pick the row, Left/Right change the value.
-Details: [V63hd_Grey_Settings_Menu.md](version_history/V63hd_Grey_Settings_Menu.md)
+Details: [V63hv_Grey_Settings_Menu.md](version_history/V63hv_Grey_Settings_Menu.md)
 
-# V63hc — Grey OLED: Mux high per plane, plane pages with offset and start line nudges
-**Timestamp:** 2026-12-14 08:55 WITA (UTC+08:00)
-Each plane has its own page (Plane k rows): Mux high, and offset and start line nudges on top of the worked-out values, so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows; /oled2.cfg v13.
-Details: [V63hc_Mux_High_Per_Plane.md](version_history/V63hc_Mux_High_Per_Plane.md)
+# V63hu — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
+**Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)
+Each plane has its own page (Plane k rows): Mux high, offset and start line nudges on top of the worked-out values, and its own Plane time (or "same", following Plane time), so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows, each held as long as it needs; /oled2.cfg v14. (First opened as V63hc.)
+Details: [V63hu_Plane_Pages.md](version_history/V63hu_Plane_Pages.md)
 
 # V63hs — `nonos8266` target, HSPI+ST7735 emulator patch, Web Flasher/Builder, Home & Doc Navigator
 **Timestamp:** 2026-12-17 00:27 WITA (UTC+08:00)
