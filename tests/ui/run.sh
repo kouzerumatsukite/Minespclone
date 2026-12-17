@@ -99,7 +99,10 @@ g++ -std=gnu++17 -w -O1 tests/cpp/spawn_pool_retry_test.cpp -o "$T/minespclone_s
 grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
 g++ -std=gnu++17 -w -O1 tests/cpp/residency_path_test.cpp -o "$T/minespclone_residency_path" -lm   # V64a (R0) benchmark path
 mkdir -p "$T/residency_path" && (cd "$T/residency_path" && ../minespclone_residency_path > path.log 2> path.err) || { cat "$T/residency_path/path.err"; exit 1; }
-grep "^\[RESPATH\] pool=\|^\[RESPATH\] PASS" "$T/residency_path/path.err"
+grep "^\[RESPATH\] pool=\|^\[RESPATH\] fog\|^\[RESPATH\] predict\|^\[RESPATH\] PASS" "$T/residency_path/path.err"
+g++ -std=gnu++17 -w -O1 tests/cpp/residency_predict_test.cpp -o "$T/minespclone_residency_predict" -lm   # V64c (R2) prediction vs generator
+"$T/minespclone_residency_predict" 2> "$T/residency_predict.err" > /dev/null || { cat "$T/residency_predict.err"; exit 1; }
+tail -3 "$T/residency_predict.err"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/others_menu_test.cpp -o "$T/minespclone_others"   # V63ct
 "$T/minespclone_others" > "$T/others.log" 2>&1 || { cat "$T/others.log"; exit 1; }   # V63dk: a failure stops the run
 tail -1 "$T/others.log"

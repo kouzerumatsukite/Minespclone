@@ -31,6 +31,7 @@ const STATES=[
 const MARKS=[
   {id:'dirty', label:'Unsaved edit',          color:'#ff9f43', test:v=>(v&4)!==0},
   {id:'victim',label:'Column save failed',    color:'#d17bff', test:v=>(v&16)!==0},
+  {id:'rayfirst',label:'Rays met it first (V64b)', color:'#ffffff', test:v=>(v&256)!==0},
 ];
 const STORAGE_KEY='minespclone:chunk-inspector:v1', CHUNK=8, INSET=.45, EYE=1.62;
 
@@ -189,7 +190,10 @@ function createWebGLRenderer(canvas){
 }
 
 function createChunkInspector(lab,els,storage){
-  const {canvas,glCanvas,legend,details,follow,renderer,fillsToggle,edgesToggle,blocksToggle,gridToggle,cutMode,cutAxis,cutIndex,cutLabel}=els;
+  const {canvas,glCanvas,legend,details,follow,renderer,fillsToggle,edgesToggle,blocksToggle,gridToggle,cutMode,cutAxis,cutIndex,cutLabel,features}=els;
+  // V64i: the Chunk loading switch buttons (see syncFeatures).
+  const featureButtons=features&&features.querySelectorAll?[...features.querySelectorAll('button[data-bit]')]:[];
+  const featureMask=()=>lab.resFeatures?lab.resFeatures(-1):-1;
   const ctx=canvas.getContext('2d');
   let glState=null,glNote='';
   const view={yaw:0,pitch:.62,dist:0,panX:0,panZ:0,follow:false,renderer:'webgl',fills:true,edges:true,blocks:false,grid:true,cut:'none',cutAxis:'z',cutIndex:0,hidden:{}};
@@ -590,7 +594,19 @@ function createChunkInspector(lab,els,storage){
     const max=cutMax();view.cutIndex=Math.max(0,Math.min(max,view.cutIndex|0));
     if(cutIndex){cutIndex.min='0';cutIndex.max=String(max);cutIndex.value=String(view.cutIndex);}
     if(cutLabel)cutLabel.textContent=snap&&snap.cols?cutWorld()+(view.cut==='none'?' (off)':''):'';
+    syncFeatures();
   }
+  // V64i: Chunk loading switches. Buttons with data-bit inside els.features flip one bit of lab.resFeatures (bit 0
+  // Unknown fog, 1 View order, 2..6 the engine's RES_F_* parts). The engine owns the state, so it is read back each draw.
+  function syncFeatures(){
+    if(!featureButtons.length)return;
+    const m=featureMask();
+    for(const b of featureButtons){
+      b.disabled=m<0;b.setAttribute('aria-pressed',String(m>=0&&((m>>(+b.dataset.bit))&1)===1));
+      if(m<0)b.title='This engine.wasm has no chunk loading switches; rebuild it with build-wasm.sh';
+    }
+  }
+  for(const b of featureButtons)b.onclick=()=>{const m=featureMask();if(m<0)return;lab.resFeatures(m^(1<<(+b.dataset.bit)));syncFeatures();draw();};
   if(fillsToggle)fillsToggle.onclick=()=>{view.fills=!view.fills;save();syncControls();draw();};
   if(edgesToggle)edgesToggle.onclick=()=>{view.edges=!view.edges;save();syncControls();draw();};
   if(blocksToggle)blocksToggle.onclick=()=>{
@@ -628,9 +644,9 @@ function createChunkInspector(lab,els,storage){
       const s=lab.chunkInspect?lab.chunkInspect():null;missing=!s;snap=s;
       if(s&&Number.isNaN(view.yaw))view.yaw=s.player.yaw+Math.PI;
       if(s&&view.blocks)pullVoxels(!!force);
-      draw();
+      syncFeatures();draw();
     },
-    redraw:draw, resetView, get rendererAvailable(){return !!glState&&!glState.lost;}, renderer:()=>useGL()?'webgl':'2d',
+    redraw:draw, resetView, features:featureMask, get rendererAvailable(){return !!glState&&!glState.lost;}, renderer:()=>useGL()?'webgl':'2d',
     snapshot:()=>snap, view:()=>({...view,hidden:{...view.hidden}}), counts:()=>({...counts}),
     hover:i=>{hover=i;draw();return centers[i]||null;},
     blocks:()=>voxMesh?{faces:voxMesh.faces,exposed:voxMesh.exposed,capped:voxMesh.capped,dirs:voxMesh.dirs.map(d=>d.count),version:voxMesh.version,
