@@ -14,7 +14,9 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - `firmware/minespclone/`: engine and ESP firmware. Single translation unit, include order set in `minespclone.ino` and `engine.h`.
 - `desktop/`: native adapter and SDL2 frontend.
 - `engine/simulator.cpp`: WASM adapter used by `web/`.
-- `web/`: device simulator (`simulator.html` + `sim_main.cpp`, Emscripten, the firmware UI via `desktop/device_host.h`), render lab (`renderlab.html`) and map inspector.
+- `nosdk8266/`: bare-metal ESP8266 target (no Wi-Fi, upstream LittleFS v2.9.3, configurable `MAIN_MHZ`).
+- `nonos8266/`: minimal `ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi target (no Arduino core, `LovyanGFX`, or `ESPAsyncWebServer`).
+- `web/`: device simulator (`simulator.html` + `sim_main.cpp`, Emscripten, the firmware UI via `desktop/device_host.h`), render lab (`renderlab.html`), map inspector, and standalone Web Serial flasher (`flasher.html`).
 - `tests/cpp`, `tests/javascript`: regression tests.
 - `docs/CHANGELOG.md` and `docs/version_history/`: release notes.
 - `docs/DEVELOPMENT.md`: live status board (also shown at `web/status.html`). `docs/ROADMAP.md`: vision and plans. `docs/MAP.md`: code index.
@@ -48,3 +50,41 @@ Wi-Fi keyboard: the layout lives only in `firmware/minespclone/keyboard_layout.h
 PROGMEM on the ESP8266: read 16-bit values as two `pgm_read_byte` calls (`kb::readU16`, `menuDatabaseReadU16`). `pgm_read_word` faulted three times (V63aq menu tables, V63bx keyboard icons, V63bq OLED splash); `tests/ui/run.sh` fails if it appears.
 
 Every delivered version: update the header of `docs/DEVELOPMENT.md` (version, last updated, hardware state), not only its tables. `tests/ui/run.sh` checks that the header names `MINESPCLONE_VERSION`.
+
+## ESP8266 firmware toolchains, targets & emulator
+
+See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture notes. Quick reference for building and verifying firmware efficiently:
+
+1. **Arduino ESP8266 (`firmware/minespclone/minespclone.ino`)**
+   - Board package: `esp8266:esp8266@3.1.2` (`http://arduino.esp8266.com/stable/package_esp8266com_index.json`).
+   - Required libraries: `LovyanGFX`, `ESPAsyncTCP`, and **`"ESP Async WebServer"` (with spaces, `ESP32Async`)**. Do **not** install `"ESPAsyncWebServer"` (no spaces) — that pulls `lacamera@3.1.0` with non-`const` `AsyncWebHandler::canHandle` / `isRequestHandlerTrivial`, breaking `server.h`.
+   - Compile command:
+     `arduino-cli compile --fqbn esp8266:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash firmware/minespclone`
+   - Clean build takes ~69 s; warm sketch-only rebuild takes ~4 s (reuse `--build-path` when iterating).
+   - **IRAM is nearly full** (`32,055 / 32,768 B`, 713 B headroom). Check IRAM after any `IRAM_ATTR` edit.
+
+2. **`nonos8266` (`ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi, ~12 s clean build)**
+   - Build: `./nonos8266/build-nonos.sh` (reuses `NONOSDK22x_190703`, `liblwip2-536.a`, and `xtensa-lx106-elf-gcc` from Arduino's `esp8266:esp8266@3.1.2` package).
+   - Keep compiled objects named `*.c.o` / `*.cpp.o` so `eagle.app.v6.common.ld.h` routes flash code to `.irom0.text` instead of overflowing IRAM.
+   - `nonos_boot.c` caps heap at `0x3FFFC000` (`dram0_0_seg` end) and wraps `spi_flash_read` (`-Wl,--wrap=spi_flash_read`) to supply default `phy_init_data` on blank flash.
+   - Wrap to a flashable `.bin` using Arduino's `elf2bin.py` + `eboot.elf` (`--flash_mode dio --flash_freq 40 --flash_size 4M`).
+
+3. **`nosdk8266` (bare-metal, no Wi-Fi, ~11 s clean build)**
+   - Build: `MAIN_MHZ=160 ./nosdk8266/build-nosdk.sh` (uses Debian `gcc-xtensa-lx106` + `binutils-xtensa-lx106` + `picolibc-xtensa-lx106-elf`).
+   - **Toolchain trap:** do **not** prepend Arduino's `xtensa-lx106-elf-gcc` to `PATH` when building `nosdk8266` — it clashes with Debian `picolibc` objects (`ld: final link failed: bad value`).
+   - **Linker rule:** keep both `.init_array` and `.ctors` inside `__init_array_start..__init_array_end` in `nosdk8266/ld/minespclone_nosdk.ld` so C++ global constructors (e.g., `LGFX` setting `LCD_DC=5`, `LCD_CS=4`) actually run.
+   - Create flashable `.bin` via `esptool.py --chip esp8266 elf2image` + `merge_bin`, or drop `minespclone_nosdk.elf` directly into `web/flasher.html`.
+
+4. **Headless LX106 emulation (`digitake/esp8266-emulator` + HSPI/ST7735 patch)**
+   - Apply `tools/esp8266emu-hspi-st7735.patch` to `digitake/esp8266-emulator` and build with `make` (C11, libc/libm only). Test-boot any 4 MiB `.bin` and capture the virtual `128x128` ST7735 screen:
+     `esp8266emu --flash app.bin --chip esp12e --flash-size 4194304 --speed 0 --max-seconds 4 --no-stdin --quiet --uart-log uart.log --report report.json --st7735-dc 5 --st7735-cs 4 --st7735-size 128x128 --st7735-out screen.ppm`
+   - With the HSPI patch (`0x60000100`), firmware boots past TFT init, renders the splash and full main menu, and logs `hspi_tx_bytes` / `st7735_pixels` (stock unpatched `esp8266emu` stops at `Bus_SPI::wait_spi` / `hspiWait`). Report emulator results separately from real hardware validation.
+
+5. **Standalone browser flasher, local builder & GitHub Pages prebuilts (`web/flasher.html`, `tools/builder_server.py`)**
+   - Self-contained Web Serial ROM SLIP flasher (115200 baud) + `nosdk8266` `.elf` → `.bin` converter + live progress bars + 115200 serial monitor. Keep it zero-dependency so it works offline and on GitHub Pages.
+   - `.github/workflows/static.yml` compiles all three ESP8266 targets (`160 MHz`) into `web/prebuilt/*.bin` + `manifest.json` on GitHub Pages so visitors can flash without local tools.
+   - Launch `run-builder.bat` (Windows) or `./run-builder.sh` (Linux/macOS) to enable the **Local Firmware Builder** (auto-downloading `arduino-cli`, `esp8266:esp8266@3.1.2`, Arduino libraries, and zero-git HSPI `esp8266emu` via `main.zip` + pure-Python patcher, plus CORS/Private-Network headers so GitHub Pages can talk to `http://127.0.0.1:8266`).
+
+6. **Web hub & Doc Navigator (`web/home.html`, `web/doc.html`, `tools/gen_docs_index.py`)**
+   - Root `index.html` and `web/index.html` redirect to `web/home.html`. All six web pages (`Home`, `Simulator`, `Render Lab`, `Map`, `Flasher`, `Docs`) share the same top `<nav>`.
+   - After adding or removing `.md` files, run `python3 tools/gen_docs_index.py` to refresh `web/docs_index.json` (also automated in `.github/workflows/static.yml`).

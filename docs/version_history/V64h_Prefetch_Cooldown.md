@@ -17,8 +17,8 @@ reloaded about 3 %.
   That ring now stamps with the scheduler clock (`worldNowMs()`, the same as `millis()` on the board) so host
   runs measure it too.
 - Load Order Nearest is unchanged.
-- **Settings after the V63hn merge:** main's Sky clouds took settings byte +21, so Unknown chunks (V64b) moved to
-  +22 and Load order (V64d) to +23. Render would have had 9 rows with both Clouds and Unknown chunks, one over the
+- **Settings after the V63hn and V63hr merges:** V63hn's Sky clouds took settings byte +21 for a while; V63hr moved
+  clouds to +23, so Unknown chunks (V64b) is back at +21 and Load order (V64d) at +22. Render would have had 9 rows with both Clouds and Unknown chunks, one over the
   8 rows `menuBuildItems` fills (the host menu snapshot overran its stack), so Unknown chunks moved to
   Settings > Engine, below Load order. `MENU_ITEMS` now has a compile-time check for more than 8 rows.
 

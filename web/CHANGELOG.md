@@ -4,6 +4,9 @@ This file tracks the browser-facing simulator (`web/simulator.html`) independent
 
 **V63gn:** the laboratory page is now `web/renderlab.html`. `web/simulator.html` is a new page: the device simulator, which runs the whole firmware UI built with Emscripten (`build-sim.sh`). The entries below are about the render lab.
 
+## V63hr — 2026-12-16 20:50 WITA
+- **Sky clouds** select (under Enable fog): Off, Fast (a flat cloud layer) or Fancy (blocky 3D clouds), in every renderer's textured view. Fast by default; not saved with the scene. The clouds drift slowly east while the game runs.
+
 ## V63hk — 2026-12-15 21:30 WITA
 - New blocks **Glass** (14) and **Cactus** (15) in the block palette, the Chunk inspector and map.html; keys 4 and 5 pick them in the device simulator (after `sim.wasm` is rebuilt).
 

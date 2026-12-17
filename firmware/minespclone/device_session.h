@@ -57,8 +57,8 @@ enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT =
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
 #include "server.h"
 // EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +23 (V63bs: +16 TFT output mode, +17 its
-// marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V63hn: +21 sky clouds; V64b: +22 unknown
-// chunks Air / Fog; V64d: +23 load order). V63cu: also what the settings resets erase.
+// marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
+// load order; V63hr: +23 sky clouds). V63cu: also what the settings resets erase.
 static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 24;
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
@@ -110,16 +110,17 @@ static void loadConfig() {
     const uint8_t db = EEPROM.read(sizeof(EngineConfig)+20);
     demo_mode = ((db & 0xF0) == 0xE0 && (db & 0x0F) < DEMO_MODE_COUNT) ? (uint8_t)(db & 0x0F) : (uint8_t)DEMO_AUTO;
   }
-  {  // Sky cloud mode: byte +21, high nibble 0xF0 marks it as written (0=Off, 1=Fast, 2=Fancy); default Fast
-    const uint8_t cb = EEPROM.read(sizeof(EngineConfig)+21);
+  {  // V63hr: sky clouds at +23 (+21/+22 are left to V64's R1/R3 settings); high nibble 0xF0 marks it as
+     // written (0 Off, 1 Fast, 2 Fancy), default Fast
+    const uint8_t cb = EEPROM.read(sizeof(EngineConfig)+23);
     sky_cloud_mode = ((cb & 0xF0) == 0xF0 && (cb & 0x0F) < CLOUD_MODE_COUNT) ? (uint8_t)(cb & 0x0F) : (uint8_t)CLOUD_FAST;
   }
   {  // V64b (R1): unknown chunks Air / Fog, high nibble 0x90 marks it as written; erased or unknown = Air (the old look)
-    const uint8_t kb = EEPROM.read(sizeof(EngineConfig)+22);
+    const uint8_t kb = EEPROM.read(sizeof(EngineConfig)+21);
     unknown_fog = ((kb & 0xF0) == 0x90 && (kb & 0x0F) < 2) ? (uint8_t)(kb & 0x0F) : (uint8_t)0;
   }
   {  // V64d (R3): load order, high nibble 0xA0 marks it as written; erased or unknown = View (the V64 order)
-    const uint8_t ob = EEPROM.read(sizeof(EngineConfig)+23);
+    const uint8_t ob = EEPROM.read(sizeof(EngineConfig)+22);
     stream_order_view = ((ob & 0xF0) == 0xA0 && (ob & 0x0F) < 2) ? (uint8_t)(ob & 0x0F) : (uint8_t)1;
   }
   outputModeSelectForDisplay();
@@ -166,9 +167,9 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
   EEPROM.write(sizeof(EngineConfig)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));   // V63gr
-  EEPROM.write(sizeof(EngineConfig)+21,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));
-  EEPROM.write(sizeof(EngineConfig)+22,(uint8_t)(0x90 | (unknown_fog & 1)));      // V64b (R1)
-  EEPROM.write(sizeof(EngineConfig)+23,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
+  EEPROM.write(sizeof(EngineConfig)+21,(uint8_t)(0x90 | (unknown_fog & 1)));      // V64b (R1)
+  EEPROM.write(sizeof(EngineConfig)+22,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
+  EEPROM.write(sizeof(EngineConfig)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer
@@ -198,7 +199,7 @@ static bool startWorldFromMenu(){
   if(!flashguard::savesAllowed())saveEnterFlashFull("free space under floor at world start");
  }
  ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
- lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;
+ if (displayHasTft()) lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;
 }
 static bool stopWorldFromMenu(){
  if(app_state!=STATE_PLAYING)return false;

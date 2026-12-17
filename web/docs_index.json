@@ -1,0 +1,2093 @@
+{
+ "count": 348,
+ "docs": [
+  {
+   "path": "AGENTS.md",
+   "name": "AGENTS.md",
+   "title": "Working in Minespclone",
+   "group": "Root"
+  },
+  {
+   "path": "README.md",
+   "name": "README.md",
+   "title": "Minespclone",
+   "group": "Root"
+  },
+  {
+   "path": "docs/CHANGELOG.md",
+   "name": "CHANGELOG.md",
+   "title": "V63hs \u2014 `nonos8266` target, HSPI+ST7735 emulator patch, Web Flasher/Builder, Home & Doc Navigator",
+   "group": "docs"
+  },
+  {
+   "path": "docs/DEVELOPMENT.md",
+   "name": "DEVELOPMENT.md",
+   "title": "DEVELOPMENT: current status and roadmap",
+   "group": "docs"
+  },
+  {
+   "path": "docs/ESP8266_TARGETS_AND_TOOLING.md",
+   "name": "ESP8266_TARGETS_AND_TOOLING.md",
+   "title": "ESP8266 Firmware Targets, Emulation & Standalone Web Flasher",
+   "group": "docs"
+  },
+  {
+   "path": "docs/MAP.md",
+   "name": "MAP.md",
+   "title": "Code map",
+   "group": "docs"
+  },
+  {
+   "path": "docs/PX1_SPEC.md",
+   "name": "PX1_SPEC.md",
+   "title": "PX1 compression format (version 3)",
+   "group": "docs"
+  },
+  {
+   "path": "docs/ROADMAP.md",
+   "name": "ROADMAP.md",
+   "title": "ESP Voxel Engine / Minespclone \u2014 Project Roadmap & Development Context",
+   "group": "docs"
+  },
+  {
+   "path": "docs/SERIAL_AND_REMOTE_INPUT.md",
+   "name": "SERIAL_AND_REMOTE_INPUT.md",
+   "title": "Serial & Remote Control Input Protocol",
+   "group": "docs"
+  },
+  {
+   "path": "docs/SIM_NOSDK.md",
+   "name": "SIM_NOSDK.md",
+   "title": "Experimental non-Emscripten simulator build",
+   "group": "docs"
+  },
+  {
+   "path": "nosdk8266/README.md",
+   "name": "README.md",
+   "title": "Minespclone `nosdk8266` (Bare-Metal ESP8266 Experimental Target)",
+   "group": "nosdk8266"
+  },
+  {
+   "path": "nonos8266/README.md",
+   "name": "README.md",
+   "title": "Minespclone `nonos8266` (Minimal `ESP8266_NONOS_SDK` + Wi-Fi Target)",
+   "group": "nonos8266"
+  },
+  {
+   "path": "desktop/README.md",
+   "name": "README.md",
+   "title": "Minespclone native desktop targets",
+   "group": "desktop"
+  },
+  {
+   "path": "web/CHANGELOG.md",
+   "name": "CHANGELOG.md",
+   "title": "Browser Simulator HTML Changelog",
+   "group": "web"
+  },
+  {
+   "path": "tools/DEVICE_UI_CANVAS_PREVIEW.md",
+   "name": "DEVICE_UI_CANVAS_PREVIEW.md",
+   "title": "Device UI keyboard preview",
+   "group": "tools"
+  },
+  {
+   "path": "examples/oled_2bit_test/README.md",
+   "name": "README.md",
+   "title": "OLED 2-bit test (experimental)",
+   "group": "examples/oled_2bit_test"
+  },
+  {
+   "path": "nosdk8266/littlefs/LICENSE.md",
+   "name": "LICENSE.md",
+   "title": "LICENSE",
+   "group": "nosdk8266/littlefs"
+  },
+  {
+   "path": "tools/px_lab/README.md",
+   "name": "README.md",
+   "title": "PX codec lab (Python prototypes)",
+   "group": "tools/px_lab"
+  },
+  {
+   "path": "docs/version_history/DESKTOP_MIGRATION.md",
+   "name": "DESKTOP_MIGRATION.md",
+   "title": "Native desktop migration \u2014 D0 through D5",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/DEVICE_UI_PORTABILITY_MERGE.md",
+   "name": "DEVICE_UI_PORTABILITY_MERGE.md",
+   "title": "Device UI portability merge",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/DEVICE_UI_SHARED_KEYBOARD_RENDERER.md",
+   "name": "DEVICE_UI_SHARED_KEYBOARD_RENDERER.md",
+   "title": "Shared Wi-Fi keyboard renderer",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/DIAGNOSTIC_RGB888.md",
+   "name": "DIAGNOSTIC_RGB888.md",
+   "title": "V59 diagnostic RGB888 output",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/DIAGNOSTIC_UI_POLISH.md",
+   "name": "DIAGNOSTIC_UI_POLISH.md",
+   "title": "Diagnostic inspector polish",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/DIAGNOSTICS.md",
+   "name": "DIAGNOSTICS.md",
+   "title": "ESP8266 crash diagnostics (V62c)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/DUAL_RENDERERS.md",
+   "name": "DUAL_RENDERERS.md",
+   "title": "Dual renderer experiment (SoA wireframe baseline)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/FACE_WIREFRAME.md",
+   "name": "FACE_WIREFRAME.md",
+   "title": "Face Wireframe diagnostic",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/FACE_WIREFRAME_FIX.md",
+   "name": "FACE_WIREFRAME_FIX.md",
+   "title": "Face wireframe build correction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/FOG_TEXTURE_UPDATE.md",
+   "name": "FOG_TEXTURE_UPDATE.md",
+   "title": "Flat texture and sky fog",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/GAMMA_UPDATE.md",
+   "name": "GAMMA_UPDATE.md",
+   "title": "Diagnostic gamma controls",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/HIERARCHY_PROFILER.md",
+   "name": "HIERARCHY_PROFILER.md",
+   "title": "V59p \u2014 hierarchy-aware diagnostics",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/HIERARCHY_RGB.md",
+   "name": "HIERARCHY_RGB.md",
+   "title": "Hierarchy RGB (V59 final UI polish follow-up)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/HISTORY_IMPORT.md",
+   "name": "HISTORY_IMPORT.md",
+   "title": "Reconstructed development history",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/HISTORY_through_v59b.md",
+   "name": "HISTORY_through_v59b.md",
+   "title": "V59b \u2014 Riverlands",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/LAB_UPDATE.md",
+   "name": "LAB_UPDATE.md",
+   "title": "V59p laboratory diagnostic and preference update",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/LEGACY_ENGINE_HISTORY_V1_V10.md",
+   "name": "LEGACY_ENGINE_HISTORY_V1_V10.md",
+   "title": "Early Engine History \u2014 Project V1\u2013V10",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/LEGACY_RENDERER_EXPERIMENTS_V8_V49.md",
+   "name": "LEGACY_RENDERER_EXPERIMENTS_V8_V49.md",
+   "title": "Legacy Renderer Experiments \u2014 V8\u2013V49",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/LOCAL_NORMAL_MAP.md",
+   "name": "LOCAL_NORMAL_MAP.md",
+   "title": "Local Normal Map",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/MENU_DATABASE_STEP1.md",
+   "name": "MENU_DATABASE_STEP1.md",
+   "title": "Menu database refactor \u2014 Step 1",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/MENU_FONT_DIAGNOSTICS_V61P.md",
+   "name": "MENU_FONT_DIAGNOSTICS_V61P.md",
+   "title": "V61p \u2014 Shared font engine, pinned network status, and live diagnostics",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/MENU_UI_V61O.md",
+   "name": "MENU_UI_V61O.md",
+   "title": "V61o \u2014 Unified four-row menu and ANSI status console",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/MIXED_FAST.md",
+   "name": "MIXED_FAST.md",
+   "title": "V59 Mixed Fast scene transport",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/NATIVE_PLANE_TRACE.md",
+   "name": "NATIVE_PLANE_TRACE.md",
+   "title": "Native Plane Sweep slice inspector",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/NATIVE_Y_SWEEP_TRACE.md",
+   "name": "NATIVE_Y_SWEEP_TRACE.md",
+   "title": "Native Y-Sweep slice inspector (first implementation)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/NORMAL_MAP_PATCH.md",
+   "name": "NORMAL_MAP_PATCH.md",
+   "title": "Normal Map diagnostic patch",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/PLANE_SOA.md",
+   "name": "PLANE_SOA.md",
+   "title": "Plane Sweep SoA experiment (V60j baseline)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/QUIT_MEMORY_RELEASE.md",
+   "name": "QUIT_MEMORY_RELEASE.md",
+   "title": "Quit-time memory release",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/RAY_INSPECTOR_UI.md",
+   "name": "RAY_INSPECTOR_UI.md",
+   "title": "RAY_INSPECTOR_UI",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/RAY_PLOT_PAN.md",
+   "name": "RAY_PLOT_PAN.md",
+   "title": "Ray plot navigation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/RAY_PLOT_ZOOM.md",
+   "name": "RAY_PLOT_ZOOM.md",
+   "title": "Ray plot zoom and scrolling",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/RGB_VISITS.md",
+   "name": "RGB_VISITS.md",
+   "title": "RGB_VISITS",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/SAVE_CHECKPOINT.md",
+   "name": "SAVE_CHECKPOINT.md",
+   "title": "Save checkpoint and interruptible compaction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/SAVE_MAP_CHUNK_COLUMNS.md",
+   "name": "SAVE_MAP_CHUNK_COLUMNS.md",
+   "title": "V61h \u2014 Chunk-column save-map resolution",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/SAVE_MAP_INCREMENTAL.md",
+   "name": "SAVE_MAP_INCREMENTAL.md",
+   "title": "V61g \u2014 Incremental LCD save-map updates",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/SAVE_MAP_LIFECYCLE.md",
+   "name": "SAVE_MAP_LIFECYCLE.md",
+   "title": "V61j \u2014 Four-stage save-map lifecycle",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/SAVE_PROGRESS_LCD.md",
+   "name": "SAVE_PROGRESS_LCD.md",
+   "title": "V61f \u2014 LCD world-save progress & spatial compaction map",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/SAVE_PROGRESS_PHASES.md",
+   "name": "SAVE_PROGRESS_PHASES.md",
+   "title": "V61i \u2014 Progressive save preparation and phase-colored progress",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/SSD1306_MENU_UI.md",
+   "name": "SSD1306_MENU_UI.md",
+   "title": "SSD1306 Menu UI Foundation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/TEXTURE_ATLAS_CONSTEXPR.md",
+   "name": "TEXTURE_ATLAS_CONSTEXPR.md",
+   "title": "V61n \u2014 Compile-time flash texture atlases",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/UI_POLISH.md",
+   "name": "UI_POLISH.md",
+   "title": "UI_POLISH",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V59_FINAL.md",
+   "name": "V59_FINAL.md",
+   "title": "V59 final \u2014 portable scenes and native diagnostics",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60A.md",
+   "name": "V60A.md",
+   "title": "V60a \u2014 Shared engine types",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60B.md",
+   "name": "V60B.md",
+   "title": "V60b \u2014 Noise utilities extraction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60C.md",
+   "name": "V60C.md",
+   "title": "V60c \u2014 Terrain generator extraction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60D.md",
+   "name": "V60D.md",
+   "title": "V60d \u2014 Codec boundary cleanup",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60E.md",
+   "name": "V60E.md",
+   "title": "V60e \u2014 World storage separation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60F.md",
+   "name": "V60F.md",
+   "title": "V60f \u2014 World management",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60G.md",
+   "name": "V60G.md",
+   "title": "V60g \u2014 Renderer separation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60H.md",
+   "name": "V60H.md",
+   "title": "V60h \u2014 Physics separation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60I.md",
+   "name": "V60I.md",
+   "title": "V60i \u2014 Integration cleanup",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V60J.md",
+   "name": "V60J.md",
+   "title": "V60j \u2014 Main entry point",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61.md",
+   "name": "V61.md",
+   "title": "V61 \u2014 Firmware relocation, cross-platform build scripts, and CI workflows",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61B.md",
+   "name": "V61B.md",
+   "title": "V61B \u2014 Above-ceiling downward ray traversal",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61C.md",
+   "name": "V61C.md",
+   "title": "v61c \u2014 Working World Loading & Map / Volumetric Inspector Controls",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P2_TFT_FONT_TRANSACTION.md",
+   "name": "V61P2_TFT_FONT_TRANSACTION.md",
+   "title": "V61p.2 \u2014 TFT font pixel transaction fix",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P3_FONT_ALIGNMENT.md",
+   "name": "V61P3_FONT_ALIGNMENT.md",
+   "title": "V61p.3 \u2014 Active font position-table alignment experiment",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P4_FONT_FLASH_READ.md",
+   "name": "V61P4_FONT_FLASH_READ.md",
+   "title": "V61p.4 \u2014 Byte-wise flash font-offset reads",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P5_CONSOLE_HISTORY.md",
+   "name": "V61P5_CONSOLE_HISTORY.md",
+   "title": "V61p.5 follow-up \u2014 Scrollable console history",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P5_MENU_DIAGNOSTICS.md",
+   "name": "V61P5_MENU_DIAGNOSTICS.md",
+   "title": "V61p.5 \u2014 Directional menu navigation and incremental diagnostics",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P5_MENU_HOVER_WIFI.md",
+   "name": "V61P5_MENU_HOVER_WIFI.md",
+   "title": "V61p.5 follow-up \u2014 Menu context hints and Wi-Fi lifecycle logs",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P5_SAVE_CODEC_YIELDS.md",
+   "name": "V61P5_SAVE_CODEC_YIELDS.md",
+   "title": "V61p.5 follow-up \u2014 Cooperative yields inside save codec work",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P5_SAVE_MAP_STATELESS.md",
+   "name": "V61P5_SAVE_MAP_STATELESS.md",
+   "title": "V61p.5 follow-up \u2014 Stateless save-progress map rendering",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P5_SHOW_LOG.md",
+   "name": "V61P5_SHOW_LOG.md",
+   "title": "V61p.5 \u2014 Dedicated Show Log view",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P6_ADAPTIVE_TFT_MENU.md",
+   "name": "V61P6_ADAPTIVE_TFT_MENU.md",
+   "title": "V61p.6 \u2014 Cursor-sized description panel and adaptive live console",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P7_SHOW_LOG_HUD_KEY_REPEAT.md",
+   "name": "V61P7_SHOW_LOG_HUD_KEY_REPEAT.md",
+   "title": "V61p.7 \u2014 Show Log HUD and held-key scrolling",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61P_COMPILE_FIX.md",
+   "name": "V61P_COMPILE_FIX.md",
+   "title": "V61p.1 \u2014 Arduino `min` / `max` overload compile fix",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61Q_SHARED_LCD_OLED_MENU.md",
+   "name": "V61Q_SHARED_LCD_OLED_MENU.md",
+   "title": "V61Q \u2014 Shared LCD/OLED menu model",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61R_CONTEXTUAL_OLED_FOOTER.md",
+   "name": "V61R_CONTEXTUAL_OLED_FOOTER.md",
+   "title": "V61R \u2014 Contextual OLED footer",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V61S_OLED_TITLE_BAND_FOOTER.md",
+   "name": "V61S_OLED_TITLE_BAND_FOOTER.md",
+   "title": "V61S \u2014 OLED title band and footer placement",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62d_CHANGELOG.md",
+   "name": "V62d_CHANGELOG.md",
+   "title": "V62d \u2014 LittleFS Operation Diagnostics",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62e_CHANGELOG.md",
+   "name": "V62e_CHANGELOG.md",
+   "title": "V62e \u2014 Quiet Compaction LCD Experiment",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62f_CHANGELOG.md",
+   "name": "V62f_CHANGELOG.md",
+   "title": "V62f \u2014 Skip Compaction Progress Map Scan",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62g_Safe_Platform_Yield.md",
+   "name": "V62g_Safe_Platform_Yield.md",
+   "title": "V62g \u2014 SYS-Safe Platform Yield",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62h_CHANGELOG.md",
+   "name": "V62h_CHANGELOG.md",
+   "title": "V62h \u2014 Menu Render Yield Diagnostics",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62h_Menu_Render_Yield_Diagnostics.md",
+   "name": "V62h_Menu_Render_Yield_Diagnostics.md",
+   "title": "V62h \u2014 Menu Render Yield Diagnostics",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62i_CHANGELOG.md",
+   "name": "V62i_CHANGELOG.md",
+   "title": "V62i \u2014 Cooperative Render Boundaries",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62i_Cooperative_Render_Boundaries.md",
+   "name": "V62i_Cooperative_Render_Boundaries.md",
+   "title": "V62i Cooperative Render Boundaries",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62j_CHANGELOG.md",
+   "name": "V62j_CHANGELOG.md",
+   "title": "V62j \u2014 Continuation-Stack Watermark",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62j_Continuation_Stack_Watermark.md",
+   "name": "V62j_Continuation_Stack_Watermark.md",
+   "title": "V62j \u2014 Continuation-Stack Watermark",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62k_CHANGELOG.md",
+   "name": "V62k_CHANGELOG.md",
+   "title": "V62k \u2014 Isolated Continuation-Stack Probes",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62k_Stack_Probe.md",
+   "name": "V62k_Stack_Probe.md",
+   "title": "V62k \u2014 Isolated Continuation-Stack Probe Notes",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62l_CHANGELOG.md",
+   "name": "V62l_CHANGELOG.md",
+   "title": "V62l \u2014 Save and Compaction Stack Isolation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62l_Stack_Probe.md",
+   "name": "V62l_Stack_Probe.md",
+   "title": "V62l \u2014 Save and Compaction Stack Isolation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62m_CHANGELOG.md",
+   "name": "V62m_CHANGELOG.md",
+   "title": "V62m \u2014 Compaction Stack Budget and Probe Nesting Fix",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62m_Stack_Budget.md",
+   "name": "V62m_Stack_Budget.md",
+   "title": "V62m \u2014 Stack Budget Notes",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62n_CHANGELOG.md",
+   "name": "V62n_CHANGELOG.md",
+   "title": "V62n \u2014 Heap-Scoped Quit-Only Compaction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62n_Storage_Compaction.md",
+   "name": "V62n_Storage_Compaction.md",
+   "title": "V62n \u2014 Storage and Compaction Separation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62o_CHANGELOG.md",
+   "name": "V62o_CHANGELOG.md",
+   "title": "V62o \u2014 8 KiB ESP8266 Pool Heap Floor",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62o_Pool_Heap_Floor.md",
+   "name": "V62o_Pool_Heap_Floor.md",
+   "title": "V62o \u2014 ESP8266 Pool Memory Budget",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62p_CHANGELOG.md",
+   "name": "V62p_CHANGELOG.md",
+   "title": "V62p \u2014 Experimental 4 KiB ESP8266 Heap Floor",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62p_Pool_Heap_Floor.md",
+   "name": "V62p_Pool_Heap_Floor.md",
+   "title": "V62p \u2014 ESP8266 Pool Memory Budget",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62q_CHANGELOG.md",
+   "name": "V62q_CHANGELOG.md",
+   "title": "V62q \u2014 Restore Saving World Progress UI",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62q_Save_Progress_UI.md",
+   "name": "V62q_Save_Progress_UI.md",
+   "title": "V62q \u2014 Save Progress UI Restoration",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62r_CHANGELOG.md",
+   "name": "V62r_CHANGELOG.md",
+   "title": "V62r \u2014 Restore Compaction Map Fill and 8 KiB Heap Floor",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62r_Compaction_Map_Progress.md",
+   "name": "V62r_Compaction_Map_Progress.md",
+   "title": "V62r \u2014 Compaction Map Progress",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62s_CHANGELOG.md",
+   "name": "V62s_CHANGELOG.md",
+   "title": "V62s \u2014 Heap-Allocate Optional OLED Menu Framebuffer",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62s_OLED_Heap_Framebuffer.md",
+   "name": "V62s_OLED_Heap_Framebuffer.md",
+   "title": "V62s \u2014 OLED Heap Framebuffer",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62t_CHANGELOG.md",
+   "name": "V62t_CHANGELOG.md",
+   "title": "V62t \u2014 Menu Console Heap Storage",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62t_MenuConsole_Heap.md",
+   "name": "V62t_MenuConsole_Heap.md",
+   "title": "V62t \u2014 Heap-Allocate Menu Console History",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62u_CHANGELOG.md",
+   "name": "V62u_CHANGELOG.md",
+   "title": "V62u \u2014 One-Byte Web-Safe Menu Console Colors",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62u_MenuConsole_WebSafe_Colors.md",
+   "name": "V62u_MenuConsole_WebSafe_Colors.md",
+   "title": "V62u \u2014 One-Byte Web-Safe Menu Console Colors",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62v_CHANGELOG.md",
+   "name": "V62v_CHANGELOG.md",
+   "title": "V62v \u2014 Startup Heap Trace",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62v_Startup_Heap_Trace.md",
+   "name": "V62v_Startup_Heap_Trace.md",
+   "title": "V62v Startup Heap Trace",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62w_CHANGELOG.md",
+   "name": "V62w_CHANGELOG.md",
+   "title": "V62w \u2014 Log Settings and Persistent Session Logs",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62w_Log_Settings.md",
+   "name": "V62w_Log_Settings.md",
+   "title": "V62w Log Settings",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62x_CHANGELOG.md",
+   "name": "V62x_CHANGELOG.md",
+   "title": "V62x \u2014 TFT Wi-Fi Manager",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V62x_WiFi_Manager.md",
+   "name": "V62x_WiFi_Manager.md",
+   "title": "V62x \u2014 TFT Wi-Fi Manager",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63a_CHANGELOG.md",
+   "name": "V63a_CHANGELOG.md",
+   "title": "V63a \u2014 Packed Sub-Chunk Residency State Machine",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63a_Residency_State_Machine.md",
+   "name": "V63a_Residency_State_Machine.md",
+   "title": "V63a \u2014 Residency State Model",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ah_V63ai_OLED_Screens_And_Display_Settings.md",
+   "name": "V63ah_V63ai_OLED_Screens_And_Display_Settings.md",
+   "title": "V63ah and V63ai - OLED screens, OLED gameplay, Display Settings",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63aj_OLED_2bit_Experiment.md",
+   "name": "V63aj_OLED_2bit_Experiment.md",
+   "title": "V63aj - experimental 2-bit OLED (example only)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ak_Table_Driven_Menu_Step1.md",
+   "name": "V63ak_Table_Driven_Menu_Step1.md",
+   "title": "V63ak - table-driven menu, step 1",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63al_Table_Driven_Menu_Step2.md",
+   "name": "V63al_Table_Driven_Menu_Step2.md",
+   "title": "V63al - table-driven menu, step 2",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63am_Table_Driven_Menu_Step3.md",
+   "name": "V63am_Table_Driven_Menu_Step3.md",
+   "title": "V63am \u2014 table-driven menu, step 3",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63an_OLED_Log_Viewers.md",
+   "name": "V63an_OLED_Log_Viewers.md",
+   "title": "V63an \u2014 OLED log viewers",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ao_OLED_Menu_One_Line_HUD.md",
+   "name": "V63ao_OLED_Menu_One_Line_HUD.md",
+   "title": "V63ao \u2014 OLED one-line description and HUD",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ap_UI_Serial_Trace.md",
+   "name": "V63ap_UI_Serial_Trace.md",
+   "title": "V63ap \u2014 serial [UI] trace",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63aq_Menu_Flash_Read_Fix.md",
+   "name": "V63aq_Menu_Flash_Read_Fix.md",
+   "title": "V63aq \u2014 menu flash-read fix",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ar_OLED_Special_Screen_Fix.md",
+   "name": "V63ar_OLED_Special_Screen_Fix.md",
+   "title": "V63ar \u2014 OLED special screen fix",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63as_Keyboard_Shift.md",
+   "name": "V63as_Keyboard_Shift.md",
+   "title": "V63as \u2014 keyboard shift",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63at_OLED_Row_Window.md",
+   "name": "V63at_OLED_Row_Window.md",
+   "title": "V63at \u2014 OLED gameplay: trace only the 48 visible rows (fps)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63au_OLED_Timing_Log.md",
+   "name": "V63au_OLED_Timing_Log.md",
+   "title": "V63au \u2014 serial `[OLED-TIME]`: render time vs flush time",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63av_Log_Flush_Deferral.md",
+   "name": "V63av_Log_Flush_Deferral.md",
+   "title": "V63av \u2014 gameplay log flush deferral",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63aw_VSweep_Window.md",
+   "name": "V63aw_VSweep_Window.md",
+   "title": "V63aw \u2014 V-Sweep row window",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ax_Direct_Page_HUD.md",
+   "name": "V63ax_Direct_Page_HUD.md",
+   "title": "V63ax \u2014 HUD and fonts draw straight into the SSD1306 page framebuffer",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ay_Render_Split.md",
+   "name": "V63ay_Render_Split.md",
+   "title": "V63ay \u2014 `[RENDER-SPLIT]`: where the frame time goes",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63az_OLED_Interlace.md",
+   "name": "V63az_OLED_Interlace.md",
+   "title": "V63az \u2014 interlace is available on the OLED again",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63b_CHANGELOG.md",
+   "name": "V63b_CHANGELOG.md",
+   "title": "V63b \u2014 Cooperative Loading & Storage/Pool Telemetry",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63b_Cooperative_Loading_And_Logs.md",
+   "name": "V63b_Cooperative_Loading_And_Logs.md",
+   "title": "V63b \u2014 Cooperative Loading & Diagnostic Logs",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ba_Log_Settings.md",
+   "name": "V63ba_Log_Settings.md",
+   "title": "V63ba \u2014 Log Settings: logging switch, flash flush interval, log categories",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bb_Version_In_Logs.md",
+   "name": "V63bb_Version_In_Logs.md",
+   "title": "V63bb \u2014 firmware version in the logs",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bc_Stream_Budget.md",
+   "name": "V63bc_Stream_Budget.md",
+   "title": "V63bc \u2014 Stream Budget: time limit for chunk loads per game tick",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bd_Save_Failure_Backoff.md",
+   "name": "V63bd_Save_Failure_Backoff.md",
+   "title": "V63bd \u2014 save failures no longer lock the game at 1 fps; failure stage and flash usage logged",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63be_Flash_Full_Guard.md",
+   "name": "V63be_Flash_Full_Guard.md",
+   "title": "V63be \u2014 Log Limit with trim confirmation, FLASH FULL mode in gameplay, low-flash quit compaction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bf_HUD_Top_Line.md",
+   "name": "V63bf_HUD_Top_Line.md",
+   "title": "V63bf \u2014 HUD top line one pixel higher",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bg_HUD_No_Separator.md",
+   "name": "V63bg_HUD_No_Separator.md",
+   "title": "V63bg \u2014 HUD: separator line removed, both text rows one pixel lower, boxes one row taller",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bh_HUD_Heap_Box.md",
+   "name": "V63bh_HUD_Heap_Box.md",
+   "title": "V63bh \u2014 low-heap HUD box: rows 8..15",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bi_Preview_No_Interlace.md",
+   "name": "V63bi_Preview_No_Interlace.md",
+   "title": "V63bi \u2014 OLED screen preview renders full frames (interlace off)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bj_Log_Limit_By_Flash.md",
+   "name": "V63bj_Log_Limit_By_Flash.md",
+   "title": "V63bj \u2014 Log Limit steps grow with the flash size",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bk_PX1_Session_Logs.md",
+   "name": "V63bk_PX1_Session_Logs.md",
+   "title": "V63bk \u2014 session logs are PX1-compressed on flash",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bl_PX1_Bench.md",
+   "name": "V63bl_PX1_Bench.md",
+   "title": "V63bl \u2014 PX1 timing reference against one engine frame",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bm_Files_Stage2.md",
+   "name": "V63bm_Files_Stage2.md",
+   "title": "V63bm \u2014 /files Stage 2: file operations, PX1 transfers, live log view",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bn_Development_Status.md",
+   "name": "V63bn_Development_Status.md",
+   "title": "V63bn \u2014 DEVELOPMENT.md brought up to date; PX lab prototypes in the repo",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bo_Files_Bundles.md",
+   "name": "V63bo_Files_Bundles.md",
+   "title": "V63bo \u2014 /files bundles: many small files in one request",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bp_Splash_Version.md",
+   "name": "V63bp_Splash_Version.md",
+   "title": "V63bp \u2014 version in the splash title",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bq_Splash_Redesign.md",
+   "name": "V63bq_Splash_Redesign.md",
+   "title": "V63bq \u2014 new boot splash (OLED and TFT)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63br_Splash_Tweaks.md",
+   "name": "V63br_Splash_Tweaks.md",
+   "title": "V63br \u2014 splash tweaks: TFT terrain and bigger title, brighter OLED cube top",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bs_Display_Autodetect.md",
+   "name": "V63bs_Display_Autodetect.md",
+   "title": "V63bs \u2014 runtime display detection",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bt_Four_OLED_Wirings.md",
+   "name": "V63bt_Four_OLED_Wirings.md",
+   "title": "V63bt \u2014 four OLED wirings (owner's pin plan)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bu_Px1_Bit_Macro_Fix.md",
+   "name": "V63bu_Px1_Bit_Macro_Fix.md",
+   "title": "V63bu \u2014 `bit` macro clash in px1.h",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bv_Spatial_Keyboard.md",
+   "name": "V63bv_Spatial_Keyboard.md",
+   "title": "V63bv \u2014 spatial keyboard navigation (TFT and OLED)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bw_Keyboard_Layout_Table.md",
+   "name": "V63bw_Keyboard_Layout_Table.md",
+   "title": "V63bw \u2014 keyboard layout table",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bx_Keyboard_Cursor_Keys.md",
+   "name": "V63bx_Keyboard_Cursor_Keys.md",
+   "title": "V63bx \u2014 password cursor keys",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63by_Blinking_Caret.md",
+   "name": "V63by_Blinking_Caret.md",
+   "title": "V63by \u2014 blinking caret",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63bz_TFT_Key_Text.md",
+   "name": "V63bz_TFT_Key_Text.md",
+   "title": "V63bz \u2014 TFT key text 1 px higher",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63c.1_CHANGELOG.md",
+   "name": "V63c.1_CHANGELOG.md",
+   "title": "V63c.1 \u2014 Pool Residency Diagnostics & FPS Telemetry",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63c.1_Pool_Residency_And_FPS.md",
+   "name": "V63c.1_Pool_Residency_And_FPS.md",
+   "title": "V63c.1 \u2014 Pool Residency Diagnostics & FPS Telemetry",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63c_CHANGELOG.md",
+   "name": "V63c_CHANGELOG.md",
+   "title": "V63c \u2014 Dirty Tracking & Verified Persistence",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63c_Dirty_Tracking_And_Persistence.md",
+   "name": "V63c_Dirty_Tracking_And_Persistence.md",
+   "title": "V63c \u2014 Dirty Tracking & Verified Persistence",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ca_Home_End_Keys.md",
+   "name": "V63ca_Home_End_Keys.md",
+   "title": "V63ca \u2014 |\u2190 and \u2192| keys",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cb_Clear_Key.md",
+   "name": "V63cb_Clear_Key.md",
+   "title": "V63cb \u2014 CLR with confirmation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cc_SYM_Spacing.md",
+   "name": "V63cc_SYM_Spacing.md",
+   "title": "V63cc \u2014 SYM spacing",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cd_PgmReadWord_Fix.md",
+   "name": "V63cd_PgmReadWord_Fix.md",
+   "title": "V63cd \u2014 pgm_read_word crashes",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ce_Menu_Redraw_Loop.md",
+   "name": "V63ce_Menu_Redraw_Loop.md",
+   "title": "V63ce \u2014 menu redraw loop",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cg_WiFi_Mode_Page_Portal.md",
+   "name": "V63cg_WiFi_Mode_Page_Portal.md",
+   "title": "V63cg \u2014 Wi-Fi Mode page and captive portal",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ch_Highlighted_Addresses.md",
+   "name": "V63ch_Highlighted_Addresses.md",
+   "title": "V63ch \u2014 highlighted addresses",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ci_Net_Names.md",
+   "name": "V63ci_Net_Names.md",
+   "title": "V63ci \u2014 network names",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cj_Web_Login_Defines.md",
+   "name": "V63cj_Web_Login_Defines.md",
+   "title": "V63cj \u2014 web login as #defines",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cl_PX1_Window_Bench.md",
+   "name": "V63cl_PX1_Window_Bench.md",
+   "title": "V63cl \u2014 PX1 encoder window benchmark",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cm_PX1_No_LZ.md",
+   "name": "V63cm_PX1_No_LZ.md",
+   "title": "V63cm \u2014 PX1 without LZ",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cn_PX1_Dictionary_Lab.md",
+   "name": "V63cn_PX1_Dictionary_Lab.md",
+   "title": "V63cn \u2014 PX1 log dictionary experiment",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63co_PX1_V2_Tokens_Lab.md",
+   "name": "V63co_PX1_V2_Tokens_Lab.md",
+   "title": "V63co \u2014 PX1 v2 token candidates (lab)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cp_Spawn_Pool_Regrow_And_PX1K_Lab.md",
+   "name": "V63cp_Spawn_Pool_Regrow_And_PX1K_Lab.md",
+   "title": "V63cp \u2014 World entry with Log to Flash on; PX1-K aligned codec lab",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cq_Legacy_Compatibility_Removed.md",
+   "name": "V63cq_Legacy_Compatibility_Removed.md",
+   "title": "V63cq \u2014 Old-build compatibility removed",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cr_PX1_Version2.md",
+   "name": "V63cr_PX1_Version2.md",
+   "title": "V63cr \u2014 PX1 format version 2 (PX1-K) replaces version 1",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cs_Device_UI_Split.md",
+   "name": "V63cs_Device_UI_Split.md",
+   "title": "V63cs \u2014 device_ui.h split; OLED highlight centred after going back",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ct_Others_About_Reset.md",
+   "name": "V63ct_Others_About_Reset.md",
+   "title": "V63ct \u2014 Others page: About, Experimental, Reset",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cu_Experimental_Resets.md",
+   "name": "V63cu_Experimental_Resets.md",
+   "title": "V63cu \u2014 Experimental: three resets with confirmation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cv_About_Fox.md",
+   "name": "V63cv_About_Fox.md",
+   "title": "V63cv \u2014 About: AI collaborators, Thanks to, and a fox",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cw_About_Portraits.md",
+   "name": "V63cw_About_Portraits.md",
+   "title": "V63cw \u2014 About: Kouzy's portrait and Claude's mascot",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cx_About_CutieGPT.md",
+   "name": "V63cx_About_CutieGPT.md",
+   "title": "V63cx \u2014 About: CutieGPT's companion portrait",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cy_About_CutieGPT_Redraw.md",
+   "name": "V63cy_About_CutieGPT_Redraw.md",
+   "title": "V63cy \u2014 About: CutieGPT redrawn from ChatGPT's illustration",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63cz_About_Beaver.md",
+   "name": "V63cz_About_Beaver.md",
+   "title": "V63cz \u2014 About: Claude as a beaver",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63d_CHANGELOG.md",
+   "name": "V63d_CHANGELOG.md",
+   "title": "V63d \u2014 Spawn Safety Preload & Residency-Aware Collision",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63d_Spawn_Safety_And_Residency_Collision.md",
+   "name": "V63d_Spawn_Safety_And_Residency_Collision.md",
+   "title": "V63d \u2014 Spawn Safety Preload & Residency-Aware Collision",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63da_About_Gemini.md",
+   "name": "V63da_About_Gemini.md",
+   "title": "V63da \u2014 About: Gemini's own portrait and note",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63db_WASM_Freestanding_Build.md",
+   "name": "V63db_WASM_Freestanding_Build.md",
+   "title": "V63db \u2014 WASM CI build fixed",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dc_About_Polish.md",
+   "name": "V63dc_About_Polish.md",
+   "title": "V63dc \u2014 About screen polish",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dd_About_Logo.md",
+   "name": "V63dd_About_Logo.md",
+   "title": "V63dd \u2014 About: splash logo and big title",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63de_Viewer_Footer_And_Font.md",
+   "name": "V63de_Viewer_Footer_And_Font.md",
+   "title": "V63de \u2014 Log viewers and About: no footer on the TFT, Nx7 text on the OLED",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63df_Handler_Test_Fixtures.md",
+   "name": "V63df_Handler_Test_Fixtures.md",
+   "title": "V63df \u2014 /files handler test fixtures back in git",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dg_PX1_Window_Setting.md",
+   "name": "V63dg_PX1_Window_Setting.md",
+   "title": "V63dg \u2014 PX1 Window Setting",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dh_PX1_Table_Setting.md",
+   "name": "V63dh_PX1_Table_Setting.md",
+   "title": "V63dh \u2014 PX1 Table Setting",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63di_PX1_Auto_And_Hints.md",
+   "name": "V63di_PX1_Auto_And_Hints.md",
+   "title": "V63di \u2014 PX1 Auto and Hints",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dj_PX1_Scan_Table.md",
+   "name": "V63dj_PX1_Scan_Table.md",
+   "title": "V63dj \u2014 PX1 Scan Table",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dk_PX1_Bench_On_Device.md",
+   "name": "V63dk_PX1_Bench_On_Device.md",
+   "title": "V63dk \u2014 PX1 Benchmark On Device",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dl_PX1_Word_Scan.md",
+   "name": "V63dl_PX1_Word_Scan.md",
+   "title": "V63dl \u2014 PX1 Word Scan",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dm_PX1_4n_Lab.md",
+   "name": "V63dm_PX1_4n_Lab.md",
+   "title": "V63dm \u2014 PX1-4n Lab",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dn_Literals_To_Flash.md",
+   "name": "V63dn_Literals_To_Flash.md",
+   "title": "V63dn \u2014 Literals to Flash",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63do_PX1_Version3.md",
+   "name": "V63do_PX1_Version3.md",
+   "title": "V63do \u2014 PX1 Version 3",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dp_PX1_Speedups.md",
+   "name": "V63dp_PX1_Speedups.md",
+   "title": "V63dp \u2014 PX1 Speedups",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dq_Scan_Word_And_Auto.md",
+   "name": "V63dq_Scan_Word_And_Auto.md",
+   "title": "V63dq \u2014 Scan Word and Auto",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dr_Trace_And_Restart.md",
+   "name": "V63dr_Trace_And_Restart.md",
+   "title": "V63dr \u2014 Trace and Restart",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ds_NewWorld_Keeps_Save.md",
+   "name": "V63ds_NewWorld_Keeps_Save.md",
+   "title": "V63ds \u2014 New World Keeps Save",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dt_Static_RAM_Quick_Wins.md",
+   "name": "V63dt_Static_RAM_Quick_Wins.md",
+   "title": "V63dt \u2014 Static RAM Quick Wins",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63du_Files_Strings_In_Flash.md",
+   "name": "V63du_Files_Strings_In_Flash.md",
+   "title": "V63du \u2014 Files Strings In Flash",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dv_UI_Strings_In_Flash.md",
+   "name": "V63dv_UI_Strings_In_Flash.md",
+   "title": "V63dv \u2014 UI Strings In Flash",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dw_Viewer_Stack_Headroom.md",
+   "name": "V63dw_Viewer_Stack_Headroom.md",
+   "title": "V63dw \u2014 Viewer Stack Headroom",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dx_Bayer_4x2.md",
+   "name": "V63dx_Bayer_4x2.md",
+   "title": "V63dx \u2014 Bayer 4x2",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dy_Bayer_4x2_Revised.md",
+   "name": "V63dy_Bayer_4x2_Revised.md",
+   "title": "V63dy \u2014 Bayer 4x2 Revised",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63dz_OLED_Special_Mode.md",
+   "name": "V63dz_OLED_Special_Mode.md",
+   "title": "V63dz \u2014 OLED Special Mode",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63e_CHANGELOG.md",
+   "name": "V63e_CHANGELOG.md",
+   "title": "V63e \u2014 Debug Chunk Command Interface",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63e_Debug_Chunk_Commands.md",
+   "name": "V63e_Debug_Chunk_Commands.md",
+   "title": "V63e \u2014 Runtime Chunk Freeze Commands",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ea_OLED_Tuning_Demo.md",
+   "name": "V63ea_OLED_Tuning_Demo.md",
+   "title": "V63ea \u2014 OLED Tuning Demo",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63eb_OLED_Prompt_1bit.md",
+   "name": "V63eb_OLED_Prompt_1bit.md",
+   "title": "V63eb \u2014 OLED Prompt 1-bit",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ec_OLED_Game_Demos.md",
+   "name": "V63ec_OLED_Game_Demos.md",
+   "title": "V63ec \u2014 OLED Game Demos",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ed_OLED_Mux_Pulse.md",
+   "name": "V63ed_OLED_Mux_Pulse.md",
+   "title": "V63ed \u2014 OLED Mux Pulse",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ee_OLED_SPI_Probe.md",
+   "name": "V63ee_OLED_SPI_Probe.md",
+   "title": "V63ee \u2014 OLED SPI Probe",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ef_SPI_Chunk_Prefetch.md",
+   "name": "V63ef_SPI_Chunk_Prefetch.md",
+   "title": "V63ef \u2014 Dual SPI confirmed; no more dead time between FIFO chunks",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63eg_SPI_Line_Order.md",
+   "name": "V63eg_SPI_Line_Order.md",
+   "title": "V63eg \u2014 Dual SPI line order fixed (measured): high bit of each pair on MISO/SCL",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63eh_SPI_Speed_400k.md",
+   "name": "V63eh_SPI_Speed_400k.md",
+   "title": "V63eh \u2014 SPI speed: slower choices, 400 kHz default",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ei_Plane_Time_500ms.md",
+   "name": "V63ei_Plane_Time_500ms.md",
+   "title": "V63ei \u2014 Plane time up to 500 ms (slow frame rates to try locking with a low mux)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ej_Key_Repeat_Fine_Brightness.md",
+   "name": "V63ej_Key_Repeat_Fine_Brightness.md",
+   "title": "V63ej \u2014 Finer plane brightness; Left/Right auto-repeat across the menu",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ek_Mux_Park.md",
+   "name": "V63ek_Mux_Park.md",
+   "title": "V63ek \u2014 Mux sync \"Park\": mux low right after each flush",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63el_SSD1306_Clean_State.md",
+   "name": "V63el_SSD1306_Clean_State.md",
+   "title": "V63el \u2014 Clean SSD1306 state on every init and every grey session",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63em_Handshake_Safety.md",
+   "name": "V63em_Handshake_Safety.md",
+   "title": "V63em \u2014 Loose-handshake safety nets: NOP padding, one real ACK per SPI session, bus recovery, datasheet START/STOP timing",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63en_Beam_Direction.md",
+   "name": "V63en_Beam_Direction.md",
+   "title": "V63en \u2014 Beam direction: top-down scan (C8h) with mirrored planes",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63eo_Version_In_Titles.md",
+   "name": "V63eo_Version_In_Titles.md",
+   "title": "V63eo \u2014 Running version in the menu titles",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ep_Low_Mux_Start_Line.md",
+   "name": "V63ep_Low_Mux_Start_Line.md",
+   "title": "V63ep \u2014 No HUD ghost in the parked rows with the top-down beam",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63eq_Delayed_Start_Line.md",
+   "name": "V63eq_Delayed_Start_Line.md",
+   "title": "V63eq \u2014 Beam Down without the shake: start line one frame after the low mux",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63er_Show_Plane.md",
+   "name": "V63er_Show_Plane.md",
+   "title": "V63er \u2014 Tuning demo: Show plane (isolate planes)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63es_Park_Write.md",
+   "name": "V63es_Park_Write.md",
+   "title": "V63es \u2014 Mux sync \"Park+write\": no plane bleed within a scan",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63et_Write_Order_Release.md",
+   "name": "V63et_Write_Order_Release.md",
+   "title": "V63et \u2014 Write order (reversed, page by page) and Park+write \"Release at page x\"",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63eu_Park_Release_Keys.md",
+   "name": "V63eu_Park_Release_Keys.md",
+   "title": "V63eu \u2014 Release at in Park mode; tuning demo keys: Left/Right = row, Up/Down = value",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ev_Show_Plane_Depth_Safety.md",
+   "name": "V63ev_Show_Plane_Depth_Safety.md",
+   "title": "V63ev \u2014 Show plane limited to the bit depth; stream-safety fixes after a reported crash",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ew_Write_Modes.md",
+   "name": "V63ew_Write_Modes.md",
+   "title": "V63ew \u2014 Write order: native, pages forward, pages reversed",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ex_Offset_StartLine_MuxRange.md",
+   "name": "V63ex_Offset_StartLine_MuxRange.md",
+   "title": "V63ex \u2014 Display offset (D3h) and Start line (40h\u20137Fh) rows; Mux low unlocked to 1..64",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ey_Unaligned_Literal_Fix.md",
+   "name": "V63ey_Unaligned_Literal_Fix.md",
+   "title": "V63ey \u2014 Fix: Exception (9) on the tuning HUD's \"Release at\" row (unaligned literal copy)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ez_Lab_Trace.md",
+   "name": "V63ez_Lab_Trace.md",
+   "title": "V63ez \u2014 Serial trace of every move in the tuning demo (\"lab\")",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63f_CHANGELOG.md",
+   "name": "V63f_CHANGELOG.md",
+   "title": "V63f \u2014 Residency Protection & FPS Window Correction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63f_Residency_Protection_FPS.md",
+   "name": "V63f_Residency_Protection_FPS.md",
+   "title": "V63f \u2014 Design Notes and Hardware Validation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fa_SPI_Gap_SCL_Float.md",
+   "name": "V63fa_SPI_Gap_SCL_Float.md",
+   "title": "V63fa \u2014 Fix: SPI transports corrupted by SCL floating high between FIFO chunks (found in the owner's capture)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fb_SPI_Block_Framing.md",
+   "name": "V63fb_SPI_Block_Framing.md",
+   "title": "V63fb \u2014 Fix: SPI chunks cut only between 7-byte blocks that survive the ESP8266's end-of-transfer glitch",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fc_Analyzer_Decode_Tool.md",
+   "name": "V63fc_Analyzer_Decode_Tool.md",
+   "title": "V63fc \u2014 Tools: logic-analyzer decoder and picture rebuild (`tools/analyzer_decode.py`, `tools/un7z.py`)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fd_STOP_After_ACK_Release.md",
+   "name": "V63fd_STOP_After_ACK_Release.md",
+   "title": "V63fd \u2014 Fix: STOP after the panel lets go of SDA (V63fb capture: no STOP reached the panel)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fe_SPI_Confirmed_By_Capture.md",
+   "name": "V63fe_SPI_Confirmed_By_Capture.md",
+   "title": "V63fe \u2014 Hardware: V63fd's SPI transport confirmed by capture (100 % of transactions intact); decoder snapshot fix",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ff_All_SPI_Clocks.md",
+   "name": "V63ff_All_SPI_Clocks.md",
+   "title": "V63ff \u2014 SPI Clock: every exact 80 MHz / n clock (400 kHz \u2026 80 MHz); each clock change re-initialises the panel",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fg_SPI_Default_10MHz.md",
+   "name": "V63fg_SPI_Default_10MHz.md",
+   "title": "V63fg \u2014 SPI Clock default 10 MHz (owner's panel receives up to 11.43 MHz)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fh_SRAM_Hunt_Round1.md",
+   "name": "V63fh_SRAM_Hunt_Round1.md",
+   "title": "V63fh \u2014 SRAM hunt, round 1: `tools/sram_report.py` and about 1.6 KB of DRAM moved to flash (estimate)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fi_Show_Plane_Saved.md",
+   "name": "V63fi_Show_Plane_Saved.md",
+   "title": "V63fi \u2014 Show plane saved as a full byte and used in gameplay; V63fh's SRAM saving measured (\u22121,712 B)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fj_Grey_Dither_Modes.md",
+   "name": "V63fj_Grey_Dither_Modes.md",
+   "title": "V63fj \u2014 Grey gameplay follows the output mode's dither; 8x8 Bayer removed; bigger Apply choices; \u25b2\u25bc hint in the lab HUD",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fk_Owner_Defaults.md",
+   "name": "V63fk_Owner_Defaults.md",
+   "title": "V63fk \u2014 The owner's tuned grey setup is the default (a better first impression)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fl_I2C_Speed.md",
+   "name": "V63fl_I2C_Speed.md",
+   "title": "V63fl \u2014 I2C speed in the tuning lab (100 kHz \u2026 2 MHz)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fm_ESP32_SPI_DMA.md",
+   "name": "V63fm_ESP32_SPI_DMA.md",
+   "title": "V63fm \u2014 SPI grey transports on the ESP32 (Lolin32): VSPI dual output by DMA",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fn_ESP32_Gen_Worker.md",
+   "name": "V63fn_ESP32_Gen_Worker.md",
+   "title": "V63fn \u2014 ESP32: terrain generation on the second core (generation jobs), steps 1\u20132 of the owner's dual-core plan",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fo_ESP32_Roadmap.md",
+   "name": "V63fo_ESP32_Roadmap.md",
+   "title": "V63fo \u2014 Docs: ESP32 (Lolin32) roadmap",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fp_OLED_HUD_Slideshow.md",
+   "name": "V63fp_OLED_HUD_Slideshow.md",
+   "title": "V63fp \u2014 OLED menu HUD: 4-slide status slideshow with heap",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fq_Lab_HUD_Heap.md",
+   "name": "V63fq_Lab_HUD_Heap.md",
+   "title": "V63fq \u2014 Grey lab HUD: free heap",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fr_TFT_Footer_Rotate.md",
+   "name": "V63fr_TFT_Footer_Rotate.md",
+   "title": "V63fr \u2014 TFT menu footer: rotating two-line status with heap",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fs_TFT_Link_Yellow.md",
+   "name": "V63fs_TFT_Link_Yellow.md",
+   "title": "V63fs \u2014 TFT footer: URL line in yellow",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ft_TFT_Link_When_Resolves.md",
+   "name": "V63ft_TFT_Link_When_Resolves.md",
+   "title": "V63ft \u2014 TFT footer: URL line only while the name resolves",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fu_Pool_Grey_Reserve.md",
+   "name": "V63fu_Pool_Grey_Reserve.md",
+   "title": "V63fu \u2014 Pool leaves room for grey OLED gameplay",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fv_ShowPlane_No_Scratch.md",
+   "name": "V63fv_ShowPlane_No_Scratch.md",
+   "title": "V63fv \u2014 Show plane on I2C without the 1 KB scratch",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fw_Write_Order_Pages_Only.md",
+   "name": "V63fw_Write_Order_Pages_Only.md",
+   "title": "V63fw \u2014 Write order: page by page only (\"native\" removed)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fx_Shared_HUD_Planes.md",
+   "name": "V63fx_Shared_HUD_Planes.md",
+   "title": "V63fx \u2014 Grey planes 1..3 hold only the game pages (shared HUD)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fy_HUD_Pages_On_Change.md",
+   "name": "V63fy_HUD_Pages_On_Change.md",
+   "title": "V63fy \u2014 HUD pages written only when they change",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63fz_Stream_Buffer_Shrink.md",
+   "name": "V63fz_Stream_Buffer_Shrink.md",
+   "title": "V63fz \u2014 SPI stream buffer 2,539 B \u2192 1,778 B",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63g_CHANGELOG.md",
+   "name": "V63g_CHANGELOG.md",
+   "title": "V63g CHANGELOG",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63g_Free_Fly_And_Player_Commands.md",
+   "name": "V63g_Free_Fly_And_Player_Commands.md",
+   "title": "V63g \u2014 Free-Fly & Player Commands",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ga_Memory_Diag.md",
+   "name": "V63ga_Memory_Diag.md",
+   "title": "V63ga \u2014 Others > Memory diag (live heap monitor)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gb_Memory_Diag_Fix.md",
+   "name": "V63gb_Memory_Diag_Fix.md",
+   "title": "V63gb \u2014 Memory diagnostics crash fix (Exception 3) + rename",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gc_Memory_View_Layout.md",
+   "name": "V63gc_Memory_View_Layout.md",
+   "title": "V63gc \u2014 Memory view layout (owner's tweaks)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gd_Memory_View_Pages.md",
+   "name": "V63gd_Memory_View_Pages.md",
+   "title": "V63gd \u2014 Memory view: six pages, scroll, per-page menu",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ge_PX1_Window_Off.md",
+   "name": "V63ge_PX1_Window_Off.md",
+   "title": "V63ge \u2014 PX1 window \"Off\": plain text logs, no compressor heap",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gf_Log_Convert.md",
+   "name": "V63gf_Log_Convert.md",
+   "title": "V63gf \u2014 Convert logs: compress / recompress / uncompress with progress bars",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gg_Memory_View_Print.md",
+   "name": "V63gg_Memory_View_Print.md",
+   "title": "V63gg \u2014 Memory view: print to log, menu polish",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gh_OLED_Menu_Band.md",
+   "name": "V63gh_OLED_Menu_Band.md",
+   "title": "V63gh \u2014 OLED Memory view menu stays out of the yellow band",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gi_Changelog_Summaries.md",
+   "name": "V63gi_Changelog_Summaries.md",
+   "title": "V63gi \u2014 Changelog: summaries only",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gj_SRAM_CSV.md",
+   "name": "V63gj_SRAM_CSV.md",
+   "title": "V63gj \u2014 `sram_report.py --csv`: every DRAM item",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gk_MemView_Titles.md",
+   "name": "V63gk_MemView_Titles.md",
+   "title": "V63gk \u2014 Memory view: page name as the title",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gl_MemView_OLED_Indent.md",
+   "name": "V63gl_MemView_OLED_Indent.md",
+   "title": "V63gl \u2014 Memory view OLED: body in line with the title",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gm_USB_Host.md",
+   "name": "V63gm_USB_Host.md",
+   "title": "V63gm \u2014 USB keyboard / mouse host; font code out of IRAM",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gn_Device_Simulator.md",
+   "name": "V63gn_Device_Simulator.md",
+   "title": "V63gn \u2014 Device UI on the desktop (SDL2) and in the browser; render lab renamed",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63go_Shade_4x2.md",
+   "name": "V63go_Shade_4x2.md",
+   "title": "V63go \u2014 OLED Shade: 4x2 Bayer, one level per face",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gp_Checker_Demo.md",
+   "name": "V63gp_Checker_Demo.md",
+   "title": "V63gp \u2014 Tuning demo: Checker (gamma / linearity chart)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gq_Bayer_Transpose_Reason.md",
+   "name": "V63gq_Bayer_Transpose_Reason.md",
+   "title": "V63gq \u2014 Why the 4x2 Bayer is transposed under V-Sweep, documented",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gr_Demo_Mode.md",
+   "name": "V63gr_Demo_Mode.md",
+   "title": "V63gr \u2014 Demo mode setting; desktop / browser input ends the demo",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gs_Mux_High.md",
+   "name": "V63gs_Mux_High.md",
+   "title": "V63gs \u2014 Grey OLED: Mux high row (planes on fewer than 64 rows)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gt_Roadmap_V64_Plan.md",
+   "name": "V63gt_Roadmap_V64_Plan.md",
+   "title": "V63gt \u2014 Roadmap brought up to date; V64 chunk residency plan (docs only)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gu_V64_Ray_Demand.md",
+   "name": "V63gu_V64_Ray_Demand.md",
+   "title": "V63gu \u2014 V64 plan revised: Spatially Aware Chunk Residency, ray-driven demand (docs only)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gv_Chunk_Inspector.md",
+   "name": "V63gv_Chunk_Inspector.md",
+   "title": "V63gv \u2014 Render lab: Chunk inspector (3D residency view); ray plot renamed Ray inspector",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gw_Chunk_Inspector_WebGL.md",
+   "name": "V63gw_Chunk_Inspector_WebGL.md",
+   "title": "V63gw \u2014 Chunk inspector WebGL backend",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gw_Sim_NoSDK.md",
+   "name": "V63gw_Sim_NoSDK.md",
+   "title": "V63gw \u2014 Experimental non-Emscripten simulator build target",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63gx_Chunk_Inspector_WebGL_Layout.md",
+   "name": "V63gx_Chunk_Inspector_WebGL_Layout.md",
+   "title": "V63gx \u2014 Chunk inspector WebGL finished and default; render lab panels side by side",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63h_WASM_Console_And_Altitude.md",
+   "name": "V63h_WASM_Console_And_Altitude.md",
+   "title": "V63h \u2014 Vertical Free-Fly, WebSocket Console, and Touch Layout",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ha_Chunk_Inspector_Cutaway.md",
+   "name": "V63ha_Chunk_Inspector_Cutaway.md",
+   "title": "V63ha \u2014 Chunk inspector: Fills / Outlines buttons and cutaway",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hb_Chunk_Inspector_Touch.md",
+   "name": "V63hb_Chunk_Inspector_Touch.md",
+   "title": "V63hb \u2014 Chunk inspector: pinch to zoom and two-finger pan",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63he_Chunk_Inspector_Blocks.md",
+   "name": "V63he_Chunk_Inspector_Blocks.md",
+   "title": "V63he \u2014 Chunk inspector: Blocks view",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hf_Chunk_Inspector_Greedy_Faces.md",
+   "name": "V63hf_Chunk_Inspector_Greedy_Faces.md",
+   "title": "V63hf \u2014 Chunk inspector: merged block faces, back-face culling, Grid toggle",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hg_Chunk_Inspector_Drawn_Faces.md",
+   "name": "V63hg_Chunk_Inspector_Drawn_Faces.md",
+   "title": "V63hg \u2014 Chunk inspector: block pipeline counters",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hh_Chunk_Inspector_2D_Blocks.md",
+   "name": "V63hh_Chunk_Inspector_2D_Blocks.md",
+   "title": "V63hh \u2014 Chunk inspector: blocks in Canvas 2D",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hi_Diagnostic_Inspector_Colours.md",
+   "name": "V63hi_Diagnostic_Inspector_Colours.md",
+   "title": "V63hi \u2014 Diagnostic outputs in the Chunk inspector's block colours",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hj_Natural_Texture_Colours.md",
+   "name": "V63hj_Natural_Texture_Colours.md",
+   "title": "V63hj \u2014 Natural texture colours",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hk_Glass_And_Cactus_Blocks.md",
+   "name": "V63hk_Glass_And_Cactus_Blocks.md",
+   "title": "V63hk \u2014 Glass and cactus blocks",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hl_Web_Html_Css_Decoupling.md",
+   "name": "V63hl_Web_Html_Css_Decoupling.md",
+   "title": "V63hl \u2014 Web HTML/CSS decoupling cleanup",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hm_Simulator_Idbfs_And_Sim_Nosdk.md",
+   "name": "V63hm_Simulator_Idbfs_And_Sim_Nosdk.md",
+   "title": "V63hm \u2014 Simulator IDBFS export fix & `sim-nosdk` WASI host",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hn_Sky_Clouds.md",
+   "name": "V63hn_Sky_Clouds.md",
+   "title": "V63hn \u2014 Sky clouds with Fast/Fancy toggle and horizon fade",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ho_Nosdk8266_Target.md",
+   "name": "V63ho_Nosdk8266_Target.md",
+   "title": "V63ho \u2014 Experimental bare-metal ESP8266 target (`nosdk8266`)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hq_Nosdk8266_Umulsidi3_Trampoline.md",
+   "name": "V63hq_Nosdk8266_Umulsidi3_Trampoline.md",
+   "title": "V63hq \u2014 nosdk8266 links again (`__umulsidi3` ROM trampoline)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hr_Sky_Clouds.md",
+   "name": "V63hr_Sky_Clouds.md",
+   "title": "V63hr \u2014 Sky clouds: lighter 32-bit Fast / Fancy",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hs_ESP8266_Tooling_Web_Suite.md",
+   "name": "V63hs_ESP8266_Tooling_Web_Suite.md",
+   "title": "V63hs \u2014 `nonos8266` target, HSPI+ST7735 emulator patch, Web Flasher/Builder, Home & Doc Navigator",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63i_CHANGELOG.md",
+   "name": "V63i_CHANGELOG.md",
+   "title": "V63i CHANGELOG \u2014 Level Free-Fly Movement",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63I_LEVEL_FREE_FLY.md",
+   "name": "V63I_LEVEL_FREE_FLY.md",
+   "title": "V63i \u2014 Level free-fly movement",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63j_Two_Thumb_Touch_Layout.md",
+   "name": "V63j_Two_Thumb_Touch_Layout.md",
+   "title": "V63j \u2014 Two-thumb touch-control layout",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63k_CHANGELOG.md",
+   "name": "V63k_CHANGELOG.md",
+   "title": "V63k \u2014 Remote controller console UI",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63k_Remote_Console_Resizer.md",
+   "name": "V63k_Remote_Console_Resizer.md",
+   "title": "V63k \u2014 Remote console visibility and width splitter",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63l_CHANGELOG.md",
+   "name": "V63l_CHANGELOG.md",
+   "title": "V63l \u2014 Unified TFT text rendering",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md",
+   "name": "V63m_TFT_VARIABLE_MENU_DESCRIPTIONS.md",
+   "title": "V63m \u2014 TFT variable-length menu descriptions",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63n_OLED_Marquee_STA_AP_HUD.md",
+   "name": "V63n_OLED_Marquee_STA_AP_HUD.md",
+   "title": "V63n \u2014 OLED description marquee and STA/AP HUD rotation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63n_TFT_WORD_WRAPPING.md",
+   "name": "V63n_TFT_WORD_WRAPPING.md",
+   "title": "V63n \u2014 TFT description word wrapping",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63o_Streaming_Failure_Handling.md",
+   "name": "V63o_Streaming_Failure_Handling.md",
+   "title": "V63o - Streaming failure classification and heap-low policy",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63p_Streaming_Scale_And_Diagnostics.md",
+   "name": "V63p_Streaming_Scale_And_Diagnostics.md",
+   "title": "V63p - Streaming failure handling at scale, diagnostics, heap/stack audit",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63q_File_Browser_Stage1.md",
+   "name": "V63q_File_Browser_Stage1.md",
+   "title": "V63q - /files read-only LittleFS browser (Stage 1)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/W2_SHARED_CONSOLE.md",
+   "name": "W2_SHARED_CONSOLE.md",
+   "title": "W2 \u2014 Shared command console",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/WASM_W0_BUILD_RECOVERY.md",
+   "name": "WASM_W0_BUILD_RECOVERY.md",
+   "title": "WASM W0 \u2014 Build Recovery",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/WASM_W1_GAMEPLAY_CONTROLS.md",
+   "name": "WASM_W1_GAMEPLAY_CONTROLS.md",
+   "title": "WASM W1 \u2014 Gameplay Controls",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/WIFI_KEYBOARD_SPATIAL_NAVIGATION.md",
+   "name": "WIFI_KEYBOARD_SPATIAL_NAVIGATION.md",
+   "title": "Wi-Fi Keyboard Spatial Navigation",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/WIRE_FRAME.md",
+   "name": "WIRE_FRAME.md",
+   "title": "WIRE_FRAME",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/WORLD_START_POOL_GUARD.md",
+   "name": "WORLD_START_POOL_GUARD.md",
+   "title": "World-start pool allocation guard",
+   "group": "docs/version_history"
+  }
+ ]
+}

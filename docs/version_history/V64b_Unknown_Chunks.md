@@ -5,7 +5,7 @@ asking for what the rays found is R3.
 
 ## What changed
 - **Setting:** Settings > Engine > **Unknown chunks: Air / Fog** (below Load order; it was under Render > Fog until the V63hn merge made Render 9 rows, one over the 8-row page limit). Air is the default and draws exactly as
-  V64a (host OLED gameplay pictures identical, 13 of 13). Saved at EEPROM +22 (first +21; V63hn took +21 for sky clouds) as `0x90 | value`; an erased or
+  V64a (host OLED gameplay pictures identical, 13 of 13). Saved at EEPROM +21 (it sat at +22 while V63hn kept clouds at +21; V63hr moved clouds to +23) as `0x90 | value`; an erased or
   unknown byte reads as Air. `CONFIG_EEPROM_BYTES` grows by one byte.
 - **Fog:** a ray that reaches a subchunk whose residency is not `RESIDENT_*` stops there and draws the sky colour for
   its slope (`renderSky`, the same colour distance fog blends into), so a half-loaded window never looks hollow:

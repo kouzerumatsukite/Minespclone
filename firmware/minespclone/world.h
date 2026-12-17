@@ -27,7 +27,7 @@ static int active_world_h = 32;
 static uint8_t stream_steps_per_tick = STREAM_STEPS_DEFAULT;   // load attempts per physics tick
 static uint8_t stream_retry_per_tick = STREAM_RETRY_DEFAULT;   // of those, failed-chunk retries (0 = off)
 // V64d (R3): Engine > Load order. 1 View (default): protection bubble, ray demand, view cone, rest, nearest first
-// within each. 0 Nearest: the V63 nearest-first order, kept to compare on the board. EEPROM +23 (V63hn took +21).
+// within each. 0 Nearest: the V63 nearest-first order, kept to compare on the board. EEPROM +22 (V63hr keeps sky clouds at +23).
 static uint8_t stream_order_view = 1;
 // V63bc: time budget per physics streaming tick. After the first load, no further load starts once this much
 // time has passed, so a tick cannot stack 3-4 heavy (33-45 ms) chunk generations into one 100-190 ms frame.

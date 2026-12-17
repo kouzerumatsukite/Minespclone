@@ -1874,6 +1874,76 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   }
 }
 
+// Shared serial remote control state (used by both menus and gameplay: $K:mask, $L:dx,dy, $A:..., $B:..., $R:..., $W:..., $T, $P).
+static uint16_t serial_key_mask = 0;
+static uint32_t serial_key_last_ms = 0;
+static inline uint16_t activeSerialKeyMask(uint32_t now) {
+  if (serial_key_mask && (uint32_t)(now - serial_key_last_ms) > 1500U) serial_key_mask = 0;
+  return serial_key_mask;
+}
+static void dispatchSerialRemotePacket(const char* pkt, uint32_t now, bool in_gameplay,
+                                       bool& mine_req, bool& place_req, bool& stop_requested, bool& menu_home) {
+  if (!pkt || !pkt[0]) return;
+  player.auto_demo = false;
+  player.last_input_ms = now;
+  if (pkt[0] == 'P' && pkt[1] == '\0') {
+    Serial.println(F("P"));
+    return;
+  }
+  if (pkt[0] == 'K' && pkt[1] == ':') {
+    serial_key_mask = (uint16_t)atoi(pkt + 2);
+    serial_key_last_ms = now;
+    return;
+  }
+  if (pkt[0] == 'L' && pkt[1] == ':') {
+    if (in_gameplay && !camera_hold) {
+      const char* comma = strchr(pkt + 2, ',');
+      if (comma) {
+        ws_ctrl.pending_dyaw += atoi(pkt + 2) * 0.001f;
+        ws_ctrl.pending_dpitch += atoi(comma + 1) * 0.001f;
+      }
+    }
+    return;
+  }
+  if (pkt[0] == 'A' && pkt[1] == ':') {
+    if (strcmp(pkt + 2, "MENU") == 0) {
+      if (in_gameplay) {
+        if (!stopWorldFromMenu()) platformLog("Save/stop did not complete; see [World] diagnostics\n");
+        stop_requested = true;
+      } else {
+        menu_home = true;
+      }
+    } else if (pkt[2] == 'M') {
+      mine_req = true;
+    } else if (pkt[2] == 'P') {
+      place_req = true;
+    }
+    return;
+  }
+  if (pkt[0] == 'B' && pkt[1] == ':') {
+    int b = atoi(pkt + 2);
+    if (b == 1) player.selected_block = BLOCK_COBBLESTONE;
+    else if (b == 2) player.selected_block = BLOCK_PLANKS;
+    else if (b == 3) player.selected_block = BLOCK_GRASS;
+    else if (b == 4) player.selected_block = BLOCK_GLASS;
+    else if (b == 5) player.selected_block = BLOCK_CACTUS;
+    return;
+  }
+  if (pkt[0] == 'R' && pkt[1] == ':' && pkt[2] >= '0' && pkt[2] <= '3' && pkt[3] == '\0') {
+    requested_renderer = pkt[2] - '0';
+    return;
+  }
+  if (pkt[0] == 'W' && pkt[1] == ':') {
+    unsigned w = 0; char extra;
+    if (sscanf(pkt + 2, "%u%c", &w, &extra) == 1 && validPlaneWidth(w)) requested_plane_width = w;
+    return;
+  }
+  if (pkt[0] == 'T' && pkt[1] == '\0') {
+    requested_stats_toggle = !requested_stats_toggle;
+    return;
+  }
+}
+
 static void updateMenuInput() {
   static uint16_t prev_ws_mask = 0;
   static uint32_t last_nav_ms = 0;
@@ -1888,7 +1958,7 @@ static void updateMenuInput() {
   int nav_dir = 0, adj_dir = 0;
   bool sel = false;
 
-  uint16_t km = ws_ctrl.key_mask | usbhost::keys();     // V63gm: a USB keyboard works like the web one
+  uint16_t km = ws_ctrl.key_mask | usbhost::keys() | activeSerialKeyMask(now); // WS + USB + Serial remote
   { int32_t dx, dy; usbhost::takeMouse(dx, dy); (void)usbhost::takePresses(); }   // not used in menus: drop them
   uint16_t rising = km & ~prev_ws_mask;
   prev_ws_mask = km;
@@ -1951,8 +2021,43 @@ static void updateMenuInput() {
         saveConfig(); applyWifiConfig(); menu_dirty = true; menu_sync_req = true; return;
       }
     }
+    static uint8_t menu_esc_state = 0;
+    static bool menu_pkt_active = false;
+    static char menu_pkt[48];
+    static uint8_t menu_pkt_len = 0;
     while (Serial.available() > 0) {
       char c = (char)Serial.read();
+      if (menu_pkt_active) {
+        if (c == '\r' || c == '\n') {
+          menu_pkt[menu_pkt_len] = '\0';
+          bool dm = false, dp = false, ds = false, dhome = false;
+          dispatchSerialRemotePacket(menu_pkt, now, false, dm, dp, ds, dhome);
+          if (dhome) {
+            if (wifi_ui_page == 1 || wifi_ui_page == 2) {
+              WiFi.scanDelete(); wifi_password_input[0] = '\0'; applyWifiConfig();
+            }
+            wifi_ui_page = 0; wifiScanRelease();
+            app_state = STATE_MENU_MAIN; menu_cursor = 0; menu_dirty = true; menu_sync_req = true;
+          }
+          menu_pkt_active = false; menu_pkt_len = 0;
+        } else if ((unsigned char)c >= 32 && menu_pkt_len < sizeof(menu_pkt) - 1) {
+          menu_pkt[menu_pkt_len++] = c;
+        }
+        continue;
+      }
+      if (menu_esc_state == 1) {
+        if (c == '[' || c == 'O') { menu_esc_state = 2; continue; }
+        menu_esc_state = 0;
+      } else if (menu_esc_state == 2) {
+        menu_esc_state = 0;
+        if (c == 'A') nav_dir = -1;
+        else if (c == 'B') nav_dir = +1;
+        else if (c == 'D') adj_dir = -1;
+        else if (c == 'C') adj_dir = +1;
+        continue;
+      }
+      if (c == '$') { menu_pkt_active = true; menu_pkt_len = 0; continue; }
+      if (c == 0x1B) { menu_esc_state = 1; continue; }
       if (c == 'w' || c == 'W' || c == 'i' || c == 'I') nav_dir = -1;
       else if (c == 's' || c == 'S' || c == 'k' || c == 'K') nav_dir = +1;
       else if (c == 'a' || c == 'A' || c == 'j' || c == 'J') adj_dir = -1;

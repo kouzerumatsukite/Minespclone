@@ -31,7 +31,7 @@ class 2 is fed by the rays only; a later request API can set bits in the same bi
 
 ## Settings
 Settings > Engine > Load Order: **View** (default, the order above) or **Nearest** (the V63 order, to compare on the
-board). EEPROM +23 since the V63hn merge, first +22 (`0xA0 | value`; erased = View). `[RESIDENCY]` gains a third line
+board). EEPROM +22 (it sat at +23 while V63hn kept clouds at +21) (`0xA0 | value`; erased = View). `[RESIDENCY]` gains a third line
 `load-order=view loads bubble=.. demand=.. cone-surface=.. cone=.. rest=..`; Memory view > World pool > Loads
 b/d/v/r (bubble / demand / view cone / rest, `N ` in front with Nearest).
 
