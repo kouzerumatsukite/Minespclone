@@ -118,6 +118,55 @@ static constexpr AtlasTable<BLOCK_COUNT> tex_atlas ENGINE_FLASH =
 static constexpr AtlasTable<BLOCK_COUNT> top_atlas ENGINE_FLASH =
     makeAtlasTop(typename AtlasMakeIndexSequence<BLOCK_COUNT>::type());
 static uint16_t palette_lut[4][32];
+// V63ht: texel cache. Every textured pixel used to read its palette index straight from the 8 KB atlases in flash
+// (tex_atlas / top_atlas): on the ESP8266 each read goes through the 32 KB flash cache that the code shares, and a
+// miss refills a whole line over SPI. Like the plane sweep's 8-entry voxel cache, a small direct-mapped table in RAM
+// now keeps the texels on screen. One slot holds one 4-texel word of a face (4 neighbouring u in one row) and a tag:
+// face (top * 16 + block) and the word bits the slot number leaves out. A hit returns exactly the flash byte.
+// Slot = word & mask: textures tile, so every grass block on screen shares the same slots. (Mixing the face into the
+// slot was tried: no better, sometimes slightly worse, on the test views.)
+// TEXEL_CACHE_BITS 6 = 64 slots = one whole face: 256 B words + 64 B tags of DRAM.
+#ifndef TEXEL_CACHE_BITS
+#define TEXEL_CACHE_BITS 6
+#endif
+#ifndef TEXEL_CACHE_STATS
+#define TEXEL_CACHE_STATS 0
+#endif
+static_assert(TEXEL_CACHE_BITS >= 2 && TEXEL_CACHE_BITS <= 6, "texel cache tag must fit 7 bits");
+static uint32_t texel_cache_word[1U << TEXEL_CACHE_BITS];
+static uint8_t texel_cache_tag[1U << TEXEL_CACHE_BITS];   // 0xFF = empty (real tags are below 128)
+#if TEXEL_CACHE_STATS
+static uint32_t texel_cache_hits = 0, texel_cache_misses = 0;
+#define TEXEL_CACHE_COUNT(v) (++(v))
+#else
+#define TEXEL_CACHE_COUNT(v) ((void)0)
+#endif
+static inline void texelCacheReset() { memset(texel_cache_tag, 0xff, sizeof(texel_cache_tag)); }
+// Miss: read the 4-texel word from flash (4 byte reads: the atlas rows are not 4-byte aligned) and store it with its
+// tag. Kept out of line so the tracers only carry the short hit test.
+static uint32_t __attribute__((noinline)) texelCacheFill(const uint8_t *src, unsigned slot, unsigned tag) {
+  TEXEL_CACHE_COUNT(texel_cache_misses);
+  const uint32_t w = (uint32_t)platformReadByte(src) | ((uint32_t)platformReadByte(src + 1) << 8) |
+                     ((uint32_t)platformReadByte(src + 2) << 16) | ((uint32_t)platformReadByte(src + 3) << 24);
+  texel_cache_word[slot] = w;
+  texel_cache_tag[slot] = (uint8_t)tag;
+  return w;
+}
+// texel = (v << 4) | u inside the 16x16 face.
+static inline __attribute__((always_inline)) uint8_t texelRead(unsigned block, bool top, unsigned texel) {
+  const unsigned face = (top ? 16U : 0U) | block;
+  const unsigned word = texel >> 2;
+  const unsigned slot = word & ((1U << TEXEL_CACHE_BITS) - 1U);
+  const unsigned tag = (face << (6 - TEXEL_CACHE_BITS)) | (word >> TEXEL_CACHE_BITS);
+  uint32_t w;
+  if (texel_cache_tag[slot] == tag) {
+    TEXEL_CACHE_COUNT(texel_cache_hits);
+    w = texel_cache_word[slot];
+  } else {
+    w = texelCacheFill((top ? top_atlas : tex_atlas).ptr(block, texel & ~3U), slot, tag);
+  }
+  return (uint8_t)(w >> ((texel & 3U) << 3));
+}
 #include "render_output.h"
 // Sky colour for a ray that leaves the world; non-texture output modes use black.
 static inline uint16_t renderSky(int32_t slope) {
@@ -324,6 +373,7 @@ static_assert(base_rgb[23][0] == base_rgb_cloud[0][0] && base_rgb[23][1] == base
               base_rgb[25][0] == base_rgb_cloud[2][0] && base_rgb[25][2] == base_rgb_cloud[2][2], "cloud colours follow base_rgb");
 
 static void initTexturesAndPalette() {
+  texelCacheReset();
   const uint8_t shade_mul[4] = { 255, 210, 174, 134 };
   for (int s = 0; s < 4; s++) {
     for (int c = 0; c < 32; c++) {
@@ -600,12 +650,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
 
         const uint8_t tex_u = (uint8_t)((u_fp >> (FP_SHIFT - 4)) & 15);
         const uint8_t tex_v = (uint8_t)(15 - ((v_fp >> (FP_SHIFT - 4)) & 15));
-        uint8_t pal_idx;
-        if (hit_axis == 1 && stepY < 0) {
-          pal_idx = platformReadByte(top_atlas.ptr(block, (tex_v << 4) | tex_u));
-        } else {
-          pal_idx = platformReadByte(tex_atlas.ptr(block, (tex_v << 4) | tex_u));
-        }
+        const uint8_t pal_idx = texelRead(block, hit_axis == 1 && stepY < 0, (unsigned)((tex_v << 4) | tex_u));
 
         uint8_t shade = (hit_axis == 1) ? (stepY < 0 ? 0 : 3) : (hit_axis == 0 ? 1 : 2);
         LAB_RAY_TEXTURE(pal_idx);
@@ -874,7 +919,7 @@ static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
   const int tu = (u >> (FP_SHIFT - 4)) & 15;
   const int tv = 15 - ((v >> (FP_SHIFT - 4)) & 15);
   const bool top = axis == 1 && slope < 0;
-  const uint8_t pal = platformReadByte((top ? top_atlas : tex_atlas).ptr(block, (tv << 4) | tu));
+  const uint8_t pal = texelRead(block, top, (unsigned)((tv << 4) | tu));
   int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
   if (render_style != RS_TEXTURE)
     return renderStyleHit(block, (uint8_t)shade, axis, t, (unsigned)tu, (unsigned)tv, 0, cfg.max_ray_steps);
