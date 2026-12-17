@@ -1,7 +1,12 @@
 # V63hu — GitHub Pages firmware builds fixed (nonos8266, ESP32)
-**Timestamp:** 2026-12-17 15:30 WITA (UTC+08:00)
-Both V63hs pushes to main failed the Pages deploy, so the live site stayed on V63hr. `nonos8266/build-nonos.sh` is now executable (the workflow got "Permission denied"); `nonos8266/nonos_boot.c` no longer redeclares `uart_div_modify` with a different type than the SDK and defines `ICACHE_RODATA_ATTR` when the SDK headers do not; the non-ESP8266 `MinespcloneDiag::StorageOperation` stub gains `STORAGE_OP_RMDIR = 14`, which the ESP32 build needs. V63ht is open PR 27 (texture cache).
+**Timestamp:** 2026-12-17 15:50 WITA (UTC+08:00)
+Both V63hs pushes to main failed the Pages deploy, so the live site stayed on V63hr. `nonos8266/build-nonos.sh` is now executable (the workflow got "Permission denied"); `nonos8266/nonos_boot.c` no longer redeclares `uart_div_modify` with a different type than the SDK and defines `ICACHE_RODATA_ATTR` when the SDK headers do not; the non-ESP8266 `MinespcloneDiag::StorageOperation` stub gains `STORAGE_OP_RMDIR = 14`, which the ESP32 build needs.
 Details: [V63hu_Pages_Build_Fixes.md](version_history/V63hu_Pages_Build_Fixes.md)
+
+# V63ht — Texel cache: texture colours from a small RAM cache
+**Timestamp:** 2026-12-17 15:45 WITA (UTC+08:00)
+Textured pixels no longer read their palette index from the flash atlases one byte at a time: `texelRead()` keeps a small cache (like the plane sweep's voxel cache), 64 sets × 1..4 ways, each entry one 4-texel word of a face plus its tag, used by HDDA and by `sweepShade` (V-Sweep, Plane SoA / AoS). New Render > Texture Cache row: Off / 320 B / 640 B (default) / 960 B / 1280 B, heap-allocated, saved at settings byte +24; hits over 72 host views 91.5 / 98.2 / 99.5 / 99.9 %. Crosshair moved to Display settings (Render pages hold 8 rows). Pictures unchanged. ESP8266 Arduino build: IRAM −4 B, BSS +16 B plus the size picked on the heap, flash code +1,244 B. Host tests and firmware compile only; not flashed.
+Details: [V63ht_Texel_Cache.md](version_history/V63ht_Texel_Cache.md)
 
 # V63hs — `nonos8266` target, HSPI+ST7735 emulator patch, Web Flasher/Builder, Home & Doc Navigator
 **Timestamp:** 2026-12-17 00:27 WITA (UTC+08:00)

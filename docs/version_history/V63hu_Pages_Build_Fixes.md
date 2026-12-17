@@ -1,7 +1,7 @@
 # V63hu — GitHub Pages firmware builds fixed
 
-**Timestamp:** 2026-12-17 15:30 WITA (UTC+08:00)
-**Based on:** V63hs (main at 3a5031a). V63ht is open PR 27 (texture cache), so this takes the next number.
+**Timestamp:** 2026-12-17 15:50 WITA (UTC+08:00)
+**Based on:** V63ht (main after PR 27, texel cache).
 
 ## Why
 
