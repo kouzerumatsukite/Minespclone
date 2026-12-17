@@ -43,7 +43,15 @@ What it adds:
 - Level 5, core 2.x envs: not run (PlatformIO registry not reachable from the review container). First
   real compile happens in the Pages workflow after merge.
 - Levels 6-7: not flashed. The clock switch is the first thing to check on hardware: the boot line
-  should say `CPU 240 MHz` for the 240 build, and `millis()` should match a stopwatch. nosdk32 and core 2.x builds have never run on hardware or in an emulator.
+  should say `CPU 240 MHz` for the 240 build, and `millis()` should match a stopwatch.
+- Emulator (not hardware; added after merge): Espressif esp-emu 1.6.0 WASM (the ESP32 engine behind
+  esp8266-emulator-gui), run headless in Node, 4 MB merged images from `make-merged-bin.py` with the
+  Arduino-ESP32 1.0.6 `bootloader_dio_40m.bin`, `boot_app0.bin` and a `huge_app.csv` table. All three
+  fixed builds boot to `V64k Ready!` and the menu (~152 KB heap free); boot prints
+  `CPU 240/160/80 MHz (XTAL 40 MHz)` and the emulator's `cycles_per_us` is 240 / 160 / 80 to match.
+  The original patch's 240 MHz build runs at `cycles_per_us` 80 in the same emulator, confirming the
+  bug. LittleFS mount and the EEPROM/config path ran without a fault, but esp-emu may not model the
+  flash-cache conflict listed below.
 
 ## Open issues (review, unverified on hardware)
 - `nosdk_flash_*` call the ROM SPI flash routines from code that lives in flash (IROM) with the cache
