@@ -34,6 +34,8 @@ static volatile uint32_t* const UART0_REG  = (volatile uint32_t*)0x60000000;
 static volatile uint32_t* const IOMUX_REG  = (volatile uint32_t*)0x60000800;
 
 uint32_t nosdk_cpu_mhz = MAIN_MHZ;
+// VNEXT: APB clock (UART, HSPI and FRC1 run from it); set by nosdk_init_clocks(), see the MAIN_MHZ table.
+uint32_t nosdk_periph_mhz = 80;
 
 // ---- UART0 raw TX/RX (IRAM-safe) ----------------------------------------------------------
 void __attribute__((section(".iram.text"))) nosdk_uart_putc(char c) {
@@ -114,6 +116,51 @@ void __attribute__((section(".iram.text"))) nosdk_timer0_detach(void) {
   nosdk_t0_cb = 0;
 }
 
+// ---- FRC1 Timer1 (IRQ 9) for the grey OLED's async SPI transport (VNEXT) -----------------
+// Same register use as the Arduino core's core_esp8266_timer.cpp: T1L load, T1C control, T1I clear,
+// TEIE bit 1 = edge interrupt enable in DPORT.
+static volatile uint32_t* const FRC1_REG = (volatile uint32_t*)0x60000600;
+#define NOSDK_T1L  FRC1_REG[0x00 / 4]
+#define NOSDK_T1C  FRC1_REG[0x08 / 4]
+#define NOSDK_T1I  FRC1_REG[0x0C / 4]
+#define NOSDK_TEIE DPORT_REG[0x04 / 4]
+static void (*nosdk_t1_cb)(void) = 0;
+
+static void __attribute__((section(".iram.text"))) nosdk_t1_trampoline(void* arg) {
+  (void)arg;
+  if ((NOSDK_T1C & ((1u << 6) | (1u << 0))) == 0) NOSDK_TEIE &= ~2u;   // one-shot edge timer: stop after it fires
+  NOSDK_T1I = 0;
+  if (nosdk_t1_cb) nosdk_t1_cb();
+}
+
+void nosdk_timer1_attach(void (*fn)(void)) {
+  nosdk_t1_cb = fn;
+  ets_isr_attach(9, nosdk_t1_trampoline, 0);
+  ets_isr_unmask(1u << 9);
+}
+
+void nosdk_timer1_detach(void) {
+  nosdk_t1_cb = 0;
+  NOSDK_TEIE &= ~2u;
+  ets_isr_mask(1u << 9);
+}
+
+void nosdk_timer1_enable(uint32_t divider, uint32_t int_type, uint32_t reload) {
+  NOSDK_T1C = (1u << 7) | ((divider & 3u) << 2) | ((int_type & 1u) << 0) | ((reload & 1u) << 6);
+  NOSDK_T1I = 0;
+}
+
+void nosdk_timer1_disable(void) {
+  NOSDK_T1C = 0;
+  NOSDK_T1I = 0;
+}
+
+// ticks are APB clocks (the firmware counts them at 80 MHz; the shim rescales for other MAIN_MHZ).
+void __attribute__((section(".iram.text"))) nosdk_timer1_write(uint32_t ticks) {
+  NOSDK_T1L = ticks & 0x7FFFFFu;
+  if ((NOSDK_T1C & 1u) == 0) NOSDK_TEIE |= 2u;
+}
+
 // ---- Heap sbrk over the full 80 KiB DRAM --------------------------------------------------
 static uint8_t* heap_brk = 0;
 
@@ -187,6 +234,7 @@ static void __attribute__((section(".iram.text"))) nosdk_init_clocks(void) {
 #else
 #error "Unsupported MAIN_MHZ (use 52, 80, 115, 160, 173, 231, or 320)"
 #endif
+  nosdk_periph_mhz = periph_mhz;
   // Configure U0TXD pin function and 115200 baud
   IOMUX_REG[0x18 / 4] = (IOMUX_REG[0x18 / 4] & ~0x130u);
   uart_div_modify(0, (periph_mhz * 1000000u) / 115200u);

@@ -27,6 +27,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| 🟡 VNEXT: `nosdk8266` grey OLED SPI transports: the shim's `SPI.h` was all stubs (GPIO12/13/14 never switched to HSPI on OLED-only boards, nothing sent while the log counted planes), `SPI1CLK` was mapped to `0x60000114` (SPI1C2; real 0x118, also in the TFT driver), `timer1_*` were empty (no async SPI). Now: Arduino-core `SPIClass` register setup, exact APB / n clocks, FRC1 Timer1 on IRQ 9, the TFT's ~20 MHz divider follows `MAIN_MHZ`'s APB clock. Emulator (owner's fork + ROM user-vector HLE): SPI 181 planes/s at 2 bit, SPI async 100 planes/s (10 ms plane time) at 2 and 4 bit | `nosdk8266` shim | Firmware-compiled (all 7 `MAIN_MHZ`), emulator-checked; not flashed |
 | 🟡 V64i: `res_features` (`residency.h`) switches each V64 loading part off on its own (Ray Demand R3, Predict Empty R2, View Evict R4, Edge Pre-save R5, Prefetch Pause V64h); Settings > Engine > Chunk Loading page holds them with Load Order and Unknown chunks (moved from Engine), saved at byte +25 as `0x80 \| bits`; render lab Chunk inspector buttons through `labResFeatures`. Host benchmark at 20 slots (walk holes/frame): all on 117.9, Ray Demand off 794.3, View Evict off 222.8, Prefetch Pause off 124.9, Predict Empty and Edge Pre-save off unchanged. +1 B DRAM | firmware, web, tests, docs | host-validated |
 | 🟡 V64h (V64 tuning): the streaming scan skips a view-cone / rest candidate that the pool evicted within `RES_PREFETCH_COOLDOWN_MS` (6000 ms), read from the existing 8-entry recent-eviction ring (now on `worldNowMs()`); bubble and ray demand never wait. Host benchmark, View order: 20 slots walk reloads 18 % → 0 %, holes/frame 126 → 120, back 20 % → 10 %; 28 slots unchanged or better. A 20-slot full turn still never fills (view needs ~30 data subchunks, 16 available). 0 B DRAM / IRAM | world.h, tests, docs | host-validated |
 | ✅ V64g (V64 R6, R7): measurements only, `tests/cpp/residency_experiments.cpp` (not part of `run.sh`, 2.5 s). R6: 44 % of generated subchunks empty, **0.5 % uniform** (stone, Mountains / Riverlands / Mixed only), 55 % mixed; 0.2 uniform of 55 data subchunks in a 5×5 spawn window: shared slabs would save almost nothing, not adopted. R7: 12..81 of 108 2×2-column groups empty; in a model ray march (128 × 96 rays, 8 headings) a 16-block group skip cuts empty-space steps 6..35 % but all steps only 0.2..4.7 %: not adopted on host numbers; a board check with `TRAVERSAL_PROFILE` stays possible (ROADMAP may move it to V65) | tests, docs | host measurement |
@@ -144,6 +145,7 @@ Levels: source written → host tests → native/WASM build → firmware compile
 | D3 desktop runtime | 🟡 | ❔ | 🟡 | n/a | n/a | ⬜ |
 | W0 build recovery | ✅ | ✅ | ✅ | n/a | n/a | ✅ |
 | W1 gameplay controls | ✅ | ✅ (JS) | ✅ | n/a | n/a | ⬜ manual browser check pending |
+| VNEXT `nosdk8266` SPI / Timer1 shim | ✅ | ✅ (clock encoding: all 29 dividers) | n/a | ✅ `nosdk8266` (52..320 MHz) | ⬜ (emulator only) | ⬜ |
 | V63aj 2-bit OLED example | ✅ | ✅ (pieces) | n/a | ⬜ (mock syntax check only) | ⬜ | ⬜ |
 
 ## 4. Open issues
@@ -177,6 +179,7 @@ Display (V63bs)
 - ⬜ The ESP32 build of `display_detect_test` does not compile against the host mock (`driver/spi_master.h`); ESP32 pins are untested. V63bt set the ESP32 dual SCL default to 22 (was 2).
 
 Firmware / streaming / rendering
+- ⬜ `nosdk8266` runs `setup()` / `loop()` on the boot ROM's stack (a1 ≈ 0x3FFFFA40 in the emulator), not on the 6 KB the linker reserves below `_stack_top` (0x3FFFA800..0x3FFFC000): nothing loads `_stack_top` into a1. The reservation is unused, and a deep stack would grow down into the ROM data at 0x3FFFC000 (the exception table interrupts go through). Fix idea: set a1 in `nosdk_entry`.
 - 🟡 ESP8266 heap: worlds load and play in the OLED-only build (captures 2026-12-08). The TFT build's world-creation failure (`[Pool] Allocation failed ... heap 10048 B`, 2026-12-08 02:32) has not been re-checked since the RAM savings of V63s–V63y; static DRAM was 60,600 / 81,920 B in the V63r ELF.
 - ⬜ Real LittleFS heap and stack behaviour under load: unmeasured.
 - ⬜ Y ≥ 2047 fixed-point overflow.
