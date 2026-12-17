@@ -1,3 +1,8 @@
+# V63ia — Grey Settings: grey tuning rows in the ordinary menu; demo keys Up/Down = row, Left/Right = value
+**Timestamp:** 2026-12-17 18:12 WITA (UTC+08:00)
+OLED Special Mode > Grey Settings lists the tuning demo's own rows and plane pages (shared list, no duplicates) as a normal menu page: Left/Right change them without entering grey mode, Apply saves /oled2.cfg, Back drops changes; long menu pages scroll as an 8-row window. Tuning demo keys: Up/Down pick the row, Left/Right change the value.
+Details: [V63ia_Grey_Settings_Menu.md](version_history/V63ia_Grey_Settings_Menu.md)
+
 # V63hz — GitHub Pages firmware builds fixed (nonos8266, ESP32)
 **Timestamp:** 2026-12-17 17:55 WITA (UTC+08:00)
 Both V63hs pushes to main failed the Pages deploy, so the live site stayed on V63hr. `nonos8266/build-nonos.sh` is now executable (the workflow got "Permission denied"); `nonos8266/nonos_boot.c` no longer redeclares `uart_div_modify` with a different type than the SDK and defines `ICACHE_RODATA_ATTR` when the SDK headers do not; the non-ESP8266 `MinespcloneDiag::StorageOperation` stub gains `STORAGE_OP_RMDIR = 14`, which the ESP32 build needs.

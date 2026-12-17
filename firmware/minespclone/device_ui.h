@@ -487,6 +487,7 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_EXPERIMENTAL: return MENU_PAGE_EXPERIMENTAL;
     case STATE_MENU_ERASE_CONFIRM: return MENU_PAGE_ERASE_CONFIRM;
     case STATE_MENU_OLED_SPECIAL: return MENU_PAGE_OLED_SPECIAL;
+    case STATE_MENU_OLED2_SETTINGS: return MENU_PAGE_OLED2_SETTINGS;   // V63ia
     default: return MENU_PAGE_NONE;
   }
 }
@@ -510,6 +511,7 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_EXPERIMENTAL: return STATE_MENU_EXPERIMENTAL;
     case MENU_PAGE_ERASE_CONFIRM: return STATE_MENU_ERASE_CONFIRM;
     case MENU_PAGE_OLED_SPECIAL: return STATE_MENU_OLED_SPECIAL;
+    case MENU_PAGE_OLED2_SETTINGS: return STATE_MENU_OLED2_SETTINGS;   // V63ia
     default: return STATE_MENU_MAIN;
   }
 }
@@ -521,6 +523,12 @@ static MenuItemId menuTftItemIdForIndex(int index) {
     case STATE_MENU_LOG_FILES:
       if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : (index == 1 ? MENU_ITEM_LOG_FILES_BACK : MENU_ITEM_NONE);
       return index < (int)menu_log_file_count ? MENU_ITEM_LOG_FILE_ENTRY : MENU_ITEM_LOG_FILES_BACK;
+    case STATE_MENU_OLED2_SETTINGS: {                 // V63ia: the shown tuning rows, then Apply and Back
+      const int n = oled2::menuRowCount();            // V63ia: a plane's page ends with its own Back row instead
+      if (index < n) return MENU_ITEM_OLED2_SET_ROW;
+      if (oled2::menu_page != oled2::PAGE_MAIN) return MENU_ITEM_NONE;
+      return index == n ? MENU_ITEM_OLED2_SET_APPLY : index == n + 1 ? MENU_ITEM_OLED2_SET_BACK : MENU_ITEM_NONE;
+    }
     default: return MENU_ITEM_NONE;
   }
 }
@@ -598,22 +606,33 @@ static const char* menuPx1BenchHint() {
   return menu_dyn_desc;
 }
 
-static void menuAssignTftDescriptions(DeviceMenuItem* items, int count) {
-  for (int i = 0; i < count; ++i) {
+// V63ia: the renderers hold MENU_WINDOW items. A longer page (Grey Settings) is built as a window of that many rows
+// around the cursor; items[k] is row menu_window_base + k. Every other page fits, so its base stays 0.
+static const int MENU_WINDOW = 8;
+static int menu_window_base = 0;
+static int menuWindowBaseFor(int count) {
+  if (count <= MENU_WINDOW) return 0;
+  int base = (int)menu_cursor - 3;                     // both renderers show at most 2 rows above the cursor
+  if (base > count - MENU_WINDOW) base = count - MENU_WINDOW;
+  return base < 0 ? 0 : base;
+}
+static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
+  const int base = menu_window_base;                   // V63ia: window[k] is row base + k (see menuBuildItems)
+  for (int i = base; i < count && i < base + MENU_WINDOW; ++i) {
     const MenuItemId id = menuTftItemIdForIndex(i);
     if (id == MENU_ITEM_EXP_PX1_BENCH && px1bench::st.phase != px1bench::IDLE && i == (int)menu_cursor) {
-      menuSetTftDescription(items[i], menuPx1BenchHint());
+      menuSetTftDescription(window[i - base], menuPx1BenchHint());
       continue;
     }
     if ((id == MENU_ITEM_LOG_PX1_WINDOW || id == MENU_ITEM_LOG_PX1_TABLE) && i == (int)menu_cursor) {
-      menuSetTftDescription(items[i], menuPx1Hint(id == MENU_ITEM_LOG_PX1_TABLE ? 1U : 0U));
+      menuSetTftDescription(window[i - base], menuPx1Hint(id == MENU_ITEM_LOG_PX1_TABLE ? 1U : 0U));
       continue;
     }
-    items[i].tftDescription = menuTftDescriptionForId(id);
-    items[i].tftDescriptionInProgmem = items[i].tftDescription != nullptr;
+    window[i - base].tftDescription = menuTftDescriptionForId(id);
+    window[i - base].tftDescriptionInProgmem = window[i - base].tftDescription != nullptr;
     // The empty log-list state has its own concise runtime context.
     if (app_state == STATE_MENU_LOG_FILES && !menu_log_file_count && i == 0)
-      items[i].tftDescription = menu_desc_log_empty;
+      window[i - base].tftDescription = menu_desc_log_empty;
   }
 }
 
@@ -621,6 +640,7 @@ static void menuAssignTftDescriptions(DeviceMenuItem* items, int count) {
 static int menuItemCountForState() {
   { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return def.count; }
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
+  if (app_state == STATE_MENU_OLED2_SETTINGS) return oled2::menuRowCount() + (oled2::menu_page == oled2::PAGE_MAIN ? 2 : 0);   // V63ia, V63ia
   return 0;
 }
 // V63cg: row of an item on the current page (0 if absent), so code never hard-codes a row number.
@@ -1140,6 +1160,18 @@ MENU_ACT(maO2Demo) {
   if (!in.select) return;
   if (!oled2::demoStart()) { platformLog("[OLED2] demo could not start\n"); menuRedraw(); }
 }
+// V63ia: Grey Settings. The tuning rows themselves are handled in handleMenuAction (menuO2SettingRow); these are the
+// two rows under them.
+MENU_VAL(mvO2Apply) { return oled2::liveChanged() ? MENU_STR("Save") : MENU_STR("saved"); }
+MENU_ACT(maO2Apply) {
+  if (!in.select) return;
+  if (!oled2::liveChanged()) return;
+  oled2::saved = oled2::live;
+  if (oled2::settingsSave()) platformLog("[OLED2] Grey Settings applied (saved to %s)\n", oled2::CFG_PATH);
+  else platformLog("[OLED2] Grey Settings applied, but %s could not be written\n", oled2::CFG_PATH);
+  menuRedraw();
+}
+MENU_VAL(mvO2SetBack) { return oled2::liveChanged() ? MENU_STR("drops changes") : nullptr; }
 
 // Others (V63ct)
 MENU_ACT(maOtAbout) { if (in.select) menuOpenAbout(); }
@@ -1224,6 +1256,8 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_OLED2_GAMEPLAY, mvO2Gameplay, maO2Gameplay, nullptr },
   { MENU_ITEM_OLED2_DEMO, mvO2Demo, maO2Demo, nullptr },
   { MENU_ITEM_OLED2_PROBE, mvO2Probe, maO2Probe, nullptr },
+  { MENU_ITEM_OLED2_SET_APPLY, mvO2Apply, maO2Apply, nullptr },     // V63ia
+  { MENU_ITEM_OLED2_SET_BACK, mvO2SetBack, nullptr, nullptr },
 };
 #undef MENU_VAL
 #undef MENU_ACT
@@ -1243,6 +1277,9 @@ static bool menuSettingFor(MenuItemId id, MenuSetting& out) {
 
 static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count) {
   count = menuItemCountForState();
+  if (menu_cursor >= count) menu_cursor = (int8_t)(count > 0 ? count - 1 : 0);   // V63ia: before the window is placed
+  if (menu_cursor < 0) menu_cursor = 0;
+  menu_window_base = menuWindowBaseFor(count);
   if (app_state == STATE_MENU_LOG_FILES) {
     if (!menu_log_file_count) {
       platformFlashCopy(menu_label_pool[0], sizeof(menu_label_pool[0]), platformFlashP("No Saved Logs"));
@@ -1260,15 +1297,22 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
     }
     return;
   }
-  for (int i = 0; i < count; ++i) {
+  const int base = menu_window_base;
+  for (int i = base; i < count && i < base + MENU_WINDOW; ++i) {
+    const int k = i - base;                            // V63ia: slot in the window (i & 7 is also unique within it)
     const char* label = nullptr;
     const char* value = nullptr;
+    const MenuItemId id = menuTftItemIdForIndex(i);
     MenuSetting st;
-    if (menuSettingFor(menuTftItemIdForIndex(i), st)) {
-      if (st.value) value = st.value(values[i], sizeof(values[i]));
+    if (id == MENU_ITEM_OLED2_SET_ROW) {               // V63ia: the demo HUD's own label and value text
+      oled2::rowText(oled2::menuRowAt(i), oled2::live, oled2::spiAvailable(), menu_label_pool[i & 7], sizeof(menu_label_pool[0]),
+                     values[k], sizeof(values[k]));
+      label = menu_label_pool[i & 7]; value = values[k];
+    } else if (menuSettingFor(id, st)) {
+      if (st.value) value = st.value(values[k], sizeof(values[k]));
       if (st.label) label = st.label(menu_label_pool[i & 7], sizeof(menu_label_pool[0]));
     }
-    menuSetItem(items[i], label ? label : menuLabelForRow(i), value);
+    menuSetItem(items[k], label ? label : menuLabelForRow(i), value);
   }
 }
 
@@ -1334,10 +1378,13 @@ static const char* menuTitleForState() {   // V63dv: titles in flash, copied int
          app_state == STATE_MENU_OTHERS ? platformFlashP("OTHERS") :
          app_state == STATE_MENU_EXPERIMENTAL ? platformFlashP("EXPERIMENTAL") :
          app_state == STATE_MENU_OLED_SPECIAL ? platformFlashP("OLED SPECIAL") :
+         app_state == STATE_MENU_OLED2_SETTINGS ? platformFlashP("GREY SETTINGS") :
          app_state == STATE_MENU_ERASE_CONFIRM ? (menu_erase_level == 3 ? platformFlashP("FACTORY RESET?") :
                                                   menu_erase_level == 2 ? platformFlashP("SETTINGS+LOGS?") : platformFlashP("RESET SETTINGS?")) :
          app_state == STATE_MENU_LOG_FILES ? (log_pick_mode ? platformFlashP("PICK A LOG") : platformFlashP("SAVED LOGS")) : platformFlashP("WIPE LOGS?");
   platformFlashCopy(t, sizeof t, p);
+  if (app_state == STATE_MENU_OLED2_SETTINGS && oled2::menu_page != oled2::PAGE_MAIN)   // V63ia: a plane's page
+    snprintf_P(t, sizeof t, PSTR("PLANE %u ROWS"), (unsigned)oled2::menu_page);
   return t;
 }
 
@@ -1693,6 +1740,7 @@ static void menuEnterPage(MenuPageId page) {
     if (page == MENU_PAGE_WIFI_SETTINGS) { wifi_ui_page = 0; wifiScanRelease(); }
     if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
     if (page == MENU_PAGE_LOG_STORAGE) menuLogRefreshUsage();
+    if (page == MENU_PAGE_OLED2_SETTINGS) { oled2::settingsLoad(); oled2::live = oled2::saved; oled2::menu_page = oled2::PAGE_MAIN; }   // V63ia: from the saved settings
     app_state = menuStateForPage(page);
     menu_cursor = page == MENU_PAGE_WIFI_MODE && cfg.wifi_mode < 3 ? cfg.wifi_mode : 0;   // V63cg: on the current mode
   }
@@ -1701,6 +1749,11 @@ static void menuEnterPage(MenuPageId page) {
 }
 static void menuLeavePage(MenuPageId target) {
   const MenuPageId from = menuPageForState(app_state);
+  if (from == MENU_PAGE_OLED2_SETTINGS) oled2::menu_page = oled2::PAGE_MAIN;   // V63ia
+  if (from == MENU_PAGE_OLED2_SETTINGS && oled2::liveChanged()) {   // V63ia: Back drops what was not applied
+    oled2::live = oled2::saved;
+    platformLog("[OLED2] Grey Settings closed, changes dropped\n");
+  }
   app_state = menuStateForPage(target);
   menu_cursor = 0;
   const int n = menuItemCountForState();
@@ -1768,6 +1821,42 @@ static bool menuRowRepeats(MenuItemId id) {
   }
 }
 
+// V63ia: a Grey Settings tuning row repeats where it does in the demo HUD (oled2::rowRepeats).
+static bool menuCursorRepeats() {
+  const MenuItemId id = menuTftItemIdForIndex(menu_cursor);
+  if (id == MENU_ITEM_OLED2_SET_ROW) return oled2::rowRepeats(oled2::menuRowAt(menu_cursor));
+  return menuRowRepeats(id);
+}
+// V63ia: Left/Right (Select = Right) on a Grey Settings row: the demo's own rowAdjust on `live`. No grey session runs
+// here, so the change only waits for Apply. Rows can appear or hide (bit depth, Mux sync): the cursor stays on the
+// row it was on, or the one before it.
+static void menuO2SettingRow(int dir) {
+  const uint8_t r = oled2::menuRowAt(menu_cursor);
+  if (r >= oled2::R_COUNT) return;
+  char label[20], before[20], after[20];
+  const bool spiOk = oled2::spiAvailable();
+  const uint8_t target = oled2::rowOpenTarget(r);
+  if (target < oled2::R_COUNT) {                      // V63ia: "Plane k rows" opens plane k's page; its Back returns
+    if (!dir || menu_key_repeat) return;              // a held key does not flip pages
+    oled2::rowText(r, oled2::live, spiOk, label, sizeof label, before, sizeof before);
+    oled2::menu_page = oled2::rowPage(target);
+    const int at = oled2::menuIndexOfRow(target);
+    menu_cursor = (int8_t)(at >= 0 ? at : 0); menu_scroll_direction = 0;
+    platformLog("[UI] %s menu | %s %s\n", UI_MENU_KIND, oled2::menu_page == oled2::PAGE_MAIN ? "back from" : "open", label);
+    menuRedraw();
+    return;
+  }
+  oled2::rowText(r, oled2::live, spiOk, label, sizeof label, before, sizeof before);
+  oled2::rowAdjust(r, dir, oled2::live, spiOk, menu_key_repeat);
+  oled2::rowText(r, oled2::live, spiOk, label, sizeof label, after, sizeof after);
+  if (strcmp(before, after) != 0)
+    platformLog("[UI] %s menu | setting %s: %s -> %s%s\n", UI_MENU_KIND, label, before, after, menu_key_repeat ? " (held)" : "");
+  int at = oled2::menuIndexOfRow(r);
+  if (at < 0) at = oled2::menuIndexOfRow(oled2::rowStep(r, -1, oled2::live));
+  if (at >= 0) menu_cursor = (int8_t)at;
+  menuRedraw();
+}
+
 static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   if (oled2::probeActive()) { oled2::probeStop(); menuRedraw(); return; }   // V63ee: any key stops the SPI probe
   if (oled2::demoActive()) {   // V63ea: the tuning demo takes every key (Select asks Apply settings? Yes/No/Cancel)
@@ -1831,7 +1920,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
     menu_sync_req = true;
   }
 
-  if (adj_dir != 0 && menu_key_repeat && !menuRowRepeats(menuTftItemIdForIndex(menu_cursor))) adj_dir = 0;   // V63ej
+  if (adj_dir != 0 && menu_key_repeat && !menuCursorRepeats()) adj_dir = 0;   // V63ej
   if (adj_dir == 0 && !select_pressed) return;
   int delta = (adj_dir != 0) ? adj_dir : 1;
 
@@ -1854,6 +1943,7 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
   }
   if (menuRunDescriptorAction(select_pressed)) return;
   if (app_state == STATE_MENU_MAIN) return;
+  if (menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_OLED2_SET_ROW) { menuO2SettingRow(delta); return; }   // V63ia
   if (app_state == STATE_MENU_LOG_FILES) {
     const int fileCount = (int)menu_log_file_count;
     if (select_pressed) {

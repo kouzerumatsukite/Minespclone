@@ -468,18 +468,23 @@ static void drawDemoBody(const Planes& p, uint8_t demo, uint32_t frame) {
     }
 }
 
-// HUD (rows 0..15), white in every plane: line 1 = "<label   value>" (arrows off for the Apply dialog), line 2 = status.
+// HUD (rows 0..15), white in every plane: line 1 = "label   <value>" (arrows off for the Apply dialog), line 2 = status.
+// V63ia: the "<" ">" bracket the value (Left/Right change it); the up/down hint under it means Up/Down pick the row.
 static void drawHud(const Planes& p, const char* label, const char* value, const char* status, bool arrows = true) {
   clearRows(p, 0, HUD_ROWS);
+  const int vw = OledMenuCanvas::textWidthSmall(value);
+  const int vx = 122 - vw;                              // value right-aligned before the ">"
+  int lw = arrows ? vx - 7 : 128;                       // label stops short of the "<"
+  if (arrows && lw > 76) lw = 76;
+  if (lw < 0) lw = 0;
   for (int k = 0; k < p.n; ++k) {
     OledMenuCanvas& c = *p.c[k];
-    if (arrows) c.drawTextClippedSmall(0, 1, "<", true, 6);
-    c.drawTextClippedSmall(arrows ? 6 : 0, 1, label, true, arrows ? 70 : 128);
-    const int vw = OledMenuCanvas::textWidthSmall(value);
-    if (value[0]) c.drawTextClippedSmall(122 - vw, 1, value, true, vw + 1);
+    c.drawTextClippedSmall(0, 1, label, true, lw);
+    if (arrows && vx >= 6) c.drawTextClippedSmall(vx - 5, 1, "<", true, 5);
+    if (value[0]) c.drawTextClippedSmall(vx, 1, value, true, vw + 1);
     if (arrows) c.drawTextClippedSmall(124, 1, ">", true, 4);
     if (status) c.drawTextClippedSmall(0, 9, status, true, arrows ? 114 : 128);
-    if (arrows) {                                       // V63fj: up/down hint under the value: Up/Down change it
+    if (arrows) {                                       // V63fj: up/down hint under the value (V63ia: Up/Down = row)
       for (int r = 0; r < 3; ++r)
         for (int dx = -r; dx <= r; ++dx) { c.setPixel(118 + dx, 11 + r, true); c.setPixel(125 + dx, 13 - r, true); }
     }
