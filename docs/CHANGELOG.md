@@ -1,3 +1,8 @@
+# V64j — Version IDs assigned on merge (changelog fragments + Version bump workflow)
+**Timestamp:** 2026-12-17 19:42 WITA (UTC+08:00)
+PRs no longer pick a version number: each adds docs/changes/<name>.md, and .github/workflows/version-bump.yml (tools/release_bump.py) assigns the next ID on merge, writes the changelog entry and version_history note, bumps MINESPCLONE_VERSION and the DEVELOPMENT.md header, replaces the ID placeholder and regenerates MAP.md. Pages deploy now runs after it. Tools and CI only; firmware code unchanged.
+Details: [V64j_auto-version-bump.md](version_history/V64j_auto-version-bump.md)
+
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
 # V64i — Chunk Loading switches: each V64 loading part on or off
 **Timestamp:** 2026-12-17 18:35 WITA (UTC+08:00)

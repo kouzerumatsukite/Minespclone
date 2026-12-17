@@ -1,7 +1,7 @@
----
-title: Version IDs assigned on merge (changelog fragments + Version bump workflow)
-summary: PRs no longer pick a version number: each adds docs/changes/<name>.md, and .github/workflows/version-bump.yml (tools/release_bump.py) assigns the next ID on merge, writes the changelog entry and version_history note, bumps MINESPCLONE_VERSION and the DEVELOPMENT.md header, replaces the ID placeholder and regenerates MAP.md. Pages deploy now runs after it. Tools and CI only; firmware code unchanged.
----
+# V64j — Version IDs assigned on merge (changelog fragments + Version bump workflow)
+
+**Timestamp:** 2026-12-17 19:42 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner asked for this on 2026-12-17: every merge left the other open PRs conflicting on the same version lines
 (`MINESPCLONE_VERSION`, the top of `CHANGELOG.md`, the `DEVELOPMENT.md` header), and each renumbering cost a
 Claude task run (V63ia alone was written as V63gz, V63hd, V63hw and V63hy first).
