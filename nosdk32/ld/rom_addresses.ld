@@ -7,3 +7,4 @@ PROVIDE( SPIRead          = 0x40062ed8 );  /* esp_rom_spiflash_read (0x40062e60 
 PROVIDE( software_reset   = 0x4000824c );
 PROVIDE( rom_i2c_writeReg = 0x400041a4 );
 PROVIDE( ets_update_cpu_frequency_rom = 0x40008550 );
+PROVIDE( g_rom_flashchip  = 0x3ffae270 );  /* esp_rom_spiflash_chip_t */

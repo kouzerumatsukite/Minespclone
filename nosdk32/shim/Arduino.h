@@ -113,6 +113,10 @@ int      nosdk_flash_read(uint32_t addr, void* dst, uint32_t size);
 int      nosdk_flash_write_sector(uint32_t sector, const void* src, uint32_t size);
 int      nosdk_flash_write(uint32_t addr, const void* src, uint32_t size);
 int      nosdk_flash_erase_sector(uint32_t sector);
+// Flash layout chosen at boot from the ESP32 partition table at 0x8000 (nosdk32_boot.c).
+extern uint32_t nosdk32_fs_base_sector;
+extern uint32_t nosdk32_fs_block_count;
+extern uint32_t nosdk32_eeprom_sector;
 }
 
 static inline void noInterrupts() { __asm__ __volatile__("rsil a2, 15" ::: "a2", "memory"); }
