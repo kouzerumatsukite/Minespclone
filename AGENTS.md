@@ -94,7 +94,7 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
      6800 rx 0 73
      7400 rx 0 0d
      ```
-     Timing is target-dependent: on `nosdk8266` one of these presses changed the Preset row (Riverlands → Desert) before Start. The `[TRACE] Stage:` and `[UI] TFT menu` lines in the UART log show which page each press reached. `python3 tools/ppm2png.py DIR` turns every `.ppm` in a folder into a PNG.
+     Timing is target-dependent: on `nosdk8266` one of these presses changed the Preset row (Riverlands → Desert) before Start. The `[TRACE] Stage:` and `[UI] TFT menu` lines in the UART log show which page each press reached. `python3 tools/ppm2png.py DIR` turns every `.ppm` in a folder into a PNG. Example captures are in `docs/emulator/` and shown in `docs/ESP8266_TARGETS_AND_TOOLING.md`.
 
 5. **Standalone browser flasher, local builder & GitHub Pages prebuilts (`web/flasher.html`, `tools/builder_server.py`)**
    - Self-contained Web Serial ROM SLIP flasher (115200 baud) + `nosdk8266` `.elf` → `.bin` converter + live progress bars + 115200 serial monitor. Keep it zero-dependency so it works offline and on GitHub Pages.
