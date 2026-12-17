@@ -61,6 +61,7 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
    - Compile command:
      `arduino-cli compile --fqbn esp8266:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash firmware/minespclone`
    - Clean build takes ~69 s; warm sketch-only rebuild takes ~4 s (reuse `--build-path` when iterating).
+   - If `arduino.esp8266.com` is unreachable (some cloud sandboxes), clone `github.com/esp8266/Arduino` at tag `3.1.2` into `~/Arduino/hardware/esp8266com/esp8266`, run `git submodule update --init` and `python3 tools/get.py` there, and use the FQBN `esp8266com:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash`. Libraries can be cloned from GitHub tags (tested 2026-12-17: LovyanGFX `1.3.1`, ESP32Async ESPAsyncTCP `v2.0.0`, ESP32Async ESPAsyncWebServer `v3.12.1`).
    - **IRAM is nearly full** (`32,055 / 32,768 B`, 713 B headroom). Check IRAM after any `IRAM_ATTR` edit.
 
 2. **`nonos8266` (`ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi, ~12 s clean build)**
@@ -73,12 +74,27 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
    - Build: `MAIN_MHZ=160 ./nosdk8266/build-nosdk.sh` (uses Debian `gcc-xtensa-lx106` + `binutils-xtensa-lx106` + `picolibc-xtensa-lx106-elf`).
    - **Toolchain trap:** do **not** prepend Arduino's `xtensa-lx106-elf-gcc` to `PATH` when building `nosdk8266` — it clashes with Debian `picolibc` objects (`ld: final link failed: bad value`).
    - **Linker rule:** keep both `.init_array` and `.ctors` inside `__init_array_start..__init_array_end` in `nosdk8266/ld/minespclone_nosdk.ld` so C++ global constructors (e.g., `LGFX` setting `LCD_DC=5`, `LCD_CS=4`) actually run.
-   - Create flashable `.bin` via `esptool.py --chip esp8266 elf2image` + `merge_bin`, or drop `minespclone_nosdk.elf` directly into `web/flasher.html`.
+   - Create flashable `.bin` via `esptool.py --chip esp8266 elf2image` + `merge-bin` (esptool 5 spelling; `merge_bin` still works but warns), or drop `minespclone_nosdk.elf` directly into `web/flasher.html`.
 
 4. **Headless LX106 emulation (`digitake/esp8266-emulator` + HSPI/ST7735 patch)**
    - Apply `tools/esp8266emu-hspi-st7735.patch` to `digitake/esp8266-emulator` and build with `make` (C11, libc/libm only). Test-boot any 4 MiB `.bin` and capture the virtual `128x128` ST7735 screen:
      `esp8266emu --flash app.bin --chip esp12e --flash-size 4194304 --speed 0 --max-seconds 4 --no-stdin --quiet --uart-log uart.log --report report.json --st7735-dc 5 --st7735-cs 4 --st7735-size 128x128 --st7735-out screen.ppm`
    - With the HSPI patch (`0x60000100`), firmware boots past TFT init, renders the splash and full main menu, and logs `hspi_tx_bytes` / `st7735_pixels` (stock unpatched `esp8266emu` stops at `Bus_SPI::wait_spi` / `hspiWait`). Report emulator results separately from real hardware validation.
+   - Make the 4 MiB image from an Arduino build with `esptool --chip esp8266 merge-bin -o app.bin --flash-size 4MB --pad-to-size 4MB 0x0 minespclone.ino.bin` (for `nosdk8266`: `0x0 minespclone_nosdk-0x00000.bin 0x10000 minespclone_nosdk-0x10000.bin`).
+   - `setup_calls` / `loop_calls` in `report.json` stay `0` unless you pass the ELF addresses: `--sym-setup 0x$(xtensa-lx106-elf-nm app.elf | awk '$3=="setup"{print $1}') --sym-loop 0x$(xtensa-lx106-elf-nm app.elf | awk '$3=="loop"{print $1}')`.
+   - **Driving the menus into gameplay:** `--script FILE` feeds timed stdin commands (`<emulated ms> <command>`). `rx 0 <hex>` injects serial bytes, and the menus read the serial keys `w`/`s` (up/down), `a`/`d` (left/right) and Enter/space (select). With main's defaults (V63ht, `arduino_esp8266`) this script opens Play Game → New World → Start New World, and a 30 s run (about 21 s on the host) ends in gameplay with the HUD FPS on `screen.ppm`:
+     ```
+     3000 rx 0 0d
+     4000 rx 0 0d
+     5000 rx 0 0d
+     5600 rx 0 73
+     5900 rx 0 73
+     6200 rx 0 73
+     6500 rx 0 73
+     6800 rx 0 73
+     7400 rx 0 0d
+     ```
+     Timing is target-dependent: on `nosdk8266` one of these presses changed the Preset row (Riverlands → Desert) before Start. The `[TRACE] Stage:` and `[UI] TFT menu` lines in the UART log show which page each press reached. `python3 tools/ppm2png.py DIR` turns every `.ppm` in a folder into a PNG.
 
 5. **Standalone browser flasher, local builder & GitHub Pages prebuilts (`web/flasher.html`, `tools/builder_server.py`)**
    - Self-contained Web Serial ROM SLIP flasher (115200 baud) + `nosdk8266` `.elf` → `.bin` converter + live progress bars + 115200 serial monitor. Keep it zero-dependency so it works offline and on GitHub Pages.
