@@ -1,3 +1,8 @@
+# V64o — nosdk32 SPIRead ROM address fix, LittleFS/EEPROM from the partition table
+**Timestamp:** 2026-12-18 06:10 WITA (UTC+08:00)
+nosdk32 linked SPIRead to 0x40062e60 (esp_rom_spiflash_write_encrypted_disable), so every LittleFS read returned the address instead of data and LittleFS never mounted ("Flash offline"). Now 0x40062ed8 (esp_rom_spiflash_read). LittleFS and EEPROM now come from the ESP32 partition table (default, huge_app, custom). Checked in esp-emu; not on hardware yet.
+Details: [V64o_nosdk32-spiread-addr.md](version_history/V64o_nosdk32-spiread-addr.md)
+
 # V64n — Arduino-ESP32 core 2.x envs build with C++17
 **Timestamp:** 2026-12-18 06:01 WITA (UTC+08:00)
 esp32_core2_* envs now pass -std=gnu++17 (core 2.x defaults to gnu++11), fixing the first Pages build of V64l, which failed in the core 2.x job and so skipped the whole Pages deploy.

@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-18 06:01:47 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `5caac3ddcab6` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-18 06:10:17 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `dccd4865eced` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -32,7 +32,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | /files browser | device_files.h: filesApiList, filesApiRead, filesApiDownload, fileRoutes; tests in tests/files/ |
 | Streaming failures and retries | world.h: chunkFail* helpers, streamRetryOneFailed, loadSubChunkResult; tests/cpp/streaming_failure_test.cpp |
 | Version numbers, changelog on merge | docs/changes/README.md, tools/release_bump.py, .github/workflows/version-bump.yml |
-| Bare-metal ESP32 (nosdk32) | nosdk32/nosdk32_boot.c: call_start_cpu0, nosdk32_vspi_*, nosdk_flash_*; nosdk32/build-nosdk32.sh; shims in nosdk32/shim/ |
+| Bare-metal ESP32 (nosdk32) | nosdk32/nosdk32_boot.c: call_start_cpu0, nosdk32_clock_init, nosdk32_partitions_init, nosdk32_vspi_*, nosdk_flash_*; nosdk32/build-nosdk32.sh; shims in nosdk32/shim/ |
 | Project status / roadmap | docs/DEVELOPMENT.md (live board, web/status.html), docs/ROADMAP.md |
 
 ## Files
@@ -77,11 +77,11 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/fonts.h` | 10338 | 305 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
 | `firmware/minespclone/device_files.h` | 64559 | 988 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
 | `firmware/minespclone/server.h` | 64743 | 923 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
-| `nosdk32/nosdk32_boot.c` | 22760 | 671 | nosdk32 (bare-metal classic ESP32) runtime: call_start_cpu0 entry, watchdog disable, CCOUNT timing, polled UART0/GPIO/VSPI, ROM SPI flash calls, free-list heap, newlib stubs. |
+| `nosdk32/nosdk32_boot.c` | 25689 | 729 | nosdk32 (bare-metal classic ESP32) runtime: call_start_cpu0 entry, watchdog disable, CCOUNT timing, polled UART0/GPIO/VSPI, ROM SPI flash calls, free-list heap, newlib stubs. |
 | `nosdk32/main.cpp` | 1609 | 42 | nosdk32 entry translation unit: includes the firmware headers against nosdk32/shim and calls appSetup/appLoop. |
 | `nosdk32/build-nosdk32.sh` | 3087 | 69 | Builds nosdk32 with xtensa-esp32-elf-gcc (MAIN_MHZ=240/160/80) into an app image for 0x10000. |
 | `nosdk32/make-merged-bin.py` | 4043 | 88 | Wraps a nosdk32 0x10000 app image with bootloader + partitions into a 4 MB merged image for emulators. |
-| `nosdk32/shim/Arduino.h` | 15729 | 376 | nosdk32 Arduino shim (String, Serial, millis, pins) over nosdk32_boot.c. |
+| `nosdk32/shim/Arduino.h` | 15938 | 380 | nosdk32 Arduino shim (String, Serial, millis, pins) over nosdk32_boot.c. |
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
@@ -224,13 +224,13 @@ filesPathOk:34, filesParam:49, filesNumParam:54, filesGate:67, filesJsonName:82,
 
 netPortalApply:39, netPortalService:59, WsControlState:68, netPortalForeignHost:92, netPortalLanding:103, sendSerialRaw:244, sendCmd:245, updateConsoleStatus:246, disconnectSerial:252, connectSerial:260, remoteLog:286, remoteRenderLog:287, remoteConsoleMaxWidth:293, setRemoteConsoleWidth:294, setRemoteConsoleOpen:295, endRemoteConsoleResize:299, pushKeys:310, sendRemoteKeyMask:311, selBlk:313, connectWS:318, resetJoy:403, joystickMove:404, bindHold:408, bindTap:411, addPreset:457, cameraCmd:469, restoreCamera:474, cameraResult:479, benchSelect:487, nextBench:488, runBench:497, stopBench:506, copyBench:507, benchResult:508, applyWifiConfig:514, pollWifiStatusAsync:576, AdminCommand:648, serviceAdmin:654, adminSeed:703, adminRoutes:707, MscRouter:723, onAsyncWsEvent:741, initWifiAndWebSocket:854, broadcastTelemetry:885
 
-### `nosdk32/nosdk32_boot.c` (671 lines)
+### `nosdk32/nosdk32_boot.c` (729 lines)
 
-read_ccount:126, nosdk_cycles:145, nosdk_micros:152, nosdk_millis:157, nosdk_delay_us:162, nosdk_delay_ms:167, nosdk_yield:171, nosdk_uart_putc:176, nosdk_uart_write:185, nosdk_uart_available:189, nosdk_uart_read:197, nosdk_pin_mode:207, nosdk_digital_write:223, nosdk_digital_read:238, nosdk32_vspi_wait:250, nosdk32_vspi_init:256, nosdk32_vspi_write_bytes:289, nosdk32_vspi_write_byte:315, nosdk_flash_read:320, nosdk_flash_write:329, nosdk_flash_erase_sector:338, nosdk_restart:347, reg_set_field:361, nosdk32_xtal_mhz:365, nosdk32_cpu_mhz_from_regs:372, nosdk32_set_cpu_pll:387, nosdk32_clock_init:446, heap_init:470, malloc:480, free:501, calloc:515, realloc:522, nosdk_heap_total:534, nosdk_free_heap:538, nosdk_max_free_block:544, call_start_cpu0:551, nosdk_flash_write_sector:595, _reent:604, pthread_setcancelstate:610, _write_r:622, _read_r:632, _close_r:637, _lseek_r:642, _fstat_r:647, _getpid_r:656, _kill_r:661, _exit:666
+read_ccount:126, nosdk_cycles:145, nosdk_micros:152, nosdk_millis:157, nosdk_delay_us:162, nosdk_delay_ms:167, nosdk_yield:171, nosdk_uart_putc:176, nosdk_uart_write:185, nosdk_uart_available:189, nosdk_uart_read:197, nosdk_pin_mode:207, nosdk_digital_write:223, nosdk_digital_read:238, nosdk32_vspi_wait:250, nosdk32_vspi_init:256, nosdk32_vspi_write_bytes:289, nosdk32_vspi_write_byte:315, nosdk_flash_read:320, nosdk_flash_write:329, nosdk_flash_erase_sector:338, nosdk_restart:347, reg_set_field:361, nosdk32_xtal_mhz:365, nosdk32_cpu_mhz_from_regs:372, nosdk32_set_cpu_pll:387, nosdk32_clock_init:446, nosdk32_partitions_init:478, heap_init:524, malloc:534, free:555, calloc:569, realloc:576, nosdk_heap_total:588, nosdk_free_heap:592, nosdk_max_free_block:598, call_start_cpu0:605, nosdk_flash_write_sector:653, _reent:662, pthread_setcancelstate:668, _write_r:680, _read_r:690, _close_r:695, _lseek_r:700, _fstat_r:705, _getpid_r:714, _kill_r:719, _exit:724
 
-### `nosdk32/shim/Arduino.h` (376 lines)
+### `nosdk32/shim/Arduino.h` (380 lines)
 
-__FlashStringHelper:40, snprintf_P:54, vTaskDelay:91, vTaskDelete:92, timer0_write:123, nosdk_ccount:131, nosdk_cycles64:144, delayMicroseconds:152, delay:157, yield:160, optimistic_yield:161, String:169, Print:266, Stream:306, NosdkSerial:314, NosdkESP:334
+__FlashStringHelper:40, snprintf_P:54, vTaskDelay:91, vTaskDelete:92, timer0_write:127, nosdk_ccount:135, nosdk_cycles64:148, delayMicroseconds:156, delay:161, yield:164, optimistic_yield:165, String:173, Print:270, Stream:310, NosdkSerial:318, NosdkESP:338
 
 ### `desktop/native_platform.h` (163 lines)
 

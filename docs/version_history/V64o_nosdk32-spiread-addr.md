@@ -1,7 +1,7 @@
----
-title: nosdk32 SPIRead ROM address fix, LittleFS/EEPROM from the partition table
-summary: nosdk32 linked SPIRead to 0x40062e60 (esp_rom_spiflash_write_encrypted_disable), so every LittleFS read returned the address instead of data and LittleFS never mounted ("Flash offline"). Now 0x40062ed8 (esp_rom_spiflash_read). LittleFS and EEPROM now come from the ESP32 partition table (default, huge_app, custom). Checked in esp-emu; not on hardware yet.
----
+# V64o — nosdk32 SPIRead ROM address fix, LittleFS/EEPROM from the partition table
+
+**Timestamp:** 2026-12-18 06:10 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 `nosdk32/ld/rom_addresses.ld` had `SPIRead = 0x40062e60`. In ESP-IDF v4.4.7
 `esp32.rom.ld` that address is `esp_rom_spiflash_write_encrypted_disable`; `esp_rom_spiflash_read`
 (`SPIRead`) is `0x40062ed8` (`esp32.rom.spiflash.ld`). With the wrong address every
