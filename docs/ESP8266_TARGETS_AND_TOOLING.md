@@ -63,6 +63,15 @@ All three targets were test-booted as 4 MiB flash images in [`digitake/esp8266-e
 - On Arduino ESP8266, `xtensa-lx106-elf-addr2line` decoded the Soft WDT `epc1=0x4024f157` to `lgfx::v1::Bus_SPI::wait_spi()` — expected because `esp8266emu` does not emulate the HSPI peripheral busy bit clearing.
 - On `nosdk8266`, the emulator logged two harmless calls to unimplemented ROM `0x400072d8` (`rom_i2c_writeReg_Mask` for BBPLL/160 MHz setup) and proceeded cleanly through `setup()` and LittleFS.
 - **HSPI + virtual ST7735 patch (`tools/esp8266emu-hspi-st7735.patch`):** Adding SPI1 (`0x60000100`) completion and a virtual `128x128` RGB565 ST7735 decoder (`--st7735-dc 5 --st7735-cs 4 --st7735-out screen.ppm`) unblocks TFT init so both `nosdk8266` (`253,345 B` HSPI TX, `86,124` pixels) and `nonos8266` (`254,502 B` HSPI TX, `86,122` pixels) boot all the way through splash draw and full main menu rendering. It also caught and fixed a `nosdk8266` linker bug (`nosdk8266/ld/minespclone_nosdk.ld` missing `.ctors`, which left `LGFX` `pin_dc_=0` instead of GPIO `5`).
+- **Gameplay in the emulator (V63ht, 2026-12-17):** the patch still applies cleanly to `digitake/esp8266-emulator` `c4c840d`. With the `--script` key sequence in `AGENTS.md` (serial Enter / `s` presses through Play Game → New World → Start New World), both `arduino_esp8266` and `nosdk8266` builds of V63ht left the menus and rendered gameplay with clouds on the virtual ST7735. After 30 emulated seconds the Arduino build reported about 9.5 FPS in its UART log (`7,461,556 B` HSPI TX, `3,232,328` pixels) and `nosdk8266` 13–15 FPS (`8,662,117 B`, `3,518,801` pixels). These FPS figures are emulated time only, not hardware speed. The horizontal combing on hills in a still capture is the default interlaced LCD mode.
+
+  Virtual ST7735 captures (128x128, shown at 3x):
+
+  | `arduino_esp8266` main menu | New World page | `arduino_esp8266` gameplay | `nosdk8266` gameplay |
+  | :---: | :---: | :---: | :---: |
+  | ![Main menu](emulator/V63ht_arduino_main_menu.png) | ![New World page](emulator/V63ht_arduino_new_world_page.png) | ![Arduino gameplay](emulator/V63ht_arduino_gameplay.png) | ![nosdk8266 gameplay](emulator/V63ht_nosdk_gameplay.png) |
+
+  The `nosdk8266` capture shows a Desert world because one scripted press changed the Preset row before Start (see `AGENTS.md`). The main menu capture also shows the title bar's `1/7` counter covering the end of `Minespclone V63ht`.
 - **Verification boundary:** Emulator boot verifies LX106 startup, `eboot`/v1 headers, RF-cal init, LittleFS flash ops, EEPROM, boot heap, and virtual HSPI ST7735 rendering, but does **not** validate physical RF radio, real ST7735/SSD1306 hardware timing, or bit-banged USB low-speed host on real ESP8266 hardware.
 
 ---
