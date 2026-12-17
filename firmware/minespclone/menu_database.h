@@ -39,7 +39,8 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_ERASE_CONFIRM,      // V63cu: shared Cancel / Erase page for the three resets
   MENU_PAGE_OLED_SPECIAL,       // V63dz: Experimental > OLED Special Mode
   MENU_PAGE_LOG_CONVERT,        // V63gf: Log storage > Convert logs
-  MENU_PAGE_OLED2_SETTINGS      // V63ia: OLED Special Mode > Grey Settings (the tuning rows, no grey mode)
+  MENU_PAGE_OLED2_SETTINGS,     // V63ia: OLED Special Mode > Grey Settings (the tuning rows, no grey mode)
+  MENU_PAGE_CHUNK_LOADING       // V64i: Engine Settings > Chunk Loading (Load order, Unknown chunks, V64 switches)
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -171,7 +172,15 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_OLED2_SETTINGS,     // OLED Special Mode row that opens the page
   MENU_ITEM_OLED2_SET_ROW,      // any tuning row (which one: oled2::menuRowAt)
   MENU_ITEM_OLED2_SET_APPLY,
-  MENU_ITEM_OLED2_SET_BACK
+  MENU_ITEM_OLED2_SET_BACK,
+  // V64i: Engine Settings > Chunk Loading. Load Order and Unknown chunks move here; one On / Off row per V64 part.
+  MENU_ITEM_ENGINE_CHUNK_LOADING,   // Engine row that opens the page
+  MENU_ITEM_CL_DEMAND,              // RES_F_DEMAND
+  MENU_ITEM_CL_PREDICT,             // RES_F_PREDICT
+  MENU_ITEM_CL_EVICT,               // RES_F_EVICT_VIEW
+  MENU_ITEM_CL_PRESAVE,             // RES_F_PRESAVE
+  MENU_ITEM_CL_COOLDOWN,            // RES_F_COOLDOWN
+  MENU_ITEM_CL_BACK
 };
 
 enum MenuAction : uint8_t {

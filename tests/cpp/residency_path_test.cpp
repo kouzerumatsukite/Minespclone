@@ -10,6 +10,7 @@
 #include "../../desktop/native_platform.h"
 #include "../../firmware/minespclone/engine.h"
 #include <filesystem>
+#include <cstring>
 
 static int g_fail = 0;
 #define CHECK(c) do { if (!(c)) { ++g_fail; std::fprintf(stderr, "[RESPATH] FAIL line %d: %s\n", __LINE__, #c); } } while (0)
@@ -68,15 +69,24 @@ static void frame(PhaseStats& st, float fwd, bool walkOnGround, bool mine) {
   st.frame();
 }
 
+// V64i: which chunk loading switches are off, for the report line.
+static const char* featureTag() {
+  static char t[48]; t[0] = 0;
+  static const struct { uint8_t f; const char* n; } k[] = {{RES_F_DEMAND, "demand"}, {RES_F_PREDICT, "predict"},
+    {RES_F_EVICT_VIEW, "evict"}, {RES_F_PRESAVE, "presave"}, {RES_F_COOLDOWN, "cooldown"}};
+  for (auto& e : k) if (!(res_features & e.f)) { std::strcat(t, " -"); std::strcat(t, e.n); }
+  return t;
+}
+
 static void report(int pool, const char* phase, const PhaseStats& st) {
   const uint32_t loads = pool_diag_loads - st.loads0, ev = pool_diag_evictions - st.evict0;
   const uint32_t reloads = pool_diag_recent_reloads - st.reloads0;
   const unsigned avg10 = st.frames ? (unsigned)((st.holes * 10 + st.frames / 2) / st.frames) : 0;
   std::fprintf(stderr,
-    "[RESPATH] pool=%d%s %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
+    "[RESPATH] pool=%d%s%s %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
     "loads=%u evictions=%u recent-reloads=%u thrash=%u%% shift-fill filled=%u unfilled=%u last=%lu max=%lu ms "
     "turn-fill last=%lu ms turns=%u\n",
-    pool, stream_order_view ? "" : " nearest", phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
+    pool, stream_order_view ? "" : " nearest", res_features == RES_F_ALL ? "" : featureTag(), phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
     (unsigned)loads, (unsigned)ev, (unsigned)reloads, loads ? (unsigned)(reloads * 100 / loads) : 0,
     (unsigned)(res_metrics.shift_filled - st.filled0), (unsigned)(res_metrics.shift_unfilled - st.unfilled0),
     (unsigned long)res_metrics.shift_fill_last_ms, (unsigned long)res_metrics.shift_fill_max_ms,
@@ -362,6 +372,58 @@ static void evictOrder() {
   cfg.interlaced_lcd = true;
 }
 
+// V64i: each Chunk Loading switch turns off its part only.
+static void featureSwitches() {
+  // Predict empty off: a predictable sky subchunk is generated, not predicted.
+  CHECK(newWorld(0));
+  for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+  const int sky = active_sub_y - 1;
+  int ex = -1, ez = -1;
+  for (int cz = 0; cz < active_cols_xz && ex < 0; ++cz) for (int cx = 0; cx < active_cols_xz && ex < 0; ++cx)
+    if (resPredictEmpty(cx, sky, cz)) { ex = cx; ez = cz; }
+  CHECK(ex >= 0);
+  if (ex >= 0) {
+    res_features = RES_F_ALL & ~RES_F_PREDICT;
+    CHECK(unloadSubChunk(ex, sky, ez));
+    const unsigned p0 = res_predicted;
+    CHECK(loadSubChunkResult(ex, sky, ez, "test") == LOAD_OK);
+    CHECK(res_predicted == p0);                                    // generated, not predicted
+    CHECK(worldSubChunkIsKnown(ex, sky, ez));
+    res_features = RES_F_ALL;
+    CHECK(unloadSubChunk(ex, sky, ez));
+    CHECK(loadSubChunkResult(ex, sky, ez, "test") == LOAD_OK);
+    CHECK(res_predicted == p0 + 1);                                // back on: predicted again
+  }
+  // Ray demand off: the first unloaded subchunk on the rays is still marked, but ranks as view cone / rest.
+  const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.0f)) >> 3;
+  player.yaw = 0.0f; player.pitch = 0.0f; cfg.interlaced_lcd = false;
+  world_chunks_frozen = true;
+  CHECK(unloadSubChunk(pcx + 1, psy, pcz));
+  engineRenderViewport();
+  world_chunks_frozen = false;
+  CHECK(resFirstUnknownAt(pcx + 1, pcz, psy));
+  StreamOrder o; streamOrderPrepare(o, pcx, pcz);
+  CHECK(streamOrderClass(o, pcx + 1, psy, pcz) == RES_CLASS_DEMAND);
+  res_features = RES_F_ALL & ~RES_F_DEMAND;
+  CHECK(streamOrderClass(o, pcx + 1, psy, pcz) > RES_CLASS_DEMAND);
+  res_features = RES_F_ALL; cfg.interlaced_lcd = true;
+  // Edge pre-save off: an edit at the outgoing edge waits for the shift instead of a background save.
+  for (int off = 1; off >= 0; --off) {
+    CHECK(newWorld(0));
+    for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
+    res_features = off ? (uint8_t)(RES_F_ALL & ~RES_F_PRESAVE) : (uint8_t)RES_F_ALL;
+    player.x = (float)((active_cols_xz / 2 + 1) * 8 + 4);   // east of the centre column: a +X shift drops column 0
+    const int x = 2, z = (active_cols_xz / 2) * 8 + 2, y = groundY() + 1;
+    CHECK(worldSetVoxel(x, y, z, BLOCK_STONE, false));
+    const uint16_t pre0 = res_edge_presaves;
+    for (int i = 0; i < 60; ++i) { g_now += 100; serviceDirtySaveQueue(g_now); }
+    std::fprintf(stderr, "[RESPATH] edge pre-save %s: background edge saves %u\n", off ? "off" : "on ",
+                 (unsigned)(res_edge_presaves - pre0));
+    if (off) CHECK(res_edge_presaves == pre0); else CHECK(res_edge_presaves > pre0);
+  }
+  res_features = RES_F_ALL;
+}
+
 static void shiftTimer() {
   CHECK(newWorld(0));
   for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
@@ -396,6 +458,13 @@ int main() {
   stream_order_view = 0;
   for (int pool : {28, 20}) runPath(pool);
   stream_order_view = 1;
+  // V64i: the 20-slot path with one Chunk Loading switch off at a time, then all five off.
+  for (uint8_t f : {RES_F_DEMAND, RES_F_PREDICT, RES_F_EVICT_VIEW, RES_F_PRESAVE, RES_F_COOLDOWN, RES_F_ALL}) {
+    res_features = (uint8_t)(RES_F_ALL & ~f);
+    runPath(20);
+  }
+  res_features = RES_F_ALL;
+  featureSwitches();   // last: its edits are saved, so earlier runs keep their baselines
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);
   return g_fail ? 1 : 0;
 }

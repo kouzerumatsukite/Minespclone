@@ -1,4 +1,8 @@
 <!-- FIRMWARE_RELEASE_SUMMARIES_START -->
+# V64i — Chunk Loading switches: each V64 loading part on or off
+**Timestamp:** 2026-12-17 18:35 WITA (UTC+08:00)
+New Settings > Engine > Chunk Loading page: Load Order and Unknown chunks move there, with On / Off rows for Ray Demand, Predict Empty, View Evict, Edge Pre-save and Prefetch Pause (saved at settings byte +25, all on by default). The render lab's Chunk inspector gets the same seven switches as toggle buttons (`labResFeatures`). Host benchmark at 20 slots: Ray Demand off raises walking holes per frame 118 → 794, View Evict off 118 → 223. +1 B DRAM.
+Details: [V64i_Chunk_Loading_Switches.md](version_history/V64i_Chunk_Loading_Switches.md)
 # V64h — V64 tuning: prefetch leaves recently evicted subchunks alone
 **Timestamp:** 2026-12-14 07:57 WITA (UTC+08:00)
 With Load Order View, the view cone and the rest no longer load a subchunk the full pool evicted in the last 6 s; the bubble and ray demand still load at once. Host benchmark at 20 slots: walking reloads 18 % → 0 % and holes per frame 126 → 120; at 28 slots nothing gets worse. A full turn at 20 slots still cannot fill: the view needs about 30 data subchunks and the pool holds 16. 0 B DRAM, 0 B IRAM (probe build). Since the sky clouds merge, Unknown chunks is under Settings > Engine (Render would have had 9 rows); the two V64 settings bytes are +21 and +22, clouds +23.

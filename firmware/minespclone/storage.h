@@ -292,7 +292,7 @@ static bool serviceDirtySaveQueue(uint32_t nowMs) {
   if ((uint32_t)(nowMs-dirty_save_last_ms) < MINESPCLONE_DIRTY_SAVE_INTERVAL_MS) return false;
   {  // V64f (R5): the outgoing edge first; FLASH FULL and the back-off still refuse inside saveOneDirtySubChunk
     int ecx, ecz;
-    if (saveQueueEdgeColumn(ecx, ecz)) {
+    if ((res_features & RES_F_PRESAVE) && saveQueueEdgeColumn(ecx, ecz)) {
       dirty_save_last_ms=nowMs;
       const int saved=saveOneDirtySubChunk(ecx,ecz,true);
       if (pending_verify.active) pending_verify.dueMs=nowMs+MINESPCLONE_VERIFY_DELAY_MS;

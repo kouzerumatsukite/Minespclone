@@ -325,7 +325,19 @@
         <label>Axis <select id="chunkCutAxis"><option value="x">X</option><option value="y">Y</option><option value="z">Z</option></select></label>
         <label class="chunk-cut-index">Index <input type="range" id="chunkCutIndex" min="0" max="30" step="1" value="0" aria-describedby="chunkCutLabel"><span id="chunkCutLabel"></span></label>
       </div>
-      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, and Cut keeps one side of a plane (or one slice) along X, Y or Z.</p>
+      <div class="chunk-tools chunk-features">
+        <span class="chunk-features-label" id="chunkFeaturesLabel">Chunk loading</span>
+        <div class="chunk-seg" id="chunkFeatures" role="group" aria-labelledby="chunkFeaturesLabel">
+          <button type="button" data-bit="1" aria-pressed="true" title="Load order. On: View (around you, then what the screen is waiting for, then the view cone). Off: nearest first, the V63 order">View order</button>
+          <button type="button" data-bit="2" aria-pressed="true" title="Ray demand: the first unloaded chunk a screen ray meets loads right after the ones around you">Ray demand</button>
+          <button type="button" data-bit="3" aria-pressed="true" title="Predict empty: chunks above anything the generator can place load as air without running it">Predict empty</button>
+          <button type="button" data-bit="4" aria-pressed="true" title="View eviction: a full pool drops unseen, off-view and clean chunks first. Off: the farthest goes">View evict</button>
+          <button type="button" data-bit="5" aria-pressed="true" title="Edge pre-save: edits near the window edge are saved in the background before a move drops them">Edge pre-save</button>
+          <button type="button" data-bit="6" aria-pressed="true" title="Prefetch pause: what a full pool just dropped is not prefetched back for 6 s">Prefetch pause</button>
+          <button type="button" data-bit="0" aria-pressed="false" title="Unknown chunks. On: Fog, rays stop at unloaded chunks in the sky colour. Off: Air, rays see through them">Unknown as fog</button>
+        </div>
+      </div>
+      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to tilt), right drag or Shift + drag pans, double click resets. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, Cut keeps one side of a plane (or one slice) along X, Y or Z, and the Chunk loading buttons turn each V64 loading part on or off in the running engine (the same switches as Settings &gt; Engine &gt; Chunk Loading on the device).</p>
       <div class="chunk-body">
         <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
         <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
@@ -1667,9 +1679,10 @@ function setChunkInspectorVisible(show) {
 function setupChunkInspector() {
   if (chunkInspector || typeof createChunkInspector !== 'function') return;
   chunkInspector = createChunkInspector({ chunkInspect: () => lab && lab.chunkInspect ? lab.chunkInspect() : null,
-      chunkVoxels: (x, y, z) => lab && lab.chunkVoxels ? lab.chunkVoxels(x, y, z) : null },
+      chunkVoxels: (x, y, z) => lab && lab.chunkVoxels ? lab.chunkVoxels(x, y, z) : null,
+      resFeatures: m => lab && lab.resFeatures ? lab.resFeatures(m) : -1 },
     { canvas: $('chunkCanvas'), glCanvas: $('chunkGLCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow'), renderer: $('chunkRenderer'),
-      fillsToggle: $('chunkFills'), edgesToggle: $('chunkEdges'), blocksToggle: $('chunkBlocks'), gridToggle: $('chunkGrid'), cutMode: $('chunkCutMode'), cutAxis: $('chunkCutAxis'), cutIndex: $('chunkCutIndex'), cutLabel: $('chunkCutLabel') }, localStorage);
+      fillsToggle: $('chunkFills'), edgesToggle: $('chunkEdges'), blocksToggle: $('chunkBlocks'), gridToggle: $('chunkGrid'), cutMode: $('chunkCutMode'), cutAxis: $('chunkCutAxis'), cutIndex: $('chunkCutIndex'), cutLabel: $('chunkCutLabel'), features: $('chunkFeatures') }, localStorage);
   $('chunkReset').onclick = () => chunkInspector.resetView();
   window.addEventListener('resize', () => { if (!$('chunkLab').hidden) chunkInspector.redraw(); });
   // The panel shares its row with the viewport and ray inspector, so its size also changes when they do.

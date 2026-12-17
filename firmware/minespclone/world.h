@@ -1034,7 +1034,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
     }
   }
 
-  if (resPredictEmpty(cx, sy, cz)) {   // V64c (R2): above anything the generator can place here, no stored record
+  if ((res_features & RES_F_PREDICT) && resPredictEmpty(cx, sy, cz)) {   // V64c (R2): above anything the generator can place here, no stored record
     col.slot_idx[sy]=INVALID_SLOT;
     col.nonempty_mask &= (uint8_t)~(1U<<sy);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
@@ -1366,7 +1366,7 @@ static void streamOrderPrepare(StreamOrder &o, int pcx, int pcz) {
 static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int cz) {
   if (worldSubChunkProtectsPlayer(cx, sy, cz, o.bmin_x, o.bmax_x, o.bmin_y, o.bmax_y, o.bmin_z, o.bmax_z))
     return RES_CLASS_BUBBLE;
-  if (resFirstUnknownAt(cx, cz, sy)) return RES_CLASS_DEMAND;
+  if ((res_features & RES_F_DEMAND) && resFirstUnknownAt(cx, cz, sy)) return RES_CLASS_DEMAND;
   if (!o.cone[cz * MAX_COLS_XZ + cx]) return RES_CLASS_REST;
   if (!o.summaries) return RES_CLASS_CONE_SURFACE;                // no summary yet: treat as surface
   const ResColumnSummary &s = resSummary(cx, cz);
@@ -1473,6 +1473,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
   StreamOrder order;
   if (stream_order_view) streamOrderPrepare(order, pcx, pcz);
+  const bool view_evict = stream_order_view && (res_features & RES_F_EVICT_VIEW);   // V64i
 
   const uint32_t tick_t0 = platformMicros();
   for (int step = 0; step < max_loads_per_tick; step++) {
@@ -1510,7 +1511,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
             const uint32_t key = ((uint32_t)k << 24) | (uint32_t)d2;
             // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago; only the
             // bubble or a ray asking for it again does. Stops evict/prefetch ping-pong on small pools.
-            if (key < best_key && k > RES_CLASS_DEMAND && stream_order_view &&
+            if (key < best_key && k > RES_CLASS_DEMAND && stream_order_view && (res_features & RES_F_COOLDOWN) &&
                 worldPoolRecentlyEvicted((stream_offset_x >> 3) + cx, sy, (stream_offset_z >> 3) + cz, now_cd,
                                          RES_PREFETCH_COOLDOWN_MS)) continue;
             if (key < best_key) {
@@ -1531,7 +1532,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
     int free_count = poolFreeCount();
     if (free_count <= EMERGENCY_MIN_FREE_SLOTS) {
-      const bool evicted = stream_order_view
+      const bool evicted = view_evict
         ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "pool-reserve", request_source)   // V64e (R4)
         : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source);
       if (!evicted) {
@@ -1551,7 +1552,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);
     if (result == LOAD_POOL_FULL) {
       // Only a genuine pool shortage may evict (strictly farther than this candidate).
-      if (stream_order_view ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "load-fallback", request_source)
+      if (view_evict ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "load-fallback", request_source)
                             : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "load-fallback", request_source)) {
         STREAM_STAT(evict_load_fallback);
         result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);

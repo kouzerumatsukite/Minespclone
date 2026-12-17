@@ -641,6 +641,8 @@ input[type="checkbox"] {
 .chunk-seg button { height: 30px; padding: 0 12px; font-size: 12.5px; }
 .chunk-seg button[aria-pressed="true"] { background: var(--accent-bg); border-color: var(--accent); color: var(--accent); }
 .chunk-seg button[aria-pressed="false"] { opacity: .6; }
+.chunk-features .chunk-seg { flex-wrap: wrap; }   /* V64i: seven switches wrap on a narrow panel */
+.chunk-features-label { color: var(--muted); }
 .chunk-cut-index { display: inline-flex; align-items: center; gap: 8px; flex: 1 1 220px; min-width: 0; }
 .chunk-cut-index input[type="range"] { flex: 1 1 auto; min-width: 100px; }
 #chunkCutLabel { min-width: 7ch; color: var(--muted); font-variant-numeric: tabular-nums; }

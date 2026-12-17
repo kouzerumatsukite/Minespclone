@@ -20,14 +20,13 @@
 [NEW_WORLD c4] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=747B4227 hash_end=CD262FE0
 [NEW_WORLD c5] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=EE4B97B1 hash_end=258679EA
 [NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=A3A4A4F2 hash_end=A3A4A4F2
-[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins." (298px) row2="" (0px) maxT=174 hash_start=E4A76CC5 hash_end=A90CFFA9
-[ENGINE c1] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=E28065AD hash_end=4D54C624
-[ENGINE c2] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=FC73DF91 hash_end=78EE899A
-[ENGINE c3] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=5791434B hash_end=8D23B840
-[ENGINE c4] row1="Retries of failed chunks per tick. Taken from the load steps. 0 turns retries off. Default 2." (315px) row2="" (0px) maxT=191 hash_start=592C6365 hash_end=4440F197
-[ENGINE c5] row1="Which chunks load first. View: around you, then what the screen is waiting for, then ahead. Nea" (327px) row2="" (0px) maxT=358 hash_start=D3821ADF hash_end=D5E4F832
-[ENGINE c6] row1="Chunks not loaded yet. Air: see through them to what lies behind. Fog: they stop the view in th" (321px) row2="" (0px) maxT=353 hash_start=A394DF95 hash_end=FAC32575
-[ENGINE c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=65647297 hash_end=65647297
+[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins." (298px) row2="" (0px) maxT=174 hash_start=AE033FE4 hash_end=502CE894
+[ENGINE c1] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=830C182C hash_end=F9F9DF51
+[ENGINE c2] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=5F75BB18 hash_end=115AD26F
+[ENGINE c3] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=A4EE9AB6 hash_end=B748DB1D
+[ENGINE c4] row1="Retries of failed chunks per tick. Taken from the load steps. 0 turns retries off. Default 2." (315px) row2="" (0px) maxT=191 hash_start=C089F546 hash_end=FF071DEC
+[ENGINE c5] row1="How chunks load and leave memory. Load order, unknown chunks, and an On / Off switch for each n" (345px) row2="" (0px) maxT=326 hash_start=DE0E4BCD hash_end=FD295B39
+[ENGINE c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=9CE43D94 hash_end=9CE43D94
 [RENDER c0] row1="Changes camera projection. Wider view shows more surroundings." (225px) row2="" (0px) maxT=101 hash_start=5055503C hash_end=0F38C7AD
 [RENDER c1] row1="Higher values trace rays farther. More work per pixel; lower is faster." (242px) row2="" (0px) maxT=118 hash_start=4AC62572 hash_end=2D006633
 [RENDER c2] row1="Blend distant land into the sky color. A visual depth cue; geometry stays the same." (285px) row2="" (0px) maxT=161 hash_start=74FF4DE9 hash_end=CD6B6C25
@@ -92,6 +91,14 @@
 [LOG_CONVERT c2] row1="Recompress every .px1 log with the best window and table that fit the heap now. A file is repla" (327px) row2="" (0px) maxT=307 hash_start=D945ECE9 hash_end=0AACAC31
 [LOG_CONVERT c3] row1="Turn every .px1 log back into plain .txt. Needs more flash; stops before the 128 KB log reserve" (328px) row2="" (0px) maxT=206 hash_start=C888DEE3 hash_end=A8865B3D
 [LOG_CONVERT c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=69C1C514 hash_end=69C1C514
+[CHUNK_LOADING c0] row1="Which chunks load first. View: around you, then what the screen is waiting for, then ahead. Nea" (327px) row2="" (0px) maxT=358 hash_start=21928C30 hash_end=CE293DD9
+[CHUNK_LOADING c1] row1="Chunks not loaded yet. Air: see through them to what lies behind. Fog: they stop the view in th" (321px) row2="" (0px) maxT=353 hash_start=B6DE5DDB hash_end=7B5BC757
+[CHUNK_LOADING c2] row1="Ray demand. The first unloaded chunk a screen ray meets loads right after the ones around you. " (331px) row2="" (0px) maxT=320 hash_start=387FFFA3 hash_end=3A42A40F
+[CHUNK_LOADING c3] row1="Predict empty. Chunks above anything the world can place load as empty air without the generato" (334px) row2="" (0px) maxT=321 hash_start=5627D2C8 hash_end=07455644
+[CHUNK_LOADING c4] row1="View eviction. A full pool drops chunks not seen lately and outside the view first, clean befor" (324px) row2="" (0px) maxT=352 hash_start=6B607E74 hash_end=BA8671EF
+[CHUNK_LOADING c5] row1="Edge pre-save. Edits near the window edge are saved in the background before moving drops them," (339px) row2="" (0px) maxT=319 hash_start=067FC091 hash_end=88756D53
+[CHUNK_LOADING c6] row1="Prefetch pause. What a full pool just dropped is not loaded back ahead for 6 s, unless you or t" (326px) row2="" (0px) maxT=347 hash_start=586F1816 hash_end=82FB5213
+[CHUNK_LOADING c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=43D84AD6 hash_end=43D84AD6
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/138

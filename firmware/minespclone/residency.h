@@ -61,6 +61,18 @@ static uint16_t res_edge_presaves = 0, res_shift_saves = 0;
 // V64b (R1): Render > Unknown Chunks. 0 Air: rays pass through unloaded subchunks (the V63 look). 1 Fog: rays stop
 // at the first unloaded subchunk and draw the sky / fog colour. Not part of the metrics switch.
 static uint8_t unknown_fog = 0;
+// V64i: one switch per V64 loading feature (Settings > Engine > Chunk Loading, renderlab Chunk inspector buttons).
+// All on by default. A switch that is off puts back the V63 behaviour for that part only; Load order and Unknown
+// chunks keep their own settings.
+enum : uint8_t {
+  RES_F_DEMAND = 1,      // R3: a ray's first unloaded subchunk is a load request (class DEMAND)
+  RES_F_PREDICT = 2,     // R2: subchunks above everything the generator can place load as empty without it
+  RES_F_EVICT_VIEW = 4,  // R4: a full pool evicts unseen / off-cone / clean first (off: farthest, as Nearest)
+  RES_F_PRESAVE = 8,     // R5: background saves of the edge the next ring shift drops
+  RES_F_COOLDOWN = 16,   // V64h: view cone / rest prefetch skips what was evicted in the last few seconds
+  RES_F_ALL = 31
+};
+static uint8_t res_features = RES_F_ALL;
 // V64b (R1): subchunks where screen rays first met unloaded space in the last frame, window-local (cx, cz, sy),
 // one bit each (18 B on the ESP8266). R3 turns them into load requests. Cleared each frame and on a ring shift.
 static constexpr unsigned RES_FIRST_BITS = (unsigned)MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;

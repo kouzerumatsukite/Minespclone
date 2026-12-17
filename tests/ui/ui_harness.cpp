@@ -42,6 +42,7 @@ static const StateInfo kStates[] = {
   {STATE_MENU_OTHERS, "OTHERS"}, {STATE_MENU_EXPERIMENTAL, "EXPERIMENTAL"},   // V63ct
   {STATE_MENU_ERASE_CONFIRM, "ERASE_CONFIRM"},   // V63cu
   {STATE_MENU_LOG_CONVERT, "LOG_CONVERT"},       // V63gf
+  {STATE_MENU_CHUNK_LOADING, "CHUNK_LOADING"},   // V64i
 };
 static const char* stateName(int s) { for (auto& k : kStates) if ((int)k.s == s) return k.name; return s == STATE_PLAYING ? "PLAYING" : s == STATE_SPLASH ? "SPLASH" : "?"; }
 

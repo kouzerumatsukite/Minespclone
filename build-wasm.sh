@@ -21,6 +21,7 @@ clang++ \
     -Wl,--export=labRenderOptions \
     -Wl,--export=labRenderOption \
     -Wl,--export=labSkyClouds \
+    -Wl,--export=labResFeatures \
     -Wl,--export=labLimits \
     -Wl,--export=labLimitInfo \
     -Wl,--export=labStep \

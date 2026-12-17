@@ -488,6 +488,7 @@ static MenuPageId menuPageForState(uint8_t st) {
     case STATE_MENU_ERASE_CONFIRM: return MENU_PAGE_ERASE_CONFIRM;
     case STATE_MENU_OLED_SPECIAL: return MENU_PAGE_OLED_SPECIAL;
     case STATE_MENU_OLED2_SETTINGS: return MENU_PAGE_OLED2_SETTINGS;   // V63ia
+    case STATE_MENU_CHUNK_LOADING: return MENU_PAGE_CHUNK_LOADING;     // V64i
     default: return MENU_PAGE_NONE;
   }
 }
@@ -512,6 +513,7 @@ static AppState menuStateForPage(MenuPageId page) {
     case MENU_PAGE_ERASE_CONFIRM: return STATE_MENU_ERASE_CONFIRM;
     case MENU_PAGE_OLED_SPECIAL: return STATE_MENU_OLED_SPECIAL;
     case MENU_PAGE_OLED2_SETTINGS: return STATE_MENU_OLED2_SETTINGS;   // V63ia
+    case MENU_PAGE_CHUNK_LOADING: return STATE_MENU_CHUNK_LOADING;     // V64i
     default: return STATE_MENU_MAIN;
   }
 }
@@ -807,6 +809,22 @@ MENU_ACT(maRnClouds) {
 }
 MENU_VAL(mvRnUnknown) { return unknown_fog ? MENU_STR("Fog") : MENU_STR("Air"); }   // V64b (R1)
 MENU_ACT(maRnUnknown) { (void)in; unknown_fog = unknown_fog ? 0 : 1; saveConfig(); menuRedraw(); }
+// V64i: Chunk Loading switches, one bit of res_features each (residency.h).
+static const char *menuResFeatureVal(uint8_t f, char *b, size_t n) { return (res_features & f) ? MENU_STR("On") : MENU_STR("Off"); }
+static void menuResFeatureFlip(uint8_t f) {
+  res_features ^= f; saveConfig(); menuRedraw();
+  platformLog("[CONFIG] Chunk loading switches: 0x%02X\n", (unsigned)res_features);
+}
+MENU_VAL(mvClDemand) { return menuResFeatureVal(RES_F_DEMAND, b, n); }
+MENU_ACT(maClDemand) { (void)in; menuResFeatureFlip(RES_F_DEMAND); }
+MENU_VAL(mvClPredict) { return menuResFeatureVal(RES_F_PREDICT, b, n); }
+MENU_ACT(maClPredict) { (void)in; menuResFeatureFlip(RES_F_PREDICT); }
+MENU_VAL(mvClEvict) { return menuResFeatureVal(RES_F_EVICT_VIEW, b, n); }
+MENU_ACT(maClEvict) { (void)in; menuResFeatureFlip(RES_F_EVICT_VIEW); }
+MENU_VAL(mvClPresave) { return menuResFeatureVal(RES_F_PRESAVE, b, n); }
+MENU_ACT(maClPresave) { (void)in; menuResFeatureFlip(RES_F_PRESAVE); }
+MENU_VAL(mvClCooldown) { return menuResFeatureVal(RES_F_COOLDOWN, b, n); }
+MENU_ACT(maClCooldown) { (void)in; menuResFeatureFlip(RES_F_COOLDOWN); }
 // V63ht: Texture Cache Off / 320 B / 640 B / 960 B / 1280 B (0..4 ways of 64 four-texel words); the value shows
 // what was allocated, so a size the heap can't give shows the smaller one that was used.
 MENU_VAL(mvRnTexCache) {
@@ -1211,6 +1229,11 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_FOG, mvRnFog, maRnFog, nullptr },
   { MENU_ITEM_RENDER_CLOUDS, mvRnClouds, maRnClouds, nullptr },
   { MENU_ITEM_RENDER_UNKNOWN, mvRnUnknown, maRnUnknown, nullptr },
+  { MENU_ITEM_CL_DEMAND, mvClDemand, maClDemand, nullptr },      // V64i
+  { MENU_ITEM_CL_PREDICT, mvClPredict, maClPredict, nullptr },
+  { MENU_ITEM_CL_EVICT, mvClEvict, maClEvict, nullptr },
+  { MENU_ITEM_CL_PRESAVE, mvClPresave, maClPresave, nullptr },
+  { MENU_ITEM_CL_COOLDOWN, mvClCooldown, maClCooldown, nullptr },
   { MENU_ITEM_RENDER_TEX_CACHE, mvRnTexCache, maRnTexCache, nullptr },
   { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
@@ -1386,6 +1409,7 @@ static const char* menuTitleForState() {   // V63dv: titles in flash, copied int
          app_state == STATE_MENU_EXPERIMENTAL ? platformFlashP("EXPERIMENTAL") :
          app_state == STATE_MENU_OLED_SPECIAL ? platformFlashP("OLED SPECIAL") :
          app_state == STATE_MENU_OLED2_SETTINGS ? platformFlashP("GREY SETTINGS") :
+         app_state == STATE_MENU_CHUNK_LOADING ? platformFlashP("CHUNK LOADING") :   // V64i
          app_state == STATE_MENU_ERASE_CONFIRM ? (menu_erase_level == 3 ? platformFlashP("FACTORY RESET?") :
                                                   menu_erase_level == 2 ? platformFlashP("SETTINGS+LOGS?") : platformFlashP("RESET SETTINGS?")) :
          app_state == STATE_MENU_LOG_FILES ? (log_pick_mode ? platformFlashP("PICK A LOG") : platformFlashP("SAVED LOGS")) : platformFlashP("WIPE LOGS?");

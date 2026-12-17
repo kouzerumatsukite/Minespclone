@@ -23,13 +23,14 @@ enum AppState : uint8_t {
   STATE_MENU_ERASE_CONFIRM,     // V63cu
   STATE_MENU_OLED_SPECIAL,      // V63dz
   STATE_MENU_LOG_CONVERT,       // V63gf
-  STATE_MENU_OLED2_SETTINGS     // V63ia
+  STATE_MENU_OLED2_SETTINGS,    // V63ia
+  STATE_MENU_CHUNK_LOADING      // V64i
 };
 static_assert(STATE_SPLASH==0 && STATE_MENU_MAIN==1 && STATE_MENU_PLAY==2 &&
               STATE_MENU_NEW_WORLD==3 && STATE_MENU_ENGINE==4 &&
               STATE_MENU_RENDER==5 && STATE_MENU_WIFI==6 && STATE_PLAYING==7,
               "Update device_diagnostics.h AppState-to-stage mapping");
-static_assert(STATE_MENU_OLED2_SETTINGS == 21, "New AppState: add it to stageForAppState() in device_diagnostics.h");
+static_assert(STATE_MENU_CHUNK_LOADING == 22, "New AppState: add it to stageForAppState() in device_diagnostics.h");
 // Diagnostics must be available before server.h is included below.
 #include "device_diagnostics.h"
 // Camera messages are queued by WS and applied at the frame boundary.
@@ -57,13 +58,14 @@ static bool usb_host_enabled = false;                 // V63gm: EEPROM +19 (0xD0
 enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT = 3 };
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
 #include "server.h"
-// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +24 (V63bs: +16 TFT output mode, +17 its
+// EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +25 (V63bs: +16 TFT output mode, +17 its
 // marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
-// load order; V63hr: +23 sky clouds; V63ht: +24 texture cache). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 25;
+// load order; V63hr: +23 sky clouds; V63ht: +24 texture cache; V64i:
+// +25 chunk loading switches). V63cu: also what the settings resets erase.
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 26;
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
-  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo; V64b: +21 unknown; V64d: +22 order; V63hr: +23 clouds; V63ht: +24 texture cache
+  EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo; V64b: +21 unknown; V64d: +22 order; V63hr: +23 clouds; V63ht: +24 texture cache; V64i: +25 chunk loading
   platformHeapTrace("config: after EEPROM.begin");
   EEPROM.get(0, cfg);
   platformHeapTrace("config: after EEPROM.get");
@@ -130,6 +132,10 @@ static void loadConfig() {
     texel_cache_ways = ((tb & 0xF0) == 0x60 && (tb & 0x0F) <= TEXEL_CACHE_MAX_WAYS) ? (uint8_t)(tb & 0x0F)
                                                                                     : (uint8_t)TEXEL_CACHE_DEFAULT_WAYS;
   }
+  {  // V64i: chunk loading switches at +25 (bits 0..4 = RES_F_*), top bits 100 mark it as written; erased = all on
+    const uint8_t fb = EEPROM.read(sizeof(EngineConfig)+25);
+    res_features = (fb & 0xE0) == 0x80 ? (uint8_t)(fb & RES_F_ALL) : (uint8_t)RES_F_ALL;
+  }
   outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
   if(!regionstore::resizeCache(cachePref))regionstore::resizeCache(1);
@@ -178,6 +184,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(EngineConfig)+22,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
   EEPROM.write(sizeof(EngineConfig)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
   EEPROM.write(sizeof(EngineConfig)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));   // V63ht
+  EEPROM.write(sizeof(EngineConfig)+25,(uint8_t)(0x80 | (res_features & RES_F_ALL)));   // V64i
   EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer
