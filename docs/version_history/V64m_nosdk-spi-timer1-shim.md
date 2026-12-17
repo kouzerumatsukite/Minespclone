@@ -1,7 +1,7 @@
----
-title: nosdk8266 SPI and Timer1 for the grey OLED
-summary: nosdk8266 shim gets real HSPI setup (SPI.h), the right SPI1CLK address (0x118, also for the TFT) and FRC1 Timer1, so the grey OLED's SPI and SPI async transports run; emulator-checked at 2 and 4 bit, not flashed.
----
+# V64m — nosdk8266 SPI and Timer1 for the grey OLED
+
+**Timestamp:** 2026-12-17 23:56 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The bare-metal `nosdk8266` target compiled the grey OLED's SPI transports, but they could not send anything:
 
 - `nosdk8266/shim/SPI.h` was all no-op stubs. On an OLED-only board (SSD1306 on the SPI header, SDA 13 / SCL 12)

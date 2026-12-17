@@ -75,7 +75,7 @@ static inline volatile uint32_t* hspiReg(uint32_t off) { return (volatile uint32
 #define NOSDK_SPI1_CTRL   (*lgfx::v1::hspiReg(0x08))
 #define NOSDK_SPI1_USER   (*lgfx::v1::hspiReg(0x1C))
 #define NOSDK_SPI1_USER1  (*lgfx::v1::hspiReg(0x20))
-#define NOSDK_SPI1_CLOCK  (*lgfx::v1::hspiReg(0x18))   // VNEXT: SPI1CLK is 0x118 (0x114 is SPI1C2)
+#define NOSDK_SPI1_CLOCK  (*lgfx::v1::hspiReg(0x18))   // V64m: SPI1CLK is 0x118 (0x114 is SPI1C2)
 #define NOSDK_SPI1_W0     ((volatile uint32_t*)0x60000140u)
 
 class LGFX_Device {
@@ -96,7 +96,7 @@ class LGFX_Device {
     volatile uint32_t* m14 = (volatile uint32_t*)0x6000080Cu;
     *m13 = (*m13 & ~0x1B0u) | (2u << 4);
     *m14 = (*m14 & ~0x1B0u) | (2u << 4);
-    // About 20 MHz at most: APB / 4 at 80 MHz (0x3043, as before); VNEXT: the divider follows the APB clock of MAIN_MHZ
+    // About 20 MHz at most: APB / 4 at 80 MHz (0x3043, as before); V64m: the divider follows the APB clock of MAIN_MHZ
     NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(nosdk_periph_mhz * 1000000u / ((nosdk_periph_mhz + 19u) / 20u));
     NOSDK_SPI1_CTRL  = 0u;
     NOSDK_SPI1_USER  = (1u << 27) | (1u << 4) | (1u << 5); // USR_MOSI | CS_SETUP | CS_HOLD

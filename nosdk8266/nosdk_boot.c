@@ -34,7 +34,7 @@ static volatile uint32_t* const UART0_REG  = (volatile uint32_t*)0x60000000;
 static volatile uint32_t* const IOMUX_REG  = (volatile uint32_t*)0x60000800;
 
 uint32_t nosdk_cpu_mhz = MAIN_MHZ;
-// VNEXT: APB clock (UART, HSPI and FRC1 run from it); set by nosdk_init_clocks(), see the MAIN_MHZ table.
+// V64m: APB clock (UART, HSPI and FRC1 run from it); set by nosdk_init_clocks(), see the MAIN_MHZ table.
 uint32_t nosdk_periph_mhz = 80;
 
 // ---- UART0 raw TX/RX (IRAM-safe) ----------------------------------------------------------
@@ -116,7 +116,7 @@ void __attribute__((section(".iram.text"))) nosdk_timer0_detach(void) {
   nosdk_t0_cb = 0;
 }
 
-// ---- FRC1 Timer1 (IRQ 9) for the grey OLED's async SPI transport (VNEXT) -----------------
+// ---- FRC1 Timer1 (IRQ 9) for the grey OLED's async SPI transport (V64m) -----------------
 // Same register use as the Arduino core's core_esp8266_timer.cpp: T1L load, T1C control, T1I clear,
 // TEIE bit 1 = edge interrupt enable in DPORT.
 static volatile uint32_t* const FRC1_REG = (volatile uint32_t*)0x60000600;

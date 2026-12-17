@@ -16,7 +16,7 @@ Set `MAIN_MHZ` before building (default: `160`). All 7 valid frequencies defined
 | `231` | 231 MHz | 115 MHz | Overclock (2× CPU over 115 MHz bus) |
 | `320` | 320 MHz | 160 MHz | Extreme overclock (chip & flash silicon dependent) |
 
-`usb_host.h` (`per_q8` bit timing) and the HSPI TFT divider (about 20 MHz or less, VNEXT) scale automatically with `MAIN_MHZ`, while UART0 stays at **115200 baud**. Frequencies above `160` MHz are overclocked and depend on individual ESP8266 silicon and flash SPI clock limits.
+`usb_host.h` (`per_q8` bit timing) and the HSPI TFT divider (about 20 MHz or less, V64m) scale automatically with `MAIN_MHZ`, while UART0 stays at **115200 baud**. Frequencies above `160` MHz are overclocked and depend on individual ESP8266 silicon and flash SPI clock limits.
 
 ## Build & Upload on Windows
 
@@ -85,8 +85,8 @@ esptool.py --chip esp8266 --port /dev/ttyUSB0 --baud 460800 write_flash \
 - **Boot & PLL (`nosdk_boot.c`)**: `Cache_Read_Enable(0,0,1)`, `.bss` zeroing, C++ `.init_array` ctors, configurable `MAIN_MHZ`, IRQ-masked IRAM flash ops (`nosdk_flash_read` / `nosdk_flash_write_sector`).
 - **USB Low-Speed Host (`firmware/minespclone/usb_host.h`, `MINESPCLONE_USB_HW = 1`)**: Bit-banged D+ (`GPIO15`) / D- (`GPIO0`), Xtensa `CCOMPARE0` Timer0 ISR (`ets_isr_attach` / `unmask` / `mask`), `usbhost::tick()` and `usbhost::sendLevels()` linked into IRAM (`0x4010xxxx`).
 - **ST7735 128×128 TFT (`shim/LovyanGFX.hpp`)**: Direct HSPI register driver (`SCK=14`, `MOSI=13`, `CS=4`, `DC=5`, `RST=16`).
-- **HSPI for the grey OLED's SPI transports (`shim/SPI.h`, VNEXT)**: `SPI.begin()` switches GPIO12/13/14 to HSPI and sets `SPI1U` / `SPI1U1` / `SPI1C` like the Arduino core's `SPIClass`; `setFrequency()` writes an exact APB / n divider to `SPI1CLK` (`0x60000118`). `SPI.end()` gives the pins back to GPIO.
-- **FRC1 Timer1 (`nosdk_boot.c`, `shim/Arduino.h`, VNEXT)**: `timer1_*` on the FRC1 registers and IRQ 9 (`ets_isr_attach`), as `core_esp8266_timer.cpp`; ticks are given for an 80 MHz timer clock and rescaled when `MAIN_MHZ` runs the APB at another rate. Used by the SPI async transport.
+- **HSPI for the grey OLED's SPI transports (`shim/SPI.h`, V64m)**: `SPI.begin()` switches GPIO12/13/14 to HSPI and sets `SPI1U` / `SPI1U1` / `SPI1C` like the Arduino core's `SPIClass`; `setFrequency()` writes an exact APB / n divider to `SPI1CLK` (`0x60000118`). `SPI.end()` gives the pins back to GPIO.
+- **FRC1 Timer1 (`nosdk_boot.c`, `shim/Arduino.h`, V64m)**: `timer1_*` on the FRC1 registers and IRQ 9 (`ets_isr_attach`), as `core_esp8266_timer.cpp`; ticks are given for an 80 MHz timer clock and rescaled when `MAIN_MHZ` runs the APB at another rate. Used by the SPI async transport.
 - **UART0 Serial (`nosdk_boot.c`, `shim/Arduino.h`)**: Direct UART0 FIFO TX/RX at 115200 baud.
 - **RTC User Memory (`shim/Arduino.h`)**: Direct `0x60001200` word read/write.
 - **EEPROM (`shim/EEPROM.h`)**: 4 KiB flash sector backed by ROM `SPIRead` / `SPIEraseSector` / `SPIWrite` (at `0x3FB000`).
@@ -103,7 +103,7 @@ esptool.py --chip esp8266 --port /dev/ttyUSB0 --baud 460800 write_flash \
 ## Notes & Verification Status
 - **Host tests:** `nosdk8266/test_flash_fs.cpp` passes against a 4 MiB simulated SPI NOR flash (4-byte alignment enforced): auto-format on blank flash, multi-sector write/read, append + `r+` overwrite + `truncate`, `rename` + `openDir`, 80 files in one directory, remount persistence.
 - **Xtensa cross-compile & link:** `minespclone_nosdk.elf` compiled and linked cleanly on Linux (`MAIN_MHZ=160`); `build-nosdk.bat` has not been executed on a Windows host yet.
-- **Emulator (VNEXT):** in the owner's `esp8266-emulator-gui` fork, with a ROM `_UserExceptionVector` entry added (this target keeps the ROM's VECBASE, which the fork did not emulate, so no interrupt reached a handler): OLED-only grey demos run on I2C, SPI (181 planes/s at 2 bit) and SPI async (100 planes/s, the 10 ms plane-time cap) at 2 and 4 bit; TFT gameplay and the dual wiring unchanged.
+- **Emulator (V64m):** in the owner's `esp8266-emulator-gui` fork, with a ROM `_UserExceptionVector` entry added (this target keeps the ROM's VECBASE, which the fork did not emulate, so no interrupt reached a handler): OLED-only grey demos run on I2C, SPI (181 planes/s at 2 bit) and SPI async (100 planes/s, the 10 ms plane-time cap) at 2 and 4 bit; TFT gameplay and the dual wiring unchanged.
 - **Hardware:** **Not yet flashed or tested on real ESP8266 hardware.**
 - `rom_trampolines.S` places 2-instruction `movi a8, ROM_ADDR; jx a8` tail-call trampolines in `irom0_0_seg` so Debian's `picolibc` (compiled without `-mlongcalls`) can reach ESP8266 mask ROM math routines via short `call0`.
 

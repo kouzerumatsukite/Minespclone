@@ -1,7 +1,7 @@
 #pragma once
 // HSPI (SPI1) master for nosdk8266, written to match the Arduino ESP8266 core's SPIClass for the calls
 // the firmware makes (the grey OLED's dual-SPI transport, device_oled_2bit_impl.h).
-// VNEXT: was all no-op stubs, so on OLED-only boards GPIO12/13/14 never switched to HSPI and nothing was sent.
+// V64m: was all no-op stubs, so on OLED-only boards GPIO12/13/14 never switched to HSPI and nothing was sent.
 #include <stdint.h>
 #include "Arduino.h"
 #define SPI_MODE0 0x00

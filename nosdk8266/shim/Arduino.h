@@ -15,7 +15,7 @@
 #define F_CPU ((unsigned long)(MAIN_MHZ) * 1000000UL)
 #endif
 // HSPI (SPI1) registers, same offsets as the Arduino core's esp8266_peri.h.
-// VNEXT: SPI1CLK was 0x114 (that is SPI1C2), so the clock never changed and SPI1C2 got the divider bits.
+// V64m: SPI1CLK was 0x114 (that is SPI1C2), so the clock never changed and SPI1C2 got the divider bits.
 #define SPI1CMD  (*(volatile uint32_t*)0x60000100u)
 #define SPI1C    (*(volatile uint32_t*)0x60000108u)
 #define SPI1C1   (*(volatile uint32_t*)0x6000010Cu)
@@ -41,7 +41,7 @@ void nosdk_timer1_enable(uint32_t divider, uint32_t int_type, uint32_t reload);
 void nosdk_timer1_disable(void);
 void nosdk_timer1_write(uint32_t ticks);
 }
-// VNEXT: real FRC1 Timer1 (was empty stubs, so the grey OLED's double-buffered SPI never ran).
+// V64m: real FRC1 Timer1 (was empty stubs, so the grey OLED's double-buffered SPI never ran).
 // The firmware writes ticks of an 80 MHz timer clock; at other APB clocks they are rescaled.
 static inline void timer1_attachInterrupt(void (*fn)(void)) { nosdk_timer1_attach(fn); }
 static inline void timer1_detachInterrupt() { nosdk_timer1_detach(); }
@@ -51,7 +51,7 @@ static inline void timer1_write(uint32_t ticks) {
   nosdk_timer1_write(nosdk_periph_mhz == 80u ? ticks : (uint32_t)((uint64_t)ticks * nosdk_periph_mhz / 80u));
 }
 
-// VNEXT: SPI1CLK value for the APB clock / n closest to hz (n = 1 -> the "equal to system clock" bit).
+// V64m: SPI1CLK value for the APB clock / n closest to hz (n = 1 -> the "equal to system clock" bit).
 // Same fields as the ESP8266 SDK: pre (13 bits) * N (2..64), CLKCNT_H = N/2 - 1, CLKCNT_L = N - 1.
 static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
   const uint32_t apb = nosdk_periph_mhz * 1000000u;

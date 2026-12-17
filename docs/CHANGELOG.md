@@ -1,3 +1,8 @@
+# V64m — nosdk8266 SPI and Timer1 for the grey OLED
+**Timestamp:** 2026-12-17 23:56 WITA (UTC+08:00)
+nosdk8266 shim gets real HSPI setup (SPI.h), the right SPI1CLK address (0x118, also for the TFT) and FRC1 Timer1, so the grey OLED's SPI and SPI async transports run; emulator-checked at 2 and 4 bit, not flashed.
+Details: [V64m_nosdk-spi-timer1-shim.md](version_history/V64m_nosdk-spi-timer1-shim.md)
+
 # V64l — nosdk32 bare-metal ESP32 target, Arduino-ESP32 core 2.x builds, emulator merged images
 **Timestamp:** 2026-12-17 23:18 WITA (UTC+08:00)
 New nosdk32/ bare-metal classic ESP32 target (240/160/80 MHz app images @ 0x10000) and esp32_core2_* PlatformIO envs (espressif32 6.9 / core 2.0.17); Pages CI builds both plus 4 MB merged nosdk32 images, and the web flasher lists them. nosdk32 now switches the PLL to its build MHz (bootloader leaves 80). nosdk32 cross-compiles; core 2.x and hardware untested.
