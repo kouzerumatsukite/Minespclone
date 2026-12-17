@@ -12,6 +12,8 @@ VER=$(sed -n 's/.*#define MINESPCLONE_VERSION "\(V[0-9a-z]*\)".*/\1/p' firmware/
 if ! head -6 docs/DEVELOPMENT.md | grep -q "\*\*$VER\*\*"; then
   echo "[DOCS] docs/DEVELOPMENT.md header does not name $VER (firmware_version.h)"; exit 1
 fi
+# VNEXT: changelog fragments (docs/changes/*.md) must parse; the version is assigned on merge (tools/release_bump.py)
+python3 tools/release_bump.py --check
 # V63du: device_files.h messages stay in flash (plain literals here cost DRAM on the ESP8266)
 if grep -n 'u\.fail("\|what = "\|s->printf("' firmware/minespclone/device_files.h; then
   echo "[UI] device_files.h: use platformFlashP / platformStreamPrintf for these literals"; exit 1

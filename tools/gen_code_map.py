@@ -62,6 +62,9 @@ P={
 'tests/files/handlers_test.cpp':('none','Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree.'),
 'tests/ui/ui_harness.cpp':('cpp','Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page.'),
 'tests/ui/run.sh':('none','Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it).'),
+'tools/release_bump.py':('none','Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml.'),
+'tests/cpp/release_bump_test.sh':('none','Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments).'),
+'docs/changes/README.md':('none','Changelog fragment format: PRs add docs/changes/<name>.md instead of bumping the version.'),
 'tests/ui/web_routes_test.cpp':('none','Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash.'),
 'tests/cpp/route_table_test.cpp':('none','Native test for the compact route table (route_table.h).'),
 'tests/ui/golden/menu_snapshot_oled.txt':('none','Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor.'),
@@ -97,6 +100,7 @@ LOOKUP=[
 ('menu behaviour (pages, items, Select/adjust)','device_ui.h: menuBuildItems, menuTftItemIdForIndex, handleMenuAction; pinned by tests/ui/golden/menu_snapshot.txt (TFT) and menu_snapshot_oled.txt (OLED)'),
 ('/files browser','device_files.h: filesApiList, filesApiRead, filesApiDownload, fileRoutes; tests in tests/files/'),
 ('Streaming failures and retries','world.h: chunkFail* helpers, streamRetryOneFailed, loadSubChunkResult; tests/cpp/streaming_failure_test.cpp'),
+('Version numbers, changelog on merge','docs/changes/README.md, tools/release_bump.py, .github/workflows/version-bump.yml'),
 ('Project status / roadmap','docs/DEVELOPMENT.md (live board, web/status.html), docs/ROADMAP.md'),
 ]
 def syms(path,mode):
@@ -130,7 +134,7 @@ for p,(mode,desc) in P.items():
 # unlisted source files
 known=set(P)
 extra=[]
-for d in('firmware/minespclone','desktop','engine','web','tests/cpp','tests/files','tests/ui','tests/ui/golden','tests/ui/mock','tests/javascript','tools','docs'):
+for d in('firmware/minespclone','desktop','engine','web','tests/cpp','tests/files','tests/ui','tests/ui/golden','tests/ui/mock','tests/javascript','tools','docs','docs/changes'):
     dd=os.path.join(ROOT,d)
     if not os.path.isdir(dd): continue
     for f in sorted(os.listdir(dd)):

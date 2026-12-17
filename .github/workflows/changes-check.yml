@@ -1,0 +1,30 @@
+# PR check: changelog fragments are well formed and the PR does not pick a version number itself.
+name: Changelog fragment check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  fragments:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate docs/changes/*.md
+        run: python3 tools/release_bump.py --check
+      - name: Preview the version this PR would get
+        run: python3 tools/release_bump.py --dry-run
+      - name: Version line untouched
+        run: |
+          BASE="origin/${{ github.base_ref }}"
+          if git diff "$BASE"...HEAD -- firmware/minespclone/firmware_version.h | grep -q '^+#define MINESPCLONE_VERSION'; then
+            echo "::error file=firmware/minespclone/firmware_version.h::Do not bump MINESPCLONE_VERSION in a PR; add docs/changes/<name>.md (see docs/changes/README.md)."
+            exit 1
+          fi
+          if ! ls docs/changes/*.md 2>/dev/null | grep -qv README.md; then
+            echo "::warning::No changelog fragment in docs/changes/. Add one if this PR changes code (see docs/changes/README.md)."
+          fi
