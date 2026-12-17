@@ -13,7 +13,7 @@ static void updatePlayer(float dt) {
   ws_ctrl.mine_req = false;
   ws_ctrl.place_req = false;
 
-  const uint16_t km = ws_ctrl.key_mask | usbhost::keys();   // V63gm: USB keyboard keys = the web controller's bits
+  const uint16_t km = ws_ctrl.key_mask | usbhost::keys() | activeSerialKeyMask(now); // WS + USB + Serial remote
   {  // V63gm: USB keyboard presses and mouse, mapped like the web controller (E/Q or buttons, M/Esc, 1-5, look)
     const uint8_t up = usbhost::takePresses();
     int32_t mdx, mdy; usbhost::takeMouse(mdx, mdy);
@@ -84,6 +84,10 @@ static void updatePlayer(float dt) {
   static char set_prefix[4];
   static uint8_t set_prefix_len=0;
   static uint32_t set_prefix_since=0;
+  static uint8_t esc_state=0;
+  static bool pkt_active=false;
+  static char pkt_buf[48];
+  static uint8_t pkt_len=0;
   bool stop_requested=false;
 
   auto applySerialMove = [&](char c) {
@@ -116,6 +120,17 @@ static void updatePlayer(float dt) {
 
   while (Serial.available() > 0) {
     char c=(char)Serial.read();
+    if (pkt_active) {
+      if (c=='\r' || c=='\n') {
+        pkt_buf[pkt_len]='\0';
+        bool dhome=false;
+        dispatchSerialRemotePacket(pkt_buf, now, true, mine_req, place_req, stop_requested, dhome);
+        pkt_active=false; pkt_len=0;
+      } else if ((unsigned char)c>=32 && pkt_len < sizeof(pkt_buf)-1) {
+        pkt_buf[pkt_len++]=c;
+      }
+      continue;
+    }
     if (command_active) {
       if (c=='\r' || c=='\n') {
         if (command_overflow) platformLog("[CMD] ERR command too long (max 95 characters)\n");
@@ -130,6 +145,31 @@ static void updatePlayer(float dt) {
       continue;
     }
 
+    if (esc_state == 1) {
+      if (c == '[' || c == 'O') { esc_state = 2; continue; }
+      esc_state = 0;
+    } else if (esc_state == 2) {
+      esc_state = 0;
+      player.auto_demo = false;
+      player.last_input_ms = now;
+      if (!camera_hold) {
+        if (c == 'A') player.pitch += 0.10f;
+        else if (c == 'B') player.pitch -= 0.10f;
+        else if (c == 'D') player.yaw -= 0.14f;
+        else if (c == 'C') player.yaw += 0.14f;
+      }
+      continue;
+    }
+    if (c == '$') {
+      if (set_prefix_len) { for (uint8_t i=0;i<set_prefix_len;++i) applySerialMove(set_prefix[i]); set_prefix_len=0; }
+      pkt_active=true; pkt_len=0;
+      continue;
+    }
+    if (c == 0x1B) {
+      if (set_prefix_len) { for (uint8_t i=0;i<set_prefix_len;++i) applySerialMove(set_prefix[i]); set_prefix_len=0; }
+      esc_state=1;
+      continue;
+    }
     if (c=='/') {
       command_active=true; command_overflow=false; command_len=0;
       continue;
@@ -165,6 +205,12 @@ static void updatePlayer(float dt) {
     set_prefix_len=0;
   }
   if (stop_requested) return;
+  if (ws_ctrl.pending_dyaw != 0.0f || ws_ctrl.pending_dpitch != 0.0f) {
+    player.yaw += ws_ctrl.pending_dyaw;
+    player.pitch += ws_ctrl.pending_dpitch;
+    ws_ctrl.pending_dyaw = 0.0f;
+    ws_ctrl.pending_dpitch = 0.0f;
+  }
 
   // V63gr: Others > Experimental > Demo mode. Auto: on after 12 s without input and no web client, off at the next
   // input (as before). Always: input moves you for a frame, then the demo carries on. Off: never.

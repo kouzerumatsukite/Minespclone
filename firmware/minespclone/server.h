@@ -130,17 +130,25 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   .bar{display:flex;gap:8px;padding:8px 14px;background:#0b1120;border-bottom:1px solid #1e293b;font-size:11px;flex-wrap:wrap;align-items:center}
   .pill{background:#0f172a;border:1px solid #1e293b;border-radius:6px;padding:4px 8px}
   .pill span{color:#38bdf8;font-weight:700}
-  main{flex:1;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:16px;gap:14px}
-  .look-pad{width:min(380px,90vw);flex:1;min-height:130px;max-height:240px;background:#0f172a;border:2px dashed #38bdf8;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#7dd3fc;font-size:13px;touch-action:none;cursor:crosshair}
+  .rc-workspace{flex:1;display:flex;min-height:0;align-items:stretch}
+  main{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:16px;gap:14px}
+  .look-pad{width:min(440px,100%);flex:1;min-height:130px;max-height:240px;background:#0f172a;border:2px dashed #38bdf8;border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;color:#7dd3fc;font-size:13px;touch-action:none;cursor:crosshair}
   .look-pad.locked{border-style:solid;border-color:#10b981;background:#06281e;color:#6ee7b7}
-  .pad-row{width:min(420px,94vw);display:flex;justify-content:space-between;align-items:center;gap:12px}
-  .dpad{display:grid;grid-template-columns:repeat(3,52px);gap:6px}
   button{background:#1e293b;color:#f8fafc;border:1px solid #334155;border-radius:10px;height:48px;font-weight:700;font-size:13px;cursor:pointer}
-  button:active,button.active{background:#10b981;color:#020617;border-color:#34d399}
-  .actions{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;flex:1}
-  .hotbar{width:min(420px,94vw);display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+  button:active,button.active,button.pressed{background:#10b981;color:#020617;border-color:#34d399}
+  #touchControls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:176px;gap:8px;width:min(520px,100%);touch-action:none}
+  #joystick{grid-column:1;grid-row:1;width:100%;height:176px;position:relative;touch-action:none;background:#0f172a;border:1px solid #334155;border-radius:12px;overflow:hidden}
+  #joyBase{position:absolute;left:50%;top:50%;width:86px;height:86px;transform:translate(-50%,-50%);border:1px solid #475569;border-radius:50%;pointer-events:none}
+  #stick{position:absolute;left:50%;top:50%;width:44px;height:44px;border-radius:50%;background:#38bdf8;transform:translate(-50%,-50%);pointer-events:none}
+  .touchSides{grid-column:2;grid-row:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:repeat(3,minmax(0,1fr));gap:6px}
+  .touchSides button{width:100%;height:100%;min-height:0;padding:0 6px;font-size:clamp(12px,3.2vw,14px);touch-action:none}
+  #touchMenu{grid-column:1;grid-row:1;border-color:#22d3ee;color:#67e8f9}#touchMine{grid-column:2;grid-row:1;border-color:#f43f5e;color:#fda4af}
+  #touchPlace{grid-column:1;grid-row:2;border-color:#38bdf8;color:#7dd3fc}#touchJump{grid-column:2;grid-row:2}#touchSprint{grid-column:1/-1;grid-row:3}
+  .look-arrows{width:min(520px,100%);display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;touch-action:none}
+  .look-arrows button{height:38px;font-size:13px;touch-action:none}
+  .hotbar{width:min(520px,100%);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
   .hotbar button{height:40px;font-size:12px}
-  #remoteConsole{--remote-console-width:360px;position:fixed;left:10px;top:76px;bottom:10px;width:min(var(--remote-console-width),calc(100vw - 20px));z-index:20;background:#101b25;border:1px solid #405565;border-radius:10px;padding:10px;display:flex;flex-direction:column;box-shadow:0 12px 36px #0009;min-width:0}
+  #remoteConsole{--remote-console-width:360px;position:relative;flex:0 0 auto;width:min(var(--remote-console-width),48vw);margin:10px 0 10px 10px;background:#101b25;border:1px solid #405565;border-radius:10px;padding:10px;display:flex;flex-direction:column;box-shadow:0 8px 24px #0006;min-width:0;max-height:calc(100vh - 115px)}
   #remoteConsole[hidden]{display:none}#remoteLog{flex:1;min-height:60px;overflow:auto;white-space:pre-wrap;background:#080f16;border:1px solid #334155;border-radius:7px;padding:8px;font-size:11px;line-height:1.45}
   .remote-tools{display:flex;gap:9px;margin:8px 0 0;align-items:center;padding:7px 8px;border:1px solid #263744;border-radius:13px;background:#0b1219;box-shadow:inset 0 1px 2px #0008}
   .remote-command-field{height:48px;min-width:0;flex:1;display:flex;align-items:center;gap:8px;padding:0 9px;border:1px solid #526775;border-radius:10px;background:linear-gradient(180deg,#17232e,#111b25);box-shadow:inset 0 1px 2px #0008}
@@ -153,17 +161,20 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   .remote-tools button small{font-size:10px;line-height:1.1;font-weight:500;white-space:nowrap}
   .remote-tools button[aria-pressed="true"]{border-color:#65bdb2;color:#82d9c9;background:linear-gradient(180deg,#1d303b,#172a35);box-shadow:inset 0 1px 0 #ffffff18,0 0 0 1px #65bdb222}
   #remoteConsoleToggle{height:34px;padding:4px 12px;border-color:#65bdb2;color:#a7f3e8;background:linear-gradient(180deg,#1d303b,#142630);white-space:nowrap}
+  .rc-flt{display:inline-flex;gap:3px;background:#080f16;border:1px solid #334155;border-radius:7px;padding:2px}
+  .rc-flt button{height:24px;padding:0 8px;font-size:11px;border-radius:5px;border:0;background:transparent;color:#94a3b8}
+  .rc-flt button[aria-pressed="true"]{background:#10b981;color:#020617}
   #remoteConsoleSplitter{position:absolute;right:-7px;top:14px;bottom:14px;width:14px;display:flex;align-items:center;justify-content:center;cursor:ew-resize;touch-action:none;z-index:2;outline:none}
   #remoteConsoleSplitter::before{content:"";width:4px;height:54px;border-radius:4px;background:#52727b;box-shadow:0 0 0 1px #0b1219}
   #remoteConsoleSplitter:hover::before,#remoteConsoleSplitter:focus-visible::before,#remoteConsoleSplitter.dragging::before{background:#65bdb2}
-  @media(max-width:520px){#remoteConsole{top:72px;bottom:8px}#remoteConsoleSplitter{right:-9px;width:18px}}
+  @media(max-width:820px){.rc-workspace{flex-direction:column}#remoteConsole{order:2;width:auto;max-height:none;height:280px;margin:0 10px 10px}#remoteConsoleSplitter{display:none}}
 </style>
 </head>
 <body>
 <header>
   <div><strong>ESP8266 REMOTE</strong> <span style="color:#fbbf24;font-size:11px">ST7735 CONTROLLER</span></div>
   <nav><a href="/admin" style="color:#93c5fd">Admin</a> · <a href="/bench" style="color:#93c5fd">Benchmark</a></nav>
-  <div style="display:flex;align-items:center;gap:8px"><button id="remoteConsoleToggle" type="button" aria-expanded="false" title="Show or hide the ESP command console">▤ Console</button><div id="wsBadge" class="badge wait">CONNECTING...</div></div>
+  <div style="display:flex;align-items:center;gap:8px"><button id="serialBtn" type="button" style="height:34px;padding:4px 10px" title="Connect USB Serial (115200 baud)">USB Serial</button><button id="remoteConsoleToggle" type="button" aria-expanded="false" title="Show or hide the ESP command console">▤ Console</button><div id="wsBadge" class="badge wait">CONNECTING...</div></div>
 </header>
 
 <div class="bar">
@@ -186,48 +197,95 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
 </div>
 
 
+<div class="rc-workspace">
+<section id="remoteConsole" hidden aria-label="ESP device console">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap"><div><strong>ESP Console</strong> <small id="remoteConsoleStatus" style="color:#94a3b8;margin-left:4px">WebSocket</small></div><div class="rc-flt" role="group" aria-label="Console source filter"><button type="button" data-rc-flt="all" aria-pressed="true">All</button><button type="button" data-rc-flt="ws" aria-pressed="false">WS</button><button type="button" data-rc-flt="serial" aria-pressed="false">Serial</button></div></div>
+  <pre id="remoteLog" aria-live="polite"></pre><div id="remoteSuggestions" class="remote-tools"></div>
+  <form id="remoteCommandForm" class="remote-tools"><label class="remote-command-field" for="remoteCommand"><span class="remote-command-prefix">/</span><input id="remoteCommand" maxlength="95" autocomplete="off" spellcheck="false" placeholder="Enter command…"><span class="remote-enter-mark">↵</span></label><button id="remoteTimestamp" type="button" aria-pressed="true" title="Timestamps"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 1.8"/></svg><small>Timestamp</small></button><button id="remoteAutoscroll" type="button" aria-pressed="true" title="Autoscroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 19h14"/></svg><small>Autoscroll</small></button><button id="remoteClear" type="button" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/></svg><small>Clear</small></button></form>
+  <div id="remoteConsoleSplitter" role="separator" aria-orientation="vertical" aria-label="Resize console width" aria-valuemin="280" aria-valuemax="720" aria-valuenow="360" tabindex="0" title="Drag to resize console"></div>
+</section>
 <main>
   <div id="rcLookPad" class="look-pad">Click for Pointer Lock Look (or Touch Drag)</div>
 
-  <div class="pad-row">
-    <div class="dpad">
-      <div></div><button data-rc-bit="1">W</button><div></div>
-      <button data-rc-bit="4">A</button><button data-rc-bit="2">S</button><button data-rc-bit="8">D</button>
-    </div>
-    <div class="actions">
-      <button data-rc-bit="16">JUMP</button>
-      <button data-rc-bit="32">SPRINT</button>
-      <button onclick="sendCmd('A:M')" style="border-color:#f43f5e;color:#fda4af">MINE [E]</button>
-      <button onclick="sendCmd('A:P')" style="border-color:#38bdf8;color:#7dd3fc">PLACE [Q]</button>
+  <div id="touchControls">
+    <div id="joystick" aria-label="Move joystick"><div id="joyBase"><div id="stick"></div></div></div>
+    <div class="touchSides">
+      <button id="touchMenu" type="button">Menu</button>
+      <button id="touchMine" type="button">Mine</button>
+      <button id="touchPlace" type="button">Place</button>
+      <button id="touchJump" type="button">Jump</button>
+      <button id="touchSprint" type="button">Sprint</button>
     </div>
   </div>
-
+  <div class="look-arrows" aria-label="Camera yaw/pitch">
+    <button type="button" data-rc-bit="64">← Yaw</button>
+    <button type="button" data-rc-bit="256">↑ Pitch</button>
+    <button type="button" data-rc-bit="512">↓ Pitch</button>
+    <button type="button" data-rc-bit="128">→ Yaw</button>
+  </div>
   <div class="hotbar">
     <button id="b1" class="active" onclick="selBlk(1)">1:Cobble</button>
     <button id="b2" onclick="selBlk(2)">2:Plank</button>
     <button id="b3" onclick="selBlk(3)">3:Grass</button>
     <button id="b4" onclick="selBlk(4)">4:Glass</button>
     <button id="b5" onclick="selBlk(5)">5:Cactus</button>
-    <button onclick="sendCmd('A:MENU')" style="border-color:#22d3ee;color:#67e8f9">MENU [M]</button>
   </div>
 </main>
-<section id="remoteConsole" hidden aria-label="ESP device console">
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><strong>ESP Console</strong><small id="remoteConsoleStatus">WebSocket</small></div>
-  <pre id="remoteLog" aria-live="polite"></pre><div id="remoteSuggestions" class="remote-tools"></div>
-  <form id="remoteCommandForm" class="remote-tools"><label class="remote-command-field" for="remoteCommand"><span class="remote-command-prefix">/</span><input id="remoteCommand" maxlength="95" autocomplete="off" spellcheck="false" placeholder="Enter command…"><span class="remote-enter-mark">↵</span></label><button id="remoteTimestamp" type="button" aria-pressed="true" title="Timestamps"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 1.8"/></svg><small>Timestamp</small></button><button id="remoteAutoscroll" type="button" aria-pressed="true" title="Autoscroll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 19h14"/></svg><small>Autoscroll</small></button><button id="remoteClear" type="button" title="Clear"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 3v6m4-6v6"/></svg><small>Clear</small></button></form>
-  <div id="remoteConsoleSplitter" role="separator" aria-orientation="vertical" aria-label="Resize console width" aria-valuemin="280" aria-valuemax="720" aria-valuenow="360" tabindex="0" title="Drag to resize console"></div>
-</section>
+</div>
 
 <script>
 const badge = document.getElementById('wsBadge');
 const rcLookPad = document.getElementById('rcLookPad');
-let ws, remoteKeyMask = 0, pingT = 0, rtt = 0, reconnectTimer = null;
-let rcDrag = false, rcLx = 0, rcLy = 0;
+let ws, kbKeys = 0, joyKeys = 0, touchBtnKeys = 0, remoteKeyMask = 0, pingT = 0, rtt = 0, reconnectTimer = null;
+let serialPort = null, serialWriter = null, serialReader = null, serialOn = false, serialQ = Promise.resolve();
+const serialEnc = new TextEncoder();
+let lookId = null, lookX = 0, lookY = 0;
 
-function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); }
-const remoteLogs=[];let remoteShowTime=true,remoteAutoScroll=true;const remoteHistory=[];let remoteHistoryIndex=0;
-function remoteLog(line,level='INFO'){remoteLogs.push({t:new Date().toLocaleTimeString(),line:String(line),level});if(remoteLogs.length>400)remoteLogs.shift();remoteRenderLog();}
-function remoteRenderLog(){const o=document.getElementById('remoteLog'),bottom=o.scrollHeight-o.scrollTop-o.clientHeight<24;o.textContent=remoteLogs.map(x=>(remoteShowTime?'['+x.t+'] ':'')+'['+x.level+'] '+x.line).join('\n');if(remoteAutoScroll&&bottom)o.scrollTop=o.scrollHeight;}
+function sendSerialRaw(s) { if (!serialWriter) return; const b = serialEnc.encode(s); serialQ = serialQ.then(() => serialWriter ? serialWriter.write(b) : void 0).catch(() => {}); }
+function sendCmd(s) { if (ws && ws.readyState === 1) ws.send(s); else if (serialWriter) sendSerialRaw('$' + s + '\n'); }
+function updateConsoleStatus() {
+  const wsUp = ws && ws.readyState === 1, serUp = !!serialWriter;
+  const st = document.getElementById('remoteConsoleStatus');
+  if (st) st.textContent = wsUp && serUp ? 'WS + Serial' : serUp ? 'Web Serial' : 'WebSocket';
+  if (serUp && !wsUp) { badge.className = 'badge ok'; badge.textContent = 'SERIAL 115200'; }
+}
+async function disconnectSerial() {
+  serialOn = false;
+  if (serialWriter) { try { await serialWriter.write(serialEnc.encode('$K:0\n')); } catch (_) {} try { serialWriter.releaseLock(); } catch (_) {} serialWriter = null; }
+  if (serialReader) { try { await serialReader.cancel(); } catch (_) {} try { serialReader.releaseLock(); } catch (_) {} serialReader = null; }
+  if (serialPort) { try { await serialPort.close(); } catch (_) {} serialPort = null; }
+  const sb = document.getElementById('serialBtn'); if (sb) { sb.textContent = 'USB Serial'; sb.classList.remove('active'); }
+  updateConsoleStatus();
+}
+async function connectSerial() {
+  if (!('serial' in navigator)) { setRemoteConsoleOpen(true); remoteLog('Web Serial requires Chrome/Edge over HTTPS or localhost', 'ERROR'); return; }
+  try {
+    serialPort = await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: 115200 });
+    serialWriter = serialPort.writable.getWriter();
+    const sb = document.getElementById('serialBtn'); if (sb) { sb.textContent = 'Serial ON'; sb.classList.add('active'); }
+    updateConsoleStatus();
+    remoteLog('Serial connected (115200 baud)', 'SYSTEM');
+    serialOn = true;
+    const dec = new TextDecoder(); let buf = '';
+    serialReader = serialPort.readable.getReader();
+    while (serialOn) {
+      const { value, done } = await serialReader.read();
+      if (done) break;
+      if (!value) continue;
+      buf += dec.decode(value, { stream: true });
+      let i; while ((i = buf.indexOf('\n')) >= 0) {
+        const ln = buf.slice(0, i).replace(/\r$/, ''); buf = buf.slice(i + 1);
+        if (ln) remoteLog(ln, /error|fail|crash/i.test(ln) ? 'ERROR' : /warn/i.test(ln) ? 'WARN' : 'SERIAL', 'serial');
+      }
+    }
+  } catch (err) { remoteLog('Serial: ' + err.message, 'ERROR'); } finally { if (serialOn) await disconnectSerial(); }
+}
+document.getElementById('serialBtn').onclick = () => serialPort ? disconnectSerial() : connectSerial();
+const remoteLogs=[];let remoteShowTime=true,remoteAutoScroll=true,remoteFilter='all';const remoteHistory=[];let remoteHistoryIndex=0;
+function remoteLog(line,level='INFO',src='sys'){remoteLogs.push({t:new Date().toLocaleTimeString(),line:String(line),level,src});if(remoteLogs.length>400)remoteLogs.shift();remoteRenderLog();}
+function remoteRenderLog(){const o=document.getElementById('remoteLog'),bottom=o.scrollHeight-o.scrollTop-o.clientHeight<24;o.textContent=remoteLogs.filter(x=>remoteFilter==='all'||x.src==='sys'||x.src===remoteFilter).map(x=>(remoteShowTime?'['+x.t+'] ':'')+'['+x.level+'] '+x.line).join('\n');if(remoteAutoScroll&&bottom)o.scrollTop=o.scrollHeight;}
+document.querySelectorAll('[data-rc-flt]').forEach(b=>b.onclick=()=>{remoteFilter=b.dataset.rcFlt;document.querySelectorAll('[data-rc-flt]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));remoteRenderLog();});
 const remoteConsole=document.getElementById('remoteConsole');
 const remoteConsoleToggle=document.getElementById('remoteConsoleToggle');
 const remoteConsoleSplitter=document.getElementById('remoteConsoleSplitter');
@@ -245,11 +303,12 @@ remoteConsoleSplitter.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.k
 window.addEventListener('resize',()=>setRemoteConsoleWidth(remoteConsoleWidth));
 document.getElementById('remoteCommand').addEventListener('input',e=>{if(ws&&ws.readyState===1)sendCmd('H:'+e.target.value.trim().replace(/^\/+/,''));});
 document.getElementById('remoteCommand').addEventListener('keydown',e=>{if(e.key==='Tab'){const b=document.getElementById('remoteSuggestions').querySelector('button');if(b){e.preventDefault();b.click();}}else if(e.key==='ArrowUp'){e.preventDefault();remoteHistoryIndex=Math.max(0,remoteHistoryIndex-1);e.currentTarget.value=remoteHistory[remoteHistoryIndex]||'';}else if(e.key==='ArrowDown'){e.preventDefault();remoteHistoryIndex=Math.min(remoteHistory.length,remoteHistoryIndex+1);e.currentTarget.value=remoteHistory[remoteHistoryIndex]||'';}});
-document.getElementById('remoteCommandForm').onsubmit=e=>{e.preventDefault();const i=document.getElementById('remoteCommand'),v=i.value.trim();if(!v)return;remoteHistory.push(v);if(remoteHistory.length>80)remoteHistory.shift();remoteHistoryIndex=remoteHistory.length;if(!v.startsWith('/')||v.length>95){remoteLog('Commands must start with / and be at most 95 characters','ERROR');return;}if(!ws||ws.readyState!==1){remoteLog('ESP is disconnected','ERROR');return;}sendCmd('C:'+v);remoteLog('> '+v,'CMD');i.value='';};
+document.getElementById('remoteCommandForm').onsubmit=e=>{e.preventDefault();const i=document.getElementById('remoteCommand'),v=i.value.trim();if(!v)return;remoteHistory.push(v);if(remoteHistory.length>80)remoteHistory.shift();remoteHistoryIndex=remoteHistory.length;const wsUp=ws&&ws.readyState===1;if(wsUp){if(!v.startsWith('/')||v.length>95){remoteLog('WS commands must start with / and be at most 95 characters','ERROR');return;}ws.send('C:'+v);}else if(serialWriter){sendSerialRaw(v+'\n');}else{remoteLog('ESP is disconnected (connect WS or USB Serial)','ERROR');return;}remoteLog('> '+v,'CMD');i.value='';};
 document.getElementById('remoteTimestamp').onclick=()=>{remoteShowTime=!remoteShowTime;document.getElementById('remoteTimestamp').setAttribute('aria-pressed',String(remoteShowTime));remoteRenderLog();};
 document.getElementById('remoteAutoscroll').onclick=()=>{remoteAutoScroll=!remoteAutoScroll;document.getElementById('remoteAutoscroll').setAttribute('aria-pressed',String(remoteAutoScroll));remoteRenderLog();};
 document.getElementById('remoteClear').onclick=()=>{remoteLogs.length=0;remoteRenderLog();};
-function sendRemoteKeyMask() { sendCmd('K:' + remoteKeyMask); }
+function pushKeys() { const m = kbKeys | joyKeys | touchBtnKeys; if (m !== remoteKeyMask) { remoteKeyMask = m; sendCmd('K:' + remoteKeyMask); } }
+function sendRemoteKeyMask() { remoteKeyMask = kbKeys | joyKeys | touchBtnKeys; sendCmd('K:' + remoteKeyMask); }
 
 function selBlk(n) {
   [1, 2, 3, 4, 5].forEach(i => document.getElementById('b' + i).classList.toggle('active', i === n));
@@ -265,12 +324,13 @@ function connectWS() {
   ws = new WebSocket('ws://' + host + '/ws');
   ws.onopen = () => {
     badge.className = 'badge ok';
-    badge.textContent = 'CONNECTED (' + host + ')';
+    badge.textContent = serialWriter ? ('WS + SERIAL (' + host + ')') : ('CONNECTED (' + host + ')');
+    updateConsoleStatus();
   };
   ws.onclose = () => {
-    
-    badge.className = 'badge wait';
-    badge.textContent = 'RECONNECTING...';
+    if (serialWriter) { badge.className = 'badge ok'; badge.textContent = 'SERIAL 115200'; }
+    else { badge.className = 'badge wait'; badge.textContent = 'RECONNECTING...'; }
+    updateConsoleStatus();
     reconnectTimer = setTimeout(connectWS, 1500);
   };
   ws.onerror = () => {
@@ -280,7 +340,7 @@ function connectWS() {
   ws.onmessage = (e) => {
     const msg = e.data;
     if (msg.startsWith('H|')) { const box=document.getElementById('remoteSuggestions');if(box){box.textContent='';for(const item of msg.slice(2).split('|').filter(Boolean)){const b=document.createElement('button');b.type='button';b.textContent='/'+item;b.onclick=()=>{const i=document.getElementById('remoteCommand');i.value='/'+item+' ';i.focus();};box.append(b);}}return; }
-    if (msg.startsWith('O|')) { const line=msg.slice(2);remoteLog(line,/error|fail|blocked/i.test(line)?'ERROR':/warn/i.test(line)?'WARN':'INFO');return; }
+    if (msg.startsWith('O|')) { const line=msg.slice(2);remoteLog(line,/error|fail|blocked/i.test(line)?'ERROR':/warn/i.test(line)?'WARN':'WS','ws');return; }
     if (msg.startsWith('P')) { rtt = Math.round(performance.now() - pingT); return; }
     if (msg.startsWith('C|')) {
       if (msg.startsWith('C|error|')) remoteLog(msg.slice(8),'ERROR');
@@ -304,6 +364,9 @@ connectWS();
 setInterval(() => {
   if (ws && ws.readyState === 1) { pingT = performance.now(); ws.send('P'); }
 }, 2000);
+setInterval(() => {
+  if ((!ws || ws.readyState !== 1) && serialWriter && remoteKeyMask !== 0) sendSerialRaw('$K:' + remoteKeyMask + '\n');
+}, 450);
 
 const KEY_BITS = {
   KeyW:1, KeyS:2, KeyA:4, KeyD:8, Space:16, Enter:16, ShiftLeft:32, ShiftRight:32,
@@ -315,14 +378,11 @@ window.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.altKey || e.metaKey) return;
   if (e.code === 'Slash') {
     e.preventDefault();
-    remoteKeyMask = 0; sendRemoteKeyMask();
+    kbKeys = 0; touchBtnKeys = 0; resetJoy(); pushKeys();
     setRemoteConsoleOpen(true);document.exitPointerLock?.();document.getElementById('remoteCommand').focus();
     return;
   }
   if (e.code === 'KeyB') { e.preventDefault(); sendCmd('R:2'); return; }
-  if (['Digit4','Digit5'].includes(e.code)) {
-    e.preventDefault(); sendCmd('R:' + (Number(e.code.slice(-1))-4)); return;
-  }
   if (e.code === 'KeyT') { e.preventDefault(); sendCmd('T'); return; }
   if (e.code === 'KeyM') { sendCmd('A:MENU'); return; }
   if (e.code === 'KeyE') { sendCmd('A:M'); return; }
@@ -333,70 +393,43 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Digit4') { selBlk(4); return; }
   if (e.code === 'Digit5') { selBlk(5); return; }
   const bit = KEY_BITS[e.code];
-  if (bit) {
-    e.preventDefault();
-    remoteKeyMask |= bit;
-    sendRemoteKeyMask();
-  }
+  if (bit) { e.preventDefault(); kbKeys |= bit; pushKeys(); }
 });
 
-window.addEventListener('keyup', (e) => {
-  const bit = KEY_BITS[e.code];
-  if (bit) {
-    remoteKeyMask &= ~bit;
-    sendRemoteKeyMask();
-  }
-});
+window.addEventListener('keyup', (e) => { const bit = KEY_BITS[e.code]; if (bit) { kbKeys &= ~bit; pushKeys(); } });
 
-window.addEventListener('blur', () => {
-  remoteKeyMask = 0;
-  sendRemoteKeyMask();
-});
+const joyEl=document.getElementById('joystick'),joyBase=document.getElementById('joyBase'),stickEl=document.getElementById('stick');
+let joyId=null,joyX=0,joyY=0;
+function resetJoy(){joyId=null;joyKeys=0;pushKeys();joyBase.style.left=joyBase.style.top='50%';stickEl.style.transform='translate(-50%,-50%)';}
+function joystickMove(e){const r=36;let x=(e.clientX-joyX)/r,y=(e.clientY-joyY)/r;const l=Math.max(1,Math.hypot(x,y));x/=l;y/=l;stickEl.style.transform=`translate(calc(-50% + ${x*r}px),calc(-50% + ${y*r}px))`;let m=0;if(-y>.28)m|=1;if(y>.28)m|=2;if(-x>.28)m|=4;if(x>.28)m|=8;if(m!==joyKeys){joyKeys=m;pushKeys();}}
+joyEl.onpointerdown=e=>{if(joyId!==null)return;e.preventDefault();joyId=e.pointerId;joyX=e.clientX;joyY=e.clientY;const r=joyEl.getBoundingClientRect();joyBase.style.left=(joyX-r.left)+'px';joyBase.style.top=(joyY-r.top)+'px';joyEl.setPointerCapture(joyId);joystickMove(e);};
+joyEl.onpointermove=e=>{if(e.pointerId===joyId)joystickMove(e);};
+joyEl.onpointerup=joyEl.onpointercancel=joyEl.onlostpointercapture=e=>{if(e.pointerId===joyId)resetJoy();};
+function bindHold(el,bit){let pid=null;const end=e=>{if(e.pointerId!==pid)return;pid=null;touchBtnKeys&=~bit;el.classList.remove('pressed','active');pushKeys();};el.onpointerdown=e=>{e.preventDefault();pid=e.pointerId;el.setPointerCapture(pid);touchBtnKeys|=bit;el.classList.add('pressed','active');pushKeys();};el.onpointerup=el.onpointercancel=el.onlostpointercapture=end;}
+bindHold(document.getElementById('touchJump'),16);bindHold(document.getElementById('touchSprint'),32);
+document.querySelectorAll('button[data-rc-bit]').forEach(btn=>bindHold(btn,Number(btn.dataset.rcBit)));
+function bindTap(id,fn){const el=document.getElementById(id);el.onpointerdown=e=>{e.preventDefault();el.classList.add('pressed');fn();};el.onpointerup=el.onpointercancel=el.onpointerleave=()=>el.classList.remove('pressed');}
+bindTap('touchMenu',()=>sendCmd('A:MENU'));bindTap('touchMine',()=>sendCmd('A:M'));bindTap('touchPlace',()=>sendCmd('A:P'));
+window.addEventListener('blur',()=>{kbKeys=0;touchBtnKeys=0;resetJoy();lookId=null;pushKeys();});
 
-document.querySelectorAll('button[data-rc-bit]').forEach(btn => {
-  const bit = Number(btn.dataset.rcBit);
-  const press = (ev) => { ev.preventDefault(); remoteKeyMask |= bit; btn.classList.add('active'); sendRemoteKeyMask(); };
-  const release = (ev) => { ev.preventDefault(); remoteKeyMask &= ~bit; btn.classList.remove('active'); sendRemoteKeyMask(); };
-  btn.addEventListener('pointerdown', press);
-  btn.addEventListener('pointerup', release);
-  btn.addEventListener('pointerleave', release);
+rcLookPad.addEventListener('pointerdown',(e)=>{
+  if(e.pointerType==='touch'){if(lookId===null){e.preventDefault();lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;rcLookPad.setPointerCapture(lookId);}return;}
+  if(document.pointerLockElement===rcLookPad){sendCmd(e.button===2?'A:P':'A:M');return;}
+  if(rcLookPad.requestPointerLock){try{rcLookPad.requestPointerLock();}catch(_){}}
+  if(e.button===0){lookId=e.pointerId;lookX=e.clientX;lookY=e.clientY;rcLookPad.setPointerCapture(lookId);}
+  else if(e.button===2)sendCmd('A:P');
 });
-
-rcLookPad.addEventListener('pointerdown', (e) => {
-  if (e.pointerType === 'mouse' && rcLookPad.requestPointerLock && document.pointerLockElement !== rcLookPad) {
-    try { rcLookPad.requestPointerLock(); } catch (_) {}
-  }
-  rcDrag = true; rcLx = e.clientX; rcLy = e.clientY;
+rcLookPad.addEventListener('contextmenu',(e)=>e.preventDefault());
+document.addEventListener('pointerlockchange',()=>{
+  const locked=document.pointerLockElement===rcLookPad;
+  rcLookPad.classList.toggle('locked',locked);
+  rcLookPad.textContent=locked?'Pointer Locked! L-Click:Mine R-Click:Place ESC:Unlock':'Click for Pointer Lock Look (or Touch Drag)';
 });
-rcLookPad.addEventListener('mousedown', (e) => {
-  if (document.pointerLockElement === rcLookPad) {
-    sendCmd(e.button === 2 ? 'A:P' : 'A:M');
-  }
+rcLookPad.addEventListener('pointermove',(e)=>{
+  if(document.pointerLockElement===rcLookPad){const dx=Math.round(e.movementX*3.2),dy=Math.round(-e.movementY*2.8);if(dx||dy)sendCmd(`L:${dx},${dy}`);}
+  else if(e.pointerId===lookId){const dx=Math.round((e.clientX-lookX)*3.6),dy=Math.round(-(e.clientY-lookY)*3.2);lookX=e.clientX;lookY=e.clientY;if(dx||dy)sendCmd(`L:${dx},${dy}`);}
 });
-rcLookPad.addEventListener('contextmenu', (e) => e.preventDefault());
-
-document.addEventListener('pointerlockchange', () => {
-  const locked = document.pointerLockElement === rcLookPad;
-  rcLookPad.classList.toggle('locked', locked);
-  rcLookPad.textContent = locked
-    ? 'Pointer Locked! L-Click:Mine R-Click:Place ESC:Unlock'
-    : 'Click for Pointer Lock Look (or Touch Drag)';
-});
-
-window.addEventListener('pointermove', (e) => {
-  if (document.pointerLockElement === rcLookPad) {
-    const dx = Math.round(e.movementX * 3.2);
-    const dy = Math.round(-e.movementY * 2.8);
-    if (dx !== 0 || dy !== 0) sendCmd(`L:${dx},${dy}`);
-    return;
-  }
-  if (!rcDrag) return;
-  const dx = Math.round((e.clientX - rcLx) * 4);
-  const dy = Math.round(-(e.clientY - rcLy) * 4);
-  rcLx = e.clientX; rcLy = e.clientY;
-  if (dx !== 0 || dy !== 0) sendCmd(`L:${dx},${dy}`);
-});
-window.addEventListener('pointerup', () => { rcDrag = false; });
+for(const ev of ['pointerup','pointercancel','lostpointercapture'])rcLookPad.addEventListener(ev,(e)=>{if(e.pointerId===lookId)lookId=null;});
 </script>
 </body>
 </html>

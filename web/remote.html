@@ -1,0 +1,916 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Remote Control · Minespclone</title>
+<link rel="stylesheet" href="theme.css">
+<style>
+  .rc-wrap {
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    padding: 16px 20px 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .rc-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .rc-conn-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .rc-seg {
+    display: inline-flex;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 3px;
+    gap: 3px;
+  }
+  .rc-seg button {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-weight: 600;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .rc-seg button.active {
+    background: var(--accent);
+    color: #081216;
+  }
+  .rc-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .rc-group input[type="text"],
+  .rc-group select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 6px 10px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .rc-btn {
+    background: var(--surface-2);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 13px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .rc-btn:hover { border-color: var(--border-hi); }
+  .rc-btn.primary { background: var(--accent); border-color: var(--accent); color: #081216; }
+  .rc-btn.danger { border-color: #f43f5e; color: #fda4af; }
+  .rc-btn.active, .rc-btn:active { background: #10b981; border-color: #34d399; color: #020617; }
+  .rc-badge {
+    padding: 5px 10px;
+    border-radius: 7px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .rc-badge.ok { background: #064e3b; color: #34d399; border: 1px solid #10b981; }
+  .rc-badge.wait { background: #451a03; color: #fbbf24; border: 1px solid #f59e0b; }
+  .rc-badge.off { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+  .rc-telemetry {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .rc-pill {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 8px;
+    color: var(--muted);
+  }
+  .rc-pill span { color: #38bdf8; font-weight: 700; }
+
+  .rc-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 880px) {
+    .rc-grid { grid-template-columns: 1fr; }
+  }
+  .rc-pad-col {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    align-items: center;
+  }
+  .look-pad {
+    width: 100%;
+    min-height: 168px;
+    background: var(--bg);
+    border: 2px dashed #38bdf8;
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 14px;
+    gap: 6px;
+    color: #7dd3fc;
+    font-size: 13.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    touch-action: none;
+    cursor: crosshair;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .look-pad small { color: var(--muted); font-size: 11.5px; }
+  .look-pad.locked {
+    border-style: solid;
+    border-color: #10b981;
+    background: #06281e;
+    color: #6ee7b7;
+  }
+  /* Touch joystick + action grid ported from web/simulator.css */
+  #touchControls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: 176px;
+    gap: 8px;
+    width: 100%;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #joystick {
+    grid-column: 1; grid-row: 1;
+    width: 100%; height: 176px; min-width: 0;
+    position: relative; touch-action: none;
+    background: var(--bg); border: 1px solid var(--border-hi);
+    border-radius: 12px; overflow: hidden;
+  }
+  #joyBase {
+    position: absolute; left: 50%; top: 50%;
+    width: 86px; height: 86px; transform: translate(-50%, -50%);
+    border: 1px solid var(--border-hi); border-radius: 50%; pointer-events: none;
+  }
+  #stick {
+    position: absolute; left: 50%; top: 50%;
+    width: 44px; height: 44px; border-radius: 50%;
+    background: var(--accent); transform: translate(-50%, -50%); pointer-events: none;
+  }
+  .touchSides {
+    grid-column: 2; grid-row: 1;
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    gap: 6px; min-width: 0; min-height: 0;
+  }
+  .touchSides button {
+    min-width: 0; width: 100%; height: 100%; min-height: 0; padding: 0 6px;
+    font-size: clamp(12px, 3.2vw, 14px); font-weight: 700;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .touchSides button.pressed { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); }
+  #touchMenu { grid-column: 1; grid-row: 1; border-color: #22d3ee; color: #67e8f9; }
+  #touchMine { grid-column: 2; grid-row: 1; border-color: #f43f5e; color: #fda4af; }
+  #touchPlace { grid-column: 1; grid-row: 2; border-color: #38bdf8; color: #7dd3fc; }
+  #touchJump { grid-column: 2; grid-row: 2; }
+  #touchSprint { grid-column: 1 / -1; grid-row: 3; }
+  .rc-look-arrows {
+    width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px;
+    touch-action: none; user-select: none; -webkit-user-select: none;
+  }
+  .rc-look-arrows button { height: 38px; font-size: 14px; font-weight: 700; touch-action: none; }
+  .hotbar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+    gap: 6px;
+  }
+  .hotbar button {
+    height: 38px;
+    font-size: 12px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .rc-console {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    height: 100%;
+  }
+  .rc-console-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  #remoteLog {
+    margin: 0;
+    min-height: 290px;
+    max-height: 410px;
+    overflow: auto;
+    white-space: pre-wrap;
+    word-break: break-word;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    font-size: 11.5px;
+    line-height: 1.45;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .rc-cmd-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .rc-cmd-row input {
+    flex: 1;
+    min-width: 0;
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .rc-hint {
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.5;
+  }
+  .rc-hint code {
+    color: #93c5fd;
+    background: var(--bg);
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+</style>
+</head>
+<body>
+<header class="top-bar">
+  <div class="brand">
+    <h1>Minespclone</h1>
+    <span class="sub">Remote Control (WebSocket + Web Serial)</span>
+  </div>
+  <nav>
+    <a class="nav-link" href="home.html">Home</a>
+    <a class="nav-link" href="simulator.html">Simulator</a>
+    <a class="nav-link" href="renderlab.html">Render Lab</a>
+    <a class="nav-link" href="map.html">Map</a>
+    <a class="nav-link" href="flasher.html">Flasher</a>
+    <a class="nav-link active" aria-current="page" href="remote.html">Remote</a>
+    <a class="nav-link" href="doc.html">Docs</a>
+  </nav>
+</header>
+
+<div class="rc-wrap">
+  <section class="rc-card rc-conn-bar">
+    <div class="rc-group">
+      <div class="rc-seg" role="tablist" aria-label="Transport mode">
+        <button id="modeWs" type="button" class="active" role="tab" aria-selected="true">WebSocket</button>
+        <button id="modeSerial" type="button" role="tab" aria-selected="false">Web Serial</button>
+      </div>
+
+      <div id="wsControls" class="rc-group">
+        <input id="wsHost" type="text" value="192.168.4.1" placeholder="192.168.4.1 or minespclone.local" size="22" aria-label="ESP host or IP">
+        <button id="wsConnectBtn" type="button" class="rc-btn primary">Connect WS</button>
+        <label style="font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:4px">
+          <input id="wsAutoReconnect" type="checkbox" checked> Auto-reconnect
+        </label>
+      </div>
+
+      <div id="serialControls" class="rc-group" hidden>
+        <select id="serialBaud" aria-label="Serial baud rate">
+          <option value="115200" selected>115200 baud</option>
+          <option value="74880">74880 baud</option>
+          <option value="230400">230400 baud</option>
+          <option value="460800">460800 baud</option>
+        </select>
+        <button id="serialConnectBtn" type="button" class="rc-btn primary">Connect Serial</button>
+      </div>
+    </div>
+
+    <div class="rc-group">
+      <label style="font-size:12px;color:var(--muted);display:inline-flex;align-items:center;gap:6px">
+        Sens <input id="lookSens" type="range" min="0.4" max="3.0" step="0.1" value="1.0" style="width:78px">
+      </label>
+      <div id="connBadge" class="rc-badge off">DISCONNECTED</div>
+    </div>
+  </section>
+
+  <section class="rc-card rc-telemetry">
+    <div class="rc-pill">Renderer: <span id="stRenderer">--</span></div>
+    <div class="rc-pill">Traversal: <span id="stAdaptive">--</span></div>
+    <div class="rc-pill">LCD FPS: <span id="stFps">--</span></div>
+    <div class="rc-pill">POOL: <span id="stPool">--/--</span></div>
+    <div class="rc-pill">HEAP: <span id="stHeap">--</span></div>
+    <div class="rc-pill">POS: <span id="stPos">0,0,0</span></div>
+    <div class="rc-pill">AIM: <span id="stHit" style="color:#fbbf24">--</span></div>
+    <button type="button" class="rc-btn" onclick="sendCtrl('R:0')">HDDA</button>
+    <button type="button" class="rc-btn" onclick="sendCtrl('R:1')">V-Sweep</button>
+    <button type="button" class="rc-btn" onclick="sendCtrl('R:2')">Plane SoA</button>
+    <button type="button" class="rc-btn" onclick="sendCtrl('R:3')">Plane AoS</button>
+    <label style="display:inline-flex;align-items:center;gap:5px;color:var(--muted)">Packet
+      <select id="planeWidth" onchange="sendCtrl('W:'+this.value)" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 6px">
+        <option>4</option><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option>
+      </select>
+    </label>
+    <button type="button" class="rc-btn" onclick="sendCtrl('T')">Stats [T]</button>
+  </section>
+
+  <div class="rc-grid">
+    <section class="rc-card rc-pad-col">
+      <div id="rcLookPad" class="look-pad">
+        <strong id="rcLookTitle">Click for Pointer Lock Look (or Touch Drag)</strong>
+        <small id="rcLookSub">Works over both WebSocket and Web Serial ($L:dx,dy) · L-Click: Mine · R-Click: Place · ESC: Unlock</small>
+      </div>
+
+      <div id="touchControls">
+        <div id="joystick" aria-label="Move joystick (WASD)">
+          <div id="joyBase"><div id="stick"></div></div>
+        </div>
+        <div class="touchSides">
+          <button id="touchMenu" type="button" class="rc-btn">Menu</button>
+          <button id="touchMine" type="button" class="rc-btn">Mine</button>
+          <button id="touchPlace" type="button" class="rc-btn">Place</button>
+          <button id="touchJump" type="button" class="rc-btn">Jump</button>
+          <button id="touchSprint" type="button" class="rc-btn">Sprint</button>
+        </div>
+      </div>
+
+      <div class="rc-look-arrows" aria-label="Camera yaw and pitch">
+        <button type="button" class="rc-btn" data-rc-bit="64" aria-label="Look left">← Yaw</button>
+        <button type="button" class="rc-btn" data-rc-bit="256" aria-label="Look up">↑ Pitch</button>
+        <button type="button" class="rc-btn" data-rc-bit="512" aria-label="Look down">↓ Pitch</button>
+        <button type="button" class="rc-btn" data-rc-bit="128" aria-label="Look right">→ Yaw</button>
+      </div>
+
+      <div class="hotbar">
+        <button id="b1" type="button" class="rc-btn active" onclick="selBlk(1)">1:Cobble</button>
+        <button id="b2" type="button" class="rc-btn" onclick="selBlk(2)">2:Plank</button>
+        <button id="b3" type="button" class="rc-btn" onclick="selBlk(3)">3:Grass</button>
+        <button id="b4" type="button" class="rc-btn" onclick="selBlk(4)">4:Glass</button>
+        <button id="b5" type="button" class="rc-btn" onclick="selBlk(5)">5:Cactus</button>
+      </div>
+
+      <div class="rc-hint">
+        Keyboard: <code>WASD</code> move · <code>↑↓←→</code> camera yaw/pitch · <code>Space</code> jump / double-tap fly · <code>Shift</code> sprint · <code>E</code> mine · <code>Q</code> place · <code>1-5</code> blocks · <code>M</code> menu · <code>/</code> console.
+        In <strong>Web Serial</strong> mode, pointer-lock mouse movement streams as <code>$L:dx,dy</code> and held keys/arrows stream as <code>$K:mask</code>.
+      </div>
+    </section>
+
+    <section class="rc-card rc-console" aria-label="ESP device console">
+      <div class="rc-console-head">
+        <div><strong>ESP Console</strong> <small id="consoleSource" style="color:var(--muted);margin-left:6px">Disconnected</small></div>
+        <div class="rc-group">
+          <div class="rc-seg" role="group" aria-label="Console source filter" style="padding:2px">
+            <button type="button" class="active" data-rc-flt="all" aria-pressed="true" style="padding:3px 8px;font-size:11.5px">All</button>
+            <button type="button" data-rc-flt="ws" aria-pressed="false" style="padding:3px 8px;font-size:11.5px">WS</button>
+            <button type="button" data-rc-flt="serial" aria-pressed="false" style="padding:3px 8px;font-size:11.5px">Serial</button>
+          </div>
+          <button id="remoteTimestamp" type="button" class="rc-btn" aria-pressed="true" style="padding:4px 8px;font-size:11.5px">Time</button>
+          <button id="remoteAutoscroll" type="button" class="rc-btn" aria-pressed="true" style="padding:4px 8px;font-size:11.5px">Auto</button>
+          <button id="remoteClear" type="button" class="rc-btn" style="padding:4px 8px;font-size:11.5px">Clear</button>
+        </div>
+      </div>
+      <pre id="remoteLog" aria-live="polite"></pre>
+      <div id="remoteSuggestions" class="rc-group"></div>
+      <form id="remoteCommandForm" class="rc-cmd-row">
+        <input id="remoteCommand" maxlength="95" autocomplete="off" spellcheck="false" placeholder="/help, /tp, /time ...">
+        <button type="submit" class="rc-btn primary">Send</button>
+      </form>
+    </section>
+  </div>
+</div>
+
+<script>
+const connBadge = document.getElementById('connBadge');
+const rcLookPad = document.getElementById('rcLookPad');
+const rcLookTitle = document.getElementById('rcLookTitle');
+const wsHostInput = document.getElementById('wsHost');
+const wsConnectBtn = document.getElementById('wsConnectBtn');
+const wsAutoReconnect = document.getElementById('wsAutoReconnect');
+const serialConnectBtn = document.getElementById('serialConnectBtn');
+const serialBaud = document.getElementById('serialBaud');
+const lookSens = document.getElementById('lookSens');
+
+let transport = 'ws'; // 'ws' | 'serial'
+let ws = null, reconnectTimer = null, pingT = 0, rtt = 0;
+let serialPort = null, serialReader = null, serialWriter = null, serialReadLoopActive = false;
+let serialWriteQueue = Promise.resolve();
+let kbKeys = 0, joyKeys = 0, touchBtnKeys = 0, remoteKeyMask = 0;
+let lookId = null, lookX = 0, lookY = 0;
+let pendingLookDx = 0, pendingLookDy = 0, lookFlushScheduled = false;
+
+const savedHost = localStorage.getItem('minespclone_ws_host');
+if (savedHost) {
+  wsHostInput.value = savedHost;
+} else if (/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname) || location.hostname.endsWith('.local')) {
+  wsHostInput.value = location.hostname;
+}
+
+function setBadge(cls, text) {
+  connBadge.className = 'rc-badge ' + cls;
+  connBadge.textContent = text;
+}
+
+// ---- Console log ----
+const remoteLogs = [];
+let remoteShowTime = true, remoteAutoScroll = true, remoteFilter = 'all';
+const remoteHistory = [];
+let remoteHistoryIndex = 0;
+
+function remoteLog(line, level = 'INFO', src = 'sys') {
+  remoteLogs.push({ t: new Date().toLocaleTimeString(), line: String(line), level, src });
+  if (remoteLogs.length > 400) remoteLogs.shift();
+  remoteRenderLog();
+}
+function remoteRenderLog() {
+  const o = document.getElementById('remoteLog');
+  const bottom = o.scrollHeight - o.scrollTop - o.clientHeight < 28;
+  o.textContent = remoteLogs
+    .filter(x => remoteFilter === 'all' || x.src === 'sys' || x.src === remoteFilter)
+    .map(x => (remoteShowTime ? '[' + x.t + '] ' : '') + '[' + x.level + '] ' + x.line)
+    .join('\n');
+  if (remoteAutoScroll && bottom) o.scrollTop = o.scrollHeight;
+}
+document.querySelectorAll('[data-rc-flt]').forEach(btn => {
+  btn.onclick = () => {
+    remoteFilter = btn.dataset.rcFlt;
+    document.querySelectorAll('[data-rc-flt]').forEach(b => {
+      b.classList.toggle('active', b === btn);
+      b.setAttribute('aria-pressed', String(b === btn));
+    });
+    remoteRenderLog();
+  };
+});
+document.getElementById('remoteTimestamp').onclick = (e) => {
+  remoteShowTime = !remoteShowTime;
+  e.currentTarget.setAttribute('aria-pressed', String(remoteShowTime));
+  remoteRenderLog();
+};
+document.getElementById('remoteAutoscroll').onclick = (e) => {
+  remoteAutoScroll = !remoteAutoScroll;
+  e.currentTarget.setAttribute('aria-pressed', String(remoteAutoScroll));
+  remoteRenderLog();
+};
+document.getElementById('remoteClear').onclick = () => { remoteLogs.length = 0; remoteRenderLog(); };
+
+// ---- Transport switching ----
+function updateConnectionStatus() {
+  const wsUp = ws && ws.readyState === WebSocket.OPEN;
+  const serUp = !!serialWriter;
+  const cs = document.getElementById('consoleSource');
+  if (wsUp && serUp) {
+    setBadge('ok', 'WS + SERIAL ' + (serialBaud.value || '115200'));
+    if (cs) cs.textContent = 'WS + Serial (' + (transport === 'ws' ? 'WS ctrl' : 'Serial ctrl') + ')';
+  } else if (wsUp) {
+    setBadge('ok', 'WS CONNECTED (' + (wsHostInput.value.trim() || '192.168.4.1') + ')');
+    if (cs) cs.textContent = 'WebSocket';
+  } else if (serUp) {
+    setBadge('ok', 'SERIAL ' + (serialBaud.value || '115200'));
+    if (cs) cs.textContent = 'Web Serial';
+  } else {
+    setBadge('off', 'DISCONNECTED');
+    if (cs) cs.textContent = 'Disconnected';
+  }
+}
+function setTransport(mode) {
+  transport = mode;
+  document.getElementById('modeWs').classList.toggle('active', mode === 'ws');
+  document.getElementById('modeWs').setAttribute('aria-selected', String(mode === 'ws'));
+  document.getElementById('modeSerial').classList.toggle('active', mode === 'serial');
+  document.getElementById('modeSerial').setAttribute('aria-selected', String(mode === 'serial'));
+  document.getElementById('wsControls').hidden = (mode !== 'ws');
+  document.getElementById('serialControls').hidden = (mode !== 'serial');
+  updateConnectionStatus();
+}
+document.getElementById('modeWs').onclick = () => setTransport('ws');
+document.getElementById('modeSerial').onclick = () => setTransport('serial');
+
+// ---- Unified send ----
+const textEncoder = new TextEncoder();
+function sendSerialRaw(str) {
+  if (!serialWriter) return;
+  const bytes = textEncoder.encode(str);
+  serialWriteQueue = serialWriteQueue.then(() => serialWriter ? serialWriter.write(bytes) : undefined).catch(() => {});
+}
+
+function sendCtrl(s) {
+  const wsUp = ws && ws.readyState === WebSocket.OPEN;
+  if (transport === 'ws') {
+    if (wsUp) ws.send(s);
+    else if (serialWriter) sendSerialRaw('$' + s + '\n');
+  } else {
+    if (serialWriter) sendSerialRaw('$' + s + '\n');
+    else if (wsUp) ws.send(s);
+  }
+}
+
+function pushKeys() {
+  const m = kbKeys | joyKeys | touchBtnKeys;
+  if (m !== remoteKeyMask) { remoteKeyMask = m; sendCtrl('K:' + remoteKeyMask); }
+}
+function sendRemoteKeyMask() { remoteKeyMask = kbKeys | joyKeys | touchBtnKeys; sendCtrl('K:' + remoteKeyMask); }
+
+function selBlk(n) {
+  [1, 2, 3, 4, 5].forEach(i => document.getElementById('b' + i).classList.toggle('active', i === n));
+  sendCtrl('B:' + n);
+}
+
+// Coalesce high-rate mouse movement to animation frames (essential for 115200 baud Serial)
+function queueLookDelta(dx, dy) {
+  const s = parseFloat(lookSens.value) || 1.0;
+  pendingLookDx += dx * s;
+  pendingLookDy += dy * s;
+  if (!lookFlushScheduled) {
+    lookFlushScheduled = true;
+    requestAnimationFrame(() => {
+      lookFlushScheduled = false;
+      const ix = Math.round(pendingLookDx);
+      const iy = Math.round(pendingLookDy);
+      pendingLookDx -= ix;
+      pendingLookDy -= iy;
+      if (ix !== 0 || iy !== 0) sendCtrl(`L:${ix},${iy}`);
+    });
+  }
+}
+
+// ---- WebSocket transport ----
+function disconnectWS() {
+  if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+  if (ws) {
+    const old = ws; ws = null;
+    old.onclose = null; old.onerror = null;
+    try { old.close(); } catch (_) {}
+  }
+  wsConnectBtn.textContent = 'Connect WS';
+  updateConnectionStatus();
+}
+
+function connectWS() {
+  disconnectWS();
+  const host = wsHostInput.value.trim() || '192.168.4.1';
+  localStorage.setItem('minespclone_ws_host', host);
+  setBadge('wait', 'WS CONNECTING...');
+  wsConnectBtn.textContent = 'Disconnect';
+  const proto = (location.protocol === 'https:' && !/^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.|127\.|localhost)/.test(host)) ? 'wss://' : 'ws://';
+  try {
+    ws = new WebSocket(proto + host + '/ws');
+  } catch (err) {
+    setBadge('wait', 'WS BLOCKED (HTTPS?)');
+    remoteLog('WebSocket failed: ' + err.message + ' (use HTTP or Web Serial)', 'ERROR');
+    wsConnectBtn.textContent = 'Connect WS';
+    return;
+  }
+  ws.onopen = () => {
+    updateConnectionStatus();
+    remoteLog('Connected to ' + proto + host + '/ws', 'SYSTEM');
+  };
+  ws.onclose = () => {
+    ws = null;
+    wsConnectBtn.textContent = 'Connect WS';
+    if (!serialWriter && wsAutoReconnect.checked) setBadge('wait', 'RECONNECTING...');
+    else updateConnectionStatus();
+    if (wsAutoReconnect.checked) reconnectTimer = setTimeout(connectWS, 1800);
+  };
+  ws.onerror = () => {
+    if (transport === 'ws') setBadge('wait', 'WS ERROR');
+  };
+  ws.onmessage = (e) => handleIncomingMessage(e.data);
+}
+
+wsConnectBtn.onclick = () => { if (ws) disconnectWS(); else connectWS(); };
+
+// ---- Web Serial transport ----
+async function disconnectSerial() {
+  serialReadLoopActive = false;
+  if (serialWriter) {
+    try { await serialWriter.write(textEncoder.encode('$K:0\n')); } catch (_) {}
+    try { serialWriter.releaseLock(); } catch (_) {}
+    serialWriter = null;
+  }
+  if (serialReader) {
+    try { await serialReader.cancel(); } catch (_) {}
+    try { serialReader.releaseLock(); } catch (_) {}
+    serialReader = null;
+  }
+  if (serialPort) {
+    try { await serialPort.close(); } catch (_) {}
+    serialPort = null;
+  }
+  serialConnectBtn.textContent = 'Connect Serial';
+  updateConnectionStatus();
+}
+
+async function connectSerial() {
+  if (!('serial' in navigator)) {
+    remoteLog('Web Serial API requires Chrome, Edge, or Opera over HTTPS or localhost.', 'ERROR');
+    setBadge('wait', 'NO WEB SERIAL');
+    return;
+  }
+  try {
+    serialPort = await navigator.serial.requestPort();
+    const baudRate = parseInt(serialBaud.value, 10) || 115200;
+    await serialPort.open({ baudRate });
+    serialWriter = serialPort.writable.getWriter();
+    serialConnectBtn.textContent = 'Disconnect';
+    updateConnectionStatus();
+    remoteLog('Serial connected at ' + baudRate + ' baud (pointer-lock + arrows active)', 'SYSTEM');
+    readSerialLoop();
+  } catch (err) {
+    remoteLog('Serial connect failed: ' + err.message, 'ERROR');
+    await disconnectSerial();
+  }
+}
+
+async function readSerialLoop() {
+  if (!serialPort || !serialPort.readable) return;
+  serialReadLoopActive = true;
+  const decoder = new TextDecoder();
+  let buf = '';
+  try {
+    serialReader = serialPort.readable.getReader();
+    while (serialReadLoopActive) {
+      const { value, done } = await serialReader.read();
+      if (done) break;
+      if (!value) continue;
+      buf += decoder.decode(value, { stream: true });
+      let idx;
+      while ((idx = buf.indexOf('\n')) >= 0) {
+        const line = buf.slice(0, idx).replace(/\r$/, '');
+        buf = buf.slice(idx + 1);
+        if (line.length) handleIncomingMessage(line, true);
+      }
+    }
+  } catch (err) {
+    if (serialReadLoopActive) remoteLog('Serial read stopped: ' + err.message, 'WARN');
+  } finally {
+    if (serialReadLoopActive) await disconnectSerial();
+  }
+}
+
+serialConnectBtn.onclick = () => { if (serialPort) disconnectSerial(); else connectSerial(); };
+
+// ---- Incoming telemetry & console ----
+function handleIncomingMessage(msg, fromSerial = false) {
+  if (msg.startsWith('H|')) {
+    const box = document.getElementById('remoteSuggestions');
+    if (box) {
+      box.textContent = '';
+      for (const item of msg.slice(2).split('|').filter(Boolean)) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'rc-btn'; b.style.padding = '3px 8px'; b.style.fontSize = '11px';
+        b.textContent = '/' + item;
+        b.onclick = () => { const i = document.getElementById('remoteCommand'); i.value = '/' + item + ' '; i.focus(); };
+        box.appendChild(b);
+      }
+    }
+    return;
+  }
+  if (msg.startsWith('O|')) {
+    const line = msg.slice(2);
+    remoteLog(line, /error|fail|blocked/i.test(line) ? 'ERROR' : /warn/i.test(line) ? 'WARN' : 'WS', fromSerial ? 'serial' : 'ws');
+    return;
+  }
+  if (msg === 'P') {
+    rtt = Math.round(performance.now() - pingT);
+    return;
+  }
+  if (msg.startsWith('C|')) {
+    if (msg.startsWith('C|error|')) remoteLog(msg.slice(8), 'ERROR');
+    else remoteLog(msg.slice(2), 'SYSTEM');
+    return;
+  }
+  if (msg.startsWith('S|')) {
+    const p = msg.split('|');
+    document.getElementById('stFps').textContent = p[1] + (rtt ? ' (' + rtt + 'ms)' : '');
+    document.getElementById('stPool').textContent = p[2] + '/' + p[3];
+    document.getElementById('stHeap').textContent = p[4] + 'KB';
+    document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
+    document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
+    document.getElementById('stRenderer').textContent = ['HDDA', 'V-Sweep', 'Plane SoA', 'Plane AoS'][Number(p[12])] || '--';
+    document.getElementById('stAdaptive').textContent = p[13] || '--';
+    if (p[22] && document.activeElement !== document.getElementById('planeWidth')) document.getElementById('planeWidth').value = p[22];
+    return;
+  }
+  if (fromSerial) {
+    remoteLog(msg, /error|fail|crash/i.test(msg) ? 'ERROR' : /warn/i.test(msg) ? 'WARN' : 'SERIAL', 'serial');
+  }
+}
+
+// Keepalive for held serial keys (firmware expires serial_key_mask after 1500ms) + WS/Serial ping
+setInterval(() => {
+  const wsUp = ws && ws.readyState === WebSocket.OPEN;
+  if (serialWriter && (transport === 'serial' || !wsUp) && remoteKeyMask !== 0) {
+    sendSerialRaw('$K:' + remoteKeyMask + '\n');
+  }
+}, 450);
+
+setInterval(() => {
+  if (transport === 'ws' && ws && ws.readyState === WebSocket.OPEN) {
+    pingT = performance.now(); ws.send('P');
+  }
+}, 2000);
+
+// ---- Command bar ----
+document.getElementById('remoteCommand').addEventListener('input', (e) => {
+  if (transport === 'ws' && ws && ws.readyState === WebSocket.OPEN) {
+    ws.send('H:' + e.target.value.trim().replace(/^\/+/, ''));
+  }
+});
+document.getElementById('remoteCommand').addEventListener('keydown', (e) => {
+  if (e.key === 'Tab') {
+    const b = document.getElementById('remoteSuggestions').querySelector('button');
+    if (b) { e.preventDefault(); b.click(); }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    remoteHistoryIndex = Math.max(0, remoteHistoryIndex - 1);
+    e.currentTarget.value = remoteHistory[remoteHistoryIndex] || '';
+  } else if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    remoteHistoryIndex = Math.min(remoteHistory.length, remoteHistoryIndex + 1);
+    e.currentTarget.value = remoteHistory[remoteHistoryIndex] || '';
+  }
+});
+document.getElementById('remoteCommandForm').onsubmit = (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('remoteCommand');
+  const v = inp.value.trim();
+  if (!v) return;
+  remoteHistory.push(v);
+  if (remoteHistory.length > 80) remoteHistory.shift();
+  remoteHistoryIndex = remoteHistory.length;
+  const wsUp = ws && ws.readyState === WebSocket.OPEN;
+  if ((transport === 'ws' && wsUp) || (!serialWriter && wsUp)) {
+    if (!v.startsWith('/') || v.length > 95) { remoteLog('WS commands must start with / (max 95 chars)', 'ERROR'); return; }
+    ws.send('C:' + v);
+  } else if (serialWriter) {
+    sendSerialRaw(v + '\n');
+  } else {
+    remoteLog('Disconnected (connect WebSocket or Web Serial)', 'ERROR'); return;
+  }
+  remoteLog('> ' + v, 'CMD');
+  inp.value = '';
+};
+
+// ---- Keyboard & button controls ----
+const KEY_BITS = {
+  KeyW: 1, KeyS: 2, KeyA: 4, KeyD: 8, Space: 16, Enter: 16, ShiftLeft: 32, ShiftRight: 32,
+  ArrowLeft: 64, ArrowRight: 128, ArrowUp: 256, ArrowDown: 512
+};
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  if (e.code === 'Slash') {
+    e.preventDefault();
+    kbKeys = 0; touchBtnKeys = 0; resetJoy(); pushKeys();
+    document.exitPointerLock?.();
+    document.getElementById('remoteCommand').focus();
+    return;
+  }
+  if (e.code === 'KeyT') { e.preventDefault(); sendCtrl('T'); return; }
+  if (e.code === 'KeyM') { sendCtrl('A:MENU'); return; }
+  if (e.code === 'KeyE') { sendCtrl('A:M'); return; }
+  if (e.code === 'KeyQ') { sendCtrl('A:P'); return; }
+  if (e.code === 'Digit1') { selBlk(1); return; }
+  if (e.code === 'Digit2') { selBlk(2); return; }
+  if (e.code === 'Digit3') { selBlk(3); return; }
+  if (e.code === 'Digit4') { selBlk(4); return; }
+  if (e.code === 'Digit5') { selBlk(5); return; }
+  const bit = KEY_BITS[e.code];
+  if (bit) {
+    e.preventDefault();
+    kbKeys |= bit;
+    pushKeys();
+  }
+});
+
+window.addEventListener('keyup', (e) => {
+  const bit = KEY_BITS[e.code];
+  if (bit) { kbKeys &= ~bit; pushKeys(); }
+});
+
+// ---- Virtual joystick (ported from simulator.html) ----
+const joyEl = document.getElementById('joystick');
+const joyBase = document.getElementById('joyBase');
+const stickEl = document.getElementById('stick');
+let joyId = null, joyX = 0, joyY = 0;
+function resetJoy() {
+  joyId = null; joyKeys = 0; pushKeys();
+  joyBase.style.left = joyBase.style.top = '50%';
+  stickEl.style.transform = 'translate(-50%,-50%)';
+}
+function joystickMove(e) {
+  const radius = 36;
+  let x = (e.clientX - joyX) / radius, y = (e.clientY - joyY) / radius;
+  const len = Math.max(1, Math.hypot(x, y));
+  x /= len; y /= len;
+  stickEl.style.transform = `translate(calc(-50% + ${x * radius}px),calc(-50% + ${y * radius}px))`;
+  const dz = 0.28;
+  let mask = 0;
+  if (-y > dz) mask |= 1;
+  if (y > dz) mask |= 2;
+  if (-x > dz) mask |= 4;
+  if (x > dz) mask |= 8;
+  if (mask !== joyKeys) { joyKeys = mask; pushKeys(); }
+}
+joyEl.onpointerdown = e => {
+  if (joyId !== null) return;
+  e.preventDefault(); joyId = e.pointerId; joyX = e.clientX; joyY = e.clientY;
+  const r = joyEl.getBoundingClientRect();
+  joyBase.style.left = (joyX - r.left) + 'px';
+  joyBase.style.top = (joyY - r.top) + 'px';
+  joyEl.setPointerCapture(joyId);
+  joystickMove(e);
+};
+joyEl.onpointermove = e => { if (e.pointerId === joyId) joystickMove(e); };
+joyEl.onpointerup = joyEl.onpointercancel = joyEl.onlostpointercapture = e => { if (e.pointerId === joyId) resetJoy(); };
+
+function bindHoldBtn(el, bit) {
+  let pid = null;
+  const end = e => { if (e.pointerId !== pid) return; pid = null; touchBtnKeys &= ~bit; el.classList.remove('pressed', 'active'); pushKeys(); };
+  el.onpointerdown = e => { e.preventDefault(); pid = e.pointerId; el.setPointerCapture(pid); touchBtnKeys |= bit; el.classList.add('pressed', 'active'); pushKeys(); };
+  el.onpointerup = el.onpointercancel = el.onlostpointercapture = end;
+}
+bindHoldBtn(document.getElementById('touchJump'), 16);
+bindHoldBtn(document.getElementById('touchSprint'), 32);
+document.querySelectorAll('button[data-rc-bit]').forEach(btn => bindHoldBtn(btn, Number(btn.dataset.rcBit)));
+
+function bindTapBtn(id, fn) {
+  const el = document.getElementById(id);
+  el.onpointerdown = e => { e.preventDefault(); el.classList.add('pressed'); fn(); };
+  el.onpointerup = el.onpointercancel = el.onpointerleave = () => el.classList.remove('pressed');
+}
+bindTapBtn('touchMenu', () => sendCtrl('A:MENU'));
+bindTapBtn('touchMine', () => sendCtrl('A:M'));
+bindTapBtn('touchPlace', () => sendCtrl('A:P'));
+
+window.addEventListener('blur', () => { kbKeys = 0; touchBtnKeys = 0; resetJoy(); lookId = null; pushKeys(); });
+
+// ---- Pointer Lock & pointerId-locked Touch Drag Look ----
+rcLookPad.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch') {
+    if (lookId === null) { e.preventDefault(); lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; rcLookPad.setPointerCapture(lookId); }
+    return;
+  }
+  if (document.pointerLockElement === rcLookPad) {
+    sendCtrl(e.button === 2 ? 'A:P' : 'A:M');
+    return;
+  }
+  if (rcLookPad.requestPointerLock) { try { rcLookPad.requestPointerLock(); } catch (_) {} }
+  if (e.button === 0) { lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY; rcLookPad.setPointerCapture(lookId); }
+  else if (e.button === 2) sendCtrl('A:P');
+});
+rcLookPad.addEventListener('contextmenu', (e) => e.preventDefault());
+
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === rcLookPad;
+  rcLookPad.classList.toggle('locked', locked);
+  rcLookTitle.textContent = locked
+    ? 'Pointer Locked! L-Click: Mine · R-Click: Place · ESC: Unlock'
+    : 'Click for Pointer Lock Look (or Touch Drag)';
+});
+
+rcLookPad.addEventListener('pointermove', (e) => {
+  if (document.pointerLockElement === rcLookPad) {
+    const dx = e.movementX * 3.2, dy = -e.movementY * 2.8;
+    if (dx !== 0 || dy !== 0) queueLookDelta(dx, dy);
+  } else if (e.pointerId === lookId) {
+    const dx = (e.clientX - lookX) * 3.6, dy = -(e.clientY - lookY) * 3.2;
+    lookX = e.clientX; lookY = e.clientY;
+    if (dx !== 0 || dy !== 0) queueLookDelta(dx, dy);
+  }
+});
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  rcLookPad.addEventListener(ev, (e) => { if (e.pointerId === lookId) lookId = null; });
+}
+</script>
+</body>
+</html>
