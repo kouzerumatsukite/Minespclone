@@ -1,3 +1,8 @@
+# V64k — AGENTS.md and DEVELOPMENT.md follow the changelog fragment workflow
+**Timestamp:** 2026-12-17 20:40 WITA (UTC+08:00)
+Docs only. AGENTS.md's rules and DEVELOPMENT.md's intro and checklist no longer tell agents to edit docs/CHANGELOG.md, docs/version_history/ or MINESPCLONE_VERSION by hand; they point to docs/changes/ instead.
+Details: [V64k_agents-changelog-rule.md](version_history/V64k_agents-changelog-rule.md)
+
 # V64j — Version IDs assigned on merge (changelog fragments + Version bump workflow)
 **Timestamp:** 2026-12-17 19:42 WITA (UTC+08:00)
 PRs no longer pick a version number: each adds docs/changes/<name>.md, and .github/workflows/version-bump.yml (tools/release_bump.py) assigns the next ID on merge, writes the changelog entry and version_history note, bumps MINESPCLONE_VERSION and the DEVELOPMENT.md header, replaces the ID placeholder and regenerates MAP.md. Pages deploy now runs after it. Tools and CI only; firmware code unchanged.
