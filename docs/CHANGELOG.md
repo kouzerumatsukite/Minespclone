@@ -35,6 +35,11 @@ Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63hv — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
+**Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)
+Each plane has its own page (Plane k rows): Mux high, offset and start line nudges on top of the worked-out values, and its own Plane time (or "same", following Plane time), so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows, each held as long as it needs; /oled2.cfg v14. (First opened as V63hc.)
+Details: [V63hv_Plane_Pages.md](version_history/V63hv_Plane_Pages.md)
+
 # V63ht — Texel cache: texture colours from a small RAM cache
 **Timestamp:** 2026-12-17 15:45 WITA (UTC+08:00)
 Textured pixels no longer read their palette index from the flash atlases one byte at a time: `texelRead()` keeps a small cache (like the plane sweep's voxel cache), 64 sets × 1..4 ways, each entry one 4-texel word of a face plus its tag, used by HDDA and by `sweepShade` (V-Sweep, Plane SoA / AoS). New Render > Texture Cache row: Off / 320 B / 640 B (default) / 960 B / 1280 B, heap-allocated, saved at settings byte +24; hits over 72 host views 91.5 / 98.2 / 99.5 / 99.9 %. Crosshair moved to Display settings (Render pages hold 8 rows). Pictures unchanged. ESP8266 Arduino build: IRAM −4 B, BSS +16 B plus the size picked on the heap, flash code +1,244 B. Host tests and firmware compile only; not flashed.

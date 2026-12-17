@@ -128,6 +128,25 @@ int main() {
   oled2::demo_row = oled2::R_PLANE2; val(1);                           // row hidden: adjust lands elsewhere
   CHECK(oled2::rowVisible(oled2::demo_row, oled2::live));
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 2);
+  // V63hv: a plane's page. A value key on "Plane 1 rows" opens it (logged), Left/Right stay on the page, a nudge goes
+  // out with plane 1's commands, a value key on Back returns to "Plane 1 rows".
+  oled2::demo_row = oled2::R_PSUB1; val(1);
+  CHECK(oled2::demo_row == oled2::rowMuxHigh(1) && Serial.out.find("[OLED2] lab row: P1 Mux high") != std::string::npos);
+  row(1); CHECK(oled2::demo_row == oled2::pageRow(1, oled2::PG_OFFSET));
+  val(1); CHECK(oled2::live.offset_adj[1] == 1 && oled2::cur.offset_adj[1] == 1 && oled2::live.offset_adj[0] == 0);
+  CHECK(Serial.out.find("[OLED2] lab P1 Offset: +0 (D3 00) -> +1 (D3 01)") != std::string::npos);
+  val(-1); CHECK(oled2::live.offset_adj[1] == 0);
+  row(1); row(1); CHECK(oled2::demo_row == oled2::pageRow(1, oled2::PG_TIME));   // V63hv: Time before Back
+  { const uint16_t pt = oled2::live.plane_t10, up = oled2::planeTimeStep(pt, 1);   // from "same": one step above Plane time
+    char was[16], now[16]; oled2::planeTimeText(pt, was, sizeof was); oled2::planeTimeText(up, now, sizeof now);
+    val(1); CHECK(oled2::live.plane_t10k[1] == up && oled2::cur.plane_t10k[1] == up && oled2::live.plane_t10k[0] == oled2::PT_SAME);
+    CHECK(Serial.out.find(std::string("[OLED2] lab P1 Time: same ") + was + " -> " + now) != std::string::npos);
+    val(-1); CHECK(oled2::live.plane_t10k[1] == oled2::planeTimeStep(up, -1)); }   // its own time
+  oled2::demo_row = oled2::pageRow(1, oled2::PG_TIME); oled2::live.plane_t10k[1] = oled2::PT_SAME;
+  row(1); CHECK(oled2::demo_row == oled2::pageRow(1, oled2::PG_BACK));
+  row(1); CHECK(oled2::demo_row == oled2::rowMuxHigh(1));                   // wraps on the page
+  row(-1); val(-1); CHECK(oled2::demo_row == oled2::R_PSUB1);                // Back
+  row(1); CHECK(oled2::demo_row == oled2::R_MUX_LOW);                         // the main list again
   // Moving demo: blocking transport draws a new frame each pass.
   oled2::demo_row = oled2::R_DEMO; while (oled2::live.demo != oled2::D_MOTION_RIGHT) val(1);
   { const uint32_t f0 = oled2::demo_frame; oled2::service(); oled2::service(); CHECK(oled2::demo_frame == f0 + 2); }
@@ -160,7 +179,7 @@ int main() {
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 11 && h[4] == 30); f.close(); } }   // V63gs: version 11, 30 B
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 14 && h[4] == 48); f.close(); } }   // V63hv: version 14, 48 B
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
   // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the default (10 MHz since V63fg);
@@ -203,6 +222,33 @@ int main() {
     CHECK(Serial.out.find("[OLED2] I2C clock 1000 kHz") != std::string::npos);
     oled2::sessionEnd(); CHECK(oled.i2c_hz == 400000UL && !oled2::sessionActive());
     oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
+  // V63hv: a version 11 file (one Mux high, then the spare byte) gives every plane that Mux high.
+  { oled2::Settings v11 = oled2::saved; v11.mux_high[0] = 48; v11.mux_high[1] = 0;
+    File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 11, (uint8_t)(oled2::gameplay ? 1 : 0), oled2::SETTINGS_V11_SIZE};
+    f.write(h, 5); f.write((const uint8_t*)&v11, oled2::SETTINGS_V11_SIZE); f.close();
+    const oled2::Settings keep = oled2::saved;
+    oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
+    CHECK(oled2::saved.mux_high[0] == 48 && oled2::saved.mux_high[1] == 48 && oled2::saved.mux_high[2] == 48 && oled2::saved.mux_high[3] == 48);
+    oled2::saved = keep; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
+  // V63hv: a version 12 file (Mux high per plane, no nudges) keeps its Mux highs, nudges 0.
+  { oled2::Settings v12 = oled2::saved; v12.mux_high[0] = 64; v12.mux_high[1] = 48; v12.offset_adj[1] = 5; v12.start_adj[2] = 7;
+    File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 12, (uint8_t)(oled2::gameplay ? 1 : 0), oled2::SETTINGS_V12_SIZE};
+    f.write(h, 5); f.write((const uint8_t*)&v12, oled2::SETTINGS_V12_SIZE); f.close();
+    const oled2::Settings keep = oled2::saved;
+    oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
+    CHECK(oled2::saved.mux_high[0] == 64 && oled2::saved.mux_high[1] == 48 && oled2::saved.offset_adj[1] == 0 && oled2::saved.start_adj[2] == 0);
+    oled2::saved = keep; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
+  // V63hv: a version 13 file (no per-plane time) keeps its nudges, every plane on "same".
+  { oled2::Settings v13 = oled2::saved; v13.offset_adj[1] = 5; v13.plane_t10k[1] = 300;
+    File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 13, (uint8_t)(oled2::gameplay ? 1 : 0), oled2::SETTINGS_V13_SIZE};
+    f.write(h, 5); f.write((const uint8_t*)&v13, oled2::SETTINGS_V13_SIZE); f.close();
+    const oled2::Settings keep = oled2::saved;
+    oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad();
+    CHECK(oled2::saved.offset_adj[1] == 5 && oled2::saved.plane_t10k[1] == oled2::PT_SAME && !oled2::planeTimeOwn(oled2::saved));
+    // and a version 14 file keeps a plane's own time
+    oled2::saved.plane_t10k[1] = 300; oled2::live = oled2::saved; CHECK(oled2::settingsSave());
+    oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.plane_t10k[1] == 300);
+    oled2::saved = keep; oled2::live = oled2::saved; CHECK(oled2::settingsSave()); }
   // V63fk: the default (owner's) setup runs: Park with the HUD rows parked, pages from the bottom, release at page 4.
   { const oled2::Settings keep = oled2::saved;
     CHECK(oled2::sessionBegin(oled2::settingsDefault(), false) && oled2::cur.bits == 2 && oled2::cur.mux_sync == oled2::MUX_PARK);
@@ -314,7 +360,7 @@ int main() {
       oled2::cur = oled2::live; }
     // V63gs: Mux high 48 with the owner's Park (Beam Up, offset 16, start 48, Mux low 16) on I2C: once parked, each
     // plane is A8 2F D3 00 40 + contrast, then the park with its own mapping, A8 0F D3 10 70.
-    { oled2::cur.mux_sync = oled2::MUX_PARK; oled2::cur.scan_flip = 0; oled2::cur.mux_high = 48; oled2::cur.mux_low = 16;
+    { oled2::cur.mux_sync = oled2::MUX_PARK; oled2::cur.scan_flip = 0; for (int k = 0; k < oled2::MAX_PLANES; ++k) oled2::cur.mux_high[k] = 48; oled2::cur.mux_low = 16;
       oled2::cur.disp_offset = 16; oled2::cur.start_line = 48; oled2::cur.mux_hold_us = 20000; oled2::cur.release_page = 0;
       oled2::present(); oled.ncmds = 0; oled2::present();
       const int nb = oled2::cur.bits; CHECK(oled.ncmds == nb * 12);
@@ -335,12 +381,30 @@ int main() {
       oled2::cur.mux_sync = oled2::MUX_OFF; oled.ncmds = 0; oled2::present();
       CHECK(oled.ncmds == nb * 2 && oled.cmds[0] == 0x81);
       oled.ncmds = 0; oled2::sendSetup(); CHECK(sentCommand(0xA8, 0x2F) && sentCommand(0xD3, 0x00));
+      // V63hv: plane 0 on all 64 rows (game + HUD), the others on 48. Park: plane 0 is A8 3F D3 10 70 + contrast, the
+      // others A8 2F D3 00 40 + contrast, each then parked; Mux sync Off sends the same per plane without the park.
+      oled2::cur.mux_high[0] = 64; oled2::cur.mux_sync = oled2::MUX_PARK; oled2::cur.release_page = 0;
+      oled2::present(); oled.ncmds = 0; oled2::present();
+      CHECK(oled.ncmds == nb * 12);
+      for (int k = 0; k < nb && oled.ncmds == nb * 12; ++k) {
+        const uint8_t* c = oled.cmds + k * 12;
+        const uint8_t a8 = k ? 0x2F : 0x3F, d3 = k ? 0 : 16, sl = k ? 0x40 : 0x70;
+        CHECK(c[0] == 0xA8 && c[1] == a8 && c[2] == 0xD3 && c[3] == d3 && c[4] == sl && c[5] == 0x81 &&
+              c[6] == oled2::cur.contrast[k] && c[7] == 0xA8 && c[8] == 0x0F && c[9] == 0xD3 && c[10] == 16 && c[11] == 0x70);
+      }
+      oled2::cur.mux_sync = oled2::MUX_OFF; oled.ncmds = 0; oled2::present();
+      CHECK(oled.ncmds == nb * 7);
+      for (int k = 0; k < nb && oled.ncmds == nb * 7; ++k) {
+        const uint8_t* c = oled.cmds + k * 7;
+        CHECK(c[0] == 0xA8 && c[1] == (k ? 0x2F : 0x3F) && c[2] == 0xD3 && c[3] == (k ? 0 : 16) && c[4] == (k ? 0x40 : 0x70) && c[5] == 0x81);
+      }
+      oled.ncmds = 0; oled2::sendSetup(); CHECK(sentCommand(0xD3, 16) && !sentCommand(0xA8, 0x2F));   // plane 0's mapping
       oled2::cur = oled2::live; }
     // V63gs: the SPI stream slots for the same setup (host: buildStreams only, no SPI): head, unpark and the park hold
     // exactly those commands (no delayed transaction with Beam Up), and the 7-command slots fit at the fastest clock.
     { uint8_t* keep = oled2::stream_buf; static uint8_t sb[4096]; oled2::stream_buf = sb;
       const oled2::Settings back = oled2::cur;
-      oled2::cur.mux_high = 48; oled2::cur.mux_low = 16; oled2::cur.scan_flip = 0; oled2::cur.disp_offset = 16; oled2::cur.start_line = 48;
+      for (int k = 0; k < oled2::MAX_PLANES; ++k) oled2::cur.mux_high[k] = 48; oled2::cur.mux_low = 16; oled2::cur.scan_flip = 0; oled2::cur.disp_offset = 16; oled2::cur.start_line = 48;
       oled2::cur.mux_hold_us = 20000; oled2::cur.spi_clock = oled2::SPI_CLOCK_COUNT - 1;   // 80 MHz: the longest holds
       static uint8_t want[128]; const uint8_t addr = display_oled_addr;
       for (int mode = 0; mode < 2; ++mode) {
