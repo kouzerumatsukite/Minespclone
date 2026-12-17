@@ -1,9 +1,9 @@
-# V63hw — Grey Settings: the grey tuning rows as an ordinary menu page
+# V63hy — Grey Settings: the grey tuning rows as an ordinary menu page
 
 **Timestamp:** 2026-12-17 15:21 WITA (UTC+08:00)
 
 The owner asked for a way to change the grey OLED tuning without entering grayscale mode, from the ordinary menu UI,
-with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63hv (plane pages, PR 13). First written as V63gz, then V63hd; renumbered to V63hw after main moved on and PR 13 became V63hv.
+with the list shared with the tuning demo's menu so nothing is duplicated. Built on V63hv (plane pages, PR 13). First written as V63gz, then V63hd and V63hw; renumbered to V63hy after PR 13 (V63hv) and PR 31 (V63hx) were merged.
 
 ## Menu
 - **Others > Experimental > OLED Special Mode > Grey Settings** (new, between Tuning Demo and SPI Probe).

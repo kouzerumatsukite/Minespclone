@@ -1,4 +1,4 @@
-// V63hw: OLED Special Mode > Grey Settings. The tuning demo's rows (oled2::Row) as an ordinary menu page: the same
+// V63hy: OLED Special Mode > Grey Settings. The tuning demo's rows (oled2::Row) as an ordinary menu page: the same
 // list in the same order with the demo's own labels and values, Left/Right change `live` only (no grey session),
 // held keys repeat only where the demo repeats, rows hide and show with the bit depth, Apply saves to /oled2.cfg (the
 // demo then starts from it), Back drops what was not applied. The page is longer than the 8 rows the renderers hold,
@@ -121,7 +121,7 @@ int main() {
   CHECK(rowOfSetting(oled2::R_PSUB2) > rowOfSetting(oled2::R_PSUB1) && rowOfSetting(oled2::R_PSUB1) > 0);
   for (uint8_t r = oled2::R_PAGE; r < oled2::R_COUNT; ++r) CHECK(rowOfSetting(r) < 0);   // page rows: not on the main list
 
-  // ---- V63hw: "Plane k rows" opens plane k's page (Mux high, Offset, Start, Time, Back), like the demo ---------------------
+  // ---- V63hy: "Plane k rows" opens plane k's page (Mux high, Offset, Start, Time, Back), like the demo ---------------------
   { const int psub = rowOfSetting(oled2::R_PSUB1); menu_cursor = (int8_t)psub;
     { Built b = build(); CHECK(itemLabel(b, psub) == "Plane 1 rows"); }
     handleMenuAction(0, 1, false);                                      // Right opens the page

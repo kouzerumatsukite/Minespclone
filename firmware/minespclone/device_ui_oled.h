@@ -254,7 +254,7 @@ static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the pla
   menuAssignTftDescriptions(sharedItems, count);
   char description1[160];
   char description2[2] = "";
-  const int base = menu_window_base;                   // V63hw: sharedItems[] is a window of the page from this row
+  const int base = menu_window_base;                   // V63hy: sharedItems[] is a window of the page from this row
   menuPlainDescription(sharedItems[(int)menu_cursor - base], description1, sizeof(description1));
   oled_menu_row1_w = OledMenuCanvas::textWidthSmall(description1);
   oled_menu_row2_w = 0;

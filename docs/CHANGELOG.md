@@ -1,7 +1,12 @@
-# V63hw — Grey Settings: grey tuning rows in the ordinary menu; demo keys Up/Down = row, Left/Right = value
-**Timestamp:** 2026-12-17 15:29 WITA (UTC+08:00)
+# V63hy — Grey Settings: grey tuning rows in the ordinary menu; demo keys Up/Down = row, Left/Right = value
+**Timestamp:** 2026-12-17 18:02 WITA (UTC+08:00)
 OLED Special Mode > Grey Settings lists the tuning demo's own rows and plane pages (shared list, no duplicates) as a normal menu page: Left/Right change them without entering grey mode, Apply saves /oled2.cfg, Back drops changes; long menu pages scroll as an 8-row window. Tuning demo keys: Up/Down pick the row, Left/Right change the value.
-Details: [V63hw_Grey_Settings_Menu.md](version_history/V63hw_Grey_Settings_Menu.md)
+Details: [V63hy_Grey_Settings_Menu.md](version_history/V63hy_Grey_Settings_Menu.md)
+
+# V63hx — Dual wiring OLED keeps updating after the TFT starts
+**Timestamp:** 2026-12-17 17:55 WITA (UTC+08:00)
+On the dual wiring (OLED on SDA 2 / SCL 12 beside the TFT), the OLED showed one menu frame and then never changed: the TFT's `SPI.begin()` switches GPIO12 to HSPI MISO, so the bit-banged I2C could no longer drive SCL. `displayReclaimOledPins()` now gives the OLED pins the TFT does not use back to GPIO right after `lcd.init()`. In `esp8266emu` (owner's fork) the OLED went from 2,048 to 52,576 data bytes in 6 s and shows the live menu. ESP8266 Arduino build: IRAM and BSS unchanged, flash code +256 B. Not flashed.
+Details: [V63hx_Dual_Oled_Gpio12.md](version_history/V63hx_Dual_Oled_Gpio12.md)
 
 # V63hv — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
 **Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)
