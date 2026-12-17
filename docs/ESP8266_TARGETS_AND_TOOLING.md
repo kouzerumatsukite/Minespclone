@@ -48,7 +48,7 @@ Files added under `nonos8266/` (`nonos_boot.c`, `main.cpp`, `build-nonos.sh`, `b
 
 ---
 
-## 3. Headless LX106 Emulation (`digitake/esp8266-emulator`)
+## 3. Headless LX106 Emulation (`digitake/esp8266-emulator`, owner's fork `kouzerumatsukite/esp8266-emulator-gui`)
 
 All three targets were test-booted as 4 MiB flash images in [`digitake/esp8266-emulator`](https://github.com/digitake/esp8266-emulator) (C-based Xtensa LX106 interpreter built around Arduino 3.1.2 / NONOS SDK):
 
@@ -72,7 +72,14 @@ All three targets were test-booted as 4 MiB flash images in [`digitake/esp8266-e
   | ![Main menu](emulator/V63ht_arduino_main_menu.png) | ![New World page](emulator/V63ht_arduino_new_world_page.png) | ![Arduino gameplay](emulator/V63ht_arduino_gameplay.png) | ![nosdk8266 gameplay](emulator/V63ht_nosdk_gameplay.png) |
 
   The `nosdk8266` capture shows a Desert world because one scripted press changed the Preset row before Start (see `AGENTS.md`). The main menu capture also shows the title bar's `1/7` counter covering the end of `Minespclone V63ht`.
-- **Verification boundary:** Emulator boot verifies LX106 startup, `eboot`/v1 headers, RF-cal init, LittleFS flash ops, EEPROM, boot heap, and virtual HSPI ST7735 rendering, but does **not** validate physical RF radio, real ST7735/SSD1306 hardware timing, or bit-banged USB low-speed host on real ESP8266 hardware.
+- **Owner's fork (V63ht, 2026-12-17):** [`kouzerumatsukite/esp8266-emulator-gui`](https://github.com/kouzerumatsukite/esp8266-emulator-gui) (`946c5d2`, three commits on `c4c840d`) has the HSPI and ST7735 support built in, so no patch is needed; `make` builds the headless `build/esp8266emu` with no warnings and no SDL2 (the SDL2 window from `make gui` was not tried). With the same flags and key script, its ST7735 captures and counters are bit-identical to patched upstream for the V63ht menu, Arduino gameplay and `nosdk8266` gameplay. It also decodes an I2C SSD1306 (`--ssd1306-sda 13 --ssd1306-scl 12 --ssd1306-out oled.ppm`): the firmware's probe reports `SSD1306 on the SPI header (SDA 13, SCL 12, 0x3C), 2-bit capable`, the menus and gameplay run on the OLED (15–23 FPS emulated), and Experimental > OLED Special Mode > Demo shows four grey levels over I2C (about 83 planes/s) and over the dual-SPI FIFO transport (about 173 planes/s, `5,731,621 B` HSPI TX). On the dual wiring (SDA 2 / SCL 12 plus TFT) the OLED got one frame (`2,048` data bytes) and then stayed black while the TFT kept running: the TFT's `SPI.begin()` switches GPIO12 to HSPI MISO, so the bit-banged SCL stops. That is a firmware issue that real hardware should show too.
+
+  Virtual SSD1306 captures (128x64, shown at 4x):
+
+  | OLED menu (`yb` colours) | OLED gameplay | Grey demo over SPI (`--ssd1306-color white`) |
+  | :---: | :---: | :---: |
+  | ![OLED menu](emulator/V63ht_fork_oled_menu.png) | ![OLED gameplay](emulator/V63ht_fork_oled_gameplay.png) | ![Grey OLED shade bands](emulator/V63ht_fork_oled_grey_spi.png) |
+- **Verification boundary:** Emulator boot verifies LX106 startup, `eboot`/v1 headers, RF-cal init, LittleFS flash ops, EEPROM, boot heap, virtual HSPI ST7735 rendering and (in the fork) virtual SSD1306 rendering, but does **not** validate physical RF radio, real ST7735/SSD1306 hardware timing, or bit-banged USB low-speed host on real ESP8266 hardware.
 
 ---
 
