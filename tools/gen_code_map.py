@@ -106,7 +106,7 @@ LOOKUP=[
 ('/files browser','device_files.h: filesApiList, filesApiRead, filesApiDownload, fileRoutes; tests in tests/files/'),
 ('Streaming failures and retries','world.h: chunkFail* helpers, streamRetryOneFailed, loadSubChunkResult; tests/cpp/streaming_failure_test.cpp'),
 ('Version numbers, changelog on merge','docs/changes/README.md, tools/release_bump.py, .github/workflows/version-bump.yml'),
-('Bare-metal ESP32 (nosdk32)','nosdk32/nosdk32_boot.c: call_start_cpu0, nosdk32_vspi_*, nosdk_flash_*; nosdk32/build-nosdk32.sh; shims in nosdk32/shim/'),
+('Bare-metal ESP32 (nosdk32)','nosdk32/nosdk32_boot.c: call_start_cpu0, nosdk32_clock_init, nosdk32_partitions_init, nosdk32_vspi_*, nosdk_flash_*; nosdk32/build-nosdk32.sh; shims in nosdk32/shim/'),
 ('Project status / roadmap','docs/DEVELOPMENT.md (live board, web/status.html), docs/ROADMAP.md'),
 ]
 def syms(path,mode):
