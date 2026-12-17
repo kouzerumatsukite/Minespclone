@@ -52,6 +52,8 @@ SECTIONS
     __init_array_start = ABSOLUTE(.);
     KEEP(*(SORT(.init_array.*)))
     KEEP(*(.init_array))
+    KEEP(*(SORT(.ctors.*)))
+    KEEP(*(.ctors))
     __init_array_end = ABSOLUTE(.);
     . = ALIGN(4);
     _irom0_text_end = ABSOLUTE(.);

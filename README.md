@@ -205,6 +205,10 @@ The firmware enables `MINESPCLONE_FONT_ASSETS_MINIMAL` and includes only the Nx7
 
 For an SDK-free ESP8266 build with ~64 KiB free DRAM heap, real HSPI ST7735 + USB host ISR, LittleFS world storage on raw SPI flash, and selectable `MAIN_MHZ` (`52`, `80`, `115`, `160`, `173`, `231`, `320` MHz), see **[nosdk8266/README.md](nosdk8266/README.md)** (`nosdk8266\build-nosdk.bat` on Windows or `./nosdk8266/build-nosdk.sh` on Linux/WSL2).
 
+##### Option D: Experimental Minimal `ESP8266_NONOS_SDK` (`nonos8266`, Wi-Fi + raw lwIP2)
+
+For a lightweight Wi-Fi ESP8266 build that drops Arduino `core.a`, `LovyanGFX`, `ESPAsyncWebServer`, `ESPAsyncTCP`, `mDNS`, and `DNSServer` in favor of Espressif's `ESP8266_NONOS_SDK` + raw `lwIP2` HTTP/WebSocket + bare-metal HSPI ST7735 + LittleFS (~39.6 KiB free DRAM at boot, 85% IRAM), see **[nonos8266/README.md](nonos8266/README.md)** (`nonos8266\build-nonos.bat` on Windows or `./nonos8266/build-nonos.sh` on Linux/WSL2).
+
 ---
 
 ### 4. How to Launch & Connect
@@ -221,7 +225,7 @@ For an SDK-free ESP8266 build with ~64 KiB free DRAM heap, real HSPI ST7735 + US
 3. **Start a World & Play:**
    * In the menu, select **`Play Game`** → **`Continue World`** or **`New World >`** → **`START NEW WORLD!`**.
    * **Browser Controls:** `W/A/S/D` to move, `Space` to jump, `Shift` to sprint, click/drag on the look pad to aim, `E` / Left-Click to mine, `Q` / Right-Click to place, `1–3` to switch blocks, and `M` to save and return to the menu.
-   * **Serial Monitor Controls (`115200` baud):** `W/A/S/D` to move/navigate, `I/J/K/L` to look/adjust, `Space`/`Enter` to jump/select, `E` to mine, `Q` to place, `M` for menu, or send `SSID=YourNetwork` / `PASS=YourPassword` to save router Wi-Fi credentials.
+   * **Serial Monitor & Remote Controls (`115200` baud):** `W/A/S/D` to move/navigate, `I/J/K/L` or `↑↓←→` arrows to look/adjust, `Space`/`Enter` to jump/select, `E` to mine, `Q` to place, `1`–`5` for blocks, `M` for menu, `SSID=`/`PASS=` for Wi-Fi, or connect `web/remote.html` over Web Serial for Pointer Lock mouse look (`$L:dx,dy`) and held keys (`$K:mask`). See [`docs/SERIAL_AND_REMOTE_INPUT.md`](docs/SERIAL_AND_REMOTE_INPUT.md).
 
    * **World save display:** Pressing `M` while playing saves the world and returns to the menu. The ST7735 shows an adaptive square map with four live stages: **red** = unsaved RAM data, **orange** = present in `_dirty.r55`, **yellow** = region currently being compressed, and **green** = compaction committed. Historical compacted snapshots remain black until they are part of the current save operation. The map uses power-of-two aggregation, prioritizes nearby regions, and keeps the progress bar synchronized with the overall save percentage.
 
