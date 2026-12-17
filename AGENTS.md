@@ -26,8 +26,8 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - Report these levels separately: source written, host tests, native build, WASM build, firmware compile, runs on hardware, validated on hardware. A passing host test is not a hardware result.
 - ESP8266 memory is tight: watch heap fragmentation, stack depth, LittleFS transient allocations and log copies. Do not assume desktop allocation behavior carries over.
 - Keep storage format changes explicit and documented; existing saves must still load.
-- Write changelog entries with a WITA timestamp (`YYYY-MM-DD HH:MM WITA (UTC+08:00)`). If a time is unknown, write "unknown" instead of guessing.
-- When changing code, update `docs/CHANGELOG.md` and add a note under `docs/version_history/`.
+- Write times in WITA (`YYYY-MM-DD HH:MM WITA (UTC+08:00)`). If a time is unknown, write "unknown" instead of guessing. The changelog entry's own merge time is written by the version workflow.
+- When changing code or docs, add a changelog fragment `docs/changes/<name>.md`; do not edit `docs/CHANGELOG.md` or `docs/version_history/` yourself (see **Version numbers** below).
 - Edit copies and send patches or changed files, not silent overwrites of the last known-good archive.
 
 ## Menu changes
