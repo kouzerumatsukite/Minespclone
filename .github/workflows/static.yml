@@ -216,9 +216,116 @@ jobs:
           name: firmware-arduino-esp32
           path: out/minespclone_esp32_*mhz.bin
 
+  build-arduino-esp32-core2:
+    name: Build arduino_esp32 core 2.x (80, 160 & 240 MHz via PlatformIO)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache PlatformIO ESP32 core 2.x packages & build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/minespclone/.pio
+          key: pio-esp32-core2-6.9.0-${{ hashFiles('firmware/minespclone/platformio.ini') }}
+          restore-keys: |
+            pio-esp32-core2-6.9.0-
+
+      - name: Install PlatformIO & esptool
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio esptool
+
+      - name: Build ESP32 core 2.x firmware for 80, 160 & 240 MHz
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for MHZ in 240 160 80; do
+            ENV="esp32_core2_${MHZ}mhz"
+            echo "=== Building arduino_esp32_core2 (${ENV}) ==="
+            pio run -e "${ENV}" -d firmware/minespclone
+            BUILD_DIR="firmware/minespclone/.pio/build/${ENV}"
+            if [ -f "${BUILD_DIR}/firmware.factory.bin" ]; then
+              cp "${BUILD_DIR}/firmware.factory.bin" "out/minespclone_esp32_core2_${MHZ}mhz.bin"
+            else
+              BOOT_APP0=$(find "$HOME/.platformio/packages" -name "boot_app0.bin" | head -n1 || true)
+              MERGE_ARGS=(
+                0x1000 "${BUILD_DIR}/bootloader.bin"
+                0x8000 "${BUILD_DIR}/partitions.bin"
+              )
+              if [ -n "${BOOT_APP0}" ] && [ -f "${BOOT_APP0}" ]; then
+                MERGE_ARGS+=(0xe000 "${BOOT_APP0}")
+              fi
+              MERGE_ARGS+=(0x10000 "${BUILD_DIR}/firmware.bin")
+              python3 -m esptool --chip esp32 merge_bin \
+                -o "out/minespclone_esp32_core2_${MHZ}mhz.bin" \
+                --flash_mode dio --flash_freq 40m --flash_size 4MB \
+                "${MERGE_ARGS[@]}"
+            fi
+          done
+
+      - name: Upload arduino_esp32 core 2.x binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-arduino-esp32-core2
+          path: out/minespclone_esp32_core2_*mhz.bin
+
+  build-nosdk32:
+    name: Build nosdk32 (80, 160 & 240 MHz bare-metal ESP32)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache xtensa-esp32-elf toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.local/xtensa-esp32-elf
+          key: xtensa-esp32-elf-12.2.0_20230208-v1
+
+      - name: Install xtensa-esp32-elf toolchain & esptool
+        run: |
+          set -euo pipefail
+          if [ ! -x "$HOME/.local/xtensa-esp32-elf/bin/xtensa-esp32-elf-gcc" ]; then
+            mkdir -p "$HOME/.local"
+            curl -fsSL "https://github.com/espressif/crosstool-NG/releases/download/esp-12.2.0_20230208/xtensa-esp32-elf-12.2.0_20230208-x86_64-linux-gnu.tar.xz"               | tar -xJ -C "$HOME/.local"
+          fi
+          python -m pip install --upgrade pip
+          pip install esptool
+
+      - name: Build nosdk32 firmware for 80, 160 & 240 MHz
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          export PATH="$HOME/.local/xtensa-esp32-elf/bin:$PATH"
+          for MHZ in 240 160 80; do
+            echo "=== Building nosdk32 @ ${MHZ} MHz ==="
+            rm -rf nosdk32/build
+            MAIN_MHZ="${MHZ}" ./nosdk32/build-nosdk32.sh
+            cp nosdk32/build/minespclone_nosdk32.bin "out/minespclone_nosdk32_${MHZ}mhz.bin"
+          done
+
+      - name: Upload nosdk32 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-nosdk32
+          path: out/minespclone_nosdk32_*mhz.bin
+
   deploy:
     name: Assemble manifest & deploy Pages
-    needs: [build-nosdk8266, build-nonos8266, build-arduino-esp8266, build-arduino-esp32]
+    needs: [build-nosdk8266, build-nonos8266, build-arduino-esp8266, build-arduino-esp32, build-arduino-esp32-core2, build-nosdk32]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -251,6 +358,28 @@ jobs:
           name: firmware-arduino-esp32
           path: web/prebuilt
 
+      - name: Download arduino_esp32 core 2.x binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-arduino-esp32-core2
+          path: web/prebuilt
+
+      - name: Download nosdk32 binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-nosdk32
+          path: web/prebuilt
+
+      - name: Build merged 4 MB nosdk32 emulator images (for esp-emu / esp32sim / QEMU)
+        run: |
+          set -euo pipefail
+          for MHZ in 240 160 80; do
+            python3 nosdk32/make-merged-bin.py \
+              --app "web/prebuilt/minespclone_nosdk32_${MHZ}mhz.bin" \
+              --from-factory "web/prebuilt/minespclone_esp32_core2_${MHZ}mhz.bin" \
+              --out "web/prebuilt/minespclone_nosdk32_${MHZ}mhz_merged.bin"
+          done
+
       - name: Validate binaries & generate SHA-256 manifest.json
         run: |
           python3 - << 'PY'
@@ -277,6 +406,18 @@ jobs:
               ("arduino_esp32",   "esp32",   240, "arduino_esp32 — 240 MHz (default, Classic ESP32 DevKit)", "minespclone_esp32_240mhz.bin"),
               ("arduino_esp32",   "esp32",   160, "arduino_esp32 — 160 MHz (Classic ESP32 DevKit)", "minespclone_esp32_160mhz.bin"),
               ("arduino_esp32",   "esp32",    80, "arduino_esp32 — 80 MHz (low-power Wi-Fi min, Classic ESP32)", "minespclone_esp32_80mhz.bin"),
+              # arduino_esp32_core2 (Classic ESP32 DevKit, Arduino core 2.0.17 / IDF 4.4 — leaner binary)
+              ("arduino_esp32_core2", "esp32", 240, "arduino_esp32 (core 2.x) — 240 MHz (leaner IDF 4.4, Classic ESP32)", "minespclone_esp32_core2_240mhz.bin"),
+              ("arduino_esp32_core2", "esp32", 160, "arduino_esp32 (core 2.x) — 160 MHz (leaner IDF 4.4, Classic ESP32)", "minespclone_esp32_core2_160mhz.bin"),
+              ("arduino_esp32_core2", "esp32",  80, "arduino_esp32 (core 2.x) — 80 MHz (leaner IDF 4.4, Classic ESP32)", "minespclone_esp32_core2_80mhz.bin"),
+              # nosdk32 (Classic ESP32 bare-metal offline app image @ 0x10000)
+              ("nosdk32",             "esp32", 240, "nosdk32 — 240 MHz (default, bare-metal ESP32, no Wi-Fi)", "minespclone_nosdk32_240mhz.bin"),
+              ("nosdk32",             "esp32", 160, "nosdk32 — 160 MHz (bare-metal ESP32, no Wi-Fi)", "minespclone_nosdk32_160mhz.bin"),
+              ("nosdk32",             "esp32",  80, "nosdk32 — 80 MHz (low-power bare-metal ESP32, no Wi-Fi)", "minespclone_nosdk32_80mhz.bin"),
+              # nosdk32_emu (4 MB merged flash image @ 0x00000 for esp-emu / esp32sim / QEMU)
+              ("nosdk32_emu",         "esp32", 240, "nosdk32 (4MB merged) — 240 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_240mhz_merged.bin"),
+              ("nosdk32_emu",         "esp32", 160, "nosdk32 (4MB merged) — 160 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_160mhz_merged.bin"),
+              ("nosdk32_emu",         "esp32",  80, "nosdk32 (4MB merged) — 80 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_80mhz_merged.bin"),
           ]
           builds = []
           for target, chip, mhz, label, fname in entries:
@@ -293,7 +434,7 @@ jobs:
                   "file": fname,
                   "size": len(data),
                   "sha256": hashlib.sha256(data).hexdigest(),
-                  "offset": "0x00000",
+                  "offset": "0x10000" if target == "nosdk32" else "0x00000",
               })
           manifest = {
               "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
