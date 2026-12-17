@@ -14,22 +14,58 @@
 #ifndef F_CPU
 #define F_CPU ((unsigned long)(MAIN_MHZ) * 1000000UL)
 #endif
+// HSPI (SPI1) registers, same offsets as the Arduino core's esp8266_peri.h.
+// VNEXT: SPI1CLK was 0x114 (that is SPI1C2), so the clock never changed and SPI1C2 got the divider bits.
 #define SPI1CMD  (*(volatile uint32_t*)0x60000100u)
-#define SPI1CLK  (*(volatile uint32_t*)0x60000114u)
+#define SPI1C    (*(volatile uint32_t*)0x60000108u)
+#define SPI1C1   (*(volatile uint32_t*)0x6000010Cu)
+#define SPI1C2   (*(volatile uint32_t*)0x60000114u)
+#define SPI1CLK  (*(volatile uint32_t*)0x60000118u)
 #define SPI1U    (*(volatile uint32_t*)0x6000011Cu)
 #define SPI1U1   (*(volatile uint32_t*)0x60000120u)
+#define SPI1P    (*(volatile uint32_t*)0x6000012Cu)
 #define SPI1W0   (*(volatile uint32_t*)0x60000140u)
 #define SPIBUSY  (1u << 18)
 #define SPIMMOSI 0x1FFu
 #define SPILMOSI 17u
+#define SPILMISO 8u
 #define TIM_DIV1 0
 #define TIM_EDGE 0
 #define TIM_LOOP 1
-static inline void timer1_attachInterrupt(void (*)(void)) {}
-static inline void timer1_detachInterrupt() {}
-static inline void timer1_enable(int, int, int) {}
-static inline void timer1_disable() {}
-static inline void timer1_write(uint32_t) {}
+
+extern "C" {
+extern uint32_t nosdk_periph_mhz;                       // APB clock: 80 MHz at MAIN_MHZ 80/160 (see nosdk_boot.c)
+void nosdk_timer1_attach(void (*fn)(void));
+void nosdk_timer1_detach(void);
+void nosdk_timer1_enable(uint32_t divider, uint32_t int_type, uint32_t reload);
+void nosdk_timer1_disable(void);
+void nosdk_timer1_write(uint32_t ticks);
+}
+// VNEXT: real FRC1 Timer1 (was empty stubs, so the grey OLED's double-buffered SPI never ran).
+// The firmware writes ticks of an 80 MHz timer clock; at other APB clocks they are rescaled.
+static inline void timer1_attachInterrupt(void (*fn)(void)) { nosdk_timer1_attach(fn); }
+static inline void timer1_detachInterrupt() { nosdk_timer1_detach(); }
+static inline void timer1_enable(int div, int type, int reload) { nosdk_timer1_enable((uint32_t)div, (uint32_t)type, (uint32_t)reload); }
+static inline void timer1_disable() { nosdk_timer1_disable(); }
+static inline void timer1_write(uint32_t ticks) {
+  nosdk_timer1_write(nosdk_periph_mhz == 80u ? ticks : (uint32_t)((uint64_t)ticks * nosdk_periph_mhz / 80u));
+}
+
+// VNEXT: SPI1CLK value for the APB clock / n closest to hz (n = 1 -> the "equal to system clock" bit).
+// Same fields as the ESP8266 SDK: pre (13 bits) * N (2..64), CLKCNT_H = N/2 - 1, CLKCNT_L = N - 1.
+static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
+  const uint32_t apb = nosdk_periph_mhz * 1000000u;
+  if (!hz || hz >= apb) return 0x80000000u;
+  uint32_t div0 = (apb + hz / 2u) / hz;
+  if (div0 < 2u) div0 = 2u;
+  if (div0 > 8192u * 64u) div0 = 8192u * 64u;          // slowest clock (~152 Hz at 80 MHz): keeps the search finite
+  for (uint32_t div = div0; ; ++div) {                   // round, then the next divider that factors (ends at 524288 at worst)
+    for (uint32_t n = 64u; n >= 2u; --n) {
+      if (div % n || div / n > 8192u) continue;
+      return ((div / n - 1u) << 18) | ((n - 1u) << 12) | ((n / 2u - 1u) << 6) | (n - 1u);
+    }
+  }
+}
 
 #ifndef ESP8266
 #define ESP8266 1
