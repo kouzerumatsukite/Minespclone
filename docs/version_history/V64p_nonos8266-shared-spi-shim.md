@@ -1,7 +1,7 @@
----
-title: Fix the nonos8266 build after the nosdk8266 HSPI change
-summary: nonos8266 failed to compile from V64m (Pages deploy skipped) because it shares nosdk8266/shim/SPI.h and LovyanGFX.hpp, which pulled in nosdk8266's Arduino.h. nonos8266 now has the SPI1 register map, nosdk_periph_mhz and nosdk_spi_clk_reg; SPI.h includes <Arduino.h>. Compiles; not run on hardware.
----
+# V64p — Fix the nonos8266 build after the nosdk8266 HSPI change
+
+**Timestamp:** 2026-12-18 06:22 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Since V64m (PR 37) the `Build nonos8266` job in the Pages workflow failed, and `deploy` needs every build
 job, so Pages stopped deploying. `nonos8266/build-nonos.sh` puts `nonos8266/shim` and then
 `nosdk8266/shim` on `-I`; nonos8266 has no `SPI.h` or `LovyanGFX.hpp` of its own, so it uses nosdk8266's.

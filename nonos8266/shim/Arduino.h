@@ -16,7 +16,7 @@
 #define F_CPU ((unsigned long)(MAIN_MHZ) * 1000000UL)
 #endif
 // HSPI (SPI1) registers, same offsets as the Arduino core's esp8266_peri.h (and nosdk8266/shim/Arduino.h).
-// VNEXT: SPI1CLK was 0x114 (that is SPI1C2); the shared nosdk8266 SPI.h / LovyanGFX.hpp need the full map.
+// V64p: SPI1CLK was 0x114 (that is SPI1C2); the shared nosdk8266 SPI.h / LovyanGFX.hpp need the full map.
 #define SPI1CMD  (*(volatile uint32_t*)0x60000100u)
 #define SPI1C    (*(volatile uint32_t*)0x60000108u)
 #define SPI1C1   (*(volatile uint32_t*)0x6000010Cu)
@@ -39,7 +39,7 @@ static inline void timer1_enable(int, int, int) {}
 static inline void timer1_disable() {}
 static inline void timer1_write(uint32_t) {}   // still stubs on nonos8266 (no FRC1 ISR yet): grey OLED double-buffered SPI is nosdk8266 only
 
-// VNEXT: APB clock is 80 MHz at MAIN_MHZ 80 and 160 on the NONOS SDK. nosdk8266/shim/LovyanGFX.hpp and
+// V64p: APB clock is 80 MHz at MAIN_MHZ 80 and 160 on the NONOS SDK. nosdk8266/shim/LovyanGFX.hpp and
 // SPI.h (shared with this build) use these two; same divider search as nosdk8266/shim/Arduino.h.
 static const uint32_t nosdk_periph_mhz = 80u;
 static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
