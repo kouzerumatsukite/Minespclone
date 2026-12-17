@@ -233,6 +233,19 @@ static void displayUsePins(uint8_t wiring, int sda, int scl) {
   display_wiring = wiring; display_oled_sda = (int8_t)sda; display_oled_scl = (int8_t)scl;
   display_oled_addr = MINESPCLONE_SSD1306_I2C_ADDRESS;
 }
+// V63hx: LovyanGFX's TFT init calls SPI.begin(), which on the ESP8266 sets GPIO12 (D6) to HSPI MISO even though
+// the TFT never reads. On the dual wiring that pin is the OLED's SCL, so after lcd.init() the bit-banged I2C could no
+// longer move it and the OLED kept its first frame (black from then on in esp8266emu). Call after the TFT init:
+// any OLED pin the TFT does not use goes back to GPIO, released high (the I2C driver's idle state).
+static inline void displayReclaimOledPins() {
+#if defined(ARDUINO_ARCH_ESP8266)
+  if (!displayHasOled() || !displayHasTft()) return;
+  for (int p : {(int)display_oled_sda, (int)display_oled_scl}) {
+    if (p < 0 || p > 15 || p == LCD_SCK || p == LCD_MOSI || p == LCD_CS || p == LCD_DC) continue;
+    pinMode(p, INPUT_PULLUP);
+  }
+#endif
+}
 // Decide display_mode and display_wiring. The probes never toggle the TFT's SCK, so a TFT on the bus clocks in
 // nothing even while its CS/DC/MOSI lines are probed. CS is held high for the first three wirings; the I2C-default
 // pair (= CS, DC) goes last. A forced build mode only narrows the choice.

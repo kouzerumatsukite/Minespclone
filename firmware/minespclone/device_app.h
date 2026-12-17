@@ -55,6 +55,9 @@ static void appSetup() {
   if (displayHasTft()) {
   platformHeapTrace("before TFT init");
   lcd.init();
+#if MINESPCLONE_SSD1306_MENU
+  displayReclaimOledPins();                          // V63hx: SPI.begin() took GPIO12 (dual wiring's OLED SCL)
+#endif
   platformHeapTrace("after TFT init");
   lcd.setRotation(2);
   lcd.setSwapBytes(true);
