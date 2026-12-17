@@ -35,6 +35,11 @@ Details: [V64b_Unknown_Chunks.md](version_history/V64b_Unknown_Chunks.md)
 `[RESIDENCY]` lines with the `[POOL]` report and Memory view > World pool rows: rays that crossed unloaded space per frame, slots the renderer read, time to fill a new ring edge and to fill the view after a 180° turn; scripted walk / turn / dig host benchmark on 104, 28 and 20 slots. +90 B DRAM, +636 B IRAM (probe build); off with `MINESPCLONE_RESIDENCY_METRICS 0`.
 Details: [V64a_Residency_Metrics.md](version_history/V64a_Residency_Metrics.md)
 
+# V63hx — Dual wiring OLED keeps updating after the TFT starts
+**Timestamp:** 2026-12-17 17:55 WITA (UTC+08:00)
+On the dual wiring (OLED on SDA 2 / SCL 12 beside the TFT), the OLED showed one menu frame and then never changed: the TFT's `SPI.begin()` switches GPIO12 to HSPI MISO, so the bit-banged I2C could no longer drive SCL. `displayReclaimOledPins()` now gives the OLED pins the TFT does not use back to GPIO right after `lcd.init()`. In `esp8266emu` (owner's fork) the OLED went from 2,048 to 52,576 data bytes in 6 s and shows the live menu. ESP8266 Arduino build: IRAM and BSS unchanged, flash code +256 B. Not flashed.
+Details: [V63hx_Dual_Oled_Gpio12.md](version_history/V63hx_Dual_Oled_Gpio12.md)
+
 # V63hv — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
 **Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)
 Each plane has its own page (Plane k rows): Mux high, offset and start line nudges on top of the worked-out values, and its own Plane time (or "same", following Plane time), so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows, each held as long as it needs; /oled2.cfg v14. (First opened as V63hc.)

@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-17 17:53:51 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `d3989ce569d4` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-17 18:05:54 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `ebfe15f35ce9` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -51,9 +51,9 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/physics.h` | 6823 | 147 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/renderer.h` | 108398 | 2078 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
-| `firmware/minespclone/device_platform.h` | 31252 | 708 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
+| `firmware/minespclone/device_platform.h` | 32037 | 721 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 13715 | 237 | App states, config load/save, start/stop world from menu. |
-| `firmware/minespclone/device_app.h` | 23057 | 484 | appSetup / appLoop and camera command handling. |
+| `firmware/minespclone/device_app.h` | 23205 | 487 | appSetup / appLoop and camera command handling. |
 | `firmware/minespclone/device_ui.h` | 101522 | 2108 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
 | `firmware/minespclone/device_ui_tft.h` | 36209 | 731 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
 | `firmware/minespclone/device_ui_oled.h` | 26551 | 508 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
@@ -142,17 +142,17 @@ engineStepPhysics:3
 
 RenderProf:7, AtlasByteRow:18, AtlasTable:24, AtlasIndexSequence:30, AtlasMakeIndexSequence:32, atlasGrassGreen:36, atlasDirtBase:39, atlasIntegerSqrt:42, atlasWoodRing:46, atlasWoodTopPixel:50, atlasGlassPixel:56, atlasCactusSidePixel:62, atlasCactusTopPixel:65, atlasSidePixel:69, atlasTopPixel:87, texelCacheReset:150, texelCacheApply:155, __attribute__:176, renderSky:215, cloudCoarse:241, cloudFine:246, cloudMapRow:252, CloudMap:256, cloudRgb565:265, cloudChannel:268, cloudFadeEntry:271, CloudFade:275, cloudDriftStep:287, cloudFrameSetup:294, rgb565:395, initTexturesAndPalette:418, hddaEmptySize:459, CubeExit:471, cubeCount8:472, cubeExit8:480, cubeAdvance:498, hddaSkipCube:505, blendSkyFog:543, traceRaySpecialized:566, traceCrosshairRay:753, renderRowStart:790, renderStripsSpecialized:797, sweepOccupancy:886, sweepRange:899, reciprocalRefine:928, reciprocalNoDiv:935, sweepDelta:952, sweepShade:971, sweepAdvance:985, sweepChunkY:990, sweepColumn:1011, renderVerticalSweep:1253, PlaneLaneStorage:1298, PlaneLaneView:1308, planeLaneView:1316, releasePlaneLanesSoA:1331, preparePlaneLanesSoA:1344, PlaneLane:1360, releasePlaneLanesAoS:1371, preparePlaneLanesAoS:1378, PlaneMask:1392, planeSelectAxis:1405, renderPlaneSweepSoA:1420, renderPlaneSweepAoS:1702, engineRenderViewport:1986
 
-### `firmware/minespclone/device_platform.h` (708 lines)
+### `firmware/minespclone/device_platform.h` (721 lines)
 
-platformHeapTraceP:31, MinespcloneSSD1306Panel:124, LGFX_SSD1306:129, displayI2cProbe:184, displayI2cRecover:209, displayFindOled:225, displayUsePins:232, displayDetect:239, platformOledMenuDrawPixel:275, platformOledMenuClear:284, platformOledDirectProbe:290, platformSsd1306Clean:308, platformBeginSsd1306Menu:317, platformPresentOledMenu:334, LGFX_ESP8266_ST7735:344, platformSaveUiBegin:392, platformSaveUiProgress:394, platformIoProbe:412, platformOpen:420, platformFileWrite:432, platformFileRead:438, platformFileSize:450, platformFileTruncate:456, platformFileSeek:469, platformFileFlush:475, platformFileClose:480, platformFinishWrite:485, platformExists:490, platformMkdir:496, platformRemoveDirectory:501, platformRemove:533, platformRename:539, platformNextDirty:545, platformVisitRegionFiles:568, platformMaxFreeBlock:592, platformHeapFragPct:599, platformIramUsed:612, platformIramTotal:621, platformDramStatic:628, platformHeapTotal:638, platformFlashChipSize:647, platformFreeStack:654, platformYield:665, platformSavePollCancel:674, platformPixels:700
+platformHeapTraceP:31, MinespcloneSSD1306Panel:124, LGFX_SSD1306:129, displayI2cProbe:184, displayI2cRecover:209, displayFindOled:225, displayUsePins:232, displayReclaimOledPins:240, displayDetect:252, platformOledMenuDrawPixel:288, platformOledMenuClear:297, platformOledDirectProbe:303, platformSsd1306Clean:321, platformBeginSsd1306Menu:330, platformPresentOledMenu:347, LGFX_ESP8266_ST7735:357, platformSaveUiBegin:405, platformSaveUiProgress:407, platformIoProbe:425, platformOpen:433, platformFileWrite:445, platformFileRead:451, platformFileSize:463, platformFileTruncate:469, platformFileSeek:482, platformFileFlush:488, platformFileClose:493, platformFinishWrite:498, platformExists:503, platformMkdir:509, platformRemoveDirectory:514, platformRemove:546, platformRename:552, platformNextDirty:558, platformVisitRegionFiles:581, platformMaxFreeBlock:605, platformHeapFragPct:612, platformIramUsed:625, platformIramTotal:634, platformDramStatic:641, platformHeapTotal:651, platformFlashChipSize:660, platformFreeStack:667, platformYield:678, platformSavePollCancel:687, platformPixels:713
 
 ### `firmware/minespclone/device_session.h` (237 lines)
 
 AppState:4, BenchCamera:35, loadConfig:63, saveConfig:156, startWorldFromMenu:188, stopWorldFromMenu:211
 
-### `firmware/minespclone/device_app.h` (484 lines)
+### `firmware/minespclone/device_app.h` (487 lines)
 
-worldGenTask:13, worldGenWorkerStart:17, appSetup:25, clearCameraInput:109, handleCameraCommand:114, appLoop:166
+worldGenTask:13, worldGenWorkerStart:17, appSetup:25, clearCameraInput:112, handleCameraCommand:117, appLoop:169
 
 ### `firmware/minespclone/device_ui.h` (2108 lines)
 
