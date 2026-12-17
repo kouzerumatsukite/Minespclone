@@ -298,7 +298,7 @@ struct PlaneStream {
   // show_cycles of display before the park (pre_after) transaction.
   const uint8_t* unpark[MAX_PLANES] = {}; uint16_t unparkLen[MAX_PLANES] = {}, up = 0;
   uint32_t show_cycles = 0, show_t0 = 0; bool show_done = false;
-  // V63hu: per-plane times. With per_plane_time, plane k holds hold_k[k] (from its start) and Park+write shows it
+  // V63hv: per-plane times. With per_plane_time, plane k holds hold_k[k] (from its start) and Park+write shows it
   // show_k[k], in place of hold_cycles / show_cycles.
   uint32_t hold_k[MAX_PLANES] = {}, show_k[MAX_PLANES] = {}, hold_now = 0; bool per_plane_time = false;
   // V63et page-by-page: paged = 8 page transactions per plane (pageHdr[p] + 128 data bytes + tail) in the order
@@ -326,7 +326,7 @@ struct PlaneStream {
     max -= max % BLOCK;                                  // V63fb: chunks end only between blocks
     size_t n = 0;
     while (n < max && !finished) {
-      if (holding) { if ((uint32_t)(now - plane_t0) < hold_now) break; holding = false; }   // V63hu: the finished plane's hold
+      if (holding) { if ((uint32_t)(now - plane_t0) < hold_now) break; holding = false; }   // V63hv: the finished plane's hold
       if (!started) { started = true; plane_t0 = now; }
       if (!pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) pre_t0 = now; }
       else if (midLen && !mid_done && !pre_done && (pre_after ? parked : pp == preLen)) {
@@ -360,7 +360,7 @@ struct PlaneStream {
       else if (unparkLen[cur] && !show_done) { if ((uint32_t)(now - show_t0) < (per_plane_time ? show_k[cur] : show_cycles)) break; show_done = true; }
       else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; mp = 0; mid_done = false; } }
       else {
-        const uint32_t hold = per_plane_time ? hold_k[cur] : hold_cycles;   // V63hu: this plane's own time
+        const uint32_t hold = per_plane_time ? hold_k[cur] : hold_cycles;   // V63hv: this plane's own time
         ++planes_done;
         hp = dp = tp = pp = 0; pre_done = false; started = false; up = 0; show_done = false; pj = 0; pphase = 0; ph = 0; px = 0;
         if (!pre_after) { mp = 0; mid_done = false; }
@@ -551,14 +551,14 @@ struct Settings {
   // V63gs: Mux high = the rows a plane is shown on (A8 mux_high-1 where 64 / A8 3F was fixed), 16..64, 64 default.
   // Below 64 the planes skip the 64 - N rows where Mux low parks (with the owner's setup: the HUD rows); see
   // planeOffset / planeStartLine. /oled2.cfg version 11 (30 B; the spare byte keeps the size even).
-  // V63hu: one Mux high per plane (the owner: plane 0 on all 64 rows with the HUD, planes 1..3 on the 48 game rows).
+  // V63hv: one Mux high per plane (the owner: plane 0 on all 64 rows with the HUD, planes 1..3 on the 48 game rows).
   // /oled2.cfg version 12 (32 B; a version 11 file gives every plane its one Mux high).
   uint8_t mux_high[MAX_PLANES];
-  // V63hu: per-plane nudges on top of the worked-out offset and start line (planeOffset / planeStartLine), 0..63 taken
+  // V63hv: per-plane nudges on top of the worked-out offset and start line (planeOffset / planeStartLine), 0..63 taken
   // mod 64 and shown -32..+31; 0 = as worked out. Set on each plane's page (Plane k rows). /oled2.cfg version 13 (40 B;
   // older files get 0).
   uint8_t offset_adj[MAX_PLANES], start_adj[MAX_PLANES];
-  // V63hu: per-plane Plane time in 10 us units like plane_t10 (0 = free), or PT_SAME = follow Plane time. Set on each
+  // V63hv: per-plane Plane time in 10 us units like plane_t10 (0 = free), or PT_SAME = follow Plane time. Set on each
   // plane's page (Time). /oled2.cfg version 14 (48 B; older files get "same").
   uint16_t plane_t10k[MAX_PLANES];
 };
@@ -570,9 +570,9 @@ static inline uint32_t i2cClockHz(uint8_t i) {
   const uint8_t* p = (const uint8_t*)&I2C_CLOCKS_KHZ[i < I2C_CLOCK_COUNT ? i : I2C_CLOCK_DEFAULT];   // two byte reads (no pgm_read_word)
   return (uint32_t)(OLED2_RB(p) | (OLED2_RB(p + 1) << 8)) * 1000UL;
 }
-static const uint8_t SETTINGS_V13_SIZE = 40;             // V63hu: version 13 files (no per-plane time: same)
-static const uint8_t SETTINGS_V12_SIZE = 32;             // V63hu: version 12 files (Mux high per plane, no nudges)
-static const uint8_t SETTINGS_V11_SIZE = 30;             // V63hu: version 11 files (one Mux high for every plane)
+static const uint8_t SETTINGS_V13_SIZE = 40;             // V63hv: version 13 files (no per-plane time: same)
+static const uint8_t SETTINGS_V12_SIZE = 32;             // V63hv: version 12 files (Mux high per plane, no nudges)
+static const uint8_t SETTINGS_V11_SIZE = 30;             // V63hv: version 11 files (one Mux high for every plane)
 static const uint8_t SETTINGS_V10_SIZE = 28;             // V63gs: version 9..10 files (no Mux high: 64)
 static const uint8_t SETTINGS_V8_SIZE = 26;              // V63fi: version 7..8 files
 static const uint8_t SETTINGS_V6_SIZE = 24;              // V63ex: version 6 files
@@ -615,7 +615,7 @@ static Settings settingsDefault() {
   s.write_rev = WM_PAGES_FWD; s.release_page = 4;       // "Bottom pages" with the beam up
   s.disp_offset = 16; s.start_line = 48;
   s.show_mask = 0xFF; s.i2c_clock = I2C_CLOCK_DEFAULT;  // V63fi: every plane shown; V63fl: I2C 400 kHz
-  for (unsigned k = 0; k < MAX_PLANES; ++k) { s.mux_high[k] = MUX_HIGH_MAX; s.offset_adj[k] = 0; s.start_adj[k] = 0; s.plane_t10k[k] = 0xFFFF; }   // V63gs: the full 64 rows; V63hu: no nudge; V63hu: same time
+  for (unsigned k = 0; k < MAX_PLANES; ++k) { s.mux_high[k] = MUX_HIGH_MAX; s.offset_adj[k] = 0; s.start_adj[k] = 0; s.plane_t10k[k] = 0xFFFF; }   // V63gs: the full 64 rows; V63hv: no nudge; V63hv: same time
   return s;
 }
 // V63eg: "SPI Lines" setting -> which pair bit drives SDA. Normal (0) = low bit on MOSI/SDA, as measured on the ESP8266.
@@ -638,7 +638,7 @@ static inline uint16_t planeTimeStep(uint16_t t10, int dir) {
   }
   return t10;
 }
-// V63hu: each plane's own Plane time. PT_SAME (the default) follows Plane time; any other value is the plane's own
+// V63hv: each plane's own Plane time. PT_SAME (the default) follows Plane time; any other value is the plane's own
 // (0 = free). "Own" = some plane in use has its own.
 static const uint16_t PT_SAME = 0xFFFF;
 static inline uint16_t planeT10Of(const Settings& s, unsigned k) {
@@ -656,7 +656,7 @@ static inline uint16_t planeTimeStepOf(uint16_t t10k, uint16_t t10, int dir) {
   if ((dir < 0 && !t10k) || (dir > 0 && t10k >= PLANE_T10_MAX)) return PT_SAME;
   return planeTimeStep(t10k, dir);
 }
-// V63hu: Mux high per plane. "Cut" = some plane in use (below the bit depth) has fewer than 64 rows; "mixed" = the
+// V63hv: Mux high per plane. "Cut" = some plane in use (below the bit depth) has fewer than 64 rows; "mixed" = the
 // planes in use differ, so each plane sends its own mux, offset and start line even with Mux sync Off.
 static inline uint8_t muxHighOf(const Settings& s, unsigned k) {
   const uint8_t h = s.mux_high[k < MAX_PLANES ? k : 0];
@@ -680,7 +680,7 @@ static inline uint8_t muxHighMin(const Settings& s) {
   for (unsigned k = 1; k < s.bits && k < MAX_PLANES; ++k) if (muxHighOf(s, k) < m) m = muxHighOf(s, k);
   return m;
 }
-// V63hu: the per-plane nudges. offsetAdjUsed / startAdjUsed: some plane in use has one. planeOffsetMoved: some plane's
+// V63hv: the per-plane nudges. offsetAdjUsed / startAdjUsed: some plane in use has one. planeOffsetMoved: some plane's
 // offset differs from the base Disp offset (Mux high below 64 or an offset nudge), so a low-mux phase sends D3 D back.
 // planeMapMoved: some plane's offset or start line differs from the full scan's. planeMapPerPlane: the planes' mappings
 // differ from each other, so each plane sends its own A8 / D3 / start line, also with Mux sync Off.
@@ -703,7 +703,7 @@ static inline bool planeMapPerPlane(const Settings& s) {
 }
 static inline bool muxLowUsed(const Settings& s) { return s.mux_sync == MUX_PULSE || s.mux_sync == MUX_PARK || s.mux_sync == MUX_PARKW; }
 // lowRestoreNeeded: see planeOffset (V63gs).
-static inline bool lowRestoreNeeded(const Settings& s) { return muxLowUsed(s) && (s.scan_flip || planeMapMoved(s)); }   // V63hu: or a nudge
+static inline bool lowRestoreNeeded(const Settings& s) { return muxLowUsed(s) && (s.scan_flip || planeMapMoved(s)); }   // V63hv: or a nudge
 static inline bool lowMapWithPark(const Settings& s) { return muxLowUsed(s) && !s.scan_flip && planeMapMoved(s); }
 // V63ep: the low-mux transaction (pulse or park). With the C8h scan, MUX N shows RAM rows N-1..0 on COM0..N-1,
 // which (planes mirrored) is the top of the picture: the owner saw the HUD ghosted into the bottom 16 rows at
@@ -736,7 +736,7 @@ static inline uint8_t lowStartLine(const Settings& s) {
 //   C0h: COM c <- ROW (c + D) & 63.  C8h: COM c <- ROW N-1-((c + D) & 63).  Checked in tests/cpp/oled2_stream_test.cpp.
 // At H = 64 every value below equals the base one, so nothing changes for saved setups.
 static inline uint8_t muxHighCmd(const Settings& s, unsigned k) { return (uint8_t)(muxHighOf(s, k) - 1U); }
-// V63hu: plus the plane's own nudges (offset_adj, start_adj), which move it off the full-scan rows on purpose.
+// V63hv: plus the plane's own nudges (offset_adj, start_adj), which move it off the full-scan rows on purpose.
 static inline uint8_t planeOffset(const Settings& s, unsigned k) {
   const unsigned q = k < MAX_PLANES ? k : 0;
   return (uint8_t)((s.disp_offset + muxHighOf(s, q) + s.offset_adj[q]) & 63U);
@@ -752,14 +752,14 @@ static inline bool lowRestoreNeeded(const Settings& s);
 // C8h low phase (the delayed transaction): [D3 D] (Mux high < 64) + the low start line. Up to 3 bytes.
 static unsigned lowRestoreCommands(const Settings& s, uint8_t* out) {
   unsigned n = 0;
-  if (planeOffsetMoved(s)) { out[n++] = 0xD3; out[n++] = (uint8_t)(s.disp_offset & 63U); }   // V63hu: or an offset nudge
+  if (planeOffsetMoved(s)) { out[n++] = 0xD3; out[n++] = (uint8_t)(s.disp_offset & 63U); }   // V63hv: or an offset nudge
   out[n++] = lowStartLine(s);
   return n;
 }
 // Plane k's phase: A8 (H-1), and after a low-mux phase that changed the mapping or when the planes' Mux high differ
-// (V63hu), [D3 D+H] (some plane below 64) + the plane's start line. Empty with Mux sync Off and one Mux high for all
+// (V63hv), [D3 D+H] (some plane below 64) + the plane's start line. Empty with Mux sync Off and one Mux high for all
 // (the setup already holds them). Up to 5 bytes.
-// V63hu: "differ" includes the per-plane nudges (planeMapPerPlane), and D3 goes whenever some plane's offset moved.
+// V63hv: "differ" includes the per-plane nudges (planeMapPerPlane), and D3 goes whenever some plane's offset moved.
 static unsigned planeMuxCommands(const Settings& s, unsigned k, uint8_t* out) {
   const bool mixed = planeMapPerPlane(s);
   if (s.mux_sync == MUX_OFF && !mixed) return 0;
@@ -799,11 +799,11 @@ static uint32_t parkwGapUs(const Settings& s) {
 // V63es Park+write: how long a plane stays unparked before the park request. A smaller mux applies at once while
 // the beam is above row N (it would cut the frame) and at the frame's end once past it, so the request waits until
 // the beam is past row N + 2: every plane then shows whole scans. Plane time, if longer, sets it.
-static uint32_t parkwShowUs(const Settings& s, unsigned k) {   // V63hu: plane k's (its own Plane time)
+static uint32_t parkwShowUs(const Settings& s, unsigned k) {   // V63hv: plane k's (its own Plane time)
   const unsigned hz = refreshEstimateHz(s);
   uint32_t f = (uint32_t)(1250000UL / (hz ? hz : 1U));   // a frame, x1.25
   if (s.osc < 8) f *= 2U;
-  const uint32_t pastN = f * (uint32_t)(s.mux_low + 2U) / muxHighMax(s) + 300U;   // V63gs: a frame is Mux high rows (V63hu: the tallest)
+  const uint32_t pastN = f * (uint32_t)(s.mux_low + 2U) / muxHighMax(s) + 300U;   // V63gs: a frame is Mux high rows (V63hv: the tallest)
   const uint32_t pt = planeUsOf(s, k);
   return pt > pastN ? pt : pastN;
 }
@@ -823,14 +823,14 @@ static void settingsClamp(Settings& s) {
   if (s.spi_clock >= SPI_CLOCK_COUNT) s.spi_clock = SPI_CLOCK_COUNT - 1;
   s.sda_swap &= 1; s.double_buf &= 1; s.scan_flip &= 1; s.vcomh &= 3; s.osc &= 15;
   if (s.mux_sync > MUX_PARKW) s.mux_sync = d.mux_sync;
-  for (unsigned k = 0; k < MAX_PLANES; ++k)             // V63gs; V63hu: per plane
+  for (unsigned k = 0; k < MAX_PLANES; ++k)             // V63gs; V63hv: per plane
     if (s.mux_high[k] < MUX_HIGH_MIN || s.mux_high[k] > MUX_HIGH_MAX) s.mux_high[k] = MUX_HIGH_MAX;
-  for (unsigned k = 0; k < MAX_PLANES; ++k) { s.offset_adj[k] &= 63U; s.start_adj[k] &= 63U; }   // V63hu
-  if (s.mux_low < 1 || s.mux_low > 64) s.mux_low = d.mux_low;   // V63ex: 1..64 (V63hu: no longer capped at Mux high)
+  for (unsigned k = 0; k < MAX_PLANES; ++k) { s.offset_adj[k] &= 63U; s.start_adj[k] &= 63U; }   // V63hv
+  if (s.mux_low < 1 || s.mux_low > 64) s.mux_low = d.mux_low;   // V63ex: 1..64 (V63hv: no longer capped at Mux high)
   s.disp_offset &= 63; s.start_line &= 63;
   if (s.mux_hold_us > MUX_HOLD_MAX) s.mux_hold_us = d.mux_hold_us;
   if (s.plane_t10 > PLANE_T10_MAX) s.plane_t10 = PLANE_T10_MAX;
-  for (unsigned k = 0; k < MAX_PLANES; ++k) if (s.plane_t10k[k] > PLANE_T10_MAX) s.plane_t10k[k] = PT_SAME;   // V63hu
+  for (unsigned k = 0; k < MAX_PLANES; ++k) if (s.plane_t10k[k] > PLANE_T10_MAX) s.plane_t10k[k] = PT_SAME;   // V63hv
   if (s.precharge1 < 1 || s.precharge1 > 15) s.precharge1 = d.precharge1;
   if (s.precharge2 < 1 || s.precharge2 > 15) s.precharge2 = d.precharge2;
   if (s.divider < 1 || s.divider > 16) s.divider = d.divider;
@@ -844,7 +844,7 @@ static unsigned setupCommands(const Settings& s, uint8_t* out) {
   out[4] = 0xDB; out[5] = VCOMH_CODES[s.vcomh & 3];
   out[6] = s.scan_flip ? 0xC8 : 0xC0;                    // V63en: COM scan direction (the library's init uses C0h)
   out[7] = 0xD3; out[8] = planeOffset(s, 0);             // V63ex: display offset (V63gs: for Mux high, = the base at 64)
-  out[9] = planeStartLine(s, 0);                         // V63ex: display start line (V63gs: idem; V63hu: plane 0's)
+  out[9] = planeStartLine(s, 0);                         // V63ex: display start line (V63gs: idem; V63hv: plane 0's)
   if (muxHighOf(s, 0) >= MUX_HIGH_MAX) return 10;
   out[10] = 0xA8; out[11] = muxHighCmd(s, 0);            // V63gs: the clean list set 64 rows
   return 12;
@@ -879,7 +879,7 @@ static unsigned sessionCommands(const Settings& s, uint8_t* out) {
 }
 // Panel refresh estimate: Fosc / (divider x (P1 + P2 + 50) x Mux high rows), with the datasheet's typical Fosc of about
 // 370 kHz at the default oscillator setting 8 (other settings: the same formula, so only a rough guide).
-// V63gs: Mux high rows (was 64): 48 rows scan 4/3 as often. V63hu: per plane; without rows, the tallest plane's
+// V63gs: Mux high rows (was 64): 48 rows scan 4/3 as often. V63hv: per plane; without rows, the tallest plane's
 // (the slowest frame, which the timing waits must cover).
 static unsigned refreshEstimateHz(const Settings& s, unsigned rows) {
   if (rows < 1 || rows > 64) rows = 64;
@@ -901,13 +901,13 @@ enum Row : uint8_t { R_DEMO = 0, R_BITS, R_PLANE0, R_PLANE1, R_PLANE2, R_PLANE3,
                      R_PRE2, R_OSC, R_DIVIDER, R_VCOMH,
                      R_SCAN, R_OFFSET, R_START, R_WORDER, R_RELEASE, R_RESET,
                      R_PAGE, R_COUNT = R_PAGE + 20 };   // V63gs: Mux high; V63ex: R_OFFSET, R_START; V63en: R_SCAN, V63et: R_WORDER, R_RELEASE
-// V63hu: one page per plane. The main list has "Plane k rows" (R_PSUBk, a summary of the plane's A8 / D3 / start line);
-// opening it shows the plane's own rows: Mux high, Offset and Start nudges, Time (V63hu), Back. Page rows are
+// V63hv: one page per plane. The main list has "Plane k rows" (R_PSUBk, a summary of the plane's A8 / D3 / start line);
+// opening it shows the plane's own rows: Mux high, Offset and Start nudges, Time (V63hv), Back. Page rows are
 // R_PAGE + PG_ROWS * k + item, so
 // a row knows its page: rowStep stays on the page the row is on, and a menu lists a page with rowVisible(r, s, k).
 // The demo HUD opens a page with Up/Down on "Plane k rows" and leaves it with Up/Down on Back; another menu can use
 // rowOpenTarget for its Select.
-enum PageItem : uint8_t { PG_MUX_HIGH = 0, PG_OFFSET, PG_START, PG_TIME, PG_BACK, PG_ROWS };   // V63hu: Time
+enum PageItem : uint8_t { PG_MUX_HIGH = 0, PG_OFFSET, PG_START, PG_TIME, PG_BACK, PG_ROWS };   // V63hv: Time
 static const uint8_t PAGE_MAIN = 0xFF;
 static inline uint8_t pageRow(unsigned k, unsigned item) { return (uint8_t)(R_PAGE + (k & 3U) * PG_ROWS + item); }
 static inline uint8_t rowMuxHigh(unsigned k) { return pageRow(k, PG_MUX_HIGH); }
@@ -922,23 +922,23 @@ static inline uint8_t rowOpenTarget(uint8_t r) {
   if (rowPageItem(r) == PG_BACK) return (uint8_t)(R_PSUB0 + rowPage(r));
   return R_COUNT;
 }
-// page: PAGE_MAIN for the main list, k for plane k's page (V63hu).
+// page: PAGE_MAIN for the main list, k for plane k's page (V63hv).
 static inline bool rowVisible(uint8_t r, const Settings& s, uint8_t page = PAGE_MAIN) {
   if (r >= R_COUNT) return false;
-  if (rowPage(r) != page) return false;                 // V63hu: a page row only on its page, a main row only on the main list
+  if (rowPage(r) != page) return false;                 // V63hv: a page row only on its page, a main row only on the main list
   if (page != PAGE_MAIN) return page < s.bits;
   if (r >= R_PLANE0 && r <= R_PLANE3) return (unsigned)(r - R_PLANE0) < s.bits;
-  if (r >= R_PSUB0 && r <= R_PSUB3) return (unsigned)(r - R_PSUB0) < s.bits;   // V63hu
+  if (r >= R_PSUB0 && r <= R_PSUB3) return (unsigned)(r - R_PSUB0) < s.bits;   // V63hv
   if (r == R_MUX_LOW || r == R_MUX_HOLD) return muxLowUsed(s);
   if (r == R_RELEASE) return s.mux_sync == MUX_PARKW || s.mux_sync == MUX_PARK;   // V63et, V63eu: Park too
   return true;
 }
-static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visible row, wrapping (V63hu: on r's page)
+static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visible row, wrapping (V63hv: on r's page)
   const uint8_t page = rowPage(r);
   for (int i = 0; i < R_COUNT; ++i) { r = (uint8_t)((r + (dir < 0 ? R_COUNT - 1 : 1)) % R_COUNT); if (rowVisible(r, s, page)) return r; }
   return r;
 }
-// "free", "11.50 ms", "250.0 ms" (V63hu: shared by Plane time and the pages' Time)
+// "free", "11.50 ms", "250.0 ms" (V63hv: shared by Plane time and the pages' Time)
 static void planeTimeText(uint16_t t10, char* value, size_t vn) {
   if (!t10) copyP(value, vn, PSTR("free"));
   else if (t10 < 10000U) snprintf_P(value, vn, PSTR("%u.%02u ms"), (unsigned)(t10 / 100U), (unsigned)(t10 % 100U));
@@ -954,13 +954,13 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
   if (r < R_COUNT) copyP(label, ln, LABELS[r]); else copyP(label, ln, PSTR("?"));
   // V63fh: every text and format below lives in flash (PSTR); %s arguments are RAM copies.
   const bool spi = s.transport != T_I2C;
-  if (rowPage(r) != PAGE_MAIN) {                        // V63hu: plane k's page
+  if (rowPage(r) != PAGE_MAIN) {                        // V63hv: plane k's page
     const unsigned k = rowPage(r);
     switch (rowPageItem(r)) {
       case PG_MUX_HIGH: snprintf_P(value, vn, PSTR("%u rows A8 %02X"), (unsigned)muxHighOf(s, k), (unsigned)muxHighCmd(s, k)); break;
       case PG_OFFSET: snprintf_P(value, vn, PSTR("%+d (D3 %02X)"), (int)adjSigned(s.offset_adj[k]), (unsigned)planeOffset(s, k)); break;
       case PG_START: snprintf_P(value, vn, PSTR("%+d (%02X)"), (int)adjSigned(s.start_adj[k]), (unsigned)planeStartLine(s, k)); break;
-      case PG_TIME:                                     // V63hu: "same 10.00 ms" or its own "8.00 ms" / "free"
+      case PG_TIME:                                     // V63hv: "same 10.00 ms" or its own "8.00 ms" / "free"
         if (s.plane_t10k[k] == PT_SAME) { copyP(value, vn, PSTR("same ")); const size_t at = strlen(value); planeTimeText(s.plane_t10, value + at, vn - at); }
         else planeTimeText(s.plane_t10k[k], value, vn);
         break;
@@ -991,7 +991,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
       break;
     case R_LINES: copyP(value, vn, spi ? (s.sda_swap ? PSTR("Swapped") : PSTR("Normal")) : PSTR("n/a")); break;
     case R_BUFFER: copyP(value, vn, s.transport == T_SPI_ASYNC ? (s.double_buf ? PSTR("Double") : PSTR("Single")) : PSTR("n/a")); break;
-    case R_PLANE_TIME: planeTimeText(s.plane_t10, value, vn); if (planeTimeOwn(s)) appendP(value, vn, PSTR(" *")); break;   // V63hu: * = a plane has its own
+    case R_PLANE_TIME: planeTimeText(s.plane_t10, value, vn); if (planeTimeOwn(s)) appendP(value, vn, PSTR(" *")); break;   // V63hv: * = a plane has its own
     case R_SCAN: copyP(value, vn, s.scan_flip ? PSTR("Down (C8)") : PSTR("Up (C0)")); break;   // V63en
     case R_OFFSET: snprintf_P(value, vn, PSTR("%u (D3 %02X)"), (unsigned)s.disp_offset, (unsigned)s.disp_offset); break;   // V63ex
     case R_START: snprintf_P(value, vn, PSTR("%u (%02X)"), (unsigned)s.start_line, (unsigned)baseStartLine(s)); break;
@@ -1023,7 +1023,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     }
     case R_MUX: copyP(value, vn, s.mux_sync == MUX_PARKW ? PSTR("Park+write") : s.mux_sync == MUX_PARK ? PSTR("Park") : s.mux_sync == MUX_PULSE ? PSTR("Pulse") :
                                  s.mux_sync == MUX_REWRITE ? PSTR("Rewrite") : PSTR("Off")); break;
-    case R_PSUB0: case R_PSUB1: case R_PSUB2: case R_PSUB3: {   // V63hu: "48 D3 00 40": rows, offset, start line
+    case R_PSUB0: case R_PSUB1: case R_PSUB2: case R_PSUB3: {   // V63hv: "48 D3 00 40": rows, offset, start line
       const unsigned k = r - R_PSUB0;
       snprintf_P(value, vn, PSTR("%u D3 %02X %02X"), (unsigned)muxHighOf(s, k), (unsigned)planeOffset(s, k), (unsigned)planeStartLine(s, k));
       break;
@@ -1040,7 +1040,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_PRE1: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.precharge1); break;
     case R_PRE2: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.precharge2); break;
     case R_OSC: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.osc); break;
-    case R_DIVIDER:                                     // V63hu: "1/1 ~105-140Hz" when the planes' Mux high differ
+    case R_DIVIDER:                                     // V63hv: "1/1 ~105-140Hz" when the planes' Mux high differ
       if (muxHighMixed(s)) snprintf_P(value, vn, PSTR("1/%u ~%u-%uHz"), (unsigned)s.divider, refreshEstimateHz(s), refreshEstimateHz(s, muxHighMin(s)));
       else snprintf_P(value, vn, PSTR("1/%u ~%uHz"), (unsigned)s.divider, refreshEstimateHz(s));
       break;
@@ -1060,13 +1060,13 @@ static inline unsigned contrastStep(uint16_t repeat) { return repeat < 8U ? 1U :
 static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t repeat = 0) {
   const int d = dir < 0 ? -1 : 1;
   auto wrap = [](int v, int lo, int hi) { return v < lo ? hi : v > hi ? lo : v; };
-  if (rowPage(r) != PAGE_MAIN) {                        // V63hu: plane k's page
+  if (rowPage(r) != PAGE_MAIN) {                        // V63hv: plane k's page
     const unsigned k = rowPage(r);
     switch (rowPageItem(r)) {
       case PG_MUX_HIGH: s.mux_high[k] = (uint8_t)wrap(s.mux_high[k] + d, MUX_HIGH_MIN, MUX_HIGH_MAX); return CH_SETUP | CH_HEADS;   // V63gs: 16..64
       case PG_OFFSET: s.offset_adj[k] = (uint8_t)((s.offset_adj[k] + d) & 63); return CH_SETUP | CH_HEADS;
       case PG_START: s.start_adj[k] = (uint8_t)((s.start_adj[k] + d) & 63); return CH_SETUP | CH_HEADS;
-      case PG_TIME: s.plane_t10k[k] = planeTimeStepOf(s.plane_t10k[k], s.plane_t10, d); return CH_HEADS;   // V63hu
+      case PG_TIME: s.plane_t10k[k] = planeTimeStepOf(s.plane_t10k[k], s.plane_t10, d); return CH_HEADS;   // V63hv
       default: return CH_NONE;
     }
   }
@@ -1097,8 +1097,8 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
     case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
     case R_PLANE_TIME: s.plane_t10 = planeTimeStep(s.plane_t10, d); return CH_HEADS;
     case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PARKW); return CH_HEADS;
-    case R_PSUB0: case R_PSUB1: case R_PSUB2: case R_PSUB3: return CH_NONE;   // V63hu: opened, not changed
-    case R_MUX_LOW: s.mux_low = (uint8_t)wrap(s.mux_low + d, 1, 64); return CH_HEADS;   // V63ex: 1..64 (V63hu: not capped)
+    case R_PSUB0: case R_PSUB1: case R_PSUB2: case R_PSUB3: return CH_NONE;   // V63hv: opened, not changed
+    case R_MUX_LOW: s.mux_low = (uint8_t)wrap(s.mux_low + d, 1, 64); return CH_HEADS;   // V63ex: 1..64 (V63hv: not capped)
     case R_OFFSET: s.disp_offset = (uint8_t)wrap(s.disp_offset + d, 0, 63); return CH_SETUP | CH_HEADS;   // V63ex
     case R_START: s.start_line = (uint8_t)wrap(s.start_line + d, 0, 63); return CH_SETUP | CH_HEADS;
     case R_MUX_HOLD: s.mux_hold_us = muxHoldStep(s.mux_hold_us, d); return CH_HEADS;

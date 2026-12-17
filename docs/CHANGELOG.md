@@ -1,7 +1,7 @@
-# V63hu — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
+# V63hv — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
 **Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)
 Each plane has its own page (Plane k rows): Mux high, offset and start line nudges on top of the worked-out values, and its own Plane time (or "same", following Plane time), so plane 0 can scan all 64 rows with the HUD while planes 1..3 scan the 48 game rows, each held as long as it needs; /oled2.cfg v14. (First opened as V63hc.)
-Details: [V63hu_Plane_Pages.md](version_history/V63hu_Plane_Pages.md)
+Details: [V63hv_Plane_Pages.md](version_history/V63hv_Plane_Pages.md)
 
 # V63ht — Texel cache: texture colours from a small RAM cache
 **Timestamp:** 2026-12-17 15:45 WITA (UTC+08:00)

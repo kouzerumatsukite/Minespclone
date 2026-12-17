@@ -1,8 +1,8 @@
-# V63hu — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
+# V63hv — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
 
 **Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)
 
-First opened as V63hc (PR 13); renumbered V63hu after main reached V63hs (V63ht is the texture cache PR).
+First opened as V63hc (PR 13); renumbered V63hv after main reached V63ht (V63ht is the texture cache, V63hu is PR 28).
 
 The owner ran V63gs with Mux high 48 and Mux low 16 on the panel: it looks good. Next ask: one plane drawn full
 screen, the others on the game rows only:
@@ -24,7 +24,7 @@ duration".
   - **Pk Mux high**: 16..64 rows, 1 per press, auto-repeat, wraps; default 64. Shown `48 rows A8 2F`.
   - **Pk Offset**: a nudge added to the worked-out offset, -32..+31 (mod 64), auto-repeat. Shown `+1 (D3 01)`.
   - **Pk Start**: a nudge added to the worked-out start line, -32..+31 (mod 64). Shown `-1 (7F)`.
-  - **Pk Time** (V63hu): the plane's own Plane time, or `same` (the default), which follows the main Plane time row.
+  - **Pk Time** (V63hv): the plane's own Plane time, or `same` (the default), which follows the main Plane time row.
     Shown `same 10.00 ms`, `8.00 ms` or `free`. From `same` a press steps from Plane time (0.25 / 1 / 5 ms steps as
     Plane time); below `free` and above 500 ms it goes back to `same`. Auto-repeat.
   - **Pk Back**: back to "Plane k rows".
@@ -58,7 +58,7 @@ duration".
 - `mux_high[4]` replaces `mux_high, spare`, then `offset_adj[4]`, `start_adj[4]`: Settings 30 -> 40 B (3 copies:
   +30 B DRAM). `/oled2.cfg` version 13. A version 12 file keeps its Mux highs with no nudges; a version 11 file gives
   every plane its one Mux high; version 9..10 files load with 64 rows everywhere.
-- V63hu: `plane_t10k[4]` (10 us units, 0 = free, `0xFFFF` = same): Settings 48 B, `/oled2.cfg` version 14. A version
+- V63hv: `plane_t10k[4]` (10 us units, 0 = free, `0xFFFF` = same): Settings 48 B, `/oled2.cfg` version 14. A version
   13 file loads with every plane on `same`. Values above 500 ms other than `same` clamp to `same`.
 - Stream: +36 B (four holds, four show times, the current hold, a flag).
 - SPI stream buffer unchanged (1,925 B): a plane's head and unpark were already sized for 7 commands.
@@ -69,7 +69,7 @@ duration".
   the row model with a 64-row plane 0 next to plane 1 at every Mux high (43,940 cases), the v11 and v12 file loads;
   plane pages (labels, summary, Open / Back, stepping that stays on the page, nudges and their commands with Park, Off
   and Beam Down, wrap and clamp) and the demo HUD opening a page, nudging plane 1 and going Back.
-- V63hu: the Time row (text, steps from `same`, back to `same` at both ends, `*` on Plane time, only planes in use
+- V63hv: the Time row (text, steps from `same`, back to `same` at both ends, `*` on Plane time, only planes in use
   count, clamp); a stream with plane 0 at 5000 and plane 1 at 2000 cycles (gaps 5005, 2002, 5005, 2002); Park+write
   with a longer show time on plane 1; v13 file load (all `same`) and a v14 save and load keeping a plane's time; the
   demo HUD stepping P1 Time from `same`.
