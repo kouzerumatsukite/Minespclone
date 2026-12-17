@@ -1,29 +1,220 @@
-# Simple workflow for deploying static content to GitHub Pages
+# Deploy static content + prebuilt ESP8266 & ESP32 firmware (all supported frequencies) to GitHub Pages
 name: Deploy static content to Pages
 
 on:
-  # Runs on pushes targeting the default branch
   push:
     branches: ["main"]
-
-  # Allows you to run this workflow manually from the Actions tab
   workflow_dispatch:
 
-# Sets permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
 permissions:
   contents: read
   pages: write
   id-token: write
 
-# Allow only one concurrent deployment, skipping runs queued between the run in-progress and latest queued.
-# However, do NOT cancel in-progress runs as we want to allow these production deployments to complete.
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
-  # Single deploy job since we're just deploying
+  build-nosdk8266:
+    name: Build nosdk8266 (52–320 MHz)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install nosdk8266 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf
+
+      - name: Build nosdk8266 firmware for all valid frequencies
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for MHZ in 52 80 115 160 173 231 320; do
+            echo "=== Building nosdk8266 @ ${MHZ} MHz ==="
+            rm -rf nosdk8266/build
+            PATH="/usr/bin:/bin:$PATH" MAIN_MHZ="${MHZ}" ./nosdk8266/build-nosdk.sh
+            python3 - "$MHZ" << 'PY'
+          import sys
+          from pathlib import Path
+          mhz = sys.argv[1]
+          sys.path.insert(0, "tools")
+          from builder_server import elf_to_nosdk_bin
+          elf_to_nosdk_bin(
+              Path("nosdk8266/build/minespclone_nosdk.elf"),
+              Path(f"out/minespclone_nosdk_{mhz}mhz.bin"),
+              "dio",
+          )
+          PY
+          done
+
+      - name: Upload nosdk8266 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-nosdk8266
+          path: out/minespclone_nosdk_*mhz.bin
+
+  build-nonos8266:
+    name: Build nonos8266 (80 & 160 MHz)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Arduino ESP8266 SDK
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.arduino15
+            ~/.local/bin/arduino-cli
+          key: esp8266-arduino-sdk-3.1.2-v1
+
+      - name: Install arduino-cli & ESP8266 SDK 3.1.2
+        run: |
+          if [ ! -x "$HOME/.local/bin/arduino-cli" ]; then
+            mkdir -p "$HOME/.local/bin"
+            curl -fsSL https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Linux_64bit.tar.gz | tar -xz -C "$HOME/.local/bin" arduino-cli
+          fi
+          export PATH="$HOME/.local/bin:$PATH"
+          if [ ! -d "$HOME/.arduino15/packages/esp8266/hardware/esp8266/3.1.2" ]; then
+            arduino-cli core update-index --additional-urls http://arduino.esp8266.com/stable/package_esp8266com_index.json
+            arduino-cli core install esp8266:esp8266@3.1.2 --additional-urls http://arduino.esp8266.com/stable/package_esp8266com_index.json
+          fi
+
+      - name: Build nonos8266 firmware for 80 & 160 MHz
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          HW_DIR=$(ls -d "$HOME/.arduino15/packages/esp8266/hardware/esp8266/"* | tail -n1)
+          GCC_BIN=$(ls -d "$HOME/.arduino15/packages/esp8266/tools/xtensa-lx106-elf-gcc/"*/bin | tail -n1)
+          for MHZ in 80 160; do
+            echo "=== Building nonos8266 @ ${MHZ} MHz ==="
+            rm -rf nonos8266/build
+            MAIN_MHZ="${MHZ}" ./nonos8266/build-nonos.sh
+            python3 "$HW_DIR/tools/elf2bin.py" \
+              --eboot "$HW_DIR/bootloaders/eboot/eboot.elf" \
+              --app nonos8266/build/minespclone_nonos.elf \
+              --flash_mode dio --flash_freq 40 --flash_size 4M \
+              --path "$GCC_BIN" \
+              --out "out/minespclone_nonos_${MHZ}mhz.bin"
+          done
+
+      - name: Upload nonos8266 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-nonos8266
+          path: out/minespclone_nonos_*mhz.bin
+
+  build-arduino-esp8266:
+    name: Build arduino_esp8266 (80 & 160 MHz via PlatformIO)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache PlatformIO ESP8266 packages & build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/minespclone/.pio
+          key: pio-esp8266-${{ hashFiles('firmware/minespclone/platformio.ini') }}
+          restore-keys: |
+            pio-esp8266-
+
+      - name: Install PlatformIO
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio
+
+      - name: Build arduino_esp8266 firmware for 80 & 160 MHz
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for MHZ in 160 80; do
+            ENV="esp8266_${MHZ}mhz"
+            echo "=== Building arduino_esp8266 (${ENV}) ==="
+            pio run -e "${ENV}" -d firmware/minespclone
+            cp "firmware/minespclone/.pio/build/${ENV}/firmware.bin" "out/minespclone_arduino_${MHZ}mhz.bin"
+          done
+
+      - name: Upload arduino_esp8266 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-arduino-esp8266
+          path: out/minespclone_arduino_*mhz.bin
+
+  build-arduino-esp32:
+    name: Build arduino_esp32 (80, 160 & 240 MHz via PlatformIO)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Cache PlatformIO packages & build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.platformio
+            firmware/minespclone/.pio
+          key: pio-esp32-54.03.21-2-${{ hashFiles('firmware/minespclone/platformio.ini') }}
+          restore-keys: |
+            pio-esp32-54.03.21-2-
+
+      - name: Install PlatformIO & esptool
+        run: |
+          python -m pip install --upgrade pip
+          pip install platformio esptool
+
+      - name: Build ESP32 firmware for 80, 160 & 240 MHz
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          for MHZ in 240 160 80; do
+            ENV="esp32_${MHZ}mhz"
+            echo "=== Building arduino_esp32 (${ENV}) ==="
+            pio run -e "${ENV}" -d firmware/minespclone
+            BUILD_DIR="firmware/minespclone/.pio/build/${ENV}"
+            if [ -f "${BUILD_DIR}/firmware.factory.bin" ]; then
+              cp "${BUILD_DIR}/firmware.factory.bin" "out/minespclone_esp32_${MHZ}mhz.bin"
+            else
+              BOOT_APP0=$(find "$HOME/.platformio/packages" -name "boot_app0.bin" | head -n1 || true)
+              MERGE_ARGS=(
+                0x1000 "${BUILD_DIR}/bootloader.bin"
+                0x8000 "${BUILD_DIR}/partitions.bin"
+              )
+              if [ -n "${BOOT_APP0}" ] && [ -f "${BOOT_APP0}" ]; then
+                MERGE_ARGS+=(0xe000 "${BOOT_APP0}")
+              fi
+              MERGE_ARGS+=(0x10000 "${BUILD_DIR}/firmware.bin")
+              python3 -m esptool --chip esp32 merge_bin \
+                -o "out/minespclone_esp32_${MHZ}mhz.bin" \
+                --flash_mode dio --flash_freq 40m --flash_size 4MB \
+                "${MERGE_ARGS[@]}"
+            fi
+          done
+
+      - name: Upload arduino_esp32 binaries
+        uses: actions/upload-artifact@v4
+        with:
+          name: firmware-arduino-esp32
+          path: out/minespclone_esp32_*mhz.bin
+
   deploy:
+    name: Assemble manifest & deploy Pages
+    needs: [build-nosdk8266, build-nonos8266, build-arduino-esp8266, build-arduino-esp32]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -31,13 +222,94 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Download nosdk8266 binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-nosdk8266
+          path: web/prebuilt
+
+      - name: Download nonos8266 binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-nonos8266
+          path: web/prebuilt
+
+      - name: Download arduino_esp8266 binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-arduino-esp8266
+          path: web/prebuilt
+
+      - name: Download arduino_esp32 binaries
+        uses: actions/download-artifact@v4
+        with:
+          name: firmware-arduino-esp32
+          path: web/prebuilt
+
+      - name: Validate binaries & generate SHA-256 manifest.json
+        run: |
+          python3 - << 'PY'
+          import hashlib, json, os
+          from datetime import datetime, timezone
+          from pathlib import Path
+
+          entries = [
+              # nosdk8266 (all 7 valid MAIN_MHZ values, 160 MHz first as default)
+              ("nosdk8266",       "esp8266", 160, "nosdk8266 — 160 MHz (default, bare-metal, no Wi-Fi)", "minespclone_nosdk_160mhz.bin"),
+              ("nosdk8266",       "esp8266",  80, "nosdk8266 — 80 MHz (bare-metal, no Wi-Fi)", "minespclone_nosdk_80mhz.bin"),
+              ("nosdk8266",       "esp8266",  52, "nosdk8266 — 52 MHz (underclock, bare-metal)", "minespclone_nosdk_52mhz.bin"),
+              ("nosdk8266",       "esp8266", 115, "nosdk8266 — 115 MHz (bare-metal)", "minespclone_nosdk_115mhz.bin"),
+              ("nosdk8266",       "esp8266", 173, "nosdk8266 — 173 MHz (overclock, bare-metal)", "minespclone_nosdk_173mhz.bin"),
+              ("nosdk8266",       "esp8266", 231, "nosdk8266 — 231 MHz (overclock, bare-metal)", "minespclone_nosdk_231mhz.bin"),
+              ("nosdk8266",       "esp8266", 320, "nosdk8266 — 320 MHz (max overclock, bare-metal)", "minespclone_nosdk_320mhz.bin"),
+              # nonos8266 (80 & 160 MHz)
+              ("nonos8266",       "esp8266", 160, "nonos8266 — 160 MHz (NONOS SDK + lwIP2 Wi-Fi)", "minespclone_nonos_160mhz.bin"),
+              ("nonos8266",       "esp8266",  80, "nonos8266 — 80 MHz (NONOS SDK + lwIP2 Wi-Fi)", "minespclone_nonos_80mhz.bin"),
+              # arduino_esp8266 (80 & 160 MHz)
+              ("arduino_esp8266", "esp8266", 160, "arduino_esp8266 — 160 MHz (Arduino core 3.1.2)", "minespclone_arduino_160mhz.bin"),
+              ("arduino_esp8266", "esp8266",  80, "arduino_esp8266 — 80 MHz (Arduino core 3.1.2)", "minespclone_arduino_80mhz.bin"),
+              # arduino_esp32 (Classic ESP32 DevKit — 240, 160 & 80 MHz merged factory image @ 0x00000)
+              ("arduino_esp32",   "esp32",   240, "arduino_esp32 — 240 MHz (default, Classic ESP32 DevKit)", "minespclone_esp32_240mhz.bin"),
+              ("arduino_esp32",   "esp32",   160, "arduino_esp32 — 160 MHz (Classic ESP32 DevKit)", "minespclone_esp32_160mhz.bin"),
+              ("arduino_esp32",   "esp32",    80, "arduino_esp32 — 80 MHz (low-power Wi-Fi min, Classic ESP32)", "minespclone_esp32_80mhz.bin"),
+          ]
+          builds = []
+          for target, chip, mhz, label, fname in entries:
+              p = Path("web/prebuilt") / fname
+              if not p.is_file() or p.stat().st_size == 0:
+                  raise SystemExit(f"Missing or empty firmware artifact: {p}")
+              data = p.read_bytes()
+              builds.append({
+                  "id": f"{target}_{mhz}mhz",
+                  "target": target,
+                  "chip": chip,
+                  "mhz": mhz,
+                  "label": label,
+                  "file": fname,
+                  "size": len(data),
+                  "sha256": hashlib.sha256(data).hexdigest(),
+                  "offset": "0x00000",
+              })
+          manifest = {
+              "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "commit": os.environ.get("GITHUB_SHA", ""),
+              "builds": builds,
+          }
+          Path("web/prebuilt/manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
+          PY
+
+      - name: Refresh Markdown docs index
+        run: python3 tools/gen_docs_index.py
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          # Upload entire repository
           path: '.'
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5

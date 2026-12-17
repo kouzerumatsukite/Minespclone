@@ -1,0 +1,1288 @@
+diff --git a/Makefile b/Makefile
+index 1abc5ad..59170c6 100644
+--- a/Makefile
++++ b/Makefile
+@@ -7,10 +7,15 @@ CFLAGS ?= -O3 $(LTO) -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-sign
+ NET_SRC = src/net.c src/net_profile.c src/host_net.c src/host_dns.c
+ SRC = src/cpu.c src/soc.c src/rom.c src/crypto.c src/main.c src/chip_profile.c $(NET_SRC)
+ HEADERS = $(wildcard src/*.h)
+-OUT = build/esp8266emu
++EXE := $(if $(filter Windows_NT,$(OS)),.exe,)
++WIN_GUI_LDFLAGS := $(if $(filter Windows_NT,$(OS)),-mconsole,)
++OUT = build/esp8266emu$(EXE)
++GUI_OUT = build/esp8266emu-gui$(EXE)
+ TEST_CFLAGS ?= -O1 -g -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -fsanitize=address,undefined -fno-sanitize-recover=all
+ SLIRP_CFLAGS ?= $(shell pkg-config --cflags slirp 2>/dev/null)
+ SLIRP_LIBS ?= $(shell pkg-config --libs slirp 2>/dev/null)
++SDL2_CFLAGS ?= $(shell pkg-config --cflags sdl2 2>/dev/null)
++SDL2_LIBS ?= $(shell pkg-config --libs sdl2 2>/dev/null)
+ 
+ $(OUT): $(SRC) $(HEADERS)
+ 	@mkdir -p build
+@@ -23,6 +28,13 @@ build/esp8266emu-net: $(SRC) $(HEADERS)
+ 
+ network: build/esp8266emu-net
+ 
++$(GUI_OUT): $(SRC) src/gui_sdl.c $(HEADERS)
++	@mkdir -p build
++	@test -n "$(SDL2_LIBS)" || { printf '%s\n' 'Install libsdl2-dev (Linux) or mingw-w64-ucrt-x86_64-SDL2 (MSYS2 UCRT64), or set SDL2_CFLAGS and SDL2_LIBS.' >&2; exit 2; }
++	$(CC) $(CFLAGS) -DHAVE_SDL2 $(SDL2_CFLAGS) -o $@ $(SRC) src/gui_sdl.c -lm $(SDL2_LIBS) $(WIN_GUI_LDFLAGS)
++
++gui: $(GUI_OUT)
++
+ build/test-host-net: tests/host_net.c src/host_net.c src/host_dns.c $(HEADERS)
+ 	@mkdir -p build
+ 	@test -n "$(SLIRP_LIBS)" || { printf '%s\n' 'Install libslirp-dev, libglib2.0-dev and pkg-config, or set SLIRP_CFLAGS and SLIRP_LIBS.' >&2; exit 2; }
+@@ -90,4 +102,4 @@ test: $(OUT) build/test-peripherals build/test-core build/test-scheduler build/t
+ check: $(OUT) test
+ 	python3 -I scripts/watchdog_check.py --out build/watchdog-check.json
+ 
+-.PHONY: clean test check network check-network-backend
++.PHONY: clean test check network gui check-network-backend
+diff --git a/build-win.bat b/build-win.bat
+new file mode 100644
+index 0000000..5f0aa04
+--- /dev/null
++++ b/build-win.bat
+@@ -0,0 +1,61 @@
++@echo off
++setlocal enabledelayedexpansion
++
++REM Native Windows build script for esp8266emu (MSYS2 UCRT64).
++REM Builds build\esp8266emu.exe (headless) and, if SDL2 is installed, build\esp8266emu-gui.exe.
++REM
++REM Prerequisites (in MSYS2 UCRT64 shell):
++REM   pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-SDL2
++
++set "MSYS_BIN=C:\msys64\ucrt64\bin"
++if exist "%MSYS_BIN%\gcc.exe" (
++    set "PATH=%MSYS_BIN%;%PATH%"
++)
++
++where gcc >nul 2>nul
++if errorlevel 1 (
++    echo [ERROR] gcc not found in PATH or %MSYS_BIN%.
++    echo Install MSYS2 UCRT64 and run:
++    echo   pacman -S --needed mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-SDL2
++    exit /b 1
++)
++
++if not exist build mkdir build
++
++set "CORE_SRC=src/cpu.c src/soc.c src/rom.c src/crypto.c src/main.c src/chip_profile.c src/net.c src/net_profile.c src/host_net.c src/host_dns.c"
++set "CFLAGS=-O3 -std=gnu11 -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare"
++
++echo [1/2] Building build\esp8266emu.exe ...
++gcc %CFLAGS% -o build/esp8266emu.exe %CORE_SRC% -lm
++if errorlevel 1 (
++    echo [ERROR] Headless build failed.
++    exit /b 1
++)
++echo [OK] build\esp8266emu.exe
++
++set "SDL_CFLAGS="
++set "SDL_LIBS="
++where pkg-config >nul 2>nul
++if not errorlevel 1 (
++    for /f "delims=" %%i in ('pkg-config --cflags sdl2 2^>nul') do set "SDL_CFLAGS=%%i"
++    for /f "delims=" %%i in ('pkg-config --libs sdl2 2^>nul') do set "SDL_LIBS=%%i"
++)
++
++if defined SDL_LIBS (
++    echo [2/2] Building build\esp8266emu-gui.exe with SDL2 ...
++    gcc %CFLAGS% -DHAVE_SDL2 !SDL_CFLAGS! -o build/esp8266emu-gui.exe %CORE_SRC% src/gui_sdl.c -lm !SDL_LIBS! -mconsole
++    if errorlevel 1 (
++        echo [ERROR] SDL2 GUI build failed.
++        exit /b 1
++    )
++    echo [OK] build\esp8266emu-gui.exe
++) else (
++    echo [2/2] SDL2 not detected via pkg-config; skipping build\esp8266emu-gui.exe.
++    echo       To enable the interactive display window:
++    echo         pacman -S --needed mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-SDL2
++)
++
++echo.
++echo Done! Example interactive launch:
++echo   build\esp8266emu-gui.exe --flash firmware.bin --flash-size 4194304 --ssd1306-sda 4 --ssd1306-scl 5 --gui --speed 1 --quiet
++exit /b 0
+diff --git a/src/emu.h b/src/emu.h
+index c1d9e95..73312c9 100644
+--- a/src/emu.h
++++ b/src/emu.h
+@@ -157,6 +157,25 @@ uint64_t now_us(void);
+ void soc_set_input(int pin, int level);   // external drive: 0/1, -1 = released (pull-up)
+ void soc_uart_rx(int u, const uint8_t *d, int n);
+ void soc_flash_command(uint32_t cmd);
++void soc_hspi_command(uint32_t cmd);
++void soc_st7735_config(int dc_pin, int cs_pin, int w, int h);
++bool soc_st7735_save_ppm(const char *path);
++void soc_hspi_stats(uint64_t *tx_bytes, uint64_t *pixels);
++void soc_ssd1306_config(bool enabled, int sda_pin, int scl_pin, uint8_t addr, int w, int h);
++bool soc_ssd1306_save_ppm(const char *path);
++void soc_ssd1306_stats(uint64_t *i2c_bytes, uint64_t *data_bytes);
++bool soc_ssd1306_is_enabled(void);
++void soc_st7735_render_argb(uint32_t *dst, int *out_w, int *out_h);
++void soc_ssd1306_render_argb(uint32_t *dst, int *out_w, int *out_h);
++
++// Optional SDL2 interactive display window (built with -DHAVE_SDL2)
++enum { GUI_MODE_AUTO = 0, GUI_MODE_TFT = 1, GUI_MODE_OLED = 2, GUI_MODE_DUAL = 3 };
++enum { GUI_ACT_NONE = 0, GUI_ACT_QUIT = 1, GUI_ACT_RESET = 2, GUI_ACT_SNAPSHOT = 3 };
++#ifdef HAVE_SDL2
++bool gui_init(int mode, int scale, int fps, const char *title);
++int  gui_poll_and_render(uint64_t wall_now_ns);
++void gui_shutdown(void);
++#endif
+ uint32_t spi_flash_read(uint32_t addr, void *dst, uint32_t n);
+ uint32_t spi_flash_write(uint32_t addr, const void *src, uint32_t n);
+ uint32_t spi_flash_erase(uint32_t addr, uint32_t n);
+diff --git a/src/gui_sdl.c b/src/gui_sdl.c
+new file mode 100644
+index 0000000..6708b87
+--- /dev/null
++++ b/src/gui_sdl.c
+@@ -0,0 +1,245 @@
++// Optional SDL2 interactive display window for esp8266emu (ST7735 + SSD1306).
++// Build with: make gui  (or MSYS2 UCRT64: build-win.bat)
++#ifdef HAVE_SDL2
++
++#define SDL_MAIN_HANDLED
++#include <SDL.h>
++#include "emu.h"
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++
++#define GUI_GAP_PX 8
++
++static SDL_Window   *g_win = NULL;
++static SDL_Renderer *g_ren = NULL;
++static SDL_Texture  *g_tex = NULL;
++static uint32_t     *g_fb  = NULL;
++static int g_fb_w = 0, g_fb_h = 0;
++static int g_mode = GUI_MODE_AUTO;
++static int g_active_layout = GUI_MODE_TFT;
++static int g_scale = 4;
++static uint64_t g_frame_ns = 33333333ull;
++static uint64_t g_last_draw_ns = 0;
++static uint64_t g_last_poll_ns = 0;
++static bool g_ready = false;
++
++static int resolve_layout(int requested)
++{
++    if (requested != GUI_MODE_AUTO) return requested;
++    bool oled = soc_ssd1306_is_enabled();
++    if (!oled) return GUI_MODE_TFT;
++    uint64_t tx = 0, px = 0;
++    soc_hspi_stats(&tx, &px);
++    return (px > 0) ? GUI_MODE_DUAL : GUI_MODE_OLED;
++}
++
++static bool gui_rebuild_surface(int layout)
++{
++    int st_w = 128, st_h = 128;
++    int ssd_w = 128, ssd_h = 64;
++    soc_st7735_render_argb(NULL, &st_w, &st_h);
++    soc_ssd1306_render_argb(NULL, &ssd_w, &ssd_h);
++
++    int w = st_w, h = st_h;
++    if (layout == GUI_MODE_OLED) {
++        w = ssd_w; h = ssd_h;
++    } else if (layout == GUI_MODE_DUAL) {
++        w = st_w + GUI_GAP_PX + ssd_w;
++        h = (st_h > ssd_h) ? st_h : ssd_h;
++    }
++
++    if (w == g_fb_w && h == g_fb_h && g_tex && g_fb) {
++        g_active_layout = layout;
++        return true;
++    }
++
++    if (g_tex) { SDL_DestroyTexture(g_tex); g_tex = NULL; }
++    free(g_fb);
++    g_fb = (uint32_t *)calloc((size_t)w * (size_t)h, sizeof(uint32_t));
++    if (!g_fb) return false;
++
++    g_tex = SDL_CreateTexture(g_ren, SDL_PIXELFORMAT_ARGB8888,
++                              SDL_TEXTUREACCESS_STREAMING, w, h);
++    if (!g_tex) return false;
++
++    g_fb_w = w;
++    g_fb_h = h;
++    g_active_layout = layout;
++
++    int win_w = w * g_scale;
++    int win_h = h * g_scale;
++    if (win_w > 1600) { win_h = win_h * 1600 / win_w; win_w = 1600; }
++    if (win_h > 960)  { win_w = win_w * 960  / win_h; win_h = 960; }
++    SDL_SetWindowSize(g_win, win_w, win_h);
++    SDL_RenderSetLogicalSize(g_ren, w, h);
++    return true;
++}
++
++bool gui_init(int mode, int scale, int fps, const char *title)
++{
++    g_mode = mode;
++    g_scale = (scale < 1) ? 1 : (scale > 12 ? 12 : scale);
++    if (fps < 5) fps = 5;
++    if (fps > 120) fps = 120;
++    g_frame_ns = 1000000000ull / (uint64_t)fps;
++
++    SDL_SetMainReady();
++    if (SDL_Init(SDL_INIT_VIDEO) != 0) {
++        fprintf(stderr, "gui: SDL_Init failed: %s\n", SDL_GetError());
++        return false;
++    }
++    SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "0");
++
++    int layout = resolve_layout(g_mode);
++    int st_w = 128, st_h = 128, ssd_w = 128, ssd_h = 64;
++    soc_st7735_render_argb(NULL, &st_w, &st_h);
++    soc_ssd1306_render_argb(NULL, &ssd_w, &ssd_h);
++
++    int init_w = (layout == GUI_MODE_OLED) ? ssd_w
++               : (layout == GUI_MODE_DUAL) ? (st_w + GUI_GAP_PX + ssd_w)
++               : st_w;
++    int init_h = (layout == GUI_MODE_OLED) ? ssd_h
++               : (layout == GUI_MODE_DUAL) ? ((st_h > ssd_h) ? st_h : ssd_h)
++               : st_h;
++
++    g_win = SDL_CreateWindow(title ? title : "esp8266emu",
++                             SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED,
++                             init_w * g_scale, init_h * g_scale,
++                             SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI);
++    if (!g_win) {
++        fprintf(stderr, "gui: SDL_CreateWindow failed: %s\n", SDL_GetError());
++        SDL_Quit();
++        return false;
++    }
++    g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_ACCELERATED | SDL_RENDERER_PRESENTVSYNC);
++    if (!g_ren) g_ren = SDL_CreateRenderer(g_win, -1, SDL_RENDERER_SOFTWARE);
++    if (!g_ren) {
++        fprintf(stderr, "gui: SDL_CreateRenderer failed: %s\n", SDL_GetError());
++        SDL_DestroyWindow(g_win); g_win = NULL;
++        SDL_Quit();
++        return false;
++    }
++    if (!gui_rebuild_surface(layout)) {
++        fprintf(stderr, "gui: failed to create display texture: %s\n", SDL_GetError());
++        gui_shutdown();
++        return false;
++    }
++    SDL_StartTextInput();
++    g_last_draw_ns = 0;
++    g_last_poll_ns = 0;
++    g_ready = true;
++    return true;
++}
++
++static void gui_send_uart_byte(uint8_t b)
++{
++    soc_uart_rx(0, &b, 1);
++}
++
++static void gui_compose_frame(void)
++{
++    static uint32_t st_tmp[256 * 256];
++    static uint32_t ssd_tmp[128 * 64];
++
++    if (g_mode == GUI_MODE_AUTO) {
++        int want = resolve_layout(g_mode);
++        if (want != g_active_layout) gui_rebuild_surface(want);
++    }
++
++    int st_w = 0, st_h = 0, ssd_w = 0, ssd_h = 0;
++    for (int i = 0; i < g_fb_w * g_fb_h; i++) g_fb[i] = 0xFF141820u;
++
++    if (g_active_layout == GUI_MODE_TFT) {
++        soc_st7735_render_argb(st_tmp, &st_w, &st_h);
++        for (int y = 0; y < st_h && y < g_fb_h; y++)
++            memcpy(&g_fb[y * g_fb_w], &st_tmp[y * st_w], (size_t)st_w * sizeof(uint32_t));
++    } else if (g_active_layout == GUI_MODE_OLED) {
++        soc_ssd1306_render_argb(ssd_tmp, &ssd_w, &ssd_h);
++        for (int y = 0; y < ssd_h && y < g_fb_h; y++)
++            memcpy(&g_fb[y * g_fb_w], &ssd_tmp[y * ssd_w], (size_t)ssd_w * sizeof(uint32_t));
++    } else {
++        soc_st7735_render_argb(st_tmp, &st_w, &st_h);
++        soc_ssd1306_render_argb(ssd_tmp, &ssd_w, &ssd_h);
++        int st_y0 = (g_fb_h - st_h) / 2;
++        for (int y = 0; y < st_h && (st_y0 + y) < g_fb_h; y++)
++            memcpy(&g_fb[(st_y0 + y) * g_fb_w], &st_tmp[y * st_w], (size_t)st_w * sizeof(uint32_t));
++        int ssd_x0 = st_w + GUI_GAP_PX;
++        int ssd_y0 = (g_fb_h - ssd_h) / 2;
++        for (int y = 0; y < ssd_h && (ssd_y0 + y) < g_fb_h; y++)
++            memcpy(&g_fb[(ssd_y0 + y) * g_fb_w + ssd_x0], &ssd_tmp[y * ssd_w], (size_t)ssd_w * sizeof(uint32_t));
++    }
++
++    SDL_UpdateTexture(g_tex, NULL, g_fb, g_fb_w * (int)sizeof(uint32_t));
++    SDL_SetRenderDrawColor(g_ren, 12, 14, 18, 255);
++    SDL_RenderClear(g_ren);
++    SDL_RenderCopy(g_ren, g_tex, NULL, NULL);
++    SDL_RenderPresent(g_ren);
++}
++
++int gui_poll_and_render(uint64_t wall_now_ns)
++{
++    if (!g_ready) return GUI_ACT_NONE;
++
++    int action = GUI_ACT_NONE;
++    if (g_last_poll_ns == 0 || wall_now_ns - g_last_poll_ns >= 8000000ull) {
++        g_last_poll_ns = wall_now_ns;
++        SDL_Event ev;
++        while (SDL_PollEvent(&ev)) {
++            if (ev.type == SDL_QUIT) {
++                action = GUI_ACT_QUIT;
++            } else if (ev.type == SDL_TEXTINPUT) {
++                for (const char *p = ev.text.text; *p; p++) {
++                    unsigned char c = (unsigned char)*p;
++                    if (c >= 0x20 && c < 0x7F) gui_send_uart_byte(c);
++                }
++            } else if (ev.type == SDL_KEYDOWN) {
++                SDL_Keycode sym = ev.key.keysym.sym;
++                SDL_Keymod  mod = (SDL_Keymod)ev.key.keysym.mod;
++                if ((mod & KMOD_CTRL) && sym == SDLK_q) {
++                    action = GUI_ACT_QUIT;
++                } else if (sym == SDLK_F5) {
++                    action = GUI_ACT_RESET;
++                } else if (sym == SDLK_F12) {
++                    action = GUI_ACT_SNAPSHOT;
++                } else if (sym == SDLK_UP) {
++                    gui_send_uart_byte('w');
++                } else if (sym == SDLK_DOWN) {
++                    gui_send_uart_byte('s');
++                } else if (sym == SDLK_LEFT) {
++                    gui_send_uart_byte('a');
++                } else if (sym == SDLK_RIGHT) {
++                    gui_send_uart_byte('d');
++                } else if (sym == SDLK_RETURN || sym == SDLK_KP_ENTER) {
++                    gui_send_uart_byte('\r');
++                } else if (sym == SDLK_BACKSPACE) {
++                    gui_send_uart_byte(0x08);
++                } else if (sym == SDLK_ESCAPE) {
++                    gui_send_uart_byte(0x1B);
++                }
++            }
++        }
++    }
++
++    if (action == GUI_ACT_NONE &&
++        (g_last_draw_ns == 0 || wall_now_ns - g_last_draw_ns >= g_frame_ns)) {
++        g_last_draw_ns = wall_now_ns;
++        gui_compose_frame();
++    }
++    return action;
++}
++
++void gui_shutdown(void)
++{
++    if (!g_ready && !g_win && !g_ren && !g_tex && !g_fb) return;
++    SDL_StopTextInput();
++    if (g_tex) { SDL_DestroyTexture(g_tex); g_tex = NULL; }
++    if (g_ren) { SDL_DestroyRenderer(g_ren); g_ren = NULL; }
++    if (g_win) { SDL_DestroyWindow(g_win); g_win = NULL; }
++    free(g_fb); g_fb = NULL;
++    g_fb_w = g_fb_h = 0;
++    g_ready = false;
++    SDL_Quit();
++}
++
++#endif // HAVE_SDL2
+diff --git a/src/main.c b/src/main.c
+index 20edfdf..ebad709 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -9,8 +9,17 @@
+ #include <stdlib.h>
+ #include <string.h>
+ #include <stdarg.h>
++#ifdef _WIN32
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#include <windows.h>
++#include <io.h>
++#include <conio.h>
++#else
+ #include <unistd.h>
+ #include <poll.h>
++#endif
+ #include <time.h>
+ #include <errno.h>
+ #include <signal.h>
+@@ -28,6 +37,13 @@ int soc_uart_on_pad(int u);
+ enum { RJ_POWER = 1, RJ_EXT = 2, RJ_SOFT = 3, RJ_WDT = 4, RJ_HALT = 9, RJ_QUIT = 10 };
+ 
+ static const char *flash_path, *flash_out, *uart_log_path, *report_path, *profile_path;
++static const char *st7735_out_path;
++static int st7735_dc = 5, st7735_cs = 4, st7735_w = 128, st7735_h = 128;
++static const char *ssd1306_out_path;
++static int ssd1306_sda = 2, ssd1306_scl = 12, ssd1306_addr = 0x3C, ssd1306_w = 128, ssd1306_h = 64;
++static bool ssd1306_enable = false;
++static bool gui_enable = false;
++static int gui_scale = 4, gui_fps = 30, gui_mode = GUI_MODE_AUTO;
+ #define PROF_N 65536
+ static uint32_t prof_pc[PROF_N], prof_cnt[PROF_N];
+ 
+@@ -83,9 +99,29 @@ static void flush_edges(void)
+ 
+ static uint64_t wall_ns(void)
+ {
++#ifdef _WIN32
++    static LARGE_INTEGER freq;
++    if (!freq.QuadPart) QueryPerformanceFrequency(&freq);
++    LARGE_INTEGER now;
++    QueryPerformanceCounter(&now);
++    return (uint64_t)((double)now.QuadPart * 1e9 / (double)freq.QuadPart);
++#else
+     struct timespec ts;
+     clock_gettime(CLOCK_MONOTONIC, &ts);
+     return (uint64_t)ts.tv_sec * 1000000000ull + (uint64_t)ts.tv_nsec;
++#endif
++}
++
++static void host_sleep_ns(uint64_t ns)
++{
++#ifdef _WIN32
++    DWORD ms = (DWORD)(ns / 1000000ull);
++    if (ms == 0 && ns > 0) ms = 1;
++    Sleep(ms);
++#else
++    struct timespec ts = { (time_t)(ns / 1000000000ull), (long)(ns % 1000000000ull) };
++    nanosleep(&ts, NULL);
++#endif
+ }
+ 
+ static void out_line(const char *s)
+@@ -270,7 +306,7 @@ static void handle_command(char *line)
+             fclose(f);
+             spi_flash_erase((uint32_t)addr & ~0xFFFu, (uint32_t)((n + (addr & 0xFFF) + 0xFFF) & ~0xFFFu));
+             spi_flash_write((uint32_t)addr, buf, (uint32_t)n);
+-            ev_log("flashw: %zu bytes at 0x%06lx", n, addr);
++            ev_log("flashw: %lu bytes at 0x%06lx", (unsigned long)n, addr);
+         }
+     } else if (!strcmp(cmd, "rtcw")) {
+         // rtcw <offset into RTC memory 0x60001000> <hex bytes>
+@@ -286,26 +322,66 @@ static void poll_input(int timeout_ms)
+ {
+     static char buf[8192], line[8192];
+     static int blen;
++#ifndef _WIN32
+     struct pollfd pf = { .fd = 0, .events = POLLIN };
++#endif
+     for (;;) {
+         // Take each line out of buf before running it: reset/power/softreset/quit longjmp out of here, and the
+         // lines read along with them run on the next call.
+         char *nl;
+         while ((nl = memchr(buf, '\n', (size_t)blen))) {
+             int len = (int)(nl - buf);
++            if (len > 0 && buf[len - 1] == '\r') len--;
+             memcpy(line, buf, (size_t)len);
+             line[len] = 0;
+-            blen -= len + 1;
++            blen -= (int)(nl - buf) + 1;
+             memmove(buf, nl + 1, (size_t)blen);
+             handle_command(line);
+         }
+         if (blen >= (int)sizeof buf - 1) blen = 0;
++#ifdef _WIN32
++        HANDLE h = GetStdHandle(STD_INPUT_HANDLE);
++        if (!h || h == INVALID_HANDLE_VALUE) { if (timeout_ms > 0) Sleep((DWORD)timeout_ms); return; }
++        DWORD ftype = GetFileType(h);
++        if (ftype == FILE_TYPE_PIPE) {
++            DWORD avail = 0;
++            if (!PeekNamedPipe(h, NULL, 0, NULL, &avail, NULL)) {
++                if (GetLastError() == ERROR_BROKEN_PIPE) longjmp(E.reset_jmp, RJ_QUIT);
++                if (timeout_ms > 0) Sleep((DWORD)timeout_ms);
++                return;
++            }
++            if (avail == 0) { if (timeout_ms > 0) Sleep((DWORD)timeout_ms); return; }
++            timeout_ms = 0;
++            DWORD to_read = (DWORD)(sizeof buf - 1 - (size_t)blen);
++            if (avail < to_read) to_read = avail;
++            DWORD got = 0;
++            if (!ReadFile(h, buf + blen, to_read, &got, NULL) || got == 0) longjmp(E.reset_jmp, RJ_QUIT);
++            blen += (int)got;
++        } else if (ftype == FILE_TYPE_CHAR) {
++            if (gui_enable || !_kbhit()) { if (timeout_ms > 0) Sleep((DWORD)timeout_ms); return; }
++            timeout_ms = 0;
++            int ch = _getch();
++            if (ch == 3) longjmp(E.reset_jmp, RJ_QUIT);
++            if (ch == '\r') ch = '\n';
++            buf[blen++] = (char)ch;
++        } else if (ftype == FILE_TYPE_DISK) {
++            DWORD got = 0;
++            if (!ReadFile(h, buf + blen, (DWORD)(sizeof buf - 1 - (size_t)blen), &got, NULL) || got == 0)
++                longjmp(E.reset_jmp, RJ_QUIT);
++            timeout_ms = 0;
++            blen += (int)got;
++        } else {
++            if (timeout_ms > 0) Sleep((DWORD)timeout_ms);
++            return;
++        }
++#else
+         if (poll(&pf, 1, timeout_ms) <= 0) return;
+         timeout_ms = 0;
+         if (pf.revents & (POLLHUP | POLLERR) && !(pf.revents & POLLIN)) longjmp(E.reset_jmp, RJ_QUIT);
+         ssize_t n = read(0, buf + blen, sizeof buf - 1 - (size_t)blen);
+         if (n <= 0) longjmp(E.reset_jmp, RJ_QUIT);
+         blen += (int)n;
++#endif
+     }
+ }
+ 
+@@ -372,6 +448,20 @@ void host_service(void)
+     if (until_loops && E.loop_total >= until_loops) longjmp(E.reset_jmp, RJ_QUIT);
+     if (pins_dirty) { pins_dirty = 0; emit_pins(0); }
+     if (edges_n >= 200) flush_edges();
++#ifdef HAVE_SDL2
++    if (gui_enable) {
++        int act = gui_poll_and_render(nowns);
++        if (act == GUI_ACT_QUIT) longjmp(E.reset_jmp, RJ_QUIT);
++        if (act == GUI_ACT_RESET) longjmp(E.reset_jmp, RJ_SOFT);
++        if (act == GUI_ACT_SNAPSHOT) {
++            const char *st_p = st7735_out_path ? st7735_out_path : "esp8266emu_st7735.ppm";
++            const char *ol_p = ssd1306_out_path ? ssd1306_out_path : "esp8266emu_ssd1306.ppm";
++            soc_st7735_save_ppm(st_p);
++            if (ssd1306_enable) soc_ssd1306_save_ppm(ol_p);
++            fprintf(stderr, "gui: snapshot saved (%s%s%s)\n", st_p, ssd1306_enable ? ", " : "", ssd1306_enable ? ol_p : "");
++        }
++    }
++#endif
+     if (nowns - last_out_ns > 10000000ull) {
+         last_out_ns = nowns;
+         flush_uart();
+@@ -390,8 +480,7 @@ void host_service(void)
+         if (virt_ns > wall_el + 2000000ull) {
+             uint64_t ahead = (uint64_t)((double)(virt_ns - wall_el) / speed);
+             if (ahead > 50000000ull) ahead = 50000000ull;
+-            struct timespec ts = { 0, (long)ahead };
+-            nanosleep(&ts, NULL);
++            host_sleep_ns(ahead);
+         } else if (wall_el > virt_ns + 500000000ull) {
+             wall_ref_ns = nowns; tick_ref = E.tick;                      // too far behind: do not try to catch up
+         }
+@@ -410,8 +499,19 @@ static void halted_loop(void)
+     if (quiet) fprintf(stderr, "last PCs: %s\n", ring);
+     flush_uart();
+     fflush(stdout);
+-    if (!stdin_live || max_vsec > 0) longjmp(E.reset_jmp, RJ_QUIT);
+-    for (;;) { poll_input(200); flush_uart(); fflush(stdout); }
++    if ((!stdin_live && !gui_enable) || max_vsec > 0) longjmp(E.reset_jmp, RJ_QUIT);
++    for (;;) {
++#ifdef HAVE_SDL2
++        if (gui_enable) {
++            int act = gui_poll_and_render(wall_ns());
++            if (act == GUI_ACT_QUIT) longjmp(E.reset_jmp, RJ_QUIT);
++            if (act == GUI_ACT_RESET) longjmp(E.reset_jmp, RJ_SOFT);
++        }
++#endif
++        if (stdin_live) poll_input(gui_enable ? 16 : 200);
++        else host_sleep_ns(16000000ull);
++        flush_uart(); fflush(stdout);
++    }
+ }
+ 
+ static int flash_size_from_header(uint8_t b3)
+@@ -497,6 +597,15 @@ static void write_report(const char *why)
+                 match.image_index, match.active ? "true" : "false",
+                 match.mode_normalized ? "true" : "false", match.image_mode, match.flash_mode);
+     }
++    {
++        uint64_t hspi_b = 0, st_px = 0;
++        soc_hspi_stats(&hspi_b, &st_px);
++        uint64_t i2c_b = 0, ssd_b = 0;
++        soc_ssd1306_stats(&i2c_b, &ssd_b);
++        fprintf(f, ",\n  \"hspi_tx_bytes\": %llu,\n  \"st7735_pixels\": %llu,\n  \"i2c_tx_bytes\": %llu,\n  \"ssd1306_data_bytes\": %llu",
++                (unsigned long long)hspi_b, (unsigned long long)st_px,
++                (unsigned long long)i2c_b, (unsigned long long)ssd_b);
++    }
+     fputs("\n}\n", f);
+     fclose(f);
+ }
+@@ -521,6 +630,19 @@ static void usage(void)
+         "  --until-loops N        stop once loop() has run N times\n"
+         "  --uart-log FILE        raw copy of everything the UARTs sent\n"
+         "  --report FILE          JSON summary at exit\n"
++        "  --st7735-out FILE      save virtual HSPI ST7735 framebuffer as PPM\n"
++        "  --st7735-dc PIN        ST7735 D/C GPIO pin (default 5)\n"
++        "  --st7735-cs PIN        ST7735 CS GPIO pin (default 4, -1 = always active)\n"
++        "  --st7735-size WxH      ST7735 resolution (default 128x128)\n"
++        "  --ssd1306-out FILE     enable virtual I2C SSD1306 and save framebuffer as PPM\n"
++        "  --ssd1306-sda PIN      SSD1306 I2C SDA GPIO pin (default 2)\n"
++        "  --ssd1306-scl PIN      SSD1306 I2C SCL GPIO pin (default 12)\n"
++        "  --ssd1306-addr HEX     SSD1306 7-bit I2C address (default 0x3C)\n"
++        "  --ssd1306-size WxH     SSD1306 resolution (default 128x64)\n"
++        "  --gui                  open live SDL2 display window (requires HAVE_SDL2 build)\n"
++        "  --gui-mode MODE        GUI layout: auto, tft, oled, dual (default auto)\n"
++        "  --gui-scale N          GUI integer pixel scale 1..12 (default 4)\n"
++        "  --gui-fps N            GUI refresh rate 5..120 Hz (default 30)\n"
+         "  --no-stdin             do not read commands\n"
+         "  --quiet                no event stream (stderr summary only)\n"
+         "  --strict               stop at the first unimplemented ROM entry\n");
+@@ -533,7 +655,9 @@ int main(int argc, char **argv)
+     const char *network_profile = NULL, *network_capture = NULL;
+     unsigned forwards[16][2], forward_count = 0, dns_count = 0;
+     bool network_local = false;
++#ifndef _WIN32
+     signal(SIGPIPE, SIG_IGN);
++#endif
+     for (int i = 1; i < argc; i++) {
+         const char *a = argv[i];
+         const char *v = i + 1 < argc ? argv[i + 1] : NULL;
+@@ -586,6 +710,26 @@ int main(int argc, char **argv)
+         else if (!strcmp(a, "--until-loops") && v) { until_loops = strtoull(v, NULL, 0); i++; }
+         else if (!strcmp(a, "--uart-log") && v) { uart_log_path = v; i++; }
+         else if (!strcmp(a, "--report") && v) { report_path = v; i++; }
++        else if (!strcmp(a, "--st7735-out") && v) { st7735_out_path = v; i++; }
++        else if (!strcmp(a, "--st7735-dc") && v) { st7735_dc = atoi(v); i++; }
++        else if (!strcmp(a, "--st7735-cs") && v) { st7735_cs = atoi(v); i++; }
++        else if (!strcmp(a, "--st7735-size") && v) { sscanf(v, "%dx%d", &st7735_w, &st7735_h); i++; }
++        else if (!strcmp(a, "--ssd1306-out") && v) { ssd1306_out_path = v; ssd1306_enable = true; i++; }
++        else if (!strcmp(a, "--ssd1306-sda") && v) { ssd1306_sda = atoi(v); ssd1306_enable = true; i++; }
++        else if (!strcmp(a, "--ssd1306-scl") && v) { ssd1306_scl = atoi(v); ssd1306_enable = true; i++; }
++        else if (!strcmp(a, "--ssd1306-addr") && v) { ssd1306_addr = (int)strtol(v, NULL, 0); ssd1306_enable = true; i++; }
++        else if (!strcmp(a, "--ssd1306-size") && v) { sscanf(v, "%dx%d", &ssd1306_w, &ssd1306_h); i++; }
++        else if (!strcmp(a, "--gui")) gui_enable = true;
++        else if (!strcmp(a, "--gui-scale") && v) { gui_scale = atoi(v); i++; }
++        else if (!strcmp(a, "--gui-fps") && v) { gui_fps = atoi(v); i++; }
++        else if (!strcmp(a, "--gui-mode") && v) {
++            if (!strcmp(v, "auto")) gui_mode = GUI_MODE_AUTO;
++            else if (!strcmp(v, "tft")) gui_mode = GUI_MODE_TFT;
++            else if (!strcmp(v, "oled")) gui_mode = GUI_MODE_OLED;
++            else if (!strcmp(v, "dual")) gui_mode = GUI_MODE_DUAL;
++            else { fprintf(stderr, "unknown --gui-mode: %s (expected auto|tft|oled|dual)\n", v); return 2; }
++            i++;
++        }
+         else if (!strcmp(a, "--profile") && v) { profile_path = v; i++; }
+         else if (!strcmp(a, "--script") && v) { load_script(v); i++; }
+         else if (!strcmp(a, "--calltrace") && v) { unsigned long long f = 0, t = 0; sscanf(v, "%llu:%llu", &f, &t); E.ctrace_from = f; E.ctrace_to = t; E.ctrace = 1; i++; }
+@@ -623,6 +767,16 @@ int main(int argc, char **argv)
+             }
+     }
+     if (uart_log_path) uart_log = fopen(uart_log_path, "wb");
++    soc_st7735_config(st7735_dc, st7735_cs, st7735_w, st7735_h);
++    soc_ssd1306_config(ssd1306_enable, ssd1306_sda, ssd1306_scl, (uint8_t)ssd1306_addr, ssd1306_w, ssd1306_h);
++    if (gui_enable) {
++#ifdef HAVE_SDL2
++        if (!gui_init(gui_mode, gui_scale, gui_fps, "esp8266emu")) return 2;
++#else
++        fprintf(stderr, "--gui requires an SDL2 build (run 'make gui' or 'build-win.bat' with SDL2 installed)\n");
++        return 2;
++#endif
++    }
+     rom_init();
+     wall_ref_ns = stat_ns_ref = wall_ns();
+ 
+@@ -644,6 +798,8 @@ int main(int argc, char **argv)
+         flush_uart();
+         save_flash();
+         write_report(halt_msg[0] ? "halt" : "quit");
++        if (st7735_out_path) soc_st7735_save_ppm(st7735_out_path);
++        if (ssd1306_out_path) soc_ssd1306_save_ppm(ssd1306_out_path);
+         prof_dump();
+         fflush(stdout);
+         if (quiet) fprintf(stderr, "end: stage %s, %llu us virtual, %llu insn, loop() %llu, loop task %u\n",
+@@ -651,6 +807,9 @@ int main(int argc, char **argv)
+                            (unsigned long long)E.loop_calls, E.loop_dispatches);
+         {
+             bool failed = net_profile_requested() && halt_msg[0];
++#ifdef HAVE_SDL2
++            if (gui_enable) gui_shutdown();
++#endif
+             net_profile_close();
+             host_net_close();
+             return failed ? 1 : 0;
+diff --git a/src/soc.c b/src/soc.c
+index f4b7edc..9f1d29a 100644
+--- a/src/soc.c
++++ b/src/soc.c
+@@ -2,6 +2,7 @@
+ #include "emu.h"
+ #include <string.h>
+ #include <stdio.h>
++#include <math.h>
+ 
+ #define SLICE_TICKS (160u * 1000u)   // return to the host loop every 1 ms of virtual time
+ 
+@@ -162,7 +163,11 @@ static int pin_level(int pin)
+         return ext_level[16] >= 0 ? ext_level[16] : (gp16_func & (1u << 3)) ? 0 : 1;
+     }
+     int is_gpio = pin_func(pin) == gpio_func_of(pin);
+-    if (is_gpio && (gpio_en >> pin & 1)) return (gpio_out >> pin) & 1;
++    if (is_gpio && (gpio_en >> pin & 1)) {
++        int out = (gpio_out >> pin) & 1;
++        if (out && (gpio_pin[pin] & (1u << 2))) return ext_level[pin] >= 0 ? ext_level[pin] : 1;
++        return out;
++    }
+     if (pin == 1 && !is_gpio) return 1;                         // U0TXD idles high
+     if (ext_level[pin] >= 0) return ext_level[pin];
+     if (pin == 15) return 0;                                    // boot strap pull-down on modules
+@@ -175,7 +180,8 @@ static void gpio_irq_line(void)
+     irq_update();
+ }
+ 
+-void pin_edge(int pin, int level, char mode);   // main.c: timestamped transition record
++void pin_edge(int pin, int level, char mode);
++static void soc_i2c_step(void);   // main.c: timestamped transition record
+ 
+ static void gpio_eval(void)
+ {
+@@ -199,6 +205,7 @@ static void gpio_eval(void)
+         }
+     }
+     gpio_irq_line();
++    soc_i2c_step();
+ }
+ 
+ void soc_set_input(int pin, int level)
+@@ -453,6 +460,542 @@ void soc_flash_command(uint32_t cmd)
+     peri[SPI0] = 0;
+ }
+ 
++// ---- HSPI (SPI1 @ 0x60000100) + Virtual ST7735 RGB565 Display ----
++#define SPI1 (0x100 / 4)
++#define ST7735_MAX_W 240
++#define ST7735_MAX_H 240
++
++static int st_dc_pin = 5, st_cs_pin = 4, st_w = 128, st_h = 128;
++static uint8_t st_cmd = 0, st_madctl = 0xC8;
++static uint8_t st_args[8];
++static int st_arg_idx = 0;
++static bool st_ramwr = false;
++static int st_x0 = 0, st_y0 = 0, st_x1 = 127, st_y1 = 127, st_x = 0, st_y = 0;
++static int st_pix_hi = -1;
++static uint16_t st_fb[ST7735_MAX_W * ST7735_MAX_H];
++static uint64_t hspi_tx_bytes = 0, st7735_pixels = 0;
++
++void soc_st7735_config(int dc_pin, int cs_pin, int w, int h)
++{
++    st_dc_pin = dc_pin;
++    st_cs_pin = cs_pin;
++    if (w > 0 && w <= ST7735_MAX_W) st_w = w;
++    if (h > 0 && h <= ST7735_MAX_H) st_h = h;
++    st_x1 = st_w - 1;
++    st_y1 = st_h - 1;
++}
++
++void soc_hspi_stats(uint64_t *tx_bytes, uint64_t *pixels)
++{
++    if (tx_bytes) *tx_bytes = hspi_tx_bytes;
++    if (pixels) *pixels = st7735_pixels;
++}
++
++static void st7735_feed_byte(uint8_t b, int dc)
++{
++    if (dc == 0) {
++        st_cmd = b;
++        st_arg_idx = 0;
++        st_ramwr = (b == 0x2C);
++        st_pix_hi = -1;
++        if (st_ramwr) {
++            st_x = st_x0;
++            st_y = st_y0;
++        }
++        return;
++    }
++    if (st_ramwr) {
++        if (st_pix_hi < 0) {
++            st_pix_hi = b;
++        } else {
++            uint16_t rgb565 = (uint16_t)(((uint16_t)st_pix_hi << 8) | b);
++            st_pix_hi = -1;
++            if (st_x >= 0 && st_x < st_w && st_y >= 0 && st_y < st_h) {
++                st_fb[st_y * st_w + st_x] = rgb565;
++            }
++            st7735_pixels++;
++            st_x++;
++            if (st_x > st_x1) {
++                st_x = st_x0;
++                st_y++;
++                if (st_y > st_y1) st_y = st_y0;
++            }
++        }
++        return;
++    }
++    if (st_arg_idx < (int)sizeof(st_args)) st_args[st_arg_idx++] = b;
++    if (st_cmd == 0x2A && st_arg_idx == 4) {
++        st_x0 = ((int)st_args[0] << 8) | st_args[1];
++        st_x1 = ((int)st_args[2] << 8) | st_args[3];
++    } else if (st_cmd == 0x2B && st_arg_idx == 4) {
++        st_y0 = ((int)st_args[0] << 8) | st_args[1];
++        st_y1 = ((int)st_args[2] << 8) | st_args[3];
++    } else if (st_cmd == 0x36 && st_arg_idx == 1) {
++        st_madctl = st_args[0];
++    }
++}
++
++void soc_hspi_command(uint32_t cmd)
++{
++    if (!(cmd & (1u << 18))) return; // SPIUSR / SPIBUSY
++    uint32_t user  = peri[SPI1 + (0x1C / 4)];
++    uint32_t user1 = peri[SPI1 + (0x20 / 4)];
++    uint32_t user2 = peri[SPI1 + (0x24 / 4)];
++    bool cs_active = (st_cs_pin < 0) || !((gpio_out >> st_cs_pin) & 1u);
++    int dc = (st_dc_pin >= 0) ? (int)((gpio_out >> st_dc_pin) & 1u) : 1;
++
++    if (user & (1u << 31)) { // USR_COMMAND
++        int cbits = (int)((user2 >> 28) & 0xFu) + 1;
++        int cbytes = (cbits + 7) / 8;
++        uint32_t cval = user2 & 0xFFFFu;
++        for (int i = 0; i < cbytes; i++) {
++            uint8_t b = (uint8_t)((cval >> (i * 8)) & 0xFFu);
++            hspi_tx_bytes++;
++            if (cs_active) st7735_feed_byte(b, dc);
++        }
++    }
++    if (user & (1u << 27)) { // USR_MOSI
++        int mbits = (int)((user1 >> 17) & 0x1FFu) + 1;
++        int mbytes = (mbits + 7) / 8;
++        if (mbytes > 64) mbytes = 64;
++        bool wr_be = (user & (1u << 25)) != 0;
++        for (int i = 0; i < mbytes; i++) {
++            uint32_t w = peri[SPI1 + 16 + (i / 4)];
++            int shift = wr_be ? ((3 - (i & 3)) * 8) : ((i & 3) * 8);
++            uint8_t b = (uint8_t)((w >> shift) & 0xFFu);
++            hspi_tx_bytes++;
++            if (cs_active) st7735_feed_byte(b, dc);
++        }
++    }
++    peri[SPI1] &= ~(1u << 18); // transfer complete immediately
++}
++
++void soc_st7735_render_argb(uint32_t *dst, int *out_w, int *out_h)
++{
++    if (out_w) *out_w = st_w;
++    if (out_h) *out_h = st_h;
++    if (!dst) return;
++    for (int i = 0; i < st_w * st_h; i++) {
++        uint16_t p = st_fb[i];
++        uint32_t r = ((p >> 11) & 0x1Fu) * 255u / 31u;
++        uint32_t g = ((p >> 5)  & 0x3Fu) * 255u / 63u;
++        uint32_t b = (p & 0x1Fu) * 255u / 31u;
++        dst[i] = 0xFF000000u | (r << 16) | (g << 8) | b;
++    }
++}
++
++bool soc_st7735_save_ppm(const char *path)
++{
++    if (!path || !*path) return false;
++    FILE *f = fopen(path, "wb");
++    if (!f) return false;
++    fprintf(f, "P6\n%d %d\n255\n", st_w, st_h);
++    for (int i = 0; i < st_w * st_h; i++) {
++        uint16_t p = st_fb[i];
++        uint8_t r = (uint8_t)(((p >> 11) & 0x1Fu) * 255u / 31u);
++        uint8_t g = (uint8_t)(((p >> 5)  & 0x3Fu) * 255u / 63u);
++        uint8_t b = (uint8_t)((p & 0x1Fu) * 255u / 31u);
++        uint8_t rgb[3] = { r, g, b };
++        fwrite(rgb, 1, 3, f);
++    }
++    fclose(f);
++    return true;
++}
++
++
++
++// ---- Bit-banged I2C + Virtual SSD1306 (Rev 1.5) 128x64 OLED Display ----
++#define SSD1306_MAX_W 128
++#define SSD1306_MAX_H 64
++#define SSD1306_PAGES (SSD1306_MAX_H / 8)
++#define SSD1306_PLANE_HIST 8
++#define SSD1306_GREY_WINDOW_US 300000ULL
++
++enum { I2C_IDLE = 0, I2C_ADDR = 1, I2C_ACK_ADDR = 2, I2C_DATA = 3, I2C_ACK_DATA = 4, I2C_IGNORE = 5 };
++
++typedef struct {
++    uint64_t ts_us;
++    uint8_t contrast;
++    bool valid;
++    uint8_t bits[SSD1306_MAX_H * SSD1306_MAX_W];
++} SsdPlaneSnap;
++
++static bool ssd_enabled = false;
++static int ssd_sda_pin = 2, ssd_scl_pin = 12, ssd_w = 128, ssd_h = 64;
++static uint8_t ssd_addr = 0x3C;
++static int i2c_prev_sda = 1, i2c_prev_scl = 1;
++static int i2c_state = I2C_IDLE, i2c_bits = 0;
++static uint8_t i2c_shift = 0;
++static bool ssd_ctrl_next = true, ssd_co = false, ssd_dc = false;
++static uint8_t ssd_mem_mode = 2; // 0=horiz, 1=vert, 2=page (Rev 1.5 reset = page)
++static uint8_t ssd_col = 0, ssd_page = 0;
++static uint8_t ssd_col_start = 0, ssd_col_end = 127;
++static uint8_t ssd_page_start = 0, ssd_page_end = 7;
++static uint8_t ssd_cmd_pending = 0, ssd_cmd_args_left = 0, ssd_cmd_arg_idx = 0;
++static uint8_t ssd_cmd_args[8];
++// SSD1306 Rev 1.5 display control registers (reset defaults per Section 8.5 / Table 9-1)
++static uint8_t ssd_start_line = 0;     // 40h..7Fh (0..63)
++static uint8_t ssd_disp_offset = 0;    // D3h (0..63)
++static uint8_t ssd_mux_ratio = 64;     // A8h (N+1, reset = 64)
++static uint8_t ssd_contrast = 0x7Fu;   // 81h (0..255, reset = 7Fh)
++static bool ssd_seg_remap = false;     // A0h/A1h
++static bool ssd_com_flip = false;      // C0h/C8h
++static bool ssd_invert = false;        // A6h/A7h
++static bool ssd_entire_on = false;     // A4h/A5h
++static bool ssd_display_on = false;    // AEh/AFh
++static bool ssd_zoom = false;          // D6h bit 0
++static uint8_t ssd_gddram[SSD1306_PAGES * SSD1306_MAX_W];
++static uint64_t ssd_i2c_bytes = 0, ssd_data_bytes = 0;
++static SsdPlaneSnap ssd_hist[SSD1306_PLANE_HIST];
++static int ssd_hist_head = 0;
++static bool ssd_dirty_since_cap = false;
++
++void soc_ssd1306_config(bool enabled, int sda_pin, int scl_pin, uint8_t addr, int w, int h)
++{
++    ssd_enabled = enabled;
++    ssd_sda_pin = sda_pin;
++    ssd_scl_pin = scl_pin;
++    ssd_addr = addr & 0x7Fu;
++    if (w > 0 && w <= SSD1306_MAX_W) ssd_w = w;
++    if (h > 0 && h <= SSD1306_MAX_H) ssd_h = h;
++    ssd_col_end = (uint8_t)(ssd_w - 1);
++    ssd_page_end = (uint8_t)((ssd_h / 8) - 1);
++    memset(ssd_hist, 0, sizeof(ssd_hist));
++    ssd_hist_head = 0;
++    ssd_dirty_since_cap = false;
++}
++
++void soc_ssd1306_stats(uint64_t *i2c_bytes, uint64_t *data_bytes)
++{
++    if (i2c_bytes) *i2c_bytes = ssd_i2c_bytes;
++    if (data_bytes) *data_bytes = ssd_data_bytes;
++}
++
++// SSD1306 Rev 1.5 Table 10-1 (C0h) & Table 10-2 (C8h) COM/Offset/StartLine/Mux mapping.
++// On a standard rotated-180 128x64 OLED module (matching LovyanGFX setRotation(2)),
++// COM63 is at top (y=0), COM0 is at bottom (y=63), SEG127 is at left (x=0), SEG0 at right (x=127).
++static inline bool ssd1306_eval_pixel(int x, int y)
++{
++    if (!ssd_display_on) return false;
++    int c = (ssd_h - 1) - y;
++    int j = ssd_com_flip ? ((c - (int)ssd_disp_offset) & 63)
++                         : ((c + (int)ssd_disp_offset) & 63);
++    if (j >= (int)ssd_mux_ratio) return false;
++    int row = ssd_com_flip ? (((int)ssd_mux_ratio - 1) - j) : j;
++    if (ssd_zoom) row >>= 1;
++    int gy = (row + (int)ssd_start_line) & 63;
++    int gx = ssd_seg_remap ? x : (ssd_w - 1 - x);
++    bool on = ssd_entire_on ? true
++                            : (((ssd_gddram[(gy >> 3) * SSD1306_MAX_W + gx] >> (gy & 7)) & 1u) != 0);
++    if (ssd_invert) on = !on;
++    return on;
++}
++
++static void ssd1306_capture_plane(void)
++{
++    if (!ssd_display_on || ssd_mux_ratio < 32) return;
++    SsdPlaneSnap *sp = &ssd_hist[ssd_hist_head];
++    sp->ts_us = now_us();
++    sp->contrast = ssd_contrast;
++    sp->valid = true;
++    for (int y = 0; y < ssd_h; y++) {
++        uint8_t *dst = &sp->bits[y * SSD1306_MAX_W];
++        for (int x = 0; x < ssd_w; x++) {
++            dst[x] = ssd1306_eval_pixel(x, y) ? 1u : 0u;
++        }
++    }
++    ssd_hist_head = (ssd_hist_head + 1) % SSD1306_PLANE_HIST;
++    ssd_dirty_since_cap = false;
++}
++
++static void ssd1306_exec_cmd(uint8_t b)
++{
++    if (ssd_cmd_args_left > 0) {
++        if (ssd_cmd_arg_idx < sizeof(ssd_cmd_args)) ssd_cmd_args[ssd_cmd_arg_idx++] = b;
++        ssd_cmd_args_left--;
++        if (ssd_cmd_args_left == 0) {
++            if (ssd_cmd_pending == 0x20) {
++                ssd_mem_mode = ssd_cmd_args[0] & 3u;
++            } else if (ssd_cmd_pending == 0x21) {
++                ssd_col_start = ssd_cmd_args[0] & 0x7Fu;
++                ssd_col_end = ssd_cmd_args[1] & 0x7Fu;
++                ssd_col = ssd_col_start;
++            } else if (ssd_cmd_pending == 0x22) {
++                ssd_page_start = ssd_cmd_args[0] & 7u;
++                ssd_page_end = ssd_cmd_args[1] & 7u;
++                ssd_page = ssd_page_start;
++            } else if (ssd_cmd_pending == 0x81) {
++                uint8_t nc = ssd_cmd_args[0];
++                if (nc != ssd_contrast && ssd_mux_ratio >= 32 && ssd_dirty_since_cap) {
++                    ssd1306_capture_plane();
++                }
++                ssd_contrast = nc;
++            } else if (ssd_cmd_pending == 0xA8) {
++                uint8_t nm = (uint8_t)((ssd_cmd_args[0] & 0x3Fu) + 1u);
++                if (ssd_mux_ratio >= 32 && nm < 32 && ssd_dirty_since_cap) {
++                    ssd1306_capture_plane();
++                }
++                ssd_mux_ratio = nm;
++            } else if (ssd_cmd_pending == 0xD3) {
++                ssd_disp_offset = ssd_cmd_args[0] & 0x3Fu;
++            } else if (ssd_cmd_pending == 0xD6) {
++                ssd_zoom = (ssd_cmd_args[0] & 1u) != 0;
++            }
++        }
++        return;
++    }
++    if (b <= 0x0Fu) {
++        ssd_col = (uint8_t)((ssd_col & 0xF0u) | (b & 0x0Fu));
++    } else if (b >= 0x10u && b <= 0x1Fu) {
++        ssd_col = (uint8_t)((ssd_col & 0x0Fu) | ((b & 0x0Fu) << 4));
++    } else if (b >= 0x40u && b <= 0x7Fu) {
++        ssd_start_line = b & 0x3Fu;
++    } else if (b >= 0xB0u && b <= 0xB7u) {
++        ssd_page = b & 7u;
++    } else if (b == 0xA0u || b == 0xA1u) {
++        ssd_seg_remap = (b == 0xA1u);
++    } else if (b == 0xC0u || b == 0xC8u) {
++        ssd_com_flip = (b == 0xC8u);
++    } else if (b == 0xA4u || b == 0xA5u) {
++        ssd_entire_on = (b == 0xA5u);
++    } else if (b == 0xA6u || b == 0xA7u) {
++        ssd_invert = (b == 0xA7u);
++    } else if (b == 0xAEu || b == 0xAFu) {
++        ssd_display_on = (b == 0xAFu);
++    } else if (b == 0x20u || b == 0x23u || b == 0x81u || b == 0x8Du || b == 0xA8u ||
++               b == 0xD3u || b == 0xD5u || b == 0xD6u || b == 0xD9u || b == 0xDAu || b == 0xDBu) {
++        ssd_cmd_pending = b;
++        ssd_cmd_args_left = 1;
++        ssd_cmd_arg_idx = 0;
++    } else if (b == 0x21u || b == 0x22u || b == 0xA3u) {
++        ssd_cmd_pending = b;
++        ssd_cmd_args_left = 2;
++        ssd_cmd_arg_idx = 0;
++    } else if (b == 0x29u || b == 0x2Au) {
++        ssd_cmd_pending = b;
++        ssd_cmd_args_left = 5;
++        ssd_cmd_arg_idx = 0;
++    } else if (b == 0x26u || b == 0x27u) {
++        ssd_cmd_pending = b;
++        ssd_cmd_args_left = 6;
++        ssd_cmd_arg_idx = 0;
++    }
++}
++
++static void ssd1306_write_data(uint8_t b)
++{
++    if (ssd_page < SSD1306_PAGES && ssd_col < SSD1306_MAX_W) {
++        ssd_gddram[ssd_page * SSD1306_MAX_W + ssd_col] = b;
++        ssd_dirty_since_cap = true;
++    }
++    ssd_data_bytes++;
++    if (ssd_mem_mode == 0) { // Horizontal
++        if (ssd_col >= ssd_col_end) {
++            ssd_col = ssd_col_start;
++            ssd_page = (ssd_page >= ssd_page_end) ? ssd_page_start : (uint8_t)(ssd_page + 1);
++        } else {
++            ssd_col++;
++        }
++    } else if (ssd_mem_mode == 1) { // Vertical
++        if (ssd_page >= ssd_page_end) {
++            ssd_page = ssd_page_start;
++            ssd_col = (ssd_col >= ssd_col_end) ? ssd_col_start : (uint8_t)(ssd_col + 1);
++        } else {
++            ssd_page++;
++        }
++    } else { // Page addressing
++        ssd_col = (uint8_t)((ssd_col + 1) & 0x7Fu);
++    }
++}
++
++static void ssd1306_i2c_byte(uint8_t b)
++{
++    if (ssd_ctrl_next) {
++        ssd_co = (b & 0x80u) != 0;
++        ssd_dc = (b & 0x40u) != 0;
++        ssd_ctrl_next = false;
++        return;
++    }
++    if (ssd_dc) ssd1306_write_data(b);
++    else ssd1306_exec_cmd(b);
++    if (ssd_co) ssd_ctrl_next = true;
++}
++
++static int i2c_master_level(int pin)
++{
++    if (pin < 0 || pin > 15) return 1;
++    if (pin_func(pin) == gpio_func_of(pin) && ((gpio_en >> pin) & 1u)) {
++        if (!((gpio_out >> pin) & 1u)) return 0;
++    }
++    return 1;
++}
++
++static void ssd_set_ack(int low)
++{
++    if (ssd_sda_pin < 0 || ssd_sda_pin > 15) return;
++    ext_level[ssd_sda_pin] = low ? 0 : -1;
++    if (low) level_now &= ~(1u << ssd_sda_pin);
++    else if (pin_level(ssd_sda_pin)) level_now |= (1u << ssd_sda_pin);
++    else level_now &= ~(1u << ssd_sda_pin);
++}
++
++static void soc_i2c_step(void)
++{
++    if (!ssd_enabled || ssd_sda_pin < 0 || ssd_scl_pin < 0) return;
++    int sda = i2c_master_level(ssd_sda_pin);
++    int scl = i2c_master_level(ssd_scl_pin);
++    if (sda == i2c_prev_sda && scl == i2c_prev_scl) return;
++
++    if (scl == 1 && i2c_prev_scl == 1 && i2c_prev_sda == 1 && sda == 0) {
++        // START / Repeated START
++        i2c_state = I2C_ADDR;
++        i2c_bits = 0;
++        i2c_shift = 0;
++        ssd_ctrl_next = true;
++        ssd_co = false;
++        ssd_dc = false;
++        ssd_set_ack(0);
++    } else if (scl == 1 && i2c_prev_scl == 1 && i2c_prev_sda == 0 && sda == 1) {
++        // STOP
++        i2c_state = I2C_IDLE;
++        i2c_bits = 0;
++        ssd_set_ack(0);
++    } else if (i2c_prev_scl == 0 && scl == 1) {
++        // SCL rising: sample bit
++        if (i2c_state == I2C_ADDR || i2c_state == I2C_DATA) {
++            i2c_shift = (uint8_t)((i2c_shift << 1) | (uint8_t)sda);
++            i2c_bits++;
++        }
++    } else if (i2c_prev_scl == 1 && scl == 0) {
++        // SCL falling: drive or release ACK
++        if ((i2c_state == I2C_ADDR || i2c_state == I2C_DATA) && i2c_bits == 8) {
++            if (i2c_state == I2C_ADDR) {
++                if (((i2c_shift >> 1) == ssd_addr) && ((i2c_shift & 1u) == 0)) {
++                    ssd_set_ack(1);
++                    i2c_state = I2C_ACK_ADDR;
++                } else {
++                    ssd_set_ack(0);
++                    i2c_state = I2C_IGNORE;
++                }
++            } else {
++                ssd_i2c_bytes++;
++                ssd1306_i2c_byte(i2c_shift);
++                ssd_set_ack(1);
++                i2c_state = I2C_ACK_DATA;
++            }
++            i2c_bits = 0;
++            i2c_shift = 0;
++        } else if (i2c_state == I2C_ACK_ADDR || i2c_state == I2C_ACK_DATA) {
++            ssd_set_ack(0);
++            i2c_state = I2C_DATA;
++        }
++    }
++    i2c_prev_sda = sda;
++    i2c_prev_scl = scl;
++}
++
++static inline float ssd_srgb_to_linear(float c)
++{
++    return c <= 0.04045f ? c / 12.92f : powf((c + 0.055f) / 1.055f, 2.4f);
++}
++
++static inline float ssd_linear_to_srgb(float l)
++{
++    if (l <= 0.0f) return 0.0f;
++    if (l >= 1.0f) return 1.0f;
++    return l <= 0.0031308f ? l * 12.92f : 1.055f * powf(l, 1.0f / 2.4f) - 0.055f;
++}
++
++static inline void ssd_lit_rgb(uint32_t base_rgb, float level, uint8_t out[3])
++{
++    if (level <= 0.0f) {
++        out[0] = 0; out[1] = 0; out[2] = 0;
++        return;
++    }
++    if (level >= 1.0f) {
++        out[0] = (uint8_t)((base_rgb >> 16) & 0xFFu);
++        out[1] = (uint8_t)((base_rgb >> 8) & 0xFFu);
++        out[2] = (uint8_t)(base_rgb & 0xFFu);
++        return;
++    }
++    for (int ch = 0; ch < 3; ch++) {
++        int sh = 16 - 8 * ch;
++        float lin = ssd_srgb_to_linear((float)((base_rgb >> sh) & 0xFFu) / 255.0f) * level;
++        float srgb = ssd_linear_to_srgb(lin);
++        int v = (int)(srgb * 255.0f + 0.5f);
++        out[ch] = (uint8_t)(v < 0 ? 0 : (v > 255 ? 255 : v));
++    }
++}
++
++bool soc_ssd1306_is_enabled(void)
++{
++    return ssd_enabled;
++}
++
++void soc_ssd1306_render_argb(uint32_t *dst, int *out_w, int *out_h)
++{
++    if (out_w) *out_w = ssd_w;
++    if (out_h) *out_h = ssd_h;
++    if (!dst) return;
++    if (ssd_display_on && ssd_mux_ratio >= 32 && ssd_dirty_since_cap) {
++        ssd1306_capture_plane();
++    }
++    // Collect most recent snapshot per distinct contrast within the recent window (matches desktop/device_host.h)
++    uint64_t tnow = now_us();
++    const SsdPlaneSnap *planes[4];
++    int n_planes = 0;
++    for (int step = 0; step < SSD1306_PLANE_HIST && n_planes < 4; step++) {
++        int idx = (ssd_hist_head - 1 - step + SSD1306_PLANE_HIST) % SSD1306_PLANE_HIST;
++        const SsdPlaneSnap *sp = &ssd_hist[idx];
++        if (!sp->valid) continue;
++        if (tnow >= sp->ts_us && (tnow - sp->ts_us) > SSD1306_GREY_WINDOW_US) continue;
++        bool dup = false;
++        for (int k = 0; k < n_planes; k++) {
++            if (planes[k]->contrast == sp->contrast) { dup = true; break; }
++        }
++        if (!dup) planes[n_planes++] = sp;
++    }
++    for (int y = 0; y < ssd_h; y++) {
++        // Classic dual-color SSD1306 panel: top 16 rows yellow (#FFD23C), body cyan-blue (#5AC8FF)
++        uint32_t base_rgb = (y < 16) ? 0xFFD23Cu : 0x5AC8FFu;
++        for (int x = 0; x < ssd_w; x++) {
++            float level = 0.0f;
++            if (n_planes >= 2) {
++                float sum = 0.0f;
++                for (int k = 0; k < n_planes; k++) {
++                    if (planes[k]->bits[y * SSD1306_MAX_W + x]) {
++                        sum += (float)planes[k]->contrast / 255.0f;
++                    }
++                }
++                level = sum / (float)n_planes;
++            } else {
++                level = ssd1306_eval_pixel(x, y) ? ((float)ssd_contrast / 255.0f) : 0.0f;
++            }
++            uint8_t rgb[3];
++            ssd_lit_rgb(base_rgb, level, rgb);
++            dst[y * ssd_w + x] = 0xFF000000u | ((uint32_t)rgb[0] << 16) | ((uint32_t)rgb[1] << 8) | (uint32_t)rgb[2];
++        }
++    }
++}
++
++bool soc_ssd1306_save_ppm(const char *path)
++{
++    if (!path || !*path) return false;
++    static uint32_t argb[SSD1306_MAX_W * SSD1306_MAX_H];
++    int w = 0, h = 0;
++    soc_ssd1306_render_argb(argb, &w, &h);
++    FILE *f = fopen(path, "wb");
++    if (!f) return false;
++    fprintf(f, "P6\n%d %d\n255\n", w, h);
++    for (int i = 0; i < w * h; i++) {
++        uint32_t p = argb[i];
++        uint8_t rgb[3] = { (uint8_t)((p >> 16) & 0xFFu), (uint8_t)((p >> 8) & 0xFFu), (uint8_t)(p & 0xFFu) };
++        fwrite(rgb, 1, 3, f);
++    }
++    fclose(f);
++    return true;
++}
++
+ // ---------------------------------------------------------------- DPORT / eFuse / WDEV
+ static uint32_t efuse[4];
+ // SDK 2.2.2-dev wDev_EnableTransmit writes these eight queue-control registers.
+@@ -570,6 +1113,7 @@ static void peri_write(uint32_t off, uint32_t v)
+     if (off >= 0x600 && off < 0x700) { timer_write(off - 0x600, v); return; }
+     peri[off / 4] = v;
+     switch (off) {
++    case 0x100: soc_hspi_command(v); break;                   // SPI1 (HSPI) CMD
+     case 0x200: soc_flash_command(v); break;                  // SPI0 CMD
+     case 0x768: gp16_out = v; gpio_eval(); break;
+     case 0x774: gp16_en = v; pins_dirty = 1; gpio_eval(); break;
