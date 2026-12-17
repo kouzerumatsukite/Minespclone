@@ -15,14 +15,21 @@
 #ifndef F_CPU
 #define F_CPU ((unsigned long)(MAIN_MHZ) * 1000000UL)
 #endif
+// HSPI (SPI1) registers, same offsets as the Arduino core's esp8266_peri.h (and nosdk8266/shim/Arduino.h).
+// VNEXT: SPI1CLK was 0x114 (that is SPI1C2); the shared nosdk8266 SPI.h / LovyanGFX.hpp need the full map.
 #define SPI1CMD  (*(volatile uint32_t*)0x60000100u)
-#define SPI1CLK  (*(volatile uint32_t*)0x60000114u)
+#define SPI1C    (*(volatile uint32_t*)0x60000108u)
+#define SPI1C1   (*(volatile uint32_t*)0x6000010Cu)
+#define SPI1C2   (*(volatile uint32_t*)0x60000114u)
+#define SPI1CLK  (*(volatile uint32_t*)0x60000118u)
 #define SPI1U    (*(volatile uint32_t*)0x6000011Cu)
 #define SPI1U1   (*(volatile uint32_t*)0x60000120u)
+#define SPI1P    (*(volatile uint32_t*)0x6000012Cu)
 #define SPI1W0   (*(volatile uint32_t*)0x60000140u)
 #define SPIBUSY  (1u << 18)
 #define SPIMMOSI 0x1FFu
 #define SPILMOSI 17u
+#define SPILMISO 8u
 #define TIM_DIV1 0
 #define TIM_EDGE 0
 #define TIM_LOOP 1
@@ -30,7 +37,24 @@ static inline void timer1_attachInterrupt(void (*)(void)) {}
 static inline void timer1_detachInterrupt() {}
 static inline void timer1_enable(int, int, int) {}
 static inline void timer1_disable() {}
-static inline void timer1_write(uint32_t) {}
+static inline void timer1_write(uint32_t) {}   // still stubs on nonos8266 (no FRC1 ISR yet): grey OLED double-buffered SPI is nosdk8266 only
+
+// VNEXT: APB clock is 80 MHz at MAIN_MHZ 80 and 160 on the NONOS SDK. nosdk8266/shim/LovyanGFX.hpp and
+// SPI.h (shared with this build) use these two; same divider search as nosdk8266/shim/Arduino.h.
+static const uint32_t nosdk_periph_mhz = 80u;
+static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
+  const uint32_t apb = nosdk_periph_mhz * 1000000u;
+  if (!hz || hz >= apb) return 0x80000000u;
+  uint32_t div0 = (apb + hz / 2u) / hz;
+  if (div0 < 2u) div0 = 2u;
+  if (div0 > 8192u * 64u) div0 = 8192u * 64u;
+  for (uint32_t div = div0; ; ++div) {
+    for (uint32_t n = 64u; n >= 2u; --n) {
+      if (div % n || div / n > 8192u) continue;
+      return ((div / n - 1u) << 18) | ((n - 1u) << 12) | ((n / 2u - 1u) << 6) | (n - 1u);
+    }
+  }
+}
 
 #ifndef ESP8266
 #define ESP8266 1
