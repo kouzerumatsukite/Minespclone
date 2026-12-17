@@ -38,7 +38,8 @@ enum MenuPageId : uint8_t {
   MENU_PAGE_EXPERIMENTAL,       // V63ct
   MENU_PAGE_ERASE_CONFIRM,      // V63cu: shared Cancel / Erase page for the three resets
   MENU_PAGE_OLED_SPECIAL,       // V63dz: Experimental > OLED Special Mode
-  MENU_PAGE_LOG_CONVERT         // V63gf: Log storage > Convert logs
+  MENU_PAGE_LOG_CONVERT,        // V63gf: Log storage > Convert logs
+  MENU_PAGE_OLED2_SETTINGS      // V63ia: OLED Special Mode > Grey Settings (the tuning rows, no grey mode)
 };
 
 // Stable identity for individual menu entries. IDs are not cursor positions.
@@ -163,7 +164,12 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_EXP_USB_HOST,       // V63gm: USB keyboard / mouse on/off
   MENU_ITEM_EXP_DEMO_MODE,      // V63gr: Demo mode Auto / Always / Off
   MENU_ITEM_RENDER_CLOUDS,      // Sky clouds: Off / Fast / Fancy
-  MENU_ITEM_RENDER_TEX_CACHE    // V63ht: texture cache On / Off
+  MENU_ITEM_RENDER_TEX_CACHE,   // V63ht: texture cache On / Off
+  // V63ia: Grey Settings page. Its rows are the tuning demo's rows (oled2::Row), so they share one item id.
+  MENU_ITEM_OLED2_SETTINGS,     // OLED Special Mode row that opens the page
+  MENU_ITEM_OLED2_SET_ROW,      // any tuning row (which one: oled2::menuRowAt)
+  MENU_ITEM_OLED2_SET_APPLY,
+  MENU_ITEM_OLED2_SET_BACK
 };
 
 enum MenuAction : uint8_t {

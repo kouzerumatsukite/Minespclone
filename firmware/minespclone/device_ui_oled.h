@@ -254,7 +254,8 @@ static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the pla
   menuAssignTftDescriptions(sharedItems, count);
   char description1[160];
   char description2[2] = "";
-  menuPlainDescription(sharedItems[(int)menu_cursor], description1, sizeof(description1));
+  const int base = menu_window_base;                   // V63ia: sharedItems[] is a window of the page from this row
+  menuPlainDescription(sharedItems[(int)menu_cursor - base], description1, sizeof(description1));
   oled_menu_row1_w = OledMenuCanvas::textWidthSmall(description1);
   oled_menu_row2_w = 0;
   const int maxT = oledMarqueeOverflowPx(oled_menu_row1_w);
@@ -297,12 +298,15 @@ static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the pla
   hud2[0] = '\0';   // one-line HUD since V63ao
 
   OledMenuItem oledItems[8] = {};
-  for (int i = 0; i < count; ++i) {
+  const int shown = count - base < MENU_WINDOW ? count - base : MENU_WINDOW;
+  for (int i = 0; i < shown; ++i) {
     oledItems[i].label = sharedItems[i].label;
     oledItems[i].value = sharedItems[i].value;
   }
-  renderOledMenu(oled_menu_canvas, title, pageText, oledItems, count,
-                 menu_cursor, description1, description2, hud1, hud2,
+  // The window keeps the cursor 3 rows from its top (or the list ends), so the three rows shown are the same ones the
+  // whole list would give (the page counter still counts the whole page).
+  renderOledMenu(oled_menu_canvas, title, pageText, oledItems, shown,
+                 menu_cursor - base, description1, description2, hud1, hud2,
                  menu_scroll_direction, true, true,
                  scroll1, scroll2);
 
