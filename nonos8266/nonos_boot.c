@@ -17,13 +17,17 @@
 #include "spi_flash.h"
 #include "user_interface.h"
 
+#ifndef ICACHE_RODATA_ATTR  // not defined by the SDK headers in esp8266 core 3.1.x
+#define ICACHE_RODATA_ATTR __attribute__((section(".irom.text")))
+#endif
+
 #ifndef MAIN_MHZ
 #define MAIN_MHZ 160
 #endif
 
 // Boot ROM & SDK symbols
 extern void call_user_start(void);
-extern void uart_div_modify(uint8_t uart_no, uint32_t div);
+// uart_div_modify() is declared by user_interface.h (uint32 = unsigned int there).
 
 extern uint8_t _heap_start;
 extern void (*__init_array_start[])(void);
