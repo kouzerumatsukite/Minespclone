@@ -95,6 +95,9 @@ grep "^\[G\]" "$T/gen_jobs/gen_jobs.err"
 g++ -std=gnu++17 -w -O1 tests/cpp/spawn_pool_retry_test.cpp -o "$T/minespclone_spawn_pool_retry" -lm   # V63cp
 (cd "$T" && ./minespclone_spawn_pool_retry > spawn_pool.log 2>&1) || { cat "$T/spawn_pool.log"; exit 1; }
 grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
+g++ -std=gnu++17 -w -O1 tests/cpp/residency_path_test.cpp -o "$T/minespclone_residency_path" -lm   # V64a (R0) benchmark path
+mkdir -p "$T/residency_path" && (cd "$T/residency_path" && ../minespclone_residency_path > path.log 2> path.err) || { cat "$T/residency_path/path.err"; exit 1; }
+grep "^\[RESPATH\] pool=\|^\[RESPATH\] PASS" "$T/residency_path/path.err"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/others_menu_test.cpp -o "$T/minespclone_others"   # V63ct
 "$T/minespclone_others" > "$T/others.log" 2>&1 || { cat "$T/others.log"; exit 1; }   # V63dk: a failure stops the run
 tail -1 "$T/others.log"

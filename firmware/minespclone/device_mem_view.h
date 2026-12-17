@@ -87,6 +87,23 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     L.bytes(platformFlashP("Slot size"), (uint32_t)sizeof(SubChunk));
     L.bar(platformFlashP("Region cache"), (uint32_t)regionstore::cacheBytes(), heapTotal, MEM_C_CYAN);
     L.bar(platformFlashP("Grey reserve"), pool_display_reserve, heapTotal, MEM_C_ORANGE);
+    // V64a (R0): residency metrics (residency.h); the same numbers as the [RESIDENCY] serial line
+    const ResidencyMetrics& rm = res_metrics;
+    m = L.text(platformFlashP("Holes/frame"));
+    if (m) platformSnprintf(m->value, sizeof m->value, "%u (max %u)", (unsigned)rm.last_holes, (unsigned)rm.win_holes_max);
+    m = L.text(platformFlashP("Touched slots"));
+    if (m) platformSnprintf(m->value, sizeof m->value, "%u", (unsigned)rm.last_touched);
+    m = L.text(platformFlashP("Shift fill"));
+    if (m) {
+      if (rm.shift_axis) platformFlashCopy(m->value, sizeof m->value, platformFlashP("filling"));
+      else platformSnprintf(m->value, sizeof m->value, "%lu ms (max %lu)", (unsigned long)rm.shift_fill_last_ms, (unsigned long)rm.shift_fill_max_ms);
+    }
+    m = L.text(platformFlashP("Turn fill"));
+    if (m) {
+      if (rm.turn_active) platformFlashCopy(m->value, sizeof m->value, platformFlashP("filling"));
+      else platformSnprintf(m->value, sizeof m->value, "%lu ms (max %lu)", (unsigned long)rm.turn_fill_last_ms, (unsigned long)rm.turn_fill_max_ms);
+    }
+    L.bytes(platformFlashP("Metrics (static)"), (uint32_t)(sizeof(res_metrics) + sizeof(res_touched)));
   } else if (page == 2) {                              // Log
     const uint32_t writer = log_px1 ? logPx1WriterBytesOf(*log_px1) : 0U;
     MemRow* m = L.text(platformFlashP("Format"), MEM_C_WHITE);
