@@ -1206,10 +1206,13 @@
   }
 
   const PREBUILT_TARGET_META = {
-    nosdk8266:       { title: 'nosdk8266',       sub: 'ESP8266 · Bare-Metal', defMhz: 160 },
-    nonos8266:       { title: 'nonos8266',       sub: 'ESP8266 · NONOS Wi-Fi', defMhz: 160 },
-    arduino_esp8266: { title: 'arduino_esp8266', sub: 'ESP8266 · Arduino', defMhz: 160 },
-    arduino_esp32:   { title: 'arduino_esp32',   sub: 'ESP32 · Arduino', defMhz: 240 },
+    nosdk8266:           { title: 'nosdk8266',           sub: 'ESP8266 · Bare-Metal', defMhz: 160 },
+    nonos8266:           { title: 'nonos8266',           sub: 'ESP8266 · NONOS Wi-Fi', defMhz: 160 },
+    arduino_esp8266:     { title: 'arduino_esp8266',     sub: 'ESP8266 · Arduino', defMhz: 160 },
+    arduino_esp32:       { title: 'arduino_esp32',       sub: 'ESP32 · Arduino 3.x', defMhz: 240 },
+    arduino_esp32_core2: { title: 'arduino_esp32 (2.x)', sub: 'ESP32 · Arduino 2.0.17', defMhz: 240 },
+    nosdk32:             { title: 'nosdk32',             sub: 'ESP32 · Bare-Metal', defMhz: 240 },
+    nosdk32_emu:         { title: 'nosdk32 (merged)',    sub: 'ESP32 · 4MB Emulator', defMhz: 240 },
   };
 
   function renderPrebuiltFreqs() {

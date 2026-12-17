@@ -44,6 +44,11 @@ P={
 'firmware/minespclone/fonts.h':('cpp','Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/.'),
 'firmware/minespclone/device_files.h':('both','/files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h.'),
 'firmware/minespclone/server.h':('both','ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config.'),
+'nosdk32/nosdk32_boot.c':('cpp','nosdk32 (bare-metal classic ESP32) runtime: call_start_cpu0 entry, watchdog disable, CCOUNT timing, polled UART0/GPIO/VSPI, ROM SPI flash calls, free-list heap, newlib stubs.'),
+'nosdk32/main.cpp':('none','nosdk32 entry translation unit: includes the firmware headers against nosdk32/shim and calls appSetup/appLoop.'),
+'nosdk32/build-nosdk32.sh':('none','Builds nosdk32 with xtensa-esp32-elf-gcc (MAIN_MHZ=240/160/80) into an app image for 0x10000.'),
+'nosdk32/make-merged-bin.py':('none','Wraps a nosdk32 0x10000 app image with bootloader + partitions into a 4 MB merged image for emulators.'),
+'nosdk32/shim/Arduino.h':('cpp','nosdk32 Arduino shim (String, Serial, millis, pins) over nosdk32_boot.c.'),
 'desktop/native_platform.h':('cpp','Native (desktop) platform adapter: file ops, timing, pixels.'),
 'desktop/native_sdl.cpp':('cpp','SDL2 desktop frontend: window, input, presentation.'),
 'desktop/native_smoke.cpp':('cpp','Native smoke test of the engine adapter.'),
@@ -101,6 +106,7 @@ LOOKUP=[
 ('/files browser','device_files.h: filesApiList, filesApiRead, filesApiDownload, fileRoutes; tests in tests/files/'),
 ('Streaming failures and retries','world.h: chunkFail* helpers, streamRetryOneFailed, loadSubChunkResult; tests/cpp/streaming_failure_test.cpp'),
 ('Version numbers, changelog on merge','docs/changes/README.md, tools/release_bump.py, .github/workflows/version-bump.yml'),
+('Bare-metal ESP32 (nosdk32)','nosdk32/nosdk32_boot.c: call_start_cpu0, nosdk32_vspi_*, nosdk_flash_*; nosdk32/build-nosdk32.sh; shims in nosdk32/shim/'),
 ('Project status / roadmap','docs/DEVELOPMENT.md (live board, web/status.html), docs/ROADMAP.md'),
 ]
 def syms(path,mode):
