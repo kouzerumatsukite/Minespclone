@@ -1,7 +1,7 @@
-# V63hw — GitHub Pages firmware builds fixed (nonos8266, ESP32)
+# V63hy — GitHub Pages firmware builds fixed (nonos8266, ESP32)
 **Timestamp:** 2026-12-17 17:55 WITA (UTC+08:00)
 Both V63hs pushes to main failed the Pages deploy, so the live site stayed on V63hr. `nonos8266/build-nonos.sh` is now executable (the workflow got "Permission denied"); `nonos8266/nonos_boot.c` no longer redeclares `uart_div_modify` with a different type than the SDK and defines `ICACHE_RODATA_ATTR` when the SDK headers do not; the non-ESP8266 `MinespcloneDiag::StorageOperation` stub gains `STORAGE_OP_RMDIR = 14`, which the ESP32 build needs.
-Details: [V63hw_Pages_Build_Fixes.md](version_history/V63hw_Pages_Build_Fixes.md)
+Details: [V63hy_Pages_Build_Fixes.md](version_history/V63hy_Pages_Build_Fixes.md)
 
 # V63hv — Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane
 **Timestamp:** 2026-12-17 15:17 WITA (UTC+08:00)

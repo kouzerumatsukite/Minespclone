@@ -1,4 +1,4 @@
-# V63hw — GitHub Pages firmware builds fixed
+# V63hy — GitHub Pages firmware builds fixed
 
 **Timestamp:** 2026-12-17 17:55 WITA (UTC+08:00)
 **Based on:** V63hv (main after PR 13, plane pages).
