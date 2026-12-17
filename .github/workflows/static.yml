@@ -1,9 +1,13 @@
 # Deploy static content + prebuilt ESP8266 & ESP32 firmware (all supported frequencies) to GitHub Pages
 name: Deploy static content to Pages
 
+# Runs after the Version bump workflow (which itself runs on every push to main), so the site is built
+# from main with the assigned version. Pushes made by that workflow's GITHUB_TOKEN start no workflows.
 on:
-  push:
-    branches: ["main"]
+  workflow_run:
+    workflows: ["Version bump"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -49,7 +49,11 @@ Wi-Fi keyboard: the layout lives only in `firmware/minespclone/keyboard_layout.h
 
 PROGMEM on the ESP8266: read 16-bit values as two `pgm_read_byte` calls (`kb::readU16`, `menuDatabaseReadU16`). `pgm_read_word` faulted three times (V63aq menu tables, V63bx keyboard icons, V63bq OLED splash); `tests/ui/run.sh` fails if it appears.
 
-Every delivered version: update the header of `docs/DEVELOPMENT.md` (version, last updated, hardware state), not only its tables. `tests/ui/run.sh` checks that the header names `MINESPCLONE_VERSION`.
+## Version numbers (automatic since 2026-12-17)
+
+A PR does **not** choose a version ID. Add one changelog fragment, `docs/changes/<name>.md` (format in `docs/changes/README.md`), and leave `MINESPCLONE_VERSION`, the top of `docs/CHANGELOG.md` and the `Last updated` / `Version` lines of `docs/DEVELOPMENT.md` alone. Write `VNEXT` wherever the new ID must appear (code comments, `?v=` queries). On merge, `.github/workflows/version-bump.yml` runs `tools/release_bump.py`, which assigns the next ID, writes the changelog entry and the `docs/version_history/` note, bumps the version, replaces `VNEXT`, regenerates `docs/MAP.md` and pushes to `main`. Never renumber an open PR after another one merges. `docs/MAP.md` is regenerated on merge too, so a PR does not need to commit it (it conflicts between PRs). Preview with `python3 tools/release_bump.py --dry-run`.
+
+Still update the rest of `docs/DEVELOPMENT.md` (tables, open issues, hardware state) in the PR. `tests/ui/run.sh` checks that the header names `MINESPCLONE_VERSION` and that the fragments parse.
 
 ## ESP8266 firmware toolchains, targets & emulator
 
