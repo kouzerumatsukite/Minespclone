@@ -5,6 +5,10 @@ Experimental bare-metal offline rendering target for classic **ESP32** (`esp32de
 - **Displays:** ST7735 TFT over polled hardware VSPI (`SPI3`, SCK=18, MOSI=23, CS=5, DC=2, RST=4) and/or SSD1306 OLED over open-drain I2C (SDA=21, SCL=22).
 - **Input:** Serial UART0 keyboard/mouse (`115200` baud).
 
+## CPU clock
+
+The ESP-IDF 2nd-stage bootloader hands over at 80 MHz. `nosdk32_clock_init()` (in `nosdk32_boot.c`) switches the BBPLL to `MAIN_MHZ` (80, 160 or 240) before anything else runs, following ESP-IDF v4.4 `rtc_clk.c`, and reads the real clock back into `nosdk_cpu_mhz` for `millis()`/`micros()`. The boot log prints `[nosdk32] CPU <n> MHz (MAIN_MHZ <m>, XTAL <x> MHz)`.
+
 ## Build
 
 Requires `xtensa-esp32-elf-gcc` / `xtensa-esp32-elf-g++` (auto-detected from `PATH`, PlatformIO `~/.platformio/packages/`, or ESP-IDF `~/.espressif/tools/`) and `esptool`:

@@ -7,6 +7,9 @@
 #ifndef MAIN_MHZ
 #define MAIN_MHZ 240
 #endif
+#if MAIN_MHZ != 80 && MAIN_MHZ != 160 && MAIN_MHZ != 240
+#error "nosdk32: MAIN_MHZ must be 80, 160 or 240 (PLL-derived CPU clocks)"
+#endif
 
 // ---- Classic ESP32 peripheral MMIO registers ----
 #define REG32(addr) (*(volatile uint32_t*)(uintptr_t)(addr))
@@ -59,6 +62,48 @@
 #define VSPID_OUT_IDX           65u
 #define SIG_GPIO_OUT_IDX        256u
 
+// ---- CPU clock (BBPLL) ----
+// Register values follow ESP-IDF v4.4 components/esp_hw_support/port/esp32/rtc_clk.c
+// (rtc_clk_cpu_freq_set_config / rtc_clk_bbpll_configure / rtc_clk_cpu_freq_to_pll_mhz).
+#define RTC_CNTL_OPTIONS0_REG     REG32(0x3FF48000u)
+#define RTC_CNTL_CLK_CONF_REG     REG32(0x3FF48070u)
+#define RTC_CNTL_REG              REG32(0x3FF4807Cu)
+#define RTC_CNTL_STORE4_REG       REG32(0x3FF480B0u)   /* RTC_XTAL_FREQ_REG (bootloader) */
+#define RTC_CNTL_STORE5_REG       REG32(0x3FF480B4u)   /* RTC_APB_FREQ_REG */
+#define DPORT_CPU_PER_CONF_REG    REG32(0x3FF0003Cu)
+#define APB_CTRL_SYSCLK_CONF_REG  REG32(0x3FF66000u)
+#define APB_CTRL_XTAL_TICK_CONF_REG REG32(0x3FF66004u)
+#define EFUSE_BLK0_RDATA5_REG     REG32(0x3FF5A014u)
+
+#define RTC_CNTL_BIAS_I2C_FORCE_PD  (1u << 18)
+#define RTC_CNTL_BBPLL_FORCE_PD     (1u << 10)
+#define RTC_CNTL_BBPLL_I2C_FORCE_PD (1u << 8)
+#define RTC_CNTL_BB_I2C_FORCE_PD    (1u << 6)
+#define RTC_CNTL_SOC_CLK_SEL_S      27
+#define RTC_CNTL_SOC_CLK_SEL_M      (3u << RTC_CNTL_SOC_CLK_SEL_S)
+#define RTC_CNTL_SOC_CLK_SEL_XTL    0u
+#define RTC_CNTL_SOC_CLK_SEL_PLL    1u
+#define RTC_CNTL_DIG_DBIAS_WAK_S    11
+#define RTC_CNTL_DIG_DBIAS_WAK_M    (7u << RTC_CNTL_DIG_DBIAS_WAK_S)
+#define RTC_CNTL_DBIAS_1V10         4u
+#define RTC_CNTL_DBIAS_1V25         7u
+#define APB_CTRL_PRE_DIV_CNT_M      0x3FFu
+
+#define I2C_BBPLL                   0x66u
+#define I2C_BBPLL_HOSTID            4u
+#define I2C_BBPLL_IR_CAL_DELAY      0u
+#define I2C_BBPLL_IR_CAL_EXT_CAP    1u
+#define I2C_BBPLL_OC_LREF           2u
+#define I2C_BBPLL_OC_DIV_7_0        3u
+#define I2C_BBPLL_OC_ENB_FCAL       4u
+#define I2C_BBPLL_OC_DCUR           5u
+#define I2C_BBPLL_BBADC_DSMP        9u
+#define I2C_BBPLL_OC_ENB_VCON       10u
+#define I2C_BBPLL_ENDIV5            11u
+#define I2C_BBPLL_BBADC_CAL_7_0     12u
+
+#define NOSDK32_IRAM __attribute__((section(".iram1.nosdk32_clk"), noinline))
+
 // Linker symbols & ROM functions
 extern uint8_t _bss_start[], _bss_end[], _heap_start[], _heap_end[];
 extern void (*__init_array_start[])(void);
@@ -72,6 +117,10 @@ extern int SPIRead(uint32_t addr, void* dst, uint32_t size);
 extern int SPIWrite(uint32_t addr, const void* src, uint32_t size);
 extern int SPIEraseSector(uint32_t sec);
 extern void software_reset(void);
+extern void rom_i2c_writeReg(uint8_t block, uint8_t host_id, uint8_t reg_add, uint8_t data);
+extern void ets_update_cpu_frequency_rom(uint32_t ticks_per_us);
+extern void ets_delay_us(uint32_t us);
+extern int ets_printf(const char* fmt, ...);
 #endif
 
 static inline uint32_t read_ccount(void) {
@@ -86,6 +135,10 @@ static inline uint32_t read_ccount(void) {
 }
 
 // ---- Timing (64-bit cycle accumulator over 32-bit CCOUNT) ----
+// Real CPU clock in MHz. Starts at MAIN_MHZ for host builds; on the chip nosdk32_clock_init()
+// sets it to what the clock registers report after the switch, so millis()/micros() stay
+// correct even if the PLL switch is skipped (unknown crystal).
+uint32_t nosdk_cpu_mhz = MAIN_MHZ;
 static uint32_t s_last_ccount = 0;
 static uint64_t s_total_cycles = 0;
 
@@ -98,12 +151,12 @@ uint32_t nosdk_cycles(void) {
 
 uint32_t nosdk_micros(void) {
   nosdk_cycles();
-  return (uint32_t)(s_total_cycles / (uint64_t)MAIN_MHZ);
+  return (uint32_t)(s_total_cycles / (uint64_t)nosdk_cpu_mhz);
 }
 
 uint32_t nosdk_millis(void) {
   nosdk_cycles();
-  return (uint32_t)(s_total_cycles / ((uint64_t)MAIN_MHZ * 1000ULL));
+  return (uint32_t)(s_total_cycles / ((uint64_t)nosdk_cpu_mhz * 1000ULL));
 }
 
 void nosdk_delay_us(uint32_t us) {
@@ -298,6 +351,112 @@ void nosdk_restart(void) {
 #endif
 }
 
+// ---- CPU clock switch to MAIN_MHZ ----
+// The 2nd-stage bootloader hands over at 80 MHz (PLL 320 MHz, CPUPERIOD_SEL_80). This runs the
+// same sequence as IDF's rtc_clk_cpu_freq_set_config(): drop to XTAL, power-cycle and reset the
+// BBPLL, program it for 320 MHz (80/160) or 480 MHz (240), raise the core voltage, select PLL.
+// It lives in IRAM and only calls mask-ROM functions, because the flash cache clock (APB)
+// changes while it runs.
+#ifdef __XTENSA__
+static inline void reg_set_field(volatile uint32_t* r, uint32_t mask, uint32_t shift, uint32_t v) {
+  *r = (*r & ~mask) | ((v << shift) & mask);
+}
+
+static uint32_t nosdk32_xtal_mhz(void) {
+  const uint32_t v = RTC_CNTL_STORE4_REG;
+  if ((v & 0xFFFFu) == ((v >> 16) & 0xFFFFu) && v != 0u && v != 0xFFFFFFFFu) return v & 0xFFFFu;
+  return 40u;  // bootloader did not record it: classic DevKits use 40 MHz
+}
+
+// What the clock registers say the CPU runs at now.
+static uint32_t nosdk32_cpu_mhz_from_regs(void) {
+  const uint32_t sel = (RTC_CNTL_CLK_CONF_REG & RTC_CNTL_SOC_CLK_SEL_M) >> RTC_CNTL_SOC_CLK_SEL_S;
+  if (sel == RTC_CNTL_SOC_CLK_SEL_PLL) {
+    switch (DPORT_CPU_PER_CONF_REG & 3u) {
+      case 1u: return 160u;
+      case 2u: return 240u;
+      default: return 80u;
+    }
+  }
+  if (sel == RTC_CNTL_SOC_CLK_SEL_XTL) {
+    return nosdk32_xtal_mhz() / ((APB_CTRL_SYSCLK_CONF_REG & APB_CTRL_PRE_DIV_CNT_M) + 1u);
+  }
+  return 8u;  // RC_FAST / APLL: not used by the bootloader
+}
+
+static void NOSDK32_IRAM nosdk32_set_cpu_pll(uint32_t mhz, uint32_t xtal) {
+  volatile uint32_t* rtc = &RTC_CNTL_REG;
+  volatile uint32_t* clk = &RTC_CNTL_CLK_CONF_REG;
+  const uint32_t hp_inv = (EFUSE_BLK0_RDATA5_REG >> 22) & 3u;
+  const uint32_t dbias_hp = RTC_CNTL_DBIAS_1V25 - hp_inv;   // RTC_CNTL_DBIAS_HP_VOLT
+  const uint32_t dbias_pll = (mhz == 240u) ? dbias_hp : RTC_CNTL_DBIAS_1V10;
+
+  // 1. CPU/APB to XTAL (rtc_clk_cpu_freq_to_xtal(xtal, 1))
+  ets_update_cpu_frequency_rom(xtal);
+  APB_CTRL_SYSCLK_CONF_REG &= ~APB_CTRL_PRE_DIV_CNT_M;
+  APB_CTRL_XTAL_TICK_CONF_REG = xtal - 1u;                     // 1 MHz REF_TICK
+  reg_set_field(clk, RTC_CNTL_SOC_CLK_SEL_M, RTC_CNTL_SOC_CLK_SEL_S, RTC_CNTL_SOC_CLK_SEL_XTL);
+  RTC_CNTL_STORE5_REG = ((xtal * 1000000u) >> 12) | (((xtal * 1000000u) >> 12) << 16);
+  reg_set_field(rtc, RTC_CNTL_DIG_DBIAS_WAK_M, RTC_CNTL_DIG_DBIAS_WAK_S, RTC_CNTL_DBIAS_1V10);
+  ets_delay_us(20u);                                           // > 1 slow-clock cycle
+
+  // 2. BBPLL power cycle + reset (rtc_clk_bbpll_disable / rtc_clk_bbpll_enable)
+  RTC_CNTL_OPTIONS0_REG |= RTC_CNTL_BB_I2C_FORCE_PD | RTC_CNTL_BBPLL_FORCE_PD | RTC_CNTL_BBPLL_I2C_FORCE_PD;
+  RTC_CNTL_OPTIONS0_REG &= ~(RTC_CNTL_BIAS_I2C_FORCE_PD | RTC_CNTL_BB_I2C_FORCE_PD |
+                             RTC_CNTL_BBPLL_FORCE_PD | RTC_CNTL_BBPLL_I2C_FORCE_PD);
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_IR_CAL_DELAY, 0x18);
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_IR_CAL_EXT_CAP, 0x20);
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_OC_ENB_FCAL, 0x9A);
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_OC_ENB_VCON, 0x00);
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_BBADC_CAL_7_0, 0x00);
+  ets_delay_us(20u);
+
+  // 3. BBPLL frequency (rtc_clk_bbpll_configure)
+  uint32_t div_ref, div7_0, div10_8, lref, dcur, bw;
+  if (mhz == 240u) {
+    reg_set_field(rtc, RTC_CNTL_DIG_DBIAS_WAK_M, RTC_CNTL_DIG_DBIAS_WAK_S, dbias_hp);
+    ets_delay_us(3u);
+    if (xtal == 40u)      { div_ref = 0;  div7_0 = 28;  div10_8 = 0; lref = 0; dcur = 6; bw = 3; }
+    else if (xtal == 26u) { div_ref = 12; div7_0 = 144; div10_8 = 4; lref = 1; dcur = 0; bw = 1; }
+    else                  { div_ref = 11; div7_0 = 144; div10_8 = 4; lref = 1; dcur = 0; bw = 1; }  // 24 MHz
+    rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_ENDIV5, 0xC3);
+    rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_BBADC_DSMP, 0x74);
+  } else {
+    reg_set_field(rtc, RTC_CNTL_DIG_DBIAS_WAK_M, RTC_CNTL_DIG_DBIAS_WAK_S, RTC_CNTL_DBIAS_1V10);
+    if (xtal == 40u)      { div_ref = 0;  div7_0 = 32;  div10_8 = 0; lref = 0; dcur = 6; bw = 3; }
+    else if (xtal == 26u) { div_ref = 12; div7_0 = 224; div10_8 = 4; lref = 1; dcur = 0; bw = 1; }
+    else                  { div_ref = 11; div7_0 = 224; div10_8 = 4; lref = 1; dcur = 0; bw = 1; }  // 24 MHz
+    rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_ENDIV5, 0x43);
+    rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_BBADC_DSMP, 0x84);
+  }
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_OC_LREF, (uint8_t)((lref << 7) | (div10_8 << 4) | div_ref));
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_OC_DIV_7_0, (uint8_t)div7_0);
+  rom_i2c_writeReg(I2C_BBPLL, I2C_BBPLL_HOSTID, I2C_BBPLL_OC_DCUR, (uint8_t)((bw << 6) | dcur));
+  ets_delay_us(160u);                                          // PLL lock (DELAY_PLL_ENABLE_WITH_32K)
+
+  // 4. CPU to PLL (rtc_clk_cpu_freq_to_pll_mhz); APB stays 80 MHz
+  DPORT_CPU_PER_CONF_REG = (mhz == 240u) ? 2u : (mhz == 160u) ? 1u : 0u;
+  reg_set_field(rtc, RTC_CNTL_DIG_DBIAS_WAK_M, RTC_CNTL_DIG_DBIAS_WAK_S, dbias_pll);
+  reg_set_field(clk, RTC_CNTL_SOC_CLK_SEL_M, RTC_CNTL_SOC_CLK_SEL_S, RTC_CNTL_SOC_CLK_SEL_PLL);
+  RTC_CNTL_STORE5_REG = (80000000u >> 12) | ((80000000u >> 12) << 16);
+  ets_update_cpu_frequency_rom(mhz);
+  ets_delay_us(20u);
+}
+
+static void nosdk32_clock_init(void) {
+  const uint32_t xtal = nosdk32_xtal_mhz();
+  if (nosdk32_cpu_mhz_from_regs() != MAIN_MHZ && (xtal == 40u || xtal == 26u || xtal == 24u)) {
+    // Let the bootloader's last log lines leave the UART at the old baud clock.
+    while (((UART0_STATUS_REG >> 16) & 0xFFu) != 0u) {}
+    ets_delay_us(200u);
+    nosdk32_set_cpu_pll(MAIN_MHZ, xtal);
+  }
+  nosdk_cpu_mhz = nosdk32_cpu_mhz_from_regs();
+  s_last_ccount = read_ccount();
+  s_total_cycles = 0;
+}
+#endif
+
 // ---- Simple free-list heap over remaining DRAM (_heap_start.._heap_end) ----
 #ifdef __XTENSA__
 typedef struct heap_blk {
@@ -404,15 +563,20 @@ void call_start_cpu0(void) {
   // 2. Zero .bss
   for (uint8_t* p = _bss_start; p < _bss_end; ++p) *p = 0;
 
-  // 3. Init DRAM heap & run C++ constructors
+  // 3. CPU clock to MAIN_MHZ (bootloader leaves 80 MHz); sets nosdk_cpu_mhz from the registers
+  nosdk32_clock_init();
+
+  // 4. Init DRAM heap & run C++ constructors
   heap_init();
   for (void (**fn)(void) = __init_array_start; fn < __init_array_end; ++fn) {
     if (*fn) (*fn)();
   }
 
-  // 4. Boot Minespclone offline loop
+  // 5. Boot Minespclone offline loop
   const char banner[] = "\r\n[nosdk32] Minespclone bare-metal ESP32 offline boot\r\n";
   nosdk_uart_write((const uint8_t*)banner, sizeof(banner) - 1u);
+  ets_printf("[nosdk32] CPU %u MHz (MAIN_MHZ %u, XTAL %u MHz)\r\n",
+             (unsigned)nosdk_cpu_mhz, (unsigned)MAIN_MHZ, (unsigned)nosdk32_xtal_mhz());
   setup();
   for (;;) {
     loop();
@@ -425,7 +589,6 @@ uint32_t nosdk_max_free_block(void) { return 180000u; }
 #endif
 
 // ---- Symbol aliases expected by Arduino.h / EEPROM.h / FS.h shims ----
-uint32_t nosdk_cpu_mhz = MAIN_MHZ;
 int nosdk_uart_getc(void) { return nosdk_uart_read(); }
 uint32_t nosdk_free_heap_bytes(void) { return nosdk_free_heap(); }
 void nosdk_reboot(void) { nosdk_restart(); }
