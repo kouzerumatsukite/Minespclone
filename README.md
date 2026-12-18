@@ -257,3 +257,4 @@ Since V63bm the page also changes files, but only while no world is running (dur
 ## Credits
 
 * **Charles Lohr (`cnlohr`) — [`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266)** (MIT License, Copyright (c) 2016 CNLohr): bare-metal ESP8266 boot approach, ROM symbol address table (`nosdk8266/ld/rom_addresses.ld`), and PLL clock/overclock register sequences (`nosdk8266/nosdk_boot.c`).
+* **digitake — [`digitake/esp8266-emulator`](https://github.com/digitake/esp8266-emulator)**: the headless ESP8266 (LX106) emulator that Minespclone's boot and gameplay checks run on. The owner's fork [`kouzerumatsukite/esp8266-emulator-gui`](https://github.com/kouzerumatsukite/esp8266-emulator-gui) and `tools/esp8266emu-hspi-st7735.patch` add the HSPI, ST7735 and SSD1306 emulation on top of it. Emulator results are reported separately from real hardware.
