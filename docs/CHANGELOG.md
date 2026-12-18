@@ -1,3 +1,8 @@
+# V64aa — Pages builds sim.wasm and sim-nosdk.wasm
+**Timestamp:** 2026-12-19 07:26 WITA (UTC+08:00)
+static.yml now builds the browser simulator (Emscripten sim.js + sim.wasm, WASI sim-nosdk.wasm) and deploys fresh copies to web/ on Pages. Both builds checked locally (emsdk 3.1.74, wasi-sdk 24).
+Details: [V64aa_pages-sim-wasm.md](version_history/V64aa_pages-sim-wasm.md)
+
 # V64z — nonos8266 links again (abort for _printf_float)
 **Timestamp:** 2026-12-19 02:25 WITA (UTC+08:00)
 nonos8266 defines abort(), which newlib's __assert_func needs once -u _printf_float is linked; the Pages build failed with "undefined reference to abort". Built here at 80 and 160 MHz.
