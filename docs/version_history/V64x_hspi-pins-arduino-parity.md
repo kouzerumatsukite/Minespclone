@@ -1,8 +1,8 @@
----
-title: Bare-metal HSPI pins set up like the Arduino core
-summary: nosdk8266 / nonos8266 set GPIO12..14 for HSPI the same way as the core's pinMode(SPECIAL) (open-drain off, GPIO output enable off, whole IOMUX register, so pull-down and sleep bits are cleared too) and clear IO_MUX_CONF bit 9 as SPIClass::setClockDivider. Fix for the weak SCK in the owner's capture; not compiled or flashed.
----
-After VNEXT-1 (the Arduino-style SPI1CLK search) the owner's new capture (10 MHz, SPI, bare-metal build) still showed
+# V64x — Bare-metal HSPI pins set up like the Arduino core
+
+**Timestamp:** 2026-12-19 02:06 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
+After V64x-1 (the Arduino-style SPI1CLK search) the owner's new capture (10 MHz, SPI, bare-metal build) still showed
 a weak, irregular SCK. The analysis of that capture next to the Arduino ESP8266 10 MHz capture:
 
 - **The bus does run at 10 MHz.** The data lines (SDA = MOSI, SCL = MISO in the dual-SPI transport) change at exactly

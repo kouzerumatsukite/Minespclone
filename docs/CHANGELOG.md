@@ -1,3 +1,8 @@
+# V64x — Bare-metal HSPI pins set up like the Arduino core
+**Timestamp:** 2026-12-19 02:06 WITA (UTC+08:00)
+nosdk8266 / nonos8266 set GPIO12..14 for HSPI the same way as the core's pinMode(SPECIAL) (open-drain off, GPIO output enable off, whole IOMUX register, so pull-down and sleep bits are cleared too) and clear IO_MUX_CONF bit 9 as SPIClass::setClockDivider. Fix for the weak SCK in the owner's capture; not compiled or flashed.
+Details: [V64x_hspi-pins-arduino-parity.md](version_history/V64x_hspi-pins-arduino-parity.md)
+
 # V64w — Version in cloud firmware file names
 **Timestamp:** 2026-12-19 01:00 WITA (UTC+08:00)
 Pages firmware binaries are now named minespclone_<version>_<target>_<mhz>mhz.bin (e.g. minespclone_V64w_nosdk_160mhz.bin); manifest.json gains a version field. Workflow-only, not run locally.

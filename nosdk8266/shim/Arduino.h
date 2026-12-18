@@ -251,7 +251,7 @@ static inline volatile uint32_t* nosdk_iomux_reg(int pin) {
   return (volatile uint32_t*)(0x60000800u + off[pin & 15]);
 }
 
-// VNEXT: pinMode(pin, SPECIAL) of the Arduino ESP8266 core (core_esp8266_wiring_digital.cpp) for an IOMUX function:
+// V64x: pinMode(pin, SPECIAL) of the Arduino ESP8266 core (core_esp8266_wiring_digital.cpp) for an IOMUX function:
 // GPC(pin) keeps only its interrupt-type bits (clears the open-drain pad driver), the GPIO output enable is cleared,
 // and the IOMUX register is written whole, so pull-up, pull-down (bit 6) and the sleep bits are all off. Before this the
 // bare-metal builds only swapped the function bits, so whatever the bit-banged I2C or the boot ROM left on GPIO12..14

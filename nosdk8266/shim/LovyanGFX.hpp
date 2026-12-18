@@ -92,10 +92,10 @@ class LGFX_Device {
 
   static inline void hspiInit() {
     // Mux GPIO13 (MOSI) and GPIO14 (SCK) to HSPI function 2
-    nosdk_pin_function(13, 2u);                         // VNEXT: whole pin setup as the core's SPECIAL
+    nosdk_pin_function(13, 2u);                         // V64x: whole pin setup as the core's SPECIAL
     nosdk_pin_function(14, 2u);
     // About 20 MHz at most: APB / 4 at 80 MHz (0x3043, as before); V64m: the divider follows the APB clock of MAIN_MHZ
-    { volatile uint32_t* conf = (volatile uint32_t*)0x60000800u; *conf &= ~(1u << 9); }   // VNEXT: not sysclk
+    { volatile uint32_t* conf = (volatile uint32_t*)0x60000800u; *conf &= ~(1u << 9); }   // V64x: not sysclk
     NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(nosdk_periph_mhz * 1000000u / ((nosdk_periph_mhz + 19u) / 20u));
     NOSDK_SPI1_CTRL  = 0u;
     NOSDK_SPI1_USER  = (1u << 27) | (1u << 4) | (1u << 5); // USR_MOSI | CS_SETUP | CS_HOLD
