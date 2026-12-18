@@ -419,11 +419,17 @@ jobs:
               ("nosdk32_emu",         "esp32", 160, "nosdk32 (4MB merged) — 160 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_160mhz_merged.bin"),
               ("nosdk32_emu",         "esp32",  80, "nosdk32 (4MB merged) — 80 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_80mhz_merged.bin"),
           ]
+          import re
+          ver = re.search(r'#define MINESPCLONE_VERSION "([^"]+)"',
+                          Path("firmware/minespclone/firmware_version.h").read_text()).group(1)
           builds = []
           for target, chip, mhz, label, fname in entries:
               p = Path("web/prebuilt") / fname
               if not p.is_file() or p.stat().st_size == 0:
                   raise SystemExit(f"Missing or empty firmware artifact: {p}")
+              # Put the firmware version in the file name so you can tell what you are about to flash
+              fname = fname.replace("minespclone_", f"minespclone_{ver}_", 1)
+              p = p.rename(Path("web/prebuilt") / fname)
               data = p.read_bytes()
               builds.append({
                   "id": f"{target}_{mhz}mhz",
@@ -438,6 +444,7 @@ jobs:
               })
           manifest = {
               "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+              "version": ver,
               "commit": os.environ.get("GITHUB_SHA", ""),
               "builds": builds,
           }
