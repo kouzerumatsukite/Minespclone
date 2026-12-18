@@ -29,5 +29,5 @@ Arduino ESP8266 (reference) and the bare-metal `nonos8266` / `nosdk8266` targets
 - source written: yes
 - host tests: `tests/cpp/oled2_i2s_test.cpp` (real PlaneStream output with 1..3 planes, both line orders, three slot maps and 0/1 idle frames, decoded from the I2S words by a model I2C slave: same transactions as the phase stream, ACK low, SDA changes only in the middle of a half; STOP+START frames; calibration analysis; dividers; Transport row cycling); `tests/cpp/display_detect_test.cpp` gains the I2S wiring. `tests/ui/run.sh` passes.
 - firmware compile: Arduino ESP8266 core 3.1.2, d1_mini 160 MHz, links; IRAM 32,687 B, DRAM +0.2 KB static.
-- firmware compile, nonos8266 (SDK 2.2.x, 160 MHz): links, IRAM 28,960 B. nosdk8266: **not compiled** here (needs the picolibc toolchain, which this container lacks); same shared code and ROM symbols, but unchecked.
+- firmware compile, nonos8266 (SDK 2.2.x, 160 MHz): links, IRAM 28,960 B. nosdk8266 (Debian `gcc-xtensa-lx106` + picolibc, 160 MHz): links, IRAM 5,184 B, `i2sIsr` / `i2sFill` land in IRAM.
 - hardware: not run. Needs: OLED SDA to GPIO3, SCL to GPIO2; check `[OLED2] I2S slots` / `I2S SCL` in the log, then I2S and I2S async at 400 kHz, then faster; watch the status line planes/s.
