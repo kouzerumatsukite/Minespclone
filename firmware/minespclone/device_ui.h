@@ -1165,7 +1165,7 @@ MENU_VAL(mvO2Gameplay) {
   oled2::settingsLoad();
   if (!oled2::gameplay) return MENU_STR("OFF");
   if (oled2::gameplay_failed) return MENU_STR("ON (failed)");
-  return MENU_FMT("ON %ub %s", (unsigned)oled2::saved.bits, oled2::saved.transport == oled2::T_SPI_ASYNC ? "ASY" : oled2::saved.transport == oled2::T_SPI ? "SPI" : "I2C");
+  return MENU_FMT("ON %ub %s", (unsigned)oled2::saved.bits, oled2::transportTag(oled2::saved.transport));
 }
 MENU_ACT(maO2Gameplay) {
   (void)in;
