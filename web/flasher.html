@@ -428,13 +428,22 @@
   </section>
 
   <section class="card">
-    <h2>2. Connect &amp; Flash (115200 ROM Bootloader)</h2>
+    <h2>2. Connect &amp; Flash (ROM Bootloader)</h2>
     <div class="row">
       <button id="connectBtn">Select Serial Port</button>
       <button id="flashBtn" class="primary" disabled>Flash Board</button>
       <button id="resetBtn" disabled>Reset Board</button>
       <button id="disconnectBtn" class="danger" disabled>Disconnect</button>
       <span class="spacer"></span>
+      <label class="inline">Flash baud
+        <select id="flashBaud" title="Speed used only while writing flash. Monitor stays at 115200.">
+          <option value="115200">115200 (safe)</option>
+          <option value="230400">230400</option>
+          <option value="460800" selected>460800</option>
+          <option value="921600">921600</option>
+          <option value="1500000">1500000</option>
+        </select>
+      </label>
       <label class="inline"><input id="autoMonitor" type="checkbox" checked> Open serial monitor after flash</label>
     </div>
     <div class="progress-wrap"><div id="progressBar" class="progress-bar"></div></div>
@@ -467,6 +476,7 @@
   const ESP_FLASH_END   = 0x04;
   const ESP_SYNC        = 0x08;
   const ESP_READ_REG    = 0x0A;
+  const ESP_CHANGE_BAUD = 0x0F;
   const ESP_SPI_ATTACH  = 0x0D;
   const CHIP_MAGIC_ESP8266 = 0xFFF0C101;
   const CHIP_MAGIC_ESP32   = 0x00F01D83;
@@ -921,6 +931,37 @@
     throw new Error('Could not sync with ESP8266 ROM bootloader. Hold FLASH/GPIO0 while tapping RST, then retry.');
   }
 
+  const flashBaudSel = $('flashBaud');
+  let currentBaud = 115200;
+
+  // Web Serial cannot change baud on an open port, so close and reopen it.
+  async function reopenPort(baud) {
+    try { if (reader) await reader.cancel(); } catch (_) {}
+    for (let i = 0; i < 50 && reader; ++i) await sleep(10);
+    try { if (writer) writer.releaseLock(); } catch (_) {}
+    writer = null;
+    await port.close();
+    await port.open({ baudRate: baud, bufferSize: 65536 });
+    currentBaud = baud;
+    writer = port.writable.getWriter();
+    rxQueue = [];
+    startReadLoop();
+  }
+
+  async function switchFlashBaud(baud) {
+    const pkt = new Uint8Array(8);
+    const dv = new DataView(pkt.buffer);
+    dv.setUint32(0, baud, true);
+    dv.setUint32(4, 0, true); // 0 = ROM loader (no stub)
+    log(`[ROM] Switching to ${baud} baud for flashing...`);
+    await sendCommand(ESP_CHANGE_BAUD, pkt, 0, 1000);
+    await sleep(50);
+    await reopenPort(baud);
+    // Verify link: ROM answers READ_REG at the new speed.
+    await readReg(0x40001000);
+    log(`[ROM] Now at ${baud} baud.`);
+  }
+
   async function readReg(addr) {
     const buf = new Uint8Array(4);
     new DataView(buf.buffer).setUint32(0, addr >>> 0, true);
@@ -1017,6 +1058,7 @@
       await port.open({ baudRate: 115200, bufferSize: 65536 });
       writer = port.writable.getWriter();
       startReadLoop();
+      currentBaud = 115200;
       setStatus('Connected (115200)', 'ok');
       log('[SERIAL] Port opened at 115200 baud.');
     } catch (e) {
@@ -1085,6 +1127,7 @@
         }
       }
       detectedChip = 'esp8266';
+      if (currentBaud !== 115200) await reopenPort(115200);
       await syncBootloader();
       const magic = await readReg(0x40001000);
       if (magic === CHIP_MAGIC_ESP32) {
@@ -1110,6 +1153,18 @@
         throw new Error(`Chip mismatch: connected ${detectedChip.toUpperCase()}, but ${mismatchSeg.name} was built for ${mismatchSeg.chip.toUpperCase()}.`);
       }
 
+      const wantBaud = parseInt(flashBaudSel.value, 10) || 115200;
+      if (wantBaud !== 115200) {
+        try {
+          await switchFlashBaud(wantBaud);
+        } catch (e) {
+          log(`[WARN] ${wantBaud} baud failed (${e.message}); falling back to 115200.`);
+          await reopenPort(115200);
+          await syncBootloader();
+        }
+      }
+      setStatus(`Flashing (${currentBaud})`, 'warn');
+
       const totalBytes = segments.reduce((a, s) => a + s.data.length, 0);
       let doneBytes = 0;
       const tStart = performance.now();
@@ -1130,6 +1185,7 @@
       setStatus('Flashed OK', 'ok');
       setTermState(autoMonitorChk.checked ? 'Monitor ON' : 'Flashed OK', 'ok');
 
+      if (currentBaud !== 115200) await reopenPort(115200);
       if (autoMonitorChk.checked) {
         monitoring = true;
         log('--- Serial Monitor ON (115200) ---');
@@ -1140,6 +1196,7 @@
       setStatus('Flash failed', 'err');
       setTermState('Flash failed', 'err');
       setProgress(0, 'Failed: ' + e.message);
+      try { if (port && currentBaud !== 115200) await reopenPort(115200); } catch (_) {}
     } finally {
       busy = false;
       updateButtons();
