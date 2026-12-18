@@ -1,7 +1,7 @@
----
-title: nonos8266 links again (abort for _printf_float)
-summary: nonos8266 defines abort(), which newlib's __assert_func needs once -u _printf_float is linked; the Pages build failed with "undefined reference to abort". Built here at 80 and 160 MHz.
----
+# V64z — nonos8266 links again (abort for _printf_float)
+
+**Timestamp:** 2026-12-19 02:25 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 `-u _printf_float` (added for the empty `[OLED2]` rate logs) pulls newlib's float printf, which references
 `__assert_func` → `abort()`. The Arduino core defines `abort()` (postmortem panic); the NONOS SDK does not, so the
 Pages build stopped at the link. `nonos8266/nonos_boot.c` now has an `abort()` that logs `[ABORT]` over `os_printf`

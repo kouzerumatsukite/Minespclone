@@ -1,3 +1,8 @@
+# V64z — nonos8266 links again (abort for _printf_float)
+**Timestamp:** 2026-12-19 02:25 WITA (UTC+08:00)
+nonos8266 defines abort(), which newlib's __assert_func needs once -u _printf_float is linked; the Pages build failed with "undefined reference to abort". Built here at 80 and 160 MHz.
+Details: [V64z_nonos-abort.md](version_history/V64z_nonos-abort.md)
+
 # V64y — Bare-metal bit-banged I2C keeps SCL low long enough
 **Timestamp:** 2026-12-19 02:18 WITA (UTC+08:00)
 nosdk8266 / nonos8266 OLED I2C (LovyanGFX shim) waits ~1 us with SCL low after setting SDA; at 320 MHz SCL low was 200-340 ns and SDA changed with the SCL rise, so the menu glitched. Capture-analysed, not compiled or flashed.

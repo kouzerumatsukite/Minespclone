@@ -308,7 +308,7 @@ void nosdk_reboot(void) {
   for (;;) {}
 }
 
-// VNEXT: -u _printf_float pulls newlib's __assert_func, which calls abort(); the Arduino core supplies abort()
+// V64z: -u _printf_float pulls newlib's __assert_func, which calls abort(); the Arduino core supplies abort()
 // (core_esp8266_postmortem.cpp), the NONOS SDK does not. Log and restart, as the core's panic path ends.
 void abort(void) {
   os_printf("\n[ABORT] abort() called, restarting\n");
