@@ -251,6 +251,24 @@ static inline volatile uint32_t* nosdk_iomux_reg(int pin) {
   return (volatile uint32_t*)(0x60000800u + off[pin & 15]);
 }
 
+// VNEXT: pinMode(pin, SPECIAL) of the Arduino ESP8266 core (core_esp8266_wiring_digital.cpp) for an IOMUX function:
+// GPC(pin) keeps only its interrupt-type bits (clears the open-drain pad driver), the GPIO output enable is cleared,
+// and the IOMUX register is written whole, so pull-up, pull-down (bit 6) and the sleep bits are all off. Before this the
+// bare-metal builds only swapped the function bits, so whatever the bit-banged I2C or the boot ROM left on GPIO12..14
+// stayed on, and SCK on the analyzer looked weak.
+static inline void nosdk_pin_function(int pin, uint32_t func) {
+  volatile uint32_t* gpc = (volatile uint32_t*)(0x60000328u + 4u * (uint32_t)(pin & 15));
+  *gpc &= (0xFu << 7);
+  GPEC = (1u << pin);
+  *nosdk_iomux_reg(pin) = ((func & 3u) << 4) | ((func & 4u) << 6);
+}
+// SPI1 clock = system clock (IO_MUX_CONF bit 9), as SPIClass::setClockDivider: on only for 0x80000000, else off.
+static inline void nosdk_spi1_clock(uint32_t reg) {
+  volatile uint32_t* conf = (volatile uint32_t*)0x60000800u;
+  if (reg == 0x80000000u) *conf |= (1u << 9); else *conf &= ~(1u << 9);
+  SPI1CLK = reg;
+}
+
 static inline void pinMode(int pin, int mode) {
   if (pin == 16) {
     GP16C = (GP16C & 0xFFFFFFBEu) | 1u;
