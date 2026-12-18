@@ -63,7 +63,7 @@ echo [nonos8266] Compiling main.cpp...
 "%CXX%" %COMMON_FLAGS% -std=gnu++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -I"%NONOS_DIR%\shim" -I"%NOSDK_DIR%\shim" -I"%ROOT_DIR%\firmware\minespclone" -c "%NONOS_DIR%\main.cpp" -o "%OUT_DIR%\main.cpp.o" || exit /b 1
 
 echo [nonos8266] Linking minespclone_nonos.elf...
-"%CC%" -Os -nostdlib -mlongcalls -Wl,--no-check-sections -Wl,--gc-sections -u app_entry -Wl,-static -Wl,--defsym=ets_post=0x40000e24 -Wl,--wrap=spi_flash_read -Wl,-Map="%OUT_DIR%\minespclone_nonos.map" -L"%OUT_DIR%" -L"%NONOS_SDK_DIR%\ld" -L"%NONOS_SDK_DIR%\lib" -L"%NONOS_SDK_DIR%\lib\%NONOS_SDK_VER%" -T "%OUT_DIR%\local.eagle.flash.ld" -Wl,--start-group "%OUT_DIR%\nonos_boot.c.o" "%OUT_DIR%\main.cpp.o" "%OUT_DIR%\lfs.c.o" "%OUT_DIR%\lfs_util.c.o" -lhal -lphy -lpp -lnet80211 -l%LWIP_LIB% -lwpa -lcrypto -lmain -lwps -lespnow -lsmartconfig -lairkiss -lwpa2 -lm -lc -lgcc -Wl,--end-group -o "%OUT_DIR%\minespclone_nonos.elf" || exit /b 1
+"%CC%" -Os -nostdlib -mlongcalls -Wl,--no-check-sections -Wl,--gc-sections -u app_entry -Wl,-static -Wl,--defsym=ets_post=0x40000e24 -Wl,--wrap=spi_flash_read -u _printf_float -Wl,-Map="%OUT_DIR%\minespclone_nonos.map" -L"%OUT_DIR%" -L"%NONOS_SDK_DIR%\ld" -L"%NONOS_SDK_DIR%\lib" -L"%NONOS_SDK_DIR%\lib\%NONOS_SDK_VER%" -T "%OUT_DIR%\local.eagle.flash.ld" -Wl,--start-group "%OUT_DIR%\nonos_boot.c.o" "%OUT_DIR%\main.cpp.o" "%OUT_DIR%\lfs.c.o" "%OUT_DIR%\lfs_util.c.o" -lhal -lphy -lpp -lnet80211 -l%LWIP_LIB% -lwpa -lcrypto -lmain -lwps -lespnow -lsmartconfig -lairkiss -lwpa2 -lm -lc -lgcc -Wl,--end-group -o "%OUT_DIR%\minespclone_nonos.elf" || exit /b 1
 
 echo.
 echo === Minespclone nonos8266 Build Complete (MAIN_MHZ=%MAIN_MHZ%) ===

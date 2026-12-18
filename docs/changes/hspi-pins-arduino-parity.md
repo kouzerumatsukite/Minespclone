@@ -24,3 +24,10 @@ a weak, irregular SCK. The analysis of that capture next to the Arduino ESP8266 
 - host: `g++ -fsyntax-only` of `SPI.h` and `LovyanGFX.hpp` through the nosdk8266 shim (only 64-bit pointer-cast warnings).
 - firmware compile: not run here (no ESP8266 toolchain); CI Pages build compiles on merge.
 - hardware: not flashed. Re-capture SCK at 10 MHz on both bare-metal builds.
+
+## Plane time and float logs (owner's nonos8266 boot log)
+- The nonos8266 session line says `plane time 13500 us`, and the capture's plane bursts start 13.45 ms apart, so
+  the bare-metal build honours its own saved setting (13.5 ms, contrast 255/128/64/32); Arduino's capture (10.00 ms,
+  contrast 81 64) came from a different `/oled2.cfg`. No timing code change.
+- The `[OLED2] I2C 2-bit:  planes/s ( full cycles/s)` lines were empty: newlib drops `%f` unless `_printf_float` is
+  linked, which the Arduino core does with `-u _printf_float`. `nonos8266/build-nonos.sh` / `.bat` now link it too.
