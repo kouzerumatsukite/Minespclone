@@ -152,12 +152,16 @@ class LGFX_Device {
   inline void i2cWriteByte(uint8_t b) {
     int sda = i2cSda(), scl = i2cScl();
     if (sda < 0 || scl < 0) return;
+    // VNEXT: SCL low also gets its delay, with SDA set at the start of it. Before, SCL went high right after SDA
+    // changed (SCL low ~200-340 ns at 320 MHz, SDA and SCL in the same 125 ns sample: data setup and tLOW broken), so
+    // the bus ran at ~770 kHz and the OLED glitched at 320 MHz. Now ~1 us low + ~1 us high, near the core's 400 kHz.
     for (int i = 7; i >= 0; --i) {
       if ((b >> i) & 1u) i2cRel(sda); else i2cLow(sda);
+      i2cDelay();
       i2cRel(scl); i2cDelay();
       i2cLow(scl);
     }
-    i2cRel(sda);
+    i2cRel(sda); i2cDelay();
     i2cRel(scl); i2cDelay();
     i2cLow(scl);
   }
