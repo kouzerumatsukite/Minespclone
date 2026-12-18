@@ -1,7 +1,7 @@
----
-title: Web flasher compressed transfer
-summary: web/flasher.html gets a "Compressed" checkbox (on by default). ESP8266 uploads the esptool flasher stub to RAM then flashes zlib-compressed data (FLASH_DEFL_*); ESP32 uses the ROM's own deflate. Unchecked = raw as before. Not tested on hardware.
----
+# V64t — Web flasher compressed transfer
+
+**Timestamp:** 2026-12-19 00:00 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The ESP8266 ROM has no compressed flashing, so the flasher uploads esptool's legacy stub (v1.11.1, GPL-2.0-or-later, see
 web/STUB_LICENSE.md) with MEM_BEGIN/DATA/END, waits for its OHAI greeting, sets flash geometry (SPI_SET_PARAMS), and
 sends each segment through the browser's CompressionStream('deflate'). The baud switch uses the current baud as the

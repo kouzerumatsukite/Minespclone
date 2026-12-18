@@ -1,3 +1,8 @@
+# V64t — Web flasher compressed transfer
+**Timestamp:** 2026-12-19 00:00 WITA (UTC+08:00)
+web/flasher.html gets a "Compressed" checkbox (on by default). ESP8266 uploads the esptool flasher stub to RAM then flashes zlib-compressed data (FLASH_DEFL_*); ESP32 uses the ROM's own deflate. Unchecked = raw as before. Not tested on hardware.
+Details: [V64t_flasher-compressed.md](version_history/V64t_flasher-compressed.md)
+
 # V64s — Web flasher baud rate picker
 **Timestamp:** 2026-12-18 23:54 WITA (UTC+08:00)
 web/flasher.html gets a Flash baud selector (115200-1500000, default 460800) using the ROM CHANGE_BAUDRATE command, with fallback to 115200; monitor stays at 115200. Not tested on hardware.
