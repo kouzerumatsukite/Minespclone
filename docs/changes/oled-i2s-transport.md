@@ -23,10 +23,11 @@ GPIO3 is the serial RX pin, so serial input (the web remote over USB serial) doe
 
 **IRAM.** IRAM was down to 673 B free. The I2S refill code takes about 1.2 KB, so `PlaneStream::next` no longer contains the one-transaction (non-paged) path on the device (`OLED2_PAGED_ONLY`; the firmware has always streamed page by page, host tests still use the old path). Net: IRAM 32,687 of 32,768 B, 81 B free. Any further IRAM_ATTR code needs room found elsewhere first.
 
-Arduino ESP8266 only. `nosdk8266` and `nonos8266` have no SLC / I2S driver yet (the build gate is `OLED2_I2S_8266`), so on those targets the I2S wiring is detected but only I2C is offered.
+Arduino ESP8266 (reference) and the bare-metal `nonos8266` / `nosdk8266` targets. The bare-metal builds use the same driver block; `firmware/minespclone/esp8266_slc_i2s_regs.h` supplies the SLC / I2S registers (offsets as in the Arduino core and cnlohr/nosdk8266 `dmastuff.h`), the SLC interrupt (INUM 1) through the ROM `ets_isr_attach/unmask`, the audio clock enable through ROM `rom_i2c_writeReg_Mask`, and GPIO2/3 function 1 through `nosdk_pin_function()`.
 
 ## Validation
 - source written: yes
 - host tests: `tests/cpp/oled2_i2s_test.cpp` (real PlaneStream output with 1..3 planes, both line orders, three slot maps and 0/1 idle frames, decoded from the I2S words by a model I2C slave: same transactions as the phase stream, ACK low, SDA changes only in the middle of a half; STOP+START frames; calibration analysis; dividers; Transport row cycling); `tests/cpp/display_detect_test.cpp` gains the I2S wiring. `tests/ui/run.sh` passes.
 - firmware compile: Arduino ESP8266 core 3.1.2, d1_mini 160 MHz, links; IRAM 32,687 B, DRAM +0.2 KB static.
+- firmware compile, nonos8266 (SDK 2.2.x, 160 MHz): links, IRAM 28,960 B. nosdk8266: **not compiled** here (needs the picolibc toolchain, which this container lacks); same shared code and ROM symbols, but unchecked.
 - hardware: not run. Needs: OLED SDA to GPIO3, SCL to GPIO2; check `[OLED2] I2S slots` / `I2S SCL` in the log, then I2S and I2S async at 400 kHz, then faster; watch the status line planes/s.

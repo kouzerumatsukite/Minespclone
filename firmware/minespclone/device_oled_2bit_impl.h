@@ -30,10 +30,16 @@
 #define OLED2_SPI_8266 0
 #define OLED2_SPI_ESP32 0
 #endif
-// VNEXT: I2S transports (SDA = I2S DOUT GPIO3, SCL = I2S WS GPIO2): Arduino ESP8266 only (the bare-metal targets have no
-// SLC/I2S driver yet, see docs).
-#if OLED2_SPI_8266 && !defined(MINESPCLONE_NOSDK) && !defined(MINESPCLONE_NONOS)
+// VNEXT: I2S transports (SDA = I2S DOUT GPIO3, SCL = I2S WS GPIO2): Arduino ESP8266 and the bare-metal nosdk8266 / nonos8266
+// targets (those get the SLC / I2S registers from esp8266_slc_i2s_regs.h and pin function 1 from nosdk_pin_function()).
+#if OLED2_SPI_8266
 #define OLED2_I2S_8266 1
+#if defined(MINESPCLONE_NOSDK) || defined(MINESPCLONE_NONOS)
+#include "esp8266_slc_i2s_regs.h"
+#define OLED2_I2S_PINFUNC(p) nosdk_pin_function((p), 1)
+#else
+#define OLED2_I2S_PINFUNC(p) pinMode((p), FUNCTION_1)
+#endif
 #else
 #define OLED2_I2S_8266 0
 #endif
@@ -468,7 +474,7 @@ static bool i2sOpen() {
     i2s_item[k].unused = 0; i2s_item[k].sub_sof = 0; i2s_item[k].eof = 1; i2s_item[k].owner = 1;
     i2s_item[k].buf_ptr = i2s_buf[k]; i2s_item[k].next = &i2s_item[(k + 1) % I2S_BUFS];
   }
-  pinMode(I2S_PIN_WS, FUNCTION_1); pinMode(I2S_PIN_DATA, FUNCTION_1);   // I2SO_WS, I2SO_DATA (as the core does)
+  OLED2_I2S_PINFUNC(I2S_PIN_WS); OLED2_I2S_PINFUNC(I2S_PIN_DATA);   // I2SO_WS, I2SO_DATA (as the core does)
   I2S_CLK_ENABLE();
   I2SIC = 0x3F; I2SIE = 0;
   I2SC &= ~I2SRST; I2SC |= I2SRST; I2SC &= ~I2SRST;
