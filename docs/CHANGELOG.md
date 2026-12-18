@@ -1,3 +1,8 @@
+# V64w — Version in cloud firmware file names
+**Timestamp:** 2026-12-19 01:00 WITA (UTC+08:00)
+Pages firmware binaries are now named minespclone_<version>_<target>_<mhz>mhz.bin (e.g. minespclone_V64w_nosdk_160mhz.bin); manifest.json gains a version field. Workflow-only, not run locally.
+Details: [V64w_versioned-firmware-names.md](version_history/V64w_versioned-firmware-names.md)
+
 # V64v — Bare-metal SPI clock matches Arduino; nonos8266 Timer1
 **Timestamp:** 2026-12-19 00:48 WITA (UTC+08:00)
 nosdk8266 / nonos8266 SPI1CLK now computed like the Arduino core (50 % SCK duty instead of 27 %); nonos8266 gets a real FRC1 Timer1 so grey OLED "SPI Async" runs. Capture-analysed, not compiled or flashed.
