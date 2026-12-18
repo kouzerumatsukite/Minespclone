@@ -1,7 +1,7 @@
----
-title: nosdk8266 boot crash fix (LoadStoreError emulation)
-summary: nosdk8266 now emulates byte/halfword loads and stores to flash/IRAM, fixing "Fatal exception (3)" at boot on hardware. Compiled only; not flashed.
----
+# V64r — nosdk8266 boot crash fix (LoadStoreError emulation)
+
+**Timestamp:** 2026-12-18 20:25 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 First hardware flash of nosdk8266 failed to boot: `Fatal exception (3): epc1=0x40214075 excvaddr=0x4026aaa2`, repeated.
 EXCCAUSE 3 is LoadStoreError: `memcpy` (epc1) did an 8/16-bit load from a string literal in the flash cache window
 (0x4026aaa2 is inside the "ring-shift" literal). The ESP8266 only allows 32-bit accesses there. The emulator does not

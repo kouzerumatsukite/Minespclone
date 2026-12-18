@@ -1,3 +1,8 @@
+# V64r — nosdk8266 boot crash fix (LoadStoreError emulation)
+**Timestamp:** 2026-12-18 20:25 WITA (UTC+08:00)
+nosdk8266 now emulates byte/halfword loads and stores to flash/IRAM, fixing "Fatal exception (3)" at boot on hardware. Compiled only; not flashed.
+Details: [V64r_nosdk8266-non32xfer.md](version_history/V64r_nosdk8266-non32xfer.md)
+
 # V64q — Credit digitake's ESP8266 emulator
 **Timestamp:** 2026-12-18 17:54 WITA (UTC+08:00)
 About > Thanks to and the README credits name digitake/esp8266-emulator, which the emulator boot checks (and the owner's fork) are built on. Host test only.
