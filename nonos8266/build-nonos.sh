@@ -123,6 +123,7 @@ echo "[nonos8266] Linking minespclone_nonos.elf..."
   -L"$NONOS_SDK_DIR/libc/xtensa-lx106-elf/lib" \
   -Wl,--defsym=ets_post=0x40000e24 \
   -Wl,--wrap=spi_flash_read \
+  -u _printf_float \
   -T "$OUT_DIR/local.eagle.flash.ld" \
   -Wl,--start-group \
     "$OUT_DIR/nonos_boot.c.o" \
