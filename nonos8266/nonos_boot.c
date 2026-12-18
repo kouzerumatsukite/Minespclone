@@ -250,7 +250,7 @@ void __attribute__((section(".iram.text"))) nosdk_timer0_detach(void) {
   nosdk_t0_cb = 0;
 }
 
-// ---- FRC1 Timer1 (IRQ 9) for the grey OLED's async SPI transport (VNEXT) -------------------
+// ---- FRC1 Timer1 (IRQ 9) for the grey OLED's async SPI transport (V64v) -------------------
 // Same registers as the Arduino core's core_esp8266_timer.cpp and nosdk8266/nosdk_boot.c: T1L load, T1C control,
 // T1I clear, TEIE (DPORT 0x3FF00004 bit 1) = edge interrupt enable. nonos8266 had empty stubs, so "SPI Async" never ran.
 #define NONOS_FRC1_BASE ((volatile uint32_t*)0x60000600)

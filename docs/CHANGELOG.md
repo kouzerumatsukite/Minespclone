@@ -1,3 +1,8 @@
+# V64v — Bare-metal SPI clock matches Arduino; nonos8266 Timer1
+**Timestamp:** 2026-12-19 00:48 WITA (UTC+08:00)
+nosdk8266 / nonos8266 SPI1CLK now computed like the Arduino core (50 % SCK duty instead of 27 %); nonos8266 gets a real FRC1 Timer1 so grey OLED "SPI Async" runs. Capture-analysed, not compiled or flashed.
+Details: [V64v_spi-clock-arduino-parity.md](version_history/V64v_spi-clock-arduino-parity.md)
+
 # V64u — Print CPU frequency in boot log
 **Timestamp:** 2026-12-19 00:39 WITA (UTC+08:00)
 Serial boot log now prints a "[BOOT] CPU <n> MHz, flash <n> MHz" line. Not compiled or flashed.

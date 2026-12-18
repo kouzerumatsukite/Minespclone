@@ -54,7 +54,7 @@ static inline void timer1_write(uint32_t ticks) {
 // V64m: SPI1CLK value for the APB clock / n closest to hz (n = 1 -> the "equal to system clock" bit).
 // Same fields as the ESP8266 SDK: pre (13 bits) * N (2..64), CLKCNT_H = N/2 - 1, CLKCNT_L = N - 1.
 static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
-  // VNEXT: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
+  // V64v: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
   // showed SCK at 27 % duty with the old H = N/2-1, L = N-1 fields; the core's SCK is 50 %): smallest N (regN) whose
   // prescaler gives the exact (else closest not-above) frequency, regL = (regN+1)/2, regH = 0.
   const uint32_t apb = nosdk_periph_mhz * 1000000u;

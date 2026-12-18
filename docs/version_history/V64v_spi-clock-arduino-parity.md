@@ -1,7 +1,7 @@
----
-title: Bare-metal SPI clock matches Arduino; nonos8266 Timer1
-summary: nosdk8266 / nonos8266 SPI1CLK now computed like the Arduino core (50 % SCK duty instead of 27 %); nonos8266 gets a real FRC1 Timer1 so grey OLED "SPI Async" runs. Capture-analysed, not compiled or flashed.
----
+# V64v — Bare-metal SPI clock matches Arduino; nonos8266 Timer1
+
+**Timestamp:** 2026-12-19 00:48 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner's logic-analyzer captures (`all-capture.zip`, 24 MS/s, SCK on the HSPI header, 5 and 10 MHz,
 80 / 160 MHz CPU, SPI and SPI Async, Arduino ESP8266 vs nosdk8266 vs nonos8266) showed:
 

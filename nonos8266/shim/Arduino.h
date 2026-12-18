@@ -33,7 +33,7 @@
 #define TIM_DIV1 0
 #define TIM_EDGE 0
 #define TIM_LOOP 1
-// VNEXT: real FRC1 Timer1 (nonos_boot.c), as nosdk8266. Before this they were empty stubs and "SPI Async" never started.
+// V64v: real FRC1 Timer1 (nonos_boot.c), as nosdk8266. Before this they were empty stubs and "SPI Async" never started.
 // The firmware writes ticks of an 80 MHz timer clock; the NONOS SDK keeps the APB at 80 MHz at 80 and 160 MHz CPU.
 extern "C" {
 void nosdk_timer1_attach(void (*fn)(void));
@@ -52,7 +52,7 @@ static inline void timer1_write(uint32_t ticks) { nosdk_timer1_write(ticks); }
 // SPI.h (shared with this build) use these two; same divider search as nosdk8266/shim/Arduino.h.
 static const uint32_t nosdk_periph_mhz = 80u;
 static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
-  // VNEXT: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
+  // V64v: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
   // showed SCK at 27 % duty with the old H = N/2-1, L = N-1 fields; the core's SCK is 50 %): smallest N (regN) whose
   // prescaler gives the exact (else closest not-above) frequency, regL = (regN+1)/2, regH = 0.
   const uint32_t apb = nosdk_periph_mhz * 1000000u;
