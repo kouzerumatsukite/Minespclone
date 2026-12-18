@@ -1,3 +1,8 @@
+# V64u — Print CPU frequency in boot log
+**Timestamp:** 2026-12-19 00:39 WITA (UTC+08:00)
+Serial boot log now prints a "[BOOT] CPU <n> MHz, flash <n> MHz" line. Not compiled or flashed.
+Details: [V64u_boot-cpu-freq.md](version_history/V64u_boot-cpu-freq.md)
+
 # V64t — Web flasher compressed transfer
 **Timestamp:** 2026-12-19 00:00 WITA (UTC+08:00)
 web/flasher.html gets a "Compressed" checkbox (on by default). ESP8266 uploads the esptool flasher stub to RAM then flashes zlib-compressed data (FLASH_DEFL_*); ESP32 uses the ROM's own deflate. Unchecked = raw as before. Not tested on hardware.
