@@ -250,6 +250,50 @@ void __attribute__((section(".iram.text"))) nosdk_timer0_detach(void) {
   nosdk_t0_cb = 0;
 }
 
+// ---- FRC1 Timer1 (IRQ 9) for the grey OLED's async SPI transport (VNEXT) -------------------
+// Same registers as the Arduino core's core_esp8266_timer.cpp and nosdk8266/nosdk_boot.c: T1L load, T1C control,
+// T1I clear, TEIE (DPORT 0x3FF00004 bit 1) = edge interrupt enable. nonos8266 had empty stubs, so "SPI Async" never ran.
+#define NONOS_FRC1_BASE ((volatile uint32_t*)0x60000600)
+#define NONOS_T1L  NONOS_FRC1_BASE[0x00 / 4]
+#define NONOS_T1C  NONOS_FRC1_BASE[0x08 / 4]
+#define NONOS_T1I  NONOS_FRC1_BASE[0x0C / 4]
+#define NONOS_TEIE (*(volatile uint32_t*)0x3FF00004)
+static void (*nosdk_t1_cb)(void) = 0;
+
+static void __attribute__((section(".iram.text"))) nosdk_t1_trampoline(void* arg) {
+  (void)arg;
+  if ((NONOS_T1C & ((1u << 6) | (1u << 0))) == 0) NONOS_TEIE &= ~2u;   // one-shot edge timer: stop after it fires
+  NONOS_T1I = 0;
+  if (nosdk_t1_cb) nosdk_t1_cb();
+}
+
+void nosdk_timer1_attach(void (*fn)(void)) {
+  nosdk_t1_cb = fn;
+  ets_isr_attach(9, (int_handler_t)nosdk_t1_trampoline, 0);
+  ets_isr_unmask(1u << 9);
+}
+
+void nosdk_timer1_detach(void) {
+  nosdk_t1_cb = 0;
+  NONOS_TEIE &= ~2u;
+  ets_isr_mask(1u << 9);
+}
+
+void nosdk_timer1_enable(uint32_t divider, uint32_t int_type, uint32_t reload) {
+  NONOS_T1C = (1u << 7) | ((divider & 3u) << 2) | ((int_type & 1u) << 0) | ((reload & 1u) << 6);
+  NONOS_T1I = 0;
+}
+
+void nosdk_timer1_disable(void) {
+  NONOS_T1C = 0;
+  NONOS_T1I = 0;
+}
+
+void __attribute__((section(".iram.text"))) nosdk_timer1_write(uint32_t ticks) {
+  NONOS_T1L = ticks & 0x7FFFFFu;
+  if ((NONOS_T1C & 1u) == 0) NONOS_TEIE |= 2u;
+}
+
 // ---- Timing, watchdog, lwIP glue stubs, and newlib syscalls --------------------------------
 unsigned long millis(void) {
   return (unsigned long)(system_get_time() / 1000u);
