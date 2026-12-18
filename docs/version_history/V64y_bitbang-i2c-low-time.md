@@ -1,7 +1,7 @@
----
-title: Bare-metal bit-banged I2C keeps SCL low long enough
-summary: nosdk8266 / nonos8266 OLED I2C (LovyanGFX shim) waits ~1 us with SCL low after setting SDA; at 320 MHz SCL low was 200-340 ns and SDA changed with the SCL rise, so the menu glitched. Capture-analysed, not compiled or flashed.
----
+# V64y — Bare-metal bit-banged I2C keeps SCL low long enough
+
+**Timestamp:** 2026-12-19 02:18 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Owner's capture of the main menu on nosdk8266 at 320 MHz (I2C, 8 MS/s): SCL high ~970 ns (the `delayMicroseconds(1)`
 after the release) but SCL low only 210–340 ns, because `i2cWriteByte()` in `nosdk8266/shim/LovyanGFX.hpp` set SDA and
 released SCL straight after pulling it low. 105,385 samples had SDA and SCL changing together (data setup violated),

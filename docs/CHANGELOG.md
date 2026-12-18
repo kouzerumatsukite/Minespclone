@@ -1,3 +1,8 @@
+# V64y — Bare-metal bit-banged I2C keeps SCL low long enough
+**Timestamp:** 2026-12-19 02:18 WITA (UTC+08:00)
+nosdk8266 / nonos8266 OLED I2C (LovyanGFX shim) waits ~1 us with SCL low after setting SDA; at 320 MHz SCL low was 200-340 ns and SDA changed with the SCL rise, so the menu glitched. Capture-analysed, not compiled or flashed.
+Details: [V64y_bitbang-i2c-low-time.md](version_history/V64y_bitbang-i2c-low-time.md)
+
 # V64x — Bare-metal HSPI pins set up like the Arduino core
 **Timestamp:** 2026-12-19 02:06 WITA (UTC+08:00)
 nosdk8266 / nonos8266 set GPIO12..14 for HSPI the same way as the core's pinMode(SPECIAL) (open-drain off, GPIO output enable off, whole IOMUX register, so pull-down and sleep bits are cleared too) and clear IO_MUX_CONF bit 9 as SPIClass::setClockDivider. Fix for the weak SCK in the owner's capture; not compiled or flashed.
