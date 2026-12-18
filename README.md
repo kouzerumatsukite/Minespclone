@@ -141,6 +141,7 @@ One firmware runs on every wiring; nothing needs changing in the source. At boot
 | `D7` (GPIO13, MOSI) | `D6` (GPIO12, MISO) | — | **OLED only**, 2-bit mode possible later |
 | `D4` (GPIO2) | `D6` (GPIO12) | `D7` MOSI, `D5` SCK, `D2` CS, `D1` DC | **Dual**: menus on the OLED, game on the TFT |
 | `D2` (GPIO4) | `D1` (GPIO5) | — | **OLED only** (board I2C pins = the TFT's CS/DC) |
+| `RX` (GPIO3, I2S DOUT) | `D4` (GPIO2, I2S WS) | — | **OLED only**, grey modes over the **I2S** transports (VNEXT, not yet run on hardware) |
 | none answering | | `D7`, `D5`, `D2`, `D1` | **TFT only** |
 
 `D2`/`D1` are the D1 mini's I2C pins and also its only free pins with no boot-strap role, which is why the TFT's CS/DC sit there and why that OLED wiring cannot be combined with a TFT. The probes never toggle the TFT's SCK, so a connected TFT ignores them. On a classic ESP32 the OLED-only pins are MOSI `GPIO23` / MISO `GPIO19` and the dual pins `GPIO21` / `GPIO22`. The serial log shows the result, e.g. `[DISPLAY] OLED: SSD1306 on the SPI header (SDA 13, SCL 12, 0x3C), 2-bit capable`, and the splash names the mode.
@@ -156,6 +157,9 @@ The SSD1306 canvas binds directly to the 1-bit framebuffer owned by LovyanGFX's 
 
 #### Display Settings and output modes (V63ai)
 Main menu > Display Settings: **Output Mode**, **Interlace** (game on the TFT), and **Brightness** / **Invert** (OLED-only mode). TFT modes: Normal, Grid, Block ID, 1x1x1 Shaded, Raysteps, Depth, Face Axis, Voxel Bounds, Voxel Edges. OLED modes: Blue Noise, 8x8 / 4x4 (default) / 2x2 Bayer, Threshold, Block ID, Shade, Grid, Silhouette, Vox Bounds, Vox Edges, FS Dither, Distance. Raysteps and the edge modes only work in the classic HDDA renderer; FS Dither needs whole-row renderers. Previews: `sh tools/oled_screens_preview.sh`, `sh tools/oled_gameplay_check.sh`, `python3 tools/oled_modes_sheet.py <dir> <out.png>`.
+
+#### Grey OLED transports: I2C, SPI, SPI async, I2S, I2S async
+Others > Experimental > OLED Special Mode > OLED Grey Tuning > **Transport**. On the SPI header wiring (SDA GPIO13, SCL GPIO12) the row cycles I2C, SPI, SPI async (the SPI dual-line FIFO makes the I2C waveform). On the **I2S wiring** (VNEXT: SDA to GPIO3 = I2S DOUT, SCL to GPIO2 = I2S WS) it cycles I2C, **I2S**, **I2S async**: every I2C bit is one 32-bit I2S word, WS is the 50 % duty SCL and DOUT is SDA (the SSD1306 ignores SCL clocks until a START). GPIO3 is the serial RX pin, so serial input does not work with this wiring. The speed of the I2S transports is the *I2C speed* row (SCL = 5 MHz / (d1 x d2); try 400 kHz first, above about 600 kHz the refill interrupt may not keep up). Arduino ESP8266 only; `nosdk8266` / `nonos8266` have no I2S driver yet. Look for `[OLED2] I2S slots` and `I2S SCL` in the log. Details: `docs/changes/oled-i2s-transport.md`.
 
 #### Experimental 2-bit OLED (V63aj)
 `examples/oled_2bit_test/` is a separate Arduino sketch, not part of the firmware: it drives an SSD1306 from the ESP8266 SPI dual-line FIFO (MOSI = SDA, MISO = SCL) and shows four gray levels with two bit planes at full and half contrast. It has a serial console for sending raw SSD1306 opcodes. See its README; nothing in it has run on hardware.
