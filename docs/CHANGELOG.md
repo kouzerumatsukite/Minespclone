@@ -1,3 +1,8 @@
+# V64s — Web flasher baud rate picker
+**Timestamp:** 2026-12-18 23:54 WITA (UTC+08:00)
+web/flasher.html gets a Flash baud selector (115200-1500000, default 460800) using the ROM CHANGE_BAUDRATE command, with fallback to 115200; monitor stays at 115200. Not tested on hardware.
+Details: [V64s_flasher-baud-picker.md](version_history/V64s_flasher-baud-picker.md)
+
 # V64r — nosdk8266 boot crash fix (LoadStoreError emulation)
 **Timestamp:** 2026-12-18 20:25 WITA (UTC+08:00)
 nosdk8266 now emulates byte/halfword loads and stores to flash/IRAM, fixing "Fatal exception (3)" at boot on hardware. Compiled only; not flashed.
