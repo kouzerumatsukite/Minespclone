@@ -54,17 +54,25 @@ static inline void timer1_write(uint32_t ticks) {
 // V64m: SPI1CLK value for the APB clock / n closest to hz (n = 1 -> the "equal to system clock" bit).
 // Same fields as the ESP8266 SDK: pre (13 bits) * N (2..64), CLKCNT_H = N/2 - 1, CLKCNT_L = N - 1.
 static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
+  // VNEXT: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
+  // showed SCK at 27 % duty with the old H = N/2-1, L = N-1 fields; the core's SCK is 50 %): smallest N (regN) whose
+  // prescaler gives the exact (else closest not-above) frequency, regL = (regN+1)/2, regH = 0.
   const uint32_t apb = nosdk_periph_mhz * 1000000u;
   if (!hz || hz >= apb) return 0x80000000u;
-  uint32_t div0 = (apb + hz / 2u) / hz;
-  if (div0 < 2u) div0 = 2u;
-  if (div0 > 8192u * 64u) div0 = 8192u * 64u;          // slowest clock (~152 Hz at 80 MHz): keeps the search finite
-  for (uint32_t div = div0; ; ++div) {                   // round, then the next divider that factors (ends at 524288 at worst)
-    for (uint32_t n = 64u; n >= 2u; --n) {
-      if (div % n || div / n > 8192u) continue;
-      return ((div / n - 1u) << 18) | ((n - 1u) << 12) | ((n / 2u - 1u) << 6) | (n - 1u);
+  uint32_t bestReg = 0; int32_t bestFreq = 0;
+  for (uint32_t calN = 1; calN <= 63u; ++calN) {
+    bool exact = false;
+    for (int vari = -1; vari <= 2; ++vari) {
+      int32_t pre = (int32_t)(apb / (calN + 1u) / hz) - 1 + vari;
+      if (pre > 8191) pre = 8191; else if (pre <= 0) pre = 0;
+      const uint32_t reg = ((uint32_t)pre << 18) | (calN << 12) | (((calN + 1u) / 2u) & 0x3Fu);   // regH = 0
+      const int32_t f = (int32_t)(apb / (((uint32_t)pre + 1u) * (calN + 1u)));
+      if (f == (int32_t)hz) { bestReg = reg; exact = true; break; }
+      if (f < (int32_t)hz && (int32_t)hz - f < (int32_t)hz - bestFreq) { bestFreq = f; bestReg = reg; }
     }
+    if (exact) break;
   }
+  return bestReg ? bestReg : 0x7FFFF020u;               // nothing at or below hz: the core's slowest clock
 }
 
 #ifndef ESP8266

@@ -33,27 +33,44 @@
 #define TIM_DIV1 0
 #define TIM_EDGE 0
 #define TIM_LOOP 1
-static inline void timer1_attachInterrupt(void (*)(void)) {}
-static inline void timer1_detachInterrupt() {}
-static inline void timer1_enable(int, int, int) {}
-static inline void timer1_disable() {}
-static inline void timer1_write(uint32_t) {}   // still stubs on nonos8266 (no FRC1 ISR yet): grey OLED double-buffered SPI is nosdk8266 only
+// VNEXT: real FRC1 Timer1 (nonos_boot.c), as nosdk8266. Before this they were empty stubs and "SPI Async" never started.
+// The firmware writes ticks of an 80 MHz timer clock; the NONOS SDK keeps the APB at 80 MHz at 80 and 160 MHz CPU.
+extern "C" {
+void nosdk_timer1_attach(void (*fn)(void));
+void nosdk_timer1_detach(void);
+void nosdk_timer1_enable(uint32_t divider, uint32_t int_type, uint32_t reload);
+void nosdk_timer1_disable(void);
+void nosdk_timer1_write(uint32_t ticks);
+}
+static inline void timer1_attachInterrupt(void (*fn)(void)) { nosdk_timer1_attach(fn); }
+static inline void timer1_detachInterrupt() { nosdk_timer1_detach(); }
+static inline void timer1_enable(int div, int type, int reload) { nosdk_timer1_enable((uint32_t)div, (uint32_t)type, (uint32_t)reload); }
+static inline void timer1_disable() { nosdk_timer1_disable(); }
+static inline void timer1_write(uint32_t ticks) { nosdk_timer1_write(ticks); }
 
 // V64p: APB clock is 80 MHz at MAIN_MHZ 80 and 160 on the NONOS SDK. nosdk8266/shim/LovyanGFX.hpp and
 // SPI.h (shared with this build) use these two; same divider search as nosdk8266/shim/Arduino.h.
 static const uint32_t nosdk_periph_mhz = 80u;
 static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
+  // VNEXT: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
+  // showed SCK at 27 % duty with the old H = N/2-1, L = N-1 fields; the core's SCK is 50 %): smallest N (regN) whose
+  // prescaler gives the exact (else closest not-above) frequency, regL = (regN+1)/2, regH = 0.
   const uint32_t apb = nosdk_periph_mhz * 1000000u;
   if (!hz || hz >= apb) return 0x80000000u;
-  uint32_t div0 = (apb + hz / 2u) / hz;
-  if (div0 < 2u) div0 = 2u;
-  if (div0 > 8192u * 64u) div0 = 8192u * 64u;
-  for (uint32_t div = div0; ; ++div) {
-    for (uint32_t n = 64u; n >= 2u; --n) {
-      if (div % n || div / n > 8192u) continue;
-      return ((div / n - 1u) << 18) | ((n - 1u) << 12) | ((n / 2u - 1u) << 6) | (n - 1u);
+  uint32_t bestReg = 0; int32_t bestFreq = 0;
+  for (uint32_t calN = 1; calN <= 63u; ++calN) {
+    bool exact = false;
+    for (int vari = -1; vari <= 2; ++vari) {
+      int32_t pre = (int32_t)(apb / (calN + 1u) / hz) - 1 + vari;
+      if (pre > 8191) pre = 8191; else if (pre <= 0) pre = 0;
+      const uint32_t reg = ((uint32_t)pre << 18) | (calN << 12) | (((calN + 1u) / 2u) & 0x3Fu);   // regH = 0
+      const int32_t f = (int32_t)(apb / (((uint32_t)pre + 1u) * (calN + 1u)));
+      if (f == (int32_t)hz) { bestReg = reg; exact = true; break; }
+      if (f < (int32_t)hz && (int32_t)hz - f < (int32_t)hz - bestFreq) { bestFreq = f; bestReg = reg; }
     }
+    if (exact) break;
   }
+  return bestReg ? bestReg : 0x7FFFF020u;               // nothing at or below hz: the core's slowest clock
 }
 
 #ifndef ESP8266
