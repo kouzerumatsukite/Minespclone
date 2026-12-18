@@ -1,3 +1,8 @@
+# V64q — Credit digitake's ESP8266 emulator
+**Timestamp:** 2026-12-18 17:54 WITA (UTC+08:00)
+About > Thanks to and the README credits name digitake/esp8266-emulator, which the emulator boot checks (and the owner's fork) are built on. Host test only.
+Details: [V64q_credit-digitake-emulator.md](version_history/V64q_credit-digitake-emulator.md)
+
 # V64p — Fix the nonos8266 build after the nosdk8266 HSPI change
 **Timestamp:** 2026-12-18 06:22 WITA (UTC+08:00)
 nonos8266 failed to compile from V64m (Pages deploy skipped) because it shares nosdk8266/shim/SPI.h and LovyanGFX.hpp, which pulled in nosdk8266's Arduino.h. nonos8266 now has the SPI1 register map, nosdk_periph_mhz and nosdk_spi_clk_reg; SPI.h includes <Arduino.h>. Compiles; not run on hardware.
