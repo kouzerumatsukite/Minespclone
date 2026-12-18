@@ -777,6 +777,8 @@ static void beginBoot() {
   const String resetInfo = ESP.getResetInfo();
   platformSerialPrintf("[BOOT] Minespclone " MINESPCLONE_VERSION " (built " __DATE__ " " __TIME__ ") | Reset reason: %s\n", resetReason.c_str());
   platformSerialPrintf("[BOOT] Reset info: %s\n", resetInfo.c_str());
+  platformSerialPrintf("[BOOT] CPU %lu MHz, flash %lu MHz\n", (unsigned long)ESP.getCpuFreqMHz(),
+                       (unsigned long)(ESP.getFlashChipSpeed() / 1000000UL));
 
   Breadcrumb previous;
   const bool havePrevious = readBreadcrumb(previous);
