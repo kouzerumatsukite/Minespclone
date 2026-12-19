@@ -382,6 +382,10 @@
         <span class="prebuilt-label">CPU MHz</span>
         <div id="prebuiltFreqs" class="seg-group" role="group" aria-label="CPU frequency"></div>
       </div>
+      <div class="seg-row" id="prebuiltFlashRow" style="display:none">
+        <span class="prebuilt-label" title="SPI0 (flash) clock set by the bare-metal startup code. If a board fails to boot, try a lower value.">Flash MHz</span>
+        <div id="prebuiltFlash" class="seg-group" role="group" aria-label="Flash clock"></div>
+      </div>
       <div class="prebuilt-footer">
         <span id="prebuiltSelectedInfo" class="muted mono"></span>
         <span class="spacer"></span>
@@ -1387,10 +1391,38 @@
     nosdk32_emu:         { title: 'nosdk32 (merged)',    sub: 'ESP32 · 4MB Emulator', defMhz: 240 },
   };
 
+  let selectedFlashMhz = null;
   function renderPrebuiltFreqs() {
     prebuiltFreqs.innerHTML = '';
-    const list = (prebuiltGroups.get(selectedPrebuiltTarget) || []).slice().sort((a, b) => (a.mhz || 0) - (b.mhz || 0));
+    const all = (prebuiltGroups.get(selectedPrebuiltTarget) || []).slice().sort((a, b) => (a.mhz || 0) - (b.mhz || 0));
     const meta = PREBUILT_TARGET_META[selectedPrebuiltTarget] || {};
+    // Flash clock picker: only for targets whose manifest entries carry flash_mhz (nosdk8266, nonos8266)
+    const flashOpts = Array.from(new Set(all.map(b => b.flash_mhz).filter(Boolean))).sort((a, b) => b - a);
+    const flashRow = $('prebuiltFlashRow'), flashBox = $('prebuiltFlash');
+    flashBox.innerHTML = '';
+    let list = all;
+    if (flashOpts.length) {
+      if (!flashOpts.includes(selectedFlashMhz)) selectedFlashMhz = flashOpts[0];
+      list = all.filter(b => b.flash_mhz === selectedFlashMhz);
+      flashRow.style.display = 'flex';
+      for (const f of flashOpts) {
+        const fb = document.createElement('button');
+        fb.type = 'button';
+        fb.className = 'seg-btn' + (f === selectedFlashMhz ? ' active' : '');
+        fb.setAttribute('aria-pressed', f === selectedFlashMhz ? 'true' : 'false');
+        const tag = f === flashOpts[0] ? '<span class="tag">default</span>' : (f === 20 ? '<span class="tag">ROM</span>' : '');
+        fb.innerHTML = `<span>${f} MHz</span>${tag}`;
+        fb.addEventListener('click', () => {
+          const keep = selectedPrebuiltEntry && selectedPrebuiltEntry.mhz;
+          selectedFlashMhz = f;
+          selectedPrebuiltEntry = all.find(b => b.flash_mhz === f && b.mhz === keep) || null;
+          renderPrebuiltFreqs();
+        });
+        flashBox.appendChild(fb);
+      }
+    } else {
+      flashRow.style.display = 'none';
+    }
     if (!selectedPrebuiltEntry || !list.includes(selectedPrebuiltEntry)) {
       selectedPrebuiltEntry = list.find(b => b.mhz === meta.defMhz) || list[0] || null;
     }
@@ -1416,7 +1448,7 @@
       const e = selectedPrebuiltEntry;
       const chip = (e.chip || (e.file.includes('esp32') ? 'esp32' : 'esp8266')).toUpperCase();
       const sha = e.sha256 ? ` · sha256:${String(e.sha256).slice(0, 8)}…` : '';
-      prebuiltSelectedInfo.textContent = `${e.file} (${(e.size / 1024).toFixed(1)} KiB · ${chip} @ ${e.offset || '0x00000'}${sha})`;
+      prebuiltSelectedInfo.textContent = `${e.file} (${(e.size / 1024).toFixed(1)} KiB · ${chip}${e.flash_mhz ? ` · flash ${e.flash_mhz} MHz` : ''} @ ${e.offset || '0x00000'}${sha})`;
       loadPrebuiltBtn.disabled = busy;
     } else {
       prebuiltSelectedInfo.textContent = '';
