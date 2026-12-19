@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   build-nosdk8266:
-    name: Build nosdk8266 (52–320 MHz)
+    name: Build nosdk8266 (52–320 MHz × flash 80/40/20)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -37,31 +37,34 @@ jobs:
           set -euo pipefail
           mkdir -p out
           for MHZ in 52 80 115 160 173 231 320; do
-            echo "=== Building nosdk8266 @ ${MHZ} MHz ==="
+           for FMHZ in 80 40 20; do
+            echo "=== Building nosdk8266 @ ${MHZ} MHz, flash ${FMHZ} MHz ==="
             rm -rf nosdk8266/build
-            PATH="/usr/bin:/bin:$PATH" MAIN_MHZ="${MHZ}" ./nosdk8266/build-nosdk.sh
-            python3 - "$MHZ" << 'PY'
+            PATH="/usr/bin:/bin:$PATH" MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nosdk8266/build-nosdk.sh
+            python3 - "$MHZ" "$FMHZ" << 'PY'
           import sys
           from pathlib import Path
           mhz = sys.argv[1]
+          fmhz = sys.argv[2]
           sys.path.insert(0, "tools")
           from builder_server import elf_to_nosdk_bin
           elf_to_nosdk_bin(
               Path("nosdk8266/build/minespclone_nosdk.elf"),
-              Path(f"out/minespclone_nosdk_{mhz}mhz.bin"),
+              Path(f"out/minespclone_nosdk_{mhz}mhz_f{fmhz}.bin"),
               "dio",
           )
           PY
+           done
           done
 
       - name: Upload nosdk8266 binaries
         uses: actions/upload-artifact@v4
         with:
           name: firmware-nosdk8266
-          path: out/minespclone_nosdk_*mhz.bin
+          path: out/minespclone_nosdk_*mhz_f*.bin
 
   build-nonos8266:
-    name: Build nonos8266 (80 & 160 MHz)
+    name: Build nonos8266 (80 & 160 MHz × flash 80/40/20)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -94,22 +97,24 @@ jobs:
           HW_DIR=$(ls -d "$HOME/.arduino15/packages/esp8266/hardware/esp8266/"* | tail -n1)
           GCC_BIN=$(ls -d "$HOME/.arduino15/packages/esp8266/tools/xtensa-lx106-elf-gcc/"*/bin | tail -n1)
           for MHZ in 80 160; do
-            echo "=== Building nonos8266 @ ${MHZ} MHz ==="
+           for FMHZ in 80 40 20; do
+            echo "=== Building nonos8266 @ ${MHZ} MHz, flash ${FMHZ} MHz ==="
             rm -rf nonos8266/build
-            MAIN_MHZ="${MHZ}" ./nonos8266/build-nonos.sh
+            MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nonos8266/build-nonos.sh
             python3 "$HW_DIR/tools/elf2bin.py" \
               --eboot "$HW_DIR/bootloaders/eboot/eboot.elf" \
               --app nonos8266/build/minespclone_nonos.elf \
               --flash_mode dio --flash_freq 40 --flash_size 4M \
               --path "$GCC_BIN" \
-              --out "out/minespclone_nonos_${MHZ}mhz.bin"
+              --out "out/minespclone_nonos_${MHZ}mhz_f${FMHZ}.bin"
+           done
           done
 
       - name: Upload nonos8266 binaries
         uses: actions/upload-artifact@v4
         with:
           name: firmware-nonos8266
-          path: out/minespclone_nonos_*mhz.bin
+          path: out/minespclone_nonos_*mhz_f*.bin
 
   build-arduino-esp8266:
     name: Build arduino_esp8266 (80 & 160 MHz via PlatformIO)
@@ -448,17 +453,11 @@ jobs:
           from pathlib import Path
 
           entries = [
-              # nosdk8266 (all 7 valid MAIN_MHZ values, 160 MHz first as default)
-              ("nosdk8266",       "esp8266", 160, "nosdk8266 — 160 MHz (default, bare-metal, no Wi-Fi)", "minespclone_nosdk_160mhz.bin"),
-              ("nosdk8266",       "esp8266",  80, "nosdk8266 — 80 MHz (bare-metal, no Wi-Fi)", "minespclone_nosdk_80mhz.bin"),
-              ("nosdk8266",       "esp8266",  52, "nosdk8266 — 52 MHz (underclock, bare-metal)", "minespclone_nosdk_52mhz.bin"),
-              ("nosdk8266",       "esp8266", 115, "nosdk8266 — 115 MHz (bare-metal)", "minespclone_nosdk_115mhz.bin"),
-              ("nosdk8266",       "esp8266", 173, "nosdk8266 — 173 MHz (overclock, bare-metal)", "minespclone_nosdk_173mhz.bin"),
-              ("nosdk8266",       "esp8266", 231, "nosdk8266 — 231 MHz (overclock, bare-metal)", "minespclone_nosdk_231mhz.bin"),
-              ("nosdk8266",       "esp8266", 320, "nosdk8266 — 320 MHz (max overclock, bare-metal)", "minespclone_nosdk_320mhz.bin"),
-              # nonos8266 (80 & 160 MHz)
-              ("nonos8266",       "esp8266", 160, "nonos8266 — 160 MHz (NONOS SDK + lwIP2 Wi-Fi)", "minespclone_nonos_160mhz.bin"),
-              ("nonos8266",       "esp8266",  80, "nonos8266 — 80 MHz (NONOS SDK + lwIP2 Wi-Fi)", "minespclone_nonos_80mhz.bin"),
+              # nosdk8266 / nonos8266: CPU MHz x flash (SPI0) MHz; flash 80 = APB/1 (default), 40 = APB/2, 20 = ROM default APB/4
+              *[("nosdk8266", "esp8266", m, f"nosdk8266 — {m} MHz, flash {fm} MHz (bare-metal, no Wi-Fi)", f"minespclone_nosdk_{m}mhz_f{fm}.bin", fm)
+                for m in (160, 80, 52, 115, 173, 231, 320) for fm in (80, 40, 20)],
+              *[("nonos8266", "esp8266", m, f"nonos8266 — {m} MHz, flash {fm} MHz (NONOS SDK + lwIP2 Wi-Fi)", f"minespclone_nonos_{m}mhz_f{fm}.bin", fm)
+                for m in (160, 80) for fm in (80, 40, 20)],
               # arduino_esp8266 (80 & 160 MHz)
               ("arduino_esp8266", "esp8266", 160, "arduino_esp8266 — 160 MHz (Arduino core 3.1.2)", "minespclone_arduino_160mhz.bin"),
               ("arduino_esp8266", "esp8266",  80, "arduino_esp8266 — 80 MHz (Arduino core 3.1.2)", "minespclone_arduino_80mhz.bin"),
@@ -483,7 +482,8 @@ jobs:
           ver = re.search(r'#define MINESPCLONE_VERSION "([^"]+)"',
                           Path("firmware/minespclone/firmware_version.h").read_text()).group(1)
           builds = []
-          for target, chip, mhz, label, fname in entries:
+          for target, chip, mhz, label, fname, *rest in entries:
+              flash_mhz = rest[0] if rest else None
               p = Path("web/prebuilt") / fname
               if not p.is_file() or p.stat().st_size == 0:
                   raise SystemExit(f"Missing or empty firmware artifact: {p}")
@@ -492,7 +492,7 @@ jobs:
               p = p.rename(Path("web/prebuilt") / fname)
               data = p.read_bytes()
               builds.append({
-                  "id": f"{target}_{mhz}mhz",
+                  "id": f"{target}_{mhz}mhz" + (f"_f{flash_mhz}" if flash_mhz else ""),
                   "target": target,
                   "chip": chip,
                   "mhz": mhz,
@@ -502,6 +502,8 @@ jobs:
                   "sha256": hashlib.sha256(data).hexdigest(),
                   "offset": "0x10000" if target == "nosdk32" else "0x00000",
               })
+              if flash_mhz:
+                  builds[-1]["flash_mhz"] = flash_mhz
           manifest = {
               "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "version": ver,

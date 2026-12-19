@@ -410,9 +410,35 @@ static void ICACHE_FLASH_ATTR nonos_init_done(void) {
   system_os_post(NONOS_LOOP_TASK_PRIO, 0, 0);
 }
 
+extern void Cache_Read_Enable(uint32_t odd_even, uint32_t mb_count, uint32_t no_idea);
+extern void Cache_Read_Disable(void);
+
+// V64o: SPI0 (flash) clock. Set explicitly (same as nosdk8266) so the flash runs at the highest clock.
+// FLASH_MHZ: 80 = APB/1 (default, "highest"), 40 = APB/2, anything lower = leave as is (ROM default APB/4).
+#ifndef FLASH_MHZ
+#define FLASH_MHZ 80
+#endif
+static void __attribute__((section(".iram.text"), noinline)) nonos_set_flash_clock(void) {
+#if FLASH_MHZ >= 40
+  volatile uint32_t* const spi0_clock = (volatile uint32_t*)0x60000218;  // SPI0 base 0x60000200 + 0x18
+#if FLASH_MHZ >= 80
+  const uint32_t v = 0x80000000u;  // SPI_CLK_EQU_SYSCLK
+#else
+  const uint32_t v = 0x00001001u;  // /2
+#endif
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  Cache_Read_Disable();
+  *spi0_clock = v;
+  Cache_Read_Enable(0, 0, 1);
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+#endif
+}
+
 void ICACHE_FLASH_ATTR user_init(void) {
   system_update_cpu_freq((MAIN_MHZ >= 160) ? SYS_CPU_160MHZ : SYS_CPU_80MHZ);
   nosdk_cpu_mhz = (MAIN_MHZ >= 160) ? 160u : 80u;
+  nonos_set_flash_clock();
 
   // Configure UART0 TX pin and 115200 baud (80 MHz peripheral clock)
   IOMUX_REG[0x18 / 4] = (IOMUX_REG[0x18 / 4] & ~0x130u);

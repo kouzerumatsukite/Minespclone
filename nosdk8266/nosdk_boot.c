@@ -246,6 +246,29 @@ static void __attribute__((section(".iram.text"))) nosdk_init_clocks(void) {
 }
 
 
+// V64o: SPI0 (flash) clock. The boot ROM leaves it at APB/4 (the header's 40 MHz is only
+// applied by the SDK startup, which bare-metal images skip).
+// FLASH_MHZ: 80 = APB/1 (default, "highest"), 40 = APB/2, anything lower = leave as is (ROM default APB/4).
+#ifndef FLASH_MHZ
+#define FLASH_MHZ 80
+#endif
+static void __attribute__((section(".iram.text"), noinline)) nosdk_set_flash_clock(void) {
+#if FLASH_MHZ >= 40
+  volatile uint32_t* const spi0_clock = (volatile uint32_t*)0x60000218;  // SPI0 base 0x60000200 + 0x18
+#if FLASH_MHZ >= 80
+  const uint32_t v = 0x80000000u;  // SPI_CLK_EQU_SYSCLK
+#else
+  const uint32_t v = 0x00001001u;  // /2
+#endif
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  Cache_Read_Disable();
+  *spi0_clock = v;
+  Cache_Read_Enable(0, 0, 1);
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+#endif
+}
+
 // ---- LoadStoreError (EXCCAUSE 3) emulation ---------------------------------------------------
 // On the ESP8266 the flash cache window (0x40200000..) and IRAM only allow 32-bit loads/stores.
 // Byte/halfword reads of string literals, rodata or PROGMEM (e.g. memcpy of an odd-aligned
@@ -311,6 +334,7 @@ void __attribute__((section(".nosdk.entry"), noreturn)) nosdk_entry(void) {
   nosdk_install_non32xfer_handler();
 
   nosdk_init_clocks();
+  nosdk_set_flash_clock();
 
   // Map SPI flash (0x40210000..) into the 32 KiB instruction cache
   Cache_Read_Enable(0, 0, 1);
