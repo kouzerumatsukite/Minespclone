@@ -1,7 +1,7 @@
----
-title: Package zipped ELF and MAP symbols with prebuilt firmware
-summary: Bundle compressed .elf + .map symbol archives alongside every prebuilt firmware .bin in .github/workflows/static.yml and index them in web/prebuilt/manifest.json.
----
+# V64ag — Package zipped ELF and MAP symbols with prebuilt firmware
+
+**Timestamp:** 2026-12-19 23:46 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Updates `.github/workflows/static.yml` so every prebuilt firmware build publishes a paired `<stem>.zip` archive (`ZIP_DEFLATED`, compression level 9) containing `<stem>.elf` and `<stem>.map` alongside the `.bin`:
 
 - **Build jobs (`build-nosdk8266`, `build-nonos8266`, `build-arduino-esp8266`, `build-arduino-esp32`, `build-arduino-esp32-core2`, `build-nosdk32`)**: zip each target's `.elf` and `.map` into `<stem>.zip` and upload `*.zip` in workflow artifacts alongside `*.bin`. For PlatformIO builds without a linker map, generate a demangled GNU-ld-compatible `.map` via `*-nm -C -n` before zipping.

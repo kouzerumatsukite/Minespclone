@@ -1,3 +1,8 @@
+# V64ag — Package zipped ELF and MAP symbols with prebuilt firmware
+**Timestamp:** 2026-12-19 23:46 WITA (UTC+08:00)
+Bundle compressed .elf + .map symbol archives alongside every prebuilt firmware .bin in .github/workflows/static.yml and index them in web/prebuilt/manifest.json.
+Details: [V64ag_prebuilt-symbol-zips.md](version_history/V64ag_prebuilt-symbol-zips.md)
+
 # V64af — Profiler-guided renderer and nosdk8266 shim optimizations
 **Timestamp:** 2026-12-19 20:47 WITA (UTC+08:00)
 Cut per-chunk division, 64-bit inner-loop multiplies, out-of-line flash calls, and HSPI window overhead across the four renderers (+0 B IRAM / +0 B DRAM on nosdk8266; Vertical Sweep 16.6 -> 21.3 FPS in esp8266emu).
