@@ -78,9 +78,7 @@ static bool spiAvailable() {
 // A saved SPI transport on I2S wiring (or the other way round) becomes the same kind in the board's family.
 static uint8_t transportForBoard(uint8_t t) {
   if (t == T_I2C || !spiAvailable()) return t;
-  if (fast_family == FAM_I2S && transportSpi(t)) return (uint8_t)(t + 2);
-  if (fast_family == FAM_SPI && transportI2s(t)) return (uint8_t)(t - 2);
-  return t;
+  return transportForFamily(t);                         // VNEXT: shared with the menu rows (oled_2bit_core.h)
 }
 static bool sessionActive() { return active; }
 static bool demoActive() { return demo; }
@@ -759,6 +757,7 @@ static bool sessionStart(const Settings& want) {
     cur.transport = T_I2C;
   }
   cur.transport = transportForBoard(cur.transport);     // V64ab: SPI <-> I2S for this wiring
+  settingsClamp(cur);                                   // VNEXT: the speed down to this transport's top, SPI clock to match
   if (cur.transport != T_I2C && !panelAcks()) return false;   // V63em: the one real handshake before dual SPI
   if (cur.transport == T_I2C || transportI2s(cur.transport)) {   // V63fl: the lab's I2C speed for this session (V64ab: I2S SCL)
     if (cur.transport == T_I2C) oled.setI2cHz(i2cClockHz(cur.i2c_clock));
@@ -1036,11 +1035,19 @@ static void settingsLoad() {
                     (h[2] == 11 && h[4] == SETTINGS_V11_SIZE) ||   // V63hv: one Mux high for all planes
                     (h[2] == 12 && h[4] == SETTINGS_V12_SIZE) ||   // V63hv: no per-plane nudges yet (0)
                     (h[2] == 13 && h[4] == SETTINGS_V13_SIZE) ||   // V63hv: no per-plane time yet (same)
-                    (h[2] == 14 && h[4] == sizeof(Settings)));   // V63ex: 7; V63ff: 8 (clock list); V63fi: 9 (Show plane); V63fl: 10; V63gs: 11; V63hv: 12, 13; V63hv: 14
+                    ((h[2] == 14 || h[2] == 15) && h[4] == sizeof(Settings)));   // VNEXT: 15, the I2C speed sets every transport   // V63ex: 7; V63ff: 8 (clock list); V63fi: 9 (Show plane); V63fl: 10; V63gs: 11; V63hv: 12, 13; V63hv: 14
   if (hdr && f.read((uint8_t*)&s, h[4]) == (int)h[4]) {
     if (h[2] == 2) s.spi_clock = SPI_CLOCK_DEFAULT;     // V63eh: new clock list
     else if (h[2] <= 7) s.spi_clock = OLD_CLOCK[s.spi_clock & 7];   // V63ff: the 8-entry list -> the same frequency
     if (h[2] == 9) s.i2c_clock = I2C_CLOCK_DEFAULT;     // V63fl: was the spare byte (0)
+    spiAvailable();                                     // VNEXT: sets fast_family from the wiring
+    if (h[2] >= 15) s.transport = transportFromBits(s.transport);   // VNEXT: force I2C / async bits -> this board's transport
+    if (h[2] >= 10 && h[2] <= 14 && s.i2c_clock >= 10) ++s.i2c_clock;   // VNEXT: 1.25 MHz went in at index 10
+    if (h[2] <= 14 && transportSpi(s.transport) && s.spi_clock < SPI_CLOCK_COUNT) {   // VNEXT: an SPI user keeps their speed
+      const uint32_t scl = spiI2cRate(spiClockHz(s.spi_clock)); uint8_t best = 0; uint32_t bestErr = 0xFFFFFFFFUL;
+      for (uint8_t i = 0; i < I2C_CLOCK_COUNT; ++i) { const uint32_t hz = i2cClockHz(i), e = hz > scl ? hz - scl : scl - hz; if (e < bestErr) { bestErr = e; best = i; } }
+      s.i2c_clock = best;
+    }
     if (h[2] == 11) for (unsigned k = 1; k < MAX_PLANES; ++k) s.mux_high[k] = s.mux_high[0];   // V63hv: [1] was the spare byte
     if (h[2] <= 3) s.plane_t10 = (uint16_t)(s.plane_t10 / 10U);   // V63ei: us -> 10 us units (same field)
     if (h[2] <= 4) s.scan_flip = settingsDefault().scan_flip;     // V63en: was a padding byte
@@ -1052,8 +1059,9 @@ static bool settingsSave() {
   if (!fs_ready) return false;
   File f = LittleFS.open(CFG_PATH, "w");
   if (!f) return false;
-  const uint8_t h[5] = {'O', '2', 14, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63hv: version 14 (48 B, + time per plane)
-  const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&saved, sizeof saved) == sizeof saved;
+  const uint8_t h[5] = {'O', '2', 15, (uint8_t)(gameplay ? 1 : 0), (uint8_t)sizeof(Settings)};   // V63hv: 48 B; VNEXT: version 15 (spi_clock follows i2c_clock)
+  Settings out = saved; out.transport = transportToBits(saved.transport);   // VNEXT: the choice, not the wiring
+  const bool ok = f.write(h, 5) == 5 && f.write((const uint8_t*)&out, sizeof out) == sizeof out;
   f.close();
   if (ok) platformLog("[OLED2] settings saved\n"); else platformLog("[OLED2] ERROR | settings not saved\n");
   return ok;
