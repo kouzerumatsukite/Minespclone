@@ -1,3 +1,13 @@
+# V64ae — Pages builds per flash clock + web flasher picker
+**Timestamp:** 2026-12-19 11:21 WITA (UTC+08:00)
+Pages workflow builds nosdk8266 and nonos8266 at flash 80/40/20 MHz for every CPU frequency; manifest gets flash_mhz and the web flasher has a Flash MHz row. Workflow YAML and manifest generation checked locally, never run on Actions.
+Details: [V64ae_flash-clock-variants.md](version_history/V64ae_flash-clock-variants.md)
+
+# V64ad — Bare-metal flash clock set to 80 MHz
+**Timestamp:** 2026-12-19 11:21 WITA (UTC+08:00)
+nosdk8266 and nonos8266 now program SPI0 CLOCK (FLASH_MHZ, default 80 = APB/1); before, the ROM default APB/4 was left in place. Compile-checked only, not flashed.
+Details: [V64ad_flash-clock.md](version_history/V64ad_flash-clock.md)
+
 # V64ac — nosdk8266 free-heap indicator follows free()
 **Timestamp:** 2026-12-19 08:32 WITA (UTC+08:00)
 nosdk_free_heap_bytes() now adds the allocator free list (mallinfo fordblks) to the unused sbrk tail, so the heap indicator rises again after free(). Level 3 only (nosdk8266 compiles); not flashed.
