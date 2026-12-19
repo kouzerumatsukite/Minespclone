@@ -82,7 +82,7 @@ static Settings oldDefaults() {
   Settings s = settingsDefault();
   s.demo = D_BANDS; s.plane_t10 = 0; s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.vcomh = 3;
   s.mux_low = 2; s.scan_flip = 1; s.write_rev = 0; s.release_page = 8; s.disp_offset = 0; s.start_line = 0;
-  s.spi_clock = SPI_CLOCK_DEFAULT;                       // VNEXT: the old 10 MHz default (spi_clock now follows i2c_clock)
+  s.spi_clock = SPI_CLOCK_DEFAULT;                       // V64ai: the old 10 MHz default (spi_clock now follows i2c_clock)
   return s;
 }
 int main() {
@@ -334,7 +334,7 @@ int main() {
     CHECK(hl && sl.tx.size() == 2 && sl.tx[0] == want && sl.violations == 0);
   }
 
-  // V63fl: I2C speed row; VNEXT: 16 speeds 100 kHz..3.2 MHz for every transport, 400 kHz default, re-init on change,
+  // V63fl: I2C speed row; V64ai: 16 speeds 100 kHz..3.2 MHz for every transport, 400 kHz default, re-init on change,
   // repeats, each transport's top (I2C 2 MHz, I2S 1.25 MHz, SPI 3.2 MHz = 10 MHz SPI), asked ~ reached when they differ,
   // no SPI clock row.
   { Settings t = settingsDefault(); char la[24], va[24];
@@ -375,17 +375,17 @@ int main() {
     { Settings c = settingsDefault(); c.transport = T_I2S; c.i2c_clock = I2C_CLOCK_COUNT - 1; settingsClamp(c);
       CHECK(c.i2c_clock == I2C_CLOCK_1250 && c.spi_clock == spiClockIndexFor(1250000UL)); }
     CHECK(transportSclHz(T_I2C, 3) == 400000UL && transportSclHz(T_I2S, 3) == 384615UL);
-    CHECK(transportSclHz(T_SPI, 3) == 384615UL);         // VNEXT: a saved SPI choice runs as I2S on the I2S pins
+    CHECK(transportSclHz(T_SPI, 3) == 384615UL);         // V64ai: a saved SPI choice runs as I2S on the I2S pins
     fast_family = FAM_SPI;
     CHECK(transportSclHz(T_SPI, 3) == 401785UL && transportSclHz(T_I2S, 3) == 401785UL);
-    // VNEXT: the saved transport is the choice (force I2C, async), the wiring picks SPI or I2S
+    // V64ai: the saved transport is the choice (force I2C, async), the wiring picks SPI or I2S
     CHECK(transportToBits(T_I2C) == TB_FORCE_I2C && transportToBits(T_SPI) == 0 && transportToBits(T_I2S) == 0);
     CHECK(transportToBits(T_SPI_ASYNC) == TB_ASYNC && transportToBits(T_I2S_ASYNC) == TB_ASYNC);
     CHECK(transportFromBits(TB_FORCE_I2C) == T_I2C && transportFromBits(TB_FORCE_I2C | TB_ASYNC) == T_I2C);
     CHECK(transportFromBits(0) == T_SPI && transportFromBits(TB_ASYNC) == T_SPI_ASYNC);
     fast_family = FAM_I2S; CHECK(transportFromBits(0) == T_I2S && transportFromBits(TB_ASYNC) == T_I2S_ASYNC);
     fast_family = FAM_SPI;
-    // VNEXT: on the default I2C pins the Transport row shows "I2C only" and keeps the saved fast choice
+    // V64ai: on the default I2C pins the Transport row shows "I2C only" and keeps the saved fast choice
     { Settings u = settingsDefault(); u.transport = T_SPI_ASYNC; char l4[24], v4[24];
       rowText(R_TRANSPORT, u, false, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "I2C only") == 0);
       CHECK(rowAdjust(R_TRANSPORT, 1, u, false) == CH_NONE && u.transport == T_SPI_ASYNC);
@@ -1091,7 +1091,7 @@ int main() {
       t.spi_clock = 0; CHECK(rowAdjust(R_SPI_CLOCK, -1, t, true) == (CH_RESTART | CH_REINIT) && t.spi_clock == SPI_CLOCK_COUNT - 1);
       CHECK(rowAdjust(R_SPI_CLOCK, 1, t, true) == (CH_RESTART | CH_REINIT) && t.spi_clock == 0 && rowRepeats(R_SPI_CLOCK));
       t.transport = T_I2C; CHECK(rowAdjust(R_SPI_CLOCK, 1, t, true) == CH_NONE);
-      t.spi_clock = 200; settingsClamp(t); CHECK(t.spi_clock == spiClockIndexFor(i2cClockHz(t.i2c_clock))); }   // VNEXT: derived
+      t.spi_clock = 200; settingsClamp(t); CHECK(t.spi_clock == spiClockIndexFor(i2cClockHz(t.i2c_clock))); }   // V64ai: derived
     rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
     Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
     CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_t10 <= PLANE_T10_MAX);

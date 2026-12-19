@@ -1,7 +1,7 @@
----
-title: One I2C speed for every grey OLED transport; transport follows the wiring
-summary: Grey Settings' I2C speed row now sets the I2C, SPI and I2S transports alike in SCL units (100 kHz to 3.2 MHz, 1.25 MHz added), SPI capped at 10 MHz, each transport's top enforced; the SPI clock row is gone. /oled2.cfg v15 saves the transport as force-I2C/async bits so SPI and I2S swap with the wiring and the I2C-only pins keep the saved choice. Host-tested and compiled; not run on hardware.
----
+# V64ai — One I2C speed for every grey OLED transport; transport follows the wiring
+
+**Timestamp:** 2026-12-20 06:25 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner's design (2026-12-20) for an I2C OLED (SDA and SCL only): one speed, in real I2C units, whatever carries the bus.
 
 **One speed row.** `I2C speed` (Grey Settings and the tuning demo HUD) is the speed of every transport:

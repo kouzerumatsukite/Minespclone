@@ -1,3 +1,8 @@
+# V64ai — One I2C speed for every grey OLED transport; transport follows the wiring
+**Timestamp:** 2026-12-20 06:25 WITA (UTC+08:00)
+Grey Settings' I2C speed row now sets the I2C, SPI and I2S transports alike in SCL units (100 kHz to 3.2 MHz, 1.25 MHz added), SPI capped at 10 MHz, each transport's top enforced; the SPI clock row is gone. /oled2.cfg v15 saves the transport as force-I2C/async bits so SPI and I2S swap with the wiring and the I2C-only pins keep the saved choice. Host-tested and compiled; not run on hardware.
+Details: [V64ai_unified-oled-speed.md](version_history/V64ai_unified-oled-speed.md)
+
 # V64ah — Grey OLED over I2S — frames span two words, probe empties the FIFO
 **Timestamp:** 2026-12-20 06:24 WITA (UTC+08:00)
 Fix for the frozen OLED on the I2S transports: each frame's high half now goes out in the next I2S word (the pins send bits 31..16 with WS high first), and the slot probe resets the TX FIFO so it measures its own word. espemu: the I2S pins decode to clean I2C at 0x3C showing the grey game picture; not yet run on hardware.

@@ -179,10 +179,10 @@ int main() {
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 15 && h[4] == 48); f.close(); } }   // V63hv: 48 B; VNEXT: version 15
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 15 && h[4] == 48); f.close(); } }   // V63hv: 48 B; V64ai: version 15
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
-  // VNEXT: a version 14 file: an SPI user keeps their SPI speed through the I2C speed row (10 MHz -> 3.2 MHz row ->
+  // V64ai: a version 14 file: an SPI user keeps their SPI speed through the I2C speed row (10 MHz -> 3.2 MHz row ->
   // 10 MHz); an I2C user's index moves past the new 1.25 MHz entry (old 11 = 2 MHz -> 12 = 2 MHz).
   { const oled2::Settings keep = oled2::saved; const bool gp = oled2::gameplay;
     auto load14 = [&](const oled2::Settings& v) {

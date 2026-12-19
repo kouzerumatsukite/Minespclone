@@ -99,7 +99,7 @@ int main() {
     w.push_back(tc.idleWord()); w.push_back(tc.idleWord());
     Slave sl; int ev = 0; feedWords(sl, w, 1, ev);
     CHECK(sl.tx.size() == 2 && sl.tx[0].size() == 1 && sl.tx[0][0] == 0x00 && sl.tx[1].size() == 1 && sl.tx[1][0] == 0xFF && ev == 0); }
-  // VNEXT: the I2C speed row's I2S reading (oled_2bit_core.h i2sSclHzFor) agrees with the dividers the device sets
+  // V64ai: the I2C speed row's I2S reading (oled_2bit_core.h i2sSclHzFor) agrees with the dividers the device sets
   for (uint8_t i = 0; i < I2C_CLOCK_COUNT; ++i) CHECK(i2sSclHzFor(i2cClockHz(i)) == i2s::dividersFor(i2cClockHz(i)).sclHz);
   // bus-free idle frames
   CHECK(i2s::idleFramesFor(400000) == 0 && i2s::idleFramesFor(1000000) == 1 && i2s::idleFramesFor(2000000) >= 2);
@@ -137,10 +137,10 @@ int main() {
     rowText(R_BUFFER, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "n/a") != 0);
     rowAdjust(R_TRANSPORT, 1, t, true); CHECK(t.transport == T_I2C);
     rowAdjust(R_TRANSPORT, -1, t, true); CHECK(t.transport == T_I2S_ASYNC);
-    t.transport = T_SPI; rowAdjust(R_TRANSPORT, 1, t, true); CHECK(t.transport == T_I2S_ASYNC);       // VNEXT: SPI on the I2S pins is I2S
+    t.transport = T_SPI; rowAdjust(R_TRANSPORT, 1, t, true); CHECK(t.transport == T_I2S_ASYNC);       // V64ai: SPI on the I2S pins is I2S
     fast_family = FAM_SPI; t.transport = T_I2C;
     rowAdjust(R_TRANSPORT, 1, t, true); CHECK(t.transport == T_SPI); rowAdjust(R_TRANSPORT, 1, t, true); CHECK(t.transport == T_SPI_ASYNC);
-    rowAdjust(R_TRANSPORT, 1, t, false); CHECK(t.transport == T_SPI_ASYNC);   // VNEXT: the I2C pins keep the saved choice
+    rowAdjust(R_TRANSPORT, 1, t, false); CHECK(t.transport == T_SPI_ASYNC);   // V64ai: the I2C pins keep the saved choice
     Settings c = settingsDefault(); c.transport = T_COUNT; settingsClamp(c); CHECK(c.transport == T_I2C);
     c.transport = T_I2S_ASYNC; settingsClamp(c); CHECK(c.transport == T_I2S_ASYNC); }
   printf(fails ? "oled2_i2s_test: %d FAILED\n" : "oled2_i2s_test: all passed\n", fails);
