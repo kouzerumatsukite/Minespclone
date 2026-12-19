@@ -1,6 +1,6 @@
 // V64ab: OLED grey modes over the ESP8266 I2S transmitter (firmware/minespclone/oled_2bit_i2s.h).
 // The phase stream (oled_2bit_core.h) is transcoded into 32-bit I2S words and the words are played out the way the
-// pins show them (VNEXT: espemu's hwtest11 I2S model and a logic capture of a real board agree): each word sends bits
+// pins show them (V64ah: espemu's hwtest11 I2S model and a logic capture of a real board agree): each word sends bits
 // 31..16 while WS is high, then bits 15..0 while WS is low, most significant bit first, with WS leading the data by
 // `lag` slots (1 with the core's TRANS_MSB_SHIFT). WS is SCL, so a frame (SCL low, then SCL high) spans two words.
 // A model I2C slave decodes that waveform. It must see exactly the transactions (bytes, START/STOP boundaries) the same
@@ -120,7 +120,7 @@ int main() {
     const int p0 = probe(0), p1 = probe(1), p16 = probe(16);
     CHECK(i2s::probeLag(p0, p1, p16) == lag);
   }
-  CHECK(i2s::probeLag(16, 16, 16) == -1);               // what the pins showed before VNEXT (stale FIFO words)
+  CHECK(i2s::probeLag(16, 16, 16) == -1);               // what the pins showed before V64ah (stale FIFO words)
   CHECK(i2s::probeLag(15, 16, 31) == -1);               // bits in the other direction
   { uint8_t none[200] = {}; CHECK(i2s::slotOfPulse(none, 200) == -1); }
   // Transport row: the board's family decides what follows I2C; helpers and texts

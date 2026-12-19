@@ -1,3 +1,8 @@
+# V64ah — Grey OLED over I2S — frames span two words, probe empties the FIFO
+**Timestamp:** 2026-12-20 06:24 WITA (UTC+08:00)
+Fix for the frozen OLED on the I2S transports: each frame's high half now goes out in the next I2S word (the pins send bits 31..16 with WS high first), and the slot probe resets the TX FIFO so it measures its own word. espemu: the I2S pins decode to clean I2C at 0x3C showing the grey game picture; not yet run on hardware.
+Details: [V64ah_i2s-word-pairing.md](version_history/V64ah_i2s-word-pairing.md)
+
 # V64ag — Package zipped ELF and MAP symbols with prebuilt firmware
 **Timestamp:** 2026-12-19 23:46 WITA (UTC+08:00)
 Bundle compressed .elf + .map symbol archives alongside every prebuilt firmware .bin in .github/workflows/static.yml and index them in web/prebuilt/manifest.json.

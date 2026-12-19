@@ -20,11 +20,11 @@
 // SDA changes sit 8 slots away from both SCL edges, so the 1-slot lag between WS and data of the I2S format (and a
 // small calibration error) cannot move a data edge across an SCL edge.
 //
-// VNEXT: word order on the pins. With the core's I2SC settings (RIGHT_FIRST, MSB_RIGHT, TRANS_MSB_SHIFT) a word goes
+// V64ah: word order on the pins. With the core's I2SC settings (RIGHT_FIRST, MSB_RIGHT, TRANS_MSB_SHIFT) a word goes
 // out as bits 31..16 while WS is high, then bits 15..0 while WS is low, MSB first, the data one slot behind WS
 // (espemu's hwtest11 model, and the same picture on a real board's logic capture). A frame starts with SCL low, so its
 // low half rides in the low half-word of one word and its high half in the high half-word of the NEXT word. Before
-// VNEXT both halves went into the same word, so every high half came out one SCL period late: SDA jumped at the SCL
+// V64ah both halves went into the same word, so every high half came out one SCL period late: SDA jumped at the SCL
 // edges and the panel saw START/STOP noise (address 0x00 in espemu, a frozen OLED on the board).
 #include <stddef.h>
 #include <stdint.h>
@@ -79,7 +79,7 @@ struct Transcoder {
   bool haveL = false, inH = false;
   uint8_t lf = 1, ll = 1, hv[3] = {}, hn = 0;
   uint8_t lastSda = 1;                                 // SDA at the end of the last frame (the bus starts idle)
-  uint8_t pendH = 3;                                   // VNEXT: high half of the last frame, still to go out in the next word
+  uint8_t pendH = 3;                                   // V64ah: high half of the last frame, still to go out in the next word
   // finished words (a ring of 16: one stream byte makes at most two flushes of up to four frames)
   uint32_t q[16]; uint8_t qh = 0, qt = 0;
 
@@ -148,7 +148,7 @@ static int slotOfPulse(const uint8_t* s, unsigned n) {
   const long slot = centre2 * 32L / (2L * period);
   return (int)(slot < 0 ? 0 : slot > 31 ? 31 : slot);
 }
-// VNEXT: from the observed slots of word bit 0, bit 1 and bit 16 (counted from WS falling, as slotOfPulse gives them)
+// V64ah: from the observed slots of word bit 0, bit 1 and bit 16 (counted from WS falling, as slotOfPulse gives them)
 // tell whether the pins show the layout the Transcoder assumes: bit 0 on the last slot of the low half, bit 1 one slot
 // before it, bit 16 on the last slot of the high half, all delayed by the same 0 or 1 slot lag. Returns that lag, or
 // -1 (the layout differs; the firmware logs it and keeps sending the default).

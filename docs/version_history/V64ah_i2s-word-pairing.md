@@ -1,7 +1,7 @@
----
-title: Grey OLED over I2S — frames span two words, probe empties the FIFO
-summary: Fix for the frozen OLED on the I2S transports: each frame's high half now goes out in the next I2S word (the pins send bits 31..16 with WS high first), and the slot probe resets the TX FIFO so it measures its own word. espemu: the I2S pins decode to clean I2C at 0x3C showing the grey game picture; not yet run on hardware.
----
+# V64ah — Grey OLED over I2S — frames span two words, probe empties the FIFO
+
+**Timestamp:** 2026-12-20 06:24 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 On a real board (logic capture from the owner, 2026-12-20) and in espemu (hwtest11 I2S model) the grey modes over I2S froze the OLED. Both showed the same two faults.
 
 **Word order.** With the core's I2SC settings (RIGHT_FIRST, MSB_RIGHT, TRANS_MSB_SHIFT) a 32-bit word goes out as bits 31..16 while WS is high, then bits 15..0 while WS is low, most significant bit first, the data one slot behind WS. The transcoder built each frame (SCL low half, then SCL high half) into one word, low half in bits 15..0 and high half in bits 31..16, so every high half went out one SCL period late. SDA then changed right at the SCL edges (slots 1 and 17 after WS rises in espemu, at the edges in the capture) and the panel saw START/STOP noise: in espemu the decoded address was 0x00 instead of 0x78. Now `Transcoder::put()` pairs the previous frame's high half with this frame's low half (`Words::word(prevHc, lc)`); the pending high half goes out with the next word or the next idle word, so no edge is lost when the stream pauses.
