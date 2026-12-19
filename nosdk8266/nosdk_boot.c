@@ -3,6 +3,7 @@
 #include <stdint.h>
 #include <stddef.h>
 #include <sys/types.h>
+#include <malloc.h>
 
 #ifndef MAIN_MHZ
 #define MAIN_MHZ 160
@@ -173,9 +174,13 @@ void* _sbrk(ptrdiff_t incr) {
   return prev;
 }
 
+// Free heap = never-sbrk'd space + blocks free()d back into the allocator's free list.
+// (Counting only the unused sbrk tail never grew back after free(), so the indicator froze.)
 uint32_t nosdk_free_heap_bytes(void) {
   uint8_t* cur = heap_brk ? heap_brk : &_heap_start;
-  return (cur < &_heap_end) ? (uint32_t)(&_heap_end - cur) : 0u;
+  uint32_t tail = (cur < &_heap_end) ? (uint32_t)(&_heap_end - cur) : 0u;
+  struct mallinfo mi = mallinfo();
+  return tail + (uint32_t)mi.fordblks;
 }
 
 // Minimal picolibc stdio hook (routes printf/stdout to UART0)
