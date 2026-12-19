@@ -442,6 +442,8 @@ static int i2sProbeBit(uint8_t bit) {
   uint8_t* cap = (uint8_t*)malloc(N);
   if (!cap) return -1;
   i2sFillAll(1UL << bit);
+  I2SC |= I2SRST; I2SC &= ~I2SRST;                      // VNEXT: empty the TX FIFO, else the last probe's words (it
+                                                        // holds ~128) are what the pins show at 2 kHz, for every bit
   i2sDmaStart();                                        // no refills: SLCIE is cleared below, the ring just repeats
   SLCIE = 0;
   I2SC |= I2STXS;
@@ -485,13 +487,15 @@ static bool i2sOpen() {
   I2SCC &= ~((I2STXCMM << I2STXCM) | (I2SRXCMM << I2SRXCM));
   i2s_div = i2s::dividersFor(i2cClockHz(cur.i2c_clock));
   i2sSetDividers(i2s_div.d1, i2s_div.d2);
-  // Where do the data bits land against WS? Probe three words at a slow clock and rebuild the slot map from the pins.
+  // Where do the data bits land against WS? Probe three words at a slow clock and check the layout the transcoder
+  // assumes (VNEXT: a check only; the old rebuilt map could not express that a frame spans two words).
   i2s_map.setDefault();
   { i2sSetDividers(50, 50);                             // SCL 2 kHz: ~15 us per bit slot, plenty of samples
     const int p0 = i2sProbeBit(0), p1 = i2sProbeBit(1), p16 = i2sProbeBit(16);
-    i2s::SlotMap m;
-    if (i2s::mapFromProbe(p0, p1, p16, m)) { i2s_map = m; platformLog("[OLED2] I2S slots: bit0 %d, bit1 %d, bit16 %d (from the pins)\n", p0, p1, p16); }
-    else platformLog("[OLED2] I2S probe inconclusive (bit0 %d, bit1 %d, bit16 %d): default bit order\n", p0, p1, p16);
+    const int lag = i2s::probeLag(p0, p1, p16);
+    if (lag >= 0) platformLog("[OLED2] I2S slots: bit0 %d, bit1 %d, bit16 %d (expected layout, data lag %d slot)\n", p0, p1, p16, lag);
+    else platformLog("[OLED2] I2S WARNING | slots bit0 %d, bit1 %d, bit16 %d differ from the expected layout (16, 15, 0): the panel may not follow\n", p0, p1, p16);
+    I2SC |= I2SRST; I2SC &= ~I2SRST;                    // VNEXT: drop the probe words still in the FIFO
     i2sSetDividers(i2s_div.d1, i2s_div.d2); }
   i2s_tc.reset(); i2s_tc.w.build(i2s_map); i2s_tc.idle_frames = i2s::idleFramesFor(i2s_div.sclHz);
   const uint32_t mhz = ESP.getCpuFreqMHz();
