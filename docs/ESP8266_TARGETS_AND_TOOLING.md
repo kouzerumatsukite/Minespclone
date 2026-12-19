@@ -104,3 +104,35 @@ All three targets were test-booted as 4 MiB flash images in [`digitake/esp8266-e
 ## 6. Local Arduino compile without downloads.arduino.cc (V64ab)
 
 `arduino-cli` normally downloads its tools from `downloads.arduino.cc`, which some cloud sandboxes block. The build still works from GitHub only: clone `esp8266/Arduino` at tag `3.1.2` into `~/Arduino/hardware/esp8266com/esp8266`, run `git submodule update --init --depth 1` and `python3 tools/get.py` there; clone the libraries from tags into `~/Arduino/libraries`; get the `arduino-cli` binary from its GitHub release; create empty executable shell scripts for the tools it insists on (`~/.arduino15/packages/builtin/tools/ctags/5.8-arduino11/ctags`, `serial-discovery/1.0.0/serial-discovery`, `mdns-discovery/1.0.0/mdns-discovery`) and `~/.arduino15/library_index.json` containing `{"libraries":[]}`. Then compile with FQBN `esp8266com:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash`. IRAM overflow shows up as the linker error `section .text1 will not fit in region iram1_0_seg`; after the I2S transport only 81 B of IRAM are free (32,687 of 32,768 B).
+
+---
+
+## 7. Profiling & Debugging Firmware in `esp8266emu` (VNEXT, 2026-12-19 19:50 WITA (UTC+08:00))
+
+With [`kouzerumatsukite/espemu`](https://github.com/kouzerumatsukite/espemu) (formerly `esp8266-emulator-gui`), Minespclone can be profiled live with both **CPU Hotspots** (`prof cpu 1`) and **Flash iCache Call-Stack Miss Hotspots** (`prof icache 1`) and inspected in the **Web UI Debugger** (`gui/server.py` / WASM):
+
+1. **Demangled symbol map (`nosdk8266`):** build `MAIN_MHZ=160 FLASH_MHZ=40 ./nosdk8266/build-nosdk.sh` and either load `nosdk8266/build/minespclone_nosdk.map` / `.elf` directly in the Web UI **Profilers** card (`.map/.elf…`), or emit a demangled C++ map via `xtensa-lx106-elf-nm -C -n nosdk8266/build/minespclone_nosdk.elf` and load it on stdin with `symmap <path>`.
+2. **Driving all 4 renderers live over UART0 RX:** after entering gameplay, send Minespclone serial remote packets (`$K:<mask>` movement, `$L:<dyaw_mrad>,<dpitch_mrad>` camera look, `$R:0` HDDA Ray / `$R:1` Vertical Sweep / `$R:2` Plane Sweep SoA / `$R:3` Plane Sweep AoS) and reset counters between modes (`prof reset all`).
+3. **VNEXT profiler-guided findings & measurements (`esp8266emu`, `nosdk8266` `MAIN_MHZ=160 FLASH_MHZ=40`, Riverlands ST7735 `128×128`, emulated time only — not real silicon):**
+   - **Baseline hotspots (`-Os`):** `getRingColumn()` called ROM `__divsi3`/`__modsi3` twice per lookup (6.6% CPU in R0); `hddaSkipCube()` copied 12 scalars into stack arrays (144 B stack frame, 22.8% CPU in R0); `sweepRange()` (4.5% CPU in R1), `PlaneMask<1u>::test` (2.9–3.2% CPU in R2/R3), and `pgm_read_byte()` (2.3–2.6% CPU in R2/R3) were called out-of-line in flash; `sweepColumn()` called `platformYield()` every 16 voxel steps (causing a 33× iCache miss spike on `nonos8266` — `296,276` vs `8,274`) and ran 64-bit `__umulsidi3` multiplies on consecutive pixels (`gap == 1`); `nosdk8266/shim/LovyanGFX.hpp` `setAddrWindow()` sent 11 separate 1-byte HSPI transfers per strip/column.
+   - **VNEXT optimizations (+0 B IRAM / +0 B DRAM on `nosdk8266`):** leaf subtraction/addition wrap in `getRingColumn()`; `size == 1` fast path and scalar `size == 8` exit in `hddaSkipCube()`; `always_inline` on flash-only `sweepRange()`, `PlaneMask<N>`, and `nosdk8266` `pgm_read_byte()`/`pgm_read_dword()` (with aligned 32-bit fast path); `gap == 1` fast subtraction and 256-step yield period in `sweepColumn()`; 32-bit HSPI FIFO burst `hspiWrite4()` for `CASET`/`RASET` in `setAddrWindow()`.
+
+   | Renderer / Metric (`nosdk8266` 160 MHz in `esp8266emu`) | Baseline | VNEXT | Delta |
+   |---|---:|---:|---:|
+   | **IRAM / DRAM** | `5,276 B` / `10,760 B` | `5,276 B` / `10,760 B` | **+0 B / +0 B** |
+   | **IROM** | `386,428 B` | `387,524 B` | `+1,096 B` |
+   | **Riverlands Spawn (R0 · HDDA Ray)** | `6.4 FPS` (`155.10 ms`) | **`7.2 FPS`** (`139.82 ms`) | **+12.5%** |
+   | **R1 · Vertical Sweep (`$R:1`)** | `16.6 FPS` (`60.29 ms`) | **`21.3 FPS`** (`46.96 ms`) | **+28.3%** |
+   | **R2 · Plane Sweep SoA (`$R:2`)** | `99.997%` hit (`PlaneMask` 2.9%, `pgm_read_byte` 2.3%) | **`7.4 FPS`** (`135.28 ms`), `99.995%` hit | hotspots removed |
+   | **R3 · Plane Sweep AoS (`$R:3`)** | `99.997%` hit (`PlaneMask` 3.2%, `pgm_read_byte` 2.6%) | **`8.1 FPS`** (`123.76 ms`), `99.993%` hit | hotspots removed |
+
+   - **Visual note on Vertical Sweep (`$R:1`):** because `renderVerticalSweep()` uses Doom/Build-style y-shearing (`tanf(pitch)`) rather than full 3D camera pitch rotation, pitching steeply downward stretches vertical faces compared to R0/R2/R3 (which produce pixel-identical frames).
+
+   Virtual ST7735 captures (`128×128`, shown at 3×):
+
+   | VNEXT Riverlands (`$R:1`, `nosdk8266` 19.5 FPS) | Desert aerial (`$R:0` HDDA Ray, 8.7 FPS) | Desert aerial (`$R:1` V-Sweep y-shear, 5.0 FPS) | Desert aerial (`$R:3` Plane AoS, 11.1 FPS) |
+   | :---: | :---: | :---: | :---: |
+   | ![VNEXT Riverlands V-Sweep](emulator/profiler_riverlands_vsweep.png) | ![Desert HDDA Ray](emulator/profiler_rend0_ray.png) | ![Desert V-Sweep](emulator/profiler_rend1_vsweep.png) | ![Desert Plane AoS](emulator/profiler_rend3_paos.png) |
+
+   - **Verification boundary:** verified with host tests (`bash tests/ui/run.sh`, 0 failures), `nosdk8266` firmware compile, and `esp8266emu` ST7735 captures; Arduino ESP8266 / `nonos8266` compiles and real ESP8266 hardware benchmarks are still pending.
+

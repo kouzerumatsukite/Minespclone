@@ -334,10 +334,12 @@ static void worldLogRegionAccess(int32_t gx,int32_t gz);
 static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,int32_t rx,int32_t rz,PoolSlot slot);
 
 static inline ChunkColumn &getRingColumn(int cx, int cz) {
-  int rx = (cx + ring_origin_cx) % active_cols_xz;
-  int rz = (cz + ring_origin_cz) % active_cols_xz;
-  if (rx < 0) rx += active_cols_xz;
-  if (rz < 0) rz += active_cols_xz;
+  int rx = cx + ring_origin_cx;
+  while (rx >= active_cols_xz) rx -= active_cols_xz;
+  while (rx < 0) rx += active_cols_xz;
+  int rz = cz + ring_origin_cz;
+  while (rz >= active_cols_xz) rz -= active_cols_xz;
+  while (rz < 0) rz += active_cols_xz;
   return world_cols[rz][rx];
 }
 #include "residency.h"   // V64a (R0): residency metrics; needs getRingColumn()
