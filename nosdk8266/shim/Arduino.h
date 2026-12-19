@@ -54,17 +54,25 @@ static inline void timer1_write(uint32_t ticks) {
 // V64m: SPI1CLK value for the APB clock / n closest to hz (n = 1 -> the "equal to system clock" bit).
 // Same fields as the ESP8266 SDK: pre (13 bits) * N (2..64), CLKCNT_H = N/2 - 1, CLKCNT_L = N - 1.
 static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
+  // V64v: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
+  // showed SCK at 27 % duty with the old H = N/2-1, L = N-1 fields; the core's SCK is 50 %): smallest N (regN) whose
+  // prescaler gives the exact (else closest not-above) frequency, regL = (regN+1)/2, regH = 0.
   const uint32_t apb = nosdk_periph_mhz * 1000000u;
   if (!hz || hz >= apb) return 0x80000000u;
-  uint32_t div0 = (apb + hz / 2u) / hz;
-  if (div0 < 2u) div0 = 2u;
-  if (div0 > 8192u * 64u) div0 = 8192u * 64u;          // slowest clock (~152 Hz at 80 MHz): keeps the search finite
-  for (uint32_t div = div0; ; ++div) {                   // round, then the next divider that factors (ends at 524288 at worst)
-    for (uint32_t n = 64u; n >= 2u; --n) {
-      if (div % n || div / n > 8192u) continue;
-      return ((div / n - 1u) << 18) | ((n - 1u) << 12) | ((n / 2u - 1u) << 6) | (n - 1u);
+  uint32_t bestReg = 0; int32_t bestFreq = 0;
+  for (uint32_t calN = 1; calN <= 63u; ++calN) {
+    bool exact = false;
+    for (int vari = -1; vari <= 2; ++vari) {
+      int32_t pre = (int32_t)(apb / (calN + 1u) / hz) - 1 + vari;
+      if (pre > 8191) pre = 8191; else if (pre <= 0) pre = 0;
+      const uint32_t reg = ((uint32_t)pre << 18) | (calN << 12) | (((calN + 1u) / 2u) & 0x3Fu);   // regH = 0
+      const int32_t f = (int32_t)(apb / (((uint32_t)pre + 1u) * (calN + 1u)));
+      if (f == (int32_t)hz) { bestReg = reg; exact = true; break; }
+      if (f < (int32_t)hz && (int32_t)hz - f < (int32_t)hz - bestFreq) { bestFreq = f; bestReg = reg; }
     }
+    if (exact) break;
   }
+  return bestReg ? bestReg : 0x7FFFF020u;               // nothing at or below hz: the core's slowest clock
 }
 
 #ifndef ESP8266
@@ -241,6 +249,24 @@ static inline volatile uint32_t* nosdk_iomux_reg(int pin) {
     0x24, 0x28, 0x2C, 0x30, 0x04, 0x08, 0x0C, 0x10
   };
   return (volatile uint32_t*)(0x60000800u + off[pin & 15]);
+}
+
+// V64x: pinMode(pin, SPECIAL) of the Arduino ESP8266 core (core_esp8266_wiring_digital.cpp) for an IOMUX function:
+// GPC(pin) keeps only its interrupt-type bits (clears the open-drain pad driver), the GPIO output enable is cleared,
+// and the IOMUX register is written whole, so pull-up, pull-down (bit 6) and the sleep bits are all off. Before this the
+// bare-metal builds only swapped the function bits, so whatever the bit-banged I2C or the boot ROM left on GPIO12..14
+// stayed on, and SCK on the analyzer looked weak.
+static inline void nosdk_pin_function(int pin, uint32_t func) {
+  volatile uint32_t* gpc = (volatile uint32_t*)(0x60000328u + 4u * (uint32_t)(pin & 15));
+  *gpc &= (0xFu << 7);
+  GPEC = (1u << pin);
+  *nosdk_iomux_reg(pin) = ((func & 3u) << 4) | ((func & 4u) << 6);
+}
+// SPI1 clock = system clock (IO_MUX_CONF bit 9), as SPIClass::setClockDivider: on only for 0x80000000, else off.
+static inline void nosdk_spi1_clock(uint32_t reg) {
+  volatile uint32_t* conf = (volatile uint32_t*)0x60000800u;
+  if (reg == 0x80000000u) *conf |= (1u << 9); else *conf &= ~(1u << 9);
+  SPI1CLK = reg;
 }
 
 static inline void pinMode(int pin, int mode) {

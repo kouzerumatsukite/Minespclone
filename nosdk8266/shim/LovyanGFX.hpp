@@ -92,11 +92,10 @@ class LGFX_Device {
 
   static inline void hspiInit() {
     // Mux GPIO13 (MOSI) and GPIO14 (SCK) to HSPI function 2
-    volatile uint32_t* m13 = (volatile uint32_t*)0x60000808u;
-    volatile uint32_t* m14 = (volatile uint32_t*)0x6000080Cu;
-    *m13 = (*m13 & ~0x1B0u) | (2u << 4);
-    *m14 = (*m14 & ~0x1B0u) | (2u << 4);
+    nosdk_pin_function(13, 2u);                         // V64x: whole pin setup as the core's SPECIAL
+    nosdk_pin_function(14, 2u);
     // About 20 MHz at most: APB / 4 at 80 MHz (0x3043, as before); V64m: the divider follows the APB clock of MAIN_MHZ
+    { volatile uint32_t* conf = (volatile uint32_t*)0x60000800u; *conf &= ~(1u << 9); }   // V64x: not sysclk
     NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(nosdk_periph_mhz * 1000000u / ((nosdk_periph_mhz + 19u) / 20u));
     NOSDK_SPI1_CTRL  = 0u;
     NOSDK_SPI1_USER  = (1u << 27) | (1u << 4) | (1u << 5); // USR_MOSI | CS_SETUP | CS_HOLD
@@ -153,12 +152,16 @@ class LGFX_Device {
   inline void i2cWriteByte(uint8_t b) {
     int sda = i2cSda(), scl = i2cScl();
     if (sda < 0 || scl < 0) return;
+    // V64y: SCL low also gets its delay, with SDA set at the start of it. Before, SCL went high right after SDA
+    // changed (SCL low ~200-340 ns at 320 MHz, SDA and SCL in the same 125 ns sample: data setup and tLOW broken), so
+    // the bus ran at ~770 kHz and the OLED glitched at 320 MHz. Now ~1 us low + ~1 us high, near the core's 400 kHz.
     for (int i = 7; i >= 0; --i) {
       if ((b >> i) & 1u) i2cRel(sda); else i2cLow(sda);
+      i2cDelay();
       i2cRel(scl); i2cDelay();
       i2cLow(scl);
     }
-    i2cRel(sda);
+    i2cRel(sda); i2cDelay();
     i2cRel(scl); i2cDelay();
     i2cLow(scl);
   }

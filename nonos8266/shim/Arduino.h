@@ -15,22 +15,63 @@
 #ifndef F_CPU
 #define F_CPU ((unsigned long)(MAIN_MHZ) * 1000000UL)
 #endif
+// HSPI (SPI1) registers, same offsets as the Arduino core's esp8266_peri.h (and nosdk8266/shim/Arduino.h).
+// V64p: SPI1CLK was 0x114 (that is SPI1C2); the shared nosdk8266 SPI.h / LovyanGFX.hpp need the full map.
 #define SPI1CMD  (*(volatile uint32_t*)0x60000100u)
-#define SPI1CLK  (*(volatile uint32_t*)0x60000114u)
+#define SPI1C    (*(volatile uint32_t*)0x60000108u)
+#define SPI1C1   (*(volatile uint32_t*)0x6000010Cu)
+#define SPI1C2   (*(volatile uint32_t*)0x60000114u)
+#define SPI1CLK  (*(volatile uint32_t*)0x60000118u)
 #define SPI1U    (*(volatile uint32_t*)0x6000011Cu)
 #define SPI1U1   (*(volatile uint32_t*)0x60000120u)
+#define SPI1P    (*(volatile uint32_t*)0x6000012Cu)
 #define SPI1W0   (*(volatile uint32_t*)0x60000140u)
 #define SPIBUSY  (1u << 18)
 #define SPIMMOSI 0x1FFu
 #define SPILMOSI 17u
+#define SPILMISO 8u
 #define TIM_DIV1 0
 #define TIM_EDGE 0
 #define TIM_LOOP 1
-static inline void timer1_attachInterrupt(void (*)(void)) {}
-static inline void timer1_detachInterrupt() {}
-static inline void timer1_enable(int, int, int) {}
-static inline void timer1_disable() {}
-static inline void timer1_write(uint32_t) {}
+// V64v: real FRC1 Timer1 (nonos_boot.c), as nosdk8266. Before this they were empty stubs and "SPI Async" never started.
+// The firmware writes ticks of an 80 MHz timer clock; the NONOS SDK keeps the APB at 80 MHz at 80 and 160 MHz CPU.
+extern "C" {
+void nosdk_timer1_attach(void (*fn)(void));
+void nosdk_timer1_detach(void);
+void nosdk_timer1_enable(uint32_t divider, uint32_t int_type, uint32_t reload);
+void nosdk_timer1_disable(void);
+void nosdk_timer1_write(uint32_t ticks);
+}
+static inline void timer1_attachInterrupt(void (*fn)(void)) { nosdk_timer1_attach(fn); }
+static inline void timer1_detachInterrupt() { nosdk_timer1_detach(); }
+static inline void timer1_enable(int div, int type, int reload) { nosdk_timer1_enable((uint32_t)div, (uint32_t)type, (uint32_t)reload); }
+static inline void timer1_disable() { nosdk_timer1_disable(); }
+static inline void timer1_write(uint32_t ticks) { nosdk_timer1_write(ticks); }
+
+// V64p: APB clock is 80 MHz at MAIN_MHZ 80 and 160 on the NONOS SDK. nosdk8266/shim/LovyanGFX.hpp and
+// SPI.h (shared with this build) use these two; same divider search as nosdk8266/shim/Arduino.h.
+static const uint32_t nosdk_periph_mhz = 80u;
+static inline uint32_t nosdk_spi_clk_reg(uint32_t hz) {
+  // V64v: the Arduino ESP8266 core's SPIClass::setFrequency, so the clock is the same one the core makes (the capture
+  // showed SCK at 27 % duty with the old H = N/2-1, L = N-1 fields; the core's SCK is 50 %): smallest N (regN) whose
+  // prescaler gives the exact (else closest not-above) frequency, regL = (regN+1)/2, regH = 0.
+  const uint32_t apb = nosdk_periph_mhz * 1000000u;
+  if (!hz || hz >= apb) return 0x80000000u;
+  uint32_t bestReg = 0; int32_t bestFreq = 0;
+  for (uint32_t calN = 1; calN <= 63u; ++calN) {
+    bool exact = false;
+    for (int vari = -1; vari <= 2; ++vari) {
+      int32_t pre = (int32_t)(apb / (calN + 1u) / hz) - 1 + vari;
+      if (pre > 8191) pre = 8191; else if (pre <= 0) pre = 0;
+      const uint32_t reg = ((uint32_t)pre << 18) | (calN << 12) | (((calN + 1u) / 2u) & 0x3Fu);   // regH = 0
+      const int32_t f = (int32_t)(apb / (((uint32_t)pre + 1u) * (calN + 1u)));
+      if (f == (int32_t)hz) { bestReg = reg; exact = true; break; }
+      if (f < (int32_t)hz && (int32_t)hz - f < (int32_t)hz - bestFreq) { bestFreq = f; bestReg = reg; }
+    }
+    if (exact) break;
+  }
+  return bestReg ? bestReg : 0x7FFFF020u;               // nothing at or below hz: the core's slowest clock
+}
 
 #ifndef ESP8266
 #define ESP8266 1
@@ -148,6 +189,24 @@ static inline volatile uint32_t* nosdk_iomux_reg(int pin) {
     0x24, 0x28, 0x2C, 0x30, 0x04, 0x08, 0x0C, 0x10
   };
   return (volatile uint32_t*)(0x60000800u + off[pin & 15]);
+}
+
+// V64x: pinMode(pin, SPECIAL) of the Arduino ESP8266 core (core_esp8266_wiring_digital.cpp) for an IOMUX function:
+// GPC(pin) keeps only its interrupt-type bits (clears the open-drain pad driver), the GPIO output enable is cleared,
+// and the IOMUX register is written whole, so pull-up, pull-down (bit 6) and the sleep bits are all off. Before this the
+// bare-metal builds only swapped the function bits, so whatever the bit-banged I2C or the boot ROM left on GPIO12..14
+// stayed on, and SCK on the analyzer looked weak.
+static inline void nosdk_pin_function(int pin, uint32_t func) {
+  volatile uint32_t* gpc = (volatile uint32_t*)(0x60000328u + 4u * (uint32_t)(pin & 15));
+  *gpc &= (0xFu << 7);
+  GPEC = (1u << pin);
+  *nosdk_iomux_reg(pin) = ((func & 3u) << 4) | ((func & 4u) << 6);
+}
+// SPI1 clock = system clock (IO_MUX_CONF bit 9), as SPIClass::setClockDivider: on only for 0x80000000, else off.
+static inline void nosdk_spi1_clock(uint32_t reg) {
+  volatile uint32_t* conf = (volatile uint32_t*)0x60000800u;
+  if (reg == 0x80000000u) *conf |= (1u << 9); else *conf &= ~(1u << 9);
+  SPI1CLK = reg;
 }
 
 static inline void pinMode(int pin, int mode) {

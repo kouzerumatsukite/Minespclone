@@ -114,6 +114,17 @@ static inline void platformHeapTraceP(const char* label_pgm) {
     #define MINESPCLONE_OLED_I2C_SCL -1
   #endif
 #endif
+// V64ab: I2S wiring (ESP8266 only), probed third (before the CS/DC pair): SDA = I2S DOUT = GPIO3 (RX), SCL = I2S WS = GPIO2 (D4). Grey modes then
+// use the I2S transports. GPIO3 is the serial RX pin, so serial input is lost with this wiring.
+#ifndef MINESPCLONE_OLED_I2S_SDA
+  #if defined(ESP8266)
+    #define MINESPCLONE_OLED_I2S_SDA 3
+    #define MINESPCLONE_OLED_I2S_SCL 2
+  #else
+    #define MINESPCLONE_OLED_I2S_SDA -1
+    #define MINESPCLONE_OLED_I2S_SCL -1
+  #endif
+#endif
 #ifndef MINESPCLONE_SSD1306_I2C_ADDRESS
 #define MINESPCLONE_SSD1306_I2C_ADDRESS 0x3C
 #endif
@@ -254,6 +265,7 @@ static void displayDetect() {
   digitalWrite(LCD_CS, HIGH); pinMode(LCD_CS, OUTPUT);
   if (displayFindOled(MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_OLED_SPECIAL_SCL)) display_wiring = WIRING_SPI_HEADER;
   else if (displayFindOled(MINESPCLONE_SSD1306_SDA, MINESPCLONE_SSD1306_SCL)) display_wiring = WIRING_DUAL;
+  else if (displayFindOled(MINESPCLONE_OLED_I2S_SDA, MINESPCLONE_OLED_I2S_SCL)) display_wiring = WIRING_I2S_HEADER;   // V64ab: before the CS/DC pair
   else if (displayFindOled(MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_OLED_I2C_SCL)) display_wiring = WIRING_I2C_DEFAULT;
   const uint8_t found = display_wiring;
 #if MINESPCLONE_DISPLAY == 1
@@ -276,9 +288,10 @@ static void displayDetect() {
   if (found == WIRING_SPI_HEADER) platformAppendf(d, sizeof d, at, "on the SPI header");
   else if (found == WIRING_DUAL) platformAppendf(d, sizeof d, at, "on the dual pins");
   else if (found == WIRING_I2C_DEFAULT) platformAppendf(d, sizeof d, at, "on the I2C default pins");
+  else if (found == WIRING_I2S_HEADER) platformAppendf(d, sizeof d, at, "on the I2S pins");
   else platformAppendf(d, sizeof d, at, "not found");
   platformAppendf(d, sizeof d, at, " (SDA %d, SCL %d, 0x%02X)", (int)display_oled_sda, (int)display_oled_scl, (unsigned)display_oled_addr);
-  if (displayOled2BitCapable()) platformAppendf(d, sizeof d, at, ", 2-bit capable");
+  if (displayOled2BitCapable() || displayOledI2sCapable()) platformAppendf(d, sizeof d, at, ", 2-bit capable");
   if (MINESPCLONE_DISPLAY) platformAppendf(d, sizeof d, at, " [forced by build]");
   platformSerialPrintf("[DISPLAY] %s\n", d);
 }

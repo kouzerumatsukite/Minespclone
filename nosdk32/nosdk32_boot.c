@@ -457,6 +457,60 @@ static void nosdk32_clock_init(void) {
 }
 #endif
 
+// ---- Flash layout from the ESP32 partition table (0x8000) ----
+// Defaults are the old fixed layout, used when the table is missing or has no usable partition.
+uint32_t nosdk32_fs_base_sector = 512u;    // 0x200000
+uint32_t nosdk32_fs_block_count = 504u;    // 0x200000..0x3F7FFF
+uint32_t nosdk32_eeprom_sector  = 0x3FBu;  // 0x3FB000
+static const char* s_layout_src = "fixed (no partition table)";
+
+#define PART_TABLE_ADDR   0x8000u
+#define PART_TABLE_MAX    95u               // 0xC00 / 32, last slot is the MD5 row
+#define PART_TYPE_DATA    0x01u
+#define PART_SUB_COREDUMP 0x03u
+#define PART_SUB_SPIFFS   0x82u
+#define PART_SUB_LITTLEFS 0x83u
+
+#ifdef __XTENSA__
+extern uint32_t g_rom_flashchip[];         // esp_rom_spiflash_chip_t: [1] = chip size in bytes
+#endif
+
+static void nosdk32_partitions_init(void) {
+#ifdef __XTENSA__
+  const uint32_t chip = g_rom_flashchip[1] ? g_rom_flashchip[1] : 0x400000u;
+  uint32_t fs_off = 0, fs_size = 0, ee_named = 0, coredump = 0;
+  for (uint32_t i = 0; i < PART_TABLE_MAX; ++i) {
+    uint32_t e[8];                          // 32-byte entry, word aligned for SPIRead
+    if (nosdk_flash_read(PART_TABLE_ADDR + i * 32u, e, 32u) != 0) return;
+    const uint8_t* b = (const uint8_t*)e;
+    if (b[0] != 0xAAu || b[1] != 0x50u) break;   // end of table (0xEBEB MD5 row or erased)
+    const uint8_t type = b[2], sub = b[3];
+    const uint32_t off = e[1], size = e[2];
+    const char* label = (const char*)&b[12];
+    if (type != PART_TYPE_DATA || (off & 0xFFFu) || off < 0x10000u || off + size > chip) continue;
+    if ((sub == PART_SUB_SPIFFS || sub == PART_SUB_LITTLEFS) && fs_size == 0 && size >= 8u * 4096u) {
+      fs_off = off; fs_size = size;
+    } else if (memcmp(label, "eeprom", 7) == 0 && size >= 4096u && ee_named == 0) {
+      ee_named = off;
+    } else if (sub == PART_SUB_COREDUMP && size >= 4096u && coredump == 0) {
+      coredump = off;
+    }
+  }
+  if (fs_size == 0) return;                 // keep the fixed layout
+  nosdk32_fs_base_sector = fs_off / 4096u;
+  nosdk32_fs_block_count = fs_size / 4096u;
+  if (ee_named) {
+    nosdk32_eeprom_sector = ee_named / 4096u; s_layout_src = "partition table, EEPROM in \"eeprom\"";
+  } else if (coredump) {
+    nosdk32_eeprom_sector = coredump / 4096u; s_layout_src = "partition table, EEPROM in coredump";
+  } else {
+    nosdk32_fs_block_count -= 1u;           // last FS sector becomes the EEPROM sector
+    nosdk32_eeprom_sector = nosdk32_fs_base_sector + nosdk32_fs_block_count;
+    s_layout_src = "partition table, EEPROM at end of FS";
+  }
+#endif
+}
+
 // ---- Simple free-list heap over remaining DRAM (_heap_start.._heap_end) ----
 #ifdef __XTENSA__
 typedef struct heap_blk {
@@ -566,7 +620,8 @@ void call_start_cpu0(void) {
   // 3. CPU clock to MAIN_MHZ (bootloader leaves 80 MHz); sets nosdk_cpu_mhz from the registers
   nosdk32_clock_init();
 
-  // 4. Init DRAM heap & run C++ constructors
+  // 4. Flash layout (LittleFS + EEPROM) from the partition table; init DRAM heap & run C++ constructors
+  nosdk32_partitions_init();
   heap_init();
   for (void (**fn)(void) = __init_array_start; fn < __init_array_end; ++fn) {
     if (*fn) (*fn)();
@@ -577,6 +632,9 @@ void call_start_cpu0(void) {
   nosdk_uart_write((const uint8_t*)banner, sizeof(banner) - 1u);
   ets_printf("[nosdk32] CPU %u MHz (MAIN_MHZ %u, XTAL %u MHz)\r\n",
              (unsigned)nosdk_cpu_mhz, (unsigned)MAIN_MHZ, (unsigned)nosdk32_xtal_mhz());
+  ets_printf("[nosdk32] LittleFS 0x%06x, %u blocks (%u KB); EEPROM 0x%06x; %s\r\n",
+             (unsigned)(nosdk32_fs_base_sector * 4096u), (unsigned)nosdk32_fs_block_count,
+             (unsigned)(nosdk32_fs_block_count * 4u), (unsigned)(nosdk32_eeprom_sector * 4096u), s_layout_src);
   setup();
   for (;;) {
     loop();

@@ -30,6 +30,20 @@
 #define OLED2_SPI_8266 0
 #define OLED2_SPI_ESP32 0
 #endif
+// V64ab: I2S transports (SDA = I2S DOUT GPIO3, SCL = I2S WS GPIO2): Arduino ESP8266 and the bare-metal nosdk8266 / nonos8266
+// targets (those get the SLC / I2S registers from esp8266_slc_i2s_regs.h and pin function 1 from nosdk_pin_function()).
+#if OLED2_SPI_8266
+#define OLED2_I2S_8266 1
+#if defined(MINESPCLONE_NOSDK) || defined(MINESPCLONE_NONOS)
+#include "esp8266_slc_i2s_regs.h"
+#define OLED2_I2S_PINFUNC(p) nosdk_pin_function((p), 1)
+#else
+#define OLED2_I2S_PINFUNC(p) pinMode((p), FUNCTION_1)
+#endif
+#else
+#define OLED2_I2S_8266 0
+#endif
+#include "oled_2bit_i2s.h"
 
 namespace oled2 {
 static bool active = false, demo = false;
@@ -46,18 +60,37 @@ static bool spi_open = false;
 static bool settings_loaded = false;
 #define STREAM_FIXED (MAX_PLANES * SHEAD_CAP + TAIL_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP)
 
-static bool spiAvailable() {
+// The wiring-specific pair: SPI header (D7/D6) or, V64ab, the I2S pins (GPIO3/GPIO2). spiAvailable() = either is wired
+// (the name stays: every caller asks "is a fast transport possible"); it also tells the Transport row which family to cycle.
+static bool spiWiring() {
 #if OLED2_SPI_HW
   return displayOled2BitCapable();
 #else
   return false;
 #endif
 }
+static bool i2sWiring() { return OLED2_I2S_8266 && displayOledI2sCapable(); }
+static bool spiAvailable() {
+  const bool i2sw = i2sWiring();
+  fast_family = i2sw ? FAM_I2S : FAM_SPI;
+  return spiWiring() || i2sw;
+}
+// A saved SPI transport on I2S wiring (or the other way round) becomes the same kind in the board's family.
+static uint8_t transportForBoard(uint8_t t) {
+  if (t == T_I2C || !spiAvailable()) return t;
+  if (fast_family == FAM_I2S && transportSpi(t)) return (uint8_t)(t + 2);
+  if (fast_family == FAM_SPI && transportI2s(t)) return (uint8_t)(t - 2);
+  return t;
+}
 static bool sessionActive() { return active; }
 static bool demoActive() { return demo; }
 // V63fh: flash text copied to a RAM buffer (one use per statement).
 static const char* transportName(uint8_t t) {
-  static char b[12]; copyP(b, sizeof b, t == T_SPI ? PSTR("SPI") : t == T_SPI_ASYNC ? PSTR("SPI async") : PSTR("I2C")); return b;
+  static char b[12]; copyP(b, sizeof b, t == T_SPI ? PSTR("SPI") : t == T_SPI_ASYNC ? PSTR("SPI async") : t == T_I2S ? PSTR("I2S") : t == T_I2S_ASYNC ? PSTR("I2S async") : PSTR("I2C")); return b;
+}
+// Three-letter tag for the HUD / menu status (a RAM copy, valid until the next call).
+static const char* transportTag(uint8_t t) {
+  static char b[4]; copyP(b, sizeof b, t == T_I2S_ASYNC ? PSTR("IAS") : t == T_SPI_ASYNC ? PSTR("ASY") : t == T_SPI ? PSTR("SPI") : t == T_I2S ? PSTR("I2S") : PSTR("I2C")); return b;
 }
 static const char DIALOG_OPT[3][7] PROGMEM = {"Yes", "No", "Cancel"};   // V63fh: was a pointer table + RAM texts
 static Planes planesOf(uint8_t set) {
@@ -316,6 +349,241 @@ static void spiSendAll() {}
 static void spiSendRaw(const uint8_t*, size_t) {}
 #endif
 
+// ---------------------------------------------------------------- I2S (ESP8266, V64ab) ------------------------------
+// The grey stream through the I2S transmitter: WS (GPIO2) is SCL and DOUT (GPIO3) is SDA (oled_2bit_i2s.h turns the
+// phase stream into one 32-bit word per SCL cycle). The words reach the I2S block through the SLC DMA: a ring of
+// I2S_BUFS buffers of I2S_BUF_WORDS words, each refilled by the SLC interrupt right after it has been sent, so a refill
+// plays I2S_BUFS - 1 buffers later. The refill runs the same PlaneStream the SPI transports use; its plane / mux holds are
+// timed in CPU cycles on the wire (i2s_tail_t = when the next word will be on the pins), not from when it was built.
+// "I2S" (blocking) and "I2S async" share the ring: the DMA runs from session start to session end and sends idle frames
+// (SDA high, SCL clocking, which the panel ignores) whenever the stream has nothing to say.
+// The register setup follows the Arduino core's core_esp8266_i2s.cpp (TX only, 16 bit channels, 32 BCK per WS period).
+#if OLED2_I2S_8266
+static const uint8_t I2S_BUFS = 6;
+static const uint8_t I2S_BUF_WORDS = 64;
+static const uint8_t I2S_PIN_WS = 2, I2S_PIN_DATA = 3;   // fixed by the chip: I2SO_WS, I2SO_DATA
+struct SlcItem {                                        // the SLC DMA descriptor (as in the core)
+  uint32_t blocksize : 12, datalen : 12, unused : 5, sub_sof : 1, eof : 1;
+  volatile uint32_t owner : 1;
+  uint32_t* buf_ptr; SlcItem* next;
+};
+static SlcItem* i2s_item = nullptr;
+static uint32_t* i2s_buf[I2S_BUFS] = {};
+static i2s::Transcoder i2s_tc;
+static i2s::SlotMap i2s_map;
+static uint8_t* i2s_src = nullptr; static const uint8_t I2S_SRC_BYTES = 136; static volatile uint8_t i2s_src_n = 0, i2s_src_i = 0;   // the stream chunk (or setup bytes) being transcoded
+static volatile bool i2s_feed = false, i2s_drained = true, i2s_async_running = false, i2s_open_ = false;
+static uint8_t i2s_fill_idx = 0;
+static uint32_t i2s_word_cycles = 0, i2s_tail_t = 0, i2s_buf_cycles = 0;
+static i2s::Dividers i2s_div = {1, 1, 0};
+
+OLED2_ISR static void i2sFill(uint32_t* b) {
+  uint32_t t = i2s_tail_t;
+  for (uint8_t i = 0; i < I2S_BUF_WORDS; ++i, t += i2s_word_cycles) {
+    while (!i2s_tc.avail()) {
+      if (i2s_src_i < i2s_src_n) { i2s::pushStreamByte(i2s_tc, i2s_src[i2s_src_i++], sda_high_bit); continue; }
+      if (i2s_feed) {
+        if (stream.finished) i2s_feed = false, i2s_drained = true, i2s_async_running = false;
+        else { i2s_src_i = 0; i2s_src_n = (uint8_t)stream.next(i2s_src, I2S_SRC_BYTES, t); if (i2s_src_n) continue; }
+      }
+      i2s_tc.flushPending();                            // a hold, or nothing to send: close the frame in progress
+      break;
+    }
+    b[i] = i2s_tc.avail() ? i2s_tc.pop() : i2s_tc.idleWord();
+  }
+  i2s_tail_t = t;
+}
+OLED2_ISR static void i2sIsr() {
+  const uint32_t st = SLCIS;
+  SLCIC = 0xFFFFFFFF;
+  if (!(st & SLCIRXEOF)) return;
+  const uint8_t last = (uint8_t)(((const SlcItem*)SLCRXEDA) - i2s_item);   // the buffer that just finished
+  for (uint8_t n = 0; n < I2S_BUFS; ++n) {              // coalesced interrupts: refill everything up to `last`
+    const uint8_t idx = i2s_fill_idx;
+    i2sFill(i2s_buf[idx]);
+    i2s_item[idx].owner = 1;                            // hand it back (the emulator's SLC model clears it when a buffer ends)
+    i2s_fill_idx = (uint8_t)((idx + 1) % I2S_BUFS);
+    if (idx == last) break;
+  }
+}
+static void i2sSetDividers(uint8_t d1, uint8_t d2) {    // the core's i2s_set_dividers() with 16-bit channels
+  uint32_t c = I2SC;
+  c |= I2STXR; I2SC = c;                                // hold the transmitter in reset while the clock changes
+  c &= ~(I2STSM | I2SRSM | (I2SBMM << I2SBM) | (I2SBDM << I2SBD) | (I2SCDM << I2SCD));
+  c |= I2SRF | I2SMR | I2SRMS | I2STMS | ((uint32_t)(d1 & I2SBDM) << I2SBD) | ((uint32_t)(d2 & I2SCDM) << I2SCD);
+  I2SC = c;
+  c &= ~I2STXR; I2SC = c;
+}
+static void i2sDmaStart() {
+  ETS_SLC_INTR_DISABLE();
+  for (uint8_t k = 0; k < I2S_BUFS; ++k) i2s_item[k].owner = 1;
+  SLCC0 |= SLCRXLR | SLCTXLR; SLCC0 &= ~(SLCRXLR | SLCTXLR);
+  SLCIC = 0xFFFFFFFF;
+  SLCC0 &= ~(SLCMM << SLCM); SLCC0 |= (1 << SLCM);
+  SLCRXDC |= SLCBINR | SLCBTNR;
+  SLCRXDC &= ~(SLCBRXFE | SLCBRXEM | SLCBRXFM);
+  SLCTXL &= ~(SLCTXLAM << SLCTXLA); SLCRXL &= ~(SLCRXLAM << SLCRXLA);
+  SLCTXL |= (uint32_t)&i2s_item[1] << SLCTXLA;          // the unused TX link still needs a valid descriptor
+  SLCRXL |= (uint32_t)&i2s_item[0] << SLCRXLA;          // data to the I2S block goes through the RX link
+  ETS_SLC_INTR_ATTACH(i2sIsr, NULL);
+  SLCIE = SLCIRXEOF;
+  ETS_SLC_INTR_ENABLE();
+  SLCTXL |= SLCTXLS; SLCRXL |= SLCRXLS;
+}
+static void i2sDmaStop() {
+  ETS_SLC_INTR_DISABLE();
+  SLCIC = 0xFFFFFFFF; SLCIE = 0;
+  SLCTXL &= ~(SLCTXLAM << SLCTXLA); SLCRXL &= ~(SLCRXLAM << SLCRXLA);
+}
+static void i2sFillAll(uint32_t word) { for (uint8_t k = 0; k < I2S_BUFS; ++k) for (uint8_t i = 0; i < I2S_BUF_WORDS; ++i) i2s_buf[k][i] = word; }
+// Send one known word forever and watch WS / SDA on the pins (GPIO_IN): where in the frame does the bit land?
+static int i2sProbeBit(uint8_t bit) {
+  const unsigned N = 1800;
+  uint8_t* cap = (uint8_t*)malloc(N);
+  if (!cap) return -1;
+  i2sFillAll(1UL << bit);
+  i2sDmaStart();                                        // no refills: SLCIE is cleared below, the ring just repeats
+  SLCIE = 0;
+  I2SC |= I2STXS;
+  delayMicroseconds(1500);
+  const uint32_t step = ESP.getCpuFreqMHz();            // ~1 us between samples
+  uint32_t next = ESP.getCycleCount();
+  for (unsigned i = 0; i < N; ++i) {
+    while ((int32_t)(ESP.getCycleCount() - next) < 0) {}
+    next += step;
+    const uint32_t g = GPI;
+    cap[i] = (uint8_t)(((g >> I2S_PIN_WS) & 1U) | (((g >> I2S_PIN_DATA) & 1U) << 1));
+  }
+  I2SC &= ~I2STXS;
+  i2sDmaStop();
+  const int slot = i2s::slotOfPulse(cap, N);
+  free(cap);
+  return slot;
+}
+static bool i2sOpen() {
+  i2s_item = (SlcItem*)calloc(I2S_BUFS, sizeof(SlcItem));
+  i2s_src = (uint8_t*)malloc(I2S_SRC_BYTES);
+  bool ok = i2s_item != nullptr && i2s_src != nullptr;
+  for (uint8_t k = 0; k < I2S_BUFS && ok; ++k) { i2s_buf[k] = (uint32_t*)calloc(I2S_BUF_WORDS, 4); ok = i2s_buf[k] != nullptr; }
+  if (!ok) {
+    for (uint8_t k = 0; k < I2S_BUFS; ++k) { free(i2s_buf[k]); i2s_buf[k] = nullptr; }
+    free(i2s_item); i2s_item = nullptr; free(i2s_src); i2s_src = nullptr;
+    platformLog("[OLED2] ERROR | no DMA memory for the I2S transport\n");
+    return false;
+  }
+  for (uint8_t k = 0; k < I2S_BUFS; ++k) {
+    i2s_item[k].blocksize = I2S_BUF_WORDS * 4; i2s_item[k].datalen = I2S_BUF_WORDS * 4;
+    i2s_item[k].unused = 0; i2s_item[k].sub_sof = 0; i2s_item[k].eof = 1; i2s_item[k].owner = 1;
+    i2s_item[k].buf_ptr = i2s_buf[k]; i2s_item[k].next = &i2s_item[(k + 1) % I2S_BUFS];
+  }
+  OLED2_I2S_PINFUNC(I2S_PIN_WS); OLED2_I2S_PINFUNC(I2S_PIN_DATA);   // I2SO_WS, I2SO_DATA (as the core does)
+  I2S_CLK_ENABLE();
+  I2SIC = 0x3F; I2SIE = 0;
+  I2SC &= ~I2SRST; I2SC |= I2SRST; I2SC &= ~I2SRST;
+  I2SFC &= ~(I2SDE | (I2STXFMM << I2STXFM) | (I2SRXFMM << I2SRXFM));   // 16 bit, dual channel
+  I2SFC |= I2SDE;                                       // DMA on
+  I2SCC &= ~((I2STXCMM << I2STXCM) | (I2SRXCMM << I2SRXCM));
+  i2s_div = i2s::dividersFor(i2cClockHz(cur.i2c_clock));
+  i2sSetDividers(i2s_div.d1, i2s_div.d2);
+  // Where do the data bits land against WS? Probe three words at a slow clock and rebuild the slot map from the pins.
+  i2s_map.setDefault();
+  { i2sSetDividers(50, 50);                             // SCL 2 kHz: ~15 us per bit slot, plenty of samples
+    const int p0 = i2sProbeBit(0), p1 = i2sProbeBit(1), p16 = i2sProbeBit(16);
+    i2s::SlotMap m;
+    if (i2s::mapFromProbe(p0, p1, p16, m)) { i2s_map = m; platformLog("[OLED2] I2S slots: bit0 %d, bit1 %d, bit16 %d (from the pins)\n", p0, p1, p16); }
+    else platformLog("[OLED2] I2S probe inconclusive (bit0 %d, bit1 %d, bit16 %d): default bit order\n", p0, p1, p16);
+    i2sSetDividers(i2s_div.d1, i2s_div.d2); }
+  i2s_tc.reset(); i2s_tc.w.build(i2s_map); i2s_tc.idle_frames = i2s::idleFramesFor(i2s_div.sclHz);
+  const uint32_t mhz = ESP.getCpuFreqMHz();
+  i2s_word_cycles = (uint32_t)((uint64_t)mhz * 1000000ULL / i2s_div.sclHz);
+  i2s_buf_cycles = i2s_word_cycles * I2S_BUF_WORDS;
+  i2s_src_n = i2s_src_i = 0;
+  i2s_feed = false; i2s_drained = true; i2s_async_running = false;
+  i2s_fill_idx = 0;
+  i2s_tail_t = ESP.getCycleCount() + 20U * mhz;         // the ring starts a few microseconds from now
+  for (uint8_t k = 0; k < I2S_BUFS; ++k) i2sFill(i2s_buf[k]);   // idle frames
+  i2sDmaStart();
+  I2SC |= I2STXS;
+  i2s_open_ = true;
+  platformLog("[OLED2] I2S SCL %lu Hz (5 MHz / %u / %u), %u x %u word ring, SDA GPIO%u = DOUT, SCL GPIO%u = WS\n", (unsigned long)i2s_div.sclHz,
+              (unsigned)i2s_div.d1, (unsigned)i2s_div.d2, (unsigned)I2S_BUFS, (unsigned)I2S_BUF_WORDS, (unsigned)I2S_PIN_DATA, (unsigned)I2S_PIN_WS);
+  if (i2s_div.sclHz > 600000UL) platformLog("[OLED2] I2S WARNING | above ~600 kHz the refill interrupt may not keep up\n");
+  return true;
+}
+// Wait until the words already queued have been sent (the ring then holds only idle frames).
+static void i2sWaitSent() {
+  const uint32_t end = i2s_tail_t;                      // everything queued so far is on the pins by then
+  while ((int32_t)(ESP.getCycleCount() - end) < 0) yield();
+}
+static void i2sSendRaw(const uint8_t* b, size_t n) {   // setup transactions: through the same chunk buffer, while no stream runs
+  while (n) {
+    const uint8_t m = n > 133U ? 133U : (uint8_t)n;
+    while (i2s_src_i < i2s_src_n) yield();
+    i2s_src_n = 0; i2s_src_i = 0; memcpy(i2s_src, b, m); i2s_src_n = m;
+    b += m; n -= m;
+  }
+  while (i2s_src_i < i2s_src_n) yield();
+  i2sWaitSent();
+}
+static void i2sAsyncStop() {
+  if (!i2s_async_running) return;
+  stream.requestStop();
+  const uint32_t t0 = millis();
+  while (i2s_async_running && millis() - t0 < 300U) yield();
+  i2s_feed = false; i2s_async_running = false;
+  i2sWaitSent();
+}
+static void i2sClose() {
+  if (!i2s_open_) return;
+  i2sAsyncStop();
+  i2s_feed = false;
+  I2SC &= ~I2STXS;
+  i2sDmaStop();
+  I2SC &= ~I2SRST; I2SC |= I2SRST; I2SC &= ~I2SRST;
+  for (uint8_t k = 0; k < I2S_BUFS; ++k) { free(i2s_buf[k]); i2s_buf[k] = nullptr; }
+  free(i2s_item); i2s_item = nullptr; free(i2s_src); i2s_src = nullptr;
+  pinMode(I2S_PIN_WS, INPUT_PULLUP); pinMode(I2S_PIN_DATA, INPUT_PULLUP);   // the panel init that follows sets the I2C pins up again
+  i2s_open_ = false;
+  platformLog("[OLED2] I2S closed\n");
+}
+static void i2sPrepareStream() {
+  i2s_src_n = i2s_src_i = 0; i2s_drained = false;
+}
+static void i2sAsyncStart() {
+  if (i2s_async_running) return;
+  i2s_feed = false;
+  stream.begin(true, 0);
+  i2sPrepareStream();
+  i2s_async_running = true; i2s_feed = true;
+}
+static void i2sSendAll() {
+  i2s_feed = false;
+  stream.begin(false, stream.nplanes);
+  i2sPrepareStream();
+  i2s_feed = true;
+  while (!i2s_drained) yield();                         // long plane-time holds yield (watchdog, Wi-Fi)
+  i2sWaitSent();
+}
+static uint32_t i2sRingBytes() { return i2s_item ? (uint32_t)I2S_BUFS * (I2S_BUF_WORDS * 4U + sizeof(SlcItem)) + I2S_SRC_BYTES : 0U; }
+#else
+static volatile bool i2s_async_running = false;
+static bool i2sOpen() { return false; }
+static void i2sClose() {}
+static void i2sAsyncStop() {}
+static void i2sAsyncStart() {}
+static void i2sSendAll() {}
+static void i2sSendRaw(const uint8_t*, size_t) {}
+static uint32_t i2sRingBytes() { return 0; }
+#endif
+// Dispatch on the running transport.
+static bool fastOpen() { return transportI2s(cur.transport) ? i2sOpen() : spiOpen(); }
+static void fastClose() { if (transportI2s(cur.transport)) i2sClose(); else spiClose(); }
+static void fastSendAll() { if (transportI2s(cur.transport)) i2sSendAll(); else spiSendAll(); }
+static void fastSendRaw(const uint8_t* b, size_t n) { if (transportI2s(cur.transport)) i2sSendRaw(b, n); else spiSendRaw(b, n); }
+static void fastAsyncStart() { if (transportI2s(cur.transport)) i2sAsyncStart(); else spiAsyncStart(); }
+static void fastAsyncStop() { if (transportI2s(cur.transport)) i2sAsyncStop(); else spiAsyncStop(); }
+static bool fastAsyncRunning() { return transportI2s(cur.transport) ? (bool)i2s_async_running : (bool)spi_async_running; }
+
 // ---------------------------------------------------------------- panel commands --------------------------------------
 static void i2cCommands(const uint8_t* c, unsigned n) {
 #if MINESPCLONE_SSD1306_MENU
@@ -339,7 +607,7 @@ static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
 static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
-  phaseTiming(spiClockHz(cur.spi_clock));            // V63em: START/STOP/idle to the datasheet minimums
+  phaseTiming(transportI2s(cur.transport) ? 1000000UL : spiClockHz(cur.spi_clock));   // V63em; V64ab: I2S frames do their own timing: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
   stream.show_mask = showMaskFor(cur.show_mask, cur.bits); stream.hud_pages = hudPages();   // V63er/V63ev
   // V63et: page by page for a reversed write order or an early Park+write release.
@@ -405,7 +673,7 @@ static void sendSetup() {
     const unsigned m = setupChunkLen(cmds, n, i);
     const uint16_t len = buildCommands(tx, sizeof tx, display_oled_addr, cmds + i, m);
     if (!len) { platformLog("[OLED2] ERROR | setup transaction too long\n"); return; }
-    spiSendRaw(tx, len);
+    fastSendRaw(tx, len);
     i += m;
   }
 }
@@ -446,7 +714,7 @@ static uint32_t heapDmaBytes() {
 #if OLED2_SPI_ESP32
   return spi_dma[0] ? 2U * ESP_CHUNK : 0U;
 #else
-  return 0;
+  return i2sRingBytes();                                // V64ab: the I2S DMA ring (0 when closed)
 #endif
 }
 static bool sessionRunning() { return active; }
@@ -487,15 +755,16 @@ static bool sessionStart(const Settings& want) {
   }
   cur = want; settingsClamp(cur);
   if (cur.transport != T_I2C && !spiAvailable()) {
-    platformLog("[OLED2] SPI transport needs the OLED on D7/D6 (SPI header); using I2C\n");
+    platformLog("[OLED2] SPI/I2S transport needs the OLED on D7/D6 (SPI header) or GPIO3/GPIO2 (I2S); using I2C\n");
     cur.transport = T_I2C;
   }
+  cur.transport = transportForBoard(cur.transport);     // V64ab: SPI <-> I2S for this wiring
   if (cur.transport != T_I2C && !panelAcks()) return false;   // V63em: the one real handshake before dual SPI
-  if (cur.transport == T_I2C) {                         // V63fl: the lab's I2C speed for this session
-    oled.setI2cHz(i2cClockHz(cur.i2c_clock));
-    platformLog("[OLED2] I2C clock %lu kHz\n", (unsigned long)(i2cClockHz(cur.i2c_clock) / 1000UL));
+  if (cur.transport == T_I2C || transportI2s(cur.transport)) {   // V63fl: the lab's I2C speed for this session (V64ab: I2S SCL)
+    if (cur.transport == T_I2C) oled.setI2cHz(i2cClockHz(cur.i2c_clock));
+    if (cur.transport == T_I2C) platformLog("[OLED2] I2C clock %lu kHz\n", (unsigned long)(i2cClockHz(cur.i2c_clock) / 1000UL));
   }
-  nsets = (cur.transport == T_SPI_ASYNC && cur.double_buf) ? 2 : 1;
+  nsets = (transportAsync(cur.transport) && cur.double_buf) ? 2 : 1;
   bufs[0][0] = oled_menu_canvas.pixels;
   bool ok = true;
   for (int s = 0; s < nsets && ok; ++s)
@@ -526,7 +795,7 @@ static bool sessionStart(const Settings& want) {
     stream.sliced = (uint8_t)(((1U << cur.bits) - 1U) & ~1U); stream.game_lo = gamePageLo();   // V63fx: planes 1.. are game pages only
     stream.hud_skip = true; stream.hud_req = false; stream.hud_on_swap = false;   // V63fy
     stream.set = 0; stream.swap_req = false; stream.planes_done = 0; stream.cycles_done = 0;
-    if (!buildStreams() || !spiOpen()) { freeBuffers(); platformLog("[OLED2] SPI transport could not start\n"); return false; }
+    if (!buildStreams() || !fastOpen()) { freeBuffers(); platformLog("[OLED2] %s transport could not start\n", transportName(cur.transport)); return false; }
   }
   hud_sent_valid = false;                               // V63fy: the first present writes the HUD pages
   active = true;
@@ -540,7 +809,7 @@ static bool sessionStart(const Settings& want) {
               (unsigned)cur.contrast[2], (unsigned)cur.contrast[3], (unsigned)((cur.osc << 4) | (cur.divider - 1)),
               (unsigned)((cur.precharge2 << 4) | cur.precharge1), (unsigned)VCOMH_CODES[cur.vcomh & 3],
               (unsigned long)planeUs(cur), (unsigned)ESP.getFreeHeap());
-  if (cur.transport != T_I2C)
+  if (transportSpi(cur.transport))
     platformLog("[OLED2] SPI phase clock %lu kHz (I2C ~%lu kHz), lines %s, %s buffering\n",
                 (unsigned long)(spiClockHz(cur.spi_clock) / 1000UL), (unsigned long)(spiI2cRate(spiClockHz(cur.spi_clock)) / 1000UL),
                 cur.sda_swap ? FT("swapped") : FT("normal"), nsets == 2 ? FT("double") : FT("single"));
@@ -579,7 +848,7 @@ static bool sessionStart(const Settings& want) {
   return false;
 #endif
 }
-static uint32_t planesTotal() { return cur.transport == T_SPI_ASYNC ? stream.planes_done : planes_sent; }
+static uint32_t planesTotal() { return transportAsync(cur.transport) ? stream.planes_done : planes_sent; }
 // reinitPanel: run the LovyanGFX panel init again (contrast, timing, addressing and, after SPI, the I2C pins), as
 // needed before anything 1-bit is drawn. The demo skips it when it only restarts with other planes on I2C/SPI.
 static void sessionStop(bool reinitPanel = true) {
@@ -590,7 +859,7 @@ static void sessionStop(bool reinitPanel = true) {
     const uint8_t back[6] = {0xA8, 0x3F, 0x40, 0xC0, 0xD3, 0x00}; i2cCommands(back, 6);   // V63ep/V63ex: + start line, offset 0
   }
 #endif
-  if (cur.transport != T_I2C) spiClose();
+  if (cur.transport != T_I2C) fastClose();
   oled.setI2cHz(MINESPCLONE_SSD1306_I2C_HZ);            // V63fl: menus at the normal 400 kHz again
   active = false;
   freeBuffers();
@@ -695,13 +964,13 @@ static void present() {
       }
       break;
     }
-    case T_SPI: stream.hud_req = hudChanged(bufs[0][0]); spiSendAll(); planes_sent += cur.bits; break;   // V63fy
+    case T_SPI: case T_I2S: stream.hud_req = hudChanged(bufs[0][0]); fastSendAll(); planes_sent += cur.bits; break;   // V63fy
     default:
       if (nsets == 2) {                                 // show the set just drawn at the end of this cycle
         if (hudChanged(bufs[stream.set ^ 1][0])) stream.hud_on_swap = true;   // V63fy: its HUD goes out after the swap
         stream.swap_req = true;
       } else if (hudChanged(bufs[0][0])) stream.hud_req = true;
-      if (!spi_async_running) spiAsyncStart();
+      if (!fastAsyncRunning()) fastAsyncStart();
       break;
   }
 #endif
@@ -732,7 +1001,7 @@ static uint32_t gameplayHeapReserve() {
   gameplay_failed = false;
   Settings s = saved; settingsClamp(s);
   const bool spi = s.transport != T_I2C && spiAvailable();
-  const uint32_t sets = (spi && s.transport == T_SPI_ASYNC && s.double_buf) ? 2U : 1U;
+  const uint32_t sets = (spi && transportAsync(s.transport) && s.double_buf) ? 2U : 1U;
   const uint32_t ALLOC_OVERHEAD = 16U;                  // per-block allocator header and alignment
   // V63fx: plane 0 of set 0 is the menu canvas; plane 0 of set 1 is a full buffer; planes 1.. are game pages only.
   uint32_t bytes = sets * (s.bits - 1U) * (GAME_PLANE_BYTES + ALLOC_OVERHEAD) + (sets - 1U) * (PLANE_BYTES + ALLOC_OVERHEAD);
@@ -740,6 +1009,7 @@ static uint32_t gameplayHeapReserve() {
 #if OLED2_SPI_ESP32
   if (spi && !spi_dma[0]) bytes += 2U * (ESP_CHUNK + ALLOC_OVERHEAD);
 #endif
+  if (OLED2_I2S_8266 && transportI2s(transportForBoard(s.transport))) bytes += 8U * ALLOC_OVERHEAD + 6U * 256U + 6U * 12U + 136U;   // V64ab: I2S ring
   return bytes;
 #else
   return 0;
@@ -795,7 +1065,7 @@ static bool settingsSave() {
 static bool probe = false;
 static uint32_t probe_t0 = 0, probe_last = 0, probe_rounds = 0;
 static bool probeActive() { return probe; }
-static bool probeAvailable() { return spiAvailable() && OLED2_SPI_8266; }   // V63fm: the probe drives ESP8266 registers
+static bool probeAvailable() { return spiWiring() && OLED2_SPI_8266; }   // V63fm: the probe drives ESP8266 registers
 static void probeStop() {
   if (!probe) return;
 #if OLED2_SPI_8266
@@ -811,7 +1081,7 @@ static void probeStop() {
   platformLog("[OLED2] SPI probe stopped after %lu rounds; panel re-initialised\n", (unsigned long)probe_rounds);
 }
 static bool probeStart() {
-  if (!spiAvailable() || !OLED2_SPI_8266) { platformLog("[OLED2] SPI probe needs an ESP8266 with the OLED on D7/D6 (SPI header)\n"); return false; }
+  if (!spiWiring() || !OLED2_SPI_8266) { platformLog("[OLED2] SPI probe needs an ESP8266 with the OLED on D7/D6 (SPI header)\n"); return false; }
   if (active) sessionEnd();
 #if MINESPCLONE_SSD1306_MENU
   OledMenuCanvas& c = oled_menu_canvas;
@@ -958,10 +1228,10 @@ static void demoDrawInto(uint8_t set) {
   rowText(demo_row, live, spiAvailable(), label, sizeof label, value, sizeof value);
   {                                                     // V63fq: free heap at the end of the status line (shorter units if too wide)
     const unsigned heapK = (unsigned)(ESP.getFreeHeap() / 1024U);
-    snprintf_P(status, sizeof status, PSTR("%s %ub %.0fpl/s %.0ffps %uK"), cur.transport == T_SPI_ASYNC ? FT("ASY") : cur.transport == T_SPI ? FT("SPI") : FT("I2C"),
+    snprintf_P(status, sizeof status, PSTR("%s %ub %.0fpl/s %.0ffps %uK"), transportTag(cur.transport),
              (unsigned)cur.bits, plane_rate, frame_rate, heapK);
     if (OledMenuCanvas::textWidthSmall(status) > 114)
-      snprintf_P(status, sizeof status, PSTR("%s %ub %.0fp %.0ff %uK"), cur.transport == T_SPI_ASYNC ? FT("ASY") : cur.transport == T_SPI ? FT("SPI") : FT("I2C"),
+      snprintf_P(status, sizeof status, PSTR("%s %ub %.0fp %.0ff %uK"), transportTag(cur.transport),
                (unsigned)cur.bits, plane_rate, frame_rate, heapK);
   }
   drawHud(p, label, value, status);
@@ -1040,9 +1310,9 @@ static void demoApply(uint8_t ch) {
     present();
     return;
   }
-  const bool async = cur.transport == T_SPI_ASYNC && spi_async_running;
+  const bool async = transportAsync(cur.transport) && fastAsyncRunning();
   if (ch & (CH_HEADS | CH_SETUP)) {
-    if (async) spiAsyncStop();
+    if (async) fastAsyncStop();
     const uint8_t transport = cur.transport, bits = cur.bits, buf = cur.double_buf;
     const Settings before = cur;
     cur = live; cur.transport = transport; cur.bits = bits; cur.double_buf = buf;
@@ -1123,7 +1393,7 @@ static void service() {
   updateRate(now);
   if (!demo) return;
   if (frame_rate != before) demo_dirty = true;         // status line shows the new rates
-  const bool async = cur.transport == T_SPI_ASYNC;
+  const bool async = transportAsync(cur.transport);
   const bool moves = demoMoves(live.demo);
   bool draw = demo_dirty || moves;
   if (async && nsets == 2 && stream.swap_req) draw = false;                     // the drawn set is not shown yet

@@ -30,8 +30,10 @@ P={
 'firmware/minespclone/device_player.h':('cpp','Gameplay input to engineStepPhysics (V63cs).'),
 'firmware/minespclone/device_px1_bench.h':('cpp','Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk).'),
 'firmware/minespclone/device_oled_2bit.h':('cpp','Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea).'),
-'firmware/minespclone/device_oled_2bit_impl.h':('cpp','OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea).'),
+'firmware/minespclone/device_oled_2bit_impl.h':('cpp','OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) / I2S / I2S Async (SLC DMA) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea).'),
 'firmware/minespclone/oled_2bit_core.h':('cpp','OLED grey core: I2C phase encoder for the SPI FIFO, N-plane stream, levels, demos, HUD, settings rows (V63ea, host-tested).'),
+'firmware/minespclone/esp8266_slc_i2s_regs.h':('cpp','SLC DMA + I2S register macros, SLC IRQ and audio-clock enable for the bare-metal nosdk8266 / nonos8266 I2S OLED transports (VNEXT).'),
+'firmware/minespclone/oled_2bit_i2s.h':('cpp','OLED grey over the ESP8266 I2S transmitter: phase stream -> one 32-bit word per SCL cycle (WS = SCL, DOUT = SDA), slot map + calibration, I2S dividers (VNEXT, host-tested).'),
 'firmware/minespclone/device_diagnostics.h':('cpp','RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing.'),
 'firmware/minespclone/device_scheduler_diagnostics.h':('none','Scheduler diagnostics hooks.'),
 'firmware/minespclone/device_font.h':('none','Device font adapter.'),
@@ -106,7 +108,7 @@ LOOKUP=[
 ('/files browser','device_files.h: filesApiList, filesApiRead, filesApiDownload, fileRoutes; tests in tests/files/'),
 ('Streaming failures and retries','world.h: chunkFail* helpers, streamRetryOneFailed, loadSubChunkResult; tests/cpp/streaming_failure_test.cpp'),
 ('Version numbers, changelog on merge','docs/changes/README.md, tools/release_bump.py, .github/workflows/version-bump.yml'),
-('Bare-metal ESP32 (nosdk32)','nosdk32/nosdk32_boot.c: call_start_cpu0, nosdk32_vspi_*, nosdk_flash_*; nosdk32/build-nosdk32.sh; shims in nosdk32/shim/'),
+('Bare-metal ESP32 (nosdk32)','nosdk32/nosdk32_boot.c: call_start_cpu0, nosdk32_clock_init, nosdk32_partitions_init, nosdk32_vspi_*, nosdk_flash_*; nosdk32/build-nosdk32.sh; shims in nosdk32/shim/'),
 ('Project status / roadmap','docs/DEVELOPMENT.md (live board, web/status.html), docs/ROADMAP.md'),
 ]
 def syms(path,mode):

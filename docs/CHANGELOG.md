@@ -1,3 +1,78 @@
+# V64ac — nosdk8266 free-heap indicator follows free()
+**Timestamp:** 2026-12-19 08:32 WITA (UTC+08:00)
+nosdk_free_heap_bytes() now adds the allocator free list (mallinfo fordblks) to the unused sbrk tail, so the heap indicator rises again after free(). Level 3 only (nosdk8266 compiles); not flashed.
+Details: [V64ac_nosdk-heap-free.md](version_history/V64ac_nosdk-heap-free.md)
+
+# V64ab — Grey OLED over I2S (I2S and I2S async transports)
+**Timestamp:** 2026-12-19 08:25 WITA (UTC+08:00)
+New OLED Grey Tuning transports I2S and I2S async for the SSD1306 grey modes on ESP8266 (OLED SDA on GPIO3 = I2S DOUT, SCL on GPIO2 = I2S WS). Host-tested and compiled on Arduino core 3.1.2; not run on hardware.
+Details: [V64ab_oled-i2s-transport.md](version_history/V64ab_oled-i2s-transport.md)
+
+# V64aa — Pages builds sim.wasm and sim-nosdk.wasm
+**Timestamp:** 2026-12-19 07:26 WITA (UTC+08:00)
+static.yml now builds the browser simulator (Emscripten sim.js + sim.wasm, WASI sim-nosdk.wasm) and deploys fresh copies to web/ on Pages. Both builds checked locally (emsdk 3.1.74, wasi-sdk 24).
+Details: [V64aa_pages-sim-wasm.md](version_history/V64aa_pages-sim-wasm.md)
+
+# V64z — nonos8266 links again (abort for _printf_float)
+**Timestamp:** 2026-12-19 02:25 WITA (UTC+08:00)
+nonos8266 defines abort(), which newlib's __assert_func needs once -u _printf_float is linked; the Pages build failed with "undefined reference to abort". Built here at 80 and 160 MHz.
+Details: [V64z_nonos-abort.md](version_history/V64z_nonos-abort.md)
+
+# V64y — Bare-metal bit-banged I2C keeps SCL low long enough
+**Timestamp:** 2026-12-19 02:18 WITA (UTC+08:00)
+nosdk8266 / nonos8266 OLED I2C (LovyanGFX shim) waits ~1 us with SCL low after setting SDA; at 320 MHz SCL low was 200-340 ns and SDA changed with the SCL rise, so the menu glitched. Capture-analysed, not compiled or flashed.
+Details: [V64y_bitbang-i2c-low-time.md](version_history/V64y_bitbang-i2c-low-time.md)
+
+# V64x — Bare-metal HSPI pins set up like the Arduino core
+**Timestamp:** 2026-12-19 02:06 WITA (UTC+08:00)
+nosdk8266 / nonos8266 set GPIO12..14 for HSPI the same way as the core's pinMode(SPECIAL) (open-drain off, GPIO output enable off, whole IOMUX register, so pull-down and sleep bits are cleared too) and clear IO_MUX_CONF bit 9 as SPIClass::setClockDivider. Fix for the weak SCK in the owner's capture; not compiled or flashed.
+Details: [V64x_hspi-pins-arduino-parity.md](version_history/V64x_hspi-pins-arduino-parity.md)
+
+# V64w — Version in cloud firmware file names
+**Timestamp:** 2026-12-19 01:00 WITA (UTC+08:00)
+Pages firmware binaries are now named minespclone_<version>_<target>_<mhz>mhz.bin (e.g. minespclone_V64w_nosdk_160mhz.bin); manifest.json gains a version field. Workflow-only, not run locally.
+Details: [V64w_versioned-firmware-names.md](version_history/V64w_versioned-firmware-names.md)
+
+# V64v — Bare-metal SPI clock matches Arduino; nonos8266 Timer1
+**Timestamp:** 2026-12-19 00:48 WITA (UTC+08:00)
+nosdk8266 / nonos8266 SPI1CLK now computed like the Arduino core (50 % SCK duty instead of 27 %); nonos8266 gets a real FRC1 Timer1 so grey OLED "SPI Async" runs. Capture-analysed, not compiled or flashed.
+Details: [V64v_spi-clock-arduino-parity.md](version_history/V64v_spi-clock-arduino-parity.md)
+
+# V64u — Print CPU frequency in boot log
+**Timestamp:** 2026-12-19 00:39 WITA (UTC+08:00)
+Serial boot log now prints a "[BOOT] CPU <n> MHz, flash <n> MHz" line. Not compiled or flashed.
+Details: [V64u_boot-cpu-freq.md](version_history/V64u_boot-cpu-freq.md)
+
+# V64t — Web flasher compressed transfer
+**Timestamp:** 2026-12-19 00:00 WITA (UTC+08:00)
+web/flasher.html gets a "Compressed" checkbox (on by default). ESP8266 uploads the esptool flasher stub to RAM then flashes zlib-compressed data (FLASH_DEFL_*); ESP32 uses the ROM's own deflate. Unchecked = raw as before. Not tested on hardware.
+Details: [V64t_flasher-compressed.md](version_history/V64t_flasher-compressed.md)
+
+# V64s — Web flasher baud rate picker
+**Timestamp:** 2026-12-18 23:54 WITA (UTC+08:00)
+web/flasher.html gets a Flash baud selector (115200-1500000, default 460800) using the ROM CHANGE_BAUDRATE command, with fallback to 115200; monitor stays at 115200. Not tested on hardware.
+Details: [V64s_flasher-baud-picker.md](version_history/V64s_flasher-baud-picker.md)
+
+# V64r — nosdk8266 boot crash fix (LoadStoreError emulation)
+**Timestamp:** 2026-12-18 20:25 WITA (UTC+08:00)
+nosdk8266 now emulates byte/halfword loads and stores to flash/IRAM, fixing "Fatal exception (3)" at boot on hardware. Compiled only; not flashed.
+Details: [V64r_nosdk8266-non32xfer.md](version_history/V64r_nosdk8266-non32xfer.md)
+
+# V64q — Credit digitake's ESP8266 emulator
+**Timestamp:** 2026-12-18 17:54 WITA (UTC+08:00)
+About > Thanks to and the README credits name digitake/esp8266-emulator, which the emulator boot checks (and the owner's fork) are built on. Host test only.
+Details: [V64q_credit-digitake-emulator.md](version_history/V64q_credit-digitake-emulator.md)
+
+# V64p — Fix the nonos8266 build after the nosdk8266 HSPI change
+**Timestamp:** 2026-12-18 06:22 WITA (UTC+08:00)
+nonos8266 failed to compile from V64m (Pages deploy skipped) because it shares nosdk8266/shim/SPI.h and LovyanGFX.hpp, which pulled in nosdk8266's Arduino.h. nonos8266 now has the SPI1 register map, nosdk_periph_mhz and nosdk_spi_clk_reg; SPI.h includes <Arduino.h>. Compiles; not run on hardware.
+Details: [V64p_nonos8266-shared-spi-shim.md](version_history/V64p_nonos8266-shared-spi-shim.md)
+
+# V64o — nosdk32 SPIRead ROM address fix, LittleFS/EEPROM from the partition table
+**Timestamp:** 2026-12-18 06:10 WITA (UTC+08:00)
+nosdk32 linked SPIRead to 0x40062e60 (esp_rom_spiflash_write_encrypted_disable), so every LittleFS read returned the address instead of data and LittleFS never mounted ("Flash offline"). Now 0x40062ed8 (esp_rom_spiflash_read). LittleFS and EEPROM now come from the ESP32 partition table (default, huge_app, custom). Checked in esp-emu; not on hardware yet.
+Details: [V64o_nosdk32-spiread-addr.md](version_history/V64o_nosdk32-spiread-addr.md)
+
 # V64n — Arduino-ESP32 core 2.x envs build with C++17
 **Timestamp:** 2026-12-18 06:01 WITA (UTC+08:00)
 esp32_core2_* envs now pass -std=gnu++17 (core 2.x defaults to gnu++11), fixing the first Pages build of V64l, which failed in the core 2.x job and so skipped the whole Pages deploy.

@@ -2,10 +2,11 @@
 // Upstream LittleFS v2.9.3 (BSD-3-Clause, ARMmbed/littlefs-project) wrapper
 // for Minespclone nosdk8266 over bare-metal SPI flash (nosdk_flash_*).
 //
-// Flash partition (4 MiB ESP8266 default: 0x200000..0x3F7FFF = 2,016 KiB):
-//   - Base sector: 512 (0x200000)
+// Flash area: the first data partition of subtype spiffs (0x82) or littlefs (0x83) in the ESP32
+// partition table at 0x8000, so Arduino default.csv, huge_app.csv and custom tables all work
+// (nosdk32_partitions_init() in nosdk32_boot.c). With no valid table it falls back to the old
+// fixed area 0x200000..0x3F7FFF (504 blocks).
 //   - Block size:  4096 B (4 KiB SPI flash erase sector)
-//   - Block count: 504 (2,016 KiB usable; leaves 0x3FB000 EEPROM & 0x3FC000 RF cal untouched)
 //   - Read/prog/cache size: 256 B (4-byte aligned for SPIRead/SPIWrite), lookahead: 16 B
 //
 // Unlimited files (bounded only by free flash space), full wear leveling,
@@ -15,12 +16,8 @@
 #include <Arduino.h>
 #include "../../nosdk8266/littlefs/lfs.h"
 
-#ifndef NOSDK_FS_BASE_SECTOR
-#define NOSDK_FS_BASE_SECTOR 512u   /* 0x200000 on 4 MiB flash */
-#endif
-#ifndef NOSDK_FS_BLOCK_COUNT
-#define NOSDK_FS_BLOCK_COUNT 504u   /* 504 x 4 KiB = 2,016 KiB (0x200000..0x3F7FFF) */
-#endif
+#define NOSDK_FS_BASE_SECTOR nosdk32_fs_base_sector
+#define NOSDK_FS_BLOCK_COUNT nosdk32_fs_block_count
 
 enum SeekMode { SeekSet = 0, SeekCur = 1, SeekEnd = 2 };
 

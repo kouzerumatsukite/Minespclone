@@ -384,6 +384,9 @@ static const char menu_about_text[] PROGMEM =
   "  ESP32 Arduino cores\n"
   "* LEST, Jonathan Field\n"
   "  (MIT): renderer ideas\n"
+  "* digitake: ESP8266\n"
+  "  emulator, our boot\n"
+  "  tests run on it\n"
   "\n"
   "-- A note from Gemini --\n"
   "I was here at V1 when\n"
@@ -1162,7 +1165,7 @@ MENU_VAL(mvO2Gameplay) {
   oled2::settingsLoad();
   if (!oled2::gameplay) return MENU_STR("OFF");
   if (oled2::gameplay_failed) return MENU_STR("ON (failed)");
-  return MENU_FMT("ON %ub %s", (unsigned)oled2::saved.bits, oled2::saved.transport == oled2::T_SPI_ASYNC ? "ASY" : oled2::saved.transport == oled2::T_SPI ? "SPI" : "I2C");
+  return MENU_FMT("ON %ub %s", (unsigned)oled2::saved.bits, oled2::transportTag(oled2::saved.transport));
 }
 MENU_ACT(maO2Gameplay) {
   (void)in;
