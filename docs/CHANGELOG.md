@@ -1,3 +1,8 @@
+# V64ac — nosdk8266 free-heap indicator follows free()
+**Timestamp:** 2026-12-19 08:32 WITA (UTC+08:00)
+nosdk_free_heap_bytes() now adds the allocator free list (mallinfo fordblks) to the unused sbrk tail, so the heap indicator rises again after free(). Level 3 only (nosdk8266 compiles); not flashed.
+Details: [V64ac_nosdk-heap-free.md](version_history/V64ac_nosdk-heap-free.md)
+
 # V64ab — Grey OLED over I2S (I2S and I2S async transports)
 **Timestamp:** 2026-12-19 08:25 WITA (UTC+08:00)
 New OLED Grey Tuning transports I2S and I2S async for the SSD1306 grey modes on ESP8266 (OLED SDA on GPIO3 = I2S DOUT, SCL on GPIO2 = I2S WS). Host-tested and compiled on Arduino core 3.1.2; not run on hardware.
