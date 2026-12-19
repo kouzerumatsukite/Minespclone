@@ -11,7 +11,7 @@
 #include <stdint.h>
 
 enum DisplayMode : uint8_t { DISPLAY_TFT = 0, DISPLAY_OLED = 1, DISPLAY_DUAL = 2 };
-enum DisplayWiring : uint8_t { WIRING_NONE = 0, WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2C_DEFAULT };
+enum DisplayWiring : uint8_t { WIRING_NONE = 0, WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2C_DEFAULT, WIRING_I2S_HEADER };   // VNEXT: I2S header = SDA GPIO3 (I2S DOUT), SCL GPIO2 (I2S WS)
 
 #ifndef MINESPCLONE_DISPLAY
   #if defined(MINESPCLONE_SSD1306_MENU_ONLY) && MINESPCLONE_SSD1306_MENU_ONLY
@@ -39,7 +39,9 @@ static inline const char* displayModeName() {
 }
 // Only the SPI-header wiring can later drive the panel from the SPI FIFO (2-bit mode).
 static inline bool displayOled2BitCapable() { return display_mode == DISPLAY_OLED && display_wiring == WIRING_SPI_HEADER; }
+// VNEXT: the I2S wiring (OLED on GPIO3 / GPIO2) drives the same grey modes through the I2S transmitter instead.
+static inline bool displayOledI2sCapable() { return display_mode == DISPLAY_OLED && display_wiring == WIRING_I2S_HEADER; }
 static inline const char* displayWiringName(uint8_t w) {
   return w == WIRING_SPI_HEADER ? "on the SPI header" : w == WIRING_DUAL ? "on the dual pins"
-       : w == WIRING_I2C_DEFAULT ? "on the I2C default pins" : "not found";
+       : w == WIRING_I2C_DEFAULT ? "on the I2C default pins" : w == WIRING_I2S_HEADER ? "on the I2S pins" : "not found";
 }

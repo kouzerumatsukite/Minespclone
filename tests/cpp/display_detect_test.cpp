@@ -47,12 +47,12 @@ struct SimPanel {
 };
 // One simulated panel per wiring; at most one is switched on per boot (a board has one OLED).
 // W_SWAPPED: the dual pair with SDA/SCL swapped (D6/D4, the pre-V63bs wiring, no longer supported since V63cq).
-enum { W_HEADER, W_DUAL, W_I2C, W_SUPPORTED, W_SWAPPED = W_SUPPORTED, W_COUNT };
+enum { W_HEADER, W_DUAL, W_I2S, W_I2C, W_SUPPORTED, W_SWAPPED = W_SUPPORTED, W_COUNT };
 static SimPanel panel[W_COUNT];
-static const int PIN_SDA[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_SSD1306_SDA, MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_SSD1306_SCL};
-static const int PIN_SCL[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SCL, MINESPCLONE_SSD1306_SCL, MINESPCLONE_OLED_I2C_SCL, MINESPCLONE_SSD1306_SDA};
-static const uint8_t WIRING_OF[W_COUNT] = {WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2C_DEFAULT, WIRING_NONE};
-static const char* const W_NAME[W_COUNT] = {"D7/D6 header", "D4/D6 dual", "D2/D1 i2c", "D6/D4 swapped"};
+static const int PIN_SDA[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_SSD1306_SDA, MINESPCLONE_OLED_I2S_SDA, MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_SSD1306_SCL};
+static const int PIN_SCL[W_COUNT] = {MINESPCLONE_OLED_SPECIAL_SCL, MINESPCLONE_SSD1306_SCL, MINESPCLONE_OLED_I2S_SCL, MINESPCLONE_OLED_I2C_SCL, MINESPCLONE_SSD1306_SDA};
+static const uint8_t WIRING_OF[W_COUNT] = {WIRING_SPI_HEADER, WIRING_DUAL, WIRING_I2S_HEADER, WIRING_I2C_DEFAULT, WIRING_NONE};
+static const char* const W_NAME[W_COUNT] = {"D7/D6 header", "D4/D6 dual", "RX/D4 i2s", "D2/D1 i2c", "D6/D4 swapped"};
 // TFT safety: CS may only go low once the other wirings are done (the I2C-default pair is CS/DC and goes last),
 // and the TFT's SCK is never touched.
 static bool cs_seen_low = false, cs_low_early = false, sck_moved = false;
@@ -115,6 +115,7 @@ int main() {
       if (want != DISPLAY_TFT) { CHECK(display_oled_sda == sda); CHECK(display_oled_scl == scl); CHECK(display_oled_addr == wantAddr); }
       CHECK(totalAcks() == (answers ? 1 : 0));                     // exactly the right panel answered, once
       CHECK(displayOled2BitCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_SPI_HEADER));
+      CHECK(displayOledI2sCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_I2S_HEADER));   // VNEXT
     }
   }
   // D6/D4 is the dual pair swapped: no probe may make that panel answer, so the board falls back to TFT only.

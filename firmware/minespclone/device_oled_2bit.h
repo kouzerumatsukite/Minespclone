@@ -7,6 +7,7 @@
 // The SPI Async transport calls the stream producer from a Timer1 interrupt: keep it in IRAM on the device.
 #if defined(ESP8266) && !defined(MINESPCLONE_HOST_MOCK) && !defined(OLED2_ISR)
 #define OLED2_ISR IRAM_ATTR
+#define OLED2_PAGED_ONLY 1
 #endif
 #include "oled_2bit_core.h"
 
@@ -35,6 +36,7 @@ static void probeStop();                   // SPI transports need the OLED on th
 static void settingsLoad();
 static bool settingsSave();
 static const char* transportName(uint8_t t);
+static const char* transportTag(uint8_t t);
 
 // V63ia: Grey Settings, the tuning rows as an ordinary menu page (OLED Special Mode > Grey Settings), so they can be
 // changed without starting grey mode. The page walks the same row list as the demo HUD (rowVisible / rowText /

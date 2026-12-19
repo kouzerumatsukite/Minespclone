@@ -68,6 +68,8 @@ g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/bayer42_test.cpp -o "$T/mi
 "$T/minespclone_bayer42" | tail -1
 g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/oled2_stream_test.cpp -o "$T/minespclone_oled2_stream"   # V63dz 2-bit stream
 "$T/minespclone_oled2_stream" | tail -1
+g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/oled2_i2s_test.cpp -o "$T/minespclone_oled2_i2s"   # VNEXT I2S transport
+"$T/minespclone_oled2_i2s" | tail -1
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/oled2_menu_test.cpp -o "$T/minespclone_oled2_menu"   # V63dz OLED Special Mode
 "$T/minespclone_oled2_menu"
 g++ -std=gnu++17 -w -O0 -fsanitize=address,undefined -Itests/ui/mock -I. tests/ui/oled2_settings_menu_test.cpp -o "$T/minespclone_oled2_settings"   # V63ia Grey Settings page

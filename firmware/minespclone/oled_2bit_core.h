@@ -256,6 +256,14 @@ static const uint16_t PLANE_BYTES = 1024;
 // V63fx: grey planes 1..3 hold only the 6 game pages (the HUD is white or black, the same in every plane, so all planes
 // send plane 0's HUD pages).
 static const uint16_t GAME_PAGES = 6, GAME_PLANE_BYTES = GAME_PAGES * 128;
+// VNEXT: the firmware always streams page by page (buildStreams sets paged); the one-transaction path is kept for the host
+// stream tests only. On the device (OLED2_PAGED_ONLY, defined with OLED2_ISR) it is compiled out of the interrupt code:
+// IRAM was down to ~700 B free.
+#ifdef OLED2_PAGED_ONLY
+#define OLED2_IS_PAGED true
+#else
+#define OLED2_IS_PAGED paged
+#endif
 struct PlaneStream {
   const uint8_t* head[MAX_PLANES] = {}; uint16_t headLen[MAX_PLANES] = {};
   const uint8_t* plane[2][MAX_PLANES] = {};
@@ -335,7 +343,7 @@ struct PlaneStream {
       }
       else if (preLen && !pre_done && (!pre_after || parked)) { if ((uint32_t)(now - pre_t0) < pre_hold_cycles) break; pre_done = true; }
       else if (hp < headLen[cur]) out[n++] = head[cur][hp++];
-      else if (paged && pj < 8) {                       // V63et: page by page
+      else if (OLED2_IS_PAGED && pj < 8) {                       // V63et: page by page
         const uint8_t pg = page_rev ? (uint8_t)(7 - pj) : pj;
         if (pphase == 0 && pj == release_page && up < unparkLen[cur]) { out[n++] = unpark[cur][up++]; if (up == unparkLen[cur]) show_t0 = now; }
         else if (pphase == 0 && hud_skip && !hud_now && ((hud_pages >> (vflip ? 7 - pg : pg)) & 1)) { ++pj; continue; }   // V63fy: HUD page kept in the panel RAM
@@ -351,11 +359,11 @@ struct PlaneStream {
         }
         else { if (ph < tailLen) out[n++] = tail[ph++]; if (ph >= tailLen) { pphase = 0; ph = 0; ++pj; } }
       }
-      else if (!paged && dp < PLANE_BYTES) {
+      else if (!OLED2_IS_PAGED && dp < PLANE_BYTES) {
         if (max - n < 7) break;
         expandByte(byteAt(dp), out + n); n += 7; ++dp;
       }
-      else if (!paged && tp < tailLen) out[n++] = tail[tp++];
+      else if (!OLED2_IS_PAGED && tp < tailLen) out[n++] = tail[tp++];
       else if (up < unparkLen[cur]) { out[n++] = unpark[cur][up++]; if (up == unparkLen[cur]) show_t0 = now; }
       else if (unparkLen[cur] && !show_done) { if ((uint32_t)(now - show_t0) < (per_plane_time ? show_k[cur] : show_cycles)) break; show_done = true; }
       else if (pre_after && pp < preLen) { out[n++] = pre[pp++]; if (pp == preLen) { pre_t0 = now; parked = true; mp = 0; mid_done = false; } }
@@ -505,7 +513,15 @@ static const uint8_t PROBE_A[4] = {0xE4, 0xE4, 0xE4, 0xE4}, PROBE_B[1] = {0x1B},
 
 // ---------------------------------------------------------------- settings --------------------------------------------
 // Saved in /oled2.cfg only when the demo's "Apply settings?" is answered Yes; gameplay uses the saved copy.
-enum Transport : uint8_t { T_I2C = 0, T_SPI, T_SPI_ASYNC, T_COUNT };
+// VNEXT: T_I2S / T_I2S_ASYNC (appended: saved indices stay valid) = the same stream through the ESP8266 I2S transmitter
+// (WS = SCL on GPIO2, DOUT = SDA on GPIO3, oled_2bit_i2s.h). A board offers either the SPI pair or the I2S pair, never both:
+// fast_family says which one the Transport row cycles through.
+enum Transport : uint8_t { T_I2C = 0, T_SPI, T_SPI_ASYNC, T_I2S, T_I2S_ASYNC, T_COUNT };
+enum FastFamily : uint8_t { FAM_SPI = 0, FAM_I2S = 1 };
+static uint8_t fast_family = FAM_SPI;                    // set by the device from the wiring (spiAvailable())
+static inline bool transportAsync(uint8_t t) { return t == T_SPI_ASYNC || t == T_I2S_ASYNC; }
+static inline bool transportI2s(uint8_t t) { return t == T_I2S || t == T_I2S_ASYNC; }
+static inline bool transportSpi(uint8_t t) { return t == T_SPI || t == T_SPI_ASYNC; }
 // V63eh: slower choices, 400 kHz default (the owner found 2 MHz too fast). A data byte + ACK is 28 phases (one per
 // SPI clock in dual mode), so the I2C bit rate is about clock * 9 / 28: 400 kHz -> ~129 kHz, 1.25 MHz -> ~400 kHz.
 // V63ff: every clock the ESP8266's SPI can make exactly, 80 MHz / n: the owner asked for all of them (80/2..80/5 and
@@ -958,7 +974,6 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
                                                    "P2 Mux high", "P2 Offset", "P2 Start", "P2 Time", "P2 Back", "P3 Mux high", "P3 Offset", "P3 Start", "P3 Time", "P3 Back"};
   if (r < R_COUNT) copyP(label, ln, LABELS[r]); else copyP(label, ln, PSTR("?"));
   // V63fh: every text and format below lives in flash (PSTR); %s arguments are RAM copies.
-  const bool spi = s.transport != T_I2C;
   if (rowPage(r) != PAGE_MAIN) {                        // V63hv: plane k's page
     const unsigned k = rowPage(r);
     switch (rowPageItem(r)) {
@@ -977,9 +992,9 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_DEMO: { char nm[14]; copyP(nm, sizeof nm, DEMO_NAMES[s.demo % D_COUNT]); snprintf_P(value, vn, PSTR("%u %s"), (unsigned)s.demo, nm); break; }
     case R_BITS: snprintf_P(value, vn, PSTR("%u bit"), (unsigned)s.bits); break;
     case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.contrast[r - R_PLANE0]); break;
-    case R_TRANSPORT: copyP(value, vn, s.transport == T_SPI ? PSTR("SPI") : s.transport == T_SPI_ASYNC ? PSTR("SPI async") : spiOk ? PSTR("I2C") : PSTR("I2C only")); break;
+    case R_TRANSPORT: copyP(value, vn, s.transport == T_SPI ? PSTR("SPI") : s.transport == T_SPI_ASYNC ? PSTR("SPI async") : s.transport == T_I2S ? PSTR("I2S") : s.transport == T_I2S_ASYNC ? PSTR("I2S async") : spiOk ? PSTR("I2C") : PSTR("I2C only")); break;
     case R_SPI_CLOCK:
-      if (!spi) { copyP(value, vn, PSTR("n/a")); break; }
+      if (!transportSpi(s.transport)) { copyP(value, vn, PSTR("n/a")); break; }   // VNEXT: I2S uses the I2C speed row
       { const uint32_t hz = spiClockHz(s.spi_clock);   // "400 kHz", "1.25 MHz", "3.2 MHz", "26.67 MHz", "40 MHz"
         if (hz < 1000000UL) { snprintf_P(value, vn, PSTR("%lu kHz"), (unsigned long)(hz / 1000UL)); break; }
         const uint32_t c = (hz + 5000UL) / 10000UL;      // hundredths of a MHz, rounded
@@ -988,14 +1003,14 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
         else snprintf_P(value, vn, PSTR("%lu.%02lu MHz"), (unsigned long)(c / 100U), (unsigned long)(c % 100U)); }
       break;
     case R_I2C_CLOCK:                                   // V63fl
-      if (spi) copyP(value, vn, PSTR("n/a"));
+      if (transportSpi(s.transport)) copyP(value, vn, PSTR("n/a"));
       else { const uint32_t k = i2cClockHz(s.i2c_clock) / 1000UL;
              if (k < 1000UL) snprintf_P(value, vn, PSTR("%lu kHz"), (unsigned long)k);
              else if (k % 1000UL) snprintf_P(value, vn, PSTR("%lu.%lu MHz"), (unsigned long)(k / 1000UL), (unsigned long)(k % 1000UL / 100UL));
              else snprintf_P(value, vn, PSTR("%lu MHz"), (unsigned long)(k / 1000UL)); }
       break;
-    case R_LINES: copyP(value, vn, spi ? (s.sda_swap ? PSTR("Swapped") : PSTR("Normal")) : PSTR("n/a")); break;
-    case R_BUFFER: copyP(value, vn, s.transport == T_SPI_ASYNC ? (s.double_buf ? PSTR("Double") : PSTR("Single")) : PSTR("n/a")); break;
+    case R_LINES: copyP(value, vn, transportSpi(s.transport) ? (s.sda_swap ? PSTR("Swapped") : PSTR("Normal")) : PSTR("n/a")); break;
+    case R_BUFFER: copyP(value, vn, transportAsync(s.transport) ? (s.double_buf ? PSTR("Double") : PSTR("Single")) : PSTR("n/a")); break;
     case R_PLANE_TIME: planeTimeText(s.plane_t10, value, vn); if (planeTimeOwn(s)) appendP(value, vn, PSTR(" *")); break;   // V63hv: * = a plane has its own
     case R_SCAN: copyP(value, vn, s.scan_flip ? PSTR("Down (C8)") : PSTR("Up (C0)")); break;   // V63en
     case R_OFFSET: snprintf_P(value, vn, PSTR("%u (D3 %02X)"), (unsigned)s.disp_offset, (unsigned)s.disp_offset); break;   // V63ex
@@ -1085,9 +1100,15 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
       if (v > 255) v = 255; if (v < 0) v = 0;
       s.contrast[r - R_PLANE0] = (uint8_t)v; return CH_HEADS;
     }
-    case R_TRANSPORT: s.transport = spiOk ? (uint8_t)wrap(s.transport + d, 0, T_COUNT - 1) : (uint8_t)T_I2C; return CH_RESTART;
-    case R_I2C_CLOCK: s.i2c_clock = (uint8_t)wrap(s.i2c_clock + d, 0, I2C_CLOCK_COUNT - 1); return s.transport == T_I2C ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63fl
-    case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, SPI_CLOCK_COUNT - 1); return s.transport != T_I2C ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63ff: re-init the panel at each clock
+    case R_TRANSPORT: {                                 // VNEXT: I2C, then the board's fast pair (SPI, SPI async or I2S, I2S async)
+      static const uint8_t SEQ[2][3] = {{T_I2C, T_SPI, T_SPI_ASYNC}, {T_I2C, T_I2S, T_I2S_ASYNC}};
+      if (!spiOk) { s.transport = T_I2C; return CH_RESTART; }
+      const uint8_t* q = SEQ[fast_family == FAM_I2S ? 1 : 0];
+      int at = 0; for (int i = 0; i < 3; ++i) if (q[i] == s.transport) at = i;   // another family's value starts at I2C
+      s.transport = q[wrap(at + d, 0, 2)]; return CH_RESTART;
+    }
+    case R_I2C_CLOCK: s.i2c_clock = (uint8_t)wrap(s.i2c_clock + d, 0, I2C_CLOCK_COUNT - 1); return (s.transport == T_I2C || transportI2s(s.transport)) ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63fl
+    case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, SPI_CLOCK_COUNT - 1); return transportSpi(s.transport) ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63ff: re-init the panel at each clock
     case R_SCAN: s.scan_flip ^= 1; return CH_SETUP | CH_DRAW;   // V63en: C0h/C8h, planes mirrored to match
     case R_WORDER:                                      // V63fw: pages forward <-> pages reversed
       s.write_rev = s.write_rev == WM_PAGES_REV ? WM_PAGES_FWD : WM_PAGES_REV; (void)d;
@@ -1098,8 +1119,8 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
       s.show_mask = (uint8_t)((s.show_mask & ~all) | wrap(showMaskFor(s.show_mask, s.bits) + d, 1, all));
       return CH_HEADS;
     }
-    case R_LINES: s.sda_swap ^= 1; return s.transport != T_I2C ? CH_RESTART : CH_NONE;
-    case R_BUFFER: s.double_buf ^= 1; return s.transport == T_SPI_ASYNC ? CH_RESTART : CH_NONE;
+    case R_LINES: s.sda_swap ^= 1; return transportSpi(s.transport) ? CH_RESTART : CH_NONE;
+    case R_BUFFER: s.double_buf ^= 1; return transportAsync(s.transport) ? CH_RESTART : CH_NONE;
     case R_PLANE_TIME: s.plane_t10 = planeTimeStep(s.plane_t10, d); return CH_HEADS;
     case R_MUX: s.mux_sync = (uint8_t)wrap(s.mux_sync + d, MUX_OFF, MUX_PARKW); return CH_HEADS;
     case R_PSUB0: case R_PSUB1: case R_PSUB2: case R_PSUB3: return CH_NONE;   // V63hv: opened, not changed
