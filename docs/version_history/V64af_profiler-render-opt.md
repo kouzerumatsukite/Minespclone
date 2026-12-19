@@ -1,7 +1,7 @@
----
-title: Profiler-guided renderer and nosdk8266 shim optimizations
-summary: Cut per-chunk division, 64-bit inner-loop multiplies, out-of-line flash calls, and HSPI window overhead across the four renderers (+0 B IRAM / +0 B DRAM on nosdk8266; Vertical Sweep 16.6 -> 21.3 FPS in esp8266emu).
----
+# V64af — Profiler-guided renderer and nosdk8266 shim optimizations
+
+**Timestamp:** 2026-12-19 20:47 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Targeted optimizations guided by CPU and Flash iCache call-stack profiling of `nosdk8266` (`MAIN_MHZ=160 FLASH_MHZ=40`) in `esp8266emu` with demangled ELF/MAP symbols:
 
 - **`world.h` (`getRingColumn`)**: replaced the two runtime `% active_cols_xz` divisions (`__divsi3` / `__modsi3` calls) with leaf subtraction/addition wrap loops, eliminating both the stack frame and divider calls on every chunk lookup (previously 6.6% CPU in HDDA Ray).

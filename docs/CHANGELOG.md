@@ -1,3 +1,8 @@
+# V64af — Profiler-guided renderer and nosdk8266 shim optimizations
+**Timestamp:** 2026-12-19 20:47 WITA (UTC+08:00)
+Cut per-chunk division, 64-bit inner-loop multiplies, out-of-line flash calls, and HSPI window overhead across the four renderers (+0 B IRAM / +0 B DRAM on nosdk8266; Vertical Sweep 16.6 -> 21.3 FPS in esp8266emu).
+Details: [V64af_profiler-render-opt.md](version_history/V64af_profiler-render-opt.md)
+
 # V64ae — Pages builds per flash clock + web flasher picker
 **Timestamp:** 2026-12-19 11:21 WITA (UTC+08:00)
 Pages workflow builds nosdk8266 and nonos8266 at flash 80/40/20 MHz for every CPU frequency; manifest gets flash_mhz and the web flasher has a Flash MHz row. Workflow YAML and manifest generation checked locally, never run on Actions.
