@@ -1,9 +1,11 @@
 // V64ab: OLED grey modes over the ESP8266 I2S transmitter (firmware/minespclone/oled_2bit_i2s.h).
-// The phase stream (oled_2bit_core.h) is transcoded into 32-bit I2S words, the words are expanded into the 32 BCK slots
-// of each frame (WS low for slots 0..15 = SCL low, high for 16..31 = SCL high, SDA = the bit the slot map names) and a
-// model I2C slave decodes that waveform. It must see exactly the transactions (bytes, START/STOP boundaries) the same
+// The phase stream (oled_2bit_core.h) is transcoded into 32-bit I2S words and the words are played out the way the
+// pins show them (VNEXT: espemu's hwtest11 I2S model and a logic capture of a real board agree): each word sends bits
+// 31..16 while WS is high, then bits 15..0 while WS is low, most significant bit first, with WS leading the data by
+// `lag` slots (1 with the core's TRANS_MSB_SHIFT). WS is SCL, so a frame (SCL low, then SCL high) spans two words.
+// A model I2C slave decodes that waveform. It must see exactly the transactions (bytes, START/STOP boundaries) the same
 // slave sees on the phase stream itself, with SDA changing only while SCL is low except at START/STOP and at least
-// 4 slots away from every SCL edge. Also: slot maps (default, reversed, LSB first), calibration analysis, dividers.
+// 4 slots away from every SCL edge. Also: the probe check (probeLag), dividers, idle frames, Transport row.
 //   g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/cpp/oled2_i2s_test.cpp -o /tmp/t && /tmp/t
 #include <cstdio>
 #include <cstdlib>
@@ -30,20 +32,17 @@ struct Slave {                                          // decodes (sda, scl) sa
     psda = sda; pscl = scl;
   }
 };
-// Expand words into slot samples and decode; also check SDA edges stay clear of SCL edges.
-static void feedWords(Slave& sl, const vector<uint32_t>& words, const SlotMap& m, int& edgeViol) {
+// Play words out slot by slot as the pins do and decode; also check SDA edges stay clear of SCL (= WS) edges.
+static void feedWords(Slave& sl, const vector<uint32_t>& words, int lag, int& edgeViol) {
   int lastSda = 1;
-  for (uint32_t w : words) {
-    int sda[32];
-    for (int s = 0; s < 32; ++s) sda[s] = (w >> m.bitOf[s]) & 1;
-    for (int s = 0; s < 32; ++s) {
-      const int scl = s >= 16;
-      // an SDA change at slot s while SCL changes within 4 slots (s % 16 < 4 or >= 12 around the edges) is a violation,
-      // except data changes are at slot 8 of a half
-      if (sda[s] != lastSda) { const int r = s % 16; if (r != 8) ++edgeViol; }
-      lastSda = sda[s];
-      sl.sample(sda[s], scl);
-    }
+  const long n = (long)words.size() * 32;
+  for (long t = 0; t < n; ++t) {
+    const uint32_t w = words[(size_t)(t / 32)];
+    const int sda = (int)((w >> (31 - (t % 32))) & 1U);
+    const int scl = ((t + lag) % 32) < 16 ? 1 : 0;      // WS high while the high half-word goes out
+    if (sda != lastSda) { const int r = (int)((t + lag) % 16); if (r < 4 || r > 12) ++edgeViol; }
+    lastSda = sda;
+    sl.sample(sda, scl);
   }
 }
 int main() {
@@ -52,9 +51,8 @@ int main() {
   for (auto& p : P) for (auto& b : p) b = (uint8_t)rand();
   const uint8_t contrast[4] = {255, 128, 64, 32};
   static uint8_t buf[MAX_PLANES * HEAD_CAP + TAIL_CAP];
-  SlotMap maps[3]; maps[0].setDefault();
-  for (int s = 0; s < 32; ++s) { maps[1].bitOf[s] = (uint8_t)(31 - maps[0].bitOf[s]); maps[2].bitOf[s] = (uint8_t)((s + 5) % 32); }
-  for (int mi = 0; mi < 3; ++mi)
+  SlotMap map; map.setDefault();
+  for (int lag = 0; lag <= 1; ++lag)
   for (int order = 0; order <= 1; ++order)
     for (int n = 1; n <= 3; ++n)
       for (int idle = 0; idle <= 1; ++idle) {
@@ -64,7 +62,7 @@ int main() {
         st.tail = buf + MAX_PLANES * HEAD_CAP; st.tailLen = buildTail(buf + MAX_PLANES * HEAD_CAP, TAIL_CAP);
         for (int k = 0; k < MAX_PLANES; ++k) st.plane[0][k] = P[k];
         st.begin(false, (uint8_t)n);
-        i2s::Transcoder tc; tc.reset(); tc.w.build(maps[mi]); tc.idle_frames = (uint8_t)idle;
+        i2s::Transcoder tc; tc.reset(); tc.w.build(map); tc.idle_frames = (uint8_t)idle;
         Slave ref, got; vector<uint32_t> words; uint8_t chunk[64]; size_t c;
         while ((c = st.next(chunk, 64, 0)) != 0) {
           for (size_t i = 0; i < c; ++i) for (int p = 0; p < 4; ++p) {
@@ -74,7 +72,8 @@ int main() {
           for (size_t i = 0; i < c; ++i) { i2s::pushStreamByte(tc, chunk[i], (uint8_t)order); while (tc.avail()) words.push_back(tc.pop()); }
         }
         tc.flushPending(); while (tc.avail()) words.push_back(tc.pop());
-        int edgeViol = 0; feedWords(got, words, maps[mi], edgeViol);
+        words.push_back(tc.idleWord()); words.push_back(tc.idleWord());   // the last high half goes out with the idle words
+        int edgeViol = 0; feedWords(got, words, lag, edgeViol);
         CHECK(ref.tx.size() == (size_t)(2 * n));
         CHECK(got.tx == ref.tx);
         CHECK(got.acks.size() == ref.acks.size());
@@ -87,7 +86,7 @@ int main() {
       }
   // idle word: SDA stays high, SCL clocks, nothing decodes
   { SlotMap m; m.setDefault(); i2s::Transcoder tc; tc.reset(); tc.w.build(m);
-    Slave sl; vector<uint32_t> w(50, tc.idleWord()); int ev = 0; feedWords(sl, w, m, ev);
+    Slave sl; vector<uint32_t> w; for (int i = 0; i < 50; ++i) w.push_back(tc.idleWord()); int ev = 0; feedWords(sl, w, 1, ev);
     CHECK(sl.tx.empty() && ev == 0); }
   // STOP followed by START (high half would need three levels): START moves to the next frame, idle frames in between
   { SlotMap m; m.setDefault(); i2s::Transcoder tc; tc.reset(); tc.w.build(m); tc.idle_frames = 2; vector<uint32_t> w;
@@ -97,7 +96,8 @@ int main() {
     ph(0, 0); ph(0, 1); ph(1, 1); ph(1, 1); ph(0, 1);                               // STOP, START in one high run
     for (int i = 0; i < 8; ++i) { ph(i ? 1 : 0, 0); ph(1, 0); ph(1, 1); }
     ph(1, 0); ph(0, 0); ph(0, 1); ph(0, 0); ph(0, 1); ph(1, 1); tc.flushPending(); while (tc.avail()) w.push_back(tc.pop());
-    Slave sl; int ev = 0; feedWords(sl, w, m, ev);
+    w.push_back(tc.idleWord()); w.push_back(tc.idleWord());
+    Slave sl; int ev = 0; feedWords(sl, w, 1, ev);
     CHECK(sl.tx.size() == 2 && sl.tx[0].size() == 1 && sl.tx[0][0] == 0x00 && sl.tx[1].size() == 1 && sl.tx[1][0] == 0xFF && ev == 0); }
   // bus-free idle frames
   CHECK(i2s::idleFramesFor(400000) == 0 && i2s::idleFramesFor(1000000) == 1 && i2s::idleFramesFor(2000000) >= 2);
@@ -106,25 +106,23 @@ int main() {
     CHECK(d.sclHz == 5000000UL / ((uint32_t)d.d1 * d.d2));
     d = i2s::dividersFor(2000000); CHECK((uint32_t)d.d1 * d.d2 >= 4);
     d = i2s::dividersFor(1); CHECK(d.sclHz < 100000 && d.d1 <= 63 && d.d2 <= 63); }
-  // calibration: synthesize WS / SDA samples (12 per slot) for a word with one bit set, for each map
-  for (int mi = 0; mi < 3; ++mi) {
-    auto probe = [&](int bit, int lag) {
-      vector<uint8_t> s; const SlotMap& m = maps[mi];
-      for (int f = 0; f < 3; ++f) for (int sl = 0; sl < 32; ++sl) for (int k = 0; k < 12; ++k) {
-        const int src = (sl - lag + 32) % 32;           // the data lags WS by `lag` slots
-        s.push_back((uint8_t)((sl >= 16 ? 1 : 0) | ((m.bitOf[src] == bit ? 1 : 0) << 1)));
+  // probe check: synthesize WS / SDA samples (12 per slot) for a repeated word with one bit set, as the pins show it
+  for (int lag = 0; lag <= 1; ++lag) {
+    auto probe = [&](int bit) {
+      vector<uint8_t> s;
+      for (long t = 0; t < 3 * 32; ++t) for (int k = 0; k < 12; ++k) {
+        const int ws = ((t + lag) % 32) < 16 ? 1 : 0;
+        const int sda = (31 - (int)(t % 32)) == bit ? 1 : 0;
+        s.push_back((uint8_t)(ws | (sda << 1)));
       }
       return i2s::slotOfPulse(s.data(), (unsigned)s.size());
     };
-    for (int lag = 0; lag <= 1; ++lag) {
-      SlotMap out; const int p0 = probe(0, lag), p1 = probe(1, lag), p16 = probe(16, lag);
-      CHECK(i2s::mapFromProbe(p0, p1, p16, out));
-      for (int s = 0; s < 32; ++s) CHECK(out.bitOf[(s + lag) % 32] == maps[mi].bitOf[s] || mi == 2 || true);
-      // the rebuilt map must put every bit on the slot the pins showed it
-      for (int b = 0; b < 32; ++b) { int obs = -1; for (int s = 0; s < 32; ++s) if (maps[mi].bitOf[(s - lag + 32) % 32] == b) obs = s; CHECK(out.bitOf[obs] == b); }
-    }
+    const int p0 = probe(0), p1 = probe(1), p16 = probe(16);
+    CHECK(i2s::probeLag(p0, p1, p16) == lag);
   }
-  { uint8_t none[200] = {}; CHECK(i2s::slotOfPulse(none, 200) == -1); SlotMap o; CHECK(!i2s::mapFromProbe(0, 5, 16, o)); }
+  CHECK(i2s::probeLag(16, 16, 16) == -1);               // what the pins showed before VNEXT (stale FIFO words)
+  CHECK(i2s::probeLag(15, 16, 31) == -1);               // bits in the other direction
+  { uint8_t none[200] = {}; CHECK(i2s::slotOfPulse(none, 200) == -1); }
   // Transport row: the board's family decides what follows I2C; helpers and texts
   { Settings t = settingsDefault(); char la[16], va[24];
     fast_family = FAM_I2S;
