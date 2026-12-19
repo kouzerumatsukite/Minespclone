@@ -401,6 +401,7 @@ OLED2_ISR static void i2sIsr() {
   for (uint8_t n = 0; n < I2S_BUFS; ++n) {              // coalesced interrupts: refill everything up to `last`
     const uint8_t idx = i2s_fill_idx;
     i2sFill(i2s_buf[idx]);
+    i2s_item[idx].owner = 1;                            // hand it back (the emulator's SLC model clears it when a buffer ends)
     i2s_fill_idx = (uint8_t)((idx + 1) % I2S_BUFS);
     if (idx == last) break;
   }
@@ -415,6 +416,7 @@ static void i2sSetDividers(uint8_t d1, uint8_t d2) {    // the core's i2s_set_di
 }
 static void i2sDmaStart() {
   ETS_SLC_INTR_DISABLE();
+  for (uint8_t k = 0; k < I2S_BUFS; ++k) i2s_item[k].owner = 1;
   SLCC0 |= SLCRXLR | SLCTXLR; SLCC0 &= ~(SLCRXLR | SLCTXLR);
   SLCIC = 0xFFFFFFFF;
   SLCC0 &= ~(SLCMM << SLCM); SLCC0 |= (1 << SLCM);
