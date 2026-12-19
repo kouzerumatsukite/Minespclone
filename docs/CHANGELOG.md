@@ -1,3 +1,8 @@
+# V64ab — Grey OLED over I2S (I2S and I2S async transports)
+**Timestamp:** 2026-12-19 08:25 WITA (UTC+08:00)
+New OLED Grey Tuning transports I2S and I2S async for the SSD1306 grey modes on ESP8266 (OLED SDA on GPIO3 = I2S DOUT, SCL on GPIO2 = I2S WS). Host-tested and compiled on Arduino core 3.1.2; not run on hardware.
+Details: [V64ab_oled-i2s-transport.md](version_history/V64ab_oled-i2s-transport.md)
+
 # V64aa — Pages builds sim.wasm and sim-nosdk.wasm
 **Timestamp:** 2026-12-19 07:26 WITA (UTC+08:00)
 static.yml now builds the browser simulator (Emscripten sim.js + sim.wasm, WASI sim-nosdk.wasm) and deploys fresh copies to web/ on Pages. Both builds checked locally (emsdk 3.1.74, wasi-sdk 24).

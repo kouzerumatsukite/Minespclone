@@ -115,7 +115,7 @@ int main() {
       if (want != DISPLAY_TFT) { CHECK(display_oled_sda == sda); CHECK(display_oled_scl == scl); CHECK(display_oled_addr == wantAddr); }
       CHECK(totalAcks() == (answers ? 1 : 0));                     // exactly the right panel answered, once
       CHECK(displayOled2BitCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_SPI_HEADER));
-      CHECK(displayOledI2sCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_I2S_HEADER));   // VNEXT
+      CHECK(displayOledI2sCapable() == (want == DISPLAY_OLED && wantWiring == WIRING_I2S_HEADER));   // V64ab
     }
   }
   // D6/D4 is the dual pair swapped: no probe may make that panel answer, so the board falls back to TFT only.

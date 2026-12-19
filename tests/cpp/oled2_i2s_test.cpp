@@ -1,4 +1,4 @@
-// VNEXT: OLED grey modes over the ESP8266 I2S transmitter (firmware/minespclone/oled_2bit_i2s.h).
+// V64ab: OLED grey modes over the ESP8266 I2S transmitter (firmware/minespclone/oled_2bit_i2s.h).
 // The phase stream (oled_2bit_core.h) is transcoded into 32-bit I2S words, the words are expanded into the 32 BCK slots
 // of each frame (WS low for slots 0..15 = SCL low, high for 16..31 = SCL high, SDA = the bit the slot map names) and a
 // model I2C slave decodes that waveform. It must see exactly the transactions (bytes, START/STOP boundaries) the same

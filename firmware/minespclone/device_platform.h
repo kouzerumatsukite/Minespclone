@@ -114,7 +114,7 @@ static inline void platformHeapTraceP(const char* label_pgm) {
     #define MINESPCLONE_OLED_I2C_SCL -1
   #endif
 #endif
-// VNEXT: I2S wiring (ESP8266 only), probed third (before the CS/DC pair): SDA = I2S DOUT = GPIO3 (RX), SCL = I2S WS = GPIO2 (D4). Grey modes then
+// V64ab: I2S wiring (ESP8266 only), probed third (before the CS/DC pair): SDA = I2S DOUT = GPIO3 (RX), SCL = I2S WS = GPIO2 (D4). Grey modes then
 // use the I2S transports. GPIO3 is the serial RX pin, so serial input is lost with this wiring.
 #ifndef MINESPCLONE_OLED_I2S_SDA
   #if defined(ESP8266)
@@ -265,7 +265,7 @@ static void displayDetect() {
   digitalWrite(LCD_CS, HIGH); pinMode(LCD_CS, OUTPUT);
   if (displayFindOled(MINESPCLONE_OLED_SPECIAL_SDA, MINESPCLONE_OLED_SPECIAL_SCL)) display_wiring = WIRING_SPI_HEADER;
   else if (displayFindOled(MINESPCLONE_SSD1306_SDA, MINESPCLONE_SSD1306_SCL)) display_wiring = WIRING_DUAL;
-  else if (displayFindOled(MINESPCLONE_OLED_I2S_SDA, MINESPCLONE_OLED_I2S_SCL)) display_wiring = WIRING_I2S_HEADER;   // VNEXT: before the CS/DC pair
+  else if (displayFindOled(MINESPCLONE_OLED_I2S_SDA, MINESPCLONE_OLED_I2S_SCL)) display_wiring = WIRING_I2S_HEADER;   // V64ab: before the CS/DC pair
   else if (displayFindOled(MINESPCLONE_OLED_I2C_SDA, MINESPCLONE_OLED_I2C_SCL)) display_wiring = WIRING_I2C_DEFAULT;
   const uint8_t found = display_wiring;
 #if MINESPCLONE_DISPLAY == 1

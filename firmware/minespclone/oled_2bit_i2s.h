@@ -1,5 +1,5 @@
 #pragma once
-// VNEXT: OLED grey modes over the ESP8266 I2S transmitter, portable part (no ESP registers: the host tests compile it).
+// V64ab: OLED grey modes over the ESP8266 I2S transmitter, portable part (no ESP registers: the host tests compile it).
 //
 // The I2S block has one clock-like line we can use as SCL and one data line we can use as SDA:
 //   WS   (GPIO2)  toggles every 16 BCK = once per half channel  -> SCL (50 % duty, never stops, 1 cycle per 32-bit word)

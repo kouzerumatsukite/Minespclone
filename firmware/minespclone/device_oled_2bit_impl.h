@@ -30,7 +30,7 @@
 #define OLED2_SPI_8266 0
 #define OLED2_SPI_ESP32 0
 #endif
-// VNEXT: I2S transports (SDA = I2S DOUT GPIO3, SCL = I2S WS GPIO2): Arduino ESP8266 and the bare-metal nosdk8266 / nonos8266
+// V64ab: I2S transports (SDA = I2S DOUT GPIO3, SCL = I2S WS GPIO2): Arduino ESP8266 and the bare-metal nosdk8266 / nonos8266
 // targets (those get the SLC / I2S registers from esp8266_slc_i2s_regs.h and pin function 1 from nosdk_pin_function()).
 #if OLED2_SPI_8266
 #define OLED2_I2S_8266 1
@@ -60,7 +60,7 @@ static bool spi_open = false;
 static bool settings_loaded = false;
 #define STREAM_FIXED (MAX_PLANES * SHEAD_CAP + TAIL_CAP + PRE_CAP + MID_CAP + MAX_PLANES * UNPARK_CAP)
 
-// The wiring-specific pair: SPI header (D7/D6) or, VNEXT, the I2S pins (GPIO3/GPIO2). spiAvailable() = either is wired
+// The wiring-specific pair: SPI header (D7/D6) or, V64ab, the I2S pins (GPIO3/GPIO2). spiAvailable() = either is wired
 // (the name stays: every caller asks "is a fast transport possible"); it also tells the Transport row which family to cycle.
 static bool spiWiring() {
 #if OLED2_SPI_HW
@@ -349,7 +349,7 @@ static void spiSendAll() {}
 static void spiSendRaw(const uint8_t*, size_t) {}
 #endif
 
-// ---------------------------------------------------------------- I2S (ESP8266, VNEXT) ------------------------------
+// ---------------------------------------------------------------- I2S (ESP8266, V64ab) ------------------------------
 // The grey stream through the I2S transmitter: WS (GPIO2) is SCL and DOUT (GPIO3) is SDA (oled_2bit_i2s.h turns the
 // phase stream into one 32-bit word per SCL cycle). The words reach the I2S block through the SLC DMA: a ring of
 // I2S_BUFS buffers of I2S_BUF_WORDS words, each refilled by the SLC interrupt right after it has been sent, so a refill
@@ -607,7 +607,7 @@ static uint32_t i2c_park_us = 0;
 // Build the SPI heads (per-plane contrast), tail and setup stream from `cur`.
 static bool buildStreams() {
   const uint8_t addr = display_oled_addr;
-  phaseTiming(transportI2s(cur.transport) ? 1000000UL : spiClockHz(cur.spi_clock));   // V63em; VNEXT: I2S frames do their own timing: START/STOP/idle to the datasheet minimums
+  phaseTiming(transportI2s(cur.transport) ? 1000000UL : spiClockHz(cur.spi_clock));   // V63em; V64ab: I2S frames do their own timing: START/STOP/idle to the datasheet minimums
   stream.vflip = cur.scan_flip != 0;                     // V63en: mirrored planes for the C8h scan
   stream.show_mask = showMaskFor(cur.show_mask, cur.bits); stream.hud_pages = hudPages();   // V63er/V63ev
   // V63et: page by page for a reversed write order or an early Park+write release.
@@ -714,7 +714,7 @@ static uint32_t heapDmaBytes() {
 #if OLED2_SPI_ESP32
   return spi_dma[0] ? 2U * ESP_CHUNK : 0U;
 #else
-  return i2sRingBytes();                                // VNEXT: the I2S DMA ring (0 when closed)
+  return i2sRingBytes();                                // V64ab: the I2S DMA ring (0 when closed)
 #endif
 }
 static bool sessionRunning() { return active; }
@@ -758,9 +758,9 @@ static bool sessionStart(const Settings& want) {
     platformLog("[OLED2] SPI/I2S transport needs the OLED on D7/D6 (SPI header) or GPIO3/GPIO2 (I2S); using I2C\n");
     cur.transport = T_I2C;
   }
-  cur.transport = transportForBoard(cur.transport);     // VNEXT: SPI <-> I2S for this wiring
+  cur.transport = transportForBoard(cur.transport);     // V64ab: SPI <-> I2S for this wiring
   if (cur.transport != T_I2C && !panelAcks()) return false;   // V63em: the one real handshake before dual SPI
-  if (cur.transport == T_I2C || transportI2s(cur.transport)) {   // V63fl: the lab's I2C speed for this session (VNEXT: I2S SCL)
+  if (cur.transport == T_I2C || transportI2s(cur.transport)) {   // V63fl: the lab's I2C speed for this session (V64ab: I2S SCL)
     if (cur.transport == T_I2C) oled.setI2cHz(i2cClockHz(cur.i2c_clock));
     if (cur.transport == T_I2C) platformLog("[OLED2] I2C clock %lu kHz\n", (unsigned long)(i2cClockHz(cur.i2c_clock) / 1000UL));
   }
@@ -1009,7 +1009,7 @@ static uint32_t gameplayHeapReserve() {
 #if OLED2_SPI_ESP32
   if (spi && !spi_dma[0]) bytes += 2U * (ESP_CHUNK + ALLOC_OVERHEAD);
 #endif
-  if (OLED2_I2S_8266 && transportI2s(transportForBoard(s.transport))) bytes += 8U * ALLOC_OVERHEAD + 6U * 256U + 6U * 12U + 136U;   // VNEXT: I2S ring
+  if (OLED2_I2S_8266 && transportI2s(transportForBoard(s.transport))) bytes += 8U * ALLOC_OVERHEAD + 6U * 256U + 6U * 12U + 136U;   // V64ab: I2S ring
   return bytes;
 #else
   return 0;

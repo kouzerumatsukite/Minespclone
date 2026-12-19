@@ -256,7 +256,7 @@ static const uint16_t PLANE_BYTES = 1024;
 // V63fx: grey planes 1..3 hold only the 6 game pages (the HUD is white or black, the same in every plane, so all planes
 // send plane 0's HUD pages).
 static const uint16_t GAME_PAGES = 6, GAME_PLANE_BYTES = GAME_PAGES * 128;
-// VNEXT: the firmware always streams page by page (buildStreams sets paged); the one-transaction path is kept for the host
+// V64ab: the firmware always streams page by page (buildStreams sets paged); the one-transaction path is kept for the host
 // stream tests only. On the device (OLED2_PAGED_ONLY, defined with OLED2_ISR) it is compiled out of the interrupt code:
 // IRAM was down to ~700 B free.
 #ifdef OLED2_PAGED_ONLY
@@ -513,7 +513,7 @@ static const uint8_t PROBE_A[4] = {0xE4, 0xE4, 0xE4, 0xE4}, PROBE_B[1] = {0x1B},
 
 // ---------------------------------------------------------------- settings --------------------------------------------
 // Saved in /oled2.cfg only when the demo's "Apply settings?" is answered Yes; gameplay uses the saved copy.
-// VNEXT: T_I2S / T_I2S_ASYNC (appended: saved indices stay valid) = the same stream through the ESP8266 I2S transmitter
+// V64ab: T_I2S / T_I2S_ASYNC (appended: saved indices stay valid) = the same stream through the ESP8266 I2S transmitter
 // (WS = SCL on GPIO2, DOUT = SDA on GPIO3, oled_2bit_i2s.h). A board offers either the SPI pair or the I2S pair, never both:
 // fast_family says which one the Transport row cycles through.
 enum Transport : uint8_t { T_I2C = 0, T_SPI, T_SPI_ASYNC, T_I2S, T_I2S_ASYNC, T_COUNT };
@@ -994,7 +994,7 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.contrast[r - R_PLANE0]); break;
     case R_TRANSPORT: copyP(value, vn, s.transport == T_SPI ? PSTR("SPI") : s.transport == T_SPI_ASYNC ? PSTR("SPI async") : s.transport == T_I2S ? PSTR("I2S") : s.transport == T_I2S_ASYNC ? PSTR("I2S async") : spiOk ? PSTR("I2C") : PSTR("I2C only")); break;
     case R_SPI_CLOCK:
-      if (!transportSpi(s.transport)) { copyP(value, vn, PSTR("n/a")); break; }   // VNEXT: I2S uses the I2C speed row
+      if (!transportSpi(s.transport)) { copyP(value, vn, PSTR("n/a")); break; }   // V64ab: I2S uses the I2C speed row
       { const uint32_t hz = spiClockHz(s.spi_clock);   // "400 kHz", "1.25 MHz", "3.2 MHz", "26.67 MHz", "40 MHz"
         if (hz < 1000000UL) { snprintf_P(value, vn, PSTR("%lu kHz"), (unsigned long)(hz / 1000UL)); break; }
         const uint32_t c = (hz + 5000UL) / 10000UL;      // hundredths of a MHz, rounded
@@ -1100,7 +1100,7 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
       if (v > 255) v = 255; if (v < 0) v = 0;
       s.contrast[r - R_PLANE0] = (uint8_t)v; return CH_HEADS;
     }
-    case R_TRANSPORT: {                                 // VNEXT: I2C, then the board's fast pair (SPI, SPI async or I2S, I2S async)
+    case R_TRANSPORT: {                                 // V64ab: I2C, then the board's fast pair (SPI, SPI async or I2S, I2S async)
       static const uint8_t SEQ[2][3] = {{T_I2C, T_SPI, T_SPI_ASYNC}, {T_I2C, T_I2S, T_I2S_ASYNC}};
       if (!spiOk) { s.transport = T_I2C; return CH_RESTART; }
       const uint8_t* q = SEQ[fast_family == FAM_I2S ? 1 : 0];

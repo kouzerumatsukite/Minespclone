@@ -1,7 +1,7 @@
----
-title: Grey OLED over I2S (I2S and I2S async transports)
-summary: New OLED Grey Tuning transports I2S and I2S async for the SSD1306 grey modes on ESP8266 (OLED SDA on GPIO3 = I2S DOUT, SCL on GPIO2 = I2S WS). Host-tested and compiled on Arduino core 3.1.2; not run on hardware.
----
+# V64ab — Grey OLED over I2S (I2S and I2S async transports)
+
+**Timestamp:** 2026-12-19 08:25 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The I2S transmitter of the ESP8266 now drives the SSD1306 like the dual-SPI trick does, with a different wiring:
 
 | OLED | ESP8266 |
