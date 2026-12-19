@@ -42,17 +42,20 @@ jobs:
             rm -rf nosdk8266/build
             PATH="/usr/bin:/bin:$PATH" MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nosdk8266/build-nosdk.sh
             python3 - "$MHZ" "$FMHZ" << 'PY'
-          import sys
+          import sys, zipfile
           from pathlib import Path
           mhz = sys.argv[1]
           fmhz = sys.argv[2]
           sys.path.insert(0, "tools")
           from builder_server import elf_to_nosdk_bin
-          elf_to_nosdk_bin(
-              Path("nosdk8266/build/minespclone_nosdk.elf"),
-              Path(f"out/minespclone_nosdk_{mhz}mhz_f{fmhz}.bin"),
-              "dio",
-          )
+          stem = f"minespclone_nosdk_{mhz}mhz_f{fmhz}"
+          elf_p = Path("nosdk8266/build/minespclone_nosdk.elf")
+          map_p = Path("nosdk8266/build/minespclone_nosdk.map")
+          elf_to_nosdk_bin(elf_p, Path(f"out/{stem}.bin"), "dio")
+          with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              zf.write(elf_p, f"{stem}.elf")
+              if map_p.is_file():
+                  zf.write(map_p, f"{stem}.map")
           PY
            done
           done
@@ -61,7 +64,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firmware-nosdk8266
-          path: out/minespclone_nosdk_*mhz_f*.bin
+          path: |
+            out/minespclone_nosdk_*mhz_f*.bin
+            out/minespclone_nosdk_*mhz_f*.zip
 
   build-nonos8266:
     name: Build nonos8266 (80 & 160 MHz × flash 80/40/20)
@@ -101,12 +106,23 @@ jobs:
             echo "=== Building nonos8266 @ ${MHZ} MHz, flash ${FMHZ} MHz ==="
             rm -rf nonos8266/build
             MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nonos8266/build-nonos.sh
+            STEM="minespclone_nonos_${MHZ}mhz_f${FMHZ}"
             python3 "$HW_DIR/tools/elf2bin.py" \
               --eboot "$HW_DIR/bootloaders/eboot/eboot.elf" \
               --app nonos8266/build/minespclone_nonos.elf \
               --flash_mode dio --flash_freq 40 --flash_size 4M \
               --path "$GCC_BIN" \
-              --out "out/minespclone_nonos_${MHZ}mhz_f${FMHZ}.bin"
+              --out "out/${STEM}.bin"
+            python3 - "$STEM" << 'PY'
+          import sys, zipfile
+          from pathlib import Path
+          stem = sys.argv[1]
+          with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              zf.write("nonos8266/build/minespclone_nonos.elf", f"{stem}.elf")
+              mp = Path("nonos8266/build/minespclone_nonos.map")
+              if mp.is_file():
+                  zf.write(mp, f"{stem}.map")
+          PY
            done
           done
 
@@ -114,7 +130,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: firmware-nonos8266
-          path: out/minespclone_nonos_*mhz_f*.bin
+          path: |
+            out/minespclone_nonos_*mhz_f*.bin
+            out/minespclone_nonos_*mhz_f*.zip
 
   build-arduino-esp8266:
     name: Build arduino_esp8266 (80 & 160 MHz via PlatformIO)
@@ -152,13 +170,38 @@ jobs:
             echo "=== Building arduino_esp8266 (${ENV}) ==="
             pio run -e "${ENV}" -d firmware/minespclone
             cp "firmware/minespclone/.pio/build/${ENV}/firmware.bin" "out/minespclone_arduino_${MHZ}mhz.bin"
+            python3 - "firmware/minespclone/.pio/build/${ENV}" "minespclone_arduino_${MHZ}mhz" "xtensa-lx106-elf-nm" << 'PY'
+          import os, subprocess, sys, zipfile
+          from pathlib import Path
+          bdir, stem, nm_name = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          elf_p = bdir / "firmware.elf"
+          map_p = bdir / "firmware.map"
+          if elf_p.is_file():
+              if not map_p.is_file():
+                  nm_bins = list(Path.home().glob(f".platformio/packages/**/{nm_name}"))
+                  if nm_bins:
+                      out = subprocess.check_output([str(nm_bins[0]), "-C", "-n", str(elf_p)], text=True)
+                      lines = []
+                      for ln in out.splitlines():
+                          parts = ln.split(None, 2)
+                          if len(parts) == 3 and len(parts[0]) == 8 and parts[1] in "tTwWdDbBrR":
+                              nm = parts[2].split("(")[0].replace(" ", "_")[:60]
+                              lines.append(f"                0x{parts[0]}                {nm}\n")
+                      map_p.write_text("".join(lines))
+              with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+                  zf.write(elf_p, f"{stem}.elf")
+                  if map_p.is_file():
+                      zf.write(map_p, f"{stem}.map")
+          PY
           done
 
       - name: Upload arduino_esp8266 binaries
         uses: actions/upload-artifact@v4
         with:
           name: firmware-arduino-esp8266
-          path: out/minespclone_arduino_*mhz.bin
+          path: |
+            out/minespclone_arduino_*mhz.bin
+            out/minespclone_arduino_*mhz.zip
 
   build-arduino-esp32:
     name: Build arduino_esp32 (80, 160 & 240 MHz via PlatformIO)
@@ -213,13 +256,38 @@ jobs:
                 --flash_mode dio --flash_freq 40m --flash_size 4MB \
                 "${MERGE_ARGS[@]}"
             fi
+            python3 - "${BUILD_DIR}" "minespclone_esp32_${MHZ}mhz" "xtensa-esp32-elf-nm" << 'PY'
+          import subprocess, sys, zipfile
+          from pathlib import Path
+          bdir, stem, nm_name = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          elf_p = bdir / "firmware.elf"
+          map_p = bdir / "firmware.map"
+          if elf_p.is_file():
+              if not map_p.is_file():
+                  nm_bins = list(Path.home().glob(f".platformio/packages/**/{nm_name}"))
+                  if nm_bins:
+                      out = subprocess.check_output([str(nm_bins[0]), "-C", "-n", str(elf_p)], text=True)
+                      lines = []
+                      for ln in out.splitlines():
+                          parts = ln.split(None, 2)
+                          if len(parts) == 3 and len(parts[0]) == 8 and parts[1] in "tTwWdDbBrR":
+                              nm = parts[2].split("(")[0].replace(" ", "_")[:60]
+                              lines.append(f"                0x{parts[0]}                {nm}\n")
+                      map_p.write_text("".join(lines))
+              with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+                  zf.write(elf_p, f"{stem}.elf")
+                  if map_p.is_file():
+                      zf.write(map_p, f"{stem}.map")
+          PY
           done
 
       - name: Upload arduino_esp32 binaries
         uses: actions/upload-artifact@v4
         with:
           name: firmware-arduino-esp32
-          path: out/minespclone_esp32_*mhz.bin
+          path: |
+            out/minespclone_esp32_*mhz.bin
+            out/minespclone_esp32_*mhz.zip
 
   build-arduino-esp32-core2:
     name: Build arduino_esp32 core 2.x (80, 160 & 240 MHz via PlatformIO)
@@ -274,13 +342,38 @@ jobs:
                 --flash_mode dio --flash_freq 40m --flash_size 4MB \
                 "${MERGE_ARGS[@]}"
             fi
+            python3 - "${BUILD_DIR}" "minespclone_esp32_core2_${MHZ}mhz" "xtensa-esp32-elf-nm" << 'PY'
+          import subprocess, sys, zipfile
+          from pathlib import Path
+          bdir, stem, nm_name = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+          elf_p = bdir / "firmware.elf"
+          map_p = bdir / "firmware.map"
+          if elf_p.is_file():
+              if not map_p.is_file():
+                  nm_bins = list(Path.home().glob(f".platformio/packages/**/{nm_name}"))
+                  if nm_bins:
+                      out = subprocess.check_output([str(nm_bins[0]), "-C", "-n", str(elf_p)], text=True)
+                      lines = []
+                      for ln in out.splitlines():
+                          parts = ln.split(None, 2)
+                          if len(parts) == 3 and len(parts[0]) == 8 and parts[1] in "tTwWdDbBrR":
+                              nm = parts[2].split("(")[0].replace(" ", "_")[:60]
+                              lines.append(f"                0x{parts[0]}                {nm}\n")
+                      map_p.write_text("".join(lines))
+              with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+                  zf.write(elf_p, f"{stem}.elf")
+                  if map_p.is_file():
+                      zf.write(map_p, f"{stem}.map")
+          PY
           done
 
       - name: Upload arduino_esp32 core 2.x binaries
         uses: actions/upload-artifact@v4
         with:
           name: firmware-arduino-esp32-core2
-          path: out/minespclone_esp32_core2_*mhz.bin
+          path: |
+            out/minespclone_esp32_core2_*mhz.bin
+            out/minespclone_esp32_core2_*mhz.zip
 
   build-nosdk32:
     name: Build nosdk32 (80, 160 & 240 MHz bare-metal ESP32)
@@ -319,14 +412,27 @@ jobs:
             echo "=== Building nosdk32 @ ${MHZ} MHz ==="
             rm -rf nosdk32/build
             MAIN_MHZ="${MHZ}" ./nosdk32/build-nosdk32.sh
-            cp nosdk32/build/minespclone_nosdk32.bin "out/minespclone_nosdk32_${MHZ}mhz.bin"
+            STEM="minespclone_nosdk32_${MHZ}mhz"
+            cp nosdk32/build/minespclone_nosdk32.bin "out/${STEM}.bin"
+            python3 - "$STEM" << 'PY'
+          import sys, zipfile
+          from pathlib import Path
+          stem = sys.argv[1]
+          with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              zf.write("nosdk32/build/minespclone_nosdk32.elf", f"{stem}.elf")
+              mp = Path("nosdk32/build/minespclone_nosdk32.map")
+              if mp.is_file():
+                  zf.write(mp, f"{stem}.map")
+          PY
           done
 
       - name: Upload nosdk32 binaries
         uses: actions/upload-artifact@v4
         with:
           name: firmware-nosdk32
-          path: out/minespclone_nosdk32_*mhz.bin
+          path: |
+            out/minespclone_nosdk32_*mhz.bin
+            out/minespclone_nosdk32_*mhz.zip
 
   build-sim-wasm:
     name: Build simulator (sim.js + sim.wasm, Emscripten)
@@ -504,6 +610,18 @@ jobs:
               })
               if flash_mhz:
                   builds[-1]["flash_mhz"] = flash_mhz
+              zname_raw = fname.replace(f"minespclone_{ver}_", "minespclone_", 1).replace("_merged.bin", ".bin").replace(".bin", ".zip")
+              zp_raw = Path("web/prebuilt") / zname_raw
+              if zp_raw.is_file() and zp_raw.stat().st_size > 0:
+                  zname = zname_raw.replace("minespclone_", f"minespclone_{ver}_", 1)
+                  zp = Path("web/prebuilt") / zname
+                  if zp_raw != zp and not zp.exists():
+                      zp_raw.rename(zp)
+                  if zp.is_file():
+                      zdata = zp.read_bytes()
+                      builds[-1]["symbols"] = zname
+                      builds[-1]["symbols_size"] = len(zdata)
+                      builds[-1]["symbols_sha256"] = hashlib.sha256(zdata).hexdigest()
           manifest = {
               "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "version": ver,
