@@ -19,6 +19,13 @@
 //                 bus-free time asks for it)
 // SDA changes sit 8 slots away from both SCL edges, so the 1-slot lag between WS and data of the I2S format (and a
 // small calibration error) cannot move a data edge across an SCL edge.
+//
+// VNEXT: word order on the pins. With the core's I2SC settings (RIGHT_FIRST, MSB_RIGHT, TRANS_MSB_SHIFT) a word goes
+// out as bits 31..16 while WS is high, then bits 15..0 while WS is low, MSB first, the data one slot behind WS
+// (espemu's hwtest11 model, and the same picture on a real board's logic capture). A frame starts with SCL low, so its
+// low half rides in the low half-word of one word and its high half in the high half-word of the NEXT word. Before
+// VNEXT both halves went into the same word, so every high half came out one SCL period late: SDA jumped at the SCL
+// edges and the panel saw START/STOP noise (address 0x00 in espemu, a frozen OLED on the board).
 #include <stddef.h>
 #include <stdint.h>
 
@@ -33,9 +40,11 @@ namespace oled2 { namespace i2s {
 
 // ---------------------------------------------------------------- word layout ---------------------------------------
 // The transmitter sends the 32 bits of a word in 32 BCK slots; WS is low during slots 0..15 and high during 16..31.
-// SlotMap says which word bit appears at each slot. The default is what the Arduino core's i2s_write_lr() implies:
-// the low half-word (left) first, most significant bit first. calibrate() (device) can replace it with what the pins
-// really show.
+// SlotMap says which word bit appears at each slot, counted from WS falling: the low half-word (bits 15..0) during the
+// low half, the high half-word (bits 31..16) during the high half, most significant bit first. The high half-word on
+// the pins in slots 16..31 belongs to the word AFTER the one whose low half-word filled slots 0..15 (see the note
+// above), which the Transcoder takes care of. The device probe only checks this layout (probeLag); it no longer
+// replaces it.
 struct SlotMap {
   uint8_t bitOf[32];
   void setDefault() { for (unsigned s = 0; s < 32; ++s) bitOf[s] = (uint8_t)(s < 16 ? 15 - s : 47 - s); }
@@ -54,7 +63,8 @@ struct Words {
       }
     }
   }
-  OLED2_ISR uint32_t frame(uint8_t lc, uint8_t hc) const { return lowW[lc & 3] | highW[hc & 3]; }
+  // One word: the high half of the previous frame (sent first, WS high) and the low half of this one (WS low).
+  OLED2_ISR uint32_t word(uint8_t prevHc, uint8_t lc) const { return highW[prevHc & 3] | lowW[lc & 3]; }
 };
 
 // ---------------------------------------------------------------- phase stream -> frames -----------------------------
@@ -69,14 +79,16 @@ struct Transcoder {
   bool haveL = false, inH = false;
   uint8_t lf = 1, ll = 1, hv[3] = {}, hn = 0;
   uint8_t lastSda = 1;                                 // SDA at the end of the last frame (the bus starts idle)
+  uint8_t pendH = 3;                                   // VNEXT: high half of the last frame, still to go out in the next word
   // finished words (a ring of 16: one stream byte makes at most two flushes of up to four frames)
   uint32_t q[16]; uint8_t qh = 0, qt = 0;
 
-  void reset() { haveL = inH = false; lf = ll = lastSda = 1; hn = 0; qh = qt = 0; }
+  void reset() { haveL = inH = false; lf = ll = lastSda = 1; hn = 0; qh = qt = 0; pendH = 3; }
   OLED2_ISR bool avail() const { return qh != qt; }
   OLED2_ISR uint32_t pop() { return q[qt++ & 15U]; }
-  OLED2_ISR uint32_t idleWord() const { return w.frame(3, 3); }
-  OLED2_ISR OLED2_NOINLINE void put(uint8_t lc, uint8_t hc) { q[qh++ & 15U] = w.frame(lc, hc); }   // a flush emits a handful of frames at most
+  // Nothing queued: the pending high half goes out with an idle low half (SDA high); after that the bus idles.
+  OLED2_ISR uint32_t idleWord() { const uint32_t v = w.word(pendH, 3); pendH = 3; return v; }
+  OLED2_ISR OLED2_NOINLINE void put(uint8_t lc, uint8_t hc) { q[qh++ & 15U] = w.word(pendH, lc); pendH = hc; }   // a flush emits a handful of frames at most
   OLED2_ISR OLED2_NOINLINE void emit() {
     const uint8_t h0 = hn ? hv[0] : ll;
     const uint8_t h1 = hn > 1 ? hv[1] : h0;
@@ -136,23 +148,14 @@ static int slotOfPulse(const uint8_t* s, unsigned n) {
   const long slot = centre2 * 32L / (2L * period);
   return (int)(slot < 0 ? 0 : slot > 31 ? 31 : slot);
 }
-// From the observed slots of word bit 0, bit 1 and bit 16 build the slot map: bits within a half-word run in the
-// direction p1 - p0 (1 = least significant first) starting at p0 (bit 0..15) or p16 (bit 16..31). Returns false when
-// the observation is not a consistent 16 + 16 layout (then the default stays).
-static bool mapFromProbe(int p0, int p1, int p16, SlotMap& out) {
-  if (p0 < 0 || p1 < 0 || p16 < 0) return false;
-  const int d1 = (p1 - p0 + 32) % 32;
-  int dir;
-  if (d1 == 1) dir = 1; else if (d1 == 31) dir = -1; else return false;
-  uint8_t bitAt[32]; bool used[32] = {};
-  for (int b = 0; b < 32; ++b) {
-    const int base = b < 16 ? p0 : p16;
-    const int s = ((base + dir * (b & 15)) % 32 + 32) % 32;
-    if (used[s]) return false;
-    used[s] = true; bitAt[s] = (uint8_t)b;
-  }
-  for (int s = 0; s < 32; ++s) out.bitOf[s] = bitAt[s];
-  return true;
+// VNEXT: from the observed slots of word bit 0, bit 1 and bit 16 (counted from WS falling, as slotOfPulse gives them)
+// tell whether the pins show the layout the Transcoder assumes: bit 0 on the last slot of the low half, bit 1 one slot
+// before it, bit 16 on the last slot of the high half, all delayed by the same 0 or 1 slot lag. Returns that lag, or
+// -1 (the layout differs; the firmware logs it and keeps sending the default).
+static int probeLag(int p0, int p1, int p16) {
+  for (int lag = 0; lag <= 1; ++lag)
+    if (p0 == (15 + lag) % 32 && p1 == (14 + lag) % 32 && p16 == (31 + lag) % 32) return lag;
+  return -1;
 }
 
 // ---------------------------------------------------------------- timing helpers ------------------------------------
