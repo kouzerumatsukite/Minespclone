@@ -25,6 +25,7 @@ COMMON_FLAGS=(
   -fdata-sections
   -fno-builtin
   -DMAIN_MHZ="$MAIN_MHZ"
+  -DFLASH_MHZ="${FLASH_MHZ:-80}"
   -DMINESPCLONE_NOSDK=1
   -isystem "$PICOLIBC_INC"
 )
