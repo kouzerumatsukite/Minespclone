@@ -506,13 +506,37 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
     int32_t &tx, int32_t &ty, int32_t &tz,
     int32_t dx, int32_t dy, int32_t dz, int32_t sx, int32_t sy, int32_t sz,
     int &steps, int max_steps, int &axis, int32_t &dist) {
-  if(size==8) {
-    const int p[3]={vx,vy,vz}, sign[3]={sx,sy,sz};
-    const int32_t t[3]={tx,ty,tz}, d[3]={dx,dy,dz}; CubeExit e;
-    if(cubeExit8(p,sign,t,d,max_steps-steps,e)) {
-      vx+=sx*e.count[0]; vy+=sy*e.count[1]; vz+=sz*e.count[2];
-      tx=cubeAdvance(tx,dx,e.count[0]); ty=cubeAdvance(ty,dy,e.count[1]); tz=cubeAdvance(tz,dz,e.count[2]);
-      steps+=e.count[0]+e.count[1]+e.count[2]; axis=e.axis;dist=e.dist;return;
+  if (size == 1) {
+    if (ty <= tx && ty <= tz) {
+      dist = ty; ty = (ty > INT32_MAX - dy) ? INT32_MAX : ty + dy; vy += sy; axis = 1;
+    } else if (tx < tz) {
+      dist = tx; tx = (tx > INT32_MAX - dx) ? INT32_MAX : tx + dx; vx += sx; axis = 0;
+    } else {
+      dist = tz; tz = (tz > INT32_MAX - dz) ? INT32_MAX : tz + dz; vz += sz; axis = 2;
+    }
+    ++steps;
+    return;
+  }
+  if (size == 8) {
+    if (uint32_t(tx) <= 0x3fffffffU && dx > 0 && dx <= 0x07ffffff &&
+        uint32_t(ty) <= 0x3fffffffU && dy > 0 && dy <= 0x07ffffff &&
+        uint32_t(tz) <= 0x3fffffffU && dz > 0 && dz <= 0x07ffffff) {
+      const int cx = sx > 0 ? 8 - (vx & 7) : (vx & 7) + 1;
+      const int cy = sy > 0 ? 8 - (vy & 7) : (vy & 7) + 1;
+      const int cz = sz > 0 ? 8 - (vz & 7) : (vz & 7) + 1;
+      const int32_t ex = tx + dx * (cx - 1), ey = ty + dy * (cy - 1), ez = tz + dz * (cz - 1);
+      const int ax = (ey <= ex && ey <= ez) ? 1 : (ex < ez ? 0 : 2);
+      const int32_t end = ax == 1 ? ey : (ax == 0 ? ex : ez);
+      const int c0 = ax == 0 ? cx : cubeCount8(tx, dx, end - 1);
+      const int c1 = ax == 1 ? cy : cubeCount8(ty, dy, end);
+      const int c2 = ax == 2 ? cz : cubeCount8(tz, dz, end - (ax == 1));
+      const int total = c0 + c1 + c2;
+      if (total <= max_steps - steps) {
+        vx += sx * c0; vy += sy * c1; vz += sz * c2;
+        tx += dx * c0; ty += dy * c1; tz += dz * c2;
+        steps += total; axis = ax; dist = end;
+        return;
+      }
     }
   }
   const int mask = ~(size - 1);
@@ -896,7 +920,7 @@ static inline uint32_t sweepOccupancy(const ChunkColumn &col, int lx, int lz) {
 }
 
 // Inclusive bit interval, clipped to the 32-bit world column.
-static inline uint32_t sweepRange(int lo, int hi) {
+static inline __attribute__((always_inline)) uint32_t sweepRange(int lo, int hi) {
   if (lo > hi || hi < 0 || lo > 31) return 0;
   if (lo < 0) lo = 0;
   if (hi > 31) hi = 31;
@@ -1053,7 +1077,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   while (enter < depthLimit && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d) {
-    if ((++yieldCounter & 15U) == 0U) platformYield();
+    if (++yieldCounter == 0U) platformYield();
     const int32_t next = tx < tz ? tx : tz;
     const int32_t exit = next > depthLimit ? depthLimit : next;
     if (exit > enter) {
@@ -1197,7 +1221,9 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             const int bit = __builtin_ctz(candidates);
             candidates &= candidates-1;
             const int py = word*32+bit, gap = py-prev;
-            ya -= stepA*gap; yb -= stepB*gap; prev = py;
+            if (gap == 1) { ya -= stepA; yb -= stepB; }
+            else if (gap) { ya -= stepA*gap; yb -= stepB*gap; }
+            prev = py;
             const int32_t slope = sweep_slope[py];
             // Half-open depth slab [enter,exit). Falling rays at an exact
             // entry boundary enter the lower voxel, except at the eye.
@@ -1391,11 +1417,11 @@ static bool preparePlaneLanes(unsigned w){if(renderer_mode==3){releasePlaneLanes
 // Multiword scheduler; one word for <=32 lanes.
 template<unsigned N> struct PlaneMask {
  uint32_t w[N]={};
- explicit operator bool() const {for(unsigned j=0;j<N;++j)if(w[j])return true;return false;}
- void set(unsigned i){w[i>>5]|=1u<<(i&31);}
- void clear(unsigned i){w[i>>5]&=~(1u<<(i&31));}
- bool test(unsigned i)const{return w[i>>5]&(1u<<(i&31));}
- int pop(){for(unsigned j=0;j<N;++j)if(w[j]){int i=__builtin_ctz(w[j]);w[j]&=w[j]-1;return j*32+i;}return -1;}
+ inline __attribute__((always_inline)) explicit operator bool() const {for(unsigned j=0;j<N;++j)if(w[j])return true;return false;}
+ inline __attribute__((always_inline)) void set(unsigned i){w[i>>5]|=1u<<(i&31);}
+ inline __attribute__((always_inline)) void clear(unsigned i){w[i>>5]&=~(1u<<(i&31));}
+ inline __attribute__((always_inline)) bool test(unsigned i)const{return w[i>>5]&(1u<<(i&31));}
+ inline __attribute__((always_inline)) int pop(){for(unsigned j=0;j<N;++j)if(w[j]){int i=__builtin_ctz(w[j]);w[j]&=w[j]-1;return j*32+i;}return -1;}
 };
 
 // V25: packets split into X+/X-/Z+/Z- groups. Each group shares its

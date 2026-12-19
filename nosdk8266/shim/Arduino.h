@@ -99,21 +99,23 @@ class __FlashStringHelper;
 typedef const char* PGM_P;
 
 // ESP8266 flash only permits 32-bit aligned loads; read one aligned word and shift.
-static inline uint8_t pgm_read_byte(const void* addr) {
+static inline __attribute__((always_inline)) uint8_t pgm_read_byte(const void* addr) {
   const uintptr_t p = (uintptr_t)addr;
   const uint32_t w = *(const volatile uint32_t*)(p & ~(uintptr_t)3u);
   return (uint8_t)(w >> ((p & 3u) * 8u));
 }
-static inline uint16_t pgm_read_word(const void* addr) {
+static inline __attribute__((always_inline)) uint16_t pgm_read_word(const void* addr) {
   const uint8_t* p = (const uint8_t*)addr;
   return (uint16_t)((uint16_t)pgm_read_byte(p) | ((uint16_t)pgm_read_byte(p + 1) << 8));
 }
-static inline uint32_t pgm_read_dword(const void* addr) {
-  const uint8_t* p = (const uint8_t*)addr;
-  return (uint32_t)pgm_read_byte(p)
-       | ((uint32_t)pgm_read_byte(p + 1) << 8)
-       | ((uint32_t)pgm_read_byte(p + 2) << 16)
-       | ((uint32_t)pgm_read_byte(p + 3) << 24);
+static inline __attribute__((always_inline)) uint32_t pgm_read_dword(const void* addr) {
+  const uintptr_t p = (uintptr_t)addr;
+  if (__builtin_expect((p & 3u) == 0u, 1)) return *(const volatile uint32_t*)p;
+  const uint8_t* b = (const uint8_t*)addr;
+  return (uint32_t)pgm_read_byte(b)
+       | ((uint32_t)pgm_read_byte(b + 1) << 8)
+       | ((uint32_t)pgm_read_byte(b + 2) << 16)
+       | ((uint32_t)pgm_read_byte(b + 3) << 24);
 }
 static inline const void* pgm_read_ptr(const void* addr) {
   return (const void*)(uintptr_t)pgm_read_dword(addr);

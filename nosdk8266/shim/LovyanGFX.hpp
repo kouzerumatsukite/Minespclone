@@ -108,6 +108,13 @@ class LGFX_Device {
     NOSDK_SPI1_CMD = (1u << 18);
   }
 
+  static inline void hspiWrite4(uint8_t b0, uint8_t b1, uint8_t b2, uint8_t b3) {
+    hspiWait();
+    NOSDK_SPI1_USER1 = (31u << 17);
+    NOSDK_SPI1_W0[0] = (uint32_t)b0 | ((uint32_t)b1 << 8) | ((uint32_t)b2 << 16) | ((uint32_t)b3 << 24);
+    NOSDK_SPI1_CMD = (1u << 18);
+  }
+
   inline void sendCmd(uint8_t cmd) {
     hspiWait();
     GPOC = (1u << pin_dc_);
@@ -261,8 +268,8 @@ public:
     if (is_oled_) return;
     const uint16_t x0 = (uint16_t)x, x1 = (uint16_t)(x + w - 1);
     const uint16_t y0 = (uint16_t)y, y1 = (uint16_t)(y + h - 1);
-    sendCmd(0x2A); sendData(x0 >> 8); sendData(x0 & 0xFF); sendData(x1 >> 8); sendData(x1 & 0xFF);
-    sendCmd(0x2B); sendData(y0 >> 8); sendData(y0 & 0xFF); sendData(y1 >> 8); sendData(y1 & 0xFF);
+    sendCmd(0x2A); hspiWrite4((uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1);
+    sendCmd(0x2B); hspiWrite4((uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1);
     sendCmd(0x2C);
   }
   void writePixels(const uint16_t* data, uint32_t len, bool swap = false) {
