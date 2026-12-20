@@ -1,12 +1,12 @@
 # Code map
 
-Generated 2026-12-21 06:32:20 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `04705b4ff648` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-21 07:00:10 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `2ca3f7401345` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
 ## Architecture in one paragraph
 
-Single translation unit. `minespclone.ino` includes `device_platform.h` (the platform adapter), then `engine.h` (types, noise, codec, engine_state, world, renderer, engine_config, physics), then the device layer (session, UI, app). The same engine builds natively (`desktop/native_platform.h`) and for the browser (`engine/simulator.cpp`, WASM). Storage is R55 region files under `/wN/` (`region.h`, `storage.h`).
+Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which loads `device_platform.h` (the platform adapter), then `engine.h` (types, noise, codec, engine_state, world, renderer, engine_config, physics), then the device layer (session, UI, app). The same engine builds natively (`desktop/native_platform.h`) and for the browser (`engine/simulator.cpp`, WASM). Storage is R55 region files under `/wN/` (`region.h`, `storage.h`).
 
 ## Where to look
 
@@ -39,7 +39,8 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 
 | File | Bytes | Lines | Purpose |
 |---:|---:|---:|---|
-| `firmware/minespclone/minespclone.ino` | 759 | 16 | Arduino entry: include order (platform, engine, session, UI, app), setup() and loop(). |
+| `firmware/minespclone/minespclone.ino` | 528 | 10 | Arduino entry: streaming diagnostics option, setup() and loop(). |
+| `firmware/minespclone/minespclone_app.h` | 371 | 13 | Application include order for the sketch, bare-metal ports and host adapters. |
 | `firmware/minespclone/types.h` | 9230 | 240 | Shared types: EngineConfig, BlockID, SubChunkResidency, ChunkColumn, RayHit, PlayerState, SavedWorldMeta. |
 | `firmware/minespclone/noise.h` | 1606 | 33 | Deterministic hashing and 2D/3D noise. |
 | `firmware/minespclone/codec.h` | 4401 | 53 | R55 record framing and FNV-style checksum. |
@@ -80,7 +81,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_files.h` | 64559 | 988 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
 | `firmware/minespclone/server.h` | 64743 | 923 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
 | `nosdk32/nosdk32_boot.c` | 25689 | 729 | nosdk32 (bare-metal classic ESP32) runtime: call_start_cpu0 entry, watchdog disable, CCOUNT timing, polled UART0/GPIO/VSPI, ROM SPI flash calls, free-list heap, newlib stubs. |
-| `nosdk32/main.cpp` | 1609 | 42 | nosdk32 entry translation unit: includes the firmware headers against nosdk32/shim and calls appSetup/appLoop. |
+| `nosdk32/main.cpp` | 1352 | 37 | nosdk32 entry translation unit: includes the firmware headers against nosdk32/shim and calls appSetup/appLoop. |
 | `nosdk32/build-nosdk32.sh` | 3087 | 69 | Builds nosdk32 with xtensa-esp32-elf-gcc (MAIN_MHZ=240/160/80) into an app image for 0x10000. |
 | `nosdk32/make-merged-bin.py` | 4043 | 88 | Wraps a nosdk32 0x10000 app image with bootloader + partitions into a 4 MB merged image for emulators. |
 | `nosdk32/shim/Arduino.h` | 15938 | 380 | nosdk32 Arduino shim (String, Serial, millis, pins) over nosdk32_boot.c. |
@@ -100,12 +101,13 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `web/index.html` | 250 | 12 | Web entry page. |
 | `tests/cpp/streaming_failure_test.cpp` | 34044 | 623 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17023 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
-| `tests/ui/ui_harness.cpp` | 21622 | 319 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
-| `tests/ui/run.sh` | 12592 | 150 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
-| `tools/release_bump.py` | 9968 | 252 | Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml. |
-| `tests/cpp/release_bump_test.sh` | 4502 | 67 | Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments). |
+| `tests/ui/ui_harness.cpp` | 21350 | 314 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
+| `tests/ui/run.sh` | 12593 | 151 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tools/paths.py` | 358 | 11 | Repository-relative firmware directory and version header for tools and workflows. |
+| `tools/release_bump.py` | 9915 | 255 | Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml. |
+| `tests/cpp/release_bump_test.sh` | 4439 | 68 | Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments). |
 | `docs/changes/README.md` | 2631 | 54 | Changelog fragment format: PRs add docs/changes/<name>.md instead of bumping the version. |
-| `tests/ui/web_routes_test.cpp` | 3726 | 53 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
+| `tests/ui/web_routes_test.cpp` | 3454 | 48 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
 | `tests/ui/golden/menu_snapshot_oled.txt` | 19411 | 204 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
 | `tests/cpp/oled_marquee_state_test.cpp` | 3334 | 62 | Native test for the OLED description split and marquee state machine (device_oled_menu.h). |
@@ -274,6 +276,6 @@ createRayInspector:2, dot:4, axis:6, pos:7, line:11, point:12, screenDraw:13, cl
 
 normalizeDocPath:57, resolveRel:65, slugify:76, esc:81, inlineMd:82, fallbackRender:86, flushP:88, closeL:89, postProcess:110, load:133, renderDocTree:164, q:168, highlightSidebar:214, loadDocIndex:227, start:247
 
-### `tests/ui/ui_harness.cpp` (319 lines)
+### `tests/ui/ui_harness.cpp` (314 lines)
 
-esc:29, StateInfo:34, resetWorld:50, dumpCfg:63, snapshotItems:71, oledSection:87, main:225
+esc:24, StateInfo:29, resetWorld:45, dumpCfg:58, snapshotItems:66, oledSection:82, main:220

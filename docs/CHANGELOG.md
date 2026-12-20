@@ -1,3 +1,8 @@
+# V64ba — Refactor v2 Phase 1 shared application header
+**Timestamp:** 2026-12-21 07:00 WITA (UTC+08:00)
+The sketch, ports, simulator and full application tests share one include order. Release tools and workflows read firmware paths from tools/paths.py.
+Details: [V64ba_refactor-v2-entry.md](version_history/V64ba_refactor-v2-entry.md)
+
 # V64az — Refactor v2 Phase 0 safety checks
 **Timestamp:** 2026-12-21 06:32 WITA (UTC+08:00)
 Run the host and JavaScript suites on pull requests and reject nosdk8266 IRAM growth. Record six firmware baselines and check that the UI harness detects a changed snapshot.
