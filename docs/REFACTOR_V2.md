@@ -1,6 +1,6 @@
 # Refactor v2 — restructuring plan and agent handoff
 
-**Status:** Phase 0 in progress on V64ay. The layout inventory below describes the original V64am plan.
+**Status:** Phase 0 merged in V64az. Phase 1 shares the application include order and firmware paths. The layout inventory below describes the original V64am plan.
 **Owner decisions:** open, see [Owner decisions](#owner-decisions). Phases 0 and 1 do not depend on them; later phases name the decision they wait on.
 
 This file is the brief for any agent that picks up a Refactor v2 phase. Read **Ground rules**, then only the phase you were given.
@@ -56,7 +56,7 @@ The timestamp matches the reference firmware's embedded build time. For byte com
 | Files outside firmware that name `firmware/minespclone` | 121 (54 in `tests/`, 16 in `tools/`, 4 workflows, ports, desktop, engine, docs) |
 | TODO / FIXME | 7 |
 
-**Include chain.** `minespclone.ino` includes, in order: `device_platform.h`, `engine.h`, `device_session.h`, `device_ui.h`, `device_app.h`, `device_scheduler_diagnostics.h`. `engine.h` pulls in `types`, `noise`, `codec`, `engine_state` (→ `generator`), `world` (→ `residency`, `storage` → `region`), `renderer` (→ `render_output`), `engine_config`, `physics`. `device_ui.h` pulls in 21 UI, menu, log and OLED headers. Many headers include nothing and rely on what came before, so **the order is load-bearing**. Regenerate the full list with `python3 tools/list_includes.py`.
+**Include chain.** The sketch and ports now include `minespclone_app.h`. It loads the following headers in order — `device_platform.h`, `engine.h`, `device_session.h`, `device_ui.h`, `device_app.h`, `device_scheduler_diagnostics.h`. `engine.h` pulls in `types`, `noise`, `codec`, `engine_state` (→ `generator`), `world` (→ `residency`, `storage` → `region`), `renderer` (→ `render_output`), `engine_config`, `physics`. `device_ui.h` pulls in 21 UI, menu, log and OLED headers. Many headers include nothing and rely on what came before, so **the order is load-bearing**. Regenerate the full list with `python3 tools/list_includes.py`.
 
 **Who depends on the flat path.**
 
@@ -94,7 +94,7 @@ firmware/minespclone/
   minespclone.ino            streaming-diagnostics #define, then #include "src/minespclone_app.h", setup()/loop()
   platformio.ini
   src/
-    minespclone_app.h        the include order (today's six-line list in the .ino)
+    minespclone_app.h        the shared application include order
     core/      types, noise, codec, engine_config, engine_state, engine.h,
                firmware_version, text_copy, log_filter, flash_guard, platform_flash
     world/     generator, world (split), residency, region, storage, save_map, physics
@@ -245,8 +245,8 @@ Each is open until the owner answers; the suggestion is only a default.
 
 | Phase | State | PR |
 | --- | --- | --- |
-| 0 Safety net | Implemented locally. GitHub Actions verification pending. | |
-| 1 One entry header | not started | |
+| 0 Safety net | Merged in V64az. | [#75](https://github.com/kouzerumatsukite/Minespclone/pull/75) |
+| 1 One entry header | Implemented. Desktop keeps its own loop driver. | This PR |
 | 2 Repo root and committed output | not started | |
 | 3 Firmware folders | not started | |
 | 4 Header splits | not started | |

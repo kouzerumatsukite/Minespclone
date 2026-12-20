@@ -4,6 +4,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SRC=$(pwd)
+VERSION_H=$(python3 tools/paths.py)
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 fail() { echo "[release_bump_test] FAIL: $*"; exit 1; }
 
@@ -17,10 +18,10 @@ print("[release_bump_test] next_version ok")
 PY
 
 setup() {
-  rm -rf "$T/r"; mkdir -p "$T/r/tools" "$T/r/docs/changes" "$T/r/docs/version_history" "$T/r/firmware/minespclone" "$T/r/web"
-  cp "$SRC/tools/release_bump.py" "$T/r/tools/"
+  rm -rf "$T/r"; mkdir -p "$T/r/tools" "$T/r/docs/changes" "$T/r/docs/version_history" "$T/r/${VERSION_H%/*}" "$T/r/web"
+  cp "$SRC/tools/release_bump.py" "$SRC/tools/paths.py" "$T/r/tools/"
   cp "$SRC/docs/changes/README.md" "$T/r/docs/changes/"
-  printf '#ifndef MINESPCLONE_VERSION\n#define MINESPCLONE_VERSION "V63ia"\n#endif\n' > "$T/r/firmware/minespclone/firmware_version.h"
+  printf '#ifndef MINESPCLONE_VERSION\n#define MINESPCLONE_VERSION "V63ia"\n#endif\n' > "$T/r/$VERSION_H"
   printf '# DEVELOPMENT\n\n- **Last updated:** 2026-12-17 18:12 WITA (UTC+08:00)\n- **Version:** **V63ia** (V63hz + grey; V63hz: pages)\n- **Hardware:** x\n' > "$T/r/docs/DEVELOPMENT.md"
   printf '# V63ia — Grey\n**Timestamp:** t\nold\n\n' > "$T/r/docs/CHANGELOG.md"
   printf '// VNEXT: new thing\n<script src="a.js?v=VNEXT"></script>\n' > "$T/r/web/page.html"
@@ -31,7 +32,7 @@ frag() { printf -- '---\ntitle: %s\nsummary: %s\n%s---\nBody of %s, VNEXT here.\
 setup; frag one "First change"
 python3 "$T/r/tools/release_bump.py" --check >/dev/null || fail "check rejected a good fragment"
 python3 "$T/r/tools/release_bump.py" --now "2026-12-17 18:30" >/dev/null
-grep -q '"V63ib"' "$T/r/firmware/minespclone/firmware_version.h" || fail "version not bumped"
+grep -q '"V63ib"' "$T/r/$VERSION_H" || fail "version not bumped"
 head -1 "$T/r/docs/CHANGELOG.md" | grep -q '^# V63ib — First change$' || fail "changelog head"
 grep -q '^\*\*Timestamp:\*\* 2026-12-17 18:30 WITA (UTC+08:00)$' "$T/r/docs/CHANGELOG.md" || fail "changelog time"
 grep -q 'Details: \[V63ib_one.md\](version_history/V63ib_one.md)' "$T/r/docs/CHANGELOG.md" || fail "details link"
@@ -48,7 +49,7 @@ echo "[release_bump_test] one fragment ok"
 # Two fragments in one push, the second starting a new series
 setup; frag a-first "Alpha"; frag b-second "Beta" $'version: V64a\n'
 python3 "$T/r/tools/release_bump.py" --now "2026-12-18 09:00" >/dev/null
-grep -q '"V64a"' "$T/r/firmware/minespclone/firmware_version.h" || fail "two: version"
+grep -q '"V64a"' "$T/r/$VERSION_H" || fail "two: version"
 [ -e "$T/r/docs/version_history/V63ib_a-first.md" ] && [ -e "$T/r/docs/version_history/V64a_b-second.md" ] || fail "two: notes"
 head -1 "$T/r/docs/CHANGELOG.md" | grep -q '^# V64a — Beta' || fail "two: newest on top"
 grep -q '^- \*\*Version:\*\* \*\*V64a\*\* (V63ib + Beta; V63ib: V63ia + Alpha; V63ia:' "$T/r/docs/DEVELOPMENT.md" || fail "two: chain"
@@ -61,6 +62,6 @@ if python3 "$T/r/tools/release_bump.py" --check >/dev/null; then fail "missing h
 setup; printf -- '---\ntitle: x\nversion: 64a\n---\nbody\n' > "$T/r/docs/changes/bad.md"
 out=$(python3 "$T/r/tools/release_bump.py" || true)
 echo "$out" | grep -q "missing 'summary:'" && echo "$out" | grep -q "is not like V64a" || fail "bad fields: $out"
-grep -q '"V63ia"' "$T/r/firmware/minespclone/firmware_version.h" || fail "bad fragment still bumped"
+grep -q '"V63ia"' "$T/r/$VERSION_H" || fail "bad fragment still bumped"
 echo "[release_bump_test] bad fragments rejected"
 echo "[release_bump_test] PASS"

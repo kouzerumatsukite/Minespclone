@@ -59,6 +59,7 @@ jobs:
           fetch-depth: 2
       - name: Warn about hand-bumped versions
         run: |
-          if git diff HEAD~1 HEAD -- firmware/minespclone/firmware_version.h | grep -q '^+#define MINESPCLONE_VERSION'; then
+          VERSION_H=$(python3 tools/paths.py)
+          if git diff HEAD~1 HEAD -- "$VERSION_H" | grep -q '^+#define MINESPCLONE_VERSION'; then
             echo "::notice::This push bumped MINESPCLONE_VERSION by hand. That still works; PRs should add docs/changes/*.md instead."
           fi

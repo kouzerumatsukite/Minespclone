@@ -7,10 +7,11 @@
 #   --update rewrites both golden files (review the diff first).
 set -euo pipefail   # V63dk: pipefail, so a failing test piped into tail stops the run
 cd "$(dirname "$0")/../.."
+VERSION_H=$(python3 tools/paths.py)
 # V63ck: docs/DEVELOPMENT.md must name the current firmware version in its header (it once said V63br for 20 versions).
-VER=$(sed -n 's/.*#define MINESPCLONE_VERSION "\(V[0-9a-z]*\)".*/\1/p' firmware/minespclone/firmware_version.h)
+VER=$(sed -n 's/.*#define MINESPCLONE_VERSION "\(V[0-9a-z]*\)".*/\1/p' "$VERSION_H")
 if ! head -6 docs/DEVELOPMENT.md | grep -q "\*\*$VER\*\*"; then
-  echo "[DOCS] docs/DEVELOPMENT.md header does not name $VER (firmware_version.h)"; exit 1
+  echo "[DOCS] docs/DEVELOPMENT.md header does not name $VER ($VERSION_H)"; exit 1
 fi
 # V64j: changelog fragments (docs/changes/*.md) must parse; the version is assigned on merge (tools/release_bump.py)
 python3 tools/release_bump.py --check

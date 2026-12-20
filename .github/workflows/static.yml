@@ -531,6 +531,8 @@ jobs:
           from datetime import datetime, timezone
           from pathlib import Path
 
+          from tools.paths import VERSION_H
+
           entries = [
               # nosdk8266 / nonos8266: CPU MHz x flash (SPI0) MHz; flash 80 = APB/1 (default), 40 = APB/2, 20 = ROM default APB/4
               *[("nosdk8266", "esp8266", m, f"nosdk8266 — {m} MHz, flash {fm} MHz (bare-metal, no Wi-Fi)", f"minespclone_nosdk_{m}mhz_f{fm}.bin", fm)
@@ -559,7 +561,7 @@ jobs:
           ]
           import re
           ver = re.search(r'#define MINESPCLONE_VERSION "([^"]+)"',
-                          Path("firmware/minespclone/firmware_version.h").read_text()).group(1)
+                          Path(VERSION_H).read_text()).group(1)
           builds = []
           for target, chip, mhz, label, fname, *rest in entries:
               flash_mhz = rest[0] if rest else None

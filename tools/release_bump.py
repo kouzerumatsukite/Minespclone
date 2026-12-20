@@ -6,7 +6,7 @@ PRs no longer pick a version number. Each PR adds one fragment file; after the m
   1. takes the next ID (V63ia -> V63ib ... V63iz -> V63ja), or the fragment's own `version:`,
   2. writes docs/version_history/<ID>_<fragment name>.md (the fragment body),
   3. puts a summary entry on top of docs/CHANGELOG.md with a WITA timestamp,
-  4. bumps MINESPCLONE_VERSION in firmware/minespclone/firmware_version.h,
+  4. bumps MINESPCLONE_VERSION in the firmware version header,
   5. updates the Last updated / Version lines of docs/DEVELOPMENT.md,
   6. replaces the placeholder VNEXT everywhere in the tree with the new ID,
   7. deletes the fragment.
@@ -31,9 +31,12 @@ import re
 import subprocess
 import sys
 
-ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+if __package__:
+    from .paths import ROOT, VERSION_H
+else:
+    from paths import ROOT, VERSION_H
+
 CHANGES = "docs/changes"
-VERSION_H = "firmware/minespclone/firmware_version.h"
 CHANGELOG = "docs/CHANGELOG.md"
 DEVELOPMENT = "docs/DEVELOPMENT.md"
 HISTORY = "docs/version_history"

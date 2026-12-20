@@ -1,12 +1,10 @@
-
 import re
 import sys
 from pathlib import Path
 
-ROOT = Path(
-    sys.argv[1] if len(sys.argv) > 1
-    else "firmware/minespclone"
-).resolve()
+from paths import FIRMWARE_DIR, ROOT as REPO_ROOT
+
+ROOT = (Path(sys.argv[1]) if len(sys.argv) > 1 else REPO_ROOT / FIRMWARE_DIR).resolve()
 
 EXTENSIONS = {".h", ".ino"}
 
