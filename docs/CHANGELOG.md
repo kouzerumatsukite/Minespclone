@@ -1,3 +1,8 @@
+# V64aq — Restore the nosdk32 Pages build
+**Timestamp:** 2026-12-20 23:51 WITA (UTC+08:00)
+Add the bare-metal ESP32 display shim's missing LovyanGFX setWindow method so the shared TFT pixel path compiles.
+Details: [V64aq_nosdk32-set-window.md](version_history/V64aq_nosdk32-set-window.md)
+
 # V64ap — Version bump skips .github/
 **Timestamp:** 2026-12-20 20:38 WITA (UTC+08:00)
 tools/release_bump.py no longer replaces the version placeholder under .github/, so the bump can push again; it failed after PR 63 and PR 64 because a placeholder in static.yml made it edit a workflow file.

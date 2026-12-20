@@ -1,7 +1,7 @@
----
-title: Restore the nosdk32 Pages build
-summary: Add the bare-metal ESP32 display shim's missing LovyanGFX setWindow method so the shared TFT pixel path compiles.
----
+# V64aq — Restore the nosdk32 Pages build
+
+**Timestamp:** 2026-12-20 23:51 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The shared TFT write path calls `lcd.setWindow(xs, ys, xe, ye)` with inclusive corners. The bare-metal ESP32 shim now converts those to the origin, width, and height expected by its existing `setAddrWindow()`. This matches the ESP8266 shim and preserves the existing panel offsets and SPI commands.
 
 ## Validation
