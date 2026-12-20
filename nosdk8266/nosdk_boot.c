@@ -39,9 +39,62 @@ uint32_t nosdk_cpu_mhz = MAIN_MHZ;
 uint32_t nosdk_periph_mhz = 80;
 
 // ---- UART0 raw TX/RX (IRAM-safe) ----------------------------------------------------------
+// VNEXT: UART0 TX ring. Logging used to busy-wait on the 128-byte TX FIFO (4-9 % of frame time in espemu's CPU
+// profiler: ~600 B of [FPS]/[RESIDENCY]/[POOL] lines per second at 115200 baud). Bytes now go to the FIFO while it has
+// room and to this RAM ring otherwise; nosdk_uart_pump() (called from putc, yield()/esp_yield() and the render loops'
+// platformYield) moves the ring into the FIFO without waiting. Only a full ring waits, so no byte is dropped.
+#ifndef NOSDK_UART_TX_RING
+#define NOSDK_UART_TX_RING 1024u   // power of two
+#endif
+static uint8_t s_uart_tx_ring[NOSDK_UART_TX_RING];
+static volatile uint16_t s_uart_tx_head, s_uart_tx_tail;   // head = next write, tail = next read
+
+static inline __attribute__((always_inline)) uint32_t uart_tx_fifo_room(void) {
+  return 126u - ((UART0_REG[0x1C / 4] >> 16) & 0xFFu);
+}
+
+void __attribute__((section(".iram.text"))) nosdk_uart_pump(void) {
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  uint32_t tail = s_uart_tx_tail;
+  const uint32_t head = s_uart_tx_head;
+  if (tail != head) {
+    uint32_t room = ((UART0_REG[0x1C / 4] >> 16) & 0xFFu) >= 126u ? 0u : uart_tx_fifo_room();
+    while (room-- && tail != head) {
+      UART0_REG[0] = s_uart_tx_ring[tail];
+      tail = (tail + 1u) & (NOSDK_UART_TX_RING - 1u);
+    }
+    s_uart_tx_tail = (uint16_t)tail;
+  }
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+}
+
 void __attribute__((section(".iram.text"))) nosdk_uart_putc(char c) {
-  while (((UART0_REG[0x1C / 4] >> 16) & 0xFFu) >= 126u) {}
-  UART0_REG[0] = (uint8_t)c;
+  for (;;) {
+    uint32_t ps;
+    __asm__ volatile("rsil %0, 15" : "=a"(ps));
+    const uint32_t head = s_uart_tx_head;
+    if (head == s_uart_tx_tail && ((UART0_REG[0x1C / 4] >> 16) & 0xFFu) < 126u) {
+      UART0_REG[0] = (uint8_t)c;                          // ring empty, FIFO has room: straight out
+      __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+      return;
+    }
+    const uint32_t next = (head + 1u) & (NOSDK_UART_TX_RING - 1u);
+    if (next != s_uart_tx_tail) {
+      s_uart_tx_ring[head] = (uint8_t)c;
+      s_uart_tx_head = (uint16_t)next;
+      __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+      nosdk_uart_pump();
+      return;
+    }
+    __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+    nosdk_uart_pump();                                    // ring full: wait for the FIFO, as before
+  }
+}
+
+// Blocking drain (Serial.flush(), before a restart).
+void __attribute__((section(".iram.text"))) nosdk_uart_flush(void) {
+  while (s_uart_tx_head != s_uart_tx_tail) nosdk_uart_pump();
 }
 
 int __attribute__((section(".iram.text"))) nosdk_uart_available(void) {
@@ -197,9 +250,10 @@ int __attribute__((weak)) _lseek(int fd, int ptr, int dir) { (void)fd; (void)ptr
 int __attribute__((weak)) _read(int fd, char* ptr, int len) { (void)fd; (void)ptr; (void)len; return 0; }
 int __attribute__((weak)) _fstat(int fd, void* st) { (void)fd; (void)st; return 0; }
 int __attribute__((weak)) _isatty(int fd) { (void)fd; return 1; }
-void __attribute__((weak)) _exit(int status) { (void)status; for (;;) {} }
+void __attribute__((weak)) _exit(int status) { (void)status; nosdk_uart_flush(); for (;;) {} }
 
 void nosdk_reboot(void) {
+  nosdk_uart_flush();
   software_reset();
   for (;;) {}
 }
@@ -347,5 +401,6 @@ void __attribute__((section(".nosdk.entry"), noreturn)) nosdk_entry(void) {
   setup();
   for (;;) {
     loop();
+    nosdk_uart_pump();
   }
 }

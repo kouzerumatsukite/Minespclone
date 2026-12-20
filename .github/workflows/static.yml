@@ -106,11 +106,13 @@ jobs:
             echo "=== Building nonos8266 @ ${MHZ} MHz, flash ${FMHZ} MHz ==="
             rm -rf nonos8266/build
             MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nonos8266/build-nonos.sh
+            # VNEXT: the image header's flash clock follows FLASH_MHZ. The NONOS SDK's flash routines rewrite SPI_CTRL
+            # from the header (from ~300 ms after boot), so a 40m header undid nonos_set_flash_clock()'s 80 MHz.
             STEM="minespclone_nonos_${MHZ}mhz_f${FMHZ}"
             python3 "$HW_DIR/tools/elf2bin.py" \
               --eboot "$HW_DIR/bootloaders/eboot/eboot.elf" \
               --app nonos8266/build/minespclone_nonos.elf \
-              --flash_mode dio --flash_freq 40 --flash_size 4M \
+              --flash_mode dio --flash_freq "${FMHZ}" --flash_size 4M \
               --path "$GCC_BIN" \
               --out "out/${STEM}.bin"
             python3 - "$STEM" << 'PY'

@@ -717,6 +717,14 @@ static void platformLogImpl_P(const char* format_P, ...);
 static void platformLogImpl(const char* format, ...);
 #define platformLog(...) platformLogImpl(__VA_ARGS__)
 #endif
+// VNEXT: game pixels go straight to the panel window (setWindow + writePixels) inside the caller's startWrite.
+// pushImage() clipped, built a pixelcopy and walked LGFXBase::pushImage -> writeImage -> Panel_LCD on every
+// line or column, a top flash-miss path on the Arduino build in espemu. The renderers only push rectangles that lie
+// on the screen; setSwapBytes(true) (device_app.h) is the same RGB565 order as writePixels(..., true).
+static inline void platformLcdPixels(int x,int y,int w,int h,const uint16_t* pixels) {
+  lcd.setWindow(x, y, x + w - 1, y + h - 1);
+  lcd.writePixels(pixels, (int32_t)(w * h), true);
+}
 #if MINESPCLONE_SSD1306_MENU
 // OLED gameplay (V63bs: chosen at boot): the renderer's RGB565 strips are dithered straight into the 1-bit
 // canvas (device_ui.h). TFT/dual modes push to the LCD as before.
@@ -724,10 +732,10 @@ static void oledGameplayPixels(int x, int y, int w, int h, const uint16_t* pixel
 static inline void platformBeginPixels() { if (!output_on_oled) lcd.startWrite(); }
 static inline void platformEndPixels() { if (!output_on_oled) lcd.endWrite(); }
 static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) {
-  if (output_on_oled) oledGameplayPixels(x,y,w,h,pixels); else lcd.pushImage(x,y,w,h,pixels);
+  if (output_on_oled) oledGameplayPixels(x,y,w,h,pixels); else platformLcdPixels(x,y,w,h,pixels);
 }
 #else
 static inline void platformBeginPixels() { lcd.startWrite(); }
 static inline void platformEndPixels() { lcd.endWrite(); }
-static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) { lcd.pushImage(x,y,w,h,pixels); }
+static inline void platformPixels(int x,int y,int w,int h,uint16_t* pixels) { platformLcdPixels(x,y,w,h,pixels); }
 #endif

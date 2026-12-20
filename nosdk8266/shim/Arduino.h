@@ -198,6 +198,8 @@ static inline int snprintf_P(char* buf, size_t n, const char* fmt_p, ...) {
 extern "C" {
 extern uint32_t nosdk_cpu_mhz;
 void     nosdk_uart_putc(char c);
+void     nosdk_uart_pump(void);   // VNEXT: move buffered TX bytes into the UART FIFO, never waits
+void     nosdk_uart_flush(void);  // VNEXT: wait until every buffered TX byte is in the FIFO
 int      nosdk_uart_available(void);
 int      nosdk_uart_getc(void);
 void     nosdk_timer0_init(void);
@@ -241,8 +243,8 @@ static inline void delayMicroseconds(uint32_t us) {
 static inline void delay(uint32_t ms) {
   while (ms--) delayMicroseconds(1000u);
 }
-static inline void yield() {}
-static inline void optimistic_yield(uint32_t) {}
+static inline void yield() { nosdk_uart_pump(); }
+static inline void optimistic_yield(uint32_t) { nosdk_uart_pump(); }
 
 // IOMUX register offset for GPIO 0..15 (ESP8266 TRM)
 static inline volatile uint32_t* nosdk_iomux_reg(int pin) {
@@ -450,7 +452,7 @@ struct NosdkSerial : public Stream {
   void begin(unsigned long) {}
   int available() override { return nosdk_uart_available(); }
   int read() override { return nosdk_uart_getc(); }
-  void flush() override {}
+  void flush() override { nosdk_uart_flush(); }
   String readStringUntil(char term) {
     String out;
     const uint32_t start = millis();
@@ -475,7 +477,16 @@ struct NosdkESP {
   uint32_t getCycleCount() const { return nosdk_ccount(); }
   uint32_t getFlashChipRealSize() const { return 4u * 1024u * 1024u; }
   uint32_t getFlashChipSize() const { return 4u * 1024u * 1024u; }
-  uint32_t getFlashChipSpeed() const { return 40000000u; }
+  // VNEXT: the clock the boot code set (FLASH_MHZ: 80 = APB/1, 40 = APB/2, lower = left at the ROM's APB/4), not a fixed 40.
+  uint32_t getFlashChipSpeed() const {
+#if defined(FLASH_MHZ) && FLASH_MHZ >= 80
+    return 80000000u;
+#elif defined(FLASH_MHZ) && FLASH_MHZ >= 40
+    return 40000000u;
+#else
+    return 20000000u;
+#endif
+  }
   uint32_t getSketchSize() const { return 0u; }
   uint32_t getFreeSketchSpace() const { return 0u; }
   uint32_t getChipId() const { return 0x8266u; }

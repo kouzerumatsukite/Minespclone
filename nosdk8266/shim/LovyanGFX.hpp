@@ -52,8 +52,10 @@ struct Panel_ST7735 {
     bool readable = false, invert = false, rgb_order = false, dlen_16bit = false, bus_shared = false;
   };
   config_t cfg_;
+  uint32_t bus_freq_ = 40000000u;   // VNEXT: the bus's freq_write, read by LGFX_Device::init() for the HSPI clock
   config_t config() const { return cfg_; }
   void config(const config_t& c) { cfg_ = c; }
+  void setBus(Bus_SPI* b) { if (b && b->cfg_.freq_write > 0) bus_freq_ = (uint32_t)b->cfg_.freq_write; }
   void setBus(void*) {}
 };
 struct Panel_SSD1306 {
@@ -84,19 +86,21 @@ class LGFX_Device {
   bool swap_bytes_ = false;
   bool is_oled_ = false;
   panel::Panel_SSD1306* oled_panel_ = nullptr;
+  panel::Panel_ST7735* st7735_ = nullptr;
   uint8_t oled_rot_ = 0;
   uint8_t oled_bright_ = 128;
   bool i2c_in_cmd_ = false;
 
   static inline void hspiWait() { while (NOSDK_SPI1_CMD & (1u << 18)) {} }
 
-  static inline void hspiInit() {
+  static inline void hspiInit(uint32_t hz) {
     // Mux GPIO13 (MOSI) and GPIO14 (SCK) to HSPI function 2
     nosdk_pin_function(13, 2u);                         // V64x: whole pin setup as the core's SPECIAL
     nosdk_pin_function(14, 2u);
-    // About 20 MHz at most: APB / 4 at 80 MHz (0x3043, as before); V64m: the divider follows the APB clock of MAIN_MHZ
+    // VNEXT: the panel bus's freq_write (LCD_SPI_FREQ, 40 MHz), as LovyanGFX does on the Arduino build. Up to V64ag
+    // this was about 20 MHz (APB / 4), and espemu's profiler put 12-27 % of the frame in hspiWait().
     { volatile uint32_t* conf = (volatile uint32_t*)0x60000800u; *conf &= ~(1u << 9); }   // V64x: not sysclk
-    NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(nosdk_periph_mhz * 1000000u / ((nosdk_periph_mhz + 19u) / 20u));
+    NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(hz);
     NOSDK_SPI1_CTRL  = 0u;
     NOSDK_SPI1_USER  = (1u << 27) | (1u << 4) | (1u << 5); // USR_MOSI | CS_SETUP | CS_HOLD
   }
@@ -189,6 +193,7 @@ public:
   void setPanel(panel::Panel_ST7735* p) {
     is_oled_ = false;
     oled_panel_ = nullptr;
+    st7735_ = p;
     if (p) { pin_cs_ = p->cfg_.pin_cs; pin_rst_ = p->cfg_.pin_rst; w_ = p->cfg_.panel_width; h_ = p->cfg_.panel_height; }
   }
   void setPanel(panel::Panel_SSD1306* p) {
@@ -216,7 +221,7 @@ public:
       digitalWrite(pin_rst_, LOW);  delay(20);
       digitalWrite(pin_rst_, HIGH); delay(120);
     }
-    hspiInit();
+    hspiInit(st7735_ ? st7735_->bus_freq_ : 40000000u);
     startWrite();
     sendCmd(0x01); delay(120); // SWRESET
     sendCmd(0x11); delay(120); // SLPOUT
@@ -272,6 +277,8 @@ public:
     sendCmd(0x2B); hspiWrite4((uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1);
     sendCmd(0x2C);
   }
+  // VNEXT: LGFXBase::setWindow(xs, ys, xe, ye): window by corners, no clipping (platformLcdPixels()).
+  void setWindow(int xs, int ys, int xe, int ye) { setAddrWindow(xs, ys, xe - xs + 1, ye - ys + 1); }
   void writePixels(const uint16_t* data, uint32_t len, bool swap = false) {
     if (is_oled_ || !data || !len) return;
     const bool do_swap = swap || swap_bytes_;

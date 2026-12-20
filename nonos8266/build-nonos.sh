@@ -7,6 +7,7 @@ NOSDK_DIR="$ROOT_DIR/nosdk8266"
 OUT_DIR="${OUT_DIR:-$NONOS_DIR/build}"
 MAIN_MHZ="${MAIN_MHZ:-160}"
 MMU_4816="${MMU_4816:-0}"
+IRAM_TIER="${IRAM_TIER:-2}"   # VNEXT: IRAM tiers (firmware/minespclone/iram_tiers.h): 1 = IRAM_ATTR only, 2 = + tier 2
 
 # Auto-discover ESP8266 NONOS SDK (bundled with esp8266/Arduino package or standalone NONOS_SDK_DIR)
 if [ -z "${NONOS_SDK_DIR:-}" ]; then
@@ -73,6 +74,7 @@ COMMON_FLAGS=(
   -DMAIN_MHZ="$MAIN_MHZ"
   -DFLASH_MHZ="${FLASH_MHZ:-80}"
   -DMINESPCLONE_NONOS=1
+  -DMINESPCLONE_IRAM_TIER="$IRAM_TIER"
   -I"$NONOS_SDK_DIR/include"
   -I"$NONOS_SDK_DIR/lwip2/include"
 )
@@ -85,6 +87,14 @@ echo "[nonos8266] Preprocessing linker scripts (4M2M, vt=flash, IRAM=${IRAM_CAP}
 "$CC" -CC -E -P "${VTABLE_FLAGS[@]}" "${MMU_FLAGS[@]}" \
   "$NONOS_SDK_DIR/ld/eagle.app.v6.common.ld.h" \
   -o "$OUT_DIR/local.eagle.app.v6.common.ld"
+# VNEXT: IRAM tiers. Template instances (GCC drops section attributes on templates) are listed in
+# firmware/minespclone/iram_tier2.ld; the file goes into the SDK's IRAM .text output section, which the linker
+# fills before .irom0.text, so those functions leave flash.
+: > "$OUT_DIR/iram_tiers_local.ld"
+if [ "$IRAM_TIER" -ge 2 ]; then cat "$ROOT_DIR/firmware/minespclone/iram_tier2.ld" >> "$OUT_DIR/iram_tiers_local.ld"; fi
+awk 'BEGIN{done=0} !done && /} *>iram1_0_seg/ {print "    INCLUDE iram_tiers_local.ld"; done=1} {print}' \
+  "$OUT_DIR/local.eagle.app.v6.common.ld" > "$OUT_DIR/local.eagle.app.v6.common.ld.tmp"
+mv "$OUT_DIR/local.eagle.app.v6.common.ld.tmp" "$OUT_DIR/local.eagle.app.v6.common.ld"
 
 echo "[nonos8266] Compiling nonos_boot.c (MAIN_MHZ=${MAIN_MHZ})..."
 "$CC" "${COMMON_FLAGS[@]}" -std=gnu11 \
