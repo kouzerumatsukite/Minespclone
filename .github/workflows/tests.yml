@@ -1,0 +1,64 @@
+name: Refactor checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  host:
+    name: UI snapshots and host tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: bash tests/ui/run.sh
+      - run: bash tests/cpp/run.sh
+      - run: python3 tools/release_bump.py --dry-run
+      - run: python3 tools/gen_code_map.py
+
+  javascript:
+    name: JavaScript and Render Lab parity
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          # The PR merge commit's first parent supplies the base engine.wasm.
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Rebuild the engine under test
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang lld
+          sh build-wasm.sh
+      - run: bash tests/javascript/run.sh "${{ github.event.pull_request.base.sha }}"
+
+  firmware:
+    name: nosdk8266 IRAM
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install ESP8266 toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-xtensa-lx106 binutils-xtensa-lx106 picolibc-xtensa-lx106-elf
+      - name: Build at 160 MHz and 80 MHz flash
+        env:
+          # Match the V64ay reference image's embedded build date and time.
+          SOURCE_DATE_EPOCH: '1797790495'
+          MAIN_MHZ: '160'
+          FLASH_MHZ: '80'
+          IRAM_TIER: '3'
+        run: ./nosdk8266/build-nosdk.sh
+      - run: python3 -m unittest discover -s tests -p fw_sizes_test.py
+      - run: python3 tools/fw_sizes.py

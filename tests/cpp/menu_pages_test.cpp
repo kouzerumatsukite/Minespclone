@@ -1,13 +1,9 @@
-// g++ -std=gnu++17 [-DMINESPCLONE_SSD1306_MENU_ONLY=1] tests/cpp/menu_pages_test.cpp -o /tmp/t && /tmp/t
 #include <assert.h>
 #include <stdio.h>
-#ifndef MINESPCLONE_SSD1306_MENU_ONLY
-#define MINESPCLONE_SSD1306_MENU_ONLY 0
-#endif
 #include "../../firmware/minespclone/menu_tft_descriptions.h"
 #include "../../firmware/minespclone/menu_pages.h"
 
-static const MenuPageId pages[] = { MENU_PAGE_MAIN, MENU_PAGE_PLAY_GAME, MENU_PAGE_NEW_WORLD, MENU_PAGE_ENGINE_SETTINGS,
+static const MenuPageId pages[] = { MENU_PAGE_MAIN, MENU_PAGE_PLAY_GAME, MENU_PAGE_NEW_WORLD, MENU_PAGE_ENGINE_SETTINGS, MENU_PAGE_CHUNK_LOADING,
   MENU_PAGE_RENDER_SETTINGS, MENU_PAGE_DISPLAY_SETTINGS, MENU_PAGE_WIFI_SETTINGS, MENU_PAGE_LOG_SETTINGS, MENU_PAGE_LOG_WIPE_CONFIRM };
 
 int main() {
@@ -27,20 +23,23 @@ int main() {
     assert(menuPageItemAt(def, def.count) == MENU_ITEM_NONE && menuPageItemAt(def, -1) == MENU_ITEM_NONE);
   }
   // Every Main row has a name and enters a page; each of those pages' Back (when it has a descriptor) returns to Main.
-  MenuPageDef main; assert(menuPageDefFor(MENU_PAGE_MAIN, main) && main.count == 6);
-  const char* want[6] = { "Play Game", "Engine Settings", "Render Settings", "Display Settings", "Wi-Fi Settings", "Log Settings" };
-  for (int i = 0; i < 6; ++i) {
+  MenuPageDef main; assert(menuPageDefFor(MENU_PAGE_MAIN, main) && main.count == 7);
+  const char* want[7] = { "Play Game", "Engine Settings", "Render Settings", "Display Settings", "Wi-Fi Settings", "Log Settings", "Others" };
+  for (int i = 0; i < main.count; ++i) {
     char buf[20]; const char* n = menuNameForId(menuPageItemAt(main, i), buf, sizeof(buf));
     assert(n && strcmp(n, want[i]) == 0);
     MenuDescriptor d = {}; assert(menuDescriptorForId(menuPageItemAt(main, i), d) && d.action == MENU_ACTION_ENTER_MENU);
   }
-  // Display page: variant per build.
-  MenuPageDef disp; assert(menuPageDefFor(MENU_PAGE_DISPLAY_SETTINGS, disp));
-#if MINESPCLONE_SSD1306_MENU_ONLY
-  assert(disp.count == 4 && menuPageItemAt(disp, 1) == MENU_ITEM_DISPLAY_BRIGHTNESS);
-#else
-  assert(disp.count == 3 && menuPageItemAt(disp, 1) == MENU_ITEM_DISPLAY_INTERLACE);
-#endif
+  // The display is detected at runtime. OLED-only has two extra controls.
+  MenuPageDef disp;
+  display_mode = DISPLAY_OLED;
+  assert(menuPageDefFor(MENU_PAGE_DISPLAY_SETTINGS, disp));
+  assert(disp.count == 6 && menuPageItemAt(disp, 3) == MENU_ITEM_DISPLAY_BRIGHTNESS);
+  assert(menuPageItemAt(disp, 4) == MENU_ITEM_DISPLAY_INVERT);
+  display_mode = DISPLAY_TFT;
+  assert(menuPageDefFor(MENU_PAGE_DISPLAY_SETTINGS, disp));
+  assert(disp.count == 4 && menuPageItemAt(disp, 1) == MENU_ITEM_DISPLAY_INTERLACE);
+  assert(menuPageItemAt(disp, 2) == MENU_ITEM_RENDER_CROSSHAIR);
   MenuDescriptor back = {}; assert(menuDescriptorForId(MENU_ITEM_DISPLAY_BACK, back) && back.action == MENU_ACTION_BACK && menuParamPage(back.parameter) == MENU_PAGE_MAIN);
   char tiny[4]; assert(strcmp(menuNameForId(MENU_ITEM_DISPLAY_BACK, tiny, sizeof(tiny)), "Bac") == 0);   // truncates, never overflows
   assert(menuNameForId(MENU_ITEM_NONE, tiny, sizeof(tiny)) == nullptr);                                // unknown ids have no name

@@ -7,6 +7,8 @@
 #include <vector>
 #include <chrono>
 #include <cassert>
+#define platformSerialPrintf(...) std::printf(__VA_ARGS__)
+#include "../../firmware/minespclone/device_diagnostics.h"
 #define ENGINE_IRAM
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
@@ -28,10 +30,23 @@ struct PlatformFile {
   void close(){data=nullptr;}
 };
 static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile f;if(mode[0]=='w'||mode[0]=='a'){if(failMutation())return f;if(mode[0]=='w')files[path].clear();f.data=&files[path];if(mode[0]=='a')f.pos=f.size();}else{auto it=files.find(path);if(it!=files.end())f.data=&it->second;}return f;}
-static bool platformFinishWrite(PlatformFile& f){f.close();return !failMutation();}
+static size_t platformFileSize(PlatformFile& f, const char* = nullptr) { return f.size(); }
+static int platformFileRead(PlatformFile& f, uint8_t* data, size_t n, const char* = nullptr) { return f.read(data,n); }
+static size_t platformFileWrite(PlatformFile& f, const uint8_t* data, size_t n, const char* = nullptr) { return f.write(data,n); }
+static void platformFileClose(PlatformFile& f, const char* = nullptr) { f.close(); }
+static bool platformFileSeek(PlatformFile& f, uint32_t offset, int mode, const char* = nullptr) {
+  if (mode != PLATFORM_SEEK_CUR) f.pos = 0;
+  return f.seek(offset, mode);
+}
+static bool platformFileTruncate(PlatformFile& f, uint32_t size, const char* = nullptr) {
+  if (!f || failMutation()) return false;
+  f.data->resize(size);
+  return true;
+}
+static bool platformFinishWrite(PlatformFile& f, const char* = nullptr){f.close();return !failMutation();}
 static bool platformExists(const char* p){if(files.count(p))return true;std::string prefix=std::string(p)+"/";for(auto& e:files)if(e.first.compare(0,prefix.size(),prefix)==0)return true;return false;}
-static void platformMkdir(const char*){}
-static void platformRemoveDirectory(const char* p){std::string prefix=std::string(p)+"/";for(auto i=files.begin();i!=files.end();)if(i->first.compare(0,prefix.size(),prefix)==0)i=files.erase(i);else ++i;}
+static void platformMkdir(const char* path){ files.try_emplace(path); }
+static void platformRemoveDirectory(const char* p){files.erase(p);std::string prefix=std::string(p)+"/";for(auto i=files.begin();i!=files.end();)if(i->first.compare(0,prefix.size(),prefix)==0)i=files.erase(i);else ++i;}
 static bool platformRemove(const char* p){return !failMutation()&&files.erase(p)!=0;}
 static bool platformRename(const char* a,const char* b){if(failMutation()||!files.count(a)||files.count(b))return false;files[b]=std::move(files[a]);files.erase(a);return true;}
 static bool platformNextDirty(const char* dir,char* out,size_t cap){for(auto& e:files){auto n=e.first; if(n.compare(0,strlen(dir)+1,std::string(dir)+"/")==0&&n.size()>=10&&n.substr(n.size()-10)=="_dirty.r55"){n.resize(n.size()-10);n+=".r55";if(n.size()>=cap)return false;strcpy(out,n.c_str());return true;}}return false;}
@@ -74,6 +89,7 @@ static void platformSaveUiReset(){}
 static uint32_t testHeap=1000000;
 static uint32_t platformFreeHeap(){return testHeap;}
 static uint32_t platformMicros(){return (uint32_t)std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();}
+static uint32_t millis() { return platformMicros()/1000; }
 static void platformYield(){}
 static bool platformSavePollCancel(bool allowCancel);
 static uint8_t platformReadByte(const uint8_t* p){return *p;}
@@ -141,6 +157,7 @@ static void testRegions(){
   assert(loadSingleSubChunk(0,1,0));assert(worldSetVoxel(0,8,0,BLOCK_PLANKS));assert(saveColumnIfDirty(0,0));assert(unloadSubChunk(0,1,0));assert(loadSingleSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_PLANKS);
   assert(worldSetVoxel(0,8,0,BLOCK_STONE));regionstore::path(p,sizeof(p),cfg.world_slot,-1,-4);regionstore::variant(d,p,"_dirty.r55");files[d].push_back(0xff);regionstore::invalidateCache();
   failAt=0;mutation=0;assert(!unloadSubChunk(0,1,0));assert(worldGetVoxel(0,8,0)==BLOCK_STONE);assert(getRingColumn(0,0).dirty==2);assert(!shiftWorldRing(1,0));assert(stream_offset_x==-8);failAt=-1;files.clear();regionstore::invalidateCache();
+  save_backoff_active = false;  // End the injected failure before the next independent save test.
   puts("Region append/reload, negative coordinates, air tombstones, partial residency and failed eviction checks passed");
 }
 static void testNearestCompaction(){
@@ -267,12 +284,12 @@ int main(){
   assert(saveFullWorldStateToFlash());
   assert(subchunk_pool&&active_pool_slots>=16); // ordinary saves keep the world resident
   assert(saveUiCalls>1 && saveUiLastBar==100 && saveUiLastSide<=SAVE_MAP_MAX);
-  assert(saveUiSawRed&&saveUiSawOrange&&saveUiSawYellow&&saveUiSawGreen);
+  assert(saveUiSawRed&&saveUiSawOrange&&!saveUiSawYellow&&saveUiSawGreen);
   assert(saveUiSawPreparing&&saveUiSawSaving);
   assert(saveUiPreparingUpdates>=2); // progressive per-file preparation updates
   assert(saveUiMaxNonBlack>0); // discovered region data progressively populates the map
   assert(saveUiLastColor==0x07E0);
-  puts("Full-world save progress callbacks and dirty-region compaction passed");
+  puts("Ordinary save progress without compaction passed");
 
   // A second save must commit the newest player position before compaction.
   // Request cancellation from inside compaction and verify that the active
@@ -284,25 +301,26 @@ int main(){
   regionstore::path(pendingPath,sizeof(pendingPath),cfg.world_slot,24,0);
   assert(regionstore::append(pendingPath,0,pendingRaw));
   regionstore::invalidateCache();
-  player.x=42.5f;expectedMetaX=player.x;metaWasCommittedBeforeCompaction=false;
+  player.x=18.5f;expectedMetaX=player.x;metaWasCommittedBeforeCompaction=false;
   cancelOnCompaction=true;cancelPolls=0;
-  assert(saveFullWorldStateToFlash());
+  assert(saveFullWorldStateToFlash(true));
   assert(!cancelOnCompaction&&metaWasCommittedBeforeCompaction);
   assert(regionstore::dirtyRegionCount("/w0")>=1);
   SavedWorldMeta committedMeta={};
   assert(readSavedWorldMeta(committedMeta)&&committedMeta.px==expectedMetaX);
   assert(saveUiLastBar==100);
+  assert(continueSavedWorld());  // Quit released the pool before compaction.
   // A failed metadata temp open must stop before compaction and preserve the
   // previous committed position and pending overlay records.
   const uint32_t overlaysBeforeFailure=regionstore::dirtyRegionCount("/w0");
-  player.x=55.0f;failAt=0;mutation=0;
+  player.x=22.0f;failAt=0;mutation=0;
   assert(!saveFullWorldStateToFlash());
   failAt=-1;
   SavedWorldMeta afterFailedMeta={};
   assert(readSavedWorldMeta(afterFailedMeta)&&afterFailedMeta.px==expectedMetaX);
   assert(regionstore::dirtyRegionCount("/w0")==overlaysBeforeFailure);
   // Simulate reset after old meta -> backup and before temp -> primary.
-  SavedWorldMeta recoveredMeta=committedMeta;recoveredMeta.px=51.25f;
+  SavedWorldMeta recoveredMeta=committedMeta;recoveredMeta.px=21.25f;
   files["/w0/meta.tmp"].assign((uint8_t*)&recoveredMeta,(uint8_t*)&recoveredMeta+sizeof(recoveredMeta));
   assert(platformRename("/w0/meta.bin","/w0/meta.bak"));
   SavedWorldMeta recoveryRead={};
@@ -314,6 +332,8 @@ int main(){
   poolReleasedBeforeMetaCommit=false;saveCommitObserver=observePoolReleasedBeforeMetaCommit;
   assert(saveFullWorldStateToFlash(true));
   saveCommitObserver=nullptr;
+  assert(saveUiSawYellow == (!MINESPCLONE_DIAG_SKIP_COMPACTION_MAP_SCAN && !MINESPCLONE_DIAG_QUIET_COMPACTION_LCD));
+  assert(regionstore::dirtyRegionCount("/w0")==0);
   assert(poolReleasedBeforeMetaCommit&&!subchunk_pool&&active_pool_slots==0&&allocated_pool_capacity==0);
   assert(continueSavedWorld()); // The durable world can be reconstructed after quit-time release.
   puts("Quit save: voxel pool and renderer lanes released before position commit; reload passed");

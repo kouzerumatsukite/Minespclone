@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Host test for tools/release_bump.py: runs it on a scratch copy of the files it touches.
-#   sh tests/cpp/release_bump_test.sh
+#   bash tests/cpp/release_bump_test.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SRC=$(pwd)

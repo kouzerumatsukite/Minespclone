@@ -8,7 +8,7 @@ for(const preset of [0,2,4,8]){
  const normal=lab.render(1,16).pixels;
  const maps={};for(const m of [8,10,11,12,13,14,15,16,17,19,22,23,24]){lab.diagnostic(m,1,16);maps[m]=lab.metricFrame().values;}
  for(const [axis,index] of [['Y',0],['Y',56],['Y',111],['X',0],['X',64],['X',127]]){
-  const slice=lab.traceSweepSlice(axis,index);assert.equal(slice.length,axis==='Y'?128:112);
+  const slice=lab.traceSweepSlice(axis,index,0,16);assert.equal(slice.length,axis==='Y'?128:112);
   for(const r of slice){rays++;events+=r.events.length;assert(!r.truncated);const i=r.y*128+r.x,c=r.counters;
    assert.equal(r.steps,maps[8][i]);for(const [m,j] of [[10,3],[11,2],[12,1],[13,0],[14,5],[15,6],[17,4],[19,7],[22,10],[23,11],[24,12]])assert.equal(c[j],maps[m][i],`${axis} ${index} ${i} metric ${m}`);
    assert.equal(c[0]+2*c[1]+3*c[2]+4*c[3]+2*c[4]+2*c[5]+c[6],maps[16][i]);

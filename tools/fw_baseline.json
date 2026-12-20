@@ -1,0 +1,316 @@
+{
+  "commit": "0cc7a82d116fd64d08ae79805cb9262154f38e06",
+  "version": "V64ay",
+  "source": "https://kouzerumatsukite.github.io/Minespclone/web/prebuilt/manifest.json",
+  "builds": {
+    "nosdk8266_160mhz_f80": {
+      "symbols_sha256": "bd1979411c31c2e2b27ddfba59cd74dfae8ee3879cf9f7f2eb66eba4bd38e284",
+      "bin_sha256": "5ca168f87aa28282e43ad520ff65706778bfc790102db95ff5c1065f1dbe7dd4",
+      "sections": {
+        ".text": {
+          "size": 28756,
+          "address": 1074790400
+        },
+        ".irom0.text": {
+          "size": 364748,
+          "address": 1075904512
+        },
+        ".data": {
+          "size": 1036,
+          "address": 1073643520
+        },
+        ".bss": {
+          "size": 12472,
+          "address": 1073644560
+        }
+      }
+    },
+    "nonos8266_160mhz_f80": {
+      "symbols_sha256": "8eec41159d8f6742fcc65818c911255ef5323158cb14bfe642bfc692ccee792b",
+      "bin_sha256": "cd5fc2de5670bd0524f22becde5aaa4fbc4727dc59252f9cfd3e8700d2cd886d",
+      "sections": {
+        ".data": {
+          "size": 2508,
+          "address": 1073643520
+        },
+        ".text": {
+          "size": 231,
+          "address": 1074790400
+        },
+        ".irom0.text": {
+          "size": 675536,
+          "address": 1075843088
+        },
+        ".text1": {
+          "size": 31484,
+          "address": 1074790632
+        },
+        ".rodata": {
+          "size": 5888,
+          "address": 1073646032
+        },
+        ".bss": {
+          "size": 37624,
+          "address": 1073651920
+        }
+      }
+    },
+    "arduino_esp8266_160mhz": {
+      "symbols_sha256": "a01a0d07dc7a9647e5f9ddce2944f7705abdff8f25e9cada28b2236b9de3522e",
+      "sections": {
+        ".data": {
+          "size": 2672,
+          "address": 1073643520
+        },
+        ".noinit": {
+          "size": 60,
+          "address": 1073646192
+        },
+        ".text": {
+          "size": 464,
+          "address": 1074790400
+        },
+        ".irom0.text": {
+          "size": 834056,
+          "address": 1075843088
+        },
+        ".text1": {
+          "size": 32269,
+          "address": 1074790864
+        },
+        ".rodata": {
+          "size": 8036,
+          "address": 1073646256
+        },
+        ".bss": {
+          "size": 36688,
+          "address": 1073654296
+        }
+      }
+    },
+    "arduino_esp32_240mhz": {
+      "symbols_sha256": "4a1206f0e7c7efa50ab70d65493897b0daf8b5629ee700ad36a189cf2eb14693",
+      "sections": {
+        ".rtc.force_fast": {
+          "size": 28,
+          "address": 1073217536
+        },
+        ".rtc_fast_reserved": {
+          "size": 16,
+          "address": 1073225712
+        },
+        ".rtc_slow_reserved": {
+          "size": 24,
+          "address": 1342185448
+        },
+        ".iram0.vectors": {
+          "size": 1027,
+          "address": 1074266112
+        },
+        ".iram0.text": {
+          "size": 91055,
+          "address": 1074267140
+        },
+        ".dram0.data": {
+          "size": 24448,
+          "address": 1073470304
+        },
+        ".dram0.bss": {
+          "size": 41016,
+          "address": 1073494752
+        },
+        ".flash.appdesc": {
+          "size": 256,
+          "address": 1061158944
+        },
+        ".flash.rodata": {
+          "size": 419880,
+          "address": 1061159200
+        },
+        ".flash.rodata_noload": {
+          "size": 22745,
+          "address": 1061579080
+        },
+        ".flash.text": {
+          "size": 1177120,
+          "address": 1074593824
+        },
+        ".iram0.text_end": {
+          "size": 1,
+          "address": 1074358195
+        }
+      }
+    },
+    "arduino_esp32_core2_240mhz": {
+      "symbols_sha256": "0a1e1df166327911781a7887f86874da375745c1d24e96c99dd34a11ab807950",
+      "sections": {
+        ".rtc_noinit": {
+          "size": 16,
+          "address": 1342177792
+        },
+        ".iram0.vectors": {
+          "size": 1027,
+          "address": 1074266112
+        },
+        ".iram0.text": {
+          "size": 82383,
+          "address": 1074267140
+        },
+        ".dram0.data": {
+          "size": 26144,
+          "address": 1073470304
+        },
+        ".dram0.bss": {
+          "size": 39224,
+          "address": 1073496448
+        },
+        ".flash.appdesc": {
+          "size": 256,
+          "address": 1061158944
+        },
+        ".flash.rodata": {
+          "size": 323184,
+          "address": 1061159200
+        },
+        ".flash.rodata_noload": {
+          "size": 15854,
+          "address": 1061482384
+        },
+        ".flash.text": {
+          "size": 1020143,
+          "address": 1074593824
+        },
+        ".phyiram.0": {
+          "size": 43,
+          "address": 1075613968
+        },
+        ".phyiram.1": {
+          "size": 125,
+          "address": 1075614012
+        },
+        ".phyiram.2": {
+          "size": 542,
+          "address": 1075614140
+        },
+        ".phyiram.3": {
+          "size": 178,
+          "address": 1075614684
+        },
+        ".phyiram.6": {
+          "size": 222,
+          "address": 1075614864
+        },
+        ".phyiram.4": {
+          "size": 234,
+          "address": 1075615088
+        },
+        ".phyiram.7": {
+          "size": 228,
+          "address": 1075615324
+        },
+        ".phyiram.8": {
+          "size": 547,
+          "address": 1075615552
+        },
+        ".phyiram.9": {
+          "size": 387,
+          "address": 1075616100
+        },
+        ".phyiram.10": {
+          "size": 142,
+          "address": 1075616488
+        },
+        ".phyiram.13": {
+          "size": 392,
+          "address": 1075616632
+        },
+        ".phyiram.15": {
+          "size": 186,
+          "address": 1075617024
+        },
+        ".phyiram.14": {
+          "size": 239,
+          "address": 1075617212
+        },
+        ".phyiram.16": {
+          "size": 459,
+          "address": 1075617452
+        },
+        ".phyiram.18": {
+          "size": 114,
+          "address": 1075617912
+        },
+        ".phyiram.12": {
+          "size": 120,
+          "address": 1075618028
+        },
+        ".phyiram.17": {
+          "size": 238,
+          "address": 1075618148
+        },
+        ".phyiram.24": {
+          "size": 74,
+          "address": 1075618388
+        },
+        ".phyiram.25": {
+          "size": 49,
+          "address": 1075618464
+        },
+        ".phyiram.26": {
+          "size": 259,
+          "address": 1075618516
+        },
+        ".phyiram.27": {
+          "size": 135,
+          "address": 1075618776
+        },
+        ".phyiram.22": {
+          "size": 97,
+          "address": 1075618912
+        },
+        ".phyiram.20": {
+          "size": 270,
+          "address": 1075619012
+        },
+        ".phyiram.21": {
+          "size": 158,
+          "address": 1075619284
+        },
+        ".phyiram.19": {
+          "size": 735,
+          "address": 1075619444
+        },
+        ".iram0.text_end": {
+          "size": 1,
+          "address": 1074349523
+        }
+      }
+    },
+    "nosdk32_240mhz": {
+      "symbols_sha256": "5535a67d3f4d26ec9e263030b3b8edb6c6b5f202c556cb5740fd6f3ba24261b0",
+      "bin_sha256": "37d029806a1337e4cf736a9668ae7ea9167dc0dcf65cefe5f97bd21c2eb4af5f",
+      "sections": {
+        ".iram0.text": {
+          "size": 1088,
+          "address": 1074266112
+        },
+        ".dram0.data": {
+          "size": 1260,
+          "address": 1073414144
+        },
+        ".dram0.bss": {
+          "size": 17504,
+          "address": 1073415408
+        },
+        ".flash.rodata": {
+          "size": 69860,
+          "address": 1061158944
+        },
+        ".flash.text": {
+          "size": 330204,
+          "address": 1074593824
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 # Refactor v2 — restructuring plan and agent handoff
 
-**Status:** planned, nothing started. Written from `main` at V64am (2026-12-20 WITA). No code was changed to write it.
+**Status:** Phase 0 in progress on V64ay. The layout inventory below describes the original V64am plan.
 **Owner decisions:** open, see [Owner decisions](#owner-decisions). Phases 0 and 1 do not depend on them; later phases name the decision they wait on.
 
 This file is the brief for any agent that picks up a Refactor v2 phase. Read **Ground rules**, then only the phase you were given.
@@ -12,7 +12,7 @@ This file is the brief for any agent that picks up a Refactor v2 phase. Read **G
 1. **One phase = one PR** (Phase 4: one PR per header, Phase 5 and 6: one PR per module or folder). Do not mix phases.
 2. **Version numbers:** add one changelog fragment `docs/changes/<name>.md` (format in `docs/changes/README.md`), write the version placeholder from `docs/changes/README.md` wherever an ID must appear (this file does not spell it out, because the bump workflow would replace it here too), and leave `MINESPCLONE_VERSION`, the top of `docs/CHANGELOG.md`, the `Version` / `Last updated` lines of `docs/DEVELOPMENT.md` and `docs/version_history/` alone. Never renumber an open PR.
 3. **Moves keep code order.** A move or split must keep every function and variable in the same order inside the single translation unit, with its `static`, `IRAM_ATTR` / `ENGINE_IRAM`, `PROGMEM` and `volatile` untouched. That is what lets the firmware come out byte-identical. No firmware file uses `__FILE__` or `__LINE__`, so identical output is a realistic check.
-4. **IRAM is nearly full** (about 700 B left on the Arduino ESP8266 build, see `AGENTS.md`). No phase may add `IRAM_ATTR`, turn an inline helper into a separate IRAM function, or move a buffer between heap, static DRAM and IRAM.
+4. **IRAM is nearly full** (35 B left on the V64ay Arduino ESP8266 build, see the baseline below). No phase may add `IRAM_ATTR`, turn an inline helper into a separate IRAM function, or move a buffer between heap, static DRAM and IRAM.
 5. **Run structural PRs when no other PR is open** (Phases 2, 3 and 4 touch many files). If another PR is open, ask the owner first.
 6. **The post-merge workflow must still pass.** `.github/workflows/version-bump.yml` runs `tools/release_bump.py` and `tools/gen_code_map.py` after every merge and pushes to `main`. Any PR that moves a file must update the paths those scripts use in the same PR, and run `python3 tools/release_bump.py --dry-run` and `python3 tools/gen_code_map.py` locally.
 7. **Report levels separately** as `AGENTS.md` asks: source written, host tests, native build, WASM build, firmware compile, runs on hardware. A pure move that passes the identical-output check still needs one board flash before anyone calls it validated on hardware.
@@ -29,7 +29,16 @@ For each firmware build, save `xtensa-*-size -A` of the ELF (IRAM, DRAM, flash p
 | nonos8266 | `./nonos8266/build-nonos.sh` | section sizes + `.bin` SHA-256 |
 | nosdk32 | `./nosdk32/build-nosdk32.sh` | section sizes + `.bin` SHA-256 |
 
-Phase 0 turns this into a committed file (`tools/fw_baseline.json` or similar) that CI compares against.
+[The V64ay baseline](../tools/fw_baseline.json) records mapped ELF sections from the six Pages symbol archives at `0cc7a82`. Each archive and each bare-metal image was checked against that deployment’s manifest. The Arduino ESP8266 image uses 32,733 bytes across `.text` and `.text1`, leaving **35 bytes** of IRAM.
+
+To reproduce the nosdk8266 comparison, use the Debian Xtensa packages listed in `AGENTS.md` and run from the repository root:
+
+```bash
+SOURCE_DATE_EPOCH=1797790495 MAIN_MHZ=160 FLASH_MHZ=80 IRAM_TIER=3 ./nosdk8266/build-nosdk.sh
+python3 tools/fw_sizes.py
+```
+
+The timestamp matches the reference firmware's embedded build time. For byte comparisons, use the same version, compiler and build timestamp on both sides. CI reports section deltas and fails on any increase above 28,756 bytes of nosdk8266 IRAM. The other five targets are reference measurements for later moves.
 
 ---
 
@@ -70,7 +79,7 @@ Phase 0 turns this into a committed file (`tools/fw_baseline.json` or similar) t
 | Host tests | `tests/ui/run.sh` (bash), one `g++` line per `tests/cpp` program | Run from repo root with `-I.` |
 | Pages | `.github/workflows/static.yml` | Builds 6 firmware sets and both simulators, then uploads the **whole repo** (`path: .`) |
 
-**No workflow runs `tests/ui/run.sh`, the `tests/cpp` programs or the JavaScript tests.** Today a refactor PR is only checked by the firmware and wasm builds. Phase 0 fixes that first.
+At V64am no workflow ran the host suites. Phase 0 adds `.github/workflows/tests.yml` for every pull request.
 
 ---
 
@@ -236,7 +245,7 @@ Each is open until the owner answers; the suggestion is only a default.
 
 | Phase | State | PR |
 | --- | --- | --- |
-| 0 Safety net | not started | |
+| 0 Safety net | Implemented locally. GitHub Actions verification pending. | |
 | 1 One entry header | not started | |
 | 2 Repo root and committed output | not started | |
 | 3 Firmware folders | not started | |

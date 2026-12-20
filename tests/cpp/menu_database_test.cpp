@@ -23,6 +23,9 @@ int main() {
 
   assert(item.id == MENU_ITEM_MAIN_PLAY_GAME);
   assert(menuDatabaseIdValid(item.id));
+  assert(menuDatabaseIdValid(MENU_ITEM_CL_BACK));
+  assert(!menuDatabaseIdValid(MENU_ITEM_NONE));
+  assert(!menuDatabaseIdValid(MENU_ITEM_COUNT));
   assert(item.action == MENU_ACTION_ENTER_MENU);
   assert(item.parameter.type == MENU_PARAM_MENU_PAGE);
   assert(item.parameter.value.page == MENU_PAGE_PLAY_GAME);

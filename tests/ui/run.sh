@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Host UI characterization test. Run from the project root:   sh tests/ui/run.sh [--update]
+# Host UI characterization test. Run from the project root:   bash tests/ui/run.sh [--update]
 #   Builds the real ESP8266 firmware headers against tests/ui/mock/* twice and compares:
 #     TFT menu  -> tests/ui/golden/menu_snapshot.txt
 #     OLED menu -> tests/ui/golden/menu_snapshot_oled.txt  (shared descriptions, 2-row marquee, framebuffer hashes)
@@ -53,8 +53,10 @@ g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/web_routes_test.cpp -o "$T/
 "$T/minespclone_web_routes"
 g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/ui/oled_direct_test.cpp -o "$T/minespclone_oled_direct"
 "$T/minespclone_oled_direct"
-g++ -std=gnu++17 -w -O1 tests/ui/log_filter_test.cpp -o "$T/minespclone_log_filter" && "$T/minespclone_log_filter"
-g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/log_limit_test.cpp -o "$T/minespclone_log_limit" && "$T/minespclone_log_limit"
+g++ -std=gnu++17 -w -O1 tests/ui/log_filter_test.cpp -o "$T/minespclone_log_filter"
+"$T/minespclone_log_filter"
+g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/log_limit_test.cpp -o "$T/minespclone_log_limit"
+"$T/minespclone_log_limit"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/log_convert_test.cpp -o "$T/minespclone_log_convert"   # V63gf
 "$T/minespclone_log_convert" > "$T/log_convert.out" 2>&1 || { grep -v "^\[LOG\]\|^\[UI\]" "$T/log_convert.out" | tail -20; exit 1; }
 grep "LOG-CONVERT\]" "$T/log_convert.out"
@@ -97,7 +99,8 @@ g++ -std=gnu++17 -w -O1 -pthread tests/cpp/gen_jobs_test.cpp -o "$T/minespclone_
 mkdir -p "$T/gen_jobs" && (cd "$T/gen_jobs" && ../minespclone_gen_jobs > gen_jobs.log 2> gen_jobs.err) || { cat "$T/gen_jobs/gen_jobs.err"; exit 1; }
 grep "^\[G\]" "$T/gen_jobs/gen_jobs.err"
 g++ -std=gnu++17 -w -O1 tests/cpp/spawn_pool_retry_test.cpp -o "$T/minespclone_spawn_pool_retry" -lm   # V63cp
-(cd "$T" && ./minespclone_spawn_pool_retry > spawn_pool.log 2>&1) || { cat "$T/spawn_pool.log"; exit 1; }
+mkdir -p "$T/spawn_pool"
+(cd "$T/spawn_pool" && ../minespclone_spawn_pool_retry) > "$T/spawn_pool.log" 2>&1 || { cat "$T/spawn_pool.log"; exit 1; }
 grep "^\[SPAWN-POOL\]" "$T/spawn_pool.log"
 g++ -std=gnu++17 -w -O1 tests/cpp/residency_path_test.cpp -o "$T/minespclone_residency_path" -lm   # V64a (R0) benchmark path
 mkdir -p "$T/residency_path" && (cd "$T/residency_path" && ../minespclone_residency_path > path.log 2> path.err) || { cat "$T/residency_path/path.err"; exit 1; }
@@ -138,7 +141,8 @@ g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/m
 g++ -std=gnu++17 -w -O0 -DMINESPCLONE_AP_SSID='"Rename-Test-AP"' -DMINESPCLONE_HOSTNAME='"voxelbox"' -DMINESPCLONE_HTTP_USER='"kouzy"' -DADMIN_PASSWORD='"old-name-still-works"' -Itests/ui/mock -I. tests/ui/wifi_menu_test.cpp -o "$T/minespclone_wifi_menu_renamed"   # V63ci
 "$T/minespclone_wifi_menu_renamed" | tail -2
 g++ -std=gnu++17 -w -O1 -DTEXEL_CACHE_STATS=1 tests/cpp/texel_cache_test.cpp -o "$T/minespclone_texel_cache"   # V63ht
-"$T/minespclone_texel_cache" > "$T/texel_cache.log" 2>&1 || { grep -v "^\[" "$T/texel_cache.log" | tail -20; exit 1; }
+mkdir -p "$T/texel_cache"
+(cd "$T/texel_cache" && ../minespclone_texel_cache) > "$T/texel_cache.log" 2>&1 || { grep -v "^\[" "$T/texel_cache.log" | tail -20; exit 1; }
 grep "all views\|texel_cache_test" "$T/texel_cache.log"
 g++ -std=gnu++17 -w -O1 tests/cpp/glass_cactus_test.cpp -o "$T/minespclone_glass_cactus" -lm   # V64aj
 mkdir -p "$T/glass_cactus" && (cd "$T/glass_cactus" && "$T/minespclone_glass_cactus" > "$T/glass_cactus.log" 2>&1) || { cat "$T/glass_cactus.log"; exit 1; }

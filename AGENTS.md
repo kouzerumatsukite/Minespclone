@@ -31,11 +31,15 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - When changing code or docs, add a changelog fragment `docs/changes/<name>.md`; do not edit `docs/CHANGELOG.md` or `docs/version_history/` yourself (see **Version numbers** below).
 - Edit copies and send patches or changed files, not silent overwrites of the last known-good archive.
 
+## Refactor checks
+
+Run `bash tests/ui/run.sh` and `bash tests/cpp/run.sh` for the host programs. The second script covers the programs outside the UI suite. For JavaScript, build with `sh build-wasm.sh` then use `bash tests/javascript/run.sh origin/main` (replace `origin/main` with the PR base revision). The runner uses the base revision’s committed engine for parity and save compatibility. See the baseline in `docs/REFACTOR_V2.md` for the nosdk8266 size check.
+
 ## Menu changes
-Before and after any change to `device_ui.h` (or `device_ui_tft.h`, `device_ui_oled.h`, `device_log.h`, `device_player.h`, split from it in V63cs, and `device_px1_bench.h`, V63dk), `menu_database.h` or `menu_tft_descriptions.h`, run `sh tests/ui/run.sh`. It compiles the real firmware headers against mocks and compares every menu page and action with `tests/ui/golden/menu_snapshot.txt` (TFT) and the OLED view with `menu_snapshot_oled.txt`. Update the golden file only for an intended behaviour change, and review the diff first.
+Before and after any change to `device_ui.h` (or `device_ui_tft.h`, `device_ui_oled.h`, `device_log.h`, `device_player.h`, split from it in V63cs, and `device_px1_bench.h`, V63dk), `menu_database.h` or `menu_tft_descriptions.h`, run `bash tests/ui/run.sh`. It compiles the real firmware headers against mocks and compares every menu page and action with `tests/ui/golden/menu_snapshot.txt` (TFT) and the OLED view with `menu_snapshot_oled.txt`. Update the golden file only for an intended behaviour change, and review the diff first.
 
 ## OLED and output-mode changes
-After changing `device_oled_screens.h`, `render_output.h` or `device_ui_oled.h`: run `sh tests/ui/run.sh`, `sh tools/oled_screens_preview.sh` and `sh tools/oled_gameplay_check.sh`, and look at the pictures. New output modes are appended to the end of their list so saved indices stay valid. `examples/oled_2bit_test/` has its own host tests (`tests/cpp/oled_phase_test.cpp`, `oled_hexcmd_test.cpp`, `oled_async_stream_test.cpp`).
+After changing `device_oled_screens.h`, `render_output.h` or `device_ui_oled.h`: run `bash tests/ui/run.sh`, `sh tools/oled_screens_preview.sh` and `sh tools/oled_gameplay_check.sh`, and look at the pictures. New output modes are appended to the end of their list so saved indices stay valid. `examples/oled_2bit_test/` has its own host tests (`tests/cpp/oled_phase_test.cpp`, `oled_hexcmd_test.cpp`, `oled_async_stream_test.cpp`).
 
 ## Table-driven menu
 Page item lists are in `menu_pages.h`; names, descriptions, actions and parameters are in `menu_tft_descriptions.h` (one `MenuDescriptor` per item id). Migrate pages one at a time (see `docs/version_history/V63ak_Table_Driven_Menu_Step1.md`) and keep `tests/ui` goldens unchanged.
@@ -67,7 +71,7 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
      `arduino-cli compile --fqbn esp8266:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash firmware/minespclone`
    - Clean build takes ~69 s; warm sketch-only rebuild takes ~4 s (reuse `--build-path` when iterating).
    - If `arduino.esp8266.com` is unreachable (some cloud sandboxes), clone `github.com/esp8266/Arduino` at tag `3.1.2` into `~/Arduino/hardware/esp8266com/esp8266`, run `git submodule update --init` and `python3 tools/get.py` there, and use the FQBN `esp8266com:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash`. Libraries can be cloned from GitHub tags (tested 2026-12-17: LovyanGFX `1.3.1`, ESP32Async ESPAsyncTCP `v2.0.0`, ESP32Async ESPAsyncWebServer `v3.12.1`).
-   - **IRAM is nearly full** (`32,055 / 32,768 B`, 713 B headroom). Check IRAM after any `IRAM_ATTR` edit.
+   - **IRAM is nearly full** (V64ay PlatformIO 160 MHz: `32,733 / 32,768 B`, 35 B headroom). Check IRAM after any `IRAM_ATTR` edit.
    - **IRAM tiers (VNEXT):** mark hot code `IRAM_TIER2` (IRAM on `nonos8266` and `nosdk8266`, flash on Arduino) or `IRAM_TIER3` (`nosdk8266` only) instead of `IRAM_ATTR`, see `firmware/minespclone/iram_tiers.h`. GCC ignores section attributes on function templates, so list template instances in `firmware/minespclone/iram_tier2.ld` / `iram_tier3.ld`. `IRAM_TIER=1` on the bare-metal build scripts turns the tiers off for an A/B run. Renderer benchmarks in espemu: `tools/espemu_renderer_bench.py` (same world and camera on every build).
 
 2. **`nonos8266` (`ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi, ~12 s clean build)**

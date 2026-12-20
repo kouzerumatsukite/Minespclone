@@ -27,6 +27,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| VNEXT Refactor v2 Phase 0 adds host, JavaScript and nosdk8266 checks to every PR. The V64ay baseline covers six targets. | CI / firmware | Compare nosdk8266 IRAM against 28,756 B. Arduino ESP8266 has only 35 B left. No files moved. |
 | V64ay: shared WebAssembly CI builds and smoke-tests Render Lab/Map, the Emscripten simulator, and the WASI simulator. Pages uses the three artifacts from the same deployment run. | Web CI / Pages | PR and manual builds; no reliance on checked-in runtime binaries for deployment |
 | V64ax: Render Lab supports 63 chunks per side and 1,024 ray steps, including both Plane renderers and portable scene settings. The 31-chunk default, browser pool cap, and device limits are unchanged. | Render Lab | WASM rebuilt; wide-window resize, render and scene regression tests |
 | V64av: Render Lab console shows local time as HH:mm:ss.SSS in the view, clipboard and TXT output. WASM batches use their browser arrival time. | Render Lab | timestamp, export and toggle regression tests; no firmware changes |
