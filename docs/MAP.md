@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-20 13:48:44 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `5c5bdfb1bffa` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-20 15:27:31 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `3613f12fcb9a` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -40,7 +40,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | File | Bytes | Lines | Purpose |
 |---:|---:|---:|---|
 | `firmware/minespclone/minespclone.ino` | 759 | 16 | Arduino entry: include order (platform, engine, session, UI, app), setup() and loop(). |
-| `firmware/minespclone/types.h` | 7834 | 217 | Shared types: EngineConfig, BlockID, SubChunkResidency, ChunkColumn, RayHit, PlayerState, SavedWorldMeta. |
+| `firmware/minespclone/types.h` | 7836 | 217 | Shared types: EngineConfig, BlockID, SubChunkResidency, ChunkColumn, RayHit, PlayerState, SavedWorldMeta. |
 | `firmware/minespclone/noise.h` | 1606 | 33 | Deterministic hashing and 2D/3D noise. |
 | `firmware/minespclone/codec.h` | 4401 | 53 | R55 record framing and FNV-style checksum. |
 | `firmware/minespclone/engine_state.h` | 3428 | 101 | Global engine state (world ring, pool, player, config instance). |
@@ -56,7 +56,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_platform.h` | 32788 | 734 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 14226 | 245 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 23340 | 491 | appSetup / appLoop and camera command handling. |
-| `firmware/minespclone/device_ui.h` | 109206 | 2225 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
+| `firmware/minespclone/device_ui.h` | 112725 | 2282 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
 | `firmware/minespclone/device_ui_tft.h` | 36399 | 732 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
 | `firmware/minespclone/device_ui_oled.h` | 26953 | 512 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
 | `firmware/minespclone/device_log.h` | 35608 | 719 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
@@ -100,16 +100,16 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `web/index.html` | 250 | 12 | Web entry page. |
 | `tests/cpp/streaming_failure_test.cpp` | 34044 | 623 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17023 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
-| `tests/ui/ui_harness.cpp` | 21575 | 319 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
+| `tests/ui/ui_harness.cpp` | 21622 | 319 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
 | `tests/ui/run.sh` | 12199 | 143 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
 | `tools/release_bump.py` | 9663 | 249 | Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml. |
 | `tests/cpp/release_bump_test.sh` | 4500 | 67 | Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments). |
 | `docs/changes/README.md` | 2507 | 53 | Changelog fragment format: PRs add docs/changes/<name>.md instead of bumping the version. |
 | `tests/ui/web_routes_test.cpp` | 3726 | 53 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
-| `tests/ui/golden/menu_snapshot_oled.txt` | 19400 | 204 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
+| `tests/ui/golden/menu_snapshot_oled.txt` | 19411 | 204 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
 | `tests/cpp/oled_marquee_state_test.cpp` | 3334 | 62 | Native test for the OLED description split and marquee state machine (device_oled_menu.h). |
-| `tests/ui/golden/menu_snapshot.txt` | 93830 | 805 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
+| `tests/ui/golden/menu_snapshot.txt` | 93999 | 806 | Golden menu snapshot produced by the current hard-coded menu; a table-driven refactor must reproduce it. |
 | `tests/ui/mock/Arduino.h` | 9027 | 172 | Mock Arduino-ESP8266 core: String, Serial, ESP, PSTR/F, controllable millis() and free heap. |
 | `tests/ui/mock/FS.h` | 5583 | 109 | Host-backed LittleFS mock (File, Dir, FSInfo) rooted at g_fs_root; LittleFS.h wraps it. |
 | `tests/ui/mock/ESP8266WiFi.h` | 2388 | 46 | Mock WiFi and IPAddress. |
@@ -166,9 +166,9 @@ AppState:4, BenchCamera:37, loadConfig:66, saveConfig:163, startWorldFromMenu:19
 
 worldGenTask:13, worldGenWorkerStart:17, appSetup:25, clearCameraInput:116, handleCameraCommand:121, appLoop:173
 
-### `firmware/minespclone/device_ui.h` (2225 lines)
+### `firmware/minespclone/device_ui.h` (2282 lines)
 
-DeviceMenuItem:35, MemDiag:106, memDiagTrack:107, memDiagSample:112, menuOpenMemDiag:121, memDiagTick:129, tftNameLinkOk:136, tftStatusPageTick:142, menuStatusSync:153, menuContainsIgnoreCase:183, menuLogReadVisualRow:208, menuLogCountVisualRows:229, menuLogViewRows:255, menuLogScrollClamp:261, menuLogOpenSaved:269, menuLogFetchSavedWindow:281, menuAboutLogoSlice:441, menuAboutTitle:446, menuOpenAbout:449, menuSetItem:462, menuPageForState:472, menuStateForPage:498, menuTftItemIdForIndex:524, menuSetTftDescription:542, menuPx1Hint:551, menuPx1BenchHint:589, menuWindowBaseFor:618, menuAssignTftDescriptions:624, menuItemCountForState:645, menuRowOfItem:652, menuLabelForRow:660, MenuInput:679, MenuSetting:680, menuResFeatureFlip:817, menuWifiModePick:872, menuLogToggleCategory:945, menuLogConvert:971, menuLogPickStart:976, menuLogApplyLimit:994, menuEraseAndRestart:1080, menuSettingFor:1299, menuBuildItems:1311, menuLogSelectionHint:1354, menuTitleForState:1394, menuRenderDiagFinish:1425, wifiManagerStartScan:1443, wifiManagerPollScan:1463, wifiManagerBeginPassword:1496, wifiManagerConnectCandidate:1515, wifiKeyboardNavigate:1549, wifiKeyboardType:1555, wifiManagerKeyboardAction:1559, wifiManagerHandleInput:1616, drawSplashScreen:1661, wifiCaretBlinkTick:1714, renderMenuScreen:1732, menuEnterPage:1768, menuLeavePage:1784, menuRunDescriptorAction:1802, uiTrace:1813, menuRowRepeats:1848, menuCursorRepeats:1859, menuO2SettingRow:1867, handleMenuAction:1894, activeSerialKeyMask:2007, dispatchSerialRemotePacket:2011, updateMenuInput:2074, renderFrame:2216
+DeviceMenuItem:35, MemDiag:106, memDiagTrack:107, memDiagSample:112, menuOpenMemDiag:121, memDiagTick:129, tftNameLinkOk:136, tftStatusPageTick:142, menuStatusSync:153, menuContainsIgnoreCase:183, menuLogReadVisualRow:208, menuLogCountVisualRows:229, menuLogViewRows:255, menuLogScrollClamp:261, menuLogOpenSaved:269, menuLogFetchSavedWindow:281, menuAboutLogoSlice:441, menuAboutTitle:446, menuOpenAbout:449, menuSetItem:462, menuPageForState:472, menuStateForPage:498, menuTftItemIdForIndex:524, menuSetTftDescription:542, menuPx1Hint:551, menuPx1BenchHint:589, menuPoolCapacity:614, menuPoolHint:629, menuWindowBaseFor:654, menuAssignTftDescriptions:660, menuItemCountForState:685, menuRowOfItem:692, menuLabelForRow:700, MenuInput:719, MenuSetting:720, menuResFeatureFlip:866, menuWifiModePick:921, menuLogToggleCategory:994, menuLogConvert:1020, menuLogPickStart:1025, menuLogApplyLimit:1043, menuEraseAndRestart:1129, menuSettingFor:1348, menuBuildItems:1360, menuLogSelectionHint:1403, menuTitleForState:1451, menuRenderDiagFinish:1482, wifiManagerStartScan:1500, wifiManagerPollScan:1520, wifiManagerBeginPassword:1553, wifiManagerConnectCandidate:1572, wifiKeyboardNavigate:1606, wifiKeyboardType:1612, wifiManagerKeyboardAction:1616, wifiManagerHandleInput:1673, drawSplashScreen:1718, wifiCaretBlinkTick:1771, renderMenuScreen:1789, menuEnterPage:1825, menuLeavePage:1841, menuRunDescriptorAction:1859, uiTrace:1870, menuRowRepeats:1905, menuCursorRepeats:1916, menuO2SettingRow:1924, handleMenuAction:1951, activeSerialKeyMask:2064, dispatchSerialRemotePacket:2068, updateMenuInput:2131, renderFrame:2273
 
 ### `firmware/minespclone/device_ui_tft.h` (732 lines)
 

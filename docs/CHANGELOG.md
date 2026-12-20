@@ -1,3 +1,8 @@
+# V64al — Move Horiz Size to Engine Settings, raise ESP8266 pool/window limits, and report max loadable slots
+**Timestamp:** 2026-12-20 15:27 WITA (UTC+08:00)
+Move Horiz Size into Engine Settings, raise ESP8266 limits from 48x48/144 slots to 96x96/252 slots, and report live max loadable pool slots on Slab Pool and Horiz Size.
+Details: [V64al_horiz-size-engine-and-pool-limit.md](version_history/V64al_horiz-size-engine-and-pool-limit.md)
+
 # V64ak — nosdk32 C++ constructors and Arduino-ESP32 LittleFS auto-format
 **Timestamp:** 2026-12-20 13:48 WITA (UTC+08:00)
 Include .ctors in nosdk32's linker init array so the TFT panel initializes, set MADCTL BGR in its LovyanGFX shim, and pass formatOnFail=true to LittleFS.begin on Arduino-ESP32.
