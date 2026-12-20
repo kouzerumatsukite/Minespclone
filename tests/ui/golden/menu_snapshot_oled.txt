@@ -13,20 +13,20 @@
 [PLAY c2] row1="Load saved world session from choosen slot." (156px) row2="" (0px) maxT=32 hash_start=2569820C hash_end=D849D7FC
 [PLAY c3] row1="Create new world. The selected slot will be replaced on start." (215px) row2="" (0px) maxT=91 hash_start=1B6489E1 hash_end=24566247
 [PLAY c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=ABC48324 hash_end=ABC48324
-[NEW_WORLD c0] row1="Choose the preset of terrain generation. Changes terrain shape and features." (263px) row2="" (0px) maxT=139 hash_start=C7FB75A7 hash_end=0F3D08B0
-[NEW_WORLD c1] row1="Deterministic seed. Same seed and version reproduce the same generated terrain." (278px) row2="" (0px) maxT=154 hash_start=0D03AC29 hash_end=86149014
-[NEW_WORLD c2] row1="Set the loaded world window width and depth. Larger windows use more pool memory." (296px) row2="" (0px) maxT=172 hash_start=1FA5B902 hash_end=07FC928E
-[NEW_WORLD c3] row1="Set the base terrain height in blocks. Affects land height and sky room." (245px) row2="" (0px) maxT=121 hash_start=B9D187E8 hash_end=F07B4D1E
-[NEW_WORLD c4] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=747B4227 hash_end=CD262FE0
-[NEW_WORLD c5] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=EE4B97B1 hash_end=258679EA
-[NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=A3A4A4F2 hash_end=A3A4A4F2
-[ENGINE c0] row1="Maximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins." (298px) row2="" (0px) maxT=174 hash_start=AE033FE4 hash_end=502CE894
-[ENGINE c1] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=830C182C hash_end=F9F9DF51
-[ENGINE c2] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=5F75BB18 hash_end=115AD26F
-[ENGINE c3] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=A4EE9AB6 hash_end=B748DB1D
-[ENGINE c4] row1="Retries of failed chunks per tick. Taken from the load steps. 0 turns retries off. Default 2." (315px) row2="" (0px) maxT=191 hash_start=C089F546 hash_end=FF071DEC
-[ENGINE c5] row1="How chunks load and leave memory. Load order, unknown chunks, and an On / Off switch for each n" (345px) row2="" (0px) maxT=326 hash_start=DE0E4BCD hash_end=FD295B39
-[ENGINE c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=9CE43D94 hash_end=9CE43D94
+[NEW_WORLD c0] row1="Choose the preset of terrain generation. Changes terrain shape and features." (263px) row2="" (0px) maxT=139 hash_start=9D7B5F1C hash_end=525C22CF
+[NEW_WORLD c1] row1="Deterministic seed. Same seed and version reproduce the same generated terrain." (278px) row2="" (0px) maxT=154 hash_start=40E37ABA hash_end=EE89AA27
+[NEW_WORLD c2] row1="Set the base terrain height in blocks. Affects land height and sky room." (245px) row2="" (0px) maxT=121 hash_start=15F09877 hash_end=4EC1AB21
+[NEW_WORLD c3] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=7994836F hash_end=E906EF88
+[NEW_WORLD c4] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=85F31C55 hash_end=A46C4AD6
+[NEW_WORLD c5] row1="" (0px) row2="" (0px) maxT=0 hash_start=017A11CE hash_end=017A11CE
+[ENGINE c0] row1="Max resident 8x8x8 slots. Auto: max loadable now: 29 (29 fit in 19 KB heap, 40X40 max 104)." (331px) row2="" (0px) maxT=207 hash_start=EF37E340 hash_end=2EB5A6CE
+[ENGINE c1] row1="Loaded world window (40X40). Needs up to 104 slots; max loadable now: 29 (29 fit in 19 KB heap)" (347px) row2="" (0px) maxT=225 hash_start=CA21FF1E hash_end=2B6FB031
+[ENGINE c2] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=F80D39C3 hash_end=2103783A
+[ENGINE c3] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=5DD890C4 hash_end=59235CDB
+[ENGINE c4] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=4950328A hash_end=18E97811
+[ENGINE c5] row1="Retries of failed chunks per tick. Taken from the load steps. 0 turns retries off. Default 2." (315px) row2="" (0px) maxT=191 hash_start=EC8A2FA2 hash_end=867E77C8
+[ENGINE c6] row1="How chunks load and leave memory. Load order, unknown chunks, and an On / Off switch for each n" (345px) row2="" (0px) maxT=326 hash_start=681AC089 hash_end=38A315A5
+[ENGINE c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=CFA22C58 hash_end=CFA22C58
 [RENDER c0] row1="Changes camera projection. Wider view shows more surroundings." (225px) row2="" (0px) maxT=101 hash_start=5055503C hash_end=0F38C7AD
 [RENDER c1] row1="Higher values trace rays farther. More work per pixel; lower is faster." (242px) row2="" (0px) maxT=118 hash_start=4AC62572 hash_end=2D006633
 [RENDER c2] row1="Blend distant land into the sky color. A visual depth cue; geometry stays the same." (285px) row2="" (0px) maxT=161 hash_start=74FF4DE9 hash_end=CD6B6C25
@@ -192,7 +192,7 @@ five shift states render differently: yes
 [UI] OLED menu | page Minespclone  VTEST
 [UI] OLED menu | page PLAY GAME
 [UI] OLED menu | page ENGINE SETTINGS
-[UI] OLED menu | setting Chunk Steps: 4/tick -> 5/tick
+[UI] OLED menu | setting Region Cache: 2 -> 3
 [UI] OLED menu | page LOG SETTINGS
 [UI] OLED menu | setting Logging: OFF -> ON
 [UI] OLED menu | page WI-FI SETTINGS

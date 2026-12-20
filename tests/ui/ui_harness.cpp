@@ -272,7 +272,7 @@ int main(int argc, char** argv) {
         if (st.s == STATE_MENU_LOG_FILES) menuLogRefreshFiles();
         if (st.s == STATE_MENU_LOG_SETTINGS) menu_log_record_enabled = false;
         // These start a world (heavy engine work on host); they are recorded as skipped.
-        if (a.sel && ((st.s == STATE_MENU_PLAY && c == 2) || (st.s == STATE_MENU_NEW_WORLD && c == 5))) { P("[%s cursor %d %s] SKIPPED (starts a world)\n", st.name, c, a.name); continue; }
+        if (a.sel && ((st.s == STATE_MENU_PLAY && c == 2) || (st.s == STATE_MENU_NEW_WORLD && menuTftItemIdForIndex(c) == MENU_ITEM_NEW_WORLD_START))) { P("[%s cursor %d %s] SKIPPED (starts a world)\n", st.name, c, a.name); continue; }
         if (st.s == STATE_MENU_LOG_WIPE_CONFIRM && c == 1 && a.sel) { /* wipes mock /logs; recreate afterwards */ }
         const size_t logBefore = Serial.out.size(); (void)logBefore;
         handleMenuAction(a.nav, a.adj, a.sel);

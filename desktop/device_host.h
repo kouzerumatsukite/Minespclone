@@ -47,12 +47,12 @@ static void applyRamProfile(RamProfile p) {
     sim_active_max_pool_slots = 1024;
   } else if (ram_profile == RAM_ESP8266_NOWIFI) {
     g_mock_free_heap = 66208;        // measured nosdk8266 free DRAM heap at boot
-    sim_active_max_cols_xz = 6;
-    sim_active_max_pool_slots = 144;
+    sim_active_max_cols_xz = 12;
+    sim_active_max_pool_slots = 252;
   } else {
     g_mock_free_heap = 31000;        // stock ESP8266 + NonOS SDK + Wi-Fi/LwIP
-    sim_active_max_cols_xz = 6;
-    sim_active_max_pool_slots = 144;
+    sim_active_max_cols_xz = 12;
+    sim_active_max_pool_slots = 252;
   }
 }
 static void setRamProfile(RamProfile p) { applyRamProfile(p); }

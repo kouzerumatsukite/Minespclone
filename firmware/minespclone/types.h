@@ -50,8 +50,8 @@ static constexpr int MAX_COLS_XZ = 16;
 static constexpr int MAX_POOL_SLOTS = 1024;
 using PoolSlot = uint16_t;
 #elif defined(ESP8266) || defined(ENGINE_SMALL_POOL)
-static constexpr int MAX_COLS_XZ = 6;
-static constexpr int MAX_POOL_SLOTS = 144;
+static constexpr int MAX_COLS_XZ = 12;
+static constexpr int MAX_POOL_SLOTS = 252;
 using PoolSlot = uint8_t;
 #else
 static constexpr int MAX_COLS_XZ = 16;
@@ -59,8 +59,8 @@ static constexpr int MAX_POOL_SLOTS = 1024;
 using PoolSlot = uint16_t;
 #endif
 #if defined(SIM_UNLOCKED_RAM)
-static int sim_active_max_cols_xz = 6;
-static int sim_active_max_pool_slots = 144;
+static int sim_active_max_cols_xz = 12;
+static int sim_active_max_pool_slots = 252;
 static inline int activeMaxColsXZ() { return sim_active_max_cols_xz; }
 static inline int activeMaxPoolSlots() { return sim_active_max_pool_slots; }
 #else
