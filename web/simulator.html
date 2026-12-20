@@ -149,8 +149,8 @@
   let screenKind = Math.max(0, Math.min(2, parseInt(params.get('screen') || storeGet('minespclone:sim:screen', '0'), 10) || 0));
   let ramProfile = Math.max(0, Math.min(2, parseInt(params.get('ram') || storeGet('minespclone:sim:ram', '0'), 10) || 0));
   const savedZoom = storeGet('minespclone:sim:zoom', 'fit');
-  const zoomMin = 1, zoomMax = 8;
-  let zoom = /^[1-8]$/.test(savedZoom) ? Number(savedZoom) : 'fit';
+  const zoomMin = 1, zoomMax = 5;
+  let zoom = /^[1-8]$/.test(savedZoom) ? Math.min(zoomMax, Number(savedZoom)) : 'fit';
   let touchVisible = isTouchDevice;
 
   const screenBox = $('screenBox'), canvas = $('screen'), ctx = canvas.getContext('2d'), logEl = $('log'), status = $('status');
@@ -209,7 +209,10 @@
     return step >= zoomMin && step <= zoomMax ? step : null;
   }
   function refreshZoomButtons() {
-    zoomFit.setAttribute('aria-pressed', String(zoom === 'fit'));
+    const isFit = zoom === 'fit';
+    zoomFit.textContent = isFit ? 'Fit' : zoom + '×';
+    zoomFit.setAttribute('aria-label', isFit ? 'Fit to width' : zoom + '× zoom. Fit to width');
+    zoomFit.setAttribute('aria-pressed', String(isFit));
     zoomOut.disabled = nextZoom(-1) === null;
     zoomIn.disabled = nextZoom(1) === null;
   }

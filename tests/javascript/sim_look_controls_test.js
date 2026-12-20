@@ -108,24 +108,32 @@ async function start({ touch = false, storage = new Map() } = {}) {
 }
 
 (async () => {
-  const settings = new Map();
+  const settings = new Map([['minespclone:sim:zoom', '8']]);
   const sim = await start({ storage: settings });
   const { els, send, look, captures } = sim;
   assert.equal(els.lookLock.attrs['aria-pressed'], 'true', 'desktop starts in Mouse lock');
+  assert.equal(els.zoomFit.textContent, '5×', 'old 8× setting clamps to the new maximum');
+  els.zoomFit.onclick();
+  assert.equal(els.zoomFit.textContent, 'Fit');
   assert.equal(els.zoomFit.attrs['aria-pressed'], 'true');
   els.zoomOut.onclick();
   assert.equal(els.screen.style.width, '256px', 'Fit steps down to 2×');
+  assert.equal(els.zoomFit.textContent, '2×');
   els.zoomOut.onclick();
   assert.equal(els.screen.style.width, '128px');
   assert.equal(els.zoomOut.disabled, true);
+  assert.equal(els.zoomFit.textContent, '1×');
   els.zoomFit.onclick();
   assert.equal(els.screen.style.width, '');
   els.zoomIn.onclick();
   assert.equal(els.screen.style.width, '384px', 'Fit steps up to 3×');
-  for (let step = 4; step <= 8; step++) els.zoomIn.onclick();
-  assert.equal(els.screen.style.width, '1024px');
+  for (let step = 4; step <= 5; step++) {
+    els.zoomIn.onclick();
+    assert.equal(els.zoomFit.textContent, step + '×');
+  }
+  assert.equal(els.screen.style.width, '640px');
   assert.equal(els.zoomIn.disabled, true);
-  assert.equal(settings.get('minespclone:sim:zoom'), '8');
+  assert.equal(settings.get('minespclone:sim:zoom'), '5');
   sim.denyLock();
   send('pointerdown');
   assert.equal(sim.requests(), 1);
@@ -172,7 +180,7 @@ async function start({ touch = false, storage = new Map() } = {}) {
   els.backMenu.onclick();
   assert.equal(sim.menus(), 1, 'toolbar remains usable');
   const reloaded = await start({ storage: settings });
-  assert.equal(reloaded.els.screen.style.width, '1024px', 'fixed zoom survives reload');
+  assert.equal(reloaded.els.screen.style.width, '640px', 'fixed zoom survives reload');
   assert.equal(reloaded.els.lookDrag.attrs['aria-pressed'], 'true', 'mode survives reload');
 
   send('pointerdown');

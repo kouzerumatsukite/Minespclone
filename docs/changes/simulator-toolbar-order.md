@@ -5,8 +5,8 @@ summary: Put Back to Menu before the Look switch, then Touch, and separate the d
 The toolbar has three centered groups: RAM and NoSDK, Display and Zoom,
 then Back to Menu, Look (Mouse lock or Drag to look), and Touch. Groups wrap
 in that order on narrower screens. The display and RAM status appears above the toolbar buttons. Zoom uses minus, Fit, and plus;
-minus and plus step through integer scales from 1× to 8×. Fit still follows the
-available width, and saved zoom settings are kept.
+minus and plus step through integer scales from 1× to 5×. The middle button displays the current scale and restores Fit
+when clicked. Fit follows the available width, and saved zoom settings are kept.
 
 ## Validation
 - Toolbar order and input regression tests pass with the existing simulator WASM in a simulated DOM.
