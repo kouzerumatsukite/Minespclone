@@ -179,9 +179,21 @@ int main() {
   oled2::demo_row = oled2::R_BITS; val(1); CHECK(oled2::cur.bits == 3);
   key(0, 0, true); key(0, 0, true);                                              // dialog, Yes
   CHECK(!oled2::demoActive() && oled2::saved.bits == 3);
-  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 14 && h[4] == 48); f.close(); } }   // V63hv: version 14, 48 B
+  { File f = LittleFS.open(oled2::CFG_PATH, "r"); CHECK((bool)f); if (f) { uint8_t h[5]; CHECK(f.read(h, 5) == 5 && h[0] == 'O' && h[1] == '2' && h[2] == 15 && h[4] == 48); f.close(); } }   // V63hv: 48 B; V64ai: version 15
   // Reload from the file.
   oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); CHECK(oled2::saved.bits == 3);
+  // V64ai: a version 14 file: an SPI user keeps their SPI speed through the I2C speed row (10 MHz -> 3.2 MHz row ->
+  // 10 MHz); an I2C user's index moves past the new 1.25 MHz entry (old 11 = 2 MHz -> 12 = 2 MHz).
+  { const oled2::Settings keep = oled2::saved; const bool gp = oled2::gameplay;
+    auto load14 = [&](const oled2::Settings& v) {
+      File f = LittleFS.open(oled2::CFG_PATH, "w"); const uint8_t h[5] = {'O', '2', 14, (uint8_t)(gp ? 1 : 0), (uint8_t)sizeof v};
+      f.write(h, 5); f.write((const uint8_t*)&v, sizeof v); f.close();
+      oled2::saved = oled2::settingsDefault(); oled2::settings_loaded = false; oled2::settingsLoad(); };
+    oled2::Settings v = keep; v.transport = oled2::T_SPI; v.spi_clock = oled2::SPI_CLOCK_DEFAULT; v.i2c_clock = 3; load14(v);
+    CHECK(oled2::saved.i2c_clock == oled2::I2C_CLOCK_3200 && oled2::SPI_CLOCKS[oled2::saved.spi_clock] == 10000000UL);
+    v = keep; v.transport = oled2::T_I2C; v.i2c_clock = 11; load14(v);
+    CHECK(oled2::saved.i2c_clock == oled2::I2C_CLOCK_2000 && oled2::i2cClockHz(oled2::saved.i2c_clock) == 2000000UL);
+    oled2::saved = keep; oled2::live = keep; CHECK(oled2::settingsSave()); }
   // V63eh: a version 2 file keeps its settings but the SPI speed (old clock list) starts at the default (10 MHz since V63fg);
   // V63ei: its plane time (us) becomes 10 us units.
   { oled2::Settings v2 = oled2::saved; v2.spi_clock = 4; v2.transport = oled2::T_SPI; v2.plane_t10 = 11500;   // 11500 us in the old units

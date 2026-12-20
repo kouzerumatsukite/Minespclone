@@ -522,6 +522,22 @@ static uint8_t fast_family = FAM_SPI;                    // set by the device fr
 static inline bool transportAsync(uint8_t t) { return t == T_SPI_ASYNC || t == T_I2S_ASYNC; }
 static inline bool transportI2s(uint8_t t) { return t == T_I2S || t == T_I2S_ASYNC; }
 static inline bool transportSpi(uint8_t t) { return t == T_SPI || t == T_SPI_ASYNC; }
+// V64ai: a fast transport follows the wiring: SPI on the SPI header, I2S on the I2S pins (the same kind, async or not).
+static inline uint8_t transportForFamily(uint8_t t) {
+  if (fast_family == FAM_I2S && transportSpi(t)) return (uint8_t)(t + 2);
+  if (fast_family == FAM_SPI && transportI2s(t)) return (uint8_t)(t - 2);
+  return t;
+}
+// V64ai: /oled2.cfg (version 15) keeps the transport as the owner's choice, not as a wiring: bit 7 = force I2C,
+// bit 6 = async, bits 0..5 = 0. Loading turns it back into SPI or I2S for this board's family; on the default I2C pins
+// the session runs I2C but the saved choice stays, so the fast transport comes back with the SPI or I2S wiring.
+static const uint8_t TB_FORCE_I2C = 0x80, TB_ASYNC = 0x40;
+static inline uint8_t transportToBits(uint8_t t) { return t == T_I2C ? TB_FORCE_I2C : (transportAsync(t) ? TB_ASYNC : 0); }
+static inline uint8_t transportFromBits(uint8_t b) {
+  if (b & TB_FORCE_I2C) return T_I2C;
+  const bool a = (b & TB_ASYNC) != 0;
+  return fast_family == FAM_I2S ? (a ? T_I2S_ASYNC : T_I2S) : (a ? T_SPI_ASYNC : T_SPI);
+}
 // V63eh: slower choices, 400 kHz default (the owner found 2 MHz too fast). A data byte + ACK is 28 phases (one per
 // SPI clock in dual mode), so the I2C bit rate is about clock * 9 / 28: 400 kHz -> ~129 kHz, 1.25 MHz -> ~400 kHz.
 // V63ff: every clock the ESP8266's SPI can make exactly, 80 MHz / n: the owner asked for all of them (80/2..80/5 and
@@ -585,11 +601,54 @@ struct Settings {
 };
 static_assert(sizeof(Settings) == 48, "Settings layout is saved in /oled2.cfg");
 // V63fl: I2C transport speeds (LovyanGFX's I2C on the ESP8266), 400 kHz default as before.
-static const uint8_t I2C_CLOCK_COUNT = 12, I2C_CLOCK_DEFAULT = 3;
-static const uint16_t I2C_CLOCKS_KHZ[I2C_CLOCK_COUNT] PROGMEM = {100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500, 2000};
+// V64ai: one speed for every transport to an I2C OLED (SDA/SCL only), in SCL units: the I2C transport runs at it,
+// the SPI transports pick the nearest 80 MHz / n SPI clock (spiClockIndexFor) and the I2S transports the nearest
+// 5 MHz / n (i2sSclHzFor). Each transport has a top (i2cClockTop): the row stops there and a transport change lowers
+// the speed to it. 1.25 MHz is the I2S top (5 MHz / 4); 2 MHz stays the I2C transport's top (the old list's end);
+// 3.2 MHz is the SPI top = a 10 MHz SPI clock, the owner's safe ceiling (their panel froze above 11.25 MHz SPI).
+static const uint8_t I2C_CLOCK_COUNT = 16, I2C_CLOCK_DEFAULT = 3;
+static const uint8_t I2C_CLOCK_1250 = 10, I2C_CLOCK_2000 = 12, I2C_CLOCK_3200 = 15;   // V64ai: the I2S, I2C and SPI tops
+static const uint16_t I2C_CLOCKS_KHZ[I2C_CLOCK_COUNT] PROGMEM = {100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1250, 1500,
+                                                                 2000, 2500, 3000, 3200};
+static const uint8_t SPI_CLOCK_SAFE_MAX = 21;            // V64ai: 80 MHz / 8 = 10 MHz, the fastest SPI clock the speed row picks
 static inline uint32_t i2cClockHz(uint8_t i) {
   const uint8_t* p = (const uint8_t*)&I2C_CLOCKS_KHZ[i < I2C_CLOCK_COUNT ? i : I2C_CLOCK_DEFAULT];   // two byte reads (no pgm_read_word)
   return (uint32_t)(OLED2_RB(p) | (OLED2_RB(p + 1) << 8)) * 1000UL;
+}
+// V64ai: the SPI clock (index into SPI_DIVS, at most 10 MHz) whose I2C bit rate (spiI2cRate) is nearest an SCL speed.
+static uint8_t spiClockIndexFor(uint32_t sclHz) {
+  uint8_t best = 0; uint32_t bestErr = 0xFFFFFFFFUL;
+  for (uint8_t i = 0; i <= SPI_CLOCK_SAFE_MAX; ++i) {
+    const uint32_t r = spiI2cRate(spiClockHz(i)), e = r > sclHz ? r - sclHz : sclHz - r;
+    if (e < bestErr) { bestErr = e; best = i; }
+  }
+  return best;
+}
+// V64ai: the SCL the I2S transports reach for a wanted speed: 5 MHz / (d1 * d2), d1, d2 = 1..63, d1 * d2 >= 4
+// (oled_2bit_i2s.h dividersFor makes the same choice; the host test checks they agree).
+static uint32_t i2sSclHzFor(uint32_t wantHz) {
+  uint32_t best = 0, bestErr = 0xFFFFFFFFUL;
+  for (uint32_t p = 4; p <= 63U * 63U; ++p) {
+    bool ok = false; for (uint32_t i = 1; i <= 63U && !ok; ++i) ok = p % i == 0 && p / i <= 63U;
+    if (!ok) continue;
+    const uint32_t hz = 5000000UL / p, e = hz > wantHz ? hz - wantHz : wantHz - hz;
+    if (e < bestErr) { bestErr = e; best = hz; }
+    if (hz < wantHz) break;                             // products only get slower from here
+  }
+  return best;
+}
+// V64ai: the fastest I2C speed row entry a transport can carry.
+static inline uint8_t i2cClockTop(uint8_t transport) {
+  transport = transportForFamily(transport);
+  return transportI2s(transport) ? I2C_CLOCK_1250 : transportSpi(transport) ? I2C_CLOCK_3200 : I2C_CLOCK_2000;
+}
+// V64ai: the SCL a transport really runs at for the I2C speed row's value.
+static inline uint32_t transportSclHz(uint8_t transport, uint8_t i2cClock) {
+  transport = transportForFamily(transport);
+  const uint32_t want = i2cClockHz(i2cClock);
+  if (transportSpi(transport)) return spiI2cRate(spiClockHz(spiClockIndexFor(want)));
+  if (transportI2s(transport)) return i2sSclHzFor(want);
+  return want;
 }
 static const uint8_t SETTINGS_V13_SIZE = 40;             // V63hv: version 13 files (no per-plane time: same)
 static const uint8_t SETTINGS_V12_SIZE = 32;             // V63hv: version 12 files (Mux high per plane, no nudges)
@@ -630,7 +689,7 @@ static Settings settingsDefault() {
   Settings s;
   s.demo = D_PLANE_BARS; s.bits = 2;
   s.contrast[0] = 255; s.contrast[1] = 128; s.contrast[2] = 64; s.contrast[3] = 32;
-  s.transport = T_I2C; s.spi_clock = SPI_CLOCK_DEFAULT; s.sda_swap = 0; s.double_buf = 0; s.plane_t10 = 1000;
+  s.transport = T_I2C; s.spi_clock = spiClockIndexFor(400000UL); s.sda_swap = 0; s.double_buf = 0; s.plane_t10 = 1000;   // V64ai: spi_clock follows the I2C speed
   s.mux_sync = MUX_PARK; s.precharge1 = 2; s.precharge2 = 3; s.osc = 15; s.divider = 1; s.vcomh = 0;
   s.mux_low = 16; s.mux_hold_us = 400; s.scan_flip = 0;
   s.write_rev = WM_PAGES_FWD; s.release_page = 4;       // "Bottom pages" with the beam up
@@ -841,7 +900,8 @@ static void settingsClamp(Settings& s) {
   if (s.demo >= D_COUNT) s.demo = d.demo;
   if (s.bits < 1 || s.bits > MAX_PLANES) s.bits = d.bits;
   if (s.transport >= T_COUNT) s.transport = d.transport;
-  if (s.spi_clock >= SPI_CLOCK_COUNT) s.spi_clock = SPI_CLOCK_COUNT - 1;
+  if (s.transport < T_COUNT && s.i2c_clock > i2cClockTop(s.transport)) s.i2c_clock = i2cClockTop(s.transport);   // V64ai
+  s.spi_clock = spiClockIndexFor(i2cClockHz(s.i2c_clock));   // V64ai: derived from the I2C speed row, not set on its own
   s.sda_swap &= 1; s.double_buf &= 1; s.scan_flip &= 1; s.vcomh &= 3; s.osc &= 15;
   if (s.mux_sync > MUX_PARKW) s.mux_sync = d.mux_sync;
   for (unsigned k = 0; k < MAX_PLANES; ++k)             // V63gs; V63hv: per plane
@@ -952,6 +1012,7 @@ static inline bool rowVisible(uint8_t r, const Settings& s, uint8_t page = PAGE_
   if (r >= R_PSUB0 && r <= R_PSUB3) return (unsigned)(r - R_PSUB0) < s.bits;   // V63hv
   if (r == R_MUX_LOW || r == R_MUX_HOLD) return muxLowUsed(s);
   if (r == R_RELEASE) return s.mux_sync == MUX_PARKW || s.mux_sync == MUX_PARK;   // V63et, V63eu: Park too
+  if (r == R_SPI_CLOCK) return false;                   // V64ai: the I2C speed row sets every transport's speed
   return true;
 }
 static uint8_t rowStep(uint8_t r, int dir, const Settings& s) {   // next visible row, wrapping (V63hv: on r's page)
@@ -964,6 +1025,14 @@ static void planeTimeText(uint16_t t10, char* value, size_t vn) {
   if (!t10) copyP(value, vn, PSTR("free"));
   else if (t10 < 10000U) snprintf_P(value, vn, PSTR("%u.%02u ms"), (unsigned)(t10 / 100U), (unsigned)(t10 % 100U));
   else snprintf_P(value, vn, PSTR("%u.%u ms"), (unsigned)(t10 / 100U), (unsigned)(t10 % 100U / 10U));
+}
+// V64ai: "385k", "1.25M", "4M" for the I2C speed row's asked ~ reached form.
+static void hzShort(char* out, size_t n, uint32_t hz) {
+  if (hz < 1000000UL) { snprintf_P(out, n, PSTR("%luk"), (unsigned long)((hz + 500UL) / 1000UL)); return; }
+  const uint32_t c = (hz + 5000UL) / 10000UL;           // hundredths of a MHz
+  if (c % 100U == 0) snprintf_P(out, n, PSTR("%luM"), (unsigned long)(c / 100U));
+  else if (c % 10U == 0) snprintf_P(out, n, PSTR("%lu.%luM"), (unsigned long)(c / 100U), (unsigned long)(c % 100U / 10U));
+  else snprintf_P(out, n, PSTR("%lu.%02luM"), (unsigned long)(c / 100U), (unsigned long)(c % 100U));
 }
 static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_t ln, char* value, size_t vn) {
   static const char LABELS[R_COUNT][15] PROGMEM = {"Demo", "Bit depth", "Plane 0", "Plane 1", "Plane 2", "Plane 3", "Show plane", "Transport", "I2C speed",
@@ -992,7 +1061,11 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
     case R_DEMO: { char nm[14]; copyP(nm, sizeof nm, DEMO_NAMES[s.demo % D_COUNT]); snprintf_P(value, vn, PSTR("%u %s"), (unsigned)s.demo, nm); break; }
     case R_BITS: snprintf_P(value, vn, PSTR("%u bit"), (unsigned)s.bits); break;
     case R_PLANE0: case R_PLANE1: case R_PLANE2: case R_PLANE3: snprintf_P(value, vn, PSTR("%u"), (unsigned)s.contrast[r - R_PLANE0]); break;
-    case R_TRANSPORT: copyP(value, vn, s.transport == T_SPI ? PSTR("SPI") : s.transport == T_SPI_ASYNC ? PSTR("SPI async") : s.transport == T_I2S ? PSTR("I2S") : s.transport == T_I2S_ASYNC ? PSTR("I2S async") : spiOk ? PSTR("I2C") : PSTR("I2C only")); break;
+    case R_TRANSPORT: {                                 // V64ai: the fast transport as this wiring runs it; "I2C only" on the I2C pins
+      const uint8_t t = transportForFamily(s.transport);
+      copyP(value, vn, !spiOk ? PSTR("I2C only") : t == T_SPI ? PSTR("SPI") : t == T_SPI_ASYNC ? PSTR("SPI async") : t == T_I2S ? PSTR("I2S") : t == T_I2S_ASYNC ? PSTR("I2S async") : PSTR("I2C"));
+      break;
+    }
     case R_SPI_CLOCK:
       if (!transportSpi(s.transport)) { copyP(value, vn, PSTR("n/a")); break; }   // V64ab: I2S uses the I2C speed row
       { const uint32_t hz = spiClockHz(s.spi_clock);   // "400 kHz", "1.25 MHz", "3.2 MHz", "26.67 MHz", "40 MHz"
@@ -1002,13 +1075,22 @@ static void rowText(uint8_t r, const Settings& s, bool spiOk, char* label, size_
         else if (c % 10U == 0) snprintf_P(value, vn, PSTR("%lu.%lu MHz"), (unsigned long)(c / 100U), (unsigned long)(c % 100U / 10U));
         else snprintf_P(value, vn, PSTR("%lu.%02lu MHz"), (unsigned long)(c / 100U), (unsigned long)(c % 100U)); }
       break;
-    case R_I2C_CLOCK:                                   // V63fl
-      if (transportSpi(s.transport)) copyP(value, vn, PSTR("n/a"));
-      else { const uint32_t k = i2cClockHz(s.i2c_clock) / 1000UL;
-             if (k < 1000UL) snprintf_P(value, vn, PSTR("%lu kHz"), (unsigned long)k);
-             else if (k % 1000UL) snprintf_P(value, vn, PSTR("%lu.%lu MHz"), (unsigned long)(k / 1000UL), (unsigned long)(k % 1000UL / 100UL));
-             else snprintf_P(value, vn, PSTR("%lu MHz"), (unsigned long)(k / 1000UL)); }
+    case R_I2C_CLOCK: {                                 // V63fl; V64ai: every transport, with what it reaches
+      const uint32_t want = i2cClockHz(s.i2c_clock), got = transportSclHz(s.transport, s.i2c_clock);
+      const uint32_t err = got > want ? got - want : want - got;
+      if (err * 200UL <= want) {                        // within 0.5 %: the speed as asked
+        const uint32_t k = want / 1000UL;
+        if (k < 1000UL) snprintf_P(value, vn, PSTR("%lu kHz"), (unsigned long)k);
+        else if (k % 100UL) snprintf_P(value, vn, PSTR("%lu.%02lu MHz"), (unsigned long)(k / 1000UL), (unsigned long)(k % 1000UL / 10UL));   // 1.25 MHz
+        else if (k % 1000UL) snprintf_P(value, vn, PSTR("%lu.%lu MHz"), (unsigned long)(k / 1000UL), (unsigned long)(k % 1000UL / 100UL));
+        else snprintf_P(value, vn, PSTR("%lu MHz"), (unsigned long)(k / 1000UL));
+      } else {                                          // "400k~385k", "4M~4.29M": asked ~ reached
+        char a[8], b[8];
+        hzShort(a, sizeof a, want); hzShort(b, sizeof b, got);
+        snprintf_P(value, vn, PSTR("%s~%s"), a, b);
+      }
       break;
+    }
     case R_LINES: copyP(value, vn, transportSpi(s.transport) ? (s.sda_swap ? PSTR("Swapped") : PSTR("Normal")) : PSTR("n/a")); break;
     case R_BUFFER: copyP(value, vn, transportAsync(s.transport) ? (s.double_buf ? PSTR("Double") : PSTR("Single")) : PSTR("n/a")); break;
     case R_PLANE_TIME: planeTimeText(s.plane_t10, value, vn); if (planeTimeOwn(s)) appendP(value, vn, PSTR(" *")); break;   // V63hv: * = a plane has its own
@@ -1102,12 +1184,20 @@ static uint8_t rowAdjust(uint8_t r, int dir, Settings& s, bool spiOk, uint16_t r
     }
     case R_TRANSPORT: {                                 // V64ab: I2C, then the board's fast pair (SPI, SPI async or I2S, I2S async)
       static const uint8_t SEQ[2][3] = {{T_I2C, T_SPI, T_SPI_ASYNC}, {T_I2C, T_I2S, T_I2S_ASYNC}};
-      if (!spiOk) { s.transport = T_I2C; return CH_RESTART; }
+      if (!spiOk) return CH_NONE;                       // V64ai: the I2C pins: nothing to pick, keep the saved choice
       const uint8_t* q = SEQ[fast_family == FAM_I2S ? 1 : 0];
-      int at = 0; for (int i = 0; i < 3; ++i) if (q[i] == s.transport) at = i;   // another family's value starts at I2C
-      s.transport = q[wrap(at + d, 0, 2)]; return CH_RESTART;
+      const uint8_t cur = transportForFamily(s.transport);   // V64ai: SPI <-> I2S follows the wiring
+      int at = 0; for (int i = 0; i < 3; ++i) if (q[i] == cur) at = i;
+      s.transport = q[wrap(at + d, 0, 2)];
+      if (s.i2c_clock > i2cClockTop(s.transport)) {      // V64ai: down to what the new transport can carry
+        s.i2c_clock = i2cClockTop(s.transport); s.spi_clock = spiClockIndexFor(i2cClockHz(s.i2c_clock));
+      }
+      return CH_RESTART;
     }
-    case R_I2C_CLOCK: s.i2c_clock = (uint8_t)wrap(s.i2c_clock + d, 0, I2C_CLOCK_COUNT - 1); return (s.transport == T_I2C || transportI2s(s.transport)) ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63fl
+    case R_I2C_CLOCK:                                   // V63fl; V64ai: the speed of every transport
+      s.i2c_clock = (uint8_t)wrap(s.i2c_clock + d, 0, i2cClockTop(s.transport));
+      s.spi_clock = spiClockIndexFor(i2cClockHz(s.i2c_clock));
+      return CH_RESTART | CH_REINIT;
     case R_SPI_CLOCK: s.spi_clock = (uint8_t)wrap(s.spi_clock + d, 0, SPI_CLOCK_COUNT - 1); return transportSpi(s.transport) ? (CH_RESTART | CH_REINIT) : CH_NONE;   // V63ff: re-init the panel at each clock
     case R_SCAN: s.scan_flip ^= 1; return CH_SETUP | CH_DRAW;   // V63en: C0h/C8h, planes mirrored to match
     case R_WORDER:                                      // V63fw: pages forward <-> pages reversed

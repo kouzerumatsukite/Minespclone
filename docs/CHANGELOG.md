@@ -1,3 +1,23 @@
+# V64ak — nosdk32 C++ constructors and Arduino-ESP32 LittleFS auto-format
+**Timestamp:** 2026-12-20 13:48 WITA (UTC+08:00)
+Include .ctors in nosdk32's linker init array so the TFT panel initializes, set MADCTL BGR in its LovyanGFX shim, and pass formatOnFail=true to LittleFS.begin on Arduino-ESP32.
+Details: [V64ak_nosdk32_ctors_and_esp32_littlefs.md](version_history/V64ak_nosdk32_ctors_and_esp32_littlefs.md)
+
+# V64aj — See-through glass in all renderers and generator v8 desert cacti
+**Timestamp:** 2026-12-20 13:44 WITA (UTC+08:00)
+Cutout glass transparency across HDDA, V-Sweep, and Plane Sweep SoA/AoS (plus consolidating WORLD_H_CONST ray-tracer templates to save flash/IRAM), and procedural 1-3 block desert cacti in generator v8.
+Details: [V64aj_glass-and-cactus.md](version_history/V64aj_glass-and-cactus.md)
+
+# V64ai — One I2C speed for every grey OLED transport; transport follows the wiring
+**Timestamp:** 2026-12-20 06:25 WITA (UTC+08:00)
+Grey Settings' I2C speed row now sets the I2C, SPI and I2S transports alike in SCL units (100 kHz to 3.2 MHz, 1.25 MHz added), SPI capped at 10 MHz, each transport's top enforced; the SPI clock row is gone. /oled2.cfg v15 saves the transport as force-I2C/async bits so SPI and I2S swap with the wiring and the I2C-only pins keep the saved choice. Host-tested and compiled; not run on hardware.
+Details: [V64ai_unified-oled-speed.md](version_history/V64ai_unified-oled-speed.md)
+
+# V64ah — Grey OLED over I2S — frames span two words, probe empties the FIFO
+**Timestamp:** 2026-12-20 06:24 WITA (UTC+08:00)
+Fix for the frozen OLED on the I2S transports: each frame's high half now goes out in the next I2S word (the pins send bits 31..16 with WS high first), and the slot probe resets the TX FIFO so it measures its own word. espemu: the I2S pins decode to clean I2C at 0x3C showing the grey game picture; not yet run on hardware.
+Details: [V64ah_i2s-word-pairing.md](version_history/V64ah_i2s-word-pairing.md)
+
 # V64ag — Package zipped ELF and MAP symbols with prebuilt firmware
 **Timestamp:** 2026-12-19 23:46 WITA (UTC+08:00)
 Bundle compressed .elf + .map symbol archives alongside every prebuilt firmware .bin in .github/workflows/static.yml and index them in web/prebuilt/manifest.json.

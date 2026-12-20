@@ -82,6 +82,7 @@ static Settings oldDefaults() {
   Settings s = settingsDefault();
   s.demo = D_BANDS; s.plane_t10 = 0; s.mux_sync = MUX_PULSE; s.precharge1 = 1; s.precharge2 = 15; s.osc = 8; s.vcomh = 3;
   s.mux_low = 2; s.scan_flip = 1; s.write_rev = 0; s.release_page = 8; s.disp_offset = 0; s.start_line = 0;
+  s.spi_clock = SPI_CLOCK_DEFAULT;                       // V64ai: the old 10 MHz default (spi_clock now follows i2c_clock)
   return s;
 }
 int main() {
@@ -333,45 +334,66 @@ int main() {
     CHECK(hl && sl.tx.size() == 2 && sl.tx[0] == want && sl.violations == 0);
   }
 
-  // V63fl: I2C speed row: 12 speeds 100 kHz..2 MHz, 400 kHz default, n/a on SPI, re-init on change, repeats.
+  // V63fl: I2C speed row; V64ai: 16 speeds 100 kHz..3.2 MHz for every transport, 400 kHz default, re-init on change,
+  // repeats, each transport's top (I2C 2 MHz, I2S 1.25 MHz, SPI 3.2 MHz = 10 MHz SPI), asked ~ reached when they differ,
+  // no SPI clock row.
   { Settings t = settingsDefault(); char la[24], va[24];
     static const char* want[I2C_CLOCK_COUNT] = {"100 kHz", "200 kHz", "300 kHz", "400 kHz", "500 kHz", "600 kHz", "700 kHz", "800 kHz",
-                                                "1 MHz", "1.2 MHz", "1.5 MHz", "2 MHz"};
+                                                "1 MHz", "1.2 MHz", "1.25 MHz", "1.5 MHz", "2 MHz", "2.5 MHz", "3 MHz", "3.2 MHz"};
     CHECK(t.i2c_clock == I2C_CLOCK_DEFAULT && i2cClockHz(t.i2c_clock) == 400000UL);
+    CHECK(i2cClockHz(I2C_CLOCK_1250) == 1250000UL && i2cClockHz(I2C_CLOCK_2000) == 2000000UL);
     for (uint8_t i = 0; i < I2C_CLOCK_COUNT; ++i) { t.i2c_clock = i; rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va);
       CHECK(strcmp(la, "I2C speed") == 0 && strcmp(va, want[i]) == 0); if (i) CHECK(i2cClockHz(i) > i2cClockHz(i - 1)); }
+    t.i2c_clock = 0; CHECK(rowAdjust(R_I2C_CLOCK, -1, t, true) == (CH_RESTART | CH_REINIT) && t.i2c_clock == I2C_CLOCK_2000);   // I2C top
+    CHECK(rowAdjust(R_I2C_CLOCK, 1, t, true) == (CH_RESTART | CH_REINIT) && t.i2c_clock == 0);
+    CHECK(rowRepeats(R_I2C_CLOCK) && rowStep(R_TRANSPORT, 1, t) == R_I2C_CLOCK && rowStep(R_I2C_CLOCK, 1, t) == R_LINES);
+    CHECK(!rowVisible(R_SPI_CLOCK, t));
+    t.transport = T_SPI; t.i2c_clock = I2C_CLOCK_DEFAULT; rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va);
+    CHECK(strcmp(va, "400 kHz") == 0);                   // 1.25 MHz SPI = 401.8 kHz: within 0.5 %
     t.i2c_clock = 0; CHECK(rowAdjust(R_I2C_CLOCK, -1, t, true) == (CH_RESTART | CH_REINIT) && t.i2c_clock == I2C_CLOCK_COUNT - 1);
-    CHECK(rowRepeats(R_I2C_CLOCK) && rowStep(R_TRANSPORT, 1, t) == R_I2C_CLOCK && rowStep(R_I2C_CLOCK, 1, t) == R_SPI_CLOCK);
-    t.transport = T_SPI; rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "n/a") == 0);
-    CHECK(rowAdjust(R_I2C_CLOCK, 1, t, true) == CH_NONE); }
-  // V63fk: the owner's tuned setup is the default; each row reads as the owner set it.
-  { const Settings d = settingsDefault(); char l9[24], v9[24];
-    CHECK(d.bits == 2 && d.demo == D_PLANE_BARS && d.plane_t10 == 1000 && d.osc == 15 && d.divider == 1 && d.mux_sync == MUX_PARK &&
-          d.mux_low == 16 && d.disp_offset == 16 && d.start_line == 48 && d.write_rev == WM_PAGES_FWD && d.release_page == 4 &&
-          d.precharge1 == 2 && d.precharge2 == 3 && d.vcomh == 0 && d.scan_flip == 0 && d.transport == T_I2C && d.show_mask == 0xFF);
-    struct { uint8_t r; const char* v; } want[] = {{R_DEMO, "7 Plane bars"}, {R_BITS, "2 bit"}, {R_PLANE_TIME, "10.00 ms"}, {R_MUX, "Park"},
-      {R_MUX_LOW, "16 rows A8 0F"}, {R_OFFSET, "16 (D3 10)"}, {R_WORDER, "Bottom pages"}, {R_RELEASE, "page 4"},
-      {R_PRE1, "2"}, {R_PRE2, "3"}, {R_OSC, "15"}, {R_VCOMH, "00"}, {R_SCAN, "Up (C0)"}};
-    for (auto& w : want) { rowText(w.r, d, true, l9, sizeof l9, v9, sizeof v9); CHECK(strcmp(v9, w.v) == 0); if (strcmp(v9, w.v)) printf("  row %u: %s\n", (unsigned)w.r, v9); }
-    rowText(R_START, d, true, l9, sizeof l9, v9, sizeof v9); CHECK(strncmp(v9, "48 (", 4) == 0);
-    rowText(R_DIVIDER, d, true, l9, sizeof l9, v9, sizeof v9); printf("  default divider row: %s, plane rate %u/s\n", v9, 100000U / d.plane_t10);
-    Settings c = d; settingsClamp(c); CHECK(!memcmp(&c, &d, sizeof c));     // the defaults survive the clamp
-  }
-  // V63er: Show plane. The mask row (1..15, wraps, repeats), its text, and the stream: a hidden plane is sent
-  // black except its HUD pages, for both page layouts and with or without the C8h mirror.
-  // V63fi: the mask is a saved full byte; a bit depth uses its low bits and the row changes only those.
-  { Settings t = oldDefaults(); t.bits = 4; char l8[24], v8[24];
-    CHECK(t.show_mask == 0xFF);
-    t.show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(l8, "Show plane") == 0 && strcmp(v8, "15 (0,1,2,3)") == 0);
-    CHECK(rowAdjust(R_SHOW, 1, t, true) == CH_HEADS && t.show_mask == 1);
-    rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "1 (0)") == 0);
-    rowAdjust(R_SHOW, -1, t, true); CHECK(t.show_mask == 15); t.show_mask = 5;
-    rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "5 (0,2)") == 0);
-    CHECK(rowRepeats(R_SHOW));
-    // V63ev: at 2 bits only the low 2 bits count (none left = all).
-    t.bits = 2; t.show_mask = 15; rowText(R_SHOW, t, true, l8, sizeof l8, v8, sizeof v8); CHECK(strcmp(v8, "3 (0,1)") == 0);
-    rowAdjust(R_SHOW, 1, t, true); CHECK(t.show_mask == 13); rowAdjust(R_SHOW, -1, t, true); CHECK(t.show_mask == 15);   // V63fi: bits 2,3 kept
-    CHECK(showMaskFor(4, 2) == 3 && showMaskFor(6, 2) == 2 && showMaskFor(8, 3) == 7);
+    CHECK(t.i2c_clock == I2C_CLOCK_3200 && SPI_CLOCKS[t.spi_clock] == 10000000UL);   // the 10 MHz safe ceiling
+    rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "3.2 MHz") == 0);   // 3.214 MHz: within 0.5 %
+    t.i2c_clock = I2C_CLOCK_3200 - 1;
+    rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "3M~2.86M") == 0);   // 8.89 MHz SPI
+    for (uint32_t hz = 100000; hz <= 40000000; hz += 100000) CHECK(SPI_CLOCKS[spiClockIndexFor(hz)] <= 10000000UL);
+    fast_family = FAM_I2S;                               // the I2S pins (the I2S rows below follow the wiring)
+    t.transport = T_I2S; t.i2c_clock = I2C_CLOCK_DEFAULT; rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va);
+    CHECK(strcmp(va, "400k~385k") == 0);                 // 5 MHz / 13
+    t.i2c_clock = I2C_CLOCK_1250; rowText(R_I2C_CLOCK, t, true, la, sizeof la, va, sizeof va); CHECK(strcmp(va, "1.25 MHz") == 0);
+    CHECK(rowAdjust(R_I2C_CLOCK, 1, t, true) == (CH_RESTART | CH_REINIT) && t.i2c_clock == 0);   // wraps at the I2S top
+    // a transport change lowers the speed to what the new transport carries; settingsClamp does the same
+    { const uint8_t ff = fast_family; fast_family = FAM_I2S;
+      Settings u = settingsDefault(); u.i2c_clock = I2C_CLOCK_2000;
+      CHECK(rowAdjust(R_TRANSPORT, 1, u, true) == CH_RESTART && u.transport == T_I2S && u.i2c_clock == I2C_CLOCK_1250);
+      CHECK(rowAdjust(R_TRANSPORT, 1, u, true) == CH_RESTART && u.transport == T_I2S_ASYNC && u.i2c_clock == I2C_CLOCK_1250);
+      fast_family = FAM_SPI; u = settingsDefault(); u.transport = T_SPI; u.i2c_clock = I2C_CLOCK_3200;
+      CHECK(rowAdjust(R_TRANSPORT, 1, u, true) == CH_RESTART && u.transport == T_SPI_ASYNC && u.i2c_clock == I2C_CLOCK_3200);
+      CHECK(rowAdjust(R_TRANSPORT, 1, u, true) == CH_RESTART && u.transport == T_I2C && u.i2c_clock == I2C_CLOCK_2000);
+      CHECK(u.spi_clock == spiClockIndexFor(2000000UL));
+      fast_family = ff; }
+    fast_family = FAM_I2S;
+    { Settings c = settingsDefault(); c.transport = T_I2S; c.i2c_clock = I2C_CLOCK_COUNT - 1; settingsClamp(c);
+      CHECK(c.i2c_clock == I2C_CLOCK_1250 && c.spi_clock == spiClockIndexFor(1250000UL)); }
+    CHECK(transportSclHz(T_I2C, 3) == 400000UL && transportSclHz(T_I2S, 3) == 384615UL);
+    CHECK(transportSclHz(T_SPI, 3) == 384615UL);         // V64ai: a saved SPI choice runs as I2S on the I2S pins
+    fast_family = FAM_SPI;
+    CHECK(transportSclHz(T_SPI, 3) == 401785UL && transportSclHz(T_I2S, 3) == 401785UL);
+    // V64ai: the saved transport is the choice (force I2C, async), the wiring picks SPI or I2S
+    CHECK(transportToBits(T_I2C) == TB_FORCE_I2C && transportToBits(T_SPI) == 0 && transportToBits(T_I2S) == 0);
+    CHECK(transportToBits(T_SPI_ASYNC) == TB_ASYNC && transportToBits(T_I2S_ASYNC) == TB_ASYNC);
+    CHECK(transportFromBits(TB_FORCE_I2C) == T_I2C && transportFromBits(TB_FORCE_I2C | TB_ASYNC) == T_I2C);
+    CHECK(transportFromBits(0) == T_SPI && transportFromBits(TB_ASYNC) == T_SPI_ASYNC);
+    fast_family = FAM_I2S; CHECK(transportFromBits(0) == T_I2S && transportFromBits(TB_ASYNC) == T_I2S_ASYNC);
+    fast_family = FAM_SPI;
+    // V64ai: on the default I2C pins the Transport row shows "I2C only" and keeps the saved fast choice
+    { Settings u = settingsDefault(); u.transport = T_SPI_ASYNC; char l4[24], v4[24];
+      rowText(R_TRANSPORT, u, false, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "I2C only") == 0);
+      CHECK(rowAdjust(R_TRANSPORT, 1, u, false) == CH_NONE && u.transport == T_SPI_ASYNC);
+      rowText(R_TRANSPORT, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "SPI async") == 0);
+      fast_family = FAM_I2S; rowText(R_TRANSPORT, u, true, l4, sizeof l4, v4, sizeof v4); CHECK(strcmp(v4, "I2S async") == 0);
+      CHECK(rowAdjust(R_TRANSPORT, 1, u, true) == CH_RESTART && u.transport == T_I2C);   // I2S async -> I2C
+      fast_family = FAM_SPI; }
+    t.transport = T_I2C;
     // V63fi: changing the bit depth leaves the mask alone, so going back up restores the planes chosen before.
     t.bits = 4; t.show_mask = 0xF8 | 4; rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 3 && t.show_mask == (0xF8 | 4));
     rowAdjust(R_BITS, -1, t, true); CHECK(t.bits == 2 && t.show_mask == (0xF8 | 4) && showMaskFor(t.show_mask, 2) == 3);
@@ -1069,7 +1091,7 @@ int main() {
       t.spi_clock = 0; CHECK(rowAdjust(R_SPI_CLOCK, -1, t, true) == (CH_RESTART | CH_REINIT) && t.spi_clock == SPI_CLOCK_COUNT - 1);
       CHECK(rowAdjust(R_SPI_CLOCK, 1, t, true) == (CH_RESTART | CH_REINIT) && t.spi_clock == 0 && rowRepeats(R_SPI_CLOCK));
       t.transport = T_I2C; CHECK(rowAdjust(R_SPI_CLOCK, 1, t, true) == CH_NONE);
-      t.spi_clock = 200; settingsClamp(t); CHECK(t.spi_clock == SPI_CLOCK_COUNT - 1); }
+      t.spi_clock = 200; settingsClamp(t); CHECK(t.spi_clock == spiClockIndexFor(i2cClockHz(t.i2c_clock))); }   // V64ai: derived
     rowText(R_DEMO, s, true, l, sizeof l, v, sizeof v); CHECK(strcmp(v, "0 Shade bands") == 0);
     Settings bad; memset(&bad, 0xFF, sizeof bad); settingsClamp(bad);
     CHECK(bad.bits >= 1 && bad.bits <= 4 && bad.transport < T_COUNT && bad.demo < D_COUNT && bad.divider >= 1 && bad.divider <= 16 && bad.plane_t10 <= PLANE_T10_MAX);

@@ -3,7 +3,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
 const bytes=fs.readFileSync(__dirname+'/engine.wasm');
 const get=(c,x,y,z)=>{const i=(y&7)*64+z*8+x;return(c[y>>3].raw[i>>1]>>((i&1)*4))&15};
 (async()=>{
-let lab=await createLab(bytes,storage);const version=lab.generator(),num=[5,5,7,8,9,9,9][version-1];let samples=[];
+let lab=await createLab(bytes,storage);const version=lab.generator(),num=[5,5,7,8,9,9,9,9][version-1];let samples=[];
 for(let p=0;p<num;p++){
  assert(lab.mapPreset(p));assert(lab.mapSeed(123456789,version));let sum=0,materials=Array(16).fill(0),treePositions=new Set(),cross=0,high=0,low=32;const cases=[];
  for(let z=-8;z<8;z++)for(let x=-8;x<8;x++){
@@ -17,7 +17,7 @@ for(let p=0;p<num;p++){
  }
  for(const {x,y,z,raw} of cases.reverse())assert.deepStrictEqual(lab.chunk(x,y,z).raw,raw);
  assert(lab.mapSeed(4294967295,version));let changes=0;for(const {x,y,z,raw} of cases){if(!Buffer.from(lab.chunk(x,y,z).raw).equals(Buffer.from(raw)))changes++;}if(p!==3)assert(changes>0,`seed changes ${p}`);else assert.equal(changes,0);
- if(p===5){assert(materials[5]>0);assert.equal(materials[4]+materials[7]+materials[8]+materials[6],0);}
+ if(p===5){assert(materials[5]>0);assert.equal(materials[4]+materials[7]+materials[8]+materials[6],0);if(version>=8)assert(materials[15]>0);}
  if(p===6){assert(materials[12]>0);assert.equal(materials[7]+materials[8],0);}
  if(p===7)assert(materials[6]>0);
  if(p===4)assert(materials[6]>0);
