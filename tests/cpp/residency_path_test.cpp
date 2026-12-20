@@ -479,7 +479,7 @@ static void windowFollow() {
   player.noclip = false;
 }
 
-// VNEXT: a big window whose view needs more than the pool (the board log: 15 columns, 100 slots, long rays). Walk,
+// V64aw: a big window whose view needs more than the pool (the board log: 15 columns, 100 slots, long rays). Walk,
 // look around, turn and walk back with Prefetch Pause off and on; on, nothing a full pool just dropped is loaded
 // straight back. Counts every load and eviction (the diagnostic ring only remembers 8 evictions).
 static void bigWindowPlay() {

@@ -1415,7 +1415,7 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
     worldStallNote(STALL_EVICT, platformMicros()-evict_t0, best_cx, best_cz);
     if (released) {
       worldPoolDiagRecordEviction(gx, best_sy, gz);
-      resNoteEvicted(best_cx, best_sy, best_cz);   // VNEXT
+      resNoteEvicted(best_cx, best_sy, best_cz);   // V64aw
       platformLog("[pool] evicted chunk %ld,%d,%ld reason=%s request=%s dist2=%d free=%d/%d heap=%lu B\n",
         (long)gx,best_sy,(long)gz,reason,request_source,best_dist,
         poolFreeCount(),active_pool_slots,(unsigned long)platformFreeHeap());
@@ -1574,7 +1574,7 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
         if (worldPoolSlotRecentlyRequestedByPhysics(slot, now_ms)) continue;
         uint8_t k = streamOrderClass(o, cx, sy, cz);
         if (k == RES_CLASS_BUBBLE) continue;
-        // VNEXT: a slot loaded in the last 8..16 frames is kept for everything but the bubble (no load / drop swap).
+        // V64aw: a slot loaded in the last 8..16 frames is kept for everything but the bubble (no load / drop swap).
         if (cand_class != RES_CLASS_BUBBLE && (res_features & RES_F_COOLDOWN) && resSlotFresh(slot)) continue;
         // On screen lately counts as demand: only a nearer demand load may take its slot, so what is drawn is not
         // traded for other things on screen every tick (the walk-up converges, since nearer always wins).
@@ -1598,7 +1598,7 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
   worldStallNote(STALL_EVICT, platformMicros() - evict_t0, best_cx, best_cz);
   if (released) {
     worldPoolDiagRecordEviction(gx, best_sy, gz);
-    resNoteEvicted(best_cx, best_sy, best_cz);   // VNEXT
+    resNoteEvicted(best_cx, best_sy, best_cz);   // V64aw
     if (best_seen) { if (res_evict_seen != 0xFFFFU) ++res_evict_seen; }
     else if (res_evict_unseen != 0xFFFFU) ++res_evict_unseen;
     if (best_dirty && res_evict_dirty != 0xFFFFU) ++res_evict_dirty;
@@ -1646,7 +1646,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
   const bool view_evict = stream_order_view && (res_features & RES_F_EVICT_VIEW);   // V64i
 
   const uint32_t tick_t0 = platformMicros();
-  resEvictedTick(worldNowMs());   // VNEXT: a new tick; turn the evicted-lately halves when due
+  resEvictedTick(worldNowMs());   // V64aw: a new tick; turn the evicted-lately halves when due
   for (int step = 0; step < max_loads_per_tick; step++) {
     if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) break;
 #if MINESPCLONE_GEN_JOBS
@@ -1679,8 +1679,8 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
             const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
             const uint8_t k = stream_order_view ? streamOrderClass(order, cx, sy, cz) : (uint8_t)RES_CLASS_REST;
             const uint32_t key = ((uint32_t)k << 24) | (uint32_t)d2;
-            // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago (VNEXT:
-            // 1..2 s, from a bitmap over the window). VNEXT: ray demand skips what this tick evicted; only the bubble
+            // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago (V64aw:
+            // 1..2 s, from a bitmap over the window). V64aw: ray demand skips what this tick evicted; only the bubble
             // never waits. Stops evict / reload ping-pong when the view asks for more than the pool holds.
             if (key < best_key && k > RES_CLASS_BUBBLE && stream_order_view && (res_features & RES_F_COOLDOWN) &&
                 resEvictedLately(cx, sy, cz, k == RES_CLASS_DEMAND)) continue;

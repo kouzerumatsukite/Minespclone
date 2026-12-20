@@ -1,7 +1,7 @@
----
-title: No load / drop swap when the view needs more than the pool
-summary: With Prefetch Pause on, a full pool no longer drops a subchunk it loaded a moment ago (except for the bubble around the player), ray demand does not reload what the same streaming tick dropped, and "dropped lately" is a bitmap over the window instead of 8 entries. Host big-window play (15 columns, 100 slots) reloads within 1 s 108 → 31 (231 → 132 with long rays), holes unchanged. Host tests and render lab engine.wasm; not compiled for the ESP8266, not flashed.
----
+# V64aw — No load / drop swap when the view needs more than the pool
+
+**Timestamp:** 2026-12-21 01:55 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner's millisecond log (render lab, 100-slot pool, a big window, playing) showed the pool full and the same
 subchunks swapped in and out: 79 of 83 reloads came back within 1 s, half in the same millisecond. One streaming
 tick loaded 18,1,22 for a ray, evicted it for a nearer ray load, then loaded it again. In the busiest 6 s, 185
