@@ -1,20 +1,121 @@
 name: Build WebAssembly
+
 on:
-  push:
+  workflow_call:
+  workflow_dispatch:
+  pull_request:
     paths:
       - 'engine/**'
       - 'firmware/minespclone/**'
+      - 'desktop/**'
+      - 'web/**'
+      - 'tests/ui/mock/**'
+      - 'tests/javascript/**'
       - 'build-wasm.sh'
-  workflow_dispatch:
+      - 'build-sim.sh'
+      - 'build_sim_nosdk.sh'
+      - '.github/workflows/build-wasm.yaml'
+      - '.github/workflows/static.yml'
+
+permissions:
+  contents: read
 
 jobs:
-  wasm:
+  build-engine-wasm:
+    name: Build Render Lab & Map (engine.wasm, freestanding Clang)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update && sudo apt-get install -y clang lld
-      - run: sh build-wasm.sh
-      - uses: actions/upload-artifact@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Clang and LLD
+        run: sudo apt-get update && sudo apt-get install -y clang lld
+      - name: Build web/engine.wasm from source
+        run: |
+          rm -f web/engine.wasm
+          sh build-wasm.sh
+      - name: Check Render Lab WASM
+        run: |
+          node tests/javascript/console_command_test.js
+          node tests/javascript/renderlab_world63_test.js
+      - name: Upload engine
+        uses: actions/upload-artifact@v4
         with:
           name: engine-wasm
           path: web/engine.wasm
+          if-no-files-found: error
+
+  build-sim-wasm:
+    name: Build simulator (sim.js + sim.wasm, Emscripten)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+
+      - name: Build web/sim.js + web/sim.wasm
+        run: |
+          rm -f web/sim.js web/sim.wasm
+          sh build-sim.sh
+
+      - name: Check Emscripten simulator WASM
+        run: |
+          test -s web/sim.js
+          node tests/javascript/sim_look_controls_test.js
+
+      - name: Upload simulator
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-wasm
+          path: |
+            web/sim.js
+            web/sim.wasm
+          if-no-files-found: error
+
+  build-sim-nosdk-wasm:
+    name: Build simulator (sim-nosdk.wasm, WASI)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install wasi-sdk 24
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/wasi"
+          curl -fsSL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sdk-24.0-x86_64-linux.tar.gz" | tar -xz -C "$HOME/wasi"
+          echo "WASI_SDK_PATH=$HOME/wasi/wasi-sdk-24.0-x86_64-linux" >> "$GITHUB_ENV"
+          echo "$HOME/wasi/wasi-sdk-24.0-x86_64-linux/bin" >> "$GITHUB_PATH"
+
+      - name: Build web/sim-nosdk.wasm
+        run: |
+          rm -f web/sim-nosdk.wasm
+          sh build_sim_nosdk.sh
+
+      - name: Check WASI simulator WASM
+        run: node tests/javascript/sim_nosdk_test.js
+
+      - name: Upload simulator (nosdk)
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-nosdk-wasm
+          path: web/sim-nosdk.wasm
+          if-no-files-found: error
