@@ -519,7 +519,7 @@ function createChunkInspector(lab,els,storage){
   function updateDetails(){
     if(!details)return;
     const s=snap,p=s.player,gx=Math.floor(p.x/CHUNK)+(s.offsetX>>3),gz=Math.floor(p.z/CHUNK)+(s.offsetZ>>3);
-    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`)+blocksText();
+    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots${s.poolSplit?` (${s.poolSplit} split for big chunks)`:''} · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`)+blocksText();
     const c=centers[hover];
     if(c)text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
     else text+='\nHover a chunk for its state. Wheel or pinch zooms, drag orbits, right drag, Shift + drag or two fingers pan, double click resets.';

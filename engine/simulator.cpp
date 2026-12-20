@@ -241,7 +241,7 @@ extern "C" uint32_t* labChunk(int x,int y,int z){
  if(!validPresetVersion(mapPreset,mapGenerator))return nullptr;
  if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return nullptr;
  EngineConfig previous=cfg;uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;applyMapPreset();worldSeed=mapSeed;generatorVersion=mapGenerator;
- SubChunk sc={}; uint32_t t=platformMicros();
+ RawSubChunk sc={}; uint32_t t=platformMicros();
  generateSubchunk(x*8,z*8,y,32,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
  cfg=previous;worldSeed=oldSeed;generatorVersion=oldGen;mapStats[0]=platformMicros()-t;t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,mapEncoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(mapEncoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
 }
@@ -388,7 +388,7 @@ extern "C" int32_t* labChunkInspect(){
  if(!subchunk_pool)return h;
  h[1]=active_cols_xz;h[2]=active_sub_y;h[3]=active_pool_slots;h[4]=active_pool_slots-poolFreeCount();
  h[5]=stream_offset_x;h[6]=stream_offset_z;h[7]=world_fail_count;h[8]=world_chunks_frozen?1:0;
- const float f[5]={player.x,player.y,player.z,player.yaw,player.pitch};memcpy(h+9,f,sizeof f);h[14]=player.freefly?1:0;
+ const float f[5]={player.x,player.y,player.z,player.yaw,player.pitch};memcpy(h+9,f,sizeof f);h[14]=player.freefly?1:0;h[15]=poolSplitSlots();   // VNEXT: slots split into half slots (high planes)
  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy)
   chunkInspectCells[(cz*active_cols_xz+cx)*active_sub_y+sy]=chunkInspectCell(cx,sy,cz);
  return h;

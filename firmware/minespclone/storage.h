@@ -124,7 +124,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
   const int32_t rx=regionstore::regionCoord(gx), rz=regionstore::regionCoord(gz);
   const bool hadSlot=(col.nonempty_mask & (1U << sy)) != 0;
   uint8_t snapshot[256];
-  if (hadSlot) memcpy(snapshot,subchunk_pool[col.slot_idx[sy]].voxels,sizeof(snapshot));
+  if (hadSlot) subchunkUnpack(&subchunk_pool[col.slot_idx[sy]],snapshot);   // VNEXT: slots are packed
   else memset(snapshot,0,sizeof(snapshot));
 
   char dir[16], path[64];
@@ -179,7 +179,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
   // comparison also protects against future asynchronous save implementations.
   bool liveMatches=false;
   if (col.nonempty_mask & (1U << sy)) {
-    liveMatches=memcmp(snapshot,subchunk_pool[col.slot_idx[sy]].voxels,sizeof(snapshot))==0;
+    liveMatches=subchunkMatchesRaw(&subchunk_pool[col.slot_idx[sy]],snapshot);
   } else {
     // V63dt: no 256 B zero table (a plain const array sits in RAM on the ESP8266).
     liveMatches=true;
@@ -245,7 +245,10 @@ static bool verifyPendingSave() {
     return false;
   }
   uint32_t liveCrc = 2166136261UL;                   // checksum of 256 zero bytes (chunk saved as empty)
-  if (col.nonempty_mask & (1U << pv.sy)) liveCrc = saveBytesChecksum(subchunk_pool[col.slot_idx[pv.sy]].voxels,256);
+  if (col.nonempty_mask & (1U << pv.sy)) {
+    uint8_t live[256]; subchunkUnpack(&subchunk_pool[col.slot_idx[pv.sy]], live);   // VNEXT: slots are packed
+    liveCrc = saveBytesChecksum(live,256);
+  }
   else for (int i=0;i<256;++i) liveCrc *= 16777619UL;
   if (liveCrc != pv.crc) {
     platformLog("[save] committed older snapshot; retained dirty chunk %ld,%d,%ld\n",(long)pv.gx,(int)pv.sy,(long)pv.gz);

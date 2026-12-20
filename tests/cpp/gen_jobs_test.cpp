@@ -51,17 +51,18 @@ static std::vector<uint8_t> snapshot() {   // every voxel of the window, in wind
     v.push_back(worldGetVoxel(x, y, z));
   return v;
 }
-static bool poolConsistent() {   // every DATA sub-chunk holds exactly one slot; free + used = capacity
-  int used = 0;
+static bool poolConsistent() {   // every DATA sub-chunk holds one slot (and a half when not packed); free + used = capacity
+  int used = 0, halves = 0;
   for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
     const ChunkColumn &c = getRingColumn(cx, cz);
     for (int sy = 0; sy < active_sub_y; ++sy) {
       const bool data = chunkSubChunkResidency(c, sy) == SUBCHUNK_RESIDENT_DATA;
       if (data != (((c.nonempty_mask >> sy) & 1U) != 0)) return false;
       used += data;
+      if (data && subchunk_pool[c.slot_idx[sy]].hi) ++halves;
     }
   }
-  return used + poolFreeCount() == active_pool_slots;
+  return halves == (int)pool_halves_used && used + poolSplitSlots() + poolFreeCount() == active_pool_slots;
 }
 static void unloadAll() {
   for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)
@@ -74,7 +75,7 @@ int main() {
   for (int i = 0; i < 400 && count(SUBCHUNK_UNLOADED); ++i) tick(false);
   CHECK(count(SUBCHUNK_UNLOADED) == 0 && count(SUBCHUNK_LOADING) == 0);
   const std::vector<uint8_t> ref = snapshot();
-  const int refFree = poolFreeCount();
+  const int refFree = poolFreeHalves();   // packed slots: compare free space in half slots
 
   // ---- 1. the same world through the worker ----------------------------------------------------------------------
   newWorld(); world_gen_async = true; gen_stats = GenStats{};
@@ -91,10 +92,10 @@ int main() {
   }
   CHECK(count(SUBCHUNK_UNLOADED) == 0 && count(SUBCHUNK_LOADING) == 0 && genJobsBusy() == 0);
   CHECK(snapshot() == ref);
-  CHECK(poolFreeCount() == refFree && poolConsistent());
+  CHECK(poolFreeHalves() == refFree && poolConsistent());
   CHECK(gen_stats.committed > 0 && gen_stats.stale == 0);
-  std::fprintf(stderr, "[G] worker world: %d ticks, queued %u, committed %u, %d sub-chunks, free slots %d (inline %d)\n",
-               ticks, (unsigned)gen_stats.queued, (unsigned)gen_stats.committed, total(), poolFreeCount(), refFree);
+  std::fprintf(stderr, "[G] worker world: %d ticks, queued %u, committed %u, %d sub-chunks, free half slots %d (inline %d)\n",
+               ticks, (unsigned)gen_stats.queued, (unsigned)gen_stats.committed, total(), poolFreeHalves(), refFree);
 
   // ---- 2. ring shift with jobs in flight -------------------------------------------------------------------------
   gen_stats = GenStats{};

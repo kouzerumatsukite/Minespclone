@@ -16,14 +16,14 @@ static const int N = 5, NS = 4;          // the default 5x5 window, 4 subchunks 
 static uint8_t g_blk[N * 8][NS * 8][N * 8];
 static uint8_t g_sub_empty[N][NS][N];
 
-static void genSub(int bx, int bz, int sy, SubChunk &staged, int &puts) {
-  staged = SubChunk{}; puts = 0;
+static void genSub(int bx, int bz, int sy, RawSubChunk &staged, int &puts) {
+  staged = RawSubChunk{}; puts = 0;
   generateSubchunk(bx, bz, sy, active_world_h,
     [&](int x, int y, int z, uint8_t b) { if (b) ++puts; subchunkSetVoxelRaw(&staged, x, y & 7, z, b); return true; },
     [&](int x, int y, int z) { return subchunkGetVoxel(&staged, x, y & 7, z); });
 }
 // 0 empty, 1 uniform (one block kind in all 512), 2 mixed; kind = the uniform block
-static int classify(const SubChunk &sc, uint8_t &kind) {
+static int classify(const RawSubChunk &sc, uint8_t &kind) {
   kind = subchunkGetVoxel(&sc, 0, 0, 0);
   bool same = true, any = false;
   for (int y = 0; y < 8; ++y) for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x) {
@@ -96,14 +96,14 @@ int main() {
       cfg.world_h = 32; active_world_h = 32; active_sub_y = NS;
       const int base = -48 + (int)(seed % 97) * 8;
       for (int cz = 0; cz < 12; ++cz) for (int cx = 0; cx < 12; ++cx) for (int sy = 0; sy < NS; ++sy) {
-        SubChunk sc; int puts; genSub(base + cx * 8, base + cz * 8, sy, sc, puts);
+        RawSubChunk sc; int puts; genSub(base + cx * 8, base + cz * 8, sy, sc, puts);
         uint8_t k; const int c = classify(sc, k);
         if (c == 0) ++e; else if (c == 1) { ++u; ++kinds[k]; } else ++m;
       }
       // 5x5 window centred on the spawn column (world origin), for R6 and R7
       const int wx0 = -2 * 8, wz0 = -2 * 8;
       for (int cz = 0; cz < N; ++cz) for (int cx = 0; cx < N; ++cx) for (int sy = 0; sy < NS; ++sy) {
-        SubChunk sc; int puts; genSub(wx0 + cx * 8, wz0 + cz * 8, sy, sc, puts);
+        RawSubChunk sc; int puts; genSub(wx0 + cx * 8, wz0 + cz * 8, sy, sc, puts);
         uint8_t k; const int c = classify(sc, k);
         g_sub_empty[cx][sy][cz] = c == 0;
         if (c == 1) ++winU; else if (c == 2) ++winM;

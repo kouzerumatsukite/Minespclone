@@ -10,7 +10,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   const s=lab.chunkInspect();
   assert.equal(s.version,1);assert.equal(s.cells.length,s.cols*s.cols*s.subY);
   const resident=[...s.cells].filter(v=>(v&3)>=2).length;
-  assert.equal(resident,s.poolUsed+[...s.cells].filter(v=>(v&3)===2).length,'every DATA cell owns one pool slot');
+  assert.equal(resident,s.poolUsed-s.poolSplit+[...s.cells].filter(v=>(v&3)===2).length,'every DATA cell owns one pool slot (VNEXT: split slots hold half slots)');
   assert(s.player.x>0&&s.player.x<s.cols*8&&Number.isFinite(s.player.yaw));
   // Walking forward streams more chunks in.
   for(let i=0;i<40;i++)lab.step(.05,0,0,1,0);

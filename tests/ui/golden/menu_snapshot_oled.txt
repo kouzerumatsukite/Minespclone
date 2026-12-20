@@ -19,8 +19,8 @@
 [NEW_WORLD c3] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=7994836F hash_end=E906EF88
 [NEW_WORLD c4] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=85F31C55 hash_end=A46C4AD6
 [NEW_WORLD c5] row1="" (0px) row2="" (0px) maxT=0 hash_start=017A11CE hash_end=017A11CE
-[ENGINE c0] row1="Max resident 8x8x8 slots. Auto: max loadable now: 29 (29 fit in 19 KB heap, 40X40 max 104)." (331px) row2="" (0px) maxT=207 hash_start=EF37E340 hash_end=2EB5A6CE
-[ENGINE c1] row1="Loaded world window (40X40). Needs up to 104 slots; max loadable now: 29 (29 fit in 19 KB heap)" (347px) row2="" (0px) maxT=225 hash_start=CA21FF1E hash_end=2B6FB031
+[ENGINE c0] row1="Max resident 8x8x8 slots. Auto: max loadable now: 42 (42 fit in 19 KB heap, 40X40 max 154)." (331px) row2="" (0px) maxT=207 hash_start=EF37E340 hash_end=729D8CBA
+[ENGINE c1] row1="Loaded world window (40X40). Needs up to 154 slots; max loadable now: 42 (42 fit in 19 KB heap)" (347px) row2="" (0px) maxT=225 hash_start=CA21FF1E hash_end=1608CD63
 [ENGINE c2] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=F80D39C3 hash_end=2103783A
 [ENGINE c3] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=5DD890C4 hash_end=59235CDB
 [ENGINE c4] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=4950328A hash_end=18E97811

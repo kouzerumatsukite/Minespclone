@@ -619,7 +619,7 @@ static int menuPoolCapacity(int& heap_slots, int& win_limit) {
   heap_slots = available > reserve ? (int)((available - reserve) / sizeof(SubChunk)) : 0;
   if (heap_slots > max_pool) heap_slots = max_pool;
   const int sub_y = cfg.world_h >= 8 ? (cfg.world_h >> 3) : 4;
-  win_limit = (int)cfg.cols_xz * (int)cfg.cols_xz * sub_y + RESERVED_EDIT_SLOTS;
+  win_limit = worldPoolWindowLimit((int)cfg.cols_xz, sub_y);
   if (win_limit > max_pool) win_limit = max_pool;
   int loadable = heap_slots < win_limit ? heap_slots : win_limit;
   if (cfg.max_pool_slots && (int)cfg.max_pool_slots < loadable) loadable = (int)cfg.max_pool_slots;

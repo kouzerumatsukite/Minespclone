@@ -15,7 +15,7 @@ static long long usNow() {
 }
 static int genCount(int bx, int bz, int sy) {
   int puts = 0;
-  SubChunk staged = {};
+  RawSubChunk staged = {};
   generateSubchunk(bx, bz, sy, active_world_h,
     [&](int x, int y, int z, uint8_t b) { if (b) ++puts; subchunkSetVoxelRaw(&staged, x, y & 7, z, b); return true; },
     [&](int x, int y, int z) { return subchunkGetVoxel(&staged, x, y & 7, z); });

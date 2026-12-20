@@ -126,14 +126,29 @@ enum BlockID : uint8_t {
   BLOCK_COUNT       = 16
 };
 
+// VNEXT: a pool slot holds an 8x8x8 subchunk packed. Voxel i = (y << 6) | (z << 3) | x has 2 bits in plane[i >> 2]
+// (bits (i & 3) * 2). With at most 4 block kinds (83 % of generated subchunks, air counted) those 2 bits index pal[],
+// and hi is 0. With more kinds the 2 bits are the id's low bits and the high bits sit in a second plane: layers
+// y 0..6 (112 B) in an overflow half slot (POOL_HALF_BYTES, pool unit hi - 1), layer 7 in hi7. A packed subchunk
+// takes one 240 B slot, a full one a slot and a half (360 B; 344 B before). Staging (generation, storage, edits)
+// uses RawSubChunk, the plain 4-bit layout.
 struct __attribute__((aligned(4))) SubChunk {
-  uint8_t voxels[256];
+  uint8_t plane[128];
   uint8_t vertical_mask[64]; // [z * 8 + x], bit y = occupied
   uint8_t y4[4]; // 4x4 XZ summaries
   uint8_t y2[16]; // 2x2 XZ summaries
   uint8_t l3;
   uint8_t y_summary; // OR of every vertical mask
-  uint8_t _pad[2];
+  uint8_t pal[4];    // block kinds of a packed subchunk (hi == 0)
+  uint16_t hi;       // 0: packed; else 1 + the pool unit holding the high plane's layers 0..6
+  uint8_t hi7[16];   // the high plane's layer 7
+  uint8_t _pad[4];
+};
+static constexpr unsigned POOL_HALF_BYTES = 120;   // half a slot: the high plane's 112 B overflow
+struct __attribute__((aligned(4))) RawSubChunk {
+  uint8_t voxels[256];   // 4 bits per voxel, voxel i in byte i >> 1 (low nibble for even i)
+  uint8_t l3;            // any block set (subchunkRebuildPyramid)
+  uint8_t _pad[3];
 };
 
 // Two-bit per-subchunk residency state, packed into one byte per XZ column.
@@ -213,4 +228,4 @@ struct SavedWorldMeta {
   uint8_t generator;
 };
 
-static_assert(sizeof(SubChunk)==344,"SubChunk layout must remain stable");
+static_assert(sizeof(SubChunk)==2*POOL_HALF_BYTES,"a pool slot is two half slots (VNEXT packed subchunks)");
