@@ -12,7 +12,7 @@ import json, subprocess, sys, os, re, bisect
 out = sys.argv[1]
 def arg(n, d=None): return next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--' + n + '=')), d)
 oled = '--oled' in sys.argv
-seg = float(arg('seg', 12)); tp = arg('tp'); yaw = arg('yaw'); pitch = arg('pitch', '0')
+seg = float(arg('seg', 12)); tp = arg('tp'); ndown = int(arg('downs', 4)); yaw = arg('yaw'); pitch = arg('pitch', '0')  # downs: New World rows above Start (4 since V64al)
 emu = arg('emu', os.environ.get('ESPEMU', 'esp8266emu'))
 syms = os.path.abspath(os.path.join(out, 'syms.map'))
 with open(os.path.join(out, 'nm.txt')) as f, open(syms, 'w') as g:
@@ -39,10 +39,10 @@ for ln in p.stdout:
     except Exception: continue
     tt = ev.get('t')
     if 'vt_us' in ev: vt = ev['vt_us'] / 1e6
-    if tt == 'stat' and state == 'nw' and downs < 7:
-        downs += 1          # one key per stat event (~0.75 s emulated): 1 settle, 5 downs, Enter
-        if 2 <= downs <= 6: rx('s')
-        elif downs == 7: rx('\r')
+    if tt == 'stat' and state == 'nw' and downs < ndown + 2:
+        downs += 1          # one key per stat event (~0.75 s emulated): 1 settle, ndown downs, Enter
+        if 2 <= downs <= ndown + 1: rx('s')
+        elif downs == ndown + 2: rx('\r')
     log.flush()
     while timers and timers[0][0] <= vt:
         _, c = timers.pop(0)
