@@ -189,6 +189,45 @@ static bool generateTrees(int bx,int bz,int lo,int hi,int world_h,Put put,Get ge
   }
   return true;
 }
+static bool cactusAllowed(int x,int z,int h){
+  if(cfg.world_preset!=5&&cfg.world_preset!=8)return false;
+  if(h<=cfg.water_level||h>=28)return false;
+  if(climateAt(x,z,h)!=1||shoreType(x,z,h,1)!=1)return false;
+  return terrainHeight(x-1,z)<=h&&terrainHeight(x+1,z)<=h&&terrainHeight(x,z-1)<=h&&terrainHeight(x,z+1)<=h;
+}
+static int cactusHeightAt(int x,int z,int h,int world_h){
+  const uint32_t shape=hash2d(x,z,fieldSeed(2012));
+  const uint32_t r=shape&7U;
+  int ch=r==0?1:(r<=4?2:3);
+  if(h+ch>=world_h)ch=world_h-1-h;
+  return ch;
+}
+template<class Put,class Get>
+static bool generateCacti(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
+  // VNEXT (generator 8): desert cacti, at most one per 4x4 cell with 0..2 jitter so two cacti
+  // never spawn cardinally adjacent; completely local to the 8x8 subchunk.
+  if(cfg.world_preset!=5&&cfg.world_preset!=8)return true;
+  for(int cz=noiseCell(bz,4);cz<=noiseCell(bz+7,4);++cz)
+  for(int cx=noiseCell(bx,4);cx<=noiseCell(bx+7,4);++cx){
+    const uint32_t pos=hash2d(cx,cz,fieldSeed(2010));
+    const int wx=cx*4+int(pos%3U),wz=cz*4+int((pos>>4)%3U);
+    if(wx<bx||wx>bx+7||wz<bz||wz>bz+7)continue;
+    const int density=noise2(wx,wz,48,fieldSeed(2011));
+    const int chance=18+(density+128)*28/255;
+    if(int(hash2d(cx,cz,fieldSeed(2013))&255)>=chance)continue;
+    const int h=terrainHeight(wx,wz);
+    if(!cactusAllowed(wx,wz,h))continue;
+    const int ch=cactusHeightAt(wx,wz,h,world_h);
+    if(ch<1||hi<h+1||lo>h+ch)continue;
+    const int lx=wx-bx,lz=wz-bz;
+    for(int y=h+1;y<=h+ch;++y){
+      if(y<lo||y>hi)continue;
+      if(get(lx,y,lz)!=BLOCK_AIR)break;
+      if(!put(lx,y,lz,BLOCK_CACTUS))return false;
+    }
+  }
+  return true;
+}
 template<class Put,class Get>
 static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
@@ -210,7 +249,11 @@ static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,
     }
     platformYield(); // Cooperative boundary after each 8-column terrain row.
   }
-  if(cfg.world_preset!=3&&generatorVersion>=2)return generateTrees(base_wx,base_wz,lo,hi,world_h,put,get);
+  if(cfg.world_preset!=3&&generatorVersion>=2){
+    if(!generateTrees(base_wx,base_wz,lo,hi,world_h,put,get))return false;
+    if(generatorVersion>=8&&!generateCacti(base_wx,base_wz,lo,hi,world_h,put,get))return false;
+    return true;
+  }
   if(cfg.world_preset!=3){
     int wx=base_wx+3,wz=base_wz+3,h=terrainHeight(wx,wz);
     if(h>cfg.water_level+1&&h<25&&(hash2d(noiseCell(wx,8),noiseCell(wz,8),generatorVersion?fieldSeed(2001):99)&7U)==0){

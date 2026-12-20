@@ -50,12 +50,14 @@ static constexpr unsigned atlasWoodRing(unsigned x, unsigned y) {
 static constexpr uint8_t atlasWoodTopPixel(unsigned x, unsigned y) {
   return atlasWoodRing(x, y) % 3U == 0 ? 13 : ((atlasWoodRing(x, y) & 1U) ? 20 : 21);
 }
-// V63hk: glass = light frame (22), pale blue pane (25), two white glints (26). Opaque to rays: the tracers stop at the
-// first occupied voxel, so glass looks like glass but does not show the world behind it (same as water and leaves).
+// V63hk / VNEXT: glass = light frame (22), pale blue pane (25), two white glints (26).
+// Cutout transparency in RS_TEXTURE: frame (22) and glints (26) stay opaque; pane (25) and shared
+// faces between adjacent glass blocks let rays pass through in all four renderers.
+static constexpr uint8_t GLASS_PANE_PAL = 25;
 static constexpr bool atlasEdge(unsigned x, unsigned y) { return x == 0 || x == 15 || y == 0 || y == 15; }
 static constexpr uint8_t atlasGlassPixel(unsigned x, unsigned y) {
   return atlasEdge(x, y) ? 22 :
-         (((x + y) == 6 || (x + y) == 7) && x >= 2 && x <= 6) || ((x + y) == 13 && x >= 7 && x <= 10) ? 26 : 25;
+         (((x + y) == 6 || (x + y) == 7) && x >= 2 && x <= 6) || ((x + y) == 13 && x >= 7 && x <= 10) ? 26 : GLASS_PANE_PAL;
 }
 // V63hk: cactus side = vertical ribs (groove 27, body 28, ridge 29) with sparse pale spines (10) on the ridges;
 // top = dark rim (27), body (28), lighter core (29) with a few pale flecks (10).
@@ -586,7 +588,16 @@ static inline uint16_t blendSkyFog(uint16_t color, int32_t t, int32_t slope) {
 #ifndef LAB_RAY_TEXTURE
 #define LAB_RAY_TEXTURE(...) ((void)0)
 #endif
-template <int WORLD_H_CONST, bool FOG_ENABLED>
+// VNEXT: skip interior faces between adjacent glass blocks and the eye's own voxel (noclip).
+static __attribute__((noinline)) bool glassFaceHidden(int vx, int vy, int vz, int axis, int dir_sign, bool at_eye) {
+  if (at_eye) return true;
+  const int nx = axis == 0 ? vx - dir_sign : vx;
+  const int ny = axis == 1 ? vy - dir_sign : vy;
+  const int nz = axis == 2 ? vz - dir_sign : vz;
+  return worldGetVoxel(nx, ny, nz) == BLOCK_GLASS;
+}
+
+template <bool FOG_ENABLED>
 static uint16_t ENGINE_IRAM traceRaySpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
     int32_t rdx,  int32_t rdy,  int32_t rdz,
@@ -622,8 +633,9 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
   int32_t dist_fp = 0;
   int steps_used = 0;
 
+  const int worldH = active_world_h;
   const int ylo = (!out_hit && stepY<0) ? render_ylo : 0;
-  const int yhi = (!out_hit && stepY>0) ? render_yhi : (vy > WORLD_H_CONST-1 ? vy : WORLD_H_CONST-1);
+  const int yhi = (!out_hit && stepY>0) ? render_yhi : (vy > worldH-1 ? vy : worldH-1);
   // V64a (R0) residency metrics: one hole per ray, not for the crosshair ray (its slots count as touched).
   bool res_hole = out_hit != nullptr;
   PoolSlot res_last = INVALID_SLOT;
@@ -700,18 +712,10 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       const uint8_t block = subchunkGetVoxel(sc, vx & 7, ly, vz & 7);
 
       if (block != BLOCK_AIR) {
-        LAB_RAY_EVENT(3, vx, vy, vz, dist_fp, block);
-        LAB_RAY_RESULT(steps_used, hit_axis);
-        PROF(if(!out_hit) ++prof.hits);
-        if (out_hit) {
-          out_hit->hit      = true;
-          out_hit->block_id = block;
-          out_hit->vx       = (int16_t)vx;
-          out_hit->vy       = (int16_t)vy;
-          out_hit->vz       = (int16_t)vz;
-          out_hit->nx       = (hit_axis == 0) ? (int8_t)(-stepX) : 0;
-          out_hit->ny       = (hit_axis == 1) ? (int8_t)(-stepY) : 0;
-          out_hit->nz       = (hit_axis == 2) ? (int8_t)(-stepZ) : 0;
+        const bool glass_cutout = (!out_hit && block == BLOCK_GLASS && render_style == RS_TEXTURE);
+        if (glass_cutout) {
+          const int dir_sign = hit_axis == 0 ? stepX : (hit_axis == 1 ? stepY : stepZ);
+          if (glassFaceHidden(vx, vy, vz, hit_axis, dir_sign, steps_used == 0)) goto advance_ray_step;
         }
 
         int32_t u_fp = 0, v_fp = 0;
@@ -729,6 +733,21 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         const uint8_t tex_u = (uint8_t)((u_fp >> (FP_SHIFT - 4)) & 15);
         const uint8_t tex_v = (uint8_t)(15 - ((v_fp >> (FP_SHIFT - 4)) & 15));
         const uint8_t pal_idx = texelRead(block, hit_axis == 1 && stepY < 0, (unsigned)((tex_v << 4) | tex_u));
+        if (glass_cutout && pal_idx == GLASS_PANE_PAL) goto advance_ray_step;
+
+        LAB_RAY_EVENT(3, vx, vy, vz, dist_fp, block);
+        LAB_RAY_RESULT(steps_used, hit_axis);
+        PROF(if(!out_hit) ++prof.hits);
+        if (out_hit) {
+          out_hit->hit      = true;
+          out_hit->block_id = block;
+          out_hit->vx       = (int16_t)vx;
+          out_hit->vy       = (int16_t)vy;
+          out_hit->vz       = (int16_t)vz;
+          out_hit->nx       = (hit_axis == 0) ? (int8_t)(-stepX) : 0;
+          out_hit->ny       = (hit_axis == 1) ? (int8_t)(-stepY) : 0;
+          out_hit->nz       = (hit_axis == 2) ? (int8_t)(-stepZ) : 0;
+        }
 
         uint8_t shade = (hit_axis == 1) ? (stepY < 0 ? 0 : 3) : (hit_axis == 0 ? 1 : 2);
         LAB_RAY_TEXTURE(pal_idx);
@@ -741,6 +760,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         return FOG_ENABLED ? blendSkyFog(color, dist_fp, rdy) : color;
       }
 
+    advance_ray_step:
       // Advance 1 step in 2D XZ until next crossing hits the Y-slab ceiling/floor
       if (sideDistX < sideDistZ) {
         if (sideDistX >= t_slab_end) break;
@@ -788,20 +808,9 @@ static uint16_t traceCrosshairRay(
   // V63hr: a single ray sees the same clouds as the frame's row for that direction.
   cloudFrameSetup();
   cloud_row_t = cloudsActive() && deltaDistY != 0x07FFFFFFL ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
-  uint16_t color;
-  if (cfg.world_h == 16) {
-    color = cfg.fog_enabled
-      ? traceRaySpecialized<16, true>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit)
-      : traceRaySpecialized<16, false>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit);
-  } else if (cfg.world_h == 24) {
-    color = cfg.fog_enabled
-      ? traceRaySpecialized<24, true>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit)
-      : traceRaySpecialized<24, false>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit);
-  } else {
-    color = cfg.fog_enabled
-      ? traceRaySpecialized<32, true>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit)
-      : traceRaySpecialized<32, false>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit);
-  }
+  uint16_t color = cfg.fog_enabled
+    ? traceRaySpecialized<true>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit)
+    : traceRaySpecialized<false>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit);
   cloud_row_t = 0;
   return color;
 }
@@ -817,7 +826,7 @@ static inline int renderRowStart(int stride_start, int stride) {
   return y > stride_start ? y : stride_start;
 }
 
-template <int WORLD_H_CONST, bool FOG_ENABLED>
+template <bool FOG_ENABLED>
 static void ENGINE_IRAM renderStripsSpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
     int32_t fwdX, int32_t fwdY, int32_t fwdZ,
@@ -830,6 +839,7 @@ static void ENGINE_IRAM renderStripsSpecialized(
   const int32_t fracY = eyeY & (FP_ONE - 1);
   const bool edgeStyle = render_style >= RS_VBOUND && edgeBegin() && render_style >= RS_VBOUND;
   const bool clouds = cloudsActive();
+  const int worldH = active_world_h;
 
   // Edge styles compare each row with the one above; trace one row above the window so the first visible row keeps its edge.
   int first_row = renderRowStart(y_start, y_step);
@@ -847,7 +857,7 @@ static void ENGINE_IRAM renderStripsSpecialized(
     // Every ray in this row shares the same Y direction (no camera roll).
     const int eyeCellY=eyeY>>FP_SHIFT;
     const int rowLo=rdy<0?render_ylo:0;
-    const int rowHi=rdy>=0?render_yhi:(eyeCellY>=WORLD_H_CONST?eyeCellY:WORLD_H_CONST-1);
+    const int rowHi=rdy>=0?render_yhi:(eyeCellY>=worldH?eyeCellY:worldH-1);
     PROF(++prof.rows);
     // Shared Y-axis DDA setup computed once per scanline (saves 127 64-bit divisions per row)
     const int32_t stepY = (rdy >= 0) ? 1 : -1;
@@ -868,7 +878,7 @@ static void ENGINE_IRAM renderStripsSpecialized(
     EdgeLeft edgeLeft = {0, 0xFFFF, 0};
     for (int px = 0; px < SCREEN_W; px++) {
       if (edgeStyle) { style_hit_key = 0; style_hit_dist = 0xFFFF; }
-      const uint16_t traced = traceRaySpecialized<WORLD_H_CONST, FOG_ENABLED>(
+      const uint16_t traced = traceRaySpecialized<FOG_ENABLED>(
           eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, max_steps, nullptr);
       if (edgeStyle) edgePixel(edgeLeft, strip_buf, px, traced);
       else *dst = traced;
@@ -992,17 +1002,23 @@ static inline int32_t sweepDelta(int32_t d) {
 #endif
 }
 
+static inline uint16_t sweepShadePal(uint8_t block, uint8_t pal, int axis, int32_t slope,
+                                     int32_t t, int tu, int tv, bool fog) {
+  const bool top = axis == 1 && slope < 0;
+  const int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
+  if (render_style != RS_TEXTURE)
+    return renderStyleHit(block, (uint8_t)shade, axis, t, (unsigned)tu, (unsigned)tv, 0, cfg.max_ray_steps);
+  const uint16_t color = palette_lut[shade][pal];
+  return fog ? blendSkyFog(color, t, slope) : color;
+}
+
 static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
                                   int32_t t, int32_t u, int32_t v, bool fog) {
   const int tu = (u >> (FP_SHIFT - 4)) & 15;
   const int tv = 15 - ((v >> (FP_SHIFT - 4)) & 15);
   const bool top = axis == 1 && slope < 0;
   const uint8_t pal = texelRead(block, top, (unsigned)((tv << 4) | tu));
-  int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
-  if (render_style != RS_TEXTURE)
-    return renderStyleHit(block, (uint8_t)shade, axis, t, (unsigned)tu, (unsigned)tv, 0, cfg.max_ray_steps);
-  const uint16_t color = palette_lut[shade][pal];
-  return fog ? blendSkyFog(color, t, slope) : color;
+  return sweepShadePal(block, pal, axis, slope, t, tu, tv, fog);
 }
 
 // Saturating advance of a boundary event sequence. No signed overflow.
@@ -1230,37 +1246,49 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             const int a = (int)((ya - (slope < 0 && enter > 0 ? 1 : 0)) >> 36);
             const int b = (int)((yb - (slope > 0 ? 1 : 0)) >> 36);
             LAB_SWEEP_PIXEL(py,0,1);
-            const uint32_t hit = occ & (slope < 0 ? sweepRange(b,a) : sweepRange(a,b));
+            uint32_t hit = occ & (slope < 0 ? sweepRange(b,a) : sweepRange(a,b));
             LAB_SWEEP_TRACE_WORD(word,1U<<bit,8,vx,a,vz,enter,b,exit,hit);
-            if (!hit) continue;
-            const int vy = slope < 0 ? 31-__builtin_clz(hit) : __builtin_ctz(hit);
-            int hitAxis = axis;
-            int32_t t = enter, u = sideU, v = (int32_t)(ya >> 16);
-            if (vy != a) {
-              if (!slope) continue;
-              const int32_t boundary = (vy + (slope < 0 ? 1 : 0))*FP_ONE;
-              const uint32_t distance = slope < 0 ? oy-boundary : boundary-oy;
-              const uint64_t tt = ((uint64_t)distance*sweep_inv_slope[py]) >> 16;
-              if (tt >= (uint32_t)exit) continue;
-              t = tt < (uint32_t)enter ? enter : (int32_t)tt;
-              hitAxis = 1;
-              u = ox + (int32_t)(((int64_t)dx*t)>>16);
-              v = oz + (int32_t)(((int64_t)dz*t)>>16);
-            }
-            if ((fogRows >> vy) & 1U) {   // V64b (R1): reached unloaded space with Fog on
-              dst[py] = renderSky(slope);
+            while (hit) {
+              const int vy = slope < 0 ? 31-__builtin_clz(hit) : __builtin_ctz(hit);
+              hit &= ~(1U << vy);
+              int hitAxis = axis;
+              int32_t t = enter, u = sideU, v = (int32_t)(ya >> 16);
+              if (vy != a) {
+                if (!slope) break;
+                const int32_t boundary = (vy + (slope < 0 ? 1 : 0))*FP_ONE;
+                const uint32_t distance = slope < 0 ? oy-boundary : boundary-oy;
+                const uint64_t tt = ((uint64_t)distance*sweep_inv_slope[py]) >> 16;
+                if (tt >= (uint32_t)exit) break;
+                t = tt < (uint32_t)enter ? enter : (int32_t)tt;
+                hitAxis = 1;
+                u = ox + (int32_t)(((int64_t)dx*t)>>16);
+                v = oz + (int32_t)(((int64_t)dz*t)>>16);
+              }
+              if ((fogRows >> vy) & 1U) {   // V64b (R1): reached unloaded space with Fog on
+                dst[py] = renderSky(slope);
+                pending[word] &= ~(1U<<bit);
+                --remaining;
+                break;
+              }
+              const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
+              const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
+              const bool glass_cutout = (block == BLOCK_GLASS && render_style == RS_TEXTURE);
+              if (glass_cutout) {
+                const int dir_sign = hitAxis == 0 ? sx : (hitAxis == 1 ? (slope < 0 ? -1 : 1) : sz);
+                if (glassFaceHidden(vx, vy, vz, hitAxis, dir_sign, enter == 0 && vy == a)) continue;
+              }
+              const int tu = (u >> (FP_SHIFT - 4)) & 15;
+              const int tv = 15 - ((v >> (FP_SHIFT - 4)) & 15);
+              const uint8_t pal = texelRead(block, hitAxis == 1 && slope < 0, (unsigned)((tv << 4) | tu));
+              if (glass_cutout && pal == GLASS_PANE_PAL) continue;
+              LAB_SWEEP_TRACE_WORD(word,1U<<bit,3,vx,vy,vz,t,block,t,0);
+              LAB_SWEEP_TRACE_END_WORD(word,1U<<bit,t);
+              LAB_SWEEP_PIXEL(py,5,1);LAB_SWEEP_HIT(py,block,hitAxis,slope,t,u,v,dx,dz);
+              { RPROF_T0(rp_sh); dst[py] = sweepShadePal(block,pal,hitAxis,slope,t,tu,tv,fog); RPROF_ADD(rp_sh, shade_cyc); }
               pending[word] &= ~(1U<<bit);
               --remaining;
-              continue;
+              break;
             }
-            const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
-            const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
-            LAB_SWEEP_TRACE_WORD(word,1U<<bit,3,vx,vy,vz,t,block,t,0);
-            LAB_SWEEP_TRACE_END_WORD(word,1U<<bit,t);
-            LAB_SWEEP_PIXEL(py,5,1);LAB_SWEEP_HIT(py,block,hitAxis,slope,t,u,v,dx,dz);
-            { RPROF_T0(rp_sh); dst[py] = sweepShade(block,hitAxis,slope,t,u,v,fog); RPROF_ADD(rp_sh, shade_cyc); }
-            pending[word] &= ~(1U<<bit);
-            --remaining;
           }
           }
         }
@@ -1580,15 +1608,29 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                 cache[index]=key|block;
               }
               if(block) {
-                PROF(++prof.hits);
-                const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
-                const int32_t px=ox+(int32_t)(((int64_t)lanes.t[i]*dx)>>16);
-                const int32_t pz=oz+(int32_t)(((int64_t)lanes.t[i]*dz)>>16);
-                const int32_t yy=oy+(int32_t)(((int64_t)lanes.t[i]*dy)>>16);
-                LAB_PLANE_TRACE_EVENT(3,x,y,z,lanes.t[i],block,lanes.t[i],0);
-                LAB_NATIVE_HIT(base+i,py,block,lanes.axis[i],dy,lanes.t[i],lanes.axis[i]==0?pz:px,lanes.axis[i]==1?pz:yy,dx,dz);
-                strip_buf[base+i]=sweepShade(block,lanes.axis[i],dy,lanes.t[i],lanes.axis[i]==0?pz:px,lanes.axis[i]==1?pz:yy,cfg.fog_enabled);
-                pending.clear(i); break;
+                const int axis=lanes.axis[i];
+                const bool glass_cutout=(block==BLOCK_GLASS && render_style==RS_TEXTURE);
+                bool skipGlass=false;
+                if(glass_cutout) {
+                  const int dir_sign=axis==1?sy:((axis==0)==xm?sm:lanes.sn[i]);
+                  if(glassFaceHidden(x,y,z,axis,dir_sign,lanes.steps[i]==0)) skipGlass=true;
+                }
+                if(!skipGlass) {
+                  const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
+                  const int32_t px=ox+(int32_t)(((int64_t)lanes.t[i]*dx)>>16);
+                  const int32_t pz=oz+(int32_t)(((int64_t)lanes.t[i]*dz)>>16);
+                  const int32_t yy=oy+(int32_t)(((int64_t)lanes.t[i]*dy)>>16);
+                  const int32_t u=axis==0?pz:px, v=axis==1?pz:yy;
+                  const int tu=(u>>(FP_SHIFT-4))&15, tv=15-((v>>(FP_SHIFT-4))&15);
+                  const uint8_t pal=texelRead(block,axis==1&&dy<0,(unsigned)((tv<<4)|tu));
+                  if(!(glass_cutout && pal==GLASS_PANE_PAL)) {
+                    PROF(++prof.hits);
+                    LAB_PLANE_TRACE_EVENT(3,x,y,z,lanes.t[i],block,lanes.t[i],0);
+                    LAB_NATIVE_HIT(base+i,py,block,axis,dy,lanes.t[i],u,v,dx,dz);
+                    strip_buf[base+i]=sweepShadePal(block,pal,axis,dy,lanes.t[i],tu,tv,cfg.fog_enabled);
+                    pending.clear(i); break;
+                  }
+                }
               }
               // A proven-empty aligned cube permits a per-lane jump.
               // Preserve the exact event order, saturation and step budget;
@@ -1864,15 +1906,29 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                 cache[index]=key|block;
               }
               if(block) {
-                PROF(++prof.hits);
-                const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
-                const int32_t px=ox+(int32_t)(((int64_t)a.t*dx)>>16);
-                const int32_t pz=oz+(int32_t)(((int64_t)a.t*dz)>>16);
-                const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
-                LAB_PLANE_TRACE_EVENT(3,x,y,z,a.t,block,a.t,0);
-                LAB_NATIVE_HIT(base+i,py,block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,dx,dz);
-                strip_buf[base+i]=sweepShade(block,a.axis,dy,a.t,a.axis==0?pz:px,a.axis==1?pz:yy,cfg.fog_enabled);
-                pending.clear(i); break;
+                const int axis=a.axis;
+                const bool glass_cutout=(block==BLOCK_GLASS && render_style==RS_TEXTURE);
+                bool skipGlass=false;
+                if(glass_cutout) {
+                  const int dir_sign=axis==1?sy:((axis==0)==xm?sm:a.sn);
+                  if(glassFaceHidden(x,y,z,axis,dir_sign,a.steps==0)) skipGlass=true;
+                }
+                if(!skipGlass) {
+                  const int32_t dx=bx+(base+i)*rx, dz=bz+(base+i)*rz;
+                  const int32_t px=ox+(int32_t)(((int64_t)a.t*dx)>>16);
+                  const int32_t pz=oz+(int32_t)(((int64_t)a.t*dz)>>16);
+                  const int32_t yy=oy+(int32_t)(((int64_t)a.t*dy)>>16);
+                  const int32_t u=axis==0?pz:px, v=axis==1?pz:yy;
+                  const int tu=(u>>(FP_SHIFT-4))&15, tv=15-((v>>(FP_SHIFT-4))&15);
+                  const uint8_t pal=texelRead(block,axis==1&&dy<0,(unsigned)((tv<<4)|tu));
+                  if(!(glass_cutout && pal==GLASS_PANE_PAL)) {
+                    PROF(++prof.hits);
+                    LAB_PLANE_TRACE_EVENT(3,x,y,z,a.t,block,a.t,0);
+                    LAB_NATIVE_HIT(base+i,py,block,axis,dy,a.t,u,v,dx,dz);
+                    strip_buf[base+i]=sweepShadePal(block,pal,axis,dy,a.t,tu,tv,cfg.fog_enabled);
+                    pending.clear(i); break;
+                  }
+                }
               }
               // A proven-empty aligned cube permits a per-lane jump.
               // Preserve the exact event order, saturation and step budget;
@@ -2067,36 +2123,14 @@ static void engineRenderViewport() {
     }
   } else if (vertical_sweep) {
     renderVerticalSweep(eyeX, eyeY, eyeZ, cy, sy, player.pitch, fov_scale, aspect);
-  } else if (cfg.world_h == 16) {
-    if (cfg.fog_enabled) {
-      renderStripsSpecialized<16, true>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
-          rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
-          cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
-    } else {
-      renderStripsSpecialized<16, false>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
-          rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
-          cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
-    }
-  } else if (cfg.world_h == 24) {
-    if (cfg.fog_enabled) {
-      renderStripsSpecialized<24, true>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
-          rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
-          cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
-    } else {
-      renderStripsSpecialized<24, false>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
-          rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
-          cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
-    }
+  } else if (cfg.fog_enabled) {
+    renderStripsSpecialized<true>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
+        rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
+        cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
   } else {
-    if (cfg.fog_enabled) {
-      renderStripsSpecialized<32, true>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
-          rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
-          cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
-    } else {
-      renderStripsSpecialized<32, false>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
-          rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
-          cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
-    }
+    renderStripsSpecialized<false>(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ,
+        rightStepX, rightStepZ, upStepX, upStepY, upStepZ, cfg.max_ray_steps,
+        cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
   }
   lcd_interlace_phase ^= 1;
   resFrameEnd(worldNowMs());   // V64a (R0)

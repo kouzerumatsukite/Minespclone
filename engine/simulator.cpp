@@ -28,11 +28,21 @@ static float sqrtf(float x){return __builtin_sqrtf(x);}
 static float hypotf(float x,float y){return sqrtf(x*x+y*y);}
 static float roundf(float x){return x<0?-floorf(-x+0.5f):floorf(x+0.5f);}
 static int abs(int x){return x<0?-x:x;}
-// Engine owns at most two simultaneous allocations (pool and lane workspace).
+// Engine owns big allocations (pool + lane workspace) and small allocations (texel cache, edge buffers).
 alignas(16) static unsigned char arena[2][1400000];
 static size_t used[2];
-static void* malloc(size_t n){if(n>sizeof(arena[0]))return nullptr;for(int i=0;i<2;++i)if(!used[i]){used[i]=n?n:1;return arena[i];}return nullptr;}
-static void free(void* p){for(int i=0;i<2;++i)if(p==arena[i])used[i]=false;}
+alignas(16) static unsigned char small_arena[4][4096];
+static size_t small_used[4];
+static void* malloc(size_t n){
+  if(n<=sizeof(small_arena[0])){for(int i=0;i<4;++i)if(!small_used[i]){small_used[i]=n?n:1;return small_arena[i];}}
+  if(n>sizeof(arena[0]))return nullptr;
+  for(int i=0;i<2;++i)if(!used[i]){used[i]=n?n:1;return arena[i];}
+  return nullptr;
+}
+static void free(void* p){
+  for(int i=0;i<4;++i)if(p==small_arena[i]){small_used[i]=0;return;}
+  for(int i=0;i<2;++i)if(p==arena[i]){used[i]=0;return;}
+}
 namespace std {struct nothrow_t{}; static const nothrow_t nothrow={};}
 void* operator new[](size_t n,const std::nothrow_t&) noexcept{return malloc(n);}
 void operator delete[](void* p) noexcept{free(p);}
@@ -285,9 +295,7 @@ extern "C" int labTraceRay(int px,int py){
  const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
  memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
  cloudFrameSetup();cloud_row_t=cloudsActive()&&delta!=0x07ffffffL?cloudRayT(oy,dy,(uint32_t)delta,20):0;   // V63hr: same clouds as the frame row
- #define TRACE(H) (cfg.fog_enabled?traceRaySpecialized<H,true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<H,false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr))
- rayInfo[6]=cfg.world_h==16?TRACE(16):cfg.world_h==24?TRACE(24):TRACE(32);
- #undef TRACE
+ rayInfo[6]=cfg.fog_enabled?traceRaySpecialized<true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr);
  rayCapture=false;cloud_row_t=0;rayInfo[7]=rayStepsUsed;renderer_mode=prev;return rayCount;
 }
 
