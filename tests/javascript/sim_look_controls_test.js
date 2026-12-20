@@ -8,14 +8,16 @@ const createSim = require('../../web/sim.js');
 
 const web = path.resolve(__dirname, '../../web');
 const html = fs.readFileSync(path.join(web, 'simulator.html'), 'utf8');
-const toolbar = html.slice(html.indexOf('<div class="toolbar">'), html.indexOf('<p id="status"'));
+const toolbar = html.slice(html.indexOf('<div class="toolbar">'), html.indexOf('<div class="screen fit"'));
+assert(toolbar.indexOf('<p id="status"') >= 0 && toolbar.indexOf('<p id="status"') < toolbar.indexOf('<button'),
+  'display and RAM status comes before the toolbar buttons');
 const controls = toolbar.slice(toolbar.indexOf('aria-label="Controls"'));
 assert.deepEqual([...controls.matchAll(/<button id="([^"]+)"/g)].map(match => match[1]),
   ['backMenu', 'lookLock', 'lookDrag', 'toggleTouch'], 'controls row and keyboard tab order');
 assert.match(toolbar.slice(0, toolbar.indexOf('aria-label="Screen"')),
   /aria-label="Device"[\s\S]*data-ram[\s\S]*id="toggleNoSdk"/);
 assert.match(toolbar.slice(toolbar.indexOf('aria-label="Screen"'), toolbar.indexOf('aria-label="Controls"')),
-  /data-screen[\s\S]*data-zoom/);
+  /data-screen[\s\S]*id="zoomOut"[\s\S]*id="zoomFit"[\s\S]*id="zoomIn"/);
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const wasmBinary = fs.readFileSync(path.join(web, 'sim.wasm'));
 const storageKey = 'minespclone:sim:look';
@@ -45,6 +47,7 @@ async function start({ touch = false, storage = new Map() } = {}) {
     };
   };
   const els = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], makeElement()]));
+  els.screen.getBoundingClientRect = () => ({ width: 320 }); // Fit shows the 128px canvas at 2.5×.
   const doc = {
     pointerLockElement: null, querySelectorAll: () => [], getElementById: id => els[id],
     addEventListener: (name, callback) => { callbacks[name] = callback; },
@@ -109,6 +112,20 @@ async function start({ touch = false, storage = new Map() } = {}) {
   const sim = await start({ storage: settings });
   const { els, send, look, captures } = sim;
   assert.equal(els.lookLock.attrs['aria-pressed'], 'true', 'desktop starts in Mouse lock');
+  assert.equal(els.zoomFit.attrs['aria-pressed'], 'true');
+  els.zoomOut.onclick();
+  assert.equal(els.screen.style.width, '256px', 'Fit steps down to 2×');
+  els.zoomOut.onclick();
+  assert.equal(els.screen.style.width, '128px');
+  assert.equal(els.zoomOut.disabled, true);
+  els.zoomFit.onclick();
+  assert.equal(els.screen.style.width, '');
+  els.zoomIn.onclick();
+  assert.equal(els.screen.style.width, '384px', 'Fit steps up to 3×');
+  for (let step = 4; step <= 8; step++) els.zoomIn.onclick();
+  assert.equal(els.screen.style.width, '1024px');
+  assert.equal(els.zoomIn.disabled, true);
+  assert.equal(settings.get('minespclone:sim:zoom'), '8');
   sim.denyLock();
   send('pointerdown');
   assert.equal(sim.requests(), 1);
@@ -155,6 +172,7 @@ async function start({ touch = false, storage = new Map() } = {}) {
   els.backMenu.onclick();
   assert.equal(sim.menus(), 1, 'toolbar remains usable');
   const reloaded = await start({ storage: settings });
+  assert.equal(reloaded.els.screen.style.width, '1024px', 'fixed zoom survives reload');
   assert.equal(reloaded.els.lookDrag.attrs['aria-pressed'], 'true', 'mode survives reload');
 
   send('pointerdown');

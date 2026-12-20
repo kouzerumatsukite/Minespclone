@@ -25,6 +25,7 @@
   <main class="wrap">
     <section class="stage">
       <div class="toolbar">
+        <p id="status" class="muted">Loading…</p>
         <div class="toolbar-row" role="group" aria-label="Device">
           <div class="group">
             <span class="label">RAM</span>
@@ -37,9 +38,11 @@
             <span class="label">Display</span>
             <button data-screen="0">TFT</button><button data-screen="1">OLED</button><button data-screen="2">OLED + TFT</button>
           </div>
-          <div class="group">
-            <span class="label">Zoom</span>
-            <button data-zoom="fit">Fit</button><button data-zoom="3">3×</button><button data-zoom="4">4×</button><button data-zoom="5">5×</button>
+          <div class="group zoom-controls" role="group" aria-label="Zoom">
+            <span class="label" aria-hidden="true">Zoom</span>
+            <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            <button id="zoomFit" type="button" aria-pressed="true" title="Fit the screen to the available width">Fit</button>
+            <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
           </div>
         </div>
         <div class="toolbar-row" role="group" aria-label="Controls">
@@ -64,7 +67,6 @@
           </div>
           <button id="toggleTouch" type="button">Touch</button>
         </div>
-        <p id="status" class="muted">Loading…</p>
       </div>
       <div class="screen fit" id="screenBox"><canvas id="screen" width="128" height="128" tabindex="0"></canvas></div>
       <div id="touchControls" hidden>
@@ -147,7 +149,8 @@
   let screenKind = Math.max(0, Math.min(2, parseInt(params.get('screen') || storeGet('minespclone:sim:screen', '0'), 10) || 0));
   let ramProfile = Math.max(0, Math.min(2, parseInt(params.get('ram') || storeGet('minespclone:sim:ram', '0'), 10) || 0));
   const savedZoom = storeGet('minespclone:sim:zoom', 'fit');
-  let zoom = (savedZoom === 'fit' || savedZoom === '3' || savedZoom === '4' || savedZoom === '5') ? savedZoom : 'fit';
+  const zoomMin = 1, zoomMax = 8;
+  let zoom = /^[1-8]$/.test(savedZoom) ? Number(savedZoom) : 'fit';
   let touchVisible = isTouchDevice;
 
   const screenBox = $('screenBox'), canvas = $('screen'), ctx = canvas.getContext('2d'), logEl = $('log'), status = $('status');
@@ -191,22 +194,42 @@
       b.classList.toggle('on', +b.dataset.ram === ramProfile);
     }
   };
-  const applyZoom = () => {
+  const zoomOut = $('zoomOut'), zoomFit = $('zoomFit'), zoomIn = $('zoomIn');
+  function nextZoom(direction) {
+    if (zoom !== 'fit') {
+      const step = zoom + direction;
+      return step >= zoomMin && step <= zoomMax ? step : null;
+    }
+    // Step from the current rendered size, not from a guessed desktop preset.
+    const scale = canvas.getBoundingClientRect().width / canvas.width;
+    if (!(scale > 0)) return null;
+    const step = direction > 0
+      ? Math.max(zoomMin, Math.floor(scale + 0.001) + 1)
+      : Math.min(zoomMax, Math.ceil(scale - 0.001) - 1);
+    return step >= zoomMin && step <= zoomMax ? step : null;
+  }
+  function refreshZoomButtons() {
+    zoomFit.setAttribute('aria-pressed', String(zoom === 'fit'));
+    zoomOut.disabled = nextZoom(-1) === null;
+    zoomIn.disabled = nextZoom(1) === null;
+  }
+  function applyZoom() {
     const isFit = zoom === 'fit';
     screenBox.classList.toggle('fit', isFit);
-    if (isFit) {
-      canvas.style.width = '';
-      canvas.style.height = '';
-    } else {
-      const z = parseInt(zoom, 10) || 4;
-      canvas.style.width = canvas.width * z + 'px';
-      canvas.style.height = canvas.height * z + 'px';
-    }
-    for (const b of document.querySelectorAll('[data-zoom]')) b.classList.toggle('on', b.dataset.zoom === zoom);
-  };
-  for (const b of document.querySelectorAll('[data-zoom]')) {
-    b.onclick = () => { zoom = b.dataset.zoom; storeSet('minespclone:sim:zoom', zoom); applyZoom(); };
+    canvas.style.width = isFit ? '' : canvas.width * zoom + 'px';
+    canvas.style.height = isFit ? '' : canvas.height * zoom + 'px';
+    refreshZoomButtons();
   }
+  function setZoom(next) {
+    if (next === null) return;
+    zoom = next;
+    storeSet('minespclone:sim:zoom', zoom);
+    applyZoom();
+  }
+  zoomOut.onclick = () => setZoom(nextZoom(-1));
+  zoomFit.onclick = () => setZoom('fit');
+  zoomIn.onclick = () => setZoom(nextZoom(1));
+  addEventListener('resize', refreshZoomButtons);
 
   const logLines = [];
   const appendLog = text => {
