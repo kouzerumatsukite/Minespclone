@@ -1044,15 +1044,20 @@ const CONSOLE_OVERSCAN = 8;
 let consoleRenderQueued = false;
 
 const commandPaths = () => lab ? Array.from({ length: lab.commandPathCount() }, (_, i) => lab.commandPath(i)) : [];
-const consoleStamp = () => new Date().toLocaleTimeString();
+const consoleStamp = (now = new Date()) => {
+  const pad = (n, digits = 2) => String(n).padStart(digits, '0');
+  return `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}.${pad(now.getMilliseconds(), 3)}`;
+};
 const consoleAtBottom = out => out.scrollHeight - out.clientHeight - out.scrollTop < 36;
 
 function consoleAppendBatch(items) {
   if (!items.length) return;
   const out = $('wsConsoleOutput');
   const follow = consoleAutoScroll && consoleAtBottom(out);
+  // The WASM log provides text only. Mark the batch's arrival, not invented per-line times.
+  const time = consoleStamp();
   for (const item of items) {
-    consoleEntries.push({ time: consoleStamp(), line: String(item.line), level: item.level || 'INFO' });
+    consoleEntries.push({ time, line: String(item.line), level: item.level || 'INFO' });
   }
   consoleRender(follow);
 }
