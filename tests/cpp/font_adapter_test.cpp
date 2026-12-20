@@ -31,6 +31,7 @@ struct MockLcd {
 };
 
 static MockLcd lcd;
+static void platformYield() {}
 #include "../../firmware/minespclone/device_oled_menu.h"
 #include "../../firmware/minespclone/device_font.h"
 

@@ -38,7 +38,7 @@ no longer forces the others to be renumbered.
 4. No need to regenerate `docs/MAP.md` in the PR: its timestamp and line numbers make it conflict between PRs, and
    the workflow regenerates it after every merge.
 
-5. `sh tests/ui/run.sh` (and the PR check) runs `python3 tools/release_bump.py --check`, which
+5. `bash tests/ui/run.sh` (and the PR check) runs `python3 tools/release_bump.py --check`, which
    validates every fragment.
 
 ## What the workflow does on main
