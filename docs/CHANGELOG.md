@@ -1,3 +1,8 @@
+# V64am — MIT license
+**Timestamp:** 2026-12-20 15:52 WITA (UTC+08:00)
+Added an MIT License file for repository source usage and redistribution terms.
+Details: [V64am_add-mit-license.md](version_history/V64am_add-mit-license.md)
+
 # V64al — Move Horiz Size to Engine Settings, raise ESP8266 pool/window limits, and report max loadable slots
 **Timestamp:** 2026-12-20 15:27 WITA (UTC+08:00)
 Move Horiz Size into Engine Settings, raise ESP8266 limits from 48x48/144 slots to 96x96/252 slots, and report live max loadable pool slots on Slab Pool and Horiz Size.
