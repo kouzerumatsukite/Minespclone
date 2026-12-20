@@ -45,7 +45,10 @@ NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.md$")
 PLACEHOLDER_SKIP_FILES = {"tools/release_bump.py", "docs/changes/README.md", "AGENTS.md", "docs/MAP.md",
                           "tools/gen_code_map.py", "web/docs_index.json",
                           "CLAUDE.md", "tests/cpp/release_bump_test.sh", ".github/workflows/version-bump.yml"}
-PLACEHOLDER_SKIP_DIRS = {".git", "node_modules", "build", "out"}
+# .github: the workflow's token may not push changes to workflow files, so a placeholder there failed every
+# bump push from PR 63 on ("refusing to allow a GitHub App to create or update workflow ... without `workflows`
+# permission"). Write a real ID or plain words in workflow files instead.
+PLACEHOLDER_SKIP_DIRS = {".git", ".github", "node_modules", "build", "out"}
 TEXT_EXT = {".h", ".hpp", ".c", ".cpp", ".ino", ".js", ".mjs", ".html", ".css", ".md", ".py", ".sh",
             ".bat", ".txt", ".json", ".yml", ".yaml", ".ld", ".s", ".S"}
 

@@ -32,7 +32,8 @@ no longer forces the others to be renumbered.
 
 3. Where code or docs need the new version ID (a comment like `// V63ib: ...`, a cache-busting
    `?v=` query), write the placeholder `VNEXT`. The workflow replaces every `VNEXT` in the tree
-   with the assigned ID.
+   with the assigned ID, except under `.github/`: the workflow may not push changes to workflow files, so
+   write a real ID or plain words there.
 
 4. No need to regenerate `docs/MAP.md` in the PR: its timestamp and line numbers make it conflict between PRs, and
    the workflow regenerates it after every merge.
