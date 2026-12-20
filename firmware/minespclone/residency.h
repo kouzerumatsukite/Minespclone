@@ -49,12 +49,48 @@ static uint8_t res_touched[(MAX_POOL_SLOTS + 7) / 8];
 static constexpr uint8_t RES_SEEN_FRAMES = 8;
 static constexpr uint32_t RES_SEEN_MAX_MS = 1000;
 static uint8_t res_seen[2][(MAX_POOL_SLOTS + 7) / 8];
+// VNEXT: "loaded lately", turned with res_seen: a slot loaded within the last 8..16 frames (or 1..2 s). With the
+// Prefetch Pause switch on, only the protection bubble may evict it, so a ray load is not traded away for another
+// ray load in the same moment (seen on the board: loaded, dropped and loaded again within one streaming tick).
+static uint8_t res_fresh[2][(MAX_POOL_SLOTS + 7) / 8];
 static uint8_t res_seen_cur = 0, res_seen_frames = 0;
 static uint32_t res_seen_turn_ms = 0;
 static void resSeenTurn(uint32_t now) {
   res_seen_frames = 0; res_seen_turn_ms = now;
   res_seen_cur ^= 1U;
   memset(res_seen[res_seen_cur], 0, sizeof(res_seen[0]));
+  memset(res_fresh[res_seen_cur], 0, sizeof(res_fresh[0]));
+}
+// VNEXT: window cells evicted lately, two halves of RES_EVICTED_HALF_MS each, plus the cells evicted in the current
+// streaming tick (the 8-entry eviction ring of V64h covered about 0.2 s at the churn of a full 100-slot pool on the
+// board). Window-local, cleared on a ring shift. The view cone and the rest skip a cell evicted in either half
+// (1..2 s); ray demand skips one evicted in this tick, so a ray's first unloaded subchunk is not loaded straight back
+// after a nearer one took its slot. 3 x 72 B on the ESP8266 (12 x 12 columns x 4).
+#ifndef RES_EVICTED_HALF_MS
+#define RES_EVICTED_HALF_MS 1000UL
+#endif
+static constexpr int RES_CELLS = MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;
+static uint8_t res_evicted[3][(RES_CELLS + 7) / 8];   // [2]: evicted in this streaming tick
+static uint8_t res_evicted_cur = 0;
+static uint32_t res_evicted_turn_ms = 0;
+static inline int resCell(int cx, int sy, int cz) { return (cz * active_cols_xz + cx) * active_sub_y + sy; }
+static void resEvictedTick(uint32_t now) {   // at the start of each streaming tick
+  memset(res_evicted[2], 0, sizeof(res_evicted[2]));
+  if ((uint32_t)(now - res_evicted_turn_ms) < RES_EVICTED_HALF_MS) return;
+  res_evicted_turn_ms = now;
+  res_evicted_cur ^= 1U;
+  memset(res_evicted[res_evicted_cur], 0, sizeof(res_evicted[0]));
+}
+static inline void resNoteEvicted(int cx, int sy, int cz) {
+  if ((unsigned)cx >= (unsigned)active_cols_xz || (unsigned)cz >= (unsigned)active_cols_xz || (unsigned)sy >= (unsigned)active_sub_y) return;
+  const int i = resCell(cx, sy, cz);
+  res_evicted[res_evicted_cur][i >> 3] |= (uint8_t)(1U << (i & 7));
+  res_evicted[2][i >> 3] |= (uint8_t)(1U << (i & 7));
+}
+static inline bool resEvictedLately(int cx, int sy, int cz, bool this_tick_only) {
+  const int i = resCell(cx, sy, cz);
+  const uint8_t b = this_tick_only ? res_evicted[2][i >> 3] : (uint8_t)(res_evicted[0][i >> 3] | res_evicted[1][i >> 3]);
+  return (b >> (i & 7)) & 1U;
 }
 static uint16_t res_evict_unseen = 0, res_evict_seen = 0, res_evict_dirty = 0;   // view-order evictions since start
 // V64f (R5): background saves of the edge the next ring shift drops, and subchunks a shift still had to save itself.
@@ -130,7 +166,13 @@ static inline bool resSlotSeen(PoolSlot slot) {   // V64e (R4)
   return ((res_seen[0][slot >> 3] | res_seen[1][slot >> 3]) >> (slot & 7)) & 1U;
 }
 static inline void resSlotLoaded(PoolSlot slot) {   // V64e (R4): a fresh load counts as seen
-  if (slot < MAX_POOL_SLOTS) res_seen[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));
+  if (slot < MAX_POOL_SLOTS) {
+    res_seen[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));
+    res_fresh[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));   // VNEXT
+  }
+}
+static inline bool resSlotFresh(PoolSlot slot) {   // VNEXT: loaded within the last 8..16 frames
+  return ((res_fresh[0][slot >> 3] | res_fresh[1][slot >> 3]) >> (slot & 7)) & 1U;
 }
 static inline void resNoteHole() {
 #if MINESPCLONE_RESIDENCY_METRICS
@@ -247,6 +289,7 @@ static void resSummaryShift(int axis, int new_local, int delta);
 // delta the shift (+1 / -1) on that axis.
 static void resNoteShift(int axis, int new_local, int delta, uint32_t now) {
   memset(res_first_unknown, 0, sizeof(res_first_unknown));   // window-local positions moved
+  memset(res_evicted, 0, sizeof(res_evicted));               // VNEXT: so did the evicted-lately cells
   res_first_unknown_count = 0;
   resSummaryShift(axis, new_local, delta);
 #if MINESPCLONE_RESIDENCY_METRICS
@@ -271,6 +314,8 @@ static void resReset() {
   res_sum_key = 0; res_predicted = 0;
   memset(res_class_loads, 0, sizeof(res_class_loads));   // V64d
   memset(res_seen, 0, sizeof(res_seen)); res_seen_cur = 0; res_seen_frames = 0; res_seen_turn_ms = 0;   // V64e
+  memset(res_fresh, 0, sizeof(res_fresh));                                                                // VNEXT
+  memset(res_evicted, 0, sizeof(res_evicted)); res_evicted_cur = 0; res_evicted_turn_ms = 0;            // VNEXT
   res_evict_unseen = res_evict_seen = res_evict_dirty = 0;
   res_edge_presaves = res_shift_saves = 0;   // V64f
 }

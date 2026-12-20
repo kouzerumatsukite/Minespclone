@@ -58,7 +58,7 @@ MENU_TFT_DESC(menu_desc_cl_demand, "\033[36mRay demand.\033[0m The first unloade
 MENU_TFT_DESC(menu_desc_cl_predict, "\033[36mPredict empty.\033[0m Chunks above anything the world can place load as empty air without the generator. \033[97mOff\033[0m: every chunk is generated.");
 MENU_TFT_DESC(menu_desc_cl_evict, "\033[36mView eviction.\033[0m A full pool drops chunks not seen lately and outside the view first, clean before edited. \033[97mOff\033[0m: the farthest goes, as Nearest.");
 MENU_TFT_DESC(menu_desc_cl_presave, "\033[36mEdge pre-save.\033[0m Edits near the window edge are saved in the background before moving drops them, so a move saves less at once.");
-MENU_TFT_DESC(menu_desc_cl_cooldown, "\033[36mPrefetch pause.\033[0m What a full pool just dropped is not loaded back ahead for 6 s, unless you or the screen need it. Stops load / drop loops.");
+MENU_TFT_DESC(menu_desc_cl_cooldown, "\033[36mPrefetch pause.\033[0m A full pool does not load back for 1-2 s what it just dropped, nor drop a fresh load; only the chunks around you skip the wait. Stops load / drop loops.");
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
 MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
