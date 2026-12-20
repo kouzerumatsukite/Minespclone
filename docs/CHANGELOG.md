@@ -1,3 +1,8 @@
+# V64ay — Build all web WebAssembly targets in CI
+**Timestamp:** 2026-12-21 02:12 WITA (UTC+08:00)
+Relevant pull requests and Pages build Render Lab/Map, Emscripten simulator, and WASI simulator WASM from source.
+Details: [V64ay_all-web-wasm-ci.md](version_history/V64ay_all-web-wasm-ci.md)
+
 # V64ax — Extend Render Lab to 63 chunks and 1,024 ray steps
 **Timestamp:** 2026-12-21 02:05 WITA (UTC+08:00)
 Render Lab supports a 63×63-chunk window and a 1,024-step ray budget without changing device limits.

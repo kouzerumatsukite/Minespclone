@@ -1,7 +1,7 @@
----
-title: Build all web WebAssembly targets in CI
-summary: Relevant pull requests and Pages build Render Lab/Map, Emscripten simulator, and WASI simulator WASM from source.
----
+# V64ay — Build all web WebAssembly targets in CI
+
+**Timestamp:** 2026-12-21 02:12 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The reusable WebAssembly workflow builds and smoke-tests all three runtimes.
 It can run directly on relevant pull requests or on demand. Pages invokes
 the same workflow, downloads its artifacts from that run, and checks that
