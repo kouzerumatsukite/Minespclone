@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-21 01:08:04 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `55993bba443c` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-21 01:25:46 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `1a291f3bf8e0` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -88,7 +88,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
 | `engine/simulator.cpp` | 54973 | 684 | WASM adapter and lab/diagnostic exports used by the browser. |
-| `web/simulator.html` | 22621 | 494 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
+| `web/simulator.html` | 24070 | 526 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 16923 | 397 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67003 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
 | `web/scene.js` | 17394 | 68 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
@@ -250,9 +250,9 @@ presentFramebuffer:29, resizeEventWatcher:45, main:61
 
 malloc:36, free:42, std:46, PlatformFile:51, platformMkdir:61, platformVisitRegionFiles:68, platformSaveUiBegin:71, platformSaveUiProgress:72, platformSaveUiClearMap:73, platformSaveUiPaintRect:74, platformSaveUiReset:75, platformYield:78, BrowserSerialShim:84, sscanf:87, platformLog:109, platformBeginPixels:123, LabRayEvent:125, NativeRay:138, SweepTraceEvent:158, sweepTraceBegin:166, sweepTraceEvent:171, sweepTraceEnd:176, planeTraceRow:191, planeTraceEvent:196, saveConfig:206, labChunk:240, labStoredChunk:252, labAnalyzeRaw:258, labStorageTest:267, labTraceRay:284, labStepAnalog:303, labCommandRun:328, labLimits:337, chunkInspectCell:363, labChunkVoxels:378, labChunkInspect:386, labResFeatures:402, labSweepTraceSlice:408, labPlaneTraceSlice:419, fog888:452, metricFor:462, heatColor:469, diagnosticShade:472, DiagnosticCube:479, representative:481, entryAxis:488, occupancyColor:495, hierarchyRGB:502, renderVisitRGB:509, wirePlane:522, wireColor:528, renderWireframe:538, faceWireEdge:552, normalMapColor:558, renderNormalMap:567, localNormalMapColor:576, renderLocalNormalMap:601, renderFaceWireframe:608, distanceSample:616, finishDistance:621, labDiagnostic:630, labNativeDiagnostic:668
 
-### `web/simulator.html` (494 lines)
+### `web/simulator.html` (526 lines)
 
-decodeBase64:124, storeGet:130, storeSet:131, isTouchDevice:144, zoom:148, say:152, setTouchVisible:154, applyScreenButtons:184, applyZoom:192, pushKeys:229, sync:231, boot:241, restart:300, resetJoy:329, joystickMove:336, x:338, bindHoldButton:365, bindTapButton:381, endLookDrag:418, setLookMode:424, startLookDrag:446
+decodeBase64:128, storeGet:134, storeSet:135, isTouchDevice:148, say:157, setTouchVisible:159, applyScreenButtons:189, nextZoom:198, refreshZoomButtons:211, applyZoom:219, setZoom:226, pushKeys:257, sync:259, boot:269, restart:328, resetJoy:357, joystickMove:364, x:366, bindHoldButton:393, bindTapButton:409, endLookDrag:450, setLookMode:456, startLookDrag:478
 
 ### `web/map.js` (1631 lines)
 

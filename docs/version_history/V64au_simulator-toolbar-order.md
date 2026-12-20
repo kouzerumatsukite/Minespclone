@@ -1,7 +1,7 @@
----
-title: Group the Device Simulator toolbar
-summary: Put Back to Menu before the Look switch, then Touch, and separate the device and screen settings. Replace the fixed zoom buttons with minus, Fit, and plus.
----
+# V64au — Group the Device Simulator toolbar
+
+**Timestamp:** 2026-12-21 01:25 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The toolbar has three centered groups: RAM and NoSDK, Display and Zoom,
 then Back to Menu, Look (Mouse lock or Drag to look), and Touch. Groups wrap
 in that order on narrower screens. The display and RAM status appears above the toolbar buttons. Zoom uses minus, Fit, and plus;

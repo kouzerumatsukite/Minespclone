@@ -1,3 +1,8 @@
+# V64au — Group the Device Simulator toolbar
+**Timestamp:** 2026-12-21 01:25 WITA (UTC+08:00)
+Put Back to Menu before the Look switch, then Touch, and separate the device and screen settings. Replace the fixed zoom buttons with minus, Fit, and plus.
+Details: [V64au_simulator-toolbar-order.md](version_history/V64au_simulator-toolbar-order.md)
+
 # V64at — Packed subchunks, more subchunks in the same pool RAM
 **Timestamp:** 2026-12-21 01:08 WITA (UTC+08:00)
 Pool slots hold subchunks at 2 bits per block with a 4-kind palette (240 B, was 344 B); subchunks with more kinds take a slot and a half (360 B). The RAM of 20 old slots now holds 28; host 20-slot-RAM turn holes 514 → 248 per frame and the turned view fills in 0.9 s (never before). Host tests and render lab engine.wasm; not compiled for the ESP8266, not flashed.
