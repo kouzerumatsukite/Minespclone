@@ -93,7 +93,7 @@ static void worldLoadProbe();
 
 static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
 static int pool_free_count = 0;
-// VNEXT: half slots for the high plane of subchunks with more than 4 kinds. A slot split into halves is taken from
+// V64at: half slots for the high plane of subchunks with more than 4 kinds. A slot split into halves is taken from
 // the free list; each half is one pool unit (slot * 2 + half). Split slots with a free half are used first.
 static uint32_t pool_split_words[(MAX_POOL_SLOTS+31)/32];
 static uint32_t pool_half_used_words[2][(MAX_POOL_SLOTS+31)/32];
@@ -344,7 +344,7 @@ static bool world_chunks_frozen = false;
 // ============================================================================
 // 5. SPARSE SUB-CHUNK SLAB POOL, TOROIDAL RING & LITTLEFS PERSISTENCE
 // ============================================================================
-// VNEXT: pool slots are packed (types.h SubChunk). The common case, a subchunk of at most 4 kinds, stays a few
+// V64at: pool slots are packed (types.h SubChunk). The common case, a subchunk of at most 4 kinds, stays a few
 // instructions and always inlined (V64ap: an outlined read shared an iCache set with sweepShade and the Vertical
 // Sweep loop on nonos8266); one with more kinds reads its high bits out of line. Renderers read a voxel only where
 // a ray hits a block (the pyramid answers empty space), about 9,600 reads in an HDDA or Vertical Sweep frame.
@@ -828,7 +828,7 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   }
 
   SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
-  {  // VNEXT: edit the raw voxels and pack them again (a 5th kind takes a half slot)
+  {  // V64at: edit the raw voxels and pack them again (a 5th kind takes a half slot)
     RawSubChunk raw;
     subchunkUnpack(sc, raw.voxels);
     subchunkSetVoxelRaw(&raw, x & 7, y & 7, z & 7, id);
@@ -979,7 +979,7 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
   (void)cx; (void)cz;
   const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
   if(staged.l3){
-    PoolSlot slot=poolTakeFor(staged.voxels,RESERVED_EDIT_SLOTS);   // VNEXT: packed, or a slot and a half
+    PoolSlot slot=poolTakeFor(staged.voxels,RESERVED_EDIT_SLOTS);   // V64at: packed, or a slot and a half
     if(slot==INVALID_SLOT){
       chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
       platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
@@ -1184,7 +1184,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
       if(status==1){
         bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
         if(occupied){
-          PoolSlot slot=poolTakeFor(raw,RESERVED_EDIT_SLOTS);   // VNEXT: packed, or a slot and a half
+          PoolSlot slot=poolTakeFor(raw,RESERVED_EDIT_SLOTS);   // V64at: packed, or a slot and a half
           if(slot==INVALID_SLOT){
             chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
             platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
@@ -1765,7 +1765,7 @@ static void update3DChunkStreamingTick(int max_loads_per_tick, const char *reque
 // Allocate a replacement pool only when the actual post-allocation free heap can
 // retain the target floor. The post-malloc check accounts for allocator metadata too.
 // Slots the whole window can use: every subchunk with blocks, each with a half slot when it has more than 4 kinds
-// (VNEXT), plus the edit reserve.
+// (V64at), plus the edit reserve.
 static inline int worldPoolWindowLimit(int cols, int sub_y) {
   const int n = cols * cols * sub_y;
   return n + (n + 1) / 2 + RESERVED_EDIT_SLOTS;

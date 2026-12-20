@@ -1,7 +1,7 @@
----
-title: Packed subchunks, more subchunks in the same pool RAM
-summary: Pool slots hold subchunks at 2 bits per block with a 4-kind palette (240 B, was 344 B); subchunks with more kinds take a slot and a half (360 B). The RAM of 20 old slots now holds 28; host 20-slot-RAM turn holes 514 → 248 per frame and the turned view fills in 0.9 s (never before). Host tests and render lab engine.wasm; not compiled for the ESP8266, not flashed.
----
+# V64at — Packed subchunks, more subchunks in the same pool RAM
+
+**Timestamp:** 2026-12-21 01:08 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 A full turn with the owner's 20-slot pool never filled (V64h): the turned view needs about 30 data subchunks and
 16 fit. Counting block kinds (air included) in generated subchunks, 9 presets × 3 seeds: 0.9 % have 1 kind,
 22.6 % 2, 59.2 % 3–4, 17.3 % 5–8, none more. So 83 % fit a 4-entry palette at 2 bits per block.

@@ -1,3 +1,8 @@
+# V64at — Packed subchunks, more subchunks in the same pool RAM
+**Timestamp:** 2026-12-21 01:08 WITA (UTC+08:00)
+Pool slots hold subchunks at 2 bits per block with a 4-kind palette (240 B, was 344 B); subchunks with more kinds take a slot and a half (360 B). The RAM of 20 old slots now holds 28; host 20-slot-RAM turn holes 514 → 248 per frame and the turned view fills in 0.9 s (never before). Host tests and render lab engine.wasm; not compiled for the ESP8266, not flashed.
+Details: [V64at_packed-subchunks.md](version_history/V64at_packed-subchunks.md)
+
 # V64as — The world window follows the player at every window size
 **Timestamp:** 2026-12-21 00:46 WITA (UTC+08:00)
 The streaming window now shifts once the player is about a chunk and a half off its centre, not only 8 blocks from its edge, so big windows (Horiz Size above 6) stay centred; up to 6 columns nothing changes. Host benchmark, 12 columns: walk holes per frame 70.4 → 6.5. Host tests and render lab engine.wasm; not flashed.

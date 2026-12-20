@@ -3,7 +3,7 @@
 // Runs the real physics step (ring shifts, streaming tick, crosshair), then renders a frame (HDDA, Interlace on,
 // as on the board), on the host clock (80 ms per frame, about the ESP8266 HDDA frame time).
 // Pool sizes: the owner's 20 and 28 slots, plus a 104-slot pool (whole 5x5 window) as the control,
-// counted in the RAM those slots took at 344 B (VNEXT: slots are 240 B and packed, so the same RAM holds more),
+// counted in the RAM those slots took at 344 B (V64at: slots are 240 B and packed, so the same RAM holds more),
 // default 5x5 window. Prints one [RESPATH] line per phase and pool; the checks only cover the metric machinery.
 //   g++ -std=c++17 -O1 tests/cpp/residency_path_test.cpp -o residency_path_test -lm
 // Run from a scratch directory (it creates and wipes ./saves). Engine chatter goes to stdout; results to stderr.
@@ -20,7 +20,7 @@ static uint32_t g_now = 1000000;
 static uint32_t nowHook() { return g_now; }
 static const uint32_t FRAME_MS = 80;
 
-// VNEXT: pool sizes in the benchmark are the RAM of that many 344 B slots (before packed subchunks).
+// V64at: pool sizes in the benchmark are the RAM of that many 344 B slots (before packed subchunks).
 static int slotsForRam(int oldSlots) { return (int)((size_t)oldSlots * 344U / sizeof(SubChunk)); }
 static bool newWorldCols(int poolSlots, int cols);
 static bool newWorld(int poolSlots) { return newWorldCols(poolSlots, 0); }

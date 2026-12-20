@@ -1,4 +1,4 @@
-// VNEXT: packed pool slots. Every voxel reads back as stored for 1..16 block kinds (packed up to 4, a slot and a
+// V64at: packed pool slots. Every voxel reads back as stored for 1..16 block kinds (packed up to 4, a slot and a
 // half above), half slots are shared two to a slot and given back, edits move a subchunk between the two forms,
 // and a full pool refuses a 5th kind instead of losing an edit. Also counts how many generated subchunks pack.
 //   g++ -std=gnu++17 -O1 tests/cpp/packed_subchunk_test.cpp -o packed_subchunk_test -lm && ./packed_subchunk_test

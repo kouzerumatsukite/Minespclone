@@ -388,7 +388,7 @@ extern "C" int32_t* labChunkInspect(){
  if(!subchunk_pool)return h;
  h[1]=active_cols_xz;h[2]=active_sub_y;h[3]=active_pool_slots;h[4]=active_pool_slots-poolFreeCount();
  h[5]=stream_offset_x;h[6]=stream_offset_z;h[7]=world_fail_count;h[8]=world_chunks_frozen?1:0;
- const float f[5]={player.x,player.y,player.z,player.yaw,player.pitch};memcpy(h+9,f,sizeof f);h[14]=player.freefly?1:0;h[15]=poolSplitSlots();   // VNEXT: slots split into half slots (high planes)
+ const float f[5]={player.x,player.y,player.z,player.yaw,player.pitch};memcpy(h+9,f,sizeof f);h[14]=player.freefly?1:0;h[15]=poolSplitSlots();   // V64at: slots split into half slots (high planes)
  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy)
   chunkInspectCells[(cz*active_cols_xz+cx)*active_sub_y+sy]=chunkInspectCell(cx,sy,cz);
  return h;
