@@ -46,7 +46,7 @@
           </div>
         </div>
         <div class="toolbar-row" role="group" aria-label="Controls">
-          <button id="backMenu" type="button" title="Save &amp; return to main menu (M)">Back to Menu</button>
+          <button id="backMenu" type="button" aria-keyshortcuts="M Backspace" title="Save &amp; return to main menu (M or Backspace)">Back to Menu</button>
           <div class="group">
             <span class="label" aria-hidden="true">Look</span>
             <div class="look-modes" role="group" aria-label="Camera controls">
@@ -108,7 +108,7 @@
           <tr><td><kbd>Space</kbd> <kbd>Enter</kbd></td><td>jump (twice: fly) · in menus: select</td></tr>
           <tr><td><kbd>Shift</kbd></td><td>sprint</td></tr>
           <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>mine / place</td></tr>
-          <tr><td><kbd>M</kbd></td><td>menu (or use <b>Back to Menu</b> in toolbar)</td></tr>
+          <tr><td><kbd>M</kbd> <kbd>Backspace</kbd></td><td>menu (or use <b>Back to Menu</b> in toolbar)</td></tr>
           <tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>block</td></tr>
           <tr><td>Look</td><td><b>Mouse lock:</b> click the screen; Esc releases. <b>Drag to look:</b> hold and drag the screen; release to stop.</td></tr>
           <tr><td>Touch</td><td>drag the screen to look · <b>Touch</b> shows the joystick and actions, including Mine and Place</td></tr>
@@ -427,12 +427,16 @@
   // ---- input (as the web controller: server.h KEY_BITS)
   const KEY_BITS = { KeyW:1, KeyS:2, KeyA:4, KeyD:8, Space:16, Enter:16, NumpadEnter:16, ShiftLeft:32, ShiftRight:32,
                      ArrowLeft:64, ArrowRight:128, ArrowUp:256, ArrowDown:512 };
-  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName);
+  const typing = e => e.target.isContentEditable || /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName);
   addEventListener('keydown', e => {
     if (!M || typing(e) || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code === 'KeyE') { M._sim_mine(); e.preventDefault(); return; }
     if (e.code === 'KeyQ') { M._sim_place(); e.preventDefault(); return; }
-    if (e.code === 'KeyM' && !e.repeat) { M._sim_menu(); e.preventDefault(); return; }
+    if (e.code === 'KeyM' || e.code === 'Backspace') {
+      if (!e.repeat) M._sim_menu();
+      e.preventDefault();
+      return;
+    }
     if (/^Digit[1-5]$/.test(e.code)) { M._sim_block(+e.code.slice(5)); return; }
     const b = KEY_BITS[e.code];
     if (b) { e.preventDefault(); if (!e.repeat) { kbKeys |= b; pushKeys(); } }

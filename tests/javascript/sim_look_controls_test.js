@@ -14,6 +14,7 @@ assert(toolbar.indexOf('<p id="status"') >= 0 && toolbar.indexOf('<p id="status"
 const controls = toolbar.slice(toolbar.indexOf('aria-label="Controls"'));
 assert.deepEqual([...controls.matchAll(/<button id="([^"]+)"/g)].map(match => match[1]),
   ['backMenu', 'lookLock', 'lookDrag', 'toggleTouch'], 'controls row and keyboard tab order');
+assert.match(html, /<kbd>M<\/kbd> <kbd>Backspace<\/kbd>/, 'both menu shortcuts appear in the Controls guide');
 assert.match(toolbar.slice(0, toolbar.indexOf('aria-label="Screen"')),
   /aria-label="Device"[\s\S]*data-ram[\s\S]*id="toggleNoSdk"/);
 assert.match(toolbar.slice(toolbar.indexOf('aria-label="Screen"'), toolbar.indexOf('aria-label="Controls"')),
@@ -101,6 +102,13 @@ async function start({ touch = false, storage = new Map() } = {}) {
   return {
     els, send, look, captures,
     requests: () => requests, mines: () => mines, places: () => places, menus: () => menus,
+    keyDown(code, overrides = {}) {
+      let prevented = false;
+      callbacks.keydown({
+        code, target: { tagName: 'CANVAS' }, preventDefault() { prevented = true; }, ...overrides
+      });
+      return prevented;
+    },
     blur: () => callbacks.blur(), denyLock: () => { rejectLock = true; },
     grantLock: () => { doc.pointerLockElement = els.screen; callbacks.pointerlockchange(); },
     locked: () => doc.pointerLockElement === els.screen
@@ -179,6 +187,14 @@ async function start({ touch = false, storage = new Map() } = {}) {
   assert.equal(sim.mines(), 0, 'dragging does not mine');
   els.backMenu.onclick();
   assert.equal(sim.menus(), 1, 'toolbar remains usable');
+  assert.equal(sim.keyDown('KeyM'), true);
+  assert.equal(sim.keyDown('Backspace'), true);
+  assert.equal(sim.menus(), 3, 'M and Backspace use the same menu action as the toolbar');
+  assert.equal(sim.keyDown('Backspace', { repeat: true }), true);
+  assert.equal(sim.keyDown('Backspace', { target: { tagName: 'INPUT' } }), false);
+  assert.equal(sim.keyDown('Backspace', { target: { tagName: 'DIV', isContentEditable: true } }), false);
+  assert.equal(sim.keyDown('Backspace', { altKey: true }), false);
+  assert.equal(sim.menus(), 3, 'repeats, editing and browser shortcuts must not open the menu');
   const reloaded = await start({ storage: settings });
   assert.equal(reloaded.els.screen.style.width, '640px', 'fixed zoom survives reload');
   assert.equal(reloaded.els.lookDrag.attrs['aria-pressed'], 'true', 'mode survives reload');
