@@ -39,9 +39,42 @@ const Scenes = require('../../web/scene.js');
     const key = storage.key(i);
     if (key.startsWith('minespclone:v59:')) files[key.slice('minespclone:v59:'.length)] = storage.getItem(key);
   }
-  const scene = await Scenes.fromLegacy({version: 1, files, limits: [255, 1001, 63]}, wasm, createLab);
+  const scene = await Scenes.fromLegacy({version: 1, files, limits: [1024, 1001, 63]}, wasm, createLab);
   assert.equal(scene.world.columns, 63);
-  assert.equal(scene.settings.limits[2], 63);
+  assert.deepEqual(scene.settings.limits, [1024, 1001, 63]);
+
+  // A high voxel near the saved camera, but nowhere near the test ray, keeps
+  // the renderer's upper Y bounds from rejecting the long horizontal row.
+  const snapshot = lab.chunkInspect();
+  const high = new Uint8Array(256);
+  high[6 * 64 / 2] = 2; // stone at local (0,6,0) of subchunk 3, i.e. y=30
+  scene.chunks.set(Scenes.key(Math.floor((snapshot.offsetX + cam.x) / 8), 3,
+    Math.floor((snapshot.offsetZ + cam.z) / 8)), high);
+  const longLab = await createLab(wasm, Scenes.memoryStorage(Scenes.toLegacy(scene, lab).files));
+  assert(longLab.scene(false));
+  assert(!longLab.limits(1025, 1001, 63));
+  assert(longLab.limits(1024, 1001, 63));
+  assert.equal(longLab.limitInfo()[0], 1024);
+  const current = longLab.chunkInspect().player;
+  longLab.step(0, -current.yaw, -current.pitch);
+  assert(longLab.command('/tp 4.25,26,4.25'));
+  longLab.renderOptions(72, 0, 0, 0);
+  longLab.resFeatures(longLab.resFeatures() & ~1);
+  const axial = longLab.traceRay(64, 56);
+  assert(axial.steps > 255 && axial.steps <= 1024, JSON.stringify(axial.events.at(-1)));
+  assert(axial.events.every(e => e.cell[1] === 27 && e.cell[2] === 4));
+  assert.equal(axial.events.at(-1).kind, 4);
+  assert.equal(axial.events.at(-1).cell[0], 504);
+  for (const kind of [1, 2, 3]) {
+    const trace = kind === 1 ? longLab.traceSweepSlice('Y', 56, 0, 16) : longLab.tracePlaneSlice('Y', 56, 16, kind);
+    assert(trace[64].steps > 255 && trace[64].steps <= 1024, 'renderer '+kind+' actually traverses past 255 steps');
+    assert(!trace[64].truncated, 'renderer '+kind+' keeps the complete long trace');
+  }
+  // The budget, not the underlying 8-bit boundary, cuts a ray at 300.
+  assert(longLab.limits(300, 1001, 63));
+  assert.equal(longLab.traceRay(64, 56).steps, 300);
+  assert.equal(longLab.tracePlaneSlice('Y', 56, 16, 2)[64].steps, 300);
+  assert.equal(longLab.tracePlaneSlice('Y', 56, 16, 3)[64].steps, 300);
   const encoded = await Scenes.encode(scene, lab);
   const decoded = await Scenes.decode(encoded.code, wasm, createLab);
   const restored = await createLab(wasm, Scenes.memoryStorage(Scenes.toLegacy(decoded, lab).files));
@@ -49,7 +82,8 @@ const Scenes = require('../../web/scene.js');
   assert(restored.limits(...decoded.settings.limits));
   assert.deepEqual(global(restored.chunkInspect()), global(lab.chunkInspect()));
   assert.equal(restored.chunkInspect().cols, 63);
+  assert.equal(restored.limitInfo()[0], 1024);
   assert(restored.limits(255, 1001, 31));
   assert.equal(restored.chunkInspect().cells.length, 3844);
-  console.log('PASS: 63-column resize, inspector, wide Plane coordinates, scene round trip and resize back.');
+  console.log('PASS: 63-column resize, inspector, wide Plane coordinates, long rays on all four renderers, scene round trip and resize back.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

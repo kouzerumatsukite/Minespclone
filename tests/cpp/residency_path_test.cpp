@@ -479,6 +479,31 @@ static void windowFollow() {
   player.noclip = false;
 }
 
+// V64aw: a big window whose view needs more than the pool (the board log: 15 columns, 100 slots, long rays). Walk,
+// look around, turn and walk back with Prefetch Pause off and on; on, nothing a full pool just dropped is loaded
+// straight back. Counts every load and eviction (the diagnostic ring only remembers 8 evictions).
+static void bigWindowPlay() {
+  const uint8_t steps0 = cfg.max_ray_steps;
+  for (int pass = 0; pass < 2; ++pass) {
+    res_features = pass ? RES_F_ALL : (uint8_t)(RES_F_ALL & ~RES_F_COOLDOWN);
+    if (!newWorldCols(100, 15)) { CHECK(false); return; }
+    cfg.max_ray_steps = 120;
+    player.freefly = true; player.noclip = true;
+    const uint32_t l0 = pool_diag_loads, e0 = pool_diag_evictions;
+    PhaseStats st; st.begin();
+    auto run = [&](int n, float fwd, float dyaw) { for (int i = 0; i < n; ++i) { player.yaw += dyaw; frame(st, fwd, true, false); } };
+    run(40, 0, 0); run(150, 1, 0); run(60, 0, 0.05f); run(100, 1, 0.01f);
+    run(4, 0, 3.14159265f / 4); run(60, 0, 0); run(150, 1, -0.008f); run(80, 0, -0.06f);
+    const unsigned avg10 = (unsigned)((st.holes * 10 + st.frames / 2) / st.frames);
+    static uint32_t ev_off = 0;
+    const uint32_t ev = pool_diag_evictions - e0;
+    std::fprintf(stderr, "[RESPATH] big window 15 cols 100 slots steps 120, prefetch pause %s: loads=%u evictions=%u holes/frame avg=%u.%u\n",
+                 pass ? "on " : "off", (unsigned)(pool_diag_loads - l0), (unsigned)ev, avg10 / 10, avg10 % 10);
+    if (!pass) ev_off = ev; else CHECK(ev < ev_off);
+  }
+  res_features = RES_F_ALL; cfg.max_ray_steps = steps0;
+}
+
 int main() {
   std::fprintf(stderr, "[RESPATH] metrics RAM: %u B (ResidencyMetrics %u B + touched bitmap %u B for %d slots)\n",
                (unsigned)(sizeof(res_metrics) + sizeof(res_touched)), (unsigned)sizeof(res_metrics),
@@ -502,6 +527,7 @@ int main() {
   res_features = RES_F_ALL;
   featureSwitches();   // last: its edits are saved, so earlier runs keep their baselines
   windowFollow();
+  bigWindowPlay();
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);
   return g_fail ? 1 : 0;
 }

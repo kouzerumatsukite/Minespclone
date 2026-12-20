@@ -609,6 +609,35 @@ static __attribute__((noinline)) bool glassFaceHidden(int vx, int vy, int vz, in
   return worldGetVoxel(nx, ny, nz) == BLOCK_GLASS;
 }
 
+// Long browser rays use real near-parallel boundary distances instead of the
+// legacy 128-block sentinel. Firmware and shorter budgets keep their math.
+static inline __attribute__((always_inline)) bool labLongRays() {
+#if defined(ENGINE_BROWSER_LIMITS)
+  return cfg.max_ray_steps > 255;
+#else
+  return false;
+#endif
+}
+static inline __attribute__((always_inline)) int32_t rayAxisDelta(uint32_t a,bool hdda) {
+  if(labLongRays()) {
+    if(!a) return INT32_MAX;
+    const uint64_t d=(1ULL<<36)/a;
+    return d >= INT32_MAX ? INT32_MAX : (int32_t)d;
+  }
+  return (a<16 || (hdda && a<512)) ? 0x07FFFFFFL : (int32_t)((1ULL<<36)/a);
+}
+static inline __attribute__((always_inline)) int32_t rayAxisStart(int32_t frac,int32_t delta,uint32_t a) {
+  if(labLongRays()) {
+    if(!a) return INT32_MAX;
+    const uint64_t d=((uint64_t)frac<<16)/a;
+    return d >= INT32_MAX ? INT32_MAX : (int32_t)d;
+  }
+  return (int32_t)(((int64_t)frac*delta)>>FP_SHIFT);
+}
+static inline __attribute__((always_inline)) int32_t rayAxisNext(int32_t t,int32_t delta) {
+  return labLongRays() && t>INT32_MAX-delta ? INT32_MAX : t+delta;
+}
+
 template <bool FOG_ENABLED>
 static uint16_t ENGINE_IRAM traceRaySpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
@@ -624,8 +653,8 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
   const uint32_t absZ = (uint32_t)(rdz >= 0 ? rdz : -rdz);
   const bool use_hdda = (renderer_mode == 0);
 
-  const int32_t deltaDistX = (absX < 16 || (use_hdda && absX < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absX);
-  const int32_t deltaDistZ = (absZ < 16 || (use_hdda && absZ < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absZ);
+  const int32_t deltaDistX = rayAxisDelta(absX, use_hdda);
+  const int32_t deltaDistZ = rayAxisDelta(absZ, use_hdda);
 
   int32_t vx = eyeX >> FP_SHIFT;
   int32_t vy = eyeY >> FP_SHIFT;
@@ -634,9 +663,9 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
   const int32_t fracX = eyeX & (FP_ONE - 1);
   const int32_t fracZ = eyeZ & (FP_ONE - 1);
 
-  int32_t sideDistX = (int32_t)(((int64_t)(stepX > 0 ? (FP_ONE - fracX) : fracX) * deltaDistX) >> FP_SHIFT);
+  int32_t sideDistX = rayAxisStart(stepX > 0 ? FP_ONE - fracX : fracX, deltaDistX, absX);
   int32_t sideDistY = initSideDistY;
-  int32_t sideDistZ = (int32_t)(((int64_t)(stepZ > 0 ? (FP_ONE - fracZ) : fracZ) * deltaDistZ) >> FP_SHIFT);
+  int32_t sideDistZ = rayAxisStart(stepZ > 0 ? FP_ONE - fracZ : fracZ, deltaDistZ, absZ);
 
   const uint32_t boundW = (uint32_t)active_world_w;
   const uint32_t boundD = (uint32_t)active_world_d;
@@ -706,12 +735,13 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       if (((col.nonempty_mask >> sy) & 1U) == 0) {
         // Fast 8x8 2D macro-skip across empty sub-chunk within current Y-slab
         while ((vx >> 3) == cx && (vz >> 3) == cz) {
+          if (labLongRays() && steps_used >= max_steps) goto ray_miss;
           if (sideDistX < sideDistZ) {
             if (sideDistX >= t_slab_end) goto advance_y_slab;
-            dist_fp = sideDistX; sideDistX += deltaDistX; vx += stepX; hit_axis = 0;
+            dist_fp = sideDistX; sideDistX = rayAxisNext(sideDistX, deltaDistX); vx += stepX; hit_axis = 0;
           } else {
             if (sideDistZ >= t_slab_end) goto advance_y_slab;
-            dist_fp = sideDistZ; sideDistZ += deltaDistZ; vz += stepZ; hit_axis = 2;
+            dist_fp = sideDistZ; sideDistZ = rayAxisNext(sideDistZ, deltaDistZ); vz += stepZ; hit_axis = 2;
           }
           if ((uint32_t)vx >= boundW || (uint32_t)vz >= boundD) goto ray_miss;
           steps_used++;
@@ -776,18 +806,19 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       // Advance 1 step in 2D XZ until next crossing hits the Y-slab ceiling/floor
       if (sideDistX < sideDistZ) {
         if (sideDistX >= t_slab_end) break;
-        dist_fp = sideDistX; sideDistX += deltaDistX; vx += stepX; hit_axis = 0;
+        dist_fp = sideDistX; sideDistX = rayAxisNext(sideDistX, deltaDistX); vx += stepX; hit_axis = 0;
       } else {
         if (sideDistZ >= t_slab_end) break;
-        dist_fp = sideDistZ; sideDistZ += deltaDistZ; vz += stepZ; hit_axis = 2;
+        dist_fp = sideDistZ; sideDistZ = rayAxisNext(sideDistZ, deltaDistZ); vz += stepZ; hit_axis = 2;
       }
       if ((uint32_t)vx >= boundW || (uint32_t)vz >= boundD) goto ray_miss;
       steps_used++;
     }
 
   advance_y_slab:
+    if (labLongRays() && steps_used >= max_steps) goto ray_miss;
     dist_fp = sideDistY;
-    sideDistY += deltaDistY;
+    sideDistY = rayAxisNext(sideDistY, deltaDistY);
     vy += stepY;
     hit_axis = 1;
     steps_used++;
@@ -814,12 +845,12 @@ static uint16_t traceCrosshairRay(
   const int32_t stepY = (rdy >= 0) ? 1 : -1;
   const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
   const bool use_hdda = (renderer_mode == 0);
-  const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
+  const int32_t deltaDistY = rayAxisDelta(absY, use_hdda);
   const int32_t fracY = eyeY & (FP_ONE - 1);
-  const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
+  const int32_t initSideDistY = rayAxisStart(stepY > 0 ? FP_ONE - fracY : fracY, deltaDistY, absY);
   // V63hr: a single ray sees the same clouds as the frame's row for that direction.
   cloudFrameSetup();
-  cloud_row_t = cloudsActive() && deltaDistY != 0x07FFFFFFL ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
+  cloud_row_t = cloudsActive() && deltaDistY != 0x07FFFFFFL && (!labLongRays() || deltaDistY != INT32_MAX) ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
   uint16_t color = cfg.fog_enabled
     ? traceRaySpecialized<true>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit)
     : traceRaySpecialized<false>(eyeX, eyeY, eyeZ, rdx, rdy, rdz, stepY, deltaDistY, initSideDistY, cfg.max_ray_steps, out_hit);
@@ -877,8 +908,8 @@ static void __attribute__((noinline)) ENGINE_IRAM renderStripsSpecialized(
     const int32_t stepY = (rdy >= 0) ? 1 : -1;
     const uint32_t absY = (uint32_t)(rdy >= 0 ? rdy : -rdy);
     const bool use_hdda = (renderer_mode == 0);
-    const int32_t deltaDistY = (absY < 16 || (use_hdda && absY < 512)) ? 0x07FFFFFFL : (int32_t)((1ULL << 36) / absY);
-    cloud_row_t = clouds && deltaDistY != 0x07FFFFFFL ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
+    const int32_t deltaDistY = rayAxisDelta(absY, use_hdda);
+    cloud_row_t = clouds && deltaDistY != 0x07FFFFFFL && (!labLongRays() || deltaDistY != INT32_MAX) ? cloudRayT(eyeY, rdy, (uint32_t)deltaDistY, 20) : 0;
     if((unsigned)(eyeCellY-rowLo)>(unsigned)(rowHi-rowLo)) {
       PROF(++prof.rejectedRows);
       const uint16_t sky=renderSky(rdy);
@@ -886,7 +917,7 @@ static void __attribute__((noinline)) ENGINE_IRAM renderStripsSpecialized(
       else for(int px=0;px<SCREEN_W;++px) *dst++=sky;
       if (edgeStyle) edgeSkyRow();
     } else {
-    const int32_t initSideDistY = (int32_t)(((int64_t)(stepY > 0 ? (FP_ONE - fracY) : fracY) * deltaDistY) >> FP_SHIFT);
+    const int32_t initSideDistY = rayAxisStart(stepY > 0 ? FP_ONE - fracY : fracY, deltaDistY, absY);
 
     PROF(prof.rays+=SCREEN_W);
     EdgeLeft edgeLeft = {0, 0xFFFF, 0};
@@ -1383,18 +1414,20 @@ template<unsigned W> struct PlaneLaneStorage {
   int32_t tm[W], tn[W], ty[W], dm[W], dn[W], t[W];
   int16_t n[W], y[W];
   int8_t sn[W];
-  uint8_t axis[W], steps[W];
+  uint8_t axis[W];
+  RayStepCount steps[W];
   PlaneResume resume[W];
 };
-static_assert(sizeof(PlaneLaneStorage<4>)==(31+sizeof(PlaneResume))*4, "unexpected SoA layout");
-static_assert(sizeof(PlaneLaneStorage<8>)==(31+sizeof(PlaneResume))*8, "unexpected SoA layout");
-static_assert(sizeof(PlaneLaneStorage<16>)==(31+sizeof(PlaneResume))*16, "unexpected SoA layout");
-static_assert(sizeof(PlaneLaneStorage<32>)==(31+sizeof(PlaneResume))*32, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<4>)==(30+sizeof(RayStepCount)+sizeof(PlaneResume))*4, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<8>)==(30+sizeof(RayStepCount)+sizeof(PlaneResume))*8, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<16>)==(30+sizeof(RayStepCount)+sizeof(PlaneResume))*16, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<32>)==(30+sizeof(RayStepCount)+sizeof(PlaneResume))*32, "unexpected SoA layout");
 struct PlaneLaneView {
   int32_t *tm, *tn, *ty, *dm, *dn, *t;
   int16_t *n, *y;
   int8_t *sn;
-  uint8_t *axis, *steps;
+  uint8_t *axis;
+  RayStepCount *steps;
   PlaneResume *resume;
 };
 static void *plane_lanesSoA=nullptr;
@@ -1447,7 +1480,8 @@ struct PlaneLane {
   int32_t tm,tn,ty,dm,dn,t;
   int16_t n,y;
   int8_t sn;
-  uint8_t axis,steps;
+  uint8_t axis;
+  RayStepCount steps;
   PlaneResume resume;
 };
 static_assert(sizeof(PlaneLane)==(sizeof(PlaneResume)==1?32:36), "unexpected lane layout");

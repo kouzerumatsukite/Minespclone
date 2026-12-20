@@ -1,3 +1,8 @@
+# V64aw — No load / drop swap when the view needs more than the pool
+**Timestamp:** 2026-12-21 01:55 WITA (UTC+08:00)
+With Prefetch Pause on, a full pool no longer drops a subchunk it loaded a moment ago (except for the bubble around the player), ray demand does not reload what the same streaming tick dropped, and "dropped lately" is a bitmap over the window instead of 8 entries. Host big-window play (15 columns, 100 slots) reloads within 1 s 108 → 31 (231 → 132 with long rays), holes unchanged. Host tests and render lab engine.wasm; not compiled for the ESP8266, not flashed.
+Details: [V64aw_load-drop-swap-guard.md](version_history/V64aw_load-drop-swap-guard.md)
+
 # V64av — Show milliseconds in the Render Lab console
 **Timestamp:** 2026-12-21 01:30 WITA (UTC+08:00)
 Render Lab shows three-digit milliseconds in console timestamps, including clipboard and TXT exports.
