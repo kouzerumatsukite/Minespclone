@@ -266,11 +266,11 @@ static bool saveQueueEdgeColumn(int &out_cx, int &out_cz) {
   if (n < 3) return false;
   const float px = player.x, pz = player.z;
   const int pcx = ((int)floorf(px)) >> 3, pcz = ((int)floorf(pz)) >> 3;
-  // Distance to each axis's shift line (physics.h shifts at 8 blocks from either side) and the edge it would drop.
-  const float w = (float)active_world_w, d = (float)active_world_d;
+  // Distance to each axis's shift line (physics.h, worldShiftLineLo/Hi) and the edge that shift would drop.
+  const float lo = worldShiftLineLo(), hi = worldShiftLineHi();
   int ex = -1, ez = -1; float dx = 1e9f, dz = 1e9f;
-  if (pcx < mid) { ex = n - 1; dx = px - 8.0f; } else if (pcx > (n - 1) / 2) { ex = 0; dx = (w - 8.0f) - px; }
-  if (pcz < mid) { ez = n - 1; dz = pz - 8.0f; } else if (pcz > (n - 1) / 2) { ez = 0; dz = (d - 8.0f) - pz; }
+  if (pcx < mid) { ex = n - 1; dx = px - lo; } else if (pcx > (n - 1) / 2) { ex = 0; dx = hi - px; }
+  if (pcz < mid) { ez = n - 1; dz = pz - lo; } else if (pcz > (n - 1) / 2) { ez = 0; dz = hi - pz; }
   for (int pass = 0; pass < 2; ++pass) {
     const bool xAxis = (pass == 0) == (dx <= dz);
     const int e = xAxis ? ex : ez;

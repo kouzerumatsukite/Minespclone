@@ -19,11 +19,14 @@ static uint32_t g_now = 1000000;
 static uint32_t nowHook() { return g_now; }
 static const uint32_t FRAME_MS = 80;
 
-static bool newWorld(int poolSlots) {
+static bool newWorldCols(int poolSlots, int cols);
+static bool newWorld(int poolSlots) { return newWorldCols(poolSlots, 0); }
+static bool newWorldCols(int poolSlots, int cols) {
   g_test_now_hook = nullptr;
   std::filesystem::remove_all("saves"); std::filesystem::create_directories("saves");
   regionstore::invalidateCache();
   setDefaultConfig(); cfg.max_pool_slots = (uint8_t)poolSlots;
+  if (cols) cfg.cols_xz = (uint8_t)cols;
   applyWorldPreset(0); cfg.play_mode = 1;   // V63hn moved the defaults to Riverlands and play mode 0; the benchmark keeps the preset it was measured on
   worldSeed = 1;   // preset 0, seed 1: the spawn area fits a 20-slot pool (16 data slots + 4 kept for edits)
   renderer_mode = 0; vertical_sweep = false;
@@ -443,6 +446,36 @@ static void shiftTimer() {
                (unsigned long)res_metrics.shift_fill_last_ms, (unsigned)res_metrics.shift_unfilled);
 }
 
+// VNEXT: the window follows the player at every window size. Up to 6 columns the shift lines are the old ones,
+// 8 blocks from either edge; a 12-column window shifts as soon as the player is two columns off the centre pair.
+static void windowFollow() {
+  const int keep = active_cols_xz;
+  for (int n = 2; n <= 6; ++n) {
+    active_cols_xz = n;
+    CHECK(worldShiftLineLo() == 8.0f);
+    CHECK(worldShiftLineHi() == (float)(n * CHUNK_W - 8));
+  }
+  active_cols_xz = keep;
+  if (!newWorldCols(104, 12)) { CHECK(false); return; }
+  CHECK(active_cols_xz == 12);
+  player.noclip = true;
+  for (int axis = 0; axis < 2; ++axis) for (int side = 0; side < 2; ++side) {
+    float &p = axis ? player.z : player.x;
+    const int32_t &off = axis ? stream_offset_z : stream_offset_x;
+    // column 10 (or 1): inside the old rule's dead zone, so the old code never shifted here
+    p = side ? 10.5f * CHUNK_W : 1.5f * CHUNK_W;
+    const long world0 = (long)off + (long)std::floor(p); const int32_t off0 = off;
+    for (int i = 0; i < 20; ++i) { PhaseStats st; frame(st, 0.0f, false, false); }
+    const int col = (int)std::floor(p) / CHUNK_W;
+    std::fprintf(stderr, "[RESPATH] window follow: %c from column %d -> column %d of 12 after %ld shifts\n",
+                 axis ? 'z' : 'x', side ? 10 : 1, col, (long)(off - off0) / CHUNK_W);
+    CHECK(col >= 4 && col <= 7);                                 // within a chunk and a half of the centre
+    CHECK((long)off + (long)std::floor(p) == world0);             // the shifts kept the player's world position
+    p = 6.0f * CHUNK_W;
+  }
+  player.noclip = false;
+}
+
 int main() {
   std::fprintf(stderr, "[RESPATH] metrics RAM: %u B (ResidencyMetrics %u B + touched bitmap %u B for %d slots)\n",
                (unsigned)(sizeof(res_metrics) + sizeof(res_touched)), (unsigned)sizeof(res_metrics),
@@ -465,6 +498,7 @@ int main() {
   }
   res_features = RES_F_ALL;
   featureSwitches();   // last: its edits are saved, so earlier runs keep their baselines
+  windowFollow();
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);
   return g_fail ? 1 : 0;
 }

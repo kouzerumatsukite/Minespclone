@@ -704,6 +704,19 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   return true;
 }
 
+// Shift lines (blocks from the window's low side): the window shifts -X / -Z once the player is below lo and
+// +X / +Z once at or past hi. The two middle columns (one for an odd size) plus one column each side stay put, so
+// the player is kept within about a chunk and a half of the centre. Up to 6 columns this is the old rule, 8 blocks
+// from either edge; bigger windows (V64al allows up to 12, the host more) used to shift only there too, so the
+// player could walk most of the window off centre and the loaded part sat at one side of it.
+static inline float worldShiftLineLo() {
+  const int lo = (active_cols_xz - 1) / 2 - 2;
+  return (float)((lo < 0 ? 0 : lo) + 1) * (float)CHUNK_W;
+}
+static inline float worldShiftLineHi() {
+  const int hi = active_cols_xz / 2 + 2;
+  return (float)(hi > active_cols_xz - 1 ? active_cols_xz - 1 : hi) * (float)CHUNK_W;
+}
 #include "storage.h"
 
 // Small recent-region set keeps one concise flash inventory log per region
