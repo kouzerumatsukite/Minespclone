@@ -25,19 +25,28 @@
   <main class="wrap">
     <section class="stage">
       <div class="toolbar">
-        <div class="toolbar-row">
-          <div class="group">
-            <span class="label">Display</span>
-            <button data-screen="0">TFT</button><button data-screen="1">OLED</button><button data-screen="2">OLED + TFT</button>
-          </div>
+        <p id="status" class="muted">Loading…</p>
+        <div class="toolbar-row" role="group" aria-label="Device">
           <div class="group">
             <span class="label">RAM</span>
             <button data-ram="0">ESP8266 WiFi</button><button data-ram="1">ESP8266 NoWiFi</button><button data-ram="2">ESP32</button>
           </div>
+          <button id="toggleNoSdk" type="button" title="Toggle WASI sim-nosdk.js runtime (?nosdk=1)">NoSDK</button>
+        </div>
+        <div class="toolbar-row" role="group" aria-label="Screen">
           <div class="group">
-            <span class="label">Zoom</span>
-            <button data-zoom="fit">Fit</button><button data-zoom="3">3×</button><button data-zoom="4">4×</button><button data-zoom="5">5×</button>
+            <span class="label">Display</span>
+            <button data-screen="0">TFT</button><button data-screen="1">OLED</button><button data-screen="2">OLED + TFT</button>
           </div>
+          <div class="group zoom-controls" role="group" aria-label="Zoom">
+            <span class="label" aria-hidden="true">Zoom</span>
+            <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+            <button id="zoomFit" type="button" aria-pressed="true" title="Fit the screen to the available width">Fit</button>
+            <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+          </div>
+        </div>
+        <div class="toolbar-row" role="group" aria-label="Controls">
+          <button id="backMenu" type="button" aria-keyshortcuts="M Backspace" title="Save &amp; return to main menu (M or Backspace)">Back to Menu</button>
           <div class="group">
             <span class="label" aria-hidden="true">Look</span>
             <div class="look-modes" role="group" aria-label="Camera controls">
@@ -56,13 +65,8 @@
               </button>
             </div>
           </div>
-          <div class="group">
-            <button id="backMenu" type="button" title="Save &amp; return to main menu (M)">Back to Menu</button>
-            <button id="toggleTouch" type="button">Touch</button>
-            <button id="toggleNoSdk" type="button" title="Toggle WASI sim-nosdk.js runtime (?nosdk=1)">NoSDK</button>
-          </div>
+          <button id="toggleTouch" type="button">Touch</button>
         </div>
-        <p id="status" class="muted">Loading…</p>
       </div>
       <div class="screen fit" id="screenBox"><canvas id="screen" width="128" height="128" tabindex="0"></canvas></div>
       <div id="touchControls" hidden>
@@ -104,7 +108,7 @@
           <tr><td><kbd>Space</kbd> <kbd>Enter</kbd></td><td>jump (twice: fly) · in menus: select</td></tr>
           <tr><td><kbd>Shift</kbd></td><td>sprint</td></tr>
           <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>mine / place</td></tr>
-          <tr><td><kbd>M</kbd></td><td>menu (or use <b>Back to Menu</b> in toolbar)</td></tr>
+          <tr><td><kbd>M</kbd> <kbd>Backspace</kbd></td><td>menu (or use <b>Back to Menu</b> in toolbar)</td></tr>
           <tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>block</td></tr>
           <tr><td>Look</td><td><b>Mouse lock:</b> click the screen; Esc releases. <b>Drag to look:</b> hold and drag the screen; release to stop.</td></tr>
           <tr><td>Touch</td><td>drag the screen to look · <b>Touch</b> shows the joystick and actions, including Mine and Place</td></tr>
@@ -145,7 +149,8 @@
   let screenKind = Math.max(0, Math.min(2, parseInt(params.get('screen') || storeGet('minespclone:sim:screen', '0'), 10) || 0));
   let ramProfile = Math.max(0, Math.min(2, parseInt(params.get('ram') || storeGet('minespclone:sim:ram', '0'), 10) || 0));
   const savedZoom = storeGet('minespclone:sim:zoom', 'fit');
-  let zoom = (savedZoom === 'fit' || savedZoom === '3' || savedZoom === '4' || savedZoom === '5') ? savedZoom : 'fit';
+  const zoomMin = 1, zoomMax = 5;
+  let zoom = /^[1-8]$/.test(savedZoom) ? Math.min(zoomMax, Number(savedZoom)) : 'fit';
   let touchVisible = isTouchDevice;
 
   const screenBox = $('screenBox'), canvas = $('screen'), ctx = canvas.getContext('2d'), logEl = $('log'), status = $('status');
@@ -189,22 +194,45 @@
       b.classList.toggle('on', +b.dataset.ram === ramProfile);
     }
   };
-  const applyZoom = () => {
+  const zoomOut = $('zoomOut'), zoomFit = $('zoomFit'), zoomIn = $('zoomIn');
+  function nextZoom(direction) {
+    if (zoom !== 'fit') {
+      const step = zoom + direction;
+      return step >= zoomMin && step <= zoomMax ? step : null;
+    }
+    // Step from the current rendered size, not from a guessed desktop preset.
+    const scale = canvas.getBoundingClientRect().width / canvas.width;
+    if (!(scale > 0)) return null;
+    const step = direction > 0
+      ? Math.max(zoomMin, Math.floor(scale + 0.001) + 1)
+      : Math.min(zoomMax, Math.ceil(scale - 0.001) - 1);
+    return step >= zoomMin && step <= zoomMax ? step : null;
+  }
+  function refreshZoomButtons() {
+    const isFit = zoom === 'fit';
+    zoomFit.textContent = isFit ? 'Fit' : zoom + '×';
+    zoomFit.setAttribute('aria-label', isFit ? 'Fit to width' : zoom + '× zoom. Fit to width');
+    zoomFit.setAttribute('aria-pressed', String(isFit));
+    zoomOut.disabled = nextZoom(-1) === null;
+    zoomIn.disabled = nextZoom(1) === null;
+  }
+  function applyZoom() {
     const isFit = zoom === 'fit';
     screenBox.classList.toggle('fit', isFit);
-    if (isFit) {
-      canvas.style.width = '';
-      canvas.style.height = '';
-    } else {
-      const z = parseInt(zoom, 10) || 4;
-      canvas.style.width = canvas.width * z + 'px';
-      canvas.style.height = canvas.height * z + 'px';
-    }
-    for (const b of document.querySelectorAll('[data-zoom]')) b.classList.toggle('on', b.dataset.zoom === zoom);
-  };
-  for (const b of document.querySelectorAll('[data-zoom]')) {
-    b.onclick = () => { zoom = b.dataset.zoom; storeSet('minespclone:sim:zoom', zoom); applyZoom(); };
+    canvas.style.width = isFit ? '' : canvas.width * zoom + 'px';
+    canvas.style.height = isFit ? '' : canvas.height * zoom + 'px';
+    refreshZoomButtons();
   }
+  function setZoom(next) {
+    if (next === null) return;
+    zoom = next;
+    storeSet('minespclone:sim:zoom', zoom);
+    applyZoom();
+  }
+  zoomOut.onclick = () => setZoom(nextZoom(-1));
+  zoomFit.onclick = () => setZoom('fit');
+  zoomIn.onclick = () => setZoom(nextZoom(1));
+  addEventListener('resize', refreshZoomButtons);
 
   const logLines = [];
   const appendLog = text => {
@@ -274,7 +302,7 @@
       const img = ctx.createImageData(canvas.width, canvas.height);
       const ramLabel = ['ESP8266 WiFi (31K)', 'ESP8266 NoWiFi (65K)', 'ESP32 (320K)'][ramProfile];
       const label = ['TFT 128×128', 'OLED 128×64', 'OLED + TFT'][screenKind] + ' · ' + ramLabel;
-      say(label + ' · choose how to look in the toolbar');
+      say(label);
       if (useIdbfs) {
         syncTimer = setInterval(() => { if (!syncing && !restarting && gen === bootGen) sync(false); }, 5000);
       }
@@ -399,12 +427,16 @@
   // ---- input (as the web controller: server.h KEY_BITS)
   const KEY_BITS = { KeyW:1, KeyS:2, KeyA:4, KeyD:8, Space:16, Enter:16, NumpadEnter:16, ShiftLeft:32, ShiftRight:32,
                      ArrowLeft:64, ArrowRight:128, ArrowUp:256, ArrowDown:512 };
-  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName);
+  const typing = e => e.target.isContentEditable || /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName);
   addEventListener('keydown', e => {
     if (!M || typing(e) || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code === 'KeyE') { M._sim_mine(); e.preventDefault(); return; }
     if (e.code === 'KeyQ') { M._sim_place(); e.preventDefault(); return; }
-    if (e.code === 'KeyM' && !e.repeat) { M._sim_menu(); e.preventDefault(); return; }
+    if (e.code === 'KeyM' || e.code === 'Backspace') {
+      if (!e.repeat) M._sim_menu();
+      e.preventDefault();
+      return;
+    }
     if (/^Digit[1-5]$/.test(e.code)) { M._sim_block(+e.code.slice(5)); return; }
     const b = KEY_BITS[e.code];
     if (b) { e.preventDefault(); if (!e.repeat) { kbKeys |= b; pushKeys(); } }

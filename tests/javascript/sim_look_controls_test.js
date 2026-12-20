@@ -8,6 +8,17 @@ const createSim = require('../../web/sim.js');
 
 const web = path.resolve(__dirname, '../../web');
 const html = fs.readFileSync(path.join(web, 'simulator.html'), 'utf8');
+const toolbar = html.slice(html.indexOf('<div class="toolbar">'), html.indexOf('<div class="screen fit"'));
+assert(toolbar.indexOf('<p id="status"') >= 0 && toolbar.indexOf('<p id="status"') < toolbar.indexOf('<button'),
+  'display and RAM status comes before the toolbar buttons');
+const controls = toolbar.slice(toolbar.indexOf('aria-label="Controls"'));
+assert.deepEqual([...controls.matchAll(/<button id="([^"]+)"/g)].map(match => match[1]),
+  ['backMenu', 'lookLock', 'lookDrag', 'toggleTouch'], 'controls row and keyboard tab order');
+assert.match(html, /<kbd>M<\/kbd> <kbd>Backspace<\/kbd>/, 'both menu shortcuts appear in the Controls guide');
+assert.match(toolbar.slice(0, toolbar.indexOf('aria-label="Screen"')),
+  /aria-label="Device"[\s\S]*data-ram[\s\S]*id="toggleNoSdk"/);
+assert.match(toolbar.slice(toolbar.indexOf('aria-label="Screen"'), toolbar.indexOf('aria-label="Controls"')),
+  /data-screen[\s\S]*id="zoomOut"[\s\S]*id="zoomFit"[\s\S]*id="zoomIn"/);
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const wasmBinary = fs.readFileSync(path.join(web, 'sim.wasm'));
 const storageKey = 'minespclone:sim:look';
@@ -37,6 +48,7 @@ async function start({ touch = false, storage = new Map() } = {}) {
     };
   };
   const els = Object.fromEntries([...html.matchAll(/\bid="([^"]+)"/g)].map(m => [m[1], makeElement()]));
+  els.screen.getBoundingClientRect = () => ({ width: 320 }); // Fit shows the 128px canvas at 2.5×.
   const doc = {
     pointerLockElement: null, querySelectorAll: () => [], getElementById: id => els[id],
     addEventListener: (name, callback) => { callbacks[name] = callback; },
@@ -90,6 +102,13 @@ async function start({ touch = false, storage = new Map() } = {}) {
   return {
     els, send, look, captures,
     requests: () => requests, mines: () => mines, places: () => places, menus: () => menus,
+    keyDown(code, overrides = {}) {
+      let prevented = false;
+      callbacks.keydown({
+        code, target: { tagName: 'CANVAS' }, preventDefault() { prevented = true; }, ...overrides
+      });
+      return prevented;
+    },
     blur: () => callbacks.blur(), denyLock: () => { rejectLock = true; },
     grantLock: () => { doc.pointerLockElement = els.screen; callbacks.pointerlockchange(); },
     locked: () => doc.pointerLockElement === els.screen
@@ -97,10 +116,32 @@ async function start({ touch = false, storage = new Map() } = {}) {
 }
 
 (async () => {
-  const settings = new Map();
+  const settings = new Map([['minespclone:sim:zoom', '8']]);
   const sim = await start({ storage: settings });
   const { els, send, look, captures } = sim;
   assert.equal(els.lookLock.attrs['aria-pressed'], 'true', 'desktop starts in Mouse lock');
+  assert.equal(els.zoomFit.textContent, '5×', 'old 8× setting clamps to the new maximum');
+  els.zoomFit.onclick();
+  assert.equal(els.zoomFit.textContent, 'Fit');
+  assert.equal(els.zoomFit.attrs['aria-pressed'], 'true');
+  els.zoomOut.onclick();
+  assert.equal(els.screen.style.width, '256px', 'Fit steps down to 2×');
+  assert.equal(els.zoomFit.textContent, '2×');
+  els.zoomOut.onclick();
+  assert.equal(els.screen.style.width, '128px');
+  assert.equal(els.zoomOut.disabled, true);
+  assert.equal(els.zoomFit.textContent, '1×');
+  els.zoomFit.onclick();
+  assert.equal(els.screen.style.width, '');
+  els.zoomIn.onclick();
+  assert.equal(els.screen.style.width, '384px', 'Fit steps up to 3×');
+  for (let step = 4; step <= 5; step++) {
+    els.zoomIn.onclick();
+    assert.equal(els.zoomFit.textContent, step + '×');
+  }
+  assert.equal(els.screen.style.width, '640px');
+  assert.equal(els.zoomIn.disabled, true);
+  assert.equal(settings.get('minespclone:sim:zoom'), '5');
   sim.denyLock();
   send('pointerdown');
   assert.equal(sim.requests(), 1);
@@ -146,7 +187,16 @@ async function start({ touch = false, storage = new Map() } = {}) {
   assert.equal(sim.mines(), 0, 'dragging does not mine');
   els.backMenu.onclick();
   assert.equal(sim.menus(), 1, 'toolbar remains usable');
+  assert.equal(sim.keyDown('KeyM'), true);
+  assert.equal(sim.keyDown('Backspace'), true);
+  assert.equal(sim.menus(), 3, 'M and Backspace use the same menu action as the toolbar');
+  assert.equal(sim.keyDown('Backspace', { repeat: true }), true);
+  assert.equal(sim.keyDown('Backspace', { target: { tagName: 'INPUT' } }), false);
+  assert.equal(sim.keyDown('Backspace', { target: { tagName: 'DIV', isContentEditable: true } }), false);
+  assert.equal(sim.keyDown('Backspace', { altKey: true }), false);
+  assert.equal(sim.menus(), 3, 'repeats, editing and browser shortcuts must not open the menu');
   const reloaded = await start({ storage: settings });
+  assert.equal(reloaded.els.screen.style.width, '640px', 'fixed zoom survives reload');
   assert.equal(reloaded.els.lookDrag.attrs['aria-pressed'], 'true', 'mode survives reload');
 
   send('pointerdown');
