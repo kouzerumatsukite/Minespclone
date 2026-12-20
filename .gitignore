@@ -8,3 +8,4 @@ Minespclone.zip
 *.patch
 .pio/
 nosdk32/build/
+__pycache__/
