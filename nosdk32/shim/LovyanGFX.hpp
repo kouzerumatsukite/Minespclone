@@ -240,6 +240,9 @@ struct LGFX_Device {
     sendCmd(0x2C);
   }
 
+  // LovyanGFX uses inclusive window corners; setAddrWindow takes a size.
+  void setWindow(int xs, int ys, int xe, int ye) { setAddrWindow(xs, ys, xe - xs + 1, ye - ys + 1); }
+
   void writePixels(const uint16_t* data, uint32_t len, bool swap = true) {
     if (!st_panel_ || !data || !len) return;
     if (!swap && !swap_bytes_) {
