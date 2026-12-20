@@ -191,7 +191,7 @@ struct LGFX_Device {
       sendCmd(0x01); delay(120); // SWRESET
       sendCmd(0x11); delay(120); // SLPOUT
       sendCmd(0x3A); sendData(0x05); // COLMOD 16-bit RGB565
-      sendCmd(0x36); sendData(0x00); // MADCTL
+      sendCmd(0x36); sendData(0x08); // MADCTL (BGR)
       sendCmd(0x29); // DISPON
       csHigh();
       return true;
@@ -212,7 +212,7 @@ struct LGFX_Device {
   void setRotation(int r) {
     rot_ = r & 3;
     if (st_panel_) {
-      static const uint8_t mad[4] = {0x00, 0x60, 0xC0, 0xA0};
+      static const uint8_t mad[4] = {0x08, 0x68, 0xC8, 0xA8};
       w_ = (rot_ & 1) ? st_panel_->cfg_.panel_height : st_panel_->cfg_.panel_width;
       h_ = (rot_ & 1) ? st_panel_->cfg_.panel_width  : st_panel_->cfg_.panel_height;
       csLow(); sendCmd(0x36); sendData(mad[rot_]); csHigh();
