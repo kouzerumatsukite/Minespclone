@@ -1,3 +1,8 @@
+# V64ax — Extend Render Lab to 63 chunks and 1,024 ray steps
+**Timestamp:** 2026-12-21 02:05 WITA (UTC+08:00)
+Render Lab supports a 63×63-chunk window and a 1,024-step ray budget without changing device limits.
+Details: [V64ax_renderlab-window-63.md](version_history/V64ax_renderlab-window-63.md)
+
 # V64aw — No load / drop swap when the view needs more than the pool
 **Timestamp:** 2026-12-21 01:55 WITA (UTC+08:00)
 With Prefetch Pause on, a full pool no longer drops a subchunk it loaded a moment ago (except for the bubble around the player), ray demand does not reload what the same streaming tick dropped, and "dropped lately" is a bitmap over the window instead of 8 entries. Host big-window play (15 columns, 100 slots) reloads within 1 s 108 → 31 (231 → 132 with long rays), holes unchanged. Host tests and render lab engine.wasm; not compiled for the ESP8266, not flashed.

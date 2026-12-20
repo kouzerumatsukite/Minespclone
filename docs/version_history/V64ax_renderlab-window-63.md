@@ -1,7 +1,7 @@
----
-title: Extend Render Lab to 63 chunks and 1,024 ray steps
-summary: Render Lab supports a 63×63-chunk window and a 1,024-step ray budget without changing device limits.
----
+# V64ax — Extend Render Lab to 63 chunks and 1,024 ray steps
+
+**Timestamp:** 2026-12-21 02:05 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The Render Lab window can cover 504×32×504 blocks, or 15,876 subchunk
 positions. The default remains 31 chunks per side and the browser pool cap
 stays at 3,844 slots; a larger window does not imply every position is
