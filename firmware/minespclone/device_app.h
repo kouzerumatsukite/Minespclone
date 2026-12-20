@@ -31,7 +31,11 @@ static void appSetup() {
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_FILESYSTEM);
   platformHeapTrace("before LittleFS");
+#if defined(ESP32) && !defined(MINESPCLONE_NOSDK32) && !defined(MINESPCLONE_HOST_MOCK)
+  fs_ready = LittleFS.begin(true);
+#else
   fs_ready = LittleFS.begin();
+#endif
   platformHeapTrace("after LittleFS");
   menuLogLoadRecordSetting();
   loadConfig();
