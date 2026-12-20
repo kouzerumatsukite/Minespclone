@@ -2,7 +2,7 @@
 title: Group the Device Simulator toolbar
 summary: Put Back to Menu before the Look switch, then Touch, and separate the device and screen settings.
 ---
-The toolbar has three left-aligned groups: RAM and NoSDK, Display and Zoom,
+The toolbar has three centered groups: RAM and NoSDK, Display and Zoom,
 then Back to Menu, Look (Mouse lock or Drag to look), and Touch. Groups wrap
 in that order on narrower screens. The status now only shows display and RAM.
 
