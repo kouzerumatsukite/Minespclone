@@ -611,6 +611,42 @@ static const char* menuPx1BenchHint() {
   return menu_dyn_desc;
 }
 
+static int menuPoolCapacity(int& heap_slots, int& win_limit) {
+  const uint32_t disp_res = world_pool_display_reserve_hook ? world_pool_display_reserve_hook() : 0U;
+  const size_t reserve = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + disp_res;
+  const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
+  const int max_pool = activeMaxPoolSlots();
+  heap_slots = available > reserve ? (int)((available - reserve) / sizeof(SubChunk)) : 0;
+  if (heap_slots > max_pool) heap_slots = max_pool;
+  const int sub_y = cfg.world_h >= 8 ? (cfg.world_h >> 3) : 4;
+  win_limit = (int)cfg.cols_xz * (int)cfg.cols_xz * sub_y + RESERVED_EDIT_SLOTS;
+  if (win_limit > max_pool) win_limit = max_pool;
+  int loadable = heap_slots < win_limit ? heap_slots : win_limit;
+  if (cfg.max_pool_slots && (int)cfg.max_pool_slots < loadable) loadable = (int)cfg.max_pool_slots;
+  return loadable;
+}
+
+static const char* menuPoolHint(bool isHorizSize) {
+  int heap_slots = 0, win_limit = 0;
+  const int loadable = menuPoolCapacity(heap_slots, win_limit);
+  const unsigned kb = (unsigned)(platformFreeHeap() / 1024U);
+  const unsigned side = (unsigned)cfg.cols_xz * 8U;
+  if (isHorizSize) {
+    platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
+                     "\033[36mLoaded world window (%uX%u).\033[0m Needs up to %d slots; max loadable now: %d (%d fit in %u KB heap).",
+                     side, side, win_limit, loadable, heap_slots, kb);
+  } else if (cfg.max_pool_slots) {
+    platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
+                     "\033[36mMax resident 8x8x8 slots.\033[0m Cap %u; max loadable now: %d (%d fit in %u KB heap, %uX%u max %d).",
+                     (unsigned)cfg.max_pool_slots, loadable, heap_slots, kb, side, side, win_limit);
+  } else {
+    platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
+                     "\033[36mMax resident 8x8x8 slots.\033[0m Auto: max loadable now: %d (%d fit in %u KB heap, %uX%u max %d).",
+                     loadable, heap_slots, kb, side, side, win_limit);
+  }
+  return menu_dyn_desc;
+}
+
 // V63ia: the renderers hold MENU_WINDOW items. A longer page (Grey Settings) is built as a window of that many rows
 // around the cursor; items[k] is row menu_window_base + k. Every other page fits, so its base stays 0.
 static const int MENU_WINDOW = 8;
@@ -631,6 +667,10 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
     }
     if ((id == MENU_ITEM_LOG_PX1_WINDOW || id == MENU_ITEM_LOG_PX1_TABLE) && i == (int)menu_cursor) {
       menuSetTftDescription(window[i - base], menuPx1Hint(id == MENU_ITEM_LOG_PX1_TABLE ? 1U : 0U));
+      continue;
+    }
+    if ((id == MENU_ITEM_ENGINE_SLAB_POOL || id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE) && i == (int)menu_cursor) {
+      menuSetTftDescription(window[i - base], menuPoolHint(id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE));
       continue;
     }
     window[i - base].tftDescription = menuTftDescriptionForId(id);
@@ -708,6 +748,11 @@ MENU_ACT(maNwSize) {
   const int max_cols = activeMaxColsXZ();
   if (cfg.cols_xz < 4) cfg.cols_xz = (uint8_t)max_cols;
   if (cfg.cols_xz > max_cols) cfg.cols_xz = 4;
+  saveConfig();
+  int heap_slots = 0, win_limit = 0;
+  const int loadable = menuPoolCapacity(heap_slots, win_limit);
+  platformLog("[CONFIG] Horiz Size: %uX%u (max %d/%d slots, %d in heap)\n",
+              (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U, loadable, win_limit, heap_slots);
   menuRedraw();
 }
 MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }
@@ -753,15 +798,19 @@ MENU_ACT(maEnPool) {
   const unsigned slot_bytes = (unsigned)sizeof(SubChunk);
   const unsigned requested_bytes = cfg.max_pool_slots ? (unsigned)cfg.max_pool_slots * slot_bytes : 0U;
   if (previous_slots != cfg.max_pool_slots) {
+    int heap_slots = 0, win_limit = 0;
+    const int loadable = menuPoolCapacity(heap_slots, win_limit);
     if (cfg.max_pool_slots)
       { if (previous_slots) platformLog("[CONFIG] Slab Pool: Manual -> %u slots\n", (unsigned)cfg.max_pool_slots);
         else platformLog("[CONFIG] Slab Pool: Auto -> %u slots\n", (unsigned)cfg.max_pool_slots); }
     else
       platformLog("[CONFIG] Slab Pool: Manual -> Auto\n");
     if (cfg.max_pool_slots)
-      platformLog("[MEM] Pool cap estimate: %u B (%u KB); applies on next world init\n", requested_bytes, (requested_bytes + 1023U) / 1024U);
+      platformLog("[MEM] Pool cap estimate: %u B (%u KB); max loadable %d slots (%d in heap)\n",
+                  requested_bytes, (requested_bytes + 1023U) / 1024U, loadable, heap_slots);
     else
-      platformLog("[MEM] Pool cap: automatic; sized from available heap on next world init\n");
+      platformLog("[MEM] Pool cap: Auto; max loadable %d slots (%d in heap, %uX%u max %d)\n",
+                  loadable, heap_slots, (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U, win_limit);
     platformLog("[MEM] Free heap now: %u B\n", (unsigned)platformFreeHeap());
   }
   menuRedraw();
@@ -1359,34 +1408,42 @@ static void menuLogSelectionHint() {
   last_cursor = menu_cursor;
   menu_history_scroll = 0;
 
+  const MenuItemId cur_id = menuTftItemIdForIndex(menu_cursor);
   if (app_state == STATE_MENU_PLAY && (menu_cursor == 0 || menu_cursor == 2)) {
     refreshSavedWorldFlag();
     if (!fs_ready) platformLog("[FLASH] ERROR | Flash offline\n");
     else if (saved_world_exists) platformLog("[FLASH] OK | Save exists\n");
     else platformLog("[FLASH] OK | Empty slot\n");
-  } else if (app_state == STATE_MENU_NEW_WORLD && menu_cursor == 5) {
+  } else if (app_state == STATE_MENU_NEW_WORLD && cur_id == MENU_ITEM_NEW_WORLD_START) {
     refreshSavedWorldFlag();
     if (!fs_ready) platformLog("[FLASH] ERROR | Flash offline\n");
     else if (saved_world_exists) platformLog("[FLASH] WARN | Slot will be replaced\n");
     else platformLog("[FLASH] OK | New slot\n");
-  } else if (app_state == STATE_MENU_ENGINE && menu_cursor == 0) {
+  } else if (app_state == STATE_MENU_ENGINE && cur_id == MENU_ITEM_ENGINE_SLAB_POOL) {
+    int heap_slots = 0, win_limit = 0;
+    const int loadable = menuPoolCapacity(heap_slots, win_limit);
     const unsigned slot_bytes = (unsigned)sizeof(SubChunk);
     if (cfg.max_pool_slots) {
       const unsigned estimate = (unsigned)cfg.max_pool_slots * slot_bytes;
-      platformLog("[MEM] Slab cap: %u KB | heap %u KB\n",
-                  (estimate + 1023U) / 1024U, (unsigned)(platformFreeHeap() / 1024U));
+      platformLog("[MEM] Slab cap: %u KB | max %d/%d slots | heap %u KB\n",
+                  (estimate + 1023U) / 1024U, loadable, heap_slots, (unsigned)(platformFreeHeap() / 1024U));
     } else {
-      platformLog("[MEM] Slab cap: AUTO | heap %u KB\n",
-                  (unsigned)(platformFreeHeap() / 1024U));
+      platformLog("[MEM] Slab cap: AUTO | max %d/%d slots | heap %u KB\n",
+                  loadable, heap_slots, (unsigned)(platformFreeHeap() / 1024U));
     }
-  } else if (app_state == STATE_MENU_ENGINE && menu_cursor == 1) {
+  } else if (app_state == STATE_MENU_ENGINE && cur_id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE) {
+    int heap_slots = 0, win_limit = 0;
+    const int loadable = menuPoolCapacity(heap_slots, win_limit);
+    platformLog("[MEM] Horiz %uX%u | max %d/%d slots (%d in heap)\n",
+                (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U, loadable, win_limit, heap_slots);
+  } else if (app_state == STATE_MENU_ENGINE && cur_id == MENU_ITEM_ENGINE_REGION_CACHE) {
     platformLog("[MEM] Region cache: %u | %u B\n",
                 (unsigned)regionstore::configuredCache(), (unsigned)regionstore::cacheBytes());
-  } else if (app_state == STATE_MENU_WIFI && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_WIFI_MODE) {
+  } else if (app_state == STATE_MENU_WIFI && cur_id == MENU_ITEM_WIFI_MODE) {
     if (cfg.wifi_mode == 0) platformLog("[WIFI] Mode: AP+STA\n");
     else if (cfg.wifi_mode == 1) platformLog("[WIFI] Mode: AP only\n");
     else platformLog("[WIFI] Mode: STA only\n");
-  } else if (app_state == STATE_MENU_WIFI && menuTftItemIdForIndex(menu_cursor) == MENU_ITEM_WIFI_RECONNECT) {
+  } else if (app_state == STATE_MENU_WIFI && cur_id == MENU_ITEM_WIFI_RECONNECT) {
     platformLog("[WIFI] STA: %s\n", ws_ctrl.sta_ip_str);
   }
 }

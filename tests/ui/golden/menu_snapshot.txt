@@ -21,30 +21,31 @@
   2 id=9 label="Continue World" value=- desc="<ESC>[36mLoad saved world session <ESC>[0m from choosen slot."
   3 id=10 label="New World" value=- desc="<ESC>[36mCreate new world.<ESC>[0m The selected slot will be replaced on start."
   4 id=11 label="Back" value=- desc="<null>"
-[NEW_WORLD] count=7 title="NEW WORLD"
+[NEW_WORLD] count=6 title="NEW WORLD"
   0 id=12 label="Preset" value="Riverlands" desc="<ESC>[36mChoose the preset<ESC>[0m of terrain generation. Changes terrain shape and features."
   1 id=13 label="Seed" value="1234ABCD" desc="<ESC>[36mDeterministic seed.<ESC>[0m Same seed and version reproduce the same generated terrain."
-  2 id=14 label="Horiz Size" value="40X40" desc="<ESC>[36mSet the loaded world<ESC>[0m window width and depth. Larger windows use more pool memory."
-  3 id=15 label="Ground Hgt" value="13" desc="<ESC>[36mSet the base terrain height<ESC>[0m in blocks. Affects land height and sky room."
-  4 id=16 label="Water Level" value="7" desc="<ESC>[36mSet water surface height<ESC>[0m in blocks. Keep below the base ground height."
-  5 id=17 label="Start New World" value=- desc="<ESC>[36mGenerate and save the new world.<ESC>[0m The selected save slot will be replaced."
-  6 id=18 label="Back" value=- desc="<null>"
-[ENGINE pool=0] count=7 title="ENGINE SETTINGS"
-  0 id=19 label="Slab Pool" value="Auto" desc="<ESC>[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins."
-  1 id=20 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
-  2 id=21 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
-  3 id=60 label="Stream Budget" value="15 ms" desc="<ESC>[36mTime limit for chunk loads per game tick.<ESC>[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms."
-  4 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
-  5 id=108 label="Chunk Loading" value=- desc="<ESC>[36mHow chunks load and leave memory.<ESC>[0m Load order, unknown chunks, and an On / Off switch for each newer loading part, to compare."
-  6 id=23 label="Back" value=- desc="<null>"
-[ENGINE pool=28] count=7 title="ENGINE SETTINGS"
-  0 id=19 label="Slab Pool" value="28 slots" desc="<ESC>[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins."
-  1 id=20 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
-  2 id=21 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
-  3 id=60 label="Stream Budget" value="15 ms" desc="<ESC>[36mTime limit for chunk loads per game tick.<ESC>[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms."
-  4 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
-  5 id=108 label="Chunk Loading" value=- desc="<ESC>[36mHow chunks load and leave memory.<ESC>[0m Load order, unknown chunks, and an On / Off switch for each newer loading part, to compare."
-  6 id=23 label="Back" value=- desc="<null>"
+  2 id=15 label="Ground Hgt" value="13" desc="<ESC>[36mSet the base terrain height<ESC>[0m in blocks. Affects land height and sky room."
+  3 id=16 label="Water Level" value="7" desc="<ESC>[36mSet water surface height<ESC>[0m in blocks. Keep below the base ground height."
+  4 id=17 label="Start New World" value=- desc="<ESC>[36mGenerate and save the new world.<ESC>[0m The selected save slot will be replaced."
+  5 id=18 label="Back" value=- desc="<null>"
+[ENGINE pool=0] count=8 title="ENGINE SETTINGS"
+  0 id=19 label="Slab Pool" value="Auto" desc="<ESC>[36mMax resident 8x8x8 slots.<ESC>[0m Auto: max loadable now: 29 (29 fit in 19 KB heap, 40X40 max 104)."
+  1 id=14 label="Horiz Size" value="40X40" desc="<ESC>[36mSet the loaded world<ESC>[0m window width and depth. Larger windows use more pool memory."
+  2 id=20 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
+  3 id=21 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
+  4 id=60 label="Stream Budget" value="15 ms" desc="<ESC>[36mTime limit for chunk loads per game tick.<ESC>[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms."
+  5 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
+  6 id=108 label="Chunk Loading" value=- desc="<ESC>[36mHow chunks load and leave memory.<ESC>[0m Load order, unknown chunks, and an On / Off switch for each newer loading part, to compare."
+  7 id=23 label="Back" value=- desc="<null>"
+[ENGINE pool=28] count=8 title="ENGINE SETTINGS"
+  0 id=19 label="Slab Pool" value="28 slots" desc="<ESC>[36mMax resident 8x8x8 slots.<ESC>[0m Cap 28; max loadable now: 28 (29 fit in 19 KB heap, 40X40 max 104)."
+  1 id=14 label="Horiz Size" value="40X40" desc="<ESC>[36mSet the loaded world<ESC>[0m window width and depth. Larger windows use more pool memory."
+  2 id=20 label="Region Cache" value="2" desc="<ESC>[0mSet cached region entries.<ESC>[0m More entries reduce disk reads but use RAM."
+  3 id=21 label="Chunk Steps" value="4/tick" desc="<ESC>[36mChunk loads per game tick.<ESC>[0m Higher fills the world faster but each tick takes longer. Default 4."
+  4 id=60 label="Stream Budget" value="15 ms" desc="<ESC>[36mTime limit for chunk loads per game tick.<ESC>[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms."
+  5 id=22 label="Retry Steps" value="2/tick" desc="<ESC>[36mRetries of failed chunks per tick.<ESC>[0m Taken from the load steps. 0 turns retries off. Default 2."
+  6 id=108 label="Chunk Loading" value=- desc="<ESC>[36mHow chunks load and leave memory.<ESC>[0m Load order, unknown chunks, and an On / Off switch for each newer loading part, to compare."
+  7 id=23 label="Back" value=- desc="<null>"
 [RENDER renderer_mode=0 fog=0] count=8 title="RENDER SETTINGS"
   0 id=24 label="FOV" value="72%" desc="<ESC>[36mChanges camera projection.<ESC>[0m Wider view shows more surroundings."
   1 id=25 label="Ray Steps" value="44" desc="<ESC>[0mHigher values trace rays farther. More work per pixel; lower is faster."
@@ -228,46 +229,40 @@
 [NEW_WORLD cursor 1 adj+] -> state=NEW_WORLD cursor=1 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCE
 [NEW_WORLD cursor 2 select] -> state=NEW_WORLD cursor=2 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=6 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+    cfg slot=0 mode=0 preset=4 cols=5 ground=14 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [NEW_WORLD cursor 2 adj-] -> state=NEW_WORLD cursor=2 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=4 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 2 adj+] -> state=NEW_WORLD cursor=2 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=6 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 3 select] -> state=NEW_WORLD cursor=3 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=14 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 3 adj-] -> state=NEW_WORLD cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=12 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 3 adj+] -> state=NEW_WORLD cursor=3 show_log=0 show_file_log=0 dirty=1
+[NEW_WORLD cursor 2 adj+] -> state=NEW_WORLD cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=14 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 4 select] -> state=NEW_WORLD cursor=4 show_log=0 show_file_log=0 dirty=1
+[NEW_WORLD cursor 3 select] -> state=NEW_WORLD cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=8 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 4 adj-] -> state=NEW_WORLD cursor=4 show_log=0 show_file_log=0 dirty=1
+[NEW_WORLD cursor 3 adj-] -> state=NEW_WORLD cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=6 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 4 adj+] -> state=NEW_WORLD cursor=4 show_log=0 show_file_log=0 dirty=1
+[NEW_WORLD cursor 3 adj+] -> state=NEW_WORLD cursor=3 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=8 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 5 select] SKIPPED (starts a world)
+[NEW_WORLD cursor 4 select] SKIPPED (starts a world)
+[NEW_WORLD cursor 4 adj-] -> state=NEW_WORLD cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+[NEW_WORLD cursor 4 adj+] -> state=NEW_WORLD cursor=4 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+[NEW_WORLD cursor 5 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [NEW_WORLD cursor 5 adj-] -> state=NEW_WORLD cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [NEW_WORLD cursor 5 adj+] -> state=NEW_WORLD cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 6 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 6 adj-] -> state=NEW_WORLD cursor=6 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 6 adj+] -> state=NEW_WORLD cursor=6 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 0 select] -> state=ENGINE cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=24 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 0 adj-] -> state=ENGINE cursor=0 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=144 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=252 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 0 adj+] -> state=ENGINE cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=24 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 1 select] -> state=ENGINE cursor=1 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+    cfg slot=0 mode=0 preset=4 cols=6 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 1 adj-] -> state=ENGINE cursor=1 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+    cfg slot=0 mode=0 preset=4 cols=4 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 1 adj+] -> state=ENGINE cursor=1 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+    cfg slot=0 mode=0 preset=4 cols=6 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 2 select] -> state=ENGINE cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 2 adj-] -> state=ENGINE cursor=2 show_log=0 show_file_log=0 dirty=1
@@ -286,17 +281,23 @@
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 4 adj+] -> state=ENGINE cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[ENGINE cursor 5 select] -> state=CHUNK_LOADING cursor=0 show_log=0 show_file_log=0 dirty=1
+[ENGINE cursor 5 select] -> state=ENGINE cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 5 adj-] -> state=ENGINE cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 5 adj+] -> state=ENGINE cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
-[ENGINE cursor 6 select] -> state=MAIN cursor=1 show_log=0 show_file_log=0 dirty=1
+[ENGINE cursor 6 select] -> state=CHUNK_LOADING cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 6 adj-] -> state=ENGINE cursor=6 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 6 adj+] -> state=ENGINE cursor=6 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+[ENGINE cursor 7 select] -> state=MAIN cursor=1 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+[ENGINE cursor 7 adj-] -> state=ENGINE cursor=7 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
+[ENGINE cursor 7 adj+] -> state=ENGINE cursor=7 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
 [RENDER cursor 0 select] -> state=RENDER cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=76 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=0 order=1 seed=1234ABCD
@@ -755,7 +756,7 @@
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=1 order=0 seed=1234ABCD
 [CHUNK_LOADING cursor 6 adj+] -> state=CHUNK_LOADING cursor=6 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=1 order=0 seed=1234ABCD
-[CHUNK_LOADING cursor 7 select] -> state=ENGINE cursor=5 show_log=0 show_file_log=0 dirty=1
+[CHUNK_LOADING cursor 7 select] -> state=ENGINE cursor=6 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=1 order=0 seed=1234ABCD
 [CHUNK_LOADING cursor 7 adj-] -> state=CHUNK_LOADING cursor=7 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=5 ground=13 water=7 pool=0 fov=72 steps=44 fog=1 cross=1 interlace=1 rmode=0 plane=32 unk=1 order=0 seed=1234ABCD
@@ -765,8 +766,8 @@
 ## Cursor wrap
 [MAIN] count=7 up-from-0 -> 6, down-from-last -> 0
 [PLAY] count=5 up-from-0 -> 4, down-from-last -> 0
-[NEW_WORLD] count=7 up-from-0 -> 6, down-from-last -> 0
-[ENGINE] count=7 up-from-0 -> 6, down-from-last -> 0
+[NEW_WORLD] count=6 up-from-0 -> 5, down-from-last -> 0
+[ENGINE] count=8 up-from-0 -> 7, down-from-last -> 0
 [RENDER] count=8 up-from-0 -> 7, down-from-last -> 0
 [DISPLAY] count=4 up-from-0 -> 3, down-from-last -> 0
 [WIFI] count=5 up-from-0 -> 4, down-from-last -> 0
