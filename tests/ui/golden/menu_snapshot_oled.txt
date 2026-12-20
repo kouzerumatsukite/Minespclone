@@ -97,7 +97,7 @@
 [CHUNK_LOADING c3] row1="Predict empty. Chunks above anything the world can place load as empty air without the generato" (334px) row2="" (0px) maxT=321 hash_start=5627D2C8 hash_end=07455644
 [CHUNK_LOADING c4] row1="View eviction. A full pool drops chunks not seen lately and outside the view first, clean befor" (324px) row2="" (0px) maxT=352 hash_start=6B607E74 hash_end=BA8671EF
 [CHUNK_LOADING c5] row1="Edge pre-save. Edits near the window edge are saved in the background before moving drops them," (339px) row2="" (0px) maxT=319 hash_start=067FC091 hash_end=88756D53
-[CHUNK_LOADING c6] row1="Prefetch pause. What a full pool just dropped is not loaded back ahead for 6 s, unless you or t" (326px) row2="" (0px) maxT=347 hash_start=586F1816 hash_end=82FB5213
+[CHUNK_LOADING c6] row1="Prefetch pause. A full pool does not load back for 1-2 s what it just dropped, nor drop a fresh" (326px) row2="" (0px) maxT=419 hash_start=CDF9BADD hash_end=9A2DE1D6
 [CHUNK_LOADING c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=43D84AD6 hash_end=43D84AD6
 
 ## Marquee timeline (RENDER page, cursor 3)

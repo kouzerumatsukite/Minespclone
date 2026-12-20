@@ -148,7 +148,7 @@
   3 id=110 label="Predict Empty" value="On" desc="<ESC>[36mPredict empty.<ESC>[0m Chunks above anything the world can place load as empty air without the generator. <ESC>[97mOff<ESC>[0m: every chunk is generated."
   4 id=111 label="View Evict" value="On" desc="<ESC>[36mView eviction.<ESC>[0m A full pool drops chunks not seen lately and outside the view first, clean before edited. <ESC>[97mOff<ESC>[0m: the farthest goes, as Nearest."
   5 id=112 label="Edge Pre-save" value="On" desc="<ESC>[36mEdge pre-save.<ESC>[0m Edits near the window edge are saved in the background before moving drops them, so a move saves less at once."
-  6 id=113 label="Prefetch Pause" value="On" desc="<ESC>[36mPrefetch pause.<ESC>[0m What a full pool just dropped is not loaded back ahead for 6 s, unless you or the screen need it. Stops load / drop loops."
+  6 id=113 label="Prefetch Pause" value="On" desc="<ESC>[36mPrefetch pause.<ESC>[0m A full pool does not load back for 1-2 s what it just dropped, nor drop a fresh load; only the chunks around you skip the wait. Stops load / drop loops."
   7 id=114 label="Back" value=- desc="<null>"
 
 ## Actions (select = Enter, adj = Left/Right)
