@@ -346,6 +346,18 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
           if (trunk < 3) continue;
           if (h + trunk + 2 > top) top = h + trunk + 2;
         }
+      if (generatorVersion >= 8 && (cfg.world_preset == 5 || cfg.world_preset == 8)) {
+        for (int cz = noiseCell((int)bz, 4); cz <= noiseCell((int)bz + 7, 4); ++cz)
+          for (int cx = noiseCell((int)bx, 4); cx <= noiseCell((int)bx + 7, 4); ++cx) {
+            const uint32_t pos = hash2d(cx, cz, fieldSeed(2010));
+            const int wx = cx * 4 + int(pos % 3U), wz = cz * 4 + int((pos >> 4) % 3U);
+            if (wx < bx || wx > bx + 7 || wz < bz || wz > bz + 7) continue;
+            const int h = terrainHeight(wx, wz);
+            if (h <= cfg.water_level || h >= 28) continue;
+            const int ch = cactusHeightAt(wx, wz, h, active_world_h);
+            if (ch >= 1 && h + ch > top) top = h + ch;
+          }
+      }
     } else if (high + 6 > top) top = high + 6;
   }
   if (top > 254) top = 254;

@@ -137,3 +137,6 @@ g++ -std=gnu++17 -w -O0 -DMINESPCLONE_AP_SSID='"Rename-Test-AP"' -DMINESPCLONE_H
 g++ -std=gnu++17 -w -O1 -DTEXEL_CACHE_STATS=1 tests/cpp/texel_cache_test.cpp -o "$T/minespclone_texel_cache"   # V63ht
 "$T/minespclone_texel_cache" > "$T/texel_cache.log" 2>&1 || { grep -v "^\[" "$T/texel_cache.log" | tail -20; exit 1; }
 grep "all views\|texel_cache_test" "$T/texel_cache.log"
+g++ -std=gnu++17 -w -O1 tests/cpp/glass_cactus_test.cpp -o "$T/minespclone_glass_cactus" -lm   # VNEXT
+mkdir -p "$T/glass_cactus" && (cd "$T/glass_cactus" && "$T/minespclone_glass_cactus" > "$T/glass_cactus.log" 2>&1) || { cat "$T/glass_cactus.log"; exit 1; }
+grep "^\[GLASS-CACTUS\]" "$T/glass_cactus.log"
