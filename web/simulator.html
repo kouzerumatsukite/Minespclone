@@ -25,19 +25,25 @@
   <main class="wrap">
     <section class="stage">
       <div class="toolbar">
-        <div class="toolbar-row">
+        <div class="toolbar-row" role="group" aria-label="Device">
+          <div class="group">
+            <span class="label">RAM</span>
+            <button data-ram="0">ESP8266 WiFi</button><button data-ram="1">ESP8266 NoWiFi</button><button data-ram="2">ESP32</button>
+          </div>
+          <button id="toggleNoSdk" type="button" title="Toggle WASI sim-nosdk.js runtime (?nosdk=1)">NoSDK</button>
+        </div>
+        <div class="toolbar-row" role="group" aria-label="Screen">
           <div class="group">
             <span class="label">Display</span>
             <button data-screen="0">TFT</button><button data-screen="1">OLED</button><button data-screen="2">OLED + TFT</button>
           </div>
           <div class="group">
-            <span class="label">RAM</span>
-            <button data-ram="0">ESP8266 WiFi</button><button data-ram="1">ESP8266 NoWiFi</button><button data-ram="2">ESP32</button>
-          </div>
-          <div class="group">
             <span class="label">Zoom</span>
             <button data-zoom="fit">Fit</button><button data-zoom="3">3×</button><button data-zoom="4">4×</button><button data-zoom="5">5×</button>
           </div>
+        </div>
+        <div class="toolbar-row" role="group" aria-label="Controls">
+          <button id="backMenu" type="button" title="Save &amp; return to main menu (M)">Back to Menu</button>
           <div class="group">
             <span class="label" aria-hidden="true">Look</span>
             <div class="look-modes" role="group" aria-label="Camera controls">
@@ -56,11 +62,7 @@
               </button>
             </div>
           </div>
-          <div class="group">
-            <button id="backMenu" type="button" title="Save &amp; return to main menu (M)">Back to Menu</button>
-            <button id="toggleTouch" type="button">Touch</button>
-            <button id="toggleNoSdk" type="button" title="Toggle WASI sim-nosdk.js runtime (?nosdk=1)">NoSDK</button>
-          </div>
+          <button id="toggleTouch" type="button">Touch</button>
         </div>
         <p id="status" class="muted">Loading…</p>
       </div>
@@ -274,7 +276,7 @@
       const img = ctx.createImageData(canvas.width, canvas.height);
       const ramLabel = ['ESP8266 WiFi (31K)', 'ESP8266 NoWiFi (65K)', 'ESP32 (320K)'][ramProfile];
       const label = ['TFT 128×128', 'OLED 128×64', 'OLED + TFT'][screenKind] + ' · ' + ramLabel;
-      say(label + ' · choose how to look in the toolbar');
+      say(label);
       if (useIdbfs) {
         syncTimer = setInterval(() => { if (!syncing && !restarting && gen === bootGen) sync(false); }, 5000);
       }

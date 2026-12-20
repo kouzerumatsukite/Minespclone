@@ -8,6 +8,14 @@ const createSim = require('../../web/sim.js');
 
 const web = path.resolve(__dirname, '../../web');
 const html = fs.readFileSync(path.join(web, 'simulator.html'), 'utf8');
+const toolbar = html.slice(html.indexOf('<div class="toolbar">'), html.indexOf('<p id="status"'));
+const controls = toolbar.slice(toolbar.indexOf('aria-label="Controls"'));
+assert.deepEqual([...controls.matchAll(/<button id="([^"]+)"/g)].map(match => match[1]),
+  ['backMenu', 'lookLock', 'lookDrag', 'toggleTouch'], 'controls row and keyboard tab order');
+assert.match(toolbar.slice(0, toolbar.indexOf('aria-label="Screen"')),
+  /aria-label="Device"[\s\S]*data-ram[\s\S]*id="toggleNoSdk"/);
+assert.match(toolbar.slice(toolbar.indexOf('aria-label="Screen"'), toolbar.indexOf('aria-label="Controls"')),
+  /data-screen[\s\S]*data-zoom/);
 const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 const wasmBinary = fs.readFileSync(path.join(web, 'sim.wasm'));
 const storageKey = 'minespclone:sim:look';
