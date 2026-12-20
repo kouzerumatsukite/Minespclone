@@ -352,7 +352,7 @@
     <div class="limit-sliders">
       <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="255" step="1" value="255" disabled><input id="maxStepsValue" aria-label="Exact maxSteps value" type="number" min="1" max="255" step="1" value="255"></label>
       <label class="limit-slider" for="maxSlots"><span>Max pool slots</span><input id="maxSlots" type="range" min="16" max="3844" step="1" value="2048" disabled><input id="maxSlotsValue" aria-label="Exact maxSlots value" type="number" min="16" max="3844" step="1" value="2048"></label>
-      <label class="limit-slider" for="worldCols"><span>World window (chunks/side; 31 = 3,844 subchunks)</span><input id="worldCols" type="range" min="4" max="31" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="31" step="1" value="31"></label>
+      <label class="limit-slider" for="worldCols"><span>World window (chunks/side; 63 = 15,876 subchunks)</span><input id="worldCols" type="range" min="4" max="63" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="63" step="1" value="31"></label>
     </div>
     <div class="limit-sliders">
       <label class="limit-slider" for="fov"><span>FOV scale (%)</span><input id="fov" type="range" min="56" max="96" step="1" value="72"><input id="fovValue" aria-label="Exact fov value" type="number" min="56" max="96" step="1" value="72"></label>
@@ -409,7 +409,7 @@
 
 <script src="lab.js?v=V63hr"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
 <script src="chunk_inspector.js?v=V64at"></script><!-- version query: a new release is not served from the browser cache -->
-<script src="scene.js"></script>
+<script src="scene.js?v=VNEXT"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
 let originalRayPlotLegend;
@@ -1824,7 +1824,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
 }
 (async () => {
   try {
-    wasmBytes = await (await fetch('engine.wasm')).arrayBuffer();
+    wasmBytes = await (await fetch('engine.wasm?v=VNEXT')).arrayBuffer();
     lab = await createLab(wasmBytes, localStorage);
     const saved=readPreferences();
     const bootScene=!saved?bootstrapDefaultScene():null;

@@ -42,7 +42,7 @@ static constexpr int HUD_H        = 16;
 static constexpr int VIEW_H       = SCREEN_H - HUD_H;
 static constexpr int STRIP_LINES  = 1;
 #if defined(ENGINE_BROWSER_LIMITS)
-static constexpr int MAX_COLS_XZ = 31;
+static constexpr int MAX_COLS_XZ = 63;
 static constexpr int MAX_POOL_SLOTS = 3844;
 using PoolSlot = uint16_t;
 #elif defined(SIM_UNLOCKED_RAM)

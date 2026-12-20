@@ -1359,23 +1359,43 @@ static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, f
 // V42: one resizable workspace shared by both Plane Sweep specializations.
 // Only the main loop owns this buffer; WebSocket callbacks never resize it.
 // Experimental layout switch: 0 = original AoS, 1 = contiguous SoA.
-// Allocate exactly 32 bytes per lane, in one typed allocation. Each field
-// occupies a contiguous array, with no aliasing or alignment assumptions.
+// Allocate each layout as one typed allocation. SoA fields occupy contiguous
+// arrays, with no aliasing or alignment assumptions.
+// Render Lab can address 504 blocks per axis; retain the original cache and
+// lane footprint on firmware and other targets.
+#if defined(ENGINE_BROWSER_LIMITS)
+using PlaneResume = uint16_t;
+using PlaneCacheWord = uint64_t;
+static constexpr unsigned PLANE_COORD_BITS = 16;
+#else
+using PlaneResume = uint8_t;
+using PlaneCacheWord = uint32_t;
+static constexpr unsigned PLANE_COORD_BITS = 8;
+#endif
+static_assert(MAX_COLS_XZ*CHUNK_W < (1U << PLANE_COORD_BITS) &&
+              MAX_SUB_Y*8 < (1U << PLANE_COORD_BITS), "packed cache coordinates exceed range");
+static inline __attribute__((always_inline)) PlaneCacheWord planeVoxelKey(int m,int n,int y) {
+  return (PlaneCacheWord(m) << (8 + 2*PLANE_COORD_BITS)) |
+         (PlaneCacheWord(n) << (8 + PLANE_COORD_BITS)) | (PlaneCacheWord(y) << 8);
+}
+
 template<unsigned W> struct PlaneLaneStorage {
   int32_t tm[W], tn[W], ty[W], dm[W], dn[W], t[W];
   int16_t n[W], y[W];
   int8_t sn[W];
-  uint8_t axis[W], steps[W], resume[W];
+  uint8_t axis[W], steps[W];
+  PlaneResume resume[W];
 };
-static_assert(sizeof(PlaneLaneStorage<4>)==32*4, "unexpected SoA layout");
-static_assert(sizeof(PlaneLaneStorage<8>)==32*8, "unexpected SoA layout");
-static_assert(sizeof(PlaneLaneStorage<16>)==32*16, "unexpected SoA layout");
-static_assert(sizeof(PlaneLaneStorage<32>)==32*32, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<4>)==(31+sizeof(PlaneResume))*4, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<8>)==(31+sizeof(PlaneResume))*8, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<16>)==(31+sizeof(PlaneResume))*16, "unexpected SoA layout");
+static_assert(sizeof(PlaneLaneStorage<32>)==(31+sizeof(PlaneResume))*32, "unexpected SoA layout");
 struct PlaneLaneView {
   int32_t *tm, *tn, *ty, *dm, *dn, *t;
   int16_t *n, *y;
   int8_t *sn;
-  uint8_t *axis, *steps, *resume;
+  uint8_t *axis, *steps;
+  PlaneResume *resume;
 };
 static void *plane_lanesSoA=nullptr;
 static unsigned plane_lane_capacitySoA=0;
@@ -1427,9 +1447,10 @@ struct PlaneLane {
   int32_t tm,tn,ty,dm,dn,t;
   int16_t n,y;
   int8_t sn;
-  uint8_t axis,steps,resume;
+  uint8_t axis,steps;
+  PlaneResume resume;
 };
-static_assert(sizeof(PlaneLane)==32, "unexpected lane layout");
+static_assert(sizeof(PlaneLane)==(sizeof(PlaneResume)==1?32:36), "unexpected lane layout");
 static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
 static PlaneLane *plane_lanesAoS=nullptr;
 static unsigned plane_lane_capacityAoS=0;
@@ -1490,8 +1511,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
   if(!plane_lanesSoA || plane_lane_capacitySoA!=(unsigned)width) {bench_render_failed=true; return;}
   const PlaneLaneView lanes=planeLaneView(width);
 
-  static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
-  uint32_t cache[8];
+  PlaneCacheWord cache[8];
 #if PLANE_CACHE_STATS
   uint32_t hits=0, misses=0;
 #endif
@@ -1548,7 +1568,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
         lanes.ty[i]=firstY;
         lanes.n[i]=(xmajor?oz:ox)>>FP_SHIFT; lanes.y[i]=oy>>FP_SHIFT;
         lanes.sn[i]=minor<0?-1:1; lanes.t[i]=0; lanes.axis[i]=0; lanes.steps[i]=0;
-        lanes.resume[i]=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
+        lanes.resume[i]=(PlaneResume)((xmajor?ox:oz)>>FP_SHIFT);
       }
 #if TRAVERSAL_PROFILE
       const uint32_t traversalStart=platformMicros();
@@ -1587,10 +1607,10 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               const int x=xm?m:lanes.n[i],z=xm?lanes.n[i]:m,y=lanes.y[i];
               const int lx=x&7,ly=y&7,lz=z&7;
               uint8_t block=0;
-              const uint32_t key=(uint32_t(m)<<24)|(uint32_t(lanes.n[i])<<16)|(uint32_t(y)<<8);
+              const PlaneCacheWord key=planeVoxelKey(m,lanes.n[i],y);
               const unsigned index=(unsigned(lanes.n[i])*5U+unsigned(y))&7U;
-              const uint32_t entry=cache[index];
-              const bool hit=(entry&0xffffff00U)==key;
+              const PlaneCacheWord entry=cache[index];
+              const bool hit=(entry & ~PlaneCacheWord(0xff))==key;
               PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
               if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,lanes.t[i],block,lanes.t[i],0);}
 #if PLANE_CACHE_STATS
@@ -1745,7 +1765,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
             if(Jump && pending.test(i)) {
               if((unsigned)laneM>=boundM) pending.clear(i);
               else {
-                lanes.resume[i]=(uint8_t)laneM;
+                lanes.resume[i]=(PlaneResume)laneM;
                 if(sm>0 ? laneM<nextM : laneM>nextM) nextM=laneM;
               }
             }
@@ -1785,8 +1805,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
   if(!plane_lanesAoS || plane_lane_capacityAoS!=(unsigned)width) {bench_render_failed=true; return;}
   PlaneLane *lanes=plane_lanesAoS;
 
-  static_assert(MAX_COLS_XZ*CHUNK_W<=255 && MAX_SUB_Y*8<=255, "packed cache coordinates exceed byte range");
-  uint32_t cache[8];
+  PlaneCacheWord cache[8];
 #if PLANE_CACHE_STATS
   uint32_t hits=0, misses=0;
 #endif
@@ -1844,7 +1863,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
         a.ty=firstY;
         a.n=(xmajor?oz:ox)>>FP_SHIFT; a.y=oy>>FP_SHIFT;
         a.sn=minor<0?-1:1; a.t=0; a.axis=0; a.steps=0;
-        a.resume=(uint8_t)((xmajor?ox:oz)>>FP_SHIFT);
+        a.resume=(PlaneResume)((xmajor?ox:oz)>>FP_SHIFT);
       }
 #if TRAVERSAL_PROFILE
       const uint32_t traversalStart=platformMicros();
@@ -1884,10 +1903,10 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               const int x=xm?m:a.n,z=xm?a.n:m,y=a.y;
               const int lx=x&7,ly=y&7,lz=z&7;
               uint8_t block=0;
-              const uint32_t key=(uint32_t(m)<<24)|(uint32_t(a.n)<<16)|(uint32_t(y)<<8);
+              const PlaneCacheWord key=planeVoxelKey(m,a.n,y);
               const unsigned index=(unsigned(a.n)*5U+unsigned(y))&7U;
-              const uint32_t entry=cache[index];
-              const bool hit=(entry&0xffffff00U)==key;
+              const PlaneCacheWord entry=cache[index];
+              const bool hit=(entry & ~PlaneCacheWord(0xff))==key;
               PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
               if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,a.t,block,a.t,0);}
 #if PLANE_CACHE_STATS
@@ -2042,7 +2061,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
             if(Jump && pending.test(i)) {
               if((unsigned)laneM>=boundM) pending.clear(i);
               else {
-                a.resume=(uint8_t)laneM;
+                a.resume=(PlaneResume)laneM;
                 if(sm>0 ? laneM<nextM : laneM>nextM) nextM=laneM;
               }
             }
