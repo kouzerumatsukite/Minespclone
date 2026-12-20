@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 0 safety checks
-summary: Run the host and JavaScript suites on pull requests and reject nosdk8266 IRAM growth. Record six firmware baselines and check that the UI harness detects a changed snapshot.
----
+# V64az — Refactor v2 Phase 0 safety checks
+
+**Timestamp:** 2026-12-21 06:32 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The new workflow builds Render Lab from source and runs the JavaScript tests in a scratch tree. Parity tests use the PR base engine. The cross-version test can still run against extracted historical builds. The C++ runner isolates tests that overwrite saves and leaves special build flags to the UI suite.
 
 Host adapters now match the current storage and display interfaces. Menu ID validation covers the entries added since Wi-Fi Portal. The menu snapshots are unchanged.

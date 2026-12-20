@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-21 02:12:03 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `9a4448d9e52c` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-21 06:32:20 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `04705b4ff648` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -74,7 +74,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/device_oled_transport.h` | 943 | 21 | OLED framebuffer transport. |
 | `firmware/minespclone/device_ui_keyboard_renderer.h` | 6030 | 130 | Shared on-screen keyboard renderer. |
 | `firmware/minespclone/menu_console.h` | 10555 | 269 | Rolling menu console ring buffer with ANSI colors and history. |
-| `firmware/minespclone/menu_database.h` | 8904 | 262 | Menu page/item IDs, actions, descriptors. |
+| `firmware/minespclone/menu_database.h` | 8973 | 263 | Menu page/item IDs, actions, descriptors. |
 | `firmware/minespclone/menu_tft_descriptions.h` | 39073 | 356 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/fonts.h` | 10338 | 305 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
 | `firmware/minespclone/device_files.h` | 64559 | 988 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
@@ -101,10 +101,10 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `tests/cpp/streaming_failure_test.cpp` | 34044 | 623 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17023 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/ui/ui_harness.cpp` | 21622 | 319 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
-| `tests/ui/run.sh` | 12505 | 146 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
+| `tests/ui/run.sh` | 12592 | 150 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
 | `tools/release_bump.py` | 9968 | 252 | Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml. |
-| `tests/cpp/release_bump_test.sh` | 4500 | 67 | Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments). |
-| `docs/changes/README.md` | 2629 | 54 | Changelog fragment format: PRs add docs/changes/<name>.md instead of bumping the version. |
+| `tests/cpp/release_bump_test.sh` | 4502 | 67 | Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments). |
+| `docs/changes/README.md` | 2631 | 54 | Changelog fragment format: PRs add docs/changes/<name>.md instead of bumping the version. |
 | `tests/ui/web_routes_test.cpp` | 3726 | 53 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
 | `tests/ui/golden/menu_snapshot_oled.txt` | 19411 | 204 | Golden OLED snapshot: shared description rows, marquee travel and framebuffer hashes per page/cursor. |
@@ -116,7 +116,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `tests/ui/mock/ESPAsyncWebServer.h` | 5993 | 88 | Mock AsyncWebServer, AsyncWebSocket and request objects. |
 | `tests/ui/mock/LovyanGFX.hpp` | 6107 | 91 | Mock LovyanGFX display with a 128x128 RGB565 framebuffer and TFT_* colours. |
 | `tests/files/page_test.js` | 11306 | 86 | Node test of the /files page script: R55 inspector, export completeness, display cap boundaries, map import. |
-| `tests/cpp/native_test.cpp` | 26247 | 362 | Main native engine regression suite. |
+| `tests/cpp/native_test.cpp` | 27598 | 382 | Main native engine regression suite. |
 | `build-wasm.sh` | 2452 | 83 | Build the WASM simulator. |
 | `run-webserver.bat` | 100 | 4 | Serve the web/ folder locally. |
 
@@ -214,9 +214,9 @@ pixel:41, OledMenuCanvas:42, OledMenuItem:51, oledMenuFontPixel:317, renderOledM
 
 MenuConsole:10
 
-### `firmware/minespclone/menu_database.h` (262 lines)
+### `firmware/minespclone/menu_database.h` (263 lines)
 
-MenuPageId:21, MenuItemId:47, MenuAction:186, MenuParamType:194, MenuActionParam:207, MenuDescriptor:214, menuDatabaseRead:225, menuDatabaseReadChar:236, menuDatabaseReadU16:244, menuDatabaseIdValid:259
+MenuPageId:21, MenuItemId:47, MenuAction:187, MenuParamType:195, MenuActionParam:208, MenuDescriptor:215, menuDatabaseRead:226, menuDatabaseReadChar:237, menuDatabaseReadU16:245, menuDatabaseIdValid:260
 
 ### `firmware/minespclone/fonts.h` (305 lines)
 

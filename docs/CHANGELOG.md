@@ -1,3 +1,8 @@
+# V64az — Refactor v2 Phase 0 safety checks
+**Timestamp:** 2026-12-21 06:32 WITA (UTC+08:00)
+Run the host and JavaScript suites on pull requests and reject nosdk8266 IRAM growth. Record six firmware baselines and check that the UI harness detects a changed snapshot.
+Details: [V64az_refactor-v2-safety.md](version_history/V64az_refactor-v2-safety.md)
+
 # V64ay — Build all web WebAssembly targets in CI
 **Timestamp:** 2026-12-21 02:12 WITA (UTC+08:00)
 Relevant pull requests and Pages build Render Lab/Map, Emscripten simulator, and WASI simulator WASM from source.
