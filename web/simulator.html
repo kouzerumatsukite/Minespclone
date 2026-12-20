@@ -38,6 +38,11 @@
             <span class="label">Zoom</span>
             <button data-zoom="fit">Fit</button><button data-zoom="3">3×</button><button data-zoom="4">4×</button><button data-zoom="5">5×</button>
           </div>
+          <div class="group" role="group" aria-label="Camera controls">
+            <span class="label">Look</span>
+            <button id="lookLock" type="button" aria-pressed="false" title="Click the screen to lock the mouse; Esc releases it">Mouse lock</button>
+            <button id="lookDrag" type="button" aria-pressed="false" title="Hold and drag the screen to look without locking the mouse">Drag to look</button>
+          </div>
           <div class="group">
             <button id="backMenu" type="button" title="Save &amp; return to main menu (M)">Back to Menu</button>
             <button id="toggleTouch" type="button">Touch</button>
@@ -88,7 +93,8 @@
           <tr><td><kbd>E</kbd> <kbd>Q</kbd></td><td>mine / place</td></tr>
           <tr><td><kbd>M</kbd></td><td>menu (or use <b>Back to Menu</b> in toolbar)</td></tr>
           <tr><td><kbd>1</kbd>–<kbd>5</kbd></td><td>block</td></tr>
-          <tr><td>click / touch</td><td>drag or capture mouse to look · Touch button toggles on-screen joystick &amp; actions</td></tr>
+          <tr><td>Look</td><td><b>Mouse lock:</b> click the screen; Esc releases. <b>Drag to look:</b> hold and drag the screen; release to stop.</td></tr>
+          <tr><td>Touch</td><td>drag the screen to look · <b>Touch</b> shows the joystick and actions, including Mine and Place</td></tr>
         </table>
         <p class="note">Worlds, logs and settings are kept in this browser (IndexedDB). Grey OLED: Experimental &gt; OLED Special Mode &gt; Grey Gameplay (OLED display).</p>
       </div>
@@ -255,7 +261,7 @@
       const img = ctx.createImageData(canvas.width, canvas.height);
       const ramLabel = ['ESP8266 WiFi (31K)', 'ESP8266 NoWiFi (65K)', 'ESP32 (320K)'][ramProfile];
       const label = ['TFT 128×128', 'OLED 128×64', 'OLED + TFT'][screenKind] + ' · ' + ramLabel;
-      say(label + (touchVisible ? ' · drag screen to look · joystick & buttons below' : ' · click the screen for the mouse, keys as listed'));
+      say(label + ' · choose how to look in the toolbar');
       if (useIdbfs) {
         syncTimer = setInterval(() => { if (!syncing && !restarting && gen === bootGen) sync(false); }, 5000);
       }
@@ -380,7 +386,7 @@
   // ---- input (as the web controller: server.h KEY_BITS)
   const KEY_BITS = { KeyW:1, KeyS:2, KeyA:4, KeyD:8, Space:16, Enter:16, NumpadEnter:16, ShiftLeft:32, ShiftRight:32,
                      ArrowLeft:64, ArrowRight:128, ArrowUp:256, ArrowDown:512 };
-  const typing = e => /INPUT|TEXTAREA|SELECT/.test(e.target.tagName);
+  const typing = e => /INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName);
   addEventListener('keydown', e => {
     if (!M || typing(e) || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code === 'KeyE') { M._sim_mine(); e.preventDefault(); return; }
@@ -391,34 +397,65 @@
     if (b) { e.preventDefault(); if (!e.repeat) { kbKeys |= b; pushKeys(); } }
   });
   addEventListener('keyup', e => { const b = KEY_BITS[e.code]; if (M && b) { kbKeys &= ~b; pushKeys(); } });
-  addEventListener('blur', () => { kbKeys = 0; touchBtnKeys = 0; resetJoy(); lookId = null; pushKeys(); });
+  addEventListener('blur', () => { kbKeys = 0; touchBtnKeys = 0; resetJoy(); endLookDrag(); pushKeys(); });
 
-  let lookId = null, lookX = 0, lookY = 0;
+  const lookModeKey = 'minespclone:sim:look';
+  const lookButtons = { lock: $('lookLock'), drag: $('lookDrag') };
+  let lookMode, lookId = null, lookX = 0, lookY = 0;
+  function endLookDrag() {
+    const id = lookId;
+    lookId = null;
+    canvas.classList.remove('look-dragging');
+    if (id !== null && canvas.hasPointerCapture(id)) canvas.releasePointerCapture(id);
+  }
+  function setLookMode(mode) {
+    endLookDrag();
+    lookMode = mode;
+    canvas.classList.toggle('look-drag', mode === 'drag');
+    for (const [value, button] of Object.entries(lookButtons)) {
+      const active = value === mode;
+      button.classList.toggle('on', active);
+      button.setAttribute('aria-pressed', String(active));
+    }
+    if (mode === 'drag' && document.pointerLockElement === canvas) document.exitPointerLock();
+  }
+  const savedLookMode = storeGet(lookModeKey, '');
+  setLookMode(savedLookMode === 'drag' || savedLookMode === 'lock' ? savedLookMode : isTouchDevice ? 'drag' : 'lock');
+  for (const [mode, button] of Object.entries(lookButtons)) {
+    button.onclick = () => { setLookMode(mode); storeSet(lookModeKey, mode); };
+  }
+  document.addEventListener('pointerlockchange', () => {
+    if (document.pointerLockElement !== canvas) return;
+    endLookDrag();
+    // A pending lock request may complete after the player switched to Drag.
+    if (lookMode === 'drag') document.exitPointerLock();
+  });
+  function startLookDrag(e) {
+    if (lookId !== null || e.button !== 0) return;
+    e.preventDefault();
+    lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
+    canvas.setPointerCapture(lookId);
+    canvas.classList.add('look-dragging');
+  }
   canvas.addEventListener('pointerdown', e => {
     canvas.focus();
     if (!M) return;
-    if (e.pointerType === 'touch') {
-      if (lookId === null) {
-        e.preventDefault(); lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
-        canvas.setPointerCapture(lookId);
-      }
+    if (e.pointerType === 'touch') { startLookDrag(e); return; }
+    if (e.button === 2) { M._sim_place(); return; }
+    if (e.button !== 0) return;
+    if (lookMode === 'lock' && document.pointerLockElement === canvas) {
+      M._sim_mine();
       return;
     }
-    if (document.pointerLockElement === canvas) {
-      if (e.button === 0) M._sim_mine(); else if (e.button === 2) M._sim_place();
-      return;
-    }
-    try { canvas.requestPointerLock?.(); } catch {}
-    if (e.button === 0) {
-      lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
-      canvas.setPointerCapture(lookId);
-    } else if (e.button === 2) {
-      M._sim_place();
+    startLookDrag(e);
+    if (lookMode === 'lock') {
+      // Keep drag available if the platform refuses pointer lock.
+      try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch {}
     }
   });
   canvas.addEventListener('pointermove', e => {
     if (!M) return;
-    if (document.pointerLockElement === canvas) {
+    if (lookMode === 'lock' && e.pointerType !== 'touch' && document.pointerLockElement === canvas) {
       M._sim_look(Math.round(e.movementX * 3.2), Math.round(-e.movementY * 2.8));
     } else if (e.pointerId === lookId) {
       const dx = e.clientX - lookX, dy = e.clientY - lookY;
@@ -427,7 +464,7 @@
     }
   });
   for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
-    canvas.addEventListener(type, e => { if (e.pointerId === lookId) lookId = null; });
+    canvas.addEventListener(type, e => { if (e.pointerId === lookId) endLookDrag(); });
   }
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   $('serialIn').addEventListener('keydown', e => {

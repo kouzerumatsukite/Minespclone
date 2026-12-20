@@ -60,6 +60,8 @@ canvas {
   outline: none;
   touch-action: none;
 }
+#screen.look-drag { cursor: grab; }
+#screen.look-drag.look-dragging { cursor: grabbing; }
 
 .toolbar {
   width: 100%;
