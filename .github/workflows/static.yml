@@ -436,57 +436,13 @@ jobs:
             out/minespclone_nosdk32_*mhz.bin
             out/minespclone_nosdk32_*mhz.zip
 
-  build-sim-wasm:
-    name: Build simulator (sim.js + sim.wasm, Emscripten)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Emscripten
-        uses: mymindstorm/setup-emsdk@v14
-        with:
-          version: 3.1.74
-          actions-cache-folder: emsdk-cache
-
-      - name: Build web/sim.js + web/sim.wasm
-        run: sh build-sim.sh
-
-      - name: Upload simulator
-        uses: actions/upload-artifact@v4
-        with:
-          name: sim-wasm
-          path: |
-            web/sim.js
-            web/sim.wasm
-
-  build-sim-nosdk-wasm:
-    name: Build simulator (sim-nosdk.wasm, WASI)
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Install wasi-sdk 24
-        run: |
-          set -euo pipefail
-          mkdir -p "$HOME/wasi"
-          curl -fsSL "https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-24/wasi-sdk-24.0-x86_64-linux.tar.gz" | tar -xz -C "$HOME/wasi"
-          echo "WASI_SDK_PATH=$HOME/wasi/wasi-sdk-24.0-x86_64-linux" >> "$GITHUB_ENV"
-          echo "$HOME/wasi/wasi-sdk-24.0-x86_64-linux/bin" >> "$GITHUB_PATH"
-
-      - name: Build web/sim-nosdk.wasm
-        run: sh build_sim_nosdk.sh
-
-      - name: Upload simulator (nosdk)
-        uses: actions/upload-artifact@v4
-        with:
-          name: sim-nosdk-wasm
-          path: web/sim-nosdk.wasm
+  build-web-wasm:
+    name: Build all web WASM
+    uses: ./.github/workflows/build-wasm.yaml
 
   deploy:
     name: Assemble manifest & deploy Pages
-    needs: [build-nosdk8266, build-nonos8266, build-arduino-esp8266, build-arduino-esp32, build-arduino-esp32-core2, build-nosdk32, build-sim-wasm, build-sim-nosdk-wasm]
+    needs: [build-nosdk8266, build-nonos8266, build-arduino-esp8266, build-arduino-esp32, build-arduino-esp32-core2, build-nosdk32, build-web-wasm]
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -531,6 +487,15 @@ jobs:
           name: firmware-nosdk32
           path: web/prebuilt
 
+      - name: Remove checkout WASM outputs before assembly
+        run: rm -f web/engine.wasm web/sim.js web/sim.wasm web/sim-nosdk.wasm
+
+      - name: Download Render Lab & Map (engine.wasm)
+        uses: actions/download-artifact@v4
+        with:
+          name: engine-wasm
+          path: web
+
       - name: Download simulator (Emscripten sim.js + sim.wasm)
         uses: actions/download-artifact@v4
         with:
@@ -542,6 +507,12 @@ jobs:
         with:
           name: sim-nosdk-wasm
           path: web
+
+      - name: Require all freshly-built web runtimes
+        run: |
+          for f in engine.wasm sim.js sim.wasm sim-nosdk.js sim-nosdk.wasm; do
+            test -s "web/$f" || { echo "::error::Missing web/$f"; exit 1; }
+          done
 
       - name: Build merged 4 MB nosdk32 emulator images (for esp-emu / esp32sim / QEMU)
         run: |

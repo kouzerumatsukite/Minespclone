@@ -27,6 +27,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| VNEXT: shared WebAssembly CI builds and smoke-tests Render Lab/Map, the Emscripten simulator, and the WASI simulator. Pages uses the three artifacts from the same deployment run. | Web CI / Pages | PR and manual builds; no reliance on checked-in runtime binaries for deployment |
 | V64ax: Render Lab supports 63 chunks per side and 1,024 ray steps, including both Plane renderers and portable scene settings. The 31-chunk default, browser pool cap, and device limits are unchanged. | Render Lab | WASM rebuilt; wide-window resize, render and scene regression tests |
 | V64av: Render Lab console shows local time as HH:mm:ss.SSS in the view, clipboard and TXT output. WASM batches use their browser arrival time. | Render Lab | timestamp, export and toggle regression tests; no firmware changes |
 | 🟡 V64aw: no load / drop swap with Prefetch Pause on: a slot loaded in the last 8..16 frames is only the bubble's to evict, ray demand does not reload what the same tick dropped, and dropped-lately is a window bitmap (view cone and rest wait 1..2 s; was 6 s on an 8-entry ring). From the owner's millisecond log (79 of 83 reloads within 1 s). Host big window (15 cols, 100 slots): reloads within 1 s 108 → 31, holes unchanged; ~280 B DRAM | World streaming | host tests (`residency_path_test` `bigWindowPlay()`, `bash tests/ui/run.sh`); render lab `engine.wasm`; ESP8266 compile and board pending |
