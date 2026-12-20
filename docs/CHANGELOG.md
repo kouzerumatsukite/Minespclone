@@ -1,3 +1,8 @@
+# V64ar — Add a drag-to-look mode to the browser simulator
+**Timestamp:** 2026-12-21 00:27 WITA (UTC+08:00)
+The Device Simulator can hold and drag to look without pointer lock, while keeping desktop Mouse lock available.
+Details: [V64ar_simulator-drag-to-look.md](version_history/V64ar_simulator-drag-to-look.md)
+
 # V64aq — Restore the nosdk32 Pages build
 **Timestamp:** 2026-12-20 23:51 WITA (UTC+08:00)
 Add the bare-metal ESP32 display shim's missing LovyanGFX setWindow method so the shared TFT pixel path compiles.
