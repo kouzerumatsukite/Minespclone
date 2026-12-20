@@ -50,7 +50,7 @@ static constexpr unsigned atlasWoodRing(unsigned x, unsigned y) {
 static constexpr uint8_t atlasWoodTopPixel(unsigned x, unsigned y) {
   return atlasWoodRing(x, y) % 3U == 0 ? 13 : ((atlasWoodRing(x, y) & 1U) ? 20 : 21);
 }
-// V63hk / VNEXT: glass = light frame (22), pale blue pane (25), two white glints (26).
+// V63hk / V64aj: glass = light frame (22), pale blue pane (25), two white glints (26).
 // Cutout transparency in RS_TEXTURE: frame (22) and glints (26) stay opaque; pane (25) and shared
 // faces between adjacent glass blocks let rays pass through in all four renderers.
 static constexpr uint8_t GLASS_PANE_PAL = 25;
@@ -588,7 +588,7 @@ static inline uint16_t blendSkyFog(uint16_t color, int32_t t, int32_t slope) {
 #ifndef LAB_RAY_TEXTURE
 #define LAB_RAY_TEXTURE(...) ((void)0)
 #endif
-// VNEXT: skip interior faces between adjacent glass blocks and the eye's own voxel (noclip).
+// V64aj: skip interior faces between adjacent glass blocks and the eye's own voxel (noclip).
 static __attribute__((noinline)) bool glassFaceHidden(int vx, int vy, int vz, int axis, int dir_sign, bool at_eye) {
   if (at_eye) return true;
   const int nx = axis == 0 ? vx - dir_sign : vx;

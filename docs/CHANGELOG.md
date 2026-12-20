@@ -1,3 +1,8 @@
+# V64aj — See-through glass in all renderers and generator v8 desert cacti
+**Timestamp:** 2026-12-20 13:44 WITA (UTC+08:00)
+Cutout glass transparency across HDDA, V-Sweep, and Plane Sweep SoA/AoS (plus consolidating WORLD_H_CONST ray-tracer templates to save flash/IRAM), and procedural 1-3 block desert cacti in generator v8.
+Details: [V64aj_glass-and-cactus.md](version_history/V64aj_glass-and-cactus.md)
+
 # V64ai — One I2C speed for every grey OLED transport; transport follows the wiring
 **Timestamp:** 2026-12-20 06:25 WITA (UTC+08:00)
 Grey Settings' I2C speed row now sets the I2C, SPI and I2S transports alike in SCL units (100 kHz to 3.2 MHz, 1.25 MHz added), SPI capped at 10 MHz, each transport's top enforced; the SPI clock row is gone. /oled2.cfg v15 saves the transport as force-I2C/async bits so SPI and I2S swap with the wiring and the I2C-only pins keep the saved choice. Host-tested and compiled; not run on hardware.

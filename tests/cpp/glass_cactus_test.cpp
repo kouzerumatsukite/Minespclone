@@ -1,4 +1,4 @@
-// VNEXT: regression test for see-through glass (all 4 renderers + crosshair + non-texture styles)
+// V64aj: regression test for see-through glass (all 4 renderers + crosshair + non-texture styles)
 // and generator v8 desert cactus generation (Desert + Mixed presets, v7 compatibility, spacing, sand base).
 //   g++ -std=gnu++17 -O1 tests/cpp/glass_cactus_test.cpp -o /tmp/glass_cactus_test -lm && /tmp/glass_cactus_test
 #include "../../desktop/native_platform.h"

@@ -204,7 +204,7 @@ static int cactusHeightAt(int x,int z,int h,int world_h){
 }
 template<class Put,class Get>
 static bool generateCacti(int bx,int bz,int lo,int hi,int world_h,Put put,Get get){
-  // VNEXT (generator 8): desert cacti, at most one per 4x4 cell with 0..2 jitter so two cacti
+  // V64aj (generator 8): desert cacti, at most one per 4x4 cell with 0..2 jitter so two cacti
   // never spawn cardinally adjacent; completely local to the 8x8 subchunk.
   if(cfg.world_preset!=5&&cfg.world_preset!=8)return true;
   for(int cz=noiseCell(bz,4);cz<=noiseCell(bz+7,4);++cz)

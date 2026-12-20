@@ -1,7 +1,7 @@
----
-title: See-through glass in all renderers and generator v8 desert cacti
-summary: Cutout glass transparency across HDDA, V-Sweep, and Plane Sweep SoA/AoS (plus consolidating WORLD_H_CONST ray-tracer templates to save flash/IRAM), and procedural 1-3 block desert cacti in generator v8.
----
+# V64aj — See-through glass in all renderers and generator v8 desert cacti
+
+**Timestamp:** 2026-12-20 13:44 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Completes the two behaviors left deferred in V63hk (`BLOCK_GLASS` = 14, `BLOCK_CACTUS` = 15):
 
 ### See-through glass (`firmware/minespclone/renderer.h`)
@@ -24,7 +24,7 @@ Completes the two behaviors left deferred in V63hk (`BLOCK_GLASS` = 14, `BLOCK_C
 - Updated `labTraceRay()` in `engine/simulator.cpp` for `traceRaySpecialized<bool>`.
 - Fixed a pre-existing WASM bump-allocator exhaustion in `engine/simulator.cpp`: added `small_arena[4][4096]` so small allocations (`texel_cache`, edge buffers) do not exhaust the 2-slot big `arena` needed by Plane Sweep lanes.
 - Rebuilt `web/engine.wasm` (`sh build-wasm.sh`, 267 KB).
-- Updated `web/scene.js` to accept generator versions `0..8` and block IDs `0..15`, and added `<option value="8" selected>VNEXT (v8)</option>` to `web/map.html` and `web/renderlab.html`.
+- Updated `web/scene.js` to accept generator versions `0..8` and block IDs `0..15`, and added `<option value="8" selected>V64aj (v8)</option>` to `web/map.html` and `web/renderlab.html`.
 
 ### Tests & Captures
 - Added `tests/cpp/glass_cactus_test.cpp` (integrated into `tests/ui/run.sh`, isolated in `$T/glass_cactus` so tracked `saves/` is untouched): verifies solid crosshair targeting, cutout transparency across all 4 renderers (straight-on, oblique across adjacent glass blocks, inside glass noclip, and solid `RS_BLOCK_ID`), v7 compatibility (0 cacti), non-desert presets (0 cacti), Desert heights 1–3 on sand with spacing + valid summaries, and Mixed desert biomes.
