@@ -7,6 +7,7 @@
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
 #define TRAVERSAL_PROFILE 1
+#include "../firmware/minespclone/types.h" // browser ray budget for trace storage
 #include "../firmware/minespclone/device_diagnostics.h" // no-op browser diagnostics contract
 extern "C" {
 float sinf(float); float cosf(float); float tanf(float);
@@ -123,9 +124,10 @@ static uint16_t framebuffer[128*112];
 static void platformBeginPixels(){} static void platformEndPixels(){}
 static void platformPixels(int x,int y,int w,int h,uint16_t*p){for(int j=0;j<h;++j)memcpy(framebuffer+(y+j)*128+x,p+j*w,w*2);}
 struct LabRayEvent {int kind,x,y,z,t,value;};
-static LabRayEvent rayEvents[1024];
+static constexpr int LAB_RAY_TRACE_CAP=2*MAX_RAY_STEPS+4;
+static LabRayEvent rayEvents[LAB_RAY_TRACE_CAP];
 static int rayCount=0;static bool rayCapture=false;
-static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<1024)rayEvents[rayCount++]={k,x,y,z,t,v};}
+static void labRayEvent(int k,int x,int y,int z,int t,int v){if(rayCapture&&rayCount<LAB_RAY_TRACE_CAP)rayEvents[rayCount++]={k,x,y,z,t,v};}
 static int rayStepsUsed=0,rayHitAxis=0;
 #define LAB_RAY_RESULT(s,a) do { if(rayCapture){rayStepsUsed=(s);rayHitAxis=(a);} } while(0)
 #define LAB_RAY_EVENT(...) labRayEvent(__VA_ARGS__)
@@ -160,7 +162,9 @@ static SweepTraceEvent sweepTrace[128][SWEEP_TRACE_CAP];
 static int sweepTraceN[128],sweepTraceDepth[128],sweepTraceInfo[128][8],sweepTraceOverflow[128];
 static uint32_t diagnosticPixels[128*112];
 static bool wireCapture=false;
-static uint32_t voxelKey(int x,int y,int z){return 1u+(uint32_t(x)|(uint32_t(y)<<8)|(uint32_t(z)<<16));}
+static constexpr unsigned WIRE_COORD_BITS=9;
+static constexpr unsigned WIRE_COORD_MASK=(1U<<WIRE_COORD_BITS)-1U;
+static uint32_t voxelKey(int x,int y,int z){return 1u+(uint32_t(x)|(uint32_t(y)<<WIRE_COORD_BITS)|(uint32_t(z)<<(2*WIRE_COORD_BITS)));}
 static int sweepTraceAxis=-1,sweepTraceIndex=0;
 static int sweepTraceSlot(int y){return sweepTraceAxis==0?(y==sweepTraceIndex?nativeColumn:-1):sweepTraceAxis==1&&nativeColumn==sweepTraceIndex?y:-1;}
 static void sweepTraceBegin(int ox,int oy,int oz,int dx,int dz,const int32_t* slopes){
@@ -292,9 +296,9 @@ extern "C" int labTraceRay(int px,int py){
  const int32_t dz=(int32_t)(cp*sy*65536.f)+nx*(int32_t)((cy*f*aspect*2.f/SCREEN_W)*65536.f)+ny*(int32_t)((-sp*sy*f*2.f/VIEW_H)*65536.f);
  rayInfo[0]=ox;rayInfo[1]=oy;rayInfo[2]=oz;rayInfo[3]=dx;rayInfo[4]=dy;rayInfo[5]=dz;
  const int step=dy>=0?1:-1;const unsigned ad=dy>=0?dy:-dy;
- const int32_t delta=ad<512?0x07ffffffL:(int32_t)((1ULL<<36)/ad),frac=oy&(FP_ONE-1),init=(int32_t)(((int64_t)(step>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
+ const int32_t delta=rayAxisDelta(ad,true),frac=oy&(FP_ONE-1),init=rayAxisStart(step>0?FP_ONE-frac:frac,delta,ad);
  memset(rayCounters,0,sizeof(rayCounters));rayCount=0;rayStepsUsed=0;rayHitAxis=0;rayCapture=true;
- cloudFrameSetup();cloud_row_t=cloudsActive()&&delta!=0x07ffffffL?cloudRayT(oy,dy,(uint32_t)delta,20):0;   // V63hr: same clouds as the frame row
+ cloudFrameSetup();cloud_row_t=cloudsActive()&&delta!=0x07ffffffL&&delta!=INT32_MAX?cloudRayT(oy,dy,(uint32_t)delta,20):0;   // V63hr: same clouds as the frame row
  rayInfo[6]=cfg.fog_enabled?traceRaySpecialized<true>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr):traceRaySpecialized<false>(ox,oy,oz,dx,dy,dz,step,delta,init,cfg.max_ray_steps,nullptr);
  rayCapture=false;cloud_row_t=0;rayInfo[7]=rayStepsUsed;renderer_mode=prev;return rayCount;
 }
@@ -335,7 +339,7 @@ extern "C" int labBlock(int id){if(id>0&&id<BLOCK_COUNT)player.selected_block=id
 
 // Resize without deleting the world or losing the global camera position.
 extern "C" int labLimits(int steps,int slots,int cols){
- if(steps<1||steps>255||slots<16||slots>MAX_POOL_SLOTS||cols<4||cols>MAX_COLS_XZ||!subchunk_pool)return 0;
+ if(steps<1||steps>MAX_RAY_STEPS||slots<16||slots>MAX_POOL_SLOTS||cols<4||cols>MAX_COLS_XZ||!subchunk_pool)return 0;
  if(cols!=active_cols_xz||slots!=browserPoolSlots){
    if(!saveFullWorldStateToFlash())return 0;
    const int dx=((int)floorf(player.x)/8-cols/2)*8,dz=((int)floorf(player.z)/8-cols/2)*8;
@@ -522,7 +526,7 @@ static void renderVisitRGB(){
 static uint32_t wirePlane(uint32_t key,const NativeRay &r){
  if(!key)return 0;--key; const int axis=r.axis;
  const int d=axis==0?r.dx:axis==1?r.dy:r.dz;
- const unsigned cell=(key>>(axis*8))&255u;
+ const unsigned cell=(key>>(axis*WIRE_COORD_BITS))&WIRE_COORD_MASK;
  return 1u+((cell+(d<0?1u:0u))<<3)+unsigned(axis)*2+(d<0?1u:0u);
 }
 static uint32_t wireColor(const NativeRay &r){

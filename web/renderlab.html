@@ -350,9 +350,9 @@
   <section class="panel" aria-label="Browser engine limits">
     <div class="card-header"><h2>Live engine limits</h2><span id="limitInfo" class="legend"></span></div>
     <div class="limit-sliders">
-      <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="255" step="1" value="255" disabled><input id="maxStepsValue" aria-label="Exact maxSteps value" type="number" min="1" max="255" step="1" value="255"></label>
+      <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="1024" step="1" value="255" disabled><input id="maxStepsValue" aria-label="Exact maxSteps value" type="number" min="1" max="1024" step="1" value="255"></label>
       <label class="limit-slider" for="maxSlots"><span>Max pool slots</span><input id="maxSlots" type="range" min="16" max="3844" step="1" value="2048" disabled><input id="maxSlotsValue" aria-label="Exact maxSlots value" type="number" min="16" max="3844" step="1" value="2048"></label>
-      <label class="limit-slider" for="worldCols"><span>World window (chunks/side; 31 = 3,844 subchunks)</span><input id="worldCols" type="range" min="4" max="31" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="31" step="1" value="31"></label>
+      <label class="limit-slider" for="worldCols"><span>World window (chunks/side; 63 = 15,876 subchunks)</span><input id="worldCols" type="range" min="4" max="63" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="63" step="1" value="31"></label>
     </div>
     <div class="limit-sliders">
       <label class="limit-slider" for="fov"><span>FOV scale (%)</span><input id="fov" type="range" min="56" max="96" step="1" value="72"><input id="fovValue" aria-label="Exact fov value" type="number" min="56" max="96" step="1" value="72"></label>
@@ -409,7 +409,7 @@
 
 <script src="lab.js?v=V63hr"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
 <script src="chunk_inspector.js?v=V64at"></script><!-- version query: a new release is not served from the browser cache -->
-<script src="scene.js"></script>
+<script src="scene.js?v=VNEXT"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
 let originalRayPlotLegend;
@@ -1460,6 +1460,7 @@ $('metricAuto').onchange = () => {
 
 function recolorMetric(result, frame, distance=false) {
   const unit = distance ? 64 : 1;
+  $('metricMax').max = Number($('outputMode').value) === 8 ? '1024' : '255';
   const cap = $('metricAuto').checked
     ? Math.max(1, frame.summary[1])
     : +$('metricMax').value * unit;
@@ -1469,7 +1470,7 @@ function recolorMetric(result, frame, distance=false) {
   $('metricScale').textContent = distance ? (cap/unit).toFixed(2) : cap;
   const gamma = Math.max(0.2, Math.min(5, +$('metricGamma').value || 1));
   $('metricGammaValue').textContent = gamma.toFixed(1);
-  $('metricMax').style.setProperty('--metric-fill', `${100 * (+$('metricMax').value - 1) / 254}%`);
+  $('metricMax').style.setProperty('--metric-fill', `${100 * (+$('metricMax').value - 1) / (+$('metricMax').max - 1)}%`);
   $('metricGamma').style.setProperty('--metric-fill', `${100 * (gamma - 0.2) / 4.8}%`);
   updateMetricLUT(cap, gamma);
   // Show the same transfer function as the viewport along the legend.
@@ -1506,6 +1507,7 @@ function recolorMetric(result, frame, distance=false) {
 // RGB visits retain their four-channel mapping. Range and gamma operate on
 // each raw count before the fine-level gray contribution is mixed in.
 function recolorVisitRGB(result, values) {
+  $('metricMax').max = '255';
   let lo=65535, hi=0, sum=0;
   for(const v of values){lo=Math.min(lo,v);hi=Math.max(hi,v);sum+=v;}
   const cap=$('metricAuto').checked?Math.max(1,hi):+$('metricMax').value;
@@ -1824,7 +1826,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
 }
 (async () => {
   try {
-    wasmBytes = await (await fetch('engine.wasm')).arrayBuffer();
+    wasmBytes = await (await fetch('engine.wasm?v=VNEXT')).arrayBuffer();
     lab = await createLab(wasmBytes, localStorage);
     const saved=readPreferences();
     const bootScene=!saved?bootstrapDefaultScene():null;

@@ -3,6 +3,14 @@
 #include <stdint.h>
 #include <stddef.h>
 
+#if defined(ENGINE_BROWSER_LIMITS)
+using RayStepCount = uint16_t;
+static constexpr int MAX_RAY_STEPS = 1024;
+#else
+using RayStepCount = uint8_t;
+static constexpr int MAX_RAY_STEPS = 255;
+#endif
+
 // play_mode: 0 = LCD Only (Remote Control on client), 1 = Server (Client physics/GL), 2 = LCD + Server
 struct EngineConfig {
   uint32_t magic;
@@ -15,7 +23,7 @@ struct EngineConfig {
   uint8_t  water_level;
   uint8_t  world_preset;
   uint8_t  fov_pct;
-  uint8_t  max_ray_steps;
+  RayStepCount max_ray_steps;
   bool     fog_enabled;
   bool     show_crosshair;
   bool     interlaced_lcd;
@@ -42,7 +50,7 @@ static constexpr int HUD_H        = 16;
 static constexpr int VIEW_H       = SCREEN_H - HUD_H;
 static constexpr int STRIP_LINES  = 1;
 #if defined(ENGINE_BROWSER_LIMITS)
-static constexpr int MAX_COLS_XZ = 31;
+static constexpr int MAX_COLS_XZ = 63;
 static constexpr int MAX_POOL_SLOTS = 3844;
 using PoolSlot = uint16_t;
 #elif defined(SIM_UNLOCKED_RAM)
