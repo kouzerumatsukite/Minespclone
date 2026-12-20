@@ -12,7 +12,7 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 
 ## Layout
 
-- `firmware/minespclone/`: engine and ESP firmware. Single translation unit, include order set in `minespclone.ino` and `engine.h`.
+- `firmware/minespclone/`: engine and ESP firmware. Single translation unit, include order set in `minespclone_app.h` and `engine.h`.
 - `desktop/`: native adapter and SDL2 frontend.
 - `engine/simulator.cpp`: WASM adapter used by `web/`.
 - `nosdk8266/`: bare-metal ESP8266 target (no Wi-Fi, upstream LittleFS v2.9.3, configurable `MAIN_MHZ`).

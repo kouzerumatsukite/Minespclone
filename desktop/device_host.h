@@ -25,11 +25,10 @@
 #define SIM_UNLOCKED_RAM 1
 #endif
 #include "../tests/ui/mock/Arduino.h"
-#include "../firmware/minespclone/device_platform.h"
-#include "../firmware/minespclone/engine.h"
-#include "../firmware/minespclone/device_session.h"
-#include "../firmware/minespclone/device_ui.h"
-#include "../firmware/minespclone/device_app.h"
+// The host drives the loop itself and has no Arduino scheduler callback.
+#define MINESPCLONE_NO_SCHEDULER_HOOK
+#include "../firmware/minespclone/minespclone_app.h"
+#undef MINESPCLONE_NO_SCHEDULER_HOOK
 #include <sys/stat.h>
 #include <string>
 

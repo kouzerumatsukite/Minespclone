@@ -4,12 +4,7 @@
 #define MINESPCLONE_VERSION "VTEST"
 #define ARDUINO_ARCH_ESP8266 1
 #include "mock/Arduino.h"
-#include "../../firmware/minespclone/device_platform.h"
-#include "../../firmware/minespclone/engine.h"
-#include "../../firmware/minespclone/device_session.h"
-#include "../../firmware/minespclone/device_ui.h"
-#include "../../firmware/minespclone/device_app.h"
-#include "../../firmware/minespclone/device_scheduler_diagnostics.h"
+#include "../../firmware/minespclone/minespclone_app.h"
 
 // ---------------------------------------------------------------------------------------------
 // Characterization test for the TFT menu: records what the CURRENT hard-coded menu code does, so a

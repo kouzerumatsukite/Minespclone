@@ -8,12 +8,7 @@
 #define MINESPCLONE_GEN_JOBS 0
 #endif
 
-#include "../firmware/minespclone/device_platform.h"
-#include "../firmware/minespclone/engine.h"
-#include "../firmware/minespclone/device_session.h"
-#include "../firmware/minespclone/device_ui.h"
-#include "../firmware/minespclone/device_app.h"
-#include "../firmware/minespclone/device_scheduler_diagnostics.h"
+#include "../firmware/minespclone/minespclone_app.h"
 
 extern "C" void setup() {
   appSetup();

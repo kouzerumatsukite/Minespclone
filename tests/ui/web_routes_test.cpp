@@ -2,12 +2,7 @@
 #define ESP8266 1
 #define ARDUINO_ARCH_ESP8266 1
 #include "mock/Arduino.h"
-#include "../../firmware/minespclone/device_platform.h"
-#include "../../firmware/minespclone/engine.h"
-#include "../../firmware/minespclone/device_session.h"
-#include "../../firmware/minespclone/device_ui.h"
-#include "../../firmware/minespclone/device_app.h"
-#include "../../firmware/minespclone/device_scheduler_diagnostics.h"
+#include "../../firmware/minespclone/minespclone_app.h"
 static int fails = 0;
 #define CHECK(c) do { if (!(c)) { ++fails; printf("FAIL line %d: %s\n", __LINE__, #c); } } while (0)
 static int req(const char* url, uint16_t method, std::string* body = nullptr, bool authed = true) {

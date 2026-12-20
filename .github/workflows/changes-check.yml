@@ -21,8 +21,9 @@ jobs:
       - name: Version line untouched
         run: |
           BASE="origin/${{ github.base_ref }}"
-          if git diff "$BASE"...HEAD -- firmware/minespclone/firmware_version.h | grep -q '^+#define MINESPCLONE_VERSION'; then
-            echo "::error file=firmware/minespclone/firmware_version.h::Do not bump MINESPCLONE_VERSION in a PR; add docs/changes/<name>.md (see docs/changes/README.md)."
+          VERSION_H=$(python3 tools/paths.py)
+          if git diff "$BASE"...HEAD -- "$VERSION_H" | grep -q '^+#define MINESPCLONE_VERSION'; then
+            echo "::error file=$VERSION_H::Do not bump MINESPCLONE_VERSION in a PR; add docs/changes/<name>.md (see docs/changes/README.md)."
             exit 1
           fi
           if ! ls docs/changes/*.md 2>/dev/null | grep -qv README.md; then
