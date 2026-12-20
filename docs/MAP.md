@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-21 00:27:33 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `13336f86c021` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-21 00:46:44 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `e57bc6bc0013` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -47,11 +47,11 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/engine_config.h` | 1520 | 49 | Compile-time limits and defaults. |
 | `firmware/minespclone/engine.h` | 568 | 24 | Single-translation-unit include order for the engine core. |
 | `firmware/minespclone/generator.h` | 13906 | 276 | Procedural terrain: climate, rivers, shores, caves, trees; generateSubchunk, applyWorldPreset. |
-| `firmware/minespclone/world.h` | 97395 | 1904 | World core: ring window, subchunk pool, residency, chunk streaming, eviction, console commands, ring shift, spawn preload. |
+| `firmware/minespclone/world.h` | 98260 | 1917 | World core: ring window, subchunk pool, residency, chunk streaming, eviction, console commands, ring shift, spawn preload. |
 | `firmware/minespclone/region.h` | 27670 | 479 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
-| `firmware/minespclone/storage.h` | 39621 | 758 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
+| `firmware/minespclone/storage.h` | 39590 | 758 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
-| `firmware/minespclone/physics.h` | 6823 | 147 | Player physics step (movement, collision, jump, free-fly). |
+| `firmware/minespclone/physics.h` | 6994 | 149 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/renderer.h` | 112381 | 2148 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
 | `firmware/minespclone/device_platform.h` | 33423 | 742 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 14498 | 248 | App states, config load/save, start/stop world from menu. |
@@ -134,9 +134,9 @@ EngineConfig:7, BenchRequest:30, SweepStats:32, BlockID:109, __attribute__:129, 
 
 fieldSeed:9, riverDistance:17, coastInfluence:27, desertSuitability:32, climateAt:40, riverAvailability:51, carveRegionalRiver:60, terrainHeight:72, shoreType:121, terrainCave:143, generateTrees:154, cactusAllowed:192, cactusHeightAt:198, generateCacti:206, generateSubchunk:232, applyWorldPreset:269
 
-### `firmware/minespclone/world.h` (1904 lines)
+### `firmware/minespclone/world.h` (1917 lines)
 
-worldNowMs:54, worldFreeHeap:60, StreamStats:72, PoolRecentEviction:102, worldPoolRecordPhysicsRequest:123, worldPoolSlotRecentlyRequestedByPhysics:131, worldPlayerProtectionBounds:143, worldSubChunkProtectsPlayer:162, worldPoolDiagResetWindow:177, worldPoolDiagReset:181, worldPoolDiagRecordLoad:188, worldPoolDiagRecordEviction:205, worldPoolRecentlyEvicted:216, WorldStallKind:227, worldStallNote:232, worldStallReport:240, worldPoolDiagReport:251, poolTake:265, poolRelease:272, poolResetFree:278, __attribute__:300, subchunkRebuildPyramid:306, subchunkSetVoxelRaw:328, chunkFailByte:366, chunkFailSet:374, chunkFailClear:383, chunkFailDropColumn:389, chunkVictimBlock:395, chunkVictimExpire:400, chunkFailResetAll:405, worldLoadProbe:412, worldStreamStatsReport:422, worldPrintChunksStatus:450, worldCommandTokenEq:480, worldPrintCommandHelp:495, worldHandleConsoleCommand:518, rebuildRenderYBounds:610, worldGetVoxel:623, worldSubChunkResidency:644, worldSubChunkIsKnown:651, worldSetVoxel:658, WorldRegionLogEntry:711, worldRegionFileBytes:714, worldLogRegionAccess:719, worldLogSlotEvent:739, releaseWorldMemoryAfterSave:748, subchunkDistSq3D:767, unloadSubChunk:775, LoadResult:795, worldCommitGenerated:812, GenJobState:853, GenJob:854, GenStats:864, genJobFind:867, genQueueFull:874, genJobSubmit:880, genJobRunOne:896, worldGenJobsReset:916, worldGenStatsReport:928, worldGenCommit:935, loadSubChunkResult:970, loadSubChunkResultImpl:980, loadSingleSubChunk:1091, worldPreloadSpawnArea:1110, evictFarthestSubChunk:1224, worldHeapLowWarn:1283, streamRetryOneFailed:1299, StreamOrder:1341, streamOrderPrepare:1346, streamOrderClass:1384, evictForLoad:1402, update3DChunkStreamingImpl:1464, update3DChunkStreaming:1586, update3DChunkStreamingTick:1594, tryAllocatePoolBuffer:1607, resetPoolAndGrid:1624, worldRegrowPoolForSpawn:1735, worldPreloadSpawnWithRetry:1746, initNewWorld:1756, continueSavedWorld:1808, shiftWorldRingImpl:1856, shiftWorldRing:1897
+worldNowMs:54, worldFreeHeap:60, StreamStats:72, PoolRecentEviction:102, worldPoolRecordPhysicsRequest:123, worldPoolSlotRecentlyRequestedByPhysics:131, worldPlayerProtectionBounds:143, worldSubChunkProtectsPlayer:162, worldPoolDiagResetWindow:177, worldPoolDiagReset:181, worldPoolDiagRecordLoad:188, worldPoolDiagRecordEviction:205, worldPoolRecentlyEvicted:216, WorldStallKind:227, worldStallNote:232, worldStallReport:240, worldPoolDiagReport:251, poolTake:265, poolRelease:272, poolResetFree:278, __attribute__:300, subchunkRebuildPyramid:306, subchunkSetVoxelRaw:328, chunkFailByte:366, chunkFailSet:374, chunkFailClear:383, chunkFailDropColumn:389, chunkVictimBlock:395, chunkVictimExpire:400, chunkFailResetAll:405, worldLoadProbe:412, worldStreamStatsReport:422, worldPrintChunksStatus:450, worldCommandTokenEq:480, worldPrintCommandHelp:495, worldHandleConsoleCommand:518, rebuildRenderYBounds:610, worldGetVoxel:623, worldSubChunkResidency:644, worldSubChunkIsKnown:651, worldSetVoxel:658, worldShiftLineLo:712, worldShiftLineHi:716, WorldRegionLogEntry:724, worldRegionFileBytes:727, worldLogRegionAccess:732, worldLogSlotEvent:752, releaseWorldMemoryAfterSave:761, subchunkDistSq3D:780, unloadSubChunk:788, LoadResult:808, worldCommitGenerated:825, GenJobState:866, GenJob:867, GenStats:877, genJobFind:880, genQueueFull:887, genJobSubmit:893, genJobRunOne:909, worldGenJobsReset:929, worldGenStatsReport:941, worldGenCommit:948, loadSubChunkResult:983, loadSubChunkResultImpl:993, loadSingleSubChunk:1104, worldPreloadSpawnArea:1123, evictFarthestSubChunk:1237, worldHeapLowWarn:1296, streamRetryOneFailed:1312, StreamOrder:1354, streamOrderPrepare:1359, streamOrderClass:1397, evictForLoad:1415, update3DChunkStreamingImpl:1477, update3DChunkStreaming:1599, update3DChunkStreamingTick:1607, tryAllocatePoolBuffer:1620, resetPoolAndGrid:1637, worldRegrowPoolForSpawn:1748, worldPreloadSpawnWithRetry:1759, initNewWorld:1769, continueSavedWorld:1821, shiftWorldRingImpl:1869, shiftWorldRing:1910
 
 ### `firmware/minespclone/region.h` (479 lines)
 
@@ -146,7 +146,7 @@ regionstore:7, parseRegionPath:12, CacheEntry:32, CacheStats:33, resizeCache:45,
 
 getMetaFilePath:17, refreshSavedWorldFlag:21, PendingVerify:35, saveBytesChecksum:40, saveEnterFlashFull:64, saveFlashGate:75, saveLogFsUsage:92, saveOneDirtySubChunk:101, saveColumnIfDirty:205, verifyPendingSave:225, saveQueueEdgeColumn:264, serviceDirtySaveQueue:286, SaveDiscoveryContext:326, saveDiscoveryVisitor:331, saveProgressDraw:341, saveProgressPaintChunkColumn:349, SaveMapBuildContext:354, saveMapBuildVisitor:355, saveProgressRefresh:386, saveMapPaintRegionRecords:406, saveCompactionProgress:416, saveShouldStopCompaction:457, writeSavedWorldMetaAtomic:462, saveFullWorldStateToFlash:499, saveFullWorldStateToFlashImpl:507, deleteSavedWorldSlot:694, readSavedWorldMetaCandidate:705, readSavedWorldMeta:719, readStoredSubchunk:750
 
-### `firmware/minespclone/physics.h` (147 lines)
+### `firmware/minespclone/physics.h` (149 lines)
 
 engineStepPhysics:3
 

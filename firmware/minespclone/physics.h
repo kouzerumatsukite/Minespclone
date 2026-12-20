@@ -99,7 +99,7 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
 
   // V63be: a shift is refused when the outgoing edge holds unsaved edits that cannot be written (flash full,
   // save back-off). The player then stays inside the loaded window instead of walking off its edge.
-  // VNEXT: the shift lines keep the player near the window's centre at every window size (worldShiftLineLo/Hi).
+  // V64as: the shift lines keep the player near the window's centre at every window size (worldShiftLineLo/Hi).
   static const float EDGE_MIN = 2.0f;
   const float shift_lo = worldShiftLineLo(), shift_hi = worldShiftLineHi();
   if (player.x < shift_lo) {

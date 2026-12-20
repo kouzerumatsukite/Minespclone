@@ -446,7 +446,7 @@ static void shiftTimer() {
                (unsigned long)res_metrics.shift_fill_last_ms, (unsigned)res_metrics.shift_unfilled);
 }
 
-// VNEXT: the window follows the player at every window size. Up to 6 columns the shift lines are the old ones,
+// V64as: the window follows the player at every window size. Up to 6 columns the shift lines are the old ones,
 // 8 blocks from either edge; a 12-column window shifts as soon as the player is two columns off the centre pair.
 static void windowFollow() {
   const int keep = active_cols_xz;

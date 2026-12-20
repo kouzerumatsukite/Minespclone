@@ -1,3 +1,8 @@
+# V64as — The world window follows the player at every window size
+**Timestamp:** 2026-12-21 00:46 WITA (UTC+08:00)
+The streaming window now shifts once the player is about a chunk and a half off its centre, not only 8 blocks from its edge, so big windows (Horiz Size above 6) stay centred; up to 6 columns nothing changes. Host benchmark, 12 columns: walk holes per frame 70.4 → 6.5. Host tests and render lab engine.wasm; not flashed.
+Details: [V64as_window-follows-player.md](version_history/V64as_window-follows-player.md)
+
 # V64ar — Add a drag-to-look mode to the browser simulator
 **Timestamp:** 2026-12-21 00:27 WITA (UTC+08:00)
 The Device Simulator can hold and drag to look without pointer lock, while keeping desktop Mouse lock available.

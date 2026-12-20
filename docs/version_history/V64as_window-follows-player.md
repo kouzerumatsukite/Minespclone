@@ -1,7 +1,7 @@
----
-title: The world window follows the player at every window size
-summary: The streaming window now shifts once the player is about a chunk and a half off its centre, not only 8 blocks from its edge, so big windows (Horiz Size above 6) stay centred; up to 6 columns nothing changes. Host benchmark, 12 columns: walk holes per frame 70.4 → 6.5. Host tests and render lab engine.wasm; not flashed.
----
+# V64as — The world window follows the player at every window size
+
+**Timestamp:** 2026-12-21 00:46 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Since V64al, Horiz Size allows windows up to 12 columns on the ESP8266 (more on the host and in the render lab), but
 the ring shift still fired only when the player came within 8 blocks of the window's edge (`physics.h`). In a big
 window the player could walk most of the window off centre before it moved: the loaded part sat at one side, the
