@@ -1,3 +1,8 @@
+# V64av — Show milliseconds in the Render Lab console
+**Timestamp:** 2026-12-21 01:30 WITA (UTC+08:00)
+Render Lab shows three-digit milliseconds in console timestamps, including clipboard and TXT exports.
+Details: [V64av_renderlab-console-milliseconds.md](version_history/V64av_renderlab-console-milliseconds.md)
+
 # V64au — Group the Device Simulator toolbar
 **Timestamp:** 2026-12-21 01:25 WITA (UTC+08:00)
 Put Back to Menu before the Look switch, then Touch, and separate the device and screen settings. Replace the fixed zoom buttons with minus, Fit, and plus.
