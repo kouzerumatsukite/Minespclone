@@ -1,3 +1,8 @@
+# V64bc — ESP8266 emulator web page
+**Timestamp:** 2026-12-21 07:36 WITA (UTC+08:00)
+Added an Emulator page that loads real ESP8266 firmware binaries through espemu, with displays, UART, debugger, profiler, GPIO, and local-file controls.
+Details: [V64bc_web-emulator-page.md](version_history/V64bc_web-emulator-page.md)
+
 # V64bb — Correct NoSDK ESP8266 free heap reporting
 **Timestamp:** 2026-12-21 07:02 WITA (UTC+08:00)
 Read the allocator's real heap break so RAM allocated to the world pool no longer shows as free.
