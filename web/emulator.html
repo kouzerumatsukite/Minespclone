@@ -1,0 +1,337 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Minespclone · Hardware Emulator</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="simulator.css">
+<link rel="stylesheet" href="emulator.css">
+</head>
+<body>
+<div id="dropOverlay">Drop an ESP8266 .bin firmware file</div>
+<div class="app">
+  <header class="topbar">
+    <div class="title-group">
+      <div class="title-row"><h1>Minespclone<span class="badge">Emulator</span></h1></div>
+      <p>Real ESP8266 firmware executing on an espemu WebAssembly worker</p>
+    </div>
+    <nav aria-label="Primary">
+      <a class="nav-link" href="home.html">Home</a>
+      <a class="nav-link" href="simulator.html">Simulator</a>
+      <a class="nav-link active" aria-current="page" href="emulator.html">Emulator</a>
+      <a class="nav-link" href="renderlab.html">Render Lab</a>
+      <a class="nav-link" href="map.html">Map</a>
+      <a class="nav-link" href="flasher.html">Flasher</a>
+      <a class="nav-link" href="remote.html">Remote</a>
+      <a class="nav-link" href="doc.html">Docs</a>
+    </nav>
+  </header>
+
+  <main class="wrap emu-wrap">
+    <section class="stage">
+      <div class="toolbar emu-toolbar">
+        <p id="status">Initializing espemu WASM…</p>
+        <div class="emu-stats">
+          <span class="emu-pill" id="pillStage">idle</span>
+          <span class="emu-pill">CPU <b id="statMhz">--</b></span>
+          <span class="emu-pill">Speed <b id="statRatio">--</b></span>
+          <span class="emu-pill">Time <b id="statTime">0.00s</b></span>
+        </div>
+        <div class="toolbar-row">
+          <div class="group">
+            <span class="label">Build</span>
+            <select id="fwSelect"><option value="">Local firmware only</option></select>
+            <button id="btnBootBuild" type="button">Boot</button>
+            <button id="btnPickLocal" type="button">Open File…</button>
+            <input id="fileInput" type="file" multiple accept=".bin,.elf,.map,.zip,.flash,.img" hidden>
+          </div>
+        </div>
+        <div class="toolbar-row">
+          <div class="group"><span class="label">Speed</span>
+            <button data-speed="0.5">0.5×</button><button data-speed="1" class="on">1×</button>
+            <button data-speed="2">2×</button><button data-speed="0">Max</button>
+          </div>
+          <div class="group"><span class="label">JIT</span>
+            <button data-jit="0" class="on">Off</button><button data-jit="1">M1</button>
+            <button data-jit="2">M2</button><button data-jit="3">M3</button>
+          </div>
+          <div class="group"><button id="btnReset" type="button">Reset</button><button id="btnPower" type="button">Power</button></div>
+        </div>
+        <div class="toolbar-row">
+          <div class="group"><span class="label">Display</span>
+            <button data-screen="0" class="on">TFT</button><button data-screen="1">OLED</button><button data-screen="2">OLED + TFT</button>
+          </div>
+          <div class="group"><span class="label">Zoom</span><button id="zoomOut">−</button><button id="zoomFit" class="on">Fit</button><button id="zoomIn">+</button></div>
+        </div>
+      </div>
+
+      <div class="screen fit" id="screenBox"><canvas id="screen" width="128" height="128" tabindex="0"></canvas></div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <div class="emu-tabs" role="tablist">
+          <button class="emu-tab active" data-utab="console" role="tab">Console</button>
+          <button class="emu-tab" data-utab="debugger" role="tab">Debugger</button>
+          <button class="emu-tab" data-utab="profiler" role="tab">Profilers</button>
+          <button class="emu-tab" data-utab="gpio" role="tab">GPIO</button>
+        </div>
+
+        <div class="emu-pane" data-upane="console">
+          <div class="card-head"><span class="card-title">UART0 Serial Console</span>
+            <div class="row"><button id="clearLog">Clear</button><button id="saveFlash">Save .flash</button><button id="wipe">Erase flash</button></div>
+          </div>
+          <pre id="log"></pre>
+          <input id="serialIn" type="text" placeholder="send to UART0; Enter sends" style="width:100%">
+        </div>
+
+        <div class="emu-pane" data-upane="debugger" hidden>
+          <div class="dbg-bar">
+            <span class="emu-pill" id="dbgStatePill">IDLE</span>
+            <button id="btnDbgPause">Pause</button><button id="btnDbgStep">Step</button><button id="btnDbgSnap">Snap</button>
+          </div>
+          <div class="dbg-pc" id="dbgPcLine">PC: -------- · boot firmware to inspect CPU state</div>
+          <div class="sub-tabs">
+            <button class="sub-tab active" data-dtab="dis">Disasm</button><button class="sub-tab" data-dtab="reg">Regs</button>
+            <button class="sub-tab" data-dtab="mem">Memory</button><button class="sub-tab" data-dtab="bp">Breakpoints</button>
+          </div>
+          <div data-dpane="dis">
+            <div class="dbg-bar"><input id="dbgGoto" type="text" placeholder="0x40201010 or symbol"><button id="btnDbgGoto">Go</button></div>
+            <div class="dbg-regs-mini" id="dbgRegsMini"></div>
+            <div class="dbg-dis" id="dbgDisList">Waiting for debugger snapshot…</div>
+          </div>
+          <div data-dpane="reg" hidden><div class="dbg-tbl-wrap" id="dbgFullRegs"></div></div>
+          <div data-dpane="mem" hidden><div class="dbg-bar"><input id="dbgMemGoto" type="text" placeholder="0x3FFE8000"><button id="btnMemGoto">Go</button></div><div class="dbg-mem" id="dbgMemView">Boot firmware to inspect memory.</div></div>
+          <div data-dpane="bp" hidden><div class="dbg-bar"><input id="dbgBpInput" type="text" placeholder="address or symbol"><button id="btnBpAdd">Add BP</button><button id="btnBpClear">Clear All</button></div><div class="dbg-tbl-wrap" id="dbgBpList"></div></div>
+        </div>
+
+        <div class="emu-pane" data-upane="profiler" hidden>
+          <div class="dbg-bar"><label><input id="profCpuEn" type="checkbox"> CPU</label><label><input id="profIcEn" type="checkbox"> iCache</label><button id="btnProfReset">Reset</button></div>
+          <div class="prof-summary" id="profSummary">Off — enable CPU or iCache above.</div>
+          <div class="prof-list" id="profList">No profiler samples yet.</div>
+        </div>
+
+        <div class="emu-pane" data-upane="gpio" hidden>
+          <div class="card-head"><span class="card-title">ESP8266 GPIO (0–16)</span><span class="muted" style="font-size:11.5px">Click a pin to cycle pull-up / LOW / HIGH</span></div>
+          <div class="gpio-grid" id="gpioGrid"></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+(async () => {
+  'use strict';
+  const params = new URLSearchParams(location.search);
+  const $ = id => document.getElementById(id);
+  const statusEl = $('status');
+  const say = (text, warn=false) => { statusEl.textContent=text; statusEl.classList.toggle('warn',warn); };
+  const hex8 = v => ((v>>>0).toString(16).toUpperCase().padStart(8,'0'));
+  const hex4 = v => ((v>>>0).toString(16).toUpperCase().padStart(4,'0'));
+  const esc = s => String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"}[c]));
+
+  function resolveEspemuBase() {
+    const q=(params.get('espemu')||'').trim();
+    if(q) return q.replace(/\/+$/,'');
+    if(location.hostname.endsWith('github.io')) return '/espemu';
+    return 'https://kouzerumatsukite.github.io/espemu';
+  }
+  const ESPEMU_BASE=resolveEspemuBase();
+
+  const canvas=$('screen'), ctx=canvas.getContext('2d'), logEl=$('log');
+  let worker=null, seq=1, booted=false, activeDbg='dis';
+  const pending=new Map(), symTable=[];
+
+  function call(type,payload={},transfer=[]) {
+    if(!worker) return Promise.reject(new Error('worker not ready'));
+    const id=seq++;
+    return new Promise((resolve,reject)=>{ pending.set(id,{resolve,reject}); worker.postMessage({id,type,...payload},transfer); });
+  }
+  const cmd=c=>worker ? call('cmd',{cmd:c}).catch(()=>{}) : Promise.resolve();
+
+  const logLines=[];
+  function appendLog(text) {
+    if(!text)return;
+    logLines.push(text);
+    if(logLines.join('').length>200000) logLines.splice(0,logLines.length-200);
+    logEl.textContent=logLines.join('');
+    logEl.scrollTop=logEl.scrollHeight;
+  }
+  $('clearLog').onclick=()=>{logLines.length=0;logEl.textContent='';};
+
+  for(const b of document.querySelectorAll('[data-utab]')) b.onclick=()=>{
+    for(const t of document.querySelectorAll('[data-utab]')) t.classList.toggle('active',t===b);
+    for(const p of document.querySelectorAll('[data-upane]')) p.hidden=p.dataset.upane!==b.dataset.utab;
+    if(b.dataset.utab==='debugger'&&booted)cmd({cmd:'dbg',sub:'snap'});
+    if(b.dataset.utab==='gpio'&&booted)cmd({cmd:'watch',sub:'pins',on:true});
+  };
+  for(const b of document.querySelectorAll('[data-dtab]')) b.onclick=()=>{
+    activeDbg=b.dataset.dtab;
+    for(const t of document.querySelectorAll('[data-dtab]')) t.classList.toggle('active',t===b);
+    for(const p of document.querySelectorAll('[data-dpane]')) p.hidden=p.dataset.dpane!==activeDbg;
+  };
+
+  let zoom='fit';
+  function applyZoom() {
+    if(zoom==='fit'){ $('screenBox').classList.add('fit'); canvas.style.width=''; canvas.style.height=''; $('zoomFit').textContent='Fit'; }
+    else { $('screenBox').classList.remove('fit'); canvas.style.width=(128*zoom)+'px'; canvas.style.height=(128*zoom)+'px'; $('zoomFit').textContent=zoom+'×'; }
+  }
+  $('zoomFit').onclick=()=>{zoom='fit';applyZoom();};
+  $('zoomOut').onclick=()=>{if(zoom==='fit')zoom=1;else if(zoom>1)zoom--;applyZoom();};
+  $('zoomIn').onclick=()=>{if(zoom==='fit')zoom=1;else if(zoom<5)zoom++;applyZoom();};
+
+  function rgb565ToCanvas(b64,w,h) {
+    if(!b64||!w||!h)return;
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;applyZoom();}
+    const raw=atob(b64),img=ctx.createImageData(w,h),d=img.data;
+    for(let i=0;i<Math.min(w*h,raw.length>>1);i++){
+      const c=raw.charCodeAt(i*2)|(raw.charCodeAt(i*2+1)<<8),o=i*4;
+      d[o]=((c>>11)&31)*255/31;d[o+1]=((c>>5)&63)*255/63;d[o+2]=(c&31)*255/31;d[o+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+  }
+
+  const gpioDrive=new Array(17).fill(-1), gpioCells=[];
+  for(let p=0;p<=16;p++){
+    const el=document.createElement('button');el.type='button';el.className='gpio-cell';
+    el.innerHTML=`<div class="gpio-top"><span>GPIO${p}</span><span class="gpio-dot"></span></div><div class="gpio-meta" id="gm${p}">-- · LO</div>`;
+    el.onclick=()=>{gpioDrive[p]=gpioDrive[p]===-1?0:(gpioDrive[p]===0?1:-1);el.classList.toggle('drv',gpioDrive[p]>=0);cmd({cmd:'pin',pin:p,level:gpioDrive[p]});};
+    $('gpioGrid').appendChild(el);gpioCells.push(el);
+  }
+  function onPins(e){
+    const lv=e.lv>>>0;
+    for(let p=0;p<=16;p++){const hi=((lv>>>p)&1)!==0;gpioCells[p].classList.toggle('hi',hi);$('gm'+p).textContent=(gpioDrive[p]>=0?'DRV='+gpioDrive[p]:hi?'HI':'LO');}
+  }
+
+  let lastDbg=null;
+  function renderDbg(e){
+    lastDbg=e;
+    const pill=$('dbgStatePill');
+    pill.textContent=e.paused?'PAUSED':'RUNNING';pill.className='emu-pill '+(e.paused?'warn':'ok');
+    $('dbgPcLine').textContent=`PC: 0x${hex8(e.pc)}  SP: 0x${hex8(e.a?.[1]||0)}  RA: 0x${hex8(e.a?.[0]||0)}  PS: 0x${hex4(e.ps||0)}`;
+    $('dbgRegsMini').innerHTML=(e.a||[]).slice(0,16).map((v,i)=>`<div class="${i<2?'hi':''}"><span class="rk">a${i}:</span> <span class="rv">${hex8(v)}</span></div>`).join('');
+    if(activeDbg==='dis'){
+      $('dbgDisList').innerHTML=(e.dis||[]).map(row=>{
+        const addr=row[0]>>>0,isPc=addr===(e.pc>>>0);
+        return `<div class="dbg-row${isPc?' pc':''}" data-addr="${addr}"><span class="addr">${hex8(addr)}</span><span class="ins">${esc(row[3]||row[2]||'')}</span></div>`;
+      }).join('');
+      $('dbgDisList').querySelectorAll('[data-addr]').forEach(el=>el.onclick=()=>cmd({cmd:'dbg',sub:'bp',act:'toggle',addr:+el.dataset.addr}));
+    }else if(activeDbg==='reg'){
+      $('dbgFullRegs').innerHTML=(e.a||[]).map((v,i)=>`<div style="padding:4px 8px;border-bottom:1px solid var(--border)"><b>a${i}</b> 0x${hex8(v)}</div>`).join('');
+    }else if(activeDbg==='mem'){
+      $('dbgMemView').textContent=typeof e.mem==='string'?e.mem:'Boot firmware to inspect memory.';
+    }else if(activeDbg==='bp'){
+      const bps=e.bps||[];$('dbgBpList').innerHTML=bps.length?bps.map(a=>`<div style="padding:4px 8px">0x${hex8(a)} <button data-bp="${a}" style="float:right">×</button></div>`).join(''):'<span class="muted" style="font-size:12px;padding:8px">No breakpoints set.</span>';
+      $('dbgBpList').querySelectorAll('[data-bp]').forEach(el=>el.onclick=()=>cmd({cmd:'dbg',sub:'bp',act:'del',addr:+el.dataset.bp}));
+    }
+  }
+
+  $('btnDbgPause').onclick=()=>cmd({cmd:'dbg',sub:'pause',on:!(lastDbg&&lastDbg.paused)});
+  $('btnDbgStep').onclick=()=>cmd({cmd:'dbg',sub:'step',count:1});
+  $('btnDbgSnap').onclick=()=>cmd({cmd:'dbg',sub:'snap'});
+  $('btnDbgGoto').onclick=()=>{const v=parseInt($('dbgGoto').value,16)>>>0;if(v)cmd({cmd:'dbg',sub:'dis',addr:v});};
+  $('btnMemGoto').onclick=()=>{const v=parseInt($('dbgMemGoto').value,16)>>>0;if(v)cmd({cmd:'dbg',sub:'mem',addr:v});};
+  $('btnBpAdd').onclick=()=>{const v=parseInt($('dbgBpInput').value,16)>>>0;if(v)cmd({cmd:'dbg',sub:'bp',act:'add',addr:v});};
+  $('btnBpClear').onclick=()=>cmd({cmd:'dbg',sub:'bp',act:'clear'});
+
+  function renderProf(e){
+    const ic=e.ic||{},cpu=e.cpu||{};
+    $('profSummary').textContent=`iCache hits ${ic.hits||0}, misses ${ic.misses||0} · CPU samples ${cpu.total||0}`;
+    const rows=[...(cpu.rows||[]).map(r=>({name:r.name||hex8(r.addr),hits:r.hits||0}))];
+    $('profList').innerHTML=rows.length?rows.map(r=>`<div class="prof-row"><div class="prof-top"><span class="prof-name">${esc(r.name)}</span><span class="prof-value">${r.hits}</span></div><div class="prof-bar"><div style="width:${Math.min(100,r.hits/10)}%"></div></div></div>`).join(''):'No profiler samples yet.';
+  }
+  $('profCpuEn').onchange=()=>cmd({cmd:'prof',sub:'cpu',on:$('profCpuEn').checked});
+  $('profIcEn').onchange=()=>cmd({cmd:'prof',sub:'icache',on:$('profIcEn').checked});
+  $('btnProfReset').onclick=()=>cmd({cmd:'prof',sub:'reset',arg:'1'});
+
+  for(const b of document.querySelectorAll('[data-speed]'))b.onclick=()=>{for(const x of document.querySelectorAll('[data-speed]'))x.classList.toggle('on',x===b);cmd({cmd:'speed',value:+b.dataset.speed});};
+  for(const b of document.querySelectorAll('[data-jit]'))b.onclick=()=>{for(const x of document.querySelectorAll('[data-jit]'))x.classList.toggle('on',x===b);cmd({cmd:'jit',mode:+b.dataset.jit});};
+  for(const b of document.querySelectorAll('[data-screen]'))b.onclick=()=>{for(const x of document.querySelectorAll('[data-screen]'))x.classList.toggle('on',x===b);cmd({cmd:'st7735',enabled:+b.dataset.screen!==1});cmd({cmd:'ssd1306',enabled:+b.dataset.screen!==0});};
+  $('btnReset').onclick=()=>cmd({cmd:'reset'});$('btnPower').onclick=()=>cmd({cmd:'power'});
+
+  function onEvent(e){
+    if(!e||!e.t)return;
+    if(e.t==='console')appendLog(e.text||'');
+    else if(e.t==='disp'){
+      if(e.st&&e.st.en&&e.st.rgb)rgb565ToCanvas(e.st.rgb,e.st.w||128,e.st.h||128);
+      else if(e.ssd&&e.ssd.en&&e.ssd.rgb){rgb565ToCanvas(e.ssd.rgb,e.ssd.w||128,e.ssd.h||64);}
+    }else if(e.t==='stat'){
+      $('statMhz').textContent=(e.mhz||80)+'M';$('statRatio').textContent=(e.ratio>0?e.ratio.toFixed(2)+'×':'0×');$('statTime').textContent=((e.t_us||0)/1e6).toFixed(2)+'s';
+      $('pillStage').textContent=e.paused?'paused':'running';$('pillStage').className='emu-pill '+(e.paused?'warn':'ok');
+    }else if(e.t==='halt'){say('Emulator halted: '+(e.m||''),true);}
+    else if(e.t==='dbg')renderDbg(e);
+    else if(e.t==='prof')renderProf(e);
+    else if(e.t==='pins')onPins(e);
+  }
+
+  async function bootBytes(bin,name,flashBytes=null){
+    say('Booting '+name+'…');
+    const copy=bin.slice(),payload={bytes:copy.buffer,name};
+    let fl=null;if(flashBytes){fl=flashBytes.slice();payload.flashBytes=fl.buffer;}
+    await call('boot',payload,[copy.buffer,...(fl?[fl.buffer]:[])]);
+    booted=true;say(name+' · espemu ready');
+  }
+
+  async function handleFiles(files){
+    let bin=null,binName='firmware.bin',flash=null;
+    for(const f of Array.from(files||[])){
+      const ab=await f.arrayBuffer();
+      if(/\.bin$/i.test(f.name)){bin=new Uint8Array(ab);binName=f.name;}
+      else if(/\.flash$/i.test(f.name))flash=new Uint8Array(ab);
+    }
+    if(bin)await bootBytes(bin,binName,flash);
+  }
+  $('btnPickLocal').onclick=()=>$('fileInput').click();
+  $('fileInput').onchange=e=>{handleFiles(e.target.files);e.target.value='';};
+  let dragDepth=0;
+  addEventListener('dragenter',e=>{e.preventDefault();dragDepth++;$('dropOverlay').classList.add('show');});
+  addEventListener('dragover',e=>e.preventDefault());
+  addEventListener('dragleave',()=>{if(--dragDepth<=0){dragDepth=0;$('dropOverlay').classList.remove('show');}});
+  addEventListener('drop',e=>{e.preventDefault();dragDepth=0;$('dropOverlay').classList.remove('show');handleFiles(e.dataTransfer?.files);});
+
+  let mask=0;
+  const keyBits={KeyW:1,KeyS:2,KeyA:4,KeyD:8,ArrowLeft:64,ArrowRight:128,ArrowUp:256,ArrowDown:512,Space:16,Enter:16,ShiftLeft:32,ShiftRight:32};
+  function sendSerial(text){if(booted&&text)cmd({cmd:'rx',text});}
+  addEventListener('keydown',e=>{
+    if(!booted||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+    if(e.code==='KeyE'){sendSerial('$A:M\n');return;}if(e.code==='KeyQ'){sendSerial('$A:P\n');return;}
+    if(e.code==='KeyT'){sendSerial('$T\n');return;}if(e.code==='KeyM'||e.code==='Backspace'){sendSerial('$A:MENU\n');return;}
+    if(/^Digit[1-5]$/.test(e.code)){sendSerial('$B:'+e.code.slice(5)+'\n');return;}
+    const b=keyBits[e.code];if(b){e.preventDefault();mask|=b;sendSerial('$K:'+mask+'\n');}
+  });
+  addEventListener('keyup',e=>{const b=keyBits[e.code];if(b){mask&=~b;sendSerial('$K:'+mask+'\n');}});
+  $('serialIn').onkeydown=e=>{if(e.key==='Enter'&&booted){sendSerial(e.target.value+'\n');e.target.value='';}};
+
+  canvas.addEventListener('pointermove',e=>{if(booted&&document.pointerLockElement===canvas){sendSerial('$L:'+Math.round(e.movementX*3.2)+','+Math.round(-e.movementY*2.8)+'\n');}});
+  canvas.addEventListener('pointerdown',e=>{canvas.focus();if(e.button===0&&booted)canvas.requestPointerLock?.();});
+  document.addEventListener('pointerlockchange',()=>{});
+
+  $('saveFlash').onclick=async()=>{if(!booted)return;try{const r=await call('get_flash');const blob=new Blob([r.bytes],{type:'application/octet-stream'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.filename||'minespclone.flash';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000);}catch(e){say('Flash save failed: '+e.message,true);}};
+  $('wipe').onclick=()=>{if(booted&&confirm('Erase emulated flash and reboot?'))cmd({cmd:'erase'});};
+
+  async function loadManifest(){
+    const urls=['./prebuilt/manifest.json','https://kouzerumatsukite.github.io/Minespclone/web/prebuilt/manifest.json'];
+    for(const url of urls){try{const r=await fetch(url,{cache:'no-store'});if(!r.ok)continue;const j=await r.json();const builds=(j.builds||[]).filter(b=>b.chip==='esp8266'&&b.file);if(!builds.length)continue;$('fwSelect').innerHTML=builds.map((b,i)=>`<option value="${i}">${esc(b.label||b.id)}</option>`).join('');$('fwSelect').builds={builds,base:url.slice(0,url.lastIndexOf('/')+1)};return;}catch(_){}}
+  }
+  $('btnBootBuild').onclick=async()=>{
+    const sel=$('fwSelect'),data=sel.builds;if(!data)return;
+    const b=data.builds[+sel.value];say('Fetching '+b.file+'…');
+    try{const r=await fetch(data.base+b.file);if(!r.ok)throw new Error('HTTP '+r.status);await bootBytes(new Uint8Array(await r.arrayBuffer()),b.file);}
+    catch(e){say('Failed to fetch firmware: '+e.message,true);}
+  };
+
+  try{
+    say('Loading espemu worker from '+ESPEMU_BASE+'/wasm_worker.js…');
+    worker=new Worker(ESPEMU_BASE+'/wasm_worker.js');
+    worker.onmessage=ev=>{const m=ev.data||{};if(m.type==='ev'&&m.ev)onEvent(m.ev);else if(m.type==='res'&&pending.has(m.id)){const p=pending.get(m.id);pending.delete(m.id);m.ok?p.resolve(m.data):p.reject(new Error(m.error||'worker error'));}};
+    worker.onerror=err=>say('Could not load espemu worker: '+(err.message||'missing cross-origin worker'),true);
+    await call('init');
+    await loadManifest();
+    say('espemu WASM ready — open or drop a firmware .bin');
+  }catch(e){say('Could not initialize espemu: '+e.message,true);}
+})();
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
 {
- "count": 348,
+ "count": 412,
  "docs": [
   {
    "path": "AGENTS.md",
@@ -16,7 +16,7 @@
   {
    "path": "docs/CHANGELOG.md",
    "name": "CHANGELOG.md",
-   "title": "V63hs \u2014 `nonos8266` target, HSPI+ST7735 emulator patch, Web Flasher/Builder, Home & Doc Navigator",
+   "title": "V64bb \u2014 Correct NoSDK ESP8266 free heap reporting",
    "group": "docs"
   },
   {
@@ -41,6 +41,12 @@
    "path": "docs/PX1_SPEC.md",
    "name": "PX1_SPEC.md",
    "title": "PX1 compression format (version 3)",
+   "group": "docs"
+  },
+  {
+   "path": "docs/REFACTOR_V2.md",
+   "name": "REFACTOR_V2.md",
+   "title": "Refactor v2 \u2014 restructuring plan and agent handoff",
    "group": "docs"
   },
   {
@@ -86,16 +92,40 @@
    "group": "web"
   },
   {
+   "path": "web/STUB_LICENSE.md",
+   "name": "STUB_LICENSE.md",
+   "title": "Flasher stub licensing",
+   "group": "web"
+  },
+  {
    "path": "tools/DEVICE_UI_CANVAS_PREVIEW.md",
    "name": "DEVICE_UI_CANVAS_PREVIEW.md",
    "title": "Device UI keyboard preview",
    "group": "tools"
   },
   {
+   "path": "docs/changes/README.md",
+   "name": "README.md",
+   "title": "Changelog fragments",
+   "group": "docs/changes"
+  },
+  {
+   "path": "docs/changes/web-emulator-page.md",
+   "name": "web-emulator-page.md",
+   "title": "web-emulator-page",
+   "group": "docs/changes"
+  },
+  {
    "path": "examples/oled_2bit_test/README.md",
    "name": "README.md",
    "title": "OLED 2-bit test (experimental)",
    "group": "examples/oled_2bit_test"
+  },
+  {
+   "path": "nosdk32/README.md",
+   "name": "README.md",
+   "title": "Minespclone `nosdk32` (Bare-Metal Offline ESP32)",
+   "group": "nosdk32"
   },
   {
    "path": "nosdk8266/littlefs/LICENSE.md",
@@ -1982,6 +2012,30 @@
    "group": "docs/version_history"
   },
   {
+   "path": "docs/version_history/V63ht_Texel_Cache.md",
+   "name": "V63ht_Texel_Cache.md",
+   "title": "V63ht \u2014 Texel cache: texture colours read from a small RAM cache instead of flash per pixel, size in Render settings",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hv_Plane_Pages.md",
+   "name": "V63hv_Plane_Pages.md",
+   "title": "V63hv \u2014 Grey OLED: plane pages with Mux high, offset and start line nudges, and Plane time per plane",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hx_Dual_Oled_Gpio12.md",
+   "name": "V63hx_Dual_Oled_Gpio12.md",
+   "title": "V63hx \u2014 Dual wiring OLED keeps updating after the TFT starts",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63hz_Pages_Build_Fixes.md",
+   "name": "V63hz_Pages_Build_Fixes.md",
+   "title": "V63hz \u2014 GitHub Pages firmware builds fixed",
+   "group": "docs/version_history"
+  },
+  {
    "path": "docs/version_history/V63i_CHANGELOG.md",
    "name": "V63i_CHANGELOG.md",
    "title": "V63i CHANGELOG \u2014 Level Free-Fly Movement",
@@ -1991,6 +2045,12 @@
    "path": "docs/version_history/V63I_LEVEL_FREE_FLY.md",
    "name": "V63I_LEVEL_FREE_FLY.md",
    "title": "V63i \u2014 Level free-fly movement",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V63ia_Grey_Settings_Menu.md",
+   "name": "V63ia_Grey_Settings_Menu.md",
+   "title": "V63ia \u2014 Grey Settings: the grey tuning rows as an ordinary menu page",
    "group": "docs/version_history"
   },
   {
@@ -2051,6 +2111,330 @@
    "path": "docs/version_history/V63q_File_Browser_Stage1.md",
    "name": "V63q_File_Browser_Stage1.md",
    "title": "V63q - /files read-only LittleFS browser (Stage 1)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64a_Residency_Metrics.md",
+   "name": "V64a_Residency_Metrics.md",
+   "title": "V64a \u2014 V64 R0: residency metrics (hardware baseline, behaviour unchanged)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64aa_pages-sim-wasm.md",
+   "name": "V64aa_pages-sim-wasm.md",
+   "title": "V64aa \u2014 Pages builds sim.wasm and sim-nosdk.wasm",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ab_oled-i2s-transport.md",
+   "name": "V64ab_oled-i2s-transport.md",
+   "title": "V64ab \u2014 Grey OLED over I2S (I2S and I2S async transports)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ac_nosdk-heap-free.md",
+   "name": "V64ac_nosdk-heap-free.md",
+   "title": "V64ac \u2014 nosdk8266 free-heap indicator follows free()",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ad_flash-clock.md",
+   "name": "V64ad_flash-clock.md",
+   "title": "V64ad \u2014 Bare-metal flash clock set to 80 MHz",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ae_flash-clock-variants.md",
+   "name": "V64ae_flash-clock-variants.md",
+   "title": "V64ae \u2014 Pages builds per flash clock + web flasher picker",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64af_profiler-render-opt.md",
+   "name": "V64af_profiler-render-opt.md",
+   "title": "V64af \u2014 Profiler-guided renderer and nosdk8266 shim optimizations",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ag_prebuilt-symbol-zips.md",
+   "name": "V64ag_prebuilt-symbol-zips.md",
+   "title": "V64ag \u2014 Package zipped ELF and MAP symbols with prebuilt firmware",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ah_i2s-word-pairing.md",
+   "name": "V64ah_i2s-word-pairing.md",
+   "title": "V64ah \u2014 Grey OLED over I2S \u2014 frames span two words, probe empties the FIFO",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ai_unified-oled-speed.md",
+   "name": "V64ai_unified-oled-speed.md",
+   "title": "V64ai \u2014 One I2C speed for every grey OLED transport; transport follows the wiring",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64aj_glass-and-cactus.md",
+   "name": "V64aj_glass-and-cactus.md",
+   "title": "V64aj \u2014 See-through glass in all renderers and generator v8 desert cacti",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ak_nosdk32_ctors_and_esp32_littlefs.md",
+   "name": "V64ak_nosdk32_ctors_and_esp32_littlefs.md",
+   "title": "V64ak \u2014 nosdk32 C++ constructors and Arduino-ESP32 LittleFS auto-format",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64al_horiz-size-engine-and-pool-limit.md",
+   "name": "V64al_horiz-size-engine-and-pool-limit.md",
+   "title": "V64al \u2014 Move Horiz Size to Engine Settings, raise ESP8266 pool/window limits, and report max loadable slots",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64am_add-mit-license.md",
+   "name": "V64am_add-mit-license.md",
+   "title": "V64am \u2014 MIT license",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64an_profiler-round2-iram-tiers.md",
+   "name": "V64an_profiler-round2-iram-tiers.md",
+   "title": "V64an \u2014 Profiler round 2, IRAM tiers for nosdk8266 and nonos8266",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ao_refactor-v2-plan.md",
+   "name": "V64ao_refactor-v2-plan.md",
+   "title": "V64ao \u2014 Refactor v2 plan (docs only)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ap_bump-skip-github.md",
+   "name": "V64ap_bump-skip-github.md",
+   "title": "V64ap \u2014 Version bump skips .github/",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64aq_nosdk32-set-window.md",
+   "name": "V64aq_nosdk32-set-window.md",
+   "title": "V64aq \u2014 Restore the nosdk32 Pages build",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ar_simulator-drag-to-look.md",
+   "name": "V64ar_simulator-drag-to-look.md",
+   "title": "V64ar \u2014 Add a drag-to-look mode to the browser simulator",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64as_window-follows-player.md",
+   "name": "V64as_window-follows-player.md",
+   "title": "V64as \u2014 The world window follows the player at every window size",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64at_packed-subchunks.md",
+   "name": "V64at_packed-subchunks.md",
+   "title": "V64at \u2014 Packed subchunks, more subchunks in the same pool RAM",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64au_simulator-toolbar-order.md",
+   "name": "V64au_simulator-toolbar-order.md",
+   "title": "V64au \u2014 Group the Device Simulator toolbar",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64av_renderlab-console-milliseconds.md",
+   "name": "V64av_renderlab-console-milliseconds.md",
+   "title": "V64av \u2014 Show milliseconds in the Render Lab console",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64aw_load-drop-swap-guard.md",
+   "name": "V64aw_load-drop-swap-guard.md",
+   "title": "V64aw \u2014 No load / drop swap when the view needs more than the pool",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ax_renderlab-window-63.md",
+   "name": "V64ax_renderlab-window-63.md",
+   "title": "V64ax \u2014 Extend Render Lab to 63 chunks and 1,024 ray steps",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ay_all-web-wasm-ci.md",
+   "name": "V64ay_all-web-wasm-ci.md",
+   "title": "V64ay \u2014 Build all web WebAssembly targets in CI",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64az_refactor-v2-safety.md",
+   "name": "V64az_refactor-v2-safety.md",
+   "title": "V64az \u2014 Refactor v2 Phase 0 safety checks",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64b_Unknown_Chunks.md",
+   "name": "V64b_Unknown_Chunks.md",
+   "title": "V64b \u2014 V64 R1: unknown is not air (Unknown chunks Air / Fog)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64ba_refactor-v2-entry.md",
+   "name": "V64ba_refactor-v2-entry.md",
+   "title": "V64ba \u2014 Refactor v2 Phase 1 shared application header",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64bb_nosdk8266-free-heap.md",
+   "name": "V64bb_nosdk8266-free-heap.md",
+   "title": "V64bb \u2014 Correct NoSDK ESP8266 free heap reporting",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64c_Empty_Prediction.md",
+   "name": "V64c_Empty_Prediction.md",
+   "title": "V64c \u2014 V64 R2: column summaries and empty prediction",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64d_Load_Order.md",
+   "name": "V64d_Load_Order.md",
+   "title": "V64d \u2014 V64 R3: view- and demand-aware load order (Engine > Load Order)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64e_Visibility_Eviction.md",
+   "name": "V64e_Visibility_Eviction.md",
+   "title": "V64e \u2014 V64 R4: eviction keeps what is on screen",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64f_Shift_Presave.md",
+   "name": "V64f_Shift_Presave.md",
+   "title": "V64f \u2014 V64 R5: the next ring shift's edge is saved ahead",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64g_R6_R7_Measurements.md",
+   "name": "V64g_R6_R7_Measurements.md",
+   "title": "V64g \u2014 V64 R6 and R7 measured on the host: neither adopted",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64h_Prefetch_Cooldown.md",
+   "name": "V64h_Prefetch_Cooldown.md",
+   "title": "V64h \u2014 V64 tuning: prefetch leaves recently evicted subchunks alone",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64i_Chunk_Loading_Switches.md",
+   "name": "V64i_Chunk_Loading_Switches.md",
+   "title": "V64i \u2014 Chunk Loading switches: each V64 loading part on or off",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64j_auto-version-bump.md",
+   "name": "V64j_auto-version-bump.md",
+   "title": "V64j \u2014 Version IDs assigned on merge (changelog fragments + Version bump workflow)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64k_agents-changelog-rule.md",
+   "name": "V64k_agents-changelog-rule.md",
+   "title": "V64k \u2014 AGENTS.md and DEVELOPMENT.md follow the changelog fragment workflow",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64l_nosdk32-core2-ci.md",
+   "name": "V64l_nosdk32-core2-ci.md",
+   "title": "V64l \u2014 nosdk32 bare-metal ESP32 target, Arduino-ESP32 core 2.x builds, emulator merged images",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64m_nosdk-spi-timer1-shim.md",
+   "name": "V64m_nosdk-spi-timer1-shim.md",
+   "title": "V64m \u2014 nosdk8266 SPI and Timer1 for the grey OLED",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64n_esp32-core2-cxx17.md",
+   "name": "V64n_esp32-core2-cxx17.md",
+   "title": "V64n \u2014 Arduino-ESP32 core 2.x envs build with C++17",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64o_nosdk32-spiread-addr.md",
+   "name": "V64o_nosdk32-spiread-addr.md",
+   "title": "V64o \u2014 nosdk32 SPIRead ROM address fix, LittleFS/EEPROM from the partition table",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64p_nonos8266-shared-spi-shim.md",
+   "name": "V64p_nonos8266-shared-spi-shim.md",
+   "title": "V64p \u2014 Fix the nonos8266 build after the nosdk8266 HSPI change",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64q_credit-digitake-emulator.md",
+   "name": "V64q_credit-digitake-emulator.md",
+   "title": "V64q \u2014 Credit digitake's ESP8266 emulator",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64r_nosdk8266-non32xfer.md",
+   "name": "V64r_nosdk8266-non32xfer.md",
+   "title": "V64r \u2014 nosdk8266 boot crash fix (LoadStoreError emulation)",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64s_flasher-baud-picker.md",
+   "name": "V64s_flasher-baud-picker.md",
+   "title": "V64s \u2014 Web flasher baud rate picker",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64t_flasher-compressed.md",
+   "name": "V64t_flasher-compressed.md",
+   "title": "V64t \u2014 Web flasher compressed transfer",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64u_boot-cpu-freq.md",
+   "name": "V64u_boot-cpu-freq.md",
+   "title": "V64u \u2014 Print CPU frequency in boot log",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64v_spi-clock-arduino-parity.md",
+   "name": "V64v_spi-clock-arduino-parity.md",
+   "title": "V64v \u2014 Bare-metal SPI clock matches Arduino; nonos8266 Timer1",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64w_versioned-firmware-names.md",
+   "name": "V64w_versioned-firmware-names.md",
+   "title": "V64w \u2014 Version in cloud firmware file names",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64x_hspi-pins-arduino-parity.md",
+   "name": "V64x_hspi-pins-arduino-parity.md",
+   "title": "V64x \u2014 Bare-metal HSPI pins set up like the Arduino core",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64y_bitbang-i2c-low-time.md",
+   "name": "V64y_bitbang-i2c-low-time.md",
+   "title": "V64y \u2014 Bare-metal bit-banged I2C keeps SCL low long enough",
+   "group": "docs/version_history"
+  },
+  {
+   "path": "docs/version_history/V64z_nonos-abort.md",
+   "name": "V64z_nonos-abort.md",
+   "title": "V64z \u2014 nonos8266 links again (abort for _printf_float)",
    "group": "docs/version_history"
   },
   {
