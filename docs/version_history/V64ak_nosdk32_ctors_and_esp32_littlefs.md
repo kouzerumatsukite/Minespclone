@@ -1,7 +1,7 @@
----
-title: nosdk32 C++ constructors and Arduino-ESP32 LittleFS auto-format
-summary: Include .ctors in nosdk32's linker init array so the TFT panel initializes, set MADCTL BGR in its LovyanGFX shim, and pass formatOnFail=true to LittleFS.begin on Arduino-ESP32.
----
+# V64ak — nosdk32 C++ constructors and Arduino-ESP32 LittleFS auto-format
+
+**Timestamp:** 2026-12-20 13:48 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Testing `nosdk32` and `arduino_esp32` (core 2.x and 3.x) in Espressif `esp-emu` v1.6.0 uncovered two boot issues:
 
 1. **`nosdk32` emitted zero SPI transactions** because `xtensa-esp32-elf-g++` placed global C++ constructors (`LGFX_ESP8266_ST7735 lcd`) in `.ctors`, which `nosdk32/ld/esp32_nosdk.ld` omitted from `__init_array_start..__init_array_end`. Adding `KEEP(*(SORT(.ctors.*)))` and `KEEP(*(.ctors))` (matching `nosdk8266/ld/minespclone_nosdk.ld`) enables TFT initialization and menu rendering in `esp-emu`. `nosdk32/shim/LovyanGFX.hpp` also sets the `BGR` bit (`0x08`) in `MADCTL` to match `Panel_ST7735S` and `nosdk8266`.

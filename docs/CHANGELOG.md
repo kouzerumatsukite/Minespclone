@@ -1,3 +1,8 @@
+# V64ak — nosdk32 C++ constructors and Arduino-ESP32 LittleFS auto-format
+**Timestamp:** 2026-12-20 13:48 WITA (UTC+08:00)
+Include .ctors in nosdk32's linker init array so the TFT panel initializes, set MADCTL BGR in its LovyanGFX shim, and pass formatOnFail=true to LittleFS.begin on Arduino-ESP32.
+Details: [V64ak_nosdk32_ctors_and_esp32_littlefs.md](version_history/V64ak_nosdk32_ctors_and_esp32_littlefs.md)
+
 # V64aj — See-through glass in all renderers and generator v8 desert cacti
 **Timestamp:** 2026-12-20 13:44 WITA (UTC+08:00)
 Cutout glass transparency across HDDA, V-Sweep, and Plane Sweep SoA/AoS (plus consolidating WORLD_H_CONST ray-tracer templates to save flash/IRAM), and procedural 1-3 block desert cacti in generator v8.

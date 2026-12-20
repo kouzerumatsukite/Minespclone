@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-20 13:44:09 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `ca0d456fdf33` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-20 13:48:44 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `5c5bdfb1bffa` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -55,7 +55,7 @@ Single translation unit. `minespclone.ino` includes `device_platform.h` (the pla
 | `firmware/minespclone/renderer.h` | 111366 | 2138 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
 | `firmware/minespclone/device_platform.h` | 32788 | 734 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 14226 | 245 | App states, config load/save, start/stop world from menu. |
-| `firmware/minespclone/device_app.h` | 23205 | 487 | appSetup / appLoop and camera command handling. |
+| `firmware/minespclone/device_app.h` | 23340 | 491 | appSetup / appLoop and camera command handling. |
 | `firmware/minespclone/device_ui.h` | 109206 | 2225 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |
 | `firmware/minespclone/device_ui_tft.h` | 36399 | 732 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
 | `firmware/minespclone/device_ui_oled.h` | 26953 | 512 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
@@ -162,9 +162,9 @@ platformHeapTraceP:31, MinespcloneSSD1306Panel:135, LGFX_SSD1306:140, displayI2c
 
 AppState:4, BenchCamera:37, loadConfig:66, saveConfig:163, startWorldFromMenu:196, stopWorldFromMenu:219
 
-### `firmware/minespclone/device_app.h` (487 lines)
+### `firmware/minespclone/device_app.h` (491 lines)
 
-worldGenTask:13, worldGenWorkerStart:17, appSetup:25, clearCameraInput:112, handleCameraCommand:117, appLoop:169
+worldGenTask:13, worldGenWorkerStart:17, appSetup:25, clearCameraInput:116, handleCameraCommand:121, appLoop:173
 
 ### `firmware/minespclone/device_ui.h` (2225 lines)
 
