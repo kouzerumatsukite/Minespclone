@@ -196,6 +196,7 @@ Display (V63bs)
 Firmware / streaming / rendering
 - ⬜ `nosdk8266` runs `setup()` / `loop()` on the boot ROM's stack (a1 ≈ 0x3FFFFA40 in the emulator), not on the 6 KB the linker reserves below `_stack_top` (0x3FFFA800..0x3FFFC000): nothing loads `_stack_top` into a1. The reservation is unused, and a deep stack would grow down into the ROM data at 0x3FFFC000 (the exception table interrupts go through). Fix idea: set a1 in `nosdk_entry`.
 - 🟡 ESP8266 heap: worlds load and play in the OLED-only build (captures 2026-12-08). The TFT build's world-creation failure (`[Pool] Allocation failed ... heap 10048 B`, 2026-12-08 02:32) has not been re-checked since the RAM savings of V63s–V63y; static DRAM was 60,600 / 81,920 B in the V63r ELF.
+- 🟡 NoSDK ESP8266 free heap: read libc’s live heap break. In espemu, Auto at 96×96 allocated 210 slots and reported 9,764 B free; hardware verification is pending.
 - ⬜ Real LittleFS heap and stack behaviour under load: unmeasured.
 - ⬜ Y ≥ 2047 fixed-point overflow.
 - ⬜ Renderer audit: not started.
