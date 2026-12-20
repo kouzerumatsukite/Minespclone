@@ -783,7 +783,7 @@ MENU_ACT(maNwStart) {
   } else {
     saveConfig();
     if (displayHasTft()) lcd.fillScreen(TFT_BLACK);
-    player.auto_demo = false; player.last_input_ms = millis();   // VNEXT: demo idle time counts from the start
+    player.auto_demo = false; player.last_input_ms = millis();   // V64ap: demo idle time counts from the start
     app_state = STATE_PLAYING; menu_sync_req = true;
   }
 }

@@ -8,7 +8,7 @@ set "NOSDK_DIR=%ROOT_DIR%\nosdk8266"
 if "%OUT_DIR%"=="" set "OUT_DIR=%NONOS_DIR%\build"
 if "%MAIN_MHZ%"=="" set "MAIN_MHZ=160"
 if "%MMU_4816%"=="" set "MMU_4816=0"
-rem VNEXT: IRAM tiers (firmware\minespclone\iram_tiers.h): 1 = IRAM_ATTR only, 2 = + tier 2 (default)
+rem V64ap: IRAM tiers (firmware\minespclone\iram_tiers.h): 1 = IRAM_ATTR only, 2 = + tier 2 (default)
 if "%IRAM_TIER%"=="" set "IRAM_TIER=2"
 if "%NONOS_SDK_VER%"=="" set "NONOS_SDK_VER=NONOSDK22x_190703"
 if "%LWIP_LIB%"=="" set "LWIP_LIB=lwip2-536"
@@ -53,7 +53,7 @@ echo [nonos8266] SDK: %NONOS_SDK_DIR% (%NONOS_SDK_VER%, lib%LWIP_LIB%)
 echo [nonos8266] Preprocessing linker scripts...
 "%CC%" -CC -E -P -x c -DVTABLES_IN_FLASH %MMU_FLAGS% "%NONOS_SDK_DIR%\ld\eagle.flash.4m2m.ld" -o "%OUT_DIR%\local.eagle.flash.ld" || exit /b 1
 "%CC%" -CC -E -P -DVTABLES_IN_FLASH %MMU_FLAGS% "%NONOS_SDK_DIR%\ld\eagle.app.v6.common.ld.h" -o "%OUT_DIR%\local.eagle.app.v6.common.ld" || exit /b 1
-rem VNEXT: IRAM tier 2 template instances go into the SDK's IRAM .text output section (see build-nonos.sh)
+rem V64ap: IRAM tier 2 template instances go into the SDK's IRAM .text output section (see build-nonos.sh)
 type nul > "%OUT_DIR%\iram_tiers_local.ld"
 if %IRAM_TIER% GEQ 2 type "%ROOT_DIR%\firmware\minespclone\iram_tier2.ld" >> "%OUT_DIR%\iram_tiers_local.ld"
 powershell -NoProfile -Command "$p='%OUT_DIR%\local.eagle.app.v6.common.ld'; $l=Get-Content $p; $i=[Array]::FindIndex([string[]]$l,[Predicate[string]]{param($x) $x -match '}\s*>iram1_0_seg'}); if($i -ge 0){ $o=$l[0..($i-1)]+'    INCLUDE iram_tiers_local.ld'+$l[$i..($l.Length-1)]; Set-Content -Path $p -Value $o }" || exit /b 1

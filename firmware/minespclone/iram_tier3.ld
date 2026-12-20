@@ -1,4 +1,4 @@
-/* VNEXT: IRAM tier 3 template instances (nosdk8266 only). See iram_tiers.h.
+/* V64ap: IRAM tier 3 template instances (nosdk8266 only). See iram_tiers.h.
  * HDDA strips and rays with fog on and off, and the Plane Sweep SoA / AoS instances for the default plane width
  * (one 32-row mask word). Other plane widths stay in flash. nosdk8266 had about 27 KB of IRAM free at V64ag. */
     *(.literal._Z23renderStripsSpecializedILb* .text._Z23renderStripsSpecializedILb*)

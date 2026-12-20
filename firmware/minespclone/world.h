@@ -295,7 +295,7 @@ static bool world_chunks_frozen = false;
 // ============================================================================
 // 5. SPARSE SUB-CHUNK SLAB POOL, TOROIDAL RING & LITTLEFS PERSISTENCE
 // ============================================================================
-// VNEXT: always inlined (8 instructions; a -mlongcalls call costs more). Outlined, it shared an iCache set with
+// V64ap: always inlined (8 instructions; a -mlongcalls call costs more). Outlined, it shared an iCache set with
 // sweepShade and the Vertical Sweep loop on nonos8266 and the three lines thrashed (1.3 M misses in 9.5 s in espemu).
 static inline __attribute__((always_inline)) uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int lz) {
   int idx = (ly << 6) | (lz << 3) | lx;
@@ -564,7 +564,7 @@ static void worldHandleConsoleCommand(char *line) {
   }
   if (worldCommandTokenEq(t0,"tp")) {
     float x=0.0f,y=player.y,z=0.0f; char tail=0;
-    // VNEXT: parsed by hand instead of sscanf("%f"): the nonos8266 and Arduino ESP8266 libc builds have no float
+    // V64ap: parsed by hand instead of sscanf("%f"): the nonos8266 and Arduino ESP8266 libc builds have no float
     // scanf, so /tp always answered "ERR usage" there (found while scripting fixed camera spots for espemu
     // benchmarks). strtof would pull libgcc double helpers into nonos8266's nearly full IRAM.
     float v[3]; int count=0; (void)tail;

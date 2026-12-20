@@ -391,7 +391,7 @@ static __attribute__((noinline)) void ENGINE_IRAM cloudSkyRow(uint16_t *dst, int
   }
 }
 static uint16_t strip_buf[SCREEN_W * STRIP_LINES];
-// VNEXT: the renderers push a line or column at a time; holding one display transaction for up to 8 of them (closed
+// V64ap: the renderers push a line or column at a time; holding one display transaction for up to 8 of them (closed
 // before each platformYield) saves the per-push begin/end. On the Arduino build every startWrite() re-runs
 // SPIClass::setFrequency/setDataMode, which espemu's iCache profiler showed among the top flash-miss sources.
 static bool render_pixels_open = false;
@@ -838,7 +838,7 @@ static inline int renderRowStart(int stride_start, int stride) {
   return y > stride_start ? y : stride_start;
 }
 
-// VNEXT: noinline so each instance keeps its own section (iram_tier3.ld places them on nosdk8266); inlined, they
+// V64ap: noinline so each instance keeps its own section (iram_tier3.ld places them on nosdk8266); inlined, they
 // sat in engineRenderViewport(). ENGINE_IRAM is ignored by GCC on templates.
 template <bool FOG_ENABLED>
 static void __attribute__((noinline)) ENGINE_IRAM renderStripsSpecialized(

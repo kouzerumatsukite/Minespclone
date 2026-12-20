@@ -1,3 +1,18 @@
+# V64ap — Version bump skips .github/
+**Timestamp:** 2026-12-20 20:38 WITA (UTC+08:00)
+tools/release_bump.py no longer replaces the version placeholder under .github/, so the bump can push again; it failed after PR 63 and PR 64 because a placeholder in static.yml made it edit a workflow file.
+Details: [V64ap_bump-skip-github.md](version_history/V64ap_bump-skip-github.md)
+
+# V64ao — Refactor v2 plan (docs only)
+**Timestamp:** 2026-12-20 20:38 WITA (UTC+08:00)
+Adds docs/REFACTOR_V2.md, a phased plan for restructuring the code layout with a check per phase and agent handoff rules; AGENTS.md and ROADMAP.md point to it. No code changed.
+Details: [V64ao_refactor-v2-plan.md](version_history/V64ao_refactor-v2-plan.md)
+
+# V64an — Profiler round 2, IRAM tiers for nosdk8266 and nonos8266
+**Timestamp:** 2026-12-20 20:38 WITA (UTC+08:00)
+IRAM tiers (tier 2 nonos8266 + nosdk8266, tier 3 nosdk8266 only; template instances through linker lists), buffered UART logs and a 40 MHz TFT clock on the bare-metal builds, nonos8266 image header follows FLASH_MHZ, fewer display calls per frame on all builds, a fixed nonos8266 cache thrash, /tp on nonos8266/Arduino and the Demo mode start fixed. espemu against main V64am, Vertical Sweep TFT: nosdk8266 17.4 → 19.9, nonos8266 17.5 → 19.3, Arduino 17.1 → 17.9 fps; not flashed.
+Details: [V64an_profiler-round2-iram-tiers.md](version_history/V64an_profiler-round2-iram-tiers.md)
+
 # V64am — MIT license
 **Timestamp:** 2026-12-20 15:52 WITA (UTC+08:00)
 Added an MIT License file for repository source usage and redistribution terms.

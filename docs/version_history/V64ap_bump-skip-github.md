@@ -1,7 +1,7 @@
----
-title: Version bump skips .github/
-summary: tools/release_bump.py no longer replaces the version placeholder under .github/, so the bump can push again; it failed after PR 63 and PR 64 because a placeholder in static.yml made it edit a workflow file.
----
+# V64ap — Version bump skips .github/
+
+**Timestamp:** 2026-12-20 20:38 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The version bump has failed on every merge since PR 63. PR 63 left the version placeholder in a comment in `.github/workflows/static.yml`, the bump replaced it there, and GitHub rejected the push: "refusing to allow a GitHub App to create or update workflow `.github/workflows/static.yml` without `workflows` permission". So PR 63 and PR 64 got no version, their fragments stayed in `docs/changes/`, and `MINESPCLONE_VERSION` stayed at V64am.
 
 `tools/release_bump.py` now skips `.github/` when it replaces the placeholder, the same way it skips `.git` and build folders. `docs/changes/README.md` says to write a real ID or plain words in workflow files. The placeholder left in the `static.yml` comment stays as it is; it is only a comment.

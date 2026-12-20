@@ -198,8 +198,8 @@ static inline int snprintf_P(char* buf, size_t n, const char* fmt_p, ...) {
 extern "C" {
 extern uint32_t nosdk_cpu_mhz;
 void     nosdk_uart_putc(char c);
-void     nosdk_uart_pump(void);   // VNEXT: move buffered TX bytes into the UART FIFO, never waits
-void     nosdk_uart_flush(void);  // VNEXT: wait until every buffered TX byte is in the FIFO
+void     nosdk_uart_pump(void);   // V64ap: move buffered TX bytes into the UART FIFO, never waits
+void     nosdk_uart_flush(void);  // V64ap: wait until every buffered TX byte is in the FIFO
 int      nosdk_uart_available(void);
 int      nosdk_uart_getc(void);
 void     nosdk_timer0_init(void);
@@ -477,7 +477,7 @@ struct NosdkESP {
   uint32_t getCycleCount() const { return nosdk_ccount(); }
   uint32_t getFlashChipRealSize() const { return 4u * 1024u * 1024u; }
   uint32_t getFlashChipSize() const { return 4u * 1024u * 1024u; }
-  // VNEXT: the clock the boot code set (FLASH_MHZ: 80 = APB/1, 40 = APB/2, lower = left at the ROM's APB/4), not a fixed 40.
+  // V64ap: the clock the boot code set (FLASH_MHZ: 80 = APB/1, 40 = APB/2, lower = left at the ROM's APB/4), not a fixed 40.
   uint32_t getFlashChipSpeed() const {
 #if defined(FLASH_MHZ) && FLASH_MHZ >= 80
     return 80000000u;

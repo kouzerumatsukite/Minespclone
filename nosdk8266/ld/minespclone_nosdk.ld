@@ -28,7 +28,7 @@ SECTIONS
     _text_start = ABSOLUTE(.);
     KEEP(*(.nosdk.entry))
     *(.iram.literal .iram.text .iram.text.* .iram1 .iram1.* .iram0.*)
-    /* VNEXT: IRAM tiers (firmware/minespclone/iram_tiers.h): template instances by section name, written by
+    /* V64ap: IRAM tiers (firmware/minespclone/iram_tiers.h): template instances by section name, written by
      * build-nosdk.sh as $OUT_DIR/iram_tiers_local.ld (INCLUDEs iram_tier2.ld / iram_tier3.ld up to IRAM_TIER). */
     INCLUDE iram_tiers_local.ld
     . = ALIGN(4);

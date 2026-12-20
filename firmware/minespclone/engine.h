@@ -14,7 +14,7 @@
 #include <new>
 #endif
 
-#include "iram_tiers.h"   // VNEXT: IRAM_TIER2 / IRAM_TIER3 (needs IRAM_ATTR from the platform header)
+#include "iram_tiers.h"   // V64ap: IRAM_TIER2 / IRAM_TIER3 (needs IRAM_ATTR from the platform header)
 #include "engine_state.h"
 #include "world.h"
 #include "renderer.h"

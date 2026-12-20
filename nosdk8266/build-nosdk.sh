@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 NOSDK_DIR="$ROOT_DIR/nosdk8266"
 OUT_DIR="${OUT_DIR:-$NOSDK_DIR/build}"
 MAIN_MHZ="${MAIN_MHZ:-160}"
-IRAM_TIER="${IRAM_TIER:-3}"   # VNEXT: IRAM tiers (firmware/minespclone/iram_tiers.h): 1 = IRAM_ATTR only, 2, 3 = all
+IRAM_TIER="${IRAM_TIER:-3}"   # V64ap: IRAM tiers (firmware/minespclone/iram_tiers.h): 1 = IRAM_ATTR only, 2, 3 = all
 
 CC="${XTENSA_CC:-xtensa-lx106-elf-gcc}"
 CXX="${XTENSA_CXX:-xtensa-lx106-elf-g++}"
@@ -61,7 +61,7 @@ echo "[nosdk8266] Compiling main.cpp (real firmware + bare-metal shims)..."
   -c "$NOSDK_DIR/main.cpp" \
   -o "$OUT_DIR/main.o"
 
-# VNEXT: template instances for the IRAM tiers up to IRAM_TIER (minespclone_nosdk.ld INCLUDEs this file in .text)
+# V64ap: template instances for the IRAM tiers up to IRAM_TIER (minespclone_nosdk.ld INCLUDEs this file in .text)
 : > "$OUT_DIR/iram_tiers_local.ld"
 for t in 2 3; do
   if [ "$IRAM_TIER" -ge "$t" ]; then cat "$ROOT_DIR/firmware/minespclone/iram_tier$t.ld" >> "$OUT_DIR/iram_tiers_local.ld"; fi

@@ -78,7 +78,7 @@ struct LGFX_Device {
   void drawFastVLine(int x, int y, int h, uint16_t c) { fillRect(x, y, 1, h, c); }
   void drawRect(int x, int y, int w, int h, uint16_t c) { drawFastHLine(x, y, w, c); drawFastHLine(x, y + h - 1, w, c); drawFastVLine(x, y, h, c); drawFastVLine(x + w - 1, y, h, c); }
   void pushImage(int x, int y, int w, int h, const uint16_t* d) { for (int j = 0; j < h; ++j) for (int i = 0; i < w; ++i) px(x + i, y + j, d[j * w + i]); }
-  // VNEXT: platformLcdPixels() draws game pixels with setWindow + writePixels (row-major inside the window).
+  // V64ap: platformLcdPixels() draws game pixels with setWindow + writePixels (row-major inside the window).
   int win_x0 = 0, win_y0 = 0, win_x1 = 0, win_y1 = 0;
   void setWindow(int xs, int ys, int xe, int ye) { win_x0 = xs; win_y0 = ys; win_x1 = xe; win_y1 = ye; ++bus_ops; }
   void writePixels(const uint16_t* d, int32_t len, bool) {

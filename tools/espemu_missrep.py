@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""espemu_missrep.py OUTDIR [N]: VNEXT. Top functions by flash iCache code misses (missed line inside the function) and
+"""espemu_missrep.py OUTDIR [N]: V64ap. Top functions by flash iCache code misses (missed line inside the function) and
 PROGMEM data misses (loading instruction inside the function) for each renderer of an espemu_renderer_bench.py run."""
 import sys, bisect, os, json
 out = sys.argv[1]; N = int(sys.argv[2]) if len(sys.argv) > 2 else 12

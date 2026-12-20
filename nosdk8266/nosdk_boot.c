@@ -39,7 +39,7 @@ uint32_t nosdk_cpu_mhz = MAIN_MHZ;
 uint32_t nosdk_periph_mhz = 80;
 
 // ---- UART0 raw TX/RX (IRAM-safe) ----------------------------------------------------------
-// VNEXT: UART0 TX ring. Logging used to busy-wait on the 128-byte TX FIFO (4-9 % of frame time in espemu's CPU
+// V64ap: UART0 TX ring. Logging used to busy-wait on the 128-byte TX FIFO (4-9 % of frame time in espemu's CPU
 // profiler: ~600 B of [FPS]/[RESIDENCY]/[POOL] lines per second at 115200 baud). Bytes now go to the FIFO while it has
 // room and to this RAM ring otherwise; nosdk_uart_pump() (called from putc, yield()/esp_yield() and the render loops'
 // platformYield) moves the ring into the FIFO without waiting. Only a full ring waits, so no byte is dropped.

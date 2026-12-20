@@ -7,7 +7,7 @@ NOSDK_DIR="$ROOT_DIR/nosdk8266"
 OUT_DIR="${OUT_DIR:-$NONOS_DIR/build}"
 MAIN_MHZ="${MAIN_MHZ:-160}"
 MMU_4816="${MMU_4816:-0}"
-IRAM_TIER="${IRAM_TIER:-2}"   # VNEXT: IRAM tiers (firmware/minespclone/iram_tiers.h): 1 = IRAM_ATTR only, 2 = + tier 2
+IRAM_TIER="${IRAM_TIER:-2}"   # V64ap: IRAM tiers (firmware/minespclone/iram_tiers.h): 1 = IRAM_ATTR only, 2 = + tier 2
 
 # Auto-discover ESP8266 NONOS SDK (bundled with esp8266/Arduino package or standalone NONOS_SDK_DIR)
 if [ -z "${NONOS_SDK_DIR:-}" ]; then
@@ -87,7 +87,7 @@ echo "[nonos8266] Preprocessing linker scripts (4M2M, vt=flash, IRAM=${IRAM_CAP}
 "$CC" -CC -E -P "${VTABLE_FLAGS[@]}" "${MMU_FLAGS[@]}" \
   "$NONOS_SDK_DIR/ld/eagle.app.v6.common.ld.h" \
   -o "$OUT_DIR/local.eagle.app.v6.common.ld"
-# VNEXT: IRAM tiers. Template instances (GCC drops section attributes on templates) are listed in
+# V64ap: IRAM tiers. Template instances (GCC drops section attributes on templates) are listed in
 # firmware/minespclone/iram_tier2.ld; the file goes into the SDK's IRAM .text output section, which the linker
 # fills before .irom0.text, so those functions leave flash.
 : > "$OUT_DIR/iram_tiers_local.ld"

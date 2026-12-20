@@ -214,7 +214,7 @@ static bool startWorldFromMenu(){
   if(!flashguard::savesAllowed())saveEnterFlashFull("free space under floor at world start");
  }
  ws_ctrl.key_mask=0;ws_ctrl.pending_dyaw=ws_ctrl.pending_dpitch=0;ws_ctrl.mine_req=ws_ctrl.place_req=false;
- // VNEXT: Demo mode Auto counts its 12 s from the world start, not from the last gameplay input before the menus
+ // V64ap: Demo mode Auto counts its 12 s from the world start, not from the last gameplay input before the menus
  // (a new world opened more than 12 s after boot started in the demo, turning the camera on its own).
  player.auto_demo=false;player.last_input_ms=millis();
  if (displayHasTft()) lcd.fillScreen(TFT_BLACK);app_state=STATE_PLAYING;menu_sync_req=true;return true;

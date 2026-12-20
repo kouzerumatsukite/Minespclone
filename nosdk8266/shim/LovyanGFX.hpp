@@ -52,7 +52,7 @@ struct Panel_ST7735 {
     bool readable = false, invert = false, rgb_order = false, dlen_16bit = false, bus_shared = false;
   };
   config_t cfg_;
-  uint32_t bus_freq_ = 40000000u;   // VNEXT: the bus's freq_write, read by LGFX_Device::init() for the HSPI clock
+  uint32_t bus_freq_ = 40000000u;   // V64ap: the bus's freq_write, read by LGFX_Device::init() for the HSPI clock
   config_t config() const { return cfg_; }
   void config(const config_t& c) { cfg_ = c; }
   void setBus(Bus_SPI* b) { if (b && b->cfg_.freq_write > 0) bus_freq_ = (uint32_t)b->cfg_.freq_write; }
@@ -97,7 +97,7 @@ class LGFX_Device {
     // Mux GPIO13 (MOSI) and GPIO14 (SCK) to HSPI function 2
     nosdk_pin_function(13, 2u);                         // V64x: whole pin setup as the core's SPECIAL
     nosdk_pin_function(14, 2u);
-    // VNEXT: the panel bus's freq_write (LCD_SPI_FREQ, 40 MHz), as LovyanGFX does on the Arduino build. Up to V64ag
+    // V64ap: the panel bus's freq_write (LCD_SPI_FREQ, 40 MHz), as LovyanGFX does on the Arduino build. Up to V64ag
     // this was about 20 MHz (APB / 4), and espemu's profiler put 12-27 % of the frame in hspiWait().
     { volatile uint32_t* conf = (volatile uint32_t*)0x60000800u; *conf &= ~(1u << 9); }   // V64x: not sysclk
     NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(hz);
@@ -277,7 +277,7 @@ public:
     sendCmd(0x2B); hspiWrite4((uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1);
     sendCmd(0x2C);
   }
-  // VNEXT: LGFXBase::setWindow(xs, ys, xe, ye): window by corners, no clipping (platformLcdPixels()).
+  // V64ap: LGFXBase::setWindow(xs, ys, xe, ye): window by corners, no clipping (platformLcdPixels()).
   void setWindow(int xs, int ys, int xe, int ye) { setAddrWindow(xs, ys, xe - xs + 1, ye - ys + 1); }
   void writePixels(const uint16_t* data, uint32_t len, bool swap = false) {
     if (is_oled_ || !data || !len) return;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """espemu_renderer_bench.py OUTDIR [--emu=PATH] [--oled] [--tp=x,y,z] [--yaw=mrad] [--pitch=mrad] [--seg=s]
 
-VNEXT: renderer benchmark in espemu (github.com/kouzerumatsukite/espemu). OUTDIR holds app.bin (4 MiB image) and
+V64ap: renderer benchmark in espemu (github.com/kouzerumatsukite/espemu). OUTDIR holds app.bin (4 MiB image) and
 nm.txt (`xtensa-lx106-elf-nm -C -n app.elf`). The script drives the firmware over UART0: menus by their [UI] page
 lines (Play Game > New World > Start New World, Riverlands), then `/set player freefly true`, `/tp`, `$L` for a fixed
 camera (re-sent before every renderer), `$K:0` every 4 s, and `$R:0..3` for HDDA, Vertical Sweep, Plane SoA, Plane AoS,

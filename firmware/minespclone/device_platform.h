@@ -717,7 +717,7 @@ static void platformLogImpl_P(const char* format_P, ...);
 static void platformLogImpl(const char* format, ...);
 #define platformLog(...) platformLogImpl(__VA_ARGS__)
 #endif
-// VNEXT: game pixels go straight to the panel window (setWindow + writePixels) inside the caller's startWrite.
+// V64ap: game pixels go straight to the panel window (setWindow + writePixels) inside the caller's startWrite.
 // pushImage() clipped, built a pixelcopy and walked LGFXBase::pushImage -> writeImage -> Panel_LCD on every
 // line or column, a top flash-miss path on the Arduino build in espemu. The renderers only push rectangles that lie
 // on the screen; setSwapBytes(true) (device_app.h) is the same RGB565 order as writePixels(..., true).

@@ -1,7 +1,7 @@
----
-title: Profiler round 2, IRAM tiers for nosdk8266 and nonos8266
-summary: IRAM tiers (tier 2 nonos8266 + nosdk8266, tier 3 nosdk8266 only; template instances through linker lists), buffered UART logs and a 40 MHz TFT clock on the bare-metal builds, nonos8266 image header follows FLASH_MHZ, fewer display calls per frame on all builds, a fixed nonos8266 cache thrash, /tp on nonos8266/Arduino and the Demo mode start fixed. espemu against main V64am, Vertical Sweep TFT: nosdk8266 17.4 → 19.9, nonos8266 17.5 → 19.3, Arduino 17.1 → 17.9 fps; not flashed.
----
+# V64an — Profiler round 2, IRAM tiers for nosdk8266 and nonos8266
+
+**Timestamp:** 2026-12-20 20:38 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Second profiler-guided pass, this time on all three ESP8266 builds (Arduino ESP8266 core 3.1.2, `nonos8266`, `nosdk8266`), with espemu's CPU profiler and a per-address flash iCache miss histogram (`tools/espemu-missprof.patch`), symbols from each build's ELF (the same files the Pages CI now zips beside the firmware).
 
 ## What changed
