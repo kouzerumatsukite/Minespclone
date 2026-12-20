@@ -3,6 +3,7 @@
 // Runs the real physics step (ring shifts, streaming tick, crosshair), then renders a frame (HDDA, Interlace on,
 // as on the board), on the host clock (80 ms per frame, about the ESP8266 HDDA frame time).
 // Pool sizes: the owner's 20 and 28 slots, plus a 104-slot pool (whole 5x5 window) as the control,
+// counted in the RAM those slots took at 344 B (VNEXT: slots are 240 B and packed, so the same RAM holds more),
 // default 5x5 window. Prints one [RESPATH] line per phase and pool; the checks only cover the metric machinery.
 //   g++ -std=c++17 -O1 tests/cpp/residency_path_test.cpp -o residency_path_test -lm
 // Run from a scratch directory (it creates and wipes ./saves). Engine chatter goes to stdout; results to stderr.
@@ -19,6 +20,8 @@ static uint32_t g_now = 1000000;
 static uint32_t nowHook() { return g_now; }
 static const uint32_t FRAME_MS = 80;
 
+// VNEXT: pool sizes in the benchmark are the RAM of that many 344 B slots (before packed subchunks).
+static int slotsForRam(int oldSlots) { return (int)((size_t)oldSlots * 344U / sizeof(SubChunk)); }
 static bool newWorldCols(int poolSlots, int cols);
 static bool newWorld(int poolSlots) { return newWorldCols(poolSlots, 0); }
 static bool newWorldCols(int poolSlots, int cols) {
@@ -86,10 +89,10 @@ static void report(int pool, const char* phase, const PhaseStats& st) {
   const uint32_t reloads = pool_diag_recent_reloads - st.reloads0;
   const unsigned avg10 = st.frames ? (unsigned)((st.holes * 10 + st.frames / 2) / st.frames) : 0;
   std::fprintf(stderr,
-    "[RESPATH] pool=%d%s%s %-6s frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
+    "[RESPATH] pool=%d%s%s %-6s slots=%d frames=%u holes/frame avg=%u.%u max=%u frames-with-holes=%u touched-max=%u "
     "loads=%u evictions=%u recent-reloads=%u thrash=%u%% shift-fill filled=%u unfilled=%u last=%lu max=%lu ms "
     "turn-fill last=%lu ms turns=%u\n",
-    pool, stream_order_view ? "" : " nearest", res_features == RES_F_ALL ? "" : featureTag(), phase, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
+    pool, stream_order_view ? "" : " nearest", res_features == RES_F_ALL ? "" : featureTag(), phase, active_pool_slots, st.frames, avg10 / 10, avg10 % 10, st.holesMax, st.framesWithHoles, st.touchedMax,
     (unsigned)loads, (unsigned)ev, (unsigned)reloads, loads ? (unsigned)(reloads * 100 / loads) : 0,
     (unsigned)(res_metrics.shift_filled - st.filled0), (unsigned)(res_metrics.shift_unfilled - st.unfilled0),
     (unsigned long)res_metrics.shift_fill_last_ms, (unsigned long)res_metrics.shift_fill_max_ms,
@@ -97,7 +100,7 @@ static void report(int pool, const char* phase, const PhaseStats& st) {
 }
 
 static void runPath(int pool) {
-  if (!newWorld(pool)) { std::fprintf(stderr, "[RESPATH] pool=%d: new world failed\n", pool); ++g_fail; return; }
+  if (!newWorld(slotsForRam(pool))) { std::fprintf(stderr, "[RESPATH] pool=%d: new world failed\n", pool); ++g_fail; return; }
   player.freefly = true; player.noclip = true;   // walk: follow the terrain height, never blocked
   PhaseStats st;
   st.begin(); for (int i = 0; i < 40; ++i) frame(st, 0.0f, true, false); report(pool, "settle", st);
@@ -323,7 +326,7 @@ static void loadOrder() {
 // V64e (R4): with Load Order View and a full pool, background (rest) loads never evict, a victim that is neither on
 // screen lately nor in the view cone goes first, and a clean one before a dirty one.
 static void evictOrder() {
-  CHECK(newWorld(28));
+  CHECK(newWorld(slotsForRam(28)));
   stream_order_view = 1; cfg.interlaced_lcd = false; player.yaw = 0.0f; player.pitch = -0.12f;
   for (int i = 0; i < 60; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); engineRenderViewport(); }
   CHECK(poolFreeCount() <= EMERGENCY_MIN_FREE_SLOTS + 1);

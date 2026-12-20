@@ -93,6 +93,11 @@ static void worldLoadProbe();
 
 static uint32_t pool_free_words[(MAX_POOL_SLOTS+31)/32];
 static int pool_free_count = 0;
+// VNEXT: half slots for the high plane of subchunks with more than 4 kinds. A slot split into halves is taken from
+// the free list; each half is one pool unit (slot * 2 + half). Split slots with a free half are used first.
+static uint32_t pool_split_words[(MAX_POOL_SLOTS+31)/32];
+static uint32_t pool_half_used_words[2][(MAX_POOL_SLOTS+31)/32];
+static uint16_t pool_halves_used = 0;
 // Compatibility accessor used by diagnostics and UI code.
 static inline int poolFreeCount() { return pool_free_count; }
 
@@ -275,7 +280,51 @@ static inline void poolRelease(PoolSlot slot) {
   uint32_t bit=1U<<(slot&31); uint32_t &word=pool_free_words[slot>>5];
   if(!(word&bit)) { word|=bit; ++pool_free_count; }
 }
+static inline int poolSplitSlots() {
+  int n = 0;
+  for (int i=0;i<(active_pool_slots+31)/32;++i) n += __builtin_popcount(pool_split_words[i]);
+  return n;
+}
+// Free pool space in half slots: free slots twice, plus the open halves of split slots.
+static inline int poolFreeHalves() { return poolFreeCount() * 2 + poolSplitSlots() * 2 - (int)pool_halves_used; }
+static inline bool poolHalfFree() {
+  for (int i=0;i<(active_pool_slots+31)/32;++i)
+    if (pool_split_words[i] & ~(pool_half_used_words[0][i] & pool_half_used_words[1][i])) return true;
+  return false;
+}
+// One half slot: 1 + its pool unit, 0 when none is free.
+static uint16_t poolHalfTake() {
+  for (int i=0;i<(active_pool_slots+31)/32;++i) {
+    const uint32_t open = pool_split_words[i] & ~(pool_half_used_words[0][i] & pool_half_used_words[1][i]);
+    if (!open) continue;
+    const unsigned bit = __builtin_ctz(open);
+    const int h = (pool_half_used_words[0][i] >> bit) & 1U;   // half 0 taken: use half 1
+    pool_half_used_words[h][i] |= 1U << bit;
+    ++pool_halves_used;
+    return (uint16_t)(((i * 32 + bit) << 1) + h + 1);
+  }
+  const PoolSlot slot = poolTake();
+  if (slot == INVALID_SLOT) return 0;
+  pool_split_words[slot >> 5] |= 1U << (slot & 31);
+  pool_half_used_words[0][slot >> 5] |= 1U << (slot & 31);
+  ++pool_halves_used;
+  return (uint16_t)((slot << 1) + 1);
+}
+static void poolHalfRelease(uint16_t hi) {
+  if (!hi) return;
+  const unsigned unit = hi - 1U, slot = unit >> 1, h = unit & 1U;
+  const uint32_t bit = 1U << (slot & 31);
+  if (slot >= (unsigned)active_pool_slots || !(pool_split_words[slot >> 5] & bit)) return;
+  if (pool_half_used_words[h][slot >> 5] & bit) { pool_half_used_words[h][slot >> 5] &= ~bit; --pool_halves_used; }
+  if (!((pool_half_used_words[0][slot >> 5] | pool_half_used_words[1][slot >> 5]) & bit)) {
+    pool_split_words[slot >> 5] &= ~bit;
+    poolRelease((PoolSlot)slot);
+  }
+}
 static void poolResetFree() {
+  memset(pool_split_words,0,sizeof(pool_split_words));
+  memset(pool_half_used_words,0,sizeof(pool_half_used_words));
+  pool_halves_used=0;
   memset(pool_free_words,0,sizeof(pool_free_words));
   memset(pool_slot_physics_tick,0,sizeof(pool_slot_physics_tick));
   memset(pool_slot_physics_valid,0,sizeof(pool_slot_physics_valid));
@@ -295,41 +344,137 @@ static bool world_chunks_frozen = false;
 // ============================================================================
 // 5. SPARSE SUB-CHUNK SLAB POOL, TOROIDAL RING & LITTLEFS PERSISTENCE
 // ============================================================================
-// V64ap: always inlined (8 instructions; a -mlongcalls call costs more). Outlined, it shared an iCache set with
-// sweepShade and the Vertical Sweep loop on nonos8266 and the three lines thrashed (1.3 M misses in 9.5 s in espemu).
+// VNEXT: pool slots are packed (types.h SubChunk). The common case, a subchunk of at most 4 kinds, stays a few
+// instructions and always inlined (V64ap: an outlined read shared an iCache set with sweepShade and the Vertical
+// Sweep loop on nonos8266); one with more kinds reads its high bits out of line. Renderers read a voxel only where
+// a ray hits a block (the pyramid answers empty space), about 9,600 reads in an HDDA or Vertical Sweep frame.
+static inline const uint8_t *poolHalfBytes(uint16_t hi) {
+  return (const uint8_t *)subchunk_pool + (uint32_t)(hi - 1U) * POOL_HALF_BYTES;
+}
+static uint8_t __attribute__((noinline)) subchunkGetVoxelFull(const SubChunk *sc, int idx, int ly, unsigned low) {
+  const unsigned sh = (unsigned)(idx & 3) << 1;
+  const uint8_t *hp = ly < 7 ? poolHalfBytes(sc->hi) + (ly << 4) : sc->hi7;
+  return (uint8_t)(low | (((hp[(idx >> 2) & 15] >> sh) & 3U) << 2));
+}
 static inline __attribute__((always_inline)) uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int lz) {
+  const int idx = (ly << 6) | (lz << 3) | lx;
+  const unsigned low = (sc->plane[idx >> 2] >> ((idx & 3) << 1)) & 3U;
+  if (__builtin_expect(sc->hi != 0, 0)) return subchunkGetVoxelFull(sc, idx, ly, low);
+  return sc->pal[low];
+}
+
+// Staging subchunks (generation, storage records, edits): the plain 4-bit layout.
+static inline uint8_t subchunkGetVoxel(const RawSubChunk *sc, int lx, int ly, int lz) {
   int idx = (ly << 6) | (lz << 3) | lx;
   uint8_t packed = sc->voxels[idx >> 1];
   return (idx & 1) ? (packed >> 4) : (packed & 0x0F);
 }
+static inline void subchunkSetVoxelRaw(RawSubChunk *sc, int lx, int ly, int lz, uint8_t id) {
+  int idx = (ly << 6) | (lz << 3) | lx;
+  uint8_t &packed = sc->voxels[idx >> 1];
+  if (idx & 1) packed = (packed & 0x0F) | ((id & 0x0F) << 4);
+  else         packed = (packed & 0xF0) | (id & 0x0F);
+}
+static void subchunkRebuildPyramid(RawSubChunk *sc) {
+  sc->l3 = 0;
+  for (int i = 0; i < 256; ++i) if (sc->voxels[i]) { sc->l3 = 1; break; }
+}
+static inline uint8_t rawVoxelAt(const uint8_t raw[256], int i) {
+  const uint8_t p = raw[i >> 1];
+  return (i & 1) ? (uint8_t)(p >> 4) : (uint8_t)(p & 0x0F);
+}
 
-static void subchunkRebuildPyramid(SubChunk *sc) {
+// The pyramid (empty-space summaries) of a pool slot, from the subchunk's raw voxels.
+static void subchunkRebuildPyramidRaw(SubChunk *sc, const uint8_t raw[256]) {
   memset(sc->vertical_mask, 0, sizeof(sc->vertical_mask));
   memset(sc->y4, 0, sizeof(sc->y4));
   memset(sc->y2, 0, sizeof(sc->y2));
   sc->l3 = 0;
   sc->y_summary = 0;
-
-  for (int ly = 0; ly < 8; ly++) {
-    for (int lz = 0; lz < 8; lz++) {
-      for (int lx = 0; lx < 8; lx++) {
-        if (subchunkGetVoxel(sc, lx, ly, lz) != BLOCK_AIR) {
-          sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
-          sc->y4[((lz >> 2) << 1) | (lx >> 2)] |= (uint8_t)(1U << ly);
-          sc->y2[((lz >> 1) << 2) | (lx >> 1)] |= (uint8_t)(1U << ly);
-          sc->l3 = 1;
-          sc->y_summary |= (uint8_t)(1U << ly);
-        }
-      }
-    }
+  for (int i = 0; i < 512; ++i) {
+    if (!rawVoxelAt(raw, i)) continue;
+    const int lx = i & 7, lz = (i >> 3) & 7, ly = i >> 6;
+    sc->vertical_mask[(lz << 3) | lx] |= (uint8_t)(1U << ly);
+    sc->y4[((lz >> 2) << 1) | (lx >> 2)] |= (uint8_t)(1U << ly);
+    sc->y2[((lz >> 1) << 2) | (lx >> 1)] |= (uint8_t)(1U << ly);
+    sc->l3 = 1;
+    sc->y_summary |= (uint8_t)(1U << ly);
   }
 }
+// A pool slot back to raw voxels (saves, checks, edits).
+static void subchunkUnpack(const SubChunk *sc, uint8_t raw[256]) {
+  for (int i = 0; i < 256; ++i) {
+    const int a = i << 1;
+    const uint8_t lo = subchunkGetVoxel(sc, a & 7, a >> 6, (a >> 3) & 7);
+    const uint8_t hi = subchunkGetVoxel(sc, (a + 1) & 7, (a + 1) >> 6, ((a + 1) >> 3) & 7);
+    raw[i] = (uint8_t)(lo | (hi << 4));
+  }
+}
+static bool subchunkMatchesRaw(const SubChunk *sc, const uint8_t raw[256]) {
+  for (int i = 0; i < 512; ++i) if (subchunkGetVoxel(sc, i & 7, i >> 6, (i >> 3) & 7) != rawVoxelAt(raw, i)) return false;
+  return true;
+}
+// Kinds in raw voxels (air counts), up to 5; the first 4 in pal (first seen first).
+static int rawKinds(const uint8_t raw[256], uint8_t pal[4]) {
+  uint16_t seen = 0; int n = 0;
+  for (int i = 0; i < 512; ++i) {
+    const uint8_t b = rawVoxelAt(raw, i);
+    if (seen & (1U << b)) continue;
+    seen |= (uint16_t)(1U << b);
+    if (n < 4) pal[n] = b;
+    if (++n > 4) return n;
+  }
+  return n;
+}
 
-static inline void subchunkSetVoxelRaw(SubChunk *sc, int lx, int ly, int lz, uint8_t id) {
-  int idx = (ly << 6) | (lz << 3) | lx;
-  uint8_t &packed = sc->voxels[idx >> 1];
-  if (idx & 1) packed = (packed & 0x0F) | ((id & 0x0F) << 4);
-  else         packed = (packed & 0xF0) | (id & 0x0F);
+// Put raw voxels into a pool slot, packed when they hold at most 4 kinds. A full subchunk needs a half slot: kept
+// if it has one, else taken (false when none is free; the slot is then unchanged). A packed one gives its half back.
+static bool subchunkStore(SubChunk *sc, const uint8_t raw[256]) {
+  uint8_t pal[4] = {0, 0, 0, 0};
+  const bool full = rawKinds(raw, pal) > 4;
+  uint16_t hi = sc->hi;
+  if (full && !hi) { hi = poolHalfTake(); if (!hi) return false; }
+  if (!full && hi) { poolHalfRelease(hi); hi = 0; }
+  sc->hi = hi;
+  memset(sc->plane, 0, sizeof(sc->plane));
+  if (full) {
+    uint8_t *half = (uint8_t *)poolHalfBytes(hi);
+    memset(half, 0, 112); memset(sc->hi7, 0, sizeof(sc->hi7));
+    for (int i = 0; i < 512; ++i) {
+      const uint8_t b = rawVoxelAt(raw, i); const unsigned sh = (unsigned)(i & 3) << 1;
+      sc->plane[i >> 2] |= (uint8_t)((b & 3U) << sh);
+      uint8_t *hp = (i >> 6) < 7 ? half + ((i >> 6) << 4) : sc->hi7;
+      hp[(i >> 2) & 15] |= (uint8_t)(((b >> 2) & 3U) << sh);
+    }
+    memset(sc->pal, 0, sizeof(sc->pal));
+  } else {
+    memcpy(sc->pal, pal, sizeof(pal));
+    for (int i = 0; i < 512; ++i) {
+      const uint8_t b = rawVoxelAt(raw, i); unsigned k = 0; while (pal[k] != b) ++k;
+      sc->plane[i >> 2] |= (uint8_t)(k << ((i & 3) << 1));
+    }
+  }
+  subchunkRebuildPyramidRaw(sc, raw);
+  return true;
+}
+// Give a slot back, with its half slot.
+static void poolReleaseSub(PoolSlot slot) {
+  if (slot >= active_pool_slots) return;
+  SubChunk &sc = subchunk_pool[slot];
+  if (sc.hi) { poolHalfRelease(sc.hi); sc.hi = 0; }
+  poolRelease(slot);
+}
+// A slot for raw voxels, keeping `reserve` free slots: one more when it needs a half and no split slot has one.
+static PoolSlot poolTakeFor(const uint8_t raw[256], int reserve) {
+  uint8_t pal[4];
+  const int need = 1 + (rawKinds(raw, pal) > 4 && !poolHalfFree() ? 1 : 0);
+  if (poolFreeCount() - need < reserve) return INVALID_SLOT;
+  const PoolSlot slot = poolTake();
+  if (slot == INVALID_SLOT) return INVALID_SLOT;
+  SubChunk &sc = subchunk_pool[slot];
+  sc.hi = 0;
+  if (!subchunkStore(&sc, raw)) { poolRelease(slot); return INVALID_SLOT; }
+  return slot;
 }
 
 static inline int32_t worldRegionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;}
@@ -683,8 +828,15 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   }
 
   SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
-  subchunkSetVoxelRaw(sc, x & 7, y & 7, z & 7, id);
-  subchunkRebuildPyramid(sc);
+  {  // VNEXT: edit the raw voxels and pack them again (a 5th kind takes a half slot)
+    RawSubChunk raw;
+    subchunkUnpack(sc, raw.voxels);
+    subchunkSetVoxelRaw(&raw, x & 7, y & 7, z & 7, id);
+    if (!subchunkStore(sc, raw.voxels)) {
+      platformLog("[chunk] edit refused at %d,%d,%d: a 5th block kind needs a half slot and the pool has none\n", x, y, z);
+      return false;
+    }
+  }
 
   if (!reserve_guard) {
     col.dirty |= 1U << sy;
@@ -694,7 +846,7 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
     PoolSlot slot = col.slot_idx[sy];
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     if(slot<active_pool_slots)worldLogSlotEvent("released-empty",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
-    poolRelease(slot);
+    poolReleaseSub(slot);
     col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
@@ -791,7 +943,7 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
   if ((col.nonempty_mask >> sy) & 1U) {
     PoolSlot slot = col.slot_idx[sy];
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    if(slot<active_pool_slots){worldLogSlotEvent("released",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);poolRelease(slot);}
+    if(slot<active_pool_slots){worldLogSlotEvent("released",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);poolReleaseSub(slot);}
     col.slot_idx[sy] = INVALID_SLOT;
     col.nonempty_mask &= ~(1U << sy);
   }
@@ -823,17 +975,15 @@ enum LoadResult : uint8_t {
 // Put a generated sub-chunk (pyramid already built) into the window: a pool slot if it holds blocks, otherwise
 // known-empty. Shared by the inline generator and (V63fn) the worker's results.
 static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz, int32_t gx, int32_t gz,
-                                       const SubChunk &staged, const char *request_source, uint32_t loadStarted) {
+                                       const RawSubChunk &staged, const char *request_source, uint32_t loadStarted) {
   (void)cx; (void)cz;
   const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
   if(staged.l3){
-    if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
+    PoolSlot slot=poolTakeFor(staged.voxels,RESERVED_EDIT_SLOTS);   // VNEXT: packed, or a slot and a half
+    if(slot==INVALID_SLOT){
       chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
       platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
     }
-    PoolSlot slot=poolTake();
-    if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return LOAD_POOL_FULL;}
-    subchunk_pool[slot]=staged;
     col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
     const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
@@ -866,7 +1016,7 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
 enum GenJobState : uint8_t { GEN_FREE = 0, GEN_PENDING, GEN_RUNNING, GEN_DONE };
 struct GenJob {
   volatile uint8_t state; bool ok; int8_t sy; int32_t gx, gz; uint32_t epoch, queued_us; const char *source;
-  SubChunk staged;
+  RawSubChunk staged;
 };
 static const int GEN_JOB_COUNT = 4;
 static GenJob gen_jobs[GEN_JOB_COUNT];
@@ -913,7 +1063,7 @@ static bool genJobRunOne() {
     j.state = GEN_RUNNING; genBarrier();
     const uint32_t t0 = platformMicros();
     memset(&j.staged, 0, sizeof j.staged);
-    SubChunk *sc = &j.staged;
+    RawSubChunk *sc = &j.staged;
     j.ok = generateSubchunk((int)(j.gx * 8), (int)(j.gz * 8), j.sy, active_world_h,
       [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(sc,x,y&7,z,b);return true;},
       [&](int x,int y,int z){return subchunkGetVoxel(sc,x,y&7,z);} );
@@ -1034,14 +1184,11 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
       if(status==1){
         bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
         if(occupied){
-          if(poolFreeCount()<=RESERVED_EDIT_SLOTS){
+          PoolSlot slot=poolTakeFor(raw,RESERVED_EDIT_SLOTS);   // VNEXT: packed, or a slot and a half
+          if(slot==INVALID_SLOT){
             chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
             platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
           }
-          PoolSlot slot=poolTake();
-          if(slot==INVALID_SLOT){chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-empty\n",(long)gx,sy,(long)gz);return LOAD_POOL_FULL;}
-          SubChunk* sc=&subchunk_pool[slot];memset(sc,0,sizeof(*sc));
-          memcpy(sc->voxels,raw,256);subchunkRebuildPyramid(sc);
           col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
           chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
           const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
@@ -1088,7 +1235,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
     }
   }
 #endif
-  SubChunk staged={};
+  RawSubChunk staged={};
   if(!generateSubchunk(cx*8+stream_offset_x,cz*8+stream_offset_z,sy,active_world_h,
      [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(&staged,x,y&7,z,b);return true;},
      [&](int x,int y,int z){return subchunkGetVoxel(&staged,x,y&7,z);} )){
@@ -1617,6 +1764,12 @@ static void update3DChunkStreamingTick(int max_loads_per_tick, const char *reque
 
 // Allocate a replacement pool only when the actual post-allocation free heap can
 // retain the target floor. The post-malloc check accounts for allocator metadata too.
+// Slots the whole window can use: every subchunk with blocks, each with a half slot when it has more than 4 kinds
+// (VNEXT), plus the edit reserve.
+static inline int worldPoolWindowLimit(int cols, int sub_y) {
+  const int n = cols * cols * sub_y;
+  return n + (n + 1) / 2 + RESERVED_EDIT_SLOTS;
+}
 static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
   out = nullptr;
   if (slots < 1) return false;
@@ -1651,7 +1804,7 @@ static bool resetPoolAndGrid() {
   const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;
   const size_t available = (size_t)worldFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
   const int max_pool = activeMaxPoolSlots();
-  int limit = cfg.cols_xz * cfg.cols_xz * (cfg.world_h >> 3) + RESERVED_EDIT_SLOTS;
+  int limit = worldPoolWindowLimit(cfg.cols_xz, cfg.world_h >> 3);
   if(limit > max_pool) limit = max_pool;
   int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
 #ifdef ENGINE_BROWSER_LIMITS

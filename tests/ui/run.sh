@@ -105,6 +105,9 @@ grep "^\[RESPATH\] pool=\|^\[RESPATH\] fog\|^\[RESPATH\] predict\|^\[RESPATH\] P
 g++ -std=gnu++17 -w -O1 tests/cpp/residency_predict_test.cpp -o "$T/minespclone_residency_predict" -lm   # V64c (R2) prediction vs generator
 "$T/minespclone_residency_predict" 2> "$T/residency_predict.err" > /dev/null || { cat "$T/residency_predict.err"; exit 1; }
 tail -3 "$T/residency_predict.err"
+g++ -std=gnu++17 -w -O1 tests/cpp/packed_subchunk_test.cpp -o "$T/minespclone_packed_subchunk" -lm   # packed pool slots
+mkdir -p "$T/packed" && (cd "$T/packed" && ../minespclone_packed_subchunk > packed.log 2> packed.err) || { cat "$T/packed/packed.err"; exit 1; }
+grep "^\[PACK\]" "$T/packed/packed.err"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/others_menu_test.cpp -o "$T/minespclone_others"   # V63ct
 "$T/minespclone_others" > "$T/others.log" 2>&1 || { cat "$T/others.log"; exit 1; }   # V63dk: a failure stops the run
 tail -1 "$T/others.log"
