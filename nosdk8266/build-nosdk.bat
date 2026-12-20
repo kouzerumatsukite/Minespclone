@@ -14,6 +14,8 @@ set "NOSDK_DIR=%~dp0"
 if "%NOSDK_DIR:~-1%"=="\" set "NOSDK_DIR=%NOSDK_DIR:~0,-1%"
 if "%OUT_DIR%"=="" set "OUT_DIR=%NOSDK_DIR%\build"
 if "%MAIN_MHZ%"=="" set "MAIN_MHZ=160"
+rem VNEXT: IRAM tiers (firmware\minespclone\iram_tiers.h): 1 = IRAM_ATTR only, 2, 3 = all (default)
+if "%IRAM_TIER%"=="" set "IRAM_TIER=3"
 if "%FLASH_MODE%"=="" set "FLASH_MODE=dio"
 if not "%~1"=="" set "COM_PORT=%~1"
 
@@ -59,7 +61,7 @@ echo [nosdk8266] MAIN_MHZ=%MAIN_MHZ%  OUT_DIR=%OUT_DIR%
 
 if not exist "%OUT_DIR%" mkdir "%OUT_DIR%"
 
-set "COMMON_FLAGS=-Os -mlongcalls -mtext-section-literals -ffunction-sections -fdata-sections -fno-builtin -DMAIN_MHZ=%MAIN_MHZ% -DMINESPCLONE_NOSDK=1"
+set "COMMON_FLAGS=-Os -mlongcalls -mtext-section-literals -ffunction-sections -fdata-sections -fno-builtin -DMAIN_MHZ=%MAIN_MHZ% -DMINESPCLONE_NOSDK=1 -DMINESPCLONE_IRAM_TIER=%IRAM_TIER%"
 if exist "%SYS_INC%" set "COMMON_FLAGS=%COMMON_FLAGS% -isystem "%SYS_INC%""
 
 echo [nosdk8266] Compiling nosdk_boot.c...
@@ -83,9 +85,14 @@ echo [nosdk8266] Compiling main.cpp...
   -c "%NOSDK_DIR%\main.cpp" -o "%OUT_DIR%\main.o"
 if errorlevel 1 exit /b 1
 
-echo [nosdk8266] Linking minespclone_nosdk.elf...
+rem VNEXT: template instances for the IRAM tiers up to IRAM_TIER (minespclone_nosdk.ld INCLUDEs this file in .text)
+type nul > "%OUT_DIR%\iram_tiers_local.ld"
+if %IRAM_TIER% GEQ 2 type "%ROOT_DIR%\firmware\minespclone\iram_tier2.ld" >> "%OUT_DIR%\iram_tiers_local.ld"
+if %IRAM_TIER% GEQ 3 type "%ROOT_DIR%\firmware\minespclone\iram_tier3.ld" >> "%OUT_DIR%\iram_tiers_local.ld"
+
+echo [nosdk8266] Linking minespclone_nosdk.elf (IRAM tier %IRAM_TIER%)...
 "%CC%" -nostdlib -mlongcalls -Wl,--gc-sections ^
-  -Wl,-Map="%OUT_DIR%\minespclone_nosdk.map" ^
+  -Wl,-Map="%OUT_DIR%\minespclone_nosdk.map" -L"%OUT_DIR%" ^
   -T "%NOSDK_DIR%\ld\rom_addresses.ld" ^
   -T "%NOSDK_DIR%\ld\minespclone_nosdk.ld" ^
   "%OUT_DIR%\nosdk_boot.o" "%OUT_DIR%\rom_trampolines.o" "%OUT_DIR%\main.o" "%OUT_DIR%\lfs.o" "%OUT_DIR%\lfs_util.o" ^

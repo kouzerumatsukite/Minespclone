@@ -1,4 +1,5 @@
 #pragma once
+#include "iram_tiers.h"
 // V64 R0 (V64a): residency metrics. Measures, without changing any behaviour, how well the loaded window
 // matches what the renderer needs, so every later V64 step (R1-R5) has numbers to beat:
 //  - holes: rays (HDDA, Plane) or screen columns (V-Sweep) that crossed an UNLOADED / LOADING subchunk in a
@@ -97,7 +98,7 @@ static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts a
 // ---- renderer hooks (hot paths: keep tiny) -----------------------------------------------------------------
 // True when subchunk sy of the column is not RESIDENT_EMPTY / RESIDENT_DATA (bit 1 of its 2-bit state).
 // Layers at or above the world height (a free-fly camera above the world) are never unknown.
-static inline bool resColumnUnknown(const ChunkColumn &col, int sy) {
+static inline bool IRAM_TIER2 resColumnUnknown(const ChunkColumn &col, int sy) {
   return sy < active_sub_y && ((col.residency >> (2 * sy + 1)) & 1U) == 0U;
 }
 // Bits of the subchunks of a column that are not resident (bit sy).
@@ -122,7 +123,7 @@ static inline bool resFirstUnknownAt(int cx, int cz, int sy) {
   const unsigned i = ((unsigned)cz * MAX_COLS_XZ + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
   return (res_first_unknown[i >> 3] >> (i & 7)) & 1U;
 }
-static inline void resTouchSlot(PoolSlot slot) {
+static inline void IRAM_TIER2 resTouchSlot(PoolSlot slot) {
   res_touched[slot >> 3] |= (uint8_t)(1U << (slot & 7));
 }
 static inline bool resSlotSeen(PoolSlot slot) {   // V64e (R4)

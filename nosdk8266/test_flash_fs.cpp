@@ -18,6 +18,8 @@ static uint32_t g_reads = 0, g_writes = 0, g_erases = 0;
 
 extern "C" {
 void nosdk_uart_putc(char c) { (void)c; }
+void nosdk_uart_pump(void) {}
+void nosdk_uart_flush(void) {}
 int nosdk_uart_getc(void) { return -1; }
 int nosdk_uart_available(void) { return 0; }
 void nosdk_uart_write_str(const char* s) { (void)s; }

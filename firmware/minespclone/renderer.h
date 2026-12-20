@@ -1,4 +1,5 @@
 #pragma once
+#include "iram_tiers.h"
 // Texture atlas, traversal algorithms and viewport dispatch; requires world.h.
 // Device builds profile V-Sweep with the CPU cycle counter (a few cycles per call, ~1 ms per frame in total; reported
 // with OLED gameplay): shade = texture/fog colour of hit pixels, sky = sky fill, yield = platformYield() in the renderer.
@@ -175,7 +176,7 @@ static void texelCacheApply() {
 }
 // Way 0 missed. A hit in way k moves it to way 0 (ways 0..k-1 shift down one); a miss drops the last way, shifts the
 // rest down and reads the 4-texel word from flash into way 0 (4 byte reads: the atlas rows are not 4-byte aligned).
-static uint32_t __attribute__((noinline)) texelCacheSlow(const uint8_t *src, unsigned set, unsigned tag) {
+static uint32_t __attribute__((noinline)) IRAM_TIER2 texelCacheSlow(const uint8_t *src, unsigned set, unsigned tag) {
   unsigned k = 1;
   const unsigned n = texel_cache_live_ways;
   while (k < n && texel_cache_tag[k * TEXEL_CACHE_SETS + set] != tag) ++k;
@@ -390,6 +391,17 @@ static __attribute__((noinline)) void ENGINE_IRAM cloudSkyRow(uint16_t *dst, int
   }
 }
 static uint16_t strip_buf[SCREEN_W * STRIP_LINES];
+// VNEXT: the renderers push a line or column at a time; holding one display transaction for up to 8 of them (closed
+// before each platformYield) saves the per-push begin/end. On the Arduino build every startWrite() re-runs
+// SPIClass::setFrequency/setDataMode, which espemu's iCache profiler showed among the top flash-miss sources.
+static bool render_pixels_open = false;
+static inline void renderPixels(int x, int y, int w, int h, uint16_t* px) {
+  if (!render_pixels_open) { platformBeginPixels(); render_pixels_open = true; }
+  platformPixels(x, y, w, h, px);
+}
+static inline void renderPixelsClose() {
+  if (render_pixels_open) { platformEndPixels(); render_pixels_open = false; }
+}
 
 // ============================================================================
 // 4. PROCEDURAL 16x16 TEXTURE ATLASES & SHADED RGB565 PALETTE GENERATOR
@@ -458,7 +470,7 @@ static void initTexturesAndPalette() {
 #define LAB_SWEEP_HIT(...) ((void)0)
 #endif
 
-static inline int hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
+static inline int IRAM_TIER2 hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
   if (!sc.y_summary) return 8;
   LAB_COUNT(2); LAB_COUNT(4);
   if (!(sc.y4[((z >> 2) << 1) | (x >> 2)] & (0x0FU << (y & 4)))) return 4;
@@ -471,7 +483,7 @@ static inline int hddaEmptySize(const SubChunk &sc, int x, int y, int z) {
 
 // V41: merged 8-cube fast path. All arithmetic is bounded 32-bit.
 struct CubeExit { int count[3]; int axis; int32_t dist; };
-static inline int cubeCount8(int32_t t,int32_t d,int32_t limit) {
+static inline int IRAM_TIER2 cubeCount8(int32_t t,int32_t d,int32_t limit) {
   if(t>limit) return 0;
   int n=0;
   if(t+(d<<2)<=limit) { t+=d<<2; n+=4; }
@@ -479,7 +491,7 @@ static inline int cubeCount8(int32_t t,int32_t d,int32_t limit) {
   if(t+d<=limit) ++n;
   return n+1;
 }
-static inline bool cubeExit8(const int p[3],const int step[3],
+static inline bool IRAM_TIER2 cubeExit8(const int p[3],const int step[3],
     const int32_t t[3],const int32_t d[3],int budget,CubeExit &out) {
   // Reject infinity and extreme values; guarantee t + 8*d fits int32.
   for(int a=0;a<3;++a)
@@ -504,7 +516,7 @@ static inline int32_t cubeAdvance(int32_t t,int32_t d,int n) {
 // Advance a proven-empty cube. No voxel/slot lookup inside this loop.
 // Tie priority Y, Z, X matches the original slab renderer. Count every
 // boundary event so HDDA retains the classic ray-step limit.
-static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
+static void IRAM_TIER2 hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
     int32_t &tx, int32_t &ty, int32_t &tz,
     int32_t dx, int32_t dy, int32_t dz, int32_t sx, int32_t sy, int32_t sz,
     int &steps, int max_steps, int &axis, int32_t &dist) {
@@ -566,7 +578,7 @@ static void hddaSkipCube(int size, int32_t &vx, int32_t &vy, int32_t &vz,
 // Scale the fog distance with the configured traversal budget. The budget
 // is a distance proxy, not a geometric clipping plane. Quantize into eight
 // blend levels using comparisons (no per-hit division).
-static inline uint16_t blendSkyFog(uint16_t color, int32_t t, int32_t slope) {
+static inline uint16_t IRAM_TIER2 blendSkyFog(uint16_t color, int32_t t, int32_t slope) {
   const int32_t end = cfg.max_ray_steps ? cfg.max_ray_steps : 1;
   const int32_t start = end >> 2;
   const int32_t d = t >> FP_SHIFT;
@@ -826,8 +838,10 @@ static inline int renderRowStart(int stride_start, int stride) {
   return y > stride_start ? y : stride_start;
 }
 
+// VNEXT: noinline so each instance keeps its own section (iram_tier3.ld places them on nosdk8266); inlined, they
+// sat in engineRenderViewport(). ENGINE_IRAM is ignored by GCC on templates.
 template <bool FOG_ENABLED>
-static void ENGINE_IRAM renderStripsSpecialized(
+static void __attribute__((noinline)) ENGINE_IRAM renderStripsSpecialized(
     int32_t eyeX, int32_t eyeY, int32_t eyeZ,
     int32_t fwdX, int32_t fwdY, int32_t fwdZ,
     int32_t rightStepX, int32_t rightStepZ,
@@ -899,11 +913,10 @@ static void ENGINE_IRAM renderStripsSpecialized(
       }
     }
 
-    platformBeginPixels();
-    platformPixels(0, strip_y, SCREEN_W, 1, strip_buf);
-    platformEndPixels();
-    if ((strip_y & 7) == 0) platformYield();
+    renderPixels(0, strip_y, SCREEN_W, 1, strip_buf);
+    if ((strip_y & 7) == 0) { renderPixelsClose(); platformYield(); }
   }
+  renderPixelsClose();
   cloud_row_t = 0;
 }
 
@@ -983,7 +996,7 @@ static inline uint32_t reciprocalNoDiv(uint32_t a) {
 
 // Exact floor(2^36 / a), with saturation.
 // The unsigned remainder is always < a <= 2^31, so doubling cannot overflow.
-static inline int32_t sweepDelta(int32_t d) {
+static inline int32_t IRAM_TIER2 sweepDelta(int32_t d) {
   const uint32_t a = d < 0 ? 0U - uint32_t(d) : uint32_t(d);
   if (a <= 64U) return 0x3fffffff;
 #if FAST_SWEEP_RECIPROCAL == 2
@@ -1002,7 +1015,7 @@ static inline int32_t sweepDelta(int32_t d) {
 #endif
 }
 
-static inline uint16_t sweepShadePal(uint8_t block, uint8_t pal, int axis, int32_t slope,
+static inline uint16_t IRAM_TIER2 sweepShadePal(uint8_t block, uint8_t pal, int axis, int32_t slope,
                                      int32_t t, int tu, int tv, bool fog) {
   const bool top = axis == 1 && slope < 0;
   const int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
@@ -1012,7 +1025,7 @@ static inline uint16_t sweepShadePal(uint8_t block, uint8_t pal, int axis, int32
   return fog ? blendSkyFog(color, t, slope) : color;
 }
 
-static inline uint16_t sweepShade(uint8_t block, int axis, int32_t slope,
+static inline uint16_t IRAM_TIER2 sweepShade(uint8_t block, int axis, int32_t slope,
                                   int32_t t, int32_t u, int32_t v, bool fog) {
   const int tu = (u >> (FP_SHIFT - 4)) & 15;
   const int tv = 15 - ((v >> (FP_SHIFT - 4)) & 15);
@@ -1304,7 +1317,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
   }
 }
 
-static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, float sy,
+static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, float sy,
                                 float pitch, float fov, float aspect) {
   static_assert(VIEW_H <= SCREEN_W * STRIP_LINES, "Column must fit strip buffer");
   const int32_t slope_step = (int32_t)(2.0f*fov/VIEW_H*65536.0f + 0.5f);
@@ -1336,11 +1349,10 @@ static void renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, fl
         for (int y=VIEW_H/2-3; y<=VIEW_H/2+3; ++y) strip_buf[y]=0xFFFF;
       } else if (abs(x-SCREEN_W/2)<=3) strip_buf[VIEW_H/2]=0xFFFF;
     }
-    platformBeginPixels();
-    platformPixels(x,0,1,VIEW_H,strip_buf);
-    platformEndPixels();
-    if (((x-start)&7)==0) { RPROF_T0(rp_y); platformYield(); RPROF_ADD(rp_y, yield_cyc); }
+    renderPixels(x,0,1,VIEW_H,strip_buf);
+    if (((x-start)&7)==0) { renderPixelsClose(); RPROF_T0(rp_y); platformYield(); RPROF_ADD(rp_y, yield_cyc); }
   }
+  renderPixelsClose();
 }
 
 
@@ -1755,12 +1767,11 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
     const uint32_t lcdStart=platformMicros();
 #endif
     for(unsigned w=0;w<(SCREEN_W+31)/32;++w) if(res_hole_lanes[w]) resAddHoles((unsigned)__builtin_popcount(res_hole_lanes[w]));
-    platformBeginPixels();
-    platformPixels(0,py,SCREEN_W,1,strip_buf);
-    platformEndPixels();
+    renderPixels(0,py,SCREEN_W,1,strip_buf);
     PROF(prof.lcdUs+=platformMicros()-lcdStart);
-    if(((py-start)&7)==0) platformYield();
+    if(((py-start)&7)==0) { renderPixelsClose(); platformYield(); }
   }
+  renderPixelsClose();
 #if PLANE_CACHE_STATS
   if(sweep_diagnostics) platformLog("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
 #endif
@@ -2053,12 +2064,11 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     const uint32_t lcdStart=platformMicros();
 #endif
     for(unsigned w=0;w<(SCREEN_W+31)/32;++w) if(res_hole_lanes[w]) resAddHoles((unsigned)__builtin_popcount(res_hole_lanes[w]));
-    platformBeginPixels();
-    platformPixels(0,py,SCREEN_W,1,strip_buf);
-    platformEndPixels();
+    renderPixels(0,py,SCREEN_W,1,strip_buf);
     PROF(prof.lcdUs+=platformMicros()-lcdStart);
-    if(((py-start)&7)==0) platformYield();
+    if(((py-start)&7)==0) { renderPixelsClose(); platformYield(); }
   }
+  renderPixelsClose();
 #if PLANE_CACHE_STATS
   if(sweep_diagnostics) platformLog("[Plane cache] hits=%lu misses=%lu\n", (unsigned long)hits, (unsigned long)misses);
 #endif

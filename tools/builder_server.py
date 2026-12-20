@@ -666,7 +666,7 @@ class BuildManager:
                         "--eboot", str(eboot),
                         "--app", str(elf),
                         "--flash_mode", flash_mode,
-                        "--flash_freq", "40",
+                        "--flash_freq", "80",  # VNEXT: matches build-nonos.sh FLASH_MHZ=80 (the SDK re-reads the header clock)
                         "--flash_size", "4M",
                         "--path", str(gcc_bin),
                         "--out", str(out_bin),

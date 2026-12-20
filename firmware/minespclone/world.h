@@ -1,6 +1,7 @@
 #pragma once
 
 #include "platform_flash.h"
+#include "iram_tiers.h"
 // World residency, pool, voxel access, streaming and lifecycle; requires shared engine state.
 // ============================================================================
 // 2. WORLD, BLOCK & SPARSE SUB-CHUNK ARCHITECTURE CONSTANTS
@@ -294,7 +295,9 @@ static bool world_chunks_frozen = false;
 // ============================================================================
 // 5. SPARSE SUB-CHUNK SLAB POOL, TOROIDAL RING & LITTLEFS PERSISTENCE
 // ============================================================================
-static inline uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int lz) {
+// VNEXT: always inlined (8 instructions; a -mlongcalls call costs more). Outlined, it shared an iCache set with
+// sweepShade and the Vertical Sweep loop on nonos8266 and the three lines thrashed (1.3 M misses in 9.5 s in espemu).
+static inline __attribute__((always_inline)) uint8_t subchunkGetVoxel(const SubChunk *sc, int lx, int ly, int lz) {
   int idx = (ly << 6) | (lz << 3) | lx;
   uint8_t packed = sc->voxels[idx >> 1];
   return (idx & 1) ? (packed >> 4) : (packed & 0x0F);
@@ -333,7 +336,7 @@ static inline int32_t worldRegionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;
 static void worldLogRegionAccess(int32_t gx,int32_t gz);
 static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,int32_t rx,int32_t rz,PoolSlot slot);
 
-static inline ChunkColumn &getRingColumn(int cx, int cz) {
+static inline ChunkColumn & IRAM_TIER2 getRingColumn(int cx, int cz) {
   int rx = cx + ring_origin_cx;
   while (rx >= active_cols_xz) rx -= active_cols_xz;
   while (rx < 0) rx += active_cols_xz;
@@ -561,16 +564,29 @@ static void worldHandleConsoleCommand(char *line) {
   }
   if (worldCommandTokenEq(t0,"tp")) {
     float x=0.0f,y=player.y,z=0.0f; char tail=0;
-    float a=0.0f,b=0.0f,c=0.0f;
-    int count=sscanf(line," %*s %f , %f , %f %c",&a,&b,&c,&tail);
-    if (count==3) { x=a; y=b; z=c; }
-    else {
-      count=sscanf(line," %*s %f , %f %c",&a,&c,&tail);
-      if (count!=2) {
-        platformLog("[CMD] ERR usage: /tp x,z  OR  /tp x,y,z\n"); return;
-      }
-      x=a; z=c;
+    // VNEXT: parsed by hand instead of sscanf("%f"): the nonos8266 and Arduino ESP8266 libc builds have no float
+    // scanf, so /tp always answered "ERR usage" there (found while scripting fixed camera spots for espemu
+    // benchmarks). strtof would pull libgcc double helpers into nonos8266's nearly full IRAM.
+    float v[3]; int count=0; (void)tail;
+    const char *p=line; while (*p==' ') ++p; while (*p && *p!=' ') ++p;   // skip "tp"
+    while (count<3) {
+      while (*p==' ') ++p;
+      const bool neg=*p=='-'; if (*p=='-' || *p=='+') ++p;
+      if ((*p<'0' || *p>'9') && *p!='.') break;
+      uint32_t whole=0, frac=0, scale=1;
+      while (*p>='0' && *p<='9') { if (whole<100000000U) whole=whole*10U+(uint32_t)(*p-'0'); ++p; }
+      if (*p=='.') { ++p; while (*p>='0' && *p<='9') { if (scale<100000U) { frac=frac*10U+(uint32_t)(*p-'0'); scale*=10U; } ++p; } }
+      const float f=(float)whole+(float)frac/(float)scale;
+      v[count++]=neg?-f:f;
+      while (*p==' ') ++p;
+      if (*p==',') { ++p; continue; }
+      break;
     }
+    while (*p==' ' || *p=='\r' || *p=='\n') ++p;
+    if (*p || (count!=2 && count!=3)) {
+      platformLog("[CMD] ERR usage: /tp x,z  OR  /tp x,y,z\n"); return;
+    }
+    if (count==3) { x=v[0]; y=v[1]; z=v[2]; } else { x=v[0]; z=v[1]; }
     if (!isfinite(x) || !isfinite(y) || !isfinite(z) ||
         x<0.0f || x>=(float)active_world_w ||
         z<0.0f || z>=(float)active_world_d ||

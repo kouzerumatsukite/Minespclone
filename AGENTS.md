@@ -67,12 +67,13 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
    - Clean build takes ~69 s; warm sketch-only rebuild takes ~4 s (reuse `--build-path` when iterating).
    - If `arduino.esp8266.com` is unreachable (some cloud sandboxes), clone `github.com/esp8266/Arduino` at tag `3.1.2` into `~/Arduino/hardware/esp8266com/esp8266`, run `git submodule update --init` and `python3 tools/get.py` there, and use the FQBN `esp8266com:esp8266:d1_mini:xtal=160,eesz=4M2M,vt=flash`. Libraries can be cloned from GitHub tags (tested 2026-12-17: LovyanGFX `1.3.1`, ESP32Async ESPAsyncTCP `v2.0.0`, ESP32Async ESPAsyncWebServer `v3.12.1`).
    - **IRAM is nearly full** (`32,055 / 32,768 B`, 713 B headroom). Check IRAM after any `IRAM_ATTR` edit.
+   - **IRAM tiers (VNEXT):** mark hot code `IRAM_TIER2` (IRAM on `nonos8266` and `nosdk8266`, flash on Arduino) or `IRAM_TIER3` (`nosdk8266` only) instead of `IRAM_ATTR`, see `firmware/minespclone/iram_tiers.h`. GCC ignores section attributes on function templates, so list template instances in `firmware/minespclone/iram_tier2.ld` / `iram_tier3.ld`. `IRAM_TIER=1` on the bare-metal build scripts turns the tiers off for an A/B run. Renderer benchmarks in espemu: `tools/espemu_renderer_bench.py` (same world and camera on every build).
 
 2. **`nonos8266` (`ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi, ~12 s clean build)**
    - Build: `./nonos8266/build-nonos.sh` (reuses `NONOSDK22x_190703`, `liblwip2-536.a`, and `xtensa-lx106-elf-gcc` from Arduino's `esp8266:esp8266@3.1.2` package).
    - Keep compiled objects named `*.c.o` / `*.cpp.o` so `eagle.app.v6.common.ld.h` routes flash code to `.irom0.text` instead of overflowing IRAM.
    - `nonos_boot.c` caps heap at `0x3FFFC000` (`dram0_0_seg` end) and wraps `spi_flash_read` (`-Wl,--wrap=spi_flash_read`) to supply default `phy_init_data` on blank flash.
-   - Wrap to a flashable `.bin` using Arduino's `elf2bin.py` + `eboot.elf` (`--flash_mode dio --flash_freq 40 --flash_size 4M`).
+   - Wrap to a flashable `.bin` using Arduino's `elf2bin.py` + `eboot.elf` (`--flash_mode dio --flash_freq <FLASH_MHZ> --flash_size 4M`; the NONOS SDK sets the flash clock from this header field after boot, so a `40` header runs a `FLASH_MHZ=80` build at 40 MHz).
 
 3. **`nosdk8266` (bare-metal, no Wi-Fi, ~11 s clean build)**
    - Build: `MAIN_MHZ=160 ./nosdk8266/build-nosdk.sh` (uses Debian `gcc-xtensa-lx106` + `binutils-xtensa-lx106` + `picolibc-xtensa-lx106-elf`).

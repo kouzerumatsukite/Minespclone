@@ -136,3 +136,10 @@ With [`kouzerumatsukite/espemu`](https://github.com/kouzerumatsukite/espemu) (fo
 
    - **Verification boundary:** verified with host tests (`bash tests/ui/run.sh`, 0 failures), `nosdk8266` firmware compile, and `esp8266emu` ST7735 captures; Arduino ESP8266 / `nonos8266` compiles and real ESP8266 hardware benchmarks are still pending.
 
+## 8. Profiler round 2: all three builds, IRAM tiers (VNEXT)
+
+- **Benchmark:** `ESPEMU=/path/to/build/esp8266emu python3 tools/espemu_renderer_bench.py OUT --tp=26.5,21,14.5 --pitch=-300 --yaw=3142` (add `--oled` for OLED-only wiring) with `OUT/app.bin` (4 MiB image) and `OUT/nm.txt` (`xtensa-lx106-elf-nm -C -n app.elf`). It walks the menus by their `[UI]` page lines, holds the camera with `/set player freefly true` + `/tp` + `$L` (re-sent before every renderer), keeps Demo mode Auto away with `$K:0`, and records `[FPS]`, the CPU profile and (with `tools/espemu-missprof.patch` applied to espemu) flash iCache code / PROGMEM data misses per address for `$R:0..3`. `tools/espemu_missrep.py OUT` maps the misses to functions.
+- **Findings:** template `ENGINE_IRAM` was ignored (HDDA ran from flash on every build); nonos8266 ran its flash at 40 MHz (the SDK rewrites SPI_CTRL from the image header) and thrashed one iCache set in Vertical Sweep; bare-metal `hspiWait` (TFT at ~20 MHz) and blocking UART logs cost 10–27 %; on Arduino `pushImage` and per-line `startWrite` (`SPIClass::setFrequency`) were the top flash-miss paths.
+- **IRAM tiers:** see `firmware/minespclone/iram_tiers.h` and the version note for this change; tier 2 = nonos8266 + nosdk8266, tier 3 = nosdk8266.
+- Results (fps before → after, emulator only) are in the version note; the renderers are now CPU-bound in the ray / sweep code.
+

@@ -196,9 +196,62 @@ uint32_t nosdk_free_heap_bytes(void) {
 }
 
 // ---- UART0 raw TX/RX (IRAM-safe) -----------------------------------------------------------
+// VNEXT: UART0 TX ring. Logging used to busy-wait on the 128-byte TX FIFO (4-9 % of frame time in espemu's CPU
+// profiler: ~600 B of [FPS]/[RESIDENCY]/[POOL] lines per second at 115200 baud). Bytes now go to the FIFO while it has
+// room and to this RAM ring otherwise; nosdk_uart_pump() (called from putc, yield()/esp_yield() and the render loops'
+// platformYield) moves the ring into the FIFO without waiting. Only a full ring waits, so no byte is dropped.
+#ifndef NOSDK_UART_TX_RING
+#define NOSDK_UART_TX_RING 1024u   // power of two
+#endif
+static uint8_t s_uart_tx_ring[NOSDK_UART_TX_RING];
+static volatile uint16_t s_uart_tx_head, s_uart_tx_tail;   // head = next write, tail = next read
+
+static inline __attribute__((always_inline)) uint32_t uart_tx_fifo_room(void) {
+  return 126u - ((UART0_REG[0x1C / 4] >> 16) & 0xFFu);
+}
+
+void __attribute__((section(".iram.text"))) nosdk_uart_pump(void) {
+  uint32_t ps;
+  __asm__ volatile("rsil %0, 15" : "=a"(ps));
+  uint32_t tail = s_uart_tx_tail;
+  const uint32_t head = s_uart_tx_head;
+  if (tail != head) {
+    uint32_t room = ((UART0_REG[0x1C / 4] >> 16) & 0xFFu) >= 126u ? 0u : uart_tx_fifo_room();
+    while (room-- && tail != head) {
+      UART0_REG[0] = s_uart_tx_ring[tail];
+      tail = (tail + 1u) & (NOSDK_UART_TX_RING - 1u);
+    }
+    s_uart_tx_tail = (uint16_t)tail;
+  }
+  __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+}
+
 void __attribute__((section(".iram.text"))) nosdk_uart_putc(char c) {
-  while (((UART0_REG[0x1C / 4] >> 16) & 0xFFu) >= 126u) {}
-  UART0_REG[0] = (uint8_t)c;
+  for (;;) {
+    uint32_t ps;
+    __asm__ volatile("rsil %0, 15" : "=a"(ps));
+    const uint32_t head = s_uart_tx_head;
+    if (head == s_uart_tx_tail && ((UART0_REG[0x1C / 4] >> 16) & 0xFFu) < 126u) {
+      UART0_REG[0] = (uint8_t)c;                          // ring empty, FIFO has room: straight out
+      __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+      return;
+    }
+    const uint32_t next = (head + 1u) & (NOSDK_UART_TX_RING - 1u);
+    if (next != s_uart_tx_tail) {
+      s_uart_tx_ring[head] = (uint8_t)c;
+      s_uart_tx_head = (uint16_t)next;
+      __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+      nosdk_uart_pump();
+      return;
+    }
+    __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
+    nosdk_uart_pump();                                    // ring full: wait for the FIFO, as before
+  }
+}
+
+// Blocking drain (Serial.flush(), before a restart).
+void __attribute__((section(".iram.text"))) nosdk_uart_flush(void) {
+  while (s_uart_tx_head != s_uart_tx_tail) nosdk_uart_pump();
 }
 
 int __attribute__((section(".iram.text"))) nosdk_uart_available(void) {
@@ -300,10 +353,12 @@ unsigned long millis(void) {
 }
 
 void nosdk_yield(void) {
+  nosdk_uart_pump();
   system_soft_wdt_feed();
 }
 
 void nosdk_reboot(void) {
+  nosdk_uart_flush();
   system_restart();
   for (;;) {}
 }
@@ -311,6 +366,7 @@ void nosdk_reboot(void) {
 // V64z: -u _printf_float pulls newlib's __assert_func, which calls abort(); the Arduino core supplies abort()
 // (core_esp8266_postmortem.cpp), the NONOS SDK does not. Log and restart, as the core's panic path ends.
 void abort(void) {
+  nosdk_uart_flush();
   os_printf("\n[ABORT] abort() called, restarting\n");
   system_restart();
   for (;;) {}
@@ -338,7 +394,7 @@ _ssize_t _read_r(struct _reent* r, int fd, void* ptr, size_t len) { (void)r; (vo
 int _close_r(struct _reent* r, int fd) { (void)r; (void)fd; return -1; }
 off_t _lseek_r(struct _reent* r, int fd, off_t ptr, int dir) { (void)r; (void)fd; (void)ptr; (void)dir; return 0; }
 int _fstat_r(struct _reent* r, int fd, struct stat* st) { (void)r; (void)fd; if (st) memset(st, 0, sizeof(*st)); return 0; }
-void __attribute__((weak)) _exit(int status) { (void)status; for (;;) {} }
+void __attribute__((weak)) _exit(int status) { (void)status; nosdk_uart_flush(); for (;;) {} }
 
 // ---- Default 128-byte RF/PHY init data (spoofed during boot like Arduino core_esp8266_phy) --
 static const uint8_t __attribute__((aligned(4))) ICACHE_RODATA_ATTR g_phy_init_data[128] = {
@@ -401,6 +457,7 @@ static void ICACHE_FLASH_ATTR nonos_loop_task(os_event_t* ev) {
   } else {
     loop();
   }
+  nosdk_uart_pump();
   system_soft_wdt_feed();
   system_os_post(NONOS_LOOP_TASK_PRIO, 0, 0);
 }
