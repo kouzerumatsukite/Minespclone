@@ -1,3 +1,8 @@
+# V64bb — Correct NoSDK ESP8266 free heap reporting
+**Timestamp:** 2026-12-21 07:02 WITA (UTC+08:00)
+Read the allocator's real heap break so RAM allocated to the world pool no longer shows as free.
+Details: [V64bb_nosdk8266-free-heap.md](version_history/V64bb_nosdk8266-free-heap.md)
+
 # V64ba — Refactor v2 Phase 1 shared application header
 **Timestamp:** 2026-12-21 07:00 WITA (UTC+08:00)
 The sketch, ports, simulator and full application tests share one include order. Release tools and workflows read firmware paths from tools/paths.py.

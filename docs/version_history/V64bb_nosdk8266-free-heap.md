@@ -1,7 +1,7 @@
----
-title: Correct NoSDK ESP8266 free heap reporting
-summary: Read the allocator's real heap break so RAM allocated to the world pool no longer shows as free.
----
+# V64bb — Correct NoSDK ESP8266 free heap reporting
+
+**Timestamp:** 2026-12-21 07:02 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Picolibc advances its own `sbrk` break, not the firmware's Newlib-compatible `_sbrk` counter. The meter used to count already committed RAM as part of the unused tail. Read the live break via `sbrk(0)` and add the bytes that libc reports on its free list. This corrects both telemetry and the existing pool/streamer heap guards without changing their thresholds. Total free heap is not the size of the largest contiguous free block.
 
 ## Validation
