@@ -575,6 +575,10 @@ A load may evict only a victim of a lower class than itself (it replaces "strict
 - New renderers; R1 only changes how unknown data is drawn.
 - Bigger windows or pools: those belong to the ESP32 track (E5). V64 has to work at both sizes.
 
+## Refactor v2 — code layout (planned 2026-12-20)
+
+Phased plan to split `firmware/minespclone/` into `src/<area>/` folders, give every build one entry header, add a CI job for the host tests, take built binaries out of git, split the five largest headers, group globals per module and retire version-tag comments. Details, checks per phase and the owner decisions are in [`docs/REFACTOR_V2.md`](REFACTOR_V2.md). Outside the V numbering; each phase is its own PR.
+
 ## Proposed V65–V72
 
 IMPORTANT: These are carry-forward roadmap proposals, not changelog-confirmed completed milestones.

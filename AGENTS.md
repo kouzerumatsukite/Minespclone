@@ -8,6 +8,7 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 2. Find the function you need in the map, then open only that function or a line range around it. Do not open a whole file larger than 20 KB unless the map cannot locate what you need.
 3. Current status, open issues and next steps are in `docs/DEVELOPMENT.md`; long-term plans are in `docs/ROADMAP.md`. Update `DEVELOPMENT.md` when you change what is done, pending or blocked.
 4. If `docs/MAP.md` looks out of date (line numbers do not match), run `python3 tools/gen_code_map.py` from the repo root. It rewrites `docs/MAP.md`.
+5. Restructuring work (moving, splitting or renaming firmware files, build scripts or committed outputs) follows `docs/REFACTOR_V2.md`: read its Ground rules and only the phase you were given.
 
 ## Layout
 
