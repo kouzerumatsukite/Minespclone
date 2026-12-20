@@ -38,10 +38,23 @@
             <span class="label">Zoom</span>
             <button data-zoom="fit">Fit</button><button data-zoom="3">3×</button><button data-zoom="4">4×</button><button data-zoom="5">5×</button>
           </div>
-          <div class="group" role="group" aria-label="Camera controls">
-            <span class="label">Look</span>
-            <button id="lookLock" type="button" aria-pressed="false" title="Click the screen to lock the mouse; Esc releases it">Mouse lock</button>
-            <button id="lookDrag" type="button" aria-pressed="false" title="Hold and drag the screen to look without locking the mouse">Drag to look</button>
+          <div class="group">
+            <span class="label" aria-hidden="true">Look</span>
+            <div class="look-modes" role="group" aria-label="Camera controls">
+              <button id="lookLock" type="button" aria-pressed="false" title="Click the screen to lock the mouse; Esc releases it">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="6" y="3" width="12" height="18" rx="6"></rect>
+                  <path d="M12 7v4"></path>
+                </svg>
+                <span>Mouse lock</span>
+              </button>
+              <button id="lookDrag" type="button" aria-pressed="false" title="Hold and drag the screen to look without locking the mouse">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 3v18m-9-9h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3m12-6 3 3-3 3"></path>
+                </svg>
+                <span>Drag to look</span>
+              </button>
+            </div>
           </div>
           <div class="group">
             <button id="backMenu" type="button" title="Save &amp; return to main menu (M)">Back to Menu</button>
