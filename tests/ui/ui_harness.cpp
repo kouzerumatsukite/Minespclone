@@ -15,6 +15,7 @@
 #include <string>
 #include <vector>
 #include <fstream>
+#include <filesystem>
 #include <sstream>
 #include <sys/stat.h>
 
@@ -41,9 +42,10 @@ static const StateInfo kStates[] = {
 };
 static const char* stateName(int s) { for (auto& k : kStates) if ((int)k.s == s) return k.name; return s == STATE_PLAYING ? "PLAYING" : s == STATE_SPLASH ? "SPLASH" : "?"; }
 
-static EngineConfig g_cfg0; static uint8_t g_mode0, g_plane0; static uint32_t g_seed0;
+static EngineConfig g_cfg0; static ViewSelection g_view0; static uint8_t g_mode0, g_plane0, g_order0, g_features0; static uint32_t g_seed0;
 static void resetWorld() {
   cfg = g_cfg0; renderer_mode = g_mode0; plane_width = g_plane0; worldSeed = g_seed0; log_limit_index = LOG_LIMIT_DEFAULT; log_limit_pending = 0xFF;
+  view_selection = g_view0; stream_order_view = g_order0; res_features = g_features0;
   menu_show_log = false; menu_show_file_log = false; wifi_ui_page = 0; menu_history_scroll = 0;
   menu_show_mem_diag = false;   // V63ga
   logconv::cancel(); logconv::st = logconv::State{}; log_pick_mode = false;   // V63gf
@@ -69,9 +71,15 @@ static void snapshotItems(const char* label) {
   menuAssignTftDescriptions(items, count);   // renderMenuScreenTft() does the same right after building
   P("[%s] count=%d title=\"%s\"\n", label, count, esc(menuTitleForState()).c_str());
   for (int i = 0; i < count; ++i) {
+    if (i >= menu_window_base + MENU_WINDOW) {
+      menu_cursor = (int8_t)i;
+      menuBuildItems(items, values, count);
+      menuAssignTftDescriptions(items, count);
+    }
     const MenuItemId id = menuTftItemIdForIndex(i);
-    P("  %d id=%d label=\"%s\" value=%s desc=\"%s\"\n", i, (int)id, esc(items[i].label).c_str(),
-      items[i].value ? ("\"" + esc(items[i].value) + "\"").c_str() : "-", esc(items[i].tftDescription).c_str());
+    const int k = i - menu_window_base;
+    P("  %d id=%d label=\"%s\" value=%s desc=\"%s\"\n", i, (int)id, esc(items[k].label).c_str(),
+      items[k].value ? ("\"" + esc(items[k].value) + "\"").c_str() : "-", esc(items[k].tftDescription).c_str());
   }
 }
 
@@ -91,7 +99,7 @@ static void oledSection() {
       DeviceMenuItem items[8] = {}; char values[8][20] = {}; int count = 0;
       menuBuildItems(items, values, count); menuAssignTftDescriptions(items, count);
       char plain[160], r1[96], r2[96];
-      menuPlainDescription(items[c], plain, sizeof plain);   // V63ao: one description line with a marquee
+      menuPlainDescription(items[c - menu_window_base], plain, sizeof plain);   // V63ao: one description line with a marquee
       snprintf(r1, sizeof r1, "%s", plain); r2[0] = 0;
       const uint32_t h0 = fnv(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE);
       const int maxT = oled_menu_marquee.maxT;
@@ -218,12 +226,16 @@ static void oledSection() {
 #endif
 
 int main(int argc, char** argv) {
-  const std::string root = "/tmp/mock_fs_ui"; g_fs_root = root;
-  system(("rm -rf " + root + " && mkdir -p " + root + "/logs").c_str());
+  const char* test_tmp = getenv("MINESPCLONE_TEST_TMP");
+  const std::string root = std::string(test_tmp ? test_tmp : "/tmp") + "/mock_fs_ui"; g_fs_root = root;
+  std::filesystem::remove_all(root);
+  std::filesystem::create_directories(root + "/logs");
   { std::ofstream(root + "/logs/session_000001.txt") << "\n--- Minespclone session log ---\n[LOG] a\n"; }
   { std::ofstream(root + "/logs/session_000002.txt") << "second\n"; }
   LittleFS.begin();
-  setDefaultConfig(); g_cfg0 = cfg; g_mode0 = DEVICE_DEFAULT_RENDERER; g_plane0 = DEVICE_PLANE_WIDTH; resetWorld(); g_seed0 = worldSeed = 0x1234ABCD; g_seed0 = worldSeed;
+  setDefaultConfig(); view_selection = viewFreshSelection(); viewApplyConfig();
+  g_view0 = view_selection; g_order0 = stream_order_view; g_features0 = res_features;
+  g_cfg0 = cfg; g_mode0 = DEVICE_DEFAULT_RENDERER; g_plane0 = DEVICE_PLANE_WIDTH; resetWorld(); g_seed0 = worldSeed = 0x1234ABCD; g_seed0 = worldSeed;
 
   P("# Menu characterization snapshot (display=%s, OLED_MENU_PREVIEW=%d)\n", displayModeName(), MINESPCLONE_OLED_MENU_PREVIEW);
 
@@ -275,7 +287,7 @@ int main(int argc, char** argv) {
           (int)menu_show_log, (int)menu_show_file_log, (int)menu_dirty);
         if (menu_show_mem_diag) P("    mem_diag=1\n");   // V63ga
         if (a.adj || (st.s != STATE_MENU_MAIN)) dumpCfg();
-        if (st.s == STATE_MENU_LOG_WIPE_CONFIRM && c == 1 && a.sel) { system(("mkdir -p " + root + "/logs").c_str()); { std::ofstream(root + "/logs/session_000001.txt") << "x\n"; } }
+        if (st.s == STATE_MENU_LOG_WIPE_CONFIRM && c == 1 && a.sel) { std::filesystem::create_directories(root + "/logs"); { std::ofstream(root + "/logs/session_000001.txt") << "x\n"; } }
       }
     }
   }

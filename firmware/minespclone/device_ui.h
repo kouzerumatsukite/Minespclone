@@ -647,6 +647,33 @@ static const char* menuPoolHint(bool isHorizSize) {
   return menu_dyn_desc;
 }
 
+static const char* menuViewHint() {
+  const ViewResolution r = viewDeviceResolution();
+  platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
+      "%s: effective %u steps, %ux%u chunks (%ux%u blocks), about %u slots. "
+      "Requested %u steps, %ux%u chunks. Limits:%s%s%s%s. Window and pool apply on world start. Continue uses the saved window. "
+      "* Settings unlock in Custom.",
+      viewPresetName(view_selection.preset), (unsigned)r.effective.steps,
+      (unsigned)r.effective.cols, (unsigned)r.effective.cols, (unsigned)r.effective.cols * CHUNK_W,
+      (unsigned)r.effective.cols * CHUNK_W, r.pool_slots, (unsigned)r.requested.steps,
+      (unsigned)r.requested.cols, (unsigned)r.requested.cols,
+      r.steps_limited ? " steps" : "", r.cols_limited ? " window" : "",
+      r.pool_limited ? " pool" : "", r.insufficient ? " insufficient memory" : "");
+  return menu_dyn_desc;
+}
+static bool menuViewLocked(MenuItemId id) {
+  return view_selection.preset != VIEW_CUSTOM &&
+      (id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE || id == MENU_ITEM_ENGINE_SLAB_POOL ||
+       id == MENU_ITEM_RENDER_RAY_STEPS || id == MENU_ITEM_ENGINE_LOAD_ORDER ||
+       id == MENU_ITEM_CL_DEMAND || id == MENU_ITEM_CL_EVICT);
+}
+static void menuRedraw();
+static void menuViewSave() {
+  viewApplyConfig();
+  saveConfig();
+  menuRedraw();
+}
+
 // V63ia: the renderers hold MENU_WINDOW items. A longer page (Grey Settings) is built as a window of that many rows
 // around the cursor; items[k] is row menu_window_base + k. Every other page fits, so its base stays 0.
 static const int MENU_WINDOW = 8;
@@ -661,6 +688,14 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
   const int base = menu_window_base;                   // V63ia: window[k] is row base + k (see menuBuildItems)
   for (int i = base; i < count && i < base + MENU_WINDOW; ++i) {
     const MenuItemId id = menuTftItemIdForIndex(i);
+    if (id == MENU_ITEM_PLAY_CONTINUE_WORLD && view_saved_cols && i == (int)menu_cursor) {
+      platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
+          "Continue uses the saved %ux%u chunk window (%ux%u blocks). View Distance controls steps and loading.",
+          (unsigned)view_saved_cols, (unsigned)view_saved_cols, (unsigned)view_saved_cols * CHUNK_W,
+          (unsigned)view_saved_cols * CHUNK_W);
+      menuSetTftDescription(window[i - base], menu_dyn_desc);
+      continue;
+    }
     if (id == MENU_ITEM_EXP_PX1_BENCH && px1bench::st.phase != px1bench::IDLE && i == (int)menu_cursor) {
       menuSetTftDescription(window[i - base], menuPx1BenchHint());
       continue;
@@ -669,8 +704,14 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
       menuSetTftDescription(window[i - base], menuPx1Hint(id == MENU_ITEM_LOG_PX1_TABLE ? 1U : 0U));
       continue;
     }
-    if ((id == MENU_ITEM_ENGINE_SLAB_POOL || id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE) && i == (int)menu_cursor) {
+    if (id == MENU_ITEM_ENGINE_SLAB_POOL && i == (int)menu_cursor) {
       menuSetTftDescription(window[i - base], menuPoolHint(id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE));
+      continue;
+    }
+    if ((id == MENU_ITEM_VIEW_DISTANCE || id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE ||
+         id == MENU_ITEM_RENDER_RAY_STEPS ||
+         (id == MENU_ITEM_NEW_WORLD_START && viewDeviceResolution().insufficient)) && i == (int)menu_cursor) {
+      menuSetTftDescription(window[i - base], menuViewHint());
       continue;
     }
     window[i - base].tftDescription = menuTftDescriptionForId(id);
@@ -732,28 +773,46 @@ struct MenuSetting {
 
 // Play
 MENU_VAL(mvPlaySlot) { return MENU_FMT("Slot %u", (unsigned)cfg.world_slot + 1U); }
-MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); refreshSavedWorldFlag(); menuRedraw(); }
+MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); refreshSavedWorldFlag(); viewRefreshSavedWindow(); menuRedraw(); }
 MENU_VAL(mvPlayMode) { return cfg.play_mode == 0 ? MENU_STR("LCD Only") : (cfg.play_mode == 2 ? MENU_STR("LCD+Srv") : MENU_STR("Server")); }
 MENU_ACT(maPlayMode) { cfg.play_mode = (cfg.play_mode + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); menuRedraw(); }
 MENU_ACT(maPlayContinue) { if (in.select && !startWorldFromMenu()) platformLog("Cannot start world\n"); }
 MENU_VAL(mlPlayContinue) { return saved_world_exists ? nullptr : MENU_STR("Continue (New)"); }
+MENU_VAL(mvPlayContinue) {
+  return saved_world_exists && view_saved_cols ? MENU_FMT("%ux%u saved", (unsigned)view_saved_cols, (unsigned)view_saved_cols) : nullptr;
+}
 // New World
 MENU_VAL(mvNwPreset) { return MENU_FMT("%.12s", terrainName(cfg.world_preset)); }
 MENU_ACT(maNwPreset) { applyWorldPreset((cfg.world_preset + (in.delta > 0 ? 1 : PRESET_COUNT-1)) % PRESET_COUNT); menuRedraw(); }
 MENU_VAL(mvNwSeed) { return MENU_FMT("%08lX", (unsigned long)worldSeed); }
 MENU_ACT(maNwSeed) { worldSeed += in.delta; if (in.select) worldSeed = deriveSeed(worldSeed, millis()); menuRedraw(); }
-MENU_VAL(mvNwSize) { return MENU_FMT("%uX%u", (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U); }
+MENU_VAL(mvView) {
+  switch (view_selection.preset) {
+    case VIEW_TINY: return MENU_STR("Tiny");
+    case VIEW_SHORT: return MENU_STR("Short");
+    case VIEW_NORMAL: return MENU_STR("Normal");
+    case VIEW_FAR: return MENU_STR("Far");
+    case VIEW_EXTREME: return MENU_STR("Extreme");
+    default: return MENU_STR("Custom");
+  }
+}
+MENU_ACT(maView) {
+  const int next = ((int)view_selection.preset + (in.delta < 0 ? VIEW_COUNT - 1 : 1)) % VIEW_COUNT;
+  viewSelect(view_selection, (ViewPreset)next, viewDeviceResolution());
+  menuViewSave();
+}
+MENU_VAL(mvNwSize) {
+  const ViewResolution r = viewDeviceResolution();
+  const unsigned cols = view_selection.preset == VIEW_CUSTOM ? r.requested.cols : r.effective.cols;
+  return MENU_FMT("%ux%u ch", cols, cols);
+}
 MENU_ACT(maNwSize) {
-  cfg.cols_xz += in.delta;
-  const int max_cols = activeMaxColsXZ();
-  if (cfg.cols_xz < 4) cfg.cols_xz = (uint8_t)max_cols;
-  if (cfg.cols_xz > max_cols) cfg.cols_xz = 4;
-  saveConfig();
-  int heap_slots = 0, win_limit = 0;
-  const int loadable = menuPoolCapacity(heap_slots, win_limit);
-  platformLog("[CONFIG] Horiz Size: %uX%u (max %d/%d slots, %d in heap)\n",
-              (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U, loadable, win_limit, heap_slots);
-  menuRedraw();
+  if (view_selection.preset != VIEW_CUSTOM) return;
+  int cols = (int)view_selection.custom.cols + (in.delta < 0 ? -1 : 1);
+  if (cols < 4) cols = 63;
+  if (cols > 63) cols = 4;
+  view_selection.custom.cols = (uint8_t)cols;
+  menuViewSave();
 }
 MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }
 MENU_ACT(maNwGround) {
@@ -776,11 +835,13 @@ MENU_ACT(maNwWater) {
 }
 MENU_ACT(maNwStart) {
   if (!in.select) return;
+  viewApplyConfig();
   generatorVersion = CURRENT_GENERATOR;
   if (!initNewWorld()) {
     platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
     menuRedraw();
   } else {
+    viewLogWorldAllocation(false);
     saveConfig();
     if (displayHasTft()) lcd.fillScreen(TFT_BLACK);
     player.auto_demo = false; player.last_input_ms = millis();   // V64ap: demo idle time counts from the start
@@ -790,31 +851,12 @@ MENU_ACT(maNwStart) {
 // Engine
 MENU_VAL(mvEnPool) { if (cfg.max_pool_slots) return MENU_FMT("%u slots", (unsigned)cfg.max_pool_slots); return MENU_FMT("Auto"); }
 MENU_ACT(maEnPool) {
-  int next_slots = (int)cfg.max_pool_slots + in.delta * 4;
-  if (!cfg.max_pool_slots) next_slots = in.delta > 0 ? 24 : MAX_MANUAL_POOL;
-  else if (next_slots < 24 || next_slots > MAX_MANUAL_POOL) next_slots = 0;
-  const uint8_t previous_slots = cfg.max_pool_slots;
-  cfg.max_pool_slots = (uint8_t)next_slots;
-  saveConfig();
-  const unsigned slot_bytes = (unsigned)sizeof(SubChunk);
-  const unsigned requested_bytes = cfg.max_pool_slots ? (unsigned)cfg.max_pool_slots * slot_bytes : 0U;
-  if (previous_slots != cfg.max_pool_slots) {
-    int heap_slots = 0, win_limit = 0;
-    const int loadable = menuPoolCapacity(heap_slots, win_limit);
-    if (cfg.max_pool_slots)
-      { if (previous_slots) platformLog("[CONFIG] Slab Pool: Manual -> %u slots\n", (unsigned)cfg.max_pool_slots);
-        else platformLog("[CONFIG] Slab Pool: Auto -> %u slots\n", (unsigned)cfg.max_pool_slots); }
-    else
-      platformLog("[CONFIG] Slab Pool: Manual -> Auto\n");
-    if (cfg.max_pool_slots)
-      platformLog("[MEM] Pool cap estimate: %u B (%u KB); max loadable %d slots (%d in heap)\n",
-                  requested_bytes, (requested_bytes + 1023U) / 1024U, loadable, heap_slots);
-    else
-      platformLog("[MEM] Pool cap: Auto; max loadable %d slots (%d in heap, %uX%u max %d)\n",
-                  loadable, heap_slots, (unsigned)cfg.cols_xz * 8U, (unsigned)cfg.cols_xz * 8U, win_limit);
-    platformLog("[MEM] Free heap now: %u B\n", (unsigned)platformFreeHeap());
-  }
-  menuRedraw();
+  if (view_selection.preset != VIEW_CUSTOM) return;
+  int next = (int)view_selection.custom.pool + (in.delta < 0 ? -4 : 4);
+  if (!view_selection.custom.pool) next = in.delta < 0 ? MAX_MANUAL_POOL : 24;
+  else if (next < 24 || next > MAX_MANUAL_POOL) next = 0;
+  view_selection.custom.pool = (uint8_t)next;
+  menuViewSave();
 }
 MENU_VAL(mvEnCache) { return MENU_FMT("%u", (unsigned)regionstore::configuredCache()); }
 MENU_ACT(maEnCache) { int c = (int)regionstore::configuredCache() + in.delta; if (c < 0) c = 16; if (c > 16) c = 0; if (regionstore::resizeCache(c)) saveConfig(); menuRedraw(); }
@@ -845,13 +887,24 @@ MENU_ACT(maEnRetry) {
   menuRedraw();
 }
 // Render
-MENU_VAL(mvEnOrder) { return stream_order_view ? MENU_STR("View") : MENU_STR("Nearest"); }   // V64d (R3)
-MENU_ACT(maEnOrder) { (void)in; stream_order_view = stream_order_view ? 0 : 1; saveConfig(); menuRedraw();
-  platformLog("[CONFIG] Load order: %s\n", stream_order_view ? "view" : "nearest"); }
+MENU_VAL(mvEnOrder) { return stream_order_view ? MENU_STR("View") : MENU_STR("Nearby"); }
+MENU_ACT(maEnOrder) {
+  (void)in;
+  if (view_selection.preset != VIEW_CUSTOM) return;
+  view_selection.custom.order_view = !view_selection.custom.order_view;
+  menuViewSave();
+}
 MENU_VAL(mvRnFov) { return MENU_FMT("%u%%", (unsigned)cfg.fov_pct); }
 MENU_ACT(maRnFov) { int f = (int)cfg.fov_pct + in.delta * 4; if (f < 56) f = 96; if (f > 96) f = 56; cfg.fov_pct = (uint8_t)f; saveConfig(); menuRedraw(); }
-MENU_VAL(mvRnSteps) { return MENU_FMT("%u", (unsigned)cfg.max_ray_steps); }
-MENU_ACT(maRnSteps) { int s = (int)cfg.max_ray_steps + in.delta * 4; if (s < 24) s = 56; if (s > 56) s = 24; cfg.max_ray_steps = (uint8_t)s; saveConfig(); menuRedraw(); }
+MENU_VAL(mvRnSteps) {
+  const ViewResolution r = viewDeviceResolution();
+  return MENU_FMT("%u", (unsigned)(view_selection.preset == VIEW_CUSTOM ? r.requested.steps : r.effective.steps));
+}
+MENU_ACT(maRnSteps) {
+  if (view_selection.preset != VIEW_CUSTOM) return;
+  view_selection.custom.steps = viewNextSteps(view_selection.custom.steps, in.delta);
+  menuViewSave();
+}
 MENU_VAL(mlRnSteps) { return renderer_mode == 1 ? MENU_STR("Max Depth") : nullptr; }
 MENU_VAL(mvRnFog) { return cfg.fog_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnFog) { (void)in; cfg.fog_enabled = !cfg.fog_enabled; saveConfig(); menuRedraw(); }
@@ -865,6 +918,13 @@ MENU_ACT(maRnUnknown) { (void)in; unknown_fog = unknown_fog ? 0 : 1; saveConfig(
 // V64i: Chunk Loading switches, one bit of res_features each (residency.h).
 static const char *menuResFeatureVal(uint8_t f, char *b, size_t n) { return (res_features & f) ? MENU_STR("On") : MENU_STR("Off"); }
 static void menuResFeatureFlip(uint8_t f) {
+  if (f == RES_F_DEMAND || f == RES_F_EVICT_VIEW) {
+    if (view_selection.preset != VIEW_CUSTOM) return;
+    if (f == RES_F_DEMAND) view_selection.custom.demand = !view_selection.custom.demand;
+    else view_selection.custom.evict_view = !view_selection.custom.evict_view;
+    menuViewSave();
+    return;
+  }
   res_features ^= f; saveConfig(); menuRedraw();
   platformLog("[CONFIG] Chunk loading switches: 0x%02X\n", (unsigned)res_features);
 }
@@ -1257,7 +1317,8 @@ MENU_ACT(maOtReset) {
 static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_PLAY_SAVE_SLOT, mvPlaySlot, maPlaySlot, nullptr },
   { MENU_ITEM_PLAY_RUN_MODE, mvPlayMode, maPlayMode, nullptr },
-  { MENU_ITEM_PLAY_CONTINUE_WORLD, nullptr, maPlayContinue, mlPlayContinue },
+  { MENU_ITEM_PLAY_CONTINUE_WORLD, mvPlayContinue, maPlayContinue, mlPlayContinue },
+  { MENU_ITEM_VIEW_DISTANCE, mvView, maView, nullptr },
   { MENU_ITEM_NEW_WORLD_PRESET, mvNwPreset, maNwPreset, nullptr },
   { MENU_ITEM_NEW_WORLD_SEED, mvNwSeed, maNwSeed, nullptr },
   { MENU_ITEM_NEW_WORLD_HORIZ_SIZE, mvNwSize, maNwSize, nullptr },
@@ -1385,6 +1446,14 @@ static void menuBuildItems(DeviceMenuItem* items, char values[8][20], int& count
       label = menu_label_pool[i & 7]; value = values[k];
     } else if (menuSettingFor(id, st)) {
       if (st.value) value = st.value(values[k], sizeof(values[k]));
+      if (value && menuViewLocked(id)) {
+        if (value != values[k]) {
+          platformSnprintf(values[k], sizeof(values[k]), "%s", value);
+          value = values[k];
+        }
+        const size_t len = strlen(values[k]);
+        if (len + 2 < sizeof(values[k])) { values[k][len] = ' '; values[k][len + 1] = '*'; values[k][len + 2] = 0; }
+      }
       if (st.label) label = st.label(menu_label_pool[i & 7], sizeof(menu_label_pool[0]));
     }
     menuSetItem(items[k], label ? label : menuLabelForRow(i), value);
@@ -1818,6 +1887,7 @@ static void renderMenuScreen() {
 static void menuEnterPage(MenuPageId page) {
   if (page == MENU_PAGE_PLAY_GAME) {
     refreshSavedWorldFlag();
+    viewRefreshSavedWindow();
     app_state = STATE_MENU_PLAY;
     menu_cursor = saved_world_exists ? 2 : 3;
   } else {
@@ -1827,6 +1897,8 @@ static void menuEnterPage(MenuPageId page) {
     if (page == MENU_PAGE_OLED2_SETTINGS) { oled2::settingsLoad(); oled2::live = oled2::saved; oled2::menu_page = oled2::PAGE_MAIN; }   // V63ia: from the saved settings
     app_state = menuStateForPage(page);
     menu_cursor = page == MENU_PAGE_WIFI_MODE && cfg.wifi_mode < 3 ? cfg.wifi_mode : 0;   // V63cg: on the current mode
+    const int count = menuItemCountForState();
+    while (menu_cursor + 1 < count && menuViewLocked(menuTftItemIdForIndex(menu_cursor))) ++menu_cursor;
   }
   menu_scroll_direction = 0;   // V63cs: a new page has no scroll direction yet, so the OLED centres the highlight
   menu_dirty = true; menu_sync_req = true;
@@ -1999,7 +2071,9 @@ static void handleMenuAction(int nav_dir, int adj_dir, bool select_pressed) {
 
   if (nav_dir != 0) {
     menu_scroll_direction = (int8_t)(nav_dir > 0 ? 1 : -1);
-    menu_cursor = (menu_cursor + nav_dir + max_items) % max_items;
+    do {
+      menu_cursor = (menu_cursor + nav_dir + max_items) % max_items;
+    } while (menuViewLocked(menuTftItemIdForIndex(menu_cursor)));
     menu_dirty = true;
     menu_sync_req = true;
   }

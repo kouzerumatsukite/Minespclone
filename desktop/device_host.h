@@ -54,7 +54,10 @@ static void applyRamProfile(RamProfile p) {
     sim_active_max_pool_slots = 252;
   }
 }
-static void setRamProfile(RamProfile p) { applyRamProfile(p); }
+static void setRamProfile(RamProfile p) {
+  applyRamProfile(p);
+  if (app_state != STATE_PLAYING) viewApplyConfig();
+}
 
 // One SSD1306 on two mock pins: ACKs its address during the boot probe (bit-banged I2C), nothing else.
 struct SimPanel {
@@ -117,7 +120,6 @@ static void boot(Screen s, const char* data_dir, uint32_t now_ms) {
   g_mock_pin_changed = onPins;
   restarts_at_boot = ESP.restarts;
   appSetup();
-  if (cfg.cols_xz > activeMaxColsXZ()) { cfg.cols_xz = (uint8_t)activeMaxColsXZ(); saveConfig(); }
   flushSerial(); saveEeprom();
 }
 

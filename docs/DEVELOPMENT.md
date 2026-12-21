@@ -27,6 +27,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| View Distance presets | Device UI / configuration | Resolver, Custom persistence and shared menus implemented. Wide device windows and 512-step rays await the engine handoff. Physical device validation pending. See [design and status](VIEW_DISTANCE_PRESETS.md). |
 | 🟡 ESP8266 Hardware Emulator page: boots real compiled `.bin` firmware through the espemu WebAssembly worker, with local-file/drag-and-drop loading, prebuilt-build selection, TFT/OLED display controls, UART console, debugger/profiler/GPIO panes, and unified navigation. | Web / espemu | implementation written; Chromium load, worker origin, firmware boot, symbols, and debugger events pending |
 | V64bk: Plane SoA and AoS reuse proofs between Render Lab packets; only the first pixel retains revision-checked history across scanlines and frames. | Render Lab | All widths benchmarked, 4-pixel seams suppressed, RGB565 unchanged; firmware paths unchanged |
 | V64bj: HDDA reference diagnostics reset and finish chunk residency tracking each frame, so Ray demand stops following old camera angles. | Render Lab | 180° turn regression on a frozen 63-column world; no firmware source change |

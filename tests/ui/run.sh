@@ -50,6 +50,8 @@ if [ "${1:-}" = "--update" ]; then
 fi
 "$T/minespclone_ui_harness" --check tests/ui/golden/menu_snapshot.txt
 "$T/minespclone_ui_harness_oled" --check tests/ui/golden/menu_snapshot_oled.txt
+g++ -std=gnu++17 -w -O1 -Itests/ui/mock -I. tests/ui/view_distance_test.cpp -o "$T/minespclone_view_distance"
+"$T/minespclone_view_distance"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/fixed_plane_test.cpp -o "$T/minespclone_fixed_plane"
 "$T/minespclone_fixed_plane"
 g++ -std=gnu++17 -w -O0 -Itests/ui/mock -I. tests/ui/web_routes_test.cpp -o "$T/minespclone_web_routes"

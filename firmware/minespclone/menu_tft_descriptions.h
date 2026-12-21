@@ -43,7 +43,8 @@ MENU_TFT_DESC(menu_desc_play_continue, "\033[36mLoad saved world session \033[0m
 MENU_TFT_DESC(menu_desc_play_new, "\033[36mCreate new world.\033[0m The selected slot will be replaced on start.");
 MENU_TFT_DESC(menu_desc_new_preset, "\033[36mChoose the preset\033[0m of terrain generation. Changes terrain shape and features.");
 MENU_TFT_DESC(menu_desc_new_seed, "\033[36mDeterministic seed.\033[0m Same seed and version reproduce the same generated terrain.");
-MENU_TFT_DESC(menu_desc_new_size, "\033[36mSet the loaded world\033[0m window width and depth. Larger windows use more pool memory.");
+MENU_TFT_DESC(menu_desc_view_distance, "\033[36mView Distance.\033[0m Choose a profile to set steps, world window and loading. Custom unlocks individual settings.");
+MENU_TFT_DESC(menu_desc_new_size, "\033[36mWorld window in chunks.\033[0m Edit in Custom. Larger windows use more pool memory. Continue keeps the saved window.");
 MENU_TFT_DESC(menu_desc_new_ground, "\033[36mSet the base terrain height\033[0m in blocks. Affects land height and sky room.");
 MENU_TFT_DESC(menu_desc_new_water, "\033[36mSet water surface height\033[0m in blocks. Keep below the base ground height.");
 MENU_TFT_DESC(menu_desc_new_start, "\033[36mGenerate and save the new world.\033[0m The selected save slot will be replaced.");
@@ -54,14 +55,14 @@ MENU_TFT_DESC(menu_desc_engine_retry, "\033[36mRetries of failed chunks per tick
 MENU_TFT_DESC(menu_desc_engine_order, "\033[36mWhich chunks load first.\033[0m \033[97mView\033[0m: around you, then what the screen is waiting for, then ahead. \033[97mNearest\033[0m: the old nearest-first order, to compare.");   // V64d
 // V64i: Engine Settings > Chunk Loading
 MENU_TFT_DESC(menu_desc_engine_chunk_loading, "\033[36mHow chunks load and leave memory.\033[0m Load order, unknown chunks, and an On / Off switch for each newer loading part, to compare.");
-MENU_TFT_DESC(menu_desc_cl_demand, "\033[36mRay demand.\033[0m The first unloaded chunk a screen ray meets loads right after the ones around you. \033[97mOff\033[0m: the screen asks for nothing.");
+MENU_TFT_DESC(menu_desc_cl_demand, "\033[36mRay demand.\033[0m View order prioritizes the first unloaded chunk a screen ray meets. Available in Custom.");
 MENU_TFT_DESC(menu_desc_cl_predict, "\033[36mPredict empty.\033[0m Chunks above anything the world can place load as empty air without the generator. \033[97mOff\033[0m: every chunk is generated.");
-MENU_TFT_DESC(menu_desc_cl_evict, "\033[36mView eviction.\033[0m A full pool drops chunks not seen lately and outside the view first, clean before edited. \033[97mOff\033[0m: the farthest goes, as Nearest.");
+MENU_TFT_DESC(menu_desc_cl_evict, "\033[36mView eviction.\033[0m With View order, a full pool prefers unseen chunks outside the view. Available in Custom.");
 MENU_TFT_DESC(menu_desc_cl_presave, "\033[36mEdge pre-save.\033[0m Edits near the window edge are saved in the background before moving drops them, so a move saves less at once.");
 MENU_TFT_DESC(menu_desc_cl_cooldown, "\033[36mPrefetch pause.\033[0m A full pool does not load back for 1-2 s what it just dropped, nor drop a fresh load; only the chunks around you skip the wait. Stops load / drop loops.");
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
-MENU_TFT_DESC(menu_desc_render_steps, "\033[0mHigher values trace rays farther. More work per pixel; lower is faster.");
+MENU_TFT_DESC(menu_desc_render_steps, "\033[36mRay traversal steps.\033[0m Higher values allow more work per ray. Edit in Custom.");
 MENU_TFT_DESC(menu_desc_render_unknown, "\033[36mChunks not loaded yet.\033[0m \033[97mAir\033[0m: see through them to what lies behind. \033[97mFog\033[0m: they stop the view in the sky color, so the world never looks hollow.");   // V64b
 MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
 MENU_TFT_DESC(menu_desc_render_clouds, "\033[0mSky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds).");
@@ -153,6 +154,7 @@ static const char menu_name_continue_world[] PROGMEM = "Continue World";
 static const char menu_name_new_world[] PROGMEM = "New World";
 static const char menu_name_preset[] PROGMEM = "Preset";
 static const char menu_name_seed[] PROGMEM = "Seed";
+static const char menu_name_view_distance[] PROGMEM = "View Distance";
 static const char menu_name_horiz_size[] PROGMEM = "Horiz Size";
 static const char menu_name_ground_hgt[] PROGMEM = "Ground Hgt";
 static const char menu_name_water_level[] PROGMEM = "Water Level";
@@ -219,6 +221,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_PLAY_RUN_MODE, menu_name_run_mode, menu_desc_play_mode, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_PLAY_CONTINUE_WORLD, menu_name_continue_world, menu_desc_play_continue, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_PLAY_NEW_WORLD, menu_name_new_world, menu_desc_play_new, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_NEW_WORLD) },
+  { MENU_ITEM_VIEW_DISTANCE, menu_name_view_distance, menu_desc_view_distance, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_NEW_WORLD_PRESET, menu_name_preset, menu_desc_new_preset, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_NEW_WORLD_SEED, menu_name_seed, menu_desc_new_seed, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_NEW_WORLD_HORIZ_SIZE, menu_name_horiz_size, menu_desc_new_size, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },

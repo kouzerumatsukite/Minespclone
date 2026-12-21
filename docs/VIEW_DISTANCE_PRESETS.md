@@ -1,6 +1,65 @@
 # Device view distance presets
 
-Design handoff · proposed against V64bj · implementation pending
+Design handoff · proposed against V64bj · implementation in progress
+
+## Implementation status
+
+The device selector, shared resolver, Custom settings and EEPROM extension are
+implemented. New World and Engine Settings share the selector. Render and
+Chunk Loading retain their individual controls in Custom. Named profiles own
+load order, ray demand and view eviction. Other loading switches remain
+independent.
+
+The checked-out main at `ea7720e` contains the 16-lane Plane change. It does
+not contain the wide-window allocation, coordinate widening or long-ray device
+handoff described in packets B, D, G and H. The current device engine still
+limits rays to 255 and statically allocates metadata for at most 12 or 16
+columns. The resolver exposes the requested targets and applies the available
+limits. Far and Extreme therefore retain their requested values for a future
+capable build. Normal can also be constrained. Full wide-window validation
+awaits the engine handoff.
+
+EEPROM bytes `sizeof(EngineConfig)+26` through `+33` hold a marker, preset
+identity, Custom validity, 16-bit Custom steps, Custom width, pool cap and
+the three loading switches. The legacy structure and offsets through +25
+remain unchanged. A missing or invalid extension migrates the legacy values
+to Custom, preserving nonstandard steps. World metadata and region formats
+are unchanged. Continue uses the saved window and logs the active allocation.
+
+The pool shown in the menu is an estimate based on available heap and the
+engine limit. Actual allocation may be smaller because of fragmentation or
+transient allocations. World startup logs active and allocated slots. A
+minimum allocation failure follows the existing world-start failure path.
+
+### Host benchmark
+
+`tools/view_distance_bench.cpp` runs a fixed seed (1), terrain preset 0,
+HDDA, fog on, interlace off and a 96-slot cap. It warms up for 24 frames,
+adds a ridge, walks across window boundaries, turns 180 degrees, and
+constructs an enclosed passage. Run it from an isolated directory because
+it replaces `./saves`. Build with `g++ -std=c++17 -O2 -I. tools/view_distance_bench.cpp -o view-bench -lm`.
+For comparison, build the same source with the original revision's root as
+the include path. Define `ENGINE_BROWSER_LIMITS` and pass `--quick` to
+exercise the browser engine's wider windows and ray budgets.
+
+On Windows with GCC 16.2, the 24 device-limit host cases matched main at
+`ea7720e` in framebuffer hashes, holes, first-unknown peaks, loads,
+evictions and shifts. The single-run median frame-time ratio was 0.97.
+Timing varied between runs and does not establish a speed improvement.
+At 9×9 and 64 steps, Nearby recorded 135,923 holes and 111 evictions,
+while View recorded 44,348 holes and 136 evictions. Turn fill was
+1,280 ms and 400 ms respectively on the simulated clock.
+
+| Browser host width / steps | Grid arrays | Pool | Median / p95 frame |
+| --- | ---: | ---: | ---: |
+| 17 / 128 | 59,537 B | 23,040 B | 6.20 / 9.00 ms |
+| 33 / 256 | 59,537 B | 23,040 B | 6.27 / 9.47 ms |
+| 63 / 512 | 59,537 B | 23,040 B | 8.06 / 11.12 ms |
+
+The grid allocation remains static in this engine. These figures exclude
+other state and stack use. Browser-limit host measurements do not establish
+device support. Step-limit versus boundary exits, stack high-water marks,
+IRAM, heap fragmentation and physical display timing remain to be measured.
 
 Give players one View Distance selector. Maximize the continuous terrain they can see with the pool the device can already afford. A player walking or digging still needs reliable footing. A quick turn should recover without repeatedly discarding and reloading the same terrain.
 
