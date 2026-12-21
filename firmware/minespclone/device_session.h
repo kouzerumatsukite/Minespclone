@@ -59,14 +59,33 @@ enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT =
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
 static constexpr uint8_t DEVICE_PLANE_WIDTH = 16;
 static constexpr uint8_t DEVICE_DEFAULT_RENDERER = 3; // Plane AoS
-static bool deviceRendererAllowed(unsigned mode) { return mode == 2 || mode == 3; }
+static constexpr uint8_t DEVICE_DEFAULT_SWEEP_WIDTH = 32;
+static uint8_t saved_sweep_width = DEVICE_DEFAULT_SWEEP_WIDTH;
+static volatile uint8_t requested_sweep_width = 0;
+static bool deviceRendererAllowed(unsigned mode) { return mode <= 3; }
+static void deviceSelectRenderer(uint8_t mode) {
+  renderer_mode = mode;
+  vertical_sweep = mode == 1;
+  plane_width = vertical_sweep ? saved_sweep_width : DEVICE_PLANE_WIDTH;
+}
+static bool deviceSetSweepWidth(unsigned width) {
+  if (!vertical_sweep || !validPlaneWidth(width)) return false;
+  plane_width = width;
+  return true;
+}
+static bool deviceBenchWidthAllowed(unsigned mode, unsigned width) {
+  return mode < 2 ? validPlaneWidth(width) : width == DEVICE_PLANE_WIDTH;
+}
 // The two outline display styles still use the classic tracer internally.
 static void deviceRenderViewport() {
   if (render_style < RS_VBOUND) { engineRenderViewport(); return; }
   const uint8_t selected = renderer_mode;
+  const bool selected_sweep = vertical_sweep;
   renderer_mode = 0;
+  vertical_sweep = false;
   engineRenderViewport();
   renderer_mode = selected;
+  vertical_sweep = selected_sweep;
 }
 #include "server.h"
 // EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +25 (V63bs: +16 TFT output mode, +17 its
@@ -89,10 +108,11 @@ static void loadConfig() {
   platformHeapTrace("config: after EEPROM.get");
   cfg.world_h=32;
   const uint8_t modeByte = EEPROM.read(sizeof(DeviceConfigV1));
-  // Keep saved Plane layouts; migrate the retired renderer and width choices.
-  renderer_mode = modeByte == 0xB2 ? 2 : DEVICE_DEFAULT_RENDERER;
-  vertical_sweep = false;
-  plane_width = DEVICE_PLANE_WIDTH;
+  // The existing width byte now applies only to Y-Sweep.
+  const uint8_t widthByte = EEPROM.read(sizeof(DeviceConfigV1) + 2);
+  saved_sweep_width = (EEPROM.read(sizeof(DeviceConfigV1) + 3) == 0xD5 && validPlaneWidth(widthByte))
+    ? widthByte : DEVICE_DEFAULT_SWEEP_WIDTH;
+  deviceSelectRenderer(modeByte <= 1 ? modeByte : modeByte == 0xB2 ? 2 : DEVICE_DEFAULT_RENDERER);
   unsigned cachePref=EEPROM.read(sizeof(DeviceConfigV1)+4);
   if(EEPROM.read(sizeof(DeviceConfigV1)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
   stream_steps_per_tick = STREAM_STEPS_DEFAULT; stream_retry_per_tick = STREAM_RETRY_DEFAULT;
@@ -162,10 +182,11 @@ static void loadConfig() {
       cfg.cols_xz < 4 || cfg.cols_xz > MAX_COLS_XZ ||
       (cfg.max_pool_slots != 0 && (cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_MANUAL_POOL))) {
     setDefaultConfig();
-    renderer_mode = DEVICE_DEFAULT_RENDERER;
+    saved_sweep_width = DEVICE_DEFAULT_SWEEP_WIDTH;
+    deviceSelectRenderer(DEVICE_DEFAULT_RENDERER);
     EEPROM.write(sizeof(DeviceConfigV1), 0xB3);
     EEPROM.write(sizeof(DeviceConfigV1) + 1, 0xA1);
-    EEPROM.write(sizeof(DeviceConfigV1) + 2, DEVICE_PLANE_WIDTH);
+    EEPROM.write(sizeof(DeviceConfigV1) + 2, saved_sweep_width);
     EEPROM.write(sizeof(DeviceConfigV1) + 3, 0xD5);
     EEPROM.put(0, encodeDeviceConfig(cfg));
     EEPROM.write(sizeof(DeviceConfigV1)+26, 0xFF);
@@ -177,9 +198,9 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
-  EEPROM.write(sizeof(DeviceConfigV1), renderer_mode == 2 ? 0xB2 : 0xB3);
+  EEPROM.write(sizeof(DeviceConfigV1), renderer_mode >= 2 ? (0xB0 | renderer_mode) : renderer_mode);
   EEPROM.write(sizeof(DeviceConfigV1) + 1, 0xA1);
-  EEPROM.write(sizeof(DeviceConfigV1) + 2, DEVICE_PLANE_WIDTH);
+  EEPROM.write(sizeof(DeviceConfigV1) + 2, saved_sweep_width);
   EEPROM.write(sizeof(DeviceConfigV1) + 3, 0xD5);
   EEPROM.write(sizeof(DeviceConfigV1)+4,regionstore::configuredCache());
   EEPROM.write(sizeof(DeviceConfigV1)+5,0x58);

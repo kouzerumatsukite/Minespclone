@@ -71,7 +71,7 @@ MENU_TFT_DESC(menu_desc_display_output, "\033[36mHow pixels are coloured.\033[0m
 MENU_TFT_DESC(menu_desc_display_interlace, "\033[0mAlternate display lines between passes. Less work per pass; may show artifacts.");
 MENU_TFT_DESC(menu_desc_display_brightness, "\033[0mOLED only: shift image brightness before dithering. Use a higher value for dark worlds.");
 MENU_TFT_DESC(menu_desc_display_invert, "\033[0mOLED only: swap lit and dark pixels after dithering.");
-MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose Plane SoA or Plane AoS. Both use 16 rays per packet.");
+MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose HDDA, Y-Sweep, or either 16-ray Plane layout.");
 MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mHow the ESP uses Wi-Fi.\033[0m Opens a list of modes; nothing changes until you pick a different one there.");
 // V63cg: Wi-Fi Mode page
 MENU_TFT_DESC(menu_desc_wifi_mode_apsta, "\033[36mAP (Access Point) + STA (Station).\033[0m Its own network \033[97m" MINESPCLONE_AP_SSID "\033[0m (\033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m) and your Wi-Fi at once. Safest choice.");
@@ -107,6 +107,7 @@ MENU_TFT_DESC(menu_desc_flash_free, "\033[36mFree LittleFS space.\033[0m Logs st
 MENU_TFT_DESC(menu_desc_trim_cancel, "\033[36mKeep all saved logs\033[0m and the previous limit.");
 MENU_TFT_DESC(menu_desc_trim_confirm, "\033[36mDelete the oldest session logs\033[0m until the total fits the new limit.");
 MENU_TFT_DESC(menu_desc_wipe_confirm, "\033[36mPermanently delete all\033[0m saved session logs. The recording setting will remain unchanged.");
+MENU_TFT_DESC(menu_desc_sweep_packet, "\033[0mRays per Y-Sweep packet. Both Plane layouts always use 16.");
 #undef MENU_TFT_DESC
 
 // Menu names (flash). Items with a name also carry their action; see menu_pages.h for the page lists.
@@ -177,6 +178,7 @@ static const char menu_name_cl_cooldown[] PROGMEM = "Prefetch Pause";
 static const char menu_name_crosshair[] PROGMEM = "Crosshair";
 static const char menu_name_tex_cache[] PROGMEM = "Texture Cache";
 static const char menu_name_renderer[] PROGMEM = "Renderer";
+static const char menu_name_packet_rays[] PROGMEM = "Y-Sweep Packet";
 static const char menu_name_wi_fi_mode[] PROGMEM = "Wi-Fi Mode";
 static const char menu_name_mode_apsta[] PROGMEM = "AP+STA";
 static const char menu_name_mode_ap[] PROGMEM = "AP only";
@@ -246,6 +248,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_RENDER_TEX_CACHE, menu_name_tex_cache, menu_desc_render_tex_cache, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_CROSSHAIR, menu_name_crosshair, menu_desc_render_crosshair, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RENDERER, menu_name_renderer, menu_desc_render_renderer, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_RENDER_PACKET_RAYS, menu_name_packet_rays, menu_desc_sweep_packet, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_OUTPUT_MODE, menu_name_output_mode, menu_desc_display_output, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_INTERLACE, menu_name_interlace, menu_desc_display_interlace, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, menu_name_brightness, menu_desc_display_brightness, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
