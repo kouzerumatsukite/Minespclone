@@ -8,7 +8,10 @@ if ! command -v pkg-config >/dev/null 2>&1 || ! pkg-config --exists sdl2; then
 fi
 
 mkdir -p saves
-g++ -std=c++17 -O2 -Wall -Wextra -mconsole \
+CONSOLE=""
+case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) CONSOLE="-mconsole" ;; esac   # keep the serial log in the terminal
+
+g++ -std=c++17 -O2 -Wall -Wextra $CONSOLE \
   $(pkg-config --cflags sdl2) \
   desktop/native_sdl.cpp \
 	-Wno-unused-parameter \
