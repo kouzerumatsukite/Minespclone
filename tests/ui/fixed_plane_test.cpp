@@ -22,7 +22,8 @@ int main() {
     assert(preparePlaneLanes(plane_width));
     assert((renderer_mode == 2 ? plane_lane_capacitySoA : plane_lane_capacityAoS) == 16);
   }
-  cfg.max_ray_steps=512;
+  view_selection = {VIEW_CUSTOM, true, {512, 9, 0, true, true, true}};
+  viewApplyConfig();
   saveConfig();
   cfg.max_ray_steps=44;
   loadConfig();

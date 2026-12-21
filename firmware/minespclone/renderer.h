@@ -1868,6 +1868,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                     PROF(++prof.hits);
                     LAB_PLANE_TRACE_EVENT(3,x,y,z,lanes.t[i],block,lanes.t[i],0);
                     LAB_NATIVE_HIT(base+i,py,block,axis,dy,lanes.t[i],u,v,dx,dz);
+                    LAB_NATIVE_STEPS(lanes.steps[i]);
                     strip_buf[base+i]=sweepShadePal(block,pal,axis,dy,lanes.t[i],tu,tv,cfg.fog_enabled);
                     pending.clear(i); break;
                   }
@@ -2212,6 +2213,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                     PROF(++prof.hits);
                     LAB_PLANE_TRACE_EVENT(3,x,y,z,a.t,block,a.t,0);
                     LAB_NATIVE_HIT(base+i,py,block,axis,dy,a.t,u,v,dx,dz);
+                    LAB_NATIVE_STEPS(a.steps);
                     strip_buf[base+i]=sweepShadePal(block,pal,axis,dy,a.t,tu,tv,cfg.fog_enabled);
                     pending.clear(i); break;
                   }

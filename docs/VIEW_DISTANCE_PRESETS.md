@@ -1,6 +1,59 @@
 # Device view distance presets
 
-Design handoff · proposed against V64bj · implementation pending
+Implementation integrated · engine foundation from PR #94
+
+## Implementation status
+
+The device selector, resolver, Custom settings and EEPROM extension are
+implemented and integrated with the engine foundation from PR #94. New World
+and Engine Settings share the selector. Render and Chunk Loading retain their
+individual controls in Custom. Named profiles own load order, ray demand and
+view eviction. Other loading switches remain independent.
+
+The engine supports 512 device steps and runtime windows through 63 columns.
+The resolver uses the engine's window metadata planner, free heap, largest
+contiguous block and reserves to estimate feasible settings. Allocation
+remains authoritative. Pool and window changes apply at world start.
+Continue retains the saved width. Internal SRAM is the default placement.
+Optional Arduino ESP32 PSRAM placement is available through the engine API
+and remains a hardware validation task. See [the engine handoff](VIEW_DISTANCE_ENGINE.md).
+
+EEPROM bytes `sizeof(DeviceConfigV1)+26` through `+34` hold marker D7,
+preset identity, Custom validity, 16-bit Custom steps, Custom width,
+16-bit pool cap and three loading switches. The legacy 84-byte layout and
+offsets through +25 remain unchanged. The earlier 0x71 step extension and
+D6 profile records are accepted. Missing or invalid profile records migrate
+to Custom. World metadata and region formats remain unchanged.
+
+### Integrated host validation
+
+Against original baseline `ea7720e`, 24 controlled cases matched framebuffer
+hashes, holes, first-unknown peaks, loads, evictions and shifts. The median
+of per-case median frame-time ratios was 1.063 in one Windows GCC -O2 run.
+Host scheduling and instrumentation affect timing. This run does not establish
+a device speed improvement. The benchmark uses a fixed 96-slot pool, seed 1,
+HDDA, fog on, a 24-frame warm-up and a repeatable walk, turn and passage.
+Build `tools/view_distance_bench.cpp` with each revision's root on the include
+path and run in separate directories because it replaces `./saves`.
+
+Focused host tests cover wide coordinates, 255/256/512 steps, allocation
+failure, PSRAM fallback, legacy migration, Custom restoration and menu locks.
+TFT/OLED snapshots, device-host smoke tests and both WASM builds pass.
+The nosdk8266 CI build at 160 MHz / 80 MHz flash used 26,008 B IRAM
+versus 28,756 B in the committed firmware baseline. BSS decreased
+1,528 B and flash text increased 7,968 B. The alternate Plane AoS
+implementation remains in flash to retain IRAM headroom. Its device
+frame time needs measurement.
+
+Integration review corrected a null residency summary during early menu
+startup, interlaced Plane trace comparisons, and the eight-row Engine
+Settings limit. Window width remains editable through View Distance in
+Custom and in New World setup.
+
+Physical TFT/OLED behavior, peak heap and stack use, streaming under
+memory pressure, and ESP32 PSRAM performance remain to be validated.
+The complete Linux host and JavaScript checks run in PR CI.
+The engine handoff records source-based metadata costs and host timings.
 
 Give players one View Distance selector. Maximize the continuous terrain they can see with the pool the device can already afford. A player walking or digging still needs reliable footing. A quick turn should recover without repeatedly discarding and reloading the same terrain.
 

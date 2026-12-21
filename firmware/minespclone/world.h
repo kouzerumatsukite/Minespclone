@@ -958,13 +958,6 @@ static void releaseWorldMemoryAfterSave() {
   active_pool_slots=allocated_pool_capacity=0;
   pool_in_psram=false;
   poolResetFree();
-  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-    ChunkColumn& col=world_cols[(cz) * active_cols_xz + (cx)];
-    col.nonempty_mask=0;
-    col.dirty=0;
-    col.residency=0;
-    for(int sy=0;sy<MAX_SUB_Y;++sy)col.slot_idx[sy]=INVALID_SLOT;
-  }
   worldReleaseWindow();
   rebuildRenderYBounds();
   platformLog("[Pool] Released voxel and renderer working memory after overlay flush\n");

@@ -1,4 +1,5 @@
 #pragma once
+#include "view_distance.h"
 // Block naming and default engine configuration.
 static const char* getBlockName(uint8_t id) {
   switch (id) {

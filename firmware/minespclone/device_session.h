@@ -87,12 +87,121 @@ static void deviceRenderViewport() {
   renderer_mode = selected;
   vertical_sweep = selected_sweep;
 }
+static bool viewRemotePoolAllowed(uint8_t pool);
+static void viewSetRemotePool(uint8_t pool);
+static unsigned viewRequestedPool();
 #include "server.h"
 // EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +25 (V63bs: +16 TFT output mode, +17 its
 // marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
 // load order; V63hr: +23 sky clouds; V63ht: +24 texture cache; V64i:
 // +25 chunk loading switches). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(DeviceConfigV1) + 29;
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(DeviceConfigV1) + 35;
+static ViewSelection view_selection = viewFreshSelection();
+static uint8_t view_saved_cols = 0;
+// Read the committed header when entering Play or changing slots. Avoid
+// recovery writes and filesystem reads during menu rendering.
+static void viewRefreshSavedWindow() {
+  view_saved_cols = 0;
+  if (!fs_ready || !saved_world_exists) return;
+  char path[32]; getMetaFilePath(path, sizeof(path), cfg.world_slot);
+  SavedWorldMeta meta = {};
+  if (readSavedWorldMetaCandidate(path, meta)) view_saved_cols = meta.cols_xz;
+}
+
+// Plan against the allocator's metadata size and contiguous-block constraints.
+// Saved windows retain their dimensions even when the current budget is short.
+static ViewResolution viewDeviceResolution(unsigned saved_cols = 0) {
+  const ViewValues v = view_selection.preset == VIEW_CUSTOM && view_selection.has_custom
+      ? view_selection.custom : viewNamedValues(view_selection.preset);
+  const unsigned max_cols = (unsigned)activeMaxColsXZ();
+  const unsigned target_cols = saved_cols ? saved_cols : (v.cols < max_cols ? v.cols : max_cols);
+  const size_t reserve = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES +
+      (world_pool_display_reserve_hook ? world_pool_display_reserve_hook() : 0U);
+  WorldViewDistance request = {v.steps, (uint8_t)target_cols, v.pool, v.order_view,
+                               v.demand, v.evict_view, WORLD_POOL_INTERNAL};
+  const WorldViewPlan plan = worldPlanViewDistance(request, worldFreeHeap(),
+      platformMaxFreeBlock(), 0, reserve);
+  ViewCapabilities cap = {(unsigned)MAX_RAY_STEPS, plan.cols ? (unsigned)plan.cols : 4U,
+                          (unsigned)activeMaxPoolSlots(), (unsigned)plan.slots, saved_cols};
+  ViewResolution result = viewResolve(view_selection, cap);
+  if (!plan.cols || (saved_cols && plan.cols != saved_cols)) result.insufficient = true;
+  return result;
+}
+// Menus run outside gameplay. Pool and window take effect at world initialization.
+static void viewApplyConfig() {
+  const ViewResolution r = viewDeviceResolution();
+  cfg.cols_xz = r.effective.cols;
+  cfg.max_ray_steps = (RayStepCount)r.effective.steps;
+  cfg.max_pool_slots = r.requested.pool <= MAX_MANUAL_POOL ? (uint8_t)r.requested.pool : 0;
+  stream_order_view = r.effective.order_view;
+  res_features = (uint8_t)((res_features & ~(RES_F_DEMAND | RES_F_EVICT_VIEW)) |
+      (r.effective.demand ? RES_F_DEMAND : 0) | (r.effective.evict_view ? RES_F_EVICT_VIEW : 0));
+}
+static unsigned viewRequestedPool() {
+  return view_selection.preset == VIEW_CUSTOM ? view_selection.custom.pool : 0;
+}
+static bool viewRemotePoolAllowed(uint8_t pool) {
+  return view_selection.preset == VIEW_CUSTOM ? (pool == 0 || pool >= 24) : pool == 0;
+}
+static void viewSetRemotePool(uint8_t pool) {
+  if (view_selection.preset == VIEW_CUSTOM) {
+    view_selection.custom.pool = pool;
+    viewApplyConfig();
+  }
+}
+// Apply the engine contract only when starting a world. Browsing never reallocates.
+static bool viewPrepareWorld() {
+  viewApplyConfig();
+  const ViewResolution r = viewDeviceResolution();
+  if (r.insufficient) return false;
+  const uint16_t pool = r.requested.pool > (unsigned)activeMaxPoolSlots()
+      ? (uint16_t)activeMaxPoolSlots() : r.requested.pool;
+  const WorldViewDistance request = {r.effective.steps, r.effective.cols, pool,
+      r.effective.order_view, r.effective.demand, r.effective.evict_view, WORLD_POOL_INTERNAL};
+  return worldApplyViewDistance(request, true);
+}
+static void viewLogWorldAllocation(bool saved_window) {
+  const ViewResolution r = viewDeviceResolution(saved_window ? active_cols_xz : 0);
+  platformLog("[VIEW] %s: requested %u steps/%u chunks; active %u steps/%d chunks; "
+              "pool %d/%d allocated slots%s\n",
+              viewPresetName(view_selection.preset), (unsigned)r.requested.steps, (unsigned)r.requested.cols,
+              (unsigned)cfg.max_ray_steps, active_cols_xz, active_pool_slots, allocated_pool_capacity,
+              saved_window ? " (saved window)" : "");
+}
+static void viewReadConfig() {
+  const size_t base = sizeof(DeviceConfigV1);
+  const uint8_t preset = EEPROM.read(base + 27), flags = EEPROM.read(base + 28);
+  const uint16_t steps = (uint16_t)(EEPROM.read(base + 29) | (EEPROM.read(base + 30) << 8));
+  const uint8_t cols = EEPROM.read(base + 31), load = EEPROM.read(base + 33);
+  const uint8_t marker = EEPROM.read(base + 26);
+  const uint16_t pool = EEPROM.read(base + 32) |
+      (marker == 0xD7 ? (uint16_t)EEPROM.read(base + 34) << 8 : 0);
+  if ((marker == 0xD6 || marker == 0xD7) && preset < VIEW_COUNT && (flags & 0xFE) == 0 &&
+      (!(flags & 1) || (steps >= 24 && steps <= 1024 && cols >= 4 && cols <= 63 &&
+                        (!pool || (pool >= 24 && pool <= 3844)) && (load & 0xF8) == 0)) &&
+      (preset != VIEW_CUSTOM || (flags & 1))) {
+    view_selection = {(ViewPreset)preset, (flags & 1) != 0,
+                      {steps, cols, pool, (load & 1) != 0, (load & 2) != 0, (load & 4) != 0}};
+    return;
+  }
+  // Legacy config has no preset identity. Preserve its values as Custom.
+  view_selection = {VIEW_CUSTOM, true,
+      {(uint16_t)(cfg.max_ray_steps ? cfg.max_ray_steps : 44), cfg.cols_xz, cfg.max_pool_slots,
+       stream_order_view != 0, (res_features & RES_F_DEMAND) != 0, (res_features & RES_F_EVICT_VIEW) != 0}};
+}
+static void viewWriteConfig() {
+  const size_t base = sizeof(DeviceConfigV1);
+  const ViewValues v = view_selection.custom;
+  EEPROM.write(base + 26, 0xD7);
+  EEPROM.write(base + 27, (uint8_t)view_selection.preset);
+  EEPROM.write(base + 28, view_selection.has_custom ? 1 : 0);
+  EEPROM.write(base + 29, (uint8_t)v.steps);
+  EEPROM.write(base + 30, (uint8_t)(v.steps >> 8));
+  EEPROM.write(base + 31, v.cols);
+  EEPROM.write(base + 32, (uint8_t)v.pool);
+  EEPROM.write(base + 34, (uint8_t)(v.pool >> 8));
+  EEPROM.write(base + 33, (uint8_t)((v.order_view ? 1 : 0) | (v.demand ? 2 : 0) | (v.evict_view ? 4 : 0)));
+}
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
   EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo; V64b: +21 unknown; V64d: +22 order; V63hr: +23 clouds; V63ht: +24 texture cache; V64i: +25 chunk loading
@@ -179,9 +288,12 @@ static void loadConfig() {
   if (cfg.magic != CFG_MAGIC ||
       cfg.play_mode > 2 ||
       cfg.world_preset >= PRESET_COUNT || cfg.base_ground<3 || cfg.base_ground>26 || cfg.water_level>27 ||
-      cfg.cols_xz < 4 || cfg.cols_xz > MAX_COLS_XZ ||
+      cfg.cols_xz < 4 || cfg.cols_xz > 63 ||
       (cfg.max_pool_slots != 0 && (cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_MANUAL_POOL))) {
     setDefaultConfig();
+    view_selection = viewFreshSelection();
+    viewApplyConfig();
+    viewWriteConfig();
     saved_sweep_width = DEVICE_DEFAULT_SWEEP_WIDTH;
     deviceSelectRenderer(DEVICE_DEFAULT_RENDERER);
     EEPROM.write(sizeof(DeviceConfigV1), 0xB3);
@@ -189,15 +301,18 @@ static void loadConfig() {
     EEPROM.write(sizeof(DeviceConfigV1) + 2, saved_sweep_width);
     EEPROM.write(sizeof(DeviceConfigV1) + 3, 0xD5);
     EEPROM.put(0, encodeDeviceConfig(cfg));
-    EEPROM.write(sizeof(DeviceConfigV1)+26, 0xFF);
     EEPROM.commit();
     platformHeapTrace("config: after defaults commit");
+  } else {
+    viewReadConfig();
+    viewApplyConfig();
   }
   platformHeapTrace("config: complete");
 }
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
+  viewWriteConfig();
   EEPROM.write(sizeof(DeviceConfigV1), renderer_mode >= 2 ? (0xB0 | renderer_mode) : renderer_mode);
   EEPROM.write(sizeof(DeviceConfigV1) + 1, 0xA1);
   EEPROM.write(sizeof(DeviceConfigV1) + 2, saved_sweep_width);
@@ -226,16 +341,15 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer
   EEPROM.write(sizeof(DeviceConfigV1)+15,(uint8_t)(0xA0 | (stream_budget_index & 0x0F)));
   EEPROM.put(0, encodeDeviceConfig(cfg));
-  EEPROM.write(sizeof(DeviceConfigV1)+26, 0x71);
-  EEPROM.write(sizeof(DeviceConfigV1)+27, (uint8_t)cfg.max_ray_steps);
-  EEPROM.write(sizeof(DeviceConfigV1)+28, (uint8_t)(cfg.max_ray_steps>>8));
   EEPROM.commit();
 }
 
 static bool startWorldFromMenu(){
  if(app_state==STATE_PLAYING || app_state==STATE_SPLASH || !fs_ready)return false;
+ if (!viewPrepareWorld()) return false;
  refreshSavedWorldFlag();
- if(!continueSavedWorld()){
+ const bool continued = continueSavedWorld();
+ if(!continued){
   char dir[16];platformSnprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
   // A missing metadata file is not proof that the region directory is empty.
   if(saved_world_exists||platformExists(dir)) {
@@ -245,6 +359,7 @@ static bool startWorldFromMenu(){
   generatorVersion=CURRENT_GENERATOR;if(!initNewWorld())return false;
  }
  if(!subchunk_pool || active_pool_slots<16)return false;
+ viewLogWorldAllocation(continued);
  // V63be: fresh flash reading for the save floor / FLASH FULL warning.
  save_flash_full=false;
  if(flashguard::probe()){

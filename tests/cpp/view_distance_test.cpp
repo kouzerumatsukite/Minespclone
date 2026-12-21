@@ -116,6 +116,8 @@ static void wideTests() {
   assert(plan.cols<63 && plan.cols>=4 && plan.width_limited && plan.pool_limited);
   assert(!worldPoolUsesPsram());
   worldReleaseWindow();
+  releaseWorldMemoryAfterSave();
+  releaseWorldMemoryAfterSave(); // Repeated cleanup is safe after metadata is released.
 }
 #endif
 // Optional streaming comparison with fixed seed, camera and slot budget.

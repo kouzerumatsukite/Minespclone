@@ -181,6 +181,7 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_CL_PRESAVE,             // RES_F_PRESAVE
   MENU_ITEM_CL_COOLDOWN,            // RES_F_COOLDOWN
   MENU_ITEM_CL_BACK,
+  MENU_ITEM_VIEW_DISTANCE,
   MENU_ITEM_COUNT  // Keep last so validation covers newly appended items.
 };
 

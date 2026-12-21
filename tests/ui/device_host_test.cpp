@@ -32,6 +32,7 @@ int main(int argc, char** argv) {
   CHECK(logText.find(want) != std::string::npos);
   CHECK(devhost::outHeight() == (mode == 0 ? 128 : mode == 1 ? 64 : 200));
   CHECK(app_state == STATE_MENU_MAIN && !devhost::needRestart());
+  CHECK(activeMaxColsXZ() == MAX_COLS_XZ);
 
   // 2. The main menu is on the screen that shows menus; Down moves its cursor.
   { const auto p = frame(); CHECK(lit(p, 0, mode == 0 ? 128 : 64) > 400); }

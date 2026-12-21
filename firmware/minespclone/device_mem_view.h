@@ -153,7 +153,7 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     L.bytes(platformFlashP("Strip (static)"), (uint32_t)sizeof(strip_buf));
     L.bytes(platformFlashP("Palette (static)"), (uint32_t)sizeof(palette_lut));
     L.bytes(platformFlashP("Sweep (static)"), (uint32_t)(sizeof(sweep_slope) + sizeof(sweep_inv_slope)));
-    L.bytes(platformFlashP("Columns (static)"), (uint32_t)sizeof(world_cols));
+    L.bytes(platformFlashP("Window metadata"), (uint32_t)worldWindowBytes(world_window_capacity));
   } else {                                             // Firmware
     MemRow* m = L.text(platformFlashP("Version"), MEM_C_WHITE);
     if (m) platformFlashCopy(m->value, sizeof m->value, platformFlashP(MINESPCLONE_VERSION));

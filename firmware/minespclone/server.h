@@ -676,7 +676,7 @@ static void serviceAdmin(){
   }
   else if(c.action==4&&idle){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_ENGINE_CONFIG);
-   if(regionstore::resizeCache(c.cache)){cfg.max_pool_slots=c.pool;saveConfig();ok=true;}
+   if(viewRemotePoolAllowed(c.pool) && regionstore::resizeCache(c.cache)){viewSetRemotePool(c.pool);saveConfig();ok=true;}
   }
   else if(c.action==5&&idle){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_WIFI_CONFIG);
@@ -693,7 +693,7 @@ static void serviceAdmin(){
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_THROTTLE);
  static uint32_t lastStatus=0;if(!c.action&&millis()-lastStatus<250)return;lastStatus=millis();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_FORMAT);
- char buf[sizeof(adminStatus)];platformSnprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,cfg.max_pool_slots,regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
+ char buf[sizeof(adminStatus)];platformSnprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,viewRequestedPool(),regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_PUBLISH);
  ADMIN_LOCK();memcpy(adminStatus,buf,strlen(buf)+1);ADMIN_UNLOCK();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_DONE);
