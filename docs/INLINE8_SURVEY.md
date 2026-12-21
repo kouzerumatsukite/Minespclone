@@ -22,10 +22,10 @@ For four vertical entries per column, the following costs include the index and 
 
 | Window | Index only | 2-bit tags | 3-bit tags | Wide |
 | --- | ---: | ---: | ---: | ---: |
-| 9×9 | 324 B | 405 B | 446 B | 648 B |
-| 12×12 | 576 B | 720 B | 792 B | 1,152 B |
-| 33×33 | 4,356 B | 5,445 B | 5,990 B | 8,712 B |
-| 63×63 | 15,876 B | 19,845 B | 21,830 B | 31,752 B |
+| 9Ã—9 | 324 B | 405 B | 446 B | 648 B |
+| 12Ã—12 | 576 B | 720 B | 792 B | 1,152 B |
+| 33Ã—33 | 4,356 B | 5,445 B | 5,990 B | 8,712 B |
+| 63Ã—63 | 15,876 B | 19,845 B | 21,830 B | 31,752 B |
 
 ## Results
 
@@ -81,4 +81,4 @@ The spare-code scheme is cheap for small pools, but loses coverage as the pool g
 
 Build from the repository root with `g++ -std=gnu++17 -O2 tests/cpp/subchunk_kinds_survey.cpp -o subchunk_kinds_survey -lm`. Run `inline8-check`, `inline8` and `inline8-bench` on the executable. The first two create or clear `./saves`, so use a fresh scratch directory. Results go to stderr and engine chatter to stdout. The survey prints per-preset material counts, ideal and actual units, peak, metadata, attempts, promotions and refusal reasons.
 
-Checks cover code widths, sentinel collisions, all material/height combinations, 512-voxel column round trips, invalid records, holes, mixed materials, allocation failure and a saved tunnel readback. The 60 B column encoder uses a temporary record and the existing packed input; a device conversion also needs scratch space and a safe publication protocol. The repository UI and C++ runners stopped on log-limit and flash-full filesystem checks on Windows. Both failures also reproduce on the untouched baseline. No firmware build, emulator timing or physical board validation was performed. The model does not implement the proposed tagged references in the engine or measure real allocator fragmentation, total heap overhead, ray parity, or worst-frame latency.
+Checks cover code widths, sentinel collisions, all material/height combinations, 512-voxel column round trips, invalid records, holes, mixed materials, allocation failure and a saved tunnel readback. The 60 B column encoder uses a temporary record and the existing packed input; a device conversion also needs scratch space and a safe publication protocol. The repository UI and C++ runners stopped on log-limit and flash-full filesystem checks on Windows. Both failures also reproduce on the untouched baseline. The host survey has no firmware or board measurements. See the [standalone ESP8266 benchmark](ESP8266_CUTOFF_BENCH.md) for emulated results. The model does not implement the proposed tagged references in the engine or measure real allocator fragmentation, total heap overhead, ray parity, or worst-frame latency.
