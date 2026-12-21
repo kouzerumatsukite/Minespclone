@@ -82,13 +82,52 @@ Recompute the face, UVs, depth and fog for each accepted pixel. Preserve travers
 
 Use the results of experiment 3 to decide when changing representation helps the [view distance profiles](VIEW_DISTANCE_PRESETS.md). Keep the byte budget fixed and ask whether the player sees more continuous terrain through a walk, a quick turn and a dig.
 
-| Representation | Pool bytes per resident | Eligibility |
-| --- | ---: | --- |
-| Known air | 0 | Confirmed empty, tracked in window metadata |
-| Binary, proposed | 120 | Exact data for up to two materials |
-| Packed | 240 | Existing palette representation |
-| Extended | 360 | Existing record plus overflow half |
-| Coarse, experimental | Target ≤120 | Distant visual approximation only |
+### Pool Budget in 120-byte units
+
+The proposal is to preallocate the voxel pool at world initialization and let the number of resident subchunks vary with their contents. Streaming, editing and eviction all draw from that allocation. Window metadata, allocator bookkeeping and scratch memory need separate RAM budgets.
+
+The current [pool layout](../firmware/minespclone/types.h) uses 240-byte slots and 120-byte overflow halves. Use the half as the accounting unit (`POOL_UNIT_BYTES = 120`). The proposed binary record would make a half independently addressable as described in experiment 3.
+
+| Representation | Units | Pool bytes | Eligibility |
+| --- | ---: | ---: | --- |
+| Known air | 0 | 0 | Confirmed empty, tracked in window metadata |
+| Binary, proposed | 1 | 120 | One or two block IDs, counting air when present |
+| Packed | 2 | 240 | Up to four block IDs |
+| Extended | 3 | 360 | Packed base plus a separate overflow unit |
+| Coarse, experimental | 1 | Up to 120 | Distant visual approximation only |
+
+For exact residents, `used units = binary + 2 × packed + 3 × extended`. Count overflow once. A binary record with 88 bytes of fields still occupies one whole unit.
+
+**Example.** A 24,000 B pool provides 200 units. Its theoretical capacity is 200 binary, 100 packed or 66 extended subchunks. A mixed workload can spend the same budget on 130 residents.
+
+| Residents | Calculation | Units used |
+| --- | --- | ---: |
+| 80 binary | 80 × 1 | 80 |
+| 30 packed | 30 × 2 | 60 |
+| 20 extended | 20 × 3 | 60 |
+| **130 total** | | **200** |
+
+This example fills every unit. A running world also needs room for edits. Preserve the existing four-slot reserve as four completely free pairs (eight units, 960 B) in the first prototype. That leaves at most 192 units for ordinary streaming in this example. The reserve lives inside the allocation.
+
+### Allocation and edits
+
+Keep the [existing allocator](../firmware/minespclone/world.h) organized as aligned pairs. Binary records and overflow can share a pair. Prefer filling a partly occupied pair first. A packed base needs a whole pair, and its overflow may live elsewhere. Two free halves in different pairs cannot satisfy a packed request. Track free units, free whole pairs and failed allocations due to fragmentation separately.
+
+- **Third block ID.** A binary resident grows from one to two units. If its sibling is occupied, acquire a free pair, encode the edited data and verify it before publishing the new reference. Release the original half only after success. Peak demand can exceed the final net increase of one unit.
+- **Fifth block ID.** Acquire a third unit for overflow before changing the packed record. If space runs out, preserve the previous voxels, neighboring half, dirty state and slot references. Defer the edit or report failure.
+- **Fewer block IDs.** Repack when the savings justify conversion. Release overflow once all voxels fit the smaller palette. Preserve unsaved removals even when the last block becomes air.
+
+Exercise promotion with a shared pair, scattered free halves, a full pool and repeated placement/removal across the palette thresholds. Verify both sides of each pair after eviction and save/reload. Record peak units during transitions alongside steady use.
+
+### Device settings and migration
+
+Propose **Pool Budget** with Auto or a manual KiB limit under Custom. Auto sizes the pool from available memory after window allocation and device reserves. Show requested budget, actual allocated bytes, units in use and resident counts by format. Unused units remain allocated to the pool.
+
+- For a manual limit of B bytes, the paired allocator can provide at most `2 × floor(B / 240)` units before other limits. For example, 24 KiB is 24,576 B and allows 204 units (24,480 B). Display the allocation separately from the requested limit.
+- Preserve a legacy manual setting of S slots as exactly `S × 240` bytes or `2 × S` units. Keep zero as Auto. Store the exact migrated value across reboots to avoid rounding a 100-slot preference up to 24 KiB. Apply KiB increments only when the player edits the budget.
+- Version the settings representation and check every reader, including the remote controls and simulator. Keep the requested budget when a device can allocate less. Compare the same actual pool bytes across devices and count metadata separately.
+
+### Choosing a representation
 
 Choose an exact encoding by material diversity. A lossless binary record can stay binary near the player if all consumers support it. Consider coarse data only for distant, clean cells under memory pressure. Use visibility and recent interaction to keep important terrain detailed. Keep unknown cells distinct from known air.
 
