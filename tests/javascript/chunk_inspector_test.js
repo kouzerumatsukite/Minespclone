@@ -76,7 +76,47 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   assert.equal(glCanvas.style.display,'block');assert.equal(canvas2.style.background,'transparent');
   assert(rec.draws.length>=3,'footprint plus state draws');
   const cnt=layered.counts(),boxes=rec.draws.filter(d=>d.mode===12).reduce((a,d)=>a+d.n,0);
-  assert.equal(boxes,cnt.data+cnt.empty+cnt.failed+cnt.loading,'one instanced filled box per visible cell with a fill');
+  assert.equal(boxes,cnt.compact+cnt.extended+cnt.data+cnt.empty+cnt.failed+cnt.loading,'one instanced filled box per visible cell with a fill');
+  // Real WASM storage flags drive separate colors, counts and toggles, not split-slot math.
+  {
+    const {rec:formats,canvas:formatGL}=mockGL(),rows=[];
+    const legend={dataset:{},appendChild(b){rows.push(b);},querySelectorAll(){return rows;}};
+    global.document={createElement(){const children=new Map();return {dataset:{},setAttribute(){},querySelector(sel){if(!children.has(sel))children.set(sel,{});return children.get(sel);}};}};
+    try{
+      const memory={getItem(){return null;},setItem(){}};
+      const btn={setAttribute(){},disabled:false};
+      const controls={canvas:{...canvas,style:{}},glCanvas:formatGL,legend,blocksToggle:btn,details:{textContent:''}};
+      const colored=createChunkInspector(lab,controls,memory);
+      colored.refresh(true);
+      const state=id=>rows.find(b=>b.dataset.state===id);
+      const {compact,extended}=colored.snapshot().ram;
+      assert(compact>0&&extended>0,'the fixture has both formats');
+      assert.equal(colored.counts().compact,compact);
+      assert.equal(colored.counts().extended,extended);
+      const stateColor=id=>CHUNK_INSPECTOR_STATES.find(s=>s.id===id).color;
+      const matches=color=>color.slice(1).match(/../g).map(n=>parseInt(n,16)/255);
+      const fillsFor=id=>formats.draws.filter(d=>d.mode===12&&d.count===36&&matches(stateColor(id)).every((v,i)=>v===d.color[i])).reduce((n,d)=>n+d.n,0);
+      assert.notEqual(stateColor('compact'),stateColor('extended'));
+      assert.equal(+state('compact').querySelector('.chunk-key-count').textContent,compact);
+      assert.equal(+state('extended').querySelector('.chunk-key-count').textContent,extended);
+      assert(state('data').hidden&&!state('compact').hidden&&!state('extended').hidden);
+      assert.equal(fillsFor('compact'),compact);assert.equal(fillsFor('extended'),extended);
+      formats.draws.length=0;state('extended').onclick();
+      assert.equal(fillsFor('extended'),0);assert.equal(fillsFor('compact'),compact);
+      assert.equal(colored.counts().extended,extended,'hiding does not change the actual count');
+      btn.onclick();
+      assert(colored.blocks().faces>0,'compact voxel mesh still visible');
+      state('compact').onclick();
+      assert.equal(colored.blocks().faces,0,'hiding both formats also hides their per-block geometry');
+
+      rows.length=0;delete legend.dataset.built;
+      const old={chunkInspect:()=>({...lab.chunkInspect(),ram:null})};
+      const generic=createChunkInspector(old,controls,null);
+      generic.refresh(true);
+      assert(state('compact').hidden&&state('extended').hidden&&!state('data').hidden);
+      assert.equal(generic.counts().data,compact+extended,'old WASM does not incorrectly label every chunk compact');
+    }finally{delete global.document;}
+  }
   // The shader's matrix puts a cell centre where the 2D overlay (picking, hover) projects it.
   const mtx=rec.uniforms.u_viewProj,c0=layered.hover(5);assert(c0);
   const w=[c0.cx*8+4,c0.sy*8+4,c0.cz*8+4,1],clip=[0,1,2,3].map(r=>w.reduce((a,v,c)=>a+mtx[c*4+r]*v,0));
