@@ -34,6 +34,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| Surface binary and sparse exceptions | Storage experiment | [Host survey](SURFACE_BINARY_SURVEY.md) and standalone espemu lookup measurements completed. Both codecs improve modeled residency; device integration and board timing remain pending. |
 | 120-byte pool allocator | Storage experiment | Host prototype passes full-pool, fragmentation, saved-tunnel and mixed-owner checks. Next, [test unit ownership and all-air release](ENGINE_EXPERIMENTS_DRAFT.md#120-byte-pool-implementation-handoff), then compare one relocation per blocked allocation. Device integration and timing remain pending. See [allocator results](ENGINE_EXPERIMENTS_DRAFT.md#120-byte-allocator-host-prototype). |
 | Lossless cutoff storage | Storage experiment | [Host inline and column survey](INLINE8_SURVEY.md) completed. Direct 5+3 with two-bit tags is the first device prototype candidate. Standalone [ESP8266 benchmarks](ESP8266_CUTOFF_BENCH.md) cover decoding and allocation pressure. Game integration and hardware timing remain pending. |
 | Closed window edges | Storage experiment | Host survey completed. Fog saves units with few former-edge rebuilds on the sampled trace. Firmware prototype and frame parity remain pending. See [experiment results](ENGINE_EXPERIMENTS_DRAFT.md#survey-results). |

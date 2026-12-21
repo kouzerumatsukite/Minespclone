@@ -9,6 +9,7 @@ HERE = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser()
 parser.add_argument("--prefix", default=os.environ.get("XTENSA_PREFIX", "xtensa-lx106-elf-"))
 parser.add_argument("--out", type=Path, required=True)
+parser.add_argument("--surface", action="store_true", help="build the surface binary benchmark")
 args = parser.parse_args()
 args.out.mkdir(parents=True, exist_ok=True)
 out = args.out.resolve()
@@ -21,9 +22,9 @@ def run(*cmd, **kwargs):
 cc, objcopy, size = (args.prefix + x for x in ("gcc", "objcopy", "size"))
 flags = ["-Os", "-mlongcalls", "-mtext-section-literals", "-ffunction-sections",
          "-fdata-sections", "-fno-builtin", "-fstack-usage"]
-for name in ("start.S", "boot.c", "handler.c", "bench.c"):
+for name in ("start.S", "boot.c", "handler.c", "surface.c" if args.surface else "bench.c"):
     run(cc, *(flags if name.endswith(".c") else []), "-c", HERE / name,
-        "-o", out / (Path(name).stem + ".o"))
+        "-o", out / ("bench.o" if name == "surface.c" else Path(name).stem + ".o"))
 
 for placement in ("iram", "flash"):
     bench = "*bench.o(.literal* .text* .iram*) *libgcc.a:(.literal* .text*)"
