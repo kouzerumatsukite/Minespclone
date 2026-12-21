@@ -1,3 +1,8 @@
+# V64cn — Document lossless cutoff storage candidates
+**Timestamp:** 2026-12-22 01:06 WITA (UTC+08:00)
+Added a survey plan for uniform and per-column heights and checked the proposed byte budgets against the current residency layout.
+Details: [V64cn_cutoff-survey.md](version_history/V64cn_cutoff-survey.md)
+
 # V64cm — Survey closed window edges for far binary records
 **Timestamp:** 2026-12-22 00:53 WITA (UTC+08:00)
 Compare closed-edge Air and Fog policies with resident-neighbour and Height controls. Document storage savings and shift-related rebuilds on the host trace.
