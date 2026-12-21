@@ -437,8 +437,8 @@ extern "C" int labPlaneTraceSlice(int axis,int index,int width){
  if(axis<0||axis>1||index<0||index>=(axis==0?112:128)||!subchunk_pool||!validPlaneWidth(width)||!preparePlaneLanes(width)){renderer_mode=oldMode;return 0;}
  memset(sweepTraceN,0,sizeof(sweepTraceN));memset(sweepTraceDepth,0,sizeof(sweepTraceDepth));memset(sweepTraceInfo,0,sizeof(sweepTraceInfo));memset(sweepTraceOverflow,0,sizeof(sweepTraceOverflow));memset(nativeRays,0,sizeof(nativeRays));
  const int oldWidth=plane_width,oldPhase=lcd_interlace_phase;const bool oldSweep=vertical_sweep,interlace=cfg.interlaced_lcd;
- planeTraceAxis=axis;planeTraceIndex=index;nativeActive=true;renderer_mode=target;plane_width=width;cfg.interlaced_lcd=false;
- engineRenderViewport();
+ planeTraceAxis=axis;planeTraceIndex=index;nativeActive=true;renderer_mode=target;plane_width=width;lcd_interlace_phase=0;
+ engineRenderViewport();if(interlace)engineRenderViewport();
  nativeActive=false;planeTraceAxis=-1;renderer_mode=oldMode;plane_width=oldWidth;vertical_sweep=oldSweep;cfg.interlaced_lcd=interlace;lcd_interlace_phase=oldPhase;
  // Restore the lane allocation if the previous renderer was Plane.
  if(oldMode>=2)preparePlaneLanes(oldWidth);
