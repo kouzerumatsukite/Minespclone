@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-21 16:17:38 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `8e4c5148474b` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-21 16:23:39 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `1f09dc9e3233` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -88,7 +88,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
-| `engine/simulator.cpp` | 55298 | 688 | WASM adapter and lab/diagnostic exports used by the browser. |
+| `engine/simulator.cpp` | 55493 | 693 | WASM adapter and lab/diagnostic exports used by the browser. |
 | `web/simulator.html` | 24123 | 526 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 16976 | 397 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67003 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
@@ -248,9 +248,9 @@ millis:33, micros:38, NativeSerial:44, nativePath:52, PlatformFile:58, platformO
 
 presentFramebuffer:29, resizeEventWatcher:45, main:61
 
-### `engine/simulator.cpp` (688 lines)
+### `engine/simulator.cpp` (693 lines)
 
-malloc:37, free:43, std:47, PlatformFile:52, platformMkdir:62, platformVisitRegionFiles:69, platformSaveUiBegin:72, platformSaveUiProgress:73, platformSaveUiClearMap:74, platformSaveUiPaintRect:75, platformSaveUiReset:76, platformYield:79, BrowserSerialShim:85, sscanf:88, platformLog:110, platformBeginPixels:124, LabRayEvent:126, NativeRay:140, SweepTraceEvent:160, sweepTraceBegin:170, sweepTraceEvent:175, sweepTraceEnd:180, planeTraceRow:195, planeTraceEvent:200, saveConfig:210, labChunk:244, labStoredChunk:256, labAnalyzeRaw:262, labStorageTest:271, labTraceRay:288, labStepAnalog:307, labCommandRun:332, labLimits:341, chunkInspectCell:367, labChunkVoxels:382, labChunkInspect:390, labResFeatures:406, labSweepTraceSlice:412, labPlaneTraceSlice:423, fog888:456, metricFor:466, heatColor:473, diagnosticShade:476, DiagnosticCube:483, representative:485, entryAxis:492, occupancyColor:499, hierarchyRGB:506, renderVisitRGB:513, wirePlane:526, wireColor:532, renderWireframe:542, faceWireEdge:556, normalMapColor:562, renderNormalMap:571, localNormalMapColor:580, renderLocalNormalMap:605, renderFaceWireframe:612, distanceSample:620, finishDistance:625, labDiagnostic:634, labNativeDiagnostic:672
+malloc:37, free:43, std:47, PlatformFile:52, platformMkdir:62, platformVisitRegionFiles:69, platformSaveUiBegin:72, platformSaveUiProgress:73, platformSaveUiClearMap:74, platformSaveUiPaintRect:75, platformSaveUiReset:76, platformYield:79, BrowserSerialShim:85, sscanf:88, platformLog:110, platformBeginPixels:124, LabRayEvent:126, NativeRay:140, SweepTraceEvent:160, sweepTraceBegin:170, sweepTraceEvent:175, sweepTraceEnd:180, planeTraceRow:195, planeTraceEvent:200, saveConfig:210, labChunk:244, labStoredChunk:256, labAnalyzeRaw:262, labStorageTest:271, labTraceRay:288, labStepAnalog:307, labCommandRun:332, labLimits:341, chunkInspectCell:367, labChunkVoxels:382, labChunkInspect:390, labResFeatures:406, labSweepTraceSlice:412, labPlaneTraceSlice:423, fog888:456, metricFor:466, heatColor:473, diagnosticShade:476, DiagnosticCube:483, representative:485, entryAxis:492, occupancyColor:499, hierarchyRGB:506, renderVisitRGB:513, wirePlane:526, wireColor:532, renderWireframe:542, faceWireEdge:556, normalMapColor:562, renderNormalMap:571, localNormalMapColor:580, renderLocalNormalMap:605, renderFaceWireframe:612, distanceSample:620, finishDistance:625, labDiagnostic:634, labNativeDiagnostic:677
 
 ### `web/simulator.html` (526 lines)
 

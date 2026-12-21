@@ -1,3 +1,8 @@
+# V64bj — Clear stale ray demand in Render Lab’s HDDA diagnostics
+**Timestamp:** 2026-12-21 16:23 WITA (UTC+08:00)
+HDDA reference diagnostic frames now reset and finalize residency tracking, so the streamer prioritizes missing chunks from the current view, not old camera angles.
+Details: [V64bj_renderlab-hdda-diagnostic-ray-demand.md](version_history/V64bj_renderlab-hdda-diagnostic-ray-demand.md)
+
 # V64bi — Refactor v2 Phase 2 root layout and generated output
 **Timestamp:** 2026-12-21 16:17 WITA (UTC+08:00)
 Build scripts and firmware ports have stable homes. Generated browser binaries and Windows executables are produced by Actions.
