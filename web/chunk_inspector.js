@@ -20,11 +20,13 @@
  */
 (function(root){'use strict';
 // A cell takes the FIRST row whose test matches. Cell bits: 0-1 residency (0 unloaded, 1 loading,
-// 2 resident empty, 3 resident data), 2 dirty, 3 load failed, 4 column save victim, 5 slab allocated.
+// 2 resident empty, 3 resident data), 2 dirty, 3 load failed, 4 column save victim, 5 slab allocated, 6 extended slab (when RAM snapshot is present).
 const STATES=[
   {id:'failed',  label:'Load failed, retrying', color:'#ff5d5d', test:v=>(v&8)!==0,  fill:.50, edge:.95},
   {id:'loading', label:'Loading',               color:'#f2c94c', test:v=>(v&3)===1, fill:.50, edge:.95},
-  {id:'data',    label:'Loaded, has blocks',    color:'#5fbf6f', test:v=>(v&3)===3, fill:.28, edge:.6},
+  {id:'compact', label:'Loaded, compact',       color:'#5fbf6f', test:(v,formats)=>formats&&(v&3)===3&&(v&96)===32, fill:.28, edge:.6, blocks:true},
+  {id:'extended',label:'Loaded, extended',      color:'#df88ae', test:(v,formats)=>formats&&(v&3)===3&&(v&96)===96, fill:.36, edge:.8, blocks:true},
+  {id:'data',    label:'Loaded, has blocks',     color:'#5fbf6f', test:v=>(v&3)===3, fill:.28, edge:.6, blocks:true},
   {id:'empty',   label:'Loaded, known air',     color:'#56a8e8', test:v=>(v&3)===2, fill:.04, edge:.22},
   {id:'unloaded',label:'Unloaded (unknown)',    color:'#7a8694', test:()=>true,     fill:0,   edge:.4},
 ];
@@ -210,6 +212,8 @@ function createChunkInspector(lab,els,storage){
   const canDrawBlocks=()=>hasVoxels()&&!wide();
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
   view.pitch=clampOrbitPitch(view.pitch);
+  // The old single Loaded filter applies to both types until changed separately.
+  if(view.hidden.data)for(const id of ['compact','extended'])if(!(id in view.hidden))view.hidden[id]=true;
   if(view.renderer!=='2d')view.renderer='webgl';
   if(!['none','low','high','plane'].includes(view.cut))view.cut='none';
   if(!['x','y','z'].includes(view.cutAxis))view.cutAxis='z';
@@ -236,7 +240,9 @@ function createChunkInspector(lab,els,storage){
   }
   const save=()=>{try{storage&&storage.setItem(STORAGE_KEY,JSON.stringify(view));}catch(e){}};
 
-  const stateOf=v=>{for(let i=0;i<STATES.length;i++)if(STATES[i].test(v))return i;return STATES.length-1;};
+  const hasFormats=()=>!!(snap&&snap.ram);
+  const stateOf=v=>{const formats=hasFormats();for(let i=0;i<STATES.length;i++)if(STATES[i].test(v,formats))return i;return STATES.length-1;};
+  const hiddenFormatMask=()=>Number(!!view.hidden.data)+2*Number(!!view.hidden.compact)+4*Number(!!view.hidden.extended);
   // Cutaway (V63ha), as in map.html: keep the cells on one side of a plane across X, Y or Z, or only that plane.
   const cutMax=()=>snap&&snap.cols?(view.cutAxis==='y'?snap.subY:snap.cols)-1:0;
   // The cut as a chunk coordinate in the world (X and Z add the streaming offset), e.g. "Z 16".
@@ -266,7 +272,7 @@ function createChunkInspector(lab,els,storage){
   function ensureVoxMesh(){
     if(!view.blocks||!voxCells){voxMesh=null;voxKey='';return;}
     const k=Math.max(0,Math.min(cutMax(),view.cutIndex|0));
-    const key=`${voxCells.base}|${voxCells.hash}|${view.cut==='none'?'none':view.cut+view.cutAxis+k}`;
+    const key=`${voxCells.base}|${voxCells.hash}|${hiddenFormatMask()}|${view.cut==='none'?'none':view.cut+view.cutAxis+k}`;
     if(key===voxKey&&voxMesh)return;
     voxKey=key;voxMesh=buildVoxMesh();
   }
@@ -278,7 +284,7 @@ function createChunkInspector(lab,els,storage){
     // yLo..yHi: the block layers that hold anything; the layers above and below are skipped.
     let yLo=H,yHi=-1;
     voxCells.arr.forEach((a,i)=>{
-      if(!a)return;const y=i%sy,c=(i-y)/sy,cx=c%n,cz=(c-cx)/n;if(!kept(cx,y,cz))return;
+      if(!a||view.hidden[STATES[stateOf(snap.cells[i])].id])return;const y=i%sy,c=(i-y)/sy,cx=c%n,cz=(c-cx)/n;if(!kept(cx,y,cz))return;
       for(let ly=0;ly<8;ly++){let any=0;for(let lz=0;lz<8;lz++){const s=((y*8+ly)*W+cz*8+lz)*W+cx*8,t=(ly*8+lz)*8;for(let lx=0;lx<8;lx++)any|=vol[s+lx]=a[t+lx];}
         if(any){yLo=Math.min(yLo,y*8+ly);yHi=Math.max(yHi,y*8+ly);}}
     });
@@ -444,7 +450,7 @@ function createChunkInspector(lab,els,storage){
       for(let s=STATES.length-1;s>=0;s--){
         const st=STATES[s],at=new Float32Array(per[s]);if(!at.length)continue;
         // With Blocks on, the blocks themselves show the loaded-with-blocks cells, so their box fill is left out.
-        if(st.fill&&view.fills&&!(blocks&&st.id==='data'))groups.push({kind:'tri',cells:at,color:hexRGBA(st.color,st.fill),size,inset:INSET});
+        if(st.fill&&view.fills&&!(blocks&&st.blocks))groups.push({kind:'tri',cells:at,color:hexRGBA(st.color,st.fill),size,inset:INSET});
         if(view.edges||!st.fill)groups.push({kind:'lines',cells:at,color:hexRGBA(st.color,view.edges?st.edge:st.edge*.5),size,inset:INSET});
       }
       // Marks: two outlines, as GL lines are one pixel wide where Canvas 2D draws them two pixels wide.
@@ -470,7 +476,7 @@ function createChunkInspector(lab,els,storage){
         const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
       }
       // Back to front by state: unloaded first so loaded chunks read on top.
-      for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill&&view.fills&&!(blocks&&st.id==='data')){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}if(view.edges||!st.fill){ctx.strokeStyle=rgba(st.color,view.edges?st.edge:st.edge*.5);ctx.lineWidth=scale;ctx.stroke(edges[s]);}}
+      for(let s=STATES.length-1;s>=0;s--){const st=STATES[s];if(st.fill&&view.fills&&!(blocks&&st.blocks)){ctx.fillStyle=rgba(st.color,st.fill);ctx.fill(fills[s]);}if(view.edges||!st.fill){ctx.strokeStyle=rgba(st.color,view.edges?st.edge:st.edge*.5);ctx.lineWidth=scale;ctx.stroke(edges[s]);}}
       MARKS.forEach((m,i)=>{ctx.strokeStyle=m.color;ctx.lineWidth=2*scale;ctx.stroke(marks[i]);});
     }
     drawPlayer(cam,scale);
@@ -510,7 +516,7 @@ function createChunkInspector(lab,els,storage){
       }
       if(legend.dataset)legend.dataset.built='1';
     }
-    for(const b of legend.querySelectorAll('button')){const id=b.dataset.state;b.setAttribute('aria-pressed',String(!view.hidden[id]));b.title=(view.hidden[id]?'Show ':'Hide ')+b.querySelector('.chunk-key-label').textContent.toLowerCase();b.querySelector('.chunk-key-count').textContent=counts[id]??0;}
+    for(const b of legend.querySelectorAll('button')){const id=b.dataset.state;b.hidden=id==='data'?hasFormats()&&counts.data===0:(id==='compact'||id==='extended')&&!hasFormats();b.setAttribute('aria-pressed',String(!view.hidden[id]));b.title=(view.hidden[id]?'Show ':'Hide ')+b.querySelector('.chunk-key-label').textContent.toLowerCase();b.querySelector('.chunk-key-count').textContent=counts[id]??0;}
   }
 
   function describe(v){const s=STATES[stateOf(v)].label,m=MARKS.filter(k=>k.test(v)).map(k=>k.label.toLowerCase());return s+(m.length?' · '+m.join(', '):'');}
@@ -550,7 +556,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     const c=centers[hover];
     if(c){
       text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
-      if(s.ram&&(c.v&3)===3&&(c.v&32))text+=(c.v&64)?` · extended · ${ramBytes(s.ram.extendedBytes)} of pool`:` · compact · ${ramBytes(s.ram.compactBytes)} of pool`;
+      if(s.ram&&(c.v&3)===3&&(c.v&32))text+=` · ${ramBytes((c.v&64)?s.ram.extendedBytes:s.ram.compactBytes)} of pool`;
     }
     else text+='\nHover a chunk for its state. Wheel or pinch zooms, drag orbits, right drag, Shift + drag or two fingers pan, double click resets.';
     details.textContent=text;

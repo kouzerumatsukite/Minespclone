@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64bq">
+<link rel="stylesheet" href="renderlab.css?v=VNEXT">
 </head>
 <body>
 <div class="app">
@@ -338,7 +338,7 @@
           <button type="button" data-bit="0" aria-pressed="false" title="Unknown chunks. On: Fog, rays stop at unloaded chunks in the sky colour. Off: Air, rays see through them">Unknown as fog</button>
         </div>
       </div>
-      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine. Wheel zooms, left drag orbits (drag up or down to look from above or below), right drag or Shift + drag pans, double click resets. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, Cut keeps one side of a plane (or one slice) along X, Y or Z, and the Chunk loading buttons turn each V64 loading part on or off in the running engine (the same switches as Settings &gt; Engine &gt; Chunk Loading on the device).</p>
+      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine (green for compact loaded chunks, pink for extended). Wheel zooms, left drag orbits (drag up or down to look from above or below), right drag or Shift + drag pans, double click resets. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, Cut keeps one side of a plane (or one slice) along X, Y or Z, and the Chunk loading buttons turn each V64 loading part on or off in the running engine (the same switches as Settings &gt; Engine &gt; Chunk Loading on the device).</p>
       <div class="chunk-body">
         <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
         <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
@@ -409,7 +409,7 @@
 </div>
 
 <script src="lab.js?v=V64bw"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
-<script src="chunk_inspector.js?v=V64bx"></script><!-- version query: a new release is not served from the browser cache -->
+<script src="chunk_inspector.js?v=VNEXT"></script><!-- version query: a new release is not served from the browser cache -->
 <script src="scene.js?v=V64bu"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
