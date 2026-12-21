@@ -16,11 +16,15 @@ The owner asked for the swap guard's memory on the heap, so that turning it off 
 - `worldWindowBytes()` no longer counts the three evicted bitmaps; the view distance plan adds the load guard bytes for
   the switches that are on.
 - Memory view > Render: a Load guards row next to Window metadata.
+- Render lab engine (`engine/simulator.cpp`): the block gets its own arena (`browserGuardAllocate`), since the two big
+  arenas belong to the pool and the lane workspace; the window arena drops the three bitmaps, and the Chunk inspector
+  counts the block under Other allocations.
 
 ## Validation
 - host tests: `bash tests/ui/run.sh` passes. The menu snapshots now estimate 38 slots at Short instead of 39: the plan
   counts Swap Guard's 64 B, which the host's fake heap never had as a static.
-- `node tests/javascript/chunk_inspector_test.js`, `scripts/build-wasm.sh`: pass.
+- `scripts/build-wasm.sh` and every `tests/javascript/*.js`: the same results as main (`renderlab_ram_test.js` now
+  expects one window bitmap; the tests that fail here fail on main too in this sandbox).
 - Arduino ESP8266 compile (core 3.1.2, 160 MHz): builds, `.bss` 35,160 → 35,120 B, IRAM 32,731 B as before.
 - espemu (Arduino build, 9×9 window, Play > New World, 180° turn, fly, turn back): with both switches on the pool
   gets 76 slots as before this change; a test copy with both off ends with 256 B more free memory (heap plus pool).

@@ -132,17 +132,26 @@ static size_t resGuardBytesFor(uint8_t features, size_t bitmap_bytes) {
   return ((features & RES_F_SWAP) ? 2 * RES_FRESH_BYTES : 0) +
          ((features & (RES_F_SWAP | RES_F_COOLDOWN)) ? 3 * bitmap_bytes : 0);
 }
+#if defined(ENGINE_BROWSER_LIMITS)
+static void *browserGuardAllocate(size_t n);   // engine/simulator.cpp: its own arena, so the pool keeps both big ones
+static void browserGuardFree(void *p);
+static inline void *resGuardAllocate(size_t n) { return browserGuardAllocate(n); }
+static inline void resGuardFree(void *p) { browserGuardFree(p); }
+#else
+static inline void *resGuardAllocate(size_t n) { return malloc(n); }
+static inline void resGuardFree(void *p) { free(p); }
+#endif
 static void resGuardSyncFor(size_t bitmap_bytes) {
   const size_t want = resGuardBytesFor(res_features, bitmap_bytes);
   // Same size means the same layout for this window (Swap Guard alone and with Prefetch Pause both need both tables).
   if (want == res_guard_bytes && (want || !res_guard_memory)) return;
-  free(res_guard_memory);
+  resGuardFree(res_guard_memory);
   res_guard_memory = nullptr; res_guard_bytes = 0;
   res_fresh[0] = res_fresh[1] = nullptr;
   for (unsigned i = 0; i < 3; ++i) res_evicted[i] = nullptr;
   res_evicted_cur = 0;
   if (!want) return;
-  uint8_t *p = (uint8_t*)malloc(want);
+  uint8_t *p = (uint8_t*)resGuardAllocate(want);
   if (!p) {
     if (!res_guard_failed) platformLog("[POOL] no heap for %u B of load guards; Swap Guard and Prefetch Pause act as off\n", (unsigned)want);
     res_guard_failed = true;   // tried again each tick; the log line once

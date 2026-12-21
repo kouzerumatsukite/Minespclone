@@ -212,12 +212,20 @@ static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSl
 #define LAB_PLANE_TRACE_DEPTH(...) planeTraceDepth(__VA_ARGS__)
 #include "../firmware/minespclone/engine.h"
 
-// Per column: grid, summary, failure byte, four residency bitmaps and cone.
-// Round each bitmap separately; the allocator may need both windows at once.
+// Per column: grid, summary, failure byte, the first-unknown bitmap and cone (VNEXT: the three evicted-lately
+// bitmaps moved to the load guard block below). The allocator may need both windows at once.
 static constexpr size_t maxWindowColumns = MAX_COLS_XZ * MAX_COLS_XZ;
 alignas(16) static unsigned char window_arena[2][
   maxWindowColumns * (sizeof(ChunkColumn) + sizeof(ResColumnSummary) + 1)
-  + 4 * ((maxWindowColumns * MAX_SUB_Y + 7) / 8) + (maxWindowColumns + 7) / 8];
+  + ((maxWindowColumns * MAX_SUB_Y + 7) / 8) + (maxWindowColumns + 7) / 8];
+// VNEXT: Swap Guard / Prefetch Pause tables (residency.h resGuardSyncFor), one at a time: the old block is freed first.
+alignas(16) static unsigned char guard_arena[2 * RES_FRESH_BYTES + 3 * ((maxWindowColumns * MAX_SUB_Y + 7) / 8)];
+static bool guard_used;
+static void *browserGuardAllocate(size_t n) {
+  if (n > sizeof(guard_arena) || guard_used) return nullptr;
+  guard_used = true; return guard_arena;
+}
+static void browserGuardFree(void *p) { if (p == guard_arena) guard_used = false; }
 static bool window_used[2];
 static void *browserWindowAllocate(size_t n) {
   if(n>sizeof(window_arena[0])) return nullptr;
@@ -436,7 +444,7 @@ extern "C" int32_t* labChunkInspect(){
  size_t arenaLive=0;
  for(size_t n:used) arenaLive+=n;
  for(size_t n:small_used) arenaLive+=n;
- ram.otherAllocations=arenaLive-ram.poolAllocated;
+ ram.otherAllocations=arenaLive-ram.poolAllocated+res_guard_bytes;   // VNEXT: load guard tables (own arena)
  ram.compactBytes=sizeof(SubChunk);
  ram.extendedBytes=sizeof(SubChunk)+POOL_HALF_BYTES;
  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy){
