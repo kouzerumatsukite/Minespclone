@@ -154,7 +154,7 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     L.bytes(platformFlashP("Palette (static)"), (uint32_t)sizeof(palette_lut));
     L.bytes(platformFlashP("Sweep (static)"), (uint32_t)(sizeof(sweep_slope) + sizeof(sweep_inv_slope)));
     L.bytes(platformFlashP("Window metadata"), (uint32_t)worldWindowBytes(world_window_capacity));
-    L.bytes(platformFlashP("Load guards"), (uint32_t)res_guard_bytes);   // VNEXT: Swap Guard / Prefetch Pause tables
+    L.bytes(platformFlashP("Load guards"), (uint32_t)res_guard_bytes);   // V64cb: Swap Guard / Prefetch Pause tables
   } else {                                             // Firmware
     MemRow* m = L.text(platformFlashP("Version"), MEM_C_WHITE);
     if (m) platformFlashCopy(m->value, sizeof m->value, platformFlashP(MINESPCLONE_VERSION));

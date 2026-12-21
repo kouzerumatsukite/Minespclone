@@ -52,7 +52,7 @@ static uint8_t res_seen[2][(MAX_POOL_SLOTS + 7) / 8];
 // V64aw: "loaded lately", turned with res_seen: a slot loaded within the last 8..16 frames (or 1..2 s). With the
 // Prefetch Pause switch on, only the protection bubble may evict it, so a ray load is not traded away for another
 // ray load in the same moment (seen on the board: loaded, dropped and loaded again within one streaming tick).
-// VNEXT: on the heap with res_evicted (resGuardSync), only while Swap Guard is on; null otherwise.
+// V64cb: on the heap with res_evicted (resGuardSync), only while Swap Guard is on; null otherwise.
 static constexpr size_t RES_FRESH_BYTES = (MAX_POOL_SLOTS + 7) / 8;
 static uint8_t *res_fresh[2] = {};
 static uint8_t res_seen_cur = 0, res_seen_frames = 0;
@@ -67,7 +67,7 @@ static void resSeenTurn(uint32_t now) {
 // streaming tick (the 8-entry eviction ring of V64h covered about 0.2 s at the churn of a full 100-slot pool on the
 // board). Window-local, cleared on a ring shift. The view cone and the rest skip a cell evicted in either half
 // (1..2 s); ray demand skips one evicted in this tick, so a ray's first unloaded subchunk is not loaded straight back
-// after a nearer one took its slot. 3 x 72 B on the ESP8266 (12 x 12 columns x 4). VNEXT: on the heap, only while
+// after a nearer one took its slot. 3 x 72 B on the ESP8266 (12 x 12 columns x 4). V64cb: on the heap, only while
 // Prefetch Pause or Swap Guard is on (resGuardSync); null otherwise, and then nothing counts as evicted lately.
 #ifndef RES_EVICTED_HALF_MS
 #define RES_EVICTED_HALF_MS 1000UL
@@ -80,7 +80,7 @@ static uint32_t res_evicted_turn_ms = 0;
 static inline int resCell(int cx, int sy, int cz) { return (cz * active_cols_xz + cx) * active_sub_y + sy; }
 static void resGuardSync();
 static void resEvictedTick(uint32_t now) {   // at the start of each streaming tick
-  resGuardSync();   // VNEXT: a switch may have changed since the last tick
+  resGuardSync();   // V64cb: a switch may have changed since the last tick
   if (!res_evicted[2]) return;
   memset(res_evicted[2], 0, window_bitmap_bytes);
   if ((uint32_t)(now - res_evicted_turn_ms) < RES_EVICTED_HALF_MS) return;
@@ -120,7 +120,7 @@ enum : uint8_t {
   RES_F_ALL = 63
 };
 static uint8_t res_features = RES_F_ALL;
-// VNEXT: the Swap Guard / Prefetch Pause tables live in one heap block sized for the switches that are on and the
+// V64cb: the Swap Guard / Prefetch Pause tables live in one heap block sized for the switches that are on and the
 // window: res_fresh (2 x RES_FRESH_BYTES, Swap Guard) and res_evicted (3 x window bitmap, either switch). With both
 // off nothing is allocated. resGuardSync() runs at each streaming tick, after a window change and on a menu toggle;
 // a new world allocates it with the window, before the pool (resetPoolAndGrid), as the window block held it before.

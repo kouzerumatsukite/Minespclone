@@ -1,7 +1,7 @@
----
-title: Swap Guard and Prefetch Pause tables on the heap
-summary: The load guard tables (Swap Guard's loaded-lately slot bits and the dropped-lately window bitmaps that Swap Guard and Prefetch Pause share) move to one heap block sized for the switches that are on; turning Swap Guard off frees 64 B, both off frees 187 B at the 9×9 window (280 B at 12×12). Memory view shows it as Load guards. Host tests and espemu (Arduino build); not flashed.
----
+# V64cb — Swap Guard and Prefetch Pause tables on the heap
+
+**Timestamp:** 2026-12-21 22:46 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner asked for the swap guard's memory on the heap, so that turning it off gives the RAM back.
 
 - `residency.h`: `res_fresh` (2 × 32 B, static until now) and `res_evicted` (3 × window bitmap, part of the window block
