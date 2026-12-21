@@ -1,3 +1,8 @@
+# V64bi — Refactor v2 Phase 2 root layout and generated output
+**Timestamp:** 2026-12-21 16:17 WITA (UTC+08:00)
+Build scripts and firmware ports have stable homes. Generated browser binaries and Windows executables are produced by Actions.
+Details: [V64bi_refactor-v2-root.md](version_history/V64bi_refactor-v2-root.md)
+
 # V64bh — Keep the Render Lab zoom controls centered
 **Timestamp:** 2026-12-21 15:42 WITA (UTC+08:00)
 Pause is back beside Show console, with a fixed, centered Zoom control that stays under the pointer when the zoom or Fit mode changes.
