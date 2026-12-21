@@ -753,8 +753,23 @@ static void policySurvey(int poolSlots, int cols, const char *label) {
 }
 
 #include "inline8_survey.h"
+#include "surface_binary_survey.h"
+#include "surface_binary_live.h"
 
 int main(int argc, char **argv) {
+  if (argc > 1 && !std::strcmp(argv[1], "surface-check")) {
+    surface120::checks(); surface120::transactionChecks(); return 0;
+  }
+  if (argc > 1 && !std::strcmp(argv[1], "surface")) {
+    surface120::checks(); surface120::transactionChecks();
+    surface120::survey(76, 9); surface120::survey(212, 12); return 0;
+  }
+  if (argc > 1 && !std::strcmp(argv[1], "surface-live")) {
+    surface120::liveSurvey(76, 9); surface120::liveSurvey(212, 12); return 0;
+  }
+  if (argc > 1 && !std::strcmp(argv[1], "surface-bench")) {
+    surface120::bench(); return 0;
+  }
   if (argc > 1 && !std::strcmp(argv[1], "inline8-bench")) {
     inline8::bench(); return 0;
   }

@@ -17,6 +17,7 @@ for src in tests/cpp/*.cpp; do
   (cd "$dir" && ./test "${args[@]}" >test.log 2>&1) || { cat "$dir/test.log"; exit 1; }
   if [[ $src == tests/cpp/subchunk_kinds_survey.cpp ]]; then
     (cd "$dir" && ./test inline8-check >>test.log 2>&1) || { cat "$dir/test.log"; exit 1; }
+    (cd "$dir" && ./test surface-check >>test.log 2>&1) || { cat "$dir/test.log"; exit 1; }
   fi
   tail -1 "$dir/test.log"
 done
