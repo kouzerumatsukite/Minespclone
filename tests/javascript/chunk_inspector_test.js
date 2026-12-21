@@ -23,6 +23,12 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   ins.refresh(true);
   const counts=ins.counts();assert.equal(Object.values(counts).slice(0,CHUNK_INSPECTOR_STATES.length).reduce((a,b)=>a+b,0),after.cells.length,'every cell has exactly one state');
   assert(fills>0&&strokes>0);assert(details.textContent.includes('window'));
+  const ram=after.ram;
+  assert(details.textContent.includes('RAM · '+ram.allocated.toLocaleString('en-US')+' B allocated'));
+  assert(details.textContent.includes(ram.compact.toLocaleString('en-US')+' compact × 240 B'));
+  assert(details.textContent.includes(ram.extended.toLocaleString('en-US')+' extended × 360 B'));
+  assert(details.textContent.includes('Window metadata: '+ram.windowMetadata.toLocaleString('en-US')+' B'));
+  assert.match(details.title,/not browser process RAM/);
   const v0=ins.view();assert(v0.dist===0||v0.dist>0);
   canvas.onwheel?canvas.onwheel({deltaY:-500}):null;
   // Orbit, pan and zoom change the camera and persist.
