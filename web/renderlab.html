@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64bg">
+<link rel="stylesheet" href="renderlab.css?v=VNEXT">
 </head>
 <body>
 <div class="app">
@@ -92,24 +92,22 @@
   </div>
 
   <div id="playToolbar" class="play-slider-bar" role="group" aria-label="Playground controls">
-    <button id="consoleToggle" type="button" aria-expanded="false">Show console</button>
-    <div class="play-viewport-slot">
-      <div id="viewportControls" class="play-viewport-controls" role="group" aria-label="Viewport controls">
-        <button id="pause">
-          <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="9"></circle>
-            <line x1="10" y1="9" x2="10" y2="15"></line>
-            <line x1="14" y1="9" x2="14" y2="15"></line>
-          </svg>
-          <span id="pauseText">Pause game</span>
-        </button>
-        <div id="viewportZoomControls" class="group zoom-controls" role="group" aria-label="Screen zoom">
-          <span class="label" aria-hidden="true">Zoom</span>
-          <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
-          <button id="zoomLabel" type="button" aria-pressed="false" title="Toggle fit to panel width">4×</button>
-          <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
-        </div>
-      </div>
+    <div class="play-main-controls">
+      <button id="consoleToggle" type="button" aria-expanded="false">Show console</button>
+      <button id="pause">
+        <svg id="pauseIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9"></circle>
+          <line x1="10" y1="9" x2="10" y2="15"></line>
+          <line x1="14" y1="9" x2="14" y2="15"></line>
+        </svg>
+        <span id="pauseText">Pause game</span>
+      </button>
+    </div>
+    <div id="viewportZoomControls" class="group zoom-controls" role="group" aria-label="Screen zoom">
+      <span class="label" aria-hidden="true">Zoom</span>
+      <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+      <button id="zoomLabel" type="button" aria-pressed="false" title="Toggle fit to panel width">4×</button>
+      <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
     </div>
     <input type="checkbox" id="showPlot" checked hidden>
     <div id="playInspectorToggles" class="play-inspector-toggles" role="group" aria-label="Inspectors">
@@ -1860,7 +1858,6 @@ function applyViewZoom() {
   c.style.maxWidth = '100%';
   c.style.height = '';
   refreshZoomButtons();
-  scheduleViewportAlignment();
 }
 function setViewZoom(next) {
   if (next === null) return;
@@ -1871,42 +1868,7 @@ function setViewZoom(next) {
 zoomOut.onclick = () => setViewZoom(nextZoom(-1));
 zoomLabel.onclick = () => setViewZoom(viewZoom === 'fit' ? defaultZoom : 'fit');
 zoomIn.onclick = () => setViewZoom(nextZoom(1));
-// Keep the toolbar anchored to the visible canvas, not to the resizable panel.
-const playToolbar = $('playToolbar'), viewportControls = $('viewportControls');
-const inspectorToggles = $('playInspectorToggles'), viewportZoomControls = $('viewportZoomControls');
-const pauseButton = $('pause'), consoleToggleButton = $('consoleToggle'), viewportCanvas = $('view');
-let viewportAlignFrame = 0;
-function scheduleViewportAlignment() {
-  if (viewportAlignFrame || typeof getComputedStyle !== 'function') return;
-  viewportAlignFrame = requestAnimationFrame(() => {
-    viewportAlignFrame = 0;
-    const bar = playToolbar.getBoundingClientRect();
-    const view = viewportCanvas.getBoundingClientRect();
-    const style = getComputedStyle(playToolbar);
-    const scale = bar.width / parseFloat(style.width);
-    if (!(scale > 0 && view.width > 0)) return;
-    const contentLeft = bar.left + parseFloat(style.paddingLeft) * scale;
-    const c = consoleToggleButton.getBoundingClientRect();
-    const i = inspectorToggles.getBoundingClientRect();
-    const gap = 8 * scale;
-    const inline = Math.abs(c.top - i.top) < gap &&
-      view.left >= c.right + gap && view.right <= i.left - gap &&
-      view.width >= pauseButton.getBoundingClientRect().width + viewportZoomControls.getBoundingClientRect().width + gap;
-    playToolbar.style.setProperty('--play-view-offset', Math.max(0, (view.left - contentLeft) / scale) + 'px');
-    playToolbar.style.setProperty('--play-view-width', view.width / scale + 'px');
-    playToolbar.toggleAttribute('data-view-inline', inline);
-  });
-}
-window.addEventListener('resize', () => {
-  refreshZoomButtons();
-  scheduleViewportAlignment();
-});
-if (typeof ResizeObserver !== 'undefined') {
-  const observer = new ResizeObserver(scheduleViewportAlignment);
-  for (const el of [playToolbar, viewportControls, viewportCanvas, $('viewportCard'), $('leftGroup'),
-                    pauseButton, consoleToggleButton, inspectorToggles]) observer.observe(el);
-}
-scheduleViewportAlignment();
+window.addEventListener('resize', refreshZoomButtons);
 applyViewZoom();
 syncLayoutVisibility();
 function applyUiScale(pct) {

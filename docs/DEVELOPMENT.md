@@ -28,6 +28,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | Item | Track | Status |
 |---|---|---|
 | 🟡 ESP8266 Hardware Emulator page: boots real compiled `.bin` firmware through the espemu WebAssembly worker, with local-file/drag-and-drop loading, prebuilt-build selection, TFT/OLED display controls, UART console, debugger/profiler/GPIO panes, and unified navigation. | Web / espemu | implementation written; Chromium load, worker origin, firmware boot, symbols, and debugger events pending |
+| VNEXT: Pause returns beside Show console, and the Render Lab zoom buttons stay centered at every zoom and in Fit. | Render Lab | Web layout only; no engine or firmware changes |
 | V64bg: Pause and Zoom follow the Render Lab canvas edges as the panel or zoom changes; the inspector toggles stay on the right. | Render Lab | Desktop and narrow Chromium smoke; no engine or firmware changes |
 | V64be: Render Lab defaults to 4× without resetting saved zoom, and right-aligns the Ray and Chunk inspector toolbar buttons. | Render Lab | Chromium smoke at 1440 px and 360 px; no engine or firmware changes |
 | V64bd: Render Lab panels in two resizable groups (console + viewport, Ray + Chunk inspectors) with three saved splitters; Zoom buttons 1×..8× and Fit replace the Screen size slider. | Render Lab | JavaScript tests pass with the existing WASM; not yet checked in a browser |

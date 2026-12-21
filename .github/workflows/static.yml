@@ -596,6 +596,9 @@ jobs:
   deploy:
     name: Deploy Pages
     needs: assemble
+    # The build matrix can be entirely skipped on HTML-only changes.
+    # Publish whenever assembly verified the site, regardless of skipped ancestors.
+    if: ${{ !cancelled() && needs.assemble.result == 'success' }}
     permissions:
       pages: write
       id-token: write
