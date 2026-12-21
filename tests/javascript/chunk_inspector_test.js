@@ -83,6 +83,31 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   const sx=(clip[0]/clip[3]+1)/2*canvas2.width,sy=(1-clip[1]/clip[3])/2*canvas2.height;
   assert(Math.abs(sx-c0.x)<1e-3&&Math.abs(sy-c0.y)<1e-3,`GL projection matches the 2D camera (${sx},${sy}) vs (${c0.x},${c0.y})`);
   assert(clip[2]/clip[3]>-1&&clip[2]/clip[3]<1,'cell centre lies inside the depth range');
+  // A mouse drag or one-finger orbit can look from below the world.
+  {
+    canvas2.onpointerdown({button:0,clientX:350,clientY:550});
+    canvas2.onpointermove({clientX:350,clientY:200});
+    canvas2.onpointerup();
+    assert(layered.view().pitch < -1.4, 'mouse orbit reaches the underside');
+    assert(rec.uniforms.u_eye[1]<0, 'the WebGL camera is physically below the floor');
+    assert(rec.uniforms.u_viewProj.every(Number.isFinite), 'the view matrix stays finite near the bottom pole');
+    assert(layered.hover(5), 'chunks remain pickable from below');
+    const savedPitch=layered.view().pitch;
+    const reloaded=createChunkInspector(lab,{canvas:{...canvas,style:{}},details:{textContent:''}},storage2);
+    reloaded.refresh(true);
+    assert.equal(reloaded.view().pitch,savedPitch,'a negative pitch is persisted');
+    layered.resetView();
+    canvas2.onpointerdown({pointerId:9,pointerType:'touch',button:0,clientX:300,clientY:450});
+    canvas2.onpointermove({pointerId:9,pointerType:'touch',clientX:300,clientY:220});
+    canvas2.onpointerup({pointerId:9});
+    assert(layered.view().pitch<0,'one-finger orbit crosses the horizon');
+    renderer.value='2d';renderer.onchange();
+    const oldStrokes=strokes; layered.redraw();
+    assert(strokes>oldStrokes,'Canvas 2D still draws from below');
+    layered.resetView();
+    assert.equal(layered.view().pitch,.62,'reset returns to the original above-ground view');
+    renderer.value='webgl';renderer.onchange();
+  }
   // Choosing Canvas 2D is remembered; switching back draws with WebGL again.
   renderer.value='2d';renderer.onchange();assert.equal(layered.renderer(),'2d');assert.equal(glCanvas.style.display,'none');
   assert(JSON.parse(m2.get('minespclone:chunk-inspector:v1')).renderer==='2d');
