@@ -42,7 +42,7 @@ TFT/OLED snapshots, device-host smoke tests and both WASM builds pass.
 The nosdk8266 CI build at 160 MHz / 80 MHz flash used 26,008 B IRAM
 versus 28,756 B in the committed firmware baseline. BSS decreased
 1,528 B and flash text increased 7,968 B. That build left the default
-Plane AoS renderer in flash. VNEXT swaps the tier 3 instance so AoS, the
+Plane AoS renderer in flash. V64bs swaps the tier 3 instance so AoS, the
 device default, runs from IRAM and SoA runs from flash (25,640 B IRAM in
 the same build). SoA device frame time needs measurement.
 

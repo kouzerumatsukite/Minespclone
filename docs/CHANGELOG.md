@@ -1,3 +1,8 @@
+# V64bs — Default Plane AoS renderer back in IRAM on nosdk8266
+**Timestamp:** 2026-12-21 20:49 WITA (UTC+08:00)
+nosdk8266 tier 3 IRAM now holds the default Plane AoS instance instead of SoA (IRAM 26,008 to 25,640 B); View Distance docs corrected.
+Details: [V64bs_nosdk-aos-iram.md](version_history/V64bs_nosdk-aos-iram.md)
+
 # V64br — Draft four engine experiments
 **Timestamp:** 2026-12-21 19:52 WITA (UTC+08:00)
 Document candidate flash caching, symbol dependencies, far subchunks, and scanline ray reuse; no runtime changes.
