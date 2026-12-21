@@ -335,11 +335,11 @@ def detect_env():
         "repo": str(ROOT),
         "targets": {
             "nosdk8266": {
-                "available": bool(nosdk_gcc and (ROOT / "nosdk8266").is_dir()),
+                "available": bool(nosdk_gcc and (ROOT / "platforms" / "nosdk8266").is_dir()),
                 "detail": nosdk_gcc or "Install gcc-xtensa-lx106 (Linux) or Arduino ESP8266 package (Windows)",
             },
             "nonos8266": {
-                "available": bool(hw_dir and gcc_bin and (ROOT / "nonos8266").is_dir()),
+                "available": bool(hw_dir and gcc_bin and (ROOT / "platforms" / "nonos8266").is_dir()),
                 "detail": str(hw_dir) if hw_dir else "Install esp8266:esp8266@3.1.2 via Arduino IDE or arduino-cli",
             },
             "arduino_esp8266": {
@@ -627,16 +627,16 @@ class BuildManager:
 
             if target == "nosdk8266":
                 if clean:
-                    shutil.rmtree(ROOT / "nosdk8266" / "build", ignore_errors=True)
+                    shutil.rmtree(ROOT / "platforms" / "nosdk8266" / "build", ignore_errors=True)
                 if IS_WINDOWS:
-                    cmd = ["cmd", "/c", str(ROOT / "nosdk8266" / "build-nosdk.bat")]
+                    cmd = ["cmd", "/c", str(ROOT / "platforms" / "nosdk8266" / "build-nosdk.bat")]
                 else:
                     # Keep /usr/bin first so Debian gcc-xtensa-lx106 + picolibc is used
                     env["PATH"] = "/usr/bin:/bin:" + env.get("PATH", "")
-                    cmd = ["bash", "--norc", str(ROOT / "nosdk8266" / "build-nosdk.sh")]
+                    cmd = ["bash", "--norc", str(ROOT / "platforms" / "nosdk8266" / "build-nosdk.sh")]
                 rc = self._run_cmd(cmd, env=env)
                 if rc == 0:
-                    elf = ROOT / "nosdk8266" / "build" / "minespclone_nosdk.elf"
+                    elf = ROOT / "platforms" / "nosdk8266" / "build" / "minespclone_nosdk.elf"
                     out_bin = BUILD_CACHE_DIR / f"minespclone_nosdk_{mhz}mhz.bin"
                     elf_to_nosdk_bin(elf, out_bin, flash_mode)
                     self.append(f"[BUILDER] Ready: {out_bin.name} ({out_bin.stat().st_size} B)\n")
@@ -646,17 +646,17 @@ class BuildManager:
 
             elif target == "nonos8266":
                 if clean:
-                    shutil.rmtree(ROOT / "nonos8266" / "build", ignore_errors=True)
+                    shutil.rmtree(ROOT / "platforms" / "nonos8266" / "build", ignore_errors=True)
                 hw_dir, gcc_bin = find_esp8266_arduino_pkg()
                 if not hw_dir or not gcc_bin:
                     raise RuntimeError("Arduino esp8266:esp8266@3.1.2 SDK not found.")
                 if IS_WINDOWS:
-                    cmd = ["cmd", "/c", str(ROOT / "nonos8266" / "build-nonos.bat")]
+                    cmd = ["cmd", "/c", str(ROOT / "platforms" / "nonos8266" / "build-nonos.bat")]
                 else:
-                    cmd = ["bash", "--norc", str(ROOT / "nonos8266" / "build-nonos.sh")]
+                    cmd = ["bash", "--norc", str(ROOT / "platforms" / "nonos8266" / "build-nonos.sh")]
                 rc = self._run_cmd(cmd, env=env)
                 if rc == 0:
-                    elf = ROOT / "nonos8266" / "build" / "minespclone_nonos.elf"
+                    elf = ROOT / "platforms" / "nonos8266" / "build" / "minespclone_nonos.elf"
                     out_bin = BUILD_CACHE_DIR / f"minespclone_nonos_{mhz}mhz.bin"
                     self.set_progress(90, "Packing eboot + flash .bin...")
                     elf2bin = hw_dir / "tools" / "elf2bin.py"

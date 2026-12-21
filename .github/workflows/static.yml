@@ -95,8 +95,8 @@ jobs:
           for MHZ in 52 80 115 160 173 231 320; do
            for FMHZ in 80 40 20; do
             echo "=== Building nosdk8266 @ ${MHZ} MHz, flash ${FMHZ} MHz ==="
-            rm -rf nosdk8266/build
-            PATH="/usr/bin:/bin:$PATH" MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nosdk8266/build-nosdk.sh
+            rm -rf platforms/nosdk8266/build
+            PATH="/usr/bin:/bin:$PATH" MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./platforms/nosdk8266/build-nosdk.sh
             python3 - "$MHZ" "$FMHZ" << 'PY'
           import sys, zipfile
           from pathlib import Path
@@ -105,8 +105,8 @@ jobs:
           sys.path.insert(0, "tools")
           from builder_server import elf_to_nosdk_bin
           stem = f"minespclone_nosdk_{mhz}mhz_f{fmhz}"
-          elf_p = Path("nosdk8266/build/minespclone_nosdk.elf")
-          map_p = Path("nosdk8266/build/minespclone_nosdk.map")
+          elf_p = Path("platforms/nosdk8266/build/minespclone_nosdk.elf")
+          map_p = Path("platforms/nosdk8266/build/minespclone_nosdk.map")
           elf_to_nosdk_bin(elf_p, Path(f"out/{stem}.bin"), "dio")
           with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
               zf.write(elf_p, f"{stem}.elf")
@@ -165,14 +165,14 @@ jobs:
           for MHZ in 80 160; do
            for FMHZ in 80 40 20; do
             echo "=== Building nonos8266 @ ${MHZ} MHz, flash ${FMHZ} MHz ==="
-            rm -rf nonos8266/build
-            MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nonos8266/build-nonos.sh
+            rm -rf platforms/nonos8266/build
+            MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./platforms/nonos8266/build-nonos.sh
             # The image header's flash clock follows FLASH_MHZ. The NONOS SDK's flash routines rewrite SPI_CTRL
             # from the header (from ~300 ms after boot), so a 40m header undid nonos_set_flash_clock()'s 80 MHz.
             STEM="minespclone_nonos_${MHZ}mhz_f${FMHZ}"
             python3 "$HW_DIR/tools/elf2bin.py" \
               --eboot "$HW_DIR/bootloaders/eboot/eboot.elf" \
-              --app nonos8266/build/minespclone_nonos.elf \
+              --app platforms/nonos8266/build/minespclone_nonos.elf \
               --flash_mode dio --flash_freq "${FMHZ}" --flash_size 4M \
               --path "$GCC_BIN" \
               --out "out/${STEM}.bin"
@@ -181,8 +181,8 @@ jobs:
           from pathlib import Path
           stem = sys.argv[1]
           with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-              zf.write("nonos8266/build/minespclone_nonos.elf", f"{stem}.elf")
-              mp = Path("nonos8266/build/minespclone_nonos.map")
+              zf.write("platforms/nonos8266/build/minespclone_nonos.elf", f"{stem}.elf")
+              mp = Path("platforms/nonos8266/build/minespclone_nonos.map")
               if mp.is_file():
                   zf.write(mp, f"{stem}.map")
           PY
@@ -493,17 +493,17 @@ jobs:
           export PATH="$HOME/.local/xtensa-esp32-elf/bin:$PATH"
           for MHZ in 240 160 80; do
             echo "=== Building nosdk32 @ ${MHZ} MHz ==="
-            rm -rf nosdk32/build
-            MAIN_MHZ="${MHZ}" ./nosdk32/build-nosdk32.sh
+            rm -rf platforms/nosdk32/build
+            MAIN_MHZ="${MHZ}" ./platforms/nosdk32/build-nosdk32.sh
             STEM="minespclone_nosdk32_${MHZ}mhz"
-            cp nosdk32/build/minespclone_nosdk32.bin "out/${STEM}.bin"
+            cp platforms/nosdk32/build/minespclone_nosdk32.bin "out/${STEM}.bin"
             python3 - "$STEM" << 'PY'
           import sys, zipfile
           from pathlib import Path
           stem = sys.argv[1]
           with zipfile.ZipFile(f"out/{stem}.zip", "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-              zf.write("nosdk32/build/minespclone_nosdk32.elf", f"{stem}.elf")
-              mp = Path("nosdk32/build/minespclone_nosdk32.map")
+              zf.write("platforms/nosdk32/build/minespclone_nosdk32.elf", f"{stem}.elf")
+              mp = Path("platforms/nosdk32/build/minespclone_nosdk32.map")
               if mp.is_file():
                   zf.write(mp, f"{stem}.map")
           PY
@@ -563,7 +563,7 @@ jobs:
         run: |
           set -euo pipefail
           for MHZ in 240 160 80; do
-            python3 nosdk32/make-merged-bin.py \
+            python3 platforms/nosdk32/make-merged-bin.py \
               --app "web/prebuilt/minespclone_nosdk32_${MHZ}mhz.bin" \
               --from-factory "web/prebuilt/minespclone_esp32_core2_${MHZ}mhz.bin" \
               --out "web/prebuilt/minespclone_nosdk32_${MHZ}mhz_merged.bin"
@@ -588,10 +588,17 @@ jobs:
       - name: Refresh Markdown docs index
         run: python3 tools/gen_docs_index.py
 
+      - name: Stage Pages site
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/pages-site"
+          rm -rf "$stage"
+          mkdir -p "$stage"
+          cp -a web docs index.html "$stage/"
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: ${{ runner.temp }}/pages-site
 
   deploy:
     name: Deploy Pages

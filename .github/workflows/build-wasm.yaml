@@ -26,9 +26,9 @@ on:
       - 'web/lab.js'
       - 'tests/ui/mock/**'
       - 'tests/javascript/**'
-      - 'build-wasm.sh'
-      - 'build-sim.sh'
-      - 'build_sim_nosdk.sh'
+      - 'scripts/build-wasm.sh'
+      - 'scripts/build-sim.sh'
+      - 'scripts/build_sim_nosdk.sh'
       - '.github/workflows/build-wasm.yaml'
       - '.github/workflows/static.yml'
 
@@ -53,7 +53,7 @@ jobs:
       - name: Build web/engine.wasm from source
         run: |
           rm -f web/engine.wasm
-          sh build-wasm.sh
+          sh scripts/build-wasm.sh
       - name: Check Render Lab WASM
         run: |
           node tests/javascript/console_command_test.js
@@ -88,7 +88,7 @@ jobs:
       - name: Build web/sim.js + web/sim.wasm
         run: |
           rm -f web/sim.js web/sim.wasm
-          sh build-sim.sh
+          sh scripts/build-sim.sh
 
       - name: Check Emscripten simulator WASM
         run: |
@@ -129,7 +129,7 @@ jobs:
       - name: Build web/sim-nosdk.wasm
         run: |
           rm -f web/sim-nosdk.wasm
-          sh build_sim_nosdk.sh
+          sh scripts/build_sim_nosdk.sh
 
       - name: Check WASI simulator WASM
         run: node tests/javascript/sim_nosdk_test.js
