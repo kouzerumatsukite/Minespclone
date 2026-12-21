@@ -1,3 +1,8 @@
+# V64cd — Add zoom and recenter controls below the Chunk Inspector
+**Timestamp:** 2026-12-21 23:03 WITA (UTC+08:00)
+Add a zoom slider and Reset below the residency view. Reset centers the player and restores default zoom without changing the orbit angle.
+Details: [V64cd_chunk-inspector-zoom-reset.md](version_history/V64cd_chunk-inspector-zoom-reset.md)
+
 # V64cc — Refactor v2 review fixes (base engine, Windows executables, firmware comparison)
 **Timestamp:** 2026-12-21 22:46 WITA (UTC+08:00)
 CI builds the base engine.wasm for the cross-version and parity tests, a new Windows workflow builds real desktop .exe files, and the nosdk8266 job compares the firmware with the base build (required with the pure-move label).
