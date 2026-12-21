@@ -1,9 +1,5 @@
 /* Page-specific styles for web/renderlab.html (shared theme in theme.css) */
 
-:root {
-  --screen-width: 512px;
-}
-
 .scaled-content {
   display: flex;
   flex-direction: column;
@@ -170,15 +166,7 @@ input[type="checkbox"] {
   overflow: hidden;
 }
 #wsConsole[hidden] { display: none; }
-@media (min-width: 961px) {
-  #playLayout.console-open:not(.solo) #wsConsole {
-    position: sticky;
-    top: 12px;
-    bottom: 12px;
-    height: calc(100vh - 24px);
-    align-self: center;
-  }
-}
+
 
 .console-header {
   display: flex;
@@ -352,148 +340,6 @@ input[type="checkbox"] {
   flex-shrink: 0;
 }
 
-#consoleSplitter {
-  grid-column: 2;
-  grid-row: 1;
-  display: none;
-  align-self: stretch;
-  height: auto;
-  max-height: calc(100vh - 64px);
-  cursor: col-resize;
-  touch-action: none;
-  border-radius: 6px;
-  background: linear-gradient(90deg, transparent 0 2px, var(--border) 2px 4px, transparent 4px);
-}
-@media (min-width: 961px) {
-  #playLayout.console-open:not(.solo) #consoleSplitter {
-    position: sticky;
-    top: 32px;
-    bottom: 32px;
-    height: calc(100vh - 64px);
-  }
-}
-#consoleSplitter:hover, #consoleSplitter.dragging {
-  background: linear-gradient(90deg, transparent 0 1px, var(--accent) 1px 5px, transparent 5px);
-}
-#playLayout.console-open {
-  grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
-  gap: 10px;
-  align-items: start;
-}
-#playLayout.console-open.solo {
-  grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
-  align-items: stretch;
-}
-#playLayout.console-open #wsConsole {
-  display: flex;
-  grid-row: 1 / span 2;
-}
-#playLayout.console-open #consoleSplitter {
-  display: block;
-  grid-row: 1 / span 2;
-}
-#playLayout.console-open:not(.solo) .viewport-card {
-  grid-column: 3;
-  grid-row: 1;
-  min-width: 0;
-  max-width: var(--screen-width);
-  justify-self: center;
-  align-self: start;
-  position: static;
-}
-#playLayout.console-open:not(.solo) #rayLab {
-  grid-column: 3;
-  grid-row: 2;
-  min-width: 0;
-  width: 100%;
-  align-self: start;
-}
-#playLayout.console-open.solo .viewport-card {
-  grid-column: 3;
-  grid-row: 1;
-  min-width: 0;
-  max-width: var(--screen-width);
-  justify-self: center;
-}
-#playLayout.console-open #wsConsole {
-  display: flex;
-  grid-row: 1 / span 2;
-}
-#playLayout.console-open #consoleSplitter {
-  display: block;
-  grid-row: 1 / span 2;
-}
-#playLayout.console-open:not(.solo) .viewport-card {
-  grid-column: 3;
-  grid-row: 1;
-  min-width: 0;
-  max-width: var(--screen-width);
-  justify-self: center;
-  align-self: start;
-  position: static;
-}
-#playLayout.console-open:not(.solo) #rayLab {
-  grid-column: 3;
-  grid-row: 2;
-  min-width: 0;
-  width: 100%;
-  align-self: start;
-}
-#playLayout.console-open.solo .viewport-card {
-  grid-column: 3;
-  grid-row: 1;
-  min-width: 0;
-}
-
-/* When console width leaves less than --screen-width, wrap viewport below console */
-@media (min-width: 961px) {
-  #playLayout.console-open.console-wrapped {
-    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, 1fr);
-    align-items: start;
-  }
-  #playLayout.console-open.console-wrapped #wsConsole {
-    position: relative;
-    top: auto;
-    bottom: auto;
-    height: calc(100vh - 24px);
-    max-height: calc(100vh - 24px);
-    min-height: 240px;
-    grid-column: 1;
-    grid-row: 1;
-  }
-  #playLayout.console-open.console-wrapped #consoleSplitter {
-    position: relative;
-    top: auto;
-    bottom: auto;
-    height: calc(100vh - 64px);
-    max-height: calc(100vh - 64px);
-    min-height: 200px;
-    align-self: stretch;
-    grid-column: 2;
-    grid-row: 1;
-  }
-  #playLayout.console-open.console-wrapped .viewport-card,
-  #playLayout.console-open.console-wrapped:not(.solo) .viewport-card,
-  #playLayout.console-open.console-wrapped.solo .viewport-card {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    width: 100%;
-    max-width: var(--screen-width);
-    justify-self: center;
-    position: static;
-  }
-  #playLayout.console-open.console-wrapped #rayLab,
-  #playLayout.console-open.console-wrapped:not(.solo) #rayLab {
-    grid-column: 1 / -1;
-    grid-row: 3;
-    width: 100%;
-  }
-  #playLayout.console-open.console-wrapped #chunkLab {
-    grid-column: 1 / -1;
-    grid-row: 4;
-  }
-}
-
 .play-slider-bar {
   display: flex;
   align-items: center;
@@ -537,14 +383,6 @@ input[type="checkbox"] {
   box-shadow: 0 1px 3px rgba(0,0,0,0.45);
   cursor: pointer;
 }
-#sizeLabel {
-  min-width: 52px;
-  text-align: right;
-  color: var(--muted);
-  font-size: 13px;
-  font-variant-numeric: tabular-nums;
-}
-
 /* Status Bar */
 .status-strip {
   display: flex;
@@ -577,8 +415,10 @@ input[type="checkbox"] {
 .status-message { flex: 1; min-width: 0; }
 #status { display: inline; font-weight: 700; }
 .play-slider-bar { flex-wrap: wrap; }
-.screen-size-controls { display: flex; align-items: center; gap: 12px; flex: 1 1 250px; min-width: 0; }
-.screen-size-controls input[type="range"] { min-width: 60px; }
+.zoom-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
+.zoom-controls .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 2px; }
+.zoom-controls button { min-width: 32px; }
+.zoom-controls button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); border-color: var(--accent); }
 .ui-scale-controls { display: flex; align-items: center; gap: 8px; flex: 1 1 200px; min-width: 0; }
 .ui-scale-controls label.slider-lbl { color: var(--muted); font-size: 13px; white-space: nowrap; }
 .ui-scale-controls input[type="range"] {
@@ -649,39 +489,175 @@ input[type="checkbox"] {
 
 /* Main Viewport + Inspector Workspace — vertically centered viewport */
 /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
-/* V63gx: without the console the viewport, Ray inspector and Chunk inspector sit side by side
-   and wrap only when the row runs out of room. The console layouts below stay on the grid. */
+/* Binary-tree split layout: [[ Serial ]|[ Viewport ]]|[[ Ray inspector ]|[ Chunk inspector ]]
+   Uses CSS container queries so stacking tracks actual logical width (including uiScale),
+   never raw viewport @media breakpoints.
+   Note: container queries only style descendants, so playRoot lives on .scaled-content
+   and rlBranch styles its child panes directly via flex-wrap: wrap. */
+.scaled-content {
+  container-type: inline-size;
+  container-name: playRoot;
+}
 #playLayout {
   display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+}
+.rl-branch {
+  container-type: inline-size;
+  container-name: rlBranch;
+  display: flex;
+  flex-direction: row;
   flex-wrap: wrap;
-  gap: 16px;
-  align-items: flex-start;
+  align-items: stretch;
+  gap: 0;
+  min-width: 0;
 }
-#playLayout > .viewport-card { flex: 0 0 var(--screen-width, 512px); min-width: 256px; max-width: 100%; }
-#playLayout > #rayLab { flex: 1 1 440px; }
-#playLayout > #chunkLab { flex: 1 1 480px; align-self: flex-start; }
-#playLayout > #rayLab, #playLayout > #chunkLab { min-width: min(100%, 340px); }
-#playLayout.solo {
-  justify-content: center;
+.rl-branch[hidden] { display: none !important; }
+#leftGroup { flex: var(--main-ratio, 46) 1 0; }
+#rightGroup { flex: calc(100 - var(--main-ratio, 46)) 1 0; align-items: flex-start; }
+#wsConsole { flex: var(--left-ratio, 42) 1 0; min-width: 0; }
+#viewportCard { flex: calc(100 - var(--left-ratio, 42)) 1 0; min-width: 0; max-width: none; }
+#rayLab { flex: var(--right-ratio, 50) 1 0; min-width: 0; }
+#chunkLab { flex: calc(100 - var(--right-ratio, 50)) 1 0; min-width: 0; align-self: flex-start; }
+.rl-splitter {
+  flex: 0 0 10px;
+  width: 10px;
+  cursor: col-resize;
+  touch-action: none;
+  border-radius: 6px;
+  background: linear-gradient(90deg, transparent 0 4px, var(--border) 4px 6px, transparent 6px);
 }
-#playLayout.console-open { display: grid; }
-#playLayout.console-open > .viewport-card { min-width: 0; }
-#playLayout.console-open #chunkLab { grid-column: 3 / -1; grid-row: 3; width: 100%; }
+.rl-splitter[hidden] { display: none !important; }
+/* Panes on either side wrapped onto separate rows: keep the space (so the wrap does not flip back) but no handle. */
+.rl-splitter.inactive { visibility: hidden; pointer-events: none; cursor: default; }
+.rl-splitter:hover, .rl-splitter.dragging {
+  background: linear-gradient(90deg, transparent 0 3px, var(--accent) 3px 7px, transparent 7px);
+}
 .viewport-card {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  align-self: start;
+  align-self: flex-start;
   width: 100%;
 }
-/* Match the console's two-edge sticky behavior: hold the nearer viewport
-   edge while scrolling, then release when the inspector's row runs out. */
-@media (min-width: 961px) {
-  #playLayout:not(.solo):not(.inspector-wrapped) .viewport-card:not(.touch-layout) {
-    position: sticky;
-    top: 12px;
-    bottom: 12px;
-    align-self: center;
+/* Default floating/sticky behavior for Serial, Viewport, and their splitters. */
+#wsConsole {
+  position: sticky;
+  top: 12px;
+  bottom: 12px;
+  height: calc(100vh - 24px);
+  align-self: flex-start;
+}
+.viewport-card:not(.touch-layout) {
+  position: sticky;
+  top: 12px;
+  bottom: 12px;
+  align-self: flex-start;
+}
+#splitLeft,
+#splitMain {
+  position: sticky;
+  top: 32px;
+  bottom: 32px;
+  height: calc(100vh - 64px);
+  align-self: flex-start;
+}
+#splitRight {
+  align-self: stretch;
+  min-height: 120px;
+}
+
+/* Stack left vs right groups only when the visible panels can no longer fit side by side
+   without being squeezed past their minimum usable width (240px Serial/Viewport, 280px inspectors). */
+@container playRoot (max-width: 1099px) {
+  #playLayout[data-panes="4"] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  #playLayout[data-panes="4"] > #leftGroup,
+  #playLayout[data-panes="4"] > #rightGroup {
+    flex: none;
+    width: 100%;
+  }
+  #playLayout[data-panes="4"] > #splitMain { display: none !important; }
+  #playLayout[data-panes="4"] #wsConsole,
+  #playLayout[data-panes="4"] .viewport-card:not(.touch-layout),
+  #playLayout[data-panes="4"] #splitLeft {
+    position: static;
+    top: auto;
+    bottom: auto;
+  }
+}
+@container playRoot (max-width: 819px) {
+  #playLayout[data-panes="3"] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  #playLayout[data-panes="3"] > #leftGroup,
+  #playLayout[data-panes="3"] > #rightGroup {
+    flex: none;
+    width: 100%;
+  }
+  #playLayout[data-panes="3"] > #splitMain { display: none !important; }
+  #playLayout[data-panes="3"] #wsConsole,
+  #playLayout[data-panes="3"] .viewport-card:not(.touch-layout),
+  #playLayout[data-panes="3"] #splitLeft {
+    position: static;
+    top: auto;
+    bottom: auto;
+  }
+}
+@container playRoot (max-width: 559px) {
+  #playLayout[data-panes="2"] {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+  #playLayout[data-panes="2"] > #leftGroup,
+  #playLayout[data-panes="2"] > #rightGroup {
+    flex: none;
+    width: 100%;
+  }
+  #playLayout[data-panes="2"] > #splitMain { display: none !important; }
+  #playLayout[data-panes="2"] #wsConsole,
+  #playLayout[data-panes="2"] .viewport-card:not(.touch-layout),
+  #playLayout[data-panes="2"] #splitLeft {
+    position: static;
+    top: auto;
+    bottom: auto;
+  }
+}
+/* Stack the 2 child panes inside a branch when that branch gets too narrow for both. */
+@container rlBranch (max-width: 519px) {
+  #wsConsole,
+  #viewportCard,
+  #rayLab,
+  #chunkLab {
+    flex: 1 0 100%;
+    width: 100%;
+    max-width: none;
+    position: static;
+    top: auto;
+    bottom: auto;
+  }
+  #wsConsole {
+    height: clamp(240px, 42vh, 360px);
+    min-height: 240px;
+    max-height: 42vh;
+  }
+  #wsConsole:has(~ #viewportCard:not([hidden])),
+  #rayLab:has(~ #chunkLab:not([hidden])) {
+    margin-bottom: 12px;
+  }
+  #splitLeft,
+  #splitRight {
+    display: none !important;
   }
 }
 #outputMode option[hidden] { display: none; }
@@ -715,6 +691,8 @@ input[type="checkbox"] {
 #view {
   display: block;
   width: 100%;
+  max-width: 100%;
+  align-self: center;
   aspect-ratio: 128 / 112;
   image-rendering: pixelated;
   background: var(--bg-deep);
@@ -916,40 +894,7 @@ footer.footnote {
   padding-top: 4px;
 }
 
-@media (min-width: 1201px) {
-  #playLayout.console-open:not(.solo) {
-    grid-template-columns: minmax(260px, var(--console-width, 340px)) 8px minmax(0, var(--screen-width)) minmax(280px, 1fr);
-    align-items: start;
-  }
-  #playLayout.console-open:not(.solo) #wsConsole,
-  #playLayout.console-open:not(.solo) #consoleSplitter {
-    grid-row: 1;
-  }
-  #playLayout.console-open:not(.solo) .viewport-card {
-    max-width: none;
-    justify-self: stretch;
-  }
-  #playLayout.console-open:not(.solo) #rayLab {
-    grid-column: 4;
-    grid-row: 1;
-  }
-  #playLayout.console-open:not(.solo):not(.console-wrapped) #chunkLab {
-    grid-column: 3 / -1;
-    grid-row: 2;
-  }
-}
-
 @media (max-width: 960px) {
-  #playLayout,#playLayout.console-open,#playLayout.console-open.solo{grid-template-columns:minmax(0,1fr);gap:12px}
-  #playLayout.console-open #wsConsole{grid-column:1;grid-row:1;height:clamp(240px, 42vh, 360px);min-height:240px;max-height:42vh}
-  #playLayout.console-open #consoleSplitter{display:none}
-  #playLayout.console-open .viewport-card,#playLayout.console-open:not(.solo) .viewport-card{grid-column:1;grid-row:2;max-width:var(--screen-width);justify-self:center}
-  #playLayout.console-open #rayLab,#playLayout.console-open:not(.solo) #rayLab{grid-column:1;grid-row:3}
-  #playLayout.console-open #chunkLab{grid-column:1;grid-row:4}
-  .viewport-card {
-    max-width: var(--screen-width);
-    margin: 0 auto;
-  }
   .control-group {
     border-right: none;
     padding-right: 0;
@@ -970,7 +915,7 @@ footer.footnote {
 #touchJump{grid-column:2;grid-row:2}
 #touchSneak{grid-column:1 / -1;grid-row:3}
 #heldBlock{color:var(--accent);font-size:13px}
-@media(max-width:960px){#playLayout.solo{grid-template-columns:minmax(0,1fr)}.metrics-grid{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+@media(max-width:960px){.metrics-grid{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
 
 /* Keep the heat scale adjacent to the viewport in both input layouts. */
 .viewport-card > .card-header { order: 0; }
