@@ -1,7 +1,7 @@
----
-title: Refactor v2 review fixes (base engine, Windows executables, firmware comparison)
-summary: CI builds the base engine.wasm for the cross-version and parity tests, a new Windows workflow builds real desktop .exe files, and the nosdk8266 job compares the firmware with the base build (required with the pure-move label).
----
+# V64cc — Refactor v2 review fixes (base engine, Windows executables, firmware comparison)
+
+**Timestamp:** 2026-12-21 22:46 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Fixes from the review of Refactor v2 Phases 0–2 (PRs 75, 76, 87).
 
 **JavaScript version checks compared the engine with itself.** `tests/javascript/run.sh` read the base `web/engine.wasm` from the base commit. Phase 2 took that file out of git, so the script fell back to the fresh build and `cross_version_test.js`, `diagnostic_rgb888_test.js`, `v60d/e_parity_test.js` and `visit_rgb_test.js` compared the engine with itself. The JavaScript job now builds `engine.wasm` from the PR's base commit in a worktree and passes its path; `run.sh` takes a file path or a git ref, and with `REQUIRE_BASE_ENGINE=1` (set in CI) it fails instead of falling back. Local runs without a base still work and print a warning.

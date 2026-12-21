@@ -1,3 +1,8 @@
+# V64cc — Refactor v2 review fixes (base engine, Windows executables, firmware comparison)
+**Timestamp:** 2026-12-21 22:46 WITA (UTC+08:00)
+CI builds the base engine.wasm for the cross-version and parity tests, a new Windows workflow builds real desktop .exe files, and the nosdk8266 job compares the firmware with the base build (required with the pure-move label).
+Details: [V64cc_refactor-v2-review-fixes.md](version_history/V64cc_refactor-v2-review-fixes.md)
+
 # V64cb — Swap Guard and Prefetch Pause tables on the heap
 **Timestamp:** 2026-12-21 22:46 WITA (UTC+08:00)
 The load guard tables (Swap Guard's loaded-lately slot bits and the dropped-lately window bitmaps that Swap Guard and Prefetch Pause share) move to one heap block sized for the switches that are on; turning Swap Guard off frees 64 B, both off frees 187 B at the 9×9 window (280 B at 12×12). Memory view shows it as Load guards. Host tests and espemu (Arduino build); not flashed.
