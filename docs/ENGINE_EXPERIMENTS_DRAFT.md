@@ -64,6 +64,38 @@ In an ideal pool of 100 slots, 100 ordinary packed records or 200 binary records
 3. Replay allocation and eviction with a fixed byte budget. Subtract side tables, count stranded halves and failed promotions, and keep edit reserves available. Compare visible holes, eviction rate and turn recovery against the current allocator.
 4. Proceed to a host prototype if usable capacity improves. Require identical voxel reads, occupancy queries, collision, edits and saved-world round trips. Check the case where a third material requires promotion while the pool is full.
 
+### Survey results (VNEXT, steps 1 and 2)
+
+Measured on the host with [`tests/cpp/subchunk_kinds_survey.cpp`](../tests/cpp/subchunk_kinds_survey.cpp) at V64cc. Generated: every preset at its newest generator version, five seeds, the inner 14×14 of 16×16 columns. Resident: the V64 R0 path (settle, walk, 180° turn, walk back, dig) plus a small four-block build, seeds 1 and 42, counted every 80 ms frame, so a cell counts only for the time it is resident. Visible means the renderer read its slot that frame. Shares are of data subchunks (known air left out).
+
+| Subchunk kinds | Generated | Resident, 12×12, 212 slots | Visible |
+| --- | ---: | ---: | ---: |
+| Uniform solid | 0.9 % | 0.8 % | 0.0 % |
+| At most two IDs, air counted | 22.1 % | 27.1 % | 34.2 % |
+| Extended (five or more) | 16.3 % | 22.8 % | 31.2 % |
+
+Uniform solids are all stone, nearly all in Mountains. Bedrock at y = 0 keeps every bottom subchunk mixed, and a 32-block world has little deep stone.
+
+Pool units per 100 resident data subchunks (12×12 window, 212 slots; the 5×5 and 9×9 runs agree within a few units):
+
+| Design | Units | Change |
+| --- | ---: | ---: |
+| Today: packed 2, extended 3 | 223 | |
+| Binary record | 196 | −12 % |
+| 0-unit uniform state | 221 | −1 % |
+| Binary and uniform | 195 | −13 % |
+| Implicit bedrock floor | 207 | −7 % |
+| Implicit floor and binary | 165 | −26 % |
+| Visible IDs, own subchunk only, binary | 196 | −12 % |
+| Visible IDs with neighbours, binary | 158 | −29 % |
+| Visible IDs with neighbours, binary and 0-unit buried state | 145 | −35 % |
+
+- **Uniform state.** Almost no gain; not worth a format of its own.
+- **Binary.** About a third of compact subchunks qualify, so binary reaches roughly 12 % of the 31 % that would be saved if every compact subchunk fitted one unit. Ocean gains most (205 → 154). Superflat gains nothing.
+- **Why extended is common.** 40 % of generated extended subchunks hold exactly air, bedrock, stone, dirt and grass: a surface within 8 blocks of bedrock. Tree canopies (wood, leaves) make most of the rest. An implicit bedrock floor (bedrock can't be mined and is generated only at y = 0) turns many of them packed with no allocator change; Superflat drops from 300 to 200.
+- **Visible IDs only.** A buried voxel only needs to stay occupied, so it can take any visible ID; a buried subchunk becomes uniform. Judged inside the subchunk alone this gains nothing, because the 296 border voxels of an 8×8×8 subchunk always count as exposed. Judged against loaded neighbours it is the largest saving and covers the bedrock floor, but the record then depends on its neighbours. In the 12×12 run, neighbour loads, evictions and edits exposed a buried voxel 1,115 times in 7,668 frames (784 needing a larger record), against 92 promotions from the subchunk's own edits under the local rule. Unloaded neighbours counted as see-through (Unknown chunks Air). Each such promotion is a rebuild from the generator or the save, and a lossy record must be promoted before any edit or save.
+- **Not measured.** The read-path cost of a format or y = 0 check, fragmentation, and the 8-bit half index on ESP8266 (a 212-slot pool has 424 halves).
+
 ## 4. Walk sideways from a ray hit
 
 Trace a pixel from the camera. When it hits a voxel, try walking right along the scanline while adjacent rays still intersect that voxel. At the first miss, trace again from the camera. If that fresh trace finds a nearer voxel whose footprint extends left into pixels already painted, walk left to repair those pixels, then resume right.
