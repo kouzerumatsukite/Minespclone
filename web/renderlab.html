@@ -1281,15 +1281,28 @@ function moveSplit(key, pct) {
   }
   return true;
 }
+// Splitter moves redraw the inspectors at most once per animation frame, however many
+// pointermove events arrive in it.
+let splitRedrawPending = false;
+function redrawAfterSplit() {
+  splitRedrawPending = false;
+  if (typeof refreshZoomButtons === 'function') refreshZoomButtons();
+  if (rayInspector && !$('rayLab').hidden) rayInspector.redraw();
+  if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
+}
+function scheduleSplitRedraw() {
+  if (typeof requestAnimationFrame !== 'function') { redrawAfterSplit(); return; }
+  if (splitRedrawPending) return;
+  splitRedrawPending = true;
+  requestAnimationFrame(redrawAfterSplit);
+}
 function bindSplitter(splitter, container, key) {
   let dragging = false;
   const setFromClientX = clientX => {
     const r = container.getBoundingClientRect();
     if (!(r.width > 0)) return;
     if (!moveSplit(key, ((clientX - r.left) / r.width) * 100)) return;
-    if (typeof refreshZoomButtons === 'function') refreshZoomButtons();
-    if (rayInspector && !$('rayLab').hidden) rayInspector.redraw();
-    if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
+    scheduleSplitRedraw();
   };
   splitter.addEventListener('pointerdown', e => {
     if (!splitterActive(splitter)) return;
@@ -1317,8 +1330,7 @@ function bindSplitter(splitter, container, key) {
       e.preventDefault();
       if (!moveSplit(key, splitRatios[key] + (e.key === 'ArrowRight' ? 2 : -2))) return;
       saveSplitRatios();
-      if (rayInspector && !$('rayLab').hidden) rayInspector.redraw();
-      if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
+      scheduleSplitRedraw();
     }
   });
 }
