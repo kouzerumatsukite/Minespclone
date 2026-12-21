@@ -1,3 +1,8 @@
+# V64bp — Device View Distance presets
+**Timestamp:** 2026-12-21 19:21 WITA (UTC+08:00)
+Add shared View Distance selection, Custom settings and legacy EEPROM migration, with runtime capability and pool estimates.
+Details: [V64bp_view-distance-presets.md](version_history/V64bp_view-distance-presets.md)
+
 # V64bo — Adaptive view distance engine foundation
 **Timestamp:** 2026-12-21 18:22 WITA (UTC+08:00)
 Widen ray and Plane coordinates, allocate window metadata at runtime, and offer optional ESP32 PSRAM pool placement.

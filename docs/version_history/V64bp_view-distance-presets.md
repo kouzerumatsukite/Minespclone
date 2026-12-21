@@ -1,7 +1,7 @@
----
-title: Device View Distance presets
-summary: Add shared View Distance selection, Custom settings and legacy EEPROM migration, with runtime capability and pool estimates.
----
+# V64bp — Device View Distance presets
+
+**Timestamp:** 2026-12-21 19:21 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The device menus share Tiny, Short, Normal, Far, Extreme and Custom.
 Requested settings survive temporary capability limits. Named profiles
 control ray steps, window width, pool choice and the relevant loading
