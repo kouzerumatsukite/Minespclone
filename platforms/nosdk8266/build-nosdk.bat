@@ -9,7 +9,7 @@ rem   nosdk8266\build-nosdk.bat                (build ELF + .bin at 160 MHz)
 rem   nosdk8266\build-nosdk.bat COM3           (build + flash to COM3)
 rem   set MAIN_MHZ=231 && nosdk8266\build-nosdk.bat COM3
 
-set "ROOT_DIR=%~dp0.."
+set "ROOT_DIR=%~dp0..\.."
 set "NOSDK_DIR=%~dp0"
 if "%NOSDK_DIR:~-1%"=="\" set "NOSDK_DIR=%NOSDK_DIR:~0,-1%"
 if "%OUT_DIR%"=="" set "OUT_DIR=%NOSDK_DIR%\build"

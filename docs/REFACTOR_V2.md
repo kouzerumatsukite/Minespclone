@@ -235,7 +235,7 @@ Each is open until the owner answers; the suggestion is only a default.
 | --- | --- | --- | --- |
 | D1 | Folder names under `src/` | `core`, `world`, `render`, `oled`, `ui`, `log`, `net`, `usb`, `app` | Phase 3 |
 | D2 | `assets/` (8.1 MB, unreferenced): delete, or keep chosen images in `docs/images/` | Keep all owner photos in `assets/` | Resolved |
-| D3 | Where Windows users get desktop `.exe` files | GitHub Release or Actions artifact | Phase 2 (`.exe` part) |
+| D3 | Where Windows users get desktop `.exe` files | GitHub Actions artifact | Resolved |
 | D4 | Rewrite git history to shrink clones | No | — |
 | D5 | Version-tag comments: keep reason and drop tag / drop entirely / leave | Keep reason, drop tag, keep hardware-fault tags | Phase 6 |
 | D6 | `device_ui.h` cut points | Table in Phase 4 | Phase 4 (`device_ui.h`) |

@@ -14,7 +14,7 @@
 // Static DRAM footprint: ~820 B (.bss) instead of 8.2 KiB.
 
 #include <Arduino.h>
-#include "../../platforms/nosdk8266/littlefs/lfs.h"
+#include "../../nosdk8266/littlefs/lfs.h"
 
 #define NOSDK_FS_BASE_SECTOR nosdk32_fs_base_sector
 #define NOSDK_FS_BLOCK_COUNT nosdk32_fs_block_count

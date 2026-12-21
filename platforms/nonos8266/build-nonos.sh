@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 NONOS_DIR="$ROOT_DIR/nonos8266"
 NOSDK_DIR="$ROOT_DIR/nosdk8266"
 OUT_DIR="${OUT_DIR:-$NONOS_DIR/build}"

@@ -8,7 +8,7 @@
 #define MINESPCLONE_GEN_JOBS 0
 #endif
 
-#include "../firmware/minespclone/minespclone_app.h"
+#include "../../firmware/minespclone/minespclone_app.h"
 
 extern "C" void setup() {
   appSetup();

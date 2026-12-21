@@ -2,7 +2,7 @@
 setlocal enabledelayedexpansion
 
 set "SCRIPT_DIR=%~dp0"
-for %%I in ("%SCRIPT_DIR%..") do set "ROOT_DIR=%%~fI"
+for %%I in ("%SCRIPT_DIR%..\..") do set "ROOT_DIR=%%~fI"
 set "NONOS_DIR=%ROOT_DIR%\nonos8266"
 set "NOSDK_DIR=%ROOT_DIR%\nosdk8266"
 if "%OUT_DIR%"=="" set "OUT_DIR=%NONOS_DIR%\build"
