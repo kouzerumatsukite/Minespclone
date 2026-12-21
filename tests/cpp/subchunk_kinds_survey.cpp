@@ -30,7 +30,11 @@
 //
 //   g++ -std=gnu++17 -O2 tests/cpp/subchunk_kinds_survey.cpp -o subchunk_kinds_survey -lm
 // Run from a scratch directory (part 2 creates and wipes ./saves). Engine chatter goes to stdout; results to stderr.
-// About a minute; `./subchunk_kinds_survey gen` runs part 1 only (about a second).
+// About 1.5 minutes; `./subchunk_kinds_survey gen` runs part 1 only (about a second), `policy` part 3 only
+// (about 25 s).
+//  Part 3, policy: the owner's near / far rule on the same path (see policySurvey()): chunks load full, far ones
+//    demote to a binary record once their neighbours are confirmed, near ones promote back to full. Prints units,
+//    peak units with the conversion in flight, and loads, demotions and promotions per second by cause.
 #define MINESPCLONE_TEST_HOOKS 1
 #include "../../desktop/native_platform.h"
 #include "../../firmware/minespclone/engine.h"
@@ -38,6 +42,7 @@
 #include <cstring>
 #include <cmath>
 #include <map>
+#include <algorithm>
 #include <string>
 
 enum Cls { C_AIR, C_UNI, C_AIR1, C_TWO, C_K3, C_K4, C_K5, C_N };
@@ -218,6 +223,7 @@ static void genSurvey() {
 }
 
 // ---- part 2: residents on the R0 path ------------------------------------------------------------------------
+static void (*g_policySample)() = nullptr;   // part 3 samples instead of part 2 when set
 static uint32_t g_now = 1000000;
 static uint32_t nowHook() { return g_now; }
 static const uint32_t FRAME_MS = 80;
@@ -302,7 +308,7 @@ static void frame(Scene &s, float fwd, bool walkOnGround) {
   engineStepPhysics(FRAME_MS / 1000.0f, g_now, fwd, 0.0f, false, false, false, false);
   if (walkOnGround) player.y = (float)groundY();
   engineRenderViewport();
-  sample(s);
+  if (g_policySample) g_policySample(); else sample(s);
 }
 
 static bool runPath(int preset, uint32_t seed, int poolSlots, int cols, Scene &s) {
@@ -366,11 +372,189 @@ static void residentSurvey(int poolSlots, int cols, const char *label) {
   printScene("all presets", total, poolSlots);
 }
 
+
+// ---- part 3: the owner's near / far policy -------------------------------------------------------------------
+// Every chunk loads full (packed / extended). A far chunk (more than R columns from the player's column, by the
+// larger of the X and Z distances) whose six neighbours are all resident, and whose visible ids judged against those
+// neighbours are at most two, is demoted to a binary record (1 unit, an in-RAM conversion). It is promoted back to
+// full (a rebuild from the generator or the save) when it comes within R columns, when a visible id it lacks shows up
+// (an edit, or a neighbour that loads and opens a face), or, with Unknown chunks Air (the default), when a neighbour
+// unloads and its face becomes visible through the hole. With Unknown chunks Fog rays stop at an unloaded neighbour,
+// so an unload exposes nothing. Compared with the terrain-height idea: visibility judged against the generated
+// world (edits only in the chunk itself), binary everywhere, no near ring; and the owner's policy with that
+// terrain-height judgment in place of the resident-neighbour check (height, near R).
+struct PolicyState { uint32_t lastFrame = 0; bool bin = false; uint16_t rec = 0; };
+struct Policy {
+  int radius; bool airMode; const char *name; bool height = false;   // height: buried judged against the generator
+  std::map<uint64_t, PolicyState> st;
+  double unitSum = 0, dataSum = 0, peak = 0, loads = 0, demotions = 0, promoNear = 0, promoUnload = 0, promoExpose = 0;
+  double binResident = 0;
+};
+struct GenVis { uint64_t hash = 0; uint16_t mask = 0; };
+static const int NPOL = 6;
+static Policy g_pol[NPOL] = { {1, true, "near 1, Air"}, {2, true, "near 2, Air"}, {1, false, "near 1, Fog"}, {2, false, "near 2, Fog"},
+                              {1, true, "height, near 1", true}, {2, true, "height, near 2", true} };
+static std::map<uint64_t, GenVis> g_genVis;
+static std::map<uint64_t, RawSubChunk> g_genCache;
+static double g_genUnits = 0, g_genPromotions = 0, g_exactUnits = 0, g_binUnits = 0, g_frames3 = 0, g_dataSum3 = 0;
+static uint32_t g_frameNo = 0;
+
+static uint64_t chunkKey(int wcx, int sy, int wcz) {
+  return ((uint64_t)(uint32_t)(wcx + 0x100000) << 32) | ((uint64_t)(uint32_t)(wcz + 0x100000) << 4) | (uint64_t)sy;
+}
+static int floorDiv8(int v) { return v >= 0 ? v / 8 : -((-v + 7) / 8); }
+static uint8_t generatedVoxel(int wx, int wy, int wz) {   // the generator's block, no edits
+  if (wy < 0) return BLOCK_STONE;
+  if (wy >= active_world_h) return BLOCK_AIR;
+  const int wcx = floorDiv8(wx), wcz = floorDiv8(wz), sy = wy >> 3;
+  const uint64_t k = chunkKey(wcx, sy, wcz);
+  auto it = g_genCache.find(k);
+  if (it == g_genCache.end()) {
+    RawSubChunk sc = {};
+    generateSubchunk(wcx * 8, wcz * 8, sy, active_world_h,
+      [&](int x, int y, int z, uint8_t b) { subchunkSetVoxelRaw(&sc, x, y & 7, z, b); return true; },
+      [&](int x, int y, int z) { return subchunkGetVoxel(&sc, x, y & 7, z); });
+    it = g_genCache.emplace(k, sc).first;
+  }
+  return subchunkGetVoxel(&it->second, wx - wcx * 8, wy & 7, wz - wcz * 8);
+}
+
+static void policySample() {
+  ++g_frameNo; g_frames3 += 1;
+  const int pcx = ((int)floorf(player.x)) >> 3, pcz = ((int)floorf(player.z)) >> 3;
+  const int ocx = floorDiv8(stream_offset_x), ocz = floorDiv8(stream_offset_z);
+  double unitsP[NPOL] = {}, transient[NPOL] = {}, genU = 0, exactU = 0, binU = 0, data = 0;
+  auto known = [&](int cx, int sy, int cz) {
+    if (sy < 0 || sy >= active_sub_y) return true;   // below the world is solid, above it air
+    if ((unsigned)cx >= (unsigned)active_cols_xz || (unsigned)cz >= (unsigned)active_cols_xz) return false;
+    return chunkSubChunkIsResident(getRingColumn(cx, cz), sy);
+  };
+  for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
+    const ChunkColumn &col = getRingColumn(cx, cz);
+    for (int sy = 0; sy < active_sub_y; ++sy) {
+      if (chunkSubChunkResidency(col, sy) != SUBCHUNK_RESIDENT_DATA || !((col.nonempty_mask >> sy) & 1U)) continue;
+      const SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
+      uint16_t mask = 0; uint64_t h = 1469598103934665603ULL;
+      for (int y = 0; y < 8; ++y) for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x) {
+        const uint8_t b = subchunkGetVoxel(sc, x, y, z);
+        mask |= (uint16_t)(1U << b); h = (h ^ b) * 1099511628211ULL;
+      }
+      int id; const int c = classifyIds(mask, id);
+      data += 1; exactU += units(0, c); binU += units(1, c);
+      // Visible ids with the loaded neighbours: unknown neighbours open (Air) or closed (Fog).
+      uint16_t vOpen = 0, vClosed = 0; bool exOpen = false, exClosed = false; unsigned hist[BLOCK_COUNT] = {};
+      auto at = [&](int x, int y, int z) -> int {
+        if ((unsigned)x < 8 && (unsigned)y < 8 && (unsigned)z < 8) return subchunkGetVoxel(sc, x, y, z);
+        const int wy = sy * 8 + y;
+        if (wy < 0) return BLOCK_STONE;
+        if (wy >= active_world_h) return BLOCK_AIR;
+        const int lx = cx * 8 + x, lz = cz * 8 + z;
+        if (!known(lx >> 3, wy >> 3, lz >> 3) || lx < 0 || lz < 0) return 255;
+        return worldGetVoxel(lx, wy, lz);
+      };
+      static const int d6[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
+      for (int y = 0; y < 8; ++y) for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x) {
+        const int b = at(x, y, z);
+        if (b == BLOCK_AIR) { vOpen |= 1U; vClosed |= 1U; continue; }
+        ++hist[b];
+        bool o = false, cl = false;
+        for (auto &e : d6) {
+          const int n = at(x + e[0], y + e[1], z + e[2]);
+          if (n == BLOCK_AIR || n == BLOCK_GLASS) { o = cl = true; break; }
+          if (n == 255) o = true;
+        }
+        if (o) { vOpen |= (uint16_t)(1U << b); exOpen = true; }
+        if (cl) { vClosed |= (uint16_t)(1U << b); exClosed = true; }
+      }
+      int best = 0; for (int k = 1; k < BLOCK_COUNT; ++k) if (hist[k] > hist[best]) best = k;
+      if (!exOpen && best) vOpen |= (uint16_t)(1U << best);
+      if (!exClosed && best) vClosed |= (uint16_t)(1U << best);
+      const bool nbKnown = known(cx + 1, sy, cz) && known(cx - 1, sy, cz) && known(cx, sy + 1, cz) &&
+                           known(cx, sy - 1, cz) && known(cx, sy, cz + 1) && known(cx, sy, cz - 1);
+      const int wcx = ocx + cx, wcz = ocz + cz;
+      const uint64_t key = chunkKey(wcx, sy, wcz);
+      const int near = std::max(std::abs(cx - pcx), std::abs(cz - pcz));
+      // Terrain-height idea: visibility against the generated world around the chunk, recomputed when its
+      // contents change (an edit in the chunk); a new id it lacked is a promotion.
+      GenVis &G = g_genVis[key];
+      if (G.hash != h) {
+        const uint16_t gm = visibleMask([&](int x, int y, int z) -> uint8_t {
+          if ((unsigned)x < 8 && (unsigned)y < 8 && (unsigned)z < 8) return subchunkGetVoxel(sc, x, y, z);
+          return generatedVoxel(wcx * 8 + x, sy * 8 + y, wcz * 8 + z);
+        });
+        if (G.hash && (gm & ~G.mask)) g_genPromotions += 1;
+        G.hash = h; G.mask = gm;
+      }
+      int ig; genU += units(1, classifyIds(G.mask, ig));
+      for (int pi = 0; pi < NPOL; ++pi) {
+        Policy &P = g_pol[pi];
+        PolicyState &S = P.st[key];
+        if (S.lastFrame != g_frameNo - 1) { S = PolicyState{}; P.loads += 1; transient[pi] = std::max(transient[pi], (double)units(0, c)); }
+        S.lastFrame = g_frameNo;
+        const uint16_t vm = P.height ? G.mask : P.airMode ? vOpen : vClosed;
+        const bool safe = P.height || nbKnown;
+        if (S.bin) {
+          int cause = 0;
+          if (near <= P.radius) cause = 1;
+          else if (P.airMode && !safe) cause = 2;
+          else if (vm & ~S.rec) cause = 3;
+          if (cause) {
+            S.bin = false; transient[pi] = std::max(transient[pi], (double)units(0, c));
+            (cause == 1 ? P.promoNear : cause == 2 ? P.promoUnload : P.promoExpose) += 1;
+          }
+        }
+        int iv; const int cv = classifyIds(vm, iv);
+        if (!S.bin && near > P.radius && safe && (cv == C_UNI || cv == C_AIR1 || cv == C_TWO)) {
+          S.bin = true; S.rec = vm; P.demotions += 1; transient[pi] = std::max(transient[pi], 1.0);
+        }
+        unitsP[pi] += S.bin ? 1 : units(0, c);
+        if (S.bin) P.binResident += 1;
+      }
+    }
+  }
+  g_dataSum3 += data; g_exactUnits += exactU; g_binUnits += binU; g_genUnits += genU;
+  for (int pi = 0; pi < NPOL; ++pi) {
+    g_pol[pi].unitSum += unitsP[pi]; g_pol[pi].dataSum += data;
+    g_pol[pi].peak = std::max(g_pol[pi].peak, unitsP[pi] + transient[pi]);
+  }
+}
+
+static void policySurvey(int poolSlots, int cols, const char *label) {
+  std::fprintf(stderr, "[POLICY] %dx%d window, %d slots (%s), every preset, seeds 1 and 42, R0 path + build\n", cols, cols, poolSlots, label);
+  for (auto &P : g_pol) { P.st.clear(); P.unitSum = P.dataSum = P.peak = P.loads = P.demotions = P.promoNear = P.promoUnload = P.promoExpose = P.binResident = 0; }
+  g_genUnits = g_genPromotions = g_exactUnits = g_binUnits = g_frames3 = g_dataSum3 = 0;
+  g_policySample = policySample;
+  for (unsigned preset = 0; preset < PRESET_COUNT; ++preset) for (uint32_t seed : { 1u, 42u }) {
+    g_genVis.clear(); g_genCache.clear();
+    for (auto &P : g_pol) P.st.clear();
+    g_frameNo += 2;   // a new world: nothing resident last frame
+    Scene dummy;
+    if (!runPath((int)preset, seed, poolSlots, cols, dummy)) std::fprintf(stderr, "[POLICY] %s seed %u: new world failed\n", terrainName(preset), seed);
+  }
+  g_policySample = nullptr;
+  const double secs = g_frames3 * FRAME_MS / 1000.0, d = g_dataSum3;
+  std::fprintf(stderr, "[POLICY]   units per 100 data residents: today %.0f, binary everywhere %.0f, terrain-height buried + binary %.0f "
+               "(%.2f promotions/s from own edits)\n", 100 * g_exactUnits / d, 100 * g_binUnits / d, 100 * g_genUnits / d, g_genPromotions / secs);
+  for (auto &P : g_pol)
+    std::fprintf(stderr, "[POLICY]   %-12s units/100=%.0f binary share=%4.1f%% peak units=%.0f of %d | per second: loads %.2f "
+                 "demotions %.2f promotions %.2f (near %.2f, neighbour unload %.2f, exposure %.2f)\n", P.name,
+                 100 * P.unitSum / P.dataSum, 100 * P.binResident / P.dataSum, P.peak, poolSlots * 2, P.loads / secs,
+                 P.demotions / secs, (P.promoNear + P.promoUnload + P.promoExpose) / secs, P.promoNear / secs,
+                 P.promoUnload / secs, P.promoExpose / secs);
+}
+
 int main(int argc, char **argv) {
+  if (argc > 1 && !std::strcmp(argv[1], "policy")) {
+    policySurvey(76, 9, "the espemu Arduino run");
+    policySurvey(212, 12, "the espemu nosdk run");
+    return 0;
+  }
   genSurvey();
   if (argc > 1 && !std::strcmp(argv[1], "gen")) return 0;
   residentSurvey(149, 5, "the R0 104-slot control in 240 B slots, nothing evicted");
   residentSurvey(76, 9, "the espemu Arduino run");
   residentSurvey(212, 12, "the espemu nosdk run, 12x12 window");
+  policySurvey(76, 9, "the espemu Arduino run");
+  policySurvey(212, 12, "the espemu nosdk run");
   return 0;
 }
