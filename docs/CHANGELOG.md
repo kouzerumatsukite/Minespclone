@@ -1,3 +1,8 @@
+# V64cf — Load guards get their own render lab arena
+**Timestamp:** 2026-12-21 23:14 WITA (UTC+08:00)
+Follow-up to V64cb: the render lab engine gave the load guard block one of its two big arenas, so a 255-column window left the pool 17 slots (renderlab_world63_test) and the Chunk inspector RAM line still counted three bitmaps in the window. The block now has its own arena, the window arena drops the bitmaps, and the RAM line counts the block under Other allocations. Render lab only; firmware unchanged.
+Details: [V64cf_load-guards-renderlab.md](version_history/V64cf_load-guards-renderlab.md)
+
 # V64ce — Add double-tap forward sprint in Render Lab
 **Timestamp:** 2026-12-21 23:11 WITA (UTC+08:00)
 Sprint by double-tapping W or Up Arrow and holding the second press. On touch, tap the Forward button, then tap and hold it.
