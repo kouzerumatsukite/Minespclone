@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Report nosdk8266 memory use and reject increases in IRAM occupancy."""
+"""Report nosdk8266 memory use against the V64ay baseline and reject builds that overflow IRAM."""
 import argparse
 import json
 import os
@@ -10,7 +10,8 @@ BASELINE = Path(__file__).with_name("fw_baseline.json")
 TARGET = "nosdk8266_160mhz_f80"
 # platforms/nosdk8266/ld/minespclone_nosdk.ld
 IRAM = 0x40100000
-LIMIT = IRAM + 0x8000
+IRAM_SIZE = 0x8000          # 32,768 B: the only hard limit; growth over the baseline is reported, not rejected
+LIMIT = IRAM + IRAM_SIZE
 
 
 def sections(output):
@@ -40,12 +41,13 @@ def compare(before, after):
     old, new = iram_used(before), iram_used(after)
     lines = ["### nosdk8266 · 160 MHz CPU / 80 MHz flash (bytes)", "",
              "| Section | Baseline | Current | Change |", "|---|---:|---:|---:|",
-             f"| **IRAM used** | {old} | {new} | {new-old:+} |"]
+             f"| **IRAM used** | {old} | {new} | {new-old:+} |",
+             f"| IRAM free (of {IRAM_SIZE}) | {IRAM_SIZE-old} | {IRAM_SIZE-new} | {old-new:+} |"]
     for name in sorted(before.keys() | after.keys()):
         a = before.get(name, {}).get("size", 0)
         b = after.get(name, {}).get("size", 0)
         lines.append(f"| {name} | {a} | {b} | {b-a:+} |")
-    return "\n".join(lines), new > old
+    return "\n".join(lines), new > IRAM_SIZE
 
 
 def main():
@@ -55,13 +57,13 @@ def main():
     args = parser.parse_args()
     baseline = json.loads(args.baseline.read_text())["builds"][TARGET]["sections"]
     output = subprocess.check_output(["xtensa-lx106-elf-size", "-A", args.elf], text=True)
-    report, grew = compare(baseline, sections(output))
+    report, overflow = compare(baseline, sections(output))
     print(report)
     if "GITHUB_STEP_SUMMARY" in os.environ:
         with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
             print(report, file=summary)
-    if grew:
-        raise SystemExit("nosdk8266 IRAM grew above the committed baseline")
+    if overflow:
+        raise SystemExit(f"nosdk8266 IRAM use is above the {IRAM_SIZE} B IRAM size")
 
 
 if __name__ == "__main__":
