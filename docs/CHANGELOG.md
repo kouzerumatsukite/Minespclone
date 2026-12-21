@@ -1,3 +1,8 @@
+# V64cm — Survey closed window edges for far binary records
+**Timestamp:** 2026-12-22 00:53 WITA (UTC+08:00)
+Compare closed-edge Air and Fog policies with resident-neighbour and Height controls. Document storage savings and shift-related rebuilds on the host trace.
+Details: [V64cm_closed-window-edge-survey.md](version_history/V64cm_closed-window-edge-survey.md)
+
 # V64cl — Propose closed window edges for far binary subchunks
 **Timestamp:** 2026-12-21 23:43 WITA (UTC+08:00)
 Describe how to compare edge eligibility, memory savings and rebuilds during window shifts against the existing near and far survey.
