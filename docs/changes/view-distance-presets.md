@@ -20,7 +20,6 @@ Continue preserves the saved world width. Startup logs actual allocation.
 - Native save round-trip passed. Host residency benchmark matched the original baseline
   across 24 cases, including framebuffer hashes and streaming counters.
   Integrated host median frame-time ratio was 1.063 in one run.
-- Both WebAssembly builds passed. The full host suites encounter Windows
-  filesystem and diagnostic failures also observed on the original baseline.
+- Both WebAssembly builds passed. Native Plane trace and profiler checks cover interlaced rendering and persistent cache behavior.
 - TFT, OLED and dual-display device-host smoke tests passed.
-- Firmware compilation and physical device validation remain pending.
+- NoSDK8266 CI build passed the IRAM gate at 26,008 B versus 28,756 B baseline. Physical device validation remains pending.

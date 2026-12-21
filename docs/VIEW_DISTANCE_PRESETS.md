@@ -1,6 +1,6 @@
 # Device view distance presets
 
-Design handoff · proposed against V64bj · implementation in progress
+Implementation integrated · engine foundation from PR #94
 
 ## Implementation status
 
@@ -38,9 +38,21 @@ path and run in separate directories because it replaces `./saves`.
 
 Focused host tests cover wide coordinates, 255/256/512 steps, allocation
 failure, PSRAM fallback, legacy migration, Custom restoration and menu locks.
-TFT/OLED snapshots and WASM builds pass. Full host suites encounter existing
-Windows filesystem and diagnostic failures. Firmware builds, IRAM/stack
-measurements, physical TFT/OLED behavior and PSRAM performance remain pending.
+TFT/OLED snapshots, device-host smoke tests and both WASM builds pass.
+The nosdk8266 CI build at 160 MHz / 80 MHz flash used 26,008 B IRAM
+versus 28,756 B in the committed firmware baseline. BSS decreased
+1,528 B and flash text increased 7,968 B. The alternate Plane AoS
+implementation remains in flash to retain IRAM headroom. Its device
+frame time needs measurement.
+
+Integration review corrected a null residency summary during early menu
+startup, interlaced Plane trace comparisons, and the eight-row Engine
+Settings limit. Window width remains editable through View Distance in
+Custom and in New World setup.
+
+Physical TFT/OLED behavior, peak heap and stack use, streaming under
+memory pressure, and ESP32 PSRAM performance remain to be validated.
+The complete Linux host and JavaScript checks run in PR CI.
 The engine handoff records source-based metadata costs and host timings.
 
 Give players one View Distance selector. Maximize the continuous terrain they can see with the pool the device can already afford. A player walking or digging still needs reliable footing. A quick turn should recover without repeatedly discarding and reloading the same terrain.
