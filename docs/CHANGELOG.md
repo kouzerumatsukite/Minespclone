@@ -1,3 +1,8 @@
+# V64bf — Reuse unchanged firmware and WASM when deploying Pages
+**Timestamp:** 2026-12-21 15:17 WITA (UTC+08:00)
+HTML, CSS and docs changes can deploy without recompiling firmware or browser runtimes; Pages verifies durable CI bundles and preserves their original build versions.
+Details: [V64bf_selective-pages-builds.md](version_history/V64bf_selective-pages-builds.md)
+
 # V64be — Render Lab opens at 4× and groups inspectors on the right
 **Timestamp:** 2026-12-21 15:05 WITA (UTC+08:00)
 Render Lab defaults to 4× without changing saved zoom choices, and right-aligns the Ray and Chunk inspector buttons as a group.

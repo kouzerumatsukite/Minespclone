@@ -1,7 +1,7 @@
----
-title: Reuse unchanged firmware and WASM when deploying Pages
-summary: HTML, CSS and docs changes can deploy without recompiling firmware or browser runtimes; Pages verifies durable CI bundles and preserves their original build versions.
----
+# V64bf — Reuse unchanged firmware and WASM when deploying Pages
+
+**Timestamp:** 2026-12-21 15:17 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The Pages workflow still runs after automatic version assignment. It pins a single source revision, then checks the input fingerprint of each of the six firmware and three WASM targets. If the deployed catalog points to a matching GitHub Release bundle and its length, SHA-256, archive contents, and build metadata verify, the compiler job is skipped. Changed or missing targets build from source. A failed build blocks deployment rather than silently publishing stale binaries.
 
 The first deployment seeds the bundle catalog. After that, a Render Lab HTML or CSS edit and its automatic version bump can reuse all nine bundles. Shared engine source changes rebuild all dependent targets. Native and WASM recipe changes rebuild affected targets. Keep the input lists in `tools/pages_bundles.py` current when moving build inputs. The generated version define is excluded from those fingerprints, but other changes to the version header are not. If needed, dispatch the Pages workflow on main with **force_rebuild** to rebuild every bundle (for example after a runner/toolchain refresh).
