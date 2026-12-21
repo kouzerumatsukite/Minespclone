@@ -442,6 +442,10 @@ The [current types](../firmware/minespclone/types.h) use all four two-bit reside
 3. Round-trip all 512 IDs, masks and summaries. Include heights 0 and 8, mixed heights, invalid codes, slot collisions, caves, overhangs and saved edits. Exercise digging a hole, adding a second material, allocation failure, eviction of a sibling record, ring shifts and save/reload. Acquire and verify any replacement before changing ownership. On failure preserve the old data and defer the edit. Keep the save format unchanged.
 4. Only prototype formats with a net benefit. Check ray and frame parity, physics, edit latency, p95 frame time and ESP8266 heap and IRAM costs. Report host estimates separately from firmware builds and board measurements.
 
+### Inline 8-bit host results
+
+The [inline survey](INLINE8_SURVEY.md) compares direct 4+4, direct 5+3, palette and wide references with spare-code and column alternatives. Direct 5+3 with two-bit tags is the first prototype candidate. Firmware integration and device measurements remain pending.
+
 ## Suggested investigation order
 
 The material survey and first pressure test are complete. Start the next storage experiment with the [120-byte pool implementation handoff](#120-byte-pool-implementation-handoff). The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
