@@ -1,3 +1,13 @@
+# V64cr — Plan a host survey of surface binary and sparse exceptions
+**Timestamp:** 2026-12-22 03:53 WITA (UTC+08:00)
+Proposed two exact 120-byte layouts and a comparison against direct inline storage. Checked the bit budgets with synthetic field round trips.
+Details: [V64cr_surface-binary-survey.md](version_history/V64cr_surface-binary-survey.md)
+
+# V64cq — Survey inline cutoff storage on the host
+**Timestamp:** 2026-12-22 03:49 WITA (UTC+08:00)
+Compare 8-bit cutoff encodings and column records on the host and in standalone ESP8266 benchmarks. Game firmware remains unchanged.
+Details: [V64cq_inline8-survey.md](version_history/V64cq_inline8-survey.md)
+
 # V64cp — Plan the first 120-byte pool implementation steps
 **Timestamp:** 2026-12-22 01:50 WITA (UTC+08:00)
 Documented host ownership tests, a bounded relocation experiment and the reference layout checks needed before device integration.
