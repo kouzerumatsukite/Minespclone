@@ -1,7 +1,7 @@
----
-title: Render Lab split panels and zoom buttons
-summary: Render Lab lays the console, viewport, Ray inspector and Chunk inspector out as two resizable groups with three drag splitters, and the Screen size slider becomes zoom buttons (1×..8× and Fit). Web page only; JavaScript tests pass with the existing WASM.
----
+# V64bd — Render Lab split panels and zoom buttons
+
+**Timestamp:** 2026-12-21 13:39 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Render Lab's play area is now two groups side by side: serial console and viewport on the left,
 Ray inspector and Chunk inspector on the right. Three splitters set the widths (left pair, the two
 groups, right pair) by pointer drag or the arrow keys, kept between 15 % and 85 % and saved in

@@ -1,3 +1,8 @@
+# V64bd — Render Lab split panels and zoom buttons
+**Timestamp:** 2026-12-21 13:39 WITA (UTC+08:00)
+Render Lab lays the console, viewport, Ray inspector and Chunk inspector out as two resizable groups with three drag splitters, and the Screen size slider becomes zoom buttons (1×..8× and Fit). Web page only; JavaScript tests pass with the existing WASM.
+Details: [V64bd_renderlab-split-layout.md](version_history/V64bd_renderlab-split-layout.md)
+
 # V64bc — ESP8266 emulator web page
 **Timestamp:** 2026-12-21 07:36 WITA (UTC+08:00)
 Added an Emulator page that loads real ESP8266 firmware binaries through espemu, with displays, UART, debugger, profiler, GPIO, and local-file controls.
