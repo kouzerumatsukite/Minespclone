@@ -118,6 +118,42 @@ At 9×9 with 76 slots the pool is tighter, so fewer chunks have all their neighb
 - **Height.** Judging buried against the generated terrain needs no neighbour to be resident and never reacts to loads or unloads. It saves the most (224 → 155 at R = 1) with the fewest rebuilds. It still has to honour saved edits in neighbouring chunks, and with R = 1 an edit on the far border of the next column could reach a chunk two columns away; R = 2 rules that out.
 - **Peak.** The conversion in flight (the new record allocated before the old one is freed) stayed within the pool in every run; the pool was full anyway, so the peak tracks the pool size.
 
+### Closed window edges for far binary records
+
+Proposed follow-up to [PR #114](https://github.com/kouzerumatsukite/Minespclone/pull/114). Can more far subchunks fit in one 120-byte unit if the visibility check ignores faces pointing out of the active XZ window?
+
+A straight ray that starts inside the window and terminates on exit cannot enter a voxel through the outward face of the perimeter. Use this fact only when classifying materials for distant rendering. An edge subchunk still loads full, must lie outside the near ring and must fit the existing two-ID rule, including air. Continue to protect collisions, edits and saves with full data.
+
+For a square of side N, the perimeter contains 4N − 4 columns. That is 32 of 81 at 9×9 and 44 of 144 at 12×12. These counts describe the opportunity. The survey should count how many resident records actually become eligible.
+
+#### Face classification
+
+| Adjacent cell | How to classify the face |
+| --- | --- |
+| Beyond the horizontal window | Treat this face as closed and waive its neighbour residency check. At a corner this applies to both outward faces. |
+| Inside the window, resident | Use the existing voxel rule. Air or glass exposes the face. |
+| Inside the window, unknown | Keep the current eligibility and promotion rules for the selected Air or Fog policy. |
+| Above or below the world | Preserve air above and solid below. |
+
+In [policySample](../tests/cpp/subchunk_kinds_survey.cpp), classify XZ bounds **before** ring lookup. The current `known` predicate returns false for both a missing interior neighbour and an out-of-window neighbour. Track those cases separately. Update both `nbKnown` and the visible-ID masks. Changing only the residency gate leaves outward faces exposed under Air. Returning true from `known` alone could send invalid coordinates to `worldGetVoxel`. Keep the boundary rule local to the survey's classification logic.
+
+#### When the ring shifts
+
+For a shift of one column toward +X, the old east edge moves from local X = N − 1 to N − 2. Its +X face now borders the incoming column. Under Air, a still-unloaded incoming neighbour can expose that face immediately. Under Fog, recheck when the neighbour becomes visible. Loading air or glass can expose a previously hidden material even without a player edit.
+
+- Track records by world coordinates across shifts. Recheck the retained strip that lost boundary protection on each moved axis. Handle both signs and deduplicate the corner on a diagonal shift. Follow each completed axis in [shiftWorldRingImpl](../firmware/minespclone/world.h), including a partial shift if saving the next outgoing strip fails.
+- Keep the binary record only while the existing policy permits it and its palette covers every newly visible ID. A new ID can require reconstruction even if the resulting palette still fits two IDs. Count the rebuild and any immediate demotion.
+- For a later renderer prototype, restore from authoritative terrain plus saved edits before exposing an invalid face. If restoration fails, keep that cell unavailable and retry. Preserve the old data until replacement succeeds. A one-column shift touches O(N) boundary columns per axis. Record reconstruction cost separately.
+
+#### Survey handoff
+
+Extend part 3 of `tests/cpp/subchunk_kinds_survey.cpp` first. Keep the original policies as controls and add a closed-edge variant for each combination of R = 1 or 2 and Unknown Air or Fog. Reuse the same resident trace, presets, seeds 1 and 42, and the 9×9 / 76-slot and 12×12 / 212-slot runs. Keep the Height result as a separate comparison. Run `./subchunk_kinds_survey policy` from an isolated working directory.
+
+1. Reproduce the 12×12 R = 1 controls of 189 units per 100 residents under Air and 179 under Fog. Compare each variant against its matching control.
+2. Report binary share, newly eligible edge residents, units per 100 residents, peak units during conversion and promotions per second. Separate former-edge rebuilds from approach, ordinary neighbour unloads and edits. Record the worst burst per shift as well as the average.
+3. Include a corner, a diagonal shift, a reversal and a saved edit that exposes a third material across the old edge. Check that an unknown cell one column inside the window still follows the original policy.
+4. Decide whether the saved units justify the extra rebuilds. The survey models storage on an existing trace. A later prototype should compare RGB565 frames against full records through the same shifts, measure p95 frame time and verify allocation failure recovery before enabling this in firmware.
+
 ## 4. Walk sideways from a ray hit
 
 Trace a pixel from the camera. When it hits a voxel, try walking right along the scanline while adjacent rays still intersect that voxel. At the first miss, trace again from the camera. If that fresh trace finds a nearer voxel whose footprint extends left into pixels already painted, walk left to repair those pixels, then resume right.
