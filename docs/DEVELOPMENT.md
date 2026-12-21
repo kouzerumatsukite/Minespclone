@@ -28,6 +28,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | Item | Track | Status |
 |---|---|---|
 | 🟡 ESP8266 Hardware Emulator page: boots real compiled `.bin` firmware through the espemu WebAssembly worker, with local-file/drag-and-drop loading, prebuilt-build selection, TFT/OLED display controls, UART console, debugger/profiler/GPIO panes, and unified navigation. | Web / espemu | implementation written; Chromium load, worker origin, firmware boot, symbols, and debugger events pending |
+| VNEXT: Render Lab defaults to 4× without resetting saved zoom, and right-aligns the Ray and Chunk inspector toolbar buttons. | Render Lab | Chromium smoke at 1440 px and 360 px; no engine or firmware changes |
 | V64bd: Render Lab panels in two resizable groups (console + viewport, Ray + Chunk inspectors) with three saved splitters; Zoom buttons 1×..8× and Fit replace the Screen size slider. | Render Lab | JavaScript tests pass with the existing WASM; not yet checked in a browser |
 | V64ba Refactor v2 Phase 1 centralizes the application include order in `minespclone_app.h` and firmware paths in `tools/paths.py`. | Firmware / tools | No files moved. Compare images with the same version and build timestamp. Board validation pending. |
 | V64az Refactor v2 Phase 0 adds host, JavaScript and nosdk8266 checks to every PR. The V64ay baseline covers six targets. | CI / firmware | Compare nosdk8266 IRAM against 28,756 B. Arduino ESP8266 has only 35 B left. No files moved. |

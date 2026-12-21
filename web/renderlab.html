@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css">
+<link rel="stylesheet" href="renderlab.css?v=VNEXT">
 </head>
 <body>
 <div class="app">
@@ -104,12 +104,14 @@
     <div class="group zoom-controls" role="group" aria-label="Screen zoom">
       <span class="label" aria-hidden="true">Zoom</span>
       <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
-      <button id="zoomLabel" type="button" aria-pressed="false" title="Toggle fit to panel width">2×</button>
+      <button id="zoomLabel" type="button" aria-pressed="false" title="Toggle fit to panel width">4×</button>
       <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
     </div>
     <input type="checkbox" id="showPlot" checked hidden>
-    <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab" title="Show or hide the ray inspector">Ray inspector</button>
-    <button type="button" id="chunkToggle" aria-pressed="false" aria-controls="chunkLab" title="Show or hide the chunk inspector">Chunk inspector</button>
+    <div class="play-inspector-toggles" role="group" aria-label="Inspectors">
+      <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab" title="Show or hide the ray inspector">Ray inspector</button>
+      <button type="button" id="chunkToggle" aria-pressed="false" aria-controls="chunkLab" title="Show or hide the chunk inspector">Chunk inspector</button>
+    </div>
   </div>
 
   <div id="playLayout">
@@ -1815,9 +1817,9 @@ $('showPlot').onchange = () => {
   refreshLive();
 };
 const zoomStorageKey = 'minespclone:renderlab:zoom';
-const zoomMin = 1, zoomMax = 8;
+const zoomMin = 1, zoomMax = 8, defaultZoom = 4;
 const zoomOut = $('zoomOut'), zoomLabel = $('zoomLabel'), zoomIn = $('zoomIn');
-let viewZoom = 2;
+let viewZoom = defaultZoom;
 try {
   const savedZoom = localStorage.getItem(zoomStorageKey);
   if (savedZoom === 'fit') viewZoom = 'fit';
@@ -1862,7 +1864,7 @@ function setViewZoom(next) {
   applyViewZoom();
 }
 zoomOut.onclick = () => setViewZoom(nextZoom(-1));
-zoomLabel.onclick = () => setViewZoom(viewZoom === 'fit' ? 2 : 'fit');
+zoomLabel.onclick = () => setViewZoom(viewZoom === 'fit' ? defaultZoom : 'fit');
 zoomIn.onclick = () => setViewZoom(nextZoom(1));
 window.addEventListener('resize', refreshZoomButtons);
 applyViewZoom();

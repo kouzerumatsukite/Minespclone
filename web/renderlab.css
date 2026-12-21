@@ -415,6 +415,7 @@ input[type="checkbox"] {
 .status-message { flex: 1; min-width: 0; }
 #status { display: inline; font-weight: 700; }
 .play-slider-bar { flex-wrap: wrap; }
+.play-inspector-toggles { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-inline-start: auto; max-width: 100%; }
 .zoom-controls { display: inline-flex; align-items: center; gap: 6px; flex-wrap: nowrap; }
 .zoom-controls .label { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; margin-right: 2px; }
 .zoom-controls button { min-width: 32px; }
