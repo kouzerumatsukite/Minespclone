@@ -8,7 +8,7 @@ import subprocess
 
 BASELINE = Path(__file__).with_name("fw_baseline.json")
 TARGET = "nosdk8266_160mhz_f80"
-# nosdk8266/ld/minespclone_nosdk.ld
+# platforms/platforms/nosdk8266/ld/minespclone_nosdk.ld
 IRAM = 0x40100000
 LIMIT = IRAM + 0x8000
 
@@ -50,7 +50,7 @@ def compare(before, after):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("elf", type=Path, nargs="?", default=Path("nosdk8266/build/minespclone_nosdk.elf"))
+    parser.add_argument("elf", type=Path, nargs="?", default=Path("platforms/nosdk8266/build/minespclone_nosdk.elf"))
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     args = parser.parse_args()
     baseline = json.loads(args.baseline.read_text())["builds"][TARGET]["sections"]

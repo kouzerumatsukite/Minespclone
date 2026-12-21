@@ -1,6 +1,6 @@
 # Refactor v2 — restructuring plan and agent handoff
 
-**Status:** Phase 0 merged in V64az. Phase 1 shares the application include order and firmware paths. The layout inventory below describes the original V64am plan.
+**Status:** Phase 0 merged in V64az. Phase 1 shares the application include order and firmware paths. Phase 2 moves build scripts and ports, removes generated output, and stages Pages deployment. The layout inventory below describes the original V64am plan.
 **Owner decisions:** open, see [Owner decisions](#owner-decisions). Phases 0 and 1 do not depend on them; later phases name the decision they wait on.
 
 This file is the brief for any agent that picks up a Refactor v2 phase. Read **Ground rules**, then only the phase you were given.
@@ -25,16 +25,16 @@ For each firmware build, save `xtensa-*-size -A` of the ELF (IRAM, DRAM, flash p
 | --- | --- | --- |
 | Arduino ESP8266 160 MHz | `pio run -e esp8266_160mhz -d firmware/minespclone` or arduino-cli | section sizes |
 | Arduino ESP32 (core 3.x and 2.x) | PlatformIO envs in `firmware/minespclone/platformio.ini` | section sizes |
-| nosdk8266 | `MAIN_MHZ=160 ./nosdk8266/build-nosdk.sh` | section sizes + `.bin` SHA-256 |
-| nonos8266 | `./nonos8266/build-nonos.sh` | section sizes + `.bin` SHA-256 |
-| nosdk32 | `./nosdk32/build-nosdk32.sh` | section sizes + `.bin` SHA-256 |
+| nosdk8266 | `MAIN_MHZ=160 ./platforms/nosdk8266/build-nosdk.sh` | section sizes + `.bin` SHA-256 |
+| nonos8266 | `./platforms/nonos8266/build-nonos.sh` | section sizes + `.bin` SHA-256 |
+| nosdk32 | `./platforms/nosdk32/build-nosdk32.sh` | section sizes + `.bin` SHA-256 |
 
 [The V64ay baseline](../tools/fw_baseline.json) records mapped ELF sections from the six Pages symbol archives at `0cc7a82`. Each archive and each bare-metal image was checked against that deployment’s manifest. The Arduino ESP8266 image uses 32,733 bytes across `.text` and `.text1`, leaving **35 bytes** of IRAM.
 
 To reproduce the nosdk8266 comparison, use the Debian Xtensa packages listed in `AGENTS.md` and run from the repository root:
 
 ```bash
-SOURCE_DATE_EPOCH=1797790495 MAIN_MHZ=160 FLASH_MHZ=80 IRAM_TIER=3 ./nosdk8266/build-nosdk.sh
+SOURCE_DATE_EPOCH=1797790495 MAIN_MHZ=160 FLASH_MHZ=80 IRAM_TIER=3 ./platforms/nosdk8266/build-nosdk.sh
 python3 tools/fw_sizes.py
 ```
 
@@ -60,9 +60,9 @@ The timestamp matches the reference firmware's embedded build time. For byte com
 
 **Who depends on the flat path.**
 
-- The six-header list is copied into `nosdk8266/main.cpp`, `nonos8266/main.cpp`, `nosdk32/main.cpp`, `desktop/device_host.h` and seven tests in `tests/ui` and `tests/cpp`.
+- The six-header list is copied into `platforms/nosdk8266/main.cpp`, `platforms/nonos8266/main.cpp`, `platforms/nosdk32/main.cpp`, `desktop/device_host.h` and seven tests in `tests/ui` and `tests/cpp`.
 - About 40 host tests include single headers as `../../firmware/minespclone/<file>.h`.
-- `nosdk8266/build-nosdk.sh` / `.bat`, `nonos8266/build-nonos.sh` / `.bat` and `nosdk32/build-nosdk32.sh` pass `-I firmware/minespclone`.
+- `platforms/nosdk8266/build-nosdk.sh` / `.bat`, `platforms/nonos8266/build-nonos.sh` / `.bat` and `platforms/nosdk32/build-nosdk32.sh` pass `-I firmware/minespclone`.
 - `firmware/minespclone/firmware_version.h` is read by `tools/release_bump.py`, `tests/cpp/release_bump_test.sh`, `.github/workflows/changes-check.yml`, `version-bump.yml`, `static.yml` and `tests/ui/run.sh`.
 - `tests/ui/run.sh` greps `firmware/minespclone/*.h` (a flat glob) for the PROGMEM and literal-copy rules.
 - `tools/gen_code_map.py` keeps one description per file path.
@@ -73,9 +73,9 @@ The timestamp matches the reference firmware's embedded build time. For byte com
 | --- | --- | --- |
 | Arduino IDE / arduino-cli | `firmware/minespclone/minespclone.ino` | Sketch folder named like the `.ino`. Only the root and `src/` are documented as part of a sketch (today's `fonts/` works, so real behaviour is wider, but do not rely on it) |
 | PlatformIO (CI) | `firmware/minespclone/platformio.ini`, `src_dir = .` | Any subfolder works; CI cache keys hash the `platformio.ini` path |
-| nosdk8266, nonos8266, nosdk32 | `build-*.sh` + `main.cpp` | `-I firmware/minespclone`; `nosdk32/shim/FS.h` includes `../../nosdk8266/littlefs/lfs.h` |
-| Simulator wasm | `build-sim.sh` → `web/sim_main.cpp` → `desktop/device_host.h` | Run from repo root; writes `web/sim.js`, `web/sim.wasm` |
-| Render lab wasm | `build-wasm.sh` → `engine/simulator.cpp` | Writes `web/engine.wasm`; **Pages serves the committed copy**, no Pages job builds it |
+| nosdk8266, nonos8266, nosdk32 | `build-*.sh` + `main.cpp` | `-I firmware/minespclone`; `platforms/nosdk32/shim/FS.h` includes `../../platforms/nosdk8266/littlefs/lfs.h` |
+| Simulator wasm | `scripts/build-sim.sh` → `web/sim_main.cpp` → `desktop/device_host.h` | Run from repo root; writes `web/sim.js`, `web/sim.wasm` |
+| Render lab wasm | `scripts/build-wasm.sh` → `engine/simulator.cpp` | Writes `web/engine.wasm`; **Pages serves the committed copy**, no Pages job builds it |
 | Host tests | `tests/ui/run.sh` (bash), one `g++` line per `tests/cpp` program | Run from repo root with `-I.` |
 | Pages | `.github/workflows/static.yml` | Builds 6 firmware sets and both simulators, then uploads the **whole repo** (`path: .`) |
 
@@ -119,8 +119,8 @@ Folder names wait on owner decision **D1**.
 ```
 README.md  AGENTS.md  LICENSE  .gitignore  index.html (Pages redirect)
 .github/  docs/  firmware/  desktop/  engine/  web/  tests/  tools/  examples/
-platforms/  nosdk8266/  nonos8266/  nosdk32/      moved together (nosdk32 reaches into nosdk8266/littlefs)
-scripts/    build-sim.*  build-wasm.*  build_sim_nosdk.sh  run-builder.*  run-webserver.bat
+platforms/  platforms/nosdk8266/  platforms/nonos8266/  platforms/nosdk32/      moved together (nosdk32 reaches into platforms/nosdk8266/littlefs)
+scripts/    build-sim.*  build-wasm.*  scripts/build_sim_nosdk.sh  run-builder.*  scripts/run-webserver.bat
 tools/bench/px1_bench_min.cpp                     today's root bench.cpp
 ```
 
@@ -142,7 +142,7 @@ tools/bench/px1_bench_min.cpp                     today's root bench.cpp
 - **Goal:** the include order lives in one file, so moving headers later touches one list.
 - **Steps:**
   - Create `firmware/minespclone/minespclone_app.h` holding today's six includes in order. It moves to `src/` in Phase 3.
-  - `minespclone.ino`, `nosdk8266/main.cpp`, `nonos8266/main.cpp`, `nosdk32/main.cpp`, `desktop/device_host.h` and the tests that include the six-header list include it instead. The streaming-diagnostics `#define` that must sit above the includes stays where it is, before the new include.
+  - `minespclone.ino`, `platforms/nosdk8266/main.cpp`, `platforms/nonos8266/main.cpp`, `platforms/nosdk32/main.cpp`, `desktop/device_host.h` and the tests that include the six-header list include it instead. The streaming-diagnostics `#define` that must sit above the includes stays where it is, before the new include.
   - Add `tools/paths.py` (`FIRMWARE_DIR`, `VERSION_H`) and use it in `release_bump.py`, `gen_code_map.py`, `list_includes.py`, `list_functions.py`. In the workflows and `run.sh`, read the version header path from one variable at the top.
 - **Check:** all firmware builds match the baseline section sizes and bare-metal hashes; host tests green; `release_bump.py --dry-run` works.
 
@@ -151,7 +151,7 @@ tools/bench/px1_bench_min.cpp                     today's root bench.cpp
 - **Waits on:** D2 (assets), D3 (desktop `.exe`). The script and port moves can go first.
 - **Steps:**
   - Move root build/run scripts into `scripts/`, the three ports into `platforms/` (together), `bench.cpp` into `tools/bench/`. Update `static.yml`, `build-wasm.yaml`, `tools/builder_server.py`, the READMEs, `AGENTS.md`, `docs/ESP8266_TARGETS_AND_TOOLING.md`.
-  - Add a render-lab job to `static.yml` that runs `build-wasm.sh` and hands `web/engine.wasm` to the deploy job, as the simulator jobs already do.
+  - Add a render-lab job to `static.yml` that runs `scripts/build-wasm.sh` and hands `web/engine.wasm` to the deploy job, as the simulator jobs already do.
   - Then remove committed output and gitignore it: `web/engine.wasm`, `web/sim.wasm`, `web/sim.js`, `desktop/*.exe`, `tools/device_ui_canvas_preview.exe`, `saves/`, `desktop/saves/`, `desktop/device_data/`, `archives/`, `tests/results/`.
   - Change the Pages deploy to upload a staged folder (`web/`, `docs/`, `index.html`, `web/prebuilt/`) instead of `path: .`.
 - **Check:** a test deploy loads Home, Simulator, Render Lab, Map, Flasher and Docs; firmware hashes unchanged.
@@ -234,8 +234,8 @@ Each is open until the owner answers; the suggestion is only a default.
 | ID | Decision | Suggestion | Blocks |
 | --- | --- | --- | --- |
 | D1 | Folder names under `src/` | `core`, `world`, `render`, `oled`, `ui`, `log`, `net`, `usb`, `app` | Phase 3 |
-| D2 | `assets/` (8.1 MB, unreferenced): delete, or keep chosen images in `docs/images/` | Keep only images a doc links to | Phase 2 (assets part) |
-| D3 | Where Windows users get desktop `.exe` files | GitHub Release or Actions artifact | Phase 2 (`.exe` part) |
+| D2 | `assets/` (8.1 MB, unreferenced): delete, or keep chosen images in `docs/images/` | Keep all owner photos in `assets/` | Resolved |
+| D3 | Where Windows users get desktop `.exe` files | GitHub Actions artifact | Resolved |
 | D4 | Rewrite git history to shrink clones | No | — |
 | D5 | Version-tag comments: keep reason and drop tag / drop entirely / leave | Keep reason, drop tag, keep hardware-fault tags | Phase 6 |
 | D6 | `device_ui.h` cut points | Table in Phase 4 | Phase 4 (`device_ui.h`) |
@@ -247,7 +247,7 @@ Each is open until the owner answers; the suggestion is only a default.
 | --- | --- | --- |
 | 0 Safety net | Merged in V64az. | [#75](https://github.com/kouzerumatsukite/Minespclone/pull/75) |
 | 1 One entry header | Implemented. Desktop keeps its own loop driver. | This PR |
-| 2 Repo root and committed output | not started | |
+| 2 Repo root and committed output | Implemented. Assets kept as owner photos. Windows executables come from Actions artifacts. | This PR |
 | 3 Firmware folders | not started | |
 | 4 Header splits | not started | |
 | 5 Globals | not started | |

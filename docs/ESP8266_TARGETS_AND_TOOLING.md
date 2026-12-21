@@ -38,7 +38,7 @@ Key takeaway: Arduino ESP8266 sits only **713 B** below the 32 KiB IRAM ceiling.
 
 ## 2. `nonos8266` Implementation Notes & Solved Pitfalls
 
-Files added under `nonos8266/` (`nonos_boot.c`, `main.cpp`, `build-nonos.sh`, `build-nonos.bat`, `README.md`, and shims `Arduino.h`, `ESP8266WiFi.h`, `ESPAsyncWebServer.h`, `user_config.h`, `user_interface.h`):
+Files added under `platforms/nonos8266/` (`nonos_boot.c`, `main.cpp`, `build-nonos.sh`, `build-nonos.bat`, `README.md`, and shims `Arduino.h`, `ESP8266WiFi.h`, `ESPAsyncWebServer.h`, `user_config.h`, `user_interface.h`):
 
 1. **Object naming for `.irom0.text`:** `eagle.app.v6.common.ld.h` places `*.c.o` and `*.cpp.o` (not plain `*.o`) into `.irom0.text`. Naming compiled objects `*.c.o` / `*.cpp.o` keeps flash-attributed code out of `.text1` IRAM.
 2. **DRAM ceiling (`NONOS_HEAP_END`):** `dram0_0_seg` is `0x3FFE8000..0x3FFFC000` (80 KiB); `0x3FFFC000..0x40000000` (16 KiB) is reserved for ETS/ROM RAM and stack. The unified coalescing heap allocator in `nonos_boot.c` caps at `0x3FFFC000`.
@@ -62,7 +62,7 @@ All three targets were test-booted as 4 MiB flash images in [`digitake/esp8266-e
 
 - On Arduino ESP8266, `xtensa-lx106-elf-addr2line` decoded the Soft WDT `epc1=0x4024f157` to `lgfx::v1::Bus_SPI::wait_spi()` — expected because `esp8266emu` does not emulate the HSPI peripheral busy bit clearing.
 - On `nosdk8266`, the emulator logged two harmless calls to unimplemented ROM `0x400072d8` (`rom_i2c_writeReg_Mask` for BBPLL/160 MHz setup) and proceeded cleanly through `setup()` and LittleFS.
-- **HSPI + virtual ST7735 patch (`tools/esp8266emu-hspi-st7735.patch`):** Adding SPI1 (`0x60000100`) completion and a virtual `128x128` RGB565 ST7735 decoder (`--st7735-dc 5 --st7735-cs 4 --st7735-out screen.ppm`) unblocks TFT init so both `nosdk8266` (`253,345 B` HSPI TX, `86,124` pixels) and `nonos8266` (`254,502 B` HSPI TX, `86,122` pixels) boot all the way through splash draw and full main menu rendering. It also caught and fixed a `nosdk8266` linker bug (`nosdk8266/ld/minespclone_nosdk.ld` missing `.ctors`, which left `LGFX` `pin_dc_=0` instead of GPIO `5`).
+- **HSPI + virtual ST7735 patch (`tools/esp8266emu-hspi-st7735.patch`):** Adding SPI1 (`0x60000100`) completion and a virtual `128x128` RGB565 ST7735 decoder (`--st7735-dc 5 --st7735-cs 4 --st7735-out screen.ppm`) unblocks TFT init so both `nosdk8266` (`253,345 B` HSPI TX, `86,124` pixels) and `nonos8266` (`254,502 B` HSPI TX, `86,122` pixels) boot all the way through splash draw and full main menu rendering. It also caught and fixed a `nosdk8266` linker bug (`platforms/nosdk8266/ld/minespclone_nosdk.ld` missing `.ctors`, which left `LGFX` `pin_dc_=0` instead of GPIO `5`).
 - **Gameplay in the emulator (V63ht, 2026-12-17):** the patch still applies cleanly to `digitake/esp8266-emulator` `c4c840d`. With the `--script` key sequence in `AGENTS.md` (serial Enter / `s` presses through Play Game → New World → Start New World), both `arduino_esp8266` and `nosdk8266` builds of V63ht left the menus and rendered gameplay with clouds on the virtual ST7735. After 30 emulated seconds the Arduino build reported about 9.5 FPS in its UART log (`7,461,556 B` HSPI TX, `3,232,328` pixels) and `nosdk8266` 13–15 FPS (`8,662,117 B`, `3,518,801` pixels). These FPS figures are emulated time only, not hardware speed. The horizontal combing on hills in a still capture is the default interlaced LCD mode.
 
   Virtual ST7735 captures (128x128, shown at 3x):
@@ -93,7 +93,7 @@ All three targets were test-booted as 4 MiB flash images in [`digitake/esp8266-e
 
 ---
 
-## 5. Cross-Platform Local Web Builder (`tools/builder_server.py`, `run-builder.bat`, `run-builder.sh`)
+## 5. Cross-Platform Local Web Builder (`tools/builder_server.py`, `scripts/run-builder.bat`, `scripts/run-builder.sh`)
 
 - Pure Python 3 standard library local bridge (`http://127.0.0.1:8266/web/flasher.html`) for **Windows, Linux, and macOS**.
 - Auto-detects installed toolchains (`nosdk8266`, `nonos8266`, `arduino_esp8266`) and `esp8266emu`, streams live build logs, converts outputs to ready-to-flash `.bin` images, and automatically loads the built `.bin` into `web/flasher.html` for one-click flashing or emulator testing.
@@ -111,10 +111,10 @@ All three targets were test-booted as 4 MiB flash images in [`digitake/esp8266-e
 
 With [`kouzerumatsukite/espemu`](https://github.com/kouzerumatsukite/espemu) (formerly `esp8266-emulator-gui`), Minespclone can be profiled live with both **CPU Hotspots** (`prof cpu 1`) and **Flash iCache Call-Stack Miss Hotspots** (`prof icache 1`) and inspected in the **Web UI Debugger** (`gui/server.py` / WASM):
 
-1. **Demangled symbol map (`nosdk8266`):** build `MAIN_MHZ=160 FLASH_MHZ=40 ./nosdk8266/build-nosdk.sh` and either load `nosdk8266/build/minespclone_nosdk.map` / `.elf` directly in the Web UI **Profilers** card (`.map/.elf…`), or emit a demangled C++ map via `xtensa-lx106-elf-nm -C -n nosdk8266/build/minespclone_nosdk.elf` and load it on stdin with `symmap <path>`.
+1. **Demangled symbol map (`nosdk8266`):** build `MAIN_MHZ=160 FLASH_MHZ=40 ./platforms/nosdk8266/build-nosdk.sh` and either load `platforms/nosdk8266/build/minespclone_nosdk.map` / `.elf` directly in the Web UI **Profilers** card (`.map/.elf…`), or emit a demangled C++ map via `xtensa-lx106-elf-nm -C -n platforms/nosdk8266/build/minespclone_nosdk.elf` and load it on stdin with `symmap <path>`.
 2. **Driving all 4 renderers live over UART0 RX:** after entering gameplay, send Minespclone serial remote packets (`$K:<mask>` movement, `$L:<dyaw_mrad>,<dpitch_mrad>` camera look, `$R:0` HDDA Ray / `$R:1` Vertical Sweep / `$R:2` Plane Sweep SoA / `$R:3` Plane Sweep AoS) and reset counters between modes (`prof reset all`).
 3. **V64af profiler-guided findings & measurements (`esp8266emu`, `nosdk8266` `MAIN_MHZ=160 FLASH_MHZ=40`, Riverlands ST7735 `128×128`, emulated time only — not real silicon):**
-   - **Baseline hotspots (`-Os`):** `getRingColumn()` called ROM `__divsi3`/`__modsi3` twice per lookup (6.6% CPU in R0); `hddaSkipCube()` copied 12 scalars into stack arrays (144 B stack frame, 22.8% CPU in R0); `sweepRange()` (4.5% CPU in R1), `PlaneMask<1u>::test` (2.9–3.2% CPU in R2/R3), and `pgm_read_byte()` (2.3–2.6% CPU in R2/R3) were called out-of-line in flash; `sweepColumn()` called `platformYield()` every 16 voxel steps (causing a 33× iCache miss spike on `nonos8266` — `296,276` vs `8,274`) and ran 64-bit `__umulsidi3` multiplies on consecutive pixels (`gap == 1`); `nosdk8266/shim/LovyanGFX.hpp` `setAddrWindow()` sent 11 separate 1-byte HSPI transfers per strip/column.
+   - **Baseline hotspots (`-Os`):** `getRingColumn()` called ROM `__divsi3`/`__modsi3` twice per lookup (6.6% CPU in R0); `hddaSkipCube()` copied 12 scalars into stack arrays (144 B stack frame, 22.8% CPU in R0); `sweepRange()` (4.5% CPU in R1), `PlaneMask<1u>::test` (2.9–3.2% CPU in R2/R3), and `pgm_read_byte()` (2.3–2.6% CPU in R2/R3) were called out-of-line in flash; `sweepColumn()` called `platformYield()` every 16 voxel steps (causing a 33× iCache miss spike on `nonos8266` — `296,276` vs `8,274`) and ran 64-bit `__umulsidi3` multiplies on consecutive pixels (`gap == 1`); `platforms/nosdk8266/shim/LovyanGFX.hpp` `setAddrWindow()` sent 11 separate 1-byte HSPI transfers per strip/column.
    - **V64af optimizations (+0 B IRAM / +0 B DRAM on `nosdk8266`):** leaf subtraction/addition wrap in `getRingColumn()`; `size == 1` fast path and scalar `size == 8` exit in `hddaSkipCube()`; `always_inline` on flash-only `sweepRange()`, `PlaneMask<N>`, and `nosdk8266` `pgm_read_byte()`/`pgm_read_dword()` (with aligned 32-bit fast path); `gap == 1` fast subtraction and 256-step yield period in `sweepColumn()`; 32-bit HSPI FIFO burst `hspiWrite4()` for `CASET`/`RASET` in `setAddrWindow()`.
 
    | Renderer / Metric (`nosdk8266` 160 MHz in `esp8266emu`) | Baseline | V64af | Delta |

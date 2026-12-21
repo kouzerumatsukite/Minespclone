@@ -15,8 +15,8 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - `firmware/minespclone/`: engine and ESP firmware. Single translation unit, include order set in `minespclone_app.h` and `engine.h`.
 - `desktop/`: native adapter and SDL2 frontend.
 - `engine/simulator.cpp`: WASM adapter used by `web/`.
-- `nosdk8266/`: bare-metal ESP8266 target (no Wi-Fi, upstream LittleFS v2.9.3, configurable `MAIN_MHZ`).
-- `nonos8266/`: minimal `ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi target (no Arduino core, `LovyanGFX`, or `ESPAsyncWebServer`).
+- `platforms/nosdk8266/`: bare-metal ESP8266 target (no Wi-Fi, upstream LittleFS v2.9.3, configurable `MAIN_MHZ`).
+- `platforms/nonos8266/`: minimal `ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi target (no Arduino core, `LovyanGFX`, or `ESPAsyncWebServer`).
 - `web/`: device simulator (`simulator.html` + `sim_main.cpp`, Emscripten, the firmware UI via `desktop/device_host.h`), render lab (`renderlab.html`), map inspector, and standalone Web Serial flasher (`flasher.html`).
 - `tests/cpp`, `tests/javascript`: regression tests.
 - `docs/CHANGELOG.md` and `docs/version_history/`: release notes.
@@ -33,7 +33,7 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 
 ## Refactor checks
 
-Run `bash tests/ui/run.sh` and `bash tests/cpp/run.sh` for the host programs. The second script covers the programs outside the UI suite. For JavaScript, build with `sh build-wasm.sh` then use `bash tests/javascript/run.sh origin/main` (replace `origin/main` with the PR base revision). The runner uses the base revision’s committed engine for parity and save compatibility. See the baseline in `docs/REFACTOR_V2.md` for the nosdk8266 size check.
+Run `bash tests/ui/run.sh` and `bash tests/cpp/run.sh` for the host programs. The second script covers the programs outside the UI suite. For JavaScript, build with `sh scripts/build-wasm.sh` then use `bash tests/javascript/run.sh origin/main` (replace `origin/main` with the PR base revision). The runner uses the base revision’s committed engine for parity and save compatibility. See the baseline in `docs/REFACTOR_V2.md` for the nosdk8266 size check.
 
 ## Menu changes
 Before and after any change to `device_ui.h` (or `device_ui_tft.h`, `device_ui_oled.h`, `device_log.h`, `device_player.h`, split from it in V63cs, and `device_px1_bench.h`, V63dk), `menu_database.h` or `menu_tft_descriptions.h`, run `bash tests/ui/run.sh`. It compiles the real firmware headers against mocks and compares every menu page and action with `tests/ui/golden/menu_snapshot.txt` (TFT) and the OLED view with `menu_snapshot_oled.txt`. Update the golden file only for an intended behaviour change, and review the diff first.
@@ -75,15 +75,15 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
    - **IRAM tiers (VNEXT):** mark hot code `IRAM_TIER2` (IRAM on `nonos8266` and `nosdk8266`, flash on Arduino) or `IRAM_TIER3` (`nosdk8266` only) instead of `IRAM_ATTR`, see `firmware/minespclone/iram_tiers.h`. GCC ignores section attributes on function templates, so list template instances in `firmware/minespclone/iram_tier2.ld` / `iram_tier3.ld`. `IRAM_TIER=1` on the bare-metal build scripts turns the tiers off for an A/B run. Renderer benchmarks in espemu: `tools/espemu_renderer_bench.py` (same world and camera on every build).
 
 2. **`nonos8266` (`ESP8266_NONOS_SDK` + `lwIP2` Wi-Fi, ~12 s clean build)**
-   - Build: `./nonos8266/build-nonos.sh` (reuses `NONOSDK22x_190703`, `liblwip2-536.a`, and `xtensa-lx106-elf-gcc` from Arduino's `esp8266:esp8266@3.1.2` package).
+   - Build: `./platforms/nonos8266/build-nonos.sh` (reuses `NONOSDK22x_190703`, `liblwip2-536.a`, and `xtensa-lx106-elf-gcc` from Arduino's `esp8266:esp8266@3.1.2` package).
    - Keep compiled objects named `*.c.o` / `*.cpp.o` so `eagle.app.v6.common.ld.h` routes flash code to `.irom0.text` instead of overflowing IRAM.
    - `nonos_boot.c` caps heap at `0x3FFFC000` (`dram0_0_seg` end) and wraps `spi_flash_read` (`-Wl,--wrap=spi_flash_read`) to supply default `phy_init_data` on blank flash.
    - Wrap to a flashable `.bin` using Arduino's `elf2bin.py` + `eboot.elf` (`--flash_mode dio --flash_freq <FLASH_MHZ> --flash_size 4M`; the NONOS SDK sets the flash clock from this header field after boot, so a `40` header runs a `FLASH_MHZ=80` build at 40 MHz).
 
 3. **`nosdk8266` (bare-metal, no Wi-Fi, ~11 s clean build)**
-   - Build: `MAIN_MHZ=160 ./nosdk8266/build-nosdk.sh` (uses Debian `gcc-xtensa-lx106` + `binutils-xtensa-lx106` + `picolibc-xtensa-lx106-elf`).
+   - Build: `MAIN_MHZ=160 ./platforms/nosdk8266/build-nosdk.sh` (uses Debian `gcc-xtensa-lx106` + `binutils-xtensa-lx106` + `picolibc-xtensa-lx106-elf`).
    - **Toolchain trap:** do **not** prepend Arduino's `xtensa-lx106-elf-gcc` to `PATH` when building `nosdk8266` — it clashes with Debian `picolibc` objects (`ld: final link failed: bad value`).
-   - **Linker rule:** keep both `.init_array` and `.ctors` inside `__init_array_start..__init_array_end` in `nosdk8266/ld/minespclone_nosdk.ld` so C++ global constructors (e.g., `LGFX` setting `LCD_DC=5`, `LCD_CS=4`) actually run.
+   - **Linker rule:** keep both `.init_array` and `.ctors` inside `__init_array_start..__init_array_end` in `platforms/nosdk8266/ld/minespclone_nosdk.ld` so C++ global constructors (e.g., `LGFX` setting `LCD_DC=5`, `LCD_CS=4`) actually run.
    - Create flashable `.bin` via `esptool.py --chip esp8266 elf2image` + `merge-bin` (esptool 5 spelling; `merge_bin` still works but warns), or drop `minespclone_nosdk.elf` directly into `web/flasher.html`.
 
 4. **Headless LX106 emulation (`kouzerumatsukite/esp8266-emulator-gui`)**
@@ -112,7 +112,7 @@ See `docs/ESP8266_TARGETS_AND_TOOLING.md` for full benchmarks and architecture n
 5. **Standalone browser flasher, local builder & GitHub Pages prebuilts (`web/flasher.html`, `tools/builder_server.py`)**
    - Self-contained Web Serial ROM SLIP flasher (115200 baud) + `nosdk8266` `.elf` → `.bin` converter + live progress bars + 115200 serial monitor. Keep it zero-dependency so it works offline and on GitHub Pages.
    - `.github/workflows/static.yml` compiles all three ESP8266 targets (`160 MHz`) into `web/prebuilt/*.bin` + `manifest.json` on GitHub Pages so visitors can flash without local tools.
-   - Launch `run-builder.bat` (Windows) or `./run-builder.sh` (Linux/macOS) to enable the **Local Firmware Builder** (auto-downloading `arduino-cli`, `esp8266:esp8266@3.1.2`, Arduino libraries, and zero-git HSPI `esp8266emu` via `main.zip` + pure-Python patcher, plus CORS/Private-Network headers so GitHub Pages can talk to `http://127.0.0.1:8266`).
+   - Launch `scripts/run-builder.bat` (Windows) or `./scripts/run-builder.sh` (Linux/macOS) to enable the **Local Firmware Builder** (auto-downloading `arduino-cli`, `esp8266:esp8266@3.1.2`, Arduino libraries, and zero-git HSPI `esp8266emu` via `main.zip` + pure-Python patcher, plus CORS/Private-Network headers so GitHub Pages can talk to `http://127.0.0.1:8266`).
 
 6. **Web hub & Doc Navigator (`web/home.html`, `web/doc.html`, `tools/gen_docs_index.py`)**
    - Root `index.html` and `web/index.html` redirect to `web/home.html`. All six web pages (`Home`, `Simulator`, `Render Lab`, `Map`, `Flasher`, `Docs`) share the same top `<nav>`.

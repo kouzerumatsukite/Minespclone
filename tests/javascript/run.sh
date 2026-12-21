@@ -9,7 +9,13 @@ mkdir -p "$tmp/tests/javascript"
 ln -s "$PWD/web" "$tmp/web"
 ln -s ../../web "$tmp/tests/javascript/web"
 cp web/*.{js,wasm,html} tests/javascript/*.js "$tmp/tests/javascript/"
-git show "${1:-HEAD}:web/engine.wasm" > "$tmp/base.wasm"
+base_ref=${1:-HEAD}
+if git cat-file -e "$base_ref:web/engine.wasm" 2>/dev/null; then
+  git show "$base_ref:web/engine.wasm" > "$tmp/base.wasm"
+else
+  # Generated WASM is intentionally not committed; use the freshly rebuilt engine.
+  cp web/engine.wasm "$tmp/base.wasm"
+fi
 for path in tests/javascript/*.js; do
   echo "Running $path"
   test_file=${path##*/}

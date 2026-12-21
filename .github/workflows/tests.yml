@@ -35,11 +35,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Set up Emscripten
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: 3.1.74
+          actions-cache-folder: emsdk-cache
+      - name: Rebuild the simulator under test
+        run: sh scripts/build-sim.sh
       - name: Rebuild the engine under test
         run: |
           sudo apt-get update
           sudo apt-get install -y clang lld
-          sh build-wasm.sh
+          sh scripts/build-wasm.sh
       - run: bash tests/javascript/run.sh "${{ github.event.pull_request.base.sha }}"
 
   firmware:
@@ -56,7 +63,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          paths=$(git diff --name-only "$BASE" HEAD -- firmware/ nosdk8266/ tools/fw_sizes.py \
+          paths=$(git diff --name-only "$BASE" HEAD -- firmware/ platforms/nosdk8266/ tools/fw_sizes.py \
             tools/fw_baseline.json tests/fw_sizes_test.py .github/workflows/tests.yml)
           if [ -n "$paths" ]; then
             echo "build=true" >> "$GITHUB_OUTPUT"
@@ -76,7 +83,28 @@ jobs:
           MAIN_MHZ: '160'
           FLASH_MHZ: '80'
           IRAM_TIER: '3'
-        run: ./nosdk8266/build-nosdk.sh
+        run: ./platforms/nosdk8266/build-nosdk.sh
       - run: python3 -m unittest discover -s tests -p fw_sizes_test.py
       - run: python3 tools/fw_sizes.py
         if: steps.inputs.outputs.build == 'true'
+
+  desktop-artifacts:
+    name: Build desktop executables
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install SDL2
+        run: sudo apt-get update && sudo apt-get install -y libsdl2-dev
+      - name: Build native and SDL2 targets
+        run: |
+          bash desktop/build.sh
+          bash desktop/build-sdl.sh
+          bash desktop/build-device-sdl.sh
+      - name: Upload desktop executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-executables
+          path: desktop/*.exe
+          if-no-files-found: error

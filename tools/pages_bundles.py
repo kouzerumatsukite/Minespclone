@@ -15,17 +15,17 @@ from paths import VERSION_H
 
 # Existing workflow artifact names, plus the source trees specific to each runtime.
 NATIVE = {
-    "firmware-nosdk8266": ("nosdk8266/", "tools/builder_server.py", "tools/paths.py"),
-    "firmware-nonos8266": ("nonos8266/", "nosdk8266/"),
+    "firmware-nosdk8266": ("platforms/nosdk8266/", "tools/builder_server.py", "tools/paths.py"),
+    "firmware-nonos8266": ("platforms/nonos8266/", "platforms/nosdk8266/"),
     "firmware-arduino-esp8266": (),
     "firmware-arduino-esp32": (),
     "firmware-arduino-esp32-core2": (),
-    "firmware-nosdk32": ("nosdk32/", "nosdk8266/littlefs/"),
+    "firmware-nosdk32": ("platforms/nosdk32/", "platforms/nosdk8266/littlefs/"),
 }
 WASM = {
-    "engine-wasm": ("build-wasm.sh", "engine/"),
-    "sim-wasm": ("build-sim.sh", "desktop/", "web/sim_main.cpp", "tests/ui/mock/"),
-    "sim-nosdk-wasm": ("build_sim_nosdk.sh", "desktop/", "web/sim_main.cpp", "tests/ui/mock/"),
+    "engine-wasm": ("scripts/build-wasm.sh", "engine/"),
+    "sim-wasm": ("scripts/build-sim.sh", "desktop/", "web/sim_main.cpp", "tests/ui/mock/"),
+    "sim-nosdk-wasm": ("scripts/build_sim_nosdk.sh", "desktop/", "web/sim_main.cpp", "tests/ui/mock/"),
 }
 FILES = {
     "engine-wasm": ("engine.wasm",),
