@@ -13,21 +13,30 @@ int main() {
     EEPROM.write(sizeof(EngineConfig) + 2, 128);
     EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
     loadConfig();
-    assert(renderer_mode == (oldMode == 0xB2 ? 2 : 3));
-    assert(plane_width == 16 && !vertical_sweep);
+    const int expectedMode = oldMode <= 1 ? oldMode : oldMode - 0xB0;
+    assert(renderer_mode == expectedMode && vertical_sweep == (expectedMode == 1));
+    assert(plane_width == (expectedMode == 1 ? 128 : 16));
+    app_state = STATE_MENU_RENDER;
+    assert((menuRowOfItem(MENU_ITEM_RENDER_PACKET_RAYS) > 0) == (expectedMode == 1));
+    if (expectedMode < 2) continue;
     assert(preparePlaneLanes(plane_width));
     assert((renderer_mode == 2 ? plane_lane_capacitySoA : plane_lane_capacityAoS) == 16);
   }
   bool mine=false, place=false, stop=false, home=false;
   auto packet=[&](const char* cmd) { dispatchSerialRemotePacket(cmd, 0, false, mine, place, stop, home); };
-  packet("R:2");
-  assert(requested_renderer == 2);
-  packet("R:0");
-  packet("R:1");
-  packet("W:128");
-  assert(requested_renderer == 2 && plane_width == 16);
-  packet("R:3");
-  assert(requested_renderer == 3);
+  for (int m=0; m<4; ++m) {
+    char cmd[]="R:0"; cmd[2]+=m;
+    packet(cmd);
+    assert(requested_renderer == m);
+  }
+  packet("W:64");
+  assert(requested_sweep_width == 64);
+  assert(!deviceSetSweepWidth(requested_sweep_width) && plane_width == 16);
+  deviceSelectRenderer(1);
+  assert(deviceSetSweepWidth(requested_sweep_width) && plane_width == 64);
+  deviceSelectRenderer(2);
+  assert(plane_width == 16 && !vertical_sweep);
+  assert(deviceBenchWidthAllowed(1, 64) && !deviceBenchWidthAllowed(2, 64));
   releasePlaneLanes();
   puts("PASS fixed Plane width, legacy config migration, and serial choices");
 }

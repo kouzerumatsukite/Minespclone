@@ -32,7 +32,7 @@
 [RENDER c2] row1="Blend distant land into the sky color. A visual depth cue; geometry stays the same." (285px) row2="" (0px) maxT=161 hash_start=79EE17F8 hash_end=4EA7FB68
 [RENDER c3] row1="Sky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds)." (262px) row2="" (0px) maxT=138 hash_start=AEC00AAB hash_end=236D9B7B
 [RENDER c4] row1="RAM kept for recently used texture pixels. Off reads flash for every textured pixel. More RAM, " (332px) row2="" (0px) maxT=447 hash_start=0671E71D hash_end=1F6E182F
-[RENDER c5] row1="Choose Plane SoA or Plane AoS. Both use 16 rays per packet." (212px) row2="" (0px) maxT=88 hash_start=4DC53ADC hash_end=F273C5E9
+[RENDER c5] row1="Choose HDDA, Y-Sweep, or either 16-ray Plane layout." (192px) row2="" (0px) maxT=68 hash_start=8D4DF748 hash_end=2473EAFC
 [RENDER c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=CB7E04AD hash_end=CB7E04AD
 [DISPLAY c0] row1="How pixels are coloured. Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles a" (345px) row2="" (0px) maxT=273 hash_start=233C6971 hash_end=D4AF799C
 [DISPLAY c1] row1="Alternate display lines between passes. Less work per pass; may show artifacts." (281px) row2="" (0px) maxT=157 hash_start=B7D38657 hash_end=5A7987A7
