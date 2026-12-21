@@ -327,6 +327,47 @@ Promote before physics, mining or placement needs exact data. Acquire the replac
 
 **First comparison.** Run the current allocator, exact binary packing, then binary packing with coarse distant cells. Hold seed, pose, window, step budget, loading policy and total RAM constant. Compare peak memory during promotion, conversion count, missing pixels, silhouette changes, p95 frame time and recovery after a 180° turn. Keep the exact variant as the reference for deciding whether approximation adds enough reach to justify visible changes.
 
+### Lossless cutoff storage
+
+**Proposed survey.** Can a resident 8×8×8 subchunk describe its exact contents with one height per column, or even one height for the whole subchunk? Test the actual voxels after applying saved edits. This works at any distance without predicting terrain or consulting neighbours. Keep the [closed-edge experiment](#closed-window-edges-for-far-binary-records) separate. A hidden block replaced by a stand-in there still counts as a distinct ID here.
+
+#### One material below air
+
+Use local y from 0 at the bottom to 7 at the top. Pick one non-air block ID `m` for the entire subchunk. For each of the 64 XZ columns choose a height `h` in 0…8. Return `m` when `y < h` and air otherwise. The occupied mask is `(1u << h) - 1u`. A height of 5 fills layers 0 through 4 and gives mask `0x1f`.
+
+| First exact match | Voxel encoding | Proposed pool cost in 120 B units |
+| --- | --- | ---: |
+| Known air | All heights 0, existing empty state | 0 |
+| Uniform solid | All heights 8, one material | 0 if inline |
+| Uniform cutoff | One shared height 1…7 and one material | 0 if inline |
+| Column cutoff | 64 heights and one shared material | ½ if two records share a unit |
+| Binary | 64 B of bits selecting two IDs | 1 |
+| Packed | 128 B of indices into up to four IDs | 2 |
+| Extended | 256 B of voxel bits across two planes | 3 |
+
+Try the cheapest supported exact match. A solid stone slab with air above fits uniform cutoff. A staircase of stone fits column cutoff. A tunnel through stone can still use binary. Grass over dirt over air needs at least packed, even with a flat surface. Preserve the actual ID and its rendering and collision rules, including for glass and water. Count two solid materials separated by a height as a separate possible extension requiring a second ID.
+
+**Column record.** Nine heights require four bits each in a fixed-width layout. Store two per byte in `z * 8 + x` order, even index in the low nibble. Reject values 9…15. The 32 B height array replaces both the voxel plane and stored vertical masks. Budget 22 B for the existing summaries (`y4`, `y2`, `l3`, `y_summary`) and 2 B for palette entries including air. That leaves 4 B in a 60 B record for flags and padding. An optional base-9 variant fits five heights in 16 bits because 9⁵ = 59,049. Thirteen groups take 26 B for 64 heights. Measure decode cost only if the extra six bytes change allocation or enable another useful field.
+
+Two 60 B records must have independent lifetimes to realise that saving. Within a 240 B slot the reference must identify one of four positions. Charge for the selector, free lists, partially occupied units and conflicts with extended overflow halves. Until sharing works, charge a full unit for a lone record. Keep the four-slot edit reserve available.
+
+#### Can the uniform case live in the window?
+
+Try storing `(m << 4) | h` in the existing `slot_idx[sy]` field when the entry owns no pool storage. Stone (ID 2) at height 5 gives `0x25`, which is also a valid slot index (37). Derive masks and summaries on demand. Use the existing known-air state for height zero. Never pass an inline value to a pool accessor or release it as a slot.
+
+The [current types](../firmware/minespclone/types.h) use all four two-bit residency values for unloaded, loading, resident empty and resident data. Dirty bits track persistence independently. On ESP8266 the 8-bit index supports 252 slots and reserves 255 as invalid. Only three other codes remain at maximum capacity. **The byte fits the contents, but the reader still needs to distinguish them from an index.** Compare these options without reducing the requested pool capacity.
+
+- With a fixed active pool of S slots, test contiguous codes `S + (m - 1) * 8 + (h - 1)` for 15 materials and eight nonzero heights. All 120 codes fit below 255 only for S ≤ 135. Uniform solids alone need 15 codes and fit for S ≤ 240. Re-encode or invalidate references before resizing. Recheck the range for wider indices and any new allocator selectors.
+- With a separate tag bitmap, charge one bit per window entry even for unknown cells. A 63×4×63 window has 15,876 entries. One contiguous bitmap costs 1,985 B before alignment, versus 15,876 B (15.5 KiB) for a byte per entry. At 120 B saved per inline record, it takes 17 simultaneous records to cover the bitmap alone. Compare against 60 B as well if column sharing works.
+- If neither pays off, keep ordinary pool references and use the next exact format. Report zero extra metadata only after verifying the complete reference layout on each target.
+
+#### Cutoff survey handoff
+
+1. Extend the host [subchunk survey](../tests/cpp/subchunk_kinds_survey.cpp) first. Replay the same R0 path, all nine presets, seeds 1 and 42, and both 9×9/76 and 12×12/212 configurations. Hold the residency trace fixed. Count known air separately and split uniform solids from partial slabs. Report exclusive counts by preset and the fraction of exact binary candidates each cutoff form covers.
+2. Compare current storage, exact binary, inline alone added to binary, column cutoff alone added to binary, and both together. Show ideal and achievable units per 100 resident data subchunks, peak live bytes, metadata, fragmentation, scratch space and conversion peaks. Keep total RAM fixed. Freed pool capacity allows more residents while the preallocated buffer stays the same size.
+3. Round-trip all 512 IDs, masks and summaries. Include heights 0 and 8, mixed heights, invalid codes, slot collisions, caves, overhangs and saved edits. Exercise digging a hole, adding a second material, allocation failure, eviction of a sibling record, ring shifts and save/reload. Acquire and verify any replacement before changing ownership. On failure preserve the old data and defer the edit. Keep the save format unchanged.
+4. Only prototype formats with a net benefit. Check ray and frame parity, physics, edit latency, p95 frame time and ESP8266 heap and IRAM costs. Report host estimates separately from firmware builds and board measurements.
+
 ## Suggested investigation order
 
 Start with the material survey because it can estimate the benefit before any allocator changes. The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
