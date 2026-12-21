@@ -301,6 +301,52 @@ For exact residents, `used units = binary + 2 × packed + 3 × extended`. Count 
 
 This example fills every unit. A running world also needs room for edits. Preserve the existing four-slot reserve as four completely free pairs (eight units, 960 B) in the first prototype. That leaves at most 192 units for ordinary streaming in this example. The reserve lives inside the allocation.
 
+### Pool ownership and relocation results
+
+Following [PR #120](https://github.com/kouzerumatsukite/Minespclone/pull/120), the host prototype now releases a binary half when its last block is removed. The known-air handle retains the dirty flag and the removal survives a region-store round trip. A sibling remains intact. The test independently reconstructs all live half and whole-pair owners and checks the allocator bitmaps and unit equation after each stress operation and allocation attempt.
+
+The prototype can move one unpinned binary owner into an open half of another split pair. It verifies the 120 B copy, invokes the publication hook, updates the owner and releases the old half. The hook models cache invalidation and can reject publication. A failed publication leaves the source intact. Extended overflow may occupy the destination's sibling; overflow itself never moves. The caller must provide all live owners and exclude readers during publication. The replacement transaction pins its target and verifies the replacement before releasing it. Tests cover both packed and extended promotions with a rejected publication.
+
+The test uses a 40-pair pool with four pairs reserved for edits. A deterministic synthetic request sequence starts with four whole pairs free and fragmented remaining pairs. Both runs use the same 500 scheduled steps, seed `0x120abcd`, pinned owners and request types. Pinned steps are skipped. Successful loads and subsequent releases can diverge between runs. These are host allocation measurements, with no world streaming or renderer.
+
+| Metric | Baseline | One relocation |
+| --- | ---: | ---: |
+| Successful requests | 268 | 242 |
+| Refused for capacity / fragmentation / reserve | 0 / 118 / 68 | 0 / 0 / 212 |
+| Scheduled releases of live owners | 246 | 224 |
+| Peak units, including temporary copies | 72 | 72 |
+| Committed moves / bytes copied | 0 / 0 | 40 / 4,800 |
+| Owner / slot probes | 0 / 0 | 1,742 / 806 |
+| Host p95 allocation latency | 4.90 µs | 8.00 µs |
+
+Timing includes encoding and allocation and varies with host load. The relocation resolves the targeted 240 B and 360 B fragmentation cases while preserving the reserve. The mixed route produced fewer successful loads overall. Keep relocation experimental until a representative streaming trace establishes a benefit. The separate 1,200-operation stress run rejected 492 requests for capacity and 150 for fragmentation, with all owners intact and a peak of 80 units.
+
+Run from the repository root. The test clears `saves` in its working directory.
+
+```sh
+work=$(mktemp -d) || exit 1
+g++ -std=gnu++17 -O2 tests/cpp/pool120_test.cpp -o "$work/pool120_test" -lm &&
+  (cd "$work" && ./pool120_test)
+```
+
+#### Reference layout review
+
+A candidate device reference keeps the existing pair index in `slot_idx[sy]` and adds a packed two-bit tag per window entry. Tag 00 denotes a full pair, 01 and 10 denote binary sides 0 and 1, and 11 remains reserved. Known air and unloaded entries use the existing residency states. Dirty bits remain independent. An 8-bit ESP8266 pair index covers 252 pairs; the side tag distinguishes all 504 half positions. Wider targets retain their existing `PoolSlot` width.
+
+With four vertical entries per column, a contiguous tag table costs one byte per XZ column before allocation overhead. Widening every 8-bit index to 16 bits costs four bytes per column.
+
+| Window | Two-bit tags | Widened index overhead on ESP8266 |
+| --- | ---: | ---: |
+| 9×9 | 81 B | 324 B |
+| 12×12 | 144 B | 576 B |
+| 33×33 | 1,089 B | 4,356 B |
+| 63×63 | 3,969 B | 15,876 B |
+| 255×255 browser limit | 65,025 B | Existing indices are already 16-bit |
+
+The host handle is 8 B. Its size is not the proposed device reference cost. A reverse table mapping each half to a window entry would cost 4S bytes with 16-bit entries, or 8S with 32-bit entries. At 252 pairs that is 1,008 B for 16-bit entries. The browser's maximum window needs 32-bit entries, costing 30,752 B at 3,844 pairs. The host implementation scans the supplied owners and pool slots, with no reverse table.
+
+Before integration, add tag storage to window allocation and ring handling, audit all direct `slot_idx` readers in world, rendering, physics, persistence and inspectors, and route releases through the tagged reference. Invalidate cached addresses and revisions when publishing a move. Measure target stack high-water usage and account for tag allocation, lookup and temporary storage. Firmware and device settings remain unchanged.
+
 ### Allocation and edits
 
 Keep the [existing allocator](../firmware/minespclone/world.h) organized as aligned pairs. Binary records and overflow can share a pair. Prefer filling a partly occupied pair first. A packed base needs a whole pair, and its overflow may live elsewhere. Two free halves in different pairs cannot satisfy a packed request. Track free units, free whole pairs and failed allocations due to fragmentation separately.
@@ -344,6 +390,8 @@ The optional host benchmark times 5,000 binary allocation, promotion, demotion a
 
 ### 120-byte pool implementation handoff
 
+The host ownership and relocation checks are complete. See [pool ownership and relocation results](#pool-ownership-and-relocation-results) for measurements and the reference-layout review.
+
 **Start here.** Extend the [host prototype](../tests/cpp/pool120_prototype.h) and [pressure test](../tests/cpp/pool120_test.cpp) from [PR #119](https://github.com/kouzerumatsukite/Minespclone/pull/119). The first deliverable is a tested allocator for exact records with a fixed byte budget. Keep current device settings, save bytes and firmware behaviour unchanged in this step. Measure each later change against that baseline. Cutoffs, implicit bedrock, sparse exceptions and visibility-based substitutions can be evaluated independently.
 
 #### 1. Prove ownership and accounting on the host
@@ -384,6 +432,45 @@ Test both half orientations, dirty owners, an overflow sibling at the destinatio
 The host handle is 8 B. At 252 pairs an ESP8266 needs to distinguish 504 half positions. A single 8-bit `PoolSlot` cannot do that. Sketch a pair index plus separate format and side bits, count the bytes for each supported window and verify that all residency and dirty states survive. Include allocator bookkeeping, cache invalidation, scratch buffers and measured stack high-water usage in the comparison. Preserve current slot limits and account for wider targets separately.
 
 Before enabling binary residents, audit every slot reader and release path, including generation, streaming, ring shifts, rendering, physics, edits, save/reload and inspectors. Compare against packed/extended storage at equal total RAM on the same walk, turn and dig. Require matching voxel reads, frames and reloaded edits. Report resident counts, nearby evictions, recovery time and frame latency. Record host, native, WASM, firmware size and physical board results separately.
+
+### Surface binary and sparse exceptions
+
+**Host survey handoff.** How often can a 240 B packed or 360 B extended record become one exact 120 B record after accounting for trees, buried grass and player edits? Extend the [terrain survey](../tests/cpp/subchunk_kinds_survey.cpp) using the direct 5+3 inline and two-bit tag model from [PR #123](https://github.com/kouzerumatsukite/Minespclone/pull/123). If that PR is pending, record the exact revision used. Keep firmware, settings and saves unchanged.
+
+#### Two modes in one half
+
+Retain the two binary half tags. A bit inside the record selects the codec. Both modes store two **8-bit** palette entries and the existing 22 B of summaries. The current save and raw voxel paths still limit real terrain IDs to 0…15.
+
+| Byte offsets | Ordinary binary | Surface binary |
+| --- | --- | --- |
+| 0…63 | One palette selector per voxel | True occupancy, one byte per XZ column |
+| 64…85 | y4, y2, l3, y_summary | Same |
+| 86…87 | Two IDs | Primary and secondary non-air IDs |
+| 88…95 | Start of exception area | 64 surface flags, one per column |
+| Remaining space including controls | 32 B from byte 88 | 24 B from byte 96 |
+| Maximum overrides | 14 | 11 |
+
+**Ordinary binary.** Keep arbitrary distributions of two solid materials. If air is present, include it in the palette. For exceptional solid IDs choose an occupied base value so the selector plane still gives exact occupancy. Without air, every column is full. Exceptions only replace one solid ID with another.
+
+**Surface binary.** For column `z * 8 + x`, bit y of the mask indicates occupancy. A zero mask is empty. Otherwise the highest set bit selects the only position eligible for the secondary material when the column flag is set. All other occupied positions default to the primary material. Gaps are legal. Apply an exception at the requested voxel before returning a default. Derive all summaries from true occupancy.
+
+For example, take a column of dirt topped by grass. Adding a wood block above it makes wood the highest block. With dirt and grass as the palette, store overrides for both wood and the now-buried grass. Removing wood can restore the original surface flag. Re-evaluate the column whenever its top changes. Never replace buried grass with dirt to fit the record.
+
+#### Candidate bit layout
+
+Store overrides in ascending voxel index, with no duplicates. Each 17-bit value contains a nine-bit index `(y << 6) | (z << 3) | x` followed by an eight-bit material ID. Pack least significant bit first from the start of the exception area. Byte 119 holds mode in bit 7 (0 ordinary, 1 surface) and count in bits 6…3. Its low three bits can belong to the last override. Use bounded byte reads and writes and preserve adjacent fields.
+
+- Ordinary uses `14 × 17 + 5 = 243` of 256 bits. Clear the 13 unused bits at full capacity.
+- Surface uses `11 × 17 + 5 = 192` of 192 bits. There is no spare bit for another flag.
+- Skip the lookup for count zero. Reject oversized counts, duplicate or unsorted indices, unsupported IDs and overrides on air. Test the first and last voxels, entries straddling bytes and full lists. Use synthetic IDs through 255 for field tests only.
+
+#### Survey and decision
+
+1. Replay the R0 path across all nine presets and seeds 1 and 42 at 9×9/76 pairs and 12×12/212 pairs. Run in a fresh scratch directory because the survey clears local saves. Hold the total RAM budget, two-bit tags and four-pair edit reserve constant. Keep quarter allocation, implicit bedrock, relocation and visible-only caching out of this comparison.
+2. Start with known air, inline uniform, exact binary, packed and extended. Compare adding surface alone, ordinary exceptions alone, then both modes with exceptions. For each candidate try eligible palette choices and minimize mismatches. For surface mode count all occupied non-top voxels different from primary, plus tops matching neither ID. For ordinary mode count IDs outside the palette. Prefer fewer overrides, then ordinary mode on ties. If no one-unit encoding fits, store the exact packed or extended record.
+3. Verify all 512 IDs, vertical masks and hierarchy summaries against the edited source. Cover caves, stacked grass, trunks, leaves, digging the last block, 11/12 and 14/15 overrides, sibling integrity, failed promotion and dirty save/reload. Stage and verify any replacement before releasing the old owner. Allocation failure must preserve old data and dirty state.
+4. Report exclusive tier counts by preset, packed and extended conversions separately, the override-count distribution, fallback causes, missing samples, promotion peaks and net bytes including metadata. Separate fixed-trace estimates from a live streaming replay. A smaller footprint with more missing data can be misleading.
+5. For the live comparison, feed allocation outcomes back into streaming. At equal total RAM count additional exact data subchunks resident per frame, nearby misses and visible distance before and after turns. Report lookup and edit p95 separately for zero, typical and maximum overrides. Label host, espemu and board results separately and mark unrun checks. Recommend a mode only after weighing the extra coverage against lookup cost.
 
 ### Device settings and migration
 
@@ -505,4 +592,4 @@ For N entries, compact references cost `N + ceil(N × tagBits / 8)` bytes with a
 
 ## Suggested investigation order
 
-The material survey and first pressure test are complete. Start the next storage experiment with the [120-byte pool implementation handoff](#120-byte-pool-implementation-handoff). The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
+The material survey and first pressure test are complete. The [120-byte pool implementation handoff](#120-byte-pool-implementation-handoff) now has [host ownership and relocation results](#pool-ownership-and-relocation-results). Review the reference layout and measure a representative streaming trace before device integration. The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.

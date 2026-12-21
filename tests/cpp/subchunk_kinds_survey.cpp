@@ -752,7 +752,19 @@ static void policySurvey(int poolSlots, int cols, const char *label) {
   }
 }
 
+#include "inline8_survey.h"
+
 int main(int argc, char **argv) {
+  if (argc > 1 && !std::strcmp(argv[1], "inline8-bench")) {
+    inline8::bench(); return 0;
+  }
+  if (argc > 1 && !std::strcmp(argv[1], "inline8-check")) {
+    inline8::checks(); inline8::savedCheck(); return 0;
+  }
+  if (argc > 1 && !std::strcmp(argv[1], "inline8")) {
+    inline8::checks(); inline8::savedCheck();
+    inline8::survey(76, 9); inline8::survey(212, 12); return 0;
+  }
   if (argc > 1 && !std::strcmp(argv[1], "policy-check")) {
     policyBoundaryChecks(); policyShiftChecks(); return 0;
   }
