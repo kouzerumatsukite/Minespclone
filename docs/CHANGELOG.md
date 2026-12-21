@@ -1,3 +1,8 @@
+# V64cq — Survey inline cutoff storage on the host
+**Timestamp:** 2026-12-22 03:49 WITA (UTC+08:00)
+Compare 8-bit cutoff encodings and column records on the host and in standalone ESP8266 benchmarks. Game firmware remains unchanged.
+Details: [V64cq_inline8-survey.md](version_history/V64cq_inline8-survey.md)
+
 # V64cp — Plan the first 120-byte pool implementation steps
 **Timestamp:** 2026-12-22 01:50 WITA (UTC+08:00)
 Documented host ownership tests, a bounded relocation experiment and the reference layout checks needed before device integration.
