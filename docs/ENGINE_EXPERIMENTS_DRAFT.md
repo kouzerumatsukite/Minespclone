@@ -145,7 +145,7 @@ For a shift of one column toward +X, the old east edge moves from local X = N �
 - Keep the binary record only while the existing policy permits it and its palette covers every newly visible ID. A new ID can require reconstruction even if the resulting palette still fits two IDs. Count the rebuild and any immediate demotion.
 - For a later renderer prototype, restore from authoritative terrain plus saved edits before exposing an invalid face. If restoration fails, keep that cell unavailable and retry. Preserve the old data until replacement succeeds. A one-column shift touches O(N) boundary columns per axis. Record reconstruction cost separately.
 
-#### Survey handoff
+#### Survey protocol
 
 Extend part 3 of `tests/cpp/subchunk_kinds_survey.cpp` first. Keep the original policies as controls and add a closed-edge variant for each combination of R = 1 or 2 and Unknown Air or Fog. Reuse the same resident trace, presets, seeds 1 and 42, and the 9×9 / 76-slot and 12×12 / 212-slot runs. Keep the Height result as a separate comparison. Run `./subchunk_kinds_survey policy` from an isolated working directory.
 
@@ -153,6 +153,108 @@ Extend part 3 of `tests/cpp/subchunk_kinds_survey.cpp` first. Keep the original 
 2. Report binary share, newly eligible edge residents, units per 100 residents, peak units during conversion and promotions per second. Separate former-edge rebuilds from approach, ordinary neighbour unloads and edits. Record the worst burst per shift as well as the average.
 3. Include a corner, a diagonal shift, a reversal and a saved edit that exposes a third material across the old edge. Check that an unknown cell one column inside the window still follows the original policy.
 4. Decide whether the saved units justify the extra rebuilds. The survey models storage on an existing trace. A later prototype should compare RGB565 frames against full records through the same shifts, measure p95 frame time and verify allocation failure recovery before enabling this in firmware.
+
+#### Survey results
+
+The closed-edge survey is implemented in part 3 of the host tool. Firmware and save formats remain unchanged. Build and run from a fresh scratch directory because the survey deletes its local `saves` directory.
+
+```sh
+g++ -std=gnu++17 -O2 tests/cpp/subchunk_kinds_survey.cpp -o subchunk_kinds_survey -lm
+# From an isolated scratch directory, using the executable's absolute path
+/path/to/subchunk_kinds_survey policy-check
+/path/to/subchunk_kinds_survey policy
+```
+
+The policy run also checks a real region-store save and readback of a neighbour edit. Focused checks cover corner closure, diagonal movement, reversal, an unknown interior neighbour, and a saved removal exposing a third material across a former edge. The path survey uses all presets, seeds 1 and 42, 426 frames per world at 80 ms per frame, including the existing walk, turn, dig and build. Each window has 7,668 sampled frames over 613.44 simulated seconds. The original 12×12 R=1 controls reproduce 189 Air and 179 Fog units per 100 data residents.
+
+##### 9×9 window, 76 slots
+
+| Policy | Units / 100 | Binary share | Peak units | Demotions/s | Promotions/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| near 1, Air | 206.679 | 12.756% | 146 | 2.289 | 2.038 |
+| near 2, Air | 218.121 | 3.661% | 147 | 0.823 | 0.791 |
+| near 1, Fog | 197.411 | 20.572% | 145 | 2.109 | 0.789 |
+| near 2, Fog | 216.093 | 5.125% | 147 | 0.781 | 0.417 |
+| height, near 1 | 159.928 | 54.156% | 143 | 5.163 | 0.857 |
+| height, near 2 | 184.448 | 33.284% | 145 | 4.612 | 1.588 |
+| edge 1, Air | 193.261 | 24.541% | 146 | 3.899 | 3.360 |
+| edge 2, Air | 204.703 | 15.446% | 147 | 2.796 | 2.475 |
+| edge 1, Fog | 180.096 | 35.868% | 144 | 3.115 | 0.804 |
+| edge 2, Fog | 199.034 | 20.184% | 146 | 2.634 | 1.356 |
+
+Promotion causes per simulated second. Loads were 6.912/s at 9×9 and 9.717/s at 12×12.
+
+| Policy | Near | Unload | Exposure | Edit | Former edge |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| near 1, Air | 0.747 | 1.291 | 0.000 | 0.000 | 0.000 |
+| near 2, Air | 0.399 | 0.391 | 0.000 | 0.000 | 0.000 |
+| near 1, Fog | 0.782 | 0.000 | 0.007 | 0.000 | 0.000 |
+| near 2, Fog | 0.414 | 0.000 | 0.003 | 0.000 | 0.000 |
+| height, near 1 | 0.857 | 0.000 | 0.000 | 0.000 | 0.000 |
+| height, near 2 | 1.588 | 0.000 | 0.000 | 0.000 | 0.000 |
+| edge 1, Air | 0.747 | 1.650 | 0.000 | 0.000 | 0.963 |
+| edge 2, Air | 1.322 | 0.755 | 0.000 | 0.000 | 0.398 |
+| edge 1, Fog | 0.791 | 0.000 | 0.010 | 0.000 | 0.003 |
+| edge 2, Fog | 1.348 | 0.000 | 0.007 | 0.000 | 0.002 |
+
+Observed shifts 108, with no diagonal shifts in this trace. The focused corner and diagonal checks cover that case separately.
+
+| Closed policy | Units saved / 100 vs control | Newly eligible record-frames | Distinct records | Former-edge rebuilds | Shift sample / delayed | Mean / worst per shift |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| edge 1, Air | 13.418 | 56605 | 1180 | 591 | 580 / 11 | 5.472 / 14 |
+| edge 2, Air | 13.418 | 56605 | 1180 | 244 | 244 / 0 | 2.259 / 7 |
+| edge 1, Fog | 17.315 | 56605 | 1180 | 2 | 0 / 2 | 0.019 / 1 |
+| edge 2, Fog | 17.059 | 56605 | 1180 | 1 | 0 / 1 | 0.009 / 1 |
+
+##### 12×12 window, 212 slots
+
+| Policy | Units / 100 | Binary share | Peak units | Demotions/s | Promotions/s |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| near 1, Air | 189.324 | 28.322% | 409 | 4.084 | 2.481 |
+| near 2, Air | 199.399 | 19.729% | 414 | 3.935 | 2.770 |
+| near 1, Fog | 178.836 | 37.784% | 397 | 3.881 | 0.719 |
+| near 2, Fog | 189.863 | 28.259% | 405 | 3.733 | 1.162 |
+| height, near 1 | 155.000 | 59.002% | 386 | 6.819 | 0.747 |
+| height, near 2 | 166.448 | 49.078% | 394 | 6.689 | 1.226 |
+| edge 1, Air | 177.409 | 38.347% | 409 | 6.715 | 4.331 |
+| edge 2, Air | 187.484 | 29.753% | 413 | 6.566 | 4.620 |
+| edge 1, Fog | 165.700 | 48.998% | 394 | 5.363 | 0.727 |
+| edge 2, Fog | 176.731 | 39.469% | 402 | 5.215 | 1.172 |
+
+Promotion causes per simulated second. Loads were 6.912/s at 9×9 and 9.717/s at 12×12.
+
+| Policy | Near | Unload | Exposure | Edit | Former edge |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| near 1, Air | 0.686 | 1.795 | 0.000 | 0.000 | 0.000 |
+| near 2, Air | 1.107 | 1.663 | 0.000 | 0.000 | 0.000 |
+| near 1, Fog | 0.714 | 0.000 | 0.005 | 0.000 | 0.000 |
+| near 2, Fog | 1.157 | 0.000 | 0.005 | 0.000 | 0.000 |
+| height, near 1 | 0.747 | 0.000 | 0.000 | 0.000 | 0.000 |
+| height, near 2 | 1.226 | 0.000 | 0.000 | 0.000 | 0.000 |
+| edge 1, Air | 0.686 | 2.285 | 0.000 | 0.000 | 1.360 |
+| edge 2, Air | 1.107 | 2.155 | 0.000 | 0.000 | 1.358 |
+| edge 1, Fog | 0.717 | 0.000 | 0.007 | 0.000 | 0.003 |
+| edge 2, Fog | 1.162 | 0.000 | 0.007 | 0.000 | 0.003 |
+
+Observed shifts 72, with no diagonal shifts in this trace. The focused corner and diagonal checks cover that case separately.
+
+| Closed policy | Units saved / 100 vs control | Newly eligible record-frames | Distinct records | Former-edge rebuilds | Shift sample / delayed | Mean / worst per shift |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| edge 1, Air | 11.915 | 128749 | 1635 | 834 | 816 / 18 | 11.583 / 30 |
+| edge 2, Air | 11.915 | 128749 | 1635 | 833 | 816 / 17 | 11.569 / 30 |
+| edge 1, Fog | 13.136 | 128749 | 1635 | 2 | 0 / 2 | 0.028 / 1 |
+| edge 2, Fog | 13.132 | 128749 | 1635 | 2 | 0 / 2 | 0.028 / 1 |
+
+Units are 120 B each. Savings are time-weighted pool use per 100 data residents, compared with the matching open-edge control. Distinct records are counted separately in each world. Eligibility counts require a far perimeter record that fails the original policy and passes the closed policy. Binary share is the actual modeled binary residency over data resident-frames. The allocated pool size stays fixed.
+
+A former-edge rebuild is counted when re-closing the record's original outward faces would have kept its binary record valid. The check includes the Air residency gate and the visible palette. A new ID requires a rebuild even if the new palette could still fit two IDs. A delayed rebuild is charged to the observed shift that opened the face. The worst burst includes delayed rebuilds attributed to that shift. Near approach and edit promotions take precedence. Ordinary unloads and other exposure promotions are reported separately by the command. A shift is an observed change in the window origin between samples, so multiple internal axis steps within a frame can be coalesced.
+
+#### Interpretation and next validation
+
+Fog is the better candidate for a prototype. At 12×12, R=1 saves 13.136 units per 100 residents (about 1,576 B) and has two former-edge rebuilds across the trace. Air saves 11.915 units (about 1,430 B) but has 834 former-edge rebuilds, with a worst burst of 30 per observed shift. At 9×9 the same tradeoff holds. Height remains a separate comparison and saves more in this trace, with different assumptions about generated neighbours and edits.
+
+The survey models conversions on the existing full-record residency trace. Peak units use the existing single-conversion scratch estimate and do not model allocator fragmentation or simultaneous allocations. No binary records are allocated, and the survey does not measure reconstruction time, p95 frame time, RGB565 parity, or device performance. Before enabling the policy, prototype restoration from generation plus saved edits, compare frames through shifts, measure p95 frame time and test allocation failure while retaining the old record.
+
 
 ## 4. Walk sideways from a ray hit
 

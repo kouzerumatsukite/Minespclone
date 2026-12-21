@@ -30,8 +30,8 @@
 //
 //   g++ -std=gnu++17 -O2 tests/cpp/subchunk_kinds_survey.cpp -o subchunk_kinds_survey -lm
 // Run from a scratch directory (part 2 creates and wipes ./saves). Engine chatter goes to stdout; results to stderr.
-// About 1.5 minutes; `./subchunk_kinds_survey gen` runs part 1 only (about a second), `policy` part 3 only
-// (about 25 s).
+// `./subchunk_kinds_survey gen` runs part 1 only; `policy` runs part 3 and boundary checks.
+// The policy run also uses ./saves. `policy-check` runs the in-memory boundary checks only.
 //  Part 3, policy: the owner's near / far rule on the same path (see policySurvey()): chunks load full, far ones
 //    demote to a binary record once their neighbours are confirmed, near ones promote back to full. Prints units,
 //    peak units with the conversion in flight, and loads, demotions and promotions per second by cause.
@@ -44,6 +44,8 @@
 #include <map>
 #include <algorithm>
 #include <string>
+#include <cassert>
+#include <vector>
 
 enum Cls { C_AIR, C_UNI, C_AIR1, C_TWO, C_K3, C_K4, C_K5, C_N };
 static const char *kClsName[C_N] = { "air", "uniform", "air+1", "two", "3 kinds", "4 kinds", "5+ kinds" };
@@ -223,6 +225,8 @@ static void genSurvey() {
 }
 
 // ---- part 2: residents on the R0 path ------------------------------------------------------------------------
+struct SurveyEdit { int x, y, z; uint8_t before, after; };
+static std::vector<SurveyEdit> g_policyEdits;
 static void (*g_policySample)() = nullptr;   // part 3 samples instead of part 2 when set
 static uint32_t g_now = 1000000;
 static uint32_t nowHook() { return g_now; }
@@ -311,6 +315,12 @@ static void frame(Scene &s, float fwd, bool walkOnGround) {
   if (g_policySample) g_policySample(); else sample(s);
 }
 
+static void surveySetVoxel(int x, int y, int z, uint8_t id) {
+  const uint8_t before = g_policySample ? worldGetVoxel(x, y, z) : id;
+  if (worldSetVoxel(x, y, z, id, false) && g_policySample && before != id)
+    g_policyEdits.push_back({stream_offset_x + x, y, stream_offset_z + z, before, id});
+}
+
 static bool runPath(int preset, uint32_t seed, int poolSlots, int cols, Scene &s) {
   if (!newWorld(preset, seed, poolSlots, cols)) return false;
   for (auto &e : g_slotSeen) e = SlotSeen{};
@@ -326,13 +336,13 @@ static bool runPath(int preset, uint32_t seed, int poolSlots, int cols, Scene &s
   for (int i = 0; i < 160; ++i) {
     if ((i & 3) == 0 && player.on_ground) {
       const int bx = (int)floorf(player.x), by = (int)floorf(player.y + 0.01f) - 1, bz = (int)floorf(player.z);
-      if (by >= 2) worldSetVoxel(bx, by, bz, BLOCK_AIR, false);
+      if (by >= 2) surveySetVoxel(bx, by, bz, BLOCK_AIR);
     }
     frame(s, 0.0f, false);
   }
   static const uint8_t kinds[4] = { BLOCK_PLANKS, BLOCK_COBBLESTONE, BLOCK_GLASS, BLOCK_WOOD };
   for (int i = 0; i < 12; ++i) {
-    worldSetVoxel(sx + 2, top + (i / 4), sz - 1 + (i % 4), kinds[i & 3], false);
+    surveySetVoxel(sx + 2, top + (i / 4), sz - 1 + (i % 4), kinds[i & 3]);
     frame(s, 0.0f, false);
   }
   return true;
@@ -383,21 +393,164 @@ static void residentSurvey(int poolSlots, int cols, const char *label) {
 // so an unload exposes nothing. Compared with the terrain-height idea: visibility judged against the generated
 // world (edits only in the chunk itself), binary everywhere, no near ring; and the owner's policy with that
 // terrain-height judgment in place of the resident-neighbour check (height, near R).
-struct PolicyState { uint32_t lastFrame = 0; bool bin = false; uint16_t rec = 0; };
+// Direction bits follow d6: +X, -X, +Y, -Y, +Z, -Z.
+static const int kPolicyDirs[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
+static unsigned outsideFaces(int x, int z, int n) {
+  return (x == n - 1 ? 1U : 0U) | (x == 0 ? 2U : 0U) |
+         (z == n - 1 ? 16U : 0U) | (z == 0 ? 32U : 0U);
+}
+// Each material records the directions through which it is exposed. Closing a face
+// removes only that direction, so corners and diagonal shifts are counted once.
+static uint16_t policyMask(const unsigned *dirs, bool air, int best, unsigned closed) {
+  uint16_t mask = air ? 1U : 0U;
+  bool exposed = false;
+  for (int b = 1; b < BLOCK_COUNT; ++b) if (dirs[b] & ~closed) {
+    mask |= (uint16_t)(1U << b); exposed = true;
+  }
+  if (!exposed && best) mask |= (uint16_t)(1U << best);
+  return mask;
+}
+static bool binaryEligible(uint16_t mask) {
+  int id; const int c = classifyIds(mask, id);
+  return c == C_UNI || c == C_AIR1 || c == C_TWO;
+}
+struct PolicyVisibility {
+  unsigned open[BLOCK_COUNT] = {}, fog[BLOCK_COUNT] = {};
+  bool air = false; int best = 0;
+  uint16_t mask(bool airMode, unsigned closed) const {
+    return policyMask(airMode ? open : fog, air, best, closed);
+  }
+};
+template <typename GetVoxel>
+static PolicyVisibility policyVisibility(GetVoxel at) {
+  PolicyVisibility v; unsigned hist[BLOCK_COUNT] = {};
+  for (int y = 0; y < 8; ++y) for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x) {
+    const int b = at(x, y, z);
+    if (b == BLOCK_AIR) { v.air = true; continue; }
+    ++hist[b];
+    for (int d = 0; d < 6; ++d) {
+      const int *e = kPolicyDirs[d];
+      const int n = at(x + e[0], y + e[1], z + e[2]);
+      // Only horizontal subchunk boundary faces can be closed.
+      const bool side = (d == 0 && x == 7) || (d == 1 && x == 0) ||
+                        (d == 4 && z == 7) || (d == 5 && z == 0);
+      const unsigned face = side ? (1U << d) : 64U;
+      if (n == BLOCK_AIR || n == BLOCK_GLASS) {
+        v.open[b] |= face; v.fog[b] |= face;
+      } else if (n == 255) v.open[b] |= face;
+    }
+  }
+  for (int b = 1; b < BLOCK_COUNT; ++b) if (hist[b] > hist[v.best]) v.best = b;
+  return v;
+}
+static void policyBoundaryChecks() {
+  assert(outsideFaces(8, 8, 9) == (1U | 16U));
+  assert(outsideFaces(7, 7, 9) == 0); // +X/+Z shift retains the corner
+  assert(outsideFaces(0, 0, 9) == (2U | 32U)); // reversal
+  assert(outsideFaces(1, 1, 9) == 0);
+  assert(((63U & ~(1U | 16U)) | (1U | 16U)) == 63U);
+  assert(((63U & ~2U) | 1U) != 63U); // unknown interior neighbour stays unknown
+  auto scene = [](int outside, bool corner) {
+    return policyVisibility([&](int x, int y, int z) -> int {
+      if (x < 0 || x > 7 || y < 0 || y > 7 || z < 0 || z > 7) return outside;
+      if (x == 0 && y == 0 && z == 0) return BLOCK_AIR;
+      if (x == 7 && y == 3 && z == (corner ? 7 : 3)) return BLOCK_WOOD;
+      return BLOCK_STONE;
+    });
+  };
+  const auto unknown = scene(255, false);
+  const auto savedEdit = scene(BLOCK_AIR, false); // saved removal in the incoming neighbour
+  for (bool air : {false, true}) {
+    const uint16_t old = unknown.mask(air, 1U);
+    assert(binaryEligible(old));
+    assert(!(old & (1U << BLOCK_WOOD)));
+    const uint16_t now = savedEdit.mask(air, 0);
+    assert((now & (1U << BLOCK_WOOD)) && !binaryEligible(now));
+    assert(!(savedEdit.mask(air, 1U) & ~old)); // reclosed former edge
+  }
+  assert(unknown.mask(true, 0) & (1U << BLOCK_WOOD));
+  assert(!(unknown.mask(false, 0) & (1U << BLOCK_WOOD)));
+  const auto interiorUnknown = policyVisibility([](int x, int y, int z) -> int {
+    if (x == -1 && y == 3 && z == 3) return 255;
+    if (x < 0 || x > 7 || y < 0 || y > 7 || z < 0 || z > 7) return BLOCK_STONE;
+    return x == 0 && y == 3 && z == 3 ? BLOCK_WOOD : BLOCK_STONE;
+  });
+  assert(interiorUnknown.mask(true, 1U) & (1U << BLOCK_WOOD));
+  assert(!(interiorUnknown.mask(false, 1U) & (1U << BLOCK_WOOD)));
+  const auto corner = scene(BLOCK_AIR, true);
+  assert(!(corner.mask(true, 1U | 16U) & (1U << BLOCK_WOOD)));
+  assert(corner.mask(true, 1U) & (1U << BLOCK_WOOD));
+}
+// Exercise an actual saved neighbour record, including the third visible ID.
+// Like the path survey, this check requires an isolated working directory.
+static void policySavedEditCheck() {
+  const bool ready = newWorld(0, 1, 76, 9);
+  assert(ready);
+  RawSubChunk neighbour = {}, loaded = {};
+  for (int y = 0; y < 8; ++y) for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x)
+    subchunkSetVoxelRaw(&neighbour, x, y, z, BLOCK_STONE);
+  subchunkSetVoxelRaw(&neighbour, 0, 3, 3, BLOCK_AIR);
+  char path[64]; regionstore::path(path, sizeof path, cfg.world_slot, 1, 0);
+  const bool saved = regionstore::append(path, regionstore::key(1, 0, 0), neighbour.voxels);
+  assert(saved);
+  const int status = regionstore::scan(path, regionstore::key(1, 0, 0), loaded.voxels);
+  assert(status == 1);
+  auto at = [&](int x, int y, int z) -> int {
+    if (x == 8 && (unsigned)y < 8 && (unsigned)z < 8) return subchunkGetVoxel(&loaded, 0, y, z);
+    if ((unsigned)x >= 8 || (unsigned)y >= 8 || (unsigned)z >= 8) return BLOCK_STONE;
+    if (x == 0 && y == 0 && z == 0) return BLOCK_AIR;
+    if (x == 7 && y == 3 && z == 3) return BLOCK_WOOD;
+    return BLOCK_STONE;
+  };
+  const auto vis = policyVisibility(at);
+  for (bool air : {false, true}) {
+    const uint16_t before = vis.mask(air, 1U), after = vis.mask(air, 0);
+    assert(binaryEligible(before) && !(before & (1U << BLOCK_WOOD)));
+    assert((after & (1U << BLOCK_WOOD)) && !binaryEligible(after));
+  }
+}
+struct PolicyState {
+  uint32_t lastFrame = 0; bool bin = false; uint16_t rec = 0;
+  uint64_t hash = 0; unsigned faces = 0; uint32_t opened[6] = {};
+};
+static void updatePolicyFaces(PolicyState &s, unsigned boundary, uint32_t shift) {
+  for (int d : {0, 1, 4, 5}) if (s.faces & (1U << d)) {
+    if (boundary & (1U << d)) s.opened[d] = 0;
+    else if (!s.opened[d]) s.opened[d] = shift;
+  }
+}
+static void policyShiftChecks() {
+  PolicyState s; s.faces = 1U | 16U;
+  updatePolicyFaces(s, 1U | 16U, 1);
+  assert(!s.opened[0] && !s.opened[4]);
+  updatePolicyFaces(s, 0, 2); // both faces open on a diagonal shift
+  assert(s.opened[0] == 2 && s.opened[4] == 2);
+  updatePolicyFaces(s, 1U | 16U, 3); // reversal closes both faces
+  assert(!s.opened[0] && !s.opened[4]);
+  updatePolicyFaces(s, 16U, 4);
+  assert(s.opened[0] == 4 && !s.opened[4]);
+}
 struct Policy {
-  int radius; bool airMode; const char *name; bool height = false;   // height: buried judged against the generator
+  int radius; bool airMode; const char *name; bool height = false; bool closeEdges = false;
   std::map<uint64_t, PolicyState> st;
   double unitSum = 0, dataSum = 0, peak = 0, loads = 0, demotions = 0, promoNear = 0, promoUnload = 0, promoExpose = 0;
-  double binResident = 0;
+  double binResident = 0, promoEdit = 0, edgeRebuilds = 0, edgeImmediate = 0, edgeMoreUnits = 0, edgeRedemotions = 0;
+  double newlyEligible = 0, distinctEligible = 0;
+  std::map<uint64_t, bool> eligibleSeen;
+  std::map<uint32_t, unsigned> shiftBursts;
 };
 struct GenVis { uint64_t hash = 0; uint16_t mask = 0; };
-static const int NPOL = 6;
+static const int NPOL = 10;
 static Policy g_pol[NPOL] = { {1, true, "near 1, Air"}, {2, true, "near 2, Air"}, {1, false, "near 1, Fog"}, {2, false, "near 2, Fog"},
-                              {1, true, "height, near 1", true}, {2, true, "height, near 2", true} };
+                              {1, true, "height, near 1", true}, {2, true, "height, near 2", true},
+                              {1, true, "edge 1, Air", false, true}, {2, true, "edge 2, Air", false, true},
+                              {1, false, "edge 1, Fog", false, true}, {2, false, "edge 2, Fog", false, true} };
 static std::map<uint64_t, GenVis> g_genVis;
 static std::map<uint64_t, RawSubChunk> g_genCache;
 static double g_genUnits = 0, g_genPromotions = 0, g_exactUnits = 0, g_binUnits = 0, g_frames3 = 0, g_dataSum3 = 0;
-static uint32_t g_frameNo = 0;
+static uint32_t g_frameNo = 0, g_shiftNo = 0, g_shifts = 0, g_diagonal = 0;
+static int g_prevOx = 0, g_prevOz = 0;
+static bool g_haveOrigin = false;
 
 static uint64_t chunkKey(int wcx, int sy, int wcz) {
   return ((uint64_t)(uint32_t)(wcx + 0x100000) << 32) | ((uint64_t)(uint32_t)(wcz + 0x100000) << 4) | (uint64_t)sy;
@@ -419,10 +572,31 @@ static uint8_t generatedVoxel(int wx, int wy, int wz) {   // the generator's blo
   return subchunkGetVoxel(&it->second, wx - wcx * 8, wy & 7, wz - wcz * 8);
 }
 
+// An edit inside the record or an adjacent face that opened to air/glass.
+static bool policyEditTouches(int wcx, int sy, int wcz) {
+  for (const auto &e : g_policyEdits) {
+    const int x = e.x - wcx * 8, y = e.y - sy * 8, z = e.z - wcz * 8;
+    const bool inX = (unsigned)x < 8, inY = (unsigned)y < 8, inZ = (unsigned)z < 8;
+    if (inX && inY && inZ) return true;
+    const bool face = ((x == -1 || x == 8) && inY && inZ) ||
+                      ((y == -1 || y == 8) && inX && inZ) ||
+                      ((z == -1 || z == 8) && inX && inY);
+    if (face && e.before != BLOCK_AIR && e.before != BLOCK_GLASS &&
+        (e.after == BLOCK_AIR || e.after == BLOCK_GLASS)) return true;
+  }
+  return false;
+}
+
 static void policySample() {
   ++g_frameNo; g_frames3 += 1;
   const int pcx = ((int)floorf(player.x)) >> 3, pcz = ((int)floorf(player.z)) >> 3;
   const int ocx = floorDiv8(stream_offset_x), ocz = floorDiv8(stream_offset_z);
+  const bool shifted = g_haveOrigin && (ocx != g_prevOx || ocz != g_prevOz);
+  if (shifted) {
+    ++g_shiftNo; ++g_shifts;
+    if (ocx != g_prevOx && ocz != g_prevOz) ++g_diagonal;
+  }
+  g_prevOx = ocx; g_prevOz = ocz; g_haveOrigin = true;
   double unitsP[NPOL] = {}, transient[NPOL] = {}, genU = 0, exactU = 0, binU = 0, data = 0;
   auto known = [&](int cx, int sy, int cz) {
     if (sy < 0 || sy >= active_sub_y) return true;   // below the world is solid, above it air
@@ -442,35 +616,30 @@ static void policySample() {
       int id; const int c = classifyIds(mask, id);
       data += 1; exactU += units(0, c); binU += units(1, c);
       // Visible ids with the loaded neighbours: unknown neighbours open (Air) or closed (Fog).
-      uint16_t vOpen = 0, vClosed = 0; bool exOpen = false, exClosed = false; unsigned hist[BLOCK_COUNT] = {};
+      // Bounds are checked before any ring access. 255 denotes an unknown
+      // neighbour for the original policies, including one beyond the window.
       auto at = [&](int x, int y, int z) -> int {
         if ((unsigned)x < 8 && (unsigned)y < 8 && (unsigned)z < 8) return subchunkGetVoxel(sc, x, y, z);
         const int wy = sy * 8 + y;
         if (wy < 0) return BLOCK_STONE;
         if (wy >= active_world_h) return BLOCK_AIR;
         const int lx = cx * 8 + x, lz = cz * 8 + z;
-        if (!known(lx >> 3, wy >> 3, lz >> 3) || lx < 0 || lz < 0) return 255;
+        if (lx < 0 || lz < 0 || lx >= active_cols_xz * 8 || lz >= active_cols_xz * 8) return 255;
+        if (!known(lx >> 3, wy >> 3, lz >> 3)) return 255;
         return worldGetVoxel(lx, wy, lz);
       };
-      static const int d6[6][3] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
-      for (int y = 0; y < 8; ++y) for (int z = 0; z < 8; ++z) for (int x = 0; x < 8; ++x) {
-        const int b = at(x, y, z);
-        if (b == BLOCK_AIR) { vOpen |= 1U; vClosed |= 1U; continue; }
-        ++hist[b];
-        bool o = false, cl = false;
-        for (auto &e : d6) {
-          const int n = at(x + e[0], y + e[1], z + e[2]);
-          if (n == BLOCK_AIR || n == BLOCK_GLASS) { o = cl = true; break; }
-          if (n == 255) o = true;
-        }
-        if (o) { vOpen |= (uint16_t)(1U << b); exOpen = true; }
-        if (cl) { vClosed |= (uint16_t)(1U << b); exClosed = true; }
+      const PolicyVisibility vis = policyVisibility(at);
+      const uint16_t vOpen = vis.mask(true, 0), vClosed = vis.mask(false, 0);
+      const unsigned boundary = outsideFaces(cx, cz, active_cols_xz);
+      unsigned knownDirs = 0;
+      for (int d = 0; d < 6; ++d) {
+        const int *e = kPolicyDirs[d];
+        if (known(cx + e[0], sy + e[1], cz + e[2])) knownDirs |= 1U << d;
       }
-      int best = 0; for (int k = 1; k < BLOCK_COUNT; ++k) if (hist[k] > hist[best]) best = k;
-      if (!exOpen && best) vOpen |= (uint16_t)(1U << best);
-      if (!exClosed && best) vClosed |= (uint16_t)(1U << best);
-      const bool nbKnown = known(cx + 1, sy, cz) && known(cx - 1, sy, cz) && known(cx, sy + 1, cz) &&
-                           known(cx, sy - 1, cz) && known(cx, sy, cz + 1) && known(cx, sy, cz - 1);
+      const bool nbKnown = knownDirs == 63U;
+      const bool edgeKnown = (knownDirs | boundary) == 63U;
+      const uint16_t edgeOpen = vis.mask(true, boundary);
+      const uint16_t edgeFog = vis.mask(false, boundary);
       const int wcx = ocx + cx, wcz = ocz + cz;
       const uint64_t key = chunkKey(wcx, sy, wcz);
       const int near = std::max(std::abs(cx - pcx), std::abs(cz - pcz));
@@ -491,27 +660,51 @@ static void policySample() {
         PolicyState &S = P.st[key];
         if (S.lastFrame != g_frameNo - 1) { S = PolicyState{}; P.loads += 1; transient[pi] = std::max(transient[pi], (double)units(0, c)); }
         S.lastFrame = g_frameNo;
-        const uint16_t vm = P.height ? G.mask : P.airMode ? vOpen : vClosed;
-        const bool safe = P.height || nbKnown;
+        const uint16_t vm = P.height ? G.mask : P.closeEdges ? (P.airMode ? edgeOpen : edgeFog) : (P.airMode ? vOpen : vClosed);
+        const bool safe = P.height || (P.closeEdges ? edgeKnown : nbKnown);
+        if (P.closeEdges && boundary && near > P.radius && safe && binaryEligible(vm) &&
+            !(nbKnown && binaryEligible(P.airMode ? vOpen : vClosed))) {
+          P.newlyEligible += 1; P.eligibleSeen[key] = true;
+        }
+        if (S.bin && P.closeEdges) updatePolicyFaces(S, boundary, g_shiftNo);
+        bool edgePromoted = false;
         if (S.bin) {
           int cause = 0;
           if (near <= P.radius) cause = 1;
           else if (P.airMode && !safe) cause = 2;
           else if (vm & ~S.rec) cause = 3;
           if (cause) {
+            bool edgeCause = false; uint32_t opening = 0;
+            if (P.closeEdges && S.hash == h && near > P.radius && (S.faces & ~boundary)) {
+              const unsigned reclosed = boundary | S.faces;
+              const bool counterSafe = (knownDirs | reclosed) == 63U;
+              const uint16_t counter = vis.mask(P.airMode, reclosed);
+              edgeCause = (!P.airMode || counterSafe) && !(counter & ~S.rec);
+              if (edgeCause) for (int d : {0, 1, 4, 5}) opening = std::max(opening, S.opened[d]);
+              edgeCause = edgeCause && opening != 0;
+            }
             S.bin = false; transient[pi] = std::max(transient[pi], (double)units(0, c));
-            (cause == 1 ? P.promoNear : cause == 2 ? P.promoUnload : P.promoExpose) += 1;
+            if (near > P.radius && (S.hash != h || policyEditTouches(wcx, sy, wcz))) P.promoEdit += 1;
+            else if (edgeCause) {
+              edgePromoted = true; P.edgeRebuilds += 1; P.shiftBursts[opening] += 1;
+              if (shifted && opening == g_shiftNo) P.edgeImmediate += 1;
+              if (units(0, c) > 1) P.edgeMoreUnits += 1;
+            } else (cause == 1 ? P.promoNear : cause == 2 ? P.promoUnload : P.promoExpose) += 1;
           }
         }
-        int iv; const int cv = classifyIds(vm, iv);
-        if (!S.bin && near > P.radius && safe && (cv == C_UNI || cv == C_AIR1 || cv == C_TWO)) {
-          S.bin = true; S.rec = vm; P.demotions += 1; transient[pi] = std::max(transient[pi], 1.0);
+        if (!S.bin && near > P.radius && safe && binaryEligible(vm)) {
+          if (edgePromoted) P.edgeRedemotions += 1;
+          S.bin = true; S.rec = vm; S.hash = h; S.faces = P.closeEdges ? boundary : 0;
+          for (auto &o : S.opened) o = 0;
+          P.demotions += 1; transient[pi] = std::max(transient[pi], 1.0);
         }
+        if (S.bin) S.hash = h;
         unitsP[pi] += S.bin ? 1 : units(0, c);
         if (S.bin) P.binResident += 1;
       }
     }
   }
+  g_policyEdits.clear();
   g_dataSum3 += data; g_exactUnits += exactU; g_binUnits += binU; g_genUnits += genU;
   for (int pi = 0; pi < NPOL; ++pi) {
     g_pol[pi].unitSum += unitsP[pi]; g_pol[pi].dataSum += data;
@@ -521,30 +714,51 @@ static void policySample() {
 
 static void policySurvey(int poolSlots, int cols, const char *label) {
   std::fprintf(stderr, "[POLICY] %dx%d window, %d slots (%s), every preset, seeds 1 and 42, R0 path + build\n", cols, cols, poolSlots, label);
-  for (auto &P : g_pol) { P.st.clear(); P.unitSum = P.dataSum = P.peak = P.loads = P.demotions = P.promoNear = P.promoUnload = P.promoExpose = P.binResident = 0; }
+  for (auto &P : g_pol) {
+    P.st.clear(); P.eligibleSeen.clear(); P.shiftBursts.clear();
+    P.unitSum = P.dataSum = P.peak = P.loads = P.demotions = P.promoNear = P.promoUnload = P.promoExpose = P.binResident = 0;
+    P.promoEdit = P.edgeRebuilds = P.edgeImmediate = P.edgeMoreUnits = P.edgeRedemotions = P.newlyEligible = P.distinctEligible = 0;
+  }
   g_genUnits = g_genPromotions = g_exactUnits = g_binUnits = g_frames3 = g_dataSum3 = 0;
+  g_shiftNo = g_shifts = g_diagonal = 0; g_haveOrigin = false;
   g_policySample = policySample;
   for (unsigned preset = 0; preset < PRESET_COUNT; ++preset) for (uint32_t seed : { 1u, 42u }) {
-    g_genVis.clear(); g_genCache.clear();
+    g_genVis.clear(); g_genCache.clear(); g_haveOrigin = false;
     for (auto &P : g_pol) P.st.clear();
     g_frameNo += 2;   // a new world: nothing resident last frame
     Scene dummy;
     if (!runPath((int)preset, seed, poolSlots, cols, dummy)) std::fprintf(stderr, "[POLICY] %s seed %u: new world failed\n", terrainName(preset), seed);
+    for (auto &P : g_pol) { P.distinctEligible += P.eligibleSeen.size(); P.eligibleSeen.clear(); }
   }
   g_policySample = nullptr;
   const double secs = g_frames3 * FRAME_MS / 1000.0, d = g_dataSum3;
   std::fprintf(stderr, "[POLICY]   units per 100 data residents: today %.0f, binary everywhere %.0f, terrain-height buried + binary %.0f "
                "(%.2f promotions/s from own edits)\n", 100 * g_exactUnits / d, 100 * g_binUnits / d, 100 * g_genUnits / d, g_genPromotions / secs);
-  for (auto &P : g_pol)
-    std::fprintf(stderr, "[POLICY]   %-12s units/100=%.0f binary share=%4.1f%% peak units=%.0f of %d | per second: loads %.2f "
-                 "demotions %.2f promotions %.2f (near %.2f, neighbour unload %.2f, exposure %.2f)\n", P.name,
+  std::fprintf(stderr, "[POLICY] observed shifts=%u (diagonal=%u), %.3f/s; %.0f frames, %.2f seconds\n",
+               g_shifts, g_diagonal, g_shifts / secs, g_frames3, secs);
+  for (auto &P : g_pol) {
+    unsigned worst = 0; for (auto &entry : P.shiftBursts) worst = std::max(worst, entry.second);
+    std::fprintf(stderr, "[POLICY]   %-14s units/100=%.3f binary share=%.3f%% peak units=%.0f of %d | per second: loads %.3f "
+                 "demotions %.3f promotions %.3f (near %.3f, unload %.3f, exposure %.3f, edit %.3f, former edge %.3f)\n", P.name,
                  100 * P.unitSum / P.dataSum, 100 * P.binResident / P.dataSum, P.peak, poolSlots * 2, P.loads / secs,
-                 P.demotions / secs, (P.promoNear + P.promoUnload + P.promoExpose) / secs, P.promoNear / secs,
-                 P.promoUnload / secs, P.promoExpose / secs);
+                 P.demotions / secs, (P.promoNear + P.promoUnload + P.promoExpose + P.promoEdit + P.edgeRebuilds) / secs,
+                 P.promoNear / secs, P.promoUnload / secs, P.promoExpose / secs, P.promoEdit / secs, P.edgeRebuilds / secs);
+    if (P.closeEdges)
+      std::fprintf(stderr, "[POLICY]     newly eligible resident-frames=%.0f distinct world records=%.0f | former-edge rebuilds=%.0f "
+                   "(shift sample %.0f, delayed %.0f), larger-unit %.0f, immediate redemotions %.0f, "
+                   "mean/shift %.3f worst/shift %u\n", P.newlyEligible, P.distinctEligible, P.edgeRebuilds,
+                   P.edgeImmediate, P.edgeRebuilds - P.edgeImmediate, P.edgeMoreUnits, P.edgeRedemotions,
+                   g_shifts ? P.edgeRebuilds / g_shifts : 0, worst);
+  }
 }
 
 int main(int argc, char **argv) {
+  if (argc > 1 && !std::strcmp(argv[1], "policy-check")) {
+    policyBoundaryChecks(); policyShiftChecks(); return 0;
+  }
   if (argc > 1 && !std::strcmp(argv[1], "policy")) {
+    policyBoundaryChecks(); policyShiftChecks();
+    policySavedEditCheck();
     policySurvey(76, 9, "the espemu Arduino run");
     policySurvey(212, 12, "the espemu nosdk run");
     return 0;
