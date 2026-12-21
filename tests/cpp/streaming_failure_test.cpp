@@ -101,6 +101,7 @@ static void newWorld(int poolSlots) {
   std::filesystem::remove_all("saves"); std::filesystem::create_directories("saves");
   regionstore::invalidateCache();
   setDefaultConfig(); cfg.max_pool_slots = (uint8_t)poolSlots;
+  res_features = (uint8_t)(RES_F_ALL & ~RES_F_BURIED);   // V64cg: these checks stream the whole window, buried ground too
   initTexturesAndPalette(); fs_ready = true;
   const bool ok = initNewWorld();
   CHECK(ok);
