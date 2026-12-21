@@ -1,3 +1,8 @@
+# V64cp — Plan the first 120-byte pool implementation steps
+**Timestamp:** 2026-12-22 01:50 WITA (UTC+08:00)
+Documented host ownership tests, a bounded relocation experiment and the reference layout checks needed before device integration.
+Details: [V64cp_pool-unit-handoff.md](version_history/V64cp_pool-unit-handoff.md)
+
 # V64co — Test 120-byte pool promotion under pressure
 **Timestamp:** 2026-12-22 01:25 WITA (UTC+08:00)
 Add a host-only paired-pool prototype and test saved-tunnel promotion with a full or fragmented pool, dirty saves and an edit reserve.

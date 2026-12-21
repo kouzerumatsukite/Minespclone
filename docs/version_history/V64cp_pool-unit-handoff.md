@@ -1,7 +1,7 @@
----
-title: Plan the first 120-byte pool implementation steps
-summary: Documented host ownership tests, a bounded relocation experiment and the reference layout checks needed before device integration.
----
+# V64cp — Plan the first 120-byte pool implementation steps
+
+**Timestamp:** 2026-12-22 01:50 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Start with the binary-to-air release regression and paired pool accounting. Compare relocation against the same workload and reserve before changing firmware.
 
 ## Validation
