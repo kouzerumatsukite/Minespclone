@@ -212,12 +212,20 @@ static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSl
 #define LAB_PLANE_TRACE_DEPTH(...) planeTraceDepth(__VA_ARGS__)
 #include "../firmware/minespclone/engine.h"
 
-// Per column: grid, summary, failure byte, four residency bitmaps and cone.
-// Round each bitmap separately; the allocator may need both windows at once.
+// Per column: grid, summary, failure byte, the first-unknown bitmap and cone (V64cf: the three evicted-lately
+// bitmaps moved to the load guard block below). The allocator may need both windows at once.
 static constexpr size_t maxWindowColumns = MAX_COLS_XZ * MAX_COLS_XZ;
 alignas(16) static unsigned char window_arena[2][
   maxWindowColumns * (sizeof(ChunkColumn) + sizeof(ResColumnSummary) + 1)
-  + 4 * ((maxWindowColumns * MAX_SUB_Y + 7) / 8) + (maxWindowColumns + 7) / 8];
+  + ((maxWindowColumns * MAX_SUB_Y + 7) / 8) + (maxWindowColumns + 7) / 8];
+// V64cf: Swap Guard / Prefetch Pause tables (residency.h resGuardSyncFor), one at a time: the old block is freed first.
+alignas(16) static unsigned char guard_arena[2 * RES_FRESH_BYTES + 3 * ((maxWindowColumns * MAX_SUB_Y + 7) / 8)];
+static bool guard_used;
+static void *browserGuardAllocate(size_t n) {
+  if (n > sizeof(guard_arena) || guard_used) return nullptr;
+  guard_used = true; return guard_arena;
+}
+static void browserGuardFree(void *p) { if (p == guard_arena) guard_used = false; }
 static bool window_used[2];
 static void *browserWindowAllocate(size_t n) {
   if(n>sizeof(window_arena[0])) return nullptr;
@@ -341,7 +349,10 @@ extern "C" void labStepAnalog(float dt, float yaw, float pitch, int keys, int ac
  labSpaceWasDown=spaceDown;
  vertical_sweep=false; // use the same true-pitch target as HDDA
  int n=dt>0.025f?4:1;
- for(int i=0;i<n;i++)engineStepPhysics(dt/n,now,forward,strafe,keys&32,(keys&16)&&!spaceToggled,i==0&&(actions&1),i==0&&(actions&2));
+ // Bit 32 keeps its existing Shift/sneak/fly-down behavior. Bit 64 is
+ // forward double-tap sprint only and must never descend in free-fly.
+ const bool sprintOrDescend = (keys&32) || ((keys&64) && !player.freefly && forward>0.0f);
+ for(int i=0;i<n;i++)engineStepPhysics(dt/n,now,forward,strafe,sprintOrDescend,(keys&16)&&!spaceToggled,i==0&&(actions&1),i==0&&(actions&2));
  if((actions&4)&&player.target.hit&&player.target.block_id>0&&player.target.block_id<BLOCK_COUNT)player.selected_block=player.target.block_id;
 }
 extern "C" void labStep(float dt,float yaw,float pitch,int keys,int actions){labStepAnalog(dt,yaw,pitch,keys,actions,float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)));}
@@ -436,7 +447,7 @@ extern "C" int32_t* labChunkInspect(){
  size_t arenaLive=0;
  for(size_t n:used) arenaLive+=n;
  for(size_t n:small_used) arenaLive+=n;
- ram.otherAllocations=arenaLive-ram.poolAllocated;
+ ram.otherAllocations=arenaLive-ram.poolAllocated+res_guard_bytes;   // V64cf: load guard tables (own arena)
  ram.compactBytes=sizeof(SubChunk);
  ram.extendedBytes=sizeof(SubChunk)+POOL_HALF_BYTES;
  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy){

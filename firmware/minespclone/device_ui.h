@@ -935,7 +935,7 @@ static void menuResFeatureFlip(uint8_t f) {
     menuViewSave();
     return;
   }
-  res_features ^= f; saveConfig(); menuRedraw();
+  res_features ^= f; resGuardSync(); saveConfig(); menuRedraw();   // V64cb: frees or allocates the load guard tables
   platformLog("[CONFIG] Chunk loading switches: 0x%02X\n", (unsigned)res_features);
 }
 MENU_VAL(mvClDemand) { return menuResFeatureVal(RES_F_DEMAND, b, n); }

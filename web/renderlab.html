@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64by">
+<link rel="stylesheet" href="renderlab.css?v=V64ce">
 </head>
 <body>
 <div class="app">
@@ -231,7 +231,10 @@
       <div id="heldBlock">Selected block: Cobblestone</div>
       <div id="blockPalette" aria-label="Choose placement block"></div>
       <div id="touchControls" hidden>
-        <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
+        <div class="touchMovement">
+          <button id="touchForward" type="button" aria-label="Forward. Tap, then tap and hold to sprint.">↑ Forward</button>
+          <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
+        </div>
         <div class="touchSides">
           <div class="touchStack touchLeft">
             <button id="touchPick">Copy</button>
@@ -311,7 +314,6 @@
         <div class="chunk-tools">
           <label><input type="checkbox" id="chunkFollow"> Turn with player</label>
           <label>Renderer <select id="chunkRenderer" title=""><option value="webgl">WebGL</option><option value="2d">Canvas 2D</option></select></label>
-          <button type="button" id="chunkReset" title="Put the camera back behind the player">Reset view</button>
         </div>
       </div>
       <div class="chunk-tools chunk-cut" role="group" aria-label="Chunk inspector display">
@@ -340,9 +342,17 @@
           <button type="button" data-bit="0" aria-pressed="false" title="Unknown chunks. On: Fog, rays stop at unloaded chunks in the sky colour. Off: Air, rays see through them">Unknown as fog</button>
         </div>
       </div>
-      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine (green for compact loaded chunks, pink for extended). Wheel zooms, left drag orbits (drag up or down to look from above or below), right drag or Shift + drag pans, double click resets. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, Cut keeps one side of a plane (or one slice) along X, Y or Z, and the Chunk loading buttons turn each V64 loading part on or off in the running engine (the same switches as Settings &gt; Engine &gt; Chunk Loading on the device).</p>
+      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine (green for compact loaded chunks, pink for extended). Wheel zooms, left drag orbits (drag up or down to look from above or below), right drag or Shift + drag pans. Reset below the view recenters on the player and restores zoom; double click also resets the viewing angle. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, Cut keeps one side of a plane (or one slice) along X, Y or Z, and the Chunk loading buttons turn each V64 loading part on or off in the running engine (the same switches as Settings &gt; Engine &gt; Chunk Loading on the device).</p>
       <div class="chunk-body">
-        <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
+        <div class="chunk-stage">
+          <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
+          <div class="ray-zoom chunk-zoom" role="group" aria-label="Chunk Inspector framing">
+            <label for="chunkZoom">Zoom</label>
+            <input id="chunkZoom" type="range" min="-2.51" max="5.76" step="0.01" value="0" aria-label="Chunk Inspector zoom" aria-valuetext="1×" disabled>
+            <span id="chunkZoomValue" aria-hidden="true">1×</span>
+            <button id="chunkReset" type="button" title="Recenter on the player and reset zoom; keeps the viewing angle" disabled>Reset</button>
+          </div>
+        </div>
         <div id="chunkLegend" role="group" aria-label="Chunk states"></div>
       </div>
       <p id="chunkDetails"></p>
@@ -411,7 +421,7 @@
 </div>
 
 <script src="lab.js?v=V64bw"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
-<script src="chunk_inspector.js?v=V64by"></script><!-- version query: a new release is not served from the browser cache -->
+<script src="chunk_inspector.js?v=V64cd"></script><!-- version query: a new release is not served from the browser cache -->
 <script src="scene.js?v=V64bu"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
@@ -1545,23 +1555,58 @@ document.addEventListener('keydown', e => {
 }, true);
 consoleAppend('Local WASM console ready. Type /help for commands.', 'SYSTEM');
 
-let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,jumpId=null,jumpPending=false,sneakId=null;
+const FORWARD_SPRINT_BIT = 64, FORWARD_TAP_MS = 350;
+function forwardSprintGesture() {
+  let down = false, sprint = false, lastPress = -Infinity;
+  return {
+    update(next, now) {
+      if (next === down) return;
+      down = next;
+      if (!next) { sprint = false; return; }
+      sprint = now - lastPress <= FORWARD_TAP_MS;
+      lastPress = sprint ? -Infinity : now;
+    },
+    reset() { down = sprint = false; lastPress = -Infinity; },
+    get active() { return sprint; }
+  };
+}
+const keyboardSprint = forwardSprintGesture(), touchSprint = forwardSprintGesture();
+const isForwardKey = code => code === 'KeyW' || code === 'ArrowUp';
+const forwardHeld = () => keys.has('KeyW') || keys.has('ArrowUp');
+let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,forwardId=null,jumpId=null,jumpPending=false,sneakId=null;
 const blockButtons=[];for(let i=1;i<blockNames.length;i++){const b=document.createElement('button'),c=document.createElement('canvas');b.type='button';b.title=blockNames[i];b.setAttribute('aria-label',blockNames[i]);c.width=c.height=16;b.append(c);b.onclick=()=>{if(lab){lab.block(i);syncBlock();}};$('blockPalette').append(b);blockButtons.push({b,c,id:i});}
 function paintPalette(){for(const {c,id} of blockButtons){const ctx=c.getContext('2d'),im=ctx.createImageData(16,16);for(let i=0;i<256;i++){const v=lab.texture(id,i);im.data.set([Math.round((v>>11)*255/31),Math.round(((v>>5)&63)*255/63),Math.round((v&31)*255/31),255],i*4);}ctx.putImageData(im,0,0);}}
 function syncBlock(){if(!lab)return;const id=lab.block();$('heldBlock').textContent='Selected block: '+blockNames[id];for(const p of blockButtons)p.b.setAttribute('aria-pressed',String(p.id===id));}
 function touchPlaying(){return touchActive&&!selecting&&!paused&&!locked();}
 function resetJoy(){joyId=null;joyF=joyS=0;$('joyBase').style.left=$('joyBase').style.top='50%';$('stick').style.transform='translate(-50%,-50%)';}
-function resetTouch(){resetJoy();lookId=jumpId=sneakId=null;jumpPending=false;}
+function syncTouchSprint(){ $('touchForward').setAttribute('data-sprinting',String(touchSprint.active)); }
+function resetTouch(){resetJoy();touchSprint.reset();syncTouchSprint();forwardId=lookId=jumpId=sneakId=null;jumpPending=false;}
 function revealTouch(e){if(e.pointerType==='touch'){touchActive=true;$('touchControls').hidden=false;$('view').parentElement.classList.add('touch-layout');syncControls();}}
 document.addEventListener('pointerdown',revealTouch,true);
 let joyX=0,joyY=0;
-function joystickMove(e){const radius=36;let x=(e.clientX-joyX)/radius,y=(e.clientY-joyY)/radius;const len=Math.max(1,Math.hypot(x,y));x/=len;y/=len;joyS=x;joyF=-y;$('stick').style.transform=`translate(calc(-50% + ${x*radius}px),calc(-50% + ${y*radius}px))`;}
+function joystickMove(e){const radius=36;let x=(e.clientX-joyX)/radius,y=(e.clientY-joyY)/radius;const len=Math.max(1,Math.hypot(x,y));x/=len;y/=len;joyS=x;joyF=-y;
+  $('stick').style.transform=`translate(calc(-50% + ${x*radius}px),calc(-50% + ${y*radius}px))`;}
 $('joystick').onpointerdown=e=>{if(!touchPlaying()||joyId!==null)return;e.preventDefault();joyId=e.pointerId;joyX=e.clientX;joyY=e.clientY;const r=$('joystick').getBoundingClientRect();$('joyBase').style.left=(joyX-r.left)+'px';$('joyBase').style.top=(joyY-r.top)+'px';$('joystick').setPointerCapture(joyId);joystickMove(e);};
 $('joystick').onpointermove=e=>{if(e.pointerId===joyId)joystickMove(e);};
 $('joystick').onpointerup=$('joystick').onpointercancel=$('joystick').onlostpointercapture=e=>{if(e.pointerId===joyId)resetJoy();};
+$('touchForward').onpointerdown=e=>{
+  if(!touchPlaying()||forwardId!==null||e.button>0)return;
+  e.preventDefault();forwardId=e.pointerId;
+  if(sneakId===null) touchSprint.update(true,performance.now());
+  else touchSprint.reset();
+  syncTouchSprint();$('touchForward').setPointerCapture(forwardId);
+};
+$('touchForward').onpointerup=e=>{
+  if(e.pointerId!==forwardId)return;
+  forwardId=null;touchSprint.update(false,performance.now());syncTouchSprint();
+};
+$('touchForward').onpointercancel=$('touchForward').onlostpointercapture=e=>{
+  if(e.pointerId!==forwardId)return;
+  forwardId=null;touchSprint.reset();syncTouchSprint();
+};
 $('touchJump').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();jumpPending=true;jumpId=e.pointerId;$('touchJump').setPointerCapture(jumpId);};
 $('touchJump').onpointerup=$('touchJump').onpointercancel=$('touchJump').onlostpointercapture=e=>{if(e.pointerId===jumpId)jumpId=null;};
-$('touchSneak').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();sneakId=e.pointerId;$('touchSneak').setPointerCapture(sneakId);};
+$('touchSneak').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();touchSprint.reset();syncTouchSprint();sneakId=e.pointerId;$('touchSneak').setPointerCapture(sneakId);};
 $('touchSneak').onpointerup=$('touchSneak').onpointercancel=$('touchSneak').onlostpointercapture=e=>{if(e.pointerId===sneakId)sneakId=null;};
 for(const [id,bit] of [['touchMine',1],['touchPlace',2],['touchPick',4]])$(id).onpointerdown=e=>{if(touchPlaying()){e.preventDefault();actions|=bit;}};
 const locked = () => document.pointerLockElement === $('view');
@@ -1569,6 +1614,7 @@ window.playgroundSelecting = () => selecting && !locked() && $('showPlot').check
 
 function clearInput() {
   keys.clear();
+  keyboardSprint.reset();
   resetTouch();
   dx = dy = actions = 0;
 }
@@ -1584,10 +1630,10 @@ function syncControls() {
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
-    ? 'WASD · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
+    ? 'WASD / ↑ forward · double-tap W or ↑ to sprint · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
-      : touchActive ? 'Drag viewport to look · joystick to walk · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+      : touchActive ? 'Drag viewport to look · joystick to walk · tap Forward, then tap and hold to sprint · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
 }
 
 function setPaused(v) {
@@ -1846,12 +1892,14 @@ function tick(t) {
   lastFrame = t;
   let mask = 0;
   if (locked()) {
-    for (const [k, b] of [['KeyW', 1], ['KeyS', 2], ['KeyA', 4], ['KeyD', 8], ['Space', 16], ['ShiftLeft', 32], ['ShiftRight', 32]]) {
+    if (forwardHeld()) mask |= 1;
+    if (keyboardSprint.active && !keys.has('KeyS')) mask |= FORWARD_SPRINT_BIT;
+    for (const [k, b] of [['KeyS', 2], ['KeyA', 4], ['KeyD', 8], ['Space', 16], ['ShiftLeft', 32], ['ShiftRight', 32]]) {
       if (keys.has(k)) mask |= b;
     }
   }
   try {
-    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;if(sneakId!==null)mask|=32;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,joyF,joyS); }
+    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;if(sneakId!==null)mask|=32;else if(touchSprint.active)mask|=FORWARD_SPRINT_BIT;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,forwardId!==null?1:joyF,joyS); }
     else lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
     if(actions&4)syncBlock();
     dx = dy = actions = 0;
@@ -1890,8 +1938,8 @@ function setupChunkInspector() {
       chunkVoxels: (x, y, z) => lab && lab.chunkVoxels ? lab.chunkVoxels(x, y, z) : null,
       resFeatures: m => lab && lab.resFeatures ? lab.resFeatures(m) : -1 },
     { canvas: $('chunkCanvas'), glCanvas: $('chunkGLCanvas'), legend: $('chunkLegend'), details: $('chunkDetails'), follow: $('chunkFollow'), renderer: $('chunkRenderer'),
+      zoom: $('chunkZoom'), zoomValue: $('chunkZoomValue'), resetFrameButton: $('chunkReset'),
       fillsToggle: $('chunkFills'), edgesToggle: $('chunkEdges'), blocksToggle: $('chunkBlocks'), gridToggle: $('chunkGrid'), cutMode: $('chunkCutMode'), cutAxis: $('chunkCutAxis'), cutIndex: $('chunkCutIndex'), cutLabel: $('chunkCutLabel'), features: $('chunkFeatures') }, localStorage);
-  $('chunkReset').onclick = () => chunkInspector.resetView();
   window.addEventListener('resize', () => { if (!$('chunkLab').hidden) chunkInspector.redraw(); });
   // The panel shares its row with the viewport and ray inspector, so its size also changes when they do.
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (!$('chunkLab').hidden) chunkInspector.redraw(); }).observe($('chunkView'));
@@ -2025,12 +2073,18 @@ document.addEventListener('pointerlockchange', () => { clearInput(); syncControl
 document.addEventListener('pointerlockerror', () => { $('status').textContent = 'Pointer lock failed; click viewport again.'; });
 document.addEventListener('mousemove', e => { if (locked() && !paused) { dx += e.movementX || 0; dy += e.movementY || 0; } });
 document.addEventListener('keydown', e => {
-  if (locked() && !paused && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
-    keys.add(e.code);
-    e.preventDefault();
-  }
+  if (!locked() || paused || !['KeyW', 'ArrowUp', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ShiftLeft', 'ShiftRight'].includes(e.code)) return;
+  e.preventDefault();
+  if (isForwardKey(e.code)) {
+    if (e.repeat) return;
+    if (!forwardHeld() && !keys.has('KeyS')) keyboardSprint.update(true, performance.now());
+  } else if (e.code === 'KeyS') keyboardSprint.reset();
+  keys.add(e.code);
 });
-document.addEventListener('keyup', e => keys.delete(e.code));
+document.addEventListener('keyup', e => {
+  keys.delete(e.code);
+  if (isForwardKey(e.code) && !forwardHeld()) keyboardSprint.update(false, performance.now());
+});
 window.addEventListener('blur', clearInput);
 document.addEventListener('visibilitychange', clearInput);
 syncControls();
@@ -2059,7 +2113,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
 }
 (async () => {
   try {
-    wasmBytes = await (await fetch('engine.wasm?v=V64bw')).arrayBuffer();
+    wasmBytes = await (await fetch('engine.wasm?v=V64ce')).arrayBuffer();
     lab = await createLab(wasmBytes, localStorage);
     const saved=readPreferences();
     const bootScene=!saved?bootstrapDefaultScene():null;

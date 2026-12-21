@@ -1,3 +1,28 @@
+# V64cf — Load guards get their own render lab arena
+**Timestamp:** 2026-12-21 23:14 WITA (UTC+08:00)
+Follow-up to V64cb: the render lab engine gave the load guard block one of its two big arenas, so a 255-column window left the pool 17 slots (renderlab_world63_test) and the Chunk inspector RAM line still counted three bitmaps in the window. The block now has its own arena, the window arena drops the bitmaps, and the RAM line counts the block under Other allocations. Render lab only; firmware unchanged.
+Details: [V64cf_load-guards-renderlab.md](version_history/V64cf_load-guards-renderlab.md)
+
+# V64ce — Add double-tap forward sprint in Render Lab
+**Timestamp:** 2026-12-21 23:11 WITA (UTC+08:00)
+Sprint by double-tapping W or Up Arrow and holding the second press. On touch, tap the Forward button, then tap and hold it.
+Details: [V64ce_renderlab-forward-sprint.md](version_history/V64ce_renderlab-forward-sprint.md)
+
+# V64cd — Add zoom and recenter controls below the Chunk Inspector
+**Timestamp:** 2026-12-21 23:03 WITA (UTC+08:00)
+Add a zoom slider and Reset below the residency view. Reset centers the player and restores default zoom without changing the orbit angle.
+Details: [V64cd_chunk-inspector-zoom-reset.md](version_history/V64cd_chunk-inspector-zoom-reset.md)
+
+# V64cc — Refactor v2 review fixes (base engine, Windows executables, firmware comparison)
+**Timestamp:** 2026-12-21 22:46 WITA (UTC+08:00)
+CI builds the base engine.wasm for the cross-version and parity tests, a new Windows workflow builds real desktop .exe files, and the nosdk8266 job compares the firmware with the base build (required with the pure-move label).
+Details: [V64cc_refactor-v2-review-fixes.md](version_history/V64cc_refactor-v2-review-fixes.md)
+
+# V64cb — Swap Guard and Prefetch Pause tables on the heap
+**Timestamp:** 2026-12-21 22:46 WITA (UTC+08:00)
+The load guard tables (Swap Guard's loaded-lately slot bits and the dropped-lately window bitmaps that Swap Guard and Prefetch Pause share) move to one heap block sized for the switches that are on; turning Swap Guard off frees 64 B, both off frees 187 B at the 9×9 window (280 B at 12×12). Memory view shows it as Load guards. Host tests and espemu (Arduino build); not flashed.
+Details: [V64cb_load-guards-heap.md](version_history/V64cb_load-guards-heap.md)
+
 # V64ca — Describe the proposed voxel pool memory budget
 **Timestamp:** 2026-12-21 22:35 WITA (UTC+08:00)
 Document how binary, packed and extended subchunks could share a preallocated pool in 120-byte units.

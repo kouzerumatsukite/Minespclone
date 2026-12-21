@@ -53,6 +53,46 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     const pv=ins.view();assert(pv.panX!==px||pv.panZ!==pz,'two-finger drag pans');assert(Math.abs(pv.dist-dz)<1e-6*dz,'same spread keeps zoom');
     assert.equal(JSON.parse(storage.getItem('minespclone:chunk-inspector:v1')).dist,pv.dist,'pinch zoom is saved');
   }
+  // The slider and the Reset button control framing, without changing the orbit.
+  {
+    const zoom={disabled:true,attrs:{},setAttribute(k,v){this.attrs[k]=v;}};
+    const zoomValue={textContent:''},resetFrameButton={disabled:true},mock={...canvas,style:{}};
+    const viewportStore=new Map(),mem={getItem:k=>viewportStore.get(k)||null,setItem:(k,v)=>viewportStore.set(k,v)};
+    const framing=createChunkInspector(lab,{canvas:mock,details:{textContent:''},zoom,zoomValue,resetFrameButton},mem);
+    framing.refresh(true);
+    const base=framing.view().dist;
+    assert(!zoom.disabled&&!resetFrameButton.disabled);
+    assert.equal(+zoom.value,0);
+    assert.equal(zoomValue.textContent,'1×');
+    zoom.value='1';zoom.oninput();zoom.onchange();
+    assert.equal(framing.view().dist,base/2);
+    assert.equal(zoom.attrs['aria-valuetext'],'2×');
+    mock.onwheel({deltaY:-120});
+    const wheelDist=framing.view().dist;
+    assert(wheelDist<base/2&&+zoom.value>1);
+    const t=(pointerId,clientX,clientY)=>({pointerId,clientX,clientY,button:0});
+    mock.onpointerdown(t(5,100,100));mock.onpointerdown(t(6,200,100));
+    mock.onpointermove(t(6,250,100));mock.onpointerup(t(6,250,100));mock.onpointerup(t(5,100,100));
+    assert(framing.view().dist<wheelDist&&+zoom.value>1);
+    mock.onpointerdown({button:2,clientX:100,clientY:100});
+    mock.onpointermove({clientX:160,clientY:130});mock.onpointerup();
+    mock.onpointerdown({button:0,clientX:160,clientY:180});
+    mock.onpointermove({clientX:200,clientY:50});mock.onpointerup();
+    const moved=framing.view();
+    assert(moved.panX!==0||moved.panZ!==0);
+    assert(moved.pitch<0,'test reset preserves an underside angle');
+    resetFrameButton.onclick();
+    const home=framing.view();
+    assert.equal(home.panX,0);assert.equal(home.panZ,0);
+    assert.equal(home.dist,base);
+    assert.equal(home.yaw,moved.yaw);assert.equal(home.pitch,moved.pitch);
+    assert.equal(zoomValue.textContent,'1×');assert.equal(+zoom.value,0);
+    const reread=createChunkInspector(lab,{canvas:{...canvas,style:{}},details:{textContent:''}},mem);
+    reread.refresh(true);
+    assert.equal(reread.view().yaw,home.yaw);assert.equal(reread.view().pitch,home.pitch);
+    mock.ondblclick();
+    assert.equal(framing.view().pitch,.62,'double click still restores the full default angle');
+  }
   // Hover reports a chunk.
   const c=ins.hover(0);assert(c);assert(details.textContent.includes('window cell'));
   ins.resetView();assert.equal(ins.view().panX,0);

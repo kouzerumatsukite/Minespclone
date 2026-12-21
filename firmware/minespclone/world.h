@@ -1887,7 +1887,7 @@ static size_t worldWindowBytes(int cols) {
   if (cols < 4 || cols > MAX_COLS_XZ) return 0;
   const size_t n=(size_t)cols*cols;
   return n*(sizeof(ChunkColumn)+sizeof(ResColumnSummary)+1)
-       + 4*((n*MAX_SUB_Y+7)/8) + (n+7)/8;
+       + ((n*MAX_SUB_Y+7)/8) + (n+7)/8;   // V64cb: the 3 evicted-lately bitmaps moved to the load guard block
 }
 static void *worldAllocateWindow(size_t bytes) {
 #if defined(ENGINE_BROWSER_LIMITS)
@@ -1913,15 +1913,15 @@ static void worldInstallWindow(void *memory, int cols) {
   res_col_sum=(ResColumnSummary*)p; p+=window_columns*sizeof(ResColumnSummary);
   world_fail=p; p+=window_columns;
   res_first_unknown=p; p+=window_bitmap_bytes;
-  for (unsigned i=0;i<3;++i) { res_evicted[i]=p; p+=window_bitmap_bytes; }
   world_cone=p;
+  resGuardSync();   // V64cb: load guard tables follow the window size
 }
 static void worldReleaseWindow() {
   worldFreeWindow(world_window_memory); world_window_memory=nullptr; world_window_capacity=0;
   world_cols=nullptr; world_fail=nullptr; world_cone=nullptr;
   res_col_sum=nullptr; res_first_unknown=nullptr;
-  for (unsigned i=0;i<3;++i) res_evicted[i]=nullptr;
   window_columns=window_bitmap_bytes=0;
+  resGuardSync();   // V64cb: frees the load guard tables
 }
 
 // Call at a frame boundary. Window and pool choices take effect on the next
@@ -1969,7 +1969,8 @@ static WorldViewPlan worldPlanViewDistance(const WorldViewDistance &request,
   WorldViewPlan plan={0,0,0,true,true};
   if (!worldWindowBytes(request.window_cols) || internal_free<reserve) return plan;
   for (int cols=request.window_cols;cols>=4;--cols) {
-    const size_t metadata=worldWindowBytes(cols);
+    const size_t metadata=worldWindowBytes(cols) +
+                          resGuardBytesFor(res_features, ((size_t)cols*cols*MAX_SUB_Y+7)/8);   // V64cb: load guards
     if (metadata>internal_largest || metadata>internal_free-reserve) continue;
     size_t internal=internal_free-reserve-metadata;
     if (internal>internal_largest) internal=internal_largest;
@@ -2035,6 +2036,8 @@ static bool resetPoolAndGrid() {
     if (!new_window) return worldAllocationFailed();
     memset(new_window,0,window_bytes);
   }
+  // V64cb: the load guard tables for the new window size, before the pool, as when they were part of the window block
+  resGuardSyncFor(((size_t)cfg.cols_xz * cfg.cols_xz * MAX_SUB_Y + 7) / 8);
 
   // Allocate before touching the current pool or world grid. If a resize fails,
   // retain a usable existing pool rather than converting a working world to 0/0.
@@ -2078,6 +2081,7 @@ static bool resetPoolAndGrid() {
   if(!candidate || candidate_capacity < 16) {
     if(candidate && candidate != subchunk_pool) free(candidate);
     worldFreeWindow(new_window);
+    resGuardSync();   // V64cb: back to the window still in use
     platformLog("[Pool] Allocation failed: need at least 16 slots, target %d, heap %u B\n",
                 target, (unsigned)platformFreeHeap());
     return worldAllocationFailed();

@@ -52,20 +52,23 @@ static uint8_t res_seen[2][(MAX_POOL_SLOTS + 7) / 8];
 // V64aw: "loaded lately", turned with res_seen: a slot loaded within the last 8..16 frames (or 1..2 s). With the
 // Prefetch Pause switch on, only the protection bubble may evict it, so a ray load is not traded away for another
 // ray load in the same moment (seen on the board: loaded, dropped and loaded again within one streaming tick).
-static uint8_t res_fresh[2][(MAX_POOL_SLOTS + 7) / 8];
+// V64cb: on the heap with res_evicted (resGuardSync), only while Swap Guard is on; null otherwise.
+static constexpr size_t RES_FRESH_BYTES = (MAX_POOL_SLOTS + 7) / 8;
+static uint8_t *res_fresh[2] = {};
 static uint8_t res_seen_cur = 0, res_seen_frames = 0;
 static uint32_t res_seen_turn_ms = 0;
 static void resSeenTurn(uint32_t now) {
   res_seen_frames = 0; res_seen_turn_ms = now;
   res_seen_cur ^= 1U;
   memset(res_seen[res_seen_cur], 0, sizeof(res_seen[0]));
-  memset(res_fresh[res_seen_cur], 0, sizeof(res_fresh[0]));
+  if (res_fresh[0]) memset(res_fresh[res_seen_cur], 0, RES_FRESH_BYTES);
 }
 // V64aw: window cells evicted lately, two halves of RES_EVICTED_HALF_MS each, plus the cells evicted in the current
 // streaming tick (the 8-entry eviction ring of V64h covered about 0.2 s at the churn of a full 100-slot pool on the
 // board). Window-local, cleared on a ring shift. The view cone and the rest skip a cell evicted in either half
 // (1..2 s); ray demand skips one evicted in this tick, so a ray's first unloaded subchunk is not loaded straight back
-// after a nearer one took its slot. 3 x 72 B on the ESP8266 (12 x 12 columns x 4).
+// after a nearer one took its slot. 3 x 72 B on the ESP8266 (12 x 12 columns x 4). V64cb: on the heap, only while
+// Prefetch Pause or Swap Guard is on (resGuardSync); null otherwise, and then nothing counts as evicted lately.
 #ifndef RES_EVICTED_HALF_MS
 #define RES_EVICTED_HALF_MS 1000UL
 #endif
@@ -75,7 +78,10 @@ static uint8_t *res_evicted[3] = {};   // [2]: evicted in this streaming tick
 static uint8_t res_evicted_cur = 0;
 static uint32_t res_evicted_turn_ms = 0;
 static inline int resCell(int cx, int sy, int cz) { return (cz * active_cols_xz + cx) * active_sub_y + sy; }
+static void resGuardSync();
 static void resEvictedTick(uint32_t now) {   // at the start of each streaming tick
+  resGuardSync();   // V64cb: a switch may have changed since the last tick
+  if (!res_evicted[2]) return;
   memset(res_evicted[2], 0, window_bitmap_bytes);
   if ((uint32_t)(now - res_evicted_turn_ms) < RES_EVICTED_HALF_MS) return;
   res_evicted_turn_ms = now;
@@ -83,12 +89,13 @@ static void resEvictedTick(uint32_t now) {   // at the start of each streaming t
   memset(res_evicted[res_evicted_cur], 0, window_bitmap_bytes);
 }
 static inline void resNoteEvicted(int cx, int sy, int cz) {
-  if ((unsigned)cx >= (unsigned)active_cols_xz || (unsigned)cz >= (unsigned)active_cols_xz || (unsigned)sy >= (unsigned)active_sub_y) return;
+  if (!res_evicted[0] || (unsigned)cx >= (unsigned)active_cols_xz || (unsigned)cz >= (unsigned)active_cols_xz || (unsigned)sy >= (unsigned)active_sub_y) return;
   const int i = resCell(cx, sy, cz);
   res_evicted[res_evicted_cur][i >> 3] |= (uint8_t)(1U << (i & 7));
   res_evicted[2][i >> 3] |= (uint8_t)(1U << (i & 7));
 }
 static inline bool resEvictedLately(int cx, int sy, int cz, bool this_tick_only) {
+  if (!res_evicted[0]) return false;
   const int i = resCell(cx, sy, cz);
   const uint8_t b = this_tick_only ? res_evicted[2][i >> 3] : (uint8_t)(res_evicted[0][i >> 3] | res_evicted[1][i >> 3]);
   return (b >> (i & 7)) & 1U;
@@ -116,6 +123,50 @@ enum : uint8_t {
   RES_F_ALL = 255
 };
 static uint8_t res_features = RES_F_ALL;
+// V64cb: the Swap Guard / Prefetch Pause tables live in one heap block sized for the switches that are on and the
+// window: res_fresh (2 x RES_FRESH_BYTES, Swap Guard) and res_evicted (3 x window bitmap, either switch). With both
+// off nothing is allocated. resGuardSync() runs at each streaming tick, after a window change and on a menu toggle;
+// a new world allocates it with the window, before the pool (resetPoolAndGrid), as the window block held it before.
+static uint8_t *res_guard_memory = nullptr;
+static size_t res_guard_bytes = 0;
+static bool res_guard_failed = false;
+static size_t resGuardBytesFor(uint8_t features, size_t bitmap_bytes) {
+  if (!bitmap_bytes) return 0;
+  return ((features & RES_F_SWAP) ? 2 * RES_FRESH_BYTES : 0) +
+         ((features & (RES_F_SWAP | RES_F_COOLDOWN)) ? 3 * bitmap_bytes : 0);
+}
+#if defined(ENGINE_BROWSER_LIMITS)
+static void *browserGuardAllocate(size_t n);   // engine/simulator.cpp: its own arena, so the pool keeps both big ones
+static void browserGuardFree(void *p);
+static inline void *resGuardAllocate(size_t n) { return browserGuardAllocate(n); }
+static inline void resGuardFree(void *p) { browserGuardFree(p); }
+#else
+static inline void *resGuardAllocate(size_t n) { return malloc(n); }
+static inline void resGuardFree(void *p) { free(p); }
+#endif
+static void resGuardSyncFor(size_t bitmap_bytes) {
+  const size_t want = resGuardBytesFor(res_features, bitmap_bytes);
+  // Same size means the same layout for this window (Swap Guard alone and with Prefetch Pause both need both tables).
+  if (want == res_guard_bytes && (want || !res_guard_memory)) return;
+  resGuardFree(res_guard_memory);
+  res_guard_memory = nullptr; res_guard_bytes = 0;
+  res_fresh[0] = res_fresh[1] = nullptr;
+  for (unsigned i = 0; i < 3; ++i) res_evicted[i] = nullptr;
+  res_evicted_cur = 0;
+  if (!want) return;
+  uint8_t *p = (uint8_t*)resGuardAllocate(want);
+  if (!p) {
+    if (!res_guard_failed) platformLog("[POOL] no heap for %u B of load guards; Swap Guard and Prefetch Pause act as off\n", (unsigned)want);
+    res_guard_failed = true;   // tried again each tick; the log line once
+    return;
+  }
+  res_guard_failed = false;
+  memset(p, 0, want);
+  res_guard_memory = p; res_guard_bytes = want;
+  if (res_features & RES_F_SWAP) { res_fresh[0] = p; res_fresh[1] = p + RES_FRESH_BYTES; p += 2 * RES_FRESH_BYTES; }
+  for (unsigned i = 0; i < 3; ++i) { res_evicted[i] = p; p += bitmap_bytes; }
+}
+static void resGuardSync() { resGuardSyncFor(window_bitmap_bytes); }
 // V64b (R1): subchunks where screen rays first met unloaded space in the last frame, window-local (cx, cz, sy),
 // one bit each (18 B on the ESP8266). R3 turns them into load requests. Cleared each frame and on a ring shift.
 static constexpr unsigned RES_FIRST_BITS = (unsigned)MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;
@@ -177,10 +228,11 @@ static inline bool resSlotSeen(PoolSlot slot) {   // V64e (R4)
 static inline void resSlotLoaded(PoolSlot slot) {   // V64e (R4): a fresh load counts as seen
   if (slot < MAX_POOL_SLOTS) {
     res_seen[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));
-    res_fresh[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));   // V64aw
+    if (res_fresh[0]) res_fresh[res_seen_cur][slot >> 3] |= (uint8_t)(1U << (slot & 7));   // V64aw
   }
 }
 static inline bool resSlotFresh(PoolSlot slot) {   // V64aw: loaded within the last 8..16 frames
+  if (!res_fresh[0]) return false;
   return ((res_fresh[0][slot >> 3] | res_fresh[1][slot >> 3]) >> (slot & 7)) & 1U;
 }
 static inline void resNoteHole() {
@@ -298,7 +350,7 @@ static void resSummaryShift(int axis, int new_local, int delta);
 // delta the shift (+1 / -1) on that axis.
 static void resNoteShift(int axis, int new_local, int delta, uint32_t now) {
   memset(res_first_unknown, 0, window_bitmap_bytes);   // window-local positions moved
-  for (unsigned i=0;i<3;++i) memset(res_evicted[i], 0, window_bitmap_bytes);               // V64aw: so did the evicted-lately cells
+  if (res_evicted[0]) for (unsigned i=0;i<3;++i) memset(res_evicted[i], 0, window_bitmap_bytes);   // V64aw: so did the evicted-lately cells
   res_first_unknown_count = 0;
   resSummaryShift(axis, new_local, delta);
 #if MINESPCLONE_RESIDENCY_METRICS
@@ -323,8 +375,8 @@ static void resReset() {
   res_sum_key = 0; res_predicted = 0;
   memset(res_class_loads, 0, sizeof(res_class_loads));   // V64d
   memset(res_seen, 0, sizeof(res_seen)); res_seen_cur = 0; res_seen_frames = 0; res_seen_turn_ms = 0;   // V64e
-  memset(res_fresh, 0, sizeof(res_fresh));                                                                // V64aw
-  for (unsigned i=0;i<3;++i) memset(res_evicted[i], 0, window_bitmap_bytes); res_evicted_cur = 0; res_evicted_turn_ms = 0;            // V64aw
+  if (res_guard_memory) memset(res_guard_memory, 0, res_guard_bytes);   // V64aw: fresh and evicted-lately tables
+  res_evicted_cur = 0; res_evicted_turn_ms = 0;
   res_evict_unseen = res_evict_seen = res_evict_dirty = 0;
   res_edge_presaves = res_shift_saves = 0;   // V64f
 }

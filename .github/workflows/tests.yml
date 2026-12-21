@@ -2,6 +2,8 @@ name: Refactor checks
 
 on:
   pull_request:
+    # labeled/unlabeled so adding or removing the pure-move label reruns the firmware comparison
+    types: [opened, synchronize, reopened, labeled, unlabeled]
 
 permissions:
   contents: read
@@ -30,7 +32,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          # The PR merge commit's first parent supplies the base engine.wasm.
+          # The PR merge commit's first parent is the base the engine is compared against.
           fetch-depth: 2
       - uses: actions/setup-node@v4
         with:
@@ -47,7 +49,18 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y clang lld
           sh scripts/build-wasm.sh
-      - run: bash tests/javascript/run.sh "${{ github.event.pull_request.base.sha }}"
+      - name: Build the base engine for the cross-version and parity tests
+        # web/engine.wasm is no longer committed (Refactor v2 Phase 2), so build it from the base commit.
+        run: |
+          git worktree add "$RUNNER_TEMP/base" HEAD^1
+          if [ -f "$RUNNER_TEMP/base/scripts/build-wasm.sh" ]; then
+            sh "$RUNNER_TEMP/base/scripts/build-wasm.sh"
+          else
+            sh "$RUNNER_TEMP/base/build-wasm.sh"
+          fi
+      - run: bash tests/javascript/run.sh "$RUNNER_TEMP/base/web/engine.wasm"
+        env:
+          REQUIRE_BASE_ENGINE: '1'
 
   firmware:
     name: nosdk8266 IRAM
@@ -84,12 +97,41 @@ jobs:
           FLASH_MHZ: '80'
           IRAM_TIER: '3'
         run: ./platforms/nosdk8266/build-nosdk.sh
+      - name: Build the base commit the same way
+        if: steps.inputs.outputs.build == 'true'
+        env:
+          SOURCE_DATE_EPOCH: '1797790495'
+          MAIN_MHZ: '160'
+          FLASH_MHZ: '80'
+          IRAM_TIER: '3'
+        run: |
+          git worktree add "$RUNNER_TEMP/base" HEAD^1
+          if [ -x "$RUNNER_TEMP/base/platforms/nosdk8266/build-nosdk.sh" ]; then
+            # A broken base must not fail this PR; the comparison step then reports no base build.
+            "$RUNNER_TEMP/base/platforms/nosdk8266/build-nosdk.sh" \
+              || echo "The base commit did not build; skipping the comparison." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The base commit has no platforms/nosdk8266 build; skipping the comparison." >> "$GITHUB_STEP_SUMMARY"
+          fi
       - run: python3 -m unittest discover -s tests -p fw_sizes_test.py
       - run: python3 tools/fw_sizes.py
         if: steps.inputs.outputs.build == 'true'
+      - name: Compare with the base build (required with the pure-move label)
+        if: steps.inputs.outputs.build == 'true'
+        env:
+          REQUIRE_IDENTICAL_FIRMWARE: ${{ contains(github.event.pull_request.labels.*.name, 'pure-move') && '1' || '0' }}
+        run: |
+          base_elf="$RUNNER_TEMP/base/platforms/nosdk8266/build/minespclone_nosdk.elf"
+          if [ -f "$base_elf" ]; then
+            python3 tools/fw_compare.py "$base_elf" platforms/nosdk8266/build/minespclone_nosdk.elf
+          elif [ "$REQUIRE_IDENTICAL_FIRMWARE" = 1 ]; then
+            echo "No base build to compare with, but the PR has the pure-move label." >&2
+            exit 1
+          fi
 
-  desktop-artifacts:
-    name: Build desktop executables
+  desktop-linux:
+    name: Desktop builds compile (Linux)
+    # Compile check only. Windows users get real .exe files from .github/workflows/desktop-windows.yml.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -102,9 +144,3 @@ jobs:
           bash desktop/build.sh
           bash desktop/build-sdl.sh
           bash desktop/build-device-sdl.sh
-      - name: Upload desktop executables
-        uses: actions/upload-artifact@v4
-        with:
-          name: desktop-executables
-          path: desktop/*.exe
-          if-no-files-found: error
