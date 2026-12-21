@@ -141,15 +141,16 @@
   2 id=94 label="Recompress all" value=- desc="<ESC>[36mRecompress every .px1 log<ESC>[0m with the best window and table that fit the heap now. A file is replaced only when it gets smaller."
   3 id=95 label="Uncompress all" value=- desc="<ESC>[36mTurn every .px1 log back into plain .txt.<ESC>[0m Needs more flash; stops before the 128 KB log reserve."
   4 id=97 label="Back" value=- desc="<null>"
-[CHUNK_LOADING] count=8 title="CHUNK LOADING"
+[CHUNK_LOADING] count=9 title="CHUNK LOADING"
   0 id=101 label="Load Order" value="View *" desc="<ESC>[36mWhich chunks load first.<ESC>[0m <ESC>[97mView<ESC>[0m: around you, then what the screen is waiting for, then ahead. <ESC>[97mNearest<ESC>[0m: the old nearest-first order, to compare."
   1 id=100 label="Unknown chunks" value="Air" desc="<ESC>[36mChunks not loaded yet.<ESC>[0m <ESC>[97mAir<ESC>[0m: see through them to what lies behind. <ESC>[97mFog<ESC>[0m: they stop the view in the sky color, so the world never looks hollow."
   2 id=109 label="Ray Demand" value="On *" desc="<ESC>[36mRay demand.<ESC>[0m View order prioritizes the first unloaded chunk a screen ray meets. Available in Custom."
   3 id=110 label="Predict Empty" value="On" desc="<ESC>[36mPredict empty.<ESC>[0m Chunks above anything the world can place load as empty air without the generator. <ESC>[97mOff<ESC>[0m: every chunk is generated."
   4 id=111 label="View Evict" value="On *" desc="<ESC>[36mView eviction.<ESC>[0m With View order, a full pool prefers unseen chunks outside the view. Available in Custom."
   5 id=112 label="Edge Pre-save" value="On" desc="<ESC>[36mEdge pre-save.<ESC>[0m Edits near the window edge are saved in the background before moving drops them, so a move saves less at once."
-  6 id=113 label="Prefetch Pause" value="On" desc="<ESC>[36mPrefetch pause.<ESC>[0m A full pool does not load back for 1-2 s what it just dropped, nor drop a fresh load; only the chunks around you skip the wait. Stops load / drop loops."
-  7 id=114 label="Back" value=- desc="<null>"
+  6 id=113 label="Prefetch Pause" value="On" desc="<ESC>[36mPrefetch pause.<ESC>[0m The view cone does not load back for 1-2 s what a full pool just dropped; the chunks around you and the screen's requests skip the wait."
+  7 id=116 label="Swap Guard" value="On" desc="<ESC>[36mSwap guard.<ESC>[0m A full pool keeps a chunk it loaded a moment ago, and the screen does not ask in the same step for one it just dropped. Only the chunks around you skip it."
+  8 id=114 label="Back" value=- desc="<null>"
 
 ## Actions (select = Enter, adj = Left/Right)
 [MAIN cursor 0 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
@@ -762,11 +763,17 @@
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
 [CHUNK_LOADING cursor 6 adj+] -> state=CHUNK_LOADING cursor=6 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
-[CHUNK_LOADING cursor 7 select] -> state=ENGINE cursor=6 show_log=0 show_file_log=0 dirty=1
+[CHUNK_LOADING cursor 7 select] -> state=CHUNK_LOADING cursor=7 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
 [CHUNK_LOADING cursor 7 adj-] -> state=CHUNK_LOADING cursor=7 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
 [CHUNK_LOADING cursor 7 adj+] -> state=CHUNK_LOADING cursor=7 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
+[CHUNK_LOADING cursor 8 select] -> state=ENGINE cursor=6 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
+[CHUNK_LOADING cursor 8 adj-] -> state=CHUNK_LOADING cursor=8 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
+[CHUNK_LOADING cursor 8 adj+] -> state=CHUNK_LOADING cursor=8 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=1 order=1 seed=1234ABCD
 
 ## Cursor wrap
@@ -788,7 +795,7 @@
 [EXPERIMENTAL] count=7 up-from-0 -> 6, down-from-last -> 0
 [ERASE_CONFIRM] count=2 up-from-0 -> 1, down-from-last -> 0
 [LOG_CONVERT] count=5 up-from-0 -> 4, down-from-last -> 0
-[CHUNK_LOADING] count=8 up-from-0 -> 7, down-from-last -> 1
+[CHUNK_LOADING] count=9 up-from-0 -> 8, down-from-last -> 1
 
 ## Render smoke (pixels written to the mock LCD)
 [MAIN] lit_pixels>0=yes

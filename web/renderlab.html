@@ -333,7 +333,8 @@
           <button type="button" data-bit="3" aria-pressed="true" title="Predict empty: chunks above anything the generator can place load as air without running it">Predict empty</button>
           <button type="button" data-bit="4" aria-pressed="true" title="View eviction: a full pool drops unseen, off-view and clean chunks first. Off: the farthest goes">View evict</button>
           <button type="button" data-bit="5" aria-pressed="true" title="Edge pre-save: edits near the window edge are saved in the background before a move drops them">Edge pre-save</button>
-          <button type="button" data-bit="6" aria-pressed="true" title="Prefetch pause: a full pool does not load back for 1-2 s what it just dropped, nor drop a fresh load (the chunks around you never wait)">Prefetch pause</button>
+          <button type="button" data-bit="6" aria-pressed="true" title="Prefetch pause: the view cone does not load back for 1-2 s what a full pool just dropped (the chunks around you and the screen's requests never wait)">Prefetch pause</button>
+          <button type="button" data-bit="7" aria-pressed="true" title="Swap guard: a full pool keeps a chunk it loaded a moment ago, and the screen does not ask in the same step for one it just dropped (the chunks around you never wait)">Swap guard</button>
           <button type="button" data-bit="0" aria-pressed="false" title="Unknown chunks. On: Fog, rays stop at unloaded chunks in the sky colour. Off: Air, rays see through them">Unknown as fog</button>
         </div>
       </div>

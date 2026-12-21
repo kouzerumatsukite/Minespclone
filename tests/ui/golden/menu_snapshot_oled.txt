@@ -92,14 +92,15 @@
 [LOG_CONVERT c2] row1="Recompress every .px1 log with the best window and table that fit the heap now. A file is repla" (327px) row2="" (0px) maxT=307 hash_start=D945ECE9 hash_end=0AACAC31
 [LOG_CONVERT c3] row1="Turn every .px1 log back into plain .txt. Needs more flash; stops before the 128 KB log reserve" (328px) row2="" (0px) maxT=206 hash_start=C888DEE3 hash_end=A8865B3D
 [LOG_CONVERT c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=69C1C514 hash_end=69C1C514
-[CHUNK_LOADING c0] row1="Which chunks load first. View: around you, then what the screen is waiting for, then ahead. Nea" (327px) row2="" (0px) maxT=358 hash_start=11E33427 hash_end=A58779BA
-[CHUNK_LOADING c1] row1="Chunks not loaded yet. Air: see through them to what lies behind. Fog: they stop the view in th" (321px) row2="" (0px) maxT=353 hash_start=1AB087C0 hash_end=70CB0C94
-[CHUNK_LOADING c2] row1="Ray demand. View order prioritizes the first unloaded chunk a screen ray meets. Available in Cu" (328px) row2="" (0px) maxT=223 hash_start=D2347CBE hash_end=68ADE418
-[CHUNK_LOADING c3] row1="Predict empty. Chunks above anything the world can place load as empty air without the generato" (334px) row2="" (0px) maxT=321 hash_start=677002DF hash_end=CCC2028B
-[CHUNK_LOADING c4] row1="View eviction. With View order, a full pool prefers unseen chunks outside the view. Available i" (325px) row2="" (0px) maxT=235 hash_start=77E4DDC7 hash_end=EE3CF0ED
-[CHUNK_LOADING c5] row1="Edge pre-save. Edits near the window edge are saved in the background before moving drops them," (339px) row2="" (0px) maxT=319 hash_start=B929E6C5 hash_end=7CF864EF
-[CHUNK_LOADING c6] row1="Prefetch pause. A full pool does not load back for 1-2 s what it just dropped, nor drop a fresh" (326px) row2="" (0px) maxT=419 hash_start=CDF9BADD hash_end=9A2DE1D6
-[CHUNK_LOADING c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=43D84AD6 hash_end=43D84AD6
+[CHUNK_LOADING c0] row1="Which chunks load first. View: around you, then what the screen is waiting for, then ahead. Nea" (327px) row2="" (0px) maxT=358 hash_start=4D31AF2E hash_end=386EC363
+[CHUNK_LOADING c1] row1="Chunks not loaded yet. Air: see through them to what lies behind. Fog: they stop the view in th" (321px) row2="" (0px) maxT=353 hash_start=3E016091 hash_end=CAB4BBD1
+[CHUNK_LOADING c2] row1="Ray demand. View order prioritizes the first unloaded chunk a screen ray meets. Available in Cu" (328px) row2="" (0px) maxT=223 hash_start=EE02B03F hash_end=334ECFD9
+[CHUNK_LOADING c3] row1="Predict empty. Chunks above anything the world can place load as empty air without the generato" (334px) row2="" (0px) maxT=321 hash_start=7A0FD2C6 hash_end=35E3C14A
+[CHUNK_LOADING c4] row1="View eviction. With View order, a full pool prefers unseen chunks outside the view. Available i" (325px) row2="" (0px) maxT=235 hash_start=45332D46 hash_end=97A19A3C
+[CHUNK_LOADING c5] row1="Edge pre-save. Edits near the window edge are saved in the background before moving drops them," (339px) row2="" (0px) maxT=319 hash_start=BF77F02C hash_end=D6F1D5F2
+[CHUNK_LOADING c6] row1="Prefetch pause. The view cone does not load back for 1-2 s what a full pool just dropped; the c" (331px) row2="" (0px) maxT=404 hash_start=DD7464A9 hash_end=E3B646AE
+[CHUNK_LOADING c7] row1="Swap guard. A full pool keeps a chunk it loaded a moment ago, and the screen does not ask in th" (330px) row2="" (0px) maxT=424 hash_start=BF4D2AF6 hash_end=AC716902
+[CHUNK_LOADING c8] row1="" (0px) row2="" (0px) maxT=0 hash_start=056462A3 hash_end=056462A3
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/138
