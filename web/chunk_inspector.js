@@ -34,6 +34,10 @@ const MARKS=[
   {id:'rayfirst',label:'Rays met it first (V64b)', color:'#ffffff', test:v=>(v&256)!==0},
 ];
 const STORAGE_KEY='minespclone:chunk-inspector:v1', CHUNK=8, INSET=.45, EYE=1.62;
+// Stop just short of straight up/down so the cross product with world-up
+// still defines camera right. The bounds are symmetric around the horizon.
+const ORBIT_PITCH_LIMIT=1.5;
+const clampOrbitPitch=p=>Math.max(-ORBIT_PITCH_LIMIT,Math.min(ORBIT_PITCH_LIMIT,p));
 
 // Block colours by block id, the same table as map.html's volumetric view (web/map.js).
 const BLOCK_COLORS=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#eeeef0','#eef7ff','#a3d8ee','#c4e6e8','#346e46'];   // V63hk: 14 glass, 15 cactus
@@ -205,6 +209,7 @@ function createChunkInspector(lab,els,storage){
   // The dense Blocks mesh would need 127 MiB of voxel storage alone at 255.
   const canDrawBlocks=()=>hasVoxels()&&!wide();
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
+  view.pitch=clampOrbitPitch(view.pitch);
   if(view.renderer!=='2d')view.renderer='webgl';
   if(!['none','low','high','plane'].includes(view.cut))view.cut='none';
   if(!['x','y','z'].includes(view.cutAxis))view.cutAxis='z';
@@ -586,7 +591,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     if(drag&&snap&&snap.cols){
       const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;
       if(drag.pan)panBy(dx,dy);
-      else{view.yaw+=dx*.008;view.pitch=Math.max(.05,Math.min(1.5,view.pitch+dy*.006));}
+      else{view.yaw+=dx*.008;view.pitch=clampOrbitPitch(view.pitch+dy*.006);}
       draw();return;
     }
     if(!snap)return;const [x,y]=local(e),h=pick(x,y);if(h!==hover){hover=h;draw();}
