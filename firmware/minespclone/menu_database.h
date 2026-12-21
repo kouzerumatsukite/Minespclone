@@ -183,8 +183,8 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_CL_BACK,
   MENU_ITEM_VIEW_DISTANCE,
   MENU_ITEM_CL_SWAP,                // V64bv: RES_F_SWAP, Chunk Loading's 8th switch row
-  MENU_ITEM_CL_NEAR,                // VNEXT: RES_F_NEAR
-  MENU_ITEM_CL_BURIED,              // VNEXT: RES_F_BURIED
+  MENU_ITEM_CL_NEAR,                // V64cg: RES_F_NEAR
+  MENU_ITEM_CL_BURIED,              // V64cg: RES_F_BURIED
   MENU_ITEM_COUNT  // Keep last so validation covers newly appended items.
 };
 

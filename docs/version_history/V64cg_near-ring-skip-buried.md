@@ -1,7 +1,7 @@
----
-title: Near Ring and Skip Buried chunk loading switches
-summary: Settings > Engine > Chunk Loading gets Near Ring (the surface chunks all around you load before the far view cone and are dropped last; radius from the pool) and Skip Buried (ground under its column and the 8 around it takes no slot until a ray meets it, and goes first); the same as render lab Chunk inspector buttons. Host benchmark at 220 slots, 21 columns: surface chunks missing within 3 columns after a 180° turn 42 → 0, holes per frame 428 → 322. Host tests, Arduino ESP8266 compile; not flashed.
----
+# V64cg — Near Ring and Skip Buried chunk loading switches
+
+**Timestamp:** 2026-12-21 23:15 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner saw in the render lab (126 × 4 × 126 window, 564 slots full) that a full pool keeps a narrow cone ahead of
 the player and drops what is behind, so turning around shows blank chunks close by. They asked for the ground all
 around to stay ("having full visible ring") and for buried ground not to take slots unless it has to be shown.

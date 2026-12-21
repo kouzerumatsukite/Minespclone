@@ -467,7 +467,7 @@ extern "C" int labSkyClouds(int mode){if(mode>=0&&mode<CLOUD_MODE_COUNT)sky_clou
 // V64i: chunk loading switches for the Chunk inspector. Bit 0 Unknown chunks Fog, bit 1 Load order View, bits 2..6
 // res_features (RES_F_DEMAND, _PREDICT, _EVICT_VIEW, _PRESAVE, _COOLDOWN, V64bv: bit 7 _SWAP). mask < 0 only reads.
 extern "C" int labResFeatures(int mask){
- if(mask>=0){unknown_fog=(uint8_t)(mask&1);stream_order_view=(uint8_t)((mask>>1)&1);res_features=(uint8_t)((mask>>2)&RES_F_ALL);}   // VNEXT: bits 8, 9 Near Ring, Skip Buried
+ if(mask>=0){unknown_fog=(uint8_t)(mask&1);stream_order_view=(uint8_t)((mask>>1)&1);res_features=(uint8_t)((mask>>2)&RES_F_ALL);}   // V64cg: bits 8, 9 Near Ring, Skip Buried
  return (unknown_fog&1)|((stream_order_view&1)<<1)|((res_features&RES_F_ALL)<<2);
 }
 extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash();}

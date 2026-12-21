@@ -1543,9 +1543,9 @@ struct StreamOrder {
   int bmin_x, bmax_x, bmin_y, bmax_y, bmin_z, bmax_z;
   bool summaries;
   uint8_t *cone;
-  int pcx, pcz, near_r;   // VNEXT: near ring around the player column, radius in columns (0: off)
+  int pcx, pcz, near_r;   // V64cg: near ring around the player column, radius in columns (0: off)
 };
-// VNEXT: Near Ring radius from the pool: the (2r+1)^2 columns, at about 2 surface subchunks each, take at most half the
+// V64cg: Near Ring radius from the pool: the (2r+1)^2 columns, at about 2 surface subchunks each, take at most half the
 // pool, so the view cone and ray demand keep the other half. At least the 3 x 3 columns the cone already counts.
 static int resNearRadius(int slots, int cols) {
   int r = 1;
@@ -1602,7 +1602,7 @@ static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int
   if ((res_features & RES_F_DEMAND) && resFirstUnknownAt(cx, cz, sy)) return RES_CLASS_DEMAND;
   if ((res_features & RES_F_BURIED) && o.summaries && resSummary(cx, cz).top != RES_SUM_NONE &&
       sy * CHUNK_W + CHUNK_W - 1 < (int)resSummary(cx, cz).low) {   // own column first: most subchunks stop here
-    // VNEXT: below the lowest ground of this column and the 8 around it, no ray can reach the subchunk without first
+    // V64cg: below the lowest ground of this column and the 8 around it, no ray can reach the subchunk without first
     // meeting a block, so nothing on screen needs it. A neighbour outside the window or without a summary yet may be
     // lower, so it keeps the subchunk visible.
     int low = 255;
@@ -1625,7 +1625,7 @@ static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int
     const ResColumnSummary &s = resSummary(cx, cz);
     if (s.top != RES_SUM_NONE) surface = sy * CHUNK_W <= (int)s.top && sy * CHUNK_W + CHUNK_W - 1 >= (int)s.low;
   }
-  if (near && surface) return RES_CLASS_NEAR;   // VNEXT: what a turn in place shows first
+  if (near && surface) return RES_CLASS_NEAR;   // V64cg: what a turn in place shows first
   if (!in_cone) return RES_CLASS_REST;
   return surface ? RES_CLASS_CONE_SURFACE : RES_CLASS_CONE;
 }
@@ -1670,7 +1670,7 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
         if (seen && k > RES_CLASS_DEMAND) k = RES_CLASS_DEMAND;
         const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
         if (k < cand_class || (k == cand_class && d2 <= cand_d2)) continue;   // ranks above or level with the load
-        const bool idle = !seen && k >= RES_CLASS_REST;   // VNEXT: and buried
+        const bool idle = !seen && k >= RES_CLASS_REST;   // V64cg: and buried
         // Larger rank goes first: idle, clean, class, distance (d2 < 2^20 in any window).
         const uint32_t rank = ((uint32_t)idle << 31) | ((uint32_t)!dirty << 30) | ((uint32_t)k << 24) | (uint32_t)d2;
         if (best_cx < 0 || rank > best_rank) {
@@ -1766,7 +1766,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
             if (world_fail_count && chunkFailed(cx, sy, cz)) continue;
             const int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
             const uint8_t k = stream_order_view ? streamOrderClass(order, cx, sy, cz) : (uint8_t)RES_CLASS_REST;
-            if (k == RES_CLASS_BURIED) continue;   // VNEXT: Skip Buried: never prefetched
+            if (k == RES_CLASS_BURIED) continue;   // V64cg: Skip Buried: never prefetched
             const uint32_t key = ((uint32_t)k << 24) | (uint32_t)d2;
             // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago (V64aw:
             // 1..2 s, from a bitmap over the window). V64aw: ray demand skips what this tick evicted; only the bubble

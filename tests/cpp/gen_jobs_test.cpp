@@ -29,7 +29,7 @@ static void newWorld() {
   std::filesystem::remove_all("saves"); std::filesystem::create_directories("saves");
   regionstore::invalidateCache();
   setDefaultConfig(); cfg.max_pool_slots = 0;
-  res_features = (uint8_t)(RES_F_ALL & ~RES_F_BURIED);   // VNEXT: these checks stream the whole window, buried ground too
+  res_features = (uint8_t)(RES_F_ALL & ~RES_F_BURIED);   // V64cg: these checks stream the whole window, buried ground too
   initTexturesAndPalette(); fs_ready = true;
   CHECK(initNewWorld());
   g_now = 1000000; g_test_now_hook = nowHook; g_test_heap_hook = heapHook;

@@ -505,7 +505,7 @@ static void bigWindowPlay() {
 }
 
 
-// VNEXT: Near Ring. A pool much smaller than the window, the view held one way while walking, then a 180 degree turn:
+// V64cg: Near Ring. A pool much smaller than the window, the view held one way while walking, then a 180 degree turn:
 // how many surface subchunks within 3 columns of the player are missing right after the turn, the screen holes in the
 // frames after it, how many of those the rays met within 3 columns, and the turn fill time. Near Ring off, then on.
 static int nearMissing(int R) {

@@ -116,8 +116,8 @@ enum : uint8_t {
   RES_F_PRESAVE = 8,     // R5: background saves of the edge the next ring shift drops
   RES_F_COOLDOWN = 16,   // V64h: view cone / rest prefetch skips what was evicted in the last 1..2 s
   RES_F_SWAP = 32,       // V64bv: Swap Guard: fresh loads are only the bubble's to evict; ray demand skips this tick's evictions
-  RES_F_NEAR = 64,       // VNEXT: Near Ring: the surface subchunks all around the player rank above the view cone
-  RES_F_BURIED = 128,    // VNEXT: Skip Buried: subchunks under the ground of their column and its 8 neighbours never
+  RES_F_NEAR = 64,       // V64cg: Near Ring: the surface subchunks all around the player rank above the view cone
+  RES_F_BURIED = 128,    // V64cg: Skip Buried: subchunks under the ground of their column and its 8 neighbours never
                          // load as prefetch (only for physics or when a ray meets one) and are the first to go
   RES_F_BYTE25 = 31,     // the five bits saved at settings byte +25 (V64i); Swap Guard, Near Ring, Skip Buried at +35
   RES_F_ALL = 255
@@ -183,8 +183,8 @@ static uint32_t res_sum_key = 0;                // world and window placement th
 static uint16_t res_predicted = 0;              // subchunks set empty from a summary since the world started
 // V64d (R3): load order classes (lower loads first; nearest first within a class) and loads per class since the
 // world started, for [RESIDENCY] and the Memory view (10 B).
-// VNEXT: RES_CLASS_NEAR, the near ring (RES_F_NEAR): surface subchunks within near_r columns all around the player.
-// VNEXT: RES_CLASS_BURIED (RES_F_BURIED): never prefetched, evicted first.
+// V64cg: RES_CLASS_NEAR, the near ring (RES_F_NEAR): surface subchunks within near_r columns all around the player.
+// V64cg: RES_CLASS_BURIED (RES_F_BURIED): never prefetched, evicted first.
 enum : uint8_t { RES_CLASS_BUBBLE = 0, RES_CLASS_DEMAND, RES_CLASS_NEAR, RES_CLASS_CONE_SURFACE, RES_CLASS_CONE,
                  RES_CLASS_REST, RES_CLASS_BURIED, RES_CLASS_COUNT };
 static uint16_t res_class_loads[RES_CLASS_COUNT];
