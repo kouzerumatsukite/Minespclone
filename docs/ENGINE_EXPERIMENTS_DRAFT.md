@@ -385,6 +385,45 @@ The host handle is 8 B. At 252 pairs an ESP8266 needs to distinguish 504 half po
 
 Before enabling binary residents, audit every slot reader and release path, including generation, streaming, ring shifts, rendering, physics, edits, save/reload and inspectors. Compare against packed/extended storage at equal total RAM on the same walk, turn and dig. Require matching voxel reads, frames and reloaded edits. Report resident counts, nearby evictions, recovery time and frame latency. Record host, native, WASM, firmware size and physical board results separately.
 
+### Surface binary and sparse exceptions
+
+**Host survey handoff.** How often can a 240 B packed or 360 B extended record become one exact 120 B record after accounting for trees, buried grass and player edits? Extend the [terrain survey](../tests/cpp/subchunk_kinds_survey.cpp) using the direct 5+3 inline and two-bit tag model from [PR #123](https://github.com/kouzerumatsukite/Minespclone/pull/123). If that PR is pending, record the exact revision used. Keep firmware, settings and saves unchanged.
+
+#### Two modes in one half
+
+Retain the two binary half tags. A bit inside the record selects the codec. Both modes store two **8-bit** palette entries and the existing 22 B of summaries. The current save and raw voxel paths still limit real terrain IDs to 0…15.
+
+| Byte offsets | Ordinary binary | Surface binary |
+| --- | --- | --- |
+| 0…63 | One palette selector per voxel | True occupancy, one byte per XZ column |
+| 64…85 | y4, y2, l3, y_summary | Same |
+| 86…87 | Two IDs | Primary and secondary non-air IDs |
+| 88…95 | Start of exception area | 64 surface flags, one per column |
+| Remaining space including controls | 32 B from byte 88 | 24 B from byte 96 |
+| Maximum overrides | 14 | 11 |
+
+**Ordinary binary.** Keep arbitrary distributions of two solid materials. If air is present, include it in the palette. For exceptional solid IDs choose an occupied base value so the selector plane still gives exact occupancy. Without air, every column is full. Exceptions only replace one solid ID with another.
+
+**Surface binary.** For column `z * 8 + x`, bit y of the mask indicates occupancy. A zero mask is empty. Otherwise the highest set bit selects the only position eligible for the secondary material when the column flag is set. All other occupied positions default to the primary material. Gaps are legal. Apply an exception at the requested voxel before returning a default. Derive all summaries from true occupancy.
+
+For example, take a column of dirt topped by grass. Adding a wood block above it makes wood the highest block. With dirt and grass as the palette, store overrides for both wood and the now-buried grass. Removing wood can restore the original surface flag. Re-evaluate the column whenever its top changes. Never replace buried grass with dirt to fit the record.
+
+#### Candidate bit layout
+
+Store overrides in ascending voxel index, with no duplicates. Each 17-bit value contains a nine-bit index `(y << 6) | (z << 3) | x` followed by an eight-bit material ID. Pack least significant bit first from the start of the exception area. Byte 119 holds mode in bit 7 (0 ordinary, 1 surface) and count in bits 6…3. Its low three bits can belong to the last override. Use bounded byte reads and writes and preserve adjacent fields.
+
+- Ordinary uses `14 × 17 + 5 = 243` of 256 bits. Clear the 13 unused bits at full capacity.
+- Surface uses `11 × 17 + 5 = 192` of 192 bits. There is no spare bit for another flag.
+- Skip the lookup for count zero. Reject oversized counts, duplicate or unsorted indices, unsupported IDs and overrides on air. Test the first and last voxels, entries straddling bytes and full lists. Use synthetic IDs through 255 for field tests only.
+
+#### Survey and decision
+
+1. Replay the R0 path across all nine presets and seeds 1 and 42 at 9×9/76 pairs and 12×12/212 pairs. Run in a fresh scratch directory because the survey clears local saves. Hold the total RAM budget, two-bit tags and four-pair edit reserve constant. Keep quarter allocation, implicit bedrock, relocation and visible-only caching out of this comparison.
+2. Start with known air, inline uniform, exact binary, packed and extended. Compare adding surface alone, ordinary exceptions alone, then both modes with exceptions. For each candidate try eligible palette choices and minimize mismatches. For surface mode count all occupied non-top voxels different from primary, plus tops matching neither ID. For ordinary mode count IDs outside the palette. Prefer fewer overrides, then ordinary mode on ties. If no one-unit encoding fits, store the exact packed or extended record.
+3. Verify all 512 IDs, vertical masks and hierarchy summaries against the edited source. Cover caves, stacked grass, trunks, leaves, digging the last block, 11/12 and 14/15 overrides, sibling integrity, failed promotion and dirty save/reload. Stage and verify any replacement before releasing the old owner. Allocation failure must preserve old data and dirty state.
+4. Report exclusive tier counts by preset, packed and extended conversions separately, the override-count distribution, fallback causes, missing samples, promotion peaks and net bytes including metadata. Separate fixed-trace estimates from a live streaming replay. A smaller footprint with more missing data can be misleading.
+5. For the live comparison, feed allocation outcomes back into streaming. At equal total RAM count additional exact data subchunks resident per frame, nearby misses and visible distance before and after turns. Report lookup and edit p95 separately for zero, typical and maximum overrides. Label host, espemu and board results separately and mark unrun checks. Recommend a mode only after weighing the extra coverage against lookup cost.
+
 ### Device settings and migration
 
 Propose **Pool Budget** with Auto or a manual KiB limit under Custom. Auto sizes the pool from available memory after window allocation and device reserves. Show requested budget, actual allocated bytes, units in use and resident counts by format. Unused units remain allocated to the pool.
