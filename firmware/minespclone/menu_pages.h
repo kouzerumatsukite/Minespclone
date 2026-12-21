@@ -26,7 +26,7 @@ MENU_ITEMS(menu_items_engine,
 // V64i: Load order and Unknown chunks (on Engine since V64h) join the V64 switches on their own page.
 MENU_ITEMS(menu_items_chunk_loading, MENU_ITEM_ENGINE_LOAD_ORDER, MENU_ITEM_RENDER_UNKNOWN, MENU_ITEM_CL_DEMAND,
            MENU_ITEM_CL_PREDICT, MENU_ITEM_CL_EVICT, MENU_ITEM_CL_PRESAVE, MENU_ITEM_CL_COOLDOWN, MENU_ITEM_CL_SWAP,
-           MENU_ITEM_CL_BACK);
+           MENU_ITEM_CL_NEAR, MENU_ITEM_CL_BURIED, MENU_ITEM_CL_BACK);
 // V63ht: Texture cache joins Render (pages hold 8 rows), Crosshair moves to Display.
 MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CLOUDS, MENU_ITEM_RENDER_TEX_CACHE,
            MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_BACK);

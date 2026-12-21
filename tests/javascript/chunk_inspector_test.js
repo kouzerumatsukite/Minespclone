@@ -324,15 +324,16 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   // V64i: Chunk loading switch buttons flip one engine bit each and follow the engine's state.
   {
     assert(lab.resFeatures,'lab.resFeatures export');
-    const m0=lab.resFeatures();assert.equal(m0,0b11111110,'defaults: Air, View order, all six V64 parts on (V64bv: Swap guard, bit 7)');
+    const m0=lab.resFeatures();assert.equal(m0,0b1111111110,'defaults: Air, View order, all eight V64 parts on (V64bv: Swap guard, bit 7; VNEXT: Near ring 8, Skip buried 9)');
     const mkBtn=bit=>{const a={};return {dataset:{bit:String(bit)},disabled:false,title:'',setAttribute:(k,v)=>{a[k]=v;},attr:a};};
-    const btns=[0,1,2,3,4,5,6,7].map(mkBtn),feat={querySelectorAll:()=>btns};
+    const btns=[0,1,2,3,4,5,6,7,8,9].map(mkBtn),feat={querySelectorAll:()=>btns};
     const ci=createChunkInspector(lab,{canvas:{...canvas,style:{}},details:{textContent:''},features:feat},storage);
     ci.refresh(true);
     btns.forEach(b=>assert.equal(b.attr['aria-pressed'],String(((m0>>+b.dataset.bit)&1)===1),'button '+b.dataset.bit+' shows the engine bit'));
     btns[3].onclick();assert.equal(lab.resFeatures(),m0^8,'Predict empty off');assert.equal(btns[3].attr['aria-pressed'],'false');
     btns[0].onclick();assert.equal(lab.resFeatures()&1,1,'Unknown as fog on');
     btns[7].onclick();assert.equal(lab.resFeatures()&128,0,'Swap guard off');assert.equal(btns[7].attr['aria-pressed'],'false');
+    btns[8].onclick();assert.equal(lab.resFeatures()&256,0,'Near ring off');btns[9].onclick();assert.equal(lab.resFeatures()&512,0,'Skip buried off');
     for(let i=0;i<20;i++)lab.step(.05,0,0,1,0);   // the engine keeps running with parts off
     lab.resFeatures(m0);ci.refresh(true);assert.equal(btns[3].attr['aria-pressed'],'true');assert.equal(ci.features(),m0);
     // An engine.wasm without the export: the buttons are disabled.

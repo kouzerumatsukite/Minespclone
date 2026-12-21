@@ -79,7 +79,7 @@ static void frame(PhaseStats& st, float fwd, bool walkOnGround, bool mine) {
 static const char* featureTag() {
   static char t[64]; t[0] = 0;
   static const struct { uint8_t f; const char* n; } k[] = {{RES_F_DEMAND, "demand"}, {RES_F_PREDICT, "predict"},
-    {RES_F_EVICT_VIEW, "evict"}, {RES_F_PRESAVE, "presave"}, {RES_F_COOLDOWN, "cooldown"}, {RES_F_SWAP, "swap"}};
+    {RES_F_EVICT_VIEW, "evict"}, {RES_F_PRESAVE, "presave"}, {RES_F_COOLDOWN, "cooldown"}, {RES_F_SWAP, "swap"}, {RES_F_NEAR, "near"}};
   for (auto& e : k) if (!(res_features & e.f)) { std::strcat(t, " -"); std::strcat(t, e.n); }
   return t;
 }
@@ -504,6 +504,77 @@ static void bigWindowPlay() {
   res_features = RES_F_ALL; cfg.max_ray_steps = steps0;
 }
 
+
+// VNEXT: Near Ring. A pool much smaller than the window, the view held one way while walking, then a 180 degree turn:
+// how many surface subchunks within 3 columns of the player are missing right after the turn, the screen holes in the
+// frames after it, how many of those the rays met within 3 columns, and the turn fill time. Near Ring off, then on.
+static int nearMissing(int R) {
+  const int pcx = ((int)floorf(player.x)) >> 3, pcz = ((int)floorf(player.z)) >> 3;
+  const bool sums = res_sum_key == resSummaryKey();
+  int miss = 0;
+  for (int cz = pcz - R; cz <= pcz + R; ++cz) for (int cx = pcx - R; cx <= pcx + R; ++cx) {
+    if (cx < 0 || cz < 0 || cx >= active_cols_xz || cz >= active_cols_xz) continue;
+    const ChunkColumn &col = getRingColumn(cx, cz);
+    for (int sy = 0; sy < active_sub_y; ++sy) {
+      if (sums) {
+        const ResColumnSummary &s = resSummary(cx, cz);
+        if (s.top != RES_SUM_NONE && !(sy * CHUNK_W <= (int)s.top && sy * CHUNK_W + CHUNK_W - 1 >= (int)s.low)) continue;
+      }
+      if (resColumnUnknown(col, sy)) ++miss;
+    }
+  }
+  return miss;
+}
+static int nearFirstUnknown(int R) {   // subchunks the rays of the last frame first met unloaded, within R columns
+  const int pcx = ((int)floorf(player.x)) >> 3, pcz = ((int)floorf(player.z)) >> 3;
+  int n = 0;
+  for (int cz = pcz - R; cz <= pcz + R; ++cz) for (int cx = pcx - R; cx <= pcx + R; ++cx) {
+    if (cx < 0 || cz < 0 || cx >= active_cols_xz || cz >= active_cols_xz) continue;
+    for (int sy = 0; sy < active_sub_y; ++sy) if (resFirstUnknownAt(cx, cz, sy)) ++n;
+  }
+  return n;
+}
+static void nearRing() {
+  const uint8_t steps0 = cfg.max_ray_steps;
+  static const struct { uint8_t off; const char *name; } variants[] = {
+    {RES_F_NEAR | RES_F_BURIED, "neither    "}, {RES_F_BURIED, "near ring  "}, {RES_F_NEAR, "skip buried"}, {0, "both       "}};
+  for (int pool : {120, 220}) {
+    int miss[4] = {};
+    for (int v = 0; v < 4; ++v) {
+      res_features = (uint8_t)(RES_F_ALL & ~variants[v].off);
+      if (!newWorldCols(pool, 21)) { CHECK(false); return; }
+      applyWorldPreset(4); worldSeed = 1;   // Riverlands, the default: ground deep enough to bury the lowest subchunks
+      if (!initNewWorld()) { CHECK(false); return; }
+      g_now = 1000000; resReset();
+      cfg.max_ray_steps = 120;
+      player.freefly = true; player.noclip = true; player.yaw = 0.0f; player.pitch = -0.12f;
+      PhaseStats st; st.begin();
+      for (int i = 0; i < 150; ++i) { player.yaw = 0.25f * sinf(i * 0.05f); frame(st, 0.0f, true, false); }
+      for (int i = 0; i < 120; ++i) frame(st, 1.0f, true, false);
+      player.yaw = 0.0f; frame(st, 0.0f, true, false);
+      miss[v] = nearMissing(3);
+      const uint16_t turns0 = res_metrics.turns;
+      const uint32_t e0 = pool_diag_evictions;
+      st.begin();
+      unsigned nearHoles = 0; uint64_t holes10 = 0;
+      for (int i = 0; i < 4; ++i) { player.yaw += 3.14159265f / 4; frame(st, 0.0f, true, false); nearHoles += nearFirstUnknown(3); holes10 += res_metrics.last_holes; }
+      for (int i = 0; i < 60; ++i) {
+        frame(st, 0.0f, true, false);
+        if (i < 6) { nearHoles += nearFirstUnknown(3); holes10 += res_metrics.last_holes; }
+      }
+      CHECK(res_metrics.turns == turns0 + 1);
+      std::fprintf(stderr, "[RESPATH] look-around %s pool=%d slots=%d cols=21 ring r=%d: near-missing-at-turn=%d "
+                   "near-first-unknown(10 frames)=%u holes(10 frames)=%lu holes/frame avg(64)=%lu turn-fill=%lu ms evictions=%u\n",
+                   variants[v].name, pool, active_pool_slots,
+                   (res_features & RES_F_NEAR) ? resNearRadius(active_pool_slots, active_cols_xz) : 0, miss[v], nearHoles,
+                   (unsigned long)holes10, (unsigned long)(st.holes / st.frames), (unsigned long)res_metrics.turn_fill_last_ms,
+                   (unsigned)(pool_diag_evictions - e0));
+    }
+    CHECK(miss[3] < miss[0]);
+  }
+  res_features = RES_F_ALL; cfg.max_ray_steps = steps0;
+}
+
 int main() {
   std::fprintf(stderr, "[RESPATH] metrics RAM: %u B (ResidencyMetrics %u B + touched bitmap %u B for %d slots)\n",
                (unsigned)(sizeof(res_metrics) + sizeof(res_touched)), (unsigned)sizeof(res_metrics),
@@ -520,7 +591,7 @@ int main() {
   for (int pool : {28, 20}) runPath(pool);
   stream_order_view = 1;
   // V64i: the 20-slot path with one Chunk Loading switch off at a time, then all off (V64bv: six with Swap Guard).
-  for (uint8_t f : {RES_F_DEMAND, RES_F_PREDICT, RES_F_EVICT_VIEW, RES_F_PRESAVE, RES_F_COOLDOWN, RES_F_SWAP, RES_F_ALL}) {
+  for (uint8_t f : {RES_F_DEMAND, RES_F_PREDICT, RES_F_EVICT_VIEW, RES_F_PRESAVE, RES_F_COOLDOWN, RES_F_SWAP, RES_F_NEAR, RES_F_BURIED, RES_F_ALL}) {
     res_features = (uint8_t)(RES_F_ALL & ~f);
     runPath(20);
   }
@@ -528,6 +599,7 @@ int main() {
   featureSwitches();   // last: its edits are saved, so earlier runs keep their baselines
   windowFollow();
   bigWindowPlay();
+  nearRing();
   std::fprintf(stderr, "[RESPATH] %s (%d failed checks)\n", g_fail ? "FAIL" : "PASS", g_fail);
   return g_fail ? 1 : 0;
 }

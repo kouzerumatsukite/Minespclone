@@ -337,6 +337,8 @@
           <button type="button" data-bit="5" aria-pressed="true" title="Edge pre-save: edits near the window edge are saved in the background before a move drops them">Edge pre-save</button>
           <button type="button" data-bit="6" aria-pressed="true" title="Prefetch pause: the view cone does not load back for 1-2 s what a full pool just dropped (the chunks around you and the screen's requests never wait)">Prefetch pause</button>
           <button type="button" data-bit="7" aria-pressed="true" title="Swap guard: a full pool keeps a chunk it loaded a moment ago, and the screen does not ask in the same step for one it just dropped (the chunks around you never wait)">Swap guard</button>
+          <button type="button" data-bit="8" aria-pressed="true" title="Near ring: the ground all around you loads before the far view cone and is dropped last, so turning shows no holes nearby (size follows the pool)">Near ring</button>
+          <button type="button" data-bit="9" aria-pressed="true" title="Skip buried: chunks under the ground of their column and the ones around it take no slot until a ray reaches them, and a full pool drops them first">Skip buried</button>
           <button type="button" data-bit="0" aria-pressed="false" title="Unknown chunks. On: Fog, rays stop at unloaded chunks in the sky colour. Off: Air, rays see through them">Unknown as fog</button>
         </div>
       </div>

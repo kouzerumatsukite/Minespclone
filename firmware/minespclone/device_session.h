@@ -281,9 +281,13 @@ static void loadConfig() {
     const uint8_t fb = EEPROM.read(sizeof(DeviceConfigV1)+25);
     res_features = (fb & 0xE0) == 0x80 ? (uint8_t)(fb & RES_F_BYTE25) : (uint8_t)RES_F_BYTE25;
   }
-  {  // V64bv: Swap Guard at +35, high nibble 0x70 marks it as written; erased = on
+  {  // V64bv: Swap Guard at +35, high nibble 0x70 marks it as written; erased = on.
+     // VNEXT: bit 1 = Near Ring off, bit 2 = Skip Buried off, so a byte saved by V64bv..V64ca has both on.
     const uint8_t gb = EEPROM.read(sizeof(DeviceConfigV1)+35);
-    if ((gb & 0xF0) != 0x70 || (gb & 1)) res_features |= RES_F_SWAP;
+    const bool written = (gb & 0xF0) == 0x70;
+    if (!written || (gb & 1)) res_features |= RES_F_SWAP;
+    if (!written || !(gb & 2)) res_features |= RES_F_NEAR;
+    if (!written || !(gb & 4)) res_features |= RES_F_BURIED;
   }
   outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
@@ -340,7 +344,8 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
   EEPROM.write(sizeof(DeviceConfigV1)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));   // V63ht
   EEPROM.write(sizeof(DeviceConfigV1)+25,(uint8_t)(0x80 | (res_features & RES_F_BYTE25)));   // V64i
-  EEPROM.write(sizeof(DeviceConfigV1)+35,(uint8_t)(0x70 | ((res_features & RES_F_SWAP) ? 1 : 0)));   // V64bv: Swap Guard
+  EEPROM.write(sizeof(DeviceConfigV1)+35,(uint8_t)(0x70 | ((res_features & RES_F_SWAP) ? 1 : 0) |   // V64bv: Swap Guard
+                 ((res_features & RES_F_NEAR) ? 0 : 2) | ((res_features & RES_F_BURIED) ? 0 : 4)));   // VNEXT: off bits
   EEPROM.write(sizeof(DeviceConfigV1)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(DeviceConfigV1)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(DeviceConfigV1)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer

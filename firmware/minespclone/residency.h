@@ -116,8 +116,11 @@ enum : uint8_t {
   RES_F_PRESAVE = 8,     // R5: background saves of the edge the next ring shift drops
   RES_F_COOLDOWN = 16,   // V64h: view cone / rest prefetch skips what was evicted in the last 1..2 s
   RES_F_SWAP = 32,       // V64bv: Swap Guard: fresh loads are only the bubble's to evict; ray demand skips this tick's evictions
-  RES_F_BYTE25 = 31,     // the five bits saved at settings byte +25 (V64i); Swap Guard has its own byte (+35)
-  RES_F_ALL = 63
+  RES_F_NEAR = 64,       // VNEXT: Near Ring: the surface subchunks all around the player rank above the view cone
+  RES_F_BURIED = 128,    // VNEXT: Skip Buried: subchunks under the ground of their column and its 8 neighbours never
+                         // load as prefetch (only for physics or when a ray meets one) and are the first to go
+  RES_F_BYTE25 = 31,     // the five bits saved at settings byte +25 (V64i); Swap Guard, Near Ring, Skip Buried at +35
+  RES_F_ALL = 255
 };
 static uint8_t res_features = RES_F_ALL;
 // V64cb: the Swap Guard / Prefetch Pause tables live in one heap block sized for the switches that are on and the
@@ -180,8 +183,10 @@ static uint32_t res_sum_key = 0;                // world and window placement th
 static uint16_t res_predicted = 0;              // subchunks set empty from a summary since the world started
 // V64d (R3): load order classes (lower loads first; nearest first within a class) and loads per class since the
 // world started, for [RESIDENCY] and the Memory view (10 B).
-enum : uint8_t { RES_CLASS_BUBBLE = 0, RES_CLASS_DEMAND, RES_CLASS_CONE_SURFACE, RES_CLASS_CONE, RES_CLASS_REST,
-                 RES_CLASS_COUNT };
+// VNEXT: RES_CLASS_NEAR, the near ring (RES_F_NEAR): surface subchunks within near_r columns all around the player.
+// VNEXT: RES_CLASS_BURIED (RES_F_BURIED): never prefetched, evicted first.
+enum : uint8_t { RES_CLASS_BUBBLE = 0, RES_CLASS_DEMAND, RES_CLASS_NEAR, RES_CLASS_CONE_SURFACE, RES_CLASS_CONE,
+                 RES_CLASS_REST, RES_CLASS_BURIED, RES_CLASS_COUNT };
 static uint16_t res_class_loads[RES_CLASS_COUNT];
 static constexpr uint32_t RES_TURN_WINDOW_MS = 2000UL;  // a turn must happen within this time
 static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts as "turned around"
@@ -391,9 +396,9 @@ static void resReport(bool reset_window) {
     (unsigned long)m.turn_fill_last_ms, (unsigned long)m.turn_fill_max_ms, (unsigned)m.turns,
     (unsigned)m.turn_unfilled, (unsigned)m.turn_active, (unsigned)res_predicted, (unsigned)resSummaryCount(),
     (unsigned)res_edge_presaves, (unsigned)res_shift_saves);
-  platformSerialPrintf("[RESIDENCY] load-order=%s loads bubble=%u demand=%u cone-surface=%u cone=%u rest=%u evict unseen=%u seen=%u dirty=%u\n",
+  platformSerialPrintf("[RESIDENCY] load-order=%s loads bubble=%u demand=%u near=%u cone-surface=%u cone=%u rest=%u evict unseen=%u seen=%u dirty=%u\n",
     stream_order_view ? "view" : "nearest", (unsigned)res_class_loads[RES_CLASS_BUBBLE],
-    (unsigned)res_class_loads[RES_CLASS_DEMAND], (unsigned)res_class_loads[RES_CLASS_CONE_SURFACE],
+    (unsigned)res_class_loads[RES_CLASS_DEMAND], (unsigned)res_class_loads[RES_CLASS_NEAR], (unsigned)res_class_loads[RES_CLASS_CONE_SURFACE],
     (unsigned)res_class_loads[RES_CLASS_CONE], (unsigned)res_class_loads[RES_CLASS_REST],
     (unsigned)res_evict_unseen, (unsigned)res_evict_seen, (unsigned)res_evict_dirty);
   if (!reset_window) return;
