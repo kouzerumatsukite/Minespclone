@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64bh">
+<link rel="stylesheet" href="renderlab.css?v=VNEXT">
 </head>
 <body>
 <div class="app">
@@ -1219,7 +1219,7 @@ function syncLayoutVisibility() {
   leftGroup.setAttribute('data-count', String(leftCount));
   rightGroup.setAttribute('data-count', String(rightCount));
   playLayout.setAttribute('data-panes', String(leftCount + rightCount));
-  syncSplitterActivity();
+  refreshPaneLayout();
   if (typeof refreshZoomButtons === 'function') refreshZoomButtons();
   if (!rayHidden && rayInspector) rayInspector.redraw();
   if (!chunkHidden && chunkInspector) chunkInspector.redraw();
@@ -1243,22 +1243,105 @@ function syncSplitterActivity() {
     splitter.setAttribute('tabindex', active ? '0' : '-1');
   }
 }
-// Keep a drag from wrapping panels. A group stacks its two panels below 520 px (the rlBranch
-// container query in renderlab.css), so the middle divider stops where either group with two
-// visible panels would drop under that. Widths are layout px (offsetWidth), which is what the
-// container query measures, also under UI scale.
-const branchStackWidth = 520;
+// Panel minimum widths (VNEXT). Each pane's minimum is measured from its contents: the pane is
+// laid out at zero width for a moment and its overflow width is read, which is the widest part
+// that cannot wrap or shrink (a select, a slider with its own min-width, a long word). Nested
+// container queries and scroll areas (the console log) are laid out as they would be, so the
+// number follows the controls a panel has today. Stacking and the divider limits both come from
+// these numbers; nothing is tuned by hand. Widths are layout px (offsetWidth), which also holds
+// under UI scale.
 const layoutWidth = el => el.offsetWidth || el.getBoundingClientRect().width || 0;
+const branchPanes = { left: ['wsConsole', 'viewportCard'], right: ['rayLab', 'chunkLab'] };
+const paneMins = { wsConsole: 0, viewportCard: 0, rayLab: 0, chunkLab: 0 };
+const cssPx = v => parseFloat(v) || 0;
+function measurePaneMin(el) {
+  if (el.hidden || typeof getComputedStyle !== 'function') return 0;
+  const s = el.style, saved = [s.flex, s.width, s.minWidth, s.maxWidth];
+  s.flex = '0 0 auto'; s.width = '0px'; s.minWidth = '0px'; s.maxWidth = 'none';
+  const cs = getComputedStyle(el);
+  // scrollWidth runs from the left padding edge to the furthest descendant; add the right
+  // padding and both borders so the contents sit inside the pane, not on its edge.
+  const w = (el.scrollWidth || 0) + cssPx(cs.paddingRight) + cssPx(cs.borderLeftWidth) + cssPx(cs.borderRightWidth);
+  [s.flex, s.width, s.minWidth, s.maxWidth] = saved;
+  return Math.ceil(w);
+}
+function splitterWidth() {
+  for (const sp of [splitMain, splitLeft, splitRight]) {
+    const w = sp.offsetWidth;
+    if (w > 0) return w;
+  }
+  return 10;
+}
+// Width a branch needs with its visible panes side by side (one pane: just that pane).
+function branchNeed(key) {
+  const [a, b] = branchPanes[key];
+  const ma = $(a).hidden ? 0 : paneMins[a], mb = $(b).hidden ? 0 : paneMins[b];
+  return !$(a).hidden && !$(b).hidden ? ma + splitterWidth() + mb : Math.max(ma, mb);
+}
+let paneObserver = null;
+function measurePanes() {
+  for (const id of Object.keys(paneMins)) paneMins[id] = measurePaneMin($(id));
+}
+// The groups stack before their panes do: groups side by side each get at least what their
+// panes need (CSS min-width), so a branch only stacks its two panes once it has a row to itself.
+// A minimum only applies while the pane or group shares its row; alone on a row it takes the
+// full width as before. Writes are skipped when nothing changed, so a resize or drag does not
+// look like a content change to the pane observer.
+const paneLayoutState = new Map();
+function setLayoutValue(el, name, value) {
+  const key = el.id + ' ' + name;
+  if (paneLayoutState.get(key) === value) return;
+  paneLayoutState.set(key, value);
+  if (name.startsWith('--')) el.style.setProperty(name, value);
+  else el.setAttribute(name, value);
+}
+function applyPaneStacking() {
+  const total = layoutWidth(playLayout);
+  if (!(total > 0)) return;
+  const sw = splitterWidth();
+  const bothGroups = !leftGroup.hidden && !rightGroup.hidden;
+  const need = { left: branchNeed('left'), right: branchNeed('right') };
+  const mainStacked = bothGroups && total < need.left + sw + need.right;
+  setLayoutValue(playLayout, 'data-stacked', mainStacked ? '1' : '0');
+  for (const [group, key] of [[leftGroup, 'left'], [rightGroup, 'right']]) {
+    const pair = branchPanes[key].every(id => !$(id).hidden);
+    const rowWidth = bothGroups && !mainStacked ? need[key] : total;
+    const stacked = pair ? rowWidth < need[key] : mainStacked;
+    setLayoutValue(group, 'data-stacked', stacked ? '1' : '0');
+    setLayoutValue(group, '--rl-min', (bothGroups && !mainStacked ? need[key] : 0) + 'px');
+    for (const id of branchPanes[key]) setLayoutValue($(id), '--rl-min', (pair && !stacked ? paneMins[id] : 0) + 'px');
+  }
+}
+function refreshPaneLayout() {
+  measurePanes();
+  applyPaneStacking();
+  syncSplitterActivity();
+  // Our own style writes above are not content changes.
+  if (paneObserver) paneObserver.takeRecords();
+}
+// Content changes inside a pane (a new control, longer option text, a pane opening) re-measure
+// after a short pause, so text that updates every frame does not cost a layout per frame.
+let paneMeasureTimer = 0;
+function schedulePaneMeasure() {
+  if (paneMeasureTimer) return;
+  paneMeasureTimer = setTimeout(() => { paneMeasureTimer = 0; refreshPaneLayout(); }, 150);
+}
+// Drag limits: a divider stops where the pane (or group) on either side would drop under its
+// measured minimum, inside the plain 15..85 range.
 function splitLimits(key) {
-  let lo = 15, hi = 85;
-  if (key !== 'main') return [lo, hi];
-  const avail = layoutWidth(playLayout) - layoutWidth(splitMain);
+  const lo = 15, hi = 85;
+  let avail, minA, minB;
+  if (key === 'main') {
+    avail = layoutWidth(playLayout) - splitterWidth();
+    minA = branchNeed('left'); minB = branchNeed('right');
+  } else {
+    const [a, b] = branchPanes[key === 'left' ? 'left' : 'right'];
+    avail = layoutWidth(key === 'left' ? leftGroup : rightGroup) - splitterWidth();
+    minA = paneMins[a]; minB = paneMins[b];
+  }
   if (!(avail > 0)) return [lo, hi];
-  const leftPair = !$('wsConsole').hidden && !$('viewportCard').hidden;
-  const rightPair = !$('rayLab').hidden && !$('chunkLab').hidden;
-  const minPct = (branchStackWidth + 2) / avail * 100;
-  const l = leftPair ? Math.max(lo, minPct) : lo, h = rightPair ? Math.min(hi, 100 - minPct) : hi;
-  // Too narrow for both groups unstacked at any position: leave the plain 15..85 range.
+  const l = Math.max(lo, (minA + 1) / avail * 100), h = Math.min(hi, 100 - (minB + 1) / avail * 100);
+  // No position fits both minimums (the panes are stacked anyway): leave the plain range.
   return l <= h ? [l, h] : [lo, hi];
 }
 const activeSplitters = () => splitterPanes.map(([sp]) => splitterActive(sp));
@@ -1335,11 +1418,21 @@ applySplitRatios();
 bindSplitter(splitLeft, leftGroup, 'left');
 bindSplitter(splitMain, playLayout, 'main');
 bindSplitter(splitRight, rightGroup, 'right');
+const syncPaneWidths = () => { applyPaneStacking(); syncSplitterActivity(); };
 if (typeof ResizeObserver !== 'undefined') {
-  const splitterObserver = new ResizeObserver(syncSplitterActivity);
+  const splitterObserver = new ResizeObserver(syncPaneWidths);
   for (const id of ['playLayout', 'leftGroup', 'rightGroup', 'wsConsole', 'viewportCard', 'rayLab', 'chunkLab']) splitterObserver.observe($(id));
 }
-window.addEventListener('resize', syncSplitterActivity);
+if (typeof MutationObserver !== 'undefined') {
+  const consoleLog = $('wsConsoleOutput');
+  paneObserver = new MutationObserver(records => {
+    // The console log scrolls, so its lines never change a minimum width.
+    if (records.some(r => !(consoleLog && consoleLog.contains(r.target)))) schedulePaneMeasure();
+  });
+  for (const id of Object.keys(paneMins)) paneObserver.observe($(id), { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden', 'class', 'style', 'value', 'selected'] });
+}
+if (typeof document.fonts === 'object' && document.fonts && document.fonts.ready) document.fonts.ready.then(refreshPaneLayout, () => {});
+window.addEventListener('resize', syncPaneWidths);
 
 function setConsoleOpen(open) {
   const panel = $('wsConsole');
