@@ -2,13 +2,28 @@ name: Build WebAssembly
 
 on:
   workflow_call:
+    inputs:
+      ref:
+        type: string
+        default: ''
+      engine:
+        type: boolean
+        default: true
+      simulator:
+        type: boolean
+        default: true
+      simulator_nosdk:
+        type: boolean
+        default: true
   workflow_dispatch:
   pull_request:
     paths:
       - 'engine/**'
       - 'firmware/minespclone/**'
       - 'desktop/**'
-      - 'web/**'
+      - 'web/sim_main.cpp'
+      - 'web/sim-nosdk.js'
+      - 'web/lab.js'
       - 'tests/ui/mock/**'
       - 'tests/javascript/**'
       - 'build-wasm.sh'
@@ -22,11 +37,13 @@ permissions:
 
 jobs:
   build-engine-wasm:
+    if: github.event_name == 'pull_request' || inputs.ref == '' || inputs.engine
     name: Build Render Lab & Map (engine.wasm, freestanding Clang)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -49,12 +66,14 @@ jobs:
           if-no-files-found: error
 
   build-sim-wasm:
+    if: github.event_name == 'pull_request' || inputs.ref == '' || inputs.simulator
     name: Build simulator (sim.js + sim.wasm, Emscripten)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -86,12 +105,14 @@ jobs:
           if-no-files-found: error
 
   build-sim-nosdk-wasm:
+    if: github.event_name == 'pull_request' || inputs.ref == '' || inputs.simulator_nosdk
     name: Build simulator (sim-nosdk.wasm, WASI)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:

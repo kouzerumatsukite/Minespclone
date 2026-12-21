@@ -2,30 +2,86 @@
 name: Deploy static content to Pages
 
 # Runs after the Version bump workflow (which itself runs on every push to main), so the site is built
-# from main with the assigned version. Pushes made by that workflow's GITHUB_TOKEN start no workflows.
+# from main with the assigned version. Reuse verified builds whose inputs have not changed.
 on:
   workflow_run:
     workflows: ["Version bump"]
     types: [completed]
     branches: [main]
   workflow_dispatch:
+    inputs:
+      force_rebuild:
+        description: Rebuild all firmware and WASM even if reusable
+        type: boolean
+        default: false
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
   cancel-in-progress: false
 
 jobs:
+  plan:
+    name: Check which runtime bundles need a build
+    if: (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      revision: ${{ steps.revision.outputs.sha }}
+      firmware-nosdk8266: ${{ steps.bundles.outputs.firmware-nosdk8266 }}
+      firmware-nonos8266: ${{ steps.bundles.outputs.firmware-nonos8266 }}
+      firmware-arduino-esp8266: ${{ steps.bundles.outputs.firmware-arduino-esp8266 }}
+      firmware-arduino-esp32: ${{ steps.bundles.outputs.firmware-arduino-esp32 }}
+      firmware-arduino-esp32-core2: ${{ steps.bundles.outputs.firmware-arduino-esp32-core2 }}
+      firmware-nosdk32: ${{ steps.bundles.outputs.firmware-nosdk32 }}
+      engine-wasm: ${{ steps.bundles.outputs.engine-wasm }}
+      sim-wasm: ${{ steps.bundles.outputs.sim-wasm }}
+      sim-nosdk-wasm: ${{ steps.bundles.outputs.sim-nosdk-wasm }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - name: Pin one Pages revision for every job
+        id: revision
+        run: |
+          set -euo pipefail
+          # A newer merge can land before its version assignment while this run is queued.
+          if [ -n "$(find docs/changes -maxdepth 1 -name '*.md' ! -name README.md -print -quit)" ]; then
+            echo "::notice::Waiting for version assignment of newer changelog fragments."
+            exit 0
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Plan builds and verify reusable release bundles
+        id: bundles
+        if: steps.revision.outputs.sha != ''
+        env:
+          FORCE_REBUILD: ${{ inputs.force_rebuild }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [ "$FORCE_REBUILD" = true ]; then args+=(--force); fi
+          python3 tools/pages_bundles.py plan --repository "$GITHUB_REPOSITORY" \
+            --output "$RUNNER_TEMP/pages-build-plan" --github-output "$GITHUB_OUTPUT" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: steps.revision.outputs.sha != ''
+        with:
+          name: pages-build-plan
+          path: ${{ runner.temp }}/pages-build-plan/
+          if-no-files-found: error
+
   build-nosdk8266:
+    needs: plan
+    if: needs.plan.outputs.firmware-nosdk8266 == 'true'
     name: Build nosdk8266 (52–320 MHz × flash 80/40/20)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
 
       - name: Install nosdk8266 toolchain
         run: |
@@ -69,11 +125,16 @@ jobs:
             out/minespclone_nosdk_*mhz_f*.zip
 
   build-nonos8266:
+    needs: plan
+    if: needs.plan.outputs.firmware-nonos8266 == 'true'
     name: Build nonos8266 (80 & 160 MHz × flash 80/40/20)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
 
       - name: Cache Arduino ESP8266 SDK
         uses: actions/cache@v4
@@ -106,7 +167,7 @@ jobs:
             echo "=== Building nonos8266 @ ${MHZ} MHz, flash ${FMHZ} MHz ==="
             rm -rf nonos8266/build
             MAIN_MHZ="${MHZ}" FLASH_MHZ="${FMHZ}" ./nonos8266/build-nonos.sh
-            # VNEXT: the image header's flash clock follows FLASH_MHZ. The NONOS SDK's flash routines rewrite SPI_CTRL
+            # The image header's flash clock follows FLASH_MHZ. The NONOS SDK's flash routines rewrite SPI_CTRL
             # from the header (from ~300 ms after boot), so a 40m header undid nonos_set_flash_clock()'s 80 MHz.
             STEM="minespclone_nonos_${MHZ}mhz_f${FMHZ}"
             python3 "$HW_DIR/tools/elf2bin.py" \
@@ -137,11 +198,16 @@ jobs:
             out/minespclone_nonos_*mhz_f*.zip
 
   build-arduino-esp8266:
+    needs: plan
+    if: needs.plan.outputs.firmware-arduino-esp8266 == 'true'
     name: Build arduino_esp8266 (80 & 160 MHz via PlatformIO)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -206,11 +272,16 @@ jobs:
             out/minespclone_arduino_*mhz.zip
 
   build-arduino-esp32:
+    needs: plan
+    if: needs.plan.outputs.firmware-arduino-esp32 == 'true'
     name: Build arduino_esp32 (80, 160 & 240 MHz via PlatformIO)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -292,11 +363,16 @@ jobs:
             out/minespclone_esp32_*mhz.zip
 
   build-arduino-esp32-core2:
+    needs: plan
+    if: needs.plan.outputs.firmware-arduino-esp32-core2 == 'true'
     name: Build arduino_esp32 core 2.x (80, 160 & 240 MHz via PlatformIO)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -378,11 +454,16 @@ jobs:
             out/minespclone_esp32_core2_*mhz.zip
 
   build-nosdk32:
+    needs: plan
+    if: needs.plan.outputs.firmware-nosdk32 == 'true'
     name: Build nosdk32 (80, 160 & 240 MHz bare-metal ESP32)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -437,79 +518,43 @@ jobs:
             out/minespclone_nosdk32_*mhz.zip
 
   build-web-wasm:
-    name: Build all web WASM
+    name: Build changed web WASM
+    needs: plan
+    if: needs.plan.outputs.engine-wasm == 'true' || needs.plan.outputs.sim-wasm == 'true' || needs.plan.outputs.sim-nosdk-wasm == 'true'
     uses: ./.github/workflows/build-wasm.yaml
+    with:
+      ref: ${{ needs.plan.outputs.revision }}
+      engine: ${{ needs.plan.outputs.engine-wasm == 'true' }}
+      simulator: ${{ needs.plan.outputs.sim-wasm == 'true' }}
+      simulator_nosdk: ${{ needs.plan.outputs.sim-nosdk-wasm == 'true' }}
 
-  deploy:
-    name: Assemble manifest & deploy Pages
-    needs: [build-nosdk8266, build-nonos8266, build-arduino-esp8266, build-arduino-esp32, build-arduino-esp32-core2, build-nosdk32, build-web-wasm]
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  assemble:
+    name: Assemble and validate the Pages site
+    needs: [plan, build-nosdk8266, build-nonos8266, build-arduino-esp8266, build-arduino-esp32, build-arduino-esp32-core2, build-nosdk32, build-web-wasm]
+    # Skipped builds are expected. Missing or failed required outputs still prevent deploy.
+    if: ${{ !cancelled() && !failure() && needs.plan.result == 'success' && needs.plan.outputs.revision != '' }}
+    permissions:
+      contents: write
+    env:
+      PAGES_REVISION: ${{ needs.plan.outputs.revision }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Download nosdk8266 binaries
-        uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
         with:
-          name: firmware-nosdk8266
-          path: web/prebuilt
+          ref: ${{ needs.plan.outputs.revision }}
+          persist-credentials: false
 
-      - name: Download nonos8266 binaries
-        uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4
         with:
-          name: firmware-nonos8266
-          path: web/prebuilt
+          path: ${{ runner.temp }}/pages-artifacts
 
-      - name: Download arduino_esp8266 binaries
-        uses: actions/download-artifact@v4
-        with:
-          name: firmware-arduino-esp8266
-          path: web/prebuilt
-
-      - name: Download arduino_esp32 binaries
-        uses: actions/download-artifact@v4
-        with:
-          name: firmware-arduino-esp32
-          path: web/prebuilt
-
-      - name: Download arduino_esp32 core 2.x binaries
-        uses: actions/download-artifact@v4
-        with:
-          name: firmware-arduino-esp32-core2
-          path: web/prebuilt
-
-      - name: Download nosdk32 binaries
-        uses: actions/download-artifact@v4
-        with:
-          name: firmware-nosdk32
-          path: web/prebuilt
-
-      - name: Remove checkout WASM outputs before assembly
-        run: rm -f web/engine.wasm web/sim.js web/sim.wasm web/sim-nosdk.wasm
-
-      - name: Download Render Lab & Map (engine.wasm)
-        uses: actions/download-artifact@v4
-        with:
-          name: engine-wasm
-          path: web
-
-      - name: Download simulator (Emscripten sim.js + sim.wasm)
-        uses: actions/download-artifact@v4
-        with:
-          name: sim-wasm
-          path: web
-
-      - name: Download simulator (WASI sim-nosdk.wasm)
-        uses: actions/download-artifact@v4
-        with:
-          name: sim-nosdk-wasm
-          path: web
-
-      - name: Require all freshly-built web runtimes
+      - name: Assemble fresh and reused firmware and WASM
         run: |
+          set -euo pipefail
+          rm -f web/engine.wasm web/sim.js web/sim.wasm web/sim-nosdk.wasm
+          python3 tools/pages_bundles.py assemble --artifacts "$RUNNER_TEMP/pages-artifacts" \
+            --fresh "$RUNNER_TEMP/pages-new" --tag "pages-bundles-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+            --commit "$PAGES_REVISION" --provenance "$RUNNER_TEMP/firmware-provenance.json"
           for f in engine.wasm sim.js sim.wasm sim-nosdk.js sim-nosdk.wasm; do
             test -s "web/$f" || { echo "::error::Missing web/$f"; exit 1; }
           done
@@ -524,99 +569,41 @@ jobs:
               --out "web/prebuilt/minespclone_nosdk32_${MHZ}mhz_merged.bin"
           done
 
-      - name: Validate binaries & generate SHA-256 manifest.json
+      - name: Validate binaries and generate the firmware manifest
+        run: python3 tools/pages_firmware_manifest.py "$RUNNER_TEMP/firmware-provenance.json"
+
+      - name: Publish newly compiled bundles for future Pages deployments
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          python3 - << 'PY'
-          import hashlib, json, os
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          from tools.paths import VERSION_H
-
-          entries = [
-              # nosdk8266 / nonos8266: CPU MHz x flash (SPI0) MHz; flash 80 = APB/1 (default), 40 = APB/2, 20 = ROM default APB/4
-              *[("nosdk8266", "esp8266", m, f"nosdk8266 — {m} MHz, flash {fm} MHz (bare-metal, no Wi-Fi)", f"minespclone_nosdk_{m}mhz_f{fm}.bin", fm)
-                for m in (160, 80, 52, 115, 173, 231, 320) for fm in (80, 40, 20)],
-              *[("nonos8266", "esp8266", m, f"nonos8266 — {m} MHz, flash {fm} MHz (NONOS SDK + lwIP2 Wi-Fi)", f"minespclone_nonos_{m}mhz_f{fm}.bin", fm)
-                for m in (160, 80) for fm in (80, 40, 20)],
-              # arduino_esp8266 (80 & 160 MHz)
-              ("arduino_esp8266", "esp8266", 160, "arduino_esp8266 — 160 MHz (Arduino core 3.1.2)", "minespclone_arduino_160mhz.bin"),
-              ("arduino_esp8266", "esp8266",  80, "arduino_esp8266 — 80 MHz (Arduino core 3.1.2)", "minespclone_arduino_80mhz.bin"),
-              # arduino_esp32 (Classic ESP32 DevKit — 240, 160 & 80 MHz merged factory image @ 0x00000)
-              ("arduino_esp32",   "esp32",   240, "arduino_esp32 — 240 MHz (default, Classic ESP32 DevKit)", "minespclone_esp32_240mhz.bin"),
-              ("arduino_esp32",   "esp32",   160, "arduino_esp32 — 160 MHz (Classic ESP32 DevKit)", "minespclone_esp32_160mhz.bin"),
-              ("arduino_esp32",   "esp32",    80, "arduino_esp32 — 80 MHz (low-power Wi-Fi min, Classic ESP32)", "minespclone_esp32_80mhz.bin"),
-              # arduino_esp32_core2 (Classic ESP32 DevKit, Arduino core 2.0.17 / IDF 4.4 — leaner binary)
-              ("arduino_esp32_core2", "esp32", 240, "arduino_esp32 (core 2.x) — 240 MHz (leaner IDF 4.4, Classic ESP32)", "minespclone_esp32_core2_240mhz.bin"),
-              ("arduino_esp32_core2", "esp32", 160, "arduino_esp32 (core 2.x) — 160 MHz (leaner IDF 4.4, Classic ESP32)", "minespclone_esp32_core2_160mhz.bin"),
-              ("arduino_esp32_core2", "esp32",  80, "arduino_esp32 (core 2.x) — 80 MHz (leaner IDF 4.4, Classic ESP32)", "minespclone_esp32_core2_80mhz.bin"),
-              # nosdk32 (Classic ESP32 bare-metal offline app image @ 0x10000)
-              ("nosdk32",             "esp32", 240, "nosdk32 — 240 MHz (default, bare-metal ESP32, no Wi-Fi)", "minespclone_nosdk32_240mhz.bin"),
-              ("nosdk32",             "esp32", 160, "nosdk32 — 160 MHz (bare-metal ESP32, no Wi-Fi)", "minespclone_nosdk32_160mhz.bin"),
-              ("nosdk32",             "esp32",  80, "nosdk32 — 80 MHz (low-power bare-metal ESP32, no Wi-Fi)", "minespclone_nosdk32_80mhz.bin"),
-              # nosdk32_emu (4 MB merged flash image @ 0x00000 for esp-emu / esp32sim / QEMU)
-              ("nosdk32_emu",         "esp32", 240, "nosdk32 (4MB merged) — 240 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_240mhz_merged.bin"),
-              ("nosdk32_emu",         "esp32", 160, "nosdk32 (4MB merged) — 160 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_160mhz_merged.bin"),
-              ("nosdk32_emu",         "esp32",  80, "nosdk32 (4MB merged) — 80 MHz (for esp-emu / esp32sim / QEMU)", "minespclone_nosdk32_80mhz_merged.bin"),
-          ]
-          import re
-          ver = re.search(r'#define MINESPCLONE_VERSION "([^"]+)"',
-                          Path(VERSION_H).read_text()).group(1)
-          builds = []
-          for target, chip, mhz, label, fname, *rest in entries:
-              flash_mhz = rest[0] if rest else None
-              p = Path("web/prebuilt") / fname
-              if not p.is_file() or p.stat().st_size == 0:
-                  raise SystemExit(f"Missing or empty firmware artifact: {p}")
-              # Put the firmware version in the file name so you can tell what you are about to flash
-              fname = fname.replace("minespclone_", f"minespclone_{ver}_", 1)
-              p = p.rename(Path("web/prebuilt") / fname)
-              data = p.read_bytes()
-              builds.append({
-                  "id": f"{target}_{mhz}mhz" + (f"_f{flash_mhz}" if flash_mhz else ""),
-                  "target": target,
-                  "chip": chip,
-                  "mhz": mhz,
-                  "label": label,
-                  "file": fname,
-                  "size": len(data),
-                  "sha256": hashlib.sha256(data).hexdigest(),
-                  "offset": "0x10000" if target == "nosdk32" else "0x00000",
-              })
-              if flash_mhz:
-                  builds[-1]["flash_mhz"] = flash_mhz
-              zname_raw = fname.replace(f"minespclone_{ver}_", "minespclone_", 1).replace("_merged.bin", ".bin").replace(".bin", ".zip")
-              zp_raw = Path("web/prebuilt") / zname_raw
-              if zp_raw.is_file() and zp_raw.stat().st_size > 0:
-                  zname = zname_raw.replace("minespclone_", f"minespclone_{ver}_", 1)
-                  zp = Path("web/prebuilt") / zname
-                  if zp_raw != zp and not zp.exists():
-                      zp_raw.rename(zp)
-                  if zp.is_file():
-                      zdata = zp.read_bytes()
-                      builds[-1]["symbols"] = zname
-                      builds[-1]["symbols_size"] = len(zdata)
-                      builds[-1]["symbols_sha256"] = hashlib.sha256(zdata).hexdigest()
-          manifest = {
-              "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-              "version": ver,
-              "commit": os.environ.get("GITHUB_SHA", ""),
-              "builds": builds,
-          }
-          Path("web/prebuilt/manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-          PY
+          set -euo pipefail
+          shopt -s nullglob
+          bundles=("$RUNNER_TEMP/pages-new/"*.zip)
+          if (( ${#bundles[@]} == 0 )); then exit 0; fi
+          gh release create "pages-bundles-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" "${bundles[@]}" \
+            --target "$PAGES_REVISION" --prerelease --latest=false \
+            --title "Pages runtime bundles (${PAGES_REVISION:0:12})" \
+            --notes "CI-built firmware and WebAssembly used by GitHub Pages. Each bundle includes its source revision and input hash."
 
       - name: Refresh Markdown docs index
         run: python3 tools/gen_docs_index.py
-
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
           path: '.'
 
+  deploy:
+    name: Deploy Pages
+    needs: assemble
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
