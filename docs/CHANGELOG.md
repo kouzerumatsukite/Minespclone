@@ -1,3 +1,8 @@
+# V64cs — Check pool ownership and bounded relocation
+**Timestamp:** 2026-12-22 04:11 WITA (UTC+08:00)
+Release all-air binary records, verify paired ownership and compare one relocation under fragmentation on a deterministic host workload.
+Details: [V64cs_pool120-relocation.md](version_history/V64cs_pool120-relocation.md)
+
 # V64cr — Plan a host survey of surface binary and sparse exceptions
 **Timestamp:** 2026-12-22 03:53 WITA (UTC+08:00)
 Proposed two exact 120-byte layouts and a comparison against direct inline storage. Checked the bit budgets with synthetic field round trips.
