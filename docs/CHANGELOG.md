@@ -1,3 +1,8 @@
+# V64bl — Device view distance design handoff
+**Timestamp:** 2026-12-21 17:41 WITA (UTC+08:00)
+Document proposed view distance presets and implementation tasks for the device UI and streaming engine.
+Details: [V64bl_view-distance-design.md](version_history/V64bl_view-distance-design.md)
+
 # V64bk — Carry Plane SoA and AoS cache proofs across Render Lab packets
 **Timestamp:** 2026-12-21 17:39 WITA (UTC+08:00)
 Reuse proven empty cubes and material reads across packets in a scanline instead of retracing them at every boundary. The 4-pixel hierarchy stripes drop sharply without changing textured pixels.
