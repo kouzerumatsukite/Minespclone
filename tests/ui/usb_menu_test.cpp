@@ -36,7 +36,7 @@ int main() {
   CHECK(!usb_host_enabled && usbhost::state() == 0 && usbValue() == "OFF");
   handleMenuAction(0, 0, true);
   CHECK(usb_host_enabled && usbhost::active && usbhost::state() == 1 && usbValue() == "ON");
-  CHECK(EEPROM.read(sizeof(EngineConfig) + 19) == 0xD1);
+  CHECK(EEPROM.read(sizeof(DeviceConfigV1) + 19) == 0xD1);
 
   // 2. The simulated keyboard+mouse is reset, enumerated and polled: the row says KB+MS.
   pump(1500);
@@ -66,9 +66,9 @@ int main() {
   // 5. Turned off: freed, keys read 0, 0xD0 saved; a saved "on" is picked up by loadConfig.
   menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXP_USB_HOST); handleMenuAction(0, 0, true);
   CHECK(!usb_host_enabled && !usbhost::active && usbhost::mem == nullptr && usbhost::keys() == 0 && usbValue() == "OFF");
-  CHECK(EEPROM.read(sizeof(EngineConfig) + 19) == 0xD0);
-  EEPROM.write(sizeof(EngineConfig) + 19, 0xD1); loadConfig(); CHECK(usb_host_enabled);
-  EEPROM.write(sizeof(EngineConfig) + 19, 0xFF); loadConfig(); CHECK(!usb_host_enabled);   // erased = off
+  CHECK(EEPROM.read(sizeof(DeviceConfigV1) + 19) == 0xD0);
+  EEPROM.write(sizeof(DeviceConfigV1) + 19, 0xD1); loadConfig(); CHECK(usb_host_enabled);
+  EEPROM.write(sizeof(DeviceConfigV1) + 19, 0xFF); loadConfig(); CHECK(!usb_host_enabled);   // erased = off
   usb_host_enabled = false;
 
   printf("[USB-MENU] %s (%d failed)\n", fails ? "FAIL" : "ok", fails);

@@ -138,13 +138,13 @@ int main() {
   output_on_oled = true;  loadConfig(); CHECK(output_mode == 7);
   output_on_oled = false; loadConfig(); CHECK(output_mode == 4);
   // A V63br-era EEPROM (no TFT marker) keeps its OLED mode and gives the TFT the default.
-  EEPROM.write(sizeof(EngineConfig) + 17, 0xFF); EEPROM.commit();
+  EEPROM.write(sizeof(DeviceConfigV1) + 17, 0xFF); EEPROM.commit();
   output_on_oled = false; loadConfig(); CHECK(output_mode == 0);
   output_on_oled = true;  loadConfig(); CHECK(output_mode == 7);
   // V63fj: an EEPROM from before 8x8 Bayer was removed (marker 0x5D) is converted: 8x8 -> 4x4, later modes one down.
-  CHECK(EEPROM.read(sizeof(EngineConfig) + 14) == 0x5E);
+  CHECK(EEPROM.read(sizeof(DeviceConfigV1) + 14) == 0x5E);
   for (int old = 0; old < 14; ++old) {
-    EEPROM.write(sizeof(EngineConfig) + 14, 0x5D); EEPROM.write(sizeof(EngineConfig) + 11, (uint8_t)old); EEPROM.commit();
+    EEPROM.write(sizeof(DeviceConfigV1) + 14, 0x5D); EEPROM.write(sizeof(DeviceConfigV1) + 11, (uint8_t)old); EEPROM.commit();
     output_on_oled = true; loadConfig();
     CHECK(output_mode == (old == 0 ? 0 : old == 1 ? 1 : old - 1));
   }

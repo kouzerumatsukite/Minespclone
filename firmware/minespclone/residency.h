@@ -70,16 +70,17 @@ static void resSeenTurn(uint32_t now) {
 #define RES_EVICTED_HALF_MS 1000UL
 #endif
 static constexpr int RES_CELLS = MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;
-static uint8_t res_evicted[3][(RES_CELLS + 7) / 8];   // [2]: evicted in this streaming tick
+static size_t window_columns = 0, window_bitmap_bytes = 0;
+static uint8_t *res_evicted[3] = {};   // [2]: evicted in this streaming tick
 static uint8_t res_evicted_cur = 0;
 static uint32_t res_evicted_turn_ms = 0;
 static inline int resCell(int cx, int sy, int cz) { return (cz * active_cols_xz + cx) * active_sub_y + sy; }
 static void resEvictedTick(uint32_t now) {   // at the start of each streaming tick
-  memset(res_evicted[2], 0, sizeof(res_evicted[2]));
+  memset(res_evicted[2], 0, window_bitmap_bytes);
   if ((uint32_t)(now - res_evicted_turn_ms) < RES_EVICTED_HALF_MS) return;
   res_evicted_turn_ms = now;
   res_evicted_cur ^= 1U;
-  memset(res_evicted[res_evicted_cur], 0, sizeof(res_evicted[0]));
+  memset(res_evicted[res_evicted_cur], 0, window_bitmap_bytes);
 }
 static inline void resNoteEvicted(int cx, int sy, int cz) {
   if ((unsigned)cx >= (unsigned)active_cols_xz || (unsigned)cz >= (unsigned)active_cols_xz || (unsigned)sy >= (unsigned)active_sub_y) return;
@@ -113,14 +114,15 @@ static uint8_t res_features = RES_F_ALL;
 // V64b (R1): subchunks where screen rays first met unloaded space in the last frame, window-local (cx, cz, sy),
 // one bit each (18 B on the ESP8266). R3 turns them into load requests. Cleared each frame and on a ring shift.
 static constexpr unsigned RES_FIRST_BITS = (unsigned)MAX_COLS_XZ * MAX_COLS_XZ * MAX_SUB_Y;
-static uint8_t res_first_unknown[(RES_FIRST_BITS + 7) / 8];
+static uint8_t *res_first_unknown = nullptr;
+
 static uint16_t res_first_unknown_count = 0;   // set bits after the last frame
 // V64c (R2): per window column, the lowest terrain of its 64 block columns and the highest block the generator can
 // place in it (terrain, water, trees reaching in from 4 blocks around). Same physical ring index as world_cols, so a
 // ring shift only invalidates the incoming edge. A subchunk whose bottom is above `top` is empty without generating.
 struct ResColumnSummary { uint8_t low, top; };
 static constexpr uint8_t RES_SUM_NONE = 0xFF;   // top: not computed yet
-static ResColumnSummary res_col_sum[MAX_COLS_XZ][MAX_COLS_XZ];
+static ResColumnSummary *res_col_sum = nullptr;
 static uint32_t res_sum_key = 0;                // world and window placement the summaries were computed for
 static uint16_t res_predicted = 0;              // subchunks set empty from a summary since the world started
 // V64d (R3): load order classes (lower loads first; nearest first within a class) and loads per class since the
@@ -152,11 +154,11 @@ static inline uint32_t resColumnUnknownRows(const ChunkColumn &col) {
   return rows;
 }
 static inline void resNoteFirstUnknown(int cx, int cz, int sy) {
-  const unsigned i = ((unsigned)cz * MAX_COLS_XZ + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  const unsigned i = ((unsigned)cz * active_cols_xz + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
   res_first_unknown[i >> 3] |= (uint8_t)(1U << (i & 7));
 }
 static inline bool resFirstUnknownAt(int cx, int cz, int sy) {
-  const unsigned i = ((unsigned)cz * MAX_COLS_XZ + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  const unsigned i = ((unsigned)cz * active_cols_xz + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
   return (res_first_unknown[i >> 3] >> (i & 7)) & 1U;
 }
 static inline void IRAM_TIER2 resTouchSlot(PoolSlot slot) {
@@ -195,7 +197,7 @@ static inline void resTouchColumn(const ChunkColumn &col) {
 
 // ---- frame, shift and streaming hooks ----------------------------------------------------------------------
 static void resFrameBegin() {
-  memset(res_first_unknown, 0, sizeof(res_first_unknown));
+  memset(res_first_unknown, 0, window_bitmap_bytes);
   memset(res_touched, 0, sizeof(res_touched));
 #if MINESPCLONE_RESIDENCY_METRICS
   res_metrics.frame_holes = 0;
@@ -211,7 +213,7 @@ static unsigned resTouchedCount() {
 static void resFrameEnd(uint32_t now) {
   {
     unsigned n = 0;
-    for (unsigned i = 0; i < sizeof(res_first_unknown); ++i) n += (unsigned)__builtin_popcount(res_first_unknown[i]);
+    for (unsigned i = 0; i < window_bitmap_bytes; ++i) n += (unsigned)__builtin_popcount(res_first_unknown[i]);
     res_first_unknown_count = (uint16_t)n;
   }
   {  // V64e (R4): fold this frame into "seen lately", rotate every RES_SEEN_FRAMES frames
@@ -288,8 +290,8 @@ static void resSummaryShift(int axis, int new_local, int delta);
 // Called after a successful ring shift. new_local is the incoming edge's local column (X shift) or row (Z shift),
 // delta the shift (+1 / -1) on that axis.
 static void resNoteShift(int axis, int new_local, int delta, uint32_t now) {
-  memset(res_first_unknown, 0, sizeof(res_first_unknown));   // window-local positions moved
-  memset(res_evicted, 0, sizeof(res_evicted));               // V64aw: so did the evicted-lately cells
+  memset(res_first_unknown, 0, window_bitmap_bytes);   // window-local positions moved
+  for (unsigned i=0;i<3;++i) memset(res_evicted[i], 0, window_bitmap_bytes);               // V64aw: so did the evicted-lately cells
   res_first_unknown_count = 0;
   resSummaryShift(axis, new_local, delta);
 #if MINESPCLONE_RESIDENCY_METRICS
@@ -308,14 +310,14 @@ static void resReset() {
   res_metrics = ResidencyMetrics{};
   res_metrics.turn_ref_yaw = player.yaw;
   memset(res_touched, 0, sizeof(res_touched));
-  memset(res_first_unknown, 0, sizeof(res_first_unknown));
+  memset(res_first_unknown, 0, window_bitmap_bytes);
   res_first_unknown_count = 0;
-  memset(res_col_sum, 0xFF, sizeof(res_col_sum));   // V64c
+  memset(res_col_sum, 0xFF, (window_columns * sizeof(ResColumnSummary)));   // V64c
   res_sum_key = 0; res_predicted = 0;
   memset(res_class_loads, 0, sizeof(res_class_loads));   // V64d
   memset(res_seen, 0, sizeof(res_seen)); res_seen_cur = 0; res_seen_frames = 0; res_seen_turn_ms = 0;   // V64e
   memset(res_fresh, 0, sizeof(res_fresh));                                                                // V64aw
-  memset(res_evicted, 0, sizeof(res_evicted)); res_evicted_cur = 0; res_evicted_turn_ms = 0;            // V64aw
+  for (unsigned i=0;i<3;++i) memset(res_evicted[i], 0, window_bitmap_bytes); res_evicted_cur = 0; res_evicted_turn_ms = 0;            // V64aw
   res_evict_unseen = res_evict_seen = res_evict_dirty = 0;
   res_edge_presaves = res_shift_saves = 0;   // V64f
 }
@@ -351,7 +353,7 @@ static inline ResColumnSummary &resSummary(int cx, int cz) {   // window-local c
   int rx = (cx + ring_origin_cx) % active_cols_xz, rz = (cz + ring_origin_cz) % active_cols_xz;
   if (rx < 0) rx += active_cols_xz;
   if (rz < 0) rz += active_cols_xz;
-  return res_col_sum[rz][rx];
+  return res_col_sum[rz * active_cols_xz + rx];
 }
 // Everything a summary depends on: where the window sits (offset, ring origin, size) and the world's generator inputs.
 static uint32_t resSummaryKeyAt(int32_t ox, int32_t oz, int rcx, int rcz) {
@@ -420,7 +422,7 @@ static int resSummaryCount() {
 // One column per streaming tick, nearest the player first, so a ring shift does not stall on 5..6 columns at once.
 static void resSummaryStep(int pcx, int pcz) {
   const uint32_t key = resSummaryKey();
-  if (key != res_sum_key) { memset(res_col_sum, 0xFF, sizeof(res_col_sum)); res_sum_key = key; }
+  if (key != res_sum_key) { memset(res_col_sum, 0xFF, (window_columns * sizeof(ResColumnSummary))); res_sum_key = key; }
   int best = -1, bestCx = 0, bestCz = 0;
   for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
     if (resSummary(cx, cz).top != RES_SUM_NONE) continue;

@@ -34,6 +34,18 @@ alignas(16) static unsigned char arena[2][1400000];
 static size_t used[2];
 alignas(16) static unsigned char small_arena[4][4096];
 static size_t small_used[4];
+// Window metadata can coexist with the old window during a safe resize.
+// Keep it separate from the two large pool/workspace allocations.
+alignas(16) static unsigned char window_arena[2][65536];
+static bool window_used[2];
+static void *browserWindowAllocate(size_t n) {
+  if(n>sizeof(window_arena[0])) return nullptr;
+  for(int i=0;i<2;++i) if(!window_used[i]) {window_used[i]=true;return window_arena[i];}
+  return nullptr;
+}
+static void browserWindowFree(void *p) {
+  for(int i=0;i<2;++i) if(p==window_arena[i]) {window_used[i]=false;return;}
+}
 static void* malloc(size_t n){
   if(n<=sizeof(small_arena[0])){for(int i=0;i<4;++i)if(!small_used[i]){small_used[i]=n?n:1;return small_arena[i];}}
   if(n>sizeof(arena[0]))return nullptr;
