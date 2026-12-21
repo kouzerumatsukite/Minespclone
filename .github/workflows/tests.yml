@@ -84,10 +84,6 @@ jobs:
           FLASH_MHZ: '80'
           IRAM_TIER: '3'
         run: ./platforms/nosdk8266/build-nosdk.sh
-      - name: Report largest IRAM symbols
-        if: steps.inputs.outputs.build == 'true'
-        run: |
-          xtensa-lx106-elf-nm -S --size-sort -C platforms/nosdk8266/build/minespclone_nosdk.elf | awk '$1 ~ /^401/ {print}' | tail -40
       - run: python3 -m unittest discover -s tests -p fw_sizes_test.py
       - run: python3 tools/fw_sizes.py
         if: steps.inputs.outputs.build == 'true'
