@@ -413,6 +413,7 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
 }
 
 static int resSummaryCount() {
+  if (!res_col_sum) return 0;
   int n = 0;
   for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)
     if (resSummary(cx, cz).top != RES_SUM_NONE) ++n;
