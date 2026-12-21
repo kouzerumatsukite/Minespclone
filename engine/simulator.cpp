@@ -632,6 +632,9 @@ static void finishDistance(){
  if(cfg.show_crosshair)for(int y=0;y<112;++y)for(int x=0;x<128;++x)if((x==64&&abs(y-56)<=3)||(y==56&&abs(x-64)<=3))diagnosticPixels[y*128+x]=0xffffffffu;
 }
 extern "C" uint32_t* labDiagnostic(int mode){
+ // The reference pass traces a full frame outside engineRenderViewport().
+ // Publish only this frame's ray demand and touched slots to streaming.
+ resFrameBegin();
  const auto prev=renderer_mode; renderer_mode=0; rebuildRenderYBounds(); renderer_mode=prev; diagnosticBatch=true;memset(diagnosticCache,0,sizeof(diagnosticCache));
  for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){
   labTraceRay(x,y);uint32_t color=sky888(rayInfo[4]);
@@ -664,7 +667,9 @@ extern "C" uint32_t* labDiagnostic(int mode){
   uint32_t cap=mode==8?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;
   for(int y=0;y<VIEW_H;++y)for(int x=0;x<SCREEN_W;++x){int i=y*SCREEN_W+x;uint32_t v=metricPixels[i];unsigned bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);if(cfg.show_crosshair && ((x==SCREEN_W/2&&abs(y-VIEW_H/2)<=3)||(y==VIEW_H/2&&abs(x-SCREEN_W/2)<=3)))diagnosticPixels[i]=0xffffffffu;}
  }else{memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));}
- diagnosticBatch=false; return diagnosticPixels;
+ diagnosticBatch=false;
+ resFrameEnd(worldNowMs());
+ return diagnosticPixels;
 }
 
 // Hit/metric diagnostics from the selected native renderer. 4³/2³/8³
