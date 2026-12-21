@@ -1,7 +1,7 @@
----
-title: Both Plane Sweep layouts in nosdk8266 IRAM; IRAM check at 32,768 B
-summary: nosdk8266 tier 3 IRAM now holds both Plane Sweep SoA and AoS (default width), so the two layouts benchmark on equal terms (IRAM 29,952 B). The CI IRAM check now fails only past the full 32,768 B.
----
+# V64cj — Both Plane Sweep layouts in nosdk8266 IRAM; IRAM check at 32,768 B
+
+**Timestamp:** 2026-12-21 23:33 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Before, only `renderPlaneSweepAoS<true,1>` (the device default) ran from
 IRAM on nosdk8266, so an SoA benchmark also measured flash fetches. Both
 instances are now listed in `iram_tier3.ld`. Arduino and nonos8266 don't read

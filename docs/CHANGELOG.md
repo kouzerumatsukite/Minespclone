@@ -1,3 +1,8 @@
+# V64cj — Both Plane Sweep layouts in nosdk8266 IRAM; IRAM check at 32,768 B
+**Timestamp:** 2026-12-21 23:33 WITA (UTC+08:00)
+nosdk8266 tier 3 IRAM now holds both Plane Sweep SoA and AoS (default width), so the two layouts benchmark on equal terms (IRAM 29,952 B). The CI IRAM check now fails only past the full 32,768 B.
+Details: [V64cj_nosdk-plane-both-iram.md](version_history/V64cj_nosdk-plane-both-iram.md)
+
 # V64ci — C++ tests follow the 11-row Chunk Loading page and Skip Buried
 **Timestamp:** 2026-12-21 23:31 WITA (UTC+08:00)
 Follow-up to V64cg (Near Ring, Skip Buried): `menu_pages_test` expects the Chunk Loading page's 11 rows with Near Ring and Skip Buried before Back, and `streaming_failure_test` keeps Skip Buried off because it checks that the whole window streams back in. Tests only; `bash tests/cpp/run.sh` passes again.

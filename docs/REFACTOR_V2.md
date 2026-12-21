@@ -38,7 +38,7 @@ SOURCE_DATE_EPOCH=1797790495 MAIN_MHZ=160 FLASH_MHZ=80 IRAM_TIER=3 ./platforms/n
 python3 tools/fw_sizes.py
 ```
 
-The timestamp matches the reference firmware's embedded build time. For byte comparisons, use the same version, compiler and build timestamp on both sides. CI reports section deltas against the 28,756-byte nosdk8266 IRAM baseline and fails only when IRAM use passes the full 32,768 bytes (since VNEXT; before that it failed on any growth over the baseline). The other five targets are reference measurements for later moves.
+The timestamp matches the reference firmware's embedded build time. For byte comparisons, use the same version, compiler and build timestamp on both sides. CI reports section deltas against the 28,756-byte nosdk8266 IRAM baseline and fails only when IRAM use passes the full 32,768 bytes (since V64cj; before that it failed on any growth over the baseline). The other five targets are reference measurements for later moves.
 
 ---
 
