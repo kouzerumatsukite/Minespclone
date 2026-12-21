@@ -1,3 +1,8 @@
+# V64bg — Align Pause and Zoom with the Render Lab viewport
+**Timestamp:** 2026-12-21 15:33 WITA (UTC+08:00)
+Pause game follows the canvas’s left edge and Zoom follows its right edge, even when changing zoom or resizing the split panels.
+Details: [V64bg_renderlab-viewport-toolbar.md](version_history/V64bg_renderlab-viewport-toolbar.md)
+
 # V64bf — Reuse unchanged firmware and WASM when deploying Pages
 **Timestamp:** 2026-12-21 15:17 WITA (UTC+08:00)
 HTML, CSS and docs changes can deploy without recompiling firmware or browser runtimes; Pages verifies durable CI bundles and preserves their original build versions.
