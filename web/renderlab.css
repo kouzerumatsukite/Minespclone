@@ -501,10 +501,11 @@ input[type="checkbox"] {
 /* Main Viewport + Inspector Workspace — vertically centered viewport */
 /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
 /* Binary-tree split layout: [[ Serial ]|[ Viewport ]]|[[ Ray inspector ]|[ Chunk inspector ]]
-   Uses CSS container queries so stacking tracks actual logical width (including uiScale),
-   never raw viewport @media breakpoints.
-   Note: container queries only style descendants, so playRoot lives on .scaled-content
-   and rlBranch styles its child panes directly via flex-wrap: wrap. */
+   Stacking follows the panels' measured minimum widths (VNEXT). The split layout script in
+   renderlab.html measures each panel's widest part that cannot wrap or shrink, sets it as
+   --rl-min, and sets data-stacked="1" on #playLayout (groups on separate rows) or on a branch
+   (its two panels on separate rows) when the available width is less than the panels need.
+   Widths are layout px, so this also follows UI scale. */
 .scaled-content {
   container-type: inline-size;
   container-name: playRoot;
@@ -518,22 +519,20 @@ input[type="checkbox"] {
   min-width: 0;
 }
 .rl-branch {
-  container-type: inline-size;
-  container-name: rlBranch;
   display: flex;
   flex-direction: row;
   flex-wrap: wrap;
   align-items: stretch;
   gap: 0;
-  min-width: 0;
+  min-width: var(--rl-min, 0px);
 }
 .rl-branch[hidden] { display: none !important; }
 #leftGroup { flex: var(--main-ratio, 46) 1 0; }
 #rightGroup { flex: calc(100 - var(--main-ratio, 46)) 1 0; align-items: flex-start; }
-#wsConsole { flex: var(--left-ratio, 42) 1 0; min-width: 0; }
-#viewportCard { flex: calc(100 - var(--left-ratio, 42)) 1 0; min-width: 0; max-width: none; }
-#rayLab { flex: var(--right-ratio, 50) 1 0; min-width: 0; }
-#chunkLab { flex: calc(100 - var(--right-ratio, 50)) 1 0; min-width: 0; align-self: flex-start; }
+#wsConsole { flex: var(--left-ratio, 42) 1 0; min-width: var(--rl-min, 0px); }
+#viewportCard { flex: calc(100 - var(--left-ratio, 42)) 1 0; min-width: var(--rl-min, 0px); max-width: none; }
+#rayLab { flex: var(--right-ratio, 50) 1 0; min-width: var(--rl-min, 0px); }
+#chunkLab { flex: calc(100 - var(--right-ratio, 50)) 1 0; min-width: var(--rl-min, 0px); align-self: flex-start; }
 .rl-splitter {
   flex: 0 0 10px;
   width: 10px;
@@ -582,94 +581,51 @@ input[type="checkbox"] {
   min-height: 120px;
 }
 
-/* Stack left vs right groups only when the visible panels can no longer fit side by side
-   without being squeezed past their minimum usable width (240px Serial/Viewport, 280px inspectors). */
-@container playRoot (max-width: 1099px) {
-  #playLayout[data-panes="4"] {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-  #playLayout[data-panes="4"] > #leftGroup,
-  #playLayout[data-panes="4"] > #rightGroup {
-    flex: none;
-    width: 100%;
-  }
-  #playLayout[data-panes="4"] > #splitMain { display: none !important; }
-  #playLayout[data-panes="4"] #wsConsole,
-  #playLayout[data-panes="4"] .viewport-card:not(.touch-layout),
-  #playLayout[data-panes="4"] #splitLeft {
-    position: static;
-    top: auto;
-    bottom: auto;
-  }
+/* Left and right groups on separate rows: the visible panels need more width side by side
+   than #playLayout has. */
+#playLayout[data-stacked="1"] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
 }
-@container playRoot (max-width: 819px) {
-  #playLayout[data-panes="3"] {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-  #playLayout[data-panes="3"] > #leftGroup,
-  #playLayout[data-panes="3"] > #rightGroup {
-    flex: none;
-    width: 100%;
-  }
-  #playLayout[data-panes="3"] > #splitMain { display: none !important; }
-  #playLayout[data-panes="3"] #wsConsole,
-  #playLayout[data-panes="3"] .viewport-card:not(.touch-layout),
-  #playLayout[data-panes="3"] #splitLeft {
-    position: static;
-    top: auto;
-    bottom: auto;
-  }
+#playLayout[data-stacked="1"] > #leftGroup,
+#playLayout[data-stacked="1"] > #rightGroup {
+  flex: none;
+  width: 100%;
+  min-width: 0;
 }
-@container playRoot (max-width: 559px) {
-  #playLayout[data-panes="2"] {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 12px;
-  }
-  #playLayout[data-panes="2"] > #leftGroup,
-  #playLayout[data-panes="2"] > #rightGroup {
-    flex: none;
-    width: 100%;
-  }
-  #playLayout[data-panes="2"] > #splitMain { display: none !important; }
-  #playLayout[data-panes="2"] #wsConsole,
-  #playLayout[data-panes="2"] .viewport-card:not(.touch-layout),
-  #playLayout[data-panes="2"] #splitLeft {
-    position: static;
-    top: auto;
-    bottom: auto;
-  }
+#playLayout[data-stacked="1"] > #splitMain { display: none !important; }
+#playLayout[data-stacked="1"] #wsConsole,
+#playLayout[data-stacked="1"] .viewport-card:not(.touch-layout),
+#playLayout[data-stacked="1"] #splitLeft {
+  position: static;
+  top: auto;
+  bottom: auto;
 }
-/* Stack the 2 child panes inside a branch when that branch gets too narrow for both. */
-@container rlBranch (max-width: 519px) {
-  #wsConsole,
-  #viewportCard,
-  #rayLab,
-  #chunkLab {
-    flex: 1 0 100%;
-    width: 100%;
-    max-width: none;
-    position: static;
-    top: auto;
-    bottom: auto;
-  }
-  #wsConsole {
-    height: clamp(240px, 42vh, 360px);
-    min-height: 240px;
-    max-height: 42vh;
-  }
-  #wsConsole:has(~ #viewportCard:not([hidden])),
-  #rayLab:has(~ #chunkLab:not([hidden])) {
-    margin-bottom: 12px;
-  }
-  #splitLeft,
-  #splitRight {
-    display: none !important;
-  }
+/* A branch's two panes on separate rows (or its single pane, once the groups are stacked). */
+.rl-branch[data-stacked="1"] > #wsConsole,
+.rl-branch[data-stacked="1"] > #viewportCard,
+.rl-branch[data-stacked="1"] > #rayLab,
+.rl-branch[data-stacked="1"] > #chunkLab {
+  flex: 1 0 100%;
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+  position: static;
+  top: auto;
+  bottom: auto;
+}
+.rl-branch[data-stacked="1"] > #wsConsole {
+  height: clamp(240px, 42vh, 360px);
+  min-height: 240px;
+  max-height: 42vh;
+}
+.rl-branch[data-stacked="1"] > #wsConsole:has(~ #viewportCard:not([hidden])),
+.rl-branch[data-stacked="1"] > #rayLab:has(~ #chunkLab:not([hidden])) {
+  margin-bottom: 12px;
+}
+.rl-branch[data-stacked="1"] > .rl-splitter {
+  display: none !important;
 }
 #outputMode option[hidden] { display: none; }
 .card-header {
