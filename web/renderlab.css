@@ -532,6 +532,8 @@ input[type="checkbox"] {
   background: linear-gradient(90deg, transparent 0 4px, var(--border) 4px 6px, transparent 6px);
 }
 .rl-splitter[hidden] { display: none !important; }
+/* Panes on either side wrapped onto separate rows: keep the space (so the wrap does not flip back) but no handle. */
+.rl-splitter.inactive { visibility: hidden; pointer-events: none; cursor: default; }
 .rl-splitter:hover, .rl-splitter.dragging {
   background: linear-gradient(90deg, transparent 0 3px, var(--accent) 3px 7px, transparent 7px);
 }

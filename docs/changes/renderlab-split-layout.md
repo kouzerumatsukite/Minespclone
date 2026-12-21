@@ -6,7 +6,8 @@ Render Lab's play area is now two groups side by side: serial console and viewpo
 Ray inspector and Chunk inspector on the right. Three splitters set the widths (left pair, the two
 groups, right pair) by pointer drag or the arrow keys, kept between 15 % and 85 % and saved in
 `localStorage` (`minespclone:renderlab:splits`). A group with one visible panel hides its splitter,
-and an empty group hides itself. Container queries stack the panels when the page gets narrow.
+and an empty group hides itself. A splitter only drags while the panels on its two sides sit
+in the same row; when they wrap onto separate rows it turns invisible and ignores pointer and keys. Container queries stack the panels when the page gets narrow.
 
 The Screen size slider and number box are replaced by Zoom buttons: −, the current factor, and +.
 The viewport is shown at a whole multiple of 128 px (1× to 8×, default 2×), or Fit to the panel

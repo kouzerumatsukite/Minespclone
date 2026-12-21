@@ -1222,9 +1222,29 @@ function syncLayoutVisibility() {
   leftGroup.setAttribute('data-count', String(leftCount));
   rightGroup.setAttribute('data-count', String(rightCount));
   playLayout.setAttribute('data-panes', String(leftCount + rightCount));
+  syncSplitterActivity();
   if (typeof refreshZoomButtons === 'function') refreshZoomButtons();
   if (!rayHidden && rayInspector) rayInspector.redraw();
   if (!chunkHidden && chunkInspector) chunkInspector.redraw();
+}
+// A divider only drags while the two panes it sits between share its row. When the panes wrap
+// (CSS stacking, flex wrap, narrow UI scale), it stays in the layout but goes invisible and inert,
+// so toggling it cannot change the wrap it depends on.
+const splitterPanes = [[splitLeft, 'wsConsole', 'viewportCard'], [splitMain, 'leftGroup', 'rightGroup'], [splitRight, 'rayLab', 'chunkLab']];
+function splitterActive(splitter) {
+  const pair = splitterPanes.find(p => p[0] === splitter);
+  if (!pair || splitter.hidden) return false;
+  const s = splitter.getBoundingClientRect(), a = $(pair[1]).getBoundingClientRect(), b = $(pair[2]).getBoundingClientRect();
+  if (!(s.width > 0 && a.width > 0 && b.width > 0)) return false;
+  return a.left + a.width <= s.left + 2 && b.left >= s.left + s.width - 2;
+}
+function syncSplitterActivity() {
+  for (const [splitter] of splitterPanes) {
+    const active = splitterActive(splitter);
+    splitter.classList.toggle('inactive', !active);
+    splitter.setAttribute('aria-disabled', String(!active));
+    splitter.setAttribute('tabindex', active ? '0' : '-1');
+  }
 }
 function bindSplitter(splitter, container, key) {
   let dragging = false;
@@ -1239,13 +1259,17 @@ function bindSplitter(splitter, container, key) {
     if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
   };
   splitter.addEventListener('pointerdown', e => {
-    if (getComputedStyle(splitter).display === 'none' || getComputedStyle(container).flexDirection === 'column') return;
+    if (!splitterActive(splitter)) return;
     dragging = true;
     splitter.classList.add('dragging');
     splitter.setPointerCapture(e.pointerId);
     e.preventDefault();
   });
-  splitter.addEventListener('pointermove', e => { if (dragging) setFromClientX(e.clientX); });
+  splitter.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    setFromClientX(e.clientX);
+    if (!splitterActive(splitter)) endDrag();
+  });
   const endDrag = () => {
     if (!dragging) return;
     dragging = false;
@@ -1253,9 +1277,10 @@ function bindSplitter(splitter, container, key) {
     saveSplitRatios();
   };
   splitter.addEventListener('pointerup', endDrag);
+  splitter.addEventListener('lostpointercapture', endDrag);
   splitter.addEventListener('pointercancel', endDrag);
   splitter.addEventListener('keydown', e => {
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && splitterActive(splitter)) {
       e.preventDefault();
       splitRatios[key] = Math.max(15, Math.min(85, splitRatios[key] + (e.key === 'ArrowRight' ? 2 : -2)));
       applySplitRatios();
@@ -1269,6 +1294,11 @@ applySplitRatios();
 bindSplitter(splitLeft, leftGroup, 'left');
 bindSplitter(splitMain, playLayout, 'main');
 bindSplitter(splitRight, rightGroup, 'right');
+if (typeof ResizeObserver !== 'undefined') {
+  const splitterObserver = new ResizeObserver(syncSplitterActivity);
+  for (const id of ['playLayout', 'leftGroup', 'rightGroup', 'wsConsole', 'viewportCard', 'rayLab', 'chunkLab']) splitterObserver.observe($(id));
+}
+window.addEventListener('resize', syncSplitterActivity);
 
 function setConsoleOpen(open) {
   const panel = $('wsConsole');
