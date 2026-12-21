@@ -1,3 +1,8 @@
+# V64bm — Keep just Plane SoA and AoS at 16 lanes
+**Timestamp:** 2026-12-21 17:42 WITA (UTC+08:00)
+Firmware, remote controls, and Render Lab offer just the two Plane layouts at 16 lanes; old settings still load.
+Details: [V64bm_fix-plane-width-16.md](version_history/V64bm_fix-plane-width-16.md)
+
 # V64bl — Device view distance design handoff
 **Timestamp:** 2026-12-21 17:41 WITA (UTC+08:00)
 Document proposed view distance presets and implementation tasks for the device UI and streaming engine.
