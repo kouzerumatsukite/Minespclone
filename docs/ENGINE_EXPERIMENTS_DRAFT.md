@@ -96,6 +96,28 @@ Pool units per 100 resident data subchunks (12×12 window, 212 slots; the 5×5 a
 - **Visible IDs only.** A buried voxel only needs to stay occupied, so it can take any visible ID; a buried subchunk becomes uniform. Judged inside the subchunk alone this gains nothing, because the 296 border voxels of an 8×8×8 subchunk always count as exposed. Judged against loaded neighbours it is the largest saving and covers the bedrock floor, but the record then depends on its neighbours. In the 12×12 run, neighbour loads, evictions and edits exposed a buried voxel 1,115 times in 7,668 frames (784 needing a larger record), against 92 promotions from the subchunk's own edits under the local rule. Unloaded neighbours counted as see-through (Unknown chunks Air). Each such promotion is a rebuild from the generator or the save, and a lossy record must be promoted before any edit or save.
 - **Not measured.** The read-path cost of a format or y = 0 check, fragmentation, and the 8-bit half index on ESP8266 (a 212-slot pool has 424 halves).
 
+### Near full, far binary (VNEXT)
+
+The owner's policy: every chunk loads full. A far chunk, more than R columns from the player's column, whose six neighbours are resident and whose visible IDs judged against them are at most two, is demoted to a binary record in RAM. It is promoted back to full, a rebuild from the generator or the save, when it comes within R columns, when a visible ID it lacks shows up, or, with Unknown chunks Air (the default), when a neighbour unloads and opens a face. With Fog, rays stop at the unloaded neighbour, so an unload exposes nothing. The same policy was also run with buried judged against the generated terrain instead of the resident neighbours (height). Part 3 of the survey tool (`./subchunk_kinds_survey policy`), same path, presets and seeds. Units are for the same resident set, so a saving means room for more residents in the same pool.
+
+| 12×12 window, 212 slots | Units per 100 | Binary share | Peak units of 424 | Promotions per s |
+| --- | ---: | ---: | ---: | ---: |
+| Today | 224 | | | |
+| Binary everywhere, exact IDs | 199 | | | |
+| Near 1, resident neighbours, Air | 189 | 28 % | 409 | 2.48 (1.79 from neighbour unloads) |
+| Near 1, resident neighbours, Fog | 179 | 38 % | 397 | 0.72 |
+| Near 2, resident neighbours, Air | 199 | 20 % | 414 | 2.77 (1.66 from neighbour unloads) |
+| Near 1, height | 155 | 59 % | 386 | 0.75 |
+| Near 2, height | 166 | 49 % | 394 | 1.23 |
+| Height everywhere, no near ring | 140 | | | 0.17, own edits |
+
+At 9×9 with 76 slots the pool is tighter, so fewer chunks have all their neighbours resident: near 1 with resident neighbours reaches 207 (Air) and 197 (Fog), while near 1 with height reaches 160. Loads ran at 6.9 per second there and 9.7 at 12×12; demotions at 2 to 7 per second, all in-RAM conversions.
+
+- **Near ring.** Promotions from exposure dropped to zero in every run: the dig and the build happen within one column of the player, where chunks stay full. What is left is promotion on approach, about 0.7 per second at R = 1 while walking.
+- **Resident neighbours.** Requiring every neighbour to be resident keeps many far chunks full, mostly at the window edge and when the pool is full. With Unknown chunks Air, a neighbour unload forces a rebuild, 1.3 to 1.8 per second.
+- **Height.** Judging buried against the generated terrain needs no neighbour to be resident and never reacts to loads or unloads. It saves the most (224 → 155 at R = 1) with the fewest rebuilds. It still has to honour saved edits in neighbouring chunks, and with R = 1 an edit on the far border of the next column could reach a chunk two columns away; R = 2 rules that out.
+- **Peak.** The conversion in flight (the new record allocated before the old one is freed) stayed within the pool in every run; the pool was full anyway, so the peak tracks the pool size.
+
 ## 4. Walk sideways from a ray hit
 
 Trace a pixel from the camera. When it hits a voxel, try walking right along the scanline while adjacent rays still intersect that voxel. At the first miss, trace again from the camera. If that fresh trace finds a nearer voxel whose footprint extends left into pixels already painted, walk left to repair those pixels, then resume right.
