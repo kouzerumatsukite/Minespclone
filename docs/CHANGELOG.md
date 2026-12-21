@@ -1,3 +1,8 @@
+# V64be — Render Lab opens at 4× and groups inspectors on the right
+**Timestamp:** 2026-12-21 15:05 WITA (UTC+08:00)
+Render Lab defaults to 4× without changing saved zoom choices, and right-aligns the Ray and Chunk inspector buttons as a group.
+Details: [V64be_renderlab-default-zoom.md](version_history/V64be_renderlab-default-zoom.md)
+
 # V64bd — Render Lab split panels and zoom buttons
 **Timestamp:** 2026-12-21 13:39 WITA (UTC+08:00)
 Render Lab lays the console, viewport, Ray inspector and Chunk inspector out as two resizable groups with three drag splitters, and the Screen size slider becomes zoom buttons (1×..8× and Fit). Web page only; JavaScript tests pass with the existing WASM.
