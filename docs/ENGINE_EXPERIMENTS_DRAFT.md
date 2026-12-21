@@ -388,7 +388,50 @@ g++ -std=gnu++17 -O2 tests/cpp/pool120_test.cpp -o pool120_test -lm
 
 The optional host benchmark times 5,000 binary allocation, promotion, demotion and release cycles, including codec verification. One Windows host run took 60.77 ms (12.15 us/cycle) while other checks were running. Timing varies with host load. Device timing, actual eviction ordering, frame parity and allocator integration remain untested.
 
-The next step is to integrate reference tags and the promotion transaction with the real streaming and save paths, then measure nearby evictions and recovery on a fixed trace. The uniform and column cutoff formats from #118 remain separate experiments.
+### 120-byte pool implementation handoff
+
+The host ownership and relocation checks are complete. See [pool ownership and relocation results](#pool-ownership-and-relocation-results) for measurements and the reference-layout review.
+
+**Start here.** Extend the [host prototype](../tests/cpp/pool120_prototype.h) and [pressure test](../tests/cpp/pool120_test.cpp) from [PR #119](https://github.com/kouzerumatsukite/Minespclone/pull/119). The first deliverable is a tested allocator for exact records with a fixed byte budget. Keep current device settings, save bytes and firmware behaviour unchanged in this step. Measure each later change against that baseline. Cutoffs, implicit bedrock, sparse exceptions and visibility-based substitutions can be evaluated independently.
+
+#### 1. Prove ownership and accounting on the host
+
+Use the paired allocator in [world.h](../firmware/minespclone/world.h). A pool of S existing slots contains S aligned pairs, 2S units and 240S bytes. The byte allocation stays fixed as records come and go. Keep the four-pair edit reserve inside that budget. At 40 pairs, ordinary streaming may occupy at most 72 of 80 units, and fragmentation can reduce that limit further.
+
+- **First regression.** Allocate two binary siblings. Remove the last block of one through `pool120::replace`. Its current binary fast path accepts an all-air palette and keeps the half. Require known air, zero owned units, one newly free half, an intact sibling and a dirty removal that survives save/reload. Repeat with the other sibling and require the whole pair back. Preserve the distinction between unknown and known air.
+- **Reference contract.** For a nonzero half handle `h`, use `unit = h - 1`, `pair = unit >> 1` and `side = unit & 1`. Zero means no half. Keep whole-slot indices and their `INVALID_SLOT` sentinel separate. A split pair can hold two independent binary records, two overflow halves or one of each. Each live half has exactly one owner. A packed or extended base exclusively owns its whole pair.
+- **Check after each committed operation and each failed attempt.** Walk the live owners, reject duplicates and compare their occupied positions with the allocator bitmaps. Require `binary + 2 × packed + 3 × extended + poolFreeHalves() = 2S`. Count each extended overflow once. Check `poolFreeCount()` separately for whole pairs. An empty pool has S whole pairs, zero split pairs and zero live units.
+- **Exercise transitions.** Count air as an ID when present. Test 0 owned units → 1 → 2 → 3 and back, including a binary of two solid IDs. For edits, stage the new record, verify all 512 IDs and occupancy summaries, publish the reference, then release superseded storage. In-place growth needs a free sibling and verified staging before overwrite. On failure preserve the original owner, dirty flag and data, release temporary claims and defer the edit. Never clear dirty on conversion.
+- **Exercise pressure.** Test streaming at the reserve boundary for binary, packed and extended requests, including overflow that would split another whole pair. Allow edits to draw on the reserve. If fewer than four pairs remain, prevent streaming from consuming further whole pairs until the reserve recovers. Track reserve refusals separately from exhausted capacity and fragmentation.
+
+Run the existing stress sequence and saved-tunnel case alongside the new assertions. The test deletes its working directory's `saves` folder. Start this command at the repository root. It runs the test in a fresh temporary directory.
+
+```sh
+work=$(mktemp -d) || exit 1
+g++ -std=gnu++17 -O2 tests/cpp/pool120_test.cpp -o "$work/pool120_test" -lm &&
+  (cd "$work" && ./pool120_test)
+```
+
+Report the seed or deterministic sequence, operation and rejection counts by cause, peak units including replacements, free whole pairs and any mismatches. A rejected edit with intact owners is an expected pressure outcome. A lost edit, stale reference or leaked unit is a failure.
+
+#### 2. Compare one relocation with the baseline
+
+This is a proposed host experiment. In #119, 38 scattered free halves could still leave no pair for a packed replacement. Retry that case with lazy compaction enabled and disabled. Try in-place growth and ordinary allocation first. Only consider moving a record when fragmentation blocks an otherwise affordable pair request. Respect the reserve and include any required overflow in the budget.
+
+```text
+Before   [ A | free ] [ B | free ]
+After    [ A | B    ] [   free   ]
+```
+
+Move at most one independent binary owner per allocation attempt. Choose a source that will free a whole pair and an open half in a different split pair. Skip pinned or in-flight owners and extended overflow. With readers excluded, reserve the destination, copy 120 B, verify the copy, update B's owner reference and invalidate cached addresses before releasing its old half. Preserve dirty state. A failed move leaves B in place and releases the destination. A committed move preserves total free units and adds one free pair. Retry the request once, then use the existing failure or eviction policy. Avoid recursive allocation.
+
+Test both half orientations, dirty owners, an overflow sibling at the destination, no movable candidate and a failed move. Compare identical traces with the same reserve. Report successful retries, remaining refusals, evictions, bytes copied, owner lookup cost and p95 allocation latency. Compare scanning owners with the RAM cost of a reverse lookup table before choosing one.
+
+#### 3. Gate engine integration on the reference layout
+
+The host handle is 8 B. At 252 pairs an ESP8266 needs to distinguish 504 half positions. A single 8-bit `PoolSlot` cannot do that. Sketch a pair index plus separate format and side bits, count the bytes for each supported window and verify that all residency and dirty states survive. Include allocator bookkeeping, cache invalidation, scratch buffers and measured stack high-water usage in the comparison. Preserve current slot limits and account for wider targets separately.
+
+Before enabling binary residents, audit every slot reader and release path, including generation, streaming, ring shifts, rendering, physics, edits, save/reload and inspectors. Compare against packed/extended storage at equal total RAM on the same walk, turn and dig. Require matching voxel reads, frames and reloaded edits. Report resident counts, nearby evictions, recovery time and frame latency. Record host, native, WASM, firmware size and physical board results separately.
 
 ### Device settings and migration
 
@@ -449,4 +492,4 @@ The [current types](../firmware/minespclone/types.h) use all four two-bit reside
 
 ## Suggested investigation order
 
-Start with the material survey because it can estimate the benefit before any allocator changes. The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
+The material survey and first pressure test are complete. The [120-byte pool implementation handoff](#120-byte-pool-implementation-handoff) now has [host ownership and relocation results](#pool-ownership-and-relocation-results). Review the reference layout and measure a representative streaming trace before device integration. The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
