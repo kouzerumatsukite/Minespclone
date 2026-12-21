@@ -196,7 +196,7 @@ function createWebGLRenderer(canvas){
 }
 
 function createChunkInspector(lab,els,storage){
-  const {canvas,glCanvas,legend,details,follow,renderer,fillsToggle,edgesToggle,blocksToggle,gridToggle,cutMode,cutAxis,cutIndex,cutLabel,features}=els;
+  const {canvas,glCanvas,legend,details,follow,renderer,fillsToggle,edgesToggle,blocksToggle,gridToggle,cutMode,cutAxis,cutIndex,cutLabel,features,zoom,zoomValue,resetFrameButton}=els;
   // V64i: the Chunk loading switch buttons (see syncFeatures).
   const featureButtons=features&&features.querySelectorAll?[...features.querySelectorAll('button[data-bit]')]:[];
   const featureMask=()=>lab.resFeatures?lab.resFeatures(-1):-1;
@@ -327,8 +327,8 @@ function createChunkInspector(lab,els,storage){
   // Camera orbits a target at the player (plus pan). Basis matches the engine (right = forward × up),
   // so the inspector is not mirrored against the viewport.
   function camera(){
-    const p=snap.player, span=snap.cols*CHUNK;
-    if(!(view.dist>0))view.dist=span*.7;
+    const p=snap.player;
+    if(!(view.dist>0))view.dist=defaultDistance();
     const target=[p.x+view.panX,p.y+EYE*.5,p.z+view.panZ];
     const yaw=view.yaw+(view.follow?p.yaw+Math.PI:0), cp=Math.cos(view.pitch);
     const eye=[target[0]+view.dist*cp*Math.cos(yaw),target[1]+view.dist*Math.sin(view.pitch),target[2]+view.dist*cp*Math.sin(yaw)];
@@ -426,10 +426,12 @@ function createChunkInspector(lab,els,storage){
     if(ctx.clearRect)ctx.clearRect(0,0,canvas.width,canvas.height);
     if(!gl){ctx.fillStyle='#0b1118';ctx.fillRect(0,0,canvas.width,canvas.height);}
     if(!snap||!snap.cols){
+      syncZoom();
       if(gl)tryGL(null);
       ctx.fillStyle='#9aa8b6';ctx.font='14px system-ui';ctx.fillText(missing?'This engine.wasm has no chunk inspector export. Rebuild it with build-wasm.sh.':'No world loaded.',16,28);centers=[];return;
     }
     const cam=camera(),n=snap.cols,sy=snap.subY,cells=snap.cells,scale=(root.devicePixelRatio||1),wideWindow=wide();
+    syncZoom();
     counts={};for(const s of STATES)counts[s.id]=0;for(const m of MARKS)counts[m.id]=0;
     centers=[];
     if(gl){
@@ -574,9 +576,32 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     const r=norm([cam.right[0],0,cam.right[2]]),fw=norm([cam.fwd[0],0,cam.fwd[2]]);
     view.panX-=(r[0]*dx-fw[0]*dy)*k;view.panZ-=(r[2]*dx-fw[2]*dy)*k;
   }
-  function zoomTo(d){const span=snap.cols*CHUNK;view.dist=Math.max(4,Math.min(span*4,d));}
+  const defaultDistance=()=>snap&&snap.cols?snap.cols*CHUNK*.7:40;
+  const farDistance=()=>snap.cols*CHUNK*4;
+  function zoomTo(d){view.dist=Math.max(4,Math.min(farDistance(),d));}
+  // Slider units are zoom doublings; its label is relative to the default framing.
+  function syncZoom(){
+    const ready=!!(snap&&snap.cols);
+    if(resetFrameButton)resetFrameButton.disabled=!ready;
+    if(!zoom)return;
+    zoom.disabled=!ready;
+    if(!ready){if(zoomValue)zoomValue.textContent='1×';return;}
+    const base=defaultDistance(),ratio=base/view.dist,stops=Math.log2(ratio);
+    zoom.min=(Math.log2(base/farDistance())).toFixed(2);
+    zoom.max=(Math.log2(base/4)).toFixed(2);
+    zoom.value=stops.toFixed(2);
+    const label=Number(ratio.toFixed(2))+'×';
+    if(zoomValue)zoomValue.textContent=label;
+    if(zoom.setAttribute)zoom.setAttribute('aria-valuetext',label);
+  }
+  if(zoom)zoom.oninput=()=>{
+    if(!snap||!snap.cols||!Number.isFinite(+zoom.value))return;
+    zoomTo(defaultDistance()/Math.pow(2,+zoom.value));draw();
+  };
+  if(zoom)zoom.onchange=save;
+  if(resetFrameButton)resetFrameButton.onclick=()=>resetFrame();
   function pinchState(){const [a,b]=[...pointers.values()];return {d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};}
-  function startPinch(){const p=pinchState();pinch={d0:p.d,dist0:view.dist||(snap&&snap.cols?snap.cols*CHUNK*.7:40),mx:p.mx,my:p.my};drag=null;}
+  function startPinch(){const p=pinchState();pinch={d0:p.d,dist0:view.dist||defaultDistance(),mx:p.mx,my:p.my};drag=null;}
   canvas.onpointerdown=e=>{
     const id=e.pointerId===undefined?0:e.pointerId;
     pointers.set(id,{x:e.clientX,y:e.clientY});
@@ -616,7 +641,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
   canvas.onpointerleave=()=>{if(!drag&&hover>=0){hover=-1;draw();}};
   canvas.oncontextmenu=e=>{if(e.preventDefault)e.preventDefault();};
   canvas.ondblclick=()=>resetView();
-  const wheel=e=>{if(e.preventDefault)e.preventDefault();if(!snap||!snap.cols)return;zoomTo((view.dist||snap.cols*CHUNK*.7)*Math.exp((e.deltaY||0)*.0012));save();draw();};
+  const wheel=e=>{if(e.preventDefault)e.preventDefault();if(!snap||!snap.cols)return;zoomTo((view.dist||defaultDistance())*Math.exp((e.deltaY||0)*.0012));save();draw();};
   if(canvas.addEventListener)canvas.addEventListener('wheel',wheel,{passive:false});else canvas.onwheel=wheel;
   // Fills / Outlines toggle buttons. With both off a state with no fill (unloaded) still shows faint outlines.
   function syncControls(){
@@ -672,7 +697,14 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
   }
   startGL();
 
-  function resetView(){view.yaw=snap&&!view.follow?snap.player.yaw+Math.PI:0;view.pitch=.62;view.dist=0;view.panX=view.panZ=0;save();draw();}
+  function resetFrame(){
+    if(!snap||!snap.cols)return;
+    view.dist=defaultDistance();view.panX=view.panZ=0;hover=-1;save();draw();
+  }
+  function resetView(){
+    view.yaw=snap&&!view.follow?snap.player.yaw+Math.PI:0;view.pitch=.62;
+    resetFrame();
+  }
   if(!(view.dist>0)&&!view.follow){view.yaw=NaN;} // first use: start behind the player
   return {
     refresh(force){
