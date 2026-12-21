@@ -34,6 +34,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 | Item | Track | Status |
 |---|---|---|
+| Pool ownership and relocation | Storage experiment | [Host checks](ENGINE_EXPERIMENTS_DRAFT.md#pool-ownership-and-relocation-results) pass. One relocation resolves targeted fragmentation but reduced successful loads on the synthetic route. Device integration remains pending. |
 | 120-byte pool allocator | Storage experiment | Host prototype passes full-pool, fragmentation, saved-tunnel and mixed-owner checks. Device integration and timing remain pending. See [allocator results](ENGINE_EXPERIMENTS_DRAFT.md#120-byte-allocator-host-prototype). |
 | Lossless cutoff storage | Storage experiment | [Survey planned](ENGINE_EXPERIMENTS_DRAFT.md#lossless-cutoff-storage) for uniform and per-column heights. Measure exact coverage, index encoding and net RAM before changing the pool. |
 | Closed window edges | Storage experiment | Host survey completed. Fog saves units with few former-edge rebuilds on the sampled trace. Firmware prototype and frame parity remain pending. See [experiment results](ENGINE_EXPERIMENTS_DRAFT.md#survey-results). |

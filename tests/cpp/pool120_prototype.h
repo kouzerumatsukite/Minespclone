@@ -58,6 +58,9 @@ static void writeBinary(uint16_t half, const Binary &b) {
 static Binary readBinary(uint16_t half) {
   Binary b; memcpy(&b, poolHalfBytes(half), sizeof b); return b;
 }
+static int peakUnits = 0;
+static void observeUnits();
+static uint64_t relocationCopies = 0, relocationMoves = 0, ownerProbes = 0, slotProbes = 0;
 // Keep whole pairs free for edits during ordinary streaming.
 static bool allocate(Handle &out, const uint8_t raw[256], int reservePairs = 0) {
   if (out.kind != Kind::Empty) return false;
@@ -67,12 +70,12 @@ static bool allocate(Handle &out, const uint8_t raw[256], int reservePairs = 0) 
     if (!poolHalfFree() && poolFreeCount() <= reservePairs) return false;
     const uint16_t half = poolHalfTake();
     if (!half) return false;
-    writeBinary(half, b); out.kind = Kind::Binary; out.half = half;
+    observeUnits(); writeBinary(half, b); out.kind = Kind::Binary; out.half = half;
     return true;
   }
   const PoolSlot slot = poolTakeFor(raw, reservePairs);
   if (slot == INVALID_SLOT) return false;
-  out.kind = Kind::Full; out.slot = slot; return true;
+  observeUnits(); out.kind = Kind::Full; out.slot = slot; return true;
 }
 static void read(const Handle &h, uint8_t raw[256]) {
   if (h.kind == Kind::Binary) { const Binary b = readBinary(h.half); decode(b, raw); }
@@ -83,6 +86,88 @@ static void release(Handle &h) {
   if (h.kind == Kind::Binary) poolHalfRelease(h.half);
   else if (h.kind == Kind::Full) poolReleaseSub(h.slot);
   h = Handle{};
+}
+// Host-only relocation interface. The caller supplies every live owner and
+// excludes readers during publication. Pinned owners and overflow halves never move.
+struct Owner { Handle *handle; bool pinned; };
+enum class Refusal { Capacity, Fragmentation, Reserve };
+static Refusal refusal(const uint8_t raw[256], int reservePairs) {
+  uint8_t pal[4]; const int kinds = rawKinds(raw, pal);
+  const int units = kinds == 0 ? 0 : kinds <= 2 ? 1 : kinds <= 4 ? 2 : 3;
+  if (poolFreeHalves() < units) return Refusal::Capacity;
+  const int pairs = units >= 2 ? 1 + (units == 3 && !poolHalfFree()) : !poolHalfFree();
+  if (pairs && poolFreeCount() - pairs < reservePairs) {
+    return poolFreeHalves() - 2 * reservePairs >= units ? Refusal::Fragmentation : Refusal::Reserve;
+  }
+  return Refusal::Capacity;
+}
+static void observeUnits() {
+  const int used = 2 * active_pool_slots - poolFreeHalves();
+  if (used > peakUnits) peakUnits = used;
+}
+typedef bool (*PublishHook)(uint16_t oldHalf, uint16_t newHalf, void *context);
+static bool claimHalf(uint16_t h) {
+  if (!h) return false;
+  const unsigned u = h - 1U, slot = u >> 1, side = u & 1U;
+  if (slot >= (unsigned)active_pool_slots) return false;
+  const unsigned word = slot >> 5; const uint32_t bit = 1U << (slot & 31);
+  if (!(pool_split_words[word] & bit) || (pool_half_used_words[side][word] & bit)) return false;
+  pool_half_used_words[side][word] |= bit; ++pool_halves_used; observeUnits(); return true;
+}
+// At most one move. The destination must already be split, and the source
+// must become a whole free pair. The hook can invalidate cached addresses or
+// reject publication. A rejection releases the temporary destination.
+static bool relocateOne(const Owner *owners, size_t count, PublishHook hook = nullptr, void *context = nullptr,
+                        const Handle *exclude = nullptr) {
+  if (!owners || !count) return false;
+  uint16_t source = 0; Handle *sourceOwner = nullptr;
+  for (size_t i = 0; i < count; ++i) {
+    ++ownerProbes;
+    const Owner &o = owners[i];
+    if (!o.handle || o.handle == exclude || o.pinned || o.handle->kind != Kind::Binary) continue;
+    const uint16_t h = o.handle->half;
+    const unsigned u = h - 1U, slot = u >> 1, side = u & 1U;
+    if (!(pool_half_used_words[1 - side][slot >> 5] & (1U << (slot & 31)))) {
+      source = h; sourceOwner = o.handle; break;
+    }
+  }
+  if (!source) return false;
+  const unsigned sourceSlot = (source - 1U) >> 1;
+  uint16_t destination = 0;
+  for (int slot = 0; slot < active_pool_slots && !destination; ++slot) {
+    ++slotProbes;
+    if ((unsigned)slot == sourceSlot) continue;
+    const unsigned word = (unsigned)slot >> 5; const uint32_t bit = 1U << (slot & 31);
+    if (!(pool_split_words[word] & bit)) continue;
+    for (unsigned side = 0; side < 2; ++side)
+      if (!(pool_half_used_words[side][word] & bit)) {
+        destination = (uint16_t)(slot * 2 + side + 1); break;
+      }
+  }
+  if (!destination || !claimHalf(destination)) return false;
+  const Binary copy = readBinary(source);
+  writeBinary(destination, copy); ++relocationCopies;
+  const Binary check = readBinary(destination);
+  if (memcmp(&copy, &check, sizeof copy) || (hook && !hook(source, destination, context))) {
+    poolHalfRelease(destination); return false;
+  }
+  if (!sourceOwner || sourceOwner->kind != Kind::Binary || sourceOwner->half != source) {
+    poolHalfRelease(destination); return false;
+  }
+  sourceOwner->half = destination; poolHalfRelease(source); ++relocationMoves; return true;
+}
+static bool allocateWithRelocation(Handle &out, const uint8_t raw[256], int reservePairs,
+                                   const Owner *owners, size_t count, PublishHook hook = nullptr, void *context = nullptr,
+                                   const Handle *exclude = nullptr) {
+  if (allocate(out, raw, reservePairs)) return true;
+  if (out.kind != Kind::Empty || refusal(raw, reservePairs) != Refusal::Fragmentation) return false;
+  uint8_t pal[4]; const int kinds = rawKinds(raw, pal);
+  if (kinds <= 2) return false;
+  // Moving one half creates one whole pair and consumes one split free half.
+  const int remainingHalves = poolFreeHalves() - 2 * poolFreeCount() - 2;
+  const int neededPairs = 1 + (kinds > 4 && remainingHalves <= 0);
+  if (poolFreeCount() + 1 - neededPairs < reservePairs) return false;
+  return relocateOne(owners, count, hook, context, exclude) && allocate(out, raw, reservePairs);
 }
 // A binary owner can grow in its own pair when the sibling half is free.
 // Stage and verify the packed record before changing any allocator bits.
@@ -121,7 +206,10 @@ static bool replace(Handle &h, const uint8_t raw[256], bool dirty) {
   if (h.kind == Kind::Binary) {
     Binary staged;
     if (encode(staged, raw)) {
-      writeBinary(h.half, staged); h.dirty = dirty; return true;
+      if (!staged.pal[0] && !staged.pal[1]) {
+        poolHalfRelease(h.half); h = Handle{}; h.kind = Kind::Air; h.dirty = dirty;
+      } else { writeBinary(h.half, staged); h.dirty = dirty; }
+      return true;
     }
   }
   if (growInPlace(h, raw, dirty)) return true;
@@ -132,4 +220,16 @@ static bool replace(Handle &h, const uint8_t raw[256], bool dirty) {
   next.dirty = dirty;
   release(h); h = next; return true;
 }
+// The replacement owner is pinned for the duration of the transaction.
+static bool replaceWithRelocation(Handle &h, const uint8_t raw[256], bool dirty,
+                                  const Owner *owners, size_t count, PublishHook hook = nullptr, void *context = nullptr) {
+  if (replace(h, raw, dirty)) return true;
+  Handle next;
+  if (!allocateWithRelocation(next, raw, 0, owners, count, hook, context, &h)) return false;
+  uint8_t check[256]; read(next, check);
+  if (memcmp(check, raw, 256)) { release(next); return false; }
+  next.dirty = dirty || h.dirty;
+  release(h); h = next; return true;
+}
+
 }
