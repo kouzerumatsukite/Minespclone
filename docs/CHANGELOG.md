@@ -1,3 +1,8 @@
+# V64bo — Adaptive view distance engine foundation
+**Timestamp:** 2026-12-21 18:22 WITA (UTC+08:00)
+Widen ray and Plane coordinates, allocate window metadata at runtime, and offer optional ESP32 PSRAM pool placement.
+Details: [V64bo_adaptive-view-engine.md](version_history/V64bo_adaptive-view-engine.md)
+
 # V64bn — Bring HDDA and Y-Sweep back to the Renderer menu
 **Timestamp:** 2026-12-21 18:17 WITA (UTC+08:00)
 Restore HDDA and adjustable Y-Sweep on device, remotes and Render Lab; both Plane layouts remain fixed at 16 lanes.

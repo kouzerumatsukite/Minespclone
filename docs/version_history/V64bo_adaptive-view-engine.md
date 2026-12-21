@@ -1,7 +1,7 @@
----
-title: Adaptive view distance engine foundation
-summary: Widen ray and Plane coordinates, allocate window metadata at runtime, and offer optional ESP32 PSRAM pool placement.
----
+# V64bo — Adaptive view distance engine foundation
+
+**Timestamp:** 2026-12-21 18:22 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The engine accepts a runtime view distance request and keeps the existing
 player protection, demand, eviction and save paths. Device selection and
 preset persistence remain for the next integration.
