@@ -8,7 +8,7 @@
       "bin_sha256": "5ca168f87aa28282e43ad520ff65706778bfc790102db95ff5c1065f1dbe7dd4",
       "sections": {
         ".text": {
-          "size": 28756,
+          "size": 29952,
           "address": 1074790400
         },
         ".irom0.text": {
