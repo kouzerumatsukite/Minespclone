@@ -1,3 +1,8 @@
+# V64bt — Explore adaptive subchunk storage and renderer experiments
+**Timestamp:** 2026-12-21 21:03 WITA (UTC+08:00)
+Expand the engine brainstorm with a binary record budget, an allocator study and comparisons for five experiments.
+Details: [V64bt_engine-experiment-design.md](version_history/V64bt_engine-experiment-design.md)
+
 # V64bs — Default Plane AoS renderer back in IRAM on nosdk8266
 **Timestamp:** 2026-12-21 20:49 WITA (UTC+08:00)
 nosdk8266 tier 3 IRAM now holds the default Plane AoS instance instead of SoA (IRAM 26,008 to 25,640 B); View Distance docs corrected.
