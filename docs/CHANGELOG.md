@@ -1,3 +1,8 @@
+# V64cl — Propose closed window edges for far binary subchunks
+**Timestamp:** 2026-12-21 23:43 WITA (UTC+08:00)
+Describe how to compare edge eligibility, memory savings and rebuilds during window shifts against the existing near and far survey.
+Details: [V64cl_closed-window-edges.md](version_history/V64cl_closed-window-edges.md)
+
 # V64ck — Measure near full, far binary subchunk records
 **Timestamp:** 2026-12-21 23:34 WITA (UTC+08:00)
 The subchunk survey's new part 3 measures the owner's near / far rule (load full, demote far chunks to binary once neighbours confirm, promote near ones): 12×12, 212 slots, units 224 → 189 (Air) / 179 (Fog), or 155 with buried judged against generated terrain, 0.75 rebuilds/s. Measurements only; firmware unchanged.
