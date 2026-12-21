@@ -1,3 +1,8 @@
+# V64bw — Show live RAM accounting in Render Lab
+**Timestamp:** 2026-12-21 21:25 WITA (UTC+08:00)
+Show actual compact and extended chunk counts, occupied and allocated pool bytes, window metadata, and total WASM linear memory in the Chunk Inspector.
+Details: [V64bw_renderlab-ram-inspector.md](version_history/V64bw_renderlab-ram-inspector.md)
+
 # V64bv — Swap Guard as its own Chunk Loading switch
 **Timestamp:** 2026-12-21 21:23 WITA (UTC+08:00)
 Settings > Engine > Chunk Loading gets a Swap Guard row (and the render lab Chunk inspector a Swap guard button) for the load / drop swap guard that came with Prefetch Pause; Prefetch Pause keeps only the 1..2 s pause before the view cone loads back what was dropped. Saved at settings byte +35, on by default. Host tests; not compiled for the ESP8266, not flashed.
