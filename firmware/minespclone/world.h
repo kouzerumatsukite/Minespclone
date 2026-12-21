@@ -255,10 +255,23 @@ static void worldPoolDiagReport() {
   worldStallReport();
   worldPoolDiagResetWindow();
 }
+#if defined(ENGINE_BROWSER_LIMITS)
+// Fresh IDs for the browser Plane edge cache. Keep these separate from the
+// packed pool layout. IDs 1 and 2 are reserved for unknown and known air.
+static uint64_t planeSlotRevision[MAX_POOL_SLOTS] = {};
+static uint64_t planeNextSlotRevision = 2;
+#endif
 static inline PoolSlot poolTake() {
   for (int i=0;i<(active_pool_slots+31)/32;++i) {
     uint32_t bits=pool_free_words[i];
-    if(bits) { unsigned bit=__builtin_ctz(bits); pool_free_words[i]=bits&(bits-1); --pool_free_count; return (PoolSlot)(i*32+bit); }
+    if(bits) {
+      const PoolSlot slot=(PoolSlot)(i*32+__builtin_ctz(bits));
+      pool_free_words[i]=bits&(bits-1); --pool_free_count;
+#if defined(ENGINE_BROWSER_LIMITS)
+      planeSlotRevision[slot]=++planeNextSlotRevision;
+#endif
+      return slot;
+    }
   }
   return INVALID_SLOT;
 }
@@ -443,6 +456,9 @@ static bool subchunkStore(SubChunk *sc, const uint8_t raw[256]) {
     }
   }
   subchunkRebuildPyramidRaw(sc, raw);
+#if defined(ENGINE_BROWSER_LIMITS)
+  planeSlotRevision[sc-subchunk_pool]=++planeNextSlotRevision;
+#endif
   return true;
 }
 // Give a slot back, with its half slot.

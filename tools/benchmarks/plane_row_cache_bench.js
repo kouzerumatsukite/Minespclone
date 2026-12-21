@@ -17,10 +17,10 @@ async function setup(bytes) {
   lab.renderOptions(72, 0, 0, 0);
   assert(lab.command('/set player freefly true'));
   assert(lab.command('/tp 250,27,250'));
-  const p = lab.chunkInspect().player;
-  lab.step(0, 0.31 - p.yaw, -0.28 - p.pitch, 0, 0);
   assert(lab.command('/set chunks freeze true'));
   assert(lab.chunkInspect().frozen);
+  const p = lab.chunkInspect().player;
+  lab.step(0, 0.31 - p.yaw, -0.28 - p.pitch, 0, 0);
   return lab;
 }
 
@@ -34,7 +34,9 @@ function hierarchy(lab, renderer, width) {
       ++n;
     }
   }
-  return {visits: values.reduce((sum, v) => sum + v, 0), seam: n ? seam / n : null};
+  let firstColumnVisits = 0;
+  for (let i = 0; i < values.length; i += 128) firstColumnVisits += values[i];
+  return {visits: values.reduce((sum, v) => sum + v, 0), seam: n ? seam / n : null, firstColumnVisits};
 }
 
 (async () => {

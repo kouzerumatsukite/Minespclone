@@ -1414,9 +1414,9 @@ static inline __attribute__((always_inline)) PlaneCacheWord planeVoxelKey(int m,
 // Render Lab only: reuse actual empty-cube proofs and material reads across
 // packets in this screen row. Physical coordinates work across axis groups.
 // The firmware retains its existing packet-local cache and RAM footprint.
-struct PlaneRowCarry {
-  static constexpr unsigned BLOCK_ENTRIES = 1024;
-  static constexpr unsigned PROOF_ENTRIES = 1024;
+template<unsigned N> struct PlaneScopedCarry {
+  static constexpr unsigned BLOCK_ENTRIES = N;
+  static constexpr unsigned PROOF_ENTRIES = N;
   static constexpr unsigned CHUNK_BITS = 14;
   static_assert(MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y <= (1u<<CHUNK_BITS),"Plane row cache chunk packing");
   static constexpr unsigned UNKNOWN = 16;
@@ -1488,7 +1488,52 @@ struct PlaneRowCarry {
   }
 };
 static_assert(MAX_COLS_XZ*CHUNK_W<=512 && FP_SHIFT>=20,"Plane row cache coordinate packing");
+using PlaneRowCarry = PlaneScopedCarry<1024>;
 static PlaneRowCarry planeRowCarry;
+
+// Only screen column zero sees this history. A coordinate match alone is
+// not enough across frames: the ring may shift or a slot may be rewritten.
+struct PlaneEdgeHistory {
+  using Cache = PlaneScopedCarry<128>;
+  Cache cache;
+  uint64_t proofRevision[Cache::PROOF_ENTRIES] = {};
+  uint64_t blockRevision[Cache::BLOCK_ENTRIES] = {};
+
+  uint8_t empty(int x,int y,int z,uint64_t revision) const {
+    if(unsigned(y)>=MAX_SUB_Y*8U) return 8;
+    const unsigned i=Cache::proofIndex(Cache::chunkIndex(x,y,z));
+    return proofRevision[i]==revision ? cache.empty(x,y,z) : 0;
+  }
+  uint8_t material(int x,int y,int z,uint64_t revision) const {
+    const unsigned i=Cache::blockIndex(x,y,z);
+    return blockRevision[i]==revision ? cache.material(x,y,z) : 0;
+  }
+  void rememberEmpty(int x,int y,int z,int size,bool unknown,uint64_t revision) {
+    if(unsigned(y)>=MAX_SUB_Y*8U) return;
+    const unsigned i=Cache::proofIndex(Cache::chunkIndex(x,y,z));
+    if(proofRevision[i]!=revision) {
+      proofRevision[i]=revision;
+      cache.proofs[i].key=UINT32_MAX;
+    }
+    cache.rememberEmpty(x,y,z,size,unknown);
+  }
+  void rememberMaterial(int x,int y,int z,uint8_t block,uint64_t revision) {
+    blockRevision[Cache::blockIndex(x,y,z)]=revision;
+    cache.rememberMaterial(x,y,z,block);
+  }
+};
+static PlaneEdgeHistory planeEdgeHistory;
+
+static inline uint64_t planeEdgeRevision(int x,int y,int z,PoolSlot &resLast) {
+  if(unsigned(y)>=unsigned(active_world_h)) return 2;
+  const auto &col=getRingColumn(x>>3,z>>3);
+  const int sy=y>>3;
+  if(!(col.nonempty_mask&(1U<<sy))) return resColumnUnknown(col,sy)?1:2;
+  const PoolSlot slot=col.slot_idx[sy];
+  // A proof reused across frames must still keep the current slot marked seen.
+  if(slot!=resLast) {resLast=slot;resTouchSlot(slot);}
+  return planeSlotRevision[slot];
+}
 #endif
 
 template<unsigned W> struct PlaneLaneStorage {
@@ -1722,6 +1767,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               continue;
             }
             LAB_NATIVE_SELECT(base+i,py);
+#if defined(ENGINE_BROWSER_LIMITS)
+            const bool firstColumn=base+i==0;
+#endif
             int laneM=m;
             LAB_PLANE_TRACE_EVENT(14,xm?m:lanes.n[i],lanes.y[i],xm?lanes.n[i]:m,lanes.t[i],m,lanes.t[i],g);
             while(lanes.steps[i]<budget && (unsigned)lanes.n[i]<boundN && (unsigned)(lanes.y[i]-ylo)<=(unsigned)(yhi-ylo)) {
@@ -1734,17 +1782,26 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               PlaneCacheWord entry=cache[index];
               bool hit=(entry & ~PlaneCacheWord(0xff))==key;
               bool empty=false;
+              uint64_t edgeRevision=0;
               if(!hit) {
                 empty=emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ;
-                if(!empty && carry && base) {
-                  const uint8_t proof=planeRowCarry.empty(x,y,z);
+                if(!empty && (firstColumn || (carry && base))) {
+                  if(firstColumn) edgeRevision=planeEdgeRevision(x,y,z,resLast);
+                  const uint8_t proof=firstColumn ? (edgeRevision?planeEdgeHistory.empty(x,y,z,edgeRevision):0)
+                                                  : planeRowCarry.empty(x,y,z);
                   if(proof) {
                     emptySize=proof&15;emptyUnknown=(proof&PlaneRowCarry::UNKNOWN)!=0;
                     const int align=~(emptySize-1);
                     emptyX=x&align;emptyY=y&align;emptyZ=z&align;empty=true;
+                    // Only insert what the first ray actually used in this row.
+                    if(firstColumn && carry) planeRowCarry.rememberEmpty(x,y,z,emptySize,emptyUnknown);
                   } else {
-                    const uint8_t found=planeRowCarry.material(x,y,z);
-                    if(found) {entry=key|found;cache[index]=entry;hit=true;}
+                    const uint8_t found=firstColumn ? (edgeRevision?planeEdgeHistory.material(x,y,z,edgeRevision):0)
+                                                    : planeRowCarry.material(x,y,z);
+                    if(found) {
+                      entry=key|found;cache[index]=entry;hit=true;
+                      if(firstColumn && carry) planeRowCarry.rememberMaterial(x,y,z,found);
+                    }
                   }
                 }
               }
@@ -1775,6 +1832,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                   if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!sc && resColumnUnknown(*col,y>>3);}
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(size && carry) planeRowCarry.rememberEmpty(x,y,z,size,emptyUnknown);
+                  if(size && edgeRevision) planeEdgeHistory.rememberEmpty(x,y,z,size,emptyUnknown,edgeRevision);
 #endif
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
@@ -1783,6 +1841,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                   LAB_COUNT(5);block=subchunkGetVoxel(sc,lx,ly,lz);
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(block && carry) planeRowCarry.rememberMaterial(x,y,z,block);
+                  if(block && edgeRevision) planeEdgeHistory.rememberMaterial(x,y,z,block,edgeRevision);
 #endif
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
@@ -2052,6 +2111,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               continue;
             }
             LAB_NATIVE_SELECT(base+i,py);
+#if defined(ENGINE_BROWSER_LIMITS)
+            const bool firstColumn=base+i==0;
+#endif
             int laneM=m;
             LAB_PLANE_TRACE_EVENT(14,xm?m:a.n,a.y,xm?a.n:m,a.t,m,a.t,g);
             while(a.steps<budget && (unsigned)a.n<boundN && (unsigned)(a.y-ylo)<=(unsigned)(yhi-ylo)) {
@@ -2064,17 +2126,26 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               PlaneCacheWord entry=cache[index];
               bool hit=(entry & ~PlaneCacheWord(0xff))==key;
               bool empty=false;
+              uint64_t edgeRevision=0;
               if(!hit) {
                 empty=emptySize && (x&~(emptySize-1))==emptyX && (y&~(emptySize-1))==emptyY && (z&~(emptySize-1))==emptyZ;
-                if(!empty && carry && base) {
-                  const uint8_t proof=planeRowCarry.empty(x,y,z);
+                if(!empty && (firstColumn || (carry && base))) {
+                  if(firstColumn) edgeRevision=planeEdgeRevision(x,y,z,resLast);
+                  const uint8_t proof=firstColumn ? (edgeRevision?planeEdgeHistory.empty(x,y,z,edgeRevision):0)
+                                                  : planeRowCarry.empty(x,y,z);
                   if(proof) {
                     emptySize=proof&15;emptyUnknown=(proof&PlaneRowCarry::UNKNOWN)!=0;
                     const int align=~(emptySize-1);
                     emptyX=x&align;emptyY=y&align;emptyZ=z&align;empty=true;
+                    // Only insert what the first ray actually used in this row.
+                    if(firstColumn && carry) planeRowCarry.rememberEmpty(x,y,z,emptySize,emptyUnknown);
                   } else {
-                    const uint8_t found=planeRowCarry.material(x,y,z);
-                    if(found) {entry=key|found;cache[index]=entry;hit=true;}
+                    const uint8_t found=firstColumn ? (edgeRevision?planeEdgeHistory.material(x,y,z,edgeRevision):0)
+                                                    : planeRowCarry.material(x,y,z);
+                    if(found) {
+                      entry=key|found;cache[index]=entry;hit=true;
+                      if(firstColumn && carry) planeRowCarry.rememberMaterial(x,y,z,found);
+                    }
                   }
                 }
               }
@@ -2105,6 +2176,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                   if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!sc && resColumnUnknown(*col,y>>3);}
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(size && carry) planeRowCarry.rememberEmpty(x,y,z,size,emptyUnknown);
+                  if(size && edgeRevision) planeEdgeHistory.rememberEmpty(x,y,z,size,emptyUnknown,edgeRevision);
 #endif
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
@@ -2113,6 +2185,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                   LAB_COUNT(5);block=subchunkGetVoxel(sc,lx,ly,lz);
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(block && carry) planeRowCarry.rememberMaterial(x,y,z,block);
+                  if(block && edgeRevision) planeEdgeHistory.rememberMaterial(x,y,z,block,edgeRevision);
 #endif
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
