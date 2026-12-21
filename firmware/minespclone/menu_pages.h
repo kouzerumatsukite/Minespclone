@@ -24,7 +24,7 @@ MENU_ITEMS(menu_items_chunk_loading, MENU_ITEM_ENGINE_LOAD_ORDER, MENU_ITEM_REND
            MENU_ITEM_CL_PREDICT, MENU_ITEM_CL_EVICT, MENU_ITEM_CL_PRESAVE, MENU_ITEM_CL_COOLDOWN, MENU_ITEM_CL_BACK);
 // V63ht: Texture cache joins Render (pages hold 8 rows), Crosshair moves to Display.
 MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CLOUDS, MENU_ITEM_RENDER_TEX_CACHE,
-           MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK);
+           MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_BACK);
 // Only the OLED game output has brightness and invert; interlace is shared (traces every second column/row per
 // frame). V63bs: both lists exist; menuPageDefFor() picks the TFT one unless the game is on the OLED.
 MENU_ITEMS(menu_items_display, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_INTERLACE, MENU_ITEM_RENDER_CROSSHAIR, MENU_ITEM_DISPLAY_BRIGHTNESS, MENU_ITEM_DISPLAY_INVERT, MENU_ITEM_DISPLAY_BACK);

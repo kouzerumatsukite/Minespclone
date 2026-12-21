@@ -889,18 +889,11 @@ MENU_ACT(maRnTexCache) {
 }
 MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
-MENU_VAL(mvRnRenderer) { return renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") : renderer_mode == 1 ? MENU_STR("V-Sweep") : MENU_STR("HDDA"); }
+MENU_VAL(mvRnRenderer) { return renderer_mode == 2 ? MENU_STR("Plane SoA") : MENU_STR("Plane AoS"); }
 MENU_ACT(maRnRenderer) {
-  renderer_mode = (renderer_mode + (in.delta < 0 ? 3U : 1U)) % 4U;
-  vertical_sweep = renderer_mode == 1; lcd_interlace_phase = 0; saveConfig(); menuRedraw();
-}
-MENU_VAL(mvRnPacket) { return MENU_FMT("%u", (unsigned)plane_width); }
-MENU_ACT(maRnPacket) {
-  const unsigned w = plane_width;
-  plane_width = in.delta < 0 ? (w == 4 ? 128 : w / 2) : (w == 128 ? 4 : w * 2);
-  saved_plane_width = plane_width;
-  lcd_interlace_phase = 0;
-  saveConfig(); menuRedraw();
+  (void)in;
+  renderer_mode = renderer_mode == 2 ? 3 : 2;
+  vertical_sweep = false; lcd_interlace_phase = 0; saveConfig(); menuRedraw();
 }
 // Display
 MENU_VAL(mvDpOutput) { outputModeName(output_mode, b, (unsigned)n); return b; }
@@ -1290,7 +1283,6 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_TEX_CACHE, mvRnTexCache, maRnTexCache, nullptr },
   { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
-  { MENU_ITEM_RENDER_PACKET_RAYS, mvRnPacket, maRnPacket, nullptr },
   { MENU_ITEM_DISPLAY_OUTPUT_MODE, mvDpOutput, maDpOutput, nullptr },
   { MENU_ITEM_DISPLAY_INTERLACE, mvDpInterlace, maDpInterlace, nullptr },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, mvDpBright, maDpBright, nullptr },
@@ -2114,13 +2106,8 @@ static void dispatchSerialRemotePacket(const char* pkt, uint32_t now, bool in_ga
     else if (b == 5) player.selected_block = BLOCK_CACTUS;
     return;
   }
-  if (pkt[0] == 'R' && pkt[1] == ':' && pkt[2] >= '0' && pkt[2] <= '3' && pkt[3] == '\0') {
+  if (pkt[0] == 'R' && pkt[1] == ':' && deviceRendererAllowed(pkt[2] - '0') && pkt[3] == '\0') {
     requested_renderer = pkt[2] - '0';
-    return;
-  }
-  if (pkt[0] == 'W' && pkt[1] == ':') {
-    unsigned w = 0; char extra;
-    if (sscanf(pkt + 2, "%u%c", &w, &extra) == 1 && validPlaneWidth(w)) requested_plane_width = w;
     return;
   }
   if (pkt[0] == 'T' && pkt[1] == '\0') {

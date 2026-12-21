@@ -464,7 +464,7 @@ static void renderOledWorld(float fps) {
     render_row_lo = deviceOledScreens::gameCropTop(VIEW_H);
     render_row_hi = render_row_lo + deviceOledScreens::GAME_ROWS;
     const uint32_t t_render0 = platformMicros();
-    engineRenderViewport();
+    deviceRenderViewport();
     const uint32_t render_us = platformMicros() - t_render0;
     oled_game_timing.render_us += render_us;
     if (render_us > oled_game_timing.max_render_us) oled_game_timing.max_render_us = render_us;

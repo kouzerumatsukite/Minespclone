@@ -332,15 +332,9 @@
     <div class="rc-pill">HEAP: <span id="stHeap">--</span></div>
     <div class="rc-pill">POS: <span id="stPos">0,0,0</span></div>
     <div class="rc-pill">AIM: <span id="stHit" style="color:#fbbf24">--</span></div>
-    <button type="button" class="rc-btn" onclick="sendCtrl('R:0')">HDDA</button>
-    <button type="button" class="rc-btn" onclick="sendCtrl('R:1')">V-Sweep</button>
     <button type="button" class="rc-btn" onclick="sendCtrl('R:2')">Plane SoA</button>
     <button type="button" class="rc-btn" onclick="sendCtrl('R:3')">Plane AoS</button>
-    <label style="display:inline-flex;align-items:center;gap:5px;color:var(--muted)">Packet
-      <select id="planeWidth" onchange="sendCtrl('W:'+this.value)" style="background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:6px;padding:3px 6px">
-        <option>4</option><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option>
-      </select>
-    </label>
+    <div class="rc-pill">Packet: <span id="stPacket">--</span></div>
     <button type="button" class="rc-btn" onclick="sendCtrl('T')">Stats [T]</button>
   </section>
 
@@ -717,7 +711,7 @@ function handleIncomingMessage(msg, fromSerial = false) {
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
     document.getElementById('stRenderer').textContent = ['HDDA', 'V-Sweep', 'Plane SoA', 'Plane AoS'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
-    if (p[22] && document.activeElement !== document.getElementById('planeWidth')) document.getElementById('planeWidth').value = p[22];
+    document.getElementById('stPacket').textContent = p[22] || '--';
     return;
   }
   if (fromSerial) {

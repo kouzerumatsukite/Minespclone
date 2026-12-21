@@ -712,7 +712,7 @@ static void renderServerStatsDisplay(float fps) {
 }
 
 static void renderLcdWorld(float fps) {
-  engineRenderViewport();
+  deviceRenderViewport();
   int used_slots = active_pool_slots - poolFreeCount();
   lcd.fillRect(0, VIEW_H, SCREEN_W, HUD_H, TFT_BLACK);
   lcd.drawFastHLine(0, VIEW_H, SCREEN_W, TFT_DARKGREY);
