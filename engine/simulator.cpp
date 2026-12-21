@@ -36,16 +36,8 @@ alignas(16) static unsigned char small_arena[4][4096];
 static size_t small_used[4];
 // Window metadata can coexist with the old window during a safe resize.
 // Keep it separate from the two large pool/workspace allocations.
-alignas(16) static unsigned char window_arena[2][65536];
-static bool window_used[2];
-static void *browserWindowAllocate(size_t n) {
-  if(n>sizeof(window_arena[0])) return nullptr;
-  for(int i=0;i<2;++i) if(!window_used[i]) {window_used[i]=true;return window_arena[i];}
-  return nullptr;
-}
-static void browserWindowFree(void *p) {
-  for(int i=0;i<2;++i) if(p==window_arena[i]) {window_used[i]=false;return;}
-}
+static void *browserWindowAllocate(size_t n);
+static void browserWindowFree(void *p);
 static void* malloc(size_t n){
   if(n<=sizeof(small_arena[0])){for(int i=0;i<4;++i)if(!small_used[i]){small_used[i]=n?n:1;return small_arena[i];}}
   if(n>sizeof(arena[0]))return nullptr;
@@ -219,6 +211,22 @@ static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSl
 #define LAB_PLANE_TRACE_EVENT(...) planeTraceEvent(__VA_ARGS__)
 #define LAB_PLANE_TRACE_DEPTH(...) planeTraceDepth(__VA_ARGS__)
 #include "../firmware/minespclone/engine.h"
+
+// Per column: grid, summary, failure byte, four residency bitmaps and cone.
+// Round each bitmap separately; the allocator may need both windows at once.
+static constexpr size_t maxWindowColumns = MAX_COLS_XZ * MAX_COLS_XZ;
+alignas(16) static unsigned char window_arena[2][
+  maxWindowColumns * (sizeof(ChunkColumn) + sizeof(ResColumnSummary) + 1)
+  + 4 * ((maxWindowColumns * MAX_SUB_Y + 7) / 8) + (maxWindowColumns + 7) / 8];
+static bool window_used[2];
+static void *browserWindowAllocate(size_t n) {
+  if(n>sizeof(window_arena[0])) return nullptr;
+  for(int i=0;i<2;++i) if(!window_used[i]) {window_used[i]=true;return window_arena[i];}
+  return nullptr;
+}
+static void browserWindowFree(void *p) {
+  for(int i=0;i<2;++i) if(p==window_arena[i]) {window_used[i]=false;return;}
+}
 static void saveConfig(){}
 static float fromBits(uint32_t u){float f;memcpy(&f,&u,4);return f;}
 extern "C" {
@@ -359,7 +367,9 @@ extern "C" int labLimits(int steps,int slots,int cols){
    ring_origin_cx=ring_origin_cz=0;cfg.cols_xz=cols;browserPoolSlots=slots;
    resetPoolAndGrid();
    if(!subchunk_pool||!active_pool_slots)return 0;
-   update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
+   // A wide window scans up to 260,100 cells per load. Leave the rest to live streaming.
+   if(active_cols_xz>63) update3DChunkStreaming(32, "lab-resize", 12000);
+   else update3DChunkStreaming(active_cols_xz*active_cols_xz*active_sub_y);
  }
  cfg.max_ray_steps=steps;return 1;
 }

@@ -13,7 +13,7 @@ const Scenes = require('../../web/scene.js');
   assert(lab.scene(true));
   const before = lab.chunkInspect();
   const global = s => [s.offsetX + s.player.x, s.offsetZ + s.player.z];
-  assert(!lab.limits(255, 1001, 64), '64 chunks is outside the supported range');
+  assert(!lab.limits(255, 1001, 256), '256 chunks is outside the supported range');
   assert(!lab.limits(255, 3845, 63), 'a wider window does not raise the pool cap');
   assert(lab.limits(255, 1001, 63));
   assert.deepEqual(lab.limitInfo().slice(0, 4), [255, 1001, 63, 1001]);

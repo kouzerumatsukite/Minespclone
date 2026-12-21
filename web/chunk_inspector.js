@@ -201,6 +201,9 @@ function createChunkInspector(lab,els,storage){
   // Blocks (V63he): voxel ids per data cell, the face mesh built from them, and when they were last read.
   let voxCells=null,voxMesh=null,voxKey='',voxPull=-1e9,voxVersion=0,voxNote='',vox2D=null;
   const hasVoxels=()=>!!lab.chunkVoxels;
+  const wide=()=>snap&&snap.cols>63;
+  // The dense Blocks mesh would need 127 MiB of voxel storage alone at 255.
+  const canDrawBlocks=()=>hasVoxels()&&!wide();
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
   if(view.renderer!=='2d')view.renderer='webgl';
   if(!['none','low','high','plane'].includes(view.cut))view.cut='none';
@@ -243,7 +246,7 @@ function createChunkInspector(lab,els,storage){
   // window, the blocks or the cut changed. A face is kept where the next voxel is air, outside the window,
   // in a subchunk that isn't loaded with data, or on the far side of the cut.
   function pullVoxels(force){
-    if(!view.blocks||!hasVoxels()||!snap||!snap.cols)return;
+    if(!view.blocks||!canDrawBlocks()||!snap||!snap.cols)return;
     const t=root.performance?root.performance.now():Date.now(),base=`${snap.cols}x${snap.subY}@${snap.offsetX},${snap.offsetZ}`;
     if(!force&&voxCells&&voxCells.base===base&&t-voxPull<VOX_PULL_MS)return;
     voxPull=t;
@@ -415,20 +418,22 @@ function createChunkInspector(lab,els,storage){
       if(gl)tryGL(null);
       ctx.fillStyle='#9aa8b6';ctx.font='14px system-ui';ctx.fillText(missing?'This engine.wasm has no chunk inspector export. Rebuild it with build-wasm.sh.':'No world loaded.',16,28);centers=[];return;
     }
-    const cam=camera(),n=snap.cols,sy=snap.subY,cells=snap.cells,scale=(root.devicePixelRatio||1);
+    const cam=camera(),n=snap.cols,sy=snap.subY,cells=snap.cells,scale=(root.devicePixelRatio||1),wideWindow=wide();
     counts={};for(const s of STATES)counts[s.id]=0;for(const m of MARKS)counts[m.id]=0;
     centers=[];
     if(gl){
       // GPU path: only the box positions per state go to the GPU; projection and face culling run in the shader.
       const per=STATES.map(()=>[]),perMark=MARKS.map(()=>[]);
       for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
-        const v=cells[(cz*n+cx)*sy+y],s=stateOf(v);counts[STATES[s].id]++;
+        const v=cells[(cz*n+cx)*sy+y];
+        if(wideWindow&&!v){counts.unloaded++;continue;} // Count ordinary unknown cells without drawing every outline.
+        const s=stateOf(v);counts[STATES[s].id]++;
         MARKS.forEach((m,i)=>{if(m.test(v)){counts[m.id]++;if(!view.hidden[m.id]&&!view.hidden[STATES[s].id]&&kept(cx,y,cz))perMark[i].push(cx*CHUNK,y*CHUNK,cz*CHUNK);}});
         if(view.hidden[STATES[s].id]||!kept(cx,y,cz))continue;
         per[s].push(cx*CHUNK,y*CHUNK,cz*CHUNK);
         const c=cam.project([cx*CHUNK+4,y*CHUNK+4,cz*CHUNK+4]);if(c)centers.push({x:c[0],y:c[1],z:c[2],cx,sy:y,cz,v});
       }
-      const blocks=view.blocks&&hasVoxels();
+      const blocks=view.blocks&&canDrawBlocks();
       if(blocks){if(!voxCells)pullVoxels(true);ensureVoxMesh();}
       const size=CHUNK-2*INSET,groups=[{kind:'foot',cells:new Float32Array([0,0,0]),color:hexRGBA('#2a3a4a',1),size:n*CHUNK,inset:0,cull:false}];
       for(let s=STATES.length-1;s>=0;s--){
@@ -441,14 +446,16 @@ function createChunkInspector(lab,els,storage){
       MARKS.forEach((m,i)=>{const at=new Float32Array(perMark[i]);if(!at.length)return;for(const k of [INSET,INSET*.6])groups.push({kind:'lines',cells:at,color:hexRGBA(m.color,1),size:CHUNK-2*k,inset:k});});
       if(!tryGL({cam,far:view.dist*2+n*CHUNK*3,groups,voxels:blocks?voxMesh:null,grid:view.grid}))return draw();
     }else{
-      const blocks=view.blocks&&hasVoxels();
+      const blocks=view.blocks&&canDrawBlocks();
       if(blocks){if(!voxCells)pullVoxels(true);ensureVoxMesh();vox2D=drawVoxels2D(cam,view.grid!==false);}else vox2D=null;
       const fills=STATES.map(makePath),edges=STATES.map(makePath),marks=MARKS.map(makePath);
       // Window footprint on the ground plane.
       const foot=[[0,0,0],[n*CHUNK,0,0],[n*CHUNK,0,n*CHUNK],[0,0,n*CHUNK]].map(q=>cam.project(q));
       if(foot.every(Boolean)){ctx.strokeStyle='#2a3a4a';ctx.lineWidth=scale;ctx.beginPath();foot.forEach((q,i)=>i?ctx.lineTo(q[0],q[1]):ctx.moveTo(q[0],q[1]));ctx.closePath();ctx.stroke();}
       for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
-        const v=cells[(cz*n+cx)*sy+y],s=stateOf(v);counts[STATES[s].id]++;
+        const v=cells[(cz*n+cx)*sy+y];
+        if(wideWindow&&!v){counts.unloaded++;continue;} // Count ordinary unknown cells without drawing every outline.
+        const s=stateOf(v);counts[STATES[s].id]++;
         MARKS.forEach(m=>{if(m.test(v))counts[m.id]++;});
         if(view.hidden[STATES[s].id]||!kept(cx,y,cz))continue;
         const lo=[cx*CHUNK+INSET,y*CHUNK+INSET,cz*CHUNK+INSET],hi=[cx*CHUNK+CHUNK-INSET,y*CHUNK+CHUNK-INSET,cz*CHUNK+CHUNK-INSET];
@@ -503,6 +510,7 @@ function createChunkInspector(lab,els,storage){
 
   function describe(v){const s=STATES[stateOf(v)].label,m=MARKS.filter(k=>k.test(v)).map(k=>k.label.toLowerCase());return s+(m.length?' · '+m.join(', '):'');}
   function blocksText(){
+    if(wide())return ' · unmarked unloaded cells not drawn · Blocks view available through 63 chunks/side';
     if(!view.blocks)return '';
     if(!hasVoxels())return ' · blocks: this engine.wasm has no block export';
     const f=v=>v.toLocaleString('en-US');
@@ -586,9 +594,9 @@ function createChunkInspector(lab,els,storage){
   function syncControls(){
     if(fillsToggle&&fillsToggle.setAttribute)fillsToggle.setAttribute('aria-pressed',String(view.fills));
     if(edgesToggle&&edgesToggle.setAttribute)edgesToggle.setAttribute('aria-pressed',String(view.edges));
-    if(blocksToggle&&blocksToggle.setAttribute){blocksToggle.setAttribute('aria-pressed',String(view.blocks));blocksToggle.disabled=!hasVoxels();
-      blocksToggle.title=!hasVoxels()?'This engine.wasm has no block export; rebuild it with build-wasm.sh':'Draw the blocks inside loaded chunks';}
-    if(gridToggle&&gridToggle.setAttribute){gridToggle.setAttribute('aria-pressed',String(view.grid));gridToggle.disabled=!view.blocks||!hasVoxels();}
+    if(blocksToggle&&blocksToggle.setAttribute){blocksToggle.setAttribute('aria-pressed',String(view.blocks&&canDrawBlocks()));blocksToggle.disabled=!canDrawBlocks();
+      blocksToggle.title=wide()?'Blocks view is available through 63 chunks/side':!hasVoxels()?'This engine.wasm has no block export; rebuild it with build-wasm.sh':'Draw the blocks inside loaded chunks';}
+    if(gridToggle&&gridToggle.setAttribute){gridToggle.setAttribute('aria-pressed',String(view.grid));gridToggle.disabled=!view.blocks||!canDrawBlocks();}
     if(cutMode)cutMode.value=view.cut;
     if(cutAxis)cutAxis.value=view.cutAxis;
     const max=cutMax();view.cutIndex=Math.max(0,Math.min(max,view.cutIndex|0));
@@ -610,6 +618,7 @@ function createChunkInspector(lab,els,storage){
   if(fillsToggle)fillsToggle.onclick=()=>{view.fills=!view.fills;save();syncControls();draw();};
   if(edgesToggle)edgesToggle.onclick=()=>{view.edges=!view.edges;save();syncControls();draw();};
   if(blocksToggle)blocksToggle.onclick=()=>{
+    if(!canDrawBlocks())return;
     view.blocks=!view.blocks;save();
     if(view.blocks)pullVoxels(true);else{voxCells=voxMesh=null;voxKey='';}
     syncControls();draw();
@@ -641,7 +650,9 @@ function createChunkInspector(lab,els,storage){
     refresh(force){
       const t=root.performance?root.performance.now():Date.now();
       if(!force&&t-lastPull<90)return;lastPull=t;
+      const wasWide=wide();
       const s=lab.chunkInspect?lab.chunkInspect():null;missing=!s;snap=s;
+      if(wasWide!==wide()) { voxCells=voxMesh=null; voxKey=''; syncControls(); }
       if(s&&Number.isNaN(view.yaw))view.yaw=s.player.yaw+Math.PI;
       if(s&&view.blocks)pullVoxels(!!force);
       syncFeatures();draw();

@@ -1388,7 +1388,7 @@ static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, f
 // Experimental layout switch: 0 = original AoS, 1 = contiguous SoA.
 // Allocate each layout as one typed allocation. SoA fields occupy contiguous
 // arrays, with no aliasing or alignment assumptions.
-// Render Lab can address 504 blocks per axis; retain the original cache and
+// Render Lab can address 2,040 blocks per axis; retain the original cache and
 // lane footprint on firmware and other targets.
 #if defined(ENGINE_BROWSER_LIMITS)
 using PlaneResume = uint16_t;
@@ -1418,7 +1418,8 @@ static inline __attribute__((always_inline)) PlaneCacheWord planeVoxelKey(int m,
 template<unsigned N> struct PlaneScopedCarry {
   static constexpr unsigned BLOCK_ENTRIES = N;
   static constexpr unsigned PROOF_ENTRIES = N;
-  static constexpr unsigned CHUNK_BITS = 14;
+  static constexpr unsigned CHUNK_BITS = 19;
+  static constexpr unsigned HORIZONTAL_BITS = 11;
   static_assert(MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y <= (1u<<CHUNK_BITS),"Plane row cache chunk packing");
   static constexpr unsigned UNKNOWN = 16;
   struct SubchunkProofs {
@@ -1432,13 +1433,17 @@ template<unsigned N> struct PlaneScopedCarry {
   uint64_t blocks[BLOCK_ENTRIES] = {};
 
   static uint32_t pos(int x,int y,int z) {
-    return uint32_t(x) | (uint32_t(z)<<9) | (uint32_t(y)<<18);
+    return uint32_t(x) | (uint32_t(z)<<HORIZONTAL_BITS) | (uint32_t(y)<<(2*HORIZONTAL_BITS));
   }
   static unsigned blockIndex(unsigned x,unsigned y,unsigned z) {
     return ((x*293U)^(z*179U)^(y*109U))&(BLOCK_ENTRIES-1);
   }
   static unsigned chunkIndex(unsigned x,unsigned y,unsigned z) {
-    return ((y>>3)*MAX_COLS_XZ+(z>>3))*MAX_COLS_XZ+(x>>3);
+    // Preserve cache hashing for existing narrow scenes. Wide scenes use
+    // the full stride; keys are never shared across window layouts.
+    const unsigned stride = active_cols_xz>63 ? MAX_COLS_XZ : 63;
+    return ((y>>3)*stride+(z>>3))*stride+(x>>3)
+           + (active_cols_xz>63 ? (1u<<18) : 0);
   }
   static unsigned proofIndex(unsigned chunk) {return (chunk^(chunk>>5))&(PROOF_ENTRIES-1);}
   static unsigned octant(unsigned x,unsigned y,unsigned z) {return ((x&4)>>2)|((z&4)>>1)|(y&4);}
@@ -1488,7 +1493,8 @@ template<unsigned N> struct PlaneScopedCarry {
     else p.empty1[cube2(x,y,z)]|=uint8_t(1u<<voxel(x,y,z));
   }
 };
-static_assert(MAX_COLS_XZ*CHUNK_W<=512 && FP_SHIFT>=20,"Plane row cache coordinate packing");
+static_assert(MAX_COLS_XZ*CHUNK_W<=(1u<<PlaneScopedCarry<128>::HORIZONTAL_BITS) &&
+              MAX_COLS_XZ*CHUNK_W<=INT32_MAX/FP_ONE,"Plane row cache and ray coordinate packing");
 using PlaneRowCarry = PlaneScopedCarry<1024>;
 static PlaneRowCarry planeRowCarry;
 
