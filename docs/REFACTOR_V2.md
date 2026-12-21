@@ -1,6 +1,6 @@
 # Refactor v2 — restructuring plan and agent handoff
 
-**Status:** Phase 0 merged in V64az. Phase 1 shares the application include order and firmware paths. Phase 2 moves build scripts and ports, removes generated output, and stages Pages deployment. The layout inventory below describes the original V64am plan.
+**Status:** Phases 0, 1 and 2 merged (V64az, V64ba, V64bi). Phase 3 is next. The layout inventory below describes the original V64am plan.
 **Owner decisions:** open, see [Owner decisions](#owner-decisions). Phases 0 and 1 do not depend on them; later phases name the decision they wait on.
 
 This file is the brief for any agent that picks up a Refactor v2 phase. Read **Ground rules**, then only the phase you were given.
@@ -176,7 +176,7 @@ tools/bench/px1_bench_min.cpp                     today's root bench.cpp
   - Commit 1: `git mv` the 62 files and `fonts/` into `firmware/minespclone/src/<area>/`, no content change.
   - Commit 2: rewrite only `#include` lines (relative inside `src/`), `minespclone_app.h`, the single-header test includes, the `-I` flags in the port scripts, the grep globs in `tests/ui/run.sh` (`firmware/minespclone/src/**/*.h` with `shopt -s globstar`, or `grep -r`), `tools/paths.py` and the per-file descriptions in `tools/gen_code_map.py`.
   - Update `AGENTS.md` (Layout, Menu changes, OLED changes, keyboard paths) and the file list in `docs/MAP.md` header text.
-- **Check:** identical section sizes and bare-metal hashes; host tests and both wasm builds green; `git log --follow` works on a moved file.
+- **Check:** add the `pure-move` label to the PR, so the `nosdk8266 IRAM` job fails unless every loadable section matches the base build (`tools/fw_compare.py`); host tests and both wasm builds green; `git log --follow` works on a moved file.
 
 ### Phase 4 — Split the five largest headers
 
@@ -190,7 +190,7 @@ One PR per header, in this order: `renderer.h`, `world.h`, `oled_2bit_core.h`, `
 | `device_oled_2bit_impl.h` (1,424) | `grey_spi.h` SPI and Timer1 async · `grey_i2s.h` I2S and SLC DMA · `grey_session.h` streams, start/stop, present, settings · `grey_demo.h` probe, gameplay body, demo and lab | 48–362 · 363–589 · 590–1080 · 1081–end |
 | `device_ui.h` (2,281) | `menu_model.h` items, page/state maps, descriptions, build items · `menu_settings.h` the `MenuSetting` table and toggles · `log_viewer.h` saved-log viewer and log options · `wifi_manager.h` scan, password, keyboard · `menu_input.h` actions, serial remote, `updateMenuInput` · memory diag joins `device_mem_view.h` · `device_ui.h` keeps splash, `renderMenuScreen`, `renderFrame` | 35–105, 462–718, 1348–1499 · 719–1347 · 183–461 · 1500–1788 · 1825–2272 · 106–182 |
 
-- **Check (first four):** identical section sizes and bare-metal hashes; host tests green; for the OLED headers also `sh tools/oled_screens_preview.sh` and `sh tools/oled_gameplay_check.sh` pictures unchanged.
+- **Check (first four):** `pure-move` label (identical firmware against the base build, see Phase 3); host tests green; for the OLED headers also `sh tools/oled_screens_preview.sh` and `sh tools/oled_gameplay_check.sh` pictures unchanged.
 - **`device_ui.h` is different:** its groups are interleaved, so the split reorders code. Its check is unchanged `tests/ui` goldens, section sizes within a few bytes and one board boot. Its last split (V63cs) followed the owner's plan, so agree the cut points first (D6). Follow the **Menu changes** rule in `AGENTS.md`.
 
 ### Phase 5 — Globals and ownership
@@ -246,8 +246,8 @@ Each is open until the owner answers; the suggestion is only a default.
 | Phase | State | PR |
 | --- | --- | --- |
 | 0 Safety net | Merged in V64az. | [#75](https://github.com/kouzerumatsukite/Minespclone/pull/75) |
-| 1 One entry header | Implemented. Desktop keeps its own loop driver. | This PR |
-| 2 Repo root and committed output | Implemented. Assets kept as owner photos. Windows executables come from Actions artifacts. | This PR |
+| 1 One entry header | Merged in V64ba. Desktop keeps its own loop driver. | [#76](https://github.com/kouzerumatsukite/Minespclone/pull/76) |
+| 2 Repo root and committed output | Merged in V64bi. Assets kept as owner photos. Windows executables come from the `minespclone-desktop-windows` Actions artifact. | [#87](https://github.com/kouzerumatsukite/Minespclone/pull/87) |
 | 3 Firmware folders | not started | |
 | 4 Header splits | not started | |
 | 5 Globals | not started | |
