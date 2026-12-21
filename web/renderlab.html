@@ -101,10 +101,11 @@
         </svg>
         <span id="pauseText">Pause game</span>
       </button>
-    <div class="screen-size-controls">
-    <label class="slider-lbl" for="screenSize">Screen size</label>
-    <input type="range" id="screenSize" min="256" max="960" step="16" value="512">
-    <input id="sizeLabel" aria-label="Screen size in pixels" type="number" min="256" max="960" step="16" value="512">
+    <div class="group zoom-controls" role="group" aria-label="Screen zoom">
+      <span class="label" aria-hidden="true">Zoom</span>
+      <button id="zoomOut" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+      <button id="zoomLabel" type="button" aria-pressed="false" title="Toggle fit to panel width">2×</button>
+      <button id="zoomIn" type="button" aria-label="Zoom in" title="Zoom in">+</button>
     </div>
     <input type="checkbox" id="showPlot" checked hidden>
     <button type="button" id="plotToggle" aria-pressed="true" aria-controls="rayLab" title="Show or hide the ray inspector">Ray inspector</button>
@@ -112,6 +113,7 @@
   </div>
 
   <div id="playLayout">
+    <div id="leftGroup" class="rl-branch" data-branch="left">
     <section id="wsConsole" class="panel" hidden aria-label="Simulator console">
       <div class="console-header">
         <div class="console-title-wrap">
@@ -148,8 +150,8 @@
       <div id="wsConsoleSuggestions"></div>
       <div id="wsConsoleOutput" role="log" aria-live="polite"></div>
     </section>
-    <div id="consoleSplitter" role="separator" aria-label="Resize console" aria-orientation="vertical" tabindex="0"></div>
-    <div class="panel viewport-card">
+    <div id="splitLeft" class="rl-splitter" role="separator" aria-label="Resize serial and viewport" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" aria-valuenow="42" tabindex="0"></div>
+    <div id="viewportCard" class="panel viewport-card">
       <div class="card-header">
         <h2 id="viewportTitle">Viewport (128 × 112 RGB565)</h2>
         <div class="renderer-controls">
@@ -249,7 +251,9 @@
         </div>
       </div>
     </div>
-
+    </div>
+    <div id="splitMain" class="rl-splitter" role="separator" aria-label="Resize left and right panel groups" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" aria-valuenow="46" tabindex="0"></div>
+    <div id="rightGroup" class="rl-branch" data-branch="right">
     <section id="rayLab" class="panel">
       <div class="card-header">
         <h2 id="rayTraceTitle">Ray inspector · HDDA reference</h2><label class="field">Trace <select id="rayTraceSource"><option value="auto" selected>Follow renderer</option><option value="hdda">HDDA reference</option><option value="sweep">Y-Sweep native</option><option value="plane">Plane Sweep native</option></select></label>
@@ -306,6 +310,7 @@
       </div>
       <small class="legend" id="rayPlotLegend">Empty cube outlines: <span style="color:#c1a9ee">1³</span> · <span style="color:#6d9bd5">2³</span> · <span style="color:#368985">4³</span> · <span style="color:#705a2c">8³</span>. Dots = hierarchy exits; red = material hits. Internal fine boundary events inside skipped cubes are omitted. Dim grids are world-aligned; Hierarchy toggles the actual traversed empty cube outlines independently. Plot is an HDDA reference trace. The viewport offers diagnostics supported by the selected renderer. Coarse occupancy previews are available only with HDDA.</small>
     </section>
+    <div id="splitRight" class="rl-splitter" role="separator" aria-label="Resize ray inspector and chunk inspector" aria-orientation="vertical" aria-valuemin="15" aria-valuemax="85" aria-valuenow="50" tabindex="0"></div>
     <section id="chunkLab" class="panel" hidden aria-label="Chunk inspector">
       <div class="card-header">
         <h2>Chunk inspector · streaming window residency</h2>
@@ -345,6 +350,7 @@
       </div>
       <p id="chunkDetails"></p>
     </section>
+    </div>
   </div>
 
   <section class="panel" aria-label="Browser engine limits">
@@ -888,7 +894,7 @@ const $ = id => document.getElementById(id);
 let lab, rayInspector, wasmBytes, chunkInspector = null;
 const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
 const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","uiScale":"75","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
-const snapshotIds=['outputMode','mode','screenSize','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
+const snapshotIds=['outputMode','mode','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
 function sceneKeys(){return SceneCodec.namedKeys(localStorage);}
 function refreshScenes(selected=''){
   const list=$('sceneList'); list.replaceChildren();
@@ -901,9 +907,9 @@ function worldFiles(){const out={};for(let i=0;i<localStorage.length;i++){const 
 function replaceWorld(files){for(const k of Object.keys(worldFiles()))localStorage.removeItem(worldPrefix+k);for(const [k,v] of Object.entries(files))localStorage.setItem(worldPrefix+k,v);}
 function bootstrapDefaultScene(){if(Object.keys(worldFiles()).length)return null;replaceWorld(embeddedDefaultScene.files);return embeddedDefaultScene;}
 function applySceneSnapshot(data){if(Array.isArray(data.render))lab.renderOptions(...data.render);
-  if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v;}
+  if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(!el||v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else el.value=v;}
   if(data.block)lab.block(data.block);if(data.ray)rayInspector.restoreSelection(data.ray);
-  $('screenSize').oninput();$('uiScale').oninput();$('showPlot').onchange();}
+  $('uiScale').oninput();$('showPlot').onchange();}
 function captureScene(){
   if(resizeTimer!==null)applyLiveLimits(true);
   if(!lab.saveScene())throw Error('World save failed');
@@ -952,7 +958,7 @@ async function loadNamedScene(){
     if(!next.limits(...data.limits)||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
     lab=next;if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
     for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
-    $('screenSize').oninput();$('uiScale').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
+    $('uiScale').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
  }catch(e){lab=previous;rayInspector=createRayInspector(lab);try{replaceWorld(before);}catch(rollback){throw Error('Load failed and storage rollback failed: '+rollback.message);}throw e;}
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(scenePrefix))refreshScenes($('sceneList').value);});
@@ -1174,13 +1180,102 @@ function consoleExecute(line) {
   }
 }
 
+const playLayout = $('playLayout');
+const leftGroup = $('leftGroup'), rightGroup = $('rightGroup');
+const splitLeft = $('splitLeft'), splitMain = $('splitMain'), splitRight = $('splitRight');
+const splitsStorageKey = 'minespclone:renderlab:splits';
+const defaultSplits = { left: 42, main: 46, right: 50 };
+const splitRatios = { ...defaultSplits };
+try {
+  const savedSplits = JSON.parse(localStorage.getItem(splitsStorageKey) || 'null');
+  if (savedSplits && typeof savedSplits === 'object') {
+    for (const k of ['left', 'main', 'right']) {
+      const v = Number(savedSplits[k]);
+      if (Number.isFinite(v)) splitRatios[k] = Math.max(15, Math.min(85, v));
+    }
+  }
+} catch (e) {}
+
+function applySplitRatios() {
+  playLayout.style.setProperty('--left-ratio', String(splitRatios.left));
+  playLayout.style.setProperty('--main-ratio', String(splitRatios.main));
+  playLayout.style.setProperty('--right-ratio', String(splitRatios.right));
+  splitLeft.setAttribute('aria-valuenow', String(Math.round(splitRatios.left)));
+  splitMain.setAttribute('aria-valuenow', String(Math.round(splitRatios.main)));
+  splitRight.setAttribute('aria-valuenow', String(Math.round(splitRatios.right)));
+}
+function saveSplitRatios() {
+  try { localStorage.setItem(splitsStorageKey, JSON.stringify(splitRatios)); } catch (e) {}
+}
+function syncLayoutVisibility() {
+  const consoleHidden = $('wsConsole').hidden;
+  const viewportHidden = $('viewportCard').hidden;
+  const rayHidden = $('rayLab').hidden;
+  const chunkHidden = $('chunkLab').hidden;
+  const leftCount = (consoleHidden ? 0 : 1) + (viewportHidden ? 0 : 1);
+  const rightCount = (rayHidden ? 0 : 1) + (chunkHidden ? 0 : 1);
+  splitLeft.hidden = leftCount < 2;
+  splitRight.hidden = rightCount < 2;
+  leftGroup.hidden = leftCount === 0;
+  rightGroup.hidden = rightCount === 0;
+  splitMain.hidden = leftCount === 0 || rightCount === 0;
+  leftGroup.setAttribute('data-count', String(leftCount));
+  rightGroup.setAttribute('data-count', String(rightCount));
+  playLayout.setAttribute('data-panes', String(leftCount + rightCount));
+  if (typeof refreshZoomButtons === 'function') refreshZoomButtons();
+  if (!rayHidden && rayInspector) rayInspector.redraw();
+  if (!chunkHidden && chunkInspector) chunkInspector.redraw();
+}
+function bindSplitter(splitter, container, key) {
+  let dragging = false;
+  const setFromClientX = clientX => {
+    const r = container.getBoundingClientRect();
+    if (!(r.width > 0)) return;
+    const pct = Math.max(15, Math.min(85, ((clientX - r.left) / r.width) * 100));
+    splitRatios[key] = pct;
+    applySplitRatios();
+    if (typeof refreshZoomButtons === 'function') refreshZoomButtons();
+    if (rayInspector && !$('rayLab').hidden) rayInspector.redraw();
+    if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
+  };
+  splitter.addEventListener('pointerdown', e => {
+    if (getComputedStyle(splitter).display === 'none' || getComputedStyle(container).flexDirection === 'column') return;
+    dragging = true;
+    splitter.classList.add('dragging');
+    splitter.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  splitter.addEventListener('pointermove', e => { if (dragging) setFromClientX(e.clientX); });
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    splitter.classList.remove('dragging');
+    saveSplitRatios();
+  };
+  splitter.addEventListener('pointerup', endDrag);
+  splitter.addEventListener('pointercancel', endDrag);
+  splitter.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      splitRatios[key] = Math.max(15, Math.min(85, splitRatios[key] + (e.key === 'ArrowRight' ? 2 : -2)));
+      applySplitRatios();
+      saveSplitRatios();
+      if (rayInspector && !$('rayLab').hidden) rayInspector.redraw();
+      if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
+    }
+  });
+}
+applySplitRatios();
+bindSplitter(splitLeft, leftGroup, 'left');
+bindSplitter(splitMain, playLayout, 'main');
+bindSplitter(splitRight, rightGroup, 'right');
+
 function setConsoleOpen(open) {
   const panel = $('wsConsole');
   panel.hidden = !open;
-  $('playLayout').classList.toggle('console-open', open);
   $('consoleToggle').setAttribute('aria-expanded', String(open));
   $('consoleToggle').textContent = open ? 'Hide console' : 'Show console';
-  checkConsoleWrap();
+  syncLayoutVisibility();
   if (open) {
     consolePoll();
     consoleRender(consoleAutoScroll);
@@ -1190,64 +1285,6 @@ function setConsoleOpen(open) {
 
 $('consoleToggle').onclick = () => setConsoleOpen($('wsConsole').hidden);
 $('wsConsoleClose').onclick = () => setConsoleOpen(false);
-
-const consoleSplitter = $('consoleSplitter'), playLayout = $('playLayout');
-let consoleDrag = false;
-function getConsoleMaxWidth() {
-  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
-  const layoutWidth = playLayout.getBoundingClientRect().width / s;
-  return Math.max(260, layoutWidth - 18);
-}
-function checkConsoleWrap() {
-  if ($('wsConsole').hidden || innerWidth <= 960) {
-    playLayout.classList.remove('console-wrapped');
-    return;
-  }
-  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
-  const layoutWidth = playLayout.getBoundingClientRect().width / s;
-  const maxW = getConsoleMaxWidth();
-  const currentW = parseFloat(playLayout.style.getPropertyValue('--console-width')) || 340;
-  if (currentW > maxW) {
-    playLayout.style.setProperty('--console-width', maxW + 'px');
-  }
-  const effectiveConsoleW = Math.min(maxW, Math.max(260, currentW));
-  const screenW = parseFloat(playLayout.style.getPropertyValue('--screen-width')) || Number($('screenSize')?.value) || 512;
-  const remaining = layoutWidth - effectiveConsoleW - 8 - 10;
-  playLayout.classList.toggle('console-wrapped', remaining < screenW);
-}
-function setConsoleWidth(clientX) {
-  const r = playLayout.getBoundingClientRect();
-  const s = Math.max(0.5, Math.min(1.25, (Number($('uiScale')?.value) || 100) / 100));
-  const maxW = getConsoleMaxWidth();
-  const w = Math.max(260, Math.min(maxW, (clientX - r.left) / s));
-  playLayout.style.setProperty('--console-width', w + 'px');
-  consoleSplitter.setAttribute('aria-valuenow', String(Math.round(w)));
-  checkConsoleWrap();
-}
-consoleSplitter.addEventListener('pointerdown', e => {
-  if (innerWidth <= 960) return;
-  consoleDrag = true;
-  consoleSplitter.classList.add('dragging');
-  consoleSplitter.setPointerCapture(e.pointerId);
-  e.preventDefault();
-});
-consoleSplitter.addEventListener('pointermove', e => { if (consoleDrag) setConsoleWidth(e.clientX); });
-function endConsoleDrag() {
-  consoleDrag = false;
-  consoleSplitter.classList.remove('dragging');
-}
-consoleSplitter.addEventListener('pointerup', endConsoleDrag);
-consoleSplitter.addEventListener('pointercancel', endConsoleDrag);
-consoleSplitter.addEventListener('keydown', e => {
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-    e.preventDefault();
-    const maxW = getConsoleMaxWidth();
-    const current = parseFloat(getComputedStyle(playLayout).getPropertyValue('--console-width')) || 340;
-    playLayout.style.setProperty('--console-width', Math.max(260, Math.min(maxW, current + (e.key === 'ArrowRight' ? 16 : -16))) + 'px');
-    checkConsoleWrap();
-  }
-});
-window.addEventListener('resize', checkConsoleWrap);
 
 $('wsConsoleTimestamp').onclick = () => {
   consoleShowTime = !consoleShowTime;
@@ -1673,13 +1710,9 @@ $('plotToggle').onclick = () => {
 };
 // V63gv chunk inspector. The engine proxy follows scene reloads, which replace `lab`.
 const chunkVisibleKey = 'minespclone:chunk-inspector:visible';
-// The viewport is centred alone ("solo") only while both inspectors are hidden.
-function syncSoloLayout() {
-  $('playLayout').classList.toggle('solo', $('rayLab').hidden && $('chunkLab').hidden);
-}
 function setChunkInspectorVisible(show) {
   $('chunkLab').hidden = !show;
-  syncSoloLayout();
+  syncLayoutVisibility();
   $('chunkToggle').setAttribute('aria-pressed', String(show));
   try { localStorage.setItem(chunkVisibleKey, show ? '1' : '0'); } catch (e) {}
   if (show && chunkInspector) chunkInspector.refresh(true);
@@ -1702,17 +1735,64 @@ function setupChunkInspector() {
 $('chunkToggle').onclick = () => setChunkInspectorVisible($('chunkLab').hidden);
 $('showPlot').onchange = () => {
   $('rayLab').hidden = !$('showPlot').checked;
-  syncSoloLayout();
+  syncLayoutVisibility();
   if (!$('showPlot').checked) selecting = false;
   syncControls();
   refreshLive();
 };
-$('screenSize').oninput = () => {
-  $('playLayout').style.setProperty('--screen-width', $('screenSize').value + 'px');
-  $('sizeLabel').value = $('screenSize').value;
-  checkConsoleWrap();
-  rememberPreferences();
-};
+const zoomStorageKey = 'minespclone:renderlab:zoom';
+const zoomMin = 1, zoomMax = 8;
+const zoomOut = $('zoomOut'), zoomLabel = $('zoomLabel'), zoomIn = $('zoomIn');
+let viewZoom = 2;
+try {
+  const savedZoom = localStorage.getItem(zoomStorageKey);
+  if (savedZoom === 'fit') viewZoom = 'fit';
+  else if (savedZoom !== null) {
+    const n = Number(savedZoom);
+    if (Number.isInteger(n) && n >= zoomMin && n <= zoomMax) viewZoom = n;
+  }
+} catch (e) {}
+function nextZoom(direction) {
+  if (viewZoom !== 'fit') {
+    const step = viewZoom + direction;
+    return step >= zoomMin && step <= zoomMax ? step : null;
+  }
+  const c = $('view');
+  const scale = c.getBoundingClientRect().width / (c.width || 128);
+  if (!(scale > 0)) return null;
+  const step = direction > 0
+    ? Math.max(zoomMin, Math.floor(scale + 0.001) + 1)
+    : Math.min(zoomMax, Math.ceil(scale - 0.001) - 1);
+  return step >= zoomMin && step <= zoomMax ? step : null;
+}
+function refreshZoomButtons() {
+  const isFit = viewZoom === 'fit';
+  zoomLabel.textContent = isFit ? 'Fit' : viewZoom + '×';
+  zoomLabel.setAttribute('aria-label', isFit ? 'Fit to panel width' : viewZoom + '× zoom. Click to fit');
+  zoomLabel.setAttribute('aria-pressed', String(isFit));
+  zoomOut.disabled = nextZoom(-1) === null;
+  zoomIn.disabled = nextZoom(1) === null;
+}
+function applyViewZoom() {
+  const c = $('view');
+  const isFit = viewZoom === 'fit';
+  c.style.width = isFit ? '100%' : ((c.width || 128) * viewZoom) + 'px';
+  c.style.maxWidth = '100%';
+  c.style.height = '';
+  refreshZoomButtons();
+}
+function setViewZoom(next) {
+  if (next === null) return;
+  viewZoom = next;
+  try { localStorage.setItem(zoomStorageKey, String(viewZoom)); } catch (e) {}
+  applyViewZoom();
+}
+zoomOut.onclick = () => setViewZoom(nextZoom(-1));
+zoomLabel.onclick = () => setViewZoom(viewZoom === 'fit' ? 2 : 'fit');
+zoomIn.onclick = () => setViewZoom(nextZoom(1));
+window.addEventListener('resize', refreshZoomButtons);
+applyViewZoom();
+syncLayoutVisibility();
 function applyUiScale(pct) {
   const s = Math.max(0.5, Math.min(1.25, (Number(pct) || 100) / 100));
   const target = document.querySelector('.scaled-content');
@@ -1735,21 +1815,7 @@ $('uiScale').oninput = () => {
   rememberPreferences();
 };
 $('mode').onchange = $('outputMode').onchange = () => refreshLive();
-// Keep sticky enabled only while every shown inspector stays in the viewport's row: a sticky viewport
-// would slide over a panel that wrapped onto the next row.
-if (typeof ResizeObserver !== 'undefined') {
-  const card = $('view').parentElement, rayLab = $('rayLab'), chunkLab = $('chunkLab');
-  const fitViewport = () => {
-    const bottom = card.getBoundingClientRect().bottom - 4;
-    const wrapped = [rayLab, chunkLab].some(p => !p.hidden && p.getBoundingClientRect().top >= bottom);
-    playLayout.classList.toggle('inspector-wrapped', wrapped);
-  };
-  new ResizeObserver(fitViewport).observe(card);
-  new ResizeObserver(fitViewport).observe(rayLab);
-  new ResizeObserver(fitViewport).observe(chunkLab);
-  window.addEventListener('resize', fitViewport);
-  fitViewport();
-}
+
 function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
   $('fov').value=f; $('fovValue').value=f;
@@ -1819,7 +1885,7 @@ window.addEventListener('pagehide',saveWorkingState);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)saveWorkingState();});
 document.addEventListener('change',rememberPreferences);
 // Numeric inputs share the same live handlers as their range controls.
-for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSlotsValue'],['worldCols','worldColsValue'],['fov','fovValue'],['screenSize','sizeLabel'],['uiScale','uiScaleLabel']]){
+for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSlotsValue'],['worldCols','worldColsValue'],['fov','fovValue'],['uiScale','uiScaleLabel']]){
  const r=$(rangeId),n=$(numberId);
  n.oninput=()=>{if(n.value===''||!n.validity.valid)return;r.value=n.value;r.oninput();};
  n.onchange=()=>{if(n.value!==''){r.value=Math.max(+r.min,Math.min(+r.max,Math.round(+n.value)));r.oninput();if(r.onchange)r.onchange();}n.value=r.value;rememberPreferences();};
