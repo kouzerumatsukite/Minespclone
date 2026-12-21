@@ -1,7 +1,6 @@
----
-title: Test 120-byte pool promotion under pressure
-summary: Add a host-only paired-pool prototype and test saved-tunnel promotion with a full or fragmented pool, dirty saves and an edit reserve.
----
+# V64co — Test 120-byte pool promotion under pressure
+
+**Timestamp:** 2026-12-22 01:25 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
 
 The host prototype uses independent binary halves with the existing packed and extended pool allocator. It verifies replacement before releasing the old owner and supports staged growth when the sibling is free.
 

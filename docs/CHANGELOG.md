@@ -1,3 +1,8 @@
+# V64co — Test 120-byte pool promotion under pressure
+**Timestamp:** 2026-12-22 01:25 WITA (UTC+08:00)
+Add a host-only paired-pool prototype and test saved-tunnel promotion with a full or fragmented pool, dirty saves and an edit reserve.
+Details: [V64co_pool120-promotion.md](version_history/V64co_pool120-promotion.md)
+
 # V64cn — Document lossless cutoff storage candidates
 **Timestamp:** 2026-12-22 01:06 WITA (UTC+08:00)
 Added a survey plan for uniform and per-column heights and checked the proposed byte budgets against the current residency layout.
