@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
-NOSDK32_DIR="$ROOT_DIR/nosdk32"
+NOSDK32_DIR="$ROOT_DIR/platforms/nosdk32"
 LFS_DIR="$ROOT_DIR/platforms/nosdk8266/littlefs"
 OUT_DIR="${OUT_DIR:-$NOSDK32_DIR/build}"
 MAIN_MHZ="${MAIN_MHZ:-240}"

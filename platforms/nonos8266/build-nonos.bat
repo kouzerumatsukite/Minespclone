@@ -3,8 +3,8 @@ setlocal enabledelayedexpansion
 
 set "SCRIPT_DIR=%~dp0"
 for %%I in ("%SCRIPT_DIR%..\..") do set "ROOT_DIR=%%~fI"
-set "NONOS_DIR=%ROOT_DIR%\nonos8266"
-set "NOSDK_DIR=%ROOT_DIR%\nosdk8266"
+set "NONOS_DIR=%ROOT_DIR%\platforms\nonos8266"
+set "NOSDK_DIR=%ROOT_DIR%\platforms\nosdk8266"
 if "%OUT_DIR%"=="" set "OUT_DIR=%NONOS_DIR%\build"
 if "%MAIN_MHZ%"=="" set "MAIN_MHZ=160"
 if "%MMU_4816%"=="" set "MMU_4816=0"
