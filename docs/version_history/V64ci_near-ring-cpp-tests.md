@@ -1,7 +1,7 @@
----
-title: C++ tests follow the 11-row Chunk Loading page and Skip Buried
-summary: Follow-up to V64cg (Near Ring, Skip Buried): `menu_pages_test` expects the Chunk Loading page's 11 rows with Near Ring and Skip Buried before Back, and `streaming_failure_test` keeps Skip Buried off because it checks that the whole window streams back in. Tests only; `bash tests/cpp/run.sh` passes again.
----
+# V64ci — C++ tests follow the 11-row Chunk Loading page and Skip Buried
+
+**Timestamp:** 2026-12-21 23:31 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 V64cg added two rows to Settings > Engine > Chunk Loading and stopped prefetching buried ground. `tests/ui/run.sh` was
 updated in that PR, but `tests/cpp/run.sh` (the second step of the host test job) still checked a 9-row page and
 expected every subchunk of the window to come back after a repair.

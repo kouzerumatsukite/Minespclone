@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-21 23:18:43 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `2b4afde3cb03` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-21 23:31:31 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `edc853a7c387` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -99,7 +99,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
 | `web/doc.html` | 13912 | 261 | GitHub-style Markdown viewer for Pages (marked + GitHub CSS from CDN, built-in fallback renderer); ?f=path.md, ?refresh=seconds. |
 | `web/index.html` | 250 | 12 | Web entry page. |
-| `tests/cpp/streaming_failure_test.cpp` | 34068 | 623 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
+| `tests/cpp/streaming_failure_test.cpp` | 34191 | 624 | Streaming failure and scale tests (stress, burst recovery, ring shifts); build with g++ -std=c++17 -O1 ... -lm. |
 | `tests/files/handlers_test.cpp` | 17023 | 147 | Host test of device_files.h handlers (ESP8266 and ESP32 variants) against mocks; run with a scratch copy of a saves tree. |
 | `tests/ui/ui_harness.cpp` | 22041 | 326 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
 | `tests/ui/run.sh` | 12869 | 155 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |

@@ -1,3 +1,8 @@
+# V64ci — C++ tests follow the 11-row Chunk Loading page and Skip Buried
+**Timestamp:** 2026-12-21 23:31 WITA (UTC+08:00)
+Follow-up to V64cg (Near Ring, Skip Buried): `menu_pages_test` expects the Chunk Loading page's 11 rows with Near Ring and Skip Buried before Back, and `streaming_failure_test` keeps Skip Buried off because it checks that the whole window streams back in. Tests only; `bash tests/cpp/run.sh` passes again.
+Details: [V64ci_near-ring-cpp-tests.md](version_history/V64ci_near-ring-cpp-tests.md)
+
 # V64ch — Survey subchunk block kinds for the voxel pool budget
 **Timestamp:** 2026-12-21 23:18 WITA (UTC+08:00)
 Host survey of block kinds per subchunk across every preset and the R0 path (engine experiment 5, steps 1 and 2): a binary record saves about 12 % of pool units, a uniform state about 1 %, an implicit bedrock floor with binary about 26 %. Measurements only; firmware unchanged.
