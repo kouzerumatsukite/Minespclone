@@ -1,3 +1,8 @@
+# V64bh — Keep the Render Lab zoom controls centered
+**Timestamp:** 2026-12-21 15:42 WITA (UTC+08:00)
+Pause is back beside Show console, with a fixed, centered Zoom control that stays under the pointer when the zoom or Fit mode changes.
+Details: [V64bh_renderlab-fixed-center-zoom.md](version_history/V64bh_renderlab-fixed-center-zoom.md)
+
 # V64bg — Align Pause and Zoom with the Render Lab viewport
 **Timestamp:** 2026-12-21 15:33 WITA (UTC+08:00)
 Pause game follows the canvas’s left edge and Zoom follows its right edge, even when changing zoom or resizing the split panels.
