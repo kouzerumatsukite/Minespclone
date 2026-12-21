@@ -11,12 +11,16 @@ int main() {
     MenuPageDef def; assert(menuPageDefFor(pg, def));
     assert(def.count > 0);
     if (pg == MENU_PAGE_CHUNK_LOADING) {
-      // Eight rows fit on screen, but Chunk Loading scrolls to its ninth row.
-      assert(def.count == 9);
+      // Eight rows fit on screen, but Chunk Loading scrolls to its eleventh row (V64cg: Near Ring, Skip Buried).
+      assert(def.count == 11);
       assert(menuPageItemAt(def, 7) == MENU_ITEM_CL_SWAP);
-      assert(menuPageItemAt(def, 8) == MENU_ITEM_CL_BACK);
-      MenuDescriptor swap = {}, back = {};
+      assert(menuPageItemAt(def, 8) == MENU_ITEM_CL_NEAR);
+      assert(menuPageItemAt(def, 9) == MENU_ITEM_CL_BURIED);
+      assert(menuPageItemAt(def, 10) == MENU_ITEM_CL_BACK);
+      MenuDescriptor swap = {}, near = {}, buried = {}, back = {};
       assert(menuDescriptorForId(MENU_ITEM_CL_SWAP, swap) && swap.action == MENU_ACTION_ADJUST);
+      assert(menuDescriptorForId(MENU_ITEM_CL_NEAR, near) && near.action == MENU_ACTION_ADJUST);
+      assert(menuDescriptorForId(MENU_ITEM_CL_BURIED, buried) && buried.action == MENU_ACTION_ADJUST);
       assert(menuDescriptorForId(MENU_ITEM_CL_BACK, back) && back.action == MENU_ACTION_BACK);
       assert(back.parameter.type == MENU_PARAM_MENU_PAGE &&
              menuParamPage(back.parameter) == MENU_PAGE_ENGINE_SETTINGS);
