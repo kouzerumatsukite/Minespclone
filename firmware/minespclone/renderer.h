@@ -612,11 +612,7 @@ static __attribute__((noinline)) bool glassFaceHidden(int vx, int vy, int vz, in
 // Long browser rays use real near-parallel boundary distances instead of the
 // legacy 128-block sentinel. Firmware and shorter budgets keep their math.
 static inline __attribute__((always_inline)) bool labLongRays() {
-#if defined(ENGINE_BROWSER_LIMITS)
-  return cfg.max_ray_steps > 255;
-#else
-  return false;
-#endif
+return cfg.max_ray_steps > 255;
 }
 static inline __attribute__((always_inline)) int32_t rayAxisDelta(uint32_t a,bool hdda) {
   if(labLongRays()) {
@@ -1399,15 +1395,20 @@ using PlaneResume = uint16_t;
 using PlaneCacheWord = uint64_t;
 static constexpr unsigned PLANE_COORD_BITS = 16;
 #else
-using PlaneResume = uint8_t;
+using PlaneResume = uint16_t;
 using PlaneCacheWord = uint32_t;
-static constexpr unsigned PLANE_COORD_BITS = 8;
+static constexpr unsigned PLANE_COORD_BITS = 9;
 #endif
-static_assert(MAX_COLS_XZ*CHUNK_W < (1U << PLANE_COORD_BITS) &&
-              MAX_SUB_Y*8 < (1U << PLANE_COORD_BITS), "packed cache coordinates exceed range");
+static_assert(MAX_COLS_XZ*CHUNK_W <= (1U << PLANE_COORD_BITS) &&
+              MAX_SUB_Y*8 <= 32, "packed cache coordinates exceed range");
 static inline __attribute__((always_inline)) PlaneCacheWord planeVoxelKey(int m,int n,int y) {
+#if defined(ENGINE_BROWSER_LIMITS)
   return (PlaneCacheWord(m) << (8 + 2*PLANE_COORD_BITS)) |
          (PlaneCacheWord(n) << (8 + PLANE_COORD_BITS)) | (PlaneCacheWord(y) << 8);
+#else
+  // 9 + 9 horizontal bits, 5 vertical bits, 8 material bits.
+  return (PlaneCacheWord(m) << 22) | (PlaneCacheWord(n) << 13) | (PlaneCacheWord(y) << 8);
+#endif
 }
 
 #if defined(ENGINE_BROWSER_LIMITS)
@@ -1610,7 +1611,7 @@ struct PlaneLane {
   RayStepCount steps;
   PlaneResume resume;
 };
-static_assert(sizeof(PlaneLane)==(sizeof(PlaneResume)==1?32:36), "unexpected lane layout");
+static_assert(sizeof(PlaneLane)<=36, "unexpected lane layout");
 static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
 static PlaneLane *plane_lanesAoS=nullptr;
 static unsigned plane_lane_capacityAoS=0;

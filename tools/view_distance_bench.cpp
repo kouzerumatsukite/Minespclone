@@ -77,7 +77,11 @@ static bool runCase(int cols, int steps, bool view) {
       "holes=%u peak=%u first_unknown_peak=%u loads=%u evictions=%u shifts=%u turn_ms=%lu "
       "median_us=%.1f p95_us=%.1f max_us=%.1f hash=%llu\n",
       cols, steps, view ? "view" : "nearby", active_pool_slots, allocated_pool_capacity,
+#if defined(MINESPCLONE_VIEW_PROFILES)
+      (unsigned)worldWindowBytes(cols),
+#else
       (unsigned)(sizeof(world_cols) + sizeof(world_fail) + sizeof(res_col_sum) + sizeof(res_first_unknown) + sizeof(res_evicted)),
+#endif
       (unsigned)(allocated_pool_capacity * sizeof(SubChunk)), holes, peak_holes, unknown_peak,
       (unsigned)(pool_diag_loads - loads0), (unsigned)(pool_diag_evictions - evict0),
       shifts, (unsigned long)res_metrics.turn_fill_last_ms,

@@ -399,7 +399,7 @@ static void saveProgressRefresh(unsigned overall,bool redrawMap=true){
   platformVisitRegionFiles(dir,saveMapBuildVisitor,nullptr);
   // RAM-resident edits are red and remain visible over other stages when map
   // aggregation causes multiple chunk columns to share a pixel.
-  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+  for(int cz=0;world_cols && cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
     const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
@@ -531,7 +531,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_DISCOVERY,
     platformVisitRegionFiles(dir_path,saveDiscoveryVisitor,&discovery));
   unsigned dirtyColumns=0;
-  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+  for(int cz=0;world_cols && cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
     const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;++dirtyColumns;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     const int32_t rx=regionstore::regionCoord(gx),rz=regionstore::regionCoord(gz);
@@ -552,7 +552,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     platformVisitRegionFiles(dir_path,saveMapBuildVisitor,&build));
   // Resident edits are drawn last so red remains the highest-priority status
   // when adaptive scaling merges several chunk columns into one map pixel.
-  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+  for(int cz=0;world_cols && cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
     const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
@@ -576,17 +576,15 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
 
   // Saving phase starts only after discovery is complete. Flush resident dirty
   // columns nearest the player first, changing their map cells red -> orange.
-  bool visited[MAX_COLS_XZ][MAX_COLS_XZ]={};
   const float playerCx=player.x/8.0f,playerCz=player.z/8.0f;
   for(unsigned n=0;n<dirtyColumns;++n){
     int bestX=-1,bestZ=-1;float bestDist=1.0e30f;
     for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-      if(visited[cz][cx]||!getRingColumn(cx,cz).dirty)continue;
+      if(!getRingColumn(cx,cz).dirty)continue;
       const float dx=cx-playerCx,dz=cz-playerCz,d=dx*dx+dz*dz;
       if(bestX<0||d<bestDist){bestX=cx;bestZ=cz;bestDist=d;}
     }
     if(bestX<0)break;
-    visited[bestZ][bestX]=true;
     static bool columnSaved=false;
     MINESPCLONE_STACK_PROBE(MinespcloneDiag::STAGE_STACK_PROBE_SAVE_COLUMN_FLUSH,
                             columnSaved = saveColumnIfDirty(bestX,bestZ));

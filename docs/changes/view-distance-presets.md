@@ -8,19 +8,19 @@ control ray steps, window width, pool choice and the relevant loading
 switches. Existing settings migrate to Custom and world save formats stay
 unchanged.
 
-The current engine limits device rays to 255 steps and the window to its
-compiled capacity. Wider windows and longer device rays require the
-outstanding engine handoff. The menu reports effective values and pool
-estimates, and world startup logs the actual allocation.
+The selector uses the merged engine's runtime metadata planner and supports
+512-step requests and wide windows. Manual pool requests use 16-bit storage.
+Continue preserves the saved world width. Startup logs actual allocation.
 
 ## Validation
 
 - Host resolver and device configuration/menu regression tests.
 - TFT and OLED snapshots reviewed for the added rows and locked settings.
 - Render Lab and device simulator WebAssembly builds completed.
-- Native save round-trip passed. Host residency benchmark matched main
-  across 24 cases; browser-limit host runs covered 17/128, 33/256 and 63/512.
-- WebAssembly built identically to main. The existing native diagnostic
-  assertion fails on both revisions. The full host suites also encounter
-  Windows storage-test failures present on main.
+- Native save round-trip passed. Host residency benchmark matched the original baseline
+  across 24 cases, including framebuffer hashes and streaming counters.
+  Integrated host median frame-time ratio was 1.063 in one run.
+- Both WebAssembly builds passed. The full host suites encounter Windows
+  filesystem and diagnostic failures also observed on the original baseline.
+- TFT, OLED and dual-display device-host smoke tests passed.
 - Firmware compilation and physical device validation remain pending.

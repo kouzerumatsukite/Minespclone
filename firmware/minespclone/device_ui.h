@@ -523,7 +523,7 @@ static AppState menuStateForPage(MenuPageId page) {
 
 static MenuItemId menuTftItemIdForIndex(int index) {
   if (index < 0) return MENU_ITEM_NONE;
-  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return menuPageItemAt(def, index); }
+  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def, renderer_mode == 1)) return menuPageItemAt(def, index); }
   switch (app_state) {
     case STATE_MENU_LOG_FILES:
       if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : (index == 1 ? MENU_ITEM_LOG_FILES_BACK : MENU_ITEM_NONE);
@@ -705,7 +705,7 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
       continue;
     }
     if (id == MENU_ITEM_ENGINE_SLAB_POOL && i == (int)menu_cursor) {
-      menuSetTftDescription(window[i - base], menuPoolHint(id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE));
+      menuSetTftDescription(window[i - base], menuViewHint());
       continue;
     }
     if ((id == MENU_ITEM_VIEW_DISTANCE || id == MENU_ITEM_NEW_WORLD_HORIZ_SIZE ||
@@ -724,7 +724,7 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
 
 
 static int menuItemCountForState() {
-  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return def.count; }
+  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def, renderer_mode == 1)) return def.count; }
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
   if (app_state == STATE_MENU_OLED2_SETTINGS) return oled2::menuRowCount() + (oled2::menu_page == oled2::PAGE_MAIN ? 2 : 0);   // V63ia, V63ia
   return 0;
@@ -835,7 +835,11 @@ MENU_ACT(maNwWater) {
 }
 MENU_ACT(maNwStart) {
   if (!in.select) return;
-  viewApplyConfig();
+  if (!viewPrepareWorld()) {
+    platformLog("Cannot create world: insufficient memory for the selected view distance\n");
+    menuRedraw();
+    return;
+  }
   generatorVersion = CURRENT_GENERATOR;
   if (!initNewWorld()) {
     platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
@@ -849,13 +853,19 @@ MENU_ACT(maNwStart) {
   }
 }
 // Engine
-MENU_VAL(mvEnPool) { if (cfg.max_pool_slots) return MENU_FMT("%u slots", (unsigned)cfg.max_pool_slots); return MENU_FMT("Auto"); }
+MENU_VAL(mvEnPool) {
+  const ViewResolution r = viewDeviceResolution();
+  const unsigned pool = view_selection.preset == VIEW_CUSTOM ? r.requested.pool : r.effective.pool;
+  if (!pool) return MENU_FMT("Auto ~%u", r.pool_slots);
+  return pool == r.pool_slots ? MENU_FMT("%u slots", pool) : MENU_FMT("%u/~%u", pool, r.pool_slots);
+}
 MENU_ACT(maEnPool) {
   if (view_selection.preset != VIEW_CUSTOM) return;
   int next = (int)view_selection.custom.pool + (in.delta < 0 ? -4 : 4);
-  if (!view_selection.custom.pool) next = in.delta < 0 ? MAX_MANUAL_POOL : 24;
-  else if (next < 24 || next > MAX_MANUAL_POOL) next = 0;
-  view_selection.custom.pool = (uint8_t)next;
+  const int limit = activeMaxPoolSlots();
+  if (!view_selection.custom.pool) next = in.delta < 0 ? limit : 24;
+  else if (next < 24 || next > limit) next = 0;
+  view_selection.custom.pool = (uint16_t)next;
   menuViewSave();
 }
 MENU_VAL(mvEnCache) { return MENU_FMT("%u", (unsigned)regionstore::configuredCache()); }
@@ -949,11 +959,20 @@ MENU_ACT(maRnTexCache) {
 }
 MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
-MENU_VAL(mvRnRenderer) { return renderer_mode == 2 ? MENU_STR("Plane SoA") : MENU_STR("Plane AoS"); }
+MENU_VAL(mvRnRenderer) {
+  return renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") :
+         renderer_mode == 1 ? MENU_STR("Y-Sweep") : MENU_STR("HDDA");
+}
 MENU_ACT(maRnRenderer) {
-  (void)in;
-  renderer_mode = renderer_mode == 2 ? 3 : 2;
-  vertical_sweep = false; lcd_interlace_phase = 0; saveConfig(); menuRedraw();
+  deviceSelectRenderer((renderer_mode + (in.delta < 0 ? 3U : 1U)) % 4U);
+  lcd_interlace_phase = 0; saveConfig(); menuRedraw();
+}
+MENU_VAL(mvRnPacket) { return MENU_FMT("%u", (unsigned)plane_width); }
+MENU_ACT(maRnPacket) {
+  if (renderer_mode != 1) return;
+  const unsigned w = plane_width;
+  saved_sweep_width = plane_width = in.delta < 0 ? (w == 4 ? 128 : w / 2) : (w == 128 ? 4 : w * 2);
+  lcd_interlace_phase = 0; saveConfig(); menuRedraw();
 }
 // Display
 MENU_VAL(mvDpOutput) { outputModeName(output_mode, b, (unsigned)n); return b; }
@@ -1344,6 +1363,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_TEX_CACHE, mvRnTexCache, maRnTexCache, nullptr },
   { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
+  { MENU_ITEM_RENDER_PACKET_RAYS, mvRnPacket, maRnPacket, nullptr },
   { MENU_ITEM_DISPLAY_OUTPUT_MODE, mvDpOutput, maDpOutput, nullptr },
   { MENU_ITEM_DISPLAY_INTERLACE, mvDpInterlace, maDpInterlace, nullptr },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, mvDpBright, maDpBright, nullptr },
@@ -2182,6 +2202,11 @@ static void dispatchSerialRemotePacket(const char* pkt, uint32_t now, bool in_ga
   }
   if (pkt[0] == 'R' && pkt[1] == ':' && deviceRendererAllowed(pkt[2] - '0') && pkt[3] == '\0') {
     requested_renderer = pkt[2] - '0';
+    return;
+  }
+  if (pkt[0] == 'W' && pkt[1] == ':') {
+    unsigned w = 0; char extra;
+    if (sscanf(pkt + 2, "%u%c", &w, &extra) == 1 && validPlaneWidth(w)) requested_sweep_width = w;
     return;
   }
   if (pkt[0] == 'T' && pkt[1] == '\0') {

@@ -1,5 +1,14 @@
 #pragma once
 
+// Arduino ESP32 exposes the initialized external heap through ESP-IDF.
+#if defined(MINESPCLONE_TEST_PSRAM) && defined(MINESPCLONE_TEST_HOOKS)
+#define MINESPCLONE_PSRAM_HEAP 1
+#elif defined(ESP32) && defined(ARDUINO_ARCH_ESP32) && !defined(MINESPCLONE_NOSDK32)
+#include <esp_heap_caps.h>
+#define MINESPCLONE_PSRAM_HEAP 1
+#else
+#define MINESPCLONE_PSRAM_HEAP 0
+#endif
 #include "platform_flash.h"
 #include "iram_tiers.h"
 // World residency, pool, voxel access, streaming and lifecycle; requires shared engine state.
@@ -41,6 +50,28 @@ static uint32_t stream_budget_cuts = 0;                                  // tick
 
 static SubChunk   *subchunk_pool = nullptr;
 static int         allocated_pool_capacity = 0;
+// Placement is selected before world initialization. Ordinary free() also
+// releases ESP-IDF capability allocations.
+enum WorldPoolPlacement { WORLD_POOL_INTERNAL, WORLD_POOL_PREFER_PSRAM };
+static WorldPoolPlacement world_pool_placement = WORLD_POOL_INTERNAL;
+static bool pool_in_psram = false;
+static int world_requested_pool_slots = -1; // -1 uses the legacy configuration byte
+static size_t worldPsramFreeBytes() {
+#if MINESPCLONE_PSRAM_HEAP
+  return heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+  return 0;
+#endif
+}
+static size_t worldPsramLargestBlock() {
+#if MINESPCLONE_PSRAM_HEAP
+  return heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+#else
+  return 0;
+#endif
+}
+static bool worldPoolUsesPsram() { return pool_in_psram; }
+static void worldSetPoolPlacement(WorldPoolPlacement placement) { world_pool_placement=placement; }
 // Optional sidecar: 64 X masks + 64 Z masks per physical pool slot.
 
 // Test seams: compiled only when MINESPCLONE_TEST_HOOKS is defined (never in firmware builds).
@@ -332,7 +363,11 @@ static void poolResetFree() {
   for(int i=0;i<active_pool_slots;++i) pool_free_words[i>>5]|=1U<<(i&31);
   pool_free_count=active_pool_slots;
 }
-static ChunkColumn world_cols[MAX_COLS_XZ][MAX_COLS_XZ];
+static ChunkColumn *world_cols = nullptr;
+static uint8_t *world_fail = nullptr;
+static uint8_t *world_cone = nullptr;
+static void *world_window_memory = nullptr;
+static int world_window_capacity = 0;
 
 static int32_t stream_offset_x = 0;
 static int32_t stream_offset_z = 0;
@@ -492,7 +527,7 @@ static inline ChunkColumn & IRAM_TIER2 getRingColumn(int cx, int cz) {
   int rz = cz + ring_origin_cz;
   while (rz >= active_cols_xz) rz -= active_cols_xz;
   while (rz < 0) rz += active_cols_xz;
-  return world_cols[rz][rx];
+  return world_cols[(rz) * active_cols_xz + (rx)];
 }
 #include "residency.h"   // V64a (R0): residency metrics; needs getRingColumn()
 
@@ -505,7 +540,7 @@ static inline ChunkColumn & IRAM_TIER2 getRingColumn(int cx, int cz) {
 // interval doubling 1 s -> 30 s while retries fail and resetting when one succeeds.
 static constexpr uint8_t  FAILBIT_VICTIM = 0x10;
 static constexpr uint32_t FAIL_RETRY_MIN_MS = 1000UL, FAIL_RETRY_MAX_MS = 30000UL, VICTIM_BLOCK_MS = 30000UL;
-static uint8_t  world_fail[MAX_COLS_XZ][MAX_COLS_XZ];
+
 static uint16_t world_fail_count = 0;          // number of failed sub-chunks across the window
 static uint32_t world_retry_next_ms = 0, world_retry_interval_ms = FAIL_RETRY_MIN_MS;
 static uint16_t world_retry_cursor = 0;
@@ -517,7 +552,7 @@ static inline uint8_t &chunkFailByte(int cx, int cz) {
   int rz = (cz + ring_origin_cz) % active_cols_xz;
   if (rx < 0) rx += active_cols_xz;
   if (rz < 0) rz += active_cols_xz;
-  return world_fail[rz][rx];
+  return world_fail[(rz) * active_cols_xz + (rx)];
 }
 static inline bool chunkFailed(int cx, int sy, int cz) { return (chunkFailByte(cx, cz) >> sy) & 1U; }
 static inline void chunkFailSet(int cx, int sy, int cz) {
@@ -548,11 +583,11 @@ static inline void chunkVictimBlock(int cx, int cz) {
 // Victim blocks expire as a group, so M columns with a bad flush cost at most M save attempts per 30 s.
 static void chunkVictimExpire(uint32_t now) {
   if (!world_victim_blocks || (int32_t)(now - world_victim_expire_ms) < 0) return;
-  for (int rz = 0; rz < MAX_COLS_XZ; ++rz) for (int rx = 0; rx < MAX_COLS_XZ; ++rx) world_fail[rz][rx] &= (uint8_t)~FAILBIT_VICTIM;
+  for (int rz = 0; rz < active_cols_xz; ++rz) for (int rx = 0; rx < active_cols_xz; ++rx) world_fail[(rz) * active_cols_xz + (rx)] &= (uint8_t)~FAILBIT_VICTIM;
   world_victim_blocks = false;
 }
 static void chunkFailResetAll() {
-  memset(world_fail, 0, sizeof(world_fail));
+  if (world_fail) memset(world_fail, 0, window_columns);
   world_fail_count = 0; world_retry_cursor = 0; world_retry_next_ms = 0; world_retry_interval_ms = FAIL_RETRY_MIN_MS;
   world_victim_blocks = false;
 }
@@ -761,7 +796,7 @@ static void rebuildRenderYBounds() {
   if(renderer_mode==1 || !subchunk_pool) return;
   uint32_t mask=0;
   for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx) {
-    const ChunkColumn &col=world_cols[cz][cx];
+    const ChunkColumn &col=world_cols[(cz) * active_cols_xz + (cx)];
     for(int sy=0;sy<active_world_h/8;++sy) if(col.nonempty_mask&(1U<<sy))
       mask |= uint32_t(subchunk_pool[col.slot_idx[sy]].y_summary)<<(sy*8);
   }
@@ -914,20 +949,16 @@ static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,in
 // Shutdown-only reclamation after every resident dirty column has been
 // persisted to the LittleFS overlay. The save path no longer needs voxel data,
 // but metadata commit and region compaction still need the player/world scalars.
+static void worldReleaseWindow();
 static void releaseWorldMemoryAfterSave() {
   chunkFailResetAll();
   releasePlaneLanes();
   free(subchunk_pool);
   subchunk_pool=nullptr;
   active_pool_slots=allocated_pool_capacity=0;
+  pool_in_psram=false;
   poolResetFree();
-  for(int cz=0;cz<MAX_COLS_XZ;++cz)for(int cx=0;cx<MAX_COLS_XZ;++cx){
-    ChunkColumn& col=world_cols[cz][cx];
-    col.nonempty_mask=0;
-    col.dirty=0;
-    col.residency=0;
-    for(int sy=0;sy<MAX_SUB_Y;++sy)col.slot_idx[sy]=INVALID_SLOT;
-  }
+  worldReleaseWindow();
   rebuildRenderYBounds();
   platformLog("[Pool] Released voxel and renderer working memory after overlay flush\n");
 }
@@ -1506,7 +1537,7 @@ static constexpr float RES_CONE_MARGIN_SIN = 0.34289781f;
 struct StreamOrder {
   int bmin_x, bmax_x, bmin_y, bmax_y, bmin_z, bmax_z;
   bool summaries;
-  uint8_t cone[MAX_COLS_XZ * MAX_COLS_XZ];
+  uint8_t *cone;
 };
 static void streamOrderPrepare(StreamOrder &o, int pcx, int pcz) {
   worldPlayerProtectionBounds(o.bmin_x, o.bmax_x, o.bmin_y, o.bmax_y, o.bmin_z, o.bmax_z);
@@ -1532,6 +1563,8 @@ static void streamOrderPrepare(StreamOrder &o, int pcx, int pcz) {
   const int64_t c2 = (int64_t)(ch * ch * 1048576.0f);           // cos^2 in Q20
   const int32_t fx = (int32_t)(cosf(player.yaw) * 1024.0f), fz = (int32_t)(sinf(player.yaw) * 1024.0f);
   const int32_t ex = (int32_t)(player.x * 2.0f), ez = (int32_t)(player.z * 2.0f);   // half blocks
+  o.cone = world_cone;
+  memset(o.cone, 0, (window_columns + 7) / 8);
   for (int cz = 0; cz < active_cols_xz; ++cz) {
     for (int cx = 0; cx < active_cols_xz; ++cx) {
       uint8_t in = 1;
@@ -1542,7 +1575,8 @@ static void streamOrderPrepare(StreamOrder &o, int pcx, int pcz) {
         const int64_t rhs = ((int64_t)dx * dx + (int64_t)dz * dz) * c2; // |c|^2 cos^2(half), Q20
         in = ch >= 0.0f ? (uint8_t)(dot > 0 && lhs >= rhs) : (uint8_t)(dot >= 0 || lhs <= rhs);
       }
-      o.cone[cz * MAX_COLS_XZ + cx] = in;
+      const unsigned i = cz * active_cols_xz + cx;
+      if (in) o.cone[i >> 3] |= (uint8_t)(1U << (i & 7));
     }
   }
 }
@@ -1550,7 +1584,8 @@ static inline uint8_t streamOrderClass(const StreamOrder &o, int cx, int sy, int
   if (worldSubChunkProtectsPlayer(cx, sy, cz, o.bmin_x, o.bmax_x, o.bmin_y, o.bmax_y, o.bmin_z, o.bmax_z))
     return RES_CLASS_BUBBLE;
   if ((res_features & RES_F_DEMAND) && resFirstUnknownAt(cx, cz, sy)) return RES_CLASS_DEMAND;
-  if (!o.cone[cz * MAX_COLS_XZ + cx]) return RES_CLASS_REST;
+  const unsigned i = cz * active_cols_xz + cx;
+  if (!(o.cone[i >> 3] & (1U << (i & 7)))) return RES_CLASS_REST;
   if (!o.summaries) return RES_CLASS_CONE_SURFACE;                // no summary yet: treat as surface
   const ResColumnSummary &s = resSummary(cx, cz);
   if (s.top == RES_SUM_NONE) return RES_CLASS_CONE_SURFACE;
@@ -1778,30 +1813,154 @@ static inline int worldPoolWindowLimit(int cols, int sub_y) {
   const int n = cols * cols * sub_y;
   return n + (n + 1) / 2 + RESERVED_EDIT_SLOTS;
 }
-static bool tryAllocatePoolBuffer(int slots, SubChunk *&out) {
-  out = nullptr;
-  if (slots < 1) return false;
-  const size_t bytes = (size_t)slots * sizeof(SubChunk);
-  const size_t floor = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;   // V63fu: + grey OLED
-  if ((size_t)worldFreeHeap() < bytes + floor) return false;
-
-  SubChunk *candidate = (SubChunk *)malloc(bytes);
-  if (!candidate) return false;
-  if ((size_t)worldFreeHeap() < floor) {
+// Metadata and fallback pools stay in byte-addressable internal RAM on ESP32.
+static void *worldInternalAllocate(size_t bytes) {
+#if MINESPCLONE_PSRAM_HEAP
+  return heap_caps_malloc(bytes,MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+#else
+  return malloc(bytes);
+#endif
+}
+static bool tryAllocatePoolBuffer(int slots, SubChunk *&out, bool &external) {
+  out=nullptr; external=false;
+  if (slots<1) return false;
+  const size_t bytes=(size_t)slots*sizeof(SubChunk);
+  const size_t floor=(size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES+pool_display_reserve;
+  if ((size_t)worldFreeHeap()<floor) return false;
+#if MINESPCLONE_PSRAM_HEAP
+  if (world_pool_placement==WORLD_POOL_PREFER_PSRAM && worldPsramLargestBlock()>=bytes) {
+    SubChunk *candidate=(SubChunk*)heap_caps_malloc(bytes,MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    if (candidate && (size_t)worldFreeHeap()>=floor) { out=candidate; external=true; return true; }
     free(candidate);
-    return false;
   }
-  out = candidate;
+#endif
+  if ((size_t)worldFreeHeap()<bytes+floor) return false;
+  SubChunk *candidate=(SubChunk*)worldInternalAllocate(bytes);
+  if (!candidate) return false;
+  if ((size_t)worldFreeHeap()<floor) { free(candidate); return false; }
+  out=candidate;
   return true;
+}
+
+// One allocation owns all window-local metadata and the streaming scratch cone.
+// Pool slots and their identities remain independent of the window allocation.
+static size_t worldWindowBytes(int cols) {
+  if (cols < 4 || cols > MAX_COLS_XZ) return 0;
+  const size_t n=(size_t)cols*cols;
+  return n*(sizeof(ChunkColumn)+sizeof(ResColumnSummary)+1)
+       + 4*((n*MAX_SUB_Y+7)/8) + (n+7)/8;
+}
+static void *worldAllocateWindow(size_t bytes) {
+#if defined(ENGINE_BROWSER_LIMITS)
+  return browserWindowAllocate(bytes);
+#else
+  return worldInternalAllocate(bytes);
+#endif
+}
+static void worldFreeWindow(void *p) {
+#if defined(ENGINE_BROWSER_LIMITS)
+  browserWindowFree(p);
+#else
+  free(p);
+#endif
+}
+static void worldInstallWindow(void *memory, int cols) {
+  worldFreeWindow(world_window_memory);
+  world_window_memory=memory; world_window_capacity=cols;
+  window_columns=(size_t)cols*cols;
+  window_bitmap_bytes=(window_columns*MAX_SUB_Y+7)/8;
+  uint8_t *p=(uint8_t*)memory;
+  world_cols=(ChunkColumn*)p; p+=window_columns*sizeof(ChunkColumn);
+  res_col_sum=(ResColumnSummary*)p; p+=window_columns*sizeof(ResColumnSummary);
+  world_fail=p; p+=window_columns;
+  res_first_unknown=p; p+=window_bitmap_bytes;
+  for (unsigned i=0;i<3;++i) { res_evicted[i]=p; p+=window_bitmap_bytes; }
+  world_cone=p;
+}
+static void worldReleaseWindow() {
+  worldFreeWindow(world_window_memory); world_window_memory=nullptr; world_window_capacity=0;
+  world_cols=nullptr; world_fail=nullptr; world_cone=nullptr;
+  res_col_sum=nullptr; res_first_unknown=nullptr;
+  for (unsigned i=0;i<3;++i) res_evicted[i]=nullptr;
+  window_columns=window_bitmap_bytes=0;
+}
+
+// Call at a frame boundary. Window and pool choices take effect on the next
+// world initialization. Continue retains the saved window width.
+struct WorldViewDistance {
+  RayStepCount ray_steps;
+  uint8_t window_cols;
+  uint16_t pool_slots; // 0 = automatic
+  bool view_order, ray_demand, view_eviction;
+  WorldPoolPlacement placement;
+};
+static bool worldApplyViewDistance(const WorldViewDistance &request, bool new_world) {
+#if defined(ENGINE_BROWSER_LIMITS)
+  const unsigned max_steps=MAX_RAY_STEPS;
+#else
+  const unsigned max_steps=MAX_DEVICE_RAY_STEPS;
+#endif
+  if (request.ray_steps<24 || request.ray_steps>max_steps ||
+      !worldWindowBytes(request.window_cols) ||
+      (request.pool_slots && (request.pool_slots<16 || request.pool_slots>activeMaxPoolSlots())) ||
+      (request.placement!=WORLD_POOL_INTERNAL && request.placement!=WORLD_POOL_PREFER_PSRAM)) return false;
+  cfg.max_ray_steps=request.ray_steps;
+  if (new_world) cfg.cols_xz=request.window_cols;
+  world_requested_pool_slots=request.pool_slots;
+  worldSetPoolPlacement(request.placement);
+  stream_order_view=request.view_order;
+  res_features=(uint8_t)((res_features & ~(RES_F_DEMAND | RES_F_EVICT_VIEW)) |
+                 (request.ray_demand ? RES_F_DEMAND : 0) |
+                 (request.view_eviction ? RES_F_EVICT_VIEW : 0));
+  if (res_first_unknown) memset(res_first_unknown,0,window_bitmap_bytes);
+  res_first_unknown_count=0;
+  return true;
+}
+
+// Estimate a fresh allocation using caller-supplied region budgets. The
+// allocator remains authoritative because fragmentation can change meanwhile.
+struct WorldViewPlan {
+  uint8_t cols;
+  uint16_t slots;
+  size_t metadata_bytes;
+  bool width_limited, pool_limited;
+};
+static WorldViewPlan worldPlanViewDistance(const WorldViewDistance &request,
+    size_t internal_free, size_t internal_largest, size_t external_largest, size_t reserve) {
+  WorldViewPlan plan={0,0,0,true,true};
+  if (!worldWindowBytes(request.window_cols) || internal_free<reserve) return plan;
+  for (int cols=request.window_cols;cols>=4;--cols) {
+    const size_t metadata=worldWindowBytes(cols);
+    if (metadata>internal_largest || metadata>internal_free-reserve) continue;
+    size_t internal=internal_free-reserve-metadata;
+    if (internal>internal_largest) internal=internal_largest;
+    size_t usable=internal;
+    if (request.placement==WORLD_POOL_PREFER_PSRAM && external_largest>usable) usable=external_largest;
+    int slots=(int)(usable/sizeof(SubChunk));
+    int limit=worldPoolWindowLimit(cols,MAX_SUB_Y);
+    if (limit>activeMaxPoolSlots()) limit=activeMaxPoolSlots();
+    if (request.pool_slots && limit>request.pool_slots) limit=request.pool_slots;
+    if (slots>limit) slots=limit;
+    if (slots<16) continue;
+    plan.cols=cols; plan.slots=slots; plan.metadata_bytes=metadata;
+    plan.width_limited=cols!=request.window_cols;
+    plan.pool_limited=request.pool_slots && slots<request.pool_slots;
+    return plan;
+  }
+  return plan;
+}
+static bool worldAllocationFailed() {
+  // A caller may have already released the old pool during shutdown.
+  if (!subchunk_pool) {
+    active_pool_slots=allocated_pool_capacity=0; pool_in_psram=false; poolResetFree();
+  }
+  return false;
 }
 
 static bool resetPoolAndGrid() {
 #if MINESPCLONE_GEN_JOBS
   worldGenJobsReset();                                  // V63fn: no result of the old world may land in the new one
 #endif
-  chunkFailResetAll();
-  resReset();                                           // V64a: residency metrics start over with the world
-  memset(world_region_log_seen,0,sizeof(world_region_log_seen));world_region_log_next=0;
   cfg.world_h=32;
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
   // ESP8266's restored 8 KiB floor is shared by allocation and emergency
@@ -1810,29 +1969,50 @@ static bool resetPoolAndGrid() {
   if (pool_display_reserve)
     platformLog("[Pool] holding %u B for grey OLED gameplay\n", (unsigned)pool_display_reserve);
   const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;
-  const size_t available = (size_t)worldFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
+  const size_t available = (size_t)worldFreeHeap() + (pool_in_psram ? 0 : (size_t)allocated_pool_capacity * sizeof(SubChunk));
   const int max_pool = activeMaxPoolSlots();
   int limit = worldPoolWindowLimit(cfg.cols_xz, cfg.world_h >> 3);
   if(limit > max_pool) limit = max_pool;
-  int target = cfg.max_pool_slots ? cfg.max_pool_slots : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
+  const int requested=world_requested_pool_slots>=0 ? world_requested_pool_slots : cfg.max_pool_slots;
+  int target = requested ? requested : (available > reserve ? (available-reserve)/sizeof(SubChunk) : 0);
 #ifdef ENGINE_BROWSER_LIMITS
   target = browserPoolSlots;
+#else
+  if (!requested && world_pool_placement==WORLD_POOL_PREFER_PSRAM) {
+    const size_t external=worldPsramFreeBytes()+(pool_in_psram ? (size_t)allocated_pool_capacity*sizeof(SubChunk) : 0);
+    if (external/sizeof(SubChunk)>(size_t)target) target=(int)(external/sizeof(SubChunk));
+  }
 #endif
   if(target > limit) target=limit;
   if(target > max_pool) target=max_pool;
+
+  const size_t window_bytes=worldWindowBytes(cfg.cols_xz);
+  if (!window_bytes) return worldAllocationFailed();
+  void *new_window=nullptr;
+  if (world_window_capacity != cfg.cols_xz || !world_window_memory) {
+    // Keep the previous world intact until every replacement allocation succeeds.
+    if ((size_t)worldFreeHeap() < window_bytes + reserve) return worldAllocationFailed();
+    new_window=worldAllocateWindow(window_bytes);
+    if (!new_window) return worldAllocationFailed();
+    memset(new_window,0,window_bytes);
+  }
 
   // Allocate before touching the current pool or world grid. If a resize fails,
   // retain a usable existing pool rather than converting a working world to 0/0.
   SubChunk *candidate = nullptr;
   int candidate_capacity = 0;
+  bool candidate_external=pool_in_psram;
   if(subchunk_pool && allocated_pool_capacity >= 16) {
-    if(target <= allocated_pool_capacity) {
+    const bool prefer_external=world_pool_placement==WORLD_POOL_PREFER_PSRAM &&
+      worldPsramLargestBlock()>=(size_t)target*sizeof(SubChunk);
+    const bool placement_matches=pool_in_psram ? world_pool_placement==WORLD_POOL_PREFER_PSRAM : !prefer_external;
+    if(target <= allocated_pool_capacity && placement_matches) {
       candidate = subchunk_pool;
       candidate_capacity = allocated_pool_capacity;
     } else {
       int attempt = target;
       while(attempt >= 16) {
-        if(tryAllocatePoolBuffer(attempt, candidate)) {
+        if(tryAllocatePoolBuffer(attempt, candidate, candidate_external)) {
           candidate_capacity=attempt;
           break;
         }
@@ -1841,13 +2021,14 @@ static bool resetPoolAndGrid() {
       if(!candidate) {
         candidate = subchunk_pool;
         candidate_capacity = allocated_pool_capacity;
+        candidate_external=pool_in_psram;
         platformLog("[Pool] Resize failed; retaining %d existing slots\n", candidate_capacity);
       }
     }
   } else {
     int attempt=target;
     while(attempt>=16) {
-      if(tryAllocatePoolBuffer(attempt, candidate)) {
+      if(tryAllocatePoolBuffer(attempt, candidate, candidate_external)) {
         candidate_capacity=attempt;
         break;
       }
@@ -1857,17 +2038,21 @@ static bool resetPoolAndGrid() {
 
   if(!candidate || candidate_capacity < 16) {
     if(candidate && candidate != subchunk_pool) free(candidate);
-    active_pool_slots=0;
-    poolResetFree();
+    worldFreeWindow(new_window);
     platformLog("[Pool] Allocation failed: need at least 16 slots, target %d, heap %u B\n",
                 target, (unsigned)platformFreeHeap());
-    return false;
+    return worldAllocationFailed();
   }
 
+  if (new_window) worldInstallWindow(new_window, cfg.cols_xz);
+  chunkFailResetAll();
+  resReset();
+  memset(world_region_log_seen,0,sizeof(world_region_log_seen));world_region_log_next=0;
   if(candidate != subchunk_pool) {
     free(subchunk_pool);
     subchunk_pool=candidate;
     allocated_pool_capacity=candidate_capacity;
+    pool_in_psram=candidate_external;
   }
   active_pool_slots = target >= 16 ? (target < allocated_pool_capacity ? target : allocated_pool_capacity)
                                    : (allocated_pool_capacity < limit ? allocated_pool_capacity : limit);
@@ -1875,6 +2060,8 @@ static bool resetPoolAndGrid() {
     platformLog("[Pool] Allocation failed: active capacity %d\n", active_pool_slots);
     return false;
   }
+  platformLog("[Pool] placement=%s; external free=%u B largest=%u B\n",
+              pool_in_psram ? "PSRAM" : "internal", (unsigned)worldPsramFreeBytes(), (unsigned)worldPsramLargestBlock());
   platformLog("[Pool] %d/%d slots; %u B/slot; %u B allocated (%u KB); heap %u B\n",
               active_pool_slots, allocated_pool_capacity, (unsigned)sizeof(SubChunk),
               (unsigned)(allocated_pool_capacity * sizeof(SubChunk)),
@@ -1889,13 +2076,13 @@ static bool resetPoolAndGrid() {
 
   poolResetFree();
   worldPoolDiagReset();
-  for (int cz = 0; cz < MAX_COLS_XZ; cz++) {
-    for (int cx = 0; cx < MAX_COLS_XZ; cx++) {
-      world_cols[cz][cx].nonempty_mask = 0;
-      world_cols[cz][cx].dirty = 0;
-      world_cols[cz][cx].residency = 0;
+  for (int cz = 0; cz < active_cols_xz; cz++) {
+    for (int cx = 0; cx < active_cols_xz; cx++) {
+      world_cols[(cz) * active_cols_xz + (cx)].nonempty_mask = 0;
+      world_cols[(cz) * active_cols_xz + (cx)].dirty = 0;
+      world_cols[(cz) * active_cols_xz + (cx)].residency = 0;
       for (int sy = 0; sy < MAX_SUB_Y; sy++) {
-        world_cols[cz][cx].slot_idx[sy] = INVALID_SLOT;
+        world_cols[(cz) * active_cols_xz + (cx)].slot_idx[sy] = INVALID_SLOT;
       }
     }
   }
@@ -1908,10 +2095,11 @@ static bool resetPoolAndGrid() {
 // with Log to Flash on); a manual pool that already has its cap cannot grow, so it is left alone.
 static bool worldRegrowPoolForSpawn() {
   if (!spawn_preload_pool_short || !world_pool_release_hook) return false;
-  if (cfg.max_pool_slots && active_pool_slots >= (int)cfg.max_pool_slots) return false;
+  const int requested=world_requested_pool_slots>=0 ? world_requested_pool_slots : cfg.max_pool_slots;
+  if (requested && active_pool_slots >= requested) return false;
   const int before = active_pool_slots;
   if (!world_pool_release_hook()) return false;
-  free(subchunk_pool); subchunk_pool = nullptr; allocated_pool_capacity = 0; active_pool_slots = 0;
+  free(subchunk_pool); subchunk_pool = nullptr; allocated_pool_capacity = 0; active_pool_slots = 0; pool_in_psram=false;
   if (!resetPoolAndGrid()) return false;
   platformLog("[Pool] regrown for the spawn area: %d -> %d slots\n", before, active_pool_slots);
   return active_pool_slots > before;

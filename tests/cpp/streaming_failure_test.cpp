@@ -497,8 +497,8 @@ static void stressVictims() {
 
 static int recountFailBits() {
   int n = 0;
-  for (int rz = 0; rz < MAX_COLS_XZ; ++rz) for (int rx = 0; rx < MAX_COLS_XZ; ++rx)
-    for (int sy = 0; sy < 4; ++sy) if ((world_fail[rz][rx] >> sy) & 1U) ++n;
+  for (int rz = 0; rz < active_cols_xz; ++rz) for (int rx = 0; rx < active_cols_xz; ++rx)
+    for (int sy = 0; sy < 4; ++sy) if ((world_fail[rz * active_cols_xz + rx] >> sy) & 1U) ++n;
   return n;
 }
 static void faultColumns(const std::vector<std::pair<int,int>>& ringCols) {

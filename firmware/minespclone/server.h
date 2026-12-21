@@ -187,9 +187,11 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div class="pill">AIM: <span id="stHit" style="color:#fbbf24">--</span></div>
   
   
+  <button onclick="sendCmd('R:0')">HDDA</button>
+  <button onclick="sendCmd('R:1')">Y-Sweep</button>
   <button onclick="sendCmd('R:2')">Plane SoA</button>
   <button onclick="sendCmd('R:3')">Plane AoS</button>
-  <span>16 rays per packet</span>
+  <label id="sweepWidthRow" hidden>Y-Sweep packet <select id="sweepWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option></select></label>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
@@ -351,7 +353,9 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane SoA','Plane AoS'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['HDDA','Y-Sweep','Plane SoA','Plane AoS'][Number(p[12])] || '--';
+    document.getElementById('sweepWidthRow').hidden = p[12] !== '1';
+    if (p[12] === '1' && p[22] && document.activeElement !== document.getElementById('sweepWidth')) document.getElementById('sweepWidth').value = p[22];
     document.getElementById('stAdaptive').textContent = p[13] || '--';
   };
 }
@@ -456,6 +460,8 @@ function addPreset(name,mode,width=16,checked=true) {
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
+addPreset('HDDA', 0);
+for (const w of [4,8,16,32,64,128]) addPreset('Y-Sweep '+w, 1, w);
 addPreset('Plane SoA', 2);
 addPreset('Plane AoS', 3);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
@@ -670,7 +676,7 @@ static void serviceAdmin(){
   }
   else if(c.action==4&&idle){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_ENGINE_CONFIG);
-   if(regionstore::resizeCache(c.cache)){cfg.max_pool_slots=c.pool;saveConfig();ok=true;}
+   if(viewRemotePoolAllowed(c.pool) && regionstore::resizeCache(c.cache)){viewSetRemotePool(c.pool);saveConfig();ok=true;}
   }
   else if(c.action==5&&idle){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_WIFI_CONFIG);
@@ -687,7 +693,7 @@ static void serviceAdmin(){
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_THROTTLE);
  static uint32_t lastStatus=0;if(!c.action&&millis()-lastStatus<250)return;lastStatus=millis();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_FORMAT);
- char buf[sizeof(adminStatus)];platformSnprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,cfg.max_pool_slots,regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
+ char buf[sizeof(adminStatus)];platformSnprintf(buf,sizeof(buf),"%s\nState: %s | Slot: %u | Mode: %u\nSeed: %lu | Generator: %u\nPool preference: %u | Cache: %u (%u bytes)\nHeap: %u B | AP: %s | STA: %s",adminResult,app_state==STATE_PLAYING?"Running":app_state==STATE_SPLASH?"Booting":"Idle",cfg.world_slot,cfg.play_mode,(unsigned long)worldSeed,(unsigned)generatorVersion,viewRequestedPool(),regionstore::configuredCache(),regionstore::cacheBytes(),ESP.getFreeHeap(),ws_ctrl.ap_ip_str,ws_ctrl.sta_ip_str);
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_PUBLISH);
  ADMIN_LOCK();memcpy(adminStatus,buf,strlen(buf)+1);ADMIN_UNLOCK();
  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_STATUS_DONE);
@@ -783,11 +789,14 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         client->text(platformWsFlash("P"));
       } else if (msg[0] == 'R' && msg[1] == ':' && deviceRendererAllowed(msg[2] - '0') && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
+      } else if (msg[0]=='W' && msg[1]==':') {
+        unsigned w=0; char extra;
+        if (sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_sweep_width=w;
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && deviceRendererAllowed(r.mode) && r.width==DEVICE_PLANE_WIDTH && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && deviceRendererAllowed(r.mode) && deviceBenchWidthAllowed(r.mode,r.width) && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {

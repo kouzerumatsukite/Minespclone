@@ -59,21 +59,43 @@ enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT =
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
 static constexpr uint8_t DEVICE_PLANE_WIDTH = 16;
 static constexpr uint8_t DEVICE_DEFAULT_RENDERER = 3; // Plane AoS
-static bool deviceRendererAllowed(unsigned mode) { return mode == 2 || mode == 3; }
+static constexpr uint8_t DEVICE_DEFAULT_SWEEP_WIDTH = 32;
+static uint8_t saved_sweep_width = DEVICE_DEFAULT_SWEEP_WIDTH;
+static volatile uint8_t requested_sweep_width = 0;
+static bool deviceRendererAllowed(unsigned mode) { return mode <= 3; }
+static void deviceSelectRenderer(uint8_t mode) {
+  renderer_mode = mode;
+  vertical_sweep = mode == 1;
+  plane_width = vertical_sweep ? saved_sweep_width : DEVICE_PLANE_WIDTH;
+}
+static bool deviceSetSweepWidth(unsigned width) {
+  if (!vertical_sweep || !validPlaneWidth(width)) return false;
+  plane_width = width;
+  return true;
+}
+static bool deviceBenchWidthAllowed(unsigned mode, unsigned width) {
+  return mode < 2 ? validPlaneWidth(width) : width == DEVICE_PLANE_WIDTH;
+}
 // The two outline display styles still use the classic tracer internally.
 static void deviceRenderViewport() {
   if (render_style < RS_VBOUND) { engineRenderViewport(); return; }
   const uint8_t selected = renderer_mode;
+  const bool selected_sweep = vertical_sweep;
   renderer_mode = 0;
+  vertical_sweep = false;
   engineRenderViewport();
   renderer_mode = selected;
+  vertical_sweep = selected_sweep;
 }
+static bool viewRemotePoolAllowed(uint8_t pool);
+static void viewSetRemotePool(uint8_t pool);
+static unsigned viewRequestedPool();
 #include "server.h"
 // EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +25 (V63bs: +16 TFT output mode, +17 its
 // marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
 // load order; V63hr: +23 sky clouds; V63ht: +24 texture cache; V64i:
 // +25 chunk loading switches). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(EngineConfig) + 34;
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(DeviceConfigV1) + 35;
 static ViewSelection view_selection = viewFreshSelection();
 static uint8_t view_saved_cols = 0;
 // Read the committed header when entering Play or changing slots. Avoid
@@ -86,27 +108,57 @@ static void viewRefreshSavedWindow() {
   if (readSavedWorldMetaCandidate(path, meta)) view_saved_cols = meta.cols_xz;
 }
 
-static ViewCapabilities viewDeviceCapabilities(unsigned saved_cols = 0) {
+// Plan against the allocator's metadata size and contiguous-block constraints.
+// Saved windows retain their dimensions even when the current budget is short.
+static ViewResolution viewDeviceResolution(unsigned saved_cols = 0) {
+  const ViewValues v = view_selection.preset == VIEW_CUSTOM && view_selection.has_custom
+      ? view_selection.custom : viewNamedValues(view_selection.preset);
+  const unsigned max_cols = (unsigned)activeMaxColsXZ();
+  const unsigned target_cols = saved_cols ? saved_cols : (v.cols < max_cols ? v.cols : max_cols);
   const size_t reserve = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES +
       (world_pool_display_reserve_hook ? world_pool_display_reserve_hook() : 0U);
-  const size_t available = (size_t)platformFreeHeap() + (size_t)allocated_pool_capacity * sizeof(SubChunk);
-  size_t slots = available > reserve ? (available - reserve) / sizeof(SubChunk) : 0;
-  if (slots > (size_t)activeMaxPoolSlots()) slots = activeMaxPoolSlots();
-  return {(unsigned)MAX_RAY_STEPS, (unsigned)activeMaxColsXZ(), (unsigned)activeMaxPoolSlots(),
-          (unsigned)slots, saved_cols};
-}
-static ViewResolution viewDeviceResolution(unsigned saved_cols = 0) {
-  return viewResolve(view_selection, viewDeviceCapabilities(saved_cols));
+  WorldViewDistance request = {v.steps, (uint8_t)target_cols, v.pool, v.order_view,
+                               v.demand, v.evict_view, WORLD_POOL_INTERNAL};
+  const WorldViewPlan plan = worldPlanViewDistance(request, worldFreeHeap(),
+      platformMaxFreeBlock(), 0, reserve);
+  ViewCapabilities cap = {(unsigned)MAX_RAY_STEPS, plan.cols ? (unsigned)plan.cols : 4U,
+                          (unsigned)activeMaxPoolSlots(), (unsigned)plan.slots, saved_cols};
+  ViewResolution result = viewResolve(view_selection, cap);
+  if (!plan.cols || (saved_cols && plan.cols != saved_cols)) result.insufficient = true;
+  return result;
 }
 // Menus run outside gameplay. Pool and window take effect at world initialization.
 static void viewApplyConfig() {
   const ViewResolution r = viewDeviceResolution();
   cfg.cols_xz = r.effective.cols;
   cfg.max_ray_steps = (RayStepCount)r.effective.steps;
-  cfg.max_pool_slots = r.requested.pool;
+  cfg.max_pool_slots = r.requested.pool <= MAX_MANUAL_POOL ? (uint8_t)r.requested.pool : 0;
   stream_order_view = r.effective.order_view;
   res_features = (uint8_t)((res_features & ~(RES_F_DEMAND | RES_F_EVICT_VIEW)) |
       (r.effective.demand ? RES_F_DEMAND : 0) | (r.effective.evict_view ? RES_F_EVICT_VIEW : 0));
+}
+static unsigned viewRequestedPool() {
+  return view_selection.preset == VIEW_CUSTOM ? view_selection.custom.pool : 0;
+}
+static bool viewRemotePoolAllowed(uint8_t pool) {
+  return view_selection.preset == VIEW_CUSTOM ? (pool == 0 || pool >= 24) : pool == 0;
+}
+static void viewSetRemotePool(uint8_t pool) {
+  if (view_selection.preset == VIEW_CUSTOM) {
+    view_selection.custom.pool = pool;
+    viewApplyConfig();
+  }
+}
+// Apply the engine contract only when starting a world. Browsing never reallocates.
+static bool viewPrepareWorld() {
+  viewApplyConfig();
+  const ViewResolution r = viewDeviceResolution();
+  if (r.insufficient) return false;
+  const uint16_t pool = r.requested.pool > (unsigned)activeMaxPoolSlots()
+      ? (uint16_t)activeMaxPoolSlots() : r.requested.pool;
+  const WorldViewDistance request = {r.effective.steps, r.effective.cols, pool,
+      r.effective.order_view, r.effective.demand, r.effective.evict_view, WORLD_POOL_INTERNAL};
+  return worldApplyViewDistance(request, true);
 }
 static void viewLogWorldAllocation(bool saved_window) {
   const ViewResolution r = viewDeviceResolution(saved_window ? active_cols_xz : 0);
@@ -117,13 +169,16 @@ static void viewLogWorldAllocation(bool saved_window) {
               saved_window ? " (saved window)" : "");
 }
 static void viewReadConfig() {
-  const size_t base = sizeof(EngineConfig);
+  const size_t base = sizeof(DeviceConfigV1);
   const uint8_t preset = EEPROM.read(base + 27), flags = EEPROM.read(base + 28);
   const uint16_t steps = (uint16_t)(EEPROM.read(base + 29) | (EEPROM.read(base + 30) << 8));
-  const uint8_t cols = EEPROM.read(base + 31), pool = EEPROM.read(base + 32), load = EEPROM.read(base + 33);
-  if (EEPROM.read(base + 26) == 0xD6 && preset < VIEW_COUNT && (flags & 0xFE) == 0 &&
-      (!(flags & 1) || (steps > 0 && steps <= 1024 && cols >= 4 && cols <= 63 &&
-                        (!pool || (pool >= 24 && pool <= MAX_MANUAL_POOL)) && (load & 0xF8) == 0)) &&
+  const uint8_t cols = EEPROM.read(base + 31), load = EEPROM.read(base + 33);
+  const uint8_t marker = EEPROM.read(base + 26);
+  const uint16_t pool = EEPROM.read(base + 32) |
+      (marker == 0xD7 ? (uint16_t)EEPROM.read(base + 34) << 8 : 0);
+  if ((marker == 0xD6 || marker == 0xD7) && preset < VIEW_COUNT && (flags & 0xFE) == 0 &&
+      (!(flags & 1) || (steps >= 24 && steps <= 1024 && cols >= 4 && cols <= 63 &&
+                        (!pool || (pool >= 24 && pool <= 3844)) && (load & 0xF8) == 0)) &&
       (preset != VIEW_CUSTOM || (flags & 1))) {
     view_selection = {(ViewPreset)preset, (flags & 1) != 0,
                       {steps, cols, pool, (load & 1) != 0, (load & 2) != 0, (load & 4) != 0}};
@@ -135,86 +190,95 @@ static void viewReadConfig() {
        stream_order_view != 0, (res_features & RES_F_DEMAND) != 0, (res_features & RES_F_EVICT_VIEW) != 0}};
 }
 static void viewWriteConfig() {
-  const size_t base = sizeof(EngineConfig);
+  const size_t base = sizeof(DeviceConfigV1);
   const ViewValues v = view_selection.custom;
-  EEPROM.write(base + 26, 0xD6);
+  EEPROM.write(base + 26, 0xD7);
   EEPROM.write(base + 27, (uint8_t)view_selection.preset);
   EEPROM.write(base + 28, view_selection.has_custom ? 1 : 0);
   EEPROM.write(base + 29, (uint8_t)v.steps);
   EEPROM.write(base + 30, (uint8_t)(v.steps >> 8));
   EEPROM.write(base + 31, v.cols);
-  EEPROM.write(base + 32, v.pool);
+  EEPROM.write(base + 32, (uint8_t)v.pool);
+  EEPROM.write(base + 34, (uint8_t)(v.pool >> 8));
   EEPROM.write(base + 33, (uint8_t)((v.order_view ? 1 : 0) | (v.demand ? 2 : 0) | (v.evict_view ? 4 : 0)));
 }
 static void loadConfig() {
   platformHeapTrace("config: before EEPROM");
   EEPROM.begin(CONFIG_EEPROM_BYTES);   // V63bs: +16 TFT output mode, +17 its marker; V63cg: +18 portal; V63gm: +19 USB; V63gr: +20 demo; V64b: +21 unknown; V64d: +22 order; V63hr: +23 clouds; V63ht: +24 texture cache; V64i: +25 chunk loading
   platformHeapTrace("config: after EEPROM.begin");
-  EEPROM.get(0, cfg);
+  DeviceConfigV1 legacyConfig={};
+  EEPROM.get(0, legacyConfig);
+  decodeDeviceConfig(legacyConfig, cfg);
+  if (EEPROM.read(sizeof(DeviceConfigV1)+26)==0x71) {
+    const unsigned steps=EEPROM.read(sizeof(DeviceConfigV1)+27) |
+                         (unsigned(EEPROM.read(sizeof(DeviceConfigV1)+28))<<8);
+    if (steps>=24 && steps<=MAX_DEVICE_RAY_STEPS) cfg.max_ray_steps=steps;
+  }
   platformHeapTrace("config: after EEPROM.get");
   cfg.world_h=32;
-  const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  // Keep saved Plane layouts; migrate the retired renderer and width choices.
-  renderer_mode = modeByte == 0xB2 ? 2 : DEVICE_DEFAULT_RENDERER;
-  vertical_sweep = false;
-  plane_width = DEVICE_PLANE_WIDTH;
-  unsigned cachePref=EEPROM.read(sizeof(EngineConfig)+4);
-  if(EEPROM.read(sizeof(EngineConfig)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
+  const uint8_t modeByte = EEPROM.read(sizeof(DeviceConfigV1));
+  // The existing width byte now applies only to Y-Sweep.
+  const uint8_t widthByte = EEPROM.read(sizeof(DeviceConfigV1) + 2);
+  saved_sweep_width = (EEPROM.read(sizeof(DeviceConfigV1) + 3) == 0xD5 && validPlaneWidth(widthByte))
+    ? widthByte : DEVICE_DEFAULT_SWEEP_WIDTH;
+  deviceSelectRenderer(modeByte <= 1 ? modeByte : modeByte == 0xB2 ? 2 : DEVICE_DEFAULT_RENDERER);
+  unsigned cachePref=EEPROM.read(sizeof(DeviceConfigV1)+4);
+  if(EEPROM.read(sizeof(DeviceConfigV1)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
   stream_steps_per_tick = STREAM_STEPS_DEFAULT; stream_retry_per_tick = STREAM_RETRY_DEFAULT;
-  if (EEPROM.read(sizeof(EngineConfig)+10) == 0x5B) {   // streaming budgets saved (bytes +8, +9)
-    const uint8_t st = EEPROM.read(sizeof(EngineConfig)+8), re = EEPROM.read(sizeof(EngineConfig)+9);
+  if (EEPROM.read(sizeof(DeviceConfigV1)+10) == 0x5B) {   // streaming budgets saved (bytes +8, +9)
+    const uint8_t st = EEPROM.read(sizeof(DeviceConfigV1)+8), re = EEPROM.read(sizeof(DeviceConfigV1)+9);
     if (st >= STREAM_STEPS_MIN && st <= STREAM_STEPS_MAX) stream_steps_per_tick = st;
     if (re <= STREAM_RETRY_MAX) stream_retry_per_tick = re;
   }
   stream_budget_index = STREAM_BUDGET_DEFAULT;
   {  // V63bc: stream time budget in byte +15, high nibble 0xA0 marks it as written
-    const uint8_t sb = EEPROM.read(sizeof(EngineConfig)+15);
+    const uint8_t sb = EEPROM.read(sizeof(DeviceConfigV1)+15);
     if ((sb & 0xF0) == 0xA0 && (sb & 0x0F) < STREAM_BUDGET_COUNT) stream_budget_index = sb & 0x0F;
   }
   output_mode = OUTPUT_MODE_DEFAULT; oled_brightness = 0; oled_invert = false;
   output_mode_saved_oled = 0xFF; output_mode_saved_tft = 0xFF;
-  const uint8_t dmark = EEPROM.read(sizeof(EngineConfig)+14);
+  const uint8_t dmark = EEPROM.read(sizeof(DeviceConfigV1)+14);
   if (dmark == 0x5D || dmark == 0x5E) {                 // display settings saved (bytes +11..+13)
-    const uint8_t om = EEPROM.read(sizeof(EngineConfig)+11), br = EEPROM.read(sizeof(EngineConfig)+12);
+    const uint8_t om = EEPROM.read(sizeof(DeviceConfigV1)+11), br = EEPROM.read(sizeof(DeviceConfigV1)+12);
     // byte +11 holds the OLED mode (it was the only one before V63bs); V63fj: 0x5D = the list with 8x8 Bayer
     output_mode_saved_oled = dmark == 0x5D ? outputModeFromV1(om) : om;
     if (br <= 8) oled_brightness = (int8_t)br - 4;
-    oled_invert = EEPROM.read(sizeof(EngineConfig)+13) == 1;
+    oled_invert = EEPROM.read(sizeof(DeviceConfigV1)+13) == 1;
   }
-  if (EEPROM.read(sizeof(EngineConfig)+17) == 0x5F) output_mode_saved_tft = EEPROM.read(sizeof(EngineConfig)+16);
+  if (EEPROM.read(sizeof(DeviceConfigV1)+17) == 0x5F) output_mode_saved_tft = EEPROM.read(sizeof(DeviceConfigV1)+16);
   {  // V63cg: Portal + DNS switch, high nibble 0xC0 marks it as written; default on
-    const uint8_t pb = EEPROM.read(sizeof(EngineConfig)+18);
+    const uint8_t pb = EEPROM.read(sizeof(DeviceConfigV1)+18);
     net_portal_enabled = (pb & 0xF0) == 0xC0 ? (pb & 1) != 0 : true;
   }
   {  // V63gm: USB host switch, high nibble 0xD0 marks it as written; default off
-    const uint8_t ub = EEPROM.read(sizeof(EngineConfig)+19);
+    const uint8_t ub = EEPROM.read(sizeof(DeviceConfigV1)+19);
     usb_host_enabled = (ub & 0xF0) == 0xD0 && (ub & 1) != 0;
   }
   {  // V63gr: demo mode, high nibble 0xE0 marks it as written; erased or unknown = Auto (the old behaviour)
-    const uint8_t db = EEPROM.read(sizeof(EngineConfig)+20);
+    const uint8_t db = EEPROM.read(sizeof(DeviceConfigV1)+20);
     demo_mode = ((db & 0xF0) == 0xE0 && (db & 0x0F) < DEMO_MODE_COUNT) ? (uint8_t)(db & 0x0F) : (uint8_t)DEMO_AUTO;
   }
   {  // V63hr: sky clouds at +23 (+21/+22 are left to V64's R1/R3 settings); high nibble 0xF0 marks it as
      // written (0 Off, 1 Fast, 2 Fancy), default Fast
-    const uint8_t cb = EEPROM.read(sizeof(EngineConfig)+23);
+    const uint8_t cb = EEPROM.read(sizeof(DeviceConfigV1)+23);
     sky_cloud_mode = ((cb & 0xF0) == 0xF0 && (cb & 0x0F) < CLOUD_MODE_COUNT) ? (uint8_t)(cb & 0x0F) : (uint8_t)CLOUD_FAST;
   }
   {  // V64b (R1): unknown chunks Air / Fog, high nibble 0x90 marks it as written; erased or unknown = Air (the old look)
-    const uint8_t kb = EEPROM.read(sizeof(EngineConfig)+21);
+    const uint8_t kb = EEPROM.read(sizeof(DeviceConfigV1)+21);
     unknown_fog = ((kb & 0xF0) == 0x90 && (kb & 0x0F) < 2) ? (uint8_t)(kb & 0x0F) : (uint8_t)0;
   }
   {  // V64d (R3): load order, high nibble 0xA0 marks it as written; erased or unknown = View (the V64 order)
-    const uint8_t ob = EEPROM.read(sizeof(EngineConfig)+22);
+    const uint8_t ob = EEPROM.read(sizeof(DeviceConfigV1)+22);
     stream_order_view = ((ob & 0xF0) == 0xA0 && (ob & 0x0F) < 2) ? (uint8_t)(ob & 0x0F) : (uint8_t)1;
   }
   {  // V63ht: texture cache ways at +24 (0 Off, 1..4), high nibble 0x60 marks it as written; default 2 ways.
      // initTexturesAndPalette() allocates it after this.
-    const uint8_t tb = EEPROM.read(sizeof(EngineConfig)+24);
+    const uint8_t tb = EEPROM.read(sizeof(DeviceConfigV1)+24);
     texel_cache_ways = ((tb & 0xF0) == 0x60 && (tb & 0x0F) <= TEXEL_CACHE_MAX_WAYS) ? (uint8_t)(tb & 0x0F)
                                                                                     : (uint8_t)TEXEL_CACHE_DEFAULT_WAYS;
   }
   {  // V64i: chunk loading switches at +25 (bits 0..4 = RES_F_*), top bits 100 mark it as written; erased = all on
-    const uint8_t fb = EEPROM.read(sizeof(EngineConfig)+25);
+    const uint8_t fb = EEPROM.read(sizeof(DeviceConfigV1)+25);
     res_features = (fb & 0xE0) == 0x80 ? (uint8_t)(fb & RES_F_ALL) : (uint8_t)RES_F_ALL;
   }
   outputModeSelectForDisplay();
@@ -230,12 +294,13 @@ static void loadConfig() {
     view_selection = viewFreshSelection();
     viewApplyConfig();
     viewWriteConfig();
-    renderer_mode = DEVICE_DEFAULT_RENDERER;
-    EEPROM.write(sizeof(EngineConfig), 0xB3);
-    EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
-    EEPROM.write(sizeof(EngineConfig) + 2, DEVICE_PLANE_WIDTH);
-    EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
-    EEPROM.put(0, cfg);
+    saved_sweep_width = DEVICE_DEFAULT_SWEEP_WIDTH;
+    deviceSelectRenderer(DEVICE_DEFAULT_RENDERER);
+    EEPROM.write(sizeof(DeviceConfigV1), 0xB3);
+    EEPROM.write(sizeof(DeviceConfigV1) + 1, 0xA1);
+    EEPROM.write(sizeof(DeviceConfigV1) + 2, saved_sweep_width);
+    EEPROM.write(sizeof(DeviceConfigV1) + 3, 0xD5);
+    EEPROM.put(0, encodeDeviceConfig(cfg));
     EEPROM.commit();
     platformHeapTrace("config: after defaults commit");
   } else {
@@ -248,40 +313,40 @@ static void loadConfig() {
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
   viewWriteConfig();
-  EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xB2 : 0xB3);
-  EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
-  EEPROM.write(sizeof(EngineConfig) + 2, DEVICE_PLANE_WIDTH);
-  EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
-  EEPROM.write(sizeof(EngineConfig)+4,regionstore::configuredCache());
-  EEPROM.write(sizeof(EngineConfig)+5,0x58);
+  EEPROM.write(sizeof(DeviceConfigV1), renderer_mode >= 2 ? (0xB0 | renderer_mode) : renderer_mode);
+  EEPROM.write(sizeof(DeviceConfigV1) + 1, 0xA1);
+  EEPROM.write(sizeof(DeviceConfigV1) + 2, saved_sweep_width);
+  EEPROM.write(sizeof(DeviceConfigV1) + 3, 0xD5);
+  EEPROM.write(sizeof(DeviceConfigV1)+4,regionstore::configuredCache());
+  EEPROM.write(sizeof(DeviceConfigV1)+5,0x58);
   // +6 unused since V63cq (was the one-time preset migration marker 0x59)
-  EEPROM.write(sizeof(EngineConfig)+8,stream_steps_per_tick);
-  EEPROM.write(sizeof(EngineConfig)+9,stream_retry_per_tick);
-  EEPROM.write(sizeof(EngineConfig)+10,0x5B);
+  EEPROM.write(sizeof(DeviceConfigV1)+8,stream_steps_per_tick);
+  EEPROM.write(sizeof(DeviceConfigV1)+9,stream_retry_per_tick);
+  EEPROM.write(sizeof(DeviceConfigV1)+10,0x5B);
   // V63bs: one output mode per display kind, so swapping the panel keeps each one's choice.
   if (output_on_oled) output_mode_saved_oled = output_mode; else output_mode_saved_tft = output_mode;
-  EEPROM.write(sizeof(EngineConfig)+11,output_mode_saved_oled == 0xFF ? (uint8_t)1 : output_mode_saved_oled);   // V63fj: 4x4 Bayer
-  EEPROM.write(sizeof(EngineConfig)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
-  EEPROM.write(sizeof(EngineConfig)+17,0x5F);
-  EEPROM.write(sizeof(EngineConfig)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
-  EEPROM.write(sizeof(EngineConfig)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
-  EEPROM.write(sizeof(EngineConfig)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));   // V63gr
-  EEPROM.write(sizeof(EngineConfig)+21,(uint8_t)(0x90 | (unknown_fog & 1)));      // V64b (R1)
-  EEPROM.write(sizeof(EngineConfig)+22,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
-  EEPROM.write(sizeof(EngineConfig)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
-  EEPROM.write(sizeof(EngineConfig)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));   // V63ht
-  EEPROM.write(sizeof(EngineConfig)+25,(uint8_t)(0x80 | (res_features & RES_F_ALL)));   // V64i
-  EEPROM.write(sizeof(EngineConfig)+12,(uint8_t)(oled_brightness + 4));
-  EEPROM.write(sizeof(EngineConfig)+13,oled_invert ? 1 : 0);
-  EEPROM.write(sizeof(EngineConfig)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer
-  EEPROM.write(sizeof(EngineConfig)+15,(uint8_t)(0xA0 | (stream_budget_index & 0x0F)));
-  EEPROM.put(0, cfg);
+  EEPROM.write(sizeof(DeviceConfigV1)+11,output_mode_saved_oled == 0xFF ? (uint8_t)1 : output_mode_saved_oled);   // V63fj: 4x4 Bayer
+  EEPROM.write(sizeof(DeviceConfigV1)+16,output_mode_saved_tft == 0xFF ? (uint8_t)0 : output_mode_saved_tft);
+  EEPROM.write(sizeof(DeviceConfigV1)+17,0x5F);
+  EEPROM.write(sizeof(DeviceConfigV1)+18,(uint8_t)(0xC0 | (net_portal_enabled ? 1 : 0)));
+  EEPROM.write(sizeof(DeviceConfigV1)+19,(uint8_t)(0xD0 | (usb_host_enabled ? 1 : 0)));
+  EEPROM.write(sizeof(DeviceConfigV1)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));   // V63gr
+  EEPROM.write(sizeof(DeviceConfigV1)+21,(uint8_t)(0x90 | (unknown_fog & 1)));      // V64b (R1)
+  EEPROM.write(sizeof(DeviceConfigV1)+22,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
+  EEPROM.write(sizeof(DeviceConfigV1)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
+  EEPROM.write(sizeof(DeviceConfigV1)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));   // V63ht
+  EEPROM.write(sizeof(DeviceConfigV1)+25,(uint8_t)(0x80 | (res_features & RES_F_ALL)));   // V64i
+  EEPROM.write(sizeof(DeviceConfigV1)+12,(uint8_t)(oled_brightness + 4));
+  EEPROM.write(sizeof(DeviceConfigV1)+13,oled_invert ? 1 : 0);
+  EEPROM.write(sizeof(DeviceConfigV1)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer
+  EEPROM.write(sizeof(DeviceConfigV1)+15,(uint8_t)(0xA0 | (stream_budget_index & 0x0F)));
+  EEPROM.put(0, encodeDeviceConfig(cfg));
   EEPROM.commit();
 }
 
 static bool startWorldFromMenu(){
  if(app_state==STATE_PLAYING || app_state==STATE_SPLASH || !fs_ready)return false;
- viewApplyConfig();
+ if (!viewPrepareWorld()) return false;
  refreshSavedWorldFlag();
  const bool continued = continueSavedWorld();
  if(!continued){

@@ -1165,9 +1165,12 @@ static bool gameWorldBegin(uint8_t demoId) {
   world_chunks_frozen = false;
   world_ignore_stored_regions = true;                   // never read the save slot (and generated chunks are not dirty)
   const uint8_t prevSlots = cfg.max_pool_slots;
+  const int prevRequestedSlots = world_requested_pool_slots;
+  world_requested_pool_slots = 24;
   cfg.max_pool_slots = 24;                              // 3x3 spawn area + edit reserve; leaves heap for the planes
   const bool pool = resetPoolAndGrid();
   cfg.max_pool_slots = prevSlots;
+  world_requested_pool_slots = prevRequestedSlots;
   game_pool_owned = pool;
   if (!pool) { platformLog("[OLED2] game demo: no pool (free %u B)\n", (unsigned)ESP.getFreeHeap()); gameWorldEnd(); return false; }
   stream_offset_x = 0; stream_offset_z = 0; ring_origin_cx = 0; ring_origin_cz = 0;

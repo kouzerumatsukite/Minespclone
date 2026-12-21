@@ -18,7 +18,7 @@ static void simLog(const char* text, size_t n) {
 }
 
 extern "C" {
-// ram_profile: 0 ESP8266 WiFi (31K), 1 ESP8266 NoWiFi (55K), 2 ESP32 (320K, up to 16x16 chunks / 1024 slots).
+// ram_profile: 0 ESP8266 WiFi (31K), 1 ESP8266 NoWiFi (55K), 2 ESP32 (320K, up to 1024 slots; window depends on memory).
 EMSCRIPTEN_KEEPALIVE void sim_set_ram_profile(int profile) {
   devhost::setRamProfile((devhost::RamProfile)(profile < 0 || profile > 2 ? 0 : profile));
 }

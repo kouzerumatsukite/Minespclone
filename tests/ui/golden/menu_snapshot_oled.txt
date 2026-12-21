@@ -13,17 +13,17 @@
 [PLAY c2] row1="Load saved world session from choosen slot." (156px) row2="" (0px) maxT=32 hash_start=2569820C hash_end=D849D7FC
 [PLAY c3] row1="Create new world. The selected slot will be replaced on start." (215px) row2="" (0px) maxT=91 hash_start=1B6489E1 hash_end=24566247
 [PLAY c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=ABC48324 hash_end=ABC48324
-[NEW_WORLD c0] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 42 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=C95BE7BC hash_end=BD0377BD
+[NEW_WORLD c0] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 39 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=C95BE7BC hash_end=BD0377BD
 [NEW_WORLD c1] row1="Choose the preset of terrain generation. Changes terrain shape and features." (263px) row2="" (0px) maxT=139 hash_start=9EC31A03 hash_end=25A21EA4
 [NEW_WORLD c2] row1="Deterministic seed. Same seed and version reproduce the same generated terrain." (278px) row2="" (0px) maxT=154 hash_start=CBE2367D hash_end=22C62C80
-[NEW_WORLD c3] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 42 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=84FC0D65 hash_end=406F7FA0
+[NEW_WORLD c3] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 39 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=84FC0D65 hash_end=406F7FA0
 [NEW_WORLD c4] row1="Set the base terrain height in blocks. Affects land height and sky room." (245px) row2="" (0px) maxT=121 hash_start=13802A31 hash_end=5BCC7F7B
 [NEW_WORLD c5] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=F0448EEB hash_end=BCCAE794
 [NEW_WORLD c6] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=BF1B0DAD hash_end=416FAEDE
 [NEW_WORLD c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=BB544A6E hash_end=BB544A6E
-[ENGINE c0] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 42 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=F80B2C40 hash_end=BE7F8FF1
-[ENGINE c1] row1="Max resident 8x8x8 slots. Auto: max loadable now: 42 (42 fit in 19 KB heap, 72X72 max 252)." (332px) row2="" (0px) maxT=208 hash_start=1979B95C hash_end=EA4653E7
-[ENGINE c2] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 42 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=1A2275AE hash_end=9A3F5E67
+[ENGINE c0] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 39 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=D7F11C18 hash_end=B68C35F9
+[ENGINE c1] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 39 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=D4BFC525 hash_end=755694E0
+[ENGINE c2] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 39 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=63FC599E hash_end=DE41CC97
 [ENGINE c3] row1="Set cached region entries. More entries reduce disk reads but use RAM." (243px) row2="" (0px) maxT=119 hash_start=E0B86362 hash_end=34C13177
 [ENGINE c4] row1="Chunk loads per game tick. Higher fills the world faster but each tick takes longer. Default 4." (324px) row2="" (0px) maxT=200 hash_start=40785330 hash_end=6331BB97
 [ENGINE c5] row1="Time limit for chunk loads per game tick. After the first load no more start once it is used up" (319px) row2="" (0px) maxT=414 hash_start=A3098A6E hash_end=5CB7FFA5
@@ -31,11 +31,11 @@
 [ENGINE c7] row1="How chunks load and leave memory. Load order, unknown chunks, and an On / Off switch for each n" (345px) row2="" (0px) maxT=326 hash_start=F440B745 hash_end=02B8E051
 [ENGINE c8] row1="" (0px) row2="" (0px) maxT=0 hash_start=C3F90964 hash_end=C3F90964
 [RENDER c0] row1="Changes camera projection. Wider view shows more surroundings." (225px) row2="" (0px) maxT=101 hash_start=4DA812F9 hash_end=C23A9CE4
-[RENDER c1] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 42 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=35F0FE93 hash_end=0D9BCDA6
+[RENDER c1] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 39 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=441 hash_start=35F0FE93 hash_end=0D9BCDA6
 [RENDER c2] row1="Blend distant land into the sky color. A visual depth cue; geometry stays the same." (285px) row2="" (0px) maxT=161 hash_start=2882EDE9 hash_end=80EF0C25
 [RENDER c3] row1="Sky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds)." (262px) row2="" (0px) maxT=138 hash_start=AEC00AAB hash_end=236D9B7B
 [RENDER c4] row1="RAM kept for recently used texture pixels. Off reads flash for every textured pixel. More RAM, " (332px) row2="" (0px) maxT=447 hash_start=0671E71D hash_end=1F6E182F
-[RENDER c5] row1="Choose Plane SoA or Plane AoS. Both use 16 rays per packet." (212px) row2="" (0px) maxT=88 hash_start=4DC53ADC hash_end=F273C5E9
+[RENDER c5] row1="Choose HDDA, Y-Sweep, or either 16-ray Plane layout." (192px) row2="" (0px) maxT=68 hash_start=8D4DF748 hash_end=2473EAFC
 [RENDER c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=CB7E04AD hash_end=CB7E04AD
 [DISPLAY c0] row1="How pixels are coloured. Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles a" (345px) row2="" (0px) maxT=273 hash_start=233C6971 hash_end=D4AF799C
 [DISPLAY c1] row1="Alternate display lines between passes. Less work per pass; may show artifacts." (281px) row2="" (0px) maxT=157 hash_start=B7D38657 hash_end=5A7987A7

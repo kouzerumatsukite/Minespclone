@@ -29,6 +29,8 @@ MENU_ITEMS(menu_items_chunk_loading, MENU_ITEM_ENGINE_LOAD_ORDER, MENU_ITEM_REND
 // V63ht: Texture cache joins Render (pages hold 8 rows), Crosshair moves to Display.
 MENU_ITEMS(menu_items_render, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CLOUDS, MENU_ITEM_RENDER_TEX_CACHE,
            MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_BACK);
+MENU_ITEMS(menu_items_render_sweep, MENU_ITEM_RENDER_FOV, MENU_ITEM_RENDER_RAY_STEPS, MENU_ITEM_RENDER_FOG, MENU_ITEM_RENDER_CLOUDS, MENU_ITEM_RENDER_TEX_CACHE,
+           MENU_ITEM_RENDER_RENDERER, MENU_ITEM_RENDER_PACKET_RAYS, MENU_ITEM_RENDER_BACK);
 // Only the OLED game output has brightness and invert; interlace is shared (traces every second column/row per
 // frame). V63bs: both lists exist; menuPageDefFor() picks the TFT one unless the game is on the OLED.
 MENU_ITEMS(menu_items_display, MENU_ITEM_DISPLAY_OUTPUT_MODE, MENU_ITEM_DISPLAY_INTERLACE, MENU_ITEM_RENDER_CROSSHAIR, MENU_ITEM_DISPLAY_BRIGHTNESS, MENU_ITEM_DISPLAY_INVERT, MENU_ITEM_DISPLAY_BACK);
@@ -85,7 +87,7 @@ static const MenuPageDef menu_page_defs[] PROGMEM = {
 };
 #undef MENU_PAGE_DEF
 
-static inline bool menuPageDefFor(MenuPageId page, MenuPageDef& out) {
+static inline bool menuPageDefFor(MenuPageId page, MenuPageDef& out, bool sweep = false) {
   for (unsigned i = 0; i < sizeof(menu_page_defs) / sizeof(menu_page_defs[0]); ++i) {
 #if defined(ARDUINO_ARCH_ESP8266) || defined(ARDUINO_ARCH_ESP32) || defined(__AVR__)
     memcpy_P(&out, &menu_page_defs[i], sizeof(out));
@@ -93,6 +95,10 @@ static inline bool menuPageDefFor(MenuPageId page, MenuPageDef& out) {
     out = menu_page_defs[i];
 #endif
     if (out.page == (uint8_t)page) {
+      if (page == MENU_PAGE_RENDER_SETTINGS && sweep) {
+        out.items = menu_items_render_sweep;
+        out.count = (uint8_t)(sizeof(menu_items_render_sweep) / sizeof(menu_items_render_sweep[0]));
+      }
       if (page == MENU_PAGE_DISPLAY_SETTINGS && !displayOledOnly()) {
         out.items = menu_items_display_tft;
         out.count = (uint8_t)(sizeof(menu_items_display_tft) / sizeof(menu_items_display_tft[0]));

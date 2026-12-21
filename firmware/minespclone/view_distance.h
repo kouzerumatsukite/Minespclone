@@ -1,5 +1,6 @@
 #pragma once
 #include <stdint.h>
+#define MINESPCLONE_VIEW_PROFILES 1
 
 // Pure profile resolution. Widths are chunks, steps are traversal operations,
 // and a zero pool request means Auto. Limits describe the running engine.
@@ -8,7 +9,8 @@ enum ViewPreset : uint8_t {
 };
 struct ViewValues {
   uint16_t steps;
-  uint8_t cols, pool;
+  uint8_t cols;
+  uint16_t pool;
   bool order_view, demand, evict_view;
 };
 struct ViewSelection {
