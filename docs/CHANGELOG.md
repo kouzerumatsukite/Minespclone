@@ -1,3 +1,8 @@
+# V64ck — Measure near full, far binary subchunk records
+**Timestamp:** 2026-12-21 23:34 WITA (UTC+08:00)
+The subchunk survey's new part 3 measures the owner's near / far rule (load full, demote far chunks to binary once neighbours confirm, promote near ones): 12×12, 212 slots, units 224 → 189 (Air) / 179 (Fog), or 155 with buried judged against generated terrain, 0.75 rebuilds/s. Measurements only; firmware unchanged.
+Details: [V64ck_subchunk-policy-survey.md](version_history/V64ck_subchunk-policy-survey.md)
+
 # V64cj — Both Plane Sweep layouts in nosdk8266 IRAM; IRAM check at 32,768 B
 **Timestamp:** 2026-12-21 23:33 WITA (UTC+08:00)
 nosdk8266 tier 3 IRAM now holds both Plane Sweep SoA and AoS (default width), so the two layouts benchmark on equal terms (IRAM 29,952 B). The CI IRAM check now fails only past the full 32,768 B.
