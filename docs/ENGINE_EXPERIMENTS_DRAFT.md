@@ -311,6 +311,39 @@ Keep the [existing allocator](../firmware/minespclone/world.h) organized as alig
 
 Exercise promotion with a shared pair, scattered free halves, a full pool and repeated placement/removal across the palette thresholds. Verify both sides of each pair after eviction and save/reload. Record peak units during transitions alongside steady use.
 
+### 120-byte allocator host prototype
+
+The first allocator experiment uses the existing paired pool in [world.h](../firmware/minespclone/world.h). The host-only [prototype](../tests/cpp/pool120_prototype.h) and [test](../tests/cpp/pool120_test.cpp) allocate independently owned binary halves alongside packed and extended records. Firmware and save formats are unchanged. The binary codec stores 64 B of vertical material bits, 22 B of summaries and 2 B of palette in a 120 B half. The remaining 32 B are padding. Known air uses no pool space.
+
+The test writes and reads a saved source and an adjacent tunnel through the region store. The tunnel exposes a third material omitted from the closed-edge visual surrogate. The caller supplies the restored source, including saved edits. Replacement verifies the result before releasing the previous owner and retains the dirty flag. The test models a pending fog bit on the affected face until restoration succeeds. This is a host model, with no renderer integration.
+
+| Scenario, 40 pairs / 9,600 B | Result |
+| --- | --- |
+| All 80 halves occupied, target sibling occupied | Promotion refused; old data and dirty state retained. |
+| One far half evicted | Promotion still refused. |
+| Both far siblings evicted | A whole pair becomes available. A failed dirty save retains its owner. After a successful save, promotion succeeds with nearby records intact. |
+| 38 free halves in other pairs | Promotion refused with the target sibling occupied. |
+| Target sibling free | Staged in-place growth succeeds with no free whole pair. |
+| Four pairs reserved for edits | Streaming stops at the reserve. Promotion consumes one pair without evicting residents. |
+| Extended overflow shares a half with a binary | Releasing the extended record preserves the binary sibling. |
+| Mixed allocation and replacement stress | 1,200 operations, 634 rejected allocations, all surviving owners verified. |
+
+A packed replacement needs a 240 B pair before releasing an occupied binary half. With no reserve and an occupied sibling, this example loses two far binary residents to obtain that pair. A free sibling permits staged conversion in place. Extended records also need an overflow half. The four-pair reserve costs 960 B of streaming capacity in this example.
+
+The prototype uses an 8 B handle on this host, including format, half index, slot and dirty flag. Production window reference encoding and its side-table cost remain open. In-place growth stages a 240 B packed record and a 256 B verification buffer; the caller also supplies 256 B of raw data. Separate replacement can require 240 or 360 B of pool space while the old owner remains live. Stack usage on the device has yet to be measured.
+
+Run the test from an isolated scratch directory because it clears its local `saves` directory.
+
+```sh
+g++ -std=gnu++17 -O2 tests/cpp/pool120_test.cpp -o pool120_test -lm
+/path/to/pool120_test
+/path/to/pool120_test bench
+```
+
+The optional host benchmark times 5,000 binary allocation, promotion, demotion and release cycles, including codec verification. One Windows host run took 60.77 ms (12.15 us/cycle) while other checks were running. Timing varies with host load. Device timing, actual eviction ordering, frame parity and allocator integration remain untested.
+
+The next step is to integrate reference tags and the promotion transaction with the real streaming and save paths, then measure nearby evictions and recovery on a fixed trace. The uniform and column cutoff formats from #118 remain separate experiments.
+
 ### Device settings and migration
 
 Propose **Pool Budget** with Auto or a manual KiB limit under Custom. Auto sizes the pool from available memory after window allocation and device reserves. Show requested budget, actual allocated bytes, units in use and resident counts by format. Unused units remain allocated to the pool.
