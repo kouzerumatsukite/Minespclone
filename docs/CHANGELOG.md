@@ -1,3 +1,8 @@
+# V64by — Distinguish compact and extended chunks in Render Lab
+**Timestamp:** 2026-12-21 22:07 WITA (UTC+08:00)
+Color compact loaded chunks green and extended loaded chunks pink, with separate visibility toggles and actual counts in the Chunk Inspector legend.
+Details: [V64by_chunk-inspector-storage-colors.md](version_history/V64by_chunk-inspector-storage-colors.md)
+
 # V64bx — Allow the Chunk Inspector to orbit below the world
 **Timestamp:** 2026-12-21 21:46 WITA (UTC+08:00)
 Mouse and one-finger orbit can cross the horizon for an underside view; zoom, pan, and reset are unchanged.
