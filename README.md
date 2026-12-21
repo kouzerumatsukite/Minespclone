@@ -53,16 +53,16 @@ winget install -e --id LLVM.LLVM
 
 ### Linux
 ```sh
-sh build-wasm.sh
+sh scripts/build-wasm.sh
 python3 -m http.server 8000
 ```
 ### Windows
-- Double click `build-wasm.bat`
-- Double click `run-webserver.bat`
+- Double click `scripts/build-wasm.bat`
+- Double click `scripts/run-webserver.bat`
 
 Open **`http://localhost:8000/web/renderlab.html`** for the render lab *(use **Ctrl+Shift+R** after rebuilding to bypass cached `.wasm`)*.
 
-**Device simulator (the firmware UI in the browser, V63gn):** needs [Emscripten](https://emscripten.org) (`em++` on PATH, e.g. `source ./emsdk_env.sh`). Run `sh build-sim.sh` (or `build-sim.bat`), which writes `web/sim.js` + `web/sim.wasm`, then open **`http://localhost:8000/web/simulator.html`**. It runs the same code as the desktop device window: TFT, OLED (with grey gameplay) or both, worlds and settings kept in the browser.
+**Device simulator (the firmware UI in the browser, V63gn):** needs [Emscripten](https://emscripten.org) (`em++` on PATH, e.g. `source ./emsdk_env.sh`). Run `sh scripts/build-sim.sh` (or `scripts/build-sim.bat`), which writes `web/sim.js` + `web/sim.wasm`, then open **`http://localhost:8000/web/simulator.html`**. It runs the same code as the desktop device window: TFT, OLED (with grey gameplay) or both, worlds and settings kept in the browser.
 
 ---
 
@@ -207,11 +207,11 @@ The firmware enables `MINESPCLONE_FONT_ASSETS_MINIMAL` and includes only the Nx7
 
 ##### Option C: Experimental Bare-Metal ESP8266 (`nosdk8266`, no SDK / no Wi-Fi)
 
-For an SDK-free ESP8266 build with ~64 KiB free DRAM heap, real HSPI ST7735 + USB host ISR, LittleFS world storage on raw SPI flash, and selectable `MAIN_MHZ` (`52`, `80`, `115`, `160`, `173`, `231`, `320` MHz), see **[nosdk8266/README.md](nosdk8266/README.md)** (`nosdk8266\build-nosdk.bat` on Windows or `./nosdk8266/build-nosdk.sh` on Linux/WSL2).
+For an SDK-free ESP8266 build with ~64 KiB free DRAM heap, real HSPI ST7735 + USB host ISR, LittleFS world storage on raw SPI flash, and selectable `MAIN_MHZ` (`52`, `80`, `115`, `160`, `173`, `231`, `320` MHz), see **[platforms/nosdk8266/README.md](platforms/nosdk8266/README.md)** (`nosdk8266\build-nosdk.bat` on Windows or `./platforms/nosdk8266/build-nosdk.sh` on Linux/WSL2).
 
 ##### Option D: Experimental Minimal `ESP8266_NONOS_SDK` (`nonos8266`, Wi-Fi + raw lwIP2)
 
-For a lightweight Wi-Fi ESP8266 build that drops Arduino `core.a`, `LovyanGFX`, `ESPAsyncWebServer`, `ESPAsyncTCP`, `mDNS`, and `DNSServer` in favor of Espressif's `ESP8266_NONOS_SDK` + raw `lwIP2` HTTP/WebSocket + bare-metal HSPI ST7735 + LittleFS (~39.6 KiB free DRAM at boot, 85% IRAM), see **[nonos8266/README.md](nonos8266/README.md)** (`nonos8266\build-nonos.bat` on Windows or `./nonos8266/build-nonos.sh` on Linux/WSL2).
+For a lightweight Wi-Fi ESP8266 build that drops Arduino `core.a`, `LovyanGFX`, `ESPAsyncWebServer`, `ESPAsyncTCP`, `mDNS`, and `DNSServer` in favor of Espressif's `ESP8266_NONOS_SDK` + raw `lwIP2` HTTP/WebSocket + bare-metal HSPI ST7735 + LittleFS (~39.6 KiB free DRAM at boot, 85% IRAM), see **[platforms/nonos8266/README.md](platforms/nonos8266/README.md)** (`nonos8266\build-nonos.bat` on Windows or `./platforms/nonos8266/build-nonos.sh` on Linux/WSL2).
 
 ---
 
@@ -256,9 +256,9 @@ Since V63bm the page also changes files, but only while no world is running (dur
 * **For AI assistants and coding agents:** [AGENTS.md](AGENTS.md)
 * **On GitHub Pages:** `web/doc.html?f=docs/ROADMAP.md` shows any of these Markdown files with GitHub-style formatting (`?f=README`, `?f=MAP`, `?f=CHANGELOG` also work); `web/status.html` opens the status board and reloads it every minute.
 
-* **Experimental bare-metal ESP8266 target (`nosdk8266`):** [nosdk8266/README.md](nosdk8266/README.md) — SDK-free ESP8266 build with ~64 KiB free heap, real HSPI ST7735 + USB host ISR, and LittleFS world storage on raw SPI flash
+* **Experimental bare-metal ESP8266 target (`nosdk8266`):** [platforms/nosdk8266/README.md](platforms/nosdk8266/README.md) — SDK-free ESP8266 build with ~64 KiB free heap, real HSPI ST7735 + USB host ISR, and LittleFS world storage on raw SPI flash
 
 ## Credits
 
-* **Charles Lohr (`cnlohr`) — [`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266)** (MIT License, Copyright (c) 2016 CNLohr): bare-metal ESP8266 boot approach, ROM symbol address table (`nosdk8266/ld/rom_addresses.ld`), and PLL clock/overclock register sequences (`nosdk8266/nosdk_boot.c`).
+* **Charles Lohr (`cnlohr`) — [`cnlohr/nosdk8266`](https://github.com/cnlohr/nosdk8266)** (MIT License, Copyright (c) 2016 CNLohr): bare-metal ESP8266 boot approach, ROM symbol address table (`platforms/nosdk8266/ld/rom_addresses.ld`), and PLL clock/overclock register sequences (`platforms/nosdk8266/nosdk_boot.c`).
 * **digitake — [`digitake/esp8266-emulator`](https://github.com/digitake/esp8266-emulator)**: the headless ESP8266 (LX106) emulator that Minespclone's boot and gameplay checks run on. The owner's fork [`kouzerumatsukite/esp8266-emulator-gui`](https://github.com/kouzerumatsukite/esp8266-emulator-gui) and `tools/esp8266emu-hspi-st7735.patch` add the HSPI, ST7735 and SSD1306 emulation on top of it. Emulator results are reported separately from real hardware.

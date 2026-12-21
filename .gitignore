@@ -7,5 +7,18 @@ web/prebuilt/
 Minespclone.zip
 *.patch
 .pio/
-nosdk32/build/
+platforms/nosdk32/build/
 __pycache__/
+
+# Build outputs are produced by local scripts or GitHub Actions
+*.exe
+saves/
+desktop/saves/
+desktop/device_data/
+archives/
+tests/results/
+web/engine.wasm
+web/sim.js
+web/sim.wasm
+web/sim-nosdk.wasm
+tools/device_ui_canvas_preview.exe
