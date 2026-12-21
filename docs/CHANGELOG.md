@@ -1,3 +1,8 @@
+# V64ce — Add double-tap forward sprint in Render Lab
+**Timestamp:** 2026-12-21 23:11 WITA (UTC+08:00)
+Sprint by double-tapping W or Up Arrow and holding the second press. On touch, tap the Forward button, then tap and hold it.
+Details: [V64ce_renderlab-forward-sprint.md](version_history/V64ce_renderlab-forward-sprint.md)
+
 # V64cd — Add zoom and recenter controls below the Chunk Inspector
 **Timestamp:** 2026-12-21 23:03 WITA (UTC+08:00)
 Add a zoom slider and Reset below the residency view. Reset centers the player and restores default zoom without changing the orbit angle.
