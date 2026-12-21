@@ -442,6 +442,67 @@ The [current types](../firmware/minespclone/types.h) use all four two-bit reside
 3. Round-trip all 512 IDs, masks and summaries. Include heights 0 and 8, mixed heights, invalid codes, slot collisions, caves, overhangs and saved edits. Exercise digging a hole, adding a second material, allocation failure, eviction of a sibling record, ring shifts and save/reload. Acquire and verify any replacement before changing ownership. On failure preserve the old data and defer the edit. Keep the save format unchanged.
 4. Only prototype formats with a net benefit. Check ray and frame parity, physics, edit latency, p95 frame time and ESP8266 heap and IRAM costs. Report host estimates separately from firmware builds and board measurements.
 
+### 16-bit inline reference draft
+
+**Design only.** One window reference describes one 8×8×8 subchunk. It either locates pool storage or contains an entire uniform cutoff. Keep residency and dirty state independent. These references live in RAM. Save exact world contents through the existing codec.
+
+Let S be the allocated capacity in **240 B pairs**, independent of occupancy. The [current types](../firmware/minespclone/types.h) choose index width at compile time. This proposal surveys compact indices for S < 256 and uses wide references for 256 ≤ S ≤ 8,192. Plan the window and pool together because reference width affects available pool bytes. Keep the layout fixed during streaming. Rebuild or translate references before switching widths on resize. Above 8,192 pairs choose a wider encoding or explicitly reject this layout. Never truncate a PSRAM index.
+
+#### Wide layout and ownership
+
+Bits 15…13 select the format. For pool records, bits 12…0 hold a zero-based pair index below S. Offsets are relative to that pair.
+
+| Tag | Resident representation | Byte offset | Pool charge |
+| --- | --- | ---: | ---: |
+| `000` | Packed or extended base, distinguished by its overflow field | 0 | 240 B or 360 B including overflow |
+| `001`, `010` | Binary or surface binary, including any exceptions | 0, 120 | 120 B |
+| `011`, `100`, `101`, `110` | Column or surface cutoff | 0, 60, 120, 180 | 60 B |
+| `111` | Uniform cutoff including uniform solid | Inline | 0 B |
+
+Budget any codec discriminator within the record or charge separately for it. A base owns both halves. Extended overflow owns a separate 120 B half through its existing handle. Never overlap a live half and either of its quarters. Quarter sharing still needs allocator support and independent release tests.
+
+#### Uniform cutoff word
+
+```text
+15…13   12…11   10…8   7…0
+111     00      HHH    MMMMMMMM
+inline  spare   h−1    material ID
+```
+
+For one non-air material m filling every column from local y = 0 through h−1, encode `0xE000 | ((h - 1) << 8) | m`. Require 1 ≤ h ≤ 8 and a supported non-air ID in 1…255. Decode height as `1 + ((word >> 8) & 7)` and material as `word & 0xFF`. The full byte leaves space for future materials. Raw voxels, extended storage and saves still limit which IDs the engine can round-trip.
+
+- Check residency first. Keep unknown, loading and known air distinct. Height zero uses known air, which can carry a dirty removal. Only resident data enters tag decoding.
+- Reject `0xFFFF`, nonzero reserved bits in inline words, ID zero, unsupported materials and out-of-range pool indices. Never dereference or free an inline payload as a slot.
+- Stone (ID 2) at height 5 gives `0xE402` and mask `0x1F`. At height 8, `0xE702` gives solid stone. Every vertical and grouped Y mask equals `(1u << h) - 1u` and `l3` is true. Return m below h and air elsewhere.
+- On an edit, recheck all columns. If the subchunk stops qualifying, acquire and verify the smallest supported exact replacement before publishing. Preserve the original word and dirty state on failure. When converting back, publish the inline word before releasing old storage.
+
+**Encoding check.** Enumerating seven tags × 8,192 pair indices and 255 non-air IDs × eight heights gives 57,344 pool references and 2,040 distinct inline words. No collisions or uses of `0xFFFF` occurred in this arithmetic check. Actual pool and material bounds further restrict legal values.
+
+#### 8-bit inline survey handoff
+
+Keep the compact choice open. Compare wide references, compact indices with inline disabled and the options below. The two-bit tag proposal in [PR #121](https://github.com/kouzerumatsukite/Minespclone/pull/121) could assign `00` to a base, `01` and `10` to binary halves and `11` to inline. **That leaves no selector for quarters.** Compare these layouts with quarters disabled, then repeat with a three-bit side table using the wide tag meanings.
+
+| Compact inline byte | Height field | Non-air materials | Distinct records |
+| --- | --- | ---: | ---: |
+| Direct 4+4 | Low nibble stores h = 1…8 | IDs 1…15 | 120 |
+| Direct 5+3 | Low three bits store h−1 | IDs 1…31 | 248 |
+| Shared palette 5+3 | Low three bits store h−1 | 32 IDs via indices 0…31 | 256 |
+
+High bits select the material or palette entry. Both 5+3 layouts use `0xFF` at height 8. Check residency and tag **before** applying the invalid-slot rule to a pool index. A 255-pair pool uses indices 0…254. Keep the palette stable for the window lifetime, charge its 32 bytes and fall back to another exact tier on a miss. Report the earlier untagged spare-code scheme separately, including its dependence on S.
+
+| Window with four vertical entries | Index bytes alone | Index + 2-bit tags | Index + 3-bit tags | Wide references |
+| --- | ---: | ---: | ---: | ---: |
+| 9×9 | 324 | 405 | 446 | 648 |
+| 12×12 | 576 | 720 | 792 | 1,152 |
+| 33×33 | 4,356 | 5,445 | 5,990 | 8,712 |
+| 63×63 | 15,876 | 19,845 | 21,830 | 31,752 |
+
+For N entries, compact references cost `N + ceil(N × tagBits / 8)` bytes with a contiguous tag table. Wide references cost `2N`. The index-only column is a baseline. Include residency, dirty metadata, palette, padding and allocator bookkeeping separately in total RAM.
+
+1. Replay the [cutoff survey](#cutoff-survey-handoff) across nine presets, seeds 1 and 42, on identical 9×9/76 and 12×12/212 traces. Count uniform solids and partial slabs by material. Report hits, misses, fallback tiers, peak and average occupancy, promotions and net savings at equal total RAM with the four-pair reserve.
+2. Test S = 252, 255, 256, 8,192 and 8,193 with synthetic references. Cover first and last indices, both halves, all quarters, sentinel collisions, invalid payloads and width changes. Use synthetic IDs 15, 16, 31, 32 and 255 to test future coverage independently of current saves.
+3. Verify all 512 reads and summaries, ring shifts, dirty save/reload and failed promotions. Measure lookup and edit latency separately from encoding counts. Report host findings before recommending a compact layout. Terrain coverage and hardware savings remain unmeasured.
+
 ## Suggested investigation order
 
 The material survey and first pressure test are complete. Start the next storage experiment with the [120-byte pool implementation handoff](#120-byte-pool-implementation-handoff). The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
