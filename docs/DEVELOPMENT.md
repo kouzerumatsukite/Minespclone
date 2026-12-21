@@ -224,6 +224,8 @@ Docs
 
 ## 5. Next up
 
+Proposed [device view distance presets](VIEW_DISTANCE_PRESETS.md) cover Custom controls, long rays, save compatibility and fixed-pool streaming comparisons. Implementation is pending.
+
 0. ⬜ **Profiler round 2 (V64ap) on the board:** flash nosdk8266 and nonos8266 (80m header now) and check the TFT at the 40 MHz bare-metal clock, that `[BOOT]` reports the flash clock you built, and that the serial log still arrives whole (UART TX ring); compare HUD fps with the version note's espemu table.
 1. ⬜ **Flash V64a (V64 R0 baseline)** before any later V64 version: check the build's IRAM line (V64a adds about 636 B), Memory view > World pool (Holes/frame, Touched slots, Shift fill, Turn fill); walk straight across a few ring shifts, turn 180°, dig down; send the `[RESIDENCY]` and `[POOL]` lines. This capture is the baseline for R1–R5.
 2. ⬜ **Then V64b (R1):** same path with Settings > Engine > Chunk Loading > Unknown chunks (Settings > Engine before V64i) on Air (should match V64a) and on Fog (holes drawn as sky-coloured fog); compare fps (`[RENDER-SPLIT]` or Benchmark) between Air and Fog.
