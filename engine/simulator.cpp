@@ -381,10 +381,20 @@ extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==
 // Header: 0 layout version (1), 1 cols, 2 subY, 3 pool slots, 4 pool used, 5/6 stream offset x/z (voxels),
 //   7 failed subchunks, 8 streamer frozen, 9..13 player x,y,z,yaw,pitch (float bits), 14 freefly, 15 reserved.
 // Cell bits: 0-1 SubChunkResidency, 2 dirty (unsaved edit), 3 last load failed (slow retry lane),
-//   4 column held as a failed save victim, 5 voxel slab allocated (nonempty), 6-7 reserved,
+//   4 column held as a failed save victim, 5 voxel slab allocated (nonempty), 6 extended slab, 7 reserved,
 //   8 V64b: rays met this unloaded subchunk first in the last frame (R3 loads these first);
 //   9-15 reserved for V64 residency flags (ray-requested, predicted empty, ...): set them in chunkInspectCell().
 static int32_t chunkInspectHeader[16];
+// RAM snapshot for the same frame as labChunkInspect. All sizes are bytes,
+// except the two actual resident data counts. Fixed globals, stack and spare
+// arenas are covered by the JS-side WASM linear memory total, not by these fields.
+struct ChunkInspectRam {
+ uint32_t poolAllocated, poolOccupied, windowMetadata, otherAllocations;
+ uint32_t compact, extended, compactBytes, extendedBytes;
+};
+static_assert(sizeof(ChunkInspectRam)==8*sizeof(uint32_t),"chunk RAM snapshot layout");
+static ChunkInspectRam chunkInspectRam;
+extern "C" const ChunkInspectRam* labChunkInspectRam(){return &chunkInspectRam;}
 static uint16_t chunkInspectCells[MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y];
 static uint16_t chunkInspectCell(int cx,int sy,int cz){
  const ChunkColumn &col=getRingColumn(cx,cz);
@@ -393,7 +403,10 @@ static uint16_t chunkInspectCell(int cx,int sy,int cz){
  const uint8_t fail=chunkFailByte(cx,cz);
  if((fail>>sy)&1U)v|=1U<<3;
  if(fail&FAILBIT_VICTIM)v|=1U<<4;
- if((col.nonempty_mask>>sy)&1U)v|=1U<<5;
+ if((col.nonempty_mask>>sy)&1U){
+  v|=1U<<5;
+  if(chunkSubChunkResidency(col,sy)==SUBCHUNK_RESIDENT_DATA && subchunk_pool[col.slot_idx[sy]].hi) v|=1U<<6;
+ }
  if(resFirstUnknownAt(cx,cz,sy))v|=1U<<8;   // V64b (R1): a ray met this unloaded subchunk first last frame
  return v;
 }
@@ -411,12 +424,29 @@ extern "C" uint8_t* labChunkVoxels(int cx,int sy,int cz){
 }
 extern "C" int32_t* labChunkInspect(){
  int32_t *h=chunkInspectHeader;memset(h,0,sizeof(chunkInspectHeader));h[0]=1;
+ chunkInspectRam={};
  if(!subchunk_pool)return h;
  h[1]=active_cols_xz;h[2]=active_sub_y;h[3]=active_pool_slots;h[4]=active_pool_slots-poolFreeCount();
  h[5]=stream_offset_x;h[6]=stream_offset_z;h[7]=world_fail_count;h[8]=world_chunks_frozen?1:0;
  const float f[5]={player.x,player.y,player.z,player.yaw,player.pitch};memcpy(h+9,f,sizeof f);h[14]=player.freefly?1:0;h[15]=poolSplitSlots();   // V64at: slots split into half slots (high planes)
- for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy)
-  chunkInspectCells[(cz*active_cols_xz+cx)*active_sub_y+sy]=chunkInspectCell(cx,sy,cz);
+ auto &ram=chunkInspectRam;
+ ram.poolAllocated=allocated_pool_capacity*sizeof(SubChunk);
+ ram.poolOccupied=(h[4]-h[15])*sizeof(SubChunk)+pool_halves_used*POOL_HALF_BYTES;
+ ram.windowMetadata=worldWindowBytes(world_window_capacity);
+ size_t arenaLive=0;
+ for(size_t n:used) arenaLive+=n;
+ for(size_t n:small_used) arenaLive+=n;
+ ram.otherAllocations=arenaLive-ram.poolAllocated;
+ ram.compactBytes=sizeof(SubChunk);
+ ram.extendedBytes=sizeof(SubChunk)+POOL_HALF_BYTES;
+ for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy){
+  const uint16_t flags=chunkInspectCell(cx,sy,cz);
+  chunkInspectCells[(cz*active_cols_xz+cx)*active_sub_y+sy]=flags;
+  if((flags&3)==SUBCHUNK_RESIDENT_DATA && (flags&(1U<<5))){
+   if(flags&(1U<<6)) ++ram.extended;
+   else ++ram.compact;
+  }
+ }
  return h;
 }
 

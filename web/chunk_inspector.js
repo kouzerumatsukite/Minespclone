@@ -524,12 +524,29 @@ function createChunkInspector(lab,els,storage){
     const drawn=glState&&glState.voxDrawn||0,calls=glState&&glState.drawCalls||0;
     return voxMesh?` · blocks: ${f(voxMesh.exposed)} faces · ${f(voxMesh.faces)} rects merged · ${f(voxMesh.faces-drawn)} culled · ${f(drawn)} rects drawn · ${f(calls)} draw calls`+(voxMesh.capped?` (stopped at ${f(VOX_MAX_FACES)}; use Cut)`:''):'';
   }
+  const ramBytes=n=>n.toLocaleString('en-US')+' B';
+  function describeRam(r){
+    if(!r)return '';
+    const count=n=>n.toLocaleString('en-US');
+    return `
+RAM · ${ramBytes(r.allocated)} allocated / ${ramBytes(r.linearBytes)} total WASM memory`
+      + `
+Pool: ${ramBytes(r.poolOccupied)} occupied / ${ramBytes(r.poolAllocated)} allocated`
+      + ` · ${count(r.compact)} compact × ${ramBytes(r.compactBytes)} · ${count(r.extended)} extended × ${ramBytes(r.extendedBytes)}`
+      + `
+Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(r.otherAllocations)} · WASM static, stack & reserve: ${ramBytes(r.staticStackReserved)}`;
+  }
   function updateDetails(){
     if(!details)return;
     const s=snap,p=s.player,gx=Math.floor(p.x/CHUNK)+(s.offsetX>>3),gz=Math.floor(p.z/CHUNK)+(s.offsetZ>>3);
-    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots${s.poolSplit?` (${s.poolSplit} split for big chunks)`:''} · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`)+blocksText();
+    let text=`${s.cols}×${s.subY}×${s.cols} window · ${s.poolUsed}/${s.poolSlots} pool slots${s.poolSplit?` (${s.poolSplit} split into halves)`:''} · player chunk (${gx}, ${Math.floor((p.y+1)/CHUNK)}, ${gz})`+(s.frozen?' · streamer frozen':'')+(s.failed?` · ${s.failed} failed`:'')+(useGL()?' · WebGL':' · Canvas 2D'+(glNote?` (${glNote})`:''))+(view.cut==='none'?'':` · cut: ${view.cut==='plane'?'only':view.cut==='low'?'up to':'from'} ${cutWorld()}`)+blocksText();
+    text+=describeRam(s.ram);
+    if(s.ram)details.title='The total is WASM linear memory, not browser process RAM. It includes the pool, window metadata, live renderer allocations, static buffers, stack and reserved space. JavaScript, WebGL and browser overhead are separate.';
     const c=centers[hover];
-    if(c)text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
+    if(c){
+      text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
+      if(s.ram&&(c.v&3)===3&&(c.v&32))text+=(c.v&64)?` · extended · ${ramBytes(s.ram.extendedBytes)} of pool`:` · compact · ${ramBytes(s.ram.compactBytes)} of pool`;
+    }
     else text+='\nHover a chunk for its state. Wheel or pinch zooms, drag orbits, right drag, Shift + drag or two fingers pan, double click resets.';
     details.textContent=text;
   }
