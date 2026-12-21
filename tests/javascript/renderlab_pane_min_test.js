@@ -1,5 +1,5 @@
 'use strict';
-// Render Lab split layout (VNEXT): each pane's minimum width is measured from its contents, and
+// Render Lab split layout (V64bq): each pane's minimum width is measured from its contents, and
 // stacking and the divider limits follow those measurements. Runs the page's own split layout
 // source against fake elements whose overflow width is set by the test; not browser layout.
 

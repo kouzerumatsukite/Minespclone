@@ -1,3 +1,8 @@
+# V64bq — Render Lab panels sized from their contents
+**Timestamp:** 2026-12-21 19:38 WITA (UTC+08:00)
+Render Lab measures each panel's minimum width from its controls; stacking and the splitter limits follow those widths instead of fixed 520/560/820/1100 px numbers. New renderlab_pane_min_test.js; not yet checked in a real browser.
+Details: [V64bq_renderlab-measured-panel-widths.md](version_history/V64bq_renderlab-measured-panel-widths.md)
+
 # V64bp — Device View Distance presets
 **Timestamp:** 2026-12-21 19:21 WITA (UTC+08:00)
 Add shared View Distance selection, Custom settings and legacy EEPROM migration, with runtime capability and pool estimates.

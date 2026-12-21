@@ -501,7 +501,7 @@ input[type="checkbox"] {
 /* Main Viewport + Inspector Workspace — vertically centered viewport */
 /* Main Viewport + Inspector Workspace — top-aligned sticky viewport */
 /* Binary-tree split layout: [[ Serial ]|[ Viewport ]]|[[ Ray inspector ]|[ Chunk inspector ]]
-   Stacking follows the panels' measured minimum widths (VNEXT). The split layout script in
+   Stacking follows the panels' measured minimum widths (V64bq). The split layout script in
    renderlab.html measures each panel's widest part that cannot wrap or shrink, sets it as
    --rl-min, and sets data-stacked="1" on #playLayout (groups on separate rows) or on a branch
    (its two panels on separate rows) when the available width is less than the panels need.

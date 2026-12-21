@@ -1,7 +1,7 @@
----
-title: Render Lab panels sized from their contents
-summary: Render Lab measures each panel's minimum width from its controls; stacking and the splitter limits follow those widths instead of fixed 520/560/820/1100 px numbers. New renderlab_pane_min_test.js; not yet checked in a real browser.
----
+# V64bq — Render Lab panels sized from their contents
+
+**Timestamp:** 2026-12-21 19:38 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Each Render Lab panel (serial console, viewport, Ray inspector, Chunk inspector) now has a minimum
 width taken from its contents: the widest part that cannot wrap or shrink, such as the Ray trace
 select or a range slider with its own `min-width`. The split layout script lays the panel out at
