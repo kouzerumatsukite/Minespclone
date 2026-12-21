@@ -1,3 +1,8 @@
+# V64bx — Allow the Chunk Inspector to orbit below the world
+**Timestamp:** 2026-12-21 21:46 WITA (UTC+08:00)
+Mouse and one-finger orbit can cross the horizon for an underside view; zoom, pan, and reset are unchanged.
+Details: [V64bx_chunk-inspector-under-orbit.md](version_history/V64bx_chunk-inspector-under-orbit.md)
+
 # V64bw — Show live RAM accounting in Render Lab
 **Timestamp:** 2026-12-21 21:25 WITA (UTC+08:00)
 Show actual compact and extended chunk counts, occupied and allocated pool bytes, window metadata, and total WASM linear memory in the Chunk Inspector.
