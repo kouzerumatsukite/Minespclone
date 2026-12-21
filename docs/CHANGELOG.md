@@ -1,3 +1,8 @@
+# V64bk — Carry Plane SoA and AoS cache proofs across Render Lab packets
+**Timestamp:** 2026-12-21 17:39 WITA (UTC+08:00)
+Reuse proven empty cubes and material reads across packets in a scanline instead of retracing them at every boundary. The 4-pixel hierarchy stripes drop sharply without changing textured pixels.
+Details: [V64bk_plane-row-cache-carry.md](version_history/V64bk_plane-row-cache-carry.md)
+
 # V64bj — Clear stale ray demand in Render Lab’s HDDA diagnostics
 **Timestamp:** 2026-12-21 16:23 WITA (UTC+08:00)
 HDDA reference diagnostic frames now reset and finalize residency tracking, so the streamer prioritizes missing chunks from the current view, not old camera angles.

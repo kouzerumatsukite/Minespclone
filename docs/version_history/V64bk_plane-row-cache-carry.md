@@ -1,7 +1,7 @@
----
-title: Carry Plane SoA and AoS cache proofs across Render Lab packets
-summary: Reuse proven empty cubes and material reads across packets in a scanline instead of retracing them at every boundary. The 4-pixel hierarchy stripes drop sharply without changing textured pixels.
----
+# V64bk — Carry Plane SoA and AoS cache proofs across Render Lab packets
+
+**Timestamp:** 2026-12-21 17:39 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The Render Lab row cache is shared by all packets of one scanline and keys the data by physical coordinates, including when the major axis changes. It preserves whether an empty cube was unknown so it cannot bypass Unknown as Fog. Entries are row-scoped, collision-checked and bounded to about 88 KiB of WASM memory. The 128-lane paths already use one packet and do not use the packet-to-packet row cache. Firmware and the device simulator keep their existing packet-local cache and memory usage.
 
 The leftmost pixel alone also keeps a small, separate cache across scanlines and frames. Each hit rechecks the current subchunk identity: known air and unknown space are distinguished, and allocated slots get fresh revision IDs when claimed or edited. A reused occupied-slot proof still marks the slot as seen in the current frame. The other pixels only use cache entries encountered in their own scanline. This extra history applies at all six widths, including 128; it adds approximately 43 KiB of browser-only cache and slot metadata.
