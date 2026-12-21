@@ -523,7 +523,7 @@ static AppState menuStateForPage(MenuPageId page) {
 
 static MenuItemId menuTftItemIdForIndex(int index) {
   if (index < 0) return MENU_ITEM_NONE;
-  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return menuPageItemAt(def, index); }
+  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def, renderer_mode == 1)) return menuPageItemAt(def, index); }
   switch (app_state) {
     case STATE_MENU_LOG_FILES:
       if (!menu_log_file_count) return index == 0 ? MENU_ITEM_LOG_FILE_ENTRY : (index == 1 ? MENU_ITEM_LOG_FILES_BACK : MENU_ITEM_NONE);
@@ -683,7 +683,7 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
 
 
 static int menuItemCountForState() {
-  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def)) return def.count; }
+  { MenuPageDef def; if (menuPageDefFor(menuPageForState(app_state), def, renderer_mode == 1)) return def.count; }
   if (app_state == STATE_MENU_LOG_FILES) return menu_log_file_count ? (int)menu_log_file_count + 1 : 2;
   if (app_state == STATE_MENU_OLED2_SETTINGS) return oled2::menuRowCount() + (oled2::menu_page == oled2::PAGE_MAIN ? 2 : 0);   // V63ia, V63ia
   return 0;
@@ -889,11 +889,20 @@ MENU_ACT(maRnTexCache) {
 }
 MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
-MENU_VAL(mvRnRenderer) { return renderer_mode == 2 ? MENU_STR("Plane SoA") : MENU_STR("Plane AoS"); }
+MENU_VAL(mvRnRenderer) {
+  return renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") :
+         renderer_mode == 1 ? MENU_STR("Y-Sweep") : MENU_STR("HDDA");
+}
 MENU_ACT(maRnRenderer) {
-  (void)in;
-  renderer_mode = renderer_mode == 2 ? 3 : 2;
-  vertical_sweep = false; lcd_interlace_phase = 0; saveConfig(); menuRedraw();
+  deviceSelectRenderer((renderer_mode + (in.delta < 0 ? 3U : 1U)) % 4U);
+  lcd_interlace_phase = 0; saveConfig(); menuRedraw();
+}
+MENU_VAL(mvRnPacket) { return MENU_FMT("%u", (unsigned)plane_width); }
+MENU_ACT(maRnPacket) {
+  if (renderer_mode != 1) return;
+  const unsigned w = plane_width;
+  saved_sweep_width = plane_width = in.delta < 0 ? (w == 4 ? 128 : w / 2) : (w == 128 ? 4 : w * 2);
+  lcd_interlace_phase = 0; saveConfig(); menuRedraw();
 }
 // Display
 MENU_VAL(mvDpOutput) { outputModeName(output_mode, b, (unsigned)n); return b; }
@@ -1283,6 +1292,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_TEX_CACHE, mvRnTexCache, maRnTexCache, nullptr },
   { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
+  { MENU_ITEM_RENDER_PACKET_RAYS, mvRnPacket, maRnPacket, nullptr },
   { MENU_ITEM_DISPLAY_OUTPUT_MODE, mvDpOutput, maDpOutput, nullptr },
   { MENU_ITEM_DISPLAY_INTERLACE, mvDpInterlace, maDpInterlace, nullptr },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, mvDpBright, maDpBright, nullptr },
@@ -2108,6 +2118,11 @@ static void dispatchSerialRemotePacket(const char* pkt, uint32_t now, bool in_ga
   }
   if (pkt[0] == 'R' && pkt[1] == ':' && deviceRendererAllowed(pkt[2] - '0') && pkt[3] == '\0') {
     requested_renderer = pkt[2] - '0';
+    return;
+  }
+  if (pkt[0] == 'W' && pkt[1] == ':') {
+    unsigned w = 0; char extra;
+    if (sscanf(pkt + 2, "%u%c", &w, &extra) == 1 && validPlaneWidth(w)) requested_sweep_width = w;
     return;
   }
   if (pkt[0] == 'T' && pkt[1] == '\0') {
