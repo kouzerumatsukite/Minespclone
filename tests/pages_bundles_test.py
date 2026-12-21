@@ -95,7 +95,7 @@ class PagesBundleTest(unittest.TestCase):
                 "web/renderlab.html": "hello",
                 "web/sim_main.cpp": "sim",
                 "firmware/minespclone/engine.h": "shared",
-                "nosdk32/source.c": "native",
+                "platforms/nosdk32/source.c": "native",
             }
             for name, value in fixture.items():
                 dest = repo / name
@@ -114,7 +114,7 @@ class PagesBundleTest(unittest.TestCase):
                        for g, k in original.items()}
             with patch.object(bundles, "download"), patch.object(bundles, "file_digest", return_value="a" * 64), patch.object(bundles, "inspect_bundle"):
                 self.assertEqual(bundles.make_plan(keys(), catalog, "https://example.test", repo / "reuse"), catalog)
-            (repo / "nosdk32/source.c").write_text("changed native")
+            (repo / "platforms/nosdk32/source.c").write_text("changed native")
             variant = keys()
             self.assertEqual({k for k in original if original[k] != variant[k]}, {"firmware-nosdk32"})
             (repo / "web/sim_main.cpp").write_text("changed simulator")
