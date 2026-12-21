@@ -1,3 +1,8 @@
+# V64cu — Survey surface binary and sparse exceptions
+**Timestamp:** 2026-12-22 04:14 WITA (UTC+08:00)
+Host-only exact 120-byte codec and streaming comparison, with standalone ESP8266 decoding measurements.
+Details: [V64cu_surface-binary-survey.md](version_history/V64cu_surface-binary-survey.md)
+
 # V64ct — Draft wide inline references and compact survey options
 **Timestamp:** 2026-12-22 04:13 WITA (UTC+08:00)
 Documented the 16-bit uniform cutoff format and a survey plan for compact indices. Checked code ranges and metadata sizes.
