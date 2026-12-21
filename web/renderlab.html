@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64cd">
+<link rel="stylesheet" href="renderlab.css?v=VNEXT">
 </head>
 <body>
 <div class="app">
@@ -231,7 +231,10 @@
       <div id="heldBlock">Selected block: Cobblestone</div>
       <div id="blockPalette" aria-label="Choose placement block"></div>
       <div id="touchControls" hidden>
-        <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
+        <div class="touchMovement">
+          <button id="touchForward" type="button" aria-label="Forward. Tap, then tap and hold to sprint.">↑ Forward</button>
+          <div id="joystick" aria-label="Movement joystick"><div id="joyBase"><div id="stick"></div></div></div>
+        </div>
         <div class="touchSides">
           <div class="touchStack touchLeft">
             <button id="touchPick">Copy</button>
@@ -1562,35 +1565,46 @@ function forwardSprintGesture() {
       lastPress = sprint ? -Infinity : now;
     },
     reset() { down = sprint = false; lastPress = -Infinity; },
-    get down() { return down; },
     get active() { return sprint; }
   };
 }
 const keyboardSprint = forwardSprintGesture(), touchSprint = forwardSprintGesture();
 const isForwardKey = code => code === 'KeyW' || code === 'ArrowUp';
 const forwardHeld = () => keys.has('KeyW') || keys.has('ArrowUp');
-let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,jumpId=null,jumpPending=false,sneakId=null;
+let touchActive=false, joyId=null, lookId=null, lookX=0,lookY=0, joyF=0,joyS=0,forwardId=null,jumpId=null,jumpPending=false,sneakId=null;
 const blockButtons=[];for(let i=1;i<blockNames.length;i++){const b=document.createElement('button'),c=document.createElement('canvas');b.type='button';b.title=blockNames[i];b.setAttribute('aria-label',blockNames[i]);c.width=c.height=16;b.append(c);b.onclick=()=>{if(lab){lab.block(i);syncBlock();}};$('blockPalette').append(b);blockButtons.push({b,c,id:i});}
 function paintPalette(){for(const {c,id} of blockButtons){const ctx=c.getContext('2d'),im=ctx.createImageData(16,16);for(let i=0;i<256;i++){const v=lab.texture(id,i);im.data.set([Math.round((v>>11)*255/31),Math.round(((v>>5)&63)*255/63),Math.round((v&31)*255/31),255],i*4);}ctx.putImageData(im,0,0);}}
 function syncBlock(){if(!lab)return;const id=lab.block();$('heldBlock').textContent='Selected block: '+blockNames[id];for(const p of blockButtons)p.b.setAttribute('aria-pressed',String(p.id===id));}
 function touchPlaying(){return touchActive&&!selecting&&!paused&&!locked();}
-function resetJoy(){joyId=null;joyF=joyS=0;touchSprint.update(false,performance.now());$('joyBase').style.left=$('joyBase').style.top='50%';$('stick').style.transform='translate(-50%,-50%)';}
-function resetTouch(){resetJoy();touchSprint.reset();lookId=jumpId=sneakId=null;jumpPending=false;}
+function resetJoy(){joyId=null;joyF=joyS=0;$('joyBase').style.left=$('joyBase').style.top='50%';$('stick').style.transform='translate(-50%,-50%)';}
+function syncTouchSprint(){ $('touchForward').setAttribute('data-sprinting',String(touchSprint.active)); }
+function resetTouch(){resetJoy();touchSprint.reset();syncTouchSprint();forwardId=lookId=jumpId=sneakId=null;jumpPending=false;}
 function revealTouch(e){if(e.pointerType==='touch'){touchActive=true;$('touchControls').hidden=false;$('view').parentElement.classList.add('touch-layout');syncControls();}}
 document.addEventListener('pointerdown',revealTouch,true);
 let joyX=0,joyY=0;
 function joystickMove(e){const radius=36;let x=(e.clientX-joyX)/radius,y=(e.clientY-joyY)/radius;const len=Math.max(1,Math.hypot(x,y));x/=len;y/=len;joyS=x;joyF=-y;
-  // Return near neutral between pushes; hysteresis avoids retriggering from stick jitter.
-  if(joyF<0 || sneakId!==null) touchSprint.reset();
-  else touchSprint.update(joyF >= (touchSprint.down ? .25 : .70),performance.now());
   $('stick').style.transform=`translate(calc(-50% + ${x*radius}px),calc(-50% + ${y*radius}px))`;}
 $('joystick').onpointerdown=e=>{if(!touchPlaying()||joyId!==null)return;e.preventDefault();joyId=e.pointerId;joyX=e.clientX;joyY=e.clientY;const r=$('joystick').getBoundingClientRect();$('joyBase').style.left=(joyX-r.left)+'px';$('joyBase').style.top=(joyY-r.top)+'px';$('joystick').setPointerCapture(joyId);joystickMove(e);};
 $('joystick').onpointermove=e=>{if(e.pointerId===joyId)joystickMove(e);};
-$('joystick').onpointerup=e=>{if(e.pointerId===joyId)resetJoy();};
-$('joystick').onpointercancel=$('joystick').onlostpointercapture=e=>{if(e.pointerId===joyId){resetJoy();touchSprint.reset();}};
+$('joystick').onpointerup=$('joystick').onpointercancel=$('joystick').onlostpointercapture=e=>{if(e.pointerId===joyId)resetJoy();};
+$('touchForward').onpointerdown=e=>{
+  if(!touchPlaying()||forwardId!==null||e.button>0)return;
+  e.preventDefault();forwardId=e.pointerId;
+  if(sneakId===null) touchSprint.update(true,performance.now());
+  else touchSprint.reset();
+  syncTouchSprint();$('touchForward').setPointerCapture(forwardId);
+};
+$('touchForward').onpointerup=e=>{
+  if(e.pointerId!==forwardId)return;
+  forwardId=null;touchSprint.update(false,performance.now());syncTouchSprint();
+};
+$('touchForward').onpointercancel=$('touchForward').onlostpointercapture=e=>{
+  if(e.pointerId!==forwardId)return;
+  forwardId=null;touchSprint.reset();syncTouchSprint();
+};
 $('touchJump').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();jumpPending=true;jumpId=e.pointerId;$('touchJump').setPointerCapture(jumpId);};
 $('touchJump').onpointerup=$('touchJump').onpointercancel=$('touchJump').onlostpointercapture=e=>{if(e.pointerId===jumpId)jumpId=null;};
-$('touchSneak').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();touchSprint.reset();sneakId=e.pointerId;$('touchSneak').setPointerCapture(sneakId);};
+$('touchSneak').onpointerdown=e=>{if(!touchPlaying())return;e.preventDefault();touchSprint.reset();syncTouchSprint();sneakId=e.pointerId;$('touchSneak').setPointerCapture(sneakId);};
 $('touchSneak').onpointerup=$('touchSneak').onpointercancel=$('touchSneak').onlostpointercapture=e=>{if(e.pointerId===sneakId)sneakId=null;};
 for(const [id,bit] of [['touchMine',1],['touchPlace',2],['touchPick',4]])$(id).onpointerdown=e=>{if(touchPlaying()){e.preventDefault();actions|=bit;}};
 const locked = () => document.pointerLockElement === $('view');
@@ -1617,7 +1631,7 @@ function syncControls() {
     ? 'WASD / ↑ forward · double-tap W or ↑ to sprint · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
-      : touchActive ? 'Drag viewport to look · joystick to walk · push forward twice and hold to sprint · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+      : touchActive ? 'Drag viewport to look · joystick to walk · tap Forward, then tap and hold to sprint · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
 }
 
 function setPaused(v) {
@@ -1883,7 +1897,7 @@ function tick(t) {
     }
   }
   try {
-    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;if(sneakId!==null)mask|=32;else if(touchSprint.active)mask|=FORWARD_SPRINT_BIT;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,joyF,joyS); }
+    if(touchPlaying()) { if(jumpId!==null||jumpPending)mask|=16;if(sneakId!==null)mask|=32;else if(touchSprint.active)mask|=FORWARD_SPRINT_BIT;jumpPending=false;lab.stepAnalog(dt,dx*.003,-dy*.003,mask,actions,forwardId!==null?1:joyF,joyS); }
     else lab.step(dt, locked() ? dx * 0.003 : 0, locked() ? -dy * 0.003 : 0, mask, locked() ? actions : 0);
     if(actions&4)syncBlock();
     dx = dy = actions = 0;

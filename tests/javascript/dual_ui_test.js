@@ -35,12 +35,12 @@ const storage=SceneCodec.memoryStorage(),wasm=fs.readFileSync('engine.wasm');
  assert.equal(+els.worldColsValue.value,prior);
  assert.match(els.limitInfo.textContent,new RegExp(`${prior*8}×32×${prior*8} blocks`));
  // Test the actual key and joystick event bindings and the masks sent to WASM.
- const inputMasks=[];sandbox.inputMasks=inputMasks;
+ const inputMasks=[];sandbox.inputMasks=inputMasks;sandbox.globalForward=0;
  let inputTime=1000,frameTime=1000;
  sandbox.performance={now:()=>inputTime};
  vm.runInContext(`setPaused(false); const savedStep=lab.step,savedAnalog=lab.stepAnalog;
  lab.step=(dt,y,p,mask,actions)=>{inputMasks.push(mask);return savedStep(dt,y,p,mask,actions);};
- lab.stepAnalog=(dt,y,p,mask,actions,f,s)=>{inputMasks.push(mask);return savedAnalog(dt,y,p,mask,actions,f,s);};`,sandbox);
+ lab.stepAnalog=(dt,y,p,mask,actions,f,s)=>{globalForward=f;inputMasks.push(mask);return savedAnalog(dt,y,p,mask,actions,f,s);};`,sandbox);
  const sendKey=(type,code,ms,repeat=false)=>{
    inputTime=ms;let consumed=false;
    handlers[type]({code,repeat,preventDefault(){consumed=true;}});
@@ -68,14 +68,21 @@ const storage=SceneCodec.memoryStorage(),wasm=fs.readFileSync('engine.wasm');
  sendKey('keydown','KeyS',2080);
  assert.equal(mask()&64,0,'opposing movement cancels the gesture');
  doc.exitPointerLock();
- // Touch: two forward pushes (returning to center between) and hold.
+ // Touch: first Forward tap walks, then tap and hold to sprint.
  handlers.pointerdown({pointerType:'touch'});
- const joy=(type,x,y,ms)=>{inputTime=ms;els.joystick['onpointer'+type]({pointerId:1,clientX:x,clientY:y,preventDefault(){}});};
- joy('down',100,100,3000);joy('move',100,64,3010);
- assert.equal(mask()&64,0);
- joy('move',100,100,3050);joy('move',100,64,3150);
- assert.equal(mask()&64,64);
- joy('up',100,64,3200);
- assert.equal(mask()&64,0,'lifting ends touch sprint');
+ const touch=(type,ms,id=1)=>{inputTime=ms;els.touchForward['onpointer'+type]({pointerId:id,button:0,preventDefault(){}});};
+ touch('down',3000);assert.equal(mask()&64,0);assert.equal(sandbox.globalForward,1);
+ touch('up',3040);assert.equal(mask()&64,0);assert.equal(sandbox.globalForward,0);
+ touch('down',3150,2);assert.equal(mask()&64,64);assert.equal(sandbox.globalForward,1);
+ touch('up',3190,9);assert.equal(mask()&64,64,'other fingers do not release Forward');
+ assert.equal(mask()&64,64,'holding the second tap sustains sprint');
+ touch('up',3400,2);assert.equal(mask()&64,0);assert.equal(sandbox.globalForward,0);
+ touch('down',4000);touch('cancel',4020);
+ touch('down',4070,2);assert.equal(mask()&64,0,'cancelled input cannot arm sprint');touch('up',4130,2);
+ const joy=(type,y,ms)=>{inputTime=ms;els.joystick['onpointer'+type]({pointerId:1,clientX:100,clientY:y,preventDefault(){}});};
+ joy('down',100,5000);joy('move',64,5010);joy('move',100,5050);joy('move',64,5110);
+ assert.equal(mask()&64,0,'the joystick remains ordinary analog movement');
+ assert.equal(sandbox.globalForward,1);
+ joy('up',64,5140);mask();assert.equal(sandbox.globalForward,0);
  console.log('PASS: actual WASM startup, compact named save/copy/reload, selected renderer diagnostics and reference labels (mock DOM).');
 })().catch(e=>{console.error(e);process.exitCode=1;});
