@@ -1246,14 +1246,47 @@ function syncSplitterActivity() {
     splitter.setAttribute('tabindex', active ? '0' : '-1');
   }
 }
+// Keep a drag from wrapping panels. A group stacks its two panels below 520 px (the rlBranch
+// container query in renderlab.css), so the middle divider stops where either group with two
+// visible panels would drop under that. Widths are layout px (offsetWidth), which is what the
+// container query measures, also under UI scale.
+const branchStackWidth = 520;
+const layoutWidth = el => el.offsetWidth || el.getBoundingClientRect().width || 0;
+function splitLimits(key) {
+  let lo = 15, hi = 85;
+  if (key !== 'main') return [lo, hi];
+  const avail = layoutWidth(playLayout) - layoutWidth(splitMain);
+  if (!(avail > 0)) return [lo, hi];
+  const leftPair = !$('wsConsole').hidden && !$('viewportCard').hidden;
+  const rightPair = !$('rayLab').hidden && !$('chunkLab').hidden;
+  const minPct = (branchStackWidth + 2) / avail * 100;
+  const l = leftPair ? Math.max(lo, minPct) : lo, h = rightPair ? Math.min(hi, 100 - minPct) : hi;
+  // Too narrow for both groups unstacked at any position: leave the plain 15..85 range.
+  return l <= h ? [l, h] : [lo, hi];
+}
+const activeSplitters = () => splitterPanes.map(([sp]) => splitterActive(sp));
+// Set one ratio; if that wraps a pair that was side by side, put the old ratio back.
+function moveSplit(key, pct) {
+  const [lo, hi] = splitLimits(key);
+  const next = Math.max(lo, Math.min(hi, pct));
+  if (next === splitRatios[key]) return false;
+  const before = activeSplitters(), old = splitRatios[key];
+  splitRatios[key] = next;
+  applySplitRatios();
+  const after = activeSplitters();
+  if (before.some((on, i) => on && !after[i])) {
+    splitRatios[key] = old;
+    applySplitRatios();
+    return false;
+  }
+  return true;
+}
 function bindSplitter(splitter, container, key) {
   let dragging = false;
   const setFromClientX = clientX => {
     const r = container.getBoundingClientRect();
     if (!(r.width > 0)) return;
-    const pct = Math.max(15, Math.min(85, ((clientX - r.left) / r.width) * 100));
-    splitRatios[key] = pct;
-    applySplitRatios();
+    if (!moveSplit(key, ((clientX - r.left) / r.width) * 100)) return;
     if (typeof refreshZoomButtons === 'function') refreshZoomButtons();
     if (rayInspector && !$('rayLab').hidden) rayInspector.redraw();
     if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
@@ -1282,8 +1315,7 @@ function bindSplitter(splitter, container, key) {
   splitter.addEventListener('keydown', e => {
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && splitterActive(splitter)) {
       e.preventDefault();
-      splitRatios[key] = Math.max(15, Math.min(85, splitRatios[key] + (e.key === 'ArrowRight' ? 2 : -2)));
-      applySplitRatios();
+      if (!moveSplit(key, splitRatios[key] + (e.key === 'ArrowRight' ? 2 : -2))) return;
       saveSplitRatios();
       if (rayInspector && !$('rayLab').hidden) rayInspector.redraw();
       if (chunkInspector && !$('chunkLab').hidden) chunkInspector.redraw();
