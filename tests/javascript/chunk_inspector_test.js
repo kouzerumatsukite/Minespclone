@@ -227,6 +227,26 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
     const old=[mkBtn(2)];createChunkInspector({chunkInspect:()=>null},{canvas:{...canvas,style:{}},details:{textContent:''},features:{querySelectorAll:()=>old}},null).refresh(true);
     assert(old[0].disabled&&old[0].attr['aria-pressed']==='false');
   }
+  // Wide windows count every cell, but don't mesh hundreds of thousands of blank outlines.
+  {
+    const {rec,canvas:wideGL}=mockGL(),wideDetails={textContent:''};
+    const blocksToggle={setAttribute(){}};
+    const ci=createChunkInspector(lab,{canvas:{...canvas,style:{}},glCanvas:wideGL,details:wideDetails,blocksToggle},null);
+    ci.refresh(true);
+    assert(!blocksToggle.disabled);
+    assert(lab.limits(255,64,255));
+    rec.draws.length=0;
+    ci.refresh(true);
+    const totals=ci.counts();
+    assert.equal(CHUNK_INSPECTOR_STATES.reduce((n,state)=>n+totals[state.id],0),260100);
+    assert(totals.unloaded>250000);
+    assert(rec.draws.every(d=>d.n<10000),'no giant draw for ordinary unloaded cells');
+    assert(blocksToggle.disabled);
+    assert.match(wideDetails.textContent,/255×4×255 window.*Blocks view available through 63/);
+    assert(lab.limits(255,64,31));
+    ci.refresh(true);
+    assert(!blocksToggle.disabled);
+  }
   // A missing export (old engine.wasm) degrades to a message.
   createChunkInspector({},{canvas,details:{textContent:''}},null).refresh(true);
   console.log(`PASS: ${after.cols}x${after.subY}x${after.cols} window, ${after.poolUsed}/${after.poolSlots} slots, states ${JSON.stringify(counts)}; orbit, pan, pinch, blocks, hover, persistence, chunk loading switches`);

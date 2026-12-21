@@ -541,9 +541,14 @@ static inline ChunkColumn & IRAM_TIER2 getRingColumn(int cx, int cz) {
 static constexpr uint8_t  FAILBIT_VICTIM = 0x10;
 static constexpr uint32_t FAIL_RETRY_MIN_MS = 1000UL, FAIL_RETRY_MAX_MS = 30000UL, VICTIM_BLOCK_MS = 30000UL;
 
-static uint16_t world_fail_count = 0;          // number of failed sub-chunks across the window
+#if defined(ENGINE_BROWSER_LIMITS)
+using WorldRetryIndex = uint32_t;
+#else
+using WorldRetryIndex = uint16_t;
+#endif
+static WorldRetryIndex world_fail_count = 0;          // number of failed sub-chunks across the window
 static uint32_t world_retry_next_ms = 0, world_retry_interval_ms = FAIL_RETRY_MIN_MS;
-static uint16_t world_retry_cursor = 0;
+static WorldRetryIndex world_retry_cursor = 0;
 static bool     world_victim_blocks = false;   // any FAILBIT_VICTIM set
 static uint32_t world_victim_expire_ms = 0;
 
@@ -1504,7 +1509,7 @@ static void streamRetryOneFailed(int pcx, int psy, int pcz, const char *request_
     if (chunkFailed(cx, sy, cz)) { fcx = cx; fsy = sy; fcz = cz; break; }
   }
   if (fcx < 0) { world_fail_count = 0; return; } // counter drifted: nothing is actually failed
-  world_retry_cursor = (uint16_t)((idx + 1 == total) ? 0 : idx + 1);
+  world_retry_cursor = (WorldRetryIndex)((idx + 1 == total) ? 0 : idx + 1);
   STREAM_STAT(retry_attempts);
   const LoadResult r = loadSubChunkResult(fcx, fsy, fcz, request_source); // re-marks itself on failure
   const uint32_t now = worldNowMs();
