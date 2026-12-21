@@ -1,0 +1,76 @@
+name: Desktop executables (Windows)
+
+# Builds the three desktop programs with MSYS2 UCRT64, the toolchain desktop/README.md describes,
+# and uploads them with the DLLs they need, so Windows users can download and run them.
+# The .exe files are no longer committed (Refactor v2 Phase 2, owner decision D3).
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop/**'
+      - 'firmware/**'
+      - 'tests/ui/mock/**'
+      - '.github/workflows/desktop-windows.yml'
+  pull_request:
+    paths:
+      - 'desktop/**'
+      - 'firmware/**'
+      - 'tests/ui/mock/**'
+      - '.github/workflows/desktop-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Build Windows desktop executables
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: UCRT64
+          update: false
+          install: >-
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-SDL2
+            mingw-w64-ucrt-x86_64-pkgconf
+      - name: Build native, SDL2 and device SDL2 targets
+        run: |
+          bash desktop/build.sh
+          bash desktop/build-sdl.sh
+          bash desktop/build-device-sdl.sh
+      - name: Collect the executables and their DLLs
+        run: |
+          set -euo pipefail
+          out=desktop-windows
+          mkdir -p "$out"
+          cp desktop/minespclone_native.exe desktop/minespclone_sdl.exe desktop/minespclone_device.exe "$out"/
+          # Copy every DLL the programs load from the UCRT64 tree (SDL2, libstdc++, libgcc, winpthread).
+          for exe in "$out"/*.exe; do
+            ldd "$exe" | awk '$3 ~ /^\/ucrt64\// {print $3}'
+          done | sort -u | while read -r dll; do cp "$dll" "$out"/; done
+          ls -l "$out"
+          file "$out"/*.exe || true
+      - name: Check that each program starts
+        run: |
+          set -euo pipefail
+          cd desktop-windows
+          # The native smoke test exits on its own; the SDL2 programs need a window, so only check they load.
+          ./minespclone_native.exe > native.log 2>&1 || { cat native.log; exit 1; }
+          tail -3 native.log
+          for exe in minespclone_sdl.exe minespclone_device.exe; do
+            ldd "$exe" | grep -qi 'not found' && { echo "$exe has a missing DLL"; ldd "$exe"; exit 1; } || true
+          done
+          rm -rf native.log saves
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minespclone-desktop-windows
+          path: desktop-windows/
+          if-no-files-found: error

@@ -8,7 +8,7 @@ import subprocess
 
 BASELINE = Path(__file__).with_name("fw_baseline.json")
 TARGET = "nosdk8266_160mhz_f80"
-# platforms/platforms/nosdk8266/ld/minespclone_nosdk.ld
+# platforms/nosdk8266/ld/minespclone_nosdk.ld
 IRAM = 0x40100000
 LIMIT = IRAM + 0x8000
 
