@@ -64,7 +64,7 @@ In an ideal pool of 100 slots, 100 ordinary packed records or 200 binary records
 3. Replay allocation and eviction with a fixed byte budget. Subtract side tables, count stranded halves and failed promotions, and keep edit reserves available. Compare visible holes, eviction rate and turn recovery against the current allocator.
 4. Proceed to a host prototype if usable capacity improves. Require identical voxel reads, occupancy queries, collision, edits and saved-world round trips. Check the case where a third material requires promotion while the pool is full.
 
-### Survey results (VNEXT, steps 1 and 2)
+### Survey results (V64ch, steps 1 and 2)
 
 Measured on the host with [`tests/cpp/subchunk_kinds_survey.cpp`](../tests/cpp/subchunk_kinds_survey.cpp) at V64cc. Generated: every preset at its newest generator version, five seeds, the inner 14×14 of 16×16 columns. Resident: the V64 R0 path (settle, walk, 180° turn, walk back, dig) plus a small four-block build, seeds 1 and 42, counted every 80 ms frame, so a cell counts only for the time it is resident. Visible means the renderer read its slot that frame. Shares are of data subchunks (known air left out).
 

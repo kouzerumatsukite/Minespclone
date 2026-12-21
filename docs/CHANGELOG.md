@@ -1,3 +1,8 @@
+# V64ch — Survey subchunk block kinds for the voxel pool budget
+**Timestamp:** 2026-12-21 23:18 WITA (UTC+08:00)
+Host survey of block kinds per subchunk across every preset and the R0 path (engine experiment 5, steps 1 and 2): a binary record saves about 12 % of pool units, a uniform state about 1 %, an implicit bedrock floor with binary about 26 %. Measurements only; firmware unchanged.
+Details: [V64ch_subchunk-kinds-survey.md](version_history/V64ch_subchunk-kinds-survey.md)
+
 # V64cg — Near Ring and Skip Buried chunk loading switches
 **Timestamp:** 2026-12-21 23:15 WITA (UTC+08:00)
 Settings > Engine > Chunk Loading gets Near Ring (the surface chunks all around you load before the far view cone and are dropped last; radius from the pool) and Skip Buried (ground under its column and the 8 around it takes no slot until a ray meets it, and goes first); the same as render lab Chunk inspector buttons. Host benchmark at 220 slots, 21 columns: surface chunks missing within 3 columns after a 180° turn 42 → 0, holes per frame 428 → 322. Host tests, Arduino ESP8266 compile; not flashed.
