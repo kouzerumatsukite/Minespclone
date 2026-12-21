@@ -301,6 +301,52 @@ For exact residents, `used units = binary + 2 × packed + 3 × extended`. Count 
 
 This example fills every unit. A running world also needs room for edits. Preserve the existing four-slot reserve as four completely free pairs (eight units, 960 B) in the first prototype. That leaves at most 192 units for ordinary streaming in this example. The reserve lives inside the allocation.
 
+### Pool ownership and relocation results
+
+Following [PR #120](https://github.com/kouzerumatsukite/Minespclone/pull/120), the host prototype now releases a binary half when its last block is removed. The known-air handle retains the dirty flag and the removal survives a region-store round trip. A sibling remains intact. The test independently reconstructs all live half and whole-pair owners and checks the allocator bitmaps and unit equation after each stress operation and allocation attempt.
+
+The prototype can move one unpinned binary owner into an open half of another split pair. It verifies the 120 B copy, invokes the publication hook, updates the owner and releases the old half. The hook models cache invalidation and can reject publication. A failed publication leaves the source intact. Extended overflow may occupy the destination's sibling; overflow itself never moves. The caller must provide all live owners and exclude readers during publication. The replacement transaction pins its target and verifies the replacement before releasing it. Tests cover both packed and extended promotions with a rejected publication.
+
+The test uses a 40-pair pool with four pairs reserved for edits. A deterministic synthetic request sequence starts with four whole pairs free and fragmented remaining pairs. Both runs use the same 500 scheduled steps, seed `0x120abcd`, pinned owners and request types. Pinned steps are skipped. Successful loads and subsequent releases can diverge between runs. These are host allocation measurements, with no world streaming or renderer.
+
+| Metric | Baseline | One relocation |
+| --- | ---: | ---: |
+| Successful requests | 268 | 242 |
+| Refused for capacity / fragmentation / reserve | 0 / 118 / 68 | 0 / 0 / 212 |
+| Scheduled releases of live owners | 246 | 224 |
+| Peak units, including temporary copies | 72 | 72 |
+| Committed moves / bytes copied | 0 / 0 | 40 / 4,800 |
+| Owner / slot probes | 0 / 0 | 1,742 / 806 |
+| Host p95 allocation latency | 4.90 µs | 8.00 µs |
+
+Timing includes encoding and allocation and varies with host load. The relocation resolves the targeted 240 B and 360 B fragmentation cases while preserving the reserve. The mixed route produced fewer successful loads overall. Keep relocation experimental until a representative streaming trace establishes a benefit. The separate 1,200-operation stress run rejected 492 requests for capacity and 150 for fragmentation, with all owners intact and a peak of 80 units.
+
+Run from the repository root. The test clears `saves` in its working directory.
+
+```sh
+work=$(mktemp -d) || exit 1
+g++ -std=gnu++17 -O2 tests/cpp/pool120_test.cpp -o "$work/pool120_test" -lm &&
+  (cd "$work" && ./pool120_test)
+```
+
+#### Reference layout review
+
+A candidate device reference keeps the existing pair index in `slot_idx[sy]` and adds a packed two-bit tag per window entry. Tag 00 denotes a full pair, 01 and 10 denote binary sides 0 and 1, and 11 remains reserved. Known air and unloaded entries use the existing residency states. Dirty bits remain independent. An 8-bit ESP8266 pair index covers 252 pairs; the side tag distinguishes all 504 half positions. Wider targets retain their existing `PoolSlot` width.
+
+With four vertical entries per column, a contiguous tag table costs one byte per XZ column before allocation overhead. Widening every 8-bit index to 16 bits costs four bytes per column.
+
+| Window | Two-bit tags | Widened index overhead on ESP8266 |
+| --- | ---: | ---: |
+| 9×9 | 81 B | 324 B |
+| 12×12 | 144 B | 576 B |
+| 33×33 | 1,089 B | 4,356 B |
+| 63×63 | 3,969 B | 15,876 B |
+| 255×255 browser limit | 65,025 B | Existing indices are already 16-bit |
+
+The host handle is 8 B. Its size is not the proposed device reference cost. A reverse table mapping each half to a window entry would cost 4S bytes with 16-bit entries, or 8S with 32-bit entries. At 252 pairs that is 1,008 B for 16-bit entries. The browser's maximum window needs 32-bit entries, costing 30,752 B at 3,844 pairs. The host implementation scans the supplied owners and pool slots, with no reverse table.
+
+Before integration, add tag storage to window allocation and ring handling, audit all direct `slot_idx` readers in world, rendering, physics, persistence and inspectors, and route releases through the tagged reference. Invalidate cached addresses and revisions when publishing a move. Measure target stack high-water usage and account for tag allocation, lookup and temporary storage. Firmware and device settings remain unchanged.
+
 ### Allocation and edits
 
 Keep the [existing allocator](../firmware/minespclone/world.h) organized as aligned pairs. Binary records and overflow can share a pair. Prefer filling a partly occupied pair first. A packed base needs a whole pair, and its overflow may live elsewhere. Two free halves in different pairs cannot satisfy a packed request. Track free units, free whole pairs and failed allocations due to fragmentation separately.
@@ -343,6 +389,8 @@ g++ -std=gnu++17 -O2 tests/cpp/pool120_test.cpp -o pool120_test -lm
 The optional host benchmark times 5,000 binary allocation, promotion, demotion and release cycles, including codec verification. One Windows host run took 60.77 ms (12.15 us/cycle) while other checks were running. Timing varies with host load. Device timing, actual eviction ordering, frame parity and allocator integration remain untested.
 
 ### 120-byte pool implementation handoff
+
+The host ownership and relocation checks are complete. See [pool ownership and relocation results](#pool-ownership-and-relocation-results) for measurements and the reference-layout review.
 
 **Start here.** Extend the [host prototype](../tests/cpp/pool120_prototype.h) and [pressure test](../tests/cpp/pool120_test.cpp) from [PR #119](https://github.com/kouzerumatsukite/Minespclone/pull/119). The first deliverable is a tested allocator for exact records with a fixed byte budget. Keep current device settings, save bytes and firmware behaviour unchanged in this step. Measure each later change against that baseline. Cutoffs, implicit bedrock, sparse exceptions and visibility-based substitutions can be evaluated independently.
 
@@ -487,4 +535,4 @@ The [inline survey](INLINE8_SURVEY.md) compares direct 4+4, direct 5+3, palette 
 
 ## Suggested investigation order
 
-The material survey and first pressure test are complete. Start the next storage experiment with the [120-byte pool implementation handoff](#120-byte-pool-implementation-handoff). The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
+The material survey and first pressure test are complete. The [120-byte pool implementation handoff](#120-byte-pool-implementation-handoff) now has [host ownership and relocation results](#pool-ownership-and-relocation-results). Review the reference layout and measure a representative streaming trace before device integration. The symbol explorer can help identify every reader of a pool slot. Use those results to scope adaptive storage. Prioritize flash caching if regeneration dominates measured stalls, and prototype scanline reuse in Render Lab where per-pixel comparisons are available. These are research options, with scheduling open.
