@@ -1,3 +1,8 @@
+# V64bz — Correct the Chunk Loading host menu check
+**Timestamp:** 2026-12-21 22:10 WITA (UTC+08:00)
+Give the nine-entry scrolling Chunk Loading page its own test expectation, preserving Swap Guard and Back.
+Details: [V64bz_chunk-loading-menu-check.md](version_history/V64bz_chunk-loading-menu-check.md)
+
 # V64by — Distinguish compact and extended chunks in Render Lab
 **Timestamp:** 2026-12-21 22:07 WITA (UTC+08:00)
 Color compact loaded chunks green and extended loaded chunks pink, with separate visibility toggles and actual counts in the Chunk Inspector legend.
