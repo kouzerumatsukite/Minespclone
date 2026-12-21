@@ -605,7 +605,7 @@ function createChunkInspector(lab,els,storage){
     syncFeatures();
   }
   // V64i: Chunk loading switches. Buttons with data-bit inside els.features flip one bit of lab.resFeatures (bit 0
-  // Unknown fog, 1 View order, 2..7 the engine's RES_F_* parts, VNEXT: 7 Swap guard). The engine owns the state, so it is read back each draw.
+  // Unknown fog, 1 View order, 2..7 the engine's RES_F_* parts, V64bv: 7 Swap guard). The engine owns the state, so it is read back each draw.
   function syncFeatures(){
     if(!featureButtons.length)return;
     const m=featureMask();

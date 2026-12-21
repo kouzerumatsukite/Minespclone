@@ -1,3 +1,8 @@
+# V64bv — Swap Guard as its own Chunk Loading switch
+**Timestamp:** 2026-12-21 21:23 WITA (UTC+08:00)
+Settings > Engine > Chunk Loading gets a Swap Guard row (and the render lab Chunk inspector a Swap guard button) for the load / drop swap guard that came with Prefetch Pause; Prefetch Pause keeps only the 1..2 s pause before the view cone loads back what was dropped. Saved at settings byte +35, on by default. Host tests; not compiled for the ESP8266, not flashed.
+Details: [V64bv_swap-guard-switch.md](version_history/V64bv_swap-guard-switch.md)
+
 # V64bu — Extend Render Lab to a 255-chunk world window
 **Timestamp:** 2026-12-21 21:11 WITA (UTC+08:00)
 Raise the browser-only world window to 255 chunks per side, keeping the default size, pool cap, and device limits unchanged.

@@ -213,7 +213,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
   // V64i: Chunk loading switch buttons flip one engine bit each and follow the engine's state.
   {
     assert(lab.resFeatures,'lab.resFeatures export');
-    const m0=lab.resFeatures();assert.equal(m0,0b11111110,'defaults: Air, View order, all six V64 parts on (VNEXT: Swap guard, bit 7)');
+    const m0=lab.resFeatures();assert.equal(m0,0b11111110,'defaults: Air, View order, all six V64 parts on (V64bv: Swap guard, bit 7)');
     const mkBtn=bit=>{const a={};return {dataset:{bit:String(bit)},disabled:false,title:'',setAttribute:(k,v)=>{a[k]=v;},attr:a};};
     const btns=[0,1,2,3,4,5,6,7].map(mkBtn),feat={querySelectorAll:()=>btns};
     const ci=createChunkInspector(lab,{canvas:{...canvas,style:{}},details:{textContent:''},features:feat},storage);

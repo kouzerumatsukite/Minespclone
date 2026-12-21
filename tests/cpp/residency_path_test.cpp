@@ -519,7 +519,7 @@ int main() {
   stream_order_view = 0;
   for (int pool : {28, 20}) runPath(pool);
   stream_order_view = 1;
-  // V64i: the 20-slot path with one Chunk Loading switch off at a time, then all off (VNEXT: six with Swap Guard).
+  // V64i: the 20-slot path with one Chunk Loading switch off at a time, then all off (V64bv: six with Swap Guard).
   for (uint8_t f : {RES_F_DEMAND, RES_F_PREDICT, RES_F_EVICT_VIEW, RES_F_PRESAVE, RES_F_COOLDOWN, RES_F_SWAP, RES_F_ALL}) {
     res_features = (uint8_t)(RES_F_ALL & ~f);
     runPath(20);

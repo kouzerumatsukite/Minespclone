@@ -108,7 +108,7 @@ enum : uint8_t {
   RES_F_EVICT_VIEW = 4,  // R4: a full pool evicts unseen / off-cone / clean first (off: farthest, as Nearest)
   RES_F_PRESAVE = 8,     // R5: background saves of the edge the next ring shift drops
   RES_F_COOLDOWN = 16,   // V64h: view cone / rest prefetch skips what was evicted in the last 1..2 s
-  RES_F_SWAP = 32,       // VNEXT: Swap Guard: fresh loads are only the bubble's to evict; ray demand skips this tick's evictions
+  RES_F_SWAP = 32,       // V64bv: Swap Guard: fresh loads are only the bubble's to evict; ray demand skips this tick's evictions
   RES_F_BYTE25 = 31,     // the five bits saved at settings byte +25 (V64i); Swap Guard has its own byte (+35)
   RES_F_ALL = 63
 };

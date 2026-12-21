@@ -7,7 +7,7 @@
 struct MenuPageDef { uint8_t page; uint8_t count; const MenuItemId* items; };
 
 // V64h (V63ho merge): menuBuildItems fills items[8] / values[8][20]. Since V63ia a longer page is built as an 8-row
-// window around the cursor (menuWindowBaseFor), so a page may hold more rows; VNEXT: Chunk Loading has 9. The check
+// window around the cursor (menuWindowBaseFor), so a page may hold more rows; V64bv: Chunk Loading has 9. The check
 // keeps lists to a size the window and the 8-entry label pool (indexed i & 7 within the window) were tested with.
 #define MENU_ITEMS(sym, ...) static const MenuItemId sym[] PROGMEM = { __VA_ARGS__ }; \
   static_assert(sizeof(sym) / sizeof(sym[0]) <= 16, #sym " has more than 16 rows")

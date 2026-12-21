@@ -1,7 +1,7 @@
----
-title: Swap Guard as its own Chunk Loading switch
-summary: Settings > Engine > Chunk Loading gets a Swap Guard row (and the render lab Chunk inspector a Swap guard button) for the load / drop swap guard that came with Prefetch Pause; Prefetch Pause keeps only the 1..2 s pause before the view cone loads back what was dropped. Saved at settings byte +35, on by default. Host tests; not compiled for the ESP8266, not flashed.
----
+# V64bv — Swap Guard as its own Chunk Loading switch
+
+**Timestamp:** 2026-12-21 21:23 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner asked for the swap guard as its own option after finding that the swapping in their render lab log came
 from the HDDA diagnostic (PR 88), not from the engine.
 
