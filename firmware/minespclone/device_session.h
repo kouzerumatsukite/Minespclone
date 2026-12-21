@@ -57,6 +57,17 @@ static bool stopWorldFromMenu();
 static bool usb_host_enabled = false;                 // V63gm: EEPROM +19 (0xD0 | on), off by default
 enum : uint8_t { DEMO_AUTO = 0, DEMO_ALWAYS = 1, DEMO_OFF = 2, DEMO_MODE_COUNT = 3 };
 static uint8_t demo_mode = DEMO_AUTO;                 // V63gr: EEPROM +20 (0xE0 | mode); Auto = demo after 12 s idle
+static constexpr uint8_t DEVICE_PLANE_WIDTH = 16;
+static constexpr uint8_t DEVICE_DEFAULT_RENDERER = 3; // Plane AoS
+static bool deviceRendererAllowed(unsigned mode) { return mode == 2 || mode == 3; }
+// The two outline display styles still use the classic tracer internally.
+static void deviceRenderViewport() {
+  if (render_style < RS_VBOUND) { engineRenderViewport(); return; }
+  const uint8_t selected = renderer_mode;
+  renderer_mode = 0;
+  engineRenderViewport();
+  renderer_mode = selected;
+}
 #include "server.h"
 // EEPROM bytes the settings use: EngineConfig, then the extra bytes up to +25 (V63bs: +16 TFT output mode, +17 its
 // marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
@@ -71,12 +82,10 @@ static void loadConfig() {
   platformHeapTrace("config: after EEPROM.get");
   cfg.world_h=32;
   const uint8_t modeByte = EEPROM.read(sizeof(EngineConfig));
-  // V63cq: only the codes saveConfig writes (0, 1, 0xB2, 0xB3); older renderer codes fall back to 0.
-  renderer_mode = modeByte == 0xB3 ? 3 : modeByte == 0xB2 ? 2 : modeByte == 1 ? 1 : 0;
-  vertical_sweep = renderer_mode == 1;
-  const uint8_t widthByte = EEPROM.read(sizeof(EngineConfig) + 2);
-  saved_plane_width = (EEPROM.read(sizeof(EngineConfig) + 3) == 0xD5 && validPlaneWidth(widthByte)) ? widthByte : 32;
-  plane_width = saved_plane_width;
+  // Keep saved Plane layouts; migrate the retired renderer and width choices.
+  renderer_mode = modeByte == 0xB2 ? 2 : DEVICE_DEFAULT_RENDERER;
+  vertical_sweep = false;
+  plane_width = DEVICE_PLANE_WIDTH;
   unsigned cachePref=EEPROM.read(sizeof(EngineConfig)+4);
   if(EEPROM.read(sizeof(EngineConfig)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
   stream_steps_per_tick = STREAM_STEPS_DEFAULT; stream_retry_per_tick = STREAM_RETRY_DEFAULT;
@@ -146,12 +155,10 @@ static void loadConfig() {
       cfg.cols_xz < 4 || cfg.cols_xz > MAX_COLS_XZ ||
       (cfg.max_pool_slots != 0 && (cfg.max_pool_slots < 24 || cfg.max_pool_slots > MAX_MANUAL_POOL))) {
     setDefaultConfig();
-    plane_width = saved_plane_width = 32;
-    renderer_mode = 0;
-    vertical_sweep = false;
-    EEPROM.write(sizeof(EngineConfig), 0);
+    renderer_mode = DEVICE_DEFAULT_RENDERER;
+    EEPROM.write(sizeof(EngineConfig), 0xB3);
     EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
-    EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
+    EEPROM.write(sizeof(EngineConfig) + 2, DEVICE_PLANE_WIDTH);
     EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
     EEPROM.put(0, cfg);
     EEPROM.commit();
@@ -162,9 +169,9 @@ static void loadConfig() {
 
 static void saveConfig() {
   cfg.magic = CFG_MAGIC;
-  EEPROM.write(sizeof(EngineConfig), renderer_mode == 3 ? 0xB3 : renderer_mode == 2 ? 0xB2 : renderer_mode);
+  EEPROM.write(sizeof(EngineConfig), renderer_mode == 2 ? 0xB2 : 0xB3);
   EEPROM.write(sizeof(EngineConfig) + 1, 0xA1);
-  EEPROM.write(sizeof(EngineConfig) + 2, saved_plane_width);
+  EEPROM.write(sizeof(EngineConfig) + 2, DEVICE_PLANE_WIDTH);
   EEPROM.write(sizeof(EngineConfig) + 3, 0xD5);
   EEPROM.write(sizeof(EngineConfig)+4,regionstore::configuredCache());
   EEPROM.write(sizeof(EngineConfig)+5,0x58);

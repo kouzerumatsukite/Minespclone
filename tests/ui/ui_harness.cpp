@@ -223,7 +223,7 @@ int main(int argc, char** argv) {
   { std::ofstream(root + "/logs/session_000001.txt") << "\n--- Minespclone session log ---\n[LOG] a\n"; }
   { std::ofstream(root + "/logs/session_000002.txt") << "second\n"; }
   LittleFS.begin();
-  setDefaultConfig(); g_cfg0 = cfg; g_mode0 = renderer_mode; g_plane0 = plane_width; g_seed0 = worldSeed = 0x1234ABCD; g_seed0 = worldSeed;
+  setDefaultConfig(); g_cfg0 = cfg; g_mode0 = DEVICE_DEFAULT_RENDERER; g_plane0 = DEVICE_PLANE_WIDTH; resetWorld(); g_seed0 = worldSeed = 0x1234ABCD; g_seed0 = worldSeed;
 
   P("# Menu characterization snapshot (display=%s, OLED_MENU_PREVIEW=%d)\n", displayModeName(), MINESPCLONE_OLED_MENU_PREVIEW);
 
@@ -246,7 +246,7 @@ int main(int argc, char** argv) {
       resetWorld(); app_state = st.s; menu_cursor = 0;
       char tag[48];
       if (st.s == STATE_MENU_PLAY) { saved_world_exists = variant; snprintf(tag, sizeof tag, "PLAY saved_world_exists=%d", variant); }
-      else if (st.s == STATE_MENU_RENDER) { renderer_mode = variant ? 1 : 0; cfg.fog_enabled = variant; snprintf(tag, sizeof tag, "RENDER renderer_mode=%d fog=%d", variant ? 1 : 0, variant); }
+      else if (st.s == STATE_MENU_RENDER) { renderer_mode = variant ? 3 : 2; cfg.fog_enabled = variant; snprintf(tag, sizeof tag, "RENDER renderer_mode=%d fog=%d", renderer_mode, variant); }
       else if (st.s == STATE_MENU_ENGINE) { cfg.max_pool_slots = variant ? 28 : 0; snprintf(tag, sizeof tag, "ENGINE pool=%u", (unsigned)cfg.max_pool_slots); }
       else if (st.s == STATE_MENU_LOG_FILES) { menuLogRefreshFiles(); if (variant) menu_log_file_count = 0; snprintf(tag, sizeof tag, "LOG_FILES files=%u", (unsigned)menu_log_file_count); }
       else { if (variant) continue; snprintf(tag, sizeof tag, "%s", st.name); }

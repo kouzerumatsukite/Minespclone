@@ -214,11 +214,11 @@ static void appLoop() {
       MinespcloneDiag::STAGE_LOOP_ADMIN_RETURNED, false);
   // Remote selection is session-only: avoid flash writes during benchmarking.
   const int8_t wanted = requested_renderer;
-  if (wanted >= 0 && wanted <= 3) {
+  if (deviceRendererAllowed(wanted)) {
     requested_renderer = -1;
     if (wanted != renderer_mode) {
       renderer_mode = wanted;
-      vertical_sweep = renderer_mode == 1;
+      vertical_sweep = false;
      
       lcd_interlace_phase = 0;
       frame_clock_valid = false;
@@ -228,18 +228,6 @@ static void appLoop() {
       worldPoolDiagResetWindow();
       menu_dirty = true;
       menu_sync_req = true;
-    }
-  }
-  const unsigned wanted_width=requested_plane_width;
-  if(wanted_width) {
-    requested_plane_width=0;
-    if(!bench_hold && validPlaneWidth(wanted_width) && wanted_width!=plane_width) {
-      plane_width=wanted_width;
-      menu_dirty=true; menu_sync_req=true;
-      lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;
-      fps_window_start_us = fps_window_total_us = 0;
-      fps_window_min_us = 0xFFFFFFFFUL; fps_window_max_us = 0; fps_window_frames = 0;
-      worldPoolDiagResetWindow();
     }
   }
   if (requested_stats_toggle) {
@@ -259,8 +247,7 @@ static void appLoop() {
     if(!ok) {
       char b[96]; platformSnprintf(b,sizeof(b),"J|%u|SKIPPED (not LCD play mode)",r.id); ws_server.textAll(b);
     } else {
-      renderer_mode=r.mode; vertical_sweep=r.mode==1;
-      plane_width=r.width;
+      renderer_mode=r.mode; vertical_sweep=false;
       sweep_diagnostics=false; ws_ctrl.key_mask=0; ws_ctrl.pending_dyaw=0; ws_ctrl.pending_dpitch=0;
       ws_ctrl.mine_req=false; ws_ctrl.place_req=false;
       lcd_interlace_phase=0; frame_clock_valid=false; smooth_frame_us=0;

@@ -1222,7 +1222,7 @@ static void gameBody(uint8_t set, const Planes& p) {
   render_row_lo = deviceOledScreens::gameCropTop(VIEW_H);
   render_row_hi = render_row_lo + deviceOledScreens::GAME_ROWS;
   draw_override = (int8_t)set;
-  engineRenderViewport();
+  deviceRenderViewport();
   draw_override = -1;
   render_row_lo = 0; render_row_hi = VIEW_H;
   cfg.interlaced_lcd = interlace;

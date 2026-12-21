@@ -187,12 +187,9 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <div class="pill">AIM: <span id="stHit" style="color:#fbbf24">--</span></div>
   
   
-  <button onclick="sendCmd('R:0')">4 HDDA</button>
-  <button onclick="sendCmd('R:1')">5 V-Sweep</button>
-  <button onclick="sendCmd('R:2')">B Plane SoA</button>
+  <button onclick="sendCmd('R:2')">Plane SoA</button>
   <button onclick="sendCmd('R:3')">Plane AoS</button>
-  <label>Packet <select id="planeWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option></select></label>
-  <span>Plane fast jump + row rejection always on</span>
+  <span>16 rays per packet</span>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
 
@@ -356,7 +353,6 @@ function connectWS() {
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
     document.getElementById('stRenderer').textContent = ['HDDA','V-Sweep','Plane SoA','Plane AoS'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
-    if(p[22] && document.activeElement!==document.getElementById('planeWidth')) document.getElementById('planeWidth').value=p[22];
   };
 }
 connectWS();
@@ -437,7 +433,7 @@ for(const ev of ['pointerup','pointercancel','lostpointercapture'])rcLookPad.add
 
 static const char BENCH_HTML[] PROGMEM = R"BENCH(<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Minespclone benchmark</title><style>body{background:#0f172a;color:#e2e8f0;font:15px system-ui;max-width:960px;margin:auto;padding:16px}a{color:#93c5fd}button,input,textarea{font:inherit;margin:4px;padding:6px}textarea{box-sizing:border-box}pre{white-space:pre-wrap}</style><h1>Benchmark / profiling</h1><nav><a href="/">Remote</a> · <a href="/admin">Admin</a></nav><p id="wsBadge">Connecting…</p><pre id="storageStats"></pre><section style="padding:12px;border-bottom:1px solid #334155">
   <strong>V59i benchmark</strong> — camera frozen during each preset<br>
-  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to HDDA/Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL: 2=division-free Newton, 1=V47 exact 32-bit, 0=original 64-bit. PLANE_FAST_AXIS: 1=horizontal-first, 0=original.</small><br>
+  <small>TRAVERSAL_PROFILE=1 adds instrumented totals to Plane results; use 0 for clean FPS. FAST_SWEEP_RECIPROCAL: 2=division-free Newton, 1=V47 exact 32-bit, 0=original 64-bit. PLANE_FAST_AXIS: 1=horizontal-first, 0=original.</small><br>
   <div style="margin:8px 0">
     <button onclick="cameraCmd('get')">Save camera</button>
     <button onclick="restoreCamera()">Restore camera</button>
@@ -454,14 +450,14 @@ static const char BENCH_HTML[] PROGMEM = R"BENCH(<!doctype html><html><meta char
   <textarea id="benchLog" readonly rows="8" style="width:98%;background:#0f172a;color:#f8fafc"></textarea>
 </section><script>let ws,remoteKeyMask=0;const badge=document.getElementById('wsBadge');function sendCmd(s){if(ws&&ws.readyState===1)ws.send(s)}
 const presets=[];
-function addPreset(name,mode,width=32,checked=true) {
+function addPreset(name,mode,width=16,checked=true) {
   const i=presets.length; presets.push({name, args:[mode,width]});
   const label=document.createElement('label'), box=document.createElement('input');
   box.type='checkbox'; box.checked=checked; box.id='bp'+i;
   label.append(box,document.createTextNode(name)); document.getElementById('benchPresets').append(label);
 }
-addPreset('HDDA + retire + fast 8-cube + row reject',0);
-for(const m of [1,3,2]) for(const w of [4,8,16,32,64,128]) addPreset(['HDDA','V-Sweep','Plane SoA','Plane AoS'][m]+' '+w,m,w);
+addPreset('Plane SoA', 2);
+addPreset('Plane AoS', 3);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 const cameraToken=document.getElementById('cameraToken'), cameraStatus=document.getElementById('cameraStatus');
@@ -785,16 +781,13 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
       }
       if (msg[0] == 'P' && msg[1] == '\0') {
         client->text(platformWsFlash("P"));
-      } else if (msg[0] == 'R' && msg[1] == ':' && msg[2] >= '0' && msg[2] <= '3' && msg[3] == '\0') {
+      } else if (msg[0] == 'R' && msg[1] == ':' && deviceRendererAllowed(msg[2] - '0') && msg[3] == '\0') {
         requested_renderer = msg[2] - '0'; // apply only between frames
-      } else if (msg[0]=='W' && msg[1]==':') {
-        unsigned w=0; char extra;
-        if(sscanf(msg+2,"%u%c",&w,&extra)==1 && validPlaneWidth(w)) requested_plane_width=w;
       } else if (strcmp(msg,"J:stop")==0) {
         bench_cancel=true;
       } else if (msg[0]=='J' && msg[1]==':') {
         BenchRequest r={};
-        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && r.mode<=3 && validPlaneWidth(r.width) && r.ms>=1000 && r.ms<=60000) {
+        if(sscanf(msg+2,"%u,%u,%u,%u",&r.id,&r.mode,&r.width,&r.ms)==4 && deviceRendererAllowed(r.mode) && r.width==DEVICE_PLANE_WIDTH && r.ms>=1000 && r.ms<=60000) {
           bench_request=r; bench_requested=true;
         }
       } else if (msg[0] == 'T' && msg[1] == '\0') {

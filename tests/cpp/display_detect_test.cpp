@@ -166,11 +166,14 @@ int main() {
     CHECK(oled.displays > oledBefore);                                  // menu reached the panel
     CHECK(initNewWorld());
     app_state = STATE_PLAYING; g_mock_free_heap = 20000;
+    // This test bypasses loop(), which prepares the default Plane renderer before renderFrame().
+    CHECK(preparePlaneLanes(plane_width));
     const long lcdBefore = lcd.bus_ops; const int oledPlay = oled.displays;
     for (int i = 0; i < 3; ++i) { g_mock_millis += 300; renderFrame(12.0f); }
     std::printf("[DETECT] dual: TFT bus calls during 3 game frames %ld, OLED frames %d\n", lcd.bus_ops - lcdBefore, oled.displays - oledPlay);
     CHECK(lcd.bus_ops - lcdBefore > 128 * 64);                         // the view went to the TFT
     CHECK(oled.displays == oledPlay);
+    releasePlaneLanes();
   }
 
   // V63em: bus recovery. A panel stuck mid-byte (SDA held low) is freed with at most 9 clocks and a STOP, after which
