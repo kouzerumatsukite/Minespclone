@@ -1,3 +1,8 @@
+# V64ct — Draft wide inline references and compact survey options
+**Timestamp:** 2026-12-22 04:13 WITA (UTC+08:00)
+Documented the 16-bit uniform cutoff format and a survey plan for compact indices. Checked code ranges and metadata sizes.
+Details: [V64ct_inline-reference-draft.md](version_history/V64ct_inline-reference-draft.md)
+
 # V64cs — Check pool ownership and bounded relocation
 **Timestamp:** 2026-12-22 04:11 WITA (UTC+08:00)
 Release all-air binary records, verify paired ownership and compare one relocation under fragmentation on a deterministic host workload.
