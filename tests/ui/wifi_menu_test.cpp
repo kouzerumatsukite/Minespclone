@@ -95,7 +95,7 @@ int main() {
   handleMenuAction(0, -1, false);
   CHECK(net_portal_enabled && net_dns.running && MDNS.running);
   loadConfig(); CHECK(net_portal_enabled);
-  EEPROM.write(sizeof(EngineConfig) + 18, 0xFF); EEPROM.commit(); loadConfig(); CHECK(net_portal_enabled);   // older EEPROM: on
+  EEPROM.write(sizeof(DeviceConfigV1) + 18, 0xFF); EEPROM.commit(); loadConfig(); CHECK(net_portal_enabled);   // older EEPROM: on
 
   // 9. V63ci: names come from net_names.h (run.sh also builds this test with another AP name and host name).
   CHECK(WiFi.ap_ssid == MINESPCLONE_AP_SSID && WiFi.ap_pass == MINESPCLONE_AP_PASS);

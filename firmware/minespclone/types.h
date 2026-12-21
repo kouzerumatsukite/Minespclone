@@ -3,12 +3,14 @@
 #include <stdint.h>
 #include <stddef.h>
 
-#if defined(ENGINE_BROWSER_LIMITS)
+// Runtime traversal budgets are wide on every target. Device EEPROM uses
+// DeviceConfigV1 below to retain its historical byte layout.
 using RayStepCount = uint16_t;
+static constexpr int MAX_DEVICE_RAY_STEPS = 512;
+#if defined(ENGINE_BROWSER_LIMITS)
 static constexpr int MAX_RAY_STEPS = 1024;
 #else
-using RayStepCount = uint8_t;
-static constexpr int MAX_RAY_STEPS = 255;
+static constexpr int MAX_RAY_STEPS = MAX_DEVICE_RAY_STEPS;
 #endif
 
 // play_mode: 0 = LCD Only (Remote Control on client), 1 = Server (Client physics/GL), 2 = LCD + Server
@@ -32,6 +34,37 @@ struct EngineConfig {
   char     sta_pass[32];
 };
 
+// Wire layout used by device EEPROM through V64. Keep field order and types.
+struct DeviceConfigV1 {
+  uint32_t magic;
+  uint8_t max_pool_slots, play_mode, world_slot, world_h, cols_xz;
+  uint8_t base_ground, water_level, world_preset, fov_pct, max_ray_steps;
+  bool fog_enabled, show_crosshair, interlaced_lcd;
+  uint8_t wifi_mode;
+  char sta_ssid[32], sta_pass[32];
+};
+static_assert(sizeof(DeviceConfigV1) == 84, "device EEPROM layout changed");
+static inline void decodeDeviceConfig(const DeviceConfigV1 &src, EngineConfig &dst) {
+  dst.magic=src.magic; dst.max_pool_slots=src.max_pool_slots; dst.play_mode=src.play_mode;
+  dst.world_slot=src.world_slot; dst.world_h=src.world_h; dst.cols_xz=src.cols_xz;
+  dst.base_ground=src.base_ground; dst.water_level=src.water_level; dst.world_preset=src.world_preset;
+  dst.fov_pct=src.fov_pct; dst.max_ray_steps=src.max_ray_steps;
+  dst.fog_enabled=src.fog_enabled; dst.show_crosshair=src.show_crosshair;
+  dst.interlaced_lcd=src.interlaced_lcd; dst.wifi_mode=src.wifi_mode;
+  for (unsigned i=0;i<32;++i) { dst.sta_ssid[i]=src.sta_ssid[i]; dst.sta_pass[i]=src.sta_pass[i]; }
+}
+static inline DeviceConfigV1 encodeDeviceConfig(const EngineConfig &src) {
+  DeviceConfigV1 dst={};
+  dst.magic=src.magic; dst.max_pool_slots=src.max_pool_slots; dst.play_mode=src.play_mode;
+  dst.world_slot=src.world_slot; dst.world_h=src.world_h; dst.cols_xz=src.cols_xz;
+  dst.base_ground=src.base_ground; dst.water_level=src.water_level; dst.world_preset=src.world_preset;
+  dst.fov_pct=src.fov_pct; dst.max_ray_steps=src.max_ray_steps>255?255:(uint8_t)src.max_ray_steps;
+  dst.fog_enabled=src.fog_enabled; dst.show_crosshair=src.show_crosshair;
+  dst.interlaced_lcd=src.interlaced_lcd; dst.wifi_mode=src.wifi_mode;
+  for (unsigned i=0;i<32;++i) { dst.sta_ssid[i]=src.sta_ssid[i]; dst.sta_pass[i]=src.sta_pass[i]; }
+  return dst;
+}
+
 static constexpr uint8_t CURRENT_GENERATOR=8;
 static constexpr unsigned PRESET_COUNT=9;
 
@@ -54,15 +87,15 @@ static constexpr int MAX_COLS_XZ = 63;
 static constexpr int MAX_POOL_SLOTS = 3844;
 using PoolSlot = uint16_t;
 #elif defined(SIM_UNLOCKED_RAM)
-static constexpr int MAX_COLS_XZ = 16;
+static constexpr int MAX_COLS_XZ = 63;
 static constexpr int MAX_POOL_SLOTS = 1024;
 using PoolSlot = uint16_t;
 #elif defined(ESP8266) || defined(ENGINE_SMALL_POOL)
-static constexpr int MAX_COLS_XZ = 12;
+static constexpr int MAX_COLS_XZ = 63;
 static constexpr int MAX_POOL_SLOTS = 252;
 using PoolSlot = uint8_t;
 #else
-static constexpr int MAX_COLS_XZ = 16;
+static constexpr int MAX_COLS_XZ = 63;
 static constexpr int MAX_POOL_SLOTS = 1024;
 using PoolSlot = uint16_t;
 #endif

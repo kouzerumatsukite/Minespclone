@@ -40,18 +40,18 @@ int main(int argc, char** argv) {
   // 3. A setting reaches eeprom.bin (Wi-Fi > Portal + DNS, toggled twice).
   { app_state = STATE_MENU_WIFI; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_WIFI_PORTAL); menu_dirty = true; run(60);
     const bool before = net_portal_enabled; press(16); CHECK(net_portal_enabled != before);
-    FILE* f = fopen((dir + "/eeprom.bin").c_str(), "rb"); uint8_t b[sizeof(EngineConfig) + 20] = {};
+    FILE* f = fopen((dir + "/eeprom.bin").c_str(), "rb"); uint8_t b[sizeof(DeviceConfigV1) + 29] = {};
     CHECK(f && fread(b, 1, sizeof b, f) == sizeof b); if (f) fclose(f);
-    CHECK((b[sizeof(EngineConfig) + 18] & 0xF0) == 0xC0 && (b[sizeof(EngineConfig) + 18] & 1) == (net_portal_enabled ? 1 : 0));
+    CHECK((b[sizeof(DeviceConfigV1) + 18] & 0xF0) == 0xC0 && (b[sizeof(DeviceConfigV1) + 18] & 1) == (net_portal_enabled ? 1 : 0));
     press(16); }
 
   // 3b. V63gr: Experimental > Demo mode cycles Auto -> Always -> Off -> Auto with Select, saved at EEPROM +20.
   { app_state = STATE_MENU_EXPERIMENTAL; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_EXP_DEMO_MODE); menu_dirty = true; run(60);
     CHECK(demo_mode == DEMO_AUTO);
     press(16); CHECK(demo_mode == DEMO_ALWAYS);
-    FILE* f = fopen((dir + "/eeprom.bin").c_str(), "rb"); uint8_t b[sizeof(EngineConfig) + 21] = {};
+    FILE* f = fopen((dir + "/eeprom.bin").c_str(), "rb"); uint8_t b[sizeof(DeviceConfigV1) + 21] = {};
     CHECK(f && fread(b, 1, sizeof b, f) == sizeof b); if (f) fclose(f);
-    CHECK(b[sizeof(EngineConfig) + 20] == 0xE1);
+    CHECK(b[sizeof(DeviceConfigV1) + 20] == 0xE1);
     press(16); CHECK(demo_mode == DEMO_OFF); press(16); CHECK(demo_mode == DEMO_AUTO); }
 
   // 4. On the OLED: grey gameplay on (Experimental > OLED Special Mode > Grey Gameplay).

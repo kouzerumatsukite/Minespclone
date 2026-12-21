@@ -25,6 +25,12 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ## 2. Active work
 
+- Adaptive view distance engine foundation is implemented on the host.
+  [Engine handoff](VIEW_DISTANCE_ENGINE.md) records memory estimates, baseline
+  measurements and pending firmware and hardware validation. Preset selection
+  and device UI remain for integration.
+
+
 | Item | Track | Status |
 |---|---|---|
 | 🟡 ESP8266 Hardware Emulator page: boots real compiled `.bin` firmware through the espemu WebAssembly worker, with local-file/drag-and-drop loading, prebuilt-build selection, TFT/OLED display controls, UART console, debugger/profiler/GPIO panes, and unified navigation. | Web / espemu | implementation written; Chromium load, worker origin, firmware boot, symbols, and debugger events pending |
