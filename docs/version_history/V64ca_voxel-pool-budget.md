@@ -1,7 +1,7 @@
----
-title: Describe the proposed voxel pool memory budget
-summary: Document how binary, packed and extended subchunks could share a preallocated pool in 120-byte units.
----
+# V64ca — Describe the proposed voxel pool memory budget
+
+**Timestamp:** 2026-12-21 22:35 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The engine experiments draft covers mixed residency, edit reserves, fragmentation and migration from slot counts to a byte budget.
 
 ## Validation

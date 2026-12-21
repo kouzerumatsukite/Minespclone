@@ -1,3 +1,8 @@
+# V64ca — Describe the proposed voxel pool memory budget
+**Timestamp:** 2026-12-21 22:35 WITA (UTC+08:00)
+Document how binary, packed and extended subchunks could share a preallocated pool in 120-byte units.
+Details: [V64ca_voxel-pool-budget.md](version_history/V64ca_voxel-pool-budget.md)
+
 # V64bz — Correct the Chunk Loading host menu check
 **Timestamp:** 2026-12-21 22:10 WITA (UTC+08:00)
 Give the nine-entry scrolling Chunk Loading page its own test expectation, preserving Swap Guard and Back.
