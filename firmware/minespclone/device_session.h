@@ -95,7 +95,7 @@ static unsigned viewRequestedPool();
 // marker; V63cg: +18 portal; V63gm: +19 USB host; V63gr: +20 demo mode; V64b: +21 unknown chunks Air / Fog; V64d: +22
 // load order; V63hr: +23 sky clouds; V63ht: +24 texture cache; V64i:
 // +25 chunk loading switches). V63cu: also what the settings resets erase.
-static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(DeviceConfigV1) + 35;
+static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(DeviceConfigV1) + 36;   // VNEXT: +35 Swap Guard
 static ViewSelection view_selection = viewFreshSelection();
 static uint8_t view_saved_cols = 0;
 // Read the committed header when entering Play or changing slots. Avoid
@@ -279,7 +279,11 @@ static void loadConfig() {
   }
   {  // V64i: chunk loading switches at +25 (bits 0..4 = RES_F_*), top bits 100 mark it as written; erased = all on
     const uint8_t fb = EEPROM.read(sizeof(DeviceConfigV1)+25);
-    res_features = (fb & 0xE0) == 0x80 ? (uint8_t)(fb & RES_F_ALL) : (uint8_t)RES_F_ALL;
+    res_features = (fb & 0xE0) == 0x80 ? (uint8_t)(fb & RES_F_BYTE25) : (uint8_t)RES_F_BYTE25;
+  }
+  {  // VNEXT: Swap Guard at +35, high nibble 0x70 marks it as written; erased = on
+    const uint8_t gb = EEPROM.read(sizeof(DeviceConfigV1)+35);
+    if ((gb & 0xF0) != 0x70 || (gb & 1)) res_features |= RES_F_SWAP;
   }
   outputModeSelectForDisplay();
   platformHeapTrace("config: before region cache");
@@ -335,7 +339,8 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+22,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
   EEPROM.write(sizeof(DeviceConfigV1)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
   EEPROM.write(sizeof(DeviceConfigV1)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));   // V63ht
-  EEPROM.write(sizeof(DeviceConfigV1)+25,(uint8_t)(0x80 | (res_features & RES_F_ALL)));   // V64i
+  EEPROM.write(sizeof(DeviceConfigV1)+25,(uint8_t)(0x80 | (res_features & RES_F_BYTE25)));   // V64i
+  EEPROM.write(sizeof(DeviceConfigV1)+35,(uint8_t)(0x70 | ((res_features & RES_F_SWAP) ? 1 : 0)));   // VNEXT: Swap Guard
   EEPROM.write(sizeof(DeviceConfigV1)+12,(uint8_t)(oled_brightness + 4));
   EEPROM.write(sizeof(DeviceConfigV1)+13,oled_invert ? 1 : 0);
   EEPROM.write(sizeof(DeviceConfigV1)+14,0x5E);           // V63fj: OLED mode list without 8x8 Bayer

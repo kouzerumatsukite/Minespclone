@@ -77,9 +77,9 @@ static void frame(PhaseStats& st, float fwd, bool walkOnGround, bool mine) {
 
 // V64i: which chunk loading switches are off, for the report line.
 static const char* featureTag() {
-  static char t[48]; t[0] = 0;
+  static char t[64]; t[0] = 0;
   static const struct { uint8_t f; const char* n; } k[] = {{RES_F_DEMAND, "demand"}, {RES_F_PREDICT, "predict"},
-    {RES_F_EVICT_VIEW, "evict"}, {RES_F_PRESAVE, "presave"}, {RES_F_COOLDOWN, "cooldown"}};
+    {RES_F_EVICT_VIEW, "evict"}, {RES_F_PRESAVE, "presave"}, {RES_F_COOLDOWN, "cooldown"}, {RES_F_SWAP, "swap"}};
   for (auto& e : k) if (!(res_features & e.f)) { std::strcat(t, " -"); std::strcat(t, e.n); }
   return t;
 }
@@ -485,7 +485,7 @@ static void windowFollow() {
 static void bigWindowPlay() {
   const uint8_t steps0 = cfg.max_ray_steps;
   for (int pass = 0; pass < 2; ++pass) {
-    res_features = pass ? RES_F_ALL : (uint8_t)(RES_F_ALL & ~RES_F_COOLDOWN);
+    res_features = pass ? RES_F_ALL : (uint8_t)(RES_F_ALL & ~(RES_F_COOLDOWN | RES_F_SWAP));
     if (!newWorldCols(100, 15)) { CHECK(false); return; }
     cfg.max_ray_steps = 120;
     player.freefly = true; player.noclip = true;
@@ -497,7 +497,7 @@ static void bigWindowPlay() {
     const unsigned avg10 = (unsigned)((st.holes * 10 + st.frames / 2) / st.frames);
     static uint32_t ev_off = 0;
     const uint32_t ev = pool_diag_evictions - e0;
-    std::fprintf(stderr, "[RESPATH] big window 15 cols 100 slots steps 120, prefetch pause %s: loads=%u evictions=%u holes/frame avg=%u.%u\n",
+    std::fprintf(stderr, "[RESPATH] big window 15 cols 100 slots steps 120, prefetch pause + swap guard %s: loads=%u evictions=%u holes/frame avg=%u.%u\n",
                  pass ? "on " : "off", (unsigned)(pool_diag_loads - l0), (unsigned)ev, avg10 / 10, avg10 % 10);
     if (!pass) ev_off = ev; else CHECK(ev < ev_off);
   }
@@ -519,8 +519,8 @@ int main() {
   stream_order_view = 0;
   for (int pool : {28, 20}) runPath(pool);
   stream_order_view = 1;
-  // V64i: the 20-slot path with one Chunk Loading switch off at a time, then all five off.
-  for (uint8_t f : {RES_F_DEMAND, RES_F_PREDICT, RES_F_EVICT_VIEW, RES_F_PRESAVE, RES_F_COOLDOWN, RES_F_ALL}) {
+  // V64i: the 20-slot path with one Chunk Loading switch off at a time, then all off (VNEXT: six with Swap Guard).
+  for (uint8_t f : {RES_F_DEMAND, RES_F_PREDICT, RES_F_EVICT_VIEW, RES_F_PRESAVE, RES_F_COOLDOWN, RES_F_SWAP, RES_F_ALL}) {
     res_features = (uint8_t)(RES_F_ALL & ~f);
     runPath(20);
   }

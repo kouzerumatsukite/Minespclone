@@ -1631,7 +1631,7 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
         uint8_t k = streamOrderClass(o, cx, sy, cz);
         if (k == RES_CLASS_BUBBLE) continue;
         // V64aw: a slot loaded in the last 8..16 frames is kept for everything but the bubble (no load / drop swap).
-        if (cand_class != RES_CLASS_BUBBLE && (res_features & RES_F_COOLDOWN) && resSlotFresh(slot)) continue;
+        if (cand_class != RES_CLASS_BUBBLE && (res_features & RES_F_SWAP) && resSlotFresh(slot)) continue;
         // On screen lately counts as demand: only a nearer demand load may take its slot, so what is drawn is not
         // traded for other things on screen every tick (the walk-up converges, since nearer always wins).
         const bool seen = resSlotSeen(slot);
@@ -1738,8 +1738,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
             // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago (V64aw:
             // 1..2 s, from a bitmap over the window). V64aw: ray demand skips what this tick evicted; only the bubble
             // never waits. Stops evict / reload ping-pong when the view asks for more than the pool holds.
-            if (key < best_key && k > RES_CLASS_BUBBLE && stream_order_view && (res_features & RES_F_COOLDOWN) &&
-                resEvictedLately(cx, sy, cz, k == RES_CLASS_DEMAND)) continue;
+            if (key < best_key && k > RES_CLASS_BUBBLE && stream_order_view &&
+                (k == RES_CLASS_DEMAND ? (res_features & RES_F_SWAP) && resEvictedLately(cx, sy, cz, true)
+                                       : (res_features & RES_F_COOLDOWN) && resEvictedLately(cx, sy, cz, false))) continue;
             if (key < best_key) {
               best_key = key;
               best_d2 = d2;
