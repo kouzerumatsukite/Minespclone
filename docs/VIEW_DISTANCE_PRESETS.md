@@ -41,14 +41,15 @@ failure, PSRAM fallback, legacy migration, Custom restoration and menu locks.
 TFT/OLED snapshots, device-host smoke tests and both WASM builds pass.
 The nosdk8266 CI build at 160 MHz / 80 MHz flash used 26,008 B IRAM
 versus 28,756 B in the committed firmware baseline. BSS decreased
-1,528 B and flash text increased 7,968 B. The alternate Plane AoS
-implementation remains in flash to retain IRAM headroom. Its device
-frame time needs measurement.
+1,528 B and flash text increased 7,968 B. That build left the default
+Plane AoS renderer in flash. VNEXT swaps the tier 3 instance so AoS, the
+device default, runs from IRAM and SoA runs from flash (25,640 B IRAM in
+the same build). SoA device frame time needs measurement.
 
 Integration review corrected a null residency summary during early menu
 startup, interlaced Plane trace comparisons, and the eight-row Engine
-Settings limit. Window width remains editable through View Distance in
-Custom and in New World setup.
+Settings limit. Window width (Horiz Size in New World setup) is editable
+only when View Distance is Custom; named profiles lock it.
 
 Physical TFT/OLED behavior, peak heap and stack use, streaming under
 memory pressure, and ESP32 PSRAM performance remain to be validated.
