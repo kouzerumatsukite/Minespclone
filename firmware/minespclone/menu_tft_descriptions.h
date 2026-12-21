@@ -61,6 +61,8 @@ MENU_TFT_DESC(menu_desc_cl_evict, "\033[36mView eviction.\033[0m With View order
 MENU_TFT_DESC(menu_desc_cl_presave, "\033[36mEdge pre-save.\033[0m Edits near the window edge are saved in the background before moving drops them, so a move saves less at once.");
 MENU_TFT_DESC(menu_desc_cl_cooldown, "\033[36mPrefetch pause.\033[0m The view cone does not load back for 1-2 s what a full pool just dropped; the chunks around you and the screen's requests skip the wait.");
 MENU_TFT_DESC(menu_desc_cl_swap, "\033[36mSwap guard.\033[0m A full pool keeps a chunk it loaded a moment ago, and the screen does not ask in the same step for one it just dropped. Only the chunks around you skip it.");
+MENU_TFT_DESC(menu_desc_cl_near, "\033[36mNear ring.\033[0m With View order, the ground all around you loads before the far view cone and is dropped last, so turning shows no holes nearby. Its size follows the pool.");
+MENU_TFT_DESC(menu_desc_cl_buried, "\033[36mSkip buried.\033[0m With View order, chunks under the ground of their column and the ones around it take no slot until a ray reaches them, and a full pool drops them first.");
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
 MENU_TFT_DESC(menu_desc_render_steps, "\033[36mRay traversal steps.\033[0m Higher values allow more work per ray. Edit in Custom.");
@@ -179,6 +181,8 @@ static const char menu_name_cl_evict[] PROGMEM = "View Evict";
 static const char menu_name_cl_presave[] PROGMEM = "Edge Pre-save";
 static const char menu_name_cl_cooldown[] PROGMEM = "Prefetch Pause";
 static const char menu_name_cl_swap[] PROGMEM = "Swap Guard";
+static const char menu_name_cl_near[] PROGMEM = "Near Ring";
+static const char menu_name_cl_buried[] PROGMEM = "Skip Buried";
 static const char menu_name_crosshair[] PROGMEM = "Crosshair";
 static const char menu_name_tex_cache[] PROGMEM = "Texture Cache";
 static const char menu_name_renderer[] PROGMEM = "Renderer";
@@ -245,6 +249,8 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_CL_PRESAVE, menu_name_cl_presave, menu_desc_cl_presave, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_CL_COOLDOWN, menu_name_cl_cooldown, menu_desc_cl_cooldown, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_CL_SWAP, menu_name_cl_swap, menu_desc_cl_swap, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_CL_NEAR, menu_name_cl_near, menu_desc_cl_near, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_CL_BURIED, menu_name_cl_buried, menu_desc_cl_buried, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_CL_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_ENGINE_SETTINGS) },
   { MENU_ITEM_RENDER_FOV, menu_name_fov, menu_desc_render_fov, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_RAY_STEPS, menu_name_ray_steps, menu_desc_render_steps, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },

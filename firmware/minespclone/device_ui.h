@@ -950,6 +950,10 @@ MENU_VAL(mvClCooldown) { return menuResFeatureVal(RES_F_COOLDOWN, b, n); }
 MENU_ACT(maClCooldown) { (void)in; menuResFeatureFlip(RES_F_COOLDOWN); }
 MENU_VAL(mvClSwap) { return menuResFeatureVal(RES_F_SWAP, b, n); }   // V64bv
 MENU_ACT(maClSwap) { (void)in; menuResFeatureFlip(RES_F_SWAP); }
+MENU_VAL(mvClNear) { return menuResFeatureVal(RES_F_NEAR, b, n); }   // VNEXT
+MENU_ACT(maClNear) { (void)in; menuResFeatureFlip(RES_F_NEAR); }
+MENU_VAL(mvClBuried) { return menuResFeatureVal(RES_F_BURIED, b, n); }   // VNEXT
+MENU_ACT(maClBuried) { (void)in; menuResFeatureFlip(RES_F_BURIED); }
 // V63ht: Texture Cache Off / 320 B / 640 B / 960 B / 1280 B (0..4 ways of 64 four-texel words); the value shows
 // what was allocated, so a size the heap can't give shows the smaller one that was used.
 MENU_VAL(mvRnTexCache) {
@@ -1363,6 +1367,8 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_CL_PRESAVE, mvClPresave, maClPresave, nullptr },
   { MENU_ITEM_CL_COOLDOWN, mvClCooldown, maClCooldown, nullptr },
   { MENU_ITEM_CL_SWAP, mvClSwap, maClSwap, nullptr },
+  { MENU_ITEM_CL_NEAR, mvClNear, maClNear, nullptr },
+  { MENU_ITEM_CL_BURIED, mvClBuried, maClBuried, nullptr },
   { MENU_ITEM_RENDER_TEX_CACHE, mvRnTexCache, maRnTexCache, nullptr },
   { MENU_ITEM_RENDER_CROSSHAIR, mvRnCross, maRnCross, nullptr },
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },

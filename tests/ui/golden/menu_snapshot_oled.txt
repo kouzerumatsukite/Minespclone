@@ -92,15 +92,17 @@
 [LOG_CONVERT c2] row1="Recompress every .px1 log with the best window and table that fit the heap now. A file is repla" (327px) row2="" (0px) maxT=307 hash_start=D945ECE9 hash_end=0AACAC31
 [LOG_CONVERT c3] row1="Turn every .px1 log back into plain .txt. Needs more flash; stops before the 128 KB log reserve" (328px) row2="" (0px) maxT=206 hash_start=C888DEE3 hash_end=A8865B3D
 [LOG_CONVERT c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=69C1C514 hash_end=69C1C514
-[CHUNK_LOADING c0] row1="Which chunks load first. View: around you, then what the screen is waiting for, then ahead. Nea" (327px) row2="" (0px) maxT=358 hash_start=4D31AF2E hash_end=386EC363
-[CHUNK_LOADING c1] row1="Chunks not loaded yet. Air: see through them to what lies behind. Fog: they stop the view in th" (321px) row2="" (0px) maxT=353 hash_start=3E016091 hash_end=CAB4BBD1
-[CHUNK_LOADING c2] row1="Ray demand. View order prioritizes the first unloaded chunk a screen ray meets. Available in Cu" (328px) row2="" (0px) maxT=223 hash_start=EE02B03F hash_end=334ECFD9
-[CHUNK_LOADING c3] row1="Predict empty. Chunks above anything the world can place load as empty air without the generato" (334px) row2="" (0px) maxT=321 hash_start=7A0FD2C6 hash_end=35E3C14A
-[CHUNK_LOADING c4] row1="View eviction. With View order, a full pool prefers unseen chunks outside the view. Available i" (325px) row2="" (0px) maxT=235 hash_start=45332D46 hash_end=97A19A3C
-[CHUNK_LOADING c5] row1="Edge pre-save. Edits near the window edge are saved in the background before moving drops them," (339px) row2="" (0px) maxT=319 hash_start=BF77F02C hash_end=D6F1D5F2
-[CHUNK_LOADING c6] row1="Prefetch pause. The view cone does not load back for 1-2 s what a full pool just dropped; the c" (331px) row2="" (0px) maxT=404 hash_start=DD7464A9 hash_end=E3B646AE
-[CHUNK_LOADING c7] row1="Swap guard. A full pool keeps a chunk it loaded a moment ago, and the screen does not ask in th" (330px) row2="" (0px) maxT=424 hash_start=BF4D2AF6 hash_end=AC716902
-[CHUNK_LOADING c8] row1="" (0px) row2="" (0px) maxT=0 hash_start=056462A3 hash_end=056462A3
+[CHUNK_LOADING c0] row1="Which chunks load first. View: around you, then what the screen is waiting for, then ahead. Nea" (327px) row2="" (0px) maxT=358 hash_start=3FF27999 hash_end=24E48528
+[CHUNK_LOADING c1] row1="Chunks not loaded yet. Air: see through them to what lies behind. Fog: they stop the view in th" (321px) row2="" (0px) maxT=353 hash_start=0B8438E6 hash_end=F56BB38E
+[CHUNK_LOADING c2] row1="Ray demand. View order prioritizes the first unloaded chunk a screen ray meets. Available in Cu" (328px) row2="" (0px) maxT=223 hash_start=326CAFE4 hash_end=271B1502
+[CHUNK_LOADING c3] row1="Predict empty. Chunks above anything the world can place load as empty air without the generato" (334px) row2="" (0px) maxT=321 hash_start=B197C26B hash_end=6F3DE4AF
+[CHUNK_LOADING c4] row1="View eviction. With View order, a full pool prefers unseen chunks outside the view. Available i" (325px) row2="" (0px) maxT=235 hash_start=6A3C2D31 hash_end=61194FEB
+[CHUNK_LOADING c5] row1="Edge pre-save. Edits near the window edge are saved in the background before moving drops them," (339px) row2="" (0px) maxT=319 hash_start=C28BB4D1 hash_end=14156193
+[CHUNK_LOADING c6] row1="Prefetch pause. The view cone does not load back for 1-2 s what a full pool just dropped; the c" (331px) row2="" (0px) maxT=404 hash_start=74E84ACE hash_end=688746ED
+[CHUNK_LOADING c7] row1="Swap guard. A full pool keeps a chunk it loaded a moment ago, and the screen does not ask in th" (330px) row2="" (0px) maxT=424 hash_start=4B274F0B hash_end=37898ACB
+[CHUNK_LOADING c8] row1="Near ring. With View order, the ground all around you loads before the far view cone and is dro" (324px) row2="" (0px) maxT=421 hash_start=5403004A hash_end=1708E437
+[CHUNK_LOADING c9] row1="Skip buried. With View order, chunks under the ground of their column and the ones around it ta" (325px) row2="" (0px) maxT=416 hash_start=1281CEA6 hash_end=9A66C9C9
+[CHUNK_LOADING c10] row1="" (0px) row2="" (0px) maxT=0 hash_start=F8AA4956 hash_end=F8AA4956
 
 ## Marquee timeline (RENDER page, cursor 3)
   +   0ms phase=0 t=0/138
