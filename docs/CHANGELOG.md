@@ -1,3 +1,8 @@
+# V64bu — Extend Render Lab to a 255-chunk world window
+**Timestamp:** 2026-12-21 21:11 WITA (UTC+08:00)
+Raise the browser-only world window to 255 chunks per side, keeping the default size, pool cap, and device limits unchanged.
+Details: [V64bu_renderlab-world255.md](version_history/V64bu_renderlab-world255.md)
+
 # V64bt — Explore adaptive subchunk storage and renderer experiments
 **Timestamp:** 2026-12-21 21:03 WITA (UTC+08:00)
 Expand the engine brainstorm with a binary record budget, an allocator study and comparisons for five experiments.
