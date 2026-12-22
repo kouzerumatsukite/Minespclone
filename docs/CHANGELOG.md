@@ -1,3 +1,8 @@
+# V64dg — MAP-TREE.md rebuild uses clang headers matching libclang
+**Timestamp:** 2026-12-22 22:58 WITA (UTC+08:00)
+The merge workflow's MAP-TREE.md step failed on V64df because the runner's clang 21 headers don't parse with libclang 18; symbol_deps.py now picks the clang headers of libclang's own major version, and the workflow installs that clang when missing.
+Details: [V64dg_symbol-deps-clang-version.md](version_history/V64dg_symbol-deps-clang-version.md)
+
 # V64df — Symbol dependency explorer and MAP-TREE.md
 **Timestamp:** 2026-12-22 22:18 WITA (UTC+08:00)
 `tools/symbol_deps.py` indexes functions and globals from Clang's AST for one real build (device, Render Lab, bare-metal ESP8266 or desktop) and answers what a symbol uses and what uses it; `docs/MAP-TREE.md` lists calls, globals and callers per function, and `docs/MAP.md` points to its lines as (Tn). Fixture test passes; firmware unchanged.
