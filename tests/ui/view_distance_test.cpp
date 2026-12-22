@@ -36,7 +36,8 @@ int main() {
   app_state = STATE_MENU_ENGINE; menu_cursor = 0;
   maView(right); // Custom -> Tiny
   handleMenuAction(1, 0, false);
-  assert(menuTftItemIdForIndex(menu_cursor) != MENU_ITEM_ENGINE_SLAB_POOL);
+  assert(menuTftItemIdForIndex(menu_cursor) != MENU_ITEM_ENGINE_SLAB_POOL &&
+         menuTftItemIdForIndex(menu_cursor) != MENU_ITEM_NEW_WORLD_HORIZ_SIZE);
   app_state = STATE_MENU_CHUNK_LOADING; menu_cursor = 0;
   menuEnterPage(MENU_PAGE_CHUNK_LOADING);
   assert(!menuViewLocked(menuTftItemIdForIndex(menu_cursor)));

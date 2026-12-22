@@ -15,8 +15,7 @@ accepted subject to allocation. Pool caps are checked against the active port
 limit. Invalid requests leave the engine unchanged.
 
 Call at a frame boundary. Ray and loading flags apply immediately. For a new
-world, `new_world=true` stages the width in `cfg.cols_xz`. On Continue pass
-false and let the saved metadata supply the width. Pool choice applies at the
+world or Continue, `new_world=true` stages the current width in `cfg.cols_xz`. Continue uses it, rebasing the saved local position if the width changed. Pool choice applies at the
 next world initialization. The runtime pool override remains active until
 another request is applied. Legacy configuration remains the default until
 this API is used. Agent 2 owns persistence of requested values and preset
@@ -29,7 +28,7 @@ packed cone. `active_cols_xz`, `active_pool_slots`,
 heap when supported. Allocation can fall short of the requested pool cap.
 A failed window allocation leaves the old window and pool intact.
 World initialization clears residency and edits on success, so save or finish
-the prior world before starting another. Live resizing is not supported.
+the prior world before starting another. Device resizing uses the existing save/quit, Engine Settings and Continue flow, without a reboot or a new world.
 
 `worldPlanViewDistance` estimates a feasible width and slot count from
 internal free bytes, the largest internal and external blocks, and the

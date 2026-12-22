@@ -249,7 +249,7 @@ int labSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;nextSeed=v?s:
 uint32_t labWorldSeed(){return worldSeed;}
 int labGenerator(){return generatorVersion;}
 int labActivePreset(){return cfg.world_preset;}
-int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld())return 0;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
+int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld(true))return 0;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
 int labPlayerMode(){return (player.noclip?1:0)|(player.freefly?2:0);}
 void labSetPlayerMode(int flags){player.noclip=(flags&1)!=0;player.freefly=(flags&2)!=0;if(!player.freefly){player.vy=0.0f;player.on_ground=false;}}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}

@@ -1925,7 +1925,7 @@ static void worldReleaseWindow() {
 }
 
 // Call at a frame boundary. Window and pool choices take effect on the next
-// world initialization. Continue retains the saved window width.
+// world initialization. Continue uses the current engine width.
 struct WorldViewDistance {
   RayStepCount ray_steps;
   uint8_t window_cols;
@@ -2210,7 +2210,7 @@ static bool initNewWorld() {
   return true;
 }
 
-static bool continueSavedWorld() {
+static bool continueSavedWorld(bool restore_scene_window) {
   world_chunks_frozen=false;
   SavedWorldMeta meta={};
   if(!readSavedWorldMeta(meta)) {
@@ -2224,7 +2224,9 @@ static bool continueSavedWorld() {
   worldSeed=meta.seed;generatorVersion=meta.generator;
   cfg.world_preset = meta.terrain_preset;
   cfg.world_h     = 32;
-  cfg.cols_xz     = meta.cols_xz;
+  // Render Lab scene import explicitly restores its snapshot framing. Device
+  // Continue instead uses the engine configuration selected before loading.
+  if (restore_scene_window) cfg.cols_xz = meta.cols_xz;
   cfg.base_ground = meta.base_ground;
   cfg.water_level = meta.water_level;
   if(!resetPoolAndGrid()) {
@@ -2242,6 +2244,14 @@ static bool continueSavedWorld() {
   player.x     = meta.px;
   player.y     = meta.py;
   player.z     = meta.pz;
+  // Stored positions are window-local; keep the absolute position when the
+  // engine width changes and place the player in the new central column.
+  if (active_cols_xz != meta.cols_xz) {
+    const int dx = (((int)floorf(player.x / CHUNK_W)) - active_cols_xz / 2) * CHUNK_W;
+    const int dz = (((int)floorf(player.z / CHUNK_W)) - active_cols_xz / 2) * CHUNK_W;
+    stream_offset_x += dx; stream_offset_z += dz;
+    player.x -= dx; player.z -= dz;
+  }
   player.yaw   = meta.yaw;
   player.pitch = meta.pitch;
   player.vy    = 0.0f;

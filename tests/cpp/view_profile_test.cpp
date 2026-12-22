@@ -3,8 +3,8 @@
 #include <cstdio>
 
 int main() {
-  const ViewCapabilities capable = {1024, 63, 3844, 3844, 0};
-  const ViewCapabilities small = {255, 12, 252, 42, 0};
+  const ViewCapabilities capable = {1024, 63, 3844, 3844};
+  const ViewCapabilities small = {255, 12, 252, 42};
   const unsigned steps[] = {32, 64, 128, 256, 512};
   const unsigned cols[] = {5, 9, 17, 33, 63};
   for (unsigned i = 0; i < 5; ++i) {
@@ -29,7 +29,7 @@ int main() {
   assert(r.requested.steps == 44 && r.requested.cols == 7 && r.pool_slots == 28);
   assert(viewNextSteps(44, 1) == 64 && viewNextSteps(44, -1) == 32);
   assert(viewNextSteps(512, 1) == 32 && viewNextSteps(32, -1) == 512);
-  r = viewResolve(s, {255, 12, 252, 8, 9});
-  assert(r.saved_window && r.effective.cols == 9 && r.insufficient && r.pool_slots == 8);
+  r = viewResolve(s, {255, 12, 252, 8});
+  assert(r.effective.cols == 7 && r.insufficient && r.pool_slots == 8);
   std::puts("[VIEW] resolver OK");
 }

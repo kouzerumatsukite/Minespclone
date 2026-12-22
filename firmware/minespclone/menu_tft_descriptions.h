@@ -39,12 +39,12 @@ MENU_TFT_DESC(menu_desc_erase_confirm, "\033[91mCannot be undone.\033[0m Erases 
 MENU_TFT_DESC(menu_desc_others_reset, "\033[93mRestart the board now.\033[0m Frees all memory, for example after a world failed to start. Settings and saved worlds stay; the log is flushed first.");
 MENU_TFT_DESC(menu_desc_play_slot, "\033[36mWorld session\033[0m is saved in each slot. Slot is saved in flash.");
 MENU_TFT_DESC(menu_desc_play_mode, "\033[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync.");
-MENU_TFT_DESC(menu_desc_play_continue, "\033[36mLoad saved world session \033[0m from choosen slot.");
+MENU_TFT_DESC(menu_desc_play_continue, "\033[36mLoad saved world session \033[0m using current Engine Settings.");
 MENU_TFT_DESC(menu_desc_play_new, "\033[36mCreate new world.\033[0m The selected slot will be replaced on start.");
 MENU_TFT_DESC(menu_desc_new_preset, "\033[36mChoose the preset\033[0m of terrain generation. Changes terrain shape and features.");
 MENU_TFT_DESC(menu_desc_new_seed, "\033[36mDeterministic seed.\033[0m Same seed and version reproduce the same generated terrain.");
 MENU_TFT_DESC(menu_desc_view_distance, "\033[36mView Distance.\033[0m Choose a profile to set steps, world window and loading. Custom unlocks individual settings.");
-MENU_TFT_DESC(menu_desc_new_size, "\033[36mWorld window in chunks.\033[0m Edit in Custom. Larger windows use more pool memory. Continue keeps the saved window.");
+MENU_TFT_DESC(menu_desc_new_size, "\033[36mWorld window in chunks.\033[0m Edit in Custom. Larger windows use more pool memory. Applies on the next Continue or New World.");
 MENU_TFT_DESC(menu_desc_new_ground, "\033[36mSet the base terrain height\033[0m in blocks. Affects land height and sky room.");
 MENU_TFT_DESC(menu_desc_new_water, "\033[36mSet water surface height\033[0m in blocks. Keep below the base ground height.");
 MENU_TFT_DESC(menu_desc_new_start, "\033[36mGenerate and save the new world.\033[0m The selected save slot will be replaced.");
