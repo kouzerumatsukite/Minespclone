@@ -13,6 +13,7 @@ static int g_fail = 0;
 static void renderMode(int mode) {
   renderer_mode = (uint8_t)mode;
   vertical_sweep = (mode == 1);
+  if(mode==4)plane_width=16;
   if (mode >= 2) preparePlaneLanes(plane_width);
   std::memset(native_framebuffer, 0, sizeof(native_framebuffer));
   engineRenderViewport();
@@ -76,7 +77,7 @@ static void testSeeThroughGlass() {
   // 2. All four renderers see the cactus through the glass pane while keeping glass frame/glints opaque.
   uint16_t hddaFrame[SCREEN_W * VIEW_H];
   const int cx = SCREEN_W / 2, cy = VIEW_H / 2;
-  for (int mode = 0; mode < 4; ++mode) {
+  for (int mode = 0; mode < 5; ++mode) {
     renderMode(mode);
     if (mode == 0) std::memcpy(hddaFrame, native_framebuffer, sizeof(hddaFrame));
     // Center pixel hits x=22, y=7.62 (tv=6), z=19.5 (tu=8) -> atlasGlassPixel(8, 6) == 25 (pane) -> sees cactus!
@@ -106,7 +107,7 @@ static void testSeeThroughGlass() {
   player.z = 19.3f;
   player.yaw = 0.45f; // looks obliquely across z=19 -> z=20 inside the glass window
   player.pitch = 0.0f;
-  for (int mode = 0; mode < 4; ++mode) {
+  for (int mode = 0; mode < 5; ++mode) {
     renderMode(mode);
     const uint16_t centerPx = native_framebuffer[cy * SCREEN_W + cx];
     CHECK(isCactusColor(centerPx, 1) || isCactusColor(centerPx, 2));
@@ -116,7 +117,7 @@ static void testSeeThroughGlass() {
   player.x = 19.5f; player.y = 6.0f; player.z = 19.5f; player.yaw = 0.0f; player.pitch = 0.0f;
   render_style = RS_BLOCK_ID;
   const uint16_t glassFlat = styleBlockColor(BLOCK_GLASS, 255);
-  for (int mode = 0; mode < 4; ++mode) {
+  for (int mode = 0; mode < 5; ++mode) {
     renderMode(mode);
     CHECK(native_framebuffer[cy * SCREEN_W + cx] == glassFlat);
   }
@@ -128,7 +129,7 @@ static void testSeeThroughGlass() {
   player.z = 19.5f;
   player.yaw = 0.0f;
   player.pitch = 0.0f;
-  for (int mode = 0; mode < 4; ++mode) {
+  for (int mode = 0; mode < 5; ++mode) {
     renderMode(mode);
     CHECK(isCactusColor(native_framebuffer[cy * SCREEN_W + cx], 1));
   }

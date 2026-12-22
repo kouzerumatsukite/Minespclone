@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""espemu_renderer_bench.py OUTDIR [--emu=PATH] [--oled] [--tp=x,y,z] [--yaw=mrad] [--pitch=mrad] [--seg=s]
+"""espemu_renderer_bench.py OUTDIR [--emu=PATH] [--oled] [--tp=x,y,z] [--yaw=mrad] [--pitch=mrad] [--seg=s] [--hsweep] [--freeze]
 
 V64ap: renderer benchmark in espemu (github.com/kouzerumatsukite/espemu). OUTDIR holds app.bin (4 MiB image) and
 nm.txt (`xtensa-lx106-elf-nm -C -n app.elf`). The script drives the firmware over UART0: menus by their [UI] page
@@ -12,6 +12,7 @@ import json, subprocess, sys, os, re, bisect
 out = sys.argv[1]
 def arg(n, d=None): return next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--' + n + '=')), d)
 oled = '--oled' in sys.argv
+freeze = '--freeze' in sys.argv
 seg = float(arg('seg', 12)); tp = arg('tp'); ndown = int(arg('downs', 4)); yaw = arg('yaw'); pitch = arg('pitch', '0')  # downs: New World rows above Start (4 since V64al)
 emu = arg('emu', os.environ.get('ESPEMU', 'esp8266emu'))
 syms = os.path.abspath(os.path.join(out, 'syms.map'))
@@ -32,7 +33,7 @@ def rx(s): send('rx 0 ' + s.encode().hex())
 vt = 0.0; buf = ''; state = 'boot'; t_state = 0.0; downs = 0; timers = []; segs = []; cur = None; game_t = None
 send('symmap ' + syms)
 def at(t, c): timers.append((t, c)); timers.sort(key=lambda x: x[0])
-names = ['HDDA', 'VSweep', 'PlaneSoA', 'PlaneAoS']
+names = ['HDDA', 'VSweep', 'PlaneSoA', 'PlaneAoS'] + (['HSweep'] if '--hsweep' in sys.argv else [])
 for ln in p.stdout:
     if not ln.startswith('{'): continue
     try: ev = json.loads(ln)
@@ -66,13 +67,17 @@ for ln in p.stdout:
                     at(vt + 1.0, 'rx 0 ' + '/set player freefly true\n'.encode().hex())
                     at(vt + 1.2, 'rx 0 ' + f'/tp {tp}\n'.encode().hex())
                 if yaw: at(vt + 1.5, 'rx 0 ' + f'$L:{yaw},{pitch}\n'.encode().hex())
-                t0 = vt + 7.0
+                t0 = vt + (34.0 if freeze else 7.0)
+                if freeze:
+                    at(vt + 31.0, 'rx 0 ' + '/set chunks freeze true\n'.encode().hex())
+                    at(vt + 32.0, 'rx 0 ' + '/set chunks status\n'.encode().hex())
                 k = vt + 2.0
-                while k < t0 + 4 * seg: at(k, 'rx 0 ' + '$K:0\n'.encode().hex()); k += 4.0
-                for r in range(4):
+                while k < t0 + len(names) * seg: at(k, 'rx 0 ' + '$K:0\n'.encode().hex()); k += 4.0
+                for r in range(len(names)):
                     s = t0 + r * seg
                     at(s, 'rx 0 ' + f'$R:{r}\n'.encode().hex())
-                    if tp: at(s + 0.6, 'rx 0 ' + f'/tp {tp}\n'.encode().hex())
+                    if tp and not freeze: at(s + 0.6, 'rx 0 ' + f'/tp {tp}\n'.encode().hex())
+                    elif freeze and yaw: at(s + 0.6, 'rx 0 ' + f'$L:{yaw},{pitch}\n'.encode().hex())
                     at(s + seg - 0.3, 'rx 0 ' + '/set chunks status\n'.encode().hex())
                     at(s + 2.5, 'prof cpu 1'); at(s + 2.5, 'prof reset all'); at(s + 2.5, 'missprof reset'); at(s + 2.5, 'missprof on')
                     at(s + 2.5, lambda: globals().__setitem__('cur', {'fps': [], 'ms': []}))
@@ -80,8 +85,8 @@ for ln in p.stdout:
                     at(s + seg - 0.1, 'missprof off')
                     at(s + seg - 0.1, 'prof cpu 1')   # emits the final snapshot
                     at(s + seg - 0.05, lambda: (segs.append(cur), globals().__setitem__('cur', None)))
-                at(t0 + 4 * seg + 0.05, 'rx 0 ' + '/set chunks status\n'.encode().hex())
-                at(t0 + 4 * seg + 0.6, 'quit')
+                at(t0 + len(names) * seg + 0.05, 'rx 0 ' + '/set chunks status\n'.encode().hex())
+                at(t0 + len(names) * seg + 0.6, 'quit')
             if cur is not None and l.startswith('[FPS]'):
                 m = re.match(r'\[FPS\] ([\d.]+) fps \| frame ([\d.]+)', l)
                 if m: cur['fps'].append(float(m.group(1))); cur['ms'].append(float(m.group(2)))
@@ -90,7 +95,7 @@ for ln in p.stdout:
     if state == 'boot' and vt > 8: state = 'main'; send('rx 0 0d')   # no main page line: press once
 p.wait()
 res = []
-for i, s in enumerate(segs[:4]):
+for i, s in enumerate(segs[:len(names)]):
     if not s or 'prof' not in s: continue
     mt = {'c': 0, 'd': 0}
     mf = os.path.join(out, f'miss_{i}.txt')

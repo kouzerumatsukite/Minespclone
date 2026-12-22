@@ -253,7 +253,7 @@ int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerato
 int labPlayerMode(){return (player.noclip?1:0)|(player.freefly?2:0);}
 void labSetPlayerMode(int flags){player.noclip=(flags&1)!=0;player.freefly=(flags&2)!=0;if(!player.freefly){player.vy=0.0f;player.on_ground=false;}}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}
-uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>3||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode>=2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
+uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>4||(mode==4&&width!=16)||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode>=2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 uint16_t* labPixels(){return framebuffer;}
 unsigned* labProfile(){return (unsigned*)&prof;}
 unsigned* labHistogram(){return &cubeHistogram[0][0];}
@@ -752,7 +752,7 @@ extern "C" uint32_t* labDiagnostic(int mode){
 // occupied-cube visualization remains explicitly an HDDA reference.
 extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  if(renderer==0||(mode>=4&&mode<=6))return labDiagnostic(mode);
- if(renderer<1||renderer>3||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29&&mode!=30&&mode!=31)||!validPlaneWidth(width))return nullptr;
+ if(renderer<1||renderer>4||(renderer==4&&width!=16)||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29&&mode!=30&&mode!=31)||!validPlaneWidth(width))return nullptr;
  memset(nativeRays,0,sizeof(nativeRays));if(mode==27||mode==28||mode==29||mode==31)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27||mode==28;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
  memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));
  if(mode==27||mode==28)renderWireframe(mode);

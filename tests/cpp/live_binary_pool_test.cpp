@@ -123,7 +123,7 @@ int main() {
     player.x=20.5f;player.z=20.5f;player.y=10;player.yaw=.6f;player.pitch=-.4f;
     cfg.max_ray_steps=64;cfg.interlaced_lcd=false;
     rebuildRenderYBounds();owners();
-    for(int r=0;r<4;++r) {
+    for(int r=0;r<5;++r) {
       renderer_mode=r;vertical_sweep=r==1;plane_width=16;
       if(r>=2)assert(preparePlaneLanes(16));
       engineRenderViewport();uint32_t h=2166136261u;

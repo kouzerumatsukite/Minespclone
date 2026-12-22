@@ -1656,7 +1656,7 @@ static bool preparePlaneLanesAoS(unsigned width) {
 }
 
 static void releasePlaneLanes(){releasePlaneLanesSoA();releasePlaneLanesAoS();}
-static bool preparePlaneLanes(unsigned w){if(renderer_mode==3){releasePlaneLanesSoA();return preparePlaneLanesAoS(w);}releasePlaneLanesAoS();return preparePlaneLanesSoA(w);}
+static bool preparePlaneLanes(unsigned w){if(renderer_mode==3 || renderer_mode==4){releasePlaneLanesSoA();return preparePlaneLanesAoS(w);}releasePlaneLanesAoS();return preparePlaneLanesSoA(w);}
 // Multiword scheduler; one word for <=32 lanes.
 template<unsigned N> struct PlaneMask {
  uint32_t w[N]={};
@@ -2374,6 +2374,8 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 }
 
 
+#include "renderer_hsweep.h"
+
 static void engineRenderViewport() {
   resFrameBegin();   // V64a (R0)
   cloudFrameSetup();   // V63hr: clouds anchored to world coordinates
@@ -2419,7 +2421,9 @@ static void engineRenderViewport() {
   else
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_HDDA);
 
-  if (renderer_mode >= 2) {
+  if (renderer_mode == 4) {
+    renderHorizontalSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  } else if (renderer_mode >= 2) {
     if (renderer_mode==2) {
       if (plane_width<=32) renderPlaneSweepSoA<true,1>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
       else if (plane_width<=64) renderPlaneSweepSoA<true,2>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);

@@ -191,6 +191,7 @@ static const char CONTROLLER_HTML[] PROGMEM = R"rawliteral(
   <button onclick="sendCmd('R:1')">Y-Sweep</button>
   <button onclick="sendCmd('R:2')">Plane SoA</button>
   <button onclick="sendCmd('R:3')">Plane AoS</button>
+  <button onclick="sendCmd('R:4')">H-Sweep</button>
   <label id="sweepWidthRow" hidden>Y-Sweep packet <select id="sweepWidth" onchange="sendCmd('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option></select></label>
   <button style="height:28px" onclick="sendCmd('T')">T Stats</button>
 </div>
@@ -353,7 +354,7 @@ function connectWS() {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['HDDA','Y-Sweep','Plane SoA','Plane AoS'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['HDDA','Y-Sweep','Plane SoA','Plane AoS','H-Sweep'][Number(p[12])] || '--';
     document.getElementById('sweepWidthRow').hidden = p[12] !== '1';
     if (p[12] === '1' && p[22] && document.activeElement !== document.getElementById('sweepWidth')) document.getElementById('sweepWidth').value = p[22];
     document.getElementById('stAdaptive').textContent = p[13] || '--';
@@ -464,6 +465,7 @@ addPreset('HDDA', 0);
 for (const w of [4,8,16,32,64,128]) addPreset('Y-Sweep '+w, 1, w);
 addPreset('Plane SoA', 2);
 addPreset('Plane AoS', 3);
+addPreset('H-Sweep', 4);
 let benchQueue=[], benchCurrent=null, benchSeq=0, benchTimer=null, benchRunning=false, benchMs=3000;
 const log=document.getElementById('benchLog'), benchStatus=document.getElementById('benchStatus');
 const cameraToken=document.getElementById('cameraToken'), cameraStatus=document.getElementById('cameraStatus');
