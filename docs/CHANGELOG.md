@@ -1,3 +1,8 @@
+# V64cx — Opt-in exact inline slab residency
+**Timestamp:** 2026-12-22 12:21 WITA (UTC+08:00)
+Store uniform material height slabs in the existing reference with tag 11 and zero pool bytes; preserve edits, saves, and exact renderer output. Native, WASM and NoSDK/espemu comparisons documented.
+Details: [V64cx_live-inline-slabs.md](version_history/V64cx_live-inline-slabs.md)
+
 # V64cw — Integrate exact 120-byte binary subchunks into live storage
 **Timestamp:** 2026-12-22 11:31 WITA (UTC+08:00)
 Add an opt-in exact binary resident tier in the existing paired pool, with allocation-safe promotion and binary-aware render, save and inspector paths.
