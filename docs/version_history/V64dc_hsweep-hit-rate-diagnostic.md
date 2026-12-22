@@ -1,7 +1,7 @@
----
-title: Show H-Sweep cache hit rate and per-column reuse
-summary: Render Lab adds a fixed 0–100% Y-slice hit-rate view, actual hit/fill totals, and a column graph marking every 16-pixel packet; no firmware renderer change.
----
+# V64dc — Show H-Sweep cache hit rate and per-column reuse
+
+**Timestamp:** 2026-12-22 17:40 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 H-Sweep's existing tile diagnostics show counts; the new weighted ratio and
 column graph make it easier to distinguish cold caches at packet starts from
 otherwise high hit rates. The renderer's RGB legend correctly names the gray

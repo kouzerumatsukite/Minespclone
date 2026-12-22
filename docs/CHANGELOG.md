@@ -1,3 +1,8 @@
+# V64dc — Show H-Sweep cache hit rate and per-column reuse
+**Timestamp:** 2026-12-22 17:40 WITA (UTC+08:00)
+Render Lab adds a fixed 0–100% Y-slice hit-rate view, actual hit/fill totals, and a column graph marking every 16-pixel packet; no firmware renderer change.
+Details: [V64dc_hsweep-hit-rate-diagnostic.md](version_history/V64dc_hsweep-hit-rate-diagnostic.md)
+
 # V64db — Cache H-Sweep Y slices and batch empty-square crossings
 **Timestamp:** 2026-12-22 17:15 WITA (UTC+08:00)
 Reuse eight exact scanline-local occupancy slices and batch ordered XZ jumps, reducing ESP8266 emulated H-Sweep frame time without extra heap or pool storage.

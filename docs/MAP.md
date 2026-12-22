@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-22 17:15:55 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `5c6810cc091f` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-22 17:40:07 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `5877a692fa1f` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -88,12 +88,12 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
-| `engine/simulator.cpp` | 59580 | 770 | WASM adapter and lab/diagnostic exports used by the browser. |
+| `engine/simulator.cpp` | 60905 | 796 | WASM adapter and lab/diagnostic exports used by the browser. |
 | `web/simulator.html` | 24123 | 526 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 16976 | 397 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67003 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
-| `web/scene.js` | 17402 | 68 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
-| `web/lab.js` | 9616 | 33 | createLab: wrapper around the WASM exports. |
+| `web/scene.js` | 17405 | 68 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
+| `web/lab.js` | 10060 | 37 | createLab: wrapper around the WASM exports. |
 | `web/ray_inspector.js` | 6214 | 27 | createRayInspector: ray plot panel. |
 | `web/preview.js` | 2779 | 12 | Preview helper. |
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
@@ -248,9 +248,9 @@ millis:33, micros:38, NativeSerial:44, nativePath:52, PlatformFile:58, platformO
 
 presentFramebuffer:29, resizeEventWatcher:45, main:61
 
-### `engine/simulator.cpp` (770 lines)
+### `engine/simulator.cpp` (796 lines)
 
-malloc:41, free:47, std:51, PlatformFile:56, platformMkdir:66, platformVisitRegionFiles:73, platformSaveUiBegin:76, platformSaveUiProgress:77, platformSaveUiClearMap:78, platformSaveUiPaintRect:79, platformSaveUiReset:80, platformYield:83, BrowserSerialShim:89, sscanf:92, platformLog:114, platformBeginPixels:128, LabRayEvent:130, NativeRay:144, SweepTraceEvent:164, sweepTraceBegin:174, sweepTraceEvent:179, sweepTraceEnd:184, planeTraceRow:199, planeTraceEvent:204, browserGuardAllocate:224, browserWindowAllocate:230, browserWindowFree:235, saveConfig:238, labChunk:272, labStoredChunk:284, labAnalyzeRaw:290, labStorageTest:299, labTraceRay:316, labStepAnalog:335, labCommandRun:364, labLimits:373, ChunkInspectRam:403, chunkInspectCell:413, labChunkVoxels:435, labChunkInspect:442, labResFeatures:479, labSweepTraceSlice:489, labPlaneTraceSlice:500, fog888:533, metricFor:543, heatColor:550, diagnosticShade:553, DiagnosticCube:560, representative:562, entryAxis:569, occupancyColor:576, hierarchyRGB:583, renderVisitRGB:590, wirePlane:603, wireColor:609, renderWireframe:619, faceWireEdge:633, normalMapColor:639, renderNormalMap:648, localNormalMapColor:657, renderLocalNormalMap:682, renderFaceWireframe:689, distanceSample:697, finishDistance:702, labDiagnostic:711, labNativeDiagnostic:754
+malloc:41, free:47, std:51, PlatformFile:56, platformMkdir:66, platformVisitRegionFiles:73, platformSaveUiBegin:76, platformSaveUiProgress:77, platformSaveUiClearMap:78, platformSaveUiPaintRect:79, platformSaveUiReset:80, platformYield:83, BrowserSerialShim:89, sscanf:92, platformLog:114, platformBeginPixels:128, LabRayEvent:130, NativeRay:144, SweepTraceEvent:164, sweepTraceBegin:174, sweepTraceEvent:179, sweepTraceEnd:184, planeTraceRow:199, planeTraceEvent:204, browserGuardAllocate:224, browserWindowAllocate:230, browserWindowFree:235, saveConfig:238, labChunk:272, labStoredChunk:284, labAnalyzeRaw:290, labStorageTest:299, labTraceRay:316, labStepAnalog:335, labCommandRun:364, labLimits:373, ChunkInspectRam:403, chunkInspectCell:413, labChunkVoxels:435, labChunkInspect:442, labResFeatures:479, labSweepTraceSlice:489, labPlaneTraceSlice:500, fog888:533, metricFor:543, heatColor:550, diagnosticShade:553, DiagnosticCube:560, representative:562, entryAxis:569, occupancyColor:576, hierarchyRGB:583, renderVisitRGB:590, wirePlane:603, wireColor:609, renderWireframe:619, faceWireEdge:633, normalMapColor:639, renderNormalMap:648, localNormalMapColor:657, renderLocalNormalMap:682, renderFaceWireframe:689, distanceSample:697, finishDistance:702, labDiagnostic:711, renderHSweepCacheRate:755, labNativeDiagnostic:778
 
 ### `web/simulator.html` (526 lines)
 
@@ -264,7 +264,7 @@ hasWorkingWorld:7, readWorkingWorldLegacy:16, writeWorkingWorldLegacy:46, bin:98
 
 equal:10, b64:11, un64:12, code64:13, uncode64:14, memoryStorage:15, concat:16, transform:17, hash:18, recordHash:19, validateWorld:20, defaults:21, settings:22, readMeta:25, writeMeta:26, configure:27, validateRecord:28, snapshotKeys:29, dirtyKeys:30, validateCoord:31, validateRaw:32, sorted:33, fromLegacy:34, recordHeader:38, packRows:39, groupRows:47, unpack:48, xor:49, sparse:50, validateBounds:51, encode:52, binaryArchive:55, decode:56, toLegacy:62, namedKeys:63, downloadArchive:64, camera:65
 
-### `web/lab.js` (33 lines)
+### `web/lab.js` (37 lines)
 
 createLab:2, mem:4, keys:6, chunkStats:21, chunkRam:22
 

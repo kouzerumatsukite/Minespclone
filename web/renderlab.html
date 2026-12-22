@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=VNEXT">
+<link rel="stylesheet" href="renderlab.css?v=V64dc">
 </head>
 <body>
 <div class="app">
@@ -435,9 +435,9 @@
   </div>
 </div>
 
-<script src="lab.js?v=VNEXT"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
+<script src="lab.js?v=V64dc"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
 <script src="chunk_inspector.js?v=V64cx"></script><!-- version query: a new release is not served from the browser cache -->
-<script src="scene.js?v=VNEXT"></script>
+<script src="scene.js?v=V64dc"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
 let originalRayPlotLegend;
@@ -2173,7 +2173,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
 }
 (async () => {
   try {
-    wasmBytes = await (await fetch('engine.wasm?v=VNEXT')).arrayBuffer();
+    wasmBytes = await (await fetch('engine.wasm?v=V64dc')).arrayBuffer();
     lab = await createLab(wasmBytes, localStorage);
     const saved=readPreferences();
     const bootScene=!saved?bootstrapDefaultScene():null;
