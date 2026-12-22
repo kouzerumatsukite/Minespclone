@@ -6,6 +6,8 @@
 - **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
 - **Brainstorm (not scheduled):** [Engine experiments draft](ENGINE_EXPERIMENTS_DRAFT.md) includes a terrain survey, a measured closed-edge comparison for far binary records and a fixed voxel pool proposal with 120-byte units for adaptive subchunk storage. The [surface binary survey plan](ENGINE_EXPERIMENTS_DRAFT.md#surface-binary-and-sparse-exceptions) compares exact overrides and residency at equal RAM.
 - H-Sweep (V64cz): restored 16-lane shared Y-slab renderer with per-lane XZ stepping and aligned square/line rejection; uses existing AoS working buffer, current storage and Fog. Legacy renderer IDs 0–3 preserved; H-Sweep is ID 4. Native and render-lab validation in PR; physical board pending.
+- Render Lab (VNEXT): free-fly forward sprint is independent of descend, and sky cloud selection uses persistent Off/Fast/Fancy segmented buttons.
+
 
 
 Edit this file often and delete stale lines. Finished work goes in a changelog fragment, `docs/changes/<name>.md` (format in `docs/changes/README.md`): its summary becomes the `docs/CHANGELOG.md` entry and its body the `docs/version_history/` note when the PR is merged. Use WITA times, and write "unknown" instead of guessing.

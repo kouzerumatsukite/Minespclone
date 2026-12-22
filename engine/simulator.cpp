@@ -351,8 +351,9 @@ extern "C" void labStepAnalog(float dt, float yaw, float pitch, int keys, int ac
  int n=dt>0.025f?4:1;
  // Bit 32 keeps its existing Shift/sneak/fly-down behavior. Bit 64 is
  // forward double-tap sprint only and must never descend in free-fly.
- const bool sprintOrDescend = (keys&32) || ((keys&64) && !player.freefly && forward>0.0f);
- for(int i=0;i<n;i++)engineStepPhysics(dt/n,now,forward,strafe,sprintOrDescend,(keys&16)&&!spaceToggled,i==0&&(actions&1),i==0&&(actions&2));
+ const bool forwardSprint = (keys&64) && forward>0.0f;
+ const bool sprintOrDescend = (keys&32) || (!player.freefly && forwardSprint);
+ for(int i=0;i<n;i++)engineStepPhysics(dt/n,now,forward,strafe,sprintOrDescend,(keys&16)&&!spaceToggled,i==0&&(actions&1),i==0&&(actions&2),forwardSprint);
  if((actions&4)&&player.target.hit&&player.target.block_id>0&&player.target.block_id<BLOCK_COUNT)player.selected_block=player.target.block_id;
 }
 extern "C" void labStep(float dt,float yaw,float pitch,int keys,int actions){labStepAnalog(dt,yaw,pitch,keys,actions,float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)));}

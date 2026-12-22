@@ -1,6 +1,6 @@
 #pragma once
 // Player movement, collision, interaction and streaming updates.
-static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move_strafe, bool sprint_req, bool jump_req, bool mine_req, bool place_req) {
+static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move_strafe, bool sprint_req, bool jump_req, bool mine_req, bool place_req, bool fly_sprint_req=false) {
   cloudDriftStep(dt);   // V63hr: clouds move with game time
   if (player.pitch > 1.25f)  player.pitch = 1.25f;
   if (player.pitch < -1.25f) player.pitch = -1.25f;
@@ -45,6 +45,12 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
     float fly_dy=((jump_req?1.0f:0.0f)-(sprint_req?1.0f:0.0f))*speed*dt;
     const float len=sqrtf(fly_dx*fly_dx+fly_dy*fly_dy+fly_dz*fly_dz);
     if(len>speed*dt && len>0.0001f) { const float k=(speed*dt)/len; fly_dx*=k; fly_dy*=k; fly_dz*=k; }
+    // The forward double-tap is separate from Shift (descend). Normalize
+    // the original combined movement first; boost horizontal flight only.
+    if (fly_sprint_req && move_fwd>0.0f) {
+      fly_dx*=7.8f/5.5f;
+      fly_dz*=7.8f/5.5f;
+    }
     if (player.noclip || !collides(player.x+fly_dx,player.y,player.z)) player.x+=fly_dx;
     if (player.noclip || !collides(player.x,player.y,player.z+fly_dz)) player.z+=fly_dz;
     if (player.noclip || !collides(player.x,player.y+fly_dy,player.z)) player.y+=fly_dy;

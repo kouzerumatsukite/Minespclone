@@ -640,6 +640,7 @@ input[type="checkbox"] {
 .renderer-controls {display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;}
 .interaction-modes {display:inline-flex;gap:2px;padding:2px;border:1px solid var(--border);border-radius:7px;background:var(--bg);max-width:100%;}
 .interaction-modes[hidden] {display:none!important;}
+.sky-cloud-control {display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%;font-size:13.5px;color:var(--text);}
 .interaction-modes button {height:28px;padding:0 8px;gap:5px;border:1px solid transparent;background:transparent;color:var(--muted);box-shadow:none;font-size:12px;}
 .interaction-modes button[aria-pressed="true"] {background:var(--accent-bg);color:var(--accent);border-color:transparent;box-shadow:none;}
 .interaction-modes button svg {width:14px;height:14px;}
