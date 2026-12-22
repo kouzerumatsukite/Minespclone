@@ -23,7 +23,28 @@ static void compare() {
     }
   }
 }
+static void testHelpers(){
+  for(unsigned bit=0;bit<8;++bit)for(unsigned pattern=0;pattern<16;++pattern){
+    uint32_t word=0xa5c37e19U & ~(0x01010101U<<bit);
+    for(unsigned i=0;i<4;++i)word|=((pattern>>i)&1U)<<(8*i+bit);
+    assert(hsGather4(word,bit)==pattern);
+  }
+  for(int32_t t:{0,1,100,0x3fffffff,INT32_MAX-8,INT32_MAX})
+    for(int32_t d:{1,17,65536,0x0fffffff,0x10000000,0x3fffffff})
+      for(int n=0;n<=8;++n){
+        const int64_t sum=int64_t(t)+int64_t(n)*d;
+        assert(hsweepAdvance(t,d,n)==(sum>=INT32_MAX?INT32_MAX:int32_t(sum)));
+        for(int32_t lim:{-1,0,99,0x3fffffff,INT32_MAX-1,INT32_MAX}){
+          int expected=0;int64_t at=t;
+          while(expected<n && at<INT32_MAX && at<=lim){++expected;at+=d;}
+          // In the renderer INT32_MAX is a sentinel; valid competing event
+          // limits never permit an infinite event, including saturated runs.
+          assert(hsweepRunCount(t,d,lim==INT32_MAX?INT32_MAX-1:lim,n)==expected);
+        }
+      }
+}
 int main() {
+  testHelpers();
   for(int preset:{2,3,4,6}) {
     releaseWorldMemoryAfterSave();std::filesystem::remove_all("saves");
     setDefaultConfig();initTexturesAndPalette();fs_ready=true;

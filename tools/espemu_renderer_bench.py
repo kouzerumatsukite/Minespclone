@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""espemu_renderer_bench.py OUTDIR [--emu=PATH] [--oled] [--tp=x,y,z] [--yaw=mrad] [--pitch=mrad] [--seg=s] [--hsweep] [--freeze]
+"""espemu_renderer_bench.py OUTDIR [--emu=PATH] [--oled] [--tp=x,y,z] [--yaw=mrad] [--pitch=mrad] [--seg=s] [--hsweep] [--freeze] [--modes=3,4]
 
 V64ap: renderer benchmark in espemu (github.com/kouzerumatsukite/espemu). OUTDIR holds app.bin (4 MiB image) and
 nm.txt (`xtensa-lx106-elf-nm -C -n app.elf`). The script drives the firmware over UART0: menus by their [UI] page
@@ -33,7 +33,10 @@ def rx(s): send('rx 0 ' + s.encode().hex())
 vt = 0.0; buf = ''; state = 'boot'; t_state = 0.0; downs = 0; timers = []; segs = []; cur = None; game_t = None
 send('symmap ' + syms)
 def at(t, c): timers.append((t, c)); timers.sort(key=lambda x: x[0])
-names = ['HDDA', 'VSweep', 'PlaneSoA', 'PlaneAoS'] + (['HSweep'] if '--hsweep' in sys.argv else [])
+all_names=['HDDA','VSweep','PlaneSoA','PlaneAoS','HSweep']
+ids=[int(x) for x in arg('modes','0,1,2,3,4' if '--hsweep' in sys.argv else '0,1,2,3').split(',')]
+if not ids or any(i<0 or i>=len(all_names) for i in ids) or len(set(ids))!=len(ids):raise ValueError('Invalid --modes')
+names=[all_names[i] for i in ids]
 for ln in p.stdout:
     if not ln.startswith('{'): continue
     try: ev = json.loads(ln)
@@ -73,15 +76,15 @@ for ln in p.stdout:
                     at(vt + 32.0, 'rx 0 ' + '/set chunks status\n'.encode().hex())
                 k = vt + 2.0
                 while k < t0 + len(names) * seg: at(k, 'rx 0 ' + '$K:0\n'.encode().hex()); k += 4.0
-                for r in range(len(names)):
-                    s = t0 + r * seg
+                for idx,r in enumerate(ids):
+                    s = t0 + idx * seg
                     at(s, 'rx 0 ' + f'$R:{r}\n'.encode().hex())
                     if tp and not freeze: at(s + 0.6, 'rx 0 ' + f'/tp {tp}\n'.encode().hex())
                     elif freeze and yaw: at(s + 0.6, 'rx 0 ' + f'$L:{yaw},{pitch}\n'.encode().hex())
                     at(s + seg - 0.3, 'rx 0 ' + '/set chunks status\n'.encode().hex())
                     at(s + 2.5, 'prof cpu 1'); at(s + 2.5, 'prof reset all'); at(s + 2.5, 'missprof reset'); at(s + 2.5, 'missprof on')
                     at(s + 2.5, lambda: globals().__setitem__('cur', {'fps': [], 'ms': []}))
-                    at(s + seg - 0.1, 'missprof dump ' + os.path.abspath(os.path.join(out, f'miss_{r}.txt')))
+                    at(s + seg - 0.1, 'missprof dump ' + os.path.abspath(os.path.join(out, f'miss_{idx}.txt')))
                     at(s + seg - 0.1, 'missprof off')
                     at(s + seg - 0.1, 'prof cpu 1')   # emits the final snapshot
                     at(s + seg - 0.05, lambda: (segs.append(cur), globals().__setitem__('cur', None)))
