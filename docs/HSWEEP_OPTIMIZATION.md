@@ -116,3 +116,85 @@ renderer pass. Tests compare every pixel's count against the established
 fill/hit outputs across presets and interlace/Fog settings, verify the weighted
 column counts and no-lookups case, and check that the original RGB diagnostic
 and textured output are unchanged.
+
+## Exact cache carryover (browser / Render Lab)
+
+The first H-Sweep slice cache had eight entries shared by every lane of a
+scanline. Later parts of each 16-ray packet evicted slices needed by the next
+packet. Like Plane's browser proofs, Render Lab now uses a 1,024-entry
+direct-mapped row table (multiplicative high-bit hash) and a separate
+1,024-entry four-way history used only for screen column x=0. The row table
+resets each visible row; the first-column history intentionally survives
+scanlines and frames. Every history hit validates the current ring column,
+unknown/air state, format/sibling tag and existing slot revision; the current
+resident is touched and its pointer reacquired. Inline records use their
+exact inline reference. No cached pointer, material or entire world-space
+record survives across frames. This also fixes a related Plane-history
+identity gap: two binary siblings share a slot revision. Plane's revision
+now includes the format/half tag, preventing stale proofs when a ring remap
+maps the same local proof key to the other sibling.
+
+Same published V64dc reference camera used above; each measured warm frame
+comes from actual WASM with matching texture pixels, ray boundary events,
+fine occupancy probes and material reads.
+
+| Metric | Before | After |
+|---|---:|---:|
+| Slice fills | 25,115 | 6,598 |
+| Slice hits | 205,876 | 224,393 |
+| Overall weighted cache hit rate | 89.1% | 97.1% |
+| x=0 slice fills | 895 | 0 |
+| x=0 weighted hit rate | 13.2% | 100% |
+| Packet-start slice fills (all 8 starts) | 8,835 | 307 |
+
+The first-column history alone fills 208 slices on the first frame of the
+earlier mixed-hash variant; warm frames have zero x=0 fills in this scene.
+Frame texture parity, first-column foreground mining, changing camera and
+ring origin, binary/inline switches, and fresh-world replacement are tested.
+Other scene geometries can still have misses or conflicts; 100% x=0 is the
+measured warm reference, not a guarantee. [Column data](benchmarks/hsweep_carry_columns.csv)
+include the mixed-hash candidate shown in the initial side-by-side diagnostic.
+
+WASM-only static scratch cost: 16,384 B row table, 24,576 B edge entries and
+256 B round-robin cursors = 41,216 B (~40.25 KiB). This is browser static RAM,
+not a larger firmware pool, per-subchunk overhead or new per-slot revision
+metadata. The existing browser revision array is reused. The ESP8266,
+native firmware and desktop paths retain their existing scanline-local eight
+tiles. An interleaved Node/WASM run (ten 20-frame averages per build, same view)
+measured median 5.74 → 5.73 ms/frame, with substantial host timing variation.
+This is a reduction in actual slice construction, not a meaningful FPS gain.
+
+### NoSDK cache-size exploration
+
+Same frozen Riverlands settings as the optimization's two-mode control,
+pinned V64dc, ESP8266 NoSDK 160/80 MHz, 212 pairs, 173 data/130 air/21 unloaded,
+16 free whole pairs and 9,164 B game heap. Four variants run in actual espemu.
+Native 576 frames per variant across the earlier 24 configurations, exact
+aggregate framebuffer hashes, events, hit counts and visit counts in every
+variant. [Native counters](benchmarks/hsweep_carry_native.csv) ·
+[Emulator data](benchmarks/hsweep_carry_espemu.csv).
+
+| Row cache tiles | Native slice fills | H-Sweep ms | H-Sweep FPS | AoS control ms | H-Sweep compiler stack frame |
+|---|---:|---:|---:|---:|---:|
+| 8 (retained) | 3,399,301 | 174.93 | 5.70 | 164.68 | 416 B |
+| 16 | 2,437,045 | 173.98 | 5.70 | 164.68 | 544 B |
+| 32 | 1,721,403 | 171.94 | 5.80 | 164.68 | 800 B |
+| 64 | 1,443,019 | 234.50 | 4.30 | 170.12 | 1,312 B |
+
+32 tiles reduce the interval-average frame time only 1.7% while adding
+384 B to the function stack; 64 is materially slower and changes compiled
+flash placement. Keep 8 in device builds. No extra device allocation,
+no persistent device proof table. Final ESP8266 NoSDK links at 30,156 B IRAM,
+11,968 B DRAM, 375,172 B IROM on V64dc. Comparing to the eight-tile benchmark
+build, all IRAM and initialized DRAM bytes match and the only flash-section
+byte differences are the four build-time strings. This is emulator evidence,
+not physical board proof.
+
+For reproduction, use the existing `tools/hsweep_bench.cpp` with
+`-DHSWEEP_DEVICE_TILES=8/16/32/64` (normal native narrow pool flags), and
+the same compile-time override in the NoSDK C++ compiler, then
+`tools/espemu_renderer_bench.py --modes=3,4 --downs=5 --seg=7 --tp=26.5,21,14.5 --yaw=3142 --pitch=-300 --freeze`.
+The test programs use disposable saves. Browser validation includes actual
+WASM parity and a focused browser-enabled native sanitizer fixture exercising
+two binary siblings at the same local key/revision, mining, ring remap,
+unknown/known air/data, high camera Y and new worlds.

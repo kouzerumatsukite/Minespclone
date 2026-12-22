@@ -1,16 +1,25 @@
 const fs=require('fs'),assert=require('assert/strict'),{createLab}=require('./lab'),S=require('./scene');
 (async()=>{
-  const lab=await createLab(fs.readFileSync('engine.wasm'),S.memoryStorage());
-  let frames=0,active=0,none=0;
-  for(const preset of [0,4,8]){
+  const wasm=fs.readFileSync('engine.wasm');
+  async function setup(preset,fog,interlace){
+    const lab=await createLab(wasm,S.memoryStorage());
     assert(lab.preset(preset));assert(lab.seed(42,7));assert(lab.scene(true));assert(lab.limits(255,1024,31));
     lab.skyClouds(0);lab.setPlayerMode(3);
     for(let i=0;i<100;i++)lab.step(0,0,0);
+    assert(lab.renderOptions(72,fog,0,interlace));return lab;
+  }
+  let frames=0,active=0,none=0,lab;
+  for(const preset of [0,4,8]){
     for(const fog of [0,1])for(const interlace of [0,1]){
-      assert(lab.renderOptions(72,fog,0,interlace));
+      // All diagnostics must start from the same history. Warm x=0 now
+      // survives frames, so sequential renders need not have identical
+      // counts. Independent instances also avoid stale cache contamination.
+      lab=await setup(preset,fog,interlace);
       const original=lab.render(4,16).pixels;
-      lab.diagnostic(9,4,16);const fills=lab.metricFrame().values;
-      lab.diagnostic(20,4,16);const hits=lab.metricFrame().values;
+      const fillLab=await setup(preset,fog,interlace);fillLab.render(4,16);fillLab.diagnostic(9,4,16);
+      const fills=fillLab.metricFrame().values;
+      const hitLab=await setup(preset,fog,interlace);hitLab.render(4,16);hitLab.diagnostic(20,4,16);
+      const hits=hitLab.metricFrame().values;
       const colors=lab.diagnostic(32,4,16),metric=lab.metricFrame(),raw=lab.visitRGBFrame(),cols=lab.hsweepCacheColumns();
       let tf=0,th=0,sum=0,n=0,lo=100,hi=0;const cf=new Uint32Array(128),ch=new Uint32Array(128);
       for(let i=0;i<14336;i++){
@@ -26,9 +35,14 @@ const fs=require('fs'),assert=require('assert/strict'),{createLab}=require('./la
       assert.deepEqual(cols.fills,cf);assert.deepEqual(cols.hits,ch);assert.equal(cols.totalFills,tf);assert.equal(cols.totalHits,th);
       assert.deepEqual(metric.summary,[n?lo:0,hi,sum,100]);assert.equal(metric.histogram.reduce((a,b)=>a+b,0),n);
       assert.deepEqual(lab.render(4,16).pixels,original,'diagnostic must not change texture output');
-      // Shared scratch must be restored by RGB-mode rendering, not retain hit-rate counts.
+      // RGB mode uses the same raw fills when compared from the same history.
+      const rgbLab=await setup(preset,fog,interlace);rgbLab.render(4,16);rgbLab.diagnostic(26,4,16);
+      const refRgb=rgbLab.visitRGBFrame();
+      for(let i=0;i<14336;i++)assert.equal(refRgb[i*4+3],fills[i]);
+      // Shared scratch must be restored on switching modes even when warm.
       lab.diagnostic(26,4,16);const rgb=lab.visitRGBFrame();
-      for(let i=0;i<14336;i++)assert.equal(rgb[i*4+3],fills[i]);
+      for(let i=0;i<14336;i++){assert.equal(rgb[i*4],refRgb[i*4]);assert.equal(rgb[i*4+1],0);assert.equal(rgb[i*4+2],0);}
+
       frames++;
     }
   }

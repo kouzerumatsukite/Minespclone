@@ -1554,7 +1554,11 @@ static inline uint64_t planeEdgeRevision(int x,int y,int z,PoolSlot &resLast) {
   const PoolSlot slot=col.slot_idx[sy];
   // A proof reused across frames must still keep the current slot marked seen.
   if(slot!=resLast) {resLast=slot;resTouchSlot(slot);}
-  return planeSlotRevision[slot];
+  // Binary siblings share one slot revision but hold different voxels.
+  // After a ring remap they can occupy the same local proof key. Include
+  // the format/half tag, leaving the high bit for inline references.
+  const uint64_t revision=planeSlotRevision[slot];
+  return revision && revision<(UINT64_C(1)<<61) ? (revision<<2)|chunkBinaryTag(col,sy) : 0;
 }
 #endif
 

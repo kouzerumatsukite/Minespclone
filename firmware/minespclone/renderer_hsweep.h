@@ -35,8 +35,23 @@ static inline int hsweepRunCount(int32_t t,int32_t d,int32_t limit,int cap) {
 }
 
 // Each cached tile is an exact occupancy bitplane at one world Y and one
-// 8x8 X/Z chunk. Reuse it across the horizontal scanline, never across rows.
-static constexpr unsigned HSWEEP_TILE_COUNT=8;
+// 8x8 X/Z chunk. Reuse across the scanline; Render Lab also keeps
+// revision-checked, first-column history across scanlines and frames.
+#if defined(ENGINE_BROWSER_LIMITS)
+#ifndef HSWEEP_ROW_TILES
+#define HSWEEP_ROW_TILES 1024
+#endif
+#ifndef HSWEEP_EDGE_TILES
+#define HSWEEP_EDGE_TILES 1024
+#endif
+static constexpr unsigned HSWEEP_TILE_COUNT=HSWEEP_ROW_TILES;
+#else
+#ifndef HSWEEP_DEVICE_TILES
+#define HSWEEP_DEVICE_TILES 8
+#endif
+static constexpr unsigned HSWEEP_TILE_COUNT=HSWEEP_DEVICE_TILES;
+#endif
+static_assert(HSWEEP_TILE_COUNT>=2 && !(HSWEEP_TILE_COUNT&(HSWEEP_TILE_COUNT-1)),"slice cache size must be a power of two");
 static_assert(MAX_COLS_XZ<=256,"slice cache key uses byte XZ column coordinates");
 struct HSTile {
   uint32_t key;
@@ -54,9 +69,17 @@ static inline unsigned hsColMask(const HSTile &e,int x) {
   return hsGather4(e.rows[0],x)|(hsGather4(e.rows[1],x)<<4);
 }
 static_assert(__builtin_offsetof(SubChunk,vertical_mask)%4==0 && alignof(SubChunk)>=4,"aligned occupancy words");
-static void __attribute__((noinline)) hsBuildTile(HSTile &e,uint32_t key,int cx,int cz,int y) {
+static void __attribute__((noinline)) hsBuildTile(HSTile &e,uint32_t key,int cx,int cz,int y
+#if defined(ENGINE_BROWSER_LIMITS)
+    ,const ChunkColumn *column=nullptr
+#endif
+    ) {
   e.key=key;e.rows[0]=e.rows[1]=0;
+#if defined(ENGINE_BROWSER_LIMITS)
+  const auto &c=column?*column:getRingColumn(cx,cz);
+#else
   const auto &c=getRingColumn(cx,cz);
+#endif
   e.col=&c;
   const int layer=y>>3,ly=y&7;
   if(layer>=active_sub_y || !(c.nonempty_mask&(1U<<layer))) {
@@ -86,6 +109,63 @@ static void __attribute__((noinline)) hsBuildTile(HSTile &e,uint32_t key,int cx,
   }
 }
 
+#if defined(ENGINE_BROWSER_LIMITS)
+// The Lab can afford a larger row-local table, analogous to PlaneRowCarry.
+// Keep persistent proofs for screen x=0 only. Never persist a column pointer:
+// a ring shift/pool resize can change its address. A sibling tag is required
+// as two independent binary records can share one slot revision.
+struct HSEdgeTile {
+  uint64_t revision=0;
+  uint32_t key=0;
+  uint32_t rows[2]={0,0};
+  uint32_t tag=0;
+};
+static HSTile hsRowTiles[HSWEEP_TILE_COUNT];
+static constexpr unsigned HS_EDGE_WAYS=4;
+static constexpr unsigned HS_EDGE_SETS=HSWEEP_EDGE_TILES/HS_EDGE_WAYS;
+static_assert(HS_EDGE_SETS>0 && !(HS_EDGE_SETS&(HS_EDGE_SETS-1)),"edge cache sets must be a power of two");
+static HSEdgeTile hsEdgeTiles[HS_EDGE_SETS][HS_EDGE_WAYS];
+static uint8_t hsEdgeVictim[HS_EDGE_SETS];
+static inline unsigned hsTileIndex(uint32_t key,unsigned count) {
+  key ^= key>>15;key *= 0x9e3779b1U;key ^= key>>16;
+  return key&(count-1);
+}
+static inline uint64_t hsEdgeRevision(const ChunkColumn &c,int layer,uint32_t &tag) {
+  tag=0;
+  if(layer>=active_sub_y)return 2;
+  if(!(c.nonempty_mask&(1U<<layer)))return resColumnUnknown(c,layer)?1:2;
+  tag=chunkBinaryTag(c,layer);
+  if(chunkInline(c,layer))return (UINT64_C(1)<<63)|c.slot_idx[layer];
+  return planeSlotRevision[c.slot_idx[layer]];
+}
+// On a row miss, the first ray may reuse the exact old slice if the entire
+// occupancy identity still matches. Always touch the *current* resident.
+static bool hsReuseEdge(HSTile &tile,uint32_t key,int cx,int cz,int y) {
+  const auto &c=getRingColumn(cx,cz);
+  const int layer=y>>3;
+  uint32_t tag;const uint64_t revision=hsEdgeRevision(c,layer,tag);
+  const unsigned set=hsTileIndex(key,HS_EDGE_SETS);
+  auto &entries=hsEdgeTiles[set];
+  HSEdgeTile *replace=nullptr;
+  for(auto &old:entries) {
+    if(old.revision && (old.key&HS_KEY)==key) {
+      if(old.revision==revision && old.tag==tag) {
+        tile.key=old.key;tile.rows[0]=old.rows[0];tile.rows[1]=old.rows[1];tile.col=&c;
+        if(layer<active_sub_y&&(c.nonempty_mask&(1U<<layer))&&!chunkInline(c,layer))resTouchSlot(c.slot_idx[layer]);
+        return true;
+      }
+      replace=&old;break; // same coordinate, stale identity
+    }
+    if(!old.revision&&!replace)replace=&old;
+  }
+  if(!replace){replace=&entries[hsEdgeVictim[set]];hsEdgeVictim[set]=(hsEdgeVictim[set]+1)&(HS_EDGE_WAYS-1);}
+  hsBuildTile(tile,key,cx,cz,y,&c);
+  replace->revision=revision;replace->tag=tag;replace->key=tile.key;
+  replace->rows[0]=tile.rows[0];replace->rows[1]=tile.rows[1];
+  return false;
+}
+#endif
+
 static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
@@ -96,7 +176,11 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
   const int budget=cfg.max_ray_steps;
   const unsigned bw=active_world_w,bd=active_world_d;
   const bool clouds=cloudsActive();
+#if defined(ENGINE_BROWSER_LIMITS)
+  auto &tiles=hsRowTiles;
+#else
   HSTile tiles[HSWEEP_TILE_COUNT];
+#endif
   auto first=[](int32_t o,int32_t d,int32_t delta)->int32_t {
     if(!d)return INT32_MAX;
     const int32_t frac=o&(FP_ONE-1);
@@ -146,12 +230,28 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
               PROF(++prof.visits);
               const unsigned cx=unsigned(x)>>3,cz=unsigned(z)>>3;
               const uint32_t key=(uint32_t(y)<<16)|(cz<<8)|cx;
+#if defined(ENGINE_BROWSER_LIMITS)
+                            // Multiplicative high bits spread adjacent X/Z/Y coordinates
+              // over this larger table with one multiply and one shift.
+              auto &tile=tiles[(key*0x9e3779b1U)>>(32-__builtin_ctz(HSWEEP_TILE_COUNT))];
+              if((tile.key&HS_KEY)!=key) {
+                bool reused=false;
+                if(base+i==0)reused=hsReuseEdge(tile,key,cx,cz,y);
+                else hsBuildTile(tile,key,cx,cz,y);
+                if(reused){LAB_COUNT(8);PROF(++prof.cacheHits);}
+                else {
+                  LAB_COUNT(3);PROF(++prof.cacheMisses);
+                  if(sweep_diagnostics)++sweep_stats.chunk_tests;
+                }
+              } else {LAB_COUNT(8);PROF(++prof.cacheHits);}
+#else
               auto &tile=tiles[(cx+3U*cz+5U*unsigned(y))&(HSWEEP_TILE_COUNT-1)];
               if((tile.key&HS_KEY)!=key) {
                 hsBuildTile(tile,key,cx,cz,y);
                 LAB_COUNT(3);PROF(++prof.cacheMisses);
                 if(sweep_diagnostics)++sweep_stats.chunk_tests;
               } else {LAB_COUNT(8);PROF(++prof.cacheHits);}
+#endif
               if(tile.key&HS_UNKNOWN) {
                 if(!(holes&bit)) {holes|=bit;resNoteFirstUnknown(cx,cz,layer);}
                 if(unknown_fog) {pending&=~bit;break;}
