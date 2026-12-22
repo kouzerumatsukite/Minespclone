@@ -1,7 +1,7 @@
----
-title: Sync chunk inspector allocator switches
-summary: The Render Lab Chunk inspector exposes opt-in binary-pool and inline-slab switches and always reports all live allocation format counts.
----
+# V64cy — Sync chunk inspector allocator switches
+
+**Timestamp:** 2026-12-22 16:41 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The Chunk inspector's loading feature mask now carries the binary pool and inline slab allocator switches in bits 10 and 11. Flipping either button in Render Lab updates the live WASM engine state and reads the state back on the next draw.
 
 The pool RAM details now show inline slab, binary, compact and extended resident counts consistently, including zero counts and a 120-byte binary-record fallback for older WASM snapshots.

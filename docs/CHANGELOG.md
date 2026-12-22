@@ -1,3 +1,8 @@
+# V64cy — Sync chunk inspector allocator switches
+**Timestamp:** 2026-12-22 16:41 WITA (UTC+08:00)
+The Render Lab Chunk inspector exposes opt-in binary-pool and inline-slab switches and always reports all live allocation format counts.
+Details: [V64cy_chunk-inspector-allocator-sync.md](version_history/V64cy_chunk-inspector-allocator-sync.md)
+
 # V64cx — Opt-in exact inline slab residency
 **Timestamp:** 2026-12-22 12:21 WITA (UTC+08:00)
 Store uniform material height slabs in the existing reference with tag 11 and zero pool bytes; preserve edits, saves, and exact renderer output. Native, WASM and NoSDK/espemu comparisons documented.

@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-22 12:21:05 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `cc981a206f5c` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-22 16:41:34 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `d2e54e24a64b` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -88,7 +88,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
-| `engine/simulator.cpp` | 59354 | 765 | WASM adapter and lab/diagnostic exports used by the browser. |
+| `engine/simulator.cpp` | 59475 | 769 | WASM adapter and lab/diagnostic exports used by the browser. |
 | `web/simulator.html` | 24123 | 526 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 16976 | 397 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67003 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
@@ -248,9 +248,9 @@ millis:33, micros:38, NativeSerial:44, nativePath:52, PlatformFile:58, platformO
 
 presentFramebuffer:29, resizeEventWatcher:45, main:61
 
-### `engine/simulator.cpp` (765 lines)
+### `engine/simulator.cpp` (769 lines)
 
-malloc:41, free:47, std:51, PlatformFile:56, platformMkdir:66, platformVisitRegionFiles:73, platformSaveUiBegin:76, platformSaveUiProgress:77, platformSaveUiClearMap:78, platformSaveUiPaintRect:79, platformSaveUiReset:80, platformYield:83, BrowserSerialShim:89, sscanf:92, platformLog:114, platformBeginPixels:128, LabRayEvent:130, NativeRay:144, SweepTraceEvent:164, sweepTraceBegin:174, sweepTraceEvent:179, sweepTraceEnd:184, planeTraceRow:199, planeTraceEvent:204, browserGuardAllocate:224, browserWindowAllocate:230, browserWindowFree:235, saveConfig:238, labChunk:272, labStoredChunk:284, labAnalyzeRaw:290, labStorageTest:299, labTraceRay:316, labStepAnalog:335, labCommandRun:363, labLimits:372, ChunkInspectRam:402, chunkInspectCell:412, labChunkVoxels:434, labChunkInspect:441, labResFeatures:478, labSweepTraceSlice:484, labPlaneTraceSlice:495, fog888:528, metricFor:538, heatColor:545, diagnosticShade:548, DiagnosticCube:555, representative:557, entryAxis:564, occupancyColor:571, hierarchyRGB:578, renderVisitRGB:585, wirePlane:598, wireColor:604, renderWireframe:614, faceWireEdge:628, normalMapColor:634, renderNormalMap:643, localNormalMapColor:652, renderLocalNormalMap:677, renderFaceWireframe:684, distanceSample:692, finishDistance:697, labDiagnostic:706, labNativeDiagnostic:749
+malloc:41, free:47, std:51, PlatformFile:56, platformMkdir:66, platformVisitRegionFiles:73, platformSaveUiBegin:76, platformSaveUiProgress:77, platformSaveUiClearMap:78, platformSaveUiPaintRect:79, platformSaveUiReset:80, platformYield:83, BrowserSerialShim:89, sscanf:92, platformLog:114, platformBeginPixels:128, LabRayEvent:130, NativeRay:144, SweepTraceEvent:164, sweepTraceBegin:174, sweepTraceEvent:179, sweepTraceEnd:184, planeTraceRow:199, planeTraceEvent:204, browserGuardAllocate:224, browserWindowAllocate:230, browserWindowFree:235, saveConfig:238, labChunk:272, labStoredChunk:284, labAnalyzeRaw:290, labStorageTest:299, labTraceRay:316, labStepAnalog:335, labCommandRun:363, labLimits:372, ChunkInspectRam:402, chunkInspectCell:412, labChunkVoxels:434, labChunkInspect:441, labResFeatures:478, labSweepTraceSlice:488, labPlaneTraceSlice:499, fog888:532, metricFor:542, heatColor:549, diagnosticShade:552, DiagnosticCube:559, representative:561, entryAxis:568, occupancyColor:575, hierarchyRGB:582, renderVisitRGB:589, wirePlane:602, wireColor:608, renderWireframe:618, faceWireEdge:632, normalMapColor:638, renderNormalMap:647, localNormalMapColor:656, renderLocalNormalMap:681, renderFaceWireframe:688, distanceSample:696, finishDistance:701, labDiagnostic:710, labNativeDiagnostic:753
 
 ### `web/simulator.html` (526 lines)
 
