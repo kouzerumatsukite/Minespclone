@@ -424,6 +424,9 @@ static uint16_t chunkInspectCell(int cx,int sy,int cz){
    else if(chunkExtended(col,sy))v|=1U<<6;
   }
  }
+#if MINESPCLONE_VISIBILITY_LIVE
+ if(visApprox(cx,sy,cz))v|=1U<<11;
+#endif
  if(resFirstUnknownAt(cx,cz,sy))v|=1U<<8;   // V64b (R1): a ray met this unloaded subchunk first last frame
  return v;
 }
@@ -433,6 +436,9 @@ extern "C" uint16_t* labChunkInspectCells(){return chunkInspectCells;}
 static uint8_t chunkInspectVoxels[512];
 extern "C" uint8_t* labChunkVoxels(int cx,int sy,int cz){
  if(!subchunk_pool||(unsigned)cx>=(unsigned)active_cols_xz||(unsigned)cz>=(unsigned)active_cols_xz||(unsigned)sy>=(unsigned)active_sub_y)return nullptr;
+#if MINESPCLONE_VISIBILITY_LIVE
+ if(visApprox(cx,sy,cz))return nullptr; // Never display substitute materials in Blocks view.
+#endif
  const ChunkColumn &col=getRingColumn(cx,cz);
  if(chunkSubChunkResidency(col,sy)!=SUBCHUNK_RESIDENT_DATA||((col.nonempty_mask>>sy)&1U)==0)return nullptr;
  for(int y=0;y<8;++y)for(int z=0;z<8;++z)for(int x=0;x<8;++x)chunkInspectVoxels[(y*8+z)*8+x]=chunkVoxel(col,sy,x,y,z);

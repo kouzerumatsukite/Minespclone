@@ -119,6 +119,9 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
     if (col.dirty & (1U << i)) { sy=i; break; }
   }
   if (sy < 0) return 0;
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(visApproxCol(col,sy)){platformLog("[save] refused approximate dirty record\n");return -1;}
+#endif
 
   const int32_t gx=(stream_offset_x>>3)+cx, gz=(stream_offset_z>>3)+cz;
   const int32_t rx=regionstore::regionCoord(gx), rz=regionstore::regionCoord(gz);

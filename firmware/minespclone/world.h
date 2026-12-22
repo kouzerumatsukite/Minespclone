@@ -726,6 +726,7 @@ static inline ChunkColumn & IRAM_TIER2 getRingColumn(int cx, int cz) {
   return world_cols[(rz) * active_cols_xz + (rx)];
 }
 #include "residency.h"   // V64a (R0): residency metrics; needs getRingColumn()
+#include "visibility_restore.h" // #137 opt-in experimental build
 
 // ---- Load-failure state: per column, O(1), independent of how many chunks fail ----------------------
 // world_fail[][] mirrors world_cols[][] (same physical ring index), so a ring shift clears exactly the
@@ -994,6 +995,9 @@ static void worldHandleConsoleCommand(char *line) {
       platformLog("[CMD] ERR coordinates outside active window (x=0..%d, y=1..30000, z=0..%d)\n",
                   active_world_w-1,active_world_d-1); return;
     }
+#if MINESPCLONE_VISIBILITY_LIVE
+    if(visLive()){platformLog("[CMD] ERR teleport unavailable in visibility prototype; use guarded movement\n");return;}
+#endif
     player.x=x; player.y=y; player.z=z;
     player.vx=player.vy=player.vz=0.0f; player.on_ground=false;
     player.last_input_ms=millis(); player.auto_demo=false;
@@ -1069,6 +1073,9 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   bool allocated = ((col.nonempty_mask >> sy) & 1U) != 0;
 
   if(id>=BLOCK_COUNT) return false; // current R55 raw voxel domain is 4-bit
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(!visEdit(x,y,z,id))return false;
+#endif
   if(!allocated && id==BLOCK_AIR) return true;
   RawSubChunk raw={};
   if(allocated) chunkUnpack(col,sy,raw.voxels);
@@ -1115,6 +1122,26 @@ static inline float worldShiftLineHi() {
   return (float)(hi > active_cols_xz - 1 ? active_cols_xz - 1 : hi) * (float)CHUNK_W;
 }
 #include "storage.h"
+#if MINESPCLONE_VISIBILITY_LIVE
+static bool visRestore(VisCoord k,int reserve){
+  int cx,cz;if(!visResolve(k,cx,cz)||!visApprox(cx,k.sy,cz))return true;
+  auto&c=getRingColumn(cx,cz);
+  if(!fs_ready||(c.dirty&(1U<<k.sy))){++vis_stats.failRead;return false;}
+  RawSubChunk raw={};
+  const int state=readStoredSubchunk(cx,k.sy,cz,raw.voxels);
+  if(state<0){++vis_stats.failRead;return false;}
+  if(state==regionstore::SCAN_ABSENT){
+    if(!generateSubchunk(k.x*8,k.z*8,k.sy,active_world_h,
+       [&](int x,int y,int z,uint8_t b){subchunkSetVoxelRaw(&raw,x,y&7,z,b);return true;},
+       [&](int x,int y,int z){return subchunkGetVoxel(&raw,x,y&7,z);})){++vis_stats.failRead;return false;}
+  }
+  // Refuse a source whose protected IDs or occupancy no longer agree.
+  for(int i=0;i<512;++i){uint8_t a=rawVoxelAt(raw.voxels,i),b=chunkVoxel(c,k.sy,i&7,i>>6,(i>>3)&7);
+    if(a!=b&&(visProtected(a)||visProtected(b))){++vis_stats.failRead;return false;}}
+  if(!chunkReplaceRecord(c,k.sy,raw.voxels,reserve)){++vis_stats.failAlloc;vis_need_space=true;return false;}
+  visMark(c,k.sy)=0;--vis_approx_count;return true;
+}
+#endif
 
 // Small recent-region set keeps one concise flash inventory log per region
 // during normal streaming without allocating heap or a world-sized bitmap.
@@ -1179,6 +1206,10 @@ static inline int subchunkDistSq3D(int cx, int sy, int cz, int pcx, int psy, int
 
 // Unload a single 8x8x8 sub-chunk (flushing column to LittleFS first if dirty)
 static bool unloadSubChunk(int cx, int sy, int cz) {
+#if MINESPCLONE_VISIBILITY_LIVE
+  vis_unload_deferred=false;
+  if(!visUnload(cx,sy,cz)){vis_unload_deferred=true;return false;}
+#endif
   ChunkColumn &col = getRingColumn(cx, cz);
   if (col.dirty && !saveColumnIfDirty(cx,cz)) return false;
   if ((col.nonempty_mask >> sy) & 1U) {
@@ -1191,6 +1222,9 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
   // DIRTY is deliberately independent: saveColumnIfDirty() must have cleared
   // it before residency can be discarded.
   chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(visLive()){if(visMark(col,sy)&128)--vis_approx_count;visMark(col,sy)=0;visForget(visGlobal(cx,sy,cz));}
+#endif
   return true;
 }
 
@@ -1216,11 +1250,16 @@ enum LoadResult : uint8_t {
 // Put a generated sub-chunk (pyramid already built) into the window: a pool slot if it holds blocks, otherwise
 // known-empty. Shared by the inline generator and (V63fn) the worker's results.
 static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz, int32_t gx, int32_t gz,
-                                       const RawSubChunk &staged, const char *request_source, uint32_t loadStarted) {
+                                       const RawSubChunk &staged, const char *request_source, uint32_t loadStarted, bool reconstructible=true) {
   (void)cx; (void)cz;
   const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
   if(staged.l3){
+#if MINESPCLONE_VISIBILITY_LIVE
+    if(!visTake(col,cx,sy,cz,staged.voxels,reconstructible,RESERVED_EDIT_SLOTS)){
+#else
+    (void)reconstructible;
     if(!chunkTakeRecord(col,sy,staged.voxels,RESERVED_EDIT_SLOTS)){
+#endif
       chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
       platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
     }
@@ -1371,6 +1410,9 @@ static void worldGenCommit(const char *source) {
 static bool world_ignore_stored_regions = false;
 static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source);
 static LoadResult loadSubChunkResult(int cx, int sy, int cz, const char *request_source = "stream") {
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(!visChargeLoad())return LOAD_BUSY;
+#endif
 #ifdef MINESPCLONE_STREAM_STATS_ON
   g_probe_heap_before = worldFreeHeap();
   const LoadResult r = loadSubChunkResultImpl(cx, sy, cz, request_source);
@@ -1392,6 +1434,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
   if (!world_ignore_stored_regions) worldLogRegionAccess(gx,gz);
   const uint32_t loadStarted=platformMicros();
   regionstore::ScanInfo scanInfo={};
+  bool reconstructible=fs_ready&&!world_ignore_stored_regions;
   if (fs_ready && !world_ignore_stored_regions) {
     uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
 #ifdef MINESPCLONE_STREAM_STATS_ON
@@ -1405,7 +1448,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
       STREAM_STAT(load_fail_decode);
       status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
       if(status==regionstore::SCAN_DECODE_ERROR){
-        regenerate=true; STREAM_STAT(regenerations);
+        regenerate=true; reconstructible=false; STREAM_STAT(regenerations);
         platformLog("[chunk] decode failed %ld,%d,%ld region %ld,%ld; regenerating clean (stored record kept)\n",
           (long)gx,sy,(long)gz,(long)rx,(long)rz);
       } else STREAM_STAT(decode_reread_ok);
@@ -1424,7 +1467,11 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
       if(status==1){
         bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
         if(occupied){
+#if MINESPCLONE_VISIBILITY_LIVE
+          if(!visTake(col,cx,sy,cz,raw,true,RESERVED_EDIT_SLOTS)){
+#else
           if(!chunkTakeRecord(col,sy,raw,RESERVED_EDIT_SLOTS)){
+#endif
             chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
             platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
           }
@@ -1483,7 +1530,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
     platformLog("[chunk] generation failed %ld,%d,%ld region %ld,%ld\n",(long)gx,sy,(long)gz,(long)rx,(long)rz);return LOAD_GEN_FAILED;
   }
   subchunkRebuildPyramid(&staged);
-  return worldCommitGenerated(col, cx, sy, cz, gx, gz, staged, request_source, loadStarted);
+  return worldCommitGenerated(col, cx, sy, cz, gx, gz, staged, request_source, loadStarted,reconstructible);
 }
 
 // Boolean view for callers that only need success/failure (spawn preload).
@@ -1672,6 +1719,9 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
         (long)gx,best_sy,(long)gz,reason,request_source,best_dist,
         poolFreeCount(),active_pool_slots,(unsigned long)platformFreeHeap());
     } else {
+#if MINESPCLONE_VISIBILITY_LIVE
+      if(vis_unload_deferred)return false;
+#endif
       chunkVictimBlock(best_cx, best_cz); STREAM_STAT(evict_blocked);
       platformLog("[pool] eviction blocked chunk %ld,%d,%ld reason=%s request=%s dist2=%d\n",
         (long)gx,best_sy,(long)gz,reason,request_source,best_dist);
@@ -1895,6 +1945,9 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
       (long)gx, best_sy, (long)gz, reason, request_source, (unsigned)((best_rank >> 24) & 0x3FU), best_seen ? 1U : 0U,
       best_dirty ? 1U : 0U, (unsigned)cand_class, poolFreeCount(), active_pool_slots);
   } else {
+#if MINESPCLONE_VISIBILITY_LIVE
+    if(vis_unload_deferred)return false;
+#endif
     chunkVictimBlock(best_cx, best_cz); STREAM_STAT(evict_blocked);
     platformLog("[pool] eviction blocked chunk %ld,%d,%ld reason=%s request=%s\n",
       (long)gx, best_sy, (long)gz, reason, request_source);
@@ -1921,6 +1974,12 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     worldHeapLowWarn(request_source);
     return;
   }
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(visLive()&&vis_need_space&&visQueueCount()){
+    if(visWorkAvailable()){++vis_stats.stepWork;if(evictFarthestSubChunk(pcx,psy,pcz,-1,"restore-pressure",request_source))++vis_stats.pressureEvicts;}
+    return;
+  }
+#endif
   const bool soft_low = worldFreeHeap() < EMERGENCY_FREE_HEAP_BYTES;
   if (soft_low && max_loads_per_tick > 1) max_loads_per_tick = 1;
 
@@ -1937,6 +1996,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
   const uint32_t tick_t0 = platformMicros();
   resEvictedTick(worldNowMs());   // V64aw: a new tick; turn the evicted-lately halves when due
   for (int step = 0; step < max_loads_per_tick; step++) {
+#if MINESPCLONE_VISIBILITY_LIVE
+    if(visBudgeted()&&!visWorkAvailable())break;
+#endif
     if (worldFreeHeap() < STREAM_HARD_FREE_HEAP_BYTES) break;
 #if MINESPCLONE_GEN_JOBS
     if (world_gen_async_now && genQueueFull()) break;   // V63fn: the worker is busy; the next tick goes on
@@ -2012,6 +2074,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
       load_source = "physics-ahead";
     LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);
     if (result == LOAD_POOL_FULL) {
+#if MINESPCLONE_VISIBILITY_LIVE
+      if(visBudgeted()&&!visWorkAvailable())break;
+#endif
       // Only a genuine pool shortage may evict (strictly farther than this candidate).
       if (view_evict ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "load-fallback", request_source)
                             : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "load-fallback", request_source)) {
@@ -2028,7 +2093,13 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 }
 static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *request_source = "stream", uint32_t budget_us = 0) {
   const uint32_t t0 = platformMicros();
+#if MINESPCLONE_VISIBILITY_LIVE
+  bool own=visBudgeted()&&!vis_frame;if(own)visBeginFrame(max_loads_per_tick,budget_us);
+#endif
   update3DChunkStreamingImpl(max_loads_per_tick, request_source, budget_us);
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(own)visEndFrame();
+#endif
   worldStallNote(STALL_TICK, platformMicros()-t0, max_loads_per_tick, poolFreeCount());
   resStreamTickEnd(worldNowMs());   // V64a: closes the ring-shift fill timer
 }
@@ -2037,6 +2108,9 @@ static void update3DChunkStreaming(int max_loads_per_tick = 4, const char *reque
 static void update3DChunkStreamingTick(int max_loads_per_tick, const char *request_source, uint32_t budget_us) {
 #if MINESPCLONE_GEN_JOBS
   world_gen_async_now = world_gen_async && !world_chunks_frozen;
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(visLive())world_gen_async_now=false;
+#endif
   if (world_gen_async) worldGenCommit(request_source);
 #endif
   update3DChunkStreaming(max_loads_per_tick, request_source, budget_us);
@@ -2088,7 +2162,11 @@ static size_t worldWindowBytes(int cols) {
   if (cols < 4 || cols > MAX_COLS_XZ) return 0;
   const size_t n=(size_t)cols*cols;
   return n*(sizeof(ChunkColumn)+sizeof(ResColumnSummary)+1)
-       + ((n*MAX_SUB_Y+7)/8) + (n+7)/8;   // V64cb: the 3 evicted-lately bitmaps moved to the load guard block
+       + ((n*MAX_SUB_Y+7)/8) + (n+7)/8
+#if MINESPCLONE_VISIBILITY_LIVE
+       + (vis_requested?n*MAX_SUB_Y:0)
+#endif
+       ;   // V64cb: the 3 evicted-lately bitmaps moved to the load guard block
 }
 static void *worldAllocateWindow(size_t bytes) {
 #if defined(ENGINE_BROWSER_LIMITS)
@@ -2115,6 +2193,10 @@ static void worldInstallWindow(void *memory, int cols) {
   world_fail=p; p+=window_columns;
   res_first_unknown=p; p+=window_bitmap_bytes;
   world_cone=p;
+#if MINESPCLONE_VISIBILITY_LIVE
+  vis_meta=vis_requested?p+(window_columns+7)/8:nullptr;
+  visReset();
+#endif
   resGuardSync();   // V64cb: load guard tables follow the window size
 }
 static void worldReleaseWindow() {
@@ -2122,6 +2204,9 @@ static void worldReleaseWindow() {
   world_cols=nullptr; world_fail=nullptr; world_cone=nullptr;
   res_col_sum=nullptr; res_first_unknown=nullptr;
   window_columns=window_bitmap_bytes=0;
+#if MINESPCLONE_VISIBILITY_LIVE
+  vis_meta=nullptr;vis_enabled=false;visReset();
+#endif
   resGuardSync();   // V64cb: frees the load guard tables
 }
 
@@ -2230,7 +2315,11 @@ static bool resetPoolAndGrid() {
   const size_t window_bytes=worldWindowBytes(cfg.cols_xz);
   if (!window_bytes) return worldAllocationFailed();
   void *new_window=nullptr;
-  if (world_window_capacity != cfg.cols_xz || !world_window_memory) {
+  if (world_window_capacity != cfg.cols_xz || !world_window_memory
+#if MINESPCLONE_VISIBILITY_LIVE
+      || vis_requested!=bool(vis_meta)
+#endif
+      ) {
     // Keep the previous world intact until every replacement allocation succeeds.
     if ((size_t)worldFreeHeap() < window_bytes + reserve) return worldAllocationFailed();
     new_window=worldAllocateWindow(window_bytes);
@@ -2320,6 +2409,9 @@ static bool resetPoolAndGrid() {
 
   poolResetFree();
   worldPoolDiagReset();
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(vis_meta)memset(vis_meta,0,window_columns*MAX_SUB_Y);visReset();vis_enabled=false;
+#endif
   for (int cz = 0; cz < active_cols_xz; cz++) {
     for (int cx = 0; cx < active_cols_xz; cx++) {
       world_cols[(cz) * active_cols_xz + (cx)].binary_tags = 0;
@@ -2513,7 +2605,14 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
 }
 static bool shiftWorldRing(int dcx, int dcz) {
   const uint32_t t0 = platformMicros();
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(!visShift(dcx,dcz))return false;
+  vis_in_shift=visLive();
+#endif
   const bool ok = shiftWorldRingImpl(dcx, dcz);
+#if MINESPCLONE_VISIBILITY_LIVE
+  vis_in_shift=false;
+#endif
   worldStallNote(STALL_SHIFT, platformMicros()-t0, dcx, dcz);
   return ok;
 }

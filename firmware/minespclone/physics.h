@@ -1,6 +1,11 @@
 #pragma once
 // Player movement, collision, interaction and streaming updates.
 static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move_strafe, bool sprint_req, bool jump_req, bool mine_req, bool place_req) {
+#if MINESPCLONE_VISIBILITY_LIVE
+  const PlayerState visOldPlayer=player;
+  const uint32_t visUs=(uint32_t)STREAM_BUDGET_MS[stream_budget_index<STREAM_BUDGET_COUNT?stream_budget_index:STREAM_BUDGET_DEFAULT]*1000UL;
+  if(visBudgeted())visBeginFrame(stream_steps_per_tick,visUs);
+#endif
   cloudDriftStep(dt);   // V63hr: clouds move with game time
   if (player.pitch > 1.25f)  player.pitch = 1.25f;
   if (player.pitch < -1.25f) player.pitch = -1.25f;
@@ -97,18 +102,42 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
     }
   }
 
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(visLive()){
+    int cx=(int)floorf(player.x)>>3,cz=(int)floorf(player.z)>>3;
+    if(cx!=((int)floorf(visOldPlayer.x)>>3)||cz!=((int)floorf(visOldPlayer.z)>>3)){
+      if(!visApproach(cx,cz,(int)floorf(visOldPlayer.x)>>3,(int)floorf(visOldPlayer.z)>>3))player=visOldPlayer;
+    }else visCancel(VIS_APPROACH);
+  }
+#endif
   // V63be: a shift is refused when the outgoing edge holds unsaved edits that cannot be written (flash full,
   // save back-off). The player then stays inside the loaded window instead of walking off its edge.
   // V64as: the shift lines keep the player near the window's centre at every window size (worldShiftLineLo/Hi).
   static const float EDGE_MIN = 2.0f;
   const float shift_lo = worldShiftLineLo(), shift_hi = worldShiftLineHi();
+#if MINESPCLONE_VISIBILITY_LIVE
+  bool visXPending=false;
+#endif
   if (player.x < shift_lo) {
     if(shiftWorldRing(-1, 0)) player.x += CHUNK_W;
-    else if (player.x < EDGE_MIN) { player.x = EDGE_MIN; player.vx = 0.0f; }
+    else {
+#if MINESPCLONE_VISIBILITY_LIVE
+      visXPending=visLive();
+#endif
+      if (player.x < EDGE_MIN) { player.x = EDGE_MIN; player.vx = 0.0f; }
+    }
   } else if (player.x >= shift_hi) {
     if(shiftWorldRing(+1, 0)) player.x -= CHUNK_W;
-    else if (player.x > active_world_w - EDGE_MIN) { player.x = active_world_w - EDGE_MIN; player.vx = 0.0f; }
+    else {
+#if MINESPCLONE_VISIBILITY_LIVE
+      visXPending=visLive();
+#endif
+      if (player.x > active_world_w - EDGE_MIN) { player.x = active_world_w - EDGE_MIN; player.vx = 0.0f; }
+    }
   }
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(!visXPending)
+#endif
   if (player.z < shift_lo) {
     if(shiftWorldRing(0, -1)) player.z += CHUNK_W;
     else if (player.z < EDGE_MIN) { player.z = EDGE_MIN; player.vz = 0.0f; }
@@ -118,6 +147,9 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
   }
 
   // Incrementally load all sub-chunks within full render distance (distSq <= 49), closest first
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(!visLive())
+#endif
   update3DChunkStreamingTick(stream_steps_per_tick, "physics",   // V63fn: may hand generation to the worker
                          (uint32_t)STREAM_BUDGET_MS[stream_budget_index < STREAM_BUDGET_COUNT ? stream_budget_index : STREAM_BUDGET_DEFAULT] * 1000UL);
 
@@ -133,6 +165,13 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
     fwdZ = (int32_t)(sinf(player.yaw) * 65536.0f);
   }
   traceCrosshairRay(eyeX, eyeY, eyeZ, fwdX, fwdY, fwdZ, &player.target);
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(visLive()&&player.target.hit){
+    auto&t=player.target;
+    if(!visMaterial(t.vx>>3,t.vy>>3,t.vz>>3,mine_req||place_req))t={};
+    else t.block_id=worldGetVoxel(t.vx,t.vy,t.vz);
+  }
+#endif
 
   if (mine_req && player.target.hit && player.target.block_id != BLOCK_BEDROCK) {
     worldSetVoxel(player.target.vx, player.target.vy, player.target.vz, BLOCK_AIR, false);
@@ -145,4 +184,12 @@ static void engineStepPhysics(float dt, uint32_t now, float move_fwd, float move
       worldSetVoxel(px, py, pz, player.selected_block, false);
     }
   }
+#if MINESPCLONE_VISIBILITY_LIVE
+  // Interaction requests use the remaining shared work budget before ordinary
+  // loads. A withheld click must be retried; no edit was applied.
+  if(visLive()){
+    update3DChunkStreamingTick(stream_steps_per_tick,"physics",visUs);
+  }
+  if(visBudgeted())visEndFrame();
+#endif
 }

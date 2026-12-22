@@ -35,6 +35,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | Item | Track | Status |
 |---|---|---|
 | Surface binary and sparse exceptions | Storage experiment | [Host survey](SURFACE_BINARY_SURVEY.md) and standalone espemu lookup measurements completed. Both codecs improve modeled residency; device integration and board timing remain pending. |
+| Bounded selective restoration (#137) | Build-gated prototype | Real streaming and restore limits tested, including live NoSDK espemu. Equal-memory live resident count decreases; keep off, test bounded neighbor-driven demotion next. [Report](BOUNDED_VISIBILITY_RESTORE.md). |
 | Visibility-certified distant slabs (#135) | Host experiment | Separate prototype using real pool and R55 restoration; snapshot capacity grows but visible reach barely changes. Runtime scheduler/material-read integration and device validation pending. [Report](VISIBLE_SLAB_PROTO.md). |
 | Live inline slabs (#133) | Storage experiment | Exact 5+3 zero-pool-byte slab records, opt-in. Same column metadata, existing R55 saves; host/WASM/NoSDK and espemu checked. [Report](LIVE_INLINE_SLABS.md). |
 | Live binary pool (#131) | Storage experiment | Opt-in exact 120 B resident records; live allocator/ref tags, renderer, save and inspector paths. Host and NoSDK/espemu validated; default off pending hardware performance. See [report](LIVE_BINARY_POOL.md). |

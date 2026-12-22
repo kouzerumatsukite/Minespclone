@@ -149,6 +149,9 @@ static void handleCameraCommand() {
      c.ox%CHUNK_W||c.oz%CHUNK_W) {
     ws_server.textAll(platformWsFlash("U|error|Camera coordinates out of range")); return;
   }
+#if MINESPCLONE_VISIBILITY_LIVE
+  if(visLive()){ws_server.textAll(platformWsFlash("U|error|Camera restore unavailable in visibility prototype"));return;}
+#endif
   const bool relocate=c.ox!=stream_offset_x || c.oz!=stream_offset_z;
   if(relocate) {
     // Never discard unsaved edits when relocating the streaming window.
