@@ -1,3 +1,8 @@
+# V64df — Symbol dependency explorer and MAP-TREE.md
+**Timestamp:** 2026-12-22 22:18 WITA (UTC+08:00)
+`tools/symbol_deps.py` indexes functions and globals from Clang's AST for one real build (device, Render Lab, bare-metal ESP8266 or desktop) and answers what a symbol uses and what uses it; `docs/MAP-TREE.md` lists calls, globals and callers per function, and `docs/MAP.md` points to its lines as (Tn). Fixture test passes; firmware unchanged.
+Details: [V64df_symbol-deps-explorer.md](version_history/V64df_symbol-deps-explorer.md)
+
 # V64de — Apply compact H-Sweep shared cache and Render Lab comparison modes
 **Timestamp:** 2026-12-22 19:52 WITA (UTC+08:00)
 H-Sweep uses eight row tiles plus 64 shared packet-start proofs on device; exact slot invalidation and host-only Off/8-row/64-shared plus Plane Off/16-row/Shared selectors.

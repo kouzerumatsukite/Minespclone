@@ -30,7 +30,7 @@ Start with a reverse query for `worldGetVoxel` and a forward query from a render
 
 A practical query is which Plane layout the device selects on fresh boot and where its active specialization landed in a NoSDK8266 build. Compare the call path against the disassembly and linker map. Estimate removable bytes only after rebuilding with the feature disabled. Reachable code can have other callers.
 
-### First explorer (VNEXT)
+### First explorer (V64df)
 
 [`tools/symbol_deps.py`](../tools/symbol_deps.py) builds the index from Clang's AST through libclang's Python bindings (`pip install libclang`; the compiler headers come from an installed clang). It parses one real build configuration at a time with that build's own flags: `device` is `tools/ui_capture.sh` (the whole device app on the host Arduino mock), `wasm` is `scripts/build-wasm.sh` (Render Lab), `nosdk8266` is `platforms/nosdk8266/build-nosdk.sh` (the bare-metal ESP8266 firmware) and `native` the desktop smoke build. Clang has no Xtensa target in this toolchain, so `nosdk8266` is read with the host target and the build's defines and shim headers. Its ESP8266 `#if` branches are taken, and four statements can't parse: Xtensa register names in two inline asm lines of the shim's `Arduino.h`, and two pointer-to-`uint32_t` casts for DMA descriptors in `device_oled_2bit_impl.h`. These are listed as known errors, and the rest of each function is indexed. The other configurations parse with no errors. Symbols are keyed by Clang's USR, with the qualified name and the definition's file and line; a template specialization such as `renderPlaneSweepAoS<true,1>` is folded into its template.
 
