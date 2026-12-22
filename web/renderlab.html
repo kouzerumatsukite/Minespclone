@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64dc">
+<link rel="stylesheet" href="renderlab.css?v=VNEXT">
 </head>
 <body>
 <div class="app">
@@ -174,6 +174,8 @@
           </select>
         </label>
         </div>
+        <label class="field" id="hsweepCacheControl" hidden>Cache <select id="hsweepCache" aria-label="H-Sweep cache"><option value="0">Off</option><option value="1">8-row</option><option value="2" selected>64-shared</option></select></label>
+        <label class="field" id="planeCacheControl">Cache <select id="planeCache" aria-label="Plane cache"><option value="0">Off</option><option value="1">16-row</option><option value="2" selected>Shared</option></select></label>
         <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Voxel boundaries</option><option value="28">Voxel edges</option><option value="29">Face wireframe</option><option value="30">Normal map (global)</option><option value="31">Normal map (local)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="32">Y-slice cache hit rate</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
         <div id="interactionModes" class="interaction-modes" role="group" aria-label="Viewport interaction">
       <button id="playMode" type="button" aria-pressed="true">
@@ -435,9 +437,9 @@
   </div>
 </div>
 
-<script src="lab.js?v=V64dc"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
+<script src="lab.js?v=VNEXT"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
 <script src="chunk_inspector.js?v=V64cx"></script><!-- version query: a new release is not served from the browser cache -->
-<script src="scene.js?v=V64dc"></script>
+<script src="scene.js?v=VNEXT"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
 let originalRayPlotLegend;
@@ -916,7 +918,7 @@ const $ = id => document.getElementById(id);
 let lab, rayInspector, wasmBytes, chunkInspector = null;
 const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
 const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","uiScale":"75","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
-const snapshotIds=['outputMode','mode','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
+const snapshotIds=['outputMode','mode','hsweepCache','planeCache','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
 function sceneKeys(){return SceneCodec.namedKeys(localStorage);}
 function refreshScenes(selected=''){
   const list=$('sceneList'); list.replaceChildren();
@@ -1828,10 +1830,14 @@ function renderHSweepColumns(){
 function refreshLive() {
   if (!lab || !rayInspector) return;
   const [m, w] = $('mode').value.split(',').map(Number);
+  $('hsweepCacheControl').hidden=m!==4;
+  $('planeCacheControl').hidden=m!==2&&m!==3;
+  if(m===4 && lab.hsweepCache)lab.hsweepCache(+$('hsweepCache').value);
+  if((m===2||m===3) && lab.planeCache)lab.planeCache(+$('planeCache').value);
   const trace = $('showPlot').checked;
   const menu=$('outputMode');
   const labels={26:m===1?'RGB hierarchy visits (XZ / ray tests)':'RGB hierarchy visits',8:m===1?'XZ boundary events (shared)':'Ray boundary events',9:m===1?'XZ hierarchy probes (shared)':'Hierarchy visits (2³ + 4³ + 8³)',10:m===1?'8×8 XZ mask probes':'8³ hierarchy visits',11:m===1?'4×4 XZ mask probes':'4³ hierarchy visits',12:m===1?'2×2 XZ mask probes':'2³ hierarchy visits',13:m===1?'Individual ray interval tests':'1³ fine voxel visits',15:m===1?'Completed XZ macro exits':'Completed cube exits',17:m===1?'Finer XZ hierarchy probes':'Hierarchy descents',18:m===1?'XZ hierarchy + ray interval tests':'All level visits',19:m===1?'XZ macro skip attempts':'Empty cube skip calls',20:'Plane cache hits',21:'Plane empty-region reuse'};
-  if(m===4)Object.assign(labels,{26:'RGB slice / voxel visits',9:'Y-slice cache fills',10:'8×8 Y-slice cache fills',13:'Fine occupancy tests',17:'Fine occupancy tests',18:'Slice fills + occupancy tests',19:'Batched empty-space skips',20:'Y-slice cache hits',21:'Empty-slice reuse'});
+  if(m===4)Object.assign(labels,{26:'RGB slice / voxel visits',9:'Y-slice cache fills',10:'8×8 Y-slice cache fills',13:'Fine occupancy tests',17:'Fine occupancy tests',18:'Slice fills + occupancy tests',19:'Batched empty-space skips',20:'Y-slice cache hits',21:'Empty-slice uses'});
   $('visitRGBGray').textContent=m===4?'Gray: fine occupancy (⅓)':'Gray: 1³ (⅓)';
   $('visitRGBRG').hidden=m===4;
   $('visitRGBBlue').textContent=m===4?'Blue: Y-slice fills':'B: 8³';
@@ -2078,7 +2084,7 @@ $('uiScale').oninput = () => {
   applyUiScale($('uiScale').value);
   rememberPreferences();
 };
-$('mode').onchange = $('outputMode').onchange = () => refreshLive();
+$('mode').onchange = $('outputMode').onchange = $('hsweepCache').onchange = $('planeCache').onchange = () => refreshLive();
 
 function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
@@ -2173,7 +2179,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
 }
 (async () => {
   try {
-    wasmBytes = await (await fetch('engine.wasm?v=V64dc')).arrayBuffer();
+    wasmBytes = await (await fetch('engine.wasm?v=VNEXT')).arrayBuffer();
     lab = await createLab(wasmBytes, localStorage);
     const saved=readPreferences();
     const bootScene=!saved?bootstrapDefaultScene():null;

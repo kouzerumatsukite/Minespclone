@@ -473,6 +473,17 @@ extern "C" int32_t* labChunkInspect(){
 
 extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(fov<56||fov>96)return 0;cfg.fov_pct=fov;cfg.fog_enabled=fog!=0;cfg.show_crosshair=crosshair!=0;cfg.interlaced_lcd=interlace!=0;return 1;}
 extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}
+// Browser-only comparison controls; no EEPROM or firmware settings changed.
+extern "C" int labHSweepCache(int mode){if(mode>=0&&mode<=2)hsSetHostCacheMode(unsigned(mode));return hsHostCacheMode;}
+extern "C" int labPlaneCache(int mode){
+ if(mode>=0&&mode<=2&&planeHostCacheMode!=mode){
+  planeHostCacheMode=(uint8_t)mode;
+  // Starting a comparison mode cold keeps proof history from another run out.
+  memset(planeEdgeHistory.proofRevision,0,sizeof(planeEdgeHistory.proofRevision));
+  memset(planeEdgeHistory.blockRevision,0,sizeof(planeEdgeHistory.blockRevision));
+ }
+ return planeHostCacheMode;
+}
 extern "C" int labSkyClouds(int mode){if(mode>=0&&mode<CLOUD_MODE_COUNT)sky_cloud_mode=(uint8_t)mode;return sky_cloud_mode;}   // V63hr: 0 Off, 1 Fast, 2 Fancy; <0 only reads
 // V64i: chunk loading switches for the Chunk inspector. Bit 0 Unknown chunks Fog, bit 1 Load order View, bits 2..9
 // res_features (RES_F_DEMAND..RES_F_BURIED), bit 10 binary pool, bit 11 inline slabs. mask < 0 only reads.

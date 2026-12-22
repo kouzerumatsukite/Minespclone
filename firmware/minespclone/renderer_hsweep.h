@@ -34,9 +34,32 @@ static inline int hsweepRunCount(int32_t t,int32_t d,int32_t limit,int cap) {
   return n<cap?n:cap;
 }
 
-// Each cached tile is an exact occupancy bitplane at one world Y and one
-// 8x8 X/Z chunk. Reuse it across the horizontal scanline, never across rows.
+// Each cached tile is an exact 8x8 horizontal occupancy slice at one Y.
+// Device: eight row entries and 64 shared packet-start entries. Larger
+// configurations are host research build options, never device options.
+#if defined(ENGINE_BROWSER_LIMITS)
+#ifndef HSWEEP_ROW_TILES
+#define HSWEEP_ROW_TILES 8
+#endif
+#ifndef HSWEEP_EDGE_TILES
+#define HSWEEP_EDGE_TILES 64
+#endif
+#ifndef HSWEEP_EDGE_BANKS
+#define HSWEEP_EDGE_BANKS 1
+#endif
+#ifndef HSWEEP_FIRST_COLUMN_ONLY
+#define HSWEEP_FIRST_COLUMN_ONLY 0
+#endif
+static constexpr unsigned HSWEEP_TILE_COUNT=HSWEEP_ROW_TILES;
+static constexpr unsigned HS_HISTORY_COUNT=HSWEEP_EDGE_TILES;
+static constexpr unsigned HS_HISTORY_BANKS=HSWEEP_EDGE_BANKS;
+static uint8_t hsHostCacheMode=2; // 0 off, 1 row, 2 shared
+#else
 static constexpr unsigned HSWEEP_TILE_COUNT=8;
+static constexpr unsigned HS_HISTORY_COUNT=64;
+static constexpr unsigned HS_HISTORY_BANKS=1;
+#endif
+static_assert(HSWEEP_TILE_COUNT>=2 && !(HSWEEP_TILE_COUNT&(HSWEEP_TILE_COUNT-1)),"slice cache size must be a power of two");
 static_assert(MAX_COLS_XZ<=256,"slice cache key uses byte XZ column coordinates");
 struct HSTile {
   uint32_t key;
@@ -86,6 +109,113 @@ static void __attribute__((noinline)) hsBuildTile(HSTile &e,uint32_t key,int cx,
   }
 }
 
+// The exact shared history retains no pointer or material. Record identity
+// is checked against the current ring column and the affected slot is eagerly
+// invalidated on allocation/store. A conservative slot bitmap makes unrelated
+// streaming mutations O(1); there is no per-slot revision array on the device.
+struct HSEdgeTile {
+  uint32_t identity; // record and local-Y key plus HS_UNKNOWN/HS_OCCUPIED
+  uint32_t rows[2];
+};
+static_assert(sizeof(HSEdgeTile)==12,"H-Sweep shared entry budget");
+static constexpr uint32_t HS_RESIDENT_ID=0x10000000U,HS_INLINE_ID=0x20000000U;
+// The persistent proof is keyed by the physical record, sibling tag and local
+// Y, not by its window position. Confirm the current column's identity on
+// every history lookup; a ring shift may move the same exact record.
+#if defined(ENGINE_BROWSER_LIMITS)
+#ifndef HSWEEP_EDGE_WAYS
+#define HSWEEP_EDGE_WAYS 4
+#endif
+static constexpr unsigned HS_EDGE_WAYS=HSWEEP_EDGE_WAYS;
+#else
+static constexpr unsigned HS_EDGE_WAYS=4;
+#endif
+static_assert(HS_EDGE_WAYS>0 && !(HS_EDGE_WAYS&(HS_EDGE_WAYS-1)),"edge ways must be a power of two");
+static constexpr unsigned HS_EDGE_SETS=HS_HISTORY_COUNT/HS_EDGE_WAYS;
+static_assert(HS_HISTORY_COUNT%HS_EDGE_WAYS==0 && HS_EDGE_SETS>0 &&
+              !(HS_EDGE_SETS&(HS_EDGE_SETS-1)),"edge cache sets must be a power of two");
+static_assert(HS_HISTORY_BANKS==1 || HS_HISTORY_BANKS>=(SCREEN_W+15)/16,"one bank per packet");
+static HSEdgeTile hsEdgeTiles[HS_HISTORY_BANKS][HS_EDGE_SETS][HS_EDGE_WAYS]={};
+static uint8_t hsEdgeVictim[HS_HISTORY_BANKS][HS_EDGE_SETS]={};
+static uint32_t hsTouchedSlots[(MAX_POOL_SLOTS+31)/32]={};
+static bool hsHistoryUsed=false;
+static uint8_t hsCanonicalSeen=0; // known air and unresolved proofs are singleton slices
+
+static void hsInvalidateAll() {
+  if(!hsHistoryUsed)return;
+  memset(hsEdgeTiles,0,sizeof(hsEdgeTiles));
+  memset(hsEdgeVictim,0,sizeof(hsEdgeVictim));
+  memset(hsTouchedSlots,0,sizeof(hsTouchedSlots));hsCanonicalSeen=0;hsHistoryUsed=false;
+}
+static void __attribute__((noinline)) hsInvalidateSlot(PoolSlot slot) {
+  if(slot>=MAX_POOL_SLOTS || !(hsTouchedSlots[slot>>5]&(1U<<(slot&31))))return;
+  const uint32_t identity=HS_RESIDENT_ID|(uint32_t(slot)<<5);
+  for(auto &bank:hsEdgeTiles)for(auto &set:bank)for(auto &entry:set)
+    if((entry.identity&(HS_KEY&~31U))==identity)entry.identity=0;
+  hsTouchedSlots[slot>>5]&=~(1U<<(slot&31));
+}
+#if defined(ENGINE_BROWSER_LIMITS)
+static HSTile hsRowTiles[HSWEEP_TILE_COUNT];
+static void hsSetHostCacheMode(unsigned mode) {
+  if(mode<=2 && hsHostCacheMode!=mode){hsHostCacheMode=mode;hsInvalidateAll();}
+}
+#endif
+static inline unsigned hsTileIndex(uint32_t key,unsigned count) {
+  // Physical slot/half/Y identity: mix slot and slice bits cheaply.
+  return ((key>>5)^key)&(count-1);
+}
+static inline uint32_t hsEdgeIdentity(const ChunkColumn &c,int layer) {
+  if(layer>=active_sub_y)return 2; // known air above world
+  if(!(c.nonempty_mask&(1U<<layer)))return resColumnUnknown(c,layer)?1:2;
+  return chunkInline(c,layer)?HS_INLINE_ID|(uint32_t(c.slot_idx[layer])<<3):
+    HS_RESIDENT_ID|(uint32_t(c.slot_idx[layer])<<5)|(uint32_t(chunkBinaryTag(c,layer))<<3);
+}
+// Every packet's first ray checks the shared exact slice history. A resident
+// hit re-resolves the live pointer, touches the slot, and keeps hole handling
+// and the actual voxel/material access on the normal renderer path.
+static bool __attribute__((noinline)) hsReuseEdge(HSTile &tile,uint32_t key,int cx,int cz,int y,unsigned packet=0) {
+  const auto &c=getRingColumn(cx,cz);
+  const int layer=y>>3;
+  uint32_t identity=hsEdgeIdentity(c,layer);
+  // Empty Y and inline masks are literally one metadata lookup; avoid the
+  // shared-table lookup for those cheap proofs too.
+  if((identity&(HS_RESIDENT_ID|HS_INLINE_ID)) &&
+      !(chunkYMask(c,layer)&(1U<<(unsigned(y)&7U)))) {
+    if(identity&HS_RESIDENT_ID)resTouchSlot(c.slot_idx[layer]);
+    identity=2;
+  }
+  // The current column state is already a complete exact proof of air or
+  // unknown. These two canonical entries do not need hashing, scanning a
+  // set, or rebuilding 64 occupancy bits. They are still revalidated here.
+  if(identity<=2){
+    const uint8_t bit=uint8_t(1U<<identity);
+    const bool reused=(hsCanonicalSeen&bit)!=0;
+    hsCanonicalSeen|=bit;hsHistoryUsed=true;
+    tile.key=key|(identity==1?HS_UNKNOWN:0U);tile.col=&c;tile.rows[0]=tile.rows[1]=0;
+    return reused;
+  }
+  identity|=unsigned(y)&7U;
+  const unsigned set=hsTileIndex(identity,HS_EDGE_SETS),bank=HS_HISTORY_BANKS==1?0:packet;
+  auto &entries=hsEdgeTiles[bank][set];
+  HSEdgeTile *replace=nullptr;
+  for(auto &old:entries) {
+    if(old.identity && (old.identity&HS_KEY)==identity) {
+      tile.key=key|(old.identity&~HS_KEY);tile.rows[0]=old.rows[0];tile.rows[1]=old.rows[1];tile.col=&c;
+      if(identity&HS_RESIDENT_ID)resTouchSlot(c.slot_idx[layer]);
+      return true;
+    }
+    if(!old.identity&&!replace)replace=&old;
+  }
+  if(!replace){
+    if(HS_EDGE_WAYS==1)replace=&entries[0];
+    else {replace=&entries[hsEdgeVictim[bank][set]];hsEdgeVictim[bank][set]=(hsEdgeVictim[bank][set]+1)&(HS_EDGE_WAYS-1);}
+  }
+  hsBuildTile(tile,key,cx,cz,y);
+  replace->identity=identity|(tile.key&~HS_KEY);replace->rows[0]=tile.rows[0];replace->rows[1]=tile.rows[1];hsHistoryUsed=true;
+  if(identity&HS_RESIDENT_ID){const PoolSlot slot=c.slot_idx[layer];hsTouchedSlots[slot>>5]|=1U<<(slot&31);}
+  return false;
+}
+
 static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
     int32_t ux,int32_t uy,int32_t uz) {
@@ -96,7 +226,11 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
   const int budget=cfg.max_ray_steps;
   const unsigned bw=active_world_w,bd=active_world_d;
   const bool clouds=cloudsActive();
+#if defined(ENGINE_BROWSER_LIMITS)
+  auto &tiles=hsRowTiles;
+#else
   HSTile tiles[HSWEEP_TILE_COUNT];
+#endif
   auto first=[](int32_t o,int32_t d,int32_t delta)->int32_t {
     if(!d)return INT32_MAX;
     const int32_t frac=o&(FP_ONE-1);
@@ -146,11 +280,28 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
               PROF(++prof.visits);
               const unsigned cx=unsigned(x)>>3,cz=unsigned(z)>>3;
               const uint32_t key=(uint32_t(y)<<16)|(cz<<8)|cx;
-              auto &tile=tiles[(cx+3U*cz+5U*unsigned(y))&(HSWEEP_TILE_COUNT-1)];
-              if((tile.key&HS_KEY)!=key) {
-                hsBuildTile(tile,key,cx,cz,y);
-                LAB_COUNT(3);PROF(++prof.cacheMisses);
-                if(sweep_diagnostics)++sweep_stats.chunk_tests;
+              // The original eight-entry hash wins for the small table;
+              // multiplicative high bits are useful for larger host probes.
+              auto &tile=tiles[HSWEEP_TILE_COUNT<=64?
+                (cx+3U*cz+5U*unsigned(y))&(HSWEEP_TILE_COUNT-1):
+                (key*0x9e3779b1U)>>(32-__builtin_ctz(HSWEEP_TILE_COUNT))];
+#if defined(ENGINE_BROWSER_LIMITS)
+              const bool rowEnabled=hsHostCacheMode!=0;
+              const bool useHistory=hsHostCacheMode==2 &&
+                (HSWEEP_FIRST_COLUMN_ONLY?base+i==0:i==0);
+#else
+              constexpr bool rowEnabled=true;
+              const bool useHistory=i==0;
+#endif
+              if(!rowEnabled || (tile.key&HS_KEY)!=key) {
+                bool reused=false;
+                if(useHistory)reused=hsReuseEdge(tile,key,cx,cz,y,unsigned(base)/width);
+                else hsBuildTile(tile,key,cx,cz,y);
+                if(reused){LAB_COUNT(8);PROF(++prof.cacheHits);}
+                else {
+                  LAB_COUNT(3);PROF(++prof.cacheMisses);
+                  if(sweep_diagnostics)++sweep_stats.chunk_tests;
+                }
               } else {LAB_COUNT(8);PROF(++prof.cacheHits);}
               if(tile.key&HS_UNKNOWN) {
                 if(!(holes&bit)) {holes|=bit;resNoteFirstUnknown(cx,cz,layer);}
