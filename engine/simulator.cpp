@@ -749,11 +749,36 @@ extern "C" uint32_t* labDiagnostic(int mode){
  return diagnosticPixels;
 }
 
+// Browser-only H-Sweep cache efficiency. Keep raw fills/hits in the existing
+// four-counter scratch buffer so the UI can compute weighted rates by column.
+// The two unused channels are zero; mode 26 still writes its usual RGB counts.
+static void renderHSweepCacheRate(){
+ uint32_t lo=100,hi=0,sum=0,valid=0;
+ const int colors[3][3]={{205,65,40},{255,204,80},{44,215,210}};
+ for(unsigned i=0;i<128*112;++i){
+  const auto &r=nativeRays[i];
+  const unsigned fills=r.count[3],hits=r.count[8],total=fills+hits;
+  visitRGBCounts[i][0]=fills;visitRGBCounts[i][1]=hits;
+  visitRGBCounts[i][2]=visitRGBCounts[i][3]=0;
+  if(!total){metricPixels[i]=65535;diagnosticPixels[i]=rgba(15,23,33);continue;}
+  const unsigned rate=(hits*100U+total/2)/total;
+  metricPixels[i]=rate;if(rate<lo)lo=rate;if(rate>hi)hi=rate;sum+=rate;++valid;
+  ++metricHistogram[rate*31/100];
+  const unsigned part=rate>=50?1:0,t=rate-part*50;
+  const auto &a=colors[part];const auto &b=colors[part+1];
+  diagnosticPixels[i]=rgba((a[0]*(50-t)+b[0]*t+25)/50,
+                           (a[1]*(50-t)+b[1]*t+25)/50,
+                           (a[2]*(50-t)+b[2]*t+25)/50);
+ }
+ metricSummary[0]=valid?lo:0;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=100;
+}
+
 // Hit/metric diagnostics from the selected native renderer. 4³/2³/8³
 // occupied-cube visualization remains explicitly an HDDA reference.
 extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
+ if(mode==32&&renderer!=4)return nullptr;
  if(renderer==0||(mode>=4&&mode<=6))return labDiagnostic(mode);
- if(renderer<1||renderer>4||(renderer==4&&width!=16)||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29&&mode!=30&&mode!=31)||!validPlaneWidth(width))return nullptr;
+ if(renderer<1||renderer>4||(renderer==4&&width!=16)||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29&&mode!=30&&mode!=31&&mode!=32)||!validPlaneWidth(width))return nullptr;
  memset(nativeRays,0,sizeof(nativeRays));if(mode==27||mode==28||mode==29||mode==31)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27||mode==28;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
  memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));
  if(mode==27||mode==28)renderWireframe(mode);
@@ -761,6 +786,7 @@ extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  else if(mode==30)renderNormalMap();
  else if(mode==31)renderLocalNormalMap();
  else if(mode==26){for(unsigned i=0;i<128*112;++i)memcpy(visitRGBCounts[i],nativeRays[i].count,4*sizeof(uint16_t));renderVisitRGB();}
+ else if(mode==32)renderHSweepCacheRate();
  else if(mode==1){for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];metricPixels[i]=r.block?distanceSample(r.t,r.dx,r.dy,r.dz):65535;}finishDistance();}
  else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer>=2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
  else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=palette888(framebuffer[i]==palette_lut[0][24]?24:25);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=platformReadByte((r.axis==1&&r.dy<0?top_atlas:tex_atlas).ptr(r.block,tv*16+tu));color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}

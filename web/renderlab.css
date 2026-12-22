@@ -894,16 +894,21 @@ footer.footnote {
 .viewport-card > .card-header { order: 0; }
 .viewport-card > #view { order: 1; }
 .viewport-card > #metricLegend, .viewport-card > #visitRGBLegend { order: 2; }
-.viewport-card > #metricPanel { order: 3; }
+.viewport-card > #metricPanel, .viewport-card > #hsweepCachePanel { order: 3; }
 .viewport-card > #heldBlock { order: 4; }
 .viewport-card > #touchControls { order: 5; }
 .viewport-card > #blockPalette { order: 6; }
-.viewport-card.touch-layout > #metricPanel { order: 1; }
+.viewport-card.touch-layout > #metricPanel, .viewport-card.touch-layout > #hsweepCachePanel { order: 1; }
 .viewport-card.touch-layout > #metricLegend { order: 2; }
 .viewport-card.touch-layout > #view { order: 3; }
 #blockPalette{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;width:100%;}
 /* Scalar diagnostic inspector; scoped to avoid changing gameplay controls. */
 #metricLegend, #metricPanel { font-size:12px; color:var(--muted); min-width:0; }
+#hsweepCachePanel {font-size:12px;color:var(--muted);min-width:0;width:100%;max-width:512px;align-self:center}
+#hsweepCacheScale {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0}
+#hsweepCacheGradient {flex:1;min-width:60px;max-width:256px;height:8px;background:linear-gradient(to right,#cd4128,#ffcc50,#2cd7d2);border-radius:3px}
+#hsweepCacheColumns {display:block;width:100%;height:auto;image-rendering:pixelated;border:1px solid var(--border-hi)}
+
 #metricLegend { display:grid; gap:8px; padding:4px 0 0; }
 #metricLegend[hidden], #metricPanel[hidden] { display:none!important; }
 .metric-heading { display:flex; align-items:center; justify-content:space-between; gap:8px; font-weight:600; }
