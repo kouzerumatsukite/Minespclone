@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64ce">
+<link rel="stylesheet" href="renderlab.css?v=VNEXT">
 </head>
 <body>
 <div class="app">
@@ -375,7 +375,13 @@
     </div>
     <div class="toolbar-groups" style="margin:10px 0">
       <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
-      <label class="check">Sky clouds <select id="skyClouds" aria-label="Sky clouds"><option value="0">Off</option><option value="1" selected>Fast</option><option value="2">Fancy</option></select></label>
+      <div class="sky-cloud-control"><span>Sky clouds</span>
+        <div id="skyClouds" class="interaction-modes" role="group" aria-label="Sky clouds">
+          <button id="skyCloudOff" type="button" aria-pressed="false">Off</button>
+          <button id="skyCloudFast" type="button" aria-pressed="true">Fast</button>
+          <button id="skyCloudFancy" type="button" aria-pressed="false">Fancy</button>
+        </div>
+      </div>
       <label class="check"><input id="crosshair" type="checkbox" checked> Show crosshair</label>
       <label class="check"><input id="interlace" type="checkbox" checked> Interlaced rendering</label>
     </div>
@@ -1633,10 +1639,10 @@ function syncControls() {
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
-    ? 'WASD / ↑ forward · double-tap W or ↑ to sprint · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
+    ? 'WASD / ↑ forward · double-tap W or ↑ to sprint (also flying) · mouse look · Space jump · double-Space free-fly · Shift sprint / descend while flying · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
-      : touchActive ? 'Drag viewport to look · joystick to walk · tap Forward, then tap and hold to sprint · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+      : touchActive ? 'Drag viewport to look · joystick to walk · tap Forward, then tap and hold to sprint (also flying) · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
 }
 
 function setPaused(v) {
@@ -2039,16 +2045,25 @@ function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
   $('fov').value=f; $('fovValue').value=f;
   $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
-  if(lab.skyClouds) $('skyClouds').value=String(lab.skyClouds());
+  syncSkyClouds();
 }
 function applyRenderOptions(){
   if(!lab)return;
   lab.renderOptions(+$('fov').value,$('fog').checked,$('crosshair').checked,$('interlace').checked);
-  if(lab.skyClouds) lab.skyClouds(+$('skyClouds').value);
   syncRenderOptions(); refreshLive(); rememberPreferences();
 }
 $('fov').oninput=applyRenderOptions;
-for(const id of ['fog','skyClouds','crosshair','interlace']) $(id).onchange=applyRenderOptions;
+for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptions;
+const skyCloudButtons=['skyCloudOff','skyCloudFast','skyCloudFancy'];
+function syncSkyClouds(){
+  const available=!!(lab&&lab.skyClouds);
+  const selected=available?lab.skyClouds():-1;
+  skyCloudButtons.forEach((id,i)=>{const b=$(id);b.disabled=!available;b.setAttribute('aria-pressed',String(i===selected));});
+}
+skyCloudButtons.forEach((id,i)=>{$(id).onclick=()=>{
+  if(!lab||!lab.skyClouds)return;
+  lab.skyClouds(i);syncSkyClouds();refreshLive();rememberPreferences();
+};});
 
 $('view').addEventListener('pointerdown', e => {
   if (selecting || paused || !lab) return;
@@ -2098,12 +2113,14 @@ let restoringPreferences=true;
 function rememberPreferences(){
  if(!lab||!rayInspector||restoringPreferences)return;
  try{const ui={};for(const id of snapshotIds){const e=$(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
- localStorage.setItem(preferencesKey,JSON.stringify({limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
+ localStorage.setItem(preferencesKey,JSON.stringify({limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
 }
 function readPreferences(){try{return JSON.parse(localStorage.getItem(preferencesKey)||'null');}catch(e){return null;}}
 function restorePreferences(data){
  if(!data)return;
  applySceneSnapshot(data);
+ if(lab.skyClouds&&Number.isInteger(data.skyClouds)&&data.skyClouds>=0&&data.skyClouds<=2)lab.skyClouds(data.skyClouds);
+ syncSkyClouds();
 }
 function saveWorkingState(){if(!lab||restoringPreferences||sceneBusy)return;try{if(resizeTimer!==null)applyLiveLimits(true);rememberPreferences();if(!lab.saveScene())throw Error('World save failed');}catch(e){$('status').textContent=String(e);}}
 window.addEventListener('pagehide',saveWorkingState);
@@ -2117,7 +2134,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
 }
 (async () => {
   try {
-    wasmBytes = await (await fetch('engine.wasm?v=V64cz')).arrayBuffer();
+    wasmBytes = await (await fetch('engine.wasm?v=VNEXT')).arrayBuffer();
     lab = await createLab(wasmBytes, localStorage);
     const saved=readPreferences();
     const bootScene=!saved?bootstrapDefaultScene():null;
