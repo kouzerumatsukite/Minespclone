@@ -482,6 +482,12 @@ static inline int IRAM_TIER2 hddaEmptySize(const SubChunk &sc, int x, int y, int
 }
 
 static inline int hddaChunkEmptySize(const ChunkColumn &col,int sy,int x,int y,int z) {
+  if(chunkInline(col,sy)) {
+    const uint8_t mask=inlineSlabMask((uint8_t)col.slot_idx[sy]);
+    LAB_COUNT(2);LAB_COUNT(4);if(!(mask&(0x0FU<<(y&4))))return 4;
+    LAB_COUNT(1);LAB_COUNT(4);if(!(mask&(0x03U<<(y&6))))return 2;
+    LAB_COUNT(0);LAB_COUNT(4);return (mask&(1U<<y))?0:1;
+  }
   if(!chunkBinaryTag(col,sy))return hddaEmptySize(chunkFull(col,sy),x,y,z);
   const auto &sc=chunkBinary(col,sy);
   if(!sc.y_summary)return 8;
@@ -710,7 +716,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         int size = 8;
         if ((col.nonempty_mask >> sy) & 1U) {
           const PoolSlot slot = col.slot_idx[sy];
-          if (slot != res_last) { res_last = slot; resTouchSlot(slot); }
+          if (!chunkInline(col,sy) && slot != res_last) { res_last = slot; resTouchSlot(slot); }
           size = hddaChunkEmptySize(col,sy,vx&7,ly,vz&7);
         } else if (resColumnUnknown(col, sy)) {   // V64b (R1): unloaded space
           if (!res_hole) { res_hole = true; resNoteHole(); resNoteFirstUnknown(cx, cz, sy); }
@@ -1544,6 +1550,7 @@ static inline uint64_t planeEdgeRevision(int x,int y,int z,PoolSlot &resLast) {
   const auto &col=getRingColumn(x>>3,z>>3);
   const int sy=y>>3;
   if(!(col.nonempty_mask&(1U<<sy))) return resColumnUnknown(col,sy)?1:2;
+  if(chunkInline(col,sy))return (UINT64_C(1)<<63)|col.slot_idx[sy];
   const PoolSlot slot=col.slot_idx[sy];
   // A proof reused across frames must still keep the current slot marked seen.
   if(slot!=resLast) {resLast=slot;resTouchSlot(slot);}
@@ -1840,7 +1847,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
                   LAB_COUNT(3);
-                  if(residentRecord && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
+                  if(residentRecord && !chunkInline(*col,y>>3) && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
                   const int size=residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,lanes.t[i],size,lanes.t[i],0);
                   PROF(++prof.size[size]);
@@ -2185,7 +2192,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
                   LAB_COUNT(3);
-                  if(residentRecord && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
+                  if(residentRecord && !chunkInline(*col,y>>3) && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
                   const int size=residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
                   PROF(++prof.size[size]);
