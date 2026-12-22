@@ -1,7 +1,7 @@
----
-title: Restore H-Sweep horizontal packet renderer
-summary: Bring back shared Y-slab horizontal packet tracing as renderer 4, with current storage and diagnostics and fixed 16 lanes.
----
+# V64cz — Restore H-Sweep horizontal packet renderer
+
+**Timestamp:** 2026-12-22 16:53 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 H-Sweep is available alongside HDDA, Y-Sweep and both Plane layouts in firmware Renderer settings, Render Lab and remote controls. The historical V27 traversal uses a shared Y slab, per-lane XZ event ordering, aligned 8/4/2 square proofs and directional line masks gathered from live occupancy. The 16-lane AoS allocation is reused, so no extra directional-mask pool or per-frame allocation is needed. Existing IDs 0–3 and Y-Sweep widths remain unchanged. EEPROM marker 0xB4 and portable scene renderer value 4,16 select H-Sweep.
 
 Modern texture/glass, cloud, fog, residency and binary/inline accessors are used. Debug views report native hit and lane metrics; the ray slice inspector uses its labeled HDDA reference when following H-Sweep. Direct old SPI-register output and directional storage duplication are not restored.

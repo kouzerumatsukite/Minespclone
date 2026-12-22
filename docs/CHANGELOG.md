@@ -1,3 +1,8 @@
+# V64cz — Restore H-Sweep horizontal packet renderer
+**Timestamp:** 2026-12-22 16:53 WITA (UTC+08:00)
+Bring back shared Y-slab horizontal packet tracing as renderer 4, with current storage and diagnostics and fixed 16 lanes.
+Details: [V64cz_restore-h-sweep.md](version_history/V64cz_restore-h-sweep.md)
+
 # V64cy — Sync chunk inspector allocator switches
 **Timestamp:** 2026-12-22 16:41 WITA (UTC+08:00)
 The Render Lab Chunk inspector exposes opt-in binary-pool and inline-slab switches and always reports all live allocation format counts.
