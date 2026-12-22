@@ -483,7 +483,7 @@ static inline int IRAM_TIER2 hddaEmptySize(const SubChunk &sc, int x, int y, int
 
 static inline int hddaChunkEmptySize(const ChunkColumn &col,int sy,int x,int y,int z) {
   if(chunkInline(col,sy)) {
-    const uint8_t mask=inlineSlabMask((uint8_t)col.slot_idx[sy]);
+    const uint8_t mask=inlineSlabMask((uint8_t)chunkSlot(col,sy));
     LAB_COUNT(2);LAB_COUNT(4);if(!(mask&(0x0FU<<(y&4))))return 4;
     LAB_COUNT(1);LAB_COUNT(4);if(!(mask&(0x03U<<(y&6))))return 2;
     LAB_COUNT(0);LAB_COUNT(4);return (mask&(1U<<y))?0:1;
@@ -714,8 +714,8 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
       if (use_hdda) {
         LAB_COUNT(3);
         int size = 8;
-        if ((col.nonempty_mask >> sy) & 1U) {
-          const PoolSlot slot = col.slot_idx[sy];
+        if(sy<active_sub_y && chunkNonempty(col,sy)) {
+          const PoolSlot slot = chunkSlot(col,sy);
           if (!chunkInline(col,sy) && slot != res_last) { res_last = slot; resTouchSlot(slot); }
           size = hddaChunkEmptySize(col,sy,vx&7,ly,vz&7);
         } else if (resColumnUnknown(col, sy)) {   // V64b (R1): unloaded space
@@ -746,7 +746,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         if (sweep_diagnostics && !out_hit) ++sweep_stats.fine_cells;
       }
 
-      if (((col.nonempty_mask >> sy) & 1U) == 0) {
+      if (sy>=active_sub_y || !chunkNonempty(col,sy)) {
         // Fast 8x8 2D macro-skip across empty sub-chunk within current Y-slab
         while ((vx >> 3) == cx && (vz >> 3) == cz) {
           if (labLongRays() && steps_used >= max_steps) goto ray_miss;
@@ -974,23 +974,41 @@ static void __attribute__((noinline)) ENGINE_IRAM renderStripsSpecialized(
 static int32_t sweep_slope[VIEW_H];
 static uint32_t sweep_inv_slope[VIEW_H]; // unsigned Q16.16 reciprocal
 
-static inline uint32_t sweepOccupancy(const ChunkColumn &col, int lx, int lz) {
-  uint32_t mask = 0;
-  uint32_t resident = col.nonempty_mask;
-  while (resident) {
-    const int sy = __builtin_ctz(resident);
-    resident &= resident - 1;
-    mask |= (uint32_t)chunkVertical(col,sy,lx,lz) << (sy * 8);
-  }
-  return mask;
-}
-
 // Inclusive bit interval, clipped to the 32-bit world column.
 static inline __attribute__((always_inline)) uint32_t sweepRange(int lo, int hi) {
   if (lo > hi || hi < 0 || lo > 31) return 0;
   if (lo < 0) lo = 0;
   if (hi > 31) hi = 31;
   return (~0U << lo) & (~0U >> (31 - hi));
+}
+
+// A bank is 32 Y rows. Keep one-word specialization for legacy worlds;
+// taller worlds use the same sweep with two/four words and absolute Y hits.
+template<unsigned N> struct SweepRows {
+  uint32_t w[N]={};
+  explicit operator bool() const {for(unsigned i=0;i<N;++i)if(w[i])return true;return false;}
+  SweepRows operator&(const SweepRows& other) const {SweepRows r;for(unsigned i=0;i<N;++i)r.w[i]=w[i]&other.w[i];return r;}
+  SweepRows operator|(const SweepRows& other) const {SweepRows r;for(unsigned i=0;i<N;++i)r.w[i]=w[i]|other.w[i];return r;}
+  bool has(unsigned y) const {return y<N*32 && ((w[y>>5]>>(y&31))&1U);}
+  void clear(unsigned y) {w[y>>5]&=~(1U<<(y&31));}
+  int nearest(bool down) const {
+    if(down){for(int i=N-1;i>=0;--i)if(w[i])return 32*i+31-__builtin_clz(w[i]);}
+    else{for(unsigned i=0;i<N;++i)if(w[i])return 32*i+__builtin_ctz(w[i]);}
+    return -1;
+  }
+  // Legacy inspector carries one 32-bit field. Fold upper banks for the
+  // diagnostic visualization only; the traversal uses all words.
+  uint32_t diagnostic() const {uint32_t m=0;for(unsigned i=0;i<N;++i)m|=w[i];return m;}
+};
+template<unsigned N> static inline SweepRows<N> sweepBankRange(int lo,int hi) {
+  SweepRows<N> r;for(unsigned i=0;i<N;++i)r.w[i]=sweepRange(lo-int(i*32),hi-int(i*32));return r;
+}
+template<unsigned N> static inline SweepRows<N> sweepOccupancy(const ChunkColumn &col,int lx,int lz) {
+  SweepRows<N> r;for(unsigned i=0;i<N;++i){unsigned bits=(&col)[i].nonempty_mask;while(bits){int sy=__builtin_ctz(bits);bits&=bits-1;
+    r.w[i]|=uint32_t(chunkVertical(col,4*i+sy,lx,lz))<<(sy*8);}}return r;
+}
+template<unsigned N> static inline SweepRows<N> sweepUnknown(const ChunkColumn& col) {
+  SweepRows<N> r;for(unsigned i=0;i<N*4;++i)if(resColumnUnknown(col,i))r.w[i/4]|=0xffU<<((i&3)*8);return r;
 }
 
 // V48: normalized reciprocal lower bounds, 128 buckets in flash (512 bytes).
@@ -1083,14 +1101,9 @@ static inline int32_t sweepAdvance(int32_t t, int32_t delta, int n) {
   return v >= 0x3fffffff ? 0x3fffffff : (int32_t)v;
 }
 
-static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int lz) {
-  uint32_t mask = 0, bits = col.nonempty_mask;
-  while (bits) {
-    int sy = __builtin_ctz(bits); bits &= bits-1;
-    const uint8_t summary=chunkCoarse(col,sy,size,lx,lz);
-    mask |= (uint32_t)summary << (sy*8);
-  }
-  return mask;
+template<unsigned N> static inline SweepRows<N> sweepChunkY(const ChunkColumn &col,int size,int lx,int lz) {
+  SweepRows<N> r;for(unsigned i=0;i<N;++i){unsigned bits=(&col)[i].nonempty_mask;while(bits){int sy=__builtin_ctz(bits);bits&=bits-1;
+    r.w[i]|=uint32_t(chunkCoarse(col,4*i+sy,size,lx,lz))<<(sy*8);}}return r;
 }
 
 // Browser trace hooks compile away on firmware.
@@ -1103,7 +1116,7 @@ static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int
 #define LAB_SWEEP_TRACE_END_WORD(...) ((void)0)
 #endif
 
-static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
+template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                         int32_t dx, int32_t dz, int32_t slope_step,
                         uint16_t *dst, int max_steps, bool fog, const uint16_t *cloud_t) {
   uint32_t pending[(VIEW_H + 31) / 32] = {};
@@ -1183,8 +1196,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
       }
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
       // V64b (R1): rows of unloaded subchunks; with Unknown Chunks = Fog they behave as solid and draw the sky colour.
-      const uint32_t unknownRows = resColumnUnknownRows(col);
-      const uint32_t fogRows = unknown_fog ? unknownRows : 0U;
+      const auto unknownRows = sweepUnknown<N>(col);
+      const auto fogRows = unknown_fog ? unknownRows : SweepRows<N>{};
       {
         bool jumped = false;
         constexpr int levels = 3;
@@ -1195,7 +1208,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           cachedX[level] = cx; cachedZ[level] = cz;
           LAB_SWEEP_PENDING(pending,3-level,1);
           if(level)LAB_SWEEP_PENDING(pending,4,1);
-          const uint32_t chunkY = sweepChunkY(col,size,vx&7,vz&7) | fogRows;   // V64b: Fog stops rays in unknown space
+          const auto chunkY = sweepChunkY<N>(col,size,vx&7,vz&7) | fogRows;   // V64b: Fog stops rays in unknown space
           if (sweep_diagnostics) ++sweep_stats.chunk_tests;
           const int nx = sx > 0 ? size-(vx&(size-1)) : (vx&(size-1))+1;
           const int nz = sz > 0 ? size-(vz&(size-1)) : (vz&(size-1))+1;
@@ -1206,16 +1219,16 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           const int32_t end = boundary < depthLimit ? boundary : depthLimit;
           if (level == 0) {   // V64a (R0): a new 8x8 column; count a hole when a pending ray crosses unknown space
             resTouchColumn(col);
-            const uint32_t bits = res_hole ? 0 : unknownRows;
+            const auto bits = res_hole ? SweepRows<N>{} : unknownRows;
             if (bits) {
               const int64_t lowA = eye36 + (int64_t)sweep_slope[last]*enter, lowB = eye36 + (int64_t)sweep_slope[last]*end;
               const int64_t highA = eye36 + (int64_t)sweep_slope[first]*enter, highB = eye36 + (int64_t)sweep_slope[first]*end;
               const int lo = (int)(((lowA < lowB ? lowA : lowB)-1)>>36);
               const int hi = (int)((highA > highB ? highA : highB)>>36);
-              const uint32_t met = bits & sweepRange(lo,hi);
+              const auto met = bits & sweepBankRange<N>(lo,hi);
               if (met) {   // V64b (R1): the column's first unknown subchunks for R3
                 res_hole = true; resNoteHole();
-                for (int u = 0; u < MAX_SUB_Y; ++u) if (met & (0xFFUL << (u * 8))) resNoteFirstUnknown(vx >> 3, vz >> 3, u);
+                for (unsigned u = 0; u < N*4; ++u) if (met.w[u/4] & (0xFFUL << ((u&3)*8))) resNoteFirstUnknown(vx >> 3, vz >> 3, u);
               }
             }
           }
@@ -1227,9 +1240,9 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             const int64_t highB = eye36 + (int64_t)sweep_slope[first]*end;
             const int lo = (int)(((lowA < lowB ? lowA : lowB)-1)>>36);
             const int hi = (int)((highA > highB ? highA : highB)>>36);
-            reject = !(chunkY & sweepRange(lo,hi));
+            reject = !(chunkY & sweepBankRange<N>(lo,hi));
           }
-          LAB_SWEEP_TRACE_EVENT(pending,4+(int)reject,vx,0,vz,enter,size,end,chunkY);
+          LAB_SWEEP_TRACE_EVENT(pending,4+(int)reject,vx,0,vz,enter,size,end,chunkY.diagnostic());
           if (!reject) continue;
           LAB_SWEEP_TRACE_END(pending,end);
           if (sweep_diagnostics) ++sweep_stats.chunk_rejects;
@@ -1256,8 +1269,8 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
       }
       if (sweep_diagnostics) ++sweep_stats.fine_cells;
       LAB_SWEEP_PENDING(pending,12,1);
-      const uint32_t occ = sweepOccupancy(col, vx & 7, vz & 7) | fogRows;
-      LAB_SWEEP_TRACE_EVENT(pending,10,vx,0,vz,enter,1,exit,occ);
+      const auto occ = sweepOccupancy<N>(col, vx & 7, vz & 7) | fogRows;
+      LAB_SWEEP_TRACE_EVENT(pending,10,vx,0,vz,enter,1,exit,occ.diagnostic());
       if (occ) {
         // Exact Q36 endpoint numerators. Linear across screen rows.
         const int64_t baseA = eye36 + (int64_t)sweep_slope[0]*enter;
@@ -1280,13 +1293,13 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
           int64_t ya=baseA-stepA*prev,yb=baseB-stepB*prev;
           const int64_t endA=ya-stepA*(hi_py-lo_py),endB=yb-stepB*(hi_py-lo_py);
           const int lowY=(int)(((endA<endB?endA:endB)-1)>>36),highY=(int)((ya>yb?ya:yb)>>36);
-          const bool reject=!(occ&sweepRange(lowY,highY));
+          const bool reject=!(occ&sweepBankRange<N>(lowY,highY));
           if(sweep_diagnostics){++sweep_stats.packet_tests;if(reject)++sweep_stats.packet_rejects;}
           for(int word=base>>5;word<=((endPy-1)>>5);++word){
             uint32_t candidates=packet[word];if(!candidates)continue;
-            LAB_SWEEP_TRACE_WORD(word,candidates,6,vx,lowY,vz,enter,highY,exit,occ);
+            LAB_SWEEP_TRACE_WORD(word,candidates,6,vx,lowY,vz,enter,highY,exit,occ.diagnostic());
             LAB_SWEEP_WORD(word,candidates,10,1);
-            if(reject){LAB_SWEEP_TRACE_WORD(word,candidates,7,vx,lowY,vz,enter,highY,exit,occ);LAB_SWEEP_WORD(word,candidates,11,1);continue;}
+            if(reject){LAB_SWEEP_TRACE_WORD(word,candidates,7,vx,lowY,vz,enter,highY,exit,occ.diagnostic());LAB_SWEEP_WORD(word,candidates,11,1);continue;}
           if (sweep_diagnostics) sweep_stats.pixel_tests += __builtin_popcount(candidates);
           while (candidates) {
             const int bit = __builtin_ctz(candidates);
@@ -1301,11 +1314,11 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
             const int a = (int)((ya - (slope < 0 && enter > 0 ? 1 : 0)) >> 36);
             const int b = (int)((yb - (slope > 0 ? 1 : 0)) >> 36);
             LAB_SWEEP_PIXEL(py,0,1);
-            uint32_t hit = occ & (slope < 0 ? sweepRange(b,a) : sweepRange(a,b));
-            LAB_SWEEP_TRACE_WORD(word,1U<<bit,8,vx,a,vz,enter,b,exit,hit);
+            auto hit = occ & (slope < 0 ? sweepBankRange<N>(b,a) : sweepBankRange<N>(a,b));
+            LAB_SWEEP_TRACE_WORD(word,1U<<bit,8,vx,a,vz,enter,b,exit,hit.diagnostic());
             while (hit) {
-              const int vy = slope < 0 ? 31-__builtin_clz(hit) : __builtin_ctz(hit);
-              hit &= ~(1U << vy);
+              const int vy=hit.nearest(slope<0);
+              hit.clear(vy);
               int hitAxis = axis;
               int32_t t = enter, u = sideU, v = (int32_t)(ya >> 16);
               if (vy != a) {
@@ -1319,7 +1332,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                 u = ox + (int32_t)(((int64_t)dx*t)>>16);
                 v = oz + (int32_t)(((int64_t)dz*t)>>16);
               }
-              if ((fogRows >> vy) & 1U) {   // V64b (R1): reached unloaded space with Fog on
+              if (fogRows.has(vy)) {   // V64b (R1): reached unloaded space with Fog on
                 dst[py] = renderSky(slope);
                 pending[word] &= ~(1U<<bit);
                 --remaining;
@@ -1384,7 +1397,9 @@ static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, f
   for (int x=start; x<SCREEN_W; x+=step,dx+=rightX*step,dz+=rightZ*step) {
     if (!LAB_SWEEP_TRACE_COLUMN_ENABLED(x)) continue;
     LAB_SWEEP_COLUMN(x);
-    sweepColumn(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled,clouds?cloud_t:nullptr);
+    if(active_world_h==32) sweepColumn<1>(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled,clouds?cloud_t:nullptr);
+    else if(active_world_h==64) sweepColumn<2>(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled,clouds?cloud_t:nullptr);
+    else sweepColumn<4>(ex,ey,ez,dx,dz,slope_step,strip_buf,cfg.max_ray_steps,cfg.fog_enabled,clouds?cloud_t:nullptr);
     if (cfg.show_crosshair) {
       if (x == SCREEN_W/2) {
         for (int y=VIEW_H/2-3; y<=VIEW_H/2+3; ++y) strip_buf[y]=0xFFFF;
@@ -1408,20 +1423,22 @@ static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, f
 using PlaneResume = uint16_t;
 using PlaneCacheWord = uint64_t;
 static constexpr unsigned PLANE_COORD_BITS = 16;
+static constexpr PlaneCacheWord PLANE_MATERIAL_MASK=255;
 #else
 using PlaneResume = uint16_t;
 using PlaneCacheWord = uint32_t;
 static constexpr unsigned PLANE_COORD_BITS = 9;
+static constexpr PlaneCacheWord PLANE_MATERIAL_MASK=15;
 #endif
 static_assert(MAX_COLS_XZ*CHUNK_W <= (1U << PLANE_COORD_BITS) &&
-              MAX_SUB_Y*8 <= 32, "packed cache coordinates exceed range");
+              MAX_WORLD_SUB_Y*8 <= 128, "packed cache coordinates exceed range");
 static inline __attribute__((always_inline)) PlaneCacheWord planeVoxelKey(int m,int n,int y) {
 #if defined(ENGINE_BROWSER_LIMITS)
   return (PlaneCacheWord(m) << (8 + 2*PLANE_COORD_BITS)) |
          (PlaneCacheWord(n) << (8 + PLANE_COORD_BITS)) | (PlaneCacheWord(y) << 8);
 #else
-  // 9 + 9 horizontal bits, 5 vertical bits, 8 material bits.
-  return (PlaneCacheWord(m) << 22) | (PlaneCacheWord(n) << 13) | (PlaneCacheWord(y) << 8);
+  // 9 + 9 horizontal bits, 7 vertical bits, 4 material bits.
+  return (PlaneCacheWord(m) << 20) | (PlaneCacheWord(n) << 11) | (PlaneCacheWord(y) << 4);
 #endif
 }
 
@@ -1432,9 +1449,9 @@ static inline __attribute__((always_inline)) PlaneCacheWord planeVoxelKey(int m,
 template<unsigned N> struct PlaneScopedCarry {
   static constexpr unsigned BLOCK_ENTRIES = N;
   static constexpr unsigned PROOF_ENTRIES = N;
-  static constexpr unsigned CHUNK_BITS = 19;
+  static constexpr unsigned CHUNK_BITS = 21;
   static constexpr unsigned HORIZONTAL_BITS = 11;
-  static_assert(MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y <= (1u<<CHUNK_BITS),"Plane row cache chunk packing");
+  static_assert(MAX_COLS_XZ*MAX_COLS_XZ*MAX_WORLD_SUB_Y <= (1u<<CHUNK_BITS),"Plane row cache chunk packing");
   static constexpr unsigned UNKNOWN = 16;
   struct SubchunkProofs {
     uint64_t empty2;      // 64 aligned 2-cubes
@@ -1457,7 +1474,7 @@ template<unsigned N> struct PlaneScopedCarry {
     // the full stride; keys are never shared across window layouts.
     const unsigned stride = active_cols_xz>63 ? MAX_COLS_XZ : 63;
     return ((y>>3)*stride+(z>>3))*stride+(x>>3)
-           + (active_cols_xz>63 ? (1u<<18) : 0);
+           + (active_cols_xz>63 ? (1u<<20) : 0);
   }
   static unsigned proofIndex(unsigned chunk) {return (chunk^(chunk>>5))&(PROOF_ENTRIES-1);}
   static unsigned octant(unsigned x,unsigned y,unsigned z) {return ((x&4)>>2)|((z&4)>>1)|(y&4);}
@@ -1483,7 +1500,7 @@ template<unsigned N> struct PlaneScopedCarry {
     blocks[blockIndex(x,y,z)]=blockKey(x,y,z)|block;
   }
   uint8_t empty(int x,int y,int z) const {
-    if(unsigned(y)>=MAX_SUB_Y*8U) return 8; // above the world, not unknown
+    if(unsigned(y)>=unsigned(active_world_h)) return 8; // above the world, not unknown
     const unsigned chunk=chunkIndex(x,y,z);
     const auto &p=proofs[proofIndex(chunk)];
     if(p.key!=((row<<CHUNK_BITS)|chunk)) return 0;
@@ -1494,7 +1511,7 @@ template<unsigned N> struct PlaneScopedCarry {
     return (p.empty1[cell]>>voxel(x,y,z))&1;
   }
   void rememberEmpty(int x,int y,int z,int size,bool unknown) {
-    if(unsigned(y)>=MAX_SUB_Y*8U) return;
+    if(unsigned(y)>=unsigned(active_world_h)) return;
     const unsigned chunk=chunkIndex(x,y,z), key=(row<<CHUNK_BITS)|chunk;
     auto &p=proofs[proofIndex(chunk)];
     if(p.key!=key) {
@@ -1521,7 +1538,7 @@ struct PlaneEdgeHistory {
   uint64_t blockRevision[Cache::BLOCK_ENTRIES] = {};
 
   uint8_t empty(int x,int y,int z,uint64_t revision) const {
-    if(unsigned(y)>=MAX_SUB_Y*8U) return 8;
+    if(unsigned(y)>=unsigned(active_world_h)) return 8;
     const unsigned i=Cache::proofIndex(Cache::chunkIndex(x,y,z));
     return proofRevision[i]==revision ? cache.empty(x,y,z) : 0;
   }
@@ -1530,7 +1547,7 @@ struct PlaneEdgeHistory {
     return blockRevision[i]==revision ? cache.material(x,y,z) : 0;
   }
   void rememberEmpty(int x,int y,int z,int size,bool unknown,uint64_t revision) {
-    if(unsigned(y)>=MAX_SUB_Y*8U) return;
+    if(unsigned(y)>=unsigned(active_world_h)) return;
     const unsigned i=Cache::proofIndex(Cache::chunkIndex(x,y,z));
     if(proofRevision[i]!=revision) {
       proofRevision[i]=revision;
@@ -1549,9 +1566,9 @@ static inline uint64_t planeEdgeRevision(int x,int y,int z,PoolSlot &resLast) {
   if(unsigned(y)>=unsigned(active_world_h)) return 2;
   const auto &col=getRingColumn(x>>3,z>>3);
   const int sy=y>>3;
-  if(!(col.nonempty_mask&(1U<<sy))) return resColumnUnknown(col,sy)?1:2;
-  if(chunkInline(col,sy))return (UINT64_C(1)<<63)|col.slot_idx[sy];
-  const PoolSlot slot=col.slot_idx[sy];
+  if(!(chunkNonempty(col,sy))) return resColumnUnknown(col,sy)?1:2;
+  if(chunkInline(col,sy))return (UINT64_C(1)<<63)|chunkSlot(col,sy);
+  const PoolSlot slot=chunkSlot(col,sy);
   // A proof reused across frames must still keep the current slot marked seen.
   if(slot!=resLast) {resLast=slot;resTouchSlot(slot);}
   return planeSlotRevision[slot];
@@ -1633,7 +1650,7 @@ struct PlaneLane {
   PlaneResume resume;
 };
 static_assert(sizeof(PlaneLane)<=36, "unexpected lane layout");
-static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_SUB_Y*8<32767, "lane coordinates exceed range");
+static_assert(MAX_COLS_XZ*CHUNK_W<32767 && MAX_WORLD_SUB_Y*8<32767, "lane coordinates exceed range");
 static PlaneLane *plane_lanesAoS=nullptr;
 static unsigned plane_lane_capacityAoS=0;
 
@@ -1802,7 +1819,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               const unsigned index=(unsigned(lanes.n[i])*5U+unsigned(y))&7U;
 #if defined(ENGINE_BROWSER_LIMITS)
               PlaneCacheWord entry=cache[index];
-              bool hit=(entry & ~PlaneCacheWord(0xff))==key;
+              bool hit=(entry & ~PLANE_MATERIAL_MASK)==key;
               bool empty=false;
               uint64_t edgeRevision=0;
               if(!hit) {
@@ -1829,10 +1846,10 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               }
 #else
               const PlaneCacheWord entry=cache[index];
-              const bool hit=(entry & ~PlaneCacheWord(0xff))==key;
+              const bool hit=(entry & ~PLANE_MATERIAL_MASK)==key;
 #endif
               PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
-              if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,lanes.t[i],block,lanes.t[i],0);}
+              if(hit) {LAB_COUNT(8);block=uint8_t(entry&PLANE_MATERIAL_MASK);LAB_PLANE_TRACE_EVENT(11,x,y,z,lanes.t[i],block,lanes.t[i],0);}
 #if PLANE_CACHE_STATS
               if(sweep_diagnostics) { if(hit) ++hits; else ++misses; }
 #endif
@@ -1845,9 +1862,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                 bool residentRecord=false;
                 if(!empty) {
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
-                  residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
+                  residentRecord=unsigned(y)<unsigned(active_world_h)&&chunkNonempty(*col,y>>3);
                   LAB_COUNT(3);
-                  if(residentRecord && !chunkInline(*col,y>>3) && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
+                  if(residentRecord && !chunkInline(*col,y>>3) && chunkSlot(*col,y>>3)!=resLast) {resLast=chunkSlot(*col,y>>3); resTouchSlot(resLast);}
                   const int size=residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,lanes.t[i],size,lanes.t[i],0);
                   PROF(++prof.size[size]);
@@ -2147,7 +2164,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               const unsigned index=(unsigned(a.n)*5U+unsigned(y))&7U;
 #if defined(ENGINE_BROWSER_LIMITS)
               PlaneCacheWord entry=cache[index];
-              bool hit=(entry & ~PlaneCacheWord(0xff))==key;
+              bool hit=(entry & ~PLANE_MATERIAL_MASK)==key;
               bool empty=false;
               uint64_t edgeRevision=0;
               if(!hit) {
@@ -2174,10 +2191,10 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               }
 #else
               const PlaneCacheWord entry=cache[index];
-              const bool hit=(entry & ~PlaneCacheWord(0xff))==key;
+              const bool hit=(entry & ~PLANE_MATERIAL_MASK)==key;
 #endif
               PROF(++prof.visits; if(hit) ++prof.cacheHits; else ++prof.cacheMisses);
-              if(hit) {LAB_COUNT(8);block=uint8_t(entry);LAB_PLANE_TRACE_EVENT(11,x,y,z,a.t,block,a.t,0);}
+              if(hit) {LAB_COUNT(8);block=uint8_t(entry&PLANE_MATERIAL_MASK);LAB_PLANE_TRACE_EVENT(11,x,y,z,a.t,block,a.t,0);}
 #if PLANE_CACHE_STATS
               if(sweep_diagnostics) { if(hit) ++hits; else ++misses; }
 #endif
@@ -2190,9 +2207,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                 bool residentRecord=false;
                 if(!empty) {
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
-                  residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
+                  residentRecord=unsigned(y)<unsigned(active_world_h)&&chunkNonempty(*col,y>>3);
                   LAB_COUNT(3);
-                  if(residentRecord && !chunkInline(*col,y>>3) && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
+                  if(residentRecord && !chunkInline(*col,y>>3) && chunkSlot(*col,y>>3)!=resLast) {resLast=chunkSlot(*col,y>>3); resTouchSlot(resLast);}
                   const int size=residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
                   PROF(++prof.size[size]);

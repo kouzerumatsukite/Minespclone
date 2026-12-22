@@ -14,6 +14,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ## 1. Where things stand (2026-12-10)
 
+- **Experimental world heights (#129):** [32/64/128 and banked saves](WORLD_HEIGHT_BANKS.md), separate Tall slots, unchanged legacy height and terrain, native/WASM/NoSDK validation. Independent review and physical ESP8266/ESP32 heap/save checks pending.
+
 - **OLED gameplay speed:** about 2 fps → median about 15 fps (17–20 standing still, ~30 looking at the sky) on the ESP8266 + SSD1306, from V63ax–V63bc hardware captures. Main steps: HUD drawn straight into the page buffer (87 → <1 ms), interlace back on OLED (trace ~50 → ~25 ms), chunk logs off by default categories, Stream Budget (no more 100–189 ms stream ticks).
 - **The "1 fps lock" (V63bc capture):** LittleFS was full of session logs (2,072,576 / 2,072,576 B), so region appends failed and the ring shift retried a ~420 ms save every frame. V63bd added a save back-off and failure details; the owner wiped `/logs` (139,264 B used afterwards).
 - **So that it cannot happen again (V63be–V63bk):** a Log Limit (default 256 KB, steps up to the flash size), a 128 KB flash reserve logs cannot touch, a FLASH FULL mode in gameplay (saves paused, edits kept in RAM, HUD warning), quit-time compaction that works with little free flash, and PX1-compressed session logs (~20% of the text size).

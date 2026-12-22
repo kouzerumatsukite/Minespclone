@@ -202,7 +202,8 @@ static void loadConfig() {
     if (steps>=24 && steps<=MAX_DEVICE_RAY_STEPS) cfg.max_ray_steps=steps;
   }
   platformHeapTrace("config: after EEPROM.get");
-  cfg.world_h=32;
+  if(cfg.world_slot>=6)cfg.world_slot=0;
+  cfg.world_h=cfg.world_slot<3?32:64;
   const uint8_t modeByte = EEPROM.read(sizeof(DeviceConfigV1));
   // The existing width byte now applies only to Y-Sweep.
   const uint8_t widthByte = EEPROM.read(sizeof(DeviceConfigV1) + 2);
@@ -299,6 +300,7 @@ static void loadConfig() {
     EEPROM.commit();
     platformHeapTrace("config: after defaults commit");
   } else {
+    if(cfg.world_slot>=3){SavedWorldMeta meta={};if(readSavedWorldMeta(meta))cfg.world_h=meta.world_h;}
     viewReadConfig();
     viewApplyConfig();
   }
@@ -343,13 +345,18 @@ static void saveConfig() {
 
 static bool startWorldFromMenu(){
  if(app_state==STATE_PLAYING || app_state==STATE_SPLASH || !fs_ready)return false;
+ // Height must participate in Auto width before any allocation.
+ if(cfg.world_slot>=3){
+  SavedWorldMeta meta={};if(!readSavedWorldMeta(meta)){platformLog("[World] Tall slot has no supported checkpoint; use New World explicitly\n");return false;}
+  cfg.world_h=meta.world_h;
+ }else cfg.world_h=32;
  if (!viewPrepareWorld()) return false;
  refreshSavedWorldFlag();
  const bool continued = continueSavedWorld();
  if(!continued){
-  char dir[16];platformSnprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  char dir[16];regionstore::worldDir(dir,sizeof(dir),cfg.world_slot);
   // A missing metadata file is not proof that the region directory is empty.
-  if(saved_world_exists||platformExists(dir)) {
+  if(cfg.world_slot>=3||saved_world_exists||platformExists(dir)) {
    platformLog("[World] Continue blocked: slot data exists; refusing automatic replacement\n");
    return false;
   }

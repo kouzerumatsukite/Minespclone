@@ -230,6 +230,8 @@ static bool generateCacti(int bx,int bz,int lo,int hi,int world_h,Put put,Get ge
 }
 template<class Put,class Get>
 static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
+  if(sy>=4)return true; // initial taller worlds extend legacy terrain with empty building space
+  world_h=32; // preserve legacy tree/cactus clipping
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
   for(int z=0;z<8;++z){
     for(int x=0;x<8;++x){
@@ -267,7 +269,7 @@ static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,
 }
 
 static void applyWorldPreset(uint8_t preset_id) {
-  cfg.world_preset=preset_id%PRESET_COUNT;cfg.world_h=32;
+  cfg.world_preset=preset_id%PRESET_COUNT;if(!validWorldHeight(cfg.world_h))cfg.world_h=32;
   const uint8_t ground[]={8,12,15,5,13,9,12,5,11},water[]={5,7,7,0,7,0,7,12,8};
   cfg.base_ground=ground[cfg.world_preset];cfg.water_level=water[cfg.world_preset];
   if(cfg.cols_xz<4||cfg.cols_xz>MAX_COLS_XZ)cfg.cols_xz=5;

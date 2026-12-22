@@ -8,18 +8,19 @@
 [MAIN c4] row1="Configure Wi-Fi mode and reconnect. Network status remains pinned below." (260px) row2="" (0px) maxT=136 hash_start=20D5DA26 hash_end=81474D4F
 [MAIN c5] row1="Configure log recording, browse saved sessions, or view the live console. Manage stored log fil" (330px) row2="" (0px) maxT=216 hash_start=C437F22D hash_end=E247F233
 [MAIN c6] row1="About Minespclone, experimental features, and restarting the board." (236px) row2="" (0px) maxT=112 hash_start=C8118087 hash_end=4EF05DA6
-[PLAY c0] row1="World session is saved in each slot. Slot is saved in flash." (200px) row2="" (0px) maxT=76 hash_start=98792966 hash_end=C6E7D04F
+[PLAY c0] row1="World session is saved in each slot. Slots 1-3 and Tall 1-3 are independent." (262px) row2="" (0px) maxT=138 hash_start=98792966 hash_end=A818C0A6
 [PLAY c1] row1="LCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync." (277px) row2="" (0px) maxT=153 hash_start=1950E29A hash_end=A4A46628
 [PLAY c2] row1="Load saved world session using current Engine Settings." (194px) row2="" (0px) maxT=70 hash_start=5AE90819 hash_end=1756011E
 [PLAY c3] row1="Create new world. The selected slot will be replaced on start." (215px) row2="" (0px) maxT=91 hash_start=1B6489E1 hash_end=24566247
 [PLAY c4] row1="" (0px) row2="" (0px) maxT=0 hash_start=ABC48324 hash_end=ABC48324
-[NEW_WORLD c0] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 38 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=448 hash_start=F39007A1 hash_end=7DF3F078
-[NEW_WORLD c1] row1="Choose the preset of terrain generation. Changes terrain shape and features." (263px) row2="" (0px) maxT=139 hash_start=98729EF6 hash_end=3868BEF5
-[NEW_WORLD c2] row1="Deterministic seed. Same seed and version reproduce the same generated terrain." (278px) row2="" (0px) maxT=154 hash_start=1C605E59 hash_end=EA29E524
-[NEW_WORLD c3] row1="Set the base terrain height in blocks. Affects land height and sky room." (245px) row2="" (0px) maxT=121 hash_start=4F90F64F hash_end=218E1D19
-[NEW_WORLD c4] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=747B4227 hash_end=CD262FE0
-[NEW_WORLD c5] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=EE4B97B1 hash_end=258679EA
-[NEW_WORLD c6] row1="" (0px) row2="" (0px) maxT=0 hash_start=A3A4A4F2 hash_end=A3A4A4F2
+[NEW_WORLD c0] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 38 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=448 hash_start=C95BE7BC hash_end=FF223E41
+[NEW_WORLD c1] row1="Choose the preset of terrain generation. Changes terrain shape and features." (263px) row2="" (0px) maxT=139 hash_start=9EC31A03 hash_end=25A21EA4
+[NEW_WORLD c2] row1="Deterministic seed. Same seed and version reproduce the same generated terrain." (278px) row2="" (0px) maxT=154 hash_start=9497D484 hash_end=2C520291
+[NEW_WORLD c3] row1="Set the base terrain height in blocks. Affects land height and sky room." (245px) row2="" (0px) maxT=121 hash_start=AB07411A hash_end=6F280B40
+[NEW_WORLD c4] row1="Set water surface height in blocks. Keep below the base ground height." (244px) row2="" (0px) maxT=120 hash_start=DD15D1A4 hash_end=E6F02A87
+[NEW_WORLD c5] row1="World Height at creation. 32 is legacy; 64/128 are experimental with separate Tall slots. Conti" (331px) row2="" (0px) maxT=284 hash_start=1597C9DE hash_end=1F7EF349
+[NEW_WORLD c6] row1="Generate and save the new world. The selected save slot will be replaced." (257px) row2="" (0px) maxT=133 hash_start=999DAC52 hash_end=75016A55
+[NEW_WORLD c7] row1="" (0px) row2="" (0px) maxT=0 hash_start=C12CE6A9 hash_end=C12CE6A9
 [ENGINE c0] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 38 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=448 hash_start=1BE368FC hash_end=0C116D01
 [ENGINE c1] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 38 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=448 hash_start=AF254F51 hash_end=2373BF28
 [ENGINE c2] row1="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 38 slots. Requested 64 steps, 9x9 c" (345px) row2="" (0px) maxT=448 hash_start=44633F47 hash_end=4FC93ECA

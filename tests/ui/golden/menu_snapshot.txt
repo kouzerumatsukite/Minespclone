@@ -10,25 +10,26 @@
   5 id=6 label="Log Settings" value=- desc="<ESC>[36mConfigure log<ESC>[0m recording, browse saved sessions, or view the live console. Manage stored log files."
   6 id=72 label="Others" value=- desc="<ESC>[36mAbout Minespclone<ESC>[0m, experimental features, and restarting the board."
 [PLAY saved_world_exists=0] count=5 title="PLAY GAME"
-  0 id=7 label="Save Slot" value="Slot 1" desc="<ESC>[36mWorld session<ESC>[0m is saved in each slot. Slot is saved in flash."
+  0 id=7 label="Save Slot" value="Slot 1" desc="<ESC>[36mWorld session<ESC>[0m is saved in each slot. Slots 1-3 and Tall 1-3 are independent."
   1 id=8 label="Run Mode" value="LCD Only" desc="<ESC>[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync."
   2 id=9 label="Continue (New)" value=- desc="<ESC>[36mLoad saved world session <ESC>[0m using current Engine Settings."
   3 id=10 label="New World" value=- desc="<ESC>[36mCreate new world.<ESC>[0m The selected slot will be replaced on start."
   4 id=11 label="Back" value=- desc="<null>"
 [PLAY saved_world_exists=1] count=5 title="PLAY GAME"
-  0 id=7 label="Save Slot" value="Slot 1" desc="<ESC>[36mWorld session<ESC>[0m is saved in each slot. Slot is saved in flash."
+  0 id=7 label="Save Slot" value="Slot 1" desc="<ESC>[36mWorld session<ESC>[0m is saved in each slot. Slots 1-3 and Tall 1-3 are independent."
   1 id=8 label="Run Mode" value="LCD Only" desc="<ESC>[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync."
   2 id=9 label="Continue World" value=- desc="<ESC>[36mLoad saved world session <ESC>[0m using current Engine Settings."
   3 id=10 label="New World" value=- desc="<ESC>[36mCreate new world.<ESC>[0m The selected slot will be replaced on start."
   4 id=11 label="Back" value=- desc="<null>"
-[NEW_WORLD] count=7 title="NEW WORLD"
+[NEW_WORLD] count=8 title="NEW WORLD"
   0 id=115 label="View Distance" value="Short" desc="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 38 slots. Requested 64 steps, 9x9 chunks. Limits: pool. Window and pool apply on Continue or New World. * Settings unlock in Custom."
   1 id=12 label="Preset" value="Riverlands" desc="<ESC>[36mChoose the preset<ESC>[0m of terrain generation. Changes terrain shape and features."
   2 id=13 label="Seed" value="1234ABCD" desc="<ESC>[36mDeterministic seed.<ESC>[0m Same seed and version reproduce the same generated terrain."
   3 id=15 label="Ground Hgt" value="13" desc="<ESC>[36mSet the base terrain height<ESC>[0m in blocks. Affects land height and sky room."
   4 id=16 label="Water Level" value="7" desc="<ESC>[36mSet water surface height<ESC>[0m in blocks. Keep below the base ground height."
-  5 id=17 label="Start New World" value=- desc="<ESC>[36mGenerate and save the new world.<ESC>[0m The selected save slot will be replaced."
-  6 id=18 label="Back" value=- desc="<null>"
+  5 id=119 label="World Height" value="32 (Slot 1)" desc="<ESC>[36mWorld Height<ESC>[0m at creation. 32 is legacy; 64/128 are experimental with separate Tall slots. Continue uses saved height."
+  6 id=17 label="Start New World" value=- desc="<ESC>[36mGenerate and save the new world.<ESC>[0m The selected save slot will be replaced."
+  7 id=18 label="Back" value=- desc="<null>"
 [ENGINE pool=0] count=9 title="ENGINE SETTINGS"
   0 id=115 label="View Distance" value="Short" desc="Short: effective 64 steps, 9x9 chunks (72x72 blocks), about 38 slots. Requested 64 steps, 9x9 chunks. Limits: pool. Window and pool apply on Continue or New World. * Settings unlock in Custom."
   1 id=14 label="Horiz Size" value="9x9 ch *" desc="<ESC>[36mWorld window in chunks.<ESC>[0m Edit in Custom. Larger windows use more pool memory. Applies on the next Continue or New World."
@@ -194,7 +195,7 @@
 [PLAY cursor 0 select] -> state=PLAY cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=1 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [PLAY cursor 0 adj-] -> state=PLAY cursor=0 show_log=0 show_file_log=0 dirty=1
-    cfg slot=2 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
+    cfg slot=5 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [PLAY cursor 0 adj+] -> state=PLAY cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=1 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [PLAY cursor 1 select] -> state=PLAY cursor=1 show_log=0 show_file_log=0 dirty=1
@@ -250,16 +251,22 @@
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=6 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [NEW_WORLD cursor 4 adj+] -> state=NEW_WORLD cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=8 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 5 select] SKIPPED (starts a world)
+[NEW_WORLD cursor 5 select] -> state=NEW_WORLD cursor=5 show_log=0 show_file_log=0 dirty=1
+    cfg slot=3 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [NEW_WORLD cursor 5 adj-] -> state=NEW_WORLD cursor=5 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
+    cfg slot=3 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [NEW_WORLD cursor 5 adj+] -> state=NEW_WORLD cursor=5 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
-[NEW_WORLD cursor 6 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
+    cfg slot=3 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
+[NEW_WORLD cursor 6 select] SKIPPED (starts a world)
 [NEW_WORLD cursor 6 adj-] -> state=NEW_WORLD cursor=6 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [NEW_WORLD cursor 6 adj+] -> state=NEW_WORLD cursor=6 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
+[NEW_WORLD cursor 7 select] -> state=PLAY cursor=3 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
+[NEW_WORLD cursor 7 adj-] -> state=NEW_WORLD cursor=7 show_log=0 show_file_log=0 dirty=1
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
+[NEW_WORLD cursor 7 adj+] -> state=NEW_WORLD cursor=7 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [ENGINE cursor 0 select] -> state=ENGINE cursor=0 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=17 ground=13 water=7 pool=0 fov=72 steps=128 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
@@ -794,7 +801,7 @@
 ## Cursor wrap
 [MAIN] count=7 up-from-0 -> 6, down-from-last -> 0
 [PLAY] count=5 up-from-0 -> 4, down-from-last -> 0
-[NEW_WORLD] count=7 up-from-0 -> 6, down-from-last -> 0
+[NEW_WORLD] count=8 up-from-0 -> 7, down-from-last -> 0
 [ENGINE] count=9 up-from-0 -> 8, down-from-last -> 0
 [RENDER] count=7 up-from-0 -> 6, down-from-last -> 0
 [DISPLAY] count=4 up-from-0 -> 3, down-from-last -> 0

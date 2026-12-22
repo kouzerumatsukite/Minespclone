@@ -153,7 +153,7 @@ static void handleCameraCommand() {
   if(relocate) {
     // Never discard unsaved edits when relocating the streaming window.
     for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx)
-      if(getRingColumn(cx,cz).dirty) {
+      if(chunkColumnDirty(getRingColumn(cx,cz))) {
         ws_server.textAll(platformWsFlash("U|error|Save world via menu before restoring another window")); return;
       }
     releasePlaneLanes();

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""espemu_renderer_bench.py OUTDIR [--emu=PATH] [--oled] [--tp=x,y,z] [--yaw=mrad] [--pitch=mrad] [--seg=s]
+"""espemu_renderer_bench.py OUTDIR [--emu=PATH] [--oled] [--tp=x,y,z] [--yaw=mrad] [--pitch=mrad] [--seg=s] [--height=32|64|128]
 
 V64ap: renderer benchmark in espemu (github.com/kouzerumatsukite/espemu). OUTDIR holds app.bin (4 MiB image) and
 nm.txt (`xtensa-lx106-elf-nm -C -n app.elf`). The script drives the firmware over UART0: menus by their [UI] page
@@ -12,7 +12,11 @@ import json, subprocess, sys, os, re, bisect
 out = sys.argv[1]
 def arg(n, d=None): return next((a.split('=', 1)[1] for a in sys.argv if a.startswith('--' + n + '=')), d)
 oled = '--oled' in sys.argv
-seg = float(arg('seg', 12)); tp = arg('tp'); ndown = int(arg('downs', 4)); yaw = arg('yaw'); pitch = arg('pitch', '0')  # downs: New World rows above Start (4 since V64al)
+seg = float(arg('seg', 12)); tp = arg('tp'); ndown = int(arg('downs', 6)); yaw = arg('yaw'); pitch = arg('pitch', '0')  # six New World rows above Start
+height = int(arg('height', 32))
+if height not in (32,64,128): raise ValueError('height must be 32, 64 or 128')
+height_clicks = {32:0,64:1,128:2}[height]
+if height_clicks and ndown!=6: raise ValueError('tall selection requires the new 6-row menu')
 emu = arg('emu', os.environ.get('ESPEMU', 'esp8266emu'))
 syms = os.path.abspath(os.path.join(out, 'syms.map'))
 with open(os.path.join(out, 'nm.txt')) as f, open(syms, 'w') as g:
@@ -40,6 +44,8 @@ for ln in p.stdout:
     tt = ev.get('t')
     if 'vt_us' in ev: vt = ev['vt_us'] / 1e6
     if tt == 'stat' and state == 'nw' and downs < ndown + 2:
+        if downs == 6 and height_clicks: # row 5: World Height, before down to Start
+            rx('d'); height_clicks -= 1; continue
         downs += 1          # one key per stat event (~0.75 s emulated): 1 settle, ndown downs, Enter
         if 2 <= downs <= ndown + 1: rx('s')
         elif downs == ndown + 2: rx('\r')

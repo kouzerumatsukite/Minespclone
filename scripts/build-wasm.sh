@@ -48,6 +48,7 @@ clang++ \
     -Wl,--export=labActivePreset \
     -Wl,--export=labGenerator \
     -Wl,--export=labInit \
+    -Wl,--export=labSetWorldHeight \
     -Wl,--export=labScene \
     -Wl,--export=labPreset \
     -Wl,--export=labVolumeField \

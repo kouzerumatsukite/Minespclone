@@ -37,7 +37,7 @@ MENU_TFT_DESC(menu_desc_exp_factory_reset, "\033[91mErase everything:\033[0m set
 MENU_TFT_DESC(menu_desc_erase_cancel, "\033[36mKeep everything\033[0m and go back.");
 MENU_TFT_DESC(menu_desc_erase_confirm, "\033[91mCannot be undone.\033[0m Erases what the title says, then restarts the board.");
 MENU_TFT_DESC(menu_desc_others_reset, "\033[93mRestart the board now.\033[0m Frees all memory, for example after a world failed to start. Settings and saved worlds stay; the log is flushed first.");
-MENU_TFT_DESC(menu_desc_play_slot, "\033[36mWorld session\033[0m is saved in each slot. Slot is saved in flash.");
+MENU_TFT_DESC(menu_desc_play_slot, "\033[36mWorld session\033[0m is saved in each slot. Slots 1-3 and Tall 1-3 are independent.");
 MENU_TFT_DESC(menu_desc_play_mode, "\033[36mLCD Only, LCD+Srv, or Server rendering. Controls gameplay rendering and sync.");
 MENU_TFT_DESC(menu_desc_play_continue, "\033[36mLoad saved world session \033[0m using current Engine Settings.");
 MENU_TFT_DESC(menu_desc_play_new, "\033[36mCreate new world.\033[0m The selected slot will be replaced on start.");
@@ -47,6 +47,8 @@ MENU_TFT_DESC(menu_desc_view_distance, "\033[36mView Distance.\033[0m Choose a p
 MENU_TFT_DESC(menu_desc_new_size, "\033[36mWorld window in chunks.\033[0m Edit in Custom. Larger windows use more pool memory. Applies on the next Continue or New World.");
 MENU_TFT_DESC(menu_desc_new_ground, "\033[36mSet the base terrain height\033[0m in blocks. Affects land height and sky room.");
 MENU_TFT_DESC(menu_desc_new_water, "\033[36mSet water surface height\033[0m in blocks. Keep below the base ground height.");
+MENU_TFT_DESC(menu_desc_new_height, "\033[36mWorld Height\033[0m at creation. 32 is legacy; 64/128 are experimental with separate Tall slots. Continue uses saved height.");
+static const char menu_name_world_height[] PROGMEM = "World Height";
 MENU_TFT_DESC(menu_desc_new_start, "\033[36mGenerate and save the new world.\033[0m The selected save slot will be replaced.");
 MENU_TFT_DESC(menu_desc_engine_pool, "\033[0mMaximum resident 8x8x8 sub-chunk slots. Auto uses full free heap; manual cap wins.");
 MENU_TFT_DESC(menu_desc_engine_steps, "\033[36mChunk loads per game tick.\033[0m Higher fills the world faster but each tick takes longer. Default 4.");
@@ -235,6 +237,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_NEW_WORLD_HORIZ_SIZE, menu_name_horiz_size, menu_desc_new_size, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, menu_name_ground_hgt, menu_desc_new_ground, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_NEW_WORLD_WATER_LEVEL, menu_name_water_level, menu_desc_new_water, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_NEW_WORLD_HEIGHT, menu_name_world_height, menu_desc_new_height, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_NEW_WORLD_START, menu_name_start_new_world, menu_desc_new_start, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_SLAB_POOL, menu_name_slab_pool, menu_desc_engine_pool, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_REGION_CACHE, menu_name_region_cache, menu_desc_engine_cache, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },

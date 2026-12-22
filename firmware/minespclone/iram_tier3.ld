@@ -6,3 +6,5 @@
     *(.literal._Z19traceRaySpecializedILb* .text._Z19traceRaySpecializedILb*)
     *(.literal._Z19renderPlaneSweepSoAILb1ELj1EE* .text._Z19renderPlaneSweepSoAILb1ELj1EE*)
     *(.literal._Z19renderPlaneSweepAoSILb1ELj1EE* .text._Z19renderPlaneSweepAoSILb1ELj1EE*)
+    /* Legacy 32-row sweep is hot; 64/128-row bank variants stay in flash. */
+    *(.literal._Z11sweepColumnILj1EE* .text._Z11sweepColumnILj1EE*)

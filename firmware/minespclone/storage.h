@@ -15,7 +15,7 @@
 #endif
 
 static void getMetaFilePath(char *out, size_t out_sz, uint8_t slot) {
-  platformSnprintf(out, out_sz, "/w%u/meta.bin", slot);
+  if(slot<3)platformSnprintf(out,out_sz,"/w%u/meta.bin",slot);else platformSnprintf(out,out_sz,"/t%u/meta.bin",slot%3);
 }
 
 static void refreshSavedWorldFlag() {
@@ -100,7 +100,7 @@ static void saveLogFsUsage(size_t& total, size_t& used) {
 }
 static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
   ChunkColumn &col = getRingColumn(cx, cz);
-  if (!col.dirty) return 0;
+  if (!chunkColumnDirty(col)) return 0;
   if (save_backoff_active) {
     if ((int32_t)(millis() - save_backoff_until_ms) < 0) return -1;   // fail fast, no flash access
     save_backoff_active = false;
@@ -116,25 +116,25 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
 
   int sy = -1;
   for (int i=0; i<active_sub_y; ++i) {
-    if (col.dirty & (1U << i)) { sy=i; break; }
+    if (chunkDirty(col,i)) { sy=i; break; }
   }
   if (sy < 0) return 0;
 
   const int32_t gx=(stream_offset_x>>3)+cx, gz=(stream_offset_z>>3)+cz;
   const int32_t rx=regionstore::regionCoord(gx), rz=regionstore::regionCoord(gz);
-  const bool hadSlot=(col.nonempty_mask & (1U << sy)) != 0;
+  const bool hadSlot=(chunkNonempty(col,sy)) != 0;
   uint8_t snapshot[256];
   if (hadSlot) chunkUnpack(col,sy,snapshot);   // V64at: slots are packed
   else memset(snapshot,0,sizeof(snapshot));
 
   char dir[16], path[64];
-  platformSnprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  regionstore::worldDir(dir,sizeof(dir),cfg.world_slot);
   if (!platformExists(dir)) platformMkdir(dir);
   if (!platformExists(dir)) {
     platformLog("[save] failed chunk %ld,%d,%ld reason=mkdir\n",(long)gx,sy,(long)gz);
     return -1;
   }
-  regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
+  regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz,sy);
 
   uint16_t storedBytes=0;
   const uint32_t started=platformMicros();
@@ -178,7 +178,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
   // A mutation during a yielding storage operation must remain dirty. This
   // comparison also protects against future asynchronous save implementations.
   bool liveMatches=false;
-  if (col.nonempty_mask & (1U << sy)) {
+  if (chunkNonempty(col,sy)) {
     liveMatches=chunkMatchesRaw(col,sy,snapshot);
   } else {
     // V63dt: no 256 B zero table (a plain const array sits in RAM on the ESP8266).
@@ -191,7 +191,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
     return 1;
   }
 
-  col.dirty &= (uint8_t)~(1U << sy);
+  chunkSetDirty(col,sy,false);
   const unsigned ratio=(unsigned)storedBytes*100U/256U;
   platformLog("[chunk] saved %ld,%d,%ld region %ld,%ld flash %u B raw 256 B ratio %u%% verify=ok in %lu us\n",
     (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)storedBytes,ratio,
@@ -204,12 +204,12 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
 // It commits one record at a time and stops immediately on an unverified write.
 static bool saveColumnIfDirty(int cx, int cz) {
   ChunkColumn &col=getRingColumn(cx,cz);
-  while (col.dirty) {
+  while (chunkColumnDirty(col)) {
     const int result=saveOneDirtySubChunk(cx,cz);
     if (result < 0) return false;
     if (result == 0) break;
   }
-  return col.dirty == 0;
+  return chunkColumnDirty(col) == 0;
 }
 
 // Allocation-free cooperative background save queue. A rotating column cursor
@@ -229,8 +229,8 @@ static bool verifyPendingSave() {
   const int cx = (int)(pv.gx - (stream_offset_x>>3)), cz = (int)(pv.gz - (stream_offset_z>>3));
   if (cx < 0 || cz < 0 || cx >= active_cols_xz || cz >= active_cols_xz || pv.sy < 0 || pv.sy >= active_sub_y) return false;
   ChunkColumn &col = getRingColumn(cx, cz);
-  if (!((col.dirty >> pv.sy) & 1U)) return false;   // already clean: a synchronous save finished it
-  char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,pv.gx,pv.gz);
+  if (!chunkDirty(col,pv.sy)) return false;   // already clean: a synchronous save finished it
+  char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,pv.gx,pv.gz,pv.sy);
   uint8_t verified[256];
   regionstore::ScanInfo info={};
   const uint32_t verifyT0 = platformMicros();
@@ -245,7 +245,7 @@ static bool verifyPendingSave() {
     return false;
   }
   uint32_t liveCrc = 2166136261UL;                   // checksum of 256 zero bytes (chunk saved as empty)
-  if (col.nonempty_mask & (1U << pv.sy)) {
+  if (chunkNonempty(col,pv.sy)) {
     uint8_t live[256]; chunkUnpack(col,pv.sy,live);   // V64at: slots are packed
     liveCrc = saveBytesChecksum(live,256);
   }
@@ -254,7 +254,7 @@ static bool verifyPendingSave() {
     platformLog("[save] committed older snapshot; retained dirty chunk %ld,%d,%ld\n",(long)pv.gx,(int)pv.sy,(long)pv.gz);
     return true;
   }
-  col.dirty &= (uint8_t)~(1U << pv.sy);
+  chunkSetDirty(col,pv.sy,false);
   platformLog("[chunk] saved %ld,%d,%ld flash %u B raw 256 B ratio %u%% verify=ok (deferred) in %lu us\n",
     (long)pv.gx,(int)pv.sy,(long)pv.gz,(unsigned)pv.storedBytes,(unsigned)pv.storedBytes*100U/256U,
     (unsigned long)(platformMicros()-pv.startedUs));
@@ -280,7 +280,7 @@ static bool saveQueueEdgeColumn(int &out_cx, int &out_cz) {
     if (e < 0) continue;
     for (int i = 0; i < n; ++i) {
       const int cx = xAxis ? e : i, cz = xAxis ? i : e;
-      if (getRingColumn(cx, cz).dirty) { out_cx = cx; out_cz = cz; return true; }
+      if (chunkColumnDirty(getRingColumn(cx, cz))) { out_cx = cx; out_cz = cz; return true; }
     }
   }
   return false;
@@ -308,7 +308,7 @@ static bool serviceDirtySaveQueue(uint32_t nowMs) {
     const unsigned index=(dirty_save_cursor+n)%columns;
     const int cx=(int)(index%(unsigned)active_cols_xz);
     const int cz=(int)(index/(unsigned)active_cols_xz);
-    if (!getRingColumn(cx,cz).dirty) continue;
+    if (!chunkColumnDirty(getRingColumn(cx,cz))) continue;
     dirty_save_cursor=(uint16_t)((index+1U)%columns);
     dirty_save_last_ms=nowMs;
     const int saved=saveOneDirtySubChunk(cx,cz,true);
@@ -395,12 +395,12 @@ static void saveProgressRefresh(unsigned overall,bool redrawMap=true){
     return;
   }
   platformSaveUiClearMap(save_progress_layout.side);
-  char dir[16];platformSnprintf(dir,sizeof(dir),"/w%u",cfg.world_slot);
+  char dir[16];regionstore::worldDir(dir,sizeof(dir),cfg.world_slot);
   platformVisitRegionFiles(dir,saveMapBuildVisitor,nullptr);
   // RAM-resident edits are red and remain visible over other stages when map
   // aggregation causes multiple chunk columns to share a pixel.
   for(int cz=0;world_cols && cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-    const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
+    const ChunkColumn& col=getRingColumn(cx,cz);if(!chunkColumnDirty(col))continue;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
   }
@@ -464,8 +464,8 @@ static bool saveShouldStopCompaction(){
 
 static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
   char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
-  platformSnprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
-  platformSnprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
+  if(cfg.world_slot<3)platformSnprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);else platformSnprintf(tmp,sizeof(tmp),"/t%u/meta.tmp",cfg.world_slot%3);
+  if(cfg.world_slot<3)platformSnprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);else platformSnprintf(bak,sizeof(bak),"/t%u/meta.bak",cfg.world_slot%3);
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_PREPARE);
   if(platformExists(tmp)&&!platformRemove(tmp))return false;
   MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_META_WRITE);
@@ -513,7 +513,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   platformSavePollCancel(false); // Discard any M buffered before save began.
   save_compaction_cancel_requested=false;
 
-  char dir_path[16];platformSnprintf(dir_path,sizeof(dir_path),"/w%u",cfg.world_slot);
+  char dir_path[16];regionstore::worldDir(dir_path,sizeof(dir_path),cfg.world_slot);
   platformSaveUiReset();
   // Show feedback before even enumerating LittleFS. A temporary one-region
   // map is replaced once the discovery pass has established the true bounds.
@@ -532,7 +532,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     platformVisitRegionFiles(dir_path,saveDiscoveryVisitor,&discovery));
   unsigned dirtyColumns=0;
   for(int cz=0;world_cols && cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-    const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;++dirtyColumns;
+    const ChunkColumn& col=getRingColumn(cx,cz);if(!chunkColumnDirty(col))continue;++dirtyColumns;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     const int32_t rx=regionstore::regionCoord(gx),rz=regionstore::regionCoord(gz);
     if(!discovery.any){discovery.minX=discovery.maxX=rx;discovery.minZ=discovery.maxZ=rz;discovery.any=true;}
@@ -553,7 +553,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   // Resident edits are drawn last so red remains the highest-priority status
   // when adaptive scaling merges several chunk columns into one map pixel.
   for(int cz=0;world_cols && cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-    const ChunkColumn& col=getRingColumn(cx,cz);if(!col.dirty)continue;
+    const ChunkColumn& col=getRingColumn(cx,cz);if(!chunkColumnDirty(col))continue;
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     saveProgressPaintChunkColumn(gx,gz,SAVE_MAP_RED);
   }
@@ -580,7 +580,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   for(unsigned n=0;n<dirtyColumns;++n){
     int bestX=-1,bestZ=-1;float bestDist=1.0e30f;
     for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-      if(!getRingColumn(cx,cz).dirty)continue;
+      if(!chunkColumnDirty(getRingColumn(cx,cz)))continue;
       const float dx=cx-playerCx,dz=cz-playerCz,d=dx*dx+dz*dz;
       if(bestX<0||d<bestDist){bestX=cx;bestZ=cz;bestDist=d;}
     }
@@ -601,7 +601,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     // Repaint remaining RAM-dirty columns last. This preserves red priority
     // when adaptive scaling merges multiple world columns into one LCD pixel.
     for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
-      const ChunkColumn& pending=getRingColumn(cx,cz);if(!pending.dirty)continue;
+      const ChunkColumn& pending=getRingColumn(cx,cz);if(!chunkColumnDirty(pending))continue;
       saveProgressPaintChunkColumn((stream_offset_x>>3)+cx,(stream_offset_z>>3)+cz,SAVE_MAP_RED);
     }
     const unsigned overall=dirtyColumns?(unsigned)((uint64_t(n+1)*50U)/dirtyColumns):50U;
@@ -630,7 +630,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   // Phase 2: commit the latest player/world metadata before doing any
   // compaction. A reset during phase 3 will therefore restore this position.
   SavedWorldMeta meta={};
-  meta.magic=WORLD_MAGIC;meta.terrain_preset=cfg.world_preset;
+  meta.magic=cfg.world_slot<3?WORLD_MAGIC:WORLD_MAGIC_TALL;meta.terrain_preset=cfg.world_preset;
   meta.seed=worldSeed;meta.generator=generatorVersion;
   meta.world_h=cfg.world_h;meta.cols_xz=cfg.cols_xz;
   meta.base_ground=cfg.base_ground;meta.water_level=cfg.water_level;
@@ -693,9 +693,9 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
 }
 
 static void deleteSavedWorldSlot(uint8_t slot) {
-  if (!fs_ready) return;
+  if (!fs_ready || slot>=6) return;
   char dir_path[16];
-  platformSnprintf(dir_path, sizeof(dir_path), "/w%u", slot);
+  regionstore::worldDir(dir_path,sizeof(dir_path),slot);
   if (!platformExists(dir_path)) return;
 
   regionstore::invalidateCache();
@@ -703,25 +703,42 @@ static void deleteSavedWorldSlot(uint8_t slot) {
   saved_world_exists = false;
 }
 
-static bool readSavedWorldMetaCandidate(const char* path,SavedWorldMeta &meta) {
-  if (!platformExists(path)) return false;
-  PlatformFile f = platformOpen(path, "r");
-  if (!f) return false;
-  // V63cq: only the current layout; pre-seed (V59-era) metadata is refused like any other unknown file.
+enum SavedMetaStatus : uint8_t { META_ABSENT, META_INVALID, META_UNSUPPORTED, META_VALID };
+static SavedMetaStatus inspectSavedWorldMeta(const char* path,SavedWorldMeta& meta) {
+  if(!platformExists(path))return META_ABSENT;
+  PlatformFile f=platformOpen(path,"r");
+  if(!f)return META_UNSUPPORTED; // I/O failure is not proof of corruption
   const size_t size=platformFileSize(f,path);
-  bool readOK=size==sizeof(meta) && platformFileRead(f,(uint8_t *)&meta,size,path)==size;
+  // A nonempty unfamiliar layout might be a newer version, never roll it back.
+  const bool readOK=size==sizeof(meta)&&platformFileRead(f,(uint8_t*)&meta,size,path)==size;
   platformFileClose(f,path);
-  if(!readOK)return false;
-  if(meta.magic!=WORLD_MAGIC||meta.generator>CURRENT_GENERATOR)return false;
-  if (meta.cols_xz < 4 || meta.cols_xz > MAX_COLS_XZ ||
-      meta.world_h!=32 || !validPresetVersion(meta.terrain_preset,meta.generator) || meta.base_ground<3 || meta.base_ground>26 || meta.water_level>27) return false;
-  return true;
+  if(!readOK)return size<sizeof(meta)?META_INVALID:META_UNSUPPORTED;
+  if(meta.magic!=(cfg.world_slot<3?WORLD_MAGIC:WORLD_MAGIC_TALL)||meta.generator>CURRENT_GENERATOR||
+     (cfg.world_slot<3?meta.world_h!=32:(meta.world_h!=64&&meta.world_h!=128)))return META_UNSUPPORTED;
+  if(meta.cols_xz<4||meta.cols_xz>MAX_COLS_XZ||!validPresetVersion(meta.terrain_preset,meta.generator)||
+     meta.base_ground<3||meta.base_ground>26||meta.water_level>27)return META_INVALID;
+  return META_VALID;
+}
+static bool readSavedWorldMetaCandidate(const char* path,SavedWorldMeta& meta){
+  return inspectSavedWorldMeta(path,meta)==META_VALID;
 }
 static bool readSavedWorldMeta(SavedWorldMeta &meta) {
-  if (!fs_ready) return false;
+  if (!fs_ready || cfg.world_slot>=6) return false;
   char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
-  platformSnprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);
-  platformSnprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);
+  if(cfg.world_slot<3)platformSnprintf(tmp,sizeof(tmp),"/w%u/meta.tmp",cfg.world_slot);else platformSnprintf(tmp,sizeof(tmp),"/t%u/meta.tmp",cfg.world_slot%3);
+  if(cfg.world_slot<3)platformSnprintf(bak,sizeof(bak),"/w%u/meta.bak",cfg.world_slot);else platformSnprintf(bak,sizeof(bak),"/t%u/meta.bak",cfg.world_slot%3);
+  if(cfg.world_slot>=3) {
+    if(platformExists(path)){
+      const auto status=inspectSavedWorldMeta(path,meta);
+      if(status==META_UNSUPPORTED)platformLog("[World] Tall primary unsupported or unreadable; refusing fallback\n");
+      if(status==META_INVALID)platformLog("[World] Tall primary corrupt; refusing automatic replacement\n");
+      return status==META_VALID;
+    }
+    const auto t=inspectSavedWorldMeta(tmp,meta);
+    if(t==META_VALID)return true;
+    if(t==META_UNSUPPORTED)return false;
+    return readSavedWorldMetaCandidate(bak,meta);
+  }
   // Recover an interrupted metadata commit. A verified temp is the newest
   // complete image; otherwise restore the previous committed backup.
   if(!platformExists(path)){
@@ -747,12 +764,27 @@ static bool readSavedWorldMeta(SavedWorldMeta &meta) {
   return readSavedWorldMetaCandidate(path,meta);
 }
 
+// Only after allocation and spawn preload succeeded may a tall interrupted
+// metadata commit be repaired. A failed Continue must not modify the tree.
+static bool finishTallMetaRecovery() {
+  if(cfg.world_slot<3)return true;
+  char path[32],tmp[40],bak[40];getMetaFilePath(path,sizeof(path),cfg.world_slot);
+  platformSnprintf(tmp,sizeof(tmp),"/t%u/meta.tmp",cfg.world_slot%3);
+  platformSnprintf(bak,sizeof(bak),"/t%u/meta.bak",cfg.world_slot%3);
+  SavedWorldMeta m={};
+  if(platformExists(path))return readSavedWorldMetaCandidate(path,m);
+  const auto t=inspectSavedWorldMeta(tmp,m);
+  if(t==META_UNSUPPORTED)return false;
+  const char* source=t==META_VALID?tmp:bak;
+  return readSavedWorldMetaCandidate(source,m)&&platformRename(source,path);
+}
 // Return the region scan status unchanged: error, absent, or stored record.
 static int readStoredSubchunk(int cx, int sy, int cz, uint8_t* raw, regionstore::ScanInfo* info=nullptr) {
+  if(unsigned(sy)>=unsigned(active_sub_y)||cfg.world_slot>=6||(cfg.world_slot<3&&sy>=4))return regionstore::SCAN_IO_ERROR;
   int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
 #ifdef MINESPCLONE_TEST_HOOKS
   if (g_test_read_hook) { const int forced = g_test_read_hook(gx, sy, gz); if (forced < 0) return forced; }
 #endif
-  char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz);
+  char path[64]; regionstore::path(path,sizeof(path),cfg.world_slot,gx,gz,sy);
   return regionstore::scanDetailed(path,regionstore::key(gx,sy,gz),raw,info);
 }

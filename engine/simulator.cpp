@@ -216,7 +216,7 @@ static void planeTraceDepth(int t){if(planeTraceAxis<0)return;int i=planeTraceSl
 // bitmaps moved to the load guard block below). The allocator may need both windows at once.
 static constexpr size_t maxWindowColumns = MAX_COLS_XZ * MAX_COLS_XZ;
 alignas(16) static unsigned char window_arena[2][
-  maxWindowColumns * (sizeof(ChunkColumn) + sizeof(ResColumnSummary) + 1)
+  maxWindowColumns * (sizeof(ChunkColumn)+sizeof(ResColumnSummary)+1)
   + ((maxWindowColumns * MAX_SUB_Y + 7) / 8) + (maxWindowColumns + 7) / 8];
 // V64cf: Swap Guard / Prefetch Pause tables (residency.h resGuardSyncFor), one at a time: the old block is freed first.
 alignas(16) static unsigned char guard_arena[2 * RES_FRESH_BYTES + 3 * ((maxWindowColumns * MAX_SUB_Y + 7) / 8)];
@@ -243,13 +243,15 @@ static bool labHaveSpacePress=false;
 static uint32_t labLastSpacePressMs=0;
 void labInit(){setDefaultConfig();initTexturesAndPalette();fs_ready=true;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;}
 static uint8_t nextPreset=0;
+static uint8_t nextHeight=32;
+int labSetWorldHeight(int h){if(!validWorldHeight(h))return 0;nextHeight=(uint8_t)h;return 1;}
 static uint32_t nextSeed=0;
 static uint8_t nextGenerator=CURRENT_GENERATOR;
 int labSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;nextSeed=v?s:0;nextGenerator=v;return 1;}
 uint32_t labWorldSeed(){return worldSeed;}
 int labGenerator(){return generatorVersion;}
 int labActivePreset(){return cfg.world_preset;}
-int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;initNewWorld();}else if(!continueSavedWorld(true))return 0;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
+int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;cfg.world_h=nextHeight;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;if(!initNewWorld())return 0;}else {cfg.world_slot=nextHeight==32?0:3;if(!continueSavedWorld(true))return 0;}labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
 int labPlayerMode(){return (player.noclip?1:0)|(player.freefly?2:0);}
 void labSetPlayerMode(int flags){player.noclip=(flags&1)!=0;player.freefly=(flags&2)!=0;if(!player.freefly){player.vy=0.0f;player.on_ground=false;}}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}
@@ -282,8 +284,8 @@ extern "C" uint8_t* labChunkPixels(){return mapRaw;}
 // Browser interchange adapter: use the current storage/codec implementation,
 // but do not expose its binary layout as part of the portable scene format.
 extern "C" int labStoredChunk(int x,int y,int z){
- if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return -1;
- char p[64],d[64];regionstore::path(p,sizeof(p),0,x,z);regionstore::variant(d,p,"_dirty.r55");
+ if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=active_sub_y)return -1;
+ char p[64],d[64];regionstore::path(p,sizeof(p),cfg.world_slot,x,z,y);regionstore::variant(d,p,"_dirty.r55");
  regionstore::Record r;int state=regionstore::latest(p,d,regionstore::key(x,y,z),r);
  if(state==1&&!regionstore::decode(r,mapRaw))return -1;return state;
 }
@@ -370,7 +372,7 @@ extern "C" int labBlock(int id){if(id>0&&id<BLOCK_COUNT)player.selected_block=id
 
 // Resize without deleting the world or losing the global camera position.
 extern "C" int labLimits(int steps,int slots,int cols){
- if(steps<1||steps>MAX_RAY_STEPS||slots<16||slots>MAX_POOL_SLOTS||cols<4||cols>MAX_COLS_XZ||!subchunk_pool)return 0;
+ if(steps<1||steps>MAX_RAY_STEPS||slots<16||slots>MAX_POOL_SLOTS||cols<4||cols>MAX_COLS_XZ||!subchunk_pool||!worldWindowBytes(cols,active_world_h))return 0;
  if(cols!=active_cols_xz||slots!=browserPoolSlots){
    if(!saveFullWorldStateToFlash())return 0;
    const int dx=((int)floorf(player.x)/8-cols/2)*8,dz=((int)floorf(player.z)/8-cols/2)*8;
@@ -412,11 +414,11 @@ static uint16_t chunkInspectCells[MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y];
 static uint16_t chunkInspectCell(int cx,int sy,int cz){
  const ChunkColumn &col=getRingColumn(cx,cz);
  uint16_t v=(uint16_t)chunkSubChunkResidency(col,sy);
- if((col.dirty>>sy)&1U)v|=1U<<2;
- const uint8_t fail=chunkFailByte(cx,cz);
- if((fail>>sy)&1U)v|=1U<<3;
- if(fail&FAILBIT_VICTIM)v|=1U<<4;
- if((col.nonempty_mask>>sy)&1U){
+ if(chunkDirty(col,sy))v|=1U<<2;
+ const uint8_t fail=chunkFailByte(cx,cz,sy);
+ if((fail>>chunkLocal(sy))&1U)v|=1U<<3;
+ if(chunkFailByte(cx,cz)&FAILBIT_VICTIM)v|=1U<<4;
+ if(chunkNonempty(col,sy)){
   v|=1U<<5;
   if(chunkSubChunkResidency(col,sy)==SUBCHUNK_RESIDENT_DATA){
    if(chunkInline(col,sy))v|=1U<<10;
@@ -434,7 +436,7 @@ static uint8_t chunkInspectVoxels[512];
 extern "C" uint8_t* labChunkVoxels(int cx,int sy,int cz){
  if(!subchunk_pool||(unsigned)cx>=(unsigned)active_cols_xz||(unsigned)cz>=(unsigned)active_cols_xz||(unsigned)sy>=(unsigned)active_sub_y)return nullptr;
  const ChunkColumn &col=getRingColumn(cx,cz);
- if(chunkSubChunkResidency(col,sy)!=SUBCHUNK_RESIDENT_DATA||((col.nonempty_mask>>sy)&1U)==0)return nullptr;
+ if(chunkSubChunkResidency(col,sy)!=SUBCHUNK_RESIDENT_DATA||chunkNonempty(col,sy)==0)return nullptr;
  for(int y=0;y<8;++y)for(int z=0;z<8;++z)for(int x=0;x<8;++x)chunkInspectVoxels[(y*8+z)*8+x]=chunkVoxel(col,sy,x,y,z);
  return chunkInspectVoxels;
 }
@@ -448,7 +450,7 @@ extern "C" int32_t* labChunkInspect(){
  auto &ram=chunkInspectRam;
  ram.poolAllocated=allocated_pool_capacity*sizeof(SubChunk);
  ram.poolOccupied=(h[4]-h[15])*sizeof(SubChunk)+pool_halves_used*POOL_HALF_BYTES;
- ram.windowMetadata=worldWindowBytes(world_window_capacity);
+ ram.windowMetadata=worldWindowBytes(world_window_capacity,active_world_h);
  size_t arenaLive=0;
  for(size_t n:used) arenaLive+=n;
  for(size_t n:small_used) arenaLive+=n;
