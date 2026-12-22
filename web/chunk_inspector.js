@@ -547,10 +547,8 @@ function createChunkInspector(lab,els,storage){
 RAM · ${ramBytes(r.allocated)} allocated / ${ramBytes(r.linearBytes)} total WASM memory`
       + `
 Pool: ${ramBytes(r.poolOccupied)} occupied / ${ramBytes(r.poolAllocated)} allocated`
-      + (r.inlineCount ? ` · ${count(r.inlineCount)} inline × 0 B` : '')
-      + (r.binary ? ` · ${count(r.binary)} binary × ${ramBytes(r.binaryBytes)}` : '')
       + (r.unitCapacity ? ` · ${r.unitUsed}/${r.unitCapacity} units · ${r.freePairs} free pairs` : '')
-      + ` · ${count(r.compact)} compact × ${ramBytes(r.compactBytes)} · ${count(r.extended)} extended × ${ramBytes(r.extendedBytes)}`
+      + ` · ${count(r.inlineCount || 0)} inline × 0 B · ${count(r.binary || 0)} binary × ${ramBytes(r.binaryBytes || 120)} · ${count(r.compact)} compact × ${ramBytes(r.compactBytes)} · ${count(r.extended)} extended × ${ramBytes(r.extendedBytes)}`
       + `
 Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(r.otherAllocations)} · WASM static, stack & reserve: ${ramBytes(r.staticStackReserved)}`;
   }
@@ -663,7 +661,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     syncFeatures();
   }
   // V64i: Chunk loading switches. Buttons with data-bit inside els.features flip one bit of lab.resFeatures (bit 0
-  // Unknown fog, 1 View order, 2..9 the engine's RES_F_* parts, V64bv: 7 Swap guard, V64cg: 8 Near ring, 9 Skip buried). The engine owns the state, so it is read back each draw.
+  // Unknown fog, 1 View order, 2..9 the engine's RES_F_* parts, 10 binary pool, 11 inline slabs). The engine owns the state, so it is read back each draw.
   function syncFeatures(){
     if(!featureButtons.length)return;
     const m=featureMask();
