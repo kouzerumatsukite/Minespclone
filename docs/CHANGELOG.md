@@ -1,3 +1,8 @@
+# V64db — Cache H-Sweep Y slices and batch empty-square crossings
+**Timestamp:** 2026-12-22 17:15 WITA (UTC+08:00)
+Reuse eight exact scanline-local occupancy slices and batch ordered XZ jumps, reducing ESP8266 emulated H-Sweep frame time without extra heap or pool storage.
+Details: [V64db_hsweep-slice-cache.md](version_history/V64db_hsweep-slice-cache.md)
+
 # V64da — Render Lab flight sprint and sky cloud buttons
 **Timestamp:** 2026-12-22 17:01 WITA (UTC+08:00)
 Allow forward double-tap sprint during free-fly without descending, and make Off/Fast/Fancy clouds a one-click segmented selector.

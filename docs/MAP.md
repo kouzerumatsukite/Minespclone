@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-22 17:01:55 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `abad6eda742f` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-22 17:15:55 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `5c6810cc091f` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -93,7 +93,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `web/map.html` | 16976 | 397 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67003 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
 | `web/scene.js` | 17402 | 68 | SceneCodec: portable scene encode/decode, legacy import/export, archives. |
-| `web/lab.js` | 9638 | 33 | createLab: wrapper around the WASM exports. |
+| `web/lab.js` | 9616 | 33 | createLab: wrapper around the WASM exports. |
 | `web/ray_inspector.js` | 6214 | 27 | createRayInspector: ray plot panel. |
 | `web/preview.js` | 2779 | 12 | Preview helper. |
 | `web/status.html` | 590 | 15 | Opens the status board: redirects to doc.html?f=docs/DEVELOPMENT.md with a 60 s reload. |
