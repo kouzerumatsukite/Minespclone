@@ -1,3 +1,8 @@
+# V64dd — Measure Plane SoA and AoS ring-column pointer caches
+**Timestamp:** 2026-12-22 17:43 WITA (UTC+08:00)
+Document ten cache/wrap candidates and real NoSDK espemu results; retain the existing cache because reducing ring lookups did not materially improve frame time.
+Details: [V64dd_plane-ring-survey.md](version_history/V64dd_plane-ring-survey.md)
+
 # V64dc — Show H-Sweep cache hit rate and per-column reuse
 **Timestamp:** 2026-12-22 17:40 WITA (UTC+08:00)
 Render Lab adds a fixed 0–100% Y-slice hit-rate view, actual hit/fill totals, and a column graph marking every 16-pixel packet; no firmware renderer change.
