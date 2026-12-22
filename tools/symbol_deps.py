@@ -28,12 +28,13 @@ distribution's python3-clang package. Usage:
   python3 tools/symbol_deps.py query /tmp/deps.json engineRenderViewport --uses --depth 2 --globals
   python3 tools/symbol_deps.py index --source FILE.cpp -o out.json -- <compiler args>
 
-  python3 tools/symbol_deps.py tree            writes docs/MAP-TREE.md (device + wasm), which
+  python3 tools/symbol_deps.py tree            writes docs/MAP-TREE.md (device, wasm, nosdk8266), which
                                                docs/MAP.md (tools/gen_code_map.py) points into
 
 Configurations (`--config`) mirror a real build: `device` is tools/ui_capture.sh (the whole device
-app on the host Arduino mock), `wasm` is scripts/build-wasm.sh (Render Lab engine.wasm), `native` the
-desktop smoke build. ESP8266 / ESP32-only `#if` branches are reported as skipped, not indexed. Other
+app on the host Arduino mock), `wasm` is scripts/build-wasm.sh (Render Lab engine.wasm), `nosdk8266` the
+bare-metal ESP8266 build read with the host target, `native` the desktop smoke build. `#if` branches
+that a configuration doesn't take are reported as skipped, not indexed. Other
 builds can be given as --source plus the arguments after `--`.
 """
 import argparse
@@ -56,6 +57,18 @@ CONFIGS = {
         'source': 'tools/ui_capture.cpp',
         'args': ['-std=gnu++17', '-Itests/ui/mock', '-I.'],
         'note': 'tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock',
+    },
+    'nosdk8266': {
+        'source': 'platforms/nosdk8266/main.cpp',
+        # platforms/nosdk8266/build-nosdk.sh's defines and include paths. Clang has no Xtensa target here, so
+        # the host target stands in: the ESP8266 #if branches are taken, but Xtensa register names in inline asm
+        # and 32-bit pointer casts don't parse. Those statements are listed as known errors; the rest of each
+        # function is indexed.
+        'args': ['-std=gnu++17', '-fno-exceptions', '-fno-rtti', '-fno-builtin', '-DMAIN_MHZ=160', '-DFLASH_MHZ=80',
+                 '-DMINESPCLONE_NOSDK=1', '-DMINESPCLONE_IRAM_TIER=3', '-Iplatforms/nosdk8266/shim',
+                 '-Ifirmware/minespclone'],
+        'known_errors': ["unknown register name 'a", 'cast from pointer to smaller type'],
+        'note': 'platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target',
     },
     'native': {
         'source': 'desktop/native_smoke.cpp',
@@ -383,12 +396,16 @@ def build_index(source, args, config_note):
     src = os.path.join(ROOT, source) if not os.path.isabs(source) else source
     opts = (ci.TranslationUnit.PARSE_DETAILED_PROCESSING_RECORD |
             ci.TranslationUnit.PARSE_SKIP_FUNCTION_BODIES * 0)
+    # Relative -I paths make Clang report relative file names; resolve them all against the repo root.
     cwd = os.getcwd()
     os.chdir(ROOT)
     try:
-        tu = index.parse(src, args=args, options=opts)
+        return _index_parsed(ci, index.parse(src, args=args, options=opts), src, args, config_note)
     finally:
         os.chdir(cwd)
+
+
+def _index_parsed(ci, tu, src, args, config_note):
     diags = [{'severity': d.severity, 'text': d.spelling,
               'at': '%s:%d' % (_rel(d.location.file.name), d.location.line) if d.location.file else None}
              for d in tu.diagnostics if d.severity >= 3]
@@ -505,6 +522,9 @@ def cmd_index(a):
     with open(a.output, 'w') as f:
         json.dump(data, f, indent=0)
     c = data['counts']
+    bad = unexpected_errors(a.config, data) if a.config else data['errors']
+    if len(bad) != len(data['errors']):
+        print('  %d known errors for this configuration (see CONFIGS)' % (len(data['errors']) - len(bad)))
     print('indexed %s: %d function bodies, %d symbols, %d edges, %d indirect and %d template-dependent calls, '
           '%d skipped #if ranges, %d errors -> %s' % (data['config']['source'], c['functions_with_bodies'], c['symbols'],
                                                       c['edges'], c['unresolved'], c['template_calls'],
@@ -514,8 +534,13 @@ def cmd_index(a):
 
 
 # ---- map tree ------------------------------------------------------------------------------------
-TREE_CONFIGS = ('device', 'wasm')
-TREE_TAGS = {'device': 'device', 'wasm': 'lab', 'native': 'desktop'}
+TREE_CONFIGS = ('device', 'wasm', 'nosdk8266')
+TREE_TAGS = {'device': 'device', 'wasm': 'lab', 'native': 'desktop', 'nosdk8266': 'esp8266'}
+
+
+def unexpected_errors(config, data):
+    known = CONFIGS.get(config, {}).get('known_errors', [])
+    return [d for d in data['errors'] if not any(k in d['text'] for k in known)]
 
 
 def merge(indexes):
@@ -553,8 +578,9 @@ def write_tree(configs, output):
         cfg = CONFIGS[c]
         indexes.append((c, build_index(cfg['source'], list(cfg['args']), cfg['note'])))
     for c, d in indexes:
-        if d['counts']['errors']:
-            sys.exit('symbol_deps: %s configuration has %d errors, e.g. %s' % (c, d['counts']['errors'], d['errors'][0]))
+        bad = unexpected_errors(c, d)
+        if bad:
+            sys.exit('symbol_deps: %s configuration has %d errors, e.g. %s' % (c, len(bad), bad[0]))
     m = merge(indexes)
     S = m['symbols']
     out_e = defaultdict(lambda: defaultdict(set))   # sid -> kind -> {target}
@@ -569,9 +595,19 @@ def write_tree(configs, output):
             indirect[u['from']].add(u['via'])
         else:
             templ[u['from']] += 1
-    skipped_by_file = defaultdict(int)
+    # A branch counts as not taken only when every configuration that reads the file skipped it.
+    reads = defaultdict(set)
+    for c, d in indexes:
+        for v in d['symbols'].values():
+            if v.get('file'):
+                reads[v['file']].add(c)
+    skipped_cfgs = defaultdict(set)
     for r in m['skipped_ranges']:
-        skipped_by_file[r['file']] += 1
+        skipped_cfgs[(r['file'], r['line'], r['end_line'])].add(r['config'])
+    skipped_by_file = defaultdict(int)
+    for (f, _, _), cs in skipped_cfgs.items():
+        if cs >= reads.get(f, cs):
+            skipped_by_file[f] += 1
 
     def names(ids, want, cap=24):
         got = sorted({S[i]['qualname'] for i in ids if S.get(i, {}).get('kind') in want})
@@ -606,17 +642,20 @@ def write_tree(configs, output):
          'Built from Clang\'s AST, so overloads, statics and shadowed locals are told apart. Configurations:', '']
     for c, d in indexes:
         k = d['counts']
+        known = len(d['errors'])
         o.append('- `%s` [%s]: %s; %d function bodies, %d edges, %d indirect and %d template-dependent calls '
-                 'left unresolved, %d `#if` ranges not taken.'
+                 'left unresolved, %d `#if` ranges not taken%s.'
                  % (c, TREE_TAGS.get(c, c), CONFIGS[c]['note'], k['functions_with_bodies'], k['edges'],
-                    k['unresolved'], k['template_calls'], k['skipped_ranges']))
+                    k['unresolved'], k['template_calls'], k['skipped_ranges'],
+                    '; %d statements the host target cannot parse (%s)' % (known, ', '.join(sorted({e['at'] for e in d['errors']})))
+                    if known else ''))
     o += ['',
           'Line format: `name` :line, then **calls** (direct), **reads** / **writes** (globals), **takes address** '
           '(function pointers or globals passed by pointer), **indirect** (calls through a pointer, not followed), '
           '**template calls** (member calls inside a template that Clang resolves only per instantiation) '
           'and **called by**. For a global: **read by**, **written by**, **address taken by**. A tag such as [lab] '
-          'means the symbol exists only in that configuration; code behind `#if` branches that no configuration '
-          'takes (ESP8266 / ESP32 only) is not here. Locals, parameters, struct fields and macros are left out; '
+          'lists the configurations a symbol exists in, when not all of them; code behind `#if` branches that no '
+          'configuration takes (ESP32, the Arduino cores) is not here, and the file heading counts those branches. Locals, parameters, struct fields and macros are left out; '
           '`python3 tools/symbol_deps.py query` shows them. Lists longer than 24 names are cut; the query '
           'command gives the rest. Test harness and mock files (tests/, tools/) appear only as callers.', '']
     allc = set(configs)

@@ -101,5 +101,13 @@ check({f for f, _ in callers} == set(first_lines), 'worldGetVoxel caller files %
       (sorted({f for f, _ in callers}), sorted(first_lines)))
 check(all(i in first_lines.get(f, []) for f, i in callers), 'every indexed call site is a real call line')
 
+# The bare-metal ESP8266 build, read with the host target: only the known Xtensa asm / pointer-cast errors, and
+# ESP8266-only code (the I2S grey OLED transport) is indexed, which the host builds skip.
+n = sd.build_index(sd.CONFIGS['nosdk8266']['source'], sd.CONFIGS['nosdk8266']['args'], 'nosdk8266')
+check(not sd.unexpected_errors('nosdk8266', n), 'nosdk8266 has only known errors: %s' % sd.unexpected_errors('nosdk8266', n)[:2])
+i2s = [s for s, v in n['symbols'].items() if v['qualname'] == 'oled2::i2sDmaStart' and v.get('definition')]
+check(len(i2s) == 1, 'nosdk8266 indexes oled2::i2sDmaStart')
+check(not [s for s, v in w['symbols'].items() if v['qualname'] == 'oled2::i2sDmaStart'], 'Render Lab does not')
+
 print('[SYMDEPS] %s (%d failed checks)' % ('PASS' if not fails else 'FAIL', fails))
 sys.exit(1 if fails else 0)
