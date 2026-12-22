@@ -251,7 +251,7 @@ static inline void resAddHoles(unsigned n) {
 // Marks every data slot of a column (V-Sweep reads them all when it enters the column).
 static inline void resTouchColumn(const ChunkColumn &col) {
   uint32_t bits = col.nonempty_mask;
-  while (bits) { const int sy = __builtin_ctz(bits); bits &= bits - 1; resTouchSlot(col.slot_idx[sy]); }
+  while (bits) { const int sy = __builtin_ctz(bits); bits &= bits - 1; if(!chunkInline(col,sy))resTouchSlot(col.slot_idx[sy]); }
 }
 
 // ---- frame, shift and streaming hooks ----------------------------------------------------------------------

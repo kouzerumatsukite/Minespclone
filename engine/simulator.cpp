@@ -392,9 +392,9 @@ extern "C" int labLimitInfo(int field){return field==0?cfg.max_ray_steps:field==
 // Header: 0 layout version (1), 1 cols, 2 subY, 3 pool slots, 4 pool used, 5/6 stream offset x/z (voxels),
 //   7 failed subchunks, 8 streamer frozen, 9..13 player x,y,z,yaw,pitch (float bits), 14 freefly, 15 reserved.
 // Cell bits: 0-1 SubChunkResidency, 2 dirty (unsaved edit), 3 last load failed (slow retry lane),
-//   4 column held as a failed save victim, 5 voxel slab allocated (nonempty), 6 extended slab, 7 reserved,
+//   4 column held as a failed save victim, 5 resident nonempty data, 6 extended slab, 7 reserved,
 //   8 V64b: rays met this unloaded subchunk first in the last frame (R3 loads these first);
-//   9-15 reserved for V64 residency flags (ray-requested, predicted empty, ...): set them in chunkInspectCell().
+//   9 binary half, 10 inline slab; 11-15 reserved.
 static int32_t chunkInspectHeader[16];
 // RAM snapshot for the same frame as labChunkInspect. All sizes are bytes,
 // except the two actual resident data counts. Fixed globals, stack and spare
@@ -402,9 +402,9 @@ static int32_t chunkInspectHeader[16];
 struct ChunkInspectRam {
  uint32_t poolAllocated, poolOccupied, windowMetadata, otherAllocations;
  uint32_t compact, extended, compactBytes, extendedBytes;
- uint32_t binary, binaryBytes, unitCapacity, unitUsed, freePairs;
+ uint32_t binary, binaryBytes, unitCapacity, unitUsed, freePairs, inlineCount;
 };
-static_assert(sizeof(ChunkInspectRam)==13*sizeof(uint32_t),"chunk RAM snapshot layout");
+static_assert(sizeof(ChunkInspectRam)==14*sizeof(uint32_t),"chunk RAM snapshot layout");
 static ChunkInspectRam chunkInspectRam;
 extern "C" const ChunkInspectRam* labChunkInspectRam(){return &chunkInspectRam;}
 extern "C" int labChunkInspectRamWords(){return sizeof(ChunkInspectRam)/sizeof(uint32_t);}
@@ -419,7 +419,8 @@ static uint16_t chunkInspectCell(int cx,int sy,int cz){
  if((col.nonempty_mask>>sy)&1U){
   v|=1U<<5;
   if(chunkSubChunkResidency(col,sy)==SUBCHUNK_RESIDENT_DATA){
-   if(chunkBinaryTag(col,sy))v|=1U<<9;
+   if(chunkInline(col,sy))v|=1U<<10;
+   else if(chunkBinaryTag(col,sy))v|=1U<<9;
    else if(chunkExtended(col,sy))v|=1U<<6;
   }
  }
@@ -460,7 +461,8 @@ extern "C" int32_t* labChunkInspect(){
   const uint16_t flags=chunkInspectCell(cx,sy,cz);
   chunkInspectCells[(cz*active_cols_xz+cx)*active_sub_y+sy]=flags;
   if((flags&3)==SUBCHUNK_RESIDENT_DATA && (flags&(1U<<5))){
-   if(flags&(1U<<9)) ++ram.binary;
+   if(flags&(1U<<10)) ++ram.inlineCount;
+   else if(flags&(1U<<9)) ++ram.binary;
    else if(flags&(1U<<6)) ++ram.extended;
    else ++ram.compact;
   }

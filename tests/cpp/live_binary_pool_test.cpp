@@ -10,7 +10,7 @@
 static void fresh(int slots,int cols,bool binary) {
   releaseWorldMemoryAfterSave(); setDefaultConfig();
   cfg.cols_xz=cols; cfg.max_pool_slots=slots; world_requested_pool_slots=-1;
-  world_binary_pool_enabled=binary; fs_ready=true;
+  world_binary_pool_enabled=binary; world_inline_pool_enabled=false; fs_ready=true;
   world_ignore_stored_regions=true; worldSeed=42; applyWorldPreset(4);
   assert(resetPoolAndGrid());
   stream_offset_x=stream_offset_z=ring_origin_cx=ring_origin_cz=0;
@@ -37,6 +37,7 @@ static void owners() {
     auto &c=getRingColumn(x,z);
     for(int sy=0;sy<active_sub_y;++sy) {
       if(!(c.nonempty_mask&(1U<<sy)))continue;
+      if(chunkInline(c,sy))continue;
       auto slot=c.slot_idx[sy];assert(slot<active_pool_slots);
       if(chunkBinaryTag(c,sy)){assert(++units[chunkHalf(c,sy)-1]==1);}
       else {
@@ -131,4 +132,5 @@ int main() {
     }
   }
   puts("[BINARY] exact voxel, all-air, sibling, promotion, dirty-save, reserve, rollback, renderer parity OK");
+  return 0;
 }
