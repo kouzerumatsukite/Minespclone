@@ -32,6 +32,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ## 2. Active work
 
+- Render Lab H-Sweep diagnostic: fixed-range cache hit-rate map and weighted per-column graph; 89.1% overall versus 13.2% at x=0 in the sampled scene. Runtime renderer unchanged.
 - Adaptive view distance engine foundation is implemented on the host.
   [Engine handoff](VIEW_DISTANCE_ENGINE.md) records memory estimates, baseline
   measurements and pending firmware and hardware validation. Preset selection

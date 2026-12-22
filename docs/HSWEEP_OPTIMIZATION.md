@@ -87,3 +87,32 @@ mkdir -p /tmp/hsweep-repro
 ```
 
 The harness deletes local `saves`; use only a disposable working directory. These results are one frozen espemu game scene plus native stress/fixture coverage, not a physical ESP8266 benchmark or universal performance promise.
+
+## Cache-hit-rate diagnostics (Render Lab only)
+
+Select **H-Sweep → Y-slice cache hit rate**. This shows the percentage of
+actual slice-cache lookups that hit for each screen pixel. Red is 0%, amber
+50%, cyan 100%; dark means there were no lookups. The accompanying column
+graph sums the original counts (not the average of per-ray percentages) and
+marks each 16-pixel packet boundary. Hover a screen column to see its exact
+hits, fills and weighted rate. The existing RGB diagnostic now labels blue as
+Y-slice fills and gray as fine occupancy tests.
+
+Published V64db reference: Riverlands, seed 42, generator 7, 31-column window,
+1,024 requested pairs, 255 ray steps, 16 lanes, clouds/Fog off, eye
+(124.5,23,124.5) in window space, yaw 0, pitch −0.29. After 180 stationary
+streaming steps, one frame measured 205,876 hits and 25,115 fills (89.1%
+weighted). Column 0 hits 13.2%; columns 16–112 at packet starts hit
+50.7/48.1/39.8/32.6/32.4/29.2/25.4%, versus 92.5% weighted across all
+non-packet-start columns. The visible stripes therefore identify remaining
+packet-start misses; the current implementation does not clear its cache
+between packets, but traversal of prior packets can displace the entries
+needed by the next packet. Every screen row still starts cold. This is a
+diagnostic, not a persistent cache implementation or speed claim.
+
+The new WASM output reuses the existing four-channel diagnostic scratch buffer
+for [fills,hits,0,0]; no new framebuffer/heap/firmware allocation, no extra
+renderer pass. Tests compare every pixel's count against the established
+fill/hit outputs across presets and interlace/Fog settings, verify the weighted
+column counts and no-lookups case, and check that the original RGB diagnostic
+and textured output are unchanged.
