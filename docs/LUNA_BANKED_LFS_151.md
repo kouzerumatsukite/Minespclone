@@ -1,6 +1,6 @@
 # Bank-local R64 on emulated LittleFS
 
-Round-two comparison for [#151](https://github.com/kouzerumatsukite/Minespclone/issues/151). Production defaults remain unchanged. The verified run is a **512-edit pilot**. The 4,096-edit trace is a separate, much more expensive run.
+Round-two comparison for [#151](https://github.com/kouzerumatsukite/Minespclone/issues/151). Production defaults remain unchanged. The verified run is a **512-edit pilot**. The 4,096-edit attempt was stopped after R55 completed and R6B2/8 passed 1,536 edits. The longer comparison and independent reboot remain unverified. [Partial rows](benchmarks/luna_banked_lfs_151_partial4096.csv) contain only completed phases.
 
 ## Results
 
@@ -41,7 +41,7 @@ Bank-local locators substantially reduce cold reads in this pilot. R6B2/8 trades
 - R55 is pinned at a3af8cbc through [21879330](https://github.com/kouzerumatsukite/Minespclone/commit/218793308d846a9bbc949d608cd052d2e1851787); R6B1 is frozen at [dbaa7cae](https://github.com/kouzerumatsukite/Minespclone/commit/dbaa7cae670330abacedd2a7297da4bab2f4cf33), R6B2 at [111e5868](https://github.com/kouzerumatsukite/Minespclone/commit/111e5868e07b238ff491b9a1211560143beb5704). The device ports replace C++ library calls with equivalent C operations.
 - Actual NoSDK LittleFS v2.9.3 uses a disposable 4 MiB emulated flash image. File operations and LittleFS block callbacks are counted separately. Block sync is a no-op; file flush/close invokes LittleFS sync. The local emulator stop patch is included.
 - Hills preset 2 seed 2, height 128, 128 distinct keys from the seed-42 permutation. The permutation is compile-time checked. Interleaved edits rotate banks with decoded readback. Each layout verifies all 128 latest records after compaction and a separate reboot. Cold restart timings exclude boot and mount.
-- The pilot uses 512 edits. The host #151/#157 reports cover 4,096 edits. A full emulated run can be built with LUNA_LONG_EDITS=4096; it takes substantially longer as the log grows. See the accompanying results for any completed full run.
+- The pilot uses 512 edits. The host #151/#157 reports cover 4,096 edits. A full emulated run can be built with LUNA_LONG_EDITS=4096. The attempt completed the R55 4,096-edit phase, then was stopped during R6B2/8 after 1,536 edits because of the growing runtime. No 4,096-edit cross-layout result or separate reboot verification is claimed. The partial CSV preserves the completed phases.
 - Xtensa GCC 10.3.0 with picolibc headers, newlib archives and the included instrumented first-fit allocator bridge. Instrumentation adds overhead. No physical board or power-cut test was run. R55 and R64 current-format production files are unchanged.
 
 ## Reproduce
@@ -55,4 +55,4 @@ python tools/luna_build_lfs.py C:/tools/xtensa/bin C:/tools/picolibc build/luna1
 python tools/luna_run_banked.py C:/tools/espemu/build/esp8266emu.exe C:/tools/xtensa/bin/xtensa-lx106-elf-nm.exe build/luna151
 ```
 
-Use a fresh output directory and set LUNA_LONG_EDITS to 4096 for the full trace. The runner checks completion and independent reboot markers and exports results.csv. Preserve UART logs for diagnosis.
+Use a fresh output directory and set LUNA_LONG_EDITS to 4096 for the full trace. The runner checks completion and independent reboot markers and exports results.csv. The partial 4,096-edit CSV was extracted from UART before stopping the emulator. Preserve UART logs for diagnosis.
