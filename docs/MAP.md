@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-22 16:53:24 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `9de7078fb274` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-22 17:01:55 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `abad6eda742f` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -52,7 +52,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/region.h` | 27670 | 479 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
 | `firmware/minespclone/storage.h` | 39534 | 759 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
-| `firmware/minespclone/physics.h` | 6994 | 149 | Player physics step (movement, collision, jump, free-fly). |
+| `firmware/minespclone/physics.h` | 7269 | 155 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/renderer.h` | 125932 | 2451 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
 | `firmware/minespclone/device_platform.h` | 33423 | 742 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 22486 | 399 | App states, config load/save, start/stop world from menu. |
@@ -88,7 +88,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `desktop/native_platform.h` | 6451 | 163 | Native (desktop) platform adapter: file ops, timing, pixels. |
 | `desktop/native_sdl.cpp` | 6483 | 227 | SDL2 desktop frontend: window, input, presentation. |
 | `desktop/native_smoke.cpp` | 2144 | 62 | Native smoke test of the engine adapter. |
-| `engine/simulator.cpp` | 59523 | 769 | WASM adapter and lab/diagnostic exports used by the browser. |
+| `engine/simulator.cpp` | 59580 | 770 | WASM adapter and lab/diagnostic exports used by the browser. |
 | `web/simulator.html` | 24123 | 526 | Browser simulator UI: viewport, controls, touch, console, scenes, settings. |
 | `web/map.html` | 16976 | 397 | Map / volumetric inspector page markup and styles. |
 | `web/map.js` | 67003 | 1631 | Map / volumetric inspector logic (inside one IIFE). |
@@ -148,7 +148,7 @@ regionstore:7, parseRegionPath:12, CacheEntry:32, CacheStats:33, resizeCache:45,
 
 getMetaFilePath:17, refreshSavedWorldFlag:21, PendingVerify:35, saveBytesChecksum:40, saveEnterFlashFull:64, saveFlashGate:75, saveLogFsUsage:92, saveOneDirtySubChunk:101, saveColumnIfDirty:205, verifyPendingSave:225, saveQueueEdgeColumn:267, serviceDirtySaveQueue:289, SaveDiscoveryContext:329, saveDiscoveryVisitor:334, saveProgressDraw:344, saveProgressPaintChunkColumn:352, SaveMapBuildContext:357, saveMapBuildVisitor:358, saveProgressRefresh:389, saveMapPaintRegionRecords:409, saveCompactionProgress:419, saveShouldStopCompaction:460, writeSavedWorldMetaAtomic:465, saveFullWorldStateToFlash:502, saveFullWorldStateToFlashImpl:510, deleteSavedWorldSlot:695, readSavedWorldMetaCandidate:706, readSavedWorldMeta:720, readStoredSubchunk:751
 
-### `firmware/minespclone/physics.h` (149 lines)
+### `firmware/minespclone/physics.h` (155 lines)
 
 engineStepPhysics:3
 
@@ -248,9 +248,9 @@ millis:33, micros:38, NativeSerial:44, nativePath:52, PlatformFile:58, platformO
 
 presentFramebuffer:29, resizeEventWatcher:45, main:61
 
-### `engine/simulator.cpp` (769 lines)
+### `engine/simulator.cpp` (770 lines)
 
-malloc:41, free:47, std:51, PlatformFile:56, platformMkdir:66, platformVisitRegionFiles:73, platformSaveUiBegin:76, platformSaveUiProgress:77, platformSaveUiClearMap:78, platformSaveUiPaintRect:79, platformSaveUiReset:80, platformYield:83, BrowserSerialShim:89, sscanf:92, platformLog:114, platformBeginPixels:128, LabRayEvent:130, NativeRay:144, SweepTraceEvent:164, sweepTraceBegin:174, sweepTraceEvent:179, sweepTraceEnd:184, planeTraceRow:199, planeTraceEvent:204, browserGuardAllocate:224, browserWindowAllocate:230, browserWindowFree:235, saveConfig:238, labChunk:272, labStoredChunk:284, labAnalyzeRaw:290, labStorageTest:299, labTraceRay:316, labStepAnalog:335, labCommandRun:363, labLimits:372, ChunkInspectRam:402, chunkInspectCell:412, labChunkVoxels:434, labChunkInspect:441, labResFeatures:478, labSweepTraceSlice:488, labPlaneTraceSlice:499, fog888:532, metricFor:542, heatColor:549, diagnosticShade:552, DiagnosticCube:559, representative:561, entryAxis:568, occupancyColor:575, hierarchyRGB:582, renderVisitRGB:589, wirePlane:602, wireColor:608, renderWireframe:618, faceWireEdge:632, normalMapColor:638, renderNormalMap:647, localNormalMapColor:656, renderLocalNormalMap:681, renderFaceWireframe:688, distanceSample:696, finishDistance:701, labDiagnostic:710, labNativeDiagnostic:753
+malloc:41, free:47, std:51, PlatformFile:56, platformMkdir:66, platformVisitRegionFiles:73, platformSaveUiBegin:76, platformSaveUiProgress:77, platformSaveUiClearMap:78, platformSaveUiPaintRect:79, platformSaveUiReset:80, platformYield:83, BrowserSerialShim:89, sscanf:92, platformLog:114, platformBeginPixels:128, LabRayEvent:130, NativeRay:144, SweepTraceEvent:164, sweepTraceBegin:174, sweepTraceEvent:179, sweepTraceEnd:184, planeTraceRow:199, planeTraceEvent:204, browserGuardAllocate:224, browserWindowAllocate:230, browserWindowFree:235, saveConfig:238, labChunk:272, labStoredChunk:284, labAnalyzeRaw:290, labStorageTest:299, labTraceRay:316, labStepAnalog:335, labCommandRun:364, labLimits:373, ChunkInspectRam:403, chunkInspectCell:413, labChunkVoxels:435, labChunkInspect:442, labResFeatures:479, labSweepTraceSlice:489, labPlaneTraceSlice:500, fog888:533, metricFor:543, heatColor:550, diagnosticShade:553, DiagnosticCube:560, representative:562, entryAxis:569, occupancyColor:576, hierarchyRGB:583, renderVisitRGB:590, wirePlane:603, wireColor:609, renderWireframe:619, faceWireEdge:633, normalMapColor:639, renderNormalMap:648, localNormalMapColor:657, renderLocalNormalMap:682, renderFaceWireframe:689, distanceSample:697, finishDistance:702, labDiagnostic:711, labNativeDiagnostic:754
 
 ### `web/simulator.html` (526 lines)
 

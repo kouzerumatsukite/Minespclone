@@ -1,3 +1,8 @@
+# V64da — Render Lab flight sprint and sky cloud buttons
+**Timestamp:** 2026-12-22 17:01 WITA (UTC+08:00)
+Allow forward double-tap sprint during free-fly without descending, and make Off/Fast/Fancy clouds a one-click segmented selector.
+Details: [V64da_renderlab-flight-sprint-clouds.md](version_history/V64da_renderlab-flight-sprint-clouds.md)
+
 # V64cz — Restore H-Sweep horizontal packet renderer
 **Timestamp:** 2026-12-22 16:53 WITA (UTC+08:00)
 Bring back shared Y-slab horizontal packet tracing as renderer 4, with current storage and diagnostics and fixed 16 lanes.
