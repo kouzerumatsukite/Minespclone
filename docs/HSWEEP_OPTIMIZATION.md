@@ -1,0 +1,89 @@
+# H-Sweep optimization (22 Dec 2026, WITA)
+
+Baseline V64da, `a3896d2ea3d58e3639bc1c3d3796db62744a3099`, contains the restored H-Sweep from #147. The goal is to accelerate it without changing the ray event budget, materials, fog, glass, rendering, world storage, existing renderer IDs or defaults.
+
+## Findings
+
+The original shared-Y traversal resolved the same ring column and checked its 8/4/2 summaries repeatedly per lane. It also gathered directional occupancy lines from vertical masks every time it needed a run. In the baseline frozen NoSDK H-Sweep CPU profile, `chunkCoarse` accounted for 6.79% of profiler instruction hits, `chunkVertical` 3.33%, chunk-inline checks 3.02% and `getRingColumn` 2.96%; these are profiler hits, not direct physical board timing.
+
+Three changes are independently useful:
+
+1. Bounded 32-bit boundary arithmetic avoids most 64-bit multiply and avoids division when the complete capped run fits.
+2. A scanline-local direct-mapped eight-entry cache contains exact 8×8 XZ occupancy at one Y, with a complete chunk/Y key and data/unknown bits. A full packed or extended record is gathered using aligned words and a four-byte bit compression. Exact binary uses its accessor and inline is uniform. An X run reads the cached row and a Z run transposes just that column. No per-subchunk mask duplication. Unknown Fog stops before traversal; unknown Air still records each lane's first hole.
+3. An empty square can batch both X and Z events until the first 8×8 square or Y-slab exit, respecting Y > Z > X ties; the original step budget is charged, and insufficient budget or infinite exit falls back to the ordinary bounded run. This preserves the independent per-pixel result.
+
+All cache entries reset every rendered scanline; no cross-frame cache or new heap allocation. The cache key uses local X/Z byte column coordinates plus Y; world shifts cannot invalidate it during a row. The original 16-lane AoS working buffer remains shared. The optimized H-Sweep metrics report tile cache fills/reuse, fine occupancy probes, and counted boundary events; obsolete per-4×4/2×2 hierarchy and cube-exit visualizations are unavailable for H-Sweep.
+
+## Native counters and correctness
+
+`tools/hsweep_bench.cpp` runs 9/12-column windows, three presets, seeds 1/42, binary+inline off/on, 12 viewpoints with Air/Fog. 24 configurations, 24 measured frames each, 576 frames per variant. It performs actual renders; profile counters are instrumented, not a timing claim. [CSV](benchmarks/hsweep_opt_native.csv).
+
+| Variant | Traversal visits | Ring lookups | Pixel hashes, boundary events and hit counts |
+|---|---:|---:|---|
+| Baseline | 140,792,753 | 45,821,784 | reference |
+| Faster arithmetic | 140,792,753 | 45,821,784 | exact |
+| 4 cached slices | 138,971,760 | 7,266,636 | exact |
+| 8 cached slices | 138,971,760 | 3,399,301 | exact |
+| 8 slices + square jump | 80,406,980 | 3,399,301 | exact |
+| 8 slices + square jump + aligned reads | 80,406,980 | 3,399,301 | exact |
+
+Boundary events 164,292,860 and true hit count 5,168,234 for each variant. 24 aggregate image hashes agree exactly; separate narrow and wide sanitizer fixtures compare every pixel against Plane AoS on 124 frames each, including glass through existing regressions, Fog/Air, interlace, above-world eye, binary and inline states. Explicit helper tests cover all four-bit word patterns and bit positions, saturated event arithmetic and step counts. Real WASM wide-coordinate and long axial event checks, native diagnostics and UI remain supported.
+
+## Actual ESP8266 NoSDK espemu
+
+160 MHz CPU / 80 MHz flash, TFT, same pinned Riverlands 9×9 / 212 pairs. Freeze after 31 virtual seconds; same pose at (26.5, 21, 30.5), 173 data / 130 empty / 21 unloaded. Default storage: 392/424 occupied units, 16 free whole pairs, 9,164 B free heap. Scratch builds with exact binary + inline enabled: 371 units, 26 free whole pairs, same free heap and resident counts. No shipping defaults changed. FPS and frame milliseconds averaged from reported intervals, not true per-frame p95 or physical board timing.
+
+| Variant (AoS then H-Sweep) | H-Sweep ms/frame | H-Sweep FPS | Plane AoS ms/frame |
+|---|---:|---:|---:|
+| Baseline |236.46|4.20|164.57|
+| Faster boundary arithmetic |212.17|4.70|164.58|
+| 4 cached slices |182.05|5.50|164.43|
+| 8 cached slices |180.16|5.60|164.50|
+| 4 slices + square jump |180.26|5.50|164.26|
+| 8 slices + square jump |178.34|5.60|164.26|
+| **8 slices + square jump + aligned reads (selected)** | **174.93** | **5.70** | **164.68** |
+| Inline arithmetic + gated jumps |153.94|6.50|173.47|
+| Inline arithmetic, every empty-square jump |157.10|6.40|173.65|
+| Gated jumps, outlined arithmetic |169.61|5.90|164.68|
+
+The fully inlined alternatives speed H-Sweep more, but Plane AoS slows by around 5.4% at matching camera/residency despite no source change to that renderer. This is consistent with Xtensa flash instruction-layout/cache effects, not an isolated measurement of cache misses. Gated outlined jumps are a promising small follow-up, but the selected variant has broader validation and preserves the other renderers in the five-mode control. Keep the larger inlined versions experimental.
+
+Same two-mode frozen control: selected H-Sweep 26.0% lower average frame time (236.46→174.93 ms). Baseline 4.20→5.70 FPS (+35.7%). Binary+inline case (H-Sweep only, same compressed residency across variants): 331.16→220.28 ms (33.5% lower), 3.00→4.50 FPS (+50%). The 4/8-entry jump candidates measured 224.92/224.51 ms in compressed mode.
+
+A separate full five-mode run reproduces the original #147 order (warm caches and renderer ordering affect absolute sample times):
+
+| Renderer | Baseline ms | Selected ms | Baseline FPS | Selected FPS |
+|---|---:|---:|---:|---:|
+| HDDA |149.79|150.02|6.70|6.70|
+| Y-Sweep |39.35|39.26|25.40|25.50|
+| Plane SoA |134.21|134.30|7.50|7.40|
+| Plane AoS |118.23|118.31|8.50|8.50|
+| H-Sweep |232.74|186.33|4.30|5.40|
+
+No material frame-time regression in the other four modes in this control (all changes <0.3%). H-Sweep 19.9% lower average time and 25.6% more FPS, rather than assuming the 35.7% two-mode gain generalizes. [Raw interval-average CSV](benchmarks/hsweep_opt_espemu.csv).
+
+### Memory, compile and reproduction
+
+The actual final NoSDK build reports IRAM 30,156 / 32,768 B (+384), DRAM 11,968 B unchanged, IROM 375,164 B (+336). Compiler `-fstack-usage` reports H-Sweep frame 304→416 B (+112) and out-of-line tile builder 48 B; engineRenderViewport frame stays 640 B. Cache entries occupy 128 B on ESP8266, not per chunk. The 6,144 B reserved stack and gameplay heap are unchanged. Compiler frames are not runtime stack watermarks; physical device validation remains open. There is no new pool allocation.
+
+Build the older and candidate commits with the usual NoSDK 160/80 TFT configuration, package each ELF as a 4 MiB flash image and create nm.txt. Run:
+
+```sh
+python3 tools/espemu_renderer_bench.py OUTDIR --emu=/path/to/esp8266emu \
+  --downs=5 --seg=9 --tp=26.5,21,14.5 --yaw=3142 --pitch=-300 --freeze --modes=3,4
+# Full five-mode comparison:
+python3 tools/espemu_renderer_bench.py OUTDIR --emu=/path/to/esp8266emu \
+  --downs=5 --seg=7 --tp=26.5,21,14.5 --yaw=3142 --pitch=-300 --freeze --hsweep
+```
+
+For the compressed comparison enable `world_binary_pool_enabled` and `world_inline_pool_enabled` initializers in scratch copies only before building and use `--modes=4`. The shipped switches stay off.
+
+Native counter sweep (copy the benchmark tool into the pinned baseline for comparison):
+
+```sh
+g++ -std=gnu++17 -O2 -DENGINE_SMALL_POOL -I. tools/hsweep_bench.cpp -o /tmp/hsweep_bench -lm
+mkdir -p /tmp/hsweep-repro
+(cd /tmp/hsweep-repro && /tmp/hsweep_bench >bench.log 2>counts.csv)
+```
+
+The harness deletes local `saves`; use only a disposable working directory. These results are one frozen espemu game scene plus native stress/fixture coverage, not a physical ESP8266 benchmark or universal performance promise.

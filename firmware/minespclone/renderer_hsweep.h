@@ -3,16 +3,87 @@
 // depth; independent X/Z crossing order per lane, Y > Z > X ties.
 // Modern world accessors preserve binary/inline residents and unknown Fog.
 // Reuse the AoS lane allocation (n/y are X/Z here; tm/tn are X/Z events).
-// No duplicated directional-mask storage or direct display-register writes.
-static int32_t hsweepAdvance(int32_t t,int32_t d,int n) {
-  const int64_t v=int64_t(t)+int64_t(d)*n;
-  return v>=INT32_MAX?INT32_MAX:int32_t(v);
+// A tiny scanline-local occupancy slice cache avoids repeated ring lookup
+// and directional mask gathers. No duplicated world/pool storage.
+// All event times are nonnegative, d is positive and n is at most 8.
+// Fast path avoids 64-bit multiply; extreme deltas use bounded uint32 adds.
+static inline int32_t hsweepAdvance(int32_t t,int32_t d,int n) {
+  if(!n)return t;
+  if(n==1)return t>INT32_MAX-d?INT32_MAX:t+d;
+  if(d<=0x0fffffff) {
+    const int32_t inc=d*n;
+    return t>INT32_MAX-inc?INT32_MAX:t+inc;
+  }
+  while(n--) {if(t>INT32_MAX-d)return INT32_MAX;t+=d;}
+  return t;
 }
-static int hsweepRunCount(int32_t t,int32_t d,int32_t limit,int cap) {
+static inline int hsweepRunCount(int32_t t,int32_t d,int32_t limit,int cap) {
   if(t==INT32_MAX || t>limit || cap<=0)return 0;
-  if(cap==1)return 1;
-  const int32_t n=1+(limit-t)/d;
+  const int32_t left=limit-t;
+  if(cap==1 || left<d)return 1;
+  // For ordinary rays d*(cap-1) fits int32; only partial runs need division.
+  if(d<=0x0fffffff) {
+    if(left>=d*(cap-1))return cap;
+    int32_t rem=left;int n=1;
+    if(rem>=(d<<2)){rem-=d<<2;n+=4;}
+    if(rem>=(d<<1)){rem-=d<<1;n+=2;}
+    if(rem>=d)++n;
+    return n;
+  }
+  const int32_t n=1+left/d;
   return n<cap?n:cap;
+}
+
+// Each cached tile is an exact occupancy bitplane at one world Y and one
+// 8x8 X/Z chunk. Reuse it across the horizontal scanline, never across rows.
+static constexpr unsigned HSWEEP_TILE_COUNT=8;
+static_assert(MAX_COLS_XZ<=256,"slice cache key uses byte XZ column coordinates");
+struct HSTile {
+  uint32_t key;
+  const ChunkColumn *col;
+  uint32_t rows[2];
+};
+static constexpr uint32_t HS_UNKNOWN=0x80000000U,HS_OCCUPIED=0x40000000U,HS_KEY=0x3fffffffU;
+static inline unsigned hsGather4(uint32_t v,unsigned bit) {
+  return (((v>>bit)&0x01010101U)*0x01020408U)>>24;
+}
+static inline unsigned hsRowMask(const HSTile &e,int z) {
+  return (e.rows[z>>2]>>((z&3)*8))&255U;
+}
+static inline unsigned hsColMask(const HSTile &e,int x) {
+  return hsGather4(e.rows[0],x)|(hsGather4(e.rows[1],x)<<4);
+}
+static_assert(__builtin_offsetof(SubChunk,vertical_mask)%4==0 && alignof(SubChunk)>=4,"aligned occupancy words");
+static void __attribute__((noinline)) hsBuildTile(HSTile &e,uint32_t key,int cx,int cz,int y) {
+  e.key=key;e.rows[0]=e.rows[1]=0;
+  const auto &c=getRingColumn(cx,cz);
+  e.col=&c;
+  const int layer=y>>3,ly=y&7;
+  if(layer>=active_sub_y || !(c.nonempty_mask&(1U<<layer))) {
+    if(resColumnUnknown(c,layer))e.key|=HS_UNKNOWN;
+    return;
+  }
+  if(!chunkInline(c,layer))resTouchSlot(c.slot_idx[layer]);
+  if(!(chunkYMask(c,layer)&(1U<<ly)))return;
+  e.key|=HS_OCCUPIED;
+  if(chunkInline(c,layer)){e.rows[0]=e.rows[1]=UINT32_MAX;return;}
+  if(!chunkBinaryTag(c,layer)) {
+    // The pool and vertical-mask offset are 4-byte aligned. GNU/Clang
+    // may_alias word reads avoid unaligned loads and strict-alias violations.
+    // All supported firmware, WASM and desktop targets are little-endian.
+    using AliasWord=uint32_t __attribute__((may_alias));
+    const auto *mask=reinterpret_cast<const AliasWord*>(chunkFull(c,layer).vertical_mask);
+    for(int z=0;z<8;++z) {
+      const uint32_t lo=mask[z*2],hi=mask[z*2+1];
+      const unsigned row=hsGather4(lo,ly)|(hsGather4(hi,ly)<<4);
+      e.rows[z>>2]|=row<<((z&3)*8);
+    }
+  } else {
+    // Generic exact binary accessor also supports future binary layouts.
+    const auto &record=chunkBinary(c,layer);
+    for(int z=0;z<8;++z)for(int x=0;x<8;++x)
+      e.rows[z>>2]|=uint32_t((binaryVertical(record,x,z)>>ly)&1U)<<(8*(z&3)+x);
+  }
 }
 
 static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
@@ -25,12 +96,14 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
   const int budget=cfg.max_ray_steps;
   const unsigned bw=active_world_w,bd=active_world_d;
   const bool clouds=cloudsActive();
+  HSTile tiles[HSWEEP_TILE_COUNT];
   auto first=[](int32_t o,int32_t d,int32_t delta)->int32_t {
     if(!d)return INT32_MAX;
     const int32_t frac=o&(FP_ONE-1);
     return int32_t((int64_t(d>0?FP_ONE-frac:frac)*delta)>>FP_SHIFT);
   };
   for(int py=renderRowStart(start,stride);py<render_row_hi;py+=stride) {
+    for(auto &e:tiles)e.key=UINT32_MAX;
     const int ny=VIEW_H/2-py;
     const int32_t dy=fy+ny*uy,bx=fx+ny*ux-SCREEN_W/2*rx,bz=fz+ny*uz-SCREEN_W/2*rz;
     const int sy=dy<0?-1:1;
@@ -56,11 +129,7 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
           LAB_NATIVE_SELECT(base+i,py);LAB_NATIVE_STEPS(0);
         }
         int y=eyeY;int32_t ty=firstY;
-        PoolSlot lastSlot=INVALID_SLOT;
         while(pending && (unsigned)(y-ylo)<=(unsigned)(yhi-ylo)) {
-          // A slab-local proven-empty aligned XZ square can be shared
-          // across packet lanes; the proof never crosses a Y boundary.
-          int ex=-1,ez=-1,es=0;
           uint32_t todo=pending;
           while(todo) {
             const int i=__builtin_ctz(todo);const uint32_t bit=1U<<i;todo&=todo-1;
@@ -75,53 +144,34 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
               int emptySize=0,run=1;
               uint8_t block=0;
               PROF(++prof.visits);
-              if(es && (x&~(es-1))==ex && (z&~(es-1))==ez) {
-                emptySize=es;PROF(++prof.emptyReuse);
+              const unsigned cx=unsigned(x)>>3,cz=unsigned(z)>>3;
+              const uint32_t key=(uint32_t(y)<<16)|(cz<<8)|cx;
+              auto &tile=tiles[(cx+3U*cz+5U*unsigned(y))&(HSWEEP_TILE_COUNT-1)];
+              if((tile.key&HS_KEY)!=key) {
+                hsBuildTile(tile,key,cx,cz,y);
+                LAB_COUNT(3);PROF(++prof.cacheMisses);
+                if(sweep_diagnostics)++sweep_stats.chunk_tests;
+              } else {LAB_COUNT(8);PROF(++prof.cacheHits);}
+              if(tile.key&HS_UNKNOWN) {
+                if(!(holes&bit)) {holes|=bit;resNoteFirstUnknown(cx,cz,layer);}
+                if(unknown_fog) {pending&=~bit;break;}
+                emptySize=8;
+              } else if(!(tile.key&HS_OCCUPIED)) {
+                emptySize=8;LAB_COUNT(9);PROF(++prof.emptyReuse);
               } else {
-                const auto &col=getRingColumn(x>>3,z>>3);
-                LAB_COUNT(3);
-                const bool resident=layer<active_sub_y && (col.nonempty_mask&(1U<<layer));
-                if(!resident) {
-                  const bool unknown=resColumnUnknown(col,layer);
-                  if(unknown) {
-                    if(!(holes&bit)) {holes|=bit;resNoteFirstUnknown(x>>3,z>>3,layer);}
-                    if(unknown_fog) {pending&=~bit;break;}
-                    // Unknown Air may be traversed, but don't cache its proof:
-                    // every lane must record its own first missing region.
-                    emptySize=8;
-                  } else emptySize=es=8;
+                const unsigned row=hsRowMask(tile,lz);
+                LAB_COUNT(0);LAB_COUNT(4);
+                if(row&(1U<<lx)) {
+                  LAB_COUNT(5);block=chunkVoxel(*tile.col,layer,lx,ly,lz);
                 } else {
-                  if(!chunkInline(col,layer) && col.slot_idx[layer]!=lastSlot) {
-                    lastSlot=col.slot_idx[layer];resTouchSlot(lastSlot);
-                  }
-                  for(int size=8;size>=2;size>>=1) {
-                    if(size!=8) {LAB_COUNT(size==4?2:1);LAB_COUNT(4);}
-                    if(sweep_diagnostics)++sweep_stats.chunk_tests;
-                    if(!(chunkCoarse(col,layer,size,lx,lz)&(1U<<ly))) {
-                      emptySize=es=size;
-                      if(sweep_diagnostics)++sweep_stats.chunk_rejects;
-                      break;
-                    }
-                  }
-                  if(!emptySize) {
-                    LAB_COUNT(0);LAB_COUNT(4);
-                    if(chunkVertical(col,layer,lx,lz)&(1U<<ly)) {LAB_COUNT(5);block=chunkVoxel(col,layer,lx,ly,lz);}
-                    else {
-                      // Gather just the requested X or Z line from the
-                      // existing vertical masks, no extra pool bytes.
-                      unsigned occ=0;
-                      for(int k=0;k<8;++k)occ|=((chunkVertical(col,layer,alongX?k:lx,alongX?lz:k)>>ly)&1U)<<k;
-                      const unsigned ahead=occ & (dir>0?(0xffU<<(pos+1)):((1U<<pos)-1));
-                      const int target=ahead?(dir>0?__builtin_ctz(ahead):31-__builtin_clz(ahead)):(dir>0?8:-1);
-                      run=dir>0?target-pos:pos-target;
-                    }
-                    if(sweep_diagnostics)++sweep_stats.fine_cells;
-                  }
+                  // Exact directional run across this Y slice. 4x4/2x2
+                  // square rejection is redundant when the entire line is known.
+                  const unsigned occ=alongX?row:hsColMask(tile,lx);
+                  const unsigned ahead=occ&(dir>0?(0xffU<<(pos+1)):((1U<<pos)-1));
+                  const int target=ahead?(dir>0?__builtin_ctz(ahead):31-__builtin_clz(ahead)):(dir>0?8:-1);
+                  run=dir>0?target-pos:pos-target;
                 }
-                if(es) { // Update alignment only when this cell supplied a proof.
-                  if(emptySize==es && !(layer<active_sub_y && resColumnUnknown(col,layer)))
-                    {ex=x&~(es-1);ez=z&~(es-1);}
-                }
+                if(sweep_diagnostics)++sweep_stats.fine_cells;
               }
               if(block) {
                 const int axis=a.axis;
@@ -145,6 +195,31 @@ static void renderHorizontalSweep(int32_t ox,int32_t oy,int32_t oz,
               if(a.tm>=ty && a.tn>=ty) {
                 if(ty==INT32_MAX) {pending&=~bit;break;}
                 a.t=ty;a.axis=1;++a.steps;PROF(++prof.iterativeEvents);break;
+              }
+              if(emptySize==8) {
+                // Skip a known-empty square until the first square or Y-slab
+                // exit, accounting for both axes and the exact DDA tie order.
+                // Unknown Air is also empty for rendering, but its hole was
+                // recorded before entering this path. Never jump across Y.
+                const int nx=sx>0?8-lx:lx+1,nz=sz>0?8-lz:lz+1;
+                const int32_t ex=hsweepAdvance(a.tm,a.dm,nx-1),ez=hsweepAdvance(a.tn,a.dn,nz-1);
+                const int axis=ty<=ex&&ty<=ez?1:ex<ez?0:2;
+                const int32_t end=axis==1?ty:axis==0?ex:ez;
+                if(end!=INT32_MAX) {
+                  const int cxn=axis==0?nx:hsweepRunCount(a.tm,a.dm,end-1,nx);
+                  const int czn=axis==2?nz:hsweepRunCount(a.tn,a.dn,end-(axis==1),nz);
+                  const int cy=axis==1;
+                  const int crossed=cxn+czn+cy;
+                  if(crossed<=budget-a.steps) {
+                    a.n+=sx*cxn;a.y+=sz*czn;
+                    a.tm=hsweepAdvance(a.tm,a.dm,cxn);a.tn=hsweepAdvance(a.tn,a.dn,czn);
+                    a.t=end;a.axis=axis;a.steps+=crossed;
+                    PROF(prof.batchedEvents+=crossed;prof.iterativeEvents+=crossed);
+                    if(crossed>1){LAB_COUNT(7);if(sweep_diagnostics)sweep_stats.skipped_cells+=crossed-1;}
+                    if(cy)break;
+                    continue;
+                  }
+                }
               }
               if(emptySize) {
                 const int local=pos&(emptySize-1);

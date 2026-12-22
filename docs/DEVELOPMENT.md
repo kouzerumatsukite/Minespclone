@@ -7,6 +7,8 @@
 - **Brainstorm (not scheduled):** [Engine experiments draft](ENGINE_EXPERIMENTS_DRAFT.md) includes a terrain survey, a measured closed-edge comparison for far binary records and a fixed voxel pool proposal with 120-byte units for adaptive subchunk storage. The [surface binary survey plan](ENGINE_EXPERIMENTS_DRAFT.md#surface-binary-and-sparse-exceptions) compares exact overrides and residency at equal RAM.
 - H-Sweep (V64cz): restored 16-lane shared Y-slab renderer with per-lane XZ stepping and aligned square/line rejection; uses existing AoS working buffer, current storage and Fog. Legacy renderer IDs 0–3 preserved; H-Sweep is ID 4. Native and render-lab validation in PR; physical board pending.
 - Render Lab (V64da): free-fly forward sprint is independent of descend, and sky cloud selection uses persistent Off/Fast/Fancy segmented buttons.
+- H-Sweep (VNEXT): scanline-local exact Y-slice cache and batched XZ empty-square exits; [optimization results](HSWEEP_OPTIMIZATION.md).
+
 
 
 
