@@ -1,7 +1,7 @@
----
-title: Apply compact H-Sweep shared cache and Render Lab comparison modes
-summary: H-Sweep uses eight row tiles plus 64 shared packet-start proofs on device; exact slot invalidation and host-only Off/8-row/64-shared plus Plane Off/16-row/Shared selectors.
----
+# V64de — Apply compact H-Sweep shared cache and Render Lab comparison modes
+
+**Timestamp:** 2026-12-22 19:52 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The selected compact history cuts measured packet-start fills from 8,835 to
 178 without changing the textured frame. Device cost is 816 B static RAM
 and unchanged compiler stack frame; NoSDK espemu H-Sweep 174.93 to 180.32

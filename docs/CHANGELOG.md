@@ -1,3 +1,8 @@
+# V64de — Apply compact H-Sweep shared cache and Render Lab comparison modes
+**Timestamp:** 2026-12-22 19:52 WITA (UTC+08:00)
+H-Sweep uses eight row tiles plus 64 shared packet-start proofs on device; exact slot invalidation and host-only Off/8-row/64-shared plus Plane Off/16-row/Shared selectors.
+Details: [V64de_hsweep-cache-carryover.md](version_history/V64de_hsweep-cache-carryover.md)
+
 # V64dd — Measure Plane SoA and AoS ring-column pointer caches
 **Timestamp:** 2026-12-22 17:43 WITA (UTC+08:00)
 Document ten cache/wrap candidates and real NoSDK espemu results; retain the existing cache because reducing ring lookups did not materially improve frame time.
