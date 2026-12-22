@@ -28,6 +28,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ## 2. Active work
 
+- [R64 storage benchmark](LUNA_R64_BENCHMARK.md) compares the pinned R55 store with isolated R64 prototypes. R55 remains the production default pending device measurements.
+
 - Adaptive view distance engine foundation is implemented on the host.
   [Engine handoff](VIEW_DISTANCE_ENGINE.md) records memory estimates, baseline
   measurements and pending firmware and hardware validation. Preset selection
