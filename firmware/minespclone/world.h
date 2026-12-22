@@ -516,6 +516,153 @@ static PoolSlot poolTakeFor(const uint8_t raw[256], int reserve) {
   return slot;
 }
 
+// Exact binary records are opt-in until device performance is measured. Tags
+// retain the original pair-index width even on the 252-pair ESP8266 pool.
+static bool world_binary_pool_enabled = false;
+struct alignas(4) BinarySubChunk {
+  uint8_t bits[64], y4[4], y2[16], y_summary, l3, pal[2], padding[32];
+};
+static_assert(sizeof(BinarySubChunk)==POOL_HALF_BYTES,"binary record must fit one unit");
+// Both palette IDs are bytes. The live raw/save codec still supports 0..15.
+template<class VoxelAt>
+static void binaryStoreFrom(BinarySubChunk &b,VoxelAt voxelAt,uint8_t a,uint8_t c) {
+  memset(&b,0,sizeof b); b.pal[0]=a; b.pal[1]=c;
+  for(int i=0;i<512;++i) {
+    const uint8_t id=voxelAt(i); const int x=i&7,z=(i>>3)&7,y=i>>6;
+    const uint8_t bit=(uint8_t)(1U<<y);
+    if(a!=c && id==c) b.bits[z*8+x]|=bit;
+    if(id) { b.y4[(z>>2)*2+(x>>2)]|=bit; b.y2[(z>>1)*4+(x>>1)]|=bit; b.y_summary|=bit; b.l3=1; }
+  }
+}
+static void binaryStore(BinarySubChunk &b,const uint8_t raw[256],uint8_t a,uint8_t c) {
+  binaryStoreFrom(b,[&](int i){return rawVoxelAt(raw,i);},a,c);
+}
+static inline uint8_t binaryVoxel(const BinarySubChunk &b,int x,int y,int z) {
+  return b.pal[(b.bits[z*8+x]>>y)&1U];
+}
+static inline uint8_t binaryVertical(const BinarySubChunk &b,int x,int z) {
+  if(b.pal[0] && b.pal[1]) return 255;
+  return b.pal[0] ? (uint8_t)~b.bits[z*8+x] : b.bits[z*8+x];
+}
+static inline uint16_t chunkHalf(const ChunkColumn& c,int sy) {
+  return (uint16_t)(2U*c.slot_idx[sy]+chunkBinaryTag(c,sy));
+}
+static inline BinarySubChunk *binaryHalf(uint16_t h) {
+  return (BinarySubChunk*)poolHalfBytes(h);
+}
+static inline const BinarySubChunk& chunkBinary(const ChunkColumn& c,int sy) {
+  return *binaryHalf(chunkHalf(c,sy));
+}
+static inline const SubChunk& chunkFull(const ChunkColumn& c,int sy) {
+  return subchunk_pool[c.slot_idx[sy]];
+}
+static inline uint8_t chunkVoxel(const ChunkColumn& c,int sy,int x,int y,int z) {
+  return chunkBinaryTag(c,sy) ? binaryVoxel(chunkBinary(c,sy),x,y,z)
+                              : subchunkGetVoxel(&chunkFull(c,sy),x,y,z);
+}
+static inline uint8_t chunkYMask(const ChunkColumn& c,int sy) {
+  return chunkBinaryTag(c,sy)?chunkBinary(c,sy).y_summary:chunkFull(c,sy).y_summary;
+}
+static inline uint8_t chunkVertical(const ChunkColumn& c,int sy,int x,int z) {
+  return chunkBinaryTag(c,sy)?binaryVertical(chunkBinary(c,sy),x,z):chunkFull(c,sy).vertical_mask[z*8+x];
+}
+static inline uint8_t chunkCoarse(const ChunkColumn& c,int sy,int size,int x,int z) {
+  if(chunkBinaryTag(c,sy)) {
+    const auto &b=chunkBinary(c,sy);
+    return size==8?b.y_summary:size==4?b.y4[(z>>2)*2+(x>>2)]:b.y2[(z>>1)*4+(x>>1)];
+  }
+  const auto &b=chunkFull(c,sy);
+  return size==8?b.y_summary:size==4?b.y4[(z>>2)*2+(x>>2)]:b.y2[(z>>1)*4+(x>>1)];
+}
+static inline bool chunkExtended(const ChunkColumn& c,int sy) {
+  return !chunkBinaryTag(c,sy) && chunkFull(c,sy).hi!=0;
+}
+static void chunkUnpack(const ChunkColumn& c,int sy,uint8_t raw[256]) {
+  if(!chunkBinaryTag(c,sy)) { subchunkUnpack(&chunkFull(c,sy),raw); return; }
+  const auto &b=chunkBinary(c,sy);
+  for(int i=0;i<256;++i) {
+    int x=(i*2)&7,z=(i>>2)&7,y=i>>5;
+    raw[i]=(uint8_t)(binaryVoxel(b,x,y,z)|(binaryVoxel(b,x+1,y,z)<<4));
+  }
+}
+static bool chunkMatchesRaw(const ChunkColumn& c,int sy,const uint8_t raw[256]) {
+  if(!chunkBinaryTag(c,sy)) return subchunkMatchesRaw(&chunkFull(c,sy),raw);
+  const auto &b=chunkBinary(c,sy);
+  for(int i=0;i<512;++i)
+    if(binaryVoxel(b,i&7,i>>6,(i>>3)&7)!=rawVoxelAt(raw,i))return false;
+  return true;
+}
+static inline void chunkBumpRevision(PoolSlot slot) {
+#if defined(ENGINE_BROWSER_LIMITS)
+  planeSlotRevision[slot]=++planeNextSlotRevision; // conservative: invalidates both siblings
+#else
+  (void)slot;
+#endif
+}
+static inline void chunkWriteBinary(ChunkColumn &col,int sy,uint16_t half,const uint8_t raw[256],uint8_t a,uint8_t b) {
+  binaryStore(*binaryHalf(half),raw,a,b);
+  col.slot_idx[sy]=(PoolSlot)((half-1)>>1);
+  chunkSetBinaryTag(col,sy,(uint8_t)(1+((half-1)&1)));
+  chunkBumpRevision(col.slot_idx[sy]);
+}
+// Assign a record only on success. The caller publishes residency/dirty bits.
+static bool chunkTakeRecord(ChunkColumn &col,int sy,const uint8_t raw[256],int reserve) {
+  uint8_t pal[4]={}; const int kinds=world_binary_pool_enabled?rawKinds(raw,pal):5;
+  if(world_binary_pool_enabled && kinds<=2) {
+    if(!poolHalfFree() && poolFreeCount()<=reserve) return false;
+    const uint16_t half=poolHalfTake(); if(!half) return false;
+    chunkWriteBinary(col,sy,half,raw,pal[0],kinds==1?pal[0]:pal[1]);
+    return true;
+  }
+  const PoolSlot slot=poolTakeFor(raw,reserve);
+  if(slot==INVALID_SLOT)return false;
+  col.slot_idx[sy]=slot; chunkSetBinaryTag(col,sy,0);
+  return true;
+}
+static void chunkReleaseRecord(ChunkColumn &col,int sy) {
+  const PoolSlot slot=col.slot_idx[sy];
+  if(slot<active_pool_slots) {
+    if(chunkBinaryTag(col,sy)) { poolHalfRelease(chunkHalf(col,sy)); chunkBumpRevision(slot); }
+    else poolReleaseSub(slot);
+  }
+  col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
+}
+static bool chunkReplaceRecord(ChunkColumn &col,int sy,const uint8_t raw[256],int reserve) {
+  const PoolSlot slot=col.slot_idx[sy]; const uint8_t tag=chunkBinaryTag(col,sy);
+  uint8_t pal[4]={}; const int kinds=(tag || world_binary_pool_enabled)?rawKinds(raw,pal):5;
+  if(tag) {
+    if(kinds<=2) {
+      chunkWriteBinary(col,sy,chunkHalf(col,sy),raw,pal[0],kinds==1?pal[0]:pal[1]);
+      return true;
+    }
+    const unsigned w=slot>>5; const uint32_t bit=1U<<(slot&31);
+    // Pure packed growth can claim its unowned sibling without any allocation
+    // or failure point. Extended growth stages a separate pair + overflow.
+    if(kinds<=4 && !(pool_half_used_words[2-tag][w]&bit)) {
+      pool_half_used_words[tag-1][w]&=~bit; --pool_halves_used;
+      pool_split_words[w]&=~bit;
+      chunkSetBinaryTag(col,sy,0); subchunk_pool[slot].hi=0;
+      return subchunkStore(&subchunk_pool[slot],raw);
+    }
+    // Allocate the replacement first: failure leaves owner, payload and dirty bit intact.
+    const uint16_t oldHalf=chunkHalf(col,sy);
+    const PoolSlot replacement=poolTakeFor(raw,reserve);
+    if(replacement==INVALID_SLOT)return false;
+    col.slot_idx[sy]=replacement; chunkSetBinaryTag(col,sy,0);
+    poolHalfRelease(oldHalf); chunkBumpRevision(slot);
+    return true;
+  }
+  if(world_binary_pool_enabled && kinds<=2) {
+    SubChunk &old=subchunk_pool[slot];
+    if(old.hi) poolHalfRelease(old.hi);
+    const unsigned w=slot>>5; const uint32_t bit=1U<<(slot&31);
+    pool_split_words[w]|=bit; pool_half_used_words[0][w]|=bit; ++pool_halves_used;
+    chunkWriteBinary(col,sy,(uint16_t)(2U*slot+1),raw,pal[0],kinds==1?pal[0]:pal[1]);
+    return true;
+  }
+  return subchunkStore(&subchunk_pool[slot],raw);
+}
+
 static inline int32_t worldRegionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;}
 static void worldLogRegionAccess(int32_t gx,int32_t gz);
 static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,int32_t rx,int32_t rz,PoolSlot slot);
@@ -660,6 +807,8 @@ static void worldPrintChunksStatus() {
   platformLog("[CHUNKS] pool used=%d free=%d/%d heap=%lu B player=%.2f,%.2f,%.2f\n",
     active_pool_slots-poolFreeCount(),poolFreeCount(),active_pool_slots,
     (unsigned long)platformFreeHeap(),player.x,player.y,player.z);
+  platformLog("[CHUNKS] units used=%d/%d free-whole-pairs=%d binary=%s\n",
+    2*active_pool_slots-poolFreeHalves(),2*active_pool_slots,poolFreeCount(),world_binary_pool_enabled?"on":"off");
   platformLog("[CHUNKS] load-failed=%u retry-interval=%lu ms victim-blocks=%u\n",
     (unsigned)world_fail_count,(unsigned long)world_retry_interval_ms,(unsigned)world_victim_blocks);
   resReport(false);
@@ -678,7 +827,7 @@ static bool worldCommandTokenEq(const char *a,const char *b) {
 
 static const char* const worldCommandPaths[] = {
   "help", "set", "set player", "set player noclip", "set player freefly",
-  "set chunks", "set chunks freeze", "set chunks status", "tp"
+  "set chunks", "set chunks freeze", "set chunks status", "set chunks binary", "tp"
 };
 static const unsigned worldCommandPathCount = sizeof(worldCommandPaths)/sizeof(worldCommandPaths[0]);
 static void worldPrintCommandHelp(const char* path) {
@@ -696,7 +845,7 @@ static void worldPrintCommandHelp(const char* path) {
     platformLog("/set player commands:\n  noclip <true|false>\n  freefly <true|false>\n"); return;
   }
   if(worldCommandTokenEq(normalized,"set chunks")) {
-    platformLog("/set chunks commands:\n  freeze <true|false>\n  status\n"); return;
+    platformLog("/set chunks commands:\n  freeze <true|false>\n  binary <true|false>\n  status\n"); return;
   }
   if(worldCommandTokenEq(normalized,"help")) {
     platformLog("Usage: /help [command path]\n"); return;
@@ -720,6 +869,13 @@ static void worldHandleConsoleCommand(char *line) {
   if (n==3 && worldCommandTokenEq(t0,"set") &&
       worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"status")) {
     worldPrintChunksStatus(); return;
+  }
+  if(n==4 && worldCommandTokenEq(t0,"set") && worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"binary")) {
+    if(worldCommandTokenEq(t3,"true")) world_binary_pool_enabled=true;
+    else if(worldCommandTokenEq(t3,"false")) world_binary_pool_enabled=false;
+    else { platformLog("[CMD] ERR expected true or false\n"); return; }
+    platformLog("[CMD] OK binary pool=%s (new loads/edits; existing records remain valid)\n",world_binary_pool_enabled?"true":"false");
+    return;
   }
   if (n==4 && worldCommandTokenEq(t0,"set") &&
       worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"freeze")) {
@@ -803,7 +959,7 @@ static void rebuildRenderYBounds() {
   for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx) {
     const ChunkColumn &col=world_cols[(cz) * active_cols_xz + (cx)];
     for(int sy=0;sy<active_world_h/8;++sy) if(col.nonempty_mask&(1U<<sy))
-      mask |= uint32_t(subchunk_pool[col.slot_idx[sy]].y_summary)<<(sy*8);
+      mask |= uint32_t(chunkYMask(col,sy))<<(sy*8);
   }
   // An empty scene is safe with any bounds; retain full bounds for simplicity.
   if(mask) {render_ylo=__builtin_ctz(mask); render_yhi=31-__builtin_clz(mask);}
@@ -824,7 +980,7 @@ static uint8_t worldGetVoxel(int x, int y, int z) {
   // physics must not expose it until residency is fully committed as DATA.
   if (chunkSubChunkResidency(col, sy) != SUBCHUNK_RESIDENT_DATA) return BLOCK_AIR;
   if (((col.nonempty_mask >> sy) & 1U) == 0) return BLOCK_AIR;
-  return subchunkGetVoxel(&subchunk_pool[col.slot_idx[sy]], x & 7, y & 7, z & 7);
+  return chunkVoxel(col,sy,x&7,y&7,z&7);
 }
 
 // Query the logical knowledge state independently of whether a voxel slab is
@@ -857,46 +1013,36 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   if (!reserve_guard && !chunkSubChunkIsResident(col, sy)) return false;
   bool allocated = ((col.nonempty_mask >> sy) & 1U) != 0;
 
-  if (!allocated) {
-    if (id == BLOCK_AIR) return true;
-    int free_count = poolFreeCount();
-    if (reserve_guard && free_count <= RESERVED_EDIT_SLOTS) return false;
-    if (poolFreeCount() == 0) return false;
-    PoolSlot slot = poolTake();
-    if(slot==INVALID_SLOT)return false;
-    memset(&subchunk_pool[slot], 0, sizeof(SubChunk));
-    col.slot_idx[sy] = slot;
-    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    worldLogSlotEvent("allocated-edit",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
-    col.nonempty_mask |= (1U << sy);
-  }
-
-  SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
-  {  // V64at: edit the raw voxels and pack them again (a 5th kind takes a half slot)
-    RawSubChunk raw;
-    subchunkUnpack(sc, raw.voxels);
-    subchunkSetVoxelRaw(&raw, x & 7, y & 7, z & 7, id);
-    if (!subchunkStore(sc, raw.voxels)) {
-      platformLog("[chunk] edit refused at %d,%d,%d: a 5th block kind needs a half slot and the pool has none\n", x, y, z);
+  if(id>=BLOCK_COUNT) return false; // current R55 raw voxel domain is 4-bit
+  if(!allocated && id==BLOCK_AIR) return true;
+  RawSubChunk raw={};
+  if(allocated) chunkUnpack(col,sy,raw.voxels);
+  subchunkSetVoxelRaw(&raw,x&7,y&7,z&7,id);
+  subchunkRebuildPyramid(&raw);
+  if(!raw.l3) {
+    if(allocated) {
+      const PoolSlot slot=col.slot_idx[sy];
+      const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+      worldLogSlotEvent("released-empty",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
+      chunkReleaseRecord(col,sy);
+    }
+    col.nonempty_mask&=~(1U<<sy);
+    chunkSetSubChunkResidency(col,sy,SUBCHUNK_RESIDENT_EMPTY);
+  } else {
+    const int reserve=reserve_guard?RESERVED_EDIT_SLOTS:0;
+    if(allocated ? !chunkReplaceRecord(col,sy,raw.voxels,reserve)
+                 : !chunkTakeRecord(col,sy,raw.voxels,reserve)) {
+      platformLog("[chunk] edit refused at %d,%d,%d: pool cannot fit replacement\n",x,y,z);
       return false;
     }
+    if(!allocated) {
+      const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
+      worldLogSlotEvent("allocated-edit",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),col.slot_idx[sy]);
+    }
+    col.nonempty_mask|=1U<<sy;
+    chunkSetSubChunkResidency(col,sy,SUBCHUNK_RESIDENT_DATA);
   }
-
-  if (!reserve_guard) {
-    col.dirty |= 1U << sy;
-  }
-
-  if (sc->l3 == 0) {
-    PoolSlot slot = col.slot_idx[sy];
-    const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    if(slot<active_pool_slots)worldLogSlotEvent("released-empty",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
-    poolReleaseSub(slot);
-    col.slot_idx[sy] = INVALID_SLOT;
-    col.nonempty_mask &= ~(1U << sy);
-    chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
-  } else {
-    chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
-  }
+  if(!reserve_guard)col.dirty|=1U<<sy;
   return true;
 }
 
@@ -983,8 +1129,8 @@ static bool unloadSubChunk(int cx, int sy, int cz) {
   if ((col.nonempty_mask >> sy) & 1U) {
     PoolSlot slot = col.slot_idx[sy];
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-    if(slot<active_pool_slots){worldLogSlotEvent("released",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);poolReleaseSub(slot);}
-    col.slot_idx[sy] = INVALID_SLOT;
+    if(slot<active_pool_slots)worldLogSlotEvent("released",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
+    chunkReleaseRecord(col,sy);
     col.nonempty_mask &= ~(1U << sy);
   }
   // DIRTY is deliberately independent: saveColumnIfDirty() must have cleared
@@ -1019,12 +1165,11 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
   (void)cx; (void)cz;
   const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
   if(staged.l3){
-    PoolSlot slot=poolTakeFor(staged.voxels,RESERVED_EDIT_SLOTS);   // V64at: packed, or a slot and a half
-    if(slot==INVALID_SLOT){
+    if(!chunkTakeRecord(col,sy,staged.voxels,RESERVED_EDIT_SLOTS)){
       chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
       platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
     }
-    col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+    const PoolSlot slot=col.slot_idx[sy];col.nonempty_mask|=1U<<sy;
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
     const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
     worldPoolRecordPhysicsRequest(slot, request_source);
@@ -1034,7 +1179,7 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
       (unsigned long)(platformMicros()-loadStarted));
     worldLogSlotEvent("generated",gx,sy,gz,rx,rz,slot);
   } else {
-    col.slot_idx[sy]=INVALID_SLOT;
+    col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
     col.nonempty_mask &= (uint8_t)~(1U<<sy);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
     worldPoolDiagRecordLoad(gx, sy, gz);
@@ -1224,12 +1369,11 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
       if(status==1){
         bool occupied=false;for(unsigned i=0;i<256;++i)if(raw[i]){occupied=true;break;}
         if(occupied){
-          PoolSlot slot=poolTakeFor(raw,RESERVED_EDIT_SLOTS);   // V64at: packed, or a slot and a half
-          if(slot==INVALID_SLOT){
+          if(!chunkTakeRecord(col,sy,raw,RESERVED_EDIT_SLOTS)){
             chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
             platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
           }
-          col.slot_idx[sy]=slot;col.nonempty_mask|=1U<<sy;
+          const PoolSlot slot=col.slot_idx[sy];col.nonempty_mask|=1U<<sy;
           chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
           const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
           worldPoolRecordPhysicsRequest(slot, request_source);
@@ -1240,7 +1384,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
             request_source, recent_reload ? 1U : 0U, (unsigned long)(platformMicros()-loadStarted));
           worldLogSlotEvent("loaded",gx,sy,gz,rx,rz,slot);
         } else {
-          col.slot_idx[sy]=INVALID_SLOT;
+          col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
           col.nonempty_mask &= (uint8_t)~(1U<<sy);
           chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
           worldPoolDiagRecordLoad(gx, sy, gz);
@@ -1253,7 +1397,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
   }
 
   if ((res_features & RES_F_PREDICT) && resPredictEmpty(cx, sy, cz)) {   // V64c (R2): above anything the generator can place here, no stored record
-    col.slot_idx[sy]=INVALID_SLOT;
+    col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
     col.nonempty_mask &= (uint8_t)~(1U<<sy);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
     worldPoolDiagRecordLoad(gx, sy, gz);
@@ -1791,7 +1935,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
     // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
     int free_count = poolFreeCount();
-    if (free_count <= EMERGENCY_MIN_FREE_SLOTS) {
+    if (free_count <= EMERGENCY_MIN_FREE_SLOTS && !(world_binary_pool_enabled && poolHalfFree())) {
       const bool evicted = view_evict
         ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "pool-reserve", request_source)   // V64e (R4)
         : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source);
@@ -2121,6 +2265,7 @@ static bool resetPoolAndGrid() {
   worldPoolDiagReset();
   for (int cz = 0; cz < active_cols_xz; cz++) {
     for (int cx = 0; cx < active_cols_xz; cx++) {
+      world_cols[(cz) * active_cols_xz + (cx)].binary_tags = 0;
       world_cols[(cz) * active_cols_xz + (cx)].nonempty_mask = 0;
       world_cols[(cz) * active_cols_xz + (cx)].dirty = 0;
       world_cols[(cz) * active_cols_xz + (cx)].residency = 0;

@@ -24,6 +24,7 @@
 const STATES=[
   {id:'failed',  label:'Load failed, retrying', color:'#ff5d5d', test:v=>(v&8)!==0,  fill:.50, edge:.95},
   {id:'loading', label:'Loading',               color:'#f2c94c', test:v=>(v&3)===1, fill:.50, edge:.95},
+  {id:'binary', label:'Loaded, binary', color:'#e7c86a', test:(v,formats)=>formats&&(v&3)===3&&(v&512)!==0, fill:.30, edge:.7, blocks:true},
   {id:'compact', label:'Loaded, compact',       color:'#5fbf6f', test:(v,formats)=>formats&&(v&3)===3&&(v&96)===32, fill:.28, edge:.6, blocks:true},
   {id:'extended',label:'Loaded, extended',      color:'#df88ae', test:(v,formats)=>formats&&(v&3)===3&&(v&96)===96, fill:.36, edge:.8, blocks:true},
   {id:'data',    label:'Loaded, has blocks',     color:'#5fbf6f', test:v=>(v&3)===3, fill:.28, edge:.6, blocks:true},
@@ -213,7 +214,7 @@ function createChunkInspector(lab,els,storage){
   try{const saved=JSON.parse(storage&&storage.getItem(STORAGE_KEY)||'null');if(saved&&typeof saved==='object')for(const k of Object.keys(view))if(typeof saved[k]===typeof view[k])view[k]=saved[k];}catch(e){}
   view.pitch=clampOrbitPitch(view.pitch);
   // The old single Loaded filter applies to both types until changed separately.
-  if(view.hidden.data)for(const id of ['compact','extended'])if(!(id in view.hidden))view.hidden[id]=true;
+  if(view.hidden.data)for(const id of ['binary','compact','extended'])if(!(id in view.hidden))view.hidden[id]=true;
   if(view.renderer!=='2d')view.renderer='webgl';
   if(!['none','low','high','plane'].includes(view.cut))view.cut='none';
   if(!['x','y','z'].includes(view.cutAxis))view.cutAxis='z';
@@ -242,7 +243,7 @@ function createChunkInspector(lab,els,storage){
 
   const hasFormats=()=>!!(snap&&snap.ram);
   const stateOf=v=>{const formats=hasFormats();for(let i=0;i<STATES.length;i++)if(STATES[i].test(v,formats))return i;return STATES.length-1;};
-  const hiddenFormatMask=()=>Number(!!view.hidden.data)+2*Number(!!view.hidden.compact)+4*Number(!!view.hidden.extended);
+  const hiddenFormatMask=()=>Number(!!view.hidden.data)+2*Number(!!view.hidden.compact)+4*Number(!!view.hidden.extended)+8*Number(!!view.hidden.binary);
   // Cutaway (V63ha), as in map.html: keep the cells on one side of a plane across X, Y or Z, or only that plane.
   const cutMax=()=>snap&&snap.cols?(view.cutAxis==='y'?snap.subY:snap.cols)-1:0;
   // The cut as a chunk coordinate in the world (X and Z add the streaming offset), e.g. "Z 16".
@@ -265,7 +266,7 @@ function createChunkInspector(lab,els,storage){
     for(let cz=0;cz<n;cz++)for(let cx=0;cx<n;cx++)for(let y=0;y<sy;y++){
       const i=(cz*n+cx)*sy+y,v=snap.cells[i];if((v&3)!==3)continue;
       const a=lab.chunkVoxels(cx,y,cz);if(!a)continue;arr[i]=a;
-      h=Math.imul(h^i,16777619);for(let k=0;k<512;k++)h=Math.imul(h^a[k],16777619);
+      h=Math.imul(h^i^(v&608),16777619);for(let k=0;k<512;k++)h=Math.imul(h^a[k],16777619);
     }
     voxCells={base,arr,hash:h>>>0};
   }
@@ -518,7 +519,7 @@ function createChunkInspector(lab,els,storage){
       }
       if(legend.dataset)legend.dataset.built='1';
     }
-    for(const b of legend.querySelectorAll('button')){const id=b.dataset.state;b.hidden=id==='data'?hasFormats()&&counts.data===0:(id==='compact'||id==='extended')&&!hasFormats();b.setAttribute('aria-pressed',String(!view.hidden[id]));b.title=(view.hidden[id]?'Show ':'Hide ')+b.querySelector('.chunk-key-label').textContent.toLowerCase();b.querySelector('.chunk-key-count').textContent=counts[id]??0;}
+    for(const b of legend.querySelectorAll('button')){const id=b.dataset.state;b.hidden=id==='data'?hasFormats()&&counts.data===0:(id==='binary'||id==='compact'||id==='extended')&&!hasFormats();b.setAttribute('aria-pressed',String(!view.hidden[id]));b.title=(view.hidden[id]?'Show ':'Hide ')+b.querySelector('.chunk-key-label').textContent.toLowerCase();b.querySelector('.chunk-key-count').textContent=counts[id]??0;}
   }
 
   function describe(v){const s=STATES[stateOf(v)].label,m=MARKS.filter(k=>k.test(v)).map(k=>k.label.toLowerCase());return s+(m.length?' · '+m.join(', '):'');}
@@ -545,6 +546,8 @@ function createChunkInspector(lab,els,storage){
 RAM · ${ramBytes(r.allocated)} allocated / ${ramBytes(r.linearBytes)} total WASM memory`
       + `
 Pool: ${ramBytes(r.poolOccupied)} occupied / ${ramBytes(r.poolAllocated)} allocated`
+      + (r.binary ? ` · ${count(r.binary)} binary × ${ramBytes(r.binaryBytes)}` : '')
+      + (r.unitCapacity ? ` · ${r.unitUsed}/${r.unitCapacity} units · ${r.freePairs} free pairs` : '')
       + ` · ${count(r.compact)} compact × ${ramBytes(r.compactBytes)} · ${count(r.extended)} extended × ${ramBytes(r.extendedBytes)}`
       + `
 Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(r.otherAllocations)} · WASM static, stack & reserve: ${ramBytes(r.staticStackReserved)}`;
@@ -558,7 +561,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     const c=centers[hover];
     if(c){
       text+=`\nChunk (${c.cx+(s.offsetX>>3)}, ${c.sy}, ${c.cz+(s.offsetZ>>3)}), window cell (${c.cx}, ${c.sy}, ${c.cz}): ${describe(c.v)}`;
-      if(s.ram&&(c.v&3)===3&&(c.v&32))text+=` · ${ramBytes((c.v&64)?s.ram.extendedBytes:s.ram.compactBytes)} of pool`;
+      if(s.ram&&(c.v&3)===3&&(c.v&32))text+=` · ${ramBytes((c.v&512)?s.ram.binaryBytes:(c.v&64)?s.ram.extendedBytes:s.ram.compactBytes)} of pool`;
     }
     else text+='\nHover a chunk for its state. Wheel or pinch zooms, drag orbits, right drag, Shift + drag or two fingers pan, double click resets.';
     details.textContent=text;

@@ -82,9 +82,10 @@ static void memViewBuild(uint8_t page, MemRowList& L) {
     const uint32_t poolBytes = (uint32_t)allocated_pool_capacity * (uint32_t)sizeof(SubChunk);
     if (!subchunk_pool) { MemRow* m = L.text(platformFlashP("No world loaded"), MEM_C_WHITE); (void)m; }
     L.bar(platformFlashP("Chunk pool"), poolBytes, heapTotal, MEM_C_GREEN);
-    MemRow* m = L.text(platformFlashP("Slots used"));
-    if (m) platformSnprintf(m->value, sizeof m->value, "%d / %d", subchunk_pool ? active_pool_slots - poolFreeCount() : 0, active_pool_slots);
-    L.bytes(platformFlashP("Slot size"), (uint32_t)sizeof(SubChunk));
+    MemRow* m = L.text(platformFlashP("Units (120 B)"));
+    if (m) platformSnprintf(m->value, sizeof m->value, "%d / %d", subchunk_pool ? 2*active_pool_slots-poolFreeHalves() : 0, 2*active_pool_slots);
+    m=L.text(platformFlashP("Free pairs"));
+    if(m) platformSnprintf(m->value,sizeof m->value,"%d / %d",subchunk_pool?poolFreeCount():0,active_pool_slots);
     L.bar(platformFlashP("Region cache"), (uint32_t)regionstore::cacheBytes(), heapTotal, MEM_C_CYAN);
     L.bar(platformFlashP("Grey reserve"), pool_display_reserve, heapTotal, MEM_C_ORANGE);
     // V64a (R0): residency metrics (residency.h); the same numbers as the [RESIDENCY] serial line

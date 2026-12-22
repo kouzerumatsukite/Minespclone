@@ -481,6 +481,18 @@ static inline int IRAM_TIER2 hddaEmptySize(const SubChunk &sc, int x, int y, int
   return 0;
 }
 
+static inline int hddaChunkEmptySize(const ChunkColumn &col,int sy,int x,int y,int z) {
+  if(!chunkBinaryTag(col,sy))return hddaEmptySize(chunkFull(col,sy),x,y,z);
+  const auto &sc=chunkBinary(col,sy);
+  if(!sc.y_summary)return 8;
+  LAB_COUNT(2); LAB_COUNT(4);
+  if(!(sc.y4[((z>>2)<<1)|(x>>2)]&(0x0FU<<(y&4))))return 4;
+  LAB_COUNT(1); LAB_COUNT(4);
+  if(!(sc.y2[((z>>1)<<2)|(x>>1)]&(0x03U<<(y&6))))return 2;
+  LAB_COUNT(0); LAB_COUNT(4);
+  return (binaryVertical(sc,x,z)&(1U<<y))?0:1;
+}
+
 // V41: merged 8-cube fast path. All arithmetic is bounded 32-bit.
 struct CubeExit { int count[3]; int axis; int32_t dist; };
 static inline int IRAM_TIER2 cubeCount8(int32_t t,int32_t d,int32_t limit) {
@@ -699,7 +711,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         if ((col.nonempty_mask >> sy) & 1U) {
           const PoolSlot slot = col.slot_idx[sy];
           if (slot != res_last) { res_last = slot; resTouchSlot(slot); }
-          size = hddaEmptySize(subchunk_pool[slot], vx & 7, ly, vz & 7);
+          size = hddaChunkEmptySize(col,sy,vx&7,ly,vz&7);
         } else if (resColumnUnknown(col, sy)) {   // V64b (R1): unloaded space
           if (!res_hole) { res_hole = true; resNoteHole(); resNoteFirstUnknown(cx, cz, sy); }
           if (unknown_fog && !out_hit) goto ray_miss;   // Fog: stop here, sky / fog colour
@@ -745,9 +757,8 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
         continue;
       }
 
-      const SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
       LAB_COUNT(5);
-      const uint8_t block = subchunkGetVoxel(sc, vx & 7, ly, vz & 7);
+      const uint8_t block = chunkVoxel(col,sy,vx&7,ly,vz&7);
 
       if (block != BLOCK_AIR) {
         const bool glass_cutout = (!out_hit && block == BLOCK_GLASS && render_style == RS_TEXTURE);
@@ -963,8 +974,7 @@ static inline uint32_t sweepOccupancy(const ChunkColumn &col, int lx, int lz) {
   while (resident) {
     const int sy = __builtin_ctz(resident);
     resident &= resident - 1;
-    const SubChunk *sc = &subchunk_pool[col.slot_idx[sy]];
-    mask |= (uint32_t)sc->vertical_mask[(lz << 3) | lx] << (sy * 8);
+    mask |= (uint32_t)chunkVertical(col,sy,lx,lz) << (sy * 8);
   }
   return mask;
 }
@@ -1071,8 +1081,7 @@ static inline uint32_t sweepChunkY(const ChunkColumn &col, int size, int lx, int
   uint32_t mask = 0, bits = col.nonempty_mask;
   while (bits) {
     int sy = __builtin_ctz(bits); bits &= bits-1;
-    const SubChunk &sc = subchunk_pool[col.slot_idx[sy]];
-    const uint8_t summary = size == 8 ? sc.y_summary : size == 4 ? sc.y4[(lz >> 2)*2 + (lx >> 2)] : sc.y2[(lz >> 1)*4 + (lx >> 1)];
+    const uint8_t summary=chunkCoarse(col,sy,size,lx,lz);
     mask |= (uint32_t)summary << (sy*8);
   }
   return mask;
@@ -1310,8 +1319,7 @@ static void sweepColumn(int32_t ox, int32_t oy, int32_t oz,
                 --remaining;
                 break;
               }
-              const SubChunk *sc = &subchunk_pool[col.slot_idx[vy>>3]];
-              const uint8_t block = subchunkGetVoxel(sc,vx&7,vy&7,vz&7);
+              const uint8_t block = chunkVoxel(col,vy>>3,vx&7,vy&7,vz&7);
               const bool glass_cutout = (block == BLOCK_GLASS && render_style == RS_TEXTURE);
               if (glass_cutout) {
                 const int dir_sign = hitAxis == 0 ? sx : (hitAxis == 1 ? (slope < 0 ? -1 : 1) : sz);
@@ -1827,16 +1835,16 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 #endif
                 PROF(if(empty) ++prof.emptyReuse);
                 if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);}
-                const SubChunk *sc=nullptr;
+                bool residentRecord=false;
                 if(!empty) {
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
-                  if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
+                  residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
                   LAB_COUNT(3);
-                  if(sc && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
-                  const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
+                  if(residentRecord && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
+                  const int size=residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,lanes.t[i],size,lanes.t[i],0);
                   PROF(++prof.size[size]);
-                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!sc && resColumnUnknown(*col,y>>3);}
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!residentRecord && resColumnUnknown(*col,y>>3);}
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(size && carry) planeRowCarry.rememberEmpty(x,y,z,size,emptyUnknown);
                   if(size && edgeRevision) planeEdgeHistory.rememberEmpty(x,y,z,size,emptyUnknown,edgeRevision);
@@ -1844,8 +1852,8 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
                 // hddaEmptySize()==0 already proves this voxel occupied.
-                if(!empty && sc) {
-                  LAB_COUNT(5);block=subchunkGetVoxel(sc,lx,ly,lz);
+                if(!empty && residentRecord) {
+                  LAB_COUNT(5);block=chunkVoxel(*col,y>>3,lx,ly,lz);
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(block && carry) planeRowCarry.rememberMaterial(x,y,z,block);
                   if(block && edgeRevision) planeEdgeHistory.rememberMaterial(x,y,z,block,edgeRevision);
@@ -2172,16 +2180,16 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 #endif
                 PROF(if(empty) ++prof.emptyReuse);
                 if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,a.t,emptySize,a.t,0);}
-                const SubChunk *sc=nullptr;
+                bool residentRecord=false;
                 if(!empty) {
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
-                  if(col->nonempty_mask&(1U<<(y>>3))) sc=&subchunk_pool[col->slot_idx[y>>3]];
+                  residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
                   LAB_COUNT(3);
-                  if(sc && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
-                  const int size=sc?hddaEmptySize(*sc,lx,ly,lz):8;
+                  if(residentRecord && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
+                  const int size=residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
                   PROF(++prof.size[size]);
-                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!sc && resColumnUnknown(*col,y>>3);}
+                  if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!residentRecord && resColumnUnknown(*col,y>>3);}
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(size && carry) planeRowCarry.rememberEmpty(x,y,z,size,emptyUnknown);
                   if(size && edgeRevision) planeEdgeHistory.rememberEmpty(x,y,z,size,emptyUnknown,edgeRevision);
@@ -2189,8 +2197,8 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                   if(sweep_diagnostics) {++sweep_stats.chunk_tests;if(size>1)++sweep_stats.chunk_rejects;}
                 }
                 // hddaEmptySize()==0 already proves this voxel occupied.
-                if(!empty && sc) {
-                  LAB_COUNT(5);block=subchunkGetVoxel(sc,lx,ly,lz);
+                if(!empty && residentRecord) {
+                  LAB_COUNT(5);block=chunkVoxel(*col,y>>3,lx,ly,lz);
 #if defined(ENGINE_BROWSER_LIMITS)
                   if(block && carry) planeRowCarry.rememberMaterial(x,y,z,block);
                   if(block && edgeRevision) planeEdgeHistory.rememberMaterial(x,y,z,block,edgeRevision);

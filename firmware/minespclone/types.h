@@ -206,10 +206,17 @@ struct ChunkColumn {
   uint8_t nonempty_mask : 4;
   uint8_t dirty         : 4; // Independent persistence state; one bit per vertical subchunk.
   uint8_t residency;         // Four 2-bit residency states, one per vertical subchunk.
-  PoolSlot slot_idx[MAX_SUB_Y];
+  PoolSlot slot_idx[MAX_SUB_Y]; // physical pair, even for a binary half
+  uint8_t binary_tags; // two bits/layer: 0 whole pair, 1 low half, 2 high half
 };
-static_assert(sizeof(ChunkColumn) == 2U + MAX_SUB_Y * sizeof(PoolSlot),
-              "ChunkColumn residency metadata must remain byte-packed");
+static_assert(sizeof(ChunkColumn) == (sizeof(PoolSlot)==1 ? 7U : 12U),
+              "account for binary tags and alignment in window metadata");
+static inline uint8_t chunkBinaryTag(const ChunkColumn& col,int sy) {
+  return (col.binary_tags >> (2*sy)) & 3U;
+}
+static inline void chunkSetBinaryTag(ChunkColumn& col,int sy,uint8_t tag) {
+  col.binary_tags=(uint8_t)((col.binary_tags & ~(3U<<(2*sy))) | ((tag&3U)<<(2*sy)));
+}
 
 static inline SubChunkResidency chunkSubChunkResidency(const ChunkColumn& col, int sy) {
   if ((unsigned)sy >= MAX_SUB_Y) return SUBCHUNK_UNLOADED;

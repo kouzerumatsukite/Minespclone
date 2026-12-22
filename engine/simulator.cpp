@@ -402,10 +402,12 @@ static int32_t chunkInspectHeader[16];
 struct ChunkInspectRam {
  uint32_t poolAllocated, poolOccupied, windowMetadata, otherAllocations;
  uint32_t compact, extended, compactBytes, extendedBytes;
+ uint32_t binary, binaryBytes, unitCapacity, unitUsed, freePairs;
 };
-static_assert(sizeof(ChunkInspectRam)==8*sizeof(uint32_t),"chunk RAM snapshot layout");
+static_assert(sizeof(ChunkInspectRam)==13*sizeof(uint32_t),"chunk RAM snapshot layout");
 static ChunkInspectRam chunkInspectRam;
 extern "C" const ChunkInspectRam* labChunkInspectRam(){return &chunkInspectRam;}
+extern "C" int labChunkInspectRamWords(){return sizeof(ChunkInspectRam)/sizeof(uint32_t);}
 static uint16_t chunkInspectCells[MAX_COLS_XZ*MAX_COLS_XZ*MAX_SUB_Y];
 static uint16_t chunkInspectCell(int cx,int sy,int cz){
  const ChunkColumn &col=getRingColumn(cx,cz);
@@ -416,7 +418,10 @@ static uint16_t chunkInspectCell(int cx,int sy,int cz){
  if(fail&FAILBIT_VICTIM)v|=1U<<4;
  if((col.nonempty_mask>>sy)&1U){
   v|=1U<<5;
-  if(chunkSubChunkResidency(col,sy)==SUBCHUNK_RESIDENT_DATA && subchunk_pool[col.slot_idx[sy]].hi) v|=1U<<6;
+  if(chunkSubChunkResidency(col,sy)==SUBCHUNK_RESIDENT_DATA){
+   if(chunkBinaryTag(col,sy))v|=1U<<9;
+   else if(chunkExtended(col,sy))v|=1U<<6;
+  }
  }
  if(resFirstUnknownAt(cx,cz,sy))v|=1U<<8;   // V64b (R1): a ray met this unloaded subchunk first last frame
  return v;
@@ -429,8 +434,7 @@ extern "C" uint8_t* labChunkVoxels(int cx,int sy,int cz){
  if(!subchunk_pool||(unsigned)cx>=(unsigned)active_cols_xz||(unsigned)cz>=(unsigned)active_cols_xz||(unsigned)sy>=(unsigned)active_sub_y)return nullptr;
  const ChunkColumn &col=getRingColumn(cx,cz);
  if(chunkSubChunkResidency(col,sy)!=SUBCHUNK_RESIDENT_DATA||((col.nonempty_mask>>sy)&1U)==0)return nullptr;
- const SubChunk *sc=&subchunk_pool[col.slot_idx[sy]];
- for(int y=0;y<8;++y)for(int z=0;z<8;++z)for(int x=0;x<8;++x)chunkInspectVoxels[(y*8+z)*8+x]=subchunkGetVoxel(sc,x,y,z);
+ for(int y=0;y<8;++y)for(int z=0;z<8;++z)for(int x=0;x<8;++x)chunkInspectVoxels[(y*8+z)*8+x]=chunkVoxel(col,sy,x,y,z);
  return chunkInspectVoxels;
 }
 extern "C" int32_t* labChunkInspect(){
@@ -450,11 +454,14 @@ extern "C" int32_t* labChunkInspect(){
  ram.otherAllocations=arenaLive-ram.poolAllocated+res_guard_bytes;   // V64cf: load guard tables (own arena)
  ram.compactBytes=sizeof(SubChunk);
  ram.extendedBytes=sizeof(SubChunk)+POOL_HALF_BYTES;
+ ram.binaryBytes=POOL_HALF_BYTES;ram.unitCapacity=2*active_pool_slots;
+ ram.unitUsed=ram.unitCapacity-poolFreeHalves();ram.freePairs=poolFreeCount();
  for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx)for(int sy=0;sy<active_sub_y;++sy){
   const uint16_t flags=chunkInspectCell(cx,sy,cz);
   chunkInspectCells[(cz*active_cols_xz+cx)*active_sub_y+sy]=flags;
   if((flags&3)==SUBCHUNK_RESIDENT_DATA && (flags&(1U<<5))){
-   if(flags&(1U<<6)) ++ram.extended;
+   if(flags&(1U<<9)) ++ram.binary;
+   else if(flags&(1U<<6)) ++ram.extended;
    else ++ram.compact;
   }
  }

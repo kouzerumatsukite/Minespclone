@@ -14,7 +14,7 @@ const {memoryStorage} = require('../../web/scene.js');
     const s = lab.chunkInspect(), r = s.ram;
     const n = s.cols * s.cols;
     // The three evicted-lately bitmaps moved to the load guard block, counted in otherAllocations.
-    assert.equal(r.windowMetadata, n * (10 + 2 + 1) + Math.ceil(n * s.subY / 8) + Math.ceil(n / 8));
+    assert.equal(r.windowMetadata, n * (12 + 2 + 1) + Math.ceil(n * s.subY / 8) + Math.ceil(n / 8));
     assert.equal(r.compactBytes, 240);
     assert.equal(r.extendedBytes, 360);
     let compact = 0, extended = 0;
