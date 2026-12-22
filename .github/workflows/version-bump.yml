@@ -27,6 +27,15 @@ jobs:
         id: bump
         run: python3 tools/release_bump.py
 
+      - name: Regenerate docs/MAP-TREE.md
+        # Clang dependency tree that docs/MAP.md points into. A failure leaves the previous tree in place
+        # (MAP.md then points at its old lines) and never blocks the version bump.
+        if: steps.bump.outputs.version != ''
+        continue-on-error: true
+        run: |
+          python3 -m pip install --quiet libclang
+          python3 tools/symbol_deps.py tree
+
       - name: Regenerate docs/MAP.md
         if: steps.bump.outputs.version != ''
         run: python3 tools/gen_code_map.py

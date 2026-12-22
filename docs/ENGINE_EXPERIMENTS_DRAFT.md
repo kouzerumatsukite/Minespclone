@@ -30,6 +30,26 @@ Start with a reverse query for `worldGetVoxel` and a forward query from a render
 
 A practical query is which Plane layout the device selects on fresh boot and where its active specialization landed in a NoSDK8266 build. Compare the call path against the disassembly and linker map. Estimate removable bytes only after rebuilding with the feature disabled. Reachable code can have other callers.
 
+### First explorer (VNEXT)
+
+[`tools/symbol_deps.py`](../tools/symbol_deps.py) builds the index from Clang's AST through libclang's Python bindings (`pip install libclang`; the compiler headers come from an installed clang). It parses one real build configuration at a time with that build's own flags: `device` is `tools/ui_capture.sh` (the whole device app on the host Arduino mock), `wasm` is `scripts/build-wasm.sh` (Render Lab), `native` the desktop smoke build. All three parse with no errors. Symbols are keyed by Clang's USR, with the qualified name and the definition's file and line; a template specialization such as `renderPlaneSweepAoS<true,1>` is folded into its template.
+
+| Configuration | Function bodies | Edges | Indirect calls | Template-dependent calls | `#if` ranges not taken |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| device | 1,588 | 23,808 | 81 | 27 | 243 |
+| wasm | 677 | 9,632 | 63 | 29 | 102 |
+| native | 510 | 7,587 | 29 | 27 | 126 |
+
+Edges are calls, global reads and writes (assignment, compound assignment, increment), address taken and macros expanded. Calls through function pointers and template-dependent member calls are listed as unresolved, never guessed. Branches under `#if` that the configuration does not take are reported as skipped ranges; ESP8266 and ESP32-only code is therefore not in the host configurations and needs the linked-image step below.
+
+`python3 tools/symbol_deps.py tree` writes [MAP-TREE.md](MAP-TREE.md): one line per function and global of the `device` and `wasm` configurations, grouped by defining file, with calls, globals read and written, and callers (lists cut at 24 names). [MAP.md](MAP.md) points into it with `(Tn)` after each symbol. The version-bump workflow regenerates both on merge. `query` answers one symbol in either direction with a depth, an edge-kind filter and `--globals`.
+
+**Fixture.** `tests/symbol_deps/symbol_deps_test.py` checks `tests/symbol_deps/fixture.cpp`: two overloads stay two symbols, a global and two shadowing locals stay apart with their own reads and writes, a shared global shows its writer and reader, a call through a function pointer is reported unresolved while the target's address is taken, and `-DFEATURE_X=0` / `=1` index only the branch taken, with the other reported skipped. It then checks the callers of `worldGetVoxel` in the Render Lab build against a text search of the files that build includes. All checks pass.
+
+**Real queries.** `worldGetVoxel` has five direct callers across the two configurations: `engineStepPhysics`, `glassFaceHidden`, `initNewWorld`, `oled2::gameWorldBegin` (device) and `representative` (Render Lab). Two levels up, `glassFaceHidden` reaches every renderer: `traceRaySpecialized`, `sweepColumn`, `renderPlaneSweepSoA`, `renderPlaneSweepAoS` and `renderHorizontalSweep`. Forward from `engineRenderViewport` two levels deep, the paths touch 48 globals; 23 template-dependent calls on those paths (mostly `PlaneMask<N>` members) stay unresolved.
+
+Not done yet: joining the index to the linked ELF and map file for IRAM, flash, DRAM and BSS per symbol, and an ESP8266 configuration (Clang has no Xtensa target in this toolchain, so the nosdk8266 sources would need a host target with the shim headers).
+
 ## 3. Cheaper far subchunks
 
 Explore making distant render-only subchunks cost half a slot. The current 2-bit voxel plane alone needs 128 B for 8×8×8 voxels. Our allocator's half-slot is 120 B; the existing packed record already costs a full 240 B slot with palette and traversal summaries (complex chunks use 360 B). Two bits per voxel is therefore not enough by itself to hit the half-slot target.

@@ -1,0 +1,2406 @@
+# Code map tree
+
+Generated 2026-12-22 21:58:34 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `0a526504bf7e` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+
+One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
+
+- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1772 function bodies, 24534 edges, 81 indirect and 29 template-dependent calls left unresolved, 245 `#if` ranges not taken.
+- `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 677 function bodies, 9632 edges, 63 indirect and 29 template-dependent calls left unresolved, 102 `#if` ranges not taken.
+
+Line format: `name` :line, then **calls** (direct), **reads** / **writes** (globals), **takes address** (function pointers or globals passed by pointer), **indirect** (calls through a pointer, not followed), **template calls** (member calls inside a template that Clang resolves only per instantiation) and **called by**. For a global: **read by**, **written by**, **address taken by**. A tag such as [lab] means the symbol exists only in that configuration; code behind `#if` branches that no configuration takes (ESP8266 / ESP32 only) is not here. Locals, parameters, struct fields and macros are left out; `python3 tools/symbol_deps.py query` shows them. Lists longer than 24 names are cut; the query command gives the rest. Test harness and mock files (tests/, tools/) appear only as callers.
+
+## `engine/simulator.cpp`
+
+- `memset` :17 [lab] — **called by** 39: binaryStoreFrom, chunkFailResetAll, chunkUnpack, finishDistance, hsInvalidateAll, labChunkInspect, labDiagnostic, labNativeDiagnostic, labPlaneCache, labPlaneTraceSlice, labRender, labStorageTest, labSweepTraceSlice, labTraceRay, poolResetFree, regionstore::compact, regionstore::decode, regionstore::indexDirty, regionstore::mapFileStatuses, regionstore::resizeCache, regionstore::snapshotMapStatuses, renderPlaneSweepAoS, renderPlaneSweepSoA, renderVisitRGB, ... (query for all)
+- `memcpy` :18 [lab] — **called by** fromBits, labChunkInspect, labDiagnostic, labNativeDiagnostic, platformPixels, regionstore::nearestDirtyVisitor, subchunkStore
+- `memcmp` :19 [lab] — **called by** saveOneDirtySubChunk
+- `strncpy` :20 [lab] — **called by** labCommandRun, platformFlashCopy, regionstore::indexDirty, setDefaultConfig, worldHandleConsoleCommand
+- `strlen` :21 [lab] — **called by** regionstore::nearestDirtyVisitor, regionstore::nextDirtyNearest
+- `strcmp` :22 [lab] — **called by** platformStrcmpP, regionstore::nearestDirtyVisitor, regionstore::parseRegionPath, update3DChunkStreamingImpl, worldPoolRecordPhysicsRequest
+- `strcpy` :23 [lab] — **called by** regionstore::nextDirtyNearest
+- `strrchr` :24 [lab] — **called by** regionstore::parseRegionPath
+- `strtol` :25 [lab] — **called by** regionstore::parseRegionPath
+- `floorf` :27 [lab] — **calls** __builtin_floorf · **called by** continueSavedWorld, engineStepPhysics, initNewWorld, labLimits, labStepAnalog, roundf, saveQueueEdgeColumn, streamOrderPrepare, update3DChunkStreamingImpl, worldPlayerProtectionBounds, worldPreloadSpawnArea
+- `sqrtf` :28 [lab] — **calls** __builtin_sqrtf · **called by** distanceSample, engineStepPhysics, hypotf, labDiagnostic, labNativeDiagnostic, streamOrderPrepare, wireColor, wireDepth
+- `hypotf` :29 [lab] — **calls** sqrtf · **called by** engineStepPhysics
+- `roundf` :30 [lab] — **calls** floorf
+- `abs` :31 [lab] — **called by** finishDistance, generateTrees, labDiagnostic, labNativeDiagnostic, renderFaceWireframe, renderHorizontalSweep, renderLocalNormalMap, renderNormalMap, renderPlaneSweepAoS, renderPlaneSweepSoA, renderVerticalSweep, renderVisitRGB, renderWireframe, riverDistance, shoreType, terrainCave, terrainHeight
+- `arena` :33 (global) [lab] — **read by** free, malloc, platformFreeHeap
+- `used` :34 (global) [lab] — **read by** labChunkInspect, malloc, platformFreeHeap · **written by** free, malloc
+- `small_arena` :35 (global) [lab] — **read by** free, malloc
+- `small_used` :36 (global) [lab] — **read by** labChunkInspect, malloc · **written by** free, malloc
+- `malloc` :41 [lab] — **reads** arena, small_arena, small_used, used · **writes** small_used, used · **called by** edgeBegin, operator new[], regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::compactWorld, texelCacheApply, worldInternalAllocate
+- `free` :47 [lab] — **reads** arena, small_arena · **writes** small_used, used · **called by** edgeRelease, fsRelease, regionstore::CompactWorkspaceLease::~CompactWorkspaceLease, regionstore::compactWorld, releaseWorldMemoryAfterSave, resetPoolAndGrid, texelCacheApply, tryAllocatePoolBuffer, worldRegrowPoolForSpawn
+- `operator new[]` :52 [lab] — **calls** malloc
+- `snprintf` :55 [lab] — **calls** __builtin_va_end, __builtin_va_start · **takes address** snprintf::(lambda at /tmp/msc/engine/simulator.cpp:55:131)::operator() · **called by** deleteSavedWorldSlot, getMetaFilePath, readSavedWorldMeta, regionstore::compactOneRegion, regionstore::path, saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveOneDirtySubChunk, saveProgressRefresh, writeSavedWorldMetaAtomic
+- `PlatformFile::close` :56 [lab] — **calls** hostClose · **called by** platformFileClose
+- `PlatformFile::operator bool` :56 [lab] — **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `PlatformFile::read` :56 [lab] — **calls** hostRead · **called by** platformFileRead
+- `PlatformFile::seek` :56 [lab] — **calls** PlatformFile::size · **called by** platformFileSeek
+- `PlatformFile::size` :56 [lab] — **calls** hostSize · **called by** PlatformFile::seek, platformFileSize, platformOpen
+- `PlatformFile::truncate` :56 [lab] — **calls** hostTruncate · **called by** platformFileTruncate
+- `PlatformFile::write` :56 [lab] — **calls** hostWrite · **called by** platformFileWrite
+- `platformOpen` :57 [lab] — **calls** PlatformFile::PlatformFile, PlatformFile::size, hostOpen · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileRead` :58 [lab] — **calls** PlatformFile::read · **called by** readSavedWorldMetaCandidate, regionstore::indexDirty, regionstore::readRecord, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, writeSavedWorldMetaAtomic
+- `platformFileWrite` :59 [lab] — **calls** PlatformFile::write · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformFileSize` :60 [lab] — **calls** PlatformFile::size · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileSeek` :61 [lab] — **calls** PlatformFile::seek · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
+- `platformFileTruncate` :62 [lab] — **calls** PlatformFile::truncate · **called by** regionstore::append
+- `platformFileClose` :63 [lab] — **calls** PlatformFile::close · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFinishWrite` :64 [lab] — **calls** hostClose · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformExists` :65 [lab] — **calls** hostExists · **called by** deleteSavedWorldSlot, readSavedWorldMeta, readSavedWorldMetaCandidate, refreshSavedWorldFlag, regionstore::baseLookup, regionstore::compact, regionstore::indexDirty, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformMkdir` :66 [lab] — **called by** saveFullWorldStateToFlashImpl, saveOneDirtySubChunk
+- `platformRemoveDirectory` :67 [lab] — **calls** hostRemove · **called by** deleteSavedWorldSlot
+- `platformRemove` :68 [lab] — **calls** hostExists, hostRemove · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformRename` :69 [lab] — **calls** hostRename · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformNextDirty` :70 [lab] — **calls** hostNextDirty
+- `platformVisitRegionFiles` :73 [lab] — **calls** hostRegionFileAt · **indirect** via platformVisitRegionFiles::visit · **called by** regionstore::compactWorld, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, saveFullWorldStateToFlashImpl, saveProgressRefresh
+- `platformSaveUiBegin` :76 [lab] — **called by** saveFullWorldStateToFlashImpl
+- `platformSaveUiProgress` :77 [lab] — **called by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveProgressDraw, saveProgressRefresh
+- `platformSaveUiClearMap` :78 [lab] — **called by** saveProgressRefresh
+- `platformSaveUiPaintRect` :79 [lab] — **called by** saveProgressPaintChunkColumn
+- `platformSaveUiReset` :80 [lab] — **called by** saveFullWorldStateToFlashImpl
+- `platformFreeHeap` :81 [lab] — **reads** arena, used · **called by** evictFarthestSubChunk, regionstore::compactWorld, resetPoolAndGrid, worldFreeHeap, worldPrintChunksStatus, worldStallNote
+- `platformMicros` :82 [lab] — **calls** hostMicros · **called by** evictFarthestSubChunk, evictForLoad, flashguard::probe, labAnalyzeRaw, labChunk, loadSubChunkResultImpl, regionstore::scanDetailed, renderPlaneSweepAoS, renderPlaneSweepSoA, saveOneDirtySubChunk, shiftWorldRing, update3DChunkStreaming, update3DChunkStreamingImpl, verifyPendingSave, worldCommitGenerated
+- `platformYield` :83 [lab] — **called by** generateSubchunk, generateTrees, regionstore::append, regionstore::compact, regionstore::compactOneRegion, regionstore::indexDirty, regionstore::snapshotMapStatuses, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveOneDirtySubChunk, sweepColumn, update3DChunkStreamingImpl, worldPreloadSpawnArea, writeSavedWorldMetaAtomic
+- `millis` :86 [lab] — **calls** hostMicros · **called by** saveEnterFlashFull, saveFlashGate, saveOneDirtySubChunk, worldHandleConsoleCommand, worldNowMs
+- `fabsf` :87 [lab] — **calls** __builtin_fabsf · **called by** worldPlayerProtectionBounds
+- `isfinite` :88 [lab] — **calls** __builtin_isfinite · **called by** worldHandleConsoleCommand
+- `BrowserSerialShim::printf` :89 [lab] — **called by** resReport, worldPoolDiagReport, worldStallNote, worldStallReport
+- `Serial` :90 (global) [lab] — **read by** resReport, worldPoolDiagReport, worldStallNote, worldStallReport
+- `sscanf` :92 [lab] — **calls** __builtin_va_end, __builtin_va_start · **called by** worldHandleConsoleCommand
+- `platformSavePollCancel` :107 [lab] — **called by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveShouldStopCompaction
+- `platformReadByte` :108 [lab] — **called by** labNativeDiagnostic, labTexture, outputModeName, styleBlockColor, texelCacheSlow, texelRead
+- `platformReadWord` :109 [lab] — **called by** cloudCell, cloudShade, cloudSkyRow, reciprocalNoDiv
+- `labConsoleLog` :110 (global) [lab] — **read by** labConsoleRead, labLogChar · **written by** labConsoleClear, labLogChar
+- `labConsoleLogLen` :111 (global) [lab] — **read by** labLogChar · **written by** labConsoleClear, labLogChar
+- `labLogChar` :112 [lab] — **reads** labConsoleLog, labConsoleLogLen · **writes** labConsoleLog, labConsoleLogLen · **called by** labLogText, platformLog
+- `labLogText` :113 [lab] — **calls** labLogChar · **called by** platformLog
+- `platformLog` :114 [lab] — **calls** __builtin_va_end, __builtin_va_start, labLogChar, labLogText · **called by** 25: continueSavedWorld, evictFarthestSubChunk, evictForLoad, initNewWorld, loadSubChunkResultImpl, releaseWorldMemoryAfterSave, resGuardSyncFor, resetPoolAndGrid, saveEnterFlashFull, saveFlashGate, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, texelCacheApply, verifyPendingSave, worldCommitGenerated, worldHandleConsoleCommand, worldHeapLowWarn, worldLogRegionAccess, worldLogSlotEvent, worldPreloadSpawnArea, worldPreloadSpawnWithRetry, worldPrintChunksStatus, worldPrintCommandHelp, worldRegrowPoolForSpawn, ... (query for all)
+- `framebuffer` :127 (global) [lab] — **read by** labNativeDiagnostic, labPixels, labRender, platformPixels
+- `platformBeginPixels` :128 [lab] — **called by** renderPixels
+- `platformEndPixels` :128 [lab] — **called by** renderPixelsClose
+- `platformPixels` :129 [lab] — **calls** memcpy · **reads** framebuffer · **called by** renderPixels
+- `rayEvents` :132 (global) [lab] — **read by** labDiagnostic, labRayEvent, labRayEvents, occupancyColor
+- `rayCapture` :133 (global) [lab] — **read by** labCount, labRayEvent, renderPlaneSweepAoS, renderPlaneSweepSoA, traceRaySpecialized · **written by** labTraceRay
+- `rayCount` :133 (global) [lab] — **read by** labDiagnostic, labRayEvent, labTraceRay, occupancyColor · **written by** labRayEvent, labTraceRay
+- `labRayEvent` :134 [lab] — **calls** LabRayEvent::operator= · **reads** rayCapture, rayCount, rayEvents · **writes** rayCount · **takes address** LabRayEvent::operator= · **called by** traceRaySpecialized
+- `rayHitAxis` :135 (global) [lab] — **read by** labDiagnostic, occupancyColor, traceRaySpecialized · **written by** labTraceRay
+- `rayStepsUsed` :135 (global) [lab] — **read by** labTraceRay, metricValue, traceRaySpecialized · **written by** labTraceRay
+- `rayCounters` :139 (global) [lab] — **read by** labCount, labDiagnostic, labRayCounters, labTraceRay, metricValue · **written by** labCount
+- `rayTexturePal` :140 (global) [lab] — **read by** labDiagnostic, traceRaySpecialized
+- `nativeRays` :145 (global) [lab] — **read by** labCount, labDiagnostic, labNativeDiagnostic, labNativeHit, labPlaneTraceSlice, labSweepTraceCounters, labSweepTraceSlice, labSweepTraceSteps, labSweepWord, renderFaceWireframe, renderHSweepCacheRate, renderHorizontalSweep, renderLocalNormalMap, renderNormalMap, renderPlaneSweepAoS, renderPlaneSweepSoA, renderWireframe, sweepColumn, wireDepth · **written by** labCount, sweepColumn
+- `nativeActive` :146 (global) [lab] — **read by** labCount, labNativeHit, labSweepPending, labSweepWord, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderVerticalSweep, sweepColumn, traceRaySpecialized · **written by** labNativeDiagnostic, labPlaneTraceSlice, labSweepTraceSlice
+- `nativeColumn` :146 (global) [lab] — **read by** labSweepWord, renderVerticalSweep, sweepColumn, sweepTraceBegin, sweepTraceEnd, sweepTraceEvent, sweepTraceSlot, sweepTraceWord
+- `nativeIndex` :146 (global) [lab] — **read by** labCount, planeTraceDepth, planeTraceEvent, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `labCount` :147 [lab] — **reads** nativeActive, nativeIndex, nativeRays, rayCapture, rayCounters · **writes** nativeRays, rayCounters · **called by** hddaChunkEmptySize, hddaEmptySize, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, traceRaySpecialized
+- `labSweepWord` :153 [lab] — **calls** __builtin_ctz · **reads** nativeActive, nativeColumn, nativeRays · **called by** labSweepPending, sweepColumn
+- `labSweepPending` :154 [lab] — **calls** labSweepWord · **reads** nativeActive · **called by** sweepColumn
+- `labNativeHit` :158 [lab] — **reads** nativeActive, nativeRays · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn
+- `sweepTrace` :165 (global) [lab] — **read by** labSweepTraceEvents, planeTraceEvent, sweepTraceEvent
+- `sweepTraceDepth` :166 (global) [lab] — **read by** labPlaneTraceSlice, labSweepTraceDepth, labSweepTraceSlice · **written by** planeTraceDepth, sweepTraceEnd
+- `sweepTraceInfo` :166 (global) [lab] — **read by** labPlaneTraceSlice, labSweepTraceInfo, labSweepTraceSlice, planeTraceRow, sweepTraceBegin · **written by** labPlaneTraceSlice, labSweepTraceSlice
+- `sweepTraceN` :166 (global) [lab] — **read by** labPlaneTraceSlice, labSweepTraceCount, labSweepTraceSlice, planeTraceEvent, sweepTraceEvent · **written by** planeTraceEvent, sweepTraceEvent
+- `sweepTraceOverflow` :166 (global) [lab] — **read by** labPlaneTraceSlice, labSweepTraceOverflow, labSweepTraceSlice · **written by** planeTraceEvent, sweepTraceEvent
+- `diagnosticPixels` :167 (global) [lab] — **read by** labDiagnostic, labNativeDiagnostic, renderWireframe · **written by** finishDistance, labDiagnostic, labNativeDiagnostic, planeTraceEvent, renderFaceWireframe, renderHSweepCacheRate, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, sweepTraceWord
+- `wireCapture` :168 (global) [lab] — **read by** planeTraceEvent, sweepTraceWord · **written by** labNativeDiagnostic
+- `voxelKey` :171 [lab] — **called by** labDiagnostic, planeTraceEvent, sweepTraceWord
+- `sweepTraceAxis` :172 (global) [lab] — **read by** renderVerticalSweep, sweepTraceBegin, sweepTraceEnd, sweepTraceEndWord, sweepTraceEvent, sweepTraceSlot, sweepTraceWord · **written by** labSweepTraceSlice
+- `sweepTraceIndex` :172 (global) [lab] — **read by** renderVerticalSweep, sweepTraceBegin, sweepTraceEnd, sweepTraceEvent, sweepTraceSlot · **written by** labSweepTraceSlice
+- `sweepTraceSlot` :173 [lab] — **reads** nativeColumn, sweepTraceAxis, sweepTraceIndex · **called by** sweepTraceBegin, sweepTraceEnd, sweepTraceEvent
+- `sweepTraceBegin` :174 [lab] — **calls** sweepTraceSlot · **reads** nativeColumn, sweepTraceAxis, sweepTraceIndex, sweepTraceInfo · **called by** sweepColumn
+- `sweepTraceEvent` :179 [lab] — **calls** SweepTraceEvent::operator=, sweepTraceSlot · **reads** nativeColumn, sweepTrace, sweepTraceAxis, sweepTraceIndex, sweepTraceN · **writes** sweepTraceN, sweepTraceOverflow · **takes address** SweepTraceEvent::operator= · **called by** sweepColumn, sweepTraceWord
+- `sweepTraceEnd` :184 [lab] — **calls** sweepTraceSlot · **reads** nativeColumn, sweepTraceAxis, sweepTraceIndex · **writes** sweepTraceDepth · **called by** sweepColumn, sweepTraceEndWord
+- `sweepTraceWord` :192 [lab] — **calls** __builtin_ctz, sweepTraceEvent, voxelKey · **reads** nativeColumn, sweepTraceAxis, wireCapture · **writes** diagnosticPixels · **called by** sweepColumn
+- `sweepTraceEndWord` :193 [lab] — **calls** sweepTraceEnd · **reads** sweepTraceAxis · **called by** sweepColumn
+- `planeTraceAxis` :197 (global) [lab] — **read by** planeTraceDepth, planeTraceEvent, planeTraceRow, planeTraceSlot · **written by** labPlaneTraceSlice
+- `planeTraceIndex` :197 (global) [lab] — **read by** planeTraceRow, planeTraceSlot · **written by** labPlaneTraceSlice
+- `planeTraceSlot` :198 [lab] — **reads** planeTraceAxis, planeTraceIndex · **called by** planeTraceDepth, planeTraceEvent, planeTraceRow
+- `planeTraceRow` :199 [lab] — **calls** planeTraceSlot · **reads** planeTraceAxis, planeTraceIndex, sweepTraceInfo · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeTraceEvent` :204 [lab] — **calls** SweepTraceEvent::operator=, planeTraceSlot, voxelKey · **reads** nativeIndex, planeTraceAxis, sweepTrace, sweepTraceN, wireCapture · **writes** diagnosticPixels, sweepTraceN, sweepTraceOverflow · **takes address** SweepTraceEvent::operator= · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeTraceDepth` :209 [lab] — **calls** planeTraceSlot · **reads** nativeIndex, planeTraceAxis · **writes** sweepTraceDepth · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `window_arena` :218 (global) [lab] — **read by** browserWindowAllocate, browserWindowFree
+- `guard_arena` :222 (global) [lab] — **read by** browserGuardAllocate, browserGuardFree
+- `guard_used` :223 (global) [lab] — **read by** browserGuardAllocate · **written by** browserGuardAllocate, browserGuardFree
+- `browserGuardAllocate` :224 [lab] — **reads** guard_arena, guard_used · **writes** guard_used · **called by** resGuardAllocate
+- `browserGuardFree` :228 [lab] — **reads** guard_arena · **writes** guard_used · **called by** resGuardFree
+- `window_used` :229 (global) [lab] — **read by** browserWindowAllocate · **written by** browserWindowAllocate, browserWindowFree
+- `browserWindowAllocate` :230 [lab] — **reads** window_arena, window_used · **writes** window_used · **called by** worldAllocateWindow
+- `browserWindowFree` :235 [lab] — **reads** window_arena · **writes** window_used · **called by** worldFreeWindow
+- `fromBits` :239 [lab] — **calls** memcpy
+- `labSpaceWasDown` :241 (global) [lab] — **read by** labStepAnalog · **written by** labInit, labScene, labStepAnalog
+- `labHaveSpacePress` :242 (global) [lab] — **read by** labStepAnalog · **written by** labInit, labScene, labStepAnalog
+- `labLastSpacePressMs` :243 (global) [lab] — **read by** labStepAnalog · **written by** labInit, labScene, labStepAnalog
+- `labInit` :244 [lab] — **calls** initTexturesAndPalette, setDefaultConfig · **writes** fs_ready, labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown
+- `nextPreset` :245 (global) [lab] — **read by** labScene · **written by** labPreset
+- `nextSeed` :246 (global) [lab] — **read by** labScene · **written by** labSeed
+- `nextGenerator` :247 (global) [lab] — **read by** labScene · **written by** labSeed
+- `labSeed` :248 [lab] — **writes** nextGenerator, nextSeed
+- `labWorldSeed` :249 [lab] — **reads** worldSeed
+- `labGenerator` :250 [lab] — **reads** generatorVersion
+- `labActivePreset` :251 [lab] — **reads** cfg
+- `labScene` :252 [lab] — **calls** applyWorldPreset, continueSavedWorld, initNewWorld, validPresetVersion · **reads** nextGenerator, nextPreset, nextSeed · **writes** generatorVersion, labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, worldSeed
+- `labPlayerMode` :253 [lab] — **reads** player
+- `labSetPlayerMode` :254 [lab] — **reads** player · **writes** player
+- `labPreset` :255 [lab] — **writes** nextPreset
+- `labRender` :256 [lab] — **calls** engineRenderViewport, memset, preparePlaneLanes, validPlaneWidth · **reads** cfg, cubeHistogram, framebuffer, prof · **writes** bench_active, bench_warmup, lcd_interlace_phase, plane_width, renderer_mode, vertical_sweep · **takes address** prof · **called by** labNativeDiagnostic
+- `labPixels` :257 [lab] — **reads** framebuffer
+- `labProfile` :258 [lab] — **takes address** prof
+- `labHistogram` :259 [lab] — **takes address** cubeHistogram
+- `mapPreset` :262 (global) [lab] — **read by** applyMapPreset, labChunk · **written by** labMapPreset
+- `mapGround` :263 (global) [lab] — **read by** applyMapPreset · **written by** labMapConfig, labMapPreset
+- `mapWater` :263 (global) [lab] — **read by** applyMapPreset · **written by** labMapConfig, labMapPreset
+- `applyMapPreset` :264 [lab] — **calls** applyWorldPreset · **reads** mapGround, mapPreset, mapWater · **writes** cfg · **called by** labChunk, labMapField, labVolumeField
+- `mapSeed` :265 (global) [lab] — **read by** labChunk, labMapField, labRiverDistance, labVolumeField · **written by** labMapSeed
+- `mapGenerator` :266 (global) [lab] — **read by** labChunk, labMapField, labRiverDistance, labVolumeField · **written by** labMapSeed
+- `labMapSeed` :267 [lab] — **writes** mapGenerator, mapSeed
+- `labMapPreset` :268 [lab] — **writes** mapGround, mapPreset, mapWater
+- `labMapConfig` :269 [lab] — **writes** mapGround, mapWater
+- `mapStats` :270 (global) [lab] — **read by** labAnalyzeRaw, labChunk · **written by** labAnalyzeRaw, labChunk
+- `mapEncoded` :271 (global) [lab] — **read by** labAnalyzeRaw, labChunk, labChunkEncoded
+- `mapRaw` :271 (global) [lab] — **read by** labAnalyzeRaw, labChunk, labChunkPixels, labStoredChunk
+- `labChunk` :272 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, generateSubchunk, platformMicros, subchunkGetVoxel, subchunkSetVoxelRaw, validPresetVersion, voxelcodec::decode, voxelcodec::encode, voxelcodec::get · **reads** cfg, generatorVersion, mapEncoded, mapGenerator, mapPreset, mapRaw, mapSeed, mapStats, worldSeed · **writes** generatorVersion, mapStats, worldSeed · **takes address** EngineConfig::operator=
+- `labChunkEncoded` :280 [lab] — **reads** mapEncoded
+- `labChunkPixels` :281 [lab] — **reads** mapRaw
+- `labStoredChunk` :284 [lab] — **calls** regionstore::Record::Record, regionstore::decode, regionstore::key, regionstore::latest, regionstore::path, regionstore::variant · **reads** mapRaw
+- `labAnalyzeRaw` :290 [lab] — **calls** platformMicros, voxelcodec::decode, voxelcodec::encode, voxelcodec::get · **reads** mapEncoded, mapRaw, mapStats · **writes** mapStats
+- `labStorageTest` :299 [lab] — **calls** memset, regionstore::append, regionstore::compact, regionstore::scan
+- `labMapField` :306 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, beachSuitability, climateAt, coastInfluence, continentalness, desertSuitability, fieldSeed, moisture, noise2, riverAvailability, riverDistance, ruggedness, shoreType, temperature, terrainHeight, treeDensity · **reads** cfg, generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed · **takes address** EngineConfig::operator=
+- `labVolumeField` :307 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, fieldSeed, noise3, terrainCave, terrainHeight · **reads** cfg, generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed · **takes address** EngineConfig::operator=
+- `labRiverDistance` :308 [lab] — **calls** riverDistance · **reads** generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed
+- `rayInfo` :311 (global) [lab] — **read by** entryAxis, labDiagnostic, labRayInfo, occupancyColor · **written by** labTraceRay
+- `diagnosticBatch` :312 (global) [lab] — **read by** labTraceRay · **written by** labDiagnostic
+- `labRayInfo` :313 [lab] — **reads** rayInfo
+- `labRayCounters` :314 [lab] — **reads** rayCounters
+- `labRayEvents` :315 [lab] — **reads** rayEvents
+- `labTraceRay` :316 [lab] — **calls** cloudFrameSetup, cloudRayT, cloudsActive, cosf, memset, rayAxisDelta, rayAxisStart, rebuildRenderYBounds, sinf, traceRaySpecialized · **reads** cfg, diagnosticBatch, player, rayCount, rayCounters, rayStepsUsed, renderer_mode, subchunk_pool · **writes** cloud_row_t, rayCapture, rayCount, rayHitAxis, rayInfo, rayStepsUsed, renderer_mode · **called by** labDiagnostic
+- `labStepAnalog` :335 [lab] — **calls** engineStepPhysics, floorf, hostMicros · **reads** labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, player, subchunk_pool · **writes** labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, player, vertical_sweep · **called by** labStep
+- `labStep` :359 [lab] — **calls** labStepAnalog
+- `labCommandInput` :360 (global) [lab] — **read by** labCommandBuffer, labCommandRun
+- `labCommandBuffer` :361 [lab] — **reads** labCommandInput
+- `labCommandPathCount` :362 [lab] — no calls or globals
+- `labCommandPath` :363 [lab] — no calls or globals
+- `labCommandRun` :364 [lab] — **calls** strncpy, worldHandleConsoleCommand · **reads** labCommandInput, subchunk_pool
+- `labConsoleRead` :368 [lab] — **reads** labConsoleLog
+- `labConsoleClear` :369 [lab] — **writes** labConsoleLog, labConsoleLogLen
+- `labBlock` :370 [lab] — **reads** player · **writes** player
+- `labLimits` :373 [lab] — **calls** floorf, resetPoolAndGrid, saveFullWorldStateToFlash, update3DChunkStreaming · **reads** active_cols_xz, active_pool_slots, active_sub_y, browserPoolSlots, player, stream_offset_x, stream_offset_z, subchunk_pool · **writes** browserPoolSlots, cfg, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z
+- `labLimitInfo` :388 [lab] — **calls** poolFreeCount · **reads** active_cols_xz, active_pool_slots, browserPoolSlots, cfg
+- `chunkInspectHeader` :399 (global) [lab] — **read by** labChunkInspect
+- `chunkInspectRam` :409 (global) [lab] — **read by** labChunkInspect · **address taken by** labChunkInspectRam
+- `labChunkInspectRam` :410 [lab] — **takes address** chunkInspectRam
+- `labChunkInspectRamWords` :411 [lab] — no calls or globals
+- `chunkInspectCells` :412 (global) [lab] — **read by** labChunkInspectCells · **written by** labChunkInspect
+- `chunkInspectCell` :413 [lab] — **calls** chunkBinaryTag, chunkExtended, chunkFailByte, chunkInline, chunkSubChunkResidency, getRingColumn, resFirstUnknownAt · **called by** labChunkInspect
+- `labChunkInspectCells` :431 [lab] — **reads** chunkInspectCells
+- `chunkInspectVoxels` :434 (global) [lab] — **read by** labChunkVoxels · **written by** labChunkVoxels
+- `labChunkVoxels` :435 [lab] — **calls** chunkSubChunkResidency, chunkVoxel, getRingColumn · **reads** active_cols_xz, active_sub_y, chunkInspectVoxels, subchunk_pool · **writes** chunkInspectVoxels
+- `labChunkInspect` :442 [lab] — **calls** ChunkInspectRam::operator=, chunkInspectCell, memcpy, memset, poolFreeCount, poolFreeHalves, poolSplitSlots, worldWindowBytes · **reads** active_cols_xz, active_pool_slots, active_sub_y, allocated_pool_capacity, chunkInspectHeader, chunkInspectRam, player, pool_halves_used, res_guard_bytes, small_used, stream_offset_x, stream_offset_z, subchunk_pool, used, world_chunks_frozen, world_fail_count, world_window_capacity · **writes** chunkInspectCells · **takes address** ChunkInspectRam::operator=
+- `labRenderOptions` :474 [lab] — **writes** cfg
+- `labRenderOption` :475 [lab] — **reads** cfg
+- `labHSweepCache` :477 [lab] — **calls** hsSetHostCacheMode · **reads** hsHostCacheMode
+- `labPlaneCache` :478 [lab] — **calls** memset · **reads** planeEdgeHistory, planeHostCacheMode · **writes** planeHostCacheMode
+- `labSkyClouds` :487 [lab] — **reads** sky_cloud_mode · **writes** sky_cloud_mode
+- `labResFeatures` :490 [lab] — **reads** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled · **writes** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled
+- `labSaveScene` :498 [lab] — **calls** saveFullWorldStateToFlash · **reads** subchunk_pool
+- `labSweepTraceSlice` :500 [lab] — **calls** cosf, memset, renderVerticalSweep, sinf, validPlaneWidth · **reads** active_world_h, cfg, nativeRays, plane_width, player, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow · **writes** cfg, nativeActive, plane_width, sweepTraceAxis, sweepTraceIndex, sweepTraceInfo
+- `labPlaneTraceSlice` :511 [lab] — **calls** engineRenderViewport, memset, preparePlaneLanes, validPlaneWidth · **reads** active_world_h, cfg, lcd_interlace_phase, nativeRays, plane_width, renderer_mode, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow, vertical_sweep · **writes** cfg, lcd_interlace_phase, nativeActive, planeTraceAxis, planeTraceIndex, plane_width, renderer_mode, sweepTraceInfo, vertical_sweep
+- `labSweepTraceInfo` :523 [lab] — **reads** sweepTraceInfo
+- `labSweepTraceEvents` :524 [lab] — **reads** sweepTrace
+- `labSweepTraceCount` :525 [lab] — **reads** sweepTraceN
+- `labSweepTraceDepth` :526 [lab] — **reads** sweepTraceDepth
+- `labSweepTraceOverflow` :527 [lab] — **reads** sweepTraceOverflow
+- `labSweepTraceCounters` :528 [lab] — **reads** nativeRays
+- `labSweepTraceSteps` :529 [lab] — **reads** nativeRays
+- `labTexture` :532 [lab] — **calls** AtlasTable::ptr, platformReadByte · **reads** palette_lut
+- `metricPixels` :534 (global) [lab] — **read by** finishDistance, labDiagnostic, labMetricPixels, labNativeDiagnostic · **written by** labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate
+- `visitRGBCounts` :535 (global) [lab] — **read by** labDiagnostic, labNativeDiagnostic, renderVisitRGB · **written by** renderHSweepCacheRate · **address taken by** labVisitRGBCounts
+- `labVisitRGBCounts` :536 [lab] — **takes address** visitRGBCounts
+- `rgba` :538 [lab] — **called by** diagnosticShade, finishDistance, fog888, heatColor, hierarchyRGB, labDiagnostic, labNativeDiagnostic, localNormalMapColor, normalMapColor, palette888, renderHSweepCacheRate, renderVisitRGB, wireColor
+- `red8` :539 [lab] — **called by** fog888, hierarchyRGB
+- `green8` :540 [lab] — **called by** fog888, hierarchyRGB
+- `blue8` :541 [lab] — **called by** fog888, hierarchyRGB
+- `palette888` :542 [lab] — **calls** rgba · **reads** base_rgb · **called by** diagnosticFlatTexture, labNativeDiagnostic, sky888
+- `sky888` :543 [lab] — **calls** palette888 · **called by** fog888, labDiagnostic
+- `fog888` :544 [lab] — **calls** blue8, green8, red8, rgba, sky888 · **reads** cfg · **called by** diagnosticFlatTexture, diagnosticShade
+- `metricHistogram` :550 (global) [lab] — **read by** finishDistance, labDiagnostic, labMetricHistogram, labNativeDiagnostic, renderHSweepCacheRate, renderVisitRGB · **written by** finishDistance, labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate
+- `metricSummary` :550 (global) [lab] — **read by** labDiagnostic, labMetricSummary, labNativeDiagnostic, renderVisitRGB · **written by** finishDistance, labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate, renderVisitRGB
+- `labMetricPixels` :551 [lab] — **reads** metricPixels
+- `labMetricSummary` :552 [lab] — **reads** metricSummary
+- `labMetricHistogram` :553 [lab] — **reads** metricHistogram
+- `metricFor` :554 [lab] — **called by** labNativeDiagnostic, metricValue
+- `metricValue` :556 [lab] — **calls** metricFor · **reads** rayCounters, rayStepsUsed · **called by** labDiagnostic
+- `heatColor` :561 [lab] — **calls** rgba · **called by** finishDistance, labDiagnostic, labNativeDiagnostic
+- `diagnosticShade` :564 [lab] — **calls** fog888, rgba · **reads** cfg · **called by** labDiagnostic, labNativeDiagnostic, occupancyColor
+- `diagnosticFlatTexture` :569 [lab] — **calls** fog888, palette888 · **reads** cfg · **called by** labDiagnostic, labNativeDiagnostic
+- `diagnosticCache` :572 (global) [lab] — **read by** labDiagnostic, representative
+- `representative` :573 [lab] — **calls** worldGetVoxel · **reads** active_world_d, active_world_h, active_world_w, diagnosticCache · **called by** occupancyColor
+- `entryAxis` :580 [lab] — **reads** rayInfo · **called by** occupancyColor
+- `occupancyColor` :587 [lab] — **calls** diagnosticShade, entryAxis, representative · **reads** rayCount, rayEvents, rayHitAxis, rayInfo · **called by** hierarchyRGB, labDiagnostic
+- `hierarchyRGB` :594 [lab] — **calls** blue8, green8, occupancyColor, red8, rgba · **called by** labDiagnostic
+- `renderVisitRGB` :601 [lab] — **calls** abs, memset, rgba · **reads** cfg, metricHistogram, metricSummary, visitRGBCounts · **writes** diagnosticPixels, metricSummary · **called by** labDiagnostic, labNativeDiagnostic
+- `wirePlane` :614 [lab] — **called by** renderWireframe
+- `wireColor` :620 [lab] — **calls** rgba, sqrtf · **reads** cfg · **called by** renderFaceWireframe, renderWireframe
+- `wireDepth` :629 [lab] — **calls** sqrtf · **reads** nativeRays · **called by** renderWireframe
+- `renderWireframe` :630 [lab] — **calls** abs, wireColor, wireDepth, wirePlane · **reads** cfg, diagnosticPixels, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `faceWireEdge` :644 [lab] — **called by** renderFaceWireframe
+- `normalMapColor` :650 [lab] — **calls** rgba · **called by** renderNormalMap
+- `renderNormalMap` :659 [lab] — **calls** abs, normalMapColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `localNormalMapColor` :668 [lab] — **calls** __builtin_fabsf, cosf, rgba, sinf · **reads** player · **called by** renderLocalNormalMap
+- `renderLocalNormalMap` :693 [lab] — **calls** abs, localNormalMapColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `renderFaceWireframe` :700 [lab] — **calls** abs, faceWireEdge, wireColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `distanceSample` :708 [lab] — **calls** sqrtf · **called by** labDiagnostic, labNativeDiagnostic
+- `finishDistance` :713 [lab] — **calls** abs, heatColor, memset, rgba · **reads** cfg, metricHistogram, metricPixels · **writes** diagnosticPixels, metricHistogram, metricSummary · **called by** labDiagnostic, labNativeDiagnostic
+- `labDiagnostic` :722 [lab] — **calls** 26: NativeRay::operator=, abs, diagnosticFlatTexture, diagnosticShade, distanceSample, finishDistance, heatColor, hierarchyRGB, labTraceRay, memcpy, memset, metricValue, occupancyColor, rebuildRenderYBounds, renderFaceWireframe, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, resFrameBegin, resFrameEnd, rgba, sky888, sqrtf, ... (query for all) · **reads** cfg, diagnosticCache, diagnosticPixels, metricHistogram, metricPixels, metricSummary, nativeRays, rayCount, rayCounters, rayEvents, rayHitAxis, rayInfo, rayTexturePal, renderer_mode, visitRGBCounts · **writes** diagnosticBatch, diagnosticPixels, metricHistogram, metricPixels, metricSummary, renderer_mode · **takes address** NativeRay::operator= · **called by** labNativeDiagnostic
+- `renderHSweepCacheRate` :766 [lab] — **calls** rgba · **reads** metricHistogram, nativeRays · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, visitRGBCounts · **called by** labNativeDiagnostic
+- `labNativeDiagnostic` :789 [lab] — **calls** AtlasTable::ptr, abs, diagnosticFlatTexture, diagnosticShade, distanceSample, finishDistance, heatColor, labDiagnostic, labRender, memcpy, memset, metricFor, palette888, platformReadByte, renderFaceWireframe, renderHSweepCacheRate, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, rgba, sqrtf, validPlaneWidth · **reads** cfg, diagnosticPixels, framebuffer, metricHistogram, metricPixels, metricSummary, nativeRays, palette_lut, visitRGBCounts · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, nativeActive, wireCapture
+
+## `firmware/minespclone/about_sprites.h`
+
+- `aboutSprites::readByte` :255 [device] — **calls** menuDatabaseReadChar · **called by** aboutSprites::color, aboutSprites::pixelIndex
+- `aboutSprites::marker` :258 [device] — **calls** aboutSprites::Sprite::Sprite, aboutSprites::Sprite::operator= · **takes address** aboutSprites::Sprite::operator= · **called by** menuLogRenderSavedFile, renderOledAboutWindow
+- `aboutSprites::pixelIndex` :268 [device] — **calls** aboutSprites::readByte · **called by** menuAboutSpriteTft, renderOledAboutWindow
+- `aboutSprites::color` :274 [device] — **calls** aboutSprites::readByte · **called by** menuAboutSpriteTft
+- `aboutSprites::oledLit` :277 [device] — **called by** renderOledAboutWindow
+
+## `firmware/minespclone/codec.h`
+
+- `voxelcodec::touch` :6 — **called by** voxelcodec::decode, voxelcodec::encode
+- `voxelcodec::get` :7 — **called by** labAnalyzeRaw, labChunk, voxelcodec::encode
+- `voxelcodec::put` :8 — **called by** voxelcodec::decode
+- `voxelcodec::encode` :10 — **calls** voxelcodec::get, voxelcodec::touch · **indirect** via voxelcodec::encode::yieldFn · **called by** labAnalyzeRaw, labChunk, regionstore::encodeRecord
+- `voxelcodec::decode` :27 — **calls** voxelcodec::put, voxelcodec::touch · **indirect** via voxelcodec::decode::yieldFn · **called by** labAnalyzeRaw, labChunk, regionstore::decode
+- `regionstore::checksum` :45 — **indirect** via regionstore::checksum::yieldFn · **called by** regionstore::encodeRecord, regionstore::indexDirty, regionstore::readRecord
+- `regionstore::read32` :46 — **called by** regionstore::compact, regionstore::compactColumnMaskFromTable, regionstore::indexDirty, regionstore::readRecord, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
+- `regionstore::put32` :47 — **called by** regionstore::compact, regionstore::encodeRecord
+- `regionstore::readRecordLength` :49 — **called by** regionstore::indexDirty, regionstore::readRecord
+- `regionstore::validRecordHeader` :50 — **called by** regionstore::indexDirty, regionstore::readRecord
+- `regionstore::encodeRecord` :51 — **calls** regionstore::checksum, regionstore::put32, voxelcodec::encode · **called by** regionstore::append
+
+## `firmware/minespclone/device_app.h` · 6 `#if` ranges not taken
+
+- `splash_start_ms` :7 (global) [device] — **read by** appLoop · **written by** appSetup
+- `appSetup` :25 [device] — **calls** 28: MinespcloneDiag::beginBoot, MinespcloneDiag::setStage, MockEsp::getFreeHeap, MockLittleFS::begin, MockSerial::begin, delay, displayDetect, displayHasOled, displayHasTft, displayOledOnly, displayReclaimOledPins, drawSplashScreen, initTexturesAndPalette, initWifiAndWebSocket, lgfx::LGFX_Device::fillScreen, lgfx::LGFX_Device::init, lgfx::LGFX_Device::setRotation, lgfx::LGFX_Device::setSwapBytes, loadConfig, menuLogLoadRecordSetting, millis, oledMenuAttachPanel, outputModeSelectForDisplay, platformHeapTraceP, ... (query for all) · **reads** ESP, LittleFS, Serial, lcd, usb_host_enabled, ws_ctrl · **writes** app_state, fs_ready, output_on_oled, splash_start_ms, usb_host_enabled
+- `cameraFloatBits` :114 [device] — **called by** handleCameraCommand
+- `cameraBitsFloat` :115 [device] — **called by** handleCameraCommand
+- `clearCameraInput` :116 [device] — **calls** millis · **writes** player, ws_ctrl · **called by** handleCameraCommand
+- `handleCameraCommand` :121 [device] — **calls** AsyncWebSocket::textAll, BenchCamera::BenchCamera, RayHit::operator=, cameraBitsFloat, cameraFloatBits, clearCameraInput, getRingColumn, releasePlaneLanes, resetPoolAndGrid, update3DChunkStreaming · **reads** active_cols_xz, active_sub_y, active_world_d, active_world_h, active_world_w, app_state, bench_active, bench_hold, camera_command, camera_request, cfg, generatorVersion, player, stream_offset_x, stream_offset_z, worldSeed, ws_server · **writes** camera_command, camera_hold, lcd_interlace_phase, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **takes address** RayHit::operator= · **called by** appLoop
+- `appLoop` :173 [device] — **calls** 50: AsyncWebSocket::cleanupClients, AsyncWebSocket::textAll, BenchRequest::BenchRequest, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::recordSplashHeapSnapshot, MinespcloneDiag::setContStackProbeActive, MinespcloneDiag::setStage, MinespcloneDiag::setStageQuiet, MinespcloneDiag::stageForAppState, MinespcloneDiag::trackAppState, MockEsp::getFreeContStack, MockEsp::getFreeHeap, MockEsp::resetFreeContStack, MockSerial::available, MockSerial::printf_P, MockSerial::read, broadcastTelemetry, deviceRendererAllowed, deviceSelectRenderer, deviceSetSweepWidth, displayOledOnly, filesServiceOps, handleCameraCommand, ... (query for all) · **reads** 31: ESP, Serial, app_state, bench_active, bench_begin, bench_cancel, bench_duration, bench_frames, bench_hold, bench_hold_since, bench_id, bench_render_failed, bench_render_us, bench_request, bench_requested, bench_warmup, camera_hold, cfg, files_log_flush_req, menu_console_dirty, menu_dirty, menu_status_dirty, plane_width, renderer_mode, ... (query for all) · **writes** app_state, bench_active, bench_begin, bench_cancel, bench_duration, bench_frames, bench_hold, bench_hold_since, bench_id, bench_render_failed, bench_render_us, bench_requested, bench_warmup, camera_hold, files_log_flush_req, lcd_interlace_phase, menu_cursor, menu_dirty, menu_sync_req, requested_renderer, requested_stats_toggle, requested_sweep_width, sweep_diagnostics, ws_ctrl
+
+## `firmware/minespclone/device_diagnostics.h` · 4 `#if` ranges not taken
+
+- `MinespcloneDiag::contStackProbeScratch` :260 (global) [device] — **read by** MinespcloneDiag::recordContStackProbe
+- `MinespcloneDiag::contStackProbeActive` :264 (global) [device] — **read by** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope · **written by** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::~ContStackProbeScope, MinespcloneDiag::setContStackProbeActive
+- `MinespcloneDiag::setContStackProbeActive` :267 [device] — **writes** MinespcloneDiag::contStackProbeActive · **called by** appLoop
+- `MinespcloneDiag::ContStackProbeScope::ContStackProbeScope` :273 [device] — **calls** MinespcloneDiag::getCurrentStage, MinespcloneDiag::setStageQuiet · **reads** MinespcloneDiag::contStackProbeActive · **writes** MinespcloneDiag::contStackProbeActive · **called by** regionstore::compact, regionstore::compactOneRegion, regionstore::compactWorld, saveFullWorldStateToFlashImpl, stopWorldFromMenu
+- `MinespcloneDiag::ContStackProbeScope::~ContStackProbeScope` :279 [device] — **writes** MinespcloneDiag::contStackProbeActive
+- `MinespcloneDiag::ContStackProbeScope::measuresStack` :285 [device] — **called by** regionstore::compact, regionstore::compactOneRegion, regionstore::compactWorld, saveFullWorldStateToFlashImpl, stopWorldFromMenu
+- `MinespcloneDiag::ContStackProbeScope::complete` :286 [device] — **calls** MinespcloneDiag::setStageQuiet · **called by** regionstore::compact, regionstore::compactOneRegion, regionstore::compactWorld, saveFullWorldStateToFlashImpl, stopWorldFromMenu
+- `MinespcloneDiag::boot_id` :289 (global) [device] — **read by** MinespcloneDiag::beginBoot, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::recordSplashHeapSnapshot, MinespcloneDiag::storeStage, custom_crash_callback · **written by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::current_stage` :290 (global) [device] — **read by** MinespcloneDiag::getCurrentStage, MinespcloneDiag::storeStage, custom_crash_callback · **written by** MinespcloneDiag::beginBoot, MinespcloneDiag::storeStage
+- `MinespcloneDiag::last_logged_stage` :294 (global) [device] — **read by** MinespcloneDiag::storeStage · **written by** MinespcloneDiag::storeStage
+- `MinespcloneDiag::storage_context` :295 (global) [device] — **read by** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::getStorageContext · **written by** MinespcloneDiag::setStorageContext
+- `MinespcloneDiag::storage_sequence` :296 (global) [device] — **read by** MinespcloneDiag::beginStorageOperation · **written by** MinespcloneDiag::beginStorageOperation
+- `MinespcloneDiag::active_storage_record` :297 (global) [device] — **read by** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MinespcloneDiag::writeStorageOperationRecord · **written by** MinespcloneDiag::endStorageOperation, MinespcloneDiag::writeStorageOperationRecord · **address taken by** MinespcloneDiag::writeStorageOperationRecord
+- `MinespcloneDiag::checksumWords` :304 [device] — **called by** MinespcloneDiag::readBreadcrumb, MinespcloneDiag::readContStackSnapshot, MinespcloneDiag::readCrashRecord, MinespcloneDiag::readHeapSnapshotAt, MinespcloneDiag::readStorageOperationRecord, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::recordSplashHeapSnapshot, MinespcloneDiag::storeStage, MinespcloneDiag::writeStorageOperationRecord, custom_crash_callback
+- `MinespcloneDiag::stageNameP` :317 [device] — **called by** MinespcloneDiag::stageName
+- `MinespcloneDiag::stageName` :429 [device] — **calls** MinespcloneDiag::stageNameP, platformFlashCopy · **called by** MinespcloneDiag::beginBoot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::storeStage
+- `MinespcloneDiag::storageOperationNameP` :435 [device] — **called by** MinespcloneDiag::storageOperationName
+- `MinespcloneDiag::storageOperationName` :456 [device] — **calls** MinespcloneDiag::storageOperationNameP, platformFlashCopy · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::storageContextNameP` :462 [device] — **called by** MinespcloneDiag::storageContextName
+- `MinespcloneDiag::storageContextName` :487 [device] — **calls** MinespcloneDiag::storageContextNameP, platformFlashCopy · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::storagePathHash` :493 [device] — **called by** MinespcloneDiag::beginStorageOperation
+- `MinespcloneDiag::setStorageContext` :500 — **writes** MinespcloneDiag::storage_context · **called by** regionstore::append, regionstore::compact, saveFullWorldStateToFlashImpl, writeSavedWorldMetaAtomic
+- `MinespcloneDiag::getStorageContext` :501 — **reads** MinespcloneDiag::storage_context
+- `MinespcloneDiag::writeStorageOperationRecord` :503 [device] — **calls** MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryWrite · **reads** ESP, MinespcloneDiag::active_storage_record · **writes** MinespcloneDiag::active_storage_record · **takes address** MinespcloneDiag::active_storage_record · **called by** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation
+- `MinespcloneDiag::beginStorageOperation` :512 — **calls** MinespcloneDiag::StorageOperationRecord::operator=, MinespcloneDiag::storagePathHash, MinespcloneDiag::writeStorageOperationRecord, micros, millis · **reads** MinespcloneDiag::active_storage_record, MinespcloneDiag::boot_id, MinespcloneDiag::storage_context, MinespcloneDiag::storage_sequence · **writes** MinespcloneDiag::storage_sequence · **takes address** MinespcloneDiag::StorageOperationRecord::operator= · **called by** platformExists, platformFileClose, platformFileFlush, platformFileRead, platformFileSeek, platformFileSize, platformFileTruncate, platformFileWrite, platformMkdir, platformNextDirty, platformOpen, platformRemove, platformRemoveDirectory, platformRename, platformVisitRegionFiles
+- `MinespcloneDiag::endStorageOperation` :537 — **calls** MinespcloneDiag::writeStorageOperationRecord, micros · **reads** MinespcloneDiag::active_storage_record · **writes** MinespcloneDiag::active_storage_record · **called by** platformExists, platformFileClose, platformFileFlush, platformFileRead, platformFileSeek, platformFileSize, platformFileTruncate, platformFileWrite, platformMkdir, platformNextDirty, platformOpen, platformRemove, platformRemoveDirectory, platformRename, platformVisitRegionFiles
+- `MinespcloneDiag::readStorageOperationRecord` :545 [device] — **calls** MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryRead · **reads** ESP · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::readBreadcrumb` :554 [device] — **calls** MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryRead · **reads** ESP · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::readCrashRecord` :562 [device] — **calls** MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryRead · **reads** ESP · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::readHeapSnapshotAt` :573 [device] — **calls** MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryRead · **reads** ESP · **called by** MinespcloneDiag::readAdminPostHeapSnapshot, MinespcloneDiag::readAdminPreHeapSnapshot, MinespcloneDiag::readHeapSnapshot
+- `MinespcloneDiag::readHeapSnapshot` :581 [device] — **calls** MinespcloneDiag::readHeapSnapshotAt · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::readAdminPreHeapSnapshot` :585 [device] — **calls** MinespcloneDiag::readHeapSnapshotAt · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::readAdminPostHeapSnapshot` :589 [device] — **calls** MinespcloneDiag::readHeapSnapshotAt · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::readContStackSnapshot` :593 [device] — **calls** MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryRead · **reads** ESP · **called by** MinespcloneDiag::beginBoot
+- `MinespcloneDiag::contStackProbeIndex` :600 [device] — **called by** MinespcloneDiag::recordContStackProbe
+- `MinespcloneDiag::recordContStackProbe` :611 — **calls** MinespcloneDiag::checksumWords, MinespcloneDiag::contStackProbeIndex, MinespcloneDiag::stageName, MockEsp::rtcUserMemoryWrite, MockSerial::printf_P, logAllowed, millis · **reads** ESP, MinespcloneDiag::boot_id, MinespcloneDiag::contStackProbeScratch, Serial · **called by** appLoop, loop_end, regionstore::compact, regionstore::compactOneRegion, regionstore::compactWorld, saveFullWorldStateToFlashImpl, stopWorldFromMenu
+- `MinespcloneDiag::recordSplashHeapSnapshot` :659 — **calls** MinespcloneDiag::HeapSnapshot::HeapSnapshot, MinespcloneDiag::checksumWords, MockEsp::getFreeHeap, MockEsp::getMaxFreeBlockSize, MockEsp::rtcUserMemoryWrite, millis · **reads** ESP, MinespcloneDiag::boot_id · **called by** appLoop
+- `MinespcloneDiag::recordAdminHeapSnapshot` :693 — **calls** MinespcloneDiag::HeapSnapshot::HeapSnapshot, MinespcloneDiag::checksumWords, MockEsp::getFreeHeap, MockEsp::getMaxFreeBlockSize, MockEsp::rtcUserMemoryWrite, millis · **reads** ESP, MinespcloneDiag::boot_id · **called by** appLoop, serviceAdmin
+- `MinespcloneDiag::storeStage` :721 [device] — **calls** MinespcloneDiag::Breadcrumb::Breadcrumb, MinespcloneDiag::checksumWords, MinespcloneDiag::stageName, MockEsp::rtcUserMemoryWrite, MockSerial::printf_P, logAllowed · **reads** ESP, MinespcloneDiag::boot_id, MinespcloneDiag::current_stage, MinespcloneDiag::last_logged_stage, Serial · **writes** MinespcloneDiag::current_stage, MinespcloneDiag::last_logged_stage · **called by** MinespcloneDiag::setStage, MinespcloneDiag::setStageQuiet
+- `MinespcloneDiag::setStage` :741 — **calls** MinespcloneDiag::storeStage · **called by** MinespcloneDiag::beginBoot, MinespcloneDiag::trackAppState, appLoop, appSetup, applyWifiConfig, initWifiAndWebSocket
+- `MinespcloneDiag::setStageQuiet` :742 — **calls** MinespcloneDiag::storeStage · **called by** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, appLoop, engineRenderViewport, loop_end, menuRenderDiagFinish, menuTftHeader, renderMenuPageTft, renderMenuScreenTft, serviceAdmin
+- `MinespcloneDiag::getCurrentStage` :743 — **reads** MinespcloneDiag::current_stage · **called by** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope
+- `MinespcloneDiag::stageForAppState` :745 — **called by** MinespcloneDiag::trackAppState, appLoop
+- `MinespcloneDiag::trackAppState` :768 — **calls** MinespcloneDiag::setStage, MinespcloneDiag::stageForAppState · **called by** appLoop
+- `MinespcloneDiag::beginBoot` :775 — **calls** 25: MinespcloneDiag::Breadcrumb::Breadcrumb, MinespcloneDiag::ContStackSnapshot::ContStackSnapshot, MinespcloneDiag::CrashRecord::CrashRecord, MinespcloneDiag::HeapSnapshot::HeapSnapshot, MinespcloneDiag::StorageOperationRecord::StorageOperationRecord, MinespcloneDiag::readAdminPostHeapSnapshot, MinespcloneDiag::readAdminPreHeapSnapshot, MinespcloneDiag::readBreadcrumb, MinespcloneDiag::readContStackSnapshot, MinespcloneDiag::readCrashRecord, MinespcloneDiag::readHeapSnapshot, MinespcloneDiag::readStorageOperationRecord, MinespcloneDiag::setStage, MinespcloneDiag::stageName, MinespcloneDiag::storageContextName, MinespcloneDiag::storageOperationName, MockEsp::getCpuFreqMHz, MockEsp::getFlashChipSpeed, MockEsp::getResetInfo, MockEsp::getResetReason, MockSerial::printf_P, MockSerial::println, String::c_str, logAllowed, ... (query for all) · **reads** ESP, MinespcloneDiag::boot_id, Serial · **writes** MinespcloneDiag::boot_id, MinespcloneDiag::current_stage · **called by** appSetup
+- `custom_crash_callback` :892 [device] — **calls** MinespcloneDiag::CrashRecord::CrashRecord, MinespcloneDiag::checksumWords, MockEsp::rtcUserMemoryWrite · **reads** ESP, MinespcloneDiag::boot_id, MinespcloneDiag::current_stage
+
+## `firmware/minespclone/device_files.h` · 8 `#if` ranges not taken
+
+- `files_active_log` :22 (global) [device] — **read by** filesApiList, filesIsActiveLogUnder
+- `filesPathOk` :34 [device] — **calls** String::length, String::operator[] · **takes address** String::operator[] · **called by** filesApiOp, filesGate, filesUploadBody
+- `filesParam` :49 [device] — **calls** AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::operator= · **takes address** String::operator= · **called by** filesApiDownload, filesApiOp, filesGate, filesUploadBody
+- `filesNumParam` :54 [device] — **calls** AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** filesApiBundle, filesApiDownload, filesApiList, filesApiRead, filesUploadBody
+- `filesGate` :67 [device] — **calls** AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, MockEsp::getFreeHeap, String::String, String::endsWith, String::length, String::operator=, String::remove, adminAuth, filesParam, filesPathOk · **reads** ESP · **takes address** String::operator= · **called by** filesApiBundle, filesApiDownload, filesApiList, filesApiOp, filesApiRead, filesApiStat
+- `filesJsonName` :82 [device] — **calls** AsyncResponseStream::print · **called by** filesApiList
+- `filesApiList` :96 [device] — **calls** AsyncResponseStream::addHeader, AsyncResponseStream::print, AsyncResponseStream::printf_P, AsyncWebServerRequest::beginResponseStream, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, Dir::fileName, Dir::fileSize, Dir::isDirectory, Dir::next, FSInfo::FSInfo, MockEsp::getFreeHeap, MockLittleFS::exists, MockLittleFS::info, MockLittleFS::openDir, String::String, String::c_str, String::operator const char *, String::operator!=, filesGate, filesJsonName, filesNumParam, filesWorldRunning · **reads** ESP, LittleFS, files_active_log · **takes address** String::operator!=, filesApiList::(lambda at /tmp/msc/tools/../firmware/minespclone/device_files.h:128:15)::operator() · **indirect** via files_active_log
+- `filesApiStat` :156 [device] — **calls** AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, File::close, File::isDirectory, File::operator bool, File::size, MockLittleFS::open, String::String, filesGate · **reads** LittleFS
+- `filesApiRead` :171 [device] — **calls** AsyncResponseStream::addHeader, AsyncResponseStream::write, AsyncWebServerRequest::beginResponseStream, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, File::close, File::isDirectory, File::operator bool, File::read, File::seek, File::size, MockLittleFS::open, String::String, String::operator const char *, filesGate, filesNumParam · **reads** LittleFS
+- `filesWorldRunning` :209 [device] — **reads** app_state · **called by** filesApiList, filesApiOp, filesServiceOps, filesUploadBody
+- `files_log_flush_req` :210 (global) [device] — **read by** appLoop · **written by** appLoop, filesApiLogFlush
+- `filesIsActiveLogUnder` :211 [device] — **calls** String::c_str, String::length, String::operator== · **reads** files_active_log · **takes address** String::operator== · **indirect** via files_active_log · **called by** filesApiOp, filesUploadBody
+- `filesIsDir` :218 [device] — **calls** File::close, File::isDirectory, File::operator bool, MockLittleFS::open, String::operator== · **reads** LittleFS · **takes address** String::operator== · **called by** filesApiOp, filesCopyTree, filesRemoveTree, filesTreeSize, filesUploadBody
+- `filesParent` :225 [device] — **calls** String::String, String::lastIndexOf, String::substring · **called by** filesApiOp, filesUploadBody
+- `files_op` :231 (global) [device] — **read by** filesApiOp, filesApiOpStatus, filesServiceOps · **written by** filesApiOp, filesServiceOps
+- `filesTreeSize` :234 [device] — **calls** Dir::fileName, Dir::fileSize, Dir::isDirectory, Dir::next, File::close, File::operator bool, File::size, MockLittleFS::open, MockLittleFS::openDir, String::operator+, String::operator==, filesIsDir, filesTreeSize, operator+ · **reads** LittleFS · **takes address** String::operator+, String::operator==, operator+ · **called by** filesServiceOps, filesTreeSize
+- `filesFirstChild` :253 [device] — **calls** Dir::fileName, Dir::next, MockLittleFS::openDir, String::operator= · **reads** LittleFS · **takes address** String::operator= · **called by** filesRemoveTree
+- `filesRemoveTree` :269 [device] — **calls** MockLittleFS::exists, MockLittleFS::remove, MockLittleFS::rmdir, String::String, String::operator const char *, String::operator+, filesFirstChild, filesIsDir, filesRemoveTree, platformYield · **reads** LittleFS · **takes address** String::operator+ · **called by** filesRemoveTree, filesServiceOps
+- `filesCopyFile` :279 [device] — **calls** File::close, File::operator bool, File::read, File::size, File::write, MockLittleFS::open, MockLittleFS::remove, String::operator const char *, flashguard::noteWritten, platformYield · **reads** LittleFS · **called by** filesCopyTree
+- `filesCopyTree` :298 [device] — **calls** Dir::fileName, Dir::next, MockLittleFS::mkdir, MockLittleFS::openDir, String::String, String::operator const char *, String::operator+, String::operator=, filesCopyFile, filesCopyTree, filesIsDir · **reads** LittleFS · **takes address** String::operator+, String::operator= · **called by** filesCopyTree, filesServiceOps
+- `filesServiceOps` :323 [device] — **calls** MockLittleFS::mkdir, MockLittleFS::rename, String::String, String::c_str, String::operator const char *, filesCopyTree, filesRemoveTree, filesTreeSize, filesWorldRunning, flashguard::freeBytes, flashguard::probe, platformFlashCopy, platformLogImpl_P · **reads** LittleFS, files_op · **writes** files_op · **called by** appLoop
+- `filesReplyJson` :351 [device] — **calls** AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::send, AsyncWebServerResponse::addHeader · **called by** filesApiOp, filesApiOpStatus, filesApiUpload
+- `filesApiOp` :356 [device] — **calls** AsyncWebServerRequest::send_P, MockLittleFS::exists, String::String, String::c_str, String::endsWith, String::length, String::operator const char *, String::operator==, String::operator[], String::remove, filesGate, filesIsActiveLogUnder, filesIsDir, filesParam, filesParent, filesPathOk, filesReplyJson, filesWorldRunning · **reads** LittleFS, files_op · **writes** files_op · **takes address** String::operator==, String::operator[]
+- `filesApiOpStatus` :392 [device] — **calls** adminAuth, filesReplyJson · **reads** files_op
+- `filesApiLogFlush` :401 [device] — **calls** AsyncWebServerRequest::send, adminAuth · **writes** files_log_flush_req
+- `FilesPx1Download::fill` :417 [device] — **calls** File::read, px1::EncoderCore::encodeBlock, px1::EncoderCore::space · **called by** filesApiDownload
+- `FilesDirIter::open` :459 [device] — **calls** Dir::operator=, MockLittleFS::exists, MockLittleFS::openDir, String::operator const char *, String::operator!= · **reads** LittleFS · **takes address** Dir::operator=, String::operator!= · **called by** filesApiBundle
+- `FilesDirIter::next` :460 [device] — **calls** Dir::fileName, Dir::fileSize, Dir::isDirectory, Dir::next, String::operator= · **takes address** String::operator= · **called by** FilesBundle::advance
+- `FilesBundle::endRecord` :477 [device] — **called by** FilesBundle::advance
+- `FilesBundle::advance` :482 [device] — **calls** File::operator bool, File::operator=, FilesBundle::endRecord, FilesDirIter::next, MockLittleFS::open, String::String, String::c_str, String::length, String::operator+, String::operator==, operator+ · **reads** LittleFS · **takes address** File::operator=, String::operator+, String::operator==, operator+ · **called by** FilesBundle::produce
+- `FilesBundle::produce` :503 [device] — **calls** File::close, File::read, FilesBundle::advance · **called by** FilesBundle::fill
+- `FilesBundle::fill` :519 [device] — **calls** FilesBundle::produce, px1::EncoderCore::encodeBlock, px1::EncoderCore::space · **called by** filesApiBundle
+- `filesApiBundle` :535 [device] — **calls** AsyncWebServerRequest::beginChunkedResponse, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, FilesBundle::FilesBundle, FilesBundle::fill, FilesDirIter::open, MockEsp::getFreeHeap, String::String, String::operator=, filesGate, filesNumParam, px1::Encoder::reset · **reads** ESP · **takes address** String::operator=
+- `FilesUpload::rd` :571 [device] — no calls or globals
+- `FilesUpload::fail` :573 [device] — **calls** platformFlashCopy · **called by** filesApiUpload, filesUploadBlock, filesUploadBody
+- `files_upload` :575 (global) [device] — **read by** filesApiUpload, filesUploadBody, filesUploadDrop · **written by** filesApiUpload, filesUploadBody, filesUploadDrop
+- `files_upload_last_ms` :576 (global) [device] — **read by** filesUploadBody · **written by** filesUploadBody
+- `filesUploadDrop` :577 [device] — **calls** File::close, File::operator bool, MockLittleFS::remove · **reads** LittleFS, files_upload · **writes** files_upload · **called by** filesUploadBody
+- `filesUploadBlock` :583 [device] — **calls** File::write, FilesUpload::fail, flashguard::noteWritten, px1::Decoder::get · **called by** filesUploadBody
+- `filesUploadBody` :601 [device] — **calls** 25: AsyncWebServerRequest::hasParam, File::operator bool, File::operator=, FilesUpload::FilesUpload, FilesUpload::fail, MockLittleFS::exists, MockLittleFS::open, String::String, String::operator const char *, String::operator=, String::operator==, adminAuth, filesIsActiveLogUnder, filesIsDir, filesNumParam, filesParam, filesParent, filesPathOk, filesUploadBlock, filesUploadDrop, filesWorldRunning, flashguard::freeBytes, flashguard::probe, millis, ... (query for all) · **reads** LittleFS, files_upload, files_upload_last_ms · **writes** files_upload, files_upload_last_ms · **takes address** File::operator=, FilesUpload::rd, String::operator=, String::operator== · **called by** MscRouter::handleBody
+- `filesApiUpload` :651 [device] — **calls** AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, File::close, File::operator bool, FilesUpload::fail, MockLittleFS::exists, MockLittleFS::remove, MockLittleFS::rename, String::c_str, String::operator const char *, adminAuth, filesReplyJson, flashguard::probe, platformLogImpl_P · **reads** LittleFS, files_upload · **writes** files_upload
+- `filesApiDownload` :676 [device] — **calls** 25: AsyncWebServerRequest::beginChunkedResponse, AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, File::close, File::isDirectory, File::operator bool, File::operator=, File::read, File::seek, File::size, FilesPx1Download::FilesPx1Download, FilesPx1Download::fill, MockEsp::getFreeHeap, MockLittleFS::open, String::String, String::endsWith, String::operator const char *, String::operator!=, filesApiDownload::Tail::Tail, filesGate, filesNumParam, filesParam, ... (query for all) · **reads** ESP, LittleFS · **takes address** File::operator=, String::operator!=
+- `fileRoutes` :974 [device] — **calls** AsyncWebServerRequest::send_P, adminAuth, fileRoutes::(lambda at /tmp/msc/tools/../firmware/minespclone/device_files.h:986:3)::operator void (*)(AsyncWebServerRequest *), mscRoute · **takes address** filesApiBundle, filesApiDownload, filesApiList, filesApiLogFlush, filesApiOp, filesApiOpStatus, filesApiRead, filesApiStat, filesApiUpload · **called by** initWifiAndWebSocket
+
+## `firmware/minespclone/device_font.h`
+
+- `menu_font_tft_background` :5 (global) [device] — **read by** menuFontPixelTft · **written by** menuFontBeginTft
+- `menuFontBlend565` :7 [device] — **called by** menuFontPixelTft
+- `menuFontPixelTft` :23 [device] — **calls** lgfx::LGFX_Device::writePixel, menuFontBlend565 · **reads** lcd, menu_font_tft_background
+- `menuFontBeginTft` :35 [device] — **calls** font_drawfunc, font_load, font_setClip, lgfx::LGFX_Device::startWrite · **reads** lcd · **writes** menu_font_tft_background · **takes address** menuFontPixelTft · **called by** memViewDrawBodyTft, memViewDrawMenuTft, menuFontDrawTft, menuLogRenderSavedFile, menuRenderConsole, menuRenderDescription, renderLogConvTft, renderMemDiagTft, renderMenuScreenTft
+- `menuFontEndTft` :44 [device] — **calls** font_resetClip, lgfx::LGFX_Device::endWrite, platformYield · **reads** lcd · **called by** memViewDrawBodyTft, memViewDrawMenuTft, menuFontDrawTft, menuLogRenderSavedFile, menuRenderConsole, menuRenderDescription, renderLogConvTft, renderMemDiagTft, renderMenuScreenTft
+- `menuFontTextTftRaw` :55 [device] — **calls** font_text · **called by** memViewDrawBodyTft, memViewDrawMenuTft, menuFontDrawTft, menuRenderConsole, renderLogConvTft, renderMemDiagTft
+- `menuFontCharTftRaw` :60 [device] — **calls** font_draw · **called by** menuRenderConsole, menuRenderDescription, renderMenuScreenTft
+- `menuFontDrawTft` :64 [device] — **calls** menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw · **called by** deviceUiDrawText, drawSplashScreen, menuAboutTitleTft, menuLogRenderSavedFile, menuTftHeader, renderMenuPageTft, wifiKeyboardTftText
+- `menuFontWidth` :74 [device] — **calls** font_load, font_width · **called by** drawSplashScreen, memViewDrawBodyTft, menuRenderConsole, menuTftHeader, renderLogConvTft, renderMenuPageTft, saveUiDrawTextAndBar
+
+## `firmware/minespclone/device_log.h` · 6 `#if` ranges not taken
+
+- `menu_log_record_enabled` :6 (global) [device] — **read by** maLgRecord, maLgTable, maLgWindow, menuLogAppend, menuLogLoadRecordSetting, menuLogRemoveSessions, menuLogSetRecording, mvLgRecord, px1bench::start · **written by** menuEraseAndRestart, menuLogLoadRecordSetting, menuLogReleasePx1ForWorld, menuLogSetRecording, px1bench::finish, px1bench::start
+- `menu_log_ws_enabled` :7 (global) [device] — **read by** maLgWs, mvLgWs, platformLogImpl_P · **written by** menuLogLoadRecordSetting, menuLogSetWs
+- `menu_log_record_file` :8 (global) [device] — **read by** menuLogAppend, menuLogCloseRecorder, menuLogRecordFlush, menuLogStartSession, menuLogWriteFile
+- `log_px1_window_index` :22 (global) [device] — **read by** logPx1WindowSetting · **written by** maLgWindow, menuLogLoadOptions
+- `logPx1TableName` :31 [device] — **called by** menuLogCloseRecorder, menuLogStartSession, menuPx1Hint, px1bench::runTableName
+- `log_px1_table_index` :40 (global) [device] — **read by** logPx1TableSetting · **written by** maLgTable, menuLogLoadOptions
+- `logPx1WindowSetting` :55 [device] — **reads** log_px1_window_index · **called by** logPx1Choose, logPx1Off, maLgWindow, memViewBuild, menuLogSaveOptions, menuLogStartSession, menuPx1Hint, mvLgWindow
+- `logPx1Off` :56 [device] — **calls** logPx1WindowSetting · **called by** menuLogStartSession, menuPx1Hint
+- `logPx1TableSetting` :57 [device] — **reads** log_px1_table_index · **called by** logPx1Choose, maLgTable, menuLogSaveOptions, menuLogStartSession, menuPx1Hint, mvLgTable
+- `logPx1WriterBytesFor` :58 [device] — **calls** px1::EncoderCore::storageBytes · **called by** logPx1Choose, logconv::choosePx1, logconv::start, menuLogStartSession, menuPx1Hint, px1bench::openRun
+- `logPx1WriterBytesOf` :63 [device] — **calls** px1::EncoderCore::storageBytes · **called by** memViewBuild, menuLogReleasePx1ForWorld, menuLogStartSession, menuPx1Hint
+- `logPx1AutoBudget` :66 [device] — **called by** logPx1Choose, menuPx1Hint
+- `logPx1Choose` :70 [device] — **calls** logPx1AutoBudget, logPx1TableSetting, logPx1WindowSetting, logPx1WriterBytesFor · **called by** menuLogStartSession, menuPx1Hint
+- `logPx1FormatBytes` :90 [device] — **called by** menuPx1Hint
+- `log_px1` :95 (global) [device] — **read by** memViewBuild, menuLogCloseRecorder, menuLogPx1Drain, menuLogRecordWrite, menuLogReleasePx1ForWorld, menuLogStartSession, menuPx1Hint · **written by** menuLogCloseRecorder, menuLogPx1Drain, menuLogStartSession
+- `log_px1_suppressed` :98 (global) [device] — **read by** maLgTable, maLgWindow, menuLogStartSession · **written by** menuLogReleasePx1ForWorld, menuLogSetRecording
+- `log_flush_index` :102 (global) [device] — **read by** maLgRecord, menuLogAppend, menuLogSaveOptions, mvLgRecord · **written by** maLgRecord, menuLogLoadOptions
+- `log_limit_index` :110 (global) [device] — **read by** maLgLimit, maLgTrimConfirm, menuLogAppend, menuLogLoadRecordSetting, menuLogSaveOptions, menuLogStartSession, mvLgLimit · **written by** menuLogApplyLimit, menuLogLoadOptions
+- `log_limit_pending` :111 (global) [device] — **read by** maLgTrimConfirm · **written by** maLgLimit, maLgTrimCancel, maLgTrimConfirm
+- `menu_log_other_bytes` :112 (global) [device] — **read by** menuLogAppend · **written by** menuLogRefreshUsage, menuLogTrimTo
+- `menu_log_usage_bytes` :113 (global) [device] — **read by** maLgLimit, maLgTrimConfirm, memViewBuild, mvLgUsage · **written by** menuLogRefreshUsage, menuLogTrimTo
+- `menu_log_reserve_paused` :114 (global) [device] — **read by** menuLogAppend · **written by** menuLogAppend
+- `menu_log_reserve_probe_ms` :115 (global) [device] — **read by** menuLogAppend · **written by** menuLogAppend
+- `logLimitMaxIndex` :117 [device] — **reads** flashguard::state · **called by** logLimitEffective, maLgLimit, menuLogLoadRecordSetting
+- `logLimitEffective` :126 [device] — **calls** logLimitMaxIndex · **called by** logLimitBytes, maLgLimit, mvLgLimit
+- `logLimitBytes` :131 [device] — **calls** logLimitEffective · **called by** maLgLimit, maLgTrimConfirm, menuLogAppend, menuLogApplyLimit, menuLogLoadRecordSetting, menuLogStartSession
+- `MENU_LOG_DIR` :136 (global) [device] — **read by** logconv::scan, menuLogEnsureDirectory, menuLogRefreshFiles, menuLogRemoveSessions, menuLogScanUsage, menuLogStartSession
+- `MENU_LOG_SETTING_PATH` :137 (global) [device] — **read by** menuEraseAndRestart, menuLogLoadRecordSetting, menuLogPersistRecordSetting
+- `MENU_LOG_WS_SETTING_PATH` :138 (global) [device] — **read by** menuEraseAndRestart, menuLogLoadRecordSetting, menuLogSetWs
+- `MENU_LOG_OPTS_PATH` :139 (global) [device] — **read by** menuEraseAndRestart, menuLogLoadOptions, menuLogSaveOptions
+- `menuLogEnsureDirectory` :141 [device] — **calls** MockLittleFS::exists, MockLittleFS::mkdir · **reads** LittleFS, MENU_LOG_DIR, fs_ready · **called by** logconv::start, menuLogLoadRecordSetting, menuLogPersistRecordSetting, menuLogRefreshFiles, menuLogRemoveSessions, menuLogSaveOptions, menuLogSetWs, menuLogStartSession
+- `menu_log_session_bytes` :147 (global) [device] — **read by** menuLogAppend, menuLogScanUsage, menuLogWriteFile · **written by** menuLogStartSession, menuLogWriteFile
+- `menuLogWriteFile` :149 [device] — **calls** File::operator bool, File::write, flashguard::noteWritten · **reads** menu_log_record_file, menu_log_session_bytes · **writes** menu_log_session_bytes · **called by** menuLogPx1Drain, menuLogRecordWrite, menuLogStartSession
+- `menuLogPx1Drain` :156 [device] — **calls** menuLogWriteFile, platformMicros, px1::EncoderCore::encodeBlock · **reads** log_px1 · **writes** log_px1 · **called by** menuLogRecordFlush, menuLogRecordWrite
+- `menuLogRecordWrite` :167 [device] — **calls** menuLogPx1Drain, menuLogWriteFile, px1::EncoderCore::append, px1::EncoderCore::space · **reads** log_px1 · **called by** menuLogAppend, menuLogStartSession
+- `menuLogRecordFlush` :175 [device] — **calls** File::flush, File::operator bool, menuLogPx1Drain · **reads** menu_log_record_file · **called by** appLoop, maOtReset, menuLogAppend, menuLogCloseRecorder, menuLogStartSession
+- `menuLogCloseRecorder` :183 [device] — **calls** File::close, File::operator bool, MockSerial::printf_P, logAllowed, logPx1TableName, menuLogRecordFlush · **reads** Serial, log_px1, menu_log_record_file · **writes** log_px1, menu_log_record_path · **called by** menuEraseAndRestart, menuLogRemoveSessions, menuLogSetRecording, menuLogStartSession, px1bench::start
+- `menuLogSessionId` :203 [device] — **calls** String::c_str, String::endsWith, String::startsWith · **called by** handleMenuAction, logconv::scan, menuLogRefreshFiles, menuLogRemoveSessions, menuLogScanUsage, menuLogStartSession
+- `menuLogStartSession` :212 [device] — **calls** 28: Dir::fileName, Dir::next, File::operator bool, File::operator=, MockLittleFS::open, MockLittleFS::openDir, MockSerial::printf_P, logAllowed, logLimitBytes, logPx1Choose, logPx1Off, logPx1TableName, logPx1TableSetting, logPx1WindowSetting, logPx1WriterBytesFor, logPx1WriterBytesOf, menuLogCloseRecorder, menuLogEnsureDirectory, menuLogRecordFlush, menuLogRecordWrite, menuLogSessionId, menuLogTrimTo, menuLogWriteFile, platformFlashCopy, ... (query for all) · **reads** LittleFS, MENU_LOG_DIR, Serial, log_limit_index, log_px1, log_px1_suppressed, menu_log_record_file, menu_log_record_path · **writes** log_px1, menu_log_record_path, menu_log_session_bytes · **takes address** File::operator= · **called by** maLgTable, maLgWindow, menuLogAppend, menuLogLoadRecordSetting, menuLogReleasePx1ForWorld, menuLogRemoveSessions, menuLogSetRecording, px1bench::finish
+- `menuLogReleasePx1ForWorld` :284 [device] — **calls** logPx1WriterBytesOf, menuLogStartSession, platformLogImpl_P · **reads** log_px1, menu_log_record_path · **writes** log_px1_suppressed, menu_log_record_enabled
+- `menuLogScanUsage` :300 [device] — **calls** Dir::fileName, Dir::fileSize, Dir::next, MockLittleFS::exists, MockLittleFS::openDir, String::c_str, menuLogSessionId · **reads** LittleFS, MENU_LOG_DIR, fs_ready, menu_log_record_path, menu_log_session_bytes · **takes address** menuLogScanUsage::(lambda at /tmp/msc/tools/../firmware/minespclone/device_log.h:305:16)::operator() · **called by** menuLogRefreshUsage, menuLogTrimTo
+- `menuLogTrimTo` :329 [device] — **calls** LogUsage::LogUsage, MockLittleFS::remove, MockSerial::printf_P, flashguard::probe, logAllowed, menuLogScanUsage · **reads** LittleFS, Serial · **writes** menu_log_other_bytes, menu_log_usage_bytes · **called by** maLgTrimConfirm, menuLogAppend, menuLogStartSession
+- `menuLogRefreshUsage` :346 [device] — **calls** LogUsage::LogUsage, flashguard::probe, menuLogScanUsage · **writes** menu_log_other_bytes, menu_log_usage_bytes · **called by** logconv::finish, maLgLimit, maLgUsage, maLgWipeConfirm, menuEnterPage
+- `menuLogPersistRecordSetting` :352 [device] — **calls** File::close, File::flush, File::operator bool, File::write, MockLittleFS::open, menuLogEnsureDirectory · **reads** LittleFS, MENU_LOG_SETTING_PATH · **called by** menuLogSetRecording
+- `menuLogSetWs` :363 [device] — **calls** File::close, File::flush, File::operator bool, File::write, MockLittleFS::open, menuLogEnsureDirectory · **reads** LittleFS, MENU_LOG_WS_SETTING_PATH · **writes** menu_log_ws_enabled · **called by** maLgWs
+- `menuLogSaveOptions` :375 [device] — **calls** File::close, File::flush, File::operator bool, File::write, MockLittleFS::open, logPx1TableSetting, logPx1WindowSetting, menuLogEnsureDirectory · **reads** LittleFS, MENU_LOG_OPTS_PATH, log_category_mask, log_enabled, log_flush_index, log_limit_index · **called by** maLgEnabled, maLgRecord, maLgTable, maLgWindow, menuLogApplyLimit, menuLogToggleCategory
+- `menuLogLoadOptions` :387 [device] — **calls** File::close, File::operator bool, File::read, MockLittleFS::exists, MockLittleFS::open · **reads** LittleFS, MENU_LOG_OPTS_PATH, fs_ready · **writes** log_category_mask, log_enabled, log_flush_index, log_limit_index, log_px1_table_index, log_px1_window_index · **called by** menuLogLoadRecordSetting
+- `menuLogLoadRecordSetting` :416 [device] — **calls** File::close, File::operator bool, File::read, MockLittleFS::exists, MockLittleFS::open, flashguard::freeBytes, flashguard::probe, logLimitBytes, logLimitMaxIndex, menuLogEnsureDirectory, menuLogLoadOptions, menuLogStartSession, platformLogImpl_P · **reads** LittleFS, MENU_LOG_SETTING_PATH, MENU_LOG_WS_SETTING_PATH, flashguard::state, fs_ready, log_limit_index, menu_log_record_enabled · **writes** menu_log_record_enabled, menu_log_ws_enabled · **called by** appSetup
+- `menuLogSetRecording` :441 [device] — **calls** menuLogCloseRecorder, menuLogPersistRecordSetting, menuLogStartSession · **reads** menu_log_record_enabled · **writes** log_px1_suppressed, menu_log_record_enabled · **called by** maLgRecord
+- `log_timing` :464 (global) [device] — **read by** menuLogAppend, oledGameTimingReport, platformLogImpl_P · **written by** menuLogAppend, platformLogImpl_P
+- `menu_log_last_flush_ms` :465 (global) [device] — **read by** menuLogAppend · **written by** menuLogAppend
+- `menuLogAppend` :466 [device] — **calls** File::operator bool, MockSerial::printf_P, flashguard::freeBytes, flashguard::logsAllowed, flashguard::probe, logAllowed, logLimitBytes, menuContainsIgnoreCase, menuLogRecordFlush, menuLogRecordWrite, menuLogStartSession, menuLogTrimTo, millis · **reads** Serial, log_flush_index, log_limit_index, log_timing, menu_log_last_flush_ms, menu_log_other_bytes, menu_log_record_enabled, menu_log_record_file, menu_log_reserve_paused, menu_log_reserve_probe_ms, menu_log_session_bytes · **writes** log_timing, menu_log_last_flush_ms, menu_log_reserve_paused, menu_log_reserve_probe_ms · **called by** platformLogImpl_P
+- `menuLogRefreshFiles` :506 [device] — **calls** Dir::fileName, Dir::next, MockLittleFS::openDir, String::c_str, menuLogEnsureDirectory, menuLogSessionId · **reads** LittleFS, MENU_LOG_DIR, menu_log_file_count, menu_log_files · **writes** menu_log_file_count · **called by** logconv::finish, main, menuEnterPage, menuLogRemoveSessions, px1bench::start
+- `menuLogRemoveSessions` :559 [device] — **calls** Dir::fileName, Dir::next, MockLittleFS::openDir, MockLittleFS::remove, String::c_str, menuLogCloseRecorder, menuLogEnsureDirectory, menuLogRefreshFiles, menuLogSessionId, menuLogStartSession · **reads** LittleFS, MENU_LOG_DIR, menu_log_record_enabled · **called by** maLgWipeConfirm, menuEraseAndRestart
+- `log_virtual_text` :607 (global) [device] — **read by** LogReader::open
+- `LogReader::rd` :617 [device] — **calls** File::read
+- `LogReader::open` :622 [device] — **calls** File::close, File::operator bool, File::operator=, LogReader::restart, MockLittleFS::open · **reads** LittleFS, log_virtual_text · **takes address** File::operator= · **indirect** via log_virtual_text · **called by** logconv::openNext, logconv::service, menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout, px1bench::stepSource, px1bench::stepVerify
+- `LogReader::restart` :639 [device] — **calls** File::seek, px1::Decoder::begin · **takes address** LogReader::rd · **called by** LogReader::open, LogReader::seek
+- `LogReader::fetch` :644 [device] — **calls** File::read, menuDatabaseReadChar, px1::Decoder::get · **called by** LogReader::peek, LogReader::read
+- `LogReader::read` :652 [device] — **calls** LogReader::fetch · **called by** logconv::service, menuLogCountVisualRows, menuLogReadVisualRow, px1bench::stepSource, px1bench::stepVerify
+- `LogReader::peek` :653 [device] — **calls** LogReader::fetch · **called by** LogReader::available, menuLogCountVisualRows, menuLogReadVisualRow
+- `LogReader::available` :654 [device] — **calls** LogReader::peek · **called by** menuLogCountVisualRows, menuLogReadVisualRow
+- `LogReader::seek` :655 [device] — **calls** LogReader::restart · **called by** menuLogCountVisualRows
+- `LogReader::close` :656 [device] — **calls** File::close, File::operator bool · **called by** LogReader::~LogReader, logconv::freeWork, logconv::openNext, logconv::service, menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout, px1bench::cleanup, px1bench::stepSource, px1bench::stepVerify
+- `LogReader::operator bool` :657 [device] — **calls** File::operator bool · **called by** menuLogCountVisualRows, menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
+- `LogReader::~LogReader` :658 [device] — **calls** LogReader::close
+- `platformLogImpl_P` :664 [device] — **calls** AsyncWebSocket::count, AsyncWebSocket::textAll, MenuConsole::print, MockSerial::print, logAllowed, menuContainsIgnoreCase, menuLogAppend, micros · **reads** Serial, log_timing, menu_console, menu_log_ws_enabled, menu_show_log, ws_server · **writes** log_timing, menu_console_dirty, menu_dirty · **takes address** platformLogImpl_P::(lambda at /tmp/msc/tools/../firmware/minespclone/device_log.h:696:18)::operator() · **called by** 95: appSetup, applyWifiConfig, continueSavedWorld, dispatchSerialRemotePacket, evictFarthestSubChunk, evictForLoad, filesApiUpload, filesServiceOps, handleMenuAction, initNewWorld, loadSubChunkResultImpl, logconv::commit, logconv::finish, logconv::openNext, logconv::start, maEnBudget, maEnRetry, maEnSteps, maFlashFree, maLgEnabled, maLgRecord, maLgTable, maLgTrimCancel, maLgTrimConfirm, ... (query for all)
+
+## `firmware/minespclone/device_log_convert.h` · 1 `#if` ranges not taken
+
+- `logconv::st` :33 (global) [device] — **read by** convAll, convFile, convOpNameP, convStackOled, convStackTft, logconv::commit, logconv::finish, logconv::openNext, logconv::outWrite, logconv::running, logconv::scan, logconv::service, logconv::srcPos, logconv::srcPx1, logconv::start, logconv::tmpPath, logconv::visible, renderLogConvOled, renderLogConvTft · **written by** logconv::commit, logconv::dismiss, logconv::finish, logconv::openNext, logconv::outWrite, logconv::service, logconv::start · **address taken by** logconv::start
+- `logconv::wk` :43 (global) [device] — **read by** logconv::emitText, logconv::freeWork, logconv::hashText, logconv::openNext, logconv::outWrite, logconv::service, logconv::srcPos, logconv::start · **written by** logconv::freeWork, logconv::hashText, logconv::openNext, logconv::service, logconv::start
+- `logconv::running` :45 [device] — **reads** logconv::st · **called by** convAll, handleMenuAction, logconv::cancel, logconv::dismiss, logconv::emitText, logconv::service, logconv::start, renderLogConvOled, renderLogConvTft
+- `logconv::visible` :46 [device] — **reads** logconv::st · **called by** handleMenuAction, logConvVisible, renderMenuScreenTft, renderOledSpecialScreen
+- `logconv::srcPx1` :47 [device] — **reads** logconv::st · **called by** logconv::commit, logconv::openNext, logconv::start, renderLogConvTft
+- `logconv::path` :49 [device] — **called by** logconv::commit, logconv::isOpenSession, logconv::openNext
+- `logconv::tmpPath` :52 [device] — **calls** platformFlashCopy · **reads** logconv::st · **called by** logconv::commit, logconv::openNext, logconv::service
+- `logconv::isOpenSession` :53 [device] — **calls** logconv::path · **reads** menu_log_record_path · **called by** logconv::scan
+- `logconv::scan` :59 [device] — **calls** Dir::fileName, Dir::fileSize, Dir::next, MockLittleFS::openDir, String::endsWith, logconv::isOpenSession, menuLogSessionId · **reads** LittleFS, MENU_LOG_DIR, logconv::st · **takes address** logconv::scan::(lambda at /tmp/msc/tools/../firmware/minespclone/device_log_convert.h:61:16)::operator() · **called by** logconv::openNext, logconv::start
+- `logconv::choosePx1` :89 [device] — **calls** logPx1WriterBytesFor, platformFreeHeap · **called by** logconv::start
+- `logconv::freeWork` :103 [device] — **calls** File::close, File::operator bool, LogReader::close · **reads** logconv::wk · **writes** logconv::wk · **called by** logconv::finish
+- `logconv::dropTmp` :110 [device] — **calls** MockLittleFS::exists, MockLittleFS::remove, platformFlashCopy · **reads** LittleFS · **called by** logconv::finish, logconv::service, logconv::start
+- `logconv::finish` :116 [device] — **calls** logconv::dropTmp, logconv::freeWork, menuLogRefreshFiles, menuLogRefreshUsage, platformLogImpl_P · **reads** logconv::st · **writes** logconv::st, menu_dirty · **called by** logconv::cancel, logconv::commit, logconv::openNext, logconv::outWrite, logconv::service, logconv::start
+- `logconv::start` :128 [device] — **calls** logPx1WriterBytesFor, logconv::State::operator=, logconv::Work::Work, logconv::choosePx1, logconv::dropTmp, logconv::finish, logconv::running, logconv::scan, logconv::srcPx1, menuLogEnsureDirectory, platformLogImpl_P · **reads** fs_ready, logconv::st, logconv::wk · **writes** logconv::st, logconv::wk · **takes address** logconv::State::operator=, logconv::st · **called by** handleMenuAction, menuLogConvert
+- `logconv::cancel` :147 [device] — **calls** logconv::finish, logconv::running · **called by** handleMenuAction
+- `logconv::dismiss` :148 [device] — **calls** logconv::running · **writes** logconv::st, menu_dirty · **called by** handleMenuAction
+- `logconv::outWrite` :150 [device] — **calls** File::write, flashguard::noteWritten, logconv::finish · **reads** logconv::st, logconv::wk · **writes** logconv::st · **called by** logconv::emitText, logconv::openNext, logconv::service
+- `logconv::hashText` :155 [device] — **reads** logconv::wk · **writes** logconv::wk · **called by** logconv::emitText
+- `logconv::emitText` :160 [device] — **calls** logconv::hashText, logconv::outWrite, logconv::running, px1::EncoderCore::append, px1::EncoderCore::encodeBlock, px1::EncoderCore::space · **reads** logconv::wk · **called by** logconv::service
+- `logconv::openNext` :170 [device] — **calls** File::operator bool, File::operator=, LogReader::close, LogReader::open, MockLittleFS::open, logconv::finish, logconv::outWrite, logconv::path, logconv::scan, logconv::srcPx1, logconv::tmpPath, platformLogImpl_P, px1::EncoderCore::attach, px1::EncoderCore::reset, px1::fileHeader · **reads** LittleFS, logconv::st, logconv::wk · **writes** logconv::st, logconv::wk · **takes address** File::operator= · **called by** logconv::service
+- `logconv::srcPos` :194 [device] — **calls** File::operator bool, File::position · **reads** logconv::st, logconv::wk · **called by** logconv::service
+- `logconv::commit` :202 [device] — **calls** MockLittleFS::remove, MockLittleFS::rename, logconv::finish, logconv::path, logconv::srcPx1, logconv::tmpPath, platformLogImpl_P · **reads** LittleFS, logconv::st · **writes** logconv::st · **called by** logconv::service
+- `logconv::service` :215 [device] — **calls** File::close, File::read, LogReader::close, LogReader::open, LogReader::read, flashguard::freeBytes, logconv::commit, logconv::dropTmp, logconv::emitText, logconv::finish, logconv::openNext, logconv::outWrite, logconv::running, logconv::srcPos, logconv::tmpPath, platformMicros, px1::EncoderCore::encodeBlock · **reads** logconv::st, logconv::wk · **writes** logconv::st, logconv::wk · **called by** appLoop
+- `logconv::whyText` :256 [device] — **called by** renderLogConvOled, renderLogConvTft
+
+## `firmware/minespclone/device_mem_view.h`
+
+- `MemRowList::next` :20 [device] — **calls** platformFlashCopy · **called by** MemRowList::bar, MemRowList::text
+- `MemRowList::bar` :28 [device] — **calls** MemRowList::next · **called by** memViewBuild
+- `MemRowList::text` :34 [device] — **calls** MemRowList::next · **called by** MemRowList::bytes, memViewBuild
+- `MemRowList::bytes` :38 [device] — **calls** MemRowList::text · **called by** memViewBuild
+- `mem_view_rows` :44 (global) [device] — **read by** memViewFreeRows, memViewRows · **written by** memViewFreeRows, memViewRows
+- `memViewRows` :45 [device] — **reads** mem_view_rows · **writes** mem_view_rows · **called by** memViewDrawBodyTft, memViewInput, memViewPrint, renderOledMemDiag
+- `memViewFreeRows` :49 [device] — **reads** mem_view_rows · **writes** mem_view_rows · **called by** memViewInput
+- `memViewPageNameP` :52 [device] — **called by** memViewPrintPage, memViewTitle
+- `memViewTitle` :62 [device] — **calls** memViewPageNameP, platformFlashCopy · **reads** mem_view_page · **called by** renderMemDiagTft, renderOledMemDiag
+- `memViewBuild` :67 [device] — **calls** 30: MemRowList::bar, MemRowList::bytes, MemRowList::text, MenuConsole::heapBytes, MockEsp::getCpuFreqMHz, MockEsp::getFreeSketchSpace, MockEsp::getSketchSize, flashguard::freeBytes, logPx1WindowSetting, logPx1WriterBytesOf, memDiagSample, oled2::heapDmaBytes, oled2::heapPlaneBytes, oled2::heapStreamBytes, oled2::sessionBits, oled2::sessionRunning, oled2::sessionTransport, oled2::transportName, platformDramStatic, platformDramTotal, platformFlashChipSize, platformFlashCopy, platformHeapTotal, platformIramTotal, ... (query for all) · **reads** 30: ESP, active_cols_xz, active_pool_slots, allocated_pool_capacity, edge_dist, edge_key, flashguard::state, fs_err, log_px1, menu_console, menu_log_usage_bytes, oled_menu_framebuffer, palette_lut, pool_display_reserve, res_class_loads, res_col_sum, res_first_unknown, res_first_unknown_count, res_guard_bytes, res_metrics, res_predicted, res_sum_key, res_touched, stream_order_view, ... (query for all) · **called by** memViewDrawBodyTft, memViewInput, memViewPrintPage, renderOledMemDiag
+- `memRowHeight` :181 [device] — **called by** memViewDrawBodyTft, memViewFitFrom, memViewMaxTop, renderOledMemDiag
+- `memViewFitFrom` :182 [device] — **calls** memRowHeight · **called by** memViewDrawBodyTft, renderOledMemDiag
+- `memViewMaxTop` :187 [device] — **calls** memRowHeight · **called by** memViewDrawBodyTft, memViewInput, renderOledMemDiag
+- `memMenuFirst` :206 [device] — **reads** mem_view_menu_cursor · **called by** memViewDrawMenuTft, renderOledMemDiag
+- `memViewMenuItems` :211 [device] — **called by** memViewDrawMenuTft, memViewInput, renderOledMemDiag
+- `memViewActNameP` :219 [device] — **called by** memViewDrawMenuTft, renderOledMemDiag
+- `memTftColor` :231 [device] — **calls** rgb565 · **called by** memViewDrawBodyTft
+- `memViewDrawBodyTft` :237 [device] — **calls** lgfx::LGFX_Device::fillRect, memRowHeight, memTftColor, memViewBuild, memViewFitFrom, memViewMaxTop, memViewRows, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, rgb565 · **reads** lcd, mem_view_page, mem_view_top · **writes** mem_view_top · **called by** renderMemDiagTft
+- `memViewDrawMenuTft` :278 [device] — **calls** lgfx::LGFX_Device::drawRect, lgfx::LGFX_Device::fillRect, memMenuFirst, memViewActNameP, memViewMenuItems, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, platformFlashCopy, rgb565 · **reads** lcd, mem_view_menu_cursor, mem_view_page · **called by** renderMemDiagTft
+- `renderMemDiagTft` :301 [device] — **calls** memViewDrawBodyTft, memViewDrawMenuTft, memViewTitle, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuTftHeader, platformFlashCopy, rgb565 · **reads** mem_diag_dirty, mem_view_menu, mem_view_page, menu_dirty · **writes** mem_diag_dirty, menu_console_dirty, menu_dirty, menu_status_dirty · **called by** renderMenuScreenTft
+- `renderOledMemDiag` :319 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::fillRect, OledMenuCanvas::hline, OledMenuCanvas::textWidth, deviceOledScreens::titleBand, memMenuFirst, memRowHeight, memViewActNameP, memViewBuild, memViewFitFrom, memViewMaxTop, memViewMenuItems, memViewRows, memViewTitle, platformFlashCopy · **reads** mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, oled_menu_canvas · **writes** mem_view_top · **called by** renderOledSpecialScreen
+- `memViewPrintPage` :382 [device] — **calls** memViewBuild, memViewPageNameP, platformFlashCopy, platformLogImpl_P · **called by** memViewPrint
+- `memViewPrint` :392 [device] — **calls** memViewPrintPage, memViewRows, millis, platformLogImpl_P · **reads** mem_view_page · **called by** memViewInput
+- `memViewInput` :400 [device] — **calls** memDiagReset, memViewBuild, memViewFreeRows, memViewMaxTop, memViewMenuItems, memViewPrint, memViewRows, menuLogConvert, menuLogPickStart, menuOnOled, platformLogImpl_P · **reads** mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top · **writes** mem_diag_dirty, mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, menu_dirty, menu_show_mem_diag, menu_sync_req · **called by** handleMenuAction
+- `convAll` :440 [device] — **calls** logconv::running · **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
+- `convFile` :444 [device] — **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
+- `convPct` :445 [device] — **called by** renderLogConvOled, renderLogConvTft
+- `convOpNameP` :446 [device] — **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
+- `convStackTft` :450 [device] — **calls** lgfx::LGFX_Device::fillRect, rgb565 · **reads** lcd, logconv::st · **called by** renderLogConvTft
+- `convStackOled` :459 [device] — **calls** OledMenuCanvas::fillRect, OledMenuCanvas::setPixel · **reads** logconv::st · **called by** renderLogConvOled
+- `renderLogConvTft` :469 [device] — **calls** convAll, convFile, convOpNameP, convPct, convStackTft, logconv::running, logconv::srcPx1, logconv::whyText, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, menuTftHeader, platformFlashCopy, rgb565 · **reads** logconv::st · **called by** renderMenuScreenTft
+- `renderLogConvOled` :520 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::textWidth, convAll, convFile, convOpNameP, convPct, convStackOled, deviceOledScreens::titleBand, logconv::running, logconv::whyText, platformFlashCopy · **reads** logconv::st, oled_menu_canvas · **called by** renderOledSpecialScreen
+
+## `firmware/minespclone/device_oled_2bit.h` · 1 `#if` ranges not taken
+
+- `oled2::gameplay` :15 (global) [device] — **read by** maO2Gameplay, mvO2Gameplay, oled2::gameplayHeapReserve, oled2::settingsSave, renderOledWorld · **written by** maO2Gameplay, oled2::settingsLoad
+- `oled2::gameplay_failed` :16 (global) [device] — **read by** mvO2Gameplay, renderOledWorld · **written by** maO2Gameplay, oled2::gameplayHeapReserve, renderOledWorld
+- `oled2::saved` :17 (global) [device] — **read by** maO2Apply, maO2Gameplay, menuEnterPage, menuLeavePage, mvO2Gameplay, oled2::demoExit, oled2::demoStart, oled2::gameplayHeapReserve, oled2::settingsLoad, oled2::settingsSave, renderOledWorld · **address taken by** oled2::liveChanged
+- `oled2::live` :18 (global) [device] — **read by** maO2Apply, menuBuildItems, menuEnterPage, menuLeavePage, menuO2SettingRow, oled2::demoApply, oled2::demoDrawInto, oled2::demoExit, oled2::demoInput, oled2::demoStart, oled2::drawPrompt, oled2::gameBody, oled2::labLogRow, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::menuRowCount, oled2::service, oled2::settingsLoad · **written by** oled2::demoApply · **address taken by** oled2::liveChanged
+- `oled2::menu_page` :46 (global) [device] — **read by** menuItemCountForState, menuO2SettingRow, menuTftItemIdForIndex, menuTitleForState, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::menuRowCount · **written by** menuEnterPage, menuLeavePage, menuO2SettingRow
+- `oled2::menuRowCount` :47 [device] — **calls** oled2::rowVisible · **reads** oled2::live, oled2::menu_page · **called by** menuItemCountForState, menuTftItemIdForIndex
+- `oled2::menuRowAt` :52 [device] — **calls** oled2::rowVisible · **reads** oled2::live, oled2::menu_page · **called by** menuBuildItems, menuCursorRepeats, menuO2SettingRow
+- `oled2::menuIndexOfRow` :57 [device] — **calls** oled2::rowVisible · **reads** oled2::live, oled2::menu_page · **called by** menuO2SettingRow
+- `oled2::liveChanged` :66 [device] — **takes address** oled2::live, oled2::saved · **called by** maO2Apply, menuLeavePage, mvO2Apply, mvO2SetBack
+
+## `firmware/minespclone/device_oled_2bit_impl.h` · 18 `#if` ranges not taken
+
+- `oled2::active` :49 (global) [device] — **read by** oled2::demoExit, oled2::demoStart, oled2::gameplayHeapReserve, oled2::present, oled2::probeStart, oled2::service, oled2::sessionActive, oled2::sessionBegin, oled2::sessionEnd, oled2::sessionRunning, oled2::sessionStop · **written by** oled2::sessionStart, oled2::sessionStop
+- `oled2::demo` :49 (global) [device] — **read by** oled2::demoActive, oled2::demoInput, oled2::demoStart, oled2::service · **written by** oled2::demoExit, oled2::sessionBegin, oled2::sessionEnd
+- `oled2::cur` :50 (global) [device] — **read by** oled2::buildStreams, oled2::demoApply, oled2::demoDrawInto, oled2::fastAsyncRunning, oled2::fastAsyncStart, oled2::fastAsyncStop, oled2::fastClose, oled2::fastOpen, oled2::fastSendAll, oled2::fastSendRaw, oled2::planesOf, oled2::planesTotal, oled2::present, oled2::sendSetup, oled2::service, oled2::sessionBits, oled2::sessionStart, oled2::sessionStop, oled2::sessionTransport, oled2::updateRate · **written by** oled2::demoApply, oled2::sessionStart
+- `oled2::nsets` :51 (global) [device] — **read by** oled2::clearAllPlanes, oled2::demoDrawAllSets, oled2::drawPlanes, oled2::drawSet, oled2::present, oled2::service, oled2::sessionStart · **written by** oled2::sessionStart
+- `oled2::bufs` :52 (global) [device] — **read by** oled2::freeBuffers, oled2::heapPlaneBytes, oled2::present, oled2::sessionStart · **written by** oled2::freeBuffers, oled2::present, oled2::sessionStart
+- `oled2::canv` :53 (global) [device] — **read by** oled2::sessionStart · **written by** oled2::freeBuffers · **address taken by** oled2::planesOf
+- `oled2::stream_buf` :54 (global) [device] — **read by** oled2::buildStreams, oled2::freeBuffers, oled2::heapStreamBytes, oled2::sessionStart · **written by** oled2::freeBuffers, oled2::sessionStart
+- `oled2::stream` :55 (global) [device] — **read by** oled2::buildStreams, oled2::drawPlanes, oled2::drawSet, oled2::planesTotal, oled2::present, oled2::service · **written by** oled2::buildStreams, oled2::present, oled2::sessionStart
+- `oled2::frames_drawn` :56 (global) [device] — **read by** oled2::service, oled2::updateRate · **written by** oled2::service, oled2::sessionStart
+- `oled2::planes_sent` :56 (global) [device] — **read by** oled2::planesTotal, oled2::present · **written by** oled2::present, oled2::sessionStart
+- `oled2::stat_frames` :57 (global) [device] — **read by** oled2::updateRate · **written by** oled2::sessionStart, oled2::updateRate
+- `oled2::stat_ms` :57 (global) [device] — **read by** oled2::updateRate · **written by** oled2::sessionStart, oled2::updateRate
+- `oled2::stat_planes` :57 (global) [device] — **read by** oled2::updateRate · **written by** oled2::sessionStart, oled2::updateRate
+- `oled2::frame_rate` :58 (global) [device] — **read by** oled2::demoDrawInto, oled2::service, oled2::updateRate · **written by** oled2::sessionStart, oled2::updateRate
+- `oled2::plane_rate` :58 (global) [device] — **read by** oled2::demoDrawInto, oled2::updateRate · **written by** oled2::sessionStart, oled2::updateRate
+- `oled2::spi_open` :59 (global) [device] — unused here
+- `oled2::settings_loaded` :60 (global) [device] — **read by** oled2::settingsLoad · **written by** oled2::settingsLoad
+- `oled2::spiWiring` :65 [device] — **called by** oled2::probeAvailable, oled2::probeStart, oled2::spiAvailable
+- `oled2::i2sWiring` :72 [device] — **calls** displayOledI2sCapable · **called by** oled2::spiAvailable
+- `oled2::spiAvailable` :73 [device] — **calls** oled2::i2sWiring, oled2::spiWiring · **writes** oled2::fast_family · **called by** menuBuildItems, menuO2SettingRow, oled2::demoDrawInto, oled2::demoInput, oled2::gameplayHeapReserve, oled2::labLogRow, oled2::sessionStart, oled2::settingsLoad, oled2::transportForBoard
+- `oled2::transportForBoard` :79 [device] — **calls** oled2::spiAvailable, oled2::transportForFamily · **called by** oled2::gameplayHeapReserve, oled2::sessionStart
+- `oled2::sessionActive` :83 [device] — **reads** oled2::active · **called by** oledGameplayPixelsImpl, oledMenuPresent, renderMenuScreen, renderOledWorld
+- `oled2::demoActive` :84 [device] — **reads** oled2::demo · **called by** handleMenuAction, renderMenuScreen
+- `oled2::transportName` :86 [device] — **calls** oled2::copyP · **called by** maO2Gameplay, memViewBuild, oled2::drawPrompt, oled2::sessionStart, oled2::updateRate
+- `oled2::transportTag` :90 [device] — **calls** oled2::copyP · **called by** mvO2Gameplay, oled2::demoDrawInto
+- `oled2::planesOf` :94 [device] — **calls** oled2::Planes::Planes · **reads** oled2::cur · **takes address** oled2::canv · **called by** oled2::clearAllPlanes, oled2::demoDrawInto, oled2::drawPlanes
+- `oled2::draw_override` :101 (global) [device] — **read by** oled2::drawPlanes · **written by** oled2::gameBody
+- `oled2::drawPlanes` :102 [device] — **calls** oled2::planesOf · **reads** oled2::draw_override, oled2::nsets, oled2::stream · **called by** oledGameplayPixelsImpl, renderOledWorld
+- `oled2::shot_valid` :106 (global) [device] — **read by** oled2::gameBody · **written by** oled2::demoDrawInto, oled2::gameBody, oled2::sessionStart
+- `oled2::game_clear` :107 (global) [device] — **read by** oled2::gameBody · **written by** oled2::gameBody, oled2::gameWorldBegin, oled2::sessionStart
+- `oled2::clearAllPlanes` :108 [device] — **calls** oled2::Planes::clear, oled2::planesOf · **reads** oled2::nsets · **called by** renderOledWorld
+- `oled2::cyclesPerUs` :109 [device] — **called by** oled2::buildStreams
+- `oled2::nowCycles` :116 [device] — **calls** micros
+- `oled2::spi_async_running` :341 (global) [device] — **read by** oled2::fastAsyncRunning
+- `oled2::spiOpen` :342 [device] — **called by** oled2::fastOpen
+- `oled2::spiClose` :343 [device] — **called by** oled2::fastClose
+- `oled2::spiAsyncStop` :344 [device] — **called by** oled2::fastAsyncStop
+- `oled2::spiAsyncStart` :345 [device] — **called by** oled2::fastAsyncStart
+- `oled2::spiSendAll` :346 [device] — **called by** oled2::fastSendAll
+- `oled2::spiSendRaw` :347 [device] — **called by** oled2::fastSendRaw
+- `oled2::i2s_async_running` :571 (global) [device] — **read by** oled2::fastAsyncRunning
+- `oled2::i2sOpen` :572 [device] — **called by** oled2::fastOpen
+- `oled2::i2sClose` :573 [device] — **called by** oled2::fastClose
+- `oled2::i2sAsyncStop` :574 [device] — **called by** oled2::fastAsyncStop
+- `oled2::i2sAsyncStart` :575 [device] — **called by** oled2::fastAsyncStart
+- `oled2::i2sSendAll` :576 [device] — **called by** oled2::fastSendAll
+- `oled2::i2sSendRaw` :577 [device] — **called by** oled2::fastSendRaw
+- `oled2::i2sRingBytes` :578 [device] — **called by** oled2::heapDmaBytes
+- `oled2::fastOpen` :581 [device] — **calls** oled2::i2sOpen, oled2::spiOpen, oled2::transportI2s · **reads** oled2::cur · **called by** oled2::sessionStart
+- `oled2::fastClose` :582 [device] — **calls** oled2::i2sClose, oled2::spiClose, oled2::transportI2s · **reads** oled2::cur · **called by** oled2::sessionStop
+- `oled2::fastSendAll` :583 [device] — **calls** oled2::i2sSendAll, oled2::spiSendAll, oled2::transportI2s · **reads** oled2::cur · **called by** oled2::present
+- `oled2::fastSendRaw` :584 [device] — **calls** oled2::i2sSendRaw, oled2::spiSendRaw, oled2::transportI2s · **reads** oled2::cur · **called by** oled2::sendSetup
+- `oled2::fastAsyncStart` :585 [device] — **calls** oled2::i2sAsyncStart, oled2::spiAsyncStart, oled2::transportI2s · **reads** oled2::cur · **called by** oled2::present
+- `oled2::fastAsyncStop` :586 [device] — **calls** oled2::i2sAsyncStop, oled2::spiAsyncStop, oled2::transportI2s · **reads** oled2::cur · **called by** oled2::demoApply
+- `oled2::fastAsyncRunning` :587 [device] — **calls** oled2::transportI2s · **reads** oled2::cur, oled2::i2s_async_running, oled2::spi_async_running · **called by** oled2::demoApply, oled2::present
+- `oled2::i2cCommands` :590 [device] — **calls** lgfx::LGFX_Device::endWrite, lgfx::LGFX_Device::startWrite, lgfx::LGFX_Device::writeCommand · **reads** oled · **called by** oled2::present, oled2::sendSetup, oled2::sessionStop
+- `oled2::hudPages` :600 [device] — **reads** oled_menu_canvas · **called by** oled2::buildStreams, oled2::gamePageLo, oled2::hudChanged, oled2::present
+- `oled2::i2c_parked` :607 (global) [device] — **read by** oled2::present · **written by** oled2::present, oled2::sessionStart
+- `oled2::i2c_park_us` :608 (global) [device] — **read by** oled2::present · **written by** oled2::present
+- `oled2::buildStreams` :610 [device] — **calls** oled2::PlaneStream::resetPark, oled2::buildCommands, oled2::buildPageHeader, oled2::buildTail, oled2::cyclesPerUs, oled2::hudPages, oled2::lowMuxCommands, oled2::lowRestoreCommands, oled2::muxLowUsed, oled2::parkwGapUs, oled2::parkwShowUs, oled2::phaseTiming, oled2::planeMuxCommands, oled2::planeTimeOwn, oled2::planeUs, oled2::planeUsOf, oled2::releasePage, oled2::showMaskFor, oled2::spiClockHz, oled2::startLineWaitUs, oled2::transportI2s · **reads** display_oled_addr, oled2::cur, oled2::stream, oled2::stream_buf · **writes** oled2::stream · **called by** oled2::demoApply, oled2::sessionStart
+- `oled2::sendSetup` :670 [device] — **calls** oled2::buildCommands, oled2::fastSendRaw, oled2::i2cCommands, oled2::sessionCommands, oled2::setupChunkLen, platformLogImpl_P · **reads** display_oled_addr, oled2::cur · **called by** oled2::demoApply, oled2::sessionStart
+- `oled2::gamePageLo` :685 [device] — **calls** oled2::hudPages · **called by** oled2::present, oled2::sessionStart
+- `oled2::planeAllocBytes` :687 [device] — **called by** oled2::heapPlaneBytes, oled2::sessionStart
+- `oled2::hud_sent_sum` :696 (global) [device] — **read by** oled2::hudChanged · **written by** oled2::hudChanged
+- `oled2::hud_sent_valid` :697 (global) [device] — **read by** oled2::hudChanged · **written by** oled2::hudChanged, oled2::sessionStart
+- `oled2::hudChanged` :698 [device] — **calls** oled2::hudPages · **reads** oled2::hud_sent_sum, oled2::hud_sent_valid · **writes** oled2::hud_sent_sum, oled2::hud_sent_valid · **called by** oled2::present
+- `oled2::heapPlaneBytes` :708 [device] — **calls** oled2::planeAllocBytes · **reads** oled2::bufs · **called by** memViewBuild
+- `oled2::heapStreamBytes` :714 [device] — **reads** oled2::stream_buf · **called by** memViewBuild
+- `oled2::heapDmaBytes` :715 [device] — **calls** oled2::i2sRingBytes · **called by** memViewBuild
+- `oled2::sessionRunning` :722 [device] — **reads** oled2::active · **called by** memViewBuild
+- `oled2::sessionBits` :723 [device] — **reads** oled2::cur · **called by** memViewBuild
+- `oled2::sessionTransport` :724 [device] — **reads** oled2::cur · **called by** memViewBuild
+- `oled2::freeBuffers` :725 [device] — **reads** oled2::bufs, oled2::stream_buf · **writes** oled2::bufs, oled2::canv, oled2::stream_buf · **called by** oled2::sessionStart, oled2::sessionStop
+- `oled2::panelAcks` :738 [device] — **calls** displayI2cProbe, displayI2cRecover, oledMenuReattach, platformLogImpl_P · **reads** display_oled_addr, display_oled_scl, display_oled_sda · **called by** oled2::sessionStart
+- `oled2::sessionStart` :752 [device] — **calls** 48: LGFX_SSD1306::setI2cHz, MockEsp::getFreeHeap, OledMenuCanvas::bindDirect, OledMenuCanvas::bindPages, OledMenuCanvas::clear, displayOledOnly, millis, oled2::FlashText::FlashText, oled2::FlashText::c, oled2::Settings::operator=, oled2::adjSigned, oled2::baseStartLine, oled2::buildStreams, oled2::fastOpen, oled2::freeBuffers, oled2::gamePageLo, oled2::i2cClockHz, oled2::lowMapWithPark, oled2::lowStartLine, oled2::muxHighCmd, oled2::muxHighOf, oled2::muxLowUsed, oled2::panelAcks, oled2::parkwGapUs, ... (query for all) · **reads** ESP, oled, oled2::bufs, oled2::canv, oled2::cur, oled2::nsets, oled2::stream_buf, oled_menu_canvas, oled_ready · **writes** oled2::active, oled2::bufs, oled2::cur, oled2::frame_rate, oled2::frames_drawn, oled2::game_clear, oled2::hud_sent_valid, oled2::i2c_parked, oled2::nsets, oled2::plane_rate, oled2::planes_sent, oled2::sda_high_bit, oled2::shot_valid, oled2::stat_frames, oled2::stat_ms, oled2::stat_planes, oled2::stream, oled2::stream_buf · **takes address** oled2::Settings::operator= · **called by** oled2::demoApply, oled2::demoInput, oled2::sessionBegin
+- `oled2::planesTotal` :854 [device] — **calls** oled2::transportAsync · **reads** oled2::cur, oled2::planes_sent, oled2::stream · **called by** oled2::sessionStop, oled2::updateRate
+- `oled2::sessionStop` :857 [device] — **calls** LGFX_SSD1306::setI2cHz, oled2::fastClose, oled2::freeBuffers, oled2::i2cCommands, oled2::planesTotal, oledMenuReattach, platformLogImpl_P · **reads** oled, oled2::active, oled2::cur · **writes** oled2::active · **called by** oled2::demoApply, oled2::demoExit, oled2::demoInput, oled2::sessionEnd
+- `oled2::sessionBegin` :875 [device] — **calls** oled2::sessionStart · **reads** oled2::active · **writes** oled2::demo · **called by** oled2::demoStart, renderOledWorld
+- `oled2::sessionEnd` :881 [device] — **calls** oled2::sessionStop · **reads** oled2::active · **writes** menu_dirty, oled2::demo · **called by** oled2::demoStart, oled2::probeStart, renderMenuScreen
+- `oled2::holdUntil` :890 [device] — **calls** micros, yield · **called by** oled2::present
+- `oled2::present` :899 [device] — **calls** lgfx::LGFX_Device::display, micros, oled2::fastAsyncRunning, oled2::fastAsyncStart, oled2::fastSendAll, oled2::gamePageLo, oled2::holdUntil, oled2::hudChanged, oled2::hudPages, oled2::i2cCommands, oled2::lowMuxCommands, oled2::lowRestoreCommands, oled2::mirrorPlane, oled2::parkwGapUs, oled2::parkwShowUs, oled2::planeMuxCommands, oled2::planeUsOf, oled2::releasePage, oled2::showMaskFor, oled2::startLineWaitUs · **reads** oled, oled2::active, oled2::bufs, oled2::cur, oled2::i2c_park_us, oled2::i2c_parked, oled2::nsets, oled2::planes_sent, oled2::stream · **writes** oled2::bufs, oled2::i2c_park_us, oled2::i2c_parked, oled2::planes_sent, oled2::stream · **called by** oled2::demoApply, oled2::demoInput, oled2::demoStart, oled2::service, oledMenuPresent
+- `oled2::updateRate` :983 [device] — **calls** MockEsp::getFreeHeap, oled2::planesTotal, oled2::transportName, platformLogImpl_P · **reads** ESP, oled2::cur, oled2::frame_rate, oled2::frames_drawn, oled2::plane_rate, oled2::stat_frames, oled2::stat_ms, oled2::stat_planes · **writes** oled2::frame_rate, oled2::plane_rate, oled2::stat_frames, oled2::stat_ms, oled2::stat_planes · **called by** oled2::service
+- `oled2::gameplayHeapReserve` :999 [device] — **calls** displayOledOnly, oled2::Settings::Settings, oled2::settingsClamp, oled2::settingsLoad, oled2::spiAvailable, oled2::transportAsync, oled2::transportForBoard, oled2::transportI2s · **reads** cfg, oled2::active, oled2::gameplay, oled2::saved · **writes** oled2::gameplay_failed
+- `oled2::settingsLoad` :1028 [device] — **calls** File::close, File::operator bool, File::read, MockLittleFS::open, oled2::Settings::operator=, oled2::i2cClockHz, oled2::settingsClamp, oled2::settingsDefault, oled2::spiAvailable, oled2::spiClockHz, oled2::spiI2cRate, oled2::transportFromBits, oled2::transportSpi · **reads** LittleFS, fs_ready, oled2::live, oled2::saved, oled2::settings_loaded · **writes** oled2::gameplay, oled2::settings_loaded · **takes address** oled2::Settings::operator= · **called by** maO2Gameplay, menuEnterPage, mvO2Gameplay, oled2::demoStart, oled2::gameplayHeapReserve, renderOledWorld
+- `oled2::settingsSave` :1062 [device] — **calls** File::close, File::operator bool, File::write, MockLittleFS::open, oled2::Settings::Settings, oled2::transportToBits, platformLogImpl_P · **reads** LittleFS, fs_ready, oled2::gameplay, oled2::saved · **called by** maO2Apply, maO2Gameplay, oled2::demoExit
+- `oled2::probe` :1077 (global) [device] — **read by** oled2::probeActive, oled2::probeService, oled2::probeStop · **written by** oled2::probeStart, oled2::probeStop
+- `oled2::probe_last` :1078 (global) [device] — **read by** oled2::probeService · **written by** oled2::probeService, oled2::probeStart
+- `oled2::probe_rounds` :1078 (global) [device] — **read by** oled2::probeService, oled2::probeStop · **written by** oled2::probeService, oled2::probeStart
+- `oled2::probe_t0` :1078 (global) [device] — **read by** oled2::probeService · **written by** oled2::probeStart
+- `oled2::probeActive` :1079 [device] — **reads** oled2::probe · **called by** handleMenuAction, renderMenuScreen
+- `oled2::probeAvailable` :1080 [device] — **calls** oled2::spiWiring · **called by** mvO2Probe
+- `oled2::probeStop` :1081 [device] — **calls** oledMenuReattach, platformLogImpl_P · **reads** oled2::probe, oled2::probe_rounds · **writes** menu_dirty, oled2::probe · **called by** handleMenuAction, oled2::probeService
+- `oled2::probeStart` :1095 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClippedSmall, deviceOledScreens::titleBand, micros, millis, oled2::FlashText::FlashText, oled2::FlashText::c, oled2::sessionEnd, oled2::spiWiring, oledMenuPresent, platformLogImpl_P · **reads** oled2::active, oled_menu_canvas · **writes** oled2::probe, oled2::probe_last, oled2::probe_rounds, oled2::probe_t0 · **called by** maO2Probe
+- `oled2::probeService` :1122 [device] — **calls** micros, millis, oled2::probeStop · **reads** oled2::probe, oled2::probe_last, oled2::probe_rounds, oled2::probe_t0 · **writes** oled2::probe_last, oled2::probe_rounds · **called by** oled2::service
+- `oled2::demo_row` :1136 (global) [device] — **read by** oled2::demoDrawInto, oled2::demoInput, oled2::labLogRow · **written by** oled2::demoInput, oled2::demoStart
+- `oled2::dialog` :1137 (global) [device] — **read by** oled2::demoInput · **written by** oled2::demoExit, oled2::demoInput, oled2::demoStart
+- `oled2::dialog_sel` :1138 (global) [device] — **read by** oled2::demoInput, oled2::drawPrompt · **written by** oled2::demoInput, oled2::demoStart
+- `oled2::demo_dirty` :1139 (global) [device] — **read by** oled2::service · **written by** oled2::demoApply, oled2::demoInput, oled2::demoStart, oled2::service
+- `oled2::demo_frame` :1140 (global) [device] — **read by** oled2::demoDrawInto, oled2::gameBody, oled2::service · **written by** oled2::demoStart, oled2::service
+- `oled2::demo_last_cycle` :1140 (global) [device] — **read by** oled2::service · **written by** oled2::service
+- `oled2::demo_before` :1141 (global) [device] — **read by** oled2::demoInput, oled2::demoStart
+- `oled2::game_pool_owned` :1147 (global) [device] — **read by** oled2::gameWorldEnd · **written by** oled2::gameWorldBegin, oled2::gameWorldEnd
+- `oled2::game_world` :1147 (global) [device] — **read by** oled2::gameBody · **written by** oled2::gameWorldBegin, oled2::gameWorldEnd
+- `oled2::game_failed_demo` :1148 (global) [device] — **read by** oled2::gameBody · **written by** oled2::demoDrawInto, oled2::gameBody
+- `oled2::game_last_demo` :1148 (global) [device] — **read by** oled2::demoDrawInto · **written by** oled2::demoDrawInto, oled2::demoStart
+- `oled2::game_world_demo` :1148 (global) [device] — **read by** oled2::gameBody · **written by** oled2::gameWorldBegin, oled2::gameWorldEnd
+- `oled2::game_yaw0` :1149 (global) [device] — **read by** oled2::gameBody, oled2::gameWorldBegin · **written by** oled2::gameWorldBegin
+- `oled2::game_renders` :1150 (global) [device] — **read by** oled2::gameBody · **written by** oled2::gameBody
+- `oled2::game_rng` :1151 (global) [device] — **read by** oled2::gameRand, oled2::gameWorldBegin · **written by** oled2::gameRand, oled2::gameWorldBegin
+- `oled2::game_saved_player` :1152 (global) [device] — **read by** oled2::gameWorldBegin, oled2::gameWorldEnd
+- `oled2::gameRand` :1153 [device] — **reads** oled2::game_rng · **writes** oled2::game_rng · **called by** oled2::gameWorldBegin
+- `oled2::gameWorldEnd` :1155 [device] — **calls** PlayerState::operator=, releaseWorldMemoryAfterSave · **reads** oled2::game_pool_owned, oled2::game_saved_player, player · **writes** oled2::game_pool_owned, oled2::game_world, oled2::game_world_demo, world_ignore_stored_regions · **takes address** PlayerState::operator= · **called by** oled2::demoDrawInto, oled2::demoExit, oled2::gameWorldBegin
+- `oled2::gameWorldBegin` :1160 [device] — **calls** MockEsp::getFreeHeap, PlayerState::operator=, micros, oled2::gameRand, oled2::gameWorldEnd, platformLogImpl_P, preparePlaneLanes, resetPoolAndGrid, terrainHeight, worldGetVoxel, worldPreloadSpawnArea · **reads** ESP, active_pool_slots, active_world_d, active_world_h, active_world_w, cfg, generatorVersion, oled2::game_rng, oled2::game_saved_player, oled2::game_yaw0, plane_width, player, renderer_mode, subchunk_pool, world_requested_pool_slots · **writes** cfg, oled2::game_clear, oled2::game_pool_owned, oled2::game_rng, oled2::game_world, oled2::game_world_demo, oled2::game_yaw0, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, world_chunks_frozen, world_ignore_stored_regions, world_requested_pool_slots · **takes address** PlayerState::operator= · **called by** oled2::gameBody
+- `oled2::drawBodyText` :1204 [device] — **calls** OledMenuCanvas::drawTextClippedSmall, oled2::clearRows · **called by** oled2::gameBody
+- `oled2::gameBody` :1211 [device] — **calls** deviceOledScreens::gameCropTop, deviceRenderViewport, oled2::FlashText::FlashText, oled2::FlashText::c, oled2::clearRows, oled2::drawBodyText, oled2::gameWorldBegin · **reads** cfg, oled2::demo_frame, oled2::game_clear, oled2::game_failed_demo, oled2::game_renders, oled2::game_world, oled2::game_world_demo, oled2::game_yaw0, oled2::live, oled2::shot_valid, render_row_lo · **writes** cfg, oled2::draw_override, oled2::game_clear, oled2::game_failed_demo, oled2::game_renders, oled2::shot_valid, player, render_row_hi, render_row_lo · **called by** oled2::demoDrawInto
+- `oled2::demoDrawInto` :1236 [device] — **calls** MockEsp::getFreeHeap, OledMenuCanvas::textWidthSmall, oled2::demoIsGame, oled2::drawDemoBody, oled2::drawHud, oled2::gameBody, oled2::gameWorldEnd, oled2::planesOf, oled2::rowText, oled2::spiAvailable, oled2::transportTag · **reads** ESP, oled2::cur, oled2::demo_frame, oled2::demo_row, oled2::frame_rate, oled2::game_last_demo, oled2::live, oled2::plane_rate · **writes** oled2::game_failed_demo, oled2::game_last_demo, oled2::shot_valid · **called by** oled2::demoDrawAllSets, oled2::service
+- `oled2::drawSet` :1256 [device] — **reads** oled2::nsets, oled2::stream · **called by** oled2::service
+- `oled2::drawPrompt` :1260 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::fillRect, OledMenuCanvas::textWidth, deviceOledScreens::titleBand, oled2::FlashText::FlashText, oled2::FlashText::c, oled2::copyP, oled2::transportName, oledMenuPresent · **reads** oled2::dialog_sel, oled2::live, oled_menu_canvas · **called by** oled2::demoInput
+- `oled2::demoDrawAllSets` :1284 [device] — **calls** oled2::demoDrawInto · **reads** oled2::nsets · **called by** oled2::demoApply, oled2::demoInput, oled2::demoStart
+- `oled2::demoStart` :1287 [device] — **calls** oled2::Settings::operator=, oled2::demoDrawAllSets, oled2::labLogRow, oled2::present, oled2::sessionBegin, oled2::sessionEnd, oled2::settingsLoad · **reads** oled2::active, oled2::demo, oled2::demo_before, oled2::live, oled2::saved · **writes** oled2::demo_dirty, oled2::demo_frame, oled2::demo_row, oled2::dialog, oled2::dialog_sel, oled2::game_last_demo · **takes address** oled2::Settings::operator= · **called by** maO2Demo
+- `oled2::demoExit` :1301 [device] — **calls** oled2::Settings::operator=, oled2::gameWorldEnd, oled2::sessionStop, oled2::settingsSave, platformLogImpl_P · **reads** oled2::active, oled2::live, oled2::saved · **writes** menu_dirty, oled2::demo, oled2::dialog · **takes address** oled2::Settings::operator= · **called by** oled2::demoInput
+- `oled2::demoApply` :1311 [device] — **calls** oled2::FlashText::FlashText, oled2::FlashText::c, oled2::Settings::Settings, oled2::Settings::operator=, oled2::buildStreams, oled2::demoDrawAllSets, oled2::fastAsyncRunning, oled2::fastAsyncStop, oled2::present, oled2::sendSetup, oled2::sessionStart, oled2::sessionStop, oled2::transportAsync, platformLogImpl_P · **reads** oled2::cur, oled2::live · **writes** oled2::cur, oled2::demo_dirty, oled2::live · **takes address** oled2::Settings::operator= · **called by** oled2::demoInput
+- `oled2::labLogRow` :1349 [device] — **calls** oled2::rowText, oled2::spiAvailable, platformLogImpl_P · **reads** oled2::demo_row, oled2::live · **called by** oled2::demoInput, oled2::demoStart
+- `oled2::demoInput` :1354 [device] — **calls** oled2::FlashText::FlashText, oled2::FlashText::c, oled2::Settings::operator=, oled2::copyP, oled2::demoApply, oled2::demoDrawAllSets, oled2::demoExit, oled2::drawPrompt, oled2::labLogRow, oled2::present, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowPage, oled2::rowRepeats, oled2::rowStep, oled2::rowText, oled2::rowVisible, oled2::sessionStart, oled2::sessionStop, oled2::spiAvailable, platformLogImpl_P · **reads** oled2::demo, oled2::demo_before, oled2::demo_row, oled2::dialog, oled2::dialog_sel, oled2::live · **writes** oled2::demo_dirty, oled2::demo_row, oled2::dialog, oled2::dialog_sel · **takes address** oled2::Settings::operator= · **called by** handleMenuAction
+- `oled2::service` :1403 [device] — **calls** millis, oled2::demoDrawInto, oled2::demoMoves, oled2::drawSet, oled2::present, oled2::probeService, oled2::transportAsync, oled2::updateRate · **reads** oled2::active, oled2::cur, oled2::demo, oled2::demo_dirty, oled2::demo_frame, oled2::demo_last_cycle, oled2::frame_rate, oled2::frames_drawn, oled2::live, oled2::nsets, oled2::stream · **writes** oled2::demo_dirty, oled2::demo_frame, oled2::demo_last_cycle, oled2::frames_drawn · **called by** appLoop
+
+## `firmware/minespclone/device_oled_menu.h` · 4 `#if` ranges not taken
+
+- `pixel` :41 [device] — no calls or globals
+- `oledMenuFontCanvas` :43 (global) [device] — **read by** oledMenuFontPixel · **written by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall
+- `oledMenuFontOn` :44 (global) [device] — **read by** oledMenuFontPixel · **written by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall
+- `OledMenuCanvas::OledMenuCanvas` :71 [device] — no calls or globals
+- `OledMenuCanvas::OledMenuCanvas` :73 [device] — no calls or globals
+- `OledMenuCanvas::bind` :75 [device] — **calls** OledMenuCanvas::bindDirect · **called by** ensureOledMenuCanvas
+- `OledMenuCanvas::bindDirect` :78 [device] — **calls** OledMenuCanvas::bindPages · **called by** OledMenuCanvas::bind, oled2::sessionStart, oledMenuAttachPanel, oledMenuReattach
+- `OledMenuCanvas::bindPages` :80 [device] — **called by** OledMenuCanvas::bindDirect, oled2::sessionStart
+- `OledMenuCanvas::bindPixelSink` :88 [device] — **called by** oledMenuAttachPanel
+- `OledMenuCanvas::hasTarget` :97 [device] — **called by** ensureOledMenuCanvas, renderOledMenu
+- `OledMenuCanvas::pageIn` :98 [device] — **called by** OledMenuCanvas::pageOr, OledMenuCanvas::pixel, OledMenuCanvas::setPixel
+- `OledMenuCanvas::pageRow` :99 [device] — **called by** OledMenuCanvas::fillRect, OledMenuCanvas::pageOr, OledMenuCanvas::pixel, OledMenuCanvas::setPixel
+- `OledMenuCanvas::bytes` :100 [device] — **called by** OledMenuCanvas::clear
+- `OledMenuCanvas::clear` :102 [device] — **calls** OledMenuCanvas::bytes · **indirect** via OledMenuCanvas::clearFn · **called by** deviceOledScreens::renderConnect, deviceOledScreens::renderGameplay, deviceOledScreens::renderKeyboard, deviceOledScreens::renderLogWindow, deviceOledScreens::renderScan, deviceOledScreens::renderSplash, oled2::Planes::clear, oled2::drawPrompt, oled2::probeStart, oled2::sessionStart, renderLogConvOled, renderOledMemDiag, renderOledMenu, renderOledWorld
+- `OledMenuCanvas::pixel` :107 [device] — **calls** OledMenuCanvas::pageIn, OledMenuCanvas::pageRow
+- `OledMenuCanvas::setPixel` :114 [device] — **calls** OledMenuCanvas::pageIn, OledMenuCanvas::pageRow · **indirect** via OledMenuCanvas::drawPixelFn · **called by** OledMenuCanvas::fillRect, convStackOled, deviceOledScreens::ditherView, deviceOledScreens::fsDiffuseRow, deviceOledScreens::lockIcon, deviceOledScreens::renderSplash, deviceOledScreens::rssiBars, deviceOledScreens::splashBlockScaled, oled2::Planes::set, oled2::Planes::white, oled2::drawHud, oledGameplayPixelsImpl, oledMenuFontPixel
+- `OledMenuCanvas::fillRect` :129 [device] — **calls** OledMenuCanvas::pageRow, OledMenuCanvas::setPixel · **called by** OledMenuCanvas::hline, convStackOled, deviceOledScreens::gameCrosshair, deviceOledScreens::gameHud, deviceOledScreens::keyCell, deviceOledScreens::lockIcon, deviceOledScreens::renderKeyboard, deviceOledScreens::renderLogWindow, deviceOledScreens::renderScan, deviceOledScreens::rssiBars, oled2::drawPrompt, renderOledAboutWindow, renderOledMemDiag, renderOledMenu
+- `OledMenuCanvas::hline` :156 [device] — **calls** OledMenuCanvas::fillRect · **called by** deviceOledScreens::lockIcon, deviceOledScreens::renderKeyboard, deviceOledScreens::titleBand, renderOledMemDiag, renderOledMenu
+- `OledMenuCanvas::rev8` :165 [device] — **called by** OledMenuCanvas::blitGlyph
+- `OledMenuCanvas::canBlit` :170 [device] — **reads** font_bitdepth, font_bytesize, font_xstrip · **called by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall
+- `OledMenuCanvas::pageOr` :171 [device] — **calls** OledMenuCanvas::pageIn, OledMenuCanvas::pageRow · **called by** OledMenuCanvas::blitGlyph
+- `OledMenuCanvas::blitGlyph` :177 [device] — **calls** OledMenuCanvas::pageOr, OledMenuCanvas::rev8, fontReadWord · **reads** font_clipMaxX, font_clipMinX · **takes address** font_current · **called by** OledMenuCanvas::blitString, OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig
+- `OledMenuCanvas::blitString` :206 [device] — **calls** OledMenuCanvas::blitGlyph, isPointerInFlash · **reads** font_clipMaxX · **called by** OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall
+- `OledMenuCanvas::drawText` :218 [device] — **calls** OledMenuCanvas::blitGlyph, OledMenuCanvas::canBlit, font_draw, font_drawfunc, font_load, font_resetClip, font_setClip · **writes** oledMenuFontCanvas, oledMenuFontOn · **takes address** oledMenuFontPixel · **called by** deviceOledScreens::keyCell, deviceOledScreens::renderConnect, deviceOledScreens::renderScan, deviceOledScreens::renderSplash, deviceOledScreens::titleBand, renderOledMenu
+- `OledMenuCanvas::drawTextBig` :235 [device] — **calls** OledMenuCanvas::blitGlyph, OledMenuCanvas::canBlit, font_draw, font_drawfunc, font_load, font_resetClip, font_setClip · **writes** oledMenuFontCanvas, oledMenuFontOn · **takes address** font_kouzuNx8, oledMenuFontPixel · **called by** deviceOledScreens::renderSplash, deviceOledScreens::titleBand, renderOledAboutWindow, renderOledMenu
+- `OledMenuCanvas::drawTextClipped` :253 [device] — **calls** OledMenuCanvas::blitString, OledMenuCanvas::canBlit, font_drawfunc, font_load, font_resetClip, font_setClip, font_text · **writes** oledMenuFontCanvas, oledMenuFontOn · **takes address** oledMenuFontPixel · **called by** deviceOledScreens::renderKeyboard, deviceOledScreens::renderLogWindow, deviceOledScreens::renderScan, oled2::drawPrompt, renderLogConvOled, renderOledMemDiag, renderOledMenu
+- `OledMenuCanvas::drawTextClippedSmall` :265 [device] — **calls** OledMenuCanvas::blitString, OledMenuCanvas::canBlit, font_drawfunc, font_load, font_resetClip, font_setClip, font_text · **writes** oledMenuFontCanvas, oledMenuFontOn · **takes address** font_kouzuNx6, oledMenuFontPixel · **called by** deviceOledScreens::gameHud, deviceOledScreens::renderConnect, deviceOledScreens::renderScan, deviceOledScreens::renderSplash, oled2::drawBodyText, oled2::drawHud, oled2::drawPrompt, oled2::probeStart, renderOledMenu, renderOledWorld
+- `OledMenuCanvas::drawTextMarqueeSmall` :279 [device] — **calls** OledMenuCanvas::blitString, OledMenuCanvas::canBlit, font_drawfunc, font_load, font_resetClip, font_setClip, font_text · **writes** oledMenuFontCanvas, oledMenuFontOn · **takes address** font_kouzuNx6, oledMenuFontPixel · **called by** renderOledMenu
+- `OledMenuCanvas::textWidthSmall` :291 [device] — **calls** font_load, font_width · **takes address** font_kouzuNx6 · **called by** deviceOledScreens::gameHud, deviceOledScreens::renderSplash, oled2::demoDrawInto, oled2::drawHud, oledMenuSplitDescription, renderOledMenuPage
+- `OledMenuCanvas::textWidthBig` :297 [device] — **calls** font_load, font_width · **takes address** font_kouzuNx8 · **called by** renderOledAboutWindow
+- `OledMenuCanvas::textWidth` :302 [device] — **calls** font_load, font_width · **called by** deviceOledScreens::keyCell, deviceOledScreens::renderKeyboard, deviceOledScreens::renderSplash, deviceOledScreens::titleBand, oled2::drawPrompt, renderLogConvOled, renderOledMemDiag, renderOledMenu
+- `oledMenuFontPixel` :317 [device] — **calls** OledMenuCanvas::setPixel · **reads** oledMenuFontCanvas, oledMenuFontOn
+- `renderOledMenu` :325 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, OledMenuCanvas::fillRect, OledMenuCanvas::hasTarget, OledMenuCanvas::hline, OledMenuCanvas::textWidth · **called by** renderOledMenuPage
+- `oledMarqueeOverflowPx` :402 [device] — **called by** oledMarqueeScrollPx, renderOledMenuPage
+- `oledMarqueeScrollPx` :406 [device] — **calls** oledMarqueeOverflowPx · **called by** renderOledMenuPage
+- `oledMarqueeReset` :417 [device] — **called by** renderOledMenuPage
+- `oledMarqueeTick` :421 [device] — **called by** oledMenuAnimationTick
+- `oledMenuSplitDescription` :443 [device] — **calls** OledMenuCanvas::textWidthSmall
+
+## `firmware/minespclone/device_oled_screens.h`
+
+- `deviceOledScreens::oled_txt` :14 (global) [device] — **read by** deviceOledScreens::renderConnect, deviceOledScreens::renderKeyboard, deviceOledScreens::renderScan, deviceOledScreens::renderSplash
+- `deviceOledScreens::titleBand` :20 [device] — **calls** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::hline, OledMenuCanvas::textWidth · **called by** deviceOledScreens::renderConnect, deviceOledScreens::renderKeyboard, deviceOledScreens::renderLogWindow, deviceOledScreens::renderScan, oled2::drawPrompt, oled2::probeStart, renderLogConvOled, renderOledMemDiag, renderOledWorld
+- `deviceOledScreens::rssiBars` :30 [device] — **calls** OledMenuCanvas::fillRect, OledMenuCanvas::setPixel · **called by** deviceOledScreens::renderScan
+- `deviceOledScreens::lockIcon` :39 [device] — **calls** OledMenuCanvas::fillRect, OledMenuCanvas::hline, OledMenuCanvas::setPixel · **called by** deviceOledScreens::renderScan
+- `deviceOledScreens::renderScan` :56 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawText, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::fillRect, deviceOledScreens::lockIcon, deviceOledScreens::rssiBars, deviceOledScreens::titleBand, platformFlashCopy, textAppend · **reads** deviceOledScreens::oled_txt · **called by** renderOledWifiPage
+- `deviceOledScreens::keyCell` :109 [device] — **calls** OledMenuCanvas::drawText, OledMenuCanvas::fillRect, OledMenuCanvas::textWidth · **called by** deviceOledScreens::renderKeyboard
+- `deviceOledScreens::renderKeyboard` :115 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::fillRect, OledMenuCanvas::hline, OledMenuCanvas::textWidth, deviceOledScreens::keyCell, deviceOledScreens::titleBand, kb::charOf, kb::drawIcon, kb::find, kb::hasIcon, kb::keyAt, kb::page, kb::present, kb::shiftIcon, kb::windowStart, platformFlashCopy · **reads** deviceOledScreens::oled_txt · **called by** renderOledWifiPage
+- `deviceOledScreens::renderConnect` :165 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawText, OledMenuCanvas::drawTextClippedSmall, deviceOledScreens::titleBand, platformFlashCopy · **reads** deviceOledScreens::oled_txt · **called by** renderOledWifiPage
+- `deviceOledScreens::renderLogWindow` :186 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::fillRect, deviceOledScreens::titleBand · **called by** renderOledAboutWindow, renderOledLiveLog, renderOledSavedLog
+- `deviceOledScreens::luma565` :206 [device] — **called by** deviceOledScreens::ditherPixelMode, deviceOledScreens::ditherTone, deviceOledScreens::greyLevelMode
+- `deviceOledScreens::bayerValue` :230 [device] — **called by** deviceOledScreens::ditherPixelMode, deviceOledScreens::greyThreshold
+- `deviceOledScreens::bayer42Value` :251 [device] — **called by** deviceOledScreens::ditherPixelMode, deviceOledScreens::greyThreshold
+- `deviceOledScreens::ditherPixelMode` :258 [device] — **calls** deviceOledScreens::bayer42Value, deviceOledScreens::bayerValue, deviceOledScreens::luma565, platformReadByte · **called by** deviceOledScreens::ditherPixel565, oledGameplayPixelsImpl
+- `deviceOledScreens::greyThreshold` :280 [device] — **calls** deviceOledScreens::bayer42Value, deviceOledScreens::bayerValue, platformReadByte · **called by** deviceOledScreens::greyLevelMode
+- `deviceOledScreens::greyLevelMode` :290 [device] — **calls** deviceOledScreens::greyThreshold, deviceOledScreens::luma565 · **called by** oledGameplayPixelsImpl
+- `deviceOledScreens::ditherTone` :301 [device] — **calls** deviceOledScreens::luma565 · **called by** deviceOledScreens::fsDiffuseRow, greyDiffuseRow
+- `deviceOledScreens::fsDiffuseRow` :308 [device] — **calls** OledMenuCanvas::setPixel, deviceOledScreens::ditherTone · **called by** oledGameplayPixelsImpl
+- `deviceOledScreens::ditherPixel565` :324 [device] — **calls** deviceOledScreens::ditherPixelMode · **called by** deviceOledScreens::ditherView
+- `deviceOledScreens::gameCropTop` :327 [device] — **called by** deviceOledScreens::renderGameplay, oled2::gameBody, oledGameplayPixelsImpl, renderOledWorld
+- `deviceOledScreens::ditherView` :328 [device] — **calls** OledMenuCanvas::setPixel, deviceOledScreens::ditherPixel565 · **called by** deviceOledScreens::renderGameplay
+- `deviceOledScreens::gameCrosshair` :336 [device] — **calls** OledMenuCanvas::fillRect · **called by** deviceOledScreens::renderGameplay, renderOledWorld
+- `deviceOledScreens::gameHud` :360 [device] — **calls** OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::fillRect, OledMenuCanvas::textWidthSmall · **called by** deviceOledScreens::renderGameplay, renderOledWorld
+- `deviceOledScreens::renderGameplay` :379 [device] — **calls** OledMenuCanvas::clear, deviceOledScreens::ditherView, deviceOledScreens::gameCropTop, deviceOledScreens::gameCrosshair, deviceOledScreens::gameHud
+- `deviceOledScreens::splashBit` :395 [device] — **called by** deviceOledScreens::splashBlockScaled
+- `deviceOledScreens::splashBlockScaled` :403 [device] — **calls** OledMenuCanvas::setPixel, deviceOledScreens::splashBit · **called by** deviceOledScreens::splashBlock, renderOledAboutWindow
+- `deviceOledScreens::splashBlock` :418 [device] — **calls** deviceOledScreens::splashBlockScaled · **called by** deviceOledScreens::renderSplash
+- `deviceOledScreens::renderSplash` :419 [device] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::setPixel, OledMenuCanvas::textWidth, OledMenuCanvas::textWidthSmall, deviceOledScreens::splashBlock, platformFlashCopy · **reads** deviceOledScreens::oled_txt · **called by** drawSplashScreen
+
+## `firmware/minespclone/device_platform.h` · 35 `#if` ranges not taken
+
+- `platformHeapTraceP` :31 [device] — **calls** MockEsp::getFreeHeap, MockEsp::getMaxFreeBlockSize, MockSerial::printf_P, logAllowed, platformFlashCopy · **reads** ESP, Serial · **called by** appSetup, applyWifiConfig, initWifiAndWebSocket, loadConfig, netPortalApply
+- `MinespcloneSSD1306Panel::framebuffer` :137 [device] — **called by** LGFX_SSD1306::framebuffer
+- `LGFX_SSD1306::configure` :145 [device] — **calls** lgfx::Bus_I2C::config, lgfx::Panel_SSD1306::setBus · **called by** platformBeginSsd1306Menu
+- `LGFX_SSD1306::LGFX_SSD1306` :152 [device] — **calls** lgfx::Bus_I2C::config, lgfx::LGFX_Device::setPanel, lgfx::Panel_SSD1306::config, lgfx::Panel_SSD1306::setBus
+- `LGFX_SSD1306::framebuffer` :181 [device] — **calls** MinespcloneSSD1306Panel::framebuffer · **called by** oledMenuAttachPanel, oledMenuReattach, platformOledDirectProbe
+- `LGFX_SSD1306::setI2cHz` :184 [device] — **calls** lgfx::Bus_I2C::config · **called by** oled2::sessionStart, oled2::sessionStop
+- `oled` :187 (global) [device] — **read by** oled2::i2cCommands, oled2::present, oled2::sessionStart, oled2::sessionStop, oledMenuAttachPanel, oledMenuReattach, platformBeginSsd1306Menu, platformOledDirectProbe, platformPresentOledMenu, platformSsd1306Clean · **address taken by** oledMenuAttachPanel
+- `oled_ready` :188 (global) [device] — **read by** drawSplashScreen, oled2::sessionStart, platformBeginSsd1306Menu, platformPresentOledMenu, renderMenuScreen, wifiCaretBlinkTick · **written by** platformBeginSsd1306Menu
+- `display_probe_hook` :194 (global) [device] — **read by** displayI2cProbe, displayI2cRecover
+- `displayI2cProbe` :195 [device] — **calls** delayMicroseconds, digitalRead, digitalWrite, pinMode · **reads** display_probe_hook · **takes address** displayI2cProbe::(lambda at /tmp/msc/tools/../firmware/minespclone/device_platform.h:198:18)::operator(), displayI2cProbe::(lambda at /tmp/msc/tools/../firmware/minespclone/device_platform.h:199:14)::operator(), displayI2cProbe::(lambda at /tmp/msc/tools/../firmware/minespclone/device_platform.h:200:20)::operator() · **indirect** via display_probe_hook · **called by** displayFindOled, oled2::panelAcks
+- `displayI2cRecover` :220 [device] — **calls** delayMicroseconds, digitalRead, digitalWrite, pinMode · **reads** display_probe_hook · **takes address** displayI2cRecover::(lambda at /tmp/msc/tools/../firmware/minespclone/device_platform.h:224:18)::operator(), displayI2cRecover::(lambda at /tmp/msc/tools/../firmware/minespclone/device_platform.h:225:14)::operator() · **called by** oled2::panelAcks, platformBeginSsd1306Menu
+- `displayFindOled` :236 [device] — **calls** displayI2cProbe · **writes** display_oled_addr, display_oled_scl, display_oled_sda · **called by** displayDetect
+- `displayUsePins` :243 [device] — **writes** display_oled_addr, display_oled_scl, display_oled_sda, display_wiring
+- `displayReclaimOledPins` :251 [device] — **calls** displayHasOled, displayHasTft, pinMode · **reads** display_oled_scl, display_oled_sda · **called by** appSetup
+- `displayDetect` :263 [device] — **calls** MockSerial::printf_P, digitalWrite, displayFindOled, displayModeName, displayOled2BitCapable, displayOledI2sCapable, logAllowed, pinMode · **reads** Serial, display_oled_addr, display_oled_scl, display_oled_sda, display_wiring · **writes** display_mode, display_wiring · **called by** appSetup
+- `platformOledMenuDrawPixel` :301 [device] — **calls** lgfx::LGFX_Device::drawPixel
+- `platformOledMenuClear` :310 [device] — **calls** lgfx::LGFX_Device::fillScreen
+- `platformOledDirectProbe` :316 [device] — **calls** LGFX_SSD1306::framebuffer, lgfx::LGFX_Device::drawPixel, lgfx::LGFX_Device::fillScreen · **reads** oled · **called by** oledMenuAttachPanel
+- `platformSsd1306Clean` :334 [device] — **calls** lgfx::LGFX_Device::endWrite, lgfx::LGFX_Device::getBrightness, lgfx::LGFX_Device::setBrightness, lgfx::LGFX_Device::startWrite, lgfx::LGFX_Device::writeCommand · **reads** oled · **called by** platformBeginSsd1306Menu
+- `platformBeginSsd1306Menu` :343 [device] — **calls** LGFX_SSD1306::configure, MockSerial::println, displayI2cRecover, lgfx::LGFX_Device::display, lgfx::LGFX_Device::fillScreen, lgfx::LGFX_Device::init, lgfx::LGFX_Device::setAutoDisplay, lgfx::LGFX_Device::setRotation, platformSsd1306Clean · **reads** Serial, display_oled_addr, display_oled_scl, display_oled_sda, oled, oled_ready · **writes** oled_ready · **called by** oledMenuAttachPanel, oledMenuReattach
+- `platformPresentOledMenu` :360 [device] — **calls** lgfx::LGFX_Device::display · **reads** oled, oled_ready · **called by** oledMenuPresent
+- `LGFX_ESP8266_ST7735::LGFX_ESP8266_ST7735` :375 [device] — **calls** lgfx::Bus_SPI::config, lgfx::LGFX_Device::setPanel, lgfx::Panel_ST7735S::config, lgfx::Panel_ST7735S::setBus
+- `lcd` :414 (global) [device] — **read by** 34: appSetup, convStackTft, drawSplashScreen, maNwStart, main, memViewDrawBodyTft, memViewDrawMenuTft, menuAboutSpriteTft, menuFontBeginTft, menuFontEndTft, menuFontPixelTft, menuLogRenderSavedFile, menuRenderConsole, menuTftHeader, platformBeginPixels, platformEndPixels, platformLcdPixels, platformSaveUiBegin, platformSaveUiClearMap, platformSaveUiPaintRect, renderLcdWorld, renderMenuPageTft, renderMenuScreenTft, renderServerStatsDisplay, ... (query for all)
+- `platformOpen` :446 [device] — **calls** File::File, File::operator bool, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::open · **reads** LittleFS · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileWrite` :458 [device] — **calls** File::write, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformFileRead` :464 [device] — **calls** File::read, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** readSavedWorldMetaCandidate, regionstore::indexDirty, regionstore::readRecord, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, writeSavedWorldMetaAtomic
+- `platformFileSize` :476 [device] — **calls** File::size, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileTruncate` :482 [device] — **calls** File::truncate, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** regionstore::append
+- `platformFileSeek` :495 [device] — **calls** File::seek, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
+- `platformFileFlush` :501 [device] — **calls** File::flush, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** platformFinishWrite
+- `platformFileClose` :506 [device] — **calls** File::close, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** platformFinishWrite, readSavedWorldMetaCandidate, regionstore::append, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFinishWrite` :511 [device] — **calls** platformFileClose, platformFileFlush · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformExists` :516 [device] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::exists · **reads** LittleFS · **called by** deleteSavedWorldSlot, readSavedWorldMeta, readSavedWorldMetaCandidate, refreshSavedWorldFlag, regionstore::baseLookup, regionstore::compact, regionstore::indexDirty, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, startWorldFromMenu, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformMkdir` :522 [device] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::mkdir · **reads** LittleFS · **called by** saveFullWorldStateToFlashImpl, saveOneDirtySubChunk
+- `platformRemoveDirectory` :527 [device] — **calls** Dir::fileName, Dir::next, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::openDir, MockLittleFS::remove, MockLittleFS::rmdir, String::String, String::c_str, String::operator const char *, String::operator+ · **reads** LittleFS · **takes address** String::operator+ · **called by** deleteSavedWorldSlot
+- `platformRemove` :559 [device] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::remove · **reads** LittleFS · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformRename` :565 [device] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::rename · **reads** LittleFS · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformNextDirty` :571 [device] — **calls** Dir::fileName, Dir::next, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::openDir, String::String, String::c_str, String::endsWith, String::length, String::operator+, String::operator+=, String::operator=, String::remove, String::startsWith · **reads** LittleFS · **takes address** String::operator+, String::operator+=, String::operator=
+- `platformVisitRegionFiles` :594 [device] — **calls** Dir::fileName, Dir::next, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::openDir, String::String, String::c_str, String::endsWith, String::lastIndexOf, String::operator+, String::startsWith, String::substring, platformYield · **reads** LittleFS · **takes address** String::operator+ · **indirect** via platformVisitRegionFiles::visit · **called by** regionstore::compactWorld, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, saveFullWorldStateToFlashImpl, saveProgressRefresh
+- `platformFreeHeap` :616 [device] — **calls** MockEsp::getFreeHeap · **reads** ESP · **called by** evictFarthestSubChunk, logconv::choosePx1, memDiagSample, memDiagTrack, menuLogSelectionHint, menuLogStartSession, menuPoolCapacity, menuPoolHint, menuPx1Hint, px1bench::openRun, px1bench::stepSource, regionstore::compactWorld, resetPoolAndGrid, worldFreeHeap, worldPrintChunksStatus, worldStallNote
+- `platformMaxFreeBlock` :618 [device] — **calls** MockEsp::getMaxFreeBlockSize · **reads** ESP · **called by** memDiagSample, viewDeviceResolution
+- `platformHeapFragPct` :625 [device] — **calls** MockEsp::getHeapFragmentation · **reads** ESP · **called by** memDiagSample
+- `platformIramUsed` :638 [device] — **called by** memViewBuild
+- `platformIramTotal` :647 [device] — **called by** memViewBuild
+- `platformDramStatic` :654 [device] — **called by** memViewBuild
+- `platformDramTotal` :663 [device] — **called by** memViewBuild
+- `platformHeapTotal` :664 [device] — **called by** memViewBuild
+- `platformFlashChipSize` :673 [device] — **calls** MockEsp::getFlashChipRealSize · **reads** ESP · **called by** memViewBuild
+- `platformFreeStack` :680 [device] — **calls** MockEsp::getFreeContStack · **reads** ESP · **called by** memDiagSample
+- `platformMicros` :687 [device] — **calls** micros · **called by** evictFarthestSubChunk, evictForLoad, flashguard::probe, loadSubChunkResultImpl, logconv::service, menuLogPx1Drain, px1bench::encodeAndWrite, px1bench::endRun, px1bench::service, px1bench::stepRun, px1bench::stepSource, px1bench::stepVerify, px1bench::timedWrite, regionstore::scanDetailed, renderOledWorld, saveOneDirtySubChunk, shiftWorldRing, update3DChunkStreaming, update3DChunkStreamingImpl, verifyPendingSave, worldCommitGenerated
+- `platformYield` :691 [device] — **calls** esp_yield · **called by** 28: appLoop, filesCopyFile, filesRemoveTree, generateSubchunk, generateTrees, menuFontEndTft, platformVisitRegionFiles, px1bench::stepRun, px1bench::stepSource, px1bench::stepVerify, regionstore::append, regionstore::compact, regionstore::compactOneRegion, regionstore::indexDirty, regionstore::snapshotMapStatuses, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveOneDirtySubChunk, ... (query for all)
+- `platformSavePollCancel` :700 [device] — **calls** MockSerial::available, MockSerial::read · **reads** Serial · **called by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveShouldStopCompaction
+- `platformReadByte` :708 [device] — **called by** deviceOledScreens::ditherPixelMode, deviceOledScreens::greyThreshold, outputModeName, styleBlockColor, texelCacheSlow, texelRead
+- `platformReadWord` :709 [device] — **called by** cloudCell, cloudShade, cloudSkyRow, reciprocalNoDiv
+- `platformLcdPixels` :724 [device] — **calls** lgfx::LGFX_Device::setWindow, lgfx::LGFX_Device::writePixels · **reads** lcd · **called by** platformPixels
+- `platformBeginPixels` :732 [device] — **calls** lgfx::LGFX_Device::startWrite · **reads** lcd, output_on_oled · **called by** renderPixels
+- `platformEndPixels` :733 [device] — **calls** lgfx::LGFX_Device::endWrite · **reads** lcd, output_on_oled · **called by** renderPixelsClose
+- `platformPixels` :734 [device] — **calls** oledGameplayPixels, platformLcdPixels · **reads** output_on_oled · **called by** renderPixels
+
+## `firmware/minespclone/device_player.h`
+
+- `updatePlayer` :7 [device] — **calls** MockSerial::available, MockSerial::read, activeSerialKeyMask, dispatchSerialRemotePacket, engineStepPhysics, millis, platformLogImpl_P, queueAdmin, stopWorldFromMenu, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, worldHandleConsoleCommand · **reads** Serial, camera_hold, demo_mode, player, ws_ctrl · **writes** player, ws_console_capture, ws_ctrl · **takes address** updatePlayer::(lambda at /tmp/msc/tools/../firmware/minespclone/device_player.h:93:26)::operator() · **called by** appLoop
+
+## `firmware/minespclone/device_px1_bench.h`
+
+- `px1bench::PathBuf::operator const char *` :19 [device] — **called by** px1bench::cleanup, px1bench::finish, px1bench::openRun, px1bench::reportRun, px1bench::resultLine, px1bench::start, px1bench::stepVerify
+- `px1bench::path` :20 [device] — **calls** px1bench::PathBuf::PathBuf · **called by** px1bench::cleanup, px1bench::finish, px1bench::openRun, px1bench::reportRun, px1bench::resultLine, px1bench::start, px1bench::stepVerify
+- `px1bench::whyText` :32 [device] — **called by** menuPx1BenchHint, px1bench::finish
+- `px1bench::st` :71 (global) [device] — **read by** menuAssignTftDescriptions, menuPx1BenchHint, mvExPx1Bench, px1bench::encodeAndWrite, px1bench::endRun, px1bench::finish, px1bench::freeWriter, px1bench::openRun, px1bench::reportRun, px1bench::running, px1bench::service, px1bench::start, px1bench::stepRun, px1bench::stepSource, px1bench::stepVerify, px1bench::syntheticLine, px1bench::timedWrite · **written by** px1bench::cleanup, px1bench::encodeAndWrite, px1bench::endRun, px1bench::finish, px1bench::freeWriter, px1bench::openRun, px1bench::reportRun, px1bench::start, px1bench::stepRun, px1bench::stepSource, px1bench::stepVerify, px1bench::syntheticLine, px1bench::timedWrite
+- `px1bench::wk` :74 (global) [device] — **read by** px1bench::cleanup, px1bench::endRun, px1bench::openRun, px1bench::service, px1bench::start, px1bench::stepRun, px1bench::stepSource, px1bench::stepVerify, px1bench::timedWrite · **written by** px1bench::cleanup, px1bench::start, px1bench::stepSource
+- `px1bench::running` :76 [device] — **reads** px1bench::st · **called by** maExPx1Bench, px1bench::service, px1bench::start, px1bench::stop
+- `px1bench::runConfig` :78 [device] — **called by** menuPx1BenchHint, px1bench::openRun, px1bench::reportRun, px1bench::runTableName
+- `px1bench::runTableName` :84 [device] — **calls** logPx1TableName, px1bench::runConfig · **called by** menuPx1BenchHint, px1bench::reportRun
+- `px1bench::resultLine` :90 [device] — **calls** File::close, File::operator bool, File::write, MockLittleFS::open, px1bench::PathBuf::operator const char *, px1bench::path · **reads** LittleFS · **called by** px1bench::reportRun, px1bench::stepSource
+- `px1bench::syntheticLine` :96 [device] — **reads** px1bench::st · **writes** px1bench::st · **called by** px1bench::stepSource
+- `px1bench::freeWriter` :111 [device] — **reads** px1bench::st · **writes** px1bench::st · **called by** px1bench::cleanup, px1bench::endRun
+- `px1bench::cleanup` :112 [device] — **calls** File::close, File::operator bool, LogReader::close, MockLittleFS::remove, px1bench::PathBuf::operator const char *, px1bench::freeWriter, px1bench::path · **reads** LittleFS, px1bench::wk · **writes** px1bench::st, px1bench::wk · **called by** px1bench::finish
+- `px1bench::finish` :125 [device] — **calls** File::close, File::operator bool, File::read, MockLittleFS::open, menuLogStartSession, millis, platformLogImpl_P, px1bench::PathBuf::operator const char *, px1bench::cleanup, px1bench::path, px1bench::whyText · **reads** LittleFS, px1bench::st · **writes** menu_dirty, menu_log_record_enabled, px1bench::st · **called by** px1bench::reportRun, px1bench::service, px1bench::start, px1bench::stepRun, px1bench::stop
+- `px1bench::start` :149 [device] — **calls** File::operator bool, File::operator=, MockLittleFS::open, MockLittleFS::remove, MockSerial::printf_P, flashguard::freeBytes, logAllowed, menuLogCloseRecorder, menuLogRefreshFiles, millis, px1bench::PathBuf::operator const char *, px1bench::State::operator=, px1bench::Work::Work, px1bench::finish, px1bench::path, px1bench::running · **reads** LittleFS, Serial, fs_ready, menu_log_record_enabled, px1bench::st, px1bench::wk · **writes** menu_dirty, menu_log_record_enabled, px1bench::st, px1bench::wk · **takes address** File::operator=, px1bench::State::operator= · **called by** maExPx1Bench
+- `px1bench::stop` :170 [device] — **calls** px1bench::finish, px1bench::running · **called by** maExPx1Bench, px1bench::service
+- `px1bench::stepSource` :173 [device] — **calls** File::close, File::write, LogReader::close, LogReader::open, LogReader::read, MockEsp::getCpuFreqMHz, platformFreeHeap, platformMicros, platformYield, px1bench::Result::operator=, px1bench::resultLine, px1bench::syntheticLine · **reads** ESP, menu_log_file_count, menu_log_files, px1bench::st, px1bench::wk · **writes** menu_dirty, px1bench::st, px1bench::wk · **takes address** px1bench::Result::operator= · **called by** px1bench::service
+- `px1bench::openRun` :208 [device] — **calls** File::close, File::operator bool, File::operator=, File::write, MockLittleFS::open, logPx1WriterBytesFor, platformFreeHeap, px1::EncoderCore::attach, px1::EncoderCore::reset, px1::fileHeader, px1bench::PathBuf::operator const char *, px1bench::Result::operator=, px1bench::path, px1bench::runConfig · **reads** LittleFS, px1bench::st, px1bench::wk · **writes** px1bench::st · **takes address** File::operator=, px1bench::Result::operator= · **called by** px1bench::stepRun
+- `px1bench::timedWrite` :237 [device] — **calls** File::write, platformMicros · **reads** px1bench::st, px1bench::wk · **writes** px1bench::st · **called by** px1bench::encodeAndWrite, px1bench::stepRun
+- `px1bench::encodeAndWrite` :243 [device] — **calls** platformMicros, px1::EncoderCore::encodeBlock, px1bench::timedWrite · **reads** px1bench::st · **writes** px1bench::st · **called by** px1bench::endRun, px1bench::stepRun
+- `px1bench::endRun` :252 [device] — **calls** File::close, File::flush, platformMicros, px1bench::encodeAndWrite, px1bench::freeWriter · **reads** px1bench::st, px1bench::wk · **writes** px1bench::st · **called by** px1bench::stepRun
+- `px1bench::reportRun` :265 [device] — **calls** MockLittleFS::remove, MockSerial::printf_P, logAllowed, px1bench::PathBuf::operator const char *, px1bench::finish, px1bench::path, px1bench::resultLine, px1bench::runConfig, px1bench::runTableName · **reads** LittleFS, Serial, px1bench::st · **writes** menu_dirty, px1bench::st · **called by** px1bench::stepRun, px1bench::stepVerify
+- `px1bench::stepRun` :297 [device] — **calls** File::operator bool, File::read, platformMicros, platformYield, px1::EncoderCore::append, px1::EncoderCore::space, px1bench::encodeAndWrite, px1bench::endRun, px1bench::finish, px1bench::openRun, px1bench::reportRun, px1bench::timedWrite · **reads** px1bench::st, px1bench::wk · **writes** px1bench::st · **called by** px1bench::service
+- `px1bench::stepVerify` :316 [device] — **calls** File::close, File::operator=, File::read, LogReader::close, LogReader::open, LogReader::read, MockLittleFS::open, platformMicros, platformYield, px1bench::PathBuf::operator const char *, px1bench::path, px1bench::reportRun · **reads** LittleFS, px1bench::st, px1bench::wk · **writes** px1bench::st · **takes address** File::operator= · **called by** px1bench::service
+- `px1bench::service` :339 [device] — **calls** platformMicros, px1bench::finish, px1bench::running, px1bench::stepRun, px1bench::stepSource, px1bench::stepVerify, px1bench::stop · **reads** app_state, px1bench::st, px1bench::wk · **called by** appLoop
+
+## `firmware/minespclone/device_scheduler_diagnostics.h`
+
+- `loop_end` :10 [device] — **calls** MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStageQuiet, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, run_scheduled_functions, run_scheduled_recurrent_functions · **reads** ESP
+
+## `firmware/minespclone/device_session.h`
+
+- `camera_request` :38 (global) [device] — **read by** handleCameraCommand, onAsyncWsEvent
+- `camera_command` :39 (global) [device] — **read by** handleCameraCommand · **written by** handleCameraCommand, onAsyncWsEvent
+- `camera_hold` :40 (global) [device] — **read by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent, updatePlayer · **written by** appLoop, handleCameraCommand, stopWorldFromMenu
+- `app_state` :41 (global) [device] — **read by** appLoop, filesWorldRunning, handleCameraCommand, handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuItemCountForState, menuLeavePage, menuLogSelectionHint, menuTftItemIdForIndex, menuTitleForState, px1bench::service, renderMenuScreenTft, renderOledMenuPage, renderOledSpecialScreen, serviceAdmin, startWorldFromMenu, stopWorldFromMenu, uiTrace, wifiCaretBlinkTick, wifiManagerPollScan · **written by** appLoop, appSetup, maNwStart, main, menuEnterPage, menuLeavePage, startWorldFromMenu, stopWorldFromMenu, updateMenuInput
+- `menu_cursor` :42 (global) [device] — **read by** handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuCursorRepeats, menuEnterPage, menuLogSelectionHint, menuO2SettingRow, menuRunDescriptorAction, menuWindowBaseFor, renderMenuPageTft, renderOledMenuPage · **written by** appLoop, handleMenuAction, maEraseCancel, main, menuBuildItems, menuEnterPage, menuEraseAsk, menuLeavePage, menuO2SettingRow, renderMenuPageTft, renderOledMenuPage, stopWorldFromMenu, updateMenuInput, wifiManagerHandleInput
+- `menu_dirty` :43 (global) [device] — **read by** appLoop, renderMemDiagTft, renderMenuScreen, renderMenuScreenTft, wifiCaretBlinkTick · **written by** 40: appLoop, applyWifiConfig, handleMenuAction, logconv::dismiss, logconv::finish, main, memViewInput, menuEnterPage, menuLeavePage, menuLogOpenSaved, menuOpenAbout, menuOpenMemDiag, menuRedraw, menuStatusSync, oled2::demoExit, oled2::probeStop, oled2::sessionEnd, oledMenuAnimationTick, onAsyncWsEvent, platformLogImpl_P, pollWifiStatusAsync, px1bench::finish, px1bench::reportRun, px1bench::start, ... (query for all)
+- `menu_sync_req` :44 (global) [device] — **written by** appLoop, applyWifiConfig, handleMenuAction, maNwStart, memViewInput, menuEnterPage, menuLeavePage, menuLogOpenSaved, menuOpenAbout, menuOpenMemDiag, menuRedraw, pollWifiStatusAsync, serviceAdmin, startWorldFromMenu, stopWorldFromMenu, updateMenuInput, wifiManagerBeginPassword, wifiManagerConnectCandidate, wifiManagerHandleInput, wifiManagerKeyboardAction, wifiManagerPollScan, wifiManagerStartScan
+- `wifi_ui_page` :47 (global) [device] — **read by** handleMenuAction, renderMenuScreenTft, renderOledSpecialScreen, renderOledWifiPage, renderWifiManagerTft, uiTrace, updateMenuInput, wifiCaretBlinkTick, wifiManagerHandleInput, wifiManagerPollScan · **written by** main, menuEnterPage, pollWifiStatusAsync, updateMenuInput, wifiManagerBeginPassword, wifiManagerConnectCandidate, wifiManagerHandleInput, wifiManagerKeyboardAction, wifiManagerStartScan
+- `wifi_candidate_ssid` :48 (global) [device] — **read by** pollWifiStatusAsync, renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerBeginPassword, wifiManagerConnectCandidate
+- `wifi_password_input` :49 (global) [device] — **read by** pollWifiStatusAsync, renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardType, wifiManagerConnectCandidate, wifiManagerKeyboardAction · **written by** pollWifiStatusAsync, updateMenuInput, wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_candidate_pending` :50 (global) [device] — **read by** pollWifiStatusAsync · **written by** pollWifiStatusAsync, wifiManagerConnectCandidate
+- `wifi_manager_connect_state` :51 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft · **written by** pollWifiStatusAsync, wifiManagerBeginPassword, wifiManagerConnectCandidate
+- `usb_host_enabled` :57 (global) [device] — **read by** appSetup, maExUsbHost, saveConfig · **written by** appSetup, loadConfig, maExUsbHost
+- `demo_mode` :59 (global) [device] — **read by** maExDemoMode, mvExDemoMode, saveConfig, updatePlayer · **written by** loadConfig, maExDemoMode
+- `saved_sweep_width` :63 (global) [device] — **read by** deviceSelectRenderer, loadConfig, saveConfig · **written by** loadConfig, maRnPacket
+- `requested_sweep_width` :64 (global) [device] — **read by** appLoop · **written by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent
+- `deviceRendererAllowed` :65 [device] — **called by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent
+- `deviceSelectRenderer` :66 [device] — **reads** saved_sweep_width, vertical_sweep · **writes** plane_width, renderer_mode, vertical_sweep · **called by** appLoop, loadConfig, maRnRenderer
+- `deviceSetSweepWidth` :71 [device] — **calls** validPlaneWidth · **reads** vertical_sweep · **writes** plane_width · **called by** appLoop
+- `deviceBenchWidthAllowed` :76 [device] — **calls** validPlaneWidth · **called by** onAsyncWsEvent
+- `deviceRenderViewport` :80 [device] — **calls** engineRenderViewport · **reads** render_style, renderer_mode, vertical_sweep · **writes** renderer_mode, vertical_sweep · **called by** oled2::gameBody, renderLcdWorld, renderOledWorld
+- `view_selection` :99 (global) [device] — **read by** loadConfig, maEnOrder, maEnPool, maNwSize, maRnSteps, maView, menuResFeatureFlip, menuViewHint, menuViewLocked, mvEnPool, mvNwSize, mvRnSteps, mvView, viewDeviceResolution, viewLogWorldAllocation, viewReadConfig, viewRemotePoolAllowed, viewRequestedPool, viewSetRemotePool, viewWriteConfig · **written by** maEnOrder, maEnPool, maNwSize, maRnSteps, menuResFeatureFlip, viewSetRemotePool
+- `viewDeviceResolution` :101 [device] — **calls** ViewCapabilities::ViewCapabilities, ViewResolution::ViewResolution, ViewValues::ViewValues, activeMaxColsXZ, activeMaxPoolSlots, platformMaxFreeBlock, viewNamedValues, viewResolve, worldFreeHeap, worldPlanViewDistance · **reads** view_selection, world_pool_display_reserve_hook · **indirect** via world_pool_display_reserve_hook · **called by** maView, menuAssignTftDescriptions, menuViewHint, mvEnPool, mvNwSize, mvRnSteps, viewApplyConfig, viewLogWorldAllocation, viewPrepareWorld
+- `viewApplyConfig` :119 [device] — **calls** viewDeviceResolution · **reads** res_features · **writes** cfg, res_features, stream_order_view · **called by** loadConfig, menuViewSave, viewPrepareWorld, viewSetRemotePool
+- `viewRequestedPool` :128 [device] — **reads** view_selection · **called by** serviceAdmin
+- `viewRemotePoolAllowed` :131 [device] — **reads** view_selection · **called by** serviceAdmin
+- `viewSetRemotePool` :134 [device] — **calls** viewApplyConfig · **reads** view_selection · **writes** view_selection · **called by** serviceAdmin
+- `viewPrepareWorld` :141 [device] — **calls** activeMaxPoolSlots, viewApplyConfig, viewDeviceResolution, worldApplyViewDistance · **called by** maNwStart, startWorldFromMenu
+- `viewLogWorldAllocation` :151 [device] — **calls** platformLogImpl_P, viewDeviceResolution, viewPresetName · **reads** active_cols_xz, active_pool_slots, allocated_pool_capacity, cfg, view_selection · **called by** maNwStart, startWorldFromMenu
+- `viewReadConfig` :158 [device] — **calls** MockEeprom::read, ViewSelection::operator= · **reads** EEPROM, cfg, res_features, stream_order_view, view_selection · **takes address** ViewSelection::operator= · **called by** loadConfig
+- `viewWriteConfig` :179 [device] — **calls** MockEeprom::write, ViewValues::ViewValues · **reads** EEPROM, view_selection · **called by** loadConfig, saveConfig
+- `loadConfig` :192 [device] — **calls** MockEeprom::begin, MockEeprom::commit, MockEeprom::get, MockEeprom::put, MockEeprom::read, MockEeprom::write, ViewSelection::operator=, decodeDeviceConfig, deviceSelectRenderer, encodeDeviceConfig, outputModeFromV1, outputModeSelectForDisplay, platformHeapTraceP, regionstore::resizeCache, setDefaultConfig, validPlaneWidth, viewApplyConfig, viewFreshSelection, viewReadConfig, viewWriteConfig · **reads** EEPROM, cfg, output_on_oled, res_features, saved_sweep_width, view_selection · **writes** cfg, demo_mode, net_portal_enabled, oled_brightness, oled_invert, output_mode, output_mode_saved_oled, output_mode_saved_tft, res_features, saved_sweep_width, sky_cloud_mode, stream_budget_index, stream_order_view, stream_retry_per_tick, stream_steps_per_tick, texel_cache_ways, unknown_fog, usb_host_enabled · **takes address** ViewSelection::operator= · **called by** appSetup
+- `saveConfig` :308 — **calls** MockEeprom::commit, MockEeprom::put, MockEeprom::write, encodeDeviceConfig, regionstore::configuredCache, viewWriteConfig · **reads** EEPROM, cfg, demo_mode, net_portal_enabled, oled_brightness, oled_invert, output_mode, output_mode_saved_oled, output_mode_saved_tft, output_on_oled, renderer_mode, res_features, saved_sweep_width, sky_cloud_mode, stream_budget_index, stream_order_view, stream_retry_per_tick, stream_steps_per_tick, texel_cache_ways, unknown_fog, usb_host_enabled · **writes** cfg, output_mode_saved_oled, output_mode_saved_tft · **called by** 29: continueSavedWorld, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExUsbHost, maNwStart, maPlayMode, maPlaySlot, maRnClouds, maRnCross, maRnFog, maRnFov, maRnPacket, maRnRenderer, maRnTexCache, maRnUnknown, maWfPortal, menuResFeatureFlip, ... (query for all)
+- `startWorldFromMenu` :344 [device] — **calls** continueSavedWorld, displayHasTft, flashguard::freeBytes, flashguard::probe, flashguard::savesAllowed, initNewWorld, lgfx::LGFX_Device::fillScreen, millis, platformExists, platformLogImpl_P, refreshSavedWorldFlag, saveEnterFlashFull, viewLogWorldAllocation, viewPrepareWorld · **reads** active_pool_slots, app_state, cfg, flashguard::state, fs_ready, lcd, saved_world_exists, subchunk_pool · **writes** app_state, generatorVersion, menu_sync_req, player, save_flash_full, ws_ctrl · **called by** maPlayContinue, serviceAdmin
+- `stopWorldFromMenu` :373 [device] — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, continueSavedWorld, platformLogImpl_P, releaseWorldMemoryAfterSave, saveFullWorldStateToFlash · **reads** ESP, app_state, subchunk_pool · **writes** app_state, bench_active, bench_hold, bench_requested, camera_hold, menu_cursor, menu_dirty, menu_sync_req, ws_ctrl · **called by** dispatchSerialRemotePacket, serviceAdmin, updatePlayer
+
+## `firmware/minespclone/device_ui.h` · 3 `#if` ranges not taken
+
+- `menu_console` :42 (global) [device] — **read by** handleMenuAction, memViewBuild, menuRenderConsole, platformLogImpl_P, renderMenuScreenTft, renderOledLiveLog
+- `menu_console_dirty` :43 (global) [device] — **read by** appLoop, renderMenuScreen, renderMenuScreenTft · **written by** main, platformLogImpl_P, renderMemDiagTft, renderMenuPageTft, renderMenuScreen, renderMenuScreenTft, renderOledSpecialScreen
+- `menu_status_dirty` :44 (global) [device] — **read by** appLoop, renderMenuScreen, renderMenuScreenTft · **written by** main, menuStatusSync, renderMemDiagTft, renderMenuPageTft, renderMenuScreen, renderMenuScreenTft, renderOledSpecialScreen
+- `menu_scroll_direction` :45 (global) [device] — **read by** renderMenuPageTft, renderOledMenuPage · **written by** handleMenuAction, menuEnterPage, menuLeavePage, menuO2SettingRow, wifiManagerHandleInput
+- `menu_history_scroll` :46 (global) [device] — **read by** handleMenuAction, renderMenuScreenTft, renderOledLiveLog · **written by** handleMenuAction, maLgShow, main, menuLogSelectionHint, renderMenuScreenTft, renderOledLiveLog
+- `menu_show_log` :47 (global) [device] — **read by** handleMenuAction, menuStatusSync, platformLogImpl_P, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** handleMenuAction, maLgShow, main
+- `menu_show_file_log` :48 (global) [device] — **read by** handleMenuAction, menuViewingAbout, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** handleMenuAction, main, menuLogOpenSaved, menuOpenAbout
+- `menu_log_record_path` :49 (global) [device] — **read by** logconv::isOpenSession, menuLogReleasePx1ForWorld, menuLogScanUsage, menuLogStartSession · **written by** menuLogCloseRecorder, menuLogStartSession
+- `menu_log_view_path` :50 (global) [device] — **read by** menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout, menuViewingAbout, renderOledSavedLog, uiTrace · **written by** handleMenuAction
+- `menu_saved_log_scroll` :51 (global) [device] — **read by** handleMenuAction, menuLogRenderSavedFile, renderMenuScreenTft, renderOledAboutWindow, renderOledSavedLog · **written by** handleMenuAction, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
+- `menu_saved_log_total_rows` :52 (global) [device] — **read by** handleMenuAction, menuLogFetchSavedWindow, menuLogRenderSavedFile, menuOpenAbout, renderMenuScreenTft, uiTrace · **written by** handleMenuAction, menuLogOpenSaved, menuOpenAbout
+- `menu_log_files` :53 (global) [device] — **read by** handleMenuAction, menuBuildItems, menuLogOpenSaved, menuLogRefreshFiles, px1bench::stepSource
+- `menu_log_file_count` :54 (global) [device] — **read by** handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuItemCountForState, menuLogRefreshFiles, menuTftItemIdForIndex, px1bench::stepSource · **written by** menuLogRefreshFiles
+- `menu_status_snapshot_valid` :55 (global) [device] — **read by** menuStatusSync · **written by** menuStatusSync
+- `menu_last_sta` :56 (global) [device] — **read by** menuStatusSync
+- `menu_last_ap` :57 (global) [device] — **read by** menuStatusSync
+- `menu_last_free_kb` :58 (global) [device] — **read by** menuStatusSync · **written by** menuStatusSync
+- `menu_last_ws_clients` :59 (global) [device] — **read by** menuStatusSync · **written by** menuStatusSync
+- `menu_live_console_top` :60 (global) [device] — **read by** renderMenuPageTft, renderMenuScreenTft · **written by** renderMenuPageTft
+- `menu_live_console_rows` :61 (global) [device] — **read by** renderMenuPageTft, renderMenuScreenTft · **written by** renderMenuPageTft
+- `wifi_scan_state` :65 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerHandleInput, wifiManagerPollScan · **written by** wifiManagerHandleInput, wifiManagerPollScan, wifiManagerStartScan
+- `wifi_scan_started_ms` :66 (global) [device] — **read by** wifiManagerPollScan · **written by** wifiManagerStartScan
+- `wifi_scan_count` :67 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerBeginPassword, wifiManagerHandleInput, wifiManagerPollScan · **written by** wifiManagerPollScan, wifiManagerStartScan, wifiScanRelease
+- `wifi_scan_cursor` :68 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerHandleInput · **written by** wifiManagerHandleInput, wifiManagerPollScan, wifiManagerStartScan
+- `wifi_scan_ssids` :70 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerBeginPassword, wifiManagerPollScan, wifiScanRelease · **written by** wifiManagerPollScan, wifiScanRelease
+- `wifiScanRelease` :71 [device] — **reads** wifi_scan_ssids · **writes** wifi_scan_count, wifi_scan_ssids · **called by** menuEnterPage, updateMenuInput, wifiManagerHandleInput
+- `wifi_scan_rssi` :72 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft · **written by** wifiManagerPollScan
+- `wifi_scan_locked` :73 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft · **written by** wifiManagerPollScan
+- `menuOnOled` :75 [device] — **calls** displayHasOled · **called by** handleMenuAction, memViewInput, menuLogViewRows, menuO2SettingRow, menuStatusSync, renderMenuScreen, uiTrace, wifiCaretBlinkTick, wifiKeyboardNavigate
+- `wifi_keyboard_key` :77 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_password_cursor` :78 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardType, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_caret_t0` :81 (global) [device] — **read by** wifiCaretOn · **written by** wifiCaretRestart
+- `wifi_caret_shown` :82 (global) [device] — **read by** wifiCaretBlinkTick · **written by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick
+- `wifiCaretOn` :83 [device] — **reads** wifi_caret_t0 · **called by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick
+- `wifiCaretRestart` :84 [device] — **calls** millis · **writes** wifi_caret_t0 · **called by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_clear_armed` :87 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiCaretBlinkTick, wifiKeyboardNavigate, wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_clear_armed_at` :88 (global) [device] — **read by** wifiCaretBlinkTick · **written by** wifiManagerKeyboardAction
+- `wifi_keyboard_upper` :89 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_keyboard_numbers` :90 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardPage, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_keyboard_symbols` :91 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardPage, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_keyboard_lock` :92 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_password_visible` :93 (global) [device] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `menu_show_mem_diag` :100 (global) [device] — **read by** handleMenuAction, menuStatusSync, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** memViewInput, menuLogConvert, menuLogPickStart, menuOpenMemDiag
+- `mem_diag_dirty` :101 (global) [device] — **read by** renderMemDiagTft · **written by** memViewInput, menuOpenMemDiag, menuStatusSync, renderMemDiagTft, renderMenuScreenTft
+- `mem_view_menu_cursor` :103 (global) [device] — **read by** memMenuFirst, memViewDrawMenuTft, memViewInput, renderOledMemDiag · **written by** memViewInput, menuOpenMemDiag
+- `mem_view_page` :103 (global) [device] — **read by** memViewDrawBodyTft, memViewDrawMenuTft, memViewInput, memViewPrint, memViewTitle, renderMemDiagTft, renderOledMemDiag · **written by** memViewInput, menuOpenMemDiag
+- `mem_view_top` :103 (global) [device] — **read by** memViewDrawBodyTft, memViewInput, renderOledMemDiag · **written by** memViewDrawBodyTft, memViewInput, menuOpenMemDiag, renderOledMemDiag
+- `mem_view_menu` :104 (global) [device] — **read by** memViewInput, renderMemDiagTft, renderOledMemDiag · **written by** memViewInput, menuLogConvert, menuLogPickStart, menuOpenMemDiag
+- `mem_low_free` :105 (global) [device] — **read by** memDiagSample, memDiagTrack · **written by** memDiagReset, memDiagTrack
+- `mem_peak_free` :105 (global) [device] — **read by** memDiagSample, memDiagTrack · **written by** memDiagReset, memDiagTrack
+- `memDiagTrack` :107 [device] — **calls** platformFreeHeap · **reads** mem_low_free, mem_peak_free · **writes** mem_low_free, mem_peak_free · **called by** appLoop, memDiagReset, memDiagSample
+- `memDiagSample` :112 [device] — **calls** MemDiag::MemDiag, memDiagTrack, platformFreeHeap, platformFreeStack, platformHeapFragPct, platformMaxFreeBlock · **reads** mem_low_free, mem_peak_free · **called by** memViewBuild, menuOpenMemDiag
+- `memDiagPct` :119 [device] — no calls or globals
+- `memDiagReset` :120 [device] — **calls** memDiagTrack · **writes** mem_low_free, mem_peak_free · **called by** memViewInput
+- `menuOpenMemDiag` :121 [device] — **calls** memDiagSample, platformLogImpl_P · **writes** mem_diag_dirty, mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, menu_dirty, menu_show_mem_diag, menu_sync_req · **called by** maOtMemory
+- `memDiagTick` :129 [device] — **called by** menuStatusSync
+- `tftNameLinkOk` :136 [device] — **reads** net_dns_running, net_mdns_running, ws_ctrl · **called by** menuRenderConsole, menuStatusSync
+- `tft_status_page` :140 (global) [device] — **read by** menuRenderConsole, tftStatusPageTick · **written by** tftStatusPageTick
+- `tft_status_page_ms` :141 (global) [device] — **read by** tftStatusPageTick · **written by** tftStatusPageTick
+- `tftStatusPageTick` :142 [device] — **reads** tft_status_page, tft_status_page_ms · **writes** tft_status_page, tft_status_page_ms · **called by** menuStatusSync
+- `menuStatusSync` :153 [device] — **calls** MockEsp::getFreeHeap, logConvVisible, memDiagTick, menuOnOled, millis, tftNameLinkOk, tftStatusPageTick · **reads** ESP, menu_last_ap, menu_last_free_kb, menu_last_sta, menu_last_ws_clients, menu_show_log, menu_show_mem_diag, menu_status_snapshot_valid, ws_ctrl · **writes** mem_diag_dirty, menu_dirty, menu_last_free_kb, menu_last_ws_clients, menu_status_dirty, menu_status_snapshot_valid · **called by** appLoop
+- `menuContainsIgnoreCase` :183 [device] — **called by** menuLogAppend, menuLogFetchSavedWindow, platformLogImpl_P
+- `logConvVisible` :203 [device] — **calls** logconv::visible · **called by** menuStatusSync
+- `menuLogReadVisualRow` :208 [device] — **calls** LogReader::available, LogReader::peek, LogReader::read · **called by** menuLogFetchSavedWindow, menuLogRenderSavedFile
+- `menuLogCountVisualRows` :229 [device] — **calls** LogReader::available, LogReader::operator bool, LogReader::peek, LogReader::read, LogReader::seek · **called by** menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
+- `menuLogViewRows` :255 [device] — **calls** menuOnOled · **called by** handleMenuAction, menuOpenAbout, renderMenuScreenTft
+- `menuLogScrollClamp` :261 [device] — **called by** handleMenuAction
+- `menuLogOpenSaved` :269 [device] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuLogCountVisualRows · **reads** menu_log_files, menu_log_view_path · **writes** menu_dirty, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_sync_req · **called by** handleMenuAction
+- `menuLogFetchSavedWindow` :281 [device] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuContainsIgnoreCase, menuLogCountVisualRows, menuLogReadVisualRow · **reads** menu_log_view_path, menu_saved_log_total_rows · **called by** renderOledSavedLog
+- `menuVirtualText` :434 [device] — no calls or globals
+- `menuViewingAbout` :436 [device] — **reads** menu_log_view_path, menu_show_file_log · **called by** menuLogRenderSavedFile, menuTitleForState, renderMenuScreenTft, renderOledSavedLog
+- `menuAboutLogoSlice` :441 [device] — **called by** menuLogRenderSavedFile, renderOledAboutWindow
+- `menuAboutTitle` :446 [device] — **called by** menuLogRenderSavedFile, renderOledAboutWindow
+- `menuOpenAbout` :449 [device] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuLogCountVisualRows, menuLogViewRows · **reads** menu_log_view_path, menu_saved_log_total_rows · **writes** menu_dirty, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_sync_req · **called by** maOtAbout
+- `menuSetItem` :462 [device] — **called by** menuBuildItems
+- `menuPageForState` :472 [device] — **called by** menuItemCountForState, menuLeavePage, menuTftItemIdForIndex
+- `menuStateForPage` :498 [device] — **called by** menuEnterPage, menuLeavePage
+- `menuTftItemIdForIndex` :524 [device] — **calls** MenuPageDef::MenuPageDef, menuPageDefFor, menuPageForState, menuPageItemAt, oled2::menuRowCount · **reads** app_state, menu_log_file_count, oled2::menu_page, renderer_mode · **called by** handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuCursorRepeats, menuEnterPage, menuLabelForRow, menuLeavePage, menuLogSelectionHint, menuRowOfItem, menuRunDescriptorAction
+- `menuSetTftDescription` :542 [device] — **called by** menuAssignTftDescriptions
+- `menu_dyn_desc` :550 (global) [device] — **read by** menuPoolHint, menuPx1BenchHint, menuPx1Hint, menuViewHint
+- `menuPx1Hint` :551 [device] — **calls** logPx1AutoBudget, logPx1Choose, logPx1FormatBytes, logPx1Off, logPx1TableName, logPx1TableSetting, logPx1WindowSetting, logPx1WriterBytesFor, logPx1WriterBytesOf, platformFreeHeap · **reads** log_px1, menu_dyn_desc · **called by** menuAssignTftDescriptions
+- `menuPx1BenchHint` :589 [device] — **calls** px1bench::runConfig, px1bench::runTableName, px1bench::whyText · **reads** menu_dyn_desc, px1bench::st · **called by** menuAssignTftDescriptions
+- `menuPoolCapacity` :614 [device] — **calls** activeMaxPoolSlots, platformFreeHeap, worldPoolWindowLimit · **reads** allocated_pool_capacity, cfg, world_pool_display_reserve_hook · **indirect** via world_pool_display_reserve_hook · **called by** menuLogSelectionHint, menuPoolHint
+- `menuPoolHint` :629 [device] — **calls** menuPoolCapacity, platformFreeHeap · **reads** cfg, menu_dyn_desc
+- `menuViewHint` :650 [device] — **calls** viewDeviceResolution, viewPresetName · **reads** menu_dyn_desc, view_selection · **called by** menuAssignTftDescriptions
+- `menuViewLocked` :664 [device] — **reads** view_selection · **called by** handleMenuAction, menuBuildItems, menuEnterPage
+- `menuViewSave` :671 [device] — **calls** menuRedraw, saveConfig, viewApplyConfig · **called by** maEnOrder, maEnPool, maNwSize, maRnSteps, maView, menuResFeatureFlip
+- `menu_window_base` :680 (global) [device] — **read by** menuAssignTftDescriptions, menuBuildItems, renderMenuPageTft, renderOledMenuPage · **written by** menuBuildItems
+- `menuWindowBaseFor` :681 [device] — **reads** menu_cursor · **called by** menuBuildItems
+- `menuAssignTftDescriptions` :687 [device] — **calls** menuPx1BenchHint, menuPx1Hint, menuSetTftDescription, menuTftDescriptionForId, menuTftItemIdForIndex, menuViewHint, viewDeviceResolution · **reads** app_state, menu_cursor, menu_log_file_count, menu_window_base, px1bench::st · **called by** renderMenuPageTft, renderOledMenuPage
+- `menuItemCountForState` :718 [device] — **calls** MenuPageDef::MenuPageDef, menuPageDefFor, menuPageForState, oled2::menuRowCount · **reads** app_state, menu_log_file_count, oled2::menu_page, renderer_mode · **called by** handleMenuAction, main, menuBuildItems, menuEnterPage, menuLeavePage, menuRowOfItem
+- `menuRowOfItem` :725 [device] — **calls** menuItemCountForState, menuTftItemIdForIndex · **called by** handleMenuAction, maEraseCancel, wifiManagerHandleInput
+- `menu_label_pool` :732 (global) [device] — **read by** menuBuildItems, menuLabelForRow
+- `menuLabelForRow` :733 [device] — **calls** menuNameForId, menuTftItemIdForIndex · **reads** menu_label_pool · **called by** handleMenuAction, menuBuildItems
+- `oled_game_clear_pending` :742 (global) [device] — **read by** renderOledWorld · **written by** maDpOutput, renderOledMenuScreen, renderOledWorld
+- `menuRedraw` :747 [device] — **writes** menu_dirty, menu_sync_req · **called by** 47: handleMenuAction, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExPx1Bench, maExUsbHost, maFlashFree, maLgEnabled, maLgLimit, maLgRecord, maLgShow, maLgTable, maLgUsage, maLgWindow, maLgWs, maNwGround, maNwPreset, maNwSeed, ... (query for all)
+- `mvPlaySlot` :767 [device] — **reads** cfg
+- `maPlaySlot` :768 [device] — **calls** menuRedraw, refreshSavedWorldFlag, saveConfig · **reads** cfg · **writes** cfg
+- `mvPlayMode` :769 [device] — **calls** platformFlashCopy · **reads** cfg
+- `maPlayMode` :770 [device] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `maPlayContinue` :771 [device] — **calls** platformLogImpl_P, startWorldFromMenu
+- `mlPlayContinue` :772 [device] — **calls** platformFlashCopy · **reads** saved_world_exists
+- `mvNwPreset` :774 [device] — **calls** terrainName · **reads** cfg
+- `maNwPreset` :775 [device] — **calls** applyWorldPreset, menuRedraw · **reads** cfg
+- `mvNwSeed` :776 [device] — **reads** worldSeed
+- `maNwSeed` :777 [device] — **calls** deriveSeed, menuRedraw, millis · **reads** worldSeed · **writes** worldSeed
+- `mvView` :778 [device] — **calls** platformFlashCopy · **reads** view_selection
+- `maView` :788 [device] — **calls** menuViewSave, viewDeviceResolution, viewSelect · **reads** view_selection
+- `mvNwSize` :793 [device] — **calls** viewDeviceResolution · **reads** view_selection
+- `maNwSize` :798 [device] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvNwGround` :806 [device] — **reads** cfg
+- `maNwGround` :807 [device] — **calls** menuRedraw · **reads** cfg · **writes** cfg
+- `mvNwWater` :816 [device] — **reads** cfg
+- `maNwWater` :817 [device] — **calls** menuRedraw · **reads** cfg · **writes** cfg
+- `maNwStart` :825 [device] — **calls** displayHasTft, initNewWorld, lgfx::LGFX_Device::fillScreen, menuRedraw, millis, platformLogImpl_P, saveConfig, viewLogWorldAllocation, viewPrepareWorld · **reads** lcd · **writes** app_state, generatorVersion, menu_sync_req, player
+- `mvEnPool` :845 [device] — **calls** viewDeviceResolution · **reads** view_selection
+- `maEnPool` :851 [device] — **calls** activeMaxPoolSlots, menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvEnCache` :860 [device] — **calls** regionstore::configuredCache
+- `maEnCache` :861 [device] — **calls** menuRedraw, regionstore::configuredCache, regionstore::resizeCache, saveConfig
+- `mvEnSteps` :862 [device] — **reads** stream_steps_per_tick
+- `maEnSteps` :863 [device] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_steps_per_tick · **writes** stream_steps_per_tick
+- `mvEnBudget` :870 [device] — **reads** stream_budget_index
+- `maEnBudget` :874 [device] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_budget_index · **writes** stream_budget_index
+- `mvEnRetry` :880 [device] — **reads** stream_retry_per_tick
+- `maEnRetry` :881 [device] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_retry_per_tick · **writes** stream_retry_per_tick
+- `mvEnOrder` :889 [device] — **calls** platformFlashCopy · **reads** stream_order_view
+- `maEnOrder` :890 [device] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvRnFov` :896 [device] — **reads** cfg
+- `maRnFov` :897 [device] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnSteps` :898 [device] — **calls** viewDeviceResolution · **reads** view_selection
+- `maRnSteps` :902 [device] — **calls** menuViewSave, viewNextSteps · **reads** view_selection · **writes** view_selection
+- `mlRnSteps` :907 [device] — **calls** platformFlashCopy · **reads** renderer_mode
+- `mvRnFog` :908 [device] — **calls** platformFlashCopy · **reads** cfg
+- `maRnFog` :909 [device] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnClouds` :910 [device] — **calls** platformFlashCopy · **reads** sky_cloud_mode
+- `maRnClouds` :911 [device] — **calls** menuRedraw, saveConfig · **reads** sky_cloud_mode · **writes** sky_cloud_mode
+- `mvRnUnknown` :915 [device] — **calls** platformFlashCopy · **reads** unknown_fog
+- `maRnUnknown` :916 [device] — **calls** menuRedraw, saveConfig · **reads** unknown_fog · **writes** unknown_fog
+- `menuResFeatureVal` :918 [device] — **calls** platformFlashCopy · **reads** res_features · **called by** mvClBuried, mvClCooldown, mvClDemand, mvClEvict, mvClNear, mvClPredict, mvClPresave, mvClSwap
+- `menuResFeatureFlip` :919 [device] — **calls** menuRedraw, menuViewSave, platformLogImpl_P, resGuardSync, saveConfig · **reads** res_features, view_selection · **writes** res_features, view_selection · **called by** maClBuried, maClCooldown, maClDemand, maClEvict, maClNear, maClPredict, maClPresave, maClSwap
+- `mvClDemand` :930 [device] — **calls** menuResFeatureVal
+- `maClDemand` :931 [device] — **calls** menuResFeatureFlip
+- `mvClPredict` :932 [device] — **calls** menuResFeatureVal
+- `maClPredict` :933 [device] — **calls** menuResFeatureFlip
+- `mvClEvict` :934 [device] — **calls** menuResFeatureVal
+- `maClEvict` :935 [device] — **calls** menuResFeatureFlip
+- `mvClPresave` :936 [device] — **calls** menuResFeatureVal
+- `maClPresave` :937 [device] — **calls** menuResFeatureFlip
+- `mvClCooldown` :938 [device] — **calls** menuResFeatureVal
+- `maClCooldown` :939 [device] — **calls** menuResFeatureFlip
+- `mvClSwap` :940 [device] — **calls** menuResFeatureVal
+- `maClSwap` :941 [device] — **calls** menuResFeatureFlip
+- `mvClNear` :942 [device] — **calls** menuResFeatureVal
+- `maClNear` :943 [device] — **calls** menuResFeatureFlip
+- `mvClBuried` :944 [device] — **calls** menuResFeatureVal
+- `maClBuried` :945 [device] — **calls** menuResFeatureFlip
+- `mvRnTexCache` :948 [device] — **calls** platformFlashCopy, texelCacheBytes · **reads** texel_cache_ways
+- `maRnTexCache` :951 [device] — **calls** menuRedraw, saveConfig, texelCacheApply · **reads** texel_cache_ways · **writes** texel_cache_ways
+- `mvRnCross` :955 [device] — **calls** platformFlashCopy · **reads** cfg
+- `maRnCross` :956 [device] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnRenderer` :957 [device] — **calls** platformFlashCopy · **reads** renderer_mode
+- `maRnRenderer` :961 [device] — **calls** deviceSelectRenderer, menuRedraw, saveConfig · **reads** renderer_mode · **writes** lcd_interlace_phase
+- `mvRnPacket` :965 [device] — **reads** plane_width
+- `maRnPacket` :966 [device] — **calls** menuRedraw, saveConfig · **reads** plane_width, renderer_mode · **writes** lcd_interlace_phase, plane_width, saved_sweep_width
+- `mvDpOutput` :973 [device] — **calls** outputModeName · **reads** output_mode
+- `maDpOutput` :974 [device] — **calls** applyOutputMode, menuRedraw, saveConfig · **reads** output_mode, output_on_oled · **writes** lcd_interlace_phase, oled_game_clear_pending, output_mode
+- `mvDpInterlace` :979 [device] — **calls** platformFlashCopy · **reads** cfg
+- `maDpInterlace` :980 [device] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvDpBright` :981 [device] — **reads** oled_brightness
+- `maDpBright` :982 [device] — **calls** menuRedraw, saveConfig · **reads** oled_brightness · **writes** oled_brightness
+- `mvDpInvert` :983 [device] — **calls** platformFlashCopy · **reads** oled_invert
+- `maDpInvert` :984 [device] — **calls** menuRedraw, saveConfig · **reads** oled_invert · **writes** oled_invert
+- `mvWfMode` :986 [device] — **calls** platformFlashCopy · **reads** cfg
+- `menuWifiModePick` :989 [device] — **calls** applyWifiConfig, menuLeavePage, platformLogImpl_P, saveConfig · **reads** cfg · **writes** cfg · **called by** maWfMode0, maWfMode1, maWfMode2
+- `mvWfMode0` :1000 [device] — **calls** platformFlashCopy · **reads** cfg
+- `mvWfMode1` :1001 [device] — **calls** platformFlashCopy · **reads** cfg
+- `mvWfMode2` :1002 [device] — **calls** platformFlashCopy · **reads** cfg
+- `maWfMode0` :1003 [device] — **calls** menuWifiModePick
+- `maWfMode1` :1004 [device] — **calls** menuWifiModePick
+- `maWfMode2` :1005 [device] — **calls** menuWifiModePick
+- `mvWfPortal` :1007 [device] — **calls** platformFlashCopy · **reads** net_portal_enabled
+- `maWfPortal` :1008 [device] — **calls** menuRedraw, netPortalApply, saveConfig · **reads** net_portal_enabled · **writes** net_portal_enabled
+- `maWfScan` :1015 [device] — **calls** wifiManagerStartScan
+- `maWfReconnect` :1016 [device] — **calls** applyWifiConfig, menuRedraw
+- `maLgShow` :1018 [device] — **calls** menuRedraw · **writes** menu_history_scroll, menu_show_log
+- `mvLgRecord` :1025 [device] — **calls** platformFlashCopy · **reads** log_flush_index, menu_log_record_enabled
+- `maLgRecord` :1030 [device] — **calls** menuLogSaveOptions, menuLogSetRecording, menuRedraw, platformLogImpl_P · **reads** log_flush_index, menu_log_record_enabled · **writes** log_flush_index
+- `mvLgEnabled` :1051 [device] — **calls** platformFlashCopy · **reads** log_enabled
+- `maLgEnabled` :1052 [device] — **calls** menuLogSaveOptions, menuRedraw, platformLogImpl_P · **reads** log_enabled · **writes** log_enabled
+- `menuLogToggleCategory` :1062 [device] — **calls** menuLogSaveOptions, menuRedraw · **reads** log_category_mask · **writes** log_category_mask · **called by** maLcChunk, maLcDebug, maLcFps, maLcOled, maLcOther, maLcPool, maLcSlot
+- `maLcChunk` :1070 [device] — **calls** menuLogToggleCategory
+- `mvLcChunk` :1070 [device] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcSlot` :1071 [device] — **calls** menuLogToggleCategory
+- `mvLcSlot` :1071 [device] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcPool` :1072 [device] — **calls** menuLogToggleCategory
+- `mvLcPool` :1072 [device] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcFps` :1073 [device] — **calls** menuLogToggleCategory
+- `mvLcFps` :1073 [device] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcOled` :1074 [device] — **calls** menuLogToggleCategory
+- `mvLcOled` :1074 [device] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcDebug` :1075 [device] — **calls** menuLogToggleCategory
+- `mvLcDebug` :1075 [device] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcOther` :1076 [device] — **calls** menuLogToggleCategory
+- `mvLcOther` :1076 [device] — **calls** platformFlashCopy · **reads** log_category_mask
+- `mvLgWs` :1078 [device] — **calls** platformFlashCopy · **reads** menu_log_ws_enabled
+- `maLgWs` :1079 [device] — **calls** menuLogSetWs, menuRedraw, platformLogImpl_P · **reads** menu_log_ws_enabled
+- `log_pick_mode` :1087 (global) [device] — **read by** handleMenuAction, menuTitleForState · **written by** handleMenuAction, menuLogPickStart
+- `menuLogConvert` :1088 [device] — **calls** logconv::start, menuRedraw · **writes** mem_view_menu, menu_show_mem_diag · **called by** maLgCompressAll, maLgRecompressAll, maLgUncompressAll, memViewInput
+- `menuLogPickStart` :1093 [device] — **calls** menuEnterPage · **writes** log_pick_mode, mem_view_menu, menu_show_mem_diag · **called by** maLgCompressPick, memViewInput
+- `maLgCompressAll` :1098 [device] — **calls** menuLogConvert
+- `maLgCompressPick` :1099 [device] — **calls** menuLogPickStart
+- `maLgRecompressAll` :1100 [device] — **calls** menuLogConvert
+- `maLgUncompressAll` :1101 [device] — **calls** menuLogConvert
+- `maLgWipeConfirm` :1102 [device] — **calls** menuLeavePage, menuLogRefreshUsage, menuLogRemoveSessions, platformLogImpl_P
+- `mvLgLimit` :1110 [device] — **calls** logLimitEffective · **reads** log_limit_index
+- `menuLogApplyLimit` :1111 [device] — **calls** logLimitBytes, menuLogSaveOptions, platformLogImpl_P · **writes** log_limit_index · **called by** maLgLimit, maLgTrimConfirm
+- `mvLgWindow` :1118 [device] — **calls** logPx1WindowSetting · **called by** maLgWindow
+- `maLgWindow` :1122 [device] — **calls** logPx1WindowSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgWindow, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_window_index
+- `mvLgTable` :1131 [device] — **calls** logPx1TableSetting · **called by** maLgTable
+- `maLgTable` :1135 [device] — **calls** logPx1TableSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgTable, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_table_index
+- `maLgLimit` :1143 [device] — **calls** logLimitBytes, logLimitEffective, logLimitMaxIndex, menuEnterPage, menuLogApplyLimit, menuLogRefreshUsage, menuRedraw · **reads** log_limit_index, menu_log_usage_bytes · **writes** log_limit_pending
+- `mvLgUsage` :1157 [device] — **reads** menu_log_usage_bytes
+- `maLgUsage` :1158 [device] — **calls** menuLogRefreshUsage, menuRedraw
+- `mvFlashFree` :1159 [device] — **calls** flashguard::freeBytes · **reads** flashguard::state
+- `maFlashFree` :1163 [device] — **calls** flashguard::freeBytes, flashguard::probe, menuRedraw, platformLogImpl_P · **reads** flashguard::state
+- `maLgTrimCancel` :1170 [device] — **calls** menuLeavePage, platformLogImpl_P · **writes** log_limit_pending
+- `maLgTrimConfirm` :1176 [device] — **calls** logLimitBytes, menuLeavePage, menuLogApplyLimit, menuLogTrimTo, platformLogImpl_P · **reads** log_limit_index, log_limit_pending, menu_log_usage_bytes · **writes** log_limit_pending
+- `menu_erase_level` :1193 (global) [device] — **read by** maEraseCancel, maEraseConfirm, menuTitleForState, mlEraseConfirm · **written by** maEraseCancel, menuEraseAsk
+- `menuEraseAsk` :1196 [device] — **calls** menuEnterPage · **writes** menu_cursor, menu_erase_level · **called by** maExFactory, maExSettings, maExSettingsLogs
+- `menuEraseAndRestart` :1197 [device] — **calls** MockEeprom::commit, MockEeprom::write, MockEsp::restart, MockLittleFS::end, MockLittleFS::format, MockLittleFS::remove, MockSerial::printf_P, delay, logAllowed, menuLogCloseRecorder, menuLogRemoveSessions, platformLogImpl_P · **reads** EEPROM, ESP, LittleFS, MENU_LOG_OPTS_PATH, MENU_LOG_SETTING_PATH, MENU_LOG_WS_SETTING_PATH, Serial, fs_ready · **writes** menu_log_record_enabled · **called by** maEraseConfirm
+- `mvExPx1Bench` :1221 [device] — **reads** px1bench::st
+- `maExPx1Bench` :1232 [device] — **calls** menuRedraw, px1bench::running, px1bench::start, px1bench::stop
+- `mvExUsbHost` :1239 [device] — **calls** platformFlashCopy, usbhost::state
+- `maExUsbHost` :1248 [device] — **calls** menuRedraw, saveConfig, usbhost::begin, usbhost::end · **reads** usb_host_enabled · **writes** usb_host_enabled
+- `mvExDemoMode` :1257 [device] — **calls** platformFlashCopy · **reads** demo_mode
+- `maExDemoMode` :1258 [device] — **calls** menuRedraw, millis, saveConfig · **reads** demo_mode · **writes** demo_mode, player
+- `maExSettings` :1264 [device] — **calls** menuEraseAsk
+- `maExSettingsLogs` :1265 [device] — **calls** menuEraseAsk
+- `maExFactory` :1266 [device] — **calls** menuEraseAsk
+- `maEraseCancel` :1267 [device] — **calls** menuLeavePage, menuRowOfItem · **reads** menu_erase_level · **writes** menu_cursor, menu_erase_level
+- `maEraseConfirm` :1275 [device] — **calls** menuEraseAndRestart · **reads** menu_erase_level
+- `mlEraseConfirm` :1276 [device] — **calls** platformFlashCopy · **reads** menu_erase_level
+- `mvO2Gameplay` :1281 [device] — **calls** oled2::settingsLoad, oled2::transportTag, platformFlashCopy · **reads** oled2::gameplay, oled2::gameplay_failed, oled2::saved
+- `maO2Gameplay` :1287 [device] — **calls** menuRedraw, oled2::settingsLoad, oled2::settingsSave, oled2::transportName, platformLogImpl_P · **reads** oled2::gameplay, oled2::saved · **writes** oled2::gameplay, oled2::gameplay_failed
+- `mvO2Demo` :1296 [device] — **calls** platformFlashCopy
+- `mvO2Probe` :1297 [device] — **calls** oled2::probeAvailable, platformFlashCopy
+- `maO2Probe` :1298 [device] — **calls** menuRedraw, oled2::probeStart
+- `maO2Demo` :1302 [device] — **calls** menuRedraw, oled2::demoStart, platformLogImpl_P
+- `mvO2Apply` :1308 [device] — **calls** oled2::liveChanged, platformFlashCopy
+- `maO2Apply` :1309 [device] — **calls** menuRedraw, oled2::Settings::operator=, oled2::liveChanged, oled2::settingsSave, platformLogImpl_P · **reads** oled2::live, oled2::saved · **takes address** oled2::Settings::operator=
+- `mvO2SetBack` :1317 [device] — **calls** oled2::liveChanged, platformFlashCopy
+- `maOtAbout` :1320 [device] — **calls** menuOpenAbout
+- `maOtMemory` :1321 [device] — **calls** menuOpenMemDiag
+- `maOtReset` :1323 [device] — **calls** MockEsp::getFreeHeap, MockEsp::restart, delay, menuLogRecordFlush, platformLogImpl_P · **reads** ESP
+- `menuSettingFor` :1420 [device] — **called by** handleMenuAction, menuBuildItems
+- `menuBuildItems` :1432 [device] — **calls** MenuSetting::MenuSetting, menuItemCountForState, menuLabelForRow, menuSetItem, menuSettingFor, menuTftItemIdForIndex, menuViewLocked, menuWindowBaseFor, oled2::menuRowAt, oled2::rowText, oled2::spiAvailable, platformFlashCopy · **reads** app_state, menu_cursor, menu_label_pool, menu_log_file_count, menu_log_files, menu_window_base, oled2::live · **writes** menu_cursor, menu_window_base · **indirect** via MenuSetting::label, MenuSetting::value · **called by** renderMenuPageTft, renderOledMenuPage
+- `menuLogSelectionHint` :1483 [device] — **calls** menuPoolCapacity, menuTftItemIdForIndex, platformFreeHeap, platformLogImpl_P, refreshSavedWorldFlag, regionstore::cacheBytes, regionstore::configuredCache · **reads** app_state, cfg, fs_ready, menu_cursor, saved_world_exists, ws_ctrl · **writes** menu_history_scroll · **called by** renderMenuScreen
+- `menuTitleForState` :1531 [device] — **calls** menuViewingAbout, platformFlashCopy · **reads** app_state, log_pick_mode, menu_erase_level, oled2::menu_page · **called by** renderMenuPageTft, renderMenuScreenTft, renderOledMenuPage, uiTrace
+- `menuRenderDiagFinish` :1562 [device] — **calls** MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, MockSerial::printf_P, logAllowed, micros, millis, platformFlashCopy · **reads** ESP, Serial · **called by** renderMenuPageTft, renderMenuScreenTft
+- `wifiManagerStartScan` :1580 [device] — **calls** MockWiFi::mode, MockWiFi::scanDelete, MockWiFi::scanNetworks, MockWiFi::softAP, millis · **reads** AP_PASS, AP_SSID, WiFi · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **called by** maWfScan, wifiManagerHandleInput
+- `wifiManagerPollScan` :1600 [device] — **calls** MockWiFi::RSSI, MockWiFi::SSID, MockWiFi::encryptionType, MockWiFi::scanComplete, MockWiFi::scanDelete, String::c_str, String::length, millis · **reads** WiFi, app_state, wifi_scan_count, wifi_scan_ssids, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_locked, wifi_scan_rssi, wifi_scan_ssids, wifi_scan_state · **called by** appLoop
+- `wifiManagerBeginPassword` :1633 [device] — **calls** wifiCaretRestart · **reads** wifi_candidate_ssid, wifi_scan_count, wifi_scan_ssids · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_manager_connect_state, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
+- `wifiManagerConnectCandidate` :1652 [device] — **calls** MockWiFi::begin, MockWiFi::disconnect, MockWiFi::mode, MockWiFi::persistent, MockWiFi::scanDelete, MockWiFi::setSleepMode, MockWiFi::softAP, millis, platformLogImpl_P · **reads** AP_PASS, AP_SSID, WiFi, cfg, wifi_candidate_ssid, wifi_password_input, ws_ctrl · **writes** menu_dirty, menu_sync_req, wifi_candidate_pending, wifi_manager_connect_state, wifi_ui_page, ws_ctrl · **called by** wifiManagerKeyboardAction
+- `wifiKeyboardPage` :1685 [device] — **calls** kb::page · **reads** wifi_keyboard_numbers, wifi_keyboard_symbols · **called by** wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction
+- `wifiKeyboardNavigate` :1686 [device] — **calls** kb::navigate, menuOnOled, wifiKeyboardPage · **reads** wifi_keyboard_key · **writes** wifi_clear_armed · **called by** wifiManagerHandleInput
+- `wifiKeyboardSnap` :1691 [device] — **calls** kb::snap, wifiKeyboardPage · **reads** wifi_keyboard_key · **called by** wifiManagerHandleInput
+- `wifiKeyboardType` :1692 [device] — **calls** kb::insertAt · **reads** wifi_password_cursor, wifi_password_input · **called by** wifiManagerKeyboardAction
+- `wifiManagerKeyboardAction` :1696 [device] — **calls** kb::charOf, kb::eraseAt, kb::keyAt, millis, wifiCaretRestart, wifiKeyboardPage, wifiKeyboardType, wifiManagerConnectCandidate · **reads** wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
+- `wifiManagerHandleInput` :1753 [device] — **calls** MockWiFi::scanDelete, applyWifiConfig, menuRowOfItem, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerBeginPassword, wifiManagerKeyboardAction, wifiManagerStartScan, wifiScanRelease · **reads** WiFi, wifi_scan_count, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **writes** menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **called by** handleMenuAction
+- `drawSplashScreen` :1798 [device] — **calls** MockEsp::getFreeHeap, deviceOledScreens::renderSplash, deviceUiDrawText, displayHasOled, displayHasTft, displayModeName, ensureOledMenuCanvas, font_load, font_width, lgfx::LGFX_Device::drawPixel, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, menuFontDrawTft, menuFontWidth, oledMenuPresent, platformFlashCopy, rgb565, tftGrassBlock · **reads** ESP, lcd, oled_menu_canvas, oled_ready · **takes address** font_kouzuNx8 · **called by** appSetup
+- `wifiCaretBlinkTick` :1851 [device] — **calls** deviceUiKeyboard::drawCaret, displayHasOled, displayHasTft, lgfx::LGFX_Device::endWrite, lgfx::LGFX_Device::startWrite, menuOnOled, millis, renderOledMenuScreen, wifiCaretOn · **reads** app_state, lcd, menu_dirty, oled_ready, wifiKeyboardTftBackend, wifi_candidate_ssid, wifi_caret_shown, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **writes** menu_dirty, wifi_caret_shown, wifi_clear_armed · **called by** renderMenuScreen
+- `renderMenuScreen` :1869 [device] — **calls** displayHasOled, displayHasTft, menuLogSelectionHint, menuOnOled, millis, oled2::demoActive, oled2::probeActive, oled2::sessionActive, oled2::sessionEnd, oledMenuAnimationTick, renderMenuScreenTft, renderOledMenuScreen, wifiCaretBlinkTick · **reads** menu_console_dirty, menu_dirty, menu_status_dirty, oled_ready · **writes** menu_console_dirty, menu_dirty, menu_status_dirty · **called by** appLoop
+- `menuEnterPage` :1905 [device] — **calls** menuItemCountForState, menuLogRefreshFiles, menuLogRefreshUsage, menuStateForPage, menuTftItemIdForIndex, menuViewLocked, oled2::Settings::operator=, oled2::settingsLoad, refreshSavedWorldFlag, wifiScanRelease · **reads** cfg, menu_cursor, oled2::live, oled2::saved, saved_world_exists · **writes** app_state, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page, wifi_ui_page · **takes address** oled2::Settings::operator= · **called by** maLgLimit, menuEraseAsk, menuLogPickStart, menuRunDescriptorAction
+- `menuLeavePage` :1923 [device] — **calls** menuDescriptorForId, menuItemCountForState, menuPageForState, menuParamPage, menuStateForPage, menuTftItemIdForIndex, oled2::Settings::operator=, oled2::liveChanged, platformLogImpl_P · **reads** app_state, oled2::live, oled2::saved · **writes** app_state, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page · **takes address** oled2::Settings::operator= · **called by** handleMenuAction, maEraseCancel, maLgTrimCancel, maLgTrimConfirm, maLgWipeConfirm, menuRunDescriptorAction, menuWifiModePick
+- `menuRunDescriptorAction` :1941 [device] — **calls** menuDescriptorForId, menuEnterPage, menuLeavePage, menuParamPage, menuTftItemIdForIndex · **reads** menu_cursor · **called by** handleMenuAction
+- `uiTrace` :1952 [device] — **calls** menuOnOled, menuTitleForState, outputModeName, platformLogImpl_P · **reads** app_state, menu_log_view_path, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, output_mode, output_on_oled, wifi_ui_page · **called by** appLoop
+- `menu_key_repeat` :1984 (global) [device] — **read by** handleMenuAction, menuO2SettingRow · **written by** updateMenuInput
+- `menuRowRepeats` :1987 [device] — **called by** menuCursorRepeats
+- `menuCursorRepeats` :1998 [device] — **calls** menuRowRepeats, menuTftItemIdForIndex, oled2::menuRowAt, oled2::rowRepeats · **reads** menu_cursor · **called by** handleMenuAction
+- `menuO2SettingRow` :2006 [device] — **calls** menuOnOled, menuRedraw, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowPage, oled2::rowStep, oled2::rowText, oled2::spiAvailable, platformLogImpl_P · **reads** menu_cursor, menu_key_repeat, oled2::live, oled2::menu_page · **writes** menu_cursor, menu_scroll_direction, oled2::menu_page · **called by** handleMenuAction
+- `handleMenuAction` :2033 [device] — **calls** 31: MenuConsole::maxHistoryOffsetFor, MenuSetting::MenuSetting, String::String, logconv::cancel, logconv::dismiss, logconv::running, logconv::start, logconv::visible, memViewInput, menuCursorRepeats, menuItemCountForState, menuLabelForRow, menuLeavePage, menuLogOpenSaved, menuLogScrollClamp, menuLogSessionId, menuLogViewRows, menuO2SettingRow, menuOnOled, menuRedraw, menuRowOfItem, menuRunDescriptorAction, menuSettingFor, menuTftItemIdForIndex, ... (query for all) · **reads** app_state, log_pick_mode, menu_console, menu_cursor, menu_history_scroll, menu_key_repeat, menu_log_file_count, menu_log_files, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, wifi_ui_page · **writes** log_pick_mode, menu_cursor, menu_dirty, menu_history_scroll, menu_log_view_path, menu_saved_log_scroll, menu_saved_log_total_rows, menu_scroll_direction, menu_show_file_log, menu_show_log, menu_sync_req · **indirect** via MenuSetting::act, MenuSetting::value · **called by** updateMenuInput
+- `serial_key_mask` :2146 (global) [device] — **read by** activeSerialKeyMask · **written by** activeSerialKeyMask, dispatchSerialRemotePacket
+- `serial_key_last_ms` :2147 (global) [device] — **read by** activeSerialKeyMask · **written by** dispatchSerialRemotePacket
+- `activeSerialKeyMask` :2148 [device] — **reads** serial_key_last_ms, serial_key_mask · **writes** serial_key_mask · **called by** updateMenuInput, updatePlayer
+- `dispatchSerialRemotePacket` :2152 [device] — **calls** MockSerial::println, deviceRendererAllowed, platformLogImpl_P, stopWorldFromMenu, validPlaneWidth · **reads** Serial, camera_hold, requested_stats_toggle, ws_ctrl · **writes** player, requested_renderer, requested_stats_toggle, requested_sweep_width, serial_key_last_ms, serial_key_mask, ws_ctrl · **called by** updateMenuInput, updatePlayer
+- `updateMenuInput` :2215 [device] — **calls** MockSerial::available, MockSerial::peek, MockSerial::read, MockSerial::readStringUntil, MockWiFi::scanDelete, String::c_str, String::startsWith, String::substring, String::trim, activeSerialKeyMask, applyWifiConfig, dispatchSerialRemotePacket, handleMenuAction, millis, saveConfig, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, wifiScanRelease · **reads** Serial, WiFi, cfg, wifi_ui_page, ws_ctrl · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_key_repeat, menu_sync_req, wifi_password_input, wifi_ui_page · **called by** appLoop
+- `renderFrame` :2357 [device] — **calls** SweepStats::operator=, displayOledOnly, renderLcdWorld, renderOledWorld, renderServerStatsDisplay · **reads** cfg, sweep_stats · **takes address** SweepStats::operator= · **called by** appLoop
+
+## `firmware/minespclone/device_ui_keyboard_renderer.h`
+
+- `deviceUiKeyboard::color` :33 [device] — no calls or globals
+- `deviceUiKeyboard::text` :49 [device] — **indirect** via deviceUiKeyboard::Backend::drawText · **called by** deviceUiKeyboard::render
+- `deviceUiKeyboard::passwordText` :56 [device] — **calls** deviceUiKeyboard::passwordText::(lambda at /tmp/msc/tools/../firmware/minespclone/device_ui_keyboard_renderer.h:65:14)::(lambda at /tmp/msc/tools/../firmware/minespclone/device_ui_keyboard_renderer.h:65:14), kb::find, kb::keyAt, kb::windowStart · **takes address** deviceUiKeyboard::passwordText::(lambda at /tmp/msc/tools/../firmware/minespclone/device_ui_keyboard_renderer.h:65:14)::operator() · **indirect** via deviceUiKeyboard::Backend::textWidth · **called by** deviceUiKeyboard::drawCaret, deviceUiKeyboard::render
+- `deviceUiKeyboard::drawCaret` :74 [device] — **calls** deviceUiKeyboard::passwordText · **indirect** via deviceUiKeyboard::Backend::fillRect · **called by** deviceUiKeyboard::render, wifiCaretBlinkTick
+- `deviceUiKeyboard::render` :79 [device] — **calls** deviceUiKeyboard::drawCaret, deviceUiKeyboard::passwordText, deviceUiKeyboard::text, kb::charOf, kb::drawIcon, kb::hasIcon, kb::keyAt, kb::page, kb::present, kb::shiftIcon · **indirect** via deviceUiKeyboard::Backend::clear, deviceUiKeyboard::Backend::drawHLine, deviceUiKeyboard::Backend::drawRect, deviceUiKeyboard::Backend::fillRect, deviceUiKeyboard::Backend::textWidth · **called by** renderWifiManagerTft
+
+## `firmware/minespclone/device_ui_oled.h` · 2 `#if` ranges not taken
+
+- `oled_menu_canvas` :9 (global) [device] — **read by** drawSplashScreen, ensureOledMenuCanvas, oled2::drawPrompt, oled2::hudPages, oled2::probeStart, oled2::sessionStart, oledGameplayPixelsImpl, oledMenuAttachPanel, oledMenuPresent, oledMenuReattach, renderLogConvOled, renderOledAboutWindow, renderOledLiveLog, renderOledMemDiag, renderOledMenuPage, renderOledSavedLog, renderOledWifiPage, renderOledWorld
+- `menuPlainDescription` :15 [device] — **calls** menuTftDescriptionChar · **called by** renderOledMenuPage
+- `oled_menu_hud_last_ms` :41 (global) [device] — **read by** oledMenuAnimationTick · **written by** oledMenuAnimationTick
+- `oled_menu_marquee` :42 (global) [device] — **read by** oledMenuAnimationTick, renderOledMenuPage
+- `oled_menu_row1_w` :43 (global) [device] — **read by** renderOledMenuPage · **written by** renderOledMenuPage
+- `oled_menu_row2_w` :44 (global) [device] — **written by** renderOledMenuPage
+- `oled_menu_hud_slide` :45 (global) [device] — **read by** oledMenuAnimationTick, renderOledMenuPage · **written by** oledMenuAnimationTick
+- `oled_menu_scroll_state` :47 (global) [device] — **read by** renderOledMenuPage · **written by** renderOledMenuPage
+- `oled_menu_scroll_cursor` :48 (global) [device] — **read by** renderOledMenuPage · **written by** renderOledMenuPage
+- `oledMenuAnimationTick` :50 [device] — **calls** oledMarqueeTick · **reads** oled_menu_hud_last_ms, oled_menu_hud_slide, oled_menu_marquee · **writes** menu_dirty, oled_menu_hud_last_ms, oled_menu_hud_slide · **called by** renderMenuScreen
+- `oled_menu_framebuffer` :66 (global) [device] — **read by** ensureOledMenuCanvas, memViewBuild · **written by** ensureOledMenuCanvas
+- `ensureOledMenuCanvas` :67 [device] — **calls** OledMenuCanvas::bind, OledMenuCanvas::hasTarget, displayHasOled · **reads** oled_menu_canvas, oled_menu_framebuffer · **writes** oled_menu_framebuffer · **called by** drawSplashScreen, renderOledMenuScreen, renderOledWorld
+- `oled_direct_mode` :78 (global) [device] — **read by** oledMenuReattach · **written by** oledMenuAttachPanel
+- `oledMenuAttachPanel` :80 [device] — **calls** LGFX_SSD1306::framebuffer, OledMenuCanvas::bindDirect, OledMenuCanvas::bindPixelSink, platformBeginSsd1306Menu, platformLogImpl_P, platformOledDirectProbe · **reads** oled, oled_menu_canvas · **writes** oled_direct_mode · **takes address** oled, platformOledMenuClear, platformOledMenuDrawPixel · **called by** appSetup
+- `oledMenuReattach` :95 [device] — **calls** LGFX_SSD1306::framebuffer, OledMenuCanvas::bindDirect, platformBeginSsd1306Menu, platformLogImpl_P · **reads** oled, oled_direct_mode, oled_menu_canvas · **called by** oled2::panelAcks, oled2::probeStop, oled2::sessionStop
+- `oledMenuPresent` :106 [device] — **calls** displayHasOled, oled2::present, oled2::sessionActive, platformLogImpl_P, platformPresentOledMenu · **reads** oled_menu_canvas · **called by** drawSplashScreen, oled2::drawPrompt, oled2::probeStart, renderOledMenuPage, renderOledSpecialScreen, renderOledWorld
+- `renderOledWifiPage` :133 [device] — **calls** deviceOledScreens::renderConnect, deviceOledScreens::renderKeyboard, deviceOledScreens::renderScan, millis, wifiCaretOn · **reads** oled_menu_canvas, wifi_candidate_ssid, wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_manager_connect_state, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_scan_count, wifi_scan_cursor, wifi_scan_locked, wifi_scan_rssi, wifi_scan_ssids, wifi_scan_state, wifi_ui_page · **writes** wifi_caret_shown · **called by** renderOledSpecialScreen
+- `renderOledAboutWindow` :151 [device] — **calls** OledMenuCanvas::drawTextBig, OledMenuCanvas::fillRect, OledMenuCanvas::textWidthBig, aboutSprites::Sprite::Sprite, aboutSprites::marker, aboutSprites::oledLit, aboutSprites::pixelIndex, deviceOledScreens::renderLogWindow, deviceOledScreens::splashBlockScaled, menuAboutLogoSlice, menuAboutTitle · **reads** menu_saved_log_scroll, oled_menu_canvas · **called by** renderOledSavedLog
+- `renderOledSavedLog` :185 [device] — **calls** deviceOledScreens::renderLogWindow, menuLogFetchSavedWindow, menuViewingAbout, renderOledAboutWindow · **reads** menu_log_view_path, menu_saved_log_scroll, oled_menu_canvas · **called by** renderOledSpecialScreen
+- `renderOledLiveLog` :202 [device] — **calls** MenuConsole::maxHistoryOffsetFor, MenuConsole::windowChar, MenuConsole::windowColor, deviceOledScreens::renderLogWindow · **reads** menu_console, menu_history_scroll, oled_menu_canvas · **writes** menu_history_scroll · **called by** renderOledSpecialScreen
+- `renderOledSpecialScreen` :225 [device] — **calls** logconv::visible, oledMenuPresent, renderLogConvOled, renderOledLiveLog, renderOledMemDiag, renderOledSavedLog, renderOledWifiPage · **reads** app_state, menu_show_file_log, menu_show_log, menu_show_mem_diag, wifi_ui_page · **writes** menu_console_dirty, menu_dirty, menu_status_dirty · **called by** renderOledMenuScreen
+- `renderOledMenuPage` :240 [device] — **calls** MockEsp::getFreeHeap, OledMenuCanvas::textWidthSmall, menuAssignTftDescriptions, menuBuildItems, menuPlainDescription, menuTitleForState, millis, oledMarqueeOverflowPx, oledMarqueeReset, oledMarqueeScrollPx, oledMenuPresent, renderOledMenu · **reads** ESP, app_state, cfg, menu_cursor, menu_scroll_direction, menu_window_base, oled_menu_canvas, oled_menu_hud_slide, oled_menu_marquee, oled_menu_row1_w, oled_menu_scroll_cursor, oled_menu_scroll_state, ws_ctrl · **writes** menu_cursor, oled_menu_row1_w, oled_menu_row2_w, oled_menu_scroll_cursor, oled_menu_scroll_state · **called by** renderOledMenuScreen
+- `renderOledMenuScreen` :316 [device] — **calls** displayHasTft, ensureOledMenuCanvas, platformLogImpl_P, renderMenuScreenTft, renderOledMenuPage, renderOledSpecialScreen · **writes** oled_game_clear_pending · **called by** renderMenuScreen, wifiCaretBlinkTick
+- `greyDiffuseRow` :332 [device] — **calls** deviceOledScreens::ditherTone, oled2::Planes::set, oled2::Planes::top · **called by** oledGameplayPixelsImpl
+- `oledGameplayPixelsImpl` :349 [device] — **calls** OledMenuCanvas::setPixel, deviceOledScreens::ditherPixelMode, deviceOledScreens::fsDiffuseRow, deviceOledScreens::gameCropTop, deviceOledScreens::greyLevelMode, greyDiffuseRow, oled2::Planes::set, oled2::Planes::top, oled2::drawPlanes, oled2::sessionActive · **reads** fs_err, oled_brightness, oled_dither, oled_invert, oled_menu_canvas, vertical_sweep · **writes** fs_err · **takes address** fs_last_y · **called by** oledGameplayPixels
+- `oledGameplayPixels` :391 [device] — **calls** MockEsp::getCycleCount, oledGameplayPixelsImpl · **reads** ESP, output_on_oled, render_prof · **writes** render_prof · **called by** platformPixels
+- `oled_game_timing` :400 (global) [device] — **read by** oledGameTimingReport, renderOledWorld · **written by** renderOledWorld
+- `oledGameTimingReport` :401 [device] — **calls** LogTiming::operator=, MockEsp::getCpuFreqMHz, MockEsp::getFlashChipSpeed, MockSerial::printf_P, OledGameTiming::operator=, RenderProf::operator=, logAllowed · **reads** ESP, Serial, log_timing, oled_game_timing, render_prof · **takes address** LogTiming::operator=, OledGameTiming::operator=, RenderProf::operator= · **called by** appLoop
+- `renderOledWorld` :428 [device] — **calls** MockEsp::getFreeHeap, OledMenuCanvas::clear, OledMenuCanvas::drawTextClippedSmall, deviceOledScreens::gameCropTop, deviceOledScreens::gameCrosshair, deviceOledScreens::gameHud, deviceOledScreens::titleBand, deviceRenderViewport, ensureOledMenuCanvas, getBlockName, millis, oled2::clearAllPlanes, oled2::drawPlanes, oled2::sessionActive, oled2::sessionBegin, oled2::settingsLoad, oledMenuPresent, platformMicros, poolFreeCount, saveFlashFull · **reads** ESP, active_pool_slots, cfg, oled2::gameplay, oled2::gameplay_failed, oled2::saved, oled_game_clear_pending, oled_game_timing, oled_menu_canvas, player, render_row_lo, ws_ctrl · **writes** oled2::gameplay_failed, oled_game_clear_pending, oled_game_timing, render_row_hi, render_row_lo · **called by** renderFrame
+
+## `firmware/minespclone/device_ui_tft.h` · 1 `#if` ranges not taken
+
+- `save_ui_active_map_side` :5 (global) [device] — **read by** platformSaveUiPaintRect · **written by** platformSaveUiBegin, platformSaveUiReset
+- `deviceUiDrawText` :8 [device] — **calls** menuFontDrawTft · **called by** deviceUiDrawTextfP, drawSplashScreen, renderWifiManagerTft, saveUiDrawTextAndBar
+- `deviceUiDrawTextfP` :16 [device] — **calls** deviceUiDrawText · **called by** renderLcdWorld, renderServerStatsDisplay, renderWifiManagerTft
+- `saveUiColor` :31 [device] — **calls** rgb565 · **called by** platformSaveUiPaintRect
+- `saveUiGeometry` :38 [device] — **called by** platformSaveUiBegin, platformSaveUiClearMap, platformSaveUiPaintRect, platformSaveUiProgress
+- `saveUiDrawTextAndBar` :50 [device] — **calls** deviceUiDrawText, lgfx::LGFX_Device::fillRect, menuFontWidth · **reads** lcd · **called by** platformSaveUiBegin, platformSaveUiProgress
+- `platformSaveUiReset` :61 [device] — **writes** save_ui_active_map_side · **called by** saveFullWorldStateToFlashImpl
+- `platformSaveUiBegin` :63 [device] — **calls** displayHasTft, lgfx::LGFX_Device::drawRect, lgfx::LGFX_Device::fillScreen, saveUiDrawTextAndBar, saveUiGeometry · **reads** lcd · **writes** save_ui_active_map_side · **called by** saveFullWorldStateToFlashImpl
+- `platformSaveUiProgress` :76 [device] — **calls** displayHasTft, saveUiDrawTextAndBar, saveUiGeometry · **called by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveProgressDraw, saveProgressRefresh
+- `platformSaveUiClearMap` :83 [device] — **calls** displayHasTft, lgfx::LGFX_Device::fillRect, saveUiGeometry · **reads** lcd · **called by** saveProgressRefresh
+- `platformSaveUiPaintRect` :91 [device] — **calls** displayHasTft, lgfx::LGFX_Device::fillRect, saveUiColor, saveUiGeometry · **reads** lcd, save_ui_active_map_side · **called by** saveProgressPaintChunkColumn
+- `tftGrassBlock` :108 [device] — **calls** lgfx::LGFX_Device::drawPixel, rgb565 · **reads** lcd · **takes address** tftGrassBlock::(lambda at /tmp/msc/tools/../firmware/minespclone/device_ui_tft.h:109:16)::operator(), tftGrassBlock::(lambda at /tmp/msc/tools/../firmware/minespclone/device_ui_tft.h:110:13)::operator() · **called by** drawSplashScreen, menuAboutLogoTft
+- `menuAboutLogoTft` :135 [device] — **calls** tftGrassBlock · **called by** menuLogRenderSavedFile
+- `menuAboutTitleTft` :137 [device] — **calls** font_load, font_width, menuFontDrawTft · **takes address** font_kouzuNx8 · **called by** menuLogRenderSavedFile
+- `menuAboutSpriteTft` :144 [device] — **calls** aboutSprites::color, aboutSprites::pixelIndex, lgfx::LGFX_Device::drawPixel · **reads** lcd · **called by** menuLogRenderSavedFile
+- `menuLogRenderSavedFile` :152 [device] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, aboutSprites::Sprite::Sprite, aboutSprites::marker, lgfx::LGFX_Device::fillRect, menuAboutLogoSlice, menuAboutLogoTft, menuAboutSpriteTft, menuAboutTitle, menuAboutTitleTft, menuFontBeginTft, menuFontDrawTft, menuFontEndTft, menuLogCountVisualRows, menuLogReadVisualRow, menuViewingAbout, platformFlashCopy · **reads** lcd, menu_log_view_path, menu_saved_log_scroll, menu_saved_log_total_rows · **writes** menu_saved_log_scroll · **called by** renderMenuScreenTft
+- `menuDescriptionBasicColor` :189 [device] — **calls** rgb565 · **called by** menuDescriptionApplySgr, menuDescriptionIndexedColor
+- `menuDescriptionIndexedColor` :200 [device] — **calls** menuDescriptionBasicColor, rgb565 · **called by** menuDescriptionApplySgr
+- `menuDescriptionApplySgr` :212 [device] — **calls** menuDescriptionBasicColor, menuDescriptionIndexedColor, rgb565 · **called by** menuRenderDescription
+- `menuTftDescriptionChar` :234 [device] — **calls** menuDatabaseReadChar · **called by** menuPlainDescription, menuRenderDescription, menuTftNextWordWidth, renderMenuPageTft
+- `menuTftNextWordWidth` :241 [device] — **calls** font_width, menuTftDescriptionChar · **called by** menuRenderDescription
+- `menuRenderDescription` :265 [device] — **calls** font_width, menuDescriptionApplySgr, menuFontBeginTft, menuFontCharTftRaw, menuFontEndTft, menuTftDescriptionChar, menuTftNextWordWidth, rgb565 · **called by** renderMenuPageTft
+- `menuRenderConsole` :347 [device] — **calls** MenuConsole::windowChar, MenuConsole::windowColor, MockEsp::getFreeHeap, lgfx::LGFX_Device::fillRect, menuFontBeginTft, menuFontCharTftRaw, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, rgb565, tftNameLinkOk · **reads** ESP, lcd, menu_console, tft_status_page, ws_ctrl · **called by** renderMenuPageTft, renderMenuScreenTft
+- `wifiKeyboardTftClear` :402 [device] — **calls** lgfx::LGFX_Device::fillScreen · **reads** lcd
+- `wifiKeyboardTftFill` :403 [device] — **calls** lgfx::LGFX_Device::fillRect · **reads** lcd
+- `wifiKeyboardTftRect` :404 [device] — **calls** lgfx::LGFX_Device::drawRect · **reads** lcd
+- `wifiKeyboardTftLine` :405 [device] — **calls** lgfx::LGFX_Device::drawFastHLine · **reads** lcd
+- `wifiKeyboardTftText` :406 [device] — **calls** menuFontDrawTft · **takes address** font_kouzuNx8
+- `wifiKeyboardTftTextWidth` :409 [device] — **calls** font_load, font_width · **takes address** font_kouzuNx8
+- `wifiKeyboardTftBackend` :413 (global) [device] — **read by** renderWifiManagerTft, wifiCaretBlinkTick
+- `renderWifiManagerTft` :418 [device] — **calls** deviceUiDrawText, deviceUiDrawTextfP, deviceUiKeyboard::render, lgfx::LGFX_Device::drawFastHLine, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, millis, rgb565, wifiCaretOn · **reads** lcd, wifiKeyboardTftBackend, wifi_candidate_ssid, wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_manager_connect_state, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_scan_count, wifi_scan_cursor, wifi_scan_locked, wifi_scan_rssi, wifi_scan_ssids, wifi_scan_state, wifi_ui_page · **writes** wifi_caret_shown · **called by** renderMenuScreenTft
+- `menuTftHeader` :490 [device] — **calls** MinespcloneDiag::setStageQuiet, lgfx::LGFX_Device::drawFastHLine, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, menuFontDrawTft, menuFontWidth, rgb565 · **reads** lcd · **takes address** font_kouzuNx8 · **called by** renderLogConvTft, renderMemDiagTft, renderMenuPageTft, renderMenuScreenTft
+- `renderMenuPageTft` :511 [device] — **calls** MinespcloneDiag::setStageQuiet, lgfx::LGFX_Device::drawFastHLine, lgfx::LGFX_Device::fillRect, menuAssignTftDescriptions, menuBuildItems, menuFontDrawTft, menuFontWidth, menuRenderConsole, menuRenderDescription, menuRenderDiagFinish, menuTftDescriptionChar, menuTftHeader, menuTitleForState, rgb565 · **reads** lcd, menu_cursor, menu_live_console_rows, menu_live_console_top, menu_scroll_direction, menu_window_base · **writes** menu_console_dirty, menu_cursor, menu_live_console_rows, menu_live_console_top, menu_status_dirty · **called by** renderMenuScreenTft
+- `renderMenuScreenTft` :605 [device] — **calls** MenuConsole::maxHistoryOffsetFor, MenuConsole::windowChar, MenuConsole::windowColor, MinespcloneDiag::setStageQuiet, lgfx::LGFX_Device::fillRect, logconv::visible, menuFontBeginTft, menuFontCharTftRaw, menuFontEndTft, menuLogRenderSavedFile, menuLogViewRows, menuRenderConsole, menuRenderDiagFinish, menuTftHeader, menuTitleForState, menuViewingAbout, micros, renderLogConvTft, renderMemDiagTft, renderMenuPageTft, renderWifiManagerTft · **reads** app_state, lcd, menu_console, menu_console_dirty, menu_dirty, menu_history_scroll, menu_live_console_rows, menu_live_console_top, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, menu_status_dirty, wifi_ui_page · **writes** mem_diag_dirty, menu_console_dirty, menu_dirty, menu_history_scroll, menu_status_dirty · **called by** main, renderMenuScreen, renderOledMenuScreen
+- `renderServerStatsDisplay` :690 [device] — **calls** MockEsp::getFreeHeap, deviceUiDrawTextfP, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, millis, poolFreeCount, rgb565 · **reads** ESP, active_pool_slots, active_world_d, active_world_h, active_world_w, cfg, lcd, player, stream_offset_x, stream_offset_z, ws_ctrl · **called by** renderFrame
+- `renderLcdWorld` :714 [device] — **calls** MockEsp::getFreeHeap, deviceRenderViewport, deviceUiDrawTextfP, lgfx::LGFX_Device::drawFastHLine, lgfx::LGFX_Device::fillRect, poolFreeCount, saveFlashFull · **reads** ESP, active_pool_slots, lcd, player, stream_offset_x, stream_offset_z, ws_ctrl · **called by** renderFrame
+
+## `firmware/minespclone/display_mode.h` · 2 `#if` ranges not taken
+
+- `display_mode` :27 (global) — **read by** displayHasOled, displayHasTft, displayModeName, displayOled2BitCapable, displayOledI2sCapable, displayOledOnly · **written by** displayDetect
+- `display_oled_addr` :28 (global) — **read by** displayDetect, oled2::buildStreams, oled2::panelAcks, oled2::sendSetup, platformBeginSsd1306Menu · **written by** displayFindOled, displayUsePins
+- `display_oled_scl` :29 (global) — **read by** displayDetect, displayReclaimOledPins, oled2::panelAcks, platformBeginSsd1306Menu · **written by** displayFindOled, displayUsePins
+- `display_oled_sda` :29 (global) — **read by** displayDetect, displayReclaimOledPins, oled2::panelAcks, platformBeginSsd1306Menu · **written by** displayFindOled, displayUsePins
+- `display_wiring` :30 (global) — **read by** displayDetect, displayOled2BitCapable, displayOledI2sCapable · **written by** displayDetect, displayUsePins
+- `output_on_oled` :32 (global) — **read by** applyOutputMode, loadConfig, maDpOutput, oledGameplayPixels, outputModeName, outputModeSelectForDisplay, output_mode, platformBeginPixels, platformEndPixels, platformPixels, renderStyleHit, renderVerticalSweep, saveConfig, styleEdgeHit, sweepColumn, uiTrace · **written by** appSetup
+- `displayOledOnly` :34 — **reads** display_mode · **called by** appLoop, appSetup, menuPageDefFor, oled2::gameplayHeapReserve, oled2::sessionStart, renderFrame
+- `displayHasOled` :35 — **reads** display_mode · **called by** appSetup, displayReclaimOledPins, drawSplashScreen, ensureOledMenuCanvas, menuOnOled, oledMenuPresent, renderMenuScreen, wifiCaretBlinkTick
+- `displayHasTft` :36 — **reads** display_mode · **called by** appSetup, displayReclaimOledPins, drawSplashScreen, maNwStart, platformSaveUiBegin, platformSaveUiClearMap, platformSaveUiPaintRect, platformSaveUiProgress, renderMenuScreen, renderOledMenuScreen, startWorldFromMenu, wifiCaretBlinkTick
+- `displayModeName` :37 — **reads** display_mode · **called by** displayDetect, drawSplashScreen
+- `displayOled2BitCapable` :41 — **reads** display_mode, display_wiring · **called by** displayDetect
+- `displayOledI2sCapable` :43 — **reads** display_mode, display_wiring · **called by** displayDetect, oled2::i2sWiring
+- `displayWiringName` :44 — no calls or globals
+
+## `firmware/minespclone/engine_config.h` · 4 `#if` ranges not taken
+
+- `getBlockName` :4 — **called by** broadcastTelemetry, renderOledWorld
+- `setDefaultConfig` :25 — **calls** applyWorldPreset, strncpy · **reads** cfg · **writes** cfg, generatorVersion, worldSeed · **called by** labInit, loadConfig, main
+
+## `firmware/minespclone/engine_state.h` · 6 `#if` ranges not taken
+
+- `cfg` :3 (global) — **read by** 106: appLoop, applyWifiConfig, applyWorldPreset, blendSkyFog, cactusAllowed, climateAt, continueSavedWorld, diagnosticFlatTexture, diagnosticShade, engineRenderViewport, finishDistance, fog888, generateCacti, generateSubchunk, handleCameraCommand, initNewWorld, labActivePreset, labChunk, labDiagnostic, labLimitInfo, labLongRays, labMapField, labNativeDiagnostic, labPlaneTraceSlice, ... (query for all) · **written by** 27: applyMapPreset, applyWorldPreset, continueSavedWorld, labLimits, labPlaneTraceSlice, labRenderOptions, labSweepTraceSlice, loadConfig, maDpInterlace, maNwGround, maNwWater, maPlayMode, maPlaySlot, maRnCross, maRnFog, maRnFov, menuWifiModePick, oled2::gameBody, oled2::gameWorldBegin, pollWifiStatusAsync, resetPoolAndGrid, saveConfig, serviceAdmin, setDefaultConfig, ... (query for all)
+- `browserPoolSlots` :5 (global) [lab] — **read by** labLimitInfo, labLimits, resetPoolAndGrid · **written by** labLimits
+- `worldSeed` :7 (global) — **read by** continueSavedWorld, fieldSeed, handleCameraCommand, labChunk, labMapField, labRiverDistance, labVolumeField, labWorldSeed, maNwSeed, mvNwSeed, resSummaryKeyAt, saveFullWorldStateToFlashImpl, serviceAdmin · **written by** continueSavedWorld, labChunk, labMapField, labRiverDistance, labScene, labVolumeField, maNwSeed, main, serviceAdmin, setDefaultConfig
+- `generatorVersion` :8 (global) — **read by** climateAt, continueSavedWorld, fieldSeed, generateSubchunk, handleCameraCommand, initNewWorld, labChunk, labGenerator, labMapField, labRiverDistance, labVolumeField, oled2::gameWorldBegin, resComputeColumnSummary, resSummaryKeyAt, riverAvailability, saveFullWorldStateToFlashImpl, serviceAdmin, shoreType, terrainHeight, treeAllowed · **written by** continueSavedWorld, labChunk, labMapField, labRiverDistance, labScene, labVolumeField, maNwStart, serviceAdmin, setDefaultConfig, startWorldFromMenu
+- `renderer_mode` :11 (global) — **read by** appLoop, broadcastTelemetry, deviceRenderViewport, engineRenderViewport, labDiagnostic, labPlaneTraceSlice, labTraceRay, maRnPacket, maRnRenderer, main, menuItemCountForState, menuTftItemIdForIndex, mlRnSteps, mvRnRenderer, oled2::gameWorldBegin, preparePlaneLanes, rebuildRenderYBounds, renderStripsSpecialized, rendererName, saveConfig, traceCrosshairRay, traceRaySpecialized · **written by** deviceRenderViewport, deviceSelectRenderer, labDiagnostic, labPlaneTraceSlice, labRender, labTraceRay, main
+- `requested_renderer` :12 (global) — **read by** appLoop · **written by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent
+- `requested_stats_toggle` :13 (global) — **read by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent · **written by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent
+- `sweep_diagnostics` :14 (global) — **read by** appLoop, broadcastTelemetry, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized · **written by** appLoop
+- `plane_width` :15 (global) — **read by** appLoop, broadcastTelemetry, engineRenderViewport, labPlaneTraceSlice, labSweepTraceSlice, maRnPacket, main, mvRnPacket, oled2::gameWorldBegin, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn · **written by** deviceSelectRenderer, deviceSetSweepWidth, labPlaneTraceSlice, labRender, labSweepTraceSlice, maRnPacket, main
+- `render_yhi` :16 (global) — **read by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, traceRaySpecialized · **written by** rebuildRenderYBounds
+- `render_ylo` :16 (global) — **read by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, traceRaySpecialized · **written by** rebuildRenderYBounds
+- `validPlaneWidth` :17 — **called by** deviceBenchWidthAllowed, deviceSetSweepWidth, dispatchSerialRemotePacket, labNativeDiagnostic, labPlaneTraceSlice, labRender, labSweepTraceSlice, loadConfig, onAsyncWsEvent, preparePlaneLanesAoS, preparePlaneLanesSoA
+- `bench_request` :32 (global) — **read by** appLoop, onAsyncWsEvent
+- `bench_cancel` :33 (global) — **read by** appLoop · **written by** appLoop, onAsyncWsEvent
+- `bench_requested` :33 (global) — **read by** appLoop · **written by** appLoop, onAsyncWsEvent, stopWorldFromMenu
+- `bench_active` :34 (global) — **read by** appLoop, handleCameraCommand, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, serviceAdmin, traceRaySpecialized · **written by** appLoop, labRender, stopWorldFromMenu
+- `bench_hold` :34 (global) — **read by** appLoop, handleCameraCommand, onAsyncWsEvent · **written by** appLoop, stopWorldFromMenu
+- `bench_render_failed` :34 (global) — **read by** appLoop · **written by** appLoop, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `bench_hold_since` :35 (global) — **read by** appLoop · **written by** appLoop
+- `bench_begin` :36 (global) — **read by** appLoop · **written by** appLoop
+- `bench_frames` :36 (global) — **read by** appLoop · **written by** appLoop
+- `bench_render_us` :36 (global) — **read by** appLoop · **written by** appLoop
+- `bench_duration` :37 (global) — **read by** appLoop · **written by** appLoop
+- `bench_id` :37 (global) — **read by** appLoop · **written by** appLoop
+- `bench_warmup` :38 (global) — **read by** appLoop, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, traceRaySpecialized · **written by** appLoop, labRender
+- `prof` :55 (global) [lab] — **read by** labRender, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, traceRaySpecialized · **written by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, traceRaySpecialized · **address taken by** labProfile, labRender
+- `cubeHistogram` :56 (global) [lab] — **read by** labRender, renderPlaneSweepAoS, renderPlaneSweepSoA · **written by** renderPlaneSweepAoS, renderPlaneSweepSoA · **address taken by** labHistogram
+- `sweep_stats` :62 (global) — **read by** broadcastTelemetry, renderFrame, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized · **written by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized
+- `rendererName` :63 — **reads** renderer_mode
+- `vertical_sweep` :72 (global) — **read by** deviceRenderViewport, deviceSelectRenderer, deviceSetSweepWidth, engineRenderViewport, engineStepPhysics, labPlaneTraceSlice, oledGameplayPixelsImpl · **written by** deviceRenderViewport, deviceSelectRenderer, labPlaneTraceSlice, labRender, labStepAnalog
+- `fs_ready` :73 (global) — **read by** deleteSavedWorldSlot, initNewWorld, loadSubChunkResultImpl, logconv::start, menuEraseAndRestart, menuLogEnsureDirectory, menuLogLoadOptions, menuLogLoadRecordSetting, menuLogScanUsage, menuLogSelectionHint, oled2::settingsLoad, oled2::settingsSave, px1bench::start, readSavedWorldMeta, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, serviceDirtySaveQueue, startWorldFromMenu, verifyPendingSave, worldLogRegionAccess · **written by** appSetup, labInit
+- `saved_world_exists` :74 (global) — **read by** menuEnterPage, menuLogSelectionHint, mlPlayContinue, startWorldFromMenu · **written by** deleteSavedWorldSlot, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl
+- `lcd_interlace_phase` :75 (global) — **read by** engineRenderViewport, labPlaneTraceSlice, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderVerticalSweep · **written by** appLoop, engineRenderViewport, handleCameraCommand, labPlaneTraceSlice, labRender, maDpOutput, maRnPacket, maRnRenderer
+- `player` :87 (global) — **read by** 31: broadcastTelemetry, continueSavedWorld, engineRenderViewport, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labChunkInspect, labLimits, labPlayerMode, labSetPlayerMode, labStepAnalog, labSweepTraceSlice, labTraceRay, localNormalMapColor, oled2::gameWorldBegin, oled2::gameWorldEnd, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, resFrameEnd, resReset, saveFullWorldStateToFlashImpl, saveQueueEdgeColumn, ... (query for all) · **written by** clearCameraInput, continueSavedWorld, dispatchSerialRemotePacket, engineStepPhysics, handleCameraCommand, initNewWorld, labBlock, labLimits, labSetPlayerMode, labStepAnalog, maExDemoMode, maNwStart, oled2::gameBody, oled2::gameWorldBegin, onAsyncWsEvent, startWorldFromMenu, updatePlayer, worldHandleConsoleCommand · **address taken by** engineStepPhysics
+
+## `firmware/minespclone/flash_guard.h` · 3 `#if` ranges not taken
+
+- `flashguard::state` :36 (global) — **read by** flashguard::freeBytes, flashguard::noteWritten, flashguard::probe, logLimitMaxIndex, maFlashFree, memViewBuild, menuLogLoadRecordSetting, mvFlashFree, saveEnterFlashFull, startWorldFromMenu · **written by** flashguard::noteWritten, flashguard::probe
+- `flashguard::testUsage` :38 (global) — **read by** flashguard::readUsage
+- `flashguard::readUsage` :40 — **calls** FSInfo::FSInfo, MockLittleFS::info · **reads** LittleFS, flashguard::testUsage · **indirect** via flashguard::testUsage · **called by** flashguard::probe
+- `flashguard::probe` :55 — **calls** flashguard::readUsage, platformMicros · **reads** flashguard::state · **writes** flashguard::state · **called by** filesApiUpload, filesServiceOps, filesUploadBody, flashguard::noteWritten, maFlashFree, menuLogAppend, menuLogLoadRecordSetting, menuLogRefreshUsage, menuLogTrimTo, regionstore::compact, saveFlashGate, saveFullWorldStateToFlash, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, startWorldFromMenu
+- `flashguard::freeBytes` :65 — **reads** flashguard::state · **called by** filesServiceOps, filesUploadBody, flashguard::logsAllowed, flashguard::savesAllowed, logconv::service, maFlashFree, memViewBuild, menuLogAppend, menuLogLoadRecordSetting, mvFlashFree, px1bench::start, regionstore::compact, saveEnterFlashFull, saveFlashGate, saveFullWorldStateToFlashImpl, startWorldFromMenu
+- `flashguard::noteWritten` :71 — **calls** flashguard::probe · **reads** flashguard::state · **writes** flashguard::state · **called by** filesCopyFile, filesUploadBlock, logconv::outWrite, menuLogWriteFile, saveOneDirtySubChunk
+- `flashguard::logsAllowed` :75 — **calls** flashguard::freeBytes · **called by** menuLogAppend
+- `flashguard::savesAllowed` :76 — **calls** flashguard::freeBytes · **called by** saveFlashGate, saveOneDirtySubChunk, startWorldFromMenu
+
+## `firmware/minespclone/fonts.h` · 1 `#if` ranges not taken
+
+- `font_current` :39 (global) [device] — **read by** font_load · **address taken by** OledMenuCanvas::blitGlyph, font_draw, font_width
+- `font_bytesize` :40 (global) [device] — **read by** OledMenuCanvas::canBlit, font_draw · **written by** font_load
+- `font_bitdepth` :41 (global) [device] — **read by** OledMenuCanvas::canBlit, font_draw · **written by** font_load
+- `font_bitmask` :42 (global) [device] — **read by** font_draw · **written by** font_load
+- `font_unitvalue` :43 (global) [device] — **read by** font_draw · **written by** font_load
+- `font_xstrip` :44 (global) [device] — **read by** OledMenuCanvas::canBlit, font_draw, font_text · **written by** font_load
+- `font_clipMinX` :45 (global) [device] — **read by** OledMenuCanvas::blitGlyph, font_draw · **written by** font_resetClip, font_setClip
+- `font_clipMaxX` :46 (global) [device] — **read by** OledMenuCanvas::blitGlyph, OledMenuCanvas::blitString, font_draw, font_text · **written by** font_resetClip, font_setClip
+- `font_setClip` :48 [device] — **writes** font_clipMaxX, font_clipMinX · **called by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, menuFontBeginTft
+- `font_resetClip` :55 [device] — **writes** font_clipMaxX, font_clipMinX · **called by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, menuFontEndTft
+- `font_load` :61 [device] — **calls** font_1b8p::operator= · **reads** font_current · **writes** font_bitdepth, font_bitmask, font_bytesize, font_unitvalue, font_xstrip · **takes address** font_1b8p::operator= · **called by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, OledMenuCanvas::textWidth, OledMenuCanvas::textWidthBig, OledMenuCanvas::textWidthSmall, drawSplashScreen, menuAboutTitleTft, menuFontBeginTft, menuFontWidth, wifiKeyboardTftTextWidth
+- `font_load` :69 [device] — **calls** font_1b8p::operator= · **reads** font_current · **writes** font_bitdepth, font_bitmask, font_bytesize, font_unitvalue, font_xstrip · **takes address** font_1b8p::operator=
+- `font_load` :77 [device] — **calls** font_1b8p::operator= · **reads** font_current · **writes** font_bitdepth, font_bitmask, font_bytesize, font_unitvalue, font_xstrip · **takes address** font_1b8p::operator=
+- `isPointerInFlash` :86 [device] — **called by** OledMenuCanvas::blitString, font_string_motion, font_text, font_width
+- `fontReadWord` :93 [device] — **called by** OledMenuCanvas::blitGlyph, font_draw, font_width
+- `font_pixel` :100 (global) [device] — **read by** font_draw · **written by** font_drawfunc
+- `font_drawfunc` :103 [device] — **writes** font_pixel · **called by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, menuFontBeginTft
+- `font_draw` :110 [device] — **calls** fontReadWord · **reads** font_bitdepth, font_bitmask, font_bytesize, font_clipMaxX, font_clipMinX, font_pixel, font_unitvalue, font_xstrip · **takes address** font_current · **indirect** via * font_pixel · **called by** OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, font_string_motion, font_text, menuFontCharTftRaw
+- `font_text` :221 [device] — **calls** font_draw, isPointerInFlash · **reads** font_clipMaxX, font_xstrip · **called by** OledMenuCanvas::drawTextClipped, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, font_string, menuFontTextTftRaw
+- `font_drawarg` :239 [device] — **calls** font_drawargs::font_drawargs
+- `font_string` :252 [device] — **calls** font_text
+- `font_zerof` :256 [device] — no calls or globals
+- `font_motionarg` :267 [device] — **calls** font_motionargs::font_motionargs · **takes address** font_zerof
+- `font_string_motion` :281 [device] — **calls** font_draw, isPointerInFlash · **indirect** via font_motionargs::t_func_c, font_motionargs::t_func_d, font_motionargs::t_func_x, font_motionargs::t_func_y
+- `font_width` :295 [device] — **calls** fontReadWord, isPointerInFlash · **takes address** font_current · **called by** OledMenuCanvas::textWidth, OledMenuCanvas::textWidthBig, OledMenuCanvas::textWidthSmall, drawSplashScreen, menuAboutTitleTft, menuFontWidth, menuRenderDescription, menuTftNextWordWidth, wifiKeyboardTftTextWidth
+
+## `firmware/minespclone/fonts/font_kouzuNx6.h`
+
+- `font_kouzuNx6` :517 (global) [device] — **address taken by** OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::drawTextMarqueeSmall, OledMenuCanvas::textWidthSmall
+
+## `firmware/minespclone/fonts/font_kouzuNx8.h`
+
+- `font_kouzuNx8` :724 (global) [device] — **address taken by** OledMenuCanvas::drawTextBig, OledMenuCanvas::textWidthBig, drawSplashScreen, menuAboutTitleTft, menuTftHeader, wifiKeyboardTftText, wifiKeyboardTftTextWidth
+
+## `firmware/minespclone/generator.h`
+
+- `validPresetVersion` :8 — **called by** labChunk, labScene, readSavedWorldMetaCandidate
+- `fieldSeed` :9 — **calls** deriveSeed · **reads** generatorVersion, worldSeed · **called by** beachSuitability, cactusHeightAt, carveRegionalRiver, continentalness, desertSuitability, generateCacti, generateSubchunk, generateTrees, labMapField, labVolumeField, moisture, resComputeColumnSummary, riverAvailability, riverDistance, ruggedness, temperature, terrainCave, terrainHeight, treeDensity
+- `riverDistance` :17 — **calls** abs, fieldSeed, noise2 · **called by** carveRegionalRiver, labMapField, labRiverDistance, shoreType, terrainHeight
+- `temperature` :22 — **calls** fieldSeed, noise2 · **called by** climateAt, desertSuitability, labMapField
+- `moisture` :23 — **calls** fieldSeed, noise2 · **called by** climateAt, desertSuitability, labMapField, riverAvailability
+- `ruggedness` :24 — **calls** fieldSeed, noise2 · **called by** labMapField, terrainCave, terrainHeight
+- `continentalness` :25 — **calls** fieldSeed, noise2 · **called by** coastInfluence, labMapField, terrainHeight
+- `coastInfluence` :27 — **calls** continentalness, noiseFade · **called by** desertSuitability, labMapField, riverAvailability
+- `desertSuitability` :32 — **calls** coastInfluence, fieldSeed, moisture, noise2, temperature · **called by** climateAt, labMapField
+- `climateAt` :40 — **calls** desertSuitability, moisture, temperature · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateSubchunk, labMapField, treeAllowed
+- `riverAvailability` :51 — **calls** coastInfluence, fieldSeed, moisture, noise2, noiseFade · **reads** cfg, generatorVersion · **called by** carveRegionalRiver, labMapField, shoreType
+- `carveRegionalRiver` :60 — **calls** fieldSeed, noise2, noiseFade, noiseLerp, riverAvailability, riverDistance · **called by** terrainHeight
+- `beachSuitability` :71 — **calls** fieldSeed, noise2 · **called by** labMapField, shoreType
+- `terrainHeight` :72 — **calls** abs, carveRegionalRiver, continentalness, fieldSeed, noise2, noiseFade, noiseLerp, riverDistance, ruggedness · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateCacti, generateSubchunk, generateTrees, initNewWorld, labMapField, labVolumeField, oled2::gameWorldBegin, resComputeColumnSummary, shoreType, worldPreloadSpawnArea
+- `shoreType` :121 — **calls** abs, beachSuitability, riverAvailability, riverDistance, terrainHeight · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateSubchunk, labMapField, treeAllowed
+- `terrainCave` :143 — **calls** abs, fieldSeed, noise2, noise3, ruggedness · **reads** cfg · **called by** generateSubchunk, labVolumeField
+- `terrainName` :150 — **called by** mvNwPreset
+- `treeDensity` :151 — **calls** fieldSeed, noise2 · **called by** generateTrees, labMapField
+- `treeAllowed` :152 — **calls** climateAt, shoreType · **reads** cfg, generatorVersion · **called by** generateTrees
+- `generateTrees` :154 — **calls** abs, fieldSeed, hash2d, noiseCell, platformYield, terrainHeight, treeAllowed, treeDensity · **indirect** via generateTrees::get, generateTrees::put
+- `cactusAllowed` :192 — **calls** climateAt, shoreType, terrainHeight · **reads** cfg · **called by** generateCacti
+- `cactusHeightAt` :198 — **calls** fieldSeed, hash2d · **called by** generateCacti, resComputeColumnSummary
+- `generateCacti` :206 — **calls** cactusAllowed, cactusHeightAt, fieldSeed, hash2d, noise2, noiseCell, terrainHeight · **reads** cfg · **indirect** via generateCacti::get, generateCacti::put
+- `generateSubchunk` :232 — **calls** climateAt, fieldSeed, hash2d, noiseCell, platformYield, shoreType, terrainCave, terrainHeight · **reads** cfg, generatorVersion · **indirect** via generateSubchunk::get, generateSubchunk::put · **template calls** 4 unresolved · **called by** labChunk, loadSubChunkResultImpl
+- `applyWorldPreset` :269 — **reads** cfg · **writes** cfg · **called by** applyMapPreset, labScene, maNwPreset, serviceAdmin, setDefaultConfig
+
+## `firmware/minespclone/keyboard_layout.h` · 2 `#if` ranges not taken
+
+- `kb::C` :26 [device] — **called by** kb::findChar
+- `kb::readU16` :65 [device] — **called by** kb::drawIcon
+- `kb::keyAt` :69 [device] — **calls** kb::Key::Key · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText, deviceUiKeyboard::render, kb::find, kb::navigate, kb::snap, wifiManagerKeyboardAction
+- `kb::page` :74 [device] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, wifiKeyboardPage
+- `kb::charOf` :76 [device] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, kb::present, wifiManagerKeyboardAction
+- `kb::present` :84 [device] — **calls** kb::charOf · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render, kb::navigate, kb::snap
+- `kb::find` :87 [device] — **calls** kb::keyAt · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText, kb::findChar
+- `kb::findChar` :91 [device] — **calls** kb::C, kb::find
+- `kb::navigate` :97 [device] — **calls** kb::keyAt, kb::present · **called by** wifiKeyboardNavigate
+- `kb::snap` :129 [device] — **calls** kb::keyAt, kb::present · **called by** wifiKeyboardSnap
+- `kb::hasIcon` :150 [device] — **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
+- `kb::drawIcon` :152 [device] — **calls** kb::readU16 · **indirect** via kb::drawIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
+- `kb::insertAt` :167 [device] — **called by** wifiKeyboardType
+- `kb::eraseAt` :172 [device] — **called by** wifiManagerKeyboardAction
+- `kb::windowStart` :180 [device] — **indirect** via kb::windowStart::width · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText
+- `kb::shiftIcon` :189 [device] — **indirect** via kb::shiftIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
+
+## `firmware/minespclone/log_filter.h` · 5 `#if` ranges not taken
+
+- `log_enabled` :24 (global) — **read by** logAllowed, maLgEnabled, menuLogSaveOptions, mvLgEnabled · **written by** maLgEnabled, menuLogLoadOptions
+- `log_category_mask` :25 (global) — **read by** logAllowed, menuLogSaveOptions, menuLogToggleCategory, mvLcChunk, mvLcDebug, mvLcFps, mvLcOled, mvLcOther, mvLcPool, mvLcSlot · **written by** menuLogLoadOptions, menuLogToggleCategory
+- `logReadChar` :35 — **called by** logCategoryOf, logIsAlarm
+- `logLower` :42 — **called by** logCategoryOf, logIsAlarm
+- `logCategoryOf` :45 — **calls** logLower, logReadChar · **called by** logAllowed
+- `logIsAlarm` :77 — **calls** logLower, logReadChar · **called by** logAllowed
+- `logAllowed` :99 — **calls** logCategoryOf, logIsAlarm · **reads** log_category_mask, log_enabled · **called by** MinespcloneDiag::beginBoot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::storeStage, appLoop, displayDetect, menuEraseAndRestart, menuLogAppend, menuLogCloseRecorder, menuLogStartSession, menuLogTrimTo, menuRenderDiagFinish, oledGameTimingReport, platformHeapTraceP, platformLogImpl_P, px1bench::reportRun, px1bench::start, resReport, worldPoolDiagReport, worldStallNote, worldStallReport
+
+## `firmware/minespclone/menu_console.h`
+
+- `MenuConsole::MenuConsole` :17 [device] — no calls or globals
+- `MenuConsole::heapBytes` :24 [device] — **called by** memViewBuild
+- `MenuConsole::ensureStorage` :25 [device] — **called by** MenuConsole::print
+- `MenuConsole::clear` :35 [device] — no calls or globals
+- `MenuConsole::print` :47 [device] — **calls** MenuConsole::ensureStorage, MenuConsole::newline, MenuConsole::parseSgr, MenuConsole::put · **called by** MenuConsole::println, platformLogImpl_P
+- `MenuConsole::println` :83 [device] — **calls** MenuConsole::newline, MenuConsole::print
+- `MenuConsole::newline` :88 [device] — **called by** MenuConsole::print, MenuConsole::println, MenuConsole::put
+- `MenuConsole::lineCount` :98 [device] — no calls or globals
+- `MenuConsole::cursorColumn` :99 [device] — no calls or globals
+- `MenuConsole::lineChar` :102 [device] — **called by** MenuConsole::displayChar, MenuConsole::historyChar, MenuConsole::windowChar
+- `MenuConsole::lineColor` :109 [device] — **called by** MenuConsole::displayColor, MenuConsole::historyColor, MenuConsole::windowColor
+- `MenuConsole::displayChar` :117 [device] — **calls** MenuConsole::lineChar
+- `MenuConsole::displayColor` :121 [device] — **calls** MenuConsole::lineColor
+- `MenuConsole::historyChar` :127 [device] — **calls** MenuConsole::lineChar
+- `MenuConsole::historyColor` :131 [device] — **calls** MenuConsole::lineColor
+- `MenuConsole::windowChar` :137 [device] — **calls** MenuConsole::lineChar · **called by** menuRenderConsole, renderMenuScreenTft, renderOledLiveLog
+- `MenuConsole::windowColor` :142 [device] — **calls** MenuConsole::lineColor · **called by** menuRenderConsole, renderMenuScreenTft, renderOledLiveLog
+- `MenuConsole::maxHistoryOffset` :147 [device] — no calls or globals
+- `MenuConsole::maxHistoryOffsetFor` :150 [device] — **called by** handleMenuAction, renderMenuScreenTft, renderOledLiveLog
+- `MenuConsole::webSafeIndex` :171 [device] — **called by** MenuConsole::applySgr, MenuConsole::basicColor, MenuConsole::indexedColor
+- `MenuConsole::basicColor` :181 [device] — **calls** MenuConsole::webSafeIndex · **called by** MenuConsole::applySgr, MenuConsole::indexedColor
+- `MenuConsole::indexedColor` :192 [device] — **calls** MenuConsole::basicColor, MenuConsole::webSafeIndex · **called by** MenuConsole::applySgr
+- `MenuConsole::put` :208 [device] — **calls** MenuConsole::newline · **called by** MenuConsole::print
+- `MenuConsole::isAlertIndex` :220 [device] — **called by** MenuConsole::applySgr
+- `MenuConsole::applySgr` :226 [device] — **calls** MenuConsole::basicColor, MenuConsole::indexedColor, MenuConsole::isAlertIndex, MenuConsole::webSafeIndex · **called by** MenuConsole::parseSgr
+- `MenuConsole::parseSgr` :244 [device] — **calls** MenuConsole::applySgr · **called by** MenuConsole::print
+
+## `firmware/minespclone/menu_database.h` · 4 `#if` ranges not taken
+
+- `menuDatabaseRead` :230 [device] — **called by** menuDescriptorForId, menuTftDescriptionForId
+- `menuDatabaseReadChar` :241 [device] — **called by** LogReader::fetch, aboutSprites::readByte, menuNameForId, menuTftDescriptionChar
+- `menuDatabaseReadU16` :249 [device] — **called by** menuPageItemAt
+- `menuParamPage` :262 [device] — **called by** menuLeavePage, menuRunDescriptorAction
+- `menuDatabaseIdValid` :264 [device] — no calls or globals
+
+## `firmware/minespclone/menu_pages.h` · 1 `#if` ranges not taken
+
+- `menuPageDefFor` :91 [device] — **calls** displayOledOnly · **called by** menuItemCountForState, menuTftItemIdForIndex
+- `menuPageItemAt` :116 [device] — **calls** menuDatabaseReadU16 · **called by** menuTftItemIdForIndex
+
+## `firmware/minespclone/menu_tft_descriptions.h`
+
+- `menuTftDescriptionForId` :342 [device] — **calls** menuDatabaseRead · **called by** menuAssignTftDescriptions
+- `menuDescriptorForId` :352 [device] — **calls** menuDatabaseRead · **called by** menuLeavePage, menuNameForId, menuRunDescriptorAction
+- `menuNameForId` :360 [device] — **calls** menuDatabaseReadChar, menuDescriptorForId · **called by** menuLabelForRow
+
+## `firmware/minespclone/noise.h`
+
+- `deriveSeed` :6 — **called by** fieldSeed, maNwSeed
+- `hash2dMix` :11 — **called by** hash2d
+- `hash2d` :14 — **calls** hash2dMix · **called by** atlasCactusSidePixel, atlasCactusTopPixel, atlasDirtBase, atlasGrassGreen, atlasSidePixel, cactusHeightAt, cloudLattice, generateCacti, generateSubchunk, generateTrees, noise2, resComputeColumnSummary
+- `noiseCell` :20 — **called by** generateCacti, generateSubchunk, generateTrees, noise2, noise3, resComputeColumnSummary
+- `noiseLerp` :21 — **called by** carveRegionalRiver, noise2, noise3, terrainHeight
+- `noiseFade` :22 — **called by** carveRegionalRiver, coastInfluence, noise2, noise3, riverAvailability, terrainHeight
+- `noise2` :23 — **calls** hash2d, noiseCell, noiseFade, noiseLerp · **takes address** noise2::(lambda at /tmp/msc/tools/../firmware/minespclone/noise.h:26:10)::operator() · **called by** beachSuitability, carveRegionalRiver, continentalness, desertSuitability, generateCacti, labMapField, moisture, noise3, riverAvailability, riverDistance, ruggedness, temperature, terrainCave, terrainHeight, treeDensity
+- `noise3` :29 — **calls** noise2, noiseCell, noiseFade, noiseLerp · **called by** labVolumeField, terrainCave
+
+## `firmware/minespclone/oled_2bit_core.h` · 5 `#if` ranges not taken
+
+- `oled2::copyP` :44 [device] — **called by** oled2::FlashText::FlashText, oled2::appendP, oled2::demoInput, oled2::drawPrompt, oled2::planeTimeText, oled2::rowText, oled2::transportName, oled2::transportTag
+- `oled2::appendP` :51 [device] — **calls** oled2::copyP · **called by** oled2::rowText
+- `oled2::FlashText::FlashText` :57 [device] — **calls** oled2::copyP · **called by** oled2::demoApply, oled2::demoInput, oled2::drawPrompt, oled2::gameBody, oled2::probeStart, oled2::sessionStart
+- `oled2::FlashText::c` :57 [device] — **called by** oled2::demoApply, oled2::demoInput, oled2::drawPrompt, oled2::gameBody, oled2::probeStart, oled2::sessionStart
+- `oled2::sda_high_bit` :66 (global) [device] — **read by** oled2::pairOf · **written by** oled2::sessionStart
+- `oled2::pairOf` :67 [device] — **reads** oled2::sda_high_bit · **called by** oled2::PhaseWriter::push, oled2::PhaseWriter::reset
+- `oled2::t_hstart` :74 (global) [device] — **written by** oled2::phaseTiming
+- `oled2::t_idle` :74 (global) [device] — **read by** oled2::PhaseWriter::stop · **written by** oled2::phaseTiming
+- `oled2::t_sstop` :74 (global) [device] — **read by** oled2::PhaseWriter::stop · **written by** oled2::phaseTiming
+- `oled2::phasesFor` :75 [device] — **called by** oled2::phaseTiming
+- `oled2::phaseTiming` :79 [device] — **calls** oled2::phasesFor · **writes** oled2::t_hstart, oled2::t_idle, oled2::t_sstop · **called by** oled2::buildStreams
+- `oled2::PhaseWriter::reset` :106 [device] — **calls** oled2::pairOf · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail, oled2::tablesInit
+- `oled2::PhaseWriter::push` :107 [device] — **calls** oled2::pairOf · **called by** oled2::PhaseWriter::byte, oled2::PhaseWriter::idleBlock, oled2::PhaseWriter::stop
+- `oled2::PhaseWriter::idleBlock` :112 [device] — **calls** oled2::PhaseWriter::push · **called by** oled2::PhaseWriter::stop
+- `oled2::PhaseWriter::idle` :113 [device] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader
+- `oled2::PhaseWriter::start` :114 [device] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader
+- `oled2::PhaseWriter::byte` :115 [device] — **calls** oled2::PhaseWriter::push · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::tablesInit
+- `oled2::PhaseWriter::stop` :121 [device] — **calls** oled2::PhaseWriter::idleBlock, oled2::PhaseWriter::push · **reads** oled2::t_idle, oled2::t_sstop · **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail
+- `oled2::phaseHold` :132 [device] — **called by** oled2::buildCommands, oled2::buildDataHead, oled2::buildHead, oled2::buildHeadCommands, oled2::buildPageHeader, oled2::buildTail
+- `oled2::u0` :135 (global) [device] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u1` :135 (global) [device] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u2` :135 (global) [device] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u3` :135 (global) [device] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u4` :135 (global) [device] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u5` :135 (global) [device] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::u6` :135 (global) [device] — **read by** oled2::expandByte · **written by** oled2::tablesInit
+- `oled2::tablesInit` :137 [device] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::reset · **writes** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **takes address** oled2::tablesInit::(lambda at /tmp/msc/tools/../firmware/minespclone/oled_2bit_core.h:139:15)::operator() · **called by** oled2::sessionStart
+- `oled2::expandByte` :149 [device] — **reads** oled2::u0, oled2::u1, oled2::u2, oled2::u3, oled2::u4, oled2::u5, oled2::u6 · **called by** oled2::PlaneStream::next
+- `oled2::buildCommands` :154 [device] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams, oled2::sendSetup
+- `oled2::buildHead` :167 [device] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
+- `oled2::buildDataHead` :179 [device] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
+- `oled2::buildPageHeader` :201 [device] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams
+- `oled2::buildHeadCommands` :211 [device] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::byte, oled2::PhaseWriter::idle, oled2::PhaseWriter::reset, oled2::PhaseWriter::start, oled2::PhaseWriter::stop, oled2::phaseHold
+- `oled2::buildTail` :220 [device] — **calls** oled2::PhaseWriter::PhaseWriter, oled2::PhaseWriter::reset, oled2::PhaseWriter::stop, oled2::phaseHold · **called by** oled2::buildStreams
+- `oled2::rev8` :227 [device] — **called by** oled2::PlaneStream::byteAt, oled2::mirrorByteAt, oled2::mirrorPlane, oled2::planeByte
+- `oled2::mirrorByteAt` :229 [device] — **calls** oled2::rev8
+- `oled2::planeByte` :233 [device] — **calls** oled2::rev8 · **called by** oled2::PlaneStream::byteAt
+- `oled2::mirrorPlane` :239 [device] — **calls** oled2::rev8 · **called by** oled2::present
+- `oled2::PlaneStream::byteAt` :293 [device] — **calls** oled2::planeByte, oled2::rev8 · **called by** oled2::PlaneStream::next
+- `oled2::PlaneStream::begin` :325 [device] — no calls or globals
+- `oled2::PlaneStream::resetPark` :331 [device] — **called by** oled2::buildStreams
+- `oled2::PlaneStream::requestStop` :332 [device] — no calls or globals
+- `oled2::PlaneStream::next` :333 [device] — **calls** oled2::PlaneStream::byteAt, oled2::expandByte · **called by** oled2::ChunkPrefetch::fill
+- `oled2::ChunkPrefetch::reset` :390 [device] — no calls or globals
+- `oled2::ChunkPrefetch::fill` :391 [device] — **calls** oled2::PlaneStream::next
+- `oled2::levelOf` :397 [device] — **called by** oled2::drawDemoBody
+- `oled2::Planes::set` :408 [device] — **calls** OledMenuCanvas::setPixel · **called by** greyDiffuseRow, oled2::drawDemoBody, oledGameplayPixelsImpl
+- `oled2::Planes::white` :409 [device] — **calls** OledMenuCanvas::setPixel · **called by** oled2::clearRows
+- `oled2::Planes::clear` :410 [device] — **calls** OledMenuCanvas::clear · **called by** oled2::clearAllPlanes
+- `oled2::Planes::top` :411 [device] — **called by** greyDiffuseRow, oled2::drawDemoBody, oledGameplayPixelsImpl
+- `oled2::clearRows` :413 [device] — **calls** oled2::Planes::white · **called by** oled2::drawBodyText, oled2::drawDemoBody, oled2::drawHud, oled2::gameBody
+- `oled2::demoIsGame` :422 [device] — **called by** oled2::demoDrawInto, oled2::drawDemoBody
+- `oled2::demoMoves` :423 [device] — **called by** oled2::service
+- `oled2::drawDemoBody` :424 [device] — **calls** oled2::Planes::set, oled2::Planes::top, oled2::clearRows, oled2::demoIsGame, oled2::levelOf · **called by** oled2::demoDrawInto
+- `oled2::drawHud` :481 [device] — **calls** OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::setPixel, OledMenuCanvas::textWidthSmall, oled2::clearRows · **called by** oled2::demoDrawInto
+- `oled2::fast_family` :521 (global) [device] — **read by** oled2::rowAdjust, oled2::transportForFamily, oled2::transportFromBits · **written by** oled2::spiAvailable
+- `oled2::transportAsync` :522 [device] — **called by** oled2::demoApply, oled2::gameplayHeapReserve, oled2::planesTotal, oled2::rowAdjust, oled2::rowText, oled2::service, oled2::sessionStart, oled2::transportToBits
+- `oled2::transportI2s` :523 [device] — **called by** oled2::buildStreams, oled2::fastAsyncRunning, oled2::fastAsyncStart, oled2::fastAsyncStop, oled2::fastClose, oled2::fastOpen, oled2::fastSendAll, oled2::fastSendRaw, oled2::gameplayHeapReserve, oled2::i2cClockTop, oled2::sessionStart, oled2::transportForFamily, oled2::transportSclHz
+- `oled2::transportSpi` :524 [device] — **called by** oled2::i2cClockTop, oled2::rowAdjust, oled2::rowText, oled2::sessionStart, oled2::settingsLoad, oled2::transportForFamily, oled2::transportSclHz
+- `oled2::transportForFamily` :526 [device] — **calls** oled2::transportI2s, oled2::transportSpi · **reads** oled2::fast_family · **called by** oled2::i2cClockTop, oled2::rowAdjust, oled2::rowText, oled2::transportForBoard, oled2::transportSclHz
+- `oled2::transportToBits` :535 [device] — **calls** oled2::transportAsync · **called by** oled2::settingsSave
+- `oled2::transportFromBits` :536 [device] — **reads** oled2::fast_family · **called by** oled2::settingsLoad
+- `oled2::spiClockDiv` :556 [device] — **called by** oled2::spiClockHz
+- `oled2::spiClockHz` :557 [device] — **calls** oled2::spiClockDiv · **called by** oled2::buildStreams, oled2::rowText, oled2::sessionStart, oled2::settingsLoad, oled2::spiClockIndexFor, oled2::transportSclHz
+- `oled2::spiI2cRate` :558 [device] — **called by** oled2::sessionStart, oled2::settingsLoad, oled2::spiClockIndexFor, oled2::transportSclHz
+- `oled2::i2cClockHz` :614 [device] — **called by** oled2::rowAdjust, oled2::rowText, oled2::sessionStart, oled2::settingsClamp, oled2::settingsLoad, oled2::transportSclHz
+- `oled2::spiClockIndexFor` :619 [device] — **calls** oled2::spiClockHz, oled2::spiI2cRate · **called by** oled2::rowAdjust, oled2::settingsClamp, oled2::settingsDefault, oled2::transportSclHz
+- `oled2::i2sSclHzFor` :629 [device] — **called by** oled2::transportSclHz
+- `oled2::i2cClockTop` :641 [device] — **calls** oled2::transportForFamily, oled2::transportI2s, oled2::transportSpi · **called by** oled2::rowAdjust, oled2::settingsClamp
+- `oled2::transportSclHz` :646 [device] — **calls** oled2::i2cClockHz, oled2::i2sSclHzFor, oled2::spiClockHz, oled2::spiClockIndexFor, oled2::spiI2cRate, oled2::transportForFamily, oled2::transportI2s, oled2::transportSpi · **called by** oled2::rowText
+- `oled2::muxHoldStep` :670 [device] — **called by** oled2::rowAdjust
+- `oled2::settingsDefault` :684 [device] — **calls** oled2::Settings::Settings, oled2::spiClockIndexFor · **called by** oled2::rowAdjust, oled2::settingsClamp, oled2::settingsLoad
+- `oled2::sdaHighBitFor` :702 [device] — **called by** oled2::sessionStart
+- `oled2::planeUs` :706 [device] — **called by** oled2::buildStreams, oled2::sessionStart
+- `oled2::planeTimeStep` :707 [device] — **called by** oled2::planeTimeStepOf, oled2::rowAdjust
+- `oled2::planeT10Of` :724 [device] — **called by** oled2::planeUsOf
+- `oled2::planeUsOf` :728 [device] — **calls** oled2::planeT10Of · **called by** oled2::buildStreams, oled2::parkwShowUs, oled2::present, oled2::sessionStart
+- `oled2::planeTimeOwn` :729 [device] — **called by** oled2::buildStreams, oled2::rowText, oled2::sessionStart
+- `oled2::planeTimeStepOf` :734 [device] — **calls** oled2::planeTimeStep · **called by** oled2::rowAdjust
+- `oled2::muxHighOf` :741 [device] — **called by** oled2::muxHighCmd, oled2::muxHighCut, oled2::muxHighMax, oled2::muxHighMin, oled2::muxHighMixed, oled2::planeOffset, oled2::planeStartLine, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::muxHighCut` :745 [device] — **calls** oled2::muxHighOf · **called by** oled2::planeOffsetMoved
+- `oled2::muxHighMixed` :749 [device] — **calls** oled2::muxHighOf · **called by** oled2::planeMapPerPlane, oled2::rowText
+- `oled2::muxHighMax` :753 [device] — **calls** oled2::muxHighOf · **called by** oled2::parkwShowUs, oled2::refreshEstimateHz
+- `oled2::muxHighMin` :758 [device] — **calls** oled2::muxHighOf · **called by** oled2::rowText
+- `oled2::adjSigned` :767 [device] — **called by** oled2::rowText, oled2::sessionStart
+- `oled2::offsetAdjUsed` :768 [device] — **called by** oled2::planeOffsetMoved
+- `oled2::startAdjUsed` :772 [device] — **called by** oled2::planeMapMoved
+- `oled2::planeOffsetMoved` :776 [device] — **calls** oled2::muxHighCut, oled2::offsetAdjUsed · **called by** oled2::lowRestoreCommands, oled2::planeMapMoved, oled2::planeMuxCommands
+- `oled2::planeMapMoved` :777 [device] — **calls** oled2::planeOffsetMoved, oled2::startAdjUsed · **called by** oled2::lowMapWithPark, oled2::lowRestoreNeeded, oled2::sessionStart
+- `oled2::planeMapPerPlane` :778 [device] — **calls** oled2::muxHighMixed · **called by** oled2::planeMuxCommands
+- `oled2::muxLowUsed` :784 [device] — **called by** oled2::buildStreams, oled2::lowMapWithPark, oled2::lowRestoreNeeded, oled2::rowText, oled2::rowVisible, oled2::sessionStart, oled2::startLineWaitUs
+- `oled2::lowRestoreNeeded` :786 [device] — **calls** oled2::muxLowUsed, oled2::planeMapMoved · **called by** oled2::planeMuxCommands
+- `oled2::lowMapWithPark` :787 [device] — **calls** oled2::muxLowUsed, oled2::planeMapMoved · **called by** oled2::lowMuxCommands, oled2::sessionStart
+- `oled2::baseStartLine` :798 [device] — **called by** oled2::lowMuxCommands, oled2::rowText, oled2::sessionStart
+- `oled2::lowMuxCommands` :799 [device] — **calls** oled2::baseStartLine, oled2::lowMapWithPark · **called by** oled2::buildStreams, oled2::present
+- `oled2::lowStartLine` :807 [device] — **called by** oled2::lowRestoreCommands, oled2::sessionStart
+- `oled2::muxHighCmd` :818 [device] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::planeOffset` :820 [device] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::planeStartLine` :824 [device] — **calls** oled2::muxHighOf · **called by** oled2::planeMuxCommands, oled2::rowText, oled2::sessionStart, oled2::setupCommands
+- `oled2::lowRestoreCommands` :833 [device] — **calls** oled2::lowStartLine, oled2::planeOffsetMoved · **called by** oled2::buildStreams, oled2::present
+- `oled2::planeMuxCommands` :843 [device] — **calls** oled2::lowRestoreNeeded, oled2::muxHighCmd, oled2::planeMapPerPlane, oled2::planeOffset, oled2::planeOffsetMoved, oled2::planeStartLine · **called by** oled2::buildStreams, oled2::present
+- `oled2::startLineDelayUs` :860 [device] — **calls** oled2::refreshEstimateHz · **called by** oled2::parkwGapUs, oled2::sessionStart, oled2::startLineWaitUs
+- `oled2::releasePage` :869 [device] — **called by** oled2::buildStreams, oled2::present, oled2::rowAdjust, oled2::rowText
+- `oled2::parkwGapUs` :875 [device] — **calls** oled2::startLineDelayUs · **called by** oled2::buildStreams, oled2::present, oled2::sessionStart, oled2::startLineWaitUs
+- `oled2::parkwShowUs` :882 [device] — **calls** oled2::muxHighMax, oled2::planeUsOf, oled2::refreshEstimateHz · **called by** oled2::buildStreams, oled2::parkwShowUs, oled2::present
+- `oled2::parkwShowUs` :890 [device] — **calls** oled2::parkwShowUs · **called by** oled2::buildStreams, oled2::sessionStart
+- `oled2::startLineWaitUs` :891 [device] — **calls** oled2::muxLowUsed, oled2::parkwGapUs, oled2::startLineDelayUs · **called by** oled2::buildStreams, oled2::present, oled2::rowText, oled2::sessionStart
+- `oled2::settingsClamp` :897 [device] — **calls** oled2::i2cClockHz, oled2::i2cClockTop, oled2::settingsDefault, oled2::spiClockIndexFor · **called by** oled2::gameplayHeapReserve, oled2::sessionStart, oled2::settingsLoad
+- `oled2::setupCommands` :922 [device] — **calls** oled2::muxHighCmd, oled2::muxHighOf, oled2::planeOffset, oled2::planeStartLine · **called by** oled2::sessionCommands
+- `oled2::ssd1306CommandLen` :939 [device] — **called by** oled2::setupChunkLen
+- `oled2::setupChunkLen` :948 [device] — **calls** oled2::ssd1306CommandLen · **called by** oled2::sendSetup
+- `oled2::sessionCommands` :957 [device] — **calls** oled2::setupCommands · **called by** oled2::sendSetup
+- `oled2::refreshEstimateHz` :965 [device] — **called by** oled2::refreshEstimateHz, oled2::rowText, oled2::sessionStart
+- `oled2::refreshEstimateHz` :969 [device] — **calls** oled2::muxHighMax, oled2::refreshEstimateHz · **called by** oled2::parkwShowUs, oled2::rowText, oled2::startLineDelayUs
+- `oled2::showMaskFor` :974 [device] — **called by** oled2::buildStreams, oled2::present, oled2::rowAdjust, oled2::rowText
+- `oled2::pageRow` :993 [device] — **called by** oled2::rowMuxHigh, oled2::rowOpenTarget
+- `oled2::rowMuxHigh` :994 [device] — **calls** oled2::pageRow
+- `oled2::rowPage` :995 [device] — **called by** menuO2SettingRow, oled2::demoInput, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowRepeats, oled2::rowStep, oled2::rowText, oled2::rowVisible
+- `oled2::rowPageItem` :996 [device] — **called by** oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowRepeats, oled2::rowText
+- `oled2::rowOpensPage` :997 [device] — **called by** oled2::rowOpenTarget
+- `oled2::rowOpenTarget` :1000 [device] — **calls** oled2::pageRow, oled2::rowOpensPage, oled2::rowPage, oled2::rowPageItem · **called by** menuO2SettingRow, oled2::demoInput
+- `oled2::rowVisible` :1007 [device] — **calls** oled2::muxLowUsed, oled2::rowPage · **called by** oled2::demoInput, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::menuRowCount, oled2::rowStep
+- `oled2::rowStep` :1018 [device] — **calls** oled2::rowPage, oled2::rowVisible · **called by** menuO2SettingRow, oled2::demoInput
+- `oled2::planeTimeText` :1024 [device] — **calls** oled2::copyP · **called by** oled2::rowText
+- `oled2::hzShort` :1030 [device] — **called by** oled2::rowText
+- `oled2::rowText` :1037 [device] — **calls** 26: oled2::adjSigned, oled2::appendP, oled2::baseStartLine, oled2::copyP, oled2::hzShort, oled2::i2cClockHz, oled2::muxHighCmd, oled2::muxHighMin, oled2::muxHighMixed, oled2::muxHighOf, oled2::muxLowUsed, oled2::planeOffset, oled2::planeStartLine, oled2::planeTimeOwn, oled2::planeTimeText, oled2::refreshEstimateHz, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::showMaskFor, oled2::spiClockHz, oled2::startLineWaitUs, oled2::transportAsync, oled2::transportForFamily, ... (query for all) · **called by** menuBuildItems, menuO2SettingRow, oled2::demoDrawInto, oled2::demoInput, oled2::labLogRow
+- `oled2::rowRepeats` :1156 [device] — **calls** oled2::rowPage, oled2::rowPageItem · **called by** menuCursorRepeats, oled2::demoInput
+- `oled2::contrastStep` :1161 [device] — **called by** oled2::rowAdjust
+- `oled2::rowAdjust` :1162 [device] — **calls** oled2::Settings::operator=, oled2::contrastStep, oled2::i2cClockHz, oled2::i2cClockTop, oled2::muxHoldStep, oled2::planeTimeStep, oled2::planeTimeStepOf, oled2::releasePage, oled2::rowPage, oled2::rowPageItem, oled2::settingsDefault, oled2::showMaskFor, oled2::spiClockIndexFor, oled2::transportAsync, oled2::transportForFamily, oled2::transportSpi · **reads** oled2::fast_family · **takes address** oled2::Settings::operator=, oled2::rowAdjust::(lambda at /tmp/msc/tools/../firmware/minespclone/oled_2bit_core.h:1164:15)::operator() · **called by** menuO2SettingRow, oled2::demoInput
+
+## `firmware/minespclone/oled_2bit_i2s.h` · 1 `#if` ranges not taken
+
+- `oled2::i2s::SlotMap::setDefault` :50 [device] — no calls or globals
+- `oled2::i2s::halfCode` :53 [device] — **called by** oled2::i2s::Transcoder::emit
+- `oled2::i2s::Words::build` :57 [device] — no calls or globals
+- `oled2::i2s::Words::word` :67 [device] — **called by** oled2::i2s::Transcoder::idleWord, oled2::i2s::Transcoder::put
+- `oled2::i2s::Transcoder::reset` :86 [device] — no calls or globals
+- `oled2::i2s::Transcoder::avail` :87 [device] — no calls or globals
+- `oled2::i2s::Transcoder::pop` :88 [device] — no calls or globals
+- `oled2::i2s::Transcoder::idleWord` :90 [device] — **calls** oled2::i2s::Words::word
+- `oled2::i2s::Transcoder::put` :91 [device] — **calls** oled2::i2s::Words::word · **called by** oled2::i2s::Transcoder::emit
+- `oled2::i2s::Transcoder::emit` :92 [device] — **calls** oled2::i2s::Transcoder::put, oled2::i2s::halfCode · **called by** oled2::i2s::Transcoder::flushPending, oled2::i2s::Transcoder::push
+- `oled2::i2s::Transcoder::push` :104 [device] — **calls** oled2::i2s::Transcoder::emit · **called by** oled2::i2s::pushStreamByte
+- `oled2::i2s::Transcoder::flushPending` :117 [device] — **calls** oled2::i2s::Transcoder::emit
+- `oled2::i2s::pushStreamByte` :121 [device] — **calls** oled2::i2s::Transcoder::push
+- `oled2::i2s::slotOfPulse` :134 [device] — no calls or globals
+- `oled2::i2s::probeLag` :155 [device] — no calls or globals
+- `oled2::i2s::dividersFor` :166 [device] — **calls** oled2::i2s::Dividers::Dividers
+- `oled2::i2s::idleFramesFor` :179 [device] — no calls or globals
+
+## `firmware/minespclone/physics.h`
+
+- `engineStepPhysics` :3 — **calls** cloudDriftStep, cosf, floorf, hypotf, shiftWorldRing, sinf, sqrtf, tanf, traceCrosshairRay, update3DChunkStreamingTick, worldGetVoxel, worldSetVoxel, worldShiftLineHi, worldShiftLineLo · **reads** active_world_d, active_world_w, player, stream_budget_index, stream_steps_per_tick, vertical_sweep · **writes** player · **takes address** engineStepPhysics::(lambda at /tmp/msc/tools/../firmware/minespclone/physics.h:23:19)::operator(), player · **called by** labStepAnalog, updatePlayer
+
+## `firmware/minespclone/platform_flash.h` · 4 `#if` ranges not taken
+
+- `platformStrcmpP` :34 — **calls** strcmp · **called by** MscRouteTable::find
+- `platformFlashCopy` :36 — **calls** strncpy · **called by** 66: FilesUpload::fail, MemRowList::next, MinespcloneDiag::stageName, MinespcloneDiag::storageContextName, MinespcloneDiag::storageOperationName, deviceOledScreens::renderConnect, deviceOledScreens::renderKeyboard, deviceOledScreens::renderScan, deviceOledScreens::renderSplash, drawSplashScreen, filesServiceOps, logconv::dropTmp, logconv::tmpPath, memViewBuild, memViewDrawMenuTft, memViewPrintPage, memViewTitle, menuBuildItems, menuLogRenderSavedFile, menuLogStartSession, menuRenderDiagFinish, menuResFeatureVal, menuTitleForState, mlEraseConfirm, ... (query for all)
+
+## `firmware/minespclone/px1.h` · 1 `#if` ranges not taken
+
+- `px1::windowLog2` :51 [device] — **called by** px1::fileHeader
+- `px1::fileHeader` :53 [device] — **calls** px1::windowLog2 · **called by** logconv::openNext, menuLogStartSession, px1bench::openRun
+- `px1::Layout::forWindow` :84 [device] — **calls** px1::Layout::Layout · **called by** px1::Decoder::begin, px1::EncoderCore::attach
+- `px1::Layout::shortMaxDist` :89 [device] — **called by** px1::EncoderCore::shortOk, px1::EncoderCore::usableLen
+- `px1::Layout::shortMaxLen` :90 [device] — **called by** px1::EncoderCore::shortOk, px1::EncoderCore::usableLen
+- `px1::Lru::reset` :97 [device] — **called by** px1::Decoder::begin, px1::EncoderCore::reset
+- `px1::Lru::find` :99 [device] — **called by** px1::EncoderCore::emitLiterals, px1::Lru::touch
+- `px1::Lru::touch` :110 [device] — **calls** px1::Lru::find · **called by** px1::Decoder::emit, px1::EncoderCore::emitLiterals, px1::EncoderCore::encodeBlock
+- `px1::PairList::d` :123 [device] — **called by** px1::Decoder::startOp, px1::EncoderCore::encodeBlock
+- `px1::PairList::l` :124 [device] — **called by** px1::Decoder::startOp, px1::EncoderCore::encodeBlock
+- `px1::PairList::reset` :125 [device] — **called by** px1::Decoder::begin, px1::EncoderCore::reset
+- `px1::PairList::touch` :126 [device] — **called by** px1::Decoder::startLz, px1::EncoderCore::encodeBlock
+- `px1::countBits` :137 [device] — **called by** px1::EncoderCore::emitLiterals, px1::EncoderCore::encodeBlock, px1::EncoderCore::longCost
+- `px1::vlqGroups` :138 [device] — **called by** px1::BitWriter::vlq, px1::EncoderCore::longCost
+- `px1::BitWriter::begin` :142 [device] — **called by** px1::EncoderCore::encodeBlock
+- `px1::BitWriter::put` :143 [device] — **called by** px1::BitWriter::align, px1::BitWriter::count, px1::BitWriter::vlq, px1::EncoderCore::emitLiterals, px1::EncoderCore::emitRaw, px1::EncoderCore::encodeBlock
+- `px1::BitWriter::align` :150 [device] — **calls** px1::BitWriter::put · **called by** px1::EncoderCore::encodeBlock
+- `px1::BitWriter::count` :151 [device] — **calls** px1::BitWriter::put · **called by** px1::EncoderCore::emitLiterals, px1::EncoderCore::emitRaw, px1::EncoderCore::encodeBlock
+- `px1::BitWriter::vlq` :157 [device] — **calls** px1::BitWriter::put, px1::vlqGroups · **called by** px1::EncoderCore::encodeBlock
+- `px1::EncoderCore::tableBytes` :184 [device] — **called by** px1::EncoderCore::attach, px1::EncoderCore::reset, px1::EncoderCore::storageBytes
+- `px1::EncoderCore::storageBytes` :186 [device] — **calls** px1::EncoderCore::tableBytes · **called by** logPx1WriterBytesFor, logPx1WriterBytesOf
+- `px1::EncoderCore::attach` :189 [device] — **calls** px1::EncoderCore::tableBytes, px1::Layout::forWindow, px1::Layout::operator= · **takes address** px1::Layout::operator= · **called by** logconv::openNext, menuLogStartSession, px1::Encoder::reset, px1bench::openRun
+- `px1::EncoderCore::reset` :194 [device] — **calls** px1::EncoderCore::tableBytes, px1::Lru::reset, px1::PairList::reset · **called by** logconv::openNext, menuLogStartSession, px1::Encoder::reset, px1bench::openRun
+- `px1::EncoderCore::space` :198 [device] — **called by** FilesBundle::fill, FilesPx1Download::fill, logconv::emitText, menuLogRecordWrite, px1::EncoderCore::append, px1bench::stepRun
+- `px1::EncoderCore::append` :199 [device] — **calls** px1::EncoderCore::space · **called by** logconv::emitText, menuLogRecordWrite, px1bench::stepRun
+- `px1::EncoderCore::setFor` :203 [device] — **called by** px1::EncoderCore::findMatch, px1::EncoderCore::insertUpTo
+- `px1::EncoderCore::insertUpTo` :207 [device] — **calls** px1::EncoderCore::setFor · **called by** px1::EncoderCore::encodeBlock
+- `px1::EncoderCore::lenAt` :217 [device] — **called by** px1::EncoderCore::encodeBlock, px1::EncoderCore::findMatch
+- `px1::EncoderCore::scanWords` :224 [device] — **calls** __builtin_assume_aligned · **takes address** px1::EncoderCore::scanWords::(lambda at /tmp/msc/tools/../firmware/minespclone/px1.h:231:18)::operator() · **called by** px1::EncoderCore::findMatch
+- `px1::EncoderCore::findMatch` :255 [device] — **calls** px1::EncoderCore::lenAt, px1::EncoderCore::scanWords, px1::EncoderCore::setFor · **called by** px1::EncoderCore::encodeBlock
+- `px1::EncoderCore::shortOk` :280 [device] — **calls** px1::Layout::shortMaxDist, px1::Layout::shortMaxLen · **called by** px1::EncoderCore::encodeBlock, px1::EncoderCore::lzCost
+- `px1::EncoderCore::longCost` :282 [device] — **calls** px1::countBits, px1::vlqGroups · **called by** px1::EncoderCore::encodeBlock, px1::EncoderCore::lzCost
+- `px1::EncoderCore::usableLen` :285 [device] — **calls** px1::Layout::shortMaxDist, px1::Layout::shortMaxLen · **called by** px1::EncoderCore::encodeBlock
+- `px1::EncoderCore::lzCost` :290 [device] — **calls** px1::EncoderCore::longCost, px1::EncoderCore::shortOk · **called by** px1::EncoderCore::lzGain
+- `px1::EncoderCore::lzGain` :294 [device] — **calls** px1::EncoderCore::lzCost · **called by** px1::EncoderCore::encodeBlock
+- `px1::EncoderCore::emitRaw` :295 [device] — **calls** px1::BitWriter::count, px1::BitWriter::put · **called by** px1::EncoderCore::emitLiterals, px1::EncoderCore::encodeBlock
+- `px1::EncoderCore::emitLiterals` :301 [device] — **calls** px1::BitWriter::count, px1::BitWriter::put, px1::EncoderCore::emitRaw, px1::Lru::Lru, px1::Lru::find, px1::Lru::touch, px1::countBits · **called by** px1::EncoderCore::encodeBlock
+- `px1::EncoderCore::encodeBlock` :317 [device] — **calls** px1::BitWriter::BitWriter, px1::BitWriter::align, px1::BitWriter::begin, px1::BitWriter::count, px1::BitWriter::put, px1::BitWriter::vlq, px1::EncoderCore::emitLiterals, px1::EncoderCore::emitRaw, px1::EncoderCore::findMatch, px1::EncoderCore::insertUpTo, px1::EncoderCore::lenAt, px1::EncoderCore::longCost, px1::EncoderCore::lzGain, px1::EncoderCore::shortOk, px1::EncoderCore::usableLen, px1::Lru::Lru, px1::Lru::operator=, px1::Lru::touch, px1::PairList::PairList, px1::PairList::d, px1::PairList::l, px1::PairList::operator=, px1::PairList::touch, px1::countBits · **takes address** px1::Lru::operator=, px1::PairList::operator= · **called by** FilesBundle::fill, FilesPx1Download::fill, logconv::emitText, logconv::service, menuLogPx1Drain, px1bench::encodeAndWrite
+- `px1::Encoder::reset` :413 [device] — **calls** px1::EncoderCore::attach, px1::EncoderCore::reset · **called by** filesApiBundle, filesApiDownload
+- `px1::Decoder::begin` :435 [device] — **calls** px1::Layout::forWindow, px1::Layout::operator=, px1::Lru::reset, px1::PairList::reset · **takes address** px1::Layout::operator= · **indirect** via px1::Decoder::rd · **called by** LogReader::restart, filesUploadBody
+- `px1::Decoder::readBit` :446 [device] — **indirect** via px1::Decoder::rd · **called by** px1::Decoder::bits, px1::Decoder::readCount, px1::Decoder::readVlq
+- `px1::Decoder::bits` :454 [device] — **calls** px1::Decoder::readBit · **called by** px1::Decoder::get, px1::Decoder::readCount, px1::Decoder::readVlq, px1::Decoder::startOp
+- `px1::Decoder::readCount` :455 [device] — **calls** px1::Decoder::bits, px1::Decoder::readBit · **called by** px1::Decoder::startOp
+- `px1::Decoder::readVlq` :456 [device] — **calls** px1::Decoder::bits, px1::Decoder::readBit · **called by** px1::Decoder::startOp
+- `px1::Decoder::emit` :457 [device] — **calls** px1::Lru::touch · **called by** px1::Decoder::get
+- `px1::Decoder::nextBlock` :461 [device] — **indirect** via px1::Decoder::rd · **called by** px1::Decoder::get
+- `px1::Decoder::startLz` :471 [device] — **calls** px1::PairList::touch · **called by** px1::Decoder::startOp
+- `px1::Decoder::startOp` :475 [device] — **calls** px1::Decoder::bits, px1::Decoder::readCount, px1::Decoder::readVlq, px1::Decoder::startLz, px1::PairList::d, px1::PairList::l · **called by** px1::Decoder::get
+- `px1::Decoder::get` :509 [device] — **calls** px1::Decoder::bits, px1::Decoder::emit, px1::Decoder::nextBlock, px1::Decoder::startOp · **called by** LogReader::fetch, filesUploadBlock
+
+## `firmware/minespclone/region.h` · 5 `#if` ranges not taken
+
+- `regionstore::key` :8 — **called by** labStoredChunk, readStoredSubchunk, saveOneDirtySubChunk, verifyPendingSave
+- `regionstore::regionCoord` :9 — **called by** regionstore::path, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk
+- `regionstore::path` :10 — **calls** regionstore::regionCoord, snprintf · **called by** labStoredChunk, readStoredSubchunk, saveOneDirtySubChunk, verifyPendingSave, worldLogRegionAccess
+- `regionstore::variant` :11 — **called by** labStoredChunk, regionstore::append, regionstore::baseLookup, regionstore::compact, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, worldLogRegionAccess
+- `regionstore::parseRegionPath` :12 — **calls** strcmp, strrchr, strtol · **called by** regionstore::collectDirtyRegionVisitor, regionstore::compact, regionstore::compactWorld, regionstore::countDirtyVisitor, regionstore::nearestDirtyVisitor, saveDiscoveryVisitor, saveMapBuildVisitor
+- `regionstore::readRecord` :21 [device] — **calls** platformFileRead, regionstore::checksum, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader · **takes address** platformYield · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
+- `regionstore::readRecord` :21 [lab] — **calls** platformFileRead, regionstore::checksum, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader · **takes address** platformYield · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
+- `regionstore::decode` :22 — **calls** memset, voxelcodec::decode · **takes address** platformYield · **called by** labStoredChunk, regionstore::compact, regionstore::scanDetailedImpl
+- `regionstore::cacheStorage` :35 (global) [lab] — **read by** regionstore::cache
+- `regionstore::cache` :39 (global) — **read by** regionstore::findCache, regionstore::indexDirty, regionstore::resizeCache · **written by** regionstore::invalidateCache, regionstore::resizeCache · **address taken by** regionstore::findCache, regionstore::indexDirty
+- `regionstore::cacheCapacity` :40 (global) — **read by** regionstore::cacheBytes, regionstore::configuredCache, regionstore::ensureCache, regionstore::findCache, regionstore::indexDirty, regionstore::invalidateCache, regionstore::resizeCache · **written by** regionstore::resizeCache
+- `regionstore::cacheReuse` :42 (global) — **read by** regionstore::configuredCache, regionstore::indexDirty · **written by** regionstore::resizeCache
+- `regionstore::cacheBytes` :43 — **reads** regionstore::cacheCapacity · **called by** broadcastTelemetry, memViewBuild, menuLogSelectionHint, regionstore::resizeCache, serviceAdmin
+- `regionstore::resizeCache` :45 — **calls** memset, regionstore::cacheBytes · **reads** regionstore::cache, regionstore::cacheCapacity · **writes** regionstore::cache, regionstore::cacheCapacity, regionstore::cacheReuse · **called by** loadConfig, maEnCache, regionstore::ensureCache, serviceAdmin
+- `regionstore::ensureCache` :56 — **calls** regionstore::resizeCache · **reads** regionstore::cacheCapacity · **called by** regionstore::indexDirty
+- `regionstore::configuredCache` :57 — **reads** regionstore::cacheCapacity, regionstore::cacheReuse · **called by** maEnCache, menuLogSelectionHint, mvEnCache, saveConfig, serviceAdmin
+- `regionstore::cacheStats` :58 (global) — **read by** broadcastTelemetry, regionstore::indexDirty, regionstore::scanDetailed · **written by** regionstore::indexDirty, regionstore::scanDetailed
+- `regionstore::clockAge` :59 (global) — **read by** regionstore::indexDirty · **written by** regionstore::indexDirty
+- `regionstore::samePath` :60 — **called by** regionstore::findCache
+- `regionstore::invalidateCache` :61 — **reads** regionstore::cacheCapacity · **writes** regionstore::cache · **called by** deleteSavedWorldSlot, regionstore::indexDirty
+- `regionstore::findCache` :62 — **calls** regionstore::samePath · **reads** regionstore::cache, regionstore::cacheCapacity · **takes address** regionstore::cache · **called by** regionstore::indexDirty, regionstore::invalidatePath, regionstore::scanDetailedImpl
+- `regionstore::invalidatePath` :63 — **calls** regionstore::findCache · **called by** regionstore::compact
+- `regionstore::regionReadScratch` :70 (global) — **read by** regionstore::indexDirty, regionstore::snapshotMapStatuses
+- `regionstore::regionReadScratchBusy` :71 (global) — **read by** regionstore::indexDirty, regionstore::snapshotMapStatuses
+- `regionstore::RegionScratchLock::RegionScratchLock` :76 — **called by** regionstore::indexDirty, regionstore::snapshotMapStatuses
+- `regionstore::RegionScratchLock::~RegionScratchLock` :77 — no calls or globals
+- `regionstore::compactWorkspaceBusy` :93 (global) — **read by** regionstore::CompactWorkspaceLease::CompactWorkspaceLease · **written by** regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::CompactWorkspaceLease::~CompactWorkspaceLease
+- `regionstore::CompactWorkspaceLease::CompactWorkspaceLease` :97 — **calls** malloc · **reads** regionstore::compactWorkspaceBusy · **writes** regionstore::compactWorkspaceBusy · **called by** regionstore::compact
+- `regionstore::CompactWorkspaceLease::~CompactWorkspaceLease` :103 — **calls** free · **writes** regionstore::compactWorkspaceBusy
+- `regionstore::CompactWorkspaceLease::acquired` :106 — **called by** regionstore::compact
+- `regionstore::indexDirty` :110 — **calls** File::operator bool, PlatformFile::operator bool, memset, platformExists, platformFileClose, platformFileRead, platformFileSize, platformOpen, platformYield, regionstore::RegionScratchLock::RegionScratchLock, regionstore::checksum, regionstore::ensureCache, regionstore::findCache, regionstore::invalidateCache, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader, strncpy · **reads** regionstore::cache, regionstore::cacheCapacity, regionstore::cacheReuse, regionstore::cacheStats, regionstore::clockAge, regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **writes** regionstore::cacheStats, regionstore::clockAge · **takes address** platformYield, regionstore::cache · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::append, regionstore::dirtyLookup, regionstore::mapFileStatuses
+- `regionstore::dirtyLookup` :135 — **calls** File::operator bool, PlatformFile::operator bool, platformFileClose, platformFileSeek, platformOpen, regionstore::indexDirty, regionstore::readRecord · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::latest, regionstore::scanDetailedImpl
+- `regionstore::snapshotLookup` :142 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileRead, platformFileSeek, platformFileSize, platformOpen, regionstore::read32, regionstore::readRecord · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::baseLookup, regionstore::compact, regionstore::scanDetailedImpl
+- `regionstore::baseLookup` :143 — **calls** platformExists, regionstore::snapshotLookup, regionstore::variant · **called by** regionstore::latest
+- `regionstore::scanDetailedImpl` :149 — **calls** platformExists, regionstore::Record::Record, regionstore::decode, regionstore::dirtyLookup, regionstore::findCache, regionstore::snapshotLookup, regionstore::variant · **called by** regionstore::scanDetailed, regionstore::scanImpl
+- `regionstore::scanImpl` :169 — **calls** regionstore::scanDetailedImpl
+- `regionstore::scanDetailed` :170 — **calls** platformMicros, regionstore::scanDetailedImpl · **reads** regionstore::cacheStats · **writes** regionstore::cacheStats · **called by** readStoredSubchunk, regionstore::scan, saveOneDirtySubChunk, verifyPendingSave
+- `regionstore::scan` :174 — **calls** regionstore::scanDetailed · **called by** labStorageTest
+- `regionstore::snapshotMapStatuses` :177 — **calls** File::operator bool, PlatformFile::operator bool, memset, platformExists, platformFileClose, platformFileRead, platformFileSeek, platformFileSize, platformOpen, platformYield, regionstore::RegionScratchLock::RegionScratchLock, regionstore::read32, regionstore::readRecord · **reads** regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::mapFileStatuses
+- `regionstore::mapFileStatuses` :193 — **calls** memset, platformExists, regionstore::indexDirty, regionstore::snapshotMapStatuses, regionstore::variant · **called by** regionstore::mapRecordStatus, saveMapBuildVisitor, saveMapPaintRegionRecords
+- `regionstore::mapRecordStatus` :206 — **calls** regionstore::mapFileStatuses
+- `regionstore::lastCompactDeferred` :212 (global) — **read by** regionstore::compactWorld · **written by** regionstore::compact
+- `regionstore::lastCompactNeedBytes` :213 (global) — **read by** regionstore::compact, saveFullWorldStateToFlashImpl · **written by** regionstore::compact
+- `regionstore::lastAppendFail` :218 (global) — **read by** saveOneDirtySubChunk · **written by** regionstore::append
+- `regionstore::appendFailName` :219 — **called by** saveOneDirtySubChunk
+- `regionstore::append` :224 — **calls** File::operator bool, MinespcloneDiag::setStorageContext, PlatformFile::operator bool, platformFileClose, platformFileSize, platformFileTruncate, platformFileWrite, platformFinishWrite, platformOpen, platformYield, regionstore::Record::Record, regionstore::encodeRecord, regionstore::indexDirty, regionstore::variant · **writes** regionstore::lastAppendFail · **takes address** platformYield · **indirect** via platformOpen ( d , "a" ), platformOpen ( d , "r+" ) · **called by** labStorageTest, saveOneDirtySubChunk
+- `regionstore::latest` :252 — **calls** regionstore::baseLookup, regionstore::dirtyLookup · **called by** labStoredChunk, regionstore::compact
+- `regionstore::compactColumnMaskFromTable` :253 — **calls** regionstore::read32 · **called by** regionstore::compact
+- `regionstore::compact` :264 — **calls** 30: File::operator bool, MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStorageContext, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, PlatformFile::operator bool, flashguard::freeBytes, flashguard::probe, memset, platformExists, platformFileWrite, platformFinishWrite, platformOpen, platformRemove, platformRename, platformYield, regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::CompactWorkspaceLease::acquired, regionstore::compactColumnMaskFromTable, regionstore::decode, regionstore::invalidatePath, ... (query for all) · **reads** ESP, regionstore::lastCompactNeedBytes · **writes** regionstore::lastCompactDeferred, regionstore::lastCompactNeedBytes · **indirect** via platformOpen ( w . temp , "w" ), regionstore::compact::progress · **called by** labStorageTest, regionstore::compactOneRegion
+- `regionstore::countDirtyVisitor` :342 — **calls** regionstore::parseRegionPath
+- `regionstore::dirtyRegionCount` :345 — **calls** platformVisitRegionFiles · **takes address** regionstore::countDirtyVisitor · **called by** regionstore::compactWorld, saveFullWorldStateToFlashImpl
+- `regionstore::nearestDirtyVisitor` :347 — **calls** memcpy, regionstore::parseRegionPath, strcmp, strlen, textCopy
+- `regionstore::nextDirtyNearest` :355 — **calls** platformVisitRegionFiles, strcpy, strlen · **takes address** regionstore::nearestDirtyVisitor · **called by** regionstore::compactWorld
+- `regionstore::regionDistanceSquared` :363 — **called by** regionstore::collectDirtyRegionVisitor
+- `regionstore::dirtyRegionLess` :369 — **called by** regionstore::dirtyRegionSiftDown
+- `regionstore::dirtyRegionSiftDown` :374 — **calls** regionstore::DirtyRegionRef::DirtyRegionRef, regionstore::DirtyRegionRef::operator=, regionstore::dirtyRegionLess · **takes address** regionstore::DirtyRegionRef::operator= · **called by** regionstore::sortDirtyRegionRefs
+- `regionstore::sortDirtyRegionRefs` :382 — **calls** regionstore::DirtyRegionRef::DirtyRegionRef, regionstore::DirtyRegionRef::operator=, regionstore::dirtyRegionSiftDown · **takes address** regionstore::DirtyRegionRef::operator= · **called by** regionstore::compactWorld
+- `regionstore::collectDirtyRegionVisitor` :390 — **calls** regionstore::parseRegionPath, regionstore::regionDistanceSquared
+- `regionstore::compactOneRegion` :396 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, platformYield, regionstore::compact, snprintf · **reads** ESP · **indirect** via regionstore::compactOneRegion::progress · **called by** regionstore::compactWorld
+- `regionstore::compactWorld` :410 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, free, malloc, platformFreeHeap, platformVisitRegionFiles, regionstore::compactOneRegion, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, regionstore::parseRegionPath, regionstore::sortDirtyRegionRefs · **reads** ESP, regionstore::lastCompactDeferred · **takes address** regionstore::collectDirtyRegionVisitor · **indirect** via regionstore::compactWorld::shouldStop · **called by** saveFullWorldStateToFlashImpl
+
+## `firmware/minespclone/render_output.h` · 1 `#if` ranges not taken
+
+- `outputModeFromV1` :41 — **called by** loadConfig
+- `render_style` :43 (global) — **read by** applyOutputMode, cloudsActive, deviceRenderViewport, edgeDiffers, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderSky, renderStripsSpecialized, renderStyleHit, sweepColumn, sweepShadePal, traceRaySpecialized · **written by** applyOutputMode, edgeBegin
+- `oled_dither` :44 (global) — **read by** applyOutputMode, oledGameplayPixelsImpl · **written by** applyOutputMode
+- `output_mode` :45 (global) — **read by** applyOutputMode, maDpOutput, mvDpOutput, saveConfig, uiTrace · **written by** applyOutputMode, loadConfig, maDpOutput, outputModeSelectForDisplay
+- `output_mode_saved_oled` :46 (global) — **read by** outputModeSelectForDisplay, saveConfig · **written by** loadConfig, saveConfig
+- `output_mode_saved_tft` :46 (global) — **read by** outputModeSelectForDisplay, saveConfig · **written by** loadConfig, saveConfig
+- `oled_brightness` :47 (global) — **read by** maDpBright, mvDpBright, oledGameplayPixelsImpl, saveConfig · **written by** loadConfig, maDpBright
+- `oled_invert` :48 (global) — **read by** maDpInvert, mvDpInvert, oledGameplayPixelsImpl, saveConfig · **written by** loadConfig, maDpInvert
+- `outputModeName` :57 — **calls** platformReadByte · **reads** output_on_oled · **called by** mvDpOutput, uiTrace
+- `fs_err` :69 (global) — **read by** fsRelease, memViewBuild, oledGameplayPixelsImpl · **written by** fsRelease, oledGameplayPixelsImpl
+- `fs_last_y` :70 (global) — **written by** fsRelease · **address taken by** oledGameplayPixelsImpl
+- `fsRelease` :71 — **calls** free · **reads** fs_err · **writes** fs_err, fs_last_y · **called by** applyOutputMode
+- `applyOutputMode` :75 — **calls** edgeRelease, fsRelease · **reads** oled_dither, output_mode, output_on_oled, render_style · **writes** oled_dither, output_mode, render_style · **called by** maDpOutput, outputModeSelectForDisplay
+- `outputModeSelectForDisplay` :97 — **calls** applyOutputMode · **reads** output_mode_saved_oled, output_mode_saved_tft, output_on_oled · **writes** output_mode · **called by** appSetup, loadConfig
+- `styleRgb565` :103 — **called by** renderStyleHit, styleBlockColor, styleGray565, styleHeat
+- `styleGray565` :106 — **calls** styleRgb565 · **called by** renderStyleHit
+- `styleBlockColor` :121 — **calls** platformReadByte, styleRgb565 · **called by** renderStyleHit, styleEdgeHit
+- `styleBlockGray` :127 — **called by** renderStyleHit
+- `styleHeat` :132 — **calls** styleRgb565 · **called by** renderStyleHit
+- `renderStyleHit` :143 — **calls** styleBlockColor, styleBlockGray, styleGray565, styleHeat, styleRgb565 · **reads** output_on_oled, render_style · **called by** sweepShadePal, traceRaySpecialized
+- `style_hit_key` :177 (global) — **read by** edgePixel · **written by** renderStripsSpecialized, styleEdgeHit
+- `style_hit_dist` :178 (global) — **read by** edgePixel · **written by** renderStripsSpecialized, styleEdgeHit
+- `edge_key` :179 (global) — **read by** edgeBegin, edgePixel, edgeRelease, memViewBuild · **written by** edgeBegin, edgePixel, edgeRelease, edgeSkyRow
+- `edge_dist` :180 (global) — **read by** edgeBegin, edgeRelease, memViewBuild · **written by** edgeBegin, edgePixel, edgeRelease, edgeSkyRow
+- `edge_have_prev` :181 (global) — **read by** edgePixel · **written by** edgeBegin, edgeSkyRow, renderStripsSpecialized
+- `styleFaceKey` :183 — **called by** styleEdgeHit
+- `stylePlaneOf` :188 — **called by** edgeDiffers
+- `styleEdgeHit` :194 — **calls** styleBlockColor, styleFaceKey · **reads** output_on_oled · **writes** style_hit_dist, style_hit_key · **called by** traceRaySpecialized
+- `edgeDiffers` :200 — **calls** stylePlaneOf · **reads** render_style · **called by** edgePixel
+- `edgeRelease` :203 — **calls** free · **reads** edge_dist, edge_key · **writes** edge_dist, edge_key · **called by** applyOutputMode, edgeBegin
+- `edgeBegin` :208 — **calls** edgeRelease, malloc · **reads** edge_dist, edge_key · **writes** edge_dist, edge_have_prev, edge_key, render_style · **called by** renderStripsSpecialized
+- `edgePixel` :217 — **calls** edgeDiffers · **reads** edge_have_prev, edge_key, style_hit_dist, style_hit_key · **writes** edge_dist, edge_key · **called by** renderStripsSpecialized
+- `edgeSkyRow` :226 — **writes** edge_dist, edge_have_prev, edge_key · **called by** renderStripsSpecialized
+
+## `firmware/minespclone/renderer.h` · 90 `#if` ranges not taken
+
+- `render_prof` :9 (global) [device] — **read by** oledGameTimingReport, oledGameplayPixels, renderVerticalSweep, sweepColumn · **written by** oledGameplayPixels, renderVerticalSweep, sweepColumn
+- `AtlasByteRow::operator[]` :21 — no calls or globals
+- `AtlasTable::operator[]` :27 — no calls or globals
+- `AtlasTable::ptr` :28 — **called by** labNativeDiagnostic, labTexture, texelRead
+- `atlasGrassGreen` :37 — **calls** hash2d · **called by** atlasSidePixel, atlasTopPixel
+- `atlasDirtBase` :40 — **calls** hash2d · **called by** atlasSidePixel, atlasTopPixel
+- `atlasIntegerSqrt` :43 — **calls** atlasIntegerSqrt · **called by** atlasIntegerSqrt, atlasWoodRing
+- `atlasAbsFromSeven` :46 — **called by** atlasWoodRing
+- `atlasWoodRing` :47 — **calls** atlasAbsFromSeven, atlasIntegerSqrt · **called by** atlasWoodTopPixel
+- `atlasWoodTopPixel` :51 — **calls** atlasWoodRing · **called by** atlasTopPixel
+- `atlasEdge` :58 — **called by** atlasCactusTopPixel, atlasGlassPixel
+- `atlasGlassPixel` :59 — **calls** atlasEdge · **called by** atlasSidePixel
+- `atlasCactusSidePixel` :65 — **calls** hash2d · **called by** atlasSidePixel
+- `atlasCactusTopPixel` :68 — **calls** atlasEdge, hash2d · **called by** atlasTopPixel
+- `atlasSidePixel` :72 — **calls** atlasCactusSidePixel, atlasDirtBase, atlasGlassPixel, atlasGrassGreen, hash2d · **called by** atlasTopPixel, makeAtlasSideRow
+- `atlasTopPixel` :90 — **calls** atlasCactusTopPixel, atlasDirtBase, atlasGrassGreen, atlasSidePixel, atlasWoodTopPixel · **called by** makeAtlasTopRow
+- `makeAtlasSideRow` :103 — **calls** atlasSidePixel
+- `makeAtlasTopRow` :107 — **calls** atlasTopPixel
+- `makeAtlasSide` :111 — **calls** AtlasIndexSequence::AtlasIndexSequence · **template calls** 2 unresolved
+- `makeAtlasTop` :115 — **calls** AtlasIndexSequence::AtlasIndexSequence · **template calls** 2 unresolved
+- `palette_lut` :123 (global) — **read by** blendSkyFog, labNativeDiagnostic, labTexture, memViewBuild, renderSky, sweepShadePal, traceRaySpecialized · **written by** initTexturesAndPalette
+- `texel_cache_ways` :142 (global) — **read by** maRnTexCache, mvRnTexCache, saveConfig, texelCacheApply · **written by** loadConfig, maRnTexCache, texelCacheApply
+- `texel_cache_live_ways` :143 (global) — **read by** texelCacheApply, texelCacheReset, texelCacheSlow · **written by** texelCacheApply
+- `texel_cache_word` :144 (global) — **read by** texelCacheApply, texelCacheSlow, texelRead · **written by** texelCacheApply, texelCacheSlow
+- `texel_cache_tag` :145 (global) — **read by** texelCacheApply, texelCacheReset, texelCacheSlow, texelRead · **written by** texelCacheApply, texelCacheSlow
+- `texelCacheBytes` :152 — **called by** mvRnTexCache, texelCacheApply
+- `texelCacheReset` :153 — **calls** memset · **reads** texel_cache_live_ways, texel_cache_tag · **called by** initTexturesAndPalette, texelCacheApply
+- `texelCacheApply` :158 — **calls** free, malloc, platformLog, platformLogImpl_P, texelCacheBytes, texelCacheReset · **reads** texel_cache_live_ways, texel_cache_tag, texel_cache_ways, texel_cache_word · **writes** texel_cache_live_ways, texel_cache_tag, texel_cache_ways, texel_cache_word · **called by** initTexturesAndPalette, maRnTexCache
+- `texelCacheSlow` :179 — **calls** platformReadByte · **reads** texel_cache_live_ways, texel_cache_tag, texel_cache_word · **writes** texel_cache_tag, texel_cache_word · **called by** texelRead
+- `texelRead` :202 — **calls** AtlasTable::ptr, platformReadByte, texelCacheSlow · **reads** texel_cache_tag, texel_cache_word · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, sweepShade, traceRaySpecialized
+- `renderSky` :218 — **reads** palette_lut, render_style · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, sweepColumn, traceRaySpecialized
+- `sky_cloud_mode` :234 (global) — **read by** cloudSky, cloudSkyRow, cloudsActive, labSkyClouds, maRnClouds, mvRnClouds, saveConfig, sweepColumn · **written by** labSkyClouds, loadConfig, maRnClouds
+- `cloudLattice` :241 — **calls** hash2d · **called by** cloudCoarse, cloudFine
+- `cloudLerp` :242 — **called by** cloudCoarse, cloudFine
+- `cloudCoarse` :244 — **calls** cloudLattice, cloudLerp · **called by** cloudMapRow
+- `cloudFine` :249 — **calls** cloudLattice, cloudLerp · **called by** cloudMapRow
+- `cloudMapRow` :255 — **calls** cloudCoarse, cloudFine, cloudMapRow · **called by** cloudMapRow, makeCloudMap
+- `makeCloudMap` :261 — **calls** cloudMapRow · **indirect** via CloudMap { { cloudMapRow ( int ( I ) ) ... } }
+- `cloud_face_shade` :266 (global) — **read by** cloudChannel
+- `base_rgb_cloud` :267 (global) — **read by** cloudChannel
+- `cloudRgb565` :268 — **called by** cloudFadeEntry
+- `cloudChannel` :271 — **reads** base_rgb_cloud, cloud_face_shade · **called by** cloudFadeEntry
+- `cloudFadeEntry` :274 — **calls** cloudChannel, cloudRgb565 · **called by** makeCloudFade
+- `makeCloudFade` :280 — **calls** cloudFadeEntry · **indirect** via CloudFade { { cloudFadeEntry ( int ( I ) ) ... } }
+- `cloud_row_t` :282 (global) — **read by** renderStripsSpecialized, traceRaySpecialized · **written by** labTraceRay, renderStripsSpecialized, traceCrosshairRay
+- `cloud_thick_t` :283 (global) — **read by** cloudSkyFancy · **written by** cloudSetThick
+- `cloud_origin_x` :284 (global) — **read by** cloudSky, cloudSkyRow, cloudSkyRowFancy, sweepColumn · **written by** cloudFrameSetup
+- `cloud_origin_z` :284 (global) — **read by** cloudSky, cloudSkyRow, cloudSkyRowFancy, sweepColumn · **written by** cloudFrameSetup
+- `cloud_drift_x` :289 (global) — **read by** cloudDriftStep, cloudFrameSetup · **written by** cloudDriftStep
+- `cloudDriftStep` :290 — **reads** cloud_drift_x · **writes** cloud_drift_x · **called by** engineStepPhysics
+- `cloudsActive` :296 — **reads** render_style, sky_cloud_mode · **called by** labTraceRay, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, traceCrosshairRay
+- `cloudFrameSetup` :297 — **reads** cloud_drift_x, stream_offset_x, stream_offset_z · **writes** cloud_origin_x, cloud_origin_z · **called by** engineRenderViewport, labTraceRay, traceCrosshairRay
+- `cloudSetThick` :305 — **writes** cloud_thick_t · **called by** cloudRayT, sweepColumn
+- `cloudRayT` :307 — **calls** cloudSetThick · **reads** active_world_h · **called by** labTraceRay, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, traceCrosshairRay
+- `cloudCell` :317 — **calls** platformReadWord · **called by** cloudSky, cloudSkyFancy, sweepColumn
+- `cloudShade` :320 — **calls** platformReadWord · **called by** cloudSky, cloudSkyFancy, cloudSkyRow, sweepColumn
+- `cloudSkyFancy` :328 — **calls** cloudCell, cloudShade · **reads** cloud_thick_t · **called by** cloudSky, cloudSkyRowFancy
+- `cloudSky` :358 — **calls** cloudCell, cloudShade, cloudSkyFancy · **reads** cloud_origin_x, cloud_origin_z, sky_cloud_mode · **called by** sweepColumn, traceRaySpecialized
+- `cloudSkyRowFancy` :366 — **calls** cloudSkyFancy · **reads** cloud_origin_x, cloud_origin_z · **called by** cloudSkyRow
+- `cloudSkyRow` :373 — **calls** cloudShade, cloudSkyRowFancy, platformReadWord · **reads** cloud_origin_x, cloud_origin_z, sky_cloud_mode · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized
+- `strip_buf` :393 (global) — **read by** memViewBuild, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep · **written by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep
+- `render_pixels_open` :397 (global) — **read by** renderPixels, renderPixelsClose · **written by** renderPixels, renderPixelsClose
+- `renderPixels` :398 — **calls** platformBeginPixels, platformPixels · **reads** render_pixels_open · **writes** render_pixels_open · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep
+- `renderPixelsClose` :402 — **calls** platformEndPixels · **reads** render_pixels_open · **writes** render_pixels_open · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep
+- `rgb565` :409 — **called by** appSetup, convStackTft, drawSplashScreen, initTexturesAndPalette, memTftColor, memViewDrawBodyTft, memViewDrawMenuTft, menuDescriptionApplySgr, menuDescriptionBasicColor, menuDescriptionIndexedColor, menuRenderConsole, menuRenderDescription, menuTftHeader, renderLogConvTft, renderMemDiagTft, renderMenuPageTft, renderServerStatsDisplay, renderWifiManagerTft, saveUiColor, tftGrassBlock
+- `base_rgb` :417 (global) — **read by** initTexturesAndPalette, palette888
+- `initTexturesAndPalette` :432 — **calls** rgb565, texelCacheApply, texelCacheReset · **reads** base_rgb · **writes** palette_lut · **called by** appSetup, labInit
+- `hddaEmptySize` :473 — **calls** labCount · **called by** hddaChunkEmptySize
+- `hddaChunkEmptySize` :484 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, hddaEmptySize, inlineSlabMask, labCount · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA, traceRaySpecialized
+- `cubeCount8` :504 — **called by** cubeExit8, hddaSkipCube
+- `cubeExit8` :512 — **calls** cubeCount8 · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `cubeAdvance` :530 — **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `hddaSkipCube` :537 — **calls** cubeCount8 · **called by** traceRaySpecialized
+- `blendSkyFog` :599 — **reads** cfg, palette_lut · **called by** sweepShadePal, traceRaySpecialized
+- `glassFaceHidden` :622 — **calls** worldGetVoxel · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized
+- `labLongRays` :632 — **reads** cfg · **called by** rayAxisDelta, rayAxisNext, rayAxisStart, renderStripsSpecialized, traceCrosshairRay, traceRaySpecialized
+- `rayAxisDelta` :635 — **calls** labLongRays · **called by** labTraceRay, renderStripsSpecialized, traceCrosshairRay, traceRaySpecialized
+- `rayAxisStart` :643 — **calls** labLongRays · **called by** labTraceRay, renderStripsSpecialized, traceCrosshairRay, traceRaySpecialized
+- `rayAxisNext` :651 — **calls** labLongRays · **called by** traceRaySpecialized
+- `traceRaySpecialized` :656 — **calls** blendSkyFog, chunkInline, chunkVoxel, cloudSky, getRingColumn, glassFaceHidden, hddaChunkEmptySize, hddaSkipCube, labCount, labLongRays, labRayEvent, rayAxisDelta, rayAxisNext, rayAxisStart, renderSky, renderStyleHit, resColumnUnknown, resNoteFirstUnknown, resNoteHole, resTouchSlot, styleEdgeHit, texelRead · **reads** active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cloud_row_t, nativeActive, palette_lut, prof, rayCapture, rayHitAxis, rayStepsUsed, rayTexturePal, render_style, render_yhi, render_ylo, renderer_mode, sweep_diagnostics, sweep_stats, unknown_fog · **writes** prof, sweep_stats · **called by** labTraceRay, traceCrosshairRay
+- `traceCrosshairRay` :853 — **calls** cloudFrameSetup, cloudRayT, cloudsActive, labLongRays, rayAxisDelta, rayAxisStart, traceRaySpecialized · **reads** cfg, renderer_mode · **writes** cloud_row_t · **called by** engineStepPhysics
+- `render_row_lo` :877 (global) — **read by** oled2::gameBody, renderOledWorld, renderRowStart, sweepColumn · **written by** oled2::gameBody, renderOledWorld
+- `render_row_hi` :878 (global) — **read by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, sweepColumn · **written by** oled2::gameBody, renderOledWorld
+- `renderRowStart` :879 — **reads** render_row_lo · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized
+- `renderStripsSpecialized` :888 — **calls** cloudRayT, cloudSkyRow, cloudsActive, edgeBegin, edgePixel, edgeSkyRow, labLongRays, platformYield, rayAxisDelta, rayAxisStart, renderPixels, renderPixelsClose, renderRowStart, renderSky · **reads** active_world_h, bench_active, bench_warmup, cloud_row_t, prof, render_row_hi, render_style, render_yhi, render_ylo, renderer_mode, strip_buf · **writes** cloud_row_t, edge_have_prev, prof, strip_buf, style_hit_dist, style_hit_key · **template calls** 2 unresolved · **called by** engineRenderViewport
+- `sweep_slope` :974 (global) — **read by** memViewBuild, renderVerticalSweep, sweepColumn · **written by** renderVerticalSweep
+- `sweep_inv_slope` :975 (global) — **read by** memViewBuild, renderVerticalSweep, sweepColumn · **written by** renderVerticalSweep
+- `sweepOccupancy` :977 — **calls** __builtin_ctz, chunkVertical · **called by** sweepColumn
+- `sweepRange` :989 — **called by** sweepColumn
+- `reciprocalRefine` :1018 — **called by** reciprocalNoDiv
+- `reciprocalNoDiv` :1025 — **calls** __builtin_clz, platformReadWord, reciprocalRefine · **called by** sweepDelta
+- `sweepDelta` :1042 — **calls** reciprocalNoDiv · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn
+- `sweepShadePal` :1061 — **calls** blendSkyFog, renderStyleHit · **reads** cfg, palette_lut, render_style · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, sweepShade
+- `sweepShade` :1071 — **calls** sweepShadePal, texelRead
+- `sweepAdvance` :1081 — **called by** sweepColumn
+- `sweepChunkY` :1086 — **calls** __builtin_ctz, chunkCoarse · **called by** sweepColumn
+- `sweepColumn` :1106 — **calls** 32: MockEsp::getCycleCount, __builtin_clz, __builtin_ctz, __builtin_popcount, chunkVoxel, cloudCell, cloudSetThick, cloudShade, cloudSky, getRingColumn, glassFaceHidden, labNativeHit, labSweepPending, labSweepWord, platformYield, renderSky, resColumnUnknownRows, resNoteFirstUnknown, resNoteHole, resTouchColumn, sweepAdvance, sweepChunkY, sweepDelta, sweepOccupancy, ... (query for all) · **reads** ESP, active_world_d, active_world_h, active_world_w, cloud_origin_x, cloud_origin_z, nativeActive, nativeColumn, nativeRays, output_on_oled, plane_width, render_prof, render_row_hi, render_row_lo, render_style, sky_cloud_mode, sweep_diagnostics, sweep_inv_slope, sweep_slope, sweep_stats, unknown_fog · **writes** nativeRays, render_prof, sweep_stats · **called by** renderVerticalSweep
+- `renderVerticalSweep` :1361 — **calls** MockEsp::getCycleCount, abs, cloudRayT, cloudsActive, platformYield, renderPixels, renderPixelsClose, sweepColumn, tanf · **reads** ESP, cfg, lcd_interlace_phase, nativeActive, nativeColumn, output_on_oled, render_prof, strip_buf, sweepTraceAxis, sweepTraceIndex, sweep_inv_slope, sweep_slope · **writes** render_prof, strip_buf, sweep_inv_slope, sweep_slope · **called by** engineRenderViewport, labSweepTraceSlice
+- `planeVoxelKey` :1418 — **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::pos` :1449 [lab] — **called by** PlaneScopedCarry::blockKey
+- `PlaneScopedCarry::blockIndex` :1452 [lab] — **called by** PlaneEdgeHistory::material, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::material, PlaneScopedCarry::rememberMaterial
+- `PlaneScopedCarry::chunkIndex` :1455 [lab] — **reads** active_cols_xz · **called by** PlaneEdgeHistory::empty, PlaneEdgeHistory::rememberEmpty, PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::proofIndex` :1462 [lab] — **called by** PlaneEdgeHistory::empty, PlaneEdgeHistory::rememberEmpty, PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::octant` :1463 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::cube2` :1464 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::voxel` :1465 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::begin` :1466 [lab] — **template calls** 1 unresolved · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::blockKey` :1475 [lab] — **calls** PlaneScopedCarry::pos · **called by** PlaneScopedCarry::material, PlaneScopedCarry::rememberMaterial
+- `PlaneScopedCarry::material` :1478 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::blockKey · **called by** PlaneEdgeHistory::material, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::rememberMaterial` :1482 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::blockKey · **called by** PlaneEdgeHistory::rememberMaterial, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::empty` :1485 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::cube2, PlaneScopedCarry::octant, PlaneScopedCarry::proofIndex, PlaneScopedCarry::voxel · **called by** PlaneEdgeHistory::empty, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::rememberEmpty` :1496 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::cube2, PlaneScopedCarry::octant, PlaneScopedCarry::proofIndex, PlaneScopedCarry::voxel · **template calls** 1 unresolved · **called by** PlaneEdgeHistory::rememberEmpty, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeRowCarry` :1513 (global) [lab] — **read by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::empty` :1523 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::empty, PlaneScopedCarry::proofIndex · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::material` :1528 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::material · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::rememberEmpty` :1532 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::proofIndex, PlaneScopedCarry::rememberEmpty · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::rememberMaterial` :1541 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::rememberMaterial · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeEdgeHistory` :1546 (global) [lab] — **read by** labPlaneCache, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeHostCacheMode` :1549 (global) [lab] — **read by** labPlaneCache, renderPlaneSweepAoS, renderPlaneSweepSoA · **written by** labPlaneCache
+- `planeEdgeRevision` :1551 [lab] — **calls** chunkBinaryTag, chunkInline, getRingColumn, resColumnUnknown, resTouchSlot · **reads** active_world_h, planeSlotRevision · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `plane_lanesSoA` :1588 (global) — **read by** planeLaneView, preparePlaneLanesSoA, releasePlaneLanesSoA, renderPlaneSweepSoA · **written by** preparePlaneLanesSoA, releasePlaneLanesSoA
+- `plane_lane_capacitySoA` :1589 (global) — **read by** preparePlaneLanesSoA, releasePlaneLanesSoA, renderPlaneSweepSoA · **written by** preparePlaneLanesSoA, releasePlaneLanesSoA
+- `planeLaneView` :1590 — **called by** planeLaneView
+- `planeLaneView` :1594 — **calls** planeLaneView · **reads** plane_lanesSoA · **indirect** via planeLaneView < 128 > ( plane_lanesSoA ), planeLaneView < 16 > ( plane_lanesSoA ), planeLaneView < 32 > ( plane_lanesSoA ), planeLaneView < 4 > ( plane_lanesSoA ), planeLaneView < 64 > ( plane_lanesSoA ), planeLaneView < 8 > ( plane_lanesSoA ) · **called by** renderPlaneSweepSoA
+- `releasePlaneLanesSoA` :1605 — **reads** plane_lane_capacitySoA, plane_lanesSoA · **writes** plane_lane_capacitySoA, plane_lanesSoA · **called by** preparePlaneLanes, preparePlaneLanesSoA, releasePlaneLanes
+- `preparePlaneLanesSoA` :1618 — **calls** PlaneLaneStorage::PlaneLaneStorage, releasePlaneLanesSoA, validPlaneWidth · **reads** plane_lane_capacitySoA, plane_lanesSoA · **writes** plane_lane_capacitySoA, plane_lanesSoA · **called by** preparePlaneLanes
+- `plane_lanesAoS` :1644 (global) — **read by** preparePlaneLanesAoS, releasePlaneLanesAoS, renderHorizontalSweep, renderPlaneSweepAoS · **written by** preparePlaneLanesAoS, releasePlaneLanesAoS
+- `plane_lane_capacityAoS` :1645 (global) — **read by** preparePlaneLanesAoS, renderHorizontalSweep, renderPlaneSweepAoS · **written by** preparePlaneLanesAoS, releasePlaneLanesAoS
+- `releasePlaneLanesAoS` :1647 — **reads** plane_lanesAoS · **writes** plane_lane_capacityAoS, plane_lanesAoS · **called by** preparePlaneLanes, preparePlaneLanesAoS, releasePlaneLanes
+- `preparePlaneLanesAoS` :1654 — **calls** PlaneLane::PlaneLane, releasePlaneLanesAoS, validPlaneWidth · **reads** plane_lane_capacityAoS, plane_lanesAoS · **writes** plane_lane_capacityAoS, plane_lanesAoS · **called by** preparePlaneLanes
+- `releasePlaneLanes` :1665 — **calls** releasePlaneLanesAoS, releasePlaneLanesSoA · **called by** appLoop, handleCameraCommand, releaseWorldMemoryAfterSave
+- `preparePlaneLanes` :1666 — **calls** preparePlaneLanesAoS, preparePlaneLanesSoA, releasePlaneLanesAoS, releasePlaneLanesSoA · **reads** renderer_mode · **called by** appLoop, labPlaneTraceSlice, labRender, oled2::gameWorldBegin
+- `PlaneMask::operator bool` :1670 — no calls or globals
+- `PlaneMask::set` :1671 — no calls or globals
+- `PlaneMask::clear` :1672 — no calls or globals
+- `PlaneMask::test` :1673 — no calls or globals
+- `PlaneMask::pop` :1674 — **calls** __builtin_ctz
+- `planeSelectAxis` :1681 — no calls or globals
+- `renderPlaneSweepSoA` :1696 — **calls** 44: CubeExit::CubeExit, PlaneEdgeHistory::empty, PlaneEdgeHistory::material, PlaneEdgeHistory::rememberEmpty, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::begin, PlaneScopedCarry::empty, PlaneScopedCarry::material, PlaneScopedCarry::rememberEmpty, PlaneScopedCarry::rememberMaterial, __builtin_popcount, abs, chunkInline, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, cubeAdvance, cubeExit8, getRingColumn, glassFaceHidden, hddaChunkEmptySize, labCount, labNativeHit, ... (query for all) · **reads** 27: active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, cubeHistogram, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, planeEdgeHistory, planeHostCacheMode, planeRowCarry, plane_lane_capacitySoA, plane_lanesSoA, plane_width, prof, rayCapture, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, ... (query for all) · **writes** bench_render_failed, cubeHistogram, prof, strip_buf, sweep_stats · **indirect** via planeLaneView ( width ) · **template calls** 22 unresolved · **called by** engineRenderViewport
+- `renderPlaneSweepAoS` :2054 — **calls** 43: CubeExit::CubeExit, PlaneEdgeHistory::empty, PlaneEdgeHistory::material, PlaneEdgeHistory::rememberEmpty, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::begin, PlaneScopedCarry::empty, PlaneScopedCarry::material, PlaneScopedCarry::rememberEmpty, PlaneScopedCarry::rememberMaterial, __builtin_popcount, abs, chunkInline, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, cubeAdvance, cubeExit8, getRingColumn, glassFaceHidden, hddaChunkEmptySize, labCount, labNativeHit, ... (query for all) · **reads** 27: active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, cubeHistogram, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, planeEdgeHistory, planeHostCacheMode, planeRowCarry, plane_lane_capacityAoS, plane_lanesAoS, plane_width, prof, rayCapture, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, ... (query for all) · **writes** bench_render_failed, cubeHistogram, prof, strip_buf, sweep_stats · **template calls** 22 unresolved · **called by** engineRenderViewport
+- `engineRenderViewport` :2416 — **calls** MinespcloneDiag::setStageQuiet, cloudFrameSetup, cosf, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, resFrameBegin, resFrameEnd, sinf, worldNowMs · **reads** cfg, lcd_interlace_phase, plane_width, player, renderer_mode, vertical_sweep · **writes** lcd_interlace_phase · **called by** deviceRenderViewport, labPlaneTraceSlice, labRender
+
+## `firmware/minespclone/renderer_hsweep.h` · 9 `#if` ranges not taken
+
+- `hsweepAdvance` :10 — **called by** renderHorizontalSweep
+- `hsweepRunCount` :20 — **called by** renderHorizontalSweep
+- `hsHostCacheMode` :56 (global) [lab] — **read by** hsSetHostCacheMode, labHSweepCache, renderHorizontalSweep · **written by** hsSetHostCacheMode
+- `hsGather4` :70 — **called by** hsBuildTile, hsColMask
+- `hsRowMask` :73 — **called by** renderHorizontalSweep
+- `hsColMask` :76 — **calls** hsGather4 · **called by** renderHorizontalSweep
+- `hsBuildTile` :80 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkYMask, getRingColumn, hsGather4, resColumnUnknown, resTouchSlot · **reads** active_sub_y · **called by** hsReuseEdge, renderHorizontalSweep
+- `hsEdgeTiles` :138 (global) — **read by** hsInvalidateAll, hsInvalidateSlot, hsReuseEdge
+- `hsEdgeVictim` :139 (global) — **read by** hsInvalidateAll, hsReuseEdge · **written by** hsReuseEdge
+- `hsTouchedSlots` :140 (global) — **read by** hsInvalidateAll, hsInvalidateSlot, hsReuseEdge · **written by** hsInvalidateSlot, hsReuseEdge
+- `hsHistoryUsed` :141 (global) — **read by** hsInvalidateAll · **written by** hsInvalidateAll, hsReuseEdge
+- `hsCanonicalSeen` :142 (global) — **read by** hsReuseEdge · **written by** hsInvalidateAll, hsReuseEdge
+- `hsInvalidateAll` :144 — **calls** memset · **reads** hsEdgeTiles, hsEdgeVictim, hsHistoryUsed, hsTouchedSlots · **writes** hsCanonicalSeen, hsHistoryUsed · **called by** hsSetHostCacheMode, poolResetFree
+- `hsInvalidateSlot` :150 [device] — **reads** hsEdgeTiles, hsTouchedSlots · **writes** hsTouchedSlots · **called by** chunkBumpRevision, poolTake, subchunkStore
+- `hsInvalidateSlot` :150 [lab] — **reads** hsEdgeTiles, hsTouchedSlots · **writes** hsTouchedSlots · **called by** chunkBumpRevision, poolTake, subchunkStore
+- `hsRowTiles` :158 (global) [lab] — **read by** renderHorizontalSweep
+- `hsSetHostCacheMode` :159 [lab] — **calls** hsInvalidateAll · **reads** hsHostCacheMode · **writes** hsHostCacheMode · **called by** labHSweepCache
+- `hsTileIndex` :163 — **called by** hsReuseEdge
+- `hsEdgeIdentity` :167 — **calls** chunkBinaryTag, chunkInline, resColumnUnknown · **reads** active_sub_y · **called by** hsReuseEdge
+- `hsReuseEdge` :176 — **calls** chunkYMask, getRingColumn, hsBuildTile, hsEdgeIdentity, hsTileIndex, resTouchSlot · **reads** hsCanonicalSeen, hsEdgeTiles, hsEdgeVictim, hsTouchedSlots · **writes** hsCanonicalSeen, hsEdgeVictim, hsHistoryUsed, hsTouchedSlots · **called by** renderHorizontalSweep
+- `renderHorizontalSweep` :219 — **calls** 28: HSTile::HSTile, __builtin_clz, __builtin_ctz, __builtin_popcount, abs, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, glassFaceHidden, hsBuildTile, hsColMask, hsReuseEdge, hsRowMask, hsweepAdvance, hsweepRunCount, labCount, labNativeHit, platformYield, renderPixels, renderPixelsClose, renderRowStart, renderSky, resAddHoles, ... (query for all) · **reads** active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, hsHostCacheMode, hsRowTiles, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, plane_lane_capacityAoS, plane_lanesAoS, prof, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, sweep_diagnostics, sweep_stats, unknown_fog · **writes** bench_render_failed, prof, strip_buf, sweep_stats · **takes address** renderHorizontalSweep::(lambda at /tmp/msc/tools/../firmware/minespclone/renderer_hsweep.h:234:14)::operator() · **called by** engineRenderViewport
+
+## `firmware/minespclone/residency.h` · 10 `#if` ranges not taken
+
+- `res_metrics` :41 (global) — **read by** memViewBuild, resAddHoles, resFrameEnd, resNoteHole, resNoteShift, resReport, resReset, resShiftEdgeMissing, resStreamTickEnd · **written by** resAddHoles, resFrameBegin, resNoteHole, resReset
+- `res_touched` :43 (global) — **read by** memViewBuild, resFrameBegin, resFrameEnd, resReset, resTouchSlot, resTouchedCount · **written by** resTouchSlot
+- `res_seen` :51 (global) — **read by** resFrameEnd, resReset, resSeenTurn, resSlotLoaded, resSlotSeen · **written by** resSlotLoaded
+- `res_fresh` :57 (global) — **read by** resSeenTurn, resSlotFresh, resSlotLoaded · **written by** resGuardSyncFor, resSlotLoaded
+- `res_seen_cur` :58 (global) — **read by** resFrameEnd, resSeenTurn, resSlotLoaded · **written by** resReset, resSeenTurn
+- `res_seen_frames` :58 (global) — **read by** resFrameEnd · **written by** resFrameEnd, resReset, resSeenTurn
+- `res_seen_turn_ms` :59 (global) — **read by** resFrameEnd, resStreamTickEnd · **written by** resReset, resSeenTurn
+- `resSeenTurn` :60 — **calls** memset · **reads** res_fresh, res_seen, res_seen_cur · **writes** res_seen_cur, res_seen_frames, res_seen_turn_ms · **called by** resFrameEnd, resStreamTickEnd
+- `window_bitmap_bytes` :76 (global) — **read by** resEvictedTick, resFrameBegin, resFrameEnd, resGuardSync, resNoteShift, resReset, worldApplyViewDistance, worldInstallWindow · **written by** worldInstallWindow, worldReleaseWindow
+- `window_columns` :76 (global) — **read by** chunkFailResetAll, resReset, resSummaryStep, streamOrderPrepare, worldInstallWindow · **written by** worldInstallWindow, worldReleaseWindow
+- `res_evicted` :77 (global) — **read by** resEvictedLately, resEvictedTick, resNoteEvicted, resNoteShift · **written by** resGuardSyncFor, resNoteEvicted
+- `res_evicted_cur` :78 (global) — **read by** resEvictedTick, resNoteEvicted · **written by** resEvictedTick, resGuardSyncFor, resReset
+- `res_evicted_turn_ms` :79 (global) — **read by** resEvictedTick · **written by** resEvictedTick, resReset
+- `resCell` :80 — **reads** active_cols_xz, active_sub_y · **called by** resEvictedLately, resNoteEvicted
+- `resEvictedTick` :82 — **calls** memset, resGuardSync · **reads** res_evicted, res_evicted_cur, res_evicted_turn_ms, window_bitmap_bytes · **writes** res_evicted_cur, res_evicted_turn_ms · **called by** update3DChunkStreamingImpl
+- `resNoteEvicted` :91 — **calls** resCell · **reads** active_cols_xz, active_sub_y, res_evicted, res_evicted_cur · **writes** res_evicted · **called by** evictFarthestSubChunk, evictForLoad
+- `resEvictedLately` :97 — **calls** resCell · **reads** res_evicted · **called by** update3DChunkStreamingImpl
+- `res_evict_dirty` :103 (global) — **read by** evictForLoad, resReport · **written by** evictForLoad, resReset
+- `res_evict_seen` :103 (global) — **read by** evictForLoad, resReport · **written by** evictForLoad, resReset
+- `res_evict_unseen` :103 (global) — **read by** evictForLoad, resReport · **written by** evictForLoad, resReset
+- `res_edge_presaves` :105 (global) — **read by** resReport, serviceDirtySaveQueue · **written by** resReset, serviceDirtySaveQueue
+- `res_shift_saves` :105 (global) — **read by** resReport, shiftWorldRingImpl · **written by** resReset, shiftWorldRingImpl
+- `unknown_fog` :108 (global) — **read by** labResFeatures, maRnUnknown, mvRnUnknown, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, resReport, saveConfig, sweepColumn, traceRaySpecialized · **written by** labResFeatures, loadConfig, maRnUnknown
+- `res_features` :125 (global) — **read by** evictForLoad, labResFeatures, loadConfig, loadSubChunkResultImpl, menuResFeatureFlip, menuResFeatureVal, resGuardSyncFor, saveConfig, serviceDirtySaveQueue, streamOrderClass, streamOrderPrepare, update3DChunkStreamingImpl, viewApplyConfig, viewReadConfig, worldApplyViewDistance, worldPlanViewDistance · **written by** labResFeatures, loadConfig, menuResFeatureFlip, viewApplyConfig, worldApplyViewDistance
+- `res_guard_memory` :130 (global) — **read by** resGuardSyncFor, resReset · **written by** resGuardSyncFor
+- `res_guard_bytes` :131 (global) — **read by** labChunkInspect, memViewBuild, resGuardSyncFor, resReset · **written by** resGuardSyncFor
+- `res_guard_failed` :132 (global) — **read by** resGuardSyncFor · **written by** resGuardSyncFor
+- `resGuardBytesFor` :133 — **called by** resGuardSyncFor, worldPlanViewDistance
+- `resGuardAllocate` :144 — **calls** browserGuardAllocate · **called by** resGuardSyncFor
+- `resGuardFree` :145 — **calls** browserGuardFree · **called by** resGuardSyncFor
+- `resGuardSyncFor` :147 — **calls** memset, platformLog, platformLogImpl_P, resGuardAllocate, resGuardBytesFor, resGuardFree · **reads** res_features, res_guard_bytes, res_guard_failed, res_guard_memory · **writes** res_evicted, res_evicted_cur, res_fresh, res_guard_bytes, res_guard_failed, res_guard_memory · **called by** resGuardSync, resetPoolAndGrid
+- `resGuardSync` :169 — **calls** resGuardSyncFor · **reads** window_bitmap_bytes · **called by** menuResFeatureFlip, resEvictedTick, resetPoolAndGrid, worldInstallWindow, worldReleaseWindow
+- `res_first_unknown` :173 (global) — **read by** memViewBuild, resFirstUnknownAt, resFrameBegin, resFrameEnd, resNoteFirstUnknown, resNoteShift, resReset, worldApplyViewDistance · **written by** resNoteFirstUnknown, worldInstallWindow, worldReleaseWindow
+- `res_first_unknown_count` :175 (global) — **read by** memViewBuild, resReport · **written by** resFrameEnd, resNoteShift, resReset, worldApplyViewDistance
+- `res_col_sum` :181 (global) — **read by** memViewBuild, resReset, resSummary, resSummaryCount, resSummaryStep · **written by** worldInstallWindow, worldReleaseWindow
+- `res_sum_key` :182 (global) — **read by** memViewBuild, resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare · **written by** resReset, resSummaryShift, resSummaryStep
+- `res_predicted` :183 (global) — **read by** loadSubChunkResultImpl, memViewBuild, resReport · **written by** loadSubChunkResultImpl, resReset
+- `res_class_loads` :190 (global) — **read by** memViewBuild, resReport, resReset, update3DChunkStreamingImpl · **written by** update3DChunkStreamingImpl
+- `resColumnUnknown` :197 — **reads** active_sub_y · **called by** hsBuildTile, hsEdgeIdentity, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resShiftEdgeMissing, traceRaySpecialized
+- `resColumnUnknownMask` :201 — **reads** active_sub_y · **called by** resColumnUnknownRows
+- `resColumnUnknownRows` :208 — **calls** resColumnUnknownMask · **called by** sweepColumn
+- `resNoteFirstUnknown` :214 — **reads** active_cols_xz, res_first_unknown · **writes** res_first_unknown · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized
+- `resFirstUnknownAt` :218 — **reads** active_cols_xz, res_first_unknown · **called by** chunkInspectCell, streamOrderClass
+- `resTouchSlot` :222 [device] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
+- `resTouchSlot` :222 [lab] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
+- `resSlotSeen` :225 [device] — **reads** res_seen · **called by** evictForLoad
+- `resSlotSeen` :225 [lab] — **reads** res_seen · **called by** evictForLoad
+- `resSlotLoaded` :228 [device] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `resSlotLoaded` :228 [lab] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `resSlotFresh` :234 [device] — **reads** res_fresh · **called by** evictForLoad
+- `resSlotFresh` :234 [lab] — **reads** res_fresh · **called by** evictForLoad
+- `resNoteHole` :238 — **reads** res_metrics · **writes** res_metrics · **called by** sweepColumn, traceRaySpecialized
+- `resAddHoles` :243 — **reads** res_metrics · **writes** res_metrics · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `resTouchColumn` :252 — **calls** __builtin_ctz, chunkInline, resTouchSlot · **called by** sweepColumn
+- `resFrameBegin` :258 — **calls** memset · **reads** res_first_unknown, res_touched, window_bitmap_bytes · **writes** res_metrics · **called by** engineRenderViewport, labDiagnostic
+- `resTouchedCount` :266 — **calls** __builtin_popcount · **reads** res_touched · **called by** resFrameEnd
+- `resFrameEnd` :272 — **calls** __builtin_popcount, resSeenTurn, resTouchedCount · **reads** player, res_first_unknown, res_metrics, res_seen, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_touched, window_bitmap_bytes · **writes** res_first_unknown_count, res_seen_frames · **called by** engineRenderViewport, labDiagnostic
+- `resShiftEdgeMissing` :316 — **calls** getRingColumn, resColumnUnknown · **reads** active_cols_xz, active_sub_y, res_metrics, stream_offset_x, stream_offset_z · **called by** resStreamTickEnd
+- `resStreamTickEnd` :330 — **calls** resSeenTurn, resShiftEdgeMissing · **reads** res_metrics, res_seen_turn_ms · **called by** update3DChunkStreaming
+- `resNoteShift` :351 — **calls** memset, resSummaryShift · **reads** res_evicted, res_first_unknown, res_metrics, stream_offset_x, stream_offset_z, window_bitmap_bytes · **writes** res_first_unknown_count · **called by** shiftWorldRingImpl
+- `resReset` :368 — **calls** ResidencyMetrics::operator=, memset · **reads** player, res_class_loads, res_col_sum, res_first_unknown, res_guard_bytes, res_guard_memory, res_metrics, res_seen, res_touched, window_bitmap_bytes, window_columns · **writes** res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_evicted_cur, res_evicted_turn_ms, res_first_unknown_count, res_metrics, res_predicted, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_shift_saves, res_sum_key · **takes address** ResidencyMetrics::operator= · **called by** resetPoolAndGrid
+- `resReport` :385 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, logAllowed, resSummaryCount · **reads** Serial, res_class_loads, res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_first_unknown_count, res_metrics, res_predicted, res_shift_saves, stream_order_view, unknown_fog · **called by** worldPoolDiagReport, worldPrintChunksStatus
+- `resSummary` :411 — **reads** active_cols_xz, res_col_sum, ring_origin_cx, ring_origin_cz · **called by** resPredictEmpty, resSummaryCount, resSummaryShift, resSummaryStep, streamOrderClass
+- `resSummaryKeyAt` :418 — **reads** active_cols_xz, active_sub_y, active_world_h, cfg, generatorVersion, worldSeed · **called by** resSummaryKey, resSummaryShift
+- `resSummaryKey` :427 — **calls** resSummaryKeyAt · **reads** ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare
+- `resComputeColumnSummary` :432 — **calls** cactusHeightAt, fieldSeed, hash2d, noiseCell, terrainHeight · **reads** active_world_h, cfg, generatorVersion · **indirect** via ResColumnSummary { ( uint8_t ) low , ( uint8_t ) top } · **called by** resSummaryStep
+- `resSummaryCount` :474 — **calls** resSummary · **reads** active_cols_xz, res_col_sum · **called by** memViewBuild, resReport
+- `resSummaryStep` :483 — **calls** ResColumnSummary::operator=, memset, resComputeColumnSummary, resSummary, resSummaryKey · **reads** active_cols_xz, res_col_sum, res_sum_key, stream_offset_x, stream_offset_z, window_columns · **writes** res_sum_key · **takes address** ResColumnSummary::operator= · **called by** update3DChunkStreamingImpl, worldPreloadSpawnArea
+- `resSummaryShift` :497 — **calls** resSummary, resSummaryKey, resSummaryKeyAt · **reads** active_cols_xz, res_sum_key, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_sum_key · **called by** resNoteShift
+- `resPredictEmpty` :511 — **calls** resSummary, resSummaryKey · **reads** res_sum_key · **called by** loadSubChunkResultImpl
+
+## `firmware/minespclone/route_table.h`
+
+- `MscRouteTable::add` :26 [device] — **called by** mscRoute
+- `MscRouteTable::find` :33 [device] — **calls** platformStrcmpP · **called by** MscRouter::canHandle, MscRouter::handleRequest
+- `msc_routes` :46 (global) [device] — **read by** MscRouter::canHandle, MscRouter::handleRequest, mscRoute
+- `mscRoute` :47 [device] — **calls** MscRouteTable::add · **reads** msc_routes · **called by** adminRoutes, fileRoutes, initWifiAndWebSocket
+
+## `firmware/minespclone/save_map.h`
+
+- `saveMapCeilDiv` :25 [lab] — **called by** saveMapLayout
+- `saveMapCeilDiv` :25 [device] — **called by** saveMapLayout
+- `saveMapLayout` :29 — **calls** SaveMapLayout::SaveMapLayout, saveMapCeilDiv · **called by** saveFullWorldStateToFlashImpl
+- `saveMapClear` :46 — no calls or globals
+- `saveMapGet` :50 — **called by** saveMapNextDiffRun
+- `saveMapSet` :59 — **called by** saveMapPaintChunkColumn
+- `saveMapNextDiffRun` :77 — **calls** saveMapGet
+- `saveMapChunkColumnRect` :97 — **called by** saveMapPaintChunkColumn, saveProgressPaintChunkColumn
+- `saveMapPaintChunkColumn` :117 — **calls** saveMapChunkColumnRect, saveMapSet · **indirect** via saveMapChunkColumnRect ( m , gx , gz )
+
+## `firmware/minespclone/server.h` · 4 `#if` ranges not taken
+
+- `DEFAULT_STA_SSID` :21 (global) [device] — unused here
+- `DEFAULT_STA_PASS` :22 (global) [device] — unused here
+- `AP_SSID` :23 (global) [device] — **read by** applyWifiConfig, pollWifiStatusAsync, wifiManagerConnectCandidate, wifiManagerStartScan
+- `AP_PASS` :24 (global) [device] — **read by** applyWifiConfig, pollWifiStatusAsync, wifiManagerConnectCandidate, wifiManagerStartScan
+- `http_server` :26 (global) [device] — **read by** initWifiAndWebSocket
+- `NET_HOSTNAME` :35 (global) [device] — **read by** netPortalApply, netPortalLanding
+- `net_portal_enabled` :36 (global) [device] — **read by** maWfPortal, mvWfPortal, netPortalApply, saveConfig · **written by** loadConfig, maWfPortal
+- `net_dns` :37 (global) [device] — **read by** netPortalApply, netPortalService
+- `net_dns_running` :38 (global) [device] — **read by** netPortalApply, netPortalForeignHost, netPortalService, tftNameLinkOk · **written by** netPortalApply
+- `net_mdns_running` :38 (global) [device] — **read by** netPortalApply, netPortalService, tftNameLinkOk · **written by** netPortalApply
+- `netPortalApply` :39 [device] — **calls** DNSServer::setErrorReplyCode, DNSServer::start, DNSServer::stop, MockMDNS::addService, MockMDNS::begin, MockMDNS::end, MockWiFi::getMode, MockWiFi::softAPIP, platformHeapTraceP, platformLogImpl_P · **reads** MDNS, NET_HOSTNAME, WiFi, net_dns, net_dns_running, net_mdns_running, net_portal_enabled · **writes** net_dns_running, net_mdns_running · **called by** applyWifiConfig, maWfPortal, pollWifiStatusAsync
+- `netPortalService` :59 [device] — **calls** DNSServer::processNextRequest, MockMDNS::update · **reads** MDNS, net_dns, net_dns_running, net_mdns_running · **called by** appLoop
+- `ws_server` :66 (global) [device] — **read by** appLoop, broadcastTelemetry, handleCameraCommand, initWifiAndWebSocket, platformLogImpl_P · **address taken by** initWifiAndWebSocket
+- `ws_console_capture` :67 (global) [device] — **written by** updatePlayer
+- `ws_ctrl` :85 (global) [device] — **read by** appLoop, appSetup, applyWifiConfig, broadcastTelemetry, dispatchSerialRemotePacket, menuLogSelectionHint, menuRenderConsole, menuStatusSync, netPortalForeignHost, netPortalLanding, onAsyncWsEvent, pollWifiStatusAsync, renderLcdWorld, renderOledMenuPage, renderOledWorld, renderServerStatsDisplay, serviceAdmin, tftNameLinkOk, updateMenuInput, updatePlayer, wifiManagerConnectCandidate · **written by** appLoop, applyWifiConfig, clearCameraInput, dispatchSerialRemotePacket, onAsyncWsEvent, pollWifiStatusAsync, startWorldFromMenu, stopWorldFromMenu, updatePlayer, wifiManagerConnectCandidate
+- `netPortalForeignHost` :92 [device] — **calls** AsyncWebServerRequest::host, String::c_str · **reads** net_dns_running, ws_ctrl · **called by** MscRouter::canHandle, MscRouter::handleRequest
+- `netPortalLanding` :103 [device] — **calls** AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::send, AsyncWebServerResponse::addHeader, String::String · **reads** NET_HOSTNAME, ws_ctrl · **called by** MscRouter::handleRequest
+- `applyWifiConfig` :518 [device] — **calls** IPAddress::operator[], MinespcloneDiag::setStage, MockWiFi::begin, MockWiFi::disconnect, MockWiFi::mode, MockWiFi::persistent, MockWiFi::setSleepMode, MockWiFi::softAP, MockWiFi::softAPIP, millis, netPortalApply, platformHeapTraceP, platformLogImpl_P, textCopy · **reads** AP_PASS, AP_SSID, WiFi, cfg, ws_ctrl · **writes** menu_dirty, menu_sync_req, ws_ctrl · **takes address** IPAddress::operator[] · **called by** initWifiAndWebSocket, maWfReconnect, menuWifiModePick, pollWifiStatusAsync, serviceAdmin, updateMenuInput, wifiManagerHandleInput
+- `pollWifiStatusAsync` :580 [device] — **calls** IPAddress::operator[], MockWiFi::localIP, MockWiFi::mode, MockWiFi::softAP, MockWiFi::softAPIP, MockWiFi::status, applyWifiConfig, millis, netPortalApply, platformLogImpl_P, saveConfig · **reads** AP_PASS, AP_SSID, WiFi, cfg, wifi_candidate_pending, wifi_candidate_ssid, wifi_password_input, ws_ctrl · **writes** cfg, menu_dirty, menu_sync_req, wifi_candidate_pending, wifi_manager_connect_state, wifi_password_input, wifi_ui_page, ws_ctrl · **takes address** IPAddress::operator[] · **called by** appLoop
+- `adminPending` :653 (global) [device] — **read by** queueAdmin, serviceAdmin
+- `adminBusy` :654 (global) [device] — **read by** queueAdmin · **written by** serviceAdmin
+- `adminStatus` :655 (global) [device] — **read by** adminRoutes, serviceAdmin
+- `adminResult` :656 (global) [device] — **read by** serviceAdmin · **written by** serviceAdmin
+- `queueAdmin` :657 [device] — **calls** AdminCommand::operator= · **reads** adminBusy, adminPending · **takes address** AdminCommand::operator= · **called by** adminRoutes, onAsyncWsEvent, updatePlayer
+- `serviceAdmin` :658 [device] — **calls** AdminCommand::operator=, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, applyWifiConfig, applyWorldPreset, millis, regionstore::cacheBytes, regionstore::configuredCache, regionstore::resizeCache, saveConfig, saveFullWorldStateToFlash, startWorldFromMenu, stopWorldFromMenu, viewRemotePoolAllowed, viewRequestedPool, viewSetRemotePool · **reads** ESP, adminPending, adminResult, adminStatus, app_state, bench_active, cfg, generatorVersion, worldSeed, ws_ctrl · **writes** adminBusy, adminResult, cfg, generatorVersion, menu_dirty, menu_sync_req, worldSeed · **takes address** AdminCommand::operator= · **called by** appLoop
+- `adminAuth` :704 [device] — **calls** AsyncWebServerRequest::authenticate, AsyncWebServerRequest::requestAuthentication · **called by** adminRoutes, fileRoutes, filesApiLogFlush, filesApiOpStatus, filesApiUpload, filesGate, filesUploadBody, initWifiAndWebSocket
+- `adminNumber` :706 [device] — **calls** AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** adminRoutes
+- `adminSeed` :707 [device] — **calls** AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** adminRoutes
+- `adminRoutes` :711 [device] — **calls** AsyncWebServerRequest::beginResponse, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasHeader, AsyncWebServerRequest::hasParam, AsyncWebServerRequest::send, AsyncWebServerRequest::send_P, AsyncWebServerResponse::addHeader, Param::value, String::String, String::c_str, String::length, String::operator==, adminAuth, adminNumber, adminRoutes::(lambda at /tmp/msc/tools/../firmware/minespclone/server.h:712:2)::operator void (*)(AsyncWebServerRequest *), adminRoutes::(lambda at /tmp/msc/tools/../firmware/minespclone/server.h:713:2)::operator void (*)(AsyncWebServerRequest *), adminRoutes::(lambda at /tmp/msc/tools/../firmware/minespclone/server.h:724:2)::operator void (*)(AsyncWebServerRequest *), adminSeed, mscRoute, queueAdmin · **reads** adminStatus · **takes address** String::operator== · **called by** initWifiAndWebSocket
+- `MscRouter::canHandle` :729 [device] — **calls** AsyncWebServerRequest::method, AsyncWebServerRequest::url, MscRouteTable::find, String::c_str, netPortalForeignHost · **reads** msc_routes
+- `MscRouter::handleRequest` :732 [device] — **calls** AsyncWebServerRequest::method, AsyncWebServerRequest::send, AsyncWebServerRequest::url, MscRouteTable::find, String::c_str, netPortalForeignHost, netPortalLanding · **reads** msc_routes · **indirect** via MscRouter::handleRequest::fn
+- `MscRouter::isRequestHandlerTrivial` :737 [device] — no calls or globals
+- `MscRouter::handleBody` :739 [device] — **calls** AsyncWebServerRequest::url, String::c_str, filesUploadBody
+- `msc_router` :743 (global) [device] — **address taken by** initWifiAndWebSocket
+- `onAsyncWsEvent` :745 [device] — **calls** AsyncWebSocket::count, AsyncWebSocketClient::text, BenchCamera::operator=, BenchRequest::operator=, deviceBenchWidthAllowed, deviceRendererAllowed, millis, queueAdmin, validPlaneWidth · **reads** bench_hold, bench_request, camera_hold, camera_request, requested_stats_toggle, ws_ctrl · **writes** bench_cancel, bench_requested, camera_command, menu_dirty, player, requested_renderer, requested_stats_toggle, requested_sweep_width, ws_ctrl · **takes address** BenchCamera::operator=, BenchRequest::operator=
+- `initWifiAndWebSocket` :858 [device] — **calls** AsyncWebServer::addHandler, AsyncWebServer::begin, AsyncWebServerRequest::send_P, AsyncWebSocket::onEvent, AsyncWebSocket::setAuthentication, MinespcloneDiag::setStage, adminAuth, adminRoutes, applyWifiConfig, fileRoutes, initWifiAndWebSocket::(lambda at /tmp/msc/tools/../firmware/minespclone/server.h:872:3)::operator void (*)(AsyncWebServerRequest *), initWifiAndWebSocket::(lambda at /tmp/msc/tools/../firmware/minespclone/server.h:877:3)::operator void (*)(AsyncWebServerRequest *), mscRoute, platformHeapTraceP · **reads** http_server, ws_server · **takes address** msc_router, onAsyncWsEvent, ws_server · **called by** appSetup
+- `broadcastTelemetry` :889 [device] — **calls** AsyncWebSocket::availableForWriteAll, AsyncWebSocket::textAll, MockEsp::getFreeHeap, getBlockName, millis, poolFreeCount, regionstore::cacheBytes · **reads** ESP, active_pool_slots, plane_width, player, regionstore::cacheStats, renderer_mode, stream_offset_x, stream_offset_z, sweep_diagnostics, sweep_stats, ws_ctrl, ws_server · **called by** appLoop
+
+## `firmware/minespclone/storage.h` · 8 `#if` ranges not taken
+
+- `getMetaFilePath` :17 — **calls** snprintf · **called by** readSavedWorldMeta, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl, writeSavedWorldMetaAtomic
+- `refreshSavedWorldFlag` :21 — **calls** getMetaFilePath, platformExists · **reads** cfg, fs_ready · **writes** saved_world_exists · **called by** appSetup, maPlaySlot, menuEnterPage, menuLogSelectionHint, startWorldFromMenu
+- `pending_verify` :36 (global) — **read by** serviceDirtySaveQueue, verifyPendingSave · **written by** saveOneDirtySubChunk, serviceDirtySaveQueue, verifyPendingSave
+- `saveBytesChecksum` :40 — **called by** saveOneDirtySubChunk, verifyPendingSave
+- `save_backoff_until_ms` :50 (global) — **read by** saveOneDirtySubChunk · **written by** saveOneDirtySubChunk
+- `save_backoff_active` :51 (global) — **read by** saveOneDirtySubChunk · **written by** saveFullWorldStateToFlash, saveOneDirtySubChunk
+- `save_fail_count` :52 (global) — **read by** saveOneDirtySubChunk · **written by** saveOneDirtySubChunk
+- `save_flash_full` :57 (global) — **read by** saveEnterFlashFull, saveFlashFull, saveFlashGate, saveFullWorldStateToFlashImpl · **written by** saveEnterFlashFull, saveFlashGate, saveFullWorldStateToFlash, startWorldFromMenu
+- `save_flash_full_probe_ms` :58 (global) — **read by** saveFlashGate · **written by** saveEnterFlashFull, saveFlashGate
+- `save_quit_mode` :59 (global) — **read by** saveFlashGate, saveFullWorldStateToFlash, saveOneDirtySubChunk · **written by** saveFullWorldStateToFlash
+- `saveFlashFull` :60 — **reads** save_flash_full · **called by** renderLcdWorld, renderOledWorld
+- `save_ui_text` :62 (global) — **read by** saveFullWorldStateToFlashImpl
+- `saveEnterFlashFull` :64 — **calls** flashguard::freeBytes, millis, platformFlashCopy, platformLog, platformLogImpl_P · **reads** flashguard::state, save_flash_full · **writes** save_flash_full, save_flash_full_probe_ms · **called by** saveFlashGate, saveOneDirtySubChunk, startWorldFromMenu
+- `saveFlashGate` :75 — **calls** flashguard::freeBytes, flashguard::probe, flashguard::savesAllowed, millis, platformLog, platformLogImpl_P, saveEnterFlashFull · **reads** save_flash_full, save_flash_full_probe_ms, save_quit_mode · **writes** save_flash_full, save_flash_full_probe_ms · **called by** saveOneDirtySubChunk
+- `saveLogFsUsage` :92 — **calls** FSInfo::FSInfo, MockLittleFS::info · **reads** LittleFS · **called by** saveOneDirtySubChunk
+- `saveOneDirtySubChunk` :101 — **calls** 26: chunkMatchesRaw, chunkUnpack, flashguard::noteWritten, flashguard::probe, flashguard::savesAllowed, getRingColumn, memcmp, memset, millis, platformExists, platformLog, platformLogImpl_P, platformMicros, platformMkdir, platformYield, regionstore::append, regionstore::appendFailName, regionstore::key, regionstore::path, regionstore::regionCoord, regionstore::scanDetailed, saveBytesChecksum, saveEnterFlashFull, saveFlashGate, ... (query for all) · **reads** active_sub_y, cfg, fs_ready, regionstore::lastAppendFail, save_backoff_active, save_backoff_until_ms, save_fail_count, save_quit_mode, stream_offset_x, stream_offset_z, subchunk_pool · **writes** pending_verify, save_backoff_active, save_backoff_until_ms, save_fail_count · **called by** saveColumnIfDirty, serviceDirtySaveQueue
+- `saveColumnIfDirty` :205 — **calls** getRingColumn, saveOneDirtySubChunk · **called by** saveFullWorldStateToFlashImpl, shiftWorldRingImpl, unloadSubChunk
+- `dirty_save_cursor` :218 (global) — **read by** serviceDirtySaveQueue · **written by** serviceDirtySaveQueue
+- `dirty_save_last_ms` :219 (global) — **read by** serviceDirtySaveQueue · **written by** serviceDirtySaveQueue
+- `verifyPendingSave` :225 — **calls** PendingVerify::PendingVerify, chunkUnpack, getRingColumn, platformLog, platformLogImpl_P, platformMicros, regionstore::key, regionstore::path, regionstore::scanDetailed, saveBytesChecksum · **reads** active_cols_xz, active_sub_y, cfg, fs_ready, pending_verify, stream_offset_x, stream_offset_z, subchunk_pool · **writes** pending_verify · **called by** serviceDirtySaveQueue
+- `saveQueueEdgeColumn` :267 — **calls** floorf, getRingColumn, worldShiftLineHi, worldShiftLineLo · **reads** active_cols_xz, player · **called by** serviceDirtySaveQueue
+- `serviceDirtySaveQueue` :289 — **calls** getRingColumn, saveOneDirtySubChunk, saveQueueEdgeColumn, verifyPendingSave · **reads** active_cols_xz, dirty_save_cursor, dirty_save_last_ms, fs_ready, pending_verify, res_edge_presaves, res_features, subchunk_pool · **writes** dirty_save_cursor, dirty_save_last_ms, pending_verify, res_edge_presaves · **called by** appLoop
+- `save_progress_layout` :323 (global) — **read by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveProgressDraw, saveProgressPaintChunkColumn, saveProgressRefresh
+- `save_progress_overall` :324 (global) — **read by** saveFullWorldStateToFlashImpl · **written by** saveCompactionProgress, saveProgressDraw, saveProgressRefresh
+- `save_compaction_cancel_requested` :325 (global) — **read by** saveShouldStopCompaction · **written by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveShouldStopCompaction
+- `saveDiscoveryVisitor` :334 — **calls** regionstore::parseRegionPath
+- `saveProgressDraw` :344 — **calls** platformSaveUiProgress · **reads** save_progress_layout · **writes** save_progress_overall · **called by** saveFullWorldStateToFlashImpl, saveMapBuildVisitor
+- `saveProgressPaintChunkColumn` :352 — **calls** platformSaveUiPaintRect, saveMapChunkColumnRect · **reads** save_progress_layout · **indirect** via saveMapChunkColumnRect ( save_progress_layout , gx , gz ) · **called by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveMapPaintRegionRecords, saveProgressRefresh
+- `saveMapBuildVisitor` :358 — **calls** platformSavePollCancel, platformYield, regionstore::mapFileStatuses, regionstore::parseRegionPath, saveProgressDraw, saveProgressPaintChunkColumn, snprintf
+- `saveProgressRefresh` :389 — **calls** getRingColumn, platformSaveUiClearMap, platformSaveUiProgress, platformVisitRegionFiles, saveProgressPaintChunkColumn, snprintf · **reads** active_cols_xz, cfg, save_progress_layout, stream_offset_x, stream_offset_z, world_cols · **writes** save_progress_overall · **takes address** saveMapBuildVisitor · **called by** saveFullWorldStateToFlashImpl
+- `saveMapPaintRegionRecords` :409 — **calls** regionstore::mapFileStatuses, saveProgressPaintChunkColumn
+- `saveCompactionProgress` :419 — **calls** platformSavePollCancel, platformSaveUiProgress, platformYield, saveProgressPaintChunkColumn, snprintf · **reads** save_progress_layout · **writes** save_compaction_cancel_requested, save_progress_overall
+- `saveShouldStopCompaction` :460 — **calls** platformSavePollCancel · **reads** save_compaction_cancel_requested · **writes** save_compaction_cancel_requested
+- `writeSavedWorldMetaAtomic` :465 — **calls** File::operator bool, MinespcloneDiag::setStorageContext, PlatformFile::operator bool, getMetaFilePath, platformExists, platformFileClose, platformFileRead, platformFileSize, platformFileWrite, platformFinishWrite, platformOpen, platformRemove, platformRename, platformYield, snprintf · **reads** cfg · **indirect** via platformOpen ( tmp , "r" ), platformOpen ( tmp , "w" ) · **called by** saveFullWorldStateToFlashImpl
+- `saveFullWorldStateToFlash` :502 — **calls** flashguard::probe, saveFullWorldStateToFlashImpl · **reads** save_quit_mode · **writes** save_backoff_active, save_flash_full, save_quit_mode · **called by** initNewWorld, labLimits, labSaveScene, serviceAdmin, stopWorldFromMenu
+- `saveFullWorldStateToFlashImpl` :510 — **calls** 34: MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStorageContext, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, SaveMapLayout::operator=, flashguard::freeBytes, flashguard::probe, getMetaFilePath, getRingColumn, platformExists, platformFlashCopy, platformLog, platformLogImpl_P, platformMkdir, platformSavePollCancel, platformSaveUiBegin, platformSaveUiProgress, platformSaveUiReset, platformVisitRegionFiles, platformYield, regionstore::compactWorld, ... (query for all) · **reads** ESP, active_cols_xz, cfg, fs_ready, generatorVersion, player, regionstore::lastCompactNeedBytes, save_flash_full, save_progress_layout, save_progress_overall, save_ui_text, stream_offset_x, stream_offset_z, worldSeed, world_cols · **writes** save_compaction_cancel_requested, saved_world_exists · **takes address** SaveMapLayout::operator=, saveCompactionProgress, saveDiscoveryVisitor, saveMapBuildVisitor, saveShouldStopCompaction · **called by** saveFullWorldStateToFlash
+- `deleteSavedWorldSlot` :695 — **calls** platformExists, platformRemoveDirectory, regionstore::invalidateCache, snprintf · **reads** fs_ready · **writes** saved_world_exists · **called by** initNewWorld
+- `readSavedWorldMetaCandidate` :706 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileRead, platformFileSize, platformOpen, validPresetVersion · **indirect** via platformOpen ( path , "r" ) · **called by** readSavedWorldMeta
+- `readSavedWorldMeta` :720 — **calls** SavedWorldMeta::operator=, getMetaFilePath, platformExists, platformRemove, platformRename, readSavedWorldMetaCandidate, snprintf · **reads** cfg, fs_ready · **takes address** SavedWorldMeta::operator= · **called by** continueSavedWorld
+- `readStoredSubchunk` :751 — **calls** regionstore::key, regionstore::path, regionstore::scanDetailed · **reads** cfg, stream_offset_x, stream_offset_z · **called by** loadSubChunkResultImpl
+
+## `firmware/minespclone/text_copy.h`
+
+- `textCopy` :9 — **called by** MinespcloneDiag::beginBoot, applyWifiConfig, regionstore::nearestDirtyVisitor, textAppend
+- `textAppend` :17 — **calls** textCopy · **called by** deviceOledScreens::renderScan
+
+## `firmware/minespclone/types.h` · 10 `#if` ranges not taken
+
+- `decodeDeviceConfig` :47 — **called by** loadConfig
+- `encodeDeviceConfig` :56 — **calls** DeviceConfigV1::DeviceConfigV1 · **called by** loadConfig, saveConfig
+- `activeMaxColsXZ` :108 — **called by** viewDeviceResolution
+- `activeMaxPoolSlots` :109 — **called by** maEnPool, menuPoolCapacity, resetPoolAndGrid, viewDeviceResolution, viewPrepareWorld, worldApplyViewDistance, worldPlanViewDistance
+- `chunkBinaryTag` :214 — **called by** chunkCoarse, chunkExtended, chunkHalf, chunkInline, chunkInspectCell, chunkMatchesRaw, chunkReleaseRecord, chunkReplaceRecord, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile, hsEdgeIdentity, planeEdgeRevision
+- `chunkInline` :217 — **calls** chunkBinaryTag · **called by** chunkCoarse, chunkInspectCell, chunkMatchesRaw, chunkReleaseRecord, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, evictFarthestSubChunk, evictForLoad, hddaChunkEmptySize, hsBuildTile, hsEdgeIdentity, loadSubChunkResultImpl, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized, unloadSubChunk, worldCommitGenerated, worldPrintChunksStatus, worldSetVoxel
+- `chunkSetBinaryTag` :218 — **called by** chunkReleaseRecord, chunkReplaceRecord, chunkTakeRecord, chunkWriteBinary, chunkWriteInline, loadSubChunkResultImpl, worldCommitGenerated
+- `chunkSubChunkResidency` :222 — **called by** chunkInspectCell, chunkSubChunkIsResident, labChunkVoxels, loadSubChunkResultImpl, update3DChunkStreamingImpl, worldGetVoxel, worldPrintChunksStatus, worldSubChunkResidency
+- `chunkSetSubChunkResidency` :227 — **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
+- `chunkSubChunkIsResident` :235 — **calls** chunkSubChunkResidency · **called by** worldPreloadSpawnArea, worldSetVoxel, worldSubChunkIsKnown
+
+## `firmware/minespclone/usb_host.h` · 7 `#if` ranges not taken
+
+- `usbhost::mem` :39 (global) [device] — **read by** memViewBuild, usbhost::begin, usbhost::end, usbhost::logEvent, usbhost::service, usbhost::state, usbhost::takeMouse, usbhost::takePresses · **written by** usbhost::begin, usbhost::end, usbhost::takeMouse, usbhost::takePresses
+- `usbhost::active` :40 (global) [device] — **read by** usbhost::begin, usbhost::end, usbhost::keys, usbhost::service, usbhost::state · **written by** usbhost::begin, usbhost::end
+- `usbhost::cap_runs` :41 (global) [device] — **read by** usbhost::service
+- `usbhost::cap_status` :41 (global) [device] — **read by** usbhost::service
+- `usbhost::job` :41 (global) [device] — **read by** usbhost::service · **written by** usbhost::begin, usbhost::end, usbhost::service
+- `usbhost::bus_reset` :42 (global) [device] — **written by** usbhost::begin, usbhost::end, usbhost::service
+- `usbhost::job_ack_data` :42 (global) [device] — **written by** usbhost::service
+- `usbhost::cyc_ms` :43 (global) [device] — **written by** usbhost::begin
+- `usbhost::per_q8` :43 (global) [device] — **read by** usbhost::service · **written by** usbhost::begin
+- `usbhost::last_event` :44 (global) [device] — **written by** usbhost::begin, usbhost::service
+- `usbhost::fail_logged` :45 (global) [device] — **read by** usbhost::logEvent · **written by** usbhost::begin, usbhost::logEvent
+- `usbhost::held_keys` :46 (global) [device] — **read by** usbhost::keys · **written by** usbhost::begin, usbhost::end, usbhost::service
+- `usbhost::mock_xfer` :50 (global) [device] — **read by** usbhost::service
+- `usbhost::mock_reset` :51 (global) [device] — **read by** usbhost::service
+- `usbhost::logEvent` :114 [device] — **calls** platformLogImpl_P, usbls::Host::kindMask · **reads** usbhost::fail_logged, usbhost::mem · **writes** usbhost::fail_logged · **called by** usbhost::service
+- `usbhost::end` :134 [device] — **calls** platformLogImpl_P, usbhost::Mem::~Mem · **reads** usbhost::active, usbhost::mem · **writes** usbhost::active, usbhost::bus_reset, usbhost::held_keys, usbhost::job, usbhost::mem · **called by** maExUsbHost
+- `usbhost::begin` :144 [device] — **calls** MockEsp::getCpuFreqMHz, millis, platformLogImpl_P, usbhost::Mem::Mem, usbls::Host::start, usbls::txHandshake, usbls::txIdle · **reads** ESP, usbhost::active, usbhost::mem · **writes** usbhost::active, usbhost::bus_reset, usbhost::cyc_ms, usbhost::fail_logged, usbhost::held_keys, usbhost::job, usbhost::last_event, usbhost::mem, usbhost::per_q8 · **called by** appSetup, maExUsbHost
+- `usbhost::service` :175 [device] — **calls** millis, usbhost::logEvent, usbls::Host::onResult, usbls::Host::step, usbls::XResult::XResult, usbls::XResult::operator=, usbls::Xfer::Xfer, usbls::Xfer::operator=, usbls::buildXfer, usbls::classify · **reads** usbhost::active, usbhost::cap_runs, usbhost::cap_status, usbhost::job, usbhost::mem, usbhost::mock_reset, usbhost::mock_xfer, usbhost::per_q8 · **writes** menu_dirty, usbhost::bus_reset, usbhost::held_keys, usbhost::job, usbhost::job_ack_data, usbhost::last_event · **takes address** usbls::XResult::operator=, usbls::Xfer::operator= · **indirect** via usbhost::mock_reset, usbhost::mock_xfer · **called by** appLoop
+- `usbhost::keys` :225 [device] — **reads** usbhost::active, usbhost::held_keys · **called by** updateMenuInput, updatePlayer
+- `usbhost::takePresses` :226 [device] — **reads** usbhost::mem · **writes** usbhost::mem · **called by** updateMenuInput, updatePlayer
+- `usbhost::takeMouse` :227 [device] — **reads** usbhost::mem · **writes** usbhost::mem · **called by** updateMenuInput, updatePlayer
+- `usbhost::state` :232 [device] — **calls** usbls::Host::kindMask, usbls::Host::running · **reads** usbhost::active, usbhost::mem · **called by** mvExUsbHost
+
+## `firmware/minespclone/usb_ls.h`
+
+- `usbls::crc5` :29 [device] — **called by** usbls::txToken
+- `usbls::crc16` :39 [device] — **called by** usbls::decode, usbls::txData
+- `usbls::pidValid` :47 [device] — **called by** usbls::decode
+- `usbls::TxWriter::TxWriter` :56 [device] — **called by** usbls::txData, usbls::txHandshake, usbls::txIdle, usbls::txToken
+- `usbls::TxWriter::put` :57 [device] — **called by** usbls::TxWriter::end, usbls::TxWriter::idle, usbls::TxWriter::sendBit
+- `usbls::TxWriter::sendBit` :58 [device] — **calls** usbls::TxWriter::put · **called by** usbls::TxWriter::sendByte
+- `usbls::TxWriter::sendByte` :64 [device] — **calls** usbls::TxWriter::sendBit · **called by** usbls::TxWriter::begin, usbls::txData, usbls::txHandshake, usbls::txToken
+- `usbls::TxWriter::begin` :65 [device] — **calls** usbls::TxWriter::sendByte · **called by** usbls::txData, usbls::txHandshake, usbls::txToken
+- `usbls::TxWriter::end` :66 [device] — **calls** usbls::TxWriter::put · **called by** usbls::txData, usbls::txHandshake, usbls::txToken
+- `usbls::TxWriter::idle` :67 [device] — **calls** usbls::TxWriter::put · **called by** usbls::txIdle
+- `usbls::txToken` :70 [device] — **calls** usbls::TxWriter::TxWriter, usbls::TxWriter::begin, usbls::TxWriter::end, usbls::TxWriter::sendByte, usbls::crc5 · **called by** usbls::buildXfer
+- `usbls::txData` :76 [device] — **calls** usbls::TxWriter::TxWriter, usbls::TxWriter::begin, usbls::TxWriter::end, usbls::TxWriter::sendByte, usbls::crc16 · **called by** usbls::buildXfer
+- `usbls::txHandshake` :83 [device] — **calls** usbls::TxWriter::TxWriter, usbls::TxWriter::begin, usbls::TxWriter::end, usbls::TxWriter::sendByte · **called by** usbhost::begin
+- `usbls::txIdle` :84 [device] — **calls** usbls::TxWriter::TxWriter, usbls::TxWriter::idle · **called by** usbhost::begin, usbls::buildXfer
+- `usbls::packRun` :90 [device] — no calls or globals
+- `usbls::runLine` :93 [device] — **called by** usbls::decodeRaw
+- `usbls::decodeRaw` :102 [device] — **calls** usbls::runLine · **called by** usbls::decode
+- `usbls::decode` :125 [device] — **calls** usbls::crc16, usbls::decodeRaw, usbls::pidValid · **called by** usbls::classify
+- `usbls::buildXfer` :149 [device] — **calls** usbls::txData, usbls::txIdle, usbls::txToken · **called by** usbhost::service
+- `usbls::classify` :157 [device] — **calls** usbls::RxPacket::RxPacket, usbls::decode · **called by** usbhost::service
+- `usbls::hidKeyBit` :186 [device] — **called by** usbls::hidKeyboard
+- `usbls::hidPressBit` :195 [device] — **called by** usbls::hidKeyboard
+- `usbls::hidKeyboard` :205 [device] — **calls** usbls::hidKeyBit, usbls::hidPressBit · **called by** usbls::Host::onResult
+- `usbls::hidMouse` :223 [device] — **called by** usbls::Host::onResult
+- `usbls::Host::start` :262 [device] — **called by** usbhost::begin
+- `usbls::Host::stop` :263 [device] — no calls or globals
+- `usbls::Host::running` :264 [device] — **called by** usbhost::state
+- `usbls::Host::ctrlBegin` :266 [device] — **called by** usbls::Host::advanceProto, usbls::Host::getDescriptor, usbls::Host::onResult
+- `usbls::Host::getDescriptor` :271 [device] — **calls** usbls::Host::ctrlBegin · **called by** usbls::Host::onResult, usbls::Host::step
+- `usbls::Host::ctrlXfer` :273 [device] — **called by** usbls::Host::step
+- `usbls::Host::ctrlResult` :281 [device] — **called by** usbls::Host::onResult
+- `usbls::Host::fail` :303 [device] — **called by** usbls::Host::onResult
+- `usbls::Host::parseConfig` :308 [device] — **called by** usbls::Host::onResult
+- `usbls::Host::nextProtoIface` :324 [device] — **called by** usbls::Host::advanceProto
+- `usbls::Host::step` :330 [device] — **calls** usbls::Host::ctrlXfer, usbls::Host::getDescriptor, usbls::Xfer::operator= · **takes address** usbls::Xfer::operator= · **called by** usbhost::service
+- `usbls::Host::onResult` :361 [device] — **calls** usbls::Host::advanceProto, usbls::Host::ctrlBegin, usbls::Host::ctrlResult, usbls::Host::fail, usbls::Host::getDescriptor, usbls::Host::parseConfig, usbls::hidKeyboard, usbls::hidMouse · **called by** usbhost::service
+- `usbls::Host::advanceProto` :401 [device] — **calls** usbls::Host::ctrlBegin, usbls::Host::nextProtoIface · **called by** usbls::Host::onResult
+- `usbls::Host::kindMask` :409 [device] — **called by** usbhost::logEvent, usbhost::state
+
+## `firmware/minespclone/view_distance.h`
+
+- `viewPresetName` :29 — **called by** menuViewHint, viewLogWorldAllocation
+- `viewNamedValues` :39 — **called by** viewDeviceResolution, viewFreshSelection, viewResolve
+- `viewFreshSelection` :49 — **calls** viewNamedValues · **called by** loadConfig
+- `viewResolve` :52 — **calls** ViewResolution::ViewResolution, ViewValues::ViewValues, ViewValues::operator=, viewNamedValues · **takes address** ViewValues::operator= · **indirect** via selection . preset == VIEW_CUSTOM && selection . has_custom , viewNamedValues ( selection . preset ) · **called by** viewDeviceResolution
+- `viewSelect` :71 — **calls** ViewValues::operator= · **takes address** ViewValues::operator= · **called by** maView
+- `viewNextSteps` :79 — **called by** maRnSteps
+
+## `firmware/minespclone/world.h` · 59 `#if` ranges not taken
+
+- `active_pool_slots` :29 (global) — **read by** 32: broadcastTelemetry, chunkReleaseRecord, evictFarthestSubChunk, evictForLoad, labChunkInspect, labLimitInfo, labLimits, memViewBuild, oled2::gameWorldBegin, poolHalfFree, poolHalfRelease, poolHalfTake, poolRelease, poolReleaseSub, poolResetFree, poolSplitSlots, poolTake, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, resetPoolAndGrid, startWorldFromMenu, streamOrderPrepare, unloadSubChunk, ... (query for all) · **written by** releaseWorldMemoryAfterSave, resetPoolAndGrid, worldAllocationFailed, worldRegrowPoolForSpawn
+- `active_cols_xz` :30 (global) — **read by** 42: PlaneScopedCarry::chunkIndex, chunkFailByte, chunkVictimExpire, continueSavedWorld, evictFarthestSubChunk, evictForLoad, getRingColumn, handleCameraCommand, labChunkInspect, labChunkVoxels, labLimitInfo, labLimits, memViewBuild, rebuildRenderYBounds, resCell, resFirstUnknownAt, resNoteEvicted, resNoteFirstUnknown, resShiftEdgeMissing, resSummary, resSummaryCount, resSummaryKeyAt, resSummaryShift, resSummaryStep, ... (query for all) · **written by** resetPoolAndGrid
+- `active_sub_y` :31 (global) — **read by** evictFarthestSubChunk, evictForLoad, handleCameraCommand, hsBuildTile, hsEdgeIdentity, labChunkInspect, labChunkVoxels, labLimits, resCell, resColumnUnknown, resColumnUnknownMask, resNoteEvicted, resShiftEdgeMissing, resSummaryKeyAt, saveOneDirtySubChunk, shiftWorldRingImpl, streamRetryOneFailed, update3DChunkStreamingImpl, verifyPendingSave, worldPreloadSpawnArea, worldPrintChunksStatus, worldSubChunkIsKnown, worldSubChunkResidency · **written by** resetPoolAndGrid
+- `active_world_w` :32 (global) — **read by** engineStepPhysics, handleCameraCommand, initNewWorld, oled2::gameWorldBegin, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderServerStatsDisplay, representative, streamOrderPrepare, sweepColumn, traceRaySpecialized, worldGetVoxel, worldHandleConsoleCommand, worldPlayerProtectionBounds, worldSetVoxel · **written by** resetPoolAndGrid
+- `active_world_d` :33 (global) — **read by** engineStepPhysics, handleCameraCommand, initNewWorld, oled2::gameWorldBegin, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderServerStatsDisplay, representative, streamOrderPrepare, sweepColumn, traceRaySpecialized, worldGetVoxel, worldHandleConsoleCommand, worldPlayerProtectionBounds, worldSetVoxel · **written by** resetPoolAndGrid
+- `active_world_h` :34 (global) — **read by** cloudRayT, handleCameraCommand, initNewWorld, labPlaneTraceSlice, labSweepTraceSlice, loadSubChunkResultImpl, oled2::gameWorldBegin, planeEdgeRevision, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderServerStatsDisplay, renderStripsSpecialized, representative, resComputeColumnSummary, resSummaryKeyAt, sweepColumn, traceRaySpecialized, worldGetVoxel, worldPlayerProtectionBounds, worldPreloadSpawnArea, worldSetVoxel · **written by** resetPoolAndGrid
+- `stream_steps_per_tick` :37 (global) — **read by** engineStepPhysics, maEnSteps, mvEnSteps, saveConfig · **written by** loadConfig, maEnSteps
+- `stream_retry_per_tick` :38 (global) — **read by** maEnRetry, mvEnRetry, saveConfig, update3DChunkStreamingImpl · **written by** loadConfig, maEnRetry
+- `stream_order_view` :41 (global) — **read by** labResFeatures, memViewBuild, mvEnOrder, resReport, saveConfig, update3DChunkStreamingImpl, viewReadConfig · **written by** labResFeatures, loadConfig, viewApplyConfig, worldApplyViewDistance
+- `stream_budget_index` :48 (global) — **read by** engineStepPhysics, maEnBudget, mvEnBudget, saveConfig · **written by** loadConfig, maEnBudget
+- `stream_budget_cuts` :49 (global) — **read by** update3DChunkStreamingImpl, worldStallReport · **written by** update3DChunkStreamingImpl, worldStallReport
+- `subchunk_pool` :51 (global) — **read by** 27: chunkFull, chunkReplaceRecord, labChunkInspect, labChunkVoxels, labCommandRun, labLimits, labPlaneTraceSlice, labSaveScene, labStepAnalog, labSweepTraceSlice, labTraceRay, memViewBuild, oled2::gameWorldBegin, poolHalfBytes, poolReleaseSub, poolTakeFor, rebuildRenderYBounds, releaseWorldMemoryAfterSave, resetPoolAndGrid, saveOneDirtySubChunk, serviceDirtySaveQueue, startWorldFromMenu, stopWorldFromMenu, subchunkStore, ... (query for all) · **written by** chunkReplaceRecord, releaseWorldMemoryAfterSave, resetPoolAndGrid, worldRegrowPoolForSpawn · **address taken by** chunkReplaceRecord
+- `allocated_pool_capacity` :52 (global) — **read by** labChunkInspect, memViewBuild, menuPoolCapacity, resetPoolAndGrid, viewLogWorldAllocation · **written by** releaseWorldMemoryAfterSave, resetPoolAndGrid, worldAllocationFailed, worldRegrowPoolForSpawn
+- `world_pool_placement` :56 (global) — **read by** resetPoolAndGrid · **written by** worldSetPoolPlacement
+- `pool_in_psram` :57 (global) — **read by** resetPoolAndGrid, worldPoolUsesPsram · **written by** releaseWorldMemoryAfterSave, resetPoolAndGrid, worldAllocationFailed, worldRegrowPoolForSpawn
+- `world_requested_pool_slots` :58 (global) — **read by** oled2::gameWorldBegin, resetPoolAndGrid, worldRegrowPoolForSpawn · **written by** oled2::gameWorldBegin, worldApplyViewDistance
+- `worldPsramFreeBytes` :59 — **called by** resetPoolAndGrid
+- `worldPsramLargestBlock` :66 — **called by** resetPoolAndGrid
+- `worldPoolUsesPsram` :73 — **reads** pool_in_psram
+- `worldSetPoolPlacement` :74 — **writes** world_pool_placement · **called by** worldApplyViewDistance
+- `worldNowMs` :85 — **calls** millis · **called by** chunkFailSet, chunkVictimBlock, engineRenderViewport, evictFarthestSubChunk, evictForLoad, labDiagnostic, shiftWorldRingImpl, streamRetryOneFailed, update3DChunkStreaming, update3DChunkStreamingImpl, worldHeapLowWarn, worldPoolDiagRecordEviction, worldPoolDiagRecordLoad, worldPoolRecordPhysicsRequest
+- `worldFreeHeap` :91 — **calls** platformFreeHeap · **called by** resetPoolAndGrid, tryAllocatePoolBuffer, update3DChunkStreamingImpl, viewDeviceResolution, worldHeapLowWarn, worldPreloadSpawnWithRetry
+- `pool_free_words` :125 (global) — **read by** poolRelease, poolResetFree, poolTake · **written by** poolResetFree, poolTake
+- `pool_free_count` :126 (global) — **read by** poolFreeCount, poolRelease, poolTake · **written by** poolRelease, poolResetFree, poolTake
+- `pool_split_words` :129 (global) — **read by** chunkReplaceRecord, poolHalfFree, poolHalfRelease, poolHalfTake, poolResetFree, poolSplitSlots · **written by** chunkReplaceRecord, poolHalfRelease, poolHalfTake
+- `pool_half_used_words` :130 (global) — **read by** chunkReplaceRecord, poolHalfFree, poolHalfRelease, poolHalfTake, poolResetFree · **written by** chunkReplaceRecord, poolHalfRelease, poolHalfTake
+- `pool_halves_used` :131 (global) — **read by** chunkReplaceRecord, labChunkInspect, poolFreeHalves, poolHalfRelease, poolHalfTake · **written by** chunkReplaceRecord, poolHalfRelease, poolHalfTake, poolResetFree
+- `poolFreeCount` :133 — **reads** pool_free_count · **called by** broadcastTelemetry, chunkTakeRecord, evictFarthestSubChunk, evictForLoad, labChunkInspect, labLimitInfo, loadSubChunkResultImpl, memViewBuild, poolFreeHalves, poolTakeFor, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, update3DChunkStreaming, update3DChunkStreamingImpl, worldCommitGenerated, worldPoolDiagReport, worldPreloadSpawnArea, worldPrintChunksStatus
+- `pool_recent_evictions` :144 (global) — **read by** worldPoolDiagRecordEviction, worldPoolDiagRecordLoad, worldPoolDiagReset
+- `pool_recent_eviction_next` :145 (global) — **read by** worldPoolDiagRecordEviction · **written by** worldPoolDiagRecordEviction, worldPoolDiagReset
+- `pool_diag_loads` :146 (global) — **read by** worldPoolDiagRecordLoad, worldPoolDiagReport · **written by** worldPoolDiagRecordLoad, worldPoolDiagReset
+- `pool_diag_evictions` :147 (global) — **read by** worldPoolDiagRecordEviction, worldPoolDiagReport · **written by** worldPoolDiagRecordEviction, worldPoolDiagReset
+- `pool_diag_recent_reloads` :148 (global) — **read by** worldPoolDiagRecordLoad, worldPoolDiagReport · **written by** worldPoolDiagRecordLoad, worldPoolDiagReset
+- `pool_diag_window_reloads` :149 (global) — **read by** worldPoolDiagRecordLoad, worldPoolDiagReport · **written by** worldPoolDiagRecordLoad, worldPoolDiagResetWindow
+- `pool_diag_window_loads` :150 (global) — **read by** worldPoolDiagRecordLoad, worldPoolDiagReport · **written by** worldPoolDiagRecordLoad, worldPoolDiagResetWindow
+- `pool_slot_physics_tick` :155 (global) — **read by** poolResetFree, worldPoolSlotRecentlyRequestedByPhysics · **written by** worldPoolRecordPhysicsRequest
+- `pool_slot_physics_valid` :156 (global) — **read by** poolRelease, poolResetFree, worldPoolRecordPhysicsRequest, worldPoolSlotRecentlyRequestedByPhysics · **written by** poolRelease, worldPoolRecordPhysicsRequest
+- `worldPoolRecordPhysicsRequest` :159 [device] — **calls** worldNowMs · **reads** active_pool_slots, pool_slot_physics_valid · **writes** pool_slot_physics_tick, pool_slot_physics_valid · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `worldPoolRecordPhysicsRequest` :159 [lab] — **calls** strcmp, worldNowMs · **reads** active_pool_slots, pool_slot_physics_valid · **writes** pool_slot_physics_tick, pool_slot_physics_valid · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `worldPoolSlotRecentlyRequestedByPhysics` :167 [device] — **reads** active_pool_slots, pool_slot_physics_tick, pool_slot_physics_valid · **called by** evictFarthestSubChunk, evictForLoad
+- `worldPoolSlotRecentlyRequestedByPhysics` :167 [lab] — **reads** active_pool_slots, pool_slot_physics_tick, pool_slot_physics_valid · **called by** evictFarthestSubChunk, evictForLoad
+- `worldPlayerProtectionBounds` :179 — **calls** fabsf, floorf · **reads** active_world_d, active_world_h, active_world_w, player · **called by** evictFarthestSubChunk, evictForLoad, streamOrderPrepare
+- `worldSubChunkProtectsPlayer` :198 — **called by** evictFarthestSubChunk, evictForLoad, streamOrderClass
+- `worldPoolDiagResetWindow` :213 — **writes** pool_diag_window_loads, pool_diag_window_reloads · **called by** appLoop, worldPoolDiagReport, worldPoolDiagReset
+- `worldPoolDiagReset` :217 — **calls** memset, worldPoolDiagResetWindow · **reads** pool_recent_evictions · **writes** pool_diag_evictions, pool_diag_loads, pool_diag_recent_reloads, pool_recent_eviction_next · **called by** resetPoolAndGrid
+- `worldPoolDiagRecordLoad` :224 — **calls** worldNowMs · **reads** pool_diag_loads, pool_diag_recent_reloads, pool_diag_window_loads, pool_diag_window_reloads, pool_recent_evictions · **writes** pool_diag_loads, pool_diag_recent_reloads, pool_diag_window_loads, pool_diag_window_reloads · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `worldPoolDiagRecordEviction` :241 — **calls** worldNowMs · **reads** pool_diag_evictions, pool_recent_eviction_next, pool_recent_evictions · **writes** pool_diag_evictions, pool_recent_eviction_next · **called by** evictFarthestSubChunk, evictForLoad
+- `world_stall_max_us` :252 (global) — **read by** worldStallNote, worldStallReport · **written by** worldStallNote, worldStallReport
+- `world_stall_count` :253 (global) — **read by** worldStallNote, worldStallReport · **written by** worldStallNote, worldStallReport
+- `world_stall_total_us` :254 (global) — **read by** worldStallNote, worldStallReport · **written by** worldStallNote, worldStallReport
+- `worldStallNote` :256 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, logAllowed, platformFreeHeap · **reads** Serial, world_stall_count, world_stall_max_us, world_stall_total_us · **writes** world_stall_count, world_stall_max_us, world_stall_total_us · **called by** evictFarthestSubChunk, evictForLoad, shiftWorldRing, update3DChunkStreaming
+- `worldStallReport` :264 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, logAllowed · **reads** Serial, stream_budget_cuts, world_stall_count, world_stall_max_us, world_stall_total_us · **writes** stream_budget_cuts, world_stall_count, world_stall_max_us, world_stall_total_us · **called by** worldPoolDiagReport
+- `worldPoolDiagReport` :275 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, logAllowed, poolFreeCount, resReport, worldPoolDiagResetWindow, worldStallReport, worldStreamStatsReport · **reads** Serial, active_pool_slots, pool_diag_evictions, pool_diag_loads, pool_diag_recent_reloads, pool_diag_window_loads, pool_diag_window_reloads · **called by** appLoop
+- `planeSlotRevision` :296 (global) [lab] — **read by** planeEdgeRevision · **written by** chunkBumpRevision, poolTake, subchunkStore
+- `planeNextSlotRevision` :297 (global) [lab] — **read by** chunkBumpRevision, poolTake, subchunkStore · **written by** chunkBumpRevision, poolTake, subchunkStore
+- `poolTake` :299 — **calls** __builtin_ctz, hsInvalidateSlot · **reads** active_pool_slots, planeNextSlotRevision, pool_free_count, pool_free_words · **writes** planeNextSlotRevision, planeSlotRevision, pool_free_count, pool_free_words · **called by** poolHalfTake, poolTakeFor
+- `poolRelease` :314 [device] — **reads** active_pool_slots, pool_free_count, pool_free_words, pool_slot_physics_valid · **writes** pool_free_count, pool_slot_physics_valid · **called by** poolHalfRelease, poolReleaseSub, poolTakeFor
+- `poolRelease` :314 [lab] — **reads** active_pool_slots, pool_free_count, pool_free_words, pool_slot_physics_valid · **writes** pool_free_count, pool_slot_physics_valid · **called by** poolHalfRelease, poolReleaseSub, poolTakeFor
+- `poolSplitSlots` :320 — **calls** __builtin_popcount · **reads** active_pool_slots, pool_split_words · **called by** labChunkInspect, poolFreeHalves
+- `poolFreeHalves` :326 — **calls** poolFreeCount, poolSplitSlots · **reads** pool_halves_used · **called by** labChunkInspect, memViewBuild, worldPrintChunksStatus
+- `poolHalfFree` :327 — **reads** active_pool_slots, pool_half_used_words, pool_split_words · **called by** chunkTakeRecord, poolTakeFor, update3DChunkStreamingImpl
+- `poolHalfTake` :333 — **calls** __builtin_ctz, poolTake · **reads** active_pool_slots, pool_half_used_words, pool_halves_used, pool_split_words · **writes** pool_half_used_words, pool_halves_used, pool_split_words · **called by** chunkTakeRecord, subchunkStore
+- `poolHalfRelease` :350 — **calls** poolRelease · **reads** active_pool_slots, pool_half_used_words, pool_halves_used, pool_split_words · **writes** pool_half_used_words, pool_halves_used, pool_split_words · **called by** chunkReleaseRecord, chunkReplaceRecord, poolReleaseSub, subchunkStore
+- `poolResetFree` :361 — **calls** hsInvalidateAll, memset · **reads** active_pool_slots, pool_free_words, pool_half_used_words, pool_slot_physics_tick, pool_slot_physics_valid, pool_split_words · **writes** pool_free_count, pool_free_words, pool_halves_used · **called by** releaseWorldMemoryAfterSave, resetPoolAndGrid, worldAllocationFailed
+- `world_cols` :372 (global) — **read by** getRingColumn, rebuildRenderYBounds, saveFullWorldStateToFlashImpl, saveProgressRefresh · **written by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow
+- `world_fail` :373 (global) — **read by** chunkFailByte, chunkFailResetAll, chunkVictimExpire · **written by** chunkVictimExpire, worldInstallWindow, worldReleaseWindow
+- `world_cone` :374 (global) — **read by** streamOrderPrepare · **written by** worldInstallWindow, worldReleaseWindow
+- `world_window_memory` :375 (global) — **read by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow · **written by** worldInstallWindow, worldReleaseWindow
+- `world_window_capacity` :376 (global) — **read by** labChunkInspect, memViewBuild, resetPoolAndGrid · **written by** worldInstallWindow, worldReleaseWindow
+- `stream_offset_x` :378 (global) — **read by** 25: broadcastTelemetry, cloudFrameSetup, continueSavedWorld, evictFarthestSubChunk, evictForLoad, handleCameraCommand, labChunkInspect, labLimits, loadSubChunkResultImpl, readStoredSubchunk, renderLcdWorld, renderServerStatsDisplay, resNoteShift, resShiftEdgeMissing, resSummaryKey, resSummaryShift, resSummaryStep, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, shiftWorldRingImpl, unloadSubChunk, verifyPendingSave, worldPreloadSpawnArea, ... (query for all) · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `stream_offset_z` :379 (global) — **read by** 25: broadcastTelemetry, cloudFrameSetup, continueSavedWorld, evictFarthestSubChunk, evictForLoad, handleCameraCommand, labChunkInspect, labLimits, loadSubChunkResultImpl, readStoredSubchunk, renderLcdWorld, renderServerStatsDisplay, resNoteShift, resShiftEdgeMissing, resSummaryKey, resSummaryShift, resSummaryStep, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, shiftWorldRingImpl, unloadSubChunk, verifyPendingSave, worldPreloadSpawnArea, ... (query for all) · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `ring_origin_cx` :380 (global) — **read by** chunkFailByte, getRingColumn, resSummary, resSummaryKey, resSummaryShift, shiftWorldRingImpl · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `ring_origin_cz` :381 (global) — **read by** chunkFailByte, getRingColumn, resSummary, resSummaryKey, resSummaryShift, shiftWorldRingImpl · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `world_chunks_frozen` :384 (global) — **read by** labChunkInspect, update3DChunkStreamingImpl, worldPrintChunksStatus · **written by** continueSavedWorld, initNewWorld, oled2::gameWorldBegin, worldHandleConsoleCommand
+- `poolHalfBytes` :393 — **reads** subchunk_pool · **called by** binaryHalf, subchunkGetVoxelFull, subchunkStore
+- `subchunkGetVoxelFull` :396 — **calls** poolHalfBytes · **called by** subchunkGetVoxel
+- `subchunkGetVoxel` :401 — **calls** __builtin_expect, subchunkGetVoxelFull · **called by** chunkVoxel, subchunkMatchesRaw, subchunkUnpack
+- `subchunkGetVoxel` :409 — **called by** labChunk, loadSubChunkResultImpl
+- `subchunkSetVoxelRaw` :414 — **called by** labChunk, loadSubChunkResultImpl, worldSetVoxel
+- `subchunkRebuildPyramid` :420 — **called by** loadSubChunkResultImpl, worldSetVoxel
+- `rawVoxelAt` :424 — **called by** binaryStore, chunkMatchesRaw, rawKinds, subchunkMatchesRaw, subchunkRebuildPyramidRaw, subchunkStore
+- `subchunkRebuildPyramidRaw` :430 — **calls** memset, rawVoxelAt · **called by** subchunkStore
+- `subchunkUnpack` :447 — **calls** subchunkGetVoxel · **called by** chunkUnpack
+- `subchunkMatchesRaw` :455 — **calls** rawVoxelAt, subchunkGetVoxel · **called by** chunkMatchesRaw
+- `rawKinds` :460 — **calls** rawVoxelAt · **called by** chunkReplaceRecord, chunkTakeRecord, poolTakeFor, subchunkStore
+- `subchunkStore` :474 — **calls** hsInvalidateSlot, memcpy, memset, poolHalfBytes, poolHalfRelease, poolHalfTake, rawKinds, rawVoxelAt, subchunkRebuildPyramidRaw · **reads** planeNextSlotRevision, subchunk_pool · **writes** planeNextSlotRevision, planeSlotRevision · **called by** chunkReplaceRecord, poolTakeFor
+- `poolReleaseSub` :507 [device] — **calls** poolHalfRelease, poolRelease · **reads** active_pool_slots, subchunk_pool · **called by** chunkReleaseRecord
+- `poolReleaseSub` :507 [lab] — **calls** poolHalfRelease, poolRelease · **reads** active_pool_slots, subchunk_pool · **called by** chunkReleaseRecord
+- `poolTakeFor` :514 — **calls** poolFreeCount, poolHalfFree, poolRelease, poolTake, rawKinds, subchunkStore · **reads** subchunk_pool · **called by** chunkReplaceRecord, chunkTakeRecord
+- `world_binary_pool_enabled` :528 (global) — **read by** chunkReplaceRecord, chunkTakeRecord, labResFeatures, update3DChunkStreamingImpl, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** labResFeatures, worldHandleConsoleCommand
+- `world_inline_pool_enabled` :529 (global) — **read by** chunkReplaceRecord, chunkTakeRecord, labResFeatures, update3DChunkStreamingImpl, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** labResFeatures, worldHandleConsoleCommand
+- `inlineSlabEncode` :531 — **called by** inlineSlabFind
+- `inlineSlabVoxel` :534 — **called by** chunkVoxel
+- `inlineSlabMask` :537 — **called by** chunkCoarse, chunkVertical, chunkYMask, hddaChunkEmptySize
+- `inlineSlabFind` :540 — **calls** inlineSlabEncode · **called by** chunkMatchesRaw, chunkReplaceRecord, chunkTakeRecord
+- `chunkWriteInline` :554 — **calls** chunkSetBinaryTag · **called by** chunkReplaceRecord, chunkTakeRecord
+- `binaryStoreFrom` :563 — **calls** memset · **indirect** via binaryStoreFrom::voxelAt · **called by** binaryStore
+- `binaryStore` :572 — **calls** binaryStoreFrom, rawVoxelAt · **called by** chunkWriteBinary
+- `binaryVoxel` :575 — **called by** chunkMatchesRaw, chunkUnpack, chunkVoxel
+- `binaryVertical` :578 — **called by** chunkVertical, hddaChunkEmptySize, hsBuildTile
+- `chunkHalf` :582 — **calls** chunkBinaryTag · **called by** chunkBinary, chunkReleaseRecord, chunkReplaceRecord
+- `binaryHalf` :585 — **calls** poolHalfBytes · **called by** chunkBinary, chunkWriteBinary
+- `chunkBinary` :588 — **calls** binaryHalf, chunkHalf · **called by** chunkCoarse, chunkMatchesRaw, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile
+- `chunkFull` :591 — **reads** subchunk_pool · **called by** chunkCoarse, chunkExtended, chunkMatchesRaw, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile
+- `chunkVoxel` :594 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabVoxel, subchunkGetVoxel · **called by** labChunkVoxels, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized, worldGetVoxel
+- `chunkYMask` :599 — **calls** chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabMask · **called by** hsBuildTile, hsReuseEdge, rebuildRenderYBounds
+- `chunkVertical` :603 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabMask · **called by** sweepOccupancy
+- `chunkCoarse` :607 — **calls** chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabMask · **called by** sweepChunkY
+- `chunkExtended` :616 — **calls** chunkBinaryTag, chunkFull · **called by** chunkInspectCell
+- `chunkUnpack` :619 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, memset, subchunkUnpack · **called by** saveOneDirtySubChunk, verifyPendingSave, worldSetVoxel
+- `chunkMatchesRaw` :632 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabFind, rawVoxelAt, subchunkMatchesRaw · **called by** saveOneDirtySubChunk
+- `chunkBumpRevision` :640 [device] — **calls** hsInvalidateSlot · **called by** chunkReleaseRecord, chunkReplaceRecord, chunkWriteBinary
+- `chunkBumpRevision` :640 [lab] — **calls** hsInvalidateSlot · **reads** planeNextSlotRevision · **writes** planeNextSlotRevision, planeSlotRevision · **called by** chunkReleaseRecord, chunkReplaceRecord, chunkWriteBinary
+- `chunkWriteBinary` :648 — **calls** binaryHalf, binaryStore, chunkBumpRevision, chunkSetBinaryTag · **called by** chunkReplaceRecord, chunkTakeRecord
+- `chunkTakeRecord` :655 — **calls** chunkSetBinaryTag, chunkWriteBinary, chunkWriteInline, inlineSlabFind, poolFreeCount, poolHalfFree, poolHalfTake, poolTakeFor, rawKinds · **reads** world_binary_pool_enabled, world_inline_pool_enabled · **called by** chunkReplaceRecord, loadSubChunkResultImpl, worldCommitGenerated, worldSetVoxel
+- `chunkReleaseRecord` :670 — **calls** chunkBinaryTag, chunkBumpRevision, chunkHalf, chunkInline, chunkSetBinaryTag, poolHalfRelease, poolReleaseSub · **reads** active_pool_slots · **called by** chunkReplaceRecord, unloadSubChunk, worldSetVoxel
+- `chunkReplaceRecord` :678 — **calls** chunkBinaryTag, chunkBumpRevision, chunkHalf, chunkReleaseRecord, chunkSetBinaryTag, chunkTakeRecord, chunkWriteBinary, chunkWriteInline, inlineSlabFind, poolHalfRelease, poolTakeFor, rawKinds, subchunkStore · **reads** pool_half_used_words, pool_halves_used, pool_split_words, subchunk_pool, world_binary_pool_enabled, world_inline_pool_enabled · **writes** pool_half_used_words, pool_halves_used, pool_split_words, subchunk_pool · **takes address** subchunk_pool · **called by** worldSetVoxel
+- `worldRegionCoord` :723 — **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldLogRegionAccess, worldSetVoxel
+- `getRingColumn` :727 — **reads** active_cols_xz, ring_origin_cx, ring_origin_cz, world_cols · **called by** 30: chunkInspectCell, evictFarthestSubChunk, evictForLoad, handleCameraCommand, hsBuildTile, hsReuseEdge, labChunkVoxels, loadSubChunkResultImpl, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resShiftEdgeMissing, saveColumnIfDirty, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, saveQueueEdgeColumn, serviceDirtySaveQueue, shiftWorldRingImpl, sweepColumn, traceRaySpecialized, unloadSubChunk, update3DChunkStreamingImpl, verifyPendingSave, ... (query for all)
+- `world_fail_count` :753 (global) — **read by** chunkFailClear, chunkFailDropColumn, chunkFailSet, labChunkInspect, update3DChunkStreamingImpl, worldPrintChunksStatus · **written by** chunkFailClear, chunkFailDropColumn, chunkFailResetAll, chunkFailSet, streamRetryOneFailed
+- `world_retry_interval_ms` :754 (global) — **read by** chunkFailSet, streamRetryOneFailed, worldPrintChunksStatus · **written by** chunkFailResetAll, chunkFailSet, streamRetryOneFailed
+- `world_retry_next_ms` :754 (global) — **read by** update3DChunkStreamingImpl · **written by** chunkFailResetAll, chunkFailSet, streamRetryOneFailed
+- `world_retry_cursor` :755 (global) — **read by** streamRetryOneFailed · **written by** chunkFailResetAll, streamRetryOneFailed
+- `world_victim_blocks` :756 (global) — **read by** chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, worldPrintChunksStatus · **written by** chunkFailResetAll, chunkVictimBlock, chunkVictimExpire
+- `world_victim_expire_ms` :757 (global) — **read by** chunkVictimExpire · **written by** chunkVictimBlock
+- `chunkFailByte` :759 — **reads** active_cols_xz, ring_origin_cx, ring_origin_cz, world_fail · **called by** chunkFailClear, chunkFailDropColumn, chunkFailSet, chunkFailed, chunkInspectCell, chunkVictimBlock, chunkVictimBlocked
+- `chunkFailed` :766 — **calls** chunkFailByte · **called by** streamRetryOneFailed, update3DChunkStreamingImpl
+- `chunkFailSet` :767 — **calls** chunkFailByte, worldNowMs · **reads** world_fail_count, world_retry_interval_ms · **writes** world_fail_count, world_retry_interval_ms, world_retry_next_ms · **called by** loadSubChunkResultImpl
+- `chunkFailClear` :776 — **calls** chunkFailByte · **reads** world_fail_count · **writes** world_fail_count · **called by** loadSubChunkResultImpl, streamRetryOneFailed
+- `chunkFailDropColumn` :782 — **calls** chunkFailByte · **reads** world_fail_count · **writes** world_fail_count · **called by** shiftWorldRingImpl
+- `chunkVictimBlocked` :787 — **calls** chunkFailByte · **reads** world_victim_blocks · **called by** evictFarthestSubChunk, evictForLoad
+- `chunkVictimBlock` :788 — **calls** chunkFailByte, worldNowMs · **reads** world_victim_blocks · **writes** world_victim_blocks, world_victim_expire_ms · **called by** evictFarthestSubChunk, evictForLoad
+- `chunkVictimExpire` :793 — **reads** active_cols_xz, world_fail, world_victim_blocks, world_victim_expire_ms · **writes** world_fail, world_victim_blocks · **called by** evictFarthestSubChunk, evictForLoad
+- `chunkFailResetAll` :798 — **calls** memset · **reads** window_columns, world_fail · **writes** world_fail_count, world_retry_cursor, world_retry_interval_ms, world_retry_next_ms, world_victim_blocks · **called by** releaseWorldMemoryAfterSave, resetPoolAndGrid
+- `worldStreamStatsReport` :839 — **called by** worldPoolDiagReport, worldPrintChunksStatus
+- `worldPrintChunksStatus` :843 — **calls** chunkInline, chunkSubChunkResidency, getRingColumn, platformFreeHeap, platformLog, platformLogImpl_P, poolFreeCount, poolFreeHalves, resReport, worldStreamStatsReport · **reads** active_cols_xz, active_pool_slots, active_sub_y, player, world_binary_pool_enabled, world_chunks_frozen, world_fail_count, world_inline_pool_enabled, world_retry_interval_ms, world_victim_blocks · **called by** worldHandleConsoleCommand
+- `worldCommandTokenEq` :875 — **called by** worldHandleConsoleCommand, worldPrintCommandHelp
+- `worldPrintCommandHelp` :890 — **calls** platformLog, platformLogImpl_P, worldCommandTokenEq · **called by** worldHandleConsoleCommand
+- `worldHandleConsoleCommand` :913 — **calls** isfinite, millis, platformLog, platformLogImpl_P, sscanf, strncpy, worldCommandTokenEq, worldPrintChunksStatus, worldPrintCommandHelp · **reads** active_world_d, active_world_w, player, world_binary_pool_enabled, world_inline_pool_enabled · **writes** player, world_binary_pool_enabled, world_chunks_frozen, world_inline_pool_enabled · **called by** labCommandRun, updatePlayer
+- `rebuildRenderYBounds` :1018 — **calls** __builtin_clz, __builtin_ctz, chunkYMask · **reads** active_cols_xz, active_world_h, renderer_mode, subchunk_pool, world_cols · **writes** render_yhi, render_ylo · **called by** engineRenderViewport, labDiagnostic, labTraceRay, releaseWorldMemoryAfterSave
+- `worldGetVoxel` :1031 — **calls** chunkSubChunkResidency, chunkVoxel, getRingColumn · **reads** active_world_d, active_world_h, active_world_w · **called by** engineStepPhysics, glassFaceHidden, initNewWorld, oled2::gameWorldBegin, representative
+- `worldSubChunkResidency` :1052 — **calls** chunkSubChunkResidency, getRingColumn · **reads** active_cols_xz, active_sub_y · **called by** worldPreloadSpawnArea
+- `worldSubChunkIsKnown` :1059 — **calls** chunkSubChunkIsResident, getRingColumn · **reads** active_cols_xz, active_sub_y
+- `worldSetVoxel` :1066 — **calls** chunkInline, chunkReleaseRecord, chunkReplaceRecord, chunkSetSubChunkResidency, chunkSubChunkIsResident, chunkTakeRecord, chunkUnpack, getRingColumn, platformLog, platformLogImpl_P, subchunkRebuildPyramid, subchunkSetVoxelRaw, worldLogSlotEvent, worldRegionCoord · **reads** active_world_d, active_world_h, active_world_w, stream_offset_x, stream_offset_z · **called by** engineStepPhysics
+- `worldShiftLineLo` :1117 — **reads** active_cols_xz · **called by** engineStepPhysics, saveQueueEdgeColumn
+- `worldShiftLineHi` :1121 — **reads** active_cols_xz · **called by** engineStepPhysics, saveQueueEdgeColumn
+- `world_region_log_seen` :1130 (global) — **read by** resetPoolAndGrid, worldLogRegionAccess
+- `world_region_log_next` :1131 (global) — **read by** worldLogRegionAccess · **written by** resetPoolAndGrid, worldLogRegionAccess
+- `worldRegionFileBytes` :1132 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileSize, platformOpen · **indirect** via platformOpen ( path , "r" ) · **called by** worldLogRegionAccess
+- `worldLogRegionAccess` :1137 — **calls** platformLog, platformLogImpl_P, regionstore::path, regionstore::variant, worldRegionCoord, worldRegionFileBytes · **reads** cfg, fs_ready, world_region_log_next, world_region_log_seen · **writes** world_region_log_next · **called by** loadSubChunkResultImpl
+- `worldLogSlotEvent` :1157 [device] — **calls** platformLogImpl_P · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
+- `worldLogSlotEvent` :1157 [lab] — **calls** platformLog · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
+- `releaseWorldMemoryAfterSave` :1167 — **calls** chunkFailResetAll, free, platformLog, platformLogImpl_P, poolResetFree, rebuildRenderYBounds, releasePlaneLanes, worldReleaseWindow · **reads** subchunk_pool · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram, subchunk_pool · **called by** oled2::gameWorldEnd, saveFullWorldStateToFlashImpl, stopWorldFromMenu
+- `subchunkDistSq3D` :1181 — **called by** evictFarthestSubChunk, evictForLoad, update3DChunkStreamingImpl
+- `unloadSubChunk` :1189 — **calls** chunkInline, chunkReleaseRecord, chunkSetSubChunkResidency, getRingColumn, saveColumnIfDirty, worldLogSlotEvent, worldRegionCoord · **reads** active_pool_slots, stream_offset_x, stream_offset_z · **called by** evictFarthestSubChunk, evictForLoad, shiftWorldRingImpl
+- `worldCommitGenerated` :1226 — **calls** chunkInline, chunkSetBinaryTag, chunkSetSubChunkResidency, chunkTakeRecord, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resSlotLoaded, worldLogSlotEvent, worldPoolDiagRecordLoad, worldPoolRecordPhysicsRequest, worldRegionCoord · **called by** loadSubChunkResultImpl
+- `world_ignore_stored_regions` :1379 (global) — **read by** loadSubChunkResultImpl · **written by** initNewWorld, oled2::gameWorldBegin, oled2::gameWorldEnd
+- `loadSubChunkResult` :1381 — **calls** loadSubChunkResultImpl · **called by** loadSingleSubChunk, streamRetryOneFailed, update3DChunkStreamingImpl, worldPreloadSpawnArea
+- `loadSubChunkResultImpl` :1391 — **calls** 25: chunkFailClear, chunkFailSet, chunkInline, chunkSetBinaryTag, chunkSetSubChunkResidency, chunkSubChunkResidency, chunkTakeRecord, generateSubchunk, getRingColumn, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, readStoredSubchunk, resPredictEmpty, resSlotLoaded, subchunkGetVoxel, subchunkRebuildPyramid, subchunkSetVoxelRaw, worldCommitGenerated, worldLogRegionAccess, worldLogSlotEvent, worldPoolDiagRecordLoad, worldPoolRecordPhysicsRequest, ... (query for all) · **reads** active_world_h, fs_ready, res_features, res_predicted, stream_offset_x, stream_offset_z, world_ignore_stored_regions · **writes** res_predicted · **called by** loadSubChunkResult
+- `loadSingleSubChunk` :1498 — **calls** loadSubChunkResult
+- `spawn_preload_pool_short` :1503 (global) — **read by** worldPreloadSpawnWithRetry, worldRegrowPoolForSpawn · **written by** worldPreloadSpawnArea
+- `world_pool_release_hook` :1506 (global) — **read by** worldRegrowPoolForSpawn
+- `world_pool_display_reserve_hook` :1509 (global) — **read by** menuPoolCapacity, resetPoolAndGrid, viewDeviceResolution
+- `pool_display_reserve` :1510 (global) — **read by** memViewBuild, resetPoolAndGrid, tryAllocatePoolBuffer · **written by** resetPoolAndGrid
+- `worldPreloadSpawnArea` :1517 — **calls** chunkSubChunkIsResident, floorf, getRingColumn, loadSubChunkResult, platformLog, platformLogImpl_P, platformYield, poolFreeCount, resSummaryStep, terrainHeight, worldSubChunkResidency · **reads** active_cols_xz, active_pool_slots, active_sub_y, active_world_h, cfg, player, stream_offset_x, stream_offset_z · **writes** spawn_preload_pool_short · **called by** oled2::gameWorldBegin, worldPreloadSpawnWithRetry
+- `evictFarthestSubChunk` :1631 — **calls** chunkInline, chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, getRingColumn, platformFreeHeap, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resNoteEvicted, subchunkDistSq3D, unloadSubChunk, worldNowMs, worldPlayerProtectionBounds, worldPoolDiagRecordEviction, worldPoolSlotRecentlyRequestedByPhysics, worldStallNote, worldSubChunkProtectsPlayer · **reads** active_cols_xz, active_pool_slots, active_sub_y, stream_offset_x, stream_offset_z · **called by** update3DChunkStreamingImpl
+- `worldHeapLowWarn` :1692 — **calls** platformLog, platformLogImpl_P, worldFreeHeap, worldNowMs · **called by** update3DChunkStreamingImpl
+- `streamRetryOneFailed` :1708 — **calls** chunkFailClear, chunkFailed, loadSubChunkResult, worldNowMs · **reads** active_cols_xz, active_sub_y, world_retry_cursor, world_retry_interval_ms · **writes** world_fail_count, world_retry_cursor, world_retry_interval_ms, world_retry_next_ms · **called by** update3DChunkStreamingImpl
+- `resNearRadius` :1758 — **called by** streamOrderPrepare
+- `streamOrderPrepare` :1764 — **calls** cosf, floorf, memset, resNearRadius, resSummaryKey, sinf, sqrtf, worldPlayerProtectionBounds · **reads** active_cols_xz, active_pool_slots, active_world_d, active_world_w, cfg, player, res_features, res_sum_key, window_columns, world_cone · **called by** update3DChunkStreamingImpl
+- `streamOrderClass` :1807 — **calls** resFirstUnknownAt, resSummary, worldSubChunkProtectsPlayer · **reads** active_cols_xz, res_features · **called by** evictForLoad, update3DChunkStreamingImpl
+- `evictForLoad` :1847 — **calls** chunkInline, chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, getRingColumn, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resNoteEvicted, resSlotFresh, resSlotSeen, streamOrderClass, subchunkDistSq3D, unloadSubChunk, worldNowMs, worldPlayerProtectionBounds, worldPoolDiagRecordEviction, worldPoolSlotRecentlyRequestedByPhysics, worldStallNote, worldSubChunkProtectsPlayer · **reads** active_cols_xz, active_pool_slots, active_sub_y, res_evict_dirty, res_evict_seen, res_evict_unseen, res_features, stream_offset_x, stream_offset_z · **writes** res_evict_dirty, res_evict_seen, res_evict_unseen · **called by** update3DChunkStreamingImpl
+- `update3DChunkStreamingImpl` :1913 — **calls** StreamOrder::StreamOrder, chunkFailed, chunkSubChunkResidency, evictFarthestSubChunk, evictForLoad, floorf, getRingColumn, loadSubChunkResult, platformMicros, platformYield, poolFreeCount, poolHalfFree, resEvictedLately, resEvictedTick, resSummaryStep, strcmp, streamOrderClass, streamOrderPrepare, streamRetryOneFailed, subchunkDistSq3D, worldFreeHeap, worldHeapLowWarn, worldNowMs · **reads** active_cols_xz, active_sub_y, player, res_class_loads, res_features, stream_budget_cuts, stream_order_view, stream_retry_per_tick, world_binary_pool_enabled, world_chunks_frozen, world_fail_count, world_inline_pool_enabled, world_retry_next_ms · **writes** res_class_loads, stream_budget_cuts · **called by** update3DChunkStreaming
+- `update3DChunkStreaming` :2037 — **calls** platformMicros, poolFreeCount, resStreamTickEnd, update3DChunkStreamingImpl, worldNowMs, worldStallNote · **called by** handleCameraCommand, labLimits, update3DChunkStreamingTick
+- `update3DChunkStreamingTick` :2045 — **calls** update3DChunkStreaming · **called by** engineStepPhysics
+- `worldPoolWindowLimit` :2060 — **called by** menuPoolCapacity, resetPoolAndGrid, worldPlanViewDistance
+- `worldInternalAllocate` :2065 — **calls** malloc · **called by** tryAllocatePoolBuffer, worldAllocateWindow
+- `tryAllocatePoolBuffer` :2072 — **calls** free, worldFreeHeap, worldInternalAllocate · **reads** pool_display_reserve · **called by** resetPoolAndGrid
+- `worldWindowBytes` :2095 — **called by** labChunkInspect, memViewBuild, resetPoolAndGrid, worldApplyViewDistance, worldPlanViewDistance
+- `worldAllocateWindow` :2101 — **calls** browserWindowAllocate, worldInternalAllocate · **called by** resetPoolAndGrid
+- `worldFreeWindow` :2108 — **calls** browserWindowFree · **called by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow
+- `worldInstallWindow` :2115 — **calls** resGuardSync, worldFreeWindow · **reads** window_bitmap_bytes, window_columns, world_window_memory · **writes** res_col_sum, res_first_unknown, window_bitmap_bytes, window_columns, world_cols, world_cone, world_fail, world_window_capacity, world_window_memory · **called by** resetPoolAndGrid
+- `worldReleaseWindow` :2128 — **calls** resGuardSync, worldFreeWindow · **reads** world_window_memory · **writes** res_col_sum, res_first_unknown, window_bitmap_bytes, window_columns, world_cols, world_cone, world_fail, world_window_capacity, world_window_memory · **called by** releaseWorldMemoryAfterSave
+- `worldApplyViewDistance` :2145 — **calls** activeMaxPoolSlots, memset, worldSetPoolPlacement, worldWindowBytes · **reads** res_features, res_first_unknown, window_bitmap_bytes · **writes** cfg, res_features, res_first_unknown_count, stream_order_view, world_requested_pool_slots · **called by** viewPrepareWorld
+- `worldPlanViewDistance` :2176 — **calls** WorldViewPlan::WorldViewPlan, activeMaxPoolSlots, resGuardBytesFor, worldPoolWindowLimit, worldWindowBytes · **reads** res_features · **called by** viewDeviceResolution
+- `worldAllocationFailed` :2201 — **calls** poolResetFree · **reads** subchunk_pool · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram · **called by** resetPoolAndGrid
+- `resetPoolAndGrid` :2209 — **calls** activeMaxPoolSlots, chunkFailResetAll, free, memset, platformFreeHeap, platformLog, platformLogImpl_P, poolResetFree, resGuardSync, resGuardSyncFor, resReset, tryAllocatePoolBuffer, worldAllocateWindow, worldAllocationFailed, worldFreeHeap, worldFreeWindow, worldInstallWindow, worldPoolDiagReset, worldPoolWindowLimit, worldPsramFreeBytes, worldPsramLargestBlock, worldWindowBytes · **reads** active_cols_xz, active_pool_slots, allocated_pool_capacity, browserPoolSlots, cfg, pool_display_reserve, pool_in_psram, subchunk_pool, world_pool_display_reserve_hook, world_pool_placement, world_region_log_seen, world_requested_pool_slots, world_window_capacity, world_window_memory · **writes** active_cols_xz, active_pool_slots, active_sub_y, active_world_d, active_world_h, active_world_w, allocated_pool_capacity, cfg, pool_display_reserve, pool_in_psram, subchunk_pool, world_cols, world_region_log_next · **indirect** via world_pool_display_reserve_hook · **called by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, worldRegrowPoolForSpawn
+- `worldRegrowPoolForSpawn` :2349 — **calls** free, platformLog, platformLogImpl_P, resetPoolAndGrid · **reads** active_pool_slots, cfg, spawn_preload_pool_short, subchunk_pool, world_pool_release_hook, world_requested_pool_slots · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram, subchunk_pool · **indirect** via world_pool_release_hook · **called by** worldPreloadSpawnWithRetry
+- `worldPreloadSpawnWithRetry` :2361 — **calls** platformLog, platformLogImpl_P, worldFreeHeap, worldPreloadSpawnArea, worldRegrowPoolForSpawn · **reads** active_pool_slots, spawn_preload_pool_short · **called by** continueSavedWorld, initNewWorld
+- `initNewWorld` :2371 — **calls** deleteSavedWorldSlot, floorf, platformLog, platformLogImpl_P, resetPoolAndGrid, saveFullWorldStateToFlash, terrainHeight, worldGetVoxel, worldPreloadSpawnWithRetry · **reads** active_world_d, active_world_h, active_world_w, cfg, fs_ready, generatorVersion, player · **writes** player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, world_chunks_frozen, world_ignore_stored_regions · **called by** labScene, maNwStart, startWorldFromMenu
+- `continueSavedWorld` :2423 — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, floorf, platformLog, platformLogImpl_P, readSavedWorldMeta, resetPoolAndGrid, saveConfig, worldPreloadSpawnWithRetry · **reads** active_cols_xz, cfg, generatorVersion, player, stream_offset_x, stream_offset_z, worldSeed · **writes** cfg, generatorVersion, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, worldSeed, world_chunks_frozen · **takes address** EngineConfig::operator= · **called by** labScene, startWorldFromMenu, stopWorldFromMenu
+- `shiftWorldRingImpl` :2481 — **calls** __builtin_popcount, chunkFailDropColumn, getRingColumn, resNoteShift, saveColumnIfDirty, unloadSubChunk, worldNowMs · **reads** active_cols_xz, active_sub_y, res_shift_saves, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_shift_saves, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** shiftWorldRing
+- `shiftWorldRing` :2522 — **calls** platformMicros, shiftWorldRingImpl, worldStallNote · **called by** engineStepPhysics

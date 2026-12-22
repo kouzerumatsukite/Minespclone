@@ -4,10 +4,10 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 
 ## Read this first
 
-1. Read `docs/MAP.md` before opening any source file. It lists every file, what it is for, and `name:line` for every top-level function in the large files.
+1. Read `docs/MAP.md` before opening any source file. It lists every file, what it is for, and `name:line` for every top-level function in the large files. `(T812)` after a name points to line 812 of `docs/MAP-TREE.md`, which lists what that function calls, the globals it reads and writes, and its callers.
 2. Find the function you need in the map, then open only that function or a line range around it. Do not open a whole file larger than 20 KB unless the map cannot locate what you need.
 3. Current status, open issues and next steps are in `docs/DEVELOPMENT.md`; long-term plans are in `docs/ROADMAP.md`. Update `DEVELOPMENT.md` when you change what is done, pending or blocked.
-4. If `docs/MAP.md` looks out of date (line numbers do not match), run `python3 tools/gen_code_map.py` from the repo root. It rewrites `docs/MAP.md`.
+4. If `docs/MAP.md` looks out of date (line numbers do not match), run `python3 tools/gen_code_map.py` from the repo root. It rewrites `docs/MAP.md`. To refresh `docs/MAP-TREE.md` first, run `python3 tools/symbol_deps.py tree` (needs `pip install libclang` and an installed clang). `python3 tools/symbol_deps.py query` answers "what does X use" and "what uses X" for one symbol.
 5. Restructuring work (moving, splitting or renaming firmware files, build scripts or committed outputs) follows `docs/REFACTOR_V2.md`: read its Ground rules and only the phase you were given.
 
 ## Layout
@@ -56,7 +56,7 @@ PROGMEM on the ESP8266: read 16-bit values as two `pgm_read_byte` calls (`kb::re
 
 ## Version numbers (automatic since 2026-12-17)
 
-A PR does **not** choose a version ID. Add one changelog fragment, `docs/changes/<name>.md` (format in `docs/changes/README.md`), and leave `MINESPCLONE_VERSION`, the top of `docs/CHANGELOG.md` and the `Last updated` / `Version` lines of `docs/DEVELOPMENT.md` alone. Write `VNEXT` wherever the new ID must appear (code comments, `?v=` queries). On merge, `.github/workflows/version-bump.yml` runs `tools/release_bump.py`, which assigns the next ID, writes the changelog entry and the `docs/version_history/` note, bumps the version, replaces `VNEXT`, regenerates `docs/MAP.md` and pushes to `main`. Never renumber an open PR after another one merges. `docs/MAP.md` is regenerated on merge too, so a PR does not need to commit it (it conflicts between PRs). Preview with `python3 tools/release_bump.py --dry-run`.
+A PR does **not** choose a version ID. Add one changelog fragment, `docs/changes/<name>.md` (format in `docs/changes/README.md`), and leave `MINESPCLONE_VERSION`, the top of `docs/CHANGELOG.md` and the `Last updated` / `Version` lines of `docs/DEVELOPMENT.md` alone. Write `VNEXT` wherever the new ID must appear (code comments, `?v=` queries). On merge, `.github/workflows/version-bump.yml` runs `tools/release_bump.py`, which assigns the next ID, writes the changelog entry and the `docs/version_history/` note, bumps the version, replaces `VNEXT`, regenerates `docs/MAP-TREE.md` and `docs/MAP.md` and pushes to `main`. Never renumber an open PR after another one merges. `docs/MAP.md` and `docs/MAP-TREE.md` are regenerated on merge too, so a PR does not need to commit them (they conflict between PRs). Preview with `python3 tools/release_bump.py --dry-run`.
 
 Still update the rest of `docs/DEVELOPMENT.md` (tables, open issues, hardware state) in the PR. `tests/ui/run.sh` checks that the header names `MINESPCLONE_VERSION` and that the fragments parse.
 
