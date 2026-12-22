@@ -20,12 +20,11 @@ struct ViewSelection {
 };
 struct ViewCapabilities {
   unsigned max_steps, max_cols, max_pool, heap_slots;
-  unsigned saved_cols; // zero for a new world
 };
 struct ViewResolution {
   ViewValues requested, effective;
   unsigned pool_slots;
-  bool steps_limited, cols_limited, pool_limited, saved_window, insufficient;
+  bool steps_limited, cols_limited, pool_limited, insufficient;
 };
 static inline const char* viewPresetName(ViewPreset p) {
   switch (p) {
@@ -57,10 +56,8 @@ static inline ViewResolution viewResolve(const ViewSelection& selection, ViewCap
   r.requested = r.effective = requested;
   if (r.effective.steps > cap.max_steps) r.effective.steps = (uint16_t)cap.max_steps;
   if (r.effective.cols > cap.max_cols) r.effective.cols = (uint8_t)cap.max_cols;
-  if (cap.saved_cols) r.effective.cols = (uint8_t)cap.saved_cols;
   r.steps_limited = r.effective.steps != requested.steps;
   r.cols_limited = r.effective.cols != requested.cols;
-  r.saved_window = cap.saved_cols != 0;
   // Four subchunks per column, space for split slots and four edits.
   unsigned window_limit = (unsigned)r.effective.cols * r.effective.cols * 6U + 4U;
   unsigned slots = cap.max_pool < window_limit ? cap.max_pool : window_limit;

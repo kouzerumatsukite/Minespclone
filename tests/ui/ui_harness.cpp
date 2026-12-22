@@ -212,8 +212,8 @@ static void oledSection() {
     Serial.out.clear();
     uiTrace();
     handleMenuAction(0, 0, true); uiTrace();                      // Main row 0: Play Game
-    app_state = STATE_MENU_ENGINE; menu_cursor = 2; uiTrace();
-    handleMenuAction(0, +1, false); uiTrace();                    // Chunk steps +1
+    app_state = STATE_MENU_ENGINE; menu_cursor = (int8_t)menuRowOfItem(MENU_ITEM_ENGINE_REGION_CACHE); uiTrace();
+    handleMenuAction(0, +1, false); uiTrace();                    // Region Cache +1
     app_state = STATE_MENU_LOG_SETTINGS; menu_cursor = 0; uiTrace();
     handleMenuAction(0, 0, true); uiTrace();                      // live log
     handleMenuAction(0, 0, true); uiTrace();

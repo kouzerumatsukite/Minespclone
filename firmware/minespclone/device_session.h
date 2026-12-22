@@ -97,24 +97,12 @@ static unsigned viewRequestedPool();
 // +25 chunk loading switches). V63cu: also what the settings resets erase.
 static constexpr size_t CONFIG_EEPROM_BYTES = sizeof(DeviceConfigV1) + 36;   // V64bv: +35 Swap Guard
 static ViewSelection view_selection = viewFreshSelection();
-static uint8_t view_saved_cols = 0;
-// Read the committed header when entering Play or changing slots. Avoid
-// recovery writes and filesystem reads during menu rendering.
-static void viewRefreshSavedWindow() {
-  view_saved_cols = 0;
-  if (!fs_ready || !saved_world_exists) return;
-  char path[32]; getMetaFilePath(path, sizeof(path), cfg.world_slot);
-  SavedWorldMeta meta = {};
-  if (readSavedWorldMetaCandidate(path, meta)) view_saved_cols = meta.cols_xz;
-}
-
-// Plan against the allocator's metadata size and contiguous-block constraints.
-// Saved windows retain their dimensions even when the current budget is short.
-static ViewResolution viewDeviceResolution(unsigned saved_cols = 0) {
+// Resolve the requested window against current allocation limits, never the save.
+static ViewResolution viewDeviceResolution() {
   const ViewValues v = view_selection.preset == VIEW_CUSTOM && view_selection.has_custom
       ? view_selection.custom : viewNamedValues(view_selection.preset);
   const unsigned max_cols = (unsigned)activeMaxColsXZ();
-  const unsigned target_cols = saved_cols ? saved_cols : (v.cols < max_cols ? v.cols : max_cols);
+  const unsigned target_cols = v.cols < max_cols ? v.cols : max_cols;
   const size_t reserve = (size_t)POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES +
       (world_pool_display_reserve_hook ? world_pool_display_reserve_hook() : 0U);
   WorldViewDistance request = {v.steps, (uint8_t)target_cols, v.pool, v.order_view,
@@ -122,9 +110,9 @@ static ViewResolution viewDeviceResolution(unsigned saved_cols = 0) {
   const WorldViewPlan plan = worldPlanViewDistance(request, worldFreeHeap(),
       platformMaxFreeBlock(), 0, reserve);
   ViewCapabilities cap = {(unsigned)MAX_RAY_STEPS, plan.cols ? (unsigned)plan.cols : 4U,
-                          (unsigned)activeMaxPoolSlots(), (unsigned)plan.slots, saved_cols};
+                          (unsigned)activeMaxPoolSlots(), (unsigned)plan.slots};
   ViewResolution result = viewResolve(view_selection, cap);
-  if (!plan.cols || (saved_cols && plan.cols != saved_cols)) result.insufficient = true;
+  if (!plan.cols) result.insufficient = true;
   return result;
 }
 // Menus run outside gameplay. Pool and window take effect at world initialization.
@@ -160,13 +148,12 @@ static bool viewPrepareWorld() {
       r.effective.order_view, r.effective.demand, r.effective.evict_view, WORLD_POOL_INTERNAL};
   return worldApplyViewDistance(request, true);
 }
-static void viewLogWorldAllocation(bool saved_window) {
-  const ViewResolution r = viewDeviceResolution(saved_window ? active_cols_xz : 0);
+static void viewLogWorldAllocation() {
+  const ViewResolution r = viewDeviceResolution();
   platformLog("[VIEW] %s: requested %u steps/%u chunks; active %u steps/%d chunks; "
-              "pool %d/%d allocated slots%s\n",
+              "pool %d/%d allocated slots\n",
               viewPresetName(view_selection.preset), (unsigned)r.requested.steps, (unsigned)r.requested.cols,
-              (unsigned)cfg.max_ray_steps, active_cols_xz, active_pool_slots, allocated_pool_capacity,
-              saved_window ? " (saved window)" : "");
+              (unsigned)cfg.max_ray_steps, active_cols_xz, active_pool_slots, allocated_pool_capacity);
 }
 static void viewReadConfig() {
   const size_t base = sizeof(DeviceConfigV1);
@@ -369,7 +356,7 @@ static bool startWorldFromMenu(){
   generatorVersion=CURRENT_GENERATOR;if(!initNewWorld())return false;
  }
  if(!subchunk_pool || active_pool_slots<16)return false;
- viewLogWorldAllocation(continued);
+ viewLogWorldAllocation();
  // V63be: fresh flash reading for the save floor / FLASH FULL warning.
  save_flash_full=false;
  if(flashguard::probe()){

@@ -14,7 +14,7 @@ The engine supports 512 device steps and runtime windows through 63 columns.
 The resolver uses the engine's window metadata planner, free heap, largest
 contiguous block and reserves to estimate feasible settings. Allocation
 remains authoritative. Pool and window changes apply at world start.
-Continue retains the saved width. Internal SRAM is the default placement.
+Continue uses the current engine width, independent of saved width. Internal SRAM is the default placement.
 Optional Arduino ESP32 PSRAM placement is available through the engine API
 and remains a hardware validation task. See [the engine handoff](VIEW_DISTANCE_ENGINE.md).
 
@@ -48,7 +48,7 @@ the same build). SoA device frame time needs measurement.
 
 Integration review corrected a null residency summary during early menu
 startup, interlaced Plane trace comparisons, and the eight-row Engine
-Settings limit. Window width (Horiz Size in New World setup) is editable
+Settings limit. Window width (Horiz Size in Engine Settings) is editable
 only when View Distance is Custom; named profiles lock it.
 
 Physical TFT/OLED behavior, peak heap and stack use, streaming under
@@ -62,7 +62,7 @@ Give players one View Distance selector. Maximize the continuous terrain they ca
 
 - Cycle Tiny → Short → Normal → Far → Extreme → Custom in either direction. Only Custom allows edits to Ray Steps, World Window, and Max Pool Slots. Show resolved values under a named preset. Skip locked rows in navigation. On OLED, use a compact summary or a details page.
 - First entry into Custom copies the last applied profile, including the accepted width and Auto pool choice. Subsequent visits restore the last Custom settings, even after reboot. Cycling through names during selection must never overwrite Custom or reallocate the running world.
-- Keep the current menu locations as views of the same settings. Enforce the lock in the adjustment handlers as well as the display. Include New World horizontal size. Display units explicitly, e.g. 9×9 chunks = 72×72 blocks across. Ray steps count traversal work. Visible distance varies with direction, terrain, and residency.
+- Keep the current menu locations as views of the same settings. Enforce the lock in the adjustment handlers as well as the display. Keep Horiz Size in Engine Settings, not New World. Display units explicitly, e.g. 9×9 chunks = 72×72 blocks across. Ray steps count traversal work. Visible distance varies with direction, terrain, and residency.
 - Proposed default for a fresh install is Short, subject to device measurements. Existing configurations open as Custom with their original values. Preserve a legacy 44 until the player adjusts it. From 44, right selects 64 and left selects 32. At either end wrap like the existing device control.
 
 ## Candidate targets
@@ -92,7 +92,7 @@ In the owner's two Render Lab captures, both use 296/300 slots and a 63×4×63 w
 
 Use one resolver shared by the menu, configuration load, New World and Continue. Inputs are the chosen preset, saved Custom values, runtime capabilities and any active world constraints. Return requested and effective values, the limiting reason, and which changes need a world reload. Preserve requested values across a temporary RAM downgrade.
 
-Apply validated ray and loading changes at a safe frame boundary. Stage pool and window changes for world initialization. Show pending changes. Continue currently restores the saved window. For the first release, respect that width on Continue and label it as saved. Apply the chosen width to new worlds. Treat resizing existing saves as separate work until coordinate and metadata compatibility are demonstrated. Allocation failures must leave a usable configuration with the actual capacity reported. Never discard unsaved edits to switch profiles.
+Apply validated ray and loading changes at a safe frame boundary. Stage pool and window changes for world initialization. Show pending changes. Continue now uses the selected width and rebases the saved local player coordinates to preserve absolute position. The device save-and-return-to-menu path flushes and releases the old world before applying a width change. Render Lab scene import retains its snapshot framing. Allocation failures must leave a usable configuration with the actual capacity reported. Never discard unsaved edits to switch profiles.
 
 ## RAM budget
 
@@ -184,7 +184,7 @@ Assign one packet at a time per agent. Read AGENTS.md and docs/MAP.md at the che
 
 Start here. Own the preset table and a small pure resolver beside engine_config.h. Read types.h for activeMaxColsXZ, activeMaxPoolSlots and MAX_MANUAL_POOL. Use a type wide enough for 512 throughout the resolver. Publish the input/output contract and the lock rules for B–E. Avoid allocations.
 
-Done when all six choices resolve deterministically for both device caps and the simulator RAM profiles, including a saved window, low-memory fallback and a capable ESP32 profile above 16×16. No menu or storage writes in the resolver.
+Done when all six choices resolve deterministically for both device caps and the simulator RAM profiles, including low-memory fallback and a capable ESP32 profile above 16×16. No menu or storage writes in the resolver.
 
 ### B · Make long rays safe
 

@@ -651,7 +651,7 @@ static const char* menuViewHint() {
   const ViewResolution r = viewDeviceResolution();
   platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
       "%s: effective %u steps, %ux%u chunks (%ux%u blocks), about %u slots. "
-      "Requested %u steps, %ux%u chunks. Limits:%s%s%s%s. Window and pool apply on world start. Continue uses the saved window. "
+      "Requested %u steps, %ux%u chunks. Limits:%s%s%s%s. Window and pool apply on Continue or New World. "
       "* Settings unlock in Custom.",
       viewPresetName(view_selection.preset), (unsigned)r.effective.steps,
       (unsigned)r.effective.cols, (unsigned)r.effective.cols, (unsigned)r.effective.cols * CHUNK_W,
@@ -688,14 +688,6 @@ static void menuAssignTftDescriptions(DeviceMenuItem* window, int count) {
   const int base = menu_window_base;                   // V63ia: window[k] is row base + k (see menuBuildItems)
   for (int i = base; i < count && i < base + MENU_WINDOW; ++i) {
     const MenuItemId id = menuTftItemIdForIndex(i);
-    if (id == MENU_ITEM_PLAY_CONTINUE_WORLD && view_saved_cols && i == (int)menu_cursor) {
-      platformSnprintf(menu_dyn_desc, sizeof menu_dyn_desc,
-          "Continue uses the saved %ux%u chunk window (%ux%u blocks). View Distance controls steps and loading.",
-          (unsigned)view_saved_cols, (unsigned)view_saved_cols, (unsigned)view_saved_cols * CHUNK_W,
-          (unsigned)view_saved_cols * CHUNK_W);
-      menuSetTftDescription(window[i - base], menu_dyn_desc);
-      continue;
-    }
     if (id == MENU_ITEM_EXP_PX1_BENCH && px1bench::st.phase != px1bench::IDLE && i == (int)menu_cursor) {
       menuSetTftDescription(window[i - base], menuPx1BenchHint());
       continue;
@@ -773,14 +765,11 @@ struct MenuSetting {
 
 // Play
 MENU_VAL(mvPlaySlot) { return MENU_FMT("Slot %u", (unsigned)cfg.world_slot + 1U); }
-MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); refreshSavedWorldFlag(); viewRefreshSavedWindow(); menuRedraw(); }
+MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); refreshSavedWorldFlag(); menuRedraw(); }
 MENU_VAL(mvPlayMode) { return cfg.play_mode == 0 ? MENU_STR("LCD Only") : (cfg.play_mode == 2 ? MENU_STR("LCD+Srv") : MENU_STR("Server")); }
 MENU_ACT(maPlayMode) { cfg.play_mode = (cfg.play_mode + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); menuRedraw(); }
 MENU_ACT(maPlayContinue) { if (in.select && !startWorldFromMenu()) platformLog("Cannot start world\n"); }
 MENU_VAL(mlPlayContinue) { return saved_world_exists ? nullptr : MENU_STR("Continue (New)"); }
-MENU_VAL(mvPlayContinue) {
-  return saved_world_exists && view_saved_cols ? MENU_FMT("%ux%u saved", (unsigned)view_saved_cols, (unsigned)view_saved_cols) : nullptr;
-}
 // New World
 MENU_VAL(mvNwPreset) { return MENU_FMT("%.12s", terrainName(cfg.world_preset)); }
 MENU_ACT(maNwPreset) { applyWorldPreset((cfg.world_preset + (in.delta > 0 ? 1 : PRESET_COUNT-1)) % PRESET_COUNT); menuRedraw(); }
@@ -845,7 +834,7 @@ MENU_ACT(maNwStart) {
     platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
     menuRedraw();
   } else {
-    viewLogWorldAllocation(false);
+    viewLogWorldAllocation();
     saveConfig();
     if (displayHasTft()) lcd.fillScreen(TFT_BLACK);
     player.auto_demo = false; player.last_input_ms = millis();   // V64ap: demo idle time counts from the start
@@ -1342,7 +1331,7 @@ MENU_ACT(maOtReset) {
 static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_PLAY_SAVE_SLOT, mvPlaySlot, maPlaySlot, nullptr },
   { MENU_ITEM_PLAY_RUN_MODE, mvPlayMode, maPlayMode, nullptr },
-  { MENU_ITEM_PLAY_CONTINUE_WORLD, mvPlayContinue, maPlayContinue, mlPlayContinue },
+  { MENU_ITEM_PLAY_CONTINUE_WORLD, nullptr, maPlayContinue, mlPlayContinue },
   { MENU_ITEM_VIEW_DISTANCE, mvView, maView, nullptr },
   { MENU_ITEM_NEW_WORLD_PRESET, mvNwPreset, maNwPreset, nullptr },
   { MENU_ITEM_NEW_WORLD_SEED, mvNwSeed, maNwSeed, nullptr },
@@ -1916,7 +1905,6 @@ static void renderMenuScreen() {
 static void menuEnterPage(MenuPageId page) {
   if (page == MENU_PAGE_PLAY_GAME) {
     refreshSavedWorldFlag();
-    viewRefreshSavedWindow();
     app_state = STATE_MENU_PLAY;
     menu_cursor = saved_world_exists ? 2 : 3;
   } else {

@@ -24,8 +24,13 @@ int main() {
       assert(menuDescriptorForId(MENU_ITEM_CL_BACK, back) && back.action == MENU_ACTION_BACK);
       assert(back.parameter.type == MENU_PARAM_MENU_PAGE &&
              menuParamPage(back.parameter) == MENU_PAGE_ENGINE_SETTINGS);
+    } else if (pg == MENU_PAGE_ENGINE_SETTINGS) {
+      assert(def.count == 9 && menuPageItemAt(def, 1) == MENU_ITEM_NEW_WORLD_HORIZ_SIZE);
+      assert(menuPageItemAt(def, 8) == MENU_ITEM_ENGINE_BACK);
     } else {
       assert(def.count <= 8);
+      if (pg == MENU_PAGE_NEW_WORLD) for (int i=0;i<def.count;++i)
+        assert(menuPageItemAt(def,i) != MENU_ITEM_NEW_WORLD_HORIZ_SIZE);
     }
     for (int i = 0; i < def.count; ++i) {
       const MenuItemId id = menuPageItemAt(def, i);
