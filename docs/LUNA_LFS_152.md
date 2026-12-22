@@ -1,44 +1,51 @@
-# R55 and sorted R64 on LittleFS
+# R55 and sorted R64 on LittleFS — corrected trace
 
-Experimental results for [#152](https://github.com/kouzerumatsukite/Minespclone/issues/152). The production store and defaults remain unchanged. Keep R55 pending further review.
+Experiment for [#152](https://github.com/kouzerumatsukite/Minespclone/issues/152). **This supersedes the results in 5778de6.** Its uninitialized key array repeated one key, invalidating the N=128 comparison. The corrected harness embeds all 256 seed-42 keys from the pinned trace CSV and checks that they form a permutation.
 
-## Findings
+## Results
 
-At two entries, Hills N=128, sorted R64 uses less resident index memory, but durable overwrites and compaction cost more in this run. R64 restart reconstruction was faster on this route. The result supports further testing of R64 for workloads that value restart or resident memory, with compaction latency and write amplification as the main concerns.
-
-Times below are emulated milliseconds at 160 MHz, p50 / p95 / worst. One compaction per case provides a single observation. See [raw CSV](benchmarks/luna_lfs_152.csv) for every case, phase and counter.
+At two entries and Hills N=128, sorted R64 improved cold/restart lookup and compaction in this workload, with larger cache allocations. These are emulated milliseconds, p50 / p95 / worst, at 160 MHz. Compaction has one sample.
 
 | Phase | R55 | Sorted R64 |
 |---|---:|---:|
-| Cold lookup | 23.90 / 23.90 / 23.90 | 24.40 / 24.41 / 24.41 |
-| First durable edit | 29.00 / 77.41 / 77.41 | 41.10 / 90.34 / 90.34 |
-| Durable overwrites | 14.79 / 60.57 / 64.52 | 24.94 / 71.90 / 76.08 |
-| Warm lookup | 10.68 / 10.68 / 10.68 | 10.91 / 10.91 / 10.91 |
-| Three-region switch | 22.68 / 25.50 / 25.50 | 23.13 / 27.70 / 27.70 |
-| Two-bank switch | 11.34 / 11.34 / 25.41 | 11.44 / 11.44 / 27.58 |
-| Compaction | 2291.87 | 5867.02 |
-| Restart cold lookup | 27.22 / 27.22 / 27.22 | 22.15 / 22.15 / 22.15 |
+| cold_lookup | 22.21 / 30.21 / 30.21 | 11.71 / 19.26 / 19.26 |
+| first_edit | 33.19 / 122.99 / 122.99 | 24.17 / 116.46 / 116.46 |
+| overwrites | 32.23 / 107.45 / 125.57 | 18.88 / 106.26 / 109.32 |
+| warm_lookup | 14.90 / 30.67 / 31.09 | 3.92 / 11.28 / 11.49 |
+| three_region_switch | 23.40 / 31.26 / 31.35 | 14.06 / 25.68 / 25.82 |
+| bank_switch | 22.73 / 31.08 / 31.08 | 4.50 / 12.06 / 18.15 |
+| compact | 11404.05 / 11404.05 / 11404.05 | 4197.76 / 4197.76 / 4197.76 |
+| restart_cold | 60.17 / 67.72 / 67.72 | 15.18 / 22.53 / 22.53 |
 
-For the 64 overwrites, R55 issued 8,870 block reads, 596 programs, 72 erases and 128 sync callbacks. Sorted R64 issued 14,805, 596, 72 and 128 respectively. Compaction issued 18,410 / 12 / 2 / 5 for R55 and 47,729 / 9 / 1 / 5 for R64. These are totals for the phase, including validation reads.
+The 64 overwrites used 19,043 / 546 / 70 / 128 block reads / programs / erases / syncs for R55 and 12,206 / 703 / 68 / 128 for R64. Compaction used 88,919 / 45 / 5 / 20 versus 34,813 / 29 / 3 / 5. Counts include readback validation.
 
-## Memory and equal-budget interpretation
+## Equal cache ceiling
 
-Two R55 entries report 664 B of cache allocation, one reports 332 B. Sorted R64 reached 200 B live across two entries and 104 B with one entry, including its allocated cache metadata. The measured R64 allocation tracker peaked at 1,240 B and 1,144 B respectively during temporary work. These peaks include buffers and are not resident cache costs. R55's separate transient allocations are visible in heap watermarks, outside its cache byte counter.
+Both layouts were tested with 1–4 entries under a common enforced 1,536 B cache ceiling. R64 accounting includes overlapping index growth allocations. R55 reports allocated cache bytes. Filesystem buffers and compaction scratch are outside this ceiling.
 
-Using the two-entry R55 resident cache as a 664 B ceiling, both tested R64 entry counts fit the observed resident index usage. The harness enforces the same **664 B cache ceiling** for both layouts, including overlapping R64 index growth allocations. The maximum observed R64 cache allocation was 200 B at two entries. Compaction scratch and filesystem allocations have separate accounting, so this ceiling does not cap total heap. Across all phases, the two-entry R55 run reached 66,992 B minimum free heap and 66,456 B largest-free-block minimum. Sorted R64 reached 67,368 B and 66,456 B. Sampled stack depths relative to setup entry reached 2,768 B and 3,600 B respectively. These are instrumented harness observations, including filesystem and allocator costs. A hard shared total-memory limit and exhaustive stack high-water measurement remain untested.
+| Entries | R55 peak cache | R64 peak cache |
+|---:|---:|---:|
+| 1 | 332 B | 1056 B |
+| 2 | 664 B | 1184 B |
+| 3 | 996 B | 1240 B |
+| 4 | 1328 B | 1328 B |
+
+At four entries and N=128, p50 overwrite was 25.83 ms for R55 and 20.43 ms for R64. See [raw CSV](benchmarks/luna_lfs_152.csv) for full timings and counters. The cache ceiling is not a total-RAM cap.
+
+- R55, two entries: minimum free heap 66,992 B, minimum largest block 66,456 B, maximum sampled stack depth 2,768 B.
+- R64sorted, two entries: minimum free heap 66,688 B, minimum largest block 65,112 B, maximum sampled stack depth 3,600 B.
 
 ## Method and limitations
 
-- R55 baseline [a3af8cbc](https://github.com/kouzerumatsukite/Minespclone/commit/a3af8cbc8453c42f171c9679d867a8b5ab9ce20f), sorted R64 prototype [21879330](https://github.com/kouzerumatsukite/Minespclone/commit/218793308d846a9bbc949d608cd052d2e1851787). The R55 engine and NoSDK backend are unchanged between these revisions. The experimental R64 store is ported from the #142 host harness.
-- Actual upstream LittleFS v2.9.3 runs through the NoSDK FS shim and SPI flash operations on a disposable 4 MiB emulated image. The filesystem occupies 504 4 KiB sectors from sector 512. A separate mount/write/read probe passed. The build script instruments a generated copy of FS.h, counting read/program/erase/sync callbacks and byte totals. File API calls are counted separately. Block sync is a no-op in this backend, with flash operations performed synchronously.
-- Hills preset 2, seed 2, 128-block height, shuffled key order from #142. N=1 and N=128, one and two entries, direct snapshots, 16 cold lookups, 16 cold first edits, 64 overwrites, 256 hot edits for N=1, 64 warm lookups, 96 three-region reads, 64 bank-switch reads, and compaction. Saves flush and close, then decode and compare all 512 voxels. A separate boot verifies every saved record and times 16 cold-index lookups. Restart samples share one boot and mount, so they exclude boot and mount latency.
-- Cycles use the guest cycle counter. Convert cycles to milliseconds by dividing by 160,000. The p50 uses the lower median and p95 uses nearest rank. Counts are phase totals. Lookup and save include verification work where the harness performs it. Results are deterministic emulator observations and do not establish physical flash timing or endurance.
-- The Windows build used Xtensa GCC 10.3.0, picolibc headers and matching newlib archives with the included experimental first-fit allocator bridge. Allocation and block callbacks sample stack and heap. The allocator scans its list during instrumentation, so timings and heap fragmentation differ from production. Stack samples can miss deeper calls. The bridge reports the largest free span including the unallocated heap tail.
-- The upstream Windows emulator stop path crashed during this workload. The included [local patch](../tools/luna_espemu_stop.patch) stops directly and exports flash only at exit. No physical board, power-loss test, production firmware integration or partitioned R64 comparison was run.
+- Baseline [a3af8cbc](https://github.com/kouzerumatsukite/Minespclone/commit/a3af8cbc8453c42f171c9679d867a8b5ab9ce20f), sorted prototype [21879330](https://github.com/kouzerumatsukite/Minespclone/commit/218793308d846a9bbc949d608cd052d2e1851787). Hills preset 2, seed 2, height 128. N counts distinct keys. Both layouts receive the same records and edits. The seed-42 permutation is compile-time checked.
+- Actual LittleFS v2.9.3 through NoSDK FS and SPI flash on a disposable 4 MiB emulated image. File API and block callback counters are separate. Block sync is a no-op for this backend. Saves flush, close and decode for comparison. A separate boot verified every saved voxel. Restart timings measure 16 cold-index reads after mounting, not boot or mount latency.
+- Each case includes 16 cold lookups, 16 cold first edits, 64 overwrites, 256 hot edits for N=1, 64 warm lookups, three-region and bank switching, and compaction. Counts are phase totals. Cycles divided by 160,000 give milliseconds. p50 is the lower median, p95 nearest rank.
+- Windows Xtensa GCC 10.3.0, picolibc headers and newlib archives with an experimental first-fit allocator bridge. Allocator scans add timing overhead. Stack sampling can miss deeper calls. These are emulator results, with no physical board or power-cut validation.
+- The local [espemu patch](../tools/luna_espemu_stop.patch) fixes a Windows stop-path crash and exports flash on exit. R55 remains the production default. A total-memory-capped run and physical flash timing remain open.
 
 ## Reproduce
 
-Use the experiment branch containing this report. Obtain espemu at `ee14754b810831c3d0653feea3fe44dc14907279`, apply the patch from the espemu checkout with `git apply <Minespclone>/tools/luna_espemu_stop.patch`. The tested Windows build used MSYS2 UCRT64 GCC and the following headless command in the espemu checkout. Use a clean output directory for each run.
+Use espemu at `ee14754b810831c3d0653feea3fe44dc14907279`. Apply the patch from its checkout with `git apply <Minespclone>/tools/luna_espemu_stop.patch`. Build on Windows with MSYS2 UCRT64 GCC as follows.
 
 ```powershell
 New-Item -ItemType Directory -Force build | Out-Null
@@ -47,7 +54,7 @@ $src += Get-ChildItem src/components -Filter *.c | ForEach-Object FullName
 gcc -O3 -std=gnu11 -Isrc -o build/esp8266emu.exe @src -lm
 ```
 
-In PowerShell from the Minespclone checkout, set the paths to your installed tools and the matching newlib library directory, then run
+From the Minespclone checkout, use a clean output directory and matching Xtensa tools and libraries.
 
 ```powershell
 $env:LUNA_C_LIB = "C:/tools/xtensa/xtensa-lx106-elf/lib"
@@ -55,4 +62,4 @@ python tools/luna_build_lfs.py C:/tools/xtensa/bin C:/tools/picolibc build/luna1
 python tools/luna_run_lfs.py C:/tools/espemu/build/esp8266emu.exe C:/tools/xtensa/bin/xtensa-lx106-elf-nm.exe build/luna152
 ```
 
-The picolibc root must contain `include`; use headers compatible with the selected Xtensa toolchain. The tested Windows linker could not link the picolibc archive, hence `LUNA_C_LIB` and the bridge. The runner creates fresh flash, exports the measured image, boots it again and writes `results.csv` after checking both completion markers. The probe can be built by omitting the final source argument and run with the same emulator flags. Preserve the UART logs for diagnosis. The harness is reusable for a later partitioned-store comparison by adding a layout adapter.
+The runner checks completion and independent reboot markers and emits results.csv. The tested Windows linker needed the newlib bridge. Preserve UART logs for diagnosis. No production files changed.

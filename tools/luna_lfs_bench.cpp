@@ -74,7 +74,7 @@ struct Alloc {
   void* takeIndex(size_t n) {
     void* p=take(n);cacheLive+=usable(p);
     if(cacheLive>cachePeak)cachePeak=cacheLive;
-    assert(cacheLive<=664);return p;
+    assert(cacheLive<=1536);return p;
   }
   void dropIndex(void* p,size_t n){if(p){cacheLive-=usable(p);drop(p,n);}}
 };
@@ -87,9 +87,30 @@ struct Buffer {
 };
 #include "luna_r64_device_store.h"
 
-static const uint8_t order[256]={
-// TRACE_KEYS
+static constexpr uint8_t order[256]={
+  89,130,146,29,86,168,198,37,128,19,232,84,26,53,148,111,
+  157,8,43,224,207,124,94,97,237,38,135,133,33,170,101,72,
+  178,82,150,255,196,154,62,190,137,139,183,44,228,176,199,50,
+  35,80,215,147,31,114,173,189,108,184,58,219,52,60,121,102,
+  32,253,244,48,174,251,163,68,231,120,209,247,175,236,138,211,
+  15,164,197,210,123,49,5,34,249,70,252,30,9,240,187,56,
+  47,131,188,193,71,13,159,27,152,192,66,113,158,110,194,227,
+  67,140,3,1,165,65,245,180,230,28,39,185,57,233,132,134,
+  213,226,74,151,136,246,25,88,63,195,182,166,12,78,75,177,
+  96,6,243,250,69,77,92,99,0,11,23,142,10,172,204,218,
+  64,153,241,54,51,109,181,145,116,106,202,83,143,40,2,16,
+  81,7,59,201,73,242,115,223,126,205,100,76,18,155,212,169,
+  161,162,200,191,208,149,93,214,203,238,239,220,91,225,248,104,
+  79,24,122,186,125,98,17,129,14,107,118,4,87,217,103,22,
+  160,234,216,179,144,45,85,222,95,119,61,21,46,167,171,229,
+  206,221,141,55,112,105,254,42,235,90,117,156,36,20,127,41,
 };
+constexpr bool uniqueTrace() {
+  bool seen[256]={};
+  for(unsigned k:order){if(seen[k])return false;seen[k]=true;}
+  return true;
+}
+static_assert(uniqueTrace(), "trace must be a permutation");
 static Raw makeRaw(unsigned k,unsigned ver) {
   Raw r={};RawSubChunk staged={};unsigned x=(k>>2)&3,z=(k>>4)&3,y=layer(k);
   bool ok=generateSubchunk(x*8,z*8,y,128,
@@ -194,7 +215,7 @@ static void runCase(Layout l,unsigned entries,unsigned n,unsigned id,bool reboot
   report(l,entries,n,"warm_lookup",64);
   a.cold();resetCounts();
   for(unsigned i=0;i<96;++i) {
-    int r=i%3;unsigned k=order[(i/3)%8];unsigned v=r?0:versions[k];
+    int r=i%3;unsigned k=order[(i/3)%(r==0&&n==1?1U:8U)];unsigned v=r?0:versions[k];
     uint32_t t=cycles();check(a,rx,r,k,v);times[i]=cycles()-t;sampleHeap();
   }
   report(l,entries,n,"three_region_switch",96);
@@ -220,7 +241,7 @@ extern "C" void setup() {
   printf("[LUNA152] boot=%s cpu=%u\n",reboot?"verify":"measure",(unsigned)nosdk_cpu_mhz);
   printf("[LUNA152] columns layout,entries,N,phase,count,p50_cycles,p95_cycles,worst_cycles,opens,seeks,reads,writes,file_syncs,exists,sizes,read_bytes,write_bytes,scanned,misses,block_reads,block_progs,block_erases,block_syncs,block_read_bytes,block_prog_bytes,min_heap,min_block,stack_sample,index_peak,index_live,r55_cache_bytes,cache_peak,cache_live\n");
   unsigned id=0;
-  for(Layout l:{R55,Sorted})for(unsigned e:{1U,2U})for(unsigned n:{1U,128U})
+  for(Layout l:{R55,Sorted})for(unsigned e:{1U,2U,3U,4U})for(unsigned n:{1U,128U})
     runCase(l,e,n,id++,reboot);
   if(!reboot) {
     File f=LittleFS.open("/luna152_done","w");assert(f);uint8_t v=1;assert(f.write(&v,1)==1);f.flush();f.close();

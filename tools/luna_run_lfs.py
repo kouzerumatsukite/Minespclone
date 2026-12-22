@@ -7,6 +7,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import time
 
 emu, nm, build = [pathlib.Path(x).resolve() for x in sys.argv[1:4]]
 symbols = subprocess.check_output([str(nm), str(build / "bench.elf")], text=True)
@@ -19,11 +20,19 @@ for phase, image, output in [
 ]:
     uart = build / (phase + ".uart")
     with (build / (phase + ".emu.log")).open("wb") as log:
-        subprocess.run([str(emu), "--flash", str(image), "--flash-out", str(output),
+        command = [str(emu), "--flash", str(image), "--flash-out", str(output),
                         "--speed", "0", "--quiet", "--no-stdin", "--sym-setup", address("setup"),
                         "--sym-loop", address("loop"), "--until-loops", "1000000",
-                        "--uart-log", str(uart)], stdout=log, stderr=log,
-                       check=True, timeout=1200)
+                        "--uart-log", str(uart)]
+        with subprocess.Popen(command, stdout=log, stderr=log) as process:
+            deadline = time.monotonic() + 1200
+            while process.poll() is None:
+                if (uart.exists() and "FAIL line=" in uart.read_text(errors="replace")) or time.monotonic() > deadline:
+                    process.kill()
+                    raise RuntimeError(f"{phase} failed or timed out; inspect {uart}")
+                time.sleep(1)
+            if process.returncode:
+                raise subprocess.CalledProcessError(process.returncode, command)
     text = uart.read_text(errors="replace")
     expected = "MEASURE_DONE" if phase == "measure" else "REBOOT_VERIFY_DONE"
     if expected not in text or "[LUNA152] FAIL" in text:

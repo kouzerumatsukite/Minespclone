@@ -210,7 +210,7 @@ struct Store {
 struct Adapter {
  Layout layout;Snapshot mode;int interval;unsigned entries;Store store;
  Adapter(Layout l,Snapshot s=Direct,int ck=0,unsigned e=2):layout(l),mode(s),interval(ck),entries(e),store(l,s,ck,e){
-  if(l==R55){assert(regionstore::resizeCache(e));assert(regionstore::cacheBytes()<=664);}
+  if(l==R55){assert(regionstore::resizeCache(e));assert(regionstore::cacheBytes()<=1536);}
   else {
    free(regionstore::cache);regionstore::cache=nullptr;regionstore::cacheCapacity=0;
   }
