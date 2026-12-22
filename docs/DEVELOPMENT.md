@@ -28,6 +28,8 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ## 2. Active work
 
+- [LittleFS R55/R64 experiment](LUNA_LFS_152.md) passed in espemu, including independent restart verification. Physical hardware and production integration remain pending.
+
 - [R64 storage benchmark](LUNA_R64_BENCHMARK.md) compares the pinned R55 store with isolated R64 prototypes. R55 remains the production default pending device measurements.
 
 - Adaptive view distance engine foundation is implemented on the host.
