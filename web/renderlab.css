@@ -964,3 +964,6 @@ footer.footnote {
 .setup-workspace > .panel { flex:1 1 540px; min-width:0; }
 .setup-workspace > .panel:first-child { flex-basis:620px; }
 .setup-workspace .control-group { min-width:0; }
+
+/* Only the selected renderer exposes its host-only cache control. */
+#hsweepCacheControl[hidden],#planeCacheControl[hidden]{display:none!important}

@@ -34,7 +34,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 ## 2. Active work
 
 - Render Lab H-Sweep diagnostic: fixed-range cache hit-rate map and weighted per-column graph; 89.1% overall versus 13.2% at x=0 in the sampled scene. Runtime renderer unchanged.
-- H-Sweep browser slice carryover: 97.1% weighted hit rate, zero warm x=0 fills in the reference scene. Existing device cache retained; exact sibling/slot revisions checked.
+- H-Sweep: selected 8-row + compact 64-shared packet-start history on device; exact identity/eager invalidation, 816 B additional static RAM. Host-only H/Plane cache comparisons; frozen ESPemu 174.93 → 180.32 ms.
 - Adaptive view distance engine foundation is implemented on the host.
   [Engine handoff](VIEW_DISTANCE_ENGINE.md) records memory estimates, baseline
   measurements and pending firmware and hardware validation. Preset selection

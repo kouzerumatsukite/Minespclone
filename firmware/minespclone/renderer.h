@@ -1544,6 +1544,9 @@ struct PlaneEdgeHistory {
   }
 };
 static PlaneEdgeHistory planeEdgeHistory;
+// Browser-only comparison: uncached, packet-local (fixed 16 lanes in the
+// lab UI), or shared row + revision-checked persistent left edge (default).
+static uint8_t planeHostCacheMode=2;
 
 static inline uint64_t planeEdgeRevision(int x,int y,int z,PoolSlot &resLast) {
   if(unsigned(y)>=unsigned(active_world_h)) return 2;
@@ -1699,7 +1702,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 
   PlaneCacheWord cache[8];
 #if defined(ENGINE_BROWSER_LIMITS)
-  const bool carry=N<4 && width<SCREEN_W;
+  const bool localCache=planeHostCacheMode!=0;
+  const bool sharedCache=planeHostCacheMode==2;
+  const bool carry=sharedCache && N<4 && width<SCREEN_W;
 #endif
 #if PLANE_CACHE_STATS
   uint32_t hits=0, misses=0;
@@ -1778,6 +1783,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
+#if defined(ENGINE_BROWSER_LIMITS)
+        if(localCache)
+#endif
         memset(cache,0xff,sizeof(cache));
         uint8_t yieldCounter=0;
         while(pending && (unsigned)m<boundM) {
@@ -1794,7 +1802,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
             }
             LAB_NATIVE_SELECT(base+i,py);
 #if defined(ENGINE_BROWSER_LIMITS)
-            const bool firstColumn=base+i==0;
+            const bool firstColumn=sharedCache && base+i==0;
 #endif
             int laneM=m;
             LAB_PLANE_TRACE_EVENT(14,xm?m:lanes.n[i],lanes.y[i],xm?lanes.n[i]:m,lanes.t[i],m,lanes.t[i],g);
@@ -1805,8 +1813,11 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               const PlaneCacheWord key=planeVoxelKey(m,lanes.n[i],y);
               const unsigned index=(unsigned(lanes.n[i])*5U+unsigned(y))&7U;
 #if defined(ENGINE_BROWSER_LIMITS)
-              PlaneCacheWord entry=cache[index];
-              bool hit=(entry & ~PlaneCacheWord(0xff))==key;
+              // Off still computes an aligned cube and jumps over it, but
+              // does not retain that proof for another occupancy query.
+              if(!localCache) emptySize=0;
+              PlaneCacheWord entry=localCache?cache[index]:0;
+              bool hit=localCache && (entry & ~PlaneCacheWord(0xff))==key;
               bool empty=false;
               uint64_t edgeRevision=0;
               if(!hit) {
@@ -1848,6 +1859,10 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                 if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);}
                 bool residentRecord=false;
                 if(!empty) {
+#if defined(ENGINE_BROWSER_LIMITS)
+                  if(!localCache) col=&getRingColumn(x>>3,z>>3);
+                  else
+#endif
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
                   LAB_COUNT(3);
@@ -1871,6 +1886,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 #endif
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
+#if defined(ENGINE_BROWSER_LIMITS)
+                if(localCache)
+#endif
                 cache[index]=key|block;
               }
               if(block) {
@@ -2042,7 +2060,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 
   PlaneCacheWord cache[8];
 #if defined(ENGINE_BROWSER_LIMITS)
-  const bool carry=N<4 && width<SCREEN_W;
+  const bool localCache=planeHostCacheMode!=0;
+  const bool sharedCache=planeHostCacheMode==2;
+  const bool carry=sharedCache && N<4 && width<SCREEN_W;
 #endif
 #if PLANE_CACHE_STATS
   uint32_t hits=0, misses=0;
@@ -2122,6 +2142,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
+#if defined(ENGINE_BROWSER_LIMITS)
+        if(localCache)
+#endif
         memset(cache,0xff,sizeof(cache));
         uint8_t yieldCounter=0;
         while(pending && (unsigned)m<boundM) {
@@ -2139,7 +2162,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
             }
             LAB_NATIVE_SELECT(base+i,py);
 #if defined(ENGINE_BROWSER_LIMITS)
-            const bool firstColumn=base+i==0;
+            const bool firstColumn=sharedCache && base+i==0;
 #endif
             int laneM=m;
             LAB_PLANE_TRACE_EVENT(14,xm?m:a.n,a.y,xm?a.n:m,a.t,m,a.t,g);
@@ -2150,8 +2173,11 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               const PlaneCacheWord key=planeVoxelKey(m,a.n,y);
               const unsigned index=(unsigned(a.n)*5U+unsigned(y))&7U;
 #if defined(ENGINE_BROWSER_LIMITS)
-              PlaneCacheWord entry=cache[index];
-              bool hit=(entry & ~PlaneCacheWord(0xff))==key;
+              // Off still computes an aligned cube and jumps over it, but
+              // does not retain that proof for another occupancy query.
+              if(!localCache) emptySize=0;
+              PlaneCacheWord entry=localCache?cache[index]:0;
+              bool hit=localCache && (entry & ~PlaneCacheWord(0xff))==key;
               bool empty=false;
               uint64_t edgeRevision=0;
               if(!hit) {
@@ -2193,6 +2219,10 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                 if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,a.t,emptySize,a.t,0);}
                 bool residentRecord=false;
                 if(!empty) {
+#if defined(ENGINE_BROWSER_LIMITS)
+                  if(!localCache) col=&getRingColumn(x>>3,z>>3);
+                  else
+#endif
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
                   LAB_COUNT(3);
@@ -2216,6 +2246,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 #endif
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
+#if defined(ENGINE_BROWSER_LIMITS)
+                if(localCache)
+#endif
                 cache[index]=key|block;
               }
               if(block) {

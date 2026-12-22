@@ -117,11 +117,11 @@ fill/hit outputs across presets and interlace/Fog settings, verify the weighted
 column counts and no-lookups case, and check that the original RGB diagnostic
 and textured output are unchanged.
 
-## Exact cache carryover (browser / Render Lab)
+## Research: large browser-only carryover prototype (superseded below)
 
 The first H-Sweep slice cache had eight entries shared by every lane of a
 scanline. Later parts of each 16-ray packet evicted slices needed by the next
-packet. Like Plane's browser proofs, Render Lab now uses a 1,024-entry
+packet. Like Plane's browser proofs, the initial Render Lab candidate used a 1,024-entry
 direct-mapped row table (multiplicative high-bit hash) and a separate
 1,024-entry four-way history used only for screen column x=0. The row table
 resets each visible row; the first-column history intentionally survives
@@ -158,9 +158,8 @@ include the mixed-hash candidate shown in the initial side-by-side diagnostic.
 WASM-only static scratch cost: 16,384 B row table, 24,576 B edge entries and
 256 B round-robin cursors = 41,216 B (~40.25 KiB). This is browser static RAM,
 not a larger firmware pool, per-subchunk overhead or new per-slot revision
-metadata. The existing browser revision array is reused. The ESP8266,
-native firmware and desktop paths retain their existing scanline-local eight
-tiles. An interleaved Node/WASM run (ten 20-frame averages per build, same view)
+metadata. The existing browser revision array is reused. In that initial prototype the ESP8266, native firmware and desktop paths
+retained their existing scanline-local eight tiles. An interleaved Node/WASM run (ten 20-frame averages per build, same view)
 measured median 5.74 → 5.73 ms/frame, with substantial host timing variation.
 This is a reduction in actual slice construction, not a meaningful FPS gain.
 
@@ -181,10 +180,10 @@ variant. [Native counters](benchmarks/hsweep_carry_native.csv) ·
 | 32 | 1,721,403 | 171.94 | 5.80 | 164.68 | 800 B |
 | 64 | 1,443,019 | 234.50 | 4.30 | 170.12 | 1,312 B |
 
-32 tiles reduce the interval-average frame time only 1.7% while adding
-384 B to the function stack; 64 is materially slower and changes compiled
-flash placement. Keep 8 in device builds. No extra device allocation,
-no persistent device proof table. Final ESP8266 NoSDK links at 30,156 B IRAM,
+32 row tiles reduced the interval-average frame time only 1.7% while adding
+384 B to the function stack; 64 row tiles were slower and changed placement.
+This initial prototype therefore retained eight row tiles and no device history.
+The later packet-start experiment below supersedes the device history decision. Final ESP8266 NoSDK links at 30,156 B IRAM,
 11,968 B DRAM, 375,172 B IROM on V64dc. Comparing to the eight-tile benchmark
 build, all IRAM and initialized DRAM bytes match and the only flash-section
 byte differences are the four build-time strings. This is emulator evidence,
@@ -198,3 +197,106 @@ The test programs use disposable saves. Browser validation includes actual
 WASM parity and a focused browser-enabled native sanitizer fixture exercising
 two binary siblings at the same local key/revision, mining, ring remap,
 unknown/known air/data, high camera Y and new worlds.
+
+
+## Selected 64 shared packet-start history + host cache comparison
+
+Kouzy requested a 64-entry shared packet-start history as the engine default
+and three host-only controls per renderer. Maintain the existing 8 row tiles,
+16 rays per packet; apply the same compact history to the first ray of every
+packet (x=0,16,...,112) across rows and frames. All packets use a shared table,
+rather than duplicating the same nearby slices in separate banks.
+
+Instead of caching the absolute local coordinate, a resident proof uses the
+physical pair index, binary half tag, and local Y. A hit always resolves the
+current ring column and reads the live material; inline references uniquely
+encode their exact occupancy. Known air, empty-Y and unresolved slices have
+canonical exact proofs, rechecked from current metadata. A 64-entry four-way
+table stores a 32-bit identity (including occupancy flags) and two 32-bit
+row masks, 12 bytes/entry. A compact slot bitmap avoids scanning entries for
+unrelated loads. The owning pair is invalidated at every allocation or
+successful store/binary mutation, including both binary siblings, and the
+whole history is cleared on pool reset. There is no per-slot revision table
+on ESP8266. A ring remap can reuse the same unchanged physical record without
+aliasing another sibling; no persisted pointer or cached material.
+
+Device: +816 B static DRAM (64*12 B entries, 16 victim bytes, 32 B slot bitmap,
+flags/alignment); the H-Sweep compiler stack frame stays 416 B. The selected
+history uses current live scene metadata and has no new heap allocation.
+Browser-only Plane edge proofs keep their existing slot revisions plus binary
+half tag (the sibling-alias fix is retained).
+
+### Render Lab comparison
+
+The H-Sweep-only selector is **Off / 8-row / 64-shared** (default).
+Off builds occupancy on every query; 8-row is the existing eight-entry
+packet-shared scanline cache, with no persistent history; 64-shared applies
+the device path. Plane SoA and AoS share a separate selector **Off / 16-row /
+Shared** (default). Plane Off disables the last-column pointer cache,
+voxel-material cache and saved empty-cube/row/edge proofs, but still computes
+fresh hierarchy and steps through proven-empty cubes normally. 16-row
+preserves only the existing packet/direction-group caches, not the shared
+row or cross-frame edge history. Shared keeps the existing browser behavior.
+The settings are host-only, saved in scene/preferences, and not EEPROM
+or firmware menu options. Host research builds may override row/edge sizes,
+associativity and banks with compiler flags below.
+
+Same fixed reference WASM scene, all three H modes and both Plane modes
+have identical textured pixels and hit distances. H boundary events are
+identical; Plane Off differs in reported traversal step count on ten miss
+rays, with identical hit-ray counts and distances. Actual
+[host counters](benchmarks/host_cache_modes.csv):
+
+| Renderer/cache | Fills or hierarchy visits | Packet-start fills (H only) |
+|---|---:|---:|
+| H Off | 230,991 | 13,277 |
+| H 8-row | 25,115 | 8,835 |
+| H 64-shared | 16,458 | 178 |
+| Plane SoA/AoS Off | 357,020 | — |
+| Plane SoA/AoS 16-row | 77,212 | — |
+| Plane SoA/AoS Shared | 46,350 | — |
+
+H shared hit rate 92.9%; packet-start fills down 98.0% from 8-row.
+Canonical air/empty-Y/unknown reuse still validates current metadata; these
+counts measure slice construction, not CPU cycles or ring lookup calls.
+Native narrow benchmark over 576 frames/variant: 3,399,301 → 1,085,130 fills,
+exact 24 aggregate hashes, 164,292,860 events and 5,168,234 material hits;
+[raw counters](benchmarks/hsweep_shared64_native.csv).
+
+### Device timing and cost
+
+Actual NoSDK espemu 160/80 MHz frozen Riverlands scene, same 173 data,
+130 empty, 21 unloaded, 196 pairs occupied, player 26.50,21.00,30.50.
+Baseline 8-row and final compact 64-shared:
+H-Sweep **174.93 → 180.32 ms**, 5.70 → 5.50 FPS (3.08% slower frame time).
+AoS control 164.69 → 164.56 ms. Auto capacity 212 → 205 pairs, 16 → 9 free
+pairs; gameplay heap 9,164 → 10,028 B, not equal allocated pool size (both
+have the same actual frozen residency). IRAM 30,156 → 30,148 B, IROM
+375,172 → 376,052 B, DRAM 11,968 → 12,784 B. Other renderers also pay
+the static RAM reservation, even though they do not use this history.
+[Variant CSV](benchmarks/hsweep_shared64_espemu.csv). One/two/four ways,
+canonical empty shortcuts and inlining were compared; the selected four-way
+outlined history with cheap canonical proofs and the original row builder
+produced the best measured shared-cache time. It still trails the eight-row
+baseline in this frozen scene: retain the requested 64 default for the
+owner's review, not a claim of improved FPS. Physical timing untested.
+
+### Host-only research overrides
+
+The standard browser build matches the 8-row/64-shared device sizes.
+For disposable alternative browser builds, flags
+`HSWEEP_ROW_TILES`, `HSWEEP_EDGE_TILES`, `HSWEEP_EDGE_WAYS`,
+`HSWEEP_EDGE_BANKS`, `HSWEEP_FIRST_COLUMN_ONLY` retain the experiments:
+1024 row+1024 edge with first-column-only; 8 row+8 edge per packet
+(`EDGE_BANKS=8`); 8 row+256 shared, etc. Sizes/sets must be powers of two,
+and the browser selector labels describe the standard build. Firmware
+ignores these flags. These alternatives do not modify the normal device
+cache size.
+
+All actual WASM mode switches, warm/cold rate, 12 diagnostic configurations,
+mined cached slice, ring shifts, binary/inline changes and new-world parity
+passed. Focused browser and narrow-device ASan/UBSan fixtures verify
+slot writes, reuse, sibling remap, known air/unloaded, high-Y and reset;
+H-Sweep 124-frame native pixel parity passed. Full host/UI suites passed
+the initial compact candidate; final browser/NoSDK builds and focused
+new-path tests passed. CI checks the complete final matrix.

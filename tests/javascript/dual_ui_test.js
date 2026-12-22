@@ -32,12 +32,16 @@ const storage=SceneCodec.memoryStorage(),wasm=fs.readFileSync('engine.wasm');
  assert(els.rayTraceTitle.textContent.includes('HDDA reference'));
  assert(!els.outputMode.options.find(o=>o.value==='20').hidden);
  els.outputMode.value='20';els.mode.onchange();assert(els.renderStats.textContent.includes('H-Sweep 16 native diagnostic'));
+ assert(!els.hsweepCacheControl.hidden);assert(els.planeCacheControl.hidden);
+ for(const cache of ['0','1','2']){els.hsweepCache.value=cache;els.hsweepCache.onchange();assert.equal(els.hsweepCache.value,cache);}
+ assert.equal(SceneCodec.settings({ui:{hsweepCache:'1',planeCache:'0'}}).ui.hsweepCache,'1');
+ assert.equal(SceneCodec.settings({ui:{hsweepCache:'1',planeCache:'0'}}).ui.planeCache,'0');
  els.outputMode.value='32';els.mode.onchange();assert.equal(els.outputMode.value,'32');
  assert(!els.hsweepCachePanel.hidden);assert(els.metricPanel.hidden);assert(els.metricLegend.hidden);assert(els.hsweepCacheSummary.textContent.includes('weighted'));assert(els.hsweepCacheColumnInfo.textContent.startsWith('x=0'));
  els.hsweepCacheColumns.onpointermove({clientX:els.hsweepCacheColumns.width/2});assert(els.hsweepCacheColumnInfo.textContent.startsWith('x=64'));
  els.hsweepCacheColumns.onpointerleave();assert(els.hsweepCacheColumnInfo.textContent.startsWith('x=0'));
  assert.equal(SceneCodec.settings({ui:{outputMode:'32',mode:'4,16'}}).ui.outputMode,'32');
- els.mode.value='3,16';els.mode.onchange();assert.equal(els.outputMode.value,'0');assert(els.hsweepCachePanel.hidden);assert(els.outputMode.options.find(o=>o.value==='32').hidden);
+ els.mode.value='3,16';els.mode.onchange();assert(!els.planeCacheControl.hidden);assert(els.hsweepCacheControl.hidden);for(const cache of ['0','1','2']){els.planeCache.value=cache;els.planeCache.onchange();assert.equal(els.planeCache.value,cache);}assert.equal(els.outputMode.value,'0');assert(els.hsweepCachePanel.hidden);assert(els.outputMode.options.find(o=>o.value==='32').hidden);
  els.mode.value='4,16';els.outputMode.value='26';els.mode.onchange();assert(els.visitRGBRG.hidden);assert(els.visitRGBBlue.textContent.includes('Y-slice fills'));
  els.outputMode.value='0';els.mode.onchange();
  prompts.push('Named test');await els.saveScene.onclick();const k=SceneCodec.KEY+'Named test';assert([SceneCodec.PREFIX,SceneCodec.MIXED_PREFIX].some(p=>storage.getItem(k).startsWith(p)));const s=await SceneCodec.decode(storage.getItem(k),wasm,createLab);assert.equal(s.world.generator,7);await els.copyScene.onclick();assert([SceneCodec.PREFIX,SceneCodec.MIXED_PREFIX].some(p=>copied.startsWith(p)));assert.equal((await SceneCodec.decode(copied,wasm,createLab)).world.seed,s.world.seed);

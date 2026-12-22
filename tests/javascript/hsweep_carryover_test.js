@@ -24,11 +24,14 @@ function mineEdge(l){
 }
 (async()=>{
  const l=await setup(4);pose(l,0,-.29);assert(l.command('/set chunks freeze true'));
- const cold=counts(l),warm=counts(l),again=counts(l);
- assert(warm.fills[0]<cold.fills[0]);assert.equal(warm.fills[0],0);assert.equal(again.fills[0],0);
- assert(warm.totalFills<cold.totalFills);
- for(let x=16;x<128;x+=16)assert(warm.fills[x]<200,`x=${x} should have only occasional new/conflicting tiles`);
- assert.deepEqual(l.render(4,16).pixels,l.render(3,16).pixels);
+ assert.equal(l.hsweepCache(),2);
+ l.hsweepCache(1);const row=counts(l),rowPixels=l.render(4,16).pixels;
+ l.hsweepCache(2);const cold=counts(l),warm=counts(l),again=counts(l);
+ const starts=d=>d.fills.reduce((s,v,x)=>s+(x%16===0?v:0),0);
+ assert(starts(warm)<starts(row));assert(warm.totalFills<row.totalFills);
+ assert.deepEqual(l.render(4,16).pixels,rowPixels);
+ l.hsweepCache(0);const off=counts(l);assert.equal(off.totalHits,0);assert.deepEqual(l.render(4,16).pixels,rowPixels);
+ l.hsweepCache(2);assert.deepEqual(l.render(4,16).pixels,l.render(3,16).pixels);
  const beforeEdit=await setup(3),coldEdit=await setup(3);
  for(const e of [beforeEdit,coldEdit]){pose(e,.2,-.75);assert(e.command('/set chunks freeze true'));}
  const before=beforeEdit.render(4,16,4).pixels;
@@ -44,5 +47,5 @@ function mineEdge(l){
  }
  assert(l.seed(123,7));assert(l.preset(8));assert(l.scene(true));l.setPlayerMode(3);for(let i=0;i<120;i++)l.step(0,0,0);
  assert.deepEqual(l.render(4,16).pixels,l.render(3,16).pixels);
- console.log('PASS H-Sweep packet and warm edge reuse',cold.totalFills,'→',warm.totalFills,'fills, x=0',cold.fills[0],'→',warm.fills[0],'; mining/ring/format/new world parity');
+ console.log('PASS H-Sweep off/row/shared, packet-start fills',starts(row),'→',starts(warm),'; exact mining/ring/format/new world parity');
 })().catch(e=>{console.error(e);process.exitCode=1});

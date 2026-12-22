@@ -1,10 +1,10 @@
 ---
-title: Carry H-Sweep occupancy slices across packets and first-column frames
-summary: Render Lab reuses exact Y-slices across 16-ray packets and revision-checked x=0 history across rows and frames; warm reference hit rate 89.1% to 97.1%, x=0 reaches 100%. Firmware keeps the existing eight-entry cache.
+title: Apply compact H-Sweep shared cache and Render Lab comparison modes
+summary: H-Sweep uses eight row tiles plus 64 shared packet-start proofs on device; exact slot invalidation and host-only Off/8-row/64-shared plus Plane Off/16-row/Shared selectors.
 ---
-The browser-only row and first-column caches use current ring identity and
-slot/half revisions to prevent stale hits after edits, shifting and allocation.
-Plane history also distinguishes binary siblings sharing one slot revision.
-Actual WASM output and ray event counts match the original. NoSDK 16/32/64
-tile trials showed diminishing returns; preserve the eight-tile device
-configuration and document 41,216 B browser-only static scratch.
+The selected compact history cuts measured packet-start fills from 8,835 to
+178 without changing the textured frame. Device cost is 816 B static RAM
+and unchanged compiler stack frame; NoSDK espemu H-Sweep 174.93 to 180.32
+ms in one frozen scene (slower, not a speedup). The prior large cache
+configurations remain host research build flags. Plane firmware defaults
+unchanged; browser cache controls and sibling-identity safety validated.
