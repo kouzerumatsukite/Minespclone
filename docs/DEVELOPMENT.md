@@ -28,6 +28,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ## 2. Active work
 
+- [Bank-local R64 recovery prototype](SOL_R64_RECOVERY.md) measures a checked locator and sparse bank indexes in an isolated host harness. Device results are pending.
 - [R64 storage benchmark](LUNA_R64_BENCHMARK.md) compares the pinned R55 store with isolated R64 prototypes. R55 remains the production default pending device measurements.
 
 - Adaptive view distance engine foundation is implemented on the host.
