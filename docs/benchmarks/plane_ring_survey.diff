@@ -1,0 +1,156 @@
+diff --git a/firmware/minespclone/renderer.h b/firmware/minespclone/renderer.h
+index 372275d..2f967d6 100644
+--- a/firmware/minespclone/renderer.h
++++ b/firmware/minespclone/renderer.h
+@@ -1687,0 +1688,58 @@ static inline uint8_t planeSelectAxis(int32_t tm,int32_t tn,int32_t ty,bool xm)
++// Experimental column-pointer cache (local to a screen row).
++#ifndef PLANE_RING_COUNT
++#define PLANE_RING_COUNT 0
++#endif
++#ifdef PLANE_RING_PROFILE
++static uint64_t planeRingRequests=0,planeRingLookups=0;
++#define PRING(x) (++x)
++#else
++#define PRING(x) ((void)0)
++#endif
++#ifdef PLANE_RING_FAST_WRAP
++static inline __attribute__((always_inline)) const ChunkColumn &planeFastRingColumn(int cx,int cz){
++  const int n=active_cols_xz;
++  int rx=cx+ring_origin_cx,rz=cz+ring_origin_cz;
++  if(rx>=n)rx-=n;
++  if(rz>=n)rz-=n;
++  return world_cols[rz*n+rx];
++}
++#define PLANE_RING_GET planeFastRingColumn
++#else
++#define PLANE_RING_GET getRingColumn
++#endif
++#if PLANE_RING_COUNT>0
++static_assert(MAX_COLS_XZ<=256,"column key packing");
++struct PlaneRingCache {
++  uint32_t keys[PLANE_RING_COUNT];
++  const ChunkColumn *cols[PLANE_RING_COUNT];
++  uint32_t last=UINT32_MAX;
++  const ChunkColumn *col=nullptr;
++  void reset(){last=UINT32_MAX;for(auto &k:keys)k=UINT32_MAX;}
++#ifdef PLANE_RING_INLINE
++  __attribute__((always_inline))
++#endif
++  inline const ChunkColumn *lookup(int cx,int cz) {
++    const unsigned key=unsigned(cx)|(unsigned(cz)<<8);
++    PRING(planeRingRequests);
++    if(key==last)return col;
++#ifdef PLANE_RING_SINGLE
++    last=key;PRING(planeRingLookups);return col=&PLANE_RING_GET(cx,cz);
++#endif
++#ifdef PLANE_RING_MRU
++    if(key==keys[0]) {
++      const auto *old=col;
++      col=cols[0];cols[0]=old;keys[0]=last;last=key;
++      return col;
++    }
++    keys[0]=last;cols[0]=col;last=key;
++    PRING(planeRingLookups);
++    return col=&PLANE_RING_GET(cx,cz);
++#endif
++    last=key;
++    const unsigned i=(unsigned(cx)+3U*unsigned(cz))&(PLANE_RING_COUNT-1);
++    if(keys[i]!=key){PRING(planeRingLookups);keys[i]=key;cols[i]=&PLANE_RING_GET(cx,cz);}
++    return col=cols[i];
++  }
++};
++#endif
++
+@@ -1688,0 +1747,3 @@ template<bool Jump,unsigned N>
++#ifdef PLANE_RING_NOINLINE
++__attribute__((noinline))
++#endif
+@@ -1696,0 +1758,3 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
++#if PLANE_RING_COUNT>0
++  PlaneRingCache ring;
++#endif
+@@ -1715,0 +1780,3 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
++#if PLANE_RING_COUNT>0
++    ring.reset();
++#endif
+@@ -1772 +1839,4 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
+-        int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
++#if PLANE_RING_COUNT==0
++        int cachedX=-1,cachedZ=-1;
++#endif
++        const ChunkColumn *col=nullptr;
+@@ -1847 +1917,6 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
+-                  if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
++#if PLANE_RING_COUNT>0
++                  col=ring.lookup(x>>3,z>>3);
++#else
++                  PRING(planeRingRequests);
++                  if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {PRING(planeRingLookups);cachedX=x>>3;cachedZ=z>>3;col=&PLANE_RING_GET(cachedX,cachedZ);}
++#endif
+@@ -2031,0 +2107,3 @@ template<bool Jump,unsigned N>
++#ifdef PLANE_RING_NOINLINE
++__attribute__((noinline))
++#endif
+@@ -2039,0 +2118,3 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
++#if PLANE_RING_COUNT>0
++  PlaneRingCache ring;
++#endif
+@@ -2058,0 +2140,3 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
++#if PLANE_RING_COUNT>0
++    ring.reset();
++#endif
+@@ -2116 +2200,4 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
+-        int cachedX=-1,cachedZ=-1; const ChunkColumn *col=nullptr;
++#if PLANE_RING_COUNT==0
++        int cachedX=-1,cachedZ=-1;
++#endif
++        const ChunkColumn *col=nullptr;
+@@ -2192 +2279,6 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
+-                  if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
++#if PLANE_RING_COUNT>0
++                  col=ring.lookup(x>>3,z>>3);
++#else
++                  PRING(planeRingRequests);
++                  if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {PRING(planeRingLookups);cachedX=x>>3;cachedZ=z>>3;col=&PLANE_RING_GET(cachedX,cachedZ);}
++#endif
+diff --git a/tools/plane_ring_bench.cpp b/tools/plane_ring_bench.cpp
+new file mode 100644
+index 0000000..5811767
+--- /dev/null
++++ b/tools/plane_ring_bench.cpp
+@@ -0,0 +1,35 @@
++// Counter-only native comparison; instrumented timings are not speed claims.
++// Build -DENGINE_SMALL_POOL -O2 -I. Run in disposable directories.
++#define TRAVERSAL_PROFILE 1
++#define PLANE_RING_PROFILE 1
++#include "desktop/native_platform.h"
++#include "firmware/minespclone/engine.h"
++#include <cassert>
++#include <filesystem>
++
++int main(){
++  fprintf(stderr,"mode,width,preset,seed,compression,frames,ring_requests,ring_lookups,visits,events,hits,checksum\n");
++  for(int mode:{2,3})for(int width:{9,12})for(int preset:{2,4,6})for(int seed:{1,42})for(int compressed:{0,1}){
++    releaseWorldMemoryAfterSave();std::filesystem::remove_all("saves");
++    setDefaultConfig();initTexturesAndPalette();fs_ready=true;
++    applyWorldPreset(preset);worldSeed=seed;cfg.cols_xz=width;cfg.max_pool_slots=width==9?160:212;
++    world_binary_pool_enabled=compressed;world_inline_pool_enabled=compressed;
++    assert(initNewWorld());for(int i=0;i<100;++i)update3DChunkStreaming(4);
++    const float y=player.y;
++    renderer_mode=mode;vertical_sweep=false;plane_width=16;cfg.fov_pct=72;cfg.show_crosshair=false;cfg.interlaced_lcd=false;cfg.max_ray_steps=128;
++    assert(preparePlaneLanes(16));
++    planeRingRequests=planeRingLookups=0;uint64_t visits=0,events=0,hits=0;unsigned frames=0;uint32_t hash=2166136261u;
++    for(float yaw:{0.f,.78539816f,1.5707963f,3.1415926f})for(float pitch:{-.4f,0.f,.37f}){
++      player.y=y;player.yaw=yaw;player.pitch=pitch;
++      for(int fog:{0,1}){
++        unknown_fog=fog;cfg.fog_enabled=fog;sky_cloud_mode=fog?CLOUD_FANCY:CLOUD_OFF;
++        prof={};bench_active=true;bench_warmup=false;bench_render_failed=false;
++        engineRenderViewport();assert(!bench_render_failed);bench_active=false;
++        visits+=prof.visits;events+=prof.iterativeEvents;hits+=prof.hits;++frames;
++        for(unsigned i=0;i<SCREEN_W*VIEW_H;++i)hash=(hash^native_framebuffer[i])*16777619u;
++      }
++    }
++    fprintf(stderr,"%d,%d,%d,%d,%d,%u,%llu,%llu,%llu,%llu,%llu,%08x\n",mode,width,preset,seed,compressed,frames,(unsigned long long)planeRingRequests,(unsigned long long)planeRingLookups,(unsigned long long)visits,(unsigned long long)events,(unsigned long long)hits,hash);
++  }
++  releasePlaneLanes();releaseWorldMemoryAfterSave();
++}

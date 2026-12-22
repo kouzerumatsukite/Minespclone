@@ -8,6 +8,7 @@
 - H-Sweep (V64cz): restored 16-lane shared Y-slab renderer with per-lane XZ stepping and aligned square/line rejection; uses existing AoS working buffer, current storage and Fog. Legacy renderer IDs 0–3 preserved; H-Sweep is ID 4. Native and render-lab validation in PR; physical board pending.
 - Render Lab (V64da): free-fly forward sprint is independent of descend, and sky cloud selection uses persistent Off/Fast/Fancy segmented buttons.
 - H-Sweep (V64db): scanline-local exact Y-slice cache and batched XZ empty-square exits; [optimization results](HSWEEP_OPTIMIZATION.md).
+- [Plane ring-column cache survey](PLANE_RING_CACHE_SURVEY.md): 72.4% fewer ring resolutions with direct8, but no meaningful NoSDK frame-time gain. Keep the existing Plane cache; cube exit arithmetic is a better next target.
 
 
 
