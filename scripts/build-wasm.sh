@@ -78,6 +78,7 @@ clang++ \
     -Wl,--export=labChunkInspect \
     -Wl,--export=labChunkInspectCells \
     -Wl,--export=labChunkInspectRam \
+    -Wl,--export=labChunkInspectRamWords \
     -Wl,--export=labChunkVoxels \
     engine/simulator.cpp \
     -o web/engine.wasm
