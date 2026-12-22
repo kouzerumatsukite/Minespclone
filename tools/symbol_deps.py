@@ -373,19 +373,54 @@ class Indexer:
         return bodies
 
 
+def _libclang_major():
+    """Major version of the libclang the bindings load (the pip wheel's version, else the library's own)."""
+    try:
+        import importlib.metadata
+        return int(importlib.metadata.version('libclang').split('.')[0])
+    except Exception:
+        pass
+    try:
+        ci = _cindex()
+        lib = ci.conf.lib
+        fn = lib.clang_getClangVersion
+        fn.restype = ci._CXString
+        text = ci._CXString.from_result(fn())
+        return int(text.split('version')[1].split('.')[0])
+    except Exception:
+        return None
+
+
 def _resource_dir_args():
-    """The pip libclang wheel has no compiler headers (stdint.h, stddef.h); borrow an installed clang's."""
+    """The pip libclang wheel has no compiler headers (stdint.h, stddef.h); borrow an installed clang's.
+
+    The headers must come from the same major version as libclang: a newer clang's stdint.h uses builtin
+    macros an older libclang doesn't define (V64df's merge run: libclang 18 with clang 21 headers failed)."""
+    import glob
     import shutil
     import subprocess
-    for exe in ('clang', 'clang++', 'clang-18', 'clang-17', 'clang-19'):
-        if shutil.which(exe):
-            try:
-                d = subprocess.run([exe, '-print-resource-dir'], capture_output=True, text=True, timeout=20).stdout.strip()
-            except (OSError, subprocess.SubprocessError):
-                continue
-            if d and os.path.isdir(os.path.join(d, 'include')):
+    major = _libclang_major()
+    found = []
+    exes = (['clang-%d' % major, '/usr/lib/llvm-%d/bin/clang' % major] if major else []) + \
+        ['clang', 'clang++'] + ['clang-%d' % v for v in range(30, 13, -1)]
+    for exe in exes:
+        if not (shutil.which(exe) or os.path.isfile(exe)):
+            continue
+        try:
+            d = subprocess.run([exe, '-print-resource-dir'], capture_output=True, text=True, timeout=20).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            continue
+        if d and os.path.isdir(os.path.join(d, 'include')):
+            found.append(d)
+    if major:
+        found += glob.glob('/usr/lib/llvm-%d/lib/clang/*' % major)
+        for d in found:
+            if os.path.basename(os.path.normpath(d)).split('.')[0] == str(major) and os.path.isdir(os.path.join(d, 'include')):
                 return ['-resource-dir', d]
-    return []
+        if found:
+            sys.stderr.write('symbol_deps: no clang %d headers found (libclang is %d); using %s, which may not parse. '
+                             'Install clang-%d.\n' % (major, major, found[0], major))
+    return ['-resource-dir', found[0]] if found else []
 
 
 def build_index(source, args, config_note):
