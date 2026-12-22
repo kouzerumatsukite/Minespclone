@@ -1,3 +1,8 @@
+# V64cw — Integrate exact 120-byte binary subchunks into live storage
+**Timestamp:** 2026-12-22 11:31 WITA (UTC+08:00)
+Add an opt-in exact binary resident tier in the existing paired pool, with allocation-safe promotion and binary-aware render, save and inspector paths.
+Details: [V64cw_live-binary-pool.md](version_history/V64cw_live-binary-pool.md)
+
 # V64cv — Make the horizontal streaming window an engine setting
 **Timestamp:** 2026-12-22 09:44 WITA (UTC+08:00)
 Move Horiz Size out of New World into Engine Settings; Continue uses the selected feasible width and preserves the global player position and saved edits.
