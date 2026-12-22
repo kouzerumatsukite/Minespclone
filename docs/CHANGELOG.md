@@ -1,3 +1,8 @@
+# V64cv — Make the horizontal streaming window an engine setting
+**Timestamp:** 2026-12-22 09:44 WITA (UTC+08:00)
+Move Horiz Size out of New World into Engine Settings; Continue uses the selected feasible width and preserves the global player position and saved edits.
+Details: [V64cv_runtime-window.md](version_history/V64cv_runtime-window.md)
+
 # V64cu — Survey surface binary and sparse exceptions
 **Timestamp:** 2026-12-22 04:14 WITA (UTC+08:00)
 Host-only exact 120-byte codec and streaming comparison, with standalone ESP8266 decoding measurements.
