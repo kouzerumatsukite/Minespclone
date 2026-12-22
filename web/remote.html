@@ -336,6 +336,7 @@
     <button type="button" class="rc-btn" onclick="sendCtrl('R:1')">Y-Sweep</button>
     <button type="button" class="rc-btn" onclick="sendCtrl('R:2')">Plane SoA</button>
     <button type="button" class="rc-btn" onclick="sendCtrl('R:3')">Plane AoS</button>
+    <button type="button" class="rc-btn" onclick="sendCtrl('R:4')">H-Sweep</button>
     <div class="rc-pill">Packet: <span id="stPacket">--</span></div>
     <label id="sweepWidthRow" hidden>Y-Sweep packet <select id="sweepWidth" onchange="sendCtrl('W:'+this.value)"><option>4</option><option>8</option><option>16</option><option selected>32</option><option>64</option><option>128</option></select></label>
     <button type="button" class="rc-btn" onclick="sendCtrl('T')">Stats [T]</button>
@@ -712,7 +713,7 @@ function handleIncomingMessage(msg, fromSerial = false) {
     document.getElementById('stHeap').textContent = p[4] + 'KB';
     document.getElementById('stPos').textContent = p[5] + ',' + p[6] + ',' + p[7];
     document.getElementById('stHit').textContent = (p[10] || 'SKY') + ' @ ' + (p[11] || '--');
-    document.getElementById('stRenderer').textContent = ['HDDA', 'Y-Sweep', 'Plane SoA', 'Plane AoS'][Number(p[12])] || '--';
+    document.getElementById('stRenderer').textContent = ['HDDA', 'Y-Sweep', 'Plane SoA', 'Plane AoS', 'H-Sweep'][Number(p[12])] || '--';
     document.getElementById('stAdaptive').textContent = p[13] || '--';
     document.getElementById('stPacket').textContent = p[22] || '--';
     document.getElementById('sweepWidthRow').hidden = p[12] !== '1';

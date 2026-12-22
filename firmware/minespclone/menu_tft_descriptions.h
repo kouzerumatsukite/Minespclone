@@ -75,7 +75,7 @@ MENU_TFT_DESC(menu_desc_display_output, "\033[36mHow pixels are coloured.\033[0m
 MENU_TFT_DESC(menu_desc_display_interlace, "\033[0mAlternate display lines between passes. Less work per pass; may show artifacts.");
 MENU_TFT_DESC(menu_desc_display_brightness, "\033[0mOLED only: shift image brightness before dithering. Use a higher value for dark worlds.");
 MENU_TFT_DESC(menu_desc_display_invert, "\033[0mOLED only: swap lit and dark pixels after dithering.");
-MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose HDDA, Y-Sweep, or either 16-ray Plane layout.");
+MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose HDDA, Y-Sweep, Plane SoA/AoS or H-Sweep.");
 MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mHow the ESP uses Wi-Fi.\033[0m Opens a list of modes; nothing changes until you pick a different one there.");
 // V63cg: Wi-Fi Mode page
 MENU_TFT_DESC(menu_desc_wifi_mode_apsta, "\033[36mAP (Access Point) + STA (Station).\033[0m Its own network \033[97m" MINESPCLONE_AP_SSID "\033[0m (\033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m) and your Wi-Fi at once. Safest choice.");

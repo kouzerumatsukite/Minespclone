@@ -8,7 +8,7 @@ static uint32_t worldSeed=0;
 static uint8_t generatorVersion=CURRENT_GENERATOR;
 #include "generator.h"
 // Stored separately in existing EEPROM spare bytes, preserving old config layout.
-static uint8_t renderer_mode = 0; // 0 HDDA, 1 Vertical Sweep, 2 Plane Sweep
+static uint8_t renderer_mode = 0; // 0 HDDA, 1 Vertical Sweep, 2 Plane SoA, 3 Plane AoS, 4 H-Sweep
 static volatile int8_t requested_renderer = -1;
 static volatile bool requested_stats_toggle = false;
 static bool sweep_diagnostics = false;
@@ -65,6 +65,7 @@ static const char *rendererName() {
     case 1: return "V-Sweep";
     case 2: return "Plane SoA";
     case 3: return "Plane AoS";
+    case 4: return "H-Sweep";
     default: return "HDDA";
   }
 }

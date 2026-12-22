@@ -8,7 +8,7 @@ const S=require('./scene');
  for(const preset of [0,4,8]){
   assert(lab.preset(preset)); assert(lab.scene(true)); assert(lab.limits(255,2048,31));
   lab.renderOptions(72,0,0,1);
-  for(const renderer of [0,1,2,3]){
+  for(const renderer of [0,1,2,3,4]){
    const global=lab.diagnostic(30,renderer,16);
    assert.equal(global.length,128*112);
    assert(global.every(v=>(v>>>24)===255));
@@ -22,6 +22,6 @@ const S=require('./scene');
  }
  assert(localColors.size>3,`local map has too few colors: ${localColors.size}`);
  assert(localWhite>0,'expected camera-facing surfaces to render white');
- console.log(`PASS ${frames} global/local diagnostic pairs across HDDA, Y-Sweep, Plane SoA and Plane AoS`);
+ console.log(`PASS ${frames} global/local diagnostic pairs across HDDA, Y-Sweep, Plane SoA, Plane AoS and H-Sweep`);
  console.log(`PASS local map produced ${localColors.size} colors, including ${localWhite} camera-facing white pixels`);
 })().catch(e=>{console.error(e);process.exit(1)});

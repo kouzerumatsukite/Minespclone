@@ -55,7 +55,7 @@
   2 id=26 label="Fog" value="OFF" desc="<ESC>[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same."
   3 id=102 label="Clouds" value="Fast" desc="<ESC>[0mSky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds)."
   4 id=103 label="Texture Cache" value="640 B" desc="<ESC>[36mRAM kept for recently used texture pixels.<ESC>[0m Off reads flash for every textured pixel. More RAM, fewer flash reads (host hits: 320 B 92%, 640 B 98%, 960 B 99.5%, 1280 B 99.9%) but less heap for the world. Same picture."
-  5 id=28 label="Renderer" value="Plane SoA" desc="<ESC>[0mChoose HDDA, Y-Sweep, or either 16-ray Plane layout."
+  5 id=28 label="Renderer" value="Plane SoA" desc="<ESC>[0mChoose HDDA, Y-Sweep, Plane SoA/AoS or H-Sweep."
   6 id=30 label="Back" value=- desc="<null>"
 [RENDER renderer_mode=3 fog=1] count=7 title="RENDER SETTINGS"
   0 id=24 label="FOV" value="72%" desc="<ESC>[36mChanges camera projection.<ESC>[0m Wider view shows more surroundings."
@@ -63,7 +63,7 @@
   2 id=26 label="Fog" value="ON" desc="<ESC>[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same."
   3 id=102 label="Clouds" value="Fast" desc="<ESC>[0mSky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds)."
   4 id=103 label="Texture Cache" value="640 B" desc="<ESC>[36mRAM kept for recently used texture pixels.<ESC>[0m Off reads flash for every textured pixel. More RAM, fewer flash reads (host hits: 320 B 92%, 640 B 98%, 960 B 99.5%, 1280 B 99.9%) but less heap for the world. Same picture."
-  5 id=28 label="Renderer" value="Plane AoS" desc="<ESC>[0mChoose HDDA, Y-Sweep, or either 16-ray Plane layout."
+  5 id=28 label="Renderer" value="Plane AoS" desc="<ESC>[0mChoose HDDA, Y-Sweep, Plane SoA/AoS or H-Sweep."
   6 id=30 label="Back" value=- desc="<null>"
 [DISPLAY] count=4 title="DISPLAY SETTINGS"
   0 id=31 label="Output Mode" value="Normal" desc="<ESC>[36mHow pixels are coloured.<ESC>[0m Includes Voxel Bounds/Edges (HDDA renderer). OLED adds dither styles and mono views."
@@ -346,11 +346,11 @@
 [RENDER cursor 4 adj+] -> state=RENDER cursor=4 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [RENDER cursor 5 select] -> state=RENDER cursor=5 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=0 plane=16 unk=0 order=1 seed=1234ABCD
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=4 plane=16 unk=0 order=1 seed=1234ABCD
 [RENDER cursor 5 adj-] -> state=RENDER cursor=5 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=2 plane=16 unk=0 order=1 seed=1234ABCD
 [RENDER cursor 5 adj+] -> state=RENDER cursor=5 show_log=0 show_file_log=0 dirty=1
-    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=0 plane=16 unk=0 order=1 seed=1234ABCD
+    cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=4 plane=16 unk=0 order=1 seed=1234ABCD
 [RENDER cursor 6 select] -> state=MAIN cursor=2 show_log=0 show_file_log=0 dirty=1
     cfg slot=0 mode=0 preset=4 cols=9 ground=13 water=7 pool=0 fov=72 steps=64 fog=1 cross=1 interlace=1 rmode=3 plane=16 unk=0 order=1 seed=1234ABCD
 [RENDER cursor 6 adj-] -> state=RENDER cursor=6 show_log=0 show_file_log=0 dirty=1
