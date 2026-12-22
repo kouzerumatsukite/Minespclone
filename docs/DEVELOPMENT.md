@@ -35,6 +35,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 | Item | Track | Status |
 |---|---|---|
 | Surface binary and sparse exceptions | Storage experiment | [Host survey](SURFACE_BINARY_SURVEY.md) and standalone espemu lookup measurements completed. Both codecs improve modeled residency; device integration and board timing remain pending. |
+| Visibility-certified distant slabs (#135) | Host experiment | Separate prototype using real pool and R55 restoration; snapshot capacity grows but visible reach barely changes. Runtime scheduler/material-read integration and device validation pending. [Report](VISIBLE_SLAB_PROTO.md). |
 | Live inline slabs (#133) | Storage experiment | Exact 5+3 zero-pool-byte slab records, opt-in. Same column metadata, existing R55 saves; host/WASM/NoSDK and espemu checked. [Report](LIVE_INLINE_SLABS.md). |
 | Live binary pool (#131) | Storage experiment | Opt-in exact 120 B resident records; live allocator/ref tags, renderer, save and inspector paths. Host and NoSDK/espemu validated; default off pending hardware performance. See [report](LIVE_BINARY_POOL.md). |
 | 120-byte pool allocator | Storage experiment | Host prototype passes full-pool, fragmentation, saved-tunnel and mixed-owner checks. Next, [test unit ownership and all-air release](ENGINE_EXPERIMENTS_DRAFT.md#120-byte-pool-implementation-handoff), then compare one relocation per blocked allocation. Device integration and timing remain pending. See [allocator results](ENGINE_EXPERIMENTS_DRAFT.md#120-byte-allocator-host-prototype). |
