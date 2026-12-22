@@ -5,8 +5,8 @@ using lab::Raw;
 using lab::get;
 using lab::put;
 static constexpr unsigned rootBytes = 28, prefix = 8 + 2 * rootBytes;
-static constexpr unsigned header = 12, maxPayload = 270 + 64 * 5;
-static constexpr uint32_t magic = 0x31423652U; // R6B1, experiment only
+static constexpr unsigned header = 16, maxPayload = 270 + 64 * 5;
+static constexpr uint32_t magic = 0x32423652U; // R6B2, experiment only
 struct Root {
  uint32_t sequence = 0, end = prefix;
  uint32_t head[4] = {};
@@ -56,13 +56,20 @@ static bool unpackRoot(const uint8_t* p,uint32_t size,Root& r) {
  }
  return true;
 }
+static uint32_t frameChecksum(const uint8_t* p,unsigned n) {
+ return checksum(p+12,n+4,checksum(p,8));
+}
+static constexpr unsigned maxInterval=16;
 struct Store {
  Scratch* work;
  Root root;
  Index index;
  int indexed=-1;
  bool opened=false;
- explicit Store(Scratch* scratch):work(scratch){}
+ unsigned interval, depth=0;
+ explicit Store(Scratch* scratch,unsigned every=8):work(scratch),interval(every) {
+  assert(interval>=1&&interval<=maxInterval);
+ }
  void cold(){opened=false;indexed=-1;}
  // 0 means incomplete suffix, -1 means malformed or unreadable.
  int frame(PlatformFile& f,uint32_t pos,uint32_t end) {
@@ -71,10 +78,10 @@ struct Store {
   if(end-pos<header)return 0;
   if(!at(f,pos)||measuredRead(f,p,header)!=int(header))return -1;
   const unsigned n=get(p),bank=p[4],count=p[5],rec=p[6]|(unsigned(p[7])<<8);
-  if(bank>=4 || !count || count>64 || rec<10 || rec>270 || n!=rec+5*count)return -1;
+  if(bank>=4 || count>64 || rec<10 || rec>270 || n!=rec+5*count)return -1;
   if(end-pos-header<n)return 0;
   if(measuredRead(f,p+header,n)!=int(n) ||
-     get(p+8)!=checksum(p+header,n,checksum(p,8)))return -1;
+     get(p+8)!=frameChecksum(p,n))return -1;
   ++io.scanned;
   return 1;
  }
@@ -102,20 +109,36 @@ struct Store {
  }
  bool loadIndex(PlatformFile& f,unsigned bank) {
   if(indexed==int(bank))return true;
-  index.count=0;
-  const uint32_t pos=root.head[bank];
-  if(pos) {
+  indexed=-1;index.count=0;depth=0;
+  uint32_t pos=root.head[bank];
+  uint32_t offsets[maxInterval-1];
+  uint8_t keys[maxInterval-1];
+  while(pos) {
    if(frame(f,pos,root.end)!=1 || work->frame[4]!=bank)return false;
    const auto* p=work->frame;
-   index.count=p[5];
-   const auto* entries=p+header+(p[6]|(unsigned(p[7])<<8));
-   for(unsigned i=0;i<index.count;++i){
-    const uint8_t k=entries[5*i];
-    const uint32_t where=get(entries+5*i+1);
-    if(k>=64 || (i && index.key[i-1]>=k) || where<prefix || where>pos)return false;
-    index.key[i]=k;index.offset[i]=where;
+   const unsigned rec=p[6]|(unsigned(p[7])<<8);
+   const auto* voxel=p+header;
+   if(voxel[0]!='M'||voxel[1]!='R'||voxel[3]!=1||voxel[2]>>6!=bank||
+      10U+voxel[4]+256U*voxel[5]!=rec)return false;
+   const uint32_t prev=get(p+12);
+   if(p[5]) {
+    if(prev)return false;
+    index.count=p[5];
+    const auto* entries=voxel+rec;
+    for(unsigned i=0;i<index.count;++i){
+     const uint8_t k=entries[5*i];
+     const uint32_t where=get(entries+5*i+1);
+     if(k>=64 || (i&&index.key[i-1]>=k) || where<prefix || where>pos)return false;
+     index.key[i]=k;index.offset[i]=where;
+    }
+    if(index.find(voxel[2]&63U)!=pos)return false;
+    break;
    }
+   if(depth>=maxInterval-1||prev<prefix||prev>=pos)return false;
+   keys[depth]=voxel[2]&63U;offsets[depth]=pos;++depth;
+   pos=prev;
   }
+  for(unsigned i=depth;i>0;--i)index.set(keys[i-1],offsets[i-1]);
   indexed=int(bank);
   return true;
  }
@@ -162,24 +185,29 @@ struct Store {
   const bool wrote=measuredWrite(f,bytes,prefix)==prefix;
   return measuredFinish(f)&&wrote;
  }
- bool writeFrame(PlatformFile& f,unsigned k,const Raw& raw) {
+ bool writeFrame(PlatformFile& f,unsigned k,const Raw& raw,bool forceCheckpoint=false) {
   auto& r=work->record;
   const bool air=std::all_of(raw.begin(),raw.end(),[](uint8_t v){return v==0;});
   regionstore::encodeRecord(r,k,air?nullptr:raw.data());
   index.set(k&63U,root.end);
   auto* p=work->frame;
-  const unsigned rec=10+r.n,n=rec+5*index.count;
+  const unsigned bank=k>>6;
+  const bool checkpoint=forceCheckpoint||!root.head[bank]||depth+1>=interval;
+  const unsigned entries=checkpoint?index.count:0;
+  const unsigned rec=10+r.n,n=rec+5*entries;
   if(root.end>UINT32_MAX-header-n||root.sequence==UINT32_MAX)return false;
-  put(p,n);p[4]=uint8_t(k>>6);p[5]=uint8_t(index.count);p[6]=uint8_t(rec);p[7]=uint8_t(rec>>8);
+  put(p,n);p[4]=uint8_t(bank);p[5]=uint8_t(entries);p[6]=uint8_t(rec);p[7]=uint8_t(rec>>8);
   std::memcpy(p+header,r.h,10);
   std::memcpy(p+header+10,r.buf,r.n);
-  for(unsigned i=0;i<index.count;++i) {
+  for(unsigned i=0;i<entries;++i) {
    auto* entry=p+header+rec+5*i;
    entry[0]=index.key[i];put(entry+1,index.offset[i]);
   }
-  put(p+8,checksum(p+header,n,checksum(p,8)));
+  put(p+12,checkpoint?0:root.head[bank]);
+  put(p+8,frameChecksum(p,n));
   if(!at(f,root.end)||measuredWrite(f,p,header+n)!=header+n)return false;
-  root.head[k>>6]=root.end;root.end+=header+n;++root.sequence;
+  root.head[bank]=root.end;root.end+=header+n;++root.sequence;
+  depth=checkpoint?0:depth+1;
   return true;
  }
  static bool publish(PlatformFile& f,const Root& r) {
@@ -230,15 +258,15 @@ struct Store {
   if(!initialize(tmp)){measuredClose(src);return false;}
   auto dst=measuredOpen(tmp,"r+");
   if(!dst){measuredClose(src);return false;}
-  Store output(work);
+  Store output(work,interval);
   Raw raw;
   bool ok=true;
   for(unsigned bank=0;bank<4&&ok;++bank) {
    ok=loadIndex(src,bank);
-   output.index.count=0;
+   output.index.count=0;output.depth=0;
    for(unsigned i=0;ok&&i<index.count;++i) {
     const unsigned k=bank*64+index.key[i];
-    ok=read(path,k,raw)==1&&output.writeFrame(dst,k,raw);
+    ok=read(path,k,raw)==1&&output.writeFrame(dst,k,raw,i+1==index.count);
    }
   }
   measuredClose(src);
@@ -252,5 +280,5 @@ struct Store {
   return measuredRemove(bak);
  }
 };
-static constexpr size_t workingPeak=sizeof(Scratch)+2*sizeof(Store)+sizeof(Raw)+prefix+192;
+static constexpr size_t workingPeak=sizeof(Scratch)+2*sizeof(Store)+sizeof(Raw)+prefix+192+maxInterval*5;
 } // namespace bank64
