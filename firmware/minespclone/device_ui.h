@@ -962,11 +962,11 @@ MENU_ACT(maRnTexCache) {
 MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnRenderer) {
-  return renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") :
+  return renderer_mode == 4 ? MENU_STR("H-Sweep") : renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") :
          renderer_mode == 1 ? MENU_STR("Y-Sweep") : MENU_STR("HDDA");
 }
 MENU_ACT(maRnRenderer) {
-  deviceSelectRenderer((renderer_mode + (in.delta < 0 ? 3U : 1U)) % 4U);
+  deviceSelectRenderer((renderer_mode + (in.delta < 0 ? 4U : 1U)) % 5U);
   lcd_interlace_phase = 0; saveConfig(); menuRedraw();
 }
 MENU_VAL(mvRnPacket) { return MENU_FMT("%u", (unsigned)plane_width); }

@@ -8,7 +8,7 @@
 int main() {
   loadConfig();
   assert(renderer_mode == 3 && plane_width == 16 && !vertical_sweep);
-  for (int oldMode : {0, 1, 0xB2, 0xB3}) {
+  for (int oldMode : {0, 1, 0xB2, 0xB3, 0xB4}) {
     EEPROM.write(sizeof(DeviceConfigV1), oldMode);
     EEPROM.write(sizeof(DeviceConfigV1) + 2, 128);
     EEPROM.write(sizeof(DeviceConfigV1) + 3, 0xD5);
@@ -36,7 +36,7 @@ int main() {
   assert(cfg.max_ray_steps==44);
   bool mine=false, place=false, stop=false, home=false;
   auto packet=[&](const char* cmd) { dispatchSerialRemotePacket(cmd, 0, false, mine, place, stop, home); };
-  for (int m=0; m<4; ++m) {
+  for (int m=0; m<5; ++m) {
     char cmd[]="R:0"; cmd[2]+=m;
     packet(cmd);
     assert(requested_renderer == m);

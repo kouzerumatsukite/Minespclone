@@ -62,7 +62,7 @@ static constexpr uint8_t DEVICE_DEFAULT_RENDERER = 3; // Plane AoS
 static constexpr uint8_t DEVICE_DEFAULT_SWEEP_WIDTH = 32;
 static uint8_t saved_sweep_width = DEVICE_DEFAULT_SWEEP_WIDTH;
 static volatile uint8_t requested_sweep_width = 0;
-static bool deviceRendererAllowed(unsigned mode) { return mode <= 3; }
+static bool deviceRendererAllowed(unsigned mode) { return mode <= 4; }
 static void deviceSelectRenderer(uint8_t mode) {
   renderer_mode = mode;
   vertical_sweep = mode == 1;
@@ -209,7 +209,7 @@ static void loadConfig() {
   const uint8_t widthByte = EEPROM.read(sizeof(DeviceConfigV1) + 2);
   saved_sweep_width = (EEPROM.read(sizeof(DeviceConfigV1) + 3) == 0xD5 && validPlaneWidth(widthByte))
     ? widthByte : DEVICE_DEFAULT_SWEEP_WIDTH;
-  deviceSelectRenderer(modeByte <= 1 ? modeByte : modeByte == 0xB2 ? 2 : DEVICE_DEFAULT_RENDERER);
+  deviceSelectRenderer(modeByte <= 1 ? modeByte : modeByte == 0xB2 ? 2 : modeByte == 0xB4 ? 4 : DEVICE_DEFAULT_RENDERER);
   unsigned cachePref=EEPROM.read(sizeof(DeviceConfigV1)+4);
   if(EEPROM.read(sizeof(DeviceConfigV1)+5)!=0x58 || cachePref>16)cachePref=REGION_CACHE_ENTRIES;
   stream_steps_per_tick = STREAM_STEPS_DEFAULT; stream_retry_per_tick = STREAM_RETRY_DEFAULT;

@@ -139,9 +139,9 @@ static void holeCountsPerRenderer() {
     for (int sy = 0; sy < active_sub_y; ++sy) if (!worldSubChunkIsKnown(cx, sy, cz)) ++unknown;
   CHECK(unknown == 0);
   const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.6f)) >> 3;
-  for (int mode = 0; mode < 3; ++mode) {
+  for (int mode = 0; mode < 5; ++mode) {
     renderer_mode = (uint8_t)mode; vertical_sweep = mode == 1;
-    if (mode == 2) CHECK(preparePlaneLanes(plane_width));
+    if (mode >= 2) {if(mode==4)plane_width=16;CHECK(preparePlaneLanes(plane_width));}
     cfg.interlaced_lcd = false;
     player.yaw = 0.0f; player.pitch = -0.12f;
     engineRenderViewport();
@@ -195,9 +195,9 @@ static void unknownFog() {
   for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
   const int pcx = ((int)player.x) >> 3, pcz = ((int)player.z) >> 3, psy = ((int)(player.y + 1.6f)) >> 3;
   static uint16_t air[128 * 128];
-  for (int mode = 0; mode < 4; ++mode) {   // HDDA, V-Sweep, Plane SoA, Plane AoS
+  for (int mode = 0; mode < 5; ++mode) {   // HDDA, V-Sweep, Plane SoA, Plane AoS
     renderer_mode = (uint8_t)mode; vertical_sweep = mode == 1;
-    if (mode >= 2) CHECK(preparePlaneLanes(plane_width));
+    if (mode >= 2) {if(mode==4)plane_width=16;CHECK(preparePlaneLanes(plane_width));}
     cfg.interlaced_lcd = false;
     player.yaw = 0.0f; player.pitch = 0.0f;
     // All loaded: Fog and Air draw the same frame.

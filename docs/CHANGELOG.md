@@ -1,3 +1,38 @@
+# V64de — Apply compact H-Sweep shared cache and Render Lab comparison modes
+**Timestamp:** 2026-12-22 19:52 WITA (UTC+08:00)
+H-Sweep uses eight row tiles plus 64 shared packet-start proofs on device; exact slot invalidation and host-only Off/8-row/64-shared plus Plane Off/16-row/Shared selectors.
+Details: [V64de_hsweep-cache-carryover.md](version_history/V64de_hsweep-cache-carryover.md)
+
+# V64dd — Measure Plane SoA and AoS ring-column pointer caches
+**Timestamp:** 2026-12-22 17:43 WITA (UTC+08:00)
+Document ten cache/wrap candidates and real NoSDK espemu results; retain the existing cache because reducing ring lookups did not materially improve frame time.
+Details: [V64dd_plane-ring-survey.md](version_history/V64dd_plane-ring-survey.md)
+
+# V64dc — Show H-Sweep cache hit rate and per-column reuse
+**Timestamp:** 2026-12-22 17:40 WITA (UTC+08:00)
+Render Lab adds a fixed 0–100% Y-slice hit-rate view, actual hit/fill totals, and a column graph marking every 16-pixel packet; no firmware renderer change.
+Details: [V64dc_hsweep-hit-rate-diagnostic.md](version_history/V64dc_hsweep-hit-rate-diagnostic.md)
+
+# V64db — Cache H-Sweep Y slices and batch empty-square crossings
+**Timestamp:** 2026-12-22 17:15 WITA (UTC+08:00)
+Reuse eight exact scanline-local occupancy slices and batch ordered XZ jumps, reducing ESP8266 emulated H-Sweep frame time without extra heap or pool storage.
+Details: [V64db_hsweep-slice-cache.md](version_history/V64db_hsweep-slice-cache.md)
+
+# V64da — Render Lab flight sprint and sky cloud buttons
+**Timestamp:** 2026-12-22 17:01 WITA (UTC+08:00)
+Allow forward double-tap sprint during free-fly without descending, and make Off/Fast/Fancy clouds a one-click segmented selector.
+Details: [V64da_renderlab-flight-sprint-clouds.md](version_history/V64da_renderlab-flight-sprint-clouds.md)
+
+# V64cz — Restore H-Sweep horizontal packet renderer
+**Timestamp:** 2026-12-22 16:53 WITA (UTC+08:00)
+Bring back shared Y-slab horizontal packet tracing as renderer 4, with current storage and diagnostics and fixed 16 lanes.
+Details: [V64cz_restore-h-sweep.md](version_history/V64cz_restore-h-sweep.md)
+
+# V64cy — Sync chunk inspector allocator switches
+**Timestamp:** 2026-12-22 16:41 WITA (UTC+08:00)
+The Render Lab Chunk inspector exposes opt-in binary-pool and inline-slab switches and always reports all live allocation format counts.
+Details: [V64cy_chunk-inspector-allocator-sync.md](version_history/V64cy_chunk-inspector-allocator-sync.md)
+
 # V64cx — Opt-in exact inline slab residency
 **Timestamp:** 2026-12-22 12:21 WITA (UTC+08:00)
 Store uniform material height slabs in the existing reference with tag 11 and zero pool bytes; preserve edits, saves, and exact renderer output. Native, WASM and NoSDK/espemu comparisons documented.

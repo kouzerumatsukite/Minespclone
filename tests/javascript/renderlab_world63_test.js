@@ -28,6 +28,7 @@ const Scenes = require('../../web/scene.js');
   lab.renderOptions(72, 0, 0, 0);
   const soa = lab.render(2, 16), aos = lab.render(3, 16);
   assert.deepEqual(soa.pixels, aos.pixels, 'Plane SoA and AoS agree above x/z=255');
+  assert.deepEqual(lab.render(4,16).pixels,aos.pixels,'H-Sweep agrees above x/z=255');
   for (const kind of [2, 3]) {
     const rays = lab.tracePlaneSlice('Y', 56, 16, kind);
     assert(rays.some(r => r.events.some(e => e.kind === 3 && e.cell[0] > 255 && e.cell[2] > 255)),
@@ -70,11 +71,13 @@ const Scenes = require('../../web/scene.js');
     assert(trace[64].steps > 255 && trace[64].steps <= 1024, 'renderer '+kind+' actually traverses past 255 steps');
     assert(!trace[64].truncated, 'renderer '+kind+' keeps the complete long trace');
   }
+  assert.equal(longLab.diagnostic(8,4,16)[56*128+64],longLab.diagnostic(8,3,16)[56*128+64],'H-Sweep preserves long axial event count');
   // The budget, not the underlying 8-bit boundary, cuts a ray at 300.
   assert(longLab.limits(300, 1001, 63));
   assert.equal(longLab.traceRay(64, 56).steps, 300);
   assert.equal(longLab.tracePlaneSlice('Y', 56, 16, 2)[64].steps, 300);
   assert.equal(longLab.tracePlaneSlice('Y', 56, 16, 3)[64].steps, 300);
+  assert.equal(longLab.diagnostic(8,4,16)[56*128+64],longLab.diagnostic(8,3,16)[56*128+64],'H-Sweep respects 300-step axial budget');
   const encoded = await Scenes.encode(scene, lab);
   const decoded = await Scenes.decode(encoded.code, wasm, createLab);
   const restored = await createLab(wasm, Scenes.memoryStorage(Scenes.toLegacy(decoded, lab).files));
@@ -85,5 +88,5 @@ const Scenes = require('../../web/scene.js');
   assert.equal(restored.limitInfo()[0], 1024);
   assert(restored.limits(255, 1001, 31));
   assert.equal(restored.chunkInspect().cells.length, 3844);
-  console.log('PASS: 63-column resize, inspector, wide Plane coordinates, long rays on all four renderers, scene round trip and resize back.');
+  console.log('PASS: 63-column resize, inspector, wide Plane coordinates, long rays on all five renderers, scene round trip and resize back.');
 })().catch(error => { console.error(error); process.exitCode = 1; });

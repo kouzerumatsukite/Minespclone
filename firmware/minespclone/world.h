@@ -286,6 +286,10 @@ static void worldPoolDiagReport() {
   worldStallReport();
   worldPoolDiagResetWindow();
 }
+// H-Sweep's small persistent proof table is invalidated at the same
+// allocation/store boundaries as the browser Plane slot revisions.
+static void hsInvalidateSlot(PoolSlot slot);
+static void hsInvalidateAll();
 #if defined(ENGINE_BROWSER_LIMITS)
 // Fresh IDs for the browser Plane edge cache. Keep these separate from the
 // packed pool layout. IDs 1 and 2 are reserved for unknown and known air.
@@ -298,6 +302,7 @@ static inline PoolSlot poolTake() {
     if(bits) {
       const PoolSlot slot=(PoolSlot)(i*32+__builtin_ctz(bits));
       pool_free_words[i]=bits&(bits-1); --pool_free_count;
+      hsInvalidateSlot(slot);
 #if defined(ENGINE_BROWSER_LIMITS)
       planeSlotRevision[slot]=++planeNextSlotRevision;
 #endif
@@ -354,6 +359,7 @@ static void poolHalfRelease(uint16_t hi) {
   }
 }
 static void poolResetFree() {
+  hsInvalidateAll();
   memset(pool_split_words,0,sizeof(pool_split_words));
   memset(pool_half_used_words,0,sizeof(pool_half_used_words));
   pool_halves_used=0;
@@ -492,6 +498,7 @@ static bool subchunkStore(SubChunk *sc, const uint8_t raw[256]) {
     }
   }
   subchunkRebuildPyramidRaw(sc, raw);
+  hsInvalidateSlot(PoolSlot(sc-subchunk_pool));
 #if defined(ENGINE_BROWSER_LIMITS)
   planeSlotRevision[sc-subchunk_pool]=++planeNextSlotRevision;
 #endif
@@ -632,6 +639,7 @@ static bool chunkMatchesRaw(const ChunkColumn& c,int sy,const uint8_t raw[256]) 
   return true;
 }
 static inline void chunkBumpRevision(PoolSlot slot) {
+  hsInvalidateSlot(slot);
 #if defined(ENGINE_BROWSER_LIMITS)
   planeSlotRevision[slot]=++planeNextSlotRevision; // conservative: invalidates both siblings
 #else

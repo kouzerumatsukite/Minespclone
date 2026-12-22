@@ -8,7 +8,7 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
    assert(lab.worldHeight(h));assert(lab.scene(true));assert.equal(lab.chunkInspect().subY,h/8);
    lab.command('/set player freefly true');lab.command('/tp 30,'+(h-4)+',30');
    for(let i=0;i<20;i++)lab.step(0.02,0,0,0,0);
-   for(let r=0;r<4;r++)assert.notEqual(lab.render(r,16).checksum,'00000000');
+   for(let r=0;r<5;r++)assert.notEqual(lab.render(r,16).checksum,'00000000');
    assert(lab.saveScene());assert([...m.keys()].some(k=>k.endsWith('/t0/meta.bin')));
    assert(lab.scene(false));assert.equal(lab.chunkInspect().subY,h/8);
    for(const [k,v] of legacy)assert.equal(m.get(k),v);

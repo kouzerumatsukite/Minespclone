@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Minespclone · Render Lab</title>
 <link rel="stylesheet" href="theme.css">
-<link rel="stylesheet" href="renderlab.css?v=V64ce">
+<link rel="stylesheet" href="renderlab.css?v=V64de">
 </head>
 <body>
 <div class="app">
@@ -170,10 +170,13 @@
             <option value="1,128">Y-Sweep 128</option>
             <option value="2,16" selected>Plane SoA</option>
             <option value="3,16">Plane AoS</option>
+            <option value="4,16">H-Sweep</option>
           </select>
         </label>
         </div>
-        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Voxel boundaries</option><option value="28">Voxel edges</option><option value="29">Face wireframe</option><option value="30">Normal map (global)</option><option value="31">Normal map (local)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
+        <label class="field" id="hsweepCacheControl" hidden>Cache <select id="hsweepCache" aria-label="H-Sweep cache"><option value="0">Off</option><option value="1">8-row</option><option value="2" selected>64-shared</option></select></label>
+        <label class="field" id="planeCacheControl">Cache <select id="planeCache" aria-label="Plane cache"><option value="0">Off</option><option value="1">16-row</option><option value="2" selected>Shared</option></select></label>
+        <label class="field">Output <select id="outputMode"><option value="0">Normal (RGB565)</option><option value="27">Voxel boundaries</option><option value="28">Voxel edges</option><option value="29">Face wireframe</option><option value="30">Normal map (global)</option><option value="31">Normal map (local)</option><option value="7">Flat texture (unshaded)</option><option value="2">Flat block ID</option><option value="3">1×1×1 shaded occupancy</option><option value="4">2×2×2 shaded occupancy</option><option value="5">4×4×4 shaded occupancy</option><option value="6">8×8×8 shaded occupancy</option><option value="25">Hierarchy RGB</option><option value="1">Hit distance heatmap</option><option value="8">Ray steps heatmap</option><option value="9">Hierarchy steps (2³ + 4³ + 8³)</option><option value="10">8³ hierarchy visits</option><option value="11">4³ hierarchy visits</option><option value="12">2³ hierarchy visits</option><option value="13">1³ fine voxel visits</option><option value="26">RGB hierarchy visits</option><option value="14">Material reads</option><option value="15">Completed cube exits</option><option value="16">Weighted traversal cost</option><option value="17">Hierarchy descents</option><option value="18">All level visits</option><option value="19">Empty cube skip calls</option><option value="20">Plane cache hits</option><option value="21">Plane empty-region reuse</option><option value="32">Y-slice cache hit rate</option><option value="22">Sweep packet tests (shared)</option><option value="23">Sweep packet rejects (shared)</option><option value="24">Sweep column mask probes (shared)</option></select></label>
         <div id="interactionModes" class="interaction-modes" role="group" aria-label="Viewport interaction">
       <button id="playMode" type="button" aria-pressed="true">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -195,7 +198,13 @@
         </div>
         <span id="renderStats">HDDA (trace) · 128×112 · 0.0 ms</span>
       </div>
-<div id="visitRGBLegend" hidden style="font-size:12px;color:var(--muted)"><span style="color:#aaa">Gray: 1³ (⅓)</span> · <span style="color:#ff6666">R: 2³</span> · <span style="color:#70d780">G: 4³</span> · <span style="color:#88aaff">B: 8³</span> (⅔ each)<div id="visitRGBScale"></div></div>
+<div id="visitRGBLegend" hidden style="font-size:12px;color:var(--muted)"><span id="visitRGBGray" style="color:#aaa">Gray: 1³ (⅓)</span><span id="visitRGBRG"> · <span style="color:#ff6666">R: 2³</span> · <span style="color:#70d780">G: 4³</span></span> · <span id="visitRGBBlue" style="color:#88aaff">B: 8³</span> <span id="visitRGBWeight">(⅔ each)</span><div id="visitRGBScale"></div></div>
+<div id="hsweepCachePanel" hidden>
+  <div><b>Y-slice hit rate</b> · <span id="hsweepCacheSummary"></span></div>
+  <div id="hsweepCacheScale"><span style="color:#cd4128">0%</span><span id="hsweepCacheGradient"></span><span style="color:#2cd7d2">100%</span><span>Dark = no lookups</span></div>
+  <canvas id="hsweepCacheColumns" width="256" height="64" aria-label="Weighted slice cache hit rate per screen column; vertical marks every 16 pixels"></canvas>
+  <div id="hsweepCacheColumnInfo">x=0 · packet boundaries every 16 px</div>
+</div>
 <div id="metricPanel" hidden>
   <canvas id="metricHist" width="256" height="48" aria-label="Counter histogram"></canvas>
     <div id="metricStats" class="metric-stats">
@@ -340,9 +349,11 @@
           <button type="button" data-bit="8" aria-pressed="true" title="Near ring: the ground all around you loads before the far view cone and is dropped last, so turning shows no holes nearby (size follows the pool)">Near ring</button>
           <button type="button" data-bit="9" aria-pressed="true" title="Skip buried: chunks under the ground of their column and the ones around it take no slot until a ray reaches them, and a full pool drops them first">Skip buried</button>
           <button type="button" data-bit="0" aria-pressed="false" title="Unknown chunks. On: Fog, rays stop at unloaded chunks in the sky colour. Off: Air, rays see through them">Unknown as fog</button>
+          <button type="button" data-bit="10" aria-pressed="false" title="Binary pool (experimental): store 1–2 material subchunks in 120 B half-slot records on new loads and edits">Binary pool</button>
+          <button type="button" data-bit="11" aria-pressed="false" title="Inline slabs (experimental): store uniform height 1–8 slabs inline with 0 B pool usage on new loads and edits">Inline slabs</button>
         </div>
       </div>
-      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine (green for compact loaded chunks, pink for extended). Wheel zooms, left drag orbits (drag up or down to look from above or below), right drag or Shift + drag pans. Reset below the view recenters on the player and restores zoom; double click also resets the viewing angle. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, Cut keeps one side of a plane (or one slice) along X, Y or Z, and the Chunk loading buttons turn each V64 loading part on or off in the running engine (the same switches as Settings &gt; Engine &gt; Chunk Loading on the device).</p>
+      <p class="inspector-desc">Each box is one 8×8×8 subchunk of the window around the player, coloured by its state in the engine (cyan for inline slabs, yellow for binary, green for compact, pink for extended). Wheel zooms, left drag orbits (drag up or down to look from above or below), right drag or Shift + drag pans. Reset below the view recenters on the player and restores zoom; double click also resets the viewing angle. On a touch screen, one finger orbits, pinch zooms and two fingers drag to pan. Click a legend row to hide or show that state; Fills and Outlines turn box parts on or off, Blocks draws the blocks inside loaded chunks (WebGL) and Grid shows the lines between them, Cut keeps one side of a plane (or one slice) along X, Y or Z, and the Chunk loading buttons turn each V64 loading part on or off in the running engine (the same switches as Settings &gt; Engine &gt; Chunk Loading on the device).</p>
       <div class="chunk-body">
         <div class="chunk-stage">
           <div id="chunkView"><canvas id="chunkGLCanvas" width="960" height="600" aria-hidden="true"></canvas><canvas id="chunkCanvas" width="960" height="600" aria-label="3D chunk residency view"></canvas></div>
@@ -372,7 +383,13 @@
     </div>
     <div class="toolbar-groups" style="margin:10px 0">
       <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
-      <label class="check">Sky clouds <select id="skyClouds" aria-label="Sky clouds"><option value="0">Off</option><option value="1" selected>Fast</option><option value="2">Fancy</option></select></label>
+      <div class="sky-cloud-control"><span>Sky clouds</span>
+        <div id="skyClouds" class="interaction-modes" role="group" aria-label="Sky clouds">
+          <button id="skyCloudOff" type="button" aria-pressed="false">Off</button>
+          <button id="skyCloudFast" type="button" aria-pressed="true">Fast</button>
+          <button id="skyCloudFancy" type="button" aria-pressed="false">Fancy</button>
+        </div>
+      </div>
       <label class="check"><input id="crosshair" type="checkbox" checked> Show crosshair</label>
       <label class="check"><input id="interlace" type="checkbox" checked> Interlaced rendering</label>
     </div>
@@ -422,7 +439,7 @@
 
 <script src="lab.js?v=VNEXT"></script><!-- V63hr: version query so the sky clouds toggle is not served from an old cached copy -->
 <script src="chunk_inspector.js?v=V64cx"></script><!-- version query: a new release is not served from the browser cache -->
-<script src="scene.js?v=V64bu"></script>
+<script src="scene.js?v=V64de"></script>
 <script>
 /* HDDA ray slice inspector. Positions come from the instrumented C++ engine. */
 let originalRayPlotLegend;
@@ -901,7 +918,7 @@ const $ = id => document.getElementById(id);
 let lab, rayInspector, wasmBytes, chunkInspector = null;
 const scenePrefix='minespclone:scene:', worldPrefix='minespclone:v59:';
 const embeddedDefaultScene={"version":1,"files":{"/w0/meta.bin":"RVNDTSAfDQcIAAAA8P///4qg/0IAADBB1DP6Qr53K79FKwc9BAAAAC/ifWIHAAAA","/w0/r_4_2.r55":"TVI1NQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABNUi0BVAAnPbs8Q2RMQtDoA4BER8RDUGHC0cTh1gRJYKRgUGJISNHEmIBH3gBB5MrSAEBk/ABA8OkAQPCAgERokGqgYeQASFqQYOFKkGDg8NEASOjKxOFKkGDg6MsA"},"limits":[255,2048,31],"render":[72,1,1,1],"ray":{"axis":"Y","index":56,"chosen":127,"rayLocked":false},"block":9,"ui":{"outputMode":"0","mode":"2,16","screenSize":"512","uiScale":"75","showPlot":true,"rayGrid":true,"rayGrid2":false,"rayGrid4":false,"rayGrid8":false,"rayHierarchy":true,"raySteps":true,"rayLines":true,"rayHits":true}};
-const snapshotIds=['outputMode','mode','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
+const snapshotIds=['outputMode','mode','hsweepCache','planeCache','uiScale','showPlot','rayGrid','rayGrid2','rayGrid4','rayGrid8','rayHierarchy','raySteps','rayLines','rayHits'];
 function sceneKeys(){return SceneCodec.namedKeys(localStorage);}
 function refreshScenes(selected=''){
   const list=$('sceneList'); list.replaceChildren();
@@ -916,7 +933,7 @@ function bootstrapDefaultScene(){if(Object.keys(worldFiles()).length)return null
 function applySceneSnapshot(data){if(Array.isArray(data.render))lab.renderOptions(...data.render);
   if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(!el||v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else if(id==='mode'){
       const [m,w]=String(v).split(',').map(Number);
-      el.value=m===0?'0,4':m===1?'1,'+([4,8,16,32,64,128].includes(w)?w:32):m===3?'3,16':'2,16';
+      el.value=m===0?'0,4':m===1?'1,'+([4,8,16,32,64,128].includes(w)?w:32):m===4?'4,16':m===3?'3,16':'2,16';
     }else el.value=v;}
   if(data.block)lab.block(data.block);if(data.ray)rayInspector.restoreSelection(data.ray);
   $('uiScale').oninput();$('showPlot').onchange();}
@@ -973,7 +990,7 @@ async function loadNamedScene(){
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith(scenePrefix))refreshScenes($('sceneList').value);});
 
-const names = ['HDDA', 'Vertical Sweep', 'Plane SoA', 'Plane AoS'];
+const names = ['HDDA', 'Vertical Sweep', 'Plane SoA', 'Plane AoS', 'H-Sweep'];
 const fields = [
   'rows', 'rejectedRows', 'rays', 'visits', 'cacheHits', 'cacheMisses', 'emptyReuse',
   ...Array.from({ length: 9 }, (_, i) => 'size' + i),
@@ -1021,7 +1038,7 @@ function run(all) {
   setPaused(true);
   try {
     const n = Math.max(1, Math.min(100, Math.trunc(Number($('pairs').value) || 1)));
-    const modes = all ? [[0,4], ...[4,8,16,32,64,128].map(w=>[1,w]), [2,16], [3,16]] : [$('mode').value.split(',').map(Number)];
+    const modes = all ? [[0,4], ...[4,8,16,32,64,128].map(w=>[1,w]), [2,16], [3,16], [4,16]] : [$('mode').value.split(',').map(Number)];
     $('results').replaceChildren();
     let ref;
     for (const [m, w] of modes) {
@@ -1630,10 +1647,10 @@ function syncControls() {
   $('selectMode').setAttribute('aria-pressed', String(selecting));
   $('view').style.cursor = selecting ? 'crosshair' : 'pointer';
   $('playHint').textContent = locked()
-    ? 'WASD / ↑ forward · double-tap W or ↑ to sprint · mouse look · Space jump · double-Space free-fly · Shift sprint / descend · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
+    ? 'WASD / ↑ forward · double-tap W or ↑ to sprint (also flying) · mouse look · Space jump · double-Space free-fly · Shift sprint / descend while flying · left mine / right place / middle copy · wheel selects block · / opens console · Esc releases mouse'
     : selecting
       ? 'Click or drag on viewport to select a ray slice. Game continues unless paused.'
-      : touchActive ? 'Drag viewport to look · joystick to walk · tap Forward, then tap and hold to sprint · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
+      : touchActive ? 'Drag viewport to look · joystick to walk · tap Forward, then tap and hold to sprint (also flying) · Jump / Sneak / Mine / Place / Copy buttons.' : 'Click viewport to lock mouse and play. Esc releases mouse without resetting the scene.';
 }
 
 function setPaused(v) {
@@ -1783,20 +1800,58 @@ function recolorVisitRGB(result, values) {
   return histogram;
 }
 
+// Hit rate is weighted by actual accesses, never the mean of per-ray percentages.
+let hsweepColumns=null,hsweepFocusedColumn=0;
+function hsweepRateText(h,f){return h+f?(100*h/(h+f)).toFixed(1)+'%':'—';}
+function hsweepColumnText(x){
+  const d=hsweepColumns;if(!d)return;
+  $('hsweepCacheColumnInfo').textContent=`x=${x} · ${hsweepRateText(d.hits[x],d.fills[x])} · ${d.hits[x]} hits / ${d.fills[x]} fills · boundaries every 16 px`;
+}
+$('hsweepCacheColumns').onpointerdown=$('hsweepCacheColumns').onpointermove=e=>{
+  const r=$('hsweepCacheColumns').getBoundingClientRect();
+  hsweepFocusedColumn=Math.max(0,Math.min(127,Math.floor(128*(e.clientX-r.left)/Math.max(1,r.width))));hsweepColumnText(hsweepFocusedColumn);
+};
+$('hsweepCacheColumns').onpointerleave=()=>{hsweepFocusedColumn=0;hsweepColumnText(0);};
+function renderHSweepColumns(){
+  const d=hsweepColumns=lab.hsweepCacheColumns();
+  $('hsweepCacheSummary').textContent=`${hsweepRateText(d.totalHits,d.totalFills)} weighted · ${d.totalHits.toLocaleString()} hits / ${d.totalFills.toLocaleString()} fills`;
+  const c=$('hsweepCacheColumns').getContext('2d');
+  c.clearRect(0,0,256,64);c.fillStyle='#0f1721';c.fillRect(0,0,256,64);
+  for(let x=0;x<128;x++){
+    const h=d.hits[x],f=d.fills[x],n=h+f;if(!n)continue;
+    const v=h/n,bar=Math.max(1,Math.round(64*v));
+    c.fillStyle='#2cd7d2';c.fillRect(x*2,64-bar,2,bar);
+    if(v===0){c.fillStyle='#cd4128';c.fillRect(x*2,63,2,1);}
+  }
+  c.fillStyle='#ffcc50';for(let x=0;x<128;x+=16)c.fillRect(x*2,0,1,64);
+  hsweepColumnText(hsweepFocusedColumn);
+}
+
 function refreshLive() {
   if (!lab || !rayInspector) return;
   const [m, w] = $('mode').value.split(',').map(Number);
+  $('hsweepCacheControl').hidden=m!==4;
+  $('planeCacheControl').hidden=m!==2&&m!==3;
+  if(m===4 && lab.hsweepCache)lab.hsweepCache(+$('hsweepCache').value);
+  if((m===2||m===3) && lab.planeCache)lab.planeCache(+$('planeCache').value);
   const trace = $('showPlot').checked;
   const menu=$('outputMode');
-  const labels={26:m===1?'RGB hierarchy visits (XZ / ray tests)':'RGB hierarchy visits',8:m===1?'XZ boundary events (shared)':'Ray boundary events',9:m===1?'XZ hierarchy probes (shared)':'Hierarchy visits (2³ + 4³ + 8³)',10:m===1?'8×8 XZ mask probes':'8³ hierarchy visits',11:m===1?'4×4 XZ mask probes':'4³ hierarchy visits',12:m===1?'2×2 XZ mask probes':'2³ hierarchy visits',13:m===1?'Individual ray interval tests':'1³ fine voxel visits',15:m===1?'Completed XZ macro exits':'Completed cube exits',17:m===1?'Finer XZ hierarchy probes':'Hierarchy descents',18:m===1?'XZ hierarchy + ray interval tests':'All level visits',19:m===1?'XZ macro skip attempts':'Empty cube skip calls'};
-  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.hidden=opt.disabled=((n>=4&&n<=6)||n===25)?m!==0:(n===20||n===21)?m<2:n>=22&&n<=24?m!==1:false;}
+  const labels={26:m===1?'RGB hierarchy visits (XZ / ray tests)':'RGB hierarchy visits',8:m===1?'XZ boundary events (shared)':'Ray boundary events',9:m===1?'XZ hierarchy probes (shared)':'Hierarchy visits (2³ + 4³ + 8³)',10:m===1?'8×8 XZ mask probes':'8³ hierarchy visits',11:m===1?'4×4 XZ mask probes':'4³ hierarchy visits',12:m===1?'2×2 XZ mask probes':'2³ hierarchy visits',13:m===1?'Individual ray interval tests':'1³ fine voxel visits',15:m===1?'Completed XZ macro exits':'Completed cube exits',17:m===1?'Finer XZ hierarchy probes':'Hierarchy descents',18:m===1?'XZ hierarchy + ray interval tests':'All level visits',19:m===1?'XZ macro skip attempts':'Empty cube skip calls',20:'Plane cache hits',21:'Plane empty-region reuse'};
+  if(m===4)Object.assign(labels,{26:'RGB slice / voxel visits',9:'Y-slice cache fills',10:'8×8 Y-slice cache fills',13:'Fine occupancy tests',17:'Fine occupancy tests',18:'Slice fills + occupancy tests',19:'Batched empty-space skips',20:'Y-slice cache hits',21:'Empty-slice uses'});
+  $('visitRGBGray').textContent=m===4?'Gray: fine occupancy (⅓)':'Gray: 1³ (⅓)';
+  $('visitRGBRG').hidden=m===4;
+  $('visitRGBBlue').textContent=m===4?'Blue: Y-slice fills':'B: 8³';
+  $('visitRGBWeight').textContent=m===4?'(⅔)':'(⅔ each)';
+  for(const opt of menu.options){const n=+opt.value;if(labels[n])opt.textContent=labels[n];opt.hidden=opt.disabled=n===32?m!==4:((n>=4&&n<=6)||n===25)?m!==0:(n===20||n===21)?m<2:n>=22&&n<=24?m!==1:(m===4&&(n===11||n===12||n===15));}
   if(menu.selectedOptions[0]?.disabled || !menu.selectedOptions.length)menu.value='0';
   const output=+menu.value,nativeOutput=m!==0&&!(output>=4&&output<=6);
-  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m>=2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
+  $('metricDescription').textContent=m===1?'Vertical Sweep: shared probes/events credited to every unresolved ray; individual interval tests and material reads counted separately. Selected max and gamma; not CPU cycles.':m===4?'H-Sweep: actual 8×8 Y-slice cache fills, cache hits and fine occupancy tests. Boundary events retain their original counts across jumps. Weighted cost is an estimate, not CPU cycles.':m>=2?'Plane: actual lane events, cache misses and physical occupancy/material reads; cached proofs do not count as new visits. Weighted cost is an estimate, not CPU cycles.':'HDDA reference: selected max and gamma. Weighted cost is an estimate, not CPU cycles.';
   if(output){const t=performance.now(),pixels=lab.diagnostic(output,nativeOutput?m:0,w);lastResult={pixels,rgba:true,msPerFrame:performance.now()-t};}else lastResult=lab.render(m,w,1);
   $('viewportTitle').textContent=`Viewport (128 × 112 ${output?'RGB888':'RGB565'})`;
   const isNormalMap = output === 30 || output === 31;
-  $('metricPanel').hidden = (output < 8 && output !== 1) || output === 25 || (output >= 27 && output <= 31);
+  $('hsweepCachePanel').hidden=output!==32;
+  if(output===32)renderHSweepColumns();
+  $('metricPanel').hidden = output===32 || (output < 8 && output !== 1) || output === 25 || (output >= 27 && output <= 31);
   const rgbVisits=output===26;
   for(const id of ['metricGray','metricHeat','metricGradient']) $(id).disabled=rgbVisits;
   $('metricGray').setAttribute('aria-pressed',String(rgbVisits||!metricHeatmap));
@@ -1807,7 +1862,7 @@ function refreshLive() {
   let histogram;
   if(rgbVisits){
     histogram=recolorVisitRGB(lastResult,lab.visitRGBFrame());
-    $('metricDescription').textContent=(m===1?'Gray = individual intervals; RGB = shared XZ probes. ':'Gray = fine visits; RGB = hierarchy visits. ')+'Histogram and statistics pool all four channels. Gamma applies before mixing.';
+    $('metricDescription').textContent=(m===1?'Gray = individual intervals; RGB = shared XZ probes. ':m===4?'Gray = fine occupancy tests; blue = Y-slice fills. ':'Gray = fine visits; RGB = hierarchy visits. ')+'Histogram and statistics pool all four channels. Gamma applies before mixing.';
   }else{
     const d=lab.metricFrame(), [lo,hi,sum]=d.summary;
     histogram=recolorMetric(lastResult,d,output===1);
@@ -2029,22 +2084,31 @@ $('uiScale').oninput = () => {
   applyUiScale($('uiScale').value);
   rememberPreferences();
 };
-$('mode').onchange = $('outputMode').onchange = () => refreshLive();
+$('mode').onchange = $('outputMode').onchange = $('hsweepCache').onchange = $('planeCache').onchange = () => refreshLive();
 
 function syncRenderOptions(){
   const [f,fog,crosshair,interlace]=lab.renderOptionInfo();
   $('fov').value=f; $('fovValue').value=f;
   $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
-  if(lab.skyClouds) $('skyClouds').value=String(lab.skyClouds());
+  syncSkyClouds();
 }
 function applyRenderOptions(){
   if(!lab)return;
   lab.renderOptions(+$('fov').value,$('fog').checked,$('crosshair').checked,$('interlace').checked);
-  if(lab.skyClouds) lab.skyClouds(+$('skyClouds').value);
   syncRenderOptions(); refreshLive(); rememberPreferences();
 }
 $('fov').oninput=applyRenderOptions;
-for(const id of ['fog','skyClouds','crosshair','interlace']) $(id).onchange=applyRenderOptions;
+for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptions;
+const skyCloudButtons=['skyCloudOff','skyCloudFast','skyCloudFancy'];
+function syncSkyClouds(){
+  const available=!!(lab&&lab.skyClouds);
+  const selected=available?lab.skyClouds():-1;
+  skyCloudButtons.forEach((id,i)=>{const b=$(id);b.disabled=!available;b.setAttribute('aria-pressed',String(i===selected));});
+}
+skyCloudButtons.forEach((id,i)=>{$(id).onclick=()=>{
+  if(!lab||!lab.skyClouds)return;
+  lab.skyClouds(i);syncSkyClouds();refreshLive();rememberPreferences();
+};});
 
 $('view').addEventListener('pointerdown', e => {
   if (selecting || paused || !lab) return;
@@ -2094,12 +2158,14 @@ let restoringPreferences=true;
 function rememberPreferences(){
  if(!lab||!rayInspector||restoringPreferences)return;
  try{const ui={};for(const id of snapshotIds){const e=$(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
- localStorage.setItem(preferencesKey,JSON.stringify({limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
+ localStorage.setItem(preferencesKey,JSON.stringify({limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
 }
 function readPreferences(){try{return JSON.parse(localStorage.getItem(preferencesKey)||'null');}catch(e){return null;}}
 function restorePreferences(data){
  if(!data)return;
  applySceneSnapshot(data);
+ if(lab.skyClouds&&Number.isInteger(data.skyClouds)&&data.skyClouds>=0&&data.skyClouds<=2)lab.skyClouds(data.skyClouds);
+ syncSkyClouds();
 }
 function saveWorkingState(){if(!lab||restoringPreferences||sceneBusy)return;try{if(resizeTimer!==null)applyLiveLimits(true);rememberPreferences();if(!lab.saveScene())throw Error('World save failed');}catch(e){$('status').textContent=String(e);}}
 window.addEventListener('pagehide',saveWorkingState);
