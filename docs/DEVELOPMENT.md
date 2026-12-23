@@ -28,6 +28,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 ## 2. Active work
 
+- [R64 write-amplification prototype](SOL_R64_TAIL.md) tests delta frames, bank index frames and a periodic locator against the #151 prototype and R55 in the isolated host harness. Device results are pending.
 - [Bank-local R64 recovery prototype](SOL_R64_RECOVERY.md) measures a checked locator and sparse bank indexes in an isolated host harness. Device results are pending.
 - [R64 storage benchmark](LUNA_R64_BENCHMARK.md) compares the pinned R55 store with isolated R64 prototypes. R55 remains the production default pending device measurements.
 
