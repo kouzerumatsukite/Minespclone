@@ -35,6 +35,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 - Render Lab H-Sweep diagnostic: fixed-range cache hit-rate map and weighted per-column graph; 89.1% overall versus 13.2% at x=0 in the sampled scene. Runtime renderer unchanged.
 - H-Sweep: selected 8-row + compact 64-shared packet-start history on device; exact identity/eager invalidation, 816 B additional static RAM. Host-only H/Plane cache comparisons; frozen ESPemu 174.93 → 180.32 ms.
+- H-Sweep history tests (VNEXT, issue #160): warm vs cold frames after edits, slot reuse, window shifts and world switches, in native device and browser builds (`tests/cpp/hsweep_stale_*`) and the WASM engine (`tests/javascript/hsweep_stale_test.js`); cold frames must also match Plane AoS or HDDA. 64/128-block worlds run automatically once the engine accepts them (checked against draft #140). Open finding: with Unknown chunks Fog on, Plane SoA/AoS differ from HDDA and H-Sweep by 1–65 px at some poses (native, height 32).
 - Adaptive view distance engine foundation is implemented on the host.
   [Engine handoff](VIEW_DISTANCE_ENGINE.md) records memory estimates, baseline
   measurements and pending firmware and hardware validation. Preset selection
