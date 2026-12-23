@@ -6,5 +6,5 @@ summary: Host-only fixes and a 17,283-case suite for Sol's R6E1 append-only chec
 
 ## Validation
 
-- Native Linux host suite: 17,283 cases pass, 16 of 34 planted faults caught.
+- Native Linux host suite: 17,283 cases pass, 16 of 34 planted faults caught (footer checksum included).
 - espemu, LittleFS block counts and physical hardware remain untested.

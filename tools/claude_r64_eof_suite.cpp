@@ -221,13 +221,29 @@ static void shrunkBehind(){
  const auto shorter=im.img[4];restore(shorter);
  assert(!st.append(region,9,makeRaw(9,2)));assert(bytes(region)==shorter);++cases;
 }
+
+// 10. Footer integrity: a damaged footer magic or checksum of any transaction in the replay window
+// must refuse the region. Reading back correct values is not enough, the footer is the commit mark.
+static void footerFlips(){
+ for(unsigned N:{3u,31u}){
+  auto im=build(N,5);const auto& cur=im.img.back();size_t pos=sol_eof::prefix;unsigned seen=0;
+  while(pos<cur.size()){
+   const unsigned rec=cur[pos+4]|(cur[pos+5]<<8),n=cur[pos+6]|(cur[pos+7]<<8);
+   const size_t total=sol_eof::header+rec+5*size_t(n)+sol_eof::footer,foot=pos+total-sol_eof::footer;
+   for(unsigned b:{0u,1u,3u,16u,17u,19u}){ // magic bytes and checksum bytes
+    auto bad=cur;bad[foot+b]^=1;const auto o=probe(bad,im.state.back(),&im.state[N-1]);
+    assert(o.wrong==0&&o.stale==0&&o.refused>0);++cases;}
+   pos+=total;++seen;}
+  assert(seen==N);
+ }
+}
 int main(int argc,char** argv){
  setvbuf(stderr,nullptr,_IONBF,0);
  if(argc!=2){std::fprintf(stderr,"usage: r6e1-suite NEW_EMPTY_OUTPUT_DIRECTORY\n");return 2;}
  auto root=std::filesystem::absolute(argv[1]);
  if(std::filesystem::exists(root)){std::fprintf(stderr,"Output directory must not exist\n");return 2;}
  std::filesystem::create_directories(root);initTerrain();beginCase(root,"hardening");
- flipSweeps();ioSweeps();faultSweep(70,7);prefixSweep();compactSweep(40);compactSweep(3);randomRun();bigCheckpointCuts();forgedCheckpoints();shrunkBehind();
+ flipSweeps();ioSweeps();faultSweep(70,7);prefixSweep();compactSweep(40);compactSweep(3);randomRun();bigCheckpointCuts();forgedCheckpoints();shrunkBehind();footerFlips();
  std::fprintf(stderr,"PASS R6E1 hardening suite: %llu cases. Last-transaction flips %llu and whole-image flips %llu (%llu refused the region): 0 wrong, 0 old-value answers. Read/seek errors, transient and persistent, at every ordinal: %llu cases, %llu failed appends left the file bytes unchanged. Also: fault at every write/sync/rename of a 70-edit script with lossy sync and unreported-fault check, byte prefixes around checkpoints, compaction fault sweeps with bounded open, random run, missing-file compact.\n",cases,flipsLast,flipsAll,flipsRefused,ioCases,ioFailed);
  return 0;
 }
