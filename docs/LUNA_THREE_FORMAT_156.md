@@ -68,3 +68,7 @@ python3 tools/luna_build_lfs.py <toolchain>/bin <dir with include/sys stubs> bui
 python3 tools/luna_run_three.py espemu/build/esp8266emu <toolchain>/bin/xtensa-lx106-elf-nm build/l156
 # one layout per process: LUNA_ONLY_MODE=0..4 (0 R55, 1 R6B2/8, 2 R6B2/16, 3 R6B1, 4 R64S) for both build and run
 ```
+
+## Rerun with measured flash latency (esp-emu-gui a5c78a2)
+
+The tables above use espemu ee14754 **without flash write/erase delays**. esp-emu-gui main a5c78a2 (PR 75) models measured flash timing (`--flash-latency on`, default on). Same firmware images, same trace and counters (every non-timing column is identical, old emulator vs new, one layout per process); only cycles change. 512-edit pilot, p50 ms, old -> new: durable edit R55 18.8 -> 86.7, R64S 18.9 -> 88.7, R6B1 224.8 -> 1,539.9, R6B2/8 95.2 -> 659.6, R6B2/16 85.9 -> 592.7. One-key cold read after the log: R55 13.2 -> 21.8, R64S 37.0 -> 48.8, R6B1 4.9 -> 8.2, R6B2/8 5.1 -> 8.3. Compaction: R55 3.76 -> 6.43 s, R64S 2.14 -> 3.62 s, R6B1 0.78 -> 1.94 s, R6B2/8 0.74 -> 1.59 s. Raw: `docs/benchmarks/luna_156_flashlat_512.csv`. The edit-cost gap between bank-local R64 and R55 widens from 5-12x to 7-18x. The 4,096-edit rerun is recorded in the issue thread.
