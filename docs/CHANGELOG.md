@@ -1,3 +1,8 @@
+# V64ei — TFT menu title no longer cuts the last version letter
+**Timestamp:** 2026-12-24 01:47 WITA (UTC+08:00)
+The TFT menu title lane now ends just before the page counter (was a fixed 94 px), so 5-character versions like V64dr show fully; double spaces collapse if it still does not fit.
+Details: [V64ei_tft-title-fit.md](version_history/V64ei_tft-title-fit.md)
+
 # V64eh — Bare-metal 80 MHz flash clock sets the missing IO_MUX bit
 **Timestamp:** 2026-12-24 01:28 WITA (UTC+08:00)
 nosdk8266 and nonos8266 now set IO_MUX bit 8 with the 80 MHz SPI0 clock (and clear it for 40 MHz); without it every flash read returned garbage on a real board and nosdk8266 crashed at its first flash instruction.

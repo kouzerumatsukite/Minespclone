@@ -497,7 +497,7 @@ static __attribute__((noinline)) void menuTftHeader(const char* title, const cha
   // Use the larger Nx8 font for the title; page text and all other TFT
   // menu elements retain the default Nx7 font. Nx8 title widths fit the
   // 94-pixel title lane beside the page indicator.
-  // VNEXT: the title lane ends just before the page text (it was a fixed SCREEN_W-30, which cut the last
+  // V64ei: the title lane ends just before the page text (it was a fixed SCREEN_W-30, which cut the last
   // letter of 5-character versions such as "V64dr"). If it still does not fit, double spaces collapse to one.
   const int pageWidth = menuFontWidth(pageText);
   const int titleRight = SCREEN_W - pageWidth - 6;
