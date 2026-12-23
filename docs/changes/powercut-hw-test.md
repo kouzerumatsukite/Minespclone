@@ -7,4 +7,4 @@ Adds `tools/powercut_hw/` (firmware, build script, emulator chain runner, README
 ## Validation
 - source written, firmware compile (gcc-xtensa-lx106 13.2, nosdk8266): yes
 - emulator (esp-emu-gui a5c78a2, byte-prefix power cuts): 2 x 250 cuts on V64du (default 4 KiB R55 checkpoints, 204 segment crossings), 0 failures; planted lost acknowledged edit in R55 and in R6E1 both caught
-- hardware: not run
+- hardware: the V64du image crashed at its first instruction from flash (exception 0 at `setup()`); the cause is not confirmed. V2 runs at the ROM flash clock and checks flash contents and reads at boot; V2 not run on a board yet

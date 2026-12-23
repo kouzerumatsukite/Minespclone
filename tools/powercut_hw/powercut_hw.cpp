@@ -86,7 +86,9 @@ static bool readSlot(unsigned sector,unsigned slot,Slot& s){
 }
 static bool blank(const Slot& s){const uint32_t* p=(const uint32_t*)&s;return p[0]==~0u&&p[1]==~0u&&p[2]==~0u&&p[3]==~0u;}
 static bool writeSlot(unsigned sector,unsigned slot,const Slot& s){
-  if(nosdk_flash_write(SECTOR[sector]*4096u+slot*16u,&s,16)!=0){ioError=true;return false;}
+  // Read back: on a worn or bad sector the write call can succeed without the data being there.
+  Slot back;
+  if(nosdk_flash_write(SECTOR[sector]*4096u+slot*16u,&s,16)!=0||!readSlot(sector,slot,back)||memcmp(&back,&s,16)){ioError=true;return false;}
   return true;
 }
 static Slot makeRec(unsigned id,uint32_t val){Slot s={MAGIC_REC,id,val,0};s.crc=crcOf(s);return s;}
@@ -316,9 +318,83 @@ static void wipeAndRestart(){
   for(;;){nosdk_uart_pump();led(true);delay(500);led(false);delay(500);}
 }
 
+// ------------------------------------------------------------------ boot check (IRAM and DRAM only)
+// Runs from nosdk_entry before the first instruction is fetched from flash (build.py inserts the call). V64du's first
+// image died on a real board at the first instruction of setup() with exception 0, i.e. the fetched code was not the
+// program. This tells the two possible reasons apart: wrong flash contents, or flash reads failing at a given clock.
+#define PC_IRAM __attribute__((section(".iram.text"),noinline,optimize("no-tree-loop-distribute-patterns","no-jump-tables")))
+#define PC_TEXT(name,text) static char name[] __attribute__((section(".data.pc")))=text
+constexpr unsigned PC_CRC_SECTORS=64;
+extern "C" { // filled in by build.py: length of the flash-mapped part and one FNV-1a word sum per 4 KiB sector
+  extern volatile uint32_t pc_irom_bytes,pc_irom_sum[PC_CRC_SECTORS];
+  volatile uint32_t pc_irom_bytes __attribute__((section(".data.pc")))=0xFFFFFFFFu;
+  volatile uint32_t pc_irom_sum[PC_CRC_SECTORS] __attribute__((section(".data.pc")))={0xFFFFFFFFu};
+  void Cache_Read_Disable(void);
+  void Cache_Read_Enable(uint32_t,uint32_t,uint32_t);
+}
+PC_TEXT(t_head,"\n[PC] boot check: flash contents ");
+PC_TEXT(t_ok,"OK");
+PC_TEXT(t_bad,"WRONG");
+PC_TEXT(t_at,", wrong sectors:");
+PC_TEXT(t_sp," 0x");
+PC_TEXT(t_read,"; program reads at ");
+PC_TEXT(t_rom,"ROM clock ");
+PC_TEXT(t_40,", 40 MHz ");
+PC_TEXT(t_80,", 80 MHz ");
+PC_TEXT(t_words," words=0x");
+PC_TEXT(t_nl,"\n");
+PC_TEXT(t_stop1,"[PC] STOPPED: the image is not in flash as built. Erase and flash it again; send this text if it repeats.\n");
+PC_TEXT(t_stop2,"[PC] STOPPED: the image is in flash but the chip cannot read it reliably. Send this text.\n");
+static PC_IRAM void bootPuts(const char* s){while(*s)nosdk_uart_putc(*s++);}
+static PC_IRAM void bootHex(uint32_t v){
+  int shift=28;while(shift&&!((v>>shift)&15))shift-=4;
+  for(;shift>=0;shift-=4){const uint32_t d=(v>>shift)&15;nosdk_uart_putc(char(d<10?'0'+d:'a'+d-10));}
+}
+// Compares every cached word with the per-sector sums' source (uncached reads at the ROM clock). Returns bad words.
+static PC_IRAM uint32_t bootCachedErrors(uint32_t clock,uint32_t romClock){
+  volatile uint32_t* const spi0Clock=(volatile uint32_t*)0x60000218;
+  uint32_t bad=0,ref[64];
+  for(uint32_t off=0;off<pc_irom_bytes;off+=256){
+    nosdk_flash_read(0x10000u+off,ref,256);
+    Cache_Read_Disable();*spi0Clock=clock;Cache_Read_Enable(0,0,1);     // enabling also flushes the cache
+    const volatile uint32_t* mapped=(const volatile uint32_t*)(0x40210000u+off);
+    for(unsigned i=0;i<64&&off+4*i<pc_irom_bytes;++i)if(mapped[i]!=ref[i])++bad;
+    Cache_Read_Disable();*spi0Clock=romClock;Cache_Read_Enable(0,0,1);
+  }
+  return bad;
+}
+static PC_IRAM void bootReport(const char* label,uint32_t bad){
+  bootPuts(label);bootPuts(bad?t_bad:t_ok);
+  if(bad){bootPuts(t_words);bootHex(bad);}
+}
+extern "C" PC_IRAM void pc_boot_check(void){
+  const uint32_t romClock=*(volatile uint32_t*)0x60000218;
+  uint32_t buf[64],wrong=0;
+  bootPuts(t_head);
+  for(uint32_t sector=0;sector*4096u<pc_irom_bytes;++sector){
+    uint32_t h=2166136261u;
+    for(uint32_t off=sector*4096u;off<(sector+1)*4096u&&off<pc_irom_bytes;off+=256){
+      nosdk_flash_read(0x10000u+off,buf,256);
+      for(unsigned i=0;i<64&&off+4*i<pc_irom_bytes;++i)h=(h^buf[i])*16777619u;
+    }
+    if(h!=pc_irom_sum[sector]){if(!wrong++){bootPuts(t_bad);bootPuts(t_at);}bootPuts(t_sp);bootHex(0x10000u+sector*4096u);}
+  }
+  if(!wrong)bootPuts(t_ok);
+  bootPuts(t_read);
+  const uint32_t romBad=bootCachedErrors(romClock,romClock);
+  bootReport(t_rom,romBad);
+  bootReport(t_40,bootCachedErrors(0x00001001u,romClock));   // information only: the test itself stays at the ROM clock
+  bootReport(t_80,bootCachedErrors(0x80000000u,romClock));
+  bootPuts(t_nl);nosdk_uart_flush();
+  while(wrong||romBad){
+    bootPuts(wrong?t_stop1:t_stop2);nosdk_uart_flush();
+    for(volatile uint32_t i=0;i<30000000u;++i){}
+  }
+}
+
 extern "C" void setup(){
   pinMode(2,OUTPUT);pinMode(16,OUTPUT);led(false);
-  printf("\n[PC] power-cut test V1, engine " MINESPCLONE_VERSION ", R55 (production regionstore) + R6E1 (5ee25b5) plant=%d. Uses flash 0x200000-0x3F9FFF; first boot erases the stored world.\n",(int)PC_PLANT);
+  printf("\n[PC] power-cut test V2, engine " MINESPCLONE_VERSION ", R55 (production regionstore) + R6E1 (5ee25b5) plant=%d. Uses flash 0x200000-0x3F9FFF; first boot erases the stored world.\n",(int)PC_PLANT);
   const uint32_t t0=millis();
   const bool haveOracle=oracle::load();
   bool firstBoot=false;
