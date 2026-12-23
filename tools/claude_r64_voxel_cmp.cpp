@@ -17,6 +17,7 @@
 #include "sol_r64_recovery.h"
 #include "sol_r64_tail.h"
 #include "sol_r64_ckpt.h" // from R6C1 530fde9 (PR 170)
+#include "sol_r64_eof.h"  // from R6E1 f4621ef (sol/r64-append-only-checkpoints)
 #include <optional>
 #include <random>
 using namespace lab;
@@ -24,7 +25,8 @@ using namespace lab;
 static constexpr const char* pathB1 = "/t0/r_-1_0_b0.r6b";
 static constexpr const char* pathT1 = "/t0/r_-1_0_b0.r6t";
 static constexpr const char* pathC1 = "/t0/r_-1_0_b0.r6c";
-enum Kind { K_R55, K_R6B1, K_R6T1, K_R6C1 };
+static constexpr const char* pathE1 = "/t0/r_-1_0_b0.r6e";
+enum Kind { K_R55, K_R6B1, K_R6T1, K_R6C1, K_R6E1 };
 
 struct Store3 {
  Kind kind; unsigned I, P;
@@ -33,28 +35,33 @@ struct Store3 {
  bank64::Store b1{&s1};
  bank64t::Store b2;
  bank64c::Store b3;
+ sol_eof::Scratch se; sol_eof::Store b4{&se};
  Store3(Kind k, unsigned i, unsigned p) : kind(k), I(i), P(p), b2(&s2, i ? i : 1, p ? p : 1), b3(&sc, i ? i : 1, p ? p : 1) {
   if (k == K_R55) baseline.emplace(R55);
  }
  std::string label() const {
   if (kind == K_R55) return "R55";
   if (kind == K_R6B1) return "R6B1";
+  if (kind == K_R6E1) return "R6E1";
   if (kind == K_R6C1) return "R6C1_I" + std::to_string(I) + "_P" + std::to_string(P);
   return "R6T1_I" + std::to_string(I) + "_P" + std::to_string(P);
  }
- void cold() { if (baseline) baseline->cold(); b1.cold(); b2.cold(); b3.cold(); }
+ void cold() { if (baseline) baseline->cold(); b1.cold(); b2.cold(); b3.cold(); b4.cold(); }
  int read(unsigned k, Raw& raw) {
   if (kind == K_R55) return baseline->read(-1, 0, 0, k, raw);
   if (kind == K_R6C1) return b3.read(pathC1, k, raw);
+  if (kind == K_R6E1) return b4.read(pathE1, k, raw);
   return kind == K_R6B1 ? b1.read(pathB1, k, raw) : b2.read(pathT1, k, raw);
  }
  bool edit(unsigned k, const Raw& raw) {
   if (kind == K_R55) return baseline->append(-1, 0, 0, k, raw);
   if (kind == K_R6C1) return b3.append(pathC1, k, raw);
+  if (kind == K_R6E1) return b4.append(pathE1, k, raw);
   return kind == K_R6B1 ? b1.append(pathB1, k, raw) : b2.append(pathT1, k, raw);
  }
  bool compact() {
   if (kind == K_R6C1) return b3.compact(pathC1);
+  if (kind == K_R6E1) return b4.compact(pathE1);
   return kind == K_R55 ? baseline->compact(-1, 0, 0) : kind == K_R6B1 ? b1.compact(pathB1) : b2.compact(pathT1);
  }
 };
@@ -182,10 +189,11 @@ int main(int argc, char** argv) {
  std::filesystem::create_directories(root);
  struct Cfg { Kind k; unsigned I, P; };
  const Cfg cfgs[] = {{K_R55, 0, 0}, {K_R6B1, 0, 0}, {K_R6T1, 1, 1}, {K_R6T1, 4, 2}, {K_R6T1, 16, 8}, {K_R6T1, 64, 64}, {K_R6T1, 64, 1000000},
-  {K_R6C1, 8, 1}, {K_R6C1, 8, 4}, {K_R6C1, 1, 1}, {K_R6C1, 16, 8}, {K_R6C1, 64, 64}, {K_R6C1, 8, 16}};
+  {K_R6C1, 8, 1}, {K_R6C1, 8, 4}, {K_R6C1, 1, 1}, {K_R6C1, 16, 8}, {K_R6C1, 64, 64}, {K_R6C1, 8, 16}, {K_R6E1, 0, 0}};
  std::printf("layout,mode,seeds,ops_per_seed,streams_pass,streams_fail,voxels_compared,first_failing_seed,empty_compact_true,empty_compact_false,first_failure\n");
  unsigned anyFail = 0;
  for (const auto& c : cfgs) {
+  if (const char* o = std::getenv("VOX_ONLY")) if (Store3(c.k, c.I, c.P).label().find(o) == std::string::npos) continue;
   Tally t; unsigned serial = 0;
   for (unsigned seed = 1; seed <= seeds; ++seed) {
    char tag[64]; Store3 probe(c.k, c.I, c.P);
