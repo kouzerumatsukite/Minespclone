@@ -8,15 +8,16 @@ What it tests: the real R55 store (`regionstore::append` dirty log plus `compact
 A small log in two spare flash sectors, written with the ROM flash calls and no LittleFS. After a store reports success for edit n, the firmware writes "edit n acknowledged" there (checksummed 16-byte records; a torn record is ignored). Edits are a fixed function of (store, n), so after any reboot the expected contents are known: edits 1..ack must be present with the right value, edit ack+1 (the one in flight) may be old or whole, nothing else may differ. Any other result is a FAIL. Mount failure also counts as a FAIL (the production `LittleFS.begin()` would silently format instead; this test does not).
 
 ## Files
-- `prebuilt/pc_V64dv_v2.bin`: the test image (flash at 0x0).
-- `prebuilt/pc_V64dv_v2_selftest_lose_edit.bin`: same, but it deliberately loses one acknowledged R6E1 edit. It must end in FAIL; use it once to see what a FAIL looks like.
+- `prebuilt/pc_V64dv_v3.bin`: the test image (flash at 0x0). It can be written over a running V2 test: the storage area and the counters are kept.
+- `prebuilt/pc_V64dv_v2.bin`: the previous image (first one run on a real board).
+- `prebuilt/pc_V64dv_v3_selftest_lose_edit.bin`: same, but it deliberately loses one acknowledged R6E1 edit. It must end in FAIL; use it once to see what a FAIL looks like.
 - `build.py`, `powercut_hw.cpp`, `emu_run.py` (emulator cut chains).
 
 ## Flash it (Windows)
 ```
 pip install esptool
 python -m esptool --chip esp8266 --port COM3 erase_flash
-python -m esptool --chip esp8266 --port COM3 --baud 460800 write_flash --flash_mode dio --flash_size 4MB 0x0 pc_V64dv_v2.bin
+python -m esptool --chip esp8266 --port COM3 --baud 460800 write_flash --flash_mode dio --flash_size 4MB 0x0 pc_V64dv_v3.bin
 ```
 If it does not boot, retry with `--flash_mode dout`. Do `erase_flash` every time you start a new test run.
 
@@ -26,13 +27,21 @@ Load the .bin at 0x00000, keep flash mode and size on "Keep from file", leave Av
 ## Boot check
 The first serial line comes from code in RAM, before anything runs from flash:
 ```
-[PC] boot check: flash contents OK; program reads at ROM clock OK, 40 MHz OK, 80 MHz OK
+[PC] boot check: flash contents OK; program reads at ROM clock OK, 40 MHz OK, 80 MHz OK, 80 MHz + IO_MUX bit 8 OK, 80 MHz Espressif way OK
+[PC] ROM flash registers: SPI_CTRL=0xe8a313 SPI_CLOCK=0x3043 IO_MUX_CONF=0x0
 ```
 - `flash contents WRONG, wrong sectors: 0x1a000`: that part of the image is not in flash. Flash again; if the same sector returns, it is bad, so use another board.
 - `ROM clock WRONG`: the contents are right but the chip cannot fetch them.
-- `40 MHz` / `80 MHz WRONG`: information only. The test runs at the ROM's clock (about 20 MHz). It does mean bare-metal builds with that `FLASH_MHZ` are not safe on this board.
+- `40 MHz` / `80 MHz WRONG`: information only. The test runs at the ROM's clock (about 20 MHz). `80 MHz` is what nosdk8266 and nonos8266 write for `FLASH_MHZ=80` (SPI0 CLOCK only). The next two also set IO_MUX bit 8 (0x60000800), which Espressif's `esp_spi_flash_init()` sets for 80 MHz. On the owner's board (2026-12-24) the first one read about 99.8 % of the words wrong and 40 MHz was fine; the other two have not run on a board yet.
 
 The board stops after either of the first two. The V64du image had no check and ran the flash at 80 MHz (the nosdk8266 default, never confirmed on a board). It died on the owner's board with `Fatal exception (0)`, `epc1=0x4021a348`, the first instruction of `setup()`.
+
+V2 stopped with `store refused an edit` (store R6E1, key 0) if a cut landed between the two renames of an R6E1 compaction. That is not a lost edit: `compact()` refuses until the next `append()` puts the file back. V3 retries after that edit.
+
+`[PC] R55 store reads:` splits the check's time by where `regionstore::scanDetailed()` found each record.
+
+## Counters
+`boots` and `passes` only count boots that finished the check. The `cuts:` numbers also count a restart during the check again for the same unfinished operation, so their sum can be higher than the number of power cuts.
 
 ## Run the test
 1. Power the board. Optional: serial monitor at 115200. The first boot formats (a few seconds), prints `[PC] VERIFY PASS`, and the LED (GPIO2, and GPIO16 on NodeMCU) blinks 3 times.

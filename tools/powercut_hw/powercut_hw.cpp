@@ -175,9 +175,16 @@ static void keyPath(unsigned s,unsigned L,char* p,unsigned& local){
 }
 static lab::sol_eof::Scratch* scratch=nullptr;
 static lab::sol_eof::Store* r6e=nullptr;
+// Time spent inside the production regionstore::scanDetailed(), by where the record was found (ScanSource).
+static uint32_t scanCount[4],scanUs[4];
 static bool readKey(unsigned s,unsigned L,Raw& raw){ // 1 present, 0 absent, <0 error
   char p[96];unsigned k;keyPath(s,L,p,k);
-  if(s==0)return regionstore::scan(p,k,raw.data());
+  if(s==0){
+    regionstore::ScanInfo info={};const uint32_t before=regionstore::cacheStats.lookupUs;
+    const int r=regionstore::scanDetailed(p,k,raw.data(),&info);
+    ++scanCount[info.source&3];scanUs[info.source&3]+=regionstore::cacheStats.lookupUs-before;
+    return r;
+  }
   pcCheckedSync=true;const int r=r6e->read(p,k,raw);pcCheckedSync=false;return r;
 }
 static bool writeKey(unsigned s,unsigned L,const Raw& raw){
@@ -341,6 +348,13 @@ PC_TEXT(t_read,"; program reads at ");
 PC_TEXT(t_rom,"ROM clock ");
 PC_TEXT(t_40,", 40 MHz ");
 PC_TEXT(t_80,", 80 MHz ");
+PC_TEXT(t_80mux,", 80 MHz + IO_MUX bit 8 ");
+PC_TEXT(t_80sdk,", 80 MHz Espressif way ");
+PC_TEXT(t_got," first=0x");
+PC_TEXT(t_want," want=0x");
+PC_TEXT(t_regs,"\n[PC] ROM flash registers: SPI_CTRL=0x");
+PC_TEXT(t_clk," SPI_CLOCK=0x");
+PC_TEXT(t_mux," IO_MUX_CONF=0x");
 PC_TEXT(t_words," words=0x");
 PC_TEXT(t_nl,"\n");
 PC_TEXT(t_stop1,"[PC] STOPPED: the image is not in flash as built. Erase and flash it again; send this text if it repeats.\n");
@@ -350,25 +364,38 @@ static PC_IRAM void bootHex(uint32_t v){
   int shift=28;while(shift&&!((v>>shift)&15))shift-=4;
   for(;shift>=0;shift-=4){const uint32_t d=(v>>shift)&15;nosdk_uart_putc(char(d<10?'0'+d:'a'+d-10));}
 }
+struct FlashClock{uint32_t ctrl,clock,mux;bool ctrlLast;};
+// The SPI_CTRL / SPI_CLOCK write that comes last sets the divider (espemu hwtest16), so the order is part of the setting.
+static PC_IRAM void bootSetClock(const FlashClock& c){
+  volatile uint32_t* const ctrl=(volatile uint32_t*)0x60000208;
+  volatile uint32_t* const clock=(volatile uint32_t*)0x60000218;
+  Cache_Read_Disable();
+  *(volatile uint32_t*)0x60000800=c.mux;
+  if(c.ctrlLast){*clock=c.clock;*ctrl=c.ctrl;}else{*ctrl=c.ctrl;*clock=c.clock;}
+  Cache_Read_Enable(0,0,1);     // enabling also flushes the cache
+}
+static uint32_t bootGot,bootWant; // first wrong word of the last bootCachedErrors()
 // Compares every cached word with the per-sector sums' source (uncached reads at the ROM clock). Returns bad words.
-static PC_IRAM uint32_t bootCachedErrors(uint32_t clock,uint32_t romClock){
-  volatile uint32_t* const spi0Clock=(volatile uint32_t*)0x60000218;
+static PC_IRAM uint32_t bootCachedErrors(const FlashClock& test,const FlashClock& rom){
   uint32_t bad=0,ref[64];
   for(uint32_t off=0;off<pc_irom_bytes;off+=256){
     nosdk_flash_read(0x10000u+off,ref,256);
-    Cache_Read_Disable();*spi0Clock=clock;Cache_Read_Enable(0,0,1);     // enabling also flushes the cache
+    bootSetClock(test);
     const volatile uint32_t* mapped=(const volatile uint32_t*)(0x40210000u+off);
-    for(unsigned i=0;i<64&&off+4*i<pc_irom_bytes;++i)if(mapped[i]!=ref[i])++bad;
-    Cache_Read_Disable();*spi0Clock=romClock;Cache_Read_Enable(0,0,1);
+    for(unsigned i=0;i<64&&off+4*i<pc_irom_bytes;++i){
+      const uint32_t v=mapped[i];
+      if(v!=ref[i]&&!bad++){bootGot=v;bootWant=ref[i];}
+    }
+    bootSetClock(rom);
   }
   return bad;
 }
 static PC_IRAM void bootReport(const char* label,uint32_t bad){
   bootPuts(label);bootPuts(bad?t_bad:t_ok);
-  if(bad){bootPuts(t_words);bootHex(bad);}
+  if(bad){bootPuts(t_words);bootHex(bad);bootPuts(t_got);bootHex(bootGot);bootPuts(t_want);bootHex(bootWant);}
 }
 extern "C" PC_IRAM void pc_boot_check(void){
-  const uint32_t romClock=*(volatile uint32_t*)0x60000218;
+  const FlashClock rom={*(volatile uint32_t*)0x60000208,*(volatile uint32_t*)0x60000218,*(volatile uint32_t*)0x60000800,false};
   uint32_t buf[64],wrong=0;
   bootPuts(t_head);
   for(uint32_t sector=0;sector*4096u<pc_irom_bytes;++sector){
@@ -381,10 +408,15 @@ extern "C" PC_IRAM void pc_boot_check(void){
   }
   if(!wrong)bootPuts(t_ok);
   bootPuts(t_read);
-  const uint32_t romBad=bootCachedErrors(romClock,romClock);
+  const uint32_t romBad=bootCachedErrors(rom,rom);
   bootReport(t_rom,romBad);
-  bootReport(t_40,bootCachedErrors(0x00001001u,romClock));   // information only: the test itself stays at the ROM clock
-  bootReport(t_80,bootCachedErrors(0x80000000u,romClock));
+  // Information only: the test itself stays at the ROM clock. t_80 is what nosdk8266 and nonos8266 write for FLASH_MHZ=80.
+  // t_80sdk is Espressif's esp_spi_flash_init() for 80 MHz: SPI_CTRL bit 12 with the divider cleared, plus IO_MUX bit 8.
+  bootReport(t_40,bootCachedErrors({rom.ctrl,0x00001001u,rom.mux,false},rom));
+  bootReport(t_80,bootCachedErrors({rom.ctrl,0x80000000u,rom.mux,false},rom));
+  bootReport(t_80mux,bootCachedErrors({rom.ctrl,0x80000000u,rom.mux|0x100u,false},rom));
+  bootReport(t_80sdk,bootCachedErrors({(rom.ctrl&~0xFFFu)|0x1000u,rom.clock,rom.mux|0x100u,true},rom));
+  bootPuts(t_regs);bootHex(rom.ctrl);bootPuts(t_clk);bootHex(rom.clock);bootPuts(t_mux);bootHex(rom.mux);
   bootPuts(t_nl);nosdk_uart_flush();
   while(wrong||romBad){
     bootPuts(wrong?t_stop1:t_stop2);nosdk_uart_flush();
@@ -394,7 +426,7 @@ extern "C" PC_IRAM void pc_boot_check(void){
 
 extern "C" void setup(){
   pinMode(2,OUTPUT);pinMode(16,OUTPUT);led(false);
-  printf("\n[PC] power-cut test V2, engine " MINESPCLONE_VERSION ", R55 (production regionstore) + R6E1 (5ee25b5) plant=%d. Uses flash 0x200000-0x3F9FFF; first boot erases the stored world.\n",(int)PC_PLANT);
+  printf("\n[PC] power-cut test V3, engine " MINESPCLONE_VERSION ", R55 (production regionstore) + R6E1 (5ee25b5) plant=%d. Uses flash 0x200000-0x3F9FFF; first boot erases the stored world.\n",(int)PC_PLANT);
   const uint32_t t0=millis();
   const bool haveOracle=oracle::load();
   bool firstBoot=false;
@@ -431,6 +463,11 @@ extern "C" void setup(){
     const uint32_t tv=millis();
     Verdict v=verifyStore(s,ack[s]);
     printf("[PC] verified %s in %u ms\n",NAME[s],(unsigned)(millis()-tv));
+    if(s==0){
+      const auto avg=[](unsigned i){return (unsigned)(scanCount[i]?scanUs[i]/scanCount[i]:0);};
+      printf("[PC] R55 store reads: dirty log %u x %u us, snapshot %u x %u us, backup %u x %u us, absent %u x %u us\n",
+        (unsigned)scanCount[1],avg(1),(unsigned)scanCount[2],avg(2),(unsigned)scanCount[3],avg(3),(unsigned)scanCount[0],avg(0));
+    }
     if(!v.pass){oracle::set(oracle::ID_BOOTS,oracle::get(oracle::ID_BOOTS)+1);latchFail(v);}
   }
   oracle::set(oracle::ID_BOOTS,oracle::get(oracle::ID_BOOTS)+1);
@@ -443,6 +480,9 @@ extern "C" void setup(){
   uint8_t dirty[2]={0xFF,0xFF};
   uint32_t n[2]={ack[0],ack[1]};
   bool resume[2]={oracle::get(oracle::ID_CB0)>oracle::get(oracle::ID_CE0),oracle::get(oracle::ID_CB1)>oracle::get(oracle::ID_CE1)};
+  // R6E1's compact() refuses while only the .bak exists (a cut between its two renames); its next append() restores the
+  // file. So a refused resume gets one more try after the next edit, and only a second refusal is a FAIL.
+  bool resumeRetried[2]={false,false};
   uint32_t tick=0;
   // Due point comes from persisted state, so frequent cuts cannot keep postponing compaction.
   uint32_t nextDue[2]={oracle::get(oracle::ID_LASTC0)+compactInterval(0,oracle::get(oracle::ID_CB0)),oracle::get(oracle::ID_LASTC1)+compactInterval(1,oracle::get(oracle::ID_CB1))};
@@ -450,8 +490,12 @@ extern "C" void setup(){
     for(unsigned s=0;s<2;++s){
       if(resume[s]){
         resume[s]=false;
-        if(!compactStore(s,dirty[s])){Verdict v;v.pass=false;v.store=s;v.code=F_REFUSED;v.expectedN=n[s];latchFail(v);}
-        oracle::set(oracle::ID_CE0+s,oracle::get(oracle::ID_CB0+s));
+        if(compactStore(s,dirty[s]))oracle::set(oracle::ID_CE0+s,oracle::get(oracle::ID_CB0+s));
+        else if(s==1&&!resumeRetried[s]){
+          resume[s]=resumeRetried[s]=true;
+          printf("[PC] R6E1 compaction refused after a cut (file present=%d, .bak present=%d); retrying after the next edit\n",
+            (int)platformExists("/p0/r6e.dat"),(int)platformExists("/p0/r6e.dat.bak"));
+        }else{Verdict v;v.pass=false;v.store=s;v.code=F_REFUSED;v.expectedN=n[s];latchFail(v);}
       }
       const uint32_t e=n[s]+1;
       const unsigned L=keyOf(s,e);
