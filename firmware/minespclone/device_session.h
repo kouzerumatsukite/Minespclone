@@ -249,7 +249,9 @@ static void loadConfig() {
   {  // V63hr: sky clouds at +23 (+21/+22 are left to V64's R1/R3 settings); high nibble 0xF0 marks it as
      // written (0 Off, 1 Fast, 2 Fancy), default Fast
     const uint8_t cb = EEPROM.read(sizeof(DeviceConfigV1)+23);
-    sky_cloud_mode = ((cb & 0xF0) == 0xF0 && (cb & 0x0F) < CLOUD_MODE_COUNT) ? (uint8_t)(cb & 0x0F) : (uint8_t)CLOUD_FAST;
+    const bool valid = (cb & 0xF8) == 0xF0 && (cb & 3) < CLOUD_MODE_COUNT;
+    sky_cloud_mode = valid ? (uint8_t)(cb & 3) : (uint8_t)CLOUD_FAST;
+    sky_night_mode = valid && (cb & 4);
   }
   {  // V64b (R1): unknown chunks Air / Fog, high nibble 0x90 marks it as written; erased or unknown = Air (the old look)
     const uint8_t kb = EEPROM.read(sizeof(DeviceConfigV1)+21);
@@ -330,7 +332,7 @@ static void saveConfig() {
   EEPROM.write(sizeof(DeviceConfigV1)+20,(uint8_t)(0xE0 | (demo_mode & 0x0F)));   // V63gr
   EEPROM.write(sizeof(DeviceConfigV1)+21,(uint8_t)(0x90 | (unknown_fog & 1)));      // V64b (R1)
   EEPROM.write(sizeof(DeviceConfigV1)+22,(uint8_t)(0xA0 | (stream_order_view & 1))); // V64d (R3)
-  EEPROM.write(sizeof(DeviceConfigV1)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 0x0F)));   // V63hr
+  EEPROM.write(sizeof(DeviceConfigV1)+23,(uint8_t)(0xF0 | (sky_cloud_mode & 3) | (sky_night_mode ? 4 : 0)));   // V63hr
   EEPROM.write(sizeof(DeviceConfigV1)+24,(uint8_t)(0x60 | (texel_cache_ways & 0x0F)));   // V63ht
   EEPROM.write(sizeof(DeviceConfigV1)+25,(uint8_t)(0x80 | (res_features & RES_F_BYTE25)));   // V64i
   EEPROM.write(sizeof(DeviceConfigV1)+35,(uint8_t)(0x70 | ((res_features & RES_F_SWAP) ? 1 : 0) |   // V64bv: Swap Guard

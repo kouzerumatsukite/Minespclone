@@ -309,7 +309,7 @@ extern "C" int labStorageTest(int stage){
 }
 
 extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyMapPreset();int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<generatorWaterLevel()?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
-extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyMapPreset();int h=terrainHeight(x,z);int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?int(terrainCave(x,y,z,h)):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
+extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyMapPreset();int h=terrainHeight(x,z);int cave=-1;if(field==2&&generatorVersion>=10&&y>=0&&y<mapHeight){const auto pool=terrainLavaChamber(noiseCell(x,8)*8,noiseCell(z,8)*8,(y/8)*8,(y/8)*8+7);cave=terrainLavaMaterial(pool,x,y,z);}int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?(cave>=0?int(cave==BLOCK_AIR):int(terrainCave(x,y,z,h))):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int d=riverDistance(x,z);worldSeed=oldSeed;generatorVersion=oldGen;return d;}
 
 // Trace exactly the HDDA render path for a single screen pixel.
@@ -489,6 +489,7 @@ extern "C" int labPlaneCache(int mode){
  }
  return planeHostCacheMode;
 }
+extern "C" int labSkyNight(int mode){if(mode==0||mode==1)sky_night_mode=mode!=0;return sky_night_mode;}
 extern "C" int labSkyClouds(int mode){if(mode>=0&&mode<CLOUD_MODE_COUNT)sky_cloud_mode=(uint8_t)mode;return sky_cloud_mode;}   // V63hr: 0 Off, 1 Fast, 2 Fancy; <0 only reads
 // V64i: chunk loading switches for the Chunk inspector. Bit 0 Unknown chunks Fog, bit 1 Load order View, bits 2..9
 // res_features (RES_F_DEMAND..RES_F_BURIED), bit 10 binary pool, bit 11 inline slabs. mask < 0 only reads.
@@ -545,7 +546,7 @@ static unsigned red8(uint32_t p){return p&255;}
 static unsigned green8(uint32_t p){return (p>>8)&255;}
 static unsigned blue8(uint32_t p){return (p>>16)&255;}
 static uint32_t palette888(int pal){const auto &c=base_rgb[pal];return rgba(c[0],c[1],c[2]);}
-static uint32_t sky888(int slope){return palette888(slope>7500?24:25);}
+static uint32_t sky888(int slope){if(!sky_night_mode)return palette888(slope>7500?24:25);const uint16_t c=nightSkyColor(slope);return rgba((c>>11)*255/31,((c>>5)&63)*255/63,(c&31)*255/31);}
 static uint32_t fog888(uint32_t c,int t,int slope){
  const int end=cfg.max_ray_steps?cfg.max_ray_steps:1,start=end>>2,d=t>>FP_SHIFT;
  if(d<=start)return c;const uint32_t sky=sky888(slope);if(d>=end)return sky;
@@ -562,7 +563,7 @@ static int metricValue(int mode){return metricFor(mode,rayStepsUsed,rayCounters)
 
 
 // V63hi: the render lab Chunk inspector's block colours (map.html's palette), one per 4-bit block id.
-static const uint8_t diagnosticColors[16][3]={{23,43,69},{67,71,78},{129,134,139},{151,108,69},{113,165,77},{215,195,140},{67,140,194},{150,100,49},{78,139,67},{162,162,162},{189,149,100},{238,238,240},{238,247,255},{163,216,238},{196,230,232},{52,110,70}};   // V63hk: 14 glass, 15 cactus
+static const uint8_t diagnosticColors[16][3]={{23,43,69},{67,71,78},{129,134,139},{151,108,69},{113,165,77},{215,195,140},{67,140,194},{150,100,49},{78,139,67},{162,162,162},{189,149,100},{232,95,15},{238,247,255},{163,216,238},{196,230,232},{52,110,70}};   // V63hk: 14 glass, 15 cactus
 static uint32_t heatColor(float u){
  if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}return rgba(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));
 }
@@ -805,7 +806,7 @@ extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  else if(mode==32)renderHSweepCacheRate();
  else if(mode==1){for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];metricPixels[i]=r.block?distanceSample(r.t,r.dx,r.dy,r.dz):65535;}finishDistance();}
  else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer>=2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
- else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=palette888(framebuffer[i]==palette_lut[0][24]?24:25);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=platformReadByte((r.axis==1&&r.dy<0?top_atlas:tex_atlas).ptr(r.block,tv*16+tu));color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
+ else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=sky888(framebuffer[i]==skyColor(8000)?8000:0);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=platformReadByte((r.axis==1&&r.dy<0?top_atlas:tex_atlas).ptr(r.block,tv*16+tu));color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
  if(cfg.show_crosshair)for(int y=0;y<112;++y)for(int x=0;x<128;++x)if((x==64&&abs(y-56)<=3)||(y==56&&abs(x-64)<=3))diagnosticPixels[y*128+x]=0xffffffffu;
  return diagnosticPixels;
 }

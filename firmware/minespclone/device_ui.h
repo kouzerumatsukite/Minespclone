@@ -914,6 +914,8 @@ MENU_ACT(maRnSteps) {
 MENU_VAL(mlRnSteps) { return renderer_mode == 1 ? MENU_STR("Max Depth") : nullptr; }
 MENU_VAL(mvRnFog) { return cfg.fog_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnFog) { (void)in; cfg.fog_enabled = !cfg.fog_enabled; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpSkyTime) { return sky_night_mode ? MENU_STR("Night") : MENU_STR("Day"); }
+MENU_ACT(maDpSkyTime) { (void)in; sky_night_mode=!sky_night_mode; saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnClouds) { return sky_cloud_mode == CLOUD_FANCY ? MENU_STR("Fancy") : sky_cloud_mode == CLOUD_FAST ? MENU_STR("Fast") : MENU_STR("Off"); }
 MENU_ACT(maRnClouds) {
   sky_cloud_mode = (uint8_t)((sky_cloud_mode + (in.delta < 0 ? CLOUD_MODE_COUNT - 1 : 1)) % CLOUD_MODE_COUNT);
@@ -1371,6 +1373,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
   { MENU_ITEM_RENDER_PACKET_RAYS, mvRnPacket, maRnPacket, nullptr },
   { MENU_ITEM_DISPLAY_OUTPUT_MODE, mvDpOutput, maDpOutput, nullptr },
+  { MENU_ITEM_DISPLAY_SKY_TIME, mvDpSkyTime, maDpSkyTime, nullptr },
   { MENU_ITEM_DISPLAY_INTERLACE, mvDpInterlace, maDpInterlace, nullptr },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, mvDpBright, maDpBright, nullptr },
   { MENU_ITEM_DISPLAY_INVERT, mvDpInvert, maDpInvert, nullptr },

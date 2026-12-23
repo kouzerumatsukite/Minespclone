@@ -70,8 +70,9 @@
         <button id="randomSeed">Random seed</button>
         <label class="field"><span class="lbl">Generator</span>
           <select id="generator">
+            <option value="10" selected>Lava terrain (v10)</option>
             <option value="9">Height-aware (v9)</option>
-            <option value="8" selected>V64aj (v8)</option>
+            <option value="8">V64aj (v8)</option>
             <option value="7">V59i</option>
             <option value="6">V59h</option>
             <option value="5">V59g</option>
@@ -387,6 +388,12 @@
     </div>
     <div class="toolbar-groups" style="margin:10px 0">
       <label class="check"><input id="fog" type="checkbox" checked> Enable fog</label>
+      <div class="sky-cloud-control"><span>Sky time</span>
+        <div id="skyTime" class="interaction-modes" role="group" aria-label="Sky time">
+          <button id="skyDay" type="button" aria-pressed="true">Day</button>
+          <button id="skyNight" type="button" aria-pressed="false">Night</button>
+        </div>
+      </div>
       <div class="sky-cloud-control"><span>Sky clouds</span>
         <div id="skyClouds" class="interaction-modes" role="group" aria-label="Sky clouds">
           <button id="skyCloudOff" type="button" aria-pressed="false">Off</button>
@@ -990,7 +997,7 @@ async function loadNamedScene(){
  if(resizeTimer!==null){clearTimeout(resizeTimer);resizeTimer=null;}
  try{const inactive=Object.fromEntries(Object.entries(before).filter(([p])=>p.startsWith(scene.world.height===32?"/t0/":"/w0/")));replaceWorld({...inactive,...data.files});const next=await createLab(wasmBytes,localStorage);if(!next.worldHeight(scene.world.height)||!next.scene(false))throw Error('Scene world could not be loaded');
     if(!next.limits(data.limits[0],data.limits[1],Math.min(data.limits[2],maxWindowCols(scene.world.height)))||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
-    lab=next;$("worldHeight").value=String(activeHeight());if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
+    next.skyNight?.(previous.skyNight?.());if(next.skyClouds&&previous.skyClouds)next.skyClouds(previous.skyClouds());lab=next;syncSkyTime();syncSkyClouds();$("worldHeight").value=String(activeHeight());if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
     for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
     $('uiScale').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
  }catch(e){lab=previous;rayInspector=createRayInspector(lab);try{replaceWorld(before);}catch(rollback){throw Error('Load failed and storage rollback failed: '+rollback.message);}throw e;}
@@ -1071,7 +1078,7 @@ function run(all) {
 }
 
 let paused = false, selecting = false, keys = new Set(), dx = 0, dy = 0, actions = 0, last = 0, lastFrame = 0, lastResult = null;
-const blockNames=['Air','Bedrock','Stone','Dirt','Grass','Sand','Water','Wood','Leaves','Cobblestone','Planks','Cloud','Snow','Ice','Glass','Cactus'];
+const blockNames=['Air','Bedrock','Stone','Dirt','Grass','Sand','Water','Wood','Leaves','Cobblestone','Planks','Lava','Snow','Ice','Glass','Cactus'];
 
 // Local WASM console. Remote-device transport remains a separate backend in the
 // remote-control page; this panel never sends simulator commands over WebSocket.
@@ -2099,6 +2106,7 @@ function syncRenderOptions(){
   $('fov').value=f; $('fovValue').value=f;
   $('fog').checked=!!fog; $('crosshair').checked=!!crosshair; $('interlace').checked=!!interlace;
   syncSkyClouds();
+  syncSkyTime();
 }
 function applyRenderOptions(){
   if(!lab)return;
@@ -2107,6 +2115,15 @@ function applyRenderOptions(){
 }
 $('fov').oninput=applyRenderOptions;
 for(const id of ['fog','crosshair','interlace']) $(id).onchange=applyRenderOptions;
+const skyTimeButtons=['skyDay','skyNight'];
+function syncSkyTime(){
+  const selected=lab?.skyNight?.()??-1;
+  skyTimeButtons.forEach((id,i)=>{const b=$(id);b.disabled=selected<0;b.setAttribute('aria-pressed',String(i===selected));});
+}
+skyTimeButtons.forEach((id,i)=>{$(id).onclick=()=>{
+  if(!lab?.skyNight||lab.skyNight()===-1)return;
+  lab.skyNight(i);syncSkyTime();refreshLive();rememberPreferences();
+};});
 const skyCloudButtons=['skyCloudOff','skyCloudFast','skyCloudFancy'];
 function syncSkyClouds(){
   const available=!!(lab&&lab.skyClouds);
@@ -2166,14 +2183,16 @@ let restoringPreferences=true;
 function rememberPreferences(){
  if(!lab||!rayInspector||restoringPreferences)return;
  try{const ui={};for(const id of snapshotIds){const e=$(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
- localStorage.setItem(preferencesKey,JSON.stringify({worldHeight:activeHeight(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
+ localStorage.setItem(preferencesKey,JSON.stringify({worldHeight:activeHeight(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyNight:lab.skyNight?.(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
 }
 function readPreferences(){try{return JSON.parse(localStorage.getItem(preferencesKey)||'null');}catch(e){return null;}}
 function restorePreferences(data){
  if(!data)return;
  applySceneSnapshot(data);
+ if(data.skyNight===0||data.skyNight===1)lab.skyNight?.(data.skyNight);
  if(lab.skyClouds&&Number.isInteger(data.skyClouds)&&data.skyClouds>=0&&data.skyClouds<=2)lab.skyClouds(data.skyClouds);
  syncSkyClouds();
+ syncSkyTime();
 }
 function saveWorkingState(){if(!lab||restoringPreferences||sceneBusy)return;try{if(resizeTimer!==null)applyLiveLimits(true);rememberPreferences();if(!lab.saveScene())throw Error('World save failed');}catch(e){$('status').textContent=String(e);}}
 window.addEventListener('pagehide',saveWorkingState);
@@ -2209,7 +2228,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
 
     $('randomSeed').onclick = () => {
       $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
-      $('generator').value=+$('worldHeight').value>32?'9':'8';
+      $('generator').value='10';
     };
     refreshScenes();
     $('sceneList').onchange=()=>{$('deleteScene').disabled=sceneBusy||!$('sceneList').value;};
@@ -2232,7 +2251,7 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
         $('status').textContent = String(e);
       }
     });
-    $('worldHeight').onchange=()=>{$('generator').value=+$('worldHeight').value>32?'9':'8';};
+    $('worldHeight').onchange=()=>{$('generator').value='10';};
     $('reset').onclick = () => {
       if(sceneBusy)return;
       if (confirm('Generate a new world using the selected terrain, seed and generator? This replaces the working world. Named saved scenes will remain available.')) {

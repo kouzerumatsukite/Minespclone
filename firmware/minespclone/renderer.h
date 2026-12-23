@@ -69,6 +69,10 @@ static constexpr uint8_t atlasCactusTopPixel(unsigned x, unsigned y) {
   return atlasEdge(x, y) ? 27 :
          (x < 3 || x > 12 || y < 3 || y > 12) ? 28 : ((hash2d(x, y, 91) & 7U) == 0 ? 10 : 29);
 }
+// ID 11 replaces the old placeable cloud block; sky clouds retain their own palette.
+static constexpr uint8_t atlasLavaPixel(unsigned x, unsigned y) {
+  return ((x + 2U*y + (hash2d(x/2U,y/2U,117) & 3U)) & 7U) < 3U ? 31 : 30;
+}
 static constexpr uint8_t atlasSidePixel(unsigned block, unsigned x, unsigned y) {
   return block == BLOCK_AIR ? 24 :
          block == BLOCK_BEDROCK ? ((hash2d(x, y, 42) & 3U) == 0 ? 0 : ((hash2d(x, y, 42) & 1U) ? 1 : 2)) :
@@ -81,7 +85,7 @@ static constexpr uint8_t atlasSidePixel(unsigned block, unsigned x, unsigned y) 
          block == BLOCK_LEAVES ? ((hash2d(x, y, 42) & 3U) == 0 ? 15 : ((hash2d(x, y, 42) & 1U) ? 16 : 17)) :
          block == BLOCK_COBBLESTONE ? (((y % 4U) == 0 || ((x + (y / 4U) * 3U) % 5U) == 0) ? 2 : ((hash2d(x, y, 42) & 1U) ? 18 : 19)) :
          block == BLOCK_PLANKS ? (((y % 4U) == 0 || x == ((y / 4U) * 7U) % 16U) ? 13 : ((hash2d(x, y, 42) & 1U) ? 20 : 21)) :
-         block == BLOCK_CLOUD ? (y > 11 ? 22 : 23) :
+         block == BLOCK_LAVA ? atlasLavaPixel(x, y) :
          block == BLOCK_SNOW ? ((hash2d(x, y, 42) & 7U) == 0 ? 22 : 26) :
          block == BLOCK_ICE ? ((hash2d(x, y, 42) & 3U) == 0 ? 25 : 24) :
          block == BLOCK_GLASS ? atlasGlassPixel(x, y) :
@@ -91,7 +95,7 @@ static constexpr uint8_t atlasTopPixel(unsigned block, unsigned x, unsigned y) {
   return block == BLOCK_GRASS ? atlasGrassGreen(x, y) :
          block == BLOCK_DIRT ? atlasDirtBase(x, y) :
          block == BLOCK_WOOD ? atlasWoodTopPixel(x, y) :
-         block == BLOCK_CLOUD ? 23 :
+         block == BLOCK_LAVA ? atlasLavaPixel(x, y) :
          block == BLOCK_CACTUS ? atlasCactusTopPixel(x, y) :
          block == BLOCK_BEDROCK || block == BLOCK_STONE || block == BLOCK_SAND ||
          block == BLOCK_WATER || block == BLOCK_LEAVES || block == BLOCK_COBBLESTONE ||
@@ -214,9 +218,22 @@ static inline __attribute__((always_inline)) uint8_t texelRead(unsigned block, b
   return (uint8_t)(w >> ((texel & 3U) << 3));
 }
 #include "render_output.h"
+// Global visual mode; no voxel or chunk lighting storage.
+static bool sky_night_mode = false;
+static inline uint16_t nightSkyColor(int32_t slope) {
+  return slope > 7500 ? uint16_t(0x08C6) : uint16_t(0x21CB);
+}
+static inline uint16_t skyColor(int32_t slope) {
+  return sky_night_mode ? nightSkyColor(slope) : palette_lut[0][slope > 7500 ? 24 : 25];
+}
+// Half-intensity RGB565 ambient at night, except emissive lava's palette
+// entries 30/31. No second palette or per-voxel light state.
+static inline uint16_t ambientColor(uint16_t color, uint8_t pal) {
+  return sky_night_mode && pal < 30 ? uint16_t((color & 0xF7DEu) >> 1) : color;
+}
 // Sky colour for a ray that leaves the world; non-texture output modes use black.
 static inline uint16_t renderSky(int32_t slope) {
-  return render_style == RS_TEXTURE ? palette_lut[0][slope > 7500 ? 24 : 25] : (uint16_t)0;
+  return render_style == RS_TEXTURE ? skyColor(slope) : (uint16_t)0;
 }
 
 // V63hr: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
@@ -265,20 +282,22 @@ static constexpr CloudMap cloud_map ENGINE_FLASH = makeCloudMap(typename AtlasMa
 enum : uint8_t { CLOUD_FACE_FLAT = 0, CLOUD_FACE_UNDER = 1, CLOUD_FACE_X = 2, CLOUD_FACE_Z = 3 };
 static constexpr int cloud_face_shade[4] = { 256, 206, 238, 224 };
 static constexpr uint8_t base_rgb_cloud[3][3] = { { 242, 245, 249 }, { 135, 206, 250 }, { 186, 230, 253 } };   // base_rgb 23, 24, 25
+static constexpr uint8_t night_rgb_cloud[3][3] = { { 89, 112, 147 }, { 8, 24, 48 }, { 32, 56, 88 } };
 static constexpr uint32_t cloudRgb565(int r, int g, int b) {
   return ((uint32_t)(r & 0xF8) << 8) | ((uint32_t)(g & 0xFC) << 3) | ((uint32_t)b >> 3);
 }
-static constexpr int cloudChannel(int face, int sky, int step, int ch) {
-  return ((((int)base_rgb_cloud[0][ch] * cloud_face_shade[face]) >> 8) * (8 - step) + (int)base_rgb_cloud[1 + sky][ch] * step) >> 3;
+static constexpr int cloudChannel(int face, int sky, int step, int ch, bool night=false) {
+  return ((((int)(night ? night_rgb_cloud[0][ch] : base_rgb_cloud[0][ch]) * cloud_face_shade[face]) >> 8) * (8 - step) + (int)(night ? night_rgb_cloud[1 + sky][ch] : base_rgb_cloud[1 + sky][ch]) * step) >> 3;
 }
-static constexpr uint32_t cloudFadeEntry(int i) {   // i = face * 16 + sky * 8 + step
-  return cloudRgb565(cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 0), cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 1),
-                     cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 2));
+static constexpr uint32_t cloudFadeEntry(int i, bool night=false) {   // i = face * 16 + sky * 8 + step
+  return cloudRgb565(cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 0, night), cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 1, night),
+                     cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 2, night));
 }
 struct CloudFade { uint32_t c[64]; };
 template<size_t... I>
-static constexpr CloudFade makeCloudFade(AtlasIndexSequence<I...>) { return CloudFade{{cloudFadeEntry(int(I))...}}; }
+static constexpr CloudFade makeCloudFade(AtlasIndexSequence<I...>, bool night=false) { return CloudFade{{cloudFadeEntry(int(I),night)...}}; }
 static constexpr CloudFade cloud_fade ENGINE_FLASH = makeCloudFade(typename AtlasMakeIndexSequence<64>::type());
+static constexpr CloudFade night_cloud_fade ENGINE_FLASH = makeCloudFade(typename AtlasMakeIndexSequence<64>::type(), true);
 static int32_t cloud_row_t = 0;     // HDDA: ray parameter to the layer for the row being traced, 0 = none
 static int32_t cloud_thick_t = 0;   // Fancy: ray parameter across the slab for the latest cloudRayT (Q8)
 static int32_t cloud_origin_x = 0, cloud_origin_z = 0;   // world anchor (stream offset mod 128 blocks), Q20
@@ -319,7 +338,7 @@ static inline __attribute__((always_inline)) bool cloudCell(int32_t cx, int32_t 
 }
 static inline __attribute__((always_inline)) uint16_t cloudShade(int face, int32_t t, int32_t slope) {
   const int32_t near = CLOUD_NEAR << 8;
-  return (uint16_t)platformReadWord(&cloud_fade.c[face * 16 + (slope > 7500 ? 0 : 8) + (t <= near ? 0 : (t - near) >> 11)]);
+  return (uint16_t)platformReadWord(&(sky_night_mode ? night_cloud_fade : cloud_fade).c[face * 16 + (slope > 7500 ? 0 : 8) + (t <= near ? 0 : (t - near) >> 11)]);
 }
 // Fancy: (x, z) is where the ray enters the slab's bottom face (Q20). Walk the 4x4-block cells the ray crosses on
 // its way to the top face; the first cloud cell gives its underside (entry cell) or the side the ray came through.
@@ -413,7 +432,7 @@ static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
 // V63hj: natural, less saturated texture colours (owner: the old ones looked weird). Index roles: 0-2 bedrock,
 // 2-3 stone, 4-5 dirt, 6-8 grass, 9-10 sand, 11-12 water, 13-14 bark (13 also wood rings / plank seams), 15-17 leaves,
 // 18-19 cobblestone, 20-21 wood top / planks, 22-23 cloud, 24-25 sky (and ice), 26 snow, 27-29 cactus (V63hk: groove,
-// body, ridge; a cooler green than leaves), 30-31 unused by textures. Glass reuses 22 (frame), 25 (pane), 26 (glints).
+// body, ridge; a cooler green than leaves), 30-31 lava. Glass reuses 22 (frame), 25 (pane), 26 (glints).
 static constexpr uint8_t base_rgb[32][3] = {
     {  40,  40,  44 }, {  62,  62,  66 }, {  96,  96,  98 }, { 126, 126, 126 },
     { 106,  76,  50 }, { 132,  95,  63 }, {  74, 118,  44 }, {  94, 144,  54 },
@@ -422,7 +441,7 @@ static constexpr uint8_t base_rgb[32][3] = {
     {  58, 110,  44 }, {  78, 130,  54 }, { 116, 116, 114 }, { 140, 140, 136 },
     { 172, 138,  88 }, { 190, 156, 104 }, { 222, 228, 234 }, { 242, 245, 249 },
     { 135, 206, 250 }, { 186, 230, 253 }, { 248, 250, 252 }, {  36,  84,  56 },
-    {  52, 110,  70 }, {  74, 136,  88 }, {  16, 185, 129 }, { 244,  63,  94 },
+    {  52, 110,  70 }, {  74, 136,  88 }, { 220,  54,  12 }, { 255, 174,  28 },
   };
 
 static_assert(base_rgb[23][0] == base_rgb_cloud[0][0] && base_rgb[23][1] == base_rgb_cloud[0][1] && base_rgb[23][2] == base_rgb_cloud[0][2] &&
@@ -601,7 +620,7 @@ static inline uint16_t IRAM_TIER2 blendSkyFog(uint16_t color, int32_t t, int32_t
   const int32_t start = end >> 2;
   const int32_t d = t >> FP_SHIFT;
   if (d <= start) return color;
-  const uint16_t sky = palette_lut[0][slope > 7500 ? 24 : 25];
+  const uint16_t sky = skyColor(slope);
   if (d >= end) return sky;
   const unsigned span = (unsigned)(end - start);
   const unsigned progress = (unsigned)(d - start) << 3;
@@ -811,7 +830,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
             return styleEdgeHit(block, shade, hit_axis, hit_axis == 0 ? stepX : hit_axis == 1 ? stepY : stepZ, vx, vy, vz, dist_fp);
           return renderStyleHit(block, shade, hit_axis, dist_fp, tex_u, tex_v, steps_used, max_steps);
         }
-        const uint16_t color = palette_lut[shade][pal_idx];
+        const uint16_t color = ambientColor(palette_lut[shade][pal_idx],pal_idx);
         return FOG_ENABLED ? blendSkyFog(color, dist_fp, rdy) : color;
       }
 
@@ -1082,7 +1101,7 @@ static inline uint16_t IRAM_TIER2 sweepShadePal(uint8_t block, uint8_t pal, int 
   const int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
   if (render_style != RS_TEXTURE)
     return renderStyleHit(block, (uint8_t)shade, axis, t, (unsigned)tu, (unsigned)tv, 0, cfg.max_ray_steps);
-  const uint16_t color = palette_lut[shade][pal];
+  const uint16_t color = ambientColor(palette_lut[shade][pal],pal);
   return fog ? blendSkyFog(color, t, slope) : color;
 }
 

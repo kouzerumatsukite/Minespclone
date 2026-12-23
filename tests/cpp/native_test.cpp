@@ -249,8 +249,7 @@ static void testConstexprTextureAtlases(){
     const bool plank_seam=(y%4==0)||(x==((y/4)*7)%16);
     expectedSide[BLOCK_PLANKS][idx]=plank_seam?13:((n&1)?20:21);
     expectedTop[BLOCK_PLANKS][idx]=expectedSide[BLOCK_PLANKS][idx];
-    expectedSide[BLOCK_CLOUD][idx]=(y>11)?22:23;
-    expectedTop[BLOCK_CLOUD][idx]=23;
+    expectedSide[BLOCK_LAVA][idx]=expectedTop[BLOCK_LAVA][idx]=((x+2U*y+(hash2d(x/2U,y/2U,117)&3U))&7U)<3U?31:30;
     expectedSide[BLOCK_SNOW][idx]=expectedTop[BLOCK_SNOW][idx]=(n&7)==0?22:26;
     expectedSide[BLOCK_ICE][idx]=expectedTop[BLOCK_ICE][idx]=(n&3)==0?25:24;
     // V63hk: glass (frame, pane, two glints) and cactus (ribs with spines; rim, body, core with flecks on top).

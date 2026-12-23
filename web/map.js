@@ -75,8 +75,8 @@
     canvas = $('map');
     let ctx = canvas.getContext('2d');
     const screenCtx = ctx;
-    const colors = ['#172b45', '#43474e', '#81868b', '#976c45', '#71a54d', '#d7c38c', '#438cc2', '#966431', '#4e8b43', '#a2a2a2', '#bd9564', '#eeeef0', '#eef7ff', '#a3d8ee', '#c4e6e8', '#346e46'];
-    const names = ['Air', 'Bedrock', 'Stone', 'Dirt', 'Grass', 'Sand', 'Water', 'Wood', 'Leaves', 'Cobblestone', 'Planks', 'Cloud', 'Snow', 'Ice', 'Glass', 'Cactus'];
+    const colors = ['#172b45', '#43474e', '#81868b', '#976c45', '#71a54d', '#d7c38c', '#438cc2', '#966431', '#4e8b43', '#a2a2a2', '#bd9564', '#e85f0f', '#eef7ff', '#a3d8ee', '#c4e6e8', '#346e46'];
+    const names = ['Air', 'Bedrock', 'Stone', 'Dirt', 'Grass', 'Sand', 'Water', 'Wood', 'Leaves', 'Cobblestone', 'Planks', 'Lava', 'Snow', 'Ice', 'Glass', 'Cactus'];
     let voxelHover = null;
     let wasmBytes,
     imported = null,
@@ -833,10 +833,10 @@
         if (imported)
             return;
         $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
-        $('generator').value=worldHeight()>32?'9':'8';
+        $('generator').value='10';
         $('preset').onchange()
     };
-    $('worldHeight').onchange = () => {if(imported)return;const h=worldHeight();syncHeightControls(h);$('generator').value=h>32?'9':'8';$('preset').onchange();};
+    $('worldHeight').onchange = () => {if(imported)return;const h=worldHeight();syncHeightControls(h);$('generator').value='10';$('preset').onchange();};
     $('seed').onchange = $('generator').onchange = () => $('preset').onchange();
     $('preset').onchange = () => {
         if (imported || !lab || !applySeed())
@@ -1369,7 +1369,7 @@
         wz = Math.floor(cz * 8),
         ox = (Math.floor(wx / 8) - 15) * 8,
         oz = (Math.floor(wz / 8) - 15) * 8;
-        const h=worldHeight(), scale=v===9?h/32:1;
+        const h=worldHeight(), scale=v>=9?h/32:1;
         const y = Math.min(h-3, Math.max(2, lab.field(11, wx, wz) + 1, water[p]*scale + 1));
         return {
             kind: 'compact',

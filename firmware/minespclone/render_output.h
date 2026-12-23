@@ -109,7 +109,7 @@ static inline uint16_t styleGray565(unsigned g) { return styleRgb565(g, g, g); }
 // diagnostic outputs (engine/simulator.cpp) use the same 16-entry list.
 static const uint8_t style_block_rgb[16][3] PROGMEM = {
   {23,43,69}, {67,71,78}, {129,134,139}, {151,108,69}, {113,165,77}, {215,195,140}, {67,140,194},
-  {150,100,49}, {78,139,67}, {162,162,162}, {189,149,100}, {238,238,240}, {238,247,255}, {163,216,238},
+  {150,100,49}, {78,139,67}, {162,162,162}, {189,149,100}, {232,95,15}, {238,247,255}, {163,216,238},
   {196,230,232}, {52,110,70}};   // V63hk: 14 glass, 15 cactus
 static const uint8_t style_face_mul[4] = {255, 210, 174, 134};   // top, X side, Z side, bottom (Axis style)
 static const uint8_t style_block_mul[4] = {255, 199, 230, 140};  // V63hi: inspector face shades 1, .78, .9, .55

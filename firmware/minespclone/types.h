@@ -65,7 +65,7 @@ static inline DeviceConfigV1 encodeDeviceConfig(const EngineConfig &src) {
   return dst;
 }
 
-static constexpr uint8_t CURRENT_GENERATOR=9;
+static constexpr uint8_t CURRENT_GENERATOR=10;
 static constexpr unsigned PRESET_COUNT=9;
 
 struct BenchRequest { unsigned id, mode, width, ms; };
@@ -162,7 +162,7 @@ enum BlockID : uint8_t {
   BLOCK_LEAVES      = 8,
   BLOCK_COBBLESTONE = 9,
   BLOCK_PLANKS      = 10,
-  BLOCK_CLOUD       = 11,
+  BLOCK_LAVA        = 11,
   BLOCK_SNOW        = 12,
   BLOCK_ICE         = 13,
   BLOCK_GLASS       = 14,   // V63hk: the last two 4-bit ids; a 17th block type needs a wider voxel format

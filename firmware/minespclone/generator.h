@@ -13,7 +13,7 @@ static inline int generatorWaterLevel(){return cfg.water_level*generatorScale();
 static inline int generatorWorldHeight(){return generatorVersion>=9?cfg.world_h:32;}
 static inline int generatorTreeLimit(){return 25*generatorScale();}
 static inline int generatorCactusLimit(){return 28*generatorScale();}
-static inline uint8_t newWorldGeneratorVersion(){return cfg.world_h>32?CURRENT_GENERATOR:8;}
+static inline uint8_t newWorldGeneratorVersion(){return CURRENT_GENERATOR;}
 static uint32_t fieldSeed(uint32_t tag){
   if(!generatorVersion)return tag; // exact V59/V59b legacy terrain
   uint32_t group=tag>=1200&&tag<1300?0x3000u:tag>=2000&&tag<3000?0x4000u:tag>=3000?0x2000u:0x1000u;
@@ -238,19 +238,57 @@ static bool generateCacti(int bx,int bz,int lo,int hi,int world_h,Put put,Get ge
   }
   return true;
 }
+// V10: sparse, deterministic lava chambers. Each 16x16 cell owns at most
+// one small pool wholly inside its own cell. It may straddle 8x8 subchunks;
+// its geometry and solid cover are derived from world coordinates only.
+struct LavaChamber { int x,z,y,r; };
+static LavaChamber terrainLavaChamber(int bx,int bz,int lo,int hi){
+  LavaChamber pool={0,0,0,0};
+  if(generatorVersion<10||cfg.world_preset==3||lo>8||hi<1)return pool;
+  const int cx=noiseCell(bx,16),cz=noiseCell(bz,16);
+  const uint32_t shape=hash2d(cx,cz,fieldSeed(1801));
+  if(shape&7U)return pool; // one candidate per eight cells, on average
+  pool.x=cx*16+4+int((shape>>3)&7U);
+  pool.z=cz*16+4+int((shape>>6)&7U);
+  pool.y=2+int((shape>>9)&3U); // bottom lava at Y=2..5
+  pool.r=2+int((shape>>11)&1U);
+  const int outer=pool.r+1;
+  if(lo>pool.y+3||hi<pool.y-1||pool.x+outer<bx||pool.x-outer>bx+7||
+     pool.z+outer<bz||pool.z-outer>bz+7){pool.r=0;return pool;}
+  // Every shell voxel is at least two layers below the local surface;
+  // a shallow valley or ocean floor rejects the complete candidate.
+  for(int dz=-outer;dz<=outer;++dz)for(int dx=-outer;dx<=outer;++dx){
+    if(dx*dx+dz*dz>outer*outer)continue;
+    if(terrainHeight(pool.x+dx,pool.z+dz)<pool.y+5){pool.r=0;return pool;}
+  }
+  return pool;
+}
+// -1 means untouched legacy material; the explicitly closed stone shell
+// prevents any generated cave from opening into a pool or breaching its roof.
+static int terrainLavaMaterial(const LavaChamber &pool,int x,int y,int z){
+  if(!pool.r||y<pool.y-1||y>pool.y+3)return -1;
+  const int dx=x-pool.x,dz=z-pool.z,d2=dx*dx+dz*dz;
+  const int outer=pool.r+1;
+  if(d2>outer*outer)return -1;
+  if(y==pool.y-1||y==pool.y+3||d2>pool.r*pool.r)return BLOCK_STONE;
+  return y==pool.y?BLOCK_LAVA:BLOCK_AIR;
+}
 template<class Put,class Get>
 static bool generateSubchunk(int base_wx,int base_wz,int sy,int world_h,Put put,Get get){
   if(generatorVersion<9)world_h=32; // preserve legacy empty upper banks and tree/cactus clipping
   if(sy<0||sy*8>=world_h)return true;
   int lo=sy*8,hi=lo+7;if(hi>=world_h)hi=world_h-1;
   const int sea=generatorWaterLevel(),rockLine=25*generatorScale();
+  const LavaChamber lava=terrainLavaChamber(base_wx,base_wz,lo,hi);
   for(int z=0;z<8;++z){
     for(int x=0;x<8;++x){
     int wx=base_wx+x,wz=base_wz+z,h=terrainHeight(wx,wz),climate=climateAt(wx,wz,h);
     int shore=generatorVersion>=6?shoreType(wx,wz,h,climate):0;
     for(int y=lo;y<=hi;++y){
       uint8_t b=BLOCK_AIR;
+      const int chamber=terrainLavaMaterial(lava,wx,y,wz);
       if(y==0)b=BLOCK_BEDROCK;
+      else if(chamber>=0)b=(uint8_t)chamber;
       else if(y<=h&&!terrainCave(wx,y,wz,h)){
         bool sand=climate==1||(cfg.world_preset!=3&&h<=sea+1);
         bool rock=(cfg.world_preset==2||cfg.world_preset==8)&&h>=rockLine&&climate!=2;

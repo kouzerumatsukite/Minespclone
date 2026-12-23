@@ -142,7 +142,7 @@ template<class At> static uint16_t visibleMask(At at) {
 static std::map<uint16_t, double> g_extSets;
 static std::string setName(uint16_t m) {
   static const char *nm[BLOCK_COUNT] = { "air", "bedrock", "stone", "dirt", "grass", "sand", "water", "wood", "leaves",
-                                         "cobble", "planks", "cloud", "snow", "ice", "glass", "cactus" };
+                                         "cobble", "planks", "lava", "snow", "ice", "glass", "cactus" };
   std::string s;
   for (int k = 0; k < BLOCK_COUNT; ++k) if (m & (1U << k)) { if (!s.empty()) s += ","; s += nm[k]; }
   return s;

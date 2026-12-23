@@ -19,6 +19,7 @@ clang++ ^
     -Wl,--export=labSaveScene ^
     -Wl,--export=labRenderOptions ^
     -Wl,--export=labRenderOption ^
+    -Wl,--export=labSkyNight ^
     -Wl,--export=labLimits ^
     -Wl,--export=labLimitInfo ^
     -Wl,--export=labStep ^
