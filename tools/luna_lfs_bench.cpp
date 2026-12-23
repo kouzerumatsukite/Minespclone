@@ -23,6 +23,8 @@ template<class T> static T lmax(T a,T b){return a>b?a:b;}
 struct Raw {
   uint8_t bytes[256];
   uint8_t* data(){return bytes;}
+  const uint8_t* begin()const{return bytes;}  // #168: lets the frozen R6T1 header compile unchanged
+  const uint8_t* end()const{return bytes+sizeof bytes;}
   const uint8_t* data()const{return bytes;}
   void fill(uint8_t v){memset(bytes,v,sizeof bytes);}
   bool operator==(const Raw& r)const{return !memcmp(bytes,r.bytes,sizeof bytes);}

@@ -1,0 +1,7 @@
+{
+ "latency": "on",
+ "image_sha256": "2cc45a89266f4579c5a2989cf174c8fb0b8f171cc74a3e020beb9462982ce77b",
+ "programmed_pages_initial": 138,
+ "emulator_sha256": "81d6254d2e406a7cad48ca162c83af561053184ba6b0f87c35ad5def37fb27a0",
+ "cmd": " --flash .bin --flash-out .bin --flash-latency on --speed 0 --quiet --no-stdin --sym-setup 0x40216f5c --sym-loop 0x402174ac --until-loops 1000000 --uart-log .txt"
+}

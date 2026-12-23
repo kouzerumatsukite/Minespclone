@@ -39,7 +39,7 @@ if source.name in ("luna_lfs_banked.cpp", "luna_lfs_three.cpp") and os.environ.g
     flags.append("-DLUNA_LONG_EDITS=" + length)
 if os.environ.get("LUNA_ONLY_MODE"):
     flags.append("-DLUNA_ONLY_MODE=" + os.environ["LUNA_ONLY_MODE"])
-if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp", "luna_lfs_three.cpp", "sol_r64_eof_lfs.cpp"):
+if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp", "luna_lfs_three.cpp", "sol_r64_eof_lfs.cpp", "luna_lfs_168.cpp", "luna_lfs_locator168.cpp"):
     cxx_target = tools.parent / "xtensa-lx106-elf/include/c++/10.3.0/xtensa-lx106-elf"
     if cxx_target.exists():
         flags = ["-isystem", cxx_target, *flags]
@@ -58,7 +58,7 @@ if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp", "luna_lfs_three.
         pattern = r"(static inline int " + name + r"\([^)]*\) \{)"
         fs, n = re.subn(pattern, r"\1 luna_stack_sample(); ++" + counter + "; " + extra, fs, count=1)
         assert n == 1, name
-    if source.name == "sol_r64_eof_lfs.cpp":
+    if source.name in ("sol_r64_eof_lfs.cpp", "luna_lfs_168.cpp", "luna_lfs_locator168.cpp"):
         fs = fs.replace("  void flush() {", """  bool finishChecked() {
     if(!impl_ || !impl_->open || impl_->is_dir) return false;
     const int synced=lfs_file_sync(impl_->lfs,&impl_->file);
