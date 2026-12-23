@@ -47,7 +47,7 @@ namespace panel {
 struct Panel_ST7735 {
   struct config_t {
     int pin_cs = 4, pin_rst = 16, pin_busy = -1;
-    int panel_width = 128, panel_height = 128;
+    int panel_width = 128, panel_height = 128, memory_width = 132, memory_height = 162;
     int offset_x = 0, offset_y = 0, offset_rotation = 0;
     bool readable = false, invert = false, rgb_order = false, dlen_16bit = false, bus_shared = false;
   };
@@ -83,6 +83,7 @@ static inline volatile uint32_t* hspiReg(uint32_t off) { return (volatile uint32
 class LGFX_Device {
   int pin_cs_ = 4, pin_dc_ = 5, pin_rst_ = 16;
   int w_ = 128, h_ = 128;
+  int col_start_ = 0, row_start_ = 0;   // VNEXT: where the glass starts in the controller's memory, for this rotation
   bool swap_bytes_ = false;
   bool is_oled_ = false;
   panel::Panel_SSD1306* oled_panel_ = nullptr;
@@ -99,10 +100,22 @@ class LGFX_Device {
     nosdk_pin_function(14, 2u);
     // V64ap: the panel bus's freq_write (LCD_SPI_FREQ, 40 MHz), as LovyanGFX does on the Arduino build. Up to V64ag
     // this was about 20 MHz (APB / 4), and espemu's profiler put 12-27 % of the frame in hspiWait().
-    { volatile uint32_t* conf = (volatile uint32_t*)0x60000800u; *conf &= ~(1u << 9); }   // V64x: not sysclk
+    hspiWait();
+    // VNEXT: the boot ROM leaves IO_MUX_CONF at 0x205 and nothing on bare metal resets HSPI, while Espressif's SDK
+    // clears all of IO_MUX_CONF on the Arduino build. Keep only bit 8 (flash clock) and clear what HSPI does not use;
+    // bit 9 off = HSPI runs from the divider below, not from the system clock.
+    *(volatile uint32_t*)0x60000800u &= (1u << 8);
+#if defined(MINESPCLONE_NOSDK)
+    *(volatile uint32_t*)0x3FF00028u = 0u;                 // no SPI/HSPI pin swap
+#endif
+    *hspiReg(0x14) = 0u;                                   // SPI1C2: no clock or data delays
+    *hspiReg(0x24) = 0u;                                   // SPI1U2: no command phase
+    *hspiReg(0x30) = 0u;                                   // SPI1S: master
     NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(hz);
     NOSDK_SPI1_CTRL  = 0u;
-    NOSDK_SPI1_USER  = (1u << 27) | (1u << 4) | (1u << 5); // USR_MOSI | CS_SETUP | CS_HOLD
+    *hspiReg(0x0C) = 0u;                                   // VNEXT: SPI1C1 and SPI1P (clock idles low), as on the core
+    *hspiReg(0x2C) = 0u;
+    NOSDK_SPI1_USER  = (1u << 27) | (1u << 6);             // VNEXT: USR_MOSI | CK_I_EDGE, as LovyanGFX on the core
   }
 
   static inline void hspiWriteByte(uint8_t b) {
@@ -128,6 +141,35 @@ class LGFX_Device {
   }
 
   inline void sendData(uint8_t d) { hspiWriteByte(d); }
+
+  // VNEXT: LovyanGFX's Panel_ST7735S start-up commands: command, argument count, arguments. The Arduino build sends
+  // these; the short list used here before left power, frame rate and gamma at the controller's reset values.
+  inline void st7735Init() {
+    static const uint8_t seq[] = {
+      0xB1, 3, 0x01, 0x2C, 0x2D,                      // frame rate: normal, idle, partial
+      0xB2, 3, 0x01, 0x2C, 0x2D,
+      0xB3, 6, 0x01, 0x2C, 0x2D, 0x01, 0x2C, 0x2D,
+      0xB4, 1, 0x07,                                  // no inversion
+      0xC0, 3, 0xA2, 0x02, 0x84,                      // power control
+      0xC1, 1, 0xC5,
+      0xC2, 2, 0x0A, 0x00,
+      0xC3, 2, 0x8A, 0x2A,
+      0xC4, 2, 0x8A, 0xEE,
+      0xC5, 1, 0x0E,                                  // VCOM
+      0xE0, 16, 0x02, 0x1C, 0x07, 0x12, 0x37, 0x32, 0x29, 0x2D, 0x29, 0x25, 0x2B, 0x39, 0x00, 0x01, 0x03, 0x10,
+      0xE1, 16, 0x03, 0x1D, 0x07, 0x06, 0x2E, 0x2C, 0x29, 0x2D, 0x2E, 0x2E, 0x37, 0x3F, 0x00, 0x00, 0x02, 0x10,
+    };
+    sendCmd(0x01); delay(150);   // SWRESET
+    sendCmd(0x11); delay(500);   // SLPOUT
+    for (size_t i = 0; i < sizeof(seq);) {
+      const uint8_t cmd = seq[i++], n = seq[i++];
+      sendCmd(cmd);
+      for (uint8_t k = 0; k < n; ++k) sendData(seq[i++]);
+    }
+    sendCmd(0x13); delay(10);    // NORON
+    sendCmd(0x29); delay(100);   // DISPON
+    sendCmd(0x20);               // INVOFF
+  }
 
   // ---- Bit-banged open-drain I2C helpers for SSD1306 ----
   inline int i2cSda() const { return (oled_panel_ && oled_panel_->bus_) ? oled_panel_->bus_->cfg_.pin_sda : -1; }
@@ -221,20 +263,41 @@ public:
       digitalWrite(pin_rst_, LOW);  delay(20);
       digitalWrite(pin_rst_, HIGH); delay(120);
     }
-    hspiInit(st7735_ ? st7735_->bus_freq_ : 40000000u);
+    // VNEXT: the first hspiInit() after boot leaves SPI1CLK at 0 (read back on a real board), so HSPI ran at 80 MHz, too
+    // fast for the ST7735: white screen. Later calls keep the clock. So: set up once, one byte with CS high (the panel
+    // ignores it), set up again, start-up commands at 1 MHz, then the bus's clock. Not yet known which it is: clearing
+    // SPI1C after SPI1CLK (the Arduino core clears it before), or writing the 40 MHz value over the ROM's 0x80003043.
+    hspiInit(1000000u);
+    hspiWriteByte(0);
+    hspiInit(1000000u);
     startWrite();
-    sendCmd(0x01); delay(120); // SWRESET
-    sendCmd(0x11); delay(120); // SLPOUT
-    sendCmd(0x3A); sendData(0x05); // COLMOD: 16-bit RGB565
-    sendCmd(0x36); sendData(0xC8); // MADCTL: 128x128 RGB/BGR
-    sendCmd(0x29); delay(20);  // DISPON
+    st7735Init();
     endWrite();
+    hspiInit(st7735_ ? st7735_->bus_freq_ : 40000000u);
+    setRotation(0);
     return true;
   }
   void setRotation(uint8_t r) {
     if (is_oled_) { oled_rot_ = r & 3u; return; }
-    static const uint8_t mad[4] = { 0xC8, 0xA8, 0x08, 0x68 };
-    startWrite(); sendCmd(0x36); sendData(mad[r & 3]); endWrite();
+    // VNEXT: LovyanGFX's MADCTL values (BGR) and its memory offsets per rotation (Panel_LCD::setRotation).
+    static const uint8_t mad[4] = { 0x08, 0x6C, 0xDC, 0xB8 };
+    r &= 3u;
+    if (st7735_) {
+      const auto& c = st7735_->cfg_;
+      int ox = c.offset_x, oy = c.offset_y, pw = c.panel_width, ph = c.panel_height, mw = c.memory_width, mh = c.memory_height;
+      if (r & 1u) {
+        int t = ox; ox = oy; oy = t;
+        t = pw; pw = ph; ph = t;
+        t = mw; mw = mh; mh = t;
+      }
+      w_ = pw; h_ = ph;
+      col_start_ = (r & 2u) ? mw - (pw + ox) : ox;
+      row_start_ = (r == 1u || r == 2u) ? mh - (ph + oy) : oy;
+    }
+    startWrite();
+    sendCmd(0x3A); sendData(0x55);   // COLMOD: 16-bit RGB565
+    sendCmd(0x36); sendData(mad[r]);
+    endWrite();
   }
   void setSwapBytes(bool s) { swap_bytes_ = s; }
   void setBrightness(uint8_t b) {
@@ -271,8 +334,8 @@ public:
   }
   void setAddrWindow(int x, int y, int w, int h) {
     if (is_oled_) return;
-    const uint16_t x0 = (uint16_t)x, x1 = (uint16_t)(x + w - 1);
-    const uint16_t y0 = (uint16_t)y, y1 = (uint16_t)(y + h - 1);
+    const uint16_t x0 = (uint16_t)(x + col_start_), x1 = (uint16_t)(x0 + w - 1);
+    const uint16_t y0 = (uint16_t)(y + row_start_), y1 = (uint16_t)(y0 + h - 1);
     sendCmd(0x2A); hspiWrite4((uint8_t)(x0 >> 8), (uint8_t)x0, (uint8_t)(x1 >> 8), (uint8_t)x1);
     sendCmd(0x2B); hspiWrite4((uint8_t)(y0 >> 8), (uint8_t)y0, (uint8_t)(y1 >> 8), (uint8_t)y1);
     sendCmd(0x2C);
