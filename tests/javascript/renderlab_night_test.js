@@ -14,6 +14,8 @@ async function setup(wasm){
  const lab=await setup(fs.readFileSync(process.argv[2]||path.join(__dirname,'../../web/engine.wasm')));
  const old=process.argv[3]?await setup(fs.readFileSync(process.argv[3])):null;
  assert.equal(lab.skyNight(),0);
+ const swatches=Array.from({length:256},(_,i)=>lab.texture(11,i));
+ const stone=Array.from({length:256},(_,i)=>lab.texture(2,i));
  for(const cloud of [0,1,2]){
    lab.skyClouds(cloud);old?.skyClouds(cloud);
    for(const renderer of [0,1,2,3,4]){
@@ -22,6 +24,9 @@ async function setup(wasm){
       lab.diagnostic(8,renderer,16); const counts=lab.metricFrame().values;
       assert.equal(lab.skyNight(1),1);assert.equal(lab.skyClouds(),cloud);
       const night=lab.render(renderer,16).pixels;
+      if(old && old.skyNight()!==-1){old.skyNight(1);assert.deepEqual(night,old.render(renderer,16).pixels,'night must retain original pixels');old.skyNight(0);}
+      assert.deepEqual(Array.from({length:256},(_,i)=>lab.texture(11,i)),swatches);
+      assert.deepEqual(Array.from({length:256},(_,i)=>lab.texture(2,i)),stone);
       assert.notDeepEqual(night,day);
       assert.deepEqual(lab.render(renderer,16).pixels,night,'night is deterministic');
       lab.diagnostic(8,renderer,16); assert.deepEqual(lab.metricFrame().values,counts,'night must not alter traversal');

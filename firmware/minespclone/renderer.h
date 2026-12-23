@@ -226,11 +226,6 @@ static inline uint16_t nightSkyColor(int32_t slope) {
 static inline uint16_t skyColor(int32_t slope) {
   return sky_night_mode ? nightSkyColor(slope) : palette_lut[0][slope > 7500 ? 24 : 25];
 }
-// Half-intensity RGB565 ambient at night, except emissive lava's palette
-// entries 30/31. No second palette or per-voxel light state.
-static inline uint16_t ambientColor(uint16_t color, uint8_t pal) {
-  return sky_night_mode && pal < 30 ? uint16_t((color & 0xF7DEu) >> 1) : color;
-}
 // Sky colour for a ray that leaves the world; non-texture output modes use black.
 static inline uint16_t renderSky(int32_t slope) {
   return render_style == RS_TEXTURE ? skyColor(slope) : (uint16_t)0;
@@ -336,7 +331,14 @@ static __attribute__((noinline)) int32_t cloudRayT(int32_t eyeY, int32_t dy, uin
 static inline __attribute__((always_inline)) bool cloudCell(int32_t cx, int32_t cz) {
   return (platformReadWord(&cloud_map.rows[cz & 31]) >> (cx & 31)) & 1u;
 }
+// Arduino ESP8266 has almost no IRAM headroom. Keep a single flash copy of
+// this day/night fade lookup rather than inlining it in every tier-1 cloud
+// path. NoSDK/nonos retain the inlined implementation.
+#if defined(ESP8266) && MINESPCLONE_IRAM_TIER == 1
+static __attribute__((noinline)) uint16_t cloudShade(int face, int32_t t, int32_t slope) {
+#else
 static inline __attribute__((always_inline)) uint16_t cloudShade(int face, int32_t t, int32_t slope) {
+#endif
   const int32_t near = CLOUD_NEAR << 8;
   return (uint16_t)platformReadWord(&(sky_night_mode ? night_cloud_fade : cloud_fade).c[face * 16 + (slope > 7500 ? 0 : 8) + (t <= near ? 0 : (t - near) >> 11)]);
 }
@@ -448,18 +450,29 @@ static_assert(base_rgb[23][0] == base_rgb_cloud[0][0] && base_rgb[23][1] == base
               base_rgb[24][0] == base_rgb_cloud[1][0] && base_rgb[24][2] == base_rgb_cloud[1][2] &&
               base_rgb[25][0] == base_rgb_cloud[2][0] && base_rgb[25][2] == base_rgb_cloud[2][2], "cloud colours follow base_rgb");
 
-static void initTexturesAndPalette() {
-  texelCacheApply();   // V63ht: allocate the texture cache (Render > Texture Cache)
-  texelCacheReset();
+// Apply day/night once when the mode changes, rather than in every ray's
+// hot shading path. Palette IDs/cache entries and lava brightness are unchanged.
+static void rebuildRenderPalette() {
   const uint8_t shade_mul[4] = { 255, 210, 174, 134 };
   for (int s = 0; s < 4; s++) {
     for (int c = 0; c < 32; c++) {
       uint8_t r = (uint16_t(base_rgb[c][0]) * shade_mul[s]) >> 8;
       uint8_t g = (uint16_t(base_rgb[c][1]) * shade_mul[s]) >> 8;
       uint8_t b = (uint16_t(base_rgb[c][2]) * shade_mul[s]) >> 8;
-      palette_lut[s][c] = rgb565(r, g, b);
+      const uint16_t color = rgb565(r, g, b);
+      palette_lut[s][c] = sky_night_mode && c < 30 ? uint16_t((color & 0xF7DEu) >> 1) : color;
     }
   }
+}
+static void setSkyNight(bool night) {
+  if (sky_night_mode == night) return;
+  sky_night_mode = night;
+  rebuildRenderPalette();
+}
+static void initTexturesAndPalette() {
+  texelCacheApply();   // V63ht: allocate the texture cache (Render > Texture Cache)
+  texelCacheReset();
+  rebuildRenderPalette();
 }
 
 // ============================================================================
@@ -830,7 +843,7 @@ static uint16_t ENGINE_IRAM traceRaySpecialized(
             return styleEdgeHit(block, shade, hit_axis, hit_axis == 0 ? stepX : hit_axis == 1 ? stepY : stepZ, vx, vy, vz, dist_fp);
           return renderStyleHit(block, shade, hit_axis, dist_fp, tex_u, tex_v, steps_used, max_steps);
         }
-        const uint16_t color = ambientColor(palette_lut[shade][pal_idx],pal_idx);
+        const uint16_t color = palette_lut[shade][pal_idx];
         return FOG_ENABLED ? blendSkyFog(color, dist_fp, rdy) : color;
       }
 
@@ -1101,7 +1114,7 @@ static inline uint16_t IRAM_TIER2 sweepShadePal(uint8_t block, uint8_t pal, int 
   const int shade = axis == 1 ? (top ? 0 : 3) : (axis == 0 ? 1 : 2);
   if (render_style != RS_TEXTURE)
     return renderStyleHit(block, (uint8_t)shade, axis, t, (unsigned)tu, (unsigned)tv, 0, cfg.max_ray_steps);
-  const uint16_t color = ambientColor(palette_lut[shade][pal],pal);
+  const uint16_t color = palette_lut[shade][pal];
   return fog ? blendSkyFog(color, t, slope) : color;
 }
 

@@ -489,7 +489,7 @@ extern "C" int labPlaneCache(int mode){
  }
  return planeHostCacheMode;
 }
-extern "C" int labSkyNight(int mode){if(mode==0||mode==1)sky_night_mode=mode!=0;return sky_night_mode;}
+extern "C" int labSkyNight(int mode){if(mode==0||mode==1)setSkyNight(mode!=0);return sky_night_mode;}
 extern "C" int labSkyClouds(int mode){if(mode>=0&&mode<CLOUD_MODE_COUNT)sky_cloud_mode=(uint8_t)mode;return sky_cloud_mode;}   // V63hr: 0 Off, 1 Fast, 2 Fancy; <0 only reads
 // V64i: chunk loading switches for the Chunk inspector. Bit 0 Unknown chunks Fog, bit 1 Load order View, bits 2..9
 // res_features (RES_F_DEMAND..RES_F_BURIED), bit 10 binary pool, bit 11 inline slabs. mask < 0 only reads.
@@ -535,7 +535,7 @@ extern "C" uint16_t* labSweepTraceCounters(int x,int y){return x>=0&&x<128&&y>=0
 extern "C" int labSweepTraceSteps(int x,int y){return x>=0&&x<128&&y>=0&&y<112?nativeRays[y*128+x].steps:0;}
 
 // Browser-only diagnostic output, independent of the selected gameplay renderer.
-extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][platformReadByte(tex_atlas.ptr(id,i))]:0;}
+extern "C" int labTexture(int id,int i){if(id<=0||id>=BLOCK_COUNT||i<0||i>=256)return 0;const auto &c=base_rgb[platformReadByte(tex_atlas.ptr(id,i))];return rgb565((unsigned(c[0])*255)>>8,(unsigned(c[1])*255)>>8,(unsigned(c[2])*255)>>8);}
 
 static uint16_t metricPixels[128*112];
 static uint16_t visitRGBCounts[128*112][4];
