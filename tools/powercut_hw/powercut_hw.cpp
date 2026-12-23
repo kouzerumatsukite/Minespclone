@@ -66,7 +66,7 @@ enum Id:unsigned {
   ID_VER=0, ID_BOOTS, ID_PASSES, ID_ACK0, ID_ACK1, ID_BEGIN0, ID_BEGIN1,
   ID_CB0, ID_CB1, ID_CE0, ID_CE1,
   ID_CUT_ED0, ID_CUT_ED1, ID_CUT_CP0, ID_CUT_CP1, ID_CUT_IDLE,
-  ID_FAIL, ID_FAIL1, ID_FAIL2
+  ID_FAIL, ID_FAIL1, ID_FAIL2, ID_XSEG0, ID_LASTC0, ID_LASTC1
 };
 struct Slot {uint32_t magic,id,val,crc;};
 static uint32_t crcOf(const Slot& s){
@@ -221,6 +221,13 @@ static void plantTruncate(unsigned s,unsigned L,uint32_t size){
   coldAll();
 }
 
+// Compaction spacing varies so that R55 dirty logs sometimes grow past several 4 KiB checkpoint segments
+// (V64du writes an aligned checkpoint at every 4096-byte boundary of a tall dirty log) and sometimes stay short.
+static uint32_t compactInterval(unsigned s,uint32_t count){
+  static const uint32_t tab[2][4]={{30,120,400,800},{40,100,300,300}};
+  return tab[s][mix(s+77,count)&3];
+}
+
 // ------------------------------------------------------------------ verification
 struct Verdict {bool pass=true;unsigned store=0,key=0,code=0;uint32_t expectedN=0,info=0;};
 enum {F_MOUNT=1,F_LOST=2,F_STALE=3,F_WRONG=4,F_READERR=5,F_PHANTOM=6,F_REFUSED=7,F_ORACLE=8,F_NEWER=9};
@@ -268,10 +275,10 @@ static void blinkN(unsigned n,unsigned onMs,unsigned offMs){
   for(unsigned i=0;i<n;++i){led(true);delay(onMs);led(false);delay(offMs);}
 }
 static void statusLine(const char* tag){
-  printf("[PC] %s boots=%u passes=%u R55 acked=%u R6E1 acked=%u compacts R55=%u R6E1=%u cuts: edit55=%u edit6e=%u comp55=%u comp6e=%u idle=%u\n",tag,
+  printf("[PC] %s boots=%u passes=%u R55 acked=%u R6E1 acked=%u compacts R55=%u R6E1=%u 4KiB-segment crossings R55=%u cuts: edit55=%u edit6e=%u comp55=%u comp6e=%u idle=%u\n",tag,
     (unsigned)oracle::get(oracle::ID_BOOTS),(unsigned)oracle::get(oracle::ID_PASSES),
     (unsigned)oracle::get(oracle::ID_ACK0),(unsigned)oracle::get(oracle::ID_ACK1),
-    (unsigned)oracle::get(oracle::ID_CE0),(unsigned)oracle::get(oracle::ID_CE1),
+    (unsigned)oracle::get(oracle::ID_CE0),(unsigned)oracle::get(oracle::ID_CE1),(unsigned)oracle::get(oracle::ID_XSEG0),
     (unsigned)oracle::get(oracle::ID_CUT_ED0),(unsigned)oracle::get(oracle::ID_CUT_ED1),
     (unsigned)oracle::get(oracle::ID_CUT_CP0),(unsigned)oracle::get(oracle::ID_CUT_CP1),
     (unsigned)oracle::get(oracle::ID_CUT_IDLE));
@@ -361,6 +368,8 @@ extern "C" void setup(){
   uint32_t n[2]={ack[0],ack[1]};
   bool resume[2]={oracle::get(oracle::ID_CB0)>oracle::get(oracle::ID_CE0),oracle::get(oracle::ID_CB1)>oracle::get(oracle::ID_CE1)};
   uint32_t tick=0;
+  // Due point comes from persisted state, so frequent cuts cannot keep postponing compaction.
+  uint32_t nextDue[2]={oracle::get(oracle::ID_LASTC0)+compactInterval(0,oracle::get(oracle::ID_CB0)),oracle::get(oracle::ID_LASTC1)+compactInterval(1,oracle::get(oracle::ID_CB1))};
   for(;;){
     for(unsigned s=0;s<2;++s){
       if(resume[s]){
@@ -381,15 +390,16 @@ extern "C" void setup(){
         plantTruncate(s,L,before);
         printf("[PC] PLANTED fault: edit %u of %s dropped after acknowledgement\n",(unsigned)e,NAME[s]);
       }
+      if(s==0){const uint32_t after=fileSize(d);if(after/4096!=before/4096)oracle::set(oracle::ID_XSEG0,oracle::get(oracle::ID_XSEG0)+1);}
       n[s]=e;dirty[s]|=fileOf(s,L);
       oracle::set(oracle::ID_ACK0+s,e);
       if(oracle::ioError){Verdict v;v.pass=false;v.code=F_ORACLE;latchFail(v);}
-      if(e%40==0||(PC_PLANT&&e==plantEdit(s)+1)){
+      if(e>=nextDue[s]||(PC_PLANT&&e==plantEdit(s)+1)){
         // Compaction roughly every 40 edits per store.
         const uint32_t c=oracle::get(oracle::ID_CB0+s)+1;
-        oracle::set(oracle::ID_CB0+s,c);
+        oracle::set(oracle::ID_CB0+s,c);oracle::set(oracle::ID_LASTC0+s,e);
         if(!compactStore(s,dirty[s])){Verdict v;v.pass=false;v.store=s;v.code=F_REFUSED;v.expectedN=e;latchFail(v);}
-        oracle::set(oracle::ID_CE0+s,c);dirty[s]=0;
+        oracle::set(oracle::ID_CE0+s,c);dirty[s]=0;nextDue[s]=e+compactInterval(s,c);
       }
     }
     if((++tick&7)==0)led(((tick>>3)&1)!=0);
