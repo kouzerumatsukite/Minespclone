@@ -213,7 +213,7 @@ static inline void nosdk_spi1_clock(uint32_t reg) {
 
 static inline void pinMode(int pin, int mode) {
   if (pin == 16) {
-    GP16P = 1u;   // VNEXT: pad function GPIO (0 = XPD_DCDC, the deep-sleep wake output); these two values were swapped
+    GP16P = 1u;   // V64ej: pad function GPIO (0 = XPD_DCDC, the deep-sleep wake output); these two values were swapped
     GP16C = 0u;
     if (mode == OUTPUT) GP16E |= 1u; else GP16E &= ~1u;
     return;

@@ -1,3 +1,8 @@
+# V64ej — Bare-metal TFT set up the same way as on Arduino
+**Timestamp:** 2026-12-24 03:01 WITA (UTC+08:00)
+the ST7735 works on nosdk8266 and nonos8266 on a real board. The HSPI clock register ended up 0 after boot, so the TFT got 80 MHz instead of 40 and stayed white; the reset pin (GPIO16), start-up commands, rotation and memory offsets now also match the Arduino build.
+Details: [V64ej_nosdk-tft-init.md](version_history/V64ej_nosdk-tft-init.md)
+
 # V64ei — TFT menu title no longer cuts the last version letter
 **Timestamp:** 2026-12-24 01:47 WITA (UTC+08:00)
 The TFT menu title lane now ends just before the page counter (was a fixed 94 px), so 5-character versions like V64dr show fully; double spaces collapse if it still does not fit.

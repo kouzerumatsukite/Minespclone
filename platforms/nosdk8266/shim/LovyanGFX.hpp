@@ -83,7 +83,7 @@ static inline volatile uint32_t* hspiReg(uint32_t off) { return (volatile uint32
 class LGFX_Device {
   int pin_cs_ = 4, pin_dc_ = 5, pin_rst_ = 16;
   int w_ = 128, h_ = 128;
-  int col_start_ = 0, row_start_ = 0;   // VNEXT: where the glass starts in the controller's memory, for this rotation
+  int col_start_ = 0, row_start_ = 0;   // V64ej: where the glass starts in the controller's memory, for this rotation
   bool swap_bytes_ = false;
   bool is_oled_ = false;
   panel::Panel_SSD1306* oled_panel_ = nullptr;
@@ -101,7 +101,7 @@ class LGFX_Device {
     // V64ap: the panel bus's freq_write (LCD_SPI_FREQ, 40 MHz), as LovyanGFX does on the Arduino build. Up to V64ag
     // this was about 20 MHz (APB / 4), and espemu's profiler put 12-27 % of the frame in hspiWait().
     hspiWait();
-    // VNEXT: the boot ROM leaves IO_MUX_CONF at 0x205 and nothing on bare metal resets HSPI, while Espressif's SDK
+    // V64ej: the boot ROM leaves IO_MUX_CONF at 0x205 and nothing on bare metal resets HSPI, while Espressif's SDK
     // clears all of IO_MUX_CONF on the Arduino build. Keep only bit 8 (flash clock) and clear what HSPI does not use;
     // bit 9 off = HSPI runs from the divider below, not from the system clock.
     *(volatile uint32_t*)0x60000800u &= (1u << 8);
@@ -113,9 +113,9 @@ class LGFX_Device {
     *hspiReg(0x30) = 0u;                                   // SPI1S: master
     NOSDK_SPI1_CLOCK = nosdk_spi_clk_reg(hz);
     NOSDK_SPI1_CTRL  = 0u;
-    *hspiReg(0x0C) = 0u;                                   // VNEXT: SPI1C1 and SPI1P (clock idles low), as on the core
+    *hspiReg(0x0C) = 0u;                                   // V64ej: SPI1C1 and SPI1P (clock idles low), as on the core
     *hspiReg(0x2C) = 0u;
-    NOSDK_SPI1_USER  = (1u << 27) | (1u << 6);             // VNEXT: USR_MOSI | CK_I_EDGE, as LovyanGFX on the core
+    NOSDK_SPI1_USER  = (1u << 27) | (1u << 6);             // V64ej: USR_MOSI | CK_I_EDGE, as LovyanGFX on the core
   }
 
   static inline void hspiWriteByte(uint8_t b) {
@@ -142,7 +142,7 @@ class LGFX_Device {
 
   inline void sendData(uint8_t d) { hspiWriteByte(d); }
 
-  // VNEXT: LovyanGFX's Panel_ST7735S start-up commands: command, argument count, arguments. The Arduino build sends
+  // V64ej: LovyanGFX's Panel_ST7735S start-up commands: command, argument count, arguments. The Arduino build sends
   // these; the short list used here before left power, frame rate and gamma at the controller's reset values.
   inline void st7735Init() {
     static const uint8_t seq[] = {
@@ -263,7 +263,7 @@ public:
       digitalWrite(pin_rst_, LOW);  delay(20);
       digitalWrite(pin_rst_, HIGH); delay(120);
     }
-    // VNEXT: the first hspiInit() after boot leaves SPI1CLK at 0 (read back on a real board), so HSPI ran at 80 MHz, too
+    // V64ej: the first hspiInit() after boot leaves SPI1CLK at 0 (read back on a real board), so HSPI ran at 80 MHz, too
     // fast for the ST7735: white screen. Later calls keep the clock. So: set up once, one byte with CS high (the panel
     // ignores it), set up again, start-up commands at 1 MHz, then the bus's clock. Not yet known which it is: clearing
     // SPI1C after SPI1CLK (the Arduino core clears it before), or writing the 40 MHz value over the ROM's 0x80003043.
@@ -279,7 +279,7 @@ public:
   }
   void setRotation(uint8_t r) {
     if (is_oled_) { oled_rot_ = r & 3u; return; }
-    // VNEXT: LovyanGFX's MADCTL values (BGR) and its memory offsets per rotation (Panel_LCD::setRotation).
+    // V64ej: LovyanGFX's MADCTL values (BGR) and its memory offsets per rotation (Panel_LCD::setRotation).
     static const uint8_t mad[4] = { 0x08, 0x6C, 0xDC, 0xB8 };
     r &= 3u;
     if (st7735_) {

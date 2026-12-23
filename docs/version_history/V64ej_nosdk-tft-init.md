@@ -1,7 +1,7 @@
----
-title: Bare-metal TFT set up the same way as on Arduino
-summary: the ST7735 works on nosdk8266 and nonos8266 on a real board. The HSPI clock register ended up 0 after boot, so the TFT got 80 MHz instead of 40 and stayed white; the reset pin (GPIO16), start-up commands, rotation and memory offsets now also match the Arduino build.
----
+# V64ej — Bare-metal TFT set up the same way as on Arduino
+
+**Timestamp:** 2026-12-24 03:01 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The owner's 128x128 ST7735 stayed blank on nosdk8266 while the Arduino build showed the menu. Compared with the Arduino
 core and LovyanGFX, the bare-metal shims differed in six ways:
 
