@@ -36,6 +36,10 @@ struct FSInfo {
 struct NosdkLittleFS;
 
 namespace nosdk_lfs_detail {
+#ifdef MINESPCLONE_R55_WRITE_PROBE_COUNTERS
+struct WriteProbe { uint32_t programs=0,bytes=0,erases=0; };
+static WriteProbe writeProbe;
+#endif
 
 static inline const char* stripSlash(const char* p) {
   if (!p) return "";
@@ -54,11 +58,17 @@ static inline int bdProg(const struct lfs_config* c, lfs_block_t block,
                          lfs_off_t off, const void* buffer, lfs_size_t size) {
   (void)c;
   const uint32_t addr = (uint32_t)(NOSDK_FS_BASE_SECTOR + block) * 4096u + (uint32_t)off;
+#ifdef MINESPCLONE_R55_WRITE_PROBE_COUNTERS
+  ++writeProbe.programs;writeProbe.bytes+=uint32_t(size);
+#endif
   return nosdk_flash_write(addr, buffer, (uint32_t)size) == 0 ? LFS_ERR_OK : LFS_ERR_IO;
 }
 
 static inline int bdErase(const struct lfs_config* c, lfs_block_t block) {
   (void)c;
+#ifdef MINESPCLONE_R55_WRITE_PROBE_COUNTERS
+  ++writeProbe.erases;
+#endif
   return nosdk_flash_erase_sector((uint32_t)(NOSDK_FS_BASE_SECTOR + block)) == 0 ? LFS_ERR_OK : LFS_ERR_IO;
 }
 
@@ -176,11 +186,12 @@ class File {
     return lfs_file_truncate(impl_->lfs, &impl_->file, (lfs_off_t)new_size) == LFS_ERR_OK;
   }
 
-  void flush() {
-    if (impl_ && impl_->open && !impl_->is_dir) {
-      lfs_file_sync(impl_->lfs, &impl_->file);
-    }
+  bool syncChecked() {
+    return impl_ && impl_->open && !impl_->is_dir &&
+           lfs_file_sync(impl_->lfs, &impl_->file) == LFS_ERR_OK;
   }
+
+  void flush() { (void)syncChecked(); }
 
   void close() {
     if (impl_) impl_->close();

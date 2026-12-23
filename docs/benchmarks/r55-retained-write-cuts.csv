@@ -1,0 +1,47 @@
+cut,outcome,ack1,ack2,a,b,operation,address,size,done
+1:0,PASS,False,False,0,0,erase,2338816,4096,0
+1:64,PASS,False,False,0,0,erase,2338816,4096,64
+1:after,PASS,False,False,0,0,erase,2338816,4096,4096
+2:0,PASS,False,False,0,0,program,2338816,256,0
+2:64,PASS,False,False,0,0,program,2338816,256,64
+2:after,PASS,False,False,0,0,program,2338816,256,256
+3:0,PASS,False,False,0,0,program,2339072,256,0
+3:64,PASS,False,False,0,0,program,2339072,256,64
+3:after,PASS,False,False,0,0,program,2339072,256,256
+5:after,PASS,False,False,0,0,program,2339584,256,256
+10:after,PASS,True,False,1,0,program,2343168,256,256
+15:after,not reached,True,True,,,,,,
+20:after,not reached,True,True,,,,,,
+25:after,not reached,True,True,,,,,,
+30:after,not reached,True,True,,,,,,
+4:0,PASS,False,False,0,0,program,2339328,256,0
+4:64,PASS,False,False,0,0,program,2339328,256,64
+4:after,PASS,False,False,0,0,program,2339328,256,256
+5:0,PASS,False,False,0,0,program,2339584,256,0
+5:64,PASS,False,False,0,0,program,2339584,256,64
+6:0,PASS,False,False,0,0,program,2339840,256,0
+6:64,PASS,False,False,0,0,program,2339840,256,64
+6:after,PASS,False,False,0,0,program,2339840,256,256
+7:0,PASS,False,False,0,0,program,2695936,256,0
+7:64,PASS,False,False,1,0,program,2695936,256,64
+7:after,PASS,False,False,1,0,program,2695936,256,256
+8:0,PASS,True,False,1,0,erase,2342912,4096,0
+8:64,PASS,True,False,1,0,erase,2342912,4096,64
+8:after,PASS,True,False,1,0,erase,2342912,4096,4096
+9:0,PASS,True,False,1,0,program,2342912,256,0
+9:64,PASS,True,False,1,0,program,2342912,256,64
+9:after,PASS,True,False,1,0,program,2342912,256,256
+10:0,PASS,True,False,1,0,program,2343168,256,0
+10:64,PASS,True,False,1,0,program,2343168,256,64
+11:0,PASS,True,False,1,0,program,2343424,256,0
+11:64,PASS,True,False,1,0,program,2343424,256,64
+11:after,PASS,True,False,1,0,program,2343424,256,256
+12:0,PASS,True,False,1,0,program,2343680,256,0
+12:64,PASS,True,False,1,0,program,2343680,256,64
+12:after,PASS,True,False,1,0,program,2343680,256,256
+13:0,PASS,True,False,1,0,program,2343936,256,0
+13:64,PASS,True,False,1,0,program,2343936,256,64
+13:after,PASS,True,False,1,0,program,2343936,256,256
+14:0,PASS,True,False,1,0,program,2696192,256,0
+14:64,PASS,True,False,1,1,program,2696192,256,64
+14:after,PASS,True,False,1,1,program,2696192,256,256

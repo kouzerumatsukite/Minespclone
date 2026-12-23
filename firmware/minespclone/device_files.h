@@ -327,7 +327,11 @@ static void filesServiceOps() {
   bool ok = false;
   const char* what = platformFlashP("");   // V63du: flash strings, copied once below
   if (filesWorldRunning()) { what = platformFlashP("a world started; nothing changed"); }
-  else switch (files_op.kind) {
+  else {
+#if MINESPCLONE_R55_RETAIN_WRITES
+    regionstore::invalidateCache();
+#endif
+    switch (files_op.kind) {
     case FOP_DELETE: ok = filesRemoveTree(a); what = ok ? platformFlashP("deleted") : platformFlashP("delete failed (partly removed?)"); break;
     case FOP_MKDIR: ok = LittleFS.mkdir(a); what = ok ? platformFlashP("folder created") : platformFlashP("mkdir failed"); break;
     case FOP_MOVE: ok = LittleFS.rename(a, b); what = ok ? platformFlashP("moved") : platformFlashP("move failed"); break;
@@ -340,6 +344,7 @@ static void filesServiceOps() {
       what = ok ? platformFlashP("copied") : platformFlashP("copy failed; partial copy removed");
       break;
     }
+  }
   }
   flashguard::probe();
   files_op.ok = ok;
@@ -656,6 +661,9 @@ static void filesApiUpload(AsyncWebServerRequest* r) {
   if (!u.failed && u.written != u.expect) u.fail(platformFlashP("size mismatch after decoding"));
   if (u.out) u.out.close();
   if (!u.failed) {
+#if MINESPCLONE_R55_RETAIN_WRITES
+    regionstore::invalidateCache();
+#endif
     if (LittleFS.exists(u.target) && !LittleFS.remove(u.target)) u.fail(platformFlashP("cannot replace the old file"));
     else if (!LittleFS.rename(FILES_UPLOAD_TMP, u.target)) u.fail(platformFlashP("rename failed"));
   }

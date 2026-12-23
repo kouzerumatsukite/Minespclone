@@ -63,6 +63,9 @@ static bool platformFileTruncate(PlatformFile& f, uint32_t size, const char* = n
   return true;
 }
 static bool platformFinishWrite(PlatformFile& f, const char* = nullptr){f.close();return !failMutation();}
+#if defined(MINESPCLONE_R55_RETAIN_WRITES) && MINESPCLONE_R55_RETAIN_WRITES
+static bool platformFileSyncChecked(PlatformFile& f,const char* = nullptr){return f&&!failMutation();}
+#endif
 static bool platformExists(const char* p){R55_COUNT(exists);if(files.count(p))return true;std::string prefix=std::string(p)+"/";for(auto& e:files)if(e.first.compare(0,prefix.size(),prefix)==0)return true;return false;}
 static void platformMkdir(const char* path){ files.try_emplace(path); }
 static void platformRemoveDirectory(const char* p){files.erase(p);std::string prefix=std::string(p)+"/";for(auto i=files.begin();i!=files.end();)if(i->first.compare(0,prefix.size(),prefix)==0)i=files.erase(i);else ++i;}
