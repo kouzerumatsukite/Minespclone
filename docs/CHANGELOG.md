@@ -1,3 +1,8 @@
+# V64dn — Lava terrain and selectable night rendering
+**Timestamp:** 2026-12-23 11:17 WITA (UTC+08:00)
+Reuse voxel ID 11 as lava, add deterministic underground chambers via generator V10, and choose Day/Night without extra per-voxel lighting memory.
+Details: [V64dn_lava-night.md](version_history/V64dn_lava-night.md)
+
 # V64dm — Experimental 32, 64 and 128 block world heights
 **Timestamp:** 2026-12-23 10:53 WITA (UTC+08:00)
 Choose world height at creation; use height-sized metadata, bank-aware renderers and isolated tall save slots. Preserve 32-block saves and terrain. Host, WASM and ESP8266 NoSDK emulator checks; physical hardware still pending.

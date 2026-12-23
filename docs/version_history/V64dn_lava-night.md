@@ -1,7 +1,7 @@
----
-title: Lava terrain and selectable night rendering
-summary: Reuse voxel ID 11 as lava, add deterministic underground chambers via generator V10, and choose Day/Night without extra per-voxel lighting memory.
----
+# V64dn — Lava terrain and selectable night rendering
+
+**Timestamp:** 2026-12-23 11:17 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 2026-12-23 10:57 WITA (UTC+08:00).
 
 - Voxel ID 11 (0xB) is now Lava, with two orange/amber texture colors using the existing 32-entry palette and consistent Map, Chunk Inspector, preview and diagnostic colors. Previously placed cloud voxels become lava; the separately rendered sky clouds remain unchanged. No change to the 4-bit voxel encoding, R55 records or allocation unit sizes. Lava is an opaque, solid block for now; flow, damage and local light propagation are not implemented.
