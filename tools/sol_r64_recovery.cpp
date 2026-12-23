@@ -14,8 +14,8 @@ struct Pair {
  bool r55;
  std::optional<Adapter> baseline;
  Scratch scratch;
- BankStore banked{&scratch};
- explicit Pair(bool useR55):r55(useR55){if(r55)baseline.emplace(R55);}
+ BankStore banked;
+ explicit Pair(bool useR55,unsigned interval):r55(useR55),banked(&scratch,interval){if(r55)baseline.emplace(R55);}
  void cold(){if(baseline)baseline->cold();banked.cold();}
  int read(unsigned k,Raw& raw){return r55?baseline->read(-1,0,0,k,raw):banked.read(path,k,raw);}
  bool edit(unsigned k,const Raw& raw) {
@@ -33,7 +33,7 @@ struct Pair {
   if(baseline)baseline->counts();
   auto count=[](uint64_t v){return static_cast<unsigned long long>(v);};
   std::printf("%s,%s,%zu,%.3f,%.3f,%.3f,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%llu,%zu,%llu\n",
-   r55?"R55":"R64_bank_index",phase,t.v.size(),t.pct(.5),t.pct(.95),t.pct(1),
+   r55?"R55":banked.interval==8?"R64_delta8":"R64_delta16",phase,t.v.size(),t.pct(.5),t.pct(.95),t.pct(1),
    count(io.opens),count(io.seeks),count(io.reads),count(io.writes),count(io.syncs),
    count(io.readBytes),count(io.writeBytes),count(io.scanned),
    r55?budget():bank64::workingPeak,count(fileBytes()));
@@ -43,9 +43,9 @@ static void checkedRead(Pair& a,const Ref& ref,unsigned key) {
  Raw got={};assert(a.read(key,got)==int(ref.present[key]));
  if(ref.present[key])assert(got==ref.raw[key]);
 }
-static void run(const std::filesystem::path& root,bool useR55) {
- beginCase(root,useR55?"r55":"banked");
- Pair pair(useR55);Ref ref;
+static void run(const std::filesystem::path& root,bool useR55,unsigned interval) {
+ beginCase(root,useR55?"r55":interval==8?"delta8":"delta16");
+ Pair pair(useR55,interval);Ref ref;
  auto keys=order(128,42);
  Times times;clearIO();
  auto edit=[&](unsigned k,unsigned version) {
@@ -169,6 +169,42 @@ static void recoveryTests(const std::filesystem::path& root) {
  assert(separate.read(other,255,got)==1&&got==air);
  std::fprintf(stderr,"PASS boundary keys, explicit air, stale/damaged locator, allocation refusal, 3 creation, 4 append and 48 compaction fault cases\n");
 }
+static void checkpointTests(const std::filesystem::path& root) {
+ beginCase(root,"checkpoint-faults");
+ Scratch scratch;
+ const char* test="/t0/r_4_0_b0.r6b";
+ const unsigned k=255;
+ Raw got;
+ for(unsigned interval:{8U,16U}) {
+  if(platformExists(test))assert(platformRemove(test));
+  BankStore writer(&scratch,interval);
+  for(unsigned i=0;i<interval;++i)assert(writer.append(test,k,makeRaw(k,i)));
+  const Raw old=makeRaw(k,interval-1),next=makeRaw(k,interval);
+  const auto before=contents(test);
+  clearIO();
+  BankStore cold(&scratch,interval);
+  assert(cold.read(test,k,got)==1&&got==old&&io.scanned==interval);
+  for(int kind=0;kind<2;++kind)for(int cut=1;cut<=2;++cut) {
+   fault={};writeBytes(test,before);writer.cold();fault={};
+   if(kind==0)fault.write=cut;else fault.finish=cut;
+   const bool ack=writer.append(test,k,next);
+   fault={};cold.cold();
+   assert(cold.read(test,k,got)==1&&(got==next||(!ack&&got==old)));
+   assert(cold.append(test,k,next));cold.cold();
+   assert(cold.read(test,k,got)==1&&got==next);
+  }
+  // A correctly checksummed frame with a self-link must still fail closed.
+  writeBytes(test,before);cold.cold();
+  assert(cold.read(test,k,got)==1);
+  auto bad=contents(test);
+  const auto head=cold.root.head[k>>6];
+  auto* frame=bad.data()+head;
+  lab::put(frame+12,head);
+  lab::put(frame+8,bank64::frameChecksum(frame,lab::get(frame)));
+  writeBytes(test,bad);cold.cold();assert(cold.read(test,k,got)<0);
+ }
+ std::fprintf(stderr,"PASS 8 checkpoint interruption cases, bank replay bounds at 8/16, self-link rejection\n");
+}
 int main(int argc,char** argv) {
 #ifdef _WIN32
  _set_fmode(_O_BINARY);
@@ -178,10 +214,12 @@ int main(int argc,char** argv) {
  if(std::filesystem::exists(root)){std::fprintf(stderr,"Output directory must not exist\n");return 2;}
  std::filesystem::create_directories(root);initTerrain();
  recoveryTests(root);
+ checkpointTests(root);
  std::puts("layout,phase,samples,p50_us,p95_us,worst_us,opens,seeks,reads,writes,syncs,read_bytes,write_bytes,frames_scanned,modeled_peak_bytes,region_file_bytes");
- run(root,true);
+ run(root,true,8);
  regionstore::invalidateCache();
  std::free(regionstore::cache);regionstore::cache=nullptr;regionstore::cacheCapacity=0;
- run(root,false);
+ run(root,false,8);
+ run(root,false,16);
  return 0;
 }

@@ -13,6 +13,8 @@ This tests a full sparse index per edit as a deliberately simple latency baselin
 
 ## Reproduction
 
+Use the frozen `dbaa7cae670330abacedd2a7297da4bab2f4cf33` commit for R6B1. The [write efficiency follow-up](SOL_R64_WRITE_EFFICIENCY.md) uses the same harness entry point for R6B2.
+
 The R55 comparator calls Luna's actual adapter from commit `218793308d846a9bbc949d608cd052d2e1851787`, based on R55 `a3af8cbc8453c42f171c9679d867a8b5ab9ce20f`. Both use Hills preset 2, seed 2, the first 128 keys from Luna's seed-42 order, and identical generated records and edits. The longer workload rotates banks on each of 4,096 edits. Both paths time durable write plus decoded readback. Each cold batch resets the engine indexes while the host filesystem stays mounted. Four-bank samples perform one lookup per bank. Compaction has one timing sample per format.
 
 ```sh
