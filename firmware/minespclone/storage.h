@@ -98,7 +98,18 @@ static void saveLogFsUsage(size_t& total, size_t& used) {
   if (LittleFS.info(fi)) { total = fi.totalBytes; used = fi.usedBytes; }
 #endif   // desktop build: unknown (0 / 0)
 }
-static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
+static void saveClearDirty(ChunkColumn& col,int sy) {
+#if MINESPCLONE_SAVE_DEBOUNCE
+  if (dirty_save_debounce_enabled && chunkDirty(col,sy) && dirty_batch.count) {
+    if (!--dirty_batch.count) {
+      dirty_batch.draining=false;
+      dirty_batch.retryWait=false;
+    }
+  }
+#endif
+  chunkSetDirty(col,sy,false);
+}
+static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false, int selectedSy = -1) {
   ChunkColumn &col = getRingColumn(cx, cz);
   if (!chunkColumnDirty(col)) return 0;
   if (save_backoff_active) {
@@ -114,11 +125,13 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
     return -1;
   }
 
-  int sy = -1;
-  for (int i=0; i<active_sub_y; ++i) {
-    if (chunkDirty(col,i)) { sy=i; break; }
+  int sy = selectedSy;
+  if (sy < 0) {
+    for (int i=0; i<active_sub_y; ++i) {
+      if (chunkDirty(col,i)) { sy=i; break; }
+    }
   }
-  if (sy < 0) return 0;
+  if (sy < 0 || sy >= active_sub_y || !chunkDirty(col,sy)) return 0;
 
   const int32_t gx=(stream_offset_x>>3)+cx, gz=(stream_offset_z>>3)+cz;
   const int32_t rx=regionstore::regionCoord(gx), rz=regionstore::regionCoord(gz);
@@ -191,7 +204,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false) {
     return 1;
   }
 
-  chunkSetDirty(col,sy,false);
+  saveClearDirty(col,sy);
   const unsigned ratio=(unsigned)storedBytes*100U/256U;
   platformLog("[chunk] saved %ld,%d,%ld region %ld,%ld flash %u B raw 256 B ratio %u%% verify=ok in %lu us\n",
     (long)gx,sy,(long)gz,(long)rx,(long)rz,(unsigned)storedBytes,ratio,
@@ -254,7 +267,7 @@ static bool verifyPendingSave() {
     platformLog("[save] committed older snapshot; retained dirty chunk %ld,%d,%ld\n",(long)pv.gx,(int)pv.sy,(long)pv.gz);
     return true;
   }
-  chunkSetDirty(col,pv.sy,false);
+  saveClearDirty(col,pv.sy);
   platformLog("[chunk] saved %ld,%d,%ld flash %u B raw 256 B ratio %u%% verify=ok (deferred) in %lu us\n",
     (long)pv.gx,(int)pv.sy,(long)pv.gz,(unsigned)pv.storedBytes,(unsigned)pv.storedBytes*100U/256U,
     (unsigned long)(platformMicros()-pv.startedUs));
@@ -290,8 +303,57 @@ static bool serviceDirtySaveQueue(uint32_t nowMs) {
   if (!fs_ready || !subchunk_pool || active_cols_xz<=0) return false;
   if (pending_verify.active) {                      // finish the previous save before starting another
     if ((int32_t)(nowMs - pending_verify.dueMs) < 0) return false;
-    return verifyPendingSave();
+    const bool verified=verifyPendingSave();
+#if MINESPCLONE_SAVE_DEBOUNCE
+    if (dirty_save_debounce_enabled && !verified && dirty_batch.count) {
+      dirty_batch.retryWait=true; dirty_batch.hadFailure=true; dirty_save_last_ms=nowMs;
+    }
+#endif
+    return verified;
   }
+#if MINESPCLONE_SAVE_DEBOUNCE
+  if (dirty_save_debounce_enabled) {
+    // A drain visits each subchunk at most once, then starts a new batch for
+    // any edits that arrived during the drain. Otherwise continuous editing
+    // during delayed verification could cause an append every frame.
+    if (!dirty_batch.count) return false;
+    const unsigned cols=(unsigned)active_cols_xz, layers=(unsigned)active_sub_y;
+    const unsigned total=cols*cols*layers;
+    if (!dirty_batch.draining) {
+      if ((uint32_t)(nowMs-dirty_batch.lastMs)<MINESPCLONE_SAVE_IDLE_MS &&
+          (uint32_t)(nowMs-dirty_batch.firstMs)<MINESPCLONE_SAVE_MAX_DIRTY_MS) return false;
+      dirty_batch.draining=true;
+      dirty_batch.remaining=total;
+      dirty_batch.drainMs=nowMs;
+      dirty_batch.hadFailure=false;
+    }
+    if (dirty_batch.retryWait &&
+        (uint32_t)(nowMs-dirty_save_last_ms)<MINESPCLONE_DIRTY_SAVE_INTERVAL_MS) return false;
+    // One append per service, rotating by subchunk, not just by column.
+    // Physical eviction/shift/Save & Exit bypass the timer synchronously.
+    while (dirty_batch.remaining) {
+      const unsigned index=dirty_batch.cursor%total;
+      dirty_batch.cursor=(index+1U)%total;
+      --dirty_batch.remaining;
+      // Visit stable physical ring positions even if the window shifts.
+      const int cx=(int)(((index/layers)%cols+cols-ring_origin_cx)%cols);
+      const int cz=(int)((index/layers/cols+cols-ring_origin_cz)%cols);
+      const int sy=(int)(index%layers);
+      if (!chunkDirty(getRingColumn(cx,cz),sy)) continue;
+      dirty_save_last_ms=nowMs;
+      const int saved=saveOneDirtySubChunk(cx,cz,true,sy);
+      dirty_batch.retryWait=saved<0;
+      if(saved<0) dirty_batch.hadFailure=true;
+      if (pending_verify.active) pending_verify.dueMs=worldNowMs()+MINESPCLONE_VERIFY_DELAY_MS;
+      return saved>0;
+    }
+    // Failed saves retain the original (expired) deadline. Otherwise every
+    // remaining dirty slab was edited during this pass. Conservatively use the drain's start as its next oldest age.
+    if (!dirty_batch.hadFailure) dirty_batch.firstMs=dirty_batch.drainMs;
+    dirty_batch.draining=false;
+    return false;
+  }
+#endif
   if ((uint32_t)(nowMs-dirty_save_last_ms) < MINESPCLONE_DIRTY_SAVE_INTERVAL_MS) return false;
   {  // V64f (R5): the outgoing edge first; FLASH FULL and the back-off still refuse inside saveOneDirtySubChunk
     int ecx, ecz;

@@ -331,7 +331,7 @@ static void victimSaveFailure() {
       if (d2 > best) { best = d2; bcx = cx; bsy = sy; bcz = cz; }
     }
   CHECK(best > 0);
-  CHECK(worldSetVoxel(bcx * 8, bsy * 8, bcz * 8, BLOCK_STONE, false));  // marks the victim dirty
+  CHECK(worldSetVoxel(bcx * 8, bsy * 8, bcz * 8, BLOCK_PLANKS, false));  // marks the victim dirty
   CHECK((getRingColumn(bcx, bcz).dirty >> bsy) & 1U);
   g_sf_cx = bcx; g_sf_cz = bcz; g_sf_hits = 0;
   bool r[6];
@@ -349,6 +349,10 @@ static void victimSaveFailure() {
 // V64f (R5): off the centre column, the background save queue cleans the edge the next shift drops first, so the
 // shift itself saves nothing; without that preparation the same shift saves the edits synchronously.
 static void edgePresave() {
+  // Speculative pre-save is exclusive to the periodic scheduler.
+#if MINESPCLONE_SAVE_DEBOUNCE
+  const bool oldDebounce=dirty_save_debounce_enabled; dirty_save_debounce_enabled=false;
+#endif
   for (int prepared = 0; prepared < 2; ++prepared) {
     newWorld(0); tick(100);
     const int n = active_cols_xz, mid = n / 2, e = n - 1;   // player heads for -X: the +X edge goes out
@@ -376,6 +380,9 @@ static void edgePresave() {
     if (prepared) { CHECK(res_edge_presaves - pre0 == 2); CHECK(res_shift_saves == shift0); }
     else CHECK(res_shift_saves - shift0 == 2);
   }
+#if MINESPCLONE_SAVE_DEBOUNCE
+  dirty_save_debounce_enabled=oldDebounce;
+#endif
 }
 
 // Genuine pool exhaustion must still evict, and must still respect the edit reserve.
