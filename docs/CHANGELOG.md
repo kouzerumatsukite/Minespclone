@@ -1,3 +1,8 @@
+# V64dh — Remote and Flasher page headers match the shared theme
+**Timestamp:** 2026-12-23 09:32 WITA (UTC+08:00)
+web/remote.html and web/flasher.html headers; remote.html header used unstyled top-bar/brand classes; now uses the shared topbar/title-group markup like the other pages. Both pages also drop their max-width cap and fill the window. Checked in a headless browser screenshot only.
+Details: [V64dh_web-page-headers.md](version_history/V64dh_web-page-headers.md)
+
 # V64dg — MAP-TREE.md rebuild uses clang headers matching libclang
 **Timestamp:** 2026-12-22 22:58 WITA (UTC+08:00)
 The merge workflow's MAP-TREE.md step failed on V64df because the runner's clang 21 headers don't parse with libclang 18; symbol_deps.py now picks the clang headers of libclang's own major version, and the workflow installs that clang when missing.
