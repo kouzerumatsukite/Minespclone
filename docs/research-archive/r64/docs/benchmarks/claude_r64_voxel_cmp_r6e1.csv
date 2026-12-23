@@ -1,0 +1,2 @@
+layout,mode,seeds,ops_per_seed,streams_pass,streams_fail,voxels_compared,first_failing_seed,empty_compact_true,empty_compact_false,first_failure
+R6E1,none,60,600,60,0,1328021504,0,0,4,""

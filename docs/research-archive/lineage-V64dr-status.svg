@@ -1,0 +1,222 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="2310" height="1940" viewBox="0 0 2310 1940">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#101827"/><stop offset="1" stop-color="#192936"/></linearGradient>
+<marker id="arrgreen" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6de0b4"/></marker>
+<marker id="arrblue" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#8bbaff"/></marker>
+<marker id="arramber" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ffcb7a"/></marker>
+<marker id="arrgray" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#92a4bb"/></marker>
+<marker id="arrpurple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#d2abff"/></marker>
+<marker id="arrred" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#ff9eac"/></marker>
+</defs>
+<rect x="0" y="0" width="2310" height="1940" rx="26" fill="url(#bg)"/>
+<text x="42" y="56" font-family="DejaVu Sans, sans-serif" font-size="42" font-weight="700" text-anchor="start" fill="#e9f1fb">Minespclone · Project lineage within one day</text>
+<text x="43" y="89" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="400" text-anchor="start" fill="#a9bfd4">Actual Git ancestry • 23 Dec 2026, 14:05 WITA • V64cx → V64dr • selected commits, not every commit</text>
+<rect x="26" y="115" width="2258" height="1025" rx="20" fill="#0e1725" fill-opacity=".43" stroke="#304359" stroke-width="1.8"/>
+<text x="48" y="149" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#b3c7db">01   EARLIER ENGINE WORK + R64 EXPLORATION</text>
+<text x="164" y="183" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">VISIBILITY</text>
+<text x="520" y="183" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">MAIN / RELEASES</text>
+<text x="900" y="183" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">TALL WORLD #140</text>
+<text x="1290" y="183" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">R64 CANDIDATES</text>
+<text x="1700" y="183" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">SOL / R6E1</text>
+<text x="2090" y="183" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">LUNA / CLAUDE</text>
+<path d="M520,280 L520,354" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#arrgreen)"/>
+<text x="535" y="324" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">V64cy–dd</text>
+<path d="M520,434 L520,508" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#arrgreen)"/>
+<text x="535" y="478" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">V64df–dk</text>
+<path d="M520,588 L520,697" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M520,777 L520,802" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M520,882 L520,907" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#arrgreen)"/>
+<text x="536" y="902" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">#169</text>
+<path d="M520,987 L520,1012" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#arrgreen)"/>
+<text x="536" y="1007" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">#171</text>
+<path d="M365,239 L167,239 L167,294" stroke="#8bbaff" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrblue)"/>
+<path d="M167,374 L167,443" stroke="#8bbaff" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrblue)"/>
+<path d="M675,239 L900,239 L900,294" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="794" y="231" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">fork</text>
+<path d="M900,374 L900,443" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M675,394 L706,394 L706,483 L745,483" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="684" y="384" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">merge</text>
+<path d="M900,523 L900,588" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M675,548 L706,548 L706,628 L745,628" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="684" y="538" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">merge</text>
+<path d="M900,668 L900,697" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M745,737 L675,737" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="688" y="724" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">merge</text>
+<path d="M1055,334 L1125,334" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arramber)"/>
+<text x="1065" y="323" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#ffcb7a">fork</text>
+<path d="M1285,374 L1285,407" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arramber)"/>
+<path d="M1285,487 L1285,545" stroke="#ff9eac" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrred)"/>
+<path d="M1285,625 L1285,650" stroke="#ff9eac" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrred)"/>
+<path d="M1285,730 L1285,755" stroke="#ff9eac" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrred)"/>
+<path d="M1285,835 L1285,923" stroke="#ff9eac" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrred)"/>
+<text x="1300" y="882" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#ff9eac">old project branch</text>
+<path d="M1445,447 L1696,447 L1696,486" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#arramber)"/>
+<text x="1590" y="438" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#ffcb7a">5 survey commits</text>
+<path d="M1696,566 L1696,598" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arramber)"/>
+<path d="M1696,678 L1696,710" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arramber)"/>
+<path d="M1696,790 L1696,822" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arramber)"/>
+<path d="M1857,526 L2094,526 L2094,598" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="10 8" marker-end="url(#arramber)"/>
+<text x="1944" y="514" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#ffcb7a">2 latency reruns</text>
+<path d="M1530,862 L1493,862 L1493,963 L1445,963" stroke="#ffcb7a" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arramber)"/>
+<text x="1460" y="950" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#ffcb7a">merge</text>
+<path d="M1285,1003 L1285,1032" stroke="#ff9eac" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrred)"/>
+<rect x="365" y="200" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="231" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">V64cx · main</text>
+<text x="381" y="256" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">1ffbe7d</text>
+<rect x="365" y="354" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="385" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">V64de · main</text>
+<text x="381" y="410" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">f1c231c</text>
+<rect x="365" y="508" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="539" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">V64dl · main</text>
+<text x="381" y="564" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">f2d155c</text>
+<rect x="365" y="697" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="728" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">#140 merge</text>
+<text x="381" y="753" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">f62a526</text>
+<rect x="365" y="802" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="833" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">V64dm · main</text>
+<text x="381" y="858" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">de20616 · tall worlds</text>
+<rect x="365" y="907" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="938" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">V64dn · main</text>
+<text x="381" y="963" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">423dc13 · lava + night</text>
+<rect x="365" y="1012" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="1043" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">V64do · main</text>
+<text x="381" y="1068" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">b5ee80b · IRAM fix</text>
+<rect x="32" y="294" width="270" height="80" rx="15" fill="#233953" stroke="#8bbaff" stroke-width="2.5"/>
+<text x="48" y="325" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start" fill="#e9f1fb">#136 visibility slabs</text>
+<text x="48" y="350" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">ce33b1f · draft</text>
+<rect x="32" y="443" width="270" height="80" rx="15" fill="#233953" stroke="#8bbaff" stroke-width="2.5"/>
+<text x="48" y="474" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="start" fill="#e9f1fb">#138 bounded restore</text>
+<text x="48" y="499" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">2018f5d · draft</text>
+<rect x="745" y="294" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="761" y="325" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">a3af8cb · tall proto</text>
+<text x="761" y="350" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Original fork on V64cx</text>
+<rect x="745" y="443" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="761" y="474" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">886d413 · tall #140</text>
+<text x="761" y="499" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Integrated main V64de</text>
+<rect x="745" y="588" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="761" y="619" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#e9f1fb">148550a · power cuts</text>
+<text x="761" y="644" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Integrated main V64dl</text>
+<rect x="745" y="697" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="761" y="728" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">02dffc0 · V9 + UI</text>
+<text x="761" y="753" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Tall #140 final head</text>
+<rect x="1125" y="294" width="320" height="80" rx="15" fill="#42382c" stroke="#ffcb7a" stroke-width="2.5"/>
+<text x="1141" y="325" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">2187933 · sorted R64</text>
+<text x="1141" y="350" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Bench on tall prototype</text>
+<rect x="1125" y="407" width="320" height="80" rx="15" fill="#42382c" stroke="#ffcb7a" stroke-width="2.5"/>
+<text x="1141" y="438" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">dbaa7ca · bank-local</text>
+<text x="1141" y="463" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Sol #151</text>
+<rect x="1125" y="545" width="320" height="80" rx="15" fill="#482e37" stroke="#ff9eac" stroke-width="2.5"/>
+<text x="1141" y="576" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">68da71c · R6T1</text>
+<text x="1141" y="601" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">#166 · CLOSED / not merged</text>
+<rect x="1125" y="650" width="320" height="80" rx="15" fill="#482e37" stroke="#ff9eac" stroke-width="2.5"/>
+<text x="1141" y="681" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">530fde9 · R6C1</text>
+<text x="1141" y="706" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Rejected: lost ACK edits</text>
+<rect x="1125" y="755" width="320" height="80" rx="15" fill="#25323d" stroke="#92a4bb" stroke-width="2.5"/>
+<text x="1141" y="786" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">f39fc70 · R6C2</text>
+<text x="1141" y="811" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Paused WIP on #170 branch</text>
+<rect x="1125" y="923" width="320" height="80" rx="15" fill="#482e37" stroke="#ff9eac" stroke-width="2.5"/>
+<text x="1141" y="954" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="700" text-anchor="start" fill="#e9f1fb">5ee25b5 · hardened R6E1</text>
+<text x="1141" y="979" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Research merge, not main</text>
+<rect x="1125" y="1032" width="320" height="80" rx="15" fill="#482e37" stroke="#ff9eac" stroke-width="2.5"/>
+<text x="1141" y="1063" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">57f703e · verifier</text>
+<text x="1141" y="1088" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">#170 · CLOSED / not merged</text>
+<rect x="1530" y="486" width="327" height="80" rx="15" fill="#42382c" stroke="#ffcb7a" stroke-width="2.5"/>
+<text x="1546" y="517" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">952e38d · survey</text>
+<text x="1546" y="542" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Five benchmark commits</text>
+<rect x="1530" y="598" width="327" height="80" rx="15" fill="#42382c" stroke="#ffcb7a" stroke-width="2.5"/>
+<text x="1546" y="629" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">f4621ef · Sol R6E1</text>
+<text x="1546" y="654" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Append-only EOF checkpoints</text>
+<rect x="1530" y="710" width="327" height="80" rx="15" fill="#42382c" stroke="#ffcb7a" stroke-width="2.5"/>
+<text x="1546" y="741" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">67c1d5f · fixture</text>
+<text x="1546" y="766" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Sol branch head</text>
+<rect x="1530" y="822" width="327" height="80" rx="15" fill="#42382c" stroke="#ffcb7a" stroke-width="2.5"/>
+<text x="1546" y="853" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">28da383 · hardening</text>
+<text x="1546" y="878" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Trim guard + resource faults</text>
+<rect x="1927" y="598" width="334" height="80" rx="15" fill="#42382c" stroke="#ffcb7a" stroke-width="2.5"/>
+<text x="1943" y="629" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">025f9b1 · #156</text>
+<text x="1943" y="654" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Flash latency rerun · unmerged</text>
+<rect x="1530" y="950" width="732" height="143" rx="17" fill="#162532" stroke="#ff9eac" stroke-width="2"/>
+<text x="1548" y="981" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#ff9eac">R64 PRs closed, evidence retained</text>
+<text x="1548" y="1010" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">#166 and #170 closed unmerged at 13:49 WITA.</text>
+<text x="1548" y="1035" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">2,385 R6E1 emulator cut tests passed; truncation ambiguity remains.</text>
+<text x="1548" y="1060" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">R55 stays the production format.</text>
+<rect x="26" y="1170" width="2258" height="716" rx="20" fill="#0e1725" fill-opacity=".52" stroke="#304359" stroke-width="1.8"/>
+<text x="48" y="1205" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#b3c7db">02   NEW RESEARCH</text>
+<text x="1135" y="1205" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#b3c7db">R55 • air-region skip • checkpoints • V64dr recovery</text>
+<text x="169" y="1239" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">Y-SWEEP</text>
+<text x="520" y="1239" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">MAIN / RELEASES</text>
+<text x="920" y="1239" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">R55 LIVE BATCH</text>
+<text x="1370" y="1239" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">NEW CHECKPOINT WORK</text>
+<text x="1970" y="1239" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="700" text-anchor="middle" fill="#97abc1">MEASURED FINDINGS</text>
+<path d="M520,1092 L520,1152 L345,1152 L345,1278 L520,1278 L520,1290" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M365,1052 L315,1052 L315,1278 L165,1278 L165,1290" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="38" y="1140" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">fork from V64do</text>
+<path d="M675,1052 L714,1052 L714,1278 L915,1278 L915,1290" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="753" y="1139" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">fork from V64do</text>
+<path d="M295,1330 L365,1330" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="308" y="1320" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">#174</text>
+<path d="M520,1370 L520,1490" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M520,1570 L520,1680" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M520,1760 L520,1777" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M915,1370 L915,1390" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M915,1470 L915,1490" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M760,1330 L736,1330 L736,1515 L760,1515" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<path d="M760,1543 L675,1543" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="690" y="1534" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">#172</text>
+<path d="M1070,1430 L1370,1430 L1370,1490" stroke="#d2abff" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrpurple)"/>
+<text x="1120" y="1420" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#d2abff">fork from #173 head</text>
+<path d="M1370,1570 L1370,1598" stroke="#d2abff" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrpurple)"/>
+<path d="M675,1560 L700,1560 L700,1630 L760,1630" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="705" y="1620" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">fork</text>
+<path d="M760,1660 L725,1660 L725,1720 L675,1720" stroke="#6de0b4" stroke-width="3.7" fill="none" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrgreen)"/>
+<text x="733" y="1710" font-family="DejaVu Sans, sans-serif" font-size="17" font-weight="600" text-anchor="start" fill="#6de0b4">#175</text>
+<rect x="32" y="1290" width="263" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="48" y="1321" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start" fill="#e9f1fb">5deb10c · Y-Sweep</text>
+<text x="48" y="1346" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Proved-air region jumps</text>
+<rect x="365" y="1290" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="1321" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">#174 merge</text>
+<text x="381" y="1346" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">23a0fac · Y-Sweep research</text>
+<rect x="365" y="1490" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="1521" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">#172 merge</text>
+<text x="381" y="1546" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">5f7df19 · R55 stack to main</text>
+<rect x="365" y="1680" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="1711" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">#175 merge</text>
+<text x="381" y="1736" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">a6219d5 · fragment repair</text>
+<rect x="365" y="1777" width="310" height="82" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="381" y="1808" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">V64dr · main</text>
+<text x="381" y="1833" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">6aeb5f2 · dp + dq + dr</text>
+<rect x="760" y="1290" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="776" y="1321" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">db5b9f8 · R55 reads</text>
+<text x="776" y="1346" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">#172 research seed</text>
+<rect x="760" y="1390" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="776" y="1421" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">e1f7633 · live batch</text>
+<text x="776" y="1446" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">#173 opt-in streamer</text>
+<rect x="760" y="1490" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="776" y="1521" font-family="DejaVu Sans, sans-serif" font-size="21" font-weight="700" text-anchor="start" fill="#e9f1fb">2923dd2 · #173 merge</text>
+<text x="776" y="1546" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Into #172 branch first</text>
+<rect x="760" y="1600" width="310" height="80" rx="15" fill="#163b36" stroke="#6de0b4" stroke-width="2.5"/>
+<text x="776" y="1631" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">93dbc9e · fix</text>
+<text x="776" y="1656" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Changelog YAML headers</text>
+<rect x="1190" y="1490" width="360" height="80" rx="15" fill="#352c4c" stroke="#d2abff" stroke-width="2.5"/>
+<text x="1206" y="1521" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="700" text-anchor="start" fill="#e9f1fb">6fd144c · segment model</text>
+<text x="1206" y="1546" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">4 KiB sorted adaptive checkpoints</text>
+<rect x="1190" y="1598" width="360" height="80" rx="15" fill="#352c4c" stroke="#d2abff" stroke-width="2.5"/>
+<text x="1206" y="1629" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#e9f1fb">6e358f5 · fragment fix</text>
+<text x="1206" y="1654" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#c4d3e3">Research branch · not merged</text>
+<rect x="1630" y="1290" width="620" height="198" rx="17" fill="#162532" stroke="#6de0b4" stroke-width="2"/>
+<text x="1648" y="1321" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#6de0b4">R55 + renderer experiments</text>
+<text x="1648" y="1350" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">#173: 160 paired NoSDK frames match.</text>
+<text x="1648" y="1375" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">32-block stream median 75.9 → 46.9 ms.</text>
+<text x="1648" y="1400" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">#174: 437 native frames match.</text>
+<text x="1648" y="1425" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">Air-gap Y-Sweep render 32.3 → 28.7 ms.</text>
+<text x="1648" y="1450" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">Both compiled opt-in; defaults unchanged.</text>
+<rect x="1630" y="1520" width="620" height="147" rx="17" fill="#162532" stroke="#d2abff" stroke-width="2"/>
+<text x="1648" y="1551" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#d2abff">Checkpoint model only</text>
+<text x="1648" y="1580" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">4 KiB aligned, 8 hot keys: ~2% overhead.</text>
+<text x="1648" y="1605" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">64 hot keys: ~4.53% (byte-adaptive).</text>
+<text x="1648" y="1630" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">Next: real LittleFS + recovery tests.</text>
+<rect x="760" y="1720" width="1490" height="115" rx="17" fill="#162532" stroke="#6de0b4" stroke-width="2"/>
+<text x="778" y="1751" font-family="DejaVu Sans, sans-serif" font-size="23" font-weight="700" text-anchor="start" fill="#6de0b4">V64dr version recovery succeeded</text>
+<text x="778" y="1780" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">Three research fragments assigned V64dp, V64dq and V64dr in one workflow commit.</text>
+<text x="778" y="1805" font-family="DejaVu Sans, sans-serif" font-size="19" font-weight="400" text-anchor="start" fill="#d5e0ed">No production storage format replaced; experiments remain opt-in.</text>
+<text x="44" y="1915" font-family="DejaVu Sans, sans-serif" font-size="18" font-weight="400" text-anchor="start" fill="#aebfd1">Green: merged · Red: closed-unmerged / rejected · Gray: paused · Amber: separate unmerged research · Blue: open drafts · Purple: new research branch · Dashed: omitted commits</text>
+</svg>

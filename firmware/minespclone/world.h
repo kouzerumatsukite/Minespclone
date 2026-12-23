@@ -88,6 +88,33 @@ static inline uint32_t worldNowMs() {
 #endif
   return millis();
 }
+// Default idle-timeout scheduler; compile with 0 for the periodic queue.
+#ifndef MINESPCLONE_SAVE_DEBOUNCE
+#define MINESPCLONE_SAVE_DEBOUNCE 1
+#endif
+#if MINESPCLONE_SAVE_DEBOUNCE
+#ifndef MINESPCLONE_SAVE_IDLE_MS
+#define MINESPCLONE_SAVE_IDLE_MS 2000UL
+#endif
+#ifndef MINESPCLONE_SAVE_MAX_DIRTY_MS
+#define MINESPCLONE_SAVE_MAX_DIRTY_MS 10000UL
+#endif
+struct DirtySaveBatch {
+  uint32_t firstMs, lastMs, count, cursor, remaining, drainMs;
+  bool draining, retryWait, hadFailure;
+};
+static DirtySaveBatch dirty_batch={};
+static bool dirty_save_debounce_enabled=true; // controlled A/B probe; no new config field
+static void dirtyBatchEdited(ChunkColumn& col,int sy) {
+  if (!dirty_batch.count) {
+    dirty_batch.firstMs=worldNowMs();
+    dirty_batch.draining=false;
+    dirty_batch.retryWait=false;
+  }
+  if (!chunkDirty(col,sy)) ++dirty_batch.count;
+  dirty_batch.lastMs=worldNowMs();
+}
+#endif
 static inline uint32_t worldFreeHeap() {
 #ifdef MINESPCLONE_TEST_HOOKS
   if (g_test_heap_hook) return g_test_heap_hook();
@@ -1136,6 +1163,10 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   if(!allocated && id==BLOCK_AIR) return true;
   RawSubChunk raw={};
   if(allocated) chunkUnpack(col,sy,raw.voxels);
+#if MINESPCLONE_SAVE_DEBOUNCE
+  if (dirty_save_debounce_enabled && !reserve_guard &&
+      subchunkGetVoxel(&raw,x&7,y&7,z&7)==id) return true;
+#endif
   subchunkSetVoxelRaw(&raw,x&7,y&7,z&7,id);
   subchunkRebuildPyramid(&raw);
   if(!raw.l3) {
@@ -1161,7 +1192,12 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
     chunkSetNonempty(col,sy,true);
     chunkSetSubChunkResidency(col,sy,SUBCHUNK_RESIDENT_DATA);
   }
-  if(!reserve_guard)chunkSetDirty(col,sy,true);
+  if(!reserve_guard) {
+#if MINESPCLONE_SAVE_DEBOUNCE
+    if (dirty_save_debounce_enabled) dirtyBatchEdited(col,sy);
+#endif
+    chunkSetDirty(col,sy,true);
+  }
   return true;
 }
 
@@ -2256,6 +2292,9 @@ static void worldInstallWindow(void *memory, int cols) {
   resGuardSync();   // V64cb: load guard tables follow the window size
 }
 static void worldReleaseWindow() {
+#if MINESPCLONE_SAVE_DEBOUNCE
+  dirty_batch={}; pending_verify={};
+#endif
   worldFreeWindow(world_window_memory); world_window_memory=nullptr; world_window_capacity=0;
   world_cols=nullptr; world_fail=nullptr; world_cone=nullptr;
   res_col_sum=nullptr; res_first_unknown=nullptr;
@@ -2461,6 +2500,9 @@ static bool resetPoolAndGrid() {
 
   poolResetFree();
   worldPoolDiagReset();
+#if MINESPCLONE_SAVE_DEBOUNCE
+  dirty_batch={}; pending_verify={};
+#endif
   for(size_t i=0;i<window_columns*world_window_banks;++i) {
     world_cols[i]=ChunkColumn{};
     for(int sy=0;sy<4;++sy)world_cols[i].slot_idx[sy]=INVALID_SLOT;

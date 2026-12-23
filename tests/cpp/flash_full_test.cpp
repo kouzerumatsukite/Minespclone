@@ -46,7 +46,7 @@ int main() {
 
   // 1. Gameplay save with free flash under the floor: refused before touching flash, flash-full mode on, edit kept.
   freshWorld();
-  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_STONE, false));
+  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_GLASS, false));
   int cx, cz, sy; findDirty(cx, cz, sy); CHECK(cx >= 0);
   const uint32_t before = duSaves();
   setFree(20 * 1024);
@@ -65,9 +65,9 @@ int main() {
 
   // 3. Quit save while in flash-full mode: allowed below the floor, pre-compacts, saves and clears the mode.
   freshWorld();
-  CHECK(worldSetVoxel(4 * 8 + 2, 8 + 2, 4 * 8 + 2, BLOCK_DIRT, false));
+  CHECK(worldSetVoxel(4 * 8 + 2, 8 + 2, 4 * 8 + 2, BLOCK_PLANKS, false));
   CHECK(saveFullWorldStateToFlash(false));            // first save creates overlays and meta
-  CHECK(worldSetVoxel(4 * 8 + 3, 8 + 3, 4 * 8 + 3, BLOCK_DIRT, false));
+  CHECK(worldSetVoxel(4 * 8 + 3, 8 + 3, 4 * 8 + 3, BLOCK_PLANKS, false));
   setFree(40 * 1024);
   save_flash_full = true;
   CHECK(saveFullWorldStateToFlash(true));

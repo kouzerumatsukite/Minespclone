@@ -25,6 +25,10 @@ setup() {
   printf '# DEVELOPMENT\n\n- **Last updated:** 2026-12-17 18:12 WITA (UTC+08:00)\n- **Version:** **V63ia** (V63hz + grey; V63hz: pages)\n- **Hardware:** x\n' > "$T/r/docs/DEVELOPMENT.md"
   printf '# V63ia — Grey\n**Timestamp:** t\nold\n\n' > "$T/r/docs/CHANGELOG.md"
   printf '// VNEXT: new thing\n<script src="a.js?v=VNEXT"></script>\n' > "$T/r/web/page.html"
+  mkdir -p "$T/r/docs/research-archive/visibility/history"
+  printf 'Historical evidence: literal VNEXT, do not rewrite.\n' > "$T/r/docs/research-archive/visibility/history/prior.md"
+  cp "$T/r/docs/research-archive/visibility/history/prior.md" "$T/archive-original.md"
+
 }
 frag() { printf -- '---\ntitle: %s\nsummary: %s\n%s---\nBody of %s, VNEXT here.\n' "$2" "sum $2" "${3:-}" "$2" > "$T/r/docs/changes/$1.md"; }
 
@@ -43,6 +47,7 @@ grep -q 'V63ib: new thing' "$T/r/web/page.html" && grep -q 'a.js?v=V63ib' "$T/r/
 [ ! -e "$T/r/docs/changes/one.md" ] || fail "fragment not removed"
 [ -e "$T/r/docs/changes/README.md" ] || fail "README removed"
 grep -q VNEXT "$T/r/docs/changes/README.md" || fail "README placeholder text replaced"
+cmp -s "$T/archive-original.md" "$T/r/docs/research-archive/visibility/history/prior.md" || fail "archived evidence was rewritten"
 python3 "$T/r/tools/release_bump.py" | grep -q "nothing to do" || fail "second run not a no-op"
 echo "[release_bump_test] one fragment ok"
 
