@@ -503,6 +503,17 @@ static inline void platformFileFlush(PlatformFile& f,const char* path=nullptr) {
   f.flush();
   MinespcloneDiag::endStorageOperation(token,1U); // File::flush() exposes no status on this core.
 }
+#if defined(MINESPCLONE_R55_RETAIN_WRITES) && MINESPCLONE_R55_RETAIN_WRITES
+#if !defined(MINESPCLONE_NOSDK)
+#error "Retained R55 writes need a status-returning NoSDK sync backend"
+#endif
+static inline bool platformFileSyncChecked(PlatformFile& f,const char* path=nullptr) {
+  const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_FLUSH,0,path);
+  const bool ok=f.syncChecked();
+  MinespcloneDiag::endStorageOperation(token,ok?1U:MinespcloneDiag::STORAGE_RESULT_ERROR);
+  return ok;
+}
+#endif
 static inline void platformFileClose(PlatformFile& f,const char* path=nullptr) {
   const uint32_t token=MinespcloneDiag::beginStorageOperation(MinespcloneDiag::STORAGE_OP_CLOSE,0,path);
   f.close();

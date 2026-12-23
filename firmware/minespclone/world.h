@@ -1221,6 +1221,9 @@ static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,in
 // but metadata commit and region compaction still need the player/world scalars.
 static void worldReleaseWindow();
 static void releaseWorldMemoryAfterSave() {
+#if MINESPCLONE_R55_RETAIN_WRITES
+  regionstore::closeWriteHandles();
+#endif
 #ifdef MINESPCLONE_YSWEEP_REGION_PROOF
   ++ysweep_region_revision;
 #endif
@@ -2495,6 +2498,9 @@ static bool worldPreloadSpawnWithRetry(const char* source, const char* retrySour
 }
 
 static bool initNewWorld() {
+#if MINESPCLONE_R55_RETAIN_WRITES
+  regionstore::invalidateCache();
+#endif
   world_chunks_frozen=false;
   if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
   if(!validWorldHeight(cfg.world_h)||cfg.world_slot>=6)return false;
@@ -2549,6 +2555,9 @@ static bool initNewWorld() {
 }
 
 static bool continueSavedWorld(bool restore_scene_window) {
+#if MINESPCLONE_R55_RETAIN_WRITES
+  regionstore::invalidateCache();
+#endif
   world_chunks_frozen=false;
   SavedWorldMeta meta={};
   if(!readSavedWorldMeta(meta)) {
@@ -2653,6 +2662,10 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
 static bool shiftWorldRing(int dcx, int dcz) {
   const uint32_t t0 = platformMicros();
   const bool ok = shiftWorldRingImpl(dcx, dcz);
+#if MINESPCLONE_R55_RETAIN_WRITES
+  if(ok)regionstore::closeWriteOutside(stream_offset_x>>3,stream_offset_z>>3,
+      (stream_offset_x>>3)+active_cols_xz-1,(stream_offset_z>>3)+active_cols_xz-1);
+#endif
   worldStallNote(STALL_SHIFT, platformMicros()-t0, dcx, dcz);
   return ok;
 }

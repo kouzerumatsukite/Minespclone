@@ -1214,6 +1214,9 @@ static void menuEraseAndRestart(uint8_t level) {
   EEPROM.commit();
   if (fs_ready) {
     if (level == 3) {
+#if MINESPCLONE_R55_RETAIN_WRITES
+      regionstore::invalidateCache();
+#endif
       LittleFS.end();
       const bool ok = LittleFS.format();
       if (ok) platformSerialPrintf("[UI] LittleFS format done\n"); else platformSerialPrintf("[UI] LittleFS format FAILED\n");
