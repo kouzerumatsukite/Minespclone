@@ -1,1 +1,0 @@
-- 2026-12-23 13:29 WITA (UTC+08:00): opt-in R55 two-key live streaming research, measured on actual ESP8266 NoSDK LittleFS in ESPemu; defaults and R55 on-disk format unchanged. Documented 256 B versus 4 KiB checkpoint byte-accounting model.

@@ -1,3 +1,18 @@
+# V64dr — Research Y-Sweep proven-air 32-cube region jumps
+**Timestamp:** 2026-12-23 13:58 WITA (UTC+08:00)
+Opt-in 32-cube air-region skipping with exact pixel and unknown-demand parity and actual ESPemu NoSDK timings; production defaults unchanged.
+Details: [V64dr_ysweep-air-region-research.md](version_history/V64dr_ysweep-air-region-research.md)
+
+# V64dq — Research opt-in live R55 read batching
+**Timestamp:** 2026-12-23 13:58 WITA (UTC+08:00)
+Two-key live streaming prototype reduces measured ESPemu NoSDK streaming time; ordinary stream budget and R55 disk format unchanged.
+Details: [V64dq_r55-live-experiment.md](version_history/V64dq_r55-live-experiment.md)
+
+# V64dp — Research R55 same-bank batched reads
+**Timestamp:** 2026-12-23 13:58 WITA (UTC+08:00)
+Measure a read-only four-key batch prototype with the existing R55 disk layout and NoSDK LittleFS; production loading stays unchanged.
+Details: [V64dp_r55-batch-research.md](version_history/V64dp_r55-batch-research.md)
+
 # V64do — Keep night shading within ESP8266 Arduino IRAM
 **Timestamp:** 2026-12-23 11:51 WITA (UTC+08:00)
 Precompute day/night palette on mode changes and keep the shared cloud fade lookup in flash on the tight Arduino ESP8266 target; preserve night rendering and lava brightness.

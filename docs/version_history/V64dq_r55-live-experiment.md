@@ -1,0 +1,5 @@
+# V64dq — Research opt-in live R55 read batching
+
+**Timestamp:** 2026-12-23 13:58 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
+2026-12-23 13:29 WITA (UTC+08:00): see [R55_LIVE_BATCH.md](../R55_LIVE_BATCH.md) for the 160 paired frame comparisons, peak heap measurements, regression tests and the 256 B versus 4 KiB checkpoint byte-accounting model. The experimental feature remains compile/runtime opt-in.
