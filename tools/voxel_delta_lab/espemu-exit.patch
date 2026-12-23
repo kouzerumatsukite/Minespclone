@@ -1,0 +1,13 @@
+diff --git a/src/main.c b/src/main.c
+index 2b66216..e96122b 100644
+--- a/src/main.c
++++ b/src/main.c
+@@ -1224,7 +1224,7 @@ void host_service(void)
+     if (profile_path) prof_sample(C.waiting ? 1 : C.pc);
+     if (script_i < script_n) run_script();
+     if (max_vsec > 0 && total_us() >= (uint64_t)(max_vsec * 1e6)) longjmp(E.reset_jmp, RJ_QUIT);
+-    if (until_loops && E.loop_total >= until_loops) longjmp(E.reset_jmp, RJ_QUIT);
++    if (until_loops && E.loop_total >= until_loops) { flush_uart(); save_flash(); fflush(NULL); exit(0); }
+ #ifdef __EMSCRIPTEN__
+     static uint64_t last_pins_ns = 0;
+     if (pins_dirty && watch_pins && nowns - last_pins_ns >= 20000000ull) {
