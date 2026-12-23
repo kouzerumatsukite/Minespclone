@@ -41,11 +41,9 @@ static inline bool platformFileTruncate(PlatformFile& f,uint32_t n,const char* =
 static inline void platformFileFlush(PlatformFile& f,const char* =nullptr) {f.file.flush();}
 static inline void platformFileClose(PlatformFile& f,const char* =nullptr) {f.file.close();}
 static inline bool platformFinishWrite(PlatformFile& f,const char* =nullptr) {
-  if(!f)return false;#ifdef SOL_EOF_CHECKED_SYNC
-  return f.file.finishChecked();
-#else
-  f.file.flush();f.file.close();return true;
-#endif
+  if(!f)return false;
+  if(pcCheckedSync)return f.file.finishChecked();
+  f.file.flush();f.file.close();return true; // as device_platform.h: the sync result is ignored
 }
 static inline bool platformExists(const char* p){return LittleFS.exists(p);}
 static inline void platformMkdir(const char* p){LittleFS.mkdir(p);}
