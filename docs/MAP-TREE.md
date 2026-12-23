@@ -1,12 +1,12 @@
 # Code map tree
 
-Generated 2026-12-23 10:27:19 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `3276b1a574cb` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-23 10:54:07 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `4910d60b1238` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
-- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1781 function bodies, 24696 edges, 81 indirect and 29 template-dependent calls left unresolved, 245 `#if` ranges not taken.
-- `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 686 function bodies, 9791 edges, 63 indirect and 29 template-dependent calls left unresolved, 102 `#if` ranges not taken.
-- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 1948 function bodies, 25572 edges, 78 indirect and 32 template-dependent calls left unresolved, 249 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/device_oled_2bit_impl.h:424, firmware/minespclone/device_oled_2bit_impl.h:425, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
+- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1812 function bodies, 24986 edges, 84 indirect and 41 template-dependent calls left unresolved, 246 `#if` ranges not taken.
+- `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 718 function bodies, 10042 edges, 65 indirect and 46 template-dependent calls left unresolved, 102 `#if` ranges not taken.
+- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 1979 function bodies, 25862 edges, 81 indirect and 44 template-dependent calls left unresolved, 250 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/device_oled_2bit_impl.h:424, firmware/minespclone/device_oled_2bit_impl.h:425, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
 
 Line format: `name` :line, then **calls** (direct), **reads** / **writes** (globals), **takes address** (function pointers or globals passed by pointer), **indirect** (calls through a pointer, not followed), **template calls** (member calls inside a template that Clang resolves only per instantiation) and **called by**. For a global: **read by**, **written by**, **address taken by**. A tag such as [lab] lists the configurations a symbol exists in, when not all of them; code behind `#if` branches that no configuration takes (ESP32, the Arduino cores) is not here, and the file heading counts those branches. Locals, parameters, struct fields and macros are left out; `python3 tools/symbol_deps.py query` shows them. Lists longer than 24 names are cut; the query command gives the rest. Test harness and mock files (tests/, tools/) appear only as callers.
 
@@ -33,27 +33,27 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `malloc` :41 [lab] — **reads** arena, small_arena, small_used, used · **writes** small_used, used · **called by** edgeBegin, operator new[], regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::compactWorld, texelCacheApply, worldInternalAllocate
 - `free` :47 [lab] — **reads** arena, small_arena · **writes** small_used, used · **called by** edgeRelease, fsRelease, regionstore::CompactWorkspaceLease::~CompactWorkspaceLease, regionstore::compactWorld, releaseWorldMemoryAfterSave, resetPoolAndGrid, texelCacheApply, tryAllocatePoolBuffer, worldRegrowPoolForSpawn
 - `operator new[]` :52 [esp8266,lab] — **calls** malloc
-- `snprintf` :55 [lab] — **calls** __builtin_va_end, __builtin_va_start · **takes address** snprintf::(lambda at /home/runner/work/Minespclone/Minespclone/engine/simulator.cpp:55:131)::operator() · **called by** deleteSavedWorldSlot, getMetaFilePath, readSavedWorldMeta, regionstore::compactOneRegion, regionstore::path, saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveOneDirtySubChunk, saveProgressRefresh, writeSavedWorldMetaAtomic
+- `snprintf` :55 [lab] — **calls** __builtin_va_end, __builtin_va_start · **takes address** snprintf::(lambda at /home/runner/work/Minespclone/Minespclone/engine/simulator.cpp:55:131)::operator() · **called by** finishTallMetaRecovery, getMetaFilePath, readSavedWorldMeta, regionstore::compactOneRegion, regionstore::path, regionstore::worldDir, saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveProgressRefresh, writeSavedWorldMetaAtomic
 - `PlatformFile::close` :56 [lab] — **calls** hostClose · **called by** platformFileClose
-- `PlatformFile::operator bool` :56 [lab] — **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `PlatformFile::operator bool` :56 [lab] — **called by** inspectSavedWorldMeta, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `PlatformFile::read` :56 [lab] — **calls** hostRead · **called by** platformFileRead
 - `PlatformFile::seek` :56 [lab] — **calls** PlatformFile::size · **called by** platformFileSeek
 - `PlatformFile::size` :56 [lab] — **calls** hostSize · **called by** PlatformFile::seek, platformFileSize, platformOpen
 - `PlatformFile::truncate` :56 [lab] — **calls** hostTruncate · **called by** platformFileTruncate
 - `PlatformFile::write` :56 [lab] — **calls** hostWrite · **called by** platformFileWrite
-- `platformOpen` :57 [lab] — **calls** PlatformFile::PlatformFile, PlatformFile::size, hostOpen · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
-- `platformFileRead` :58 [lab] — **calls** PlatformFile::read · **called by** readSavedWorldMetaCandidate, regionstore::indexDirty, regionstore::readRecord, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, writeSavedWorldMetaAtomic
+- `platformOpen` :57 [lab] — **calls** PlatformFile::PlatformFile, PlatformFile::size, hostOpen · **called by** inspectSavedWorldMeta, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileRead` :58 [lab] — **calls** PlatformFile::read · **called by** inspectSavedWorldMeta, regionstore::indexDirty, regionstore::readRecord, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, writeSavedWorldMetaAtomic
 - `platformFileWrite` :59 [lab] — **calls** PlatformFile::write · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
-- `platformFileSize` :60 [lab] — **calls** PlatformFile::size · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileSize` :60 [lab] — **calls** PlatformFile::size · **called by** inspectSavedWorldMeta, regionstore::append, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `platformFileSeek` :61 [lab] — **calls** PlatformFile::seek · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
 - `platformFileTruncate` :62 [lab] — **calls** PlatformFile::truncate · **called by** regionstore::append
-- `platformFileClose` :63 [lab] — **calls** PlatformFile::close · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileClose` :63 [lab] — **calls** PlatformFile::close · **called by** inspectSavedWorldMeta, regionstore::append, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `platformFinishWrite` :64 [lab] — **calls** hostClose · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
-- `platformExists` :65 [lab] — **calls** hostExists · **called by** deleteSavedWorldSlot, readSavedWorldMeta, readSavedWorldMetaCandidate, refreshSavedWorldFlag, regionstore::baseLookup, regionstore::compact, regionstore::indexDirty, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformExists` :65 [lab] — **calls** hostExists · **called by** deleteSavedWorldSlot, finishTallMetaRecovery, inspectSavedWorldMeta, readSavedWorldMeta, refreshSavedWorldFlag, regionstore::baseLookup, regionstore::compact, regionstore::indexDirty, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `platformMkdir` :66 [lab] — **called by** saveFullWorldStateToFlashImpl, saveOneDirtySubChunk
 - `platformRemoveDirectory` :67 [lab] — **calls** hostRemove · **called by** deleteSavedWorldSlot
 - `platformRemove` :68 [lab] — **calls** hostExists, hostRemove · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
-- `platformRename` :69 [lab] — **calls** hostRename · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformRename` :69 [lab] — **calls** hostRename · **called by** finishTallMetaRecovery, readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
 - `platformNextDirty` :70 [lab] — **calls** hostNextDirty
 - `platformVisitRegionFiles` :73 [lab] — **calls** hostRegionFileAt · **indirect** via platformVisitRegionFiles::visit · **called by** regionstore::compactWorld, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, saveFullWorldStateToFlashImpl, saveProgressRefresh
 - `platformSaveUiBegin` :76 [lab] — **called by** saveFullWorldStateToFlashImpl
@@ -77,7 +77,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `labConsoleLogLen` :111 (global) [lab] — **read by** labLogChar · **written by** labConsoleClear, labLogChar
 - `labLogChar` :112 [lab] — **reads** labConsoleLog, labConsoleLogLen · **writes** labConsoleLog, labConsoleLogLen · **called by** labLogText, platformLog
 - `labLogText` :113 [lab] — **calls** labLogChar · **called by** platformLog
-- `platformLog` :114 [lab] — **calls** __builtin_va_end, __builtin_va_start, labLogChar, labLogText · **called by** 25: continueSavedWorld, evictFarthestSubChunk, evictForLoad, initNewWorld, loadSubChunkResultImpl, releaseWorldMemoryAfterSave, resGuardSyncFor, resetPoolAndGrid, saveEnterFlashFull, saveFlashGate, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, texelCacheApply, verifyPendingSave, worldCommitGenerated, worldHandleConsoleCommand, worldHeapLowWarn, worldLogRegionAccess, worldLogSlotEvent, worldPreloadSpawnArea, worldPreloadSpawnWithRetry, worldPrintChunksStatus, worldPrintCommandHelp, worldRegrowPoolForSpawn, ... (query for all)
+- `platformLog` :114 [lab] — **calls** __builtin_va_end, __builtin_va_start, labLogChar, labLogText · **called by** 26: continueSavedWorld, evictFarthestSubChunk, evictForLoad, initNewWorld, loadSubChunkResultImpl, readSavedWorldMeta, releaseWorldMemoryAfterSave, resGuardSyncFor, resetPoolAndGrid, saveEnterFlashFull, saveFlashGate, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, texelCacheApply, verifyPendingSave, worldCommitGenerated, worldHandleConsoleCommand, worldHeapLowWarn, worldLogRegionAccess, worldLogSlotEvent, worldPreloadSpawnArea, worldPreloadSpawnWithRetry, worldPrintChunksStatus, worldPrintCommandHelp, ... (query for all)
 - `framebuffer` :127 (global) [lab] — **read by** labNativeDiagnostic, labPixels, labRender, platformPixels
 - `platformBeginPixels` :128 [lab] — **called by** renderPixels
 - `platformEndPixels` :128 [lab] — **called by** renderPixelsClose
@@ -132,129 +132,134 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `labSpaceWasDown` :241 (global) [lab] — **read by** labStepAnalog · **written by** labInit, labScene, labStepAnalog
 - `labHaveSpacePress` :242 (global) [lab] — **read by** labStepAnalog · **written by** labInit, labScene, labStepAnalog
 - `labLastSpacePressMs` :243 (global) [lab] — **read by** labStepAnalog · **written by** labInit, labScene, labStepAnalog
-- `labInit` :244 [lab] — **calls** initTexturesAndPalette, setDefaultConfig · **writes** fs_ready, labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown
+- `labInit` :244 [lab] — **calls** initTexturesAndPalette, setDefaultConfig · **writes** fs_ready, generatorVersion, labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown
 - `nextPreset` :245 (global) [lab] — **read by** labScene · **written by** labPreset
-- `nextSeed` :246 (global) [lab] — **read by** labScene · **written by** labSeed
-- `nextGenerator` :247 (global) [lab] — **read by** labScene · **written by** labSeed
-- `labSeed` :248 [lab] — **writes** nextGenerator, nextSeed
-- `labWorldSeed` :249 [lab] — **reads** worldSeed
-- `labGenerator` :250 [lab] — **reads** generatorVersion
-- `labActivePreset` :251 [lab] — **reads** cfg
-- `labScene` :252 [lab] — **calls** applyWorldPreset, continueSavedWorld, initNewWorld, validPresetVersion · **reads** nextGenerator, nextPreset, nextSeed · **writes** generatorVersion, labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, worldSeed
-- `labPlayerMode` :253 [lab] — **reads** player
-- `labSetPlayerMode` :254 [lab] — **reads** player · **writes** player
-- `labPreset` :255 [lab] — **writes** nextPreset
-- `labRender` :256 [lab] — **calls** engineRenderViewport, memset, preparePlaneLanes, validPlaneWidth · **reads** cfg, cubeHistogram, framebuffer, prof · **writes** bench_active, bench_warmup, lcd_interlace_phase, plane_width, renderer_mode, vertical_sweep · **takes address** prof · **called by** labNativeDiagnostic
-- `labPixels` :257 [lab] — **reads** framebuffer
-- `labProfile` :258 [lab] — **takes address** prof
-- `labHistogram` :259 [lab] — **takes address** cubeHistogram
-- `mapPreset` :262 (global) [lab] — **read by** applyMapPreset, labChunk · **written by** labMapPreset
-- `mapGround` :263 (global) [lab] — **read by** applyMapPreset · **written by** labMapConfig, labMapPreset
-- `mapWater` :263 (global) [lab] — **read by** applyMapPreset · **written by** labMapConfig, labMapPreset
-- `applyMapPreset` :264 [lab] — **calls** applyWorldPreset · **reads** mapGround, mapPreset, mapWater · **writes** cfg · **called by** labChunk, labMapField, labVolumeField
-- `mapSeed` :265 (global) [lab] — **read by** labChunk, labMapField, labRiverDistance, labVolumeField · **written by** labMapSeed
-- `mapGenerator` :266 (global) [lab] — **read by** labChunk, labMapField, labRiverDistance, labVolumeField · **written by** labMapSeed
-- `labMapSeed` :267 [lab] — **writes** mapGenerator, mapSeed
-- `labMapPreset` :268 [lab] — **writes** mapGround, mapPreset, mapWater
-- `labMapConfig` :269 [lab] — **writes** mapGround, mapWater
-- `mapStats` :270 (global) [lab] — **read by** labAnalyzeRaw, labChunk · **written by** labAnalyzeRaw, labChunk
-- `mapEncoded` :271 (global) [lab] — **read by** labAnalyzeRaw, labChunk, labChunkEncoded
-- `mapRaw` :271 (global) [lab] — **read by** labAnalyzeRaw, labChunk, labChunkPixels, labStoredChunk
-- `labChunk` :272 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, generateSubchunk, platformMicros, subchunkGetVoxel, subchunkSetVoxelRaw, validPresetVersion, voxelcodec::decode, voxelcodec::encode, voxelcodec::get · **reads** cfg, generatorVersion, mapEncoded, mapGenerator, mapPreset, mapRaw, mapSeed, mapStats, worldSeed · **writes** generatorVersion, mapStats, worldSeed · **takes address** EngineConfig::operator=
-- `labChunkEncoded` :280 [lab] — **reads** mapEncoded
-- `labChunkPixels` :281 [lab] — **reads** mapRaw
-- `labStoredChunk` :284 [lab] — **calls** regionstore::Record::Record, regionstore::decode, regionstore::key, regionstore::latest, regionstore::path, regionstore::variant · **reads** mapRaw
-- `labAnalyzeRaw` :290 [lab] — **calls** platformMicros, voxelcodec::decode, voxelcodec::encode, voxelcodec::get · **reads** mapEncoded, mapRaw, mapStats · **writes** mapStats
-- `labStorageTest` :299 [lab] — **calls** memset, regionstore::append, regionstore::compact, regionstore::scan
-- `labMapField` :306 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, beachSuitability, climateAt, coastInfluence, continentalness, desertSuitability, fieldSeed, moisture, noise2, riverAvailability, riverDistance, ruggedness, shoreType, temperature, terrainHeight, treeDensity · **reads** cfg, generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed · **takes address** EngineConfig::operator=
-- `labVolumeField` :307 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, fieldSeed, noise3, terrainCave, terrainHeight · **reads** cfg, generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed · **takes address** EngineConfig::operator=
-- `labRiverDistance` :308 [lab] — **calls** riverDistance · **reads** generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed
-- `rayInfo` :311 (global) [lab] — **read by** entryAxis, labDiagnostic, labRayInfo, occupancyColor · **written by** labTraceRay
-- `diagnosticBatch` :312 (global) [lab] — **read by** labTraceRay · **written by** labDiagnostic
-- `labRayInfo` :313 [lab] — **reads** rayInfo
-- `labRayCounters` :314 [lab] — **reads** rayCounters
-- `labRayEvents` :315 [lab] — **reads** rayEvents
-- `labTraceRay` :316 [lab] — **calls** cloudFrameSetup, cloudRayT, cloudsActive, cosf, memset, rayAxisDelta, rayAxisStart, rebuildRenderYBounds, sinf, traceRaySpecialized · **reads** cfg, diagnosticBatch, player, rayCount, rayCounters, rayStepsUsed, renderer_mode, subchunk_pool · **writes** cloud_row_t, rayCapture, rayCount, rayHitAxis, rayInfo, rayStepsUsed, renderer_mode · **called by** labDiagnostic
-- `labStepAnalog` :335 [lab] — **calls** engineStepPhysics, floorf, hostMicros · **reads** labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, player, subchunk_pool · **writes** labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, player, vertical_sweep · **called by** labStep
-- `labStep` :359 [lab] — **calls** labStepAnalog
-- `labCommandInput` :360 (global) [lab] — **read by** labCommandBuffer, labCommandRun
-- `labCommandBuffer` :361 [lab] — **reads** labCommandInput
-- `labCommandPathCount` :362 [lab] — no calls or globals
-- `labCommandPath` :363 [lab] — no calls or globals
-- `labCommandRun` :364 [lab] — **calls** strncpy, worldHandleConsoleCommand · **reads** labCommandInput, subchunk_pool
-- `labConsoleRead` :368 [lab] — **reads** labConsoleLog
-- `labConsoleClear` :369 [lab] — **writes** labConsoleLog, labConsoleLogLen
-- `labBlock` :370 [lab] — **reads** player · **writes** player
-- `labLimits` :373 [lab] — **calls** floorf, resetPoolAndGrid, saveFullWorldStateToFlash, update3DChunkStreaming · **reads** active_cols_xz, active_pool_slots, active_sub_y, browserPoolSlots, player, stream_offset_x, stream_offset_z, subchunk_pool · **writes** browserPoolSlots, cfg, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z
-- `labLimitInfo` :388 [lab] — **calls** poolFreeCount · **reads** active_cols_xz, active_pool_slots, browserPoolSlots, cfg
-- `chunkInspectHeader` :399 (global) [lab] — **read by** labChunkInspect
-- `chunkInspectRam` :409 (global) [lab] — **read by** labChunkInspect · **address taken by** labChunkInspectRam
-- `labChunkInspectRam` :410 [lab] — **takes address** chunkInspectRam
-- `labChunkInspectRamWords` :411 [lab] — no calls or globals
-- `chunkInspectCells` :412 (global) [lab] — **read by** labChunkInspectCells · **written by** labChunkInspect
-- `chunkInspectCell` :413 [lab] — **calls** chunkBinaryTag, chunkExtended, chunkFailByte, chunkInline, chunkSubChunkResidency, getRingColumn, resFirstUnknownAt · **called by** labChunkInspect
-- `labChunkInspectCells` :431 [lab] — **reads** chunkInspectCells
-- `chunkInspectVoxels` :434 (global) [lab] — **read by** labChunkVoxels · **written by** labChunkVoxels
-- `labChunkVoxels` :435 [lab] — **calls** chunkSubChunkResidency, chunkVoxel, getRingColumn · **reads** active_cols_xz, active_sub_y, chunkInspectVoxels, subchunk_pool · **writes** chunkInspectVoxels
-- `labChunkInspect` :442 [lab] — **calls** ChunkInspectRam::operator=, chunkInspectCell, memcpy, memset, poolFreeCount, poolFreeHalves, poolSplitSlots, worldWindowBytes · **reads** active_cols_xz, active_pool_slots, active_sub_y, allocated_pool_capacity, chunkInspectHeader, chunkInspectRam, player, pool_halves_used, res_guard_bytes, small_used, stream_offset_x, stream_offset_z, subchunk_pool, used, world_chunks_frozen, world_fail_count, world_window_capacity · **writes** chunkInspectCells · **takes address** ChunkInspectRam::operator=
-- `labRenderOptions` :474 [lab] — **writes** cfg
-- `labRenderOption` :475 [lab] — **reads** cfg
-- `labHSweepCache` :477 [lab] — **calls** hsSetHostCacheMode · **reads** hsHostCacheMode
-- `labPlaneCache` :478 [lab] — **calls** memset · **reads** planeEdgeHistory, planeHostCacheMode · **writes** planeHostCacheMode
-- `labSkyClouds` :487 [lab] — **reads** sky_cloud_mode · **writes** sky_cloud_mode
-- `labResFeatures` :490 [lab] — **reads** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled · **writes** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled
-- `labSaveScene` :498 [lab] — **calls** saveFullWorldStateToFlash · **reads** subchunk_pool
-- `labSweepTraceSlice` :500 [lab] — **calls** cosf, memset, renderVerticalSweep, sinf, validPlaneWidth · **reads** active_world_h, cfg, nativeRays, plane_width, player, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow · **writes** cfg, nativeActive, plane_width, sweepTraceAxis, sweepTraceIndex, sweepTraceInfo
-- `labPlaneTraceSlice` :511 [lab] — **calls** engineRenderViewport, memset, preparePlaneLanes, validPlaneWidth · **reads** active_world_h, cfg, lcd_interlace_phase, nativeRays, plane_width, renderer_mode, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow, vertical_sweep · **writes** cfg, lcd_interlace_phase, nativeActive, planeTraceAxis, planeTraceIndex, plane_width, renderer_mode, sweepTraceInfo, vertical_sweep
-- `labSweepTraceInfo` :523 [lab] — **reads** sweepTraceInfo
-- `labSweepTraceEvents` :524 [lab] — **reads** sweepTrace
-- `labSweepTraceCount` :525 [lab] — **reads** sweepTraceN
-- `labSweepTraceDepth` :526 [lab] — **reads** sweepTraceDepth
-- `labSweepTraceOverflow` :527 [lab] — **reads** sweepTraceOverflow
-- `labSweepTraceCounters` :528 [lab] — **reads** nativeRays
-- `labSweepTraceSteps` :529 [lab] — **reads** nativeRays
-- `labTexture` :532 [lab] — **calls** AtlasTable::ptr, platformReadByte · **reads** palette_lut
-- `metricPixels` :534 (global) [lab] — **read by** finishDistance, labDiagnostic, labMetricPixels, labNativeDiagnostic · **written by** labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate
-- `visitRGBCounts` :535 (global) [lab] — **read by** labDiagnostic, labNativeDiagnostic, renderVisitRGB · **written by** renderHSweepCacheRate · **address taken by** labVisitRGBCounts
-- `labVisitRGBCounts` :536 [lab] — **takes address** visitRGBCounts
-- `rgba` :538 [lab] — **called by** diagnosticShade, finishDistance, fog888, heatColor, hierarchyRGB, labDiagnostic, labNativeDiagnostic, localNormalMapColor, normalMapColor, palette888, renderHSweepCacheRate, renderVisitRGB, wireColor
-- `red8` :539 [lab] — **called by** fog888, hierarchyRGB
-- `green8` :540 [lab] — **called by** fog888, hierarchyRGB
-- `blue8` :541 [lab] — **called by** fog888, hierarchyRGB
-- `palette888` :542 [lab] — **calls** rgba · **reads** base_rgb · **called by** diagnosticFlatTexture, labNativeDiagnostic, sky888
-- `sky888` :543 [lab] — **calls** palette888 · **called by** fog888, labDiagnostic
-- `fog888` :544 [lab] — **calls** blue8, green8, red8, rgba, sky888 · **reads** cfg · **called by** diagnosticFlatTexture, diagnosticShade
-- `metricHistogram` :550 (global) [lab] — **read by** finishDistance, labDiagnostic, labMetricHistogram, labNativeDiagnostic, renderHSweepCacheRate, renderVisitRGB · **written by** finishDistance, labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate
-- `metricSummary` :550 (global) [lab] — **read by** labDiagnostic, labMetricSummary, labNativeDiagnostic, renderVisitRGB · **written by** finishDistance, labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate, renderVisitRGB
-- `labMetricPixels` :551 [lab] — **reads** metricPixels
-- `labMetricSummary` :552 [lab] — **reads** metricSummary
-- `labMetricHistogram` :553 [lab] — **reads** metricHistogram
-- `metricFor` :554 [lab] — **called by** labNativeDiagnostic, metricValue
-- `metricValue` :556 [lab] — **calls** metricFor · **reads** rayCounters, rayStepsUsed · **called by** labDiagnostic
-- `heatColor` :561 [lab] — **calls** rgba · **called by** finishDistance, labDiagnostic, labNativeDiagnostic
-- `diagnosticShade` :564 [lab] — **calls** fog888, rgba · **reads** cfg · **called by** labDiagnostic, labNativeDiagnostic, occupancyColor
-- `diagnosticFlatTexture` :569 [lab] — **calls** fog888, palette888 · **reads** cfg · **called by** labDiagnostic, labNativeDiagnostic
-- `diagnosticCache` :572 (global) [lab] — **read by** labDiagnostic, representative
-- `representative` :573 [lab] — **calls** worldGetVoxel · **reads** active_world_d, active_world_h, active_world_w, diagnosticCache · **called by** occupancyColor
-- `entryAxis` :580 [lab] — **reads** rayInfo · **called by** occupancyColor
-- `occupancyColor` :587 [lab] — **calls** diagnosticShade, entryAxis, representative · **reads** rayCount, rayEvents, rayHitAxis, rayInfo · **called by** hierarchyRGB, labDiagnostic
-- `hierarchyRGB` :594 [lab] — **calls** blue8, green8, occupancyColor, red8, rgba · **called by** labDiagnostic
-- `renderVisitRGB` :601 [lab] — **calls** abs, memset, rgba · **reads** cfg, metricHistogram, metricSummary, visitRGBCounts · **writes** diagnosticPixels, metricSummary · **called by** labDiagnostic, labNativeDiagnostic
-- `wirePlane` :614 [lab] — **called by** renderWireframe
-- `wireColor` :620 [lab] — **calls** rgba, sqrtf · **reads** cfg · **called by** renderFaceWireframe, renderWireframe
-- `wireDepth` :629 [lab] — **calls** sqrtf · **reads** nativeRays · **called by** renderWireframe
-- `renderWireframe` :630 [lab] — **calls** abs, wireColor, wireDepth, wirePlane · **reads** cfg, diagnosticPixels, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
-- `faceWireEdge` :644 [lab] — **called by** renderFaceWireframe
-- `normalMapColor` :650 [lab] — **calls** rgba · **called by** renderNormalMap
-- `renderNormalMap` :659 [lab] — **calls** abs, normalMapColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
-- `localNormalMapColor` :668 [lab] — **calls** __builtin_fabsf, cosf, rgba, sinf · **reads** player · **called by** renderLocalNormalMap
-- `renderLocalNormalMap` :693 [lab] — **calls** abs, localNormalMapColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
-- `renderFaceWireframe` :700 [lab] — **calls** abs, faceWireEdge, wireColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
-- `distanceSample` :708 [lab] — **calls** sqrtf · **called by** labDiagnostic, labNativeDiagnostic
-- `finishDistance` :713 [lab] — **calls** abs, heatColor, memset, rgba · **reads** cfg, metricHistogram, metricPixels · **writes** diagnosticPixels, metricHistogram, metricSummary · **called by** labDiagnostic, labNativeDiagnostic
-- `labDiagnostic` :722 [lab] — **calls** 26: NativeRay::operator=, abs, diagnosticFlatTexture, diagnosticShade, distanceSample, finishDistance, heatColor, hierarchyRGB, labTraceRay, memcpy, memset, metricValue, occupancyColor, rebuildRenderYBounds, renderFaceWireframe, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, resFrameBegin, resFrameEnd, rgba, sky888, sqrtf, ... (query for all) · **reads** cfg, diagnosticCache, diagnosticPixels, metricHistogram, metricPixels, metricSummary, nativeRays, rayCount, rayCounters, rayEvents, rayHitAxis, rayInfo, rayTexturePal, renderer_mode, visitRGBCounts · **writes** diagnosticBatch, diagnosticPixels, metricHistogram, metricPixels, metricSummary, renderer_mode · **takes address** NativeRay::operator= · **called by** labNativeDiagnostic
-- `renderHSweepCacheRate` :766 [lab] — **calls** rgba · **reads** metricHistogram, nativeRays · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, visitRGBCounts · **called by** labNativeDiagnostic
-- `labNativeDiagnostic` :789 [lab] — **calls** AtlasTable::ptr, abs, diagnosticFlatTexture, diagnosticShade, distanceSample, finishDistance, heatColor, labDiagnostic, labRender, memcpy, memset, metricFor, palette888, platformReadByte, renderFaceWireframe, renderHSweepCacheRate, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, rgba, sqrtf, validPlaneWidth · **reads** cfg, diagnosticPixels, framebuffer, metricHistogram, metricPixels, metricSummary, nativeRays, palette_lut, visitRGBCounts · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, nativeActive, wireCapture
+- `nextHeight` :246 (global) [lab] — **read by** labScene · **written by** labSetWorldHeight
+- `labActiveWorldHeight` :247 [lab] — **reads** active_world_h
+- `labSetWorldHeight` :248 [lab] — **calls** validWorldHeight · **writes** nextHeight
+- `nextSeed` :249 (global) [lab] — **read by** labScene · **written by** labSeed
+- `nextGenerator` :250 (global) [lab] — **read by** labScene · **written by** labSeed
+- `labSeed` :251 [lab] — **writes** nextGenerator, nextSeed
+- `labWorldSeed` :252 [lab] — **reads** worldSeed
+- `labGenerator` :253 [lab] — **reads** generatorVersion
+- `labActivePreset` :254 [lab] — **reads** cfg
+- `labScene` :255 [lab] — **calls** applyWorldPreset, continueSavedWorld, initNewWorld, validPresetVersion, worldWindowBytes · **reads** cfg, nextGenerator, nextHeight, nextPreset, nextSeed · **writes** cfg, generatorVersion, labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, worldSeed
+- `labPlayerMode` :256 [lab] — **reads** player
+- `labSetPlayerMode` :257 [lab] — **reads** player · **writes** player
+- `labPreset` :258 [lab] — **writes** nextPreset
+- `labRender` :259 [lab] — **calls** engineRenderViewport, memset, preparePlaneLanes, validPlaneWidth · **reads** cfg, cubeHistogram, framebuffer, prof · **writes** bench_active, bench_warmup, lcd_interlace_phase, plane_width, renderer_mode, vertical_sweep · **takes address** prof · **called by** labNativeDiagnostic
+- `labPixels` :260 [lab] — **reads** framebuffer
+- `labProfile` :261 [lab] — **takes address** prof
+- `labHistogram` :262 [lab] — **takes address** cubeHistogram
+- `mapPreset` :265 (global) [lab] — **read by** applyMapPreset, labChunk · **written by** labMapPreset
+- `mapGround` :266 (global) [lab] — **read by** applyMapPreset · **written by** labMapConfig, labMapPreset
+- `mapWater` :266 (global) [lab] — **read by** applyMapPreset · **written by** labMapConfig, labMapPreset
+- `mapHeight` :267 (global) [lab] — **read by** applyMapPreset, labChunk, labStoredChunk · **written by** labMapHeight
+- `labMapHeight` :268 [lab] — **calls** validWorldHeight · **writes** mapHeight
+- `applyMapPreset` :269 [lab] — **calls** applyWorldPreset · **reads** mapGround, mapHeight, mapPreset, mapWater · **writes** cfg · **called by** labChunk, labMapField, labVolumeField
+- `mapSeed` :270 (global) [lab] — **read by** labChunk, labMapField, labRiverDistance, labVolumeField · **written by** labMapSeed
+- `mapGenerator` :271 (global) [lab] — **read by** labChunk, labMapField, labRiverDistance, labVolumeField · **written by** labMapSeed
+- `labMapSeed` :272 [lab] — **writes** mapGenerator, mapSeed
+- `labMapPreset` :273 [lab] — **writes** mapGround, mapPreset, mapWater
+- `labMapConfig` :274 [lab] — **writes** mapGround, mapWater
+- `mapStats` :275 (global) [lab] — **read by** labAnalyzeRaw, labChunk · **written by** labAnalyzeRaw, labChunk
+- `mapEncoded` :276 (global) [lab] — **read by** labAnalyzeRaw, labChunk, labChunkEncoded
+- `mapRaw` :276 (global) [lab] — **read by** labAnalyzeRaw, labChunk, labChunkPixels, labStoredChunk
+- `labChunk` :277 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, generateSubchunk, platformMicros, subchunkGetVoxel, subchunkSetVoxelRaw, validPresetVersion, voxelcodec::decode, voxelcodec::encode, voxelcodec::get · **reads** cfg, generatorVersion, mapEncoded, mapGenerator, mapHeight, mapPreset, mapRaw, mapSeed, mapStats, worldSeed · **writes** generatorVersion, mapStats, worldSeed · **takes address** EngineConfig::operator=
+- `labChunkEncoded` :285 [lab] — **reads** mapEncoded
+- `labChunkPixels` :286 [lab] — **reads** mapRaw
+- `labStoredChunk` :289 [lab] — **calls** regionstore::Record::Record, regionstore::decode, regionstore::key, regionstore::latest, regionstore::path, regionstore::variant · **reads** mapHeight, mapRaw
+- `labAnalyzeRaw` :295 [lab] — **calls** platformMicros, voxelcodec::decode, voxelcodec::encode, voxelcodec::get · **reads** mapEncoded, mapRaw, mapStats · **writes** mapStats
+- `labStorageTest` :304 [lab] — **calls** memset, regionstore::append, regionstore::compact, regionstore::scan
+- `labMapField` :311 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, beachSuitability, climateAt, coastInfluence, continentalness, desertSuitability, fieldSeed, generatorWaterLevel, moisture, noise2, riverAvailability, riverDistance, ruggedness, shoreType, temperature, terrainHeight, treeDensity · **reads** cfg, generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed · **takes address** EngineConfig::operator=
+- `labVolumeField` :312 [lab] — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, applyMapPreset, fieldSeed, noise3, terrainCave, terrainHeight · **reads** cfg, generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed · **takes address** EngineConfig::operator=
+- `labRiverDistance` :313 [lab] — **calls** riverDistance · **reads** generatorVersion, mapGenerator, mapSeed, worldSeed · **writes** generatorVersion, worldSeed
+- `rayInfo` :316 (global) [lab] — **read by** entryAxis, labDiagnostic, labRayInfo, occupancyColor · **written by** labTraceRay
+- `diagnosticBatch` :317 (global) [lab] — **read by** labTraceRay · **written by** labDiagnostic
+- `labRayInfo` :318 [lab] — **reads** rayInfo
+- `labRayCounters` :319 [lab] — **reads** rayCounters
+- `labRayEvents` :320 [lab] — **reads** rayEvents
+- `labTraceRay` :321 [lab] — **calls** cloudFrameSetup, cloudRayT, cloudsActive, cosf, memset, rayAxisDelta, rayAxisStart, rebuildRenderYBounds, sinf, traceRaySpecialized · **reads** cfg, diagnosticBatch, player, rayCount, rayCounters, rayStepsUsed, renderer_mode, subchunk_pool · **writes** cloud_row_t, rayCapture, rayCount, rayHitAxis, rayInfo, rayStepsUsed, renderer_mode · **called by** labDiagnostic
+- `labStepAnalog` :340 [lab] — **calls** engineStepPhysics, floorf, hostMicros · **reads** labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, player, subchunk_pool · **writes** labHaveSpacePress, labLastSpacePressMs, labSpaceWasDown, player, vertical_sweep · **called by** labStep
+- `labStep` :364 [lab] — **calls** labStepAnalog
+- `labCommandInput` :365 (global) [lab] — **read by** labCommandBuffer, labCommandRun
+- `labCommandBuffer` :366 [lab] — **reads** labCommandInput
+- `labCommandPathCount` :367 [lab] — no calls or globals
+- `labCommandPath` :368 [lab] — no calls or globals
+- `labCommandRun` :369 [lab] — **calls** strncpy, worldHandleConsoleCommand · **reads** labCommandInput, subchunk_pool
+- `labConsoleRead` :373 [lab] — **reads** labConsoleLog
+- `labConsoleClear` :374 [lab] — **writes** labConsoleLog, labConsoleLogLen
+- `labBlock` :375 [lab] — **reads** player · **writes** player
+- `labLimits` :378 [lab] — **calls** floorf, resetPoolAndGrid, saveFullWorldStateToFlash, update3DChunkStreaming, worldWindowBytes · **reads** active_cols_xz, active_pool_slots, active_sub_y, active_world_h, browserPoolSlots, player, stream_offset_x, stream_offset_z, subchunk_pool · **writes** browserPoolSlots, cfg, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z
+- `labLimitInfo` :393 [lab] — **calls** poolFreeCount · **reads** active_cols_xz, active_pool_slots, browserPoolSlots, cfg
+- `chunkInspectHeader` :404 (global) [lab] — **read by** labChunkInspect
+- `chunkInspectRam` :414 (global) [lab] — **read by** labChunkInspect · **address taken by** labChunkInspectRam
+- `labChunkInspectRam` :415 [lab] — **takes address** chunkInspectRam
+- `labChunkInspectRamWords` :416 [lab] — no calls or globals
+- `chunkInspectCells` :417 (global) [lab] — **read by** labChunkInspectCells · **written by** labChunkInspect
+- `chunkInspectCell` :418 [lab] — **calls** chunkBinaryTag, chunkDirty, chunkExtended, chunkFailByte, chunkInline, chunkLocal, chunkNonempty, chunkSubChunkResidency, getRingColumn, resFirstUnknownAt · **called by** labChunkInspect
+- `labChunkInspectCells` :436 [lab] — **reads** chunkInspectCells
+- `chunkInspectVoxels` :439 (global) [lab] — **read by** labChunkVoxels · **written by** labChunkVoxels
+- `labChunkVoxels` :440 [lab] — **calls** chunkNonempty, chunkSubChunkResidency, chunkVoxel, getRingColumn · **reads** active_cols_xz, active_sub_y, chunkInspectVoxels, subchunk_pool · **writes** chunkInspectVoxels
+- `labChunkInspect` :447 [lab] — **calls** ChunkInspectRam::operator=, chunkInspectCell, memcpy, memset, poolFreeCount, poolFreeHalves, poolSplitSlots, worldWindowBytes · **reads** active_cols_xz, active_pool_slots, active_sub_y, active_world_h, allocated_pool_capacity, chunkInspectHeader, chunkInspectRam, player, pool_halves_used, res_guard_bytes, small_used, stream_offset_x, stream_offset_z, subchunk_pool, used, world_chunks_frozen, world_fail_count, world_window_capacity · **writes** chunkInspectCells · **takes address** ChunkInspectRam::operator=
+- `labRenderOptions` :479 [lab] — **writes** cfg
+- `labRenderOption` :480 [lab] — **reads** cfg
+- `labHSweepCache` :482 [lab] — **calls** hsSetHostCacheMode · **reads** hsHostCacheMode
+- `labPlaneCache` :483 [lab] — **calls** memset · **reads** planeEdgeHistory, planeHostCacheMode · **writes** planeHostCacheMode
+- `labSkyClouds` :492 [lab] — **reads** sky_cloud_mode · **writes** sky_cloud_mode
+- `labResFeatures` :495 [lab] — **reads** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled · **writes** res_features, stream_order_view, unknown_fog, world_binary_pool_enabled, world_inline_pool_enabled
+- `labSaveScene` :503 [lab] — **calls** saveFullWorldStateToFlash · **reads** subchunk_pool
+- `labSweepTraceSlice` :505 [lab] — **calls** cosf, memset, renderVerticalSweep, sinf, validPlaneWidth · **reads** active_world_h, cfg, nativeRays, plane_width, player, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow · **writes** cfg, nativeActive, plane_width, sweepTraceAxis, sweepTraceIndex, sweepTraceInfo
+- `labPlaneTraceSlice` :516 [lab] — **calls** engineRenderViewport, memset, preparePlaneLanes, validPlaneWidth · **reads** active_world_h, cfg, lcd_interlace_phase, nativeRays, plane_width, renderer_mode, subchunk_pool, sweepTraceDepth, sweepTraceInfo, sweepTraceN, sweepTraceOverflow, vertical_sweep · **writes** cfg, lcd_interlace_phase, nativeActive, planeTraceAxis, planeTraceIndex, plane_width, renderer_mode, sweepTraceInfo, vertical_sweep
+- `labSweepTraceInfo` :528 [lab] — **reads** sweepTraceInfo
+- `labSweepTraceEvents` :529 [lab] — **reads** sweepTrace
+- `labSweepTraceCount` :530 [lab] — **reads** sweepTraceN
+- `labSweepTraceDepth` :531 [lab] — **reads** sweepTraceDepth
+- `labSweepTraceOverflow` :532 [lab] — **reads** sweepTraceOverflow
+- `labSweepTraceCounters` :533 [lab] — **reads** nativeRays
+- `labSweepTraceSteps` :534 [lab] — **reads** nativeRays
+- `labTexture` :537 [lab] — **calls** AtlasTable::ptr, platformReadByte · **reads** palette_lut
+- `metricPixels` :539 (global) [lab] — **read by** finishDistance, labDiagnostic, labMetricPixels, labNativeDiagnostic · **written by** labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate
+- `visitRGBCounts` :540 (global) [lab] — **read by** labDiagnostic, labNativeDiagnostic, renderVisitRGB · **written by** renderHSweepCacheRate · **address taken by** labVisitRGBCounts
+- `labVisitRGBCounts` :541 [lab] — **takes address** visitRGBCounts
+- `rgba` :543 [lab] — **called by** diagnosticShade, finishDistance, fog888, heatColor, hierarchyRGB, labDiagnostic, labNativeDiagnostic, localNormalMapColor, normalMapColor, palette888, renderHSweepCacheRate, renderVisitRGB, wireColor
+- `red8` :544 [lab] — **called by** fog888, hierarchyRGB
+- `green8` :545 [lab] — **called by** fog888, hierarchyRGB
+- `blue8` :546 [lab] — **called by** fog888, hierarchyRGB
+- `palette888` :547 [lab] — **calls** rgba · **reads** base_rgb · **called by** diagnosticFlatTexture, labNativeDiagnostic, sky888
+- `sky888` :548 [lab] — **calls** palette888 · **called by** fog888, labDiagnostic
+- `fog888` :549 [lab] — **calls** blue8, green8, red8, rgba, sky888 · **reads** cfg · **called by** diagnosticFlatTexture, diagnosticShade
+- `metricHistogram` :555 (global) [lab] — **read by** finishDistance, labDiagnostic, labMetricHistogram, labNativeDiagnostic, renderHSweepCacheRate, renderVisitRGB · **written by** finishDistance, labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate
+- `metricSummary` :555 (global) [lab] — **read by** labDiagnostic, labMetricSummary, labNativeDiagnostic, renderVisitRGB · **written by** finishDistance, labDiagnostic, labNativeDiagnostic, renderHSweepCacheRate, renderVisitRGB
+- `labMetricPixels` :556 [lab] — **reads** metricPixels
+- `labMetricSummary` :557 [lab] — **reads** metricSummary
+- `labMetricHistogram` :558 [lab] — **reads** metricHistogram
+- `metricFor` :559 [lab] — **called by** labNativeDiagnostic, metricValue
+- `metricValue` :561 [lab] — **calls** metricFor · **reads** rayCounters, rayStepsUsed · **called by** labDiagnostic
+- `heatColor` :566 [lab] — **calls** rgba · **called by** finishDistance, labDiagnostic, labNativeDiagnostic
+- `diagnosticShade` :569 [lab] — **calls** fog888, rgba · **reads** cfg · **called by** labDiagnostic, labNativeDiagnostic, occupancyColor
+- `diagnosticFlatTexture` :574 [lab] — **calls** fog888, palette888 · **reads** cfg · **called by** labDiagnostic, labNativeDiagnostic
+- `diagnosticCache` :577 (global) [lab] — **read by** labDiagnostic, representative
+- `representative` :578 [lab] — **calls** worldGetVoxel · **reads** active_world_d, active_world_h, active_world_w, diagnosticCache · **called by** occupancyColor
+- `entryAxis` :585 [lab] — **reads** rayInfo · **called by** occupancyColor
+- `occupancyColor` :592 [lab] — **calls** diagnosticShade, entryAxis, representative · **reads** rayCount, rayEvents, rayHitAxis, rayInfo · **called by** hierarchyRGB, labDiagnostic
+- `hierarchyRGB` :599 [lab] — **calls** blue8, green8, occupancyColor, red8, rgba · **called by** labDiagnostic
+- `renderVisitRGB` :606 [lab] — **calls** abs, memset, rgba · **reads** cfg, metricHistogram, metricSummary, visitRGBCounts · **writes** diagnosticPixels, metricSummary · **called by** labDiagnostic, labNativeDiagnostic
+- `wirePlane` :619 [lab] — **called by** renderWireframe
+- `wireColor` :625 [lab] — **calls** rgba, sqrtf · **reads** cfg · **called by** renderFaceWireframe, renderWireframe
+- `wireDepth` :634 [lab] — **calls** sqrtf · **reads** nativeRays · **called by** renderWireframe
+- `renderWireframe` :635 [lab] — **calls** abs, wireColor, wireDepth, wirePlane · **reads** cfg, diagnosticPixels, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `faceWireEdge` :649 [lab] — **called by** renderFaceWireframe
+- `normalMapColor` :655 [lab] — **calls** rgba · **called by** renderNormalMap
+- `renderNormalMap` :664 [lab] — **calls** abs, normalMapColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `localNormalMapColor` :673 [lab] — **calls** __builtin_fabsf, cosf, rgba, sinf · **reads** player · **called by** renderLocalNormalMap
+- `renderLocalNormalMap` :698 [lab] — **calls** abs, localNormalMapColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `renderFaceWireframe` :705 [lab] — **calls** abs, faceWireEdge, wireColor · **reads** cfg, nativeRays · **writes** diagnosticPixels · **called by** labDiagnostic, labNativeDiagnostic
+- `distanceSample` :713 [lab] — **calls** sqrtf · **called by** labDiagnostic, labNativeDiagnostic
+- `finishDistance` :718 [lab] — **calls** abs, heatColor, memset, rgba · **reads** cfg, metricHistogram, metricPixels · **writes** diagnosticPixels, metricHistogram, metricSummary · **called by** labDiagnostic, labNativeDiagnostic
+- `labDiagnostic` :727 [lab] — **calls** 26: NativeRay::operator=, abs, diagnosticFlatTexture, diagnosticShade, distanceSample, finishDistance, heatColor, hierarchyRGB, labTraceRay, memcpy, memset, metricValue, occupancyColor, rebuildRenderYBounds, renderFaceWireframe, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, resFrameBegin, resFrameEnd, rgba, sky888, sqrtf, ... (query for all) · **reads** cfg, diagnosticCache, diagnosticPixels, metricHistogram, metricPixels, metricSummary, nativeRays, rayCount, rayCounters, rayEvents, rayHitAxis, rayInfo, rayTexturePal, renderer_mode, visitRGBCounts · **writes** diagnosticBatch, diagnosticPixels, metricHistogram, metricPixels, metricSummary, renderer_mode · **takes address** NativeRay::operator= · **called by** labNativeDiagnostic
+- `renderHSweepCacheRate` :771 [lab] — **calls** rgba · **reads** metricHistogram, nativeRays · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, visitRGBCounts · **called by** labNativeDiagnostic
+- `labNativeDiagnostic` :794 [lab] — **calls** AtlasTable::ptr, abs, diagnosticFlatTexture, diagnosticShade, distanceSample, finishDistance, heatColor, labDiagnostic, labRender, memcpy, memset, metricFor, palette888, platformReadByte, renderFaceWireframe, renderHSweepCacheRate, renderLocalNormalMap, renderNormalMap, renderVisitRGB, renderWireframe, rgba, sqrtf, validPlaneWidth · **reads** cfg, diagnosticPixels, framebuffer, metricHistogram, metricPixels, metricSummary, nativeRays, palette_lut, visitRGBCounts · **writes** diagnosticPixels, metricHistogram, metricPixels, metricSummary, nativeActive, wireCapture
 
 ## `firmware/minespclone/about_sprites.h`
 
@@ -285,7 +290,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `cameraFloatBits` :114 [device,esp8266] — **called by** handleCameraCommand
 - `cameraBitsFloat` :115 [device,esp8266] — **called by** handleCameraCommand
 - `clearCameraInput` :116 [device,esp8266] — **calls** millis · **writes** player, ws_ctrl · **called by** handleCameraCommand
-- `handleCameraCommand` :121 [device,esp8266] — **calls** AsyncWebSocket::textAll, BenchCamera::BenchCamera, RayHit::operator=, String::String, cameraBitsFloat, cameraFloatBits, clearCameraInput, getRingColumn, releasePlaneLanes, resetPoolAndGrid, snprintf_P, update3DChunkStreaming · **reads** active_cols_xz, active_sub_y, active_world_d, active_world_h, active_world_w, app_state, bench_active, bench_hold, camera_command, camera_request, cfg, generatorVersion, player, stream_offset_x, stream_offset_z, worldSeed, ws_server · **writes** camera_command, camera_hold, lcd_interlace_phase, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **takes address** RayHit::operator= · **called by** appLoop
+- `handleCameraCommand` :121 [device,esp8266] — **calls** AsyncWebSocket::textAll, BenchCamera::BenchCamera, RayHit::operator=, String::String, cameraBitsFloat, cameraFloatBits, chunkColumnDirty, clearCameraInput, getRingColumn, releasePlaneLanes, resetPoolAndGrid, snprintf_P, update3DChunkStreaming · **reads** active_cols_xz, active_sub_y, active_world_d, active_world_h, active_world_w, app_state, bench_active, bench_hold, camera_command, camera_request, cfg, generatorVersion, player, stream_offset_x, stream_offset_z, worldSeed, ws_server · **writes** camera_command, camera_hold, lcd_interlace_phase, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **takes address** RayHit::operator= · **called by** appLoop
 - `appLoop` :173 [device,esp8266] — **calls** 57: AsyncWebSocket::cleanupClients, AsyncWebSocket::textAll, BenchRequest::BenchRequest, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::recordSplashHeapSnapshot, MinespcloneDiag::setContStackProbeActive, MinespcloneDiag::setStage, MinespcloneDiag::setStageQuiet, MinespcloneDiag::stageForAppState, MinespcloneDiag::trackAppState, MockEsp::getFreeContStack, MockEsp::getFreeHeap, MockEsp::resetFreeContStack, MockSerial::available, MockSerial::printf_P, MockSerial::read, NosdkESP::getFreeContStack, NosdkESP::getFreeHeap, NosdkESP::resetFreeContStack, NosdkSerial::available, NosdkSerial::read, Print::printf_P, broadcastTelemetry, ... (query for all) · **reads** 31: ESP, Serial, app_state, bench_active, bench_begin, bench_cancel, bench_duration, bench_frames, bench_hold, bench_hold_since, bench_id, bench_render_failed, bench_render_us, bench_request, bench_requested, bench_warmup, camera_hold, cfg, files_log_flush_req, menu_console_dirty, menu_dirty, menu_status_dirty, plane_width, renderer_mode, ... (query for all) · **writes** app_state, bench_active, bench_begin, bench_cancel, bench_duration, bench_frames, bench_hold, bench_hold_since, bench_id, bench_render_failed, bench_render_us, bench_requested, bench_warmup, camera_hold, files_log_flush_req, lcd_interlace_phase, menu_cursor, menu_dirty, menu_sync_req, requested_renderer, requested_stats_toggle, requested_sweep_width, sweep_diagnostics, ws_ctrl · **called by** loop
 
 ## `firmware/minespclone/device_diagnostics.h`
@@ -463,7 +468,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `LogReader::close` :656 [device,esp8266] — **calls** File::close, File::operator bool · **called by** LogReader::~LogReader, logconv::freeWork, logconv::openNext, logconv::service, menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout, px1bench::cleanup, px1bench::stepSource, px1bench::stepVerify
 - `LogReader::operator bool` :657 [device,esp8266] — **calls** File::operator bool · **called by** menuLogCountVisualRows, menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
 - `LogReader::~LogReader` :658 [device,esp8266] — **calls** LogReader::close
-- `platformLogImpl_P` :664 [device,esp8266] — **calls** AsyncWebSocket::count, AsyncWebSocket::textAll, MenuConsole::print, MockSerial::print, Print::print, __builtin_va_end, __builtin_va_start, logAllowed, menuContainsIgnoreCase, menuLogAppend, micros, strcpy_P, vsnprintf_P · **reads** Serial, log_timing, menu_console, menu_log_ws_enabled, menu_show_log, ws_server · **writes** log_timing, menu_console_dirty, menu_dirty · **takes address** platformLogImpl_P::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_log.h:696:18)::operator() · **called by** 98: appSetup, applyWifiConfig, continueSavedWorld, dispatchSerialRemotePacket, evictFarthestSubChunk, evictForLoad, filesApiUpload, filesServiceOps, handleMenuAction, initNewWorld, loadSubChunkResultImpl, logconv::commit, logconv::finish, logconv::openNext, logconv::start, maEnBudget, maEnRetry, maEnSteps, maFlashFree, maLgEnabled, maLgRecord, maLgTable, maLgTrimCancel, maLgTrimConfirm, ... (query for all)
+- `platformLogImpl_P` :664 [device,esp8266] — **calls** AsyncWebSocket::count, AsyncWebSocket::textAll, MenuConsole::print, MockSerial::print, Print::print, __builtin_va_end, __builtin_va_start, logAllowed, menuContainsIgnoreCase, menuLogAppend, micros, strcpy_P, vsnprintf_P · **reads** Serial, log_timing, menu_console, menu_log_ws_enabled, menu_show_log, ws_server · **writes** log_timing, menu_console_dirty, menu_dirty · **takes address** platformLogImpl_P::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/device_log.h:696:18)::operator() · **called by** 99: appSetup, applyWifiConfig, continueSavedWorld, dispatchSerialRemotePacket, evictFarthestSubChunk, evictForLoad, filesApiUpload, filesServiceOps, handleMenuAction, initNewWorld, loadSubChunkResultImpl, logconv::commit, logconv::finish, logconv::openNext, logconv::start, maEnBudget, maEnRetry, maEnSteps, maFlashFree, maLgEnabled, maLgRecord, maLgTable, maLgTrimCancel, maLgTrimConfirm, ... (query for all)
 
 ## `firmware/minespclone/device_log_convert.h` · 1 `#if` ranges not taken
 
@@ -503,7 +508,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `memViewFreeRows` :49 [device,esp8266] — **reads** mem_view_rows · **writes** mem_view_rows · **called by** memViewInput
 - `memViewPageNameP` :52 [device,esp8266] — **called by** memViewPrintPage, memViewTitle
 - `memViewTitle` :62 [device,esp8266] — **calls** memViewPageNameP, platformFlashCopy · **reads** mem_view_page · **called by** renderMemDiagTft, renderOledMemDiag
-- `memViewBuild` :67 [device,esp8266] — **calls** 34: MemRowList::bar, MemRowList::bytes, MemRowList::text, MenuConsole::heapBytes, MockEsp::getCpuFreqMHz, MockEsp::getFreeSketchSpace, MockEsp::getSketchSize, NosdkESP::getCpuFreqMHz, NosdkESP::getFreeSketchSpace, NosdkESP::getSketchSize, flashguard::freeBytes, logPx1WindowSetting, logPx1WriterBytesOf, memDiagSample, oled2::heapDmaBytes, oled2::heapPlaneBytes, oled2::heapStreamBytes, oled2::sessionBits, oled2::sessionRunning, oled2::sessionTransport, oled2::transportName, platformDramStatic, platformDramTotal, platformFlashChipSize, ... (query for all) · **reads** 30: ESP, active_cols_xz, active_pool_slots, allocated_pool_capacity, edge_dist, edge_key, flashguard::state, fs_err, log_px1, menu_console, menu_log_usage_bytes, oled_menu_framebuffer, palette_lut, pool_display_reserve, res_class_loads, res_col_sum, res_first_unknown, res_first_unknown_count, res_guard_bytes, res_metrics, res_predicted, res_sum_key, res_touched, stream_order_view, ... (query for all) · **called by** memViewDrawBodyTft, memViewInput, memViewPrintPage, renderOledMemDiag
+- `memViewBuild` :67 [device,esp8266] — **calls** 34: MemRowList::bar, MemRowList::bytes, MemRowList::text, MenuConsole::heapBytes, MockEsp::getCpuFreqMHz, MockEsp::getFreeSketchSpace, MockEsp::getSketchSize, NosdkESP::getCpuFreqMHz, NosdkESP::getFreeSketchSpace, NosdkESP::getSketchSize, flashguard::freeBytes, logPx1WindowSetting, logPx1WriterBytesOf, memDiagSample, oled2::heapDmaBytes, oled2::heapPlaneBytes, oled2::heapStreamBytes, oled2::sessionBits, oled2::sessionRunning, oled2::sessionTransport, oled2::transportName, platformDramStatic, platformDramTotal, platformFlashChipSize, ... (query for all) · **reads** 31: ESP, active_cols_xz, active_pool_slots, active_world_h, allocated_pool_capacity, edge_dist, edge_key, flashguard::state, fs_err, log_px1, menu_console, menu_log_usage_bytes, oled_menu_framebuffer, palette_lut, pool_display_reserve, res_class_loads, res_col_sum, res_first_unknown, res_first_unknown_count, res_guard_bytes, res_metrics, res_predicted, res_sum_key, res_touched, ... (query for all) · **called by** memViewDrawBodyTft, memViewInput, memViewPrintPage, renderOledMemDiag
 - `memRowHeight` :181 [device,esp8266] — **called by** memViewDrawBodyTft, memViewFitFrom, memViewMaxTop, renderOledMemDiag
 - `memViewFitFrom` :182 [device,esp8266] — **calls** memRowHeight · **called by** memViewDrawBodyTft, renderOledMemDiag
 - `memViewMaxTop` :187 [device,esp8266] — **calls** memRowHeight · **called by** memViewDrawBodyTft, memViewInput, renderOledMemDiag
@@ -685,7 +690,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `oled2::game_saved_player` :1152 (global) [device,esp8266] — **read by** oled2::gameWorldBegin, oled2::gameWorldEnd
 - `oled2::gameRand` :1153 [device,esp8266] — **reads** oled2::game_rng · **writes** oled2::game_rng · **called by** oled2::gameWorldBegin
 - `oled2::gameWorldEnd` :1155 [device,esp8266] — **calls** PlayerState::operator=, releaseWorldMemoryAfterSave · **reads** oled2::game_pool_owned, oled2::game_saved_player, player · **writes** oled2::game_pool_owned, oled2::game_world, oled2::game_world_demo, world_ignore_stored_regions · **takes address** PlayerState::operator= · **called by** oled2::demoDrawInto, oled2::demoExit, oled2::gameWorldBegin
-- `oled2::gameWorldBegin` :1160 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, PlayerState::operator=, micros, oled2::gameRand, oled2::gameWorldEnd, platformLogImpl_P, preparePlaneLanes, resetPoolAndGrid, terrainHeight, worldGetVoxel, worldPreloadSpawnArea · **reads** ESP, active_pool_slots, active_world_d, active_world_h, active_world_w, cfg, generatorVersion, oled2::game_rng, oled2::game_saved_player, oled2::game_yaw0, plane_width, player, renderer_mode, subchunk_pool, world_requested_pool_slots · **writes** cfg, oled2::game_clear, oled2::game_pool_owned, oled2::game_rng, oled2::game_world, oled2::game_world_demo, oled2::game_yaw0, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, world_chunks_frozen, world_ignore_stored_regions, world_requested_pool_slots · **takes address** PlayerState::operator= · **called by** oled2::gameBody
+- `oled2::gameWorldBegin` :1160 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, PlayerState::operator=, generatorWaterLevel, micros, oled2::gameRand, oled2::gameWorldEnd, platformLogImpl_P, preparePlaneLanes, resetPoolAndGrid, terrainHeight, worldGetVoxel, worldPreloadSpawnArea · **reads** ESP, active_pool_slots, active_world_d, active_world_h, active_world_w, cfg, generatorVersion, oled2::game_rng, oled2::game_saved_player, oled2::game_yaw0, plane_width, player, renderer_mode, subchunk_pool, world_requested_pool_slots · **writes** cfg, oled2::game_clear, oled2::game_pool_owned, oled2::game_rng, oled2::game_world, oled2::game_world_demo, oled2::game_yaw0, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, world_chunks_frozen, world_ignore_stored_regions, world_requested_pool_slots · **takes address** PlayerState::operator= · **called by** oled2::gameBody
 - `oled2::drawBodyText` :1204 [device,esp8266] — **calls** OledMenuCanvas::drawTextClippedSmall, oled2::clearRows · **called by** oled2::gameBody
 - `oled2::gameBody` :1211 [device,esp8266] — **calls** deviceOledScreens::gameCropTop, deviceRenderViewport, oled2::FlashText::FlashText, oled2::FlashText::c, oled2::clearRows, oled2::drawBodyText, oled2::gameWorldBegin · **reads** cfg, oled2::demo_frame, oled2::game_clear, oled2::game_failed_demo, oled2::game_renders, oled2::game_world, oled2::game_world_demo, oled2::game_yaw0, oled2::live, oled2::shot_valid, render_row_lo · **writes** cfg, oled2::draw_override, oled2::game_clear, oled2::game_failed_demo, oled2::game_renders, oled2::shot_valid, player, render_row_hi, render_row_lo · **called by** oled2::demoDrawInto
 - `oled2::demoDrawInto` :1236 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, OledMenuCanvas::textWidthSmall, oled2::demoIsGame, oled2::drawDemoBody, oled2::drawHud, oled2::gameBody, oled2::gameWorldEnd, oled2::planesOf, oled2::rowText, oled2::spiAvailable, oled2::transportTag, snprintf_P · **reads** ESP, oled2::cur, oled2::demo_frame, oled2::demo_row, oled2::frame_rate, oled2::game_last_demo, oled2::live, oled2::plane_rate · **writes** oled2::game_failed_demo, oled2::game_last_demo, oled2::shot_valid · **called by** oled2::demoDrawAllSets, oled2::service
@@ -795,20 +800,20 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `platformPresentOledMenu` :360 [device,esp8266] — **calls** lgfx::LGFX_Device::display, lgfx::v1::LGFX_Device::display · **reads** oled, oled_ready · **called by** oledMenuPresent
 - `LGFX_ESP8266_ST7735::LGFX_ESP8266_ST7735` :375 [device,esp8266] — **calls** lgfx::Bus_SPI::config, lgfx::LGFX_Device::setPanel, lgfx::Panel_ST7735S::config, lgfx::Panel_ST7735S::setBus, lgfx::v1::Bus_SPI::config, lgfx::v1::LGFX_Device::setPanel, lgfx::v1::panel::Panel_ST7735::config, lgfx::v1::panel::Panel_ST7735::setBus
 - `lcd` :414 (global) [device,esp8266] — **read by** 34: appSetup, convStackTft, drawSplashScreen, maNwStart, main, memViewDrawBodyTft, memViewDrawMenuTft, menuAboutSpriteTft, menuFontBeginTft, menuFontEndTft, menuFontPixelTft, menuLogRenderSavedFile, menuRenderConsole, menuTftHeader, platformBeginPixels, platformEndPixels, platformLcdPixels, platformSaveUiBegin, platformSaveUiClearMap, platformSaveUiPaintRect, renderLcdWorld, renderMenuPageTft, renderMenuScreenTft, renderServerStatsDisplay, ... (query for all)
-- `platformOpen` :446 [device,esp8266] — **calls** File::File, File::operator bool, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::open, NosdkLittleFS::open · **reads** LittleFS · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformOpen` :446 [device,esp8266] — **calls** File::File, File::operator bool, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::open, NosdkLittleFS::open · **reads** LittleFS · **called by** inspectSavedWorldMeta, regionstore::append, regionstore::compact, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `platformFileWrite` :458 [device,esp8266] — **calls** File::write, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
-- `platformFileRead` :464 [device,esp8266] — **calls** File::read, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** readSavedWorldMetaCandidate, regionstore::indexDirty, regionstore::readRecord, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, writeSavedWorldMetaAtomic
-- `platformFileSize` :476 [device,esp8266] — **calls** File::size, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** readSavedWorldMetaCandidate, regionstore::append, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileRead` :464 [device,esp8266] — **calls** File::read, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** inspectSavedWorldMeta, regionstore::indexDirty, regionstore::readRecord, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, writeSavedWorldMetaAtomic
+- `platformFileSize` :476 [device,esp8266] — **calls** File::size, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** inspectSavedWorldMeta, regionstore::append, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `platformFileTruncate` :482 [device,esp8266] — **calls** File::truncate, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** regionstore::append
 - `platformFileSeek` :495 [device,esp8266] — **calls** File::seek, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
 - `platformFileFlush` :501 [device,esp8266] — **calls** File::flush, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** platformFinishWrite
-- `platformFileClose` :506 [device,esp8266] — **calls** File::close, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** platformFinishWrite, readSavedWorldMetaCandidate, regionstore::append, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformFileClose` :506 [device,esp8266] — **calls** File::close, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation · **called by** inspectSavedWorldMeta, platformFinishWrite, regionstore::append, regionstore::dirtyLookup, regionstore::indexDirty, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `platformFinishWrite` :511 [device,esp8266] — **calls** platformFileClose, platformFileFlush · **called by** regionstore::append, regionstore::compact, writeSavedWorldMetaAtomic
-- `platformExists` :516 [device,esp8266] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::exists, NosdkLittleFS::exists · **reads** LittleFS · **called by** deleteSavedWorldSlot, readSavedWorldMeta, readSavedWorldMetaCandidate, refreshSavedWorldFlag, regionstore::baseLookup, regionstore::compact, regionstore::indexDirty, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, startWorldFromMenu, worldRegionFileBytes, writeSavedWorldMetaAtomic
+- `platformExists` :516 [device,esp8266] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::exists, NosdkLittleFS::exists · **reads** LittleFS · **called by** deleteSavedWorldSlot, finishTallMetaRecovery, inspectSavedWorldMeta, readSavedWorldMeta, refreshSavedWorldFlag, regionstore::baseLookup, regionstore::compact, regionstore::indexDirty, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, regionstore::snapshotLookup, regionstore::snapshotMapStatuses, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, startWorldFromMenu, worldRegionFileBytes, writeSavedWorldMetaAtomic
 - `platformMkdir` :522 [device,esp8266] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::mkdir, NosdkLittleFS::mkdir · **reads** LittleFS · **called by** saveFullWorldStateToFlashImpl, saveOneDirtySubChunk
 - `platformRemoveDirectory` :527 [device,esp8266] — **calls** Dir::fileName, Dir::next, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::openDir, MockLittleFS::remove, MockLittleFS::rmdir, NosdkLittleFS::openDir, NosdkLittleFS::remove, NosdkLittleFS::rmdir, String::String, String::c_str, String::operator const char *, String::operator+ · **reads** LittleFS · **takes address** String::operator+ · **called by** deleteSavedWorldSlot
 - `platformRemove` :559 [device,esp8266] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::remove, NosdkLittleFS::remove · **reads** LittleFS · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
-- `platformRename` :565 [device,esp8266] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::rename, NosdkLittleFS::rename · **reads** LittleFS · **called by** readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
+- `platformRename` :565 [device,esp8266] — **calls** MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::rename, NosdkLittleFS::rename · **reads** LittleFS · **called by** finishTallMetaRecovery, readSavedWorldMeta, regionstore::compact, writeSavedWorldMetaAtomic
 - `platformNextDirty` :571 [device,esp8266] — **calls** Dir::fileName, Dir::next, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::openDir, NosdkLittleFS::openDir, String::String, String::c_str, String::endsWith, String::length, String::operator+, String::operator+=, String::operator=, String::remove, String::startsWith · **reads** LittleFS · **takes address** String::operator+, String::operator+=, String::operator=
 - `platformVisitRegionFiles` :594 [device,esp8266] — **calls** Dir::fileName, Dir::next, MinespcloneDiag::beginStorageOperation, MinespcloneDiag::endStorageOperation, MockLittleFS::openDir, NosdkLittleFS::openDir, String::String, String::c_str, String::endsWith, String::lastIndexOf, String::operator+, String::startsWith, String::substring, platformYield · **reads** LittleFS · **takes address** String::operator+ · **indirect** via platformVisitRegionFiles::visit · **called by** regionstore::compactWorld, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, saveFullWorldStateToFlashImpl, saveProgressRefresh
 - `platformFreeHeap` :616 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap · **reads** ESP · **called by** evictFarthestSubChunk, logconv::choosePx1, memDiagSample, memDiagTrack, menuLogSelectionHint, menuLogStartSession, menuPoolCapacity, menuPoolHint, menuPx1Hint, px1bench::openRun, px1bench::stepSource, regionstore::compactWorld, resetPoolAndGrid, worldFreeHeap, worldPrintChunksStatus, worldStallNote
@@ -895,7 +900,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `deviceRenderViewport` :80 [device,esp8266] — **calls** engineRenderViewport · **reads** render_style, renderer_mode, vertical_sweep · **writes** renderer_mode, vertical_sweep · **called by** oled2::gameBody, renderLcdWorld, renderOledWorld
 - `view_selection` :99 (global) [device,esp8266] — **read by** loadConfig, maEnOrder, maEnPool, maNwSize, maRnSteps, maView, menuResFeatureFlip, menuViewHint, menuViewLocked, mvEnPool, mvNwSize, mvRnSteps, mvView, viewDeviceResolution, viewLogWorldAllocation, viewReadConfig, viewRemotePoolAllowed, viewRequestedPool, viewSetRemotePool, viewWriteConfig · **written by** maEnOrder, maEnPool, maNwSize, maRnSteps, menuResFeatureFlip, viewSetRemotePool
 - `viewDeviceResolution` :101 [device,esp8266] — **calls** ViewCapabilities::ViewCapabilities, ViewResolution::ViewResolution, ViewValues::ViewValues, activeMaxColsXZ, activeMaxPoolSlots, platformMaxFreeBlock, viewNamedValues, viewResolve, worldFreeHeap, worldPlanViewDistance · **reads** view_selection, world_pool_display_reserve_hook · **indirect** via world_pool_display_reserve_hook · **called by** maView, menuAssignTftDescriptions, menuViewHint, mvEnPool, mvNwSize, mvRnSteps, viewApplyConfig, viewLogWorldAllocation, viewPrepareWorld
-- `viewApplyConfig` :119 [device,esp8266] — **calls** viewDeviceResolution · **reads** res_features · **writes** cfg, res_features, stream_order_view · **called by** loadConfig, menuViewSave, viewPrepareWorld, viewSetRemotePool
+- `viewApplyConfig` :119 [device,esp8266] — **calls** viewDeviceResolution · **reads** res_features · **writes** cfg, res_features, stream_order_view · **called by** loadConfig, maNwHeight, menuViewSave, viewPrepareWorld, viewSetRemotePool
 - `viewRequestedPool` :128 [device,esp8266] — **reads** view_selection · **called by** serviceAdmin
 - `viewRemotePoolAllowed` :131 [device,esp8266] — **reads** view_selection · **called by** serviceAdmin
 - `viewSetRemotePool` :134 [device,esp8266] — **calls** viewApplyConfig · **reads** view_selection · **writes** view_selection · **called by** serviceAdmin
@@ -903,10 +908,10 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `viewLogWorldAllocation` :151 [device,esp8266] — **calls** platformLogImpl_P, viewDeviceResolution, viewPresetName · **reads** active_cols_xz, active_pool_slots, allocated_pool_capacity, cfg, view_selection · **called by** maNwStart, startWorldFromMenu
 - `viewReadConfig` :158 [device,esp8266] — **calls** MockEeprom::read, NosdkEEPROM::read, ViewSelection::operator= · **reads** EEPROM, cfg, res_features, stream_order_view, view_selection · **takes address** ViewSelection::operator= · **called by** loadConfig
 - `viewWriteConfig` :179 [device,esp8266] — **calls** MockEeprom::write, NosdkEEPROM::write, ViewValues::ViewValues · **reads** EEPROM, view_selection · **called by** loadConfig, saveConfig
-- `loadConfig` :192 [device,esp8266] — **calls** 26: MockEeprom::begin, MockEeprom::commit, MockEeprom::get, MockEeprom::put, MockEeprom::read, MockEeprom::write, NosdkEEPROM::begin, NosdkEEPROM::commit, NosdkEEPROM::get, NosdkEEPROM::put, NosdkEEPROM::read, NosdkEEPROM::write, ViewSelection::operator=, decodeDeviceConfig, deviceSelectRenderer, encodeDeviceConfig, outputModeFromV1, outputModeSelectForDisplay, platformHeapTraceP, regionstore::resizeCache, setDefaultConfig, validPlaneWidth, viewApplyConfig, viewFreshSelection, ... (query for all) · **reads** EEPROM, cfg, output_on_oled, res_features, saved_sweep_width, view_selection · **writes** cfg, demo_mode, net_portal_enabled, oled_brightness, oled_invert, output_mode, output_mode_saved_oled, output_mode_saved_tft, res_features, saved_sweep_width, sky_cloud_mode, stream_budget_index, stream_order_view, stream_retry_per_tick, stream_steps_per_tick, texel_cache_ways, unknown_fog, usb_host_enabled · **takes address** ViewSelection::operator= · **called by** appSetup
-- `saveConfig` :308 — **calls** MockEeprom::commit, MockEeprom::put, MockEeprom::write, NosdkEEPROM::commit, NosdkEEPROM::put, NosdkEEPROM::write, encodeDeviceConfig, regionstore::configuredCache, viewWriteConfig · **reads** EEPROM, cfg, demo_mode, net_portal_enabled, oled_brightness, oled_invert, output_mode, output_mode_saved_oled, output_mode_saved_tft, output_on_oled, renderer_mode, res_features, saved_sweep_width, sky_cloud_mode, stream_budget_index, stream_order_view, stream_retry_per_tick, stream_steps_per_tick, texel_cache_ways, unknown_fog, usb_host_enabled · **writes** cfg, output_mode_saved_oled, output_mode_saved_tft · **called by** 29: continueSavedWorld, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExUsbHost, maNwStart, maPlayMode, maPlaySlot, maRnClouds, maRnCross, maRnFog, maRnFov, maRnPacket, maRnRenderer, maRnTexCache, maRnUnknown, maWfPortal, menuResFeatureFlip, ... (query for all)
-- `startWorldFromMenu` :344 [device,esp8266] — **calls** continueSavedWorld, displayHasTft, flashguard::freeBytes, flashguard::probe, flashguard::savesAllowed, initNewWorld, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillScreen, millis, platformExists, platformLogImpl_P, refreshSavedWorldFlag, saveEnterFlashFull, snprintf_P, viewLogWorldAllocation, viewPrepareWorld · **reads** active_pool_slots, app_state, cfg, flashguard::state, fs_ready, lcd, saved_world_exists, subchunk_pool · **writes** app_state, generatorVersion, menu_sync_req, player, save_flash_full, ws_ctrl · **called by** maPlayContinue, serviceAdmin
-- `stopWorldFromMenu` :373 [device,esp8266] — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, continueSavedWorld, platformLogImpl_P, releaseWorldMemoryAfterSave, saveFullWorldStateToFlash · **reads** ESP, app_state, subchunk_pool · **writes** app_state, bench_active, bench_hold, bench_requested, camera_hold, menu_cursor, menu_dirty, menu_sync_req, ws_ctrl · **called by** dispatchSerialRemotePacket, serviceAdmin, updatePlayer
+- `loadConfig` :192 [device,esp8266] — **calls** 27: MockEeprom::begin, MockEeprom::commit, MockEeprom::get, MockEeprom::put, MockEeprom::read, MockEeprom::write, NosdkEEPROM::begin, NosdkEEPROM::commit, NosdkEEPROM::get, NosdkEEPROM::put, NosdkEEPROM::read, NosdkEEPROM::write, ViewSelection::operator=, decodeDeviceConfig, deviceSelectRenderer, encodeDeviceConfig, outputModeFromV1, outputModeSelectForDisplay, platformHeapTraceP, readSavedWorldMeta, regionstore::resizeCache, setDefaultConfig, validPlaneWidth, viewApplyConfig, ... (query for all) · **reads** EEPROM, cfg, output_on_oled, res_features, saved_sweep_width, view_selection · **writes** cfg, demo_mode, net_portal_enabled, oled_brightness, oled_invert, output_mode, output_mode_saved_oled, output_mode_saved_tft, res_features, saved_sweep_width, sky_cloud_mode, stream_budget_index, stream_order_view, stream_retry_per_tick, stream_steps_per_tick, texel_cache_ways, unknown_fog, usb_host_enabled · **takes address** ViewSelection::operator= · **called by** appSetup
+- `saveConfig` :310 — **calls** MockEeprom::commit, MockEeprom::put, MockEeprom::write, NosdkEEPROM::commit, NosdkEEPROM::put, NosdkEEPROM::write, encodeDeviceConfig, regionstore::configuredCache, viewWriteConfig · **reads** EEPROM, cfg, demo_mode, net_portal_enabled, oled_brightness, oled_invert, output_mode, output_mode_saved_oled, output_mode_saved_tft, output_on_oled, renderer_mode, res_features, saved_sweep_width, sky_cloud_mode, stream_budget_index, stream_order_view, stream_retry_per_tick, stream_steps_per_tick, texel_cache_ways, unknown_fog, usb_host_enabled · **writes** cfg, output_mode_saved_oled, output_mode_saved_tft · **called by** 29: continueSavedWorld, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExUsbHost, maNwStart, maPlayMode, maPlaySlot, maRnClouds, maRnCross, maRnFog, maRnFov, maRnPacket, maRnRenderer, maRnTexCache, maRnUnknown, maWfPortal, menuResFeatureFlip, ... (query for all)
+- `startWorldFromMenu` :346 [device,esp8266] — **calls** continueSavedWorld, displayHasTft, flashguard::freeBytes, flashguard::probe, flashguard::savesAllowed, initNewWorld, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillScreen, millis, newWorldGeneratorVersion, platformExists, platformLogImpl_P, readSavedWorldMeta, refreshSavedWorldFlag, regionstore::worldDir, saveEnterFlashFull, viewLogWorldAllocation, viewPrepareWorld · **reads** active_pool_slots, app_state, cfg, flashguard::state, fs_ready, lcd, saved_world_exists, subchunk_pool · **writes** app_state, cfg, generatorVersion, menu_sync_req, player, save_flash_full, ws_ctrl · **called by** maPlayContinue, serviceAdmin
+- `stopWorldFromMenu` :380 [device,esp8266] — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, continueSavedWorld, platformLogImpl_P, releaseWorldMemoryAfterSave, saveFullWorldStateToFlash · **reads** ESP, app_state, subchunk_pool · **writes** app_state, bench_active, bench_hold, bench_requested, camera_hold, menu_cursor, menu_dirty, menu_sync_req, ws_ctrl · **called by** dispatchSerialRemotePacket, serviceAdmin, updatePlayer
 
 ## `firmware/minespclone/device_ui.h` · 3 `#if` ranges not taken
 
@@ -1005,13 +1010,13 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `menu_label_pool` :732 (global) [device,esp8266] — **read by** menuBuildItems, menuLabelForRow
 - `menuLabelForRow` :733 [device,esp8266] — **calls** menuNameForId, menuTftItemIdForIndex · **reads** menu_label_pool · **called by** handleMenuAction, menuBuildItems
 - `oled_game_clear_pending` :742 (global) [device,esp8266] — **read by** renderOledWorld · **written by** maDpOutput, renderOledMenuScreen, renderOledWorld
-- `menuRedraw` :747 [device,esp8266] — **writes** menu_dirty, menu_sync_req · **called by** 47: handleMenuAction, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExPx1Bench, maExUsbHost, maFlashFree, maLgEnabled, maLgLimit, maLgRecord, maLgShow, maLgTable, maLgUsage, maLgWindow, maLgWs, maNwGround, maNwPreset, maNwSeed, ... (query for all)
+- `menuRedraw` :747 [device,esp8266] — **writes** menu_dirty, menu_sync_req · **called by** 48: handleMenuAction, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExPx1Bench, maExUsbHost, maFlashFree, maLgEnabled, maLgLimit, maLgRecord, maLgShow, maLgTable, maLgUsage, maLgWindow, maLgWs, maNwGround, maNwHeight, maNwPreset, ... (query for all)
 - `mvPlaySlot` :767 [device,esp8266] — **calls** snprintf_P · **reads** cfg
-- `maPlaySlot` :768 [device,esp8266] — **calls** menuRedraw, refreshSavedWorldFlag, saveConfig · **reads** cfg · **writes** cfg
+- `maPlaySlot` :768 [device,esp8266] — **calls** menuRedraw, readSavedWorldMeta, refreshSavedWorldFlag, saveConfig · **reads** cfg · **writes** cfg
 - `mvPlayMode` :769 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
 - `maPlayMode` :770 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
 - `maPlayContinue` :771 [device,esp8266] — **calls** platformLogImpl_P, startWorldFromMenu
-- `mlPlayContinue` :772 [device,esp8266] — **calls** platformFlashCopy · **reads** saved_world_exists
+- `mlPlayContinue` :772 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg, saved_world_exists
 - `mvNwPreset` :774 [device,esp8266] — **calls** snprintf_P, terrainName · **reads** cfg
 - `maNwPreset` :775 [device,esp8266] — **calls** applyWorldPreset, menuRedraw · **reads** cfg
 - `mvNwSeed` :776 [device,esp8266] — **calls** snprintf_P · **reads** worldSeed
@@ -1024,179 +1029,181 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `maNwGround` :807 [device,esp8266] — **calls** menuRedraw · **reads** cfg · **writes** cfg
 - `mvNwWater` :816 [device,esp8266] — **calls** snprintf_P · **reads** cfg
 - `maNwWater` :817 [device,esp8266] — **calls** menuRedraw · **reads** cfg · **writes** cfg
-- `maNwStart` :825 [device,esp8266] — **calls** displayHasTft, initNewWorld, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillScreen, menuRedraw, millis, platformLogImpl_P, saveConfig, viewLogWorldAllocation, viewPrepareWorld · **reads** lcd · **writes** app_state, generatorVersion, menu_sync_req, player
-- `mvEnPool` :845 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
-- `maEnPool` :851 [device,esp8266] — **calls** activeMaxPoolSlots, menuViewSave · **reads** view_selection · **writes** view_selection
-- `mvEnCache` :860 [device,esp8266] — **calls** regionstore::configuredCache, snprintf_P
-- `maEnCache` :861 [device,esp8266] — **calls** menuRedraw, regionstore::configuredCache, regionstore::resizeCache, saveConfig
-- `mvEnSteps` :862 [device,esp8266] — **calls** snprintf_P · **reads** stream_steps_per_tick
-- `maEnSteps` :863 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_steps_per_tick · **writes** stream_steps_per_tick
-- `mvEnBudget` :870 [device,esp8266] — **calls** snprintf_P · **reads** stream_budget_index
-- `maEnBudget` :874 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_budget_index · **writes** stream_budget_index
-- `mvEnRetry` :880 [device,esp8266] — **calls** snprintf_P · **reads** stream_retry_per_tick
-- `maEnRetry` :881 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_retry_per_tick · **writes** stream_retry_per_tick
-- `mvEnOrder` :889 [device,esp8266] — **calls** platformFlashCopy · **reads** stream_order_view
-- `maEnOrder` :890 [device,esp8266] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
-- `mvRnFov` :896 [device,esp8266] — **calls** snprintf_P · **reads** cfg
-- `maRnFov` :897 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvRnSteps` :898 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
-- `maRnSteps` :902 [device,esp8266] — **calls** menuViewSave, viewNextSteps · **reads** view_selection · **writes** view_selection
-- `mlRnSteps` :907 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
-- `mvRnFog` :908 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maRnFog` :909 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvRnClouds` :910 [device,esp8266] — **calls** platformFlashCopy · **reads** sky_cloud_mode
-- `maRnClouds` :911 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** sky_cloud_mode · **writes** sky_cloud_mode
-- `mvRnUnknown` :915 [device,esp8266] — **calls** platformFlashCopy · **reads** unknown_fog
-- `maRnUnknown` :916 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** unknown_fog · **writes** unknown_fog
-- `menuResFeatureVal` :918 [device,esp8266] — **calls** platformFlashCopy · **reads** res_features · **called by** mvClBuried, mvClCooldown, mvClDemand, mvClEvict, mvClNear, mvClPredict, mvClPresave, mvClSwap
-- `menuResFeatureFlip` :919 [device,esp8266] — **calls** menuRedraw, menuViewSave, platformLogImpl_P, resGuardSync, saveConfig · **reads** res_features, view_selection · **writes** res_features, view_selection · **called by** maClBuried, maClCooldown, maClDemand, maClEvict, maClNear, maClPredict, maClPresave, maClSwap
-- `mvClDemand` :930 [device,esp8266] — **calls** menuResFeatureVal
-- `maClDemand` :931 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClPredict` :932 [device,esp8266] — **calls** menuResFeatureVal
-- `maClPredict` :933 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClEvict` :934 [device,esp8266] — **calls** menuResFeatureVal
-- `maClEvict` :935 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClPresave` :936 [device,esp8266] — **calls** menuResFeatureVal
-- `maClPresave` :937 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClCooldown` :938 [device,esp8266] — **calls** menuResFeatureVal
-- `maClCooldown` :939 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClSwap` :940 [device,esp8266] — **calls** menuResFeatureVal
-- `maClSwap` :941 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClNear` :942 [device,esp8266] — **calls** menuResFeatureVal
-- `maClNear` :943 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClBuried` :944 [device,esp8266] — **calls** menuResFeatureVal
-- `maClBuried` :945 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvRnTexCache` :948 [device,esp8266] — **calls** platformFlashCopy, snprintf_P, texelCacheBytes · **reads** texel_cache_ways
-- `maRnTexCache` :951 [device,esp8266] — **calls** menuRedraw, saveConfig, texelCacheApply · **reads** texel_cache_ways · **writes** texel_cache_ways
-- `mvRnCross` :955 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maRnCross` :956 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvRnRenderer` :957 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
-- `maRnRenderer` :961 [device,esp8266] — **calls** deviceSelectRenderer, menuRedraw, saveConfig · **reads** renderer_mode · **writes** lcd_interlace_phase
-- `mvRnPacket` :965 [device,esp8266] — **calls** snprintf_P · **reads** plane_width
-- `maRnPacket` :966 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** plane_width, renderer_mode · **writes** lcd_interlace_phase, plane_width, saved_sweep_width
-- `mvDpOutput` :973 [device,esp8266] — **calls** outputModeName · **reads** output_mode
-- `maDpOutput` :974 [device,esp8266] — **calls** applyOutputMode, menuRedraw, saveConfig · **reads** output_mode, output_on_oled · **writes** lcd_interlace_phase, oled_game_clear_pending, output_mode
-- `mvDpInterlace` :979 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maDpInterlace` :980 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvDpBright` :981 [device,esp8266] — **calls** snprintf_P · **reads** oled_brightness
-- `maDpBright` :982 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_brightness · **writes** oled_brightness
-- `mvDpInvert` :983 [device,esp8266] — **calls** platformFlashCopy · **reads** oled_invert
-- `maDpInvert` :984 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_invert · **writes** oled_invert
-- `mvWfMode` :986 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `menuWifiModePick` :989 [device,esp8266] — **calls** applyWifiConfig, menuLeavePage, platformLogImpl_P, saveConfig · **reads** cfg · **writes** cfg · **called by** maWfMode0, maWfMode1, maWfMode2
-- `mvWfMode0` :1000 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `mvWfMode1` :1001 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `mvWfMode2` :1002 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maWfMode0` :1003 [device,esp8266] — **calls** menuWifiModePick
-- `maWfMode1` :1004 [device,esp8266] — **calls** menuWifiModePick
-- `maWfMode2` :1005 [device,esp8266] — **calls** menuWifiModePick
-- `mvWfPortal` :1007 [device,esp8266] — **calls** platformFlashCopy · **reads** net_portal_enabled
-- `maWfPortal` :1008 [device,esp8266] — **calls** menuRedraw, netPortalApply, saveConfig · **reads** net_portal_enabled · **writes** net_portal_enabled
-- `maWfScan` :1015 [device,esp8266] — **calls** wifiManagerStartScan
-- `maWfReconnect` :1016 [device,esp8266] — **calls** applyWifiConfig, menuRedraw
-- `maLgShow` :1018 [device,esp8266] — **calls** menuRedraw · **writes** menu_history_scroll, menu_show_log
-- `mvLgRecord` :1025 [device,esp8266] — **calls** platformFlashCopy, snprintf_P · **reads** log_flush_index, menu_log_record_enabled
-- `maLgRecord` :1030 [device,esp8266] — **calls** menuLogSaveOptions, menuLogSetRecording, menuRedraw, platformLogImpl_P · **reads** log_flush_index, menu_log_record_enabled · **writes** log_flush_index
-- `mvLgEnabled` :1051 [device,esp8266] — **calls** platformFlashCopy · **reads** log_enabled
-- `maLgEnabled` :1052 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw, platformLogImpl_P · **reads** log_enabled · **writes** log_enabled
-- `menuLogToggleCategory` :1062 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw · **reads** log_category_mask · **writes** log_category_mask · **called by** maLcChunk, maLcDebug, maLcFps, maLcOled, maLcOther, maLcPool, maLcSlot
-- `maLcChunk` :1070 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcChunk` :1070 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcSlot` :1071 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcSlot` :1071 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcPool` :1072 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcPool` :1072 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcFps` :1073 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcFps` :1073 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcOled` :1074 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcOled` :1074 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcDebug` :1075 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcDebug` :1075 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcOther` :1076 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcOther` :1076 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `mvLgWs` :1078 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_log_ws_enabled
-- `maLgWs` :1079 [device,esp8266] — **calls** menuLogSetWs, menuRedraw, platformLogImpl_P · **reads** menu_log_ws_enabled
-- `log_pick_mode` :1087 (global) [device,esp8266] — **read by** handleMenuAction, menuTitleForState · **written by** handleMenuAction, menuLogPickStart
-- `menuLogConvert` :1088 [device,esp8266] — **calls** logconv::start, menuRedraw · **writes** mem_view_menu, menu_show_mem_diag · **called by** maLgCompressAll, maLgRecompressAll, maLgUncompressAll, memViewInput
-- `menuLogPickStart` :1093 [device,esp8266] — **calls** menuEnterPage · **writes** log_pick_mode, mem_view_menu, menu_show_mem_diag · **called by** maLgCompressPick, memViewInput
-- `maLgCompressAll` :1098 [device,esp8266] — **calls** menuLogConvert
-- `maLgCompressPick` :1099 [device,esp8266] — **calls** menuLogPickStart
-- `maLgRecompressAll` :1100 [device,esp8266] — **calls** menuLogConvert
-- `maLgUncompressAll` :1101 [device,esp8266] — **calls** menuLogConvert
-- `maLgWipeConfirm` :1102 [device,esp8266] — **calls** menuLeavePage, menuLogRefreshUsage, menuLogRemoveSessions, platformLogImpl_P
-- `mvLgLimit` :1110 [device,esp8266] — **calls** logLimitEffective, snprintf_P · **reads** log_limit_index
-- `menuLogApplyLimit` :1111 [device,esp8266] — **calls** logLimitBytes, menuLogSaveOptions, platformLogImpl_P · **writes** log_limit_index · **called by** maLgLimit, maLgTrimConfirm
-- `mvLgWindow` :1118 [device,esp8266] — **calls** logPx1WindowSetting, snprintf_P · **called by** maLgWindow
-- `maLgWindow` :1122 [device,esp8266] — **calls** logPx1WindowSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgWindow, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_window_index
-- `mvLgTable` :1131 [device,esp8266] — **calls** logPx1TableSetting, snprintf_P · **called by** maLgTable
-- `maLgTable` :1135 [device,esp8266] — **calls** logPx1TableSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgTable, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_table_index
-- `maLgLimit` :1143 [device,esp8266] — **calls** logLimitBytes, logLimitEffective, logLimitMaxIndex, menuEnterPage, menuLogApplyLimit, menuLogRefreshUsage, menuRedraw · **reads** log_limit_index, menu_log_usage_bytes · **writes** log_limit_pending
-- `mvLgUsage` :1157 [device,esp8266] — **calls** snprintf_P · **reads** menu_log_usage_bytes
-- `maLgUsage` :1158 [device,esp8266] — **calls** menuLogRefreshUsage, menuRedraw
-- `mvFlashFree` :1159 [device,esp8266] — **calls** flashguard::freeBytes, snprintf_P · **reads** flashguard::state
-- `maFlashFree` :1163 [device,esp8266] — **calls** flashguard::freeBytes, flashguard::probe, menuRedraw, platformLogImpl_P · **reads** flashguard::state
-- `maLgTrimCancel` :1170 [device,esp8266] — **calls** menuLeavePage, platformLogImpl_P · **writes** log_limit_pending
-- `maLgTrimConfirm` :1176 [device,esp8266] — **calls** logLimitBytes, menuLeavePage, menuLogApplyLimit, menuLogTrimTo, platformLogImpl_P · **reads** log_limit_index, log_limit_pending, menu_log_usage_bytes · **writes** log_limit_pending
-- `menu_erase_level` :1193 (global) [device,esp8266] — **read by** maEraseCancel, maEraseConfirm, menuTitleForState, mlEraseConfirm · **written by** maEraseCancel, menuEraseAsk
-- `menuEraseAsk` :1196 [device,esp8266] — **calls** menuEnterPage · **writes** menu_cursor, menu_erase_level · **called by** maExFactory, maExSettings, maExSettingsLogs
-- `menuEraseAndRestart` :1197 [device,esp8266] — **calls** MockEeprom::commit, MockEeprom::write, MockEsp::restart, MockLittleFS::end, MockLittleFS::format, MockLittleFS::remove, MockSerial::printf_P, NosdkEEPROM::commit, NosdkEEPROM::write, NosdkESP::restart, NosdkLittleFS::end, NosdkLittleFS::format, NosdkLittleFS::remove, Print::printf_P, delay, logAllowed, menuLogCloseRecorder, menuLogRemoveSessions, platformLogImpl_P · **reads** EEPROM, ESP, LittleFS, MENU_LOG_OPTS_PATH, MENU_LOG_SETTING_PATH, MENU_LOG_WS_SETTING_PATH, Serial, fs_ready · **writes** menu_log_record_enabled · **called by** maEraseConfirm
-- `mvExPx1Bench` :1221 [device,esp8266] — **calls** snprintf_P · **reads** px1bench::st
-- `maExPx1Bench` :1232 [device,esp8266] — **calls** menuRedraw, px1bench::running, px1bench::start, px1bench::stop
-- `mvExUsbHost` :1239 [device,esp8266] — **calls** platformFlashCopy, usbhost::state
-- `maExUsbHost` :1248 [device,esp8266] — **calls** menuRedraw, saveConfig, usbhost::begin, usbhost::end · **reads** usb_host_enabled · **writes** usb_host_enabled
-- `mvExDemoMode` :1257 [device,esp8266] — **calls** platformFlashCopy · **reads** demo_mode
-- `maExDemoMode` :1258 [device,esp8266] — **calls** menuRedraw, millis, saveConfig · **reads** demo_mode · **writes** demo_mode, player
-- `maExSettings` :1264 [device,esp8266] — **calls** menuEraseAsk
-- `maExSettingsLogs` :1265 [device,esp8266] — **calls** menuEraseAsk
-- `maExFactory` :1266 [device,esp8266] — **calls** menuEraseAsk
-- `maEraseCancel` :1267 [device,esp8266] — **calls** menuLeavePage, menuRowOfItem · **reads** menu_erase_level · **writes** menu_cursor, menu_erase_level
-- `maEraseConfirm` :1275 [device,esp8266] — **calls** menuEraseAndRestart · **reads** menu_erase_level
-- `mlEraseConfirm` :1276 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_erase_level
-- `mvO2Gameplay` :1281 [device,esp8266] — **calls** oled2::settingsLoad, oled2::transportTag, platformFlashCopy, snprintf_P · **reads** oled2::gameplay, oled2::gameplay_failed, oled2::saved
-- `maO2Gameplay` :1287 [device,esp8266] — **calls** menuRedraw, oled2::settingsLoad, oled2::settingsSave, oled2::transportName, platformLogImpl_P · **reads** oled2::gameplay, oled2::saved · **writes** oled2::gameplay, oled2::gameplay_failed
-- `mvO2Demo` :1296 [device,esp8266] — **calls** platformFlashCopy
-- `mvO2Probe` :1297 [device,esp8266] — **calls** oled2::probeAvailable, platformFlashCopy
-- `maO2Probe` :1298 [device,esp8266] — **calls** menuRedraw, oled2::probeStart
-- `maO2Demo` :1302 [device,esp8266] — **calls** menuRedraw, oled2::demoStart, platformLogImpl_P
-- `mvO2Apply` :1308 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
-- `maO2Apply` :1309 [device,esp8266] — **calls** menuRedraw, oled2::Settings::operator=, oled2::liveChanged, oled2::settingsSave, platformLogImpl_P · **reads** oled2::live, oled2::saved · **takes address** oled2::Settings::operator=
-- `mvO2SetBack` :1317 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
-- `maOtAbout` :1320 [device,esp8266] — **calls** menuOpenAbout
-- `maOtMemory` :1321 [device,esp8266] — **calls** menuOpenMemDiag
-- `maOtReset` :1323 [device,esp8266] — **calls** MockEsp::getFreeHeap, MockEsp::restart, NosdkESP::getFreeHeap, NosdkESP::restart, delay, menuLogRecordFlush, platformLogImpl_P · **reads** ESP
-- `menuSettingFor` :1420 [device,esp8266] — **calls** memcpy_P · **called by** handleMenuAction, menuBuildItems
-- `menuBuildItems` :1432 [device,esp8266] — **calls** MenuSetting::MenuSetting, menuItemCountForState, menuLabelForRow, menuSetItem, menuSettingFor, menuTftItemIdForIndex, menuViewLocked, menuWindowBaseFor, oled2::menuRowAt, oled2::rowText, oled2::spiAvailable, platformFlashCopy, snprintf_P · **reads** app_state, menu_cursor, menu_label_pool, menu_log_file_count, menu_log_files, menu_window_base, oled2::live · **writes** menu_cursor, menu_window_base · **indirect** via MenuSetting::label, MenuSetting::value · **called by** renderMenuPageTft, renderOledMenuPage
-- `menuLogSelectionHint` :1483 [device,esp8266] — **calls** menuPoolCapacity, menuTftItemIdForIndex, platformFreeHeap, platformLogImpl_P, refreshSavedWorldFlag, regionstore::cacheBytes, regionstore::configuredCache · **reads** app_state, cfg, fs_ready, menu_cursor, saved_world_exists, ws_ctrl · **writes** menu_history_scroll · **called by** renderMenuScreen
-- `menuTitleForState` :1531 [device,esp8266] — **calls** menuViewingAbout, platformFlashCopy, snprintf_P · **reads** app_state, log_pick_mode, menu_erase_level, oled2::menu_page · **called by** renderMenuPageTft, renderMenuScreenTft, renderOledMenuPage, uiTrace
-- `menuRenderDiagFinish` :1562 [device,esp8266] — **calls** MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, MockSerial::printf_P, NosdkESP::getFreeHeap, Print::printf_P, logAllowed, micros, millis, platformFlashCopy · **reads** ESP, Serial · **called by** renderMenuPageTft, renderMenuScreenTft
-- `wifiManagerStartScan` :1580 [device,esp8266] — **calls** MockWiFi::mode, MockWiFi::scanDelete, MockWiFi::scanNetworks, MockWiFi::softAP, NosdkWiFi::mode, NosdkWiFi::scanDelete, NosdkWiFi::scanNetworks, NosdkWiFi::softAP, millis · **reads** AP_PASS, AP_SSID, WiFi · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **called by** maWfScan, wifiManagerHandleInput
-- `wifiManagerPollScan` :1600 [device,esp8266] — **calls** MockWiFi::RSSI, MockWiFi::SSID, MockWiFi::encryptionType, MockWiFi::scanComplete, MockWiFi::scanDelete, NosdkWiFi::RSSI, NosdkWiFi::SSID, NosdkWiFi::encryptionType, NosdkWiFi::scanComplete, NosdkWiFi::scanDelete, String::c_str, String::length, millis, snprintf_P · **reads** WiFi, app_state, wifi_scan_count, wifi_scan_ssids, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_locked, wifi_scan_rssi, wifi_scan_ssids, wifi_scan_state · **called by** appLoop
-- `wifiManagerBeginPassword` :1633 [device,esp8266] — **calls** snprintf_P, wifiCaretRestart · **reads** wifi_candidate_ssid, wifi_scan_count, wifi_scan_ssids · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_manager_connect_state, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
-- `wifiManagerConnectCandidate` :1652 [device,esp8266] — **calls** MockWiFi::begin, MockWiFi::disconnect, MockWiFi::mode, MockWiFi::persistent, MockWiFi::scanDelete, MockWiFi::setSleepMode, MockWiFi::softAP, NosdkWiFi::begin, NosdkWiFi::disconnect, NosdkWiFi::mode, NosdkWiFi::persistent, NosdkWiFi::scanDelete, NosdkWiFi::setSleepMode, NosdkWiFi::softAP, millis, platformLogImpl_P, snprintf_P · **reads** AP_PASS, AP_SSID, WiFi, cfg, wifi_candidate_ssid, wifi_password_input, ws_ctrl · **writes** menu_dirty, menu_sync_req, wifi_candidate_pending, wifi_manager_connect_state, wifi_ui_page, ws_ctrl · **called by** wifiManagerKeyboardAction
-- `wifiKeyboardPage` :1685 [device,esp8266] — **calls** kb::page · **reads** wifi_keyboard_numbers, wifi_keyboard_symbols · **called by** wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction
-- `wifiKeyboardNavigate` :1686 [device,esp8266] — **calls** kb::navigate, menuOnOled, wifiKeyboardPage · **reads** wifi_keyboard_key · **writes** wifi_clear_armed · **called by** wifiManagerHandleInput
-- `wifiKeyboardSnap` :1691 [device,esp8266] — **calls** kb::snap, wifiKeyboardPage · **reads** wifi_keyboard_key · **called by** wifiManagerHandleInput
-- `wifiKeyboardType` :1692 [device,esp8266] — **calls** kb::insertAt · **reads** wifi_password_cursor, wifi_password_input · **called by** wifiManagerKeyboardAction
-- `wifiManagerKeyboardAction` :1696 [device,esp8266] — **calls** kb::charOf, kb::eraseAt, kb::keyAt, millis, wifiCaretRestart, wifiKeyboardPage, wifiKeyboardType, wifiManagerConnectCandidate · **reads** wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
-- `wifiManagerHandleInput` :1753 [device,esp8266] — **calls** MockWiFi::scanDelete, NosdkWiFi::scanDelete, applyWifiConfig, menuRowOfItem, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerBeginPassword, wifiManagerKeyboardAction, wifiManagerStartScan, wifiScanRelease · **reads** WiFi, wifi_scan_count, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **writes** menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **called by** handleMenuAction
-- `drawSplashScreen` :1798 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, deviceOledScreens::renderSplash, deviceUiDrawText, displayHasOled, displayHasTft, displayModeName, ensureOledMenuCanvas, font_load, font_width, lgfx::LGFX_Device::drawPixel, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::drawPixel, lgfx::v1::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillScreen, menuFontDrawTft, menuFontWidth, oledMenuPresent, platformFlashCopy, rgb565, snprintf_P, tftGrassBlock · **reads** ESP, lcd, oled_menu_canvas, oled_ready · **takes address** font_kouzuNx8 · **called by** appSetup
-- `wifiCaretBlinkTick` :1851 [device,esp8266] — **calls** deviceUiKeyboard::drawCaret, displayHasOled, displayHasTft, lgfx::LGFX_Device::endWrite, lgfx::LGFX_Device::startWrite, lgfx::v1::LGFX_Device::endWrite, lgfx::v1::LGFX_Device::startWrite, menuOnOled, millis, renderOledMenuScreen, wifiCaretOn · **reads** app_state, lcd, menu_dirty, oled_ready, wifiKeyboardTftBackend, wifi_candidate_ssid, wifi_caret_shown, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **writes** menu_dirty, wifi_caret_shown, wifi_clear_armed · **called by** renderMenuScreen
-- `renderMenuScreen` :1869 [device,esp8266] — **calls** displayHasOled, displayHasTft, menuLogSelectionHint, menuOnOled, millis, oled2::demoActive, oled2::probeActive, oled2::sessionActive, oled2::sessionEnd, oledMenuAnimationTick, renderMenuScreenTft, renderOledMenuScreen, wifiCaretBlinkTick · **reads** menu_console_dirty, menu_dirty, menu_status_dirty, oled_ready · **writes** menu_console_dirty, menu_dirty, menu_status_dirty · **called by** appLoop
-- `menuEnterPage` :1905 [device,esp8266] — **calls** menuItemCountForState, menuLogRefreshFiles, menuLogRefreshUsage, menuStateForPage, menuTftItemIdForIndex, menuViewLocked, oled2::Settings::operator=, oled2::settingsLoad, refreshSavedWorldFlag, wifiScanRelease · **reads** cfg, menu_cursor, oled2::live, oled2::saved, saved_world_exists · **writes** app_state, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page, wifi_ui_page · **takes address** oled2::Settings::operator= · **called by** maLgLimit, menuEraseAsk, menuLogPickStart, menuRunDescriptorAction
-- `menuLeavePage` :1923 [device,esp8266] — **calls** menuDescriptorForId, menuItemCountForState, menuPageForState, menuParamPage, menuStateForPage, menuTftItemIdForIndex, oled2::Settings::operator=, oled2::liveChanged, platformLogImpl_P · **reads** app_state, oled2::live, oled2::saved · **writes** app_state, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page · **takes address** oled2::Settings::operator= · **called by** handleMenuAction, maEraseCancel, maLgTrimCancel, maLgTrimConfirm, maLgWipeConfirm, menuRunDescriptorAction, menuWifiModePick
-- `menuRunDescriptorAction` :1941 [device,esp8266] — **calls** menuDescriptorForId, menuEnterPage, menuLeavePage, menuParamPage, menuTftItemIdForIndex · **reads** menu_cursor · **called by** handleMenuAction
-- `uiTrace` :1952 [device,esp8266] — **calls** menuOnOled, menuTitleForState, outputModeName, platformLogImpl_P · **reads** app_state, menu_log_view_path, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, output_mode, output_on_oled, wifi_ui_page · **called by** appLoop
-- `menu_key_repeat` :1984 (global) [device,esp8266] — **read by** handleMenuAction, menuO2SettingRow · **written by** updateMenuInput
-- `menuRowRepeats` :1987 [device,esp8266] — **called by** menuCursorRepeats
-- `menuCursorRepeats` :1998 [device,esp8266] — **calls** menuRowRepeats, menuTftItemIdForIndex, oled2::menuRowAt, oled2::rowRepeats · **reads** menu_cursor · **called by** handleMenuAction
-- `menuO2SettingRow` :2006 [device,esp8266] — **calls** menuOnOled, menuRedraw, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowPage, oled2::rowStep, oled2::rowText, oled2::spiAvailable, platformLogImpl_P · **reads** menu_cursor, menu_key_repeat, oled2::live, oled2::menu_page · **writes** menu_cursor, menu_scroll_direction, oled2::menu_page · **called by** handleMenuAction
-- `handleMenuAction` :2033 [device,esp8266] — **calls** 31: MenuConsole::maxHistoryOffsetFor, MenuSetting::MenuSetting, String::String, logconv::cancel, logconv::dismiss, logconv::running, logconv::start, logconv::visible, memViewInput, menuCursorRepeats, menuItemCountForState, menuLabelForRow, menuLeavePage, menuLogOpenSaved, menuLogScrollClamp, menuLogSessionId, menuLogViewRows, menuO2SettingRow, menuOnOled, menuRedraw, menuRowOfItem, menuRunDescriptorAction, menuSettingFor, menuTftItemIdForIndex, ... (query for all) · **reads** app_state, log_pick_mode, menu_console, menu_cursor, menu_history_scroll, menu_key_repeat, menu_log_file_count, menu_log_files, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, wifi_ui_page · **writes** log_pick_mode, menu_cursor, menu_dirty, menu_history_scroll, menu_log_view_path, menu_saved_log_scroll, menu_saved_log_total_rows, menu_scroll_direction, menu_show_file_log, menu_show_log, menu_sync_req · **indirect** via MenuSetting::act, MenuSetting::value · **called by** updateMenuInput
-- `serial_key_mask` :2146 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** activeSerialKeyMask, dispatchSerialRemotePacket
-- `serial_key_last_ms` :2147 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** dispatchSerialRemotePacket
-- `activeSerialKeyMask` :2148 [device,esp8266] — **reads** serial_key_last_ms, serial_key_mask · **writes** serial_key_mask · **called by** updateMenuInput, updatePlayer
-- `dispatchSerialRemotePacket` :2152 [device,esp8266] — **calls** MockSerial::println, Print::println, deviceRendererAllowed, platformLogImpl_P, stopWorldFromMenu, validPlaneWidth · **reads** Serial, camera_hold, requested_stats_toggle, ws_ctrl · **writes** player, requested_renderer, requested_stats_toggle, requested_sweep_width, serial_key_last_ms, serial_key_mask, ws_ctrl · **called by** updateMenuInput, updatePlayer
-- `updateMenuInput` :2215 [device,esp8266] — **calls** MockSerial::available, MockSerial::peek, MockSerial::read, MockSerial::readStringUntil, MockWiFi::scanDelete, NosdkSerial::available, NosdkSerial::read, NosdkSerial::readStringUntil, NosdkWiFi::scanDelete, Stream::peek, String::c_str, String::startsWith, String::substring, String::trim, activeSerialKeyMask, applyWifiConfig, dispatchSerialRemotePacket, handleMenuAction, millis, saveConfig, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, wifiScanRelease · **reads** Serial, WiFi, cfg, wifi_ui_page, ws_ctrl · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_key_repeat, menu_sync_req, wifi_password_input, wifi_ui_page · **called by** appLoop
-- `renderFrame` :2357 [device,esp8266] — **calls** SweepStats::operator=, displayOledOnly, renderLcdWorld, renderOledWorld, renderServerStatsDisplay · **reads** cfg, sweep_stats · **takes address** SweepStats::operator= · **called by** appLoop
+- `mvNwHeight` :825 [device,esp8266] — **calls** snprintf_P · **reads** cfg
+- `maNwHeight` :826 [device,esp8266] — **calls** menuRedraw, refreshSavedWorldFlag, viewApplyConfig · **reads** cfg · **writes** cfg
+- `maNwStart` :832 [device,esp8266] — **calls** displayHasTft, initNewWorld, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillScreen, menuRedraw, millis, newWorldGeneratorVersion, platformLogImpl_P, saveConfig, viewLogWorldAllocation, viewPrepareWorld · **reads** lcd · **writes** app_state, generatorVersion, menu_sync_req, player
+- `mvEnPool` :852 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
+- `maEnPool` :858 [device,esp8266] — **calls** activeMaxPoolSlots, menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvEnCache` :867 [device,esp8266] — **calls** regionstore::configuredCache, snprintf_P
+- `maEnCache` :868 [device,esp8266] — **calls** menuRedraw, regionstore::configuredCache, regionstore::resizeCache, saveConfig
+- `mvEnSteps` :869 [device,esp8266] — **calls** snprintf_P · **reads** stream_steps_per_tick
+- `maEnSteps` :870 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_steps_per_tick · **writes** stream_steps_per_tick
+- `mvEnBudget` :877 [device,esp8266] — **calls** snprintf_P · **reads** stream_budget_index
+- `maEnBudget` :881 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_budget_index · **writes** stream_budget_index
+- `mvEnRetry` :887 [device,esp8266] — **calls** snprintf_P · **reads** stream_retry_per_tick
+- `maEnRetry` :888 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_retry_per_tick · **writes** stream_retry_per_tick
+- `mvEnOrder` :896 [device,esp8266] — **calls** platformFlashCopy · **reads** stream_order_view
+- `maEnOrder` :897 [device,esp8266] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvRnFov` :903 [device,esp8266] — **calls** snprintf_P · **reads** cfg
+- `maRnFov` :904 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnSteps` :905 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
+- `maRnSteps` :909 [device,esp8266] — **calls** menuViewSave, viewNextSteps · **reads** view_selection · **writes** view_selection
+- `mlRnSteps` :914 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
+- `mvRnFog` :915 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maRnFog` :916 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnClouds` :917 [device,esp8266] — **calls** platformFlashCopy · **reads** sky_cloud_mode
+- `maRnClouds` :918 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** sky_cloud_mode · **writes** sky_cloud_mode
+- `mvRnUnknown` :922 [device,esp8266] — **calls** platformFlashCopy · **reads** unknown_fog
+- `maRnUnknown` :923 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** unknown_fog · **writes** unknown_fog
+- `menuResFeatureVal` :925 [device,esp8266] — **calls** platformFlashCopy · **reads** res_features · **called by** mvClBuried, mvClCooldown, mvClDemand, mvClEvict, mvClNear, mvClPredict, mvClPresave, mvClSwap
+- `menuResFeatureFlip` :926 [device,esp8266] — **calls** menuRedraw, menuViewSave, platformLogImpl_P, resGuardSync, saveConfig · **reads** res_features, view_selection · **writes** res_features, view_selection · **called by** maClBuried, maClCooldown, maClDemand, maClEvict, maClNear, maClPredict, maClPresave, maClSwap
+- `mvClDemand` :937 [device,esp8266] — **calls** menuResFeatureVal
+- `maClDemand` :938 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClPredict` :939 [device,esp8266] — **calls** menuResFeatureVal
+- `maClPredict` :940 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClEvict` :941 [device,esp8266] — **calls** menuResFeatureVal
+- `maClEvict` :942 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClPresave` :943 [device,esp8266] — **calls** menuResFeatureVal
+- `maClPresave` :944 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClCooldown` :945 [device,esp8266] — **calls** menuResFeatureVal
+- `maClCooldown` :946 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClSwap` :947 [device,esp8266] — **calls** menuResFeatureVal
+- `maClSwap` :948 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClNear` :949 [device,esp8266] — **calls** menuResFeatureVal
+- `maClNear` :950 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClBuried` :951 [device,esp8266] — **calls** menuResFeatureVal
+- `maClBuried` :952 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvRnTexCache` :955 [device,esp8266] — **calls** platformFlashCopy, snprintf_P, texelCacheBytes · **reads** texel_cache_ways
+- `maRnTexCache` :958 [device,esp8266] — **calls** menuRedraw, saveConfig, texelCacheApply · **reads** texel_cache_ways · **writes** texel_cache_ways
+- `mvRnCross` :962 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maRnCross` :963 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnRenderer` :964 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
+- `maRnRenderer` :968 [device,esp8266] — **calls** deviceSelectRenderer, menuRedraw, saveConfig · **reads** renderer_mode · **writes** lcd_interlace_phase
+- `mvRnPacket` :972 [device,esp8266] — **calls** snprintf_P · **reads** plane_width
+- `maRnPacket` :973 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** plane_width, renderer_mode · **writes** lcd_interlace_phase, plane_width, saved_sweep_width
+- `mvDpOutput` :980 [device,esp8266] — **calls** outputModeName · **reads** output_mode
+- `maDpOutput` :981 [device,esp8266] — **calls** applyOutputMode, menuRedraw, saveConfig · **reads** output_mode, output_on_oled · **writes** lcd_interlace_phase, oled_game_clear_pending, output_mode
+- `mvDpInterlace` :986 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maDpInterlace` :987 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvDpBright` :988 [device,esp8266] — **calls** snprintf_P · **reads** oled_brightness
+- `maDpBright` :989 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_brightness · **writes** oled_brightness
+- `mvDpInvert` :990 [device,esp8266] — **calls** platformFlashCopy · **reads** oled_invert
+- `maDpInvert` :991 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_invert · **writes** oled_invert
+- `mvWfMode` :993 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `menuWifiModePick` :996 [device,esp8266] — **calls** applyWifiConfig, menuLeavePage, platformLogImpl_P, saveConfig · **reads** cfg · **writes** cfg · **called by** maWfMode0, maWfMode1, maWfMode2
+- `mvWfMode0` :1007 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `mvWfMode1` :1008 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `mvWfMode2` :1009 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maWfMode0` :1010 [device,esp8266] — **calls** menuWifiModePick
+- `maWfMode1` :1011 [device,esp8266] — **calls** menuWifiModePick
+- `maWfMode2` :1012 [device,esp8266] — **calls** menuWifiModePick
+- `mvWfPortal` :1014 [device,esp8266] — **calls** platformFlashCopy · **reads** net_portal_enabled
+- `maWfPortal` :1015 [device,esp8266] — **calls** menuRedraw, netPortalApply, saveConfig · **reads** net_portal_enabled · **writes** net_portal_enabled
+- `maWfScan` :1022 [device,esp8266] — **calls** wifiManagerStartScan
+- `maWfReconnect` :1023 [device,esp8266] — **calls** applyWifiConfig, menuRedraw
+- `maLgShow` :1025 [device,esp8266] — **calls** menuRedraw · **writes** menu_history_scroll, menu_show_log
+- `mvLgRecord` :1032 [device,esp8266] — **calls** platformFlashCopy, snprintf_P · **reads** log_flush_index, menu_log_record_enabled
+- `maLgRecord` :1037 [device,esp8266] — **calls** menuLogSaveOptions, menuLogSetRecording, menuRedraw, platformLogImpl_P · **reads** log_flush_index, menu_log_record_enabled · **writes** log_flush_index
+- `mvLgEnabled` :1058 [device,esp8266] — **calls** platformFlashCopy · **reads** log_enabled
+- `maLgEnabled` :1059 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw, platformLogImpl_P · **reads** log_enabled · **writes** log_enabled
+- `menuLogToggleCategory` :1069 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw · **reads** log_category_mask · **writes** log_category_mask · **called by** maLcChunk, maLcDebug, maLcFps, maLcOled, maLcOther, maLcPool, maLcSlot
+- `maLcChunk` :1077 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcChunk` :1077 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcSlot` :1078 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcSlot` :1078 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcPool` :1079 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcPool` :1079 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcFps` :1080 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcFps` :1080 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcOled` :1081 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcOled` :1081 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcDebug` :1082 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcDebug` :1082 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcOther` :1083 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcOther` :1083 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `mvLgWs` :1085 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_log_ws_enabled
+- `maLgWs` :1086 [device,esp8266] — **calls** menuLogSetWs, menuRedraw, platformLogImpl_P · **reads** menu_log_ws_enabled
+- `log_pick_mode` :1094 (global) [device,esp8266] — **read by** handleMenuAction, menuTitleForState · **written by** handleMenuAction, menuLogPickStart
+- `menuLogConvert` :1095 [device,esp8266] — **calls** logconv::start, menuRedraw · **writes** mem_view_menu, menu_show_mem_diag · **called by** maLgCompressAll, maLgRecompressAll, maLgUncompressAll, memViewInput
+- `menuLogPickStart` :1100 [device,esp8266] — **calls** menuEnterPage · **writes** log_pick_mode, mem_view_menu, menu_show_mem_diag · **called by** maLgCompressPick, memViewInput
+- `maLgCompressAll` :1105 [device,esp8266] — **calls** menuLogConvert
+- `maLgCompressPick` :1106 [device,esp8266] — **calls** menuLogPickStart
+- `maLgRecompressAll` :1107 [device,esp8266] — **calls** menuLogConvert
+- `maLgUncompressAll` :1108 [device,esp8266] — **calls** menuLogConvert
+- `maLgWipeConfirm` :1109 [device,esp8266] — **calls** menuLeavePage, menuLogRefreshUsage, menuLogRemoveSessions, platformLogImpl_P
+- `mvLgLimit` :1117 [device,esp8266] — **calls** logLimitEffective, snprintf_P · **reads** log_limit_index
+- `menuLogApplyLimit` :1118 [device,esp8266] — **calls** logLimitBytes, menuLogSaveOptions, platformLogImpl_P · **writes** log_limit_index · **called by** maLgLimit, maLgTrimConfirm
+- `mvLgWindow` :1125 [device,esp8266] — **calls** logPx1WindowSetting, snprintf_P · **called by** maLgWindow
+- `maLgWindow` :1129 [device,esp8266] — **calls** logPx1WindowSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgWindow, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_window_index
+- `mvLgTable` :1138 [device,esp8266] — **calls** logPx1TableSetting, snprintf_P · **called by** maLgTable
+- `maLgTable` :1142 [device,esp8266] — **calls** logPx1TableSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgTable, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_table_index
+- `maLgLimit` :1150 [device,esp8266] — **calls** logLimitBytes, logLimitEffective, logLimitMaxIndex, menuEnterPage, menuLogApplyLimit, menuLogRefreshUsage, menuRedraw · **reads** log_limit_index, menu_log_usage_bytes · **writes** log_limit_pending
+- `mvLgUsage` :1164 [device,esp8266] — **calls** snprintf_P · **reads** menu_log_usage_bytes
+- `maLgUsage` :1165 [device,esp8266] — **calls** menuLogRefreshUsage, menuRedraw
+- `mvFlashFree` :1166 [device,esp8266] — **calls** flashguard::freeBytes, snprintf_P · **reads** flashguard::state
+- `maFlashFree` :1170 [device,esp8266] — **calls** flashguard::freeBytes, flashguard::probe, menuRedraw, platformLogImpl_P · **reads** flashguard::state
+- `maLgTrimCancel` :1177 [device,esp8266] — **calls** menuLeavePage, platformLogImpl_P · **writes** log_limit_pending
+- `maLgTrimConfirm` :1183 [device,esp8266] — **calls** logLimitBytes, menuLeavePage, menuLogApplyLimit, menuLogTrimTo, platformLogImpl_P · **reads** log_limit_index, log_limit_pending, menu_log_usage_bytes · **writes** log_limit_pending
+- `menu_erase_level` :1200 (global) [device,esp8266] — **read by** maEraseCancel, maEraseConfirm, menuTitleForState, mlEraseConfirm · **written by** maEraseCancel, menuEraseAsk
+- `menuEraseAsk` :1203 [device,esp8266] — **calls** menuEnterPage · **writes** menu_cursor, menu_erase_level · **called by** maExFactory, maExSettings, maExSettingsLogs
+- `menuEraseAndRestart` :1204 [device,esp8266] — **calls** MockEeprom::commit, MockEeprom::write, MockEsp::restart, MockLittleFS::end, MockLittleFS::format, MockLittleFS::remove, MockSerial::printf_P, NosdkEEPROM::commit, NosdkEEPROM::write, NosdkESP::restart, NosdkLittleFS::end, NosdkLittleFS::format, NosdkLittleFS::remove, Print::printf_P, delay, logAllowed, menuLogCloseRecorder, menuLogRemoveSessions, platformLogImpl_P · **reads** EEPROM, ESP, LittleFS, MENU_LOG_OPTS_PATH, MENU_LOG_SETTING_PATH, MENU_LOG_WS_SETTING_PATH, Serial, fs_ready · **writes** menu_log_record_enabled · **called by** maEraseConfirm
+- `mvExPx1Bench` :1228 [device,esp8266] — **calls** snprintf_P · **reads** px1bench::st
+- `maExPx1Bench` :1239 [device,esp8266] — **calls** menuRedraw, px1bench::running, px1bench::start, px1bench::stop
+- `mvExUsbHost` :1246 [device,esp8266] — **calls** platformFlashCopy, usbhost::state
+- `maExUsbHost` :1255 [device,esp8266] — **calls** menuRedraw, saveConfig, usbhost::begin, usbhost::end · **reads** usb_host_enabled · **writes** usb_host_enabled
+- `mvExDemoMode` :1264 [device,esp8266] — **calls** platformFlashCopy · **reads** demo_mode
+- `maExDemoMode` :1265 [device,esp8266] — **calls** menuRedraw, millis, saveConfig · **reads** demo_mode · **writes** demo_mode, player
+- `maExSettings` :1271 [device,esp8266] — **calls** menuEraseAsk
+- `maExSettingsLogs` :1272 [device,esp8266] — **calls** menuEraseAsk
+- `maExFactory` :1273 [device,esp8266] — **calls** menuEraseAsk
+- `maEraseCancel` :1274 [device,esp8266] — **calls** menuLeavePage, menuRowOfItem · **reads** menu_erase_level · **writes** menu_cursor, menu_erase_level
+- `maEraseConfirm` :1282 [device,esp8266] — **calls** menuEraseAndRestart · **reads** menu_erase_level
+- `mlEraseConfirm` :1283 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_erase_level
+- `mvO2Gameplay` :1288 [device,esp8266] — **calls** oled2::settingsLoad, oled2::transportTag, platformFlashCopy, snprintf_P · **reads** oled2::gameplay, oled2::gameplay_failed, oled2::saved
+- `maO2Gameplay` :1294 [device,esp8266] — **calls** menuRedraw, oled2::settingsLoad, oled2::settingsSave, oled2::transportName, platformLogImpl_P · **reads** oled2::gameplay, oled2::saved · **writes** oled2::gameplay, oled2::gameplay_failed
+- `mvO2Demo` :1303 [device,esp8266] — **calls** platformFlashCopy
+- `mvO2Probe` :1304 [device,esp8266] — **calls** oled2::probeAvailable, platformFlashCopy
+- `maO2Probe` :1305 [device,esp8266] — **calls** menuRedraw, oled2::probeStart
+- `maO2Demo` :1309 [device,esp8266] — **calls** menuRedraw, oled2::demoStart, platformLogImpl_P
+- `mvO2Apply` :1315 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
+- `maO2Apply` :1316 [device,esp8266] — **calls** menuRedraw, oled2::Settings::operator=, oled2::liveChanged, oled2::settingsSave, platformLogImpl_P · **reads** oled2::live, oled2::saved · **takes address** oled2::Settings::operator=
+- `mvO2SetBack` :1324 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
+- `maOtAbout` :1327 [device,esp8266] — **calls** menuOpenAbout
+- `maOtMemory` :1328 [device,esp8266] — **calls** menuOpenMemDiag
+- `maOtReset` :1330 [device,esp8266] — **calls** MockEsp::getFreeHeap, MockEsp::restart, NosdkESP::getFreeHeap, NosdkESP::restart, delay, menuLogRecordFlush, platformLogImpl_P · **reads** ESP
+- `menuSettingFor` :1428 [device,esp8266] — **calls** memcpy_P · **called by** handleMenuAction, menuBuildItems
+- `menuBuildItems` :1440 [device,esp8266] — **calls** MenuSetting::MenuSetting, menuItemCountForState, menuLabelForRow, menuSetItem, menuSettingFor, menuTftItemIdForIndex, menuViewLocked, menuWindowBaseFor, oled2::menuRowAt, oled2::rowText, oled2::spiAvailable, platformFlashCopy, snprintf_P · **reads** app_state, menu_cursor, menu_label_pool, menu_log_file_count, menu_log_files, menu_window_base, oled2::live · **writes** menu_cursor, menu_window_base · **indirect** via MenuSetting::label, MenuSetting::value · **called by** renderMenuPageTft, renderOledMenuPage
+- `menuLogSelectionHint` :1491 [device,esp8266] — **calls** menuPoolCapacity, menuTftItemIdForIndex, platformFreeHeap, platformLogImpl_P, refreshSavedWorldFlag, regionstore::cacheBytes, regionstore::configuredCache · **reads** app_state, cfg, fs_ready, menu_cursor, saved_world_exists, ws_ctrl · **writes** menu_history_scroll · **called by** renderMenuScreen
+- `menuTitleForState` :1539 [device,esp8266] — **calls** menuViewingAbout, platformFlashCopy, snprintf_P · **reads** app_state, log_pick_mode, menu_erase_level, oled2::menu_page · **called by** renderMenuPageTft, renderMenuScreenTft, renderOledMenuPage, uiTrace
+- `menuRenderDiagFinish` :1570 [device,esp8266] — **calls** MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, MockSerial::printf_P, NosdkESP::getFreeHeap, Print::printf_P, logAllowed, micros, millis, platformFlashCopy · **reads** ESP, Serial · **called by** renderMenuPageTft, renderMenuScreenTft
+- `wifiManagerStartScan` :1588 [device,esp8266] — **calls** MockWiFi::mode, MockWiFi::scanDelete, MockWiFi::scanNetworks, MockWiFi::softAP, NosdkWiFi::mode, NosdkWiFi::scanDelete, NosdkWiFi::scanNetworks, NosdkWiFi::softAP, millis · **reads** AP_PASS, AP_SSID, WiFi · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **called by** maWfScan, wifiManagerHandleInput
+- `wifiManagerPollScan` :1608 [device,esp8266] — **calls** MockWiFi::RSSI, MockWiFi::SSID, MockWiFi::encryptionType, MockWiFi::scanComplete, MockWiFi::scanDelete, NosdkWiFi::RSSI, NosdkWiFi::SSID, NosdkWiFi::encryptionType, NosdkWiFi::scanComplete, NosdkWiFi::scanDelete, String::c_str, String::length, millis, snprintf_P · **reads** WiFi, app_state, wifi_scan_count, wifi_scan_ssids, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_locked, wifi_scan_rssi, wifi_scan_ssids, wifi_scan_state · **called by** appLoop
+- `wifiManagerBeginPassword` :1641 [device,esp8266] — **calls** snprintf_P, wifiCaretRestart · **reads** wifi_candidate_ssid, wifi_scan_count, wifi_scan_ssids · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_manager_connect_state, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
+- `wifiManagerConnectCandidate` :1660 [device,esp8266] — **calls** MockWiFi::begin, MockWiFi::disconnect, MockWiFi::mode, MockWiFi::persistent, MockWiFi::scanDelete, MockWiFi::setSleepMode, MockWiFi::softAP, NosdkWiFi::begin, NosdkWiFi::disconnect, NosdkWiFi::mode, NosdkWiFi::persistent, NosdkWiFi::scanDelete, NosdkWiFi::setSleepMode, NosdkWiFi::softAP, millis, platformLogImpl_P, snprintf_P · **reads** AP_PASS, AP_SSID, WiFi, cfg, wifi_candidate_ssid, wifi_password_input, ws_ctrl · **writes** menu_dirty, menu_sync_req, wifi_candidate_pending, wifi_manager_connect_state, wifi_ui_page, ws_ctrl · **called by** wifiManagerKeyboardAction
+- `wifiKeyboardPage` :1693 [device,esp8266] — **calls** kb::page · **reads** wifi_keyboard_numbers, wifi_keyboard_symbols · **called by** wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction
+- `wifiKeyboardNavigate` :1694 [device,esp8266] — **calls** kb::navigate, menuOnOled, wifiKeyboardPage · **reads** wifi_keyboard_key · **writes** wifi_clear_armed · **called by** wifiManagerHandleInput
+- `wifiKeyboardSnap` :1699 [device,esp8266] — **calls** kb::snap, wifiKeyboardPage · **reads** wifi_keyboard_key · **called by** wifiManagerHandleInput
+- `wifiKeyboardType` :1700 [device,esp8266] — **calls** kb::insertAt · **reads** wifi_password_cursor, wifi_password_input · **called by** wifiManagerKeyboardAction
+- `wifiManagerKeyboardAction` :1704 [device,esp8266] — **calls** kb::charOf, kb::eraseAt, kb::keyAt, millis, wifiCaretRestart, wifiKeyboardPage, wifiKeyboardType, wifiManagerConnectCandidate · **reads** wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
+- `wifiManagerHandleInput` :1761 [device,esp8266] — **calls** MockWiFi::scanDelete, NosdkWiFi::scanDelete, applyWifiConfig, menuRowOfItem, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerBeginPassword, wifiManagerKeyboardAction, wifiManagerStartScan, wifiScanRelease · **reads** WiFi, wifi_scan_count, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **writes** menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **called by** handleMenuAction
+- `drawSplashScreen` :1806 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, deviceOledScreens::renderSplash, deviceUiDrawText, displayHasOled, displayHasTft, displayModeName, ensureOledMenuCanvas, font_load, font_width, lgfx::LGFX_Device::drawPixel, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::drawPixel, lgfx::v1::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillScreen, menuFontDrawTft, menuFontWidth, oledMenuPresent, platformFlashCopy, rgb565, snprintf_P, tftGrassBlock · **reads** ESP, lcd, oled_menu_canvas, oled_ready · **takes address** font_kouzuNx8 · **called by** appSetup
+- `wifiCaretBlinkTick` :1859 [device,esp8266] — **calls** deviceUiKeyboard::drawCaret, displayHasOled, displayHasTft, lgfx::LGFX_Device::endWrite, lgfx::LGFX_Device::startWrite, lgfx::v1::LGFX_Device::endWrite, lgfx::v1::LGFX_Device::startWrite, menuOnOled, millis, renderOledMenuScreen, wifiCaretOn · **reads** app_state, lcd, menu_dirty, oled_ready, wifiKeyboardTftBackend, wifi_candidate_ssid, wifi_caret_shown, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **writes** menu_dirty, wifi_caret_shown, wifi_clear_armed · **called by** renderMenuScreen
+- `renderMenuScreen` :1877 [device,esp8266] — **calls** displayHasOled, displayHasTft, menuLogSelectionHint, menuOnOled, millis, oled2::demoActive, oled2::probeActive, oled2::sessionActive, oled2::sessionEnd, oledMenuAnimationTick, renderMenuScreenTft, renderOledMenuScreen, wifiCaretBlinkTick · **reads** menu_console_dirty, menu_dirty, menu_status_dirty, oled_ready · **writes** menu_console_dirty, menu_dirty, menu_status_dirty · **called by** appLoop
+- `menuEnterPage` :1913 [device,esp8266] — **calls** menuItemCountForState, menuLogRefreshFiles, menuLogRefreshUsage, menuStateForPage, menuTftItemIdForIndex, menuViewLocked, oled2::Settings::operator=, oled2::settingsLoad, readSavedWorldMeta, refreshSavedWorldFlag, wifiScanRelease · **reads** cfg, menu_cursor, oled2::live, oled2::saved, saved_world_exists · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page, wifi_ui_page · **takes address** oled2::Settings::operator= · **called by** maLgLimit, menuEraseAsk, menuLogPickStart, menuRunDescriptorAction
+- `menuLeavePage` :1932 [device,esp8266] — **calls** menuDescriptorForId, menuItemCountForState, menuPageForState, menuParamPage, menuStateForPage, menuTftItemIdForIndex, oled2::Settings::operator=, oled2::liveChanged, platformLogImpl_P · **reads** app_state, oled2::live, oled2::saved · **writes** app_state, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page · **takes address** oled2::Settings::operator= · **called by** handleMenuAction, maEraseCancel, maLgTrimCancel, maLgTrimConfirm, maLgWipeConfirm, menuRunDescriptorAction, menuWifiModePick
+- `menuRunDescriptorAction` :1950 [device,esp8266] — **calls** menuDescriptorForId, menuEnterPage, menuLeavePage, menuParamPage, menuTftItemIdForIndex · **reads** menu_cursor · **called by** handleMenuAction
+- `uiTrace` :1961 [device,esp8266] — **calls** menuOnOled, menuTitleForState, outputModeName, platformLogImpl_P · **reads** app_state, menu_log_view_path, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, output_mode, output_on_oled, wifi_ui_page · **called by** appLoop
+- `menu_key_repeat` :1993 (global) [device,esp8266] — **read by** handleMenuAction, menuO2SettingRow · **written by** updateMenuInput
+- `menuRowRepeats` :1996 [device,esp8266] — **called by** menuCursorRepeats
+- `menuCursorRepeats` :2007 [device,esp8266] — **calls** menuRowRepeats, menuTftItemIdForIndex, oled2::menuRowAt, oled2::rowRepeats · **reads** menu_cursor · **called by** handleMenuAction
+- `menuO2SettingRow` :2015 [device,esp8266] — **calls** menuOnOled, menuRedraw, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowPage, oled2::rowStep, oled2::rowText, oled2::spiAvailable, platformLogImpl_P · **reads** menu_cursor, menu_key_repeat, oled2::live, oled2::menu_page · **writes** menu_cursor, menu_scroll_direction, oled2::menu_page · **called by** handleMenuAction
+- `handleMenuAction` :2042 [device,esp8266] — **calls** 31: MenuConsole::maxHistoryOffsetFor, MenuSetting::MenuSetting, String::String, logconv::cancel, logconv::dismiss, logconv::running, logconv::start, logconv::visible, memViewInput, menuCursorRepeats, menuItemCountForState, menuLabelForRow, menuLeavePage, menuLogOpenSaved, menuLogScrollClamp, menuLogSessionId, menuLogViewRows, menuO2SettingRow, menuOnOled, menuRedraw, menuRowOfItem, menuRunDescriptorAction, menuSettingFor, menuTftItemIdForIndex, ... (query for all) · **reads** app_state, log_pick_mode, menu_console, menu_cursor, menu_history_scroll, menu_key_repeat, menu_log_file_count, menu_log_files, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, wifi_ui_page · **writes** log_pick_mode, menu_cursor, menu_dirty, menu_history_scroll, menu_log_view_path, menu_saved_log_scroll, menu_saved_log_total_rows, menu_scroll_direction, menu_show_file_log, menu_show_log, menu_sync_req · **indirect** via MenuSetting::act, MenuSetting::value · **called by** updateMenuInput
+- `serial_key_mask` :2155 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** activeSerialKeyMask, dispatchSerialRemotePacket
+- `serial_key_last_ms` :2156 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** dispatchSerialRemotePacket
+- `activeSerialKeyMask` :2157 [device,esp8266] — **reads** serial_key_last_ms, serial_key_mask · **writes** serial_key_mask · **called by** updateMenuInput, updatePlayer
+- `dispatchSerialRemotePacket` :2161 [device,esp8266] — **calls** MockSerial::println, Print::println, deviceRendererAllowed, platformLogImpl_P, stopWorldFromMenu, validPlaneWidth · **reads** Serial, camera_hold, requested_stats_toggle, ws_ctrl · **writes** player, requested_renderer, requested_stats_toggle, requested_sweep_width, serial_key_last_ms, serial_key_mask, ws_ctrl · **called by** updateMenuInput, updatePlayer
+- `updateMenuInput` :2224 [device,esp8266] — **calls** MockSerial::available, MockSerial::peek, MockSerial::read, MockSerial::readStringUntil, MockWiFi::scanDelete, NosdkSerial::available, NosdkSerial::read, NosdkSerial::readStringUntil, NosdkWiFi::scanDelete, Stream::peek, String::c_str, String::startsWith, String::substring, String::trim, activeSerialKeyMask, applyWifiConfig, dispatchSerialRemotePacket, handleMenuAction, millis, saveConfig, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, wifiScanRelease · **reads** Serial, WiFi, cfg, wifi_ui_page, ws_ctrl · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_key_repeat, menu_sync_req, wifi_password_input, wifi_ui_page · **called by** appLoop
+- `renderFrame` :2366 [device,esp8266] — **calls** SweepStats::operator=, displayOledOnly, renderLcdWorld, renderOledWorld, renderServerStatsDisplay · **reads** cfg, sweep_stats · **takes address** SweepStats::operator= · **called by** appLoop
 
 ## `firmware/minespclone/device_ui_keyboard_renderer.h`
 
@@ -1300,10 +1307,10 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/engine_state.h` · 1 `#if` ranges not taken
 
-- `cfg` :3 (global) — **read by** 106: appLoop, applyWifiConfig, applyWorldPreset, blendSkyFog, cactusAllowed, climateAt, continueSavedWorld, diagnosticFlatTexture, diagnosticShade, engineRenderViewport, finishDistance, fog888, generateCacti, generateSubchunk, handleCameraCommand, initNewWorld, labActivePreset, labChunk, labDiagnostic, labLimitInfo, labLongRays, labMapField, labNativeDiagnostic, labPlaneTraceSlice, ... (query for all) · **written by** 27: applyMapPreset, applyWorldPreset, continueSavedWorld, labLimits, labPlaneTraceSlice, labRenderOptions, labSweepTraceSlice, loadConfig, maDpInterlace, maNwGround, maNwWater, maPlayMode, maPlaySlot, maRnCross, maRnFog, maRnFov, menuWifiModePick, oled2::gameBody, oled2::gameWorldBegin, pollWifiStatusAsync, resetPoolAndGrid, saveConfig, serviceAdmin, setDefaultConfig, ... (query for all)
+- `cfg` :3 (global) — **read by** 120: appLoop, applyWifiConfig, applyWorldPreset, blendSkyFog, cactusAllowed, climateAt, continueSavedWorld, diagnosticFlatTexture, diagnosticShade, engineRenderViewport, finishDistance, finishTallMetaRecovery, fog888, generateCacti, generateSubchunk, generatorScale, generatorWaterLevel, generatorWorldHeight, handleCameraCommand, initNewWorld, inspectSavedWorldMeta, labActivePreset, labChunk, labDiagnostic, ... (query for all) · **written by** 31: applyMapPreset, applyWorldPreset, continueSavedWorld, initNewWorld, labLimits, labPlaneTraceSlice, labRenderOptions, labScene, labSweepTraceSlice, loadConfig, maDpInterlace, maNwGround, maNwHeight, maNwWater, maPlayMode, maPlaySlot, maRnCross, maRnFog, maRnFov, menuEnterPage, menuWifiModePick, oled2::gameBody, oled2::gameWorldBegin, pollWifiStatusAsync, ... (query for all)
 - `browserPoolSlots` :5 (global) [lab] — **read by** labLimitInfo, labLimits, resetPoolAndGrid · **written by** labLimits
 - `worldSeed` :7 (global) — **read by** continueSavedWorld, fieldSeed, handleCameraCommand, labChunk, labMapField, labRiverDistance, labVolumeField, labWorldSeed, maNwSeed, mvNwSeed, resSummaryKeyAt, saveFullWorldStateToFlashImpl, serviceAdmin · **written by** continueSavedWorld, labChunk, labMapField, labRiverDistance, labScene, labVolumeField, maNwSeed, main, serviceAdmin, setDefaultConfig
-- `generatorVersion` :8 (global) — **read by** climateAt, continueSavedWorld, fieldSeed, generateSubchunk, handleCameraCommand, initNewWorld, labChunk, labGenerator, labMapField, labRiverDistance, labVolumeField, oled2::gameWorldBegin, resComputeColumnSummary, resSummaryKeyAt, riverAvailability, saveFullWorldStateToFlashImpl, serviceAdmin, shoreType, terrainHeight, treeAllowed · **written by** continueSavedWorld, labChunk, labMapField, labRiverDistance, labScene, labVolumeField, maNwStart, serviceAdmin, setDefaultConfig, startWorldFromMenu
+- `generatorVersion` :8 (global) — **read by** climateAt, continueSavedWorld, fieldSeed, generateSubchunk, generatorScale, generatorWorldHeight, handleCameraCommand, initNewWorld, labChunk, labGenerator, labMapField, labRiverDistance, labVolumeField, oled2::gameWorldBegin, resComputeColumnSummary, resSummaryKeyAt, riverAvailability, saveFullWorldStateToFlashImpl, serviceAdmin, shoreType, terrainHeight, treeAllowed, worldPreloadSpawnArea · **written by** continueSavedWorld, labChunk, labInit, labMapField, labRiverDistance, labScene, labVolumeField, maNwStart, serviceAdmin, setDefaultConfig, startWorldFromMenu
 - `renderer_mode` :11 (global) — **read by** appLoop, broadcastTelemetry, deviceRenderViewport, engineRenderViewport, labDiagnostic, labPlaneTraceSlice, labTraceRay, maRnPacket, maRnRenderer, main, menuItemCountForState, menuTftItemIdForIndex, mlRnSteps, mvRnRenderer, oled2::gameWorldBegin, preparePlaneLanes, rebuildRenderYBounds, renderStripsSpecialized, rendererName, saveConfig, traceCrosshairRay, traceRaySpecialized · **written by** deviceRenderViewport, deviceSelectRenderer, labDiagnostic, labPlaneTraceSlice, labRender, labTraceRay, main
 - `requested_renderer` :12 (global) — **read by** appLoop · **written by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent
 - `requested_stats_toggle` :13 (global) — **read by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent · **written by** appLoop, dispatchSerialRemotePacket, onAsyncWsEvent
@@ -1384,31 +1391,37 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/generator.h`
 
-- `validPresetVersion` :8 — **called by** labChunk, labScene, readSavedWorldMetaCandidate
-- `fieldSeed` :9 — **calls** deriveSeed · **reads** generatorVersion, worldSeed · **called by** beachSuitability, cactusHeightAt, carveRegionalRiver, continentalness, desertSuitability, generateCacti, generateSubchunk, generateTrees, labMapField, labVolumeField, moisture, resComputeColumnSummary, riverAvailability, riverDistance, ruggedness, temperature, terrainCave, terrainHeight, treeDensity
-- `riverDistance` :17 — **calls** abs, fieldSeed, noise2 · **called by** carveRegionalRiver, labMapField, labRiverDistance, shoreType, terrainHeight
-- `temperature` :22 — **calls** fieldSeed, noise2 · **called by** climateAt, desertSuitability, labMapField
-- `moisture` :23 — **calls** fieldSeed, noise2 · **called by** climateAt, desertSuitability, labMapField, riverAvailability
-- `ruggedness` :24 — **calls** fieldSeed, noise2 · **called by** labMapField, terrainCave, terrainHeight
-- `continentalness` :25 — **calls** fieldSeed, noise2 · **called by** coastInfluence, labMapField, terrainHeight
-- `coastInfluence` :27 — **calls** continentalness, noiseFade · **called by** desertSuitability, labMapField, riverAvailability
-- `desertSuitability` :32 — **calls** coastInfluence, fieldSeed, moisture, noise2, temperature · **called by** climateAt, labMapField
-- `climateAt` :40 — **calls** desertSuitability, moisture, temperature · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateSubchunk, labMapField, treeAllowed
-- `riverAvailability` :51 — **calls** coastInfluence, fieldSeed, moisture, noise2, noiseFade · **reads** cfg, generatorVersion · **called by** carveRegionalRiver, labMapField, shoreType
-- `carveRegionalRiver` :60 — **calls** fieldSeed, noise2, noiseFade, noiseLerp, riverAvailability, riverDistance · **called by** terrainHeight
-- `beachSuitability` :71 — **calls** fieldSeed, noise2 · **called by** labMapField, shoreType
-- `terrainHeight` :72 — **calls** abs, carveRegionalRiver, continentalness, fieldSeed, noise2, noiseFade, noiseLerp, riverDistance, ruggedness · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateCacti, generateSubchunk, generateTrees, initNewWorld, labMapField, labVolumeField, oled2::gameWorldBegin, resComputeColumnSummary, shoreType, worldPreloadSpawnArea
-- `shoreType` :121 — **calls** abs, beachSuitability, riverAvailability, riverDistance, terrainHeight · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateSubchunk, labMapField, treeAllowed
-- `terrainCave` :143 — **calls** abs, fieldSeed, noise2, noise3, ruggedness · **reads** cfg · **called by** generateSubchunk, labVolumeField
-- `terrainName` :150 — **called by** mvNwPreset
-- `treeDensity` :151 — **calls** fieldSeed, noise2 · **called by** generateTrees, labMapField
-- `treeAllowed` :152 — **calls** climateAt, shoreType · **reads** cfg, generatorVersion · **called by** generateTrees
-- `generateTrees` :154 — **calls** abs, fieldSeed, hash2d, noiseCell, platformYield, terrainHeight, treeAllowed, treeDensity · **indirect** via generateTrees::get, generateTrees::put
-- `cactusAllowed` :192 — **calls** climateAt, shoreType, terrainHeight · **reads** cfg · **called by** generateCacti
-- `cactusHeightAt` :198 — **calls** fieldSeed, hash2d · **called by** generateCacti, resComputeColumnSummary
-- `generateCacti` :206 — **calls** cactusAllowed, cactusHeightAt, fieldSeed, hash2d, noise2, noiseCell, terrainHeight · **reads** cfg · **indirect** via generateCacti::get, generateCacti::put
-- `generateSubchunk` :232 — **calls** climateAt, fieldSeed, hash2d, noiseCell, platformYield, shoreType, terrainCave, terrainHeight · **reads** cfg, generatorVersion · **indirect** via generateSubchunk::get, generateSubchunk::put · **template calls** 6 unresolved · **called by** labChunk, loadSubChunkResultImpl
-- `applyWorldPreset` :269 — **reads** cfg · **writes** cfg · **called by** applyMapPreset, labScene, maNwPreset, serviceAdmin, setDefaultConfig
+- `validPresetVersion` :8 — **called by** inspectSavedWorldMeta, labChunk, labScene
+- `generatorScale` :11 — **reads** cfg, generatorVersion · **called by** carveRegionalRiver, climateAt, generateSubchunk, generatorCactusLimit, generatorTreeLimit, generatorWaterLevel, terrainHeight
+- `generatorWaterLevel` :12 — **calls** generatorScale · **reads** cfg · **called by** cactusAllowed, generateSubchunk, initNewWorld, labMapField, oled2::gameWorldBegin, resComputeColumnSummary, shoreType, terrainHeight, treeAllowed, worldPreloadSpawnArea
+- `generatorWorldHeight` :13 — **reads** cfg, generatorVersion · **called by** resComputeColumnSummary, terrainHeight
+- `generatorTreeLimit` :14 — **calls** generatorScale · **called by** generateSubchunk, resComputeColumnSummary, treeAllowed
+- `generatorCactusLimit` :15 — **calls** generatorScale · **called by** cactusAllowed, resComputeColumnSummary
+- `newWorldGeneratorVersion` :16 — **reads** cfg · **called by** maNwStart, serviceAdmin, startWorldFromMenu
+- `fieldSeed` :17 — **calls** deriveSeed · **reads** generatorVersion, worldSeed · **called by** beachSuitability, cactusHeightAt, carveRegionalRiver, continentalness, desertSuitability, generateCacti, generateSubchunk, generateTrees, labMapField, labVolumeField, moisture, resComputeColumnSummary, riverAvailability, riverDistance, ruggedness, temperature, terrainCave, terrainHeight, treeDensity
+- `riverDistance` :25 — **calls** abs, fieldSeed, noise2 · **called by** carveRegionalRiver, labMapField, labRiverDistance, shoreType, terrainHeight
+- `temperature` :30 — **calls** fieldSeed, noise2 · **called by** climateAt, desertSuitability, labMapField
+- `moisture` :31 — **calls** fieldSeed, noise2 · **called by** climateAt, desertSuitability, labMapField, riverAvailability
+- `ruggedness` :32 — **calls** fieldSeed, noise2 · **called by** labMapField, terrainCave, terrainHeight
+- `continentalness` :33 — **calls** fieldSeed, noise2 · **called by** coastInfluence, labMapField, terrainHeight
+- `coastInfluence` :35 — **calls** continentalness, noiseFade · **called by** desertSuitability, labMapField, riverAvailability
+- `desertSuitability` :40 — **calls** coastInfluence, fieldSeed, moisture, noise2, temperature · **called by** climateAt, labMapField
+- `climateAt` :48 — **calls** desertSuitability, generatorScale, moisture, temperature · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateSubchunk, labMapField, treeAllowed
+- `riverAvailability` :59 — **calls** coastInfluence, fieldSeed, moisture, noise2, noiseFade · **reads** cfg, generatorVersion · **called by** carveRegionalRiver, labMapField, shoreType
+- `carveRegionalRiver` :68 — **calls** fieldSeed, generatorScale, noise2, noiseFade, noiseLerp, riverAvailability, riverDistance · **called by** terrainHeight
+- `beachSuitability` :79 — **calls** fieldSeed, noise2 · **called by** labMapField, shoreType
+- `terrainHeight` :80 — **calls** abs, carveRegionalRiver, continentalness, fieldSeed, generatorScale, generatorWaterLevel, generatorWorldHeight, noise2, noiseFade, noiseLerp, riverDistance, ruggedness · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateCacti, generateSubchunk, generateTrees, initNewWorld, labMapField, labVolumeField, oled2::gameWorldBegin, resComputeColumnSummary, shoreType, worldPreloadSpawnArea
+- `shoreType` :131 — **calls** abs, beachSuitability, generatorWaterLevel, riverAvailability, riverDistance, terrainHeight · **reads** cfg, generatorVersion · **called by** cactusAllowed, generateSubchunk, labMapField, treeAllowed
+- `terrainCave` :153 — **calls** abs, fieldSeed, noise2, noise3, ruggedness · **reads** cfg · **called by** generateSubchunk, labVolumeField
+- `terrainName` :160 — **called by** mvNwPreset
+- `treeDensity` :161 — **calls** fieldSeed, noise2 · **called by** generateTrees, labMapField
+- `treeAllowed` :162 — **calls** climateAt, generatorTreeLimit, generatorWaterLevel, shoreType · **reads** cfg, generatorVersion · **called by** generateTrees
+- `generateTrees` :164 — **calls** abs, fieldSeed, hash2d, noiseCell, platformYield, terrainHeight, treeAllowed, treeDensity · **indirect** via generateTrees::get, generateTrees::put
+- `cactusAllowed` :202 — **calls** climateAt, generatorCactusLimit, generatorWaterLevel, shoreType, terrainHeight · **reads** cfg · **called by** generateCacti
+- `cactusHeightAt` :208 — **calls** fieldSeed, hash2d · **called by** generateCacti, resComputeColumnSummary
+- `generateCacti` :216 — **calls** cactusAllowed, cactusHeightAt, fieldSeed, hash2d, noise2, noiseCell, terrainHeight · **reads** cfg · **indirect** via generateCacti::get, generateCacti::put
+- `generateSubchunk` :242 — **calls** climateAt, fieldSeed, generatorScale, generatorTreeLimit, generatorWaterLevel, hash2d, noiseCell, platformYield, shoreType, terrainCave, terrainHeight · **reads** cfg, generatorVersion · **indirect** via generateSubchunk::get, generateSubchunk::put · **template calls** 6 unresolved · **called by** labChunk, loadSubChunkResultImpl
+- `applyWorldPreset` :282 — **calls** validWorldHeight · **reads** cfg · **writes** cfg · **called by** applyMapPreset, labScene, maNwPreset, serviceAdmin, setDefaultConfig
 
 ## `firmware/minespclone/keyboard_layout.h` · 2 `#if` ranges not taken
 
@@ -1470,11 +1483,11 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/menu_database.h` · 4 `#if` ranges not taken
 
-- `menuDatabaseRead` :230 [device,esp8266] — **calls** memcpy_P · **called by** menuDescriptorForId, menuTftDescriptionForId
-- `menuDatabaseReadChar` :241 [device,esp8266] — **called by** LogReader::fetch, aboutSprites::readByte, menuNameForId, menuTftDescriptionChar
-- `menuDatabaseReadU16` :249 [device,esp8266] — **called by** menuPageItemAt
-- `menuParamPage` :262 [device,esp8266] — **called by** menuLeavePage, menuRunDescriptorAction
-- `menuDatabaseIdValid` :264 [device,esp8266] — no calls or globals
+- `menuDatabaseRead` :231 [device,esp8266] — **calls** memcpy_P · **called by** menuDescriptorForId, menuTftDescriptionForId
+- `menuDatabaseReadChar` :242 [device,esp8266] — **called by** LogReader::fetch, aboutSprites::readByte, menuNameForId, menuTftDescriptionChar
+- `menuDatabaseReadU16` :250 [device,esp8266] — **called by** menuPageItemAt
+- `menuParamPage` :263 [device,esp8266] — **called by** menuLeavePage, menuRunDescriptorAction
+- `menuDatabaseIdValid` :265 [device,esp8266] — no calls or globals
 
 ## `firmware/minespclone/menu_pages.h` · 1 `#if` ranges not taken
 
@@ -1483,9 +1496,9 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/menu_tft_descriptions.h`
 
-- `menuTftDescriptionForId` :342 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuAssignTftDescriptions
-- `menuDescriptorForId` :352 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuLeavePage, menuNameForId, menuRunDescriptorAction
-- `menuNameForId` :360 [device,esp8266] — **calls** menuDatabaseReadChar, menuDescriptorForId · **called by** menuLabelForRow
+- `menuTftDescriptionForId` :345 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuAssignTftDescriptions
+- `menuDescriptorForId` :355 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuLeavePage, menuNameForId, menuRunDescriptorAction
+- `menuNameForId` :363 [device,esp8266] — **calls** menuDatabaseReadChar, menuDescriptorForId · **called by** menuLabelForRow
 
 ## `firmware/minespclone/noise.h`
 
@@ -1715,64 +1728,66 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 - `regionstore::key` :8 — **called by** labStoredChunk, readStoredSubchunk, saveOneDirtySubChunk, verifyPendingSave
 - `regionstore::regionCoord` :9 — **called by** regionstore::path, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk
-- `regionstore::path` :10 — **calls** regionstore::regionCoord, snprintf, snprintf_P · **called by** labStoredChunk, readStoredSubchunk, saveOneDirtySubChunk, verifyPendingSave, worldLogRegionAccess
-- `regionstore::variant` :11 — **called by** labStoredChunk, regionstore::append, regionstore::baseLookup, regionstore::compact, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, worldLogRegionAccess
-- `regionstore::parseRegionPath` :12 — **calls** strcmp, strrchr, strtol · **called by** regionstore::collectDirtyRegionVisitor, regionstore::compact, regionstore::compactWorld, regionstore::countDirtyVisitor, regionstore::nearestDirtyVisitor, saveDiscoveryVisitor, saveMapBuildVisitor
-- `regionstore::readRecord` :21 [device,esp8266] — **calls** platformFileRead, regionstore::checksum, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader · **takes address** platformYield · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
-- `regionstore::readRecord` :21 [lab] — **calls** platformFileRead, regionstore::checksum, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader · **takes address** platformYield · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
-- `regionstore::decode` :22 — **calls** memset, voxelcodec::decode · **takes address** platformYield · **called by** labStoredChunk, regionstore::compact, regionstore::scanDetailedImpl
-- `regionstore::cacheStorage` :35 (global) [lab] — **read by** regionstore::cache
-- `regionstore::cache` :39 (global) — **read by** regionstore::findCache, regionstore::indexDirty, regionstore::resizeCache · **written by** regionstore::invalidateCache, regionstore::resizeCache · **address taken by** regionstore::findCache, regionstore::indexDirty
-- `regionstore::cacheCapacity` :40 (global) — **read by** regionstore::cacheBytes, regionstore::configuredCache, regionstore::ensureCache, regionstore::findCache, regionstore::indexDirty, regionstore::invalidateCache, regionstore::resizeCache · **written by** regionstore::resizeCache
-- `regionstore::cacheReuse` :42 (global) — **read by** regionstore::configuredCache, regionstore::indexDirty · **written by** regionstore::resizeCache
-- `regionstore::cacheBytes` :43 — **reads** regionstore::cacheCapacity · **called by** broadcastTelemetry, memViewBuild, menuLogSelectionHint, regionstore::resizeCache, serviceAdmin
-- `regionstore::resizeCache` :45 — **calls** memset, regionstore::cacheBytes · **reads** regionstore::cache, regionstore::cacheCapacity · **writes** regionstore::cache, regionstore::cacheCapacity, regionstore::cacheReuse · **called by** loadConfig, maEnCache, regionstore::ensureCache, serviceAdmin
-- `regionstore::ensureCache` :56 — **calls** regionstore::resizeCache · **reads** regionstore::cacheCapacity · **called by** regionstore::indexDirty
-- `regionstore::configuredCache` :57 — **reads** regionstore::cacheCapacity, regionstore::cacheReuse · **called by** maEnCache, menuLogSelectionHint, mvEnCache, saveConfig, serviceAdmin
-- `regionstore::cacheStats` :58 (global) — **read by** broadcastTelemetry, regionstore::indexDirty, regionstore::scanDetailed · **written by** regionstore::indexDirty, regionstore::scanDetailed
-- `regionstore::clockAge` :59 (global) — **read by** regionstore::indexDirty · **written by** regionstore::indexDirty
-- `regionstore::samePath` :60 — **called by** regionstore::findCache
-- `regionstore::invalidateCache` :61 — **reads** regionstore::cacheCapacity · **writes** regionstore::cache · **called by** deleteSavedWorldSlot, regionstore::indexDirty
-- `regionstore::findCache` :62 — **calls** regionstore::samePath · **reads** regionstore::cache, regionstore::cacheCapacity · **takes address** regionstore::cache · **called by** regionstore::indexDirty, regionstore::invalidatePath, regionstore::scanDetailedImpl
-- `regionstore::invalidatePath` :63 — **calls** regionstore::findCache · **called by** regionstore::compact
-- `regionstore::regionReadScratch` :70 (global) — **read by** regionstore::indexDirty, regionstore::snapshotMapStatuses
-- `regionstore::regionReadScratchBusy` :71 (global) — **read by** regionstore::indexDirty, regionstore::snapshotMapStatuses
-- `regionstore::RegionScratchLock::RegionScratchLock` :76 — **called by** regionstore::indexDirty, regionstore::snapshotMapStatuses
-- `regionstore::RegionScratchLock::~RegionScratchLock` :77 — no calls or globals
-- `regionstore::compactWorkspaceBusy` :93 (global) — **read by** regionstore::CompactWorkspaceLease::CompactWorkspaceLease · **written by** regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::CompactWorkspaceLease::~CompactWorkspaceLease
-- `regionstore::CompactWorkspaceLease::CompactWorkspaceLease` :97 — **calls** malloc · **reads** regionstore::compactWorkspaceBusy · **writes** regionstore::compactWorkspaceBusy · **called by** regionstore::compact
-- `regionstore::CompactWorkspaceLease::~CompactWorkspaceLease` :103 — **calls** free · **writes** regionstore::compactWorkspaceBusy
-- `regionstore::CompactWorkspaceLease::acquired` :106 — **called by** regionstore::compact
-- `regionstore::indexDirty` :110 — **calls** File::operator bool, PlatformFile::operator bool, memset, platformExists, platformFileClose, platformFileRead, platformFileSize, platformOpen, platformYield, regionstore::RegionScratchLock::RegionScratchLock, regionstore::checksum, regionstore::ensureCache, regionstore::findCache, regionstore::invalidateCache, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader, strncpy · **reads** regionstore::cache, regionstore::cacheCapacity, regionstore::cacheReuse, regionstore::cacheStats, regionstore::clockAge, regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **writes** regionstore::cacheStats, regionstore::clockAge · **takes address** platformYield, regionstore::cache · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::append, regionstore::dirtyLookup, regionstore::mapFileStatuses
-- `regionstore::dirtyLookup` :135 — **calls** File::operator bool, PlatformFile::operator bool, platformFileClose, platformFileSeek, platformOpen, regionstore::indexDirty, regionstore::readRecord · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::latest, regionstore::scanDetailedImpl
-- `regionstore::snapshotLookup` :142 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileRead, platformFileSeek, platformFileSize, platformOpen, regionstore::read32, regionstore::readRecord · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::baseLookup, regionstore::compact, regionstore::scanDetailedImpl
-- `regionstore::baseLookup` :143 — **calls** platformExists, regionstore::snapshotLookup, regionstore::variant · **called by** regionstore::latest
-- `regionstore::scanDetailedImpl` :149 — **calls** platformExists, regionstore::Record::Record, regionstore::decode, regionstore::dirtyLookup, regionstore::findCache, regionstore::snapshotLookup, regionstore::variant · **called by** regionstore::scanDetailed, regionstore::scanImpl
-- `regionstore::scanImpl` :169 — **calls** regionstore::scanDetailedImpl
-- `regionstore::scanDetailed` :170 — **calls** platformMicros, regionstore::scanDetailedImpl · **reads** regionstore::cacheStats · **writes** regionstore::cacheStats · **called by** readStoredSubchunk, regionstore::scan, saveOneDirtySubChunk, verifyPendingSave
-- `regionstore::scan` :174 — **calls** regionstore::scanDetailed · **called by** labStorageTest
-- `regionstore::snapshotMapStatuses` :177 — **calls** File::operator bool, PlatformFile::operator bool, memset, platformExists, platformFileClose, platformFileRead, platformFileSeek, platformFileSize, platformOpen, platformYield, regionstore::RegionScratchLock::RegionScratchLock, regionstore::read32, regionstore::readRecord · **reads** regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::mapFileStatuses
-- `regionstore::mapFileStatuses` :193 — **calls** memset, platformExists, regionstore::indexDirty, regionstore::snapshotMapStatuses, regionstore::variant · **called by** regionstore::mapRecordStatus, saveMapBuildVisitor, saveMapPaintRegionRecords
-- `regionstore::mapRecordStatus` :206 — **calls** regionstore::mapFileStatuses
-- `regionstore::lastCompactDeferred` :212 (global) — **read by** regionstore::compactWorld · **written by** regionstore::compact
-- `regionstore::lastCompactNeedBytes` :213 (global) — **read by** regionstore::compact, saveFullWorldStateToFlashImpl · **written by** regionstore::compact
-- `regionstore::lastAppendFail` :218 (global) — **read by** saveOneDirtySubChunk · **written by** regionstore::append
-- `regionstore::appendFailName` :219 — **called by** saveOneDirtySubChunk
-- `regionstore::append` :224 — **calls** File::operator bool, MinespcloneDiag::setStorageContext, PlatformFile::operator bool, platformFileClose, platformFileSize, platformFileTruncate, platformFileWrite, platformFinishWrite, platformOpen, platformYield, regionstore::Record::Record, regionstore::encodeRecord, regionstore::indexDirty, regionstore::variant · **writes** regionstore::lastAppendFail · **takes address** platformYield · **indirect** via platformOpen ( d , "a" ), platformOpen ( d , "r+" ) · **called by** labStorageTest, saveOneDirtySubChunk
-- `regionstore::latest` :252 — **calls** regionstore::baseLookup, regionstore::dirtyLookup · **called by** labStoredChunk, regionstore::compact
-- `regionstore::compactColumnMaskFromTable` :253 — **calls** regionstore::read32 · **called by** regionstore::compact
-- `regionstore::compact` :264 — **calls** 32: File::operator bool, MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStorageContext, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, PlatformFile::operator bool, flashguard::freeBytes, flashguard::probe, memset, platformExists, platformFileWrite, platformFinishWrite, platformOpen, platformRemove, platformRename, platformYield, regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::CompactWorkspaceLease::acquired, regionstore::compactColumnMaskFromTable, ... (query for all) · **reads** ESP, regionstore::lastCompactNeedBytes · **writes** regionstore::lastCompactDeferred, regionstore::lastCompactNeedBytes · **indirect** via platformOpen ( w . temp , "w" ), regionstore::compact::progress · **called by** labStorageTest, regionstore::compactOneRegion
-- `regionstore::countDirtyVisitor` :342 — **calls** regionstore::parseRegionPath
-- `regionstore::dirtyRegionCount` :345 — **calls** platformVisitRegionFiles · **takes address** regionstore::countDirtyVisitor · **called by** regionstore::compactWorld, saveFullWorldStateToFlashImpl
-- `regionstore::nearestDirtyVisitor` :347 — **calls** memcpy, regionstore::parseRegionPath, strcmp, strlen, textCopy
-- `regionstore::nextDirtyNearest` :355 — **calls** platformVisitRegionFiles, strcpy, strlen · **takes address** regionstore::nearestDirtyVisitor · **called by** regionstore::compactWorld
-- `regionstore::regionDistanceSquared` :363 — **called by** regionstore::collectDirtyRegionVisitor
-- `regionstore::dirtyRegionLess` :369 — **called by** regionstore::dirtyRegionSiftDown
-- `regionstore::dirtyRegionSiftDown` :374 — **calls** regionstore::DirtyRegionRef::DirtyRegionRef, regionstore::DirtyRegionRef::operator=, regionstore::dirtyRegionLess · **takes address** regionstore::DirtyRegionRef::operator= · **called by** regionstore::sortDirtyRegionRefs
-- `regionstore::sortDirtyRegionRefs` :382 — **calls** regionstore::DirtyRegionRef::DirtyRegionRef, regionstore::DirtyRegionRef::operator=, regionstore::dirtyRegionSiftDown · **takes address** regionstore::DirtyRegionRef::operator= · **called by** regionstore::compactWorld
-- `regionstore::collectDirtyRegionVisitor` :390 — **calls** regionstore::parseRegionPath, regionstore::regionDistanceSquared
-- `regionstore::compactOneRegion` :396 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, platformYield, regionstore::compact, snprintf, snprintf_P · **reads** ESP · **indirect** via regionstore::compactOneRegion::progress · **called by** regionstore::compactWorld
-- `regionstore::compactWorld` :410 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, free, malloc, platformFreeHeap, platformVisitRegionFiles, regionstore::compactOneRegion, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, regionstore::parseRegionPath, regionstore::sortDirtyRegionRefs · **reads** ESP, regionstore::lastCompactDeferred · **takes address** regionstore::collectDirtyRegionVisitor · **indirect** via regionstore::compactWorld::shouldStop · **called by** saveFullWorldStateToFlashImpl
+- `regionstore::worldDir` :12 — **calls** snprintf, snprintf_P · **called by** deleteSavedWorldSlot, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, startWorldFromMenu
+- `regionstore::path` :13 — **calls** regionstore::regionCoord, snprintf, snprintf_P · **called by** labStoredChunk, readStoredSubchunk, saveOneDirtySubChunk, verifyPendingSave, worldLogRegionAccess
+- `regionstore::variant` :17 — **called by** labStoredChunk, regionstore::append, regionstore::baseLookup, regionstore::compact, regionstore::mapFileStatuses, regionstore::scanDetailedImpl, worldLogRegionAccess
+- `regionstore::parseRegionPath` :18 — **calls** strcmp, strrchr, strtol · **called by** regionstore::collectDirtyRegionVisitor, regionstore::compact, regionstore::compactWorld, regionstore::countDirtyVisitor, regionstore::nearestDirtyVisitor, saveDiscoveryVisitor, saveMapBuildVisitor
+- `regionstore::readRecord` :30 [device,esp8266] — **calls** platformFileRead, regionstore::checksum, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader · **takes address** platformYield · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
+- `regionstore::readRecord` :30 [lab] — **calls** platformFileRead, regionstore::checksum, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader · **takes address** platformYield · **called by** regionstore::dirtyLookup, regionstore::snapshotLookup, regionstore::snapshotMapStatuses
+- `regionstore::decode` :31 — **calls** memset, voxelcodec::decode · **takes address** platformYield · **called by** labStoredChunk, regionstore::compact, regionstore::scanDetailedImpl
+- `regionstore::cacheStorage` :44 (global) [lab] — **read by** regionstore::cache
+- `regionstore::cache` :48 (global) — **read by** regionstore::findCache, regionstore::indexDirty, regionstore::resizeCache · **written by** regionstore::invalidateCache, regionstore::resizeCache · **address taken by** regionstore::findCache, regionstore::indexDirty
+- `regionstore::cacheCapacity` :49 (global) — **read by** regionstore::cacheBytes, regionstore::configuredCache, regionstore::ensureCache, regionstore::findCache, regionstore::indexDirty, regionstore::invalidateCache, regionstore::resizeCache · **written by** regionstore::resizeCache
+- `regionstore::cacheReuse` :51 (global) — **read by** regionstore::configuredCache, regionstore::indexDirty · **written by** regionstore::resizeCache
+- `regionstore::cacheBytes` :52 — **reads** regionstore::cacheCapacity · **called by** broadcastTelemetry, memViewBuild, menuLogSelectionHint, regionstore::resizeCache, serviceAdmin
+- `regionstore::resizeCache` :54 — **calls** memset, regionstore::cacheBytes · **reads** regionstore::cache, regionstore::cacheCapacity · **writes** regionstore::cache, regionstore::cacheCapacity, regionstore::cacheReuse · **called by** loadConfig, maEnCache, regionstore::ensureCache, serviceAdmin
+- `regionstore::ensureCache` :65 — **calls** regionstore::resizeCache · **reads** regionstore::cacheCapacity · **called by** regionstore::indexDirty
+- `regionstore::configuredCache` :66 — **reads** regionstore::cacheCapacity, regionstore::cacheReuse · **called by** maEnCache, menuLogSelectionHint, mvEnCache, saveConfig, serviceAdmin
+- `regionstore::cacheStats` :67 (global) — **read by** broadcastTelemetry, regionstore::indexDirty, regionstore::scanDetailed · **written by** regionstore::indexDirty, regionstore::scanDetailed
+- `regionstore::clockAge` :68 (global) — **read by** regionstore::indexDirty · **written by** regionstore::indexDirty
+- `regionstore::samePath` :69 — **called by** regionstore::findCache
+- `regionstore::invalidateCache` :70 — **reads** regionstore::cacheCapacity · **writes** regionstore::cache · **called by** deleteSavedWorldSlot, regionstore::indexDirty
+- `regionstore::findCache` :71 — **calls** regionstore::samePath · **reads** regionstore::cache, regionstore::cacheCapacity · **takes address** regionstore::cache · **called by** regionstore::indexDirty, regionstore::invalidatePath, regionstore::scanDetailedImpl
+- `regionstore::invalidatePath` :72 — **calls** regionstore::findCache · **called by** regionstore::compact
+- `regionstore::regionReadScratch` :79 (global) — **read by** regionstore::indexDirty, regionstore::snapshotMapStatuses
+- `regionstore::regionReadScratchBusy` :80 (global) — **read by** regionstore::indexDirty, regionstore::snapshotMapStatuses
+- `regionstore::RegionScratchLock::RegionScratchLock` :85 — **called by** regionstore::indexDirty, regionstore::snapshotMapStatuses
+- `regionstore::RegionScratchLock::~RegionScratchLock` :86 — no calls or globals
+- `regionstore::compactWorkspaceBusy` :102 (global) — **read by** regionstore::CompactWorkspaceLease::CompactWorkspaceLease · **written by** regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::CompactWorkspaceLease::~CompactWorkspaceLease
+- `regionstore::CompactWorkspaceLease::CompactWorkspaceLease` :106 — **calls** malloc · **reads** regionstore::compactWorkspaceBusy · **writes** regionstore::compactWorkspaceBusy · **called by** regionstore::compact
+- `regionstore::CompactWorkspaceLease::~CompactWorkspaceLease` :112 — **calls** free · **writes** regionstore::compactWorkspaceBusy
+- `regionstore::CompactWorkspaceLease::acquired` :115 — **called by** regionstore::compact
+- `regionstore::indexDirty` :119 — **calls** File::operator bool, PlatformFile::operator bool, memset, platformExists, platformFileClose, platformFileRead, platformFileSize, platformOpen, platformYield, regionstore::RegionScratchLock::RegionScratchLock, regionstore::checksum, regionstore::ensureCache, regionstore::findCache, regionstore::invalidateCache, regionstore::read32, regionstore::readRecordLength, regionstore::validRecordHeader, strncpy · **reads** regionstore::cache, regionstore::cacheCapacity, regionstore::cacheReuse, regionstore::cacheStats, regionstore::clockAge, regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **writes** regionstore::cacheStats, regionstore::clockAge · **takes address** platformYield, regionstore::cache · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::append, regionstore::dirtyLookup, regionstore::mapFileStatuses
+- `regionstore::dirtyLookup` :144 — **calls** File::operator bool, PlatformFile::operator bool, platformFileClose, platformFileSeek, platformOpen, regionstore::indexDirty, regionstore::readRecord · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::latest, regionstore::scanDetailedImpl
+- `regionstore::snapshotLookup` :151 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileRead, platformFileSeek, platformFileSize, platformOpen, regionstore::read32, regionstore::readRecord · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::baseLookup, regionstore::compact, regionstore::scanDetailedImpl
+- `regionstore::tallPath` :152 — **called by** regionstore::baseLookup, regionstore::scanDetailedImpl
+- `regionstore::baseLookup` :153 — **calls** platformExists, regionstore::snapshotLookup, regionstore::tallPath, regionstore::variant · **called by** regionstore::latest
+- `regionstore::scanDetailedImpl` :159 — **calls** platformExists, regionstore::Record::Record, regionstore::decode, regionstore::dirtyLookup, regionstore::findCache, regionstore::snapshotLookup, regionstore::tallPath, regionstore::variant · **called by** regionstore::scanDetailed, regionstore::scanImpl
+- `regionstore::scanImpl` :181 — **calls** regionstore::scanDetailedImpl
+- `regionstore::scanDetailed` :182 — **calls** platformMicros, regionstore::scanDetailedImpl · **reads** regionstore::cacheStats · **writes** regionstore::cacheStats · **called by** readStoredSubchunk, regionstore::scan, saveOneDirtySubChunk, verifyPendingSave
+- `regionstore::scan` :186 — **calls** regionstore::scanDetailed · **called by** labStorageTest
+- `regionstore::snapshotMapStatuses` :189 — **calls** File::operator bool, PlatformFile::operator bool, memset, platformExists, platformFileClose, platformFileRead, platformFileSeek, platformFileSize, platformOpen, platformYield, regionstore::RegionScratchLock::RegionScratchLock, regionstore::read32, regionstore::readRecord · **reads** regionstore::regionReadScratch, regionstore::regionReadScratchBusy · **indirect** via platformOpen ( p , "r" ) · **called by** regionstore::mapFileStatuses
+- `regionstore::mapFileStatuses` :205 — **calls** memset, platformExists, regionstore::indexDirty, regionstore::snapshotMapStatuses, regionstore::variant · **called by** regionstore::mapRecordStatus, saveMapBuildVisitor, saveMapPaintRegionRecords
+- `regionstore::mapRecordStatus` :218 — **calls** regionstore::mapFileStatuses
+- `regionstore::lastCompactDeferred` :224 (global) — **read by** regionstore::compactWorld · **written by** regionstore::compact
+- `regionstore::lastCompactNeedBytes` :225 (global) — **read by** regionstore::compact, saveFullWorldStateToFlashImpl · **written by** regionstore::compact
+- `regionstore::lastAppendFail` :230 (global) — **read by** saveOneDirtySubChunk · **written by** regionstore::append
+- `regionstore::appendFailName` :231 — **called by** saveOneDirtySubChunk
+- `regionstore::append` :236 — **calls** File::operator bool, MinespcloneDiag::setStorageContext, PlatformFile::operator bool, platformFileClose, platformFileSize, platformFileTruncate, platformFileWrite, platformFinishWrite, platformOpen, platformYield, regionstore::Record::Record, regionstore::encodeRecord, regionstore::indexDirty, regionstore::variant · **writes** regionstore::lastAppendFail · **takes address** platformYield · **indirect** via platformOpen ( d , "a" ), platformOpen ( d , "r+" ) · **called by** labStorageTest, saveOneDirtySubChunk
+- `regionstore::latest` :264 — **calls** regionstore::baseLookup, regionstore::dirtyLookup · **called by** labStoredChunk, regionstore::compact
+- `regionstore::compactColumnMaskFromTable` :265 — **calls** regionstore::read32 · **called by** regionstore::compact
+- `regionstore::compact` :276 — **calls** 32: File::operator bool, MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStorageContext, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, PlatformFile::operator bool, flashguard::freeBytes, flashguard::probe, memset, platformExists, platformFileWrite, platformFinishWrite, platformOpen, platformRemove, platformRename, platformYield, regionstore::CompactWorkspaceLease::CompactWorkspaceLease, regionstore::CompactWorkspaceLease::acquired, regionstore::compactColumnMaskFromTable, ... (query for all) · **reads** ESP, regionstore::lastCompactNeedBytes · **writes** regionstore::lastCompactDeferred, regionstore::lastCompactNeedBytes · **indirect** via platformOpen ( w . temp , "w" ), regionstore::compact::progress · **called by** labStorageTest, regionstore::compactOneRegion
+- `regionstore::countDirtyVisitor` :354 — **calls** regionstore::parseRegionPath
+- `regionstore::dirtyRegionCount` :357 — **calls** platformVisitRegionFiles · **takes address** regionstore::countDirtyVisitor · **called by** regionstore::compactWorld, saveFullWorldStateToFlashImpl
+- `regionstore::nearestDirtyVisitor` :359 — **calls** memcpy, regionstore::parseRegionPath, strcmp, strlen, textCopy
+- `regionstore::nextDirtyNearest` :367 — **calls** platformVisitRegionFiles, strcpy, strlen · **takes address** regionstore::nearestDirtyVisitor · **called by** regionstore::compactWorld
+- `regionstore::regionDistanceSquared` :375 — **called by** regionstore::collectDirtyRegionVisitor
+- `regionstore::dirtyRegionLess` :381 — **called by** regionstore::dirtyRegionSiftDown
+- `regionstore::dirtyRegionSiftDown` :387 — **calls** regionstore::DirtyRegionRef::DirtyRegionRef, regionstore::DirtyRegionRef::operator=, regionstore::dirtyRegionLess · **takes address** regionstore::DirtyRegionRef::operator= · **called by** regionstore::sortDirtyRegionRefs
+- `regionstore::sortDirtyRegionRefs` :395 — **calls** regionstore::DirtyRegionRef::DirtyRegionRef, regionstore::DirtyRegionRef::operator=, regionstore::dirtyRegionSiftDown · **takes address** regionstore::DirtyRegionRef::operator= · **called by** regionstore::compactWorld
+- `regionstore::collectDirtyRegionVisitor` :403 — **calls** regionstore::parseRegionPath, regionstore::regionDistanceSquared
+- `regionstore::compactOneRegion` :409 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, platformYield, regionstore::compact, snprintf, snprintf_P · **reads** ESP · **indirect** via regionstore::compactOneRegion::progress · **called by** regionstore::compactWorld
+- `regionstore::compactWorld` :423 — **calls** MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, free, malloc, platformFreeHeap, platformVisitRegionFiles, regionstore::compactOneRegion, regionstore::dirtyRegionCount, regionstore::nextDirtyNearest, regionstore::parseRegionPath, regionstore::sortDirtyRegionRefs · **reads** ESP, regionstore::lastCompactDeferred · **takes address** regionstore::collectDirtyRegionVisitor · **indirect** via regionstore::compactWorld::shouldStop · **called by** saveFullWorldStateToFlashImpl
 
 ## `firmware/minespclone/render_output.h`
 
@@ -1880,7 +1895,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `base_rgb` :417 (global) — **read by** initTexturesAndPalette, palette888
 - `initTexturesAndPalette` :432 — **calls** rgb565, texelCacheApply, texelCacheReset · **reads** base_rgb · **writes** palette_lut · **called by** appSetup, labInit
 - `hddaEmptySize` :473 — **calls** labCount · **called by** hddaChunkEmptySize
-- `hddaChunkEmptySize` :484 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, hddaEmptySize, inlineSlabMask, labCount · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA, traceRaySpecialized
+- `hddaChunkEmptySize` :484 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkSlot, hddaEmptySize, inlineSlabMask, labCount · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA, traceRaySpecialized
 - `cubeCount8` :504 — **called by** cubeExit8, hddaSkipCube
 - `cubeExit8` :512 — **calls** cubeCount8 · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
 - `cubeAdvance` :530 — **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
@@ -1891,7 +1906,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `rayAxisDelta` :635 — **calls** labLongRays · **called by** labTraceRay, renderStripsSpecialized, traceCrosshairRay, traceRaySpecialized
 - `rayAxisStart` :643 — **calls** labLongRays · **called by** labTraceRay, renderStripsSpecialized, traceCrosshairRay, traceRaySpecialized
 - `rayAxisNext` :651 — **calls** labLongRays · **called by** traceRaySpecialized
-- `traceRaySpecialized` :656 — **calls** blendSkyFog, chunkInline, chunkVoxel, cloudSky, getRingColumn, glassFaceHidden, hddaChunkEmptySize, hddaSkipCube, labCount, labLongRays, labRayEvent, rayAxisDelta, rayAxisNext, rayAxisStart, renderSky, renderStyleHit, resColumnUnknown, resNoteFirstUnknown, resNoteHole, resTouchSlot, styleEdgeHit, texelRead · **reads** active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cloud_row_t, nativeActive, palette_lut, prof, rayCapture, rayHitAxis, rayStepsUsed, rayTexturePal, render_style, render_yhi, render_ylo, renderer_mode, sweep_diagnostics, sweep_stats, unknown_fog · **writes** prof, sweep_stats · **called by** labTraceRay, traceCrosshairRay
+- `traceRaySpecialized` :656 — **calls** blendSkyFog, chunkInline, chunkNonempty, chunkSlot, chunkVoxel, cloudSky, getRingColumn, glassFaceHidden, hddaChunkEmptySize, hddaSkipCube, labCount, labLongRays, labRayEvent, rayAxisDelta, rayAxisNext, rayAxisStart, renderSky, renderStyleHit, resColumnUnknown, resNoteFirstUnknown, resNoteHole, resTouchSlot, styleEdgeHit, texelRead · **reads** active_sub_y, active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cloud_row_t, nativeActive, palette_lut, prof, rayCapture, rayHitAxis, rayStepsUsed, rayTexturePal, render_style, render_yhi, render_ylo, renderer_mode, sweep_diagnostics, sweep_stats, unknown_fog · **writes** prof, sweep_stats · **called by** labTraceRay, traceCrosshairRay
 - `traceCrosshairRay` :853 — **calls** cloudFrameSetup, cloudRayT, cloudsActive, labLongRays, rayAxisDelta, rayAxisStart, traceRaySpecialized · **reads** cfg, renderer_mode · **writes** cloud_row_t · **called by** engineStepPhysics
 - `render_row_lo` :877 (global) — **read by** oled2::gameBody, renderOledWorld, renderRowStart, sweepColumn · **written by** oled2::gameBody, renderOledWorld
 - `render_row_hi` :878 (global) — **read by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, sweepColumn · **written by** oled2::gameBody, renderOledWorld
@@ -1899,60 +1914,69 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `renderStripsSpecialized` :888 — **calls** cloudRayT, cloudSkyRow, cloudsActive, edgeBegin, edgePixel, edgeSkyRow, labLongRays, platformYield, rayAxisDelta, rayAxisStart, renderPixels, renderPixelsClose, renderRowStart, renderSky · **reads** active_world_h, bench_active, bench_warmup, cloud_row_t, prof, render_row_hi, render_style, render_yhi, render_ylo, renderer_mode, strip_buf · **writes** cloud_row_t, edge_have_prev, prof, strip_buf, style_hit_dist, style_hit_key · **template calls** 3 unresolved · **called by** engineRenderViewport
 - `sweep_slope` :974 (global) — **read by** memViewBuild, renderVerticalSweep, sweepColumn · **written by** renderVerticalSweep
 - `sweep_inv_slope` :975 (global) — **read by** memViewBuild, renderVerticalSweep, sweepColumn · **written by** renderVerticalSweep
-- `sweepOccupancy` :977 — **calls** __builtin_ctz, chunkVertical · **called by** sweepColumn
-- `sweepRange` :989 — **called by** sweepColumn
-- `reciprocalRefine` :1018 — **called by** reciprocalNoDiv
-- `reciprocalNoDiv` :1025 — **calls** __builtin_clz, platformReadWord, reciprocalRefine · **called by** sweepDelta
-- `sweepDelta` :1042 — **calls** reciprocalNoDiv · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn
-- `sweepShadePal` :1061 — **calls** blendSkyFog, renderStyleHit · **reads** cfg, palette_lut, render_style · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, sweepShade
-- `sweepShade` :1071 — **calls** sweepShadePal, texelRead
-- `sweepAdvance` :1081 — **called by** sweepColumn
-- `sweepChunkY` :1086 — **calls** __builtin_ctz, chunkCoarse · **called by** sweepColumn
-- `sweepColumn` :1106 — **calls** 33: MockEsp::getCycleCount, NosdkESP::getCycleCount, __builtin_clz, __builtin_ctz, __builtin_popcount, chunkVoxel, cloudCell, cloudSetThick, cloudShade, cloudSky, getRingColumn, glassFaceHidden, labNativeHit, labSweepPending, labSweepWord, platformYield, renderSky, resColumnUnknownRows, resNoteFirstUnknown, resNoteHole, resTouchColumn, sweepAdvance, sweepChunkY, sweepDelta, ... (query for all) · **reads** ESP, active_world_d, active_world_h, active_world_w, cloud_origin_x, cloud_origin_z, nativeActive, nativeColumn, nativeRays, output_on_oled, plane_width, render_prof, render_row_hi, render_row_lo, render_style, sky_cloud_mode, sweep_diagnostics, sweep_inv_slope, sweep_slope, sweep_stats, unknown_fog · **writes** nativeRays, render_prof, sweep_stats · **called by** renderVerticalSweep
-- `renderVerticalSweep` :1361 — **calls** MockEsp::getCycleCount, NosdkESP::getCycleCount, abs, cloudRayT, cloudsActive, platformYield, renderPixels, renderPixelsClose, sweepColumn, tanf · **reads** ESP, cfg, lcd_interlace_phase, nativeActive, nativeColumn, output_on_oled, render_prof, strip_buf, sweepTraceAxis, sweepTraceIndex, sweep_inv_slope, sweep_slope · **writes** render_prof, strip_buf, sweep_inv_slope, sweep_slope · **called by** engineRenderViewport, labSweepTraceSlice
-- `planeVoxelKey` :1418 — **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneScopedCarry::pos` :1449 [lab] — **called by** PlaneScopedCarry::blockKey
-- `PlaneScopedCarry::blockIndex` :1452 [lab] — **called by** PlaneEdgeHistory::material, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::material, PlaneScopedCarry::rememberMaterial
-- `PlaneScopedCarry::chunkIndex` :1455 [lab] — **reads** active_cols_xz · **called by** PlaneEdgeHistory::empty, PlaneEdgeHistory::rememberEmpty, PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
-- `PlaneScopedCarry::proofIndex` :1462 [lab] — **called by** PlaneEdgeHistory::empty, PlaneEdgeHistory::rememberEmpty, PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
-- `PlaneScopedCarry::octant` :1463 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
-- `PlaneScopedCarry::cube2` :1464 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
-- `PlaneScopedCarry::voxel` :1465 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
-- `PlaneScopedCarry::begin` :1466 [lab] — **template calls** 1 unresolved · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneScopedCarry::blockKey` :1475 [lab] — **calls** PlaneScopedCarry::pos · **called by** PlaneScopedCarry::material, PlaneScopedCarry::rememberMaterial
-- `PlaneScopedCarry::material` :1478 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::blockKey · **called by** PlaneEdgeHistory::material, renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneScopedCarry::rememberMaterial` :1482 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::blockKey · **called by** PlaneEdgeHistory::rememberMaterial, renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneScopedCarry::empty` :1485 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::cube2, PlaneScopedCarry::octant, PlaneScopedCarry::proofIndex, PlaneScopedCarry::voxel · **called by** PlaneEdgeHistory::empty, renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneScopedCarry::rememberEmpty` :1496 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::cube2, PlaneScopedCarry::octant, PlaneScopedCarry::proofIndex, PlaneScopedCarry::voxel · **template calls** 1 unresolved · **called by** PlaneEdgeHistory::rememberEmpty, renderPlaneSweepAoS, renderPlaneSweepSoA
-- `planeRowCarry` :1513 (global) [lab] — **read by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneEdgeHistory::empty` :1523 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::empty, PlaneScopedCarry::proofIndex · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneEdgeHistory::material` :1528 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::material · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneEdgeHistory::rememberEmpty` :1532 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::proofIndex, PlaneScopedCarry::rememberEmpty · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `PlaneEdgeHistory::rememberMaterial` :1541 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::rememberMaterial · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `planeEdgeHistory` :1546 (global) [lab] — **read by** labPlaneCache, renderPlaneSweepAoS, renderPlaneSweepSoA
-- `planeHostCacheMode` :1549 (global) [lab] — **read by** labPlaneCache, renderPlaneSweepAoS, renderPlaneSweepSoA · **written by** labPlaneCache
-- `planeEdgeRevision` :1551 [lab] — **calls** chunkBinaryTag, chunkInline, getRingColumn, resColumnUnknown, resTouchSlot · **reads** active_world_h, planeSlotRevision · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
-- `plane_lanesSoA` :1588 (global) — **read by** planeLaneView, preparePlaneLanesSoA, releasePlaneLanesSoA, renderPlaneSweepSoA · **written by** preparePlaneLanesSoA, releasePlaneLanesSoA
-- `plane_lane_capacitySoA` :1589 (global) — **read by** preparePlaneLanesSoA, releasePlaneLanesSoA, renderPlaneSweepSoA · **written by** preparePlaneLanesSoA, releasePlaneLanesSoA
-- `planeLaneView` :1590 — **called by** planeLaneView
-- `planeLaneView` :1594 — **calls** planeLaneView · **reads** plane_lanesSoA · **indirect** via planeLaneView < 128 > ( plane_lanesSoA ), planeLaneView < 16 > ( plane_lanesSoA ), planeLaneView < 32 > ( plane_lanesSoA ), planeLaneView < 4 > ( plane_lanesSoA ), planeLaneView < 64 > ( plane_lanesSoA ), planeLaneView < 8 > ( plane_lanesSoA ) · **called by** renderPlaneSweepSoA
-- `releasePlaneLanesSoA` :1605 — **reads** plane_lane_capacitySoA, plane_lanesSoA · **writes** plane_lane_capacitySoA, plane_lanesSoA · **called by** preparePlaneLanes, preparePlaneLanesSoA, releasePlaneLanes
-- `preparePlaneLanesSoA` :1618 — **calls** PlaneLaneStorage::PlaneLaneStorage, releasePlaneLanesSoA, validPlaneWidth · **reads** plane_lane_capacitySoA, plane_lanesSoA · **writes** plane_lane_capacitySoA, plane_lanesSoA · **called by** preparePlaneLanes
-- `plane_lanesAoS` :1644 (global) — **read by** preparePlaneLanesAoS, releasePlaneLanesAoS, renderHorizontalSweep, renderPlaneSweepAoS · **written by** preparePlaneLanesAoS, releasePlaneLanesAoS
-- `plane_lane_capacityAoS` :1645 (global) — **read by** preparePlaneLanesAoS, renderHorizontalSweep, renderPlaneSweepAoS · **written by** preparePlaneLanesAoS, releasePlaneLanesAoS
-- `releasePlaneLanesAoS` :1647 — **reads** plane_lanesAoS · **writes** plane_lane_capacityAoS, plane_lanesAoS · **called by** preparePlaneLanes, preparePlaneLanesAoS, releasePlaneLanes
-- `preparePlaneLanesAoS` :1654 — **calls** PlaneLane::PlaneLane, releasePlaneLanesAoS, validPlaneWidth · **reads** plane_lane_capacityAoS, plane_lanesAoS · **writes** plane_lane_capacityAoS, plane_lanesAoS · **called by** preparePlaneLanes
-- `releasePlaneLanes` :1665 — **calls** releasePlaneLanesAoS, releasePlaneLanesSoA · **called by** appLoop, handleCameraCommand, releaseWorldMemoryAfterSave
-- `preparePlaneLanes` :1666 — **calls** preparePlaneLanesAoS, preparePlaneLanesSoA, releasePlaneLanesAoS, releasePlaneLanesSoA · **reads** renderer_mode · **called by** appLoop, labPlaneTraceSlice, labRender, oled2::gameWorldBegin
-- `PlaneMask::operator bool` :1670 — no calls or globals
-- `PlaneMask::set` :1671 — no calls or globals
-- `PlaneMask::clear` :1672 — no calls or globals
-- `PlaneMask::test` :1673 — no calls or globals
-- `PlaneMask::pop` :1674 — **calls** __builtin_ctz
-- `planeSelectAxis` :1681 — no calls or globals
-- `renderPlaneSweepSoA` :1696 — **calls** 44: CubeExit::CubeExit, PlaneEdgeHistory::empty, PlaneEdgeHistory::material, PlaneEdgeHistory::rememberEmpty, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::begin, PlaneScopedCarry::empty, PlaneScopedCarry::material, PlaneScopedCarry::rememberEmpty, PlaneScopedCarry::rememberMaterial, __builtin_popcount, abs, chunkInline, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, cubeAdvance, cubeExit8, getRingColumn, glassFaceHidden, hddaChunkEmptySize, labCount, labNativeHit, ... (query for all) · **reads** 27: active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, cubeHistogram, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, planeEdgeHistory, planeHostCacheMode, planeRowCarry, plane_lane_capacitySoA, plane_lanesSoA, plane_width, prof, rayCapture, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, ... (query for all) · **writes** bench_render_failed, cubeHistogram, prof, strip_buf, sweep_stats · **indirect** via planeLaneView ( width ) · **template calls** 33 unresolved · **called by** engineRenderViewport
-- `renderPlaneSweepAoS` :2054 — **calls** 43: CubeExit::CubeExit, PlaneEdgeHistory::empty, PlaneEdgeHistory::material, PlaneEdgeHistory::rememberEmpty, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::begin, PlaneScopedCarry::empty, PlaneScopedCarry::material, PlaneScopedCarry::rememberEmpty, PlaneScopedCarry::rememberMaterial, __builtin_popcount, abs, chunkInline, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, cubeAdvance, cubeExit8, getRingColumn, glassFaceHidden, hddaChunkEmptySize, labCount, labNativeHit, ... (query for all) · **reads** 27: active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, cubeHistogram, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, planeEdgeHistory, planeHostCacheMode, planeRowCarry, plane_lane_capacityAoS, plane_lanesAoS, plane_width, prof, rayCapture, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, ... (query for all) · **writes** bench_render_failed, cubeHistogram, prof, strip_buf, sweep_stats · **template calls** 33 unresolved · **called by** engineRenderViewport
-- `engineRenderViewport` :2416 — **calls** MinespcloneDiag::setStageQuiet, cloudFrameSetup, cosf, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, resFrameBegin, resFrameEnd, sinf, worldNowMs · **reads** cfg, lcd_interlace_phase, plane_width, player, renderer_mode, vertical_sweep · **writes** lcd_interlace_phase · **called by** deviceRenderViewport, labPlaneTraceSlice, labRender
+- `sweepRange` :978 — **called by** sweepBankRange
+- `SweepRows::operator bool` :989 — no calls or globals
+- `SweepRows::operator&` :990 — no calls or globals
+- `SweepRows::operator|` :991 — no calls or globals
+- `SweepRows::has` :992 — no calls or globals
+- `SweepRows::clear` :993 — no calls or globals
+- `SweepRows::nearest` :994 — **calls** __builtin_clz, __builtin_ctz · **indirect** via 32 * i
+- `SweepRows::diagnostic` :1001 — no calls or globals
+- `sweepBankRange` :1003 — **calls** sweepRange
+- `sweepOccupancy` :1006 — **calls** __builtin_ctz, chunkVertical
+- `sweepUnknown` :1010 — **calls** resColumnUnknown
+- `reciprocalRefine` :1036 — **called by** reciprocalNoDiv
+- `reciprocalNoDiv` :1043 — **calls** __builtin_clz, platformReadWord, reciprocalRefine · **called by** sweepDelta
+- `sweepDelta` :1060 — **calls** reciprocalNoDiv · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn
+- `sweepShadePal` :1079 — **calls** blendSkyFog, renderStyleHit · **reads** cfg, palette_lut, render_style · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, sweepShade
+- `sweepShade` :1089 — **calls** sweepShadePal, texelRead
+- `sweepAdvance` :1099 — **called by** sweepColumn
+- `sweepChunkY` :1104 — **calls** __builtin_ctz, chunkCoarse
+- `sweepColumn` :1119 — **calls** 29: MockEsp::getCycleCount, NosdkESP::getCycleCount, __builtin_clz, __builtin_ctz, __builtin_popcount, chunkVoxel, cloudCell, cloudSetThick, cloudShade, cloudSky, getRingColumn, glassFaceHidden, labNativeHit, labSweepPending, labSweepWord, platformYield, renderSky, resNoteFirstUnknown, resNoteHole, resTouchColumn, sweepAdvance, sweepDelta, sweepShadePal, sweepTraceBegin, ... (query for all) · **reads** ESP, active_world_d, active_world_h, active_world_w, cloud_origin_x, cloud_origin_z, nativeActive, nativeColumn, nativeRays, output_on_oled, plane_width, render_prof, render_row_hi, render_row_lo, render_style, sky_cloud_mode, sweep_diagnostics, sweep_inv_slope, sweep_slope, sweep_stats, unknown_fog · **writes** nativeRays, render_prof, sweep_stats · **indirect** via SweepRows · **template calls** 38 unresolved · **called by** renderVerticalSweep
+- `renderVerticalSweep` :1374 — **calls** MockEsp::getCycleCount, NosdkESP::getCycleCount, abs, cloudRayT, cloudsActive, platformYield, renderPixels, renderPixelsClose, sweepColumn, tanf · **reads** ESP, active_world_h, cfg, lcd_interlace_phase, nativeActive, nativeColumn, output_on_oled, render_prof, strip_buf, sweepTraceAxis, sweepTraceIndex, sweep_inv_slope, sweep_slope · **writes** render_prof, strip_buf, sweep_inv_slope, sweep_slope · **called by** engineRenderViewport, labSweepTraceSlice
+- `planeVoxelKey` :1435 — **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::pos` :1466 [lab] — **called by** PlaneScopedCarry::blockKey
+- `PlaneScopedCarry::blockIndex` :1469 [lab] — **called by** PlaneEdgeHistory::material, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::material, PlaneScopedCarry::rememberMaterial
+- `PlaneScopedCarry::chunkIndex` :1472 [lab] — **reads** active_cols_xz · **called by** PlaneEdgeHistory::empty, PlaneEdgeHistory::rememberEmpty, PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::proofIndex` :1479 [lab] — **called by** PlaneEdgeHistory::empty, PlaneEdgeHistory::rememberEmpty, PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::octant` :1480 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::cube2` :1481 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::voxel` :1482 [lab] — **called by** PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty
+- `PlaneScopedCarry::begin` :1483 [lab] — **template calls** 1 unresolved · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::blockKey` :1492 [lab] — **calls** PlaneScopedCarry::pos · **called by** PlaneScopedCarry::material, PlaneScopedCarry::rememberMaterial
+- `PlaneScopedCarry::material` :1495 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::blockKey · **called by** PlaneEdgeHistory::material, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::rememberMaterial` :1499 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::blockKey · **called by** PlaneEdgeHistory::rememberMaterial, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::empty` :1502 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::cube2, PlaneScopedCarry::octant, PlaneScopedCarry::proofIndex, PlaneScopedCarry::voxel · **reads** active_world_h · **called by** PlaneEdgeHistory::empty, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneScopedCarry::rememberEmpty` :1513 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::cube2, PlaneScopedCarry::octant, PlaneScopedCarry::proofIndex, PlaneScopedCarry::voxel · **reads** active_world_h · **template calls** 1 unresolved · **called by** PlaneEdgeHistory::rememberEmpty, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeRowCarry` :1530 (global) [lab] — **read by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::empty` :1540 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::empty, PlaneScopedCarry::proofIndex · **reads** active_world_h · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::material` :1545 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::material · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::rememberEmpty` :1549 [lab] — **calls** PlaneScopedCarry::chunkIndex, PlaneScopedCarry::proofIndex, PlaneScopedCarry::rememberEmpty · **reads** active_world_h · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `PlaneEdgeHistory::rememberMaterial` :1558 [lab] — **calls** PlaneScopedCarry::blockIndex, PlaneScopedCarry::rememberMaterial · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeEdgeHistory` :1563 (global) [lab] — **read by** labPlaneCache, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `planeHostCacheMode` :1566 (global) [lab] — **read by** labPlaneCache, renderPlaneSweepAoS, renderPlaneSweepSoA · **written by** labPlaneCache
+- `planeEdgeRevision` :1568 [lab] — **calls** chunkBinaryTag, chunkInline, chunkNonempty, chunkSlot, getRingColumn, resColumnUnknown, resTouchSlot · **reads** active_world_h, planeSlotRevision · **called by** renderPlaneSweepAoS, renderPlaneSweepSoA
+- `plane_lanesSoA` :1605 (global) — **read by** planeLaneView, preparePlaneLanesSoA, releasePlaneLanesSoA, renderPlaneSweepSoA · **written by** preparePlaneLanesSoA, releasePlaneLanesSoA
+- `plane_lane_capacitySoA` :1606 (global) — **read by** preparePlaneLanesSoA, releasePlaneLanesSoA, renderPlaneSweepSoA · **written by** preparePlaneLanesSoA, releasePlaneLanesSoA
+- `planeLaneView` :1607 — **called by** planeLaneView
+- `planeLaneView` :1611 — **calls** planeLaneView · **reads** plane_lanesSoA · **indirect** via planeLaneView < 128 > ( plane_lanesSoA ), planeLaneView < 16 > ( plane_lanesSoA ), planeLaneView < 32 > ( plane_lanesSoA ), planeLaneView < 4 > ( plane_lanesSoA ), planeLaneView < 64 > ( plane_lanesSoA ), planeLaneView < 8 > ( plane_lanesSoA ) · **called by** renderPlaneSweepSoA
+- `releasePlaneLanesSoA` :1622 — **reads** plane_lane_capacitySoA, plane_lanesSoA · **writes** plane_lane_capacitySoA, plane_lanesSoA · **called by** preparePlaneLanes, preparePlaneLanesSoA, releasePlaneLanes
+- `preparePlaneLanesSoA` :1635 — **calls** PlaneLaneStorage::PlaneLaneStorage, releasePlaneLanesSoA, validPlaneWidth · **reads** plane_lane_capacitySoA, plane_lanesSoA · **writes** plane_lane_capacitySoA, plane_lanesSoA · **called by** preparePlaneLanes
+- `plane_lanesAoS` :1661 (global) — **read by** preparePlaneLanesAoS, releasePlaneLanesAoS, renderHorizontalSweep, renderPlaneSweepAoS · **written by** preparePlaneLanesAoS, releasePlaneLanesAoS
+- `plane_lane_capacityAoS` :1662 (global) — **read by** preparePlaneLanesAoS, renderHorizontalSweep, renderPlaneSweepAoS · **written by** preparePlaneLanesAoS, releasePlaneLanesAoS
+- `releasePlaneLanesAoS` :1664 — **reads** plane_lanesAoS · **writes** plane_lane_capacityAoS, plane_lanesAoS · **called by** preparePlaneLanes, preparePlaneLanesAoS, releasePlaneLanes
+- `preparePlaneLanesAoS` :1671 — **calls** PlaneLane::PlaneLane, releasePlaneLanesAoS, validPlaneWidth · **reads** plane_lane_capacityAoS, plane_lanesAoS · **writes** plane_lane_capacityAoS, plane_lanesAoS · **called by** preparePlaneLanes
+- `releasePlaneLanes` :1682 — **calls** releasePlaneLanesAoS, releasePlaneLanesSoA · **called by** appLoop, handleCameraCommand, releaseWorldMemoryAfterSave
+- `preparePlaneLanes` :1683 — **calls** preparePlaneLanesAoS, preparePlaneLanesSoA, releasePlaneLanesAoS, releasePlaneLanesSoA · **reads** renderer_mode · **called by** appLoop, labPlaneTraceSlice, labRender, oled2::gameWorldBegin
+- `PlaneMask::operator bool` :1687 — no calls or globals
+- `PlaneMask::set` :1688 — no calls or globals
+- `PlaneMask::clear` :1689 — no calls or globals
+- `PlaneMask::test` :1690 — no calls or globals
+- `PlaneMask::pop` :1691 — **calls** __builtin_ctz
+- `planeSelectAxis` :1698 — no calls or globals
+- `renderPlaneSweepSoA` :1713 — **calls** 46: CubeExit::CubeExit, PlaneEdgeHistory::empty, PlaneEdgeHistory::material, PlaneEdgeHistory::rememberEmpty, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::begin, PlaneScopedCarry::empty, PlaneScopedCarry::material, PlaneScopedCarry::rememberEmpty, PlaneScopedCarry::rememberMaterial, __builtin_popcount, abs, chunkInline, chunkNonempty, chunkSlot, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, cubeAdvance, cubeExit8, getRingColumn, glassFaceHidden, hddaChunkEmptySize, ... (query for all) · **reads** 27: active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, cubeHistogram, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, planeEdgeHistory, planeHostCacheMode, planeRowCarry, plane_lane_capacitySoA, plane_lanesSoA, plane_width, prof, rayCapture, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, ... (query for all) · **writes** bench_render_failed, cubeHistogram, prof, strip_buf, sweep_stats · **indirect** via planeLaneView ( width ) · **template calls** 33 unresolved · **called by** engineRenderViewport
+- `renderPlaneSweepAoS` :2071 — **calls** 45: CubeExit::CubeExit, PlaneEdgeHistory::empty, PlaneEdgeHistory::material, PlaneEdgeHistory::rememberEmpty, PlaneEdgeHistory::rememberMaterial, PlaneScopedCarry::begin, PlaneScopedCarry::empty, PlaneScopedCarry::material, PlaneScopedCarry::rememberEmpty, PlaneScopedCarry::rememberMaterial, __builtin_popcount, abs, chunkInline, chunkNonempty, chunkSlot, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, cubeAdvance, cubeExit8, getRingColumn, glassFaceHidden, hddaChunkEmptySize, ... (query for all) · **reads** 27: active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, cubeHistogram, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, planeEdgeHistory, planeHostCacheMode, planeRowCarry, plane_lane_capacityAoS, plane_lanesAoS, plane_width, prof, rayCapture, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, ... (query for all) · **writes** bench_render_failed, cubeHistogram, prof, strip_buf, sweep_stats · **template calls** 33 unresolved · **called by** engineRenderViewport
+- `engineRenderViewport` :2433 — **calls** MinespcloneDiag::setStageQuiet, cloudFrameSetup, cosf, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderStripsSpecialized, renderVerticalSweep, resFrameBegin, resFrameEnd, sinf, worldNowMs · **reads** cfg, lcd_interlace_phase, plane_width, player, renderer_mode, vertical_sweep · **writes** lcd_interlace_phase · **called by** deviceRenderViewport, labPlaneTraceSlice, labRender
 
 ## `firmware/minespclone/renderer_hsweep.h`
 
@@ -1962,7 +1986,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `hsGather4` :70 — **called by** hsBuildTile, hsColMask
 - `hsRowMask` :73 — **called by** renderHorizontalSweep
 - `hsColMask` :76 — **calls** hsGather4 · **called by** renderHorizontalSweep
-- `hsBuildTile` :80 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkYMask, getRingColumn, hsGather4, resColumnUnknown, resTouchSlot · **reads** active_sub_y · **called by** hsReuseEdge, renderHorizontalSweep
+- `hsBuildTile` :80 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkNonempty, chunkSlot, chunkYMask, getRingColumn, hsGather4, resColumnUnknown, resTouchSlot · **reads** active_sub_y · **called by** hsReuseEdge, renderHorizontalSweep
 - `hsEdgeTiles` :138 (global) — **read by** hsInvalidateAll, hsInvalidateSlot, hsReuseEdge
 - `hsEdgeVictim` :139 (global) — **read by** hsInvalidateAll, hsReuseEdge · **written by** hsReuseEdge
 - `hsTouchedSlots` :140 (global) — **read by** hsInvalidateAll, hsInvalidateSlot, hsReuseEdge · **written by** hsInvalidateSlot, hsReuseEdge
@@ -1974,8 +1998,8 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `hsRowTiles` :158 (global) [lab] — **read by** renderHorizontalSweep
 - `hsSetHostCacheMode` :159 [lab] — **calls** hsInvalidateAll · **reads** hsHostCacheMode · **writes** hsHostCacheMode · **called by** labHSweepCache
 - `hsTileIndex` :163 — **called by** hsReuseEdge
-- `hsEdgeIdentity` :167 — **calls** chunkBinaryTag, chunkInline, resColumnUnknown · **reads** active_sub_y · **called by** hsReuseEdge
-- `hsReuseEdge` :176 — **calls** chunkYMask, getRingColumn, hsBuildTile, hsEdgeIdentity, hsTileIndex, resTouchSlot · **reads** hsCanonicalSeen, hsEdgeTiles, hsEdgeVictim, hsTouchedSlots · **writes** hsCanonicalSeen, hsEdgeVictim, hsHistoryUsed, hsTouchedSlots · **called by** renderHorizontalSweep
+- `hsEdgeIdentity` :167 — **calls** chunkBinaryTag, chunkInline, chunkNonempty, chunkSlot, resColumnUnknown · **reads** active_sub_y · **called by** hsReuseEdge
+- `hsReuseEdge` :176 — **calls** chunkSlot, chunkYMask, getRingColumn, hsBuildTile, hsEdgeIdentity, hsTileIndex, resTouchSlot · **reads** hsCanonicalSeen, hsEdgeTiles, hsEdgeVictim, hsTouchedSlots · **writes** hsCanonicalSeen, hsEdgeVictim, hsHistoryUsed, hsTouchedSlots · **called by** renderHorizontalSweep
 - `renderHorizontalSweep` :219 — **calls** 28: HSTile::HSTile, __builtin_clz, __builtin_ctz, __builtin_popcount, abs, chunkVoxel, cloudRayT, cloudSkyRow, cloudsActive, glassFaceHidden, hsBuildTile, hsColMask, hsReuseEdge, hsRowMask, hsweepAdvance, hsweepRunCount, labCount, labNativeHit, platformYield, renderPixels, renderPixelsClose, renderRowStart, renderSky, resAddHoles, ... (query for all) · **reads** active_world_d, active_world_h, active_world_w, bench_active, bench_warmup, cfg, hsHostCacheMode, hsRowTiles, lcd_interlace_phase, nativeActive, nativeIndex, nativeRays, plane_lane_capacityAoS, plane_lanesAoS, prof, render_row_hi, render_style, render_yhi, render_ylo, strip_buf, sweep_diagnostics, sweep_stats, unknown_fog · **writes** bench_render_failed, prof, strip_buf, sweep_stats · **takes address** renderHorizontalSweep::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/renderer_hsweep.h:234:14)::operator() · **called by** engineRenderViewport
 
 ## `firmware/minespclone/residency.h` · 4 `#if` ranges not taken
@@ -1989,7 +2013,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `res_seen_turn_ms` :59 (global) — **read by** resFrameEnd, resStreamTickEnd · **written by** resReset, resSeenTurn
 - `resSeenTurn` :60 — **calls** memset · **reads** res_fresh, res_seen, res_seen_cur · **writes** res_seen_cur, res_seen_frames, res_seen_turn_ms · **called by** resFrameEnd, resStreamTickEnd
 - `window_bitmap_bytes` :76 (global) — **read by** resEvictedTick, resFrameBegin, resFrameEnd, resGuardSync, resNoteShift, resReset, worldApplyViewDistance, worldInstallWindow · **written by** worldInstallWindow, worldReleaseWindow
-- `window_columns` :76 (global) — **read by** chunkFailResetAll, resReset, resSummaryStep, streamOrderPrepare, worldInstallWindow · **written by** worldInstallWindow, worldReleaseWindow
+- `window_columns` :76 (global) — **read by** chunkFailResetAll, resReset, resSummaryStep, resetPoolAndGrid, streamOrderPrepare, worldInstallWindow · **written by** worldInstallWindow, worldReleaseWindow
 - `res_evicted` :77 (global) — **read by** resEvictedLately, resEvictedTick, resNoteEvicted, resNoteShift · **written by** resGuardSyncFor, resNoteEvicted
 - `res_evicted_cur` :78 (global) — **read by** resEvictedTick, resNoteEvicted · **written by** resEvictedTick, resGuardSyncFor, resReset
 - `res_evicted_turn_ms` :79 (global) — **read by** resEvictedTick · **written by** resEvictedTick, resReset
@@ -2002,7 +2026,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `res_evict_unseen` :103 (global) — **read by** evictForLoad, resReport · **written by** evictForLoad, resReset
 - `res_edge_presaves` :105 (global) — **read by** resReport, serviceDirtySaveQueue · **written by** resReset, serviceDirtySaveQueue
 - `res_shift_saves` :105 (global) — **read by** resReport, shiftWorldRingImpl · **written by** resReset, shiftWorldRingImpl
-- `unknown_fog` :108 (global) — **read by** labResFeatures, maRnUnknown, mvRnUnknown, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, resReport, saveConfig, sweepColumn, traceRaySpecialized · **written by** labResFeatures, loadConfig, maRnUnknown
+- `unknown_fog` :108 (global) — **read by** labResFeatures, maRnUnknown, mvRnUnknown, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, resReport, saveConfig, sweepColumn, traceRaySpecialized · **written by** labResFeatures, loadConfig, maRnUnknown
 - `res_features` :125 (global) — **read by** evictForLoad, labResFeatures, loadConfig, loadSubChunkResultImpl, menuResFeatureFlip, menuResFeatureVal, resGuardSyncFor, saveConfig, serviceDirtySaveQueue, streamOrderClass, streamOrderPrepare, update3DChunkStreamingImpl, viewApplyConfig, viewReadConfig, worldApplyViewDistance, worldPlanViewDistance · **written by** labResFeatures, loadConfig, menuResFeatureFlip, viewApplyConfig, worldApplyViewDistance
 - `res_guard_memory` :130 (global) — **read by** resGuardSyncFor, resReset · **written by** resGuardSyncFor
 - `res_guard_bytes` :131 (global) — **read by** labChunkInspect, memViewBuild, resGuardSyncFor, resReset · **written by** resGuardSyncFor
@@ -2018,38 +2042,37 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `res_sum_key` :182 (global) — **read by** memViewBuild, resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare · **written by** resReset, resSummaryShift, resSummaryStep
 - `res_predicted` :183 (global) — **read by** loadSubChunkResultImpl, memViewBuild, resReport · **written by** loadSubChunkResultImpl, resReset
 - `res_class_loads` :190 (global) — **read by** memViewBuild, resReport, resReset, update3DChunkStreamingImpl · **written by** update3DChunkStreamingImpl
-- `resColumnUnknown` :197 — **reads** active_sub_y · **called by** hsBuildTile, hsEdgeIdentity, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resShiftEdgeMissing, traceRaySpecialized
-- `resColumnUnknownMask` :201 — **reads** active_sub_y · **called by** resColumnUnknownRows
-- `resColumnUnknownRows` :208 — **calls** resColumnUnknownMask · **called by** sweepColumn
-- `resNoteFirstUnknown` :214 — **reads** active_cols_xz, res_first_unknown · **writes** res_first_unknown · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized
-- `resFirstUnknownAt` :218 — **reads** active_cols_xz, res_first_unknown · **called by** chunkInspectCell, streamOrderClass
-- `resTouchSlot` :222 [device,esp8266] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
-- `resTouchSlot` :222 [lab] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
-- `resSlotSeen` :225 [device,esp8266] — **reads** res_seen · **called by** evictForLoad
-- `resSlotSeen` :225 [lab] — **reads** res_seen · **called by** evictForLoad
-- `resSlotLoaded` :228 [device,esp8266] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
-- `resSlotLoaded` :228 [lab] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
-- `resSlotFresh` :234 [device,esp8266] — **reads** res_fresh · **called by** evictForLoad
-- `resSlotFresh` :234 [lab] — **reads** res_fresh · **called by** evictForLoad
-- `resNoteHole` :238 — **reads** res_metrics · **writes** res_metrics · **called by** sweepColumn, traceRaySpecialized
-- `resAddHoles` :243 — **reads** res_metrics · **writes** res_metrics · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA
-- `resTouchColumn` :252 — **calls** __builtin_ctz, chunkInline, resTouchSlot · **called by** sweepColumn
-- `resFrameBegin` :258 — **calls** memset · **reads** res_first_unknown, res_touched, window_bitmap_bytes · **writes** res_metrics · **called by** engineRenderViewport, labDiagnostic
-- `resTouchedCount` :266 — **calls** __builtin_popcount · **reads** res_touched · **called by** resFrameEnd
-- `resFrameEnd` :272 — **calls** __builtin_popcount, resSeenTurn, resTouchedCount · **reads** player, res_first_unknown, res_metrics, res_seen, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_touched, window_bitmap_bytes · **writes** res_first_unknown_count, res_seen_frames · **called by** engineRenderViewport, labDiagnostic
-- `resShiftEdgeMissing` :316 — **calls** getRingColumn, resColumnUnknown · **reads** active_cols_xz, active_sub_y, res_metrics, stream_offset_x, stream_offset_z · **called by** resStreamTickEnd
-- `resStreamTickEnd` :330 — **calls** resSeenTurn, resShiftEdgeMissing · **reads** res_metrics, res_seen_turn_ms · **called by** update3DChunkStreaming
-- `resNoteShift` :351 — **calls** memset, resSummaryShift · **reads** res_evicted, res_first_unknown, res_metrics, stream_offset_x, stream_offset_z, window_bitmap_bytes · **writes** res_first_unknown_count · **called by** shiftWorldRingImpl
-- `resReset` :368 — **calls** ResidencyMetrics::operator=, memset · **reads** player, res_class_loads, res_col_sum, res_first_unknown, res_guard_bytes, res_guard_memory, res_metrics, res_seen, res_touched, window_bitmap_bytes, window_columns · **writes** res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_evicted_cur, res_evicted_turn_ms, res_first_unknown_count, res_metrics, res_predicted, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_shift_saves, res_sum_key · **takes address** ResidencyMetrics::operator= · **called by** resetPoolAndGrid
-- `resReport` :385 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, Print::printf_P, logAllowed, resSummaryCount · **reads** Serial, res_class_loads, res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_first_unknown_count, res_metrics, res_predicted, res_shift_saves, stream_order_view, unknown_fog · **called by** worldPoolDiagReport, worldPrintChunksStatus
-- `resSummary` :411 — **reads** active_cols_xz, res_col_sum, ring_origin_cx, ring_origin_cz · **called by** resPredictEmpty, resSummaryCount, resSummaryShift, resSummaryStep, streamOrderClass
-- `resSummaryKeyAt` :418 — **reads** active_cols_xz, active_sub_y, active_world_h, cfg, generatorVersion, worldSeed · **called by** resSummaryKey, resSummaryShift
-- `resSummaryKey` :427 — **calls** resSummaryKeyAt · **reads** ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare
-- `resComputeColumnSummary` :432 — **calls** cactusHeightAt, fieldSeed, hash2d, noiseCell, terrainHeight · **reads** active_world_h, cfg, generatorVersion · **indirect** via ResColumnSummary { ( uint8_t ) low , ( uint8_t ) top } · **called by** resSummaryStep
-- `resSummaryCount` :474 — **calls** resSummary · **reads** active_cols_xz, res_col_sum · **called by** memViewBuild, resReport
-- `resSummaryStep` :483 — **calls** ResColumnSummary::operator=, memset, resComputeColumnSummary, resSummary, resSummaryKey · **reads** active_cols_xz, res_col_sum, res_sum_key, stream_offset_x, stream_offset_z, window_columns · **writes** res_sum_key · **takes address** ResColumnSummary::operator= · **called by** update3DChunkStreamingImpl, worldPreloadSpawnArea
-- `resSummaryShift` :497 — **calls** resSummary, resSummaryKey, resSummaryKeyAt · **reads** active_cols_xz, res_sum_key, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_sum_key · **called by** resNoteShift
-- `resPredictEmpty` :511 — **calls** resSummary, resSummaryKey · **reads** res_sum_key · **called by** loadSubChunkResultImpl
+- `resColumnUnknown` :197 — **calls** chunkSubChunkResidency · **reads** active_sub_y · **called by** hsBuildTile, hsEdgeIdentity, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resColumnUnknownMask, resShiftEdgeMissing, sweepUnknown, traceRaySpecialized
+- `resColumnUnknownMask` :201 — **calls** resColumnUnknown · **reads** active_sub_y
+- `resNoteFirstUnknown` :206 — **reads** active_cols_xz, active_sub_y, res_first_unknown · **writes** res_first_unknown · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized
+- `resFirstUnknownAt` :210 — **reads** active_cols_xz, active_sub_y, res_first_unknown · **called by** chunkInspectCell, streamOrderClass
+- `resTouchSlot` :214 [device,esp8266] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
+- `resTouchSlot` :214 [lab] — **reads** res_touched · **writes** res_touched · **called by** hsBuildTile, hsReuseEdge, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized
+- `resSlotSeen` :217 [device,esp8266] — **reads** res_seen · **called by** evictForLoad
+- `resSlotSeen` :217 [lab] — **reads** res_seen · **called by** evictForLoad
+- `resSlotLoaded` :220 [device,esp8266] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `resSlotLoaded` :220 [lab] — **reads** res_fresh, res_seen, res_seen_cur · **writes** res_fresh, res_seen · **called by** loadSubChunkResultImpl, worldCommitGenerated
+- `resSlotFresh` :226 [device,esp8266] — **reads** res_fresh · **called by** evictForLoad
+- `resSlotFresh` :226 [lab] — **reads** res_fresh · **called by** evictForLoad
+- `resNoteHole` :230 — **reads** res_metrics · **writes** res_metrics · **called by** sweepColumn, traceRaySpecialized
+- `resAddHoles` :235 — **reads** res_metrics · **writes** res_metrics · **called by** renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA
+- `resTouchColumn` :244 — **calls** __builtin_ctz, chunkColumnNonempty, chunkInline, chunkSlot, resTouchSlot · **called by** sweepColumn
+- `resFrameBegin` :250 — **calls** memset · **reads** res_first_unknown, res_touched, window_bitmap_bytes · **writes** res_metrics · **called by** engineRenderViewport, labDiagnostic
+- `resTouchedCount` :258 — **calls** __builtin_popcount · **reads** res_touched · **called by** resFrameEnd
+- `resFrameEnd` :264 — **calls** __builtin_popcount, resSeenTurn, resTouchedCount · **reads** player, res_first_unknown, res_metrics, res_seen, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_touched, window_bitmap_bytes · **writes** res_first_unknown_count, res_seen_frames · **called by** engineRenderViewport, labDiagnostic
+- `resShiftEdgeMissing` :308 — **calls** getRingColumn, resColumnUnknown · **reads** active_cols_xz, active_sub_y, res_metrics, stream_offset_x, stream_offset_z · **called by** resStreamTickEnd
+- `resStreamTickEnd` :322 — **calls** resSeenTurn, resShiftEdgeMissing · **reads** res_metrics, res_seen_turn_ms · **called by** update3DChunkStreaming
+- `resNoteShift` :343 — **calls** memset, resSummaryShift · **reads** res_evicted, res_first_unknown, res_metrics, stream_offset_x, stream_offset_z, window_bitmap_bytes · **writes** res_first_unknown_count · **called by** shiftWorldRingImpl
+- `resReset` :360 — **calls** ResidencyMetrics::operator=, memset · **reads** player, res_class_loads, res_col_sum, res_first_unknown, res_guard_bytes, res_guard_memory, res_metrics, res_seen, res_touched, window_bitmap_bytes, window_columns · **writes** res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_evicted_cur, res_evicted_turn_ms, res_first_unknown_count, res_metrics, res_predicted, res_seen_cur, res_seen_frames, res_seen_turn_ms, res_shift_saves, res_sum_key · **takes address** ResidencyMetrics::operator= · **called by** resetPoolAndGrid
+- `resReport` :377 — **calls** BrowserSerialShim::printf, MockSerial::printf_P, Print::printf_P, logAllowed, resSummaryCount · **reads** Serial, res_class_loads, res_edge_presaves, res_evict_dirty, res_evict_seen, res_evict_unseen, res_first_unknown_count, res_metrics, res_predicted, res_shift_saves, stream_order_view, unknown_fog · **called by** worldPoolDiagReport, worldPrintChunksStatus
+- `resSummary` :403 — **reads** active_cols_xz, res_col_sum, ring_origin_cx, ring_origin_cz · **called by** resPredictEmpty, resSummaryCount, resSummaryShift, resSummaryStep, streamOrderClass, worldPreloadSpawnArea
+- `resSummaryKeyAt` :410 — **reads** active_cols_xz, active_sub_y, active_world_h, cfg, generatorVersion, worldSeed · **called by** resSummaryKey, resSummaryShift
+- `resSummaryKey` :419 — **calls** resSummaryKeyAt · **reads** ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** resPredictEmpty, resSummaryShift, resSummaryStep, streamOrderPrepare
+- `resComputeColumnSummary` :424 — **calls** cactusHeightAt, fieldSeed, generatorCactusLimit, generatorTreeLimit, generatorWaterLevel, generatorWorldHeight, hash2d, noiseCell, terrainHeight · **reads** cfg, generatorVersion · **indirect** via ResColumnSummary { ( uint8_t ) low , ( uint8_t ) top } · **called by** resSummaryStep
+- `resSummaryCount` :466 — **calls** resSummary · **reads** active_cols_xz, res_col_sum · **called by** memViewBuild, resReport
+- `resSummaryStep` :475 — **calls** ResColumnSummary::operator=, memset, resComputeColumnSummary, resSummary, resSummaryKey · **reads** active_cols_xz, res_col_sum, res_sum_key, stream_offset_x, stream_offset_z, window_columns · **writes** res_sum_key · **takes address** ResColumnSummary::operator= · **called by** update3DChunkStreamingImpl, worldPreloadSpawnArea
+- `resSummaryShift` :489 — **calls** resSummary, resSummaryKey, resSummaryKeyAt · **reads** active_cols_xz, res_sum_key, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_sum_key · **called by** resNoteShift
+- `resPredictEmpty` :503 — **calls** resSummary, resSummaryKey · **reads** res_sum_key · **called by** loadSubChunkResultImpl
 
 ## `firmware/minespclone/route_table.h`
 
@@ -2096,7 +2119,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `adminStatus` :655 (global) [device,esp8266] — **read by** adminRoutes, serviceAdmin
 - `adminResult` :656 (global) [device,esp8266] — **read by** serviceAdmin · **written by** serviceAdmin
 - `queueAdmin` :657 [device,esp8266] — **calls** AdminCommand::operator= · **reads** adminBusy, adminPending · **takes address** AdminCommand::operator= · **called by** adminRoutes, onAsyncWsEvent, updatePlayer
-- `serviceAdmin` :658 [device,esp8266] — **calls** AdminCommand::operator=, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, NosdkESP::getFreeHeap, applyWifiConfig, applyWorldPreset, millis, regionstore::cacheBytes, regionstore::configuredCache, regionstore::resizeCache, saveConfig, saveFullWorldStateToFlash, snprintf_P, startWorldFromMenu, stopWorldFromMenu, viewRemotePoolAllowed, viewRequestedPool, viewSetRemotePool · **reads** ESP, adminPending, adminResult, adminStatus, app_state, bench_active, cfg, generatorVersion, worldSeed, ws_ctrl · **writes** adminBusy, adminResult, cfg, generatorVersion, menu_dirty, menu_sync_req, worldSeed · **takes address** AdminCommand::operator= · **called by** appLoop
+- `serviceAdmin` :658 [device,esp8266] — **calls** AdminCommand::operator=, MinespcloneDiag::recordAdminHeapSnapshot, MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, NosdkESP::getFreeHeap, applyWifiConfig, applyWorldPreset, millis, newWorldGeneratorVersion, regionstore::cacheBytes, regionstore::configuredCache, regionstore::resizeCache, saveConfig, saveFullWorldStateToFlash, snprintf_P, startWorldFromMenu, stopWorldFromMenu, viewRemotePoolAllowed, viewRequestedPool, viewSetRemotePool · **reads** ESP, adminPending, adminResult, adminStatus, app_state, bench_active, cfg, generatorVersion, worldSeed, ws_ctrl · **writes** adminBusy, adminResult, cfg, generatorVersion, menu_dirty, menu_sync_req, worldSeed · **takes address** AdminCommand::operator= · **called by** appLoop
 - `adminAuth` :704 [device,esp8266] — **calls** AsyncWebServerRequest::authenticate, AsyncWebServerRequest::requestAuthentication · **called by** adminRoutes, fileRoutes, filesApiLogFlush, filesApiOpStatus, filesApiUpload, filesGate, filesUploadBody, initWifiAndWebSocket
 - `adminNumber` :706 [device,esp8266] — **calls** AsyncWebParameter::value, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** adminRoutes
 - `adminSeed` :707 [device,esp8266] — **calls** AsyncWebParameter::value, AsyncWebServerRequest::getParam, AsyncWebServerRequest::hasParam, Param::value, String::String, String::length, String::operator[] · **takes address** String::operator[] · **called by** adminRoutes
@@ -2112,8 +2135,8 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/storage.h` · 3 `#if` ranges not taken
 
-- `getMetaFilePath` :17 — **calls** snprintf, snprintf_P · **called by** readSavedWorldMeta, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl, writeSavedWorldMetaAtomic
-- `refreshSavedWorldFlag` :21 — **calls** getMetaFilePath, platformExists · **reads** cfg, fs_ready · **writes** saved_world_exists · **called by** appSetup, maPlaySlot, menuEnterPage, menuLogSelectionHint, startWorldFromMenu
+- `getMetaFilePath` :17 — **calls** snprintf, snprintf_P · **called by** finishTallMetaRecovery, readSavedWorldMeta, refreshSavedWorldFlag, saveFullWorldStateToFlashImpl, writeSavedWorldMetaAtomic
+- `refreshSavedWorldFlag` :21 — **calls** getMetaFilePath, platformExists · **reads** cfg, fs_ready · **writes** saved_world_exists · **called by** appSetup, maNwHeight, maPlaySlot, menuEnterPage, menuLogSelectionHint, startWorldFromMenu
 - `pending_verify` :36 (global) — **read by** serviceDirtySaveQueue, verifyPendingSave · **written by** saveOneDirtySubChunk, serviceDirtySaveQueue, verifyPendingSave
 - `saveBytesChecksum` :40 — **called by** saveOneDirtySubChunk, verifyPendingSave
 - `save_backoff_until_ms` :50 (global) — **read by** saveOneDirtySubChunk · **written by** saveOneDirtySubChunk
@@ -2127,13 +2150,13 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `saveEnterFlashFull` :64 — **calls** flashguard::freeBytes, millis, platformFlashCopy, platformLog, platformLogImpl_P · **reads** flashguard::state, save_flash_full · **writes** save_flash_full, save_flash_full_probe_ms · **called by** saveFlashGate, saveOneDirtySubChunk, startWorldFromMenu
 - `saveFlashGate` :75 — **calls** flashguard::freeBytes, flashguard::probe, flashguard::savesAllowed, millis, platformLog, platformLogImpl_P, saveEnterFlashFull · **reads** save_flash_full, save_flash_full_probe_ms, save_quit_mode · **writes** save_flash_full, save_flash_full_probe_ms · **called by** saveOneDirtySubChunk
 - `saveLogFsUsage` :92 — **calls** FSInfo::FSInfo, MockLittleFS::info, NosdkLittleFS::info · **reads** LittleFS · **called by** saveOneDirtySubChunk
-- `saveOneDirtySubChunk` :101 — **calls** 27: chunkMatchesRaw, chunkUnpack, flashguard::noteWritten, flashguard::probe, flashguard::savesAllowed, getRingColumn, memcmp, memset, millis, platformExists, platformLog, platformLogImpl_P, platformMicros, platformMkdir, platformYield, regionstore::append, regionstore::appendFailName, regionstore::key, regionstore::path, regionstore::regionCoord, regionstore::scanDetailed, saveBytesChecksum, saveEnterFlashFull, saveFlashGate, ... (query for all) · **reads** active_sub_y, cfg, fs_ready, regionstore::lastAppendFail, save_backoff_active, save_backoff_until_ms, save_fail_count, save_quit_mode, stream_offset_x, stream_offset_z, subchunk_pool · **writes** pending_verify, save_backoff_active, save_backoff_until_ms, save_fail_count · **called by** saveColumnIfDirty, serviceDirtySaveQueue
-- `saveColumnIfDirty` :205 — **calls** getRingColumn, saveOneDirtySubChunk · **called by** saveFullWorldStateToFlashImpl, shiftWorldRingImpl, unloadSubChunk
+- `saveOneDirtySubChunk` :101 — **calls** 30: chunkColumnDirty, chunkDirty, chunkMatchesRaw, chunkNonempty, chunkSetDirty, chunkUnpack, flashguard::noteWritten, flashguard::probe, flashguard::savesAllowed, getRingColumn, memcmp, memset, millis, platformExists, platformLog, platformLogImpl_P, platformMicros, platformMkdir, platformYield, regionstore::append, regionstore::appendFailName, regionstore::key, regionstore::path, regionstore::regionCoord, ... (query for all) · **reads** active_sub_y, cfg, fs_ready, regionstore::lastAppendFail, save_backoff_active, save_backoff_until_ms, save_fail_count, save_quit_mode, stream_offset_x, stream_offset_z, subchunk_pool · **writes** pending_verify, save_backoff_active, save_backoff_until_ms, save_fail_count · **called by** saveColumnIfDirty, serviceDirtySaveQueue
+- `saveColumnIfDirty` :205 — **calls** chunkColumnDirty, getRingColumn, saveOneDirtySubChunk · **called by** saveFullWorldStateToFlashImpl, shiftWorldRingImpl, unloadSubChunk
 - `dirty_save_cursor` :218 (global) — **read by** serviceDirtySaveQueue · **written by** serviceDirtySaveQueue
 - `dirty_save_last_ms` :219 (global) — **read by** serviceDirtySaveQueue · **written by** serviceDirtySaveQueue
-- `verifyPendingSave` :225 — **calls** PendingVerify::PendingVerify, chunkUnpack, getRingColumn, platformLog, platformLogImpl_P, platformMicros, regionstore::key, regionstore::path, regionstore::scanDetailed, saveBytesChecksum · **reads** active_cols_xz, active_sub_y, cfg, fs_ready, pending_verify, stream_offset_x, stream_offset_z, subchunk_pool · **writes** pending_verify · **called by** serviceDirtySaveQueue
-- `saveQueueEdgeColumn` :267 — **calls** floorf, getRingColumn, worldShiftLineHi, worldShiftLineLo · **reads** active_cols_xz, player · **called by** serviceDirtySaveQueue
-- `serviceDirtySaveQueue` :289 — **calls** getRingColumn, saveOneDirtySubChunk, saveQueueEdgeColumn, verifyPendingSave · **reads** active_cols_xz, dirty_save_cursor, dirty_save_last_ms, fs_ready, pending_verify, res_edge_presaves, res_features, subchunk_pool · **writes** dirty_save_cursor, dirty_save_last_ms, pending_verify, res_edge_presaves · **called by** appLoop
+- `verifyPendingSave` :225 — **calls** PendingVerify::PendingVerify, chunkDirty, chunkNonempty, chunkSetDirty, chunkUnpack, getRingColumn, platformLog, platformLogImpl_P, platformMicros, regionstore::key, regionstore::path, regionstore::scanDetailed, saveBytesChecksum · **reads** active_cols_xz, active_sub_y, cfg, fs_ready, pending_verify, stream_offset_x, stream_offset_z, subchunk_pool · **writes** pending_verify · **called by** serviceDirtySaveQueue
+- `saveQueueEdgeColumn` :267 — **calls** chunkColumnDirty, floorf, getRingColumn, worldShiftLineHi, worldShiftLineLo · **reads** active_cols_xz, player · **called by** serviceDirtySaveQueue
+- `serviceDirtySaveQueue` :289 — **calls** chunkColumnDirty, getRingColumn, saveOneDirtySubChunk, saveQueueEdgeColumn, verifyPendingSave · **reads** active_cols_xz, dirty_save_cursor, dirty_save_last_ms, fs_ready, pending_verify, res_edge_presaves, res_features, subchunk_pool · **writes** dirty_save_cursor, dirty_save_last_ms, pending_verify, res_edge_presaves · **called by** appLoop
 - `save_progress_layout` :323 (global) — **read by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveProgressDraw, saveProgressPaintChunkColumn, saveProgressRefresh
 - `save_progress_overall` :324 (global) — **read by** saveFullWorldStateToFlashImpl · **written by** saveCompactionProgress, saveProgressDraw, saveProgressRefresh
 - `save_compaction_cancel_requested` :325 (global) — **read by** saveShouldStopCompaction · **written by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveShouldStopCompaction
@@ -2141,17 +2164,19 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `saveProgressDraw` :344 — **calls** platformSaveUiProgress · **reads** save_progress_layout · **writes** save_progress_overall · **called by** saveFullWorldStateToFlashImpl, saveMapBuildVisitor
 - `saveProgressPaintChunkColumn` :352 — **calls** platformSaveUiPaintRect, saveMapChunkColumnRect · **reads** save_progress_layout · **indirect** via saveMapChunkColumnRect ( save_progress_layout , gx , gz ) · **called by** saveCompactionProgress, saveFullWorldStateToFlashImpl, saveMapBuildVisitor, saveMapPaintRegionRecords, saveProgressRefresh
 - `saveMapBuildVisitor` :358 — **calls** platformSavePollCancel, platformYield, regionstore::mapFileStatuses, regionstore::parseRegionPath, saveProgressDraw, saveProgressPaintChunkColumn, snprintf, snprintf_P
-- `saveProgressRefresh` :389 — **calls** getRingColumn, platformSaveUiClearMap, platformSaveUiProgress, platformVisitRegionFiles, saveProgressPaintChunkColumn, snprintf, snprintf_P · **reads** active_cols_xz, cfg, save_progress_layout, stream_offset_x, stream_offset_z, world_cols · **writes** save_progress_overall · **takes address** saveMapBuildVisitor · **called by** saveFullWorldStateToFlashImpl
+- `saveProgressRefresh` :389 — **calls** chunkColumnDirty, getRingColumn, platformSaveUiClearMap, platformSaveUiProgress, platformVisitRegionFiles, regionstore::worldDir, saveProgressPaintChunkColumn, snprintf, snprintf_P · **reads** active_cols_xz, cfg, save_progress_layout, stream_offset_x, stream_offset_z, world_cols · **writes** save_progress_overall · **takes address** saveMapBuildVisitor · **called by** saveFullWorldStateToFlashImpl
 - `saveMapPaintRegionRecords` :409 — **calls** regionstore::mapFileStatuses, saveProgressPaintChunkColumn
 - `saveCompactionProgress` :419 — **calls** platformSavePollCancel, platformSaveUiProgress, platformYield, saveProgressPaintChunkColumn, snprintf, snprintf_P · **reads** save_progress_layout · **writes** save_compaction_cancel_requested, save_progress_overall
 - `saveShouldStopCompaction` :460 — **calls** platformSavePollCancel · **reads** save_compaction_cancel_requested · **writes** save_compaction_cancel_requested
 - `writeSavedWorldMetaAtomic` :465 — **calls** File::operator bool, MinespcloneDiag::setStorageContext, PlatformFile::operator bool, getMetaFilePath, platformExists, platformFileClose, platformFileRead, platformFileSize, platformFileWrite, platformFinishWrite, platformOpen, platformRemove, platformRename, platformYield, snprintf, snprintf_P · **reads** cfg · **indirect** via platformOpen ( tmp , "r" ), platformOpen ( tmp , "w" ) · **called by** saveFullWorldStateToFlashImpl
 - `saveFullWorldStateToFlash` :502 — **calls** flashguard::probe, saveFullWorldStateToFlashImpl · **reads** save_quit_mode · **writes** save_backoff_active, save_flash_full, save_quit_mode · **called by** initNewWorld, labLimits, labSaveScene, serviceAdmin, stopWorldFromMenu
-- `saveFullWorldStateToFlashImpl` :510 — **calls** 37: MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStorageContext, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, SaveMapLayout::operator=, flashguard::freeBytes, flashguard::probe, getMetaFilePath, getRingColumn, platformExists, platformFlashCopy, platformLog, platformLogImpl_P, platformMkdir, platformSavePollCancel, platformSaveUiBegin, platformSaveUiProgress, platformSaveUiReset, platformVisitRegionFiles, ... (query for all) · **reads** ESP, active_cols_xz, cfg, fs_ready, generatorVersion, player, regionstore::lastCompactNeedBytes, save_flash_full, save_progress_layout, save_progress_overall, save_ui_text, stream_offset_x, stream_offset_z, worldSeed, world_cols · **writes** save_compaction_cancel_requested, saved_world_exists · **takes address** SaveMapLayout::operator=, saveCompactionProgress, saveDiscoveryVisitor, saveMapBuildVisitor, saveShouldStopCompaction · **called by** saveFullWorldStateToFlash
-- `deleteSavedWorldSlot` :695 — **calls** platformExists, platformRemoveDirectory, regionstore::invalidateCache, snprintf, snprintf_P · **reads** fs_ready · **writes** saved_world_exists · **called by** initNewWorld
-- `readSavedWorldMetaCandidate` :706 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileRead, platformFileSize, platformOpen, validPresetVersion · **indirect** via platformOpen ( path , "r" ) · **called by** readSavedWorldMeta
-- `readSavedWorldMeta` :720 — **calls** SavedWorldMeta::operator=, getMetaFilePath, platformExists, platformRemove, platformRename, readSavedWorldMetaCandidate, snprintf, snprintf_P · **reads** cfg, fs_ready · **takes address** SavedWorldMeta::operator= · **called by** continueSavedWorld
-- `readStoredSubchunk` :751 — **calls** regionstore::key, regionstore::path, regionstore::scanDetailed · **reads** cfg, stream_offset_x, stream_offset_z · **called by** loadSubChunkResultImpl
+- `saveFullWorldStateToFlashImpl` :510 — **calls** 39: MinespcloneDiag::ContStackProbeScope::ContStackProbeScope, MinespcloneDiag::ContStackProbeScope::complete, MinespcloneDiag::ContStackProbeScope::measuresStack, MinespcloneDiag::recordContStackProbe, MinespcloneDiag::setStorageContext, MockEsp::getFreeContStack, MockEsp::resetFreeContStack, NosdkESP::getFreeContStack, NosdkESP::resetFreeContStack, SaveMapLayout::operator=, chunkColumnDirty, flashguard::freeBytes, flashguard::probe, getMetaFilePath, getRingColumn, platformExists, platformFlashCopy, platformLog, platformLogImpl_P, platformMkdir, platformSavePollCancel, platformSaveUiBegin, platformSaveUiProgress, platformSaveUiReset, ... (query for all) · **reads** ESP, active_cols_xz, cfg, fs_ready, generatorVersion, player, regionstore::lastCompactNeedBytes, save_flash_full, save_progress_layout, save_progress_overall, save_ui_text, stream_offset_x, stream_offset_z, worldSeed, world_cols · **writes** save_compaction_cancel_requested, saved_world_exists · **takes address** SaveMapLayout::operator=, saveCompactionProgress, saveDiscoveryVisitor, saveMapBuildVisitor, saveShouldStopCompaction · **called by** saveFullWorldStateToFlash
+- `deleteSavedWorldSlot` :695 — **calls** platformExists, platformRemoveDirectory, regionstore::invalidateCache, regionstore::worldDir · **reads** fs_ready · **writes** saved_world_exists · **called by** initNewWorld
+- `inspectSavedWorldMeta` :707 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileRead, platformFileSize, platformOpen, validPresetVersion · **reads** cfg · **indirect** via platformOpen ( path , "r" ) · **called by** finishTallMetaRecovery, readSavedWorldMeta, readSavedWorldMetaCandidate
+- `readSavedWorldMetaCandidate` :722 — **calls** inspectSavedWorldMeta · **called by** finishTallMetaRecovery, readSavedWorldMeta
+- `readSavedWorldMeta` :725 — **calls** SavedWorldMeta::operator=, getMetaFilePath, inspectSavedWorldMeta, platformExists, platformLog, platformLogImpl_P, platformRemove, platformRename, readSavedWorldMetaCandidate, snprintf, snprintf_P · **reads** cfg, fs_ready · **takes address** SavedWorldMeta::operator= · **called by** continueSavedWorld, loadConfig, maPlaySlot, menuEnterPage, startWorldFromMenu
+- `finishTallMetaRecovery` :769 — **calls** getMetaFilePath, inspectSavedWorldMeta, platformExists, platformRename, readSavedWorldMetaCandidate, snprintf, snprintf_P · **reads** cfg · **called by** continueSavedWorld
+- `readStoredSubchunk` :782 — **calls** regionstore::key, regionstore::path, regionstore::scanDetailed · **reads** active_sub_y, cfg, stream_offset_x, stream_offset_z · **called by** loadSubChunkResultImpl
 
 ## `firmware/minespclone/surface_pool.h`
 
@@ -2174,12 +2199,21 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `encodeDeviceConfig` :56 — **calls** DeviceConfigV1::DeviceConfigV1 · **called by** loadConfig, saveConfig
 - `activeMaxColsXZ` :108 — **called by** viewDeviceResolution
 - `activeMaxPoolSlots` :109 — **called by** maEnPool, menuPoolCapacity, resetPoolAndGrid, viewDeviceResolution, viewPrepareWorld, worldApplyViewDistance, worldPlanViewDistance
-- `chunkBinaryTag` :214 — **called by** chunkCoarse, chunkExtended, chunkHalf, chunkInline, chunkInspectCell, chunkMatchesRaw, chunkReleaseRecord, chunkReplaceRecord, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile, hsEdgeIdentity, planeEdgeRevision, worldPrintChunksStatus
-- `chunkInline` :217 — **calls** chunkBinaryTag · **called by** chunkCoarse, chunkInspectCell, chunkMatchesRaw, chunkReleaseRecord, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, evictFarthestSubChunk, evictForLoad, hddaChunkEmptySize, hsBuildTile, hsEdgeIdentity, loadSubChunkResultImpl, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized, unloadSubChunk, worldCommitGenerated, worldPrintChunksStatus, worldSetVoxel
-- `chunkSetBinaryTag` :218 — **called by** chunkReleaseRecord, chunkReplaceRecord, chunkTakeRecord, chunkWriteBinary, chunkWriteInline, loadSubChunkResultImpl, worldCommitGenerated
-- `chunkSubChunkResidency` :222 — **called by** chunkInspectCell, chunkSubChunkIsResident, labChunkVoxels, loadSubChunkResultImpl, update3DChunkStreamingImpl, worldGetVoxel, worldPrintChunksStatus, worldSubChunkResidency
-- `chunkSetSubChunkResidency` :227 — **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
-- `chunkSubChunkIsResident` :235 — **calls** chunkSubChunkResidency · **called by** worldPreloadSpawnArea, worldSetVoxel, worldSubChunkIsKnown
+- `validWorldHeight` :116 — **called by** applyWorldPreset, initNewWorld, labMapHeight, labSetWorldHeight, resetPoolAndGrid, worldHeightBanks
+- `worldHeightBanks` :117 — **calls** validWorldHeight · **called by** resetPoolAndGrid, worldInstallWindow, worldPlanViewDistance, worldWindowBytes
+- `chunkBank` :219 — **called by** chunkBinaryTag, chunkDirty, chunkNonempty, chunkSetBinaryTag, chunkSetDirty, chunkSetNonempty, chunkSetSubChunkResidency, chunkSubChunkResidency
+- `chunkLocal` :220 — **called by** chunkBinaryTag, chunkDirty, chunkFailClear, chunkFailSet, chunkFailed, chunkInspectCell, chunkNonempty, chunkSetBinaryTag, chunkSetDirty, chunkSetNonempty, chunkSetSubChunkResidency, chunkSlot, chunkSubChunkResidency
+- `chunkSlot` :221 — **calls** chunkLocal · **template calls** 3 unresolved · **called by** 28: chunkCoarse, chunkFull, chunkHalf, chunkMatchesRaw, chunkReleaseRecord, chunkReplaceRecord, chunkTakeRecord, chunkUnpack, chunkVertical, chunkVoxel, chunkWriteBinary, chunkWriteInline, chunkYMask, evictFarthestSubChunk, evictForLoad, hddaChunkEmptySize, hsBuildTile, hsEdgeIdentity, hsReuseEdge, loadSubChunkResultImpl, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, ... (query for all)
+- `chunkNonempty` :222 — **calls** chunkBank, chunkLocal · **called by** chunkInspectCell, evictFarthestSubChunk, evictForLoad, hsBuildTile, hsEdgeIdentity, labChunkVoxels, planeEdgeRevision, rebuildRenderYBounds, renderPlaneSweepAoS, renderPlaneSweepSoA, saveOneDirtySubChunk, traceRaySpecialized, unloadSubChunk, verifyPendingSave, worldGetVoxel, worldSetVoxel
+- `chunkSetNonempty` :223 — **calls** chunkBank, chunkLocal · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
+- `chunkDirty` :227 — **calls** chunkBank, chunkLocal · **called by** chunkInspectCell, saveOneDirtySubChunk, verifyPendingSave
+- `chunkSetDirty` :228 — **calls** chunkBank, chunkLocal · **called by** saveOneDirtySubChunk, verifyPendingSave, worldSetVoxel
+- `chunkBinaryTag` :232 — **calls** chunkBank, chunkLocal · **called by** chunkCoarse, chunkExtended, chunkHalf, chunkInline, chunkInspectCell, chunkMatchesRaw, chunkReleaseRecord, chunkReplaceRecord, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile, hsEdgeIdentity, planeEdgeRevision, worldPrintChunksStatus
+- `chunkInline` :235 — **calls** chunkBinaryTag · **called by** chunkCoarse, chunkInspectCell, chunkMatchesRaw, chunkReleaseRecord, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, evictFarthestSubChunk, evictForLoad, hddaChunkEmptySize, hsBuildTile, hsEdgeIdentity, loadSubChunkResultImpl, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resTouchColumn, traceRaySpecialized, unloadSubChunk, worldCommitGenerated, worldPrintChunksStatus, worldSetVoxel
+- `chunkSetBinaryTag` :236 — **calls** chunkBank, chunkLocal · **called by** chunkReleaseRecord, chunkReplaceRecord, chunkTakeRecord, chunkWriteBinary, chunkWriteInline, loadSubChunkResultImpl, worldCommitGenerated
+- `chunkSubChunkResidency` :240 — **calls** chunkBank, chunkLocal · **called by** chunkInspectCell, chunkSubChunkIsResident, labChunkVoxels, loadSubChunkResultImpl, resColumnUnknown, update3DChunkStreamingImpl, worldGetVoxel, worldPrintChunksStatus, worldSubChunkResidency
+- `chunkSetSubChunkResidency` :244 — **calls** chunkBank, chunkLocal · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
+- `chunkSubChunkIsResident` :249 — **calls** chunkSubChunkResidency · **called by** worldPreloadSpawnArea, worldSetVoxel, worldSubChunkIsKnown
 
 ## `firmware/minespclone/usb_host.h` · 1 `#if` ranges not taken
 
@@ -2266,10 +2300,10 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 - `active_pool_slots` :29 (global) — **read by** 32: broadcastTelemetry, chunkReleaseRecord, evictFarthestSubChunk, evictForLoad, labChunkInspect, labLimitInfo, labLimits, memViewBuild, oled2::gameWorldBegin, poolHalfFree, poolHalfRelease, poolHalfTake, poolRelease, poolReleaseSub, poolResetFree, poolSplitSlots, poolTake, renderLcdWorld, renderOledWorld, renderServerStatsDisplay, resetPoolAndGrid, startWorldFromMenu, streamOrderPrepare, unloadSubChunk, ... (query for all) · **written by** releaseWorldMemoryAfterSave, resetPoolAndGrid, worldAllocationFailed, worldRegrowPoolForSpawn
 - `active_cols_xz` :30 (global) — **read by** 42: PlaneScopedCarry::chunkIndex, chunkFailByte, chunkVictimExpire, continueSavedWorld, evictFarthestSubChunk, evictForLoad, getRingColumn, handleCameraCommand, labChunkInspect, labChunkVoxels, labLimitInfo, labLimits, memViewBuild, rebuildRenderYBounds, resCell, resFirstUnknownAt, resNoteEvicted, resNoteFirstUnknown, resShiftEdgeMissing, resSummary, resSummaryCount, resSummaryKeyAt, resSummaryShift, resSummaryStep, ... (query for all) · **written by** resetPoolAndGrid
-- `active_sub_y` :31 (global) — **read by** evictFarthestSubChunk, evictForLoad, handleCameraCommand, hsBuildTile, hsEdgeIdentity, labChunkInspect, labChunkVoxels, labLimits, resCell, resColumnUnknown, resColumnUnknownMask, resNoteEvicted, resShiftEdgeMissing, resSummaryKeyAt, saveOneDirtySubChunk, shiftWorldRingImpl, streamRetryOneFailed, update3DChunkStreamingImpl, verifyPendingSave, worldPreloadSpawnArea, worldPrintChunksStatus, worldSubChunkIsKnown, worldSubChunkResidency · **written by** resetPoolAndGrid
+- `active_sub_y` :31 (global) — **read by** 34: chunkColumnDirty, chunkColumnNonempty, chunkFailByte, chunkFailDropColumn, chunkVictimExpire, evictFarthestSubChunk, evictForLoad, getRingColumn, handleCameraCommand, hsBuildTile, hsEdgeIdentity, labChunkInspect, labChunkVoxels, labLimits, readStoredSubchunk, rebuildRenderYBounds, resCell, resColumnUnknown, resColumnUnknownMask, resFirstUnknownAt, resNoteEvicted, resNoteFirstUnknown, resShiftEdgeMissing, resSummaryKeyAt, ... (query for all) · **written by** resetPoolAndGrid
 - `active_world_w` :32 (global) — **read by** engineStepPhysics, handleCameraCommand, initNewWorld, oled2::gameWorldBegin, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderServerStatsDisplay, representative, streamOrderPrepare, sweepColumn, traceRaySpecialized, worldGetVoxel, worldHandleConsoleCommand, worldPlayerProtectionBounds, worldSetVoxel · **written by** resetPoolAndGrid
 - `active_world_d` :33 (global) — **read by** engineStepPhysics, handleCameraCommand, initNewWorld, oled2::gameWorldBegin, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderServerStatsDisplay, representative, streamOrderPrepare, sweepColumn, traceRaySpecialized, worldGetVoxel, worldHandleConsoleCommand, worldPlayerProtectionBounds, worldSetVoxel · **written by** resetPoolAndGrid
-- `active_world_h` :34 (global) — **read by** cloudRayT, handleCameraCommand, initNewWorld, labPlaneTraceSlice, labSweepTraceSlice, loadSubChunkResultImpl, oled2::gameWorldBegin, planeEdgeRevision, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderServerStatsDisplay, renderStripsSpecialized, representative, resComputeColumnSummary, resSummaryKeyAt, sweepColumn, traceRaySpecialized, worldGetVoxel, worldPlayerProtectionBounds, worldPreloadSpawnArea, worldSetVoxel · **written by** resetPoolAndGrid
+- `active_world_h` :34 (global) — **read by** 31: PlaneEdgeHistory::empty, PlaneEdgeHistory::rememberEmpty, PlaneScopedCarry::empty, PlaneScopedCarry::rememberEmpty, cloudRayT, handleCameraCommand, initNewWorld, labActiveWorldHeight, labChunkInspect, labLimits, labPlaneTraceSlice, labSweepTraceSlice, loadSubChunkResultImpl, memViewBuild, oled2::gameWorldBegin, planeEdgeRevision, rebuildRenderYBounds, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, renderServerStatsDisplay, renderStripsSpecialized, renderVerticalSweep, representative, ... (query for all) · **written by** resetPoolAndGrid
 - `stream_steps_per_tick` :37 (global) — **read by** engineStepPhysics, maEnSteps, mvEnSteps, saveConfig · **written by** loadConfig, maEnSteps
 - `stream_retry_per_tick` :38 (global) — **read by** maEnRetry, mvEnRetry, saveConfig, update3DChunkStreamingImpl · **written by** loadConfig, maEnRetry
 - `stream_order_view` :41 (global) — **read by** labResFeatures, memViewBuild, mvEnOrder, resReport, saveConfig, update3DChunkStreamingImpl, viewReadConfig · **written by** labResFeatures, loadConfig, viewApplyConfig, worldApplyViewDistance
@@ -2328,138 +2362,141 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `poolHalfTake` :333 — **calls** __builtin_ctz, poolTake · **reads** active_pool_slots, pool_half_used_words, pool_halves_used, pool_split_words · **writes** pool_half_used_words, pool_halves_used, pool_split_words · **called by** chunkTakeRecord, subchunkStore
 - `poolHalfRelease` :350 — **calls** poolRelease · **reads** active_pool_slots, pool_half_used_words, pool_halves_used, pool_split_words · **writes** pool_half_used_words, pool_halves_used, pool_split_words · **called by** chunkReleaseRecord, chunkReplaceRecord, poolReleaseSub, subchunkStore
 - `poolResetFree` :361 — **calls** hsInvalidateAll, memset · **reads** active_pool_slots, pool_free_words, pool_half_used_words, pool_slot_physics_tick, pool_slot_physics_valid, pool_split_words · **writes** pool_free_count, pool_free_words, pool_halves_used · **called by** releaseWorldMemoryAfterSave, resetPoolAndGrid, worldAllocationFailed
-- `world_cols` :372 (global) — **read by** getRingColumn, rebuildRenderYBounds, saveFullWorldStateToFlashImpl, saveProgressRefresh · **written by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow
+- `world_cols` :372 (global) — **read by** getRingColumn, rebuildRenderYBounds, resetPoolAndGrid, saveFullWorldStateToFlashImpl, saveProgressRefresh · **written by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow
 - `world_fail` :373 (global) — **read by** chunkFailByte, chunkFailResetAll, chunkVictimExpire · **written by** chunkVictimExpire, worldInstallWindow, worldReleaseWindow
 - `world_cone` :374 (global) — **read by** streamOrderPrepare · **written by** worldInstallWindow, worldReleaseWindow
 - `world_window_memory` :375 (global) — **read by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow · **written by** worldInstallWindow, worldReleaseWindow
 - `world_window_capacity` :376 (global) — **read by** labChunkInspect, memViewBuild, resetPoolAndGrid · **written by** worldInstallWindow, worldReleaseWindow
-- `stream_offset_x` :378 (global) — **read by** 25: broadcastTelemetry, cloudFrameSetup, continueSavedWorld, evictFarthestSubChunk, evictForLoad, handleCameraCommand, labChunkInspect, labLimits, loadSubChunkResultImpl, readStoredSubchunk, renderLcdWorld, renderServerStatsDisplay, resNoteShift, resShiftEdgeMissing, resSummaryKey, resSummaryShift, resSummaryStep, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, shiftWorldRingImpl, unloadSubChunk, verifyPendingSave, worldPreloadSpawnArea, ... (query for all) · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
-- `stream_offset_z` :379 (global) — **read by** 25: broadcastTelemetry, cloudFrameSetup, continueSavedWorld, evictFarthestSubChunk, evictForLoad, handleCameraCommand, labChunkInspect, labLimits, loadSubChunkResultImpl, readStoredSubchunk, renderLcdWorld, renderServerStatsDisplay, resNoteShift, resShiftEdgeMissing, resSummaryKey, resSummaryShift, resSummaryStep, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, shiftWorldRingImpl, unloadSubChunk, verifyPendingSave, worldPreloadSpawnArea, ... (query for all) · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
-- `ring_origin_cx` :380 (global) — **read by** chunkFailByte, getRingColumn, resSummary, resSummaryKey, resSummaryShift, shiftWorldRingImpl · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
-- `ring_origin_cz` :381 (global) — **read by** chunkFailByte, getRingColumn, resSummary, resSummaryKey, resSummaryShift, shiftWorldRingImpl · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
-- `world_chunks_frozen` :384 (global) — **read by** labChunkInspect, update3DChunkStreamingImpl, worldPrintChunksStatus · **written by** continueSavedWorld, initNewWorld, oled2::gameWorldBegin, worldHandleConsoleCommand
-- `poolHalfBytes` :393 — **reads** subchunk_pool · **called by** binaryHalf, subchunkGetVoxelFull, subchunkStore
-- `subchunkGetVoxelFull` :396 — **calls** poolHalfBytes · **called by** subchunkGetVoxel
-- `subchunkGetVoxel` :401 — **calls** __builtin_expect, subchunkGetVoxelFull · **called by** chunkVoxel, subchunkMatchesRaw, subchunkUnpack
-- `subchunkGetVoxel` :409 — **called by** labChunk, loadSubChunkResultImpl
-- `subchunkSetVoxelRaw` :414 — **called by** labChunk, loadSubChunkResultImpl, worldSetVoxel
-- `subchunkRebuildPyramid` :420 — **called by** loadSubChunkResultImpl, worldSetVoxel
-- `rawVoxelAt` :424 — **called by** binaryStore, chunkMatchesRaw, rawKinds, subchunkMatchesRaw, subchunkRebuildPyramidRaw, subchunkStore, surfacePoolChoose, surfacePoolStore
-- `subchunkRebuildPyramidRaw` :430 — **calls** memset, rawVoxelAt · **called by** subchunkStore
-- `subchunkUnpack` :447 — **calls** subchunkGetVoxel · **called by** chunkUnpack
-- `subchunkMatchesRaw` :455 — **calls** rawVoxelAt, subchunkGetVoxel · **called by** chunkMatchesRaw
-- `rawKinds` :460 — **calls** rawVoxelAt · **called by** chunkReplaceRecord, chunkTakeRecord, poolTakeFor, subchunkStore
-- `subchunkStore` :474 — **calls** hsInvalidateSlot, memcpy, memset, poolHalfBytes, poolHalfRelease, poolHalfTake, rawKinds, rawVoxelAt, subchunkRebuildPyramidRaw · **reads** planeNextSlotRevision, subchunk_pool · **writes** planeNextSlotRevision, planeSlotRevision · **called by** chunkReplaceRecord, poolTakeFor
-- `poolReleaseSub` :507 [device,esp8266] — **calls** poolHalfRelease, poolRelease · **reads** active_pool_slots, subchunk_pool · **called by** chunkReleaseRecord
-- `poolReleaseSub` :507 [lab] — **calls** poolHalfRelease, poolRelease · **reads** active_pool_slots, subchunk_pool · **called by** chunkReleaseRecord
-- `poolTakeFor` :514 — **calls** poolFreeCount, poolHalfFree, poolRelease, poolTake, rawKinds, subchunkStore · **reads** subchunk_pool · **called by** chunkReplaceRecord, chunkTakeRecord
-- `world_binary_pool_enabled` :528 (global) — **read by** labResFeatures, worldHalfCodecEnabled, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** labResFeatures, worldHandleConsoleCommand
-- `world_inline_pool_enabled` :529 (global) — **read by** chunkReplaceRecord, chunkTakeRecord, labResFeatures, update3DChunkStreamingImpl, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** labResFeatures, worldHandleConsoleCommand
-- `world_surface_cap` :531 (global) — **read by** chunkChooseHalf, worldHalfCodecEnabled, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** worldHandleConsoleCommand
-- `worldHalfCodecEnabled` :532 — **reads** world_binary_pool_enabled, world_surface_cap · **called by** chunkReplaceRecord, chunkTakeRecord, update3DChunkStreamingImpl
-- `inlineSlabEncode` :536 — **called by** inlineSlabFind
-- `inlineSlabVoxel` :539 — **called by** chunkVoxel
-- `inlineSlabMask` :542 — **called by** chunkCoarse, chunkVertical, chunkYMask, hddaChunkEmptySize
-- `inlineSlabFind` :545 — **calls** inlineSlabEncode · **called by** chunkMatchesRaw, chunkReplaceRecord, chunkTakeRecord
-- `chunkWriteInline` :559 — **calls** chunkSetBinaryTag · **called by** chunkReplaceRecord, chunkTakeRecord
-- `binaryStoreFrom` :571 — **calls** memset · **indirect** via binaryStoreFrom::voxelAt · **called by** binaryStore
-- `binaryStore` :580 — **calls** binaryStoreFrom, rawVoxelAt · **called by** chunkWriteBinary
-- `binaryVoxel` :584 — **calls** __builtin_expect, surfacePoolVoxel · **called by** chunkMatchesRaw, chunkUnpack, chunkVoxel
-- `binaryVertical` :589 — **called by** chunkVertical, hddaChunkEmptySize, hsBuildTile
-- `chunkHalf` :594 — **calls** chunkBinaryTag · **called by** chunkBinary, chunkReleaseRecord, chunkReplaceRecord
-- `binaryHalf` :597 — **calls** poolHalfBytes · **called by** chunkBinary, chunkWriteBinary
-- `chunkBinary` :600 — **calls** binaryHalf, chunkHalf · **called by** chunkCoarse, chunkMatchesRaw, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile, worldPrintChunksStatus
-- `chunkFull` :603 — **reads** subchunk_pool · **called by** chunkCoarse, chunkExtended, chunkMatchesRaw, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile
-- `chunkVoxel` :606 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabVoxel, subchunkGetVoxel · **called by** labChunkVoxels, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized, worldGetVoxel
-- `chunkYMask` :611 — **calls** chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabMask · **called by** hsBuildTile, hsReuseEdge, rebuildRenderYBounds
-- `chunkVertical` :615 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabMask · **called by** sweepOccupancy
-- `chunkCoarse` :619 — **calls** chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabMask · **called by** sweepChunkY
-- `chunkExtended` :628 — **calls** chunkBinaryTag, chunkFull · **called by** chunkInspectCell
-- `chunkUnpack` :631 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, memset, subchunkUnpack · **called by** saveOneDirtySubChunk, verifyPendingSave, worldSetVoxel
-- `chunkMatchesRaw` :644 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, inlineSlabFind, rawVoxelAt, subchunkMatchesRaw · **called by** saveOneDirtySubChunk
-- `chunkBumpRevision` :652 [device,esp8266] — **calls** hsInvalidateSlot · **called by** chunkReleaseRecord, chunkReplaceRecord, chunkWriteBinary
-- `chunkBumpRevision` :652 [lab] — **calls** hsInvalidateSlot · **reads** planeNextSlotRevision · **writes** planeNextSlotRevision, planeSlotRevision · **called by** chunkReleaseRecord, chunkReplaceRecord, chunkWriteBinary
-- `chunkWriteBinary` :660 — **calls** binaryHalf, binaryStore, chunkBumpRevision, chunkSetBinaryTag, surfacePoolStore · **called by** chunkReplaceRecord, chunkTakeRecord
-- `chunkChooseHalf` :667 — **calls** SurfacePoolChoice::SurfacePoolChoice, SurfacePoolChoice::operator=, surfacePoolChoose · **reads** world_surface_cap · **takes address** SurfacePoolChoice::operator= · **called by** chunkReplaceRecord, chunkTakeRecord
-- `chunkTakeRecord` :672 — **calls** SurfacePoolChoice::SurfacePoolChoice, chunkChooseHalf, chunkSetBinaryTag, chunkWriteBinary, chunkWriteInline, inlineSlabFind, poolFreeCount, poolHalfFree, poolHalfTake, poolTakeFor, rawKinds, worldHalfCodecEnabled · **reads** world_inline_pool_enabled · **called by** chunkReplaceRecord, loadSubChunkResultImpl, worldCommitGenerated, worldSetVoxel
-- `chunkReleaseRecord` :688 — **calls** chunkBinaryTag, chunkBumpRevision, chunkHalf, chunkInline, chunkSetBinaryTag, poolHalfRelease, poolReleaseSub · **reads** active_pool_slots · **called by** chunkReplaceRecord, unloadSubChunk, worldSetVoxel
-- `chunkReplaceRecord` :696 — **calls** SurfacePoolChoice::SurfacePoolChoice, chunkBinaryTag, chunkBumpRevision, chunkChooseHalf, chunkHalf, chunkReleaseRecord, chunkSetBinaryTag, chunkTakeRecord, chunkWriteBinary, chunkWriteInline, inlineSlabFind, poolHalfRelease, poolTakeFor, rawKinds, subchunkStore, worldHalfCodecEnabled · **reads** pool_half_used_words, pool_halves_used, pool_split_words, subchunk_pool, world_inline_pool_enabled · **writes** pool_half_used_words, pool_halves_used, pool_split_words, subchunk_pool · **takes address** subchunk_pool · **called by** worldSetVoxel
-- `worldRegionCoord` :743 — **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldLogRegionAccess, worldSetVoxel
-- `getRingColumn` :747 — **reads** active_cols_xz, ring_origin_cx, ring_origin_cz, world_cols · **called by** 30: chunkInspectCell, evictFarthestSubChunk, evictForLoad, handleCameraCommand, hsBuildTile, hsReuseEdge, labChunkVoxels, loadSubChunkResultImpl, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resShiftEdgeMissing, saveColumnIfDirty, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, saveQueueEdgeColumn, serviceDirtySaveQueue, shiftWorldRingImpl, sweepColumn, traceRaySpecialized, unloadSubChunk, update3DChunkStreamingImpl, verifyPendingSave, ... (query for all)
-- `world_fail_count` :773 (global) — **read by** chunkFailClear, chunkFailDropColumn, chunkFailSet, labChunkInspect, update3DChunkStreamingImpl, worldPrintChunksStatus · **written by** chunkFailClear, chunkFailDropColumn, chunkFailResetAll, chunkFailSet, streamRetryOneFailed
-- `world_retry_interval_ms` :774 (global) — **read by** chunkFailSet, streamRetryOneFailed, worldPrintChunksStatus · **written by** chunkFailResetAll, chunkFailSet, streamRetryOneFailed
-- `world_retry_next_ms` :774 (global) — **read by** update3DChunkStreamingImpl · **written by** chunkFailResetAll, chunkFailSet, streamRetryOneFailed
-- `world_retry_cursor` :775 (global) — **read by** streamRetryOneFailed · **written by** chunkFailResetAll, streamRetryOneFailed
-- `world_victim_blocks` :776 (global) — **read by** chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, worldPrintChunksStatus · **written by** chunkFailResetAll, chunkVictimBlock, chunkVictimExpire
-- `world_victim_expire_ms` :777 (global) — **read by** chunkVictimExpire · **written by** chunkVictimBlock
-- `chunkFailByte` :779 — **reads** active_cols_xz, ring_origin_cx, ring_origin_cz, world_fail · **called by** chunkFailClear, chunkFailDropColumn, chunkFailSet, chunkFailed, chunkInspectCell, chunkVictimBlock, chunkVictimBlocked
-- `chunkFailed` :786 — **calls** chunkFailByte · **called by** streamRetryOneFailed, update3DChunkStreamingImpl
-- `chunkFailSet` :787 — **calls** chunkFailByte, worldNowMs · **reads** world_fail_count, world_retry_interval_ms · **writes** world_fail_count, world_retry_interval_ms, world_retry_next_ms · **called by** loadSubChunkResultImpl
-- `chunkFailClear` :796 — **calls** chunkFailByte · **reads** world_fail_count · **writes** world_fail_count · **called by** loadSubChunkResultImpl, streamRetryOneFailed
-- `chunkFailDropColumn` :802 — **calls** chunkFailByte · **reads** world_fail_count · **writes** world_fail_count · **called by** shiftWorldRingImpl
-- `chunkVictimBlocked` :807 — **calls** chunkFailByte · **reads** world_victim_blocks · **called by** evictFarthestSubChunk, evictForLoad
-- `chunkVictimBlock` :808 — **calls** chunkFailByte, worldNowMs · **reads** world_victim_blocks · **writes** world_victim_blocks, world_victim_expire_ms · **called by** evictFarthestSubChunk, evictForLoad
-- `chunkVictimExpire` :813 — **reads** active_cols_xz, world_fail, world_victim_blocks, world_victim_expire_ms · **writes** world_fail, world_victim_blocks · **called by** evictFarthestSubChunk, evictForLoad
-- `chunkFailResetAll` :818 — **calls** memset · **reads** window_columns, world_fail · **writes** world_fail_count, world_retry_cursor, world_retry_interval_ms, world_retry_next_ms, world_victim_blocks · **called by** releaseWorldMemoryAfterSave, resetPoolAndGrid
-- `worldStreamStatsReport` :859 — **called by** worldPoolDiagReport, worldPrintChunksStatus
-- `worldPrintChunksStatus` :863 — **calls** chunkBinary, chunkBinaryTag, chunkInline, chunkSubChunkResidency, getRingColumn, platformFreeHeap, platformLog, platformLogImpl_P, poolFreeCount, poolFreeHalves, resReport, surfacePoolCount, worldStreamStatsReport · **reads** active_cols_xz, active_pool_slots, active_sub_y, player, world_binary_pool_enabled, world_chunks_frozen, world_fail_count, world_inline_pool_enabled, world_retry_interval_ms, world_surface_cap, world_victim_blocks · **called by** worldHandleConsoleCommand
-- `worldCommandTokenEq` :904 — **called by** worldHandleConsoleCommand, worldPrintCommandHelp
-- `worldPrintCommandHelp` :919 — **calls** platformLog, platformLogImpl_P, worldCommandTokenEq · **called by** worldHandleConsoleCommand
-- `worldHandleConsoleCommand` :942 — **calls** isfinite, millis, platformLog, platformLogImpl_P, sscanf, strncpy, worldCommandTokenEq, worldPrintChunksStatus, worldPrintCommandHelp · **reads** active_world_d, active_world_w, player, world_binary_pool_enabled, world_inline_pool_enabled, world_surface_cap · **writes** player, world_binary_pool_enabled, world_chunks_frozen, world_inline_pool_enabled, world_surface_cap · **called by** labCommandRun, updatePlayer
-- `rebuildRenderYBounds` :1056 — **calls** __builtin_clz, __builtin_ctz, chunkYMask · **reads** active_cols_xz, active_world_h, renderer_mode, subchunk_pool, world_cols · **writes** render_yhi, render_ylo · **called by** engineRenderViewport, labDiagnostic, labTraceRay, releaseWorldMemoryAfterSave
-- `worldGetVoxel` :1069 — **calls** chunkSubChunkResidency, chunkVoxel, getRingColumn · **reads** active_world_d, active_world_h, active_world_w · **called by** engineStepPhysics, glassFaceHidden, initNewWorld, oled2::gameWorldBegin, representative
-- `worldSubChunkResidency` :1090 — **calls** chunkSubChunkResidency, getRingColumn · **reads** active_cols_xz, active_sub_y · **called by** worldPreloadSpawnArea
-- `worldSubChunkIsKnown` :1097 — **calls** chunkSubChunkIsResident, getRingColumn · **reads** active_cols_xz, active_sub_y
-- `worldSetVoxel` :1104 — **calls** chunkInline, chunkReleaseRecord, chunkReplaceRecord, chunkSetSubChunkResidency, chunkSubChunkIsResident, chunkTakeRecord, chunkUnpack, getRingColumn, platformLog, platformLogImpl_P, subchunkRebuildPyramid, subchunkSetVoxelRaw, worldLogSlotEvent, worldRegionCoord · **reads** active_world_d, active_world_h, active_world_w, stream_offset_x, stream_offset_z · **called by** engineStepPhysics
-- `worldShiftLineLo` :1155 — **reads** active_cols_xz · **called by** engineStepPhysics, saveQueueEdgeColumn
-- `worldShiftLineHi` :1159 — **reads** active_cols_xz · **called by** engineStepPhysics, saveQueueEdgeColumn
-- `world_region_log_seen` :1168 (global) — **read by** resetPoolAndGrid, worldLogRegionAccess
-- `world_region_log_next` :1169 (global) — **read by** worldLogRegionAccess · **written by** resetPoolAndGrid, worldLogRegionAccess
-- `worldRegionFileBytes` :1170 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileSize, platformOpen · **indirect** via platformOpen ( path , "r" ) · **called by** worldLogRegionAccess
-- `worldLogRegionAccess` :1175 — **calls** platformLog, platformLogImpl_P, regionstore::path, regionstore::variant, worldRegionCoord, worldRegionFileBytes · **reads** cfg, fs_ready, world_region_log_next, world_region_log_seen · **writes** world_region_log_next · **called by** loadSubChunkResultImpl
-- `worldLogSlotEvent` :1195 [device,esp8266] — **calls** platformLogImpl_P · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
-- `worldLogSlotEvent` :1195 [lab] — **calls** platformLog · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
-- `releaseWorldMemoryAfterSave` :1205 — **calls** chunkFailResetAll, free, platformLog, platformLogImpl_P, poolResetFree, rebuildRenderYBounds, releasePlaneLanes, worldReleaseWindow · **reads** subchunk_pool · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram, subchunk_pool · **called by** oled2::gameWorldEnd, saveFullWorldStateToFlashImpl, stopWorldFromMenu
-- `subchunkDistSq3D` :1219 — **called by** evictFarthestSubChunk, evictForLoad, update3DChunkStreamingImpl
-- `unloadSubChunk` :1227 — **calls** chunkInline, chunkReleaseRecord, chunkSetSubChunkResidency, getRingColumn, saveColumnIfDirty, worldLogSlotEvent, worldRegionCoord · **reads** active_pool_slots, stream_offset_x, stream_offset_z · **called by** evictFarthestSubChunk, evictForLoad, shiftWorldRingImpl
-- `worldCommitGenerated` :1264 — **calls** chunkInline, chunkSetBinaryTag, chunkSetSubChunkResidency, chunkTakeRecord, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resSlotLoaded, worldLogSlotEvent, worldPoolDiagRecordLoad, worldPoolRecordPhysicsRequest, worldRegionCoord · **called by** loadSubChunkResultImpl
-- `world_ignore_stored_regions` :1417 (global) — **read by** loadSubChunkResultImpl · **written by** initNewWorld, oled2::gameWorldBegin, oled2::gameWorldEnd
-- `loadSubChunkResult` :1419 — **calls** loadSubChunkResultImpl · **called by** loadSingleSubChunk, streamRetryOneFailed, update3DChunkStreamingImpl, worldPreloadSpawnArea
-- `loadSubChunkResultImpl` :1429 — **calls** 25: chunkFailClear, chunkFailSet, chunkInline, chunkSetBinaryTag, chunkSetSubChunkResidency, chunkSubChunkResidency, chunkTakeRecord, generateSubchunk, getRingColumn, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, readStoredSubchunk, resPredictEmpty, resSlotLoaded, subchunkGetVoxel, subchunkRebuildPyramid, subchunkSetVoxelRaw, worldCommitGenerated, worldLogRegionAccess, worldLogSlotEvent, worldPoolDiagRecordLoad, worldPoolRecordPhysicsRequest, ... (query for all) · **reads** active_world_h, fs_ready, res_features, res_predicted, stream_offset_x, stream_offset_z, world_ignore_stored_regions · **writes** res_predicted · **called by** loadSubChunkResult
-- `loadSingleSubChunk` :1536 — **calls** loadSubChunkResult
-- `spawn_preload_pool_short` :1541 (global) — **read by** worldPreloadSpawnWithRetry, worldRegrowPoolForSpawn · **written by** worldPreloadSpawnArea
-- `world_pool_release_hook` :1544 (global) — **read by** worldRegrowPoolForSpawn
-- `world_pool_display_reserve_hook` :1547 (global) — **read by** menuPoolCapacity, resetPoolAndGrid, viewDeviceResolution
-- `pool_display_reserve` :1548 (global) — **read by** memViewBuild, resetPoolAndGrid, tryAllocatePoolBuffer · **written by** resetPoolAndGrid
-- `worldPreloadSpawnArea` :1555 — **calls** chunkSubChunkIsResident, floorf, getRingColumn, loadSubChunkResult, platformLog, platformLogImpl_P, platformYield, poolFreeCount, resSummaryStep, terrainHeight, worldSubChunkResidency · **reads** active_cols_xz, active_pool_slots, active_sub_y, active_world_h, cfg, player, stream_offset_x, stream_offset_z · **writes** spawn_preload_pool_short · **called by** oled2::gameWorldBegin, worldPreloadSpawnWithRetry
-- `evictFarthestSubChunk` :1669 — **calls** chunkInline, chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, getRingColumn, platformFreeHeap, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resNoteEvicted, subchunkDistSq3D, unloadSubChunk, worldNowMs, worldPlayerProtectionBounds, worldPoolDiagRecordEviction, worldPoolSlotRecentlyRequestedByPhysics, worldStallNote, worldSubChunkProtectsPlayer · **reads** active_cols_xz, active_pool_slots, active_sub_y, stream_offset_x, stream_offset_z · **called by** update3DChunkStreamingImpl
-- `worldHeapLowWarn` :1730 — **calls** platformLog, platformLogImpl_P, worldFreeHeap, worldNowMs · **called by** update3DChunkStreamingImpl
-- `streamRetryOneFailed` :1746 — **calls** chunkFailClear, chunkFailed, loadSubChunkResult, worldNowMs · **reads** active_cols_xz, active_sub_y, world_retry_cursor, world_retry_interval_ms · **writes** world_fail_count, world_retry_cursor, world_retry_interval_ms, world_retry_next_ms · **called by** update3DChunkStreamingImpl
-- `resNearRadius` :1796 — **called by** streamOrderPrepare
-- `streamOrderPrepare` :1802 — **calls** cosf, floorf, memset, resNearRadius, resSummaryKey, sinf, sqrtf, worldPlayerProtectionBounds · **reads** active_cols_xz, active_pool_slots, active_world_d, active_world_w, cfg, player, res_features, res_sum_key, window_columns, world_cone · **called by** update3DChunkStreamingImpl
-- `streamOrderClass` :1845 — **calls** resFirstUnknownAt, resSummary, worldSubChunkProtectsPlayer · **reads** active_cols_xz, res_features · **called by** evictForLoad, update3DChunkStreamingImpl
-- `evictForLoad` :1885 — **calls** chunkInline, chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, getRingColumn, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resNoteEvicted, resSlotFresh, resSlotSeen, streamOrderClass, subchunkDistSq3D, unloadSubChunk, worldNowMs, worldPlayerProtectionBounds, worldPoolDiagRecordEviction, worldPoolSlotRecentlyRequestedByPhysics, worldStallNote, worldSubChunkProtectsPlayer · **reads** active_cols_xz, active_pool_slots, active_sub_y, res_evict_dirty, res_evict_seen, res_evict_unseen, res_features, stream_offset_x, stream_offset_z · **writes** res_evict_dirty, res_evict_seen, res_evict_unseen · **called by** update3DChunkStreamingImpl
-- `update3DChunkStreamingImpl` :1951 — **calls** StreamOrder::StreamOrder, chunkFailed, chunkSubChunkResidency, evictFarthestSubChunk, evictForLoad, floorf, getRingColumn, loadSubChunkResult, platformMicros, platformYield, poolFreeCount, poolHalfFree, resEvictedLately, resEvictedTick, resSummaryStep, strcmp, streamOrderClass, streamOrderPrepare, streamRetryOneFailed, subchunkDistSq3D, worldFreeHeap, worldHalfCodecEnabled, worldHeapLowWarn, worldNowMs · **reads** active_cols_xz, active_sub_y, player, res_class_loads, res_features, stream_budget_cuts, stream_order_view, stream_retry_per_tick, world_chunks_frozen, world_fail_count, world_inline_pool_enabled, world_retry_next_ms · **writes** res_class_loads, stream_budget_cuts · **called by** update3DChunkStreaming
-- `update3DChunkStreaming` :2075 — **calls** platformMicros, poolFreeCount, resStreamTickEnd, update3DChunkStreamingImpl, worldNowMs, worldStallNote · **called by** handleCameraCommand, labLimits, update3DChunkStreamingTick
-- `update3DChunkStreamingTick` :2083 — **calls** update3DChunkStreaming · **called by** engineStepPhysics
-- `worldPoolWindowLimit` :2098 — **called by** menuPoolCapacity, resetPoolAndGrid, worldPlanViewDistance
-- `worldInternalAllocate` :2103 — **calls** malloc · **called by** tryAllocatePoolBuffer, worldAllocateWindow
-- `tryAllocatePoolBuffer` :2110 — **calls** free, worldFreeHeap, worldInternalAllocate · **reads** pool_display_reserve · **called by** resetPoolAndGrid
-- `worldWindowBytes` :2133 — **called by** labChunkInspect, memViewBuild, resetPoolAndGrid, worldApplyViewDistance, worldPlanViewDistance
-- `worldAllocateWindow` :2139 — **calls** browserWindowAllocate, worldInternalAllocate · **called by** resetPoolAndGrid
-- `worldFreeWindow` :2146 — **calls** browserWindowFree · **called by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow
-- `worldInstallWindow` :2153 — **calls** resGuardSync, worldFreeWindow · **reads** window_bitmap_bytes, window_columns, world_window_memory · **writes** res_col_sum, res_first_unknown, window_bitmap_bytes, window_columns, world_cols, world_cone, world_fail, world_window_capacity, world_window_memory · **called by** resetPoolAndGrid
-- `worldReleaseWindow` :2166 — **calls** resGuardSync, worldFreeWindow · **reads** world_window_memory · **writes** res_col_sum, res_first_unknown, window_bitmap_bytes, window_columns, world_cols, world_cone, world_fail, world_window_capacity, world_window_memory · **called by** releaseWorldMemoryAfterSave
-- `worldApplyViewDistance` :2183 — **calls** activeMaxPoolSlots, memset, worldSetPoolPlacement, worldWindowBytes · **reads** res_features, res_first_unknown, window_bitmap_bytes · **writes** cfg, res_features, res_first_unknown_count, stream_order_view, world_requested_pool_slots · **called by** viewPrepareWorld
-- `worldPlanViewDistance` :2214 — **calls** WorldViewPlan::WorldViewPlan, activeMaxPoolSlots, resGuardBytesFor, worldPoolWindowLimit, worldWindowBytes · **reads** res_features · **called by** viewDeviceResolution
-- `worldAllocationFailed` :2239 — **calls** poolResetFree · **reads** subchunk_pool · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram · **called by** resetPoolAndGrid
-- `resetPoolAndGrid` :2247 — **calls** activeMaxPoolSlots, chunkFailResetAll, free, memset, platformFreeHeap, platformLog, platformLogImpl_P, poolResetFree, resGuardSync, resGuardSyncFor, resReset, tryAllocatePoolBuffer, worldAllocateWindow, worldAllocationFailed, worldFreeHeap, worldFreeWindow, worldInstallWindow, worldPoolDiagReset, worldPoolWindowLimit, worldPsramFreeBytes, worldPsramLargestBlock, worldWindowBytes · **reads** active_cols_xz, active_pool_slots, allocated_pool_capacity, browserPoolSlots, cfg, pool_display_reserve, pool_in_psram, subchunk_pool, world_pool_display_reserve_hook, world_pool_placement, world_region_log_seen, world_requested_pool_slots, world_window_capacity, world_window_memory · **writes** active_cols_xz, active_pool_slots, active_sub_y, active_world_d, active_world_h, active_world_w, allocated_pool_capacity, cfg, pool_display_reserve, pool_in_psram, subchunk_pool, world_cols, world_region_log_next · **indirect** via world_pool_display_reserve_hook · **called by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, worldRegrowPoolForSpawn
-- `worldRegrowPoolForSpawn` :2387 — **calls** free, platformLog, platformLogImpl_P, resetPoolAndGrid · **reads** active_pool_slots, cfg, spawn_preload_pool_short, subchunk_pool, world_pool_release_hook, world_requested_pool_slots · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram, subchunk_pool · **indirect** via world_pool_release_hook · **called by** worldPreloadSpawnWithRetry
-- `worldPreloadSpawnWithRetry` :2399 — **calls** platformLog, platformLogImpl_P, worldFreeHeap, worldPreloadSpawnArea, worldRegrowPoolForSpawn · **reads** active_pool_slots, spawn_preload_pool_short · **called by** continueSavedWorld, initNewWorld
-- `initNewWorld` :2409 — **calls** deleteSavedWorldSlot, floorf, platformLog, platformLogImpl_P, resetPoolAndGrid, saveFullWorldStateToFlash, terrainHeight, worldGetVoxel, worldPreloadSpawnWithRetry · **reads** active_world_d, active_world_h, active_world_w, cfg, fs_ready, generatorVersion, player · **writes** player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, world_chunks_frozen, world_ignore_stored_regions · **called by** labScene, maNwStart, startWorldFromMenu
-- `continueSavedWorld` :2461 — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, floorf, platformLog, platformLogImpl_P, readSavedWorldMeta, resetPoolAndGrid, saveConfig, worldPreloadSpawnWithRetry · **reads** active_cols_xz, cfg, generatorVersion, player, stream_offset_x, stream_offset_z, worldSeed · **writes** cfg, generatorVersion, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, worldSeed, world_chunks_frozen · **takes address** EngineConfig::operator= · **called by** labScene, startWorldFromMenu, stopWorldFromMenu
-- `shiftWorldRingImpl` :2519 — **calls** __builtin_popcount, chunkFailDropColumn, getRingColumn, resNoteShift, saveColumnIfDirty, unloadSubChunk, worldNowMs · **reads** active_cols_xz, active_sub_y, res_shift_saves, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_shift_saves, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** shiftWorldRing
-- `shiftWorldRing` :2560 — **calls** platformMicros, shiftWorldRingImpl, worldStallNote · **called by** engineStepPhysics
+- `world_window_banks` :377 (global) — **read by** chunkFailResetAll, resetPoolAndGrid, worldInstallWindow · **written by** worldInstallWindow
+- `stream_offset_x` :379 (global) — **read by** 25: broadcastTelemetry, cloudFrameSetup, continueSavedWorld, evictFarthestSubChunk, evictForLoad, handleCameraCommand, labChunkInspect, labLimits, loadSubChunkResultImpl, readStoredSubchunk, renderLcdWorld, renderServerStatsDisplay, resNoteShift, resShiftEdgeMissing, resSummaryKey, resSummaryShift, resSummaryStep, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, shiftWorldRingImpl, unloadSubChunk, verifyPendingSave, worldPreloadSpawnArea, ... (query for all) · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `stream_offset_z` :380 (global) — **read by** 25: broadcastTelemetry, cloudFrameSetup, continueSavedWorld, evictFarthestSubChunk, evictForLoad, handleCameraCommand, labChunkInspect, labLimits, loadSubChunkResultImpl, readStoredSubchunk, renderLcdWorld, renderServerStatsDisplay, resNoteShift, resShiftEdgeMissing, resSummaryKey, resSummaryShift, resSummaryStep, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, shiftWorldRingImpl, unloadSubChunk, verifyPendingSave, worldPreloadSpawnArea, ... (query for all) · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `ring_origin_cx` :381 (global) — **read by** chunkFailByte, getRingColumn, resSummary, resSummaryKey, resSummaryShift, shiftWorldRingImpl · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `ring_origin_cz` :382 (global) — **read by** chunkFailByte, getRingColumn, resSummary, resSummaryKey, resSummaryShift, shiftWorldRingImpl · **written by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, shiftWorldRingImpl
+- `world_chunks_frozen` :385 (global) — **read by** labChunkInspect, update3DChunkStreamingImpl, worldPrintChunksStatus · **written by** continueSavedWorld, initNewWorld, oled2::gameWorldBegin, worldHandleConsoleCommand
+- `poolHalfBytes` :394 — **reads** subchunk_pool · **called by** binaryHalf, subchunkGetVoxelFull, subchunkStore
+- `subchunkGetVoxelFull` :397 — **calls** poolHalfBytes · **called by** subchunkGetVoxel
+- `subchunkGetVoxel` :402 — **calls** __builtin_expect, subchunkGetVoxelFull · **called by** chunkVoxel, subchunkMatchesRaw, subchunkUnpack
+- `subchunkGetVoxel` :410 — **called by** labChunk, loadSubChunkResultImpl
+- `subchunkSetVoxelRaw` :415 — **called by** labChunk, loadSubChunkResultImpl, worldSetVoxel
+- `subchunkRebuildPyramid` :421 — **called by** loadSubChunkResultImpl, worldSetVoxel
+- `rawVoxelAt` :425 — **called by** binaryStore, chunkMatchesRaw, rawKinds, subchunkMatchesRaw, subchunkRebuildPyramidRaw, subchunkStore, surfacePoolChoose, surfacePoolStore
+- `subchunkRebuildPyramidRaw` :431 — **calls** memset, rawVoxelAt · **called by** subchunkStore
+- `subchunkUnpack` :448 — **calls** subchunkGetVoxel · **called by** chunkUnpack
+- `subchunkMatchesRaw` :456 — **calls** rawVoxelAt, subchunkGetVoxel · **called by** chunkMatchesRaw
+- `rawKinds` :461 — **calls** rawVoxelAt · **called by** chunkReplaceRecord, chunkTakeRecord, poolTakeFor, subchunkStore
+- `subchunkStore` :475 — **calls** hsInvalidateSlot, memcpy, memset, poolHalfBytes, poolHalfRelease, poolHalfTake, rawKinds, rawVoxelAt, subchunkRebuildPyramidRaw · **reads** planeNextSlotRevision, subchunk_pool · **writes** planeNextSlotRevision, planeSlotRevision · **called by** chunkReplaceRecord, poolTakeFor
+- `poolReleaseSub` :508 [device,esp8266] — **calls** poolHalfRelease, poolRelease · **reads** active_pool_slots, subchunk_pool · **called by** chunkReleaseRecord
+- `poolReleaseSub` :508 [lab] — **calls** poolHalfRelease, poolRelease · **reads** active_pool_slots, subchunk_pool · **called by** chunkReleaseRecord
+- `poolTakeFor` :515 — **calls** poolFreeCount, poolHalfFree, poolRelease, poolTake, rawKinds, subchunkStore · **reads** subchunk_pool · **called by** chunkReplaceRecord, chunkTakeRecord
+- `world_binary_pool_enabled` :529 (global) — **read by** labResFeatures, worldHalfCodecEnabled, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** labResFeatures, worldHandleConsoleCommand
+- `world_inline_pool_enabled` :530 (global) — **read by** chunkReplaceRecord, chunkTakeRecord, labResFeatures, update3DChunkStreamingImpl, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** labResFeatures, worldHandleConsoleCommand
+- `world_surface_cap` :532 (global) — **read by** chunkChooseHalf, worldHalfCodecEnabled, worldHandleConsoleCommand, worldPrintChunksStatus · **written by** worldHandleConsoleCommand
+- `worldHalfCodecEnabled` :533 — **reads** world_binary_pool_enabled, world_surface_cap · **called by** chunkReplaceRecord, chunkTakeRecord, update3DChunkStreamingImpl
+- `inlineSlabEncode` :537 — **called by** inlineSlabFind
+- `inlineSlabVoxel` :540 — **called by** chunkVoxel
+- `inlineSlabMask` :543 — **called by** chunkCoarse, chunkVertical, chunkYMask, hddaChunkEmptySize
+- `inlineSlabFind` :546 — **calls** inlineSlabEncode · **called by** chunkMatchesRaw, chunkReplaceRecord, chunkTakeRecord
+- `chunkWriteInline` :560 — **calls** chunkSetBinaryTag, chunkSlot · **called by** chunkReplaceRecord, chunkTakeRecord
+- `binaryStoreFrom` :572 — **calls** memset · **indirect** via binaryStoreFrom::voxelAt · **called by** binaryStore
+- `binaryStore` :581 — **calls** binaryStoreFrom, rawVoxelAt · **called by** chunkWriteBinary
+- `binaryVoxel` :585 — **calls** __builtin_expect, surfacePoolVoxel · **called by** chunkMatchesRaw, chunkUnpack, chunkVoxel
+- `binaryVertical` :590 — **called by** chunkVertical, hddaChunkEmptySize, hsBuildTile
+- `chunkHalf` :595 — **calls** chunkBinaryTag, chunkSlot · **called by** chunkBinary, chunkReleaseRecord, chunkReplaceRecord
+- `binaryHalf` :598 — **calls** poolHalfBytes · **called by** chunkBinary, chunkWriteBinary
+- `chunkBinary` :601 — **calls** binaryHalf, chunkHalf · **called by** chunkCoarse, chunkMatchesRaw, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile, worldPrintChunksStatus
+- `chunkFull` :604 — **calls** chunkSlot · **reads** subchunk_pool · **called by** chunkCoarse, chunkExtended, chunkMatchesRaw, chunkUnpack, chunkVertical, chunkVoxel, chunkYMask, hddaChunkEmptySize, hsBuildTile
+- `chunkVoxel` :607 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkSlot, inlineSlabVoxel, subchunkGetVoxel · **called by** labChunkVoxels, renderHorizontalSweep, renderPlaneSweepAoS, renderPlaneSweepSoA, sweepColumn, traceRaySpecialized, worldGetVoxel
+- `chunkYMask` :612 — **calls** chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkSlot, inlineSlabMask · **called by** hsBuildTile, hsReuseEdge, rebuildRenderYBounds
+- `chunkVertical` :616 — **calls** binaryVertical, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkSlot, inlineSlabMask · **called by** sweepOccupancy
+- `chunkCoarse` :620 — **calls** chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkSlot, inlineSlabMask · **called by** sweepChunkY
+- `chunkExtended` :629 — **calls** chunkBinaryTag, chunkFull · **called by** chunkInspectCell
+- `chunkUnpack` :632 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkSlot, memset, subchunkUnpack · **called by** saveOneDirtySubChunk, verifyPendingSave, worldSetVoxel
+- `chunkMatchesRaw` :645 — **calls** binaryVoxel, chunkBinary, chunkBinaryTag, chunkFull, chunkInline, chunkSlot, inlineSlabFind, rawVoxelAt, subchunkMatchesRaw · **called by** saveOneDirtySubChunk
+- `chunkBumpRevision` :653 [device,esp8266] — **calls** hsInvalidateSlot · **called by** chunkReleaseRecord, chunkReplaceRecord, chunkWriteBinary
+- `chunkBumpRevision` :653 [lab] — **calls** hsInvalidateSlot · **reads** planeNextSlotRevision · **writes** planeNextSlotRevision, planeSlotRevision · **called by** chunkReleaseRecord, chunkReplaceRecord, chunkWriteBinary
+- `chunkWriteBinary` :661 — **calls** binaryHalf, binaryStore, chunkBumpRevision, chunkSetBinaryTag, chunkSlot, surfacePoolStore · **called by** chunkReplaceRecord, chunkTakeRecord
+- `chunkChooseHalf` :668 — **calls** SurfacePoolChoice::SurfacePoolChoice, SurfacePoolChoice::operator=, surfacePoolChoose · **reads** world_surface_cap · **takes address** SurfacePoolChoice::operator= · **called by** chunkReplaceRecord, chunkTakeRecord
+- `chunkTakeRecord` :673 — **calls** SurfacePoolChoice::SurfacePoolChoice, chunkChooseHalf, chunkSetBinaryTag, chunkSlot, chunkWriteBinary, chunkWriteInline, inlineSlabFind, poolFreeCount, poolHalfFree, poolHalfTake, poolTakeFor, rawKinds, worldHalfCodecEnabled · **reads** world_inline_pool_enabled · **called by** chunkReplaceRecord, loadSubChunkResultImpl, worldCommitGenerated, worldSetVoxel
+- `chunkReleaseRecord` :689 — **calls** chunkBinaryTag, chunkBumpRevision, chunkHalf, chunkInline, chunkSetBinaryTag, chunkSlot, poolHalfRelease, poolReleaseSub · **reads** active_pool_slots · **called by** chunkReplaceRecord, unloadSubChunk, worldSetVoxel
+- `chunkReplaceRecord` :697 — **calls** SurfacePoolChoice::SurfacePoolChoice, chunkBinaryTag, chunkBumpRevision, chunkChooseHalf, chunkHalf, chunkReleaseRecord, chunkSetBinaryTag, chunkSlot, chunkTakeRecord, chunkWriteBinary, chunkWriteInline, inlineSlabFind, poolHalfRelease, poolTakeFor, rawKinds, subchunkStore, worldHalfCodecEnabled · **reads** pool_half_used_words, pool_halves_used, pool_split_words, subchunk_pool, world_inline_pool_enabled · **writes** pool_half_used_words, pool_halves_used, pool_split_words, subchunk_pool · **takes address** subchunk_pool · **called by** worldSetVoxel
+- `worldRegionCoord` :744 — **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldLogRegionAccess, worldSetVoxel
+- `getRingColumn` :748 — **reads** active_cols_xz, active_sub_y, ring_origin_cx, ring_origin_cz, world_cols · **called by** 30: chunkInspectCell, evictFarthestSubChunk, evictForLoad, handleCameraCommand, hsBuildTile, hsReuseEdge, labChunkVoxels, loadSubChunkResultImpl, planeEdgeRevision, renderPlaneSweepAoS, renderPlaneSweepSoA, resShiftEdgeMissing, saveColumnIfDirty, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, saveQueueEdgeColumn, serviceDirtySaveQueue, shiftWorldRingImpl, sweepColumn, traceRaySpecialized, unloadSubChunk, update3DChunkStreamingImpl, verifyPendingSave, ... (query for all)
+- `chunkColumnDirty` :757 — **reads** active_sub_y · **called by** evictForLoad, handleCameraCommand, saveColumnIfDirty, saveFullWorldStateToFlashImpl, saveOneDirtySubChunk, saveProgressRefresh, saveQueueEdgeColumn, serviceDirtySaveQueue, shiftWorldRingImpl, unloadSubChunk, worldPrintChunksStatus
+- `chunkColumnNonempty` :760 — **reads** active_sub_y · **called by** evictFarthestSubChunk, evictForLoad, resTouchColumn
+- `world_fail_count` :780 (global) — **read by** chunkFailClear, chunkFailDropColumn, chunkFailSet, labChunkInspect, update3DChunkStreamingImpl, worldPrintChunksStatus · **written by** chunkFailClear, chunkFailDropColumn, chunkFailResetAll, chunkFailSet, streamRetryOneFailed
+- `world_retry_interval_ms` :781 (global) — **read by** chunkFailSet, streamRetryOneFailed, worldPrintChunksStatus · **written by** chunkFailResetAll, chunkFailSet, streamRetryOneFailed
+- `world_retry_next_ms` :781 (global) — **read by** update3DChunkStreamingImpl · **written by** chunkFailResetAll, chunkFailSet, streamRetryOneFailed
+- `world_retry_cursor` :782 (global) — **read by** streamRetryOneFailed · **written by** chunkFailResetAll, streamRetryOneFailed
+- `world_victim_blocks` :783 (global) — **read by** chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, worldPrintChunksStatus · **written by** chunkFailResetAll, chunkVictimBlock, chunkVictimExpire
+- `world_victim_expire_ms` :784 (global) — **read by** chunkVictimExpire · **written by** chunkVictimBlock
+- `chunkFailByte` :786 — **reads** active_cols_xz, active_sub_y, ring_origin_cx, ring_origin_cz, world_fail · **called by** chunkFailClear, chunkFailDropColumn, chunkFailSet, chunkFailed, chunkInspectCell, chunkVictimBlock, chunkVictimBlocked
+- `chunkFailed` :793 — **calls** chunkFailByte, chunkLocal · **called by** streamRetryOneFailed, update3DChunkStreamingImpl
+- `chunkFailSet` :794 — **calls** chunkFailByte, chunkLocal, worldNowMs · **reads** world_fail_count, world_retry_interval_ms · **writes** world_fail_count, world_retry_interval_ms, world_retry_next_ms · **called by** loadSubChunkResultImpl
+- `chunkFailClear` :804 — **calls** chunkFailByte, chunkLocal · **reads** world_fail_count · **writes** world_fail_count · **called by** loadSubChunkResultImpl, streamRetryOneFailed
+- `chunkFailDropColumn` :811 — **calls** __builtin_popcount, chunkFailByte · **reads** active_sub_y, world_fail_count · **writes** world_fail_count · **called by** shiftWorldRingImpl
+- `chunkVictimBlocked` :814 — **calls** chunkFailByte · **reads** world_victim_blocks · **called by** evictFarthestSubChunk, evictForLoad
+- `chunkVictimBlock` :815 — **calls** chunkFailByte, worldNowMs · **reads** world_victim_blocks · **writes** world_victim_blocks, world_victim_expire_ms · **called by** evictFarthestSubChunk, evictForLoad
+- `chunkVictimExpire` :820 — **reads** active_cols_xz, active_sub_y, world_fail, world_victim_blocks, world_victim_expire_ms · **writes** world_fail, world_victim_blocks · **called by** evictFarthestSubChunk, evictForLoad
+- `chunkFailResetAll` :825 — **calls** memset · **reads** window_columns, world_fail, world_window_banks · **writes** world_fail_count, world_retry_cursor, world_retry_interval_ms, world_retry_next_ms, world_victim_blocks · **called by** releaseWorldMemoryAfterSave, resetPoolAndGrid
+- `worldStreamStatsReport` :866 — **called by** worldPoolDiagReport, worldPrintChunksStatus
+- `worldPrintChunksStatus` :870 — **calls** chunkBinary, chunkBinaryTag, chunkColumnDirty, chunkInline, chunkSubChunkResidency, getRingColumn, platformFreeHeap, platformLog, platformLogImpl_P, poolFreeCount, poolFreeHalves, resReport, surfacePoolCount, worldStreamStatsReport · **reads** active_cols_xz, active_pool_slots, active_sub_y, player, world_binary_pool_enabled, world_chunks_frozen, world_fail_count, world_inline_pool_enabled, world_retry_interval_ms, world_surface_cap, world_victim_blocks · **called by** worldHandleConsoleCommand
+- `worldCommandTokenEq` :911 — **called by** worldHandleConsoleCommand, worldPrintCommandHelp
+- `worldPrintCommandHelp` :926 — **calls** platformLog, platformLogImpl_P, worldCommandTokenEq · **called by** worldHandleConsoleCommand
+- `worldHandleConsoleCommand` :949 — **calls** isfinite, millis, platformLog, platformLogImpl_P, sscanf, strncpy, worldCommandTokenEq, worldPrintChunksStatus, worldPrintCommandHelp · **reads** active_world_d, active_world_w, player, world_binary_pool_enabled, world_inline_pool_enabled, world_surface_cap · **writes** player, world_binary_pool_enabled, world_chunks_frozen, world_inline_pool_enabled, world_surface_cap · **called by** labCommandRun, updatePlayer
+- `rebuildRenderYBounds` :1063 — **calls** __builtin_clz, __builtin_ctz, chunkNonempty, chunkYMask · **reads** active_cols_xz, active_sub_y, active_world_h, renderer_mode, subchunk_pool, unknown_fog, world_cols · **writes** render_yhi, render_ylo · **called by** engineRenderViewport, labDiagnostic, labTraceRay, releaseWorldMemoryAfterSave
+- `worldGetVoxel` :1087 — **calls** chunkNonempty, chunkSubChunkResidency, chunkVoxel, getRingColumn · **reads** active_world_d, active_world_h, active_world_w · **called by** engineStepPhysics, glassFaceHidden, initNewWorld, oled2::gameWorldBegin, representative
+- `worldSubChunkResidency` :1108 — **calls** chunkSubChunkResidency, getRingColumn · **reads** active_cols_xz, active_sub_y · **called by** worldPreloadSpawnArea
+- `worldSubChunkIsKnown` :1115 — **calls** chunkSubChunkIsResident, getRingColumn · **reads** active_cols_xz, active_sub_y
+- `worldSetVoxel` :1122 — **calls** chunkInline, chunkNonempty, chunkReleaseRecord, chunkReplaceRecord, chunkSetDirty, chunkSetNonempty, chunkSetSubChunkResidency, chunkSlot, chunkSubChunkIsResident, chunkTakeRecord, chunkUnpack, getRingColumn, platformLog, platformLogImpl_P, subchunkRebuildPyramid, subchunkSetVoxelRaw, worldLogSlotEvent, worldRegionCoord · **reads** active_world_d, active_world_h, active_world_w, stream_offset_x, stream_offset_z · **called by** engineStepPhysics
+- `worldShiftLineLo` :1173 — **reads** active_cols_xz · **called by** engineStepPhysics, saveQueueEdgeColumn
+- `worldShiftLineHi` :1177 — **reads** active_cols_xz · **called by** engineStepPhysics, saveQueueEdgeColumn
+- `world_region_log_seen` :1186 (global) — **read by** resetPoolAndGrid, worldLogRegionAccess
+- `world_region_log_next` :1187 (global) — **read by** worldLogRegionAccess · **written by** resetPoolAndGrid, worldLogRegionAccess
+- `worldRegionFileBytes` :1188 — **calls** File::operator bool, PlatformFile::operator bool, platformExists, platformFileClose, platformFileSize, platformOpen · **indirect** via platformOpen ( path , "r" ) · **called by** worldLogRegionAccess
+- `worldLogRegionAccess` :1193 — **calls** platformLog, platformLogImpl_P, regionstore::path, regionstore::variant, worldRegionCoord, worldRegionFileBytes · **reads** cfg, fs_ready, world_region_log_next, world_region_log_seen · **writes** world_region_log_next · **called by** loadSubChunkResultImpl
+- `worldLogSlotEvent` :1213 [device,esp8266] — **calls** platformLogImpl_P · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
+- `worldLogSlotEvent` :1213 [lab] — **calls** platformLog · **called by** loadSubChunkResultImpl, unloadSubChunk, worldCommitGenerated, worldSetVoxel
+- `releaseWorldMemoryAfterSave` :1223 — **calls** chunkFailResetAll, free, platformLog, platformLogImpl_P, poolResetFree, rebuildRenderYBounds, releasePlaneLanes, worldReleaseWindow · **reads** subchunk_pool · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram, subchunk_pool · **called by** oled2::gameWorldEnd, saveFullWorldStateToFlashImpl, stopWorldFromMenu
+- `subchunkDistSq3D` :1237 — **called by** evictFarthestSubChunk, evictForLoad, update3DChunkStreamingImpl
+- `unloadSubChunk` :1245 — **calls** chunkColumnDirty, chunkInline, chunkNonempty, chunkReleaseRecord, chunkSetNonempty, chunkSetSubChunkResidency, chunkSlot, getRingColumn, saveColumnIfDirty, worldLogSlotEvent, worldRegionCoord · **reads** active_pool_slots, stream_offset_x, stream_offset_z · **called by** evictFarthestSubChunk, evictForLoad, shiftWorldRingImpl
+- `worldCommitGenerated` :1282 — **calls** chunkInline, chunkSetBinaryTag, chunkSetNonempty, chunkSetSubChunkResidency, chunkSlot, chunkTakeRecord, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resSlotLoaded, worldLogSlotEvent, worldPoolDiagRecordLoad, worldPoolRecordPhysicsRequest, worldRegionCoord · **called by** loadSubChunkResultImpl
+- `world_ignore_stored_regions` :1435 (global) — **read by** loadSubChunkResultImpl · **written by** initNewWorld, oled2::gameWorldBegin, oled2::gameWorldEnd
+- `loadSubChunkResult` :1437 — **calls** loadSubChunkResultImpl · **called by** loadSingleSubChunk, streamRetryOneFailed, update3DChunkStreamingImpl, worldPreloadSpawnArea
+- `loadSubChunkResultImpl` :1447 — **calls** 27: chunkFailClear, chunkFailSet, chunkInline, chunkSetBinaryTag, chunkSetNonempty, chunkSetSubChunkResidency, chunkSlot, chunkSubChunkResidency, chunkTakeRecord, generateSubchunk, getRingColumn, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, readStoredSubchunk, resPredictEmpty, resSlotLoaded, subchunkGetVoxel, subchunkRebuildPyramid, subchunkSetVoxelRaw, worldCommitGenerated, worldLogRegionAccess, worldLogSlotEvent, ... (query for all) · **reads** active_world_h, cfg, fs_ready, res_features, res_predicted, stream_offset_x, stream_offset_z, world_ignore_stored_regions · **writes** res_predicted · **called by** loadSubChunkResult
+- `loadSingleSubChunk` :1554 — **calls** loadSubChunkResult
+- `spawn_preload_pool_short` :1559 (global) — **read by** worldPreloadSpawnWithRetry, worldRegrowPoolForSpawn · **written by** worldPreloadSpawnArea
+- `world_pool_release_hook` :1562 (global) — **read by** worldRegrowPoolForSpawn
+- `world_pool_display_reserve_hook` :1565 (global) — **read by** menuPoolCapacity, resetPoolAndGrid, viewDeviceResolution
+- `pool_display_reserve` :1566 (global) — **read by** memViewBuild, resetPoolAndGrid, tryAllocatePoolBuffer · **written by** resetPoolAndGrid
+- `worldPreloadSpawnArea` :1573 — **calls** chunkSubChunkIsResident, floorf, generatorWaterLevel, getRingColumn, loadSubChunkResult, platformLog, platformLogImpl_P, platformYield, poolFreeCount, resSummary, resSummaryStep, terrainHeight, worldSubChunkResidency · **reads** active_cols_xz, active_pool_slots, active_sub_y, active_world_h, cfg, generatorVersion, player, stream_offset_x, stream_offset_z · **writes** spawn_preload_pool_short · **called by** oled2::gameWorldBegin, worldPreloadSpawnWithRetry
+- `evictFarthestSubChunk` :1694 — **calls** chunkColumnNonempty, chunkInline, chunkNonempty, chunkSlot, chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, getRingColumn, platformFreeHeap, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resNoteEvicted, subchunkDistSq3D, unloadSubChunk, worldNowMs, worldPlayerProtectionBounds, worldPoolDiagRecordEviction, worldPoolSlotRecentlyRequestedByPhysics, worldStallNote, worldSubChunkProtectsPlayer · **reads** active_cols_xz, active_pool_slots, active_sub_y, stream_offset_x, stream_offset_z · **called by** update3DChunkStreamingImpl
+- `worldHeapLowWarn` :1755 — **calls** platformLog, platformLogImpl_P, worldFreeHeap, worldNowMs · **called by** update3DChunkStreamingImpl
+- `streamRetryOneFailed` :1771 — **calls** chunkFailClear, chunkFailed, loadSubChunkResult, worldNowMs · **reads** active_cols_xz, active_sub_y, world_retry_cursor, world_retry_interval_ms · **writes** world_fail_count, world_retry_cursor, world_retry_interval_ms, world_retry_next_ms · **called by** update3DChunkStreamingImpl
+- `resNearRadius` :1821 — **called by** streamOrderPrepare
+- `streamOrderPrepare` :1827 — **calls** cosf, floorf, memset, resNearRadius, resSummaryKey, sinf, sqrtf, worldPlayerProtectionBounds · **reads** active_cols_xz, active_pool_slots, active_world_d, active_world_w, cfg, player, res_features, res_sum_key, window_columns, world_cone · **called by** update3DChunkStreamingImpl
+- `streamOrderClass` :1870 — **calls** resFirstUnknownAt, resSummary, worldSubChunkProtectsPlayer · **reads** active_cols_xz, res_features · **called by** evictForLoad, update3DChunkStreamingImpl
+- `evictForLoad` :1910 — **calls** 25: chunkColumnDirty, chunkColumnNonempty, chunkInline, chunkNonempty, chunkSlot, chunkVictimBlock, chunkVictimBlocked, chunkVictimExpire, getRingColumn, platformLog, platformLogImpl_P, platformMicros, poolFreeCount, resNoteEvicted, resSlotFresh, resSlotSeen, streamOrderClass, subchunkDistSq3D, unloadSubChunk, worldNowMs, worldPlayerProtectionBounds, worldPoolDiagRecordEviction, worldPoolSlotRecentlyRequestedByPhysics, worldStallNote, ... (query for all) · **reads** active_cols_xz, active_pool_slots, active_sub_y, res_evict_dirty, res_evict_seen, res_evict_unseen, res_features, stream_offset_x, stream_offset_z · **writes** res_evict_dirty, res_evict_seen, res_evict_unseen · **called by** update3DChunkStreamingImpl
+- `update3DChunkStreamingImpl` :1976 — **calls** StreamOrder::StreamOrder, chunkFailed, chunkSubChunkResidency, evictFarthestSubChunk, evictForLoad, floorf, getRingColumn, loadSubChunkResult, platformMicros, platformYield, poolFreeCount, poolHalfFree, resEvictedLately, resEvictedTick, resSummaryStep, strcmp, streamOrderClass, streamOrderPrepare, streamRetryOneFailed, subchunkDistSq3D, worldFreeHeap, worldHalfCodecEnabled, worldHeapLowWarn, worldNowMs · **reads** active_cols_xz, active_sub_y, player, res_class_loads, res_features, stream_budget_cuts, stream_order_view, stream_retry_per_tick, world_chunks_frozen, world_fail_count, world_inline_pool_enabled, world_retry_next_ms · **writes** res_class_loads, stream_budget_cuts · **called by** update3DChunkStreaming
+- `update3DChunkStreaming` :2100 — **calls** platformMicros, poolFreeCount, resStreamTickEnd, update3DChunkStreamingImpl, worldNowMs, worldStallNote · **called by** handleCameraCommand, labLimits, update3DChunkStreamingTick
+- `update3DChunkStreamingTick` :2108 — **calls** update3DChunkStreaming · **called by** engineStepPhysics
+- `worldPoolWindowLimit` :2123 — **called by** menuPoolCapacity, resetPoolAndGrid, worldPlanViewDistance
+- `worldInternalAllocate` :2128 — **calls** malloc · **called by** tryAllocatePoolBuffer, worldAllocateWindow
+- `tryAllocatePoolBuffer` :2135 — **calls** free, worldFreeHeap, worldInternalAllocate · **reads** pool_display_reserve · **called by** resetPoolAndGrid
+- `worldWindowBytes` :2158 — **calls** worldHeightBanks · **reads** cfg · **called by** labChunkInspect, labLimits, labScene, memViewBuild, resetPoolAndGrid, worldApplyViewDistance, worldPlanViewDistance
+- `worldAllocateWindow` :2169 — **calls** browserWindowAllocate, worldInternalAllocate · **called by** resetPoolAndGrid
+- `worldFreeWindow` :2176 — **calls** browserWindowFree · **called by** resetPoolAndGrid, worldInstallWindow, worldReleaseWindow
+- `worldInstallWindow` :2183 — **calls** resGuardSync, worldFreeWindow, worldHeightBanks · **reads** cfg, window_bitmap_bytes, window_columns, world_window_banks, world_window_memory · **writes** res_col_sum, res_first_unknown, window_bitmap_bytes, window_columns, world_cols, world_cone, world_fail, world_window_banks, world_window_capacity, world_window_memory · **called by** resetPoolAndGrid
+- `worldReleaseWindow` :2196 — **calls** resGuardSync, worldFreeWindow · **reads** world_window_memory · **writes** res_col_sum, res_first_unknown, window_bitmap_bytes, window_columns, world_cols, world_cone, world_fail, world_window_capacity, world_window_memory · **called by** releaseWorldMemoryAfterSave
+- `worldApplyViewDistance` :2213 — **calls** activeMaxPoolSlots, memset, worldSetPoolPlacement, worldWindowBytes · **reads** res_features, res_first_unknown, window_bitmap_bytes · **writes** cfg, res_features, res_first_unknown_count, stream_order_view, world_requested_pool_slots · **called by** viewPrepareWorld
+- `worldPlanViewDistance` :2244 — **calls** WorldViewPlan::WorldViewPlan, activeMaxPoolSlots, resGuardBytesFor, worldHeightBanks, worldPoolWindowLimit, worldWindowBytes · **reads** cfg, res_features · **called by** viewDeviceResolution
+- `worldAllocationFailed` :2269 — **calls** poolResetFree · **reads** subchunk_pool · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram · **called by** resetPoolAndGrid
+- `resetPoolAndGrid` :2277 — **calls** 25: ChunkColumn::operator=, activeMaxPoolSlots, chunkFailResetAll, free, memset, platformFreeHeap, platformLog, platformLogImpl_P, poolResetFree, resGuardSync, resGuardSyncFor, resReset, tryAllocatePoolBuffer, validWorldHeight, worldAllocateWindow, worldAllocationFailed, worldFreeHeap, worldFreeWindow, worldHeightBanks, worldInstallWindow, worldPoolDiagReset, worldPoolWindowLimit, worldPsramFreeBytes, worldPsramLargestBlock, ... (query for all) · **reads** active_cols_xz, active_pool_slots, allocated_pool_capacity, browserPoolSlots, cfg, pool_display_reserve, pool_in_psram, subchunk_pool, window_columns, world_cols, world_pool_display_reserve_hook, world_pool_placement, world_region_log_seen, world_requested_pool_slots, world_window_banks, world_window_capacity, world_window_memory · **writes** active_cols_xz, active_pool_slots, active_sub_y, active_world_d, active_world_h, active_world_w, allocated_pool_capacity, pool_display_reserve, pool_in_psram, subchunk_pool, world_cols, world_region_log_next · **takes address** ChunkColumn::operator= · **indirect** via world_pool_display_reserve_hook · **called by** continueSavedWorld, handleCameraCommand, initNewWorld, labLimits, oled2::gameWorldBegin, worldRegrowPoolForSpawn
+- `worldRegrowPoolForSpawn` :2410 — **calls** free, platformLog, platformLogImpl_P, resetPoolAndGrid · **reads** active_pool_slots, cfg, spawn_preload_pool_short, subchunk_pool, world_pool_release_hook, world_requested_pool_slots · **writes** active_pool_slots, allocated_pool_capacity, pool_in_psram, subchunk_pool · **indirect** via world_pool_release_hook · **called by** worldPreloadSpawnWithRetry
+- `worldPreloadSpawnWithRetry` :2422 — **calls** platformLog, platformLogImpl_P, worldFreeHeap, worldPreloadSpawnArea, worldRegrowPoolForSpawn · **reads** active_pool_slots, spawn_preload_pool_short · **called by** continueSavedWorld, initNewWorld
+- `initNewWorld` :2432 — **calls** deleteSavedWorldSlot, floorf, generatorWaterLevel, platformLog, platformLogImpl_P, resetPoolAndGrid, saveFullWorldStateToFlash, terrainHeight, validWorldHeight, worldGetVoxel, worldPreloadSpawnWithRetry · **reads** active_world_d, active_world_h, active_world_w, cfg, fs_ready, generatorVersion, player · **writes** cfg, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, world_chunks_frozen, world_ignore_stored_regions · **called by** labScene, maNwStart, startWorldFromMenu
+- `continueSavedWorld` :2486 — **calls** EngineConfig::EngineConfig, EngineConfig::operator=, finishTallMetaRecovery, floorf, platformLog, platformLogImpl_P, readSavedWorldMeta, resetPoolAndGrid, saveConfig, worldPreloadSpawnWithRetry · **reads** active_cols_xz, cfg, generatorVersion, player, stream_offset_x, stream_offset_z, worldSeed · **writes** cfg, generatorVersion, player, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z, worldSeed, world_chunks_frozen · **takes address** EngineConfig::operator= · **called by** labScene, startWorldFromMenu, stopWorldFromMenu
+- `shiftWorldRingImpl` :2544 — **calls** __builtin_popcount, chunkColumnDirty, chunkFailDropColumn, getRingColumn, resNoteShift, saveColumnIfDirty, unloadSubChunk, worldNowMs · **reads** active_cols_xz, active_sub_y, res_shift_saves, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **writes** res_shift_saves, ring_origin_cx, ring_origin_cz, stream_offset_x, stream_offset_z · **called by** shiftWorldRing
+- `shiftWorldRing` :2585 — **calls** platformMicros, shiftWorldRingImpl, worldStallNote · **called by** engineStepPhysics
 
 ## `platforms/nosdk8266/littlefs/lfs_util.h` · 16 `#if` ranges not taken
 
@@ -2502,7 +2539,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `strncpy_P` :139 [esp8266] — **calls** pgm_read_byte · **called by** platformFlashCopy, vsnprintf_P
 - `strcmp_P` :145 [esp8266] — **calls** pgm_read_byte · **called by** platformStrcmpP
 - `vsnprintf_P` :151 [esp8266] — **calls** strncpy_P · **called by** Print::printf_P, deviceUiDrawTextfP, platformLogImpl_P, snprintf_P
-- `snprintf_P` :157 [esp8266] — **calls** __builtin_va_end, __builtin_va_start, vsnprintf_P · **called by** 104: MemRowList::bar, MemRowList::bytes, MinespcloneDiag::beginBoot, appLoop, applyWifiConfig, broadcastTelemetry, deleteSavedWorldSlot, deviceOledScreens::gameHud, deviceOledScreens::renderLogWindow, deviceOledScreens::renderScan, deviceOledScreens::renderSplash, displayDetect, drawSplashScreen, filesApiOp, filesApiOpStatus, filesApiStat, filesApiUpload, filesGate, filesServiceOps, getMetaFilePath, handleCameraCommand, logPx1FormatBytes, logPx1TableName, logconv::path, ... (query for all)
+- `snprintf_P` :157 [esp8266] — **calls** __builtin_va_end, __builtin_va_start, vsnprintf_P · **called by** 104: MemRowList::bar, MemRowList::bytes, MinespcloneDiag::beginBoot, appLoop, applyWifiConfig, broadcastTelemetry, deviceOledScreens::gameHud, deviceOledScreens::renderLogWindow, deviceOledScreens::renderScan, deviceOledScreens::renderSplash, displayDetect, drawSplashScreen, filesApiOp, filesApiOpStatus, filesApiStat, filesApiUpload, filesGate, filesServiceOps, finishTallMetaRecovery, getMetaFilePath, handleCameraCommand, logPx1FormatBytes, logPx1TableName, logconv::path, ... (query for all)
 - `nosdk_cpu_mhz` :199 (global) [esp8266] — **read by** NosdkESP::getCpuFreqMHz, delayMicroseconds, micros, millis
 - `noInterrupts` :216 [esp8266] — **called by** usbhost::begin
 - `interrupts` :217 [esp8266] — **called by** usbhost::begin

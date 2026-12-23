@@ -93,7 +93,7 @@ The test-image script modifies only a temporary copy, includes malloc/free/callo
 
 Keep #140 draft until current-format physical durability and target memory constraints have been reviewed. Optional yellow progress-map A/B scan still uses bank zero; it is disabled by default and has no effect on saved voxels.
 
-## VNEXT follow-up: deterministic LittleFS partial cuts
+## V64dm follow-up: deterministic LittleFS partial cuts
 
 Current-main V64dl integration preserves the bank-aware compressed-record accessor with full surface/binary/inline defaults. The [power-cut report](TALL_POWER_CUT.md) records 51/51 actual NoSDK espemu byte-prefix interruptions and cold recovery on 64/128-height disposable images. Physical board power loss and hardware resource validation still remain unmeasured.
 

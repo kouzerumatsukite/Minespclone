@@ -1,3 +1,8 @@
+# V64dm — Experimental 32, 64 and 128 block world heights
+**Timestamp:** 2026-12-23 10:53 WITA (UTC+08:00)
+Choose world height at creation; use height-sized metadata, bank-aware renderers and isolated tall save slots. Preserve 32-block saves and terrain. Host, WASM and ESP8266 NoSDK emulator checks; physical hardware still pending.
+Details: [V64dm_experimental-world-heights.md](version_history/V64dm_experimental-world-heights.md)
+
 # V64dl — Enable exact binary, inline and full surface storage by default
 **Timestamp:** 2026-12-23 10:26 WITA (UTC+08:00)
 Default new allocations to lossless full surface and sparse exceptions, ordinary binary and zero-pool-byte inline slabs; keep independent console controls and unchanged R55 saves.
