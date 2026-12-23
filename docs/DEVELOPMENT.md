@@ -30,6 +30,7 @@ Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 plan
 
 - [R64 write efficiency](SOL_R64_WRITE_EFFICIENCY.md) compares bounded bank delta replay with the frozen recovery prototype. The [LittleFS pilot](LUNA_BANKED_LFS_151.md) covers 512 interleaved edits.
 - [Bank-local R64 LittleFS pilot](LUNA_BANKED_LFS_151.md) passed independent emulated reboot checks. Full-length and physical power-cut validation remain pending.
+- [Append-only R64 checkpoint prototype](SOL_R64_EOF.md) has host fault coverage and a disposable NoSDK LittleFS image. Device comparisons are pending.
 - [R64 storage benchmark](LUNA_R64_BENCHMARK.md) compares the pinned R55 store with isolated R64 prototypes. R55 remains the production default pending device measurements.
 
 - Adaptive view distance engine foundation is implemented on the host.
