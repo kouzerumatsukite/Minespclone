@@ -1,3 +1,8 @@
+# V64du — Default aligned R55 checkpoints for new tall-world dirty logs
+**Timestamp:** 2026-12-23 17:06 WITA (UTC+08:00)
+Adaptive 4 KiB checkpoint indexes cut measured cold lookup time from 33.56 to 12.18 ms; append time increased 13.9%.
+Details: [V64du_r55-segment-checkpoints.md](version_history/V64du_r55-segment-checkpoints.md)
+
 # V64dt — Default R55 idle-timeout save batching
 **Timestamp:** 2026-12-23 16:56 WITA (UTC+08:00)
 Default 2 s idle and 10 s maximum drain-start scheduler; controlled NoSDK ESPemu continuous four-slab writes fell 68.6%, but paused four-slab writes rose 16.9%.
