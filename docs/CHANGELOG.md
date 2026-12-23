@@ -1,3 +1,8 @@
+# V64ds — Archive unmerged research evidence and benchmark history
+**Timestamp:** 2026-12-23 14:18 WITA (UTC+08:00)
+Preserve exact evidence from 25 unmerged refs, including benchmark CSVs, reports, test harnesses, historical revisions and verified provenance; no runtime change. Protect archived bytes from version-placeholder rewriting.
+Details: [V64ds_research-evidence-archive.md](version_history/V64ds_research-evidence-archive.md)
+
 # V64dr — Research Y-Sweep proven-air 32-cube region jumps
 **Timestamp:** 2026-12-23 13:58 WITA (UTC+08:00)
 Opt-in 32-cube air-region skipping with exact pixel and unknown-demand parity and actual ESPemu NoSDK timings; production defaults unchanged.

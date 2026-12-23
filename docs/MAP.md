@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-23 13:59:34 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `a1cb17373942` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-23 14:18:41 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `aec5795c6ce8` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -104,8 +104,8 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `tests/ui/ui_harness.cpp` | 22093 | 326 | Host characterization test for the TFT menu: compiles the real ESP8266 firmware headers against mocks, snapshots every page (labels, values, description IDs), Select/adjust results and cursor wrap, and smoke-renders each page. |
 | `tests/ui/run.sh` | 12869 | 155 | Builds and runs the UI harness; compares with tests/ui/golden/menu_snapshot.txt (--update rewrites it). |
 | `tools/paths.py` | 358 | 11 | Repository-relative firmware directory and version header for tools and workflows. |
-| `tools/release_bump.py` | 9935 | 255 | Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml. |
-| `tests/cpp/release_bump_test.sh` | 4439 | 68 | Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments). |
+| `tools/release_bump.py` | 10030 | 256 | Assigns version IDs to merged changelog fragments (docs/changes/*.md): CHANGELOG entry, version_history note, MINESPCLONE_VERSION, DEVELOPMENT.md header, VNEXT placeholder; --check / --dry-run. Run by .github/workflows/version-bump.yml. |
+| `tests/cpp/release_bump_test.sh` | 4841 | 73 | Host test for tools/release_bump.py on a scratch copy (ID sequence, two fragments, version override, bad fragments). |
 | `docs/changes/README.md` | 2683 | 54 | Changelog fragment format: PRs add docs/changes/<name>.md instead of bumping the version. |
 | `tests/ui/web_routes_test.cpp` | 3454 | 48 | Host test: real initWifiAndWebSocket() registers all routes behind one handler; methods, 404s, trailing slash. |
 | `tests/cpp/route_table_test.cpp` | 1619 | 33 | Native test for the compact route table (route_table.h). |
