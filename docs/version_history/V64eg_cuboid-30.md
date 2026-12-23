@@ -1,7 +1,7 @@
----
-title: Explore 30-byte cuboid records
-summary: Documented a six-cuboid layout with 4×4 skipping, alternative encodings and flipped-coordinate extrusion. Checked the byte budgets and doorway example.
----
+# V64eg — Explore 30-byte cuboid records
+
+**Timestamp:** 2026-12-24 01:28 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 The research note in docs/CUBOID_30.md outlines how to compare exact cuboid records against existing storage at equal RAM.
 
 ## Validation

@@ -1,3 +1,13 @@
+# V64eh — Bare-metal 80 MHz flash clock sets the missing IO_MUX bit
+**Timestamp:** 2026-12-24 01:28 WITA (UTC+08:00)
+nosdk8266 and nonos8266 now set IO_MUX bit 8 with the 80 MHz SPI0 clock (and clear it for 40 MHz); without it every flash read returned garbage on a real board and nosdk8266 crashed at its first flash instruction.
+Details: [V64eh_nosdk-flash-80mhz.md](version_history/V64eh_nosdk-flash-80mhz.md)
+
+# V64eg — Explore 30-byte cuboid records
+**Timestamp:** 2026-12-24 01:28 WITA (UTC+08:00)
+Documented a six-cuboid layout with 4×4 skipping, alternative encodings and flipped-coordinate extrusion. Checked the byte budgets and doorway example.
+Details: [V64eg_cuboid-30.md](version_history/V64eg_cuboid-30.md)
+
 # V64ef — Real-board power-cut test image for R55 and R6E1
 **Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
 Test-only nosdk8266 image that checks R55 and R6E1 against an independent raw-flash log of acknowledged edits while power is pulled; emulator chains passed, planted lost edits caught; first real-board boots all passed.

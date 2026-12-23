@@ -1,7 +1,7 @@
----
-title: Bare-metal 80 MHz flash clock sets the missing IO_MUX bit
-summary: nosdk8266 and nonos8266 now set IO_MUX bit 8 with the 80 MHz SPI0 clock (and clear it for 40 MHz); without it every flash read returned garbage on a real board and nosdk8266 crashed at its first flash instruction.
----
+# V64eh — Bare-metal 80 MHz flash clock sets the missing IO_MUX bit
+
+**Timestamp:** 2026-12-24 01:28 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 `FLASH_MHZ=80` (the default since V64ad) wrote only SPI0 CLOCK = `0x80000000`. The ESP8266 also needs IO_MUX
 `0x60000800` bit 8 (`SPI0_CLK_EQU_SYSCLK`), which Espressif's `esp_spi_flash_init()` sets for 80 MHz and clears for
 every other divider. `nosdk_set_flash_clock()` and `nonos_set_flash_clock()` now do the same. `FLASH_MHZ` below 40 still

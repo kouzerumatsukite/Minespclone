@@ -313,7 +313,7 @@ static void __attribute__((section(".iram.text"))) nosdk_init_clocks(void) {
 static void __attribute__((section(".iram.text"), noinline)) nosdk_set_flash_clock(void) {
 #if FLASH_MHZ >= 40
   volatile uint32_t* const spi0_clock = (volatile uint32_t*)0x60000218;  // SPI0 base 0x60000200 + 0x18
-  // VNEXT: SPI0_CLK_EQU_SYSCLK. At 80 MHz the pin clock needs this bit too, or every flash read returns garbage
+  // V64eh: SPI0_CLK_EQU_SYSCLK. At 80 MHz the pin clock needs this bit too, or every flash read returns garbage
   // (seen on a real board); Espressif's esp_spi_flash_init() sets it for 80 MHz and clears it for every divider.
   volatile uint32_t* const io_mux_conf = (volatile uint32_t*)0x60000800;
 #if FLASH_MHZ >= 80
