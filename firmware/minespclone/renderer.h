@@ -69,6 +69,10 @@ static constexpr uint8_t atlasCactusTopPixel(unsigned x, unsigned y) {
   return atlasEdge(x, y) ? 27 :
          (x < 3 || x > 12 || y < 3 || y > 12) ? 28 : ((hash2d(x, y, 91) & 7U) == 0 ? 10 : 29);
 }
+// ID 11 replaces the old placeable cloud block; sky clouds retain their own palette.
+static constexpr uint8_t atlasLavaPixel(unsigned x, unsigned y) {
+  return ((x + 2U*y + (hash2d(x/2U,y/2U,117) & 3U)) & 7U) < 3U ? 31 : 30;
+}
 static constexpr uint8_t atlasSidePixel(unsigned block, unsigned x, unsigned y) {
   return block == BLOCK_AIR ? 24 :
          block == BLOCK_BEDROCK ? ((hash2d(x, y, 42) & 3U) == 0 ? 0 : ((hash2d(x, y, 42) & 1U) ? 1 : 2)) :
@@ -81,7 +85,7 @@ static constexpr uint8_t atlasSidePixel(unsigned block, unsigned x, unsigned y) 
          block == BLOCK_LEAVES ? ((hash2d(x, y, 42) & 3U) == 0 ? 15 : ((hash2d(x, y, 42) & 1U) ? 16 : 17)) :
          block == BLOCK_COBBLESTONE ? (((y % 4U) == 0 || ((x + (y / 4U) * 3U) % 5U) == 0) ? 2 : ((hash2d(x, y, 42) & 1U) ? 18 : 19)) :
          block == BLOCK_PLANKS ? (((y % 4U) == 0 || x == ((y / 4U) * 7U) % 16U) ? 13 : ((hash2d(x, y, 42) & 1U) ? 20 : 21)) :
-         block == BLOCK_CLOUD ? (y > 11 ? 22 : 23) :
+         block == BLOCK_LAVA ? atlasLavaPixel(x, y) :
          block == BLOCK_SNOW ? ((hash2d(x, y, 42) & 7U) == 0 ? 22 : 26) :
          block == BLOCK_ICE ? ((hash2d(x, y, 42) & 3U) == 0 ? 25 : 24) :
          block == BLOCK_GLASS ? atlasGlassPixel(x, y) :
@@ -91,7 +95,7 @@ static constexpr uint8_t atlasTopPixel(unsigned block, unsigned x, unsigned y) {
   return block == BLOCK_GRASS ? atlasGrassGreen(x, y) :
          block == BLOCK_DIRT ? atlasDirtBase(x, y) :
          block == BLOCK_WOOD ? atlasWoodTopPixel(x, y) :
-         block == BLOCK_CLOUD ? 23 :
+         block == BLOCK_LAVA ? atlasLavaPixel(x, y) :
          block == BLOCK_CACTUS ? atlasCactusTopPixel(x, y) :
          block == BLOCK_BEDROCK || block == BLOCK_STONE || block == BLOCK_SAND ||
          block == BLOCK_WATER || block == BLOCK_LEAVES || block == BLOCK_COBBLESTONE ||
@@ -214,9 +218,17 @@ static inline __attribute__((always_inline)) uint8_t texelRead(unsigned block, b
   return (uint8_t)(w >> ((texel & 3U) << 3));
 }
 #include "render_output.h"
+// Global visual mode; no voxel or chunk lighting storage.
+static bool sky_night_mode = false;
+static inline uint16_t nightSkyColor(int32_t slope) {
+  return slope > 7500 ? uint16_t(0x08C6) : uint16_t(0x21CB);
+}
+static inline uint16_t skyColor(int32_t slope) {
+  return sky_night_mode ? nightSkyColor(slope) : palette_lut[0][slope > 7500 ? 24 : 25];
+}
 // Sky colour for a ray that leaves the world; non-texture output modes use black.
 static inline uint16_t renderSky(int32_t slope) {
-  return render_style == RS_TEXTURE ? palette_lut[0][slope > 7500 ? 24 : 25] : (uint16_t)0;
+  return render_style == RS_TEXTURE ? skyColor(slope) : (uint16_t)0;
 }
 
 // V63hr: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
@@ -265,20 +277,22 @@ static constexpr CloudMap cloud_map ENGINE_FLASH = makeCloudMap(typename AtlasMa
 enum : uint8_t { CLOUD_FACE_FLAT = 0, CLOUD_FACE_UNDER = 1, CLOUD_FACE_X = 2, CLOUD_FACE_Z = 3 };
 static constexpr int cloud_face_shade[4] = { 256, 206, 238, 224 };
 static constexpr uint8_t base_rgb_cloud[3][3] = { { 242, 245, 249 }, { 135, 206, 250 }, { 186, 230, 253 } };   // base_rgb 23, 24, 25
+static constexpr uint8_t night_rgb_cloud[3][3] = { { 89, 112, 147 }, { 8, 24, 48 }, { 32, 56, 88 } };
 static constexpr uint32_t cloudRgb565(int r, int g, int b) {
   return ((uint32_t)(r & 0xF8) << 8) | ((uint32_t)(g & 0xFC) << 3) | ((uint32_t)b >> 3);
 }
-static constexpr int cloudChannel(int face, int sky, int step, int ch) {
-  return ((((int)base_rgb_cloud[0][ch] * cloud_face_shade[face]) >> 8) * (8 - step) + (int)base_rgb_cloud[1 + sky][ch] * step) >> 3;
+static constexpr int cloudChannel(int face, int sky, int step, int ch, bool night=false) {
+  return ((((int)(night ? night_rgb_cloud[0][ch] : base_rgb_cloud[0][ch]) * cloud_face_shade[face]) >> 8) * (8 - step) + (int)(night ? night_rgb_cloud[1 + sky][ch] : base_rgb_cloud[1 + sky][ch]) * step) >> 3;
 }
-static constexpr uint32_t cloudFadeEntry(int i) {   // i = face * 16 + sky * 8 + step
-  return cloudRgb565(cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 0), cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 1),
-                     cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 2));
+static constexpr uint32_t cloudFadeEntry(int i, bool night=false) {   // i = face * 16 + sky * 8 + step
+  return cloudRgb565(cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 0, night), cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 1, night),
+                     cloudChannel(i >> 4, (i >> 3) & 1, i & 7, 2, night));
 }
 struct CloudFade { uint32_t c[64]; };
 template<size_t... I>
-static constexpr CloudFade makeCloudFade(AtlasIndexSequence<I...>) { return CloudFade{{cloudFadeEntry(int(I))...}}; }
+static constexpr CloudFade makeCloudFade(AtlasIndexSequence<I...>, bool night=false) { return CloudFade{{cloudFadeEntry(int(I),night)...}}; }
 static constexpr CloudFade cloud_fade ENGINE_FLASH = makeCloudFade(typename AtlasMakeIndexSequence<64>::type());
+static constexpr CloudFade night_cloud_fade ENGINE_FLASH = makeCloudFade(typename AtlasMakeIndexSequence<64>::type(), true);
 static int32_t cloud_row_t = 0;     // HDDA: ray parameter to the layer for the row being traced, 0 = none
 static int32_t cloud_thick_t = 0;   // Fancy: ray parameter across the slab for the latest cloudRayT (Q8)
 static int32_t cloud_origin_x = 0, cloud_origin_z = 0;   // world anchor (stream offset mod 128 blocks), Q20
@@ -317,9 +331,16 @@ static __attribute__((noinline)) int32_t cloudRayT(int32_t eyeY, int32_t dy, uin
 static inline __attribute__((always_inline)) bool cloudCell(int32_t cx, int32_t cz) {
   return (platformReadWord(&cloud_map.rows[cz & 31]) >> (cx & 31)) & 1u;
 }
+// Arduino ESP8266 has almost no IRAM headroom. Keep a single flash copy of
+// this day/night fade lookup rather than inlining it in every tier-1 cloud
+// path. NoSDK/nonos retain the inlined implementation.
+#if defined(ESP8266) && MINESPCLONE_IRAM_TIER == 1
+static __attribute__((noinline)) uint16_t cloudShade(int face, int32_t t, int32_t slope) {
+#else
 static inline __attribute__((always_inline)) uint16_t cloudShade(int face, int32_t t, int32_t slope) {
+#endif
   const int32_t near = CLOUD_NEAR << 8;
-  return (uint16_t)platformReadWord(&cloud_fade.c[face * 16 + (slope > 7500 ? 0 : 8) + (t <= near ? 0 : (t - near) >> 11)]);
+  return (uint16_t)platformReadWord(&(sky_night_mode ? night_cloud_fade : cloud_fade).c[face * 16 + (slope > 7500 ? 0 : 8) + (t <= near ? 0 : (t - near) >> 11)]);
 }
 // Fancy: (x, z) is where the ray enters the slab's bottom face (Q20). Walk the 4x4-block cells the ray crosses on
 // its way to the top face; the first cloud cell gives its underside (entry cell) or the side the ray came through.
@@ -413,7 +434,7 @@ static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
 // V63hj: natural, less saturated texture colours (owner: the old ones looked weird). Index roles: 0-2 bedrock,
 // 2-3 stone, 4-5 dirt, 6-8 grass, 9-10 sand, 11-12 water, 13-14 bark (13 also wood rings / plank seams), 15-17 leaves,
 // 18-19 cobblestone, 20-21 wood top / planks, 22-23 cloud, 24-25 sky (and ice), 26 snow, 27-29 cactus (V63hk: groove,
-// body, ridge; a cooler green than leaves), 30-31 unused by textures. Glass reuses 22 (frame), 25 (pane), 26 (glints).
+// body, ridge; a cooler green than leaves), 30-31 lava. Glass reuses 22 (frame), 25 (pane), 26 (glints).
 static constexpr uint8_t base_rgb[32][3] = {
     {  40,  40,  44 }, {  62,  62,  66 }, {  96,  96,  98 }, { 126, 126, 126 },
     { 106,  76,  50 }, { 132,  95,  63 }, {  74, 118,  44 }, {  94, 144,  54 },
@@ -422,25 +443,36 @@ static constexpr uint8_t base_rgb[32][3] = {
     {  58, 110,  44 }, {  78, 130,  54 }, { 116, 116, 114 }, { 140, 140, 136 },
     { 172, 138,  88 }, { 190, 156, 104 }, { 222, 228, 234 }, { 242, 245, 249 },
     { 135, 206, 250 }, { 186, 230, 253 }, { 248, 250, 252 }, {  36,  84,  56 },
-    {  52, 110,  70 }, {  74, 136,  88 }, {  16, 185, 129 }, { 244,  63,  94 },
+    {  52, 110,  70 }, {  74, 136,  88 }, { 220,  54,  12 }, { 255, 174,  28 },
   };
 
 static_assert(base_rgb[23][0] == base_rgb_cloud[0][0] && base_rgb[23][1] == base_rgb_cloud[0][1] && base_rgb[23][2] == base_rgb_cloud[0][2] &&
               base_rgb[24][0] == base_rgb_cloud[1][0] && base_rgb[24][2] == base_rgb_cloud[1][2] &&
               base_rgb[25][0] == base_rgb_cloud[2][0] && base_rgb[25][2] == base_rgb_cloud[2][2], "cloud colours follow base_rgb");
 
-static void initTexturesAndPalette() {
-  texelCacheApply();   // V63ht: allocate the texture cache (Render > Texture Cache)
-  texelCacheReset();
+// Apply day/night once when the mode changes, rather than in every ray's
+// hot shading path. Palette IDs/cache entries and lava brightness are unchanged.
+static void rebuildRenderPalette() {
   const uint8_t shade_mul[4] = { 255, 210, 174, 134 };
   for (int s = 0; s < 4; s++) {
     for (int c = 0; c < 32; c++) {
       uint8_t r = (uint16_t(base_rgb[c][0]) * shade_mul[s]) >> 8;
       uint8_t g = (uint16_t(base_rgb[c][1]) * shade_mul[s]) >> 8;
       uint8_t b = (uint16_t(base_rgb[c][2]) * shade_mul[s]) >> 8;
-      palette_lut[s][c] = rgb565(r, g, b);
+      const uint16_t color = rgb565(r, g, b);
+      palette_lut[s][c] = sky_night_mode && c < 30 ? uint16_t((color & 0xF7DEu) >> 1) : color;
     }
   }
+}
+static void setSkyNight(bool night) {
+  if (sky_night_mode == night) return;
+  sky_night_mode = night;
+  rebuildRenderPalette();
+}
+static void initTexturesAndPalette() {
+  texelCacheApply();   // V63ht: allocate the texture cache (Render > Texture Cache)
+  texelCacheReset();
+  rebuildRenderPalette();
 }
 
 // ============================================================================
@@ -601,7 +633,7 @@ static inline uint16_t IRAM_TIER2 blendSkyFog(uint16_t color, int32_t t, int32_t
   const int32_t start = end >> 2;
   const int32_t d = t >> FP_SHIFT;
   if (d <= start) return color;
-  const uint16_t sky = palette_lut[0][slope > 7500 ? 24 : 25];
+  const uint16_t sky = skyColor(slope);
   if (d >= end) return sky;
   const unsigned span = (unsigned)(end - start);
   const unsigned progress = (unsigned)(d - start) << 3;
@@ -1561,6 +1593,9 @@ struct PlaneEdgeHistory {
   }
 };
 static PlaneEdgeHistory planeEdgeHistory;
+// Browser-only comparison: uncached, packet-local (fixed 16 lanes in the
+// lab UI), or shared row + revision-checked persistent left edge (default).
+static uint8_t planeHostCacheMode=2;
 
 static inline uint64_t planeEdgeRevision(int x,int y,int z,PoolSlot &resLast) {
   if(unsigned(y)>=unsigned(active_world_h)) return 2;
@@ -1571,7 +1606,11 @@ static inline uint64_t planeEdgeRevision(int x,int y,int z,PoolSlot &resLast) {
   const PoolSlot slot=chunkSlot(col,sy);
   // A proof reused across frames must still keep the current slot marked seen.
   if(slot!=resLast) {resLast=slot;resTouchSlot(slot);}
-  return planeSlotRevision[slot];
+  // Binary siblings share one slot revision but hold different voxels.
+  // After a ring remap they can occupy the same local proof key. Include
+  // the format/half tag, leaving the high bit for inline references.
+  const uint64_t revision=planeSlotRevision[slot];
+  return revision && revision<(UINT64_C(1)<<61) ? (revision<<2)|chunkBinaryTag(col,sy) : 0;
 }
 #endif
 
@@ -1673,7 +1712,7 @@ static bool preparePlaneLanesAoS(unsigned width) {
 }
 
 static void releasePlaneLanes(){releasePlaneLanesSoA();releasePlaneLanesAoS();}
-static bool preparePlaneLanes(unsigned w){if(renderer_mode==3){releasePlaneLanesSoA();return preparePlaneLanesAoS(w);}releasePlaneLanesAoS();return preparePlaneLanesSoA(w);}
+static bool preparePlaneLanes(unsigned w){if(renderer_mode==3 || renderer_mode==4){releasePlaneLanesSoA();return preparePlaneLanesAoS(w);}releasePlaneLanesAoS();return preparePlaneLanesSoA(w);}
 // Multiword scheduler; one word for <=32 lanes.
 template<unsigned N> struct PlaneMask {
  uint32_t w[N]={};
@@ -1712,7 +1751,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 
   PlaneCacheWord cache[8];
 #if defined(ENGINE_BROWSER_LIMITS)
-  const bool carry=N<4 && width<SCREEN_W;
+  const bool localCache=planeHostCacheMode!=0;
+  const bool sharedCache=planeHostCacheMode==2;
+  const bool carry=sharedCache && N<4 && width<SCREEN_W;
 #endif
 #if PLANE_CACHE_STATS
   uint32_t hits=0, misses=0;
@@ -1791,6 +1832,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
+#if defined(ENGINE_BROWSER_LIMITS)
+        if(localCache)
+#endif
         memset(cache,0xff,sizeof(cache));
         uint8_t yieldCounter=0;
         while(pending && (unsigned)m<boundM) {
@@ -1807,7 +1851,7 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
             }
             LAB_NATIVE_SELECT(base+i,py);
 #if defined(ENGINE_BROWSER_LIMITS)
-            const bool firstColumn=base+i==0;
+            const bool firstColumn=sharedCache && base+i==0;
 #endif
             int laneM=m;
             LAB_PLANE_TRACE_EVENT(14,xm?m:lanes.n[i],lanes.y[i],xm?lanes.n[i]:m,lanes.t[i],m,lanes.t[i],g);
@@ -1818,8 +1862,11 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
               const PlaneCacheWord key=planeVoxelKey(m,lanes.n[i],y);
               const unsigned index=(unsigned(lanes.n[i])*5U+unsigned(y))&7U;
 #if defined(ENGINE_BROWSER_LIMITS)
-              PlaneCacheWord entry=cache[index];
-              bool hit=(entry & ~PLANE_MATERIAL_MASK)==key;
+              // Off still computes an aligned cube and jumps over it, but
+              // does not retain that proof for another occupancy query.
+              if(!localCache) emptySize=0;
+              PlaneCacheWord entry=localCache?cache[index]:0;
+              bool hit=localCache && (entry & ~PLANE_MATERIAL_MASK)==key;
               bool empty=false;
               uint64_t edgeRevision=0;
               if(!hit) {
@@ -1861,6 +1908,10 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
                 if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,lanes.t[i],emptySize,lanes.t[i],0);}
                 bool residentRecord=false;
                 if(!empty) {
+#if defined(ENGINE_BROWSER_LIMITS)
+                  if(!localCache) col=&getRingColumn(x>>3,z>>3);
+                  else
+#endif
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   residentRecord=unsigned(y)<unsigned(active_world_h)&&chunkNonempty(*col,y>>3);
                   LAB_COUNT(3);
@@ -1884,6 +1935,9 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 #endif
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
+#if defined(ENGINE_BROWSER_LIMITS)
+                if(localCache)
+#endif
                 cache[index]=key|block;
               }
               if(block) {
@@ -2055,7 +2109,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 
   PlaneCacheWord cache[8];
 #if defined(ENGINE_BROWSER_LIMITS)
-  const bool carry=N<4 && width<SCREEN_W;
+  const bool localCache=planeHostCacheMode!=0;
+  const bool sharedCache=planeHostCacheMode==2;
+  const bool carry=sharedCache && N<4 && width<SCREEN_W;
 #endif
 #if PLANE_CACHE_STATS
   uint32_t hits=0, misses=0;
@@ -2135,6 +2191,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
         int emptyX=-1,emptyY=-1,emptyZ=-1,emptySize=0;
         bool emptyUnknown=false; PoolSlot resLast=INVALID_SLOT;   // V64a: the cached empty cube is unloaded space
         // Major/minor orientation is group-local; reset before any group reuse.
+#if defined(ENGINE_BROWSER_LIMITS)
+        if(localCache)
+#endif
         memset(cache,0xff,sizeof(cache));
         uint8_t yieldCounter=0;
         while(pending && (unsigned)m<boundM) {
@@ -2152,7 +2211,7 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
             }
             LAB_NATIVE_SELECT(base+i,py);
 #if defined(ENGINE_BROWSER_LIMITS)
-            const bool firstColumn=base+i==0;
+            const bool firstColumn=sharedCache && base+i==0;
 #endif
             int laneM=m;
             LAB_PLANE_TRACE_EVENT(14,xm?m:a.n,a.y,xm?a.n:m,a.t,m,a.t,g);
@@ -2163,8 +2222,11 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
               const PlaneCacheWord key=planeVoxelKey(m,a.n,y);
               const unsigned index=(unsigned(a.n)*5U+unsigned(y))&7U;
 #if defined(ENGINE_BROWSER_LIMITS)
-              PlaneCacheWord entry=cache[index];
-              bool hit=(entry & ~PLANE_MATERIAL_MASK)==key;
+              // Off still computes an aligned cube and jumps over it, but
+              // does not retain that proof for another occupancy query.
+              if(!localCache) emptySize=0;
+              PlaneCacheWord entry=localCache?cache[index]:0;
+              bool hit=localCache && (entry & ~PLANE_MATERIAL_MASK)==key;
               bool empty=false;
               uint64_t edgeRevision=0;
               if(!hit) {
@@ -2206,6 +2268,10 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                 if(empty){LAB_COUNT(9);LAB_PLANE_TRACE_EVENT(12,x,y,z,a.t,emptySize,a.t,0);}
                 bool residentRecord=false;
                 if(!empty) {
+#if defined(ENGINE_BROWSER_LIMITS)
+                  if(!localCache) col=&getRingColumn(x>>3,z>>3);
+                  else
+#endif
                   if(cachedX!=(x>>3)||cachedZ!=(z>>3)) {cachedX=x>>3;cachedZ=z>>3;col=&getRingColumn(cachedX,cachedZ);}
                   residentRecord=unsigned(y)<unsigned(active_world_h)&&chunkNonempty(*col,y>>3);
                   LAB_COUNT(3);
@@ -2229,6 +2295,9 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 #endif
                 }
                 if(sweep_diagnostics && !empty && !block) ++sweep_stats.fine_cells;
+#if defined(ENGINE_BROWSER_LIMITS)
+                if(localCache)
+#endif
                 cache[index]=key|block;
               }
               if(block) {
@@ -2391,6 +2460,8 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
 }
 
 
+#include "renderer_hsweep.h"
+
 static void engineRenderViewport() {
   resFrameBegin();   // V64a (R0)
   cloudFrameSetup();   // V63hr: clouds anchored to world coordinates
@@ -2436,7 +2507,9 @@ static void engineRenderViewport() {
   else
     MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_GAME_RENDER_HDDA);
 
-  if (renderer_mode >= 2) {
+  if (renderer_mode == 4) {
+    renderHorizontalSweep(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
+  } else if (renderer_mode >= 2) {
     if (renderer_mode==2) {
       if (plane_width<=32) renderPlaneSweepSoA<true,1>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);
       else if (plane_width<=64) renderPlaneSweepSoA<true,2>(eyeX,eyeY,eyeZ,fwdX,fwdY,fwdZ,rightStepX,rightStepZ,upStepX,upStepY,upStepZ);

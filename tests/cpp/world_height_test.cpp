@@ -11,7 +11,7 @@ static auto namespaceSnapshot(const char* prefix) {
 }
 static void initHeight(int h,int slot) {
   setDefaultConfig(); cfg.world_h=h;cfg.world_slot=slot;cfg.cols_xz=5;cfg.max_pool_slots=96;
-  worldSeed=0x12345678;generatorVersion=CURRENT_GENERATOR;
+  worldSeed=0x12345678;generatorVersion=8;
   fs_ready=true;testHeap=1000000;failAt=-1;mutation=0;regionstore::invalidateCache();
   assert(initNewWorld());assert(active_world_h==h&&active_sub_y==h/8);
   assert(cfg.world_slot==slot%3+(h==32?0:3));
@@ -67,7 +67,7 @@ static RawSubChunk generated(int x,int z,int sy,int h){
   return r;
 }
 static void treeWitness(){
-  applyWorldPreset(1);worldSeed=2;generatorVersion=CURRENT_GENERATOR;
+  applyWorldPreset(1);worldSeed=2;generatorVersion=8;
   for(int z=-1064;z<=-1048;z+=8)for(int x=-680;x<=-664;x+=8){
     for(int sy=0;sy<4;++sy){auto a=generated(x,z,sy,32);
       for(int h:{64,128}){auto b=generated(x,z,sy,h);assert(!memcmp(a.voxels,b.voxels,256));}}
@@ -84,16 +84,16 @@ static void frameAt(int y) {
   player.x=20.5f;player.z=20.5f;player.y=float(y)-1.62f;player.yaw=0;player.pitch=0;
   cfg.interlaced_lcd=false;cfg.fog_enabled=false;cfg.show_crosshair=false;plane_width=16;
   for(int fog:{0,1}){
-    unknown_fog=fog;uint32_t h[4]={};uint16_t center[4]={};
-    for(int mode=0;mode<4;++mode){
+    unknown_fog=fog;uint32_t h[5]={};uint16_t center[5]={};
+    for(int mode=0;mode<5;++mode){
       renderer_mode=mode;vertical_sweep=mode==1;
       if(mode>=2)assert(preparePlaneLanes(16));
       memset(framebuffer,0,sizeof framebuffer);engineRenderViewport();h[mode]=checksum();center[mode]=framebuffer[56*128+64];
       // Centre sees the wall, not the sky; the two Plane layouts agree exactly.
       printf("[HEIGHT] y=%d fog=%d renderer=%d frame=%08x center=%04x\n",y,fog,mode,h[mode],framebuffer[56*128+64]);
     }
-    assert(h[2]==h[3]); assert(h[0]==h[2]);
-    assert(center[0]==center[1]&&center[0]==center[2]&&center[0]==center[3]);
+    assert(h[2]==h[3]); assert(h[0]==h[2]); assert(h[0]==h[4]);
+    assert(center[0]==center[1]&&center[0]==center[2]&&center[0]==center[3]&&center[0]==center[4]);
     assert(center[0]!=renderSky(0));
   }
   unknown_fog=false;
@@ -106,6 +106,79 @@ static void frameAt(int y) {
   engineStepPhysics(0.1f,worldNowMs(),1.0f,0,false,false,false,false);
   assert(player.x<23.0f);world_chunks_frozen=false;
 }
+static void checkTallSliceIdentity() {
+  assert(active_world_h==128);
+  world_binary_pool_enabled=true;world_inline_pool_enabled=true;
+  const int cx=1,cz=0,x=8,z=0;
+  // Same local Y in distinct banks, each with different occupancy.
+  for(int layer:{4,8,12})loadLayer(cx,layer,cz);
+  assert(worldSetVoxel(x,32,z,BLOCK_STONE));
+  assert(worldSetVoxel(x+1,64,z,BLOCK_GLASS));
+  for(int a=0;a<8;++a)for(int b=0;b<8;++b)
+    assert(worldSetVoxel(x+a,96,z+b,BLOCK_PLANKS));
+  auto &c=getRingColumn(cx,cz);
+  assert(chunkBinaryTag(c,4)!=0&&chunkBinaryTag(c,4)!=3);
+  assert(chunkBinaryTag(c,8)!=0&&chunkBinaryTag(c,8)!=3);
+  assert(chunkInline(c,12));
+  auto check=[&](int y,unsigned expected){
+    const uint32_t key=(uint32_t(y)<<16)|(uint32_t(cz)<<8)|cx;
+    HSTile a={},b={};hsBuildTile(a,key,cx,cz,y);(void)hsReuseEdge(b,key,cx,cz,y);
+    assert(hsRowMask(a,0)==expected&&hsRowMask(b,0)==expected);
+  };
+  for(int i=0;i<2;++i){check(32,1);check(64,2);check(96,255);}
+  assert(worldSetVoxel(x,32,z,BLOCK_AIR));check(32,0);check(64,2);check(96,255);
+  assert(worldSetVoxel(x,96,z,BLOCK_AIR));check(96,254);check(64,2);
+  // Exact surface + sparse exceptions in a nonzero bank use the bank-aware
+  // slot accessor too; a fourth material remains exact after an in-place edit.
+  loadLayer(cx,10,cz);
+  for(int dz=0;dz<8;++dz)for(int dx=0;dx<8;++dx){
+    assert(worldSetVoxel(x+dx,80,z+dz,BLOCK_STONE));
+    assert(worldSetVoxel(x+dx,81,z+dz,BLOCK_GRASS));
+  }
+  assert(chunkBinaryTag(c,10)!=0&&chunkBinaryTag(c,10)!=3);
+  assert(chunkBinary(c,10).mode&128);
+  assert(worldSetVoxel(x,80,z,BLOCK_DIRT));
+  assert(surfacePoolCount(chunkBinary(c,10))==1);
+  for(int dz=0;dz<8;++dz)for(int dx=0;dx<8;++dx){
+    assert(chunkVoxel(c,10,dx,0,dz)==(dx||dz?BLOCK_STONE:BLOCK_DIRT));
+    assert(chunkVoxel(c,10,dx,1,dz)==BLOCK_GRASS);
+  }
+  world_binary_pool_enabled=false;world_inline_pool_enabled=false;world_surface_cap=-1;
+}
+static void checkPoolPressure(int h) {
+  const int sy=h/8-1,x=32,z=32,cx=x/8,cz=z/8,y=sy*8;
+  // An empty upper slab is known air, not a hidden allocation.
+  loadLayer(cx,sy,cz);
+  assert(!chunkNonempty(getRingColumn(cx,cz),sy));
+  loadLayer(3,sy,3);
+  assert(worldSetVoxel(24,y,24,BLOCK_GLASS));
+  auto &dirty=getRingColumn(3,3);
+  assert(chunkDirty(dirty,sy));
+  std::vector<PoolSlot> held;
+  for(PoolSlot q=poolTake();q!=INVALID_SLOT;q=poolTake())held.push_back(q);
+  assert(poolFreeCount()==0 && !held.empty());
+  assert(!worldSetVoxel(x,y,z,BLOCK_PLANKS));
+  assert(worldGetVoxel(x,y,z)==BLOCK_AIR && !chunkDirty(getRingColumn(cx,cz),sy));
+  // Fail the actual overlay mutation under full-pool pressure: a dirty slab
+  // cannot be evicted and its acknowledged in-memory material must survive.
+  failAt=0;mutation=0;assert(!saveColumnIfDirty(3,3));
+  assert(!unloadSubChunk(3,sy,3));
+  assert(chunkDirty(dirty,sy)&&worldGetVoxel(24,y,24)==BLOCK_GLASS);
+  failAt=-1;save_backoff_active=false;
+  poolRelease(held.back());held.pop_back();
+  assert(worldSetVoxel(x,y,z,BLOCK_PLANKS));assert(poolFreeCount()==0);
+  assert(saveColumnIfDirty(3,3));assert(saveColumnIfDirty(cx,cz));
+  for(auto q:held)poolRelease(q);
+  // Force constant-memory compaction fallback; mock heap is a policy input,
+  // not a measurement of C++ process heap or LittleFS allocation peaks.
+  testHeap=0;assert(regionstore::compactWorld("/t0",-1,0,nullptr));
+  testHeap=1000000;
+  assert(unloadSubChunk(cx,sy,cz));assert(unloadSubChunk(3,sy,3));
+  loadLayer(cx,sy,cz);loadLayer(3,sy,3);
+  assert(worldGetVoxel(x,y,z)==BLOCK_PLANKS);
+  assert(worldGetVoxel(24,y,24)==BLOCK_GLASS);
+  printf("[PRESSURE] height=%d full=0 free_after_retry=%d compact_fallback=PASS\n",h,poolFreeCount());
+}
 int main(){
   setDefaultConfig();initTexturesAndPalette();treeWitness();
   // 32-block layout has exactly the legacy bytes at each width.
@@ -114,7 +187,7 @@ int main(){
     assert(worldWindowBytes(cols,32)==legacy);
     for(int h:{32,64,128})printf("[HEIGHT] slot=%zu width=%d height=%d window=%zu guard=%zu\n",sizeof(PoolSlot),cols,h,worldWindowBytes(cols,h),resGuardBytesFor(res_features,(n*(h/8)+7)/8));
   }
-  initHeight(32,0);assert(worldSetVoxel(20,15,20,BLOCK_GLASS));assert(saveFullWorldStateToFlash(true));
+  initHeight(32,0);frameAt(15);assert(worldSetVoxel(20,15,20,BLOCK_GLASS));assert(saveFullWorldStateToFlash(true));
   const auto legacy=namespaceSnapshot("/w0");
   for(int h:{64,128}){
     initHeight(h,0);assert(namespaceSnapshot("/w0")==legacy);
@@ -129,6 +202,7 @@ int main(){
     // Clear then write an explicit air record in an upper bank.
     loadLayer(3,4,3);assert(worldSetVoxel(24,32,24,BLOCK_STONE));assert(worldSetVoxel(24,32,24,BLOCK_AIR));
     assert(saveColumnIfDirty(3,3));uint8_t air[256];assert(readStoredSubchunk(3,4,3,air)==1);for(auto v:air)assert(v==0);
+    checkPoolPressure(h);
     for(int y:{31,32,63,64,95,96,127})if(y<h)frameAt(y);
     // Shift a dirty upper slab out of the ring and reload it at the same absolute x/z.
     loadLayer(0,h/8-1,1);assert(worldSetVoxel(0,h-1,8,BLOCK_GLASS));assert(shiftWorldRing(1,0));
@@ -155,6 +229,7 @@ int main(){
     assert(platformRename("/t0/meta.bin","/t0/meta.tmp"));const auto interrupted=namespaceSnapshot("/t0");
     testHeap=1;assert(!continueSavedWorld());assert(namespaceSnapshot("/t0")==interrupted);
     testHeap=1000000;assert(continueSavedWorld());assert(platformExists("/t0/meta.bin"));
+    if(h==128)checkTallSliceIdentity();
     assert(saveFullWorldStateToFlash(true));
   }
   const auto tall=namespaceSnapshot("/t0");cfg.world_slot=0;assert(continueSavedWorld());assert(active_world_h==32);

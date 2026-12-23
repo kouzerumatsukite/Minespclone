@@ -56,12 +56,13 @@ int main() {
   MenuPageDef disp;
   display_mode = DISPLAY_OLED;
   assert(menuPageDefFor(MENU_PAGE_DISPLAY_SETTINGS, disp));
-  assert(disp.count == 6 && menuPageItemAt(disp, 3) == MENU_ITEM_DISPLAY_BRIGHTNESS);
-  assert(menuPageItemAt(disp, 4) == MENU_ITEM_DISPLAY_INVERT);
+  assert(disp.count == 7 && menuPageItemAt(disp, 4) == MENU_ITEM_DISPLAY_BRIGHTNESS);
+  assert(menuPageItemAt(disp, 5) == MENU_ITEM_DISPLAY_INVERT);
   display_mode = DISPLAY_TFT;
   assert(menuPageDefFor(MENU_PAGE_DISPLAY_SETTINGS, disp));
-  assert(disp.count == 4 && menuPageItemAt(disp, 1) == MENU_ITEM_DISPLAY_INTERLACE);
-  assert(menuPageItemAt(disp, 2) == MENU_ITEM_RENDER_CROSSHAIR);
+  assert(disp.count == 5 && menuPageItemAt(disp, 1) == MENU_ITEM_DISPLAY_INTERLACE);
+  assert(menuPageItemAt(disp, 2) == MENU_ITEM_DISPLAY_SKY_TIME);
+  assert(menuPageItemAt(disp, 3) == MENU_ITEM_RENDER_CROSSHAIR);
   MenuDescriptor back = {}; assert(menuDescriptorForId(MENU_ITEM_DISPLAY_BACK, back) && back.action == MENU_ACTION_BACK && menuParamPage(back.parameter) == MENU_PAGE_MAIN);
   char tiny[4]; assert(strcmp(menuNameForId(MENU_ITEM_DISPLAY_BACK, tiny, sizeof(tiny)), "Bac") == 0);   // truncates, never overflows
   assert(menuNameForId(MENU_ITEM_NONE, tiny, sizeof(tiny)) == nullptr);                                // unknown ids have no name

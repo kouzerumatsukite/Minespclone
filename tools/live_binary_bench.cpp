@@ -25,9 +25,7 @@ int main() {
     setDefaultConfig();initTexturesAndPalette();fs_ready=true;
     applyWorldPreset(preset);worldSeed=1;cfg.cols_xz=width;
     cfg.max_pool_slots=mode?binarySlots:oldSlots;world_requested_pool_slots=-1;
-#ifndef BASELINE_BINARY_BENCH
-    world_binary_pool_enabled=true;
-#endif
+world_binary_pool_enabled=mode!=0;world_inline_pool_enabled=false;world_surface_cap=-1;
     unknown_fog=1;stream_order_view=1;res_features=RES_F_ALL;
     cfg.max_ray_steps=128;cfg.interlaced_lcd=false;renderer_mode=3;vertical_sweep=false;
     assert(initNewWorld());assert(preparePlaneLanes(16));

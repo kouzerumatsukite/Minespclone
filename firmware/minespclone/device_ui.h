@@ -803,7 +803,7 @@ MENU_ACT(maNwSize) {
   view_selection.custom.cols = (uint8_t)cols;
   menuViewSave();
 }
-MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }
+MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground*(cfg.world_h/32)); }
 MENU_ACT(maNwGround) {
   int max_g = 26;
   int next_g = (int)cfg.base_ground + in.delta;
@@ -813,7 +813,7 @@ MENU_ACT(maNwGround) {
   if (cfg.water_level > cfg.base_ground) cfg.water_level = cfg.base_ground - 1;
   menuRedraw();
 }
-MENU_VAL(mvNwWater) { return MENU_FMT("%u", (unsigned)cfg.water_level); }
+MENU_VAL(mvNwWater) { return MENU_FMT("%u", (unsigned)cfg.water_level*(cfg.world_h/32)); }
 MENU_ACT(maNwWater) {
   int max_w = 27;
   int next_w = (int)cfg.water_level + in.delta;
@@ -836,7 +836,7 @@ MENU_ACT(maNwStart) {
     menuRedraw();
     return;
   }
-  generatorVersion = CURRENT_GENERATOR;
+  generatorVersion = newWorldGeneratorVersion();
   if (!initNewWorld()) {
     platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
     menuRedraw();
@@ -914,6 +914,8 @@ MENU_ACT(maRnSteps) {
 MENU_VAL(mlRnSteps) { return renderer_mode == 1 ? MENU_STR("Max Depth") : nullptr; }
 MENU_VAL(mvRnFog) { return cfg.fog_enabled ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnFog) { (void)in; cfg.fog_enabled = !cfg.fog_enabled; saveConfig(); menuRedraw(); }
+MENU_VAL(mvDpSkyTime) { return sky_night_mode ? MENU_STR("Night") : MENU_STR("Day"); }
+MENU_ACT(maDpSkyTime) { (void)in; setSkyNight(!sky_night_mode); saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnClouds) { return sky_cloud_mode == CLOUD_FANCY ? MENU_STR("Fancy") : sky_cloud_mode == CLOUD_FAST ? MENU_STR("Fast") : MENU_STR("Off"); }
 MENU_ACT(maRnClouds) {
   sky_cloud_mode = (uint8_t)((sky_cloud_mode + (in.delta < 0 ? CLOUD_MODE_COUNT - 1 : 1)) % CLOUD_MODE_COUNT);
@@ -962,11 +964,11 @@ MENU_ACT(maRnTexCache) {
 MENU_VAL(mvRnCross) { return cfg.show_crosshair ? MENU_STR("ON") : MENU_STR("OFF"); }
 MENU_ACT(maRnCross) { (void)in; cfg.show_crosshair = !cfg.show_crosshair; saveConfig(); menuRedraw(); }
 MENU_VAL(mvRnRenderer) {
-  return renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") :
+  return renderer_mode == 4 ? MENU_STR("H-Sweep") : renderer_mode == 3 ? MENU_STR("Plane AoS") : renderer_mode == 2 ? MENU_STR("Plane SoA") :
          renderer_mode == 1 ? MENU_STR("Y-Sweep") : MENU_STR("HDDA");
 }
 MENU_ACT(maRnRenderer) {
-  deviceSelectRenderer((renderer_mode + (in.delta < 0 ? 3U : 1U)) % 4U);
+  deviceSelectRenderer((renderer_mode + (in.delta < 0 ? 4U : 1U)) % 5U);
   lcd_interlace_phase = 0; saveConfig(); menuRedraw();
 }
 MENU_VAL(mvRnPacket) { return MENU_FMT("%u", (unsigned)plane_width); }
@@ -1371,6 +1373,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_RENDER_RENDERER, mvRnRenderer, maRnRenderer, nullptr },
   { MENU_ITEM_RENDER_PACKET_RAYS, mvRnPacket, maRnPacket, nullptr },
   { MENU_ITEM_DISPLAY_OUTPUT_MODE, mvDpOutput, maDpOutput, nullptr },
+  { MENU_ITEM_DISPLAY_SKY_TIME, mvDpSkyTime, maDpSkyTime, nullptr },
   { MENU_ITEM_DISPLAY_INTERLACE, mvDpInterlace, maDpInterlace, nullptr },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, mvDpBright, maDpBright, nullptr },
   { MENU_ITEM_DISPLAY_INVERT, mvDpInvert, maDpInvert, nullptr },

@@ -20,7 +20,10 @@ clang++ \
     -Wl,--export=labSaveScene \
     -Wl,--export=labRenderOptions \
     -Wl,--export=labRenderOption \
+    -Wl,--export=labSkyNight \
     -Wl,--export=labSkyClouds \
+    -Wl,--export=labHSweepCache \
+    -Wl,--export=labPlaneCache \
     -Wl,--export=labResFeatures \
     -Wl,--export=labLimits \
     -Wl,--export=labLimitInfo \
@@ -49,6 +52,8 @@ clang++ \
     -Wl,--export=labGenerator \
     -Wl,--export=labInit \
     -Wl,--export=labSetWorldHeight \
+    -Wl,--export=labActiveWorldHeight \
+    -Wl,--export=labMapHeight \
     -Wl,--export=labScene \
     -Wl,--export=labPreset \
     -Wl,--export=labVolumeField \

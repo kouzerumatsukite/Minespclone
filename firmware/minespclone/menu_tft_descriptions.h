@@ -70,6 +70,7 @@ MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m W
 MENU_TFT_DESC(menu_desc_render_steps, "\033[36mRay traversal steps.\033[0m Higher values allow more work per ray. Edit in Custom.");
 MENU_TFT_DESC(menu_desc_render_unknown, "\033[36mChunks not loaded yet.\033[0m \033[97mAir\033[0m: see through them to what lies behind. \033[97mFog\033[0m: they stop the view in the sky color, so the world never looks hollow.");   // V64b
 MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
+MENU_TFT_DESC(menu_desc_sky_time, "Choose Day or Night sky and cloud colors.");
 MENU_TFT_DESC(menu_desc_render_clouds, "\033[0mSky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds).");
 MENU_TFT_DESC(menu_desc_render_tex_cache, "\033[36mRAM kept for recently used texture pixels.\033[0m Off reads flash for every textured pixel. More RAM, fewer flash reads (host hits: 320 B 92%, 640 B 98%, 960 B 99.5%, 1280 B 99.9%) but less heap for the world. Same picture.");
 MENU_TFT_DESC(menu_desc_render_crosshair, "\033[0mShow the aim marker at screen center. Useful for targeting and mining blocks.");
@@ -77,7 +78,7 @@ MENU_TFT_DESC(menu_desc_display_output, "\033[36mHow pixels are coloured.\033[0m
 MENU_TFT_DESC(menu_desc_display_interlace, "\033[0mAlternate display lines between passes. Less work per pass; may show artifacts.");
 MENU_TFT_DESC(menu_desc_display_brightness, "\033[0mOLED only: shift image brightness before dithering. Use a higher value for dark worlds.");
 MENU_TFT_DESC(menu_desc_display_invert, "\033[0mOLED only: swap lit and dark pixels after dithering.");
-MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose HDDA, Y-Sweep, or either 16-ray Plane layout.");
+MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose HDDA, Y-Sweep, Plane SoA/AoS or H-Sweep.");
 MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mHow the ESP uses Wi-Fi.\033[0m Opens a list of modes; nothing changes until you pick a different one there.");
 // V63cg: Wi-Fi Mode page
 MENU_TFT_DESC(menu_desc_wifi_mode_apsta, "\033[36mAP (Access Point) + STA (Station).\033[0m Its own network \033[97m" MINESPCLONE_AP_SSID "\033[0m (\033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m) and your Wi-Fi at once. Safest choice.");
@@ -173,6 +174,7 @@ static const char menu_name_retry_steps[] PROGMEM = "Retry Steps";
 static const char menu_name_fov[] PROGMEM = "FOV";
 static const char menu_name_ray_steps[] PROGMEM = "Ray Steps";
 static const char menu_name_fog[] PROGMEM = "Fog";
+static const char menu_name_sky_time[] PROGMEM = "Sky Time";
 static const char menu_name_clouds[] PROGMEM = "Clouds";
 static const char menu_name_unknown[] PROGMEM = "Unknown chunks";   // V64b
 static const char menu_name_load_order[] PROGMEM = "Load Order";    // V64d
@@ -265,6 +267,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_RENDER_RENDERER, menu_name_renderer, menu_desc_render_renderer, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_RENDER_PACKET_RAYS, menu_name_packet_rays, menu_desc_sweep_packet, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_OUTPUT_MODE, menu_name_output_mode, menu_desc_display_output, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
+  { MENU_ITEM_DISPLAY_SKY_TIME, menu_name_sky_time, menu_desc_sky_time, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_INTERLACE, menu_name_interlace, menu_desc_display_interlace, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_BRIGHTNESS, menu_name_brightness, menu_desc_display_brightness, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_DISPLAY_INVERT, menu_name_invert, menu_desc_display_invert, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },

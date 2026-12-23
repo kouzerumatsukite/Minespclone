@@ -36,6 +36,8 @@ for path in tests/javascript/*.js; do
   test_file=${path##*/}
   args=()
   case "$test_file" in
+    renderlab_night_test.js)
+      args=("$tmp/tests/javascript/engine.wasm" "$tmp/base.wasm") ;;
     cross_version_test.js|diagnostic_rgb888_test.js|v60[de]_parity_test.js|visit_rgb_test.js)
       args=("$tmp/base.wasm") ;;
   esac

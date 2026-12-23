@@ -10,7 +10,7 @@
 static void fresh(int slots,int cols,bool binary) {
   releaseWorldMemoryAfterSave(); setDefaultConfig();
   cfg.cols_xz=cols; cfg.max_pool_slots=slots; world_requested_pool_slots=-1;
-  world_binary_pool_enabled=binary; world_inline_pool_enabled=false; fs_ready=true;
+  world_binary_pool_enabled=binary; world_inline_pool_enabled=false; world_surface_cap=-1; fs_ready=true;
   world_ignore_stored_regions=true; worldSeed=42; applyWorldPreset(4);
   assert(resetPoolAndGrid());
   stream_offset_x=stream_offset_z=ring_origin_cx=ring_origin_cz=0;
@@ -123,7 +123,7 @@ int main() {
     player.x=20.5f;player.z=20.5f;player.y=10;player.yaw=.6f;player.pitch=-.4f;
     cfg.max_ray_steps=64;cfg.interlaced_lcd=false;
     rebuildRenderYBounds();owners();
-    for(int r=0;r<4;++r) {
+    for(int r=0;r<5;++r) {
       renderer_mode=r;vertical_sweep=r==1;plane_width=16;
       if(r>=2)assert(preparePlaneLanes(16));
       engineRenderViewport();uint32_t h=2166136261u;

@@ -52,18 +52,18 @@ static std::vector<uint8_t> snapshot() {   // every voxel of the window, in wind
     v.push_back(worldGetVoxel(x, y, z));
   return v;
 }
-static bool poolConsistent() {   // every DATA sub-chunk holds one slot (and a half when not packed); free + used = capacity
-  int used = 0, halves = 0;
+static bool poolConsistent() {   // count exact 120 B units; inline residents consume none
+  int units = 0;
   for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx) {
     const ChunkColumn &c = getRingColumn(cx, cz);
     for (int sy = 0; sy < active_sub_y; ++sy) {
       const bool data = chunkSubChunkResidency(c, sy) == SUBCHUNK_RESIDENT_DATA;
       if (data != (((c.nonempty_mask >> sy) & 1U) != 0)) return false;
-      used += data;
-      if (data && subchunk_pool[c.slot_idx[sy]].hi) ++halves;
+      if (!data || chunkInline(c,sy)) continue;
+      units += chunkBinaryTag(c,sy) ? 1 : chunkExtended(c,sy) ? 3 : 2;
     }
   }
-  return halves == (int)pool_halves_used && used + poolSplitSlots() + poolFreeCount() == active_pool_slots;
+  return units + poolFreeHalves() == 2 * active_pool_slots;
 }
 static void unloadAll() {
   for (int cz = 0; cz < active_cols_xz; ++cz) for (int cx = 0; cx < active_cols_xz; ++cx)

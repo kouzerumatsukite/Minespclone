@@ -1,3 +1,88 @@
+# V64do — Keep night shading within ESP8266 Arduino IRAM
+**Timestamp:** 2026-12-23 11:51 WITA (UTC+08:00)
+Precompute day/night palette on mode changes and keep the shared cloud fade lookup in flash on the tight Arduino ESP8266 target; preserve night rendering and lava brightness.
+Details: [V64do_night-iram.md](version_history/V64do_night-iram.md)
+
+# V64dn — Lava terrain and selectable night rendering
+**Timestamp:** 2026-12-23 11:17 WITA (UTC+08:00)
+Reuse voxel ID 11 as lava, add deterministic underground chambers via generator V10, and choose Day/Night without extra per-voxel lighting memory.
+Details: [V64dn_lava-night.md](version_history/V64dn_lava-night.md)
+
+# V64dm — Experimental 32, 64 and 128 block world heights
+**Timestamp:** 2026-12-23 10:53 WITA (UTC+08:00)
+Choose world height at creation; use height-sized metadata, bank-aware renderers and isolated tall save slots. Preserve 32-block saves and terrain. Host, WASM and ESP8266 NoSDK emulator checks; physical hardware still pending.
+Details: [V64dm_experimental-world-heights.md](version_history/V64dm_experimental-world-heights.md)
+
+# V64dl — Enable exact binary, inline and full surface storage by default
+**Timestamp:** 2026-12-23 10:26 WITA (UTC+08:00)
+Default new allocations to lossless full surface and sparse exceptions, ordinary binary and zero-pool-byte inline slabs; keep independent console controls and unchanged R55 saves.
+Details: [V64dl_exact-storage-defaults.md](version_history/V64dl_exact-storage-defaults.md)
+
+# V64dk — Opt-in exact 120 B surface and sparse exceptions
+**Timestamp:** 2026-12-23 10:12 WITA (UTC+08:00)
+Extends the live binary half-slot with lossless surface and ordinary sparse exceptions, preserving R55, allocator ownership and existing defaults.
+Details: [V64dk_live-surface-pool.md](version_history/V64dk_live-surface-pool.md)
+
+# V64dj — Bring DEVELOPMENT.md status up to main
+**Timestamp:** 2026-12-23 09:39 WITA (UTC+08:00)
+DEVELOPMENT.md's Hardware line, section 1, validation board, priorities and test notes now match main (V64dg); docs only.
+Details: [V64dj_development-status-refresh.md](version_history/V64dj_development-status-refresh.md)
+
+# V64di — H-Sweep history tests for native, WASM and taller worlds
+**Timestamp:** 2026-12-23 09:36 WITA (UTC+08:00)
+New tests render H-Sweep with warm shared history and again cold after edits, slot reuse, window shifts and world switches, and require identical frames (native device and browser builds, and the WASM engine); 64/128-block worlds run once the engine accepts them. Tests only; renderer unchanged.
+Details: [V64di_hsweep-stale-tests.md](version_history/V64di_hsweep-stale-tests.md)
+
+# V64dh — Remote and Flasher page headers match the shared theme
+**Timestamp:** 2026-12-23 09:32 WITA (UTC+08:00)
+web/remote.html and web/flasher.html headers; remote.html header used unstyled top-bar/brand classes; now uses the shared topbar/title-group markup like the other pages. Both pages also drop their max-width cap and fill the window. Checked in a headless browser screenshot only.
+Details: [V64dh_web-page-headers.md](version_history/V64dh_web-page-headers.md)
+
+# V64dg — MAP-TREE.md rebuild uses clang headers matching libclang
+**Timestamp:** 2026-12-22 22:58 WITA (UTC+08:00)
+The merge workflow's MAP-TREE.md step failed on V64df because the runner's clang 21 headers don't parse with libclang 18; symbol_deps.py now picks the clang headers of libclang's own major version, and the workflow installs that clang when missing.
+Details: [V64dg_symbol-deps-clang-version.md](version_history/V64dg_symbol-deps-clang-version.md)
+
+# V64df — Symbol dependency explorer and MAP-TREE.md
+**Timestamp:** 2026-12-22 22:18 WITA (UTC+08:00)
+`tools/symbol_deps.py` indexes functions and globals from Clang's AST for one real build (device, Render Lab, bare-metal ESP8266 or desktop) and answers what a symbol uses and what uses it; `docs/MAP-TREE.md` lists calls, globals and callers per function, and `docs/MAP.md` points to its lines as (Tn). Fixture test passes; firmware unchanged.
+Details: [V64df_symbol-deps-explorer.md](version_history/V64df_symbol-deps-explorer.md)
+
+# V64de — Apply compact H-Sweep shared cache and Render Lab comparison modes
+**Timestamp:** 2026-12-22 19:52 WITA (UTC+08:00)
+H-Sweep uses eight row tiles plus 64 shared packet-start proofs on device; exact slot invalidation and host-only Off/8-row/64-shared plus Plane Off/16-row/Shared selectors.
+Details: [V64de_hsweep-cache-carryover.md](version_history/V64de_hsweep-cache-carryover.md)
+
+# V64dd — Measure Plane SoA and AoS ring-column pointer caches
+**Timestamp:** 2026-12-22 17:43 WITA (UTC+08:00)
+Document ten cache/wrap candidates and real NoSDK espemu results; retain the existing cache because reducing ring lookups did not materially improve frame time.
+Details: [V64dd_plane-ring-survey.md](version_history/V64dd_plane-ring-survey.md)
+
+# V64dc — Show H-Sweep cache hit rate and per-column reuse
+**Timestamp:** 2026-12-22 17:40 WITA (UTC+08:00)
+Render Lab adds a fixed 0–100% Y-slice hit-rate view, actual hit/fill totals, and a column graph marking every 16-pixel packet; no firmware renderer change.
+Details: [V64dc_hsweep-hit-rate-diagnostic.md](version_history/V64dc_hsweep-hit-rate-diagnostic.md)
+
+# V64db — Cache H-Sweep Y slices and batch empty-square crossings
+**Timestamp:** 2026-12-22 17:15 WITA (UTC+08:00)
+Reuse eight exact scanline-local occupancy slices and batch ordered XZ jumps, reducing ESP8266 emulated H-Sweep frame time without extra heap or pool storage.
+Details: [V64db_hsweep-slice-cache.md](version_history/V64db_hsweep-slice-cache.md)
+
+# V64da — Render Lab flight sprint and sky cloud buttons
+**Timestamp:** 2026-12-22 17:01 WITA (UTC+08:00)
+Allow forward double-tap sprint during free-fly without descending, and make Off/Fast/Fancy clouds a one-click segmented selector.
+Details: [V64da_renderlab-flight-sprint-clouds.md](version_history/V64da_renderlab-flight-sprint-clouds.md)
+
+# V64cz — Restore H-Sweep horizontal packet renderer
+**Timestamp:** 2026-12-22 16:53 WITA (UTC+08:00)
+Bring back shared Y-slab horizontal packet tracing as renderer 4, with current storage and diagnostics and fixed 16 lanes.
+Details: [V64cz_restore-h-sweep.md](version_history/V64cz_restore-h-sweep.md)
+
+# V64cy — Sync chunk inspector allocator switches
+**Timestamp:** 2026-12-22 16:41 WITA (UTC+08:00)
+The Render Lab Chunk inspector exposes opt-in binary-pool and inline-slab switches and always reports all live allocation format counts.
+Details: [V64cy_chunk-inspector-allocator-sync.md](version_history/V64cy_chunk-inspector-allocator-sync.md)
+
 # V64cx — Opt-in exact inline slab residency
 **Timestamp:** 2026-12-22 12:21 WITA (UTC+08:00)
 Store uniform material height slabs in the existing reference with tag 11 and zero pool bytes; preserve edits, saves, and exact renderer output. Native, WASM and NoSDK/espemu comparisons documented.

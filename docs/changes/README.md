@@ -35,8 +35,8 @@ no longer forces the others to be renumbered.
    with the assigned ID, except under `.github/`: the workflow may not push changes to workflow files, so
    write a real ID or plain words there.
 
-4. No need to regenerate `docs/MAP.md` in the PR: its timestamp and line numbers make it conflict between PRs, and
-   the workflow regenerates it after every merge.
+4. No need to regenerate `docs/MAP.md` or `docs/MAP-TREE.md` in the PR: their timestamps and line numbers make
+   them conflict between PRs, and the workflow regenerates both after every merge.
 
 5. `bash tests/ui/run.sh` (and the PR check) runs `python3 tools/release_bump.py --check`, which
    validates every fragment.
@@ -46,7 +46,7 @@ no longer forces the others to be renumbered.
 For each fragment, oldest first: next ID (V63ia → V63ib … V63iz → V63ja), note in
 `docs/version_history/`, entry on top of `docs/CHANGELOG.md` with the merge time in WITA, bumped
 `MINESPCLONE_VERSION`, `DEVELOPMENT.md` header lines, `VNEXT` replaced, fragment deleted,
-`docs/MAP.md` regenerated. Then it commits as `github-actions[bot]` and pushes to `main`, and the
+`docs/MAP-TREE.md` and `docs/MAP.md` regenerated. Then it commits as `github-actions[bot]` and pushes to `main`, and the
 Pages deploy runs after it. A push without fragments (for example a direct commit that bumped the
 version by hand) changes nothing.
 

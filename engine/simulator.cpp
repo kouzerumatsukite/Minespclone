@@ -241,21 +241,22 @@ extern "C" {
 static bool labSpaceWasDown=false;
 static bool labHaveSpacePress=false;
 static uint32_t labLastSpacePressMs=0;
-void labInit(){setDefaultConfig();initTexturesAndPalette();fs_ready=true;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;}
+void labInit(){setDefaultConfig();generatorVersion=8;initTexturesAndPalette();fs_ready=true;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;}
 static uint8_t nextPreset=0;
 static uint8_t nextHeight=32;
+int labActiveWorldHeight(){return active_world_h;}
 int labSetWorldHeight(int h){if(!validWorldHeight(h))return 0;nextHeight=(uint8_t)h;return 1;}
 static uint32_t nextSeed=0;
-static uint8_t nextGenerator=CURRENT_GENERATOR;
+static uint8_t nextGenerator=8;
 int labSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;nextSeed=v?s:0;nextGenerator=v;return 1;}
 uint32_t labWorldSeed(){return worldSeed;}
 int labGenerator(){return generatorVersion;}
 int labActivePreset(){return cfg.world_preset;}
-int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;cfg.world_h=nextHeight;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;if(!initNewWorld())return 0;}else {cfg.world_slot=nextHeight==32?0:3;if(!continueSavedWorld(true))return 0;}labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
+int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;cfg.world_h=nextHeight;while(!worldWindowBytes(cfg.cols_xz,nextHeight)&&cfg.cols_xz>4)--cfg.cols_xz;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;if(!initNewWorld())return 0;}else {cfg.world_slot=nextHeight==32?0:3;if(!continueSavedWorld(true))return 0;}labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
 int labPlayerMode(){return (player.noclip?1:0)|(player.freefly?2:0);}
 void labSetPlayerMode(int flags){player.noclip=(flags&1)!=0;player.freefly=(flags&2)!=0;if(!player.freefly){player.vy=0.0f;player.on_ground=false;}}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}
-uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>3||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode>=2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
+uint32_t labRender(int mode,int width,int pairs){if(mode<0||mode>4||(mode==4&&width!=16)||!validPlaneWidth(width)||pairs<1||pairs>100)return 0;renderer_mode=mode;vertical_sweep=mode==1;plane_width=width;if(mode>=2&&!preparePlaneLanes(width))return 0;memset(framebuffer,0,sizeof(framebuffer));memset(&prof,0,sizeof(prof));memset(cubeHistogram,0,sizeof(cubeHistogram));lcd_interlace_phase=0;bench_active=true;bench_warmup=false;for(int j=0;j<pairs*(cfg.interlaced_lcd?2:1);++j)engineRenderViewport();bench_active=false;uint32_t h=2166136261u;for(auto v:framebuffer){h=(h^uint8_t(v))*16777619u;h=(h^uint8_t(v>>8))*16777619u;}return h;}
 uint16_t* labPixels(){return framebuffer;}
 unsigned* labProfile(){return (unsigned*)&prof;}
 unsigned* labHistogram(){return &cubeHistogram[0][0];}
@@ -263,9 +264,11 @@ unsigned* labHistogram(){return &cubeHistogram[0][0];}
 // Procedural map inspection never modifies the resident world or camera.
 static uint8_t mapPreset=0;
 static int mapGround=-1,mapWater=-1;
-static void applyMapPreset(){applyWorldPreset(mapPreset);if(mapGround>=0)cfg.base_ground=mapGround;if(mapWater>=0)cfg.water_level=mapWater;}
+static uint8_t mapHeight=32;
+extern "C" int labMapHeight(int h){if(!validWorldHeight(h))return 0;mapHeight=(uint8_t)h;return 1;}
+static void applyMapPreset(){cfg.world_h=mapHeight;applyWorldPreset(mapPreset);if(mapGround>=0)cfg.base_ground=mapGround;if(mapWater>=0)cfg.water_level=mapWater;}
 static uint32_t mapSeed=0;
-static uint8_t mapGenerator=CURRENT_GENERATOR;
+static uint8_t mapGenerator=8;
 extern "C" int labMapSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;mapSeed=v?s:0;mapGenerator=v;return 1;}
 extern "C" int labMapPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;mapPreset=p;mapGround=mapWater=-1;return 1;}
 extern "C" int labMapConfig(int ground,int water){if(ground<3||ground>26||water<0||water>27)return 0;mapGround=ground;mapWater=water;return 1;}
@@ -273,10 +276,10 @@ static uint32_t mapStats[25];
 static uint8_t mapRaw[256], mapEncoded[260];
 extern "C" uint32_t* labChunk(int x,int y,int z){
  if(!validPresetVersion(mapPreset,mapGenerator))return nullptr;
- if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return nullptr;
+ if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=mapHeight/8)return nullptr;
  EngineConfig previous=cfg;uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;applyMapPreset();worldSeed=mapSeed;generatorVersion=mapGenerator;
  RawSubChunk sc={}; uint32_t t=platformMicros();
- generateSubchunk(x*8,z*8,y,32,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
+ generateSubchunk(x*8,z*8,y,mapHeight,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
  cfg=previous;worldSeed=oldSeed;generatorVersion=oldGen;mapStats[0]=platformMicros()-t;t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,mapEncoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(mapEncoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
 }
 extern "C" uint8_t* labChunkEncoded(){return mapEncoded;}
@@ -284,8 +287,8 @@ extern "C" uint8_t* labChunkPixels(){return mapRaw;}
 // Browser interchange adapter: use the current storage/codec implementation,
 // but do not expose its binary layout as part of the portable scene format.
 extern "C" int labStoredChunk(int x,int y,int z){
- if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=active_sub_y)return -1;
- char p[64],d[64];regionstore::path(p,sizeof(p),cfg.world_slot,x,z,y);regionstore::variant(d,p,"_dirty.r55");
+ if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=mapHeight/8)return -1;
+ char p[64],d[64];regionstore::path(p,sizeof(p),mapHeight==32?0:3,x,z,y);regionstore::variant(d,p,"_dirty.r55");
  regionstore::Record r;int state=regionstore::latest(p,d,regionstore::key(x,y,z),r);
  if(state==1&&!regionstore::decode(r,mapRaw))return -1;return state;
 }
@@ -305,8 +308,8 @@ extern "C" int labStorageTest(int stage){
  if(regionstore::scan(p,8,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(a[i]!=b[i])return 0;return 1;
 }
 
-extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyMapPreset();int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<cfg.water_level?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
-extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyMapPreset();int h=terrainHeight(x,z);int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?int(terrainCave(x,y,z,h)):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
+extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyMapPreset();int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<generatorWaterLevel()?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
+extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyMapPreset();int h=terrainHeight(x,z);int cave=-1;if(field==2&&generatorVersion>=10&&y>=0&&y<mapHeight){const auto pool=terrainLavaChamber(noiseCell(x,8)*8,noiseCell(z,8)*8,(y/8)*8,(y/8)*8+7);cave=terrainLavaMaterial(pool,x,y,z);}int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?(cave>=0?int(cave==BLOCK_AIR):int(terrainCave(x,y,z,h))):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int d=riverDistance(x,z);worldSeed=oldSeed;generatorVersion=oldGen;return d;}
 
 // Trace exactly the HDDA render path for a single screen pixel.
@@ -353,8 +356,9 @@ extern "C" void labStepAnalog(float dt, float yaw, float pitch, int keys, int ac
  int n=dt>0.025f?4:1;
  // Bit 32 keeps its existing Shift/sneak/fly-down behavior. Bit 64 is
  // forward double-tap sprint only and must never descend in free-fly.
- const bool sprintOrDescend = (keys&32) || ((keys&64) && !player.freefly && forward>0.0f);
- for(int i=0;i<n;i++)engineStepPhysics(dt/n,now,forward,strafe,sprintOrDescend,(keys&16)&&!spaceToggled,i==0&&(actions&1),i==0&&(actions&2));
+ const bool forwardSprint = (keys&64) && forward>0.0f;
+ const bool sprintOrDescend = (keys&32) || (!player.freefly && forwardSprint);
+ for(int i=0;i<n;i++)engineStepPhysics(dt/n,now,forward,strafe,sprintOrDescend,(keys&16)&&!spaceToggled,i==0&&(actions&1),i==0&&(actions&2),forwardSprint);
  if((actions&4)&&player.target.hit&&player.target.block_id>0&&player.target.block_id<BLOCK_COUNT)player.selected_block=player.target.block_id;
 }
 extern "C" void labStep(float dt,float yaw,float pitch,int keys,int actions){labStepAnalog(dt,yaw,pitch,keys,actions,float(bool(keys&1))-float(bool(keys&2)),float(bool(keys&8))-float(bool(keys&4)));}
@@ -474,12 +478,28 @@ extern "C" int32_t* labChunkInspect(){
 
 extern "C" int labRenderOptions(int fov,int fog,int crosshair,int interlace){if(fov<56||fov>96)return 0;cfg.fov_pct=fov;cfg.fog_enabled=fog!=0;cfg.show_crosshair=crosshair!=0;cfg.interlaced_lcd=interlace!=0;return 1;}
 extern "C" int labRenderOption(int field){return field==0?cfg.fov_pct:field==1?cfg.fog_enabled:field==2?cfg.show_crosshair:field==3?cfg.interlaced_lcd:0;}
+// Browser-only comparison controls; no EEPROM or firmware settings changed.
+extern "C" int labHSweepCache(int mode){if(mode>=0&&mode<=2)hsSetHostCacheMode(unsigned(mode));return hsHostCacheMode;}
+extern "C" int labPlaneCache(int mode){
+ if(mode>=0&&mode<=2&&planeHostCacheMode!=mode){
+  planeHostCacheMode=(uint8_t)mode;
+  // Starting a comparison mode cold keeps proof history from another run out.
+  memset(planeEdgeHistory.proofRevision,0,sizeof(planeEdgeHistory.proofRevision));
+  memset(planeEdgeHistory.blockRevision,0,sizeof(planeEdgeHistory.blockRevision));
+ }
+ return planeHostCacheMode;
+}
+extern "C" int labSkyNight(int mode){if(mode==0||mode==1)setSkyNight(mode!=0);return sky_night_mode;}
 extern "C" int labSkyClouds(int mode){if(mode>=0&&mode<CLOUD_MODE_COUNT)sky_cloud_mode=(uint8_t)mode;return sky_cloud_mode;}   // V63hr: 0 Off, 1 Fast, 2 Fancy; <0 only reads
-// V64i: chunk loading switches for the Chunk inspector. Bit 0 Unknown chunks Fog, bit 1 Load order View, bits 2..6
-// res_features (RES_F_DEMAND, _PREDICT, _EVICT_VIEW, _PRESAVE, _COOLDOWN, V64bv: bit 7 _SWAP). mask < 0 only reads.
+// V64i: chunk loading switches for the Chunk inspector. Bit 0 Unknown chunks Fog, bit 1 Load order View, bits 2..9
+// res_features (RES_F_DEMAND..RES_F_BURIED), bit 10 binary pool, bit 11 inline slabs. mask < 0 only reads.
 extern "C" int labResFeatures(int mask){
- if(mask>=0){unknown_fog=(uint8_t)(mask&1);stream_order_view=(uint8_t)((mask>>1)&1);res_features=(uint8_t)((mask>>2)&RES_F_ALL);}   // V64cg: bits 8, 9 Near Ring, Skip Buried
- return (unknown_fog&1)|((stream_order_view&1)<<1)|((res_features&RES_F_ALL)<<2);
+ if(mask>=0){
+  unknown_fog=(uint8_t)(mask&1);stream_order_view=(uint8_t)((mask>>1)&1);res_features=(uint8_t)((mask>>2)&RES_F_ALL);
+  world_binary_pool_enabled=((mask>>10)&1)!=0;world_inline_pool_enabled=((mask>>11)&1)!=0;
+ }
+ return (unknown_fog&1)|((stream_order_view&1)<<1)|((res_features&RES_F_ALL)<<2)
+  |((world_binary_pool_enabled?1:0)<<10)|((world_inline_pool_enabled?1:0)<<11);
 }
 extern "C" int labSaveScene(){return subchunk_pool && saveFullWorldStateToFlash();}
 
@@ -515,7 +535,7 @@ extern "C" uint16_t* labSweepTraceCounters(int x,int y){return x>=0&&x<128&&y>=0
 extern "C" int labSweepTraceSteps(int x,int y){return x>=0&&x<128&&y>=0&&y<112?nativeRays[y*128+x].steps:0;}
 
 // Browser-only diagnostic output, independent of the selected gameplay renderer.
-extern "C" int labTexture(int id,int i){return id>0&&id<BLOCK_COUNT&&i>=0&&i<256?palette_lut[0][platformReadByte(tex_atlas.ptr(id,i))]:0;}
+extern "C" int labTexture(int id,int i){if(id<=0||id>=BLOCK_COUNT||i<0||i>=256)return 0;const auto &c=base_rgb[platformReadByte(tex_atlas.ptr(id,i))];return rgb565((unsigned(c[0])*255)>>8,(unsigned(c[1])*255)>>8,(unsigned(c[2])*255)>>8);}
 
 static uint16_t metricPixels[128*112];
 static uint16_t visitRGBCounts[128*112][4];
@@ -526,7 +546,7 @@ static unsigned red8(uint32_t p){return p&255;}
 static unsigned green8(uint32_t p){return (p>>8)&255;}
 static unsigned blue8(uint32_t p){return (p>>16)&255;}
 static uint32_t palette888(int pal){const auto &c=base_rgb[pal];return rgba(c[0],c[1],c[2]);}
-static uint32_t sky888(int slope){return palette888(slope>7500?24:25);}
+static uint32_t sky888(int slope){if(!sky_night_mode)return palette888(slope>7500?24:25);const uint16_t c=nightSkyColor(slope);return rgba((c>>11)*255/31,((c>>5)&63)*255/63,(c&31)*255/31);}
 static uint32_t fog888(uint32_t c,int t,int slope){
  const int end=cfg.max_ray_steps?cfg.max_ray_steps:1,start=end>>2,d=t>>FP_SHIFT;
  if(d<=start)return c;const uint32_t sky=sky888(slope);if(d>=end)return sky;
@@ -543,7 +563,7 @@ static int metricValue(int mode){return metricFor(mode,rayStepsUsed,rayCounters)
 
 
 // V63hi: the render lab Chunk inspector's block colours (map.html's palette), one per 4-bit block id.
-static const uint8_t diagnosticColors[16][3]={{23,43,69},{67,71,78},{129,134,139},{151,108,69},{113,165,77},{215,195,140},{67,140,194},{150,100,49},{78,139,67},{162,162,162},{189,149,100},{238,238,240},{238,247,255},{163,216,238},{196,230,232},{52,110,70}};   // V63hk: 14 glass, 15 cactus
+static const uint8_t diagnosticColors[16][3]={{23,43,69},{67,71,78},{129,134,139},{151,108,69},{113,165,77},{215,195,140},{67,140,194},{150,100,49},{78,139,67},{162,162,162},{189,149,100},{232,95,15},{238,247,255},{163,216,238},{196,230,232},{52,110,70}};   // V63hk: 14 glass, 15 cactus
 static uint32_t heatColor(float u){
  if(u<0)u=0;if(u>1)u=1;float a=u*4;int j=(int)a;float f=a-j;static const uint8_t heat[5][3]={{30,70,255},{0,220,255},{30,220,70},{255,220,0},{255,40,20}};if(j>=4){j=3;f=1;}return rgba(heat[j][0]+f*(heat[j+1][0]-heat[j][0]),heat[j][1]+f*(heat[j+1][1]-heat[j][1]),heat[j][2]+f*(heat[j+1][2]-heat[j][2]));
 }
@@ -746,11 +766,36 @@ extern "C" uint32_t* labDiagnostic(int mode){
  return diagnosticPixels;
 }
 
+// Browser-only H-Sweep cache efficiency. Keep raw fills/hits in the existing
+// four-counter scratch buffer so the UI can compute weighted rates by column.
+// The two unused channels are zero; mode 26 still writes its usual RGB counts.
+static void renderHSweepCacheRate(){
+ uint32_t lo=100,hi=0,sum=0,valid=0;
+ const int colors[3][3]={{205,65,40},{255,204,80},{44,215,210}};
+ for(unsigned i=0;i<128*112;++i){
+  const auto &r=nativeRays[i];
+  const unsigned fills=r.count[3],hits=r.count[8],total=fills+hits;
+  visitRGBCounts[i][0]=fills;visitRGBCounts[i][1]=hits;
+  visitRGBCounts[i][2]=visitRGBCounts[i][3]=0;
+  if(!total){metricPixels[i]=65535;diagnosticPixels[i]=rgba(15,23,33);continue;}
+  const unsigned rate=(hits*100U+total/2)/total;
+  metricPixels[i]=rate;if(rate<lo)lo=rate;if(rate>hi)hi=rate;sum+=rate;++valid;
+  ++metricHistogram[rate*31/100];
+  const unsigned part=rate>=50?1:0,t=rate-part*50;
+  const auto &a=colors[part];const auto &b=colors[part+1];
+  diagnosticPixels[i]=rgba((a[0]*(50-t)+b[0]*t+25)/50,
+                           (a[1]*(50-t)+b[1]*t+25)/50,
+                           (a[2]*(50-t)+b[2]*t+25)/50);
+ }
+ metricSummary[0]=valid?lo:0;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=100;
+}
+
 // Hit/metric diagnostics from the selected native renderer. 4³/2³/8³
 // occupied-cube visualization remains explicitly an HDDA reference.
 extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
+ if(mode==32&&renderer!=4)return nullptr;
  if(renderer==0||(mode>=4&&mode<=6))return labDiagnostic(mode);
- if(renderer<1||renderer>3||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29&&mode!=30&&mode!=31)||!validPlaneWidth(width))return nullptr;
+ if(renderer<1||renderer>4||(renderer==4&&width!=16)||mode<1||(mode>24&&mode!=26&&mode!=27&&mode!=28&&mode!=29&&mode!=30&&mode!=31&&mode!=32)||!validPlaneWidth(width))return nullptr;
  memset(nativeRays,0,sizeof(nativeRays));if(mode==27||mode==28||mode==29||mode==31)memset(diagnosticPixels,0,sizeof(diagnosticPixels));wireCapture=mode==27||mode==28;nativeActive=true;labRender(renderer,width,1);nativeActive=false;wireCapture=false;
  memset(metricSummary,0,sizeof(metricSummary));memset(metricHistogram,0,sizeof(metricHistogram));
  if(mode==27||mode==28)renderWireframe(mode);
@@ -758,9 +803,10 @@ extern "C" uint32_t* labNativeDiagnostic(int mode,int renderer,int width){
  else if(mode==30)renderNormalMap();
  else if(mode==31)renderLocalNormalMap();
  else if(mode==26){for(unsigned i=0;i<128*112;++i)memcpy(visitRGBCounts[i],nativeRays[i].count,4*sizeof(uint16_t));renderVisitRGB();}
+ else if(mode==32)renderHSweepCacheRate();
  else if(mode==1){for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];metricPixels[i]=r.block?distanceSample(r.t,r.dx,r.dy,r.dz):65535;}finishDistance();}
  else if(mode>=8){uint32_t lo=65535,hi=0,sum=0;for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];int v=metricFor(mode,r.steps,r.count);if(v>65535)v=65535;metricPixels[i]=v;if(unsigned(v)<lo)lo=v;if(unsigned(v)>hi)hi=v;sum+=v;}const uint32_t cap=mode==8&&renderer>=2?cfg.max_ray_steps:(hi?hi:1);metricSummary[0]=lo;metricSummary[1]=hi;metricSummary[2]=sum;metricSummary[3]=cap;for(unsigned i=0;i<128*112;++i){unsigned v=metricPixels[i],bin=v*31/cap;if(bin>31)bin=31;++metricHistogram[bin];diagnosticPixels[i]=heatColor(float(v)/cap);}}
- else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=palette888(framebuffer[i]==palette_lut[0][24]?24:25);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=platformReadByte((r.axis==1&&r.dy<0?top_atlas:tex_atlas).ptr(r.block,tv*16+tu));color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
+ else for(unsigned i=0;i<128*112;++i){const auto &r=nativeRays[i];uint32_t color=sky888(framebuffer[i]==skyColor(8000)?8000:0);if(r.block){if(mode==1){float x=r.dx/65536.f,y=r.dy/65536.f,z=r.dz/65536.f;float d=r.t/1048576.f*sqrtf(x*x+y*y+z*z);color=heatColor(d/cfg.max_ray_steps);}else if(mode==7){const int tu=(r.u>>(FP_SHIFT-4))&15,tv=15-((r.v>>(FP_SHIFT-4))&15);const int pal=platformReadByte((r.axis==1&&r.dy<0?top_atlas:tex_atlas).ptr(r.block,tv*16+tu));color=diagnosticFlatTexture(pal,r.t,r.dy);}else color=diagnosticShade(r.block,r.axis,r.dy,r.t,mode==3);}else if(mode==1)color=rgba(12,20,28);diagnosticPixels[i]=color;}
  if(cfg.show_crosshair)for(int y=0;y<112;++y)for(int x=0;x<128;++x)if((x==64&&abs(y-56)<=3)||(y==56&&abs(x-64)<=3))diagnosticPixels[y*128+x]=0xffffffffu;
  return diagnosticPixels;
 }

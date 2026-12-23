@@ -286,6 +286,10 @@ static void worldPoolDiagReport() {
   worldStallReport();
   worldPoolDiagResetWindow();
 }
+// H-Sweep's small persistent proof table is invalidated at the same
+// allocation/store boundaries as the browser Plane slot revisions.
+static void hsInvalidateSlot(PoolSlot slot);
+static void hsInvalidateAll();
 #if defined(ENGINE_BROWSER_LIMITS)
 // Fresh IDs for the browser Plane edge cache. Keep these separate from the
 // packed pool layout. IDs 1 and 2 are reserved for unknown and known air.
@@ -298,6 +302,7 @@ static inline PoolSlot poolTake() {
     if(bits) {
       const PoolSlot slot=(PoolSlot)(i*32+__builtin_ctz(bits));
       pool_free_words[i]=bits&(bits-1); --pool_free_count;
+      hsInvalidateSlot(slot);
 #if defined(ENGINE_BROWSER_LIMITS)
       planeSlotRevision[slot]=++planeNextSlotRevision;
 #endif
@@ -354,6 +359,7 @@ static void poolHalfRelease(uint16_t hi) {
   }
 }
 static void poolResetFree() {
+  hsInvalidateAll();
   memset(pool_split_words,0,sizeof(pool_split_words));
   memset(pool_half_used_words,0,sizeof(pool_half_used_words));
   pool_halves_used=0;
@@ -492,6 +498,7 @@ static bool subchunkStore(SubChunk *sc, const uint8_t raw[256]) {
     }
   }
   subchunkRebuildPyramidRaw(sc, raw);
+  hsInvalidateSlot(PoolSlot(sc-subchunk_pool));
 #if defined(ENGINE_BROWSER_LIMITS)
   planeSlotRevision[sc-subchunk_pool]=++planeNextSlotRevision;
 #endif
@@ -517,10 +524,15 @@ static PoolSlot poolTakeFor(const uint8_t raw[256], int reserve) {
   return slot;
 }
 
-// Exact binary records are opt-in until device performance is measured. Tags
+// Exact binary, inline and full surface records are enabled by default. Tags
 // retain the original pair-index width even on the 252-pair ESP8266 pool.
-static bool world_binary_pool_enabled = false;
-static bool world_inline_pool_enabled = false;
+static bool world_binary_pool_enabled = true;
+static bool world_inline_pool_enabled = true;
+// -1 disabled, 0/3/full cap (14 ordinary / 11 surface). No change to saves.
+static int8_t world_surface_cap = 14;
+static inline bool worldHalfCodecEnabled() {
+  return world_binary_pool_enabled || world_surface_cap >= 0;
+}
 // The tag, not the reference value, selects the format (including 0xFF).
 static inline uint8_t inlineSlabEncode(uint8_t material,int height) {
   return (uint8_t)((material<<3)|(height-1));
@@ -549,9 +561,12 @@ static inline void chunkWriteInline(ChunkColumn &col,int sy,uint8_t ref) {
   chunkSlot(col,sy)=ref;chunkSetBinaryTag(col,sy,3);
 }
 struct alignas(4) BinarySubChunk {
-  uint8_t bits[64], y4[4], y2[16], y_summary, l3, pal[2], padding[32];
+  uint8_t bits[64], y4[4], y2[16], y_summary, l3, pal[2];
+  uint8_t payload[31], mode; // sorted 17-bit exceptions, surface top flags
+
 };
 static_assert(sizeof(BinarySubChunk)==POOL_HALF_BYTES,"binary record must fit one unit");
+static_assert(__builtin_offsetof(BinarySubChunk,payload)==88 && __builtin_offsetof(BinarySubChunk,mode)==119,"half record layout");
 // Both palette IDs are bytes. The live raw/save codec still supports 0..15.
 template<class VoxelAt>
 static void binaryStoreFrom(BinarySubChunk &b,VoxelAt voxelAt,uint8_t a,uint8_t c) {
@@ -566,10 +581,14 @@ static void binaryStoreFrom(BinarySubChunk &b,VoxelAt voxelAt,uint8_t a,uint8_t 
 static void binaryStore(BinarySubChunk &b,const uint8_t raw[256],uint8_t a,uint8_t c) {
   binaryStoreFrom(b,[&](int i){return rawVoxelAt(raw,i);},a,c);
 }
+#include "surface_pool.h"
 static inline uint8_t binaryVoxel(const BinarySubChunk &b,int x,int y,int z) {
-  return b.pal[(b.bits[z*8+x]>>y)&1U];
+  const int c=z*8+x;
+  if(__builtin_expect(b.mode!=0,0)) return surfacePoolVoxel(b,c,y);
+  return b.pal[(b.bits[c]>>y)&1U];
 }
 static inline uint8_t binaryVertical(const BinarySubChunk &b,int x,int z) {
+  if(b.mode&128U) return b.bits[z*8+x];
   if(b.pal[0] && b.pal[1]) return 255;
   return b.pal[0] ? (uint8_t)~b.bits[z*8+x] : b.bits[z*8+x];
 }
@@ -632,27 +651,34 @@ static bool chunkMatchesRaw(const ChunkColumn& c,int sy,const uint8_t raw[256]) 
   return true;
 }
 static inline void chunkBumpRevision(PoolSlot slot) {
+  hsInvalidateSlot(slot);
 #if defined(ENGINE_BROWSER_LIMITS)
   planeSlotRevision[slot]=++planeNextSlotRevision; // conservative: invalidates both siblings
 #else
   (void)slot;
 #endif
 }
-static inline void chunkWriteBinary(ChunkColumn &col,int sy,uint16_t half,const uint8_t raw[256],uint8_t a,uint8_t b) {
-  binaryStore(*binaryHalf(half),raw,a,b);
+static inline void chunkWriteBinary(ChunkColumn &col,int sy,uint16_t half,const uint8_t raw[256],const SurfacePoolChoice &choice) {
+  if(!choice.surface && !choice.count) binaryStore(*binaryHalf(half),raw,choice.a,choice.b);
+  else surfacePoolStore(*binaryHalf(half),raw,choice);
   chunkSlot(col,sy)=(PoolSlot)((half-1)>>1);
   chunkSetBinaryTag(col,sy,(uint8_t)(1+((half-1)&1)));
   chunkBumpRevision(chunkSlot(col,sy));
+}
+static bool chunkChooseHalf(const uint8_t raw[256],int kinds,const uint8_t pal[4],SurfacePoolChoice &choice) {
+  if(kinds<=2) { choice={pal[0],kinds==1?pal[0]:pal[1],0,false};return true; }
+  return world_surface_cap>=0 && surfacePoolChoose(raw,world_surface_cap,choice);
 }
 // Assign a record only on success. The caller publishes residency/dirty bits.
 static bool chunkTakeRecord(ChunkColumn &col,int sy,const uint8_t raw[256],int reserve) {
   uint8_t ref;
   if(world_inline_pool_enabled && inlineSlabFind(raw,ref)){chunkWriteInline(col,sy,ref);return true;}
-  uint8_t pal[4]={}; const int kinds=world_binary_pool_enabled?rawKinds(raw,pal):5;
-  if(world_binary_pool_enabled && kinds<=2) {
+  uint8_t pal[4]={}; const int kinds=worldHalfCodecEnabled()?rawKinds(raw,pal):5;
+  SurfacePoolChoice choice;
+  if(worldHalfCodecEnabled() && chunkChooseHalf(raw,kinds,pal,choice)) {
     if(!poolHalfFree() && poolFreeCount()<=reserve) return false;
     const uint16_t half=poolHalfTake(); if(!half) return false;
-    chunkWriteBinary(col,sy,half,raw,pal[0],kinds==1?pal[0]:pal[1]);
+    chunkWriteBinary(col,sy,half,raw,choice);
     return true;
   }
   const PoolSlot slot=poolTakeFor(raw,reserve);
@@ -679,10 +705,12 @@ static bool chunkReplaceRecord(ChunkColumn &col,int sy,const uint8_t raw[256],in
     // leaves the complete old slab and dirty bit intact.
     return chunkTakeRecord(col,sy,raw,reserve);
   }
-  uint8_t pal[4]={}; const int kinds=(tag || world_binary_pool_enabled)?rawKinds(raw,pal):5;
+  uint8_t pal[4]={}; const int kinds=(tag || worldHalfCodecEnabled())?rawKinds(raw,pal):5;
+  SurfacePoolChoice choice;
+  const bool halfFits=(tag || worldHalfCodecEnabled()) && chunkChooseHalf(raw,kinds,pal,choice);
   if(tag) {
-    if(kinds<=2) {
-      chunkWriteBinary(col,sy,chunkHalf(col,sy),raw,pal[0],kinds==1?pal[0]:pal[1]);
+    if(halfFits) {
+      chunkWriteBinary(col,sy,chunkHalf(col,sy),raw,choice);
       return true;
     }
     const unsigned w=slot>>5; const uint32_t bit=1U<<(slot&31);
@@ -702,12 +730,12 @@ static bool chunkReplaceRecord(ChunkColumn &col,int sy,const uint8_t raw[256],in
     poolHalfRelease(oldHalf); chunkBumpRevision(slot);
     return true;
   }
-  if(world_binary_pool_enabled && kinds<=2) {
+  if(halfFits) {
     SubChunk &old=subchunk_pool[slot];
     if(old.hi) poolHalfRelease(old.hi);
     const unsigned w=slot>>5; const uint32_t bit=1U<<(slot&31);
     pool_split_words[w]|=bit; pool_half_used_words[0][w]|=bit; ++pool_halves_used;
-    chunkWriteBinary(col,sy,(uint16_t)(2U*slot+1),raw,pal[0],kinds==1?pal[0]:pal[1]);
+    chunkWriteBinary(col,sy,(uint16_t)(2U*slot+1),raw,choice);
     return true;
   }
   return subchunkStore(&subchunk_pool[slot],raw);
@@ -840,7 +868,7 @@ static void worldStreamStatsReport() {}
 
 
 static void worldPrintChunksStatus() {
-  unsigned unloaded=0, loading=0, empty=0, data=0, dirty_columns=0, inline_count=0;
+  unsigned unloaded=0, loading=0, empty=0, data=0, dirty_columns=0, inline_count=0, surface_count=0, exception_count=0;
   for (int cz=0; cz<active_cols_xz; ++cz) {
     for (int cx=0; cx<active_cols_xz; ++cx) {
       const ChunkColumn &col=getRingColumn(cx,cz);
@@ -849,7 +877,14 @@ static void worldPrintChunksStatus() {
         switch (chunkSubChunkResidency(col,sy)) {
           case SUBCHUNK_LOADING: ++loading; break;
           case SUBCHUNK_RESIDENT_EMPTY: ++empty; break;
-          case SUBCHUNK_RESIDENT_DATA: ++data; if(chunkInline(col,sy))++inline_count; break;
+          case SUBCHUNK_RESIDENT_DATA:
+            ++data; if(chunkInline(col,sy))++inline_count;
+            else if(chunkBinaryTag(col,sy)) {
+              const auto &b=chunkBinary(col,sy);
+              if(b.mode&128U)++surface_count;
+              if(surfacePoolCount(b))++exception_count;
+            }
+            break;
           default: ++unloaded; break;
         }
       }
@@ -865,6 +900,8 @@ static void worldPrintChunksStatus() {
     (unsigned long)platformFreeHeap(),player.x,player.y,player.z);
   platformLog("[CHUNKS] units used=%d/%d free-whole-pairs=%d binary=%s inline=%s inline-count=%u\n",
     2*active_pool_slots-poolFreeHalves(),2*active_pool_slots,poolFreeCount(),world_binary_pool_enabled?"on":"off",world_inline_pool_enabled?"on":"off",inline_count);
+  platformLog("[CHUNKS] surface-cap=%d surface-count=%u exception-records=%u\n",
+    (int)world_surface_cap,surface_count,exception_count);
   platformLog("[CHUNKS] load-failed=%u retry-interval=%lu ms victim-blocks=%u\n",
     (unsigned)world_fail_count,(unsigned long)world_retry_interval_ms,(unsigned)world_victim_blocks);
   resReport(false);
@@ -883,7 +920,7 @@ static bool worldCommandTokenEq(const char *a,const char *b) {
 
 static const char* const worldCommandPaths[] = {
   "help", "set", "set player", "set player noclip", "set player freefly",
-  "set chunks", "set chunks freeze", "set chunks status", "set chunks binary", "set chunks inline", "tp"
+  "set chunks", "set chunks freeze", "set chunks status", "set chunks binary", "set chunks inline", "set chunks surface", "tp"
 };
 static const unsigned worldCommandPathCount = sizeof(worldCommandPaths)/sizeof(worldCommandPaths[0]);
 static void worldPrintCommandHelp(const char* path) {
@@ -901,7 +938,7 @@ static void worldPrintCommandHelp(const char* path) {
     platformLog("/set player commands:\n  noclip <true|false>\n  freefly <true|false>\n"); return;
   }
   if(worldCommandTokenEq(normalized,"set chunks")) {
-    platformLog("/set chunks commands:\n  freeze <true|false>\n  binary <true|false>\n  inline <true|false>\n  status\n"); return;
+    platformLog("/set chunks commands:\n  freeze <true|false>\n  binary <true|false>\n  inline <true|false>\n  surface <off|0|3|full>\n  status\n"); return;
   }
   if(worldCommandTokenEq(normalized,"help")) {
     platformLog("Usage: /help [command path]\n"); return;
@@ -925,6 +962,15 @@ static void worldHandleConsoleCommand(char *line) {
   if (n==3 && worldCommandTokenEq(t0,"set") &&
       worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"status")) {
     worldPrintChunksStatus(); return;
+  }
+  if(n==4 && worldCommandTokenEq(t0,"set") &&
+      worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"surface")) {
+    if(worldCommandTokenEq(t3,"off") || worldCommandTokenEq(t3,"false")) world_surface_cap=-1;
+    else if(worldCommandTokenEq(t3,"0")) world_surface_cap=0;
+    else if(worldCommandTokenEq(t3,"3")) world_surface_cap=3;
+    else if(worldCommandTokenEq(t3,"full") || worldCommandTokenEq(t3,"true")) world_surface_cap=14;
+    else {platformLog("[CMD] ERR expected off, 0, 3 or full\n");return;}
+    platformLog("[CMD] OK surface cap=%d (new loads/edits; existing records remain valid)\n",(int)world_surface_cap);return;
   }
   if(n==4 && worldCommandTokenEq(t0,"set") && worldCommandTokenEq(t1,"chunks") && worldCommandTokenEq(t2,"inline")) {
     if(worldCommandTokenEq(t3,"true")) world_inline_pool_enabled=true;
@@ -1569,11 +1615,11 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
             if (h < 0) h = 0;
             if (h >= active_world_h) h = active_world_h - 1;
             required_mask |= (uint16_t)(1U << (h >> 3));
-            if (cfg.world_preset != 3 && h < cfg.water_level) has_water = true;
+            if (cfg.world_preset != 3 && h < generatorWaterLevel()) has_water = true;
           }
         }
         if (has_water) {
-          int water_y = cfg.water_level;
+          int water_y = generatorWaterLevel();
           if (water_y < 0) water_y = 0;
           if (water_y >= active_world_h) water_y = active_world_h - 1;
           required_mask |= (uint16_t)(1U << (water_y >> 3));
@@ -1588,6 +1634,13 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
           if (spawn_h < 0) spawn_h = 0;
           if (spawn_h >= active_world_h) spawn_h = active_world_h - 1;
           int feature_hi = spawn_h + 6;
+          // Tall V9 landscapes may place a neighboring tree crown above our
+          // own surface by more than six blocks. Resolve the center column's
+          // conservative feature bound before scanning for the spawn floor.
+          if (generatorVersion >= 9 && active_world_h > 32) {
+            int predicted = resSummary(cx, cz).top;
+            if (predicted != RES_SUM_NONE && predicted > feature_hi) feature_hi = predicted;
+          }
           if (feature_hi >= active_world_h) feature_hi = active_world_h - 1;
           for (int sy = spawn_h >> 3; sy <= (feature_hi >> 3); ++sy)
             required_mask |= (uint16_t)(1U << sy);
@@ -2010,7 +2063,7 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
 
     // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
     int free_count = poolFreeCount();
-    if (free_count <= EMERGENCY_MIN_FREE_SLOTS && !world_inline_pool_enabled && !(world_binary_pool_enabled && poolHalfFree())) {
+    if (free_count <= EMERGENCY_MIN_FREE_SLOTS && !world_inline_pool_enabled && !(worldHalfCodecEnabled() && poolHalfFree())) {
       const bool evicted = view_evict
         ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "pool-reserve", request_source)   // V64e (R4)
         : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source);
@@ -2394,7 +2447,7 @@ static bool initNewWorld() {
   player.x = active_world_w * 0.5f + 0.5f;
   player.z = active_world_d * 0.5f + 0.5f;
   player.y = (float)(terrainHeight((int)player.x,(int)player.z)+1);
-  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=cfg.water_level)player.y=cfg.water_level+1;
+  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=generatorWaterLevel())player.y=generatorWaterLevel()+1;
   player.vy = 0.0f;
   player.on_ground = true;
   player.noclip = false;
@@ -2416,7 +2469,7 @@ static bool initNewWorld() {
       break;
     }
   }
-  if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
+  if(generatorVersion>=4&&player.y<=generatorWaterLevel()&&(cfg.world_preset==7||cfg.world_preset==8))player.y=generatorWaterLevel()+1;
   // The ground scan may adjust spawn height; verify the final body band too.
   if (!worldPreloadSpawnWithRetry("new-world-final", "new-world-final-retry")) {
     world_ignore_stored_regions = false;

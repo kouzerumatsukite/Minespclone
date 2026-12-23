@@ -1,6 +1,6 @@
 # Live binary resident pool (#131)
 
-This opt-in experiment uses the real engine paths with the existing 240 B pair allocator. `/set chunks binary true` permits exact binary records on subsequent loads and edits (for a clean comparison, save/exit and Continue or start a new scratch world). `false` stops new binary allocations; already-live binary records remain readable and can still be edited safely. The setting is runtime-only. Default is off, pending hardware performance validation.
+The original opt-in experiment used the real engine paths with the existing 240 B pair allocator. `/set chunks binary true` permits exact binary records on subsequent loads and edits (for a clean comparison, save/exit and Continue or start a new scratch world). `false` stops new binary allocations; already-live binary records remain readable and can still be edited safely. The setting is runtime-only. Since V64dl, binary, inline and full surface compression default on. For plain packed/extended allocations, disable all three using `/set chunks surface off`, `/set chunks binary false`, and `/set chunks inline false`. Existing residents remain exact; reboot restores defaults.
 
 ## Representation and ownership
 

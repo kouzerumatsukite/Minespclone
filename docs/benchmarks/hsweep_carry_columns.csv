@@ -1,0 +1,385 @@
+variant,column,fills,hits,rate_percent
+V64dc baseline,0,895,136,13.1911
+V64dc baseline,1,112,914,89.0838
+V64dc baseline,2,116,905,88.6386
+V64dc baseline,3,129,906,87.5362
+V64dc baseline,4,109,920,89.4072
+V64dc baseline,5,123,899,87.9648
+V64dc baseline,6,120,897,88.2006
+V64dc baseline,7,125,888,87.6604
+V64dc baseline,8,125,890,87.6847
+V64dc baseline,9,125,885,87.6238
+V64dc baseline,10,125,880,87.5622
+V64dc baseline,11,119,886,88.1592
+V64dc baseline,12,120,891,88.1306
+V64dc baseline,13,113,899,88.834
+V64dc baseline,14,114,885,88.5886
+V64dc baseline,15,119,879,88.0762
+V64dc baseline,16,491,505,50.7028
+V64dc baseline,17,115,880,88.4422
+V64dc baseline,18,118,882,88.2
+V64dc baseline,19,127,868,87.2362
+V64dc baseline,20,131,872,86.9392
+V64dc baseline,21,138,872,86.3366
+V64dc baseline,22,164,887,84.3958
+V64dc baseline,23,271,960,77.9854
+V64dc baseline,24,170,1131,86.9331
+V64dc baseline,25,164,1174,87.7429
+V64dc baseline,26,162,1189,88.0089
+V64dc baseline,27,160,1143,87.7206
+V64dc baseline,28,188,1167,86.1255
+V64dc baseline,29,194,1215,86.2314
+V64dc baseline,30,163,1313,88.9566
+V64dc baseline,31,174,1325,88.3923
+V64dc baseline,32,773,717,48.1208
+V64dc baseline,33,246,1374,84.8148
+V64dc baseline,34,259,1491,85.2
+V64dc baseline,35,258,1643,86.4282
+V64dc baseline,36,206,1746,89.4467
+V64dc baseline,37,174,1763,91.017
+V64dc baseline,38,168,1779,91.3713
+V64dc baseline,39,179,1823,91.0589
+V64dc baseline,40,155,1817,92.14
+V64dc baseline,41,156,1799,92.0205
+V64dc baseline,42,154,1779,92.0331
+V64dc baseline,43,143,1784,92.5791
+V64dc baseline,44,143,1784,92.5791
+V64dc baseline,45,164,1714,91.2673
+V64dc baseline,46,143,1747,92.4339
+V64dc baseline,47,129,1696,92.9315
+V64dc baseline,48,1047,691,39.7583
+V64dc baseline,49,88,1620,94.8478
+V64dc baseline,50,62,1611,96.2941
+V64dc baseline,51,79,1550,95.1504
+V64dc baseline,52,144,1612,91.7995
+V64dc baseline,53,113,1753,93.9443
+V64dc baseline,54,109,1755,94.1524
+V64dc baseline,55,164,1763,91.4894
+V64dc baseline,56,108,1782,94.2857
+V64dc baseline,57,79,1785,95.7618
+V64dc baseline,58,82,1783,95.6032
+V64dc baseline,59,86,1778,95.3863
+V64dc baseline,60,99,1791,94.7619
+V64dc baseline,61,97,1745,94.734
+V64dc baseline,62,32,1776,98.2301
+V64dc baseline,63,30,1741,98.306
+V64dc baseline,64,1187,573,32.5568
+V64dc baseline,65,34,1730,98.0726
+V64dc baseline,66,47,1752,97.3874
+V64dc baseline,67,51,1785,97.2222
+V64dc baseline,68,115,1808,94.0198
+V64dc baseline,69,87,1850,95.5085
+V64dc baseline,70,85,1884,95.6831
+V64dc baseline,71,80,1894,95.9473
+V64dc baseline,72,87,1903,95.6281
+V64dc baseline,73,93,1927,95.396
+V64dc baseline,74,126,1944,93.913
+V64dc baseline,75,117,1962,94.3723
+V64dc baseline,76,96,1977,95.369
+V64dc baseline,77,108,1966,94.7927
+V64dc baseline,78,118,1934,94.2495
+V64dc baseline,79,106,1976,94.9087
+V64dc baseline,80,1464,703,32.4412
+V64dc baseline,81,111,2084,94.9431
+V64dc baseline,82,117,2058,94.6207
+V64dc baseline,83,120,2080,94.5455
+V64dc baseline,84,114,2111,94.8764
+V64dc baseline,85,136,2096,93.9068
+V64dc baseline,86,123,2081,94.4192
+V64dc baseline,87,131,2102,94.1335
+V64dc baseline,88,119,2122,94.6899
+V64dc baseline,89,130,2155,94.3107
+V64dc baseline,90,122,2155,94.6421
+V64dc baseline,91,129,2152,94.3446
+V64dc baseline,92,77,2140,96.5268
+V64dc baseline,93,89,2087,95.9099
+V64dc baseline,94,92,2031,95.6665
+V64dc baseline,95,84,1982,95.9342
+V64dc baseline,96,1436,591,29.1564
+V64dc baseline,97,82,1900,95.8628
+V64dc baseline,98,88,1891,95.5533
+V64dc baseline,99,93,1899,95.3313
+V64dc baseline,100,118,1922,94.2157
+V64dc baseline,101,89,1945,95.6244
+V64dc baseline,102,99,1904,95.0574
+V64dc baseline,103,107,1878,94.6096
+V64dc baseline,104,98,1841,94.9458
+V64dc baseline,105,104,1796,94.5263
+V64dc baseline,106,112,1776,94.0678
+V64dc baseline,107,112,1778,94.0741
+V64dc baseline,108,121,1777,93.6249
+V64dc baseline,109,143,1824,92.73
+V64dc baseline,110,125,1861,93.7059
+V64dc baseline,111,131,1872,93.4598
+V64dc baseline,112,1542,526,25.4352
+V64dc baseline,113,165,1950,92.1986
+V64dc baseline,114,191,2015,91.3418
+V64dc baseline,115,277,2075,88.2228
+V64dc baseline,116,240,2224,90.2597
+V64dc baseline,117,199,2276,91.9596
+V64dc baseline,118,202,2288,91.8876
+V64dc baseline,119,239,2304,90.6017
+V64dc baseline,120,240,2349,90.73
+V64dc baseline,121,215,2337,91.5752
+V64dc baseline,122,212,2344,91.7058
+V64dc baseline,123,227,2365,91.2423
+V64dc baseline,124,230,2277,90.8257
+V64dc baseline,125,237,2151,90.0754
+V64dc baseline,126,227,2049,90.0264
+V64dc baseline,127,231,1952,89.4182
+carryover mixed hash,0,0,1031,100.0
+carryover mixed hash,1,14,1012,98.6355
+carryover mixed hash,2,21,1000,97.9432
+carryover mixed hash,3,37,998,96.4251
+carryover mixed hash,4,20,1009,98.0564
+carryover mixed hash,5,22,1000,97.8474
+carryover mixed hash,6,22,995,97.8368
+carryover mixed hash,7,20,993,98.0257
+carryover mixed hash,8,21,994,97.931
+carryover mixed hash,9,19,991,98.1188
+carryover mixed hash,10,23,982,97.7114
+carryover mixed hash,11,30,975,97.0149
+carryover mixed hash,12,23,988,97.725
+carryover mixed hash,13,19,993,98.1225
+carryover mixed hash,14,13,986,98.6987
+carryover mixed hash,15,18,980,98.1964
+carryover mixed hash,16,22,974,97.7912
+carryover mixed hash,17,18,977,98.191
+carryover mixed hash,18,16,984,98.4
+carryover mixed hash,19,18,977,98.191
+carryover mixed hash,20,20,983,98.006
+carryover mixed hash,21,31,979,96.9307
+carryover mixed hash,22,55,996,94.7669
+carryover mixed hash,23,151,1080,87.7335
+carryover mixed hash,24,48,1253,96.3105
+carryover mixed hash,25,61,1277,95.441
+carryover mixed hash,26,48,1303,96.4471
+carryover mixed hash,27,48,1255,96.3162
+carryover mixed hash,28,82,1273,93.9483
+carryover mixed hash,29,86,1323,93.8964
+carryover mixed hash,30,48,1428,96.748
+carryover mixed hash,31,51,1448,96.5977
+carryover mixed hash,32,66,1424,95.5705
+carryover mixed hash,33,126,1494,92.2222
+carryover mixed hash,34,145,1605,91.7143
+carryover mixed hash,35,145,1756,92.3724
+carryover mixed hash,36,94,1858,95.1844
+carryover mixed hash,37,62,1875,96.7992
+carryover mixed hash,38,47,1900,97.586
+carryover mixed hash,39,63,1939,96.8531
+carryover mixed hash,40,40,1932,97.9716
+carryover mixed hash,41,46,1909,97.6471
+carryover mixed hash,42,40,1893,97.9307
+carryover mixed hash,43,31,1896,98.3913
+carryover mixed hash,44,37,1890,98.0799
+carryover mixed hash,45,62,1816,96.6986
+carryover mixed hash,46,46,1844,97.5661
+carryover mixed hash,47,37,1788,97.9726
+carryover mixed hash,48,41,1697,97.641
+carryover mixed hash,49,29,1679,98.3021
+carryover mixed hash,50,16,1657,99.0436
+carryover mixed hash,51,37,1592,97.7287
+carryover mixed hash,52,95,1661,94.59
+carryover mixed hash,53,59,1807,96.8382
+carryover mixed hash,54,52,1812,97.2103
+carryover mixed hash,55,109,1818,94.3435
+carryover mixed hash,56,54,1836,97.1429
+carryover mixed hash,57,27,1837,98.5515
+carryover mixed hash,58,34,1831,98.1769
+carryover mixed hash,59,40,1824,97.8541
+carryover mixed hash,60,54,1836,97.1429
+carryover mixed hash,61,69,1773,96.2541
+carryover mixed hash,62,4,1804,99.7788
+carryover mixed hash,63,4,1767,99.7741
+carryover mixed hash,64,25,1735,98.5795
+carryover mixed hash,65,5,1759,99.7166
+carryover mixed hash,66,8,1791,99.5553
+carryover mixed hash,67,33,1803,98.2026
+carryover mixed hash,68,87,1836,95.4758
+carryover mixed hash,69,61,1876,96.8508
+carryover mixed hash,70,54,1915,97.2575
+carryover mixed hash,71,54,1920,97.2644
+carryover mixed hash,72,55,1935,97.2362
+carryover mixed hash,73,61,1959,96.9802
+carryover mixed hash,74,86,1984,95.8454
+carryover mixed hash,75,75,2004,96.3925
+carryover mixed hash,76,50,2023,97.588
+carryover mixed hash,77,64,2010,96.9142
+carryover mixed hash,78,77,1975,96.2476
+carryover mixed hash,79,62,2020,97.0221
+carryover mixed hash,80,138,2029,93.6317
+carryover mixed hash,81,67,2128,96.9476
+carryover mixed hash,82,76,2099,96.5057
+carryover mixed hash,83,81,2119,96.3182
+carryover mixed hash,84,76,2149,96.5843
+carryover mixed hash,85,105,2127,95.2957
+carryover mixed hash,86,88,2116,96.0073
+carryover mixed hash,87,92,2141,95.88
+carryover mixed hash,88,82,2159,96.3409
+carryover mixed hash,89,94,2191,95.8862
+carryover mixed hash,90,89,2188,96.0913
+carryover mixed hash,91,108,2173,95.2652
+carryover mixed hash,92,54,2163,97.5643
+carryover mixed hash,93,64,2112,97.0588
+carryover mixed hash,94,68,2055,96.797
+carryover mixed hash,95,56,2010,97.2894
+carryover mixed hash,96,125,1902,93.8333
+carryover mixed hash,97,50,1932,97.4773
+carryover mixed hash,98,60,1919,96.9682
+carryover mixed hash,99,56,1936,97.1888
+carryover mixed hash,100,68,1972,96.6667
+carryover mixed hash,101,48,1986,97.6401
+carryover mixed hash,102,55,1948,97.2541
+carryover mixed hash,103,67,1918,96.6247
+carryover mixed hash,104,43,1896,97.7824
+carryover mixed hash,105,41,1859,97.8421
+carryover mixed hash,106,53,1835,97.1928
+carryover mixed hash,107,67,1823,96.455
+carryover mixed hash,108,64,1834,96.628
+carryover mixed hash,109,81,1886,95.8821
+carryover mixed hash,110,59,1927,97.0292
+carryover mixed hash,111,58,1945,97.1043
+carryover mixed hash,112,106,1962,94.8743
+carryover mixed hash,113,93,2022,95.6028
+carryover mixed hash,114,95,2111,95.6936
+carryover mixed hash,115,172,2180,92.6871
+carryover mixed hash,116,144,2320,94.1558
+carryover mixed hash,117,100,2375,95.9596
+carryover mixed hash,118,86,2404,96.5462
+carryover mixed hash,119,123,2420,95.1632
+carryover mixed hash,120,126,2463,95.1333
+carryover mixed hash,121,78,2474,96.9436
+carryover mixed hash,122,82,2474,96.7919
+carryover mixed hash,123,86,2506,96.6821
+carryover mixed hash,124,82,2425,96.7292
+carryover mixed hash,125,84,2304,96.4824
+carryover mixed hash,126,61,2215,97.3199
+carryover mixed hash,127,63,2120,97.1141
+carryover selected,0,0,1031,100.0
+carryover selected,1,14,1012,98.6355
+carryover selected,2,19,1002,98.1391
+carryover selected,3,35,1000,96.6184
+carryover selected,4,18,1011,98.2507
+carryover selected,5,20,1002,98.0431
+carryover selected,6,20,997,98.0334
+carryover selected,7,18,995,98.2231
+carryover selected,8,19,996,98.1281
+carryover selected,9,17,993,98.3168
+carryover selected,10,21,984,97.9104
+carryover selected,11,30,975,97.0149
+carryover selected,12,23,988,97.725
+carryover selected,13,19,993,98.1225
+carryover selected,14,13,986,98.6987
+carryover selected,15,18,980,98.1964
+carryover selected,16,14,982,98.5944
+carryover selected,17,18,977,98.191
+carryover selected,18,16,984,98.4
+carryover selected,19,18,977,98.191
+carryover selected,20,20,983,98.006
+carryover selected,21,29,981,97.1287
+carryover selected,22,51,1000,95.1475
+carryover selected,23,148,1083,87.9773
+carryover selected,24,46,1255,96.4643
+carryover selected,25,60,1278,95.5157
+carryover selected,26,46,1305,96.5951
+carryover selected,27,44,1259,96.6232
+carryover selected,28,78,1277,94.2435
+carryover selected,29,83,1326,94.1093
+carryover selected,30,47,1429,96.8157
+carryover selected,31,51,1448,96.5977
+carryover selected,32,59,1431,96.0403
+carryover selected,33,126,1494,92.2222
+carryover selected,34,145,1605,91.7143
+carryover selected,35,143,1758,92.4776
+carryover selected,36,92,1860,95.2869
+carryover selected,37,60,1877,96.9024
+carryover selected,38,45,1902,97.6888
+carryover selected,39,61,1941,96.953
+carryover selected,40,37,1935,98.1237
+carryover selected,41,45,1910,97.6982
+carryover selected,42,40,1893,97.9307
+carryover selected,43,31,1896,98.3913
+carryover selected,44,37,1890,98.0799
+carryover selected,45,62,1816,96.6986
+carryover selected,46,46,1844,97.5661
+carryover selected,47,37,1788,97.9726
+carryover selected,48,35,1703,97.9862
+carryover selected,49,29,1679,98.3021
+carryover selected,50,16,1657,99.0436
+carryover selected,51,36,1593,97.7901
+carryover selected,52,93,1663,94.7039
+carryover selected,53,57,1809,96.9453
+carryover selected,54,51,1813,97.2639
+carryover selected,55,109,1818,94.3435
+carryover selected,56,54,1836,97.1429
+carryover selected,57,27,1837,98.5515
+carryover selected,58,34,1831,98.1769
+carryover selected,59,40,1824,97.8541
+carryover selected,60,54,1836,97.1429
+carryover selected,61,69,1773,96.2541
+carryover selected,62,4,1804,99.7788
+carryover selected,63,4,1767,99.7741
+carryover selected,64,4,1756,99.7727
+carryover selected,65,5,1759,99.7166
+carryover selected,66,8,1791,99.5553
+carryover selected,67,33,1803,98.2026
+carryover selected,68,87,1836,95.4758
+carryover selected,69,60,1877,96.9024
+carryover selected,70,52,1917,97.3591
+carryover selected,71,52,1922,97.3658
+carryover selected,72,53,1937,97.3367
+carryover selected,73,59,1961,97.0792
+carryover selected,74,84,1986,95.942
+carryover selected,75,73,2006,96.4887
+carryover selected,76,48,2025,97.6845
+carryover selected,77,62,2012,97.0106
+carryover selected,78,76,1976,96.2963
+carryover selected,79,62,2020,97.0221
+carryover selected,80,87,2080,95.9852
+carryover selected,81,53,2142,97.5854
+carryover selected,82,62,2113,97.1494
+carryover selected,83,67,2133,96.9545
+carryover selected,84,60,2165,97.3034
+carryover selected,85,85,2147,96.1918
+carryover selected,86,72,2132,96.7332
+carryover selected,87,80,2153,96.4174
+carryover selected,88,68,2173,96.9656
+carryover selected,89,78,2207,96.5864
+carryover selected,90,69,2208,96.9697
+carryover selected,91,84,2197,96.3174
+carryover selected,92,30,2187,98.6468
+carryover selected,93,44,2132,97.9779
+carryover selected,94,48,2075,97.739
+carryover selected,95,40,2026,98.0639
+carryover selected,96,48,1979,97.632
+carryover selected,97,32,1950,98.3855
+carryover selected,98,42,1937,97.8777
+carryover selected,99,38,1954,98.0924
+carryover selected,100,52,1988,97.451
+carryover selected,101,32,2002,98.4267
+carryover selected,102,39,1964,98.0529
+carryover selected,103,51,1934,97.4307
+carryover selected,104,27,1912,98.6075
+carryover selected,105,25,1875,98.6842
+carryover selected,106,37,1851,98.0403
+carryover selected,107,51,1839,97.3016
+carryover selected,108,48,1850,97.471
+carryover selected,109,62,1905,96.848
+carryover selected,110,41,1945,97.9355
+carryover selected,111,40,1963,98.003
+carryover selected,112,60,2008,97.0986
+carryover selected,113,75,2040,96.4539
+carryover selected,114,75,2131,96.6002
+carryover selected,115,152,2200,93.5374
+carryover selected,116,124,2340,94.9675
+carryover selected,117,78,2397,96.8485
+carryover selected,118,64,2426,97.4297
+carryover selected,119,103,2440,95.9497
+carryover selected,120,104,2485,95.983
+carryover selected,121,60,2492,97.6489
+carryover selected,122,64,2492,97.4961
+carryover selected,123,66,2526,97.4537
+carryover selected,124,62,2445,97.5269
+carryover selected,125,64,2324,97.3199
+carryover selected,126,43,2233,98.1107
+carryover selected,127,43,2140,98.0302

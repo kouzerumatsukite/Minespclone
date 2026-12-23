@@ -1,0 +1,26 @@
+diff --git a/src/components/spi0_flash.c b/src/components/spi0_flash.c
+index 26da774..055b2f1 100644
+--- a/src/components/spi0_flash.c
++++ b/src/components/spi0_flash.c
+@@ -1,4 +1,7 @@
+ #include "soc_internal.h"
++#include <stdlib.h>
++#include <stdio.h>
++#include <string.h>
+ #include "components/spi_flash_chip.h"
+ #include "components/spi0_flash.h"
+ #include "components/gpio_export.h"
+@@ -16,6 +19,13 @@ uint32_t spi_flash_read(uint32_t addr, void *dst, uint32_t n)
+ // The prefix is a reproducible fault model, not an analog model of flash cells.
+ static uint32_t flash_cut_prefix(uint32_t addr, uint32_t n, bool erase)
+ {
++    static unsigned serial=0;
++    static uint32_t phase_addr=0, ack_addr=0; static bool initialized=false;
++    if(!initialized){initialized=true;const char *p=getenv("TCUT_PHASE_ADDR"),*a=getenv("TCUT_ACK_ADDR");if(p)phase_addr=strtoul(p,0,16);if(a)ack_addr=strtoul(a,0,16);}
++    if(n && phase_addr>=DRAM_BASE && phase_addr<=DRAM_BASE+DRAM_SIZE-4 && ack_addr>=DRAM_BASE && ack_addr<=DRAM_BASE+DRAM_SIZE-4){
++        uint32_t phase,ack;memcpy(&phase,mem_dram+phase_addr-DRAM_BASE,4);memcpy(&ack,mem_dram+ack_addr-DRAM_BASE,4);
++        fprintf(stderr,"TCUT_MUT %u %u %u %s %u %u\n",++serial,phase,ack,erase?"erase":"program",addr,n);fflush(stderr);
++    }
+     if (!n || !E.flash_cut_remaining || --E.flash_cut_remaining) return n;
+     E.flash_cut_addr = addr;
+     E.flash_cut_size = n;

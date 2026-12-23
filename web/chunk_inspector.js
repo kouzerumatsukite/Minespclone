@@ -44,7 +44,7 @@ const ORBIT_PITCH_LIMIT=1.5;
 const clampOrbitPitch=p=>Math.max(-ORBIT_PITCH_LIMIT,Math.min(ORBIT_PITCH_LIMIT,p));
 
 // Block colours by block id, the same table as map.html's volumetric view (web/map.js).
-const BLOCK_COLORS=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#eeeef0','#eef7ff','#a3d8ee','#c4e6e8','#346e46'];   // V63hk: 14 glass, 15 cactus
+const BLOCK_COLORS=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#e85f0f','#eef7ff','#a3d8ee','#c4e6e8','#346e46'];   // V63hk: 14 glass, 15 cactus
 // Voxel faces: normal and shade (top brightest, bottom darkest), as in web/volume_gl.js.
 const VOX_DIRS=[{n:[0,1,0],shade:1},{n:[0,-1,0],shade:.55},{n:[1,0,0],shade:.78},{n:[-1,0,0],shade:.78},{n:[0,0,1],shade:.9},{n:[0,0,-1],shade:.9}];
 const VOX_MAX_FACES=1500000, VOX_PULL_MS=500;
@@ -547,10 +547,8 @@ function createChunkInspector(lab,els,storage){
 RAM · ${ramBytes(r.allocated)} allocated / ${ramBytes(r.linearBytes)} total WASM memory`
       + `
 Pool: ${ramBytes(r.poolOccupied)} occupied / ${ramBytes(r.poolAllocated)} allocated`
-      + (r.inlineCount ? ` · ${count(r.inlineCount)} inline × 0 B` : '')
-      + (r.binary ? ` · ${count(r.binary)} binary × ${ramBytes(r.binaryBytes)}` : '')
       + (r.unitCapacity ? ` · ${r.unitUsed}/${r.unitCapacity} units · ${r.freePairs} free pairs` : '')
-      + ` · ${count(r.compact)} compact × ${ramBytes(r.compactBytes)} · ${count(r.extended)} extended × ${ramBytes(r.extendedBytes)}`
+      + ` · ${count(r.inlineCount || 0)} inline × 0 B · ${count(r.binary || 0)} binary × ${ramBytes(r.binaryBytes || 120)} · ${count(r.compact)} compact × ${ramBytes(r.compactBytes)} · ${count(r.extended)} extended × ${ramBytes(r.extendedBytes)}`
       + `
 Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(r.otherAllocations)} · WASM static, stack & reserve: ${ramBytes(r.staticStackReserved)}`;
   }
@@ -663,7 +661,7 @@ Window metadata: ${ramBytes(r.windowMetadata)} · Other allocations: ${ramBytes(
     syncFeatures();
   }
   // V64i: Chunk loading switches. Buttons with data-bit inside els.features flip one bit of lab.resFeatures (bit 0
-  // Unknown fog, 1 View order, 2..9 the engine's RES_F_* parts, V64bv: 7 Swap guard, V64cg: 8 Near ring, 9 Skip buried). The engine owns the state, so it is read back each draw.
+  // Unknown fog, 1 View order, 2..9 the engine's RES_F_* parts, 10 binary pool, 11 inline slabs). The engine owns the state, so it is read back each draw.
   function syncFeatures(){
     if(!featureButtons.length)return;
     const m=featureMask();
