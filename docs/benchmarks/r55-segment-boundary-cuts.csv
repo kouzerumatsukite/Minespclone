@@ -1,0 +1,75 @@
+cut,outcome,operation,address,size,done,reboot
+1:0,PASS,erase,3710976,4096,0,[R55S] PASS recovered=0
+1:17,PASS,erase,3710976,4096,17,[R55S] PASS recovered=0
+1:after,PASS,erase,3710976,4096,4096,[R55S] PASS recovered=0
+2:0,PASS,program,3710976,256,0,[R55S] PASS recovered=0
+2:64,PASS,program,3710976,256,64,[R55S] PASS recovered=0
+2:after,PASS,program,3710976,256,256,[R55S] PASS recovered=0
+3:0,PASS,program,3711232,256,0,[R55S] PASS recovered=0
+3:64,PASS,program,3711232,256,64,[R55S] PASS recovered=0
+3:after,PASS,program,3711232,256,256,[R55S] PASS recovered=0
+4:0,PASS,program,3711488,256,0,[R55S] PASS recovered=0
+4:64,PASS,program,3711488,256,64,[R55S] PASS recovered=0
+4:after,PASS,program,3711488,256,256,[R55S] PASS recovered=0
+5:0,PASS,program,3711744,256,0,[R55S] PASS recovered=0
+5:64,PASS,program,3711744,256,64,[R55S] PASS recovered=0
+5:after,PASS,program,3711744,256,256,[R55S] PASS recovered=0
+6:0,PASS,program,3712000,256,0,[R55S] PASS recovered=0
+6:64,PASS,program,3712000,256,64,[R55S] PASS recovered=0
+6:after,PASS,program,3712000,256,256,[R55S] PASS recovered=0
+10:after,PASS,program,3713024,256,256,[R55S] PASS recovered=0
+15:after,PASS,program,3714304,256,256,[R55S] PASS recovered=0
+20:after,PASS,program,3715328,256,256,[R55S] PASS recovered=0
+25:after,not reached,,,,,
+30:after,not reached,,,,,
+7:0,PASS,program,3712256,256,0,[R55S] PASS recovered=0
+7:64,PASS,program,3712256,256,64,[R55S] PASS recovered=0
+7:after,PASS,program,3712256,256,256,[R55S] PASS recovered=0
+8:0,PASS,program,3712512,256,0,[R55S] PASS recovered=0
+8:64,PASS,program,3712512,256,64,[R55S] PASS recovered=0
+8:after,PASS,program,3712512,256,256,[R55S] PASS recovered=0
+9:0,PASS,program,3712768,256,0,[R55S] PASS recovered=0
+9:64,PASS,program,3712768,256,64,[R55S] PASS recovered=0
+9:after,PASS,program,3712768,256,256,[R55S] PASS recovered=0
+10:0,PASS,program,3713024,256,0,[R55S] PASS recovered=0
+10:64,PASS,program,3713024,256,64,[R55S] PASS recovered=0
+11:0,PASS,program,3713280,256,0,[R55S] PASS recovered=0
+11:64,PASS,program,3713280,256,64,[R55S] PASS recovered=0
+11:after,PASS,program,3713280,256,256,[R55S] PASS recovered=0
+12:0,PASS,program,3713536,256,0,[R55S] PASS recovered=0
+12:64,PASS,program,3713536,256,64,[R55S] PASS recovered=0
+12:after,PASS,program,3713536,256,256,[R55S] PASS recovered=0
+13:0,PASS,program,3713792,256,0,[R55S] PASS recovered=0
+13:64,PASS,program,3713792,256,64,[R55S] PASS recovered=0
+13:after,PASS,program,3713792,256,256,[R55S] PASS recovered=0
+14:0,PASS,program,3714048,256,0,[R55S] PASS recovered=0
+14:64,PASS,program,3714048,256,64,[R55S] PASS recovered=0
+14:after,PASS,program,3714048,256,256,[R55S] PASS recovered=0
+15:0,PASS,program,3714304,256,0,[R55S] PASS recovered=0
+15:64,PASS,program,3714304,256,64,[R55S] PASS recovered=0
+16:0,PASS,program,3714560,256,0,[R55S] PASS recovered=0
+16:64,PASS,program,3714560,256,64,[R55S] PASS recovered=0
+16:after,PASS,program,3714560,256,256,[R55S] PASS recovered=0
+17:0,PASS,program,3714816,256,0,[R55S] PASS recovered=0
+17:64,PASS,program,3714816,256,64,[R55S] PASS recovered=0
+17:after,PASS,program,3714816,256,256,[R55S] PASS recovered=0
+18:0,PASS,erase,3715072,4096,0,[R55S] PASS recovered=0
+18:64,PASS,erase,3715072,4096,64,[R55S] PASS recovered=0
+18:after,PASS,erase,3715072,4096,4096,[R55S] PASS recovered=0
+19:0,PASS,program,3715072,256,0,[R55S] PASS recovered=0
+19:64,PASS,program,3715072,256,64,[R55S] PASS recovered=0
+19:after,PASS,program,3715072,256,256,[R55S] PASS recovered=0
+20:0,PASS,program,3715328,256,0,[R55S] PASS recovered=0
+20:64,PASS,program,3715328,256,64,[R55S] PASS recovered=0
+21:0,PASS,program,2695936,256,0,[R55S] PASS recovered=0
+21:64,PASS,program,2695936,256,64,[R55S] PASS recovered=1
+21:after,PASS,program,2695936,256,256,[R55S] PASS recovered=1
+22:0,not reached,,,,,
+22:64,not reached,,,,,
+22:after,not reached,,,,,
+23:0,not reached,,,,,
+23:64,not reached,,,,,
+23:after,not reached,,,,,
+24:0,not reached,,,,,
+24:64,not reached,,,,,
+24:after,not reached,,,,,
