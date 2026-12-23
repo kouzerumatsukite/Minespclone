@@ -1,3 +1,53 @@
+# V64ef — Real-board power-cut test image for R55 and R6E1
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Test-only nosdk8266 image that checks R55 and R6E1 against an independent raw-flash log of acknowledged edits while power is pulled; emulator chains passed, planted lost edits caught; first real-board boots all passed.
+Details: [V64ef_powercut-hw-test.md](version_history/V64ef_powercut-hw-test.md)
+
+# V64ee — R6E1 hardening and test suite
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Host-only fixes and a 17,283-case suite for Sol's R6E1 append-only checkpoint candidate (#168), no format change.
+Details: [V64ee_sol-r64-eof-hardening.md](version_history/V64ee_sol-r64-eof-hardening.md)
+
+# V64ed — R64 append-only checkpoint candidate R6C1
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Host-only R6C1 prototype for #168. Append-only checkpoints with trailer-walk recovery, no in-place locator rewrite, compared with R55, R6B1 and R6T1.
+Details: [V64ed_sol-r64-ckpt.md](version_history/V64ed_sol-r64-ckpt.md)
+
+# V64ec — Prototype append-only R64 EOF checkpoints
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Add an isolated append-only checkpoint candidate and recovery fixtures for the R64 storage experiments.
+Details: [V64ec_sol-r64-eof.md](version_history/V64ec_sol-r64-eof.md)
+
+# V64eb — Compare R55, sorted R64 and bank-local R64 on emulated LittleFS
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Add a unified five-layout NoSDK LittleFS harness and 512/4096-edit results for issue 156.
+Details: [V64eb_luna-three-format-156.md](version_history/V64eb_luna-three-format-156.md)
+
+# V64ea — R64 write amplification prototype
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Isolated R6T1 prototype with delta frames, bank index frames and a periodic locator, compared with R6B1 (#151) and R55 on the host.
+Details: [V64ea_sol-r64-tail.md](version_history/V64ea_sol-r64-tail.md)
+
+# V64dz — Benchmark bank-local R64 on emulated LittleFS
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Add isolated NoSDK measurements for R55, R6B1 and periodic R6B2 checkpoints.
+Details: [V64dz_luna-banked-lfs-151.md](version_history/V64dz_luna-banked-lfs-151.md)
+
+# V64dy — Measure smaller R64 bank checkpoints
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Test periodic sparse indexes against the frozen R64 recovery prototype and R55 on the same host workloads.
+Details: [V64dy_sol-r64-write-efficiency.md](version_history/V64dy_sol-r64-write-efficiency.md)
+
+# V64dx — Prototype bank-local R64 recovery
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Compare an isolated bank-local R64 recovery format with Luna’s R55 host baseline.
+Details: [V64dx_sol-r64-recovery.md](version_history/V64dx_sol-r64-recovery.md)
+
+# V64dw — Survey R64 region storage
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00)
+Add an isolated host benchmark for R64 and R55 indexing, durability and recovery. Keep production storage unchanged.
+Details: [V64dw_luna-r64-benchmark.md](version_history/V64dw_luna-r64-benchmark.md)
+
 # V64dv — Update R55 batch-read torn-append fixture for checkpointed logs
 **Timestamp:** 2026-12-23 18:20 WITA (UTC+08:00)
 Simulate a real interrupted append rather than an arbitrary byte; keep malformed segmented suffixes fail-closed.

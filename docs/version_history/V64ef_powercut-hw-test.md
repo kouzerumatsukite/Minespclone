@@ -1,7 +1,7 @@
----
-title: Real-board power-cut test image for R55 and R6E1
-summary: Test-only nosdk8266 image that checks R55 and R6E1 against an independent raw-flash log of acknowledged edits while power is pulled; emulator chains passed, planted lost edits caught; first real-board boots all passed.
----
+# V64ef — Real-board power-cut test image for R55 and R6E1
+
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Adds `tools/powercut_hw/` (firmware, build script, emulator chain runner, README, prebuilt images). The image is test only: it formats the board's LittleFS area and uses flash sectors 0x3F8000 and 0x3F9000. No engine, storage or format code changes.
 
 ## Validation

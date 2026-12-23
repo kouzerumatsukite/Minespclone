@@ -1,7 +1,7 @@
----
-title: Survey R64 region storage
-summary: Add an isolated host benchmark for R64 and R55 indexing, durability and recovery. Keep production storage unchanged.
----
+# V64dw — Survey R64 region storage
+
+**Timestamp:** 2026-12-24 01:27 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Add a reproducible host survey of direct, paged and table snapshot reads,
 fixed RAM indexes and checkpoint intervals. Include fault injection, process
 restarts and raw results. R55 remains the production format pending device
