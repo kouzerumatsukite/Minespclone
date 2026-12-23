@@ -61,6 +61,7 @@ static void codecCheck() {
   }
 }
 int main() {
+  assert(world_binary_pool_enabled && world_inline_pool_enabled && world_surface_cap == 14);
   std::filesystem::create_directories("saves");initTexturesAndPalette();codecCheck();
   fresh(32,5,true);world_inline_pool_enabled=true;world_surface_cap=14;
   auto raw=grass();put(0,0,0,raw);put(1,0,0,raw);
@@ -112,13 +113,13 @@ int main() {
   assert(unloadSubChunk(0,1,0));assert(worldSetVoxel(0,3,0,7));voxelSet(r,192,7);
   assert(!chunkBinaryTag(getRingColumn(0,0),0));verify(getRingColumn(0,0),0,r);owners();
   // Exact framebuffer parity with gaps and sparse exceptions; all renderers.
-  uint32_t hashes[4]={};
+  uint32_t hashes[5]={};
   for(int mode : {-1,14}) {
     fresh(100,5,true);world_surface_cap=mode;
     for(int z=0;z<5;++z)for(int x=0;x<5;++x){auto t=grass();voxelSet(t,192,7);voxelSet(t,64+(x+z),0);put(x,0,z,t);verify(getRingColumn(x,z),0,t);}
     player.x=20.5f;player.z=20.5f;player.y=8;player.yaw=.6f;player.pitch=-.6f;
     cfg.max_ray_steps=128;cfg.interlaced_lcd=false;rebuildRenderYBounds();owners();
-    for(int rm=0;rm<4;++rm){renderer_mode=rm;vertical_sweep=rm==1;plane_width=16;if(rm>=2)assert(preparePlaneLanes(16));
+    for(int rm=0;rm<5;++rm){renderer_mode=rm;vertical_sweep=rm==1;plane_width=16;if(rm>=2)assert(preparePlaneLanes(16));
       bench_render_failed=false;engineRenderViewport();assert(!bench_render_failed);uint32_t h=2166136261u;for(auto px:native_framebuffer)h=(h^px)*16777619u;
       if(mode<0)hashes[rm]=h;else assert(hashes[rm]==h);}
   }

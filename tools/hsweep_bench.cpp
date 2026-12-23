@@ -12,7 +12,7 @@ int main(){
     releaseWorldMemoryAfterSave();std::filesystem::remove_all("saves");
     setDefaultConfig();initTexturesAndPalette();fs_ready=true;
     applyWorldPreset(preset);worldSeed=seed;cfg.cols_xz=width;cfg.max_pool_slots=width==9?160:212;
-    world_binary_pool_enabled=compressed;world_inline_pool_enabled=compressed;
+    world_binary_pool_enabled=compressed;world_inline_pool_enabled=compressed;world_surface_cap=-1;
     assert(initNewWorld());for(int i=0;i<100;++i)update3DChunkStreaming(4);
     const float y=player.y;
     renderer_mode=4;vertical_sweep=false;plane_width=16;cfg.fov_pct=72;cfg.show_crosshair=false;cfg.interlaced_lcd=false;cfg.max_ray_steps=128;

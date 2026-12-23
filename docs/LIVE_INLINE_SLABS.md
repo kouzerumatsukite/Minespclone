@@ -4,7 +4,7 @@ CutieDot / #133, 2026-12-22 12:15 WITA (UTC+08:00). Base: V64cw / `4925bbb85a0bf
 
 ## Format and controls
 
-Opt-in: `/set chunks binary true`, then `/set chunks inline true`. Save & exit and Continue (or a scratch new world) to reload residents using the policy. Disabling inline stops new inline loads/demotions, but existing inline residents remain readable and editable until unloaded. Both experiments default OFF.
+Enabled by default since VNEXT; commands `/set chunks binary true` and `/set chunks inline true` enable each tier. Save & exit and Continue (or a scratch new world) to reload residents using the policy. Disabling inline stops new inline loads/demotions, but existing inline residents remain readable and editable until unloaded. The benchmark below used opt-in builds before the defaults changed.
 
 Tag 11 means the reference is a material/height byte, not a pool address. Height 1–8, same non-air ID for every voxel below that height in all 64 columns, air above. No holes, mixed solids, unequal column heights, overhangs, or approximation. `0xFF` is valid at codec level (ID 31, height 8), but the current R55 raw domain remains 0–15. All-air is known-empty. Packed, binary and extended formats remain available.
 

@@ -523,12 +523,12 @@ static PoolSlot poolTakeFor(const uint8_t raw[256], int reserve) {
   return slot;
 }
 
-// Exact binary records are opt-in until device performance is measured. Tags
+// Exact binary, inline and full surface records are enabled by default. Tags
 // retain the original pair-index width even on the 252-pair ESP8266 pool.
-static bool world_binary_pool_enabled = false;
-static bool world_inline_pool_enabled = false;
-// -1 disabled, 0/3/full experimental cap. No change to saves.
-static int8_t world_surface_cap = -1;
+static bool world_binary_pool_enabled = true;
+static bool world_inline_pool_enabled = true;
+// -1 disabled, 0/3/full cap (14 ordinary / 11 surface). No change to saves.
+static int8_t world_surface_cap = 14;
 static inline bool worldHalfCodecEnabled() {
   return world_binary_pool_enabled || world_surface_cap >= 0;
 }
