@@ -1,0 +1,19 @@
+{
+ "latency": "off",
+ "image_sha256": "e251ebeac69cc9c7442f9c37b4bc6b4609a451004c5adcd396ee40d87124f9c4",
+ "programmed_pages_initial": 283,
+ "emulator": "emu-stop",
+ "emulator_sha256": "81d6254d2e406a7cad48ca162c83af561053184ba6b0f87c35ad5def37fb27a0",
+ "stage0_cmd": "emu-stop --flash stage0.in.bin --flash-out stage1.in.bin --flash-latency off --speed 0 --quiet --no-stdin --sym-setup 0x4021f30c --sym-loop 0x4021f444 --until-loops 1000000 --uart-log stage0.uart",
+ "stage0_wall_s": 182.2,
+ "stage1_cmd": "emu-stop --flash stage1.in.bin --flash-out stage2.in.bin --flash-latency off --speed 0 --quiet --no-stdin --sym-setup 0x4021f30c --sym-loop 0x4021f444 --until-loops 1000000 --uart-log stage1.uart",
+ "stage1_wall_s": 8.0,
+ "stage2_cmd": "emu-stop --flash stage2.in.bin --flash-out stage3.in.bin --flash-latency off --speed 0 --quiet --no-stdin --sym-setup 0x4021f30c --sym-loop 0x4021f444 --until-loops 1000000 --uart-log stage2.uart",
+ "stage2_wall_s": 4.0,
+ "verified": [
+  "verified layout=R55 stage=1 keys=128 absent=128",
+  "verified layout=R55 stage=2 keys=128 absent=128"
+ ],
+ "final_image": "stage2.in.bin",
+ "final_image_sha256": "2b89d449c04476ffe5b5959ff8b52bc5233eb4a109cfb8868c04aeaae0f4e5fa"
+}
