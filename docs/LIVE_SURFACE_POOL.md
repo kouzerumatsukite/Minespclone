@@ -2,7 +2,7 @@
 
 CutieDot, 2026-12-22 15:48 WITA (UTC+08:00). Draft experiment from main V64cx,
 `1ffbe7d13343e923faacc2d46e7e7af6e72eaed1`. Independent of the world-height,
-R64 and visibility approximation experiments. **Disabled by default.**
+R64 and visibility approximation experiments. **Initially disabled by default; VNEXT enables full surface, binary and inline by default.**
 
 ## Representation and policy
 
@@ -61,7 +61,7 @@ In the firmware or Render Lab console:
 
 Use one surface cap at a time; reload/new world to apply it to existing
 residency. Surface mode also permits ordinary binary records when the separate
-binary switch is off. `off` affects future allocations/edits, not reads.
+binary switch is off. To restore packed/extended-only allocation, set surface off, binary false and inline false. `off` affects future allocations/edits, not reads.
 `true` is an alias for `full`; `false` for `off`. The Chunk Inspector counts
 all one-unit records under its existing binary count; status prints the
 surface count and number of records with exceptions (overlapping categories).

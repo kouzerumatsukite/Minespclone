@@ -10,7 +10,7 @@
 static void fresh(int slots,int cols,bool binary) {
   releaseWorldMemoryAfterSave(); setDefaultConfig();
   cfg.cols_xz=cols; cfg.max_pool_slots=slots; world_requested_pool_slots=-1;
-  world_binary_pool_enabled=binary; world_inline_pool_enabled=false; fs_ready=true;
+  world_binary_pool_enabled=binary; world_inline_pool_enabled=false; world_surface_cap=-1; fs_ready=true;
   world_ignore_stored_regions=true; worldSeed=42; applyWorldPreset(4);
   assert(resetPoolAndGrid());
   stream_offset_x=stream_offset_z=ring_origin_cx=ring_origin_cz=0;

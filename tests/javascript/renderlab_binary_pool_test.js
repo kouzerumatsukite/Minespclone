@@ -2,6 +2,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),{createLab}=require(
 (async()=>{
   const e=await createLab(fs.readFileSync(require('node:path').resolve(__dirname,'../../web/engine.wasm')),S.memoryStorage());
   assert(e.preset(2));assert(e.scene(true)); // Mountains contains exact binary records
+  assert(e.command('/set chunks surface off'));assert(e.command('/set chunks inline false'));
   assert(e.command('/set chunks binary true'));
   assert.match(e.consoleRead(),/binary pool=true/);
   assert(e.scene(true));assert(e.limits(128,120,9));

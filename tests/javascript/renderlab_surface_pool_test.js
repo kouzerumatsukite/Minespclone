@@ -17,6 +17,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),{createLab}=require(
   const files=S.toLegacy(scene,codec).files, results=[];
   for(const cap of ['off','full']){
     const e=await createLab(wasm,S.memoryStorage(files));assert(e.scene(false));
+    assert(e.command('/set chunks status'));let status=e.consoleRead();assert.match(status,/binary=on inline=on/);assert.match(status,/surface-cap=14/);
     assert(e.command('/set chunks binary true'));assert(e.command('/set chunks inline true'));
     assert(e.command('/set chunks surface '+cap));assert(e.scene(false));assert(e.limits(128,100,5));
     for(let i=0;i<32;i++)e.step(0,0,0);
@@ -31,7 +32,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),{createLab}=require(
     }
     assert.equal(n,r.binary);if(cap==='full')assert(n>0);else assert.equal(n,0);
     const frames=[];
-    for(const renderer of [0,1,2,3]){
+    for(const renderer of [0,1,2,3,4]){
       const frame=e.render(renderer,16,2).pixels;
       assert.deepEqual(e.render(renderer,16,2).pixels,frame);frames.push(frame);
     }
