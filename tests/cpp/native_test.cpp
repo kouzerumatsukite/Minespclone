@@ -13,6 +13,24 @@
 #define ENGINE_FLASH
 #define PLATFORM_SEEK_CUR 1
 static std::map<std::string,std::vector<uint8_t>> files;
+#ifdef MINESPCLONE_R55_BATCH_COUNTERS
+struct R55ProbeCounts { unsigned opens=0,closes=0,reads=0,seeks=0,sizes=0,exists=0,bytes=0,ordinal=0; };
+static R55ProbeCounts r55probe;
+static int r55readFailAt=-1;
+static bool r55readPersistent=false;
+static bool r55shortRead=false;
+static bool r55readFault(){const auto n=r55probe.ordinal++;return r55readFailAt>=0&&(r55readPersistent?n>=unsigned(r55readFailAt):n==unsigned(r55readFailAt));}
+#define R55_COUNT(field) (++r55probe.field)
+#define R55_FAULT() r55readFault()
+#define R55_BYTES(n) (r55probe.bytes+=(n))
+#define R55_SHORT_READ() r55shortRead
+#else
+#define R55_COUNT(field) ((void)0)
+#define R55_FAULT() false
+#define R55_BYTES(n) ((void)0)
+#define R55_SHORT_READ() false
+#endif
+
 static int failAt=-1, mutation=0;
 static bool cancelOnCompaction=false;
 static unsigned cancelPolls=0;
@@ -29,12 +47,13 @@ struct PlatformFile {
   bool seek(size_t n,int) {if(!data||pos+n>size())return false;pos+=n;return true;}
   void close(){data=nullptr;}
 };
-static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile f;if(mode[0]=='w'||mode[0]=='a'){if(failMutation())return f;if(mode[0]=='w')files[path].clear();f.data=&files[path];if(mode[0]=='a')f.pos=f.size();}else{auto it=files.find(path);if(it!=files.end())f.data=&it->second;}return f;}
-static size_t platformFileSize(PlatformFile& f, const char* = nullptr) { return f.size(); }
-static int platformFileRead(PlatformFile& f, uint8_t* data, size_t n, const char* = nullptr) { return f.read(data,n); }
+static PlatformFile platformOpen(const char* path,const char* mode){PlatformFile f;R55_COUNT(opens);if(mode[0]=='r'&&R55_FAULT())return f;if(mode[0]=='w'||mode[0]=='a'){if(failMutation())return f;if(mode[0]=='w')files[path].clear();f.data=&files[path];if(mode[0]=='a')f.pos=f.size();}else{auto it=files.find(path);if(it!=files.end())f.data=&it->second;}return f;}
+static size_t platformFileSize(PlatformFile& f, const char* = nullptr) { R55_COUNT(sizes);return f.size(); }
+static int platformFileRead(PlatformFile& f, uint8_t* data, size_t n, const char* = nullptr) { R55_COUNT(reads);if(R55_FAULT()){if(!R55_SHORT_READ()||!n)return 0;--n;}const auto got=f.read(data,n);R55_BYTES(got);return got; }
 static size_t platformFileWrite(PlatformFile& f, const uint8_t* data, size_t n, const char* = nullptr) { return f.write(data,n); }
-static void platformFileClose(PlatformFile& f, const char* = nullptr) { f.close(); }
+static void platformFileClose(PlatformFile& f, const char* = nullptr) { R55_COUNT(closes);f.close(); }
 static bool platformFileSeek(PlatformFile& f, uint32_t offset, int mode, const char* = nullptr) {
+  R55_COUNT(seeks);if(R55_FAULT())return false;
   if (mode != PLATFORM_SEEK_CUR) f.pos = 0;
   return f.seek(offset, mode);
 }
@@ -44,7 +63,7 @@ static bool platformFileTruncate(PlatformFile& f, uint32_t size, const char* = n
   return true;
 }
 static bool platformFinishWrite(PlatformFile& f, const char* = nullptr){f.close();return !failMutation();}
-static bool platformExists(const char* p){if(files.count(p))return true;std::string prefix=std::string(p)+"/";for(auto& e:files)if(e.first.compare(0,prefix.size(),prefix)==0)return true;return false;}
+static bool platformExists(const char* p){R55_COUNT(exists);if(files.count(p))return true;std::string prefix=std::string(p)+"/";for(auto& e:files)if(e.first.compare(0,prefix.size(),prefix)==0)return true;return false;}
 static void platformMkdir(const char* path){ files.try_emplace(path); }
 static void platformRemoveDirectory(const char* p){files.erase(p);std::string prefix=std::string(p)+"/";for(auto i=files.begin();i!=files.end();)if(i->first.compare(0,prefix.size(),prefix)==0)i=files.erase(i);else ++i;}
 static bool platformRemove(const char* p){return !failMutation()&&files.erase(p)!=0;}

@@ -1,0 +1,1 @@
+- 2026-12-23 13:38 WITA (UTC+08:00): opt-in Y-Sweep proved-air 32³ region jump research with exact pixel/unknown-demand parity and actual ESPemu NoSDK timings; production defaults unchanged.

@@ -205,6 +205,10 @@ enum SubChunkResidency : uint8_t {
   SUBCHUNK_RESIDENT_DATA = 3
 };
 
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+// Only the experimental renderer tracks a frame-local air-proof revision.
+static uint32_t ysweep_region_revision=0;
+#endif
 struct ChunkColumn {
   uint8_t nonempty_mask : 4;
   uint8_t dirty         : 4; // Independent persistence state; one bit per vertical subchunk.
@@ -222,6 +226,9 @@ template<class Column> static inline auto chunkSlot(Column& col,int sy) -> declt
 static inline bool chunkNonempty(const ChunkColumn& col,int sy) { return (chunkBank(col,sy).nonempty_mask >> chunkLocal(sy))&1U; }
 static inline void chunkSetNonempty(ChunkColumn& col,int sy,bool value) {
   auto& b=chunkBank(col,sy); const unsigned bit=1U<<chunkLocal(sy);
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  if(bool(b.nonempty_mask&bit)!=value)++ysweep_region_revision;
+#endif
   b.nonempty_mask=value?(b.nonempty_mask|bit):(b.nonempty_mask&~bit);
 }
 static inline bool chunkDirty(const ChunkColumn& col,int sy) { return (chunkBank(col,sy).dirty >> chunkLocal(sy))&1U; }
@@ -244,6 +251,9 @@ static inline SubChunkResidency chunkSubChunkResidency(const ChunkColumn& col,in
 static inline void chunkSetSubChunkResidency(ChunkColumn& col,int sy,SubChunkResidency state) {
   if ((unsigned)sy>=MAX_WORLD_SUB_Y) return;
   auto& b=chunkBank(col,sy);unsigned shift=chunkLocal(sy)*2;
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  if(((b.residency>>shift)&3U)!=unsigned(state))++ysweep_region_revision;
+#endif
   b.residency=(uint8_t)((b.residency&~(3U<<shift))|((unsigned(state)&3U)<<shift));
 }
 static inline bool chunkSubChunkIsResident(const ChunkColumn& col,int sy) {
