@@ -1,3 +1,8 @@
+# V64ek — USB serial input works again when no OLED sits on the I2S pins
+**Timestamp:** 2026-12-24 03:45 WITA (UTC+08:00)
+displayDetect() probes the I2S wiring on GPIO3 (the serial RX pin) and left the pad on GPIO, so keys sent over USB serial (w/s/a/d, Enter, $K: packets) were ignored while serial output still worked. GPIO3 now goes back to U0RXD after the probes unless the OLED is found there.
+Details: [V64ek_serial-rx-restore.md](version_history/V64ek_serial-rx-restore.md)
+
 # V64ej — Bare-metal TFT set up the same way as on Arduino
 **Timestamp:** 2026-12-24 03:01 WITA (UTC+08:00)
 the ST7735 works on nosdk8266 and nonos8266 on a real board. The HSPI clock register ended up 0 after boot, so the TFT got 80 MHz instead of 40 and stayed white; the reset pin (GPIO16), start-up commands, rotation and memory offsets now also match the Arduino build.
