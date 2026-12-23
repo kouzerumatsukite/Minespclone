@@ -478,6 +478,9 @@ extern void Cache_Read_Disable(void);
 static void __attribute__((section(".iram.text"), noinline)) nonos_set_flash_clock(void) {
 #if FLASH_MHZ >= 40
   volatile uint32_t* const spi0_clock = (volatile uint32_t*)0x60000218;  // SPI0 base 0x60000200 + 0x18
+  // VNEXT: SPI0_CLK_EQU_SYSCLK. At 80 MHz the pin clock needs this bit too, or every flash read returns garbage
+  // (seen on a real board); Espressif's esp_spi_flash_init() sets it for 80 MHz and clears it for every divider.
+  volatile uint32_t* const io_mux_conf = (volatile uint32_t*)0x60000800;
 #if FLASH_MHZ >= 80
   const uint32_t v = 0x80000000u;  // SPI_CLK_EQU_SYSCLK
 #else
@@ -486,6 +489,11 @@ static void __attribute__((section(".iram.text"), noinline)) nonos_set_flash_clo
   uint32_t ps;
   __asm__ volatile("rsil %0, 15" : "=a"(ps));
   Cache_Read_Disable();
+#if FLASH_MHZ >= 80
+  *io_mux_conf |= 1u << 8;
+#else
+  *io_mux_conf &= ~(1u << 8);
+#endif
   *spi0_clock = v;
   Cache_Read_Enable(0, 0, 1);
   __asm__ volatile("wsr %0, ps; isync" :: "a"(ps));
