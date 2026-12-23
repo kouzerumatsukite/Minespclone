@@ -1,0 +1,303 @@
+# DEVELOPMENT: current status and roadmap
+
+- **Last updated:** 2026-12-10 15:35 WITA (UTC+08:00)
+- **Version:** **V63de** (V63dd + log viewers and About without the TFT footer, OLED viewer text in Nx7; must match `MINESPCLONE_VERSION` in `firmware/minespclone/firmware_version.h`, checked by `tests/ui/run.sh`).
+- **Hardware:** the owner last flashed **V63co** (ESP8266 + ST7735, TFT only, 2026-12-10 02:20): compiles (first DNSServer/mDNS build), Wi-Fi Mode page, Portal + DNS, `minespclone.local` over STA, AP login at 192.168.4.1 validated. Same flash showed the Log to Flash + Auto pool world-entry failure fixed (host only) in V63cp. The OLED-only board boot-looped on V63cc (fixed in V63cd, not yet re-run). V63cp–V63cx are host-validated only.
+- **Code index:** `docs/MAP.md` (regenerate with `python3 tools/gen_code_map.py`) · **Plans:** `docs/ROADMAP.md` · **Live page:** `web/status.html` (rendered by `web/doc.html`)
+
+Edit this file often and delete stale lines. Finished work goes to `docs/CHANGELOG.md` with a timestamp. Use WITA times, and write "unknown" instead of guessing.
+
+Legend: ✅ done · 🟡 partial · ⬜ pending · ❔ not recorded · 📝 planned or proposed · ⛔ blocked
+
+---
+
+## 1. Where things stand (2026-12-10)
+
+- **OLED gameplay speed:** about 2 fps → median about 15 fps (17–20 standing still, ~30 looking at the sky) on the ESP8266 + SSD1306, from V63ax–V63bc hardware captures. Main steps: HUD drawn straight into the page buffer (87 → <1 ms), interlace back on OLED (trace ~50 → ~25 ms), chunk logs off by default categories, Stream Budget (no more 100–189 ms stream ticks).
+- **The "1 fps lock" (V63bc capture):** LittleFS was full of session logs (2,072,576 / 2,072,576 B), so region appends failed and the ring shift retried a ~420 ms save every frame. V63bd added a save back-off and failure details; the owner wiped `/logs` (139,264 B used afterwards).
+- **So that it cannot happen again (V63be–V63bk):** a Log Limit (default 256 KB, steps up to the flash size), a 128 KB flash reserve logs cannot touch, a FLASH FULL mode in gameplay (saves paused, edits kept in RAM, HUD warning), quit-time compaction that works with little free flash, and PX1-compressed session logs (~20% of the text size).
+- **/files:** Stage 1 verified on hardware (V63r). Stage 2 (file operations, PX1-compressed transfers, live log view) written and host-tested in V63bm.
+- **Display (V63bs–V63bt, V63cq):** one firmware for every wiring. The SSD1306 is looked for at boot on D7/D6 (OLED only, 2-bit capable), D4/D6 (dual with TFT) and D2/D1 (I2C default, OLED only; the owner's OLED board); nothing found = TFT only. The pre-V63bs D6/D4 wiring was dropped in V63cq.
+- **First compile + boot since V63bd (V63cc–V63ce, TFT):** two crash fixes from captures (`pgm_read_word` → two byte reads; Debug Trace render loop), the Wi-Fi keyboard validated end to end.
+- **Wi-Fi (V63cg–V63cj):** Wi-Fi Mode on its own page, captive portal + DNS + `minespclone.local`, network names and web login as `#define`s in `net_names.h`.
+- **Waiting on:** a flash of V63da (Others page: About, Reset, Experimental resets; PX1 v2 logs and /files transfers; spawn pool regrow with Log to Flash on), the phone captive-portal popup check, and the OLED retry (section 5).
+
+## 2. Active work
+
+| Item | Track | Status |
+|---|---|---|
+| 🟡 V63de: TFT live log, saved logs and About hide the STA/AP footer (13 rows instead of 11; status-only changes no longer redraw them); OLED log window text in Nx7 like the TFT | firmware | host tests (OLED golden: only the 3 log-viewer hashes changed); compile and hardware pending |
+| 🟡 V63dd: About opens with the splash logo (TFT grass block 32 px, OLED cube drawn 2x) over "MINESPCLONE" centred in the Nx8 font; new marker rows `@L0..3` and `@T<text>`; TFT splash block moved into `tftGrassBlock()` (splash pixel-identical) | firmware | host `others_menu_test` + TFT/OLED host captures; compile and hardware pending |
+| 🟡 V63dc: About screen polish: cube as the top logo, "Up/Down: line, L/R: page" hint, build time row, Thanks list as `*` entries, ChatGPT's own six-line note (between Gemini and Claude) | firmware | host `others_menu_test`; compile and hardware pending; note filled; firmware compile and hardware validation pending |
+| 🟡 V63db: WASM CI build fixed — `platform_flash.h` skips `<stdio.h>`/`<string.h>` under `ENGINE_FREESTANDING` (broken since V63v / `b6934b7`) | WASM + firmware header | `sh build-wasm.sh` passes; wasm loads and renders in Node; desktop build + `tests/ui` unchanged; ESP compile and hardware pending |
+| 🟡 V63da: About — Gemini's own portrait (under its entry) and note (above Claude's), as Gemini sent them | firmware | host tests, captures; compile and hardware pending |
+| 🟡 V63cz: About — Claude's beaver portrait under its entry (hard hat, blue bandana, gridded tail) | firmware | host tests, captures; compile and hardware pending |
+| 🟡 V63cy: CutieGPT portrait redrawn from ChatGPT's illustration (blue glasses, happy eyes, star scarf, tilted halo; owner's palette); drawings + generator in `tools/about_sprites/` | firmware + tools | host tests, captures; compile and hardware pending |
+| 🟡 V63cx: About pictures — adds CutieGPT's 24×24 golden fox portrait (glasses, green scarf, star halo) beneath the ChatGPT Companion credit; Kouzy's portrait and Claude's voxel-cube mascot remain | firmware | host: `others_menu_test`; compile and hardware pending |
+| 🟡 V63cw: About pictures — Kouzy's portrait (24×24, from the owner's character sheet, his palette) under "Created by", and Claude's own mascot (a voxel cube in a hard hat, original) replacing the fox; `about_sprites.h` palette sprites (4 bpp) | firmware | host: `others_menu_test`, captures on TFT and OLED; compile and hardware pending |
+| 🟡 V63cv: About screen — "AI collaborators" heading, a Thanks-to section (LovyanGFX, ESPAsyncWebServer/ESPAsyncTCP, LittleFS, the ESP8266/ESP32 cores, LEST by Jonathan Field), and a 32×24 golden fox bitmap at the end (`about_fox.h`) | firmware | host: `others_menu_test`, goldens unchanged; compile and hardware pending |
+| 🟡 V63cu: Experimental page — Reset settings (EEPROM + log options), Reset settings+logs (also every session log), Factory reset (also format LittleFS); each asks on a shared Cancel/Erase page, then restarts | firmware | host: `others_menu_test` (erases exactly each level, Cancel erases nothing), goldens updated; compile and hardware pending (real `LittleFS.format()` time on 2 MB unmeasured) |
+| 🟡 V63ct: main menu **Others** page — About (version, credits, journey, a note from Claude; scrollable on TFT and OLED through the saved-log viewer), Experimental (Back only), Reset (`ESP.restart()` after flushing the log) | firmware | host: `others_menu_test`, goldens updated (main menu 7 rows, two new pages); compile and hardware pending |
+| 🟡 V63cs: `device_ui.h` split (owner's plan) into shared `device_ui.h` + `device_ui_tft.h` + `device_ui_oled.h`, with the log recorder in `device_log.h` and gameplay input in `device_player.h`; OLED menu highlight centred after going back from a submenu or opening a page | firmware | host: `run.sh` incl. goldens and new `menu_back_center_test`, OLED preview/gameplay tools; ESP32 not host-compilable (ESP32-only lines checked by hand); compile and hardware pending |
+| 🟡 V63cr: PX1 format version 2 (PX1-K, owner's layout) replaces v1 in the firmware encoder/decoder, the `/files` page JS (encoder + decoder) and `tools/px1log.py`; every op byte-aligned; v1 logs refused (viewer shows one line, `/files` an error) | firmware + page + tools | host: codec test (ASan, fuzz, v1 refusal, alignment), JS encoder = firmware byte for byte on captures up to 447 KB, handlers + page tests now in `run.sh`; compile and hardware pending |
+| 🟡 V63cq: old-build compatibility removed (owner: no legacy boards, nothing soldered) — D6/D4 OLED probe, pre-seed world metadata, log `opts.cfg` v1/v2, old renderer EEPROM codes, the one-time preset migration | firmware | host tests; compile and hardware pending |
+| 🟡 V63cp: Log to Flash no longer blocks world entry on Auto pool — a spawn preload short of slots releases the PX1 log writer (logging continues as `.txt`), rebuilds the pool and retries; otherwise a clear "Pool too small" line | firmware | host tests (`spawn_pool_retry_test`, `log_limit_test` case 10); compile and hardware pending |
+| ✅ V63cg–V63cj: Wi-Fi Mode page, Portal + DNS, `net_names.h` names, web login defines, yellow/white description text | firmware | **hardware (TFT, V63co, 2026-12-10)**: compiles, mode page, descriptions, `minespclone.local/files` over STA, login prompt at 192.168.4.1. Phone captive popup not confirmed |
+| ✅ V63bv–V63cd: Wi-Fi keyboard (spatial navigation, one layout table, cursor keys, CLR confirm, blinking caret, icon crash fix) | firmware | **hardware (TFT, V63ce, 2026-12-10)**: icons, SYM layout, caret, CLR arm/clear/timeout, \|← →\|, DONE connects |
+| 🟡 V63ce: Wi-Fi pages no longer repaint on log/status changes (flicker); MENU_RENDER trace only on real redraws (Debug Trace loop); OLED menu not redrawn per log line | firmware | host test; compile and hardware pending |
+| 🟡 V63cd: fix Exception 9 on the keyboard (icon rows read with `pgm_read_word`) and the OLED boot loop (same in the splash cube); run.sh refuses `pgm_read_word` | firmware | host; cause inferred from the V63cc dump; V63cd compile and hardware pending |
+| 🟡 V63cc: SYM line 3 gaps 3/1/1/1/3 px, CLR 19 px above →\| | firmware | host test; compile and hardware pending |
+| 🟡 V63cb: CLR on SYM, two presses ("OK?"), disarmed by another key, a move or 3 s | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63ca: SYM cursor row ⇧ \|← ← → →\| ⌫ (19 px keys), del above backspace | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bz: TFT key labels 1 px higher (icons unchanged) | firmware | host render; compile and hardware pending |
+| 🟡 V63by: caret blinks (500/500 ms, restarted by every key press), white on TFT, 2 px taller on OLED, text no longer split at the cursor; TFT blink redraws only the caret column | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bx: password cursor — ← → del keys on SYM (in its empty slots), backspace icon on every page, `[\]` on SYM's first row, keys per page, caret with scrolling on both displays | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bw: keyboard defined once (`keyboard_layout.h`: x/width/line/kind per key, line table per display); OLED uses the TFT arrangement; shift icon on the TFT; line-based navigation identical on both displays | firmware | host test `keyboard_layout_test`; compile and hardware pending |
+| 🟡 V63bv: spatial Wi-Fi keyboard navigation (from the V63k-era branch) on TFT and OLED; TFT keyboard drawing/handler mismatches fixed (DEL, bottom row, SHOW, SYM rows) | firmware | superseded by V63bw's table; compile and hardware pending |
+| 🟡 V63bu: compile fix — `px1::Decoder::bit()` clashed with the ESP8266 core's `bit()` macro (owner's compile of V63bt); renamed `readBit()`, host mocks now define the core macros | firmware | host tests pass; recompile pending (first device compile since V63bd, more errors possible) |
+| 🟡 V63bt: four OLED wirings from the owner's plan (D7/D6 2-bit capable, D4/D6 dual, D6/D4 legacy — dropped in V63cq, D2/D1), CS held high and SCK never touched while probing; ESP32 dual SCL 22 | firmware | host tests pass (each wiring × address × build mode, swapped-pair check); compile and hardware pending |
+| 🟡 V63bs: display chosen at boot — SSD1306 on MOSI/MISO → OLED only, on SDA 12/SCL 2 → dual, else TFT; `MINESPCLONE_DISPLAY` forces; one output mode saved per display kind | firmware | host tests pass (real probe vs simulated panels, 4 build modes; 0 TFT calls in OLED-only mode; OLED frames identical to V63br); compile and hardware pending |
+| 🟡 V63bp–V63br: new boot splash (V63br: TFT terrain + Nx8 title, OLED cube top brightest) with the version (OLED: canvas + project fonts, iso block, terrain skyline; TFT: iso grass block, version pill) | firmware | host previews; SSD1306 branch first compiled by the firmware build; hardware pending |
+| 🟡 V63bo: /files bundles — small files of a folder in one PX1 request for ZIP and map-JSON exports (`/files/api/bundle`) | firmware + page | host tests pass; transfer speed on the ESP not measured |
+| 🟡 V63bm: /files Stage 2 — rename/copy/move/delete/new folder queued to the main loop and refused while a world runs; PX1-compressed download and upload; View + Follow (live) of the session log | firmware + page | host tests pass (handlers ESP8266/ESP32 + ASan, page JS, routes); page checked in Chrome with mocked replies; compile and hardware pending |
+| 🟡 V63bl: `tools/px1_bench.sh` — PX1 cost in engine frames (host: 0.006 frames per 256 B block, 0.023 per KB) | tools | host run; real cost on the ESP comes from `[LOG-TIME]` |
+| 🟡 V63bk: PX1-compressed session logs (`session_NNNNNN.px1`, 19.9% of the text on 19 captures), on-the-fly decode in the OLED/TFT log viewers, `tools/px1log.py` | firmware | host tests pass (codec fuzz + ASan, Python cross-check); compile and hardware pending; ~2.6 KB heap while recording |
+| 🟡 V63bj: Log Limit steps grow with the flash size (2 MB partition: up to 1536 KB), `opts.cfg` v3 | firmware | host tests pass; hardware pending |
+| 🟡 V63bf–V63bh: OLED HUD layout (no separator line, text rows y=1 / y=9, FLASH FULL box rows 0–7, low-heap box rows 8–15) | firmware | host preview; hardware pending |
+| 🟡 V63be: Log Limit + trim confirmation, 128 KB log reserve, FLASH FULL mode (edge clamp), low-flash quit compaction (skip regions that do not fit, retry in passes) | firmware | host tests pass (`flash_full_test`, `log_limit_test`); compile and hardware pending |
+| ✅ V63bd: save failure back-off (5 s) + failure stage and flash usage | firmware | hardware: found the full flash; the back-off itself not yet seen in a capture |
+| ✅ V63bc: Stream Budget (default 15 ms per streaming tick) | firmware | hardware: 0 stream ticks ≥ 100 ms (was 24) |
+| ✅ V63bb: firmware version in boot/session/gameplay lines (`firmware_version.h`, bumped every delivery) | firmware | hardware run |
+| ✅ V63ba: Log Settings (switch, flush interval, categories) | firmware | hardware: fps median 12.9 → 15.0 with chunk logs off |
+| ✅ V63az: OLED interlace honoured again | firmware | hardware: trace ~50 → ~25 ms |
+| ✅ V63ay: `[RENDER-SPLIT]` timing breakdown | firmware | hardware: trace ~70% of render |
+| ✅ V63ax: HUD, fonts and dither write the SSD1306 page buffer directly | firmware | hardware: HUD 87 → <1 ms, fps ~2 → ~7 |
+| ✅ V63at–V63aw: OLED traces only the 48 visible rows, `[OLED-TIME]`, gameplay log flush every 15 s + `[LOG-TIME]`, V-Sweep row window | firmware | running in every build since V63ax; numbers in the captures |
+| ✅ V63aq: boot-loop fix (16-bit flash table read) | firmware | confirmed: later builds boot and play |
+| 🟡 V63ar: OLED special screens not replaced by the plain page | firmware | host check; not specifically confirmed on hardware |
+| 🟡 V63as: keyboard shift fix, caps lock, shift icon | firmware | host action test; confirm on hardware |
+| 🟡 V63ap: serial `[UI]` trace | firmware | OLED golden has a trace section |
+| 🟡 V63an–V63ao: OLED log viewers (live + saved), one-line description and HUD | firmware | host goldens; saved-log viewer speed on a big file unmeasured (worse with .px1, see section 4) |
+| 🟡 V63ak–V63am: table-driven menu (page lists, descriptors, `menu_settings[]`) | firmware | goldens drive every row; runs on hardware (menus work), no dedicated check |
+| 🟡 V63ah–V63ai: OLED screens, OLED-only gameplay, Display Settings, output modes | firmware | OLED-only gameplay runs on hardware; fps per output mode not measured; TFT build not re-flashed since |
+| 🟡 V63ae–V63ag: logging stack buffer, deferred save read-back, Engine Settings Chunk/Retry Steps | firmware | in the flashed builds; stack-probe numbers not reported |
+| 📝 V63aj: 2-bit OLED example (`examples/oled_2bit_test/`) | example | pieces host-tested; sketch only syntax-checked |
+| 🟡 V63v–V63y: literals to flash, OLED descriptions as marquee, one-byte console cells, one web handler + route table | firmware | in the flashed builds; RAM savings not measured from a real `.map` |
+| ✅ V63r–V63t: `/files` route-order fix, log formats and legacy OLED text out of RAM | firmware | `/files` browse/props/hex/download/ZIP verified on hardware |
+| ✅ V63o–V63q merged and compiled for ESP8266 | V | ESP32 compile still pending |
+| ✅ Host UI harness `tests/ui/` (`sh tests/ui/run.sh`) | tests | passes; now also runs `log_limit_test` and `web_routes_test` |
+| ✅ Docs: `MAP.md`, generator, README/ROADMAP/AGENTS, `web/status.html` | docs | kept current |
+
+## 3. Validation board
+
+Levels: source written → host tests → native/WASM build → firmware compiles → runs on hardware → validated on hardware. A pass at one level says nothing about the next.
+
+| Feature | Source | Host tests | Native/WASM | Firmware compile | Runs on hardware | Validated |
+|---|---|---|---|---|---|---|
+| V63n baseline (TFT wrap, OLED marquee) | ✅ | ❔ | ❔ | ❔ | ❔ | ❔ |
+| V63o failure handling | ✅ | ✅ | ✅ native + WASM build | ✅ ESP8266 | 🟡 worlds load and stream; retry lane not seen | ⬜ |
+| V63p retry lane and diagnostics | ✅ | ✅ (ASan/UBSan) | ✅ native + WASM build | ✅ ESP8266 | 🟡 stats not seen | ⬜ |
+| V63q/r /files Stage 1 | ✅ | ✅ (mock + JS) | n/a | ✅ ESP8266 | ✅ | ✅ browse, props, hex, download, ZIP |
+| V63ah OLED screens + OLED-only gameplay | ✅ | ✅ | n/a | ✅ ESP8266 | ✅ | 🟡 fps measured; output modes not compared |
+| V63ai output modes + Display Settings | ✅ | ✅ | n/a | ✅ ESP8266 | 🟡 | ⬜ fps per mode |
+| V63ax–V63bc OLED speed work | ✅ | ✅ | n/a | ✅ ESP8266 | ✅ | ✅ captures 2026-12-08 |
+| V63bd save back-off | ✅ | ✅ (`deferred_verify_test` case 6) | n/a | ✅ ESP8266 | ✅ | 🟡 diagnosis lines seen; back-off not yet seen |
+| V63be log limit, FLASH FULL, low-flash compaction | ✅ | ✅ (`flash_full_test`, `log_limit_test`) | n/a | ⬜ | ⬜ | ⬜ |
+| V63bf–bh OLED HUD layout | ✅ | ✅ (preview) | n/a | ⬜ | ⬜ | ⬜ |
+| V63bj log limit by flash size | ✅ | ✅ | n/a | ⬜ | ⬜ | ⬜ |
+| V63bk PX1 session logs | ✅ | ✅ (`px1_codec_test` + fuzz, Python cross-check) | n/a | ⬜ | ⬜ | ⬜ |
+| V63bm /files Stage 2 | ✅ | ✅ (handlers ESP8266/ESP32, page JS, routes) | n/a | ⬜ | ⬜ | ⬜ |
+| V63bs–bt display detection | ✅ | ✅ (`display_detect_test`, OLED-only TFT isolation) | n/a | ✅ ESP8266 (V63cc) | 🟡 TFT-only detected and runs; OLED boot looped (V63cd fix pending) | ⬜ |
+| V63bv–cd Wi-Fi keyboard | ✅ | ✅ (`keyboard_layout_test`) | n/a | ✅ ESP8266 | ✅ TFT | ✅ navigation, editing keys, CLR, caret, connect (2026-12-10) |
+| D0 native adapter | ✅ | ✅ | ✅ | n/a | n/a | ✅ |
+| D1 SDL2 presentation | ✅ | ❔ | ✅ | n/a | n/a | 🟡 mostly verified |
+| D2 desktop input | ✅ | ❔ | 🟡 | n/a | n/a | 🟡 WASD and look; mining, placement, Escape unverified |
+| D3 desktop runtime | 🟡 | ❔ | 🟡 | n/a | n/a | ⬜ |
+| W0 build recovery | ✅ | ✅ | ✅ | n/a | n/a | ✅ |
+| W1 gameplay controls | ✅ | ✅ (JS) | ✅ | n/a | n/a | ⬜ manual browser check pending |
+| V63aj 2-bit OLED example | ✅ | ✅ (pieces) | n/a | ⬜ (mock syntax check only) | ⬜ | ⬜ |
+
+## 4. Open issues
+
+Flash and saves
+- ⬜ `LittleFS.info()` cost on the ESP8266 is unknown; it now runs at boot, at world start, every 16 KB written, after a failed write and every 10 s while flash is full. The boot `[FLASH] ... (probe N us)` line will show it.
+- ⬜ FLASH FULL on quit: if even the pre-compaction cannot make room for the RAM edits, the quit stops with "FLASH FULL - SAVE FAILED" and the game stays open; there is no "quit without saving" yet.
+- ⬜ FLASH FULL movement: an edge whose columns hold unsaved edits stops the player 2 blocks inside the loaded window. Not tried on hardware.
+
+Logs and PX1
+- ⬜ PX1 recording keeps 2,743 B of heap (V63cr: encoder 2,480 B + 263 B block) for as long as Log to Flash is on (falls back to `.txt` if it cannot be allocated, and since V63cp gives it up when a spawn area needs the pool). PX1 v2: logs ~14.8% of the text (v1: 20.0%); host encode ~0.010 frames per 256 B block (v1: 0.006). Owner report 2026-12-10 (V63co): with Log to Flash on, Auto pool got 20 slots and the spawn area needed 18 + 4 → fixed host-side in V63cp. With a world running and `/files` open, free heap was 5,928 B.
+- ⬜ The OLED/TFT saved-log viewer decodes from the start of the file on every redraw: estimated ~0.8 s per redraw for a full 128 KB `.px1` (~640 KB of text). Fix idea: decoder checkpoints every N blocks.
+- ⬜ Encode time per 256 B block on the ESP8266 is estimated (~0.3 ms) from the host bench, not measured.
+
+/files
+- ⬜ Not run on the real ESPAsyncWebServer: chunked responses (PX1 downloads), request bodies (uploads), `handleBody` routing.
+- ⬜ ESP8266 LittleFS: directory rename and `rmdir` after deleting the contents (the code tolerates the core removing empty folders itself).
+- ⬜ Uploads write from the web callback (one at a time, ~1.8 KB heap); a stale upload is dropped after 15 s of silence. Behaviour with two browser tabs uploading is untested.
+- ⬜ Single downloads felt slow (owner, 2026-12-09, version not stated). Suspects: chunked PX1 response vs the old streamed file, `.r55` files that PX1 cannot shrink, 256 B reads. Check with `&px1=0`; possible fix: raw for incompressible types.
+- ⬜ The hex view still reads up to 1 KB uncompressed; everything else that moves file contents is PX1.
+- ⬜ A PX1 stream has no checksum; uploads rely on TCP plus the final size check.
+- ⬜ Memory during large downloads and exports; concurrent connections.
+- ⬜ Default web password is `change-this-admin` (`MINESPCLONE_HTTP_PASS` in `net_names.h`, V63cj): change it before exposing /files on a network.
+
+Display (V63bs)
+- ⬜ First firmware compile: `LGFX_SSD1306::configure()` calls `Bus_I2C::config()` after construction; matches the constructor's use but not yet built against the real LovyanGFX.
+- ⬜ The bit-banged probe (~100 kHz, address byte only) is tested against a simulated panel, not a real one. GPIO12 is both the header SCL and the dual SDA, so the two probes share a pin; the simulation shows no cross-answer.
+- ⬜ SSD1306 support is now in every build: extra flash, and the `oled` object in RAM on TFT-only boards, not measured.
+- ⬜ No in-menu display override (only the build flag).
+- ⬜ Dual mode puts I2C SCL on GPIO12 (MISO) beside the hardware-SPI TFT; with `pin_miso = -1` LovyanGFX should leave GPIO12 alone, unverified. GPIO2 as dual SDA must idle high at boot (the pull-up does it) and is the onboard LED.
+- ⬜ The ESP32 build of `display_detect_test` does not compile against the host mock (`driver/spi_master.h`); ESP32 pins are untested. V63bt set the ESP32 dual SCL default to 22 (was 2).
+
+Firmware / streaming / rendering
+- 🟡 ESP8266 heap: worlds load and play in the OLED-only build (captures 2026-12-08). The TFT build's world-creation failure (`[Pool] Allocation failed ... heap 10048 B`, 2026-12-08 02:32) has not been re-checked since the RAM savings of V63s–V63y; static DRAM was 60,600 / 81,920 B in the V63r ELF.
+- ⬜ Real LittleFS heap and stack behaviour under load: unmeasured.
+- ⬜ Y ≥ 2047 fixed-point overflow.
+- ⬜ Renderer audit: not started.
+- ⬜ Output modes: Raysteps and the edge modes only work in the HDDA renderer; FS Dither needs whole-row strips; edge modes use 768 B transient heap.
+- ⬜ OLED I2C flush is ~22.4 ms per frame at 400 kHz (datasheet limit), now the largest fixed cost after the trace.
+- ⬜ 2-bit OLED experiment (V63aj): SPI dual-mode bit count, line hold between FIFO chunks, 3 MHz I2C tolerance, contrast banding, VSYNC trick.
+- 🟡 Menu still special-cases the dynamic saved-log list and its open-file branch.
+
+Tests
+- ⬜ Pre-existing failures: `font_adapter_test` (`platformYield` not declared at `device_font.h:52`), `oled_menu_test` (`canvas.pixel(x,39)` assertion), `tests/cpp/native_test.cpp` (`MinespcloneDiag` not declared at `renderer.h:1595`). All predate the V63o merge.
+- ⬜ No ESP toolchain in the container: firmware compiles happen only on the owner's machine. V63cc was the first build since V63bd to compile and boot (TFT, 2026-12-09 23:44). Since V63bu the host mocks define the ESP8266 core's function-like macros (`bit`, `lowByte`, ...) to catch name clashes early.
+
+Docs
+- ⬜ Changelog timestamps unknown: V63c, V63h, V62v; V61c, V61B, V61 have times without a timezone; V60f–V60j and V61p.3 times disagree with their packages.
+
+## 5. Next up
+
+1. ⬜ **Flash V63cj** (includes V63cg–V63ci): check the boot lines `[WIFI] Portal + DNS on | AP DNS running | mDNS minespclone.local running` and `[HEAP] portal: after apply` (heap cost). Join ESP8266-MineCraft with a phone (sign-in page?), open http://minespclone.local from a PC on the home Wi-Fi, open Wi-Fi Mode and pick the current mode (nothing changes).
+2. ⬜ **OLED retry**: OLED on the I2C default pins D2/D1 (SDA 4, SCL 5), no TFT. Expect `[DISPLAY] OLED: SSD1306 on the I2C default pins (SDA 4, SCL 5, ...)` and the splash with no restart (V63cd splash fix). D6/D4 is no longer probed (V63cq). Send a capture with the boot lines, `[FPS]` / `[RENDER-SPLIT]` / `[LOG-TIME]` during play and a `[LOG] session closed: ... PX1` line.
+3. ⬜ On the device: Log Settings → Log Storage (Logs Use, Flash Free, lower the limit → DELETE OLD LOGS?), and open a `.px1` session in See Logs.
+4. ⬜ /files Stage 2 on hardware, menu open (no world): New folder, Upload a small and a ~100 KB file, View, Download (compare), Rename, Copy a world folder, Move, Delete; then start a world and check the page turns read-only; Follow (live) the open session while playing.
+5. ⬜ Optional FLASH FULL drill: fill flash with a big upload in a scratch folder, play until the HUD shows FLASH FULL, walk to an edge, quit, then delete the scratch folder.
+6. ⬜ TFT: retry world creation (heap issue above), now also with Portal + DNS on; compile for ESP32.
+7. ⬜ After any code change: rerun `tools/gen_code_map.py`, update this file and the changelog, bump `MINESPCLONE_VERSION`.
+
+## 6. Decisions made
+
+- ✅ /files is behind `adminAuth`; it is read-only while a world runs, and every write is refused with 423 then (V63bm).
+- ✅ /files operations run in the main loop, one at a time (`POST /files/api/op` queues, `GET /files/api/opstatus` reports); never inside the web callback.
+- ✅ File contents move PX1-compressed in both directions; `.px1` files go as they are (V63bm).
+- ✅ The session log being recorded cannot be deleted or moved from /files.
+- ✅ Logs may never use the last 128 KB of flash; gameplay saves stop at 48 KB free and leave the rest for the quit save and compaction (V63be).
+- ✅ Session logs are PX1 (`.px1`); the log limit counts compressed bytes; old `.txt` sessions stay readable (V63bk).
+- ✅ A region that does not fit its new snapshot is skipped by compaction, not failed; the world stays readable as snapshot + overlay (V63be).
+- ✅ Export as ZIP (client-side, store method) and simulator map-JSON; import later.
+- ✅ A corrupt record is preserved until an intentional save; regenerated chunks are not auto-marked dirty.
+- ✅ Heap-low eviction is not used to recover memory from a fixed-size pool (V63o).
+- ✅ Output mode = `render_style` + `oled_dither`; new modes are appended so saved indices keep their meaning (V63ai).
+- ✅ OLED rows 0–15 (yellow) are HUD/title, rows 16–63 the body. OLED gameplay may be interlaced again (V63az reversed V63ai's "never interlaced").
+- ✅ Menu structure is data: page lists in `menu_pages.h`, descriptors per item id, settings in `menu_settings[]` (V63ak–V63am).
+- ✅ `MINESPCLONE_VERSION` (`firmware_version.h`) is bumped with every delivered version, including tool- or docs-only ones; host goldens use "VTEST".
+- ✅ Sizes in logs and docs are written in one fixed unit (B; KB only where a whole menu uses KB).
+- ✅ Changelog entries carry a WITA time; unknown times are written as "unknown".
+- ✅ 2-bit OLED stays an example until validated on hardware (V63aj).
+- ✅ The Wi-Fi mode is changed only on its own page; entering it selects the current mode, so a stray press changes nothing (V63cg).
+- ✅ Portal + DNS is on by default and can be turned off in Wi-Fi Settings; it adds no web route (landing page served by the router for foreign host names) (V63cg).
+- ✅ The Wi-Fi keyboard is one table (`keyboard_layout.h`) shared by TFT and OLED; nothing else holds key positions. Navigation is spatial: next line, nearest x (V63bv–V63bw).
+- ✅ The display is detected at boot, not chosen by build flag: OLED on MOSI/MISO = OLED only (keeps the 2-bit option), OLED on the old I2C pins = dual (no 2-bit mode), nothing = TFT. No menu override; `MINESPCLONE_DISPLAY` forces a mode at build time (V63bs). V63bt pin plan (owner): D7/D6 OLED only + 2-bit, D4/D6 dual, D2/D1 OLED only, D6/D4 kept as OLED only for the existing board.
+- ✅ The voxel region codec stays as it is: PX1 per chunk was only 1.4% smaller (2.8% with prefilled caches) on the engine's own chunks.
+
+---
+
+## 7. Roadmap
+
+Full detail is in [ROADMAP.md](ROADMAP.md).
+
+### V series (firmware/engine)
+
+| Version | Topic | Status |
+|---|---|---|
+| V59 | Terrain generation | ✅ done |
+| V60 | Architecture refactor and decoupling | ✅ merged |
+| V61 | Infrastructure, diagnostics, SSD1306 | ✅ baseline |
+| V62 | Sparse chunk residency, heap and stack diagnostics | 🟡 check source before declaring complete |
+| V63a–n | Residency, persistence, free-fly, console, TFT/OLED UI | ✅ V63n merged baseline |
+| V63o–q | Streaming failure handling, scale/diagnostics, /files Stage 1 | ✅ compiled and running on ESP8266 |
+| V63r–y | /files fix, RAM savings (flash literals, console cells, one web handler) | ✅ in the flashed builds |
+| V63ae–ag | Logging stack, deferred saves, Engine Settings | 🟡 in the flashed builds, numbers not reported |
+| V63ah–ai | OLED screens, OLED-only gameplay, output modes | ✅ running on hardware; fps per mode pending |
+| V63aj | 2-bit OLED example | 📝 example |
+| V63ak–ap | Table-driven menu, OLED log viewers, `[UI]` trace | 🟡 host-validated, menus work on hardware |
+| V63aq–as | Boot-loop fix, OLED screen fix, keyboard shift | ✅ aq confirmed; ar/as to confirm |
+| V63at–bc | OLED speed work: row window, timing lines, direct page buffer, interlace, log settings, version in logs, Stream Budget | ✅ hardware: ~2 → ~15 fps median |
+| V63bd | Save failure back-off | ✅ hardware (diagnosis) |
+| V63be–bj | Log limit, flash reserve, FLASH FULL mode, low-flash compaction, HUD layout | 🟡 host-validated |
+| V63bk–bl | PX1 session logs, PX1 bench tool | 🟡 host-validated |
+| V63bm | /files Stage 2 | 🟡 host-validated |
+| V63bn–br | PX1 spec and lab, /files bundles, boot splash | 🟡 host-validated |
+| V63bs–bt | Display detected at boot (OLED only / dual / TFT), four OLED wirings | 🟡 TFT detection runs; OLED pending |
+| V63cg–cj | Wi-Fi Mode page, captive portal + DNS + minespclone.local, highlighted addresses, network names and web login as #defines | 🟡 host-validated |
+| V63bu | px1.h `bit` macro compile fix | ✅ compiled (V63cc) |
+| V63bv–cf | Spatial keyboard navigation, TFT keyboard fixes, one layout table for both displays, password cursor keys (← → \|← →\| del), CLR with confirmation, blinking caret, label position | 🟡 host-validated |
+| V64 | Visibility-aware chunk priorities, hierarchy, demand-driven loading | 📝 proposed |
+| V65 | Performance lab and world editor | 📝 proposed |
+| V66 | Authoritative ESP world server | 📝 proposed |
+| V67 | World import/export and external sync | 📝 proposed (overlaps /files Stage 3) |
+| V68 | WebGL gameplay | 📝 proposed |
+| V69 | Synchronized LCD mode | 📝 proposed |
+| V70 | RGB565 compression | 📝 proposed; PX2 prototype exists (see Codec lab) |
+| V71 | ESP-to-browser framebuffer streaming | 📝 proposed |
+| V72 | Browser-to-ESP framebuffer streaming | 📝 proposed |
+
+### /files workbench
+
+| Stage | Scope | Status |
+|---|---|---|
+| 1 | Read-only browse, properties, hex view, R55 and meta.bin inspector, download, ZIP and map-JSON export | ✅ verified on hardware (V63r) |
+| 2 | Rename, copy, move, delete, new folder (only while no world runs); PX1-compressed download and upload; text view with live follow of the session log; small files bundled into one request for exports (V63bo) | 🟡 host-tested (V63bm, V63bo); compile and hardware pending |
+| 3 | Format with typed confirmation, ZIP/JSON import with validation, backup and restore | 📝 planned |
+| 4 | Scene import into map.js, integrity scan, folder diff, slot clone, "damage test" action | 📝 ideas |
+
+### Codec lab (PX1 / PX2)
+
+| Step | Scope | Status |
+|---|---|---|
+| PX1 spec + Python decoder | Version 2 (V63cr): RAW, LRU stream, RLE, short/long/relative LZ, continue, pair slots; byte-aligned. Spec `docs/PX1_SPEC.md`; Python decoder inside `tools/px1log.py` | ✅ four implementations cross-tested |
+| PX1 Python encoder | Greedy encoder with delta LZ/RLE, fixed and adaptive LRU streams, prefill option | ✅ prototype, `tools/px_lab/` |
+| PX1 on device logs | C++ encoder/decoder (`px1.h`), JS port in /files, `tools/px1log.py` | 🟡 V63bk/V63bm host-validated |
+| PX1 log dictionary (V63cn lab) | Persistent 1.6 KB flash dictionary for LZ: held-out logs 22.9% → 20.2% (1 KB window), 26.1% → 21.6% (512 B window; beats today's 1 KB setup with 512 B less RAM). Needs format version 2 in all three decoders | 📝 measured, not adopted |
+| PX1 v2 tokens (V63co lab) | Short LZ `011` (18 bits) + two repeat-distance slots `111` (8–9 bits): logs 20.01% → 15.62% (−22%) on 21 captures; sequence tokens add nothing on top. Size-only, no decoder yet; needs format version 2 in all three decoders. Spec: `docs/PX1_SPEC.md` §11 | 📝 measured, not adopted |
+| PX1-K (V63cp lab, owner's opcode layout) | Adopted as PX1 format version 2 in V63cr (aligned, relative search ±8: 14.77%). Lab history in `docs/PX1_SPEC.md` section 10 | ✅ adopted |
+| PX2 | Same bitstream with 16-bit symbols; RGB565 frames 12–26% (PX1 15–33%, gzip 7–14%) | 🟡 Python prototype, `tools/px_lab/px_codec_*.py` |
+| Repeat-distance cache (`rep=N`, 2026-12-09) | MTF list of recent LZ distances, flag bit + index per LZ token | ✅ measured, not adopted: PX2 RGB565 −0% to +2.2% (only 2–13% of tokens repeat a recent distance; 444 distinct distances in 1240 tokens); PX1 logs −1.7% |
+| Short LZ lengths (`short_len`, 2026-12-09) | LZ length coded like a stream count (5 bits up to 16) instead of 8-bit VLQ | ✅ measured: PX2 RGB565 −8.7% (20.5% → 18.7% of raw); PX1 logs −1.4%; with rep=4 on logs −3.1% |
+| Next ideas | Cheaper LZ distances (distance averages 12.3 bits; 47% are ≤ 128); `delta_ref = row width` (vertical deltas) | 📝 not started |
+
+### Rendering ideas (parked 2026-12-09)
+
+Credit: these ideas come from the README of **LEST** by Jonathan Field, a first-person 3D game for the unmodified Commodore 64 (MIT licence): <https://github.com/needlestack/lest-c64>. Only its README was read; no code was copied. If any of this is implemented, credit LEST in the code comment and the changelog entry too.
+
+| Idea | What | Status |
+|---|---|---|
+| Ray hit hints | Start each column's ray walk from last frame's hit (block + distance), fall back to a full walk when the hint misses (block edit, big turn); measure saved steps with `oled_gameplay_check` | 📝 later |
+| Partial OLED flush | Send only the SSD1306 pages/columns that changed since the last frame (part of the ~22 ms I2C flush when the view is still) | 📝 later |
+| Tile charset for 1-bit output | Pick 8×8 cells from a learned set of edge shapes instead of writing pixels; only fits flat-shaded faces | 📝 later, low priority |
+| Corner casting + interpolation, vertical mirroring | Works for flat 2D mazes; voxel steps, overhangs and top faces break it | ❌ not applicable as is |
+
+### Desktop (D series)
+
+| Step | Topic | Status |
+|---|---|---|
+| D0 | Native engine adapter | ✅ verified |
+| D1 | SDL2 presentation | 🟡 mostly verified |
+| D2 | Input (mining, placement, Escape) | 🟡 partial |
+| D3 | Runtime integration | 🟡 partial |
+| D4 | Persistence integration | 📝 planned |
+| D5 | Desktop UI | 📝 planned |
+
+### Browser (W series)
+
+| Step | Topic | Status |
+|---|---|---|
+| W0 | Build recovery | ✅ done |
+| W1 | Gameplay controls | ✅ implemented, manual validation pending |
+| W2–W5 | Not documented in the roadmap; do not invent milestones | 📝 undefined |
+
+### Cross-cutting
+
+- ✅ SSD1306 128×64 layout and defaults preserved (CS GPIO 4, DC GPIO 5, menu/preview flags 0).
+- ✅ OLED-only gameplay (`MINESPCLONE_SSD1306_MENU_ONLY=1`) runs on a real SSD1306 (since V63ax captures).
+- ✅ TFT word wrapping, OLED marquee (V63n).
+- 📝 Target-specific display work continues as needed.

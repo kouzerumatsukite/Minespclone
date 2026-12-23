@@ -1,0 +1,55 @@
+group	commit	parents	author_date	subject
+r55-checkpoint	6fd144c32e0e820ec9591e92515bd663fffba2be	e1f76337eaa61fa452908e503b239bca747bb809	2026-12-23T13:50:05+08:00	CutieDot: model sorted adaptive R55 checkpoint segments
+r55-checkpoint	6e358f5bbdffa5ef0998c2d60d1aa12968f10550	6fd144c32e0e820ec9591e92515bd663fffba2be	2026-12-23T13:56:09+08:00	CutieDot: use required changelog fragment header in checkpoint research
+r64	218793308d846a9bbc949d608cd052d2e1851787	a3af8cbc8453c42f171c9679d867a8b5ab9ce20f	2026-12-22T17:21:32+08:00	Benchmark R64 region storage against pinned R55
+r64	5778de6d01db224a85845a4a35f0a49723a95abe	218793308d846a9bbc949d608cd052d2e1851787	2026-12-22T18:41:55+08:00	Measure R55 and sorted R64 on emulated LittleFS
+r64	1573bcaed9175568eafc9d72326fc9638bd42865	5778de6d01db224a85845a4a35f0a49723a95abe	2026-12-23T06:07:59+08:00	Correct unique-key trace and rerun LittleFS comparisons
+r64	dbaa7cae670330abacedd2a7297da4bab2f4cf33	218793308d846a9bbc949d608cd052d2e1851787	2026-12-22T17:51:04+08:00	Prototype bank-local R64 recovery for #151
+r64	111e5868e07b238ff491b9a1211560143beb5704	dbaa7cae670330abacedd2a7297da4bab2f4cf33	2026-12-22T18:36:33+08:00	Measure bank-local R64 deltas and periodic checkpoints
+r64	0fb2c072cea76dbbde9bc89023feef6feddd5b45	111e5868e07b238ff491b9a1211560143beb5704	2026-12-23T06:34:33+08:00	Benchmark bank-local R64 on emulated LittleFS
+r64	a3c54e6f8ab76279d39f9d7a199f51c234146b32	0fb2c072cea76dbbde9bc89023feef6feddd5b45	2026-12-23T06:41:48+08:00	Record limits of the interrupted full-length LittleFS run
+r64	681b63c2be0474d4e3e4cf97446a917beb06b06f	a3c54e6f8ab76279d39f9d7a199f51c234146b32	2026-12-23T10:00:15+08:00	Measure equal-memory storage and interrupted LittleFS recovery
+r64	aa0a2d4c7d42b2861d062813833164ba94b2f486	a3c54e6f8ab76279d39f9d7a199f51c234146b32	2026-12-23T01:52:29Z	Compare R55, sorted R64 and bank-local R64 on emulated LittleFS (#156)
+r64	952e38d9b72668c468bb5bd6b1bb1060e9d7927b	aa0a2d4c7d42b2861d062813833164ba94b2f486	2026-12-23T02:36:37Z	Add R6B1 4,096-edit result to #156 report
+r64	f4621ef382687c2de0dda0d887f02741c6e3dbe0	952e38d9b72668c468bb5bd6b1bb1060e9d7927b	2026-12-23T10:57:53+08:00	Prototype append-only R64 EOF checkpoints for #168
+r64	67c1d5f212eae9af7b1b47749856a19a5fb7652e	f4621ef382687c2de0dda0d887f02741c6e3dbe0	2026-12-23T10:59:58+08:00	Package verified disposable R6E1 emulator fixture
+r64	edb77c6128375159b5cbbd3e92236d791055debd	67c1d5f212eae9af7b1b47749856a19a5fb7652e	2026-12-23T03:51:29Z	Measure LittleFS locator placement for #168
+r64	62f294f8f389e9ffc7f209e015a907bdf2d8db36	edb77c6128375159b5cbbd3e92236d791055debd	2026-12-23T03:54:17Z	Add #168 four-layout paired workload harness
+r64	54f11065d343c19befea23c10549410e3472b026	62f294f8f389e9ffc7f209e015a907bdf2d8db36	2026-12-23T04:06:28Z	Report #168 paired workload: R55, sorted R64, R6E1, frozen R6T1
+r64	68da71c791d580c5fec4c15cf4856ed51d82abff	dbaa7cae670330abacedd2a7297da4bab2f4cf33	2026-12-23T01:16:49Z	Prototype R6T1 delta/index/locator frames to cut R64 write amplification (#157)
+r64	9f05a1eb6cc7b434b33363cf87ef7577a121543c	68da71c791d580c5fec4c15cf4856ed51d82abff	2026-12-23T02:59:49Z	Add independent 512-voxel comparison driver for R55/R6B1/R6T1 (#168)
+r64	97224da23cbb9612295325b30cbd318e06309a6f	9f05a1eb6cc7b434b33363cf87ef7577a121543c	2026-12-23T03:50:00Z	Voxel comparison driver: add R6C1 (530fde9) layouts, results CSV (#168)
+r64	e0654084a668f9c30a84db4474a2a93d61d6d94a	97224da23cbb9612295325b30cbd318e06309a6f	2026-12-23T04:08:25Z	Voxel comparison driver: add R6E1 (f4621ef) layout and results (#168)
+r64	d220ab1f4085fdb7a68a73134e0600e7874fa425	952e38d9b72668c468bb5bd6b1bb1060e9d7927b	2026-12-23T03:37:05Z	Record #156 pilot rerun with flash latency (esp-emu-gui a5c78a2)
+r64	025f9b1cfae657a1ee095f820a6a6c673727f831	d220ab1f4085fdb7a68a73134e0600e7874fa425	2026-12-23T04:56:25Z	Record #156 4,096-edit rerun with flash latency
+r64	530fde957cd17c0c2c1e838c941a53adb05cae74	68da71c791d580c5fec4c15cf4856ed51d82abff	2026-12-23T03:43:50Z	Prototype R6C1 append-only checkpoints for #168 (host only)
+r64	f39fc70b4e8f8d62963c4b66aa05a21a27743ea9	530fde957cd17c0c2c1e838c941a53adb05cae74	2026-12-23T04:10:34Z	WIP R6C2: seal frames, I/O errors kept apart from damage, verifier-gap tests (paused, host only)
+r64	28da3834d93f4f8ddbcdf8658fa1c12cf8c19f01	67c1d5f212eae9af7b1b47749856a19a5fb7652e	2026-12-23T04:40:54Z	Harden R6E1 (#168): trim torn tail only, missing-file compact is true, add hardening suite
+r64	5ee25b5eb397743a5ac58556e5ee618983e61c4a	f39fc70b4e8f8d62963c4b66aa05a21a27743ea9 28da3834d93f4f8ddbcdf8658fa1c12cf8c19f01	2026-12-23T04:41:04Z	Merge R6E1 hardening (Sol's f4621ef base) into the project branch
+r64	57f703efdd43668c02c43e601d72ee68ef2db49b	5ee25b5eb397743a5ac58556e5ee618983e61c4a	2026-12-23T05:02:25Z	R6E1 suite: assert a damaged footer magic or checksum refuses the region (test only)
+r64	1f51ff702673745ade7d7f89f0dbfff94b339ebc	57f703efdd43668c02c43e601d72ee68ef2db49b b5ee80b2c343891ac42f0aa539bbaebe4acc4d39	2026-12-23T05:19:08Z	Merge main into power-cut test branch
+r64	cdb47f797f21915771e6982f127577163c650932	1f51ff702673745ade7d7f89f0dbfff94b339ebc	2026-12-23T05:24:51Z	Power-cut test firmware: platform adapter and pickup notes (WIP, paused)
+plane-occupancy	d07a9d2bcf514e9848aed5286f73620e26f15843	739c68bef25a50eb2796a6bc62eb2e307aa38a2c	2026-12-23T03:44:08Z	Experiment #153: Plane AoS occupancy cache reconstruction + on/off pixel test
+visibility	ce33b1fff8cdfea795ad5c4018d58a2fba4c00c7	1ffbe7d13343e923faacc2d46e7e7af6e72eaed1	2026-12-22T12:37:18+08:00	Prototype visibility-certified distant inline and binary records (#135)
+visibility	2018f5d341e134caccb43aec308ebf44d98a32d2	ce33b1fff8cdfea795ad5c4018d58a2fba4c00c7	2026-12-22T13:33:24+08:00	Prototype bounded selective restores in live streaming (#137)
+earlier-engine	7911fb9c0bf67d4fc0fc295a03115b993a7fb17f	e15d6faec2bce572d12665f073c68f404b167a0d	2026-12-18T23:39:56Z	Grey OLED over I2S: I2S and I2S async transports (SDA GPIO3, SCL GPIO2)
+earlier-engine	2b727507969ecf5bb581d7621358a96558801f82	7911fb9c0bf67d4fc0fc295a03115b993a7fb17f	2026-12-18T23:42:56Z	Docs: README wiring row and I2S transport section, local Arduino compile recipe
+earlier-engine	18a072b95a6b34d81c5a3de2ceadfcc2b89126df	2b727507969ecf5bb581d7621358a96558801f82	2026-12-18T23:47:02Z	Grey OLED I2S transports on nonos8266 / nosdk8266 (SLC + I2S registers, ROM ISR and PLL calls)
+earlier-engine	0fe4e6456bc994780009fe8d442b6386e4ecb620	18a072b95a6b34d81c5a3de2ceadfcc2b89126df	2026-12-18T23:47:12Z	gen_code_map: entry for esp8266_slc_i2s_regs.h
+earlier-engine	b96c4b93efc2aaf9232e19a28a97a2c026e8c3bf	0fe4e6456bc994780009fe8d442b6386e4ecb620	2026-12-18T23:48:49Z	Docs: nosdk8266 I2S build verified
+earlier-engine	542bac1b444603b50705804e29cbea8625ff6d02	b96c4b93efc2aaf9232e19a28a97a2c026e8c3bf	2026-12-19T00:01:04Z	Docs: punctuation in I2S row
+earlier-engine	f369dfbaacc6db25488710077658f7d619760afa	542bac1b444603b50705804e29cbea8625ff6d02	2026-12-19T00:18:32Z	I2S transport: refill interrupt re-arms the descriptor owner bit (found in the esp-emu-gui SLC model); emulator results in docs
+earlier-engine	407a4f982a5bfba6b785103805660ad41ce7314d	ee56a0593cef720ff3547b41dd57c43b37684f13	2026-12-19T00:27:16Z	nosdk8266: free-heap indicator counts free()d blocks (mallinfo)
+earlier-engine	fce5eeebfe58113588359a912013923e8ee58c46	4c6cd0ecc198166a0be92765e9ed76754b579dfe	2026-12-19T15:38:48Z	ci: package zipped .elf and .map symbols alongside prebuilt firmware
+earlier-engine	ccaf76a8a1b40d922a6fd92ae8dd311197f52f25	49b3e9d77aa7c6b019abf794bdaa1d5cafd22fec	2026-12-21T14:51:05Z	Load guards: own arena in the render lab engine
+other-legacy	fc7de1b5b4ec07b93910ea1469e92348984bfba0	d1d34fccfc4730ef2c693eb3161a33d2832ba930	2026-12-10T06:36:34Z	V63da: device_ui split, Others menu (About/Reset), About portraits
+other-legacy	c0a3427260564b6827505667a3490d74f57a2c8e	9c3c6480babffaa60c479dbff0584abf40a67c5c	2026-12-10T07:19:34Z	V63dc: About polish (cube logo, page hint, build time, ChatGPT's note)
+other-legacy	d8233ece7b662c88bc3e02d4f1bdfa46b53ea64b	276c592b5440b198a0236343d35cd9c9f7bbcf7e	2026-12-10T07:39:55Z	V63dd-V63de: About splash logo, viewers without footer, Nx7 on OLED
+other-legacy	fe87552230802a8db7bcda4287c271b3d5a7227d	52dbad5ac11830fcd54c417673cf6789d0f34b69	2026-12-21T15:25:03+08:00	Refactor v2 Phase 2: relocate scripts and remove generated output
+other-legacy	96cad6f29f7606e1e044b92022e20791089823c7	fe87552230802a8db7bcda4287c271b3d5a7227d	2026-12-21T15:27:25+08:00	Fix relative paths after the port move
+other-legacy	106d0c9a5bccbf684e46f1e22b546ae18e8eb772	96cad6f29f7606e1e044b92022e20791089823c7	2026-12-21T15:28:46+08:00	Point moved port build scripts at their new platform directories
+other-legacy	1e95717ea804404a987b27bb75382c5aa9e49e1e	106d0c9a5bccbf684e46f1e22b546ae18e8eb772	2026-12-21T15:31:28+08:00	Preserve executable bits on moved shell scripts
+other-legacy	40e7794fa1abb69dc888e48bcd517aaa04ad3876	1e95717ea804404a987b27bb75382c5aa9e49e1e	2026-12-21T15:33:13+08:00	Update the firmware size check for the moved NoSDK port
+other-legacy	06efe43afa83997fd84f0bdac58f1d35c978be01	40e7794fa1abb69dc888e48bcd517aaa04ad3876	2026-12-21T15:34:47+08:00	Make the SDL console flag conditional on Windows
+other-legacy	4b74cd5a6c32330b28b2bbe3151bdd0c85febdf5	06efe43afa83997fd84f0bdac58f1d35c978be01	2026-12-21T15:36:37+08:00	Document the desktop artifact build
+other-legacy	718806c05d0e349329f9a7a32acccfa8d9659c37	4b74cd5a6c32330b28b2bbe3151bdd0c85febdf5	2026-12-21T15:38:31+08:00	Trigger CI for the desktop build fix

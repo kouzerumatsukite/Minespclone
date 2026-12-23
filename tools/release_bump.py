@@ -51,7 +51,8 @@ PLACEHOLDER_SKIP_FILES = {"tools/release_bump.py", "docs/changes/README.md", "AG
 # .github: the workflow's token may not push changes to workflow files, so a placeholder there failed every
 # bump push from PR 63 on ("refusing to allow a GitHub App to create or update workflow ... without `workflows`
 # permission"). Write a real ID or plain words in workflow files instead.
-PLACEHOLDER_SKIP_DIRS = {".git", ".github", "node_modules", "build", "out"}
+# Archived research evidence must keep original bytes and Git blob hashes.
+PLACEHOLDER_SKIP_DIRS = {".git", ".github", "node_modules", "build", "out", "research-archive"}
 TEXT_EXT = {".h", ".hpp", ".c", ".cpp", ".ino", ".js", ".mjs", ".html", ".css", ".md", ".py", ".sh",
             ".bat", ".txt", ".json", ".yml", ".yaml", ".ld", ".s", ".S"}
 
