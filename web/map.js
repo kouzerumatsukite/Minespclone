@@ -30,6 +30,7 @@
         return {
             version: 1,
             files,
+            worldHeight: prefs?.worldHeight,
             limits: Array.isArray(prefs?.limits) ? prefs.limits.slice(0, 3) : [255, 2048, 31],
             render: Array.isArray(prefs?.render) ? prefs.render : [72, 1, 1, 1],
             ray: prefs?.ray || {
@@ -47,7 +48,7 @@
         const existing = [];
         for (let i = 0; i < localStorage.length; i++) {
             const k = localStorage.key(i);
-            if (k && k.startsWith(workingWorldPrefix))
+            if (k && k.startsWith(workingWorldPrefix) && !k.startsWith(workingWorldPrefix+(data.worldHeight>32?'/w0/':'/t0/')))
                 existing.push(k);
         }
         for (const k of existing)
@@ -59,6 +60,7 @@
         try {
             prefs = JSON.parse(localStorage.getItem(prefsStorageKey) || '{}') || {};
         } catch (_) {}
+        if (data.worldHeight) prefs.worldHeight = data.worldHeight;
         if (Array.isArray(data.limits))
             prefs.limits = data.limits.slice(0, 3);
         if (Array.isArray(data.render))
@@ -97,6 +99,14 @@
     labels = ['<1×', '1–2×', '2–4×', '4–8×', '8–16×', '16×+'];
     function bin(r) {
         return bins.findIndex((v, i) => i > 0 && r < v) - 1 < 0 ? 5 : bins.findIndex((v, i) => i > 0 && r < v) - 1;
+    }
+    const worldHeight = () => +$('worldHeight').value || 32;
+    function syncHeightControls(h) {
+        $('worldHeight').value=String(h);
+        const layer=$('layer'),old=+layer.value||0;
+        layer.replaceChildren();for(let y=0;y<h/8;y++)layer.add(new Option(String(y),String(y)));
+        layer.value=String(Math.min(old,h/8-1));
+        for(const id of ['mapY','mapYRange','mapYEnd','mapYEndRange']) {const el=$(id);el.max=String(h-1);el.value=String(Math.min(+el.value||0,h-1));}
     }
     function get(x, z, y = +$('layer').value) {
         const k = `${x},${y},${z}`;
@@ -214,9 +224,9 @@
             return surfaces.get(key);
         if (surfaces.size >= 8192)
             surfaces.delete(surfaces.keys().next().value);
-        const heights = new Int8Array(64).fill(-1),
+        const heights = new Int16Array(64).fill(-1),
         materials = new Uint8Array(64);
-        for (let y = 3; y >= 0; y--) {
+        for (let y = worldHeight()/8-1; y >= 0; y--) {
             const a = get(x, z, y);
             for (let i = 0; i < 64; i++) {
                 if (heights[i] >= 0)
@@ -269,7 +279,7 @@
                 const c = mode === 'river' ? (av && rd < outer ? (rd <= core ? '#328fc8' : '#d8bd80') : '#425e43') : colors[a.materials[i]],
                 f = Math.max(.45, Math.min(1.5, 1 - (dx * .07 + dz * .045) * shade));
                 for (let k = 0; k < 3; k++)
-                    im.data[i * 4 + k] = mode === 'height' ? Math.max(0, Math.min(255, (h + 1) * 8)) : Math.min(255, Math.round(parseInt(c.slice(1 + k * 2, 3 + k * 2), 16) * (mode === 'river' ? 1 : f)));
+                    im.data[i * 4 + k] = mode === 'height' ? Math.max(0, Math.min(255, (h + 1) * 256/worldHeight())) : Math.min(255, Math.round(parseInt(c.slice(1 + k * 2, 3 + k * 2), 16) * (mode === 'river' ? 1 : f)));
                 im.data[i * 4 + 3] = 255;
             }
             tc.putImageData(im, 0, 0);
@@ -387,7 +397,7 @@
         return selection || bounds(q, q);
     }
     function viewKey() {
-        return [$('preset').value, $('seed').value, $('generator').value, $('layer').value, $('mode').value, $('shade').value, $('overlay').value, $('mapY').value, $('mapYEnd').value, $('mapNoise').value, filter, sceneRevision, +$('showGenerated').checked, +$('showModified').checked].join('|');
+        return [worldHeight(),$('preset').value, $('seed').value, $('generator').value, $('layer').value, $('mode').value, $('shade').value, $('overlay').value, $('mapY').value, $('mapYEnd').value, $('mapNoise').value, filter, sceneRevision, +$('showGenerated').checked, +$('showModified').checked].join('|');
     }
     function buildAtlasRaster(x0, z0, x1, z1, key) {
         const tile = document.createElement('canvas'),
@@ -400,7 +410,7 @@
         im = c.createImageData(tile.width, tile.height),
         mode = $('mode').value,
         f = $('mapNoise').value,
-        y = Math.max(0, Math.min(31, +$('mapY').value | 0));
+        y = Math.max(0, Math.min(worldHeight()-1, +$('mapY').value | 0));
         const field = mode === 'height' ? 11 : mode === 'river' ? 12 : 5;
         for (let z = 0; z < tile.height; z++)
             for (let x = 0; x < tile.width; x++) {
@@ -620,7 +630,7 @@
     function atlasColor(field, v) {
         const t = Math.max(0, Math.min(1, (v + 128) / 255));
         if (field === 11)
-            return Array(3).fill(Math.max(0, Math.min(255, v * 8)));
+            return Array(3).fill(Math.max(0, Math.min(255, Math.round(v * 256/worldHeight()))));
         if (field === 12)
             return [Math.min(255, v * 3), Math.max(0, 200 - v * 2), Math.max(0, 255 - v * 3)];
         if (field === 9) {
@@ -817,15 +827,16 @@
         }
         if (v === 0)
             $('seed').value = 0;
-        return lab.mapSeed(s, v);
+        return lab.mapHeight(worldHeight()) && lab.mapSeed(s, v);
     }
     $('randomSeed').onclick = () => {
         if (imported)
             return;
         $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
-        $('generator').selectedIndex = 0;
+        $('generator').value=worldHeight()>32?'9':'8';
         $('preset').onchange()
     };
+    $('worldHeight').onchange = () => {if(imported)return;const h=worldHeight();syncHeightControls(h);$('generator').value=h>32?'9':'8';$('preset').onchange();};
     $('seed').onchange = $('generator').onchange = () => $('preset').onchange();
     $('preset').onchange = () => {
         if (imported || !lab || !applySeed())
@@ -858,7 +869,7 @@
         for (const [v, n] of fields)
             $(id).add(new Option(n, v));
     function voxelAt(x, y, z) {
-        if (y < 0 || y > 31)
+        if (y < 0 || y >= worldHeight())
             return 0;
         const a = get(Math.floor(x / 8), Math.floor(z / 8), y >> 3),
         i = (y & 7) * 64 + (z & 7) * 8 + (x & 7);
@@ -870,14 +881,14 @@
     function fieldColor(f, v) {
         if (f === 'c2')
             return v ? '#29d7d1' : '#273645';
-        const t = f === 'f11' ? v / 31 : f === 'f12' ? v / 128 : (v + 128) / 256;
+        const t = f === 'f11' ? v / (worldHeight()-1) : f === 'f12' ? v / 128 : (v + 128) / 256;
         return ramp(t);
     }
     function isUnderground(m) {
         return ['caveSlice', 'caveProjection', 'noiseSlice', 'changes'].includes(m);
     }
     function drawVoxelChanges(x, z, px, py) {
-        const y = Math.max(0, Math.min(31, +$('mapY').value | 0)),
+        const y = Math.max(0, Math.min(worldHeight()-1, +$('mapY').value | 0)),
         sy = y >> 3,
         raw = imported?.chunks.get(SceneCodec.key(x, sy, z)),
         base = raw ? lab.chunk(x, sy, z).raw : null;
@@ -900,8 +911,8 @@
             drawVoxelChanges(x, z, px, py);
             return;
         }
-        const y = Math.max(0, Math.min(31, +$('mapY').value | 0)),
-        end = Math.max(0, Math.min(31, +$('mapYEnd').value | 0)),
+        const y = Math.max(0, Math.min(worldHeight()-1, +$('mapY').value | 0)),
+        end = Math.max(0, Math.min(worldHeight()-1, +$('mapYEnd').value | 0)),
         f = $('mapNoise').value;
         for (let dz = 0; dz < 8; dz++)
             for (let dx = 0; dx < 8; dx++) {
@@ -934,8 +945,8 @@
         const r = previewBounds([a.x, a.z]),
         W = (r.x1 - r.x0 + 1) * 8,
         D = (r.z1 - r.z0 + 1) * 8,
-        H = $('volume').value === 'column' ? 32 : 8,
-        Y = H === 32 ? 0 : a.y * 8,
+        H = $('volume').value === 'column' ? worldHeight() : 8,
+        Y = $('volume').value === 'column' ? 0 : a.y * 8,
         axis = $('axis').value,
         sl = $('sliceY');
         sl.max = (axis === 'Y' ? H : axis === 'X' ? W : D) - 1;
@@ -1179,7 +1190,7 @@
         for (const id of['clearScene', 'jumpCamera', 'showGenerated', 'showModified', 'highlightModified', 'showCamera']) {
             $(id).disabled = !lab || sceneBusy || !imported;
         }
-        for (const id of['preset', 'generator', 'seed', 'randomSeed']) {
+        for (const id of['preset', 'generator', 'seed', 'randomSeed','worldHeight']) {
             $(id).disabled = !!imported || sceneBusy;
         }
     }
@@ -1206,7 +1217,7 @@
             }
             if (count) {
                 const ck = `${x},${z}`,
-                c = cols.get(ck) || [0, 0, 0, 0];
+                c = cols.get(ck) || Array(scene.world.height/8).fill(0);
                 c[y] = count;
                 cols.set(ck, c);
             }
@@ -1239,6 +1250,7 @@
             $('seed').value = w.seed;
             $('preset').value = w.preset;
             $('generator').value = w.generator;
+            syncHeightControls(w.height);
             $('showGenerated').checked = true;
             $('showModified').checked = true;
             $('sceneInfo').textContent = `${name} · ${scene.kind} · ${scene.chunks.size} stored subchunks · ${[...cols.values()].reduce((n, a) => n + a.reduce((x, y) => x + (y > 0), 0), 0)} modified subchunks · ${[...cols.values()].reduce((n, a) => n + a.reduce((x, y) => x + y, 0), 0)} changed voxels`;
@@ -1357,14 +1369,15 @@
         wz = Math.floor(cz * 8),
         ox = (Math.floor(wx / 8) - 15) * 8,
         oz = (Math.floor(wz / 8) - 15) * 8;
-        const y = Math.min(29, Math.max(2, lab.field(11, wx, wz) + 1, water[p] + 1));
+        const h=worldHeight(), scale=v===9?h/32:1;
+        const y = Math.min(h-3, Math.max(2, lab.field(11, wx, wz) + 1, water[p]*scale + 1));
         return {
             kind: 'compact',
             world: {
                 seed: v ? s : 0,
                 generator: v,
                 preset: p,
-                height: 32,
+                height: h,
                 columns,
                 baseGround: ground[p],
                 waterLevel: water[p],
@@ -1462,8 +1475,8 @@
         const b = selection || (locked && bounds(locked, locked));
         if (!b)
             throw Error('Select a rectangular region first');
-        const n = SceneCodec.validateBounds(b);
-        if (!confirm(`Export ${n} full subchunks (all 32 Y blocks)?`))
+        const n = SceneCodec.validateBounds(b,worldHeight());
+        if (!confirm(`Export ${n} full subchunks (all ${worldHeight()} Y blocks)?`))
             return;
         const r = await SceneCodec.encode(await currentScene(), await transportLab(), {
             archive: b
@@ -1618,6 +1631,7 @@
         try {
             wasmBytes = await(await fetch('engine.wasm')).arrayBuffer();
             lab = await createLab(wasmBytes, SceneCodec.memoryStorage());
+            syncHeightControls(worldHeight());
             applySeed();
             lab.mapPreset(+$('preset').value);
             refreshSceneList('');

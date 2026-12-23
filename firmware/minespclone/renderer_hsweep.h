@@ -82,11 +82,11 @@ static void __attribute__((noinline)) hsBuildTile(HSTile &e,uint32_t key,int cx,
   const auto &c=getRingColumn(cx,cz);
   e.col=&c;
   const int layer=y>>3,ly=y&7;
-  if(layer>=active_sub_y || !(c.nonempty_mask&(1U<<layer))) {
+  if(layer>=active_sub_y || !chunkNonempty(c,layer)) {
     if(resColumnUnknown(c,layer))e.key|=HS_UNKNOWN;
     return;
   }
-  if(!chunkInline(c,layer))resTouchSlot(c.slot_idx[layer]);
+  if(!chunkInline(c,layer))resTouchSlot(chunkSlot(c,layer));
   if(!(chunkYMask(c,layer)&(1U<<ly)))return;
   e.key|=HS_OCCUPIED;
   if(chunkInline(c,layer)){e.rows[0]=e.rows[1]=UINT32_MAX;return;}
@@ -166,9 +166,9 @@ static inline unsigned hsTileIndex(uint32_t key,unsigned count) {
 }
 static inline uint32_t hsEdgeIdentity(const ChunkColumn &c,int layer) {
   if(layer>=active_sub_y)return 2; // known air above world
-  if(!(c.nonempty_mask&(1U<<layer)))return resColumnUnknown(c,layer)?1:2;
-  return chunkInline(c,layer)?HS_INLINE_ID|(uint32_t(c.slot_idx[layer])<<3):
-    HS_RESIDENT_ID|(uint32_t(c.slot_idx[layer])<<5)|(uint32_t(chunkBinaryTag(c,layer))<<3);
+  if(!chunkNonempty(c,layer))return resColumnUnknown(c,layer)?1:2;
+  return chunkInline(c,layer)?HS_INLINE_ID|(uint32_t(chunkSlot(c,layer))<<3):
+    HS_RESIDENT_ID|(uint32_t(chunkSlot(c,layer))<<5)|(uint32_t(chunkBinaryTag(c,layer))<<3);
 }
 // Every packet's first ray checks the shared exact slice history. A resident
 // hit re-resolves the live pointer, touches the slot, and keeps hole handling
@@ -181,7 +181,7 @@ static bool __attribute__((noinline)) hsReuseEdge(HSTile &tile,uint32_t key,int 
   // shared-table lookup for those cheap proofs too.
   if((identity&(HS_RESIDENT_ID|HS_INLINE_ID)) &&
       !(chunkYMask(c,layer)&(1U<<(unsigned(y)&7U)))) {
-    if(identity&HS_RESIDENT_ID)resTouchSlot(c.slot_idx[layer]);
+    if(identity&HS_RESIDENT_ID)resTouchSlot(chunkSlot(c,layer));
     identity=2;
   }
   // The current column state is already a complete exact proof of air or
@@ -201,7 +201,7 @@ static bool __attribute__((noinline)) hsReuseEdge(HSTile &tile,uint32_t key,int 
   for(auto &old:entries) {
     if(old.identity && (old.identity&HS_KEY)==identity) {
       tile.key=key|(old.identity&~HS_KEY);tile.rows[0]=old.rows[0];tile.rows[1]=old.rows[1];tile.col=&c;
-      if(identity&HS_RESIDENT_ID)resTouchSlot(c.slot_idx[layer]);
+      if(identity&HS_RESIDENT_ID)resTouchSlot(chunkSlot(c,layer));
       return true;
     }
     if(!old.identity&&!replace)replace=&old;
@@ -212,7 +212,7 @@ static bool __attribute__((noinline)) hsReuseEdge(HSTile &tile,uint32_t key,int 
   }
   hsBuildTile(tile,key,cx,cz,y);
   replace->identity=identity|(tile.key&~HS_KEY);replace->rows[0]=tile.rows[0];replace->rows[1]=tile.rows[1];hsHistoryUsed=true;
-  if(identity&HS_RESIDENT_ID){const PoolSlot slot=c.slot_idx[layer];hsTouchedSlots[slot>>5]|=1U<<(slot&31);}
+  if(identity&HS_RESIDENT_ID){const PoolSlot slot=chunkSlot(c,layer);hsTouchedSlots[slot>>5]|=1U<<(slot&31);}
   return false;
 }
 

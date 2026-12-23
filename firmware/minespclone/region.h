@@ -5,14 +5,23 @@
 #include "flash_guard.h"
 // Indexed immutable snapshots and append-only gameplay overlays.
 namespace regionstore {
-static unsigned key(int32_t x,int y,int32_t z){return ((uint32_t(z)&3)*4+(uint32_t(x)&3))*4+y;}
+static unsigned key(int32_t x,int y,int32_t z){if(unsigned(y)>=16)return 64;return ((uint32_t(z)&3)*4+(uint32_t(x)&3))*4+(unsigned(y)&3U);}
 static int32_t regionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;}
-static void path(char* p,size_t n,unsigned world,int32_t x,int32_t z){platformSnprintf(p,n,"/w%u/r_%ld_%ld.r55",world,(long)regionCoord(x),(long)regionCoord(z));}
+// Slots 0..2 remain byte-compatible with v64cx. Tall slots 3..5 are
+// isolated from old firmware's recovery/deletion paths, including bank zero.
+static void worldDir(char* p,size_t n,unsigned world){if(world<3)platformSnprintf(p,n,"/w%u",world);else platformSnprintf(p,n,"/t%u",world%3);}
+static void path(char* p,size_t n,unsigned world,int32_t x,int32_t z,int sy=0){
+ if(world<3)platformSnprintf(p,n,"/w%u/r_%ld_%ld.r55",world,(long)regionCoord(x),(long)regionCoord(z));
+ else platformSnprintf(p,n,"/t%u/r_%ld_%ld_b%u.r55",world%3,(long)regionCoord(x),(long)regionCoord(z),unsigned(sy)/4);
+}
 static void variant(char* out,const char* p,const char* suffix){size_t i=0;while(p[i]&&p[i]!='.') {out[i]=p[i];++i;}while(*suffix)out[i++]=*suffix++;out[i]=0;}
-static bool parseRegionPath(const char* path,int32_t& rx,int32_t& rz,bool& dirty){
+static bool parseRegionPath(const char* path,int32_t& rx,int32_t& rz,bool& dirty,int* bank=nullptr){
  const char* b=strrchr(path,'/');b=b?b+1:path;if(b[0]!='r'||b[1]!='_')return false;
  char* end=nullptr;long x=strtol(b+2,&end,10);if(end==b+2||*end!='_')return false;
  char* zEnd=nullptr;long z=strtol(end+1,&zEnd,10);if(zEnd==end+1)return false;
+ int bnk=-1;
+ if(zEnd[0]=='_'&&zEnd[1]=='b'&&zEnd[2]>='0'&&zEnd[2]<='3'){bnk=zEnd[2]-'0';zEnd+=3;}
+ if(bank)*bank=bnk;
  if(strcmp(zEnd,".r55")==0)dirty=false;
  else if(strcmp(zEnd,"_dirty.r55")==0)dirty=true;
  else return false;
@@ -140,7 +149,8 @@ static int dirtyLookup(const char*p,unsigned k,Record& out,bool* clean=nullptr,b
  if(!ok){e->valid=false;if(clean)*clean=false;if(torn)*torn=false;return -1;}return 1;
 }
 static int snapshotLookup(const char* p,unsigned k,Record& r){if(!platformExists(p))return 0;PlatformFile f=platformOpen(p,"r");if(!f)return -1;uint8_t h[4];int result=-1;if(platformFileRead(f,h,4,p)==4&&read32(h)==0x3535524dU&&platformFileSize(f,p)>=HEAD&&platformFileSeek(f,k*4,PLATFORM_SEEK_CUR,p)&&platformFileRead(f,h,4,p)==4){uint32_t off=read32(h);if(!off)result=0;else if(off>=HEAD&&off<=platformFileSize(f,p)&&platformFileSeek(f,off-8-k*4,PLATFORM_SEEK_CUR,p)&&readRecord(f,r,p)&&r.h[2]==k)result=1;}platformFileClose(f,p);return result;}
-static int baseLookup(const char* p,unsigned k,Record& r){int s=snapshotLookup(p,k,r);if(s>=0&&platformExists(p))return s;char bak[64];variant(bak,p,"_bak.r55");return platformExists(bak)?snapshotLookup(bak,k,r):s;}
+static bool tallPath(const char* p){return p[0]=='/'&&p[1]=='t';}
+static int baseLookup(const char* p,unsigned k,Record& r){int s=snapshotLookup(p,k,r);if(platformExists(p)&&(s>=0||tallPath(p)))return s;char bak[64];variant(bak,p,"_bak.r55");return platformExists(bak)?snapshotLookup(bak,k,r):s;}
 enum ScanSource : uint8_t { SCAN_SOURCE_NONE=0, SCAN_SOURCE_OVERLAY=1, SCAN_SOURCE_SNAPSHOT=2, SCAN_SOURCE_BACKUP=3 };
 // scan()/scanDetailed() results. 1/0/-1 keep their old meaning; -2 is new and separates a
 // checksum-valid record that cannot be decoded from a storage/I-O failure.
@@ -148,13 +158,15 @@ enum ScanStatus : int { SCAN_DECODE_ERROR=-2, SCAN_IO_ERROR=-1, SCAN_ABSENT=0, S
 struct ScanInfo { uint16_t storedBytes; uint8_t source; };
 static int scanDetailedImpl(const char* p,unsigned k,uint8_t* raw,ScanInfo* info){
  if(info){info->storedBytes=0;info->source=SCAN_SOURCE_NONE;}
- char d[64];variant(d,p,"_dirty.r55");Record r;int s=dirtyLookup(d,k,r);
+ char d[64];variant(d,p,"_dirty.r55");Record r;bool clean=false,torn=false;int s=dirtyLookup(d,k,r,&clean,&torn);
+ if(tallPath(p)&&(s<0||(!clean&&!torn)))return SCAN_IO_ERROR;
  if(s==1){if(raw&&!decode(r,raw))return SCAN_DECODE_ERROR;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_OVERLAY;}return 1;}
  // Cache only confirmed absence of both snapshot and backup, not read failures.
  CacheEntry* e=findCache(d);if(e&&e->baseState==1)return 0;
  char bak[64];variant(bak,p,"_bak.r55");
  if(e&&!platformExists(p)&&!platformExists(bak)){e->baseState=1;return 0;}
  s=snapshotLookup(p,k,r);
+ if(tallPath(p)&&s<0&&platformExists(p))return SCAN_IO_ERROR;
  if(s>=0&&platformExists(p)){
   if(s==1){if(raw&&!decode(r,raw))return SCAN_DECODE_ERROR;if(info){info->storedBytes=(uint16_t)(10U+r.n);info->source=SCAN_SOURCE_SNAPSHOT;}}
   return s;
@@ -359,7 +371,7 @@ static bool nextDirtyNearest(const char* dir,int32_t centerX,int32_t centerZ,cha
  if(n+1>cap)return false;
  strcpy(out,c.path);return true;
 }
-struct DirtyRegionRef { int32_t x,z; uint64_t distance; };
+struct DirtyRegionRef { int32_t x,z; uint64_t distance; int8_t bank; };
 static uint64_t regionDistanceSquared(int32_t x,int32_t z,int32_t cx,int32_t cz){
  const uint64_t dx=(uint64_t)(x>=cx?int64_t(x)-cx:int64_t(cx)-x);
  const uint64_t dz=(uint64_t)(z>=cz?int64_t(z)-cz:int64_t(cz)-z);
@@ -369,7 +381,8 @@ static uint64_t regionDistanceSquared(int32_t x,int32_t z,int32_t cx,int32_t cz)
 static bool dirtyRegionLess(const DirtyRegionRef& x,const DirtyRegionRef& y){
  if(x.distance!=y.distance)return x.distance<y.distance;
  if(x.z!=y.z)return x.z<y.z;
- return x.x<y.x;
+ if(x.x!=y.x)return x.x<y.x;
+ return x.bank<y.bank;
 }
 static void dirtyRegionSiftDown(DirtyRegionRef* a,uint32_t count,uint32_t root){
  while(root<count/2U){
@@ -389,13 +402,13 @@ static void sortDirtyRegionRefs(DirtyRegionRef* a,uint32_t count){
 struct DirtyRegionCollectContext { DirtyRegionRef* items;uint32_t capacity,count;int32_t cx,cz;bool overflow; };
 static void collectDirtyRegionVisitor(const char* p,void* context){
  DirtyRegionCollectContext& c=*(DirtyRegionCollectContext*)context;
- int32_t x,z;bool dirty;if(!parseRegionPath(p,x,z,dirty)||!dirty)return;
+ int32_t x,z;bool dirty;int bank;if(!parseRegionPath(p,x,z,dirty,&bank)||!dirty)return;
  if(c.count>=c.capacity){c.overflow=true;return;}
- DirtyRegionRef& r=c.items[c.count++];r.x=x;r.z=z;r.distance=regionDistanceSquared(x,z,c.cx,c.cz);
+ DirtyRegionRef& r=c.items[c.count++];r.x=x;r.z=z;r.bank=(int8_t)bank;r.distance=regionDistanceSquared(x,z,c.cx,c.cz);
 }
-static bool compactOneRegion(const char* dir,int32_t x,int32_t z,uint32_t done,uint32_t total,
+static bool compactOneRegion(const char* dir,int32_t x,int32_t z,int bank,uint32_t done,uint32_t total,
                              CompactProgressCallback progress){
- char p[64];const int n=platformSnprintf(p,sizeof(p),"%s/r_%ld_%ld.r55",dir,(long)x,(long)z);
+ char p[64];const int n=bank<0?platformSnprintf(p,sizeof(p),"%s/r_%ld_%ld.r55",dir,(long)x,(long)z):platformSnprintf(p,sizeof(p),"%s/r_%ld_%ld_b%d.r55",dir,(long)x,(long)z,bank);
  if(n<=0||size_t(n)>=sizeof(p))return false;
  static bool compactOK=false;
  static uint16_t completedColumnMask=0;
@@ -441,7 +454,7 @@ static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
                             sortDirtyRegionRefs(items,remaining));
     for(uint32_t i=0;i<remaining;++i){
      if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;free(items);if(deferredOut)*deferredOut=deferred;return true;}
-     if(!compactOneRegion(dir,items[i].x,items[i].z,done,total,progress)){
+     if(!compactOneRegion(dir,items[i].x,items[i].z,items[i].bank,done,total,progress)){
       if(!lastCompactDeferred){free(items);return false;}
       ++deferred;continue;
      }
@@ -459,9 +472,9 @@ static bool compactWorld(const char* dir,int32_t centerX,int32_t centerZ,
    char p[64];
    while(nextDirtyNearest(dir,centerX,centerZ,p,sizeof(p))){
     if(shouldStop&&shouldStop()){if(cancelled)*cancelled=true;return true;}
-    int32_t x=0,z=0;bool dirty=false;
-    if(!parseRegionPath(p,x,z,dirty))return false;
-    if(!compactOneRegion(dir,x,z,done,total,progress)){
+    int32_t x=0,z=0;bool dirty=false;int bank;
+    if(!parseRegionPath(p,x,z,dirty,&bank))return false;
+    if(!compactOneRegion(dir,x,z,bank,done,total,progress)){
      if(!lastCompactDeferred)return false;
      if(deferredOut)*deferredOut=dirtyRegionCount(dir);
      return true;

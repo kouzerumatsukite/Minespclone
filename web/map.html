@@ -33,7 +33,7 @@
       <label class="check"><input id="highlightModified" type="checkbox" checked> Highlight modified chunks</label>
       <label class="check"><input id="showCamera" type="checkbox" checked> Show saved camera</label>
     </div>
-    <p class="help-note">Scene inspection is isolated from the working simulator. Purple outlines identify columns with voxel differences; they are not a record of previously resident RAM chunks. Toggle Apply saved changes to compare the procedural baseline. Archive exports contain every voxel in the selected rectangle (all 32 Y blocks).</p>
+    <p class="help-note">Scene inspection is isolated from the working simulator. Purple outlines identify columns with voxel differences; they are not a record of previously resident RAM chunks. Toggle Apply saved changes to compare the procedural baseline. Archive exports contain every voxel in the selected rectangle (all world Y blocks).</p>
   </section>
 
   <section class="panel" aria-label="World and Map Controls">
@@ -56,7 +56,8 @@
           </label>
           <label class="field"><span class="lbl">Generator</span>
             <select id="generator">
-              <option value="8" selected>V64aj (v8)</option>
+              <option value="9">Height-aware (v9)</option>
+            <option value="8" selected>V64aj (v8)</option>
               <option value="7">V59i</option>
               <option value="6">V59h</option>
               <option value="5">V59g</option>
@@ -67,7 +68,10 @@
               <option value="0">V59b legacy</option>
             </select>
           </label>
-          <label class="field"><span class="lbl">Seed</span>
+          <label class="field"><span class="lbl">World Height</span>
+          <select id="worldHeight" aria-label="World height (blocks)"><option value="32" selected>32</option><option value="64">64</option><option value="128">128</option></select>
+        </label>
+        <label class="field"><span class="lbl">Seed</span>
             <input id="seed" type="number" min="0" max="4294967295" step="1" value="0">
           </label>
           <button id="randomSeed">Random seed</button>
@@ -388,7 +392,7 @@
   }
 })();
 </script>
-<script src="lab.js"></script>
+<script src="lab.js?v=VNEXT"></script>
 <script src="scene.js"></script>
 <script src="volume_gl.js"></script>
 <script src="map.js"></script>

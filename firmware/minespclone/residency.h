@@ -195,28 +195,20 @@ static constexpr float    RES_TURN_RAD       = 2.6f;    // ~150 degrees counts a
 // True when subchunk sy of the column is not RESIDENT_EMPTY / RESIDENT_DATA (bit 1 of its 2-bit state).
 // Layers at or above the world height (a free-fly camera above the world) are never unknown.
 static inline bool IRAM_TIER2 resColumnUnknown(const ChunkColumn &col, int sy) {
-  return sy < active_sub_y && ((col.residency >> (2 * sy + 1)) & 1U) == 0U;
+  return unsigned(sy) < unsigned(active_sub_y) && chunkSubChunkResidency(col,sy)<SUBCHUNK_RESIDENT_EMPTY;
 }
 // Bits of the subchunks of a column that are not resident (bit sy).
-static inline uint8_t resColumnUnknownMask(const ChunkColumn &col) {
-  const uint8_t r = col.residency;
-  uint8_t m = 0;
-  for (int sy = 0; sy < active_sub_y; ++sy) if (((r >> (2 * sy + 1)) & 1U) == 0U) m |= (uint8_t)(1U << sy);
+static inline uint16_t resColumnUnknownMask(const ChunkColumn &col) {
+  uint16_t m = 0;
+  for (int sy = 0; sy < active_sub_y; ++sy) if (resColumnUnknown(col,sy)) m |= (uint16_t)(1U << sy);
   return m;
 }
-// Bits 8*sy..8*sy+7 set for every unloaded subchunk of the column (the 32-row layout of sweepOccupancy()).
-static inline uint32_t resColumnUnknownRows(const ChunkColumn &col) {
-  const uint8_t m = resColumnUnknownMask(col);
-  uint32_t rows = 0;
-  for (int sy = 0; sy < MAX_SUB_Y; ++sy) if (m & (1U << sy)) rows |= 0xFFUL << (sy * 8);
-  return rows;
-}
 static inline void resNoteFirstUnknown(int cx, int cz, int sy) {
-  const unsigned i = ((unsigned)cz * active_cols_xz + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  const unsigned i = ((unsigned)cz * active_cols_xz + (unsigned)cx) * active_sub_y + (unsigned)sy;
   res_first_unknown[i >> 3] |= (uint8_t)(1U << (i & 7));
 }
 static inline bool resFirstUnknownAt(int cx, int cz, int sy) {
-  const unsigned i = ((unsigned)cz * active_cols_xz + (unsigned)cx) * MAX_SUB_Y + (unsigned)sy;
+  const unsigned i = ((unsigned)cz * active_cols_xz + (unsigned)cx) * active_sub_y + (unsigned)sy;
   return (res_first_unknown[i >> 3] >> (i & 7)) & 1U;
 }
 static inline void IRAM_TIER2 resTouchSlot(PoolSlot slot) {
@@ -250,8 +242,8 @@ static inline void resAddHoles(unsigned n) {
 }
 // Marks every data slot of a column (V-Sweep reads them all when it enters the column).
 static inline void resTouchColumn(const ChunkColumn &col) {
-  uint32_t bits = col.nonempty_mask;
-  while (bits) { const int sy = __builtin_ctz(bits); bits &= bits - 1; if(!chunkInline(col,sy))resTouchSlot(col.slot_idx[sy]); }
+  uint32_t bits = chunkColumnNonempty(col);
+  while (bits) { const int sy = __builtin_ctz(bits); bits &= bits - 1; if(!chunkInline(col,sy))resTouchSlot(chunkSlot(col,sy)); }
 }
 
 // ---- frame, shift and streaming hooks ----------------------------------------------------------------------
@@ -273,7 +265,7 @@ static void resFrameEnd(uint32_t now) {
   {
     unsigned n = 0;
     for (unsigned i = 0; i < window_bitmap_bytes; ++i) n += (unsigned)__builtin_popcount(res_first_unknown[i]);
-    res_first_unknown_count = (uint16_t)n;
+    res_first_unknown_count = (uint16_t)(n>65535U?65535U:n);
   }
   {  // V64e (R4): fold this frame into "seen lately", rotate every RES_SEEN_FRAMES frames
     uint8_t *seen = res_seen[res_seen_cur];
@@ -438,7 +430,7 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
   }
   int top = high;
   if (cfg.world_preset != 3) {
-    if (cfg.water_level > top) top = cfg.water_level;
+    if (generatorWaterLevel() > top) top = generatorWaterLevel();
     if (generatorVersion >= 2) {
       const int radius = 4;
       for (int cz = noiseCell((int)bz - radius, 8); cz <= noiseCell((int)bz + 7 + radius, 8); ++cz)
@@ -447,9 +439,9 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
           const int wx = cx * 8 + int(pos & 7), wz = cz * 8 + int((pos >> 3) & 7);
           if (wx < bx - radius || wx > bx + 7 + radius || wz < bz - radius || wz > bz + 7 + radius) continue;
           const int h = terrainHeight(wx, wz);
-          if (h >= 25 || h <= cfg.water_level + 1) continue;   // treeAllowed() needs both
+          if (h >= generatorTreeLimit() || h <= generatorWaterLevel() + 1) continue;   // treeAllowed() needs both
           int trunk = 3 + int(hash2d(wx, wz, fieldSeed(2005)) % 5);
-          if (h + trunk + 2 >= active_world_h) trunk = active_world_h - h - 3;
+          if (h + trunk + 2 >= generatorWorldHeight()) trunk = generatorWorldHeight() - h - 3;
           if (trunk < 3) continue;
           if (h + trunk + 2 > top) top = h + trunk + 2;
         }
@@ -460,8 +452,8 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
             const int wx = cx * 4 + int(pos % 3U), wz = cz * 4 + int((pos >> 4) % 3U);
             if (wx < bx || wx > bx + 7 || wz < bz || wz > bz + 7) continue;
             const int h = terrainHeight(wx, wz);
-            if (h <= cfg.water_level || h >= 28) continue;
-            const int ch = cactusHeightAt(wx, wz, h, active_world_h);
+            if (h <= generatorWaterLevel() || h >= generatorCactusLimit()) continue;
+            const int ch = cactusHeightAt(wx, wz, h, generatorWorldHeight());
             if (ch >= 1 && h + ch > top) top = h + ch;
           }
       }

@@ -666,7 +666,7 @@ static void serviceAdmin(){
   bool ok=false;bool idle=app_state!=STATE_PLAYING&&app_state!=STATE_SPLASH;
   if(c.action==1&&idle){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_START_WORLD);
-   cfg.world_slot=c.slot;cfg.play_mode=c.mode;applyWorldPreset(c.preset);worldSeed=c.seed;generatorVersion=CURRENT_GENERATOR;saveConfig();ok=startWorldFromMenu();
+   cfg.world_slot=c.slot;cfg.play_mode=c.mode;applyWorldPreset(c.preset);worldSeed=c.seed;generatorVersion=newWorldGeneratorVersion();saveConfig();ok=startWorldFromMenu();
   }
   else if(c.action==2&&app_state==STATE_PLAYING&&!bench_active){
    MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_ADMIN_CMD_SAVE_WORLD);

@@ -374,6 +374,7 @@ static uint8_t *world_fail = nullptr;
 static uint8_t *world_cone = nullptr;
 static void *world_window_memory = nullptr;
 static int world_window_capacity = 0;
+static unsigned world_window_banks=1;
 
 static int32_t stream_offset_x = 0;
 static int32_t stream_offset_z = 0;
@@ -557,7 +558,7 @@ static bool inlineSlabFind(const uint8_t raw[256],uint8_t &ref) {
   ref=inlineSlabEncode(material,height);return true;
 }
 static inline void chunkWriteInline(ChunkColumn &col,int sy,uint8_t ref) {
-  col.slot_idx[sy]=ref;chunkSetBinaryTag(col,sy,3);
+  chunkSlot(col,sy)=ref;chunkSetBinaryTag(col,sy,3);
 }
 struct alignas(4) BinarySubChunk {
   uint8_t bits[64], y4[4], y2[16], y_summary, l3, pal[2];
@@ -592,7 +593,7 @@ static inline uint8_t binaryVertical(const BinarySubChunk &b,int x,int z) {
   return b.pal[0] ? (uint8_t)~b.bits[z*8+x] : b.bits[z*8+x];
 }
 static inline uint16_t chunkHalf(const ChunkColumn& c,int sy) {
-  return (uint16_t)(2U*c.slot_idx[sy]+chunkBinaryTag(c,sy));
+  return (uint16_t)(2U*chunkSlot(c,sy)+chunkBinaryTag(c,sy));
 }
 static inline BinarySubChunk *binaryHalf(uint16_t h) {
   return (BinarySubChunk*)poolHalfBytes(h);
@@ -601,23 +602,23 @@ static inline const BinarySubChunk& chunkBinary(const ChunkColumn& c,int sy) {
   return *binaryHalf(chunkHalf(c,sy));
 }
 static inline const SubChunk& chunkFull(const ChunkColumn& c,int sy) {
-  return subchunk_pool[c.slot_idx[sy]];
+  return subchunk_pool[chunkSlot(c,sy)];
 }
 static inline uint8_t chunkVoxel(const ChunkColumn& c,int sy,int x,int y,int z) {
-  if(chunkInline(c,sy))return inlineSlabVoxel((uint8_t)c.slot_idx[sy],y);
+  if(chunkInline(c,sy))return inlineSlabVoxel((uint8_t)chunkSlot(c,sy),y);
   return chunkBinaryTag(c,sy) ? binaryVoxel(chunkBinary(c,sy),x,y,z)
                               : subchunkGetVoxel(&chunkFull(c,sy),x,y,z);
 }
 static inline uint8_t chunkYMask(const ChunkColumn& c,int sy) {
-  if(chunkInline(c,sy))return inlineSlabMask((uint8_t)c.slot_idx[sy]);
+  if(chunkInline(c,sy))return inlineSlabMask((uint8_t)chunkSlot(c,sy));
   return chunkBinaryTag(c,sy)?chunkBinary(c,sy).y_summary:chunkFull(c,sy).y_summary;
 }
 static inline uint8_t chunkVertical(const ChunkColumn& c,int sy,int x,int z) {
-  if(chunkInline(c,sy))return inlineSlabMask((uint8_t)c.slot_idx[sy]);
+  if(chunkInline(c,sy))return inlineSlabMask((uint8_t)chunkSlot(c,sy));
   return chunkBinaryTag(c,sy)?binaryVertical(chunkBinary(c,sy),x,z):chunkFull(c,sy).vertical_mask[z*8+x];
 }
 static inline uint8_t chunkCoarse(const ChunkColumn& c,int sy,int size,int x,int z) {
-  if(chunkInline(c,sy))return inlineSlabMask((uint8_t)c.slot_idx[sy]);
+  if(chunkInline(c,sy))return inlineSlabMask((uint8_t)chunkSlot(c,sy));
   if(chunkBinaryTag(c,sy)) {
     const auto &b=chunkBinary(c,sy);
     return size==8?b.y_summary:size==4?b.y4[(z>>2)*2+(x>>2)]:b.y2[(z>>1)*4+(x>>1)];
@@ -630,7 +631,7 @@ static inline bool chunkExtended(const ChunkColumn& c,int sy) {
 }
 static void chunkUnpack(const ChunkColumn& c,int sy,uint8_t raw[256]) {
   if(chunkInline(c,sy)) {
-    const uint8_t ref=(uint8_t)c.slot_idx[sy],id=ref>>3;
+    const uint8_t ref=(uint8_t)chunkSlot(c,sy),id=ref>>3;
     const unsigned bytes=((ref&7)+1)*32;
     memset(raw,id|(id<<4),bytes);memset(raw+bytes,0,256-bytes);return;
   }
@@ -642,7 +643,7 @@ static void chunkUnpack(const ChunkColumn& c,int sy,uint8_t raw[256]) {
   }
 }
 static bool chunkMatchesRaw(const ChunkColumn& c,int sy,const uint8_t raw[256]) {
-  if(chunkInline(c,sy)) {uint8_t ref;return inlineSlabFind(raw,ref)&&ref==c.slot_idx[sy];}
+  if(chunkInline(c,sy)) {uint8_t ref;return inlineSlabFind(raw,ref)&&ref==chunkSlot(c,sy);}
   if(!chunkBinaryTag(c,sy)) return subchunkMatchesRaw(&chunkFull(c,sy),raw);
   const auto &b=chunkBinary(c,sy);
   for(int i=0;i<512;++i)
@@ -660,9 +661,9 @@ static inline void chunkBumpRevision(PoolSlot slot) {
 static inline void chunkWriteBinary(ChunkColumn &col,int sy,uint16_t half,const uint8_t raw[256],const SurfacePoolChoice &choice) {
   if(!choice.surface && !choice.count) binaryStore(*binaryHalf(half),raw,choice.a,choice.b);
   else surfacePoolStore(*binaryHalf(half),raw,choice);
-  col.slot_idx[sy]=(PoolSlot)((half-1)>>1);
+  chunkSlot(col,sy)=(PoolSlot)((half-1)>>1);
   chunkSetBinaryTag(col,sy,(uint8_t)(1+((half-1)&1)));
-  chunkBumpRevision(col.slot_idx[sy]);
+  chunkBumpRevision(chunkSlot(col,sy));
 }
 static bool chunkChooseHalf(const uint8_t raw[256],int kinds,const uint8_t pal[4],SurfacePoolChoice &choice) {
   if(kinds<=2) { choice={pal[0],kinds==1?pal[0]:pal[1],0,false};return true; }
@@ -682,19 +683,19 @@ static bool chunkTakeRecord(ChunkColumn &col,int sy,const uint8_t raw[256],int r
   }
   const PoolSlot slot=poolTakeFor(raw,reserve);
   if(slot==INVALID_SLOT)return false;
-  col.slot_idx[sy]=slot; chunkSetBinaryTag(col,sy,0);
+  chunkSlot(col,sy)=slot; chunkSetBinaryTag(col,sy,0);
   return true;
 }
 static void chunkReleaseRecord(ChunkColumn &col,int sy) {
-  const PoolSlot slot=col.slot_idx[sy];
+  const PoolSlot slot=chunkSlot(col,sy);
   if(!chunkInline(col,sy) && slot<active_pool_slots) {
     if(chunkBinaryTag(col,sy)) { poolHalfRelease(chunkHalf(col,sy)); chunkBumpRevision(slot); }
     else poolReleaseSub(slot);
   }
-  col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
+  chunkSlot(col,sy)=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
 }
 static bool chunkReplaceRecord(ChunkColumn &col,int sy,const uint8_t raw[256],int reserve) {
-  const PoolSlot slot=col.slot_idx[sy]; const uint8_t tag=chunkBinaryTag(col,sy);
+  const PoolSlot slot=chunkSlot(col,sy); const uint8_t tag=chunkBinaryTag(col,sy);
   uint8_t ref;
   if((world_inline_pool_enabled || tag==3) && inlineSlabFind(raw,ref)) {
     chunkReleaseRecord(col,sy);chunkWriteInline(col,sy,ref);return true;
@@ -725,7 +726,7 @@ static bool chunkReplaceRecord(ChunkColumn &col,int sy,const uint8_t raw[256],in
     const uint16_t oldHalf=chunkHalf(col,sy);
     const PoolSlot replacement=poolTakeFor(raw,reserve);
     if(replacement==INVALID_SLOT)return false;
-    col.slot_idx[sy]=replacement; chunkSetBinaryTag(col,sy,0);
+    chunkSlot(col,sy)=replacement; chunkSetBinaryTag(col,sy,0);
     poolHalfRelease(oldHalf); chunkBumpRevision(slot);
     return true;
   }
@@ -741,7 +742,7 @@ static bool chunkReplaceRecord(ChunkColumn &col,int sy,const uint8_t raw[256],in
 }
 
 static inline int32_t worldRegionCoord(int32_t v){return v>=0?v/4:-1-(-(v+1))/4;}
-static void worldLogRegionAccess(int32_t gx,int32_t gz);
+static void worldLogRegionAccess(int32_t gx,int32_t gz,int sy);
 static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,int32_t rx,int32_t rz,PoolSlot slot);
 
 static inline ChunkColumn & IRAM_TIER2 getRingColumn(int cx, int cz) {
@@ -751,7 +752,13 @@ static inline ChunkColumn & IRAM_TIER2 getRingColumn(int cx, int cz) {
   int rz = cz + ring_origin_cz;
   while (rz >= active_cols_xz) rz -= active_cols_xz;
   while (rz < 0) rz += active_cols_xz;
-  return world_cols[(rz) * active_cols_xz + (rx)];
+  return world_cols[((rz) * active_cols_xz + (rx))*(active_sub_y/4)];
+}
+static inline unsigned chunkColumnDirty(const ChunkColumn& col) {
+  unsigned bits=0;for(int b=0;b<active_sub_y/4;++b)bits|=unsigned((&col)[b].dirty)<<(4*b);return bits;
+}
+static inline unsigned chunkColumnNonempty(const ChunkColumn& col) {
+  unsigned bits=0;for(int b=0;b<active_sub_y/4;++b)bits|=unsigned((&col)[b].nonempty_mask)<<(4*b);return bits;
 }
 #include "residency.h"   // V64a (R0): residency metrics; needs getRingColumn()
 
@@ -776,16 +783,17 @@ static WorldRetryIndex world_retry_cursor = 0;
 static bool     world_victim_blocks = false;   // any FAILBIT_VICTIM set
 static uint32_t world_victim_expire_ms = 0;
 
-static inline uint8_t &chunkFailByte(int cx, int cz) {
+static inline uint8_t &chunkFailByte(int cx, int cz, int sy=0) {
   int rx = (cx + ring_origin_cx) % active_cols_xz;
   int rz = (cz + ring_origin_cz) % active_cols_xz;
   if (rx < 0) rx += active_cols_xz;
   if (rz < 0) rz += active_cols_xz;
-  return world_fail[(rz) * active_cols_xz + (rx)];
+  return world_fail[((rz)*active_cols_xz+rx)*(active_sub_y/4)+(sy>>2)];
 }
-static inline bool chunkFailed(int cx, int sy, int cz) { return (chunkFailByte(cx, cz) >> sy) & 1U; }
+static inline bool chunkFailed(int cx, int sy, int cz) { return (chunkFailByte(cx, cz,sy) >> chunkLocal(sy)) & 1U; }
 static inline void chunkFailSet(int cx, int sy, int cz) {
-  uint8_t &f = chunkFailByte(cx, cz);
+  uint8_t &f = chunkFailByte(cx, cz,sy);
+  sy=chunkLocal(sy);
   if ((f >> sy) & 1U) return;
   if (world_fail_count == 0) { world_retry_interval_ms = FAIL_RETRY_MIN_MS; world_retry_next_ms = worldNowMs() + world_retry_interval_ms; }
   f |= (uint8_t)(1U << sy); ++world_fail_count; STREAM_STAT(fail_marked);
@@ -794,15 +802,14 @@ static inline void chunkFailSet(int cx, int sy, int cz) {
 #endif
 }
 static inline void chunkFailClear(int cx, int sy, int cz) {
-  uint8_t &f = chunkFailByte(cx, cz);
+  uint8_t &f = chunkFailByte(cx, cz,sy);
+  sy=chunkLocal(sy);
   if (!((f >> sy) & 1U)) return;
   f &= (uint8_t)~(1U << sy); --world_fail_count; STREAM_STAT(fail_cleared);
 }
 // Drop all failure state of one physical column (its chunks are being replaced by a ring shift).
 static inline void chunkFailDropColumn(int cx, int cz) {
-  uint8_t &f = chunkFailByte(cx, cz);
-  for (int sy = 0; sy < 4; ++sy) if ((f >> sy) & 1U) --world_fail_count;
-  f = 0;
+  for(int b=0;b<active_sub_y;b+=4){uint8_t &f=chunkFailByte(cx,cz,b);world_fail_count-=__builtin_popcount(f&15U);f=0;}
 }
 static inline bool chunkVictimBlocked(int cx, int cz) { return world_victim_blocks && (chunkFailByte(cx, cz) & FAILBIT_VICTIM); }
 static inline void chunkVictimBlock(int cx, int cz) {
@@ -812,11 +819,11 @@ static inline void chunkVictimBlock(int cx, int cz) {
 // Victim blocks expire as a group, so M columns with a bad flush cost at most M save attempts per 30 s.
 static void chunkVictimExpire(uint32_t now) {
   if (!world_victim_blocks || (int32_t)(now - world_victim_expire_ms) < 0) return;
-  for (int rz = 0; rz < active_cols_xz; ++rz) for (int rx = 0; rx < active_cols_xz; ++rx) world_fail[(rz) * active_cols_xz + (rx)] &= (uint8_t)~FAILBIT_VICTIM;
+  for (int rz = 0; rz < active_cols_xz; ++rz) for (int rx = 0; rx < active_cols_xz; ++rx) world_fail[((rz)*active_cols_xz+rx)*(active_sub_y/4)] &= (uint8_t)~FAILBIT_VICTIM;
   world_victim_blocks = false;
 }
 static void chunkFailResetAll() {
-  if (world_fail) memset(world_fail, 0, window_columns);
+  if (world_fail) memset(world_fail, 0, window_columns*world_window_banks);
   world_fail_count = 0; world_retry_cursor = 0; world_retry_next_ms = 0; world_retry_interval_ms = FAIL_RETRY_MIN_MS;
   world_victim_blocks = false;
 }
@@ -865,7 +872,7 @@ static void worldPrintChunksStatus() {
   for (int cz=0; cz<active_cols_xz; ++cz) {
     for (int cx=0; cx<active_cols_xz; ++cx) {
       const ChunkColumn &col=getRingColumn(cx,cz);
-      if (col.dirty) ++dirty_columns;
+      if (chunkColumnDirty(col)) ++dirty_columns;
       for (int sy=0; sy<active_sub_y; ++sy) {
         switch (chunkSubChunkResidency(col,sy)) {
           case SUBCHUNK_LOADING: ++loading; break;
@@ -1055,15 +1062,26 @@ static void worldHandleConsoleCommand(char *line) {
 // need to distinguish unknown from known-empty must query worldSubChunkResidency().
 static void rebuildRenderYBounds() {
   render_ylo=0; render_yhi=active_world_h-1;
-  if(renderer_mode==1 || !subchunk_pool) return;
-  uint32_t mask=0;
-  for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx) {
-    const ChunkColumn &col=world_cols[(cz) * active_cols_xz + (cx)];
-    for(int sy=0;sy<active_world_h/8;++sy) if(col.nonempty_mask&(1U<<sy))
-      mask |= uint32_t(chunkYMask(col,sy))<<(sy*8);
+  if(renderer_mode==1 || !subchunk_pool || (active_world_h>32 && unknown_fog)) return;
+  if(active_world_h==32){
+    uint32_t mask=0;
+    for(int cz=0;cz<active_cols_xz;++cz)for(int cx=0;cx<active_cols_xz;++cx){
+      const ChunkColumn& col=world_cols[cz*active_cols_xz+cx];
+      unsigned bits=col.nonempty_mask;while(bits){int sy=__builtin_ctz(bits);bits&=bits-1;mask|=uint32_t(chunkYMask(col,sy))<<(sy*8);}
+    }
+    if(mask){render_ylo=__builtin_ctz(mask);render_yhi=31-__builtin_clz(mask);}
+    return;
   }
-  // An empty scene is safe with any bounds; retain full bounds for simplicity.
-  if(mask) {render_ylo=__builtin_ctz(mask); render_yhi=31-__builtin_clz(mask);}
+  int lo=active_world_h,hi=-1;
+  for(int cz=0;cz<active_cols_xz;++cz) for(int cx=0;cx<active_cols_xz;++cx) {
+    const ChunkColumn &col=world_cols[((cz)*active_cols_xz+cx)*(active_sub_y/4)];
+    for(int sy=0;sy<active_sub_y;++sy) if(chunkNonempty(col,sy)) {
+      unsigned m=chunkYMask(col,sy);if(!m)continue;
+      int a=sy*8+__builtin_ctz(m),b=sy*8+31-__builtin_clz(m);
+      if(a<lo)lo=a;if(b>hi)hi=b;
+    }
+  }
+  if(hi>=0){render_ylo=lo;render_yhi=hi;}
 }
 
 static uint8_t worldGetVoxel(int x, int y, int z) {
@@ -1080,7 +1098,7 @@ static uint8_t worldGetVoxel(int x, int y, int z) {
   // allocation bit survives an interrupted transition, voxel queries used by
   // physics must not expose it until residency is fully committed as DATA.
   if (chunkSubChunkResidency(col, sy) != SUBCHUNK_RESIDENT_DATA) return BLOCK_AIR;
-  if (((col.nonempty_mask >> sy) & 1U) == 0) return BLOCK_AIR;
+  if (chunkNonempty(col,sy) == 0) return BLOCK_AIR;
   return chunkVoxel(col,sy,x&7,y&7,z&7);
 }
 
@@ -1112,7 +1130,7 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   int cz = z >> 3;
   ChunkColumn &col = getRingColumn(cx, cz);
   if (!reserve_guard && !chunkSubChunkIsResident(col, sy)) return false;
-  bool allocated = ((col.nonempty_mask >> sy) & 1U) != 0;
+  bool allocated = chunkNonempty(col,sy) != 0;
 
   if(id>=BLOCK_COUNT) return false; // current R55 raw voxel domain is 4-bit
   if(!allocated && id==BLOCK_AIR) return true;
@@ -1122,12 +1140,12 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
   subchunkRebuildPyramid(&raw);
   if(!raw.l3) {
     if(allocated) {
-      const PoolSlot slot=chunkInline(col,sy)?INVALID_SLOT:col.slot_idx[sy];
+      const PoolSlot slot=chunkInline(col,sy)?INVALID_SLOT:chunkSlot(col,sy);
       const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
       worldLogSlotEvent("released-empty",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
       chunkReleaseRecord(col,sy);
     }
-    col.nonempty_mask&=~(1U<<sy);
+    chunkSetNonempty(col,sy,false);
     chunkSetSubChunkResidency(col,sy,SUBCHUNK_RESIDENT_EMPTY);
   } else {
     const int reserve=reserve_guard?RESERVED_EDIT_SLOTS:0;
@@ -1138,12 +1156,12 @@ static bool worldSetVoxel(int x, int y, int z, uint8_t id, bool reserve_guard = 
     }
     if(!allocated) {
       const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
-      worldLogSlotEvent("allocated-edit",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),chunkInline(col,sy)?INVALID_SLOT:col.slot_idx[sy]);
+      worldLogSlotEvent("allocated-edit",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),chunkInline(col,sy)?INVALID_SLOT:chunkSlot(col,sy));
     }
-    col.nonempty_mask|=1U<<sy;
+    chunkSetNonempty(col,sy,true);
     chunkSetSubChunkResidency(col,sy,SUBCHUNK_RESIDENT_DATA);
   }
-  if(!reserve_guard)col.dirty|=1U<<sy;
+  if(!reserve_guard)chunkSetDirty(col,sy,true);
   return true;
 }
 
@@ -1172,18 +1190,18 @@ static uint32_t worldRegionFileBytes(const char* path) {
   PlatformFile f=platformOpen(path,"r");if(!f)return 0;
   uint32_t n=(uint32_t)platformFileSize(f,path);platformFileClose(f,path);return n;
 }
-static void worldLogRegionAccess(int32_t gx,int32_t gz) {
+static void worldLogRegionAccess(int32_t gx,int32_t gz,int sy) {
   const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
   for(unsigned i=0;i<8;++i){const WorldRegionLogEntry& e=world_region_log_seen[i];
-    if(e.valid&&e.world==cfg.world_slot&&e.rx==rx&&e.rz==rz)return;
+    if(e.valid&&e.world==(cfg.world_slot+6*(sy/4))&&e.rx==rx&&e.rz==rz)return;
   }
   char base[64],overlay[64],backup[64];
-  regionstore::path(base,sizeof(base),cfg.world_slot,gx,gz);
+  regionstore::path(base,sizeof(base),cfg.world_slot,gx,gz,sy);
   regionstore::variant(overlay,base,"_dirty.r55");
   regionstore::variant(backup,base,"_bak.r55");
   const uint32_t baseBytes=worldRegionFileBytes(base),overlayBytes=worldRegionFileBytes(overlay),backupBytes=worldRegionFileBytes(backup);
   WorldRegionLogEntry& e=world_region_log_seen[world_region_log_next++&7U];
-  e.rx=rx;e.rz=rz;e.world=cfg.world_slot;e.valid=true;
+  e.rx=rx;e.rz=rz;e.world=cfg.world_slot+6*(sy/4);e.valid=true;
   if(!fs_ready)
     platformLog("[region] unavailable %ld,%ld (LittleFS offline)\n",(long)rx,(long)rz);
   else if(baseBytes||overlayBytes||backupBytes)
@@ -1226,13 +1244,13 @@ static inline int subchunkDistSq3D(int cx, int sy, int cz, int pcx, int psy, int
 // Unload a single 8x8x8 sub-chunk (flushing column to LittleFS first if dirty)
 static bool unloadSubChunk(int cx, int sy, int cz) {
   ChunkColumn &col = getRingColumn(cx, cz);
-  if (col.dirty && !saveColumnIfDirty(cx,cz)) return false;
-  if ((col.nonempty_mask >> sy) & 1U) {
-    PoolSlot slot = chunkInline(col,sy)?INVALID_SLOT:col.slot_idx[sy];
+  if (chunkColumnDirty(col) && !saveColumnIfDirty(cx,cz)) return false;
+  if(chunkNonempty(col,sy)) {
+    PoolSlot slot = chunkInline(col,sy)?INVALID_SLOT:chunkSlot(col,sy);
     const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
     if(slot<active_pool_slots)worldLogSlotEvent("released",gx,sy,gz,worldRegionCoord(gx),worldRegionCoord(gz),slot);
     chunkReleaseRecord(col,sy);
-    col.nonempty_mask &= ~(1U << sy);
+    chunkSetNonempty(col,sy,false);
   }
   // DIRTY is deliberately independent: saveColumnIfDirty() must have cleared
   // it before residency can be discarded.
@@ -1270,7 +1288,7 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
       chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
       platformLog("[chunk] generation deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
     }
-    const PoolSlot slot=chunkInline(col,sy)?INVALID_SLOT:col.slot_idx[sy];col.nonempty_mask|=1U<<sy;
+    const PoolSlot slot=chunkInline(col,sy)?INVALID_SLOT:chunkSlot(col,sy);chunkSetNonempty(col,sy,true);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
     const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
     worldPoolRecordPhysicsRequest(slot, request_source);
@@ -1280,8 +1298,8 @@ static LoadResult worldCommitGenerated(ChunkColumn &col, int cx, int sy, int cz,
       (unsigned long)(platformMicros()-loadStarted));
     worldLogSlotEvent("generated",gx,sy,gz,rx,rz,slot);
   } else {
-    col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
-    col.nonempty_mask &= (uint8_t)~(1U<<sy);
+    chunkSlot(col,sy)=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
+    chunkSetNonempty(col,sy,false);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
     worldPoolDiagRecordLoad(gx, sy, gz);
     platformLog("[chunk] generated-empty %ld,%d,%ld region %ld,%ld source=%s in %lu us\n",
@@ -1435,7 +1453,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
 
   const int32_t gx=(stream_offset_x>>3)+cx,gz=(stream_offset_z>>3)+cz;
   const int32_t rx=worldRegionCoord(gx),rz=worldRegionCoord(gz);
-  if (!world_ignore_stored_regions) worldLogRegionAccess(gx,gz);
+  if (!world_ignore_stored_regions) worldLogRegionAccess(gx,gz,sy);
   const uint32_t loadStarted=platformMicros();
   regionstore::ScanInfo scanInfo={};
   if (fs_ready && !world_ignore_stored_regions) {
@@ -1450,7 +1468,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
       // so the stored record stays on flash until the player edits the chunk and a save replaces it.
       STREAM_STAT(load_fail_decode);
       status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
-      if(status==regionstore::SCAN_DECODE_ERROR){
+      if(status==regionstore::SCAN_DECODE_ERROR && cfg.world_slot<3){
         regenerate=true; STREAM_STAT(regenerations);
         platformLog("[chunk] decode failed %ld,%d,%ld region %ld,%ld; regenerating clean (stored record kept)\n",
           (long)gx,sy,(long)gz,(long)rx,(long)rz);
@@ -1474,7 +1492,7 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
             chunkSetSubChunkResidency(col, sy, SUBCHUNK_UNLOADED);
             platformLog("[chunk] load deferred %ld,%d,%ld reason=pool-reserve free=%d\n",(long)gx,sy,(long)gz,poolFreeCount());return LOAD_POOL_FULL;
           }
-          const PoolSlot slot=chunkInline(col,sy)?INVALID_SLOT:col.slot_idx[sy];col.nonempty_mask|=1U<<sy;
+          const PoolSlot slot=chunkInline(col,sy)?INVALID_SLOT:chunkSlot(col,sy);chunkSetNonempty(col,sy,true);
           chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_DATA);
           const bool recent_reload = worldPoolDiagRecordLoad(gx, sy, gz);
           worldPoolRecordPhysicsRequest(slot, request_source);
@@ -1485,8 +1503,8 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
             request_source, recent_reload ? 1U : 0U, (unsigned long)(platformMicros()-loadStarted));
           worldLogSlotEvent("loaded",gx,sy,gz,rx,rz,slot);
         } else {
-          col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
-          col.nonempty_mask &= (uint8_t)~(1U<<sy);
+          chunkSlot(col,sy)=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
+          chunkSetNonempty(col,sy,false);
           chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
           worldPoolDiagRecordLoad(gx, sy, gz);
           platformLog("[chunk] empty %ld,%d,%ld region %ld,%ld flash %u B (raw 256 B) source=%s\n",
@@ -1498,8 +1516,8 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
   }
 
   if ((res_features & RES_F_PREDICT) && resPredictEmpty(cx, sy, cz)) {   // V64c (R2): above anything the generator can place here, no stored record
-    col.slot_idx[sy]=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
-    col.nonempty_mask &= (uint8_t)~(1U<<sy);
+    chunkSlot(col,sy)=INVALID_SLOT; chunkSetBinaryTag(col,sy,0);
+    chunkSetNonempty(col,sy,false);
     chunkSetSubChunkResidency(col, sy, SUBCHUNK_RESIDENT_EMPTY);
     worldPoolDiagRecordLoad(gx, sy, gz);
     ++res_predicted;
@@ -1584,7 +1602,7 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
           return false;
         }
 
-        uint8_t required_mask = 0;
+        uint16_t required_mask = 0;
         // Terrain may cross an 8-block vertical boundary inside one horizontal
         // chunk. Inspect all 64 columns so every possible ground surface slab is
         // resident before the player can walk into this column.
@@ -1596,15 +1614,15 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
             int h = terrainHeight(base_wx + lx, base_wz + lz);
             if (h < 0) h = 0;
             if (h >= active_world_h) h = active_world_h - 1;
-            required_mask |= (uint8_t)(1U << (h >> 3));
-            if (cfg.world_preset != 3 && h < cfg.water_level) has_water = true;
+            required_mask |= (uint16_t)(1U << (h >> 3));
+            if (cfg.world_preset != 3 && h < generatorWaterLevel()) has_water = true;
           }
         }
         if (has_water) {
-          int water_y = cfg.water_level;
+          int water_y = generatorWaterLevel();
           if (water_y < 0) water_y = 0;
           if (water_y >= active_world_h) water_y = active_world_h - 1;
-          required_mask |= (uint8_t)(1U << (water_y >> 3));
+          required_mask |= (uint16_t)(1U << (water_y >> 3));
         }
 
         // New-world spawn placement scans upward for a tree or other generated
@@ -1616,16 +1634,23 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
           if (spawn_h < 0) spawn_h = 0;
           if (spawn_h >= active_world_h) spawn_h = active_world_h - 1;
           int feature_hi = spawn_h + 6;
+          // Tall V9 landscapes may place a neighboring tree crown above our
+          // own surface by more than six blocks. Resolve the center column's
+          // conservative feature bound before scanning for the spawn floor.
+          if (generatorVersion >= 9 && active_world_h > 32) {
+            int predicted = resSummary(cx, cz).top;
+            if (predicted != RES_SUM_NONE && predicted > feature_hi) feature_hi = predicted;
+          }
           if (feature_hi >= active_world_h) feature_hi = active_world_h - 1;
           for (int sy = spawn_h >> 3; sy <= (feature_hi >> 3); ++sy)
-            required_mask |= (uint8_t)(1U << sy);
+            required_mask |= (uint16_t)(1U << sy);
         }
 
         // Collision samples the player's full height. Include the subchunk just
         // below the feet band so a nearby cave floor/step can resolve as well.
         const int support_lo = body_lo > 0 ? body_lo - 1 : 0;
         for (int sy = support_lo; sy <= body_hi; ++sy)
-          required_mask |= (uint8_t)(1U << sy);
+          required_mask |= (uint16_t)(1U << sy);
 
         for (int sy = 0; sy < active_sub_y; ++sy) {
           if (!(required_mask & (1U << sy))) continue;
@@ -1680,11 +1705,11 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
   for (int cz = 0; cz < active_cols_xz; cz++) {
     for (int cx = 0; cx < active_cols_xz; cx++) {
       const ChunkColumn &col = getRingColumn(cx, cz);
-      if (col.nonempty_mask == 0) continue;
+      if (chunkColumnNonempty(col) == 0) continue;
       // A column whose flush just failed would fail again (eviction saves the whole column).
       if (chunkVictimBlocked(cx, cz)) { STREAM_STAT(victim_skips); continue; }
       for (int sy = 0; sy < active_sub_y; sy++) {
-        if ((col.nonempty_mask >> sy) & 1U) {
+        if(chunkNonempty(col,sy)) {
           // Never evict the active collision/movement envelope or a chunk
           // physics asked for moments ago; these are the classic reload victims.
           if (worldSubChunkProtectsPlayer(cx, sy, cz,
@@ -1692,7 +1717,7 @@ static bool evictFarthestSubChunk(int pcx, int psy, int pcz, int min_keep_dist_s
                                           protect_min_y, protect_max_y,
                                           protect_min_z, protect_max_z)) continue;
           if(chunkInline(col,sy))continue;
-          const PoolSlot slot = col.slot_idx[sy];
+          const PoolSlot slot = chunkSlot(col,sy);
           if (worldPoolSlotRecentlyRequestedByPhysics(slot, now_ms)) continue;
           int d2 = subchunkDistSq3D(cx, sy, cz, pcx, psy, pcz);
           if (d2 > best_dist) {
@@ -1897,15 +1922,15 @@ static bool evictForLoad(const StreamOrder &o, int pcx, int psy, int pcz, uint8_
   for (int cz = 0; cz < active_cols_xz; cz++) {
     for (int cx = 0; cx < active_cols_xz; cx++) {
       const ChunkColumn &col = getRingColumn(cx, cz);
-      if (col.nonempty_mask == 0) continue;
+      if (chunkColumnNonempty(col) == 0) continue;
       if (chunkVictimBlocked(cx, cz)) { STREAM_STAT(victim_skips); continue; }
-      const bool dirty = col.dirty != 0;
+      const bool dirty = chunkColumnDirty(col) != 0;
       for (int sy = 0; sy < active_sub_y; sy++) {
-        if (!((col.nonempty_mask >> sy) & 1U)) continue;
+        if (!chunkNonempty(col,sy)) continue;
         if (worldSubChunkProtectsPlayer(cx, sy, cz, protect_min_x, protect_max_x, protect_min_y, protect_max_y,
                                         protect_min_z, protect_max_z)) continue;
         if(chunkInline(col,sy))continue;
-        const PoolSlot slot = col.slot_idx[sy];
+        const PoolSlot slot = chunkSlot(col,sy);
         if (worldPoolSlotRecentlyRequestedByPhysics(slot, now_ms)) continue;
         uint8_t k = streamOrderClass(o, cx, sy, cz);
         if (k == RES_CLASS_BUBBLE) continue;
@@ -2130,11 +2155,16 @@ static bool tryAllocatePoolBuffer(int slots, SubChunk *&out, bool &external) {
 
 // One allocation owns all window-local metadata and the streaming scratch cone.
 // Pool slots and their identities remain independent of the window allocation.
-static size_t worldWindowBytes(int cols) {
+static size_t worldWindowBytes(int cols, unsigned h=0) {
+  const unsigned banks=worldHeightBanks(h?h:cfg.world_h);
   if (cols < 4 || cols > MAX_COLS_XZ) return 0;
   const size_t n=(size_t)cols*cols;
-  return n*(sizeof(ChunkColumn)+sizeof(ResColumnSummary)+1)
-       + ((n*MAX_SUB_Y+7)/8) + (n+7)/8;   // V64cb: the 3 evicted-lately bitmaps moved to the load guard block
+#if defined(ENGINE_BROWSER_LIMITS)
+  // Freestanding WASM keeps the existing maximum metadata/inspector arenas.
+  if(n*banks>(size_t)MAX_COLS_XZ*MAX_COLS_XZ)return 0;
+#endif
+  return n*(banks*(sizeof(ChunkColumn)+1)+sizeof(ResColumnSummary))
+       + ((n*4*banks+7)/8) + (n+7)/8;   // V64cb: the 3 evicted-lately bitmaps moved to the load guard block
 }
 static void *worldAllocateWindow(size_t bytes) {
 #if defined(ENGINE_BROWSER_LIMITS)
@@ -2152,13 +2182,13 @@ static void worldFreeWindow(void *p) {
 }
 static void worldInstallWindow(void *memory, int cols) {
   worldFreeWindow(world_window_memory);
-  world_window_memory=memory; world_window_capacity=cols;
+  world_window_memory=memory; world_window_capacity=cols; world_window_banks=worldHeightBanks(cfg.world_h);
   window_columns=(size_t)cols*cols;
-  window_bitmap_bytes=(window_columns*MAX_SUB_Y+7)/8;
+  window_bitmap_bytes=(window_columns*4*world_window_banks+7)/8;
   uint8_t *p=(uint8_t*)memory;
-  world_cols=(ChunkColumn*)p; p+=window_columns*sizeof(ChunkColumn);
+  world_cols=(ChunkColumn*)p; p+=window_columns*world_window_banks*sizeof(ChunkColumn);
   res_col_sum=(ResColumnSummary*)p; p+=window_columns*sizeof(ResColumnSummary);
-  world_fail=p; p+=window_columns;
+  world_fail=p; p+=window_columns*world_window_banks;
   res_first_unknown=p; p+=window_bitmap_bytes;
   world_cone=p;
   resGuardSync();   // V64cb: load guard tables follow the window size
@@ -2217,14 +2247,14 @@ static WorldViewPlan worldPlanViewDistance(const WorldViewDistance &request,
   if (!worldWindowBytes(request.window_cols) || internal_free<reserve) return plan;
   for (int cols=request.window_cols;cols>=4;--cols) {
     const size_t metadata=worldWindowBytes(cols) +
-                          resGuardBytesFor(res_features, ((size_t)cols*cols*MAX_SUB_Y+7)/8);   // V64cb: load guards
+                          resGuardBytesFor(res_features, ((size_t)cols*cols*4*worldHeightBanks(cfg.world_h)+7)/8);   // V64cb: load guards
     if (metadata>internal_largest || metadata>internal_free-reserve) continue;
     size_t internal=internal_free-reserve-metadata;
     if (internal>internal_largest) internal=internal_largest;
     size_t usable=internal;
     if (request.placement==WORLD_POOL_PREFER_PSRAM && external_largest>usable) usable=external_largest;
     int slots=(int)(usable/sizeof(SubChunk));
-    int limit=worldPoolWindowLimit(cols,MAX_SUB_Y);
+    int limit=worldPoolWindowLimit(cols,4*worldHeightBanks(cfg.world_h));
     if (limit>activeMaxPoolSlots()) limit=activeMaxPoolSlots();
     if (request.pool_slots && limit>request.pool_slots) limit=request.pool_slots;
     if (slots>limit) slots=limit;
@@ -2248,7 +2278,7 @@ static bool resetPoolAndGrid() {
 #if MINESPCLONE_GEN_JOBS
   worldGenJobsReset();                                  // V63fn: no result of the old world may land in the new one
 #endif
-  cfg.world_h=32;
+  if(!validWorldHeight(cfg.world_h)) return worldAllocationFailed();
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
   // ESP8266's restored 8 KiB floor is shared by allocation and emergency
   // streaming checks; other targets retain their previous allocation floors.
@@ -2276,7 +2306,7 @@ static bool resetPoolAndGrid() {
   const size_t window_bytes=worldWindowBytes(cfg.cols_xz);
   if (!window_bytes) return worldAllocationFailed();
   void *new_window=nullptr;
-  if (world_window_capacity != cfg.cols_xz || !world_window_memory) {
+  if (world_window_capacity != cfg.cols_xz || world_window_banks!=worldHeightBanks(cfg.world_h) || !world_window_memory) {
     // Keep the previous world intact until every replacement allocation succeeds.
     if ((size_t)worldFreeHeap() < window_bytes + reserve) return worldAllocationFailed();
     new_window=worldAllocateWindow(window_bytes);
@@ -2284,7 +2314,7 @@ static bool resetPoolAndGrid() {
     memset(new_window,0,window_bytes);
   }
   // V64cb: the load guard tables for the new window size, before the pool, as when they were part of the window block
-  resGuardSyncFor(((size_t)cfg.cols_xz * cfg.cols_xz * MAX_SUB_Y + 7) / 8);
+  resGuardSyncFor(((size_t)cfg.cols_xz * cfg.cols_xz * (cfg.world_h/8) + 7) / 8);
 
   // Allocate before touching the current pool or world grid. If a resize fails,
   // retain a usable existing pool rather than converting a working world to 0/0.
@@ -2366,16 +2396,9 @@ static bool resetPoolAndGrid() {
 
   poolResetFree();
   worldPoolDiagReset();
-  for (int cz = 0; cz < active_cols_xz; cz++) {
-    for (int cx = 0; cx < active_cols_xz; cx++) {
-      world_cols[(cz) * active_cols_xz + (cx)].binary_tags = 0;
-      world_cols[(cz) * active_cols_xz + (cx)].nonempty_mask = 0;
-      world_cols[(cz) * active_cols_xz + (cx)].dirty = 0;
-      world_cols[(cz) * active_cols_xz + (cx)].residency = 0;
-      for (int sy = 0; sy < MAX_SUB_Y; sy++) {
-        world_cols[(cz) * active_cols_xz + (cx)].slot_idx[sy] = INVALID_SLOT;
-      }
-    }
+  for(size_t i=0;i<window_columns*world_window_banks;++i) {
+    world_cols[i]=ChunkColumn{};
+    for(int sy=0;sy<4;++sy)world_cols[i].slot_idx[sy]=INVALID_SLOT;
   }
   return true;
 }
@@ -2409,6 +2432,8 @@ static bool worldPreloadSpawnWithRetry(const char* source, const char* retrySour
 static bool initNewWorld() {
   world_chunks_frozen=false;
   if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
+  if(!validWorldHeight(cfg.world_h)||cfg.world_slot>=6)return false;
+  cfg.world_slot=uint8_t(cfg.world_slot%3+(cfg.world_h==32?0:3));
   // A failed allocation or spawn preload leaves the previous save untouched (V63ds: the slot is deleted only once
   // the new spawn area is resident; until then its stored regions are ignored, not read).
   if(!resetPoolAndGrid()) return false;
@@ -2422,7 +2447,7 @@ static bool initNewWorld() {
   player.x = active_world_w * 0.5f + 0.5f;
   player.z = active_world_d * 0.5f + 0.5f;
   player.y = (float)(terrainHeight((int)player.x,(int)player.z)+1);
-  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=cfg.water_level)player.y=cfg.water_level+1;
+  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=generatorWaterLevel())player.y=generatorWaterLevel()+1;
   player.vy = 0.0f;
   player.on_ground = true;
   player.noclip = false;
@@ -2444,7 +2469,7 @@ static bool initNewWorld() {
       break;
     }
   }
-  if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
+  if(generatorVersion>=4&&player.y<=generatorWaterLevel()&&(cfg.world_preset==7||cfg.world_preset==8))player.y=generatorWaterLevel()+1;
   // The ground scan may adjust spawn height; verify the final body band too.
   if (!worldPreloadSpawnWithRetry("new-world-final", "new-world-final-retry")) {
     world_ignore_stored_regions = false;
@@ -2471,7 +2496,7 @@ static bool continueSavedWorld(bool restore_scene_window) {
   const uint8_t previous_generator=generatorVersion;
   worldSeed=meta.seed;generatorVersion=meta.generator;
   cfg.world_preset = meta.terrain_preset;
-  cfg.world_h     = 32;
+  cfg.world_h     = meta.world_h;
   // Render Lab scene import explicitly restores its snapshot framing. Device
   // Continue instead uses the engine configuration selected before loading.
   if (restore_scene_window) cfg.cols_xz = meta.cols_xz;
@@ -2482,8 +2507,6 @@ static bool continueSavedWorld(bool restore_scene_window) {
     platformLog("[World] Continue failed: sub-chunk pool unavailable\n");
     return false;
   }
-  saveConfig();
-
   stream_offset_x = meta.stream_offset_x;
   stream_offset_z = meta.stream_offset_z;
   ring_origin_cx  = 0;
@@ -2513,6 +2536,8 @@ static bool continueSavedWorld(bool restore_scene_window) {
     platformLog("[World] Continue blocked: spawn preload incomplete; retry Start from menu\n");
     return false;
   }
+  if(!finishTallMetaRecovery()){platformLog("[World] Tall metadata recovery failed; save untouched\n");return false;}
+  saveConfig();
   return true;
 }
 
@@ -2520,7 +2545,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
   if (dcx != 0) {
     int outgoing_cx = (dcx > 0) ? 0 : (active_cols_xz - 1);
     for(int cz=0;cz<active_cols_xz;++cz) {
-      const unsigned dirty = (unsigned)__builtin_popcount(getRingColumn(outgoing_cx,cz).dirty);   // V64f (R5)
+      const unsigned dirty = (unsigned)__builtin_popcount(chunkColumnDirty(getRingColumn(outgoing_cx,cz)));   // V64f (R5)
       if(!saveColumnIfDirty(outgoing_cx,cz))return false;
       res_shift_saves = (uint16_t)(res_shift_saves + dirty > 0xFFFFU ? 0xFFFFU : res_shift_saves + dirty);
     }
@@ -2531,7 +2556,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
     ring_origin_cx = (ring_origin_cx + dcx + active_cols_xz) % active_cols_xz;
     int new_cx = (dcx > 0) ? (active_cols_xz - 1) : 0;
     for (int cz = 0; cz < active_cols_xz; cz++) {
-      getRingColumn(new_cx, cz).residency = 0;
+      for(int b=0;b<active_sub_y/4;++b)(&getRingColumn(new_cx, cz))[b].residency=0;
       chunkFailDropColumn(new_cx, cz);
     }
     resNoteShift(1, new_cx, dcx > 0 ? 1 : -1, worldNowMs());   // V64a
@@ -2539,7 +2564,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
   if (dcz != 0) {
     int outgoing_cz = (dcz > 0) ? 0 : (active_cols_xz - 1);
     for(int cx=0;cx<active_cols_xz;++cx) {
-      const unsigned dirty = (unsigned)__builtin_popcount(getRingColumn(cx,outgoing_cz).dirty);   // V64f (R5)
+      const unsigned dirty = (unsigned)__builtin_popcount(chunkColumnDirty(getRingColumn(cx,outgoing_cz)));   // V64f (R5)
       if(!saveColumnIfDirty(cx,outgoing_cz))return false;
       res_shift_saves = (uint16_t)(res_shift_saves + dirty > 0xFFFFU ? 0xFFFFU : res_shift_saves + dirty);
     }
@@ -2550,7 +2575,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
     ring_origin_cz = (ring_origin_cz + dcz + active_cols_xz) % active_cols_xz;
     int new_cz = (dcz > 0) ? (active_cols_xz - 1) : 0;
     for (int cx = 0; cx < active_cols_xz; cx++) {
-      getRingColumn(cx, new_cz).residency = 0;
+      for(int b=0;b<active_sub_y/4;++b)(&getRingColumn(cx, new_cz))[b].residency=0;
       chunkFailDropColumn(cx, new_cz);
     }
     resNoteShift(2, new_cz, dcz > 0 ? 1 : -1, worldNowMs());   // V64a

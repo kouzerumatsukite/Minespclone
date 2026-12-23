@@ -65,7 +65,7 @@ static inline DeviceConfigV1 encodeDeviceConfig(const EngineConfig &src) {
   return dst;
 }
 
-static constexpr uint8_t CURRENT_GENERATOR=8;
+static constexpr uint8_t CURRENT_GENERATOR=9;
 static constexpr unsigned PRESET_COUNT=9;
 
 struct BenchRequest { unsigned id, mode, width, ms; };
@@ -111,7 +111,10 @@ static inline int activeMaxPoolSlots() { return MAX_POOL_SLOTS; }
 static constexpr PoolSlot INVALID_SLOT = (PoolSlot)~PoolSlot(0);
 static constexpr int MAX_MANUAL_POOL = MAX_POOL_SLOTS < 252 ? MAX_POOL_SLOTS : 252;
 static constexpr int CHUNK_W      = 8;
-static constexpr int MAX_SUB_Y    = 4;
+static constexpr int MAX_SUB_Y    = 4; // subchunk layers in one metadata/R55 bank
+static constexpr int MAX_WORLD_SUB_Y = 16;
+static inline bool validWorldHeight(unsigned h) { return h==32 || h==64 || h==128; }
+static inline unsigned worldHeightBanks(unsigned h) { return validWorldHeight(h)?h/32:1; }
 
 static constexpr int RESERVED_EDIT_SLOTS = 4;
 
@@ -211,30 +214,40 @@ struct ChunkColumn {
 };
 static_assert(sizeof(ChunkColumn) == (sizeof(PoolSlot)==1 ? 7U : 12U),
               "account for binary tags and alignment in window metadata");
+// Bank zero is the column's base. Higher banks are contiguous; the old
+// 32-block layout is exactly one bank. All public layer indexes are absolute.
+template<class Column> static inline Column& chunkBank(Column& col,int sy) { return (&col)[unsigned(sy)>>2]; }
+static inline unsigned chunkLocal(int sy) { return unsigned(sy)&3U; }
+template<class Column> static inline auto chunkSlot(Column& col,int sy) -> decltype((col.slot_idx[0])) { return chunkBank(col,sy).slot_idx[chunkLocal(sy)]; }
+static inline bool chunkNonempty(const ChunkColumn& col,int sy) { return (chunkBank(col,sy).nonempty_mask >> chunkLocal(sy))&1U; }
+static inline void chunkSetNonempty(ChunkColumn& col,int sy,bool value) {
+  auto& b=chunkBank(col,sy); const unsigned bit=1U<<chunkLocal(sy);
+  b.nonempty_mask=value?(b.nonempty_mask|bit):(b.nonempty_mask&~bit);
+}
+static inline bool chunkDirty(const ChunkColumn& col,int sy) { return (chunkBank(col,sy).dirty >> chunkLocal(sy))&1U; }
+static inline void chunkSetDirty(ChunkColumn& col,int sy,bool value) {
+  auto& b=chunkBank(col,sy);const unsigned bit=1U<<chunkLocal(sy);
+  b.dirty=value?(b.dirty|bit):(b.dirty&~bit);
+}
 static inline uint8_t chunkBinaryTag(const ChunkColumn& col,int sy) {
-  return (col.binary_tags >> (2*sy)) & 3U;
+  return (chunkBank(col,sy).binary_tags >> (2*chunkLocal(sy))) & 3U;
 }
 static inline bool chunkInline(const ChunkColumn& col,int sy) { return chunkBinaryTag(col,sy)==3; }
 static inline void chunkSetBinaryTag(ChunkColumn& col,int sy,uint8_t tag) {
-  col.binary_tags=(uint8_t)((col.binary_tags & ~(3U<<(2*sy))) | ((tag&3U)<<(2*sy)));
+  auto& b=chunkBank(col,sy);unsigned shift=2*chunkLocal(sy);
+  b.binary_tags=(uint8_t)((b.binary_tags & ~(3U<<shift)) | ((tag&3U)<<shift));
 }
-
-static inline SubChunkResidency chunkSubChunkResidency(const ChunkColumn& col, int sy) {
-  if ((unsigned)sy >= MAX_SUB_Y) return SUBCHUNK_UNLOADED;
-  return (SubChunkResidency)((col.residency >> (sy * 2)) & 0x03U);
+static inline SubChunkResidency chunkSubChunkResidency(const ChunkColumn& col,int sy) {
+  if ((unsigned)sy>=MAX_WORLD_SUB_Y) return SUBCHUNK_UNLOADED;
+  return (SubChunkResidency)((chunkBank(col,sy).residency>>(chunkLocal(sy)*2))&3U);
 }
-
-static inline void chunkSetSubChunkResidency(ChunkColumn& col, int sy, SubChunkResidency state) {
-  if ((unsigned)sy >= MAX_SUB_Y) return;
-  const unsigned shift = (unsigned)sy * 2U;
-  const uint8_t mask = (uint8_t)(0x03U << shift);
-  col.residency = (uint8_t)((col.residency & (uint8_t)~mask) |
-                            (((uint8_t)state & 0x03U) << shift));
+static inline void chunkSetSubChunkResidency(ChunkColumn& col,int sy,SubChunkResidency state) {
+  if ((unsigned)sy>=MAX_WORLD_SUB_Y) return;
+  auto& b=chunkBank(col,sy);unsigned shift=chunkLocal(sy)*2;
+  b.residency=(uint8_t)((b.residency&~(3U<<shift))|((unsigned(state)&3U)<<shift));
 }
-
-static inline bool chunkSubChunkIsResident(const ChunkColumn& col, int sy) {
-  const SubChunkResidency state = chunkSubChunkResidency(col, sy);
-  return state == SUBCHUNK_RESIDENT_EMPTY || state == SUBCHUNK_RESIDENT_DATA;
+static inline bool chunkSubChunkIsResident(const ChunkColumn& col,int sy) {
+  return chunkSubChunkResidency(col,sy)>=SUBCHUNK_RESIDENT_EMPTY;
 }
 
 static constexpr int32_t FP_SHIFT = 20;
@@ -262,6 +275,7 @@ struct PlayerState {
 };
 
 static constexpr uint32_t WORLD_MAGIC = 0x4D435345UL;
+static constexpr uint32_t WORLD_MAGIC_TALL = 0x54435345UL;
 struct SavedWorldMeta {
   uint32_t magic;
   uint8_t  world_h;

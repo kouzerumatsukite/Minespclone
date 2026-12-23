@@ -764,12 +764,12 @@ struct MenuSetting {
 #define MENU_STR(s) (platformFlashCopy(b, n, platformFlashP(s)), b)
 
 // Play
-MENU_VAL(mvPlaySlot) { return MENU_FMT("Slot %u", (unsigned)cfg.world_slot + 1U); }
-MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); refreshSavedWorldFlag(); menuRedraw(); }
+MENU_VAL(mvPlaySlot) { if(cfg.world_slot<3)return MENU_FMT("Slot %u",(unsigned)cfg.world_slot+1U);return MENU_FMT("Tall %u",(unsigned)cfg.world_slot%3+1U); }
+MENU_ACT(maPlaySlot) { cfg.world_slot = (cfg.world_slot + (in.delta > 0 ? 1 : 5)) % 6; cfg.world_h=cfg.world_slot<3?32:64; SavedWorldMeta meta={};if(cfg.world_slot>=3&&readSavedWorldMeta(meta))cfg.world_h=meta.world_h; saveConfig(); refreshSavedWorldFlag(); menuRedraw(); }
 MENU_VAL(mvPlayMode) { return cfg.play_mode == 0 ? MENU_STR("LCD Only") : (cfg.play_mode == 2 ? MENU_STR("LCD+Srv") : MENU_STR("Server")); }
 MENU_ACT(maPlayMode) { cfg.play_mode = (cfg.play_mode + (in.delta > 0 ? 1 : 2)) % 3; saveConfig(); menuRedraw(); }
 MENU_ACT(maPlayContinue) { if (in.select && !startWorldFromMenu()) platformLog("Cannot start world\n"); }
-MENU_VAL(mlPlayContinue) { return saved_world_exists ? nullptr : MENU_STR("Continue (New)"); }
+MENU_VAL(mlPlayContinue) { return saved_world_exists || cfg.world_slot>=3 ? nullptr : MENU_STR("Continue (New)"); }
 // New World
 MENU_VAL(mvNwPreset) { return MENU_FMT("%.12s", terrainName(cfg.world_preset)); }
 MENU_ACT(maNwPreset) { applyWorldPreset((cfg.world_preset + (in.delta > 0 ? 1 : PRESET_COUNT-1)) % PRESET_COUNT); menuRedraw(); }
@@ -803,9 +803,9 @@ MENU_ACT(maNwSize) {
   view_selection.custom.cols = (uint8_t)cols;
   menuViewSave();
 }
-MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }
+MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground*(cfg.world_h/32)); }
 MENU_ACT(maNwGround) {
-  int max_g = cfg.world_h - 6;
+  int max_g = 26;
   int next_g = (int)cfg.base_ground + in.delta;
   if (next_g < 3) next_g = max_g;
   if (next_g > max_g) next_g = 3;
@@ -813,14 +813,21 @@ MENU_ACT(maNwGround) {
   if (cfg.water_level > cfg.base_ground) cfg.water_level = cfg.base_ground - 1;
   menuRedraw();
 }
-MENU_VAL(mvNwWater) { return MENU_FMT("%u", (unsigned)cfg.water_level); }
+MENU_VAL(mvNwWater) { return MENU_FMT("%u", (unsigned)cfg.water_level*(cfg.world_h/32)); }
 MENU_ACT(maNwWater) {
-  int max_w = cfg.world_h - 5;
+  int max_w = 27;
   int next_w = (int)cfg.water_level + in.delta;
   if (next_w < 1) next_w = max_w;
   if (next_w > max_w) next_w = 1;
   cfg.water_level = (uint8_t)next_w;
   menuRedraw();
+}
+MENU_VAL(mvNwHeight) { if(cfg.world_h==32)return MENU_FMT("32 (Slot %u)",unsigned(cfg.world_slot%3+1));return MENU_FMT("%u (Tall %u)",unsigned(cfg.world_h),unsigned(cfg.world_slot%3+1)); }
+MENU_ACT(maNwHeight) {
+  unsigned i=cfg.world_h==128?2:cfg.world_h==64?1:0;
+  i=(i+(in.delta<0?2:1))%3;cfg.world_h=uint8_t(32U<<i);
+  cfg.world_slot=uint8_t(cfg.world_slot%3+(i?3:0));
+  viewApplyConfig();refreshSavedWorldFlag();menuRedraw();
 }
 MENU_ACT(maNwStart) {
   if (!in.select) return;
@@ -829,7 +836,7 @@ MENU_ACT(maNwStart) {
     menuRedraw();
     return;
   }
-  generatorVersion = CURRENT_GENERATOR;
+  generatorVersion = newWorldGeneratorVersion();
   if (!initNewWorld()) {
     platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
     menuRedraw();
@@ -1338,6 +1345,7 @@ static const MenuSetting menu_settings[] PROGMEM = {
   { MENU_ITEM_NEW_WORLD_HORIZ_SIZE, mvNwSize, maNwSize, nullptr },
   { MENU_ITEM_NEW_WORLD_GROUND_HEIGHT, mvNwGround, maNwGround, nullptr },
   { MENU_ITEM_NEW_WORLD_WATER_LEVEL, mvNwWater, maNwWater, nullptr },
+  { MENU_ITEM_NEW_WORLD_HEIGHT, mvNwHeight, maNwHeight, nullptr },
   { MENU_ITEM_NEW_WORLD_START, nullptr, maNwStart, nullptr },
   { MENU_ITEM_ENGINE_SLAB_POOL, mvEnPool, maEnPool, nullptr },
   { MENU_ITEM_ENGINE_REGION_CACHE, mvEnCache, maEnCache, nullptr },
@@ -1912,6 +1920,7 @@ static void menuEnterPage(MenuPageId page) {
     if (page == MENU_PAGE_LOG_FILES) menuLogRefreshFiles();
     if (page == MENU_PAGE_LOG_STORAGE) menuLogRefreshUsage();
     if (page == MENU_PAGE_OLED2_SETTINGS) { oled2::settingsLoad(); oled2::live = oled2::saved; oled2::menu_page = oled2::PAGE_MAIN; }   // V63ia: from the saved settings
+    if(page==MENU_PAGE_NEW_WORLD){cfg.world_h=cfg.world_slot<3?32:64;SavedWorldMeta m={};if(cfg.world_slot>=3&&readSavedWorldMeta(m))cfg.world_h=m.world_h;}
     app_state = menuStateForPage(page);
     menu_cursor = page == MENU_PAGE_WIFI_MODE && cfg.wifi_mode < 3 ? cfg.wifi_mode : 0;   // V63cg: on the current mode
     const int count = menuItemCountForState();
@@ -1987,7 +1996,7 @@ static uint16_t menu_key_repeat = 0;
 static bool menuRowRepeats(MenuItemId id) {
   switch (id) {
     case MENU_ITEM_NEW_WORLD_SEED: case MENU_ITEM_NEW_WORLD_HORIZ_SIZE: case MENU_ITEM_NEW_WORLD_GROUND_HEIGHT:
-    case MENU_ITEM_NEW_WORLD_WATER_LEVEL: case MENU_ITEM_ENGINE_SLAB_POOL: case MENU_ITEM_ENGINE_CHUNK_STEPS:
+    case MENU_ITEM_NEW_WORLD_HEIGHT: case MENU_ITEM_NEW_WORLD_WATER_LEVEL: case MENU_ITEM_ENGINE_SLAB_POOL: case MENU_ITEM_ENGINE_CHUNK_STEPS:
     case MENU_ITEM_ENGINE_RETRY_STEPS: case MENU_ITEM_RENDER_FOV: case MENU_ITEM_RENDER_RAY_STEPS:
     case MENU_ITEM_DISPLAY_BRIGHTNESS: return true;
     default: return false;
