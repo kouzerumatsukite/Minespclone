@@ -1,5 +1,4 @@
-// Opt-in actual R55 regionstore through the production codec and mock file API.
-#define MINESPCLONE_R55_SEGMENT_CHECKPOINTS 1
+// Default R55 regionstore through the production codec and mock file API.
 #define MINESPCLONE_R55_BATCH_COUNTERS 1
 #define main old_native_test_main
 #include "native_test.cpp"
@@ -20,6 +19,7 @@ static void expect(const State& s){
 }
 static void reset(const std::vector<uint8_t>& bytes){files.clear();files[dirty]=bytes;regionstore::invalidateCache();}
 int main(){
+ static_assert(MINESPCLONE_R55_SEGMENT_CHECKPOINTS==1,"new tall dirty logs must be segmented by default");
  setDefaultConfig();fs_ready=true;assert(regionstore::resizeCache(2));State s;
  unsigned cuts=0,segments=0;size_t legacyBytes=0,firstBoundary=0,latestBoundary=0;
  for(unsigned i=0;i<340;++i){

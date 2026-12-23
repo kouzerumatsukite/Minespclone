@@ -108,7 +108,9 @@ int main() {
   assert(poolFreeCount()==4);owners();
   assert(worldCommitGenerated(getRingColumn(0,3),0,0,3,0,3,r,"test",platformMicros())==LOAD_POOL_FULL);
   for(int i=0;i<8;++i)assert(worldSetVoxel(8*(i/4),8*(i%4),16,1));
-  assert(poolFreeCount()==0);assert(worldSetVoxel(0,0,0,3)); // dirty without changing value
+  assert(poolFreeCount()==0);
+  // A real edit within the existing surface representation, then restore its value.
+  assert(worldSetVoxel(0,0,0,0));assert(worldSetVoxel(0,0,0,3));
   assert(!worldSetVoxel(0,3,0,7));verify(getRingColumn(0,0),0,r);assert(getRingColumn(0,0).dirty&1);owners();
   assert(unloadSubChunk(0,1,0));assert(worldSetVoxel(0,3,0,7));voxelSet(r,192,7);
   assert(!chunkBinaryTag(getRingColumn(0,0),0));verify(getRingColumn(0,0),0,r);owners();

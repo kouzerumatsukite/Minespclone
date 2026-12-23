@@ -39,12 +39,10 @@ static bool decode(const Record& r,uint8_t* raw){if(!r.n){memset(raw,0,256);retu
 #endif
 static_assert(REGION_CACHE_ENTRIES>0 && REGION_CACHE_ENTRIES<=16,"invalid region cache size");
 #ifndef MINESPCLONE_R55_SEGMENT_CHECKPOINTS
-#define MINESPCLONE_R55_SEGMENT_CHECKPOINTS 0
+#define MINESPCLONE_R55_SEGMENT_CHECKPOINTS 1
 #endif
 struct CacheEntry {char path[64];uint32_t offsets[64],age,end;bool valid,clean,torn;uint8_t baseState;
-#if MINESPCLONE_R55_SEGMENT_CHECKPOINTS
  bool segmented;
-#endif
 };
 struct CacheStats {uint32_t hits,misses,records,negativeHits,lookups,lookupUs,maxLookupUs;};
 #ifdef ENGINE_FREESTANDING
@@ -93,9 +91,7 @@ struct RegionScratchLock {
  ~RegionScratchLock(){if(acquired)*flag=false;}
 };
 
-#if MINESPCLONE_R55_SEGMENT_CHECKPOINTS
 #include "region_segment.h"
-#endif
 
 // Compaction-exclusive buffers are allocated only while compact() is active.
 // This keeps their 984-byte working set out of permanent DRAM and avoids
@@ -136,15 +132,14 @@ static CacheEntry* indexDirty(const char* p){
  if(auto e=findCache(p)){e->age=clockAge;++cacheStats.hits;if(!e->end&&e->clean)++cacheStats.negativeHits;return e;}
  ++cacheStats.misses;CacheEntry* e=&cache[0];for(unsigned i=0;i<cacheCapacity;++i){auto& c=cache[i];if(!c.valid){e=&c;break;}if(c.age<e->age)e=&c;}
  memset(e,0,sizeof(*e));strncpy(e->path,p,sizeof(e->path)-1);e->valid=true;e->clean=true;e->age=clockAge;
- #if MINESPCLONE_R55_SEGMENT_CHECKPOINTS
- e->segmented=p[0]=='/'&&p[1]=='t';
-#endif
+ // The flag controls creation only. Always recognize existing segmented tall logs.
+ const bool tall=p[0]=='/'&&p[1]=='t';
+ e->segmented=tall&&MINESPCLONE_R55_SEGMENT_CHECKPOINTS;
  if(!platformExists(p))return e;
  PlatformFile f=platformOpen(p,"r");if(!f){e->valid=false;e->clean=false;return e;}
  const size_t end=platformFileSize(f,p);size_t pos=0;Record& r=regionReadScratch.record;
  if(end>0xfffffffeU){e->clean=false;e->valid=false;platformFileClose(f,p);return e;}
-#if MINESPCLONE_R55_SEGMENT_CHECKPOINTS
- if(e->segmented&&end){
+ if(tall&&end){
   uint8_t magic[4];unsigned avail=end<4?unsigned(end):4;
   bool read=platformFileRead(f,magic,avail,p)==int(avail);platformFileClose(f,p);
   if(!read){e->clean=false;e->valid=false;return e;}
@@ -153,10 +148,9 @@ static CacheEntry* indexDirty(const char* p){
    if(!segment::rebuild(p,uint32_t(end),*e)){e->clean=false;e->valid=false;memset(e->offsets,0,sizeof(e->offsets));}
    return e;
   }
-  // Existing legacy/tall dirty logs remain legacy, even in experiment builds.
+  // Existing MR logs retain their representation.
   f=platformOpen(p,"r");if(!f){e->clean=false;e->valid=false;return e;}
  }
-#endif
  while(pos<end){
   size_t remaining=end-pos;bool shortTail=remaining<10,ok=false;
   if(!shortTail&&platformFileRead(f,r.h,10,p)==10){
@@ -286,9 +280,7 @@ static bool append(const char* p,unsigned k,const uint8_t* raw,uint16_t* storedB
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_WRITE);
  PlatformFile f=platformOpen(d,"a");if(!f){e->valid=false;lastAppendFail=7;return false;}if(platformFileSize(f,d)!=pos){platformFileClose(f,d);e->valid=false;lastAppendFail=8;return false;}
  bool ok=true;
-#if MINESPCLONE_R55_SEGMENT_CHECKPOINTS
  if(e->segmented)ok=segment::prepareAppend(f,d,*e,10U+r.n,pos);
-#endif
  ok=ok&&platformFileWrite(f,r.h,10,d)==10&&(!r.n||platformFileWrite(f,r.buf,r.n,d)==r.n);
  MinespcloneDiag::setStorageContext(MinespcloneDiag::STORAGE_CTX_REGION_APPEND_FINISH);
  ok=platformFinishWrite(f,d)&&ok;

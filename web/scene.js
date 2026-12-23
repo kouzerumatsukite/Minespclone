@@ -28,7 +28,41 @@ function writeMeta(w){validateWorld(w);const b=new Uint8Array(48),v=dv(b);v.setU
 function configure(lab,w){validateWorld(w);need((lab.mapHeight?lab.mapHeight(w.height):w.height===32)&&lab.mapSeed(w.seed,w.generator)&&lab.mapPreset(w.preset)&&lab.mapConfig(w.baseGround,w.waterLevel),'Generator unavailable');}
 function validateRecord(b,off,k){need(off>=0&&off+10<=b.length,'Truncated R55 record');const v=dv(b),n=v.getUint16(off+4,true);need(b[off]===77&&b[off+1]===82&&b[off+2]===k&&b[off+3]===1&&k<64&&n<=260&&off+10+n<=b.length,'Invalid R55 record header');need(v.getUint32(off+6,true)===recordHash(k,b.subarray(off+10,off+10+n)),'R55 record checksum mismatch');return off+10+n;}
 function snapshotKeys(b){need(b.length>=260&&dv(b).getUint32(0,true)===0x3535524d,'Invalid R55 snapshot');const keys=[],v=dv(b);let off=260;for(let k=0;k<64;k++){const p=v.getUint32(4+k*4,true);if(!p)continue;need(p===off,'Invalid R55 offset table (no silent recovery)');off=validateRecord(b,p,k);keys.push(k);}need(off===b.length,'Unindexed R55 data');return keys;}
-function dirtyKeys(b){let off=0;const keys=new Set();while(off<b.length){const k=b[off+2];off=validateRecord(b,off,k);keys.add(k);}return keys;}
+function crc32(bytes){let c=0xffffffff;for(const x of bytes){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;}
+// Interchange must validate the whole supplied log, not just the newest
+// checkpoint. Each checkpoint must name the latest previously seen record.
+function dirtyKeys(b,tall=false){
+ let off=0;const keys=new Set();
+ if(!tall||b.length<4||dv(b).getUint32(0,true)!==0x31533552){
+  while(off<b.length){const k=b[off+2];off=validateRecord(b,off,k);keys.add(k);}return keys;
+ }
+ const v=dv(b),latest=new Uint32Array(64);
+ for(let start=0;start<b.length;start+=4096){
+  const limit=start+4096,stop=Math.min(limit,b.length);
+  need(start+20<=stop&&v.getUint32(start,true)===0x31533552&&b[start+4]===1,'Invalid R55 segment framing');
+  const mode=b[start+5],n=v.getUint16(start+6,true);
+  need(mode<16&&n<=256&&start+20+n<=stop&&v.getUint32(start+8,true)===start&&v.getUint32(start+16,true)===crc32(b.subarray(start,start+16)),'Invalid R55 checkpoint header');
+  need((start===0?n===0&&mode===0:n>0)&&v.getUint32(start+12,true)===crc32(b.subarray(start+20,start+20+n)),'R55 checkpoint checksum mismatch');
+  off=start+20;const end=off+n,width=(mode&3)+1;
+  if(n){
+   let base=0,bitmap=-1;if(mode&8){need(off+4<=end,'Invalid R55 checkpoint base');base=v.getUint32(off,true);off+=4;need(base>0&&base<=start,'Invalid R55 checkpoint base');}
+   if(mode&4){need(off+8<=end,'Invalid R55 checkpoint bitmap');bitmap=off;off+=8;}
+   for(let k=0;k<64;k++){
+    if(bitmap>=0&&!(b[bitmap+(k>>3)]&(1<<(k&7)))){need(!latest[k],'Missing R55 checkpoint key');continue;}
+    need(off+width<=end,'Truncated R55 checkpoint offset');let a=0;for(let j=0;j<width;j++)a+=b[off++]*2**(8*j);
+    need(bitmap<0||a>0,'Invalid R55 checkpoint offset');if(a&&base)a+=base-1;
+    need(a===latest[k],'Incorrect R55 checkpoint offset');
+   }
+   need(off===end,'Trailing R55 checkpoint data');
+  }
+  while(off<stop){
+   if(!b[off]){need(stop===limit&&limit-off<270&&b.subarray(off,stop).every(x=>x===0),'Invalid R55 segment padding');off=stop;break;}
+   const k=b[off+2],next=validateRecord(b,off,k);need(next<=stop,'R55 record crosses checkpoint boundary');
+   latest[k]=off+1;keys.add(k);off=next;
+  }
+ }
+ return keys;
+}
 function validateCoord(x,y,z,height=32){need(int(x,-100000,100000)&&int(z,-100000,100000)&&int(y,0,height/8-1),'Chunk outside supported coordinates');}
 function validateRaw(raw){need(raw instanceof Uint8Array&&raw.length===256&&raw.every(v=>(v&15)<=15&&(v>>4)<=15),'Unknown material ID or invalid packed chunk');return raw;}
 function sorted(chunks,height=32){need(chunks instanceof Map&&chunks.size<=MAX_CHUNKS,'Too many chunks');return [...chunks].map(([k,raw])=>{const [x,y,z]=k.split(',').map(Number);validateCoord(x,y,z,height);validateRaw(raw);return {x,y,z,raw};}).sort((a,b)=>a.z-b.z||a.x-b.x||a.y-b.y);}
@@ -42,7 +76,7 @@ async function fromLegacy(d,wasm,makeLab){
  const re=world.height===32?/^\/w0\/r_(-?\d+)_(-?\d+)(?:_(dirty|bak|temp))?\.r55$/:/^\/t0\/r_(-?\d+)_(-?\d+)_b(\d+)(?:_(dirty|bak|temp))?\.r55$/;
  const m=re.exec(p);need(m,'Unknown legacy file: '+p);const x=+m[1],z=+m[2],bank=world.height===32?0:+m[3],kind=m[world.height===32?3:4]||'base';
  need(int(x,-25000,25000)&&int(z,-25000,25000)&&int(bank,0,world.height/32-1),'Region outside supported bounds');const rk=`${x},${z},${bank}`,r=regions.get(rk)||{x,z,bank};r[kind]=un64(s);regions.set(rk,r);}
- const lab=await makeLab(wasm,memoryStorage(files));configure(lab,world);const chunks=new Map();for(const r of regions.values()){let keys=new Set();if(r.base||r.bak)for(const k of snapshotKeys(r.base||r.bak))keys.add(k);if(r.dirty)for(const k of dirtyKeys(r.dirty))keys.add(k);for(const k of keys){const x=r.x*4+((k>>2)&3),y=r.bank*4+(k&3),z=r.z*4+(k>>4);validateCoord(x,y,z,world.height);const raw=lab.storedChunk(x,y,z);need(raw,'Missing indexed R55 record');chunks.set(key(x,y,z),validateRaw(raw));need(chunks.size<=MAX_CHUNKS,'Too many saved chunks');}}
+ const lab=await makeLab(wasm,memoryStorage(files));configure(lab,world);const chunks=new Map();for(const r of regions.values()){let keys=new Set();if(r.base||r.bak)for(const k of snapshotKeys(r.base||r.bak))keys.add(k);if(r.dirty)for(const k of dirtyKeys(r.dirty,world.height>32))keys.add(k);for(const k of keys){const x=r.x*4+((k>>2)&3),y=r.bank*4+(k&3),z=r.z*4+(k>>4);validateCoord(x,y,z,world.height);const raw=lab.storedChunk(x,y,z);need(raw,'Missing indexed R55 record');chunks.set(key(x,y,z),validateRaw(raw));need(chunks.size<=MAX_CHUNKS,'Too many saved chunks');}}
  return {world,settings:settings(d),chunks,kind:'compact'};}
 const MODES=['raw4','raw8','xor4','sparse'], MIXED=['grouped','columnar'];
 function recordHeader(r){const b=new Uint8Array(13),v=dv(b);v.setInt32(0,r.x,true);b[4]=r.y;v.setInt32(5,r.z,true);v.setUint32(9,hash(r.raw),true);return b;}

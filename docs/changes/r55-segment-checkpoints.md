@@ -1,5 +1,10 @@
 ---
-title: Research opt-in aligned R55 dirty-log checkpoints
-summary: Experimental tall-world R55 overlay framing with adaptive indexes, bounded cold scans, and boundary recovery tests; defaults unchanged.
+title: Default aligned R55 checkpoints for new tall-world dirty logs
+summary: Adaptive 4 KiB checkpoint indexes cut measured cold lookup time from 33.56 to 12.18 ms; append time increased 13.9%.
 ---
-Adds a compile-gated, versioned 4 KiB R55 dirty-overlay format for newly created tall-world logs. Existing MR logs and ordinary builds remain unchanged. Uses adaptive sparse/dense offset tables, CRC-protected framing, bounded replay, fail-closed recovery, and actual host and NoSDK ESPemu tests. See [R55 aligned checkpoint log](../R55_SEGMENT_CHECKPOINTS.md).
+Versioned 4 KiB dirty overlays are now the default for fresh tall-world
+logs. Existing MR files and 32-block worlds retain the old format; the
+creation opt-out still recognizes existing segmented tall logs. Uses CRC-
+protected framing, bounded replay and fail-closed recovery. See
+[R55 aligned checkpoint log](../R55_SEGMENT_CHECKPOINTS.md) for host and
+NoSDK ESPemu evidence and downgrade precautions.

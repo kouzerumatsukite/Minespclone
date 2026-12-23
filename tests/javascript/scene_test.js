@@ -19,6 +19,22 @@ for(const h of [64,128]){
  for(const force of ['raw4','columnar'])expect(tall,await S.decode((await S.encode(tall,lab,{force})).code,wasm,createLab));
  const files=S.toLegacy(tall,lab);assert(Object.keys(files.files).some(p=>p.endsWith('_b'+(top>>2)+'.r55')));
  expect(tall,await S.fromLegacy({...files,files:{...converted.files,...files.files}},wasm,createLab));
+ // A fully framed checkpointed tall overlay must survive portable export/import.
+ const basePath='/t0/r_-2_-1_b'+(top>>2)+'.r55';
+ const snapshot=Buffer.from(files.files[basePath],'base64'), k=(((-3&3)<<4)|((-5&3)<<2)|(top&3)), at=snapshot.readUInt32LE(4+4*k);
+ const record=snapshot.subarray(at,at+10+snapshot.readUInt16LE(at+4));
+ const crc=b=>{let c=0xffffffff;for(const x of b){c^=x;for(let i=0;i<8;i++)c=(c>>>1)^((c&1)?0xedb88320:0);}return (~c)>>>0;};
+ const header=(start,mode,payload)=>{const h=Buffer.alloc(20);h.write('R5S1');h[4]=1;h[5]=mode;h.writeUInt16LE(payload.length,6);h.writeUInt32LE(start,8);h.writeUInt32LE(crc(payload),12);h.writeUInt32LE(crc(h.subarray(0,16)),16);return Buffer.concat([h,payload]);};
+ const first=Buffer.alloc(4096);header(0,0,Buffer.alloc(0)).copy(first);let pos=20,last=0;
+ while(pos+record.length<=4096){record.copy(first,pos);last=pos+1;pos+=record.length;}
+ const payload=Buffer.alloc(10);payload[k>>3]=1<<(k&7);payload.writeUInt16LE(last,8);
+ const air=Buffer.alloc(10);air.write('MR');air[2]=k;air[3]=1;air.writeUInt32LE(Math.imul(Math.imul(2166136261^k,16777619),16777619)>>>0,6);
+ const overlay=Buffer.concat([first,header(4096,5,payload),air]),dirtyPath=basePath.replace('.r55','_dirty.r55');
+ const versioned={...files,files:{...files.files,[dirtyPath]:overlay.toString('base64')}};
+ const expected={...tall,chunks:new Map(tall.chunks)};expected.chunks.set(S.key(-5,top,-3),new Uint8Array(256));
+ expect(expected,await S.fromLegacy(versioned,wasm,createLab));
+ const corrupt=Buffer.from(overlay);corrupt[4096+20]^=1;
+ await assert.rejects(S.fromLegacy({...versioned,files:{...versioned.files,[dirtyPath]:corrupt.toString('base64')}},wasm,createLab),/checkpoint checksum/);
  const loaded=await createLab(wasm,S.memoryStorage(files.files));assert(loaded.worldHeight(h));assert(loaded.scene(false));assert.equal(loaded.activeHeight(),h);assert.equal(loaded.generator(),9);
  const a=await S.decode(S.binaryArchive(await S.encode(tall,lab,{archive:{x0:-5,x1:-5,z0:-3,z1:-3}})),wasm,createLab);assert.equal(a.chunks.size,h/8);assert(S.equal(a.chunks.get(S.key(-5,top,-3)),edit));
 }
