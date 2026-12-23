@@ -6,5 +6,5 @@ Adds `tools/powercut_hw/` (firmware, build script, emulator chain runner, README
 
 ## Validation
 - source written, firmware compile (gcc-xtensa-lx106 13.2, nosdk8266): yes
-- emulator (esp-emu-gui a5c78a2, byte-prefix power cuts): 2 x 250 cuts, 0 failures; planted lost acknowledged edit in R55 and in R6E1 both caught
+- emulator (esp-emu-gui a5c78a2, byte-prefix power cuts): 2 x 250 cuts on V64du (default 4 KiB R55 checkpoints, 204 segment crossings), 0 failures; planted lost acknowledged edit in R55 and in R6E1 both caught
 - hardware: not run
