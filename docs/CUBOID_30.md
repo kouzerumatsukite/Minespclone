@@ -13,9 +13,25 @@ Start with air. Each box paints one material over inclusive local coordinates fr
 
 The first box builds a wall. The second cuts a doorway, leaving 42 stone voxels. A point query can scan backward and return the first match, defaulting to air. An empty point outside every box costs a full scan.
 
-## What fits in 30 bytes?
+## Primary candidate — six cuboids with 4×4 skipping
 
-Assume a three-byte header for count and flags, occupied Y layers, and an eight-octant occupancy mask. Derive both masks from the final voxels after carving. The full 64-byte column occupancy table alone exceeds the budget.
+| Offset | Field | Bytes | Purpose |
+|---|---|---:|---|
+| 0–3 | `y4[4]` | 4 | One vertical occupancy mask per 4×4 XZ quadrant |
+| 4 | `y_summary` | 1 | Bitwise OR of the four quadrant masks |
+| 5 | Metadata | 1 | Three bits for a count of 0–6, five reserved bits |
+| 6–29 | Six cuboids | 24 | Three endpoint-pair bytes and one material byte per box |
+| | **Total** | **30** | **Four records per 120 B unit before allocator overhead** |
+
+Bit Y in each quadrant mask is set if any voxel in that quadrant at height Y is occupied. Build the masks after applying all boxes, including air cuts. For the wall above, the two quadrants covering Z=0–3 each have mask `0x3F`. The other two are empty. The doorway leaves stone on both sides, so the combined mask stays `0x3F`.
+
+The [engine layout](../firmware/minespclone/types.h) uses 22 B for coarse summaries (`y2[16]`, `y4[4]`, `y_summary` and `l3`) plus 64 B for individual column masks in packed and extended records. This candidate keeps 5 B of summaries and derives `l3` from `y_summary != 0`.
+
+A clear bit lets a ray skip the entire layer or quadrant at that height. A set bit only means a possible hit. For finer queries, check the boxes in reverse order. If the [renderer lookup](../firmware/minespclone/world.h) needs an exact column mask, reconstruct it by applying matching boxes in paint order, setting bits for material and clearing bits for air. Measure the cost of reconstructing columns and losing 2×2 skipping before adopting this layout.
+
+## Alternative layouts with a three-byte header
+
+For comparison, the original capacity estimates assume a three-byte header for count and flags, occupied Y layers, and an eight-octant occupancy mask. Derive both masks from the final voxels after carving. The full 64-byte column occupancy table alone exceeds the budget.
 
 | Encoding | Per box | Boxes | Bytes left after header | Endpoint order |
 |---|---:|---:|---:|---|
@@ -23,7 +39,7 @@ Assume a three-byte header for count and flags, occupied Y layers, and an eight-
 | Six 3-bit coordinates plus material, packed across boxes | 26 bits | 8 | 1 | Preserved |
 | Ranked intervals plus material | 3 B | 9 | 0 | Lost |
 
-For the first layout, each axis byte holds two 3-bit endpoints with two bits spare. Start here for a simple lookup baseline. Avoid unaligned word loads because consecutive 30-byte records alternate alignment.
+For the first layout, each axis byte holds two 3-bit endpoints with two bits spare. The primary candidate spends the three spare bytes on the larger header. Avoid unaligned word loads because consecutive 30-byte records alternate alignment.
 
 For ranked intervals, each axis has 36 possible inclusive ranges with low ≤ high. Number them 0 through 35. Combining three ranks as `(rx * 36 + ry) * 36 + rz` gives 46,656 shapes in 16 bits. The remaining 18,880 codes could cover a restricted set of special cases. They cannot give every shape a second mode.
 
