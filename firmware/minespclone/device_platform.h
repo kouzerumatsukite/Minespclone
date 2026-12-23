@@ -257,6 +257,14 @@ static inline void displayReclaimOledPins() {
   }
 #endif
 }
+// The I2S-wiring probe (SDA = GPIO3) calls pinMode(3, ...), which switches the pad from U0RXD to GPIO. When
+// the OLED is not on those pins nothing switched it back, so USB serial input was dead (menu keys, $K: remote packets)
+// while serial output kept working. Put GPIO3 back on U0RXD (IO_MUX offset 0x14, function 0) unless I2S owns it.
+static inline void displayRestoreSerialRx() {
+#if defined(ARDUINO_ARCH_ESP8266)
+  *(volatile uint32_t*)(0x60000800u + 0x14u) = 0u;
+#endif
+}
 // Decide display_mode and display_wiring. The probes never toggle the TFT's SCK, so a TFT on the bus clocks in
 // nothing even while its CS/DC/MOSI lines are probed. CS is held high for the first three wirings; the I2C-default
 // pair (= CS, DC) goes last. A forced build mode only narrows the choice.
@@ -293,6 +301,7 @@ static void displayDetect() {
   platformAppendf(d, sizeof d, at, " (SDA %d, SCL %d, 0x%02X)", (int)display_oled_sda, (int)display_oled_scl, (unsigned)display_oled_addr);
   if (displayOled2BitCapable() || displayOledI2sCapable()) platformAppendf(d, sizeof d, at, ", 2-bit capable");
   if (MINESPCLONE_DISPLAY) platformAppendf(d, sizeof d, at, " [forced by build]");
+  if (display_wiring != WIRING_I2S_HEADER) displayRestoreSerialRx();
   platformSerialPrintf("[DISPLAY] %s\n", d);
 }
 
