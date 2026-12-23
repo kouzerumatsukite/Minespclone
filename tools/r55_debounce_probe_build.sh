@@ -6,7 +6,9 @@ mkdir -p "$OUT_DIR"; OUT_DIR="$(cd "$OUT_DIR" && pwd)"; export OUT_DIR
 scratch="$(mktemp -d)"; trap 'rm -rf "$scratch"' EXIT
 cp -a "$root/firmware" "$root/platforms" "$scratch/"
 mkdir -p "$scratch/tests/nosdk"
-cp "$root/tests/nosdk/r55_debounce_probe.h" "$scratch/tests/nosdk/"
+probe=r55_debounce_probe.h
+if [[ "${DEBOUNCE_MATRIX:-0}" == 1 ]]; then probe=r55_debounce_matrix.h; fi
+cp "$root/tests/nosdk/$probe" "$scratch/tests/nosdk/r55_debounce_probe.h"
 python3 - "$scratch" <<'PY'
 from pathlib import Path
 import sys

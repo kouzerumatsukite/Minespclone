@@ -109,3 +109,41 @@ python3 tools/r55_debounce_probe_run.py /path/to/esp8266emu \
 The tool runs only disposable images; never pass a personal flash image.
 The full logged survey requested operations 1–24 at the same offsets, but
 only operations 1 and 2 occurred. No device was flashed.
+
+## Follow-up: unique block placements, crossed pacing and locality
+
+2026-12-23 16:19 WITA (UTC+08:00). The original traces deliberately toggle
+the same voxel(s) and confound the slab count with cadence. This second
+matrix addresses those limitations. In every run place 64 **distinct**
+planks into initially confirmed air at y=31. One slab = 8×8 patch, four
+slabs = 16 voxels per slab, interleaved across four adjacent horizontal
+slabs in one R55 region file (four 8×2 strips). Cross slab count with
+continuous 300 ms spacing versus a 3 s pause after every eighth edit.
+Each variant starts from the same blank probe flash image, uses the same
+firmware, actual flash timing on, and no rendering or movement.
+
+| Slabs | Cadence | Appends, periodic → debounce | Program bytes, periodic → debounce | Erases | Total service ms |
+|---:|---|---:|---:|---:|---:|
+| 1 | Continuous | 14 → 2 | 7168 → 1280 (−82.1%) | 7 → 1 | 543.866 → 74.618 |
+| 1 | Paused | 20 → 8 | 12288 → 2816 (−77.1%) | 13 → 1 | 890.353 → 167.550 |
+| 4 | Continuous | 16 → 8 | 8960 → 2816 (−68.6%) | 10 → 1 | 701.268 → 166.413 |
+| 4 | Paused | 29 → 32 | 22784 → 26624 (+16.9%) | 23 → 27 | 1488.330 → 1721.950 |
+
+Eight paired configurations passed full cold slab parity and eight
+fresh-process reboot checks of all 64 placements. Raw
+[CSV](benchmarks/r55-save-debounce-matrix.csv). The results distinguish
+cadence and locality: continuous building wins even across four slabs,
+and pauses win within one slab. The paused multi-slab trace still loses
+because the timeout drains all four dirty slabs more often than the old
+paced queue. Keep the feature opt-in; next consider same-region grouped
+syncs under a checked durability contract, and test player motion/ring
+shift stalls separately before enabling it on device. No physical board
+or frame-rate claims. The original six reached cut cases remain unchanged.
+
+Reproduce the second matrix with the same LX106/picolibc toolchain:
+
+```sh
+DEBOUNCE_MATRIX=1 OUT_DIR=/tmp/r55-debounce-matrix bash tools/r55_debounce_probe_build.sh
+python3 tools/r55_debounce_matrix_run.py /path/to/esp8266emu \
+  /tmp/r55-debounce-matrix/app.bin /tmp/r55-debounce-matrix-runs
+```
