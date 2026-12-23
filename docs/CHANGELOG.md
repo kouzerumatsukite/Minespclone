@@ -1,3 +1,8 @@
+# V64el — GPIO3 serial-RX restore only on real Xtensa hardware
+**Timestamp:** 2026-12-24 05:54 WITA (UTC+08:00)
+displayRestoreSerialRx() wrote IO_MUX 0x60000814 in the desktop, WASM and host-test builds too, because the desktop shim defines ESP8266 and ARDUINO_ARCH_ESP8266. It is now guarded with __XTENSA__; the board builds (Arduino, nosdk8266, nonos8266) are unchanged.
+Details: [V64el_serial-rx-host-guard.md](version_history/V64el_serial-rx-host-guard.md)
+
 # V64ek — USB serial input works again when no OLED sits on the I2S pins
 **Timestamp:** 2026-12-24 03:45 WITA (UTC+08:00)
 displayDetect() probes the I2S wiring on GPIO3 (the serial RX pin) and left the pad on GPIO, so keys sent over USB serial (w/s/a/d, Enter, $K: packets) were ignored while serial output still worked. GPIO3 now goes back to U0RXD after the probes unless the OLED is found there.

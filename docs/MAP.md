@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-24 03:46:15 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `c69ecb649b18` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-24 05:55:15 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `d7e644093cdb` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -54,7 +54,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
 | `firmware/minespclone/physics.h` | 7269 | 155 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/renderer.h` | 134181 | 2595 | Rendering: texture atlas, HDDA tracer, vertical sweep, plane sweep (SoA/AoS), engineRenderViewport. |
-| `firmware/minespclone/device_platform.h` | 33975 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
+| `firmware/minespclone/device_platform.h` | 34079 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
 | `firmware/minespclone/device_session.h` | 23062 | 408 | App states, config load/save, start/stop world from menu. |
 | `firmware/minespclone/device_app.h` | 23311 | 491 | appSetup / appLoop and camera command handling. |
 | `firmware/minespclone/device_ui.h` | 117026 | 2378 | Shared UI (V63cs): menu model and settings, Wi-Fi manager logic, input, page changes, splash, frame dispatch; includes the files below. |

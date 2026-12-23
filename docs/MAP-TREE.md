@@ -1,12 +1,12 @@
 # Code map tree
 
-Generated 2026-12-24 03:46:15 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `1760642011f7` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-24 05:55:15 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `bc3f3e428fe3` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
-- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1836 function bodies, 25394 edges, 84 indirect and 41 template-dependent calls left unresolved, 270 `#if` ranges not taken.
+- `device` [device]: tools/ui_capture.sh: the whole device app (menus, UI, session, engine) on the host Arduino mock; 1836 function bodies, 25394 edges, 84 indirect and 41 template-dependent calls left unresolved, 271 `#if` ranges not taken.
 - `wasm` [lab]: scripts/build-wasm.sh: Render Lab engine.wasm (freestanding clang); 740 function bodies, 10432 edges, 70 indirect and 46 template-dependent calls left unresolved, 126 `#if` ranges not taken.
-- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2004 function bodies, 26312 edges, 81 indirect and 44 template-dependent calls left unresolved, 274 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/device_oled_2bit_impl.h:424, firmware/minespclone/device_oled_2bit_impl.h:425, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
+- `nosdk8266` [esp8266]: platforms/nosdk8266/build-nosdk.sh: the bare-metal ESP8266 firmware, read with the host target; 2004 function bodies, 26312 edges, 81 indirect and 44 template-dependent calls left unresolved, 275 `#if` ranges not taken; 4 statements the host target cannot parse (firmware/minespclone/device_oled_2bit_impl.h:424, firmware/minespclone/device_oled_2bit_impl.h:425, platforms/nosdk8266/shim/Arduino.h:216, platforms/nosdk8266/shim/Arduino.h:217).
 
 Line format: `name` :line, then **calls** (direct), **reads** / **writes** (globals), **takes address** (function pointers or globals passed by pointer), **indirect** (calls through a pointer, not followed), **template calls** (member calls inside a template that Clang resolves only per instantiation) and **called by**. For a global: **read by**, **written by**, **address taken by**. A tag such as [lab] lists the configurations a symbol exists in, when not all of them; code behind `#if` branches that no configuration takes (ESP32, the Arduino cores) is not here, and the file heading counts those branches. Locals, parameters, struct fields and macros are left out; `python3 tools/symbol_deps.py query` shows them. Lists longer than 24 names are cut; the query command gives the rest. Test harness and mock files (tests/, tools/) appear only as callers.
 
@@ -776,7 +776,7 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `deviceOledScreens::splashBlock` :418 [device,esp8266] — **calls** deviceOledScreens::splashBlockScaled · **called by** deviceOledScreens::renderSplash
 - `deviceOledScreens::renderSplash` :419 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawText, OledMenuCanvas::drawTextBig, OledMenuCanvas::drawTextClippedSmall, OledMenuCanvas::setPixel, OledMenuCanvas::textWidth, OledMenuCanvas::textWidthSmall, deviceOledScreens::splashBlock, platformFlashCopy, snprintf_P · **reads** deviceOledScreens::oled_txt · **called by** drawSplashScreen
 
-## `firmware/minespclone/device_platform.h` · 29 `#if` ranges not taken
+## `firmware/minespclone/device_platform.h` · 30 `#if` ranges not taken
 
 - `platformHeapTraceP` :31 [device,esp8266] — **calls** MockEsp::getFreeHeap, MockEsp::getMaxFreeBlockSize, MockSerial::printf_P, NosdkESP::getFreeHeap, NosdkESP::getMaxFreeBlockSize, Print::printf_P, logAllowed, platformFlashCopy · **reads** ESP, Serial · **called by** appSetup, applyWifiConfig, initWifiAndWebSocket, loadConfig, netPortalApply
 - `MinespcloneSSD1306Panel::framebuffer` :137 [device,esp8266] — **called by** LGFX_SSD1306::framebuffer
