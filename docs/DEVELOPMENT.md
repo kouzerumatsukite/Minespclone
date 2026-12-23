@@ -37,7 +37,7 @@ Current (2026-12-23, main V64dg): the engine work since V63gs (V64a–V64i chunk
 
 ## 2. Active work
 
-- [R55 save debounce](R55_SAVE_DEBOUNCE.md): optional 2 s idle/10 s drain-start scheduler; continuous edits reduced flash traffic 93.5%, four-slab bursts regressed 29.5%. NoSDK emulator evidence; production default unchanged.
+- [R55 save debounce](R55_SAVE_DEBOUNCE.md): default 2 s idle/10 s drain-start scheduler; controlled NoSDK matrix reduced continuous four-slab flash traffic 68.6%, paused four-slab traffic rose 16.9%. Compile-time periodic opt-out; board/movement validation pending.
 
 - Render Lab H-Sweep diagnostic: fixed-range cache hit-rate map and weighted per-column graph; 89.1% overall versus 13.2% at x=0 in the sampled scene. Runtime renderer unchanged.
 - H-Sweep: selected 8-row + compact 64-shared packet-start history on device; exact identity/eager invalidation, 816 B additional static RAM. Host-only H/Plane cache comparisons; frozen ESPemu 174.93 → 180.32 ms.

@@ -6,8 +6,12 @@ the segmented checkpoint and retained-handle experiments (#177/#178).
 
 ## Policy and scope
 
-Enable with `-DMINESPCLONE_SAVE_DEBOUNCE=1`; the existing 1.5 s periodic
-background queue is still the default (0). The opt-in mode changes only
+2026-12-23 16:48 WITA (UTC+08:00): Kouzy elected to make debounce the
+default. Override with `-DMINESPCLONE_SAVE_DEBOUNCE=0` to restore the 1.5 s
+periodic background queue. The default-enabled NoSDK 160 MHz production
+build fits (IRAM 29,036/32,768 B, DRAM 12,816 B, IROM 395,068 B).
+The default scheduler's focused sanitizer suite and the periodic opt-out
+deferred-verification test pass. The debounce mode changes only
 scheduling; no new voxel format, files, settings bytes, heap allocations or
 per-subchunk clocks. It uses the existing full MR records and exact live
 dirty bits, synchronous eviction/ring shift/Save & Exit paths and deferred
@@ -26,9 +30,9 @@ block is a durable acknowledgement.
   the start of the pass; otherwise a continuous build could cause a write on
   every verification cycle. Release the batch when no dirty bits remain.
 - Dirty eviction, actual outgoing window shifts and explicit saves bypass
-  the timeout and must still verify before releasing data. In opt-in mode
+  the timeout and must still verify before releasing data. In debounce mode
   speculative edge pre-save is not an early bypass; this may increase ring
-  shift stalls and needs a movement benchmark before adoption.
+  shift stalls; movement benchmarking remains a follow-up.
 - Append/verify failures retain dirty data and retry with the existing
   background interval/backoff, flash-full protection, and synchronous
   failure semantics. Reset pending verification and batch clocks when
@@ -71,7 +75,7 @@ bytes, and 94.5% less total service time. Four-slab bursts: 29.5% more
 programmed bytes and 9.2% longer service time. The existing periodic
 scheduler sometimes happens to merge edits from separate bursts; draining
 all four slabs at each idle threshold produces additional syncs. **Do not
-claim universal savings; leave the feature opt-in.** Next compare game
+claim universal savings.** Next compare game
 building/eviction traces, potentially including one verified group commit
 per region, which is not part of this patch. Keep #177/#178 separate.
 
@@ -135,9 +139,9 @@ fresh-process reboot checks of all 64 placements. Raw
 cadence and locality: continuous building wins even across four slabs,
 and pauses win within one slab. The paused multi-slab trace still loses
 because the timeout drains all four dirty slabs more often than the old
-paced queue. Keep the feature opt-in; next consider same-region grouped
-syncs under a checked durability contract, and test player motion/ring
-shift stalls separately before enabling it on device. No physical board
+paced queue. Kouzy chose the default-on tradeoff after this matrix. Next
+consider same-region grouped syncs under a checked durability contract,
+and test player motion/ring shift stalls separately. No physical board
 or frame-rate claims. The original six reached cut cases remain unchanged.
 
 Reproduce the second matrix with the same LX106/picolibc toolchain:

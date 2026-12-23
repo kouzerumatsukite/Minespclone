@@ -358,7 +358,7 @@ static void evictOrder() {
       if (victim_col[cx][cz] && !(cx == keep_cx && cz == keep_cz)) {
         const ChunkColumn &col = getRingColumn(cx, cz);
         for (int sy = 0; sy < active_sub_y; ++sy) if ((col.nonempty_mask >> sy) & 1U) {
-          worldSetVoxel(cx * 8 + 3, sy * 8 + 3, cz * 8 + 3, BLOCK_STONE, false);   // an edit marks the column dirty
+          worldSetVoxel(cx * 8 + 3, sy * 8 + 3, cz * 8 + 3, BLOCK_PLANKS, false);   // an edit marks the column dirty
           if (getRingColumn(cx, cz).dirty) ++dirtied;
           break;
         }
@@ -413,7 +413,10 @@ static void featureSwitches() {
   res_features = RES_F_ALL & ~RES_F_DEMAND;
   CHECK(streamOrderClass(o, pcx + 1, psy, pcz) > RES_CLASS_DEMAND);
   res_features = RES_F_ALL; cfg.interlaced_lcd = true;
-  // Edge pre-save off: an edit at the outgoing edge waits for the shift instead of a background save.
+  // Edge pre-save switch applies specifically to the legacy periodic queue.
+#if MINESPCLONE_SAVE_DEBOUNCE
+  const bool oldDebounce=dirty_save_debounce_enabled; dirty_save_debounce_enabled=false;
+#endif
   for (int off = 1; off >= 0; --off) {
     CHECK(newWorld(0));
     for (int i = 0; i < 300; ++i) { g_now += 100; update3DChunkStreaming(4, "stream"); }
@@ -428,6 +431,9 @@ static void featureSwitches() {
     if (off) CHECK(res_edge_presaves == pre0); else CHECK(res_edge_presaves > pre0);
   }
   res_features = RES_F_ALL;
+#if MINESPCLONE_SAVE_DEBOUNCE
+  dirty_save_debounce_enabled=oldDebounce;
+#endif
 }
 
 static void shiftTimer() {

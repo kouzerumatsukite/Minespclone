@@ -1,5 +1,4 @@
 // Test actual engine mutation, dirty queue, R55 append, verify and forced saves.
-#define MINESPCLONE_SAVE_DEBOUNCE 1
 #define MINESPCLONE_TEST_HOOKS 1
 #define main native_baseline_main
 #include "native_test.cpp"
@@ -42,6 +41,8 @@ static void checkDisk(int x,int y,int z,uint8_t expected) {
   assert(rawVoxelAt(raw,((y&7)<<6)|((z&7)<<3)|(x&7))==expected);
 }
 int main(){
+  static_assert(MINESPCLONE_SAVE_DEBOUNCE == 1, "idle-timeout scheduler must be default");
+  assert(dirty_save_debounce_enabled);
   initTexturesAndPalette();
   fresh();
   edit(0,0,0,BLOCK_PLANKS,0);

@@ -88,9 +88,9 @@ static inline uint32_t worldNowMs() {
 #endif
   return millis();
 }
-// Opt-in scheduler experiment; no per-subchunk timestamps or allocations.
+// Default idle-timeout scheduler; compile with 0 for the periodic queue.
 #ifndef MINESPCLONE_SAVE_DEBOUNCE
-#define MINESPCLONE_SAVE_DEBOUNCE 0
+#define MINESPCLONE_SAVE_DEBOUNCE 1
 #endif
 #if MINESPCLONE_SAVE_DEBOUNCE
 #ifndef MINESPCLONE_SAVE_IDLE_MS

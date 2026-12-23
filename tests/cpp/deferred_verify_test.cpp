@@ -7,7 +7,12 @@
 static int g_failures = 0;
 #define CHECK(c) do { if (!(c)) { ++g_failures; std::fprintf(stderr, "[T]   CHECK FAILED line %d: %s\n", __LINE__, #c); } } while (0)
 
+static uint32_t testNow;
+static uint32_t testClock() { return testNow; }
+static bool serviceAt(uint32_t t) { testNow=t; return serviceDirtySaveQueue(t); }
+
 static void freshWorld() {
+  testNow=0; g_test_now_hook=testClock;
   std::filesystem::remove_all("saves"); std::filesystem::create_directories("saves");
   regionstore::invalidateCache(); pending_verify = PendingVerify{};
   setDefaultConfig(); cfg.max_pool_slots = 0;
@@ -25,48 +30,48 @@ static void findDirty(int &cx, int &cz, int &sy) {
 int main() {
   // 1. First service call appends only: dirty stays set, a verify is pending, nothing is cleared yet.
   freshWorld();
-  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_STONE, false));
+  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_PLANKS, false));
   int cx, cz, sy; findDirty(cx, cz, sy); CHECK(cx >= 0);
   uint32_t t = 100000;
-  CHECK(serviceDirtySaveQueue(t));
+  CHECK(serviceAt(t));
   CHECK(pending_verify.active);
   CHECK((getRingColumn(cx, cz).dirty >> sy) & 1U);
   // 2. Too early: nothing happens. After the delay the verify runs and clears the dirty bit.
-  CHECK(!serviceDirtySaveQueue(t + 10));
+  CHECK(!serviceAt(t + 10));
   CHECK(pending_verify.active);
-  CHECK(serviceDirtySaveQueue(t + 5000));
+  CHECK(serviceAt(t + 5000));
   CHECK(!pending_verify.active);
   CHECK(((getRingColumn(cx, cz).dirty >> sy) & 1U) == 0);
   // 3. A synchronous save while verify is pending (eviction path) finishes it; the stale verify is dropped.
   freshWorld();
-  CHECK(worldSetVoxel(4 * 8 + 2, 8 + 2, 4 * 8 + 2, BLOCK_STONE, false));
+  CHECK(worldSetVoxel(4 * 8 + 2, 8 + 2, 4 * 8 + 2, BLOCK_PLANKS, false));
   findDirty(cx, cz, sy);
-  CHECK(serviceDirtySaveQueue(200000) && pending_verify.active);
+  CHECK(serviceAt(200000) && pending_verify.active);
   CHECK(saveColumnIfDirty(cx, cz));
   CHECK(getRingColumn(cx, cz).dirty == 0);
-  CHECK(!serviceDirtySaveQueue(200000 + 5000) || !pending_verify.active);
+  CHECK(!serviceAt(200000 + 5000) || !pending_verify.active);
   CHECK(getRingColumn(cx, cz).dirty == 0);
   // 4. Edit between append and verify: the older record is committed but the chunk stays dirty.
   freshWorld();
-  CHECK(worldSetVoxel(4 * 8 + 3, 8 + 3, 4 * 8 + 3, BLOCK_STONE, false));
+  CHECK(worldSetVoxel(4 * 8 + 3, 8 + 3, 4 * 8 + 3, BLOCK_PLANKS, false));
   findDirty(cx, cz, sy);
-  CHECK(serviceDirtySaveQueue(300000) && pending_verify.active);
-  CHECK(worldSetVoxel(4 * 8 + 5, 8 + 5, 4 * 8 + 5, BLOCK_DIRT, false));
-  serviceDirtySaveQueue(300000 + 5000);
+  CHECK(serviceAt(300000) && pending_verify.active);
+  CHECK(worldSetVoxel(4 * 8 + 5, 8 + 5, 4 * 8 + 5, BLOCK_GLASS, false));
+  serviceAt(300000 + 5000);
   CHECK((getRingColumn(cx, cz).dirty >> sy) & 1U);
   // 5. Corrupted record on flash: verify fails, chunk stays dirty (will be rewritten).
   freshWorld();
-  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_STONE, false));
+  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_PLANKS, false));
   findDirty(cx, cz, sy);
-  CHECK(serviceDirtySaveQueue(400000) && pending_verify.active);
+  CHECK(serviceAt(400000) && pending_verify.active);
   pending_verify.crc ^= 0xFFFFFFFFu;                // simulate: stored bytes differ from what was written
-  serviceDirtySaveQueue(400000 + 5000);
+  serviceAt(400000 + 5000);
   CHECK((getRingColumn(cx, cz).dirty >> sy) & 1U);
   CHECK(!pending_verify.active);
   // 6. (V63bd) Append fails on a corrupt region log: stage is recorded, saves back off and fail fast, edits stay dirty.
   freshWorld();
   save_backoff_active = false; save_fail_count = 0;
-  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_STONE, false));
+  CHECK(worldSetVoxel(4 * 8 + 1, 8 + 1, 4 * 8 + 1, BLOCK_PLANKS, false));
   findDirty(cx, cz, sy); CHECK(cx >= 0);
   {
     const int32_t gx = (stream_offset_x >> 3) + cx, gz = (stream_offset_z >> 3) + cz;
