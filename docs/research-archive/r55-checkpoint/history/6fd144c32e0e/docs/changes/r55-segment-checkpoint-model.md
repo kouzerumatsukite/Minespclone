@@ -1,0 +1,1 @@
+- 2026-12-23 13:49 WITA (UTC+08:00): model aligned append-only 4 KiB R55 checkpoint segments using actual encoded overlay sizes; compare sorted sparse/dense absolute/relative and byte/bit widths. No new save format or runtime behavior.
