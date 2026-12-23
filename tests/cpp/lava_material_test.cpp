@@ -16,14 +16,14 @@ int main(){
   for(int y=6;y<=9;y++)for(int z=18;z<=21;z++)assert(worldSetVoxel(22,y,z,BLOCK_LAVA));
   player.x=19.5f;player.y=6.0f;player.z=19.5f;player.yaw=0;player.pitch=0;
   int center=VIEW_H/2*SCREEN_W+SCREEN_W/2;unsigned count=0;
-  for(int night=0;night<=1;night++){sky_night_mode=night;for(int m=0;m<5;m++){
+  for(int night=0;night<=1;night++){setSkyNight(night);for(int m=0;m<5;m++){
     renderer_mode=m;vertical_sweep=m==1;if(m>=2){plane_width=16;preparePlaneLanes(plane_width);}
     engineRenderViewport();
     auto px=native_framebuffer[center];
     assert(px==palette_lut[1][30]||px==palette_lut[1][31]);
     if(!m&&!night)for(unsigned i=0;i<SCREEN_W*VIEW_H;i++)if(native_framebuffer[i]==palette_lut[1][30]||native_framebuffer[i]==palette_lut[1][31])++count;
   }
-  }sky_night_mode=false;
+  }setSkyNight(false);
   assert(count>100);
   assert(!strcmp(getBlockName(11),"LAVA"));
   assert(saveFullWorldStateToFlash(true));assert(continueSavedWorld());assert(loadSingleSubChunk(2,0,2));
