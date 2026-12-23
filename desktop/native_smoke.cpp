@@ -1,9 +1,35 @@
 #include "native_platform.h"
 #include "../firmware/minespclone/engine.h"
 
+// All storage opens must be raw bytes, including append and read/write repair.
+static bool binaryRoundTrip() {
+  const char* path = "/native_binary_probe.tmp";
+  const uint8_t bytes[] = {0x00,0x0A,0x0D,0x1A,0xFF,0x0A,0x42};
+  auto f=platformOpen(path,"w");
+  if(!f || platformFileWrite(f,bytes,4,path)!=4 || !platformFinishWrite(f,path)) return false;
+  f=platformOpen(path,"a");
+  if(!f || platformFileSize(f,path)!=4 || platformFileWrite(f,bytes+4,3,path)!=3 || !platformFinishWrite(f,path)) return false;
+  f=platformOpen(path,"r+");
+  if(!f || platformFileSize(f,path)!=sizeof(bytes) || !platformFileSeek(f,1,0,path)) return false;
+  if(platformFileWrite(f,bytes+1,1,path)!=1 || !platformFinishWrite(f,path)) return false;
+  uint8_t got[sizeof(bytes)]={};
+  f=platformOpen(path,"r");
+  if(!f) return false;
+  const bool ok=platformFileSize(f,path)==sizeof(bytes)&&platformFileRead(f,got,sizeof(got),path)==sizeof(got)&&
+                std::memcmp(got,bytes,sizeof(got))==0;
+  platformFileClose(f,path);
+  platformRemove(path);
+  return ok;
+}
+
 int main() {
   std::puts("[D0] Minespclone native smoke test");
   std::filesystem::create_directories("saves");
+  if(!binaryRoundTrip()) {
+    std::fprintf(stderr,"[D0] binary file mode round-trip failed\n");
+    return 8;
+  }
+  std::puts("[D0] binary file mode round-trip PASS");
   setDefaultConfig();
   initTexturesAndPalette();
   fs_ready = true;

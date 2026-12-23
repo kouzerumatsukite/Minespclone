@@ -186,6 +186,7 @@ enum MenuItemId : uint16_t {
   MENU_ITEM_CL_NEAR,                // V64cg: RES_F_NEAR
   MENU_ITEM_CL_BURIED,              // V64cg: RES_F_BURIED
   MENU_ITEM_NEW_WORLD_HEIGHT,
+  MENU_ITEM_DISPLAY_SKY_TIME,
   MENU_ITEM_COUNT  // Keep last so validation covers newly appended items.
 };
 

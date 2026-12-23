@@ -20,6 +20,7 @@ clang++ \
     -Wl,--export=labSaveScene \
     -Wl,--export=labRenderOptions \
     -Wl,--export=labRenderOption \
+    -Wl,--export=labSkyNight \
     -Wl,--export=labSkyClouds \
     -Wl,--export=labHSweepCache \
     -Wl,--export=labPlaneCache \

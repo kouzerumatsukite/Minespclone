@@ -44,7 +44,7 @@ const ORBIT_PITCH_LIMIT=1.5;
 const clampOrbitPitch=p=>Math.max(-ORBIT_PITCH_LIMIT,Math.min(ORBIT_PITCH_LIMIT,p));
 
 // Block colours by block id, the same table as map.html's volumetric view (web/map.js).
-const BLOCK_COLORS=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#eeeef0','#eef7ff','#a3d8ee','#c4e6e8','#346e46'];   // V63hk: 14 glass, 15 cactus
+const BLOCK_COLORS=['#172b45','#43474e','#81868b','#976c45','#71a54d','#d7c38c','#438cc2','#966431','#4e8b43','#a2a2a2','#bd9564','#e85f0f','#eef7ff','#a3d8ee','#c4e6e8','#346e46'];   // V63hk: 14 glass, 15 cactus
 // Voxel faces: normal and shade (top brightest, bottom darkest), as in web/volume_gl.js.
 const VOX_DIRS=[{n:[0,1,0],shade:1},{n:[0,-1,0],shade:.55},{n:[1,0,0],shade:.78},{n:[-1,0,0],shade:.78},{n:[0,0,1],shade:.9},{n:[0,0,-1],shade:.9}];
 const VOX_MAX_FACES=1500000, VOX_PULL_MS=500;

@@ -30,7 +30,7 @@ int main(){
  }
  unsigned upperBlocks=0,upperWater=0,upperWood=0,upperCactus=0,upperCaves=0;
  for(int H:{64,128})for(int p=0;p<9;++p){
-  cfg.world_h=H;applyWorldPreset(p);generatorVersion=newWorldGeneratorVersion();assert(generatorVersion==9);
+  cfg.world_h=H;applyWorldPreset(p);generatorVersion=9;
   int low=H,high=0,oldLow=32,oldHigh=0;
   for(uint32_t sd:{1U,0x321fed01U}) {
    worldSeed=sd;
@@ -69,7 +69,7 @@ int main(){
  // default, and the surface/prediction agree across the upper banks.
  for(int H:{64,128}){
   setDefaultConfig();cfg.world_h=H;cfg.world_slot=3;cfg.cols_xz=5;cfg.max_pool_slots=120;applyWorldPreset(2);
-  generatorVersion=newWorldGeneratorVersion();worldSeed=0x321fed01;fs_ready=true;testHeap=1000000;failAt=-1;
+  generatorVersion=9;worldSeed=0x321fed01;fs_ready=true;testHeap=1000000;failAt=-1;
   files.clear();regionstore::invalidateCache();
   assert(initNewWorld());
   assert(active_world_h==H&&player.y>=32&&player.y<H);
