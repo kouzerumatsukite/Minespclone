@@ -1436,18 +1436,28 @@ static void worldGenCommit(const char *source) {
 #endif
 
 static bool world_ignore_stored_regions = false;
-static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source);
-static LoadResult loadSubChunkResult(int cx, int sy, int cz, const char *request_source = "stream") {
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+#include "r55_live_batch.h"
+#define R55_LIVE_PARAM , R55LiveRecord* prefetched
+#define R55_LIVE_DEFAULT , R55LiveRecord* prefetched=nullptr
+#define R55_LIVE_ARG , prefetched
+#else
+#define R55_LIVE_PARAM
+#define R55_LIVE_DEFAULT
+#define R55_LIVE_ARG
+#endif
+static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source R55_LIVE_PARAM);
+static LoadResult loadSubChunkResult(int cx, int sy, int cz, const char *request_source = "stream" R55_LIVE_DEFAULT) {
 #ifdef MINESPCLONE_STREAM_STATS_ON
   g_probe_heap_before = worldFreeHeap();
-  const LoadResult r = loadSubChunkResultImpl(cx, sy, cz, request_source);
+  const LoadResult r = loadSubChunkResultImpl(cx, sy, cz, request_source R55_LIVE_ARG);
   worldLoadProbe();
   return r;
 #else
-  return loadSubChunkResultImpl(cx, sy, cz, request_source);
+  return loadSubChunkResultImpl(cx, sy, cz, request_source R55_LIVE_ARG);
 #endif
 }
-static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source) {
+static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *request_source R55_LIVE_PARAM) {
   ChunkColumn &col = getRingColumn(cx, cz);
   const SubChunkResidency prior = chunkSubChunkResidency(col, sy);
   if (prior == SUBCHUNK_RESIDENT_EMPTY || prior == SUBCHUNK_RESIDENT_DATA) return LOAD_OK;
@@ -1460,7 +1470,15 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
   const uint32_t loadStarted=platformMicros();
   regionstore::ScanInfo scanInfo={};
   if (fs_ready && !world_ignore_stored_regions) {
-    uint8_t raw[256];int status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
+    uint8_t raw[256];int status;
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+    if(prefetched){
+      status=prefetched->status;scanInfo=prefetched->info;
+      if(status==regionstore::SCAN_FOUND)memcpy(raw,prefetched->raw,256);
+      prefetched->status=-1; ++r55_live_stats.used;
+    }else
+#endif
+    status=readStoredSubchunk(cx,sy,cz,raw,&scanInfo);
 #ifdef MINESPCLONE_STREAM_STATS_ON
     worldLoadProbe(); // right after the storage read returned (file closed, logging not yet done)
 #endif
@@ -1553,6 +1571,9 @@ static LoadResult loadSubChunkResultImpl(int cx, int sy, int cz, const char *req
   return worldCommitGenerated(col, cx, sy, cz, gx, gz, staged, request_source, loadStarted);
 }
 
+#undef R55_LIVE_PARAM
+#undef R55_LIVE_DEFAULT
+#undef R55_LIVE_ARG
 // Boolean view for callers that only need success/failure (spawn preload).
 static bool loadSingleSubChunk(int cx, int sy, int cz, const char *request_source = "stream") {
   return loadSubChunkResult(cx, sy, cz, request_source) == LOAD_OK;
@@ -2008,6 +2029,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
   if (stream_order_view) streamOrderPrepare(order, pcx, pcz);
   const bool view_evict = stream_order_view && (res_features & RES_F_EVICT_VIEW);   // V64i
 
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+  R55LivePair livePair;
+#endif
   const uint32_t tick_t0 = platformMicros();
   resEvictedTick(worldNowMs());   // V64aw: a new tick; turn the evicted-lately halves when due
   for (int step = 0; step < max_loads_per_tick; step++) {
@@ -2020,6 +2044,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     // Slow retry lane: at most ONE failed chunk per retry interval, so failures cost the scheduler
     // a bounded, tiny share of the per-tick budget no matter how many chunks are failing.
     if (world_fail_count && retry_budget > 0 && (int32_t)(worldNowMs() - world_retry_next_ms) >= 0) {
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+      livePair.clear(); // retry may change the scheduler/storage state
+#endif
       --retry_budget;
       STREAM_STAT(steps_total); STREAM_STAT(steps_retry);
       streamRetryOneFailed(pcx, psy, pcz, request_source);
@@ -2031,6 +2058,14 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     int best_d2 = 0x7FFFFFFF;
     int best_cx = -1, best_sy = -1, best_cz = -1;
     uint8_t best_class = RES_CLASS_REST;
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+    // The default 15-ms budget remains untouched. Multi-read work is only
+    // tested in the explicit unlimited-budget mode.
+    const bool planPair=!budget_us&&step+1<max_loads_per_tick&&((step+1)&15)!=0&&
+                        !livePair.records&&R55LivePair::allowed();
+    uint32_t next_key=0xFFFFFFFFUL;
+    int next_cx=-1,next_sy=-1,next_cz=-1;
+#endif
 
     for (int cz = 0; cz < active_cols_xz; cz++) {
       for (int cx = 0; cx < active_cols_xz; cx++) {
@@ -2046,10 +2081,17 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
             // V64h: prefetch (view cone or rest) does not bring back what a full pool gave up moments ago (V64aw:
             // 1..2 s, from a bitmap over the window). V64aw: ray demand skips what this tick evicted; only the bubble
             // never waits. Stops evict / reload ping-pong when the view asks for more than the pool holds.
-            if (key < best_key && k > RES_CLASS_BUBBLE && stream_order_view &&
+            if ((key < best_key
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+                 || (planPair && key < next_key)
+#endif
+                ) && k > RES_CLASS_BUBBLE && stream_order_view &&
                 (k == RES_CLASS_DEMAND ? (res_features & RES_F_SWAP) && resEvictedLately(cx, sy, cz, true)
                                        : (res_features & RES_F_COOLDOWN) && resEvictedLately(cx, sy, cz, false))) continue;
             if (key < best_key) {
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+              if(planPair){next_key=best_key;next_cx=best_cx;next_sy=best_sy;next_cz=best_cz;}
+#endif
               best_key = key;
               best_d2 = d2;
               best_class = k;
@@ -2057,6 +2099,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
               best_sy = sy;
               best_cz = cz;
             }
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+            else if(planPair && key < next_key){next_key=key;next_cx=cx;next_sy=sy;next_cz=cz;}
+#endif
           }
         }
       }
@@ -2067,6 +2112,9 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     // Emergency pool check: only evict the farthest sub-chunk if free slots hit the reserve floor
     int free_count = poolFreeCount();
     if (free_count <= EMERGENCY_MIN_FREE_SLOTS && !world_inline_pool_enabled && !(worldHalfCodecEnabled() && poolHalfFree())) {
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+      livePair.clear(); // eviction can save dirty records
+#endif
       const bool evicted = view_evict
         ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "pool-reserve", request_source)   // V64e (R4)
         : evictFarthestSubChunk(pcx, psy, pcz, best_d2, "pool-reserve", request_source);
@@ -2084,7 +2132,18 @@ static void update3DChunkStreamingImpl(int max_loads_per_tick, const char *reque
     const char *load_source = request_source;
     if (stream_order_view && best_class != RES_CLASS_BUBBLE && request_source && strcmp(request_source, "physics") == 0)
       load_source = "physics-ahead";
+#ifdef MINESPCLONE_R55_LIVE_BATCH
+    R55LiveRecord* prefetched=livePair.take(best_cx,best_sy,best_cz);
+    if(!prefetched && planPair && next_cx>=0 &&
+       livePair.prepare(best_cx,best_sy,best_cz,next_cx,next_sy,next_cz))
+      prefetched=livePair.take(best_cx,best_sy,best_cz);
+    LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source,prefetched);
+    if(result!=LOAD_OK||(livePair.records && livePair.records[0].status<0 && livePair.records[1].status<0))livePair.clear();
+    // Do not use a second result if generation/selection changes the
+    // actual winner. The next scheduler pass must select it again.
+#else
     LoadResult result = loadSubChunkResult(best_cx, best_sy, best_cz, load_source);
+#endif
     if (result == LOAD_POOL_FULL) {
       // Only a genuine pool shortage may evict (strictly farther than this candidate).
       if (view_evict ? evictForLoad(order, pcx, psy, pcz, best_class, best_d2, "load-fallback", request_source)
