@@ -66,7 +66,13 @@ static inline PlatformFile platformOpen(const char* path, const char* mode) {
   std::error_code ec;
   if (mode && (mode[0] == 'w' || mode[0] == 'a'))
     std::filesystem::create_directories(p.parent_path(), ec);
-  f.fp = std::fopen(p.string().c_str(), mode);
+  // The shared storage API uses LittleFS-style modes ("r", "w", "a", "r+")
+  // for byte records. Windows CRT text mode translates 0x0A to CRLF on
+  // write and treats 0x1A as EOF on read. All offsets and lengths are bytes.
+  if (!mode || !*mode) return f;
+  std::string binary_mode(mode);
+  if (binary_mode.find('b') == std::string::npos) binary_mode += 'b';
+  f.fp = std::fopen(p.string().c_str(), binary_mode.c_str());
   return f;
 }
 static inline size_t platformFileWrite(PlatformFile& f, const uint8_t* data, size_t len, const char* = nullptr) {
