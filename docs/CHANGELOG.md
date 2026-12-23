@@ -1,3 +1,8 @@
+# V64di — H-Sweep history tests for native, WASM and taller worlds
+**Timestamp:** 2026-12-23 09:36 WITA (UTC+08:00)
+New tests render H-Sweep with warm shared history and again cold after edits, slot reuse, window shifts and world switches, and require identical frames (native device and browser builds, and the WASM engine); 64/128-block worlds run once the engine accepts them. Tests only; renderer unchanged.
+Details: [V64di_hsweep-stale-tests.md](version_history/V64di_hsweep-stale-tests.md)
+
 # V64dh — Remote and Flasher page headers match the shared theme
 **Timestamp:** 2026-12-23 09:32 WITA (UTC+08:00)
 web/remote.html and web/flasher.html headers; remote.html header used unstyled top-bar/brand classes; now uses the shared topbar/title-group markup like the other pages. Both pages also drop their max-width cap and fill the window. Checked in a headless browser screenshot only.

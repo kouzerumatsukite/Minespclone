@@ -1,7 +1,7 @@
----
-title: H-Sweep history tests for native, WASM and taller worlds
-summary: New tests render H-Sweep with warm shared history and again cold after edits, slot reuse, window shifts and world switches, and require identical frames (native device and browser builds, and the WASM engine); 64/128-block worlds run once the engine accepts them. Tests only; renderer unchanged.
----
+# V64di — H-Sweep history tests for native, WASM and taller worlds
+
+**Timestamp:** 2026-12-23 09:36 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Follow-up to issue #160, which found no path for the shared H-Sweep history from #155 to return stale terrain. These tests keep that check in CI and extend it to the WASM engine and to taller worlds.
 
 - `tests/cpp/hsweep_stale_device_test.cpp` (firmware configuration) and `tests/cpp/hsweep_stale_browser_test.cpp` (`ENGINE_BROWSER_LIMITS`, Render Lab 64-shared mode) share `tests/cpp/hsweep_stale_cache.h`. Each frame is rendered with warm history, then cold after `hsInvalidateAll()`; pixels, the first-unknown bitmap, touched slots and hole counts must match. Between frames the test edits voxels, rewrites whole subchunks (binary / inline / packed transitions), edits records that sit in the shared history (including binary records rewritten in place), unloads and streams subchunks, shifts the window, climbs above and below the terrain and toggles binary/inline storage, with 24/128 ray steps, Fog, Unknown chunks Fog, interlace and clouds. Nine worlds per height run back to back with small pools (slot reuse across evictions and worlds, no manual history clear).
