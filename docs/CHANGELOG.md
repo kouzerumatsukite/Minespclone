@@ -1,3 +1,8 @@
+# V64do — Keep night shading within ESP8266 Arduino IRAM
+**Timestamp:** 2026-12-23 11:51 WITA (UTC+08:00)
+Precompute day/night palette on mode changes and keep the shared cloud fade lookup in flash on the tight Arduino ESP8266 target; preserve night rendering and lava brightness.
+Details: [V64do_night-iram.md](version_history/V64do_night-iram.md)
+
 # V64dn — Lava terrain and selectable night rendering
 **Timestamp:** 2026-12-23 11:17 WITA (UTC+08:00)
 Reuse voxel ID 11 as lava, add deterministic underground chambers via generator V10, and choose Day/Night without extra per-voxel lighting memory.
