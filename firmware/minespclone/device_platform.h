@@ -261,7 +261,7 @@ static inline void displayReclaimOledPins() {
 // the OLED is not on those pins nothing switched it back, so USB serial input was dead (menu keys, $K: remote packets)
 // while serial output kept working. Put GPIO3 back on U0RXD (IO_MUX offset 0x14, function 0) unless I2S owns it.
 static inline void displayRestoreSerialRx() {
-#if defined(ARDUINO_ARCH_ESP8266)
+#if defined(ARDUINO_ARCH_ESP8266) && defined(__XTENSA__)   // desktop/WASM shims define ESP8266 too: only real hardware has this register
   *(volatile uint32_t*)(0x60000800u + 0x14u) = 0u;
 #endif
 }
