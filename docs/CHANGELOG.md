@@ -1,3 +1,8 @@
+# V64dj — Bring DEVELOPMENT.md status up to main
+**Timestamp:** 2026-12-23 09:39 WITA (UTC+08:00)
+DEVELOPMENT.md's Hardware line, section 1, validation board, priorities and test notes now match main (V64dg); docs only.
+Details: [V64dj_development-status-refresh.md](version_history/V64dj_development-status-refresh.md)
+
 # V64di — H-Sweep history tests for native, WASM and taller worlds
 **Timestamp:** 2026-12-23 09:36 WITA (UTC+08:00)
 New tests render H-Sweep with warm shared history and again cold after edits, slot reuse, window shifts and world switches, and require identical frames (native device and browser builds, and the WASM engine); 64/128-block worlds run once the engine accepts them. Tests only; renderer unchanged.
