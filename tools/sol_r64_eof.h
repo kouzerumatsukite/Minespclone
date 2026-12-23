@@ -179,7 +179,11 @@ struct Store {
   auto f=measuredOpen(path,"r+");
   if(!f)return false;
   bool ok=opened||recover(f);
-  if(ok&&measuredSize(f)!=latest.end)ok=platformFileTruncate(f,latest.end,path);
+  if(ok){ // trim a torn suffix only. A file shorter than expected is damage, never extended or rewritten
+   const size_t length=measuredSize(f);
+   if(length>latest.end)ok=platformFileTruncate(f,latest.end,path);
+   else if(length<latest.end)ok=false;
+  }
   if(ok)ok=appendTxn(f,key,raw);
   const bool synced=measuredFinish(f);
   if(!ok||!synced){cold();return false;}
@@ -188,6 +192,7 @@ struct Store {
  bool compact(const char* path){
   if(!scratch)return false;
   char temp[96],bak[96];side(temp,path,".tmp");side(bak,path,".bak");
+  if(!measuredExists(path))return !measuredExists(bak); // never created: nothing to compact, like R55
   auto src=measuredOpen(path,"r");
   if(!src)return false;
   cold();
