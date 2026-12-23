@@ -2028,6 +2028,10 @@ static void PLANE_ATTR renderPlaneSweepSoA(int32_t ox,int32_t oy,int32_t oz,
 #endif
 }
 
+#ifndef PLANE_OCC_CACHE_DEFAULT
+#define PLANE_OCC_CACHE_DEFAULT 1
+#endif
+static bool plane_occ_cache_on=PLANE_OCC_CACHE_DEFAULT;   // EXPERIMENT #153: runtime switch so tests can diff on/off
 template<bool Jump,unsigned N>
 static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
     int32_t fx,int32_t fy,int32_t fz,int32_t rx,int32_t rz,
@@ -2037,6 +2041,10 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
   PlaneLane *lanes=plane_lanesAoS;
 
   PlaneCacheWord cache[8];
+  // EXPERIMENT (#153, Claude continuing for Terra): frame-local 64-entry direct-mapped cache of the 8-bit
+  // vertical occupancy of one (x,z,y>>3) column. A set bit proves the voxel occupied and skips the hierarchy.
+  uint32_t occKey[64]; uint8_t occVal[64];
+  for(int i=0;i<64;++i) occKey[i]=0xffffffffU;
 #if defined(ENGINE_BROWSER_LIMITS)
   const bool carry=N<4 && width<SCREEN_W;
 #endif
@@ -2193,7 +2201,14 @@ static void PLANE_ATTR renderPlaneSweepAoS(int32_t ox,int32_t oy,int32_t oz,
                   residentRecord=(col->nonempty_mask&(1U<<(y>>3)))!=0;
                   LAB_COUNT(3);
                   if(residentRecord && !chunkInline(*col,y>>3) && col->slot_idx[y>>3]!=resLast) {resLast=col->slot_idx[y>>3]; resTouchSlot(resLast);}
-                  const int size=residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
+                  bool provenOcc=false;
+                  if(residentRecord && plane_occ_cache_on) {
+                    const uint32_t ok=((uint32_t)x<<20)^((uint32_t)z<<8)^(uint32_t)(y>>3);
+                    const unsigned oi=((x*5)^(z*3)^(y>>3))&63;
+                    if(occKey[oi]!=ok) {occKey[oi]=ok;occVal[oi]=chunkVertical(*col,y>>3,lx,lz);}
+                    provenOcc=(occVal[oi]>>(y&7))&1;
+                  }
+                  const int size=provenOcc?0:residentRecord?hddaChunkEmptySize(*col,y>>3,lx,ly,lz):8;
                   LAB_PLANE_TRACE_EVENT(13,x,y,z,a.t,size,a.t,0);
                   PROF(++prof.size[size]);
                   if(size) {emptySize=size;emptyX=x&~(size-1);emptyY=y&~(size-1);emptyZ=z&~(size-1);empty=true;emptyUnknown=!residentRecord && resColumnUnknown(*col,y>>3);}
