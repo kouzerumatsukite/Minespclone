@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="theme.css">
 <style>
   .rc-wrap {
-    max-width: 1120px;
+    max-width: none;
     width: 100%;
     margin: 0 auto;
     padding: 16px 20px 28px;
@@ -272,12 +272,17 @@
 </style>
 </head>
 <body>
-<header class="top-bar">
-  <div class="brand">
-    <h1>Minespclone</h1>
-    <span class="sub">Remote Control (WebSocket + Web Serial)</span>
+
+
+<div class="rc-wrap">
+<header class="topbar">
+  <div class="title-group">
+    <div class="title-row">
+      <h1>Minespclone<span class="badge">Remote</span></h1>
+    </div>
+    <p>Remote Control (WebSocket + Web Serial)</p>
   </div>
-  <nav>
+  <nav aria-label="Primary">
     <a class="nav-link" href="home.html">Home</a>
     <a class="nav-link" href="simulator.html">Simulator</a>
     <a class="nav-link" href="emulator.html">Emulator</a>
@@ -288,8 +293,6 @@
     <a class="nav-link" href="doc.html">Docs</a>
   </nav>
 </header>
-
-<div class="rc-wrap">
   <section class="rc-card rc-conn-bar">
     <div class="rc-group">
       <div class="rc-seg" role="tablist" aria-label="Transport mode">
