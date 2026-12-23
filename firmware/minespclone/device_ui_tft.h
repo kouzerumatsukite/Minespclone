@@ -497,11 +497,21 @@ static __attribute__((noinline)) void menuTftHeader(const char* title, const cha
   // Use the larger Nx8 font for the title; page text and all other TFT
   // menu elements retain the default Nx7 font. Nx8 title widths fit the
   // 94-pixel title lane beside the page indicator.
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_TITLE);
-  menuFontDrawTft(title, 4, 4, TFT_CYAN, headerBg, 4, SCREEN_W - 30,
-                  &font_kouzuNx8);
-  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PAGE);
+  // VNEXT: the title lane ends just before the page text (it was a fixed SCREEN_W-30, which cut the last
+  // letter of 5-character versions such as "V64dr"). If it still does not fit, double spaces collapse to one.
   const int pageWidth = menuFontWidth(pageText);
+  const int titleRight = SCREEN_W - pageWidth - 6;
+  char fitTitle[32];
+  platformSnprintf(fitTitle, sizeof(fitTitle), "%s", title);
+  font_load(&font_kouzuNx8, 1);
+  if (4 + font_width(fitTitle) > titleRight) {
+    char* w = fitTitle;
+    for (char* r = fitTitle; *r; ++r) if (!(*r == ' ' && r > fitTitle && r[-1] == ' ')) *w++ = *r;
+    *w = 0;
+  }
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_TITLE);
+  menuFontDrawTft(fitTitle, 4, 4, TFT_CYAN, headerBg, 4, titleRight, &font_kouzuNx8);
+  MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER_PAGE);
   menuFontDrawTft(pageText, SCREEN_W - pageWidth - 4, 4, TFT_LIGHTGREY,
                   headerBg, SCREEN_W - pageWidth - 4, SCREEN_W - 2);
 }
