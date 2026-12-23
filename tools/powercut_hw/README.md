@@ -32,7 +32,7 @@ The first serial line comes from code in RAM, before anything runs from flash:
 ```
 - `flash contents WRONG, wrong sectors: 0x1a000`: that part of the image is not in flash. Flash again; if the same sector returns, it is bad, so use another board.
 - `ROM clock WRONG`: the contents are right but the chip cannot fetch them.
-- `40 MHz` / `80 MHz WRONG`: information only. The test runs at the ROM's clock (about 20 MHz). `80 MHz` is what nosdk8266 and nonos8266 write for `FLASH_MHZ=80` (SPI0 CLOCK only). The next two also set IO_MUX bit 8 (0x60000800), which Espressif's `esp_spi_flash_init()` sets for 80 MHz. On the owner's board (2026-12-24) the first one read about 99.8 % of the words wrong and 40 MHz was fine; the other two have not run on a board yet.
+- `40 MHz` / `80 MHz WRONG`: information only. The test runs at the ROM's clock (about 20 MHz). `80 MHz` is what nosdk8266 and nonos8266 write for `FLASH_MHZ=80` (SPI0 CLOCK only). The next two also set IO_MUX bit 8 (0x60000800), which Espressif's `esp_spi_flash_init()` sets for 80 MHz. On the owner's board (2026-12-24) the first one read about 99.7 % of the words wrong and 40 MHz was fine; the other two have not run on a board yet.
 
 The board stops after either of the first two. The V64du image had no check and ran the flash at 80 MHz (the nosdk8266 default, never confirmed on a board). It died on the owner's board with `Fatal exception (0)`, `epc1=0x4021a348`, the first instruction of `setup()`.
 
