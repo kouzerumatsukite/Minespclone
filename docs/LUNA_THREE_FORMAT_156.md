@@ -26,29 +26,29 @@ Layouts: **R55** (a3af8cbc, 4 banks per 128 blocks), **R64S** sorted whole-regio
 
 ## Full 4,096-edit interleaved trace (ms, p50 / p95 / worst)
 
-| phase | R55 | R64S | R6B2_8 | R6B2_16 |
-|---|---:|---:|---:|---:|
-| hills_build | 10.29 / 34.57 / 43.58 | 18.94 / 25.26 / 29.26 | 28.98 / 39.05 / 43.06 | 28.74 / 37.75 / 40.82 |
-| hills_cold_one | 11.38 / 11.99 / 11.99 | 12.12 / 12.25 / 12.25 | 4.98 / 5.38 / 5.38 | 5.45 / 6.41 / 6.41 |
-| hills_cold_four | 44.50 / 44.72 / 44.72 | 18.69 / 18.78 / 18.78 | 19.37 / 19.46 / 19.46 | 22.01 / 22.11 / 22.11 |
-| hills_warm | 10.36 / 11.99 / 11.99 | 2.16 / 2.27 / 2.29 | 4.77 / 5.16 / 5.16 | 5.23 / 6.20 / 6.20 |
-| interleaved_4096 | 33.93 / 62.77 / 84.82 | 19.35 / 25.81 / 30.52 | 604.27 / 1308.17 / 1411.59 | 540.57 / 1193.67 / 1274.99 |
-| long_cold_one | 53.37 / 64.17 / 64.17 | 296.93 / 297.11 / 297.11 | 6.21 / 7.26 / 7.26 | 6.54 / 8.64 / 8.64 |
-| long_cold_four | 209.66 / 209.75 / 209.75 | 303.70 / 303.90 / 303.90 | 24.74 / 24.98 / 24.98 | 27.32 / 27.51 / 27.51 |
-| compact_first | 3888.35 / 3888.35 / 3888.35 | 2213.56 / 2213.56 / 2213.56 | 888.95 / 888.95 / 888.95 | 883.54 / 883.54 / 883.54 |
-| compact_cold_one | 18.62 / 20.14 / 20.14 | 7.37 / 7.54 / 7.54 | 7.01 / 7.18 / 7.18 | 7.06 / 7.35 / 7.35 |
-| restart_cold_one | 20.38 / 21.96 / 21.96 | 8.51 / 8.68 / 8.68 | 7.75 / 7.92 / 7.92 | 7.81 / 8.09 / 8.09 |
+| phase | R55 | R64S | R6B1 | R6B2_8 | R6B2_16 |
+|---|---:|---:|---:|---:|---:|
+| hills_build | 10.29 / 34.57 / 43.58 | 18.94 / 25.26 / 29.26 | 35.24 / 61.14 / 68.88 | 28.98 / 39.05 / 43.06 | 28.74 / 37.75 / 40.82 |
+| hills_cold_one | 11.38 / 11.99 / 11.99 | 12.12 / 12.25 / 12.25 | 4.69 / 4.98 / 4.98 | 4.98 / 5.38 / 5.38 | 5.45 / 6.41 / 6.41 |
+| hills_cold_four | 44.50 / 44.72 / 44.72 | 18.69 / 18.78 / 18.78 | 18.18 / 18.28 / 18.28 | 19.37 / 19.46 / 19.46 | 22.01 / 22.11 / 22.11 |
+| hills_warm | 10.36 / 11.99 / 11.99 | 2.16 / 2.27 / 2.29 | 4.43 / 4.65 / 4.73 | 4.77 / 5.16 / 5.16 | 5.23 / 6.20 / 6.20 |
+| interleaved_4096 | 33.93 / 62.77 / 84.82 | 19.35 / 25.81 / 30.52 | 1465.39 / 2964.97 / 3140.94 | 604.27 / 1308.17 / 1411.59 | 540.57 / 1193.67 / 1274.99 |
+| long_cold_one | 53.37 / 64.17 / 64.17 | 296.93 / 297.11 / 297.11 | 5.69 / 5.78 / 5.78 | 6.21 / 7.26 / 7.26 | 6.54 / 8.64 / 8.64 |
+| long_cold_four | 209.66 / 209.75 / 209.75 | 303.70 / 303.90 / 303.90 | 21.52 / 21.71 / 21.71 | 24.74 / 24.98 / 24.98 | 27.32 / 27.51 / 27.51 |
+| compact_first | 3888.35 / 3888.35 / 3888.35 | 2213.56 / 2213.56 / 2213.56 | 921.26 / 921.26 / 921.26 | 888.95 / 888.95 / 888.95 | 883.54 / 883.54 / 883.54 |
+| compact_cold_one | 18.62 / 20.14 / 20.14 | 7.37 / 7.54 / 7.54 | 7.14 / 7.31 / 7.31 | 7.01 / 7.18 / 7.18 | 7.06 / 7.35 / 7.35 |
+| restart_cold_one | 20.38 / 21.96 / 21.96 | 8.51 / 8.68 / 8.68 | 7.88 / 8.05 / 8.05 | 7.75 / 7.92 / 7.92 | 7.81 / 8.09 / 8.09 |
 
-R6B1 4,096 is appended to `luna_156_4096.csv` when its run completes (see the issue thread).
+All five layouts completed 4,096 edits and passed the separate reboot verification.
 
-Raw counters, heap and stack are in the CSVs. Key 4,096-edit counters (interleaved phase): R55 40,200 block programs / 4,424 erases; R64S 40,178 / 4,425; R6B2/8 3,349,318 / 213,173; R6B2/16 3,010,096 / 191,927.
+Raw counters, heap and stack are in the CSVs. Key 4,096-edit counters (interleaved phase): R55 40,200 block programs / 4,424 erases; R64S 40,178 / 4,425; R6B1 7,960,984 / 501,385; R6B2/8 3,349,318 / 213,173; R6B2/16 3,010,096 / 191,927.
 
 ## Findings
 
-- Bank-local lookups win cold reads: one-key cold read 5.0 ms (R6B2/8) vs 11.4 ms (R55) and 12.1 ms (R64S) on the sparse Hills set. After the 4,096-edit log it is 6.2 ms vs 53 ms (R55) and **297 ms (R64S)**. R64S scans the whole 128-block log for each cold lookup (67,584 records scanned over 16 lookups), so it needs a checkpoint or locator to scale.
-- Bank-local durable edits cost far more: p50 604 ms (R6B2/8) and 541 ms (R6B2/16) vs 34 ms (R55) and 19 ms (R64S), with p95 above 1.2 s. Block programs are about 83x and 75x R55, erases about 48x and 43x. Two file syncs per edit vs one. The emulator charges no program/erase time, so real flash would be worse.
+- Bank-local lookups win cold reads: one-key cold read 5.0 ms (R6B2/8), 4.5 ms (R6B1) vs 11.4 ms (R55) and 12.1 ms (R64S) on the sparse Hills set. After the 4,096-edit log it is 5.7 ms (R6B1), 6.2 ms (R6B2/8) vs 53 ms (R55) and **297 ms (R64S)**. R64S scans the whole 128-block log for each cold lookup (67,584 records scanned over 16 lookups), so it needs a checkpoint or locator to scale.
+- Bank-local durable edits cost far more: p50 1,465 ms (R6B1), 604 ms (R6B2/8) and 541 ms (R6B2/16) vs 34 ms (R55) and 19 ms (R64S), with p95 above 1.2 s. Block programs are about 198x (R6B1), 83x and 75x R55, erases about 113x, 48x and 43x. Two file syncs per edit vs one. The emulator charges no program/erase time, so real flash would be worse.
 - R64S has the flattest edit latency (19.4 ms p50, 25.8 ms p95) and best warm lookup (2.2 ms), and the fastest restart among non-banked formats after compaction, but the worst cold read once a long log exists.
-- Compaction: R55 3.89 s, R64S 2.21 s, R6B2 0.89 s (one sample each).
+- Compaction: R55 3.89 s, R64S 2.21 s, R6B1/R6B2 0.88-0.92 s (one sample each).
 - Budget: R55 cache is 664 B (2 entries). R64S allocates 1,144 B of index at two entries (824 B live after churn) and R6B2/R6B1 store plus scratch is 1,252 / 1,240 B with a modeled working peak of 2,212 / 2,112 B. **All R64 variants exceed the 664 B reference budget** (the 1,536 B ceiling from #152 is respected). Total-RAM equal-peak runs remain open.
 - Heap low-water mark falls from about 67.4 KB at 512 edits to about 53.1 KB at 4,096 edits for every layout including R55, so it is a harness or allocator trend not a layout cost.
 
