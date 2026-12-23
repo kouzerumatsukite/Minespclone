@@ -1,3 +1,8 @@
+# V64dl — Enable exact binary, inline and full surface storage by default
+**Timestamp:** 2026-12-23 10:26 WITA (UTC+08:00)
+Default new allocations to lossless full surface and sparse exceptions, ordinary binary and zero-pool-byte inline slabs; keep independent console controls and unchanged R55 saves.
+Details: [V64dl_exact-storage-defaults.md](version_history/V64dl_exact-storage-defaults.md)
+
 # V64dk — Opt-in exact 120 B surface and sparse exceptions
 **Timestamp:** 2026-12-23 10:12 WITA (UTC+08:00)
 Extends the live binary half-slot with lossless surface and ordinary sparse exceptions, preserving R55, allocator ownership and existing defaults.

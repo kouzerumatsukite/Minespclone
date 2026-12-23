@@ -2,7 +2,7 @@
 
 CutieDot, 2026-12-22 15:48 WITA (UTC+08:00). Draft experiment from main V64cx,
 `1ffbe7d13343e923faacc2d46e7e7af6e72eaed1`. Independent of the world-height,
-R64 and visibility approximation experiments. **Initially disabled by default; VNEXT enables full surface, binary and inline by default.**
+R64 and visibility approximation experiments. **Initially disabled by default; V64dl enables full surface, binary and inline by default.**
 
 ## Representation and policy
 

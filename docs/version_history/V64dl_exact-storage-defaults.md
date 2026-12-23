@@ -1,7 +1,7 @@
----
-title: Enable exact binary, inline and full surface storage by default
-summary: Default new allocations to lossless full surface and sparse exceptions, ordinary binary and zero-pool-byte inline slabs; keep independent console controls and unchanged R55 saves.
----
+# V64dl — Enable exact binary, inline and full surface storage by default
+
+**Timestamp:** 2026-12-23 10:26 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Requested by Kouzy, 2026-12-23 10:19–10:20 WITA (UTC+08:00), following the V64dk NoSDK benchmark.
 
 All three exact storage tiers now default on. `/set chunks surface off|0|3|full`, `/set chunks binary true|false`, and `/set chunks inline true|false` remain runtime controls; to allocate only packed/extended, disable all three. Existing records remain readable and are not forcibly reclassified. No changes to the saved voxel format, configuration layout or capacity rules.
