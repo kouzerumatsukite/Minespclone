@@ -8,6 +8,7 @@
 #include "powercut_platform.h"
 #include "device_diagnostics.h"
 #include "../../firmware/minespclone/engine.h"
+#include "../../firmware/minespclone/firmware_version.h"
 
 #include <stdarg.h>
 static int pcPrintf(const char* fmt,...){
@@ -17,7 +18,7 @@ static int pcPrintf(const char* fmt,...){
 }
 #define printf pcPrintf
 #ifndef PC_PLANT
-#define PC_PLANT 0            // 0 normal; 1 lose an acknowledged R6E1 edit; 2 lose an acknowledged R55 edit
+#define PC_PLANT 0            // 0 normal; 1 lose an acknowledged R55 edit; 2 lose an acknowledged R6E1 edit
 #endif
 #ifndef PC_PLANT_FROM
 #define PC_PLANT_FROM 40
@@ -201,6 +202,16 @@ static uint32_t fileSize(const char* p){
   PlatformFile f=platformOpen(p,"r");if(!f)return 0;
   const uint32_t n=uint32_t(platformFileSize(f,p));platformFileClose(f,p);return n;
 }
+// First edit >= PC_PLANT_FROM whose key is not edited again within the next 400 edits, so the loss stays visible.
+static uint32_t plantEdit(unsigned s){
+  static uint32_t cache[2]={0,0};
+  if(cache[s])return cache[s];
+  for(uint32_t e=PC_PLANT_FROM;;++e){
+    bool reused=false;const unsigned k=keyOf(s,e);
+    for(uint32_t m=e+1;m<=e+400&&!reused;++m)reused=keyOf(s,m)==k;
+    if(!reused){cache[s]=e;return e;}
+  }
+}
 static void plantTruncate(unsigned s,unsigned L,uint32_t size){
   char p[96],d[96];unsigned k;keyPath(s,L,p,k);
   const char* target=p;
@@ -300,7 +311,7 @@ static void wipeAndRestart(){
 
 extern "C" void setup(){
   pinMode(2,OUTPUT);pinMode(16,OUTPUT);led(false);
-  printf("\n[PC] power-cut test V1 R55+R6E1 plant=%d. Uses flash 0x200000-0x3F9FFF; first boot erases the stored world.\n",(int)PC_PLANT);
+  printf("\n[PC] power-cut test V1, engine " MINESPCLONE_VERSION ", R55 (production regionstore) + R6E1 (5ee25b5) plant=%d. Uses flash 0x200000-0x3F9FFF; first boot erases the stored world.\n",(int)PC_PLANT);
   const uint32_t t0=millis();
   const bool haveOracle=oracle::load();
   bool firstBoot=false;
@@ -365,7 +376,7 @@ extern "C" void setup(){
       if(s==0)regionstore::variant(d,p,"_dirty.r55");
       const uint32_t before=fileSize(s==0?d:p);
       if(!writeKey(s,L,raw)){Verdict v;v.pass=false;v.store=s;v.key=L;v.code=F_REFUSED;v.expectedN=e;latchFail(v);}
-      if(PC_PLANT==int(s)+1&&e>=PC_PLANT_FROM&&e<PC_PLANT_FROM+1){
+      if(PC_PLANT==int(s)+1&&e==plantEdit(s)){
         // Planted fault: the store acknowledged, then the edit disappears behind its back.
         plantTruncate(s,L,before);
         printf("[PC] PLANTED fault: edit %u of %s dropped after acknowledgement\n",(unsigned)e,NAME[s]);
@@ -373,7 +384,7 @@ extern "C" void setup(){
       n[s]=e;dirty[s]|=fileOf(s,L);
       oracle::set(oracle::ID_ACK0+s,e);
       if(oracle::ioError){Verdict v;v.pass=false;v.code=F_ORACLE;latchFail(v);}
-      if(e%40==0||(PC_PLANT&&e==PC_PLANT_FROM+1)){
+      if(e%40==0||(PC_PLANT&&e==plantEdit(s)+1)){
         // Compaction roughly every 40 edits per store.
         const uint32_t c=oracle::get(oracle::ID_CB0+s)+1;
         oracle::set(oracle::ID_CB0+s,c);
