@@ -26,7 +26,15 @@ static void fixture(const char* p,unsigned overlays,int mode){
   unsigned k=(i*29)%64;fill(raw,k,i+1);
   assert(append(p,k,i%9==0?nullptr:raw));
  }
- if(mode==2){char d[64];variant(d,p,"_dirty.r55");if(platformExists(d))files[d].push_back(0xaa);}
+ if(mode==2){
+  // Cut an actual next append at its first byte. A segmented log must
+  // distinguish torn framing from arbitrary garbage (including boundary
+  // padding/checkpoint prefixes); the old 0xAA suffix was not a valid prefix.
+  char d[64];variant(d,p,"_dirty.r55");
+  auto prior=files[d];fill(raw,13,overlays+1);assert(append(p,13,raw));
+  auto next=files[d];assert(next.size()>prior.size());
+  files[d].assign(next.begin(),next.begin()+prior.size()+1);
+ }
  invalidateCache();
 }
 static Answers single(const char* p,const uint8_t* k,unsigned n){
@@ -75,6 +83,13 @@ int main(){
   // before reading any primary or backup and never rewrite the image.
   fixture(p,32,0);char d[64];variant(d,p,"_dirty.r55");files[d].insert(files[d].end(),10,0xCC);invalidateCache();
   auto corrupt=files;Answers bad;assert(!batch(p,k,4,bad));assert(files==corrupt);
+  // Segmented logs reject even a one-byte suffix if it cannot be a
+  // prefix of the next MR, checkpoint header or zero padding.
+  if(p[1]=='t'){
+   fixture(p,32,0);variant(d,p,"_dirty.r55");assert(!memcmp(files[d].data(),"R5S1",4));
+   files[d].push_back(0xAA);invalidateCache();corrupt=files;Answers invalidPrefix;
+   assert(!batch(p,k,4,invalidPrefix));assert(files==corrupt);
+  }
   // Primary exists but cannot be validated, even if a backup is valid.
   // Prototype is deliberately stricter than the legacy fallback.
   fixture(p,0,0);char bak[64];variant(bak,p,"_bak.r55");files[bak]=files[p];files[p][0]^=0xFF;invalidateCache();

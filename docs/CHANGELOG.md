@@ -1,3 +1,8 @@
+# V64dv — Update R55 batch-read torn-append fixture for checkpointed logs
+**Timestamp:** 2026-12-23 18:20 WITA (UTC+08:00)
+Simulate a real interrupted append rather than an arbitrary byte; keep malformed segmented suffixes fail-closed.
+Details: [V64dv_r55-segment-batch-fixture.md](version_history/V64dv_r55-segment-batch-fixture.md)
+
 # V64du — Default aligned R55 checkpoints for new tall-world dirty logs
 **Timestamp:** 2026-12-23 17:06 WITA (UTC+08:00)
 Adaptive 4 KiB checkpoint indexes cut measured cold lookup time from 33.56 to 12.18 ms; append time increased 13.9%.
