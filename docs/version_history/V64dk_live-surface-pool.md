@@ -1,7 +1,7 @@
----
-title: Opt-in exact 120 B surface and sparse exceptions
-summary: Extends the live binary half-slot with lossless surface and ordinary sparse exceptions, preserving R55, allocator ownership and existing defaults.
----
+# V64dk — Opt-in exact 120 B surface and sparse exceptions
+
+**Timestamp:** 2026-12-23 10:12 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Integrates the #126 survey into the actual pool (#144), independently of
 world-height and R64 work. Runtime console `/set chunks surface off|0|3|full`
 selects an experimental cap and is off by default. Existing half records

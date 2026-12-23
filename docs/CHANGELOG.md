@@ -1,3 +1,8 @@
+# V64dk — Opt-in exact 120 B surface and sparse exceptions
+**Timestamp:** 2026-12-23 10:12 WITA (UTC+08:00)
+Extends the live binary half-slot with lossless surface and ordinary sparse exceptions, preserving R55, allocator ownership and existing defaults.
+Details: [V64dk_live-surface-pool.md](version_history/V64dk_live-surface-pool.md)
+
 # V64dj — Bring DEVELOPMENT.md status up to main
 **Timestamp:** 2026-12-23 09:39 WITA (UTC+08:00)
 DEVELOPMENT.md's Hardware line, section 1, validation board, priorities and test notes now match main (V64dg); docs only.
