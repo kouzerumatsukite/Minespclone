@@ -1133,6 +1133,10 @@ static inline int32_t sweepAdvance(int32_t t, int32_t delta, int n) {
   return v >= 0x3fffffff ? 0x3fffffff : (int32_t)v;
 }
 
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+#include "renderer_ysweep_region.h"
+#endif
+
 template<unsigned N> static inline SweepRows<N> sweepChunkY(const ChunkColumn &col,int size,int lx,int lz) {
   SweepRows<N> r;for(unsigned i=0;i<N;++i){unsigned bits=(&col)[i].nonempty_mask;while(bits){int sy=__builtin_ctz(bits);bits&=bits-1;
     r.w[i]|=uint32_t(chunkCoarse(col,4*i+sy,size,lx,lz))<<(sy*8);}}return r;
@@ -1188,12 +1192,20 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
   int first = row_lo, last = row_hi - 1;
   const int32_t depthLimit = max_steps * FP_ONE;
   int cachedX[3] = {-1,-1,-1}, cachedZ[3] = {-1,-1,-1};
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  int cachedRegionX=-2,cachedRegionZ=-2;
+#endif
   uint8_t yieldCounter = 0;
   bool res_hole = false;   // V64a (R0): this screen column already counted as a hole
   while (enter < depthLimit && remaining &&
        (unsigned)vx < (unsigned)active_world_w &&
        (unsigned)vz < (unsigned)active_world_d) {
-    if (++yieldCounter == 0U) platformYield();
+    if (++yieldCounter == 0U) {
+      platformYield();
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+      if(ysweep_regions.afterYield())cachedRegionX=cachedRegionZ=-2;
+#endif
+    }
     const int32_t next = tx < tz ? tx : tz;
     const int32_t exit = next > depthLimit ? depthLimit : next;
     if (exit > enter) {
@@ -1226,6 +1238,42 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
         }
         if (!remaining) break;
       }
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+      if(ysweep_regions.cells){
+        const int rx=(vx-ysweep_regions.firstX)>>5,rz=(vz-ysweep_regions.firstZ)>>5;
+        if(rx!=cachedRegionX||rz!=cachedRegionZ){
+          cachedRegionX=rx;cachedRegionZ=rz;
+          const uint8_t proof=ysweep_regions.get(rx,rz);
+          if(proof&15U){
+            const int lx=vx-ysweep_regions.firstX-32*rx,lz=vz-ysweep_regions.firstZ-32*rz;
+            const int nx=sx>0?32-lx:lx+1,nz=sz>0?32-lz:lz+1;
+            const int32_t bx=sweepAdvance(tx,ddx,nx-1),bz=sweepAdvance(tz,ddz,nz-1);
+            const bool xWins=bx<bz;const int32_t boundary=xWins?bx:bz;
+            const int32_t end=boundary<depthLimit?boundary:depthLimit;
+            const int64_t lowA=eye36+(int64_t)sweep_slope[last]*enter,lowB=eye36+(int64_t)sweep_slope[last]*end;
+            const int64_t highA=eye36+(int64_t)sweep_slope[first]*enter,highB=eye36+(int64_t)sweep_slope[first]*end;
+            const int lo=(int)(((lowA<lowB?lowA:lowB)-1)>>36),hi=(int)((highA>highB?highA:highB)>>36);
+            unsigned needed=0;
+            for(unsigned b=0;b<N;b++)if(lo<int((b+1)*32)&&hi>=int(b*32))needed|=1U<<b;
+            // The entire interval for all unresolved rays is in proven
+            // empty banks. No other-bank data/unknown can intersect it.
+            if(!(needed&~proof)){
+              ++ysweep_region_stats.jumps;
+              if(proof&YSweepRegionTable::hasData)ysweepRegionTouch(vx,vz,sx,sz,tx,tz,ddx,ddz,enter,end);
+              if(boundary>=depthLimit)return;
+              int ax=0,az=0;
+              if(xWins){ax=nx;if(tz<=boundary)az=1+(boundary-tz)/ddz;}
+              else {az=nz;if(tx<boundary)ax=1+(boundary-1-tx)/ddx;}
+              ysweep_region_stats.cells+=ax+az;
+              if(sweep_diagnostics)sweep_stats.skipped_cells+=ax+az;
+              vx+=sx*ax;vz+=sz*az;tx=sweepAdvance(tx,ddx,ax);tz=sweepAdvance(tz,ddz,az);
+              enter=boundary;axis=xWins?0:2;
+              continue;
+            }
+          }
+        }
+      }
+#endif
       const ChunkColumn &col = getRingColumn(vx >> 3, vz >> 3);
       // V64b (R1): rows of unloaded subchunks; with Unknown Chunks = Fog they behave as solid and draw the sky colour.
       const auto unknownRows = sweepUnknown<N>(col);
@@ -1406,6 +1454,9 @@ template<unsigned N> static __attribute__((noinline)) void sweepColumn(int32_t o
 static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, float cy, float sy,
                                 float pitch, float fov, float aspect) {
   static_assert(VIEW_H <= SCREEN_W * STRIP_LINES, "Column must fit strip buffer");
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  ysweep_region_stats={};ysweep_regions.begin();
+#endif
   const int32_t slope_step = (int32_t)(2.0f*fov/VIEW_H*65536.0f + 0.5f);
   const int32_t slope0 = (int32_t)(tanf(pitch)*65536.0f) + (VIEW_H/2)*slope_step;
   for (int y=0; y<VIEW_H; ++y) {
@@ -1438,9 +1489,16 @@ static void IRAM_TIER3 renderVerticalSweep(int32_t ex, int32_t ey, int32_t ez, f
       } else if (abs(x-SCREEN_W/2)<=3) strip_buf[VIEW_H/2]=0xFFFF;
     }
     renderPixels(x,0,1,VIEW_H,strip_buf);
-    if (((x-start)&7)==0) { renderPixelsClose(); RPROF_T0(rp_y); platformYield(); RPROF_ADD(rp_y, yield_cyc); }
+    if (((x-start)&7)==0) { renderPixelsClose(); RPROF_T0(rp_y); platformYield(); RPROF_ADD(rp_y, yield_cyc);
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+      ysweep_regions.afterYield();
+#endif
+    }
   }
   renderPixelsClose();
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  ysweep_regions.end();
+#endif
 }
 
 

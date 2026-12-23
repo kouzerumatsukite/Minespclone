@@ -1221,6 +1221,9 @@ static void worldLogSlotEvent(const char* action,int32_t gx,int sy,int32_t gz,in
 // but metadata commit and region compaction still need the player/world scalars.
 static void worldReleaseWindow();
 static void releaseWorldMemoryAfterSave() {
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  ++ysweep_region_revision;
+#endif
   chunkFailResetAll();
   releasePlaneLanes();
   free(subchunk_pool);
@@ -2275,6 +2278,9 @@ static bool worldAllocationFailed() {
 }
 
 static bool resetPoolAndGrid() {
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  ++ysweep_region_revision;
+#endif
 #if MINESPCLONE_GEN_JOBS
   worldGenJobsReset();                                  // V63fn: no result of the old world may land in the new one
 #endif
@@ -2542,6 +2548,9 @@ static bool continueSavedWorld(bool restore_scene_window) {
 }
 
 static bool shiftWorldRingImpl(int dcx, int dcz) {
+#ifdef MINESPCLONE_YSWEEP_REGION_PROOF
+  ++ysweep_region_revision;
+#endif
   if (dcx != 0) {
     int outgoing_cx = (dcx > 0) ? 0 : (active_cols_xz - 1);
     for(int cz=0;cz<active_cols_xz;++cz) {
