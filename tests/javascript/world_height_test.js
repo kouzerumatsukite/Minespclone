@@ -14,5 +14,14 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
    for(const [k,v] of legacy)assert.equal(m.get(k),v);
  }
  assert(lab.worldHeight(32));assert(lab.scene(false));assert.equal(lab.chunkInspect().subY,4);
+ for(const h of [64,128]){
+   assert(lab.mapHeight(h));assert(lab.mapPreset(1));assert(lab.mapSeed(2,8));assert.equal(lab.chunk(0,4,0).materials[0],512);
+   assert(lab.mapSeed(2,9));let upper=false;
+   for(let x=-4;x<=4&&!upper;x++)for(let z=-4;z<=4&&!upper;z++)upper=lab.chunk(x,4,z).materials[0]<512;
+   assert(upper,'V9 should generate upper-bank terrain');
+   assert.equal(lab.activeHeight(),h/2,'map configuration must not mutate active world height');
+   assert(lab.worldHeight(h));assert(lab.seed(2,9));assert(lab.scene(true));assert.equal(lab.activeHeight(),h);assert.equal(lab.generator(),9);
+   assert(lab.saveScene());assert(lab.scene(false));assert.equal(lab.generator(),9);assert.equal(lab.activeHeight(),h);
+ }
  console.log('PASS: WASM tall scenes, upper-bank streaming/rendering, metadata round-trip, legacy namespace unchanged');
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -11,7 +11,7 @@ static auto namespaceSnapshot(const char* prefix) {
 }
 static void initHeight(int h,int slot) {
   setDefaultConfig(); cfg.world_h=h;cfg.world_slot=slot;cfg.cols_xz=5;cfg.max_pool_slots=96;
-  worldSeed=0x12345678;generatorVersion=CURRENT_GENERATOR;
+  worldSeed=0x12345678;generatorVersion=8;
   fs_ready=true;testHeap=1000000;failAt=-1;mutation=0;regionstore::invalidateCache();
   assert(initNewWorld());assert(active_world_h==h&&active_sub_y==h/8);
   assert(cfg.world_slot==slot%3+(h==32?0:3));
@@ -67,7 +67,7 @@ static RawSubChunk generated(int x,int z,int sy,int h){
   return r;
 }
 static void treeWitness(){
-  applyWorldPreset(1);worldSeed=2;generatorVersion=CURRENT_GENERATOR;
+  applyWorldPreset(1);worldSeed=2;generatorVersion=8;
   for(int z=-1064;z<=-1048;z+=8)for(int x=-680;x<=-664;x+=8){
     for(int sy=0;sy<4;++sy){auto a=generated(x,z,sy,32);
       for(int h:{64,128}){auto b=generated(x,z,sy,h);assert(!memcmp(a.voxels,b.voxels,256));}}

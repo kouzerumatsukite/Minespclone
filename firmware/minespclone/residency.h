@@ -430,7 +430,7 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
   }
   int top = high;
   if (cfg.world_preset != 3) {
-    if (cfg.water_level > top) top = cfg.water_level;
+    if (generatorWaterLevel() > top) top = generatorWaterLevel();
     if (generatorVersion >= 2) {
       const int radius = 4;
       for (int cz = noiseCell((int)bz - radius, 8); cz <= noiseCell((int)bz + 7 + radius, 8); ++cz)
@@ -439,9 +439,9 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
           const int wx = cx * 8 + int(pos & 7), wz = cz * 8 + int((pos >> 3) & 7);
           if (wx < bx - radius || wx > bx + 7 + radius || wz < bz - radius || wz > bz + 7 + radius) continue;
           const int h = terrainHeight(wx, wz);
-          if (h >= 25 || h <= cfg.water_level + 1) continue;   // treeAllowed() needs both
+          if (h >= generatorTreeLimit() || h <= generatorWaterLevel() + 1) continue;   // treeAllowed() needs both
           int trunk = 3 + int(hash2d(wx, wz, fieldSeed(2005)) % 5);
-          if (h + trunk + 2 >= 32) trunk = 32 - h - 3;
+          if (h + trunk + 2 >= generatorWorldHeight()) trunk = generatorWorldHeight() - h - 3;
           if (trunk < 3) continue;
           if (h + trunk + 2 > top) top = h + trunk + 2;
         }
@@ -452,8 +452,8 @@ static ResColumnSummary resComputeColumnSummary(int32_t bx, int32_t bz) {
             const int wx = cx * 4 + int(pos % 3U), wz = cz * 4 + int((pos >> 4) % 3U);
             if (wx < bx || wx > bx + 7 || wz < bz || wz > bz + 7) continue;
             const int h = terrainHeight(wx, wz);
-            if (h <= cfg.water_level || h >= 28) continue;
-            const int ch = cactusHeightAt(wx, wz, h, 32);
+            if (h <= generatorWaterLevel() || h >= generatorCactusLimit()) continue;
+            const int ch = cactusHeightAt(wx, wz, h, generatorWorldHeight());
             if (ch >= 1 && h + ch > top) top = h + ch;
           }
       }

@@ -1183,7 +1183,7 @@ static bool gameWorldBegin(uint8_t demoId) {
       player.z = (float)(mz + (int)(gameRand() % (uint32_t)spanZ)) + 0.5f;
     } else { player.x = active_world_w * 0.5f + 0.5f; player.z = active_world_d * 0.5f + 0.5f; }
     player.y = (float)(terrainHeight((int)player.x, (int)player.z) + 1);
-    if (generatorVersion >= 4 && (cfg.world_preset == 7 || cfg.world_preset == 8) && player.y <= cfg.water_level) player.y = cfg.water_level + 1;
+    if (generatorVersion >= 4 && (cfg.world_preset == 7 || cfg.world_preset == 8) && player.y <= generatorWaterLevel()) player.y = generatorWaterLevel() + 1;
     player.vy = 0.0f; player.on_ground = true; player.noclip = false; player.freefly = false;
     loaded = worldPreloadSpawnArea("oled-demo");
   }

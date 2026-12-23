@@ -360,7 +360,7 @@ static bool startWorldFromMenu(){
    platformLog("[World] Continue blocked: slot data exists; refusing automatic replacement\n");
    return false;
   }
-  generatorVersion=CURRENT_GENERATOR;if(!initNewWorld())return false;
+  generatorVersion=newWorldGeneratorVersion();if(!initNewWorld())return false;
  }
  if(!subchunk_pool || active_pool_slots<16)return false;
  viewLogWorldAllocation();

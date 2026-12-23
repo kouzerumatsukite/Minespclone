@@ -61,12 +61,16 @@
             <option value="8">Mixed</option>
           </select>
         </label>
+        <label class="field"><span class="lbl">World Height</span>
+          <select id="worldHeight" aria-label="World height (blocks)"><option value="32" selected>32</option><option value="64">64</option><option value="128">128</option></select>
+        </label>
         <label class="field"><span class="lbl">Seed</span>
           <input id="seed" type="number" min="0" max="4294967295" step="1" value="0">
         </label>
         <button id="randomSeed">Random seed</button>
         <label class="field"><span class="lbl">Generator</span>
           <select id="generator">
+            <option value="9">Height-aware (v9)</option>
             <option value="8" selected>V64aj (v8)</option>
             <option value="7">V59i</option>
             <option value="6">V59h</option>
@@ -376,7 +380,7 @@
     <div class="limit-sliders">
       <label class="limit-slider" for="maxSteps"><span>Max ray steps</span><input id="maxSteps" type="range" min="1" max="1024" step="1" value="255" disabled><input id="maxStepsValue" aria-label="Exact maxSteps value" type="number" min="1" max="1024" step="1" value="255"></label>
       <label class="limit-slider" for="maxSlots"><span>Max pool slots</span><input id="maxSlots" type="range" min="16" max="3844" step="1" value="2048" disabled><input id="maxSlotsValue" aria-label="Exact maxSlots value" type="number" min="16" max="3844" step="1" value="2048"></label>
-      <label class="limit-slider" for="worldCols"><span>World window (chunks/side; 255 = 260,100 subchunks)</span><input id="worldCols" type="range" min="4" max="255" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="255" step="1" value="31"></label>
+      <label class="limit-slider" for="worldCols"><span id="worldColsLabel">World window (chunks/side; 255 = 260,100 subchunks)</span><input id="worldCols" type="range" min="4" max="255" step="1" value="31" disabled><input id="worldColsValue" aria-label="Exact worldCols value" type="number" min="4" max="255" step="1" value="31"></label>
     </div>
     <div class="limit-sliders">
       <label class="limit-slider" for="fov"><span>FOV scale (%)</span><input id="fov" type="range" min="56" max="96" step="1" value="72"><input id="fovValue" aria-label="Exact fov value" type="number" min="56" max="96" step="1" value="72"></label>
@@ -927,8 +931,11 @@ function refreshScenes(selected=''){
   }
   list.value=selected; $('deleteScene').disabled=sceneBusy||!list.value;
 }
+const activeHeight=()=>lab?.activeHeight?lab.activeHeight():32;
+const maxWindowCols=h=>Math.floor(Math.sqrt(255*255/(h/32)));
 function worldFiles(){const out={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(worldPrefix))out[k.slice(worldPrefix.length)]=localStorage.getItem(k);}return out;}
 function replaceWorld(files){for(const k of Object.keys(worldFiles()))localStorage.removeItem(worldPrefix+k);for(const [k,v] of Object.entries(files))localStorage.setItem(worldPrefix+k,v);}
+function storedHeight(preferred){return SceneCodec.workingHeight(worldFiles(),preferred);}
 function bootstrapDefaultScene(){if(Object.keys(worldFiles()).length)return null;replaceWorld(embeddedDefaultScene.files);return embeddedDefaultScene;}
 function applySceneSnapshot(data){if(Array.isArray(data.render))lab.renderOptions(...data.render);
   if(data.ui)for(const id of snapshotIds){const el=$(id),v=data.ui[id];if(!el||v===undefined)continue;if(el.type==='checkbox')el.checked=!!v;else if(id==='mode'){
@@ -941,7 +948,7 @@ function captureScene(){
   if(resizeTimer!==null)applyLiveLimits(true);
   if(!lab.saveScene())throw Error('World save failed');
   const ui={};for(const id of snapshotIds){const el=$(id);ui[id]=el.type==='checkbox'?el.checked:el.value;}
-  return {version:1,files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui};
+  return {version:1,worldHeight:activeHeight(),files:worldFiles(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),ray:rayInspector.selection(),block:lab.block(),ui};
 }
 let sceneBusy=false;
 const sceneActionIds=['saveScene','copyScene','importScene','importFile','exportArchive','reload','deleteScene'];
@@ -968,22 +975,22 @@ async function saveNamedScene(){return sceneTask(async()=>{
 });}
 async function exportArchive(){return sceneTask(async()=>{
  const scene=await capturePortable(),w=scene.world,x=w.origin[0]/8,z=w.origin[1]/8;
- const value=prompt('Archive bounds in SUBCHUNK coordinates (x0,z0,x1,z1, inclusive). All 32 Y blocks are included.',[x,z,x+w.columns-1,z+w.columns-1].join(','));if(value===null)return;
+ const value=prompt(`Archive bounds in SUBCHUNK coordinates (x0,z0,x1,z1, inclusive). All ${w.height} Y blocks are included.`,[x,z,x+w.columns-1,z+w.columns-1].join(','));if(value===null)return;
  const values=value.split(',').map(v=>Number(v.trim()));if(values.length!==4||value.split(',').some(v=>!v.trim()))throw Error('Enter four integer chunk coordinates');
- const [x0,z0,x1,z1]=values,bounds={x0,z0,x1,z1};const n=SceneCodec.validateBounds(bounds);
+ const [x0,z0,x1,z1]=values,bounds={x0,z0,x1,z1};const n=SceneCodec.validateBounds(bounds,w.height);
  if(!confirm(`Export ${n} complete subchunks (${n*512} voxels) from this region?`))return;
  $('status').textContent='Building full voxel archive…';const result=await SceneCodec.encode(scene,await transportLab(),{archive:bounds});SceneCodec.downloadArchive(result,'minespclone-world');$('status').textContent=`Archive exported · ${result.count} subchunks · ${result.bytes.length+4} bytes`;
 });}
 async function loadNamedScene(){
  const key=$('sceneList').value;setPaused(true);
- if(!key){if(!lab.scene(false))throw Error('No saved laboratory world');return;}
+ if(!key){lab.worldHeight(activeHeight());if(!lab.scene(false))throw Error('No saved laboratory world');return;}
  // Stage and validate all chunks before touching the working world's storage.
  const scene=await SceneCodec.decode(localStorage.getItem(key),wasmBytes,createLab),data=SceneCodec.toLegacy(scene,await transportLab());
  const previous=lab;const before=captureScene().files;
  if(resizeTimer!==null){clearTimeout(resizeTimer);resizeTimer=null;}
- try{replaceWorld(data.files);const next=await createLab(wasmBytes,localStorage);if(!next.scene(false))throw Error('Scene world could not be loaded');
-    if(!next.limits(...data.limits)||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
-    lab=next;if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
+ try{const inactive=Object.fromEntries(Object.entries(before).filter(([p])=>p.startsWith(scene.world.height===32?"/t0/":"/w0/")));replaceWorld({...inactive,...data.files});const next=await createLab(wasmBytes,localStorage);if(!next.worldHeight(scene.world.height)||!next.scene(false))throw Error('Scene world could not be loaded');
+    if(!next.limits(data.limits[0],data.limits[1],Math.min(data.limits[2],maxWindowCols(scene.world.height)))||!next.renderOptions(...data.render))throw Error('Scene settings could not be restored');
+    lab=next;$("worldHeight").value=String(activeHeight());if(data.block)lab.block(data.block);syncBlock();rayInspector=createRayInspector(lab);rayInspector.restoreSelection(data.ray);
     for(const id of snapshotIds){const el=$(id);if(data.ui[id]!==undefined){if(el.type==='checkbox')el.checked=!!data.ui[id];else el.value=data.ui[id];}}
     $('uiScale').oninput();$('showPlot').onchange();$('status').textContent='Loaded scene: '+key.slice(scenePrefix.length);
  }catch(e){lab=previous;rayInspector=createRayInspector(lab);try{replaceWorld(before);}catch(rollback){throw Error('Load failed and storage rollback failed: '+rollback.message);}throw e;}
@@ -1893,7 +1900,7 @@ function refreshLive() {
   if (chunkInspector && !$('chunkLab').hidden) chunkInspector.refresh();
   $('liveStatus').textContent = paused ? 'Paused' : 'Live';
   const [steps,requested,cols,capacity,used] = lab.limitInfo();
-  $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×32×${cols*8} blocks · ${steps} steps`;
+  $('limitInfo').textContent = `${used}/${capacity} occupied slots · ${cols*8}×${activeHeight()}×${cols*8} blocks · ${steps} steps`;
   $('renderStats').textContent =
     (output?(nativeOutput?names[m]+(m!==0?' '+w:'')+' native diagnostic':'HDDA reference diagnostic'):names[m] + (m !== 0 ? ' ' + w : '')) +
     ' · 128×112 · ' + lastResult.msPerFrame.toFixed(1) + ' ms';
@@ -1905,6 +1912,7 @@ function labelLimits() {
   for (const id of limitIds) $(id+'Value').value = $(id).value;
 }
 function syncLimits() {
+  const h=activeHeight(),cap=maxWindowCols(h);$("worldColsLabel").textContent="World window (chunks/side; "+cap+" = "+(cap*cap*h/8).toLocaleString("en-US")+" subchunks)";$("worldCols").max=String(cap);$("worldColsValue").max=String(cap);
   const values = lab.limitInfo();
   limitIds.forEach((id,i)=>$(id).value=values[i]);
   labelLimits();
@@ -2158,7 +2166,7 @@ let restoringPreferences=true;
 function rememberPreferences(){
  if(!lab||!rayInspector||restoringPreferences)return;
  try{const ui={};for(const id of snapshotIds){const e=$(id);ui[id]=e.type==='checkbox'?e.checked:e.value;}
- localStorage.setItem(preferencesKey,JSON.stringify({limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
+ localStorage.setItem(preferencesKey,JSON.stringify({worldHeight:activeHeight(),limits:lab.limitInfo().slice(0,3),render:lab.renderOptionInfo(),skyClouds:lab.skyClouds?lab.skyClouds():undefined,ui,block:lab.block(),ray:rayInspector.selection()}));}catch(e){$('status').textContent='Preferences not saved: '+e;}
 }
 function readPreferences(){try{return JSON.parse(localStorage.getItem(preferencesKey)||'null');}catch(e){return null;}}
 function restorePreferences(data){
@@ -2183,23 +2191,25 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
     lab = await createLab(wasmBytes, localStorage);
     const saved=readPreferences();
     const bootScene=!saved?bootstrapDefaultScene():null;
+    lab.worldHeight(storedHeight(saved?.worldHeight));
     if (!lab.scene(false)) {
       if(bootScene) throw Error('Embedded default scene failed to load');
-      lab.seed(0,7);lab.preset(4);if(!lab.scene(true))throw Error('Initial Riverlands generation failed');
+      lab.worldHeight(32);lab.seed(0,7);lab.preset(4);if(!lab.scene(true))throw Error('Initial Riverlands generation failed');
     }
     const limits=saved&&Array.isArray(saved.limits)?saved.limits:(bootScene&&Array.isArray(bootScene.limits)?bootScene.limits:[255,2048,31]);
-    if(!lab.limits(...limits))throw Error('Could not apply startup limits');
+    if(!lab.limits(limits[0],limits[1],Math.min(limits[2],maxWindowCols(activeHeight()))))throw Error('Could not apply startup limits');
     rayInspector = createRayInspector(lab);
     setupChunkInspector();
     paintPalette();
     $('seed').value = lab.worldSeed();
     $('generator').value = lab.generator();
     $('preset').value = lab.activePreset();
+    $('worldHeight').value=String(activeHeight());
     for (const id of ['reload', 'saveScene', 'copyScene', 'importScene', 'importFile', 'exportArchive', 'reset', 'render', 'compare', ...limitIds]) $(id).disabled = false;
 
     $('randomSeed').onclick = () => {
       $('seed').value = crypto.getRandomValues(new Uint32Array(1))[0];
-      $('generator').selectedIndex = 0;
+      $('generator').value=+$('worldHeight').value>32?'9':'8';
     };
     refreshScenes();
     $('sceneList').onchange=()=>{$('deleteScene').disabled=sceneBusy||!$('sceneList').value;};
@@ -2216,11 +2226,13 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
         $('seed').value = lab.worldSeed();
         $('generator').value = lab.generator();
         $('preset').value = lab.activePreset();
+    $('worldHeight').value=String(activeHeight());
         syncLimits(); syncRenderOptions(); syncBlock(); refreshLive(); rememberPreferences();
       } catch (e) {
         $('status').textContent = String(e);
       }
     });
+    $('worldHeight').onchange=()=>{$('generator').value=+$('worldHeight').value>32?'9':'8';};
     $('reset').onclick = () => {
       if(sceneBusy)return;
       if (confirm('Generate a new world using the selected terrain, seed and generator? This replaces the working world. Named saved scenes will remain available.')) {
@@ -2230,10 +2242,12 @@ for(const [rangeId,numberId] of [['maxSteps','maxStepsValue'],['maxSlots','maxSl
             throw Error('Invalid seed');
           }
           if (+$('generator').value === 0) $('seed').value = 0;
-          lab.seed(s, +$('generator').value);
+          const selectedHeight=+$('worldHeight').value,previousHeight=activeHeight();
+          if(selectedHeight!==previousHeight&&!lab.saveScene())throw Error('Current world save failed');
+          if(!lab.worldHeight(selectedHeight)||!lab.seed(s,+$('generator').value))throw Error('Invalid height or generator');
           lab.preset(+$('preset').value);
-          if (!lab.scene(true)) throw Error('Preset requires a newer generator');
-          refreshLive(); rememberPreferences();
+          if (!lab.scene(true)){lab.worldHeight(previousHeight);lab.scene(false);throw Error('World generation failed; previous working world restored');}
+          $('worldHeight').value=String(activeHeight());syncLimits();refreshLive(); rememberPreferences();
         } catch (e) {
           $('status').textContent = String(e);
         }

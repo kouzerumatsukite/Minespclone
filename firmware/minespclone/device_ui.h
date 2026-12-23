@@ -803,7 +803,7 @@ MENU_ACT(maNwSize) {
   view_selection.custom.cols = (uint8_t)cols;
   menuViewSave();
 }
-MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground); }
+MENU_VAL(mvNwGround) { return MENU_FMT("%u", (unsigned)cfg.base_ground*(cfg.world_h/32)); }
 MENU_ACT(maNwGround) {
   int max_g = 26;
   int next_g = (int)cfg.base_ground + in.delta;
@@ -813,7 +813,7 @@ MENU_ACT(maNwGround) {
   if (cfg.water_level > cfg.base_ground) cfg.water_level = cfg.base_ground - 1;
   menuRedraw();
 }
-MENU_VAL(mvNwWater) { return MENU_FMT("%u", (unsigned)cfg.water_level); }
+MENU_VAL(mvNwWater) { return MENU_FMT("%u", (unsigned)cfg.water_level*(cfg.world_h/32)); }
 MENU_ACT(maNwWater) {
   int max_w = 27;
   int next_w = (int)cfg.water_level + in.delta;
@@ -836,7 +836,7 @@ MENU_ACT(maNwStart) {
     menuRedraw();
     return;
   }
-  generatorVersion = CURRENT_GENERATOR;
+  generatorVersion = newWorldGeneratorVersion();
   if (!initNewWorld()) {
     platformLog("Cannot create world: pool allocation or spawn preload failed; see [WORLD] diagnostics and retry\n");
     menuRedraw();

@@ -1615,11 +1615,11 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
             if (h < 0) h = 0;
             if (h >= active_world_h) h = active_world_h - 1;
             required_mask |= (uint16_t)(1U << (h >> 3));
-            if (cfg.world_preset != 3 && h < cfg.water_level) has_water = true;
+            if (cfg.world_preset != 3 && h < generatorWaterLevel()) has_water = true;
           }
         }
         if (has_water) {
-          int water_y = cfg.water_level;
+          int water_y = generatorWaterLevel();
           if (water_y < 0) water_y = 0;
           if (water_y >= active_world_h) water_y = active_world_h - 1;
           required_mask |= (uint16_t)(1U << (water_y >> 3));
@@ -1634,6 +1634,13 @@ static bool worldPreloadSpawnArea(const char *request_source = "spawn-preload") 
           if (spawn_h < 0) spawn_h = 0;
           if (spawn_h >= active_world_h) spawn_h = active_world_h - 1;
           int feature_hi = spawn_h + 6;
+          // Tall V9 landscapes may place a neighboring tree crown above our
+          // own surface by more than six blocks. Resolve the center column's
+          // conservative feature bound before scanning for the spawn floor.
+          if (generatorVersion >= 9 && active_world_h > 32) {
+            int predicted = resSummary(cx, cz).top;
+            if (predicted != RES_SUM_NONE && predicted > feature_hi) feature_hi = predicted;
+          }
           if (feature_hi >= active_world_h) feature_hi = active_world_h - 1;
           for (int sy = spawn_h >> 3; sy <= (feature_hi >> 3); ++sy)
             required_mask |= (uint16_t)(1U << sy);
@@ -2440,7 +2447,7 @@ static bool initNewWorld() {
   player.x = active_world_w * 0.5f + 0.5f;
   player.z = active_world_d * 0.5f + 0.5f;
   player.y = (float)(terrainHeight((int)player.x,(int)player.z)+1);
-  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=cfg.water_level)player.y=cfg.water_level+1;
+  if(generatorVersion>=4&&(cfg.world_preset==7||cfg.world_preset==8)&&player.y<=generatorWaterLevel())player.y=generatorWaterLevel()+1;
   player.vy = 0.0f;
   player.on_ground = true;
   player.noclip = false;
@@ -2462,7 +2469,7 @@ static bool initNewWorld() {
       break;
     }
   }
-  if(generatorVersion>=4&&player.y<=cfg.water_level&&(cfg.world_preset==7||cfg.world_preset==8))player.y=cfg.water_level+1;
+  if(generatorVersion>=4&&player.y<=generatorWaterLevel()&&(cfg.world_preset==7||cfg.world_preset==8))player.y=generatorWaterLevel()+1;
   // The ground scan may adjust spawn height; verify the final body band too.
   if (!worldPreloadSpawnWithRetry("new-world-final", "new-world-final-retry")) {
     world_ignore_stored_regions = false;

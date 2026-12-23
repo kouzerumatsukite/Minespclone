@@ -241,17 +241,18 @@ extern "C" {
 static bool labSpaceWasDown=false;
 static bool labHaveSpacePress=false;
 static uint32_t labLastSpacePressMs=0;
-void labInit(){setDefaultConfig();initTexturesAndPalette();fs_ready=true;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;}
+void labInit(){setDefaultConfig();generatorVersion=8;initTexturesAndPalette();fs_ready=true;labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;}
 static uint8_t nextPreset=0;
 static uint8_t nextHeight=32;
+int labActiveWorldHeight(){return active_world_h;}
 int labSetWorldHeight(int h){if(!validWorldHeight(h))return 0;nextHeight=(uint8_t)h;return 1;}
 static uint32_t nextSeed=0;
-static uint8_t nextGenerator=CURRENT_GENERATOR;
+static uint8_t nextGenerator=8;
 int labSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;nextSeed=v?s:0;nextGenerator=v;return 1;}
 uint32_t labWorldSeed(){return worldSeed;}
 int labGenerator(){return generatorVersion;}
 int labActivePreset(){return cfg.world_preset;}
-int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;cfg.world_h=nextHeight;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;if(!initNewWorld())return 0;}else {cfg.world_slot=nextHeight==32?0:3;if(!continueSavedWorld(true))return 0;}labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
+int labScene(int fresh){if(fresh){if(!validPresetVersion(nextPreset,nextGenerator))return 0;cfg.world_h=nextHeight;while(!worldWindowBytes(cfg.cols_xz,nextHeight)&&cfg.cols_xz>4)--cfg.cols_xz;applyWorldPreset(nextPreset);worldSeed=nextSeed;generatorVersion=nextGenerator;if(!initNewWorld())return 0;}else {cfg.world_slot=nextHeight==32?0:3;if(!continueSavedWorld(true))return 0;}labSpaceWasDown=false;labHaveSpacePress=false;labLastSpacePressMs=0;return 1;}
 int labPlayerMode(){return (player.noclip?1:0)|(player.freefly?2:0);}
 void labSetPlayerMode(int flags){player.noclip=(flags&1)!=0;player.freefly=(flags&2)!=0;if(!player.freefly){player.vy=0.0f;player.on_ground=false;}}
 int labPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;nextPreset=p;return 1;}
@@ -263,9 +264,11 @@ unsigned* labHistogram(){return &cubeHistogram[0][0];}
 // Procedural map inspection never modifies the resident world or camera.
 static uint8_t mapPreset=0;
 static int mapGround=-1,mapWater=-1;
-static void applyMapPreset(){applyWorldPreset(mapPreset);if(mapGround>=0)cfg.base_ground=mapGround;if(mapWater>=0)cfg.water_level=mapWater;}
+static uint8_t mapHeight=32;
+extern "C" int labMapHeight(int h){if(!validWorldHeight(h))return 0;mapHeight=(uint8_t)h;return 1;}
+static void applyMapPreset(){cfg.world_h=mapHeight;applyWorldPreset(mapPreset);if(mapGround>=0)cfg.base_ground=mapGround;if(mapWater>=0)cfg.water_level=mapWater;}
 static uint32_t mapSeed=0;
-static uint8_t mapGenerator=CURRENT_GENERATOR;
+static uint8_t mapGenerator=8;
 extern "C" int labMapSeed(uint32_t s,int v){if(v<0||v>CURRENT_GENERATOR)return 0;mapSeed=v?s:0;mapGenerator=v;return 1;}
 extern "C" int labMapPreset(int p){if(p<0||p>=PRESET_COUNT)return 0;mapPreset=p;mapGround=mapWater=-1;return 1;}
 extern "C" int labMapConfig(int ground,int water){if(ground<3||ground>26||water<0||water>27)return 0;mapGround=ground;mapWater=water;return 1;}
@@ -273,10 +276,10 @@ static uint32_t mapStats[25];
 static uint8_t mapRaw[256], mapEncoded[260];
 extern "C" uint32_t* labChunk(int x,int y,int z){
  if(!validPresetVersion(mapPreset,mapGenerator))return nullptr;
- if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=4)return nullptr;
+ if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=mapHeight/8)return nullptr;
  EngineConfig previous=cfg;uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;applyMapPreset();worldSeed=mapSeed;generatorVersion=mapGenerator;
  RawSubChunk sc={}; uint32_t t=platformMicros();
- generateSubchunk(x*8,z*8,y,32,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
+ generateSubchunk(x*8,z*8,y,mapHeight,[&](int a,int b,int c,uint8_t v){subchunkSetVoxelRaw(&sc,a,b&7,c,v);return true;},[&](int a,int b,int c){return subchunkGetVoxel(&sc,a,b&7,c);});
  cfg=previous;worldSeed=oldSeed;generatorVersion=oldGen;mapStats[0]=platformMicros()-t;t=platformMicros();unsigned n=voxelcodec::encode(sc.voxels,mapEncoded);mapStats[1]=platformMicros()-t;mapStats[2]=n;unsigned counts[3];t=platformMicros();bool ok=voxelcodec::decode(mapEncoded,n,mapRaw,counts);mapStats[3]=platformMicros()-t;mapStats[4]=ok;for(unsigned i=0;i<256;i++)if(mapRaw[i]!=sc.voxels[i])mapStats[4]=0;for(int i=0;i<3;i++)mapStats[5+i]=counts[i];for(int i=0;i<16;i++)mapStats[8+i]=0;for(unsigned i=0;i<512;i++)++mapStats[8+voxelcodec::get(mapRaw,i)];return mapStats;
 }
 extern "C" uint8_t* labChunkEncoded(){return mapEncoded;}
@@ -284,8 +287,8 @@ extern "C" uint8_t* labChunkPixels(){return mapRaw;}
 // Browser interchange adapter: use the current storage/codec implementation,
 // but do not expose its binary layout as part of the portable scene format.
 extern "C" int labStoredChunk(int x,int y,int z){
- if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=active_sub_y)return -1;
- char p[64],d[64];regionstore::path(p,sizeof(p),cfg.world_slot,x,z,y);regionstore::variant(d,p,"_dirty.r55");
+ if(x < -100000 || x > 100000 || z < -100000 || z > 100000 || y<0 || y>=mapHeight/8)return -1;
+ char p[64],d[64];regionstore::path(p,sizeof(p),mapHeight==32?0:3,x,z,y);regionstore::variant(d,p,"_dirty.r55");
  regionstore::Record r;int state=regionstore::latest(p,d,regionstore::key(x,y,z),r);
  if(state==1&&!regionstore::decode(r,mapRaw))return -1;return state;
 }
@@ -305,7 +308,7 @@ extern "C" int labStorageTest(int stage){
  if(regionstore::scan(p,8,b)!=1)return 0;for(unsigned i=0;i<256;++i)if(a[i]!=b[i])return 0;return 1;
 }
 
-extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyMapPreset();int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<cfg.water_level?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
+extern "C" int labMapField(int field,int x,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;EngineConfig prev=cfg;applyMapPreset();int v=field==0?treeDensity(x,z):field==1?temperature(x,z):field==2?moisture(x,z):field==3?ruggedness(x,z):field==4?continentalness(x,z):field==5?(terrainHeight(x,z)<generatorWaterLevel()?3:climateAt(x,z,terrainHeight(x,z))):field==6?riverAvailability(x,z)-128:field==7?beachSuitability(x,z):field==8?shoreType(x,z,terrainHeight(x,z),climateAt(x,z,terrainHeight(x,z))):field==9?desertSuitability(x,z):field==10?coastInfluence(x,z)-128:field==11?terrainHeight(x,z):field==12?riverDistance(x,z):field==13?noise2(x,z,48,fieldSeed(1003)):field==14?noise2(x,z,96,fieldSeed(101)):0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labVolumeField(int field,int x,int y,int z){uint32_t os=worldSeed;uint8_t og=generatorVersion;EngineConfig prev=cfg;worldSeed=mapSeed;generatorVersion=mapGenerator;applyMapPreset();int h=terrainHeight(x,z);int v=field==0?noise3(x,y,z,12,fieldSeed(801)):field==1?noise3(x,y,z,8,fieldSeed(902)):field==2?int(terrainCave(x,y,z,h)):field==3?h:0;cfg=prev;worldSeed=os;generatorVersion=og;return v;}
 extern "C" int labRiverDistance(int x,int z){uint32_t oldSeed=worldSeed;uint8_t oldGen=generatorVersion;worldSeed=mapSeed;generatorVersion=mapGenerator;int d=riverDistance(x,z);worldSeed=oldSeed;generatorVersion=oldGen;return d;}
 

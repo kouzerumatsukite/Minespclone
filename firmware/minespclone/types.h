@@ -65,7 +65,7 @@ static inline DeviceConfigV1 encodeDeviceConfig(const EngineConfig &src) {
   return dst;
 }
 
-static constexpr uint8_t CURRENT_GENERATOR=8;
+static constexpr uint8_t CURRENT_GENERATOR=9;
 static constexpr unsigned PRESET_COUNT=9;
 
 struct BenchRequest { unsigned id, mode, width, ms; };
