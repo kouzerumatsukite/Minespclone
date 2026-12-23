@@ -32,12 +32,14 @@ flags = ["-Os", "-mlongcalls", "-mtext-section-literals", "-ffunction-sections",
          "-fdata-sections", "-fno-builtin", "-DMAIN_MHZ=160", "-DFLASH_MHZ=80",
          "-DMINESPCLONE_NOSDK=1", "-DMINESPCLONE_IRAM_TIER=1",
          "-isystem", pico / "include", "-I", sdk / "shim", "-I", root / "firmware/minespclone"]
+if os.environ.get("LUNA_BANK_V1") == "1":
+    flags.append("-DLUNA_BANK_V1=1")
 if source.name == "luna_lfs_banked.cpp" and os.environ.get("LUNA_LONG_EDITS"):
     length = os.environ["LUNA_LONG_EDITS"]
     if length not in ("512", "4096"):
         raise ValueError("LUNA_LONG_EDITS must be 512 or 4096")
     flags.append("-DLUNA_LONG_EDITS=" + length)
-if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp"):
+if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp", "luna_lfs_recovery.cpp", "luna_lfs_sparse.cpp"):
     cxx_target = tools.parent / "xtensa-lx106-elf/include/c++/10.3.0/xtensa-lx106-elf"
     if cxx_target.exists():
         flags = ["-isystem", cxx_target, *flags]
@@ -56,6 +58,13 @@ if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp"):
         pattern = r"(static inline int " + name + r"\([^)]*\) \{)"
         fs, n = re.subn(pattern, r"\1 luna_stack_sample(); ++" + counter + "; " + extra, fs, count=1)
         assert n == 1, name
+    if source.name in ("luna_lfs_recovery.cpp", "luna_lfs_sparse.cpp"):
+        fs = fs.replace("namespace nosdk_lfs_detail {", 'extern "C" void luna_fault_event(int, int);\nnamespace nosdk_lfs_detail {', 1)
+        for kind, call in [(1, "nosdk_flash_write(addr, buffer, (uint32_t)size)"), (2, "nosdk_flash_erase_sector((uint32_t)(NOSDK_FS_BASE_SECTOR + block))")]:
+            old = "return " + call + " == 0 ? LFS_ERR_OK : LFS_ERR_IO;"
+            new = f"luna_fault_event({kind}, 0); int result = {call}; luna_fault_event({kind}, 1); return result == 0 ? LFS_ERR_OK : LFS_ERR_IO;"
+            assert old in fs
+            fs = fs.replace(old, new, 1)
     (overlay / "FS.h").write_text(fs)
     flags = ["-I", overlay, "-I", root, *flags]
 objects = []

@@ -14,10 +14,15 @@ static size_t freeBytes, largestFree, allocatedBytes, arenaBytes;
 static size_t lowHeap=SIZE_MAX,lowBlock=SIZE_MAX;
 static uintptr_t lowStack=UINTPTR_MAX;
 static uintptr_t initialStack;
+static size_t peakCombined, peakArena, peakStack;
 extern "C" char _heap_end,_stack_top;
 extern "C" void luna_stack_sample() {
   uintptr_t sp;__asm__ volatile("mov %0, a1":"=a"(sp));
   if(sp<lowStack)lowStack=sp;
+  size_t depth=initialStack>sp?initialStack-sp:0;
+  if(depth>peakStack)peakStack=depth;
+  if(arenaBytes>peakArena)peakArena=arenaBytes;
+  if(arenaBytes+depth>peakCombined)peakCombined=arenaBytes+depth;
 }
 extern "C" void luna_stack_init() {
   uintptr_t sp;__asm__ volatile("mov %0, a1":"=a"(sp));
@@ -37,6 +42,10 @@ static void watermark() {
   luna_stack_sample();
 }
 extern "C" void luna_reset_watermark(){lowHeap=lowBlock=SIZE_MAX;lowStack=UINTPTR_MAX;watermark();}
+extern "C" void luna_reset_combined(){peakCombined=peakArena=peakStack=0;luna_stack_sample();}
+extern "C" size_t luna_peak_combined(){return peakCombined;}
+extern "C" size_t luna_peak_arena(){return peakArena;}
+extern "C" size_t luna_peak_stack(){return peakStack;}
 extern "C" size_t luna_min_heap(){return lowHeap;}
 extern "C" size_t luna_min_block(){return lowBlock;}
 extern "C" size_t luna_stack_used(){return lowStack<initialStack?initialStack-lowStack:0;}
