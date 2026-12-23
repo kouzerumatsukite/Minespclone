@@ -50,7 +50,13 @@
     padding-bottom: 12px;
     border-bottom: 1px solid var(--border);
   }
-  h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .title-group { flex: 1 1 200px; min-width: 0; }
+  h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; display: flex; align-items: center; gap: 10px; }
+  .badge {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+    padding: 2px 8px; border-radius: 999px; background: var(--accent-bg); color: var(--accent);
+    border: 1px solid rgba(104, 184, 178, 0.35);
+  }
   .subtitle { color: var(--muted); font-size: 13px; margin-top: 2px; }
   .pill {
     display: inline-flex;
@@ -295,9 +301,9 @@
 <body>
 <div class="app">
   <header>
-    <div>
-      <h1>Minespclone ESP8266 &amp; ESP32 Standalone Web Flasher</h1>
-      <div class="subtitle">Zero-dependency browser flasher (Web Serial ROM SLIP) + built-in <code>nosdk8266</code> ELF → BIN converter &amp; 115200 serial monitor</div>
+    <div class="title-group">
+      <h1>Minespclone<span class="badge">Flasher</span></h1>
+      <div class="subtitle">ESP8266 &amp; ESP32 web flasher: Web Serial, <code>nosdk8266</code> ELF → BIN, serial monitor</div>
     </div>
     <div style="display:flex; flex-wrap:wrap; align-items:center; gap:10px;">
       <nav class="site-nav" aria-label="Primary">
