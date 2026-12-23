@@ -13,7 +13,7 @@ const fs=require('fs'),assert=require('node:assert/strict'),{createLab}=require(
   const files=S.toLegacy(scene,codec).files;
   const results=[];
   for(const enabled of [false,true]){
-    const e=await createLab(wasm,S.memoryStorage(files));assert(e.scene(false));assert(e.command('/set chunks binary true'));
+    const e=await createLab(wasm,S.memoryStorage(files));assert(e.scene(false));assert(e.command('/set chunks surface off'));assert(e.command('/set chunks binary true'));
     assert(e.command('/set chunks inline '+enabled));assert(e.scene(false));assert(e.limits(128,100,5));
     for(let i=0;i<24;i++)e.step(0,0,0);
     assert(e.command('/set chunks freeze true'));e.renderOptions(72,0,0,0);

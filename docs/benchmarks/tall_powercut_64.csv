@@ -1,0 +1,25 @@
+height,ordinal,phase,ack,kind,address,size,prefix,cut_matched,recovery,low,high,pose,pass
+64,3,1,0,program,2692096,256,0,True,[TCUT] VERIFY PASS h=64 low=0 high=0 pose=0,0,0,0,True
+64,3,1,0,program,2692096,256,128,True,[TCUT] VERIFY PASS h=64 low=0 high=0 pose=0,0,0,0,True
+64,3,1,0,program,2692096,256,256,True,[TCUT] VERIFY PASS h=64 low=0 high=0 pose=0,0,0,0,True
+64,6,1,2,program,2692864,256,0,True,[TCUT] VERIFY PASS h=64 low=0 high=1 pose=0,0,1,0,True
+64,6,1,2,program,2692864,256,128,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=0,1,1,0,True
+64,6,1,2,program,2692864,256,256,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=0,1,1,0,True
+64,5,1,2,program,2692608,256,0,True,[TCUT] VERIFY PASS h=64 low=0 high=1 pose=0,0,1,0,True
+64,5,1,2,program,2692608,256,128,True,[TCUT] VERIFY PASS h=64 low=0 high=1 pose=0,0,1,0,True
+64,5,1,2,program,2692608,256,256,True,[TCUT] VERIFY PASS h=64 low=0 high=1 pose=0,0,1,0,True
+64,7,2,3,program,2693120,256,0,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=0,1,1,0,True
+64,7,2,3,program,2693120,256,128,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=0,1,1,0,True
+64,7,2,3,program,2693120,256,256,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=0,1,1,0,True
+64,11,2,3,program,2694144,256,0,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,11,2,3,program,2694144,256,128,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,11,2,3,program,2694144,256,256,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,12,3,3,program,2694400,256,0,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,12,3,3,program,2694400,256,128,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,12,3,3,program,2694400,256,256,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,31,3,3,program,2697472,256,0,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,31,3,3,program,2697472,256,128,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,31,3,3,program,2697472,256,256,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,13,3,3,erase,3592192,4096,0,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,13,3,3,erase,3592192,4096,2048,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True
+64,13,3,3,erase,3592192,4096,4096,True,[TCUT] VERIFY PASS h=64 low=1 high=1 pose=1,1,1,1,True

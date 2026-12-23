@@ -757,6 +757,8 @@ static void policySurvey(int poolSlots, int cols, const char *label) {
 #include "surface_binary_live.h"
 
 int main(int argc, char **argv) {
+  // Historical surveys model the legacy packed/extended allocator directly.
+  world_binary_pool_enabled=false;world_inline_pool_enabled=false;world_surface_cap=-1;
   if (argc > 1 && !std::strcmp(argv[1], "surface-check")) {
     surface120::checks(); surface120::transactionChecks(); return 0;
   }

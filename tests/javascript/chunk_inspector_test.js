@@ -7,6 +7,9 @@ const m=new Map(),storage={get length(){return m.size},key:i=>[...m.keys()][i],g
 (async()=>{
   const lab=await createLab(fs.readFileSync(path.join(dir,'engine.wasm')),storage);
   assert(lab.scene(true));
+  // This fixture exercises the legacy compact/extended color and split-slot arithmetic.
+  for(const cmd of ["/set chunks surface off","/set chunks binary false","/set chunks inline false"]) assert(lab.command(cmd));
+  assert(lab.scene(true));
   const s=lab.chunkInspect();
   assert.equal(s.version,1);assert.equal(s.cells.length,s.cols*s.cols*s.subY);
   const resident=[...s.cells].filter(v=>(v&3)>=2).length;

@@ -175,10 +175,24 @@ o.append('| File | Bytes | Lines | Purpose |\n|---:|---:|---:|---|')
 for p,sz,ln,desc in rows: o.append(f'| `{p}` | {sz} | {ln} | {desc} |')
 if extra:
     o.append('\nOther files present (not described above): '+', '.join(f'`{e}`' for e in extra[:60])+(' ...' if len(extra)>60 else '')+'.')
+# docs/MAP-TREE.md (tools/symbol_deps.py tree): one line per function / global with its calls, globals and
+# callers. The symbol index below points at that line as (Tn) instead of repeating the tree here.
+TREE={}
+tree_path=os.path.join(ROOT,'docs','MAP-TREE.md')
+if os.path.exists(tree_path):
+    cur=None
+    for tn,tl in enumerate(open(tree_path,encoding='utf-8',errors='replace').read().split('\n'),1):
+        mh=re.match(r'^## `([^`]+)`',tl)
+        if mh: cur=mh.group(1); continue
+        mt=re.match(r'^- `([^`]+)` :(\d+)',tl)
+        if mt and cur:
+            nm=mt.group(1).split('::')[-1]
+            TREE.setdefault((cur,nm),tn)
 o.append('\n## Symbol index (files over 6000 bytes)\n')
-o.append('`name:line`. For C++ these are top-level structs, namespaces and functions; for JS, functions and constants indented at most four spaces.\n')
+o.append('`name:line`. For C++ these are top-level structs, namespaces and functions; for JS, functions and constants indented at most four spaces.'
+         +(' `(T812)` after a name means line 812 of [MAP-TREE.md](MAP-TREE.md), which lists what that function calls, which globals it reads and writes, and what calls it.' if TREE else '')+'\n')
 for p,sz,ln,s in detail:
     o.append(f'### `{p}` ({ln} lines)\n')
-    o.append(', '.join(f'{n}:{i}' for i,n in s[:150])+('' if len(s)<=150 else f' ... (+{len(s)-150} more)')+'\n')
+    o.append(', '.join(f'{n}:{i}'+(f' (T{TREE[(p,n)]})' if (p,n) in TREE else '') for i,n in s[:150])+('' if len(s)<=150 else f' ... (+{len(s)-150} more)')+'\n')
 open(os.path.join(ROOT,'docs','MAP.md') if len(sys.argv)<3 else sys.argv[2],'w',encoding='utf-8').write('\n'.join(o))
 print('files',len(rows),'indexed',len(detail))

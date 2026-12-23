@@ -128,7 +128,22 @@ static void checkTallSliceIdentity() {
   for(int i=0;i<2;++i){check(32,1);check(64,2);check(96,255);}
   assert(worldSetVoxel(x,32,z,BLOCK_AIR));check(32,0);check(64,2);check(96,255);
   assert(worldSetVoxel(x,96,z,BLOCK_AIR));check(96,254);check(64,2);
-  world_binary_pool_enabled=false;world_inline_pool_enabled=false;
+  // Exact surface + sparse exceptions in a nonzero bank use the bank-aware
+  // slot accessor too; a fourth material remains exact after an in-place edit.
+  loadLayer(cx,10,cz);
+  for(int dz=0;dz<8;++dz)for(int dx=0;dx<8;++dx){
+    assert(worldSetVoxel(x+dx,80,z+dz,BLOCK_STONE));
+    assert(worldSetVoxel(x+dx,81,z+dz,BLOCK_GRASS));
+  }
+  assert(chunkBinaryTag(c,10)!=0&&chunkBinaryTag(c,10)!=3);
+  assert(chunkBinary(c,10).mode&128);
+  assert(worldSetVoxel(x,80,z,BLOCK_DIRT));
+  assert(surfacePoolCount(chunkBinary(c,10))==1);
+  for(int dz=0;dz<8;++dz)for(int dx=0;dx<8;++dx){
+    assert(chunkVoxel(c,10,dx,0,dz)==(dx||dz?BLOCK_STONE:BLOCK_DIRT));
+    assert(chunkVoxel(c,10,dx,1,dz)==BLOCK_GRASS);
+  }
+  world_binary_pool_enabled=false;world_inline_pool_enabled=false;world_surface_cap=-1;
 }
 static void checkPoolPressure(int h) {
   const int sy=h/8-1,x=32,z=32,cx=x/8,cz=z/8,y=sy*8;

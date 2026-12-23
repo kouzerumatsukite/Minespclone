@@ -1,3 +1,38 @@
+# V64dl — Enable exact binary, inline and full surface storage by default
+**Timestamp:** 2026-12-23 10:26 WITA (UTC+08:00)
+Default new allocations to lossless full surface and sparse exceptions, ordinary binary and zero-pool-byte inline slabs; keep independent console controls and unchanged R55 saves.
+Details: [V64dl_exact-storage-defaults.md](version_history/V64dl_exact-storage-defaults.md)
+
+# V64dk — Opt-in exact 120 B surface and sparse exceptions
+**Timestamp:** 2026-12-23 10:12 WITA (UTC+08:00)
+Extends the live binary half-slot with lossless surface and ordinary sparse exceptions, preserving R55, allocator ownership and existing defaults.
+Details: [V64dk_live-surface-pool.md](version_history/V64dk_live-surface-pool.md)
+
+# V64dj — Bring DEVELOPMENT.md status up to main
+**Timestamp:** 2026-12-23 09:39 WITA (UTC+08:00)
+DEVELOPMENT.md's Hardware line, section 1, validation board, priorities and test notes now match main (V64dg); docs only.
+Details: [V64dj_development-status-refresh.md](version_history/V64dj_development-status-refresh.md)
+
+# V64di — H-Sweep history tests for native, WASM and taller worlds
+**Timestamp:** 2026-12-23 09:36 WITA (UTC+08:00)
+New tests render H-Sweep with warm shared history and again cold after edits, slot reuse, window shifts and world switches, and require identical frames (native device and browser builds, and the WASM engine); 64/128-block worlds run once the engine accepts them. Tests only; renderer unchanged.
+Details: [V64di_hsweep-stale-tests.md](version_history/V64di_hsweep-stale-tests.md)
+
+# V64dh — Remote and Flasher page headers match the shared theme
+**Timestamp:** 2026-12-23 09:32 WITA (UTC+08:00)
+web/remote.html and web/flasher.html headers; remote.html header used unstyled top-bar/brand classes; now uses the shared topbar/title-group markup like the other pages. Both pages also drop their max-width cap and fill the window. Checked in a headless browser screenshot only.
+Details: [V64dh_web-page-headers.md](version_history/V64dh_web-page-headers.md)
+
+# V64dg — MAP-TREE.md rebuild uses clang headers matching libclang
+**Timestamp:** 2026-12-22 22:58 WITA (UTC+08:00)
+The merge workflow's MAP-TREE.md step failed on V64df because the runner's clang 21 headers don't parse with libclang 18; symbol_deps.py now picks the clang headers of libclang's own major version, and the workflow installs that clang when missing.
+Details: [V64dg_symbol-deps-clang-version.md](version_history/V64dg_symbol-deps-clang-version.md)
+
+# V64df — Symbol dependency explorer and MAP-TREE.md
+**Timestamp:** 2026-12-22 22:18 WITA (UTC+08:00)
+`tools/symbol_deps.py` indexes functions and globals from Clang's AST for one real build (device, Render Lab, bare-metal ESP8266 or desktop) and answers what a symbol uses and what uses it; `docs/MAP-TREE.md` lists calls, globals and callers per function, and `docs/MAP.md` points to its lines as (Tn). Fixture test passes; firmware unchanged.
+Details: [V64df_symbol-deps-explorer.md](version_history/V64df_symbol-deps-explorer.md)
+
 # V64de — Apply compact H-Sweep shared cache and Render Lab comparison modes
 **Timestamp:** 2026-12-22 19:52 WITA (UTC+08:00)
 H-Sweep uses eight row tiles plus 64 shared packet-start proofs on device; exact slot invalidation and host-only Off/8-row/64-shared plus Plane Off/16-row/Shared selectors.

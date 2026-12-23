@@ -45,7 +45,7 @@ WITA = datetime.timezone(datetime.timedelta(hours=8))
 VERSION_RE = re.compile(r"^V(\d+)([a-z]*)$")
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]*\.md$")
 # Files that talk about the placeholder itself, and trees that never hold it.
-PLACEHOLDER_SKIP_FILES = {"tools/release_bump.py", "docs/changes/README.md", "AGENTS.md", "docs/MAP.md",
+PLACEHOLDER_SKIP_FILES = {"tools/release_bump.py", "docs/changes/README.md", "AGENTS.md", "docs/MAP.md", "docs/MAP-TREE.md",
                           "tools/gen_code_map.py", "web/docs_index.json",
                           "CLAUDE.md", "tests/cpp/release_bump_test.sh", ".github/workflows/version-bump.yml"}
 # .github: the workflow's token may not push changes to workflow files, so a placeholder there failed every
