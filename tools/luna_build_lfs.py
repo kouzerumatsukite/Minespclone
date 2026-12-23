@@ -32,12 +32,14 @@ flags = ["-Os", "-mlongcalls", "-mtext-section-literals", "-ffunction-sections",
          "-fdata-sections", "-fno-builtin", "-DMAIN_MHZ=160", "-DFLASH_MHZ=80",
          "-DMINESPCLONE_NOSDK=1", "-DMINESPCLONE_IRAM_TIER=1",
          "-isystem", pico / "include", "-I", sdk / "shim", "-I", root / "firmware/minespclone"]
-if source.name == "luna_lfs_banked.cpp" and os.environ.get("LUNA_LONG_EDITS"):
+if source.name in ("luna_lfs_banked.cpp", "luna_lfs_three.cpp") and os.environ.get("LUNA_LONG_EDITS"):
     length = os.environ["LUNA_LONG_EDITS"]
     if length not in ("512", "4096"):
         raise ValueError("LUNA_LONG_EDITS must be 512 or 4096")
     flags.append("-DLUNA_LONG_EDITS=" + length)
-if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp"):
+if os.environ.get("LUNA_ONLY_MODE"):
+    flags.append("-DLUNA_ONLY_MODE=" + os.environ["LUNA_ONLY_MODE"])
+if source.name in ("luna_lfs_bench.cpp", "luna_lfs_banked.cpp", "luna_lfs_three.cpp"):
     cxx_target = tools.parent / "xtensa-lx106-elf/include/c++/10.3.0/xtensa-lx106-elf"
     if cxx_target.exists():
         flags = ["-isystem", cxx_target, *flags]
