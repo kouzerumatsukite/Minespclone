@@ -1,3 +1,8 @@
+# V64eq — Refactor v2 Phase 4, world.h split into parts
+**Timestamp:** 2026-12-24 15:15 WITA (UTC+08:00)
+Pure move of firmware/minespclone/src/world/world.h (2,701 lines) into pool.h, world_console.h, voxels.h, gen_jobs.h, streaming.h and pool_lifecycle.h; world.h keeps its first lines and includes them in order. No code changed.
+Details: [V64eq_refactor-v2-phase4-world-split.md](version_history/V64eq_refactor-v2-phase4-world-split.md)
+
 # V64ep — Refactor v2 Phase 4, renderer.h split into six pieces
 **Timestamp:** 2026-12-24 15:05 WITA (UTC+08:00)
 renderer.h (2,594 lines) now includes atlas.h, sky.h, palette.h, hdda.h, vertical_sweep.h and plane_sweep.h in the original order and keeps engineRenderViewport. Pure move; nosdk8266 loadable sections identical to the base build.

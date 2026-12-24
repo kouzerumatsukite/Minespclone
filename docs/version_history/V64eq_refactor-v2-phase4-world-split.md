@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 4, world.h split into parts
-summary: Pure move of firmware/minespclone/src/world/world.h (2,701 lines) into pool.h, world_console.h, voxels.h, gen_jobs.h, streaming.h and pool_lifecycle.h; world.h keeps its first lines and includes them in order. No code changed.
----
+# V64eq — Refactor v2 Phase 4, world.h split into parts
+
+**Timestamp:** 2026-12-24 15:15 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 4 (see docs/REFACTOR_V2.md), `world.h` part. Each new header holds a contiguous block of the old file, in the same order, and `world.h` includes them at the same place the block used to be, so the preprocessed code is the same. Each part starts with `#pragma once` and a one-line comment.
 
 | Part | Content |
