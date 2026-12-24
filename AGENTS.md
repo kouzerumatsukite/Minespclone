@@ -29,6 +29,7 @@ Voxel engine for ESP8266/ESP32, with native desktop and browser/WASM builds. Own
 - Keep storage format changes explicit and documented; existing saves must still load.
 - Write times in WITA (`YYYY-MM-DD HH:MM WITA (UTC+08:00)`). If a time is unknown, write "unknown" instead of guessing. The changelog entry's own merge time is written by the version workflow.
 - When changing code or docs, add a changelog fragment `docs/changes/<name>.md`; do not edit `docs/CHANGELOG.md` or `docs/version_history/` yourself (see **Version numbers** below).
+- Comments explain why, not when. Do not start a comment with a version tag (`// V63dt: ...`) or say what a version changed ("was 384 B", "moved here in V63cs"); the changelog fragment, `git blame` and `docs/version_history/` hold the when. The one exception is a hardware fault (Exception 3/9, boot loop, IRAM overflow): write `Hardware fault V63xx: ...` and add a line to `docs/HARDWARE_LESSONS.md`. The `VNEXT` placeholder stays for `?v=` queries and the version string. `python3 tools/list_version_comments.py [dir ...]` lists tagged comments.
 - Edit copies and send patches or changed files, not silent overwrites of the last known-good archive.
 
 ## Refactor checks

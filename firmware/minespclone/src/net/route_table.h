@@ -1,5 +1,5 @@
 #pragma once
-// V63y: one compact route table behind ONE web handler (see MscRouter in server.h).
+// One compact route table behind ONE web handler (see MscRouter in server.h).
 // ESPAsyncWebServer allocates a handler object, a URI String and a std::function for every on() call
 // (about 140 B of heap each, 11 routes at boot). Here a route is 12 bytes of static RAM, and the path text
 // stays in flash. Matching is exact on the URL path (a single trailing '/' is ignored) and on the method.
@@ -11,7 +11,7 @@
 class AsyncWebServerRequest;
 typedef void (*MscRouteFn)(AsyncWebServerRequest*);
 
-static constexpr unsigned MSC_MAX_ROUTES = 16;   // V63bm: +4 /files routes (op, opstatus, upload, logflush)
+static constexpr unsigned MSC_MAX_ROUTES = 16;   // +4 /files routes (op, opstatus, upload, logflush)
 
 struct MscRoute {
   const char* path;   // PGM_P on ESP8266 (use MSC_ROUTE)

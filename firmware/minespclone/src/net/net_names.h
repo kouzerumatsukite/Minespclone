@@ -1,5 +1,5 @@
 #pragma once
-// V63ci: network names and logins in one place. The firmware (softAP, mDNS, captive portal, web login) and the menu
+// Network names and logins in one place. The firmware (softAP, mDNS, captive portal, web login) and the menu
 // descriptions are built from these, so a change needs only this file (or -D flags at build time).
 #ifndef MINESPCLONE_AP_SSID
 #define MINESPCLONE_AP_SSID "ESP8266-MineCraft"   // the ESP's own network (AP)
@@ -17,7 +17,7 @@
 #endif
 #define MINESPCLONE_LOCAL_NAME MINESPCLONE_HOSTNAME ".local"
 
-// V63cj: web login (HTTP Basic auth) for /, /admin, /bench, /files and the WebSocket. CHANGE THE PASSWORD before
+// Web login (HTTP Basic auth) for /, /admin, /bench, /files and the WebSocket. CHANGE THE PASSWORD before
 // the ESP is reachable from a network you do not control. ADMIN_PASSWORD (the old name) still works as an override.
 #ifndef MINESPCLONE_HTTP_USER
 #define MINESPCLONE_HTTP_USER "admin"

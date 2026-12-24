@@ -1,8 +1,8 @@
 #pragma once
-// PX1 compression for flash session logs and /files transfers. V63do: format version 3 (PX1-K layout, owner's opcode
+// PX1 compression for flash session logs and /files transfers. Format version 3 (PX1-K layout, owner's opcode
 // design, docs/PX1_SPEC.md) with two op layouts picked by the stream's window. Older versions are refused.
 //
-// File layout (.px1):  "PX1L" | version 3 | log2(window) 8..11 (256..2048 B; V63dg) | blocks...
+// File layout (.px1):  "PX1L" | version 3 | log2(window) 8..11 (256..2048 B) | blocks...
 // Block:               24-bit header, MSB-first: 0xA (4 bits) | raw length - 1 (9 bits, 1..512) | payload bytes (11 bits)
 //                      followed by the payload. Every op is a whole number of bytes, so no padding is needed.
 // Encoder and decoder state (window, LRU cache, last distance, pair list) carries over from block to block, so a
@@ -17,9 +17,9 @@
 //   110 ...          window <= 1024 B ("near" layout): 110 s5 = pair slot 32..63
 //                    window 2048 B ("far" layout):     110 count VLQ = long LZ: distance (count form), length
 //   111 count        continue: copy count at lastDist
-// Near layout: D = log2(window) (8 / 9 / 10), 64 pairs. Far layout: D = 9, 32 pairs. (V63do: no RLE op; a run is a
+// Near layout: D = log2(window) (8 / 9 / 10), 64 pairs. Far layout: D = 9, 32 pairs. (no RLE op; a run is a
 // literal and LZ at distance 1.) Every LZ op moves its (distance, length) pair to the front of the pair list.
-// Neither side allocates; the owner places the structs. V63dg: the window is chosen per stream (256..2048 B). An
+// Neither side allocates; the owner places the structs. The window is chosen per stream (256..2048 B). An
 // EncoderCore works on history storage the owner provides (window + CHUNK bytes); Encoder is the fixed 1024 B one
 // with its storage inside (about 2.6 KB). The decoder keeps a 2048 B ring (about 2.4 KB) and follows the header.
 #include <stdint.h>
@@ -29,7 +29,7 @@
 namespace px1 {
 
 static const uint32_t WINDOW = 1024;        // default window (the page's JS encoder, downloads, bundles)
-static const uint32_t MIN_WINDOW = 256, MAX_WINDOW = 2048;   // V63dg: what a header may announce
+static const uint32_t MIN_WINDOW = 256, MAX_WINDOW = 2048;   // What a header may announce
 // Encoder history for the fixed Encoder. Files record their window, so any decoder reads them.
 #ifndef PX1_ENC_WINDOW
 #define PX1_ENC_WINDOW 1024
@@ -69,14 +69,14 @@ static_assert((PX1_HASH_SETS & (PX1_HASH_SETS - 1)) == 0, "PX1_HASH_SETS must be
 #define PX1_MIN_GAIN 8
 #endif
 static const int32_t MIN_GAIN = PX1_MIN_GAIN;
-// The encoder tries relative distances -REL_SEARCH..REL_SEARCH (the format allows -128..127). V63cr lab: +-8 keeps
+// The encoder tries relative distances -REL_SEARCH..REL_SEARCH (the format allows -128..127). a lab run showed +-8 keeps
 // 14.77% of 14.65% at about half the encode time of a full search.
 #ifndef PX1_REL_SEARCH
 #define PX1_REL_SEARCH 8
 #endif
 static const int32_t REL_SEARCH = PX1_REL_SEARCH;
-static const uint32_t PAIRS = 64;          // V63do: storage; the far layout (2048 B window) uses 32 of them
-// V63do: what the stream's window selects (encoder and decoder agree through the header).
+static const uint32_t PAIRS = 64;          // Storage; the far layout (2048 B window) uses 32 of them
+// What the stream's window selects (encoder and decoder agree through the header).
 struct Layout {
   uint8_t shortDistBits;   // short LZ: distance bits; length gets the other 14 - shortDistBits
   bool far;                // 110 = long LZ (and 32 pairs); otherwise 110 = pair slots 32..63
@@ -95,7 +95,7 @@ static const uint32_t MAX_BLOCK_BYTES = BLOCK_HEADER + 3 + CHUNK + 1;
 struct Lru {
   uint8_t v[16]; uint8_t n;
   void reset() { n = 0; for (uint8_t i = 0; i < 16; ++i) v[i] = i; }
-  // V63dp: 4 entries per 32-bit word (exact SWAR byte test); the first hit is the lowest index, valid only below n.
+  // 4 entries per 32-bit word (exact SWAR byte test); the first hit is the lowest index, valid only below n.
   int find(uint8_t x) const {
     const uint32_t rep = 0x01010101U * x;
     for (int w = 0; w < 4; ++w) {
@@ -116,7 +116,7 @@ struct Lru {
 };
 
 // Most-recent-first list of (distance, length) pairs; identical in encoder and decoder.
-// V63dp: each pair packed in one word (distance << 16 | length): one compare per entry to find it, one memmove to
+// Each pair packed in one word (distance << 16 | length): one compare per entry to find it, one memmove to
 // bring it to the front. Same list, same order as before.
 struct PairList {
   uint32_t kv[PAIRS]; uint8_t n, cap;
@@ -164,10 +164,10 @@ struct BitWriter {
 struct EncoderCore {
   uint8_t* buf;                  // history (up to win bytes) followed by pending input: win + CHUNK bytes (attach)
   uint16_t win;                  // history kept and longest distance used (0 with PX1_LZ 0)
-  // V63dh: match-finder table, sets x ways entries (attach). Each entry is the low 16 bits of the stream position of a
+  // Match-finder table, sets x ways entries (attach). Each entry is the low 16 bits of the stream position of a
   // recent 3-byte prefix, newest first. sets is a power of two. Its size changes the output, never the format.
-  // V63dj: sets 0 = no table: findMatch scans every distance in the window (smaller output, more CPU).
-  // V63dl: with sets 0, ways 1 selects the word scan: the same candidates in the same order (identical output), but
+  // Sets 0 = no table: findMatch scans every distance in the window (smaller output, more CPU).
+  // With sets 0, ways 1 selects the word scan: the same candidates in the same order (identical output), but
   // the first byte is tested 4 distances per aligned 32-bit load. Faster or not on the ESP is what the on-device
   // benchmark is for (Experimental > Benchmark PX1-K, "scan-w" rows).
   uint16_t* head;
@@ -178,7 +178,7 @@ struct EncoderCore {
   Lru abs;                       // absolute cache, mirrors the decoder
   uint32_t lastDist;             // distance of the last LZ op (0 = none yet)
   PairList pairs;
-  Layout lay;                    // V63do: from the window (attach)
+  Layout lay;                    // From the window (attach)
   uint32_t rawIn, packedOut;     // totals, for the log line
 
   static constexpr uint32_t tableBytes(uint32_t sets, uint32_t ways) { return PX1_LZ ? 2U * sets * ways : 0U; }
@@ -219,7 +219,7 @@ struct EncoderCore {
     uint32_t len = 0; while (i + len < end && buf[i + len] == buf[i + len - d]) ++len;
     return len;
   }
-  // V63dl word scan: positions p = i - d from i - 1 down to i - maxD (nearest first, as the byte scan). Bytes of an
+  // Word scan: positions p = i - d from i - 1 down to i - maxD (nearest first, as the byte scan). Bytes of an
   // aligned word equal to c0 are found exactly with a SWAR test, then only those are checked further.
   uint32_t scanWords(uint32_t i, uint32_t end, uint32_t maxD, uint32_t& bestDist) const {
     const uint8_t c0 = buf[i], c1 = buf[i + 1], c2 = buf[i + 2];
@@ -278,7 +278,7 @@ struct EncoderCore {
     return best >= 4 ? best : 0;
   }
   inline bool shortOk(uint32_t len, uint32_t dist) const { return dist <= lay.shortMaxDist() && len >= 4 && len <= lay.shortMaxLen(); }
-  // V63do far layout: long LZ = 110 + count(distance) + VLQ(length): 2 bytes up to distance 16, 3 up to 2048.
+  // Far layout: long LZ = 110 + count(distance) + VLQ(length): 2 bytes up to distance 16, 3 up to 2048.
   static inline uint32_t longCost(uint32_t len, uint32_t dist) { return 3 + countBits(dist) + 8 * vlqGroups(len); }
   // Near layout has no long LZ: a match is cut to the short op's longest length (continue picks up the rest), and
   // one out of reach (cannot happen: the window is the short op's reach) is dropped.
@@ -322,7 +322,7 @@ struct EncoderCore {
     uint32_t i = start, lit = start;
     while (i < end) {
       insertUpTo(i, end);
-      // Kinds: 2 LZ (short or long), 3 continue, 4 relative, 5 pair slot. (V63do: no RLE; runs are LZ at distance 1.)
+      // Kinds: 2 LZ (short or long), 3 continue, 4 relative, 5 pair slot. (no RLE; runs are LZ at distance 1.)
       int kind = 0; uint32_t bestLen = 0, bestDist = 0; int32_t bestGain = 0, relDelta = 0, slot = 0;
       {
         uint32_t dist = 0; const uint32_t len = usableLen(findMatch(i, end, dist), dist);
@@ -334,14 +334,14 @@ struct EncoderCore {
         for (int32_t dd = -REL_SEARCH; dd <= REL_SEARCH; ++dd) {
           if (!dd || dd < -128 || dd > 127 || (int32_t)lastDist + dd < 1) continue;
           const uint32_t d = (uint32_t)((int32_t)lastDist + dd);
-          if (d > win || d > i || buf[i] != buf[i - d]) continue;   // V63dp: first byte before the full measure
+          if (d > win || d > i || buf[i] != buf[i - d]) continue;   // First byte before the full measure
           const uint32_t l = lenAt(i, end, d);
           if (!l) continue;
           const int32_t g = (int32_t)(8 * l) - (int32_t)(11 + countBits(l)) - MIN_GAIN;
           if (g > bestGain) { kind = 4; bestLen = l; bestDist = d; bestGain = g; relDelta = dd; }
         }
       }
-      // V63dp: same choice as before, less work: a pair that cannot beat the best so far is not compared, the first
+      // Same choice as before, less work: a pair that cannot beat the best so far is not compared, the first
       // byte is tested first, and only the pair's own length is compared (lenAt measured the whole match).
       for (int k = 0; k < pairs.n; ++k) {
         const uint32_t len = pairs.l(k), d = pairs.d(k);
@@ -418,13 +418,13 @@ struct Encoder : EncoderCore {
 
 // ---------------------------------------------------------------------------------------------------------------
 // Streaming decoder: get() returns the next byte or -1 at the end (or at a torn/invalid block). A stream that is
-// not version 2 (for example a pre-V63cr log) ends at once with error and badVersion set.
+// not version 2 (for example an old version 1 log) ends at once with error and badVersion set.
 using ReadFn = int (*)(void* ctx);   // next file byte or -1
 
 struct Decoder {
   uint8_t ring[MAX_WINDOW]; uint32_t outCount; uint32_t win;   // win: the stream's window, from its header
   Lru abs; PairList pairs; uint32_t lastDist;
-  Layout lay;            // V63do: from the header's window
+  Layout lay;            // From the header's window
   ReadFn rd; void* ctx;
   // block
   uint32_t blockRaw, blockBytes, bitBuf; uint8_t bitCount; bool ended, error, badVersion;
@@ -438,10 +438,10 @@ struct Decoder {
     win = WINDOW;
     for (unsigned i = 0; i < sizeof FILE_MAGIC; ++i) {
       const int b = rd(ctx);
-      if (i == 5 && b >= 8 && b <= 11) { win = 1UL << b; continue; }        // V63dg: 256..2048
+      if (i == 5 && b >= 8 && b <= 11) { win = 1UL << b; continue; }        // 256..2048
       if (b != FILE_MAGIC[i]) { ended = true; error = true; badVersion = i == 4 && b >= 0; return; }
     }
-    lay = Layout::forWindow(win); pairs.reset(lay.pairCap);   // V63do: the layout follows the window
+    lay = Layout::forWindow(win); pairs.reset(lay.pairCap);   // The layout follows the window
   }
   int readBit() {
     if (!bitCount) {

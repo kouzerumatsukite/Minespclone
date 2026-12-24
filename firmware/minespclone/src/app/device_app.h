@@ -7,7 +7,7 @@
 static uint32_t splash_start_ms = 0;
 
 #if MINESPCLONE_GEN_JOBS && defined(ESP32) && !defined(MINESPCLONE_HOST_MOCK)
-// V63fn: the terrain generation worker on core 0 (the loop, renderer and window run on core 1). Low priority, so
+// The terrain generation worker on core 0 (the loop, renderer and window run on core 1). Low priority, so
 // Wi-Fi and the grey-mode SPI task come first; it sleeps until genJobSubmit() wakes it (or 20 ms passes).
 static TaskHandle_t world_gen_task = nullptr;
 static void worldGenTask(void*) {
@@ -44,7 +44,7 @@ static void appSetup() {
 
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_DISPLAY_INIT);
 #if MINESPCLONE_SSD1306_MENU
-  displayDetect();                                   // V63bs: OLED on the SPI header, OLED beside a TFT, or TFT only
+  displayDetect();                                   // OLED on the SPI header, OLED beside a TFT, or TFT only
 #endif
   output_on_oled = displayOledOnly();
   outputModeSelectForDisplay();                      // the saved output mode of this display kind
@@ -60,7 +60,7 @@ static void appSetup() {
   platformHeapTrace("before TFT init");
   lcd.init();
 #if MINESPCLONE_SSD1306_MENU
-  displayReclaimOledPins();                          // V63hx: SPI.begin() took GPIO12 (dual wiring's OLED SCL)
+  displayReclaimOledPins();                          // Hardware fault V63hx: SPI.begin() took GPIO12 (dual wiring's OLED SCL)
 #endif
   platformHeapTrace("after TFT init");
   lcd.setRotation(2);
@@ -80,7 +80,7 @@ static void appSetup() {
   platformHeapTrace("after WiFi/server");
 
 #if MINESPCLONE_GEN_JOBS && defined(ESP32) && !defined(MINESPCLONE_HOST_MOCK)
-  worldGenWorkerStart();                                // V63fn
+  worldGenWorkerStart();
 #endif
   app_state = STATE_SPLASH;
   splash_start_ms = millis();
@@ -89,7 +89,7 @@ static void appSetup() {
   platformHeapTrace("after splash draw");
   MinespcloneDiag::setStage(MinespcloneDiag::STAGE_SPLASH_IDLE);
 
-  if (usb_host_enabled && !usbhost::begin()) usb_host_enabled = false;   // V63gm: saved on
+  if (usb_host_enabled && !usbhost::begin()) usb_host_enabled = false;   // Saved on
 
   platformLog("[ESP8266] " MINESPCLONE_VERSION " Ready! STA: %s | AP IP: %s | Free Heap: %u B\n",
               ws_ctrl.sta_ip_str, ws_ctrl.ap_ip_str, ESP.getFreeHeap());
@@ -171,7 +171,7 @@ static void handleCameraCommand() {
 }
 
 static void appLoop() {
-  memDiagTrack();                                       // V63ga: peak / lowest free heap for Memory diag
+  memDiagTrack();                                       // Peak / lowest free heap for Memory diag
   static uint32_t last_ms = millis();
   static uint32_t last_frame_us = 0;
 #if defined(ESP8266)
@@ -192,19 +192,19 @@ static void appLoop() {
   uiTrace();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_LOOP_WIFI_POLL);
   pollWifiStatusAsync();
-  netPortalService();                                 // V63cg: portal DNS answers, mDNS upkeep
+  netPortalService();                                 // Portal DNS answers, mDNS upkeep
   wifiManagerPollScan();
   MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_STACK_PROBE_ADMIN_SERVICE);
 #if defined(ESP8266)
   MINESPCLONE_STACK_PROBE_BEGIN(stackProbePrior, stackProbeBaseline);
 #endif
   serviceAdmin();
-  filesServiceOps();                                  // V63bm: queued /files operation (never while playing)
-  logconv::service();                                 // V63gf: log compress / recompress / uncompress, a slice per loop
-  usbhost::service();                                 // V63gm: USB keyboard / mouse (one transaction per tick)
-  px1bench::service();                                // V63dk: Experimental > Benchmark PX1-K, a step per loop
-  oled2::service();                                   // V63dz: 2-bit demo refresh / plane-rate log
-  if (files_log_flush_req) { files_log_flush_req = false; menuLogRecordFlush(); }   // V63bm: live log view
+  filesServiceOps();                                  // Queued /files operation (never while playing)
+  logconv::service();                                 // Log compress / recompress / uncompress, a slice per loop
+  usbhost::service();                                 // USB keyboard / mouse (one transaction per tick)
+  px1bench::service();                                // Experimental > Benchmark PX1-K, a step per loop
+  oled2::service();                                   // 2-bit demo refresh / plane-rate log
+  if (files_log_flush_req) { files_log_flush_req = false; menuLogRecordFlush(); }   // Live log view
 #if defined(ESP8266)
   MINESPCLONE_STACK_PROBE_END(MinespcloneDiag::STAGE_STACK_PROBE_ADMIN_SERVICE,
                               stackProbePrior, stackProbeBaseline);
@@ -334,7 +334,7 @@ static void appLoop() {
 
     const bool menuRenderPending = menu_dirty || menu_status_dirty || menu_console_dirty;
     if (menuRenderPending) {
-      // V63ce: logged only for real redraws. A console/status-only render stays quiet, so a trace line cannot
+      // Logged only for real redraws. A console/status-only render stays quiet, so a trace line cannot
       // cause the render that logs the next trace line.
       if (menu_dirty) MinespcloneDiag::setStage(MinespcloneDiag::STAGE_MENU_RENDER);
       else MinespcloneDiag::setStageQuiet(MinespcloneDiag::STAGE_MENU_RENDER);

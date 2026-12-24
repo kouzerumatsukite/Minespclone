@@ -1,5 +1,5 @@
 #pragma once
-// V63dk: Others > Experimental > Benchmark PX1-K. Runs every log-writer option (V63dl: plus the word scan) on the device itself and saves the
+// Others > Experimental > Benchmark PX1-K. Runs every log-writer option (plus the word scan) on the device itself and saves the
 // numbers to /logs/px1bench.txt (also printed to the serial port and, when logging is on, the next session log):
 //   - plain text and each PX1 window x table (Scan, 256, 512, 1024 B): output size, writer heap, encode time (per
 //     block average and worst), flash write time (per block average and worst, plus the final flush and close),
@@ -14,7 +14,7 @@
 namespace px1bench {
 
 static const uint32_t TEXT_BYTES = 32768;                         // input text per run
-// V63dn: file names are built in a stack buffer from flash formats (no RAM literals).
+// File names are built in a stack buffer from flash formats (no RAM literals).
 enum PathId : uint8_t { P_SRC, P_OUT, P_RAW, P_RESULT };
 struct PathBuf { char s[32]; operator const char*() const { return s; } };
 static PathBuf path(PathId id) {
@@ -27,7 +27,7 @@ static PathBuf path(PathId id) {
   }
   return b;
 }
-// Why a run stopped or failed (V63dn: a code, turned into text with flash formats when shown).
+// Why a run stopped or failed (a code, turned into text with flash formats when shown).
 enum Why : uint8_t { W_NONE, W_MENU, W_LEFT_PAGE, W_NO_FS, W_NO_FLASH, W_NO_INPUT, W_NO_FILES, W_NO_HEAP };
 static void whyText(uint8_t why, char* out, size_t n) {
   switch (why) {
@@ -43,7 +43,7 @@ static void whyText(uint8_t why, char* out, size_t n) {
 }
 static const uint32_t STEP_US = 15000;                            // work per loop() call
 static const uint16_t STEP_BLOCKS = 16;                           // and at most this many 256 B blocks
-// Plain text, every window x table, then (V63dl) the word scan at each window: same output as Scan, timed separately.
+// Plain text, every window x table, then the word scan at each window: same output as Scan, timed separately.
 static const uint8_t RUNS = 1 + LOG_PX1_WINDOW_COUNT * LOG_PX1_TABLE_COUNT + LOG_PX1_WINDOW_COUNT;
 
 enum Phase : uint8_t { IDLE, SOURCE, RUN, VERIFY, DONE, FAILED, STOPPED };
@@ -69,7 +69,7 @@ struct State {
   uint8_t why;                 // FAILED / STOPPED reason (Why)
 };
 static State st = {};
-// V63dt: the files, the log reader and the copy buffer live only while the benchmark runs (were ~430 B of static RAM).
+// The files, the log reader and the copy buffer live only while the benchmark runs (were ~430 B of static RAM).
 struct Work { File src_file, out_file; LogReader reader; uint8_t buf[px1::CHUNK]; };
 static Work* wk = nullptr;
 
@@ -218,7 +218,7 @@ static bool openRun() {
     if (!st.w) { st.r.allocOk = false; wk->src_file.close(); return true; }
     st.r.allocOk = true;
     st.w->window = LOG_PX1_WINDOWS[wi]; st.w->table = ti;
-    // "scan" rows: the byte scan (ways 0); "scan-w" rows: the word scan (ways 1, what Log storage uses since V63dq).
+    // "scan" rows: the byte scan (ways 0); "scan-w" rows: the word scan (ways 1, what Log storage uses).
     st.w->enc.attach((uint8_t*)(st.w + 1), st.w->window, LOG_PX1_TABLES[ti].sets,
                      word ? 1U : ti == LOG_PX1_TABLE_SCAN ? 0U : LOG_PX1_TABLES[ti].ways);
     st.w->enc.reset();
