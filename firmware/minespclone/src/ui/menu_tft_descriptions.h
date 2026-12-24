@@ -1,7 +1,7 @@
 #pragma once
 
 // Flash-resident static descriptions for the TFT menu.
-#include "../net/net_names.h"   // V63ci: AP name, host name and address in the Wi-Fi descriptions
+#include "../net/net_names.h"   // AP name, host name and address in the Wi-Fi descriptions
 #include "menu_database.h"
 
 #define MENU_TFT_DESC(symbol, text) static const char symbol[] PROGMEM = text
@@ -22,11 +22,11 @@ MENU_TFT_DESC(menu_desc_others_about, "\033[36mVersion, credits\033[0m and the s
 MENU_TFT_DESC(menu_desc_others_experimental, "\033[36mFeatures being tried out:\033[0m the PX1 benchmark, USB keyboard, demo mode, OLED 2-bit mode (OLED boards), settings and factory resets.");
 MENU_TFT_DESC(menu_desc_exp_demo_mode, "\033[36mDemo camera in gameplay.\033[0m \033[97mAuto\033[0m: walks on its own after 12 s without input. \033[97mAlways\033[0m: always walks. \033[97mOff\033[0m: never.");
 MENU_TFT_DESC(menu_desc_exp_usb_host, "\033[36mUSB keyboard / mouse (ESP8266).\033[0m D+ to \033[97mD8\033[0m, D- to \033[97mD3\033[0m, 5 V and GND. Low-speed devices only. WASD, arrows, Space, Shift, E/Q, M, 1-3; mouse looks.");
-// V63dz/V63ea: OLED Special Mode
+// OLED Special Mode
 MENU_TFT_DESC(menu_desc_exp_oled_special, "\033[36mOLED grey levels:\033[0m 1 to 4 bit planes shown in turn at their own contrast. The menu stays 1-bit. Tune in the demo; gameplay uses the applied settings.");
 MENU_TFT_DESC(menu_desc_oled2_gameplay, "\033[36mDraw the game in grey levels\033[0m with the settings applied in the tuning demo (bit depth, transport, timing). Each extra plane uses 1 KB of heap while playing.");
 MENU_TFT_DESC(menu_desc_oled2_probe, "\033[36mFor a logic analyzer\033[0m on D5 (SCK), D7 (MOSI/SDA), D6 (MISO/SCL): known SPI bursts every 1 ms at 1 MHz, dual and single mode. The panel goes blank meanwhile. Any key stops.");
-MENU_TFT_DESC(menu_desc_oled2_settings, "\033[36mThe tuning rows as a plain menu\033[0m, without starting grey mode: the same list as the demo HUD. Left/Right change a row; Apply settings saves them for the demo and grey gameplay.");   // V63ia
+MENU_TFT_DESC(menu_desc_oled2_settings, "\033[36mThe tuning rows as a plain menu\033[0m, without starting grey mode: the same list as the demo HUD. Left/Right change a row; Apply settings saves them for the demo and grey gameplay.");
 MENU_TFT_DESC(menu_desc_oled2_set_row, "\033[36mGrey mode setting\033[0m (the same row as in the Tuning Demo HUD). Left/Right change it. Nothing is sent to the panel here; Apply settings saves it.");
 MENU_TFT_DESC(menu_desc_oled2_set_apply, "\033[36mSave these settings\033[0m to /oled2.cfg: the Tuning Demo starts from them and grey gameplay uses them.");
 MENU_TFT_DESC(menu_desc_oled2_set_back, "\033[36mBack to OLED Special Mode.\033[0m Changes not applied are dropped.");
@@ -54,8 +54,8 @@ MENU_TFT_DESC(menu_desc_engine_pool, "\033[0mMaximum resident 8x8x8 sub-chunk sl
 MENU_TFT_DESC(menu_desc_engine_steps, "\033[36mChunk loads per game tick.\033[0m Higher fills the world faster but each tick takes longer. Default 4.");
 MENU_TFT_DESC(menu_desc_engine_budget, "\033[36mTime limit for chunk loads per game tick.\033[0m After the first load no more start once it is used up: fewer hitches, slower world fill. Off = old behaviour. Default 15 ms.");
 MENU_TFT_DESC(menu_desc_engine_retry, "\033[36mRetries of failed chunks per tick.\033[0m Taken from the load steps. 0 turns retries off. Default 2.");
-MENU_TFT_DESC(menu_desc_engine_order, "\033[36mWhich chunks load first.\033[0m \033[97mView\033[0m: around you, then what the screen is waiting for, then ahead. \033[97mNearest\033[0m: the old nearest-first order, to compare.");   // V64d
-// V64i: Engine Settings > Chunk Loading
+MENU_TFT_DESC(menu_desc_engine_order, "\033[36mWhich chunks load first.\033[0m \033[97mView\033[0m: around you, then what the screen is waiting for, then ahead. \033[97mNearest\033[0m: the old nearest-first order, to compare.");
+// Engine Settings > Chunk Loading
 MENU_TFT_DESC(menu_desc_engine_chunk_loading, "\033[36mHow chunks load and leave memory.\033[0m Load order, unknown chunks, and an On / Off switch for each newer loading part, to compare.");
 MENU_TFT_DESC(menu_desc_cl_demand, "\033[36mRay demand.\033[0m View order prioritizes the first unloaded chunk a screen ray meets. Available in Custom.");
 MENU_TFT_DESC(menu_desc_cl_predict, "\033[36mPredict empty.\033[0m Chunks above anything the world can place load as empty air without the generator. \033[97mOff\033[0m: every chunk is generated.");
@@ -68,7 +68,7 @@ MENU_TFT_DESC(menu_desc_cl_buried, "\033[36mSkip buried.\033[0m With View order,
 MENU_TFT_DESC(menu_desc_engine_cache, "\033[0mSet cached region entries.\033[0m More entries reduce disk reads but use RAM.");
 MENU_TFT_DESC(menu_desc_render_fov, "\033[36mChanges camera projection.\033[0m Wider view shows more surroundings.");
 MENU_TFT_DESC(menu_desc_render_steps, "\033[36mRay traversal steps.\033[0m Higher values allow more work per ray. Edit in Custom.");
-MENU_TFT_DESC(menu_desc_render_unknown, "\033[36mChunks not loaded yet.\033[0m \033[97mAir\033[0m: see through them to what lies behind. \033[97mFog\033[0m: they stop the view in the sky color, so the world never looks hollow.");   // V64b
+MENU_TFT_DESC(menu_desc_render_unknown, "\033[36mChunks not loaded yet.\033[0m \033[97mAir\033[0m: see through them to what lies behind. \033[97mFog\033[0m: they stop the view in the sky color, so the world never looks hollow.");
 MENU_TFT_DESC(menu_desc_render_fog, "\033[0mBlend distant land into the sky color. A visual depth cue; geometry stays the same.");
 MENU_TFT_DESC(menu_desc_sky_time, "Choose Day or Night sky and cloud colors.");
 MENU_TFT_DESC(menu_desc_render_clouds, "\033[0mSky clouds: Off (plain sky), Fast (flat layer), or Fancy (3D blocky clouds).");
@@ -80,7 +80,7 @@ MENU_TFT_DESC(menu_desc_display_brightness, "\033[0mOLED only: shift image brigh
 MENU_TFT_DESC(menu_desc_display_invert, "\033[0mOLED only: swap lit and dark pixels after dithering.");
 MENU_TFT_DESC(menu_desc_render_renderer, "\033[0mChoose HDDA, Y-Sweep, Plane SoA/AoS or H-Sweep.");
 MENU_TFT_DESC(menu_desc_wifi_mode, "\033[36mHow the ESP uses Wi-Fi.\033[0m Opens a list of modes; nothing changes until you pick a different one there.");
-// V63cg: Wi-Fi Mode page
+// Wi-Fi Mode page
 MENU_TFT_DESC(menu_desc_wifi_mode_apsta, "\033[36mAP (Access Point) + STA (Station).\033[0m Its own network \033[97m" MINESPCLONE_AP_SSID "\033[0m (\033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m) and your Wi-Fi at once. Safest choice.");
 MENU_TFT_DESC(menu_desc_wifi_mode_ap, "\033[36mAP (Access Point) only.\033[0m Just its own network \033[97m" MINESPCLONE_AP_SSID "\033[0m, \033[93m" MINESPCLONE_AP_IP_TEXT "\033[0m. Leaves your Wi-Fi: devices joined to it have no internet.");
 MENU_TFT_DESC(menu_desc_wifi_mode_sta, "\033[36mSTA (Station) only.\033[0m Joins your Wi-Fi; its own network turns off. Use its Wi-Fi address or \033[93m" MINESPCLONE_LOCAL_NAME "\033[0m. AP comes back if it cannot connect.");
@@ -129,29 +129,29 @@ static const char menu_name_interlace[] PROGMEM = "Interlace";
 static const char menu_name_brightness[] PROGMEM = "Brightness";
 static const char menu_name_invert[] PROGMEM = "Invert";
 static const char menu_name_back[] PROGMEM = "Back";
-static const char menu_name_others[] PROGMEM = "Others";             // V63ct
+static const char menu_name_others[] PROGMEM = "Others";
 static const char menu_name_about[] PROGMEM = "About";
 static const char menu_name_memory[] PROGMEM = "Memory diagnostics";
-static const char menu_name_compress_all[] PROGMEM = "Compress all";       // V63gf
+static const char menu_name_compress_all[] PROGMEM = "Compress all";
 static const char menu_name_convert_logs[] PROGMEM = "Convert logs";
 static const char menu_name_compress_pick[] PROGMEM = "Compress selected";
 static const char menu_name_recompress_all[] PROGMEM = "Recompress all";
 static const char menu_name_uncompress_all[] PROGMEM = "Uncompress all";
 static const char menu_name_experimental[] PROGMEM = "Experimental";
-static const char menu_name_restart[] PROGMEM = "Restart";   // V63dr: was "Reset" (the resets are in Experimental)
-static const char menu_name_px1_window[] PROGMEM = "PX1 window";          // V63dg
-static const char menu_name_px1_table[] PROGMEM = "PX1 table";            // V63dh
-static const char menu_name_px1_bench[] PROGMEM = "Benchmark PX1-K";      // V63dk
-static const char menu_name_usb_host[] PROGMEM = "USB keyboard";          // V63gm
-static const char menu_name_demo_mode[] PROGMEM = "Demo mode";            // V63gr
-static const char menu_name_oled_special[] PROGMEM = "OLED Special Mode";  // V63dz
+static const char menu_name_restart[] PROGMEM = "Restart";
+static const char menu_name_px1_window[] PROGMEM = "PX1 window";
+static const char menu_name_px1_table[] PROGMEM = "PX1 table";
+static const char menu_name_px1_bench[] PROGMEM = "Benchmark PX1-K";
+static const char menu_name_usb_host[] PROGMEM = "USB keyboard";
+static const char menu_name_demo_mode[] PROGMEM = "Demo mode";
+static const char menu_name_oled_special[] PROGMEM = "OLED Special Mode";
 static const char menu_name_oled2_gameplay[] PROGMEM = "Grey Gameplay";
 static const char menu_name_oled2_demo[] PROGMEM = "Tuning Demo";
-static const char menu_name_oled2_probe[] PROGMEM = "SPI Probe";             // V63ee
-static const char menu_name_oled2_settings[] PROGMEM = "Grey Settings";      // V63ia
-static const char menu_name_oled2_set_row[] PROGMEM = "Setting";             // V63ia: the row's own label is shown
+static const char menu_name_oled2_probe[] PROGMEM = "SPI Probe";
+static const char menu_name_oled2_settings[] PROGMEM = "Grey Settings";
+static const char menu_name_oled2_set_row[] PROGMEM = "Setting";             // The row's own label is shown
 static const char menu_name_oled2_set_apply[] PROGMEM = "Apply settings";
-static const char menu_name_reset_settings[] PROGMEM = "Reset settings";          // V63cu
+static const char menu_name_reset_settings[] PROGMEM = "Reset settings";
 static const char menu_name_reset_settings_logs[] PROGMEM = "Reset settings+logs";
 static const char menu_name_factory_reset[] PROGMEM = "Factory reset";
 static const char menu_name_erase[] PROGMEM = "Erase";
@@ -176,9 +176,9 @@ static const char menu_name_ray_steps[] PROGMEM = "Ray Steps";
 static const char menu_name_fog[] PROGMEM = "Fog";
 static const char menu_name_sky_time[] PROGMEM = "Sky Time";
 static const char menu_name_clouds[] PROGMEM = "Clouds";
-static const char menu_name_unknown[] PROGMEM = "Unknown chunks";   // V64b
-static const char menu_name_load_order[] PROGMEM = "Load Order";    // V64d
-static const char menu_name_chunk_loading[] PROGMEM = "Chunk Loading";   // V64i
+static const char menu_name_unknown[] PROGMEM = "Unknown chunks";
+static const char menu_name_load_order[] PROGMEM = "Load Order";
+static const char menu_name_chunk_loading[] PROGMEM = "Chunk Loading";
 static const char menu_name_cl_demand[] PROGMEM = "Ray Demand";
 static const char menu_name_cl_predict[] PROGMEM = "Predict Empty";
 static const char menu_name_cl_evict[] PROGMEM = "View Evict";
@@ -247,7 +247,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_ENGINE_STREAM_BUDGET, menu_name_stream_budget, menu_desc_engine_budget, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_RETRY_STEPS, menu_name_retry_steps, menu_desc_engine_retry, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_ENGINE_LOAD_ORDER, menu_name_load_order, menu_desc_engine_order, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_ENGINE_CHUNK_LOADING, menu_name_chunk_loading, menu_desc_engine_chunk_loading, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_CHUNK_LOADING) },   // V64i
+  { MENU_ITEM_ENGINE_CHUNK_LOADING, menu_name_chunk_loading, menu_desc_engine_chunk_loading, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_CHUNK_LOADING) },
   { MENU_ITEM_CL_DEMAND, menu_name_cl_demand, menu_desc_cl_demand, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_CL_PREDICT, menu_name_cl_predict, menu_desc_cl_predict, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_CL_EVICT, menu_name_cl_evict, menu_desc_cl_evict, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
@@ -339,7 +339,7 @@ static const MenuDescriptor menu_tft_descriptions[] PROGMEM = {
   { MENU_ITEM_OLED2_DEMO, menu_name_oled2_demo, menu_desc_oled2_demo, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_BACK, menu_name_back, nullptr, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_EXPERIMENTAL) },
   { MENU_ITEM_OLED2_PROBE, menu_name_oled2_probe, menu_desc_oled2_probe, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
-  { MENU_ITEM_OLED2_SETTINGS, menu_name_oled2_settings, menu_desc_oled2_settings, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OLED2_SETTINGS) },   // V63ia
+  { MENU_ITEM_OLED2_SETTINGS, menu_name_oled2_settings, menu_desc_oled2_settings, MENU_ACTION_ENTER_MENU, MENU_PAGE_PARAM(MENU_PAGE_OLED2_SETTINGS) },
   { MENU_ITEM_OLED2_SET_ROW, menu_name_oled2_set_row, menu_desc_oled2_set_row, MENU_ACTION_ADJUST, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_SET_APPLY, menu_name_oled2_set_apply, menu_desc_oled2_set_apply, MENU_ACTION_EXECUTE, { MENU_PARAM_NONE, { 0 } } },
   { MENU_ITEM_OLED2_SET_BACK, menu_name_back, menu_desc_oled2_set_back, MENU_ACTION_BACK, MENU_PAGE_PARAM(MENU_PAGE_OLED_SPECIAL) }

@@ -9,20 +9,20 @@ static uint8_t wifi_scan_state = 0; // 0=idle, 1=scanning, 2=complete, 3=failed
 static uint32_t wifi_scan_started_ms = 0;
 static uint8_t wifi_scan_count = 0;
 static int8_t wifi_scan_cursor = 0;
-// V63dt: allocated when scan results arrive, freed when the scan page closes (was 384 B of static RAM).
+// Allocated when scan results arrive, freed when the scan page closes.
 static char (*wifi_scan_ssids)[32] = nullptr;
 static void wifiScanRelease() { free(wifi_scan_ssids); wifi_scan_ssids = nullptr; wifi_scan_count = 0; }
 static int8_t wifi_scan_rssi[12] = {};
 static bool wifi_scan_locked[12] = {};
-static uint8_t wifi_keyboard_key = 0;   // V63bw: selected key, index into kb::KEYS (keyboard_layout.h)
-static uint8_t wifi_password_cursor = 0;   // V63bx: caret in wifi_password_input (clamped to its length when used)
-// V63by: caret blink, 500 ms on / 500 ms off, restarted (visible) by every key press on the keyboard.
+static uint8_t wifi_keyboard_key = 0;   // Selected key, index into kb::KEYS (keyboard_layout.h)
+static uint8_t wifi_password_cursor = 0;   // Caret in wifi_password_input (clamped to its length when used)
+// Caret blink, 500 ms on / 500 ms off, restarted (visible) by every key press on the keyboard.
 static constexpr uint32_t WIFI_CARET_HALF_MS = 500;
 static uint32_t wifi_caret_t0 = 0;
 static int8_t wifi_caret_shown = -1;          // phase last drawn (-1 = none yet)
 static inline bool wifiCaretOn(uint32_t now) { return ((now - wifi_caret_t0) / WIFI_CARET_HALF_MS) % 2 == 0; }
 static inline void wifiCaretRestart() { wifi_caret_t0 = millis(); }
-// V63cb: CLR needs a second press within 3 s; any other key or a move disarms it.
+// CLR needs a second press within 3 s; any other key or a move disarms it.
 static constexpr uint32_t WIFI_CLEAR_ARM_MS = 3000;
 static bool wifi_clear_armed = false;
 static uint32_t wifi_clear_armed_at = 0;
@@ -135,7 +135,7 @@ static void wifiManagerConnectCandidate() {
   menu_sync_req = true;
 }
 
-// V63bw: the keyboard is the table in keyboard_layout.h. Selection = key index, actions go by key kind, navigation is
+// The keyboard is the table in keyboard_layout.h. Selection = key index, actions go by key kind, navigation is
 // spatial on the lines of the display the menu is on.
 static uint8_t wifiKeyboardPage() { return kb::page(wifi_keyboard_numbers, wifi_keyboard_symbols); }
 static bool wifiKeyboardNavigate(int dx, int dy) {
@@ -144,7 +144,7 @@ static bool wifiKeyboardNavigate(int dx, int dy) {
   return moved;
 }
 static void wifiKeyboardSnap() { kb::snap(wifiKeyboardPage(), wifi_keyboard_key); }
-static void wifiKeyboardType(char ch) {   // V63bx: inserts at the cursor
+static void wifiKeyboardType(char ch) {   // Inserts at the cursor
   kb::insertAt(wifi_password_input, sizeof(wifi_password_input), wifi_password_cursor, ch);
 }
 
@@ -233,7 +233,7 @@ static void wifiManagerHandleInput(int nav_dir, int adj_dir, bool select_pressed
     return;
   }
   if (wifi_ui_page == 2) {
-    if (nav_dir || adj_dir) {   // V63bv: spatial, nearest key in the pressed direction
+    if (nav_dir || adj_dir) {   // Spatial, nearest key in the pressed direction
       if (wifiKeyboardNavigate(nav_dir ? 0 : adj_dir, nav_dir)) menu_dirty = true;
     }
     if (select_pressed) { wifiManagerKeyboardAction(); if (wifi_ui_page == 2) wifiKeyboardSnap(); }

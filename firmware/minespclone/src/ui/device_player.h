@@ -1,5 +1,5 @@
 #pragma once
-// V63cs: gameplay input (buttons, WebSocket controls, demo camera) -> engineStepPhysics, moved out of device_ui.h.
+// Gameplay input (buttons, WebSocket controls, demo camera) -> engineStepPhysics.
 // Included at the end of device_ui.h.
 // ============================================================================
 // 9. PLAYER PHYSICS, SERVER TELEMETRY/CHUNKS & MULTI RENDER MODES
@@ -14,7 +14,7 @@ static void updatePlayer(float dt) {
   ws_ctrl.place_req = false;
 
   const uint16_t km = ws_ctrl.key_mask | usbhost::keys() | activeSerialKeyMask(now); // WS + USB + Serial remote
-  {  // V63gm: USB keyboard presses and mouse, mapped like the web controller (E/Q or buttons, M/Esc, 1-5, look)
+  {  // USB keyboard presses and mouse, mapped like the web controller (E/Q or buttons, M/Esc, 1-5, look)
     const uint8_t up = usbhost::takePresses();
     int32_t mdx, mdy; usbhost::takeMouse(mdx, mdy);
     if (!camera_hold) {
@@ -24,7 +24,7 @@ static void updatePlayer(float dt) {
       if (up & usbls::PRESS_BLOCK1) player.selected_block = BLOCK_COBBLESTONE;
       if (up & usbls::PRESS_BLOCK2) player.selected_block = BLOCK_PLANKS;
       if (up & usbls::PRESS_BLOCK3) player.selected_block = BLOCK_GRASS;
-      if (up & usbls::PRESS_BLOCK4) player.selected_block = BLOCK_GLASS;    // V63hk
+      if (up & usbls::PRESS_BLOCK4) player.selected_block = BLOCK_GLASS;
       if (up & usbls::PRESS_BLOCK5) player.selected_block = BLOCK_CACTUS;
       if (mdx || mdy) { player.yaw += (float)mdx * 0.0032f; player.pitch -= (float)mdy * 0.0028f; }   // as L:dx,dy
     }
@@ -112,7 +112,7 @@ static void updatePlayer(float dt) {
       case '1': player.selected_block = BLOCK_COBBLESTONE; break;
       case '2': player.selected_block = BLOCK_PLANKS; break;
       case '3': player.selected_block = BLOCK_GRASS; break;
-      case '4': player.selected_block = BLOCK_GLASS; break;    // V63hk
+      case '4': player.selected_block = BLOCK_GLASS; break;
       case '5': player.selected_block = BLOCK_CACTUS; break;
       default: break;
     }
@@ -212,11 +212,11 @@ static void updatePlayer(float dt) {
     ws_ctrl.pending_dpitch = 0.0f;
   }
 
-  // V63gr: Others > Experimental > Demo mode. Auto: on after 12 s without input and no web client, off at the next
+  // Others > Experimental > Demo mode. Auto: on after 12 s without input and no web client, off at the next
   // input (as before). Always: input moves you for a frame, then the demo carries on. Off: never.
   if (demo_mode == DEMO_ALWAYS) player.auto_demo = true;
   else if (demo_mode == DEMO_OFF) player.auto_demo = false;
-  // V64ap: signed difference. /tp and other console commands set last_input_ms = millis() after this frame's `now`
+  // Signed difference. /tp and other console commands set last_input_ms = millis() after this frame's `now`
   // was read, so the unsigned difference wrapped to ~4e9 and the demo started at once (seen in espemu benchmarks).
   else if (!player.auto_demo && ws_ctrl.client_count == 0 && ((int32_t)(now - player.last_input_ms) > 12000)) {
     player.auto_demo = true;

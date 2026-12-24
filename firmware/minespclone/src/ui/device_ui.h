@@ -10,8 +10,8 @@
 #include "device_font.h"
 #include "device_ui_keyboard_renderer.h"
 #include "keyboard_layout.h"
-#include "about_sprites.h"     // V63cw: pictures on the About screen (Kouzy, Claude's cube)
-#include "../log/px1.h"                // V63bk: PX1 session-log compression
+#include "about_sprites.h"     // Pictures on the About screen (Kouzy, Claude's cube)
+#include "../log/px1.h"                // PX1 session-log compression
 #include <stdarg.h>
 #include <stdlib.h>  // malloc for the optional OLED preview framebuffer
 
@@ -20,7 +20,7 @@
 #endif
 
 
-// V63cs: device_ui.h holds what the TFT and the OLED share (menu model, settings, Wi-Fi manager logic, input,
+// device_ui.h holds what the TFT and the OLED share (menu model, settings, Wi-Fi manager logic, input,
 // page changes, the splash and the frame dispatchers). Display-specific drawing lives in device_ui_tft.h and
 // device_ui_oled.h, the session-log recorder in device_log.h, gameplay input in device_player.h. Everything is one
 // translation unit, so the include order below is part of the design: each file uses what the ones before it define.
@@ -28,7 +28,7 @@
 // ============================================================================
 // 8. SPLASH SCREEN & INTERACTIVE ST7735 MENU SYSTEM
 // ============================================================================
-static void drawSplashScreen();   // V63bq: defined after the OLED menu canvas (uses it)
+static void drawSplashScreen();   // Defined after the OLED menu canvas (uses it)
 
 #include "menu_model.h"
 #include "log_viewer.h"
@@ -85,8 +85,8 @@ static void menuLogSelectionHint() {
   }
 }
 
-static const char* menuTitleForState() {   // V63dv: titles in flash, copied into one buffer
-  static char t[24];   // V63eo: "Minespclone  V63eo" (main), "Minespclone V63eo" (About): the running version at a glance
+static const char* menuTitleForState() {   // Titles in flash, copied into one buffer
+  static char t[24];   // "Minespclone  V63eo" (main), "Minespclone V63eo" (About): the running version at a glance
   const char* p;
   if (menuViewingAbout()) p = platformFlashP("Minespclone " MINESPCLONE_VERSION);
   else p = app_state == STATE_MENU_MAIN ? platformFlashP("Minespclone  " MINESPCLONE_VERSION) :
@@ -106,17 +106,17 @@ static const char* menuTitleForState() {   // V63dv: titles in flash, copied int
          app_state == STATE_MENU_EXPERIMENTAL ? platformFlashP("EXPERIMENTAL") :
          app_state == STATE_MENU_OLED_SPECIAL ? platformFlashP("OLED SPECIAL") :
          app_state == STATE_MENU_OLED2_SETTINGS ? platformFlashP("GREY SETTINGS") :
-         app_state == STATE_MENU_CHUNK_LOADING ? platformFlashP("CHUNK LOADING") :   // V64i
+         app_state == STATE_MENU_CHUNK_LOADING ? platformFlashP("CHUNK LOADING") :
          app_state == STATE_MENU_ERASE_CONFIRM ? (menu_erase_level == 3 ? platformFlashP("FACTORY RESET?") :
                                                   menu_erase_level == 2 ? platformFlashP("SETTINGS+LOGS?") : platformFlashP("RESET SETTINGS?")) :
          app_state == STATE_MENU_LOG_FILES ? (log_pick_mode ? platformFlashP("PICK A LOG") : platformFlashP("SAVED LOGS")) : platformFlashP("WIPE LOGS?");
   platformFlashCopy(t, sizeof t, p);
-  if (app_state == STATE_MENU_OLED2_SETTINGS && oled2::menu_page != oled2::PAGE_MAIN)   // V63ia: a plane's page
+  if (app_state == STATE_MENU_OLED2_SETTINGS && oled2::menu_page != oled2::PAGE_MAIN)   // A plane's page
     snprintf_P(t, sizeof t, PSTR("PLANE %u ROWS"), (unsigned)oled2::menu_page);
   return t;
 }
 
-static void menuRenderDiagFinish(uint32_t startedUs, const char* kindP) {   // V63dv: kindP is a flash string
+static void menuRenderDiagFinish(uint32_t startedUs, const char* kindP) {   // kindP is a flash string
   const uint32_t elapsedUs = (uint32_t)(micros() - startedUs);
   static uint32_t maxElapsedUs = 0;
   static uint32_t lastReportMs = 0;
@@ -135,12 +135,12 @@ static void menuRenderDiagFinish(uint32_t startedUs, const char* kindP) {   // V
 }
 
 
-#include "device_ui_tft.h"   // ST7735 menu, Wi-Fi manager, save progress and gameplay HUD (V63cs)
-#include "device_ui_oled.h"  // SSD1306 menu canvas, special screens and gameplay (V63cs)
-#include "device_mem_view.h" // V63gd: Others > Memory view pages
+#include "device_ui_tft.h"   // ST7735 menu, Wi-Fi manager, save progress and gameplay HUD
+#include "device_ui_oled.h"  // SSD1306 menu canvas, special screens and gameplay
+#include "device_mem_view.h" // Others > Memory view pages
 
 static void drawSplashScreen() {
-  // V63bq OLED splash: drawn with the menu canvas (same fonts as every other OLED screen; previewable on the host).
+  // OLED splash: drawn with the menu canvas (same fonts as every other OLED screen; previewable on the host).
   if (displayHasOled() && oled_ready && ensureOledMenuCanvas()) {
     const deviceOledScreens::SplashView v{MINESPCLONE_VERSION, (int)(ESP.getFreeHeap() / 1024U), displayModeName()};
     deviceOledScreens::renderSplash(oled_menu_canvas, v);
@@ -148,14 +148,14 @@ static void drawSplashScreen() {
   }
   if (!displayHasTft()) return;
   {
-  // V63bq TFT splash: an isometric grass block, the title, a version pill and a status line.
+  // TFT splash: an isometric grass block, the title, a version pill and a status line.
   const uint16_t bg = rgb565(8, 12, 21);
   lcd.fillScreen(bg);
   {
-    tftGrassBlock(64, 6, 24, 26, 0, SCREEN_H);          // V63dd: same block, now shared with the About logo
+    tftGrassBlock(64, 6, 24, 26, 0, SCREEN_H);          // Same block as the About logo
   }
   {
-    // V63br: dim terrain skyline behind the lower text (same profile as the OLED splash, 8 px columns, 5 px steps).
+    // Dim terrain skyline behind the lower text (same profile as the OLED splash, 8 px columns, 5 px steps).
     static const uint8_t h[16] = {3, 3, 4, 4, 3, 2, 2, 3, 4, 5, 5, 4, 3, 3, 4, 3};
     for (int col = 0; col < 16; ++col) {
       const int top = SCREEN_H - h[col] * 5;
@@ -169,10 +169,10 @@ static void drawSplashScreen() {
     }
   }
   {
-    static const char title_P[] PROGMEM = "MINESPCLONE";        // V63dn: flash, copied to the stack to draw
+    static const char title_P[] PROGMEM = "MINESPCLONE";        // Flash, copied to the stack to draw
     char title[sizeof title_P]; platformFlashCopy(title, sizeof title, title_P);
     font_load(&font_kouzuNx8, 1);
-    const int tw = font_width(title);                       // V63br: title in the bigger Nx8 font
+    const int tw = font_width(title);                       // Title in the bigger Nx8 font
     menuFontDrawTft(title, (SCREEN_W - tw) / 2, 66, TFT_WHITE, bg, 0, SCREEN_W, &font_kouzuNx8);
     static const char ver_P[] PROGMEM = MINESPCLONE_VERSION;
     char ver[sizeof ver_P]; platformFlashCopy(ver, sizeof ver, ver_P);
@@ -190,11 +190,11 @@ static void drawSplashScreen() {
   }
 }
 
-// V63by: caret blink on the password keyboard. Only the caret changes, so the OLED canvas is redrawn (cheap) and the
+// Caret blink on the password keyboard. Only the caret changes, so the OLED canvas is redrawn (cheap) and the
 // TFT gets just the caret column (a full TFT redraw twice a second would flicker).
 static void wifiCaretBlinkTick() {
   if (app_state != STATE_MENU_WIFI || wifi_ui_page != 2) return;
-  if (wifi_clear_armed && (uint32_t)(millis() - wifi_clear_armed_at) >= WIFI_CLEAR_ARM_MS) {   // V63cb: CLR times out
+  if (wifi_clear_armed && (uint32_t)(millis() - wifi_clear_armed_at) >= WIFI_CLEAR_ARM_MS) {   // CLR times out
     wifi_clear_armed = false; menu_dirty = true;
   }
   if (menu_dirty) return;
@@ -211,7 +211,7 @@ static void wifiCaretBlinkTick() {
 }
 
 static void renderMenuScreen() {
-  // V63dz: the 2-bit demo owns the OLED until a key is pressed; any 2-bit gameplay session ends on the first menu frame.
+  // The 2-bit demo owns the OLED until a key is pressed; any 2-bit gameplay session ends on the first menu frame.
   if (oled2::demoActive() || oled2::probeActive()) { menu_dirty = false; menu_status_dirty = false; menu_console_dirty = false; return; }
   if (oled2::sessionActive()) oled2::sessionEnd();
   const bool oledMenu = menuOnOled();
@@ -256,5 +256,5 @@ static void renderFrame(float fps) {
 }
 
 
-#include "device_player.h"   // gameplay input -> engineStepPhysics (V63cs: was here)
+#include "device_player.h"   // gameplay input -> engineStepPhysics
 

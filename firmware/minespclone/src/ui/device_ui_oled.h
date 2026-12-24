@@ -1,5 +1,5 @@
 #pragma once
-// V63cs: SSD1306 (OLED) drawing, moved out of device_ui.h: menu canvas and panel, preview on the TFT, special
+// SSD1306 (OLED) drawing: menu canvas and panel, preview on the TFT, special
 // screens (Wi-Fi manager, log viewer), the menu screen, and OLED-only gameplay.
 // Included by device_ui.h after device_ui_tft.h; not meant to be included on its own.
 // SSD1306 menu content is separate from input/action handling. The physical
@@ -43,7 +43,7 @@ static OledMarqueeState oled_menu_marquee = {0, 0, 0, 0};
 static int oled_menu_row1_w = 0;
 static int oled_menu_row2_w = 0;
 static int oled_menu_hud_slide = 0;
-static const uint32_t OLED_MENU_HUD_SLIDES = 4;   // V63fp: STA, AP, URL, clients + heap
+static const uint32_t OLED_MENU_HUD_SLIDES = 4;   // STA, AP, URL, clients + heap
 static int oled_menu_scroll_state = -1;
 static int oled_menu_scroll_cursor = -1;
 
@@ -53,7 +53,7 @@ static void oledMenuAnimationTick(uint32_t now) {
   if ((uint32_t)(now - oled_menu_hud_last_ms) >= 4000U) {
     const uint32_t steps = (uint32_t)(now - oled_menu_hud_last_ms) / 4000U;
     oled_menu_hud_last_ms += steps * 4000U;
-    oled_menu_hud_slide = (int)(((uint32_t)oled_menu_hud_slide + steps) % OLED_MENU_HUD_SLIDES);   // V63fp: 4 slides
+    oled_menu_hud_slide = (int)(((uint32_t)oled_menu_hud_slide + steps) % OLED_MENU_HUD_SLIDES);   // 4 slides
     redraw = true;
   }
 
@@ -61,7 +61,7 @@ static void oledMenuAnimationTick(uint32_t now) {
   if (redraw) menu_dirty = true;
 }
 
-// V63bs: with an OLED the canvas is bound to the panel at boot; without one (TFT, or the TFT preview build) the
+// With an OLED the canvas is bound to the panel at boot; without one (TFT, or the TFT preview build) the
 // canvas gets its own 1 KB buffer on first use.
 static uint8_t* oled_menu_framebuffer = nullptr;
 static bool ensureOledMenuCanvas() {
@@ -75,7 +75,7 @@ static bool ensureOledMenuCanvas() {
 }
 
 #if MINESPCLONE_SSD1306_MENU
-static int oled_direct_mode = 0;   // V63dz: platformOledDirectProbe() result at boot (0 sink, 1 identity, 2 flip180)
+static int oled_direct_mode = 0;   // platformOledDirectProbe() result at boot (0 sink, 1 identity, 2 flip180)
 // Start the SSD1306 found by displayDetect() and point the 1-bit canvas at its page buffer (setup() and host tools).
 static bool oledMenuAttachPanel() {
   if (!platformBeginSsd1306Menu()) return false;
@@ -90,7 +90,7 @@ static bool oledMenuAttachPanel() {
   }
   return true;
 }
-// V63dz: after a 2-bit session: run the LovyanGFX panel init again (contrast, addressing, I2C pins after the SPI
+// After a 2-bit session: run the LovyanGFX panel init again (contrast, addressing, I2C pins after the SPI
 // transport) and bind the menu canvas to its page buffer again (the pointer may change).
 static void oledMenuReattach() {
   if (!platformBeginSsd1306Menu()) { platformLog("[OLED] panel re-init failed after 2-bit mode\n"); return; }
@@ -105,7 +105,7 @@ static uint16_t oled_preview_row[OLED_MENU_W];
 // Push the finished 128x64 canvas to the panel (SSD1306) or the TFT preview.
 static void oledMenuPresent() {
 #if MINESPCLONE_SSD1306_MENU
-  if (oled2::sessionActive()) { oled2::present(); return; }   // V63dz: 2-bit planes (demo or gameplay)
+  if (oled2::sessionActive()) { oled2::present(); return; }   // 2-bit planes (demo or gameplay)
   if (displayHasOled()) {
     if (!platformPresentOledMenu(oled_menu_canvas.pixels, OLED_MENU_FB_SIZE))
       platformLog("[OLED] Menu frame not sent (display unavailable)\n");
@@ -127,7 +127,7 @@ static void oledMenuPresent() {
 }
 
 // 1-bit versions of the Wi-Fi manager pages and the live log viewer. Returns true when it drew the frame.
-// V63dw: each special screen is its own non-inlined function, and the menu page (8 items, values, descriptions)
+// Each special screen is its own non-inlined function, and the menu page (8 items, values, descriptions)
 // is too (renderOledMenuPage). Before, the saved-log viewer ran its file reads on top of the page's unused ~770 B
 // frame and the About arrays; the owner's V63dv capture showed 576 B of stack left while viewing a long log.
 static __attribute__((noinline)) void renderOledWifiPage() {
@@ -150,12 +150,12 @@ static __attribute__((noinline)) void renderOledWifiPage() {
 // About only: sprite slices, the logo and the big title rows, then the window itself.
 static __attribute__((noinline)) void renderOledAboutWindow(const char* title, char (*lines)[28], bool* alerts, unsigned maxOffset) {
   static const unsigned kRows = deviceOledScreens::LOG_ROWS;
-  aboutSprites::Sprite spr[kRows]; bool hasSpr[kRows]; int slice[kRows];   // V63cw: sprite marker rows draw a slice instead
+  aboutSprites::Sprite spr[kRows]; bool hasSpr[kRows]; int slice[kRows];   // Sprite marker rows draw a slice instead
   for (unsigned r = 0; r < kRows; ++r) {
     slice[r] = 0; hasSpr[r] = aboutSprites::marker(lines[r], slice[r], spr[r]);
     if (hasSpr[r]) lines[r][0] = '\0';
   }
-  int logo[kRows]; char big[kRows][28];                       // V63dd: logo slices and the big title row
+  int logo[kRows]; char big[kRows][28];                       // Logo slices and the big title row
   for (unsigned r = 0; r < kRows; ++r) {
     logo[r] = menuAboutLogoSlice(lines[r]);
     const char* t = menuAboutTitle(lines[r]);
@@ -174,7 +174,7 @@ static __attribute__((noinline)) void renderOledAboutWindow(const char* title, c
         if (aboutSprites::oledLit(s, aboutSprites::pixelIndex(s, bx, slice[r] * 9 + dy)))
           oled_menu_canvas.fillRect(x0 + bx, y0 + dy, 1, 1, true);
   }
-  for (unsigned r = 0; r < kRows; ++r) {                      // V63dd: 30x28 cube centred in its four 9 px rows
+  for (unsigned r = 0; r < kRows; ++r) {                      // 30x28 cube centred in its four 9 px rows
     const int y = 18 + (int)r * 9;
     if (logo[r] >= 0)
       deviceOledScreens::splashBlockScaled(oled_menu_canvas, (OLED_MENU_W - 30) / 2, y - logo[r] * 9 + 4, 2, y, y + 9 < OLED_MENU_H ? y + 9 : OLED_MENU_H);
@@ -187,10 +187,10 @@ static __attribute__((noinline)) void renderOledSavedLog() {
   char lines[kRows][28];
   bool alerts[kRows];
   unsigned maxOffset = 0;
-  static char title[24];                                    // V63eo: room for "Minespclone Vxxyy"
+  static char title[24];                                    // Room for "Minespclone Vxxyy"
   const char* base = strrchr(menu_log_view_path, '/');
   const char* digits = base ? base + 1 + 8 : "";           // "session_000002.txt" -> "000002"
-  if (menuViewingAbout()) platformSnprintf(title, sizeof(title), "Minespclone " MINESPCLONE_VERSION);   // V63eo (was "ABOUT")
+  if (menuViewingAbout()) platformSnprintf(title, sizeof(title), "Minespclone " MINESPCLONE_VERSION);
   else platformSnprintf(title, sizeof(title), "LOG #%.6s", strlen(digits) >= 6 ? digits : "?");
   if (!menuLogFetchSavedWindow(kRows, lines, alerts, menu_saved_log_scroll, maxOffset))
     platformSnprintf(lines[0], sizeof(lines[0]), "Cannot open file");
@@ -220,15 +220,15 @@ static __attribute__((noinline)) void renderOledLiveLog() {
   deviceOledScreens::renderLogWindow(oled_menu_canvas, w);
 }
 
-static void renderOledMemDiag();                        // V63gd: Memory view, device_mem_view.h
-static void renderLogConvOled();                        // V63gf: log conversion screen
+static void renderOledMemDiag();                        // Memory view, device_mem_view.h
+static void renderLogConvOled();                        // Log conversion screen
 static bool renderOledSpecialScreen() {
   // No dirty-flag test here: renderMenuScreen() clears menu_dirty before it calls us, and a special screen must win
-  // over the plain menu page every time it is asked to draw (V63aq).
+  // over the plain menu page every time it is asked to draw.
   const bool wifiPage = app_state == STATE_MENU_WIFI && wifi_ui_page != 0;
   if (!wifiPage && !menu_show_log && !menu_show_file_log && !menu_show_mem_diag && !logconv::visible()) return false;
-  if (logconv::visible()) renderLogConvOled();          // V63gf
-  else if (menu_show_mem_diag) renderOledMemDiag();     // V63ga
+  if (logconv::visible()) renderLogConvOled();
+  else if (menu_show_mem_diag) renderOledMemDiag();
   else if (wifiPage) renderOledWifiPage();
   else if (menu_show_file_log) renderOledSavedLog();
   else renderOledLiveLog();
@@ -237,7 +237,7 @@ static bool renderOledSpecialScreen() {
   return true;
 }
 
-static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the plain menu page, its own stack frame
+static __attribute__((noinline)) void renderOledMenuPage() {   // The plain menu page, its own stack frame
   DeviceMenuItem sharedItems[8] = {};
   char values[8][20] = {};
   int count = 0;
@@ -254,7 +254,7 @@ static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the pla
   menuAssignTftDescriptions(sharedItems, count);
   char description1[160];
   char description2[2] = "";
-  const int base = menu_window_base;                   // V63ia: sharedItems[] is a window of the page from this row
+  const int base = menu_window_base;                   // sharedItems[] is a window of the page from this row
   menuPlainDescription(sharedItems[(int)menu_cursor - base], description1, sizeof(description1));
   oled_menu_row1_w = OledMenuCanvas::textWidthSmall(description1);
   oled_menu_row2_w = 0;
@@ -295,7 +295,7 @@ static __attribute__((noinline)) void renderOledMenuPage() {   // V63dw: the pla
       platformSnprintf(hud1, sizeof(hud1), "Cli: %u  Heap: %uKB",
                        (unsigned)ws_ctrl.client_count, (unsigned)(ESP.getFreeHeap() / 1024U));
   }
-  hud2[0] = '\0';   // one-line HUD since V63ao
+  hud2[0] = '\0';   // one-line HUD
 
   OledMenuItem oledItems[8] = {};
   const int shown = count - base < MENU_WINDOW ? count - base : MENU_WINDOW;
@@ -324,10 +324,10 @@ static void renderOledMenuScreen() {
   renderOledMenuPage();
 }
 
-// OLED gameplay (V63bs: compiled in every build, used when the game is shown on the OLED).
+// OLED gameplay (compiled in every build, used when the game is shown on the OLED).
 // OLED-only gameplay: strips are dithered into the 1-bit canvas as they are produced (oledGameplayPixels),
 // rows 0..15 carry the HUD (refreshed at 4 Hz), rows 16..63 the 48-row centre crop of the 128x112 view.
-// V63fj: Floyd-Steinberg to the 2^N grey levels (FS Dither in grey gameplay): the same carry rules as fsDiffuseRow,
+// Floyd-Steinberg to the 2^N grey levels (FS Dither in grey gameplay): the same carry rules as fsDiffuseRow,
 // the error measured against the nearest level instead of black/white.
 static void greyDiffuseRow(const oled2::Planes& planes, const uint16_t* px, int y, int* lastY, int16_t* err, int bias, bool invert) {
   int16_t* cur = err; int16_t* next = err + 130;
@@ -349,11 +349,11 @@ static void greyDiffuseRow(const oled2::Planes& planes, const uint16_t* px, int 
 static void oledGameplayPixelsImpl(int x, int y, int w, int h, const uint16_t* px) {
   if (!px) return;
   const int top = deviceOledScreens::gameCropTop(VIEW_H);
-  // V63dx: the 4x2 Bayer turns 2x4 (transposed) while V-Sweep renders; read per strip, so a renderer change applies at once.
+  // The 4x2 Bayer turns 2x4 (transposed) while V-Sweep renders; read per strip, so a renderer change applies at once.
   const uint8_t mode = oled_dither == DITHER_FS ? (uint8_t)DITHER_THRESHOLD
                      : (oled_dither == DITHER_BAYER42 && vertical_sweep) ? (uint8_t)DITHER_BAYER24 : oled_dither;
-  if (oled2::sessionActive()) {   // V63dz/V63ea: grey gameplay, every output mode dithered to 2^N levels over N planes
-    // V63fj: with the output mode's own dither between neighbouring levels (was always the 4x4 Bayer).
+  if (oled2::sessionActive()) {   // Grey gameplay, every output mode dithered to 2^N levels over N planes
+    // With the output mode's own dither between neighbouring levels.
     const oled2::Planes planes = oled2::drawPlanes();
     const unsigned topLevel = planes.top();
     for (int yy = 0; yy < h; ++yy) {
@@ -436,7 +436,7 @@ static void renderOledWorld(float fps) {
     if (gap < 1000000UL && gap > prev_total_us) { oled_game_timing.other_us += gap - prev_total_us; ++oled_game_timing.period_frames; }
   }
   prev_start_us = frame_start_us;
-  // V63dz/V63ea: grey gameplay starts with the first frame, with the settings saved from the tuning demo (and again
+  // Grey gameplay starts with the first frame, with the settings saved from the tuning demo (and again
   // after a toggle if it could not start, e.g. not enough heap for the planes).
   if (oled2::gameplay && !oled2::sessionActive() && !oled2::gameplay_failed && cfg.play_mode != 1) {
     oled2::settingsLoad();
@@ -508,4 +508,4 @@ static void renderOledWorld(float fps) {
   prev_total_us = platformMicros() - frame_start_us;
 }
 
-#include "../oled/device_oled_2bit_impl.h"   // V63dz: 2-bit sessions (needs the canvas and oledMenuReattach above)
+#include "../oled/device_oled_2bit_impl.h"   // 2-bit sessions (needs the canvas and oledMenuReattach above)

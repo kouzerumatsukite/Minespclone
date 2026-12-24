@@ -4,7 +4,7 @@
 #include <string.h>
 #include "keyboard_layout.h"
 
-// TFT Wi-Fi keyboard renderer. Key positions, kinds and characters come from keyboard_layout.h (V63bw); this file
+// TFT Wi-Fi keyboard renderer. Key positions, kinds and characters come from keyboard_layout.h; this file
 // only has the ST7735 look (colours, field, title). Firmware and host preview provide primitive drawing callbacks.
 namespace deviceUiKeyboard {
 struct Backend {
@@ -25,9 +25,9 @@ struct State {
   const char* networkName;
   const char* password;
   bool lock = false;   // caps lock
-  uint8_t cursor = 0xFF;   // V63bx: caret position in the password (0xFF or past the end = after the last character)
-  bool caretOn = true;     // V63by: blink phase
-  bool clearArmed = false; // V63cb: CLR pressed once, shows "OK?"
+  uint8_t cursor = 0xFF;   // Caret position in the password (0xFF or past the end = after the last character)
+  bool caretOn = true;     // Blink phase
+  bool clearArmed = false; // CLR pressed once, shows "OK?"
 };
 
 static constexpr uint16_t color(uint8_t r, uint8_t g, uint8_t b) {
@@ -44,7 +44,7 @@ static constexpr uint16_t FIELD = color(18,27,43);
 static constexpr uint16_t GREEN = color(132,204,22);
 static constexpr uint16_t PURPLE = color(167,139,250);
 static constexpr uint16_t DONE = color(22,101,52);
-static constexpr uint16_t DANGER = color(185,28,28);   // V63cb: armed CLR
+static constexpr uint16_t DANGER = color(185,28,28);   // Armed CLR
 
 static inline void text(const Backend& b, const char* s, int x, int y,
                         uint16_t fg, uint16_t bg, bool title=false) {
@@ -121,7 +121,7 @@ static inline void render(const Backend& b, const State& st) {
       case kb::SHOW: label=st.passwordVisible?"HIDE":"SHOW"; break;
     }
     const int tw=b.textWidth(b.context,label,false);
-    text(b,label,x+(w-tw)/2,y+3,fg,bg);   // V63bz: 1 px higher (icons keep their place)
+    text(b,label,x+(w-tw)/2,y+3,fg,bg);   // 1 px higher (icons keep their place)
   }
   text(b,"Use arrows to move / select",4,117,WHITE,BG);
   b.drawHLine(b.context,0,126,128,GREY);
