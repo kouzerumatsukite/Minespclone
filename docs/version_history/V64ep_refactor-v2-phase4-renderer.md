@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 4, renderer.h split into six pieces
-summary: renderer.h (2,594 lines) now includes atlas.h, sky.h, palette.h, hdda.h, vertical_sweep.h and plane_sweep.h in the original order and keeps engineRenderViewport. Pure move; nosdk8266 loadable sections identical to the base build.
----
+# V64ep — Refactor v2 Phase 4, renderer.h split into six pieces
+
+**Timestamp:** 2026-12-24 15:05 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 4, first header (see docs/REFACTOR_V2.md). The text of the six new files in `firmware/minespclone/src/render/`, expanded in place of their `#include` lines, equals the old `renderer.h` line for line, so code order, `static`, `IRAM_*`, `PROGMEM` and `volatile` are untouched.
 
 - `atlas.h`: atlas tables, palette LUT, texel cache. `sky.h`: sky colour and clouds. `palette.h`: strip buffer, RGB565 palette, `initTexturesAndPalette` (the plan folded this into the sky piece; it is its own small file here). `hdda.h`: HDDA tracer and strips. `vertical_sweep.h`. `plane_sweep.h`: SoA and AoS.
