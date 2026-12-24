@@ -1,5 +1,5 @@
 #pragma once
-// V63gf: log conversion. Compress (.txt -> .px1), recompress (.px1 -> .px1 with the best window and table that fit the
+// Log conversion. Compress (.txt -> .px1), recompress (.px1 -> .px1 with the best window and table that fit the
 // heap now; kept only when smaller), uncompress (.px1 -> .txt). Either every matching session log, or one picked file.
 // Work is done a slice per loop() call (like the PX1 benchmark), so the screen keeps updating:
 //   each file is written to /logs/convert_tmp.px1 (or .txt: LogReader picks the decoder by extension), then (PX1 output) decoded back and checked (text length + FNV-1a of the

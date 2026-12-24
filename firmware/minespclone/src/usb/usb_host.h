@@ -1,5 +1,5 @@
 #pragma once
-// V63gm: USB keyboard / mouse on the ESP8266 without a USB chip: a bit-banged low-speed host (usb_ls.h is the
+// USB keyboard / mouse on the ESP8266 without a USB chip: a bit-banged low-speed host (usb_ls.h is the
 // protocol; this file moves the bits). Others > Experimental > USB keyboard turns it on (saved, off by default).
 //
 // Wiring (ESP8266, chosen so nothing else moves and the board still boots with a device plugged in):
@@ -14,7 +14,7 @@
 // keeps interrupts off for about 100..200 us. Everything the interrupt touches is in IRAM or DRAM (it can run
 // while flash is busy). The main loop (service) decodes the reply and runs the state machine.
 // Timer0 is the one hardware timer left (Timer1 drives the grey OLED); some reports say it can upset Wi-Fi, so
-// this is opt-in. The interrupt code is about 0.6 KB of IRAM; V63gm moved the font code out of IRAM to make room.
+// this is opt-in. The interrupt code is about 0.6 KB of IRAM; the font code was moved out of IRAM to make room.
 #include "usb_ls.h"
 #include <new>
 

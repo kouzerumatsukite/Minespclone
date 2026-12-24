@@ -1,5 +1,5 @@
-// device_files.h - /files: LittleFS browser (Stage 1, V63q) with file operations, PX1-compressed transfers and a
-// live log view (Stage 2, V63bm; see the block above filesApiDownload). Included by server.h after adminAuth().
+// device_files.h - /files: LittleFS browser (Stage 1) with file operations, PX1-compressed transfers and a
+// live log view (Stage 2; see the block above filesApiDownload). Included by server.h after adminAuth().
 //
 // Routes (all behind the admin login):
 //   GET /files                      the page (PROGMEM)
@@ -195,7 +195,7 @@ static void filesApiRead(AsyncWebServerRequest* r) {
   r->send(s);
 }
 
-// ===================================================================================================== V63bm
+// =====================================================================================================
 // Stage 2: file operations, PX1-compressed transfers, live log view.
 //   POST /files/api/op?op=delete|mkdir|move|copy&path=&to=   queue one operation (202); refused while a world runs
 //   GET  /files/api/opstatus                                  {"state":0 idle|1 queued|2 running|3 done,"seq","ok","msg"}
@@ -325,7 +325,7 @@ static void filesServiceOps() {
   files_op.state = FOP_RUNNING;
   const String a = files_op.a, b = files_op.b;
   bool ok = false;
-  const char* what = platformFlashP("");   // V63du: flash strings, copied once below
+  const char* what = platformFlashP("");   // Flash strings, copied once below
   if (filesWorldRunning()) { what = platformFlashP("a world started; nothing changed"); }
   else switch (files_op.kind) {
     case FOP_DELETE: ok = filesRemoveTree(a); what = ok ? platformFlashP("deleted") : platformFlashP("delete failed (partly removed?)"); break;
@@ -565,11 +565,11 @@ struct FilesUpload {
   uint32_t expect = 0, written = 0;
   bool failed = false, started = false;
   char err[64] = "";
-  uint16_t errCode = 400;   // V63du: 423 only for "world running" (was any message starting with 'A')
+  uint16_t errCode = 400;   // 423 only for "world running" (was any message starting with 'A')
   String target;
   bool overwrite = false;
   static int rd(void* c) { FilesUpload& u = *(FilesUpload*)c; if (u.mi < 6) return u.mi < u.magicHave ? u.magic[u.mi++] : -1; return u.rp < u.have ? u.blk[u.rp++] : -1; }
-  // V63du: e is a flash string (platformFlashP), so the messages stay out of DRAM.
+  // E is a flash string (platformFlashP), so the messages stay out of DRAM.
   void fail(const char* e, uint16_t code = 400) { if (!failed) { failed = true; errCode = code; platformFlashCopy(err, sizeof err, e); } }
 };
 static FilesUpload* files_upload = nullptr;
@@ -683,7 +683,7 @@ static void filesApiDownload(AsyncWebServerRequest* r) {
   if (bad) { r->send_P(404, "text/plain", platformFlashP("Not a file")); return; }
   unsigned long off = filesNumParam(r, "off", 0, 0x7fffffffUL);
   if (off > size) off = size;
-  // V63bm: file contents travel as a PX1 stream (the page decodes it). .px1 logs are already PX1 and go as they
+  // File contents travel as a PX1 stream (the page decodes it). .px1 logs are already PX1 and go as they
   // are. If the encoder (~2.7 KB) does not fit in the heap, the raw file is sent and X-PX1 says so.
   String px; filesParam(r, "px1", px);
   const bool wantPx1 = !path.endsWith(".px1") && px != "0";
@@ -751,11 +751,11 @@ button{font:inherit;padding:5px 9px;margin:2px}pre{white-space:pre;overflow:auto
 <section id="hex" hidden><b id="htitle"></b> <input id="hoff" value="0"> <button id="hgo">Go</button><button id="hprev">Prev</button><button id="hnext">Next</button><pre id="hbody"></pre></section>
 <script>
 const $=id=>document.getElementById(id);let cwd='/',sel=new Set(),hexPath='',hexOff=0,hexSize=0,running=false,activeLog='';
-// ---- PX1 (V63bm; V63do: format version 3, docs/PX1_SPEC.md): same as firmware px1.h.
-// Stream = "PX1L",3,log2(window) 8..11 (V63dg; 10 = 1024 B, what this page's encoder writes) then blocks of a 24-bit header (0xA | raw-1:9 | payload bytes:11) + payload. Decoder state
+// ---- PX1 (format version 3, docs/PX1_SPEC.md): same as firmware px1.h.
+// Stream = "PX1L",3,log2(window) 8..11 (10 = 1024 B, what this page's encoder writes) then blocks of a 24-bit header (0xA | raw-1:9 | payload bytes:11) + payload. Decoder state
 // (history, LRU cache, last distance, pair list) carries across blocks; feed() takes any split.
 const PX1_MAGIC=[80,88,49,76,3,10];
-// V63do: the window picks the op layout. Near (<=1024 B): short LZ distance bits = log2(window), 110 = pair slots 32..63,
+// The window picks the op layout. Near (<=1024 B): short LZ distance bits = log2(window), 110 = pair slots 32..63,
 // 64 pairs. Far (2048 B): short LZ 9/5 bits, 110 = long LZ (count distance, VLQ length), 32 pairs.
 function px1Layout(win){const far=win>=2048;return{far,sdb:far?9:(win<=256?8:win<=512?9:10),cap:far?32:64}}
 function lruTouch(c,x){const i=c.indexOf(x);if(i>=0)c.splice(i,1);else if(c.length>=16)c.pop();c.unshift(x)}  // move-to-front, 16 entries
@@ -831,7 +831,7 @@ async function getBytes(path,off,len){const r=await fetch('/files/api/read?path=
 async function fetchTail(path,off){const r=await fetch('/files/api/download?path='+encodeURIComponent(path)+'&off='+off,{cache:'no-store'});if(!r.ok)throw Error('download '+path+' '+r.status+' '+await r.text());
  const b=new Uint8Array(await r.arrayBuffer());return{px1:r.headers.get('X-PX1')==='1',bytes:b,size:+r.headers.get('X-File-Size')}}
 async function getFile(path){const t=await fetchTail(path,0);return t.px1?px1Decode(t.bytes):t.bytes}
-// ---- mass fetch (V63bo): small files of one folder come as one bundle request (one PX1 stream with all of them),
+// ---- mass fetch: small files of one folder come as one bundle request (one PX1 stream with all of them),
 // instead of one request each; larger files, lone files and any bundle that fails fall back to getFile().
 const BUNDLE_SMALL=16384,BUNDLE_MIN_FILES=3;
 function parseBundle(u8){const out=[],dv=new DataView(u8.buffer,u8.byteOffset,u8.byteLength),td=new TextDecoder();let p=0,next=0xFFFFFFFF,ended=false;
@@ -982,6 +982,6 @@ static void fileRoutes() {
   MSC_ROUTE("/files/api/opstatus", HTTP_GET, filesApiOpStatus);
   MSC_ROUTE("/files/api/upload", HTTP_POST, filesApiUpload);   // body: filesUploadBody via MscRouter::handleBody
   MSC_ROUTE("/files/api/logflush", HTTP_POST, filesApiLogFlush);
-  MSC_ROUTE("/files/api/bundle", HTTP_GET, filesApiBundle);        // V63bo: small files of a folder, one PX1 stream
+  MSC_ROUTE("/files/api/bundle", HTTP_GET, filesApiBundle);        // Small files of a folder, one PX1 stream
   MSC_ROUTE("/files", HTTP_GET, [](AsyncWebServerRequest* r) { if (adminAuth(r)) r->send_P(200, "text/html", FILES_HTML); });
 }

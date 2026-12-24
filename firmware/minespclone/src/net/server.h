@@ -1,8 +1,8 @@
 #pragma once
-#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/text_copy.h"   // Literal copies without unaligned loads
 #include "../core/platform_flash.h"
 #include "route_table.h"
-#include "net_names.h"   // V63ci: AP name/password, mDNS host name
+#include "net_names.h"   // AP name/password, mDNS host name
 #if defined(ESP32)
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -25,7 +25,7 @@ static const char* AP_PASS          = MINESPCLONE_AP_PASS;
 
 static AsyncWebServer http_server(80);
 
-// ---- V63cg: captive portal + DNS on the ESP's own network, mDNS name on both ------------------------------------
+// ---- Captive portal + DNS on the ESP's own network, mDNS name on both ------------------------------------
 // With "Portal + DNS" on (Wi-Fi Settings, EEPROM byte +18, default on):
 //  * while the AP is up, a DNS server answers every name with the AP address, so a phone that joins the AP sees a
 //    "sign in to network" page (the landing page below) and http://<MINESPCLONE_HOSTNAME>.local works there too;
@@ -86,7 +86,7 @@ static WsControlState ws_ctrl = {
   0, 0, 0.0f, 0.0f, false, false, false, {0}, "192.168.4.1", "Disconnected", false, false, 0
 };
 
-// V63cg captive portal HTTP side (DNS/mDNS in netPortalApply above).
+// Captive portal HTTP side (DNS/mDNS in netPortalApply above).
 // True for a request addressed to a name that is not this device (an OS connectivity check, any site typed while
 // joined to the AP). Only while the portal DNS is answering.
 static bool netPortalForeignHost(AsyncWebServerRequest* r) {
@@ -570,7 +570,7 @@ static void applyWifiConfig() {
   } else {
     platformLog("[WIFI] STA not configured\n");
   }
-  netPortalApply();   // V63cg: DNS follows the AP; mDNS once
+  netPortalApply();   // DNS follows the AP; mDNS once
   menu_dirty = true;
   menu_sync_req = true;
   platformHeapTrace("wifi: config complete");
@@ -623,7 +623,7 @@ static void pollWifiStatusAsync() {
       platformSnprintf(ws_ctrl.ap_ip_str, sizeof(ws_ctrl.ap_ip_str), "%u.%u.%u.%u",
                ap_ip[0], ap_ip[1], ap_ip[2], ap_ip[3]);
       platformLog("[WIFI] AP fallback | %s\n", ws_ctrl.ap_ip_str);
-      netPortalApply();   // V63cg: the AP is up again, so is its DNS
+      netPortalApply();   // The AP is up again, so is its DNS
     }
     if (wifi_candidate_pending) {
       wifi_password_input[0] = '\0';
@@ -639,7 +639,7 @@ static void pollWifiStatusAsync() {
 }
 
 // Admin HTTP callbacks only enqueue commands; flash and engine work run in loop().
-// Web login: MINESPCLONE_HTTP_USER / MINESPCLONE_HTTP_PASS in net_names.h (V63cj).
+// Web login: MINESPCLONE_HTTP_USER / MINESPCLONE_HTTP_PASS in net_names.h.
 #if defined(ESP32)
 static portMUX_TYPE adminMux=portMUX_INITIALIZER_UNLOCKED;
 #define ADMIN_LOCK() portENTER_CRITICAL(&adminMux)
@@ -723,19 +723,19 @@ static void adminRoutes(){
  // Exact-path matching (route_table.h): registration order no longer matters.
  MSC_ROUTE("/admin", HTTP_GET,[](AsyncWebServerRequest*r){if(adminAuth(r))r->send_P(200,"text/html",ADMIN_HTML);});
 }
-// One handler for every plain route (V63y). canHandle() is const in the ESPAsyncWebServer 3.x series.
+// One handler for every plain route. canHandle() is const in the ESPAsyncWebServer 3.x series.
 class MscRouter : public AsyncWebHandler {
 public:
   bool canHandle(AsyncWebServerRequest* r) const override {
     return netPortalForeignHost(r) || msc_routes.find(r->url().c_str(), (uint16_t)r->method()) != nullptr;
   }
   void handleRequest(AsyncWebServerRequest* r) override {
-    if (netPortalForeignHost(r)) { netPortalLanding(r); return; }   // V63cg: captive portal page
+    if (netPortalForeignHost(r)) { netPortalLanding(r); return; }   // Captive portal page
     MscRouteFn fn = msc_routes.find(r->url().c_str(), (uint16_t)r->method());
     if (fn) fn(r); else r->send(404);
   }
   bool isRequestHandlerTrivial() const override { return false; }   // like AsyncCallbackWebHandler with an onRequest
-  // V63bm: /files/api/upload streams its PX1 body through here, chunk by chunk, before handleRequest replies.
+  // /files/api/upload streams its PX1 body through here, chunk by chunk, before handleRequest replies.
   void handleBody(AsyncWebServerRequest* r, uint8_t* data, size_t len, size_t index, size_t total) override {
     if (strcmp(r->url().c_str(), "/files/api/upload") == 0) filesUploadBody(r, data, len, index, total);
   }
@@ -844,7 +844,7 @@ static void onAsyncWsEvent(AsyncWebSocket *server, AsyncWebSocketClient *client,
         if (b == 1) player.selected_block = BLOCK_COBBLESTONE;
         else if (b == 2) player.selected_block = BLOCK_PLANKS;
         else if (b == 3) player.selected_block = BLOCK_GRASS;
-        else if (b == 4) player.selected_block = BLOCK_GLASS;    // V63hk
+        else if (b == 4) player.selected_block = BLOCK_GLASS;
         else if (b == 5) player.selected_block = BLOCK_CACTUS;
       }
       break;

@@ -1,5 +1,5 @@
 #pragma once
-#include "../core/text_copy.h"   // V63ey: literal copies without unaligned loads
+#include "../core/text_copy.h"   // Literal copies without unaligned loads
 
 // ESP8266 crash forensics:
 // - RTC breadcrumbs survive watchdog/software resets more reliably than RAM.
@@ -29,7 +29,7 @@ static constexpr uint32_t BREADCRUMB_MAGIC = 0x4D534243UL; // "MSBC"
 static constexpr uint32_t CRASH_MAGIC = 0x4D534352UL;      // "MSCR"
 static constexpr uint32_t CRASH_VERSION = 1;
 static constexpr uint32_t HEAP_MAGIC = 0x4D534850UL; // "MSHP"
-static constexpr uint32_t CONT_STACK_MAGIC = 0x4D53434DUL; // "MSCM"; V62m outermost-only stack probe
+static constexpr uint32_t CONT_STACK_MAGIC = 0x4D53434DUL; // "MSCM"; outermost-only stack probe
 static constexpr unsigned STACK_WORDS = 16;
 
 enum Stage : uint32_t {
@@ -288,7 +288,7 @@ struct ContStackProbeScope {
 
 static uint32_t boot_id = 0;
 static uint32_t current_stage = STAGE_UNKNOWN;
-// V63dr: the last stage printed by [TRACE]. Loud stages alternate with quiet loop stages, so comparing with
+// The last stage printed by [TRACE]. Loud stages alternate with quiet loop stages, so comparing with
 // current_stage printed e.g. MENU_RENDER on every OLED redraw; a loud stage now prints only when it differs from the
 // last one printed. The RTC breadcrumb still follows every change.
 static uint32_t last_logged_stage = 0xFFFFFFFFUL;
@@ -310,8 +310,8 @@ static uint32_t checksumWords(const uint32_t* words, size_t count) {
   return h;
 }
 
-// V63fh (SRAM hunt): GCC turns these switches into pointer tables in .rodata, i.e. DRAM on the ESP8266
-// (CSWTCH: 424 + 68 + 60 B in the V63ff build). Compiled as plain branches the tables are gone; the texts are in flash.
+// SRAM hunt: GCC turns these switches into pointer tables in .rodata, i.e. DRAM on the ESP8266
+// (CSWTCH: 424 + 68 + 60 B in the build that found it). Compiled as plain branches the tables are gone; the texts are in flash.
 #pragma GCC push_options
 #pragma GCC optimize("no-tree-switch-conversion")
 static const char* stageNameP(uint32_t stage) {
@@ -755,9 +755,9 @@ static uint32_t stageForAppState(uint8_t state) {
     case 5: return STAGE_MENU_RENDER_SETTINGS;
     case 6: return STAGE_MENU_WIFI;
     case 7: return STAGE_GAMEPLAY;
-    // 8..21: the log, display, Wi-Fi mode, Others, Experimental, confirm, OLED special, (V63gf) convert-logs and
-    // (V63ia) Grey Settings pages; 22 (V64i) Engine > Chunk Loading
-    // (V63dw: 11..18 were missing and traced as "UNKNOWN"; device_session.h asserts the last value).
+    // 8..21: the log, display, Wi-Fi mode, Others, Experimental, confirm, OLED special, convert-logs and
+    // Grey Settings pages; 22 Engine > Chunk Loading
+    // (11..18 were once missing and traced as "UNKNOWN"; device_session.h asserts the last value).
     case 8: case 9: case 10: case 11: case 12: case 13: case 14: case 15: case 16: case 17: case 18: case 19: case 20: case 21:
       return STAGE_MENU_MAIN;
     case 22: return STAGE_MENU_ENGINE;
