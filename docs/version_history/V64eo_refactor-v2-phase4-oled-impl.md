@@ -1,13 +1,13 @@
----
-title: Refactor v2 Phase 4 - split device_oled_2bit_impl.h
-summary: Pure move. device_oled_2bit_impl.h (1,427 lines) is cut into grey_spi.h, grey_i2s.h, grey_session.h and grey_demo.h in src/oled/; no code changed. nosdk8266 ELF byte-identical to the base build, OLED preview and gameplay pictures unchanged.
----
+# V64eo — Refactor v2 Phase 4 - split device_oled_2bit_impl.h
+
+**Timestamp:** 2026-12-24 14:24 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 `device_oled_2bit_impl.h` keeps the macro preamble and includes four pieces in the original order:
 `grey_spi.h` (wiring, session globals, SPI FIFO / Timer1 and ESP32 DMA transports), `grey_i2s.h`
 (I2S + SLC DMA), `grey_session.h` (transport dispatch, panel commands, streams, start/stop, present,
 `/oled2.cfg`) and `grey_demo.h` (SPI probe, gameplay body, tuning demo and lab). Each piece reopens
 `namespace oled2`. Functions, variables and attributes are unchanged and in the same order.
-`tools/gen_code_map.py` lists the new files (version VNEXT).
+`tools/gen_code_map.py` lists the new files (version V64eo).
 
 ## Validation
 - source: moved only; the concatenated pieces match the old file line for line (three blank separators added).
