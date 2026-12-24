@@ -256,7 +256,7 @@ static void worldHandleConsoleCommand(char *line) {
   }
   if (worldCommandTokenEq(t0,"tp")) {
     float x=0.0f,y=player.y,z=0.0f; char tail=0;
-    // V64ap: parsed by hand instead of sscanf("%f"): the nonos8266 and Arduino ESP8266 libc builds have no float
+    // Parsed by hand instead of sscanf("%f"): the nonos8266 and Arduino ESP8266 libc builds have no float
     // scanf, so /tp always answered "ERR usage" there (found while scripting fixed camera spots for espemu
     // benchmarks). strtof would pull libgcc double helpers into nonos8266's nearly full IRAM.
     float v[3]; int count=0; (void)tail;

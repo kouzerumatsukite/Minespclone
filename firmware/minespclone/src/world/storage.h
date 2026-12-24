@@ -4,8 +4,8 @@
 #include "region.h"
 #include "save_map.h"
 
-// V62q restores the normal save-progress text/bar during compaction. Keep the
-// V62e quiet-LCD experiment available as an opt-in build override, while the
+// Compaction shows the normal save-progress text and bar. The quiet-LCD experiment stays
+// available as an opt-in build override, while the
 // optional progress-only LittleFS map scan remains disabled by default.
 #ifndef MINESPCLONE_DIAG_QUIET_COMPACTION_LCD
 #define MINESPCLONE_DIAG_QUIET_COMPACTION_LCD 0
@@ -42,7 +42,7 @@ static uint32_t saveBytesChecksum(const uint8_t* data, size_t n) {
   for (size_t i = 0; i < n; ++i) { h ^= data[i]; h *= 16777619UL; }
   return h;
 }
-// V63bd: after a failed append, saves fail fast for SAVE_BACKOFF_MS instead of retrying (each retry re-indexed
+// After a failed append, saves fail fast for SAVE_BACKOFF_MS instead of retrying (each retry re-indexed
 // the region log for ~420 ms, and ring shift / eviction retried every frame -> 1 fps). Edits stay dirty in RAM.
 #ifndef MINESPCLONE_SAVE_BACKOFF_MS
 #define MINESPCLONE_SAVE_BACKOFF_MS 5000UL
@@ -50,7 +50,7 @@ static uint32_t saveBytesChecksum(const uint8_t* data, size_t n) {
 static uint32_t save_backoff_until_ms = 0;
 static bool save_backoff_active = false;
 static uint32_t save_fail_count = 0;
-// V63be flash-full mode: entered when free flash drops under MINESPCLONE_FLASH_SAVE_FLOOR (or an append fails
+// Flash-full mode: entered when free flash drops under MINESPCLONE_FLASH_SAVE_FLOOR (or an append fails
 // with flash that low). Gameplay saves then fail fast without touching flash, ring shifts and evictions keep
 // dirty columns in RAM, and the HUD shows FLASH FULL. Free space is re-read every MINESPCLONE_FLASH_FULL_PROBE_MS;
 // the quit save (save_quit_mode) may use the space below the floor and compacts first to free overlays.
@@ -58,10 +58,10 @@ static bool save_flash_full = false;
 static uint32_t save_flash_full_probe_ms = 0;
 static bool save_quit_mode = false;
 static bool saveFlashFull() { return save_flash_full; }
-// V63dv: fixed save-screen texts stay in flash; SAVE_UI_P copies one into this buffer right before it is drawn.
+// Fixed save-screen texts stay in flash; SAVE_UI_P copies one into this buffer right before it is drawn.
 static char save_ui_text[28];
 #define SAVE_UI_P(s) (platformFlashCopy(save_ui_text, sizeof save_ui_text, platformFlashP(s)), save_ui_text)
-static void saveEnterFlashFull(const char* whyP) {   // V63dv: whyP is a flash string (platformFlashP)
+static void saveEnterFlashFull(const char* whyP) {   // whyP is a flash string (platformFlashP)
   if (save_flash_full) return;
   save_flash_full = true;
   char why[24]; platformFlashCopy(why, sizeof why, whyP);
@@ -116,7 +116,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false, int se
     if ((int32_t)(millis() - save_backoff_until_ms) < 0) return -1;   // fail fast, no flash access
     save_backoff_active = false;
   }
-  if (!saveFlashGate()) return -1;                                    // V63be: flash full, no flash access
+  if (!saveFlashGate()) return -1;                                    // Flash full, no flash access
 #ifdef MINESPCLONE_TEST_HOOKS
   if (g_test_save_fail_hook && g_test_save_fail_hook(cx, cz)) return -1;
 #endif
@@ -137,7 +137,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false, int se
   const int32_t rx=regionstore::regionCoord(gx), rz=regionstore::regionCoord(gz);
   const bool hadSlot=(chunkNonempty(col,sy)) != 0;
   uint8_t snapshot[256];
-  if (hadSlot) chunkUnpack(col,sy,snapshot);   // V64at: slots are packed
+  if (hadSlot) chunkUnpack(col,sy,snapshot);   // Slots are packed
   else memset(snapshot,0,sizeof(snapshot));
 
   char dir[16], path[64];
@@ -156,7 +156,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false, int se
     size_t fsTotal, fsUsed; saveLogFsUsage(fsTotal, fsUsed);
     ++save_fail_count;
     save_backoff_active = true; save_backoff_until_ms = millis() + MINESPCLONE_SAVE_BACKOFF_MS;
-    // V63be: a failure with flash (nearly) full is not a 5 s glitch: switch to flash-full mode.
+    // A failure with flash (nearly) full is not a 5 s glitch: switch to flash-full mode.
     if (!save_quit_mode && flashguard::probe() && !flashguard::savesAllowed()) saveEnterFlashFull(platformFlashP("append failed"));
     platformLog("[save] failed chunk %ld,%d,%ld region %ld,%ld reason=append stage=%s in %lu ms | flash used %lu / %lu B | fail #%lu, saves paused %lu s\n",
       (long)gx,sy,(long)gz,(long)rx,(long)rz,regionstore::appendFailName(regionstore::lastAppendFail),
@@ -194,7 +194,7 @@ static int saveOneDirtySubChunk(int cx, int cz, bool deferVerify = false, int se
   if (chunkNonempty(col,sy)) {
     liveMatches=chunkMatchesRaw(col,sy,snapshot);
   } else {
-    // V63dt: no 256 B zero table (a plain const array sits in RAM on the ESP8266).
+    // No 256 B zero table (a plain const array sits in RAM on the ESP8266).
     liveMatches=true;
     for (size_t i=0;i<sizeof(snapshot);++i) if (snapshot[i]) { liveMatches=false; break; }
   }
@@ -259,7 +259,7 @@ static bool verifyPendingSave() {
   }
   uint32_t liveCrc = 2166136261UL;                   // checksum of 256 zero bytes (chunk saved as empty)
   if (chunkNonempty(col,pv.sy)) {
-    uint8_t live[256]; chunkUnpack(col,pv.sy,live);   // V64at: slots are packed
+    uint8_t live[256]; chunkUnpack(col,pv.sy,live);   // Slots are packed
     liveCrc = saveBytesChecksum(live,256);
   }
   else for (int i=0;i<256;++i) liveCrc *= 16777619UL;
@@ -274,7 +274,7 @@ static bool verifyPendingSave() {
   return true;
 }
 
-// V64f (R5): the window edge the next ring shift drops, on the axis whose shift is nearer. Off the centre column the
+// R5: The window edge the next ring shift drops, on the axis whose shift is nearer. Off the centre column the
 // player is heading for one side; the shift then saves whatever is still dirty on the far edge synchronously
 // (`[STALL] shift`), so the background queue cleans that edge first. Returns false when no edge column is dirty.
 static bool saveQueueEdgeColumn(int &out_cx, int &out_cz) {
@@ -355,7 +355,7 @@ static bool serviceDirtySaveQueue(uint32_t nowMs) {
   }
 #endif
   if ((uint32_t)(nowMs-dirty_save_last_ms) < MINESPCLONE_DIRTY_SAVE_INTERVAL_MS) return false;
-  {  // V64f (R5): the outgoing edge first; FLASH FULL and the back-off still refuse inside saveOneDirtySubChunk
+  {  // R5: The outgoing edge first; FLASH FULL and the back-off still refuse inside saveOneDirtySubChunk
     int ecx, ecz;
     if ((res_features & RES_F_PRESAVE) && saveQueueEdgeColumn(ecx, ecz)) {
       dirty_save_last_ms=nowMs;
@@ -560,7 +560,7 @@ static bool writeSavedWorldMetaAtomic(const SavedWorldMeta& meta){
 }
 
 static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush);
-// V63be: the quit save may use the flash below the gameplay floor and ignores the gameplay back-off.
+// The quit save may use the flash below the gameplay floor and ignores the gameplay back-off.
 static bool saveFullWorldStateToFlash(bool release_world_memory_after_flush) {
   save_quit_mode = release_world_memory_after_flush;
   if (save_quit_mode) save_backoff_active = false;
@@ -621,7 +621,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
   }
   if(!discovery.files)saveProgressDraw(SAVE_UI_P("Preparing save...100%"),100,SAVE_UI_RED);
 
-  // V63be: low flash at quit. Writing the RAM edits needs room, and an overlay that has been compacted
+  // Low flash at quit. Writing the RAM edits needs room, and an overlay that has been compacted
   // into its snapshot frees most of its space, so compact the on-disk overlays FIRST. Only on-disk state is
   // touched: RAM edits are flushed afterwards and get compacted in phase 3.
   if(release_world_memory_after_flush&&dirtyColumns&&flashguard::probe()&&
@@ -744,7 +744,7 @@ static bool saveFullWorldStateToFlashImpl(bool release_world_memory_after_flush)
     return true;
   }
   if(compactDeferred){
-    // V63be: the world is saved (overlays + metadata); only the clean-up of some regions waits for free space.
+    // The world is saved (overlays + metadata); only the clean-up of some regions waits for free space.
     platformLog("[save] saved; %lu region(s) not compacted: not enough free flash for the new snapshot (needed %lu B, free %lu B). They load normally and are retried at the next quit.\n",
                 (unsigned long)compactDeferred,(unsigned long)regionstore::lastCompactNeedBytes,(unsigned long)flashguard::freeBytes());
     platformSaveUiProgress(SAVE_UI_P("Saved - low flash"),100,SAVE_UI_GREEN,save_progress_layout.side);

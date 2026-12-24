@@ -3,7 +3,7 @@
 // Allocate a replacement pool only when the actual post-allocation free heap can
 // retain the target floor. The post-malloc check accounts for allocator metadata too.
 // Slots the whole window can use: every subchunk with blocks, each with a half slot when it has more than 4 kinds
-// (V64at), plus the edit reserve.
+// plus the edit reserve.
 static inline int worldPoolWindowLimit(int cols, int sub_y) {
   const int n = cols * cols * sub_y;
   return n + (n + 1) / 2 + RESERVED_EDIT_SLOTS;
@@ -48,7 +48,7 @@ static size_t worldWindowBytes(int cols, unsigned h=0) {
   if(n*banks>(size_t)MAX_COLS_XZ*MAX_COLS_XZ)return 0;
 #endif
   return n*(banks*(sizeof(ChunkColumn)+1)+sizeof(ResColumnSummary))
-       + ((n*4*banks+7)/8) + (n+7)/8;   // V64cb: the 3 evicted-lately bitmaps moved to the load guard block
+       + ((n*4*banks+7)/8) + (n+7)/8;   // The 3 evicted-lately bitmaps moved to the load guard block
 }
 static void *worldAllocateWindow(size_t bytes) {
 #if defined(ENGINE_BROWSER_LIMITS)
@@ -75,7 +75,7 @@ static void worldInstallWindow(void *memory, int cols) {
   world_fail=p; p+=window_columns*world_window_banks;
   res_first_unknown=p; p+=window_bitmap_bytes;
   world_cone=p;
-  resGuardSync();   // V64cb: load guard tables follow the window size
+  resGuardSync();   // Load guard tables follow the window size
 }
 static void worldReleaseWindow() {
 #if MINESPCLONE_SAVE_DEBOUNCE
@@ -85,7 +85,7 @@ static void worldReleaseWindow() {
   world_cols=nullptr; world_fail=nullptr; world_cone=nullptr;
   res_col_sum=nullptr; res_first_unknown=nullptr;
   window_columns=window_bitmap_bytes=0;
-  resGuardSync();   // V64cb: frees the load guard tables
+  resGuardSync();   // Frees the load guard tables
 }
 
 // Call at a frame boundary. Window and pool choices take effect on the next
@@ -134,7 +134,7 @@ static WorldViewPlan worldPlanViewDistance(const WorldViewDistance &request,
   if (!worldWindowBytes(request.window_cols) || internal_free<reserve) return plan;
   for (int cols=request.window_cols;cols>=4;--cols) {
     const size_t metadata=worldWindowBytes(cols) +
-                          resGuardBytesFor(res_features, ((size_t)cols*cols*4*worldHeightBanks(cfg.world_h)+7)/8);   // V64cb: load guards
+                          resGuardBytesFor(res_features, ((size_t)cols*cols*4*worldHeightBanks(cfg.world_h)+7)/8);   // Load guards
     if (metadata>internal_largest || metadata>internal_free-reserve) continue;
     size_t internal=internal_free-reserve-metadata;
     if (internal>internal_largest) internal=internal_largest;
@@ -166,13 +166,13 @@ static bool resetPoolAndGrid() {
   ++ysweep_region_revision;
 #endif
 #if MINESPCLONE_GEN_JOBS
-  worldGenJobsReset();                                  // V63fn: no result of the old world may land in the new one
+  worldGenJobsReset();                                  // No result of the old world may land in the new one
 #endif
   if(!validWorldHeight(cfg.world_h)) return worldAllocationFailed();
   // Zero is auto; nonzero retains the legacy EEPROM byte and manual cap.
   // ESP8266's restored 8 KiB floor is shared by allocation and emergency
   // streaming checks; other targets retain their previous allocation floors.
-  pool_display_reserve = world_pool_display_reserve_hook ? world_pool_display_reserve_hook() : 0U;   // V63fu
+  pool_display_reserve = world_pool_display_reserve_hook ? world_pool_display_reserve_hook() : 0U;
   if (pool_display_reserve)
     platformLog("[Pool] holding %u B for grey OLED gameplay\n", (unsigned)pool_display_reserve);
   const size_t reserve = POOL_ALLOCATION_FREE_HEAP_FLOOR_BYTES + pool_display_reserve;
@@ -203,7 +203,7 @@ static bool resetPoolAndGrid() {
     if (!new_window) return worldAllocationFailed();
     memset(new_window,0,window_bytes);
   }
-  // V64cb: the load guard tables for the new window size, before the pool, as when they were part of the window block
+  // The load guard tables for the new window size, before the pool, as when they were part of the window block
   resGuardSyncFor(((size_t)cfg.cols_xz * cfg.cols_xz * (cfg.world_h/8) + 7) / 8);
 
   // Allocate before touching the current pool or world grid. If a resize fails,
@@ -248,7 +248,7 @@ static bool resetPoolAndGrid() {
   if(!candidate || candidate_capacity < 16) {
     if(candidate && candidate != subchunk_pool) free(candidate);
     worldFreeWindow(new_window);
-    resGuardSync();   // V64cb: back to the window still in use
+    resGuardSync();   // Back to the window still in use
     platformLog("[Pool] Allocation failed: need at least 16 slots, target %d, heap %u B\n",
                 target, (unsigned)platformFreeHeap());
     return worldAllocationFailed();
@@ -296,9 +296,9 @@ static bool resetPoolAndGrid() {
   return true;
 }
 
-// V63cp: the spawn preload ran out of slots on an Auto pool. Ask the device layer to free heap, rebuild the pool
+// The spawn preload ran out of slots on an Auto pool. Ask the device layer to free heap, rebuild the pool
 // from scratch (nothing in it is dirty yet: the world has not started) and report whether a retry can do better.
-// V63ds: also a manual pool that got fewer slots than its cap because heap ran out (owner's capture: cap 28, got 20
+// Also a manual pool that got fewer slots than its cap because heap ran out (owner's capture: cap 28, got 20
 // with Log to Flash on); a manual pool that already has its cap cannot grow, so it is left alone.
 static bool worldRegrowPoolForSpawn() {
   if (!spawn_preload_pool_short || !world_pool_release_hook) return false;
@@ -327,7 +327,7 @@ static bool initNewWorld() {
   if(!fs_ready) { platformLog("[World] New world blocked: LittleFS is unavailable\n"); return false; }
   if(!validWorldHeight(cfg.world_h)||cfg.world_slot>=6)return false;
   cfg.world_slot=uint8_t(cfg.world_slot%3+(cfg.world_h==32?0:3));
-  // A failed allocation or spawn preload leaves the previous save untouched (V63ds: the slot is deleted only once
+  // A failed allocation or spawn preload leaves the previous save untouched (the slot is deleted only once
   // the new spawn area is resident; until then its stored regions are ignored, not read).
   if(!resetPoolAndGrid()) return false;
   world_ignore_stored_regions = true;
@@ -441,7 +441,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
   if (dcx != 0) {
     int outgoing_cx = (dcx > 0) ? 0 : (active_cols_xz - 1);
     for(int cz=0;cz<active_cols_xz;++cz) {
-      const unsigned dirty = (unsigned)__builtin_popcount(chunkColumnDirty(getRingColumn(outgoing_cx,cz)));   // V64f (R5)
+      const unsigned dirty = (unsigned)__builtin_popcount(chunkColumnDirty(getRingColumn(outgoing_cx,cz)));   // R5
       if(!saveColumnIfDirty(outgoing_cx,cz))return false;
       res_shift_saves = (uint16_t)(res_shift_saves + dirty > 0xFFFFU ? 0xFFFFU : res_shift_saves + dirty);
     }
@@ -455,12 +455,12 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
       for(int b=0;b<active_sub_y/4;++b)(&getRingColumn(new_cx, cz))[b].residency=0;
       chunkFailDropColumn(new_cx, cz);
     }
-    resNoteShift(1, new_cx, dcx > 0 ? 1 : -1, worldNowMs());   // V64a
+    resNoteShift(1, new_cx, dcx > 0 ? 1 : -1, worldNowMs());
   }
   if (dcz != 0) {
     int outgoing_cz = (dcz > 0) ? 0 : (active_cols_xz - 1);
     for(int cx=0;cx<active_cols_xz;++cx) {
-      const unsigned dirty = (unsigned)__builtin_popcount(chunkColumnDirty(getRingColumn(cx,outgoing_cz)));   // V64f (R5)
+      const unsigned dirty = (unsigned)__builtin_popcount(chunkColumnDirty(getRingColumn(cx,outgoing_cz)));   // R5
       if(!saveColumnIfDirty(cx,outgoing_cz))return false;
       res_shift_saves = (uint16_t)(res_shift_saves + dirty > 0xFFFFU ? 0xFFFFU : res_shift_saves + dirty);
     }
@@ -474,7 +474,7 @@ static bool shiftWorldRingImpl(int dcx, int dcz) {
       for(int b=0;b<active_sub_y/4;++b)(&getRingColumn(cx, new_cz))[b].residency=0;
       chunkFailDropColumn(cx, new_cz);
     }
-    resNoteShift(2, new_cz, dcz > 0 ? 1 : -1, worldNowMs());   // V64a
+    resNoteShift(2, new_cz, dcz > 0 ? 1 : -1, worldNowMs());
   }
   return true;
 }
