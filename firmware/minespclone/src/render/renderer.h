@@ -3,7 +3,7 @@
 // Texture atlas, traversal algorithms and viewport dispatch; requires world.h.
 // Device builds profile V-Sweep with the CPU cycle counter (a few cycles per call, ~1 ms per frame in total; reported
 // with OLED gameplay): shade = texture/fog colour of hit pixels, sky = sky fill, yield = platformYield() in the renderer.
-// V63bs: compiled into every device build, counted only while the game is on the OLED (output_on_oled).
+// Compiled into every device build, counted only while the game is on the OLED (output_on_oled).
 #if MINESPCLONE_SSD1306_MENU_ONLY || defined(ESP8266) || defined(ESP32)
 struct RenderProf { uint32_t shade_cyc, sky_cyc, yield_cyc, dither_cyc, hits; };
 static RenderProf render_prof = {};
@@ -24,8 +24,8 @@ static RenderProf render_prof = {};
 #include "renderer_hsweep.h"
 
 static void engineRenderViewport() {
-  resFrameBegin();   // V64a (R0)
-  cloudFrameSetup();   // V63hr: clouds anchored to world coordinates
+  resFrameBegin();   // R0
+  cloudFrameSetup();   // Clouds anchored to world coordinates
   rebuildRenderYBounds();
   const float cp = cosf(player.pitch);
   const float sp = sinf(player.pitch);
@@ -93,5 +93,5 @@ static void engineRenderViewport() {
         cfg.show_crosshair, cfg.interlaced_lcd, lcd_interlace_phase);
   }
   lcd_interlace_phase ^= 1;
-  resFrameEnd(worldNowMs());   // V64a (R0)
+  resFrameEnd(worldNowMs());   // R0
 }

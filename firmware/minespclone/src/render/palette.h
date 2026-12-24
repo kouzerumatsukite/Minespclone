@@ -2,7 +2,7 @@
 // Strip buffer, RGB565 palette and texture/palette init (split from renderer.h, Refactor v2 Phase 4).
 // Included only by renderer.h, in order; do not include elsewhere.
 static uint16_t strip_buf[SCREEN_W * STRIP_LINES];
-// V64ap: the renderers push a line or column at a time; holding one display transaction for up to 8 of them (closed
+// The renderers push a line or column at a time; holding one display transaction for up to 8 of them (closed
 // before each platformYield) saves the per-push begin/end. On the Arduino build every startWrite() re-runs
 // SPIClass::setFrequency/setDataMode, which espemu's iCache profiler showed among the top flash-miss sources.
 static bool render_pixels_open = false;
@@ -21,9 +21,9 @@ static inline uint16_t rgb565(uint8_t r, uint8_t g, uint8_t b) {
   return ((uint16_t)(r & 0xF8) << 8) | ((uint16_t)(g & 0xFC) << 3) | (b >> 3);
 }
 
-// V63hj: natural, less saturated texture colours (owner: the old ones looked weird). Index roles: 0-2 bedrock,
+// Natural, less saturated texture colours (owner: the old ones looked weird). Index roles: 0-2 bedrock,
 // 2-3 stone, 4-5 dirt, 6-8 grass, 9-10 sand, 11-12 water, 13-14 bark (13 also wood rings / plank seams), 15-17 leaves,
-// 18-19 cobblestone, 20-21 wood top / planks, 22-23 cloud, 24-25 sky (and ice), 26 snow, 27-29 cactus (V63hk: groove,
+// 18-19 cobblestone, 20-21 wood top / planks, 22-23 cloud, 24-25 sky (and ice), 26 snow, 27-29 cactus (groove,
 // body, ridge; a cooler green than leaves), 30-31 lava. Glass reuses 22 (frame), 25 (pane), 26 (glints).
 static constexpr uint8_t base_rgb[32][3] = {
     {  40,  40,  44 }, {  62,  62,  66 }, {  96,  96,  98 }, { 126, 126, 126 },
@@ -60,7 +60,7 @@ static void setSkyNight(bool night) {
   rebuildRenderPalette();
 }
 static void initTexturesAndPalette() {
-  texelCacheApply();   // V63ht: allocate the texture cache (Render > Texture Cache)
+  texelCacheApply();   // Allocate the texture cache (Render > Texture Cache)
   texelCacheReset();
   rebuildRenderPalette();
 }

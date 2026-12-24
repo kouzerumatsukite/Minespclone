@@ -39,7 +39,7 @@ static constexpr unsigned atlasWoodRing(unsigned x, unsigned y) {
 static constexpr uint8_t atlasWoodTopPixel(unsigned x, unsigned y) {
   return atlasWoodRing(x, y) % 3U == 0 ? 13 : ((atlasWoodRing(x, y) & 1U) ? 20 : 21);
 }
-// V63hk / V64aj: glass = light frame (22), pale blue pane (25), two white glints (26).
+// Glass = light frame (22), pale blue pane (25), two white glints (26).
 // Cutout transparency in RS_TEXTURE: frame (22) and glints (26) stay opaque; pane (25) and shared
 // faces between adjacent glass blocks let rays pass through in all four renderers.
 static constexpr uint8_t GLASS_PANE_PAL = 25;
@@ -48,7 +48,7 @@ static constexpr uint8_t atlasGlassPixel(unsigned x, unsigned y) {
   return atlasEdge(x, y) ? 22 :
          (((x + y) == 6 || (x + y) == 7) && x >= 2 && x <= 6) || ((x + y) == 13 && x >= 7 && x <= 10) ? 26 : GLASS_PANE_PAL;
 }
-// V63hk: cactus side = vertical ribs (groove 27, body 28, ridge 29) with sparse pale spines (10) on the ridges;
+// Cactus side = vertical ribs (groove 27, body 28, ridge 29) with sparse pale spines (10) on the ridges;
 // top = dark rim (27), body (28), lighter core (29) with a few pale flecks (10).
 static constexpr uint8_t atlasCactusSidePixel(unsigned x, unsigned y) {
   return (x & 3U) == 0 ? 27 : (x & 3U) == 2 ? ((hash2d(x, y, 91) & 7U) == 0 ? 10 : 29) : 28;
@@ -113,7 +113,7 @@ static constexpr AtlasTable<BLOCK_COUNT> tex_atlas ENGINE_FLASH =
 static constexpr AtlasTable<BLOCK_COUNT> top_atlas ENGINE_FLASH =
     makeAtlasTop(typename AtlasMakeIndexSequence<BLOCK_COUNT>::type());
 static uint16_t palette_lut[4][32];
-// V63ht: texel cache. Every textured pixel used to read its palette index straight from the 8 KB atlases in flash
+// Texel cache. Every textured pixel used to read its palette index straight from the 8 KB atlases in flash
 // (tex_atlas / top_atlas): on the ESP8266 each read goes through the 32 KB flash cache that the code shares, and a
 // miss refills a whole line over SPI. Like the plane sweep's voxel cache, a small table in RAM now keeps the texels
 // on screen. An entry holds one 4-texel word of a face (4 neighbouring u in one row) and a tag, the face (top * 16 +

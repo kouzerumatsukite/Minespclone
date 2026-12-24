@@ -14,7 +14,7 @@ static inline uint16_t renderSky(int32_t slope) {
   return render_style == RS_TEXTURE ? skyColor(slope) : (uint16_t)0;
 }
 
-// V63hr: sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
+// Sky clouds. A layer CLOUD_GAP blocks above the world top, seen from below by rays that leave the world going
 // up. The ray parameter to the layer depends only on the ray's Y direction, which every renderer already has per
 // screen row with its reciprocal (no camera roll), so the layer needs no division: one multiply gives the parameter,
 // two more give where the ray meets the layer, then one bit test in a 32x32 map (128 B of flash, 4x4-block cells,
@@ -100,7 +100,7 @@ static inline void cloudFrameSetup() {
 // fraction bits: HDDA / plane sweeps 2^36/|dy| (20), V-Sweep 2^32/|slope| (16). Height is kept to 1/16 block,
 // which moves a far cloud edge by well under a block. Also sets cloud_thick_t, the parameter across the slab.
 static inline __attribute__((always_inline)) void cloudSetThick(uint32_t inv12) { cloud_thick_t = (int32_t)((CLOUD_THICK * inv12) >> 4); }   // Q12 >> 4 = Q8
-// In flash (V63hr): runs once per screen row, not per pixel, so IRAM is kept for the pixel loops.
+// In flash: runs once per screen row, not per pixel, so IRAM is kept for the pixel loops.
 static __attribute__((noinline)) int32_t cloudRayT(int32_t eyeY, int32_t dy, uint32_t inv, int invFrac) {
   if (dy <= 0) return 0;
   const uint32_t inv12 = inv >> (invFrac - 12);                       // Q12
@@ -128,7 +128,7 @@ static inline __attribute__((always_inline)) uint16_t cloudShade(int face, int32
 // Fancy: (x, z) is where the ray enters the slab's bottom face (Q20). Walk the 4x4-block cells the ray crosses on
 // its way to the top face; the first cloud cell gives its underside (entry cell) or the side the ray came through.
 // The walk runs in Q8 blocks so every product fits 32 bits; picking which side comes first needs no more.
-// In flash (V63hr): Fancy is an option and its cell walk is the largest cloud function, so it stays out of IRAM.
+// In flash: Fancy is an option and its cell walk is the largest cloud function, so it stays out of IRAM.
 static __attribute__((noinline)) uint16_t cloudSkyFancy(uint16_t sky, int32_t t, int32_t slope,
     int32_t x, int32_t z, int32_t dx12, int32_t dz12) {
   const int sh = FP_SHIFT + CLOUD_CELL_SHIFT;
