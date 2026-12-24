@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-24 23:06:40 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `8f925ec7dc48` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-24 23:08:28 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `218dd8a46d93` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -66,9 +66,9 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/render/hdda.h` | 22989 | 525 | HDDA tracer (traceRaySpecialized) and strip renderer (split from renderer.h). |
 | `firmware/minespclone/src/render/vertical_sweep.h` | 27054 | 510 | Vertical sweep renderer (split from renderer.h). |
 | `firmware/minespclone/src/render/plane_sweep.h` | 50875 | 1019 | Plane sweep renderer, SoA and AoS (split from renderer.h). |
-| `firmware/minespclone/src/app/device_platform.h` | 34097 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
-| `firmware/minespclone/src/app/device_session.h` | 23084 | 408 | App states, config load/save, start/stop world from menu. |
-| `firmware/minespclone/src/app/device_app.h` | 23319 | 491 | appSetup / appLoop and camera command handling. |
+| `firmware/minespclone/src/app/device_platform.h` | 33943 | 751 | ESP platform adapter: LittleFS file ops, displays (ST7735, SSD1306), heap trace, yield. |
+| `firmware/minespclone/src/app/device_session.h` | 22551 | 408 | App states, config load/save, start/stop world from menu. |
+| `firmware/minespclone/src/app/device_app.h` | 23210 | 491 | appSetup / appLoop and camera command handling. |
 | `firmware/minespclone/src/ui/device_ui.h` | 13445 | 261 | UI entry (Refactor v2 Phase 4): includes the menu parts in order and keeps the pinned-status helpers, splash, caret blink, renderMenuScreen and renderFrame. |
 | `firmware/minespclone/src/ui/menu_model.h` | 21811 | 402 | UI part: menu item record, menu/status state, TFT status footer, page/state maps, descriptions, pool/view hints. |
 | `firmware/minespclone/src/ui/log_viewer.h` | 8761 | 260 | UI part: saved-log viewer (visual rows, scroll, file window) and the About screen. |
@@ -77,9 +77,9 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/ui/menu_input.h` | 21710 | 458 | UI part: page enter/leave, descriptor actions, handleMenuAction, serial remote, updateMenuInput. |
 | `firmware/minespclone/src/ui/device_ui_tft.h` | 36652 | 742 | ST7735 drawing (V63cs): save progress, menu descriptions/console, saved-log viewer, Wi-Fi manager and keyboard, menu screen, gameplay HUD. |
 | `firmware/minespclone/src/ui/device_ui_oled.h` | 26659 | 512 | SSD1306 drawing (V63cs): menu canvas/panel/preview, special screens, menu screen, OLED-only gameplay. |
-| `firmware/minespclone/src/log/device_log.h` | 35608 | 719 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
+| `firmware/minespclone/src/log/device_log.h` | 35258 | 719 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
 | `firmware/minespclone/src/ui/device_player.h` | 9512 | 233 | Gameplay input to engineStepPhysics (V63cs). |
-| `firmware/minespclone/src/log/device_px1_bench.h` | 17312 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
+| `firmware/minespclone/src/log/device_px1_bench.h` | 17257 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
 | `firmware/minespclone/src/oled/device_oled_2bit.h` | 3649 | 68 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
 | `firmware/minespclone/src/oled/device_oled_2bit_impl.h` | 2890 | 53 | Includes grey_spi.h, grey_i2s.h, grey_session.h, grey_demo.h. OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) / I2S / I2S Async (SLC DMA) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
 | `firmware/minespclone/src/oled/grey_spi.h` | 15327 | 306 | OLED grey piece of device_oled_2bit_impl.h (Refactor v2 Phase 4): wiring, session globals, SPI FIFO + Timer1 and ESP32 DMA transports. |
@@ -93,7 +93,7 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/oled/grey_rows.h` | 19405 | 258 | OLED grey core piece: settings Row/PageItem, rowText, rowAdjust. |
 | `firmware/minespclone/src/oled/esp8266_slc_i2s_regs.h` | 2954 | 81 | SLC DMA + I2S register macros, SLC IRQ and audio-clock enable for the bare-metal nosdk8266 / nonos8266 I2S OLED transports (VNEXT). |
 | `firmware/minespclone/src/oled/oled_2bit_i2s.h` | 11194 | 187 | OLED grey over the ESP8266 I2S transmitter: phase stream -> one 32-bit word per SCL cycle (WS = SCL, DOUT = SDA), slot map + calibration, I2S dividers (VNEXT, host-tested). |
-| `firmware/minespclone/src/app/device_diagnostics.h` | 50211 | 1062 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
+| `firmware/minespclone/src/app/device_diagnostics.h` | 50167 | 1062 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/src/app/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/src/ui/device_font.h` | 3199 | 78 | Device font adapter. |
 | `firmware/minespclone/src/oled/device_oled_menu.h` | 19970 | 465 | SSD1306 128x64 menu canvas and renderer. |
@@ -103,8 +103,8 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/ui/menu_database.h` | 8963 | 269 | Menu page/item IDs, actions, descriptors. |
 | `firmware/minespclone/src/ui/menu_tft_descriptions.h` | 40808 | 374 | Flash-resident TFT menu descriptions keyed by item ID. |
 | `firmware/minespclone/src/ui/fonts.h` | 10289 | 305 | Font loader/renderer (font_load, font_draw, font_string, font_width). Glyph data in fonts/. |
-| `firmware/minespclone/src/net/device_files.h` | 64582 | 988 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
-| `firmware/minespclone/src/net/server.h` | 64946 | 927 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
+| `firmware/minespclone/src/net/device_files.h` | 64492 | 988 | /files read-only LittleFS browser: path checks, paged list/stat/read/download handlers, embedded page (hex, R55 inspector, ZIP and map-JSON export). Needs adminAuth from server.h. |
+| `firmware/minespclone/src/net/server.h` | 64864 | 927 | ESPAsyncWebServer: embedded browser controller page, WebSocket, admin routes, Wi-Fi config. |
 | `platforms/nosdk32/nosdk32_boot.c` | 25689 | 729 | nosdk32 (bare-metal classic ESP32) runtime: call_start_cpu0 entry, watchdog disable, CCOUNT timing, polled UART0/GPIO/VSPI, ROM SPI flash calls, free-list heap, newlib stubs. |
 | `platforms/nosdk32/main.cpp` | 1359 | 37 | nosdk32 entry translation unit: includes the firmware headers against platforms/nosdk32/shim and calls appSetup/appLoop. |
 | `platforms/nosdk32/build-nosdk32.sh` | 3110 | 69 | Builds nosdk32 with xtensa-esp32-elf-gcc (MAIN_MHZ=240/160/80) into an app image for 0x10000. |

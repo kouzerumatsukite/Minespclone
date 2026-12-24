@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 6 - version-tag comments in app, log, net, usb, and shared rules
-summary: Drops the version tag from 188 comments in src/app, src/log, src/net and src/usb and keeps the reason. Adds the new-comment rule to AGENTS.md, docs/HARDWARE_LESSONS.md and the Phase 6 progress rows. Firmware is comment-only.
----
+# V64ex — Refactor v2 Phase 6 - version-tag comments in app, log, net, usb, and shared rules
+
+**Timestamp:** 2026-12-24 23:08 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Phase 6 of `docs/REFACTOR_V2.md` for `src/app/`, `src/log/`, `src/net/` and `src/usb/` (rule D5: keep the reason, drop the tag, keep hardware-fault tags). `git blame` and `docs/version_history/` still say when.
 
 - 190 comment lines reviewed by hand after a first mechanical pass; comments that only said what changed ("was 384 B", "moved here in ...") were reworded or dropped.

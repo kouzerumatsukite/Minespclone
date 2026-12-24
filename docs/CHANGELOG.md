@@ -1,3 +1,8 @@
+# V64ex — Refactor v2 Phase 6 - version-tag comments in app, log, net, usb, and shared rules
+**Timestamp:** 2026-12-24 23:08 WITA (UTC+08:00)
+Drops the version tag from 188 comments in src/app, src/log, src/net and src/usb and keeps the reason. Adds the new-comment rule to AGENTS.md, docs/HARDWARE_LESSONS.md and the Phase 6 progress rows. Firmware is comment-only.
+Details: [V64ex_phase6-comments-app-log-net-usb.md](version_history/V64ex_phase6-comments-app-log-net-usb.md)
+
 # V64ew — Refactor v2 Phase 6, version-tag comments in src/ui
 **Timestamp:** 2026-12-24 23:06 WITA (UTC+08:00)
 Comment-only cleanup in firmware/minespclone/src/ui (18 headers). Keeps the reason, drops the version tag; three hardware-fault tags kept. No code change; tests/ui/run.sh passes.

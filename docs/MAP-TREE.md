@@ -1,6 +1,6 @@
 # Code map tree
 
-Generated 2026-12-24 23:06:40 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `c9bf04acb38d` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-24 23:08:28 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `573ea2ff28b8` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
