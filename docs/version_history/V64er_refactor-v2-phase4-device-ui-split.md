@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 4, device_ui.h split into parts
-summary: Split firmware/minespclone/src/ui/device_ui.h (2,378 lines) into menu_model.h, log_viewer.h, menu_settings.h, wifi_manager.h and menu_input.h, and moved the heap tracker to device_mem_view.h. Code order changes; tests/ui goldens unchanged, nosdk8266 sections equal except .bss +8 B.
----
+# V64er — Refactor v2 Phase 4, device_ui.h split into parts
+
+**Timestamp:** 2026-12-24 16:30 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 4 (see docs/REFACTOR_V2.md), `device_ui.h` part, with the cut points the owner chose for D6. Unlike the other four splits this one reorders code, because the old file interleaved its groups.
 
 | Part | Content |

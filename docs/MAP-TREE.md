@@ -1,6 +1,6 @@
 # Code map tree
 
-Generated 2026-12-24 15:16:08 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `5aef86d70729` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
+Generated 2026-12-24 16:31:09 WITA (UTC+08:00) by `tools/symbol_deps.py tree`. Source fingerprint: `cbd57982a37c` (hash of the indexed files). [MAP.md](MAP.md) points into this file: `(T812)` after a symbol there means line 812 here.
 
 One line per function and global variable, grouped by the file that defines it, in source order. Built from Clang's AST, so overloads, statics and shadowed locals are told apart. Configurations:
 
@@ -1516,336 +1516,60 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 
 ## `firmware/minespclone/src/ui/device_mem_view.h`
 
-- `MemRowList::next` :20 [device,esp8266] — **calls** platformFlashCopy · **called by** MemRowList::bar, MemRowList::text
-- `MemRowList::bar` :28 [device,esp8266] — **calls** MemRowList::next, snprintf_P · **called by** memViewBuild
-- `MemRowList::text` :34 [device,esp8266] — **calls** MemRowList::next · **called by** MemRowList::bytes, memViewBuild
-- `MemRowList::bytes` :38 [device,esp8266] — **calls** MemRowList::text, snprintf_P · **called by** memViewBuild
-- `mem_view_rows` :44 (global) [device,esp8266] — **read by** memViewFreeRows, memViewRows · **written by** memViewFreeRows, memViewRows
-- `memViewRows` :45 [device,esp8266] — **reads** mem_view_rows · **writes** mem_view_rows · **called by** memViewDrawBodyTft, memViewInput, memViewPrint, renderOledMemDiag
-- `memViewFreeRows` :49 [device,esp8266] — **reads** mem_view_rows · **writes** mem_view_rows · **called by** memViewInput
-- `memViewPageNameP` :52 [device,esp8266] — **called by** memViewPrintPage, memViewTitle
-- `memViewTitle` :62 [device,esp8266] — **calls** memViewPageNameP, platformFlashCopy · **reads** mem_view_page · **called by** renderMemDiagTft, renderOledMemDiag
-- `memViewBuild` :67 [device,esp8266] — **calls** 34: MemRowList::bar, MemRowList::bytes, MemRowList::text, MenuConsole::heapBytes, MockEsp::getCpuFreqMHz, MockEsp::getFreeSketchSpace, MockEsp::getSketchSize, NosdkESP::getCpuFreqMHz, NosdkESP::getFreeSketchSpace, NosdkESP::getSketchSize, flashguard::freeBytes, logPx1WindowSetting, logPx1WriterBytesOf, memDiagSample, oled2::heapDmaBytes, oled2::heapPlaneBytes, oled2::heapStreamBytes, oled2::sessionBits, oled2::sessionRunning, oled2::sessionTransport, oled2::transportName, platformDramStatic, platformDramTotal, platformFlashChipSize, ... (query for all) · **reads** 31: ESP, active_cols_xz, active_pool_slots, active_world_h, allocated_pool_capacity, edge_dist, edge_key, flashguard::state, fs_err, log_px1, menu_console, menu_log_usage_bytes, oled_menu_framebuffer, palette_lut, pool_display_reserve, res_class_loads, res_col_sum, res_first_unknown, res_first_unknown_count, res_guard_bytes, res_metrics, res_predicted, res_sum_key, res_touched, ... (query for all) · **called by** memViewDrawBodyTft, memViewInput, memViewPrintPage, renderOledMemDiag
-- `memRowHeight` :181 [device,esp8266] — **called by** memViewDrawBodyTft, memViewFitFrom, memViewMaxTop, renderOledMemDiag
-- `memViewFitFrom` :182 [device,esp8266] — **calls** memRowHeight · **called by** memViewDrawBodyTft, renderOledMemDiag
-- `memViewMaxTop` :187 [device,esp8266] — **calls** memRowHeight · **called by** memViewDrawBodyTft, memViewInput, renderOledMemDiag
-- `memMenuFirst` :206 [device,esp8266] — **reads** mem_view_menu_cursor · **called by** memViewDrawMenuTft, renderOledMemDiag
-- `memViewMenuItems` :211 [device,esp8266] — **called by** memViewDrawMenuTft, memViewInput, renderOledMemDiag
-- `memViewActNameP` :219 [device,esp8266] — **called by** memViewDrawMenuTft, renderOledMemDiag
-- `memTftColor` :231 [device,esp8266] — **calls** rgb565 · **called by** memViewDrawBodyTft
-- `memViewDrawBodyTft` :237 [device,esp8266] — **calls** lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillRect, memRowHeight, memTftColor, memViewBuild, memViewFitFrom, memViewMaxTop, memViewRows, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, rgb565, snprintf_P · **reads** lcd, mem_view_page, mem_view_top · **writes** mem_view_top · **called by** renderMemDiagTft
-- `memViewDrawMenuTft` :278 [device,esp8266] — **calls** lgfx::LGFX_Device::drawRect, lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::drawRect, lgfx::v1::LGFX_Device::fillRect, memMenuFirst, memViewActNameP, memViewMenuItems, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, platformFlashCopy, rgb565 · **reads** lcd, mem_view_menu_cursor, mem_view_page · **called by** renderMemDiagTft
-- `renderMemDiagTft` :301 [device,esp8266] — **calls** memViewDrawBodyTft, memViewDrawMenuTft, memViewTitle, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuTftHeader, platformFlashCopy, rgb565, snprintf_P · **reads** mem_diag_dirty, mem_view_menu, mem_view_page, menu_dirty · **writes** mem_diag_dirty, menu_console_dirty, menu_dirty, menu_status_dirty · **called by** renderMenuScreenTft
-- `renderOledMemDiag` :319 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::fillRect, OledMenuCanvas::hline, OledMenuCanvas::textWidth, deviceOledScreens::titleBand, memMenuFirst, memRowHeight, memViewActNameP, memViewBuild, memViewFitFrom, memViewMaxTop, memViewMenuItems, memViewRows, memViewTitle, platformFlashCopy, snprintf_P · **reads** mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, oled_menu_canvas · **writes** mem_view_top · **called by** renderOledSpecialScreen
-- `memViewPrintPage` :382 [device,esp8266] — **calls** memViewBuild, memViewPageNameP, platformFlashCopy, platformLogImpl_P · **called by** memViewPrint
-- `memViewPrint` :392 [device,esp8266] — **calls** memViewPrintPage, memViewRows, millis, platformLogImpl_P · **reads** mem_view_page · **called by** memViewInput
-- `memViewInput` :400 [device,esp8266] — **calls** memDiagReset, memViewBuild, memViewFreeRows, memViewMaxTop, memViewMenuItems, memViewPrint, memViewRows, menuLogConvert, menuLogPickStart, menuOnOled, platformLogImpl_P · **reads** mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top · **writes** mem_diag_dirty, mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, menu_dirty, menu_show_mem_diag, menu_sync_req · **called by** handleMenuAction
-- `convAll` :440 [device,esp8266] — **calls** logconv::running · **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
-- `convFile` :444 [device,esp8266] — **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
-- `convPct` :445 [device,esp8266] — **called by** renderLogConvOled, renderLogConvTft
-- `convOpNameP` :446 [device,esp8266] — **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
-- `convStackTft` :450 [device,esp8266] — **calls** lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillRect, rgb565 · **reads** lcd, logconv::st · **called by** renderLogConvTft
-- `convStackOled` :459 [device,esp8266] — **calls** OledMenuCanvas::fillRect, OledMenuCanvas::setPixel · **reads** logconv::st · **called by** renderLogConvOled
-- `renderLogConvTft` :469 [device,esp8266] — **calls** convAll, convFile, convOpNameP, convPct, convStackTft, logconv::running, logconv::srcPx1, logconv::whyText, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, menuTftHeader, platformFlashCopy, rgb565, snprintf_P · **reads** logconv::st · **called by** renderMenuScreenTft
-- `renderLogConvOled` :520 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::textWidth, convAll, convFile, convOpNameP, convPct, convStackOled, deviceOledScreens::titleBand, logconv::running, logconv::whyText, platformFlashCopy, snprintf_P · **reads** logconv::st, oled_menu_canvas · **called by** renderOledSpecialScreen
+- `mem_low_free` :8 (global) [device,esp8266] — **read by** memDiagSample, memDiagTrack · **written by** memDiagReset, memDiagTrack
+- `mem_peak_free` :8 (global) [device,esp8266] — **read by** memDiagSample, memDiagTrack · **written by** memDiagReset, memDiagTrack
+- `memDiagTrack` :10 [device,esp8266] — **calls** platformFreeHeap · **reads** mem_low_free, mem_peak_free · **writes** mem_low_free, mem_peak_free · **called by** appLoop, memDiagReset, memDiagSample
+- `memDiagSample` :15 [device,esp8266] — **calls** MemDiag::MemDiag, memDiagTrack, platformFreeHeap, platformFreeStack, platformHeapFragPct, platformMaxFreeBlock · **reads** mem_low_free, mem_peak_free · **called by** memViewBuild, menuOpenMemDiag
+- `memDiagPct` :22 [device,esp8266] — no calls or globals
+- `memDiagReset` :23 [device,esp8266] — **calls** memDiagTrack · **writes** mem_low_free, mem_peak_free · **called by** memViewInput
+- `menuOpenMemDiag` :24 [device,esp8266] — **calls** memDiagSample, platformLogImpl_P · **writes** mem_diag_dirty, mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, menu_dirty, menu_show_mem_diag, menu_sync_req · **called by** maOtMemory
+- `memDiagTick` :32 [device,esp8266] — **called by** menuStatusSync
+- `MemRowList::next` :53 [device,esp8266] — **calls** platformFlashCopy · **called by** MemRowList::bar, MemRowList::text
+- `MemRowList::bar` :61 [device,esp8266] — **calls** MemRowList::next, snprintf_P · **called by** memViewBuild
+- `MemRowList::text` :67 [device,esp8266] — **calls** MemRowList::next · **called by** MemRowList::bytes, memViewBuild
+- `MemRowList::bytes` :71 [device,esp8266] — **calls** MemRowList::text, snprintf_P · **called by** memViewBuild
+- `mem_view_rows` :77 (global) [device,esp8266] — **read by** memViewFreeRows, memViewRows · **written by** memViewFreeRows, memViewRows
+- `memViewRows` :78 [device,esp8266] — **reads** mem_view_rows · **writes** mem_view_rows · **called by** memViewDrawBodyTft, memViewInput, memViewPrint, renderOledMemDiag
+- `memViewFreeRows` :82 [device,esp8266] — **reads** mem_view_rows · **writes** mem_view_rows · **called by** memViewInput
+- `memViewPageNameP` :85 [device,esp8266] — **called by** memViewPrintPage, memViewTitle
+- `memViewTitle` :95 [device,esp8266] — **calls** memViewPageNameP, platformFlashCopy · **reads** mem_view_page · **called by** renderMemDiagTft, renderOledMemDiag
+- `memViewBuild` :100 [device,esp8266] — **calls** 34: MemRowList::bar, MemRowList::bytes, MemRowList::text, MenuConsole::heapBytes, MockEsp::getCpuFreqMHz, MockEsp::getFreeSketchSpace, MockEsp::getSketchSize, NosdkESP::getCpuFreqMHz, NosdkESP::getFreeSketchSpace, NosdkESP::getSketchSize, flashguard::freeBytes, logPx1WindowSetting, logPx1WriterBytesOf, memDiagSample, oled2::heapDmaBytes, oled2::heapPlaneBytes, oled2::heapStreamBytes, oled2::sessionBits, oled2::sessionRunning, oled2::sessionTransport, oled2::transportName, platformDramStatic, platformDramTotal, platformFlashChipSize, ... (query for all) · **reads** 31: ESP, active_cols_xz, active_pool_slots, active_world_h, allocated_pool_capacity, edge_dist, edge_key, flashguard::state, fs_err, log_px1, menu_console, menu_log_usage_bytes, oled_menu_framebuffer, palette_lut, pool_display_reserve, res_class_loads, res_col_sum, res_first_unknown, res_first_unknown_count, res_guard_bytes, res_metrics, res_predicted, res_sum_key, res_touched, ... (query for all) · **called by** memViewDrawBodyTft, memViewInput, memViewPrintPage, renderOledMemDiag
+- `memRowHeight` :214 [device,esp8266] — **called by** memViewDrawBodyTft, memViewFitFrom, memViewMaxTop, renderOledMemDiag
+- `memViewFitFrom` :215 [device,esp8266] — **calls** memRowHeight · **called by** memViewDrawBodyTft, renderOledMemDiag
+- `memViewMaxTop` :220 [device,esp8266] — **calls** memRowHeight · **called by** memViewDrawBodyTft, memViewInput, renderOledMemDiag
+- `memMenuFirst` :239 [device,esp8266] — **reads** mem_view_menu_cursor · **called by** memViewDrawMenuTft, renderOledMemDiag
+- `memViewMenuItems` :244 [device,esp8266] — **called by** memViewDrawMenuTft, memViewInput, renderOledMemDiag
+- `memViewActNameP` :252 [device,esp8266] — **called by** memViewDrawMenuTft, renderOledMemDiag
+- `memTftColor` :264 [device,esp8266] — **calls** rgb565 · **called by** memViewDrawBodyTft
+- `memViewDrawBodyTft` :270 [device,esp8266] — **calls** lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillRect, memRowHeight, memTftColor, memViewBuild, memViewFitFrom, memViewMaxTop, memViewRows, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, rgb565, snprintf_P · **reads** lcd, mem_view_page, mem_view_top · **writes** mem_view_top · **called by** renderMemDiagTft
+- `memViewDrawMenuTft` :311 [device,esp8266] — **calls** lgfx::LGFX_Device::drawRect, lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::drawRect, lgfx::v1::LGFX_Device::fillRect, memMenuFirst, memViewActNameP, memViewMenuItems, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, platformFlashCopy, rgb565 · **reads** lcd, mem_view_menu_cursor, mem_view_page · **called by** renderMemDiagTft
+- `renderMemDiagTft` :334 [device,esp8266] — **calls** memViewDrawBodyTft, memViewDrawMenuTft, memViewTitle, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuTftHeader, platformFlashCopy, rgb565, snprintf_P · **reads** mem_diag_dirty, mem_view_menu, mem_view_page, menu_dirty · **writes** mem_diag_dirty, menu_console_dirty, menu_dirty, menu_status_dirty · **called by** renderMenuScreenTft
+- `renderOledMemDiag` :352 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::fillRect, OledMenuCanvas::hline, OledMenuCanvas::textWidth, deviceOledScreens::titleBand, memMenuFirst, memRowHeight, memViewActNameP, memViewBuild, memViewFitFrom, memViewMaxTop, memViewMenuItems, memViewRows, memViewTitle, platformFlashCopy, snprintf_P · **reads** mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, oled_menu_canvas · **writes** mem_view_top · **called by** renderOledSpecialScreen
+- `memViewPrintPage` :415 [device,esp8266] — **calls** memViewBuild, memViewPageNameP, platformFlashCopy, platformLogImpl_P · **called by** memViewPrint
+- `memViewPrint` :425 [device,esp8266] — **calls** memViewPrintPage, memViewRows, millis, platformLogImpl_P · **reads** mem_view_page · **called by** memViewInput
+- `memViewInput` :433 [device,esp8266] — **calls** memDiagReset, memViewBuild, memViewFreeRows, memViewMaxTop, memViewMenuItems, memViewPrint, memViewRows, menuLogConvert, menuLogPickStart, menuOnOled, platformLogImpl_P · **reads** mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top · **writes** mem_diag_dirty, mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, menu_dirty, menu_show_mem_diag, menu_sync_req · **called by** handleMenuAction
+- `convAll` :473 [device,esp8266] — **calls** logconv::running · **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
+- `convFile` :477 [device,esp8266] — **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
+- `convPct` :478 [device,esp8266] — **called by** renderLogConvOled, renderLogConvTft
+- `convOpNameP` :479 [device,esp8266] — **reads** logconv::st · **called by** renderLogConvOled, renderLogConvTft
+- `convStackTft` :483 [device,esp8266] — **calls** lgfx::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillRect, rgb565 · **reads** lcd, logconv::st · **called by** renderLogConvTft
+- `convStackOled` :492 [device,esp8266] — **calls** OledMenuCanvas::fillRect, OledMenuCanvas::setPixel · **reads** logconv::st · **called by** renderLogConvOled
+- `renderLogConvTft` :502 [device,esp8266] — **calls** convAll, convFile, convOpNameP, convPct, convStackTft, logconv::running, logconv::srcPx1, logconv::whyText, menuFontBeginTft, menuFontEndTft, menuFontTextTftRaw, menuFontWidth, menuTftHeader, platformFlashCopy, rgb565, snprintf_P · **reads** logconv::st · **called by** renderMenuScreenTft
+- `renderLogConvOled` :553 [device,esp8266] — **calls** OledMenuCanvas::clear, OledMenuCanvas::drawTextClipped, OledMenuCanvas::textWidth, convAll, convFile, convOpNameP, convPct, convStackOled, deviceOledScreens::titleBand, logconv::running, logconv::whyText, platformFlashCopy, snprintf_P · **reads** logconv::st, oled_menu_canvas · **called by** renderOledSpecialScreen
 
 ## `firmware/minespclone/src/ui/device_player.h`
 
 - `updatePlayer` :7 [device,esp8266] — **calls** MockSerial::available, MockSerial::read, NosdkSerial::available, NosdkSerial::read, activeSerialKeyMask, dispatchSerialRemotePacket, engineStepPhysics, millis, platformLogImpl_P, queueAdmin, stopWorldFromMenu, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, worldHandleConsoleCommand · **reads** Serial, camera_hold, demo_mode, player, ws_ctrl · **writes** player, ws_console_capture, ws_ctrl · **takes address** updatePlayer::(lambda at /home/runner/work/Minespclone/Minespclone/tools/../firmware/minespclone/src/ui/device_player.h:93:26)::operator() · **called by** appLoop
 
-## `firmware/minespclone/src/ui/device_ui.h` · 3 `#if` ranges not taken
+## `firmware/minespclone/src/ui/device_ui.h`
 
-- `menu_console` :42 (global) [device,esp8266] — **read by** handleMenuAction, memViewBuild, menuRenderConsole, platformLogImpl_P, renderMenuScreenTft, renderOledLiveLog
-- `menu_console_dirty` :43 (global) [device,esp8266] — **read by** appLoop, renderMenuScreen, renderMenuScreenTft · **written by** main, platformLogImpl_P, renderMemDiagTft, renderMenuPageTft, renderMenuScreen, renderMenuScreenTft, renderOledSpecialScreen
-- `menu_status_dirty` :44 (global) [device,esp8266] — **read by** appLoop, renderMenuScreen, renderMenuScreenTft · **written by** main, menuStatusSync, renderMemDiagTft, renderMenuPageTft, renderMenuScreen, renderMenuScreenTft, renderOledSpecialScreen
-- `menu_scroll_direction` :45 (global) [device,esp8266] — **read by** renderMenuPageTft, renderOledMenuPage · **written by** handleMenuAction, menuEnterPage, menuLeavePage, menuO2SettingRow, wifiManagerHandleInput
-- `menu_history_scroll` :46 (global) [device,esp8266] — **read by** handleMenuAction, renderMenuScreenTft, renderOledLiveLog · **written by** handleMenuAction, maLgShow, main, menuLogSelectionHint, renderMenuScreenTft, renderOledLiveLog
-- `menu_show_log` :47 (global) [device,esp8266] — **read by** handleMenuAction, menuStatusSync, platformLogImpl_P, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** handleMenuAction, maLgShow, main
-- `menu_show_file_log` :48 (global) [device,esp8266] — **read by** handleMenuAction, menuViewingAbout, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** handleMenuAction, main, menuLogOpenSaved, menuOpenAbout
-- `menu_log_record_path` :49 (global) [device,esp8266] — **read by** logconv::isOpenSession, menuLogReleasePx1ForWorld, menuLogScanUsage, menuLogStartSession · **written by** menuLogCloseRecorder, menuLogStartSession
-- `menu_log_view_path` :50 (global) [device,esp8266] — **read by** menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout, menuViewingAbout, renderOledSavedLog, uiTrace · **written by** handleMenuAction
-- `menu_saved_log_scroll` :51 (global) [device,esp8266] — **read by** handleMenuAction, menuLogRenderSavedFile, renderMenuScreenTft, renderOledAboutWindow, renderOledSavedLog · **written by** handleMenuAction, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
-- `menu_saved_log_total_rows` :52 (global) [device,esp8266] — **read by** handleMenuAction, menuLogFetchSavedWindow, menuLogRenderSavedFile, menuOpenAbout, renderMenuScreenTft, uiTrace · **written by** handleMenuAction, menuLogOpenSaved, menuOpenAbout
-- `menu_log_files` :53 (global) [device,esp8266] — **read by** handleMenuAction, menuBuildItems, menuLogOpenSaved, menuLogRefreshFiles, px1bench::stepSource
-- `menu_log_file_count` :54 (global) [device,esp8266] — **read by** handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuItemCountForState, menuLogRefreshFiles, menuTftItemIdForIndex, px1bench::stepSource · **written by** menuLogRefreshFiles
-- `menu_status_snapshot_valid` :55 (global) [device,esp8266] — **read by** menuStatusSync · **written by** menuStatusSync
-- `menu_last_sta` :56 (global) [device,esp8266] — **read by** menuStatusSync
-- `menu_last_ap` :57 (global) [device,esp8266] — **read by** menuStatusSync
-- `menu_last_free_kb` :58 (global) [device,esp8266] — **read by** menuStatusSync · **written by** menuStatusSync
-- `menu_last_ws_clients` :59 (global) [device,esp8266] — **read by** menuStatusSync · **written by** menuStatusSync
-- `menu_live_console_top` :60 (global) [device,esp8266] — **read by** renderMenuPageTft, renderMenuScreenTft · **written by** renderMenuPageTft
-- `menu_live_console_rows` :61 (global) [device,esp8266] — **read by** renderMenuPageTft, renderMenuScreenTft · **written by** renderMenuPageTft
-- `wifi_scan_state` :65 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerHandleInput, wifiManagerPollScan · **written by** wifiManagerHandleInput, wifiManagerPollScan, wifiManagerStartScan
-- `wifi_scan_started_ms` :66 (global) [device,esp8266] — **read by** wifiManagerPollScan · **written by** wifiManagerStartScan
-- `wifi_scan_count` :67 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerBeginPassword, wifiManagerHandleInput, wifiManagerPollScan · **written by** wifiManagerPollScan, wifiManagerStartScan, wifiScanRelease
-- `wifi_scan_cursor` :68 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerHandleInput · **written by** wifiManagerHandleInput, wifiManagerPollScan, wifiManagerStartScan
-- `wifi_scan_ssids` :70 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerBeginPassword, wifiManagerPollScan, wifiScanRelease · **written by** wifiManagerPollScan, wifiScanRelease
-- `wifiScanRelease` :71 [device,esp8266] — **reads** wifi_scan_ssids · **writes** wifi_scan_count, wifi_scan_ssids · **called by** menuEnterPage, updateMenuInput, wifiManagerHandleInput
-- `wifi_scan_rssi` :72 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft · **written by** wifiManagerPollScan
-- `wifi_scan_locked` :73 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft · **written by** wifiManagerPollScan
-- `menuOnOled` :75 [device,esp8266] — **calls** displayHasOled · **called by** handleMenuAction, memViewInput, menuLogViewRows, menuO2SettingRow, menuStatusSync, renderMenuScreen, uiTrace, wifiCaretBlinkTick, wifiKeyboardNavigate
-- `wifi_keyboard_key` :77 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_password_cursor` :78 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardType, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_caret_t0` :81 (global) [device,esp8266] — **read by** wifiCaretOn · **written by** wifiCaretRestart
-- `wifi_caret_shown` :82 (global) [device,esp8266] — **read by** wifiCaretBlinkTick · **written by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick
-- `wifiCaretOn` :83 [device,esp8266] — **reads** wifi_caret_t0 · **called by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick
-- `wifiCaretRestart` :84 [device,esp8266] — **calls** millis · **writes** wifi_caret_t0 · **called by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_clear_armed` :87 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiCaretBlinkTick, wifiKeyboardNavigate, wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_clear_armed_at` :88 (global) [device,esp8266] — **read by** wifiCaretBlinkTick · **written by** wifiManagerKeyboardAction
-- `wifi_keyboard_upper` :89 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_keyboard_numbers` :90 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardPage, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_keyboard_symbols` :91 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardPage, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_keyboard_lock` :92 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `wifi_password_visible` :93 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
-- `menu_show_mem_diag` :100 (global) [device,esp8266] — **read by** handleMenuAction, menuStatusSync, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** memViewInput, menuLogConvert, menuLogPickStart, menuOpenMemDiag
-- `mem_diag_dirty` :101 (global) [device,esp8266] — **read by** renderMemDiagTft · **written by** memViewInput, menuOpenMemDiag, menuStatusSync, renderMemDiagTft, renderMenuScreenTft
-- `mem_view_menu_cursor` :103 (global) [device,esp8266] — **read by** memMenuFirst, memViewDrawMenuTft, memViewInput, renderOledMemDiag · **written by** memViewInput, menuOpenMemDiag
-- `mem_view_page` :103 (global) [device,esp8266] — **read by** memViewDrawBodyTft, memViewDrawMenuTft, memViewInput, memViewPrint, memViewTitle, renderMemDiagTft, renderOledMemDiag · **written by** memViewInput, menuOpenMemDiag
-- `mem_view_top` :103 (global) [device,esp8266] — **read by** memViewDrawBodyTft, memViewInput, renderOledMemDiag · **written by** memViewDrawBodyTft, memViewInput, menuOpenMemDiag, renderOledMemDiag
-- `mem_view_menu` :104 (global) [device,esp8266] — **read by** memViewInput, renderMemDiagTft, renderOledMemDiag · **written by** memViewInput, menuLogConvert, menuLogPickStart, menuOpenMemDiag
-- `mem_low_free` :105 (global) [device,esp8266] — **read by** memDiagSample, memDiagTrack · **written by** memDiagReset, memDiagTrack
-- `mem_peak_free` :105 (global) [device,esp8266] — **read by** memDiagSample, memDiagTrack · **written by** memDiagReset, memDiagTrack
-- `memDiagTrack` :107 [device,esp8266] — **calls** platformFreeHeap · **reads** mem_low_free, mem_peak_free · **writes** mem_low_free, mem_peak_free · **called by** appLoop, memDiagReset, memDiagSample
-- `memDiagSample` :112 [device,esp8266] — **calls** MemDiag::MemDiag, memDiagTrack, platformFreeHeap, platformFreeStack, platformHeapFragPct, platformMaxFreeBlock · **reads** mem_low_free, mem_peak_free · **called by** memViewBuild, menuOpenMemDiag
-- `memDiagPct` :119 [device,esp8266] — no calls or globals
-- `memDiagReset` :120 [device,esp8266] — **calls** memDiagTrack · **writes** mem_low_free, mem_peak_free · **called by** memViewInput
-- `menuOpenMemDiag` :121 [device,esp8266] — **calls** memDiagSample, platformLogImpl_P · **writes** mem_diag_dirty, mem_view_menu, mem_view_menu_cursor, mem_view_page, mem_view_top, menu_dirty, menu_show_mem_diag, menu_sync_req · **called by** maOtMemory
-- `memDiagTick` :129 [device,esp8266] — **called by** menuStatusSync
-- `tftNameLinkOk` :136 [device,esp8266] — **reads** net_dns_running, net_mdns_running, ws_ctrl · **called by** menuRenderConsole, menuStatusSync
-- `tft_status_page` :140 (global) [device,esp8266] — **read by** menuRenderConsole, tftStatusPageTick · **written by** tftStatusPageTick
-- `tft_status_page_ms` :141 (global) [device,esp8266] — **read by** tftStatusPageTick · **written by** tftStatusPageTick
-- `tftStatusPageTick` :142 [device,esp8266] — **reads** tft_status_page, tft_status_page_ms · **writes** tft_status_page, tft_status_page_ms · **called by** menuStatusSync
-- `menuStatusSync` :153 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, logConvVisible, memDiagTick, menuOnOled, millis, snprintf_P, tftNameLinkOk, tftStatusPageTick · **reads** ESP, menu_last_ap, menu_last_free_kb, menu_last_sta, menu_last_ws_clients, menu_show_log, menu_show_mem_diag, menu_status_snapshot_valid, ws_ctrl · **writes** mem_diag_dirty, menu_dirty, menu_last_free_kb, menu_last_ws_clients, menu_status_dirty, menu_status_snapshot_valid · **called by** appLoop
-- `menuContainsIgnoreCase` :183 [device,esp8266] — **called by** menuLogAppend, menuLogFetchSavedWindow, platformLogImpl_P
-- `logConvVisible` :203 [device,esp8266] — **calls** logconv::visible · **called by** menuStatusSync
-- `menuLogReadVisualRow` :208 [device,esp8266] — **calls** LogReader::available, LogReader::peek, LogReader::read · **called by** menuLogFetchSavedWindow, menuLogRenderSavedFile
-- `menuLogCountVisualRows` :229 [device,esp8266] — **calls** LogReader::available, LogReader::operator bool, LogReader::peek, LogReader::read, LogReader::seek · **called by** menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
-- `menuLogViewRows` :255 [device,esp8266] — **calls** menuOnOled · **called by** handleMenuAction, menuOpenAbout, renderMenuScreenTft
-- `menuLogScrollClamp` :261 [device,esp8266] — **called by** handleMenuAction
-- `menuLogOpenSaved` :269 [device,esp8266] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuLogCountVisualRows, snprintf_P · **reads** menu_log_files, menu_log_view_path · **writes** menu_dirty, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_sync_req · **called by** handleMenuAction
-- `menuLogFetchSavedWindow` :281 [device,esp8266] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuContainsIgnoreCase, menuLogCountVisualRows, menuLogReadVisualRow · **reads** menu_log_view_path, menu_saved_log_total_rows · **called by** renderOledSavedLog
-- `menuVirtualText` :434 [device,esp8266] — no calls or globals
-- `menuViewingAbout` :436 [device,esp8266] — **reads** menu_log_view_path, menu_show_file_log · **called by** menuLogRenderSavedFile, menuTitleForState, renderMenuScreenTft, renderOledSavedLog
-- `menuAboutLogoSlice` :441 [device,esp8266] — **called by** menuLogRenderSavedFile, renderOledAboutWindow
-- `menuAboutTitle` :446 [device,esp8266] — **called by** menuLogRenderSavedFile, renderOledAboutWindow
-- `menuOpenAbout` :449 [device,esp8266] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuLogCountVisualRows, menuLogViewRows, snprintf_P · **reads** menu_log_view_path, menu_saved_log_total_rows · **writes** menu_dirty, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_sync_req · **called by** maOtAbout
-- `menuSetItem` :462 [device,esp8266] — **called by** menuBuildItems
-- `menuPageForState` :472 [device,esp8266] — **called by** menuItemCountForState, menuLeavePage, menuTftItemIdForIndex
-- `menuStateForPage` :498 [device,esp8266] — **called by** menuEnterPage, menuLeavePage
-- `menuTftItemIdForIndex` :524 [device,esp8266] — **calls** MenuPageDef::MenuPageDef, menuPageDefFor, menuPageForState, menuPageItemAt, oled2::menuRowCount · **reads** app_state, menu_log_file_count, oled2::menu_page, renderer_mode · **called by** handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuCursorRepeats, menuEnterPage, menuLabelForRow, menuLeavePage, menuLogSelectionHint, menuRowOfItem, menuRunDescriptorAction
-- `menuSetTftDescription` :542 [device,esp8266] — **called by** menuAssignTftDescriptions
-- `menu_dyn_desc` :550 (global) [device,esp8266] — **read by** menuPoolHint, menuPx1BenchHint, menuPx1Hint, menuViewHint
-- `menuPx1Hint` :551 [device,esp8266] — **calls** logPx1AutoBudget, logPx1Choose, logPx1FormatBytes, logPx1Off, logPx1TableName, logPx1TableSetting, logPx1WindowSetting, logPx1WriterBytesFor, logPx1WriterBytesOf, platformFreeHeap, snprintf_P · **reads** log_px1, menu_dyn_desc · **called by** menuAssignTftDescriptions
-- `menuPx1BenchHint` :589 [device,esp8266] — **calls** px1bench::runConfig, px1bench::runTableName, px1bench::whyText, snprintf_P · **reads** menu_dyn_desc, px1bench::st · **called by** menuAssignTftDescriptions
-- `menuPoolCapacity` :614 [device,esp8266] — **calls** activeMaxPoolSlots, platformFreeHeap, worldPoolWindowLimit · **reads** allocated_pool_capacity, cfg, world_pool_display_reserve_hook · **indirect** via world_pool_display_reserve_hook · **called by** menuLogSelectionHint, menuPoolHint
-- `menuPoolHint` :629 [device,esp8266] — **calls** menuPoolCapacity, platformFreeHeap, snprintf_P · **reads** cfg, menu_dyn_desc
-- `menuViewHint` :650 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution, viewPresetName · **reads** menu_dyn_desc, view_selection · **called by** menuAssignTftDescriptions
-- `menuViewLocked` :664 [device,esp8266] — **reads** view_selection · **called by** handleMenuAction, menuBuildItems, menuEnterPage
-- `menuViewSave` :671 [device,esp8266] — **calls** menuRedraw, saveConfig, viewApplyConfig · **called by** maEnOrder, maEnPool, maNwSize, maRnSteps, maView, menuResFeatureFlip
-- `menu_window_base` :680 (global) [device,esp8266] — **read by** menuAssignTftDescriptions, menuBuildItems, renderMenuPageTft, renderOledMenuPage · **written by** menuBuildItems
-- `menuWindowBaseFor` :681 [device,esp8266] — **reads** menu_cursor · **called by** menuBuildItems
-- `menuAssignTftDescriptions` :687 [device,esp8266] — **calls** menuPx1BenchHint, menuPx1Hint, menuSetTftDescription, menuTftDescriptionForId, menuTftItemIdForIndex, menuViewHint, viewDeviceResolution · **reads** app_state, menu_cursor, menu_log_file_count, menu_window_base, px1bench::st · **called by** renderMenuPageTft, renderOledMenuPage
-- `menuItemCountForState` :718 [device,esp8266] — **calls** MenuPageDef::MenuPageDef, menuPageDefFor, menuPageForState, oled2::menuRowCount · **reads** app_state, menu_log_file_count, oled2::menu_page, renderer_mode · **called by** handleMenuAction, main, menuBuildItems, menuEnterPage, menuLeavePage, menuRowOfItem
-- `menuRowOfItem` :725 [device,esp8266] — **calls** menuItemCountForState, menuTftItemIdForIndex · **called by** handleMenuAction, maEraseCancel, wifiManagerHandleInput
-- `menu_label_pool` :732 (global) [device,esp8266] — **read by** menuBuildItems, menuLabelForRow
-- `menuLabelForRow` :733 [device,esp8266] — **calls** menuNameForId, menuTftItemIdForIndex · **reads** menu_label_pool · **called by** handleMenuAction, menuBuildItems
-- `oled_game_clear_pending` :742 (global) [device,esp8266] — **read by** renderOledWorld · **written by** maDpOutput, renderOledMenuScreen, renderOledWorld
-- `menuRedraw` :747 [device,esp8266] — **writes** menu_dirty, menu_sync_req · **called by** 49: handleMenuAction, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maDpSkyTime, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExPx1Bench, maExUsbHost, maFlashFree, maLgEnabled, maLgLimit, maLgRecord, maLgShow, maLgTable, maLgUsage, maLgWindow, maLgWs, maNwGround, maNwHeight, ... (query for all)
-- `mvPlaySlot` :767 [device,esp8266] — **calls** snprintf_P · **reads** cfg
-- `maPlaySlot` :768 [device,esp8266] — **calls** menuRedraw, readSavedWorldMeta, refreshSavedWorldFlag, saveConfig · **reads** cfg · **writes** cfg
-- `mvPlayMode` :769 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maPlayMode` :770 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `maPlayContinue` :771 [device,esp8266] — **calls** platformLogImpl_P, startWorldFromMenu
-- `mlPlayContinue` :772 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg, saved_world_exists
-- `mvNwPreset` :774 [device,esp8266] — **calls** snprintf_P, terrainName · **reads** cfg
-- `maNwPreset` :775 [device,esp8266] — **calls** applyWorldPreset, menuRedraw · **reads** cfg
-- `mvNwSeed` :776 [device,esp8266] — **calls** snprintf_P · **reads** worldSeed
-- `maNwSeed` :777 [device,esp8266] — **calls** deriveSeed, menuRedraw, millis · **reads** worldSeed · **writes** worldSeed
-- `mvView` :778 [device,esp8266] — **calls** platformFlashCopy · **reads** view_selection
-- `maView` :788 [device,esp8266] — **calls** menuViewSave, viewDeviceResolution, viewSelect · **reads** view_selection
-- `mvNwSize` :793 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
-- `maNwSize` :798 [device,esp8266] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
-- `mvNwGround` :806 [device,esp8266] — **calls** snprintf_P · **reads** cfg
-- `maNwGround` :807 [device,esp8266] — **calls** menuRedraw · **reads** cfg · **writes** cfg
-- `mvNwWater` :816 [device,esp8266] — **calls** snprintf_P · **reads** cfg
-- `maNwWater` :817 [device,esp8266] — **calls** menuRedraw · **reads** cfg · **writes** cfg
-- `mvNwHeight` :825 [device,esp8266] — **calls** snprintf_P · **reads** cfg
-- `maNwHeight` :826 [device,esp8266] — **calls** menuRedraw, refreshSavedWorldFlag, viewApplyConfig · **reads** cfg · **writes** cfg
-- `maNwStart` :832 [device,esp8266] — **calls** displayHasTft, initNewWorld, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillScreen, menuRedraw, millis, newWorldGeneratorVersion, platformLogImpl_P, saveConfig, viewLogWorldAllocation, viewPrepareWorld · **reads** lcd · **writes** app_state, generatorVersion, menu_sync_req, player
-- `mvEnPool` :852 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
-- `maEnPool` :858 [device,esp8266] — **calls** activeMaxPoolSlots, menuViewSave · **reads** view_selection · **writes** view_selection
-- `mvEnCache` :867 [device,esp8266] — **calls** regionstore::configuredCache, snprintf_P
-- `maEnCache` :868 [device,esp8266] — **calls** menuRedraw, regionstore::configuredCache, regionstore::resizeCache, saveConfig
-- `mvEnSteps` :869 [device,esp8266] — **calls** snprintf_P · **reads** stream_steps_per_tick
-- `maEnSteps` :870 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_steps_per_tick · **writes** stream_steps_per_tick
-- `mvEnBudget` :877 [device,esp8266] — **calls** snprintf_P · **reads** stream_budget_index
-- `maEnBudget` :881 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_budget_index · **writes** stream_budget_index
-- `mvEnRetry` :887 [device,esp8266] — **calls** snprintf_P · **reads** stream_retry_per_tick
-- `maEnRetry` :888 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_retry_per_tick · **writes** stream_retry_per_tick
-- `mvEnOrder` :896 [device,esp8266] — **calls** platformFlashCopy · **reads** stream_order_view
-- `maEnOrder` :897 [device,esp8266] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
-- `mvRnFov` :903 [device,esp8266] — **calls** snprintf_P · **reads** cfg
-- `maRnFov` :904 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvRnSteps` :905 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
-- `maRnSteps` :909 [device,esp8266] — **calls** menuViewSave, viewNextSteps · **reads** view_selection · **writes** view_selection
-- `mlRnSteps` :914 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
-- `mvRnFog` :915 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maRnFog` :916 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvDpSkyTime` :917 [device,esp8266] — **calls** platformFlashCopy · **reads** sky_night_mode
-- `maDpSkyTime` :918 [device,esp8266] — **calls** menuRedraw, saveConfig, setSkyNight · **reads** sky_night_mode
-- `mvRnClouds` :919 [device,esp8266] — **calls** platformFlashCopy · **reads** sky_cloud_mode
-- `maRnClouds` :920 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** sky_cloud_mode · **writes** sky_cloud_mode
-- `mvRnUnknown` :924 [device,esp8266] — **calls** platformFlashCopy · **reads** unknown_fog
-- `maRnUnknown` :925 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** unknown_fog · **writes** unknown_fog
-- `menuResFeatureVal` :927 [device,esp8266] — **calls** platformFlashCopy · **reads** res_features · **called by** mvClBuried, mvClCooldown, mvClDemand, mvClEvict, mvClNear, mvClPredict, mvClPresave, mvClSwap
-- `menuResFeatureFlip` :928 [device,esp8266] — **calls** menuRedraw, menuViewSave, platformLogImpl_P, resGuardSync, saveConfig · **reads** res_features, view_selection · **writes** res_features, view_selection · **called by** maClBuried, maClCooldown, maClDemand, maClEvict, maClNear, maClPredict, maClPresave, maClSwap
-- `mvClDemand` :939 [device,esp8266] — **calls** menuResFeatureVal
-- `maClDemand` :940 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClPredict` :941 [device,esp8266] — **calls** menuResFeatureVal
-- `maClPredict` :942 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClEvict` :943 [device,esp8266] — **calls** menuResFeatureVal
-- `maClEvict` :944 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClPresave` :945 [device,esp8266] — **calls** menuResFeatureVal
-- `maClPresave` :946 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClCooldown` :947 [device,esp8266] — **calls** menuResFeatureVal
-- `maClCooldown` :948 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClSwap` :949 [device,esp8266] — **calls** menuResFeatureVal
-- `maClSwap` :950 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClNear` :951 [device,esp8266] — **calls** menuResFeatureVal
-- `maClNear` :952 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvClBuried` :953 [device,esp8266] — **calls** menuResFeatureVal
-- `maClBuried` :954 [device,esp8266] — **calls** menuResFeatureFlip
-- `mvRnTexCache` :957 [device,esp8266] — **calls** platformFlashCopy, snprintf_P, texelCacheBytes · **reads** texel_cache_ways
-- `maRnTexCache` :960 [device,esp8266] — **calls** menuRedraw, saveConfig, texelCacheApply · **reads** texel_cache_ways · **writes** texel_cache_ways
-- `mvRnCross` :964 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maRnCross` :965 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvRnRenderer` :966 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
-- `maRnRenderer` :970 [device,esp8266] — **calls** deviceSelectRenderer, menuRedraw, saveConfig · **reads** renderer_mode · **writes** lcd_interlace_phase
-- `mvRnPacket` :974 [device,esp8266] — **calls** snprintf_P · **reads** plane_width
-- `maRnPacket` :975 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** plane_width, renderer_mode · **writes** lcd_interlace_phase, plane_width, saved_sweep_width
-- `mvDpOutput` :982 [device,esp8266] — **calls** outputModeName · **reads** output_mode
-- `maDpOutput` :983 [device,esp8266] — **calls** applyOutputMode, menuRedraw, saveConfig · **reads** output_mode, output_on_oled · **writes** lcd_interlace_phase, oled_game_clear_pending, output_mode
-- `mvDpInterlace` :988 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maDpInterlace` :989 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
-- `mvDpBright` :990 [device,esp8266] — **calls** snprintf_P · **reads** oled_brightness
-- `maDpBright` :991 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_brightness · **writes** oled_brightness
-- `mvDpInvert` :992 [device,esp8266] — **calls** platformFlashCopy · **reads** oled_invert
-- `maDpInvert` :993 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_invert · **writes** oled_invert
-- `mvWfMode` :995 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `menuWifiModePick` :998 [device,esp8266] — **calls** applyWifiConfig, menuLeavePage, platformLogImpl_P, saveConfig · **reads** cfg · **writes** cfg · **called by** maWfMode0, maWfMode1, maWfMode2
-- `mvWfMode0` :1009 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `mvWfMode1` :1010 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `mvWfMode2` :1011 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
-- `maWfMode0` :1012 [device,esp8266] — **calls** menuWifiModePick
-- `maWfMode1` :1013 [device,esp8266] — **calls** menuWifiModePick
-- `maWfMode2` :1014 [device,esp8266] — **calls** menuWifiModePick
-- `mvWfPortal` :1016 [device,esp8266] — **calls** platformFlashCopy · **reads** net_portal_enabled
-- `maWfPortal` :1017 [device,esp8266] — **calls** menuRedraw, netPortalApply, saveConfig · **reads** net_portal_enabled · **writes** net_portal_enabled
-- `maWfScan` :1024 [device,esp8266] — **calls** wifiManagerStartScan
-- `maWfReconnect` :1025 [device,esp8266] — **calls** applyWifiConfig, menuRedraw
-- `maLgShow` :1027 [device,esp8266] — **calls** menuRedraw · **writes** menu_history_scroll, menu_show_log
-- `mvLgRecord` :1034 [device,esp8266] — **calls** platformFlashCopy, snprintf_P · **reads** log_flush_index, menu_log_record_enabled
-- `maLgRecord` :1039 [device,esp8266] — **calls** menuLogSaveOptions, menuLogSetRecording, menuRedraw, platformLogImpl_P · **reads** log_flush_index, menu_log_record_enabled · **writes** log_flush_index
-- `mvLgEnabled` :1060 [device,esp8266] — **calls** platformFlashCopy · **reads** log_enabled
-- `maLgEnabled` :1061 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw, platformLogImpl_P · **reads** log_enabled · **writes** log_enabled
-- `menuLogToggleCategory` :1071 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw · **reads** log_category_mask · **writes** log_category_mask · **called by** maLcChunk, maLcDebug, maLcFps, maLcOled, maLcOther, maLcPool, maLcSlot
-- `maLcChunk` :1079 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcChunk` :1079 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcSlot` :1080 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcSlot` :1080 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcPool` :1081 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcPool` :1081 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcFps` :1082 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcFps` :1082 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcOled` :1083 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcOled` :1083 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcDebug` :1084 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcDebug` :1084 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `maLcOther` :1085 [device,esp8266] — **calls** menuLogToggleCategory
-- `mvLcOther` :1085 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
-- `mvLgWs` :1087 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_log_ws_enabled
-- `maLgWs` :1088 [device,esp8266] — **calls** menuLogSetWs, menuRedraw, platformLogImpl_P · **reads** menu_log_ws_enabled
-- `log_pick_mode` :1096 (global) [device,esp8266] — **read by** handleMenuAction, menuTitleForState · **written by** handleMenuAction, menuLogPickStart
-- `menuLogConvert` :1097 [device,esp8266] — **calls** logconv::start, menuRedraw · **writes** mem_view_menu, menu_show_mem_diag · **called by** maLgCompressAll, maLgRecompressAll, maLgUncompressAll, memViewInput
-- `menuLogPickStart` :1102 [device,esp8266] — **calls** menuEnterPage · **writes** log_pick_mode, mem_view_menu, menu_show_mem_diag · **called by** maLgCompressPick, memViewInput
-- `maLgCompressAll` :1107 [device,esp8266] — **calls** menuLogConvert
-- `maLgCompressPick` :1108 [device,esp8266] — **calls** menuLogPickStart
-- `maLgRecompressAll` :1109 [device,esp8266] — **calls** menuLogConvert
-- `maLgUncompressAll` :1110 [device,esp8266] — **calls** menuLogConvert
-- `maLgWipeConfirm` :1111 [device,esp8266] — **calls** menuLeavePage, menuLogRefreshUsage, menuLogRemoveSessions, platformLogImpl_P
-- `mvLgLimit` :1119 [device,esp8266] — **calls** logLimitEffective, snprintf_P · **reads** log_limit_index
-- `menuLogApplyLimit` :1120 [device,esp8266] — **calls** logLimitBytes, menuLogSaveOptions, platformLogImpl_P · **writes** log_limit_index · **called by** maLgLimit, maLgTrimConfirm
-- `mvLgWindow` :1127 [device,esp8266] — **calls** logPx1WindowSetting, snprintf_P · **called by** maLgWindow
-- `maLgWindow` :1131 [device,esp8266] — **calls** logPx1WindowSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgWindow, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_window_index
-- `mvLgTable` :1140 [device,esp8266] — **calls** logPx1TableSetting, snprintf_P · **called by** maLgTable
-- `maLgTable` :1144 [device,esp8266] — **calls** logPx1TableSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgTable, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_table_index
-- `maLgLimit` :1152 [device,esp8266] — **calls** logLimitBytes, logLimitEffective, logLimitMaxIndex, menuEnterPage, menuLogApplyLimit, menuLogRefreshUsage, menuRedraw · **reads** log_limit_index, menu_log_usage_bytes · **writes** log_limit_pending
-- `mvLgUsage` :1166 [device,esp8266] — **calls** snprintf_P · **reads** menu_log_usage_bytes
-- `maLgUsage` :1167 [device,esp8266] — **calls** menuLogRefreshUsage, menuRedraw
-- `mvFlashFree` :1168 [device,esp8266] — **calls** flashguard::freeBytes, snprintf_P · **reads** flashguard::state
-- `maFlashFree` :1172 [device,esp8266] — **calls** flashguard::freeBytes, flashguard::probe, menuRedraw, platformLogImpl_P · **reads** flashguard::state
-- `maLgTrimCancel` :1179 [device,esp8266] — **calls** menuLeavePage, platformLogImpl_P · **writes** log_limit_pending
-- `maLgTrimConfirm` :1185 [device,esp8266] — **calls** logLimitBytes, menuLeavePage, menuLogApplyLimit, menuLogTrimTo, platformLogImpl_P · **reads** log_limit_index, log_limit_pending, menu_log_usage_bytes · **writes** log_limit_pending
-- `menu_erase_level` :1202 (global) [device,esp8266] — **read by** maEraseCancel, maEraseConfirm, menuTitleForState, mlEraseConfirm · **written by** maEraseCancel, menuEraseAsk
-- `menuEraseAsk` :1205 [device,esp8266] — **calls** menuEnterPage · **writes** menu_cursor, menu_erase_level · **called by** maExFactory, maExSettings, maExSettingsLogs
-- `menuEraseAndRestart` :1206 [device,esp8266] — **calls** MockEeprom::commit, MockEeprom::write, MockEsp::restart, MockLittleFS::end, MockLittleFS::format, MockLittleFS::remove, MockSerial::printf_P, NosdkEEPROM::commit, NosdkEEPROM::write, NosdkESP::restart, NosdkLittleFS::end, NosdkLittleFS::format, NosdkLittleFS::remove, Print::printf_P, delay, logAllowed, menuLogCloseRecorder, menuLogRemoveSessions, platformLogImpl_P · **reads** EEPROM, ESP, LittleFS, MENU_LOG_OPTS_PATH, MENU_LOG_SETTING_PATH, MENU_LOG_WS_SETTING_PATH, Serial, fs_ready · **writes** menu_log_record_enabled · **called by** maEraseConfirm
-- `mvExPx1Bench` :1230 [device,esp8266] — **calls** snprintf_P · **reads** px1bench::st
-- `maExPx1Bench` :1241 [device,esp8266] — **calls** menuRedraw, px1bench::running, px1bench::start, px1bench::stop
-- `mvExUsbHost` :1248 [device,esp8266] — **calls** platformFlashCopy, usbhost::state
-- `maExUsbHost` :1257 [device,esp8266] — **calls** menuRedraw, saveConfig, usbhost::begin, usbhost::end · **reads** usb_host_enabled · **writes** usb_host_enabled
-- `mvExDemoMode` :1266 [device,esp8266] — **calls** platformFlashCopy · **reads** demo_mode
-- `maExDemoMode` :1267 [device,esp8266] — **calls** menuRedraw, millis, saveConfig · **reads** demo_mode · **writes** demo_mode, player
-- `maExSettings` :1273 [device,esp8266] — **calls** menuEraseAsk
-- `maExSettingsLogs` :1274 [device,esp8266] — **calls** menuEraseAsk
-- `maExFactory` :1275 [device,esp8266] — **calls** menuEraseAsk
-- `maEraseCancel` :1276 [device,esp8266] — **calls** menuLeavePage, menuRowOfItem · **reads** menu_erase_level · **writes** menu_cursor, menu_erase_level
-- `maEraseConfirm` :1284 [device,esp8266] — **calls** menuEraseAndRestart · **reads** menu_erase_level
-- `mlEraseConfirm` :1285 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_erase_level
-- `mvO2Gameplay` :1290 [device,esp8266] — **calls** oled2::settingsLoad, oled2::transportTag, platformFlashCopy, snprintf_P · **reads** oled2::gameplay, oled2::gameplay_failed, oled2::saved
-- `maO2Gameplay` :1296 [device,esp8266] — **calls** menuRedraw, oled2::settingsLoad, oled2::settingsSave, oled2::transportName, platformLogImpl_P · **reads** oled2::gameplay, oled2::saved · **writes** oled2::gameplay, oled2::gameplay_failed
-- `mvO2Demo` :1305 [device,esp8266] — **calls** platformFlashCopy
-- `mvO2Probe` :1306 [device,esp8266] — **calls** oled2::probeAvailable, platformFlashCopy
-- `maO2Probe` :1307 [device,esp8266] — **calls** menuRedraw, oled2::probeStart
-- `maO2Demo` :1311 [device,esp8266] — **calls** menuRedraw, oled2::demoStart, platformLogImpl_P
-- `mvO2Apply` :1317 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
-- `maO2Apply` :1318 [device,esp8266] — **calls** menuRedraw, oled2::Settings::operator=, oled2::liveChanged, oled2::settingsSave, platformLogImpl_P · **reads** oled2::live, oled2::saved · **takes address** oled2::Settings::operator=
-- `mvO2SetBack` :1326 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
-- `maOtAbout` :1329 [device,esp8266] — **calls** menuOpenAbout
-- `maOtMemory` :1330 [device,esp8266] — **calls** menuOpenMemDiag
-- `maOtReset` :1332 [device,esp8266] — **calls** MockEsp::getFreeHeap, MockEsp::restart, NosdkESP::getFreeHeap, NosdkESP::restart, delay, menuLogRecordFlush, platformLogImpl_P · **reads** ESP
-- `menuSettingFor` :1431 [device,esp8266] — **calls** memcpy_P · **called by** handleMenuAction, menuBuildItems
-- `menuBuildItems` :1443 [device,esp8266] — **calls** MenuSetting::MenuSetting, menuItemCountForState, menuLabelForRow, menuSetItem, menuSettingFor, menuTftItemIdForIndex, menuViewLocked, menuWindowBaseFor, oled2::menuRowAt, oled2::rowText, oled2::spiAvailable, platformFlashCopy, snprintf_P · **reads** app_state, menu_cursor, menu_label_pool, menu_log_file_count, menu_log_files, menu_window_base, oled2::live · **writes** menu_cursor, menu_window_base · **indirect** via MenuSetting::label, MenuSetting::value · **called by** renderMenuPageTft, renderOledMenuPage
-- `menuLogSelectionHint` :1494 [device,esp8266] — **calls** menuPoolCapacity, menuTftItemIdForIndex, platformFreeHeap, platformLogImpl_P, refreshSavedWorldFlag, regionstore::cacheBytes, regionstore::configuredCache · **reads** app_state, cfg, fs_ready, menu_cursor, saved_world_exists, ws_ctrl · **writes** menu_history_scroll · **called by** renderMenuScreen
-- `menuTitleForState` :1542 [device,esp8266] — **calls** menuViewingAbout, platformFlashCopy, snprintf_P · **reads** app_state, log_pick_mode, menu_erase_level, oled2::menu_page · **called by** renderMenuPageTft, renderMenuScreenTft, renderOledMenuPage, uiTrace
-- `menuRenderDiagFinish` :1573 [device,esp8266] — **calls** MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, MockSerial::printf_P, NosdkESP::getFreeHeap, Print::printf_P, logAllowed, micros, millis, platformFlashCopy · **reads** ESP, Serial · **called by** renderMenuPageTft, renderMenuScreenTft
-- `wifiManagerStartScan` :1591 [device,esp8266] — **calls** MockWiFi::mode, MockWiFi::scanDelete, MockWiFi::scanNetworks, MockWiFi::softAP, NosdkWiFi::mode, NosdkWiFi::scanDelete, NosdkWiFi::scanNetworks, NosdkWiFi::softAP, millis · **reads** AP_PASS, AP_SSID, WiFi · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **called by** maWfScan, wifiManagerHandleInput
-- `wifiManagerPollScan` :1611 [device,esp8266] — **calls** MockWiFi::RSSI, MockWiFi::SSID, MockWiFi::encryptionType, MockWiFi::scanComplete, MockWiFi::scanDelete, NosdkWiFi::RSSI, NosdkWiFi::SSID, NosdkWiFi::encryptionType, NosdkWiFi::scanComplete, NosdkWiFi::scanDelete, String::c_str, String::length, millis, snprintf_P · **reads** WiFi, app_state, wifi_scan_count, wifi_scan_ssids, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_locked, wifi_scan_rssi, wifi_scan_ssids, wifi_scan_state · **called by** appLoop
-- `wifiManagerBeginPassword` :1644 [device,esp8266] — **calls** snprintf_P, wifiCaretRestart · **reads** wifi_candidate_ssid, wifi_scan_count, wifi_scan_ssids · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_manager_connect_state, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
-- `wifiManagerConnectCandidate` :1663 [device,esp8266] — **calls** MockWiFi::begin, MockWiFi::disconnect, MockWiFi::mode, MockWiFi::persistent, MockWiFi::scanDelete, MockWiFi::setSleepMode, MockWiFi::softAP, NosdkWiFi::begin, NosdkWiFi::disconnect, NosdkWiFi::mode, NosdkWiFi::persistent, NosdkWiFi::scanDelete, NosdkWiFi::setSleepMode, NosdkWiFi::softAP, millis, platformLogImpl_P, snprintf_P · **reads** AP_PASS, AP_SSID, WiFi, cfg, wifi_candidate_ssid, wifi_password_input, ws_ctrl · **writes** menu_dirty, menu_sync_req, wifi_candidate_pending, wifi_manager_connect_state, wifi_ui_page, ws_ctrl · **called by** wifiManagerKeyboardAction
-- `wifiKeyboardPage` :1696 [device,esp8266] — **calls** kb::page · **reads** wifi_keyboard_numbers, wifi_keyboard_symbols · **called by** wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction
-- `wifiKeyboardNavigate` :1697 [device,esp8266] — **calls** kb::navigate, menuOnOled, wifiKeyboardPage · **reads** wifi_keyboard_key · **writes** wifi_clear_armed · **called by** wifiManagerHandleInput
-- `wifiKeyboardSnap` :1702 [device,esp8266] — **calls** kb::snap, wifiKeyboardPage · **reads** wifi_keyboard_key · **called by** wifiManagerHandleInput
-- `wifiKeyboardType` :1703 [device,esp8266] — **calls** kb::insertAt · **reads** wifi_password_cursor, wifi_password_input · **called by** wifiManagerKeyboardAction
-- `wifiManagerKeyboardAction` :1707 [device,esp8266] — **calls** kb::charOf, kb::eraseAt, kb::keyAt, millis, wifiCaretRestart, wifiKeyboardPage, wifiKeyboardType, wifiManagerConnectCandidate · **reads** wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
-- `wifiManagerHandleInput` :1764 [device,esp8266] — **calls** MockWiFi::scanDelete, NosdkWiFi::scanDelete, applyWifiConfig, menuRowOfItem, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerBeginPassword, wifiManagerKeyboardAction, wifiManagerStartScan, wifiScanRelease · **reads** WiFi, wifi_scan_count, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **writes** menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **called by** handleMenuAction
-- `drawSplashScreen` :1809 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, deviceOledScreens::renderSplash, deviceUiDrawText, displayHasOled, displayHasTft, displayModeName, ensureOledMenuCanvas, font_load, font_width, lgfx::LGFX_Device::drawPixel, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::drawPixel, lgfx::v1::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillScreen, menuFontDrawTft, menuFontWidth, oledMenuPresent, platformFlashCopy, rgb565, snprintf_P, tftGrassBlock · **reads** ESP, lcd, oled_menu_canvas, oled_ready · **takes address** font_kouzuNx8 · **called by** appSetup
-- `wifiCaretBlinkTick` :1862 [device,esp8266] — **calls** deviceUiKeyboard::drawCaret, displayHasOled, displayHasTft, lgfx::LGFX_Device::endWrite, lgfx::LGFX_Device::startWrite, lgfx::v1::LGFX_Device::endWrite, lgfx::v1::LGFX_Device::startWrite, menuOnOled, millis, renderOledMenuScreen, wifiCaretOn · **reads** app_state, lcd, menu_dirty, oled_ready, wifiKeyboardTftBackend, wifi_candidate_ssid, wifi_caret_shown, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **writes** menu_dirty, wifi_caret_shown, wifi_clear_armed · **called by** renderMenuScreen
-- `renderMenuScreen` :1880 [device,esp8266] — **calls** displayHasOled, displayHasTft, menuLogSelectionHint, menuOnOled, millis, oled2::demoActive, oled2::probeActive, oled2::sessionActive, oled2::sessionEnd, oledMenuAnimationTick, renderMenuScreenTft, renderOledMenuScreen, wifiCaretBlinkTick · **reads** menu_console_dirty, menu_dirty, menu_status_dirty, oled_ready · **writes** menu_console_dirty, menu_dirty, menu_status_dirty · **called by** appLoop
-- `menuEnterPage` :1916 [device,esp8266] — **calls** menuItemCountForState, menuLogRefreshFiles, menuLogRefreshUsage, menuStateForPage, menuTftItemIdForIndex, menuViewLocked, oled2::Settings::operator=, oled2::settingsLoad, readSavedWorldMeta, refreshSavedWorldFlag, wifiScanRelease · **reads** cfg, menu_cursor, oled2::live, oled2::saved, saved_world_exists · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page, wifi_ui_page · **takes address** oled2::Settings::operator= · **called by** maLgLimit, menuEraseAsk, menuLogPickStart, menuRunDescriptorAction
-- `menuLeavePage` :1935 [device,esp8266] — **calls** menuDescriptorForId, menuItemCountForState, menuPageForState, menuParamPage, menuStateForPage, menuTftItemIdForIndex, oled2::Settings::operator=, oled2::liveChanged, platformLogImpl_P · **reads** app_state, oled2::live, oled2::saved · **writes** app_state, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page · **takes address** oled2::Settings::operator= · **called by** handleMenuAction, maEraseCancel, maLgTrimCancel, maLgTrimConfirm, maLgWipeConfirm, menuRunDescriptorAction, menuWifiModePick
-- `menuRunDescriptorAction` :1953 [device,esp8266] — **calls** menuDescriptorForId, menuEnterPage, menuLeavePage, menuParamPage, menuTftItemIdForIndex · **reads** menu_cursor · **called by** handleMenuAction
-- `uiTrace` :1964 [device,esp8266] — **calls** menuOnOled, menuTitleForState, outputModeName, platformLogImpl_P · **reads** app_state, menu_log_view_path, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, output_mode, output_on_oled, wifi_ui_page · **called by** appLoop
-- `menu_key_repeat` :1996 (global) [device,esp8266] — **read by** handleMenuAction, menuO2SettingRow · **written by** updateMenuInput
-- `menuRowRepeats` :1999 [device,esp8266] — **called by** menuCursorRepeats
-- `menuCursorRepeats` :2010 [device,esp8266] — **calls** menuRowRepeats, menuTftItemIdForIndex, oled2::menuRowAt, oled2::rowRepeats · **reads** menu_cursor · **called by** handleMenuAction
-- `menuO2SettingRow` :2018 [device,esp8266] — **calls** menuOnOled, menuRedraw, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowPage, oled2::rowStep, oled2::rowText, oled2::spiAvailable, platformLogImpl_P · **reads** menu_cursor, menu_key_repeat, oled2::live, oled2::menu_page · **writes** menu_cursor, menu_scroll_direction, oled2::menu_page · **called by** handleMenuAction
-- `handleMenuAction` :2045 [device,esp8266] — **calls** 31: MenuConsole::maxHistoryOffsetFor, MenuSetting::MenuSetting, String::String, logconv::cancel, logconv::dismiss, logconv::running, logconv::start, logconv::visible, memViewInput, menuCursorRepeats, menuItemCountForState, menuLabelForRow, menuLeavePage, menuLogOpenSaved, menuLogScrollClamp, menuLogSessionId, menuLogViewRows, menuO2SettingRow, menuOnOled, menuRedraw, menuRowOfItem, menuRunDescriptorAction, menuSettingFor, menuTftItemIdForIndex, ... (query for all) · **reads** app_state, log_pick_mode, menu_console, menu_cursor, menu_history_scroll, menu_key_repeat, menu_log_file_count, menu_log_files, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, wifi_ui_page · **writes** log_pick_mode, menu_cursor, menu_dirty, menu_history_scroll, menu_log_view_path, menu_saved_log_scroll, menu_saved_log_total_rows, menu_scroll_direction, menu_show_file_log, menu_show_log, menu_sync_req · **indirect** via MenuSetting::act, MenuSetting::value · **called by** updateMenuInput
-- `serial_key_mask` :2158 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** activeSerialKeyMask, dispatchSerialRemotePacket
-- `serial_key_last_ms` :2159 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** dispatchSerialRemotePacket
-- `activeSerialKeyMask` :2160 [device,esp8266] — **reads** serial_key_last_ms, serial_key_mask · **writes** serial_key_mask · **called by** updateMenuInput, updatePlayer
-- `dispatchSerialRemotePacket` :2164 [device,esp8266] — **calls** MockSerial::println, Print::println, deviceRendererAllowed, platformLogImpl_P, stopWorldFromMenu, validPlaneWidth · **reads** Serial, camera_hold, requested_stats_toggle, ws_ctrl · **writes** player, requested_renderer, requested_stats_toggle, requested_sweep_width, serial_key_last_ms, serial_key_mask, ws_ctrl · **called by** updateMenuInput, updatePlayer
-- `updateMenuInput` :2227 [device,esp8266] — **calls** MockSerial::available, MockSerial::peek, MockSerial::read, MockSerial::readStringUntil, MockWiFi::scanDelete, NosdkSerial::available, NosdkSerial::read, NosdkSerial::readStringUntil, NosdkWiFi::scanDelete, Stream::peek, String::c_str, String::startsWith, String::substring, String::trim, activeSerialKeyMask, applyWifiConfig, dispatchSerialRemotePacket, handleMenuAction, millis, saveConfig, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, wifiScanRelease · **reads** Serial, WiFi, cfg, wifi_ui_page, ws_ctrl · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_key_repeat, menu_sync_req, wifi_password_input, wifi_ui_page · **called by** appLoop
-- `renderFrame` :2369 [device,esp8266] — **calls** SweepStats::operator=, displayOledOnly, renderLcdWorld, renderOledWorld, renderServerStatsDisplay · **reads** cfg, sweep_stats · **takes address** SweepStats::operator= · **called by** appLoop
+- `menuLogSelectionHint` :40 [device,esp8266] — **calls** menuPoolCapacity, menuTftItemIdForIndex, platformFreeHeap, platformLogImpl_P, refreshSavedWorldFlag, regionstore::cacheBytes, regionstore::configuredCache · **reads** app_state, cfg, fs_ready, menu_cursor, saved_world_exists, ws_ctrl · **writes** menu_history_scroll · **called by** renderMenuScreen
+- `menuTitleForState` :88 [device,esp8266] — **calls** menuViewingAbout, platformFlashCopy, snprintf_P · **reads** app_state, log_pick_mode, menu_erase_level, oled2::menu_page · **called by** renderMenuPageTft, renderMenuScreenTft, renderOledMenuPage, uiTrace
+- `menuRenderDiagFinish` :119 [device,esp8266] — **calls** MinespcloneDiag::setStageQuiet, MockEsp::getFreeHeap, MockSerial::printf_P, NosdkESP::getFreeHeap, Print::printf_P, logAllowed, micros, millis, platformFlashCopy · **reads** ESP, Serial · **called by** renderMenuPageTft, renderMenuScreenTft
+- `drawSplashScreen` :142 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, deviceOledScreens::renderSplash, deviceUiDrawText, displayHasOled, displayHasTft, displayModeName, ensureOledMenuCanvas, font_load, font_width, lgfx::LGFX_Device::drawPixel, lgfx::LGFX_Device::fillRect, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::drawPixel, lgfx::v1::LGFX_Device::fillRect, lgfx::v1::LGFX_Device::fillScreen, menuFontDrawTft, menuFontWidth, oledMenuPresent, platformFlashCopy, rgb565, snprintf_P, tftGrassBlock · **reads** ESP, lcd, oled_menu_canvas, oled_ready · **takes address** font_kouzuNx8 · **called by** appSetup
+- `wifiCaretBlinkTick` :195 [device,esp8266] — **calls** deviceUiKeyboard::drawCaret, displayHasOled, displayHasTft, lgfx::LGFX_Device::endWrite, lgfx::LGFX_Device::startWrite, lgfx::v1::LGFX_Device::endWrite, lgfx::v1::LGFX_Device::startWrite, menuOnOled, millis, renderOledMenuScreen, wifiCaretOn · **reads** app_state, lcd, menu_dirty, oled_ready, wifiKeyboardTftBackend, wifi_candidate_ssid, wifi_caret_shown, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **writes** menu_dirty, wifi_caret_shown, wifi_clear_armed · **called by** renderMenuScreen
+- `renderMenuScreen` :213 [device,esp8266] — **calls** displayHasOled, displayHasTft, menuLogSelectionHint, menuOnOled, millis, oled2::demoActive, oled2::probeActive, oled2::sessionActive, oled2::sessionEnd, oledMenuAnimationTick, renderMenuScreenTft, renderOledMenuScreen, wifiCaretBlinkTick · **reads** menu_console_dirty, menu_dirty, menu_status_dirty, oled_ready · **writes** menu_console_dirty, menu_dirty, menu_status_dirty · **called by** appLoop
+- `renderFrame` :251 [device,esp8266] — **calls** SweepStats::operator=, displayOledOnly, renderLcdWorld, renderOledWorld, renderServerStatsDisplay · **reads** cfg, sweep_stats · **takes address** SweepStats::operator= · **called by** appLoop
 
 ## `firmware/minespclone/src/ui/device_ui_keyboard_renderer.h`
 
@@ -1981,6 +1705,20 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `kb::windowStart` :180 [device,esp8266] — **indirect** via kb::windowStart::width · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::passwordText
 - `kb::shiftIcon` :189 [device,esp8266] — **indirect** via kb::shiftIcon::span · **called by** deviceOledScreens::renderKeyboard, deviceUiKeyboard::render
 
+## `firmware/minespclone/src/ui/log_viewer.h`
+
+- `menuLogReadVisualRow` :8 [device,esp8266] — **calls** LogReader::available, LogReader::peek, LogReader::read · **called by** menuLogFetchSavedWindow, menuLogRenderSavedFile
+- `menuLogCountVisualRows` :29 [device,esp8266] — **calls** LogReader::available, LogReader::operator bool, LogReader::peek, LogReader::read, LogReader::seek · **called by** menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
+- `menuLogViewRows` :55 [device,esp8266] — **calls** menuOnOled · **called by** handleMenuAction, menuOpenAbout, renderMenuScreenTft
+- `menuLogScrollClamp` :61 [device,esp8266] — **called by** handleMenuAction
+- `menuLogOpenSaved` :69 [device,esp8266] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuLogCountVisualRows, snprintf_P · **reads** menu_log_files, menu_log_view_path · **writes** menu_dirty, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_sync_req · **called by** handleMenuAction
+- `menuLogFetchSavedWindow` :81 [device,esp8266] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuContainsIgnoreCase, menuLogCountVisualRows, menuLogReadVisualRow · **reads** menu_log_view_path, menu_saved_log_total_rows · **called by** renderOledSavedLog
+- `menuVirtualText` :234 [device,esp8266] — no calls or globals
+- `menuViewingAbout` :236 [device,esp8266] — **reads** menu_log_view_path, menu_show_file_log · **called by** menuLogRenderSavedFile, menuTitleForState, renderMenuScreenTft, renderOledSavedLog
+- `menuAboutLogoSlice` :241 [device,esp8266] — **called by** menuLogRenderSavedFile, renderOledAboutWindow
+- `menuAboutTitle` :246 [device,esp8266] — **called by** menuLogRenderSavedFile, renderOledAboutWindow
+- `menuOpenAbout` :249 [device,esp8266] — **calls** LogReader::LogReader, LogReader::close, LogReader::open, LogReader::operator bool, menuLogCountVisualRows, menuLogViewRows, snprintf_P · **reads** menu_log_view_path, menu_saved_log_total_rows · **writes** menu_dirty, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_sync_req · **called by** maOtAbout
+
 ## `firmware/minespclone/src/ui/menu_console.h`
 
 - `MenuConsole::MenuConsole` :17 [device,esp8266] — no calls or globals
@@ -2018,16 +1756,293 @@ Line format: `name` :line, then **calls** (direct), **reads** / **writes** (glob
 - `menuParamPage` :264 [device,esp8266] — **called by** menuLeavePage, menuRunDescriptorAction
 - `menuDatabaseIdValid` :266 [device,esp8266] — no calls or globals
 
+## `firmware/minespclone/src/ui/menu_input.h`
+
+- `menuEnterPage` :7 [device,esp8266] — **calls** menuItemCountForState, menuLogRefreshFiles, menuLogRefreshUsage, menuStateForPage, menuTftItemIdForIndex, menuViewLocked, oled2::Settings::operator=, oled2::settingsLoad, readSavedWorldMeta, refreshSavedWorldFlag, wifiScanRelease · **reads** cfg, menu_cursor, oled2::live, oled2::saved, saved_world_exists · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page, wifi_ui_page · **takes address** oled2::Settings::operator= · **called by** maLgLimit, menuEraseAsk, menuLogPickStart, menuRunDescriptorAction
+- `menuLeavePage` :26 [device,esp8266] — **calls** menuDescriptorForId, menuItemCountForState, menuPageForState, menuParamPage, menuStateForPage, menuTftItemIdForIndex, oled2::Settings::operator=, oled2::liveChanged, platformLogImpl_P · **reads** app_state, oled2::live, oled2::saved · **writes** app_state, menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, oled2::menu_page · **takes address** oled2::Settings::operator= · **called by** handleMenuAction, maEraseCancel, maLgTrimCancel, maLgTrimConfirm, maLgWipeConfirm, menuRunDescriptorAction, menuWifiModePick
+- `menuRunDescriptorAction` :44 [device,esp8266] — **calls** menuDescriptorForId, menuEnterPage, menuLeavePage, menuParamPage, menuTftItemIdForIndex · **reads** menu_cursor · **called by** handleMenuAction
+- `uiTrace` :55 [device,esp8266] — **calls** menuOnOled, menuTitleForState, outputModeName, platformLogImpl_P · **reads** app_state, menu_log_view_path, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, output_mode, output_on_oled, wifi_ui_page · **called by** appLoop
+- `menu_key_repeat` :87 (global) [device,esp8266] — **read by** handleMenuAction, menuO2SettingRow · **written by** updateMenuInput
+- `menuRowRepeats` :90 [device,esp8266] — **called by** menuCursorRepeats
+- `menuCursorRepeats` :101 [device,esp8266] — **calls** menuRowRepeats, menuTftItemIdForIndex, oled2::menuRowAt, oled2::rowRepeats · **reads** menu_cursor · **called by** handleMenuAction
+- `menuO2SettingRow` :109 [device,esp8266] — **calls** menuOnOled, menuRedraw, oled2::menuIndexOfRow, oled2::menuRowAt, oled2::rowAdjust, oled2::rowOpenTarget, oled2::rowPage, oled2::rowStep, oled2::rowText, oled2::spiAvailable, platformLogImpl_P · **reads** menu_cursor, menu_key_repeat, oled2::live, oled2::menu_page · **writes** menu_cursor, menu_scroll_direction, oled2::menu_page · **called by** handleMenuAction
+- `handleMenuAction` :136 [device,esp8266] — **calls** 31: MenuConsole::maxHistoryOffsetFor, MenuSetting::MenuSetting, String::String, logconv::cancel, logconv::dismiss, logconv::running, logconv::start, logconv::visible, memViewInput, menuCursorRepeats, menuItemCountForState, menuLabelForRow, menuLeavePage, menuLogOpenSaved, menuLogScrollClamp, menuLogSessionId, menuLogViewRows, menuO2SettingRow, menuOnOled, menuRedraw, menuRowOfItem, menuRunDescriptorAction, menuSettingFor, menuTftItemIdForIndex, ... (query for all) · **reads** app_state, log_pick_mode, menu_console, menu_cursor, menu_history_scroll, menu_key_repeat, menu_log_file_count, menu_log_files, menu_saved_log_scroll, menu_saved_log_total_rows, menu_show_file_log, menu_show_log, menu_show_mem_diag, wifi_ui_page · **writes** log_pick_mode, menu_cursor, menu_dirty, menu_history_scroll, menu_log_view_path, menu_saved_log_scroll, menu_saved_log_total_rows, menu_scroll_direction, menu_show_file_log, menu_show_log, menu_sync_req · **indirect** via MenuSetting::act, MenuSetting::value · **called by** updateMenuInput
+- `serial_key_mask` :249 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** activeSerialKeyMask, dispatchSerialRemotePacket
+- `serial_key_last_ms` :250 (global) [device,esp8266] — **read by** activeSerialKeyMask · **written by** dispatchSerialRemotePacket
+- `activeSerialKeyMask` :251 [device,esp8266] — **reads** serial_key_last_ms, serial_key_mask · **writes** serial_key_mask · **called by** updateMenuInput, updatePlayer
+- `dispatchSerialRemotePacket` :255 [device,esp8266] — **calls** MockSerial::println, Print::println, deviceRendererAllowed, platformLogImpl_P, stopWorldFromMenu, validPlaneWidth · **reads** Serial, camera_hold, requested_stats_toggle, ws_ctrl · **writes** player, requested_renderer, requested_stats_toggle, requested_sweep_width, serial_key_last_ms, serial_key_mask, ws_ctrl · **called by** updateMenuInput, updatePlayer
+- `updateMenuInput` :318 [device,esp8266] — **calls** MockSerial::available, MockSerial::peek, MockSerial::read, MockSerial::readStringUntil, MockWiFi::scanDelete, NosdkSerial::available, NosdkSerial::read, NosdkSerial::readStringUntil, NosdkWiFi::scanDelete, Stream::peek, String::c_str, String::startsWith, String::substring, String::trim, activeSerialKeyMask, applyWifiConfig, dispatchSerialRemotePacket, handleMenuAction, millis, saveConfig, usbhost::keys, usbhost::takeMouse, usbhost::takePresses, wifiScanRelease · **reads** Serial, WiFi, cfg, wifi_ui_page, ws_ctrl · **writes** app_state, cfg, menu_cursor, menu_dirty, menu_key_repeat, menu_sync_req, wifi_password_input, wifi_ui_page · **called by** appLoop
+
+## `firmware/minespclone/src/ui/menu_model.h`
+
+- `menu_console` :15 (global) [device,esp8266] — **read by** handleMenuAction, memViewBuild, menuRenderConsole, platformLogImpl_P, renderMenuScreenTft, renderOledLiveLog
+- `menu_console_dirty` :16 (global) [device,esp8266] — **read by** appLoop, renderMenuScreen, renderMenuScreenTft · **written by** main, platformLogImpl_P, renderMemDiagTft, renderMenuPageTft, renderMenuScreen, renderMenuScreenTft, renderOledSpecialScreen
+- `menu_status_dirty` :17 (global) [device,esp8266] — **read by** appLoop, renderMenuScreen, renderMenuScreenTft · **written by** main, menuStatusSync, renderMemDiagTft, renderMenuPageTft, renderMenuScreen, renderMenuScreenTft, renderOledSpecialScreen
+- `menu_scroll_direction` :18 (global) [device,esp8266] — **read by** renderMenuPageTft, renderOledMenuPage · **written by** handleMenuAction, menuEnterPage, menuLeavePage, menuO2SettingRow, wifiManagerHandleInput
+- `menu_history_scroll` :19 (global) [device,esp8266] — **read by** handleMenuAction, renderMenuScreenTft, renderOledLiveLog · **written by** handleMenuAction, maLgShow, main, menuLogSelectionHint, renderMenuScreenTft, renderOledLiveLog
+- `menu_show_log` :20 (global) [device,esp8266] — **read by** handleMenuAction, menuStatusSync, platformLogImpl_P, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** handleMenuAction, maLgShow, main
+- `menu_show_file_log` :21 (global) [device,esp8266] — **read by** handleMenuAction, menuViewingAbout, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** handleMenuAction, main, menuLogOpenSaved, menuOpenAbout
+- `menu_log_record_path` :22 (global) [device,esp8266] — **read by** logconv::isOpenSession, menuLogReleasePx1ForWorld, menuLogScanUsage, menuLogStartSession · **written by** menuLogCloseRecorder, menuLogStartSession
+- `menu_log_view_path` :23 (global) [device,esp8266] — **read by** menuLogFetchSavedWindow, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout, menuViewingAbout, renderOledSavedLog, uiTrace · **written by** handleMenuAction
+- `menu_saved_log_scroll` :24 (global) [device,esp8266] — **read by** handleMenuAction, menuLogRenderSavedFile, renderMenuScreenTft, renderOledAboutWindow, renderOledSavedLog · **written by** handleMenuAction, menuLogOpenSaved, menuLogRenderSavedFile, menuOpenAbout
+- `menu_saved_log_total_rows` :25 (global) [device,esp8266] — **read by** handleMenuAction, menuLogFetchSavedWindow, menuLogRenderSavedFile, menuOpenAbout, renderMenuScreenTft, uiTrace · **written by** handleMenuAction, menuLogOpenSaved, menuOpenAbout
+- `menu_log_files` :26 (global) [device,esp8266] — **read by** handleMenuAction, menuBuildItems, menuLogOpenSaved, menuLogRefreshFiles, px1bench::stepSource
+- `menu_log_file_count` :27 (global) [device,esp8266] — **read by** handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuItemCountForState, menuLogRefreshFiles, menuTftItemIdForIndex, px1bench::stepSource · **written by** menuLogRefreshFiles
+- `menu_status_snapshot_valid` :28 (global) [device,esp8266] — **read by** menuStatusSync · **written by** menuStatusSync
+- `menu_last_sta` :29 (global) [device,esp8266] — **read by** menuStatusSync
+- `menu_last_ap` :30 (global) [device,esp8266] — **read by** menuStatusSync
+- `menu_last_free_kb` :31 (global) [device,esp8266] — **read by** menuStatusSync · **written by** menuStatusSync
+- `menu_last_ws_clients` :32 (global) [device,esp8266] — **read by** menuStatusSync · **written by** menuStatusSync
+- `menu_live_console_top` :33 (global) [device,esp8266] — **read by** renderMenuPageTft, renderMenuScreenTft · **written by** renderMenuPageTft
+- `menu_live_console_rows` :34 (global) [device,esp8266] — **read by** renderMenuPageTft, renderMenuScreenTft · **written by** renderMenuPageTft
+- `menuOnOled` :37 [device,esp8266] — **calls** displayHasOled · **called by** handleMenuAction, memViewInput, menuLogViewRows, menuO2SettingRow, menuStatusSync, renderMenuScreen, uiTrace, wifiCaretBlinkTick, wifiKeyboardNavigate
+- `menu_show_mem_diag` :45 (global) [device,esp8266] — **read by** handleMenuAction, menuStatusSync, renderMenuScreenTft, renderOledSpecialScreen, uiTrace · **written by** memViewInput, menuLogConvert, menuLogPickStart, menuOpenMemDiag
+- `mem_diag_dirty` :46 (global) [device,esp8266] — **read by** renderMemDiagTft · **written by** memViewInput, menuOpenMemDiag, menuStatusSync, renderMemDiagTft, renderMenuScreenTft
+- `mem_view_menu_cursor` :48 (global) [device,esp8266] — **read by** memMenuFirst, memViewDrawMenuTft, memViewInput, renderOledMemDiag · **written by** memViewInput, menuOpenMemDiag
+- `mem_view_page` :48 (global) [device,esp8266] — **read by** memViewDrawBodyTft, memViewDrawMenuTft, memViewInput, memViewPrint, memViewTitle, renderMemDiagTft, renderOledMemDiag · **written by** memViewInput, menuOpenMemDiag
+- `mem_view_top` :48 (global) [device,esp8266] — **read by** memViewDrawBodyTft, memViewInput, renderOledMemDiag · **written by** memViewDrawBodyTft, memViewInput, menuOpenMemDiag, renderOledMemDiag
+- `mem_view_menu` :49 (global) [device,esp8266] — **read by** memViewInput, renderMemDiagTft, renderOledMemDiag · **written by** memViewInput, menuLogConvert, menuLogPickStart, menuOpenMemDiag
+- `tftNameLinkOk` :54 [device,esp8266] — **reads** net_dns_running, net_mdns_running, ws_ctrl · **called by** menuRenderConsole, menuStatusSync
+- `tft_status_page` :58 (global) [device,esp8266] — **read by** menuRenderConsole, tftStatusPageTick · **written by** tftStatusPageTick
+- `tft_status_page_ms` :59 (global) [device,esp8266] — **read by** tftStatusPageTick · **written by** tftStatusPageTick
+- `tftStatusPageTick` :60 [device,esp8266] — **reads** tft_status_page, tft_status_page_ms · **writes** tft_status_page, tft_status_page_ms · **called by** menuStatusSync
+- `menuStatusSync` :71 [device,esp8266] — **calls** MockEsp::getFreeHeap, NosdkESP::getFreeHeap, logConvVisible, memDiagTick, menuOnOled, millis, snprintf_P, tftNameLinkOk, tftStatusPageTick · **reads** ESP, menu_last_ap, menu_last_free_kb, menu_last_sta, menu_last_ws_clients, menu_show_log, menu_show_mem_diag, menu_status_snapshot_valid, ws_ctrl · **writes** mem_diag_dirty, menu_dirty, menu_last_free_kb, menu_last_ws_clients, menu_status_dirty, menu_status_snapshot_valid · **called by** appLoop
+- `menuContainsIgnoreCase` :101 [device,esp8266] — **called by** menuLogAppend, menuLogFetchSavedWindow, platformLogImpl_P
+- `logConvVisible` :122 [device,esp8266] — **calls** logconv::visible · **called by** menuStatusSync
+- `menuSetItem` :127 [device,esp8266] — **called by** menuBuildItems
+- `menuPageForState` :137 [device,esp8266] — **called by** menuItemCountForState, menuLeavePage, menuTftItemIdForIndex
+- `menuStateForPage` :163 [device,esp8266] — **called by** menuEnterPage, menuLeavePage
+- `menuTftItemIdForIndex` :189 [device,esp8266] — **calls** MenuPageDef::MenuPageDef, menuPageDefFor, menuPageForState, menuPageItemAt, oled2::menuRowCount · **reads** app_state, menu_log_file_count, oled2::menu_page, renderer_mode · **called by** handleMenuAction, menuAssignTftDescriptions, menuBuildItems, menuCursorRepeats, menuEnterPage, menuLabelForRow, menuLeavePage, menuLogSelectionHint, menuRowOfItem, menuRunDescriptorAction
+- `menuSetTftDescription` :207 [device,esp8266] — **called by** menuAssignTftDescriptions
+- `menu_dyn_desc` :215 (global) [device,esp8266] — **read by** menuPoolHint, menuPx1BenchHint, menuPx1Hint, menuViewHint
+- `menuPx1Hint` :216 [device,esp8266] — **calls** logPx1AutoBudget, logPx1Choose, logPx1FormatBytes, logPx1Off, logPx1TableName, logPx1TableSetting, logPx1WindowSetting, logPx1WriterBytesFor, logPx1WriterBytesOf, platformFreeHeap, snprintf_P · **reads** log_px1, menu_dyn_desc · **called by** menuAssignTftDescriptions
+- `menuPx1BenchHint` :254 [device,esp8266] — **calls** px1bench::runConfig, px1bench::runTableName, px1bench::whyText, snprintf_P · **reads** menu_dyn_desc, px1bench::st · **called by** menuAssignTftDescriptions
+- `menuPoolCapacity` :279 [device,esp8266] — **calls** activeMaxPoolSlots, platformFreeHeap, worldPoolWindowLimit · **reads** allocated_pool_capacity, cfg, world_pool_display_reserve_hook · **indirect** via world_pool_display_reserve_hook · **called by** menuLogSelectionHint, menuPoolHint
+- `menuPoolHint` :294 [device,esp8266] — **calls** menuPoolCapacity, platformFreeHeap, snprintf_P · **reads** cfg, menu_dyn_desc
+- `menuViewHint` :315 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution, viewPresetName · **reads** menu_dyn_desc, view_selection · **called by** menuAssignTftDescriptions
+- `menuViewLocked` :329 [device,esp8266] — **reads** view_selection · **called by** handleMenuAction, menuBuildItems, menuEnterPage
+- `menuViewSave` :336 [device,esp8266] — **calls** menuRedraw, saveConfig, viewApplyConfig · **called by** maEnOrder, maEnPool, maNwSize, maRnSteps, maView, menuResFeatureFlip
+- `menu_window_base` :345 (global) [device,esp8266] — **read by** menuAssignTftDescriptions, menuBuildItems, renderMenuPageTft, renderOledMenuPage · **written by** menuBuildItems
+- `menuWindowBaseFor` :346 [device,esp8266] — **reads** menu_cursor · **called by** menuBuildItems
+- `menuAssignTftDescriptions` :352 [device,esp8266] — **calls** menuPx1BenchHint, menuPx1Hint, menuSetTftDescription, menuTftDescriptionForId, menuTftItemIdForIndex, menuViewHint, viewDeviceResolution · **reads** app_state, menu_cursor, menu_log_file_count, menu_window_base, px1bench::st · **called by** renderMenuPageTft, renderOledMenuPage
+- `menuItemCountForState` :383 [device,esp8266] — **calls** MenuPageDef::MenuPageDef, menuPageDefFor, menuPageForState, oled2::menuRowCount · **reads** app_state, menu_log_file_count, oled2::menu_page, renderer_mode · **called by** handleMenuAction, main, menuBuildItems, menuEnterPage, menuLeavePage, menuRowOfItem
+- `menuRowOfItem` :390 [device,esp8266] — **calls** menuItemCountForState, menuTftItemIdForIndex · **called by** handleMenuAction, maEraseCancel, wifiManagerHandleInput
+- `menu_label_pool` :397 (global) [device,esp8266] — **read by** menuBuildItems, menuLabelForRow
+- `menuLabelForRow` :398 [device,esp8266] — **calls** menuNameForId, menuTftItemIdForIndex · **reads** menu_label_pool · **called by** handleMenuAction, menuBuildItems
+
 ## `firmware/minespclone/src/ui/menu_pages.h` · 1 `#if` ranges not taken
 
 - `menuPageDefFor` :91 [device,esp8266] — **calls** displayOledOnly, memcpy_P · **called by** menuItemCountForState, menuTftItemIdForIndex
 - `menuPageItemAt` :116 [device,esp8266] — **calls** menuDatabaseReadU16 · **called by** menuTftItemIdForIndex
+
+## `firmware/minespclone/src/ui/menu_settings.h` · 1 `#if` ranges not taken
+
+- `oled_game_clear_pending` :10 (global) [device,esp8266] — **read by** renderOledWorld · **written by** maDpOutput, renderOledMenuScreen, renderOledWorld
+- `menuRedraw` :15 [device,esp8266] — **writes** menu_dirty, menu_sync_req · **called by** 49: handleMenuAction, maDpBright, maDpInterlace, maDpInvert, maDpOutput, maDpSkyTime, maEnBudget, maEnCache, maEnRetry, maEnSteps, maExDemoMode, maExPx1Bench, maExUsbHost, maFlashFree, maLgEnabled, maLgLimit, maLgRecord, maLgShow, maLgTable, maLgUsage, maLgWindow, maLgWs, maNwGround, maNwHeight, ... (query for all)
+- `mvPlaySlot` :35 [device,esp8266] — **calls** snprintf_P · **reads** cfg
+- `maPlaySlot` :36 [device,esp8266] — **calls** menuRedraw, readSavedWorldMeta, refreshSavedWorldFlag, saveConfig · **reads** cfg · **writes** cfg
+- `mvPlayMode` :37 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maPlayMode` :38 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `maPlayContinue` :39 [device,esp8266] — **calls** platformLogImpl_P, startWorldFromMenu
+- `mlPlayContinue` :40 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg, saved_world_exists
+- `mvNwPreset` :42 [device,esp8266] — **calls** snprintf_P, terrainName · **reads** cfg
+- `maNwPreset` :43 [device,esp8266] — **calls** applyWorldPreset, menuRedraw · **reads** cfg
+- `mvNwSeed` :44 [device,esp8266] — **calls** snprintf_P · **reads** worldSeed
+- `maNwSeed` :45 [device,esp8266] — **calls** deriveSeed, menuRedraw, millis · **reads** worldSeed · **writes** worldSeed
+- `mvView` :46 [device,esp8266] — **calls** platformFlashCopy · **reads** view_selection
+- `maView` :56 [device,esp8266] — **calls** menuViewSave, viewDeviceResolution, viewSelect · **reads** view_selection
+- `mvNwSize` :61 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
+- `maNwSize` :66 [device,esp8266] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvNwGround` :74 [device,esp8266] — **calls** snprintf_P · **reads** cfg
+- `maNwGround` :75 [device,esp8266] — **calls** menuRedraw · **reads** cfg · **writes** cfg
+- `mvNwWater` :84 [device,esp8266] — **calls** snprintf_P · **reads** cfg
+- `maNwWater` :85 [device,esp8266] — **calls** menuRedraw · **reads** cfg · **writes** cfg
+- `mvNwHeight` :93 [device,esp8266] — **calls** snprintf_P · **reads** cfg
+- `maNwHeight` :94 [device,esp8266] — **calls** menuRedraw, refreshSavedWorldFlag, viewApplyConfig · **reads** cfg · **writes** cfg
+- `maNwStart` :100 [device,esp8266] — **calls** displayHasTft, initNewWorld, lgfx::LGFX_Device::fillScreen, lgfx::v1::LGFX_Device::fillScreen, menuRedraw, millis, newWorldGeneratorVersion, platformLogImpl_P, saveConfig, viewLogWorldAllocation, viewPrepareWorld · **reads** lcd · **writes** app_state, generatorVersion, menu_sync_req, player
+- `mvEnPool` :120 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
+- `maEnPool` :126 [device,esp8266] — **calls** activeMaxPoolSlots, menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvEnCache` :135 [device,esp8266] — **calls** regionstore::configuredCache, snprintf_P
+- `maEnCache` :136 [device,esp8266] — **calls** menuRedraw, regionstore::configuredCache, regionstore::resizeCache, saveConfig
+- `mvEnSteps` :137 [device,esp8266] — **calls** snprintf_P · **reads** stream_steps_per_tick
+- `maEnSteps` :138 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_steps_per_tick · **writes** stream_steps_per_tick
+- `mvEnBudget` :145 [device,esp8266] — **calls** snprintf_P · **reads** stream_budget_index
+- `maEnBudget` :149 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_budget_index · **writes** stream_budget_index
+- `mvEnRetry` :155 [device,esp8266] — **calls** snprintf_P · **reads** stream_retry_per_tick
+- `maEnRetry` :156 [device,esp8266] — **calls** menuRedraw, platformLogImpl_P, saveConfig · **reads** stream_retry_per_tick · **writes** stream_retry_per_tick
+- `mvEnOrder` :164 [device,esp8266] — **calls** platformFlashCopy · **reads** stream_order_view
+- `maEnOrder` :165 [device,esp8266] — **calls** menuViewSave · **reads** view_selection · **writes** view_selection
+- `mvRnFov` :171 [device,esp8266] — **calls** snprintf_P · **reads** cfg
+- `maRnFov` :172 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnSteps` :173 [device,esp8266] — **calls** snprintf_P, viewDeviceResolution · **reads** view_selection
+- `maRnSteps` :177 [device,esp8266] — **calls** menuViewSave, viewNextSteps · **reads** view_selection · **writes** view_selection
+- `mlRnSteps` :182 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
+- `mvRnFog` :183 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maRnFog` :184 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvDpSkyTime` :185 [device,esp8266] — **calls** platformFlashCopy · **reads** sky_night_mode
+- `maDpSkyTime` :186 [device,esp8266] — **calls** menuRedraw, saveConfig, setSkyNight · **reads** sky_night_mode
+- `mvRnClouds` :187 [device,esp8266] — **calls** platformFlashCopy · **reads** sky_cloud_mode
+- `maRnClouds` :188 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** sky_cloud_mode · **writes** sky_cloud_mode
+- `mvRnUnknown` :192 [device,esp8266] — **calls** platformFlashCopy · **reads** unknown_fog
+- `maRnUnknown` :193 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** unknown_fog · **writes** unknown_fog
+- `menuResFeatureVal` :195 [device,esp8266] — **calls** platformFlashCopy · **reads** res_features · **called by** mvClBuried, mvClCooldown, mvClDemand, mvClEvict, mvClNear, mvClPredict, mvClPresave, mvClSwap
+- `menuResFeatureFlip` :196 [device,esp8266] — **calls** menuRedraw, menuViewSave, platformLogImpl_P, resGuardSync, saveConfig · **reads** res_features, view_selection · **writes** res_features, view_selection · **called by** maClBuried, maClCooldown, maClDemand, maClEvict, maClNear, maClPredict, maClPresave, maClSwap
+- `mvClDemand` :207 [device,esp8266] — **calls** menuResFeatureVal
+- `maClDemand` :208 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClPredict` :209 [device,esp8266] — **calls** menuResFeatureVal
+- `maClPredict` :210 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClEvict` :211 [device,esp8266] — **calls** menuResFeatureVal
+- `maClEvict` :212 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClPresave` :213 [device,esp8266] — **calls** menuResFeatureVal
+- `maClPresave` :214 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClCooldown` :215 [device,esp8266] — **calls** menuResFeatureVal
+- `maClCooldown` :216 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClSwap` :217 [device,esp8266] — **calls** menuResFeatureVal
+- `maClSwap` :218 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClNear` :219 [device,esp8266] — **calls** menuResFeatureVal
+- `maClNear` :220 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvClBuried` :221 [device,esp8266] — **calls** menuResFeatureVal
+- `maClBuried` :222 [device,esp8266] — **calls** menuResFeatureFlip
+- `mvRnTexCache` :225 [device,esp8266] — **calls** platformFlashCopy, snprintf_P, texelCacheBytes · **reads** texel_cache_ways
+- `maRnTexCache` :228 [device,esp8266] — **calls** menuRedraw, saveConfig, texelCacheApply · **reads** texel_cache_ways · **writes** texel_cache_ways
+- `mvRnCross` :232 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maRnCross` :233 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvRnRenderer` :234 [device,esp8266] — **calls** platformFlashCopy · **reads** renderer_mode
+- `maRnRenderer` :238 [device,esp8266] — **calls** deviceSelectRenderer, menuRedraw, saveConfig · **reads** renderer_mode · **writes** lcd_interlace_phase
+- `mvRnPacket` :242 [device,esp8266] — **calls** snprintf_P · **reads** plane_width
+- `maRnPacket` :243 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** plane_width, renderer_mode · **writes** lcd_interlace_phase, plane_width, saved_sweep_width
+- `mvDpOutput` :250 [device,esp8266] — **calls** outputModeName · **reads** output_mode
+- `maDpOutput` :251 [device,esp8266] — **calls** applyOutputMode, menuRedraw, saveConfig · **reads** output_mode, output_on_oled · **writes** lcd_interlace_phase, oled_game_clear_pending, output_mode
+- `mvDpInterlace` :256 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maDpInterlace` :257 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** cfg · **writes** cfg
+- `mvDpBright` :258 [device,esp8266] — **calls** snprintf_P · **reads** oled_brightness
+- `maDpBright` :259 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_brightness · **writes** oled_brightness
+- `mvDpInvert` :260 [device,esp8266] — **calls** platformFlashCopy · **reads** oled_invert
+- `maDpInvert` :261 [device,esp8266] — **calls** menuRedraw, saveConfig · **reads** oled_invert · **writes** oled_invert
+- `mvWfMode` :263 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `menuWifiModePick` :266 [device,esp8266] — **calls** applyWifiConfig, menuLeavePage, platformLogImpl_P, saveConfig · **reads** cfg · **writes** cfg · **called by** maWfMode0, maWfMode1, maWfMode2
+- `mvWfMode0` :277 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `mvWfMode1` :278 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `mvWfMode2` :279 [device,esp8266] — **calls** platformFlashCopy · **reads** cfg
+- `maWfMode0` :280 [device,esp8266] — **calls** menuWifiModePick
+- `maWfMode1` :281 [device,esp8266] — **calls** menuWifiModePick
+- `maWfMode2` :282 [device,esp8266] — **calls** menuWifiModePick
+- `mvWfPortal` :284 [device,esp8266] — **calls** platformFlashCopy · **reads** net_portal_enabled
+- `maWfPortal` :285 [device,esp8266] — **calls** menuRedraw, netPortalApply, saveConfig · **reads** net_portal_enabled · **writes** net_portal_enabled
+- `maWfScan` :292 [device,esp8266] — **calls** wifiManagerStartScan
+- `maWfReconnect` :293 [device,esp8266] — **calls** applyWifiConfig, menuRedraw
+- `maLgShow` :295 [device,esp8266] — **calls** menuRedraw · **writes** menu_history_scroll, menu_show_log
+- `mvLgRecord` :302 [device,esp8266] — **calls** platformFlashCopy, snprintf_P · **reads** log_flush_index, menu_log_record_enabled
+- `maLgRecord` :307 [device,esp8266] — **calls** menuLogSaveOptions, menuLogSetRecording, menuRedraw, platformLogImpl_P · **reads** log_flush_index, menu_log_record_enabled · **writes** log_flush_index
+- `mvLgEnabled` :328 [device,esp8266] — **calls** platformFlashCopy · **reads** log_enabled
+- `maLgEnabled` :329 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw, platformLogImpl_P · **reads** log_enabled · **writes** log_enabled
+- `menuLogToggleCategory` :339 [device,esp8266] — **calls** menuLogSaveOptions, menuRedraw · **reads** log_category_mask · **writes** log_category_mask · **called by** maLcChunk, maLcDebug, maLcFps, maLcOled, maLcOther, maLcPool, maLcSlot
+- `maLcChunk` :347 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcChunk` :347 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcSlot` :348 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcSlot` :348 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcPool` :349 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcPool` :349 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcFps` :350 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcFps` :350 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcOled` :351 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcOled` :351 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcDebug` :352 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcDebug` :352 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `maLcOther` :353 [device,esp8266] — **calls** menuLogToggleCategory
+- `mvLcOther` :353 [device,esp8266] — **calls** platformFlashCopy · **reads** log_category_mask
+- `mvLgWs` :355 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_log_ws_enabled
+- `maLgWs` :356 [device,esp8266] — **calls** menuLogSetWs, menuRedraw, platformLogImpl_P · **reads** menu_log_ws_enabled
+- `log_pick_mode` :364 (global) [device,esp8266] — **read by** handleMenuAction, menuTitleForState · **written by** handleMenuAction, menuLogPickStart
+- `menuLogConvert` :365 [device,esp8266] — **calls** logconv::start, menuRedraw · **writes** mem_view_menu, menu_show_mem_diag · **called by** maLgCompressAll, maLgRecompressAll, maLgUncompressAll, memViewInput
+- `menuLogPickStart` :370 [device,esp8266] — **calls** menuEnterPage · **writes** log_pick_mode, mem_view_menu, menu_show_mem_diag · **called by** maLgCompressPick, memViewInput
+- `maLgCompressAll` :375 [device,esp8266] — **calls** menuLogConvert
+- `maLgCompressPick` :376 [device,esp8266] — **calls** menuLogPickStart
+- `maLgRecompressAll` :377 [device,esp8266] — **calls** menuLogConvert
+- `maLgUncompressAll` :378 [device,esp8266] — **calls** menuLogConvert
+- `maLgWipeConfirm` :379 [device,esp8266] — **calls** menuLeavePage, menuLogRefreshUsage, menuLogRemoveSessions, platformLogImpl_P
+- `mvLgLimit` :387 [device,esp8266] — **calls** logLimitEffective, snprintf_P · **reads** log_limit_index
+- `menuLogApplyLimit` :388 [device,esp8266] — **calls** logLimitBytes, menuLogSaveOptions, platformLogImpl_P · **writes** log_limit_index · **called by** maLgLimit, maLgTrimConfirm
+- `mvLgWindow` :395 [device,esp8266] — **calls** logPx1WindowSetting, snprintf_P · **called by** maLgWindow
+- `maLgWindow` :399 [device,esp8266] — **calls** logPx1WindowSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgWindow, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_window_index
+- `mvLgTable` :408 [device,esp8266] — **calls** logPx1TableSetting, snprintf_P · **called by** maLgTable
+- `maLgTable` :412 [device,esp8266] — **calls** logPx1TableSetting, menuLogSaveOptions, menuLogStartSession, menuRedraw, mvLgTable, platformLogImpl_P · **reads** log_px1_suppressed, menu_log_record_enabled · **writes** log_px1_table_index
+- `maLgLimit` :420 [device,esp8266] — **calls** logLimitBytes, logLimitEffective, logLimitMaxIndex, menuEnterPage, menuLogApplyLimit, menuLogRefreshUsage, menuRedraw · **reads** log_limit_index, menu_log_usage_bytes · **writes** log_limit_pending
+- `mvLgUsage` :434 [device,esp8266] — **calls** snprintf_P · **reads** menu_log_usage_bytes
+- `maLgUsage` :435 [device,esp8266] — **calls** menuLogRefreshUsage, menuRedraw
+- `mvFlashFree` :436 [device,esp8266] — **calls** flashguard::freeBytes, snprintf_P · **reads** flashguard::state
+- `maFlashFree` :440 [device,esp8266] — **calls** flashguard::freeBytes, flashguard::probe, menuRedraw, platformLogImpl_P · **reads** flashguard::state
+- `maLgTrimCancel` :447 [device,esp8266] — **calls** menuLeavePage, platformLogImpl_P · **writes** log_limit_pending
+- `maLgTrimConfirm` :453 [device,esp8266] — **calls** logLimitBytes, menuLeavePage, menuLogApplyLimit, menuLogTrimTo, platformLogImpl_P · **reads** log_limit_index, log_limit_pending, menu_log_usage_bytes · **writes** log_limit_pending
+- `menu_erase_level` :470 (global) [device,esp8266] — **read by** maEraseCancel, maEraseConfirm, menuTitleForState, mlEraseConfirm · **written by** maEraseCancel, menuEraseAsk
+- `menuEraseAsk` :473 [device,esp8266] — **calls** menuEnterPage · **writes** menu_cursor, menu_erase_level · **called by** maExFactory, maExSettings, maExSettingsLogs
+- `menuEraseAndRestart` :474 [device,esp8266] — **calls** MockEeprom::commit, MockEeprom::write, MockEsp::restart, MockLittleFS::end, MockLittleFS::format, MockLittleFS::remove, MockSerial::printf_P, NosdkEEPROM::commit, NosdkEEPROM::write, NosdkESP::restart, NosdkLittleFS::end, NosdkLittleFS::format, NosdkLittleFS::remove, Print::printf_P, delay, logAllowed, menuLogCloseRecorder, menuLogRemoveSessions, platformLogImpl_P · **reads** EEPROM, ESP, LittleFS, MENU_LOG_OPTS_PATH, MENU_LOG_SETTING_PATH, MENU_LOG_WS_SETTING_PATH, Serial, fs_ready · **writes** menu_log_record_enabled · **called by** maEraseConfirm
+- `mvExPx1Bench` :498 [device,esp8266] — **calls** snprintf_P · **reads** px1bench::st
+- `maExPx1Bench` :509 [device,esp8266] — **calls** menuRedraw, px1bench::running, px1bench::start, px1bench::stop
+- `mvExUsbHost` :516 [device,esp8266] — **calls** platformFlashCopy, usbhost::state
+- `maExUsbHost` :525 [device,esp8266] — **calls** menuRedraw, saveConfig, usbhost::begin, usbhost::end · **reads** usb_host_enabled · **writes** usb_host_enabled
+- `mvExDemoMode` :534 [device,esp8266] — **calls** platformFlashCopy · **reads** demo_mode
+- `maExDemoMode` :535 [device,esp8266] — **calls** menuRedraw, millis, saveConfig · **reads** demo_mode · **writes** demo_mode, player
+- `maExSettings` :541 [device,esp8266] — **calls** menuEraseAsk
+- `maExSettingsLogs` :542 [device,esp8266] — **calls** menuEraseAsk
+- `maExFactory` :543 [device,esp8266] — **calls** menuEraseAsk
+- `maEraseCancel` :544 [device,esp8266] — **calls** menuLeavePage, menuRowOfItem · **reads** menu_erase_level · **writes** menu_cursor, menu_erase_level
+- `maEraseConfirm` :552 [device,esp8266] — **calls** menuEraseAndRestart · **reads** menu_erase_level
+- `mlEraseConfirm` :553 [device,esp8266] — **calls** platformFlashCopy · **reads** menu_erase_level
+- `mvO2Gameplay` :558 [device,esp8266] — **calls** oled2::settingsLoad, oled2::transportTag, platformFlashCopy, snprintf_P · **reads** oled2::gameplay, oled2::gameplay_failed, oled2::saved
+- `maO2Gameplay` :564 [device,esp8266] — **calls** menuRedraw, oled2::settingsLoad, oled2::settingsSave, oled2::transportName, platformLogImpl_P · **reads** oled2::gameplay, oled2::saved · **writes** oled2::gameplay, oled2::gameplay_failed
+- `mvO2Demo` :573 [device,esp8266] — **calls** platformFlashCopy
+- `mvO2Probe` :574 [device,esp8266] — **calls** oled2::probeAvailable, platformFlashCopy
+- `maO2Probe` :575 [device,esp8266] — **calls** menuRedraw, oled2::probeStart
+- `maO2Demo` :579 [device,esp8266] — **calls** menuRedraw, oled2::demoStart, platformLogImpl_P
+- `mvO2Apply` :585 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
+- `maO2Apply` :586 [device,esp8266] — **calls** menuRedraw, oled2::Settings::operator=, oled2::liveChanged, oled2::settingsSave, platformLogImpl_P · **reads** oled2::live, oled2::saved · **takes address** oled2::Settings::operator=
+- `mvO2SetBack` :594 [device,esp8266] — **calls** oled2::liveChanged, platformFlashCopy
+- `maOtAbout` :597 [device,esp8266] — **calls** menuOpenAbout
+- `maOtMemory` :598 [device,esp8266] — **calls** menuOpenMemDiag
+- `maOtReset` :600 [device,esp8266] — **calls** MockEsp::getFreeHeap, MockEsp::restart, NosdkESP::getFreeHeap, NosdkESP::restart, delay, menuLogRecordFlush, platformLogImpl_P · **reads** ESP
+- `menuSettingFor` :699 [device,esp8266] — **calls** memcpy_P · **called by** handleMenuAction, menuBuildItems
+- `menuBuildItems` :711 [device,esp8266] — **calls** MenuSetting::MenuSetting, menuItemCountForState, menuLabelForRow, menuSetItem, menuSettingFor, menuTftItemIdForIndex, menuViewLocked, menuWindowBaseFor, oled2::menuRowAt, oled2::rowText, oled2::spiAvailable, platformFlashCopy, snprintf_P · **reads** app_state, menu_cursor, menu_label_pool, menu_log_file_count, menu_log_files, menu_window_base, oled2::live · **writes** menu_cursor, menu_window_base · **indirect** via MenuSetting::label, MenuSetting::value · **called by** renderMenuPageTft, renderOledMenuPage
 
 ## `firmware/minespclone/src/ui/menu_tft_descriptions.h`
 
 - `menuTftDescriptionForId` :348 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuAssignTftDescriptions
 - `menuDescriptorForId` :358 [device,esp8266] — **calls** menuDatabaseRead · **called by** menuLeavePage, menuNameForId, menuRunDescriptorAction
 - `menuNameForId` :366 [device,esp8266] — **calls** menuDatabaseReadChar, menuDescriptorForId · **called by** menuLabelForRow
+
+## `firmware/minespclone/src/ui/wifi_manager.h` · 2 `#if` ranges not taken
+
+- `wifi_scan_state` :8 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerHandleInput, wifiManagerPollScan · **written by** wifiManagerHandleInput, wifiManagerPollScan, wifiManagerStartScan
+- `wifi_scan_started_ms` :9 (global) [device,esp8266] — **read by** wifiManagerPollScan · **written by** wifiManagerStartScan
+- `wifi_scan_count` :10 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerBeginPassword, wifiManagerHandleInput, wifiManagerPollScan · **written by** wifiManagerPollScan, wifiManagerStartScan, wifiScanRelease
+- `wifi_scan_cursor` :11 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerHandleInput · **written by** wifiManagerHandleInput, wifiManagerPollScan, wifiManagerStartScan
+- `wifi_scan_ssids` :13 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiManagerBeginPassword, wifiManagerPollScan, wifiScanRelease · **written by** wifiManagerPollScan, wifiScanRelease
+- `wifiScanRelease` :14 [device,esp8266] — **reads** wifi_scan_ssids · **writes** wifi_scan_count, wifi_scan_ssids · **called by** menuEnterPage, updateMenuInput, wifiManagerHandleInput
+- `wifi_scan_rssi` :15 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft · **written by** wifiManagerPollScan
+- `wifi_scan_locked` :16 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft · **written by** wifiManagerPollScan
+- `wifi_keyboard_key` :17 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_password_cursor` :18 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardType, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_caret_t0` :21 (global) [device,esp8266] — **read by** wifiCaretOn · **written by** wifiCaretRestart
+- `wifi_caret_shown` :22 (global) [device,esp8266] — **read by** wifiCaretBlinkTick · **written by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick
+- `wifiCaretOn` :23 [device,esp8266] — **reads** wifi_caret_t0 · **called by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick
+- `wifiCaretRestart` :24 [device,esp8266] — **calls** millis · **writes** wifi_caret_t0 · **called by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_clear_armed` :27 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiCaretBlinkTick, wifiKeyboardNavigate, wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_clear_armed_at` :28 (global) [device,esp8266] — **read by** wifiCaretBlinkTick · **written by** wifiManagerKeyboardAction
+- `wifi_keyboard_upper` :29 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_keyboard_numbers` :30 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardPage, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_keyboard_symbols` :31 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiKeyboardPage, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_keyboard_lock` :32 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifi_password_visible` :33 (global) [device,esp8266] — **read by** renderOledWifiPage, renderWifiManagerTft, wifiCaretBlinkTick, wifiManagerKeyboardAction · **written by** wifiManagerBeginPassword, wifiManagerKeyboardAction
+- `wifiManagerStartScan` :35 [device,esp8266] — **calls** MockWiFi::mode, MockWiFi::scanDelete, MockWiFi::scanNetworks, MockWiFi::softAP, NosdkWiFi::mode, NosdkWiFi::scanDelete, NosdkWiFi::scanNetworks, NosdkWiFi::softAP, millis · **reads** AP_PASS, AP_SSID, WiFi · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **called by** maWfScan, wifiManagerHandleInput
+- `wifiManagerPollScan` :55 [device,esp8266] — **calls** MockWiFi::RSSI, MockWiFi::SSID, MockWiFi::encryptionType, MockWiFi::scanComplete, MockWiFi::scanDelete, NosdkWiFi::RSSI, NosdkWiFi::SSID, NosdkWiFi::encryptionType, NosdkWiFi::scanComplete, NosdkWiFi::scanDelete, String::c_str, String::length, millis, snprintf_P · **reads** WiFi, app_state, wifi_scan_count, wifi_scan_ssids, wifi_scan_started_ms, wifi_scan_state, wifi_ui_page · **writes** menu_dirty, menu_sync_req, wifi_scan_count, wifi_scan_cursor, wifi_scan_locked, wifi_scan_rssi, wifi_scan_ssids, wifi_scan_state · **called by** appLoop
+- `wifiManagerBeginPassword` :88 [device,esp8266] — **calls** snprintf_P, wifiCaretRestart · **reads** wifi_candidate_ssid, wifi_scan_count, wifi_scan_ssids · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_manager_connect_state, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
+- `wifiManagerConnectCandidate` :107 [device,esp8266] — **calls** MockWiFi::begin, MockWiFi::disconnect, MockWiFi::mode, MockWiFi::persistent, MockWiFi::scanDelete, MockWiFi::setSleepMode, MockWiFi::softAP, NosdkWiFi::begin, NosdkWiFi::disconnect, NosdkWiFi::mode, NosdkWiFi::persistent, NosdkWiFi::scanDelete, NosdkWiFi::setSleepMode, NosdkWiFi::softAP, millis, platformLogImpl_P, snprintf_P · **reads** AP_PASS, AP_SSID, WiFi, cfg, wifi_candidate_ssid, wifi_password_input, ws_ctrl · **writes** menu_dirty, menu_sync_req, wifi_candidate_pending, wifi_manager_connect_state, wifi_ui_page, ws_ctrl · **called by** wifiManagerKeyboardAction
+- `wifiKeyboardPage` :140 [device,esp8266] — **calls** kb::page · **reads** wifi_keyboard_numbers, wifi_keyboard_symbols · **called by** wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerKeyboardAction
+- `wifiKeyboardNavigate` :141 [device,esp8266] — **calls** kb::navigate, menuOnOled, wifiKeyboardPage · **reads** wifi_keyboard_key · **writes** wifi_clear_armed · **called by** wifiManagerHandleInput
+- `wifiKeyboardSnap` :146 [device,esp8266] — **calls** kb::snap, wifiKeyboardPage · **reads** wifi_keyboard_key · **called by** wifiManagerHandleInput
+- `wifiKeyboardType` :147 [device,esp8266] — **calls** kb::insertAt · **reads** wifi_password_cursor, wifi_password_input · **called by** wifiManagerKeyboardAction
+- `wifiManagerKeyboardAction` :151 [device,esp8266] — **calls** kb::charOf, kb::eraseAt, kb::keyAt, millis, wifiCaretRestart, wifiKeyboardPage, wifiKeyboardType, wifiManagerConnectCandidate · **reads** wifi_clear_armed, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible · **writes** menu_dirty, menu_sync_req, wifi_clear_armed, wifi_clear_armed_at, wifi_keyboard_key, wifi_keyboard_lock, wifi_keyboard_numbers, wifi_keyboard_symbols, wifi_keyboard_upper, wifi_password_cursor, wifi_password_input, wifi_password_visible, wifi_ui_page · **called by** wifiManagerHandleInput
+- `wifiManagerHandleInput` :208 [device,esp8266] — **calls** MockWiFi::scanDelete, NosdkWiFi::scanDelete, applyWifiConfig, menuRowOfItem, wifiKeyboardNavigate, wifiKeyboardSnap, wifiManagerBeginPassword, wifiManagerKeyboardAction, wifiManagerStartScan, wifiScanRelease · **reads** WiFi, wifi_scan_count, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **writes** menu_cursor, menu_dirty, menu_scroll_direction, menu_sync_req, wifi_scan_cursor, wifi_scan_state, wifi_ui_page · **called by** handleMenuAction
 
 ## `firmware/minespclone/src/usb/usb_host.h` · 1 `#if` ranges not taken
 

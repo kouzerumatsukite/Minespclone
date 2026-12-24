@@ -1,3 +1,8 @@
+# V64er — Refactor v2 Phase 4, device_ui.h split into parts
+**Timestamp:** 2026-12-24 16:30 WITA (UTC+08:00)
+Split firmware/minespclone/src/ui/device_ui.h (2,378 lines) into menu_model.h, log_viewer.h, menu_settings.h, wifi_manager.h and menu_input.h, and moved the heap tracker to device_mem_view.h. Code order changes; tests/ui goldens unchanged, nosdk8266 sections equal except .bss +8 B.
+Details: [V64er_refactor-v2-phase4-device-ui-split.md](version_history/V64er_refactor-v2-phase4-device-ui-split.md)
+
 # V64eq — Refactor v2 Phase 4, world.h split into parts
 **Timestamp:** 2026-12-24 15:15 WITA (UTC+08:00)
 Pure move of firmware/minespclone/src/world/world.h (2,701 lines) into pool.h, world_console.h, voxels.h, gen_jobs.h, streaming.h and pool_lifecycle.h; world.h keeps its first lines and includes them in order. No code changed.
