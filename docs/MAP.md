@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-24 16:31:10 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `a3e27fa76779` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-24 22:55:33 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `61b1345a9f05` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -80,23 +80,23 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/log/device_log.h` | 35608 | 719 | Session-log recorder (V63cs): Log to Flash state, PX1 writer, sessions, trimming, options, LogReader, platformLogImpl. |
 | `firmware/minespclone/src/ui/device_player.h` | 9590 | 233 | Gameplay input to engineStepPhysics (V63cs). |
 | `firmware/minespclone/src/log/device_px1_bench.h` | 17312 | 350 | Experimental > Benchmark PX1-K: every log option timed on the device, results in /logs/px1bench.txt (V63dk). |
-| `firmware/minespclone/src/oled/device_oled_2bit.h` | 3696 | 68 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
-| `firmware/minespclone/src/oled/device_oled_2bit_impl.h` | 2917 | 53 | Includes grey_spi.h, grey_i2s.h, grey_session.h, grey_demo.h. OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) / I2S / I2S Async (SLC DMA) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
-| `firmware/minespclone/src/oled/grey_spi.h` | 15427 | 306 | OLED grey piece of device_oled_2bit_impl.h (Refactor v2 Phase 4): wiring, session globals, SPI FIFO + Timer1 and ESP32 DMA transports. |
-| `firmware/minespclone/src/oled/grey_i2s.h` | 12133 | 235 | OLED grey piece of device_oled_2bit_impl.h: I2S + SLC DMA transport (ESP8266). |
-| `firmware/minespclone/src/oled/grey_session.h` | 31747 | 499 | OLED grey piece of device_oled_2bit_impl.h: transport dispatch, panel commands, streams, session start/stop, present, /oled2.cfg. |
-| `firmware/minespclone/src/oled/grey_demo.h` | 19519 | 358 | OLED grey piece of device_oled_2bit_impl.h: SPI probe, gameplay body, tuning demo and lab. |
-| `firmware/minespclone/src/oled/oled_2bit_core.h` | 2287 | 46 | OLED grey core (V63ea, host-tested): shared preamble; includes the four pieces below in order. |
-| `firmware/minespclone/src/oled/phase_encoder.h` | 13902 | 211 | OLED grey core piece: FlashText helpers and the I2C phase encoder for the SPI FIFO. |
-| `firmware/minespclone/src/oled/plane_stream.h` | 18452 | 273 | OLED grey core piece: PlaneStream, ChunkPrefetch, levels, demo drawing, HUD, SPI probe. |
-| `firmware/minespclone/src/oled/grey_settings.h` | 33490 | 472 | OLED grey core piece: Transport, Settings, mux, plane time, clamp, session commands. |
-| `firmware/minespclone/src/oled/grey_rows.h` | 19803 | 258 | OLED grey core piece: settings Row/PageItem, rowText, rowAdjust. |
-| `firmware/minespclone/src/oled/esp8266_slc_i2s_regs.h` | 2961 | 81 | SLC DMA + I2S register macros, SLC IRQ and audio-clock enable for the bare-metal nosdk8266 / nonos8266 I2S OLED transports (VNEXT). |
-| `firmware/minespclone/src/oled/oled_2bit_i2s.h` | 11225 | 187 | OLED grey over the ESP8266 I2S transmitter: phase stream -> one 32-bit word per SCL cycle (WS = SCL, DOUT = SDA), slot map + calibration, I2S dividers (VNEXT, host-tested). |
+| `firmware/minespclone/src/oled/device_oled_2bit.h` | 3649 | 68 | Experimental > OLED Special Mode: grey-mode settings (saved/live) and declarations used by the menu (V63dz/V63ea). |
+| `firmware/minespclone/src/oled/device_oled_2bit_impl.h` | 2890 | 53 | Includes grey_spi.h, grey_i2s.h, grey_session.h, grey_demo.h. OLED grey sessions: 1-4 planes, I2C / SPI / SPI Async (Timer1) / I2S / I2S Async (SLC DMA) transports, tuning demo with HUD and Apply dialog, /oled2.cfg (V63ea). |
+| `firmware/minespclone/src/oled/grey_spi.h` | 15327 | 306 | OLED grey piece of device_oled_2bit_impl.h (Refactor v2 Phase 4): wiring, session globals, SPI FIFO + Timer1 and ESP32 DMA transports. |
+| `firmware/minespclone/src/oled/grey_i2s.h` | 12099 | 235 | OLED grey piece of device_oled_2bit_impl.h: I2S + SLC DMA transport (ESP8266). |
+| `firmware/minespclone/src/oled/grey_session.h` | 30732 | 499 | OLED grey piece of device_oled_2bit_impl.h: transport dispatch, panel commands, streams, session start/stop, present, /oled2.cfg. |
+| `firmware/minespclone/src/oled/grey_demo.h` | 19303 | 358 | OLED grey piece of device_oled_2bit_impl.h: SPI probe, gameplay body, tuning demo and lab. |
+| `firmware/minespclone/src/oled/oled_2bit_core.h` | 2245 | 46 | OLED grey core (V63ea, host-tested): shared preamble; includes the four pieces below in order. |
+| `firmware/minespclone/src/oled/phase_encoder.h` | 13609 | 211 | OLED grey core piece: FlashText helpers and the I2C phase encoder for the SPI FIFO. |
+| `firmware/minespclone/src/oled/plane_stream.h` | 18233 | 273 | OLED grey core piece: PlaneStream, ChunkPrefetch, levels, demo drawing, HUD, SPI probe. |
+| `firmware/minespclone/src/oled/grey_settings.h` | 32677 | 472 | OLED grey core piece: Transport, Settings, mux, plane time, clamp, session commands. |
+| `firmware/minespclone/src/oled/grey_rows.h` | 19405 | 258 | OLED grey core piece: settings Row/PageItem, rowText, rowAdjust. |
+| `firmware/minespclone/src/oled/esp8266_slc_i2s_regs.h` | 2954 | 81 | SLC DMA + I2S register macros, SLC IRQ and audio-clock enable for the bare-metal nosdk8266 / nonos8266 I2S OLED transports (VNEXT). |
+| `firmware/minespclone/src/oled/oled_2bit_i2s.h` | 11194 | 187 | OLED grey over the ESP8266 I2S transmitter: phase stream -> one 32-bit word per SCL cycle (WS = SCL, DOUT = SDA), slot map + calibration, I2S dividers (VNEXT, host-tested). |
 | `firmware/minespclone/src/app/device_diagnostics.h` | 50211 | 1062 | RTC crash records, breadcrumbs, heap/stack snapshots, storage-operation tracing. |
 | `firmware/minespclone/src/app/device_scheduler_diagnostics.h` | 1254 | 30 | Scheduler diagnostics hooks. |
 | `firmware/minespclone/src/ui/device_font.h` | 3199 | 78 | Device font adapter. |
-| `firmware/minespclone/src/oled/device_oled_menu.h` | 20005 | 465 | SSD1306 128x64 menu canvas and renderer. |
+| `firmware/minespclone/src/oled/device_oled_menu.h` | 19970 | 465 | SSD1306 128x64 menu canvas and renderer. |
 | `firmware/minespclone/src/oled/device_oled_transport.h` | 943 | 21 | OLED framebuffer transport. |
 | `firmware/minespclone/src/ui/device_ui_keyboard_renderer.h` | 6030 | 130 | Shared on-screen keyboard renderer. |
 | `firmware/minespclone/src/ui/menu_console.h` | 10555 | 269 | Rolling menu console ring buffer with ANSI colors and history. |

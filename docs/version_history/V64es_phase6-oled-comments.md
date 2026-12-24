@@ -1,7 +1,7 @@
----
-title: Refactor v2 Phase 6, OLED version-tag comments
-summary: Comment-only cleanup of firmware/minespclone/src/oled/; version tags dropped from comments, reasons kept, two hardware-fault tags kept. No code lines changed.
----
+# V64es — Refactor v2 Phase 6, OLED version-tag comments
+
+**Timestamp:** 2026-12-24 22:54 WITA (UTC+08:00), merge time (assigned by tools/release_bump.py)
+
 Refactor v2 Phase 6 for `src/oled/` (D5: keep the reason, drop the tag, keep hardware-fault tags). About 390 tagged comments in 16 files were rewritten by hand-reviewed substitution; comments that only said what changed ("was 140", "moved here in ...") were dropped or shortened.
 
 ## Validation

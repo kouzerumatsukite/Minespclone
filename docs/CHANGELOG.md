@@ -1,3 +1,8 @@
+# V64es — Refactor v2 Phase 6, OLED version-tag comments
+**Timestamp:** 2026-12-24 22:54 WITA (UTC+08:00)
+Comment-only cleanup of firmware/minespclone/src/oled/; version tags dropped from comments, reasons kept, two hardware-fault tags kept. No code lines changed.
+Details: [V64es_phase6-oled-comments.md](version_history/V64es_phase6-oled-comments.md)
+
 # V64er — Refactor v2 Phase 4, device_ui.h split into parts
 **Timestamp:** 2026-12-24 16:30 WITA (UTC+08:00)
 Split firmware/minespclone/src/ui/device_ui.h (2,378 lines) into menu_model.h, log_viewer.h, menu_settings.h, wifi_manager.h and menu_input.h, and moved the heap tracker to device_mem_view.h. Code order changes; tests/ui goldens unchanged, nosdk8266 sections equal except .bss +8 B.
