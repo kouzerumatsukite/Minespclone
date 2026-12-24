@@ -1,6 +1,6 @@
 # Code map
 
-Generated 2026-12-24 22:55:33 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `61b1345a9f05` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
+Generated 2026-12-24 22:56:19 WITA (UTC+08:00) by `tools/gen_code_map.py`. Source fingerprint: `efd9b5cd9f09` (hash of the indexed files). Line numbers match the tree at generation time; if you changed a file since then, regenerate before sharing.
 
 Purpose: give an AI (or yourself) enough structure to ask for one function or one file instead of pasting the whole project. Paste this file first, then send only the file or line range you need.
 
@@ -47,18 +47,18 @@ Single translation unit. `minespclone.ino` includes `minespclone_app.h`, which l
 | `firmware/minespclone/src/core/engine_state.h` | 3432 | 100 | Global engine state (world ring, pool, player, config instance). |
 | `firmware/minespclone/src/core/engine_config.h` | 1545 | 50 | Compile-time limits and defaults. |
 | `firmware/minespclone/src/core/engine.h` | 596 | 24 | Single-translation-unit include order for the engine core. |
-| `firmware/minespclone/src/world/generator.h` | 17058 | 327 | Procedural terrain: climate, rivers, shores, caves, trees; generateSubchunk, applyWorldPreset. |
+| `firmware/minespclone/src/world/generator.h` | 17032 | 327 | Procedural terrain: climate, rivers, shores, caves, trees; generateSubchunk, applyWorldPreset. |
 | `firmware/minespclone/src/world/world.h` | 587 | 20 | World core entry (Refactor v2 Phase 4): includes the six parts below in order. |
-| `firmware/minespclone/src/world/pool.h` | 36593 | 780 | World part: subchunk pool, eviction diagnostics, chunk/voxel record access. |
-| `firmware/minespclone/src/world/world_console.h` | 16283 | 299 | World part: chunk-fail state, stream stats, console commands. |
-| `firmware/minespclone/src/world/voxels.h` | 9986 | 216 | World part: worldGetVoxel/worldSetVoxel, residency queries, region log, unloadSubChunk. |
-| `firmware/minespclone/src/world/gen_jobs.h` | 9959 | 177 | World part: LoadResult, worldCommitGenerated, terrain generation jobs. |
-| `firmware/minespclone/src/world/streaming.h` | 41703 | 746 | World part: loadSingleSubChunk, evictFarthestSubChunk, stream order, update3DChunkStreaming. |
-| `firmware/minespclone/src/world/pool_lifecycle.h` | 22535 | 488 | World part: pool window allocation, view distance, resetPoolAndGrid, initNewWorld, shiftWorldRing. |
-| `firmware/minespclone/src/world/region.h` | 29732 | 516 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
-| `firmware/minespclone/src/world/storage.h` | 44784 | 853 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
+| `firmware/minespclone/src/world/pool.h` | 36520 | 780 | World part: subchunk pool, eviction diagnostics, chunk/voxel record access. |
+| `firmware/minespclone/src/world/world_console.h` | 16276 | 299 | World part: chunk-fail state, stream stats, console commands. |
+| `firmware/minespclone/src/world/voxels.h` | 9989 | 216 | World part: worldGetVoxel/worldSetVoxel, residency queries, region log, unloadSubChunk. |
+| `firmware/minespclone/src/world/gen_jobs.h` | 9923 | 177 | World part: LoadResult, worldCommitGenerated, terrain generation jobs. |
+| `firmware/minespclone/src/world/streaming.h` | 41469 | 746 | World part: loadSingleSubChunk, evictFarthestSubChunk, stream order, update3DChunkStreaming. |
+| `firmware/minespclone/src/world/pool_lifecycle.h` | 22411 | 488 | World part: pool window allocation, view distance, resetPoolAndGrid, initNewWorld, shiftWorldRing. |
+| `firmware/minespclone/src/world/region.h` | 29696 | 516 | R55 region store (namespace regionstore): scan, append, compact, dirty overlays, map statuses. |
+| `firmware/minespclone/src/world/storage.h` | 44672 | 853 | Persistence: dirty-save queue, world meta read/write, full save, compaction orchestration, save-progress hooks. |
 | `firmware/minespclone/src/world/save_map.h` | 5632 | 125 | LCD save-progress map layout and diff helpers. |
-| `firmware/minespclone/src/world/physics.h` | 7269 | 155 | Player physics step (movement, collision, jump, free-fly). |
+| `firmware/minespclone/src/world/physics.h` | 7241 | 155 | Player physics step (movement, collision, jump, free-fly). |
 | `firmware/minespclone/src/render/renderer.h` | 4492 | 98 | Rendering entry: includes the render pieces below in order, then engineRenderViewport. |
 | `firmware/minespclone/src/render/atlas.h` | 11711 | 208 | Texture atlas tables, palette LUT, texel cache (split from renderer.h). |
 | `firmware/minespclone/src/render/sky.h` | 14242 | 197 | Sky colour and clouds (split from renderer.h). |

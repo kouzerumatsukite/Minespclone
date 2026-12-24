@@ -1,3 +1,8 @@
+# V64et — Refactor v2 Phase 6, version-tag comments in src/world
+**Timestamp:** 2026-12-24 22:55 WITA (UTC+08:00)
+Comment-only cleanup in firmware/minespclone/src/world (reason kept, version tag dropped, hardware-fault tags kept); code lines identical.
+Details: [V64et_phase6-comments-world.md](version_history/V64et_phase6-comments-world.md)
+
 # V64es — Refactor v2 Phase 6, OLED version-tag comments
 **Timestamp:** 2026-12-24 22:54 WITA (UTC+08:00)
 Comment-only cleanup of firmware/minespclone/src/oled/; version tags dropped from comments, reasons kept, two hardware-fault tags kept. No code lines changed.
